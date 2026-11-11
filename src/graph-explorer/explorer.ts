@@ -354,8 +354,8 @@ export class GraphExplorer<N, E> {
         }
         delete this.details.dataset.kgFor;
         this.details.innerHTML = `<p class="kg-details-hint">Select a concept or relationship to see its details.</p>`
-            + `<p class="kg-details-hint kg-kbd-hint">Keys: <kbd>/</kbd> search · <kbd>Enter</kbd> focus selected · `
-            + `<kbd>]</kbd>/<kbd>[</kbd> or double-click: show/hide neighbours (＋N = hidden) · <kbd>Alt</kbd>+<kbd>←</kbd>/<kbd>→</kbd> back/forward · <kbd>F</kbd> fit</p>`
+            + `<p class="kg-details-hint kg-kbd-hint">Keys: <kbd>/</kbd> search (<kbd>Enter</kbd> focus, <kbd>Shift</kbd>+<kbd>Enter</kbd> add with the path to it) · <kbd>Enter</kbd> focus selected · `
+            + `<kbd>]</kbd>/<kbd>[</kbd> the node's <b>+N</b>/<b>−</b> button or double-click: show/hide neighbours · <kbd>Alt</kbd>+<kbd>←</kbd>/<kbd>→</kbd> back/forward · <kbd>F</kbd> fit</p>`
             + this.legendHtml();
     }
 
@@ -390,6 +390,8 @@ export class GraphExplorer<N, E> {
             const mode = t.closest<HTMLElement>('[data-kg-mode]');
             if (mode) { this.opts.onRequestMode(mode.dataset.kgMode as PresentationMode); return; }
             const hit = t.closest<HTMLElement>('.kg-search-results [data-kg-hit]');
+            const addHit = t.closest<HTMLElement>('.kg-search-results [data-kg-add]');
+            if (addHit) { this.pickSearch(addHit.dataset.kgAdd!, true); return; }
             if (hit) { this.pickSearch(hit.dataset.kgHit!); return; }
             if (!t.closest('.kg-details')) return;
             const nodeBtn = t.closest<HTMLElement>('[data-kg-node]');
@@ -416,7 +418,7 @@ export class GraphExplorer<N, E> {
             } else if (ev.key === 'Enter') {
                 ev.preventDefault();
                 const id = this.searchHits[Math.max(0, this.searchIndex)];
-                if (id) this.pickSearch(id);
+                if (id) this.pickSearch(id, ev.shiftKey);
             } else if (ev.key === 'Escape') {
                 if (this.searchInput.value) { ev.stopPropagation(); this.searchInput.value = ''; this.runSearch(); }
             }
@@ -515,7 +517,11 @@ export class GraphExplorer<N, E> {
             const n = this.vm.engine.getNode(id)!; // ! — hits come from the engine this tick
             return `<li role="option" class="kg-hit${i === this.searchIndex ? ' active' : ''}" data-kg-hit="${esc(id)}" aria-selected="${i === this.searchIndex}">`
                 + `<span class="kg-hit-label">${esc(this.adapter.nodeLabel(n))}</span>`
-                + `<span class="kg-hit-sub">${esc(this.adapter.nodeSubtitle(n))}</span></li>`;
+                + `<span class="kg-hit-sub">${esc(this.adapter.nodeSubtitle(n))}</span>`
+                + (this.vm.visibleNodes.has(id) ? ''
+                    : `<button type="button" class="kg-hit-add" data-kg-add="${esc(id)}" tabindex="-1"`
+                    + ` title="Add to the graph with the concepts linking it to what's shown (Shift+Enter)" aria-label="Add to the graph">+</button>`)
+                + `</li>`;
         });
         this.results.innerHTML = items.length ? items.join('') : '<li class="kg-hit-none">No matching concept</li>';
         this.results.classList.remove('hidden');
@@ -527,8 +533,10 @@ export class GraphExplorer<N, E> {
         this.searchInput.setAttribute('aria-expanded', 'false');
     }
 
-    private pickSearch(id: string): void {
-        this.vm.focusOn(id);
+    /** Enter: focus the concept (a new view). Shift+Enter or its +: add it, and the hops to it, to this view. */
+    private pickSearch(id: string, add = false): void {
+        if (add) { this.vm.revealPath(id); this.view?.centerOn(id); }
+        else this.vm.focusOn(id);
         this.searchInput.value = '';
         this.hideSearch();
         this.canvas.focus();

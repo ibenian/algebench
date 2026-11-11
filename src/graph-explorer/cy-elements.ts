@@ -11,7 +11,7 @@ import { classToken } from '/graph-explorer/graph-type.js';
 
 export interface CyNodeDef {
     group: 'nodes';
-    /** `display` is what is drawn: the label plus a "+N hidden neighbours" badge. */
+    /** `display` is what is drawn under the node. */
     data: { id: string; label: string; display: string };
     classes: string;
     position?: { x: number; y: number };
@@ -33,11 +33,6 @@ export function toCyNode<N, E>(node: GraphNode<N>, adapter: GraphTypeAdapter<N, 
     };
     if (position) def.position = { x: position.x, y: position.y };
     return def;
-}
-
-/** The drawn label: the concept name, plus "＋N" when N neighbours are hidden. */
-export function displayLabel(label: string, hidden: number): string {
-    return hidden > 0 ? `${label}  ＋${hidden}` : label;
 }
 
 export function toCyEdge<N, E>(edge: GraphEdge<E>, adapter: GraphTypeAdapter<N, E>): CyEdgeDef {

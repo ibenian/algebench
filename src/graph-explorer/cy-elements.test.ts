@@ -2,7 +2,7 @@
 // placement, and the knowledge adapter's labels / classes / details HTML.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { displayLabel, ringPlacement, toCyEdge, toCyNode } from '/graph-explorer/cy-elements.js';
+import { ringPlacement, toCyEdge, toCyNode } from '/graph-explorer/cy-elements.js';
 import { classToken } from '/graph-explorer/graph-type.js';
 import { createKnowledgeAdapter } from '/graph-explorer/knowledge-adapter.js';
 import { createKnowledgeGraph, mergeIntoGraph, parseLessonKnowledgeGraph } from '/graph-explorer/knowledge-model.js';
@@ -112,9 +112,7 @@ test('Ask-AI prompts are just the question: the graph view reaches the tutor thr
     assert.equal(e, 'Explain why "Monotonic Deque" specializes "Deque <b>".');
 });
 
-test('display label carries the hidden-neighbour badge only when there are hidden neighbours', () => {
-    assert.equal(displayLabel('Deque', 0), 'Deque');
-    assert.equal(displayLabel('Deque', 3), 'Deque  ＋3');
+test('details offer to show hidden neighbours', () => {
     const kg = store();
     const html = adapter.nodeDetailsHtml(kg.getNode('dsa.deque')!, kg, { expanded: false, isFocus: false, hidden: 2 });
     assert.ok(html.includes('Show 2 hidden neighbours'));

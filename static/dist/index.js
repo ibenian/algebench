@@ -36962,6 +36962,19 @@ function setupCodePractice() {
 		report.replaceChildren(Object.assign(el("div", "cp-report-empty"), { textContent: EMPTY_REPORT }));
 	};
 	clearReport();
+	let reportPinned = true;
+	report.addEventListener("scroll", () => {
+		reportPinned = report.scrollTop + report.clientHeight >= report.scrollHeight - 24;
+	}, { passive: true });
+	const keepReportPinned = () => {
+		if (reportPinned && !replaying) report.scrollTop = report.scrollHeight;
+	};
+	new MutationObserver(keepReportPinned).observe(report, {
+		childList: true,
+		subtree: true,
+		characterData: true
+	});
+	new ResizeObserver(keepReportPinned).observe(report);
 	const codeHead = el("div", "side-section-head side-section-foldable cp-code-head");
 	const codeTitle = el("span", "side-section-title");
 	codeTitle.textContent = "Your code";
@@ -45778,10 +45791,6 @@ function toCyNode(node, adapter, position) {
 	};
 	return def;
 }
-/** The drawn label: the concept name, plus "＋N" when N neighbours are hidden. */
-function displayLabel(label, hidden) {
-	return hidden > 0 ? `${label}  ＋${hidden}` : label;
-}
 function toCyEdge(edge, adapter) {
 	return {
 		group: "edges",
@@ -45830,6 +45839,9 @@ function ringPlacement(anchor, count, occupied, opts = {}) {
 //#endregion
 //#region src/graph-explorer/cy-view.ts
 /** Fit never zooms in past this, so a handful of nodes isn't drawn huge. */
+/** Below this zoom only the focus and the selected node keep their +/− button:
+*  one on every dot would bury a zoomed-out graph. */
+var TOGGLE_MIN_ZOOM = .6;
 var FIT_MAX_ZOOM = 1.5;
 var cytoscapePromise = null;
 /** Load Cytoscape once (a separate bundle chunk). */
@@ -46098,6 +46110,8 @@ var CytoscapeGraphView = class {
 		this.glowGen = 0;
 		this.hoverNode = null;
 		this.hoverResetTimer = null;
+		this.toggleLayer = null;
+		this.toggles = /* @__PURE__ */ new Map();
 		this.pendingLayout = false;
 		this.pendingFit = false;
 		this.lastPatchStats = {
@@ -46153,6 +46167,7 @@ var CytoscapeGraphView = class {
 		});
 		this.cy = cy;
 		this.wireEvents(cy);
+		this.createToggleLayer(cy);
 		this.unsubs.push(vm.events.on("view", (p) => this.applyPatch(p)));
 		this.unsubs.push(vm.events.on("state", () => {
 			this.syncState();
@@ -46387,13 +46402,89 @@ var CytoscapeGraphView = class {
 				if (sel.kind === "node") el.connectedEdges().addClass("incident");
 			}
 			this.updateFocusGlow();
-			cy.nodes().forEach((n) => {
-				const node = vm.engine.getNode(n.id());
-				if (!node) return;
-				const text = displayLabel(this.adapter.nodeLabel(node), vm.hiddenNeighborCount(n.id()));
-				if (n.data("display") !== text) n.data("display", text);
-			});
 		});
+		this.syncToggles();
+	}
+	/**
+	* Node +/− buttons. Cytoscape draws on a canvas, so the buttons are real
+	* HTML laid over it (clickable, with a tooltip), moved to their node's
+	* top-right corner on every frame Cytoscape draws (pan, zoom, drag, layout).
+	* They sit beside the canvas, not inside it, so a click never reaches
+	* Cytoscape as a tap on the node underneath.
+	*/
+	createToggleLayer(cy) {
+		const host = this.container.parentElement;
+		if (!host) return;
+		const layer = document.createElement("div");
+		layer.className = "kg-node-toggles";
+		host.appendChild(layer);
+		this.toggleLayer = layer;
+		if (this.wheelHandler) layer.addEventListener("wheel", this.wheelHandler, { passive: false });
+		layer.addEventListener("click", (ev) => {
+			const id = ev.target.closest(".kg-node-toggle")?.dataset.id;
+			if (!id) return;
+			ev.stopPropagation();
+			if (this.vm.isExpanded(id)) this.vm.collapse(id);
+			else this.vm.expand(id);
+		});
+		layer.addEventListener("dblclick", (ev) => ev.stopPropagation());
+		cy.on("render", () => this.positionToggles());
+	}
+	/** Which nodes get a button, and whether it shows or hides neighbours. */
+	syncToggles() {
+		const cy = this.cy, layer = this.toggleLayer;
+		if (!cy || !layer) return;
+		const vm = this.vm;
+		const keep = /* @__PURE__ */ new Set();
+		cy.nodes().forEach((n) => {
+			const id = n.id();
+			const expanded = vm.isExpanded(id);
+			const hidden = vm.hiddenNeighborCount(id);
+			if (!expanded && hidden === 0) return;
+			keep.add(id);
+			let btn = this.toggles.get(id);
+			if (!btn) {
+				btn = document.createElement("button");
+				btn.type = "button";
+				btn.className = "kg-node-toggle";
+				btn.tabIndex = -1;
+				btn.dataset.id = id;
+				layer.appendChild(btn);
+				this.toggles.set(id, btn);
+			}
+			const node = vm.engine.getNode(id);
+			const name = node ? this.adapter.nodeLabel(node) : id;
+			const text = expanded ? "−" : `+${hidden}`;
+			const title = expanded ? `Hide the neighbours of ${name}` : `Show ${hidden} more concept${hidden === 1 ? "" : "s"} linked to ${name}`;
+			if (btn.textContent !== text) btn.textContent = text;
+			if (btn.title !== title) {
+				btn.title = title;
+				btn.setAttribute("aria-label", title);
+			}
+			btn.classList.toggle("expanded", expanded);
+		});
+		for (const [id, btn] of this.toggles) if (!keep.has(id)) {
+			btn.remove();
+			this.toggles.delete(id);
+		}
+		this.positionToggles();
+	}
+	positionToggles() {
+		const cy = this.cy, layer = this.toggleLayer;
+		if (!cy || !layer) return;
+		const all = cy.zoom() >= TOGGLE_MIN_ZOOM;
+		const sel = this.vm.selection?.kind === "node" ? this.vm.selection.id : null;
+		for (const [id, btn] of this.toggles) {
+			const el = cy.getElementById(id);
+			const show = el.nonempty() && (all || id === sel || id === this.vm.focus);
+			if (btn.hidden === show) btn.hidden = !show;
+			if (!show) continue;
+			const n = el;
+			const p = n.renderedPosition();
+			const x = p.x + n.renderedWidth() / 2, y = p.y - n.renderedHeight() / 2;
+			const t = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+			if (btn.style.transform !== t) btn.style.transform = t;
+		}
 	}
 	/**
 	* The focus glows like the app's other "look here" cue (style.css
@@ -46491,8 +46582,8 @@ var CytoscapeGraphView = class {
 	dblClickHint(id) {
 		const vm = this.vm;
 		const hidden = vm.hiddenNeighborCount(id);
-		if (vm.isExpanded(id)) return "Click to inspect · double-click to hide its neighbours";
-		if (hidden > 0) return `Click to inspect · double-click to show ${hidden} more concept${hidden === 1 ? "" : "s"}`;
+		if (vm.isExpanded(id)) return "Click to inspect · − or double-click to hide its neighbours";
+		if (hidden > 0) return `Click to inspect · + or double-click to show ${hidden} more concept${hidden === 1 ? "" : "s"}`;
 		return "Click to inspect · all neighbours are already shown";
 	}
 	/** Full layout of what is visible (explicit user action, or first render). */
@@ -46639,6 +46730,9 @@ var CytoscapeGraphView = class {
 			this.container.removeEventListener("wheel", this.wheelHandler);
 			this.wheelHandler = null;
 		}
+		this.toggleLayer?.remove();
+		this.toggleLayer = null;
+		this.toggles.clear();
 		if (this.cy) {
 			this.vm.saveViewport({
 				zoom: this.cy.zoom(),
@@ -46939,7 +47033,7 @@ var GraphExplorer = class {
 			}
 		}
 		delete this.details.dataset.kgFor;
-		this.details.innerHTML = "<p class=\"kg-details-hint\">Select a concept or relationship to see its details.</p><p class=\"kg-details-hint kg-kbd-hint\">Keys: <kbd>/</kbd> search · <kbd>Enter</kbd> focus selected · <kbd>]</kbd>/<kbd>[</kbd> or double-click: show/hide neighbours (＋N = hidden) · <kbd>Alt</kbd>+<kbd>←</kbd>/<kbd>→</kbd> back/forward · <kbd>F</kbd> fit</p>" + this.legendHtml();
+		this.details.innerHTML = "<p class=\"kg-details-hint\">Select a concept or relationship to see its details.</p><p class=\"kg-details-hint kg-kbd-hint\">Keys: <kbd>/</kbd> search (<kbd>Enter</kbd> focus, <kbd>Shift</kbd>+<kbd>Enter</kbd> add with the path to it) · <kbd>Enter</kbd> focus selected · <kbd>]</kbd>/<kbd>[</kbd> the node's <b>+N</b>/<b>−</b> button or double-click: show/hide neighbours · <kbd>Alt</kbd>+<kbd>←</kbd>/<kbd>→</kbd> back/forward · <kbd>F</kbd> fit</p>" + this.legendHtml();
 	}
 	visibleGraph() {
 		return {
@@ -46977,6 +47071,11 @@ var GraphExplorer = class {
 				return;
 			}
 			const hit = t.closest(".kg-search-results [data-kg-hit]");
+			const addHit = t.closest(".kg-search-results [data-kg-add]");
+			if (addHit) {
+				this.pickSearch(addHit.dataset.kgAdd, true);
+				return;
+			}
 			if (hit) {
 				this.pickSearch(hit.dataset.kgHit);
 				return;
@@ -47015,7 +47114,7 @@ var GraphExplorer = class {
 			} else if (ev.key === "Enter") {
 				ev.preventDefault();
 				const id = this.searchHits[Math.max(0, this.searchIndex)];
-				if (id) this.pickSearch(id);
+				if (id) this.pickSearch(id, ev.shiftKey);
 			} else if (ev.key === "Escape") {
 				if (this.searchInput.value) {
 					ev.stopPropagation();
@@ -47158,7 +47257,7 @@ var GraphExplorer = class {
 		}
 		const items = this.searchHits.map((id, i) => {
 			const n = this.vm.engine.getNode(id);
-			return `<li role="option" class="kg-hit${i === this.searchIndex ? " active" : ""}" data-kg-hit="${esc(id)}" aria-selected="${i === this.searchIndex}"><span class="kg-hit-label">${esc(this.adapter.nodeLabel(n))}</span><span class="kg-hit-sub">${esc(this.adapter.nodeSubtitle(n))}</span></li>`;
+			return `<li role="option" class="kg-hit${i === this.searchIndex ? " active" : ""}" data-kg-hit="${esc(id)}" aria-selected="${i === this.searchIndex}"><span class="kg-hit-label">${esc(this.adapter.nodeLabel(n))}</span><span class="kg-hit-sub">${esc(this.adapter.nodeSubtitle(n))}</span>` + (this.vm.visibleNodes.has(id) ? "" : `<button type="button" class="kg-hit-add" data-kg-add="${esc(id)}" tabindex="-1" title="Add to the graph with the concepts linking it to what's shown (Shift+Enter)" aria-label="Add to the graph">+</button>`) + `</li>`;
 		});
 		this.results.innerHTML = items.length ? items.join("") : "<li class=\"kg-hit-none\">No matching concept</li>";
 		this.results.classList.remove("hidden");
@@ -47168,8 +47267,12 @@ var GraphExplorer = class {
 		this.results.classList.add("hidden");
 		this.searchInput.setAttribute("aria-expanded", "false");
 	}
-	pickSearch(id) {
-		this.vm.focusOn(id);
+	/** Enter: focus the concept (a new view). Shift+Enter or its +: add it, and the hops to it, to this view. */
+	pickSearch(id, add = false) {
+		if (add) {
+			this.vm.revealPath(id);
+			this.view?.centerOn(id);
+		} else this.vm.focusOn(id);
 		this.searchInput.value = "";
 		this.hideSearch();
 		this.canvas.focus();
@@ -47316,6 +47419,89 @@ var GraphViewModel = class {
 		this.recompute(id);
 		this.emitState("expansion");
 		return true;
+	}
+	/**
+	* Add `id` to what is shown, with every concept on a shortest path to it
+	* from the concepts already shown (through shown relation types, within
+	* the scope), and select it. The focus and the rest of the view stay; the
+	* new concepts are laid out as a chain leading out from where the path
+	* leaves the visible graph. With no path (nothing shown, or not
+	* connected), just `id` is added. Returns the concepts added, in path order.
+	*/
+	revealPath(id) {
+		if (!this.engine.hasNode(id) || !this.inScope(id)) return [];
+		if (this._visibleNodes.has(id)) {
+			this.select({
+				kind: "node",
+				id
+			});
+			return [];
+		}
+		const path = this.pathFromVisible(id);
+		const start = path.length > 1 ? path[0] : void 0;
+		const added = path.filter((n) => !this._visibleNodes.has(n));
+		this.placeChain(added, start);
+		for (const n of added) if (!this.roots.has(n)) this.roots.set(n, 0);
+		this.selection = {
+			kind: "node",
+			id
+		};
+		this.recompute(start ?? id);
+		this.emitState("expansion");
+		return added;
+	}
+	/** Shortest path [visible …, id] by multi-source BFS from every shown concept; [id] if none. */
+	pathFromVisible(id) {
+		const prev = /* @__PURE__ */ new Map();
+		const queue = [];
+		for (const v of this._visibleNodes) {
+			prev.set(v, null);
+			queue.push(v);
+		}
+		for (let i = 0; i < queue.length; i++) {
+			const cur = queue[i];
+			for (const e of this.engine.edgesOf(cur)) {
+				if (!this.edgeShown(e)) continue;
+				const next = e.source === cur ? e.target : e.source;
+				if (prev.has(next)) continue;
+				prev.set(next, cur);
+				if (next === id) {
+					const path = [id];
+					for (let p = prev.get(id); p != null; p = prev.get(p)) path.unshift(p);
+					return path;
+				}
+				queue.push(next);
+			}
+		}
+		return [id];
+	}
+	/** Seed positions for a chain of new concepts: one step apart, heading away from the graph's centre. */
+	placeChain(ids, from) {
+		const at = from ? this.positions.get(from) : void 0;
+		if (!at || !ids.length) return;
+		let cx = 0, cy = 0, n = 0;
+		for (const v of this._visibleNodes) {
+			const p = this.positions.get(v);
+			if (p) {
+				cx += p.x;
+				cy += p.y;
+				n++;
+			}
+		}
+		let dx = at.x - (n ? cx / n : 0), dy = at.y - (n ? cy / n : 0);
+		const len = Math.hypot(dx, dy);
+		if (len < 1) {
+			dx = 1;
+			dy = 0;
+		} else {
+			dx /= len;
+			dy /= len;
+		}
+		const STEP = 110;
+		ids.forEach((v, i) => this.positions.set(v, {
+			x: at.x + dx * STEP * (i + 1),
+			y: at.y + dy * STEP * (i + 1)
+		}));
 	}
 	/** Change the focus neighbourhood's radius (1-hop, 2-hop, …). */
 	setFocusDepth(depth) {

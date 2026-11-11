@@ -18,11 +18,14 @@
 import type { Core, ElementDefinition, NodeSingular, StylesheetJson } from 'cytoscape';
 import type { GraphViewModel, ViewPatch } from '/graph-explorer/view-model.js';
 import type { GraphTypeAdapter } from '/graph-explorer/graph-type.js';
-import { displayLabel, ringPlacement, toCyEdge, toCyNode } from '/graph-explorer/cy-elements.js';
+import { ringPlacement, toCyEdge, toCyNode } from '/graph-explorer/cy-elements.js';
 
 type CytoscapeFactory = typeof import('cytoscape');
 
 /** Fit never zooms in past this, so a handful of nodes isn't drawn huge. */
+/** Below this zoom only the focus and the selected node keep their +/− button:
+ *  one on every dot would bury a zoomed-out graph. */
+const TOGGLE_MIN_ZOOM = 0.6;
 const FIT_MAX_ZOOM = 1.5;
 let cytoscapePromise: Promise<CytoscapeFactory> | null = null;
 
@@ -160,6 +163,9 @@ export class CytoscapeGraphView<N, E> {
     private glowGen = 0;
     private hoverNode: string | null = null;
     private hoverResetTimer: ReturnType<typeof setTimeout> | null = null;
+    /** HTML layer over the canvas holding each node's +/− (show/hide neighbours) button. */
+    private toggleLayer: HTMLElement | null = null;
+    private readonly toggles = new Map<string, HTMLButtonElement>();
     /** Work deferred while the container has no size (e.g. the Doc tab is hidden). */
     private pendingLayout = false;
     private pendingFit = false;
@@ -217,6 +223,7 @@ export class CytoscapeGraphView<N, E> {
         });
         this.cy = cy;
         this.wireEvents(cy);
+        this.createToggleLayer(cy);
         this.unsubs.push(vm.events.on('view', (p) => this.applyPatch(p)));
         this.unsubs.push(vm.events.on('state', () => { this.syncState(); this.followFocus(); }));
         let relaidOut = false;
@@ -419,14 +426,91 @@ export class CytoscapeGraphView<N, E> {
                 if (sel.kind === 'node') el.connectedEdges().addClass('incident');
             }
             this.updateFocusGlow();
-            // "+N" badge: how many neighbours a double-click would reveal.
-            cy.nodes().forEach((n) => {
-                const node = vm.engine.getNode(n.id());
-                if (!node) return;
-                const text = displayLabel(this.adapter.nodeLabel(node), vm.hiddenNeighborCount(n.id()));
-                if (n.data('display') !== text) n.data('display', text);
-            });
         });
+        this.syncToggles();
+    }
+
+    /**
+     * Node +/− buttons. Cytoscape draws on a canvas, so the buttons are real
+     * HTML laid over it (clickable, with a tooltip), moved to their node's
+     * top-right corner on every frame Cytoscape draws (pan, zoom, drag, layout).
+     * They sit beside the canvas, not inside it, so a click never reaches
+     * Cytoscape as a tap on the node underneath.
+     */
+    private createToggleLayer(cy: Core): void {
+        const host = this.container.parentElement;
+        if (!host) return;
+        const layer = document.createElement('div');
+        layer.className = 'kg-node-toggles';
+        host.appendChild(layer);
+        this.toggleLayer = layer;
+        // Wheel over a button still pans/zooms the graph.
+        if (this.wheelHandler) layer.addEventListener('wheel', this.wheelHandler, { passive: false });
+        layer.addEventListener('click', (ev) => {
+            const btn = (ev.target as HTMLElement).closest<HTMLButtonElement>('.kg-node-toggle');
+            const id = btn?.dataset.id;
+            if (!id) return;
+            ev.stopPropagation();
+            if (this.vm.isExpanded(id)) this.vm.collapse(id); else this.vm.expand(id);
+        });
+        layer.addEventListener('dblclick', (ev) => ev.stopPropagation());
+        cy.on('render', () => this.positionToggles());
+    }
+
+    /** Which nodes get a button, and whether it shows or hides neighbours. */
+    private syncToggles(): void {
+        const cy = this.cy, layer = this.toggleLayer;
+        if (!cy || !layer) return;
+        const vm = this.vm;
+        const keep = new Set<string>();
+        cy.nodes().forEach((n) => {
+            const id = n.id();
+            const expanded = vm.isExpanded(id);
+            const hidden = vm.hiddenNeighborCount(id);
+            if (!expanded && hidden === 0) return;
+            keep.add(id);
+            let btn = this.toggles.get(id);
+            if (!btn) {
+                btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'kg-node-toggle';
+                btn.tabIndex = -1;                  // keyboard: ] and [ on the selection
+                btn.dataset.id = id;
+                layer.appendChild(btn);
+                this.toggles.set(id, btn);
+            }
+            const node = vm.engine.getNode(id);
+            const name = node ? this.adapter.nodeLabel(node) : id;
+            const text = expanded ? '−' : `+${hidden}`;
+            const title = expanded
+                ? `Hide the neighbours of ${name}`
+                : `Show ${hidden} more concept${hidden === 1 ? '' : 's'} linked to ${name}`;
+            if (btn.textContent !== text) btn.textContent = text;
+            if (btn.title !== title) { btn.title = title; btn.setAttribute('aria-label', title); }
+            btn.classList.toggle('expanded', expanded);
+        });
+        for (const [id, btn] of this.toggles) {
+            if (!keep.has(id)) { btn.remove(); this.toggles.delete(id); }
+        }
+        this.positionToggles();
+    }
+
+    private positionToggles(): void {
+        const cy = this.cy, layer = this.toggleLayer;
+        if (!cy || !layer) return;
+        const all = cy.zoom() >= TOGGLE_MIN_ZOOM;
+        const sel = this.vm.selection?.kind === 'node' ? this.vm.selection.id : null;
+        for (const [id, btn] of this.toggles) {
+            const el = cy.getElementById(id);
+            const show = el.nonempty() && (all || id === sel || id === this.vm.focus);
+            if (btn.hidden === show) btn.hidden = !show;
+            if (!show) continue;
+            const n = el as NodeSingular;
+            const p = n.renderedPosition();
+            const x = p.x + n.renderedWidth() / 2, y = p.y - n.renderedHeight() / 2;
+            const t = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+            if (btn.style.transform !== t) btn.style.transform = t;
+        }
     }
 
     /**
@@ -513,8 +597,8 @@ export class CytoscapeGraphView<N, E> {
     private dblClickHint(id: string): string {
         const vm = this.vm;
         const hidden = vm.hiddenNeighborCount(id);
-        if (vm.isExpanded(id)) return 'Click to inspect · double-click to hide its neighbours';
-        if (hidden > 0) return `Click to inspect · double-click to show ${hidden} more concept${hidden === 1 ? '' : 's'}`;
+        if (vm.isExpanded(id)) return 'Click to inspect · − or double-click to hide its neighbours';
+        if (hidden > 0) return `Click to inspect · + or double-click to show ${hidden} more concept${hidden === 1 ? '' : 's'}`;
         return 'Click to inspect · all neighbours are already shown';
     }
 
@@ -646,6 +730,9 @@ export class CytoscapeGraphView<N, E> {
         if (this.flashTimer) clearTimeout(this.flashTimer);
         if (this.hoverResetTimer) clearTimeout(this.hoverResetTimer);
         if (this.wheelHandler) { this.container.removeEventListener('wheel', this.wheelHandler); this.wheelHandler = null; }
+        this.toggleLayer?.remove();
+        this.toggleLayer = null;
+        this.toggles.clear();
         if (this.cy) {
             this.vm.saveViewport({ zoom: this.cy.zoom(), pan: this.cy.pan() });
             this.savePositions();

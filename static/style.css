@@ -6266,9 +6266,13 @@ body:has(.push-array) #legend { display: none; }
     background: var(--panel-bg); border: 1px solid var(--border-color); border-radius: var(--radius-sm); box-shadow: var(--shadow-lg);
 }
 .kg-search-results.hidden { display: none; }
-.kg-hit { display: flex; flex-direction: column; padding: 5px 8px; border-radius: var(--radius-sm); cursor: pointer; }
+.kg-hit { display: flex; flex-direction: column; padding: 5px 8px; border-radius: var(--radius-sm); cursor: pointer; position: relative; padding-right: 32px; }
 .kg-hit.active, .kg-hit:hover { background: var(--chip-bg); }
 .kg-hit-label { font-size: 12px; font-weight: 600; }
+.kg-hit-add { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 20px; height: 20px; padding: 0;
+    font: 600 13px/1 var(--font-body); color: var(--text-color); background: var(--panel-bg);
+    border: 1px solid var(--border-color); border-radius: 50%; cursor: pointer; }
+.kg-hit-add:hover { border-color: var(--accent-color); color: var(--accent-color); }
 .kg-hit-sub, .kg-hit-none { font-size: 10px; color: var(--muted-color); }
 .kg-hit-none { padding: 6px 8px; }
 
@@ -6276,6 +6280,15 @@ body:has(.push-array) #legend { display: none; }
 .kg-canvas-wrap { flex: 1; min-width: 0; position: relative; background: var(--page-bg); cursor: grab; }
 .kg-canvas-wrap.kg-grabbing, .kg-canvas-wrap.kg-grabbing * { cursor: grabbing !important; }
 .kg-canvas { position: absolute; inset: 0; }
+.kg-node-toggles { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.kg-node-toggle { position: absolute; left: 0; top: 0; margin: -8px 0 0 -6px; min-width: 16px; height: 16px; padding: 0 4px;
+    display: flex; align-items: center; justify-content: center;
+    font: 600 10px/1 var(--font-body); color: var(--text-color); background: var(--panel-bg);
+    border: 1px solid var(--border-color); border-radius: 8px; cursor: pointer; pointer-events: auto;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35); }
+.kg-node-toggle:hover { border-color: var(--accent-color); color: var(--accent-color); }
+.kg-node-toggle.expanded { font-size: 12px; }
+.kg-node-toggle[hidden] { display: none; }
 .kg-overlay { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
 .kg-overlay:empty { display: none; }
 .kg-loading, .kg-empty, .kg-error { max-width: 70%; text-align: center; font-size: 12px; color: var(--muted-color); padding: 10px 14px; background: var(--panel-bg); border: 1px solid var(--border-color); border-radius: var(--radius-md); }

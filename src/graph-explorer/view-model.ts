@@ -186,6 +186,64 @@ export class GraphViewModel<N, E> {
         return true;
     }
 
+    /**
+     * Add `id` to what is shown, with every concept on a shortest path to it
+     * from the concepts already shown (through shown relation types, within
+     * the scope), and select it. The focus and the rest of the view stay; the
+     * new concepts are laid out as a chain leading out from where the path
+     * leaves the visible graph. With no path (nothing shown, or not
+     * connected), just `id` is added. Returns the concepts added, in path order.
+     */
+    revealPath(id: string): string[] {
+        if (!this.engine.hasNode(id) || !this.inScope(id)) return [];
+        if (this._visibleNodes.has(id)) { this.select({ kind: 'node', id }); return []; }
+        const path = this.pathFromVisible(id);
+        const start = path.length > 1 ? path[0]! : undefined;   // visible end of the path
+        const added = path.filter((n) => !this._visibleNodes.has(n));
+        this.placeChain(added, start);
+        for (const n of added) if (!this.roots.has(n)) this.roots.set(n, 0);
+        this.selection = { kind: 'node', id };
+        this.recompute(start ?? id);
+        this.emitState('expansion');
+        return added;
+    }
+
+    /** Shortest path [visible …, id] by multi-source BFS from every shown concept; [id] if none. */
+    private pathFromVisible(id: string): string[] {
+        const prev = new Map<string, string | null>();
+        const queue: string[] = [];
+        for (const v of this._visibleNodes) { prev.set(v, null); queue.push(v); }
+        for (let i = 0; i < queue.length; i++) {
+            const cur = queue[i]!;
+            for (const e of this.engine.edgesOf(cur)) {
+                if (!this.edgeShown(e)) continue;
+                const next = e.source === cur ? e.target : e.source;
+                if (prev.has(next)) continue;
+                prev.set(next, cur);
+                if (next === id) {
+                    const path = [id];
+                    for (let p = prev.get(id); p != null; p = prev.get(p)) path.unshift(p);
+                    return path;
+                }
+                queue.push(next);
+            }
+        }
+        return [id];
+    }
+
+    /** Seed positions for a chain of new concepts: one step apart, heading away from the graph's centre. */
+    private placeChain(ids: string[], from?: string): void {
+        const at = from ? this.positions.get(from) : undefined;
+        if (!at || !ids.length) return;
+        let cx = 0, cy = 0, n = 0;
+        for (const v of this._visibleNodes) { const p = this.positions.get(v); if (p) { cx += p.x; cy += p.y; n++; } }
+        let dx = at.x - (n ? cx / n : 0), dy = at.y - (n ? cy / n : 0);
+        const len = Math.hypot(dx, dy);
+        if (len < 1) { dx = 1; dy = 0; } else { dx /= len; dy /= len; }
+        const STEP = 110;
+        ids.forEach((v, i) => this.positions.set(v, { x: at.x + dx * STEP * (i + 1), y: at.y + dy * STEP * (i + 1) }));
+    }
+
     /** Change the focus neighbourhood's radius (1-hop, 2-hop, …). */
     setFocusDepth(depth: number): boolean {
         if (this.focus === null) return false;

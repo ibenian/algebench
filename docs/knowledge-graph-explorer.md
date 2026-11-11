@@ -112,10 +112,16 @@ trackpad two-finger scroll pans; pinch, Ctrl+scroll or a mouse wheel zooms
 around the cursor (d3-zoom's rate); drag the background to pan; double-click
 the background or the live zoom % to fit; range 15–500 %, buttons step 1.2×.
 Fit pads 40 px and never zooms past 150 %. Click a concept to inspect it;
-double-click (or **E**/**C**) shows/hides its neighbours — concepts with hidden
-neighbours carry a "＋N" badge, and the hover tooltip says what a double-click
-will do. **Focus here**, search, or **Enter** re-centres; **‹ ›** (Alt+←/→) walk
-the focus history like a browser. Every concept and relationship has an
+its **+N** button (N hidden neighbours), a double-click or **]** shows its
+neighbours; once shown, the button turns to **−**, which (like a double-click
+or **[**) hides them again. The buttons are HTML over the canvas, follow pan,
+zoom and drags; below 60 % zoom only the focus and the selected concept keep
+theirs. **Focus here**, search, or **Enter** re-centres; **‹ ›** (Alt+←/→) walk
+the focus history like a browser. A search result can instead be *added* to
+the current view — its **+** or **Shift+Enter** (`GraphViewModel.revealPath`):
+the concept comes in with every concept on a shortest path to it from what is
+already shown, laid out as a chain from where the path leaves the graph, and
+the focus stays. Every concept and relationship has an
 **Ask AI** button. It sends just the question: the graph view (the focus, the
 selected concept or relationship with its definition, the visible concepts and
 relationships) already reaches the tutor through its context (CTX), below.
@@ -150,7 +156,7 @@ own graph opens Local, the status-bar graph opens Global.
 
 Scope is presentation-only (`GraphViewModel.setScope(id, predicate)`): the
 engine is untouched, and focus neighbourhoods, overview, search, edges and the
-"＋N" hidden-neighbour badges all respect it. Switching scope is an incremental
+"+N" hidden-neighbour buttons all respect it. Switching scope is an incremental
 diff; if the focus falls outside the new scope (or nothing is left on screen)
 the view re-centres on the lesson's main concept, otherwise it stays put. In
 the global graph, Local means the *current* lesson: it follows lesson changes,

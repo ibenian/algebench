@@ -343,3 +343,23 @@ test('the focus is selected by default; another click selects something else; cl
     vm.back();
     assert.deepEqual(vm.selection, { kind: 'node', id: 'b' });
 });
+
+test('revealPath adds a concept with the hops from the shown graph, keeping the focus', () => {
+    const { vm, states } = vmOf(sample());
+    vm.focusOn('a', 0);                                    // just a
+    vm.savePosition('a', { x: 0, y: 0 });
+    assert.deepEqual(vm.revealPath('d'), ['f', 'd']);      // a ← f ← d beats a → b → c → d
+    assert.deepEqual(sorted(vm.visibleNodes), ['a', 'd', 'f']);
+    assert.equal(vm.focus, 'a');
+    assert.deepEqual(vm.selection, { kind: 'node', id: 'd' });
+    assert.equal(states.at(-1), 'expansion');
+    assert.ok(vm.positions.has('f') && vm.positions.has('d'), 'the chain is placed');
+    assert.ok(vm.visibleEdges.has('d|uses|f') && vm.visibleEdges.has('f|part-of|a'));
+    // Already shown: only selected.
+    assert.deepEqual(vm.revealPath('f'), []);
+    assert.deepEqual(vm.selection, { kind: 'node', id: 'f' });
+    // Not connected to anything shown: added on its own.
+    assert.deepEqual(vm.revealPath('y'), ['y']);
+    assert.ok(vm.visibleNodes.has('y') && !vm.visibleNodes.has('x'));
+    assert.deepEqual(vm.revealPath('nope'), []);
+});
