@@ -103,28 +103,13 @@ test('edge details state type and direction', () => {
     assert.ok(html.includes('SWM'), 'asserting lesson listed by title');
 });
 
-test('Ask-AI prompts carry the concept, its relationships and what is visible', () => {
+test('Ask-AI prompts are just the question: the graph view reaches the tutor through its context', () => {
     const kg = store();
-    const view = { focus: 'dsa.monotonic-deque', nodes: new Set(['dsa.monotonic-deque', 'dsa.deque', 'x"y']),
-                   edges: new Set(['dsa.monotonic-deque|specializes|dsa.deque', 'x"y|related-to|dsa.deque']) };
+    const view = { focus: 'dsa.monotonic-deque', nodes: new Set(['dsa.monotonic-deque', 'dsa.deque']), edges: new Set(['dsa.monotonic-deque|specializes|dsa.deque']) };
     const q = adapter.askPrompt!(kg.getNode('dsa.deque')!, kg, view);
-    assert.ok(q.startsWith('Explain the concept "Deque <b>".'));
-    assert.ok(q.includes('Its relationships in the knowledge graph: Monotonic Deque specializes Deque <b>'), 'incoming read source-first');
-    assert.ok(q.includes('Other concepts visible in my knowledge graph: Monotonic Deque (focus), Quote.'), 'focus first, self excluded');
-    assert.ok(q.includes('Visible relationships: Monotonic Deque specializes Deque <b>; Quote is related to Deque <b>.'));
+    assert.equal(q, 'Explain the concept "Deque <b>" and how it connects to the concepts I\'m looking at in my knowledge graph.');
     const e = adapter.askEdgePrompt!(kg.getEdge('dsa.monotonic-deque|specializes|dsa.deque')!, kg, view);
-    assert.ok(e.startsWith('Explain why "Monotonic Deque" specializes "Deque <b>". (The lesson says: why)'));
-    assert.ok(e.includes('Other concepts visible in my knowledge graph:'));
-    const alone = adapter.askPrompt!(kg.getNode('dsa.deque')!, kg, { focus: 'dsa.deque', nodes: new Set(['dsa.deque']), edges: new Set() });
-    assert.ok(!alone.includes('Other concepts visible'), 'nothing else on screen: no context line');
-});
-
-test('visible context is bounded and says what it left out', () => {
-    const kg = createKnowledgeGraph();
-    const concepts = Array.from({ length: 50 }, (_, i) => ({ id: `c${i}`, label: `C${String(i).padStart(2, '0')}` }));
-    mergeIntoGraph(kg, parseLessonKnowledgeGraph({ concepts }, { lessonId: 'l', lessonTitle: 'L' }));
-    const q = adapter.askPrompt!(kg.getNode('c0')!, kg, { focus: null, nodes: new Set(concepts.map((c) => c.id)), edges: new Set() });
-    assert.ok(q.includes('and 19 more.'));
+    assert.equal(e, 'Explain why "Monotonic Deque" specializes "Deque <b>".');
 });
 
 test('display label carries the hidden-neighbour badge only when there are hidden neighbours', () => {

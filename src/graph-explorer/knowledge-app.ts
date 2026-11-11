@@ -182,11 +182,18 @@ function trackForTutor(vm: GraphViewModel<ConceptData, RelationData>): void {
 /** Guards the focus sync above against echoing back and forth. */
 let syncingFocus = false;
 
-/** `runtime.knowledgeGraph` for the chat context; null until a graph was opened. */
+/**
+ * `runtime.knowledgeGraph` for the chat context: the view last explored; before any graph was opened, the lesson's
+ * own graph as it follows the lesson (its focus is the concept taught here), flagged `opened: false`. Null only
+ * when the lesson has no graph and none was opened.
+ */
 export function getKnowledgeGraphContext(): KnowledgeGraphContext | null {
-    if (!lastViewed) return null;
-    try { return snapshotKnowledgeView(lastViewed, lastViewed.presentation !== 'closed'); }
-    catch (err) { console.warn('[knowledge-graph] context snapshot failed', err); return null; }
+    const vm = lastViewed ?? lessonSlot?.explorer.vm ?? null;
+    if (!vm) return null;
+    try {
+        const snap = snapshotKnowledgeView(vm, vm.presentation !== 'closed');
+        return lastViewed ? snap : { ...snap, opened: false };
+    } catch (err) { console.warn('[knowledge-graph] context snapshot failed', err); return null; }
 }
 
 // ---------- scopes ----------

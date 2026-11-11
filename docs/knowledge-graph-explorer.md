@@ -116,9 +116,9 @@ double-click (or **E**/**C**) shows/hides its neighbours — concepts with hidde
 neighbours carry a "＋N" badge, and the hover tooltip says what a double-click
 will do. **Focus here**, search, or **Enter** re-centres; **‹ ›** (Alt+←/→) walk
 the focus history like a browser. Every concept and relationship has an
-**Ask AI** button; its question includes the concept's relationships plus
-the focus, visible concepts and visible relationships at the moment of the click
-(bounded to 30 concepts / 40 relationships, with the remainder counted).
+**Ask AI** button. It sends just the question: the graph view (the focus, the
+selected concept or relationship with its definition, the visible concepts and
+relationships) already reaches the tutor through its context (CTX), below.
 
 ### Tutor context (CTX)
 

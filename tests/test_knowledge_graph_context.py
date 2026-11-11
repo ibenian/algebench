@@ -65,3 +65,9 @@ def test_server_caps_client_lists():
     assert s.count("\n  - R") == 60
     assert "C39" in s and "C40" not in s
     assert len(s) < 6000
+
+
+def test_a_lesson_graph_not_yet_opened_is_reported_as_such():
+    p = _prompt({**KG, "open": False, "presentation": "closed", "opened": False})
+    assert "## Knowledge Graph — not opened — the lesson's graph around the learner's place in the lesson" in p
+    assert "**Focus**: Monotonic Deque" in p

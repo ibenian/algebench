@@ -27,6 +27,8 @@ export interface KGContextConcept {
 export interface KnowledgeGraphContext {
     /** True while the explorer is on screen; false = last view before it closed. */
     open: boolean;
+    /** False when no graph has been opened yet: the lesson's graph as it follows the lesson (focus = the concept taught here). */
+    opened?: boolean;
     /** Which explorer: "global" (status bar) or "lesson:<id>" (Doc tab). */
     context: string;
     presentation: string;

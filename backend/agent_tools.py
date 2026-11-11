@@ -540,8 +540,12 @@ def knowledge_graph_section(kg):
 
     is_open = bool(kg.get('open'))
     where = 'lesson panel' if str(kg.get('context', '')).startswith('lesson:') else 'global explorer'
-    status = (f"OPEN now ({_kg_text(kg.get('presentation', ''), 20)}, {where})" if is_open
-              else f"closed — this is the LAST view the learner explored ({where})")
+    if kg.get('opened') is False:
+        # The lesson has a graph the learner has not opened: its view around where they are in the lesson.
+        status = "not opened — the lesson's graph around the learner's place in the lesson"
+    else:
+        status = (f"OPEN now ({_kg_text(kg.get('presentation', ''), 20)}, {where})" if is_open
+                  else f"closed — this is the LAST view the learner explored ({where})")
     lines = [f"\n## Knowledge Graph — {status}",
              f"- Scope: {_kg_text(kg.get('scope', 'global'), 20)} · "
              f"{int(kg.get('totalConcepts') or 0)} concepts in the whole graph"]
