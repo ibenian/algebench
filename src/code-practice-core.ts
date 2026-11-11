@@ -273,6 +273,16 @@ export function trimTrailingBlanks(text: string, caret: number): {from: number; 
 
 
 /**
+ * The system's "double space adds a period" (macOS) in code: `before` (caret at `caret`, just after a space) became
+ * `after` with that space turned into ". ". Returns where the period is, to be put back as the space typed; null
+ * when the change was anything else.
+ */
+export function doubleSpacePeriod(before: string, caret: number, after: string): number | null {
+    if (caret < 1 || before[caret - 1] !== ' ') return null;
+    return after === before.slice(0, caret - 1) + '. ' + before.slice(caret) ? caret - 1 : null;
+}
+
+/**
  * Tab and Shift+Tab as in a code editor (indent unit `unit` spaces). Shift+Tab takes every line the selection touches
  * back to the previous tab stop; Tab does the same forward when the selection spans lines, and otherwise fills to the
  * next tab stop at the cursor. A selection ending at the very start of a line leaves that line alone. Returns the

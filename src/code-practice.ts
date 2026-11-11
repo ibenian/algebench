@@ -11,7 +11,7 @@ import { WINDOW_DOCK_ICON, WINDOW_FULLSCREEN_ICON } from '/icons.js';
 import type { CodeView } from '/code-panel.js';
 import { codeSections } from '/code-sections.js';
 import type { CodeSection } from '/code-sections.js';
-import { scorePractice, focusSection, finishLine, isNeutral, trimTrailingBlanks, indentEdit, PEEK_FACTOR, ASSIST_FACTOR, OTHER_DEPTH } from '/code-practice-core.js';
+import { scorePractice, focusSection, finishLine, isNeutral, trimTrailingBlanks, indentEdit, doubleSpacePeriod, PEEK_FACTOR, ASSIST_FACTOR, OTHER_DEPTH } from '/code-practice-core.js';
 import type { PracticeScore } from '/code-practice-core.js';
 import { lineTokens, paintTokens } from '/code-highlight.js';
 import type { CodeToken } from '/code-highlight.js';
@@ -165,15 +165,31 @@ export function setupCodePractice(): void {
     const input = el('textarea', 'cp-input');
     input.spellcheck = false;input.wrap = 'off';input.setAttribute('autocapitalize', 'off');input.setAttribute('autocomplete', 'off');
     input.setAttribute('autocorrect', 'off');
-    // Code, not prose: the system's "double space adds a period" (macOS) would turn two spaces into ". ". Its
-    // replacement is refused, and the second space typed is put in as typed.
+    // Code, not prose: the system's "double space adds a period" (macOS) would turn two spaces into ". ". It arrives
+    // as ". " typed after the space, or as the space selected and replaced by ". "; either is refused and the spaces
+    // go in as typed. Whatever slips past (another way of putting it in) is undone right after (doubleSpacePeriod).
     input.addEventListener('beforeinput', e => {
         if (e.inputType !== 'insertText' && e.inputType !== 'insertReplacementText') return;
         const text = e.data ?? e.dataTransfer?.getData('text/plain') ?? '';
-        const at = input.selectionStart;
-        if (text !== '. ' || at !== input.selectionEnd || input.value[at - 1] !== ' ') return;
-        e.preventDefault();
-        document.execCommand('insertText', false, ' ');
+        if (text !== '. ') return;
+        const s = input.selectionStart, en = input.selectionEnd, v = input.value;
+        if (s === en && v[s - 1] === ' ') { e.preventDefault();document.execCommand('insertText', false, ' '); }
+        else if (en - s === 1 && v[s] === ' ') { e.preventDefault();document.execCommand('insertText', false, '  '); }
+    });
+    let typedValue = '', typedCaret = 0;
+    const noteTyped = () => { typedValue = input.value;typedCaret = input.selectionEnd; };
+    input.addEventListener('keyup', noteTyped);input.addEventListener('pointerup', noteTyped);input.addEventListener('focus', noteTyped);
+    input.addEventListener('input', e => {
+        const kind = (e as InputEvent).inputType;
+        if ((kind === 'insertText' || kind === 'insertReplacementText') && input.value.includes('. ')) {
+            const at = doubleSpacePeriod(typedValue, typedCaret, input.value);
+            // Just after this edit (an edit can't be made inside another one), as one undoable keystroke.
+            if (at !== null) queueMicrotask(() => {
+                if (input.value[at] !== '.') return;
+                input.setSelectionRange(at, at + 1);document.execCommand('insertText', false, ' ');input.setSelectionRange(at + 2, at + 2);
+            });
+        }
+        noteTyped();
     });
     input.setAttribute('aria-label', 'Type the code');input.placeholder = 'Type the code here, from memory if you can. Ask or explain anything in a # comment: the coach answers.';
     stack.append(paint, input);editor.append(gutter, stack);

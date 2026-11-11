@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { similarity, alignLines, scorePractice, focusSection, finishLine, ownNames, isNeutral, trimTrailingBlanks, indentEdit, PEEK_FACTOR, ASSIST_FACTOR } from '/code-practice-core.js';
+import { similarity, alignLines, scorePractice, focusSection, finishLine, ownNames, isNeutral, trimTrailingBlanks, indentEdit, doubleSpacePeriod, PEEK_FACTOR, ASSIST_FACTOR } from '/code-practice-core.js';
 
 const REF = ['def f(n):', '    # sum it', '    total = 0', '    for i in range(n):', '        total += i', '', '    return total'].join('\n');
 const sections = [{id: 'init', title: 'Start at zero', from: 11, to: 12}, {id: 'loop', title: 'Add each', from: 13, to: 14}, {id: 'ret', title: 'Answer', from: 16, to: 16}];
@@ -166,4 +166,12 @@ test('with lines selected both ways work on every line touched, and the selectio
     assert.equal(tab('[a = 1\n\nb = 2]', false), '[    a = 1\n\n    b = 2]', 'empty lines are left empty');
     assert.equal(tab('a = 1\n[b = 2\nc = 3\n]d = 4', false), 'a = 1\n[    b = 2\n    c = 3\n]d = 4', 'a selection ending at a line start leaves that line');
     assert.equal(tab('    a[ = 1\n  b] = 2', true), 'a[ = 1\nb] = 2');
+});
+
+test('a double space turned into ". " is found, and nothing else is', () => {
+    assert.equal(doubleSpacePeriod('x = 1 ', 6, 'x = 1. '), 5, 'the space before the caret became the period');
+    assert.equal(doubleSpacePeriod('a \nb', 2, 'a. \nb'), 1, 'mid-text');
+    assert.equal(doubleSpacePeriod('x = 1', 5, 'x = 1.'), null, 'a period typed after no space');
+    assert.equal(doubleSpacePeriod('x ', 2, 'x  '), null, 'two spaces as typed');
+    assert.equal(doubleSpacePeriod('x ', 2, 'x . '), null, 'not a replacement of the space');
 });

@@ -32583,6 +32583,15 @@ function trimTrailingBlanks(text, caret) {
 	};
 }
 /**
+* The system's "double space adds a period" (macOS) in code: `before` (caret at `caret`, just after a space) became
+* `after` with that space turned into ". ". Returns where the period is, to be put back as the space typed; null
+* when the change was anything else.
+*/
+function doubleSpacePeriod(before, caret, after) {
+	if (caret < 1 || before[caret - 1] !== " ") return null;
+	return after === before.slice(0, caret - 1) + ". " + before.slice(caret) ? caret - 1 : null;
+}
+/**
 * Tab and Shift+Tab as in a code editor (indent unit `unit` spaces). Shift+Tab takes every line the selection touches
 * back to the previous tab stop; Tab does the same forward when the selection spans lines, and otherwise fills to the
 * next tab stop at the cursor. A selection ending at the very start of a line leaves that line alone. Returns the
@@ -36892,11 +36901,36 @@ function setupCodePractice() {
 	input.setAttribute("autocorrect", "off");
 	input.addEventListener("beforeinput", (e) => {
 		if (e.inputType !== "insertText" && e.inputType !== "insertReplacementText") return;
-		const text = e.data ?? e.dataTransfer?.getData("text/plain") ?? "";
-		const at = input.selectionStart;
-		if (text !== ". " || at !== input.selectionEnd || input.value[at - 1] !== " ") return;
-		e.preventDefault();
-		document.execCommand("insertText", false, " ");
+		if ((e.data ?? e.dataTransfer?.getData("text/plain") ?? "") !== ". ") return;
+		const s = input.selectionStart, en = input.selectionEnd, v = input.value;
+		if (s === en && v[s - 1] === " ") {
+			e.preventDefault();
+			document.execCommand("insertText", false, " ");
+		} else if (en - s === 1 && v[s] === " ") {
+			e.preventDefault();
+			document.execCommand("insertText", false, "  ");
+		}
+	});
+	let typedValue = "", typedCaret = 0;
+	const noteTyped = () => {
+		typedValue = input.value;
+		typedCaret = input.selectionEnd;
+	};
+	input.addEventListener("keyup", noteTyped);
+	input.addEventListener("pointerup", noteTyped);
+	input.addEventListener("focus", noteTyped);
+	input.addEventListener("input", (e) => {
+		const kind = e.inputType;
+		if ((kind === "insertText" || kind === "insertReplacementText") && input.value.includes(". ")) {
+			const at = doubleSpacePeriod(typedValue, typedCaret, input.value);
+			if (at !== null) queueMicrotask(() => {
+				if (input.value[at] !== ".") return;
+				input.setSelectionRange(at, at + 1);
+				document.execCommand("insertText", false, " ");
+				input.setSelectionRange(at + 2, at + 2);
+			});
+		}
+		noteTyped();
 	});
 	input.setAttribute("aria-label", "Type the code");
 	input.placeholder = "Type the code here, from memory if you can. Ask or explain anything in a # comment: the coach answers.";
