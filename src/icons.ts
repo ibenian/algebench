@@ -32,6 +32,16 @@ export const FULLSCREEN_ICON =
   'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
   '<path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3"/></svg>';
 
+/** Expand a docked pane to fill the window (Knowledge Graph fullscreen, Type along focus): corners with arrows out. */
+export const WINDOW_FULLSCREEN_ICON =
+  '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">' +
+  '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><path d="M9 9l-5-5M15 9l5-5M9 15l-5 5M15 15l5 5"/></svg>';
+
+/** Back into the lesson panel (dock a pane again): a panel with its lower section. */
+export const WINDOW_DOCK_ICON =
+  '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">' +
+  '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 14h18"/></svg>';
+
 /** AI — a bot/assistant head, for marking AI (chat) messages. Stroke outline in
  *  the same 14×14 style as the toolbar icons; eyes + antenna tip are filled dots. */
 export const AI_ICON =

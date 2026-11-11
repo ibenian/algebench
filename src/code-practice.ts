@@ -7,6 +7,7 @@
  */
 import { state } from '/state.js';
 import { codeView, HIDE_CODE_ICON } from '/code-panel.js';
+import { WINDOW_DOCK_ICON, WINDOW_FULLSCREEN_ICON } from '/icons.js';
 import type { CodeView } from '/code-panel.js';
 import { codeSections } from '/code-sections.js';
 import type { CodeSection } from '/code-sections.js';
@@ -102,7 +103,8 @@ const ICON_PAIR = '<svg class="cp-pair-mark" viewBox="0 0 34 24" width="14" heig
 const ICON_SEEN = '<svg class="cp-eye" viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-label="seen"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
 const ICON_DOC = svg('<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>');
 const ICON_CODE = svg('<path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/>');
-const ICON_FOCUS = svg('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>', 12, 2.2), ICON_FOCUS_EXIT = svg('<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>', 12, 2.2);
+/** Focus mode fills the window and comes back to the panel: the same icons as the Knowledge Graph's window buttons. */
+const ICON_FOCUS = WINDOW_FULLSCREEN_ICON, ICON_FOCUS_EXIT = WINDOW_DOCK_ICON;
 const ICON_COACH = svg('<path d="M12 3l1.9 5.6L19.5 10l-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.4z"/>');
 
 function foldButton(): HTMLButtonElement {
