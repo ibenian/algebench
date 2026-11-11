@@ -771,6 +771,44 @@ async function setEmbeddedFolded(folded: boolean, remember = true): Promise<void
     }
 }
 
+const HEIGHT_KEY = 'algebench-kg-lesson-height';
+const MIN_HEIGHT = 200;
+
+/**
+ * The docked graph's top edge resizes it, as Type along's does: a drag gives it more or less room (kept per
+ * browser), a double-click restores the usual height. Shown only while the section is open.
+ */
+function wireLessonResize(): void {
+    const { section, slot } = lessonSectionEls();
+    if (!section || !slot || section.querySelector('.kg-resize')) return;
+    const grip = document.createElement('div');grip.className = 'kg-resize';grip.setAttribute('role', 'separator');
+    grip.setAttribute('aria-orientation', 'horizontal');grip.setAttribute('aria-label', 'Resize the knowledge graph');
+    grip.title = 'Drag to resize the knowledge graph · double-click to reset';
+    section.prepend(grip);
+    const setHeight = (px: number | null) => {
+        if (px == null) { slot.style.removeProperty('height');return; }
+        const room = section.parentElement?.clientHeight ?? 0;
+        const max = Math.max(MIN_HEIGHT, room - 120);
+        slot.style.height = `${Math.round(Math.max(MIN_HEIGHT, Math.min(max, px)))}px`;
+    };
+    try { const saved = Number(localStorage.getItem(HEIGHT_KEY));if (saved > 0) setHeight(saved); } catch { /* storage off: the usual height */ }
+    grip.addEventListener('pointerdown', e => {
+        if (slot.classList.contains('hidden') || getComputedStyle(grip).display === 'none') return;
+        e.preventDefault();grip.setPointerCapture(e.pointerId);grip.classList.add('dragging');
+        const startY = e.clientY, startH = slot.offsetHeight;
+        document.body.style.cursor = 'row-resize';document.body.style.userSelect = 'none';
+        const move = (ev: PointerEvent) => setHeight(startH + startY - ev.clientY);
+        const up = () => {
+            grip.removeEventListener('pointermove', move);grip.classList.remove('dragging');
+            document.body.style.cursor = '';document.body.style.userSelect = '';
+            try { localStorage.setItem(HEIGHT_KEY, String(slot.offsetHeight)); } catch { /* not kept */ }
+        };
+        grip.addEventListener('pointermove', move);
+        grip.addEventListener('pointerup', up, {once: true});grip.addEventListener('pointercancel', up, {once: true});
+    });
+    grip.addEventListener('dblclick', () => { setHeight(null);try { localStorage.removeItem(HEIGHT_KEY); } catch { /* not kept */ } });
+}
+
 function toggleEmbedded(): void {
     const head = lessonSectionEls().head;
     if (head) void setEmbeddedFolded(!head.classList.contains('side-section-folded'));
@@ -862,6 +900,7 @@ export function setupKnowledgeGraph(): void {
     const { head, toggle } = lessonSectionEls();
     toggle?.addEventListener('click', (e) => { e.stopPropagation(); toggleEmbedded(); });
     head?.addEventListener('click', (e) => { if (!(e.target as Element).closest('button')) toggleEmbedded(); });
+    wireLessonResize();
     window.addEventListener('algebench:lessonload', (ev) => {
         onLessonLoaded(ev.detail?.spec);
     });

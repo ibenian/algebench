@@ -116,7 +116,7 @@ function paintFold(b: HTMLButtonElement, folded: boolean, title: string) {
 export function setupCodePractice(): void {
     const doc = document.getElementById('tab-doc');
     if (!doc) return;
-    const prefs = loadJson<{open?: boolean; coach?: boolean; hints?: boolean; speak?: boolean; height?: number; reportHeight?: number; reportFolded?: boolean; docFolded?: boolean; focusReportHeight?: number; font?: number; focusFont?: number; hintLevel?: HintLevel; pairKey?: string}>(VIEW_KEY, {});
+    const prefs = loadJson<{open?: boolean; coach?: boolean; hints?: boolean; speak?: boolean; height?: number; reportHeight?: number; reportFolded?: boolean; codeFolded?: boolean; docFolded?: boolean; focusReportHeight?: number; font?: number; focusFont?: number; hintLevel?: HintLevel; pairKey?: string}>(VIEW_KEY, {});
     // Attempts live in IndexedDB (practice-store.ts), one per lesson and block; this session's are cached here.
     const store = createPracticeStore<Attempt>();
     const cache = new Map<string, Attempt>();
@@ -193,11 +193,13 @@ export function setupCodePractice(): void {
     const clearReport = () => { reportSummary.textContent = '';reportGrip.classList.remove('fresh', 'perfect');report.replaceChildren(Object.assign(el('div', 'cp-report-empty'), {textContent: EMPTY_REPORT})); };
     clearReport();
     // The editor's own header, as the review's: what it holds and how much of it is typed exactly.
-    const codeHead = el('div', 'side-section-head cp-code-head');
+    // A part of Type along, not a pane of its own: its header folds it (the review takes the room) but sizes nothing.
+    const codeHead = el('div', 'side-section-head side-section-foldable cp-code-head');
     const codeTitle = el('span', 'side-section-title');codeTitle.textContent = 'Your code';
     const codeSummary = el('span', 'cp-code-summary');
+    const codeToggle = foldButton();
     codeHead.insertAdjacentHTML('beforeend', ICON_CODE);
-    codeHead.append(codeTitle, codeSummary);
+    codeHead.append(codeTitle, codeSummary, codeToggle);
     bodyEl.append(codeHead, chips, editor, cheer, reportGrip, report);
     // The top edge resizes the panel, as the side panel's edge does; double-click returns to the default height.
     const grip = el('div', 'cp-resize');grip.setAttribute('role', 'separator');grip.setAttribute('aria-orientation', 'horizontal');
@@ -206,10 +208,10 @@ export function setupCodePractice(): void {
     doc.append(root);
     const MIN_HEIGHT = 160;
     function setHeight(px: number | null) {
-        if (px == null) { root.style.removeProperty('flex');root.style.removeProperty('max-height');return; }
+        if (px == null) { root.style.removeProperty('flex');root.style.removeProperty('max-height');root.style.removeProperty('--cp-h');return; }
         const max = Math.max(MIN_HEIGHT, doc!.clientHeight - 80);
         const h = Math.round(Math.max(MIN_HEIGHT, Math.min(max, px)));
-        root.style.flex = `0 0 ${h}px`;root.style.maxHeight = 'none';
+        root.style.flex = `0 0 ${h}px`;root.style.maxHeight = 'none';root.style.setProperty('--cp-h', `0 0 ${h}px`);
     }
     if (prefs.height) setHeight(prefs.height);
     grip.addEventListener('pointerdown', e => {
@@ -228,6 +230,14 @@ export function setupCodePractice(): void {
         grip.addEventListener('pointercancel', up, {once: true});
     });
     grip.addEventListener('dblclick', () => { prefs.height = undefined;setHeight(null);savePrefs(); });
+    function foldCode(folded: boolean) {
+        root.classList.toggle('cp-code-folded', folded);codeHead.classList.toggle('folded', folded);codeHead.classList.toggle('side-section-folded', folded);
+        paintFold(codeToggle, folded, folded ? 'Show the code' : 'Fold the code down to its header');
+    }
+    foldCode(!!prefs.codeFolded);
+    const flipCode = () => { prefs.codeFolded = !root.classList.contains('cp-code-folded');foldCode(prefs.codeFolded);savePrefs(); };
+    codeToggle.addEventListener('click', e => { e.stopPropagation();flipCode(); });
+    codeHead.addEventListener('click', e => { if (!(e.target as HTMLElement).closest('button')) flipCode(); });
     const REPORT_HEIGHT = 140;
     const setReportHeight = (px: number) => {
         // Leave the editor room when the panel is showing (a collapsed panel has no height to measure).
@@ -316,7 +326,7 @@ export function setupCodePractice(): void {
     const speakOn = () => speak.getAttribute('aria-pressed') === 'true';
     const hintsOn = () => hint.getAttribute('aria-pressed') === 'true';
     const savePrefs = () => saveJson(VIEW_KEY, {open: root.classList.contains('open'), coach: coachOn(), hints: hintsOn(), speak: speakOn(), height: prefs.height, reportHeight: prefs.reportHeight,
-        reportFolded: prefs.reportFolded, docFolded: prefs.docFolded, focusReportHeight: prefs.focusReportHeight, font: prefs.font, focusFont: prefs.focusFont, hintLevel: prefs.hintLevel, pairKey: pairing ? key : undefined});
+        reportFolded: prefs.reportFolded, codeFolded: prefs.codeFolded, docFolded: prefs.docFolded, focusReportHeight: prefs.focusReportHeight, font: prefs.font, focusFont: prefs.focusFont, hintLevel: prefs.hintLevel, pairKey: pairing ? key : undefined});
     function paintSpeak(on: boolean) {
         speak.setAttribute('aria-pressed', String(on));
         speak.title = on ? 'Reading the coach aloud · click to stop' : 'Read the coach\'s commentary aloud';

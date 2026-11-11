@@ -6143,12 +6143,18 @@ body:has(.push-array) #legend { display: none; }
 #kg-status.active { background: var(--chip-bg); border-color: color-mix(in srgb, var(--accent-color) 60%, transparent); }
 .kg-status-label { font-size: 10px; font-weight: bold; letter-spacing: 0.3px; }
 
-#lesson-kg-section { flex: none; display: flex; flex-direction: column; border-top: 1px solid var(--border-color); }
+/* It gives way (down to a usable height) rather than push Type along out of the tab. */
+#lesson-kg-section { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; border-top: 1px solid var(--border-color); }
 #lesson-kg-section.hidden, #lesson-kg-slot.hidden { display: none; }
 .lesson-kg-count { font-size: 10px; font-weight: 500; text-transform: none; letter-spacing: 0; color: var(--muted-color); }
 #lesson-kg-head { cursor: pointer; user-select: none; }
 #lesson-kg-head:hover { background: color-mix(in srgb, var(--text-color) 7%, transparent); }
-#lesson-kg-slot { height: 440px; min-height: 260px; resize: vertical; overflow: hidden; display: flex; position: relative; }
+#lesson-kg-section { position: relative; }
+#lesson-kg-slot { height: 440px; min-height: 140px; overflow: hidden; display: flex; position: relative; }
+/* Its top edge resizes it, as Type along's does (src/graph-explorer/knowledge-app.ts wireLessonResize). */
+.kg-resize { position: absolute; left: 0; right: 0; top: -3px; height: 6px; z-index: 5; cursor: row-resize; background: transparent; transition: background .15s; }
+.kg-resize:hover, .kg-resize.dragging { background: color-mix(in srgb, var(--accent-color) 30%, transparent); }
+#lesson-kg-head.side-section-folded ~ .kg-resize, #lesson-kg-section:has(#lesson-kg-slot.hidden) .kg-resize { display: none; }
 
 #kg-layer { position: fixed; inset: 0; z-index: 900; pointer-events: none; }
 #kg-layer.hidden { display: none; }
@@ -6436,6 +6442,9 @@ body:has(.push-array) #legend { display: none; }
     background: color-mix(in srgb, var(--text-color) 22%, transparent); }
 .cp-report-grip { position: relative; }
 .cp-report-grip:not(.folded):hover::before, .cp-report-grip.dragging::before { background: var(--accent-color); }
+/* Folding the code: the review takes the room. */
+.code-practice.cp-code-folded :is(.cp-sections, .cp-editor, .cp-cheer) { display: none !important; }
+.code-practice.cp-code-folded .cp-report { flex: 1 1 auto; height: auto; }
 /* Compare alternatives is not the coach's: its discussion and the speaker stay whether the coach is on or off. */
 .code-practice.coach-off:not(.cp-alt-comparing) :is(.cp-report-grip, .cp-report, .cp-speak), .code-practice.coach-off .cp-coach-only:not(.cp-speak) { display: none !important; }
 /* The editor's font size (code-practice.ts). */
@@ -6584,6 +6593,19 @@ body.cp-focus-mode #main-content { z-index: 9500; }   /* its stacking context ho
 .doc-head { border-top: 0; }
 #tab-doc.doc-folded .code-practice.open { flex: 1 1 auto !important; max-height: none !important; }
 #tab-doc.doc-folded .cp-resize { display: none; }
+/* With the Doc folded, a docked knowledge graph takes its place as the pane that fills the tab: its top edge is
+   fixed under the header, so its own grip goes, and Type along's top edge (back again) divides the two. */
+#tab-doc.doc-folded:has(#lesson-kg-section:not(.hidden) #lesson-kg-slot:not(.hidden)) #lesson-kg-section:not(.hidden) { flex: 1 1 0; min-height: 200px; }
+#tab-doc.doc-folded:has(#lesson-kg-section:not(.hidden) #lesson-kg-slot:not(.hidden)) #lesson-kg-slot { flex: 1 1 auto; height: auto !important; }
+#tab-doc.doc-folded .kg-resize { display: none; }
+/* Folded panes sink to the bottom, as Chat's do: with nothing open to fill the tab, the space goes under the
+   Doc's header, and every pane below it shows just its header at the foot of the tab. */
+#tab-doc.doc-folded .doc-head { margin-bottom: auto; }
+/* Type along with its code and its review both folded is folded too: down to its headers, with no edge to drag. */
+#explanation-panel #tab-doc .code-practice.open.cp-code-folded:is(.coach-off:not(.cp-alt-comparing), :has(> .cp-body > .cp-report[hidden])) { flex: 0 0 auto !important; max-height: none !important; min-height: 0 !important; }
+#explanation-panel #tab-doc .code-practice.open.cp-code-folded:is(.coach-off:not(.cp-alt-comparing), :has(> .cp-body > .cp-report[hidden])) .cp-resize { display: none !important; }
+#tab-doc.doc-folded:has(#lesson-kg-section:not(.hidden) #lesson-kg-slot:not(.hidden)) .code-practice.open { flex: var(--cp-h, 0 0 50%) !important; }
+#tab-doc.doc-folded:has(#lesson-kg-section:not(.hidden) #lesson-kg-slot:not(.hidden)) .code-practice.open .cp-resize { display: block; }
 .cp-report-grip.dragging { background: color-mix(in srgb, var(--accent-color) 22%, transparent); cursor: row-resize; }
 .cp-report-head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
 .cp-verdict { font-weight: 700; font-size: .78rem; padding: 1px 8px; border-radius: 10px; background: color-mix(in srgb, var(--text-color) 12%, transparent); }
@@ -6608,16 +6630,16 @@ body.cp-focus-mode #main-content { z-index: 9500; }   /* its stacking context ho
 /* Every pane splitter shows its grip, as the Coach review's header does: a small pill across its middle,
    always visible, lit while pointed at or dragged. Horizontal splitters get a flat pill, vertical a tall one. */
 #graph-dock-resize-handle, #json-tree-resize-handle { position: relative; }
-.cp-resize::after, #proof-resize-handle::after, .code-tree-resize::after,
+.cp-resize::after, #proof-resize-handle::after, .code-tree-resize::after, .kg-resize::after,
 #panel-resize-handle::after, #scene-dock-resize-handle::after, #graph-dock-resize-handle::after, #json-tree-resize-handle::after {
     content: ''; position: absolute; left: 50%; top: 50%; border-radius: 2px; pointer-events: none;
     background: color-mix(in srgb, var(--text-color) 22%, transparent); transition: background .15s;
 }
-.cp-resize::after, #proof-resize-handle::after, .code-tree-resize::after { width: 28px; height: 3px; margin: -1.5px 0 0 -14px; opacity: 1; }
+.cp-resize::after, #proof-resize-handle::after, .code-tree-resize::after, .kg-resize::after { width: 28px; height: 3px; margin: -1.5px 0 0 -14px; opacity: 1; }
 #panel-resize-handle::after, #scene-dock-resize-handle::after, #graph-dock-resize-handle::after, #json-tree-resize-handle::after {
     width: 3px; height: 28px; margin: -14px 0 0 -1.5px;
 }
-.cp-resize:hover::after, .cp-resize.dragging::after, .code-tree-resize:hover::after, .code-tree-resize.dragging::after, #proof-resize-handle:hover::after, #proof-resize-handle.dragging::after,
+.kg-resize:hover::after, .kg-resize.dragging::after, .cp-resize:hover::after, .cp-resize.dragging::after, .code-tree-resize:hover::after, .code-tree-resize.dragging::after, #proof-resize-handle:hover::after, #proof-resize-handle.dragging::after,
 #panel-resize-handle:hover::after, #panel-resize-handle.dragging::after, #scene-dock-resize-handle:hover::after, #scene-dock-resize-handle.dragging::after,
 #graph-dock-resize-handle:hover::after, #graph-dock-resize-handle.dragging::after, #json-tree-resize-handle:hover::after {
     background: var(--accent-color);
