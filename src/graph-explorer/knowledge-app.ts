@@ -54,6 +54,13 @@ let layer: HTMLElement | null = null;
 let layerPanel: HTMLElement | null = null;
 /** Which explorer currently occupies the popup/fullscreen layer. */
 let layerOwner: ExplorerSlot | null = null;
+/**
+ * The Doc tab's Knowledge Graph panel while the all-lessons graph is docked
+ * in it (null otherwise). Docking is only where the window sits: the panel
+ * holds whichever graph was docked, and the lesson's own graph steps aside
+ * until the all-lessons one leaves.
+ */
+let globalHome: HTMLElement | null = null;
 
 // ---------- data loading ----------
 
@@ -478,9 +485,13 @@ async function setMode(slot: ExplorerSlot, mode: PresentationMode): Promise<void
     const from = ex.vm.presentation;
     if (from === mode) return;
     if (from !== 'closed') slot.previous = from;
+    const leavingDock = slot === globalSlot && from === 'embedded';
+    if (leavingDock) globalHome = null;
+    if (slot === globalSlot && mode === 'embedded') { await dockGlobal(slot); return; }
     if (mode === 'closed' || (mode === 'embedded' && !slot.home)) {
         ex.unmount();
         if (layerOwner === slot) hideLayer();
+        if (leavingDock) restoreDocked();
         updateStatusButton();
         return;
     }
@@ -488,7 +499,7 @@ async function setMode(slot: ExplorerSlot, mode: PresentationMode): Promise<void
         if (layerOwner === slot) hideLayer();
         // Mutually exclusive with the global popup: while it is up, the docked
         // copy waits (placeholder) and is restored when the popup closes.
-        if (slot !== globalSlot && layerOwner === globalSlot && globalSlot && slot.home) {
+        if (slot !== globalSlot && globalSlot && slot.home && (layerOwner === globalSlot || globalHome)) {
             slot.home.classList.remove('hidden');
             slot.home.dataset.away = '1';
             lessonSuspended = true;
@@ -529,6 +540,36 @@ async function setMode(slot: ExplorerSlot, mode: PresentationMode): Promise<void
     updateStatusButton();
 }
 
+/** Dock the all-lessons graph in the Doc tab's panel, in place of the lesson's own. */
+async function dockGlobal(slot: ExplorerSlot): Promise<void> {
+    const els = lessonSectionEls();
+    if (!els.slot) return;
+    globalHome = els.slot;                 // set first: leaving the layer must not bring the lesson's back
+    if (layerOwner === slot) hideLayer();
+    if (lessonSlot) {
+        if (lessonSlot.explorer.vm.presentation !== 'closed') lessonSlot.explorer.unmount();
+        lessonSuspended = true;
+    }
+    paintFold(false);
+    els.slot.classList.remove('hidden');
+    delete els.slot.dataset.away;
+    slot.explorer.setModeButtonsHost(document.getElementById('lesson-kg-buttons'));
+    updateStatusButton();
+    await slot.explorer.mount(els.slot, 'embedded');
+}
+
+/**
+ * The × on a popped-out all-lessons graph: it goes away, and nothing takes
+ * its place — the lesson's graph it pushed out of the panel does not come
+ * back docked; the panel folds to its header instead (unfold to see it).
+ */
+async function closeForGood(slot: ExplorerSlot): Promise<void> {
+    const wasAside = lessonSuspended;
+    lessonSuspended = false;
+    await setMode(slot, 'closed');
+    if (wasAside) await setEmbeddedFolded(true);
+}
+
 function hideLayer(): void {
     layer?.classList.add('hidden');
     if (layerOwner?.home) delete layerOwner.home.dataset.away;
@@ -544,7 +585,7 @@ let lessonSuspended = false;
 /** Bring the docked lesson graph back once the global graph leaves the layer
  *  (unless the learner folded the section meanwhile). */
 function restoreDocked(): void {
-    if (!lessonSuspended) return;
+    if (!lessonSuspended || globalHome) return;
     lessonSuspended = false;
     const slot = lessonSlot;
     if (!slot?.home) return;
@@ -563,8 +604,8 @@ function getGlobalSlot(): ExplorerSlot {
     const slot: ExplorerSlot = { explorer: null as unknown as KGExplorer, home: null, previous: 'popup' };
     slot.explorer = new GraphExplorer({
         vm, adapter, label: 'Knowledge Graph — all lessons',
-        modes: ['popup', 'fullscreen', 'closed'],
-        onRequestMode: (m) => { void setMode(slot, m); },
+        modes: ['embedded', 'popup', 'fullscreen', 'closed'],
+        onRequestMode: (m) => { void (m === 'closed' ? closeForGood(slot) : setMode(slot, m)); },
         actions: { openLesson: (id, s, t) => { void openLesson(id, s, t); } },
         overview: () => vm.showOverview(40),
         makeAskButton,
@@ -643,7 +684,7 @@ function updateStatusButton(): void {
 function syncLessonSection(): void {
     const { section } = lessonSectionEls();
     if (!section) return;
-    const hasGraph = !!lessonSlot && lessonSlot.parsed.concepts.length > 0;
+    const hasGraph = (!!lessonSlot && lessonSlot.parsed.concepts.length > 0) || !!globalHome;
     const poppedOut = layerOwner !== null;
     section.classList.toggle('hidden', !hasGraph || poppedOut);
 }
@@ -685,7 +726,7 @@ export function onLessonLoaded(spec: unknown): void {
     activeLesson.focus = null;
     activeLesson.placeFocus = null;
     if (raw === undefined || !lessonId || !els.section || !els.slot) {
-        els.section?.classList.add('hidden');
+        syncLessonSection();               // the docked all-lessons graph keeps the panel
         followActiveLesson();
         return;
     }
@@ -698,7 +739,7 @@ export function onLessonLoaded(spec: unknown): void {
     // The lesson's own block goes into the shared store too (a dropped local
     // file is otherwise unknown to the server); merging by id is idempotent.
     mergeIntoGraph(knowledgeStore, parsed);
-    if (!parsed.concepts.length) { els.section.classList.add('hidden'); followActiveLesson(); return; }
+    if (!parsed.concepts.length) { syncLessonSection(); followActiveLesson(); return; }
 
     const vm = new GraphViewModel<ConceptData, RelationData>(knowledgeStore, {
         graphType: 'knowledge', contextId: `lesson:${lessonId}`, searchText: adapter.searchText,
@@ -710,7 +751,9 @@ export function onLessonLoaded(spec: unknown): void {
     slot.explorer = new GraphExplorer({
         vm, adapter, label: `Knowledge Graph — ${typeof s.title === 'string' ? s.title : lessonId}`,
         modes: ['embedded', 'popup', 'fullscreen'],
-        onRequestMode: (m) => { void setMode(slot, m); },
+        // Close (offered while popped out) closes it for good: it does not
+        // go back to the panel, whose section folds to its header instead.
+        onRequestMode: (m) => { void (m === 'closed' ? setEmbeddedFolded(true) : setMode(slot, m)); },
         actions: { openLesson: (id, sc, st) => { void openLesson(id, sc, st); } },
         makeAskButton,
         detailsContext: () => ({ currentLessonId: currentLessonId() }),
@@ -755,7 +798,8 @@ function saveFolded(folded: boolean): void {
 }
 
 /** Fold the section to its header (closing the graph) or open it (mounting it). */
-async function setEmbeddedFolded(folded: boolean, remember = true): Promise<void> {
+/** The panel's header and slot, folded or open (no graph is mounted or closed here). */
+function paintFold(folded: boolean): void {
     const els = lessonSectionEls();
     if (!els.slot || !els.head || !els.toggle) return;
     els.head.classList.toggle('side-section-folded', folded);
@@ -764,7 +808,17 @@ async function setEmbeddedFolded(folded: boolean, remember = true): Promise<void
     els.toggle.setAttribute('aria-label', els.toggle.title);
     els.toggle.setAttribute('aria-expanded', String(!folded));
     els.slot.classList.toggle('hidden', folded);
+}
+
+async function setEmbeddedFolded(folded: boolean, remember = true): Promise<void> {
+    const els = lessonSectionEls();
+    if (!els.slot || !els.head || !els.toggle) return;
+    // A new lesson loading while the all-lessons graph is docked: it keeps the panel.
+    if (globalHome && !remember) return;
+    paintFold(folded);
     if (remember) saveFolded(folded);
+    // Folding the docked all-lessons graph closes it; the lesson's stays closed under the fold.
+    if (folded && globalHome && globalSlot) await setMode(globalSlot, 'closed');
     if (!lessonSlot) return;
     const mode = lessonSlot.explorer.vm.presentation;
     if (folded) {
@@ -772,6 +826,7 @@ async function setEmbeddedFolded(folded: boolean, remember = true): Promise<void
         lessonSlot.home = null;            // close fully, not "back to embedded"
         await setMode(lessonSlot, 'closed');
         lessonSlot.home = els.slot;
+        delete els.slot.dataset.away;      // closed from a popup: nothing is away any more
     } else if (mode !== 'embedded') {
         void loadGlobalKnowledge();         // neighbours taught by other lessons join in when it lands
         await setMode(lessonSlot, 'embedded');

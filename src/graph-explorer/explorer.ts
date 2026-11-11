@@ -289,8 +289,11 @@ export class GraphExplorer<N, E> {
         // close), with the current mode shown pressed — buttons don't come and
         // go as the mode changes. Close (and a press on the current mode) does
         // what it says; the current one is simply a no-op.
+        // Close belongs to a popped-out graph (popup / fullscreen), which always
+        // has it; a docked one folds away with its panel instead.
         const order: PresentationMode[] = ['embedded', 'popup', 'fullscreen', 'closed'];
-        box.innerHTML = order.filter((m) => this.opts.modes.includes(m)).map((m) => {
+        const popped = cur === 'popup' || cur === 'fullscreen';
+        box.innerHTML = order.filter((m) => (m === 'closed' ? popped : this.opts.modes.includes(m))).map((m) => {
             const on = m === cur;
             const title = on ? `${MODE_META[m].title} (current)` : MODE_META[m].title;
             return `<button type="button" class="kg-tb-btn kg-mode-btn${on ? ' active' : ''}" data-kg-mode="${m}" `

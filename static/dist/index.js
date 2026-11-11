@@ -36836,7 +36836,7 @@ function foldButton() {
 	b.className = "side-head-btn side-fold-btn";
 	return b;
 }
-function paintFold(b, folded, title) {
+function paintFold$1(b, folded, title) {
 	b.innerHTML = folded ? ICON_UNFOLD$1 : ICON_FOLD$1;
 	b.title = title;
 	b.setAttribute("aria-label", title);
@@ -37035,7 +37035,7 @@ function setupCodePractice() {
 		root.classList.toggle("cp-code-folded", folded);
 		codeHead.classList.toggle("folded", folded);
 		codeHead.classList.toggle("side-section-folded", folded);
-		paintFold(codeToggle, folded, folded ? "Show the code" : "Fold the code down to its header");
+		paintFold$1(codeToggle, folded, folded ? "Show the code" : "Fold the code down to its header");
 	}
 	foldCode(!!prefs.codeFolded);
 	const flipCode = () => {
@@ -37091,7 +37091,7 @@ function setupCodePractice() {
 		report.hidden = folded;
 		reportGrip.classList.toggle("folded", folded);
 		reportGrip.classList.toggle("side-section-folded", folded);
-		paintFold(reportToggle, folded, folded ? "Show the coach's review" : "Fold the coach's review down to its header");
+		paintFold$1(reportToggle, folded, folded ? "Show the coach's review" : "Fold the coach's review down to its header");
 	}
 	foldReport(!!prefs.reportFolded);
 	const flipReport = () => {
@@ -37117,7 +37117,7 @@ function setupCodePractice() {
 	function foldDoc(folded) {
 		doc.classList.toggle("doc-folded", folded);
 		docHead.classList.toggle("side-section-folded", folded);
-		paintFold(docToggle, folded, folded ? "Show the Doc" : "Fold the Doc down to its header (Type along gets the room)");
+		paintFold$1(docToggle, folded, folded ? "Show the Doc" : "Fold the Doc down to its header (Type along gets the room)");
 	}
 	if (content) {
 		doc.prepend(docHead);
@@ -38018,7 +38018,7 @@ function setupCodePractice() {
 	altFold.classList.add("cp-alt-fold");
 	altFold.hidden = true;
 	head.insertBefore(altFold, toggle);
-	const paintAltFold = () => paintFold(altFold, !alt.infoOpen(), alt.infoOpen() ? "Hide the approaches" : "Show the approaches: how each works and when to choose it");
+	const paintAltFold = () => paintFold$1(altFold, !alt.infoOpen(), alt.infoOpen() ? "Hide the approaches" : "Show the approaches: how each works and when to choose it");
 	const flipAltInfo = () => {
 		alt.setInfoOpen(!alt.infoOpen());
 		paintAltFold();
@@ -39772,7 +39772,7 @@ function setupCodePractice() {
 	const paintOpen = () => {
 		const open = root.classList.contains("open");
 		head.classList.toggle("side-section-folded", !open);
-		paintFold(toggle, !open, open ? "Fold Type along down to its header" : "Show Type along");
+		paintFold$1(toggle, !open, open ? "Fold Type along down to its header" : "Show Type along");
 		window.dispatchEvent(new CustomEvent("algebench:practiceopen", { detail: { open } }));
 	};
 	const flipOpen = () => {
@@ -46972,12 +46972,14 @@ var GraphExplorer = class {
 		}
 		const box = this.modesHost ?? inToolbar;
 		const cur = this.vm.presentation;
-		box.innerHTML = [
+		const order = [
 			"embedded",
 			"popup",
 			"fullscreen",
 			"closed"
-		].filter((m) => this.opts.modes.includes(m)).map((m) => {
+		];
+		const popped = cur === "popup" || cur === "fullscreen";
+		box.innerHTML = order.filter((m) => m === "closed" ? popped : this.opts.modes.includes(m)).map((m) => {
 			const on = m === cur;
 			const title = on ? `${MODE_META[m].title} (current)` : MODE_META[m].title;
 			return `<button type="button" class="kg-tb-btn kg-mode-btn${on ? " active" : ""}" data-kg-mode="${m}" aria-pressed="${m === "closed" ? "false" : String(on)}" title="${esc(title)}" aria-label="${esc(title)}">${MODE_META[m].icon}</button>`;
@@ -48663,6 +48665,13 @@ var layer = null;
 var layerPanel = null;
 /** Which explorer currently occupies the popup/fullscreen layer. */
 var layerOwner = null;
+/**
+* The Doc tab's Knowledge Graph panel while the all-lessons graph is docked
+* in it (null otherwise). Docking is only where the window sits: the panel
+* holds whichever graph was docked, and the lesson's own graph steps aside
+* until the all-lessons one leaves.
+*/
+var globalHome = null;
 /** Fetch every lesson's knowledge block once and merge it into the store. */
 function loadGlobalKnowledge() {
 	if (!globalLoad) globalLoad = (async () => {
@@ -49057,15 +49066,22 @@ async function setMode(slot, mode) {
 	const from = ex.vm.presentation;
 	if (from === mode) return;
 	if (from !== "closed") slot.previous = from;
+	const leavingDock = slot === globalSlot && from === "embedded";
+	if (leavingDock) globalHome = null;
+	if (slot === globalSlot && mode === "embedded") {
+		await dockGlobal(slot);
+		return;
+	}
 	if (mode === "closed" || mode === "embedded" && !slot.home) {
 		ex.unmount();
 		if (layerOwner === slot) hideLayer();
+		if (leavingDock) restoreDocked();
 		updateStatusButton();
 		return;
 	}
 	if (mode === "embedded") {
 		if (layerOwner === slot) hideLayer();
-		if (slot !== globalSlot && layerOwner === globalSlot && globalSlot && slot.home) {
+		if (slot !== globalSlot && globalSlot && slot.home && (layerOwner === globalSlot || globalHome)) {
 			slot.home.classList.remove("hidden");
 			slot.home.dataset.away = "1";
 			lessonSuspended = true;
@@ -49099,6 +49115,34 @@ async function setMode(slot, mode) {
 	await ex.mount(panel, mode);
 	updateStatusButton();
 }
+/** Dock the all-lessons graph in the Doc tab's panel, in place of the lesson's own. */
+async function dockGlobal(slot) {
+	const els = lessonSectionEls();
+	if (!els.slot) return;
+	globalHome = els.slot;
+	if (layerOwner === slot) hideLayer();
+	if (lessonSlot) {
+		if (lessonSlot.explorer.vm.presentation !== "closed") lessonSlot.explorer.unmount();
+		lessonSuspended = true;
+	}
+	paintFold(false);
+	els.slot.classList.remove("hidden");
+	delete els.slot.dataset.away;
+	slot.explorer.setModeButtonsHost(document.getElementById("lesson-kg-buttons"));
+	updateStatusButton();
+	await slot.explorer.mount(els.slot, "embedded");
+}
+/**
+* The × on a popped-out all-lessons graph: it goes away, and nothing takes
+* its place — the lesson's graph it pushed out of the panel does not come
+* back docked; the panel folds to its header instead (unfold to see it).
+*/
+async function closeForGood(slot) {
+	const wasAside = lessonSuspended;
+	lessonSuspended = false;
+	await setMode(slot, "closed");
+	if (wasAside) await setEmbeddedFolded(true);
+}
 function hideLayer() {
 	layer?.classList.add("hidden");
 	if (layerOwner?.home) delete layerOwner.home.dataset.away;
@@ -49112,7 +49156,7 @@ var lessonSuspended = false;
 /** Bring the docked lesson graph back once the global graph leaves the layer
 *  (unless the learner folded the section meanwhile). */
 function restoreDocked() {
-	if (!lessonSuspended) return;
+	if (!lessonSuspended || globalHome) return;
 	lessonSuspended = false;
 	const slot = lessonSlot;
 	if (!slot?.home) return;
@@ -49136,12 +49180,13 @@ function getGlobalSlot() {
 		adapter,
 		label: "Knowledge Graph — all lessons",
 		modes: [
+			"embedded",
 			"popup",
 			"fullscreen",
 			"closed"
 		],
 		onRequestMode: (m) => {
-			setMode(slot, m);
+			m === "closed" ? closeForGood(slot) : setMode(slot, m);
 		},
 		actions: { openLesson: (id, s, t) => {
 			openLesson(id, s, t);
@@ -49217,7 +49262,7 @@ function updateStatusButton() {
 function syncLessonSection() {
 	const { section } = lessonSectionEls();
 	if (!section) return;
-	const hasGraph = !!lessonSlot && lessonSlot.parsed.concepts.length > 0;
+	const hasGraph = !!lessonSlot && lessonSlot.parsed.concepts.length > 0 || !!globalHome;
 	const poppedOut = layerOwner !== null;
 	section.classList.toggle("hidden", !hasGraph || poppedOut);
 }
@@ -49253,7 +49298,7 @@ function onLessonLoaded(spec) {
 	activeLesson.focus = null;
 	activeLesson.placeFocus = null;
 	if (raw === void 0 || !lessonId || !els.section || !els.slot) {
-		els.section?.classList.add("hidden");
+		syncLessonSection();
 		followActiveLesson();
 		return;
 	}
@@ -49267,7 +49312,7 @@ function onLessonLoaded(spec) {
 	if (parsed.issues.length) console.warn(`[knowledge-graph] ${lessonId}:\n  ` + parsed.issues.join("\n  "));
 	mergeIntoGraph(knowledgeStore, parsed);
 	if (!parsed.concepts.length) {
-		els.section.classList.add("hidden");
+		syncLessonSection();
 		followActiveLesson();
 		return;
 	}
@@ -49293,7 +49338,7 @@ function onLessonLoaded(spec) {
 			"fullscreen"
 		],
 		onRequestMode: (m) => {
-			setMode(slot, m);
+			m === "closed" ? setEmbeddedFolded(true) : setMode(slot, m);
 		},
 		actions: { openLesson: (id, sc, st) => {
 			openLesson(id, sc, st);
@@ -49334,7 +49379,8 @@ function saveFolded(folded) {
 	} catch {}
 }
 /** Fold the section to its header (closing the graph) or open it (mounting it). */
-async function setEmbeddedFolded(folded, remember = true) {
+/** The panel's header and slot, folded or open (no graph is mounted or closed here). */
+function paintFold(folded) {
 	const els = lessonSectionEls();
 	if (!els.slot || !els.head || !els.toggle) return;
 	els.head.classList.toggle("side-section-folded", folded);
@@ -49343,7 +49389,14 @@ async function setEmbeddedFolded(folded, remember = true) {
 	els.toggle.setAttribute("aria-label", els.toggle.title);
 	els.toggle.setAttribute("aria-expanded", String(!folded));
 	els.slot.classList.toggle("hidden", folded);
+}
+async function setEmbeddedFolded(folded, remember = true) {
+	const els = lessonSectionEls();
+	if (!els.slot || !els.head || !els.toggle) return;
+	if (globalHome && !remember) return;
+	paintFold(folded);
 	if (remember) saveFolded(folded);
+	if (folded && globalHome && globalSlot) await setMode(globalSlot, "closed");
 	if (!lessonSlot) return;
 	const mode = lessonSlot.explorer.vm.presentation;
 	if (folded) {
@@ -49351,6 +49404,7 @@ async function setEmbeddedFolded(folded, remember = true) {
 		lessonSlot.home = null;
 		await setMode(lessonSlot, "closed");
 		lessonSlot.home = els.slot;
+		delete els.slot.dataset.away;
 	} else if (mode !== "embedded") {
 		loadGlobalKnowledge();
 		await setMode(lessonSlot, "embedded");
