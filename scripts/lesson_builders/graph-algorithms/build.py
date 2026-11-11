@@ -2879,7 +2879,7 @@ def prim_trace(adj):
     trace, emit = recorder(st)
     emit(L('seen = [False] * n'), 'No node is in the tree yet.')
     st['heap'] = [[0, 0, -1]]
-    emit(L('heap = [(0, 0, -1)]'), 'Start at node 0: it costs nothing to reach.')
+    emit(L('heap = [(0, 0, -1)]'), 'Start at node 0: it costs nothing to reach, and `-1` is a sentinel: reached from no node.')
     emit(L('tree, cost = [], 0'), 'The tree starts empty, at cost 0.')
     while st['heap']:
         emit(L('while heap'), f'{len(st["heap"])} candidate edge{"s" if len(st["heap"]) > 1 else ""} in the heap.')
@@ -2943,7 +2943,7 @@ def mst_annotations():
         A.expr(K, 'for w, a, b in sorted(edges)', 'sorted(edges)', 'Cheapest first: a cheap edge is never passed over for a dearer one doing the same job.'),
         A.expr(K, 'if ra == rb', 'ra == rb', 'Already connected through the tree: this edge would close a cycle.'),
         A.expr(K, 'if len(tree) == n - 1', 'len(tree) == n - 1', 'A tree on `n` nodes has `n - 1` edges: done, the rest need not be looked at.'),
-        A.expr(P, 'heap = [(0, 0, -1)]', '(0, 0, -1)', 'Node `0` reached for free from nowhere: the tree\'s first node.'),
+        A.expr(P, 'heap = [(0, 0, -1)]', '(0, 0, -1)', 'Node `0` reached for free from nowhere (`-1`, a sentinel: no node): the tree\'s first node.'),
         A.expr(P, 'if seen[u]', 'seen[u]', 'Already in the tree, reached by a cheaper edge earlier: this one is stale.'),
         A.expr(P, 'heapq.heappush(heap, (wv, v, u))', '(wv, v, u)', 'Every edge out of the tree goes on the heap; the cheapest comes off next.'),
     ]
@@ -4264,6 +4264,10 @@ GLOSSARY = {
     'in-degree': _g("The number of edges coming into a node: how many prerequisites it still waits on. Kahn's algorithm starts from the nodes with in-degree 0.", ['in-degrees', 'indegree']),
     'DFS': _g('Depth-first search: follow one path as deep as it goes before backing up, by recursion or an explicit stack. $O(V + E)$.', ['depth-first search', 'depth-first']),
     'BFS': _g('Breadth-first search: visit everything one edge away, then two, and so on, using a queue. In an unweighted graph it finds shortest paths in $O(V + E)$.', ['breadth-first search', 'breadth-first']),
+    'sentinel': _g('A special value that cannot be real data, standing for "none" or "not yet": `-1` for no parent or '
+                   'not reached (a node index is never negative), $\\infty$ for a distance not found yet. One array, or '
+                   'one heap entry, then carries the special case, so the loop needs no separate branch for it, as in '
+                   "Prim's `(0, 0, -1)`: the start, reached at no cost from no node.", ['sentinels', 'sentinel value', 'sentinel values']),
     'visited': _g('The set (or array) of nodes already reached. Checking it before entering a node keeps a traversal from going round a cycle forever and visits each node once.', ['visited set']),
     'connected component': _g('A largest group of nodes all reachable from each other in an undirected graph. One traversal from an unvisited node marks a whole component.', ['connected components', 'component', 'components']),
     'flood fill': _g('Marking every cell reachable from a start cell through matching neighbours, by DFS or BFS on the grid: counting islands is a flood fill from each unvisited land cell.'),
@@ -4348,6 +4352,7 @@ CONCEPTS = [
        definition='Repeatedly removing the nodes of degree 1 (the leaves), layer by layer, until the centre is left.',
        refs=[_at(4, 1, 'Tree centre')]),
     _c('dsa.visited-set', 'Visited Set', 'invariant', 'visited'),
+    _c('dsa.sentinel', 'Sentinel Value', 'technique', 'sentinel'),
     # Traversals
     _c('dsa.dfs', 'Depth-First Search', 'technique', 'DFS', refs=[_at(2, None, 'Go deep first')]),
     _c('dsa.bfs', 'Breadth-First Search', 'technique', 'BFS', refs=[_at(3, None, 'Level by level')]),
@@ -4448,6 +4453,12 @@ RELATIONS = [
     _r('dsa.town-judge', 'uses', 'dsa.in-degree'),
     _r('dsa.adjacency-list', 'prerequisite-of', 'dsa.dfs'),
     _r('dsa.adjacency-list', 'prerequisite-of', 'dsa.bfs'),
+    _r('dsa.bfs', 'uses', 'dsa.sentinel', 'dist = -1 marks a node not reached yet, so dist doubles as the visited set.'),
+    _r('dsa.two-colouring', 'uses', 'dsa.sentinel', 'color = -1: no team yet.'),
+    _r('dsa.prim', 'uses', 'dsa.sentinel', 'The start entry (0, 0, -1) is reached from no node: it goes through the same loop and adds no edge.'),
+    _r('dsa.dijkstra', 'uses', 'dsa.sentinel', 'Every distance starts at infinity: not found yet.'),
+    _r('dsa.bellman-ford', 'uses', 'dsa.sentinel', 'Distances start at infinity; an edge from a node still at infinity is skipped.'),
+    _r('dsa.sentinel', 'related-to', 'dsa.visited-set'),
     # Traversals
     _r('dsa.dfs', 'uses', 'dsa.visited-set'),
     _r('dsa.bfs', 'uses', 'dsa.visited-set'),

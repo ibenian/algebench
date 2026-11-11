@@ -37,6 +37,10 @@
       "aliases": ["breadth-first search", "breadth-first"],
       "markdown": "Breadth-first search: visit everything one edge away, then two, and so on, using a queue. In an unweighted graph it finds shortest paths in $O(V + E)$."
     },
+    "sentinel": {
+      "aliases": ["sentinels", "sentinel value", "sentinel values"],
+      "markdown": "A special value that cannot be real data, standing for \"none\" or \"not yet\": `-1` for no parent or not reached (a node index is never negative), $\\infty$ for a distance not found yet. One array, or one heap entry, then carries the special case, so the loop needs no separate branch for it, as in Prim's `(0, 0, -1)`: the start, reached at no cost from no node."
+    },
     "visited": {
       "aliases": ["visited set"],
       "markdown": "The set (or array) of nodes already reached. Checking it before entering a node keeps a traversal from going round a cycle forever and visits each node once."
@@ -240,6 +244,7 @@
         ]
       },
       {"id": "dsa.visited-set", "label": "Visited Set", "category": "invariant", "glossary": "visited"},
+      {"id": "dsa.sentinel", "label": "Sentinel Value", "category": "technique", "glossary": "sentinel"},
       {
         "id": "dsa.dfs",
         "label": "Depth-First Search",
@@ -580,6 +585,12 @@
       {"source": "dsa.town-judge", "target": "dsa.in-degree", "type": "uses"},
       {"source": "dsa.adjacency-list", "target": "dsa.dfs", "type": "prerequisite-of"},
       {"source": "dsa.adjacency-list", "target": "dsa.bfs", "type": "prerequisite-of"},
+      {"source": "dsa.bfs", "target": "dsa.sentinel", "type": "uses", "description": "dist = -1 marks a node not reached yet, so dist doubles as the visited set."},
+      {"source": "dsa.two-colouring", "target": "dsa.sentinel", "type": "uses", "description": "color = -1: no team yet."},
+      {"source": "dsa.prim", "target": "dsa.sentinel", "type": "uses", "description": "The start entry (0, 0, -1) is reached from no node: it goes through the same loop and adds no edge."},
+      {"source": "dsa.dijkstra", "target": "dsa.sentinel", "type": "uses", "description": "Every distance starts at infinity: not found yet."},
+      {"source": "dsa.bellman-ford", "target": "dsa.sentinel", "type": "uses", "description": "Distances start at infinity; an edge from a node still at infinity is skipped."},
+      {"source": "dsa.sentinel", "target": "dsa.visited-set", "type": "related-to"},
       {"source": "dsa.dfs", "target": "dsa.visited-set", "type": "uses"},
       {"source": "dsa.bfs", "target": "dsa.visited-set", "type": "uses"},
       {"source": "dsa.dfs", "target": "dsa.recursion", "type": "uses"},
@@ -2194,7 +2205,7 @@
         {"line": 13, "col": 19, "endCol": 32, "text": "Cheapest first: a cheap edge is never passed over for a dearer one doing the same job."},
         {"line": 15, "col": 11, "endCol": 19, "text": "Already connected through the tree: this edge would close a cycle."},
         {"line": 20, "col": 11, "endCol": 29, "text": "A tree on `n` nodes has `n - 1` edges: done, the rest need not be looked at."},
-        {"line": 26, "col": 12, "endCol": 22, "text": "Node `0` reached for free from nowhere: the tree's first node."},
+        {"line": 26, "col": 12, "endCol": 22, "text": "Node `0` reached for free from nowhere (`-1`, a sentinel: no node): the tree's first node."},
         {"line": 30, "col": 11, "endCol": 18, "text": "Already in the tree, reached by a cheaper edge earlier: this one is stale."},
         {"line": 38, "col": 37, "endCol": 47, "text": "Every edge out of the tree goes on the heap; the cheapest comes off next."}
       ],
@@ -2243,7 +2254,7 @@
         {"line": 21, "scene": "mst", "step": "run", "snapshot": 41, "label": "Connect everything cheaply (minimum spanning tree) · 6 edges join all 7 nodes: the tree is complete. The rest are never looked at."},
         {"line": 22, "scene": "mst", "step": "run", "snapshot": 42, "label": "Connect everything cheaply (minimum spanning tree) · Minimum spanning tree: 6 edges, total weight 22."},
         {"line": 25, "scene": "mst", "step": "prim", "snapshot": 0, "label": "Prim: grow one tree · No node is in the tree yet."},
-        {"line": 26, "scene": "mst", "step": "prim", "snapshot": 1, "label": "Prim: grow one tree · Start at node 0: it costs nothing to reach."},
+        {"line": 26, "scene": "mst", "step": "prim", "snapshot": 1, "label": "Prim: grow one tree · Start at node 0: it costs nothing to reach, and `-1` is a sentinel: reached from no node."},
         {"line": 27, "scene": "mst", "step": "prim", "snapshot": 2, "label": "Prim: grow one tree · The tree starts empty, at cost 0."},
         {"line": 28, "scene": "mst", "step": "prim", "snapshot": 3, "label": "Prim: grow one tree · 1 candidate edge in the heap."},
         {"line": 29, "scene": "mst", "step": "prim", "snapshot": 4, "label": "Prim: grow one tree · Pop the cheapest: reach 0."},
@@ -28380,7 +28391,7 @@
             "checkText": "check: —",
             "result": "—",
             "line": 26,
-            "message": "Start at node 0: it costs nothing to reach.",
+            "message": "Start at node 0: it costs nothing to reach, and `-1` is a sentinel: reached from no node.",
             "heapPairs": [],
             "heapNames": ["0→0"],
             "treeNames": []
