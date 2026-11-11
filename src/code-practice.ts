@@ -210,6 +210,14 @@ export function setupCodePractice(): void {
     const EMPTY_REPORT = 'The coach reviews each new line, after a pause, or on Check.';
     const clearReport = () => { reportSummary.textContent = '';reportGrip.classList.remove('fresh', 'perfect');report.replaceChildren(Object.assign(el('div', 'cp-report-empty'), {textContent: EMPTY_REPORT})); };
     clearReport();
+    // Read at the bottom, the thread stays at the bottom: whatever grows it (words as they're said, the reply's
+    // rendered markdown, Help me, a quiz card, the pane itself resized) keeps the newest line in view. Scrolled up
+    // to read back, it stays put. A replay scrolls to each bubble it says itself.
+    let reportPinned = true;
+    report.addEventListener('scroll', () => { reportPinned = report.scrollTop + report.clientHeight >= report.scrollHeight - 24; }, {passive: true});
+    const keepReportPinned = () => { if (reportPinned && !replaying) report.scrollTop = report.scrollHeight; };
+    new MutationObserver(keepReportPinned).observe(report, {childList: true, subtree: true, characterData: true});
+    new ResizeObserver(keepReportPinned).observe(report);
     // The editor's own header, as the review's: what it holds and how much of it is typed exactly.
     // A part of Type along, not a pane of its own: its header folds it (the review takes the room) but sizes nothing.
     const codeHead = el('div', 'side-section-head side-section-foldable cp-code-head');
