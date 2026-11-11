@@ -185,6 +185,472 @@
       "markdown": "Pairing nodes across the two sides of a bipartite graph, each used at most once. Maximum matching is a max flow with unit capacities."
     }
   },
+  "knowledgeGraph": {
+    "mainConcept": "dsa.graph-algorithm-map",
+    "concepts": [
+      {
+        "id": "dsa.graph-algorithm-map",
+        "label": "Choosing a Graph Algorithm",
+        "category": "technique",
+        "definition": "Reading the question (reach? order? cheapest? every pair? capacities?) to pick the graph algorithm that fits.",
+        "refs": [
+          {"scene": 0, "label": "The map"}
+        ]
+      },
+      {"id": "dsa.graph", "label": "Graph", "category": "data-structure", "definition": "Nodes joined by edges, directed or not, weighted or not. Every algorithm here walks one."},
+      {
+        "id": "dsa.adjacency-list",
+        "label": "Adjacency List",
+        "category": "data-structure",
+        "glossary": "adjacency list",
+        "refs": [
+          {"scene": 1, "label": "Store a graph"}
+        ]
+      },
+      {"id": "dsa.adjacency-matrix", "label": "Adjacency Matrix", "category": "data-structure", "glossary": "adjacency matrix"},
+      {"id": "dsa.edge-list", "label": "Edge List", "category": "data-structure", "glossary": "edge list"},
+      {"id": "dsa.directed-graph", "label": "Directed Graph", "category": "concept", "glossary": "directed"},
+      {"id": "dsa.undirected-graph", "label": "Undirected Graph", "category": "concept", "glossary": "undirected"},
+      {"id": "dsa.dag", "label": "Directed Acyclic Graph", "category": "data-structure", "glossary": "DAG"},
+      {
+        "id": "dsa.degree",
+        "label": "Degree",
+        "category": "concept",
+        "glossary": "degree",
+        "refs": [
+          {"scene": 4, "label": "Count degrees"}
+        ]
+      },
+      {
+        "id": "dsa.in-degree",
+        "label": "In-Degree",
+        "category": "concept",
+        "glossary": "in-degree",
+        "refs": [
+          {"scene": 4, "step": 0, "label": "Town judge"}
+        ]
+      },
+      {
+        "id": "dsa.degree-peeling",
+        "label": "Peeling by Degree",
+        "category": "technique",
+        "definition": "Repeatedly removing the nodes of degree 1 (the leaves), layer by layer, until the centre is left.",
+        "refs": [
+          {"scene": 4, "step": 1, "label": "Tree centre"}
+        ]
+      },
+      {"id": "dsa.visited-set", "label": "Visited Set", "category": "invariant", "glossary": "visited"},
+      {
+        "id": "dsa.dfs",
+        "label": "Depth-First Search",
+        "category": "technique",
+        "glossary": "DFS",
+        "refs": [
+          {"scene": 2, "label": "Go deep first"}
+        ]
+      },
+      {
+        "id": "dsa.bfs",
+        "label": "Breadth-First Search",
+        "category": "technique",
+        "glossary": "BFS",
+        "refs": [
+          {"scene": 3, "label": "Level by level"}
+        ]
+      },
+      {"id": "dsa.recursion", "label": "Recursion", "category": "technique", "definition": "A function calling itself on a smaller problem; recursive DFS uses the call stack as its stack."},
+      {"id": "dsa.deque", "label": "Deque", "category": "data-structure", "glossary": "deque"},
+      {"id": "dsa.multi-source-bfs", "label": "Multi-Source BFS", "category": "technique", "glossary": "multi-source BFS"},
+      {
+        "id": "dsa.grid-traversal",
+        "label": "Grid Traversal",
+        "category": "technique",
+        "definition": "Treating a matrix as a graph whose nodes are cells and whose edges join neighbours, then flooding it with DFS or BFS.",
+        "refs": [
+          {"scene": 5, "label": "A grid is a graph"}
+        ]
+      },
+      {
+        "id": "dsa.flood-fill",
+        "label": "Flood Fill",
+        "category": "technique",
+        "glossary": "flood fill",
+        "refs": [
+          {"scene": 5, "step": 0, "label": "By DFS"},
+          {"scene": 5, "step": 1, "label": "By BFS"}
+        ]
+      },
+      {"id": "dsa.connected-components", "label": "Connected Components", "category": "problem", "glossary": "connected component"},
+      {
+        "id": "dsa.graph-cycle-detection",
+        "label": "Cycle Detection in a Graph",
+        "category": "technique",
+        "glossary": "cycle",
+        "refs": [
+          {"scene": 6, "label": "Is there a cycle?"}
+        ]
+      },
+      {
+        "id": "dsa.three-state-dfs",
+        "label": "Three-State DFS",
+        "category": "technique",
+        "definition": "Marking nodes new, in progress and done: meeting an in-progress node again is a back edge, so a cycle.",
+        "refs": [
+          {"scene": 6, "step": 0, "label": "Directed: three states"}
+        ]
+      },
+      {"id": "dsa.back-edge", "label": "Back Edge", "category": "concept", "glossary": "back edge"},
+      {
+        "id": "dsa.skip-parent",
+        "label": "Skipping the Parent",
+        "category": "technique",
+        "definition": "In an undirected graph each edge is seen from both ends; the edge back to the parent is not a cycle.",
+        "refs": [
+          {"scene": 6, "step": 1, "label": "Undirected: skip the parent"}
+        ]
+      },
+      {
+        "id": "dsa.bipartite",
+        "label": "Bipartite Graph",
+        "category": "concept",
+        "glossary": "bipartite",
+        "refs": [
+          {"scene": 7, "label": "Two teams"}
+        ]
+      },
+      {
+        "id": "dsa.two-colouring",
+        "label": "Two-Colouring",
+        "category": "technique",
+        "definition": "Giving each node one of two colours so every edge joins different colours, by BFS or DFS; a clash means an odd cycle.",
+        "refs": [
+          {"scene": 7, "step": 0, "label": "Colour by BFS"},
+          {"scene": 7, "step": 2, "label": "Colour by DFS"}
+        ]
+      },
+      {
+        "id": "dsa.odd-cycle",
+        "label": "Odd Cycle",
+        "category": "concept",
+        "glossary": "odd cycle",
+        "refs": [
+          {"scene": 7, "step": 1, "label": "An odd cycle"}
+        ]
+      },
+      {
+        "id": "dsa.topological-sort",
+        "label": "Topological Sort",
+        "category": "technique",
+        "glossary": "topological sort",
+        "refs": [
+          {"scene": 8, "label": "Order by dependencies"}
+        ]
+      },
+      {
+        "id": "dsa.dfs-finish-order",
+        "label": "DFS Finish Order",
+        "category": "technique",
+        "definition": "A node finishes after everything it reaches; listing nodes by finish time, reversed, gives a topological order.",
+        "refs": [
+          {"scene": 8, "step": 0, "label": "Finish order, reversed"}
+        ]
+      },
+      {
+        "id": "dsa.kahn",
+        "label": "Kahn's Algorithm",
+        "category": "technique",
+        "glossary": "Kahn's algorithm",
+        "refs": [
+          {"scene": 8, "step": 1, "label": "Kahn"},
+          {"scene": 6, "step": 2, "label": "Count indegrees"}
+        ]
+      },
+      {
+        "id": "dsa.union-find",
+        "label": "Union-Find",
+        "category": "data-structure",
+        "glossary": "union-find",
+        "refs": [
+          {"scene": 9, "label": "Group as edges arrive"}
+        ]
+      },
+      {"id": "dsa.path-compression", "label": "Path Compression", "category": "technique", "glossary": "path compression"},
+      {"id": "dsa.union-by-rank", "label": "Union by Rank", "category": "technique", "glossary": "union by rank"},
+      {
+        "id": "dsa.mst",
+        "label": "Minimum Spanning Tree",
+        "category": "problem",
+        "glossary": "minimum spanning tree",
+        "refs": [
+          {"scene": 10, "label": "Connect everything cheaply"}
+        ]
+      },
+      {
+        "id": "dsa.kruskal",
+        "label": "Kruskal's Algorithm",
+        "category": "technique",
+        "glossary": "Kruskal's algorithm",
+        "refs": [
+          {"scene": 10, "step": 0, "label": "Cheapest edge first"}
+        ]
+      },
+      {
+        "id": "dsa.prim",
+        "label": "Prim's Algorithm",
+        "category": "technique",
+        "glossary": "Prim's algorithm",
+        "refs": [
+          {"scene": 10, "step": 1, "label": "Grow one tree"}
+        ]
+      },
+      {"id": "dsa.cut-property", "label": "Cut Property", "category": "invariant", "glossary": "cut property"},
+      {"id": "dsa.shortest-path", "label": "Shortest Path", "category": "problem", "glossary": "shortest path"},
+      {"id": "dsa.relaxation", "label": "Edge Relaxation", "category": "technique", "glossary": "relax"},
+      {
+        "id": "dsa.dijkstra",
+        "label": "Dijkstra's Algorithm",
+        "category": "technique",
+        "glossary": "Dijkstra's algorithm",
+        "refs": [
+          {"scene": 11, "label": "Cheapest route"}
+        ]
+      },
+      {"id": "dsa.heap", "label": "Heap", "category": "data-structure", "glossary": "heap"},
+      {
+        "id": "dsa.zero-one-bfs",
+        "label": "0-1 BFS",
+        "category": "technique",
+        "glossary": "0-1 BFS",
+        "refs": [
+          {"scene": 12, "label": "Weights of 0 or 1"}
+        ]
+      },
+      {
+        "id": "dsa.a-star",
+        "label": "A* Search",
+        "category": "technique",
+        "glossary": "A*",
+        "refs": [
+          {"scene": 13, "label": "Guided search"}
+        ]
+      },
+      {"id": "dsa.heuristic", "label": "Heuristic", "category": "concept", "glossary": "heuristic"},
+      {"id": "dsa.admissible-heuristic", "label": "Admissible Heuristic", "category": "invariant", "glossary": "admissible"},
+      {
+        "id": "dsa.bellman-ford",
+        "label": "Bellman-Ford",
+        "category": "technique",
+        "glossary": "Bellman-Ford",
+        "refs": [
+          {"scene": 14, "label": "Negative edges"}
+        ]
+      },
+      {
+        "id": "dsa.negative-cycle",
+        "label": "Negative Cycle",
+        "category": "concept",
+        "glossary": "negative cycle",
+        "refs": [
+          {"scene": 14, "step": 1, "label": "A negative cycle"}
+        ]
+      },
+      {
+        "id": "dsa.floyd-warshall",
+        "label": "Floyd-Warshall",
+        "category": "technique",
+        "glossary": "Floyd-Warshall",
+        "refs": [
+          {"scene": 15, "label": "Every pair at once"}
+        ]
+      },
+      {
+        "id": "dsa.all-pairs-shortest-paths",
+        "label": "All-Pairs Shortest Paths",
+        "category": "problem",
+        "definition": "The shortest distance between every pair of nodes.",
+        "refs": [
+          {"scene": 15, "label": "Every pair"}
+        ]
+      },
+      {
+        "id": "dsa.bridge",
+        "label": "Bridge",
+        "category": "concept",
+        "glossary": "bridge",
+        "refs": [
+          {"scene": 16, "label": "Critical edges"}
+        ]
+      },
+      {
+        "id": "dsa.articulation-point",
+        "label": "Articulation Point",
+        "category": "concept",
+        "glossary": "articulation point",
+        "refs": [
+          {"scene": 16, "label": "Critical nodes"}
+        ]
+      },
+      {"id": "dsa.low-link", "label": "Low-Link Values", "category": "technique", "glossary": "low-link"},
+      {
+        "id": "dsa.scc",
+        "label": "Strongly Connected Component",
+        "category": "concept",
+        "glossary": "strongly connected component",
+        "refs": [
+          {"scene": 17, "label": "Mutual reachability"}
+        ]
+      },
+      {
+        "id": "dsa.hierholzer",
+        "label": "Hierholzer's Algorithm",
+        "category": "technique",
+        "glossary": "Hierholzer's algorithm",
+        "refs": [
+          {"scene": 18, "label": "Use every edge once"}
+        ]
+      },
+      {
+        "id": "dsa.euler-path",
+        "label": "Euler Path",
+        "category": "problem",
+        "glossary": "Euler path",
+        "refs": [
+          {"scene": 18, "label": "Euler path"}
+        ]
+      },
+      {
+        "id": "dsa.max-flow",
+        "label": "Maximum Flow",
+        "category": "problem",
+        "glossary": "max flow",
+        "refs": [
+          {"scene": 19, "label": "Push as much as fits"}
+        ]
+      },
+      {"id": "dsa.augmenting-path", "label": "Augmenting Path", "category": "technique", "glossary": "augmenting path"},
+      {"id": "dsa.residual-graph", "label": "Residual Graph", "category": "concept", "glossary": "residual graph"},
+      {
+        "id": "dsa.bipartite-matching",
+        "label": "Bipartite Matching",
+        "category": "problem",
+        "glossary": "bipartite matching",
+        "refs": [
+          {"scene": 19, "label": "Matching"}
+        ]
+      },
+      {
+        "id": "dsa.town-judge",
+        "label": "Find the Town Judge",
+        "category": "problem",
+        "definition": "Find the one person everyone trusts who trusts nobody: in-degree n − 1, out-degree 0.",
+        "refs": [
+          {"scene": 4, "label": "Town judge"}
+        ]
+      },
+      {
+        "id": "dsa.course-schedule",
+        "label": "Course Schedule",
+        "category": "problem",
+        "definition": "Order courses so each comes after its prerequisites, or report that a cycle makes it impossible.",
+        "refs": [
+          {"scene": 8, "label": "Course order"}
+        ]
+      },
+      {"id": "cs.time-complexity", "label": "Time Complexity", "category": "analysis", "definition": "How the running time grows with the input size, in big-O."}
+    ],
+    "relations": [
+      {"source": "dsa.graph-algorithm-map", "target": "dsa.dfs", "type": "related-to"},
+      {"source": "dsa.graph-algorithm-map", "target": "dsa.bfs", "type": "related-to"},
+      {"source": "dsa.graph-algorithm-map", "target": "dsa.topological-sort", "type": "related-to"},
+      {"source": "dsa.graph-algorithm-map", "target": "dsa.union-find", "type": "related-to"},
+      {"source": "dsa.graph-algorithm-map", "target": "dsa.mst", "type": "related-to"},
+      {"source": "dsa.graph-algorithm-map", "target": "dsa.shortest-path", "type": "related-to"},
+      {"source": "dsa.graph-algorithm-map", "target": "dsa.scc", "type": "related-to"},
+      {"source": "dsa.graph-algorithm-map", "target": "dsa.euler-path", "type": "related-to"},
+      {"source": "dsa.graph-algorithm-map", "target": "dsa.max-flow", "type": "related-to"},
+      {"source": "dsa.graph-algorithm-map", "target": "cs.time-complexity", "type": "uses", "description": "The graph size says which algorithm is fast enough."},
+      {"source": "dsa.adjacency-list", "target": "dsa.graph", "type": "part-of", "description": "One way to store it: each node with its neighbours."},
+      {"source": "dsa.adjacency-matrix", "target": "dsa.graph", "type": "part-of"},
+      {"source": "dsa.edge-list", "target": "dsa.graph", "type": "part-of"},
+      {"source": "dsa.directed-graph", "target": "dsa.graph", "type": "specializes"},
+      {"source": "dsa.undirected-graph", "target": "dsa.graph", "type": "specializes"},
+      {"source": "dsa.dag", "target": "dsa.directed-graph", "type": "specializes"},
+      {"source": "dsa.in-degree", "target": "dsa.degree", "type": "specializes"},
+      {"source": "dsa.degree-peeling", "target": "dsa.degree", "type": "uses"},
+      {"source": "dsa.town-judge", "target": "dsa.in-degree", "type": "uses"},
+      {"source": "dsa.adjacency-list", "target": "dsa.dfs", "type": "prerequisite-of"},
+      {"source": "dsa.adjacency-list", "target": "dsa.bfs", "type": "prerequisite-of"},
+      {"source": "dsa.dfs", "target": "dsa.visited-set", "type": "uses"},
+      {"source": "dsa.bfs", "target": "dsa.visited-set", "type": "uses"},
+      {"source": "dsa.dfs", "target": "dsa.recursion", "type": "uses"},
+      {"source": "dsa.bfs", "target": "dsa.deque", "type": "uses", "description": "The frontier is a queue."},
+      {"source": "dsa.bfs", "target": "dsa.shortest-path", "type": "solves", "description": "On unweighted graphs: the level is the distance."},
+      {"source": "dsa.multi-source-bfs", "target": "dsa.bfs", "type": "specializes"},
+      {"source": "dsa.grid-traversal", "target": "dsa.dfs", "type": "uses"},
+      {"source": "dsa.grid-traversal", "target": "dsa.bfs", "type": "uses"},
+      {"source": "dsa.flood-fill", "target": "dsa.grid-traversal", "type": "specializes"},
+      {"source": "dsa.dfs", "target": "dsa.connected-components", "type": "solves"},
+      {"source": "dsa.union-find", "target": "dsa.connected-components", "type": "solves", "description": "Grouping as edges arrive, without a traversal."},
+      {"source": "dsa.three-state-dfs", "target": "dsa.dfs", "type": "specializes"},
+      {"source": "dsa.three-state-dfs", "target": "dsa.graph-cycle-detection", "type": "solves", "description": "In a directed graph."},
+      {"source": "dsa.three-state-dfs", "target": "dsa.back-edge", "type": "uses"},
+      {"source": "dsa.skip-parent", "target": "dsa.graph-cycle-detection", "type": "solves", "description": "In an undirected graph."},
+      {"source": "dsa.kahn", "target": "dsa.graph-cycle-detection", "type": "solves", "description": "Nodes left with in-degree above 0 sit on a cycle."},
+      {"source": "dsa.union-find", "target": "dsa.graph-cycle-detection", "type": "solves", "description": "An edge joining two nodes already in one group closes a cycle."},
+      {"source": "dsa.two-colouring", "target": "dsa.bipartite", "type": "solves"},
+      {"source": "dsa.two-colouring", "target": "dsa.bfs", "type": "uses"},
+      {"source": "dsa.two-colouring", "target": "dsa.dfs", "type": "uses"},
+      {"source": "dsa.odd-cycle", "target": "dsa.bipartite", "type": "related-to", "description": "A graph is bipartite exactly when it has no odd cycle."},
+      {"source": "dsa.topological-sort", "target": "dsa.dag", "type": "uses", "description": "It exists exactly when the graph has no cycle."},
+      {"source": "dsa.topological-sort", "target": "dsa.course-schedule", "type": "solves"},
+      {"source": "dsa.dfs-finish-order", "target": "dsa.topological-sort", "type": "specializes"},
+      {"source": "dsa.dfs-finish-order", "target": "dsa.dfs", "type": "uses"},
+      {"source": "dsa.kahn", "target": "dsa.topological-sort", "type": "specializes"},
+      {"source": "dsa.kahn", "target": "dsa.in-degree", "type": "uses"},
+      {"source": "dsa.kahn", "target": "dsa.bfs", "type": "uses"},
+      {"source": "dsa.graph-cycle-detection", "target": "dsa.topological-sort", "type": "prerequisite-of"},
+      {"source": "dsa.union-find", "target": "dsa.path-compression", "type": "uses"},
+      {"source": "dsa.union-find", "target": "dsa.union-by-rank", "type": "uses"},
+      {"source": "dsa.kruskal", "target": "dsa.mst", "type": "solves"},
+      {"source": "dsa.prim", "target": "dsa.mst", "type": "solves"},
+      {"source": "dsa.kruskal", "target": "dsa.union-find", "type": "uses", "description": "Skip an edge whose ends are already joined."},
+      {"source": "dsa.kruskal", "target": "dsa.edge-list", "type": "uses", "description": "Sorted by weight."},
+      {"source": "dsa.prim", "target": "dsa.heap", "type": "uses"},
+      {"source": "dsa.kruskal", "target": "dsa.cut-property", "type": "maintains"},
+      {"source": "dsa.prim", "target": "dsa.cut-property", "type": "maintains"},
+      {"source": "dsa.prim", "target": "dsa.dijkstra", "type": "related-to", "description": "Same loop; Prim keys by edge weight, Dijkstra by distance."},
+      {"source": "dsa.dijkstra", "target": "dsa.shortest-path", "type": "solves", "description": "Non-negative weights."},
+      {"source": "dsa.dijkstra", "target": "dsa.heap", "type": "uses"},
+      {"source": "dsa.dijkstra", "target": "dsa.relaxation", "type": "uses"},
+      {"source": "dsa.zero-one-bfs", "target": "dsa.shortest-path", "type": "solves", "description": "Weights of 0 or 1."},
+      {"source": "dsa.zero-one-bfs", "target": "dsa.deque", "type": "uses", "description": "Free edges to the front, paid to the back."},
+      {"source": "dsa.zero-one-bfs", "target": "dsa.dijkstra", "type": "specializes"},
+      {"source": "dsa.a-star", "target": "dsa.dijkstra", "type": "specializes", "description": "Priority = distance so far + a heuristic estimate of what is left."},
+      {"source": "dsa.a-star", "target": "dsa.heuristic", "type": "uses"},
+      {"source": "dsa.a-star", "target": "dsa.admissible-heuristic", "type": "uses", "description": "An estimate that never overshoots keeps the answer optimal."},
+      {"source": "dsa.admissible-heuristic", "target": "dsa.heuristic", "type": "specializes"},
+      {"source": "dsa.bellman-ford", "target": "dsa.shortest-path", "type": "solves", "description": "Negative edges allowed."},
+      {"source": "dsa.bellman-ford", "target": "dsa.relaxation", "type": "uses"},
+      {"source": "dsa.bellman-ford", "target": "dsa.negative-cycle", "type": "solves", "description": "An edge still relaxing after n − 1 rounds."},
+      {"source": "dsa.floyd-warshall", "target": "dsa.all-pairs-shortest-paths", "type": "solves"},
+      {"source": "dsa.all-pairs-shortest-paths", "target": "dsa.shortest-path", "type": "specializes"},
+      {"source": "dsa.relaxation", "target": "dsa.dijkstra", "type": "prerequisite-of"},
+      {"source": "dsa.low-link", "target": "dsa.dfs", "type": "uses"},
+      {"source": "dsa.low-link", "target": "dsa.bridge", "type": "solves"},
+      {"source": "dsa.low-link", "target": "dsa.articulation-point", "type": "solves"},
+      {"source": "dsa.low-link", "target": "dsa.scc", "type": "solves", "description": "Tarjan's algorithm."},
+      {"source": "dsa.scc", "target": "dsa.dag", "type": "related-to", "description": "Contracting each component gives a DAG."},
+      {"source": "dsa.scc", "target": "dsa.connected-components", "type": "specializes", "description": "For directed graphs: every node reaches every other."},
+      {"source": "dsa.hierholzer", "target": "dsa.euler-path", "type": "solves"},
+      {"source": "dsa.hierholzer", "target": "dsa.dfs", "type": "uses"},
+      {"source": "dsa.euler-path", "target": "dsa.degree", "type": "uses", "description": "It exists only when at most two nodes have odd degree (or in ≠ out)."},
+      {"source": "dsa.augmenting-path", "target": "dsa.max-flow", "type": "solves"},
+      {"source": "dsa.augmenting-path", "target": "dsa.residual-graph", "type": "uses"},
+      {"source": "dsa.augmenting-path", "target": "dsa.bfs", "type": "uses", "description": "Edmonds-Karp finds each path by BFS."},
+      {"source": "dsa.max-flow", "target": "dsa.bipartite-matching", "type": "solves", "description": "Source to one side, other side to sink, capacity 1."},
+      {"source": "dsa.bipartite-matching", "target": "dsa.bipartite", "type": "uses"}
+    ]
+  },
   "codeFiles": [
     {
       "id": "representations",

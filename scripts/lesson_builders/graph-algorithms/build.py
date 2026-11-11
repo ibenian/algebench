@@ -4306,7 +4306,229 @@ GLOSSARY = {
     'bipartite matching': _g('Pairing nodes across the two sides of a bipartite graph, each used at most once. Maximum matching is a max flow with unit capacities.', ['matching']),
 }
 
-lesson = {'title': 'Graph algorithms', 'glossary': GLOSSARY, 'codeFiles': codeFiles, 'scenes': scenes}
+# The Knowledge Graph: the algorithms, the structures and ideas they rest on, and the problems they solve. Ids are
+# shared with other lessons (dsa.graph, dsa.dfs, dsa.bfs, dsa.union-find, dsa.heap...) so the global graph merges
+# them. Each algorithm is referenced at its scene (listed before the problems, so it wins the scene's opening view),
+# and later steps name what they teach, so the focus follows navigation.
+def _at(scene, step=None, label=None):
+    ref = {'scene': scene}
+    if step is not None:
+        ref['step'] = step
+    if label:
+        ref['label'] = label
+    return ref
+
+
+def _c(cid, label, category, glossary=None, definition=None, refs=None):
+    c = {'id': cid, 'label': label, 'category': category}
+    if glossary:
+        c['glossary'] = glossary
+    if definition:
+        c['definition'] = definition
+    if refs:
+        c['refs'] = refs
+    return c
+
+
+CONCEPTS = [
+    _c('dsa.graph-algorithm-map', 'Choosing a Graph Algorithm', 'technique',
+       definition='Reading the question (reach? order? cheapest? every pair? capacities?) to pick the graph algorithm that fits.',
+       refs=[_at(0, None, 'The map')]),
+    # Representations and basic ideas
+    _c('dsa.graph', 'Graph', 'data-structure', definition='Nodes joined by edges, directed or not, weighted or not. Every algorithm here walks one.'),
+    _c('dsa.adjacency-list', 'Adjacency List', 'data-structure', 'adjacency list', refs=[_at(1, None, 'Store a graph')]),
+    _c('dsa.adjacency-matrix', 'Adjacency Matrix', 'data-structure', 'adjacency matrix'),
+    _c('dsa.edge-list', 'Edge List', 'data-structure', 'edge list'),
+    _c('dsa.directed-graph', 'Directed Graph', 'concept', 'directed'),
+    _c('dsa.undirected-graph', 'Undirected Graph', 'concept', 'undirected'),
+    _c('dsa.dag', 'Directed Acyclic Graph', 'data-structure', 'DAG'),
+    _c('dsa.degree', 'Degree', 'concept', 'degree', refs=[_at(4, None, 'Count degrees')]),
+    _c('dsa.in-degree', 'In-Degree', 'concept', 'in-degree', refs=[_at(4, 0, 'Town judge')]),
+    _c('dsa.degree-peeling', 'Peeling by Degree', 'technique',
+       definition='Repeatedly removing the nodes of degree 1 (the leaves), layer by layer, until the centre is left.',
+       refs=[_at(4, 1, 'Tree centre')]),
+    _c('dsa.visited-set', 'Visited Set', 'invariant', 'visited'),
+    # Traversals
+    _c('dsa.dfs', 'Depth-First Search', 'technique', 'DFS', refs=[_at(2, None, 'Go deep first')]),
+    _c('dsa.bfs', 'Breadth-First Search', 'technique', 'BFS', refs=[_at(3, None, 'Level by level')]),
+    _c('dsa.recursion', 'Recursion', 'technique', definition='A function calling itself on a smaller problem; recursive DFS uses the call stack as its stack.'),
+    _c('dsa.deque', 'Deque', 'data-structure', 'deque'),
+    _c('dsa.multi-source-bfs', 'Multi-Source BFS', 'technique', 'multi-source BFS'),
+    _c('dsa.grid-traversal', 'Grid Traversal', 'technique',
+       definition='Treating a matrix as a graph whose nodes are cells and whose edges join neighbours, then flooding it with DFS or BFS.',
+       refs=[_at(5, None, 'A grid is a graph')]),
+    _c('dsa.flood-fill', 'Flood Fill', 'technique', 'flood fill', refs=[_at(5, 0, 'By DFS'), _at(5, 1, 'By BFS')]),
+    _c('dsa.connected-components', 'Connected Components', 'problem', 'connected component'),
+    # Cycles and colouring
+    _c('dsa.graph-cycle-detection', 'Cycle Detection in a Graph', 'technique', 'cycle',
+       refs=[_at(6, None, 'Is there a cycle?')]),
+    _c('dsa.three-state-dfs', 'Three-State DFS', 'technique',
+       definition='Marking nodes new, in progress and done: meeting an in-progress node again is a back edge, so a cycle.',
+       refs=[_at(6, 0, 'Directed: three states')]),
+    _c('dsa.back-edge', 'Back Edge', 'concept', 'back edge'),
+    _c('dsa.skip-parent', 'Skipping the Parent', 'technique',
+       definition='In an undirected graph each edge is seen from both ends; the edge back to the parent is not a cycle.',
+       refs=[_at(6, 1, 'Undirected: skip the parent')]),
+    _c('dsa.bipartite', 'Bipartite Graph', 'concept', 'bipartite', refs=[_at(7, None, 'Two teams')]),
+    _c('dsa.two-colouring', 'Two-Colouring', 'technique',
+       definition='Giving each node one of two colours so every edge joins different colours, by BFS or DFS; a clash means an odd cycle.',
+       refs=[_at(7, 0, 'Colour by BFS'), _at(7, 2, 'Colour by DFS')]),
+    _c('dsa.odd-cycle', 'Odd Cycle', 'concept', 'odd cycle', refs=[_at(7, 1, 'An odd cycle')]),
+    # Ordering and grouping
+    _c('dsa.topological-sort', 'Topological Sort', 'technique', 'topological sort', refs=[_at(8, None, 'Order by dependencies')]),
+    _c('dsa.dfs-finish-order', 'DFS Finish Order', 'technique',
+       definition="A node finishes after everything it reaches; listing nodes by finish time, reversed, gives a topological order.",
+       refs=[_at(8, 0, 'Finish order, reversed')]),
+    _c('dsa.kahn', "Kahn's Algorithm", 'technique', "Kahn's algorithm", refs=[_at(8, 1, 'Kahn'), _at(6, 2, 'Count indegrees')]),
+    _c('dsa.union-find', 'Union-Find', 'data-structure', 'union-find', refs=[_at(9, None, 'Group as edges arrive')]),
+    _c('dsa.path-compression', 'Path Compression', 'technique', 'path compression'),
+    _c('dsa.union-by-rank', 'Union by Rank', 'technique', 'union by rank'),
+    # Spanning trees
+    _c('dsa.mst', 'Minimum Spanning Tree', 'problem', 'minimum spanning tree', refs=[_at(10, None, 'Connect everything cheaply')]),
+    _c('dsa.kruskal', "Kruskal's Algorithm", 'technique', "Kruskal's algorithm", refs=[_at(10, 0, 'Cheapest edge first')]),
+    _c('dsa.prim', "Prim's Algorithm", 'technique', "Prim's algorithm", refs=[_at(10, 1, 'Grow one tree')]),
+    _c('dsa.cut-property', 'Cut Property', 'invariant', 'cut property'),
+    # Shortest paths
+    _c('dsa.shortest-path', 'Shortest Path', 'problem', 'shortest path'),
+    _c('dsa.relaxation', 'Edge Relaxation', 'technique', 'relax'),
+    _c('dsa.dijkstra', "Dijkstra's Algorithm", 'technique', "Dijkstra's algorithm", refs=[_at(11, None, 'Cheapest route')]),
+    _c('dsa.heap', 'Heap', 'data-structure', 'heap'),
+    _c('dsa.zero-one-bfs', '0-1 BFS', 'technique', '0-1 BFS', refs=[_at(12, None, 'Weights of 0 or 1')]),
+    _c('dsa.a-star', 'A* Search', 'technique', 'A*', refs=[_at(13, None, 'Guided search')]),
+    _c('dsa.heuristic', 'Heuristic', 'concept', 'heuristic'),
+    _c('dsa.admissible-heuristic', 'Admissible Heuristic', 'invariant', 'admissible'),
+    _c('dsa.bellman-ford', 'Bellman-Ford', 'technique', 'Bellman-Ford', refs=[_at(14, None, 'Negative edges')]),
+    _c('dsa.negative-cycle', 'Negative Cycle', 'concept', 'negative cycle', refs=[_at(14, 1, 'A negative cycle')]),
+    _c('dsa.floyd-warshall', 'Floyd-Warshall', 'technique', 'Floyd-Warshall', refs=[_at(15, None, 'Every pair at once')]),
+    _c('dsa.all-pairs-shortest-paths', 'All-Pairs Shortest Paths', 'problem',
+       definition='The shortest distance between every pair of nodes.', refs=[_at(15, None, 'Every pair')]),
+    # Connectivity
+    _c('dsa.bridge', 'Bridge', 'concept', 'bridge', refs=[_at(16, None, 'Critical edges')]),
+    _c('dsa.articulation-point', 'Articulation Point', 'concept', 'articulation point', refs=[_at(16, None, 'Critical nodes')]),
+    _c('dsa.low-link', 'Low-Link Values', 'technique', 'low-link'),
+    _c('dsa.scc', 'Strongly Connected Component', 'concept', 'strongly connected component', refs=[_at(17, None, 'Mutual reachability')]),
+    # Euler paths and flow
+    _c('dsa.hierholzer', "Hierholzer's Algorithm", 'technique', "Hierholzer's algorithm", refs=[_at(18, None, 'Use every edge once')]),
+    _c('dsa.euler-path', 'Euler Path', 'problem', 'Euler path', refs=[_at(18, None, 'Euler path')]),
+    _c('dsa.max-flow', 'Maximum Flow', 'problem', 'max flow', refs=[_at(19, None, 'Push as much as fits')]),
+    _c('dsa.augmenting-path', 'Augmenting Path', 'technique', 'augmenting path'),
+    _c('dsa.residual-graph', 'Residual Graph', 'concept', 'residual graph'),
+    _c('dsa.bipartite-matching', 'Bipartite Matching', 'problem', 'bipartite matching', refs=[_at(19, None, 'Matching')]),
+    # Problems the scenes solve
+    _c('dsa.town-judge', 'Find the Town Judge', 'problem',
+       definition='Find the one person everyone trusts who trusts nobody: in-degree n − 1, out-degree 0.', refs=[_at(4, None, 'Town judge')]),
+    _c('dsa.course-schedule', 'Course Schedule', 'problem',
+       definition='Order courses so each comes after its prerequisites, or report that a cycle makes it impossible.',
+       refs=[_at(8, None, 'Course order')]),
+    _c('cs.time-complexity', 'Time Complexity', 'analysis', definition='How the running time grows with the input size, in big-O.'),
+]
+
+
+def _r(source, rtype, target, description=None):
+    r = {'source': source, 'target': target, 'type': rtype}
+    if description:
+        r['description'] = description
+    return r
+
+
+RELATIONS = [
+    *[_r('dsa.graph-algorithm-map', 'related-to', t) for t in (
+        'dsa.dfs', 'dsa.bfs', 'dsa.topological-sort', 'dsa.union-find', 'dsa.mst', 'dsa.shortest-path',
+        'dsa.scc', 'dsa.euler-path', 'dsa.max-flow')],
+    _r('dsa.graph-algorithm-map', 'uses', 'cs.time-complexity', 'The graph size says which algorithm is fast enough.'),
+    # Representations
+    _r('dsa.adjacency-list', 'part-of', 'dsa.graph', 'One way to store it: each node with its neighbours.'),
+    _r('dsa.adjacency-matrix', 'part-of', 'dsa.graph'),
+    _r('dsa.edge-list', 'part-of', 'dsa.graph'),
+    _r('dsa.directed-graph', 'specializes', 'dsa.graph'),
+    _r('dsa.undirected-graph', 'specializes', 'dsa.graph'),
+    _r('dsa.dag', 'specializes', 'dsa.directed-graph'),
+    _r('dsa.in-degree', 'specializes', 'dsa.degree'),
+    _r('dsa.degree-peeling', 'uses', 'dsa.degree'),
+    _r('dsa.town-judge', 'uses', 'dsa.in-degree'),
+    _r('dsa.adjacency-list', 'prerequisite-of', 'dsa.dfs'),
+    _r('dsa.adjacency-list', 'prerequisite-of', 'dsa.bfs'),
+    # Traversals
+    _r('dsa.dfs', 'uses', 'dsa.visited-set'),
+    _r('dsa.bfs', 'uses', 'dsa.visited-set'),
+    _r('dsa.dfs', 'uses', 'dsa.recursion'),
+    _r('dsa.bfs', 'uses', 'dsa.deque', 'The frontier is a queue.'),
+    _r('dsa.bfs', 'solves', 'dsa.shortest-path', 'On unweighted graphs: the level is the distance.'),
+    _r('dsa.multi-source-bfs', 'specializes', 'dsa.bfs'),
+    _r('dsa.grid-traversal', 'uses', 'dsa.dfs'),
+    _r('dsa.grid-traversal', 'uses', 'dsa.bfs'),
+    _r('dsa.flood-fill', 'specializes', 'dsa.grid-traversal'),
+    _r('dsa.dfs', 'solves', 'dsa.connected-components'),
+    _r('dsa.union-find', 'solves', 'dsa.connected-components', 'Grouping as edges arrive, without a traversal.'),
+    # Cycles and colouring
+    _r('dsa.three-state-dfs', 'specializes', 'dsa.dfs'),
+    _r('dsa.three-state-dfs', 'solves', 'dsa.graph-cycle-detection', 'In a directed graph.'),
+    _r('dsa.three-state-dfs', 'uses', 'dsa.back-edge'),
+    _r('dsa.skip-parent', 'solves', 'dsa.graph-cycle-detection', 'In an undirected graph.'),
+    _r('dsa.kahn', 'solves', 'dsa.graph-cycle-detection', 'Nodes left with in-degree above 0 sit on a cycle.'),
+    _r('dsa.union-find', 'solves', 'dsa.graph-cycle-detection', 'An edge joining two nodes already in one group closes a cycle.'),
+    _r('dsa.two-colouring', 'solves', 'dsa.bipartite'),
+    _r('dsa.two-colouring', 'uses', 'dsa.bfs'),
+    _r('dsa.two-colouring', 'uses', 'dsa.dfs'),
+    _r('dsa.odd-cycle', 'related-to', 'dsa.bipartite', 'A graph is bipartite exactly when it has no odd cycle.'),
+    # Ordering and grouping
+    _r('dsa.topological-sort', 'uses', 'dsa.dag', 'It exists exactly when the graph has no cycle.'),
+    _r('dsa.topological-sort', 'solves', 'dsa.course-schedule'),
+    _r('dsa.dfs-finish-order', 'specializes', 'dsa.topological-sort'),
+    _r('dsa.dfs-finish-order', 'uses', 'dsa.dfs'),
+    _r('dsa.kahn', 'specializes', 'dsa.topological-sort'),
+    _r('dsa.kahn', 'uses', 'dsa.in-degree'),
+    _r('dsa.kahn', 'uses', 'dsa.bfs'),
+    _r('dsa.graph-cycle-detection', 'prerequisite-of', 'dsa.topological-sort'),
+    _r('dsa.union-find', 'uses', 'dsa.path-compression'),
+    _r('dsa.union-find', 'uses', 'dsa.union-by-rank'),
+    # Spanning trees
+    _r('dsa.kruskal', 'solves', 'dsa.mst'),
+    _r('dsa.prim', 'solves', 'dsa.mst'),
+    _r('dsa.kruskal', 'uses', 'dsa.union-find', 'Skip an edge whose ends are already joined.'),
+    _r('dsa.kruskal', 'uses', 'dsa.edge-list', 'Sorted by weight.'),
+    _r('dsa.prim', 'uses', 'dsa.heap'),
+    _r('dsa.kruskal', 'maintains', 'dsa.cut-property'),
+    _r('dsa.prim', 'maintains', 'dsa.cut-property'),
+    _r('dsa.prim', 'related-to', 'dsa.dijkstra', 'Same loop; Prim keys by edge weight, Dijkstra by distance.'),
+    # Shortest paths
+    _r('dsa.dijkstra', 'solves', 'dsa.shortest-path', 'Non-negative weights.'),
+    _r('dsa.dijkstra', 'uses', 'dsa.heap'),
+    _r('dsa.dijkstra', 'uses', 'dsa.relaxation'),
+    _r('dsa.zero-one-bfs', 'solves', 'dsa.shortest-path', 'Weights of 0 or 1.'),
+    _r('dsa.zero-one-bfs', 'uses', 'dsa.deque', 'Free edges to the front, paid to the back.'),
+    _r('dsa.zero-one-bfs', 'specializes', 'dsa.dijkstra'),
+    _r('dsa.a-star', 'specializes', 'dsa.dijkstra', 'Priority = distance so far + a heuristic estimate of what is left.'),
+    _r('dsa.a-star', 'uses', 'dsa.heuristic'),
+    _r('dsa.a-star', 'uses', 'dsa.admissible-heuristic', 'An estimate that never overshoots keeps the answer optimal.'),
+    _r('dsa.admissible-heuristic', 'specializes', 'dsa.heuristic'),
+    _r('dsa.bellman-ford', 'solves', 'dsa.shortest-path', 'Negative edges allowed.'),
+    _r('dsa.bellman-ford', 'uses', 'dsa.relaxation'),
+    _r('dsa.bellman-ford', 'solves', 'dsa.negative-cycle', 'An edge still relaxing after n − 1 rounds.'),
+    _r('dsa.floyd-warshall', 'solves', 'dsa.all-pairs-shortest-paths'),
+    _r('dsa.all-pairs-shortest-paths', 'specializes', 'dsa.shortest-path'),
+    _r('dsa.relaxation', 'prerequisite-of', 'dsa.dijkstra'),
+    # Connectivity
+    _r('dsa.low-link', 'uses', 'dsa.dfs'),
+    _r('dsa.low-link', 'solves', 'dsa.bridge'),
+    _r('dsa.low-link', 'solves', 'dsa.articulation-point'),
+    _r('dsa.low-link', 'solves', 'dsa.scc', "Tarjan's algorithm."),
+    _r('dsa.scc', 'related-to', 'dsa.dag', 'Contracting each component gives a DAG.'),
+    _r('dsa.scc', 'specializes', 'dsa.connected-components', 'For directed graphs: every node reaches every other.'),
+    # Euler paths and flow
+    _r('dsa.hierholzer', 'solves', 'dsa.euler-path'),
+    _r('dsa.hierholzer', 'uses', 'dsa.dfs'),
+    _r('dsa.euler-path', 'uses', 'dsa.degree', 'It exists only when at most two nodes have odd degree (or in ≠ out).'),
+    _r('dsa.augmenting-path', 'solves', 'dsa.max-flow'),
+    _r('dsa.augmenting-path', 'uses', 'dsa.residual-graph'),
+    _r('dsa.augmenting-path', 'uses', 'dsa.bfs', 'Edmonds-Karp finds each path by BFS.'),
+    _r('dsa.max-flow', 'solves', 'dsa.bipartite-matching', 'Source to one side, other side to sink, capacity 1.'),
+    _r('dsa.bipartite-matching', 'uses', 'dsa.bipartite'),
+]
+
+KNOWLEDGE_GRAPH = {'mainConcept': 'dsa.graph-algorithm-map', 'concepts': CONCEPTS, 'relations': RELATIONS}
+
+lesson = {'title': 'Graph algorithms', 'glossary': GLOSSARY, 'knowledgeGraph': KNOWLEDGE_GRAPH, 'codeFiles': codeFiles, 'scenes': scenes}
 out = ROOT / 'scenes/draft/graph-algorithms.json'
 out.write_text(dumps_compact_leaves(lesson) + '\n')
 print('wrote', out, len(scenes), 'scenes')
