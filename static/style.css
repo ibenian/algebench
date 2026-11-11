@@ -6427,6 +6427,9 @@ body:has(.push-array) #legend { display: none; }
 .cp-cheer.pop { animation: cp-pop .45s cubic-bezier(.3, 1.6, .5, 1); }
 @keyframes cp-pop { 0% { transform: scale(.85); opacity: 0; } 100% { transform: none; opacity: 1; } }
 .cp-report { --report-h: 140px; display: flex; flex-direction: column; gap: 10px; margin: -8px -14px -10px; padding: 12px 14px 10px; height: var(--report-h); overflow-y: auto; flex: 0 0 auto; background: var(--panel-bg); }
+/* Scrolling panes hold their own absolutely positioned bits (KaTeX's hidden MathML copy of every formula): otherwise
+   those are placed against the panel's body, far down a long thread, and the body scrolls into blank space. */
+.cp-report, .cp-compare, .cp-alt { position: relative; }
 .cp-report-empty { color: var(--muted-color); font-style: italic; font-size: 12.5px; padding: 0 6px; }
 /* The review thread reads as the chat; the user's comments are their messages. */
 .cp-msg .msg-avatar { width: 26px; height: 26px; }
