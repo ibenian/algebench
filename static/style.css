@@ -6156,7 +6156,9 @@ body:has(.push-array) #legend { display: none; }
 .kg-resize:hover, .kg-resize.dragging { background: color-mix(in srgb, var(--accent-color) 30%, transparent); }
 #lesson-kg-head.side-section-folded ~ .kg-resize, #lesson-kg-section:has(#lesson-kg-slot.hidden) .kg-resize { display: none; }
 
-#kg-layer { position: fixed; inset: 0; z-index: 900; pointer-events: none; }
+/* A floating window: over the presenter's laser, spotlight and drawings (8997–9000), which point at the page
+   beneath it, and over the learning plan (1200); under Type along's focus mode (9500), which lifts it again. */
+#kg-layer { position: fixed; inset: 0; z-index: 9100; pointer-events: none; }
 #kg-layer.hidden { display: none; }
 .kg-layer-scrim { position: absolute; inset: 0; background: var(--scrim); pointer-events: auto; display: none; }
 #kg-layer[data-mode="fullscreen"] .kg-layer-scrim { display: block; }
@@ -6454,7 +6456,9 @@ body:has(.push-array) #legend { display: none; }
 body.cp-focus-mode #explanation-panel, body.cp-focus-mode #tab-doc { display: flex !important; }
 body.cp-focus-mode .ai-pointer { z-index: 9600; }   /* the hand draws on the code canvas, over the panel */
 body.cp-focus-mode #main-content { z-index: 9500; }   /* its stacking context holds the panel: lift it over the title bar */
-.code-practice.cp-focus { position: fixed; inset: 0; z-index: 9500; flex: none !important; max-height: none !important; min-height: 0; border-top: 0; background: var(--page-bg); }
+body.cp-focus-mode #kg-layer { z-index: 9550; }   /* a graph opened from the status bar comes over focus mode, not behind it */
+/* Over the whole page but the status bar (22px), which stays in view as in every other mode. */
+.code-practice.cp-focus { position: fixed; inset: 0 0 22px 0; z-index: 9500; flex: none !important; max-height: none !important; min-height: 0; border-top: 0; background: var(--page-bg); }
 .cp-focus .cp-resize, .cp-focus .cp-hide-tool { display: none; }
 .code-practice:not(.cp-focus) .cp-present-tool { display: none; }
 .cp-tool.cp-present-tool { display: inline-flex; align-items: center; gap: 3px; }

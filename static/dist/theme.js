@@ -5,6 +5,10 @@ var BRACES_ICON = "<svg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"
 var CODE_ICON = "<svg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M8 6l-6 6 6 6\"/><path d=\"M16 6l6 6-6 6\"/></svg>";
 /** ⛶ Open full screen (the embedded proof's pop-out control). */
 var FULLSCREEN_ICON = "<svg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3\"/></svg>";
+/** Expand a docked pane to fill the window (Knowledge Graph fullscreen, Type along focus): corners with arrows out. */
+var WINDOW_FULLSCREEN_ICON = "<svg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" aria-hidden=\"true\"><path d=\"M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5\"/><path d=\"M9 9l-5-5M15 9l5-5M9 15l-5 5M15 15l5 5\"/></svg>";
+/** Back into the lesson panel (dock a pane again): a panel with its lower section. */
+var WINDOW_DOCK_ICON = "<svg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"4\" width=\"18\" height=\"16\" rx=\"2\"/><path d=\"M3 14h18\"/></svg>";
 /** AI — a bot/assistant head, for marking AI (chat) messages. Stroke outline in
 *  the same 14×14 style as the toolbar icons; eyes + antenna tip are filled dots. */
 var AI_ICON = "<svg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"4.5\" y=\"7\" width=\"15\" height=\"12\" rx=\"3\"/><path d=\"M12 3v4\"/><circle cx=\"12\" cy=\"3\" r=\"1.1\" fill=\"currentColor\" stroke=\"none\"/><circle cx=\"9.5\" cy=\"13\" r=\"1.2\" fill=\"currentColor\" stroke=\"none\"/><circle cx=\"14.5\" cy=\"13\" r=\"1.2\" fill=\"currentColor\" stroke=\"none\"/></svg>";
@@ -3037,6 +3041,6 @@ function wireThemeToggle(btn, { key = THEME_KEY, onChange } = {}) {
 	return paint;
 }
 //#endregion
-export { PREV_ICON as C, USER_ICON as D, UNDOCK_ICON as E, PLAY_ICON as S, TRASH_ICON as T, GEAR_ICON as _, wireThemeToggle as a, PAUSE_ICON as b, AI_ICON as c, CODE_ICON as d, DOCK_BOTTOM_ICON as f, FUNCTION_ANALYSIS_ICON as g, FULLSCREEN_ICON as h, persistTheme as i, ANGLE_LOCK_ICON as l, FIRST_ICON as m, applyTheme as n, validateProofData as o, DOCK_LEFT_ICON as p, initialTheme as r, ProofAnimator as s, THEMES as t, BRACES_ICON as u, LAST_ICON as v, SHARE_VIEW_ICON as w, PLAN_ICON as x, NEXT_ICON as y };
+export { PREV_ICON as C, USER_ICON as D, UNDOCK_ICON as E, WINDOW_DOCK_ICON as O, PLAY_ICON as S, TRASH_ICON as T, GEAR_ICON as _, wireThemeToggle as a, PAUSE_ICON as b, AI_ICON as c, CODE_ICON as d, DOCK_BOTTOM_ICON as f, FUNCTION_ANALYSIS_ICON as g, FULLSCREEN_ICON as h, persistTheme as i, WINDOW_FULLSCREEN_ICON as k, ANGLE_LOCK_ICON as l, FIRST_ICON as m, applyTheme as n, validateProofData as o, DOCK_LEFT_ICON as p, initialTheme as r, ProofAnimator as s, THEMES as t, BRACES_ICON as u, LAST_ICON as v, SHARE_VIEW_ICON as w, PLAN_ICON as x, NEXT_ICON as y };
 
 //# sourceMappingURL=theme.js.map

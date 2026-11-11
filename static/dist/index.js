@@ -48313,18 +48313,11 @@ function createKnowledgeAdapter(deps) {
 			}).join("") + `</ul>`;
 			return h;
 		},
-		askPrompt(node, kg, view) {
-			const d = node.data;
-			const rels = kg.edgesOf(node.id).map((e) => sentence(kg, e));
-			let q = `Explain the concept "${d.label}".`;
-			if (rels.length) q += `\nIts relationships in the knowledge graph: ${rels.slice(0, 12).join("; ")}.`;
-			q += visibleContext(kg, view, node.id);
-			q += `\nHow does "${d.label}" connect to the other concepts I'm looking at?`;
-			return q;
+		askPrompt(node) {
+			return `Explain the concept "${node.data.label}" and how it connects to the concepts I'm looking at in my knowledge graph.`;
 		},
-		askEdgePrompt(edge, kg, view) {
-			const a = nodeName(kg, edge.source), b = nodeName(kg, edge.target);
-			return `Explain why "${a}" ${relationInfo(edge.type).verb} "${b}".` + (edge.data.description ? ` (The lesson says: ${edge.data.description})` : "") + visibleContext(kg, view);
+		askEdgePrompt(edge, kg) {
+			return `Explain why "${nodeName(kg, edge.source)}" ${relationInfo(edge.type).verb} "${nodeName(kg, edge.target)}".`;
 		},
 		crossLinks: (n) => (n.data.links ?? []).map((l) => ({
 			graphType: l.graphType,
@@ -48341,28 +48334,6 @@ function createKnowledgeAdapter(deps) {
 			]
 		})
 	};
-}
-/** "A uses B" — a relation as a sentence, read source → target. */
-function sentence(kg, e) {
-	const name = (id) => kg.getNode(id)?.data.label ?? id;
-	return `${name(e.source)} ${relationInfo(e.type).verb} ${name(e.target)}`;
-}
-var ASK_MAX_CONCEPTS = 30;
-var ASK_MAX_RELATIONS = 40;
-/**
-* The part of the graph on screen, for the tutor: the focus, every visible
-* concept and the visible relationships among them (bounded so a large view
-* can't flood the prompt; the cut is stated, not silent).
-*/
-function visibleContext(kg, view, exclude) {
-	const name = (id) => kg.getNode(id)?.data.label ?? id;
-	const ids = [...view.nodes].filter((id) => id !== exclude && kg.hasNode(id));
-	if (!ids.length) return "";
-	ids.sort((x, y) => x === view.focus ? -1 : y === view.focus ? 1 : name(x).localeCompare(name(y)));
-	let s = `\nOther concepts visible in my knowledge graph: ${ids.slice(0, ASK_MAX_CONCEPTS).map((id) => id === view.focus ? `${name(id)} (focus)` : name(id)).join(", ")}` + (ids.length > ASK_MAX_CONCEPTS ? ` and ${ids.length - ASK_MAX_CONCEPTS} more` : "") + ".";
-	const rels = [...view.edges].map((id) => kg.getEdge(id)).filter((e) => !!e);
-	if (rels.length) s += `\nVisible relationships: ${rels.slice(0, ASK_MAX_RELATIONS).map((e) => sentence(kg, e)).join("; ")}` + (rels.length > ASK_MAX_RELATIONS ? `; and ${rels.length - ASK_MAX_RELATIONS} more` : "") + ".";
-	return s;
 }
 /** The title of a lesson id, read off either endpoint's lesson refs. */
 function lessonTitleOf(kg, edge, lessonId) {
@@ -48578,11 +48549,20 @@ function trackForTutor(vm) {
 }
 /** Guards the focus sync above against echoing back and forth. */
 var syncingFocus = false;
-/** `runtime.knowledgeGraph` for the chat context; null until a graph was opened. */
+/**
+* `runtime.knowledgeGraph` for the chat context: the view last explored; before any graph was opened, the lesson's
+* own graph as it follows the lesson (its focus is the concept taught here), flagged `opened: false`. Null only
+* when the lesson has no graph and none was opened.
+*/
 function getKnowledgeGraphContext() {
-	if (!lastViewed) return null;
+	const vm = lastViewed ?? lessonSlot?.explorer.vm ?? null;
+	if (!vm) return null;
 	try {
-		return snapshotKnowledgeView(lastViewed, lastViewed.presentation !== "closed");
+		const snap = snapshotKnowledgeView(vm, vm.presentation !== "closed");
+		return lastViewed ? snap : {
+			...snap,
+			opened: false
+		};
 	} catch (err) {
 		console.warn("[knowledge-graph] context snapshot failed", err);
 		return null;
