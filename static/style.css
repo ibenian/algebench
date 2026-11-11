@@ -6213,6 +6213,10 @@ body:has(.push-array) #legend { display: none; }
 #kg-layer[data-mode="popup"] .kg-toolbar :is(button, input, select, a, .kg-search, .kg-scope) { cursor: pointer; }
 #kg-layer[data-mode="popup"] .kg-toolbar input { cursor: text; }
 .kg-layer-panel.kg-dragging { transition: none; user-select: none; }
+/* The pointer is captured by the panel while it moves or resizes: keep the move / resize cursor over whatever
+   passes under it (the canvas sets its own). */
+.kg-layer-panel.kg-dragging, .kg-layer-panel.kg-dragging * { cursor: move !important; }
+.kg-layer-panel.kg-resizing, .kg-layer-panel.kg-resizing * { cursor: nwse-resize !important; }
 
 .kg-explorer { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; font-family: var(--font-body); color: var(--text-color);
     container-type: inline-size; container-name: kg; }

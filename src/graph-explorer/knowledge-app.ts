@@ -394,9 +394,9 @@ function makePopupMovable(layerEl: HTMLElement, panel: HTMLElement): void {
         const r = panel.getBoundingClientRect();
         placePopup(panel, r.left, r.top, true);
         const ox = ev.clientX - r.width, oy = ev.clientY - r.height;
-        panel.classList.add('kg-dragging');
+        panel.classList.add('kg-dragging', 'kg-resizing');
         trackDrag(grip, ev, (x, y) => sizePopup(panel, x - ox, y - oy, false), (x, y) => {
-            panel.classList.remove('kg-dragging');
+            panel.classList.remove('kg-dragging', 'kg-resizing');
             sizePopup(panel, x - ox, y - oy, true);
         });
     });
