@@ -155,6 +155,632 @@
       "markdown": "Averaged over a whole run of operations: a step may occasionally be expensive, but the total over $n$ steps is bounded, such as each item being pushed and popped once, for $O(n)$ overall."
     }
   },
+  "knowledgeGraph": {
+    "mainConcept": "dsa.pattern-selection",
+    "concepts": [
+      {
+        "id": "dsa.pattern-selection",
+        "label": "Choosing a Pattern",
+        "category": "technique",
+        "definition": "Reading the input and the question (sorted? ranges? order? choices?) to pick the pattern that fits before writing any code.",
+        "refs": [
+          {"scene": 0, "label": "What are you given?"}
+        ]
+      },
+      {
+        "id": "dsa.prefix-sum",
+        "label": "Prefix Sum",
+        "category": "technique",
+        "glossary": "prefix sum",
+        "refs": [
+          {"scene": 1, "label": "Running totals"}
+        ]
+      },
+      {
+        "id": "dsa.hash-map-lookup",
+        "label": "Remember What You Have Seen",
+        "category": "technique",
+        "definition": "Store each item (or running value) in a hash map as you go, so \"have I seen its partner?\" is one lookup instead of a scan.",
+        "refs": [
+          {"scene": 2, "label": "Find the partner"},
+          {"scene": 2, "step": 1, "label": "Count by prefix"}
+        ]
+      },
+      {
+        "id": "dsa.two-pointers",
+        "label": "Two Pointers",
+        "category": "technique",
+        "glossary": "two pointers",
+        "refs": [
+          {"scene": 3, "label": "Squeeze from both ends"}
+        ]
+      },
+      {
+        "id": "dsa.sliding-window",
+        "label": "Sliding Window",
+        "category": "technique",
+        "glossary": "sliding window",
+        "refs": [
+          {"scene": 4, "label": "Slide a window"}
+        ]
+      },
+      {
+        "id": "dsa.kadane",
+        "label": "Kadane's Algorithm",
+        "category": "technique",
+        "glossary": "Kadane's algorithm",
+        "refs": [
+          {"scene": 5, "label": "Best running sum"}
+        ]
+      },
+      {
+        "id": "dsa.binary-search",
+        "label": "Binary Search",
+        "category": "technique",
+        "glossary": "binary search",
+        "refs": [
+          {"scene": 6, "label": "Halve the search"}
+        ]
+      },
+      {
+        "id": "dsa.interval-merging",
+        "label": "Merging Intervals",
+        "category": "technique",
+        "definition": "Sort intervals by start, then sweep once: an interval that starts before the current one ends extends it, otherwise it starts a new one.",
+        "refs": [
+          {"scene": 7, "label": "Merge overlapping ranges"}
+        ]
+      },
+      {
+        "id": "dsa.greedy",
+        "label": "Greedy",
+        "category": "technique",
+        "glossary": "greedy",
+        "refs": [
+          {"scene": 8, "label": "Take the best step now"}
+        ]
+      },
+      {
+        "id": "dsa.bit-manipulation",
+        "label": "Bit Manipulation",
+        "category": "technique",
+        "definition": "Working on the bits of integers directly: XOR to cancel pairs, masks to represent sets, shifts to multiply and divide by powers of two.",
+        "refs": [
+          {"scene": 9, "label": "Flip bits"}
+        ]
+      },
+      {"id": "dsa.xor", "label": "XOR", "category": "concept", "glossary": "XOR"},
+      {"id": "dsa.bitmask", "label": "Bitmask", "category": "concept", "glossary": "bitmask"},
+      {
+        "id": "dsa.kmp",
+        "label": "KMP String Matching",
+        "category": "technique",
+        "glossary": "KMP",
+        "refs": [
+          {"scene": 10, "label": "Find a word fast"}
+        ]
+      },
+      {
+        "id": "dsa.monotonic-stack",
+        "label": "Monotonic Stack",
+        "category": "technique",
+        "glossary": "monotonic stack",
+        "refs": [
+          {"scene": 12, "label": "Next bigger value"}
+        ]
+      },
+      {
+        "id": "dsa.monotonic-queue",
+        "label": "Monotonic Queue",
+        "category": "technique",
+        "glossary": "monotonic queue",
+        "refs": [
+          {"scene": 13, "label": "Max of every window"}
+        ]
+      },
+      {
+        "id": "dsa.fast-slow-pointers",
+        "label": "Fast & Slow Pointers",
+        "category": "technique",
+        "glossary": "tortoise and hare",
+        "refs": [
+          {"scene": 15, "label": "Tortoise and hare"},
+          {"scene": 15, "step": 1, "label": "Why phase 2 finds the entrance"}
+        ]
+      },
+      {
+        "id": "dsa.linked-list-reversal",
+        "label": "Linked List Reversal",
+        "category": "technique",
+        "definition": "Walk the list once, pointing each node back at the one before it, with three pointers: previous, current and next.",
+        "refs": [
+          {"scene": 16, "label": "Flip the links"}
+        ]
+      },
+      {
+        "id": "dsa.tree-traversal",
+        "label": "Tree Traversal",
+        "category": "technique",
+        "definition": "Visiting every node of a tree once, in an order chosen by when a node is handled relative to its subtrees.",
+        "refs": [
+          {"scene": 17, "label": "Walk a tree"}
+        ]
+      },
+      {
+        "id": "dsa.preorder",
+        "label": "Preorder",
+        "category": "technique",
+        "glossary": "preorder",
+        "refs": [
+          {"scene": 17, "label": "Preorder"}
+        ]
+      },
+      {
+        "id": "dsa.inorder",
+        "label": "Inorder",
+        "category": "technique",
+        "glossary": "inorder",
+        "refs": [
+          {"scene": 17, "step": 1, "label": "Inorder"}
+        ]
+      },
+      {
+        "id": "dsa.postorder",
+        "label": "Postorder",
+        "category": "technique",
+        "glossary": "postorder",
+        "refs": [
+          {"scene": 17, "step": 2, "label": "Postorder"}
+        ]
+      },
+      {
+        "id": "dsa.dfs",
+        "label": "Depth-First Search",
+        "category": "technique",
+        "glossary": "DFS",
+        "refs": [
+          {"scene": 17, "label": "DFS on a tree"}
+        ]
+      },
+      {
+        "id": "dsa.bfs",
+        "label": "Breadth-First Search",
+        "category": "technique",
+        "glossary": "BFS",
+        "refs": [
+          {"scene": 17, "step": 3, "label": "Level order"}
+        ]
+      },
+      {
+        "id": "dsa.grid-traversal",
+        "label": "Grid Traversal",
+        "category": "technique",
+        "definition": "Treating a matrix as a graph whose nodes are cells and whose edges join neighbours, then flooding it with DFS or BFS.",
+        "refs": [
+          {"scene": 18, "label": "Explore a grid"}
+        ]
+      },
+      {
+        "id": "dsa.topological-sort",
+        "label": "Topological Sort",
+        "category": "technique",
+        "glossary": "topological sort",
+        "refs": [
+          {"scene": 19, "label": "Order by dependencies"}
+        ]
+      },
+      {
+        "id": "dsa.kahn",
+        "label": "Kahn's Algorithm",
+        "category": "technique",
+        "glossary": "Kahn's algorithm",
+        "refs": [
+          {"scene": 19, "step": 1, "label": "Count in-degrees"}
+        ]
+      },
+      {"id": "dsa.in-degree", "label": "In-Degree", "category": "concept", "glossary": "in-degree"},
+      {
+        "id": "dsa.union-find",
+        "label": "Union-Find",
+        "category": "data-structure",
+        "glossary": "union-find",
+        "refs": [
+          {"scene": 20, "label": "Group connected items"}
+        ]
+      },
+      {
+        "id": "dsa.path-compression",
+        "label": "Path Compression",
+        "category": "technique",
+        "glossary": "path compression",
+        "refs": [
+          {"scene": 20, "step": 1, "label": "See the forest"}
+        ]
+      },
+      {"id": "dsa.union-by-rank", "label": "Union by Rank", "category": "technique", "glossary": "union by rank"},
+      {
+        "id": "dsa.recursion",
+        "label": "Recursion",
+        "category": "technique",
+        "glossary": "recursion",
+        "refs": [
+          {"scene": 21, "label": "One smaller copy"},
+          {"scene": 21, "step": 2, "label": "Two smaller copies"}
+        ]
+      },
+      {"id": "dsa.base-case", "label": "Base Case", "category": "invariant", "glossary": "base case"},
+      {"id": "dsa.call-stack", "label": "Call Stack", "category": "data-structure", "glossary": "call stack"},
+      {
+        "id": "dsa.memoization",
+        "label": "Memoization",
+        "category": "technique",
+        "glossary": "memoization",
+        "refs": [
+          {"scene": 21, "step": 1, "label": "Fast power with a memo"},
+          {"scene": 21, "step": 3, "label": "Fibonacci with a memo"}
+        ]
+      },
+      {
+        "id": "dsa.backtracking",
+        "label": "Backtracking",
+        "category": "technique",
+        "glossary": "backtracking",
+        "refs": [
+          {"scene": 22, "label": "Try, undo, retry"}
+        ]
+      },
+      {"id": "dsa.pruning", "label": "Pruning", "category": "technique", "glossary": "pruning"},
+      {
+        "id": "dsa.dynamic-programming",
+        "label": "Dynamic Programming",
+        "category": "technique",
+        "glossary": "dynamic programming",
+        "refs": [
+          {"scene": 23, "label": "Reuse answers"},
+          {"scene": 24, "label": "Fill a table"}
+        ]
+      },
+      {"id": "dsa.subproblem", "label": "Subproblem", "category": "concept", "glossary": "subproblem"},
+      {"id": "dsa.recurrence", "label": "Recurrence", "category": "concept", "glossary": "recurrence"},
+      {
+        "id": "dsa.array",
+        "label": "Array",
+        "category": "data-structure",
+        "definition": "Items in contiguous, indexed slots: $O(1)$ access by index. Most patterns here scan, sort or index into one.",
+        "refs": [
+          {"scene": 0, "step": 1, "label": "Sorted array"},
+          {"scene": 0, "step": 2, "label": "Unsorted array"},
+          {"scene": 0, "step": 3, "label": "Ranges in an array"}
+        ]
+      },
+      {
+        "id": "dsa.string",
+        "label": "String",
+        "category": "data-structure",
+        "definition": "A sequence of characters; most array patterns apply, plus prefix-based ones (tries, KMP).",
+        "refs": [
+          {"scene": 0, "step": 5, "label": "Strings"}
+        ]
+      },
+      {"id": "dsa.hash-map", "label": "Hash Map", "category": "data-structure", "glossary": "hash map"},
+      {"id": "dsa.stack", "label": "Stack", "category": "data-structure", "definition": "Last in, first out: push and pop at one end in $O(1)$."},
+      {"id": "dsa.deque", "label": "Deque", "category": "data-structure", "glossary": "deque"},
+      {
+        "id": "dsa.heap",
+        "label": "Heap",
+        "category": "data-structure",
+        "glossary": "heap",
+        "refs": [
+          {"scene": 14, "label": "Keep the best k"}
+        ]
+      },
+      {"id": "dsa.min-heap", "label": "Min-Heap", "category": "data-structure", "glossary": "min-heap"},
+      {
+        "id": "dsa.trie",
+        "label": "Trie",
+        "category": "data-structure",
+        "glossary": "trie",
+        "refs": [
+          {"scene": 11, "label": "Build and check prefixes"},
+          {"scene": 11, "step": 1, "label": "Search for whole words"}
+        ]
+      },
+      {
+        "id": "dsa.linked-list",
+        "label": "Linked List",
+        "category": "data-structure",
+        "glossary": "linked list",
+        "refs": [
+          {"scene": 0, "step": 6, "label": "Linked list"}
+        ]
+      },
+      {
+        "id": "dsa.binary-tree",
+        "label": "Binary Tree",
+        "category": "data-structure",
+        "definition": "Nodes with at most two children, left and right; recursion and traversals are its natural tools.",
+        "refs": [
+          {"scene": 0, "step": 7, "label": "Trees & graphs"}
+        ]
+      },
+      {"id": "dsa.graph", "label": "Graph", "category": "data-structure", "definition": "Nodes joined by edges, directed or not, stored as an adjacency list. Searches, orderings and groupings all walk it."},
+      {"id": "dsa.dag", "label": "Directed Acyclic Graph", "category": "data-structure", "definition": "A directed graph with no cycle; exactly the graphs that have a topological order."},
+      {
+        "id": "dsa.range-sum-query",
+        "label": "Range Sum Queries",
+        "category": "problem",
+        "definition": "Answer many \"sum of nums[i..j]\" queries on a fixed array.",
+        "refs": [
+          {"scene": 1, "label": "Range sums"}
+        ]
+      },
+      {
+        "id": "dsa.two-sum",
+        "label": "Two Sum",
+        "category": "problem",
+        "definition": "Find two numbers that add up to a target.",
+        "refs": [
+          {"scene": 2, "label": "Two Sum"},
+          {"scene": 3, "label": "Two Sum, sorted"}
+        ]
+      },
+      {
+        "id": "dsa.subarray-sum-k",
+        "label": "Subarray Sum Equals K",
+        "category": "problem",
+        "definition": "Count the contiguous subarrays whose sum is a target.",
+        "refs": [
+          {"scene": 2, "label": "Count by prefix"}
+        ]
+      },
+      {
+        "id": "dsa.max-window-sum",
+        "label": "Max Sum of k Consecutive",
+        "category": "problem",
+        "definition": "The largest sum of any k consecutive numbers.",
+        "refs": [
+          {"scene": 4, "label": "k consecutive"}
+        ]
+      },
+      {
+        "id": "dsa.maximum-subarray",
+        "label": "Maximum Subarray",
+        "category": "problem",
+        "definition": "The largest sum of any contiguous subarray.",
+        "refs": [
+          {"scene": 5, "label": "Maximum subarray"}
+        ]
+      },
+      {
+        "id": "dsa.rotated-array-search",
+        "label": "Search a Rotated Sorted Array",
+        "category": "problem",
+        "definition": "Find a target in a sorted array rotated at an unknown point, in $O(\\log n)$.",
+        "refs": [
+          {"scene": 6, "label": "Rotated array"}
+        ]
+      },
+      {
+        "id": "dsa.merge-intervals",
+        "label": "Merge Intervals",
+        "category": "problem",
+        "definition": "Merge every group of overlapping [start, end] intervals.",
+        "refs": [
+          {"scene": 7, "label": "Merge intervals"}
+        ]
+      },
+      {
+        "id": "dsa.jump-game",
+        "label": "Jump Game",
+        "category": "problem",
+        "definition": "Each value is the longest jump from its index; can you reach the last index?",
+        "refs": [
+          {"scene": 8, "label": "Jump game"}
+        ]
+      },
+      {
+        "id": "dsa.single-number",
+        "label": "Single Number",
+        "category": "problem",
+        "definition": "Every number appears twice except one; find it in $O(1)$ extra space.",
+        "refs": [
+          {"scene": 9, "label": "Single number"}
+        ]
+      },
+      {
+        "id": "dsa.substring-search",
+        "label": "Substring Search",
+        "category": "problem",
+        "definition": "Find every index where a pattern occurs in a text.",
+        "refs": [
+          {"scene": 10, "label": "Pattern in text"}
+        ]
+      },
+      {
+        "id": "dsa.next-greater-element",
+        "label": "Next Greater Element",
+        "category": "problem",
+        "definition": "For each item, the first later item bigger than it.",
+        "refs": [
+          {"scene": 12, "label": "Next bigger value"}
+        ]
+      },
+      {
+        "id": "dsa.sliding-window-maximum",
+        "label": "Sliding Window Maximum",
+        "category": "problem",
+        "definition": "The maximum of every window of k consecutive items.",
+        "refs": [
+          {"scene": 13, "label": "Window maxima"}
+        ]
+      },
+      {
+        "id": "dsa.kth-largest",
+        "label": "K-th Largest Element",
+        "category": "problem",
+        "definition": "The k-th largest element of an unsorted array.",
+        "refs": [
+          {"scene": 14, "label": "K-th largest"}
+        ]
+      },
+      {
+        "id": "dsa.cycle-detection",
+        "label": "Linked List Cycle",
+        "category": "problem",
+        "definition": "Detect a cycle in a linked list and find where it starts, in $O(1)$ space.",
+        "refs": [
+          {"scene": 15, "label": "Cycle detection"}
+        ]
+      },
+      {
+        "id": "dsa.number-of-islands",
+        "label": "Number of Islands",
+        "category": "problem",
+        "definition": "Count the groups of land cells joined up, down, left or right.",
+        "refs": [
+          {"scene": 18, "label": "Count islands"}
+        ]
+      },
+      {
+        "id": "dsa.task-scheduling",
+        "label": "Ordering Tasks with Dependencies",
+        "category": "problem",
+        "definition": "Order tasks so each comes after its prerequisites, or report a cycle.",
+        "refs": [
+          {"scene": 19, "label": "Course order"}
+        ]
+      },
+      {
+        "id": "dsa.connected-components",
+        "label": "Connected Components",
+        "category": "problem",
+        "definition": "Group items into the sets that are connected to each other.",
+        "refs": [
+          {"scene": 20, "label": "Groups"}
+        ]
+      },
+      {
+        "id": "dsa.subsets",
+        "label": "Subsets",
+        "category": "problem",
+        "definition": "Every subset of a list of distinct numbers.",
+        "refs": [
+          {"scene": 22, "label": "All subsets"}
+        ]
+      },
+      {
+        "id": "dsa.house-robber",
+        "label": "House Robber",
+        "category": "problem",
+        "definition": "The most money from houses in a row, never robbing two neighbours.",
+        "refs": [
+          {"scene": 23, "label": "House robber"}
+        ]
+      },
+      {
+        "id": "dsa.lcs",
+        "label": "Longest Common Subsequence",
+        "category": "problem",
+        "glossary": "longest common subsequence",
+        "refs": [
+          {"scene": 24, "label": "LCS"}
+        ]
+      },
+      {"id": "cs.time-complexity", "label": "Time Complexity", "category": "analysis", "definition": "How the running time grows with the input size, in big-O."},
+      {"id": "cs.amortized-analysis", "label": "Amortized Analysis", "category": "analysis", "glossary": "amortized"}
+    ],
+    "relations": [
+      {"source": "dsa.pattern-selection", "target": "dsa.prefix-sum", "type": "related-to"},
+      {"source": "dsa.pattern-selection", "target": "dsa.hash-map-lookup", "type": "related-to"},
+      {"source": "dsa.pattern-selection", "target": "dsa.two-pointers", "type": "related-to"},
+      {"source": "dsa.pattern-selection", "target": "dsa.sliding-window", "type": "related-to"},
+      {"source": "dsa.pattern-selection", "target": "dsa.binary-search", "type": "related-to"},
+      {"source": "dsa.pattern-selection", "target": "dsa.monotonic-stack", "type": "related-to"},
+      {"source": "dsa.pattern-selection", "target": "dsa.heap", "type": "related-to"},
+      {"source": "dsa.pattern-selection", "target": "dsa.fast-slow-pointers", "type": "related-to"},
+      {"source": "dsa.pattern-selection", "target": "dsa.tree-traversal", "type": "related-to"},
+      {"source": "dsa.pattern-selection", "target": "dsa.backtracking", "type": "related-to"},
+      {"source": "dsa.pattern-selection", "target": "dsa.dynamic-programming", "type": "related-to"},
+      {"source": "dsa.prefix-sum", "target": "dsa.range-sum-query", "type": "solves"},
+      {"source": "dsa.hash-map-lookup", "target": "dsa.two-sum", "type": "solves", "description": "Look up target − x among the numbers already seen."},
+      {"source": "dsa.hash-map-lookup", "target": "dsa.subarray-sum-k", "type": "solves", "description": "Count earlier prefix sums equal to the current one minus k."},
+      {"source": "dsa.two-pointers", "target": "dsa.two-sum", "type": "solves", "description": "On a sorted array: move the left pointer up when the sum is small, the right one down when it is big."},
+      {"source": "dsa.sliding-window", "target": "dsa.max-window-sum", "type": "solves"},
+      {"source": "dsa.kadane", "target": "dsa.maximum-subarray", "type": "solves"},
+      {"source": "dsa.binary-search", "target": "dsa.rotated-array-search", "type": "solves", "description": "One half of a rotated array is always sorted; check whether the target lies in it."},
+      {"source": "dsa.interval-merging", "target": "dsa.merge-intervals", "type": "solves"},
+      {"source": "dsa.greedy", "target": "dsa.jump-game", "type": "solves", "description": "Keep the farthest reachable index."},
+      {"source": "dsa.bit-manipulation", "target": "dsa.single-number", "type": "solves", "description": "XOR everything: pairs cancel."},
+      {"source": "dsa.kmp", "target": "dsa.substring-search", "type": "solves"},
+      {"source": "dsa.monotonic-stack", "target": "dsa.next-greater-element", "type": "solves"},
+      {"source": "dsa.monotonic-queue", "target": "dsa.sliding-window-maximum", "type": "solves"},
+      {"source": "dsa.heap", "target": "dsa.kth-largest", "type": "solves", "description": "A min-heap of size k keeps the k largest; its top is the answer."},
+      {"source": "dsa.fast-slow-pointers", "target": "dsa.cycle-detection", "type": "solves"},
+      {"source": "dsa.grid-traversal", "target": "dsa.number-of-islands", "type": "solves"},
+      {"source": "dsa.topological-sort", "target": "dsa.task-scheduling", "type": "solves"},
+      {"source": "dsa.union-find", "target": "dsa.connected-components", "type": "solves"},
+      {"source": "dsa.backtracking", "target": "dsa.subsets", "type": "solves"},
+      {"source": "dsa.dynamic-programming", "target": "dsa.house-robber", "type": "solves"},
+      {"source": "dsa.dynamic-programming", "target": "dsa.lcs", "type": "solves", "description": "A 2D table over prefixes of both strings."},
+      {"source": "dsa.hash-map-lookup", "target": "dsa.hash-map", "type": "uses"},
+      {"source": "dsa.prefix-sum", "target": "dsa.hash-map-lookup", "type": "related-to", "description": "Prefix sums in a hash map count subarrays with a given sum."},
+      {"source": "dsa.two-pointers", "target": "dsa.array", "type": "uses"},
+      {"source": "dsa.sliding-window", "target": "dsa.two-pointers", "type": "specializes", "description": "Both pointers move the same way, bounding a window."},
+      {"source": "dsa.kadane", "target": "dsa.dynamic-programming", "type": "specializes", "description": "The best sum ending at i is built from the best ending at i − 1."},
+      {"source": "dsa.binary-search", "target": "dsa.array", "type": "uses"},
+      {"source": "dsa.interval-merging", "target": "dsa.array", "type": "uses"},
+      {"source": "dsa.bit-manipulation", "target": "dsa.xor", "type": "uses"},
+      {"source": "dsa.bit-manipulation", "target": "dsa.bitmask", "type": "uses"},
+      {"source": "dsa.kmp", "target": "dsa.string", "type": "uses"},
+      {"source": "dsa.trie", "target": "dsa.string", "type": "uses"},
+      {"source": "dsa.monotonic-stack", "target": "dsa.stack", "type": "uses"},
+      {"source": "dsa.monotonic-queue", "target": "dsa.deque", "type": "uses"},
+      {"source": "dsa.monotonic-queue", "target": "dsa.sliding-window", "type": "related-to"},
+      {"source": "dsa.monotonic-stack", "target": "cs.amortized-analysis", "type": "analyzed-by", "description": "Each item is pushed and popped once: O(n) overall."},
+      {"source": "dsa.monotonic-queue", "target": "cs.amortized-analysis", "type": "analyzed-by"},
+      {"source": "dsa.min-heap", "target": "dsa.heap", "type": "specializes"},
+      {"source": "dsa.fast-slow-pointers", "target": "dsa.linked-list", "type": "uses"},
+      {"source": "dsa.linked-list-reversal", "target": "dsa.linked-list", "type": "uses"},
+      {"source": "dsa.tree-traversal", "target": "dsa.binary-tree", "type": "uses"},
+      {"source": "dsa.preorder", "target": "dsa.dfs", "type": "specializes"},
+      {"source": "dsa.inorder", "target": "dsa.dfs", "type": "specializes"},
+      {"source": "dsa.postorder", "target": "dsa.dfs", "type": "specializes"},
+      {"source": "dsa.preorder", "target": "dsa.tree-traversal", "type": "part-of"},
+      {"source": "dsa.inorder", "target": "dsa.tree-traversal", "type": "part-of"},
+      {"source": "dsa.postorder", "target": "dsa.tree-traversal", "type": "part-of"},
+      {"source": "dsa.bfs", "target": "dsa.tree-traversal", "type": "part-of", "description": "Level order is BFS on a tree."},
+      {"source": "dsa.bfs", "target": "dsa.deque", "type": "uses", "description": "The frontier is a queue."},
+      {"source": "dsa.dfs", "target": "dsa.recursion", "type": "uses"},
+      {"source": "dsa.dfs", "target": "dsa.stack", "type": "uses", "description": "Explicitly, or as the call stack."},
+      {"source": "dsa.binary-tree", "target": "dsa.graph", "type": "specializes"},
+      {"source": "dsa.grid-traversal", "target": "dsa.dfs", "type": "uses"},
+      {"source": "dsa.grid-traversal", "target": "dsa.bfs", "type": "uses"},
+      {"source": "dsa.topological-sort", "target": "dsa.dag", "type": "uses"},
+      {"source": "dsa.dag", "target": "dsa.graph", "type": "specializes"},
+      {"source": "dsa.topological-sort", "target": "dsa.dfs", "type": "uses", "description": "Postorder finish times, reversed."},
+      {"source": "dsa.kahn", "target": "dsa.topological-sort", "type": "specializes"},
+      {"source": "dsa.kahn", "target": "dsa.in-degree", "type": "uses"},
+      {"source": "dsa.kahn", "target": "dsa.bfs", "type": "uses"},
+      {"source": "dsa.union-find", "target": "dsa.path-compression", "type": "uses"},
+      {"source": "dsa.union-find", "target": "dsa.union-by-rank", "type": "uses"},
+      {"source": "dsa.union-find", "target": "dsa.graph", "type": "uses"},
+      {"source": "dsa.recursion", "target": "dsa.base-case", "type": "uses"},
+      {"source": "dsa.recursion", "target": "dsa.call-stack", "type": "uses"},
+      {"source": "dsa.call-stack", "target": "dsa.stack", "type": "specializes"},
+      {"source": "dsa.memoization", "target": "dsa.hash-map", "type": "uses"},
+      {"source": "dsa.memoization", "target": "dsa.dynamic-programming", "type": "part-of", "description": "Top-down dynamic programming."},
+      {"source": "dsa.recursion", "target": "dsa.memoization", "type": "prerequisite-of"},
+      {"source": "dsa.recursion", "target": "dsa.backtracking", "type": "prerequisite-of"},
+      {"source": "dsa.backtracking", "target": "dsa.recursion", "type": "uses"},
+      {"source": "dsa.backtracking", "target": "dsa.pruning", "type": "uses"},
+      {"source": "dsa.dynamic-programming", "target": "dsa.subproblem", "type": "uses"},
+      {"source": "dsa.dynamic-programming", "target": "dsa.recurrence", "type": "uses"},
+      {"source": "dsa.recurrence", "target": "dsa.base-case", "type": "uses"},
+      {"source": "dsa.greedy", "target": "dsa.dynamic-programming", "type": "related-to", "description": "Greedy commits to one choice; dynamic programming weighs them all."},
+      {"source": "dsa.pattern-selection", "target": "cs.time-complexity", "type": "uses", "description": "The input size says which complexity is fast enough."},
+      {"source": "cs.amortized-analysis", "target": "cs.time-complexity", "type": "specializes"}
+    ]
+  },
   "codeFiles": [
     {
       "id": "prefix-sum",
