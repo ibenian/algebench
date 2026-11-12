@@ -730,6 +730,24 @@ def _iter_strings(obj, path=''):
             yield from _iter_strings(v, f'{path}[{i}]')
 
 
+def check_annotation_concepts(data):
+    """A code annotation's concepts should name this lesson's knowledgeGraph concepts. Ids are shared across
+    lessons (another lesson's concept resolves in the app's merged graph), so an unknown one warns, not errors."""
+    warnings = []
+    kg = data.get('knowledgeGraph') if isinstance(data.get('knowledgeGraph'), dict) else {}
+    ids = {c.get('id') for c in kg.get('concepts', []) if isinstance(c, dict)}
+    for i, f in enumerate(data.get('codeFiles') or []):
+        for j, a in enumerate((f or {}).get('annotations') or []):
+            c = a.get('concepts') if isinstance(a, dict) else None
+            if not isinstance(c, dict):
+                continue
+            for cid in [c.get('main'), *(c.get('related') or [])]:
+                if cid not in ids:
+                    warnings.append(f'codeFiles[{i}].annotations[{j}].concepts: {cid!r} is not a concept of this '
+                                    f'lesson\'s knowledgeGraph (fine only if another lesson defines it)')
+    return warnings
+
+
 def check_glossary(data, domains_dir=DOMAINS_DIR):
     """Every explicit {{glossary:KEY}} marker must resolve to an entry; an
     entry without a definition, or a key markdown would mangle, warns."""
@@ -844,6 +862,9 @@ def validate_file(path, fix=False):
     errors.extend(gl_errors)
     warnings.extend(gl_warnings)
     stats['glossary'] = (gl_count, len(gl_errors), len(gl_warnings))
+
+    # Code annotations' Knowledge Graph concepts
+    warnings.extend(check_annotation_concepts(data))
 
     # Apply fixes if requested
     if fix and fixes:

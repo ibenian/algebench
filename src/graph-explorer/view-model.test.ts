@@ -363,3 +363,22 @@ test('revealPath adds a concept with the hops from the shown graph, keeping the 
     assert.ok(vm.visibleNodes.has('y') && !vm.visibleNodes.has('x'));
     assert.deepEqual(vm.revealPath('nope'), []);
 });
+
+test('focusOn with related: the focus, those concepts and the fewest concepts linking them', () => {
+    const { vm } = vmOf(sample());
+    assert.equal(vm.focusOn('a', 0, { related: ['d', 'e', 'nope', 'x'] }), true);
+    // a ← f ← d (2 hops, not a → b → c → d), then e by 2 hops from what is shown (b or c);
+    // x is in another component: no chain, so it comes alone.
+    const shown = new Set(vm.visibleNodes);
+    for (const id of ['a', 'f', 'd', 'e', 'x']) assert.ok(shown.has(id), id);
+    assert.equal(shown.size, 6, sorted(shown).join(','));
+    assert.ok(shown.has('b') !== shown.has('c'), 'one linking concept for e, not both');
+    assert.equal(vm.focus, 'a');
+    assert.deepEqual(vm.selection, { kind: 'node', id: 'a' });
+    assert.equal(vm.isExpanded('d'), false);
+    // One navigation: Back returns to the view before it.
+    vm.focusOn('y', 0);
+    vm.back();
+    assert.equal(vm.focus, 'a');
+    assert.equal(vm.visibleNodes.size, 6);
+});

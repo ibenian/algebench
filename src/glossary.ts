@@ -13,7 +13,7 @@
 import { renderKaTeX, renderMarkdown, makeAiAskButton } from '/labels.js';
 import { getActiveGlossary, glossaryTermName, sanitizeGlossary, setActiveGlossary, setGlossaryThreshold, stripGlossaryMarkers } from '/glossary-core.js';
 import type { Glossary, GlossaryEntry } from '/glossary-core.js';
-import { PLAN_ICON } from '/icons.js';
+import { KG_ICON, PLAN_ICON } from '/icons.js';
 import { PLAN_REQUEST_EVENT } from '/plan-request.js';
 
 // ----- Loading -----
@@ -214,9 +214,6 @@ function _learnButton(name: string): HTMLButtonElement {
     return btn;
 }
 
-const KG_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">'
-    + '<circle cx="12" cy="12" r="3"/><circle cx="4.5" cy="6" r="2"/><circle cx="19.5" cy="6" r="2"/><circle cx="12" cy="20.5" r="2"/>'
-    + '<path d="M6.3 7l3.6 3.2M17.7 7l-3.6 3.2M12 15v3.5"/></svg>';
 
 /** "Show in Knowledge Graph": open the graph focused on the concept this term is linked to. */
 function _knowledgeGraphButton(name: string, conceptId: string): HTMLButtonElement {

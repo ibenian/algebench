@@ -13,6 +13,7 @@ import { drawExecTree } from '/exec-tree-view.js';
 import { analyzeCode, lineReferences, setSymbolHover, hoveredSymbols, hoveredCodeLine, codeLineKey, symbolValues, rowSymbolKeys, usesAt, useSentence, definitionAt } from '/code-symbols.js';
 import { labelsForSymbol, labelsForCodeLine } from '/labels.js';
 import { showCodeSymbolTooltip, hideCodeTooltip } from '/label-tooltip.js';
+import { KG_ICON } from '/icons.js';
 import type { CodeTooltipAsk } from '/label-tooltip.js';
 import type { CodeReference, CodeFunction, CodeCall, CodeUse, CodeUseKind, CodeUseNote } from '/code-symbols.js';
 import type { CodeFile, FileTree } from '/code-panel-model.js';
@@ -1130,11 +1131,25 @@ export function setupCodePanel(): void {
     function askAbout(subject:string,from:number,to:number,note:CodeAnnotation|null):CodeTooltipAsk|null {
         if(!selected)return null;
         const file=selected,text=file.source.split('\n').slice(from-1,to).join('\n');
-        return {key:`${file.id}:${from}-${to}:${subject}`,make:()=>makeSilentAiAskButton('ai-ask-btn code-doc-ask','Ask AI to explain this',()=>{
+        const askButton=()=>makeSilentAiAskButton('ai-ask-btn code-doc-ask','Ask AI to explain this',()=>{
             hideCodeTooltip();
             choose(from,to,text);
             return codeMessageFor(explainPrompt(subject,note?.text??null),from,to,text,inlineScope(file.source,lastLines)??inlineScope(file.source,new Set([from])));
-        })};
+        });
+        const concepts=note?.concepts,kg=window.algebenchKnowledgeGraph;
+        if(!concepts||!kg)return {key:`${file.id}:${from}-${to}:${subject}`,make:askButton};
+        // A note that names concepts: a row under it naming them, which opens the Knowledge Graph on the main
+        // concept with the related ones and only the concepts linking them.
+        const related=concepts.related??[],label=(id:string)=>kg.store.getNode(id)?.data.label??id;
+        return {key:`${file.id}:${from}-${to}:${subject}:kg:${concepts.main}:${related.join(',')}`,make:askButton,footer:()=>{
+            const btn=document.createElement('button');btn.type='button';btn.className='code-doc-concepts';
+            btn.title='Show these concepts in the Knowledge Graph';
+            btn.innerHTML=KG_ICON;
+            const main=document.createElement('b');main.textContent=label(concepts.main);btn.append(main);
+            for(const id of related){const s=document.createElement('span');s.textContent=label(id);btn.append(s);}
+            btn.addEventListener('click',event=>{event.stopPropagation();hideCodeTooltip();void kg.openConcept(concepts.main,'popup',related);});
+            return btn;
+        }};
     }
     /**
      * Finding a variable's uses from its tooltip: Reads, Updates (any change, adding or removing included), Grows and

@@ -6023,6 +6023,14 @@ html[data-theme*="light"] .plan-panel { --plan-done: #2f8a55; }
 .label-row-tooltip.code-doc-askable { pointer-events: auto; }
 /* The value starts at the left, under the symbol it belongs to, not centred over the explanation. */
 .code-doc-tooltip .katex-display, .code-doc-tooltip .katex-display > .katex { text-align: left; }
+.code-doc-concepts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; width: 100%; margin-top: 6px; padding: 5px 7px;
+    font: inherit; font-size: 11.5px; text-align: left; color: var(--text-color); background: var(--chip-bg);
+    border: 1px solid var(--border-color); border-radius: var(--radius-sm); cursor: pointer; }
+.code-doc-concepts:hover { border-color: var(--accent-color); }
+.code-doc-concepts svg { flex: none; width: 13px; height: 13px; color: var(--accent-color); }
+.code-doc-concepts b { font-weight: 600; }
+.code-doc-concepts span { color: var(--muted-color); }
+.code-doc-concepts span::before { content: '· '; }
 .code-doc-tooltip .ai-ask-btn.code-doc-ask { float: right; opacity: 1; width: 18px; height: 18px; margin: 0 0 2px 8px; top: 0; }
 .code-doc-tooltip .code-doc-name { font-family: var(--font-mono, monospace); }
 /* A variable's finds, under its explanation: Reads / Updates / Grows / Shrinks, each with its count. */

@@ -143,13 +143,31 @@ export class GraphViewModel<N, E> {
 
     // ---------- exploration ----------
 
-    /** Centre the view on `id` with a `depth`-hop neighbourhood. Previous view goes on the history. */
-    focusOn(id: string, depth = this.defaultDepth): boolean {
+    /**
+     * Centre the view on `id` with a `depth`-hop neighbourhood. Previous view goes on the history.
+     * `related` concepts are shown with it, each joined to what is already shown by a shortest
+     * chain (as revealPath does), so with depth 0 the view is the focus, those concepts and only
+     * the concepts linking them. Related ids the graph doesn't have (or the scope hides) are skipped.
+     */
+    focusOn(id: string, depth = this.defaultDepth, opts: { related?: readonly string[] } = {}): boolean {
         if (!this.engine.hasNode(id)) return false;
         this.pushHistory();
         this.focus = id;
         this.roots.clear();
         this.roots.set(id, Math.max(0, depth));
+        if (opts.related?.length) {
+            // Joined one at a time, each to everything shown so far (the focus's
+            // neighbourhood and the chains already added), so chains share hops.
+            const shown = this.computeVisibleNodes();
+            for (const r of opts.related) {
+                if (shown.has(r) || !this.engine.hasNode(r) || !this.inScope(r)) continue;
+                for (const n of this.pathFrom(shown, r)) {
+                    if (shown.has(n)) continue;
+                    shown.add(n);
+                    if (!this.roots.has(n)) this.roots.set(n, 0);
+                }
+            }
+        }
         this.selection = { kind: 'node', id };
         this.recompute(id);
         this.emitState('focus');
@@ -197,7 +215,7 @@ export class GraphViewModel<N, E> {
     revealPath(id: string): string[] {
         if (!this.engine.hasNode(id) || !this.inScope(id)) return [];
         if (this._visibleNodes.has(id)) { this.select({ kind: 'node', id }); return []; }
-        const path = this.pathFromVisible(id);
+        const path = this.pathFrom(this._visibleNodes, id);
         const start = path.length > 1 ? path[0]! : undefined;   // visible end of the path
         const added = path.filter((n) => !this._visibleNodes.has(n));
         this.placeChain(added, start);
@@ -208,11 +226,11 @@ export class GraphViewModel<N, E> {
         return added;
     }
 
-    /** Shortest path [visible …, id] by multi-source BFS from every shown concept; [id] if none. */
-    private pathFromVisible(id: string): string[] {
+    /** Shortest path [one of `from` …, id] by multi-source BFS through shown relations; [id] if none. */
+    private pathFrom(from: ReadonlySet<string>, id: string): string[] {
         const prev = new Map<string, string | null>();
         const queue: string[] = [];
-        for (const v of this._visibleNodes) { prev.set(v, null); queue.push(v); }
+        for (const v of from) { prev.set(v, null); queue.push(v); }
         for (let i = 0; i < queue.length; i++) {
             const cur = queue[i]!;
             for (const e of this.engine.edgesOf(cur)) {

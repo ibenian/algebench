@@ -3510,6 +3510,26 @@
                 "type": "string",
                 "minLength": 1,
                 "description": "The explanation, in markdown with $math$. An entry needs a name, a line, or both."
+              },
+              "concepts": {
+                "title": "CodeAnnotationConcepts",
+                "type": "object",
+                "description": "The Knowledge Graph concepts this explains (ids from a lesson's knowledgeGraph). Its hover note then has a Knowledge Graph button that opens the graph on main, with each related concept added and only the concepts linking them in between.",
+                "properties": {
+                  "main": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The concept the graph is focused on."
+                  },
+                  "related": {
+                    "type": "array",
+                    "items": { "type": "string", "minLength": 1 },
+                    "uniqueItems": true,
+                    "description": "Other concepts shown with it, each joined to the graph by a shortest chain of relationships."
+                  }
+                },
+                "required": ["main"],
+                "additionalProperties": false
               }
             },
             "required": [

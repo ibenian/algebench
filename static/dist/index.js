@@ -1,5 +1,5 @@
 import { a as getLanguage, i as LANGUAGES, n as ExpertError, o as onLanguageChange, r as invokeExpert, s as setLanguage, t as DERIVE_TIMEOUT_MS } from "./expert-client.js";
-import { C as PREV_ICON, D as USER_ICON, E as UNDOCK_ICON, O as WINDOW_DOCK_ICON, S as PLAY_ICON, T as TRASH_ICON, _ as GEAR_ICON, a as wireThemeToggle, b as PAUSE_ICON, c as AI_ICON, d as CODE_ICON, f as DOCK_BOTTOM_ICON, g as FUNCTION_ANALYSIS_ICON, k as WINDOW_FULLSCREEN_ICON, l as ANGLE_LOCK_ICON, m as FIRST_ICON, n as applyTheme, o as validateProofData, p as DOCK_LEFT_ICON, r as initialTheme, s as ProofAnimator, u as BRACES_ICON, v as LAST_ICON, w as SHARE_VIEW_ICON, x as PLAN_ICON, y as NEXT_ICON } from "./theme.js";
+import { A as WINDOW_FULLSCREEN_ICON, C as PLAY_ICON, D as UNDOCK_ICON, E as TRASH_ICON, O as USER_ICON, S as PLAN_ICON, T as SHARE_VIEW_ICON, _ as GEAR_ICON, a as wireThemeToggle, b as NEXT_ICON, c as AI_ICON, d as CODE_ICON, f as DOCK_BOTTOM_ICON, g as FUNCTION_ANALYSIS_ICON, k as WINDOW_DOCK_ICON, l as ANGLE_LOCK_ICON, m as FIRST_ICON, n as applyTheme, o as validateProofData, p as DOCK_LEFT_ICON, r as initialTheme, s as ProofAnimator, u as BRACES_ICON, v as KG_ICON, w as PREV_ICON, x as PAUSE_ICON, y as LAST_ICON } from "./theme.js";
 //#region \0rolldown/runtime.js
 var __defProp = Object.defineProperty;
 var __exportAll = (all, no_symbols) => {
@@ -2199,6 +2199,7 @@ function placeCode(anchor, tex, docHtml, ask, title, menu, key) {
 			}
 			if (ask) doc.prepend(ask.make());
 			el.append(doc);
+			if (ask?.footer) el.append(ask.footer());
 			if (menu) el.append(menu.make());
 			shown = key;
 		}
@@ -21987,7 +21988,6 @@ function _learnButton(name) {
 	});
 	return btn;
 }
-var KG_ICON = "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"3\"/><circle cx=\"4.5\" cy=\"6\" r=\"2\"/><circle cx=\"19.5\" cy=\"6\" r=\"2\"/><circle cx=\"12\" cy=\"20.5\" r=\"2\"/><path d=\"M6.3 7l3.6 3.2M17.7 7l-3.6 3.2M12 15v3.5\"/></svg>";
 /** "Show in Knowledge Graph": open the graph focused on the concept this term is linked to. */
 function _knowledgeGraphButton(name, conceptId) {
 	const btn = document.createElement("button");
@@ -31994,13 +31994,41 @@ function setupCodePanel() {
 	function askAbout(subject, from, to, note) {
 		if (!selected) return null;
 		const file = selected, text = file.source.split("\n").slice(from - 1, to).join("\n");
-		return {
+		const askButton = () => makeSilentAiAskButton("ai-ask-btn code-doc-ask", "Ask AI to explain this", () => {
+			hideCodeTooltip();
+			choose(from, to, text);
+			return codeMessageFor(explainPrompt(subject, note?.text ?? null), from, to, text, inlineScope(file.source, lastLines) ?? inlineScope(file.source, /* @__PURE__ */ new Set([from])));
+		});
+		const concepts = note?.concepts, kg = window.algebenchKnowledgeGraph;
+		if (!concepts || !kg) return {
 			key: `${file.id}:${from}-${to}:${subject}`,
-			make: () => makeSilentAiAskButton("ai-ask-btn code-doc-ask", "Ask AI to explain this", () => {
-				hideCodeTooltip();
-				choose(from, to, text);
-				return codeMessageFor(explainPrompt(subject, note?.text ?? null), from, to, text, inlineScope(file.source, lastLines) ?? inlineScope(file.source, /* @__PURE__ */ new Set([from])));
-			})
+			make: askButton
+		};
+		const related = concepts.related ?? [], label = (id) => kg.store.getNode(id)?.data.label ?? id;
+		return {
+			key: `${file.id}:${from}-${to}:${subject}:kg:${concepts.main}:${related.join(",")}`,
+			make: askButton,
+			footer: () => {
+				const btn = document.createElement("button");
+				btn.type = "button";
+				btn.className = "code-doc-concepts";
+				btn.title = "Show these concepts in the Knowledge Graph";
+				btn.innerHTML = KG_ICON;
+				const main = document.createElement("b");
+				main.textContent = label(concepts.main);
+				btn.append(main);
+				for (const id of related) {
+					const s = document.createElement("span");
+					s.textContent = label(id);
+					btn.append(s);
+				}
+				btn.addEventListener("click", (event) => {
+					event.stopPropagation();
+					hideCodeTooltip();
+					kg.openConcept(concepts.main, "popup", related);
+				});
+				return btn;
+			}
 		};
 	}
 	/**
@@ -47381,13 +47409,29 @@ var GraphViewModel = class {
 		}
 		return seen.size;
 	}
-	/** Centre the view on `id` with a `depth`-hop neighbourhood. Previous view goes on the history. */
-	focusOn(id, depth = this.defaultDepth) {
+	/**
+	* Centre the view on `id` with a `depth`-hop neighbourhood. Previous view goes on the history.
+	* `related` concepts are shown with it, each joined to what is already shown by a shortest
+	* chain (as revealPath does), so with depth 0 the view is the focus, those concepts and only
+	* the concepts linking them. Related ids the graph doesn't have (or the scope hides) are skipped.
+	*/
+	focusOn(id, depth = this.defaultDepth, opts = {}) {
 		if (!this.engine.hasNode(id)) return false;
 		this.pushHistory();
 		this.focus = id;
 		this.roots.clear();
 		this.roots.set(id, Math.max(0, depth));
+		if (opts.related?.length) {
+			const shown = this.computeVisibleNodes();
+			for (const r of opts.related) {
+				if (shown.has(r) || !this.engine.hasNode(r) || !this.inScope(r)) continue;
+				for (const n of this.pathFrom(shown, r)) {
+					if (shown.has(n)) continue;
+					shown.add(n);
+					if (!this.roots.has(n)) this.roots.set(n, 0);
+				}
+			}
+		}
 		this.selection = {
 			kind: "node",
 			id
@@ -47439,7 +47483,7 @@ var GraphViewModel = class {
 			});
 			return [];
 		}
-		const path = this.pathFromVisible(id);
+		const path = this.pathFrom(this._visibleNodes, id);
 		const start = path.length > 1 ? path[0] : void 0;
 		const added = path.filter((n) => !this._visibleNodes.has(n));
 		this.placeChain(added, start);
@@ -47452,11 +47496,11 @@ var GraphViewModel = class {
 		this.emitState("expansion");
 		return added;
 	}
-	/** Shortest path [visible …, id] by multi-source BFS from every shown concept; [id] if none. */
-	pathFromVisible(id) {
+	/** Shortest path [one of `from` …, id] by multi-source BFS through shown relations; [id] if none. */
+	pathFrom(from, id) {
 		const prev = /* @__PURE__ */ new Map();
 		const queue = [];
-		for (const v of this._visibleNodes) {
+		for (const v of from) {
 			prev.set(v, null);
 			queue.push(v);
 		}
@@ -49218,16 +49262,23 @@ async function toggleGlobalExplorer() {
 	await setMode(slot, "popup");
 	slot.explorer.focusSearch();
 }
-/** Open the global explorer focused on a concept (for future callers: glossary, tutor). */
-async function openConcept(conceptId, mode = "popup") {
+/**
+* Open the global explorer focused on a concept (glossary, code annotations, tutor). With
+* `related`, the view is just the concept, those concepts and the fewest concepts linking
+* them (focus at depth 0, each related one joined by a shortest chain).
+*/
+async function openConcept(conceptId, mode = "popup", related = []) {
 	await loadGlobalKnowledge();
 	if (!knowledgeStore.hasNode(conceptId)) return false;
 	const slot = getGlobalSlot();
 	const vm = slot.explorer.vm;
+	const known = related.filter((id) => id !== conceptId && knowledgeStore.hasNode(id));
+	if (known.length < related.length) console.warn("[knowledge-graph] unknown related concepts:", related.filter((id) => !known.includes(id)));
 	globalFollowedLesson = activeLesson.id;
 	followActiveLesson();
-	if (!vm.inScope(conceptId)) applyScope(vm, "global", null, null);
-	if (vm.focus !== conceptId) vm.focusOn(conceptId);
+	if (![conceptId, ...known].every((id) => vm.inScope(id))) applyScope(vm, "global", null, null);
+	if (known.length) vm.focusOn(conceptId, 0, { related: known });
+	else if (vm.focus !== conceptId) vm.focusOn(conceptId);
 	else vm.select({
 		kind: "node",
 		id: conceptId

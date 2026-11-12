@@ -2201,13 +2201,67 @@
         {"name": "p", "text": "The tree node `u` was reached from; `-1` for the start."},
         {"name": "v", "text": "A neighbour of `u`."},
         {"name": "wv", "text": "The weight of the edge from `u` to `v`."},
-        {"line": 8, "col": 12, "endCol": 41, "text": "Path halving: each node on the way skips to its grandparent, so later finds are shorter."},
-        {"line": 13, "col": 19, "endCol": 32, "text": "Cheapest first: a cheap edge is never passed over for a dearer one doing the same job."},
-        {"line": 15, "col": 11, "endCol": 19, "text": "Already connected through the tree: this edge would close a cycle."},
+        {
+          "line": 8,
+          "col": 12,
+          "endCol": 41,
+          "text": "Path halving: each node on the way skips to its grandparent, so later finds are shorter.",
+          "concepts": {
+            "main": "dsa.path-compression",
+            "related": ["dsa.union-find", "dsa.kruskal"]
+          }
+        },
+        {
+          "line": 13,
+          "col": 19,
+          "endCol": 32,
+          "text": "Cheapest first: a cheap edge is never passed over for a dearer one doing the same job.",
+          "concepts": {
+            "main": "dsa.kruskal",
+            "related": ["dsa.cut-property", "dsa.mst"]
+          }
+        },
+        {
+          "line": 15,
+          "col": 11,
+          "endCol": 19,
+          "text": "Already connected through the tree: this edge would close a cycle.",
+          "concepts": {
+            "main": "dsa.union-find",
+            "related": ["dsa.kruskal", "dsa.graph-cycle-detection"]
+          }
+        },
         {"line": 20, "col": 11, "endCol": 29, "text": "A tree on `n` nodes has `n - 1` edges: done, the rest need not be looked at."},
-        {"line": 26, "col": 12, "endCol": 22, "text": "Node `0` reached for free from nowhere (`-1`, a sentinel: no node): the tree's first node."},
-        {"line": 30, "col": 11, "endCol": 18, "text": "Already in the tree, reached by a cheaper edge earlier: this one is stale."},
-        {"line": 38, "col": 37, "endCol": 47, "text": "Every edge out of the tree goes on the heap; the cheapest comes off next."}
+        {
+          "line": 26,
+          "col": 12,
+          "endCol": 22,
+          "text": "Node `0` reached for free from nowhere (`-1`, a sentinel: no node): the tree's first node.",
+          "concepts": {
+            "main": "dsa.sentinel",
+            "related": ["dsa.prim", "dsa.heap"]
+          }
+        },
+        {
+          "line": 30,
+          "col": 11,
+          "endCol": 18,
+          "text": "Already in the tree, reached by a cheaper edge earlier: this one is stale.",
+          "concepts": {
+            "main": "dsa.visited-set",
+            "related": ["dsa.prim"]
+          }
+        },
+        {
+          "line": 38,
+          "col": 37,
+          "endCol": 47,
+          "text": "Every edge out of the tree goes on the heap; the cheapest comes off next.",
+          "concepts": {
+            "main": "dsa.prim",
+            "related": ["dsa.heap", "dsa.cut-property"]
+          }
+        }
       ],
       "locations": [
         {"line": 4, "scene": "mst", "step": "run", "snapshot": 0, "label": "Connect everything cheaply (minimum spanning tree) · Every node is its own group: 7 pieces, no edge chosen."},
@@ -2354,12 +2408,56 @@
         {"name": "u", "text": "The nearest node not finished yet: its distance is final."},
         {"name": "v", "text": "A neighbour of `u`."},
         {"name": "w", "text": "The weight of the edge from `u` to `v`."},
-        {"line": 4, "col": 11, "endCol": 29, "text": "Every node unreached: infinitely far."},
-        {"line": 10, "col": 11, "endCol": 22, "text": "A stale entry: `u` was pushed again with a shorter distance, which came off first."},
-        {"line": 13, "col": 15, "endCol": 30, "text": "Through `u` is shorter than the best way to `v` so far."},
+        {
+          "line": 4,
+          "col": 11,
+          "endCol": 29,
+          "text": "Every node unreached: infinitely far.",
+          "concepts": {
+            "main": "dsa.sentinel",
+            "related": ["dsa.dijkstra"]
+          }
+        },
+        {
+          "line": 10,
+          "col": 11,
+          "endCol": 22,
+          "text": "A stale entry: `u` was pushed again with a shorter distance, which came off first.",
+          "concepts": {
+            "main": "dsa.heap",
+            "related": ["dsa.dijkstra"]
+          }
+        },
+        {
+          "line": 13,
+          "col": 15,
+          "endCol": 30,
+          "text": "Through `u` is shorter than the best way to `v` so far.",
+          "concepts": {
+            "main": "dsa.relaxation",
+            "related": ["dsa.dijkstra", "dsa.bellman-ford"]
+          }
+        },
         {"line": 14, "col": 16, "endCol": 31, "text": "Relax: the shorter way is kept."},
-        {"line": 16, "col": 37, "endCol": 49, "text": "Pushed again with its new distance; the old entry stays and is skipped as stale."},
-        {"line": 8, "endLine": 16, "text": "Each node is finished once and each edge relaxed at most once per finish: $O(E \\log V)$ with the heap."}
+        {
+          "line": 16,
+          "col": 37,
+          "endCol": 49,
+          "text": "Pushed again with its new distance; the old entry stays and is skipped as stale.",
+          "concepts": {
+            "main": "dsa.heap",
+            "related": ["dsa.dijkstra"]
+          }
+        },
+        {
+          "line": 8,
+          "endLine": 16,
+          "text": "Each node is finished once and each edge relaxed at most once per finish: $O(E \\log V)$ with the heap.",
+          "concepts": {
+            "main": "dsa.dijkstra",
+            "related": ["cs.time-complexity", "dsa.heap"]
+          }
+        }
       ],
       "locations": [
         {"line": 4, "scene": "dijkstra", "step": "run", "snapshot": 0, "label": "Cheapest route (Dijkstra) · Every distance starts unknown: ∞."},

@@ -202,6 +202,22 @@ of the current lesson explicitly links that glossary key (`"glossary": "<key>"`;
 `conceptForGlossaryKey`) — never by matching labels, and never across lessons.
 It opens the global graph focused on that concept.
 
+**Code annotations.** A Code-tab hover note (a `codeFiles[].annotations`
+entry) may name the concepts it explains:
+`"concepts": {"main": "dsa.kruskal", "related": ["dsa.cut-property", "dsa.mst"]}`.
+Its tooltip then has a Knowledge Graph button beside the ✦, which calls
+`openConcept(main, 'popup', related)`: the global graph focuses `main` at
+depth 0 and adds each related concept joined by a shortest chain of
+relationships (`GraphViewModel.focusOn(id, depth, { related })`), each chain
+grown from everything shown so far, so the view is the main concept, the
+related ones and only the concepts linking them. It is one navigation (Back
+returns to the previous view); a related concept with no path comes alone, an
+unknown id is skipped with a console warning, and the scope switches to Global
+when any of them is outside Local. `validate_content.py` warns about ids that
+aren't in the lesson's own `knowledgeGraph` (they may still resolve from
+another lesson). Lesson builders tag an entry with `kg(entry, main, *related)`
+(`scripts/lesson_builders/graph-algorithms/build.py`).
+
 **Keys** (focus must be in the graph; clicking the canvas takes it — Cytoscape
 blurs on mousedown, so the explorer focuses on pointer release): `/` search,
 `Enter` focus the selection, `]`/`[` expand/collapse, `Alt+←/→` or

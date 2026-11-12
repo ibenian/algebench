@@ -246,6 +246,13 @@ def doc_expr(source, line_text, snippet, text):
     return {'line': line, 'col': col, 'endCol': col + len(snippet), 'text': text}
 
 
+def kg(entry, main, *related):
+    """Tag an annotation with the Knowledge Graph concepts it explains: its hover note gets a graph button showing main,
+    the related concepts and only the concepts linking them."""
+    entry['concepts'] = {'main': main, **({'related': list(related)} if related else {})}
+    return entry
+
+
 class Ann:
     """Annotations for a source of several top-level functions that reuse names: a name or an expression is placed within
     one function (named by its header text), so the same name can mean something else in another."""
@@ -2939,13 +2946,19 @@ def mst_annotations():
         doc('p', 'The tree node `u` was reached from; `-1` for the start.'),
         doc('v', 'A neighbour of `u`.'),
         doc('wv', 'The weight of the edge from `u` to `v`.'),
-        A.expr(K, 'parent[x] = parent[parent[x]]', 'parent[x] = parent[parent[x]]', 'Path halving: each node on the way skips to its grandparent, so later finds are shorter.'),
-        A.expr(K, 'for w, a, b in sorted(edges)', 'sorted(edges)', 'Cheapest first: a cheap edge is never passed over for a dearer one doing the same job.'),
-        A.expr(K, 'if ra == rb', 'ra == rb', 'Already connected through the tree: this edge would close a cycle.'),
+        kg(A.expr(K, 'parent[x] = parent[parent[x]]', 'parent[x] = parent[parent[x]]', 'Path halving: each node on the way skips to its grandparent, so later finds are shorter.'),
+           'dsa.path-compression', 'dsa.union-find', 'dsa.kruskal'),
+        kg(A.expr(K, 'for w, a, b in sorted(edges)', 'sorted(edges)', 'Cheapest first: a cheap edge is never passed over for a dearer one doing the same job.'),
+           'dsa.kruskal', 'dsa.cut-property', 'dsa.mst'),
+        kg(A.expr(K, 'if ra == rb', 'ra == rb', 'Already connected through the tree: this edge would close a cycle.'),
+           'dsa.union-find', 'dsa.kruskal', 'dsa.graph-cycle-detection'),
         A.expr(K, 'if len(tree) == n - 1', 'len(tree) == n - 1', 'A tree on `n` nodes has `n - 1` edges: done, the rest need not be looked at.'),
-        A.expr(P, 'heap = [(0, 0, -1)]', '(0, 0, -1)', 'Node `0` reached for free from nowhere (`-1`, a sentinel: no node): the tree\'s first node.'),
-        A.expr(P, 'if seen[u]', 'seen[u]', 'Already in the tree, reached by a cheaper edge earlier: this one is stale.'),
-        A.expr(P, 'heapq.heappush(heap, (wv, v, u))', '(wv, v, u)', 'Every edge out of the tree goes on the heap; the cheapest comes off next.'),
+        kg(A.expr(P, 'heap = [(0, 0, -1)]', '(0, 0, -1)', 'Node `0` reached for free from nowhere (`-1`, a sentinel: no node): the tree\'s first node.'),
+           'dsa.sentinel', 'dsa.prim', 'dsa.heap'),
+        kg(A.expr(P, 'if seen[u]', 'seen[u]', 'Already in the tree, reached by a cheaper edge earlier: this one is stale.'),
+           'dsa.visited-set', 'dsa.prim'),
+        kg(A.expr(P, 'heapq.heappush(heap, (wv, v, u))', '(wv, v, u)', 'Every edge out of the tree goes on the heap; the cheapest comes off next.'),
+           'dsa.prim', 'dsa.heap', 'dsa.cut-property'),
     ]
 
 
@@ -3196,12 +3209,17 @@ def dijkstra_annotations():
         doc('u', 'The nearest node not finished yet: its distance is final.'),
         doc('v', 'A neighbour of `u`.'),
         doc('w', 'The weight of the edge from `u` to `v`.'),
-        doc_expr(S, "dist = [float('inf')] * n", "[float('inf')] * n", 'Every node unreached: infinitely far.'),
-        doc_expr(S, 'if d > dist[u]', 'd > dist[u]', 'A stale entry: `u` was pushed again with a shorter distance, which came off first.'),
-        doc_expr(S, 'if d + w < dist[v]', 'd + w < dist[v]', 'Through `u` is shorter than the best way to `v` so far.'),
+        kg(doc_expr(S, "dist = [float('inf')] * n", "[float('inf')] * n", 'Every node unreached: infinitely far.'),
+           'dsa.sentinel', 'dsa.dijkstra'),
+        kg(doc_expr(S, 'if d > dist[u]', 'd > dist[u]', 'A stale entry: `u` was pushed again with a shorter distance, which came off first.'),
+           'dsa.heap', 'dsa.dijkstra'),
+        kg(doc_expr(S, 'if d + w < dist[v]', 'd + w < dist[v]', 'Through `u` is shorter than the best way to `v` so far.'),
+           'dsa.relaxation', 'dsa.dijkstra', 'dsa.bellman-ford'),
         doc_expr(S, 'dist[v] = d + w', 'dist[v] = d + w', 'Relax: the shorter way is kept.'),
-        doc_expr(S, 'heapq.heappush(heap, (dist[v], v))', '(dist[v], v)', 'Pushed again with its new distance; the old entry stays and is skipped as stale.'),
-        doc_block(S, 'while heap', 'heapq.heappush(heap, (dist[v], v))', 'Each node is finished once and each edge relaxed at most once per finish: $O(E \\log V)$ with the heap.'),
+        kg(doc_expr(S, 'heapq.heappush(heap, (dist[v], v))', '(dist[v], v)', 'Pushed again with its new distance; the old entry stays and is skipped as stale.'),
+           'dsa.heap', 'dsa.dijkstra'),
+        kg(doc_block(S, 'while heap', 'heapq.heappush(heap, (dist[v], v))', 'Each node is finished once and each edge relaxed at most once per finish: $O(E \\log V)$ with the heap.'),
+           'dsa.dijkstra', 'cs.time-complexity', 'dsa.heap'),
     ]
 
 

@@ -2846,6 +2846,20 @@ export interface CodeAnnotation {
    * The explanation, in markdown with $math$. An entry needs a name, a line, or both.
    */
   text: string;
+  concepts?: CodeAnnotationConcepts;
+}
+/**
+ * The Knowledge Graph concepts this explains (ids from a lesson's knowledgeGraph). Its hover note then has a Knowledge Graph button that opens the graph on main, with each related concept added and only the concepts linking them in between.
+ */
+export interface CodeAnnotationConcepts {
+  /**
+   * The concept the graph is focused on.
+   */
+  main: string;
+  /**
+   * Other concepts shown with it, each joined to the graph by a shortest chain of relationships.
+   */
+  related?: string[];
 }
 /**
  * Single-scene format with top-level 'elements' (no 'scenes' array).

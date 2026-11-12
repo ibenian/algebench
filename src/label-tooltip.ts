@@ -66,7 +66,7 @@ export function wireRowTooltip(row: HTMLElement, label: Label3D): void {
 }
 
 /** A code tooltip's Ask-AI button: `key` names what it asks about, so hovering the same thing keeps the button. */
-export interface CodeTooltipAsk { key: string; make: () => HTMLElement }
+export interface CodeTooltipAsk { key: string; make: () => HTMLElement; /** A row under the explanation (a note's concepts). */ footer?: () => HTMLElement }
 
 function hideCode(): void { if (!owner) tip?.classList.remove('visible', 'code-doc-askable'); }
 
@@ -114,6 +114,7 @@ function placeCode(anchor: { getBoundingClientRect(): DOMRect }, tex: string | n
             // The ✦ floats at the top right of the explanation, the text wrapping round it.
             if (ask) doc.prepend(ask.make());
             el.append(doc);
+            if (ask?.footer) el.append(ask.footer());
             // Actions on the symbol (finding its uses), under its explanation.
             if (menu) el.append(menu.make());
             shown = key;

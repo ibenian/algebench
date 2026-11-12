@@ -638,18 +638,25 @@ export async function toggleGlobalExplorer(): Promise<void> {
     slot.explorer.focusSearch();
 }
 
-/** Open the global explorer focused on a concept (for future callers: glossary, tutor). */
-export async function openConcept(conceptId: string, mode: PresentationMode = 'popup'): Promise<boolean> {
+/**
+ * Open the global explorer focused on a concept (glossary, code annotations, tutor). With
+ * `related`, the view is just the concept, those concepts and the fewest concepts linking
+ * them (focus at depth 0, each related one joined by a shortest chain).
+ */
+export async function openConcept(conceptId: string, mode: PresentationMode = 'popup', related: readonly string[] = []): Promise<boolean> {
     await loadGlobalKnowledge();
     if (!knowledgeStore.hasNode(conceptId)) return false;
     const slot = getGlobalSlot();
     const vm = slot.explorer.vm;
+    const known = related.filter((id) => id !== conceptId && knowledgeStore.hasNode(id));
+    if (known.length < related.length) console.warn('[knowledge-graph] unknown related concepts:', related.filter((id) => !known.includes(id)));
     // Opened for a specific concept: don't let the "follow the lesson" jump
     // replace it, but do refresh scope availability and the status line.
     globalFollowedLesson = activeLesson.id;
     followActiveLesson();
-    if (!vm.inScope(conceptId)) applyScope(vm, 'global', null, null);
-    if (vm.focus !== conceptId) vm.focusOn(conceptId);
+    if (![conceptId, ...known].every((id) => vm.inScope(id))) applyScope(vm, 'global', null, null);
+    if (known.length) vm.focusOn(conceptId, 0, { related: known });
+    else if (vm.focus !== conceptId) vm.focusOn(conceptId);
     else vm.select({ kind: 'node', id: conceptId });
     await setMode(slot, mode === 'embedded' ? 'popup' : mode);
     return true;
