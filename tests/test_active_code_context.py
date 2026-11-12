@@ -1,0 +1,50 @@
+"""build_system_prompt renders runtime.activeCode — the code executing now, from the Code panel
+(window.algebenchGetActiveCode in src/code-panel.ts)."""
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent.parent))
+
+from backend.agent_tools import active_code_section, build_system_prompt
+
+CODE = {
+    "path": "graphs/dijkstra.py",
+    "lines": [{"line": 12, "text": "            if d + w < dist[v]:"}],
+    "section": {"title": "Relax each edge: a shorter way?", "from": 11, "to": 15,
+                "hint": "If going through u is shorter, lower v's distance."},
+    "scope": {"from": 4, "to": 16, "source": "\n".join(f"line{i}" for i in range(4, 17))},
+}
+
+
+def _prompt(code):
+    return build_system_prompt({"runtime": {"activeCode": code}, "currentScene": {}})
+
+
+def test_executing_line_is_in_current_state_with_its_section():
+    p = _prompt(CODE)
+    assert ('- **Executing code:** `graphs/dijkstra.py` line 12: `if d + w < dist[v]:` — section '
+            '"Relax each edge: a shorter way?" (lines 11–15)') in p
+
+
+def test_active_code_block_numbers_the_function_and_marks_the_line():
+    p = _prompt(CODE)
+    assert "## Active Code\n`graphs/dijkstra.py`, lines 4–16; ▶ marks the line executing now" in p
+    assert "▶ 12  line12" in p
+    assert "  11  line11" in p and "   4  line4" in p
+    assert "Section hint: If going through u is shorter" in p
+    # The block comes after the Current State lines, before the lesson structure.
+    assert p.index("**Executing code:**") < p.index("## Active Code")
+
+
+def test_long_function_is_capped():
+    big = dict(CODE, scope={"from": 1, "to": 200, "source": "\n".join("x" for _ in range(200))})
+    block = active_code_section(big)[1]
+    assert "lines 1–80;" in block and block.count("\n  ") + block.count("\n▶") <= 80
+
+
+def test_missing_or_malformed_code_adds_nothing():
+    for bad in (None, {}, {"path": "a.py", "lines": [], "scope": {"from": 1, "source": "x"}},
+                {"path": "a.py", "lines": [{"line": 1, "text": "x"}]}):
+        assert active_code_section(bad) is None
+    assert "Active Code" not in _prompt(None)

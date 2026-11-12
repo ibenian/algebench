@@ -264,6 +264,16 @@ interface AlgeBenchChatSceneTreeEntry {
   steps?: AlgeBenchChatSceneTreeStep[];
 }
 
+interface AlgeBenchActiveCode {
+  path: string;
+  /** The executing lines, one-based, with their text. */
+  lines: { line: number; text: string }[];
+  /** The authored section holding the first of them. */
+  section?: { title: string; from: number; to: number; hint?: string };
+  /** The function (top-level block) holding them, else the section, else a window around them. */
+  scope: { from: number; to: number; source: string };
+}
+
 interface AlgeBenchChatRuntimeContext {
   playback?: {
     slider: string;
@@ -279,6 +289,8 @@ interface AlgeBenchChatRuntimeContext {
   simulationState?: string;
   /** The label, marker and condition rows on screen now, exactly as shown. */
   screenValues?: string[];
+  /** The code executing now (Code panel): file, lines, section, and the function holding them. */
+  activeCode?: AlgeBenchActiveCode;
   cameraPosition?: { x: number; y: number; z: number };
   cameraTarget?: { x: number; y: number; z: number };
   cameraViews?: string[];
@@ -389,6 +401,8 @@ interface Window {
   algebenchIcons?: { ai: string; user: string };
   /** src/graph-view.js — current semantic-graph dock state. */
   algebenchGetGraphPanelState?: () => AlgeBenchGraphPanelState | null;
+  /** The code executing at the current place, for the tutor's context (code-panel.ts). */
+  algebenchGetActiveCode?: () => AlgeBenchActiveCode | null;
   /** src/graph-view.ts — leave the full-screen Math view if the user is on it.
    *  Returns true when it actually switched tabs. */
   algebenchEnsureSceneVisible?: () => boolean;

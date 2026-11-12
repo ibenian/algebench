@@ -1351,6 +1351,23 @@ export function setupCodePanel(): void {
     window.addEventListener('algebench:labelshidden',scheduleInline);
     window.addEventListener('algebench:practiceopen',()=>{if(selected&&settings.structureMode!=='plain')codeSections(selected).forEach(paintReveal);});
     window.addEventListener('algebench:sliderchange',()=>refreshBinding());
+    // The tutor's view of the code: the file and lines executing now, their section, and the function holding them.
+    // Worked out afresh from the scene's codeRef (or the open file's activeLineExpr), so it is right whether or not
+    // the Code tab is showing.
+    window.algebenchGetActiveCode=()=>{
+        const scene=state.lessonSpec?.scenes?.[state.currentSceneIndex] as Scene|undefined;
+        const ref=scene?.steps?.[state.currentStepIndex]?.codeRef??scene?.codeRef;
+        let file:CodeFile|undefined,lines=new Set<number>();
+        if(ref){const target=resolveCodeRef(files,ref,evaluate);if(target){file=target.file;lines=new Set([target.line]);}}
+        else if(active&&selected){file=selected;try{lines=activeCodeLines(evalExpr(active,0));}catch{/* nothing executing */}}
+        if(!file||!lines.size)return null;
+        const source=file.source.split('\n'),at=[...lines].sort((a,b)=>a-b);
+        const section=sectionAt(codeSections(file),at[0]!);
+        const scope=inlineScope(file.source,lines)??(section?{from:section.from,to:section.to}:{from:Math.max(1,at[0]!-8),to:Math.min(source.length,at[0]!+8)});
+        return {path:file.path,lines:at.map(line=>({line,text:source[line-1]??''})),
+            ...(section?{section:{title:section.title,from:section.from,to:section.to,...(section.hint?{hint:section.hint}:{})}}:{}),
+            scope:{from:scope.from,to:scope.to,source:source.slice(scope.from-1,scope.to).join('\n')}};
+    };
     paintBlur();
     refresh();
 }

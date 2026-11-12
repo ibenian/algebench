@@ -593,6 +593,41 @@ each hint, the first question included.
 """
 
 
+ACTIVE_CODE_MAX_LINES = 80
+
+
+def active_code_section(code):
+    """The code executing now (runtime.activeCode, from the Code panel): a Current State line naming the file, line
+    and section, and a block listing the function that holds it, numbered, with the executing lines marked ▶.
+    None when there is no valid active code. The tutor quotes and points at this rather than reading a line number
+    off the trace."""
+    if not isinstance(code, dict):
+        return None
+    path = code.get('path')
+    lines = [x for x in (code.get('lines') or []) if isinstance(x, dict) and isinstance(x.get('line'), int)]
+    scope = code.get('scope') if isinstance(code.get('scope'), dict) else None
+    if not isinstance(path, str) or not lines or not scope or not isinstance(scope.get('from'), int) \
+            or not isinstance(scope.get('source'), str):
+        return None
+    executing = {x['line'] for x in lines}
+    section = code.get('section') if isinstance(code.get('section'), dict) else None
+    where = ', '.join(f"line {x['line']}: `{str(x.get('text', '')).strip()[:160]}`" for x in lines[:4])
+    in_section = f" — section \"{section.get('title')}\" (lines {section.get('from')}–{section.get('to')})" \
+        if section and section.get('title') else ''
+    state_line = (f"- **Executing code:** `{path}` {where}{in_section}. The run's current line; the full function "
+                  "is under Active Code below.")
+    start = scope['from']
+    src = scope['source'].split('\n')[:ACTIVE_CODE_MAX_LINES]
+    width = len(str(start + len(src) - 1))
+    numbered = '\n'.join(f"{'▶' if start + i in executing else ' '} {str(start + i).rjust(width)}  {text}"
+                         for i, text in enumerate(src))
+    hint = f"\nSection hint: {section['hint']}" if section and isinstance(section.get('hint'), str) else ''
+    block = (f"\n## Active Code\n`{path}`, lines {start}–{start + len(src) - 1}; ▶ marks the line executing now "
+             f"(this source is displayed, not executed).{in_section and ' In' + in_section[2:] + '.'}{hint}\n"
+             f"```\n{numbered}\n```")
+    return state_line, block
+
+
 def build_system_prompt(context, agent_memory=None):
     """Build system prompt with full visualization context."""
     parts = ["You are an AI math tutor embedded in an interactive 3D linear algebra visualization.\n",
@@ -711,6 +746,9 @@ def build_system_prompt(context, agent_memory=None):
                      + simulation_state.strip()[:6000])
     if runtime.get('projection'):
         parts.append(f"- Projection: {runtime['projection']}")
+    active_code = active_code_section(runtime.get('activeCode'))
+    if active_code:
+        parts.append(active_code[0])
 
     # >>> USER VIEWING — emphasized last so it's the freshest line in
     # the agent's context window. Composite of main viewport (scene /
@@ -723,6 +761,9 @@ def build_system_prompt(context, agent_memory=None):
         parts.append(f"- **USER VIEWING: {viewing}** ← what the user is looking at right now; ground your reply in this.")
     elif runtime.get('activeTab'):
         parts.append(f"- **USER VIEWING: {runtime['activeTab']} panel{'; ' + execution_view if execution_view else ''}** ← what the user is looking at right now; ground your reply in this.")
+
+    if active_code:
+        parts.append(active_code[1])
 
     # Scene tree for navigation
     if context.get('sceneTree'):

@@ -465,6 +465,16 @@ function buildChatContext(): AlgeBenchChatContext {
         }
     }
 
+    // The code executing now: the tutor can quote and point at the line, not just read its number off the trace.
+    if (typeof window.algebenchGetActiveCode === 'function') {
+        try {
+            const code = window.algebenchGetActiveCode();
+            if (code) runtime.activeCode = code;
+        } catch (e) {
+            console.warn('[chat] failed to read the active code:', e);
+        }
+    }
+
     // Semantic-graph dock context (issue #124)
     if (typeof window.algebenchGetGraphPanelState === 'function') {
         try {

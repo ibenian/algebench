@@ -32319,6 +32319,51 @@ function setupCodePanel() {
 		if (selected && settings.structureMode !== "plain") codeSections(selected).forEach(paintReveal);
 	});
 	window.addEventListener("algebench:sliderchange", () => refreshBinding());
+	window.algebenchGetActiveCode = () => {
+		const scene = state.lessonSpec?.scenes?.[state.currentSceneIndex];
+		const ref = scene?.steps?.[state.currentStepIndex]?.codeRef ?? scene?.codeRef;
+		let file, lines = /* @__PURE__ */ new Set();
+		if (ref) {
+			const target = resolveCodeRef(files, ref, evaluate);
+			if (target) {
+				file = target.file;
+				lines = /* @__PURE__ */ new Set([target.line]);
+			}
+		} else if (active && selected) {
+			file = selected;
+			try {
+				lines = activeCodeLines(evalExpr(active, 0));
+			} catch {}
+		}
+		if (!file || !lines.size) return null;
+		const source = file.source.split("\n"), at = [...lines].sort((a, b) => a - b);
+		const section = sectionAt(codeSections(file), at[0]);
+		const scope = inlineScope(file.source, lines) ?? (section ? {
+			from: section.from,
+			to: section.to
+		} : {
+			from: Math.max(1, at[0] - 8),
+			to: Math.min(source.length, at[0] + 8)
+		});
+		return {
+			path: file.path,
+			lines: at.map((line) => ({
+				line,
+				text: source[line - 1] ?? ""
+			})),
+			...section ? { section: {
+				title: section.title,
+				from: section.from,
+				to: section.to,
+				...section.hint ? { hint: section.hint } : {}
+			} } : {},
+			scope: {
+				from: scope.from,
+				to: scope.to,
+				source: source.slice(scope.from - 1, scope.to).join("\n")
+			}
+		};
+	};
 	paintBlur();
 	refresh();
 }
@@ -33908,6 +33953,12 @@ function buildChatContext() {
 	if (typeof getProofContext === "function") {
 		const proofCtx = getProofContext();
 		if (proofCtx) runtime.proof = proofCtx;
+	}
+	if (typeof window.algebenchGetActiveCode === "function") try {
+		const code = window.algebenchGetActiveCode();
+		if (code) runtime.activeCode = code;
+	} catch (e) {
+		console.warn("[chat] failed to read the active code:", e);
 	}
 	if (typeof window.algebenchGetGraphPanelState === "function") try {
 		const gp = window.algebenchGetGraphPanelState();
