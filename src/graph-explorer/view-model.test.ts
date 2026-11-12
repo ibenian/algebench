@@ -382,3 +382,34 @@ test('focusOn with related: the focus, those concepts and the fewest concepts li
     assert.equal(vm.focus, 'a');
     assert.equal(vm.visibleNodes.size, 6);
 });
+
+test('hubs: the best-connected concepts in scope; showHubs collapses to them and back', () => {
+    const { vm } = vmOf(sample());
+    // Distinct neighbours: b and c have 3, a d e f have 2, x and y 1; mean 2, sd ≈ 0.71 → only b and c stand
+    // out, too few, so the top three (ties by id).
+    assert.deepEqual(vm.hubs(), ['b', 'c', 'a']);
+    // A weight changes the ranking: "part-of" (f → a) counting nothing leaves a and f with 1.
+    const s = vm.hubScores((e) => (e.type === 'part-of' ? 0 : 1));
+    assert.equal(s.get('a'), 1);
+    assert.equal(s.get('b'), 3);
+    // Scope: only x, y in view → their scores only.
+    vm.setScope('xy', (id) => id === 'x' || id === 'y');
+    assert.deepEqual(sorted(vm.hubScores().keys()), ['x', 'y']);
+    vm.setScope('all', null);
+
+    vm.focusOn('d', 2);
+    const before = sorted(vm.visibleNodes);
+    assert.equal(vm.showHubs(), true);
+    assert.equal(vm.focus, 'd');                        // the focus stays
+    assert.equal(vm.hubView, true);
+    // d, the hubs b c a, and only what links them: c is next to d, b next to c, a next to b.
+    assert.deepEqual(sorted(vm.visibleNodes), ['a', 'b', 'c', 'd']);
+    // A plain depth leaves the hubs.
+    vm.setFocusDepth(1);
+    assert.equal(vm.hubView, false);
+    assert.deepEqual(sorted(vm.visibleNodes), ['c', 'd', 'f']);
+    // Back: the 2-hop view before the hubs (a depth change is not a navigation of its own).
+    vm.back();
+    assert.deepEqual(sorted(vm.visibleNodes), before);
+    assert.equal(vm.hubView, false);
+});

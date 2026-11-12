@@ -43,6 +43,8 @@ export interface GraphTypeAdapter<N, E> {
     nodeClasses(node: GraphNode<N>): string[];
     edgeLabel(edge: GraphEdge<E>): string;
     edgeClasses(edge: GraphEdge<E>): string[];
+    /** How much a relation counts toward a hub (default 1): loose associations can count less. */
+    hubWeight?(edge: GraphEdge<E>): number;
     searchText(node: GraphNode<N>): string;
     /** Short secondary line for search results ("data structure · 2 lessons"). */
     nodeSubtitle(node: GraphNode<N>): string;

@@ -121,7 +121,16 @@ the focus history like a browser. A search result can instead be *added* to
 the current view — its **+** or **Shift+Enter** (`GraphViewModel.revealPath`):
 the concept comes in with every concept on a shortest path to it from what is
 already shown, laid out as a chain from where the path leaves the graph, and
-the focus stays. Every concept and relationship has an
+the focus stays. **Hubs** (toolbar) collapses a crowded view to its
+best-connected concepts (`GraphViewModel.showHubs`): each concept in scope is
+scored by its distinct neighbours through shown relation types (`hubScores`; a
+`related-to` link counts half, via the adapter's `hubWeight`), the hubs are
+the scores at least one standard deviation above the mean (the top three when
+none stand out), at most 12, and the view becomes the focus, those hubs and only
+the concepts linking them (`focusOn` with `related`), laid out afresh. The
+depth label reads **hubs**; each hub's **+N** expands from there, a depth
+change leaves the hubs for that neighbourhood, and Back returns to the view
+before. Every concept and relationship has an
 **Ask AI** button. It sends just the question: the graph view (the focus, the
 selected concept or relationship with its definition, the visible concepts and
 relationships) already reaches the tutor through its context (CTX), below.

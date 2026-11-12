@@ -24,6 +24,7 @@ const esc = (s: string): string =>
 const ICON = {
     back: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>',
     forward: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>',
+    hubs: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="6" cy="7" r="3" fill="currentColor"/><circle cx="18" cy="9" r="3" fill="currentColor"/><circle cx="11" cy="18" r="3" fill="currentColor"/><path d="M8.8 7.5l6.3 1M7.4 9.6l2.4 5.6M16.2 11.4l-3.4 4.6"/></svg>',
     overview: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="4.5" cy="6" r="2"/><circle cx="19.5" cy="6" r="2"/><circle cx="12" cy="20.5" r="2"/><path d="M6.3 7l3.6 3.2M17.7 7l-3.6 3.2M12 15v3.5"/></svg>',
     fit: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
     // A centre node with nodes laid out on a ring around it: "arrange around the focus".
@@ -119,6 +120,7 @@ export class GraphExplorer<N, E> {
                 <button type="button" class="kg-tb-btn" data-kg-tb="back" title="Previous focus (Alt+←)" aria-label="Previous focus">${ICON.back}</button>
                 <button type="button" class="kg-tb-btn" data-kg-tb="forward" title="Next focus (Alt+→)" aria-label="Next focus">${ICON.forward}</button>
                 ${opts.overview ? `<button type="button" class="kg-tb-btn" data-kg-tb="overview" title="Overview of the best-connected concepts" aria-label="Overview">${ICON.overview}</button>` : ''}
+                <button type="button" class="kg-tb-btn" data-kg-tb="hubs" title="Hubs: the best-connected concepts and what links them; + on a hub expands it" aria-label="Show hubs">${ICON.hubs}</button>
                 <button type="button" class="kg-tb-btn" data-kg-tb="layout" title="Arrange nodes in rings around the focus" aria-label="Arrange around the focus">${ICON.layout}</button>
                 <span class="kg-depth" role="group" aria-label="Neighbourhood depth">
                     <button type="button" class="kg-tb-btn" data-kg-tb="depth-" title="Fewer hops around the focus" aria-label="Decrease depth">−</button>
@@ -315,7 +317,8 @@ export class GraphExplorer<N, E> {
         this.root.querySelector<HTMLButtonElement>('[data-kg-tb="forward"]')!.disabled = !vm.canGoForward;
         const depthBox = this.root.querySelector<HTMLElement>('.kg-depth')!;
         depthBox.classList.toggle('kg-disabled', vm.focus === null);
-        this.depthLabel.textContent = vm.focus === null ? 'overview' : `${vm.focusDepth}-hop`;
+        this.depthLabel.textContent = vm.focus === null ? 'overview' : vm.hubView ? 'hubs' : `${vm.focusDepth}-hop`;
+        this.root.querySelector('[data-kg-tb="hubs"]')?.classList.toggle('active', vm.hubView);
         this.renderDetails();
         const shown = vm.visibleNodes.size;
         const total = vm.scopedNodeCount();       // Local counts only the lesson's concepts
@@ -484,6 +487,8 @@ export class GraphExplorer<N, E> {
             case 'back': vm.back(); break;
             case 'forward': vm.forward(); break;
             case 'overview': this.opts.overview?.(); break;
+            // A new picture, even with the same focus: arranged afresh around it and fitted.
+            case 'hubs': if (vm.showHubs({ weight: (e) => this.adapter.hubWeight?.(e as never) ?? 1 })) this.view?.runLayout(); break;
             case 'depth-': vm.setFocusDepth(vm.focusDepth - 1); break;
             case 'depth+': vm.setFocusDepth(vm.focusDepth + 1); break;
             case 'zoom-': this.view?.zoomBy(1 / 1.2); break;

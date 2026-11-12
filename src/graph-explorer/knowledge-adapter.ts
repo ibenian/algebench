@@ -55,6 +55,8 @@ export function createKnowledgeAdapter(deps: { renderMarkdown: (md: string) => s
             ...(n.data.origin === 'runtime' ? ['runtime'] : []),
         ],
         edgeLabel: (e) => relationInfo(e.type).verb,
+        // A loose "related to" says less about a concept's place than "uses" or "specializes".
+        hubWeight: (e) => (relationInfo(e.type).kind === 'association' ? 0.5 : 1),
         edgeClasses: (e) => [`kind-${relationInfo(e.type).kind}`, `rel-${classToken(e.type)}`,
                              ...(e.data.origin === 'runtime' ? ['runtime'] : [])],
         searchText: (n) => conceptSearchText(n.id, n.data),

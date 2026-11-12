@@ -46843,6 +46843,7 @@ var esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&
 var ICON = {
 	back: "<svg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M15 18l-6-6 6-6\"/></svg>",
 	forward: "<svg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M9 18l6-6-6-6\"/></svg>",
+	hubs: "<svg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" aria-hidden=\"true\"><circle cx=\"6\" cy=\"7\" r=\"3\" fill=\"currentColor\"/><circle cx=\"18\" cy=\"9\" r=\"3\" fill=\"currentColor\"/><circle cx=\"11\" cy=\"18\" r=\"3\" fill=\"currentColor\"/><path d=\"M8.8 7.5l6.3 1M7.4 9.6l2.4 5.6M16.2 11.4l-3.4 4.6\"/></svg>",
 	overview: "<svg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"3\"/><circle cx=\"4.5\" cy=\"6\" r=\"2\"/><circle cx=\"19.5\" cy=\"6\" r=\"2\"/><circle cx=\"12\" cy=\"20.5\" r=\"2\"/><path d=\"M6.3 7l3.6 3.2M17.7 7l-3.6 3.2M12 15v3.5\"/></svg>",
 	fit: "<svg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" aria-hidden=\"true\"><path d=\"M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5\"/></svg>",
 	layout: "<svg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"7.5\" stroke-dasharray=\"2.5 2.5\"/><circle cx=\"12\" cy=\"12\" r=\"2.6\" fill=\"currentColor\" stroke=\"none\"/><circle cx=\"12\" cy=\"4.5\" r=\"2\" fill=\"currentColor\" stroke=\"none\"/><circle cx=\"18.5\" cy=\"15.8\" r=\"2\" fill=\"currentColor\" stroke=\"none\"/><circle cx=\"5.5\" cy=\"15.8\" r=\"2\" fill=\"currentColor\" stroke=\"none\"/></svg>",
@@ -46903,6 +46904,7 @@ var GraphExplorer = class {
                 <button type="button" class="kg-tb-btn" data-kg-tb="back" title="Previous focus (Alt+←)" aria-label="Previous focus">${ICON.back}</button>
                 <button type="button" class="kg-tb-btn" data-kg-tb="forward" title="Next focus (Alt+→)" aria-label="Next focus">${ICON.forward}</button>
                 ${opts.overview ? `<button type="button" class="kg-tb-btn" data-kg-tb="overview" title="Overview of the best-connected concepts" aria-label="Overview">${ICON.overview}</button>` : ""}
+                <button type="button" class="kg-tb-btn" data-kg-tb="hubs" title="Hubs: the best-connected concepts and what links them; + on a hub expands it" aria-label="Show hubs">${ICON.hubs}</button>
                 <button type="button" class="kg-tb-btn" data-kg-tb="layout" title="Arrange nodes in rings around the focus" aria-label="Arrange around the focus">${ICON.layout}</button>
                 <span class="kg-depth" role="group" aria-label="Neighbourhood depth">
                     <button type="button" class="kg-tb-btn" data-kg-tb="depth-" title="Fewer hops around the focus" aria-label="Decrease depth">−</button>
@@ -47089,7 +47091,8 @@ var GraphExplorer = class {
 		}
 		this.root.querySelector("[data-kg-tb=\"forward\"]").disabled = !vm.canGoForward;
 		this.root.querySelector(".kg-depth").classList.toggle("kg-disabled", vm.focus === null);
-		this.depthLabel.textContent = vm.focus === null ? "overview" : `${vm.focusDepth}-hop`;
+		this.depthLabel.textContent = vm.focus === null ? "overview" : vm.hubView ? "hubs" : `${vm.focusDepth}-hop`;
+		this.root.querySelector("[data-kg-tb=\"hubs\"]")?.classList.toggle("active", vm.hubView);
 		this.renderDetails();
 		const shown = vm.visibleNodes.size;
 		const total = vm.scopedNodeCount();
@@ -47304,6 +47307,9 @@ var GraphExplorer = class {
 			case "overview":
 				this.opts.overview?.();
 				break;
+			case "hubs":
+				if (vm.showHubs({ weight: (e) => this.adapter.hubWeight?.(e) ?? 1 })) this.view?.runLayout();
+				break;
 			case "depth-":
 				vm.setFocusDepth(vm.focusDepth - 1);
 				break;
@@ -47419,6 +47425,7 @@ var GraphViewModel = class {
 		this.layoutFocus = null;
 		this.positions = /* @__PURE__ */ new Map();
 		this.roots = /* @__PURE__ */ new Map();
+		this.hubView = false;
 		this.hiddenRelationTypes = /* @__PURE__ */ new Set();
 		this.scopeId = "global";
 		this.scopeFn = null;
@@ -47483,6 +47490,7 @@ var GraphViewModel = class {
 	focusOn(id, depth = this.defaultDepth, opts = {}) {
 		if (!this.engine.hasNode(id)) return false;
 		this.pushHistory();
+		this.hubView = false;
 		this.focus = id;
 		this.roots.clear();
 		this.roots.set(id, Math.max(0, depth));
@@ -47618,7 +47626,10 @@ var GraphViewModel = class {
 	setFocusDepth(depth) {
 		if (this.focus === null) return false;
 		const d = Math.max(0, Math.min(6, Math.floor(depth)));
-		if (this.roots.get(this.focus) === d) return false;
+		if (this.hubView) {
+			this.hubView = false;
+			for (const id of [...this.roots.keys()]) if (id !== this.focus) this.roots.delete(id);
+		} else if (this.roots.get(this.focus) === d) return false;
 		this.defaultDepth = Math.max(1, d);
 		this.roots.set(this.focus, d);
 		this.recompute(this.focus);
@@ -47632,8 +47643,56 @@ var GraphViewModel = class {
 	* A bounded overview: the `limit` best-connected nodes (optionally only
 	* those passing `filter`), with the edges between them. No focus.
 	*/
+	/**
+	* How connected each concept in scope is: its distinct neighbours through shown relation types, each counted
+	* once at the weight of its strongest link (`weight`, default 1 — e.g. a loose "related to" can count less).
+	*/
+	hubScores(weight = () => 1) {
+		const scores = /* @__PURE__ */ new Map();
+		for (const n of this.engine.allNodes()) {
+			if (!this.inScope(n.id)) continue;
+			const best = /* @__PURE__ */ new Map();
+			for (const e of this.engine.edgesOf(n.id)) {
+				if (!this.edgeShown(e)) continue;
+				const other = e.source === n.id ? e.target : e.source;
+				if (other === n.id) continue;
+				best.set(other, Math.max(best.get(other) ?? 0, weight(e)));
+			}
+			let s = 0;
+			for (const w of best.values()) s += w;
+			scores.set(n.id, s);
+		}
+		return scores;
+	}
+	/**
+	* The hubs: concepts whose score stands out (at least the mean plus one standard deviation of the scores in
+	* scope), best first, at most `max`. A graph too even to have outliers gives its top three.
+	*/
+	hubs(opts = {}) {
+		const scores = [...this.hubScores(opts.weight)].filter(([, s]) => s > 0);
+		if (!scores.length) return [];
+		const mean = scores.reduce((a, [, s]) => a + s, 0) / scores.length;
+		const sd = Math.sqrt(scores.reduce((a, [, s]) => a + (s - mean) ** 2, 0) / scores.length);
+		scores.sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
+		const cut = scores.filter(([, s]) => s >= mean + sd);
+		return (cut.length >= 3 ? cut : scores.slice(0, 3)).slice(0, opts.max ?? 12).map(([id]) => id);
+	}
+	/**
+	* Collapse to the hubs: the focus (else the top hub), the hubs, and only the concepts linking them (as
+	* focusOn's related). Each hub's +N then expands from there. One navigation; Back returns.
+	*/
+	showHubs(opts = {}) {
+		const hubs = this.hubs(opts);
+		const focus = this.focus !== null && this.inScope(this.focus) ? this.focus : hubs[0];
+		if (focus === void 0) return false;
+		this.focusOn(focus, 0, { related: hubs.filter((h) => h !== focus) });
+		this.hubView = true;
+		this.emitState("expansion");
+		return true;
+	}
 	showOverview(limit = 40, filter) {
 		this.pushHistory();
+		this.hubView = false;
 		const ranked = [];
 		for (const n of this.engine.allNodes()) {
 			if (filter && !filter(n) || !this.inScope(n.id)) continue;
@@ -47682,13 +47741,15 @@ var GraphViewModel = class {
 		return {
 			focus: this.focus,
 			roots: [...this.roots],
-			selection: this.selection
+			selection: this.selection,
+			...this.hubView ? { hubs: true } : {}
 		};
 	}
 	restore(snap) {
 		this.focus = snap.focus && this.engine.hasNode(snap.focus) ? snap.focus : null;
 		this.roots.clear();
 		for (const [id, d] of snap.roots) if (this.engine.hasNode(id)) this.roots.set(id, d);
+		this.hubView = !!snap.hubs;
 		this.selection = this.withFocusFallback(this.validSelection(snap.selection));
 		this.recompute(this.focus ?? void 0);
 		this.emitState("history");
@@ -48588,6 +48649,7 @@ function createKnowledgeAdapter(deps) {
 			...n.data.origin === "runtime" ? ["runtime"] : []
 		],
 		edgeLabel: (e) => relationInfo(e.type).verb,
+		hubWeight: (e) => relationInfo(e.type).kind === "association" ? .5 : 1,
 		edgeClasses: (e) => [
 			`kind-${relationInfo(e.type).kind}`,
 			`rel-${classToken(e.type)}`,
