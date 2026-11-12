@@ -2197,6 +2197,9 @@ export function setupCodePractice(): void {
         retarget();
     };
     focusBtn.addEventListener('click', e => { e.stopPropagation();setFocus(!focused); });
+    // Anything that opens the chat (an Ask AI anywhere, Cmd-click filling its box) needs it on screen: focus mode
+    // covers it, so it ends.
+    window.addEventListener('algebench:chatopen', () => setFocus(false));
     // Focus mode hides the chat's Present button, so the toolbar has its own: a second face of the same switch. Turned
     // off from either, what the agent drew on the code hides; turned on, it is back.
     const presenterSwitch = document.getElementById('presenter-toggle-btn');

@@ -3932,6 +3932,7 @@ function clusterByOverlap(labels) {
 	return [...groups.values()];
 }
 function openChatPanel() {
+	window.dispatchEvent(new CustomEvent("algebench:chatopen"));
 	const panel = document.getElementById("explanation-panel");
 	const handle = document.getElementById("panel-resize-handle");
 	const toggle = document.getElementById("explain-toggle");
@@ -22362,6 +22363,17 @@ function showProofSection() {
 	keepOneOpen(w);
 	window.dispatchEvent(new Event("resize"));
 }
+/**
+* Unfold the Chat: something opened it to be used now (an Ask AI, Cmd-click filling its box), so its messages
+* and input must be on screen. A reply arriving on its own only marks the folded header (watchUnread).
+*/
+function showChatSection() {
+	const w = wired.find((x) => x.sec.host === "tab-chat");
+	if (!w || !isFolded(w)) return;
+	setFolded(w, false);
+	keepOneOpen(w);
+	window.dispatchEvent(new Event("resize"));
+}
 /** A reply that lands while the Chat is folded: mark its header so it isn't missed. */
 function watchUnread() {
 	const messages = document.getElementById("chat-messages");
@@ -22390,6 +22402,7 @@ function setupSideSections() {
 	}
 	keepOneOpen();
 	watchUnread();
+	window.addEventListener("algebench:chatopen", showChatSection);
 }
 //#endregion
 //#region src/proof-animation/dock-seq.ts
@@ -40005,6 +40018,7 @@ function setupCodePractice() {
 		e.stopPropagation();
 		setFocus(!focused);
 	});
+	window.addEventListener("algebench:chatopen", () => setFocus(false));
 	const presenterSwitch = document.getElementById("presenter-toggle-btn");
 	if (presenterSwitch) {
 		const present = tool("", "");
@@ -49138,6 +49152,13 @@ function ensureLayer() {
 	document.body.appendChild(layer);
 	const panelEl = layer.querySelector(".kg-layer-panel");
 	makePopupMovable(layer, panelEl);
+	window.addEventListener("algebench:chatopen", () => requestAnimationFrame(() => {
+		const side = document.getElementById("explanation-panel");
+		if (!layer || layer.classList.contains("hidden") || layer.dataset.mode !== "popup" || !side) return;
+		const a = panelEl.getBoundingClientRect(), b = side.getBoundingClientRect();
+		if (b.width === 0 || a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom) return;
+		placePopup(panelEl, b.left - a.width - 8, a.top, false);
+	}));
 	layerPanel = layer.querySelector(".kg-layer-body");
 	layer.querySelector(".kg-layer-scrim").addEventListener("click", () => {
 		if (layerOwner) setMode(layerOwner, layerOwner.previous === "fullscreen" ? "popup" : layerOwner.previous);

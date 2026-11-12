@@ -456,6 +456,15 @@ function ensureLayer(): HTMLElement {
     document.body.appendChild(layer);
     const panelEl = layer.querySelector<HTMLElement>('.kg-layer-panel')!; // ! — created just above
     makePopupMovable(layer, panelEl);
+    // The chat opening (an Ask AI from the graph, Cmd-click filling its box) must not open under the popup: once
+    // the side panel has laid out, a popup over it steps left of it, without changing the remembered place.
+    window.addEventListener('algebench:chatopen', () => requestAnimationFrame(() => {
+        const side = document.getElementById('explanation-panel');
+        if (!layer || layer.classList.contains('hidden') || layer.dataset.mode !== 'popup' || !side) return;
+        const a = panelEl.getBoundingClientRect(), b = side.getBoundingClientRect();
+        if (b.width === 0 || a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom) return;
+        placePopup(panelEl, b.left - a.width - 8, a.top, false);
+    }));
     layerPanel = layer.querySelector<HTMLElement>('.kg-layer-body')!;    // explorers mount here
     layer.querySelector('.kg-layer-scrim')!.addEventListener('click', () => {
         if (layerOwner) setMode(layerOwner, layerOwner.previous === 'fullscreen' ? 'popup' : layerOwner.previous);

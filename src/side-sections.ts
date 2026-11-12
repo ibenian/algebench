@@ -136,6 +136,18 @@ export function showProofSection(): void {
     window.dispatchEvent(new Event('resize'));
 }
 
+/**
+ * Unfold the Chat: something opened it to be used now (an Ask AI, Cmd-click filling its box), so its messages
+ * and input must be on screen. A reply arriving on its own only marks the folded header (watchUnread).
+ */
+export function showChatSection(): void {
+    const w = wired.find((x) => x.sec.host === 'tab-chat');
+    if (!w || !isFolded(w)) return;
+    setFolded(w, false);
+    keepOneOpen(w);
+    window.dispatchEvent(new Event('resize'));
+}
+
 /** A reply that lands while the Chat is folded: mark its header so it isn't missed. */
 function watchUnread(): void {
     const messages = document.getElementById('chat-messages');
@@ -164,4 +176,5 @@ export function setupSideSections(): void {
     }
     keepOneOpen();
     watchUnread();
+    window.addEventListener('algebench:chatopen', showChatSection);
 }

@@ -1070,6 +1070,8 @@ function clusterByOverlap(labels: Label3D[]): Label3D[][] {
 // ----- AI ask-button helpers -----
 
 export function openChatPanel() {
+    // Whatever covers the app (Type along's focus mode) gives way: the chat being opened must be seen.
+    window.dispatchEvent(new CustomEvent('algebench:chatopen'));
     const panel = document.getElementById('explanation-panel');
     const handle = document.getElementById('panel-resize-handle');
     const toggle = document.getElementById('explain-toggle');
