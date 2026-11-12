@@ -358,17 +358,21 @@ def representations_annotations():
         doc('build', 'Turns an edge list into an adjacency list and an adjacency matrix. Returns both: the list takes '
             '$O(V + E)$ time and space, the matrix $O(V^2)$.'),
         doc('n', 'How many nodes the graph has, numbered `0` to `n - 1`.'),
-        doc('edges', 'The **edge list**: pairs `(u, v)`, one per connection. It is the form problems usually give.'),
-        doc('adj', 'The **adjacency list**: `adj[u]` holds the neighbours of `u`. Listing them costs $O(\\deg u)$ steps.'),
-        doc('matrix', 'The **adjacency matrix**: `matrix[u][v]` is `1` when the edge exists, so checking one edge is $O(1)$.'),
+        kg(doc('edges', 'The **edge list**: pairs `(u, v)`, one per connection. It is the form problems usually give.'),
+           'dsa.edge-list', 'dsa.adjacency-list', 'dsa.adjacency-matrix'),
+        kg(doc('adj', 'The **adjacency list**: `adj[u]` holds the neighbours of `u`. Listing them costs $O(\\deg u)$ steps.'),
+           'dsa.adjacency-list', 'dsa.edge-list'),
+        kg(doc('matrix', 'The **adjacency matrix**: `matrix[u][v]` is `1` when the edge exists, so checking one edge is $O(1)$.'),
+           'dsa.adjacency-matrix', 'dsa.adjacency-list'),
         doc('u', 'One end of the current edge.'),
         doc('v', 'The other end of the current edge.'),
         doc_expr(S, 'adj = [[]', '[[] for _ in range(n)]', 'One new empty list per node. `[[]] * n` would make every '
                  'entry the same list, so one append would show up for all nodes.'),
         doc_expr(S, 'matrix = [[0]', '[[0] * n for _ in range(n)]', 'A separate row per node, $V^2$ cells before any '
                  'edge is added. `[[0] * n] * n` would repeat one row, so setting a cell would change its whole column.'),
-        doc_block(S, 'adj[u].append(v)', 'adj[v].append(u)', 'The graph is **undirected**, so each edge goes into both '
+        kg(doc_block(S, 'adj[u].append(v)', 'adj[v].append(u)', 'The graph is **undirected**, so each edge goes into both '
                   'lists and the lists hold $2E$ entries in all. For a directed graph, drop the second line.'),
+           'dsa.undirected-graph', 'dsa.directed-graph', 'dsa.adjacency-list'),
         doc_expr(S, 'matrix[u][v] = matrix[v][u]', 'matrix[u][v] = matrix[v][u] = 1', 'Both cells, which keeps the '
                  'matrix symmetric. A directed graph sets only `matrix[u][v]`.'),
         doc_expr(S, 'return adj, matrix', 'adj, matrix', 'Both are returned here to compare them. A real solution '
@@ -529,7 +533,8 @@ def dfs_annotations():
         doc('dfs_order', 'Returns the nodes in the order DFS reaches them from node `0`. $O(V + E)$ time, $O(V)$ space.'),
         doc('n', 'How many nodes the graph has, numbered `0` to `n - 1`.'),
         doc('adj', 'The adjacency list: `adj[u]` holds the neighbours of `u`.'),
-        doc('visited', '`visited[u]` is `True` once DFS has reached `u`. Without it, a cycle would keep the walk going forever.'),
+        kg(doc('visited', '`visited[u]` is `True` once DFS has reached `u`. Without it, a cycle would keep the walk going forever.'),
+           'dsa.visited-set', 'dsa.dfs'),
         doc('order', 'The nodes in the order they were first reached.'),
         doc('dfs', 'Explores everything reachable from `u` that is still unvisited. It is nested, so it can use `adj`, '
             '`visited` and `order` without taking them as arguments.'),
@@ -537,16 +542,19 @@ def dfs_annotations():
         doc('v', 'A neighbour of `u`, tried in the order `adj[u]` lists them.'),
         doc_expr(S, 'visited[u] = True', 'visited[u] = True', 'Marked on arrival, before any neighbour is tried, so a '
                  'path that leads back here finds `u` already visited.'),
-        doc_expr(S, 'order.append(u)', 'order.append(u)', 'Recording on arrival gives **preorder**. Recording after the '
+        kg(doc_expr(S, 'order.append(u)', 'order.append(u)', 'Recording on arrival gives **preorder**. Recording after the '
                  'loop gives **postorder**, which topological sort uses.'),
+           'dsa.dfs-finish-order', 'dsa.dfs', 'dsa.topological-sort'),
         doc_expr(S, 'if not visited[v]', 'not visited[v]', 'Only unvisited neighbours get a call, so each node gets '
                  'exactly one `dfs` call. A visited neighbour other than the parent means this edge closes a cycle.'),
-        doc_expr(S, '                dfs(v)', 'dfs(v)', 'Goes deep: this call waits on the stack until everything '
+        kg(doc_expr(S, '                dfs(v)', 'dfs(v)', 'Goes deep: this call waits on the stack until everything '
                  'reachable from `v` is done. Its return is the backing up. A very deep graph can overflow the stack.'),
+           'dsa.recursion', 'dsa.dfs'),
         doc_block(S, 'for v in adj[u]', '                dfs(v)', 'Each list is read once across the whole run, so '
                   'this loop runs $2E$ times in total on an undirected graph. With $V$ calls, that gives $O(V + E)$.'),
-        doc_expr(S, '    dfs(0)', 'dfs(0)', 'One start reaches only the component of node `0`. To cover the whole graph, '
+        kg(doc_expr(S, '    dfs(0)', 'dfs(0)', 'One start reaches only the component of node `0`. To cover the whole graph, '
                  'call `dfs` from every node still unvisited: each such call is a new component.'),
+           'dsa.connected-components', 'dsa.dfs'),
     ]
 
 
@@ -684,24 +692,29 @@ def bfs_annotations():
     """The Code panel's hover docs for the breadth-first search scene."""
     S = BFS_SOURCE
     return [
-        doc('deque', 'A double-ended queue: adding and removing at either end are $O(1)$. `list.pop(0)` would be $O(n)$ each time.'),
+        kg(doc('deque', 'A double-ended queue: adding and removing at either end are $O(1)$. `list.pop(0)` would be $O(n)$ each time.'),
+           'dsa.deque', 'dsa.bfs'),
         doc('bfs', 'Returns the distance in steps from `start` to every node, `-1` for a node it can\'t reach. '
             '$O(V + E)$ time, $O(V)$ space.'),
         doc('n', 'How many nodes the graph has, numbered `0` to `n - 1`.'),
         doc('adj', 'The adjacency list: `adj[u]` holds the neighbours of `u`.'),
         doc('start', 'The node the search begins from, at distance `0`.'),
-        doc('dist', '`dist[v]` is the fewest steps from `start` to `v`. It also serves as the visited mark.'),
+        kg(doc('dist', '`dist[v]` is the fewest steps from `start` to `v`. It also serves as the visited mark.'),
+           'dsa.visited-set', 'dsa.bfs'),
         doc('queue', 'Nodes reached but not yet processed, nearest first. It only ever holds nodes from two neighbouring '
             'levels, $d$ and $d + 1$.'),
         doc('u', 'The node being processed, the nearest one still waiting.'),
         doc('v', 'A neighbour of `u`.'),
-        doc_expr(S, 'dist = [-1]', '[-1] * n', '`-1` means unreached. A node still `-1` at the end is in another component.'),
-        doc_expr(S, 'queue = deque([start])', 'deque([start])', 'Starts with one node. **Multi-source BFS** starts with '
+        kg(doc_expr(S, 'dist = [-1]', '[-1] * n', '`-1` means unreached. A node still `-1` at the end is in another component.'),
+           'dsa.sentinel', 'dsa.bfs'),
+        kg(doc_expr(S, 'queue = deque([start])', 'deque([start])', 'Starts with one node. **Multi-source BFS** starts with '
                  'several, all at distance `0`, for "distance to the nearest gate".'),
+           'dsa.multi-source-bfs', 'dsa.bfs'),
         doc_expr(S, 'u = queue.popleft()', 'queue.popleft()', 'Takes the oldest entry in $O(1)$. Nodes leave in the order '
                  'they joined, so nearer nodes are always processed first.'),
-        doc_expr(S, 'if dist[v] == -1', 'dist[v] == -1', 'True only the first time `v` is reached, and because of the '
+        kg(doc_expr(S, 'if dist[v] == -1', 'dist[v] == -1', 'True only the first time `v` is reached, and because of the '
                  'order above, that first time is along a shortest path.'),
+           'dsa.bfs', 'dsa.shortest-path'),
         doc_expr(S, 'dist[v] = dist[u] + 1', 'dist[u] + 1', 'One step further than `u`. This value is final: no later '
                  'path to `v` can be shorter.'),
         doc_expr(S, 'queue.append(v)', 'queue.append(v)', '`dist[v]` was set just before this, so `v` is marked as it '
@@ -926,19 +939,22 @@ def degrees_annotations():
         doc('find_judge', 'Returns the one person everyone trusts and who trusts nobody, or `-1`. $O(V + E)$ time, $O(V)$ space.'),
         doc('n', 'How many people there are, numbered `0` to `n - 1`.', *judge, S),
         doc('trust', 'The directed edges: a pair `(a, b)` means `a` trusts `b`. Pairs are assumed distinct, or the counts would be too high.'),
-        doc('indeg', '`indeg[p]` is the **in-degree** of `p`: how many people trust them.'),
+        kg(doc('indeg', '`indeg[p]` is the **in-degree** of `p`: how many people trust them.'),
+           'dsa.in-degree', 'dsa.degree'),
         doc('outdeg', '`outdeg[p]` is the **out-degree** of `p`: how many people they trust.'),
         doc('a', 'The person giving trust: the edge leaves `a`.'),
         doc('b', 'The person receiving trust: the edge enters `b`.'),
         doc('p', 'The person being checked.'),
         doc_block(S, 'outdeg[a] += 1', 'indeg[b] += 1', 'Each edge adds one to both counts, so the two arrays each sum '
                   'to $E$. The edge itself is never stored: the counts are all this problem needs.'),
-        doc_expr(S, 'if indeg[p] == n - 1', 'indeg[p] == n - 1 and outdeg[p] == 0', 'Trusted by all $n - 1$ others, '
+        kg(doc_expr(S, 'if indeg[p] == n - 1', 'indeg[p] == n - 1 and outdeg[p] == 0', 'Trusted by all $n - 1$ others, '
                  'trusting nobody. At most one person can pass: a second judge would have to be trusted by the first, '
                  'who trusts nobody.'),
+           'dsa.town-judge', 'dsa.in-degree'),
         # The tree centres
-        doc('tree_centers', 'Returns the centre of a tree, the one or two nodes with the shortest distance to their '
+        kg(doc('tree_centers', 'Returns the centre of a tree, the one or two nodes with the shortest distance to their '
             'farthest node, by peeling leaves round by round. $O(V)$ time and space, since a tree has $V - 1$ edges.'),
+           'dsa.degree-peeling', 'dsa.degree'),
         doc('n', 'How many nodes the tree has, numbered `0` to `n - 1`.', *tree, S),
         doc('edges', 'The tree\'s edges, as undirected pairs `(u, v)`.'),
         doc('adj', 'The adjacency list: `adj[u]` holds the neighbours of `u`.'),
@@ -959,8 +975,9 @@ def degrees_annotations():
                  'in whole rounds keeps every side shrinking at the same rate.'),
         doc_expr(S, 'degree[nb] -= 1', 'degree[nb] -= 1', 'The leaf is gone, so `nb` has one neighbour fewer. A neighbour '
                  'peeled earlier just drops below 1, and the check below ignores it.'),
-        doc_expr(S, 'if degree[nb] == 1', 'degree[nb] == 1', 'Exactly one neighbour left: `nb` has just become a leaf. '
+        kg(doc_expr(S, 'if degree[nb] == 1', 'degree[nb] == 1', 'Exactly one neighbour left: `nb` has just become a leaf. '
                  'Its count passes 1 only once, so it joins the queue only once.'),
+           'dsa.degree-peeling'),
         doc_expr(S, 'return list(leaves)', 'list(leaves)', 'The one or two nodes left. A one-node tree has no node of '
                  'degree 1, so this returns `[]`: handle `n == 1` first if the problem allows it.'),
     ]
@@ -1242,11 +1259,14 @@ def grid_annotations():
     bfs = ('def flood_fill_bfs', 'queue.append((nr, nc))')
     return [
         doc('deque', 'A double-ended queue: adding and removing at either end are $O(1)$.'),
-        doc('flood_fill', 'Paints the region of same-coloured cells around `(sr, sc)` with `color`, by recursive DFS. '
+        kg(doc('flood_fill', 'Paints the region of same-coloured cells around `(sr, sc)` with `color`, by recursive DFS. '
             'Changes `image` in place and returns it. $O(R \\cdot C)$ time, and up to $O(R \\cdot C)$ recursion depth.'),
-        doc('flood_fill_bfs', 'The same fill with a queue: the region grows in rings from the start. '
+           'dsa.flood-fill', 'dsa.dfs'),
+        kg(doc('flood_fill_bfs', 'The same fill with a queue: the region grows in rings from the start. '
             '$O(R \\cdot C)$ time and space, with no recursion.'),
-        doc('image', 'The grid of colours, a list of rows. Each cell is a node, joined to the cells above, below, left and right.'),
+           'dsa.flood-fill', 'dsa.bfs'),
+        kg(doc('image', 'The grid of colours, a list of rows. Each cell is a node, joined to the cells above, below, left and right.'),
+           'dsa.grid-traversal', 'dsa.graph'),
         doc('sr', 'The starting cell\'s row.'),
         doc('sc', 'The starting cell\'s column.'),
         doc('color', 'The new colour to paint the region with.'),
@@ -1268,15 +1288,17 @@ def grid_annotations():
                  'still `old`. Nothing would count as visited, and the fill would go round forever.'),
         doc_expr(S, 'if not (0 <= r < rows', '0 <= r < rows and 0 <= c < cols', 'Inside the image. This must come '
                  'before `image[r][c]`: `-1` would not fail, since Python reads it as the last row or column.'),
-        doc_expr(S, 'if not (0 <= r < rows', 'image[r][c] != old', 'Another colour, or a cell already painted. '
+        kg(doc_expr(S, 'if not (0 <= r < rows', 'image[r][c] != old', 'Another colour, or a cell already painted. '
                  'Painting is the visited mark, so no separate `visited` grid is needed.'),
+           'dsa.visited-set', 'dsa.flood-fill'),
         doc_expr(S, '        image[r][c] = color', 'image[r][c] = color', 'Painted before spreading, so a neighbour '
                  'that reaches back here finds the new colour and stops.'),
         doc_expr(S, 'for dr, dc in', '((1, 0), (-1, 0), (0, 1), (0, -1))', 'Down, up, right, left: the four '
                  'neighbours. Diagonals are not included, so cells that touch only at a corner are not connected.'),
-        doc_expr(S, 'fill(r + dr, c + dc)', 'fill(r + dr, c + dc)', 'Called without checking: the new call checks its '
+        kg(doc_expr(S, 'fill(r + dr, c + dc)', 'fill(r + dr, c + dc)', 'Called without checking: the new call checks its '
                  'cell first thing. A long winding region can go deeper than Python\'s default recursion limit of '
                  '1000, which the queue version avoids.'),
+           'dsa.recursion', 'dsa.flood-fill'),
         doc_expr(S, '    fill(sr, sc)', 'fill(sr, sc)', 'One call fills the whole region, through the calls it makes.'),
         doc_expr(S, '    image[sr][sc] = color', 'image[sr][sc] = color', 'Painted as it is queued, like every cell '
                  'below, so no cell can be queued twice.'),
@@ -1660,12 +1682,14 @@ def cycle_annotations():
         doc('has_cycle', 'Whether a directed graph has a cycle, by DFS with three states per node. '
             '$O(V + E)$ time, $O(V)$ space for the states and the recursion.'),
         doc('has_cycle_undirected', 'Whether an undirected graph has a cycle, by DFS that skips the edge back to the parent. $O(V + E)$ time.'),
-        doc('has_cycle_kahn', 'Whether a directed graph has a cycle, with no recursion: peel off nodes that wait for nothing (Kahn\'s algorithm) '
+        kg(doc('has_cycle_kahn', 'Whether a directed graph has a cycle, with no recursion: peel off nodes that wait for nothing (Kahn\'s algorithm) '
             'and see whether any are left. $O(V + E)$ time.'),
+           'dsa.kahn', 'dsa.graph-cycle-detection'),
         doc('n', 'How many nodes the graph has, numbered `0` to `n - 1`.'),
         doc('adj', 'The adjacency list: `adj[u]` lists the nodes `u` has an edge to. In an undirected graph each edge is listed under both ends.'),
-        doc('state', 'One state per node: `0` new, `1` on the current path (pink), `2` done (teal). Three states, because a node '
+        kg(doc('state', 'One state per node: `0` new, `1` on the current path (pink), `2` done (teal). Three states, because a node '
             'reached again counts as a cycle only if it is still on the path.'),
+           'dsa.three-state-dfs', 'dsa.graph-cycle-detection'),
         doc('visited', 'Whether each node has been reached. Undirected edges need no third state: the parent check does that job.'),
         doc('parent', 'The node this call came from, so the edge back to it is not taken for a cycle. `-1` for a start node.'),
         doc('indeg', 'Each node\'s indegree: how many edges point at it that are still in play, the things it still waits for.'),
@@ -1682,26 +1706,30 @@ def cycle_annotations():
         name(K, 'v', 'A node `u` points to: its indegree counts the edge `u → v`.'),
         expr(D, 'state = [0] * n', '[0] * n', 'Every node starts new.'),
         expr(D, 'state[u] = 1', 'state[u] = 1', '`u` joins the current path: the chain of calls still running.'),
-        expr(D, 'if state[v] == 1', 'state[v] == 1', '`v` is on the current path, an ancestor of `u` in this search. The edge `u → v` leads back '
+        kg(expr(D, 'if state[v] == 1', 'state[v] == 1', '`v` is on the current path, an ancestor of `u` in this search. The edge `u → v` leads back '
              'into the path, so the path loops: a cycle.'),
+           'dsa.back-edge', 'dsa.three-state-dfs', 'dsa.graph-cycle-detection'),
         expr(D, 'if state[v] == 0 and dfs(v)', 'state[v] == 0 and dfs(v)', 'Goes deeper only into a new node, and `and` stops `dfs` from running '
              'otherwise. A done node (`2`) is skipped: everything past it was searched and holds no cycle, so `3 → 2` is no cycle.'),
         expr(D, 'state[u] = 2', 'state[u] = 2', 'Every edge out of `u` is explored and none closed a loop: `u` leaves the path, done. '
              'Marking it `1` forever, or back to `0`, would get later searches wrong.'),
         expr(D, 'if state[u] == 0 and dfs(u)', 'state[u] == 0 and dfs(u)', 'A new search only from a node no earlier search reached. The graph '
              'may be in pieces, and a cycle may sit in a piece the first search never reaches.'),
-        expr(U, 'if v == parent', 'v == parent', 'The edge just walked, seen from its other end. Without this skip, every edge would look like a '
+        kg(expr(U, 'if v == parent', 'v == parent', 'The edge just walked, seen from its other end. Without this skip, every edge would look like a '
              'two-node cycle. (If two edges join the same pair, this skips both and misses that cycle.)'),
+           'dsa.skip-parent', 'dsa.undirected-graph'),
         expr(U, 'if visited[v] or dfs(v, u)', 'visited[v]', 'Visited, and not the parent: `v` was already reached another way, so this edge '
              'makes a second way in, which closes a loop.'),
         expr(U, 'if visited[v] or dfs(v, u)', 'dfs(v, u)', 'Goes deeper with `u` as the parent, so the edge back to `u` is skipped there.'),
-        expr(U, 'if not visited[u] and dfs(u, -1)', 'dfs(u, -1)', '`-1` is no node, so a start node has no edge to skip.'),
+        kg(expr(U, 'if not visited[u] and dfs(u, -1)', 'dfs(u, -1)', '`-1` is no node, so a start node has no edge to skip.'),
+           'dsa.sentinel', 'dsa.skip-parent'),
         block(K, 'for u in range(n)', 'indeg[v] += 1', 'Each edge `u → v` adds one to `indeg[v]`. Every edge is looked at once: $O(V + E)$.'),
         expr(K, 'queue = deque(', 'u for u in range(n) if indeg[u] == 0', 'The nodes with no incoming edge: they wait for nothing, so they can go first.'),
         expr(K, 'indeg[v] -= 1', 'indeg[v] -= 1', '`u` is taken, so its edge to `v` no longer counts: `v` waits for one fewer.'),
         expr(K, 'if indeg[v] == 0', 'indeg[v] == 0', 'The last thing `v` waited for is gone: queue it. A count reaches `0` only once, so no node is queued twice. '
              'On a cycle each node waits on the one before it, so its count never gets there.'),
-        expr(K, 'return taken < n', 'taken < n', 'Fewer taken than there are nodes: the rest lie on a cycle, or wait on a node that does.'),
+        kg(expr(K, 'return taken < n', 'taken < n', 'Fewer taken than there are nodes: the rest lie on a cycle, or wait on a node that does.'),
+           'dsa.kahn', 'dsa.graph-cycle-detection'),
     ]
 
 
@@ -2035,12 +2063,14 @@ def bipartite_annotations():
     B, D = 'def is_bipartite(', 'def is_bipartite_dfs('
     return [
         doc('deque', 'A double-ended queue: adding and removing at either end are $O(1)$.'),
-        doc('is_bipartite', 'Whether the nodes split into two teams with every edge between the teams, by colouring with BFS. '
+        kg(doc('is_bipartite', 'Whether the nodes split into two teams with every edge between the teams, by colouring with BFS. '
             'True exactly when the graph has no odd cycle. $O(V + E)$ time.'),
+           'dsa.bipartite', 'dsa.two-colouring', 'dsa.bfs'),
         doc('is_bipartite_dfs', 'The same test, colouring along DFS paths instead of in rings. $O(V + E)$ time, recursion up to $O(V)$ deep.'),
         doc('n', 'How many nodes the graph has, numbered `0` to `n - 1`.'),
         doc('adj', 'The adjacency list: `adj[u]` lists the neighbours of `u`, each edge listed under both ends.'),
-        doc('color', 'Each node\'s team: `0` or `1`, or `-1` while it has none. Having a team is also the visited mark.'),
+        kg(doc('color', 'Each node\'s team: `0` or `1`, or `-1` while it has none. Having a team is also the visited mark.'),
+           'dsa.two-colouring', 'dsa.sentinel', 'dsa.visited-set'),
         doc('s', 'A node to start colouring from: one per piece of the graph, since the graph may be in pieces.'),
         doc('queue', 'Coloured nodes whose neighbours are still to be checked, oldest first.'),
         A.name(B, 'u', 'The node just taken from the queue: its neighbours get the other team.'),
@@ -2051,7 +2081,8 @@ def bipartite_annotations():
         A.expr(B, 'if color[s] != -1', 'color[s] != -1', 'Already coloured from an earlier start: its piece is done.'),
         A.expr(B, 'color[s] = 0', 'color[s] = 0', 'A new piece: its first node can go on either team. Team 0 is as good as 1.'),
         A.expr(B, 'color[v] = 1 - color[u]', '1 - color[u]', 'The other team: `1 - 0` is `1`, `1 - 1` is `0`.'),
-        A.expr(B, 'elif color[v] == color[u]', 'color[v] == color[u]', 'Both ends of the edge on the same team: they can\'t be split, so the graph has an odd cycle.'),
+        kg(A.expr(B, 'elif color[v] == color[u]', 'color[v] == color[u]', 'Both ends of the edge on the same team: they can\'t be split, so the graph has an odd cycle.'),
+           'dsa.odd-cycle', 'dsa.bipartite'),
         A.expr(D, 'if not dfs(v, 1 - c)', 'not dfs(v, 1 - c)', 'Colour `v` the other team, all the way down; a clash anywhere below comes back as `False` and is passed up.'),
         A.expr(D, 'elif color[v] == c', 'color[v] == c', 'A neighbour already on `u`\'s own team: a clash.'),
         A.expr(D, 'if color[s] == -1 and not dfs(s, 0)', 'color[s] == -1 and not dfs(s, 0)', 'Each uncoloured piece is coloured from its own start; `and` skips `dfs` for a node already done.'),
@@ -2381,8 +2412,10 @@ def topo_annotations():
     A = Ann(TOPO_SOURCE, F, K)
     return [
         doc('deque', 'A double-ended queue: adding and removing at either end are $O(1)$.'),
-        doc('topo_dfs', 'An order of the nodes with every edge pointing forward, from DFS finishing times; `[]` if there is a cycle. $O(V + E)$.'),
-        doc('topo_kahn', 'The same kind of order by peeling off nodes that wait for nothing (Kahn\'s algorithm); `[]` if there is a cycle. $O(V + E)$.'),
+        kg(doc('topo_dfs', 'An order of the nodes with every edge pointing forward, from DFS finishing times; `[]` if there is a cycle. $O(V + E)$.'),
+           'dsa.topological-sort', 'dsa.dfs-finish-order', 'dsa.dag'),
+        kg(doc('topo_kahn', 'The same kind of order by peeling off nodes that wait for nothing (Kahn\'s algorithm); `[]` if there is a cycle. $O(V + E)$.'),
+           'dsa.kahn', 'dsa.topological-sort', 'dsa.in-degree'),
         doc('n', 'How many nodes the graph has, numbered `0` to `n - 1`.'),
         doc('adj', 'The adjacency list: `adj[u]` lists the nodes `u` points to, the ones that must come after it.'),
         doc('state', 'One state per node: `0` new, `1` on the current path, `2` done. Reaching a node still on the path means a cycle.'),
@@ -2394,16 +2427,19 @@ def topo_annotations():
         A.name(F, 'u', 'The node being explored, or in the loop at the bottom, a node to start from.'),
         A.name(K, 'u', 'While counting, each node in turn; in the main loop, the node just placed.'),
         doc('v', 'A node `u` points to: it must come after `u`.'),
-        A.expr(F, 'if state[v] == 1', 'state[v] == 1', '`v` is still on the path that led here: the path loops, and no order exists.'),
+        kg(A.expr(F, 'if state[v] == 1', 'state[v] == 1', '`v` is still on the path that led here: the path loops, and no order exists.'),
+           'dsa.back-edge', 'dsa.topological-sort'),
         A.expr(F, 'if state[v] == 0 and not dfs(v)', 'state[v] == 0 and not dfs(v)', 'Goes deeper into a new node only; a cycle found below is passed straight up.'),
         A.expr(F, 'order.append(u)', 'order.append(u)', '`u` finishes after everything it points to, so it goes in after them: the list is the order backwards.'),
-        A.expr(F, 'return order[::-1]', 'order[::-1]', 'Reversed: the last to finish comes first. A node always finishes after everything it points to.'),
+        kg(A.expr(F, 'return order[::-1]', 'order[::-1]', 'Reversed: the last to finish comes first. A node always finishes after everything it points to.'),
+           'dsa.dfs-finish-order', 'dsa.topological-sort'),
         A.expr(F, 'return []', '[]', 'A cycle: no order can put every edge forward.'),
         A.block(K, 'for u in range(n)', 'indeg[v] += 1', 'Each edge `u → v` adds one to what `v` waits for.'),
         A.expr(K, 'queue = deque(', 'u for u in range(n) if indeg[u] == 0', 'The nodes nothing points at: free to go first.'),
         A.expr(K, 'indeg[v] -= 1', 'indeg[v] -= 1', '`u` is placed, so `v` waits for one fewer.'),
         A.expr(K, 'if indeg[v] == 0', 'indeg[v] == 0', 'Everything before `v` is placed: it can be queued.'),
-        A.expr(K, 'return order if len(order) == n else []', 'len(order) == n', 'Every node placed. If not, the rest wait on each other around a cycle.'),
+        kg(A.expr(K, 'return order if len(order) == n else []', 'len(order) == n', 'Every node placed. If not, the rest wait on each other around a cycle.'),
+           'dsa.kahn', 'dsa.graph-cycle-detection'),
     ]
 
 
@@ -2660,11 +2696,13 @@ def uf_annotations():
     """The Code panel's hover docs for union_find.py."""
     S = UF_SOURCE
     return [
-        doc('count_groups', 'How many connected groups `n` nodes form once `edges` join them, by union-find. Nearly $O(1)$ per edge.'),
+        kg(doc('count_groups', 'How many connected groups `n` nodes form once `edges` join them, by union-find. Nearly $O(1)$ per edge.'),
+           'dsa.union-find', 'dsa.connected-components'),
         doc('n', 'How many nodes there are, numbered `0` to `n - 1`.'),
         doc('edges', 'The connections, as `(a, b)` pairs.'),
         doc('parent', 'Each node\'s parent in its group\'s tree; a root is its own parent. Two nodes are in one group when they share a root.'),
-        doc('rank', 'An upper bound on each root\'s tree height, so the shorter tree goes under the taller and trees stay flat.'),
+        kg(doc('rank', 'An upper bound on each root\'s tree height, so the shorter tree goes under the taller and trees stay flat.'),
+           'dsa.union-by-rank', 'dsa.union-find'),
         doc('find', 'The root of `x`\'s group, flattening the path on the way so the next `find` is quicker.'),
         doc('union', 'Joins the groups of `a` and `b`; `False` if they were already one group.'),
         doc('x', 'The node whose root is wanted.'),
@@ -2674,9 +2712,12 @@ def uf_annotations():
         doc('rb', 'The root of `b`\'s group: after the swap, the shorter tree\'s root.'),
         doc('groups', 'How many groups there are so far: `n` at first, one fewer for each edge that joins two.'),
         doc_expr(S, 'parent = list(range(n))', 'list(range(n))', 'Every node its own root: `n` groups of one.'),
-        doc_expr(S, 'parent[x] = find(parent[x])', 'parent[x] = find(parent[x])', 'Path compression: `x` points straight at its root from now on, and so does every node on the way.'),
-        doc_expr(S, 'if ra == rb', 'ra == rb', 'Same root: `a` and `b` are already connected, so this edge closes a cycle.'),
-        doc_expr(S, 'if rank[ra] < rank[rb]', 'rank[ra] < rank[rb]', 'Union by rank: `ra` should be the taller tree, so swap if it isn\'t.'),
+        kg(doc_expr(S, 'parent[x] = find(parent[x])', 'parent[x] = find(parent[x])', 'Path compression: `x` points straight at its root from now on, and so does every node on the way.'),
+           'dsa.path-compression', 'dsa.union-find'),
+        kg(doc_expr(S, 'if ra == rb', 'ra == rb', 'Same root: `a` and `b` are already connected, so this edge closes a cycle.'),
+           'dsa.union-find', 'dsa.graph-cycle-detection'),
+        kg(doc_expr(S, 'if rank[ra] < rank[rb]', 'rank[ra] < rank[rb]', 'Union by rank: `ra` should be the taller tree, so swap if it isn\'t.'),
+           'dsa.union-by-rank', 'dsa.union-find'),
         doc_expr(S, 'parent[rb] = ra', 'parent[rb] = ra', 'One root under the other: the two groups are one.'),
         doc_expr(S, 'if rank[ra] == rank[rb]', 'rank[ra] == rank[rb]', 'Equal heights: the joined tree is one taller.'),
         doc_expr(S, 'if union(a, b)', 'union(a, b)', '`True` only when the edge joined two groups, so the count drops.'),
@@ -2924,8 +2965,10 @@ def mst_annotations():
     A = Ann(MST_SOURCE, K, P)
     return [
         doc('heapq', 'Python\'s binary heap: the smallest item comes off first; push and pop are $O(\\log n)$.'),
-        doc('kruskal', 'A minimum spanning tree from the cheapest edges first, skipping any that closes a cycle. $O(E \\log E)$ for the sort.'),
-        doc('prim', 'A minimum spanning tree grown from node `0`, always adding the cheapest edge leaving it. $O(E \\log V)$.'),
+        kg(doc('kruskal', 'A minimum spanning tree from the cheapest edges first, skipping any that closes a cycle. $O(E \\log E)$ for the sort.'),
+           'dsa.kruskal', 'dsa.mst', 'dsa.union-find'),
+        kg(doc('prim', 'A minimum spanning tree grown from node `0`, always adding the cheapest edge leaving it. $O(E \\log V)$.'),
+           'dsa.prim', 'dsa.mst', 'dsa.heap'),
         doc('n', 'How many nodes there are, numbered `0` to `n - 1`.'),
         doc('edges', 'Every edge as `(weight, a, b)`, so sorting puts the cheapest first.'),
         doc('adj', 'The adjacency list: `adj[u]` holds `(v, weight)` for each edge at `u`.'),
@@ -3198,7 +3241,8 @@ def dijkstra_annotations():
     S = DIJ_SOURCE
     return [
         doc('heapq', 'Python\'s binary heap: the smallest item comes off first; push and pop are $O(\\log n)$.'),
-        doc('dijkstra', 'The shortest distance from `src` to every node, with no negative weights, and each node\'s previous node on that path. $O(E \\log V)$.'),
+        kg(doc('dijkstra', 'The shortest distance from `src` to every node, with no negative weights, and each node\'s previous node on that path. $O(E \\log V)$.'),
+           'dsa.dijkstra', 'dsa.shortest-path', 'dsa.heap'),
         doc('n', 'How many nodes there are, numbered `0` to `n - 1`.'),
         doc('adj', 'The adjacency list: `adj[u]` holds `(v, weight)` for each edge out of `u`.'),
         doc('src', 'The node distances are measured from.'),
@@ -3391,7 +3435,8 @@ def zero_one_annotations():
     S = ZOB_SOURCE
     return [
         doc('deque', 'A double-ended queue: adding and removing at either end are $O(1)$.'),
-        doc('zero_one_bfs', 'Shortest distances from `src` when every edge weighs 0 or 1, with a deque instead of a heap. $O(V + E)$.'),
+        kg(doc('zero_one_bfs', 'Shortest distances from `src` when every edge weighs 0 or 1, with a deque instead of a heap. $O(V + E)$.'),
+           'dsa.zero-one-bfs', 'dsa.dijkstra', 'dsa.deque'),
         doc('n', 'How many nodes there are, numbered `0` to `n - 1`.'),
         doc('adj', 'The adjacency list: `adj[u]` holds `(v, weight)`, each weight 0 or 1.'),
         doc('src', 'The node distances are measured from.'),
@@ -3403,7 +3448,8 @@ def zero_one_annotations():
         doc_expr(S, "dist = [float('inf')] * n", "[float('inf')] * n", 'Every node unreached: infinitely far.'),
         doc_expr(S, 'if dist[u] + w < dist[v]', 'dist[u] + w < dist[v]', 'Through `u` is shorter than the best way to `v` so far.'),
         doc_expr(S, 'dq.appendleft(v)', 'dq.appendleft(v)', 'A 0-edge: `v` is as close as `u`, so it goes in front, where the nearest nodes are.'),
-        doc_expr(S, '                    dq.append(v)', 'dq.append(v)', 'A 1-edge: `v` is one further, so it goes at the back. The deque stays in order of distance, as a heap would keep it.'),
+        kg(doc_expr(S, '                    dq.append(v)', 'dq.append(v)', 'A 1-edge: `v` is one further, so it goes at the back. The deque stays in order of distance, as a heap would keep it.'),
+           'dsa.zero-one-bfs', 'dsa.deque', 'dsa.heap'),
     ]
 
 
@@ -3664,8 +3710,9 @@ def a_star_annotations():
     """What a_star.py's names, its key expressions and its blocks mean, for hover."""
     S = AST_SOURCE
     return [
-        doc('a_star', 'Shortest path from `start` to `goal` on a grid, searching the most promising cells first. Returns '
+        kg(doc('a_star', 'Shortest path from `start` to `goal` on a grid, searching the most promising cells first. Returns '
                       'the number of steps, or $-1$ when the goal cannot be reached.'),
+           'dsa.a-star', 'dsa.dijkstra', 'dsa.heuristic'),
         doc('grid', 'The map, a list of rows: a truthy cell is a wall, a falsy one is open.'),
         doc('start', 'The `(row, column)` cell the search starts from.'),
         doc('goal', 'The `(row, column)` cell to reach: the search stops the first time it is popped.'),
@@ -3675,9 +3722,10 @@ def a_star_annotations():
         doc('c', "The popped cell's column."),
         doc('nr', "The neighbour's row; it may be off the grid, which the next line checks."),
         doc('nc', "The neighbour's column; it may be off the grid, which the next line checks."),
-        doc('h', "**Heuristic** $h(\\text{cell})$: a guess at the cost still to go, here the **Manhattan distance** "
+        kg(doc('h', "**Heuristic** $h(\\text{cell})$: a guess at the cost still to go, here the **Manhattan distance** "
                  "(rows apart plus columns apart). It never overestimates on a 4-way grid, so the first time the goal "
                  "is popped its cost is optimal."),
+           'dsa.heuristic', 'dsa.a-star', 'dsa.admissible-heuristic'),
         doc('cell', "`h`'s own parameter: the cell being estimated, not the loop's popped cell.", 'def h(cell)', 'return abs(cell[0]', S),
         doc('cell', 'The cell just popped from the heap: the most promising one, with the smallest $f$.'),
         doc('g', 'The best known cost from the start to each cell reached so far: **g** in $f = g + h$.'),
@@ -3692,12 +3740,14 @@ def a_star_annotations():
                  'The start\'s entry: $f = 0 + h$, its $h$, $g = 0$, and the cell.'),
         doc_expr(S, 'if not (0 <= nr', '(0 <= nr < rows and 0 <= nc < cols)', 'Inside the grid.'),
         doc_expr(S, 'if nd < g.get', "g.get(nb, float('inf'))", 'The best cost known for the neighbour; infinity if it was never reached.'),
-        doc_block(S, 'if d > g[cell]', 'continue  # stale',
+        kg(doc_block(S, 'if d > g[cell]', 'continue  # stale',
                   'A **stale** entry: the cell was pushed again later with a lower cost and already expanded. Skip it '
                   'instead of deleting old entries from the heap.'),
-        doc_block(S, 'for nb in', 'heapq.heappush',
+           'dsa.heap', 'dsa.a-star'),
+        kg(doc_block(S, 'for nb in', 'heapq.heappush',
                   '**Relax** the four neighbours: skip walls and cells off the grid; a neighbour reached more cheaply '
                   'than before gets the new cost, remembers where it came from, and goes into the heap with its $f$.'),
+           'dsa.relaxation', 'dsa.a-star'),
     ]
 
 
@@ -3938,8 +3988,9 @@ def bellman_ford_annotations():
     """What bellman_ford.py's names, key expressions and blocks mean, for hover."""
     S = BF_SOURCE
     return [
-        doc('bellman_ford', 'Shortest distances from `src` when edges may be **negative**. Returns `(dist, prev)`, or `None` '
+        kg(doc('bellman_ford', 'Shortest distances from `src` when edges may be **negative**. Returns `(dist, prev)`, or `None` '
                             'when a negative cycle is reachable from `src`.'),
+           'dsa.bellman-ford', 'dsa.negative-cycle', 'dsa.shortest-path'),
         doc('n', 'The number of nodes, $0$ to $n - 1$.'),
         doc('edges', 'Every directed edge as `(u, v, w)`: from `u` to `v` with weight `w`, which may be negative. '
                      'Bellman-Ford needs only this list, no adjacency list.'),
@@ -3951,17 +4002,20 @@ def bellman_ford_annotations():
         doc('u', 'The edge\'s tail: where it starts.'),
         doc('v', 'The edge\'s head: where it ends.'),
         doc('w', 'The edge\'s weight; negative weights are allowed.'),
-        doc_expr(S, 'for i in range(n - 1)', 'range(n - 1)',
+        kg(doc_expr(S, 'for i in range(n - 1)', 'range(n - 1)',
                  'A shortest path visits each node at most once, so it has at most $n - 1$ edges: $n - 1$ rounds are enough.'),
-        doc_expr(S, 'if dist[u] + w < dist[v]', 'dist[u] + w < dist[v]',
+           'dsa.bellman-ford', 'dsa.shortest-path'),
+        kg(doc_expr(S, 'if dist[u] + w < dist[v]', 'dist[u] + w < dist[v]',
                  'The **relaxation** test: is going to `v` through `u` shorter than the best known way? With `dist[u]` still $\\infty$ it never is.'),
+           'dsa.relaxation', 'dsa.bellman-ford', 'dsa.dijkstra'),
         doc_block(S, 'for u, v, w in edges:', 'changed = True',
                   'One **round**: relax every edge once, in the list\'s order. The order decides how much a round achieves, '
                   'not whether the result is right.'),
         doc_block(S, 'if not changed', 'break  #',
                   'Early exit: if a whole round improved nothing, every distance is already final.'),
-        {**doc_block(S, 'return None', 'return None', 'After $n - 1$ rounds no shortest path can improve. If one still does, it can '
-                     'keep improving forever by going round a **negative cycle**: shortest distances do not exist.')},
+        {**kg(doc_block(S, 'return None', 'return None', 'After $n - 1$ rounds no shortest path can improve. If one still does, it can '
+                     'keep improving forever by going round a **negative cycle**: shortest distances do not exist.'),
+              'dsa.negative-cycle', 'dsa.bellman-ford')},
     ]
 
 

@@ -676,14 +676,43 @@
       "annotations": [
         {"name": "build", "text": "Turns an edge list into an adjacency list and an adjacency matrix. Returns both: the list takes $O(V + E)$ time and space, the matrix $O(V^2)$."},
         {"name": "n", "text": "How many nodes the graph has, numbered `0` to `n - 1`."},
-        {"name": "edges", "text": "The **edge list**: pairs `(u, v)`, one per connection. It is the form problems usually give."},
-        {"name": "adj", "text": "The **adjacency list**: `adj[u]` holds the neighbours of `u`. Listing them costs $O(\\deg u)$ steps."},
-        {"name": "matrix", "text": "The **adjacency matrix**: `matrix[u][v]` is `1` when the edge exists, so checking one edge is $O(1)$."},
+        {
+          "name": "edges",
+          "text": "The **edge list**: pairs `(u, v)`, one per connection. It is the form problems usually give.",
+          "concepts": {
+            "main": "dsa.edge-list",
+            "related": ["dsa.adjacency-list", "dsa.adjacency-matrix"]
+          }
+        },
+        {
+          "name": "adj",
+          "text": "The **adjacency list**: `adj[u]` holds the neighbours of `u`. Listing them costs $O(\\deg u)$ steps.",
+          "concepts": {
+            "main": "dsa.adjacency-list",
+            "related": ["dsa.edge-list"]
+          }
+        },
+        {
+          "name": "matrix",
+          "text": "The **adjacency matrix**: `matrix[u][v]` is `1` when the edge exists, so checking one edge is $O(1)$.",
+          "concepts": {
+            "main": "dsa.adjacency-matrix",
+            "related": ["dsa.adjacency-list"]
+          }
+        },
         {"name": "u", "text": "One end of the current edge."},
         {"name": "v", "text": "The other end of the current edge."},
         {"line": 2, "col": 10, "endCol": 32, "text": "One new empty list per node. `[[]] * n` would make every entry the same list, so one append would show up for all nodes."},
         {"line": 3, "col": 13, "endCol": 40, "text": "A separate row per node, $V^2$ cells before any edge is added. `[[0] * n] * n` would repeat one row, so setting a cell would change its whole column."},
-        {"line": 5, "endLine": 6, "text": "The graph is **undirected**, so each edge goes into both lists and the lists hold $2E$ entries in all. For a directed graph, drop the second line."},
+        {
+          "line": 5,
+          "endLine": 6,
+          "text": "The graph is **undirected**, so each edge goes into both lists and the lists hold $2E$ entries in all. For a directed graph, drop the second line.",
+          "concepts": {
+            "main": "dsa.undirected-graph",
+            "related": ["dsa.directed-graph", "dsa.adjacency-list"]
+          }
+        },
         {"line": 7, "col": 8, "endCol": 39, "text": "Both cells, which keeps the matrix symmetric. A directed graph sets only `matrix[u][v]`."},
         {"line": 8, "col": 11, "endCol": 22, "text": "Both are returned here to compare them. A real solution usually builds only one, and the adjacency list by default."}
       ],
@@ -732,17 +761,51 @@
         {"name": "dfs_order", "text": "Returns the nodes in the order DFS reaches them from node `0`. $O(V + E)$ time, $O(V)$ space."},
         {"name": "n", "text": "How many nodes the graph has, numbered `0` to `n - 1`."},
         {"name": "adj", "text": "The adjacency list: `adj[u]` holds the neighbours of `u`."},
-        {"name": "visited", "text": "`visited[u]` is `True` once DFS has reached `u`. Without it, a cycle would keep the walk going forever."},
+        {
+          "name": "visited",
+          "text": "`visited[u]` is `True` once DFS has reached `u`. Without it, a cycle would keep the walk going forever.",
+          "concepts": {
+            "main": "dsa.visited-set",
+            "related": ["dsa.dfs"]
+          }
+        },
         {"name": "order", "text": "The nodes in the order they were first reached."},
         {"name": "dfs", "text": "Explores everything reachable from `u` that is still unvisited. It is nested, so it can use `adj`, `visited` and `order` without taking them as arguments."},
         {"name": "u", "text": "The node this call is exploring."},
         {"name": "v", "text": "A neighbour of `u`, tried in the order `adj[u]` lists them."},
         {"line": 6, "col": 8, "endCol": 25, "text": "Marked on arrival, before any neighbour is tried, so a path that leads back here finds `u` already visited."},
-        {"line": 7, "col": 8, "endCol": 23, "text": "Recording on arrival gives **preorder**. Recording after the loop gives **postorder**, which topological sort uses."},
+        {
+          "line": 7,
+          "col": 8,
+          "endCol": 23,
+          "text": "Recording on arrival gives **preorder**. Recording after the loop gives **postorder**, which topological sort uses.",
+          "concepts": {
+            "main": "dsa.dfs-finish-order",
+            "related": ["dsa.dfs", "dsa.topological-sort"]
+          }
+        },
         {"line": 9, "col": 15, "endCol": 29, "text": "Only unvisited neighbours get a call, so each node gets exactly one `dfs` call. A visited neighbour other than the parent means this edge closes a cycle."},
-        {"line": 10, "col": 16, "endCol": 22, "text": "Goes deep: this call waits on the stack until everything reachable from `v` is done. Its return is the backing up. A very deep graph can overflow the stack."},
+        {
+          "line": 10,
+          "col": 16,
+          "endCol": 22,
+          "text": "Goes deep: this call waits on the stack until everything reachable from `v` is done. Its return is the backing up. A very deep graph can overflow the stack.",
+          "concepts": {
+            "main": "dsa.recursion",
+            "related": ["dsa.dfs"]
+          }
+        },
         {"line": 8, "endLine": 10, "text": "Each list is read once across the whole run, so this loop runs $2E$ times in total on an undirected graph. With $V$ calls, that gives $O(V + E)$."},
-        {"line": 12, "col": 4, "endCol": 10, "text": "One start reaches only the component of node `0`. To cover the whole graph, call `dfs` from every node still unvisited: each such call is a new component."}
+        {
+          "line": 12,
+          "col": 4,
+          "endCol": 10,
+          "text": "One start reaches only the component of node `0`. To cover the whole graph, call `dfs` from every node still unvisited: each such call is a new component.",
+          "concepts": {
+            "main": "dsa.connected-components",
+            "related": ["dsa.dfs"]
+          }
+        }
       ],
       "locations": [
         {"line": 2, "scene": "dfs", "step": "run", "snapshot": 0, "label": "Go deep first (depth-first search) · No node visited yet. adj lists each node's neighbours: [[1, 2], [0, 3], [0, 3, 5], [1, 2, 4], [3], [2]]."},
@@ -820,19 +883,60 @@
         {"id": "b-return", "title": "Every distance from the start", "from": 13, "to": 13, "hint": "Return the distances; -1 marks a node that cannot be reached."}
       ],
       "annotations": [
-        {"name": "deque", "text": "A double-ended queue: adding and removing at either end are $O(1)$. `list.pop(0)` would be $O(n)$ each time."},
+        {
+          "name": "deque",
+          "text": "A double-ended queue: adding and removing at either end are $O(1)$. `list.pop(0)` would be $O(n)$ each time.",
+          "concepts": {
+            "main": "dsa.deque",
+            "related": ["dsa.bfs"]
+          }
+        },
         {"name": "bfs", "text": "Returns the distance in steps from `start` to every node, `-1` for a node it can't reach. $O(V + E)$ time, $O(V)$ space."},
         {"name": "n", "text": "How many nodes the graph has, numbered `0` to `n - 1`."},
         {"name": "adj", "text": "The adjacency list: `adj[u]` holds the neighbours of `u`."},
         {"name": "start", "text": "The node the search begins from, at distance `0`."},
-        {"name": "dist", "text": "`dist[v]` is the fewest steps from `start` to `v`. It also serves as the visited mark."},
+        {
+          "name": "dist",
+          "text": "`dist[v]` is the fewest steps from `start` to `v`. It also serves as the visited mark.",
+          "concepts": {
+            "main": "dsa.visited-set",
+            "related": ["dsa.bfs"]
+          }
+        },
         {"name": "queue", "text": "Nodes reached but not yet processed, nearest first. It only ever holds nodes from two neighbouring levels, $d$ and $d + 1$."},
         {"name": "u", "text": "The node being processed, the nearest one still waiting."},
         {"name": "v", "text": "A neighbour of `u`."},
-        {"line": 4, "col": 11, "endCol": 19, "text": "`-1` means unreached. A node still `-1` at the end is in another component."},
-        {"line": 6, "col": 12, "endCol": 26, "text": "Starts with one node. **Multi-source BFS** starts with several, all at distance `0`, for \"distance to the nearest gate\"."},
+        {
+          "line": 4,
+          "col": 11,
+          "endCol": 19,
+          "text": "`-1` means unreached. A node still `-1` at the end is in another component.",
+          "concepts": {
+            "main": "dsa.sentinel",
+            "related": ["dsa.bfs"]
+          }
+        },
+        {
+          "line": 6,
+          "col": 12,
+          "endCol": 26,
+          "text": "Starts with one node. **Multi-source BFS** starts with several, all at distance `0`, for \"distance to the nearest gate\".",
+          "concepts": {
+            "main": "dsa.multi-source-bfs",
+            "related": ["dsa.bfs"]
+          }
+        },
         {"line": 8, "col": 12, "endCol": 27, "text": "Takes the oldest entry in $O(1)$. Nodes leave in the order they joined, so nearer nodes are always processed first."},
-        {"line": 10, "col": 15, "endCol": 28, "text": "True only the first time `v` is reached, and because of the order above, that first time is along a shortest path."},
+        {
+          "line": 10,
+          "col": 15,
+          "endCol": 28,
+          "text": "True only the first time `v` is reached, and because of the order above, that first time is along a shortest path.",
+          "concepts": {
+            "main": "dsa.bfs",
+            "related": ["dsa.shortest-path"]
+          }
+        },
         {"line": 11, "col": 26, "endCol": 37, "text": "One step further than `u`. This value is final: no later path to `v` can be shorter."},
         {"line": 12, "col": 16, "endCol": 31, "text": "`dist[v]` was set just before this, so `v` is marked as it joins. Marking it on leaving would let other nodes queue it again."},
         {"line": 7, "endLine": 12, "text": "Each node joins the queue at most once and each adjacency list is read once, which gives $O(V + E)$ despite the nested loops."}
@@ -909,14 +1013,37 @@
         {"name": "find_judge", "text": "Returns the one person everyone trusts and who trusts nobody, or `-1`. $O(V + E)$ time, $O(V)$ space."},
         {"name": "n", "line": 3, "endLine": 12, "text": "How many people there are, numbered `0` to `n - 1`."},
         {"name": "trust", "text": "The directed edges: a pair `(a, b)` means `a` trusts `b`. Pairs are assumed distinct, or the counts would be too high."},
-        {"name": "indeg", "text": "`indeg[p]` is the **in-degree** of `p`: how many people trust them."},
+        {
+          "name": "indeg",
+          "text": "`indeg[p]` is the **in-degree** of `p`: how many people trust them.",
+          "concepts": {
+            "main": "dsa.in-degree",
+            "related": ["dsa.degree"]
+          }
+        },
         {"name": "outdeg", "text": "`outdeg[p]` is the **out-degree** of `p`: how many people they trust."},
         {"name": "a", "text": "The person giving trust: the edge leaves `a`."},
         {"name": "b", "text": "The person receiving trust: the edge enters `b`."},
         {"name": "p", "text": "The person being checked."},
         {"line": 7, "endLine": 8, "text": "Each edge adds one to both counts, so the two arrays each sum to $E$. The edge itself is never stored: the counts are all this problem needs."},
-        {"line": 10, "col": 11, "endCol": 47, "text": "Trusted by all $n - 1$ others, trusting nobody. At most one person can pass: a second judge would have to be trusted by the first, who trusts nobody."},
-        {"name": "tree_centers", "text": "Returns the centre of a tree, the one or two nodes with the shortest distance to their farthest node, by peeling leaves round by round. $O(V)$ time and space, since a tree has $V - 1$ edges."},
+        {
+          "line": 10,
+          "col": 11,
+          "endCol": 47,
+          "text": "Trusted by all $n - 1$ others, trusting nobody. At most one person can pass: a second judge would have to be trusted by the first, who trusts nobody.",
+          "concepts": {
+            "main": "dsa.town-judge",
+            "related": ["dsa.in-degree"]
+          }
+        },
+        {
+          "name": "tree_centers",
+          "text": "Returns the centre of a tree, the one or two nodes with the shortest distance to their farthest node, by peeling leaves round by round. $O(V)$ time and space, since a tree has $V - 1$ edges.",
+          "concepts": {
+            "main": "dsa.degree-peeling",
+            "related": ["dsa.degree"]
+          }
+        },
         {"name": "n", "line": 14, "endLine": 32, "text": "How many nodes the tree has, numbered `0` to `n - 1`."},
         {"name": "edges", "text": "The tree's edges, as undirected pairs `(u, v)`."},
         {"name": "adj", "text": "The adjacency list: `adj[u]` holds the neighbours of `u`."},
@@ -932,7 +1059,13 @@
         {"line": 24, "col": 10, "endCol": 23, "text": "A tree has one centre or two. Three or more nodes left always include a leaf that is not a centre, so peeling goes on."},
         {"line": 25, "col": 17, "endCol": 35, "text": "Counted once, before the round starts, so this peels only the current leaves. Those that join during the round wait for the next one. Peeling in whole rounds keeps every side shrinking at the same rate."},
         {"line": 29, "col": 16, "endCol": 31, "text": "The leaf is gone, so `nb` has one neighbour fewer. A neighbour peeled earlier just drops below 1, and the check below ignores it."},
-        {"line": 30, "col": 19, "endCol": 34, "text": "Exactly one neighbour left: `nb` has just become a leaf. Its count passes 1 only once, so it joins the queue only once."},
+        {
+          "line": 30,
+          "col": 19,
+          "endCol": 34,
+          "text": "Exactly one neighbour left: `nb` has just become a leaf. Its count passes 1 only once, so it joins the queue only once.",
+          "concepts": {"main": "dsa.degree-peeling"}
+        },
         {"line": 32, "col": 11, "endCol": 23, "text": "The one or two nodes left. A one-node tree has no node of degree 1, so this returns `[]`: handle `n == 1` first if the problem allows it."}
       ],
       "locations": [
@@ -1065,9 +1198,30 @@
       ],
       "annotations": [
         {"name": "deque", "text": "A double-ended queue: adding and removing at either end are $O(1)$."},
-        {"name": "flood_fill", "text": "Paints the region of same-coloured cells around `(sr, sc)` with `color`, by recursive DFS. Changes `image` in place and returns it. $O(R \\cdot C)$ time, and up to $O(R \\cdot C)$ recursion depth."},
-        {"name": "flood_fill_bfs", "text": "The same fill with a queue: the region grows in rings from the start. $O(R \\cdot C)$ time and space, with no recursion."},
-        {"name": "image", "text": "The grid of colours, a list of rows. Each cell is a node, joined to the cells above, below, left and right."},
+        {
+          "name": "flood_fill",
+          "text": "Paints the region of same-coloured cells around `(sr, sc)` with `color`, by recursive DFS. Changes `image` in place and returns it. $O(R \\cdot C)$ time, and up to $O(R \\cdot C)$ recursion depth.",
+          "concepts": {
+            "main": "dsa.flood-fill",
+            "related": ["dsa.dfs"]
+          }
+        },
+        {
+          "name": "flood_fill_bfs",
+          "text": "The same fill with a queue: the region grows in rings from the start. $O(R \\cdot C)$ time and space, with no recursion.",
+          "concepts": {
+            "main": "dsa.flood-fill",
+            "related": ["dsa.bfs"]
+          }
+        },
+        {
+          "name": "image",
+          "text": "The grid of colours, a list of rows. Each cell is a node, joined to the cells above, below, left and right.",
+          "concepts": {
+            "main": "dsa.grid-traversal",
+            "related": ["dsa.graph"]
+          }
+        },
         {"name": "sr", "text": "The starting cell's row."},
         {"name": "sc", "text": "The starting cell's column."},
         {"name": "color", "text": "The new colour to paint the region with."},
@@ -1086,10 +1240,28 @@
         {"name": "queue", "text": "Cells already painted whose neighbours are still to be checked, oldest first."},
         {"line": 6, "col": 7, "endCol": 19, "text": "Painting with the colour already there would leave every cell still `old`. Nothing would count as visited, and the fill would go round forever."},
         {"line": 10, "col": 16, "endCol": 47, "text": "Inside the image. This must come before `image[r][c]`: `-1` would not fail, since Python reads it as the last row or column."},
-        {"line": 10, "col": 52, "endCol": 70, "text": "Another colour, or a cell already painted. Painting is the visited mark, so no separate `visited` grid is needed."},
+        {
+          "line": 10,
+          "col": 52,
+          "endCol": 70,
+          "text": "Another colour, or a cell already painted. Painting is the visited mark, so no separate `visited` grid is needed.",
+          "concepts": {
+            "main": "dsa.visited-set",
+            "related": ["dsa.flood-fill"]
+          }
+        },
         {"line": 12, "col": 8, "endCol": 27, "text": "Painted before spreading, so a neighbour that reaches back here finds the new colour and stops."},
         {"line": 13, "col": 22, "endCol": 56, "text": "Down, up, right, left: the four neighbours. Diagonals are not included, so cells that touch only at a corner are not connected."},
-        {"line": 14, "col": 12, "endCol": 32, "text": "Called without checking: the new call checks its cell first thing. A long winding region can go deeper than Python's default recursion limit of 1000, which the queue version avoids."},
+        {
+          "line": 14,
+          "col": 12,
+          "endCol": 32,
+          "text": "Called without checking: the new call checks its cell first thing. A long winding region can go deeper than Python's default recursion limit of 1000, which the queue version avoids.",
+          "concepts": {
+            "main": "dsa.recursion",
+            "related": ["dsa.flood-fill"]
+          }
+        },
         {"line": 16, "col": 4, "endCol": 16, "text": "One call fills the whole region, through the calls it makes."},
         {"line": 24, "col": 4, "endCol": 25, "text": "Painted as it is queued, like every cell below, so no cell can be queued twice."},
         {"line": 25, "col": 12, "endCol": 29, "text": "The queue starts with the start cell. The cells are `(row, column)` tuples."},
@@ -1520,10 +1692,24 @@
         {"name": "deque", "text": "A double-ended queue: adding and removing at either end are $O(1)$."},
         {"name": "has_cycle", "text": "Whether a directed graph has a cycle, by DFS with three states per node. $O(V + E)$ time, $O(V)$ space for the states and the recursion."},
         {"name": "has_cycle_undirected", "text": "Whether an undirected graph has a cycle, by DFS that skips the edge back to the parent. $O(V + E)$ time."},
-        {"name": "has_cycle_kahn", "text": "Whether a directed graph has a cycle, with no recursion: peel off nodes that wait for nothing (Kahn's algorithm) and see whether any are left. $O(V + E)$ time."},
+        {
+          "name": "has_cycle_kahn",
+          "text": "Whether a directed graph has a cycle, with no recursion: peel off nodes that wait for nothing (Kahn's algorithm) and see whether any are left. $O(V + E)$ time.",
+          "concepts": {
+            "main": "dsa.kahn",
+            "related": ["dsa.graph-cycle-detection"]
+          }
+        },
         {"name": "n", "text": "How many nodes the graph has, numbered `0` to `n - 1`."},
         {"name": "adj", "text": "The adjacency list: `adj[u]` lists the nodes `u` has an edge to. In an undirected graph each edge is listed under both ends."},
-        {"name": "state", "text": "One state per node: `0` new, `1` on the current path (pink), `2` done (teal). Three states, because a node reached again counts as a cycle only if it is still on the path."},
+        {
+          "name": "state",
+          "text": "One state per node: `0` new, `1` on the current path (pink), `2` done (teal). Three states, because a node reached again counts as a cycle only if it is still on the path.",
+          "concepts": {
+            "main": "dsa.three-state-dfs",
+            "related": ["dsa.graph-cycle-detection"]
+          }
+        },
         {"name": "visited", "text": "Whether each node has been reached. Undirected edges need no third state: the parent check does that job."},
         {"name": "parent", "text": "The node this call came from, so the edge back to it is not taken for a cycle. `-1` for a start node."},
         {"name": "indeg", "text": "Each node's indegree: how many edges point at it that are still in play, the things it still waits for."},
@@ -1539,19 +1725,55 @@
         {"name": "v", "line": 38, "endLine": 52, "text": "A node `u` points to: its indegree counts the edge `u → v`."},
         {"line": 4, "col": 12, "endCol": 19, "text": "Every node starts new."},
         {"line": 7, "col": 8, "endCol": 20, "text": "`u` joins the current path: the chain of calls still running."},
-        {"line": 9, "col": 15, "endCol": 28, "text": "`v` is on the current path, an ancestor of `u` in this search. The edge `u → v` leads back into the path, so the path loops: a cycle."},
+        {
+          "line": 9,
+          "col": 15,
+          "endCol": 28,
+          "text": "`v` is on the current path, an ancestor of `u` in this search. The edge `u → v` leads back into the path, so the path loops: a cycle.",
+          "concepts": {
+            "main": "dsa.back-edge",
+            "related": ["dsa.three-state-dfs", "dsa.graph-cycle-detection"]
+          }
+        },
         {"line": 11, "col": 15, "endCol": 39, "text": "Goes deeper only into a new node, and `and` stops `dfs` from running otherwise. A done node (`2`) is skipped: everything past it was searched and holds no cycle, so `3 → 2` is no cycle."},
         {"line": 13, "col": 8, "endCol": 20, "text": "Every edge out of `u` is explored and none closed a loop: `u` leaves the path, done. Marking it `1` forever, or back to `0`, would get later searches wrong."},
         {"line": 17, "col": 11, "endCol": 35, "text": "A new search only from a node no earlier search reached. The graph may be in pieces, and a cycle may sit in a piece the first search never reaches."},
-        {"line": 27, "col": 15, "endCol": 26, "text": "The edge just walked, seen from its other end. Without this skip, every edge would look like a two-node cycle. (If two edges join the same pair, this skips both and misses that cycle.)"},
+        {
+          "line": 27,
+          "col": 15,
+          "endCol": 26,
+          "text": "The edge just walked, seen from its other end. Without this skip, every edge would look like a two-node cycle. (If two edges join the same pair, this skips both and misses that cycle.)",
+          "concepts": {
+            "main": "dsa.skip-parent",
+            "related": ["dsa.undirected-graph"]
+          }
+        },
         {"line": 29, "col": 15, "endCol": 25, "text": "Visited, and not the parent: `v` was already reached another way, so this edge makes a second way in, which closes a loop."},
         {"line": 29, "col": 29, "endCol": 38, "text": "Goes deeper with `u` as the parent, so the edge back to `u` is skipped there."},
-        {"line": 34, "col": 30, "endCol": 40, "text": "`-1` is no node, so a start node has no edge to skip."},
+        {
+          "line": 34,
+          "col": 30,
+          "endCol": 40,
+          "text": "`-1` is no node, so a start node has no edge to skip.",
+          "concepts": {
+            "main": "dsa.sentinel",
+            "related": ["dsa.skip-parent"]
+          }
+        },
         {"line": 40, "endLine": 42, "text": "Each edge `u → v` adds one to `indeg[v]`. Every edge is looked at once: $O(V + E)$."},
         {"line": 43, "col": 18, "endCol": 54, "text": "The nodes with no incoming edge: they wait for nothing, so they can go first."},
         {"line": 49, "col": 12, "endCol": 25, "text": "`u` is taken, so its edge to `v` no longer counts: `v` waits for one fewer."},
         {"line": 50, "col": 15, "endCol": 28, "text": "The last thing `v` waited for is gone: queue it. A count reaches `0` only once, so no node is queued twice. On a cycle each node waits on the one before it, so its count never gets there."},
-        {"line": 52, "col": 11, "endCol": 20, "text": "Fewer taken than there are nodes: the rest lie on a cycle, or wait on a node that does."}
+        {
+          "line": 52,
+          "col": 11,
+          "endCol": 20,
+          "text": "Fewer taken than there are nodes: the rest lie on a cycle, or wait on a node that does.",
+          "concepts": {
+            "main": "dsa.kahn",
+            "related": ["dsa.graph-cycle-detection"]
+          }
+        }
       ],
       "locations": [
         {"line": 4, "scene": "cycle-detection", "step": "run", "snapshot": 0, "label": "Is there a cycle? · Every node starts new."},
@@ -1690,11 +1912,25 @@
       ],
       "annotations": [
         {"name": "deque", "text": "A double-ended queue: adding and removing at either end are $O(1)$."},
-        {"name": "is_bipartite", "text": "Whether the nodes split into two teams with every edge between the teams, by colouring with BFS. True exactly when the graph has no odd cycle. $O(V + E)$ time."},
+        {
+          "name": "is_bipartite",
+          "text": "Whether the nodes split into two teams with every edge between the teams, by colouring with BFS. True exactly when the graph has no odd cycle. $O(V + E)$ time.",
+          "concepts": {
+            "main": "dsa.bipartite",
+            "related": ["dsa.two-colouring", "dsa.bfs"]
+          }
+        },
         {"name": "is_bipartite_dfs", "text": "The same test, colouring along DFS paths instead of in rings. $O(V + E)$ time, recursion up to $O(V)$ deep."},
         {"name": "n", "text": "How many nodes the graph has, numbered `0` to `n - 1`."},
         {"name": "adj", "text": "The adjacency list: `adj[u]` lists the neighbours of `u`, each edge listed under both ends."},
-        {"name": "color", "text": "Each node's team: `0` or `1`, or `-1` while it has none. Having a team is also the visited mark."},
+        {
+          "name": "color",
+          "text": "Each node's team: `0` or `1`, or `-1` while it has none. Having a team is also the visited mark.",
+          "concepts": {
+            "main": "dsa.two-colouring",
+            "related": ["dsa.sentinel", "dsa.visited-set"]
+          }
+        },
         {"name": "s", "text": "A node to start colouring from: one per piece of the graph, since the graph may be in pieces."},
         {"name": "queue", "text": "Coloured nodes whose neighbours are still to be checked, oldest first."},
         {"name": "u", "line": 3, "endLine": 20, "text": "The node just taken from the queue: its neighbours get the other team."},
@@ -1705,7 +1941,16 @@
         {"line": 7, "col": 11, "endCol": 25, "text": "Already coloured from an earlier start: its piece is done."},
         {"line": 9, "col": 8, "endCol": 20, "text": "A new piece: its first node can go on either team. Team 0 is as good as 1."},
         {"line": 15, "col": 31, "endCol": 43, "text": "The other team: `1 - 0` is `1`, `1 - 1` is `0`."},
-        {"line": 17, "col": 21, "endCol": 41, "text": "Both ends of the edge on the same team: they can't be split, so the graph has an odd cycle."},
+        {
+          "line": 17,
+          "col": 21,
+          "endCol": 41,
+          "text": "Both ends of the edge on the same team: they can't be split, so the graph has an odd cycle.",
+          "concepts": {
+            "main": "dsa.odd-cycle",
+            "related": ["dsa.bipartite"]
+          }
+        },
         {"line": 28, "col": 19, "endCol": 36, "text": "Colour `v` the other team, all the way down; a clash anywhere below comes back as `False` and is passed up."},
         {"line": 30, "col": 17, "endCol": 30, "text": "A neighbour already on `u`'s own team: a clash."},
         {"line": 35, "col": 11, "endCol": 43, "text": "Each uncoloured piece is coloured from its own start; `and` skips `dfs` for a node already done."}
@@ -1901,8 +2146,22 @@
       ],
       "annotations": [
         {"name": "deque", "text": "A double-ended queue: adding and removing at either end are $O(1)$."},
-        {"name": "topo_dfs", "text": "An order of the nodes with every edge pointing forward, from DFS finishing times; `[]` if there is a cycle. $O(V + E)$."},
-        {"name": "topo_kahn", "text": "The same kind of order by peeling off nodes that wait for nothing (Kahn's algorithm); `[]` if there is a cycle. $O(V + E)$."},
+        {
+          "name": "topo_dfs",
+          "text": "An order of the nodes with every edge pointing forward, from DFS finishing times; `[]` if there is a cycle. $O(V + E)$.",
+          "concepts": {
+            "main": "dsa.topological-sort",
+            "related": ["dsa.dfs-finish-order", "dsa.dag"]
+          }
+        },
+        {
+          "name": "topo_kahn",
+          "text": "The same kind of order by peeling off nodes that wait for nothing (Kahn's algorithm); `[]` if there is a cycle. $O(V + E)$.",
+          "concepts": {
+            "main": "dsa.kahn",
+            "related": ["dsa.topological-sort", "dsa.in-degree"]
+          }
+        },
         {"name": "n", "text": "How many nodes the graph has, numbered `0` to `n - 1`."},
         {"name": "adj", "text": "The adjacency list: `adj[u]` lists the nodes `u` points to, the ones that must come after it."},
         {"name": "state", "text": "One state per node: `0` new, `1` on the current path, `2` done. Reaching a node still on the path means a cycle."},
@@ -1914,16 +2173,43 @@
         {"name": "u", "line": 3, "endLine": 22, "text": "The node being explored, or in the loop at the bottom, a node to start from."},
         {"name": "u", "line": 23, "endLine": 37, "text": "While counting, each node in turn; in the main loop, the node just placed."},
         {"name": "v", "text": "A node `u` points to: it must come after `u`."},
-        {"line": 10, "col": 15, "endCol": 28, "text": "`v` is still on the path that led here: the path loops, and no order exists."},
+        {
+          "line": 10,
+          "col": 15,
+          "endCol": 28,
+          "text": "`v` is still on the path that led here: the path loops, and no order exists.",
+          "concepts": {
+            "main": "dsa.back-edge",
+            "related": ["dsa.topological-sort"]
+          }
+        },
         {"line": 12, "col": 15, "endCol": 43, "text": "Goes deeper into a new node only; a cycle found below is passed straight up."},
         {"line": 15, "col": 8, "endCol": 23, "text": "`u` finishes after everything it points to, so it goes in after them: the list is the order backwards."},
-        {"line": 21, "col": 11, "endCol": 22, "text": "Reversed: the last to finish comes first. A node always finishes after everything it points to."},
+        {
+          "line": 21,
+          "col": 11,
+          "endCol": 22,
+          "text": "Reversed: the last to finish comes first. A node always finishes after everything it points to.",
+          "concepts": {
+            "main": "dsa.dfs-finish-order",
+            "related": ["dsa.topological-sort"]
+          }
+        },
         {"line": 20, "col": 19, "endCol": 21, "text": "A cycle: no order can put every edge forward."},
         {"line": 25, "endLine": 27, "text": "Each edge `u → v` adds one to what `v` waits for."},
         {"line": 28, "col": 18, "endCol": 54, "text": "The nodes nothing points at: free to go first."},
         {"line": 34, "col": 12, "endCol": 25, "text": "`u` is placed, so `v` waits for one fewer."},
         {"line": 35, "col": 15, "endCol": 28, "text": "Everything before `v` is placed: it can be queued."},
-        {"line": 37, "col": 20, "endCol": 35, "text": "Every node placed. If not, the rest wait on each other around a cycle."}
+        {
+          "line": 37,
+          "col": 20,
+          "endCol": 35,
+          "text": "Every node placed. If not, the rest wait on each other around a cycle.",
+          "concepts": {
+            "main": "dsa.kahn",
+            "related": ["dsa.graph-cycle-detection"]
+          }
+        }
       ],
       "locations": [
         {"line": 4, "scene": "topological-sort", "step": "run", "snapshot": 0, "label": "Order by dependencies (topological sort) · Every task starts new."},
@@ -2050,11 +2336,25 @@
         {"id": "u-count", "title": "Each merge removes one group", "from": 21, "to": 25, "hint": "Start with n groups; every edge that joins two different groups leaves one fewer."}
       ],
       "annotations": [
-        {"name": "count_groups", "text": "How many connected groups `n` nodes form once `edges` join them, by union-find. Nearly $O(1)$ per edge."},
+        {
+          "name": "count_groups",
+          "text": "How many connected groups `n` nodes form once `edges` join them, by union-find. Nearly $O(1)$ per edge.",
+          "concepts": {
+            "main": "dsa.union-find",
+            "related": ["dsa.connected-components"]
+          }
+        },
         {"name": "n", "text": "How many nodes there are, numbered `0` to `n - 1`."},
         {"name": "edges", "text": "The connections, as `(a, b)` pairs."},
         {"name": "parent", "text": "Each node's parent in its group's tree; a root is its own parent. Two nodes are in one group when they share a root."},
-        {"name": "rank", "text": "An upper bound on each root's tree height, so the shorter tree goes under the taller and trees stay flat."},
+        {
+          "name": "rank",
+          "text": "An upper bound on each root's tree height, so the shorter tree goes under the taller and trees stay flat.",
+          "concepts": {
+            "main": "dsa.union-by-rank",
+            "related": ["dsa.union-find"]
+          }
+        },
         {"name": "find", "text": "The root of `x`'s group, flattening the path on the way so the next `find` is quicker."},
         {"name": "union", "text": "Joins the groups of `a` and `b`; `False` if they were already one group."},
         {"name": "x", "text": "The node whose root is wanted."},
@@ -2064,9 +2364,36 @@
         {"name": "rb", "text": "The root of `b`'s group: after the swap, the shorter tree's root."},
         {"name": "groups", "text": "How many groups there are so far: `n` at first, one fewer for each edge that joins two."},
         {"line": 2, "col": 13, "endCol": 27, "text": "Every node its own root: `n` groups of one."},
-        {"line": 7, "col": 12, "endCol": 39, "text": "Path compression: `x` points straight at its root from now on, and so does every node on the way."},
-        {"line": 12, "col": 11, "endCol": 19, "text": "Same root: `a` and `b` are already connected, so this edge closes a cycle."},
-        {"line": 14, "col": 11, "endCol": 30, "text": "Union by rank: `ra` should be the taller tree, so swap if it isn't."},
+        {
+          "line": 7,
+          "col": 12,
+          "endCol": 39,
+          "text": "Path compression: `x` points straight at its root from now on, and so does every node on the way.",
+          "concepts": {
+            "main": "dsa.path-compression",
+            "related": ["dsa.union-find"]
+          }
+        },
+        {
+          "line": 12,
+          "col": 11,
+          "endCol": 19,
+          "text": "Same root: `a` and `b` are already connected, so this edge closes a cycle.",
+          "concepts": {
+            "main": "dsa.union-find",
+            "related": ["dsa.graph-cycle-detection"]
+          }
+        },
+        {
+          "line": 14,
+          "col": 11,
+          "endCol": 30,
+          "text": "Union by rank: `ra` should be the taller tree, so swap if it isn't.",
+          "concepts": {
+            "main": "dsa.union-by-rank",
+            "related": ["dsa.union-find"]
+          }
+        },
         {"line": 16, "col": 8, "endCol": 23, "text": "One root under the other: the two groups are one."},
         {"line": 17, "col": 11, "endCol": 31, "text": "Equal heights: the joined tree is one taller."},
         {"line": 23, "col": 11, "endCol": 22, "text": "`True` only when the edge joined two groups, so the count drops."}
@@ -2179,8 +2506,22 @@
       ],
       "annotations": [
         {"name": "heapq", "text": "Python's binary heap: the smallest item comes off first; push and pop are $O(\\log n)$."},
-        {"name": "kruskal", "text": "A minimum spanning tree from the cheapest edges first, skipping any that closes a cycle. $O(E \\log E)$ for the sort."},
-        {"name": "prim", "text": "A minimum spanning tree grown from node `0`, always adding the cheapest edge leaving it. $O(E \\log V)$."},
+        {
+          "name": "kruskal",
+          "text": "A minimum spanning tree from the cheapest edges first, skipping any that closes a cycle. $O(E \\log E)$ for the sort.",
+          "concepts": {
+            "main": "dsa.kruskal",
+            "related": ["dsa.mst", "dsa.union-find"]
+          }
+        },
+        {
+          "name": "prim",
+          "text": "A minimum spanning tree grown from node `0`, always adding the cheapest edge leaving it. $O(E \\log V)$.",
+          "concepts": {
+            "main": "dsa.prim",
+            "related": ["dsa.mst", "dsa.heap"]
+          }
+        },
         {"name": "n", "text": "How many nodes there are, numbered `0` to `n - 1`."},
         {"name": "edges", "text": "Every edge as `(weight, a, b)`, so sorting puts the cheapest first."},
         {"name": "adj", "text": "The adjacency list: `adj[u]` holds `(v, weight)` for each edge at `u`."},
@@ -2397,7 +2738,14 @@
       ],
       "annotations": [
         {"name": "heapq", "text": "Python's binary heap: the smallest item comes off first; push and pop are $O(\\log n)$."},
-        {"name": "dijkstra", "text": "The shortest distance from `src` to every node, with no negative weights, and each node's previous node on that path. $O(E \\log V)$."},
+        {
+          "name": "dijkstra",
+          "text": "The shortest distance from `src` to every node, with no negative weights, and each node's previous node on that path. $O(E \\log V)$.",
+          "concepts": {
+            "main": "dsa.dijkstra",
+            "related": ["dsa.shortest-path", "dsa.heap"]
+          }
+        },
         {"name": "n", "text": "How many nodes there are, numbered `0` to `n - 1`."},
         {"name": "adj", "text": "The adjacency list: `adj[u]` holds `(v, weight)` for each edge out of `u`."},
         {"name": "src", "text": "The node distances are measured from."},
@@ -2548,7 +2896,14 @@
       ],
       "annotations": [
         {"name": "deque", "text": "A double-ended queue: adding and removing at either end are $O(1)$."},
-        {"name": "zero_one_bfs", "text": "Shortest distances from `src` when every edge weighs 0 or 1, with a deque instead of a heap. $O(V + E)$."},
+        {
+          "name": "zero_one_bfs",
+          "text": "Shortest distances from `src` when every edge weighs 0 or 1, with a deque instead of a heap. $O(V + E)$.",
+          "concepts": {
+            "main": "dsa.zero-one-bfs",
+            "related": ["dsa.dijkstra", "dsa.deque"]
+          }
+        },
         {"name": "n", "text": "How many nodes there are, numbered `0` to `n - 1`."},
         {"name": "adj", "text": "The adjacency list: `adj[u]` holds `(v, weight)`, each weight 0 or 1."},
         {"name": "src", "text": "The node distances are measured from."},
@@ -2560,7 +2915,16 @@
         {"line": 4, "col": 11, "endCol": 29, "text": "Every node unreached: infinitely far."},
         {"line": 10, "col": 15, "endCol": 36, "text": "Through `u` is shorter than the best way to `v` so far."},
         {"line": 13, "col": 20, "endCol": 36, "text": "A 0-edge: `v` is as close as `u`, so it goes in front, where the nearest nodes are."},
-        {"line": 15, "col": 20, "endCol": 32, "text": "A 1-edge: `v` is one further, so it goes at the back. The deque stays in order of distance, as a heap would keep it."}
+        {
+          "line": 15,
+          "col": 20,
+          "endCol": 32,
+          "text": "A 1-edge: `v` is one further, so it goes at the back. The deque stays in order of distance, as a heap would keep it.",
+          "concepts": {
+            "main": "dsa.zero-one-bfs",
+            "related": ["dsa.deque", "dsa.heap"]
+          }
+        }
       ],
       "locations": [
         {"line": 4, "scene": "zero-one-bfs", "step": "run", "snapshot": 0, "label": "Weights of 0 or 1 (0-1 BFS) · Every distance starts unknown: ∞."},
@@ -2621,7 +2985,14 @@
         {"id": "a-none", "title": "No way through", "from": 26, "to": 26}
       ],
       "annotations": [
-        {"name": "a_star", "text": "Shortest path from `start` to `goal` on a grid, searching the most promising cells first. Returns the number of steps, or $-1$ when the goal cannot be reached."},
+        {
+          "name": "a_star",
+          "text": "Shortest path from `start` to `goal` on a grid, searching the most promising cells first. Returns the number of steps, or $-1$ when the goal cannot be reached.",
+          "concepts": {
+            "main": "dsa.a-star",
+            "related": ["dsa.dijkstra", "dsa.heuristic"]
+          }
+        },
         {"name": "grid", "text": "The map, a list of rows: a truthy cell is a wall, a falsy one is open."},
         {"name": "start", "text": "The `(row, column)` cell the search starts from."},
         {"name": "goal", "text": "The `(row, column)` cell to reach: the search stops the first time it is popped."},
@@ -2631,7 +3002,14 @@
         {"name": "c", "text": "The popped cell's column."},
         {"name": "nr", "text": "The neighbour's row; it may be off the grid, which the next line checks."},
         {"name": "nc", "text": "The neighbour's column; it may be off the grid, which the next line checks."},
-        {"name": "h", "text": "**Heuristic** $h(\\text{cell})$: a guess at the cost still to go, here the **Manhattan distance** (rows apart plus columns apart). It never overestimates on a 4-way grid, so the first time the goal is popped its cost is optimal."},
+        {
+          "name": "h",
+          "text": "**Heuristic** $h(\\text{cell})$: a guess at the cost still to go, here the **Manhattan distance** (rows apart plus columns apart). It never overestimates on a 4-way grid, so the first time the goal is popped its cost is optimal.",
+          "concepts": {
+            "main": "dsa.heuristic",
+            "related": ["dsa.a-star", "dsa.admissible-heuristic"]
+          }
+        },
         {"name": "cell", "line": 5, "endLine": 6, "text": "`h`'s own parameter: the cell being estimated, not the loop's popped cell."},
         {"name": "cell", "text": "The cell just popped from the heap: the most promising one, with the smallest $f$."},
         {"name": "g", "text": "The best known cost from the start to each cell reached so far: **g** in $f = g + h$."},
@@ -2644,8 +3022,24 @@
         {"line": 9, "col": 12, "endCol": 42, "text": "The start's entry: $f = 0 + h$, its $h$, $g = 0$, and the cell."},
         {"line": 19, "col": 19, "endCol": 54, "text": "Inside the grid."},
         {"line": 22, "col": 20, "endCol": 43, "text": "The best cost known for the neighbour; infinity if it was never reached."},
-        {"line": 14, "endLine": 15, "text": "A **stale** entry: the cell was pushed again later with a lower cost and already expanded. Skip it instead of deleting old entries from the heap."},
-        {"line": 17, "endLine": 25, "text": "**Relax** the four neighbours: skip walls and cells off the grid; a neighbour reached more cheaply than before gets the new cost, remembers where it came from, and goes into the heap with its $f$."}
+        {
+          "line": 14,
+          "endLine": 15,
+          "text": "A **stale** entry: the cell was pushed again later with a lower cost and already expanded. Skip it instead of deleting old entries from the heap.",
+          "concepts": {
+            "main": "dsa.heap",
+            "related": ["dsa.a-star"]
+          }
+        },
+        {
+          "line": 17,
+          "endLine": 25,
+          "text": "**Relax** the four neighbours: skip walls and cells off the grid; a neighbour reached more cheaply than before gets the new cost, remembers where it came from, and goes into the heap with its $f$.",
+          "concepts": {
+            "main": "dsa.relaxation",
+            "related": ["dsa.a-star"]
+          }
+        }
       ],
       "locations": [
         {"line": 4, "scene": "a-star", "step": "run", "snapshot": 0, "label": "Guided search (A*) · A 5 by 8 grid: start (2, 0), goal (3, 5), a wall between them."},
@@ -2748,7 +3142,14 @@
         {"id": "b-return", "title": "Distances and the path tree", "from": 17, "to": 17}
       ],
       "annotations": [
-        {"name": "bellman_ford", "text": "Shortest distances from `src` when edges may be **negative**. Returns `(dist, prev)`, or `None` when a negative cycle is reachable from `src`."},
+        {
+          "name": "bellman_ford",
+          "text": "Shortest distances from `src` when edges may be **negative**. Returns `(dist, prev)`, or `None` when a negative cycle is reachable from `src`.",
+          "concepts": {
+            "main": "dsa.bellman-ford",
+            "related": ["dsa.negative-cycle", "dsa.shortest-path"]
+          }
+        },
         {"name": "n", "text": "The number of nodes, $0$ to $n - 1$."},
         {"name": "edges", "text": "Every directed edge as `(u, v, w)`: from `u` to `v` with weight `w`, which may be negative. Bellman-Ford needs only this list, no adjacency list."},
         {"name": "src", "text": "The node every distance is measured from."},
@@ -2759,11 +3160,37 @@
         {"name": "u", "text": "The edge's tail: where it starts."},
         {"name": "v", "text": "The edge's head: where it ends."},
         {"name": "w", "text": "The edge's weight; negative weights are allowed."},
-        {"line": 5, "col": 13, "endCol": 25, "text": "A shortest path visits each node at most once, so it has at most $n - 1$ edges: $n - 1$ rounds are enough."},
-        {"line": 8, "col": 15, "endCol": 36, "text": "The **relaxation** test: is going to `v` through `u` shorter than the best known way? With `dist[u]` still $\\infty$ it never is."},
+        {
+          "line": 5,
+          "col": 13,
+          "endCol": 25,
+          "text": "A shortest path visits each node at most once, so it has at most $n - 1$ edges: $n - 1$ rounds are enough.",
+          "concepts": {
+            "main": "dsa.bellman-ford",
+            "related": ["dsa.shortest-path"]
+          }
+        },
+        {
+          "line": 8,
+          "col": 15,
+          "endCol": 36,
+          "text": "The **relaxation** test: is going to `v` through `u` shorter than the best known way? With `dist[u]` still $\\infty$ it never is.",
+          "concepts": {
+            "main": "dsa.relaxation",
+            "related": ["dsa.bellman-ford", "dsa.dijkstra"]
+          }
+        },
         {"line": 7, "endLine": 11, "text": "One **round**: relax every edge once, in the list's order. The order decides how much a round achieves, not whether the result is right."},
         {"line": 12, "endLine": 13, "text": "Early exit: if a whole round improved nothing, every distance is already final."},
-        {"line": 16, "endLine": 16, "text": "After $n - 1$ rounds no shortest path can improve. If one still does, it can keep improving forever by going round a **negative cycle**: shortest distances do not exist."}
+        {
+          "line": 16,
+          "endLine": 16,
+          "text": "After $n - 1$ rounds no shortest path can improve. If one still does, it can keep improving forever by going round a **negative cycle**: shortest distances do not exist.",
+          "concepts": {
+            "main": "dsa.negative-cycle",
+            "related": ["dsa.bellman-ford"]
+          }
+        }
       ],
       "locations": [
         {"line": 2, "scene": "bellman-ford", "step": "run", "snapshot": 0, "label": "Negative edges (Bellman-Ford) · Every distance starts unknown: ∞."},
