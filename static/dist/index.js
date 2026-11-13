@@ -11698,13 +11698,13 @@ function routeOrthogonal(a, b, an, bn, nodes, radius) {
 }
 //#endregion
 //#region src/code-focus.ts
-var current = null;
+var current$1 = null;
 function codeFocus() {
-	return current;
+	return current$1;
 }
 function setCodeFocus(focus) {
-	if (JSON.stringify(focus) === JSON.stringify(current)) return;
-	current = focus;
+	if (JSON.stringify(focus) === JSON.stringify(current$1)) return;
+	current$1 = focus;
 	if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("algebench:codefocus"));
 }
 /** True when any resolved source location falls inside the selected line range of the same file. */
@@ -46148,6 +46148,97 @@ function setupObjectPicker() {
 	_canvas.addEventListener("pointerdown", () => hideBtnNow(), { passive: true });
 }
 //#endregion
+//#region src/graph-explorer/hover-dim.ts
+var HOVER_DIM_OPTIONS = [
+	[
+		"exp",
+		"Fade with distance",
+		"Each hop further fades by the same ratio (exponential), down to nearly dark at the farthest concepts"
+	],
+	[
+		"linear",
+		"Even fade",
+		"Each hop further fades by the same amount, fully faded at four hops"
+	],
+	[
+		"step",
+		"Neighbours only",
+		"Everything beyond the neighbours fades fully at once"
+	],
+	[
+		"off",
+		"Off",
+		"Hovering doesn't fade anything"
+	]
+];
+var KEY = "algebench-kg-view";
+var DEFAULTS = { hoverDim: "exp" };
+var current = null;
+if (typeof window !== "undefined") window.addEventListener("storage", (e) => {
+	if (e.key === KEY || e.key === null) current = null;
+});
+/** The learner's graph settings (stored in this browser; defaults when none or unreadable). */
+function graphViewSettings() {
+	if (current) return current;
+	let saved = null;
+	try {
+		saved = JSON.parse(localStorage.getItem(KEY) ?? "null");
+	} catch {}
+	const dim = saved?.hoverDim;
+	current = { hoverDim: HOVER_DIM_OPTIONS.some(([m]) => m === dim) ? dim : DEFAULTS.hoverDim };
+	return current;
+}
+function saveGraphViewSettings(change) {
+	current = {
+		...graphViewSettings(),
+		...change
+	};
+	try {
+		localStorage.setItem(KEY, JSON.stringify(current));
+	} catch {}
+}
+/** Hops from `start` to every concept it reaches through `neighbours`. */
+function hopDistances(start, neighbours) {
+	const dist = /* @__PURE__ */ new Map([[start, 0]]);
+	const queue = [start];
+	for (let i = 0; i < queue.length; i++) {
+		const cur = queue[i], d = dist.get(cur);
+		for (const next of neighbours(cur)) {
+			if (dist.has(next)) continue;
+			dist.set(next, d + 1);
+			queue.push(next);
+		}
+	}
+	return dist;
+}
+/**
+* How far the fade goes (0..1) for a view showing `onScreen` concepts: 0.7
+* for a handful (faded concepts keep 30%), up to 0.925 once thirty or more
+* crowd the view (7.5%).
+*/
+function dimDepth(onScreen) {
+	return .7 + .225 * Math.max(0, Math.min(1, (onScreen - 5) / 30));
+}
+/**
+* Opacity of a concept `hops` away from the hovered one (Infinity: not
+* connected). The hovered concept and its neighbours stay at 1; past them:
+* - step: 1 − depth at once;
+* - linear: an even fade, reaching 1 − depth at four hops;
+* - exp: a true exponential decay that leaves the farthest concepts in view
+*   (`farthest` hops) nearly dark, a quarter of 1 − depth (≈ 2–8%).
+* Unconnected concepts get each mode's darkest.
+*/
+function hoverOpacity(mode, hops, depth, farthest = 4) {
+	if (mode === "off" || hops <= 1) return 1;
+	const floor = 1 - depth;
+	if (mode === "step") return floor;
+	if (mode === "linear") return Number.isFinite(hops) ? 1 - depth * Math.min(1, (hops - 1) / 3) : floor;
+	const dark = floor / 4;
+	if (!Number.isFinite(hops)) return dark;
+	const span = Math.max(1, farthest - 1);
+	return Math.pow(dark, Math.min(1, (hops - 1) / span));
+}
+//#endregion
 //#region src/graph-explorer/graph-type.ts
 /** A class token Cytoscape (and CSS) can take: lowercase, kebab, bounded. */
 function classToken(s) {
@@ -46299,7 +46390,7 @@ function buildStylesheet(c) {
 				"text-background-padding": "1px",
 				"min-zoomed-font-size": 5,
 				"text-events": "yes",
-				"transition-property": "border-color, border-width, background-color",
+				"transition-property": "border-color, border-width, background-color, opacity",
 				"transition-duration": 160
 			}
 		},
@@ -46432,7 +46523,7 @@ function buildStylesheet(c) {
 				"font-family": c.font,
 				"min-zoomed-font-size": 7,
 				"text-events": "yes",
-				"transition-property": "line-color, width",
+				"transition-property": "line-color, width, opacity",
 				"transition-duration": 160
 			}
 		},
@@ -46491,6 +46582,8 @@ var CytoscapeGraphView = class {
 		this.glowGen = 0;
 		this.hoverNode = null;
 		this.hoverResetTimer = null;
+		this.dimAround = null;
+		this.dimTimer = null;
 		this.toggleLayer = null;
 		this.toggles = /* @__PURE__ */ new Map();
 		this.pendingLayout = false;
@@ -46500,6 +46593,10 @@ var CytoscapeGraphView = class {
 			removed: 0,
 			updated: 0,
 			ms: 0
+		};
+		this.leaveHandler = () => {
+			this.hoverNode = null;
+			this.dimFor(null);
 		};
 		this.container = container;
 		this.vm = vm;
@@ -46549,10 +46646,14 @@ var CytoscapeGraphView = class {
 		this.cy = cy;
 		this.wireEvents(cy);
 		this.createToggleLayer(cy);
-		this.unsubs.push(vm.events.on("view", (p) => this.applyPatch(p)));
+		this.unsubs.push(vm.events.on("view", (p) => {
+			this.applyPatch(p);
+			this.refreshDim();
+		}));
 		this.unsubs.push(vm.events.on("state", () => {
 			this.syncState();
 			this.followFocus();
+			this.refreshDim();
 		}));
 		let relaidOut = false;
 		if (vm.focus !== null && vm.focus !== vm.layoutFocus && cy.nodes().nonempty()) relaidOut = true;
@@ -46595,6 +46696,7 @@ var CytoscapeGraphView = class {
 			});
 		};
 		this.container.addEventListener("wheel", this.wheelHandler, { passive: false });
+		this.container.addEventListener("mouseleave", this.leaveHandler);
 	}
 	wireEvents(cy) {
 		this.wireWheel(cy);
@@ -46627,6 +46729,7 @@ var CytoscapeGraphView = class {
 		cy.on("mouseover", "node", (ev) => {
 			this.hoverNode = ev.target.id();
 			this.hoverHint("pointer", this.dblClickHint(this.hoverNode));
+			this.dimFor(this.hoverNode);
 		});
 		cy.on("mouseover", "edge", () => {
 			if (this.hoverNode) {
@@ -46638,6 +46741,7 @@ var CytoscapeGraphView = class {
 		cy.on("mouseout", "node", (ev) => {
 			if (this.hoverNode === ev.target.id()) this.hoverNode = null;
 			this.hoverHint("", "");
+			this.dimFor(null);
 		});
 		cy.on("mouseout", "edge", () => this.hoverHint("", ""));
 		const host = this.container.parentElement ?? this.container;
@@ -47096,6 +47200,63 @@ var CytoscapeGraphView = class {
 		});
 		this.renderNow();
 	}
+	/**
+	* Hover highlight: fade the graph around `id` (null: un-fade, a moment
+	* later so slipping from a concept to its label or edge doesn't flash).
+	* The concept, its neighbours and the links between them stay as they
+	* are; the rest fades by hops (hover-dim.ts), deeper the more crowded the
+	* view. The +/− buttons fade with their concepts.
+	*/
+	dimFor(id) {
+		if (this.dimTimer) {
+			clearTimeout(this.dimTimer);
+			this.dimTimer = null;
+		}
+		if (id === null) {
+			if (this.dimAround !== null) this.dimTimer = setTimeout(() => {
+				this.dimTimer = null;
+				this.dimAround = null;
+				this.applyDim();
+			}, 180);
+			return;
+		}
+		this.dimAround = id;
+		this.applyDim();
+	}
+	/** Re-fade after the graph changed under the pointer (an expand by double-click, new data). */
+	refreshDim() {
+		if (this.dimAround !== null) this.applyDim();
+	}
+	applyDim() {
+		const cy = this.cy;
+		if (!cy) return;
+		const mode = graphViewSettings().hoverDim;
+		const around = this.dimAround !== null && mode !== "off" ? cy.getElementById(this.dimAround) : null;
+		if (!around || around.empty()) {
+			cy.batch(() => cy.elements().removeStyle("opacity"));
+			for (const btn of this.toggles.values()) btn.style.opacity = "";
+			return;
+		}
+		const ext = cy.extent();
+		const onScreen = cy.nodes().filter((n) => {
+			const p = n.position();
+			return p.x >= ext.x1 && p.x <= ext.x2 && p.y >= ext.y1 && p.y <= ext.y2;
+		}).length;
+		const depth = dimDepth(onScreen);
+		const hops = hopDistances(around.id(), (v) => cy.getElementById(v).neighborhood("node").map((n) => n.id()));
+		let farthest = 0;
+		for (const h of hops.values()) farthest = Math.max(farthest, h);
+		const opacity = (v) => hoverOpacity(mode, hops.get(v) ?? Infinity, depth, farthest);
+		cy.batch(() => {
+			cy.nodes().forEach((n) => {
+				n.style("opacity", opacity(n.id()));
+			});
+			cy.edges().forEach((e) => {
+				e.style("opacity", Math.min(opacity(e.source().id()), opacity(e.target().id())));
+			});
+		});
+		for (const [v, btn] of this.toggles) btn.style.opacity = String(opacity(v));
+	}
 	/** Theme changed: rebuild the stylesheet only. */
 	restyle() {
 		this.cy?.style(buildStylesheet(themeColors(this.container)));
@@ -47107,10 +47268,12 @@ var CytoscapeGraphView = class {
 		if (this.viewportTimer) clearTimeout(this.viewportTimer);
 		if (this.flashTimer) clearTimeout(this.flashTimer);
 		if (this.hoverResetTimer) clearTimeout(this.hoverResetTimer);
+		if (this.dimTimer) clearTimeout(this.dimTimer);
 		if (this.wheelHandler) {
 			this.container.removeEventListener("wheel", this.wheelHandler);
 			this.wheelHandler = null;
 		}
+		this.container.removeEventListener("mouseleave", this.leaveHandler);
 		this.toggleLayer?.remove();
 		this.toggleLayer = null;
 		this.toggles.clear();
@@ -47208,6 +47371,7 @@ var GraphExplorer = class {
                 </span>
                 <span class="kg-tb-extras"></span>
                 <span class="kg-tb-spacer"></span>
+                <span class="kg-settings code-view-settings"></span>
                 <span class="kg-tb-modes"></span>
             </div>
             <div class="kg-body">
@@ -47228,6 +47392,7 @@ var GraphExplorer = class {
 		this.depthLabel = root.querySelector(".kg-depth-label");
 		const extras = root.querySelector(".kg-tb-extras");
 		for (const el of opts.toolbarExtras ?? []) extras.appendChild(el);
+		this.buildSettings(root.querySelector(".kg-settings"));
 		this.renderModeButtons();
 		this.wire();
 		this.unsubs.push(this.vm.events.on("state", () => this.renderChrome()));
@@ -47367,6 +47532,77 @@ var GraphExplorer = class {
 			const title = on ? `${MODE_META[m].title} (current)` : MODE_META[m].title;
 			return `<button type="button" class="kg-tb-btn kg-mode-btn${on ? " active" : ""}" data-kg-mode="${m}" aria-pressed="${m === "closed" ? "false" : String(on)}" title="${esc(title)}" aria-label="${esc(title)}">${MODE_META[m].icon}</button>`;
 		}).join("");
+	}
+	/**
+	* The graph's settings (⚙), styled as the code panel's: kept in this
+	* browser (hover-dim.ts), shared by every graph view.
+	*/
+	buildSettings(wrap) {
+		const toggle = document.createElement("button");
+		toggle.type = "button";
+		toggle.className = "code-view-settings-btn";
+		toggle.textContent = "⚙";
+		toggle.title = "Graph settings";
+		toggle.setAttribute("aria-label", "Graph settings");
+		toggle.setAttribute("aria-haspopup", "true");
+		toggle.setAttribute("aria-expanded", "false");
+		const menu = document.createElement("div");
+		menu.className = "code-view-menu kg-settings-menu";
+		menu.hidden = true;
+		const close = () => {
+			menu.hidden = true;
+			toggle.setAttribute("aria-expanded", "false");
+			document.removeEventListener("pointerdown", outside, true);
+			document.removeEventListener("keydown", escape, true);
+		};
+		const outside = (e) => {
+			if (!wrap.contains(e.target)) close();
+		};
+		const escape = (e) => {
+			if (e.key === "Escape") {
+				e.stopPropagation();
+				close();
+				toggle.focus();
+			}
+		};
+		const fill = () => {
+			const head = document.createElement("div");
+			head.className = "code-view-heading";
+			head.textContent = "Hover highlight";
+			head.title = "Hovering a concept keeps it and its neighbours lit and fades the rest, more in a crowded view";
+			menu.replaceChildren(head);
+			const name = `kg-hover-dim-${Math.random().toString(36).slice(2, 8)}`;
+			for (const [mode, text, title] of HOVER_DIM_OPTIONS) {
+				const row = document.createElement("label");
+				row.className = "code-view-option";
+				row.title = title;
+				const radio = document.createElement("input");
+				radio.type = "radio";
+				radio.name = name;
+				radio.value = mode;
+				radio.checked = graphViewSettings().hoverDim === mode;
+				radio.addEventListener("change", () => {
+					if (radio.checked) saveGraphViewSettings({ hoverDim: mode });
+				});
+				const label = document.createElement("span");
+				label.textContent = text;
+				row.append(radio, label);
+				menu.append(row);
+			}
+		};
+		toggle.addEventListener("click", () => {
+			if (!menu.hidden) {
+				close();
+				return;
+			}
+			fill();
+			menu.hidden = false;
+			toggle.setAttribute("aria-expanded", "true");
+			document.addEventListener("pointerdown", outside, true);
+			document.addEventListener("keydown", escape, true);
+			menu.querySelector("input:checked")?.focus();
+		});
+		wrap.append(toggle, menu);
 	}
 	renderChrome() {
 		const vm = this.vm;
@@ -49476,7 +49712,7 @@ function makePopupMovable(layerEl, panel) {
 	panel.addEventListener("pointerdown", (ev) => {
 		const t = ev.target;
 		if (layerEl.dataset.mode !== "popup" || ev.button !== 0) return;
-		if (!(!!t.closest(".kg-layer-head") && !t.closest("button")) && (!t.closest(".kg-toolbar") || t.closest("button, input, select, a, .kg-search, .kg-scope, .kg-zoom-level, .kg-depth-label"))) return;
+		if (!(!!t.closest(".kg-layer-head") && !t.closest("button")) && (!t.closest(".kg-toolbar") || t.closest("button, input, select, label, a, .kg-search, .kg-scope, .kg-zoom-level, .kg-depth-label, .kg-settings"))) return;
 		ev.preventDefault();
 		const r = panel.getBoundingClientRect();
 		const dx = ev.clientX - r.left, dy = ev.clientY - r.top;

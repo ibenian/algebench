@@ -13,6 +13,7 @@
 // a concept is.
 // ============================================================
 
+import { graphViewSettings, HOVER_DIM_OPTIONS, saveGraphViewSettings } from '/graph-explorer/hover-dim.js';
 import type { GraphTypeAdapter, DetailsActions, DetailsContext, VisibleGraph } from '/graph-explorer/graph-type.js';
 import type { GraphViewModel, PresentationMode } from '/graph-explorer/view-model.js';
 import { CytoscapeGraphView } from '/graph-explorer/cy-view.js';
@@ -136,6 +137,7 @@ export class GraphExplorer<N, E> {
                 </span>
                 <span class="kg-tb-extras"></span>
                 <span class="kg-tb-spacer"></span>
+                <span class="kg-settings code-view-settings"></span>
                 <span class="kg-tb-modes"></span>
             </div>
             <div class="kg-body">
@@ -156,6 +158,7 @@ export class GraphExplorer<N, E> {
         this.depthLabel = root.querySelector('.kg-depth-label')!;
         const extras = root.querySelector('.kg-tb-extras')!;
         for (const el of opts.toolbarExtras ?? []) extras.appendChild(el);
+        this.buildSettings(root.querySelector('.kg-settings')!);
         this.renderModeButtons();
         this.wire();
         this.unsubs.push(this.vm.events.on('state', () => this.renderChrome()));
@@ -301,6 +304,49 @@ export class GraphExplorer<N, E> {
             return `<button type="button" class="kg-tb-btn kg-mode-btn${on ? ' active' : ''}" data-kg-mode="${m}" `
                 + `aria-pressed="${m === 'closed' ? 'false' : String(on)}" title="${esc(title)}" aria-label="${esc(title)}">${MODE_META[m].icon}</button>`;
         }).join('');
+    }
+
+    /**
+     * The graph's settings (⚙), styled as the code panel's: kept in this
+     * browser (hover-dim.ts), shared by every graph view.
+     */
+    private buildSettings(wrap: HTMLElement): void {
+        const toggle = document.createElement('button');
+        toggle.type = 'button'; toggle.className = 'code-view-settings-btn'; toggle.textContent = '⚙';
+        toggle.title = 'Graph settings'; toggle.setAttribute('aria-label', 'Graph settings');
+        toggle.setAttribute('aria-haspopup', 'true'); toggle.setAttribute('aria-expanded', 'false');
+        const menu = document.createElement('div');
+        menu.className = 'code-view-menu kg-settings-menu'; menu.hidden = true;
+        const close = () => {
+            menu.hidden = true; toggle.setAttribute('aria-expanded', 'false');
+            document.removeEventListener('pointerdown', outside, true); document.removeEventListener('keydown', escape, true);
+        };
+        const outside = (e: Event) => { if (!wrap.contains(e.target as Node)) close(); };
+        const escape = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); close(); toggle.focus(); } };
+        const fill = () => {
+            const head = document.createElement('div');
+            head.className = 'code-view-heading'; head.textContent = 'Hover highlight';
+            head.title = 'Hovering a concept keeps it and its neighbours lit and fades the rest, more in a crowded view';
+            menu.replaceChildren(head);
+            const name = `kg-hover-dim-${Math.random().toString(36).slice(2, 8)}`;
+            for (const [mode, text, title] of HOVER_DIM_OPTIONS) {
+                const row = document.createElement('label');
+                row.className = 'code-view-option'; row.title = title;
+                const radio = document.createElement('input');
+                radio.type = 'radio'; radio.name = name; radio.value = mode; radio.checked = graphViewSettings().hoverDim === mode;
+                radio.addEventListener('change', () => { if (radio.checked) saveGraphViewSettings({ hoverDim: mode }); });
+                const label = document.createElement('span'); label.textContent = text;
+                row.append(radio, label);
+                menu.append(row);
+            }
+        };
+        toggle.addEventListener('click', () => {
+            if (!menu.hidden) { close(); return; }
+            fill(); menu.hidden = false; toggle.setAttribute('aria-expanded', 'true');
+            document.addEventListener('pointerdown', outside, true); document.addEventListener('keydown', escape, true);
+            menu.querySelector<HTMLInputElement>('input:checked')?.focus();
+        });
+        wrap.append(toggle, menu);
     }
 
     // ---------- rendering ----------

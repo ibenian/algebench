@@ -15,6 +15,7 @@
 // for a re-layout.
 // ============================================================
 
+import { dimDepth, graphViewSettings, hopDistances, hoverOpacity } from '/graph-explorer/hover-dim.js';
 import type { Core, ElementDefinition, NodeSingular, StylesheetJson } from 'cytoscape';
 import type { GraphViewModel, ViewPatch } from '/graph-explorer/view-model.js';
 import type { GraphTypeAdapter } from '/graph-explorer/graph-type.js';
@@ -103,7 +104,7 @@ export function buildStylesheet(c: Record<string, string>): StylesheetJson {
             // name acts on the concept. Small shapes (a 22px diamond) are
             // otherwise easy to slip off, which made the cursor flicker.
             'text-events': 'yes',
-            'transition-property': 'border-color, border-width, background-color', 'transition-duration': 160,
+            'transition-property': 'border-color, border-width, background-color, opacity', 'transition-duration': 160,
         } },
         { selector: 'node.cat-problem', style: { 'background-color': c.problem!, 'shape': 'round-rectangle', 'width': 24, 'height': 18,
             'overlay-shape': 'round-rectangle', 'underlay-shape': 'round-rectangle' } as never },
@@ -139,7 +140,7 @@ export function buildStylesheet(c: Record<string, string>): StylesheetJson {
             'text-background-opacity': 0.85, 'text-background-padding': '2px', 'font-family': c.font!,
             'min-zoomed-font-size': 7,
             'text-events': 'yes',                  // relationship labels are targets too
-            'transition-property': 'line-color, width', 'transition-duration': 160,
+            'transition-property': 'line-color, width, opacity', 'transition-duration': 160,
         } },
         { selector: 'edge.kind-analysis', style: { 'line-style': 'dashed' } },
         { selector: 'edge.kind-association', style: { 'line-style': 'dotted', 'target-arrow-shape': 'none' } },
@@ -163,6 +164,9 @@ export class CytoscapeGraphView<N, E> {
     private glowGen = 0;
     private hoverNode: string | null = null;
     private hoverResetTimer: ReturnType<typeof setTimeout> | null = null;
+    /** Hover highlight (hover-dim.ts): the concept the rest is faded around, and the deferred un-fade. */
+    private dimAround: string | null = null;
+    private dimTimer: ReturnType<typeof setTimeout> | null = null;
     /** HTML layer over the canvas holding each node's +/− (show/hide neighbours) button. */
     private toggleLayer: HTMLElement | null = null;
     private readonly toggles = new Map<string, HTMLButtonElement>();
@@ -224,8 +228,8 @@ export class CytoscapeGraphView<N, E> {
         this.cy = cy;
         this.wireEvents(cy);
         this.createToggleLayer(cy);
-        this.unsubs.push(vm.events.on('view', (p) => this.applyPatch(p)));
-        this.unsubs.push(vm.events.on('state', () => { this.syncState(); this.followFocus(); }));
+        this.unsubs.push(vm.events.on('view', (p) => { this.applyPatch(p); this.refreshDim(); }));
+        this.unsubs.push(vm.events.on('state', () => { this.syncState(); this.followFocus(); this.refreshDim(); }));
         let relaidOut = false;
         if (vm.focus !== null && vm.focus !== vm.layoutFocus && cy.nodes().nonempty()) {
             // The focus moved while this view was closed (lesson navigation, a
@@ -266,7 +270,11 @@ export class CytoscapeGraphView<N, E> {
             cy.zoom({ level, renderedPosition: { x: ev.clientX - rect.left, y: ev.clientY - rect.top } });
         };
         this.container.addEventListener('wheel', this.wheelHandler, { passive: false });
+        // Leaving the canvas straight from a concept sends no mouseout: un-fade here too.
+        this.container.addEventListener('mouseleave', this.leaveHandler);
     }
+
+    private readonly leaveHandler = (): void => { this.hoverNode = null; this.dimFor(null); };
 
     private wireEvents(cy: Core): void {
         this.wireWheel(cy);
@@ -289,12 +297,13 @@ export class CytoscapeGraphView<N, E> {
         cy.on('mouseover', 'node', (ev) => {
             this.hoverNode = ev.target.id();
             this.hoverHint('pointer', this.dblClickHint(this.hoverNode!));   // ! — just set
+            this.dimFor(this.hoverNode);
         });
         cy.on('mouseover', 'edge', () => {
             if (this.hoverNode) { this.hoverHint('pointer', null); return; }   // keep the node's hint
             this.hoverHint('pointer', 'Click for relationship details');
         });
-        cy.on('mouseout', 'node', (ev) => { if (this.hoverNode === ev.target.id()) this.hoverNode = null; this.hoverHint('', ''); });
+        cy.on('mouseout', 'node', (ev) => { if (this.hoverNode === ev.target.id()) this.hoverNode = null; this.hoverHint('', ''); this.dimFor(null); });
         cy.on('mouseout', 'edge', () => this.hoverHint('', ''));
         // Hand cursors like the app's other draggable surfaces: open hand on
         // the canvas (CSS), closed fist while panning it or dragging a node.
@@ -717,6 +726,54 @@ export class CytoscapeGraphView<N, E> {
         this.renderNow();
     }
 
+    /**
+     * Hover highlight: fade the graph around `id` (null: un-fade, a moment
+     * later so slipping from a concept to its label or edge doesn't flash).
+     * The concept, its neighbours and the links between them stay as they
+     * are; the rest fades by hops (hover-dim.ts), deeper the more crowded the
+     * view. The +/− buttons fade with their concepts.
+     */
+    private dimFor(id: string | null): void {
+        if (this.dimTimer) { clearTimeout(this.dimTimer); this.dimTimer = null; }
+        if (id === null) {
+            if (this.dimAround !== null) this.dimTimer = setTimeout(() => { this.dimTimer = null; this.dimAround = null; this.applyDim(); }, 180);
+            return;
+        }
+        this.dimAround = id;
+        this.applyDim();
+    }
+
+    /** Re-fade after the graph changed under the pointer (an expand by double-click, new data). */
+    private refreshDim(): void { if (this.dimAround !== null) this.applyDim(); }
+
+    private applyDim(): void {
+        const cy = this.cy;
+        if (!cy) return;
+        const mode = graphViewSettings().hoverDim;
+        const around = this.dimAround !== null && mode !== 'off' ? cy.getElementById(this.dimAround) : null;
+        if (!around || around.empty()) {
+            cy.batch(() => cy.elements().removeStyle('opacity'));
+            for (const btn of this.toggles.values()) btn.style.opacity = '';
+            return;
+        }
+        const ext = cy.extent();
+        const onScreen = cy.nodes().filter((n) => {
+            const p = n.position();
+            return p.x >= ext.x1 && p.x <= ext.x2 && p.y >= ext.y1 && p.y <= ext.y2;
+        }).length;
+        const depth = dimDepth(onScreen);
+        const hops = hopDistances(around.id(), (v) => cy.getElementById(v).neighborhood('node').map((n) => n.id()));
+        let farthest = 0;
+        for (const h of hops.values()) farthest = Math.max(farthest, h);
+        const opacity = (v: string) => hoverOpacity(mode, hops.get(v) ?? Infinity, depth, farthest);
+        cy.batch(() => {
+            cy.nodes().forEach((n) => { n.style('opacity', opacity(n.id())); });
+            // A link is as faded as its fainter end: the hovered concept's own links and those among its neighbours stay.
+            cy.edges().forEach((e) => { e.style('opacity', Math.min(opacity(e.source().id()), opacity(e.target().id()))); });
+        });
+        for (const [v, btn] of this.toggles) btn.style.opacity = String(opacity(v));
+    }
+
     /** Theme changed: rebuild the stylesheet only. */
     restyle(): void {
         this.cy?.style(buildStylesheet(themeColors(this.container)));
@@ -729,7 +786,9 @@ export class CytoscapeGraphView<N, E> {
         if (this.viewportTimer) clearTimeout(this.viewportTimer);
         if (this.flashTimer) clearTimeout(this.flashTimer);
         if (this.hoverResetTimer) clearTimeout(this.hoverResetTimer);
+        if (this.dimTimer) clearTimeout(this.dimTimer);
         if (this.wheelHandler) { this.container.removeEventListener('wheel', this.wheelHandler); this.wheelHandler = null; }
+        this.container.removeEventListener('mouseleave', this.leaveHandler);
         this.toggleLayer?.remove();
         this.toggleLayer = null;
         this.toggles.clear();

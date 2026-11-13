@@ -6912,3 +6912,5 @@ body:has(#viewport:not(.graph-docked) #graph-viewport:not(.hidden)) :is(#ai-scra
 .cq-bar { display: flex; justify-content: flex-end; gap: 6px; }
 .cq-send, .cq-close { padding: 2px 10px; border-radius: 6px; border: 1px solid var(--border-color); background: var(--btn-bg, var(--panel-bg)); color: var(--text-color); font: 600 12px/1.6 var(--ui-font, system-ui, sans-serif); cursor: pointer; }
 .cq-send { background: var(--accent-color); border-color: var(--accent-color); color: var(--page-bg); }
+/* Knowledge Graph settings (⚙): the code panel's menu, its rows in the body font (no monospace). */
+.kg-settings-menu .code-view-option:not(:first-child) span { font-family: inherit; }

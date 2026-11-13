@@ -417,9 +417,9 @@ function makePopupMovable(layerEl: HTMLElement, panel: HTMLElement): void {
     panel.addEventListener('pointerdown', (ev) => {
         const t = ev.target as Element;
         if (layerEl.dataset.mode !== 'popup' || ev.button !== 0) return;
-        // The title bar, or an empty part of the toolbar.
+        // The title bar, or an empty part of the toolbar (not the settings menu that opens from it).
         const onHead = !!t.closest('.kg-layer-head') && !t.closest('button');
-        if (!onHead && (!t.closest('.kg-toolbar') || t.closest('button, input, select, a, .kg-search, .kg-scope, .kg-zoom-level, .kg-depth-label'))) return;
+        if (!onHead && (!t.closest('.kg-toolbar') || t.closest('button, input, select, label, a, .kg-search, .kg-scope, .kg-zoom-level, .kg-depth-label, .kg-settings'))) return;
         ev.preventDefault();
         const r = panel.getBoundingClientRect();
         const dx = ev.clientX - r.left, dy = ev.clientY - r.top;
