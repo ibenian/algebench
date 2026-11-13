@@ -3992,7 +3992,10 @@ function sendAiPrompt(message, e, opts = {}) {
 		}
 		return;
 	}
-	if (typeof sendChatMessage === "function" && !_chatBusy()) sendChatMessage(message, { silent: opts.silent });
+	if (typeof sendChatMessage === "function" && !_chatBusy()) sendChatMessage(message, {
+		silent: opts.silent,
+		asked: true
+	});
 }
 /** True while a chat turn is in flight (chat.ts owns the state). */
 function _chatBusy() {
@@ -4042,7 +4045,10 @@ function _makeAiAskButton(className, title, getMessage, silent) {
 		}
 		if (typeof sendChatMessage !== "function") return;
 		if (_chatBusy()) return;
-		const sending = sendChatMessage(message, { silent });
+		const sending = sendChatMessage(message, {
+			silent,
+			asked: true
+		});
 		if (!silent) return;
 		const pending = (on) => {
 			btn.setAttribute("aria-busy", on ? "true" : "false");
@@ -33317,7 +33323,7 @@ function singleFlightSender(isBusy, sendTurn) {
 			typed: next.typed
 		}).then(next.resolve, () => next.resolve(false));
 	}
-	function send(text, { silent = false, noTools = false, display, typed } = {}) {
+	function send(text, { silent = false, noTools = false, display, typed, asked } = {}) {
 		if (isBusy()) {
 			if (silent) return Promise.resolve(false);
 			if (active && active.text === text && active.noTools === noTools) return active.done;
@@ -33350,7 +33356,8 @@ function singleFlightSender(isBusy, sendTurn) {
 			silent,
 			noTools,
 			...display !== void 0 ? { display } : {},
-			...typed ? { typed } : {}
+			...typed ? { typed } : {},
+			...asked ? { asked } : {}
 		}).then(() => {
 			settle();
 			return true;
@@ -34610,7 +34617,7 @@ function showBuiltScene(lesson, index, step) {
 * is queued and a silent one is turned away with `false`.
 */
 var sendChatMessage$1 = singleFlightSender(() => chatSending, _sendTurn);
-async function _sendTurn(text, { silent, noTools, display, typed }) {
+async function _sendTurn(text, { silent, noTools, display, typed, asked }) {
 	setChatSending(true);
 	if (!silent) {
 		addChatMessage("user", display ?? text);
@@ -34619,7 +34626,7 @@ async function _sendTurn(text, { silent, noTools, display, typed }) {
 	const loadingEl = addChatLoading();
 	let presentAfter = null;
 	const context = buildChatContext();
-	if (silent && context.runtime) delete context.runtime.presenter;
+	if (silent && !asked && context.runtime) delete context.runtime.presenter;
 	console.log("%c🤖 Chat send: %c" + text.substring(0, 60), "color: #8888ff; font-weight: bold", "color: #ccc");
 	const payload = {
 		message: text,

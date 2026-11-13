@@ -133,3 +133,13 @@ test('a typed message reaches the turn sender marked typed, and queues with it',
     release(); await first; await new Promise(r => setTimeout(r, 0)); release(); await second;
     assert.deepEqual(turns, [['preset', { silent: false, noTools: false }], ['so it sorts by all fields?', { silent: false, noTools: false, typed: true }]]);
 });
+
+test('a silent ask the learner made says so (it may be presented); an automatic one does not', async () => {
+    const r = rig();
+    const asked = r.send('explain line 3', { silent: true, asked: true });
+    assert.equal((r.opts[0] as { asked?: boolean }).asked, true);
+    await r.finish(); await asked;
+    const auto = r.send('welcome', { silent: true });
+    assert.equal((r.opts[1] as { asked?: boolean }).asked, undefined);
+    await r.finish(); await auto;
+});

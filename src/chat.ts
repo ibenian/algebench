@@ -982,7 +982,7 @@ function showBuiltScene(lesson: { scenes: unknown[] }, index: number, step?: num
  */
 const sendChatMessage = singleFlightSender(() => chatSending, _sendTurn);
 
-async function _sendTurn(text: string, { silent, noTools, display, typed }: { silent: boolean; noTools: boolean; display?: string; typed?: boolean }): Promise<void> {
+async function _sendTurn(text: string, { silent, noTools, display, typed, asked }: { silent: boolean; noTools: boolean; display?: string; typed?: boolean; asked?: boolean }): Promise<void> {
     setChatSending(true);
     if (!silent) {
         addChatMessage('user', display ?? text);
@@ -995,8 +995,8 @@ async function _sendTurn(text: string, { silent, noTools, display, typed }: { si
     let presentAfter: (() => Promise<void>) | null = null;
     const context = buildChatContext();
     // The presenter answers the learner's own questions: an automatic turn (a welcome, a narration) is never
-    // turned into a walk-through.
-    if (silent && context.runtime) delete (context.runtime as Record<string, unknown>).presenter;
+    // turned into a walk-through. A silent Ask-AI the learner clicked (the code panel's prompts) is their own question.
+    if (silent && !asked && context.runtime) delete (context.runtime as Record<string, unknown>).presenter;
 
     // Log on send
     console.log('%c🤖 Chat send: %c' + text.substring(0, 60),

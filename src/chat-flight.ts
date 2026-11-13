@@ -14,8 +14,9 @@
 /** `display`: what the chat shows as the learner's message, when the text sent (and kept in the history the
  *  tutor reads on later turns) is a long instruction, e.g. a mode's rules behind a "🎤 Interview mode" bubble. */
 /** `typed`: the learner typed the message in the chat box, so the tutor echoes a question before answering it. */
-export interface SendOptions { silent?: boolean; noTools?: boolean; display?: string; typed?: boolean }
-export type SendTurn = (text: string, opts: { silent: boolean; noTools: boolean; display?: string; typed?: boolean }) => Promise<void>;
+/** `asked`: a silent ask the learner made (an Ask-AI button), not an automatic turn: it may still be answered by presenting. */
+export interface SendOptions { silent?: boolean; noTools?: boolean; display?: string; typed?: boolean; asked?: boolean }
+export type SendTurn = (text: string, opts: { silent: boolean; noTools: boolean; display?: string; typed?: boolean; asked?: boolean }) => Promise<void>;
 export type ChatSender = (text: string, opts?: SendOptions) => Promise<boolean>;
 
 export function singleFlightSender(isBusy: () => boolean, sendTurn: SendTurn): ChatSender {
@@ -30,7 +31,7 @@ export function singleFlightSender(isBusy: () => boolean, sendTurn: SendTurn): C
         if (next) void send(next.text, { noTools: next.noTools, display: next.display, typed: next.typed }).then(next.resolve, () => next.resolve(false));
     }
 
-    function send(text: string, { silent = false, noTools = false, display, typed }: SendOptions = {}): Promise<boolean> {
+    function send(text: string, { silent = false, noTools = false, display, typed, asked }: SendOptions = {}): Promise<boolean> {
         if (isBusy()) {
             if (silent) return Promise.resolve(false);
             if (active && active.text === text && active.noTools === noTools) return active.done;
@@ -43,7 +44,7 @@ export function singleFlightSender(isBusy: () => boolean, sendTurn: SendTurn): C
         }
         const turn = { text, noTools, done: Promise.resolve(false) };
         const settle = () => { if (active === turn) active = null; sendNext(); };
-        turn.done = sendTurn(text, { silent, noTools, ...(display !== undefined ? { display } : {}), ...(typed ? { typed } : {}) }).then(
+        turn.done = sendTurn(text, { silent, noTools, ...(display !== undefined ? { display } : {}), ...(typed ? { typed } : {}), ...(asked ? { asked } : {}) }).then(
             () => { settle(); return true; },
             (err: unknown) => { settle(); throw err; },
         );

@@ -1136,7 +1136,7 @@ export function sendAiPrompt(message: string, e: MouseEvent, opts: { silent?: bo
         if (input) { input.value = message; input.focus(); input.dispatchEvent(new Event('input')); }
         return;
     }
-    if (typeof sendChatMessage === 'function' && !_chatBusy()) void sendChatMessage(message, { silent: opts.silent });
+    if (typeof sendChatMessage === 'function' && !_chatBusy()) void sendChatMessage(message, { silent: opts.silent, asked: true });
 }
 
 /** True while a chat turn is in flight (chat.ts owns the state). */
@@ -1197,7 +1197,7 @@ function _makeAiAskButton(
         // one away — so don't send, and don't report a pending ask that
         // isn't happening (the quiz advances its hint ladder on that event).
         if (_chatBusy()) return;
-        const sending = sendChatMessage(message, { silent });
+        const sending = sendChatMessage(message, { silent, asked: true });
         if (!silent) return;
         const pending = (on: boolean) => {
             btn.setAttribute('aria-busy', on ? 'true' : 'false');
