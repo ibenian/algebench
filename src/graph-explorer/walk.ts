@@ -1,9 +1,21 @@
 // Walk mode: the learner stands on one concept and hops along its links to
 // a neighbour, like moving a piece on a board. The neighbours are the moves:
-// numbered clockwise from the top (1–9), aimed at with the arrow keys, or
+// keyed clockwise from the top (1–9, 0, then letters), aimed at with the arrow keys, or
 // clicked. Each hop leaves a trail; Backspace retraces it. This file is the
 // pure part (state and geometry); the explorer drives it and the Cytoscape
 // view draws it.
+
+/**
+ * The key for each move, in move order: 1–9, then 0, then letters (not f,
+ * which fits the view, nor w, which ends the walk). A busy concept keeps
+ * every neighbour one key away.
+ */
+export const MOVE_KEYS = '1234567890abcdeghijklmnopqrstuvxyz';
+
+/** The move a key picks (its index in the move order), or -1. */
+export function moveIndex(key: string): number {
+    return key.length === 1 ? MOVE_KEYS.indexOf(key.toLowerCase()) : -1;
+}
 
 /** A neighbour as a move: where it sits on screen and the link that leads there. */
 export interface Move { id: string; edge: string; x: number; y: number }

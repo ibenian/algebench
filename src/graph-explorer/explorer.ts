@@ -13,7 +13,7 @@
 // a concept is.
 // ============================================================
 
-import { aimAt, orderMoves, Walk, type Direction, type Move } from '/graph-explorer/walk.js';
+import { aimAt, moveIndex, orderMoves, Walk, type Direction, type Move } from '/graph-explorer/walk.js';
 import { graphViewSettings, HOVER_DIM_OPTIONS, saveGraphViewSettings } from '/graph-explorer/hover-dim.js';
 import type { GraphTypeAdapter, DetailsActions, DetailsContext, VisibleGraph } from '/graph-explorer/graph-type.js';
 import type { GraphViewModel, PresentationMode } from '/graph-explorer/view-model.js';
@@ -559,7 +559,7 @@ export class GraphExplorer<N, E> {
         // The keys go to the graph: left on the Walk button, the first Enter would press it again and end the walk.
         this.canvas.focus({ preventScroll: true });
         this.drawWalk();
-        this.walkSay(`<b>${esc(this.nameOf(start))}</b> — pick a move: <kbd>1</kbd>–<kbd>9</kbd>, or aim with the arrows and <kbd>Enter</kbd> · `
+        this.walkSay(`<b>${esc(this.nameOf(start))}</b> — press a move's key, or aim with the arrows and <kbd>Enter</kbd> · `
             + '<kbd>Backspace</kbd> back · <kbd>Esc</kbd> ends');
         this.renderChrome();
     }
@@ -645,8 +645,9 @@ export class GraphExplorer<N, E> {
             if (this.walkAim) this.walkSay(`Aiming at <b>${esc(this.nameOf(this.walkAim))}</b> — <kbd>Enter</kbd> to hop`);
             return true;
         }
-        if (/^[1-9]$/.test(ev.key)) {
-            const m = this.walkMoves()?.moves[Number(ev.key) - 1];
+        const k = ev.altKey || ev.shiftKey ? -1 : moveIndex(ev.key);
+        if (k >= 0) {
+            const m = this.walkMoves()?.moves[k];
             if (m) this.hopTo(m.id);
             return true;
         }

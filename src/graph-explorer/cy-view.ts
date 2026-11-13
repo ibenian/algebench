@@ -15,7 +15,7 @@
 // for a re-layout.
 // ============================================================
 
-import type { Move } from '/graph-explorer/walk.js';
+import { MOVE_KEYS, type Move } from '/graph-explorer/walk.js';
 
 /** What walk mode shows: where the walker stands, its moves (in number order), the aimed one, visited concepts and trail links. */
 export interface WalkView { here: string; moves: Move[]; aim: string | null; visited: ReadonlySet<string>; trail: ReadonlySet<string> }
@@ -800,7 +800,7 @@ export class CytoscapeGraphView<N, E> {
                 const n = cy.getElementById(m.id);
                 if (n.empty()) return;
                 const name = String(n.data('display') ?? m.id);
-                n.data('walkLabel', i < 9 ? `${i + 1} · ${name}` : name);
+                n.data('walkLabel', i < MOVE_KEYS.length ? `${MOVE_KEYS[i]} · ${name}` : name);
                 n.addClass('walk-move');
                 if (m.id === w.aim) { n.addClass('walk-aim'); cy.getElementById(m.edge).addClass('walk-way'); }
             });

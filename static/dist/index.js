@@ -46149,6 +46149,16 @@ function setupObjectPicker() {
 }
 //#endregion
 //#region src/graph-explorer/walk.ts
+/**
+* The key for each move, in move order: 1–9, then 0, then letters (not f,
+* which fits the view, nor w, which ends the walk). A busy concept keeps
+* every neighbour one key away.
+*/
+var MOVE_KEYS = "1234567890abcdeghijklmnopqrstuvxyz";
+/** The move a key picks (its index in the move order), or -1. */
+function moveIndex(key) {
+	return key.length === 1 ? MOVE_KEYS.indexOf(key.toLowerCase()) : -1;
+}
 var DIR_ANGLE = {
 	up: -Math.PI / 2,
 	right: 0,
@@ -47400,7 +47410,7 @@ var CytoscapeGraphView = class {
 				const n = cy.getElementById(m.id);
 				if (n.empty()) return;
 				const name = String(n.data("display") ?? m.id);
-				n.data("walkLabel", i < 9 ? `${i + 1} · ${name}` : name);
+				n.data("walkLabel", i < 34 ? `${MOVE_KEYS[i]} · ${name}` : name);
 				n.addClass("walk-move");
 				if (m.id === w.aim) {
 					n.addClass("walk-aim");
@@ -48044,7 +48054,7 @@ var GraphExplorer = class {
 		this.view.follow(start);
 		this.canvas.focus({ preventScroll: true });
 		this.drawWalk();
-		this.walkSay(`<b>${esc(this.nameOf(start))}</b> — pick a move: <kbd>1</kbd>–<kbd>9</kbd>, or aim with the arrows and <kbd>Enter</kbd> · <kbd>Backspace</kbd> back · <kbd>Esc</kbd> ends`);
+		this.walkSay(`<b>${esc(this.nameOf(start))}</b> — press a move's key, or aim with the arrows and <kbd>Enter</kbd> · <kbd>Backspace</kbd> back · <kbd>Esc</kbd> ends`);
 		this.renderChrome();
 	}
 	endWalk() {
@@ -48142,8 +48152,9 @@ var GraphExplorer = class {
 			if (this.walkAim) this.walkSay(`Aiming at <b>${esc(this.nameOf(this.walkAim))}</b> — <kbd>Enter</kbd> to hop`);
 			return true;
 		}
-		if (/^[1-9]$/.test(ev.key)) {
-			const m = this.walkMoves()?.moves[Number(ev.key) - 1];
+		const k = ev.altKey || ev.shiftKey ? -1 : moveIndex(ev.key);
+		if (k >= 0) {
+			const m = this.walkMoves()?.moves[k];
 			if (m) this.hopTo(m.id);
 			return true;
 		}

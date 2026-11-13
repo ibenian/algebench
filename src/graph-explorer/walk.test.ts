@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { aimAt, orderMoves, Walk, type Move } from '/graph-explorer/walk.js';
+import { aimAt, MOVE_KEYS, moveIndex, orderMoves, Walk, type Move } from '/graph-explorer/walk.js';
 
 const at = { x: 0, y: 0 };
 const m = (id: string, x: number, y: number): Move => ({ id, edge: `e-${id}`, x, y });
@@ -42,4 +42,16 @@ test('a jump has no link on the trail', () => {
     assert.deepEqual([...w.trailEdges()], []);
     w.hop('y', 'z-y');
     assert.deepEqual([...w.trailEdges()], ['z-y']);
+});
+
+test('move keys: 1–9, 0, then letters, never f or w', () => {
+    assert.equal(moveIndex('1'), 0);
+    assert.equal(moveIndex('9'), 8);
+    assert.equal(moveIndex('0'), 9);
+    assert.equal(moveIndex('a'), 10);
+    assert.equal(moveIndex('A'), 10);
+    assert.equal(moveIndex('f'), -1);
+    assert.equal(moveIndex('w'), -1);
+    assert.equal(moveIndex('Enter'), -1);
+    assert.equal(new Set(MOVE_KEYS).size, MOVE_KEYS.length, 'no key twice');
 });
