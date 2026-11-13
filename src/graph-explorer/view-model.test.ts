@@ -98,6 +98,9 @@ test('history: back restores the previous focus, expansions and selection', () =
     assert.deepEqual(sorted(vm.visibleNodes), before.vis);
     assert.deepEqual([...vm.roots], before.roots);
     assert.deepEqual(vm.selection, before.sel);
+    assert.equal(vm.back(), true, 'then the view before the expand');
+    assert.equal(vm.focus, 'a');
+    assert.equal(vm.isExpanded('b'), false);
     assert.equal(vm.back(), false, 'nothing before the first focus');
 });
 
@@ -107,13 +110,18 @@ test('forward re-applies what back undid; a new focus clears the forward trail',
     vm.focusOn('c');
     vm.expand('d');
     assert.equal(vm.canGoForward, false);
+    vm.back();                               // undoes the expand
+    assert.equal(vm.focus, 'c');
+    assert.equal(vm.isExpanded('d'), false);
     vm.back();
     assert.equal(vm.focus, 'a');
     assert.equal(vm.canGoForward, true);
     assert.equal(vm.forward(), true);
     assert.equal(vm.focus, 'c');
+    assert.equal(vm.forward(), true);
     assert.deepEqual([...vm.roots], [['c', 1], ['d', 1]], 'expansions come back too');
     assert.equal(vm.forward(), false);
+    vm.back();
     vm.back();
     assert.equal(vm.back(), false, 'the empty view before the first focus is not history');
     assert.equal(vm.focus, 'a');
@@ -412,4 +420,19 @@ test('hubs: the best-connected concepts in scope; showHubs collapses to them and
     vm.back();
     assert.deepEqual(sorted(vm.visibleNodes), before);
     assert.equal(vm.hubView, false);
+});
+
+test('Back undoes an expand, and Forward redoes it', () => {
+    const { vm } = vmOf(sample());
+    vm.focusOn('a');
+    const before = sorted(vm.visibleNodes);
+    assert.ok(vm.expand('b'));
+    const after = sorted(vm.visibleNodes);
+    assert.notDeepEqual(after, before, 'the expand shows more');
+    assert.ok(vm.back());
+    assert.deepEqual(sorted(vm.visibleNodes), before, 'Back returns to the view before the expand');
+    assert.equal(vm.focus, 'a');
+    assert.ok(!vm.isExpanded('b'));
+    assert.ok(vm.forward());
+    assert.deepEqual(sorted(vm.visibleNodes), after);
 });

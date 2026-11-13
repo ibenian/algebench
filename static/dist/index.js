@@ -47189,7 +47189,7 @@ var GraphExplorer = class {
                     <ul class="kg-search-results hidden" role="listbox" aria-label="Matching concepts"></ul>
                 </div>
                 ${opts.scopes?.length ? `<span class="kg-scope" role="radiogroup" aria-label="Scope">${opts.scopes.map((sc) => `<button type="button" class="kg-scope-btn" role="radio" aria-checked="false" data-kg-scope="${esc(sc.id)}" title="${esc(sc.title)}">${esc(sc.label)}</button>`).join("")}</span>` : ""}
-                <button type="button" class="kg-tb-btn" data-kg-tb="back" title="Previous focus (Alt+←)" aria-label="Previous focus">${ICON.back}</button>
+                <button type="button" class="kg-tb-btn" data-kg-tb="back" title="Back: the previous focus or expansion (Alt+←)" aria-label="Back">${ICON.back}</button>
                 <button type="button" class="kg-tb-btn" data-kg-tb="forward" title="Next focus (Alt+→)" aria-label="Next focus">${ICON.forward}</button>
                 ${opts.overview ? `<button type="button" class="kg-tb-btn" data-kg-tb="overview" title="Overview of the best-connected concepts" aria-label="Overview">${ICON.overview}</button>` : ""}
                 <button type="button" class="kg-tb-btn" data-kg-tb="hubs" title="Hubs: the best-connected concepts and what links them; + on a hub expands it" aria-label="Show hubs">${ICON.hubs}</button>
@@ -47801,12 +47801,13 @@ var GraphViewModel = class {
 		this.emitState("focus");
 		return true;
 	}
-	/** Grow the neighbourhood around `id` (default: one more hop than it has). */
+	/** Grow the neighbourhood around `id` (default: one more hop than it has). Goes on the history: Back undoes it. */
 	expand(id, depth) {
 		if (!this.engine.hasNode(id)) return false;
 		const cur = this.roots.get(id) ?? 0;
 		const next = Math.max(cur, depth ?? cur + 1);
 		if (next === cur && this.roots.has(id)) return false;
+		this.pushHistory();
 		this.roots.set(id, next);
 		this.recompute(id);
 		this.emitState("expansion");
@@ -48009,7 +48010,7 @@ var GraphViewModel = class {
 		this.emitState("focus");
 		return true;
 	}
-	/** Return to the view before the last focusOn / showOverview. */
+	/** Return to the view before the last focusOn / showOverview / expand. */
 	back() {
 		const snap = this.history.pop();
 		if (!snap) return false;

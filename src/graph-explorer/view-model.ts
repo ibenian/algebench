@@ -177,12 +177,13 @@ export class GraphViewModel<N, E> {
         return true;
     }
 
-    /** Grow the neighbourhood around `id` (default: one more hop than it has). */
+    /** Grow the neighbourhood around `id` (default: one more hop than it has). Goes on the history: Back undoes it. */
     expand(id: string, depth?: number): boolean {
         if (!this.engine.hasNode(id)) return false;
         const cur = this.roots.get(id) ?? 0;
         const next = Math.max(cur, depth ?? cur + 1);
         if (next === cur && this.roots.has(id)) return false;
+        this.pushHistory();
         this.roots.set(id, next);
         this.recompute(id);
         this.emitState('expansion');
@@ -370,7 +371,7 @@ export class GraphViewModel<N, E> {
         return true;
     }
 
-    /** Return to the view before the last focusOn / showOverview. */
+    /** Return to the view before the last focusOn / showOverview / expand. */
     back(): boolean {
         const snap = this.history.pop();
         if (!snap) return false;
