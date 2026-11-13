@@ -451,6 +451,15 @@ PRESENT_WALKTHROUGH_TOOL_DECL = types.FunctionDeclaration(
         type="OBJECT",
         properties={
             "question": types.Schema(type="STRING", description="What to present: the user's question, made self-contained if it refers back to earlier turns. Keep how the user asked for it to be shown: asked to draw, it says to draw it on the scratchpad; asked for the scene, on the scene. Without that the walk-through may only point and step through the run."),
+            "code": types.Schema(type="STRING", enum=["off", "with", "only"], description=(
+                "Whether the walk-through also points at the lesson's code (the Code panel on the left: it is brought "
+                "into view and scrolled to each line pointed at). Only when the lesson has code (Active Code in the "
+                "context). Choose by what teaches best: \"with\" walks the view and the code together, tying each "
+                "line to what it does on screen (which line updates this value, why the run went here, how this "
+                "code produces that picture); \"only\" walks through the code alone, line by line (what this "
+                "function does, walk me through the code, explain this loop), stepping the run where a later state "
+                "shows a line at work; \"off\" (the default) when the code adds nothing (the idea, the picture, a "
+                "value on screen). Asked to show the code, or not to, follow that.")),
         },
         required=["question"],
     ),
@@ -729,6 +738,16 @@ def build_system_prompt(context, agent_memory=None):
                      "can also type on a scratchpad over the view and draw arrows, so a request to write, show a "
                      "calculation or draw over the view (\"on the scratchpad\", \"write ... next to ...\") goes to "
                      "`present_walkthrough` too, NOT `set_info_overlay`. Answer in text only what the view can't show.")
+        forced = runtime.get('presenterCode')
+        if runtime.get('activeCode') and forced in ('with', 'only', 'off'):
+            how = {"with": "always point at the code together with the view", "only": "always walk through the code alone",
+                   "off": "never point at the code"}[forced]
+            parts.append(f"- The user set walk-throughs to {how} (`present_walkthrough` `code` is \"{forced}\" whatever you "
+                         "pass): ask for it that way.")
+        elif runtime.get('activeCode'):
+            parts.append("- The walk-through can point at the code too (`present_walkthrough` `code`: \"with\" for the "
+                         "view and the code together, \"only\" for the code alone, \"off\" when the code adds "
+                         "nothing): choose what teaches this question best.")
     if runtime.get('currentCaption'):
         parts.append(f"- Caption displayed to user: \"{runtime['currentCaption']}\"")
     screen_values = runtime.get('screenValues')

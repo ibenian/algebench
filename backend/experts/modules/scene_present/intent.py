@@ -20,7 +20,7 @@ log = logging.getLogger(__name__)
 
 _DSPY_MARKER = re.compile(r"\[\[\s*##.*?##\s*\]\]")
 MAX_STEPS = 10
-MARKS = ("point", "circle", "underline", "check", "cross")
+MARKS = ("point", "circle", "underline", "check", "cross", "bracket")
 NOTE_SIDES = ("right", "left", "above", "below", "free")
 ARROW_KINDS = ("arrow", "line", "both")
 HEADS = ("end", "start", "both", "none")
@@ -60,6 +60,7 @@ def _clean(text) -> str:
 
 
 _INDEXED = re.compile(r"^(.+?)\[([\d\s:,]+)\]$")
+_CODE_REF = re.compile(r"^code:(\d+)(?:\s*[-–]\s*(\d+))?(?::(.+))?$")
 
 
 def _ref(value, refs: set[str]) -> str:
@@ -69,6 +70,17 @@ def _ref(value, refs: set[str]) -> str:
     ref = str(value or "").strip().strip("`")
     if ref in refs:
         return ref
+    code = _CODE_REF.match(ref)
+    if code:
+        # A run of the code's lines, both ends listed: `code:3-7` (the wrong way round is put right); or words in
+        # one listed line, `code:14:dist[v]`.
+        a, b = sorted((int(code.group(1)), int(code.group(2) or code.group(1))))
+        if f"code:{a}" not in refs or f"code:{b}" not in refs:
+            return ""
+        words = (code.group(3) or "").strip()[:MAX_LABEL]
+        if words:
+            return f"code:{a}:{words}" if a == b else ""
+        return f"code:{a}" if a == b else f"code:{a}-{b}"
     m = _INDEXED.match(ref)
     if not m or m.group(1) not in refs:
         return ""
@@ -126,6 +138,9 @@ def _target_ref(value, refs: set[str], written: set[str], drawn: dict[str, str] 
 def _part(value, target: str, drawn: dict[str, str] | None = None) -> str:
     """The words of a note (or a drawn shape's label) pointed at: kept only when they are in it."""
     part = " ".join(str(value or "").split()).strip("`")
+    if target.startswith("code:"):
+        # A line's words: the client finds them in the line, else marks the whole line.
+        return part[:MAX_LABEL]
     text = target[5:] if target.startswith("note:") else (drawn or {}).get(target[5:], "") if target.startswith("draw:") else ""
     return part if part and part in text else ""
 

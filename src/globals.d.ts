@@ -291,6 +291,8 @@ interface AlgeBenchChatRuntimeContext {
   screenValues?: string[];
   /** The code executing now (Code panel): file, lines, section, and the function holding them. */
   activeCode?: AlgeBenchActiveCode;
+  /** How walk-throughs use the code, when the reader fixed it in the Code panel's settings (else the agent decides). */
+  presenterCode?: 'with' | 'only' | 'off';
   cameraPosition?: { x: number; y: number; z: number };
   cameraTarget?: { x: number; y: number; z: number };
   cameraViews?: string[];

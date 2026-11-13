@@ -5725,6 +5725,7 @@ html[data-theme*="light"] .plan-panel { --plan-done: #2f8a55; }
 .code-view-option:has(input:disabled) { opacity: .45; cursor: default; }
 .code-view-option input { margin: 0; accent-color: var(--accent-color); }
 .code-view-menu .code-view-option:not(:first-child) span { font-family: ui-monospace, monospace; }
+.code-view-select { flex: 1; min-width: 0; padding: 3px 6px; border-radius: 6px; border: 1px solid var(--border-color); background: var(--panel-bg, transparent); color: var(--text-color); font: inherit; }
 .code-view-heading { margin: 6px 8px 2px; padding-top: 6px; border-top: 1px solid var(--border-color); font-size: 10px; letter-spacing: .06em; text-transform: uppercase; opacity: .6; }
 /* Structure modes: three small icons in the title bar while Show structure is on. */
 .code-structure-modes { display: flex; gap: 2px; flex: none; padding: 2px; border: 1px solid var(--border-color); border-radius: 7px; }
@@ -6748,6 +6749,8 @@ body.cp-focus-mode #kg-layer { z-index: 9550; }   /* a graph opened from the sta
 .ai-spotlight.on { opacity: 1; }
 .ai-spotlight-dim { fill: rgba(0, 0, 0, .55); }
 .ai-pointer-ring { position: fixed; z-index: 8999; pointer-events: none; overflow: visible; opacity: 0; }
+/* Marked, written or drawn on the code: hidden while the Code panel shows another file (presenter.ts watchCodeFile). */
+.ai-on-code.ai-code-away { visibility: hidden !important; }
 .ai-pointer-ring.on { opacity: 1; }
 /* A tick or cross sits over what it marks: see-through, so what's under it still reads. A dark contour round its
    lit core keeps it clear on any box (a glow alone is lost on a bright fill), and the glow goes round both. */

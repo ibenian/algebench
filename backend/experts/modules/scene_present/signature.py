@@ -95,8 +95,9 @@ class PresentStep(BaseModel):
                                                    'around it, for what matters most), "underline" (draw a line '
                                                    'under it, for a word or a few in a note or a label), "check" (a '
                                                    'tick beside it: right, it holds, it matches) or "cross" (a cross '
-                                                   'over it: wrong, ruled out, does not match); ignored without a '
-                                                   'target')
+                                                   'over it: wrong, ruled out, does not match) or "bracket" (a '
+                                                   'curve down the left of several lines of code, a `code:<a>-<b>` '
+                                                   'target: the loop, the if and its body); ignored without a target')
     spotlight: bool = Field(default=False, description="with a circle, underline, check or cross: dim the view round "
                                                        "what you mark, for this beat, when the view is busy (many "
                                                        "boxes, notes and links) and the eye would not find it at once; "
@@ -279,6 +280,23 @@ class ScenePresentSig(dspy.Signature):
     them, and what is in a group, go with them): a node taken out of a tree, a step that is done, a wrong guess. Say what goes as it goes; an id
     rubbed out may be drawn again later, anew.
 
+    The lesson's code may be part of the walk-through too: it shows in the code panel beside the view, and
+    `code_mode` says how to use it. Its lines are targets like anything else, listed as `code:<n>` (line n, with
+    its text; the line running now is marked "running now"); `code:<a>-<b>` is lines a to b together (a loop, an
+    if with its body), marked with a `bracket` down their left, and `part` the words of the line you mean (a variable, a condition, a call), to underline
+    or circle just them. The panel is brought into view and scrolled to each line for you. With `code_mode`
+    "with", walk through the view and the code together: tie each line to what it does on the view (point at the
+    line, then at the cell it updates; an arrow from the line to the value it sets; the condition underlined, then
+    the two values it compares). Within the code, the scratchpad and arrows work as on the view: words in a line are
+    `code:<n>:<words>` (copied exactly from the line: `code:14:dist[v]`), a place an arrow can start or end; draw an
+    arrow from where a value is set to where it is read (`arrow_from: "code:14:dist[v]"`, `arrow_to:
+    "code:13:dist[v]"`), from a call to the function it runs, from a loop's end back to its head; one between two
+    lines runs round through the margin. Write a short note beside a line (`write_near: "code:15"`): a value it
+    sets now, what a condition comes to. With "only", walk through the code itself, line by line or block by block, saying
+    what each does and why; move the run (`frame`) when a later state shows a line at work (`frames` tell which line
+    runs in each state, as `line=<n>`), and point at the view only when the code alone can't show it. With "off",
+    point at no code. Never read code out symbol by symbol: say what it does.
+
     A chart's bars and points are listed one by one (`chart[3]`: what it draws, its values); point at the bar or
     point you mean, not the whole chart.
 
@@ -314,6 +332,8 @@ class ScenePresentSig(dspy.Signature):
     targets: str = dspy.InputField(desc="what you can point at, one per line as `ref: description`")
     on_view: str = dspy.InputField(desc="what your earlier walk-throughs left on the view, still there: notes, arrows "
                                         "(`arrow: from -> to`), board lines and drawn shapes (`draw:<id>`), one per line")
+    code_mode: str = dspy.InputField(desc="how this walk-through uses the lesson's code (`code:<n>` targets): off, "
+                                          "with (the view and the code together) or only (the code alone)")
 
     keep: list[str] = dspy.OutputField(desc="decided first, from `on_view`: what earlier walk-throughs left that "
                                        "this one still needs, each copied exactly from `on_view` (a note's or a "

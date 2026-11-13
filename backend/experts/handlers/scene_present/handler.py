@@ -31,7 +31,15 @@ def render_inputs(req: ScenePresentRequest) -> dict:
         "frames": frames,
         "targets": "\n".join(f"{t.ref}: {t.about.strip()}" if t.about.strip() else t.ref for t in req.targets),
         "on_view": _on_view(req),
+        "code_mode": _CODE_MODES[req.code_mode] if any(t.ref.startswith("code:") for t in req.targets) else _CODE_MODES["off"],
     }
+
+
+_CODE_MODES = {
+    "off": "off: the code is not part of this walk-through; point at the view only",
+    "with": "with: walk through the view and the code together, tying each line to what it does on the view",
+    "only": "only: walk through the code alone, line by line",
+}
 
 
 def _on_view(req: ScenePresentRequest) -> str:

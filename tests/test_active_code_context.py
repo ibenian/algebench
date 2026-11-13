@@ -48,3 +48,12 @@ def test_missing_or_malformed_code_adds_nothing():
                 {"path": "a.py", "lines": [{"line": 1, "text": "x"}]}):
         assert active_code_section(bad) is None
     assert "Active Code" not in _prompt(None)
+
+
+
+def test_a_code_mode_the_user_fixed_is_told_to_the_agent():
+    code = {"path": "a.py", "lines": [{"line": 2, "text": "x = 1"}], "scope": {"from": 1, "to": 2, "source": "def f():\n    x = 1"}}
+    on = {"activeCode": code, "presenter": True}
+    assert "choose what teaches" in build_system_prompt({"runtime": on, "currentScene": {}})
+    fixed = build_system_prompt({"runtime": {**on, "presenterCode": "only"}, "currentScene": {}})
+    assert "always walk through the code alone" in fixed and "choose what teaches" not in fixed

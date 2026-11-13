@@ -11,7 +11,9 @@
  *   <id>[<i>]     cell i of an array, entry i of a dict, node i of a graph; <id>[i:j] a run of them, <id>[i,j,k]
  *                 a few; for a tensor, numpy style: <id>[r, c], <id>[r, :], <id>[:, c], <id>[r0:r1, c0:c1];
  *   row:<id>      an expression label's row in the variables panel;
- *   caption       the step caption;  slider  the execution slider.
+ *   caption       the step caption;  slider  the execution slider;
+ *   code:<n>      line n of the code executing now (code:<a>-<b> lines a to b), in the Code panel, which is brought
+ *                 into view and scrolled to it before the pointer goes there; `part` the words in it.
  */
 import { state } from '/state.js';
 import { invokeExpert } from '/expert-client.js';
@@ -26,11 +28,17 @@ import { labelAskMessage } from '/annotation-layout.js';
 import { LINKS, SHAPES, edgePoint, hullAround, layoutDrawing, shapeStroke, smoothPath, type DrawSpec, type Drawing, type Laid, type Point, type Rect } from '/drawing-layout.js';
 import type { Element as LessonElement, Scene } from '/types/lesson.js';
 import { markGeometry, ringRadii } from '/ink-marks.js';
+import { codeForPresenter, revealCodeLines, shownCodePath, presentCodeSetting } from '/code-panel.js';
+export { presentCodeSetting };
 import type { MarkShape } from '/ink-marks.js';
 
-interface Beat { say: string; target: string; part?: string; mark: 'point' | 'circle' | 'underline' | 'check' | 'cross'; frame: number; write?: string; write_near?: string; write_side?: NoteSide | 'free' | ''; erase?: boolean; arrow_to?: string; arrow_from?: string; arrow_kind?: 'arrow' | 'line' | 'both'; spotlight?: boolean;
+interface Beat { say: string; target: string; part?: string; mark: 'point' | 'circle' | 'underline' | 'check' | 'cross' | 'bracket'; frame: number; write?: string; write_near?: string; write_side?: NoteSide | 'free' | ''; erase?: boolean; arrow_to?: string; arrow_from?: string; arrow_kind?: 'arrow' | 'line' | 'both'; spotlight?: boolean;
     slider?: string; slider_to?: number | null; board?: string[]; erase_notes?: string[]; erase_draw?: string[]; together?: string[]; color?: string; draw?: Drawing | null }
 interface Target { ref: string; about: string }
+/** Whether a walk-through points at the code: not at all, with the view, or the code alone. */
+export type CodeMode = 'off' | 'with' | 'only';
+/** The most lines of a file listed for the presenter; a longer file lists those round the running line. */
+const MAX_CODE_LINES = 160;
 
 const PREF_KEY = 'algebench-presenter';
 const MAX_CELLS = 60;
@@ -216,6 +224,72 @@ function inkRect(el: HTMLElement): DOMRect {
     const x0 = Math.min(...shown.map(r => r.left)), y0 = Math.min(...shown.map(r => r.top)), x1 = Math.max(...shown.map(r => r.right)), y1 = Math.max(...shown.map(r => r.bottom));
     return new DOMRect(x0, y0, x1 - x0, y1 - y0);
 }
+/** The lines a `code:` ref names: `n`, or `a-b`, and on one line the words after a colon (`14:dist[v]`). */
+export function codeLines(spec: string): [number, number] | null {
+    const m = CODE_SPEC.exec(spec.trim());
+    if (!m) return null;
+    const a = Number(m[1]), b = m[2] ? Number(m[2]) : a;
+    return a >= 1 && b >= a && !(m[3] && b > a) ? [a, b] : null;
+}
+const CODE_SPEC = /^(\d+)(?:-(\d+))?(?::(.+))?$/;
+/** The words a `code:<n>:<words>` ref names in its line; '' for a whole line. */
+export const codeWords = (spec: string): string => CODE_SPEC.exec(spec.trim())?.[3]?.trim() ?? '';
+/** Whether a ref is code: a line, lines, or words in one (`whole` for lines only). */
+const isCode = (ref: string | undefined, whole = false) => !!ref?.startsWith('code:') && !!codeLines(ref.slice(5)) && (!whole || !codeWords(ref.slice(5)));
+/** The file the walk-through playing (or last played) points into: its `code:` refs are lines of it. */
+let codePath = '';
+/** A line (or lines) of the Code panel as shown: the text's own box, or the words `part` (or the ref's own) within a
+ *  single line. None while the panel shows another file, or is hidden: the line isn't on screen. */
+function codeRect(spec: string, part: string): DOMRect | null {
+    if (!codePath || shownCodePath() !== codePath) return null;
+    const lines = codeLines(spec);
+    part = codeWords(spec) || part;
+    const body = document.querySelector<HTMLElement>('#dock-tab-code .code-source');
+    if (!lines || !body?.offsetParent) return null;
+    const rs: DOMRect[] = [];
+    for (let n = lines[0];n <= lines[1];n++) {
+        const code = body.querySelector<HTMLElement>(`.code-line[data-line="${n}"] code`);
+        if (!code?.offsetHeight) continue;
+        const r = (lines[0] === lines[1] && part && textRect(code, part)) || inkRect(code);
+        if (r.width && r.height) rs.push(r);
+    }
+    if (!rs.length) return null;
+    // Within the panel's own scroll box: a line scrolled out of it is not on screen.
+    const box = body.getBoundingClientRect();
+    const x0 = Math.min(...rs.map(r => r.left)), y0 = Math.max(box.top, Math.min(...rs.map(r => r.top)));
+    const x1 = Math.max(...rs.map(r => r.right)), y1 = Math.min(box.bottom, Math.max(...rs.map(r => r.bottom)));
+    return y1 > y0 ? new DOMRect(x0, y0, x1 - x0, y1 - y0) : null;
+}
+/**
+ * The mark a beat draws: several lines of code circled or underlined are bracketed instead, a curve down their left
+ * from the first to the last (a ring round a block reads as a blob, a line under it as about its last line).
+ */
+function markFor(beat: Beat): Beat['mark'] {
+    const lines = beat.target.startsWith('code:') && !beat.together?.length ? codeLines(beat.target.slice(5)) : null;
+    return lines && lines[1] > lines[0] && (beat.mark === 'circle' || beat.mark === 'underline') ? 'bracket' : beat.mark;
+}
+/**
+ * Code lines as a bracket marks them: from their line numbers' digits on, so the curve is drawn in the margin left
+ * of the numbers, not over them.
+ */
+function gutterRect(ref: string): DOMRect | null {
+    const at = resolveTarget(ref), lines = codeLines(ref.slice(5));
+    const number = lines && document.querySelector(`#dock-tab-code .code-line[data-line="${lines[0]}"] .code-line-number`);
+    if (!at || !number?.firstChild) return at;
+    const range = document.createRange();range.selectNodeContents(number);
+    const digits = range.getBoundingClientRect(), left = Math.min(at.left, digits.left - 2);
+    return new DOMRect(left, at.top, at.right - left, at.height);
+}
+/** The code a beat points at, brought into view first: its target's lines, else the first code ref it uses. */
+async function revealCodeFor(beat: Beat) {
+    const refs = [beat.target, ...(beat.together ?? []), beat.arrow_from, beat.arrow_to, beat.write_near].filter((x): x is string => !!x?.startsWith('code:'));
+    const spans = refs.map(x => codeLines(x.slice(5))).filter((x): x is [number, number] => !!x);
+    if (!spans.length) return;
+    // All of them when they fit together (a line and the one it jumps to), else the first.
+    const from = Math.min(...spans.map(x => x[0])), to = Math.max(...spans.map(x => x[1]));
+    if (!codePath) return;
+    await (to - from <= 18 ? revealCodeLines(codePath, from, to) : revealCodeLines(codePath, spans[0]![0], spans[0]![1]));
+}
 export function resolveTarget(ref: string, part = ''): DOMRect | null {
     // Several marked as one (a beat's target with what it's `together` with, a line each): the box round all shown.
     if (ref.includes('\n')) {
@@ -225,6 +299,7 @@ export function resolveTarget(ref: string, part = ''): DOMRect | null {
         return new DOMRect(x0, y0, x1 - x0, y1 - y0);
     }
     if (ref.startsWith('note:')) return noteRect(ref.slice(5), part);
+    if (ref.startsWith('code:')) return codeRect(ref.slice(5), part);
     if (ref.startsWith('draw:')) return drawnRect(ref.slice(5), part);
     if (ref === 'caption') { const c = document.getElementById('step-caption');return c?.offsetParent ? c.getBoundingClientRect() : null; }
     if (ref === 'slider') { const i = sliderInput();return i ? i.getBoundingClientRect() : null; }
@@ -466,6 +541,7 @@ function fitSpotlight(rects: DOMRect[]) {
  * A check or a cross judges each thing on its own: one each, never one between two of them.
  */
 function markRects(ref: string, part: string, shape = ''): DOMRect[] {
+    if (shape === 'bracket' && isCode(ref)) { const r = gutterRect(ref);return r ? [r] : []; }
     if (!ref.includes('\n')) { const r = resolveTarget(ref, part);return r ? [r] : []; }
     const clusters = ref.split('\n').map(x => resolveTarget(x, '')).filter((x): x is DOMRect => !!x);
     if (shape === 'check' || shape === 'cross') return clusters;
@@ -572,7 +648,12 @@ async function holdPointer(ref: string, mark: Beat['mark'], r: number, done: () 
         if (now) {
             if (mark !== 'point') hoverOn = {x: now.left + now.width / 2, y: now.top + now.height / 2};
             // A note written this beat appears while the pointer waits for it: its mark is drawn once it's there.
-            if (!drawn) { drawRings(markRects(ref, part, mark), color, mark as MarkShape);await traceMark(r);drawn = true;since = 0;continue; }
+            if (!drawn) {
+                drawRings(markRects(ref, part, mark), color, mark as MarkShape);
+                // A mark on the code goes while the panel shows another file (see watchCodeFile).
+                if (ref.split('\n').some(x => isCode(x))) for (const el of [ring, ...moreRings, ...markLinks]) if (el) onCodeFile(el);
+                await traceMark(r);drawn = true;since = 0;continue;
+            }
             if (mark !== 'point' && ring?.classList.contains('on')) fitRings(markRects(ref, part, mark));
             since ||= performance.now();
             if (pointer?.classList.contains('on')) {
@@ -676,8 +757,9 @@ function besideAt(near: DOMRect, side: NoteSide, w: number, h: number, gap = 16)
 function placeNote(w: number, h: number, near: DOMRect | null, side: NoteSide | '' = ''): {x: number; y: number; side: NoteSide | ''} {
     const view = state.renderer?.domElement.getBoundingClientRect() ?? new DOMRect(0, 0, innerWidth, innerHeight);
     // Kept clear: the notes already written, what the note is about, and the panels drawn over the view (the
-    // variables box, the step caption, the player): a note on top of them would hide what it explains.
-    const panels = [...document.querySelectorAll<HTMLElement>('.annotation-badge, #step-caption, #state-player, .code-step-targets')]
+    // variables box, the step caption, the player): a note on top of them would hide what it explains. The Code
+    // panel beside the view is one too: a note about a line goes out beside it, level with the line, not over the code.
+    const panels = [...document.querySelectorAll<HTMLElement>('.annotation-badge, #step-caption, #state-player, .code-step-targets, #dock-tab-code .code-source')]
         .filter(el => el.offsetParent).map(el => el.getBoundingClientRect());
     const gap = 16, taken = [...notes.filter(n => n.classList.contains('ai-note') || n.classList.contains('ai-drawing')).map(n => n.getBoundingClientRect()),
         ...board.map(n => n.getBoundingClientRect()), ...panels, ...(near ? [near] : [])]
@@ -692,7 +774,17 @@ function placeNote(w: number, h: number, near: DOMRect | null, side: NoteSide | 
     const host = near ? panels.find(p => near.left >= p.left - 1 && near.right <= p.right + 1 && near.top >= p.top - 1 && near.bottom <= p.bottom + 1) : undefined;
     if (near && host) {
         const cy = near.top + near.height / 2 - h / 2;
-        const at: Record<NoteSide, [number, number]> = {right: [host.right + gap, cy], left: [host.left - gap - w, cy], above: [host.left, host.top - gap - h], below: [host.left, host.bottom + gap]};
+        // Beside a line of code: in the panel's free space right of it when the note fits there clear of the lines
+        // above and below; else out beside the panel.
+        const code = document.querySelector<HTMLElement>('#dock-tab-code .code-source');
+        if (code && (side === '' || side === 'right') && Math.abs(host.left - code.getBoundingClientRect().left) < 1) {
+            const x = near.right + gap, spot = new DOMRect(x, cy, w, h);
+            const lines = [...code.querySelectorAll<HTMLElement>('.code-line code')].map(c => inkRect(c)).filter(l => l.bottom > cy && l.top < cy + h);
+            if (x + w <= host.right - 6 && cy >= host.top && cy + h <= host.bottom && ![...lines, ...taken.filter(t => t !== host && t !== near)].some(t => overlaps(spot, t)))
+                return {x, y: cy, side: 'right'};
+        }
+        // Kept within the view: a panel beside it (the Code panel) ends a gutter short of where the view begins.
+        const at: Record<NoteSide, [number, number]> = {right: [Math.max(host.right, view.left) + gap, cy], left: [Math.min(host.left, view.right) - gap - w, cy], above: [host.left, host.top - gap - h], below: [host.left, host.bottom + gap]};
         for (const s of order) if (fits(...at[s])) return {x: at[s][0], y: at[s][1], side: s};
     }
     if (near) {
@@ -778,6 +870,7 @@ async function typeNote(text: string, near: string, r: number, onBoard = false, 
     // A general line about the whole view isn't beside anything: it goes in a free spot.
     if (side === 'free') near = '';
     const note = document.createElement('div');note.className = `ai-note ${inkClass(color)}`.trim();note.title = 'Drag to move';
+    if (isCode(near)) onCodeFile(note);
     makeMovable(note);
     const ink = document.createElement('span');ink.className = 'ai-note-ink';
     const caret = document.createElement('span');caret.className = 'ai-note-caret';
@@ -852,10 +945,12 @@ function edgeToward(r: DOMRect, x: number, y: number, pad: number): {x: number; 
  */
 // Arrows starting at a note: redrawn when the learner moves the note, wiped with it.
 const arrowsFrom = new WeakMap<Element, (() => void)[]>(), arrowEls = new WeakMap<Element, SVGSVGElement[]>();
-async function drawArrow(from: () => DOMRect | null, to: () => DOMRect | null, r: number, fromNote: Element | null = null, color = '', kind: 'arrow' | 'line' | 'both' = 'arrow', name = '') {
+async function drawArrow(from: () => DOMRect | null, to: () => DOMRect | null, r: number, fromNote: Element | null = null, color = '', kind: 'arrow' | 'line' | 'both' = 'arrow', name = '',
+    inCode: 'lines' | 'words' | '' = '', onCode = !!inCode) {
     // Its hand: which side it bows to, and its wobble, kept so a redraw is the same stroke, moved.
     const side = Math.random() < .5 ? -1 : 1, jitter = [Math.random() - .5, Math.random() - .5, Math.random() - .5, Math.random() - .5];
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');svg.classList.add('ai-arrow');
+    if (onCode) onCodeFile(svg);
     if (inkClass(color)) svg.classList.add(inkClass(color));
     // How much of the shaft is drawn so far (0..1), kept for a redraw while it is being drawn.
     let drawnSoFar = 0;
@@ -864,13 +959,22 @@ async function drawArrow(from: () => DOMRect | null, to: () => DOMRect | null, r
         const f = from(), t = to();
         if (!f || !t) return 0;
         const fc = {x: f.left + f.width / 2, y: f.top + f.height / 2}, tc = {x: t.left + t.width / 2, y: t.top + t.height / 2};
-        const a = edgeToward(f, tc.x, tc.y, kind === 'both' ? 7 : 4), b = edgeToward(t, fc.x, fc.y, kind === 'line' ? 4 : 7);
+        let a = edgeToward(f, tc.x, tc.y, kind === 'both' ? 7 : 4), b = edgeToward(t, fc.x, fc.y, kind === 'line' ? 4 : 7);
+        // Line to line in the code: out of the end of one, round through the margin on the right, into the end of
+        // the other, as a jump is drawn, never across the code between them.
+        if (inCode === 'lines' && Math.abs(fc.y - tc.y) > 4) { a = {x: f.right + (kind === 'both' ? 9 : 6), y: fc.y};b = {x: t.right + (kind === 'line' ? 6 : 9), y: tc.y}; }
         const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy);
         if (len < 12) { svg.innerHTML = '';return 0; }
         // A bow to one side, and a hand's wobble: two control points off the straight line.
-        const nx = -dy / len, ny = dx / len, bow = side * Math.min(60, len * .18), wob = (k: number) => jitter[k]! * Math.min(10, len * .04);
-        const c1 = {x: a.x + dx * .3 + nx * bow + wob(0), y: a.y + dy * .3 + ny * bow + wob(1)};
-        const c2 = {x: a.x + dx * .7 + nx * bow * .8 + wob(2), y: a.y + dy * .7 + ny * bow * .8 + wob(3)};
+        const nx = -dy / len, ny = dx / len, wob = (k: number) => jitter[k]! * Math.min(10, len * .04);
+        // Within the code it bows to the right, into the margin the lines leave, rather than over the code on the left.
+        const towardRight = inCode && nx ? Math.sign(nx) : side, bow = towardRight * Math.min(60, len * .18);
+        let c1 = {x: a.x + dx * .3 + nx * bow + wob(0), y: a.y + dy * .3 + ny * bow + wob(1)};
+        let c2 = {x: a.x + dx * .7 + nx * bow * .8 + wob(2), y: a.y + dy * .7 + ny * bow * .8 + wob(3)};
+        if (inCode === 'lines' && Math.abs(fc.y - tc.y) > 4) {
+            const out = Math.max(a.x, b.x) + Math.min(90, 28 + Math.abs(dy) * .3);
+            c1 = {x: out + wob(0), y: a.y + wob(1) * .3};c2 = {x: out + wob(2), y: b.y + wob(3) * .3};
+        }
         // A head follows the curve's direction into its tip: at the end, and for "both" at the start too.
         const headAt = (tip: Point, from: Point) => {
             const ex = tip.x - from.x, ey = tip.y - from.y, el = Math.hypot(ex, ey) || 1, ux = ex / el, uy = ey / el, head = 13;
@@ -1620,7 +1724,7 @@ function speak(text: string, into: HTMLElement, r: number): Promise<void> {
 // ── Playing a walk-through ──
 
 /** What the expert is told about the view: the lesson around it, what is on screen, and the run's states. */
-function describeView(question: string) {
+function describeView(question: string, codeMode: CodeMode = 'off') {
     const ctx = window.algebenchBuildChatContext?.();
     const scene = sceneNow() as (Scene & {markdown?: string; title?: string}) | undefined;
     const step = scene?.steps?.[state.currentStepIndex] as {title?: string; description?: string; descriptionExpr?: string} | undefined;
@@ -1633,9 +1737,31 @@ function describeView(question: string) {
     const frames: {n: number; text: string; state: string}[] = [];
     const s = playbackSlider(), m = /dataTable\(\s*'([^']+)'\s*,\s*frame\s*,\s*'([^']+)'\s*\)/.exec(step?.descriptionExpr ?? '');
     const rows = m ? ((scene as {data?: Record<string, unknown>} | undefined)?.data?.[m[1]!] as Record<string, unknown>[] | undefined) : undefined;
+    // A walk-through without code is about no file (its replay must not carry an earlier one's).
+    codePath = '';
+    const code = codeMode !== 'off' ? codeTargets() : [];
     if (s && Array.isArray(rows)) for (let n = s.min; n <= s.max && n < rows.length; n++)
-        frames.push({n, text: String(rows[n]?.[m![2]!] ?? '').slice(0, 400), state: frameState(rows[n], m![2]!)});
-    return {question, lesson, view, frames, frame: s && frames.length ? s.value : -1, targets: presentTargets(), on_view: onView()};
+        frames.push({n, text: String(rows[n]?.[m![2]!] ?? '').slice(0, 400), state: frameState(rows[n], m![2]!, code.length > 0)});
+    // The code alone: the view's own things stay out, but the run's slider and caption, which say where it is.
+    const viewTargets = presentTargets().filter(t => codeMode !== 'only' || !code.length || t.ref === 'slider' || t.ref === 'caption');
+    return {question, lesson, view, frames, frame: s && frames.length ? s.value : -1, targets: [...code, ...viewTargets].slice(0, 400), on_view: onView(),
+        code_mode: code.length ? codeMode : 'off'};
+}
+
+/** The code's lines, as targets: the file executing now (round the running line, when it is long). */
+function codeTargets(): Target[] {
+    const code = codeForPresenter();
+    if (!code) return [];
+    codePath = code.path;
+    const at = code.running[0] ?? 1, n = code.lines.length;
+    const from = n <= MAX_CODE_LINES ? 1 : Math.max(1, Math.min(n - MAX_CODE_LINES + 1, at - MAX_CODE_LINES / 2));
+    const to = Math.min(n, from + MAX_CODE_LINES - 1);
+    const out: Target[] = [];
+    for (let line = from;line <= to;line++) {
+        const text = code.lines[line - 1]!.trimEnd();
+        out.push({ref: `code:${line}`, about: `${code.path} line ${line}${code.running.includes(line) ? ' (running now)' : ''}: ${text.trim() ? text.slice(0, 200) : '(blank)'}`});
+    }
+    return out;
 }
 
 /** What earlier walk-throughs left on the view (it stays until the presenter wipes it): notes, board lines, shapes. */
@@ -1654,9 +1780,10 @@ function onView() {
  * as it has the values on screen for the one shown. The caption column and the view's own bookkeeping (tooltips,
  * line links, status) are left out.
  */
-function frameState(row: Record<string, unknown> | undefined, caption: string): string {
+function frameState(row: Record<string, unknown> | undefined, caption: string, withLine = false): string {
     if (!row) return '';
-    const skip = new Set([caption, 'line', 'status', 'running', 'message']);
+    // The line it runs, only when the walk-through may point at the code.
+    const skip = new Set([caption, ...(withLine ? [] : ['line']), 'status', 'running', 'message']);
     const parts: string[] = [];
     for (const [k, v] of Object.entries(row)) {
         if (skip.has(k) || /^(tip_|ln_)/.test(k) || v === '' || v === null || typeof v === 'object' && !Array.isArray(v)) continue;
@@ -1692,7 +1819,7 @@ function transcript(body: HTMLElement, beats: string[]): string {
  * Present `question` as a walk-through in a new chat bubble. ``onProgress`` hears the transcript after each beat, so
  * the chat's history holds what was said even while it plays (a follow-up asked mid-walk-through sees it).
  */
-export async function presentQuestion(question: string, {joinHistory = true, narrating = false, onProgress}: {joinHistory?: boolean; narrating?: boolean; onProgress?: (said: string) => void} = {}): Promise<string | null> {
+export async function presentQuestion(question: string, {joinHistory = true, narrating = false, onProgress, code = 'off'}: {joinHistory?: boolean; narrating?: boolean; onProgress?: (said: string) => void; code?: CodeMode} = {}): Promise<string | null> {
     // Narrating playback: the run moves on by itself, so the walk-through stays at the state on screen (no slider
     // moves, no pause) and starts on a clean board; the run moving on ends it.
     if (narrating) { eraseNotes(true); }
@@ -1707,8 +1834,10 @@ export async function presentQuestion(question: string, {joinHistory = true, nar
     let steps: Beat[] | null = null;
     let heard: string[] = [];
     try {
-        const out = await invokeExpert('scene_present', describeView(question)) as {result?: {steps: Beat[]}; reason?: string};
+        const out = await invokeExpert('scene_present', describeView(question, presentCodeSetting() === 'auto' ? code : presentCodeSetting() as CodeMode)) as {result?: {steps: Beat[]}; reason?: string};
         alive(r);
+        // The file its code refs point into, kept for a replay (a later walk-through may be about another).
+        (start as Start).code = codePath;
         if (!out.result) { body.textContent = out.reason ?? 'No walk-through came back.';return ''; }
         body.replaceChildren();
         steps = narrating ? out.result.steps.map(b => ({...b, frame: -1, slider: ''})) : out.result.steps;
@@ -1758,6 +1887,9 @@ async function playBeats(steps: Beat[], body: HTMLElement, r: number, onBeat?: (
         if (beat.slider?.startsWith('slider:') && typeof beat.slider_to === 'number') await dragParamTo(beat.slider.slice(7), beat.slider_to, r);
         spotlightBeat = !!beat.spotlight && !!beat.target && beat.mark !== 'point';
         drawRing(null);
+        // Code it points at: the panel shown and scrolled to it first, so the pointer goes where it now is.
+        await revealCodeFor(beat);
+        alive(r);
         if (beat.erase) eraseNotes();
         // Tidying the board before going on: notes named by their text are wiped, or slide to the top-left stack.
         for (const t of beat.erase_notes ?? []) {
@@ -1798,7 +1930,10 @@ async function playBeats(steps: Beat[], body: HTMLElement, r: number, onBeat?: (
             const fromNow = () => beat.arrow_from ? resolveTarget(beat.arrow_from) : note ? note.getBoundingClientRect() : beat.target ? resolveTarget(beat.target) : null;
             // Named by what it joins, as a note is by its text: `on_view` lists it, and it can be kept or wiped by that name.
             const name = `arrow: ${beat.arrow_from || (note ? noteKey(beat.write ?? '') : beat.target)} -> ${beat.arrow_to}`;
-            if (from && to) await drawArrow(fromNow, () => resolveTarget(beat.arrow_to!), r, beat.arrow_from ? null : note, beat.color, beat.arrow_kind, name);
+            // Within the code: line to line through the margin, else (words in a line) bowed toward the right.
+            const fromRef2 = beat.arrow_from || (note ? '' : beat.target), inCode = isCode(fromRef2) && isCode(beat.arrow_to) ? (isCode(fromRef2, true) && isCode(beat.arrow_to, true) ? 'lines' : 'words') : '';
+            if (from && to) await drawArrow(fromNow, () => resolveTarget(beat.arrow_to!), r, beat.arrow_from ? null : note, beat.color, beat.arrow_kind, name, inCode,
+                isCode(fromRef2) || isCode(beat.arrow_to) || (!!note && isCode(beat.write_near || beat.target)));
         };
         const both = Promise.all([words, writing]).then(() => undefined);
         // A stop can end the beat before both settle (the mark's wait throws first): their Stopped is expected then.
@@ -1809,7 +1944,7 @@ async function playBeats(steps: Beat[], body: HTMLElement, r: number, onBeat?: (
             for (let t0 = performance.now(); sketch?.glide && performance.now() - t0 < GLIDE_MS + 100;) await new Promise(res => requestAnimationFrame(res));
         }
         const marked = beat.together?.length ? [beat.target, ...beat.together].join('\n') : beat.target;
-        if (beat.target) await holdOn(marked, beat.mark, r, both, beat.color, beat.together?.length ? '' : beat.part);
+        if (beat.target) await holdOn(marked, markFor(beat), r, both, beat.color, beat.together?.length ? '' : beat.part);
         else await both;
         alive(r);
         const wrote = [beat.write, ...(beat.board ?? [])].filter(Boolean);
@@ -1823,7 +1958,7 @@ async function playBeats(steps: Beat[], body: HTMLElement, r: number, onBeat?: (
     return said;
 }
 
-type Start = {scene: number; step: number; frame: number};
+type Start = {scene: number; step: number; frame: number; code?: string};
 /**
  * A replay button under a walk-through, for a learner who missed it: the same beats again, from the state they
  * started at, without asking again. From another scene or step, it goes back to the one it was about first. The
@@ -1850,6 +1985,7 @@ function addReplay(body: HTMLElement, steps: Beat[], start: Start) {
         body.replaceChildren();
         let whole = false;
         try {
+            codePath = start.code ?? '';
             if (start.frame >= 0 && playbackSlider()?.value !== start.frame) await dragSliderTo(start.frame, r);
             await playBeats(steps, body, r);
             whole = true;
@@ -1875,6 +2011,20 @@ export function stopPresenting(voiceTaken = false) {
     // Another voice taking over silences this one itself; stopping speech here would stop that voice's stream too.
     if (!voiceTaken && window.algebenchTTSActive?.()) window.algebenchStopTTS?.();
 }
+
+/**
+ * What is marked, written or drawn on the code belongs to the walk-through's file: while the Code panel shows another
+ * file (or another tab, or is closed) it is hidden, and it comes back with the file.
+ */
+function watchCodeFile() {
+    window.setInterval(() => {
+        const shown = shownCodePath();
+        // Each against its own file: what an earlier walk-through left on another file keeps to that one.
+        for (const el of document.querySelectorAll<HTMLElement | SVGElement>('.ai-on-code')) el.classList.toggle('ai-code-away', el.dataset.codePath !== shown);
+    }, 200);
+}
+/** Mark `el` as drawn on the walk-through's file: shown only while the Code panel shows that file. */
+function onCodeFile(el: HTMLElement | SVGElement) { el.classList.add('ai-on-code');el.dataset.codePath = codePath; }
 
 // ── The switch ──
 
@@ -1904,5 +2054,6 @@ export function setupPresenter(): void {
         if (playing) { e.preventDefault();stopPresenting(); } else if (notes.length || board.length) eraseNotes(true);
     });
     window.addEventListener('algebench:navchange', () => { stopPresenting();eraseNotes(true); });
+    watchCodeFile();
     window.addEventListener('algebench:voice', e => { if ((e as CustomEvent<{owner: string}>).detail.owner !== 'presenter') stopPresenting(true); });
 }

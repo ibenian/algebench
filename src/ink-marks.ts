@@ -2,17 +2,23 @@
  * The shapes of a hand's marks, shared by what draws them: the presenter over the 3D view (presenter.ts) and the agent
  * on the code (code-canvas-core.ts). Geometry only; each keeps its own layer and knows nothing of the other's.
  */
-export type MarkShape = 'circle' | 'underline' | 'check' | 'cross';
+export type MarkShape = 'circle' | 'underline' | 'check' | 'cross' | 'bracket';
 export type RectLike = Pick<DOMRect, 'left' | 'top' | 'width' | 'height' | 'bottom'>;
 
 /**
  * Where a mark goes and its strokes, in the mark's own box: a circle round `rect` (a hand's loop, a little past where
- * it began), a line under it, a tick or a cross over it (beside it, a tick on a row of cells reads as the next cell's).
+ * it began), a line under it, a tick or a cross over it (beside it, a tick on a row of cells reads as the next cell's),
+ * or a bracket: a curve down its left side, top to bottom, as a hand brackets several lines of code in the margin.
  */
 export function markGeometry(rect: RectLike, shape: MarkShape): {left: number; top: number; w: number; h: number; strokes: string[]} {
     if (shape === 'underline') {
         const w = rect.width + 8;
         return {left: rect.left - 4, top: rect.bottom, w: w + 4, h: 12, strokes: [`M2 5 Q ${w / 2 + 2} 8 ${w + 2} 4`]};
+    }
+    if (shape === 'bracket') {
+        const w = 11, h = rect.height + 8;
+        return {left: rect.left - w - 3, top: rect.top - 4, w: w + 2, h,
+            strokes: [`M${w} 2 C 1 ${Math.min(h * .2, 14)} 1 ${Math.min(h * .2, 14)} 1 ${h / 2} C 1 ${h - Math.min(h * .2, 14)} 1 ${h - Math.min(h * .2, 14)} ${w} ${h - 2}`]};
     }
     if (shape === 'check') {
         const s = Math.max(22, Math.min(44, rect.height * 1.3));

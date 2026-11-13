@@ -352,3 +352,40 @@ def test_a_presentation_that_loses_drawn_elements_is_asked_again(monkeypatch):
     out = intent.present(set(), 0, question="draw it")
     assert len(asked) == 2 and "blob r" in asked[1]
     assert [e.type for e in out.steps[0].draw.elements] == ["ellipse"]
+
+
+_CODE = [{"ref": "code:1", "about": "dfs.py line 1: def dfs(g, s):"}, {"ref": "code:2", "about": "dfs.py line 2:     seen = {s}"},
+         {"ref": "code:3", "about": "dfs.py line 3 (running now):     for v in g[s]:"}]
+
+
+def test_the_code_mode_is_told_only_when_there_is_code_to_point_at():
+    assert h.render_inputs(_req())["code_mode"].startswith("off")
+    assert h.render_inputs(_req(code_mode="with"))["code_mode"].startswith("off"), "no code targets: no code"
+    assert h.render_inputs(_req(code_mode="with", targets=_CODE))["code_mode"].startswith("with")
+    assert h.render_inputs(_req(code_mode="only", targets=_CODE))["code_mode"].startswith("only")
+
+
+def test_a_beat_points_at_listed_code_lines_a_run_of_them_and_words_in_one(monkeypatch):
+    raw = [PresentStep(say="The loop.", target="code:3", part="g[s]", mark="underline"),
+           PresentStep(say="Its setup.", target="code:1-2"),
+           PresentStep(say="Backwards.", target="code:2-1"),
+           PresentStep(say="Past the end.", target="code:2-9"),
+           PresentStep(say="Unlisted.", target="code:7")]
+    monkeypatch.setattr(intent, "_presenter", lambda: (lambda **_: SimpleNamespace(steps=raw)))
+    out = h.scene_present(_req(code_mode="with", targets=_CODE))["result"]["steps"]
+    assert [(s["target"], s["part"]) for s in out] == [("code:3", "g[s]"), ("code:1-2", ""), ("code:1-2", ""), ("", ""), ("", "")]
+
+
+def test_words_in_a_code_line_are_a_place_an_arrow_or_a_note_can_name(monkeypatch):
+    raw = [PresentStep(say="Set here, read there.", target="code:3", arrow_from="code:2:seen", arrow_to="code:3:g[s]",
+                       write="seen = {0}", write_near="code:2"),
+           PresentStep(say="Words over two lines name nothing.", target="code:1-2:seen")]
+    monkeypatch.setattr(intent, "_presenter", lambda: (lambda **_: SimpleNamespace(steps=raw)))
+    out = h.scene_present(_req(code_mode="with", targets=_CODE))["result"]["steps"]
+    assert (out[0]["arrow_from"], out[0]["arrow_to"], out[0]["write_near"]) == ("code:2:seen", "code:3:g[s]", "code:2")
+    assert out[1]["target"] == ""
+
+
+def test_a_bracket_is_a_mark():
+    raw = [PresentStep(say="This block.", target="code:1-3", mark="bracket")]
+    assert intent.clean_steps(raw, {t["ref"] for t in _CODE}, 0)[0].mark == "bracket"

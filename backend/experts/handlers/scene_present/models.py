@@ -6,6 +6,8 @@ stored.
 """
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -62,3 +64,6 @@ class ScenePresentRequest(BaseModel):
     frame: int = Field(default=-1, ge=-1)
     targets: list[Target] = Field(default_factory=list, max_length=400)
     on_view: OnView = Field(default_factory=OnView)
+    #: Whether the walk-through points at the lesson's code (the `code:<n>` targets): not at all, together with the
+    #: view, or the code alone.
+    code_mode: Literal["off", "with", "only"] = "off"

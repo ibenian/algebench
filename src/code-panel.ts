@@ -68,6 +68,26 @@ export interface CodeBlock { name: string; from: number; to: number }
 export interface CodeView { file: CodeFile; from: number; to: number; running: boolean; blocks(): CodeBlock[]; jumpTo(block: CodeBlock): void; tone(sectionId: string): string | undefined; shown(): Set<number>; hidden(): boolean; setHidden(on: boolean): void }
 let view: CodeView | null = null;
 export const codeView = (): CodeView | null => view;
+const PRESENT_CODE: [PresentCodeSetting, string][] = [['auto', 'Auto (the AI decides)'], ['with', 'Code + view'], ['only', 'Only code'], ['off', 'Off (no code pointing)']];
+
+/** What the presenter (presenter.ts) may point at in the code: the file executing now, its lines, and which run. */
+export interface PresenterCode { path: string; lines: string[]; running: number[] }
+let presenterCode: () => PresenterCode | null = () => null;
+let revealLines: (path: string, from: number, to: number) => Promise<boolean> = async () => false;
+let shownPath: () => string = () => '';
+/** How walk-throughs use the code, as the reader set it (⚙ → Code in walk-throughs): the agent decides ('auto'), or always one way. */
+export type PresentCodeSetting = 'auto' | 'with' | 'only' | 'off';
+let presentCode: () => PresentCodeSetting = () => 'auto';
+export const presentCodeSetting = (): PresentCodeSetting => presentCode();
+export const codeForPresenter = (): PresenterCode | null => presenterCode();
+/** The file the Code panel shows now, when it is on screen (the dock open on its tab); '' when it isn't. */
+export const shownCodePath = (): string => shownPath();
+/**
+ * Bring lines `from`..`to` of the presenter's file into view before it points at them: the dock opened on the Code
+ * tab, the file open, a hidden section holding them shown, and the lines scrolled into the middle when not all in
+ * view. Resolves once they have settled there; false when there is no code to show.
+ */
+export const revealCodeLines = (path: string, from: number, to: number): Promise<boolean> => revealLines(path, from, to);
 
 export function setupCodePanel(): void {
     const host=document.getElementById('dock-tab-code');
@@ -114,6 +134,7 @@ export function setupCodePanel(): void {
     // What the calls just made returned, by call key (codeRef.returnsExpr); empty when the run records none.
     let returns=new Map<string,unknown>();
     const settings=loadSettings();
+    presentCode=()=>settings.presentCode;
     const compiled=new Map<string,CompiledExpr|null>();
     const targets=document.createElement('div');targets.className='code-step-targets';targets.hidden=true;
     // ✦ in the header, beside ⋯: explains the selection, or with none, the active code (the function running now).
@@ -772,7 +793,7 @@ export function setupCodePanel(): void {
     }
     /** View settings ("⚙", top right): inline values on or off, and which variables show them. Kept per browser. */
     // legacyWatches: watches saved here before they moved to IndexedDB, read once to move them, never written back.
-    type ViewSettings={inline:boolean;onHover:boolean;hidden:string[];structureMode:StructureMode;structureRunning:boolean;blurInactive:boolean;annotations:boolean;
+    type ViewSettings={inline:boolean;onHover:boolean;hidden:string[];structureMode:StructureMode;structureRunning:boolean;blurInactive:boolean;annotations:boolean;presentCode:PresentCodeSetting;
         legacyWatches:Omit<Watch,'lesson'>[]};
     function loadSettings():ViewSettings {
         try{
@@ -780,9 +801,10 @@ export function setupCodePanel(): void {
             return {inline:saved?.inline??true,onHover:saved?.onHover??true,hidden:Array.isArray(saved?.hidden)?saved.hidden.filter(h=>typeof h==='string'):[],
                 structureMode:STRUCTURE_MODES.includes(saved?.structureMode as StructureMode)?saved!.structureMode!:'plain',
                 structureRunning:saved?.structureRunning??true,blurInactive:saved?.blurInactive??false,annotations:saved?.annotations??true,
+                presentCode:PRESENT_CODE.some(([m])=>m===saved?.presentCode)?saved!.presentCode!:'auto',
                 legacyWatches:Array.isArray((saved as {watches?:unknown}|null)?.watches)?((saved as {watches:Omit<Watch,'lesson'>[]}).watches)
                     .filter(w=>w&&typeof w.expr==='string'&&typeof w.file==='string'&&Number.isInteger(w.line)):[]};
-        }catch{return {inline:true,onHover:true,hidden:[],structureMode:'plain',structureRunning:true,blurInactive:false,annotations:true,legacyWatches:[]};}
+        }catch{return {inline:true,onHover:true,hidden:[],structureMode:'plain',structureRunning:true,blurInactive:false,annotations:true,presentCode:'auto',legacyWatches:[]};}
     }
     function saveSettings() {
         // Watches live in IndexedDB: the view settings stay small.
@@ -813,6 +835,14 @@ export function setupCodePanel(): void {
                 check('Structure the running function only',settings.structureRunning,on=>{settings.structureRunning=on;},!selected||!codeSections(selected).length),
                 check('Blur code outside the running function',settings.blurInactive,on=>{settings.blurInactive=on;paintBlur();}),
                 check('Explanations on hover',settings.annotations,on=>{settings.annotations=on;},!selected?.annotations?.length));
+            // How the AI presenter's walk-throughs point at the code: its choice per question, or always one way.
+            const presentHead=document.createElement('div');presentHead.className='code-view-heading';presentHead.textContent='Code presentation mode';
+            const pick=document.createElement('select');pick.className='code-view-select';pick.setAttribute('aria-label','Code presentation mode');
+            pick.title='How the AI presenter\'s walk-throughs point at the code';
+            for(const [mode,text] of PRESENT_CODE){const o=document.createElement('option');o.value=mode;o.textContent=text;o.selected=settings.presentCode===mode;pick.append(o);}
+            pick.addEventListener('change',()=>{settings.presentCode=pick.value as PresentCodeSetting;saveSettings();});
+            const pickRow=document.createElement('label');pickRow.className='code-view-option';pickRow.append(pick);
+            menu.append(presentHead,pickRow);
             const vars=availableVariables();
             const heading=document.createElement('div');heading.className='code-view-heading';
             heading.textContent=vars.length?'Variables':'No variables shown at this step';
@@ -1354,13 +1384,50 @@ export function setupCodePanel(): void {
     // The tutor's view of the code: the file and lines executing now, their section, and the function holding them.
     // Worked out afresh from the scene's codeRef (or the open file's activeLineExpr), so it is right whether or not
     // the Code tab is showing.
-    window.algebenchGetActiveCode=()=>{
+    /** The file executing now and its executing lines, from the scene's codeRef, else the open file's activeLineExpr. */
+    function executing():{file:CodeFile;lines:Set<number>}|null {
         const scene=state.lessonSpec?.scenes?.[state.currentSceneIndex] as Scene|undefined;
         const ref=scene?.steps?.[state.currentStepIndex]?.codeRef??scene?.codeRef;
         let file:CodeFile|undefined,lines=new Set<number>();
         if(ref){const target=resolveCodeRef(files,ref,evaluate);if(target){file=target.file;lines=new Set([target.line]);}}
         else if(active&&selected){file=selected;try{lines=activeCodeLines(evalExpr(active,0));}catch{/* nothing executing */}}
-        if(!file||!lines.size)return null;
+        return file&&lines.size?{file,lines}:null;
+    }
+    presenterCode=()=>{
+        const now=executing();
+        return now?{path:now.file.path,lines:now.file.source.split('\n'),running:[...now.lines].sort((a,b)=>a-b)}:null;
+    };
+    shownPath=()=>selected&&body.offsetParent&&document.getElementById('scene-dock-panel')?.classList.contains('open')?selected.path:'';
+    // The walk-through's file (the one executing when it was asked for: the run may move on, to a line of another
+    // file, while it plays), opened again if the reader went to another.
+    revealLines=async(path,from,to)=>{
+        const file=files.find(f=>f.path===path);
+        const dock=document.getElementById('scene-dock'),panel=document.getElementById('scene-dock-panel');
+        if(!file||!dock?.classList.contains('visible')||!panel)return false;
+        const settle=(ms:number)=>new Promise<void>(res=>window.setTimeout(res,ms));
+        let waited=false;
+        if(!panel.classList.contains('open')){document.getElementById('scene-dock-toggle')?.click();waited=true;}
+        const tab=document.querySelector<HTMLButtonElement>('.dock-tab[data-dock-tab="code"]');
+        if(tab&&!tab.classList.contains('active')){tab.click();waited=true;}
+        if(selected!==file){open(file);refreshBinding(true);waited=true;}
+        // A section the lines are in, hidden behind its title, is shown (and stays shown, as if the reader opened it).
+        for(const section of codeSections(file))if(section.from<=to&&section.to>=from&&!isOpen(section)){revealed.add(revealKey(section));paintReveal(section);waited=true;}
+        if(waited)await settle(320);
+        const rows=[from,to].map(line=>body.querySelector<HTMLElement>(`.code-line[data-line="${line}"]`));
+        if(!rows[0]||!rows[1]||!rows[0].offsetHeight)return false;
+        const top=rows[0].getBoundingClientRect().top,bottom=rows[1].getBoundingClientRect().bottom,box=body.getBoundingClientRect();
+        if(top<box.top+8||bottom>box.bottom-8){
+            // Not all in view: to the middle, or its first line near the top when it is taller than the panel.
+            const span=bottom-top;
+            body.scrollTo({top:body.scrollTop+top-box.top-Math.max(24,(box.height-span)/2),behavior:'smooth'});
+            await settle(450);
+        }
+        return true;
+    };
+    window.algebenchGetActiveCode=()=>{
+        const now=executing();
+        if(!now)return null;
+        const {file,lines}=now;
         const source=file.source.split('\n'),at=[...lines].sort((a,b)=>a-b);
         const section=sectionAt(codeSections(file),at[0]!);
         const scope=inlineScope(file.source,lines)??(section?{from:section.from,to:section.to}:{from:Math.max(1,at[0]!-8),to:Math.min(source.length,at[0]!+8)});

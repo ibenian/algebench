@@ -20,7 +20,8 @@ import { playbackPosition } from '/step-player.js';
 import { speechText, extractInlineToolCalls } from '/speech-text.js';
 import { visibleAnnotationTexts } from '/labels.js';
 import { compileExpr, evalExpr } from '/expr.js';
-import { presenterOn, presentQuestion, stopPresenting } from '/presenter.js';
+import { presenterOn, presentQuestion, stopPresenting, presentCodeSetting } from '/presenter.js';
+import type { CodeMode } from '/presenter.js';
 import { invokeExpert, ExpertError } from '/expert-client.js';
 import { setLanguage } from '/language.js';
 import { applyBuildOps, ensureLessonFormat, PlacementError } from '/lesson-placement.js';
@@ -470,6 +471,9 @@ function buildChatContext(): AlgeBenchChatContext {
         try {
             const code = window.algebenchGetActiveCode();
             if (code) runtime.activeCode = code;
+            // The reader fixed how walk-throughs use the code (Code ⚙): the agent's own choice gives way to it.
+            const fixed = presentCodeSetting();
+            if (code && fixed !== 'auto') runtime.presenterCode = fixed;
         } catch (e) {
             console.warn('[chat] failed to read the active code:', e);
         }
@@ -1244,10 +1248,11 @@ async function _sendTurn(text: string, { silent, noTools, display, typed }: { si
                     // after this reply. What it says is the agent's reply in the history, filled in beat by beat as
                     // it plays, so a question asked during or after it reads it in place.
                     const question = String(tc.args?.question || text);
+                    const codeMode = (v: unknown): CodeMode => v === 'with' || v === 'only' ? v : 'off';
                     presentAfter = () => {
                         const turn: ChatHistoryEntry = { role: 'assistant', text: '' };
                         chatHistory.push(turn);
-                        return presentQuestion(question, { joinHistory: false, onProgress: said => { turn.text = said; } }).then(said => {
+                        return presentQuestion(question, { joinHistory: false, code: codeMode(tc.args?.code), onProgress: said => { turn.text = said; } }).then(said => {
                             if (said) { turn.text = said;return; }
                             // No walk-through after all: the agent's own words, held back for it, are the answer.
                             // (Stopped before a word, said === null: the turn has moved past it, nothing to show.)
