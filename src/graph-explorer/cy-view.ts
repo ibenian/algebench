@@ -15,6 +15,10 @@
 // for a re-layout.
 // ============================================================
 
+import type { Move } from '/graph-explorer/walk.js';
+
+/** What walk mode shows: where the walker stands, its moves (in number order), the aimed one, visited concepts and trail links. */
+export interface WalkView { here: string; moves: Move[]; aim: string | null; visited: ReadonlySet<string>; trail: ReadonlySet<string> }
 import { dimDepth, graphViewSettings, hopDistances, hoverOpacity } from '/graph-explorer/hover-dim.js';
 import type { Core, ElementDefinition, NodeSingular, StylesheetJson } from 'cytoscape';
 import type { GraphViewModel, ViewPatch } from '/graph-explorer/view-model.js';
@@ -148,6 +152,14 @@ export function buildStylesheet(c: Record<string, string>): StylesheetJson {
         { selector: 'edge.runtime', style: { 'line-color': c.accent!, 'target-arrow-color': c.accent! } },
         { selector: 'edge.incident', style: { 'line-color': c.text!, 'target-arrow-color': c.text!, 'width': 2.2, 'color': c.text! } },
         { selector: 'edge.selected', style: { 'line-color': c.accent!, 'target-arrow-color': c.accent!, 'width': 3, 'color': c.accent! } },
+        // Walk mode (walk.ts): where the walker stands, the moves (numbered), the one aimed at, and the trail.
+        { selector: 'node.walk-visited', style: { 'border-color': c.accent!, 'border-width': 2 } },
+        { selector: 'node.walk-move', style: { 'label': 'data(walkLabel)', 'color': c.text!, 'font-weight': 'bold' } as never },
+        { selector: 'node.walk-aim', style: { 'overlay-color': c.accent!, 'overlay-opacity': 0.35, 'overlay-padding': 10, 'color': c.accent! } },
+        { selector: 'node.walk-here', style: { 'border-color': c.accent!, 'border-width': 5, 'width': 30, 'height': 30, 'z-index': 20,
+            'underlay-color': c.accent!, 'underlay-opacity': 0.35, 'underlay-padding': 12 } as never },
+        { selector: 'edge.walk-trail', style: { 'line-color': c.accent!, 'target-arrow-color': c.accent!, 'width': 3.5, 'line-style': 'solid' } },
+        { selector: 'edge.walk-way', style: { 'line-color': c.accent!, 'target-arrow-color': c.accent!, 'width': 3, 'line-style': 'dashed', 'color': c.accent! } },
     ] as StylesheetJson;
 }
 
@@ -166,6 +178,8 @@ export class CytoscapeGraphView<N, E> {
     private hoverResetTimer: ReturnType<typeof setTimeout> | null = null;
     /** Hover highlight (hover-dim.ts): the concept the rest is faded around, and the deferred un-fade. */
     private dimAround: string | null = null;
+    /** Walk mode, as the explorer last drew it (null: not walking). */
+    private walk: WalkView | null = null;
     private dimTimer: ReturnType<typeof setTimeout> | null = null;
     /** HTML layer over the canvas holding each node's +/− (show/hide neighbours) button. */
     private toggleLayer: HTMLElement | null = null;
@@ -744,13 +758,65 @@ export class CytoscapeGraphView<N, E> {
     }
 
     /** Re-fade after the graph changed under the pointer (an expand by double-click, new data). */
-    private refreshDim(): void { if (this.dimAround !== null) this.applyDim(); }
+    private refreshDim(): void {
+        if (this.walk) this.drawWalk();
+        if (this.dimAround !== null || this.walk) this.applyDim();
+    }
+
+    /** The neighbours of `id` on screen, as walk moves: where each sits (on screen) and the link to it. */
+    walkMoves(id: string): { at: { x: number; y: number }; moves: Move[] } | null {
+        const cy = this.cy;
+        const n = cy?.getElementById(id);
+        if (!cy || !n || n.empty()) return null;
+        const at = (n as NodeSingular).renderedPosition();
+        const moves = new Map<string, Move>();
+        n.connectedEdges().forEach((e) => {
+            const other = e.source().id() === id ? e.target() : e.source();
+            if (other.id() === id || moves.has(other.id())) return;
+            const p = other.renderedPosition();
+            moves.set(other.id(), { id: other.id(), edge: e.id(), x: p.x, y: p.y });
+        });
+        return { at: { x: at.x, y: at.y }, moves: [...moves.values()] };
+    }
+
+    /** Draw walk mode (null: end it). */
+    setWalk(walk: WalkView | null): void {
+        this.walk = walk;
+        this.drawWalk();
+        this.applyDim();
+    }
+
+    private drawWalk(): void {
+        const cy = this.cy;
+        if (!cy) return;
+        const w = this.walk;
+        cy.batch(() => {
+            cy.elements('.walk-here, .walk-move, .walk-aim, .walk-visited, .walk-trail, .walk-way')
+                .removeClass('walk-here walk-move walk-aim walk-visited walk-trail walk-way');
+            if (!w) return;
+            for (const v of w.visited) cy.getElementById(v).addClass('walk-visited');
+            for (const e of w.trail) cy.getElementById(e).addClass('walk-trail');
+            w.moves.forEach((m, i) => {
+                const n = cy.getElementById(m.id);
+                if (n.empty()) return;
+                const name = String(n.data('display') ?? m.id);
+                n.data('walkLabel', i < 9 ? `${i + 1} · ${name}` : name);
+                n.addClass('walk-move');
+                if (m.id === w.aim) { n.addClass('walk-aim'); cy.getElementById(m.edge).addClass('walk-way'); }
+            });
+            cy.getElementById(w.here).addClass('walk-here');
+        });
+    }
+
+    /** Pan so `id` is centred, animated unless reduced motion is on (the walker's camera). */
+    follow(id: string): void { this.centerOn(id); }
 
     private applyDim(): void {
         const cy = this.cy;
         if (!cy) return;
         const mode = graphViewSettings().hoverDim;
-        const around = this.dimAround !== null && mode !== 'off' ? cy.getElementById(this.dimAround) : null;
+        const anchor = this.dimAround ?? this.walk?.here ?? null;      // walking: faded around the walker
+        const around = anchor !== null && mode !== 'off' ? cy.getElementById(anchor) : null;
         if (!around || around.empty()) {
             cy.batch(() => cy.elements().removeStyle('opacity'));
             for (const btn of this.toggles.values()) btn.style.opacity = '';

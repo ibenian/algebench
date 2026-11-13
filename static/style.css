@@ -6914,3 +6914,16 @@ body:has(#viewport:not(.graph-docked) #graph-viewport:not(.hidden)) :is(#ai-scra
 .cq-send { background: var(--accent-color); border-color: var(--accent-color); color: var(--page-bg); }
 /* Knowledge Graph settings (⚙): the code panel's menu, its rows in the body font (no monospace). */
 .kg-settings-menu .code-view-option:not(:first-child) span { font-family: inherit; }
+/* Knowledge Graph walk mode (walk.ts): the caption reads each hop out, at the foot of the canvas. */
+.kg-tb-btn[aria-pressed="true"] { background: color-mix(in srgb, var(--accent-color) 24%, var(--btn-bg)); color: var(--accent-color); border-color: var(--accent-color); }
+.kg-walk-caption {
+    position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 5; max-width: calc(100% - 24px);
+    padding: 6px 12px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--accent-color) 50%, var(--border-color));
+    background: color-mix(in srgb, var(--panel-bg) 92%, transparent); box-shadow: 0 4px 16px #0005;
+    font-size: 12px; color: var(--text-color); text-align: center; pointer-events: none;
+}
+.kg-walk-caption[hidden] { display: none; }
+.kg-walk-caption kbd { padding: 0 4px; border: 1px solid var(--border-color); border-radius: 4px; font: 11px ui-monospace, monospace; }
+.kg-walk-rel { margin: 0 4px; color: var(--accent-color); font-style: italic; }
+.kg-walk-new { margin-left: 6px; padding: 0 6px; border-radius: 999px; background: var(--accent-color); color: var(--page-bg); font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
+.kg-walk-score { color: var(--accent-color); }

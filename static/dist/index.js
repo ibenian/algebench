@@ -46148,6 +46148,76 @@ function setupObjectPicker() {
 	_canvas.addEventListener("pointerdown", () => hideBtnNow(), { passive: true });
 }
 //#endregion
+//#region src/graph-explorer/walk.ts
+var DIR_ANGLE = {
+	up: -Math.PI / 2,
+	right: 0,
+	down: Math.PI / 2,
+	left: Math.PI
+};
+/** Moves numbered clockwise from straight up, so the numbers follow the picture. */
+function orderMoves(from, moves) {
+	const turn = (m) => {
+		return (Math.atan2(m.y - from.y, m.x - from.x) + Math.PI / 2 + 2 * Math.PI) % (2 * Math.PI);
+	};
+	return [...moves].sort((a, b) => turn(a) - turn(b) || (a.id < b.id ? -1 : 1));
+}
+/**
+* The move an arrow key points at: within 80° of the arrow, the nearest,
+* with straighter ones preferred. `current` (the move aimed at now) is passed
+* over when another fits, so pressing the same arrow again cycles through the
+* moves that way. Null when nothing lies that way.
+*/
+function aimAt(from, moves, dir, current) {
+	const want = DIR_ANGLE[dir];
+	const fits = moves.map((m) => {
+		const dx = m.x - from.x, dy = m.y - from.y;
+		let off = Math.abs(Math.atan2(dy, dx) - want);
+		if (off > Math.PI) off = 2 * Math.PI - off;
+		return {
+			id: m.id,
+			off,
+			score: Math.hypot(dx, dy) * (1 + 2 * off)
+		};
+	}).filter((f) => f.off <= 80 * Math.PI / 180).sort((a, b) => a.score - b.score);
+	if (!fits.length) return null;
+	const at = fits.findIndex((f) => f.id === current);
+	return at < 0 ? fits[0].id : fits[(at + 1) % fits.length].id;
+}
+/** Where the walker is, where it has been, and the links it took. */
+var Walk = class {
+	constructor(start) {
+		this.links = [];
+		this.hops = 0;
+		this.here = start;
+		this.trail = [start];
+		this.visited = /* @__PURE__ */ new Set([start]);
+	}
+	/** Step to `id` along `edge` ('' when it isn't a neighbour: a jump). True when it was new. */
+	hop(id, edge) {
+		if (id === this.here) return false;
+		const fresh = !this.visited.has(id);
+		this.here = id;
+		this.trail.push(id);
+		this.links.push(edge);
+		this.visited.add(id);
+		this.hops++;
+		return fresh;
+	}
+	/** Retrace one step; false at the start. The concepts visited stay visited. */
+	back() {
+		if (this.trail.length < 2) return false;
+		this.trail.pop();
+		this.links.pop();
+		this.here = this.trail[this.trail.length - 1];
+		return true;
+	}
+	/** The links on the trail now (for drawing it). */
+	trailEdges() {
+		return new Set(this.links.filter(Boolean));
+	}
+};
+//#endregion
 //#region src/graph-explorer/hover-dim.ts
 var HOVER_DIM_OPTIONS = [
 	[
@@ -46566,6 +46636,62 @@ function buildStylesheet(c) {
 				"width": 3,
 				"color": c.accent
 			}
+		},
+		{
+			selector: "node.walk-visited",
+			style: {
+				"border-color": c.accent,
+				"border-width": 2
+			}
+		},
+		{
+			selector: "node.walk-move",
+			style: {
+				"label": "data(walkLabel)",
+				"color": c.text,
+				"font-weight": "bold"
+			}
+		},
+		{
+			selector: "node.walk-aim",
+			style: {
+				"overlay-color": c.accent,
+				"overlay-opacity": .35,
+				"overlay-padding": 10,
+				"color": c.accent
+			}
+		},
+		{
+			selector: "node.walk-here",
+			style: {
+				"border-color": c.accent,
+				"border-width": 5,
+				"width": 30,
+				"height": 30,
+				"z-index": 20,
+				"underlay-color": c.accent,
+				"underlay-opacity": .35,
+				"underlay-padding": 12
+			}
+		},
+		{
+			selector: "edge.walk-trail",
+			style: {
+				"line-color": c.accent,
+				"target-arrow-color": c.accent,
+				"width": 3.5,
+				"line-style": "solid"
+			}
+		},
+		{
+			selector: "edge.walk-way",
+			style: {
+				"line-color": c.accent,
+				"target-arrow-color": c.accent,
+				"width": 3,
+				"line-style": "dashed",
+				"color": c.accent
+			}
 		}
 	];
 }
@@ -46583,6 +46709,7 @@ var CytoscapeGraphView = class {
 		this.hoverNode = null;
 		this.hoverResetTimer = null;
 		this.dimAround = null;
+		this.walk = null;
 		this.dimTimer = null;
 		this.toggleLayer = null;
 		this.toggles = /* @__PURE__ */ new Map();
@@ -47225,13 +47352,74 @@ var CytoscapeGraphView = class {
 	}
 	/** Re-fade after the graph changed under the pointer (an expand by double-click, new data). */
 	refreshDim() {
-		if (this.dimAround !== null) this.applyDim();
+		if (this.walk) this.drawWalk();
+		if (this.dimAround !== null || this.walk) this.applyDim();
+	}
+	/** The neighbours of `id` on screen, as walk moves: where each sits (on screen) and the link to it. */
+	walkMoves(id) {
+		const cy = this.cy;
+		const n = cy?.getElementById(id);
+		if (!cy || !n || n.empty()) return null;
+		const at = n.renderedPosition();
+		const moves = /* @__PURE__ */ new Map();
+		n.connectedEdges().forEach((e) => {
+			const other = e.source().id() === id ? e.target() : e.source();
+			if (other.id() === id || moves.has(other.id())) return;
+			const p = other.renderedPosition();
+			moves.set(other.id(), {
+				id: other.id(),
+				edge: e.id(),
+				x: p.x,
+				y: p.y
+			});
+		});
+		return {
+			at: {
+				x: at.x,
+				y: at.y
+			},
+			moves: [...moves.values()]
+		};
+	}
+	/** Draw walk mode (null: end it). */
+	setWalk(walk) {
+		this.walk = walk;
+		this.drawWalk();
+		this.applyDim();
+	}
+	drawWalk() {
+		const cy = this.cy;
+		if (!cy) return;
+		const w = this.walk;
+		cy.batch(() => {
+			cy.elements(".walk-here, .walk-move, .walk-aim, .walk-visited, .walk-trail, .walk-way").removeClass("walk-here walk-move walk-aim walk-visited walk-trail walk-way");
+			if (!w) return;
+			for (const v of w.visited) cy.getElementById(v).addClass("walk-visited");
+			for (const e of w.trail) cy.getElementById(e).addClass("walk-trail");
+			w.moves.forEach((m, i) => {
+				const n = cy.getElementById(m.id);
+				if (n.empty()) return;
+				const name = String(n.data("display") ?? m.id);
+				n.data("walkLabel", i < 9 ? `${i + 1} · ${name}` : name);
+				n.addClass("walk-move");
+				if (m.id === w.aim) {
+					n.addClass("walk-aim");
+					cy.getElementById(m.edge).addClass("walk-way");
+				}
+			});
+			cy.getElementById(w.here).addClass("walk-here");
+		});
+	}
+	/** Pan so `id` is centred, animated unless reduced motion is on (the walker's camera). */
+	follow(id) {
+		this.centerOn(id);
 	}
 	applyDim() {
 		const cy = this.cy;
 		if (!cy) return;
 		const mode = graphViewSettings().hoverDim;
-		const around = this.dimAround !== null && mode !== "off" ? cy.getElementById(this.dimAround) : null;
+		const anchor = this.dimAround ?? this.walk?.here ?? null;
+		const around = anchor !== null && mode !== "off" ? cy.getElementById(anchor) : null;
 		if (!around || around.empty()) {
 			cy.batch(() => cy.elements().removeStyle("opacity"));
 			for (const btn of this.toggles.values()) btn.style.opacity = "";
@@ -47292,6 +47480,7 @@ var CytoscapeGraphView = class {
 //#region src/graph-explorer/explorer.ts
 var esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 var ICON = {
+	walk: "<svg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"currentColor\" aria-hidden=\"true\"><ellipse cx=\"8\" cy=\"7\" rx=\"2.6\" ry=\"3.6\"/><ellipse cx=\"16\" cy=\"12\" rx=\"2.6\" ry=\"3.6\"/><ellipse cx=\"8\" cy=\"15\" rx=\"1.6\" ry=\"1.3\"/><ellipse cx=\"16\" cy=\"20\" rx=\"1.6\" ry=\"1.3\"/></svg>",
 	back: "<svg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M15 18l-6-6 6-6\"/></svg>",
 	forward: "<svg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M9 18l6-6-6-6\"/></svg>",
 	hubs: "<svg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" aria-hidden=\"true\"><circle cx=\"6\" cy=\"7\" r=\"3\" fill=\"currentColor\"/><circle cx=\"18\" cy=\"9\" r=\"3\" fill=\"currentColor\"/><circle cx=\"11\" cy=\"18\" r=\"3\" fill=\"currentColor\"/><path d=\"M8.8 7.5l6.3 1M7.4 9.6l2.4 5.6M16.2 11.4l-3.4 4.6\"/></svg>",
@@ -47331,6 +47520,9 @@ var GraphExplorer = class {
 		this.resizeFrame = 0;
 		this.fitUntil = 0;
 		this.statusExtra = "";
+		this.walk = null;
+		this.walkAim = null;
+		this.hopping = false;
 		this.lastMountedMode = null;
 		this.searchHits = [];
 		this.searchIndex = -1;
@@ -47356,6 +47548,7 @@ var GraphExplorer = class {
                 <button type="button" class="kg-tb-btn" data-kg-tb="forward" title="Next focus (Alt+→)" aria-label="Next focus">${ICON.forward}</button>
                 ${opts.overview ? `<button type="button" class="kg-tb-btn" data-kg-tb="overview" title="Overview of the best-connected concepts" aria-label="Overview">${ICON.overview}</button>` : ""}
                 <button type="button" class="kg-tb-btn" data-kg-tb="hubs" title="Hubs: the best-connected concepts and what links them; + on a hub expands it" aria-label="Show hubs">${ICON.hubs}</button>
+                <button type="button" class="kg-tb-btn" data-kg-tb="walk" aria-pressed="false" title="Walk: hop from concept to concept along their links (W)" aria-label="Walk the graph">${ICON.walk}</button>
                 <button type="button" class="kg-tb-btn" data-kg-tb="layout" title="Arrange nodes in rings around the focus" aria-label="Arrange around the focus">${ICON.layout}</button>
                 <span class="kg-depth" role="group" aria-label="Neighbourhood depth">
                     <button type="button" class="kg-tb-btn" data-kg-tb="depth-" title="Fewer hops around the focus" aria-label="Decrease depth">−</button>
@@ -47378,6 +47571,7 @@ var GraphExplorer = class {
                 <div class="kg-canvas-wrap">
                     <div class="kg-canvas" tabindex="0" aria-label="Graph canvas. Click a concept to inspect it; double-click to expand. The details panel lists every relationship as a button."></div>
                     <div class="kg-overlay" aria-live="polite"></div>
+                    <div class="kg-walk-caption" aria-live="polite" hidden></div>
                 </div>
                 <aside class="kg-details" aria-label="Details" aria-live="polite"></aside>
             </div>
@@ -47387,6 +47581,7 @@ var GraphExplorer = class {
 		this.details = root.querySelector(".kg-details");
 		this.status = root.querySelector(".kg-statusline");
 		this.overlay = root.querySelector(".kg-overlay");
+		this.walkCaption = root.querySelector(".kg-walk-caption");
 		this.searchInput = root.querySelector(".kg-search-input");
 		this.results = root.querySelector(".kg-search-results");
 		this.depthLabel = root.querySelector(".kg-depth-label");
@@ -47624,6 +47819,7 @@ var GraphExplorer = class {
 		if (vm.truncated) s += ` · <span class="kg-warn">limited to ${vm.maxVisible} — focus or search to see more</span>`;
 		const extra = typeof this.statusExtra === "function" ? this.statusExtra() : this.statusExtra;
 		if (extra) s += ` · ${extra}`;
+		if (this.walk) s += ` · <span class="kg-walk-score">walking: ${this.walk.visited.size} visited, ${this.walk.hops} hop${this.walk.hops === 1 ? "" : "s"}</span>`;
 		this.status.innerHTML = s;
 		if (this.view?.isReady) this.overlay.innerHTML = shown ? "" : `<div class="kg-empty">${esc((typeof this.opts.emptyText === "function" ? this.opts.emptyText() : this.opts.emptyText) ?? "Nothing to show yet. Search for a concept to start exploring.")}</div>`;
 	}
@@ -47747,6 +47943,7 @@ var GraphExplorer = class {
 		});
 		this.searchInput.addEventListener("blur", () => setTimeout(() => this.hideSearch(), 150));
 		root.addEventListener("keydown", (ev) => this.onKey(ev));
+		this.unsubs.push(this.vm.events.on("state", ({ reason }) => this.onWalkState(reason)));
 		this.canvas.addEventListener("pointerup", () => {
 			if (document.activeElement !== this.canvas) this.canvas.focus({ preventScroll: true });
 		});
@@ -47764,6 +47961,11 @@ var GraphExplorer = class {
 		const t = ev.target;
 		if (t.closest("input, textarea, select")) return;
 		if (ev.metaKey || ev.ctrlKey) return;
+		if (this.walk && this.walkKey(ev, t)) {
+			ev.preventDefault();
+			ev.stopPropagation();
+			return;
+		}
 		const vm = this.vm;
 		const sel = vm.selection?.kind === "node" ? vm.selection.id : null;
 		let handled = true;
@@ -47802,6 +48004,11 @@ var GraphExplorer = class {
 			case "F":
 				this.view?.fit();
 				break;
+			case "w":
+			case "W":
+				if (!ev.altKey) this.startWalk();
+				else handled = false;
+				break;
 			case "]":
 				if (sel) vm.expand(sel);
 				break;
@@ -47818,6 +48025,161 @@ var GraphExplorer = class {
 			ev.preventDefault();
 			ev.stopPropagation();
 		}
+	}
+	/** Start walking from the selected concept (else the focus, else any on screen). */
+	startWalk() {
+		const vm = this.vm;
+		const start = [
+			vm.selection?.kind === "node" ? vm.selection.id : null,
+			vm.focus,
+			...vm.visibleNodes
+		].find((id) => !!id && vm.visibleNodes.has(id));
+		if (!start || !this.view?.isReady) return;
+		this.walk = new Walk(start);
+		this.walkAim = null;
+		this.root.classList.add("kg-walking");
+		this.root.querySelector("[data-kg-tb=\"walk\"]")?.setAttribute("aria-pressed", "true");
+		this.walkSelect(start);
+		this.openHere();
+		this.view.follow(start);
+		this.canvas.focus({ preventScroll: true });
+		this.drawWalk();
+		this.walkSay(`<b>${esc(this.nameOf(start))}</b> — pick a move: <kbd>1</kbd>–<kbd>9</kbd>, or aim with the arrows and <kbd>Enter</kbd> · <kbd>Backspace</kbd> back · <kbd>Esc</kbd> ends`);
+		this.renderChrome();
+	}
+	endWalk() {
+		if (!this.walk) return;
+		this.walk = null;
+		this.walkAim = null;
+		this.root.classList.remove("kg-walking");
+		this.root.querySelector("[data-kg-tb=\"walk\"]")?.setAttribute("aria-pressed", "false");
+		this.view?.setWalk(null);
+		this.walkCaption.hidden = true;
+		this.renderChrome();
+	}
+	nameOf(id) {
+		const n = this.vm.engine.getNode(id);
+		return n ? this.adapter.nodeLabel(n) : id;
+	}
+	walkSay(html) {
+		this.walkCaption.innerHTML = html;
+		this.walkCaption.hidden = false;
+	}
+	/** Select without it counting as a jump (the selection listener hops on the learner's clicks). */
+	walkSelect(id) {
+		this.hopping = true;
+		try {
+			this.vm.select({
+				kind: "node",
+				id
+			});
+		} finally {
+			this.hopping = false;
+		}
+	}
+	/** Standing on a concept opens it: its hidden neighbours join the view as new moves (not on Back's history). */
+	openHere() {
+		const here = this.walk?.here;
+		if (here && !this.vm.isExpanded(here) && this.vm.hiddenNeighborCount(here) > 0) this.vm.expand(here, void 0, { record: false });
+	}
+	walkMoves() {
+		const r = this.walk && this.view?.walkMoves(this.walk.here);
+		return r ? {
+			at: r.at,
+			moves: orderMoves(r.at, r.moves)
+		} : null;
+	}
+	drawWalk() {
+		const w = this.walk;
+		if (!w || !this.view) return;
+		const moves = this.walkMoves()?.moves ?? [];
+		if (this.walkAim && !moves.some((m) => m.id === this.walkAim)) this.walkAim = null;
+		this.view.setWalk({
+			here: w.here,
+			moves,
+			aim: this.walkAim,
+			visited: w.visited,
+			trail: w.trailEdges()
+		});
+	}
+	/** Hop to `id`: along a link when it is a move, else a jump. Reads the link out. */
+	hopTo(id) {
+		const w = this.walk;
+		if (!w || id === w.here || !this.vm.visibleNodes.has(id)) return;
+		const from = w.here;
+		const move = this.walkMoves()?.moves.find((m) => m.id === id);
+		const fresh = w.hop(id, move?.edge ?? "");
+		this.walkAim = null;
+		this.walkSelect(id);
+		this.openHere();
+		this.view?.follow(id);
+		this.drawWalk();
+		window.setTimeout(() => {
+			if (this.walk?.here === id) this.drawWalk();
+		}, 450);
+		const edge = move ? this.vm.engine.getEdge(move.edge) : null;
+		const tag = fresh ? " <span class=\"kg-walk-new\">new</span>" : "";
+		if (edge) {
+			const [a, b] = [edge.source, edge.target].map((v) => `<b>${esc(this.nameOf(v))}</b>`);
+			this.walkSay(`${a} <span class="kg-walk-rel">${esc(this.adapter.edgeLabel(edge))} →</span> ${b}${tag}`);
+		} else this.walkSay(`Jumped from ${esc(this.nameOf(from))} to <b>${esc(this.nameOf(id))}</b>${tag}`);
+		this.renderChrome();
+	}
+	/** Walk keys; true when handled. */
+	walkKey(ev, t) {
+		const w = this.walk;
+		const arrows = {
+			ArrowUp: "up",
+			ArrowDown: "down",
+			ArrowLeft: "left",
+			ArrowRight: "right"
+		};
+		if (arrows[ev.key] && !ev.altKey) {
+			const r = this.walkMoves();
+			if (!r) return true;
+			this.walkAim = aimAt(r.at, r.moves, arrows[ev.key], this.walkAim) ?? this.walkAim;
+			this.drawWalk();
+			if (this.walkAim) this.walkSay(`Aiming at <b>${esc(this.nameOf(this.walkAim))}</b> — <kbd>Enter</kbd> to hop`);
+			return true;
+		}
+		if (/^[1-9]$/.test(ev.key)) {
+			const m = this.walkMoves()?.moves[Number(ev.key) - 1];
+			if (m) this.hopTo(m.id);
+			return true;
+		}
+		if ((ev.key === "Enter" || ev.key === " ") && (!t.closest("button, a") || t.closest("[data-kg-tb=\"walk\"]"))) {
+			const moves = this.walkMoves()?.moves ?? [];
+			const to = this.walkAim ?? (moves.length === 1 ? moves[0].id : null);
+			if (to) this.hopTo(to);
+			return true;
+		}
+		if (ev.key === "Backspace") {
+			if (w.back()) {
+				this.walkAim = null;
+				this.walkSelect(w.here);
+				this.view?.follow(w.here);
+				this.drawWalk();
+				this.walkSay(`Back to <b>${esc(this.nameOf(w.here))}</b>`);
+				this.renderChrome();
+			} else this.walkSay("This is where the walk started");
+			return true;
+		}
+		if (ev.key === "Escape" || ev.key === "w" || ev.key === "W") {
+			this.endWalk();
+			return true;
+		}
+		return false;
+	}
+	/** Clicks while walking: a concept clicked (on the canvas or in the details) is where the walker goes. */
+	onWalkState(reason) {
+		const w = this.walk;
+		if (!w) return;
+		if (!this.vm.visibleNodes.has(w.here)) {
+			this.endWalk();
+			return;
+		}
+		const sel = this.vm.selection;
+		if (reason === "selection" && !this.hopping && sel?.kind === "node" && sel.id !== w.here) this.hopTo(sel.id);
 	}
 	toolbarAction(action) {
 		const vm = this.vm;
@@ -47849,7 +48211,11 @@ var GraphExplorer = class {
 			case "fit":
 				this.view?.fit();
 				break;
-			case "layout": this.view?.runLayout();
+			case "layout":
+				this.view?.runLayout();
+				break;
+			case "walk": if (this.walk) this.endWalk();
+			else this.startWalk();
 		}
 	}
 	detailsAction(action) {
@@ -48038,12 +48404,12 @@ var GraphViewModel = class {
 		return true;
 	}
 	/** Grow the neighbourhood around `id` (default: one more hop than it has). Goes on the history: Back undoes it. */
-	expand(id, depth) {
+	expand(id, depth, opts = {}) {
 		if (!this.engine.hasNode(id)) return false;
 		const cur = this.roots.get(id) ?? 0;
 		const next = Math.max(cur, depth ?? cur + 1);
 		if (next === cur && this.roots.has(id)) return false;
-		this.pushHistory();
+		if (opts.record !== false) this.pushHistory();
 		this.roots.set(id, next);
 		this.recompute(id);
 		this.emitState("expansion");

@@ -178,12 +178,13 @@ export class GraphViewModel<N, E> {
     }
 
     /** Grow the neighbourhood around `id` (default: one more hop than it has). Goes on the history: Back undoes it. */
-    expand(id: string, depth?: number): boolean {
+    expand(id: string, depth?: number, opts: { record?: boolean } = {}): boolean {
         if (!this.engine.hasNode(id)) return false;
         const cur = this.roots.get(id) ?? 0;
         const next = Math.max(cur, depth ?? cur + 1);
         if (next === cur && this.roots.has(id)) return false;
-        this.pushHistory();
+        // Walk mode opens each concept it lands on: one Back per hop would bury the learner's own history.
+        if (opts.record !== false) this.pushHistory();
         this.roots.set(id, next);
         this.recompute(id);
         this.emitState('expansion');

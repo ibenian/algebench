@@ -13,6 +13,7 @@
 // a concept is.
 // ============================================================
 
+import { aimAt, orderMoves, Walk, type Direction, type Move } from '/graph-explorer/walk.js';
 import { graphViewSettings, HOVER_DIM_OPTIONS, saveGraphViewSettings } from '/graph-explorer/hover-dim.js';
 import type { GraphTypeAdapter, DetailsActions, DetailsContext, VisibleGraph } from '/graph-explorer/graph-type.js';
 import type { GraphViewModel, PresentationMode } from '/graph-explorer/view-model.js';
@@ -23,6 +24,7 @@ const esc = (s: string): string =>
     s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 const ICON = {
+    walk: '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><ellipse cx="8" cy="7" rx="2.6" ry="3.6"/><ellipse cx="16" cy="12" rx="2.6" ry="3.6"/><ellipse cx="8" cy="15" rx="1.6" ry="1.3"/><ellipse cx="16" cy="20" rx="1.6" ry="1.3"/></svg>',
     back: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>',
     forward: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg>',
     hubs: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="6" cy="7" r="3" fill="currentColor"/><circle cx="18" cy="9" r="3" fill="currentColor"/><circle cx="11" cy="18" r="3" fill="currentColor"/><path d="M8.8 7.5l6.3 1M7.4 9.6l2.4 5.6M16.2 11.4l-3.4 4.6"/></svg>',
@@ -94,6 +96,11 @@ export class GraphExplorer<N, E> {
      *  so the fit tracks the popup/fullscreen size transition to its end. */
     private fitUntil = 0;
     private statusExtra: string | (() => string) = '';
+    /** Walk mode: the walk under way (null: not walking), the move aimed at, and a guard for its own selections. */
+    private walk: Walk | null = null;
+    private walkAim: string | null = null;
+    private hopping = false;
+    private readonly walkCaption: HTMLElement;
     private lastMountedMode: PresentationMode | null = null;
     private searchHits: string[] = [];
     private searchIndex = -1;
@@ -122,6 +129,7 @@ export class GraphExplorer<N, E> {
                 <button type="button" class="kg-tb-btn" data-kg-tb="forward" title="Next focus (Alt+→)" aria-label="Next focus">${ICON.forward}</button>
                 ${opts.overview ? `<button type="button" class="kg-tb-btn" data-kg-tb="overview" title="Overview of the best-connected concepts" aria-label="Overview">${ICON.overview}</button>` : ''}
                 <button type="button" class="kg-tb-btn" data-kg-tb="hubs" title="Hubs: the best-connected concepts and what links them; + on a hub expands it" aria-label="Show hubs">${ICON.hubs}</button>
+                <button type="button" class="kg-tb-btn" data-kg-tb="walk" aria-pressed="false" title="Walk: hop from concept to concept along their links (W)" aria-label="Walk the graph">${ICON.walk}</button>
                 <button type="button" class="kg-tb-btn" data-kg-tb="layout" title="Arrange nodes in rings around the focus" aria-label="Arrange around the focus">${ICON.layout}</button>
                 <span class="kg-depth" role="group" aria-label="Neighbourhood depth">
                     <button type="button" class="kg-tb-btn" data-kg-tb="depth-" title="Fewer hops around the focus" aria-label="Decrease depth">−</button>
@@ -144,6 +152,7 @@ export class GraphExplorer<N, E> {
                 <div class="kg-canvas-wrap">
                     <div class="kg-canvas" tabindex="0" aria-label="Graph canvas. Click a concept to inspect it; double-click to expand. The details panel lists every relationship as a button."></div>
                     <div class="kg-overlay" aria-live="polite"></div>
+                    <div class="kg-walk-caption" aria-live="polite" hidden></div>
                 </div>
                 <aside class="kg-details" aria-label="Details" aria-live="polite"></aside>
             </div>
@@ -153,6 +162,7 @@ export class GraphExplorer<N, E> {
         this.details = root.querySelector('.kg-details')!;
         this.status = root.querySelector('.kg-statusline')!;
         this.overlay = root.querySelector('.kg-overlay')!;
+        this.walkCaption = root.querySelector('.kg-walk-caption')!;
         this.searchInput = root.querySelector('.kg-search-input')!;
         this.results = root.querySelector('.kg-search-results')!;
         this.depthLabel = root.querySelector('.kg-depth-label')!;
@@ -372,6 +382,7 @@ export class GraphExplorer<N, E> {
         if (vm.truncated) s += ` · <span class="kg-warn">limited to ${vm.maxVisible} — focus or search to see more</span>`;
         const extra = typeof this.statusExtra === 'function' ? this.statusExtra() : this.statusExtra;
         if (extra) s += ` · ${extra}`;
+        if (this.walk) s += ` · <span class="kg-walk-score">walking: ${this.walk.visited.size} visited, ${this.walk.hops} hop${this.walk.hops === 1 ? '' : 's'}</span>`;
         this.status.innerHTML = s;
         if (this.view?.isReady) {
             this.overlay.innerHTML = shown ? ''
@@ -477,6 +488,7 @@ export class GraphExplorer<N, E> {
         });
         this.searchInput.addEventListener('blur', () => setTimeout(() => this.hideSearch(), 150));
         root.addEventListener('keydown', (ev) => this.onKey(ev));
+        this.unsubs.push(this.vm.events.on('state', ({ reason }) => this.onWalkState(reason)));
         // Clicking the canvas must give the graph keyboard focus, or its keys
         // fall through to the app's own single-letter shortcuts (C opens chat).
         // Cytoscape's mousedown handler deliberately blurs the active element
@@ -504,6 +516,7 @@ export class GraphExplorer<N, E> {
         const t = ev.target as HTMLElement;
         if (t.closest('input, textarea, select')) return;
         if (ev.metaKey || ev.ctrlKey) return;
+        if (this.walk && this.walkKey(ev, t)) { ev.preventDefault(); ev.stopPropagation(); return; }
         const vm = this.vm;
         const sel = vm.selection?.kind === 'node' ? vm.selection.id : null;
         let handled = true;
@@ -518,6 +531,7 @@ export class GraphExplorer<N, E> {
             case '+': case '=': this.view?.zoomBy(1.2); break;
             case '-': case '_': this.view?.zoomBy(1 / 1.2); break;
             case 'f': case 'F': this.view?.fit(); break;
+            case 'w': case 'W': if (!ev.altKey) this.startWalk(); else handled = false; break;
             case ']': if (sel) vm.expand(sel); break;      // more neighbours
             case '[': if (sel) vm.collapse(sel); break;    // fewer
             // Enter on a focused button activates the button; anywhere else in the graph it focuses the selection.
@@ -525,6 +539,145 @@ export class GraphExplorer<N, E> {
             default: handled = false;
         }
         if (handled) { ev.preventDefault(); ev.stopPropagation(); }
+    }
+
+    // ---------- walk mode (walk.ts) ----------
+
+    /** Start walking from the selected concept (else the focus, else any on screen). */
+    startWalk(): void {
+        const vm = this.vm;
+        const sel = vm.selection?.kind === 'node' ? vm.selection.id : null;
+        const start = [sel, vm.focus, ...vm.visibleNodes].find((id): id is string => !!id && vm.visibleNodes.has(id));
+        if (!start || !this.view?.isReady) return;
+        this.walk = new Walk(start);
+        this.walkAim = null;
+        this.root.classList.add('kg-walking');
+        this.root.querySelector('[data-kg-tb="walk"]')?.setAttribute('aria-pressed', 'true');
+        this.walkSelect(start);
+        this.openHere();
+        this.view.follow(start);
+        // The keys go to the graph: left on the Walk button, the first Enter would press it again and end the walk.
+        this.canvas.focus({ preventScroll: true });
+        this.drawWalk();
+        this.walkSay(`<b>${esc(this.nameOf(start))}</b> — pick a move: <kbd>1</kbd>–<kbd>9</kbd>, or aim with the arrows and <kbd>Enter</kbd> · `
+            + '<kbd>Backspace</kbd> back · <kbd>Esc</kbd> ends');
+        this.renderChrome();
+    }
+
+    endWalk(): void {
+        if (!this.walk) return;
+        this.walk = null;
+        this.walkAim = null;
+        this.root.classList.remove('kg-walking');
+        this.root.querySelector('[data-kg-tb="walk"]')?.setAttribute('aria-pressed', 'false');
+        this.view?.setWalk(null);
+        this.walkCaption.hidden = true;
+        this.renderChrome();
+    }
+
+    private nameOf(id: string): string {
+        const n = this.vm.engine.getNode(id);
+        return n ? this.adapter.nodeLabel(n) : id;
+    }
+
+    private walkSay(html: string): void {
+        this.walkCaption.innerHTML = html;
+        this.walkCaption.hidden = false;
+    }
+
+    /** Select without it counting as a jump (the selection listener hops on the learner's clicks). */
+    private walkSelect(id: string): void {
+        this.hopping = true;
+        try { this.vm.select({ kind: 'node', id }); } finally { this.hopping = false; }
+    }
+
+    /** Standing on a concept opens it: its hidden neighbours join the view as new moves (not on Back's history). */
+    private openHere(): void {
+        const here = this.walk?.here;
+        if (here && !this.vm.isExpanded(here) && this.vm.hiddenNeighborCount(here) > 0) this.vm.expand(here, undefined, { record: false });
+    }
+
+    private walkMoves(): { at: { x: number; y: number }; moves: Move[] } | null {
+        const r = this.walk && this.view?.walkMoves(this.walk.here);
+        return r ? { at: r.at, moves: orderMoves(r.at, r.moves) } : null;
+    }
+
+    private drawWalk(): void {
+        const w = this.walk;
+        if (!w || !this.view) return;
+        const moves = this.walkMoves()?.moves ?? [];
+        if (this.walkAim && !moves.some((m) => m.id === this.walkAim)) this.walkAim = null;
+        this.view.setWalk({ here: w.here, moves, aim: this.walkAim, visited: w.visited, trail: w.trailEdges() });
+    }
+
+    /** Hop to `id`: along a link when it is a move, else a jump. Reads the link out. */
+    private hopTo(id: string): void {
+        const w = this.walk;
+        if (!w || id === w.here || !this.vm.visibleNodes.has(id)) return;
+        const from = w.here;
+        const move = this.walkMoves()?.moves.find((m) => m.id === id);
+        const fresh = w.hop(id, move?.edge ?? '');
+        this.walkAim = null;
+        this.walkSelect(id);
+        this.openHere();
+        this.view?.follow(id);
+        this.drawWalk();
+        // Newly opened neighbours are still flying in: number them again once they land.
+        window.setTimeout(() => { if (this.walk?.here === id) this.drawWalk(); }, 450);
+        const edge = move ? this.vm.engine.getEdge(move.edge) : null;
+        const tag = fresh ? ' <span class="kg-walk-new">new</span>' : '';
+        if (edge) {
+            const [a, b] = [edge.source, edge.target].map((v) => `<b>${esc(this.nameOf(v))}</b>`);
+            this.walkSay(`${a} <span class="kg-walk-rel">${esc(this.adapter.edgeLabel(edge))} →</span> ${b}${tag}`);
+        } else this.walkSay(`Jumped from ${esc(this.nameOf(from))} to <b>${esc(this.nameOf(id))}</b>${tag}`);
+        this.renderChrome();
+    }
+
+    /** Walk keys; true when handled. */
+    private walkKey(ev: KeyboardEvent, t: HTMLElement): boolean {
+        const w = this.walk!;           // ! — only called while walking
+        const arrows: Record<string, Direction> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
+        if (arrows[ev.key] && !ev.altKey) {
+            const r = this.walkMoves();
+            if (!r) return true;
+            this.walkAim = aimAt(r.at, r.moves, arrows[ev.key]!, this.walkAim) ?? this.walkAim;
+            this.drawWalk();
+            if (this.walkAim) this.walkSay(`Aiming at <b>${esc(this.nameOf(this.walkAim))}</b> — <kbd>Enter</kbd> to hop`);
+            return true;
+        }
+        if (/^[1-9]$/.test(ev.key)) {
+            const m = this.walkMoves()?.moves[Number(ev.key) - 1];
+            if (m) this.hopTo(m.id);
+            return true;
+        }
+        if ((ev.key === 'Enter' || ev.key === ' ') && (!t.closest('button, a') || t.closest('[data-kg-tb="walk"]'))) {
+            const moves = this.walkMoves()?.moves ?? [];
+            const to = this.walkAim ?? (moves.length === 1 ? moves[0]!.id : null);
+            if (to) this.hopTo(to);
+            return true;
+        }
+        if (ev.key === 'Backspace') {
+            if (w.back()) {
+                this.walkAim = null;
+                this.walkSelect(w.here);
+                this.view?.follow(w.here);
+                this.drawWalk();
+                this.walkSay(`Back to <b>${esc(this.nameOf(w.here))}</b>`);
+                this.renderChrome();
+            } else this.walkSay('This is where the walk started');
+            return true;
+        }
+        if (ev.key === 'Escape' || ev.key === 'w' || ev.key === 'W') { this.endWalk(); return true; }
+        return false;
+    }
+
+    /** Clicks while walking: a concept clicked (on the canvas or in the details) is where the walker goes. */
+    private onWalkState(reason: string): void {
+        const w = this.walk;
+        if (!w) return;
+        if (!this.vm.visibleNodes.has(w.here)) { this.endWalk(); return; }
+        const sel = this.vm.selection;
+        if (reason === 'selection' && !this.hopping && sel?.kind === 'node' && sel.id !== w.here) this.hopTo(sel.id);
     }
 
     private toolbarAction(action: string): void {
@@ -541,6 +694,7 @@ export class GraphExplorer<N, E> {
             case 'zoom+': this.view?.zoomBy(1.2); break;
             case 'fit': this.view?.fit(); break;
             case 'layout': this.view?.runLayout(); break;
+            case 'walk': if (this.walk) this.endWalk(); else this.startWalk(); break;
         }
     }
 
