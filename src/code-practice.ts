@@ -1900,6 +1900,9 @@ export function setupCodePractice(): void {
                     quizTurnDone((r.verdict ?? 'partly') as QuizTurn['outcome'], pending?.kind === 'answer' ? own : '');quiz = null;
                 }
                 await say(r.feedback ?? '', text, run);
+                // Still waiting for the answer: its box comes down under this reply, where the learner is reading.
+                const controls = asked && quiz ? quiz.card.querySelector('.cp-quiz-controls') : null;
+                if (controls && quiz) { body.append(controls);quiz.card = body; }
                 nextAfter = !!series && !asked;
             }
             // Pairing hands the keyboard back without a word: the learner carries on with the line.
@@ -1939,28 +1942,28 @@ export function setupCodePractice(): void {
         };
         const reveal = button('Show answer', 'See the answer I expected, without answering', () => {
             if (!quiz || assisting) return;
-            controls.remove();
+            const at = quiz.card;controls.remove();
             // The label is for the eye: what is read out is the answer alone.
             const key = el('div', 'cp-quiz-key'), label = el('div', 'cp-assist-head'), body = el('div', '');
             label.textContent = 'Expected answer';body.innerHTML = renderMarkdown(quiz.answerKey, {untrusted: true, glossary: false});
             key.append(label, body);
-            card.append(key);quizTurnDone('shown');quiz = null;
+            at.append(key);quizTurnDone('shown');quiz = null;
             const spoken = (body.textContent ?? '').replace(/[`*_]/g, '');
             if (series) {
                 // In a quiz, the answer is read out, then the next question follows.
                 const next = () => nextInSeries();
                 if (speakOn() && window.algebenchSpeakText) window.algebenchSpeakText(spoken, next, 'coach');else next();
-            } else { offerHelp(card);if (speakOn()) window.algebenchSpeakText?.(spoken, undefined, 'coach'); }
+            } else { offerHelp(at);if (speakOn()) window.algebenchSpeakText?.(spoken, undefined, 'coach'); }
         });
         const skip = button('Skip', 'Let this question go', () => {
             if (!quiz || assisting) return;
-            controls.remove();quizTurnDone('skipped');quiz = null;
-            if (series) nextInSeries();else offerHelp(card);
+            const at = quiz.card;controls.remove();quizTurnDone('skipped');quiz = null;
+            if (series) nextInSeries();else offerHelp(at);
         });
         // A quiz ends here, or with any other choice: the question goes, and Help me comes back.
         const end = button('End quiz', 'Stop the quiz here', () => {
             if (assisting) return;
-            controls.remove();quiz = null;series = null;offerHelp(card);
+            const at = quiz?.card ?? card;controls.remove();quiz = null;series = null;offerHelp(at);
         }, 'cp-help-btn cp-quiz-end');
         if (q.kind === 'answer') {
             const answer = el('textarea', 'cp-quiz-input');answer.rows = 2;answer.placeholder = 'Your answer… (Enter to send, Shift+Enter for a new line)';

@@ -39864,6 +39864,11 @@ function setupCodePractice() {
 					quiz = null;
 				}
 				await say(r.feedback ?? "", text, run);
+				const controls = asked && quiz ? quiz.card.querySelector(".cp-quiz-controls") : null;
+				if (controls && quiz) {
+					body.append(controls);
+					quiz.card = body;
+				}
 				nextAfter = !!series && !asked;
 			} else if (scope === "pair" || scope === "finish") {
 				if (r.closing && !r.steps.length) {
@@ -39925,6 +39930,7 @@ function setupCodePractice() {
 		};
 		const reveal = button("Show answer", "See the answer I expected, without answering", () => {
 			if (!quiz || assisting) return;
+			const at = quiz.card;
 			controls.remove();
 			const key = el("div", "cp-quiz-key"), label = el("div", "cp-assist-head"), body = el("div", "");
 			label.textContent = "Expected answer";
@@ -39933,7 +39939,7 @@ function setupCodePractice() {
 				glossary: false
 			});
 			key.append(label, body);
-			card.append(key);
+			at.append(key);
 			quizTurnDone("shown");
 			quiz = null;
 			const spoken = (body.textContent ?? "").replace(/[`*_]/g, "");
@@ -39942,24 +39948,26 @@ function setupCodePractice() {
 				if (speakOn() && window.algebenchSpeakText) window.algebenchSpeakText(spoken, next, "coach");
 				else next();
 			} else {
-				offerHelp(card);
+				offerHelp(at);
 				if (speakOn()) window.algebenchSpeakText?.(spoken, void 0, "coach");
 			}
 		});
 		const skip = button("Skip", "Let this question go", () => {
 			if (!quiz || assisting) return;
+			const at = quiz.card;
 			controls.remove();
 			quizTurnDone("skipped");
 			quiz = null;
 			if (series) nextInSeries();
-			else offerHelp(card);
+			else offerHelp(at);
 		});
 		const end = button("End quiz", "Stop the quiz here", () => {
 			if (assisting) return;
+			const at = quiz?.card ?? card;
 			controls.remove();
 			quiz = null;
 			series = null;
-			offerHelp(card);
+			offerHelp(at);
 		}, "cp-help-btn cp-quiz-end");
 		if (q.kind === "answer") {
 			const answer = el("textarea", "cp-quiz-input");
