@@ -38,10 +38,11 @@ export function saveGraphViewSettings(change: Partial<GraphViewSettings>): void 
     try { localStorage.setItem(KEY, JSON.stringify(current)); } catch { /* private mode: lasts the session */ }
 }
 
-/** Hops from `start` to every concept it reaches through `neighbours`. */
-export function hopDistances(start: string, neighbours: (id: string) => Iterable<string>): Map<string, number> {
-    const dist = new Map<string, number>([[start, 0]]);
-    const queue = [start];
+/** Hops from `start` (one concept, or several at 0) to every concept it reaches through `neighbours`. */
+export function hopDistances(start: string | string[], neighbours: (id: string) => Iterable<string>): Map<string, number> {
+    const starts = typeof start === 'string' ? [start] : start;
+    const dist = new Map<string, number>(starts.map((s) => [s, 0]));
+    const queue = [...dist.keys()];
     for (let i = 0; i < queue.length; i++) {
         const cur = queue[i]!, d = dist.get(cur)!;
         for (const next of neighbours(cur)) {

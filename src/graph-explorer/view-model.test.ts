@@ -436,3 +436,29 @@ test('Back undoes an expand, and Forward redoes it', () => {
     assert.ok(vm.forward());
     assert.deepEqual(sorted(vm.visibleNodes), after);
 });
+
+test('route: the shortest path through the stops in order, with the link into each step', () => {
+    const { vm } = vmOf(sample());
+    const r = vm.shortestRoute(['a', 'd']);
+    assert.ok(r, 'a reaches d');
+    assert.equal(r!.nodes[0], 'a');
+    assert.equal(r!.nodes.at(-1), 'd');
+    assert.equal(r!.edges.length, r!.nodes.length - 1);
+    for (let i = 0; i < r!.edges.length; i++) {
+        const e = vm.engine.getEdge(r!.edges[i]!)!;
+        assert.deepEqual([e.source, e.target].sort(), [r!.nodes[i]!, r!.nodes[i + 1]!].sort(), 'each link joins its two steps');
+    }
+    assert.equal(vm.shortestRoute(['a', 'x']), null, 'not connected');
+    const via = vm.shortestRoute(['a', 'd', 'a'])!;
+    assert.deepEqual(via.nodes, [...r!.nodes, ...r!.nodes.slice(0, -1).reverse()], 'stops in order, there and back');
+});
+
+test('showAll adds a route\'s missing concepts and keeps the view', () => {
+    const { vm } = vmOf(sample());
+    vm.focusOn('a', 0);
+    const r = vm.shortestRoute(['a', 'd'])!;
+    const added = vm.showAll(r.nodes);
+    assert.ok(added.length > 0);
+    for (const n of r.nodes) assert.ok(vm.visibleNodes.has(n));
+    assert.equal(vm.focus, 'a');
+});

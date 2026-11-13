@@ -46277,10 +46277,10 @@ function saveGraphViewSettings(change) {
 		localStorage.setItem(KEY, JSON.stringify(current));
 	} catch {}
 }
-/** Hops from `start` to every concept it reaches through `neighbours`. */
+/** Hops from `start` (one concept, or several at 0) to every concept it reaches through `neighbours`. */
 function hopDistances(start, neighbours) {
-	const dist = /* @__PURE__ */ new Map([[start, 0]]);
-	const queue = [start];
+	const dist = new Map((typeof start === "string" ? [start] : start).map((s) => [s, 0]));
+	const queue = [...dist.keys()];
 	for (let i = 0; i < queue.length; i++) {
 		const cur = queue[i], d = dist.get(cur);
 		for (const next of neighbours(cur)) {
@@ -46685,6 +46685,47 @@ function buildStylesheet(c) {
 			}
 		},
 		{
+			selector: "node.route-node",
+			style: {
+				"border-color": c.accent,
+				"border-width": 3
+			}
+		},
+		{
+			selector: "node.route-stop",
+			style: {
+				"border-color": c.accent,
+				"border-width": 4,
+				"border-style": "double",
+				"width": 26,
+				"height": 26
+			}
+		},
+		{
+			selector: "node.route-here",
+			style: {
+				"border-color": c.accent,
+				"border-width": 5,
+				"width": 30,
+				"height": 30,
+				"z-index": 20,
+				"underlay-color": c.accent,
+				"underlay-opacity": .35,
+				"underlay-padding": 12
+			}
+		},
+		{
+			selector: "edge.route-edge",
+			style: {
+				"line-color": c.accent,
+				"target-arrow-color": c.accent,
+				"width": 4,
+				"line-style": "solid",
+				"color": c.accent,
+				"z-index": 15
+			}
+		},
+		{
 			selector: "edge.walk-trail",
 			style: {
 				"line-color": c.accent,
@@ -46720,6 +46761,7 @@ var CytoscapeGraphView = class {
 		this.hoverResetTimer = null;
 		this.dimAround = null;
 		this.walk = null;
+		this.route = null;
 		this.dimTimer = null;
 		this.toggleLayer = null;
 		this.toggles = /* @__PURE__ */ new Map();
@@ -46844,6 +46886,11 @@ var CytoscapeGraphView = class {
 			this.opts.onZoom?.(Math.round(cy.zoom() * 100));
 		});
 		cy.on("tap", "node", (ev) => {
+			const oe = ev.originalEvent;
+			if (oe && (oe.shiftKey || oe.metaKey || oe.ctrlKey) && this.opts.onMultiTap) {
+				this.opts.onMultiTap(ev.target.id());
+				return;
+			}
 			this.vm.select({
 				kind: "node",
 				id: ev.target.id()
@@ -46856,7 +46903,10 @@ var CytoscapeGraphView = class {
 			});
 		});
 		cy.on("tap", (ev) => {
-			if (ev.target === cy) this.vm.select(null);
+			if (ev.target === cy) {
+				this.opts.onBackgroundTap?.();
+				this.vm.select(null);
+			}
 		});
 		cy.on("dbltap", "node", (ev) => {
 			const id = ev.target.id();
@@ -47306,6 +47356,29 @@ var CytoscapeGraphView = class {
 			}
 		});
 	}
+	/** Bring `ids` into view when some are off screen (a route): fitted with a margin, no closer than now. */
+	fitTo(ids) {
+		const cy = this.cy;
+		if (!cy || !this.hasSize()) return;
+		let eles = cy.collection();
+		for (const id of ids) eles = eles.union(cy.getElementById(id));
+		if (eles.empty()) return;
+		const bb = eles.boundingBox({}), ext = cy.extent();
+		if (bb.x1 >= ext.x1 && bb.x2 <= ext.x2 && bb.y1 >= ext.y1 && bb.y2 <= ext.y2) return;
+		const run = () => {
+			cy.stop(true, false);
+			const zoom = cy.zoom();
+			cy.fit(eles, 50);
+			if (cy.zoom() > zoom) cy.zoom({
+				level: zoom,
+				renderedPosition: {
+					x: this.container.clientWidth / 2,
+					y: this.container.clientHeight / 2
+				}
+			});
+		};
+		window.setTimeout(run, 420);
+	}
 	/** Pan so `id` is centred (keyboard/search navigation). */
 	centerOn(id) {
 		const cy = this.cy;
@@ -47363,7 +47436,8 @@ var CytoscapeGraphView = class {
 	/** Re-fade after the graph changed under the pointer (an expand by double-click, new data). */
 	refreshDim() {
 		if (this.walk) this.drawWalk();
-		if (this.dimAround !== null || this.walk) this.applyDim();
+		if (this.route) this.drawRoute();
+		if (this.dimAround !== null || this.walk || this.route) this.applyDim();
 	}
 	/** The neighbours of `id` on screen, as walk moves: where each sits (on screen) and the link to it. */
 	walkMoves(id) {
@@ -47420,6 +47494,25 @@ var CytoscapeGraphView = class {
 			cy.getElementById(w.here).addClass("walk-here");
 		});
 	}
+	/** Draw route mode (null: end it). */
+	setRoute(route) {
+		this.route = route;
+		this.drawRoute();
+		this.applyDim();
+	}
+	drawRoute() {
+		const cy = this.cy;
+		if (!cy) return;
+		const r = this.route;
+		cy.batch(() => {
+			cy.elements(".route-node, .route-stop, .route-here, .route-edge").removeClass("route-node route-stop route-here route-edge");
+			if (!r) return;
+			for (const v of r.nodes) cy.getElementById(v).addClass("route-node");
+			for (const e of r.edges) cy.getElementById(e).addClass("route-edge");
+			for (const v of r.stops) cy.getElementById(v).addClass("route-stop");
+			if (r.here) cy.getElementById(r.here).addClass("route-here");
+		});
+	}
 	/** Pan so `id` is centred, animated unless reduced motion is on (the walker's camera). */
 	follow(id) {
 		this.centerOn(id);
@@ -47430,27 +47523,42 @@ var CytoscapeGraphView = class {
 		const mode = graphViewSettings().hoverDim;
 		const anchor = this.dimAround ?? this.walk?.here ?? null;
 		const around = anchor !== null && mode !== "off" ? cy.getElementById(anchor) : null;
+		const route = this.dimAround === null && mode !== "off" && this.route && this.route.nodes.length > 1 ? this.route.nodes.filter((v) => cy.getElementById(v).nonempty()) : null;
+		if (route?.length) {
+			this.fadeFrom(route, mode, 1);
+			return;
+		}
 		if (!around || around.empty()) {
 			cy.batch(() => cy.elements().removeStyle("opacity"));
 			for (const btn of this.toggles.values()) btn.style.opacity = "";
 			return;
 		}
+		this.fadeFrom([around.id()], mode, 0);
+	}
+	/** Fade by hops from `from`; `shift` more hops count as "near" (a route keeps only itself lit). */
+	fadeFrom(from, mode, shift) {
+		const cy = this.cy;
 		const ext = cy.extent();
 		const onScreen = cy.nodes().filter((n) => {
 			const p = n.position();
 			return p.x >= ext.x1 && p.x <= ext.x2 && p.y >= ext.y1 && p.y <= ext.y2;
 		}).length;
 		const depth = dimDepth(onScreen);
-		const hops = hopDistances(around.id(), (v) => cy.getElementById(v).neighborhood("node").map((n) => n.id()));
+		const hops = hopDistances(from, (v) => cy.getElementById(v).neighborhood("node").map((n) => n.id()));
 		let farthest = 0;
 		for (const h of hops.values()) farthest = Math.max(farthest, h);
-		const opacity = (v) => hoverOpacity(mode, hops.get(v) ?? Infinity, depth, farthest);
+		const opacity = (v) => {
+			const h = hops.get(v) ?? Infinity;
+			return hoverOpacity(mode, h === 0 ? 0 : h + shift, depth, farthest + shift);
+		};
 		cy.batch(() => {
 			cy.nodes().forEach((n) => {
 				n.style("opacity", opacity(n.id()));
 			});
+			const lit = shift ? new Set(this.route?.edges ?? []) : null;
 			cy.edges().forEach((e) => {
-				e.style("opacity", Math.min(opacity(e.source().id()), opacity(e.target().id())));
+				const ends = Math.min(opacity(e.source().id()), opacity(e.target().id()));
+				e.style("opacity", lit && !lit.has(e.id()) ? Math.min(ends, hoverOpacity(mode, 1 + shift, depth, farthest + shift)) : ends);
 			});
 		});
 		for (const [v, btn] of this.toggles) btn.style.opacity = String(opacity(v));
@@ -47533,6 +47641,9 @@ var GraphExplorer = class {
 		this.walk = null;
 		this.walkAim = null;
 		this.hopping = false;
+		this.stops = [];
+		this.route = null;
+		this.routeAt = 0;
 		this.lastMountedMode = null;
 		this.searchHits = [];
 		this.searchIndex = -1;
@@ -47621,7 +47732,9 @@ var GraphExplorer = class {
 				reducedMotion: this.reducedMotion,
 				onZoom: (pct) => {
 					zoomLabel.textContent = `${pct}%`;
-				}
+				},
+				onMultiTap: (id) => this.toggleStop(id),
+				onBackgroundTap: () => this.endRoute()
 			});
 			this.viewInit = this.view.init().catch((err) => {
 				console.error("[graph-explorer] failed to start the renderer", err);
@@ -47834,6 +47947,10 @@ var GraphExplorer = class {
 		if (this.view?.isReady) this.overlay.innerHTML = shown ? "" : `<div class="kg-empty">${esc((typeof this.opts.emptyText === "function" ? this.opts.emptyText() : this.opts.emptyText) ?? "Nothing to show yet. Search for a concept to start exploring.")}</div>`;
 	}
 	renderDetails() {
+		if (this.stops.length) {
+			this.renderRoute();
+			return;
+		}
 		const vm = this.vm;
 		const sel = vm.selection;
 		if (sel?.kind === "node") {
@@ -47909,6 +48026,11 @@ var GraphExplorer = class {
 				return;
 			}
 			if (!t.closest(".kg-details")) return;
+			const routeBtn = t.closest("[data-kg-route]");
+			if (routeBtn) {
+				this.routeAction(routeBtn.dataset.kgRoute);
+				return;
+			}
 			const nodeBtn = t.closest("[data-kg-node]");
 			if (nodeBtn) {
 				this.selectAndShow(nodeBtn.dataset.kgNode);
@@ -47953,7 +48075,10 @@ var GraphExplorer = class {
 		});
 		this.searchInput.addEventListener("blur", () => setTimeout(() => this.hideSearch(), 150));
 		root.addEventListener("keydown", (ev) => this.onKey(ev));
-		this.unsubs.push(this.vm.events.on("state", ({ reason }) => this.onWalkState(reason)));
+		this.unsubs.push(this.vm.events.on("state", ({ reason }) => {
+			this.onWalkState(reason);
+			this.onRouteState(reason);
+		}));
 		this.canvas.addEventListener("pointerup", () => {
 			if (document.activeElement !== this.canvas) this.canvas.focus({ preventScroll: true });
 		});
@@ -47971,6 +48096,11 @@ var GraphExplorer = class {
 		const t = ev.target;
 		if (t.closest("input, textarea, select")) return;
 		if (ev.metaKey || ev.ctrlKey) return;
+		if (this.stops.length && this.routeKey(ev)) {
+			ev.preventDefault();
+			ev.stopPropagation();
+			return;
+		}
 		if (this.walk && this.walkKey(ev, t)) {
 			ev.preventDefault();
 			ev.stopPropagation();
@@ -48036,6 +48166,130 @@ var GraphExplorer = class {
 			ev.stopPropagation();
 		}
 	}
+	/**
+	* Shift/⌘/Ctrl-click: add a stop (the concept selected before counts as
+	* the first), or drop one already picked. Two stops or more: the shortest
+	* route through them in order, brought on screen, lit, and listed in the
+	* details panel as directions to step through.
+	*/
+	toggleStop(id) {
+		if (this.walk) this.endWalk();
+		if (!this.stops.length) {
+			const sel = this.vm.selection;
+			if (sel?.kind === "node" && sel.id !== id) this.stops.push(sel.id);
+		}
+		const at = this.stops.indexOf(id);
+		if (at >= 0) this.stops.splice(at, 1);
+		else this.stops.push(id);
+		if (!this.stops.length) {
+			this.endRoute();
+			return;
+		}
+		this.root.classList.add("kg-routing");
+		this.route = this.stops.length > 1 ? this.vm.shortestRoute(this.stops) : null;
+		if (this.route) this.vm.showAll(this.route.nodes);
+		const nodes = this.route?.nodes ?? this.stops;
+		this.routeAt = at >= 0 ? 0 : Math.max(0, nodes.lastIndexOf(this.stops[this.stops.length - 1]));
+		this.routeStep(this.routeAt, false);
+		if (this.route) this.view?.fitTo(this.route.nodes);
+	}
+	endRoute() {
+		if (!this.stops.length && !this.route) return;
+		this.stops = [];
+		this.route = null;
+		this.routeAt = 0;
+		this.root.classList.remove("kg-routing");
+		this.view?.setRoute(null);
+		if (!this.walk) this.walkCaption.hidden = true;
+		this.renderChrome();
+	}
+	/** Stand on step `i` of the route: selected (the panel shows the route), lit, and its link read out. */
+	routeStep(i, follow = true) {
+		const nodes = this.route?.nodes ?? this.stops;
+		if (!nodes.length) return;
+		this.routeAt = Math.max(0, Math.min(nodes.length - 1, i));
+		const here = nodes[this.routeAt];
+		this.walkSelect(here);
+		this.view?.setRoute({
+			stops: this.stops,
+			nodes: this.route?.nodes ?? [],
+			edges: this.route?.edges ?? [],
+			here
+		});
+		if (follow) this.view?.follow(here);
+		const edgeId = this.route && this.routeAt > 0 ? this.route.edges[this.routeAt - 1] : void 0;
+		const edge = edgeId ? this.vm.engine.getEdge(edgeId) : null;
+		if (edge) {
+			const [a, b] = [edge.source, edge.target].map((v) => `<b>${esc(this.nameOf(v))}</b>`);
+			this.walkSay(`${a} <span class="kg-walk-rel">${esc(this.adapter.edgeLabel(edge))} →</span> ${b}`);
+		} else if (this.route) this.walkSay(`Route start: <b>${esc(this.nameOf(here))}</b> — <kbd>→</kbd> to step along`);
+		else if (this.stops.length > 1) this.walkSay("No route: these concepts aren't connected by the relationships shown");
+		else this.walkSay(`Shift-click another concept to find the shortest route from <b>${esc(this.nameOf(here))}</b>`);
+		this.renderChrome();
+	}
+	routeAction(action) {
+		if (action === "prev") this.routeStep(this.routeAt - 1);
+		else if (action === "next") this.routeStep(this.routeAt + 1);
+		else if (action === "end") this.endRoute();
+	}
+	routeKey(ev) {
+		if (ev.altKey) return false;
+		const last = (this.route?.nodes ?? this.stops).length - 1;
+		switch (ev.key) {
+			case "ArrowLeft":
+			case "ArrowUp":
+				this.routeStep(this.routeAt - 1);
+				return true;
+			case "ArrowRight":
+			case "ArrowDown":
+				this.routeStep(this.routeAt + 1);
+				return true;
+			case "Home":
+				this.routeStep(0);
+				return true;
+			case "End":
+				this.routeStep(last);
+				return true;
+			case "Escape":
+				this.endRoute();
+				return true;
+			default: return false;
+		}
+	}
+	/** A click while routing: a step of the route is stood on; anything else (or deselecting) leaves route mode. */
+	onRouteState(reason) {
+		if (!this.stops.length || this.hopping || reason !== "selection") return;
+		const sel = this.vm.selection;
+		const nodes = this.route?.nodes ?? this.stops;
+		const i = sel?.kind === "node" ? nodes.indexOf(sel.id) : -1;
+		if (i >= 0) this.routeStep(i);
+		else this.endRoute();
+	}
+	/** The details panel while routing: the route as directions, each step a button, with the link between steps. */
+	renderRoute() {
+		const nodes = this.route?.nodes ?? this.stops;
+		const stops = new Set(this.stops);
+		const hops = this.route ? this.route.edges.length : 0;
+		const head = this.route ? `Route · ${hops} hop${hops === 1 ? "" : "s"}` : this.stops.length > 1 ? "No route" : "Route";
+		let list = "";
+		nodes.forEach((id, i) => {
+			if (i > 0 && this.route) {
+				const e = this.vm.engine.getEdge(this.route.edges[i - 1]);
+				if (e) {
+					const forward = e.source === nodes[i - 1];
+					const label = esc(this.adapter.edgeLabel(e));
+					const sentence = esc(`${this.nameOf(e.source)} ${this.adapter.edgeLabel(e)} ${this.nameOf(e.target)}`);
+					list += `<li class="kg-route-link" title="${sentence}">${forward ? `${label} ↓` : `↑ ${label}`}</li>`;
+				}
+			}
+			const cls = `kg-route-step${i === this.routeAt ? " here" : ""}${stops.has(id) ? " stop" : ""}`;
+			list += `<li class="${cls}"><button type="button" class="kg-link" data-kg-node="${esc(id)}"${i === this.routeAt ? " aria-current=\"step\"" : ""}>${esc(this.nameOf(id))}</button></li>`;
+		});
+		const nav = this.route ? `<div class="kg-route-nav"><button type="button" class="kg-btn" data-kg-route="prev" title="Previous step (←)" ${this.routeAt === 0 ? "disabled" : ""}>◀</button><span>step ${this.routeAt + 1} of ${nodes.length}</span><button type="button" class="kg-btn" data-kg-route="next" title="Next step (→)" ${this.routeAt === nodes.length - 1 ? "disabled" : ""}>▶</button></div>` : "";
+		const empty = this.stops.length > 1 && !this.route ? "<p class=\"kg-details-hint\">These concepts aren't connected through the relationships shown. Show more relationship types, or pick other stops.</p>" : "";
+		this.details.innerHTML = `<div class="kg-route"><div class="kg-route-head"><h3>${head}</h3><button type="button" class="kg-btn" data-kg-route="end" title="Leave route mode (Esc)">✕</button></div>` + nav + `<ol class="kg-route-steps">${list}</ol>` + empty + "<p class=\"kg-details-hint\">Shift-click concepts to add or drop stops · click a step or use ← → · click elsewhere or Esc to leave</p></div>";
+		delete this.details.dataset.kgFor;
+	}
 	/** Start walking from the selected concept (else the focus, else any on screen). */
 	startWalk() {
 		const vm = this.vm;
@@ -48045,6 +48299,7 @@ var GraphExplorer = class {
 			...vm.visibleNodes
 		].find((id) => !!id && vm.visibleNodes.has(id));
 		if (!start || !this.view?.isReady) return;
+		this.endRoute();
 		this.walk = new Walk(start);
 		this.walkAim = null;
 		this.root.classList.add("kg-walking");
@@ -48468,6 +48723,88 @@ var GraphViewModel = class {
 			id
 		};
 		this.recompute(start ?? id);
+		this.emitState("expansion");
+		return added;
+	}
+	/**
+	* The shortest route through `stops` in order (through shown relations,
+	* within the scope): the concepts on it, and the link taken into each one
+	* after the first. Null when a stop can't be reached from the one before.
+	*/
+	shortestRoute(stops) {
+		if (!stops.length || stops.some((s) => !this.engine.hasNode(s) || !this.inScope(s))) return null;
+		const nodes = [stops[0]], edges = [];
+		for (let i = 1; i < stops.length; i++) {
+			const leg = this.leg(stops[i - 1], stops[i]);
+			if (!leg) return null;
+			nodes.push(...leg.nodes.slice(1));
+			edges.push(...leg.edges);
+		}
+		return {
+			nodes,
+			edges
+		};
+	}
+	/** One leg of a route: BFS from `a` to `b`, remembering the link into each concept. */
+	leg(a, b) {
+		if (a === b) return {
+			nodes: [a],
+			edges: []
+		};
+		const prev = /* @__PURE__ */ new Map([[a, null]]);
+		const queue = [a];
+		for (let i = 0; i < queue.length; i++) {
+			const cur = queue[i];
+			for (const e of this.engine.edgesOf(cur)) {
+				if (!this.edgeShown(e)) continue;
+				const next = e.source === cur ? e.target : e.source;
+				if (prev.has(next)) continue;
+				prev.set(next, {
+					from: cur,
+					edge: e.id
+				});
+				if (next === b) {
+					const nodes = [b], edges = [];
+					for (let p = prev.get(b); p; p = prev.get(p.from)) {
+						nodes.unshift(p.from);
+						edges.unshift(p.edge);
+					}
+					return {
+						nodes,
+						edges
+					};
+				}
+				queue.push(next);
+			}
+		}
+		return null;
+	}
+	/**
+	* Bring `ids` (a route, in order) onto the screen: the ones not shown are
+	* added, each run laid out as a chain from the shown concept before it.
+	* The rest of the view stays. Returns the concepts added.
+	*/
+	showAll(ids) {
+		const added = [];
+		let run = [], before;
+		const flush = () => {
+			if (run.length) this.placeChain(run, before);
+			run = [];
+		};
+		for (const id of ids) {
+			if (!this.engine.hasNode(id) || !this.inScope(id)) continue;
+			if (this._visibleNodes.has(id) || added.includes(id)) {
+				flush();
+				before = id;
+				continue;
+			}
+			run.push(id);
+			added.push(id);
+		}
+		flush();
+		if (!added.length) return [];
+		for (const n of added) if (!this.roots.has(n)) this.roots.set(n, 0);
+		this.recompute(ids[0]);
 		this.emitState("expansion");
 		return added;
 	}

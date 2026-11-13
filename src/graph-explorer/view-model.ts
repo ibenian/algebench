@@ -231,6 +231,68 @@ export class GraphViewModel<N, E> {
         return added;
     }
 
+    /**
+     * The shortest route through `stops` in order (through shown relations,
+     * within the scope): the concepts on it, and the link taken into each one
+     * after the first. Null when a stop can't be reached from the one before.
+     */
+    shortestRoute(stops: string[]): { nodes: string[]; edges: string[] } | null {
+        if (!stops.length || stops.some((s) => !this.engine.hasNode(s) || !this.inScope(s))) return null;
+        const nodes = [stops[0]!], edges: string[] = [];
+        for (let i = 1; i < stops.length; i++) {
+            const leg = this.leg(stops[i - 1]!, stops[i]!);
+            if (!leg) return null;
+            nodes.push(...leg.nodes.slice(1));
+            edges.push(...leg.edges);
+        }
+        return { nodes, edges };
+    }
+
+    /** One leg of a route: BFS from `a` to `b`, remembering the link into each concept. */
+    private leg(a: string, b: string): { nodes: string[]; edges: string[] } | null {
+        if (a === b) return { nodes: [a], edges: [] };
+        const prev = new Map<string, { from: string; edge: string } | null>([[a, null]]);
+        const queue = [a];
+        for (let i = 0; i < queue.length; i++) {
+            const cur = queue[i]!;
+            for (const e of this.engine.edgesOf(cur)) {
+                if (!this.edgeShown(e)) continue;
+                const next = e.source === cur ? e.target : e.source;
+                if (prev.has(next)) continue;
+                prev.set(next, { from: cur, edge: e.id });
+                if (next === b) {
+                    const nodes = [b], edges: string[] = [];
+                    for (let p = prev.get(b); p; p = prev.get(p.from)) { nodes.unshift(p.from); edges.unshift(p.edge); }
+                    return { nodes, edges };
+                }
+                queue.push(next);
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Bring `ids` (a route, in order) onto the screen: the ones not shown are
+     * added, each run laid out as a chain from the shown concept before it.
+     * The rest of the view stays. Returns the concepts added.
+     */
+    showAll(ids: string[]): string[] {
+        const added: string[] = [];
+        let run: string[] = [], before: string | undefined;
+        const flush = () => { if (run.length) this.placeChain(run, before); run = []; };
+        for (const id of ids) {
+            if (!this.engine.hasNode(id) || !this.inScope(id)) continue;
+            if (this._visibleNodes.has(id) || added.includes(id)) { flush(); before = id; continue; }
+            run.push(id); added.push(id);
+        }
+        flush();
+        if (!added.length) return [];
+        for (const n of added) if (!this.roots.has(n)) this.roots.set(n, 0);
+        this.recompute(ids[0]);
+        this.emitState('expansion');
+        return added;
+    }
+
     /** Shortest path [one of `from` …, id] by multi-source BFS through shown relations; [id] if none. */
     private pathFrom(from: ReadonlySet<string>, id: string): string[] {
         const prev = new Map<string, string | null>();

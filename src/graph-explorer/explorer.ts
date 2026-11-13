@@ -101,6 +101,10 @@ export class GraphExplorer<N, E> {
     private walkAim: string | null = null;
     private hopping = false;
     private readonly walkCaption: HTMLElement;
+    /** Route mode: the stops picked (Shift-click), the shortest path through them (null: none yet / no connection), and the step the learner is on. */
+    private stops: string[] = [];
+    private route: { nodes: string[]; edges: string[] } | null = null;
+    private routeAt = 0;
     private lastMountedMode: PresentationMode | null = null;
     private searchHits: string[] = [];
     private searchIndex = -1;
@@ -191,6 +195,8 @@ export class GraphExplorer<N, E> {
             this.view = new CytoscapeGraphView(this.canvas, this.vm, this.adapter, {
                 reducedMotion: this.reducedMotion,
                 onZoom: (pct) => { zoomLabel.textContent = `${pct}%`; },
+                onMultiTap: (id) => this.toggleStop(id),
+                onBackgroundTap: () => this.endRoute(),
             });
             this.viewInit = this.view.init().catch((err) => {
                 console.error('[graph-explorer] failed to start the renderer', err);
@@ -392,6 +398,7 @@ export class GraphExplorer<N, E> {
     }
 
     private renderDetails(): void {
+        if (this.stops.length) { this.renderRoute(); return; }
         const vm = this.vm;
         const sel = vm.selection;
         if (sel?.kind === 'node') {
@@ -457,6 +464,8 @@ export class GraphExplorer<N, E> {
             if (addHit) { this.pickSearch(addHit.dataset.kgAdd!, true); return; }
             if (hit) { this.pickSearch(hit.dataset.kgHit!); return; }
             if (!t.closest('.kg-details')) return;
+            const routeBtn = t.closest<HTMLElement>('[data-kg-route]');
+            if (routeBtn) { this.routeAction(routeBtn.dataset.kgRoute!); return; }
             const nodeBtn = t.closest<HTMLElement>('[data-kg-node]');
             if (nodeBtn) { this.selectAndShow(nodeBtn.dataset.kgNode!); return; }
             const edgeBtn = t.closest<HTMLElement>('[data-kg-edge]');
@@ -488,7 +497,7 @@ export class GraphExplorer<N, E> {
         });
         this.searchInput.addEventListener('blur', () => setTimeout(() => this.hideSearch(), 150));
         root.addEventListener('keydown', (ev) => this.onKey(ev));
-        this.unsubs.push(this.vm.events.on('state', ({ reason }) => this.onWalkState(reason)));
+        this.unsubs.push(this.vm.events.on('state', ({ reason }) => { this.onWalkState(reason); this.onRouteState(reason); }));
         // Clicking the canvas must give the graph keyboard focus, or its keys
         // fall through to the app's own single-letter shortcuts (C opens chat).
         // Cytoscape's mousedown handler deliberately blurs the active element
@@ -516,6 +525,7 @@ export class GraphExplorer<N, E> {
         const t = ev.target as HTMLElement;
         if (t.closest('input, textarea, select')) return;
         if (ev.metaKey || ev.ctrlKey) return;
+        if (this.stops.length && this.routeKey(ev)) { ev.preventDefault(); ev.stopPropagation(); return; }
         if (this.walk && this.walkKey(ev, t)) { ev.preventDefault(); ev.stopPropagation(); return; }
         const vm = this.vm;
         const sel = vm.selection?.kind === 'node' ? vm.selection.id : null;
@@ -541,6 +551,128 @@ export class GraphExplorer<N, E> {
         if (handled) { ev.preventDefault(); ev.stopPropagation(); }
     }
 
+    // ---------- route mode ----------
+
+    /**
+     * Shift/⌘/Ctrl-click: add a stop (the concept selected before counts as
+     * the first), or drop one already picked. Two stops or more: the shortest
+     * route through them in order, brought on screen, lit, and listed in the
+     * details panel as directions to step through.
+     */
+    toggleStop(id: string): void {
+        if (this.walk) this.endWalk();
+        if (!this.stops.length) {
+            const sel = this.vm.selection;
+            if (sel?.kind === 'node' && sel.id !== id) this.stops.push(sel.id);
+        }
+        const at = this.stops.indexOf(id);
+        if (at >= 0) this.stops.splice(at, 1); else this.stops.push(id);
+        if (!this.stops.length) { this.endRoute(); return; }
+        this.root.classList.add('kg-routing');
+        this.route = this.stops.length > 1 ? this.vm.shortestRoute(this.stops) : null;
+        if (this.route) this.vm.showAll(this.route.nodes);
+        // A new stop: stand on it (at the end of the route when it is the last).
+        const nodes = this.route?.nodes ?? this.stops;
+        this.routeAt = at >= 0 ? 0 : Math.max(0, nodes.lastIndexOf(this.stops[this.stops.length - 1]!));
+        this.routeStep(this.routeAt, false);
+        if (this.route) this.view?.fitTo(this.route.nodes);
+    }
+
+    endRoute(): void {
+        if (!this.stops.length && !this.route) return;
+        this.stops = [];
+        this.route = null;
+        this.routeAt = 0;
+        this.root.classList.remove('kg-routing');
+        this.view?.setRoute(null);
+        if (!this.walk) this.walkCaption.hidden = true;
+        this.renderChrome();
+    }
+
+    /** Stand on step `i` of the route: selected (the panel shows the route), lit, and its link read out. */
+    private routeStep(i: number, follow = true): void {
+        const nodes = this.route?.nodes ?? this.stops;
+        if (!nodes.length) return;
+        this.routeAt = Math.max(0, Math.min(nodes.length - 1, i));
+        const here = nodes[this.routeAt]!;
+        this.walkSelect(here);
+        this.view?.setRoute({ stops: this.stops, nodes: this.route?.nodes ?? [], edges: this.route?.edges ?? [], here });
+        if (follow) this.view?.follow(here);
+        const edgeId = this.route && this.routeAt > 0 ? this.route.edges[this.routeAt - 1] : undefined;
+        const edge = edgeId ? this.vm.engine.getEdge(edgeId) : null;
+        if (edge) {
+            const [a, b] = [edge.source, edge.target].map((v) => `<b>${esc(this.nameOf(v))}</b>`);
+            this.walkSay(`${a} <span class="kg-walk-rel">${esc(this.adapter.edgeLabel(edge))} →</span> ${b}`);
+        } else if (this.route) this.walkSay(`Route start: <b>${esc(this.nameOf(here))}</b> — <kbd>→</kbd> to step along`);
+        else if (this.stops.length > 1) this.walkSay('No route: these concepts aren\'t connected by the relationships shown');
+        else this.walkSay(`Shift-click another concept to find the shortest route from <b>${esc(this.nameOf(here))}</b>`);
+        this.renderChrome();
+    }
+
+    private routeAction(action: string): void {
+        if (action === 'prev') this.routeStep(this.routeAt - 1);
+        else if (action === 'next') this.routeStep(this.routeAt + 1);
+        else if (action === 'end') this.endRoute();
+    }
+
+    private routeKey(ev: KeyboardEvent): boolean {
+        if (ev.altKey) return false;
+        const last = (this.route?.nodes ?? this.stops).length - 1;
+        switch (ev.key) {
+            case 'ArrowLeft': case 'ArrowUp': this.routeStep(this.routeAt - 1); return true;
+            case 'ArrowRight': case 'ArrowDown': this.routeStep(this.routeAt + 1); return true;
+            case 'Home': this.routeStep(0); return true;
+            case 'End': this.routeStep(last); return true;
+            case 'Escape': this.endRoute(); return true;
+            default: return false;
+        }
+    }
+
+    /** A click while routing: a step of the route is stood on; anything else (or deselecting) leaves route mode. */
+    private onRouteState(reason: string): void {
+        if (!this.stops.length || this.hopping || reason !== 'selection') return;
+        const sel = this.vm.selection;
+        const nodes = this.route?.nodes ?? this.stops;
+        const i = sel?.kind === 'node' ? nodes.indexOf(sel.id) : -1;
+        if (i >= 0) this.routeStep(i);
+        else this.endRoute();
+    }
+
+    /** The details panel while routing: the route as directions, each step a button, with the link between steps. */
+    private renderRoute(): void {
+        const nodes = this.route?.nodes ?? this.stops;
+        const stops = new Set(this.stops);
+        const hops = this.route ? this.route.edges.length : 0;
+        const head = this.route ? `Route · ${hops} hop${hops === 1 ? '' : 's'}`
+            : this.stops.length > 1 ? 'No route' : 'Route';
+        let list = '';
+        nodes.forEach((id, i) => {
+            if (i > 0 && this.route) {
+                const e = this.vm.engine.getEdge(this.route.edges[i - 1]!);
+                if (e) {
+                    const forward = e.source === nodes[i - 1];
+                    const label = esc(this.adapter.edgeLabel(e));
+                    const sentence = esc(`${this.nameOf(e.source)} ${this.adapter.edgeLabel(e)} ${this.nameOf(e.target)}`);
+                    list += `<li class="kg-route-link" title="${sentence}">${forward ? `${label} ↓` : `↑ ${label}`}</li>`;
+                }
+            }
+            const cls = `kg-route-step${i === this.routeAt ? ' here' : ''}${stops.has(id) ? ' stop' : ''}`;
+            list += `<li class="${cls}"><button type="button" class="kg-link" data-kg-node="${esc(id)}"${i === this.routeAt ? ' aria-current="step"' : ''}>${esc(this.nameOf(id))}</button></li>`;
+        });
+        const nav = this.route
+            ? `<div class="kg-route-nav"><button type="button" class="kg-btn" data-kg-route="prev" title="Previous step (←)" ${this.routeAt === 0 ? 'disabled' : ''}>◀</button>`
+              + `<span>step ${this.routeAt + 1} of ${nodes.length}</span>`
+              + `<button type="button" class="kg-btn" data-kg-route="next" title="Next step (→)" ${this.routeAt === nodes.length - 1 ? 'disabled' : ''}>▶</button></div>`
+            : '';
+        const empty = this.stops.length > 1 && !this.route
+            ? '<p class="kg-details-hint">These concepts aren\'t connected through the relationships shown. Show more relationship types, or pick other stops.</p>' : '';
+        this.details.innerHTML = `<div class="kg-route"><div class="kg-route-head"><h3>${head}</h3>`
+            + `<button type="button" class="kg-btn" data-kg-route="end" title="Leave route mode (Esc)">✕</button></div>`
+            + nav + `<ol class="kg-route-steps">${list}</ol>` + empty
+            + '<p class="kg-details-hint">Shift-click concepts to add or drop stops · click a step or use ← → · click elsewhere or Esc to leave</p></div>';
+        delete this.details.dataset.kgFor;
+    }
+
     // ---------- walk mode (walk.ts) ----------
 
     /** Start walking from the selected concept (else the focus, else any on screen). */
@@ -549,6 +681,7 @@ export class GraphExplorer<N, E> {
         const sel = vm.selection?.kind === 'node' ? vm.selection.id : null;
         const start = [sel, vm.focus, ...vm.visibleNodes].find((id): id is string => !!id && vm.visibleNodes.has(id));
         if (!start || !this.view?.isReady) return;
+        this.endRoute();
         this.walk = new Walk(start);
         this.walkAim = null;
         this.root.classList.add('kg-walking');

@@ -18,6 +18,8 @@
 import { MOVE_KEYS, type Move } from '/graph-explorer/walk.js';
 
 /** What walk mode shows: where the walker stands, its moves (in number order), the aimed one, visited concepts and trail links. */
+/** What route mode shows: the stops picked, the shortest path through them, and where along it the learner is. */
+export interface RouteView { stops: string[]; nodes: string[]; edges: string[]; here: string | null }
 export interface WalkView { here: string; moves: Move[]; aim: string | null; visited: ReadonlySet<string>; trail: ReadonlySet<string> }
 import { dimDepth, graphViewSettings, hopDistances, hoverOpacity } from '/graph-explorer/hover-dim.js';
 import type { Core, ElementDefinition, NodeSingular, StylesheetJson } from 'cytoscape';
@@ -49,6 +51,10 @@ export interface CyViewOptions {
     onZoom?: (percent: number) => void;
     /** Called once the first render (and layout) is done. */
     onReady?: () => void;
+    /** A concept Shift/⌘/Ctrl-clicked: added to (or dropped from) a route's stops instead of selected. */
+    onMultiTap?: (id: string) => void;
+    /** The empty canvas clicked (before the selection falls back to the focus). */
+    onBackgroundTap?: () => void;
 }
 
 /** Resolve the app's theme tokens into concrete colours Cytoscape can use. */
@@ -158,6 +164,12 @@ export function buildStylesheet(c: Record<string, string>): StylesheetJson {
         { selector: 'node.walk-aim', style: { 'overlay-color': c.accent!, 'overlay-opacity': 0.35, 'overlay-padding': 10, 'color': c.accent! } },
         { selector: 'node.walk-here', style: { 'border-color': c.accent!, 'border-width': 5, 'width': 30, 'height': 30, 'z-index': 20,
             'underlay-color': c.accent!, 'underlay-opacity': 0.35, 'underlay-padding': 12 } as never },
+        // Route mode: the shortest path through the chosen stops, and where along it the learner is.
+        { selector: 'node.route-node', style: { 'border-color': c.accent!, 'border-width': 3 } },
+        { selector: 'node.route-stop', style: { 'border-color': c.accent!, 'border-width': 4, 'border-style': 'double', 'width': 26, 'height': 26 } as never },
+        { selector: 'node.route-here', style: { 'border-color': c.accent!, 'border-width': 5, 'width': 30, 'height': 30, 'z-index': 20,
+            'underlay-color': c.accent!, 'underlay-opacity': 0.35, 'underlay-padding': 12 } as never },
+        { selector: 'edge.route-edge', style: { 'line-color': c.accent!, 'target-arrow-color': c.accent!, 'width': 4, 'line-style': 'solid', 'color': c.accent!, 'z-index': 15 } as never },
         { selector: 'edge.walk-trail', style: { 'line-color': c.accent!, 'target-arrow-color': c.accent!, 'width': 3.5, 'line-style': 'solid' } },
         { selector: 'edge.walk-way', style: { 'line-color': c.accent!, 'target-arrow-color': c.accent!, 'width': 3, 'line-style': 'dashed', 'color': c.accent! } },
     ] as StylesheetJson;
@@ -180,6 +192,8 @@ export class CytoscapeGraphView<N, E> {
     private dimAround: string | null = null;
     /** Walk mode, as the explorer last drew it (null: not walking). */
     private walk: WalkView | null = null;
+    /** Route mode, as the explorer last drew it (null: no route). */
+    private route: RouteView | null = null;
     private dimTimer: ReturnType<typeof setTimeout> | null = null;
     /** HTML layer over the canvas holding each node's +/− (show/hide neighbours) button. */
     private toggleLayer: HTMLElement | null = null;
@@ -295,9 +309,13 @@ export class CytoscapeGraphView<N, E> {
         // Double-click the background → fit, as in the semantic-graph view.
         cy.on('dbltap', (ev) => { if (ev.target === cy) this.fit(); });
         cy.on('zoom', () => { this.opts.onZoom?.(Math.round(cy.zoom() * 100)); });
-        cy.on('tap', 'node', (ev) => { this.vm.select({ kind: 'node', id: ev.target.id() }); });
+        cy.on('tap', 'node', (ev) => {
+            const oe = ev.originalEvent as MouseEvent | undefined;
+            if (oe && (oe.shiftKey || oe.metaKey || oe.ctrlKey) && this.opts.onMultiTap) { this.opts.onMultiTap(ev.target.id()); return; }
+            this.vm.select({ kind: 'node', id: ev.target.id() });
+        });
         cy.on('tap', 'edge', (ev) => { this.vm.select({ kind: 'edge', id: ev.target.id() }); });
-        cy.on('tap', (ev) => { if (ev.target === cy) this.vm.select(null); });
+        cy.on('tap', (ev) => { if (ev.target === cy) { this.opts.onBackgroundTap?.(); this.vm.select(null); } });
         cy.on('dbltap', 'node', (ev) => {
             const id = ev.target.id();
             if (this.vm.isExpanded(id)) this.vm.collapse(id); else this.vm.expand(id);
@@ -710,6 +728,25 @@ export class CytoscapeGraphView<N, E> {
         cy.zoom({ level: Math.max(cy.minZoom(), Math.min(cy.maxZoom(), cy.zoom() * factor)), renderedPosition: { x: w / 2, y: h / 2 } });
     }
 
+    /** Bring `ids` into view when some are off screen (a route): fitted with a margin, no closer than now. */
+    fitTo(ids: string[]): void {
+        const cy = this.cy;
+        if (!cy || !this.hasSize()) return;
+        let eles = cy.collection();
+        for (const id of ids) eles = eles.union(cy.getElementById(id));
+        if (eles.empty()) return;
+        const bb = eles.boundingBox({}), ext = cy.extent();
+        if (bb.x1 >= ext.x1 && bb.x2 <= ext.x2 && bb.y1 >= ext.y1 && bb.y2 <= ext.y2) return;
+        const run = () => {
+            cy.stop(true, false);
+            const zoom = cy.zoom();
+            cy.fit(eles, 50);
+            if (cy.zoom() > zoom) cy.zoom({ level: zoom, renderedPosition: { x: this.container.clientWidth / 2, y: this.container.clientHeight / 2 } });
+        };
+        // New concepts are still flying in: fit once they land.
+        window.setTimeout(run, 420);
+    }
+
     /** Pan so `id` is centred (keyboard/search navigation). */
     centerOn(id: string): void {
         const cy = this.cy;
@@ -760,7 +797,8 @@ export class CytoscapeGraphView<N, E> {
     /** Re-fade after the graph changed under the pointer (an expand by double-click, new data). */
     private refreshDim(): void {
         if (this.walk) this.drawWalk();
-        if (this.dimAround !== null || this.walk) this.applyDim();
+        if (this.route) this.drawRoute();
+        if (this.dimAround !== null || this.walk || this.route) this.applyDim();
     }
 
     /** The neighbours of `id` on screen, as walk moves: where each sits (on screen) and the link to it. */
@@ -808,6 +846,27 @@ export class CytoscapeGraphView<N, E> {
         });
     }
 
+    /** Draw route mode (null: end it). */
+    setRoute(route: RouteView | null): void {
+        this.route = route;
+        this.drawRoute();
+        this.applyDim();
+    }
+
+    private drawRoute(): void {
+        const cy = this.cy;
+        if (!cy) return;
+        const r = this.route;
+        cy.batch(() => {
+            cy.elements('.route-node, .route-stop, .route-here, .route-edge').removeClass('route-node route-stop route-here route-edge');
+            if (!r) return;
+            for (const v of r.nodes) cy.getElementById(v).addClass('route-node');
+            for (const e of r.edges) cy.getElementById(e).addClass('route-edge');
+            for (const v of r.stops) cy.getElementById(v).addClass('route-stop');
+            if (r.here) cy.getElementById(r.here).addClass('route-here');
+        });
+    }
+
     /** Pan so `id` is centred, animated unless reduced motion is on (the walker's camera). */
     follow(id: string): void { this.centerOn(id); }
 
@@ -817,25 +876,40 @@ export class CytoscapeGraphView<N, E> {
         const mode = graphViewSettings().hoverDim;
         const anchor = this.dimAround ?? this.walk?.here ?? null;      // walking: faded around the walker
         const around = anchor !== null && mode !== 'off' ? cy.getElementById(anchor) : null;
+        // A route (and no hover): the route stays lit, the rest fades by its distance from the route.
+        const route = this.dimAround === null && mode !== 'off' && this.route && this.route.nodes.length > 1
+            ? this.route.nodes.filter((v) => cy.getElementById(v).nonempty()) : null;
+        if (route?.length) { this.fadeFrom(route, mode, 1); return; }
         if (!around || around.empty()) {
             cy.batch(() => cy.elements().removeStyle('opacity'));
             for (const btn of this.toggles.values()) btn.style.opacity = '';
             return;
         }
+        this.fadeFrom([around.id()], mode, 0);
+    }
+
+    /** Fade by hops from `from`; `shift` more hops count as "near" (a route keeps only itself lit). */
+    private fadeFrom(from: string[], mode: ReturnType<typeof graphViewSettings>['hoverDim'], shift: number): void {
+        const cy = this.cy!;
         const ext = cy.extent();
         const onScreen = cy.nodes().filter((n) => {
             const p = n.position();
             return p.x >= ext.x1 && p.x <= ext.x2 && p.y >= ext.y1 && p.y <= ext.y2;
         }).length;
         const depth = dimDepth(onScreen);
-        const hops = hopDistances(around.id(), (v) => cy.getElementById(v).neighborhood('node').map((n) => n.id()));
+        const hops = hopDistances(from, (v) => cy.getElementById(v).neighborhood('node').map((n) => n.id()));
         let farthest = 0;
         for (const h of hops.values()) farthest = Math.max(farthest, h);
-        const opacity = (v: string) => hoverOpacity(mode, hops.get(v) ?? Infinity, depth, farthest);
+        const opacity = (v: string) => { const h = hops.get(v) ?? Infinity; return hoverOpacity(mode, h === 0 ? 0 : h + shift, depth, farthest + shift); };
         cy.batch(() => {
             cy.nodes().forEach((n) => { n.style('opacity', opacity(n.id())); });
             // A link is as faded as its fainter end: the hovered concept's own links and those among its neighbours stay.
-            cy.edges().forEach((e) => { e.style('opacity', Math.min(opacity(e.source().id()), opacity(e.target().id()))); });
+            // On a route, only its own links stay lit: a shortcut between two of its concepts fades like the one-hop ring.
+            const lit = shift ? new Set(this.route?.edges ?? []) : null;
+            cy.edges().forEach((e) => {
+                const ends = Math.min(opacity(e.source().id()), opacity(e.target().id()));
+                e.style('opacity', lit && !lit.has(e.id()) ? Math.min(ends, hoverOpacity(mode, 1 + shift, depth, farthest + shift)) : ends);
+            });
         });
         for (const [v, btn] of this.toggles) btn.style.opacity = String(opacity(v));
     }
