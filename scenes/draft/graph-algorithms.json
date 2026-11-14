@@ -41119,6 +41119,33 @@
               "codeRef": {"file": "floyd-warshall", "line": 9}
             },
             {
+              "id": "dist-ik",
+              "type": "expression_label",
+              "position": [7.6, -3.7, 0],
+              "textExpr": "dataTable('trace', frame, 'i') < 0 ? 'dist[i][k]: —' : concat('dist[i][k] = dist[', dataTable('trace', frame, 'i'), '][', dataTable('trace', frame, 'k'), '] = ', arrayAt(dataTable('trace', frame, 'dText'), dataTable('trace', frame, 'i') * 4 + dataTable('trace', frame, 'k')))",
+              "connectTo": {"object": "dist", "indexExpr": "dataTable('trace', frame, 'i') < 0 ? -1 : dataTable('trace', frame, 'i') * 4 + dataTable('trace', frame, 'k')"},
+              "codeRef": {"file": "floyd-warshall", "line": 10},
+              "highlightExpr": "dataTable('trace', frame, 'i') >= 0"
+            },
+            {
+              "id": "dist-kj",
+              "type": "expression_label",
+              "position": [7.6, -3.7, 0],
+              "textExpr": "dataTable('trace', frame, 'i') < 0 ? 'dist[k][j]: —' : concat('dist[k][j] = dist[', dataTable('trace', frame, 'k'), '][', dataTable('trace', frame, 'j'), '] = ', arrayAt(dataTable('trace', frame, 'dText'), dataTable('trace', frame, 'k') * 4 + dataTable('trace', frame, 'j')))",
+              "connectTo": {"object": "dist", "indexExpr": "dataTable('trace', frame, 'i') < 0 ? -1 : dataTable('trace', frame, 'k') * 4 + dataTable('trace', frame, 'j')"},
+              "codeRef": {"file": "floyd-warshall", "line": 10},
+              "highlightExpr": "dataTable('trace', frame, 'i') >= 0"
+            },
+            {
+              "id": "dist-ij",
+              "type": "expression_label",
+              "position": [7.6, -3.7, 0],
+              "textExpr": "dataTable('trace', frame, 'i') < 0 ? 'dist[i][j]: —' : concat('dist[i][j] = dist[', dataTable('trace', frame, 'i'), '][', dataTable('trace', frame, 'j'), '] = ', arrayAt(dataTable('trace', frame, 'dText'), dataTable('trace', frame, 'i') * 4 + dataTable('trace', frame, 'j')))",
+              "connectTo": {"object": "dist", "indexExpr": "dataTable('trace', frame, 'i') < 0 ? -1 : dataTable('trace', frame, 'i') * 4 + dataTable('trace', frame, 'j')"},
+              "codeRef": {"file": "floyd-warshall", "line": 10},
+              "highlightExpr": "dataTable('trace', frame, 'i') >= 0 and dataTable('trace', frame, 'line') == 11"
+            },
+            {
               "id": "check",
               "type": "expression_label",
               "position": [7.6, -3.7, 0],

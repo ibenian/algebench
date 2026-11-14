@@ -4334,6 +4334,12 @@ def floyd_warshall_scene(header):
         label('k', f"{c('k')} < 0 ? 'k: —' : concat('k = ', {c('k')}, '  (stops allowed: 0 … ', {c('k')}, ')')", ['graph', c('k')], L('for k in range(n)'), 'floyd-warshall'),
         label('i', f"{c('i')} < 0 ? 'i: —' : concat('i = ', {c('i')})", ['graph', c('i')], line_of(FW_SOURCE, 'for i in range(n)', 'for k in range(n)'), 'floyd-warshall'),
         label('j', f"{c('j')} < 0 ? 'j: —' : concat('j = ', {c('j')})", ['graph', c('j')], L('for j in range(n)'), 'floyd-warshall'),
+        # The three cells the check reads, as the code names them, each wired to its cell in the matrix.
+        *[{**label(f'dist-{a}{b}', f"{c('i')} < 0 ? 'dist[{a}][{b}]: —' : concat('dist[{a}][{b}] = dist[', {c(a)}, '][', {c(b)}, '] = ', "
+                                 f"arrayAt({c('dText')}, {c(a)} * {n} + {c(b)}))",
+                 ['dist', f"{c('i')} < 0 ? -1 : {c(a)} * {n} + {c(b)}"], L('if dist[i][k] + dist[k][j]'), 'floyd-warshall'),
+           'highlightExpr': f"{c('i')} >= 0" + (f" and {c('line')} == {L('dist[i][j] = dist[i][k]')}" if (a, b) == ('i', 'j') else '')}
+          for a, b in (('i', 'k'), ('k', 'j'), ('i', 'j'))],
         {**label('check', c('checkText'), None, L('if dist[i][k] + dist[k][j]'), 'floyd-warshall'),
          'highlightExpr': f"not equalText({c('checkText')}, 'check: —')"},
     ]

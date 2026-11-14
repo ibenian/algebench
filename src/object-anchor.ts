@@ -1,6 +1,6 @@
 /** Presentation anchors resolved through the scene registry, without control coupling. */
 import { state } from '/state.js';
-import { dataToWorld } from '/coords.js';
+import { dataToWorld, worldToData } from '/coords.js';
 import type { Vec3 } from '/coords.js';
 import type { Object3D,Vector3,Mesh,BufferGeometry } from 'three';
 import type { ArrayCellTarget } from '/objects/array.js';
@@ -51,6 +51,15 @@ export function objectCellAnchor(name:string,index:number):{position:Vec3;corner
     for(const mesh of tracker.planeMeshes??[]) {
         const cells=mesh.userData.arrayCellTarget as ArrayCellTarget|undefined;
         if(mesh.visible&&cells){const at=cells.at(index);return at&&{...at,vertical:cells.vertical,graph:cells.graph,round:cells.round,ports:cells.ports?.(index)};}
+        // A tensor's cells, row by row: index row * cols + col, so a label's wire can point at one cell.
+        const region=mesh.userData.tensorRegion as TensorRegion|undefined;
+        if(mesh.visible&&region){
+            if(!Number.isInteger(index)||index<0||index>=region.rows*region.cols)return null;
+            const r=Math.floor(index/region.cols),c=index%region.cols;
+            const corners=region.corners(r,r,c,c).map(p=>worldToData(p) as number[]);
+            const position=[0,1,2].map(k=>corners.reduce((s,p)=>s+p[k]!,0)/corners.length) as Vec3;
+            return {position,corners,vertical:false};
+        }
     }
     return null;
 }
