@@ -1416,7 +1416,35 @@ def count_islands(grid):
             if grid[r][c] == 1:
                 count += 1  # land no fill has reached: a new island
                 sink(r, c)
-    return count"""
+    return count
+
+def minutes_to_rot(grid):
+    rows, cols = len(grid), len(grid[0])
+    queue = deque()
+    fresh = 0
+    for r in range(rows):
+        for c in range(cols):
+            if grid[r][c] == 2:
+                queue.append((r, c))  # every source starts in the queue
+            elif grid[r][c] == 1:
+                fresh += 1
+    minutes = 0
+    while queue and fresh:
+        for _ in range(len(queue)):  # one whole ring per minute
+            r, c = queue.popleft()
+            for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                nr, nc = r + dr, c + dc
+                if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == 1:
+                    grid[nr][nc] = 2
+                    fresh -= 1
+                    queue.append((nr, nc))
+        minutes += 1
+    return minutes if fresh == 0 else -1"""
+# Rotting oranges: 2 rotten, 1 fresh, 0 empty. Two rotten ones in opposite corners, so two fronts spread and meet.
+ORANGES = [[2, 1, 1, 1, 0, 1],
+           [1, 1, 0, 1, 1, 1],
+           [1, 0, 1, 1, 1, 1],
+           [1, 1, 1, 0, 1, 2]]
 # A winding region of 1s around a 0 hole it encloses (left alone: another colour), and a block of 1s at the bottom
 # left that touches the region only at a corner (left alone: corners are not neighbours).
 IMAGE = [[1, 1, 0, 2, 2, 2],
@@ -1576,6 +1604,60 @@ def islands_trace(image):
     return trace
 
 
+def rot_trace(grid):
+    """minutes_to_rot on grid. Per frame: img (flattened); ring (per cell, the minute it rotted: 0 a source, −1 not
+    rotten) and src (which source's front reached it: 1, 2, … in scan order; 0 none); r, c, cur (the cell taken from
+    the queue, −1 none) and nbr (the cell it just rotted, −1 none); queue as "(r, c)" texts; fresh; minutes.
+
+    The scan gets a frame per source and one for the count; the spread, a frame per ring, one per orange rotted
+    (a cell that rots nothing is not shown) and one per minute counted."""
+    rows, cols = len(grid), len(grid[0])
+    L = lambda t: line_of(GRID_SOURCE, t, 'def minutes_to_rot')
+    at = lambda r, c: r * cols + c
+    img = [x for row in grid for x in row]
+    st = {'img': list(img), 'ring': [-1] * (rows * cols), 'src': [0] * (rows * cols), 'r': -1, 'c': -1, 'cur': -1, 'nbr': -1,
+          'queue': [], 'fresh': 0, 'minutes': 0}
+    trace, emit = recorder(st)
+    put = lambda col, i, k: st.update({col: [k if j == i else x for j, x in enumerate(st[col])]})
+    emit(L('rows, cols ='), 'A crate of oranges: 2 is rotten, 1 fresh, 0 an empty slot. Each minute, every rotten orange rots the fresh ones next to it. How long until none is fresh?')
+    emit(L('queue = deque()'), 'The queue starts empty: this time there is not one start, but several.')
+    q = []
+    for r in range(rows):
+        for c in range(cols):
+            if img[at(r, c)] == 2:
+                q.append((r, c)); put('ring', at(r, c), 0); put('src', at(r, c), len(q))
+                st.update(r=r, c=c, cur=at(r, c), queue=st['queue'] + [f'({r}, {c})'])
+                emit(L('queue.append((r, c))  #'), f'({r}, {c}) is rotten: a source. It joins the queue at minute 0'
+                     + ('.' if len(q) == 1 else ', beside the first: every source starts in the queue together.'))
+    st.update(r=-1, c=-1, cur=-1, fresh=sum(1 for x in img if x == 1))
+    emit(L('fresh += 1'), f'The same scan counts the fresh oranges: {st["fresh"]}. The count tells when to stop, and at the end whether any was never reached.')
+    emit(L('minutes = 0'), 'No minute has passed.')
+    while q and st['fresh']:
+        k = st['minutes'] + 1
+        st.update(r=-1, c=-1, cur=-1, nbr=-1)
+        emit(L('for _ in range(len(queue))'), f'Minute {k}. The queue holds exactly the {len(q)} orange{"" if len(q) == 1 else "s"} that rotted in minute {k - 1}: '
+             f'process those {len(q)} and no more, so one pass of this loop is one minute.')
+        for _ in range(len(q)):
+            r, c = q.pop(0); st['queue'] = st['queue'][1:]
+            st.update(r=r, c=c, cur=at(r, c), nbr=-1)
+            for dr, dc in DIRS:
+                nr, nc = r + dr, c + dc
+                if 0 <= nr < rows and 0 <= nc < cols and st['img'][at(nr, nc)] == 1:
+                    put('img', at(nr, nc), 2); put('ring', at(nr, nc), k); put('src', at(nr, nc), st['src'][at(r, c)])
+                    q.append((nr, nc))
+                    st.update(nbr=at(nr, nc), fresh=st['fresh'] - 1, queue=st['queue'] + [f'({nr}, {nc})'])
+                    emit(L('grid[nr][nc] = 2'), f'({r}, {c}) rots ({nr}, {nc}) in minute {k}. Marked as it is queued; {st["fresh"]} fresh left.')
+        st.update(r=-1, c=-1, cur=-1, nbr=-1, minutes=k)
+        emit(L('minutes += 1'), f'Minute {k} is over: minutes = {k}.' + (f' {st["fresh"]} fresh left.' if st['fresh'] else ' None is fresh.'))
+    emit(L('while queue and fresh'), 'No fresh orange is left, so the loop stops. Without `and fresh` it would run one more pass over the last ring, rot nothing, and count a minute too many.'
+         if not st['fresh'] else 'The queue is empty but fresh oranges remain: no front can reach them.')
+    emit(L('return minutes if fresh == 0'), (f'{st["minutes"]} minutes. Each cell shows the minute it rotted: its distance to the **nearest** source. '
+         'The two fronts (purple and orange) spread at the same speed and stop where they meet, as if one BFS had started from a hidden node joined to every source. '
+         'A fresh orange walled off from every source would leave fresh above 0: return -1.') if not st['fresh']
+         else f'{st["fresh"]} oranges can never rot: return -1.')
+    return trace
+
+
 def grid_annotations():
     """The Code panel's hover docs for the grid scene: flood fill by recursion, then by a queue."""
     S = GRID_SOURCE
@@ -1642,6 +1724,15 @@ def grid_annotations():
                  'so `image[nr][nc]` is never read off the image.'),
         doc_block(S, 'while queue', 'queue.append((nr, nc))', 'Each cell is queued at most once and checks four '
                   'neighbours, so the loop does $O(R \\cdot C)$ work.'),
+        kg(doc('minutes_to_rot', 'Rotting Oranges: how many minutes until no orange is fresh, or `-1` when some can never rot. A **multi-source BFS**: $O(R \\cdot C)$.'),
+           'dsa.multi-source-bfs', 'dsa.bfs'),
+        doc('fresh', 'How many fresh oranges are left. It stops the loop, and at the end tells whether any was unreachable.'),
+        doc('minutes', 'Minutes passed: the number of whole rings processed.'),
+        kg(doc_expr(S, 'queue.append((r, c))  #', 'queue.append((r, c))', 'Every source goes in before the search starts, all at distance 0. From then on it is ordinary BFS: the result is each cell\'s distance to its **nearest** source.'),
+           'dsa.multi-source-bfs', 'dsa.bfs'),
+        doc_expr(S, 'while queue and fresh', 'queue and fresh', 'Stops when nothing is left to spread from, or nothing left to rot. Without `and fresh` the last ring would be processed too, adding a minute in which nothing happens.'),
+        doc_expr(S, 'for _ in range(len(queue))', 'range(len(queue))', 'The length is read **once**, before the pass. Cells queued during the pass belong to the next ring and wait for the next minute. This is how BFS counts in levels.'),
+        doc_expr(S, 'return minutes if fresh == 0', 'minutes if fresh == 0 else -1', 'A fresh orange cut off from every rotten one is never reached.'),
     ]
 
 
@@ -1735,6 +1826,39 @@ def grid_scene(header):
     elements += marks
     bfs_elements += marks
     island_elements += marks
+    # The multi-source step: its own crate. A rotten cell shows the minute it rotted and takes its source's colour.
+    rtrace = rot_trace(ORANGES)
+    orows, ocols = len(ORANGES), len(ORANGES[0])
+    LM = lambda t: line_of(GRID_SOURCE, t, 'def minutes_to_rot')
+    ocells = [{'x': round(-5.6 + c * cell, 3), 'y': round(2.9 - r * cell, 3)} for r in range(orows) for c in range(ocols)]
+    o = lambda col: f"dataTable('ff_rot', frame, '{col}')"
+    oc = lambda col: f"dataTable('orangeCells', idx, '{col}')"
+    oring, osrc, opx = f"arrayAt({o('ring')}, idx)", f"arrayAt({o('src')}, idx)", f"arrayAt({o('img')}, idx)"
+    rot_elements = [
+        {'id': 'crate', 'type': 'graph', 'label': 'grid', 'lengthExpr': str(orows * ocols), 'itemType': 'string',
+         'valueExpr': f"{oring} >= 0 ? concat({oring}) : ({opx} == 1 ? '·' : '')",
+         'positionExpr': [oc('x'), oc('y'), '0'],
+         'nodeShape': 'rect', 'nodeWidth': 0.88, 'nodeHeight': 0.88, 'nodeCornerRadius': 0.12, 'valueLabel': 'inside', 'showIndices': False,
+         'axisLabels': 'plane',
+         'colorExpr': f"idx == {o('cur')} or idx == {o('nbr')} ? '{GOLD}' : ({osrc} == 1 ? '#b69bea' : ({osrc} == 2 ? '#e5a65c' : ({opx} == 1 ? '#9dbde3' : '#3a4a5e')))",
+         'connectTo': {'indexExpr': f"idx == {o('cur')} ? {o('nbr')} : -1", 'pinned': True, 'arrow': True, 'bendExpr': '0', 'color': '{GOLD}'.format(GOLD=GOLD),
+                       'highlightExpr': 'true'}},
+        {'id': 'queue', 'type': 'array', 'label': 'queue', 'labelSide': 'left', 'itemType': 'text', 'origin': [-3.6, -2.4, 0],
+         'cellSize': 1.05, 'fontSize': 13, 'axisLabels': 'plane', 'color': '#e67db0',
+         'lengthExpr': f"arrayCount({o('queue')})", 'valueExpr': f"arrayAt({o('queue')}, idx)",
+         'highlightExpr': f"idx == arrayCount({o('queue')}) - 1 and ({o('line')} == {LM('grid[nr][nc] = 2')} or {o('line')} == {LM('queue.append((r, c))  #')})"},
+        *[{**l, 'position': [7.6, 0.6, 0]} for l in [
+            label('rc', f"{o('r')} < 0 ? '(r, c): —' : concat('(r, c) = (', {o('r')}, ', ', {o('c')}, ')')", ['crate', o('cur')], LM('r, c = queue.popleft()'), 'grid-graphs'),
+            label('fresh', f"concat('fresh = ', {o('fresh')})", None, LM('fresh = 0'), 'grid-graphs'),
+            {**label('minutes', f"concat('minutes = ', {o('minutes')})", None, LM('minutes = 0'), 'grid-graphs'),
+             'highlightExpr': f"{o('line')} == {LM('minutes += 1')}"}]],
+        *[{'id': f'or-row-{r}', 'type': 'text', 'text': str(r), 'position': [round(-5.6 - 0.8 * cell, 3), round(2.9 - r * cell, 3), 0],
+           'color': '#8aa0b8', 'fontSize': 12} for r in range(orows)],
+        *[{'id': f'or-col-{k}', 'type': 'text', 'text': str(k), 'position': [round(-5.6 + k * cell, 3), round(2.9 + 0.75 * cell, 3), 0],
+           'color': '#8aa0b8', 'fontSize': 12} for k in range(ocols)],
+        {'id': 'or-row-head', 'type': 'text', 'text': 'r \\ c', 'position': [round(-5.6 - 0.8 * cell, 3), round(2.9 + 0.75 * cell, 3), 0],
+         'color': '#6b7a8c', 'fontSize': 10},
+    ]
     return run_scene('grid-graphs', 'A grid is a graph (islands, flood fill)', header, f"""**Signal:** a 2D grid of cells, with moves up, down, left and right: flood fill, islands, mazes, rotting oranges.
 
 A grid **is** a graph, just not written as one: every cell is a node, and two cells are joined when they touch side by side. There is no adjacency list to build. The neighbours of `(r, c)` come from four offsets, `(1, 0)`, `(-1, 0)`, `(0, 1)` and `(0, -1)`, and a test: inside the grid, and the right kind of cell. Every traversal from the earlier scenes then works unchanged.
@@ -1747,23 +1871,27 @@ Gold is the call running now, pink cells wait on the call stack, and the edge fr
 
 **Islands** (third step, `count_islands`): read the same image as a map, with 1 as land. Scan every cell; each land cell that no fill has reached is a **new island**: count it, then flood-fill it away (sink it) so it is never counted again. The image holds two: the winding region, and the block at the bottom left that touches it only at a corner. This is the DFS scene's loop over every node, on a grid: one fill covers one piece.
 
+**Many starts at once** (fourth step, `minutes_to_rot`): Rotting Oranges. Every rotten orange is a start, so they **all** go into the queue before the search begins. From then on it is plain BFS, and each cell ends up with its distance to the **nearest** source: the fronts spread at the same speed and stop where they meet. Two details carry the problem: `for _ in range(len(queue))` processes exactly one ring per pass, so passes count minutes; and a count of fresh oranges says when to stop and whether any was never reached (`-1`).
+
 **Variations:**
 - **Max Area of Island:** have the fill return how many cells it sank, and keep the largest.
 - **Shortest path in a maze:** BFS, since it reaches cells in order of distance (the ring numbers); DFS would not.
-- **Multi-source BFS** (rotting oranges, distance to the nearest gate): every source starts in the queue at distance 0.
+- **Distance to the nearest gate, 01 Matrix:** the same multi-source BFS as the fourth step, keeping each cell's ring number instead of the last one.
 - **Diagonal moves:** eight offsets instead of four.
 
 **Cost:** each cell is painted once and tries 4 neighbours: O(rows × cols) time, and up to O(rows × cols) recursion depth, which an explicit stack avoids on large images.
 
 **Practice:** Flood Fill, Number of Islands, Max Area of Island, Surrounded Regions, Rotting Oranges, Shortest Path in Binary Matrix.""",
-        'Explain how a grid is a graph with neighbours from four offsets, how flood fill uses the new colour as its visited mark, and how scanning every cell and filling from each unreached land cell counts islands. Ask the learner to predict which calls return at once and why, and why the enclosed 0 and the bottom-left block stay unfilled.',
+        'Explain how a grid is a graph with neighbours from four offsets, how flood fill uses the new colour as its visited mark, how scanning every cell and filling from each unreached land cell counts islands, and how a BFS with every source queued at the start gives distances to the nearest source, one ring per minute. Ask the learner to predict which calls return at once and why, and why the enclosed 0 and the bottom-left block stay unfilled.',
         'flood_fill.py', GRID_SOURCE, trace, elements, annotations=grid_annotations(),
-        data={'cells': cells}, call_entry=line_of(GRID_SOURCE, 'def fill(r, c)'),
+        data={'cells': cells, 'orangeCells': ocells}, call_entry=line_of(GRID_SOURCE, 'def fill(r, c)'),
         first={'title': 'Flood fill by DFS (recursion)', 'description': 'Flood fill with a recursive DFS: one path deep, then back up.'},
         more=[{'id': 'bfs', 'title': 'Flood fill by BFS (queue)', 'description': 'The same fill with a queue: the region grows in rings.',
                'table': 'ff_bfs', 'trace': bfs_trace, 'elements': bfs_elements},
               {'id': 'islands', 'title': 'Count the islands', 'description': 'Scan every cell; fill from each land cell not yet reached.',
-               'table': 'ff_islands', 'trace': isl_trace, 'elements': island_elements}])
+               'table': 'ff_islands', 'trace': isl_trace, 'elements': island_elements},
+              {'id': 'multi-source', 'title': 'Many starts at once (rotting oranges)', 'description': 'Every source in the queue first; one ring per minute.',
+               'table': 'ff_rot', 'trace': rtrace, 'elements': rot_elements}])
 
 
 # ── 6. Is there a cycle? DFS with three states on a directed graph, then DFS that skips its parent on an undirected one ──
@@ -5109,6 +5237,13 @@ def code_sections(scene_id):
             S('i-scan', 'Scan every cell; each unsunk land cell is a new island', 'for r in range(rows)', 'return count', 'def count_islands(',
               hint='Visit every cell. Land that no fill has reached starts a new island: count it, then sink the whole island.',
               prompt='Explain why scanning every cell and filling from each unvisited land cell counts the islands, and how sinking a cell serves as the visited mark.'),
+            S('m-scan', 'Queue every source; count what is fresh', 'def minutes_to_rot(', 'fresh += 1', 'def minutes_to_rot(',
+              hint='Scan the grid once: every rotten orange joins the queue, and the fresh ones are counted.'),
+            S('m-rings', 'Spread one whole ring per minute', 'minutes = 0', 'minutes += 1', 'def minutes_to_rot(',
+              hint='While anything can still spread and something is still fresh: process exactly the cells queued so far, rotting their fresh neighbours, then count a minute.',
+              prompt='Explain why starting with every source in the queue gives each cell its distance to the nearest source, and how reading the queue length once makes one pass equal one minute.'),
+            S('m-return', 'The minutes, or -1 if some stayed fresh', 'return minutes if fresh == 0', None, 'def minutes_to_rot(',
+              hint='If no fresh orange is left, return the minutes; otherwise some could never be reached.'),
         ]
     return []
 
