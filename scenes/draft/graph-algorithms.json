@@ -1594,7 +1594,7 @@
         {"line": 30, "scene": "grid-graphs", "step": "bfs", "snapshot": 122, "label": "Flood fill by BFS (queue) · Direction (0, -1): (5, 2) is colour 0, not 1: skip it."},
         {"line": 26, "scene": "grid-graphs", "step": "bfs", "snapshot": 123, "label": "Flood fill by BFS (queue) · The queue is empty."},
         {"line": 23, "scene": "grid-graphs", "step": "bfs", "snapshot": 124, "label": "Flood fill by BFS (queue) · Done: the same 15 cells as the DFS run, reached ring by ring: every cell of ring k was painted before any of ring k + 1, out to ring 8. Those numbers are shortest distances from the start, which the DFS run cannot give. O(rows × cols), with a queue in place of the call stack."},
-        {"line": 36, "scene": "grid-graphs", "step": "islands", "snapshot": 0, "label": "Count the islands · The same image, read as a map: 1 is land, anything else is water. How many islands (groups of land joined side by side)?"},
+        {"line": 36, "scene": "grid-graphs", "step": "islands", "snapshot": 0, "label": "Count the islands · The same shapes as a map of 1s and 0s: 1 is land, 0 is water (the cells that held the other colour are water now). How many islands (groups of land joined side by side)?"},
         {"line": 37, "scene": "grid-graphs", "step": "islands", "snapshot": 1, "label": "Count the islands · No island counted yet."},
         {"line": 48, "scene": "grid-graphs", "step": "islands", "snapshot": 2, "label": "Count the islands · (0, 0) is land that no fill has reached: it must be a new island."},
         {"line": 49, "scene": "grid-graphs", "step": "islands", "snapshot": 3, "label": "Count the islands · count = 1."},
@@ -15132,7 +15132,7 @@
         ],
         "ff_islands": [
           {
-            "img": [1, 1, 0, 2, 2, 2, 0, 1, 1, 1, 0, 2, 0, 0, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 0, 0, 1, 0, 1, 1, 0, 1, 1, 1],
+            "img": [1, 1, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 0, 0, 1, 0, 1, 1, 0, 1, 1, 1],
             "isle": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "r": -1,
             "c": -1,
@@ -15141,10 +15141,10 @@
             "size": 0,
             "checkText": "check: —",
             "line": 36,
-            "message": "The same image, read as a map: 1 is land, anything else is water. How many islands (groups of land joined side by side)?"
+            "message": "The same shapes as a map of 1s and 0s: 1 is land, 0 is water (the cells that held the other colour are water now). How many islands (groups of land joined side by side)?"
           },
           {
-            "img": [1, 1, 0, 2, 2, 2, 0, 1, 1, 1, 0, 2, 0, 0, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 0, 0, 1, 0, 1, 1, 0, 1, 1, 1],
+            "img": [1, 1, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 0, 0, 1, 0, 1, 1, 0, 1, 1, 1],
             "isle": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "r": -1,
             "c": -1,
@@ -15156,7 +15156,7 @@
             "message": "No island counted yet."
           },
           {
-            "img": [1, 1, 0, 2, 2, 2, 0, 1, 1, 1, 0, 2, 0, 0, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 0, 0, 1, 0, 1, 1, 0, 1, 1, 1],
+            "img": [1, 1, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 0, 0, 1, 0, 1, 1, 0, 1, 1, 1],
             "isle": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "r": 0,
             "c": 0,
@@ -15168,7 +15168,7 @@
             "message": "(0, 0) is land that no fill has reached: it must be a new island."
           },
           {
-            "img": [1, 1, 0, 2, 2, 2, 0, 1, 1, 1, 0, 2, 0, 0, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 0, 0, 1, 0, 1, 1, 0, 1, 1, 1],
+            "img": [1, 1, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 0, 0, 1, 0, 1, 1, 0, 1, 1, 1],
             "isle": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "r": 0,
             "c": 0,
@@ -15180,7 +15180,7 @@
             "message": "count = 1."
           },
           {
-            "img": [0, 1, 0, 2, 2, 2, 0, 1, 1, 1, 0, 2, 0, 0, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 0, 0, 1, 0, 1, 1, 0, 1, 1, 1],
+            "img": [0, 1, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 0, 0, 1, 0, 1, 1, 0, 1, 1, 1],
             "isle": [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "r": 0,
             "c": 0,
@@ -15192,7 +15192,7 @@
             "message": "sink(0, 0): land, so it is sunk (set to 0). Its four neighbours are tried next."
           },
           {
-            "img": [0, 0, 0, 2, 2, 2, 0, 1, 1, 1, 0, 2, 0, 0, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 0, 0, 1, 0, 1, 1, 0, 1, 1, 1],
+            "img": [0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 0, 0, 1, 0, 1, 1, 0, 1, 1, 1],
             "isle": [1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "r": 0,
             "c": 1,
@@ -15204,7 +15204,7 @@
             "message": "sink(0, 1), called from (0, 0): land, so it is sunk too. 2 cells so far."
           },
           {
-            "img": [0, 0, 0, 2, 2, 2, 0, 0, 1, 1, 0, 2, 0, 0, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 0, 0, 1, 0, 1, 1, 0, 1, 1, 1],
+            "img": [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 0, 0, 1, 0, 1, 1, 0, 1, 1, 1],
             "isle": [1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "r": 1,
             "c": 1,
@@ -15216,7 +15216,7 @@
             "message": "sink(1, 1), called from (0, 1): land, so it is sunk too. 3 cells so far."
           },
           {
-            "img": [0, 0, 0, 2, 2, 2, 0, 0, 0, 1, 0, 2, 0, 0, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 0, 0, 1, 0, 1, 1, 0, 1, 1, 1],
+            "img": [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 0, 0, 1, 0, 1, 1, 0, 1, 1, 1],
             "isle": [1, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "r": 1,
             "c": 2,
@@ -15228,7 +15228,7 @@
             "message": "sink(1, 2), called from (1, 1): land, so it is sunk too. 4 cells so far."
           },
           {
-            "img": [0, 0, 0, 2, 2, 2, 0, 0, 0, 1, 0, 2, 0, 0, 0, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 0, 0, 1, 0, 1, 1, 0, 1, 1, 1],
+            "img": [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 0, 0, 1, 0, 1, 1, 0, 1, 1, 1],
             "isle": [1, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "r": 2,
             "c": 2,
@@ -15240,7 +15240,7 @@
             "message": "sink(2, 2), called from (1, 2): land, so it is sunk too. 5 cells so far."
           },
           {
-            "img": [0, 0, 0, 2, 2, 2, 0, 0, 0, 1, 0, 2, 0, 0, 0, 0, 1, 1, 1, 0, 0, 1, 1, 0, 1, 1, 0, 0, 1, 0, 1, 1, 0, 1, 1, 1],
+            "img": [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 1, 1, 0, 1, 1, 0, 0, 1, 0, 1, 1, 0, 1, 1, 1],
             "isle": [1, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "r": 3,
             "c": 2,
@@ -15252,7 +15252,7 @@
             "message": "sink(3, 2), called from (2, 2): land, so it is sunk too. 6 cells so far."
           },
           {
-            "img": [0, 0, 0, 2, 2, 2, 0, 0, 0, 1, 0, 2, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 1, 0, 1, 1, 0, 0, 1, 0, 1, 1, 0, 1, 1, 1],
+            "img": [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 1, 0, 1, 1, 0, 0, 1, 0, 1, 1, 0, 1, 1, 1],
             "isle": [1, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "r": 3,
             "c": 3,
@@ -15264,7 +15264,7 @@
             "message": "sink(3, 3), called from (3, 2): land, so it is sunk too. 7 cells so far."
           },
           {
-            "img": [0, 0, 0, 2, 2, 2, 0, 0, 0, 1, 0, 2, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 1, 0, 1, 1, 0, 1, 1, 1],
+            "img": [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 1, 0, 1, 1, 0, 1, 1, 1],
             "isle": [1, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "r": 3,
             "c": 4,
@@ -15276,7 +15276,7 @@
             "message": "sink(3, 4), called from (3, 3): land, so it is sunk too. 8 cells so far."
           },
           {
-            "img": [0, 0, 0, 2, 2, 2, 0, 0, 0, 1, 0, 2, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0, 1, 1, 1],
+            "img": [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0, 1, 1, 1],
             "isle": [1, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0],
             "r": 4,
             "c": 4,
@@ -15288,7 +15288,7 @@
             "message": "sink(4, 4), called from (3, 4): land, so it is sunk too. 9 cells so far."
           },
           {
-            "img": [0, 0, 0, 2, 2, 2, 0, 0, 0, 1, 0, 2, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0, 1, 0, 1],
+            "img": [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0, 1, 0, 1],
             "isle": [1, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0],
             "r": 5,
             "c": 4,
@@ -15300,7 +15300,7 @@
             "message": "sink(5, 4), called from (4, 4): land, so it is sunk too. 10 cells so far."
           },
           {
-            "img": [0, 0, 0, 2, 2, 2, 0, 0, 0, 1, 0, 2, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0, 1, 0, 0],
+            "img": [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0, 1, 0, 0],
             "isle": [1, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1],
             "r": 5,
             "c": 5,
@@ -15312,7 +15312,7 @@
             "message": "sink(5, 5), called from (5, 4): land, so it is sunk too. 11 cells so far."
           },
           {
-            "img": [0, 0, 0, 2, 2, 2, 0, 0, 0, 1, 0, 2, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0],
+            "img": [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0],
             "isle": [1, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 1],
             "r": 5,
             "c": 3,
@@ -15324,7 +15324,7 @@
             "message": "sink(5, 3), called from (5, 4): land, so it is sunk too. 12 cells so far."
           },
           {
-            "img": [0, 0, 0, 2, 2, 2, 0, 0, 0, 1, 0, 2, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0],
+            "img": [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0],
             "isle": [1, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 1],
             "r": 2,
             "c": 4,
@@ -15336,7 +15336,7 @@
             "message": "sink(2, 4), called from (3, 4): land, so it is sunk too. 13 cells so far."
           },
           {
-            "img": [0, 0, 0, 2, 2, 2, 0, 0, 0, 1, 0, 2, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0],
+            "img": [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0],
             "isle": [1, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 1],
             "r": 2,
             "c": 5,
@@ -15348,7 +15348,7 @@
             "message": "sink(2, 5), called from (2, 4): land, so it is sunk too. 14 cells so far."
           },
           {
-            "img": [0, 0, 0, 2, 2, 2, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0],
+            "img": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0],
             "isle": [1, 1, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 1],
             "r": 1,
             "c": 3,
@@ -15360,7 +15360,7 @@
             "message": "sink(1, 3), called from (1, 2): land, so it is sunk too. 15 cells so far."
           },
           {
-            "img": [0, 0, 0, 2, 2, 2, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0],
+            "img": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0],
             "isle": [1, 1, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 1],
             "r": 0,
             "c": 0,
@@ -15372,7 +15372,7 @@
             "message": "Back in the scan: sink(0, 0) has returned. It was the flood fill of the first step, and it sank all 15 cells of this island, so the scan never counts them again."
           },
           {
-            "img": [0, 0, 0, 2, 2, 2, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0],
+            "img": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0],
             "isle": [1, 1, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 1],
             "r": 0,
             "c": 1,
@@ -15384,7 +15384,7 @@
             "message": "(0, 1) was land, but an earlier fill sank it: it belongs to island 1, already counted."
           },
           {
-            "img": [0, 0, 0, 2, 2, 2, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0],
+            "img": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0],
             "isle": [1, 1, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 1],
             "r": 1,
             "c": 1,
@@ -15396,7 +15396,7 @@
             "message": "(1, 1) was land, but an earlier fill sank it: it belongs to island 1, already counted."
           },
           {
-            "img": [0, 0, 0, 2, 2, 2, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0],
+            "img": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0],
             "isle": [1, 1, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 1],
             "r": 1,
             "c": 2,
@@ -15408,7 +15408,7 @@
             "message": "(1, 2) was land, but an earlier fill sank it: it belongs to island 1, already counted."
           },
           {
-            "img": [0, 0, 0, 2, 2, 2, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0],
+            "img": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0],
             "isle": [1, 1, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 1],
             "r": 1,
             "c": 3,
@@ -15420,7 +15420,7 @@
             "message": "(1, 3) was land, but an earlier fill sank it: it belongs to island 1, already counted."
           },
           {
-            "img": [0, 0, 0, 2, 2, 2, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0],
+            "img": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0],
             "isle": [1, 1, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 1],
             "r": 2,
             "c": 2,
@@ -15432,7 +15432,7 @@
             "message": "(2, 2) was land, but an earlier fill sank it: it belongs to island 1, already counted."
           },
           {
-            "img": [0, 0, 0, 2, 2, 2, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0],
+            "img": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0],
             "isle": [1, 1, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 1],
             "r": 2,
             "c": 4,
@@ -15444,7 +15444,7 @@
             "message": "(2, 4) was land, but an earlier fill sank it: it belongs to island 1, already counted."
           },
           {
-            "img": [0, 0, 0, 2, 2, 2, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0],
+            "img": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0],
             "isle": [1, 1, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 1],
             "r": 2,
             "c": 5,
@@ -15456,7 +15456,7 @@
             "message": "(2, 5) was land, but an earlier fill sank it: it belongs to island 1, already counted."
           },
           {
-            "img": [0, 0, 0, 2, 2, 2, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0],
+            "img": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0],
             "isle": [1, 1, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 1],
             "r": 3,
             "c": 0,
@@ -15468,7 +15468,7 @@
             "message": "(3, 0) is land that no fill has reached: it must be a new island."
           },
           {
-            "img": [0, 0, 0, 2, 2, 2, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0],
+            "img": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0],
             "isle": [1, 1, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 1],
             "r": 3,
             "c": 0,
@@ -15480,7 +15480,7 @@
             "message": "count = 2."
           },
           {
-            "img": [0, 0, 0, 2, 2, 2, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0],
+            "img": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0],
             "isle": [1, 1, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 1, 0, 1, 1, 2, 0, 1, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 1],
             "r": 3,
             "c": 0,
@@ -15492,7 +15492,7 @@
             "message": "sink(3, 0): land, so it is sunk (set to 0). Its four neighbours are tried next."
           },
           {
-            "img": [0, 0, 0, 2, 2, 2, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0],
+            "img": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0],
             "isle": [1, 1, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 1, 0, 1, 1, 2, 0, 1, 1, 1, 0, 2, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 1],
             "r": 4,
             "c": 0,
@@ -15504,7 +15504,7 @@
             "message": "sink(4, 0), called from (3, 0): land, so it is sunk too. 2 cells so far."
           },
           {
-            "img": [0, 0, 0, 2, 2, 2, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0],
+            "img": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0],
             "isle": [1, 1, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 1, 0, 1, 1, 2, 0, 1, 1, 1, 0, 2, 0, 0, 0, 1, 0, 2, 0, 0, 1, 1, 1],
             "r": 5,
             "c": 0,
@@ -15516,7 +15516,7 @@
             "message": "sink(5, 0), called from (4, 0): land, so it is sunk too. 3 cells so far."
           },
           {
-            "img": [0, 0, 0, 2, 2, 2, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            "img": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "isle": [1, 1, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 1, 0, 1, 1, 2, 0, 1, 1, 1, 0, 2, 0, 0, 0, 1, 0, 2, 2, 0, 1, 1, 1],
             "r": 5,
             "c": 1,
@@ -15528,7 +15528,7 @@
             "message": "sink(5, 1), called from (5, 0): land, so it is sunk too. 4 cells so far."
           },
           {
-            "img": [0, 0, 0, 2, 2, 2, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            "img": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "isle": [1, 1, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 1, 0, 1, 1, 2, 0, 1, 1, 1, 0, 2, 2, 0, 0, 1, 0, 2, 2, 0, 1, 1, 1],
             "r": 4,
             "c": 1,
@@ -15540,7 +15540,7 @@
             "message": "sink(4, 1), called from (5, 1): land, so it is sunk too. 5 cells so far."
           },
           {
-            "img": [0, 0, 0, 2, 2, 2, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            "img": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "isle": [1, 1, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 1, 0, 1, 1, 2, 0, 1, 1, 1, 0, 2, 2, 0, 0, 1, 0, 2, 2, 0, 1, 1, 1],
             "r": 3,
             "c": 0,
@@ -15552,7 +15552,7 @@
             "message": "Back in the scan: sink(3, 0) has returned. It was the flood fill of the first step, and it sank all 5 cells of this island, so the scan never counts them again."
           },
           {
-            "img": [0, 0, 0, 2, 2, 2, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            "img": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "isle": [1, 1, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 1, 0, 1, 1, 2, 0, 1, 1, 1, 0, 2, 2, 0, 0, 1, 0, 2, 2, 0, 1, 1, 1],
             "r": 3,
             "c": 2,
@@ -15564,7 +15564,7 @@
             "message": "(3, 2) was land, but an earlier fill sank it: it belongs to island 1, already counted."
           },
           {
-            "img": [0, 0, 0, 2, 2, 2, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            "img": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "isle": [1, 1, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 1, 0, 1, 1, 2, 0, 1, 1, 1, 0, 2, 2, 0, 0, 1, 0, 2, 2, 0, 1, 1, 1],
             "r": 3,
             "c": 3,
@@ -15576,7 +15576,7 @@
             "message": "(3, 3) was land, but an earlier fill sank it: it belongs to island 1, already counted."
           },
           {
-            "img": [0, 0, 0, 2, 2, 2, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            "img": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "isle": [1, 1, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 1, 0, 1, 1, 2, 0, 1, 1, 1, 0, 2, 2, 0, 0, 1, 0, 2, 2, 0, 1, 1, 1],
             "r": 3,
             "c": 4,
@@ -15588,7 +15588,7 @@
             "message": "(3, 4) was land, but an earlier fill sank it: it belongs to island 1, already counted."
           },
           {
-            "img": [0, 0, 0, 2, 2, 2, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            "img": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "isle": [1, 1, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 1, 0, 1, 1, 2, 0, 1, 1, 1, 0, 2, 2, 0, 0, 1, 0, 2, 2, 0, 1, 1, 1],
             "r": 4,
             "c": 0,
@@ -15600,7 +15600,7 @@
             "message": "(4, 0) was land, but an earlier fill sank it: it belongs to island 2, already counted."
           },
           {
-            "img": [0, 0, 0, 2, 2, 2, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            "img": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "isle": [1, 1, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 1, 0, 1, 1, 2, 0, 1, 1, 1, 0, 2, 2, 0, 0, 1, 0, 2, 2, 0, 1, 1, 1],
             "r": 4,
             "c": 1,
@@ -15612,7 +15612,7 @@
             "message": "(4, 1) was land, but an earlier fill sank it: it belongs to island 2, already counted."
           },
           {
-            "img": [0, 0, 0, 2, 2, 2, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            "img": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "isle": [1, 1, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 1, 0, 1, 1, 2, 0, 1, 1, 1, 0, 2, 2, 0, 0, 1, 0, 2, 2, 0, 1, 1, 1],
             "r": 4,
             "c": 4,
@@ -15624,7 +15624,7 @@
             "message": "(4, 4) was land, but an earlier fill sank it: it belongs to island 1, already counted."
           },
           {
-            "img": [0, 0, 0, 2, 2, 2, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            "img": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "isle": [1, 1, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 1, 0, 1, 1, 2, 0, 1, 1, 1, 0, 2, 2, 0, 0, 1, 0, 2, 2, 0, 1, 1, 1],
             "r": 5,
             "c": 0,
@@ -15636,7 +15636,7 @@
             "message": "(5, 0) was land, but an earlier fill sank it: it belongs to island 2, already counted."
           },
           {
-            "img": [0, 0, 0, 2, 2, 2, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            "img": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "isle": [1, 1, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 1, 0, 1, 1, 2, 0, 1, 1, 1, 0, 2, 2, 0, 0, 1, 0, 2, 2, 0, 1, 1, 1],
             "r": 5,
             "c": 1,
@@ -15648,7 +15648,7 @@
             "message": "(5, 1) was land, but an earlier fill sank it: it belongs to island 2, already counted."
           },
           {
-            "img": [0, 0, 0, 2, 2, 2, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            "img": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "isle": [1, 1, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 1, 0, 1, 1, 2, 0, 1, 1, 1, 0, 2, 2, 0, 0, 1, 0, 2, 2, 0, 1, 1, 1],
             "r": 5,
             "c": 3,
@@ -15660,7 +15660,7 @@
             "message": "(5, 3) was land, but an earlier fill sank it: it belongs to island 1, already counted."
           },
           {
-            "img": [0, 0, 0, 2, 2, 2, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            "img": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "isle": [1, 1, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 1, 0, 1, 1, 2, 0, 1, 1, 1, 0, 2, 2, 0, 0, 1, 0, 2, 2, 0, 1, 1, 1],
             "r": 5,
             "c": 4,
@@ -15672,7 +15672,7 @@
             "message": "(5, 4) was land, but an earlier fill sank it: it belongs to island 1, already counted."
           },
           {
-            "img": [0, 0, 0, 2, 2, 2, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            "img": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "isle": [1, 1, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 1, 0, 1, 1, 2, 0, 1, 1, 1, 0, 2, 2, 0, 0, 1, 0, 2, 2, 0, 1, 1, 1],
             "r": 5,
             "c": 5,
@@ -15684,7 +15684,7 @@
             "message": "(5, 5) was land, but an earlier fill sank it: it belongs to island 1, already counted."
           },
           {
-            "img": [0, 0, 0, 2, 2, 2, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            "img": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "isle": [1, 1, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 1, 0, 1, 1, 2, 0, 1, 1, 1, 0, 2, 2, 0, 0, 1, 0, 2, 2, 0, 1, 1, 1],
             "r": -1,
             "c": -1,
@@ -16267,7 +16267,7 @@
           {"x": -0.6, "y": -0.1}
         ]
       },
-      "markdown": "# A grid is a graph (islands, flood fill)\n\n**Tier:** Core (expect these) · **Builds on:** BFS, DFS\n\n**Signal:** a 2D grid of cells, with moves up, down, left and right: flood fill, islands, mazes, rotting oranges.\n\nA grid **is** a graph, just not written as one: every cell is a node, and two cells are joined when they touch side by side. There is no adjacency list to build. The neighbours of `(r, c)` come from four offsets, `(1, 0)`, `(-1, 0)`, `(0, 1)` and `(0, -1)`, and a test: inside the grid, and the right kind of cell. Every traversal from the earlier scenes then works unchanged.\n\nThis run is **flood fill** (the paint bucket): recolour every cell of the start's colour that is joined to it side by side. It is a DFS. `fill(r, c)` returns at once when the cell is off the image or a different colour; otherwise it paints the cell and calls itself on the four neighbours. Painting the cell **is** the visited mark: it no longer matches the old colour, so no path enters it twice.\n\nGold is the call running now, pink cells wait on the call stack, and the edge from the calling cell to the one being called is lit gold when it is filled and red when the call returns at once. Two kinds of cell are left alone: the **0 the region encloses** (another colour, so `fill` returns at once), and the **block of 1s at the bottom left**, which touches the region only at a corner: corners are not neighbours.\n\n**The BFS version** (second step) fills the same cells with a queue instead of the call stack: each cell is painted as it is **queued**, so it is never queued twice, and the region grows in **rings** around the start rather than down one path at a time. Each painted cell shows its ring number, its distance from the start in steps: every cell of one ring is painted before any of the next. Either works for flood fill; BFS also avoids deep recursion on large images, and its ring numbers are shortest distances.\n\n**Islands** (third step, `count_islands`): read the same image as a map, with 1 as land. Scan every cell; each land cell that no fill has reached is a **new island**: count it, then flood-fill it away (sink it) so it is never counted again. The image holds two: the winding region, and the block at the bottom left that touches it only at a corner. This is the DFS scene's loop over every node, on a grid: one fill covers one piece.\n\n**Many starts at once** (fourth step, `minutes_to_rot`): Rotting Oranges. Every rotten orange is a start, so they **all** go into the queue before the search begins. From then on it is plain BFS, and each cell ends up with its distance to the **nearest** source: the fronts spread at the same speed and stop where they meet. Two details carry the problem: `for _ in range(len(queue))` processes exactly one ring per pass, so passes count minutes; and a count of fresh oranges says when to stop and whether any was never reached (`-1`).\n\n**Variations:**\n- **Max Area of Island:** have the fill return how many cells it sank, and keep the largest.\n- **Shortest path in a maze:** BFS, since it reaches cells in order of distance (the ring numbers); DFS would not.\n- **Distance to the nearest gate, 01 Matrix:** the same multi-source BFS as the fourth step, keeping each cell's ring number instead of the last one.\n- **Diagonal moves:** eight offsets instead of four.\n\n**Cost:** each cell is painted once and tries 4 neighbours: O(rows × cols) time, and up to O(rows × cols) recursion depth, which an explicit stack avoids on large images.\n\n**Practice:** Flood Fill, Number of Islands, Max Area of Island, Surrounded Regions, Rotting Oranges, Shortest Path in Binary Matrix.",
+      "markdown": "# A grid is a graph (islands, flood fill)\n\n**Tier:** Core (expect these) · **Builds on:** BFS, DFS\n\n**Signal:** a 2D grid of cells, with moves up, down, left and right: flood fill, islands, mazes, rotting oranges.\n\nA grid **is** a graph, just not written as one: every cell is a node, and two cells are joined when they touch side by side. There is no adjacency list to build. The neighbours of `(r, c)` come from four offsets, `(1, 0)`, `(-1, 0)`, `(0, 1)` and `(0, -1)`, and a test: inside the grid, and the right kind of cell. Every traversal from the earlier scenes then works unchanged.\n\nThis run is **flood fill** (the paint bucket): recolour every cell of the start's colour that is joined to it side by side. It is a DFS. `fill(r, c)` returns at once when the cell is off the image or a different colour; otherwise it paints the cell and calls itself on the four neighbours. Painting the cell **is** the visited mark: it no longer matches the old colour, so no path enters it twice.\n\nGold is the call running now, pink cells wait on the call stack, and the edge from the calling cell to the one being called is lit gold when it is filled and red when the call returns at once. Two kinds of cell are left alone: the **0 the region encloses** (another colour, so `fill` returns at once), and the **block of 1s at the bottom left**, which touches the region only at a corner: corners are not neighbours.\n\n**The BFS version** (second step) fills the same cells with a queue instead of the call stack: each cell is painted as it is **queued**, so it is never queued twice, and the region grows in **rings** around the start rather than down one path at a time. Each painted cell shows its ring number, its distance from the start in steps: every cell of one ring is painted before any of the next. Either works for flood fill; BFS also avoids deep recursion on large images, and its ring numbers are shortest distances.\n\n**Islands** (third step, `count_islands`): read the same shapes as a map of 1s and 0s: 1 is land, 0 is water (the cells of the other colour are now water). Scan every cell; each land cell that no fill has reached is a **new island**: count it, then flood-fill it away (sink it) so it is never counted again. The map holds two: the winding region, and the block at the bottom left that touches it only at a corner. This is the DFS scene's loop over every node, on a grid: one fill covers one piece.\n\n**Many starts at once** (fourth step, `minutes_to_rot`): Rotting Oranges. Every rotten orange is a start, so they **all** go into the queue before the search begins. From then on it is plain BFS, and each cell ends up with its distance to the **nearest** source: the fronts spread at the same speed and stop where they meet. Two details carry the problem: `for _ in range(len(queue))` processes exactly one ring per pass, so passes count minutes; and a count of fresh oranges says when to stop and whether any was never reached (`-1`).\n\n**Variations:**\n- **Max Area of Island:** have the fill return how many cells it sank, and keep the largest.\n- **Shortest path in a maze:** BFS, since it reaches cells in order of distance (the ring numbers); DFS would not.\n- **Distance to the nearest gate, 01 Matrix:** the same multi-source BFS as the fourth step, keeping each cell's ring number instead of the last one.\n- **Diagonal moves:** eight offsets instead of four.\n\n**Cost:** each cell is painted once and tries 4 neighbours: O(rows × cols) time, and up to O(rows × cols) recursion depth, which an explicit stack avoids on large images.\n\n**Practice:** Flood Fill, Number of Islands, Max Area of Island, Surrounded Regions, Rotting Oranges, Shortest Path in Binary Matrix.",
       "prompt": "Explain how a grid is a graph with neighbours from four offsets, how flood fill uses the new colour as its visited mark, how scanning every cell and filling from each unreached land cell counts islands, and how a BFS with every source queued at the start gives distances to the nearest source, one ring per minute. Ask the learner to predict which calls return at once and why, and why the enclosed 0 and the bottom-left block stay unfilled.",
       "elements": [
         {

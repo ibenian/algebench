@@ -1691,7 +1691,7 @@ def grid_bfs_trace(image, start, color):
 
 
 def islands_trace(image):
-    """count_islands on image, with 1 as land. Per frame: img (the grid, flattened: sunk land is 0, as the code leaves
+    """count_islands on image, a grid of 1 (land) and 0 (water). Per frame: img (the grid, flattened: sunk land is 0, as the code leaves
     it); isle (per cell, the island it was counted in, 0 none), for the colours; r, c and cur (the cell the scan is
     at, -1 none); count; size (cells in the island just sunk); checkText.
 
@@ -1703,7 +1703,7 @@ def islands_trace(image):
     at = lambda r, c: r * cols + c
     st = {'img': list(img), 'isle': [0] * (rows * cols), 'r': -1, 'c': -1, 'cur': -1, 'count': 0, 'size': 0, 'checkText': 'check: —'}
     trace, emit = recorder(st)
-    emit(L('rows, cols ='), f'The same image, read as a map: 1 is land, anything else is water. How many islands (groups of land joined side by side)?')
+    emit(L('rows, cols ='), 'The same shapes as a map of 1s and 0s: 1 is land, 0 is water (the cells that held the other colour are water now). How many islands (groups of land joined side by side)?')
     emit(L('count = 0'), 'No island counted yet.')
     def sink(r, c, cells, frm=None):
         if not (0 <= r < rows and 0 <= c < cols) or st['img'][at(r, c)] != 1:
@@ -1873,7 +1873,8 @@ def grid_scene(header):
     rows, cols = len(image), len(image[0])
     trace = grid_trace(image, (sr, sc), color)
     bfs_trace = grid_bfs_trace(image, (sr, sc), color)
-    isl_trace = islands_trace(image)
+    # The islands step reads the image as a map of 1s and 0s: the other colour (2) becomes water, so no cell is left unexplained.
+    isl_trace = islands_trace([[1 if x == 1 else 0 for x in row] for row in image])
     L = lambda t: line_of(GRID_SOURCE, t)
     LI = lambda t: line_of(GRID_SOURCE, t, 'def count_islands')
     LB = lambda t: line_of(GRID_SOURCE, t, 'def flood_fill_bfs')
@@ -2001,7 +2002,7 @@ Gold is the call running now, pink cells wait on the call stack, and the edge fr
 
 **The BFS version** (second step) fills the same cells with a queue instead of the call stack: each cell is painted as it is **queued**, so it is never queued twice, and the region grows in **rings** around the start rather than down one path at a time. Each painted cell shows its ring number, its distance from the start in steps: every cell of one ring is painted before any of the next. Either works for flood fill; BFS also avoids deep recursion on large images, and its ring numbers are shortest distances.
 
-**Islands** (third step, `count_islands`): read the same image as a map, with 1 as land. Scan every cell; each land cell that no fill has reached is a **new island**: count it, then flood-fill it away (sink it) so it is never counted again. The image holds two: the winding region, and the block at the bottom left that touches it only at a corner. This is the DFS scene's loop over every node, on a grid: one fill covers one piece.
+**Islands** (third step, `count_islands`): read the same shapes as a map of 1s and 0s: 1 is land, 0 is water (the cells of the other colour are now water). Scan every cell; each land cell that no fill has reached is a **new island**: count it, then flood-fill it away (sink it) so it is never counted again. The map holds two: the winding region, and the block at the bottom left that touches it only at a corner. This is the DFS scene's loop over every node, on a grid: one fill covers one piece.
 
 **Many starts at once** (fourth step, `minutes_to_rot`): Rotting Oranges. Every rotten orange is a start, so they **all** go into the queue before the search begins. From then on it is plain BFS, and each cell ends up with its distance to the **nearest** source: the fronts spread at the same speed and stop where they meet. Two details carry the problem: `for _ in range(len(queue))` processes exactly one ring per pass, so passes count minutes; and a count of fresh oranges says when to stop and whether any was never reached (`-1`).
 
