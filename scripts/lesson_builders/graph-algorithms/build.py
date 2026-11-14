@@ -5578,6 +5578,255 @@ Watch dist[1][0]: only node 3 has an edge into 0, so the cell stays ∞ until k 
     return scene
 
 
+# ── Bridges: one DFS with discovery times and low-links, on two triangles joined by an edge, with a tail ──
+BR_SOURCE = """def find_bridges(n, adj):
+    disc = [-1] * n  # when DFS first reached each node
+    low = [-1] * n  # the earliest time its subtree can reach
+    bridges = []
+    timer = 0
+
+    def dfs(u, parent):
+        nonlocal timer
+        disc[u] = low[u] = timer
+        timer += 1
+        for v in adj[u]:
+            if v == parent:
+                continue  # the edge we came in by
+            if disc[v] != -1:
+                low[u] = min(low[u], disc[v])  # a back edge: a way up
+            else:
+                dfs(v, u)
+                low[u] = min(low[u], low[v])  # what v's subtree reaches, u reaches
+                if low[v] > disc[u]:
+                    bridges.append((u, v))  # nothing below v climbs to u or above
+
+    for s in range(n):
+        if disc[s] == -1:
+            dfs(s, -1)
+    return bridges"""
+# Two triangles (0 1 2 and 3 4 5) joined by the edge 1 – 3, and a tail 5 – 6: the joining edge and the tail are the bridges.
+BR_N, BR_EDGES = 7, [(0, 1), (1, 2), (2, 0), (1, 3), (3, 4), (4, 5), (5, 3), (5, 6)]
+BR_POS = [(-5.8, 3.5), (-4.0, 2.4), (-5.8, 1.3), (-2.0, 2.4), (-0.2, 3.5), (-0.2, 1.3), (1.6, 1.3)]
+BR_RED = '#e06c75'
+
+
+def bridges_trace(n, edges):
+    """Recursive DFS. Per frame: u, v (vi its place in adj[u]), parent (of the running call); disc and low (−1 unset);
+    timer; stack and calls (the waiting calls and their call sites); kids0 … (tree edges) and br0 … (bridges found,
+    parent → child); bridges (as text); done (0/1 per node); test (the comparison just made, as text); adjU."""
+    adj = adjacency(n, edges)
+    L = lambda t: line_of(BR_SOURCE, t)
+    st = {'u': -1, 'v': -1, 'vi': -1, 'parent': -1, 'disc': [-1] * n, 'low': [-1] * n, 'timer': 0, 'stack': [], 'calls': [],
+          **{f'kids{i}': [] for i in range(n)}, **{f'br{i}': [] for i in range(n)}, 'bridges': [], 'done': [0] * n,
+          'test': '', 'adjU': [], 'lowHit': -1, 's': -1}
+    trace, emit = recorder(st)
+    par = [-1] * n
+    kids = [[] for _ in range(n)]
+    emit(L('disc = [-1] * n'), f'disc[u] will hold the time DFS first reaches u; −1 means not reached. adj = {adj}.')
+    emit(L('low = [-1] * n'), 'low[u] will hold the earliest discovery time reachable from u\'s subtree, going down tree edges and then up at most one back edge.')
+    emit(L('bridges = []'), 'An edge is a bridge when removing it disconnects the graph. The list starts empty.')
+    emit(L('timer = 0'), 'timer counts discoveries: the next node reached gets time 0.')
+    setl = lambda arr, i, x: [x if k == i else y for k, y in enumerate(st[arr])]
+
+    def dfs(u, parent, site):
+        st['stack'] = st['stack'] + [u]; st['calls'] = st['calls'] + [site]
+        st.update(u=u, v=-1, vi=-1, parent=parent, test='', adjU=adj[u], lowHit=u)
+        st['disc'] = setl('disc', u, st['timer']); st['low'] = setl('low', u, st['timer'])
+        emit(L('disc[u] = low[u] = timer'), f'Reach {u} at time {st["timer"]}: disc[{u}] = low[{u}] = {st["timer"]}. So far the earliest node {u} can reach is itself.')
+        st['timer'] += 1; st['lowHit'] = -1
+        emit(L('timer += 1'), f'timer = {st["timer"]} for the next discovery.')
+        for vi, v in enumerate(adj[u]):
+            st.update(u=u, v=v, vi=vi, parent=parent, test='', adjU=adj[u], lowHit=-1)
+            emit(L('for v in adj[u]'), f'Neighbour {vi + 1} of {len(adj[u])} of {u}: {v}.')
+            if v == parent:
+                st['test'] = f'v == parent: {v} == {parent} → True'
+                emit(L('if v == parent'), f'{v} is the node {u} was reached from. Going back along that same edge is not a second way up, so it does not count.')
+                emit(L('continue'), f'Skip {v}.')
+                continue
+            st['test'] = f'v == parent: {v} == {parent} → False'
+            emit(L('if v == parent'), f'{v} is not where {u} came from.')
+            if st['disc'][v] != -1:
+                st['test'] = f'disc[{v}] != -1 → True'
+                emit(L('if disc[v] != -1'), f'{v} was already reached, at time {st["disc"][v]}: the edge {u} – {v} is a **back edge**, a second way to reach {v}.')
+                old = st['low'][u]; new = min(old, st['disc'][v])
+                st['low'] = setl('low', u, new); st['lowHit'] = u
+                st['test'] = f'min({old}, {st["disc"][v]}) = {new}'
+                emit(L('low[u] = min(low[u], disc[v])'), f'low[{u}] = min({old}, disc[{v}] = {st["disc"][v]}) = {new}.'
+                     + (f' From {u} there is a way up to time {new}, around a cycle.' if new < old else f' No improvement: {u} already reaches time {old}.'))
+                st['lowHit'] = -1
+                continue
+            st['test'] = f'disc[{v}] != -1 → False'
+            emit(L('if disc[v] != -1'), f'{v} has not been reached: {u} – {v} becomes a **tree edge**.')
+            par[v] = u; kids[u].append(v)
+            st[f'kids{u}'] = st[f'kids{u}'] + [v]
+            emit(L('dfs(v, u)'), f'Call dfs({v}, {u}): explore everything below {v}, then come back to judge the edge {u} – {v}.')
+            dfs(v, u, L('dfs(v, u)'))
+            st.update(u=u, v=v, vi=vi, parent=parent, test='', adjU=adj[u], lowHit=-1)
+            emit(L('dfs(v, u)'), f'dfs({v}) has returned to dfs({u}) with low[{v}] = {st["low"][v]}: the earliest time anything at or below {v} reaches.')
+            old = st['low'][u]; new = min(old, st['low'][v])
+            st['low'] = setl('low', u, new); st['lowHit'] = u
+            st['test'] = f'min({old}, {st["low"][v]}) = {new}'
+            emit(L('low[u] = min(low[u], low[v])'), f'low[{u}] = min({old}, low[{v}] = {st["low"][v]}) = {new}. Whatever {v}\'s subtree reaches, {u} reaches through it.')
+            st['lowHit'] = -1
+            is_bridge = st['low'][v] > st['disc'][u]
+            st['test'] = f'low[{v}] > disc[{u}]: {st["low"][v]} > {st["disc"][u]} → {is_bridge}'
+            emit(L('if low[v] > disc[u]'), (f'low[{v}] = {st["low"][v]} is later than disc[{u}] = {st["disc"][u]}: nothing at or below {v} climbs back to {u} or above. '
+                                             f'The edge {u} – {v} is the only link.') if is_bridge else
+                 (f'low[{v}] = {st["low"][v]} is not later than disc[{u}] = {st["disc"][u]}: something below {v} climbs back to {u} or above by another route. '
+                  f'Cut {u} – {v} and that route still connects them: not a bridge.'))
+            if is_bridge:
+                st['bridges'] = st['bridges'] + [f'{u} – {v}']; st[f'br{u}'] = st[f'br{u}'] + [v]
+                emit(L('bridges.append((u, v))'), f'{u} – {v} is a bridge. bridges = [{", ".join(st["bridges"])}].')
+        st['done'] = setl('done', u, 1)
+        st['stack'] = st['stack'][:-1]; st['calls'] = st['calls'][:-1]
+
+    for s0 in range(n):
+        st.update(s=s0, u=-1, v=-1, vi=-1, parent=-1, test='', adjU=[], lowHit=-1)
+        if st['disc'][s0] != -1:
+            if s0 == 1:
+                emit(L('if disc[s] == -1'), f'{s0} was reached by the search from 0, and so was every other node here: one search covers a connected graph. The loop is for graphs in pieces.')
+            continue
+        emit(L('if disc[s] == -1'), f'{s0} has not been reached: start a search from it.')
+        emit(L('dfs(s, -1)'), f'Call dfs({s0}, −1): the start has no parent.')
+        dfs(s0, -1, L('dfs(s, -1)'))
+    # The same numbers give the articulation points: a non-root u with a child v where low[v] >= disc[u]; a root with two children.
+    low, disc = st['low'], st['disc']
+    cut = sorted(u for u in range(n) if (par[u] == -1 and len(kids[u]) > 1) or (par[u] != -1 and any(low[v] >= disc[u] for v in kids[u])))
+    st.update(u=-1, v=-1, vi=-1, parent=-1, test='', adjU=[], lowHit=-1)
+    emit(L('return bridges'), f'{len(st["bridges"])} bridges: {", ".join(st["bridges"])}. Every other edge lies on a triangle. '
+         f'The same disc and low give the **articulation points** (nodes whose removal disconnects the graph): {", ".join(map(str, cut))}. Here each is an end of a bridge; the joint of two cycles is one too, with no bridge at all.')
+    return trace, adj
+
+
+def bridges_annotations():
+    S = BR_SOURCE
+    return [
+        kg(doc('find_bridges', 'Returns every **bridge**: an edge whose removal disconnects the graph. One DFS, $O(V + E)$. This is Tarjan\'s bridge-finding algorithm.'),
+           'dsa.bridge', 'dsa.dfs', 'dsa.low-link'),
+        doc('n', 'How many nodes the graph has, numbered `0` to `n - 1`.'),
+        doc('adj', 'The adjacency list of an **undirected** graph: `adj[u]` holds the neighbours of `u`.'),
+        doc('disc', '`disc[u]` is the **discovery time** of `u`: the value of `timer` when DFS first reached it. `-1` means not reached, so it doubles as the visited mark.'),
+        kg(doc('low', '`low[u]` is the **low-link** of `u`: the earliest discovery time reachable from `u` by going down tree edges and then along at most one back edge.'),
+           'dsa.low-link', 'dsa.dfs'),
+        doc('bridges', 'The bridges found, each as `(u, v)` with `u` the end nearer the start of the search.'),
+        doc('timer', 'Counts discoveries. It only grows, so an earlier time means a node higher on the current path or in a finished part.'),
+        doc('dfs', 'Explores everything below `u`, and sets `low[u]`. `parent` is the node `u` was reached from.'),
+        doc('u', 'The node this call is exploring.'),
+        doc('v', 'A neighbour of `u`, tried in the order `adj[u]` lists them.'),
+        doc('parent', 'The node this call was made from; `-1` for the start of a search.'),
+        doc('s', 'Each node in turn, as a possible start: a graph in several pieces needs one search per piece.'),
+        doc_expr(S, 'nonlocal timer', 'nonlocal timer', '`timer` is assigned inside the nested function, so Python needs to be told it is the outer variable. The lists are only mutated, so they need no declaration.'),
+        doc_expr(S, 'disc[u] = low[u] = timer', 'disc[u] = low[u] = timer', 'On arrival the earliest node `u` can reach is itself. `low[u]` can only go down from here.'),
+        doc_expr(S, 'if v == parent', 'v == parent', 'The edge back to the parent is the tree edge itself, not a second route. With **parallel edges** this test is wrong: two edges between the same pair are two routes. Then skip by edge id, not by parent node.'),
+        doc_expr(S, 'if disc[v] != -1', 'disc[v] != -1', 'In an undirected DFS a visited neighbour that is not the parent is always an **ancestor** on the current path, or a descendant already finished: there are no cross edges.'),
+        kg(doc_expr(S, 'low[u] = min(low[u], disc[v])', 'min(low[u], disc[v])', 'A back edge: `u` can reach `v` directly. It uses `disc[v]`, not `low[v]`: one back edge, not a chain of them. (For bridges either gives the right answer; for articulation points only `disc[v]` does.)'),
+           'dsa.low-link', 'dsa.bridge'),
+        doc_expr(S, 'low[u] = min(low[u], low[v])', 'min(low[u], low[v])', 'After the child returns: anything its subtree reaches, `u` reaches by going down to it first.'),
+        kg(doc_expr(S, 'if low[v] > disc[u]', 'low[v] > disc[u]', 'The bridge test. `low[v] > disc[u]` says nothing at or below `v` reaches `u` or anything earlier, so the tree edge `u – v` is the only link. With `>=` instead it is the test for `u` being an **articulation point** (for a non-root `u`).'),
+           'dsa.bridge', 'dsa.low-link', 'dsa.articulation-point'),
+        doc_block(S, 'for v in adj[u]', 'bridges.append((u, v))', 'Each adjacency list is read once, so the loop runs $2E$ times in total: $O(V + E)$, the same as a plain DFS.'),
+    ]
+
+
+def bridges_sections():
+    S = lambda *a, **k: section(BR_SOURCE, *a, **k)
+    return [
+        S('b-init', 'Two numbers per node, and a clock', 'def find_bridges(', 'timer = 0',
+          hint='Keep a discovery time and a low-link for every node (−1: not reached), a list for the bridges, and a counter.'),
+        S('b-enter', 'Arrive: stamp the time', 'def dfs(u, parent)', 'timer += 1',
+          hint='On arrival, a node\'s discovery time and its low-link are both the current time; then advance the clock.'),
+        S('b-skip', 'Do not go back the way you came', 'for v in adj[u]', 'continue',
+          hint='For each neighbour: the one you came from is skipped.'),
+        S('b-back', 'A visited neighbour: a way up', 'if disc[v] != -1', 'low[u] = min(low[u], disc[v])',
+          hint='A neighbour already reached is a back edge: lower this node\'s low-link to that neighbour\'s discovery time.'),
+        S('b-tree', 'A new neighbour: recurse, then judge the edge', 'else:', 'bridges.append((u, v))',
+          hint='Otherwise recurse into it; afterwards take the smaller low-link, and if the child\'s low-link is later than this node\'s discovery time, the edge is a bridge.'),
+        S('b-start', 'Search every piece', 'for s in range(n)', 'return bridges',
+          hint='Start a search from every node not yet reached, with no parent; return the list.'),
+    ]
+
+
+def bridges_scene(header):
+    n = BR_N
+    trace, adj = bridges_trace(n, BR_EDGES)
+    L = lambda t: line_of(BR_SOURCE, t)
+    current = f"(idx == {tr('u')} and to == {tr('v')}) or (idx == {tr('v')} and to == {tr('u')})"
+    is_bridge = "keyIndex(dataTable('trace', frame, concat('br', idx)), to) >= 0"
+    num = lambda col: f"arrayAt({tr(col)}, idx) < 0 ? '·' : concat(arrayAt({tr(col)}, idx))"
+    row = lambda id, y, color, extra: {
+        'id': id, 'type': 'array', 'label': id, 'codeSymbol': id, 'labelSide': 'left', 'origin': [-4.4, y, 0], 'cellSize': 1.15,
+        'itemType': 'text', 'fontSize': 15, 'indexFontSize': 10, 'axisLabels': 'plane', 'lengthExpr': str(n), 'valueExpr': num(id),
+        'colorExpr': f"arrayAt({tr(id)}, idx) >= 0 ? '{color}' : ''", **extra}
+    elements = [
+        # Every edge grey; tree edges as teal arrows; bridges red and thick; the edge being looked at gold.
+        {'id': 'graph', 'type': 'graph', 'label': 'graph', 'lengthExpr': str(n), 'valueExpr': 'idx',
+         'positionExpr': ["dataTable('brNodes', idx, 'x')", "dataTable('brNodes', idx, 'y')", '0'],
+         'nodeShape': 'rect', 'nodeWidth': 0.8, 'nodeHeight': 0.8, 'nodeCornerRadius': 0.4, 'valueLabel': 'inside', 'showIndices': False,
+         'colorExpr': f"idx == {tr('u')} ? '{GOLD}' : (keyIndex({tr('stack')}, idx) >= 0 ? '#e67db0' : (arrayAt({tr('done')}, idx) == 1 ? '#77bfae' : ''))",
+         'connectTo': [
+             {'indexExpr': "dataTable('brNodes', idx, 'adj')", 'pinned': True, 'bendExpr': '0', 'color': '#4a5868',
+              'colorExpr': f"{current} ? '{GOLD}' : ''", 'highlightExpr': current},
+             {'indexExpr': "dataTable('trace', frame, concat('kids', idx))", 'pinned': True, 'arrow': True, 'bendExpr': '0', 'color': '#77bfae',
+              'colorExpr': f"{is_bridge} ? '{BR_RED}' : ''", 'widthExpr': f"{is_bridge} ? 4.5 : 2", 'highlightExpr': 'true'}]},
+        {'id': 'adj-u', 'type': 'array', 'label': 'adj[u]', 'codeSymbol': 'adj[u]', 'labelSide': 'left', 'origin': [4.6, 3.4, 0], 'cellSize': 1.1,
+         'fontSize': 16, 'indexFontSize': 10, 'axisLabels': 'plane',
+         'lengthExpr': f"arrayCount({tr('adjU')})", 'valueExpr': f"arrayAt({tr('adjU')}, idx)",
+         'highlightExpr': f"idx == {tr('vi')}",
+         'connectTo': {'object': 'graph', 'indexExpr': 'value', 'pinned': True, 'arrow': True, 'color': '#8aa0b8',
+                       'highlightExpr': f"idx == {tr('vi')}"},
+         'markers': [{'type': 'step_marker', 'indexName': 'v', 'indexExpr': tr('vi'), 'valueExpr': tr('v'), 'visibleExpr': f"{tr('vi')} >= 0", 'color': GOLD}]},
+        {'id': 'bridges', 'type': 'array', 'label': 'bridges', 'codeSymbol': 'bridges', 'labelSide': 'left', 'itemType': 'text', 'origin': [5.6, 1.3, 0],
+         'cellSize': 1.7, 'fontSize': 15, 'axisLabels': 'plane', 'showIndices': False, 'color': BR_RED,
+         'lengthExpr': f"arrayCount({tr('bridges')})", 'valueExpr': f"arrayAt({tr('bridges')}, idx)",
+         'highlightExpr': f"idx == arrayCount({tr('bridges')}) - 1 and {tr('line')} == {L('bridges.append((u, v))')}"},
+        row('disc', -0.9, '#6ea8e0', {'highlightExpr': f"(idx == {tr('u')} and {tr('line')} == {L('if low[v] > disc[u]')}) or (idx == {tr('v')} and {tr('line')} == {L('low[u] = min(low[u], disc[v])')})"}),
+        row('low', -2.3, '#e5a65c', {'highlightExpr': f"idx == {tr('lowHit')} or (idx == {tr('v')} and ({tr('line')} == {L('if low[v] > disc[u]')} or {tr('line')} == {L('low[u] = min(low[u], low[v])')}))"}),
+        {'id': 'stack', 'type': 'stack', 'arrayLayout': 'horizontal', 'label': 'call stack', 'origin': [-4.4, -3.8, 0], 'cellSize': 1.15,
+         'showTop': False, 'containerColor': '#e67db0', 'fontSize': 15, 'axisLabels': 'plane', 'color': '#e67db0',
+         'lengthExpr': f"arrayCount({tr('stack')})", 'valueExpr': f"arrayAt({tr('stack')}, idx)",
+         'highlightExpr': f"idx == arrayCount({tr('stack')}) - 1"},
+        label('u', f"{tr('u')} < 0 ? 'u: —' : concat('u = ', {tr('u')})", ['graph', tr('u')], L('def dfs(u, parent)'), 'bridges'),
+        label('parent', f"{tr('u')} < 0 ? 'parent: —' : concat('parent = ', {tr('parent')})", None, L('def dfs(u, parent)'), 'bridges'),
+        label('v', f"{tr('v')} < 0 ? 'v: —' : concat('v = ', {tr('v')})", ['graph', tr('v')], L('for v in adj[u]'), 'bridges'),
+        label('timer', f"concat('timer = ', {tr('timer')})", None, L('timer += 1'), 'bridges'),
+        {**label('test', f"{tr('test')} == '' ? '—' : {tr('test')}", None, L('if low[v] > disc[u]'), 'bridges'),
+         'highlightExpr': f"{tr('test')} != ''"},
+    ]
+    return run_scene('bridges', 'Critical edges (bridges and articulation points)', header, """**Signal:** "critical connections", a single point of failure, an edge or a node whose removal splits the network.
+
+A **bridge** is an edge that is the only link between two parts of the graph. Equivalently: an edge that lies on **no cycle**. An edge on a cycle can be cut and the rest of the cycle still connects its ends.
+
+Trying each edge (remove it, run a search, see if the graph fell apart) costs O(E · (V + E)). One DFS does it in O(V + E), with two numbers per node:
+
+- **`disc[u]`**: the time DFS first reached `u`. Earlier means higher up.
+- **`low[u]`**: the earliest time reachable from `u` by going **down** tree edges and then **up one back edge**. It answers "how high can anything at or below `u` climb without using the edge it came in by?"
+
+A DFS on an undirected graph sorts every edge into two kinds. A **tree edge** leads to a new node. A **back edge** leads to a node already reached, which is always an ancestor on the current path: a second way up, and so a cycle.
+
+**The test.** When `dfs(v)` returns to `u` along the tree edge u – v:
+
+- `low[v] > disc[u]`: nothing at or below `v` climbs back to `u` or above. Cut u – v and `v`'s whole subtree is cut off. **Bridge.**
+- `low[v] <= disc[u]`: some back edge from below `v` reaches `u` or higher. The edge is on a cycle. Not a bridge.
+
+**This run:** two triangles, 0 1 2 and 3 4 5, joined by the edge 1 – 3, with a tail 5 – 6. Watch the `low` row: inside a triangle, a back edge pulls `low` down to the triangle's first node, and that value is passed up as calls return. At 6 nothing pulls it down, and at 3 nothing pulls it below 3: those are the two bridges, drawn in red.
+
+**Articulation points** (critical nodes) come from the same numbers. A node `u` that is not the start of the search is one when some child `v` has `low[v] >= disc[u]`: `v`'s subtree cannot get above `u` without passing through it. (`>=`, not `>`: reaching `u` itself does not help once `u` is removed.) The start of the search is one when it has **two or more children** in the DFS tree. Here they are 1, 3 and 5.
+
+**Pitfalls:**
+- **Skipping the parent** must skip one edge, not every edge to the parent. With parallel edges (two cables between the same pair), neither is a bridge; pass the edge's id instead of the parent node.
+- **`disc[v]`, not `low[v]`, on a back edge.** For bridges both happen to work; for articulation points only `disc[v]` is right.
+- **A graph in pieces** needs the loop over every start.
+- **Deep recursion:** a path of 100,000 nodes overflows Python's default stack; raise the limit or use an explicit stack.
+
+**Cost:** O(V + E) time, O(V) space.
+
+**Practice:** Critical Connections in a Network, Minimum Number of Days to Disconnect Island (articulation points on a grid).""",
+        'Explain bridges: an edge on no cycle, found in one DFS by comparing low[v] with disc[u] when the call for v returns. Make sure the learner can say what low means in words (the earliest time reachable going down and then up one back edge). Ask them to predict low for a node before its call returns, and whether an edge will be a bridge. Then ask how the test changes for articulation points and why the search root is a special case.',
+        'bridges.py', BR_SOURCE, trace, elements, sections=bridges_sections(), annotations=bridges_annotations(),
+        data={'brNodes': [{'x': x, 'y': y, 'adj': a} for (x, y), a in zip(BR_POS, adj)]}, call_entry=line_of(BR_SOURCE, 'def dfs(u, parent)'),
+        first={'title': 'One DFS: discovery times and low-links', 'description': 'Two triangles joined by an edge, with a tail: which edges are critical?'})
+
+
 # ── Which shortest-path algorithm? A decision tree over the six, and six problems to place on it ──
 # Tree nodes: (text, scene to open on a click, x, y, children as (node, edge label)).
 SP_TREE = [
@@ -6093,7 +6342,7 @@ BUILT = {'representations': representations_scene, 'dfs': dfs_scene, 'bfs': bfs_
          'union-find': uf_scene, 'mst': mst_scene,
          'dijkstra': dijkstra_scene, 'zero-one-bfs': zero_one_scene, 'a-star': a_star_scene,
          'bellman-ford': bellman_ford_scene, 'floyd-warshall': floyd_warshall_scene,
-         'shortest-path-choice': shortest_path_choice_scene}
+         'shortest-path-choice': shortest_path_choice_scene, 'bridges': bridges_scene}
 for i, (sid, short, title, tier, after, signal, idea, cost, practice) in enumerate(ALGORITHMS):
     header = f"**Tier:** {TIERS[tier][0]} ({TIERS[tier][2]})" + (' · **Builds on:** ' + ', '.join(SHORT[b] for b in after) if after else '')
     if sid in BUILT:
