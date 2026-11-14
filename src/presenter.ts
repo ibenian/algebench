@@ -240,6 +240,16 @@ export const codeWords = (spec: string): string => CODE_SPEC.exec(spec.trim())?.
 const isCode = (ref: string | undefined, whole = false) => !!ref?.startsWith('code:') && !!codeLines(ref.slice(5)) && (!whole || !codeWords(ref.slice(5)));
 /** The file the walk-through playing (or last played) points into: its `code:` refs are lines of it. */
 let codePath = '';
+/**
+ * Whether a ref (or any line of a multi-line one) is on the 3D view rather than the Code panel: everything but code
+ * lines, the run's slider (it moves into the code's status line in fullscreen) and notes written beside the code.
+ * What is drawn on or to the view is tagged `ai-on-view` and hidden while the code is fullscreen over the view.
+ */
+const onViewRef = (ref: string): boolean => ref.split('\n').some(x => !(x.startsWith('code:') || x === 'slider'
+    || (x.startsWith('note:') && !noteByText.get(noteKey(x.slice(5)))?.classList.contains('ai-on-view'))));
+type MarkRect = DOMRect & {onView?: boolean};
+const tagged = (r: DOMRect, onView: boolean): MarkRect => Object.assign(r, {onView});
+const codeFullscreen = () => document.body.classList.contains('code-fullscreen');
 /** A line (or lines) of the Code panel as shown: the text's own box, or the words `part` (or the ref's own) within a
  *  single line. None while the panel shows another file, or is hidden: the line isn't on screen. */
 function codeRect(spec: string, part: string): DOMRect | null {
@@ -447,14 +457,16 @@ function fitLink(el: SVGSVGElement, a: DOMRect, b: DOMRect) {
     el.querySelector('path')?.setAttribute('d', g.d);
 }
 /** Put marks on `rects`, one each, in the beat's ink: the first is the ring, the rest go alongside it. */
-function drawRings(rects: DOMRect[], color: string, shape: MarkShape) {
+function drawRings(rects: MarkRect[], color: string, shape: MarkShape) {
     drawRing(rects[0] ?? null, color, shape);
     if (!ring) return;
+    ring.classList.toggle('ai-on-view', !!rects[0]?.onView);
     if (spotlightBeat && rects.length) showSpotlight(rects, shape);
     for (const r of rects.slice(1)) {
         const el = ring.cloneNode(false) as SVGSVGElement;
         el.innerHTML = markGeometry(r, shape).strokes.map(() => '<path pathLength="1"/>').join('');
         ring.parentElement?.append(el);moreRings.push(el);
+        el.classList.toggle('ai-on-view', !!r.onView);
         fitRing(r, el);
     }
     if (shape !== 'circle') return;
@@ -462,6 +474,7 @@ function drawRings(rects: DOMRect[], color: string, shape: MarkShape) {
         const el = ring.cloneNode(false) as SVGSVGElement;
         el.innerHTML = '<path pathLength="1"/>';
         ring.parentElement?.append(el);markLinks.push(el);
+        el.classList.toggle('ai-on-view', !!(rects[k - 1]!.onView || rects[k]!.onView));
         fitLink(el, rects[k - 1]!, rects[k]!);
     }
 }
@@ -548,6 +561,12 @@ function fitSpotlight(rects: DOMRect[]) {
         holes = holes.map((h, i) => { const f = from[Math.min(i, from.length - 1)]!;return {x: lerp(f.x, h.x), y: lerp(f.y, h.y), w: lerp(f.w, h.w), h: lerp(f.h, h.h), rx: lerp(f.rx, h.rx), ry: lerp(f.ry, h.ry)}; });
         if (t >= 1) spotMove = null;
     }
+    // With the code fullscreen over the view, a mark on the view is hidden: no hole for it, and no dimming at all if
+    // nothing else is marked.
+    if (codeFullscreen()) {
+        holes = holes.filter((_, i) => !(rects[i] as MarkRect).onView);
+        spot.classList.toggle('ai-on-view', !holes.length);
+    } else spot.classList.remove('ai-on-view');
     spotHoles = holes;
     spot.querySelector('.ai-spotlight-holes')!.innerHTML = holes.map(h =>
         `<rect fill="black" x="${h.x}" y="${h.y}" width="${h.w}" height="${h.h}" rx="${Math.min(h.rx, h.w / 2)}" ry="${Math.min(h.ry, h.h / 2)}"/>`).join('');
@@ -557,10 +576,10 @@ function fitSpotlight(rects: DOMRect[]) {
  * things side by side share one ring, things apart get one each (a ring round both would take in all between).
  * A check or a cross judges each thing on its own: one each, never one between two of them.
  */
-function markRects(ref: string, part: string, shape = ''): DOMRect[] {
-    if (shape === 'bracket' && isCode(ref)) { const r = gutterRect(ref);return r ? [r] : []; }
-    if (!ref.includes('\n')) { const r = resolveTarget(ref, part);return r ? [r] : []; }
-    const clusters = ref.split('\n').map(x => resolveTarget(x, '')).filter((x): x is DOMRect => !!x);
+function markRects(ref: string, part: string, shape = ''): MarkRect[] {
+    if (shape === 'bracket' && isCode(ref)) { const r = gutterRect(ref);return r ? [tagged(r, false)] : []; }
+    if (!ref.includes('\n')) { const r = resolveTarget(ref, part);return r ? [tagged(r, onViewRef(ref))] : []; }
+    const clusters = ref.split('\n').map(x => { const r = resolveTarget(x, '');return r ? tagged(r, onViewRef(x)) : null; }).filter((x): x is MarkRect => !!x);
     if (shape === 'check' || shape === 'cross') return clusters;
     const near = (a: DOMRect, b: DOMRect) => {
         const gap = Math.max(0, Math.max(a.left, b.left) - Math.min(a.right, b.right), Math.max(a.top, b.top) - Math.min(a.bottom, b.bottom));
@@ -572,7 +591,7 @@ function markRects(ref: string, part: string, shape = ''): DOMRect[] {
             const a = clusters[i]!, b = clusters[j]!;
             if (!near(a, b)) continue;
             const x0 = Math.min(a.left, b.left), y0 = Math.min(a.top, b.top);
-            clusters[i] = new DOMRect(x0, y0, Math.max(a.right, b.right) - x0, Math.max(a.bottom, b.bottom) - y0);
+            clusters[i] = tagged(new DOMRect(x0, y0, Math.max(a.right, b.right) - x0, Math.max(a.bottom, b.bottom) - y0), !!(a.onView || b.onView));
             clusters.splice(j, 1);merged = true;
         }
     }
@@ -888,6 +907,7 @@ async function typeNote(text: string, near: string, r: number, onBoard = false, 
     if (side === 'free') near = '';
     const note = document.createElement('div');note.className = `ai-note ${inkClass(color)}`.trim();note.title = 'Drag to move';
     if (isCode(near)) onCodeFile(note);
+    if (onBoard || !near || onViewRef(near)) note.classList.add('ai-on-view');
     makeMovable(note);
     const ink = document.createElement('span');ink.className = 'ai-note-ink';
     const caret = document.createElement('span');caret.className = 'ai-note-caret';
@@ -963,11 +983,12 @@ function edgeToward(r: DOMRect, x: number, y: number, pad: number): {x: number; 
 // Arrows starting at a note: redrawn when the learner moves the note, wiped with it.
 const arrowsFrom = new WeakMap<Element, (() => void)[]>(), arrowEls = new WeakMap<Element, SVGSVGElement[]>();
 async function drawArrow(from: () => DOMRect | null, to: () => DOMRect | null, r: number, fromNote: Element | null = null, color = '', kind: 'arrow' | 'line' | 'both' = 'arrow', name = '',
-    inCode: 'lines' | 'words' | '' = '', onCode = !!inCode) {
+    inCode: 'lines' | 'words' | '' = '', onCode = !!inCode, onView = false) {
     // Its hand: which side it bows to, and its wobble, kept so a redraw is the same stroke, moved.
     const side = Math.random() < .5 ? -1 : 1, jitter = [Math.random() - .5, Math.random() - .5, Math.random() - .5, Math.random() - .5];
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');svg.classList.add('ai-arrow');
     if (onCode) onCodeFile(svg);
+    if (onView) svg.classList.add('ai-on-view');
     if (inkClass(color)) svg.classList.add(inkClass(color));
     // How much of the shaft is drawn so far (0..1), kept for a redraw while it is being drawn.
     let drawnSoFar = 0;
@@ -1330,7 +1351,7 @@ function sketchBoard(): Sketch {
     if (sketch?.el.isConnected && !sketch.el.classList.contains('fading')) return sketch;
     const view = state.renderer?.domElement.getBoundingClientRect() ?? new DOMRect(0, 0, innerWidth, innerHeight);
     const w = Math.round(Math.max(300, Math.min(560, view.width * .62, (view.height - 120) * 1.5))), h = Math.round(w * 2 / 3);
-    const el = document.createElement('div');el.className = 'ai-drawing';
+    const el = document.createElement('div');el.className = 'ai-drawing ai-on-view';
     const at = placeNote(w, h, null);
     el.style.left = `${at.x}px`;el.style.top = `${at.y}px`;el.style.width = `${w}px`;el.style.height = `${h}px`;
     const canvas = document.createElement('div');canvas.className = 'ai-drawing-canvas';
@@ -1949,8 +1970,10 @@ async function playBeats(steps: Beat[], body: HTMLElement, r: number, onBeat?: (
             const name = `arrow: ${beat.arrow_from || (note ? noteKey(beat.write ?? '') : beat.target)} -> ${beat.arrow_to}`;
             // Within the code: line to line through the margin, else (words in a line) bowed toward the right.
             const fromRef2 = beat.arrow_from || (note ? '' : beat.target), inCode = isCode(fromRef2) && isCode(beat.arrow_to) ? (isCode(fromRef2, true) && isCode(beat.arrow_to, true) ? 'lines' : 'words') : '';
+            // To or from the view (a note counts as where it was written): hidden while the code is fullscreen.
+            const fromView = beat.arrow_from ? onViewRef(beat.arrow_from) : note ? note.classList.contains('ai-on-view') : !beat.target || onViewRef(beat.target);
             if (from && to) await drawArrow(fromNow, () => resolveTarget(beat.arrow_to!), r, beat.arrow_from ? null : note, beat.color, beat.arrow_kind, name, inCode,
-                isCode(fromRef2) || isCode(beat.arrow_to) || (!!note && isCode(beat.write_near || beat.target)));
+                isCode(fromRef2) || isCode(beat.arrow_to) || (!!note && isCode(beat.write_near || beat.target)), fromView || onViewRef(beat.arrow_to));
         };
         const both = Promise.all([words, writing]).then(() => undefined);
         // A stop can end the beat before both settle (the mark's wait throws first): their Stopped is expected then.
@@ -2072,5 +2095,8 @@ export function setupPresenter(): void {
     });
     window.addEventListener('algebench:navchange', () => { stopPresenting();eraseNotes(true); });
     watchCodeFile();
+    // The code going fullscreen (or back) between beats: the spotlight drops (or regains) its holes on the view.
+    new MutationObserver(() => { if (spot?.classList.contains('on')) fitSpotlight(spotRects); })
+        .observe(document.body, {attributes: true, attributeFilter: ['class']});
     window.addEventListener('algebench:voice', e => { if ((e as CustomEvent<{owner: string}>).detail.owner !== 'presenter') stopPresenting(true); });
 }
