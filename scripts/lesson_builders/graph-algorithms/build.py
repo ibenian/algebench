@@ -5827,6 +5827,291 @@ A DFS on an undirected graph sorts every edge into two kinds. A **tree edge** le
         first={'title': 'One DFS: discovery times and low-links', 'description': 'Two triangles joined by an edge, with a tail: which edges are critical?'})
 
 
+# ── Strongly connected components: Tarjan's one DFS with a stack of nodes not yet assigned ──
+SCC_SOURCE = """def tarjan_scc(n, adj):
+    disc = [-1] * n  # when DFS first reached each node
+    low = [-1] * n  # the earliest time it can reach, within its component
+    on_stack = [False] * n
+    stack = []  # reached, but not yet in a component
+    components = []
+    timer = 0
+
+    def dfs(u):
+        nonlocal timer
+        disc[u] = low[u] = timer
+        timer += 1
+        stack.append(u)
+        on_stack[u] = True
+        for v in adj[u]:
+            if disc[v] == -1:
+                dfs(v)
+                low[u] = min(low[u], low[v])
+            elif on_stack[v]:
+                low[u] = min(low[u], disc[v])  # v can still reach u
+        if low[u] == disc[u]:  # nothing below u climbs above it
+            component = []
+            while True:
+                w = stack.pop()
+                on_stack[w] = False
+                component.append(w)
+                if w == u:
+                    break
+            components.append(component)
+
+    for s in range(n):
+        if disc[s] == -1:
+            dfs(s)
+    return components"""
+# Directed: a cycle 0 → 1 → 2 → 0, a cycle 3 → 4 → 5 → 3 reached by 1 → 3, and node 6 reached from both (2 → 6, 5 → 6).
+SCC_N, SCC_EDGES = 7, [(0, 1), (1, 2), (2, 0), (2, 6), (1, 3), (3, 4), (4, 5), (5, 3), (5, 6)]
+SCC_POS = [(-5.8, 3.5), (-4.0, 2.4), (-5.8, 1.3), (-2.0, 2.4), (-0.2, 3.5), (-0.2, 1.3), (-3.0, 0.0)]
+SCC_PALETTE = ['#77bfae', '#6ea8e0', '#e5a65c']
+
+
+def scc_trace(n, edges):
+    """Tarjan's algorithm. Per frame: u, v (vi its place in adj[u]); disc, low (−1 unset); onStack (0/1); stack (the
+    nodes not yet assigned); cstack and calls (the waiting calls and their call sites); comp (per node, its
+    component's number; −1 none) and components (as text); timer; test; adjU; lowHit, w (the node just popped);
+    kids0 … (tree edges)."""
+    adj = [sorted(v for a, v in edges if a == u) for u in range(n)]
+    L = lambda t: line_of(SCC_SOURCE, t)
+    st = {'u': -1, 'v': -1, 'vi': -1, 'disc': [-1] * n, 'low': [-1] * n, 'onStack': [0] * n, 'stack': [], 'cstack': [], 'calls': [],
+          'comp': [-1] * n, 'components': [], 'timer': 0, 'test': '', 'adjU': [], 'lowHit': -1, 'w': -1,
+          **{f'kids{i}': [] for i in range(n)}}
+    trace, emit = recorder(st)
+    setl = lambda arr, i, x: [x if k == i else y for k, y in enumerate(st[arr])]
+    emit(L('disc = [-1] * n'), f'disc[u]: the time DFS first reaches u, −1 until then. The edges are directed: adj = {adj}.')
+    emit(L('low = [-1] * n'), 'low[u]: the earliest discovery time u can reach among nodes still waiting for a component.')
+    emit(L('on_stack = [False] * n'), 'on_stack[u] answers in O(1) whether u is on the stack below.')
+    emit(L('stack = []'), 'The stack holds every node reached but not yet placed in a component. It is not the call stack: a node stays on it after its call returns.')
+    emit(L('components = []'), 'A strongly connected component is a largest group in which every node reaches every other.')
+    emit(L('timer = 0'), 'timer counts discoveries.')
+
+    def dfs(u, site):
+        st['cstack'] = st['cstack'] + [u]; st['calls'] = st['calls'] + [site]
+        st.update(u=u, v=-1, vi=-1, test='', adjU=adj[u], lowHit=u, w=-1)
+        st['disc'] = setl('disc', u, st['timer']); st['low'] = setl('low', u, st['timer'])
+        emit(L('disc[u] = low[u] = timer'), f'Reach {u} at time {st["timer"]}: disc[{u}] = low[{u}] = {st["timer"]}.')
+        st['timer'] += 1; st['lowHit'] = -1
+        emit(L('timer += 1'), f'timer = {st["timer"]}.')
+        st['stack'] = st['stack'] + [u]
+        emit(L('stack.append(u)'), f'Push {u}: stack = {st["stack"]}. It waits there until its component is known.')
+        st['onStack'] = setl('onStack', u, 1)
+        emit(L('on_stack[u] = True'), f'on_stack[{u}] = True.')
+        if not adj[u]:
+            emit(L('for v in adj[u]'), f'{u} has no outgoing edges: it reaches nobody.')
+        for vi, v in enumerate(adj[u]):
+            st.update(u=u, v=v, vi=vi, test='', adjU=adj[u], lowHit=-1, w=-1)
+            emit(L('for v in adj[u]'), f'Edge {vi + 1} of {len(adj[u])} out of {u}: {u} → {v}.')
+            if st['disc'][v] == -1:
+                st['test'] = f'disc[{v}] == -1 → True'
+                emit(L('if disc[v] == -1'), f'{v} has not been reached: a tree edge.')
+                st[f'kids{u}'] = st[f'kids{u}'] + [v]
+                emit(L('dfs(v)'), f'Call dfs({v}).')
+                dfs(v, L('dfs(v)'))
+                st.update(u=u, v=v, vi=vi, test='', adjU=adj[u], lowHit=-1, w=-1)
+                emit(L('dfs(v)'), f'dfs({v}) has returned to dfs({u}) with low[{v}] = {st["low"][v]}.'
+                     + (f' {v} is still on the stack: it found a way back up, so it belongs with {u} or something above.' if st['onStack'][v] else
+                        f' {v} is off the stack: its component is complete, and nothing in it leads back to {u}.'))
+                old = st['low'][u]; new = min(old, st['low'][v])
+                st['low'] = setl('low', u, new); st['lowHit'] = u
+                st['test'] = f'min({old}, {st["low"][v]}) = {new}'
+                emit(L('low[u] = min(low[u], low[v])'), f'low[{u}] = min({old}, low[{v}] = {st["low"][v]}) = {new}.'
+                     + (f' Through {v}, {u} reaches back to time {new}.' if new < old else f' No change: {v} reached nothing earlier than {u} already does.'))
+                st['lowHit'] = -1
+                continue
+            st['test'] = f'disc[{v}] == -1 → False'
+            emit(L('if disc[v] == -1'), f'{v} was already reached, at time {st["disc"][v]}.')
+            if st['onStack'][v]:
+                st['test'] = f'on_stack[{v}] → True'
+                emit(L('elif on_stack[v]'), f'{v} is on the stack, so it has no component yet and it can reach {u} (it came before {u} and led to it). With {u} → {v} they reach each other: one component.')
+                old = st['low'][u]; new = min(old, st['disc'][v])
+                st['low'] = setl('low', u, new); st['lowHit'] = u
+                st['test'] = f'min({old}, {st["disc"][v]}) = {new}'
+                emit(L('low[u] = min(low[u], disc[v])'), f'low[{u}] = min({old}, disc[{v}] = {st["disc"][v]}) = {new}.')
+                st['lowHit'] = -1
+            else:
+                st['test'] = f'on_stack[{v}] → False'
+                emit(L('elif on_stack[v]'), f'{v} is not on the stack: its component is already complete. {u} reaches {v}, but if {v} reached {u} back, {u} would have been in that component. Ignore the edge.')
+        st.update(u=u, v=-1, vi=-1, adjU=adj[u], lowHit=-1, w=-1)
+        root = st['low'][u] == st['disc'][u]
+        st['test'] = f'low[{u}] == disc[{u}]: {st["low"][u]} == {st["disc"][u]} → {root}'
+        emit(L('if low[u] == disc[u]'), (f'low[{u}] = disc[{u}] = {st["disc"][u]}: nothing reached from {u} climbs above it. {u} is the first node of its component, and the rest of it sits above {u} on the stack.') if root else
+             (f'low[{u}] = {st["low"][u]} is earlier than disc[{u}] = {st["disc"][u]}: {u} reaches a node above it, so its component is not complete. {u} stays on the stack as its call returns.'))
+        if root:
+            k = len(st['components'])
+            emit(L('component = []'), f'Collect component {k + 1}.')
+            members = []
+            while True:
+                w = st['stack'][-1]
+                st['stack'] = st['stack'][:-1]; st['w'] = w
+                emit(L('w = stack.pop()'), f'Pop {w}: stack = {st["stack"]}.')
+                st['onStack'] = setl('onStack', w, 0)
+                emit(L('on_stack[w] = False'), f'on_stack[{w}] = False: later edges into {w} will be ignored.')
+                members.append(w); st['comp'] = setl('comp', w, k)
+                emit(L('component.append(w)'), f'component = {members}.')
+                st['test'] = f'w == u: {w} == {u} → {w == u}'
+                emit(L('if w == u'), f'{w} is {u} itself: the component is complete.' if w == u else f'{w} is not {u} yet: keep popping.')
+                if w == u:
+                    emit(L('break'), 'Stop popping.')
+                    break
+            st['components'] = st['components'] + [' '.join(map(str, members))]
+            st['test'] = ''
+            emit(L('components.append(component)'), f'Component {k + 1}: {{{", ".join(map(str, sorted(members)))}}}.'
+                 + (' A single node is a component of its own.' if len(members) == 1 else ' Each of them reaches every other around the cycle.'))
+        st['cstack'] = st['cstack'][:-1]; st['calls'] = st['calls'][:-1]
+
+    first_skip = True
+    for s0 in range(n):
+        st.update(u=-1, v=-1, vi=-1, test='', adjU=[], lowHit=-1, w=-1)
+        if st['disc'][s0] != -1:
+            if first_skip:
+                emit(L('if disc[s] == -1'), f'{s0} was reached by the search from 0, as was every other node. On a directed graph one start often does not reach everything, so the loop tries them all.')
+                first_skip = False
+            continue
+        emit(L('if disc[s] == -1'), f'{s0} has not been reached: start a search from it.')
+        emit(L('dfs(s)'), f'Call dfs({s0}).')
+        dfs(s0, L('dfs(s)'))
+    st.update(u=-1, v=-1, vi=-1, test='', adjU=[], lowHit=-1, w=-1)
+    comps = ['{' + ', '.join(sorted(c.split())) + '}' for c in st['components']]
+    emit(L('return components'), f'{len(comps)} components, in the order found: {", ".join(comps)}. That order is a **reverse topological order** of the components: '
+         'the one nothing leaves came first. Shrinking each component to one node leaves a DAG.')
+    return trace, adj
+
+
+def scc_annotations():
+    S = SCC_SOURCE
+    return [
+        kg(doc('tarjan_scc', 'Returns the **strongly connected components** of a directed graph: the largest groups in which every node reaches every other. Tarjan\'s algorithm: one DFS, $O(V + E)$.'),
+           'dsa.scc', 'dsa.dfs', 'dsa.low-link'),
+        doc('n', 'How many nodes the graph has, numbered `0` to `n - 1`.'),
+        doc('adj', 'The adjacency list of a **directed** graph: `adj[u]` holds the nodes `u` has an edge to.'),
+        doc('disc', '`disc[u]` is the **discovery time** of `u`; `-1` means not reached.'),
+        kg(doc('low', '`low[u]` is the **low-link** of `u`: the earliest discovery time reachable from `u` among nodes still on the stack.'),
+           'dsa.low-link', 'dsa.scc'),
+        doc('on_stack', '`on_stack[u]` is `True` while `u` is on `stack`: reached, but not yet placed in a component.'),
+        doc('stack', 'Every node reached and not yet assigned, in discovery order. A component is always a block at its top.'),
+        doc('components', 'The components found, each a list of nodes. They come out in reverse topological order.'),
+        doc('component', 'The component being collected from the top of the stack.'),
+        doc('timer', 'Counts discoveries.'),
+        doc('dfs', 'Explores everything reachable from `u`, sets `low[u]`, and collects a component if `u` is its first node.'),
+        doc('u', 'The node this call is exploring.'),
+        doc('v', 'A node `u` has an edge to.'),
+        doc('w', 'The node just popped.'),
+        doc('s', 'Each node in turn, as a possible start.'),
+        doc_expr(S, 'stack.append(u)', 'stack.append(u)', 'Pushed on arrival and popped only when its component is complete, which can be long after `dfs(u)` returns.'),
+        doc_expr(S, 'low[u] = min(low[u], low[v])', 'min(low[u], low[v])', 'After a tree edge: whatever `v` reaches, `u` reaches through it. If `v`\'s component was completed inside the call, `low[v]` equals `disc[v]`, which is later than `disc[u]`, so this changes nothing.'),
+        kg(doc_expr(S, 'elif on_stack[v]', 'on_stack[v]', 'The difference from bridge-finding. A visited node **off** the stack is in a finished component that cannot reach back, so the edge is ignored. A plain `visited` test here gives wrong components.'),
+           'dsa.scc', 'dsa.low-link'),
+        doc_expr(S, 'low[u] = min(low[u], disc[v])', 'min(low[u], disc[v])', '`v` is on the stack, so `v` reaches `u`; this edge closes the loop.'),
+        kg(doc_expr(S, 'if low[u] == disc[u]', 'low[u] == disc[u]', '`u` is the **root** of its component: the first of its nodes that DFS reached. Everything above it on the stack is the rest.'),
+           'dsa.scc', 'dsa.low-link'),
+        doc_block(S, 'while True', 'break', 'Pops down to and including `u`. Every node is pushed once and popped once, so all the pops together cost $O(V)$.'),
+    ]
+
+
+def scc_sections():
+    S = lambda *a, **k: section(SCC_SOURCE, *a, **k)
+    return [
+        S('t-init', 'Times, low-links, and a stack of unassigned nodes', 'def tarjan_scc(', 'timer = 0',
+          hint='A discovery time and a low-link per node, a stack of nodes with a flag saying who is on it, the list of components, and a counter.'),
+        S('t-enter', 'Arrive: stamp the time and push', 'def dfs(u)', 'on_stack[u] = True',
+          hint='On arrival set both numbers to the current time, advance the clock, and push the node, marking it on the stack.'),
+        S('t-tree', 'A new node: recurse, then take its low-link', 'for v in adj[u]', 'low[u] = min(low[u], low[v])',
+          hint='For each outgoing edge to a node not yet reached: recurse, then keep the smaller low-link.'),
+        S('t-back', 'A node still on the stack: a way back', 'elif on_stack[v]', 'low[u] = min(low[u], disc[v])',
+          hint='An edge to a node still on the stack lowers this node\'s low-link to that node\'s discovery time. An edge to a node off the stack is ignored.'),
+        S('t-root', 'The first node of a component: pop it off', 'if low[u] == disc[u]', 'components.append(component)',
+          hint='If the low-link still equals the discovery time, pop the stack down to and including this node: that is one component.'),
+        S('t-start', 'Search from every node', 'for s in range(n)', 'return components',
+          hint='Start a search from every node not yet reached; return the components.'),
+    ]
+
+
+def scc_scene(header):
+    n = SCC_N
+    trace, adj = scc_trace(n, SCC_EDGES)
+    L = lambda t: line_of(SCC_SOURCE, t)
+    current = f"idx == {tr('u')} and to == {tr('v')}"
+    comp = f"arrayAt({tr('comp')}, idx)"
+    comp_color = f"({comp} == 0 ? '{SCC_PALETTE[0]}' : ({comp} == 1 ? '{SCC_PALETTE[1]}' : '{SCC_PALETTE[2]}'))"
+    num = lambda col: f"arrayAt({tr(col)}, idx) < 0 ? '·' : concat(arrayAt({tr(col)}, idx))"
+    row = lambda id, y, color, extra: {
+        'id': id, 'type': 'array', 'label': id, 'codeSymbol': id, 'labelSide': 'left', 'origin': [-4.4, y, 0], 'cellSize': 1.15,
+        'itemType': 'text', 'fontSize': 15, 'indexFontSize': 10, 'axisLabels': 'plane', 'lengthExpr': str(n), 'valueExpr': num(id),
+        'colorExpr': f"arrayAt({tr(id)}, idx) >= 0 ? '{color}' : ''", **extra}
+    elements = [
+        # Gold: the running call. Pink: on the stack, no component yet. A finished component takes its own colour.
+        {'id': 'graph', 'type': 'graph', 'label': 'graph', 'lengthExpr': str(n), 'valueExpr': 'idx',
+         'positionExpr': ["dataTable('sccNodes', idx, 'x')", "dataTable('sccNodes', idx, 'y')", '0'],
+         'nodeShape': 'rect', 'nodeWidth': 0.8, 'nodeHeight': 0.8, 'nodeCornerRadius': 0.4, 'valueLabel': 'inside', 'showIndices': False,
+         'colorExpr': f"idx == {tr('u')} ? '{GOLD}' : ({comp} >= 0 ? {comp_color} : (arrayAt({tr('onStack')}, idx) == 1 ? '#e67db0' : ''))",
+         'connectTo': [
+             {'indexExpr': "dataTable('sccNodes', idx, 'adj')", 'pinned': True, 'arrow': True, 'bendExpr': '0', 'color': '#5a6b80',
+              'colorExpr': f"{current} ? '{GOLD}' : ''", 'widthExpr': f"{current} ? 3 : 1.4", 'highlightExpr': current}]},
+        {'id': 'adj-u', 'type': 'array', 'label': 'adj[u]', 'codeSymbol': 'adj[u]', 'labelSide': 'left', 'origin': [4.6, 3.4, 0], 'cellSize': 1.1,
+         'fontSize': 16, 'indexFontSize': 10, 'axisLabels': 'plane',
+         'lengthExpr': f"arrayCount({tr('adjU')})", 'valueExpr': f"arrayAt({tr('adjU')}, idx)",
+         'highlightExpr': f"idx == {tr('vi')}",
+         'connectTo': {'object': 'graph', 'indexExpr': 'value', 'pinned': True, 'arrow': True, 'color': '#8aa0b8',
+                       'highlightExpr': f"idx == {tr('vi')}"},
+         'markers': [{'type': 'step_marker', 'indexName': 'v', 'indexExpr': tr('vi'), 'valueExpr': tr('v'), 'visibleExpr': f"{tr('vi')} >= 0", 'color': GOLD}]},
+        {'id': 'components', 'type': 'array', 'label': 'components', 'codeSymbol': 'components', 'labelSide': 'left', 'itemType': 'text', 'origin': [5.6, 1.5, 0],
+         'cellSize': 1.7, 'fontSize': 15, 'axisLabels': 'plane', 'showIndices': False,
+         'lengthExpr': f"arrayCount({tr('components')})", 'valueExpr': f"arrayAt({tr('components')}, idx)",
+         'colorExpr': f"idx == 0 ? '{SCC_PALETTE[0]}' : (idx == 1 ? '{SCC_PALETTE[1]}' : '{SCC_PALETTE[2]}')",
+         'highlightExpr': f"idx == arrayCount({tr('components')}) - 1 and {tr('line')} == {L('components.append(component)')}"},
+        {'id': 'call-stack', 'type': 'stack', 'arrayLayout': 'horizontal', 'label': 'call stack', 'origin': [5.6, -0.4, 0], 'cellSize': 0.95,
+         'showTop': False, 'containerColor': '#8aa0b8', 'fontSize': 14, 'axisLabels': 'plane', 'color': '#8aa0b8',
+         'lengthExpr': f"arrayCount({tr('cstack')})", 'valueExpr': f"arrayAt({tr('cstack')}, idx)",
+         'highlightExpr': f"idx == arrayCount({tr('cstack')}) - 1"},
+        row('disc', -1.3, '#6ea8e0', {'highlightExpr': f"(idx == {tr('u')} and {tr('line')} == {L('if low[u] == disc[u]')}) or (idx == {tr('v')} and {tr('line')} == {L('low[u] = min(low[u], disc[v])')})"}),
+        row('low', -2.6, '#e5a65c', {'highlightExpr': f"idx == {tr('lowHit')} or (idx == {tr('u')} and {tr('line')} == {L('if low[u] == disc[u]')}) or (idx == {tr('v')} and {tr('line')} == {L('low[u] = min(low[u], low[v])')})"}),
+        {'id': 'stack', 'type': 'stack', 'arrayLayout': 'horizontal', 'label': 'stack', 'codeSymbol': 'stack', 'origin': [-4.4, -4.0, 0], 'cellSize': 1.15,
+         'showTop': False, 'containerColor': '#e67db0', 'fontSize': 15, 'axisLabels': 'plane', 'color': '#e67db0',
+         'lengthExpr': f"arrayCount({tr('stack')})", 'valueExpr': f"arrayAt({tr('stack')}, idx)",
+         'highlightExpr': f"idx == arrayCount({tr('stack')}) - 1"},
+        label('u', f"{tr('u')} < 0 ? 'u: —' : concat('u = ', {tr('u')})", ['graph', tr('u')], L('def dfs(u)'), 'scc'),
+        label('v', f"{tr('v')} < 0 ? 'v: —' : concat('v = ', {tr('v')})", ['graph', tr('v')], L('for v in adj[u]'), 'scc'),
+        label('w', f"{tr('w')} < 0 ? 'w: —' : concat('w = ', {tr('w')})", ['graph', tr('w')], L('w = stack.pop()'), 'scc'),
+        label('timer', f"concat('timer = ', {tr('timer')})", None, L('timer += 1'), 'scc'),
+        {**label('test', f"{tr('test')} == '' ? '—' : {tr('test')}", None, L('if low[u] == disc[u]'), 'scc'),
+         'highlightExpr': f"{tr('test')} != ''"},
+    ]
+    return run_scene('scc', 'Mutual reachability (strongly connected components)', header, """**Signal:** a **directed** graph and groups in which everyone reaches everyone: mutual dependencies, cycles of imports, "can every city reach every other", or shrinking a graph with cycles into a DAG so that topological order or DP applies.
+
+In an undirected graph, "connected" is simple: a search from any node finds its whole piece. With directions it splits in two: `u` may reach `v` without `v` reaching `u`. A **strongly connected component** (SCC) is a largest set of nodes that all reach each other. Every node is in exactly one; a node on no cycle is a component of its own.
+
+**Tarjan's algorithm** is the bridge-finding DFS with one addition: a **stack** of nodes that have been reached but not yet placed in a component.
+
+- On arrival, stamp `disc[u] = low[u]` and **push** `u`.
+- A **tree edge** to a new node: recurse, then `low[u] = min(low[u], low[v])`.
+- An edge to a node **on the stack**: that node came earlier and led here, so it reaches `u`; with this edge they reach each other. `low[u] = min(low[u], disc[v])`.
+- An edge to a node **off the stack**: ignore it. That node's component is finished and it cannot reach back.
+- When the loop ends, **`low[u] == disc[u]`** means nothing below `u` climbs above it: `u` is the first node of its component, and the rest of the component is exactly what sits above `u` on the stack. Pop down to `u`.
+
+**The stack is not the call stack.** A node stays on it after its call returns, until the first node of its component finishes. Watch 2 in this run: `dfs(2)` returns, but 2 waits on the stack until `dfs(0)` ends.
+
+**This run:** a cycle 0 → 1 → 2 → 0, a second cycle 3 → 4 → 5 → 3 entered by 1 → 3, and node 6 with edges in from both. Node 6 finishes first, alone. When 5 later looks at 6, it is off the stack and the edge is ignored: the frame to watch. Then {3, 4, 5} comes off, then {0, 1, 2}.
+
+**The order they come out in** is a reverse topological order of the components: the one with no edges leaving it first. Shrink each component to a single node and what remains, the **condensation**, is always a DAG.
+
+**Kosaraju's algorithm** is the alternative, with two plain DFS passes and no low-links: (1) DFS the graph and record nodes in finish order; (2) reverse every edge; (3) DFS the reversed graph taking starts in decreasing finish order: each search collects one component. Easier to remember, twice the passes, and it needs the reversed graph. Both are O(V + E).
+
+**Pitfalls:**
+- **Testing `visited` instead of `on_stack`.** An edge into a finished component would pull `low[u]` down and merge components that are not mutually reachable.
+- **Popping when the call returns.** Pop only at the root of a component.
+- **Using it on an undirected graph.** There every connected piece is one component; a plain DFS or union-find is the tool.
+
+**Cost:** O(V + E) time, O(V) space.
+
+**Practice:** Course Schedule (a cycle exists exactly when some component has more than one node, or a self-loop), Critical Connections in a Network (the undirected cousin), Maximum Employees to Be Invited to a Meeting, Minimum Edge Reversals / "make the graph strongly connected" problems on the condensation.""",
+        'Explain strongly connected components and Tarjan\'s algorithm: the stack of unassigned nodes, why an edge to a node on the stack lowers low[u] and an edge to a node off the stack is ignored, and why low[u] == disc[u] marks the first node of a component. Ask the learner to predict which nodes are popped, and what would go wrong with a plain visited test. Compare with Kosaraju\'s two passes and with bridge-finding.',
+        'tarjan_scc.py', SCC_SOURCE, trace, elements, sections=scc_sections(), annotations=scc_annotations(),
+        data={'sccNodes': [{'x': x, 'y': y, 'adj': a} for (x, y), a in zip(SCC_POS, adj)]}, call_entry=line_of(SCC_SOURCE, 'def dfs(u)'),
+        first={'title': 'Tarjan: one DFS and a stack', 'description': 'Two cycles and a sink: which nodes reach each other?'})
+
+
 # ── Which shortest-path algorithm? A decision tree over the six, and six problems to place on it ──
 # Tree nodes: (text, scene to open on a click, x, y, children as (node, edge label)).
 SP_TREE = [
@@ -6342,7 +6627,7 @@ BUILT = {'representations': representations_scene, 'dfs': dfs_scene, 'bfs': bfs_
          'union-find': uf_scene, 'mst': mst_scene,
          'dijkstra': dijkstra_scene, 'zero-one-bfs': zero_one_scene, 'a-star': a_star_scene,
          'bellman-ford': bellman_ford_scene, 'floyd-warshall': floyd_warshall_scene,
-         'shortest-path-choice': shortest_path_choice_scene, 'bridges': bridges_scene}
+         'shortest-path-choice': shortest_path_choice_scene, 'bridges': bridges_scene, 'scc': scc_scene}
 for i, (sid, short, title, tier, after, signal, idea, cost, practice) in enumerate(ALGORITHMS):
     header = f"**Tier:** {TIERS[tier][0]} ({TIERS[tier][2]})" + (' · **Builds on:** ' + ', '.join(SHORT[b] for b in after) if after else '')
     if sid in BUILT:
