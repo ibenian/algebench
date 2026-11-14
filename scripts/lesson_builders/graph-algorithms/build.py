@@ -530,7 +530,25 @@ DFS_SOURCE = """def dfs_order(n, adj):
         if not visited[s]:
             components += 1  # nothing reached s: a new piece
             dfs(s)
-    return order, components"""
+    return order, components
+
+def all_paths(adj, start, target):
+    paths = []
+    path = [start]
+
+    def walk(u):
+        if u == target:
+            paths.append(path[:])  # a copy: path keeps changing
+            return
+        for v in adj[u]:
+            if v not in path:  # only this path's own nodes are off limits
+                path.append(v)
+                walk(v)
+                path.pop()  # undo: v is free for other paths
+
+    walk(start)
+    return paths"""
+DFS_TARGET = 4   # all_paths' target, from node 0: two paths reach it, both through node 3
 # Two pieces: 0 … 5 with a cycle (0 – 1 – 3 – 2), and 6 – 7, which no search from 0 reaches. BFS uses the same graph.
 DFS_N, DFS_EDGES = 8, [(0, 1), (0, 2), (1, 3), (2, 3), (3, 4), (2, 5), (6, 7)]
 DFS_POS = [(-5.6, 2.2), (-3.6, 3.4), (-3.6, 1.0), (-1.6, 2.2), (0.4, 3.4), (-1.6, -0.2), (0.8, 1.3), (0.8, -0.3)]
@@ -617,6 +635,62 @@ def dfs_trace(n, edges):
     return trace, adj
 
 
+def all_paths_trace(n, edges, start, target):
+    """all_paths from start to target. Per frame: u, v, vi, adjU, vTip as in dfs_trace; path (the nodes on the current
+    path) and nxt (per node, the next node on the path, −1 none: the path's arrows); calls (call-site lines); check
+    (−1 none, 0 v is on the path, 1 free); paths (the paths found, as texts) and found (how many)."""
+    adj = adjacency(n, edges)
+    L = lambda t: line_of(DFS_SOURCE, t, 'def all_paths')
+    st = {'u': -1, 'v': -1, 'vi': -1, 'check': -1, 'path': [], 'nxt': [-1] * n, 'calls': [], 'paths': [], 'found': 0,
+          'adjU': [], 'vTip': ''}
+    trace, emit0 = recorder(st)
+    def emit(line, message):
+        st['vTip'] = loop_tip(adj[st['u']], st['vi']) if st['u'] >= 0 else ''
+        st['nxt'] = [next((b for a, b in zip(st['path'], st['path'][1:]) if a == i), -1) for i in range(n)]
+        emit0(line, message)
+    arrow = lambda p: ' → '.join(map(str, p))
+    emit(L('paths = []'), f'The first step visited each node once. Now the question is different: list **every** path from {start} to {target} that repeats no node.')
+    st['path'] = [start]
+    emit(L('path = [start]'), f'path holds the route being tried. It starts at {start}.')
+
+    def walk(u, site):
+        st['calls'] = st['calls'] + [site]
+        st.update(u=u, v=-1, vi=-1, check=-1, adjU=adj[u])
+        if u == target:
+            st['paths'] = st['paths'] + [arrow(st['path'])]; st['found'] += 1
+            emit(L('paths.append(path[:])'), f'{u} is the target: {arrow(st["path"])} is a path. Save a copy (path itself is about to change) and go back.')
+            st['calls'] = st['calls'][:-1]
+            return
+        emit(L('if u == target'), f'walk({u}): not the target. Try each neighbour that is not already on the path {arrow(st["path"])}.')
+        for vi, v in enumerate(adj[u]):
+            st.update(u=u, v=v, vi=vi, adjU=adj[u])
+            if v in st['path']:
+                st['check'] = 0
+                emit(L('if v not in path'), f'{v} is on the current path: going there would repeat a node. Skip it.')
+                continue
+            st['check'] = 1
+            st['path'] = st['path'] + [v]
+            before = v in seen
+            seen.add(v)
+            emit(L('path.append(v)'), f'{v} is free: extend the path to {arrow(st["path"])}.'
+                 + ((f' Node {v} was walked through before, on another route, and taken off again. A permanent visited mark would block it now, and every route through it would be lost.'
+                     if not noted else f' ({v} again, on a new route.)') if before else ''))
+            if before: noted.append(v)
+            walk(v, L('walk(v)'))
+            st.update(u=u, v=v, vi=vi, check=-1, adjU=adj[u])
+            st['path'] = st['path'][:-1]
+            emit(L('path.pop()'), f'Back in walk({u}): take {v} off the path again. That is the backtracking step: {v} is free for other routes.')
+        st['calls'] = st['calls'][:-1]
+
+    seen, noted = {start}, []
+    emit(L('walk(start)'), f'Call walk({start}).')
+    walk(start, L('walk(start)'))
+    st.update(u=-1, v=-1, vi=-1, check=-1, adjU=[])
+    emit(L('return paths'), f'{st["found"]} paths: {"; ".join(st["paths"])}. Node 3 is on both: it was entered more than once, which a plain visited array forbids. '
+         'The price is time: a graph can hold exponentially many paths, so this is for small inputs, or DAGs, where "list them all" is the question.')
+    return trace
+
+
 def dfs_annotations():
     """The Code panel's hover docs for the depth-first search scene."""
     S = DFS_SOURCE
@@ -651,6 +725,16 @@ def dfs_annotations():
                  '`dfs(0)` is the standard bug: nodes in other pieces are never visited. So try every node, and start a search '
                  'only from one still unvisited: each such start is a new component.'),
            'dsa.connected-components', 'dsa.dfs'),
+        kg(doc('all_paths', 'Returns every path from `start` to `target` that repeats no node. A DFS that **undoes** its mark on the way back: backtracking. The number of paths can be exponential.'),
+           'dsa.backtracking', 'dsa.dfs'),
+        doc('path', 'The nodes on the route being tried, in order. It is also the visited mark, but only for this route.'),
+        doc('paths', 'Every complete path found so far.'),
+        doc('walk', 'Extends the current path from `u` in every possible way.'),
+        doc('target', 'The node every path must end at.'),
+        doc_expr(S, 'paths.append(path[:])', 'path[:]', 'A copy. Appending `path` itself would store the same list several times, and it ends up back at `[start]`.'),
+        doc_expr(S, 'if v not in path', 'v not in path', 'Scans the path, $O(\\text{length})$. A boolean array `on_path` set before the call and cleared after it does the same test in $O(1)$.'),
+        kg(doc_expr(S, 'path.pop()', 'path.pop()', 'The undo. `dfs_order` never unmarks a node, because one visit is all it needs; here a node must be usable again on a different route.'),
+           'dsa.backtracking', 'dsa.dfs'),
     ]
 
 
@@ -703,6 +787,38 @@ def dfs_scene(header):
                  ['visited', f"{tr('check')} >= 0 ? {tr('v')} : -1"], L('if not visited[v]'), 'dfs'),
          'highlightExpr': f"{tr('line')} == {L('if not visited[v]')}"},
     ]
+    # The all-paths step: the same graph; the route being tried is pink with arrows, and found paths are listed.
+    atrace = all_paths_trace(n, edges, 0, DFS_TARGET)
+    ap = lambda col: f"dataTable('dfs_paths', frame, '{col}')"
+    LA = lambda t: line_of(DFS_SOURCE, t, 'def all_paths')
+    base = {e['id']: e for e in retabled(elements, {'trace': 'dfs_paths'})}
+    a_current = f"(idx == {ap('u')} and to == {ap('v')}) or (idx == {ap('v')} and to == {ap('u')})"
+    paths_elements = [
+        {**base['graph'],
+         'colorExpr': f"idx == {ap('u')} ? '{GOLD}' : (keyIndex({ap('path')}, idx) >= 0 ? '#e67db0' : (idx == {DFS_TARGET} ? '#b69bea' : ''))",
+         'connectTo': [
+             {'indexExpr': "dataTable('nodes', idx, 'adj')", 'pinned': True, 'bendExpr': '0', 'color': '#4a5868',
+              'colorExpr': f"{a_current} ? ({ap('check')} == 0 ? '#e06c75' : '{GOLD}') : ''", 'highlightExpr': a_current},
+             {'indexExpr': f"arrayAt({ap('nxt')}, idx)", 'pinned': True, 'arrow': True, 'bendExpr': '0', 'color': '#e67db0',
+              'highlightExpr': 'true'}]},
+        base['adj-u'],
+        {'id': 'path', 'type': 'stack', 'arrayLayout': 'horizontal', 'label': 'path', 'codeSymbol': 'path', 'origin': [-4.4, -2.2, 0], 'cellSize': 1.15,
+         'showTop': False, 'containerColor': '#e67db0', 'fontSize': 15, 'axisLabels': 'plane', 'color': '#e67db0',
+         'lengthExpr': f"arrayCount({ap('path')})", 'valueExpr': f"arrayAt({ap('path')}, idx)",
+         'highlightExpr': f"idx == arrayCount({ap('path')}) - 1"},
+        {'id': 'paths', 'type': 'array', 'label': 'paths', 'codeSymbol': 'paths', 'labelSide': 'left', 'itemType': 'text', 'origin': [-3.2, -3.7, 0],
+         'cellSize': 3.4, 'cellHeight': 1.0, 'fontSize': 14, 'indexFontSize': 10, 'axisLabels': 'plane', 'color': '#b69bea',
+         'lengthExpr': f"arrayCount({ap('paths')})", 'valueExpr': f"arrayAt({ap('paths')}, idx)",
+         'highlightExpr': f"idx == arrayCount({ap('paths')}) - 1 and {ap('line')} == {LA('paths.append(path[:])')}"},
+        label('u', f"{ap('u')} < 0 ? 'u: —' : concat('u = ', {ap('u')})", ['graph', ap('u')], LA('def walk(u)'), 'dfs'),
+        {**label('v', f"{ap('v')} < 0 ? 'v: —' : concat('v = ', {ap('v')})", ['graph', ap('v')], LA('for v in adj[u]'), 'dfs'),
+         'tooltipExpr': ap('vTip')},
+        label('target', "'target = %d'" % DFS_TARGET, ['graph', str(DFS_TARGET)], LA('if u == target'), 'dfs'),
+        {**label('check', f"{ap('check')} < 0 ? 'v not in path: —' : ({ap('check')} == 1 ? 'v not in path → True' : 'v not in path → False')",
+                 None, LA('if v not in path'), 'dfs'),
+         'highlightExpr': f"{ap('check')} >= 0"},
+        label('found', f"concat('paths found: ', {ap('found')})", None, LA('paths = []'), 'dfs'),
+    ]
     return run_scene('dfs', 'Go deep first (depth-first search)', header, """**Signal:** explore everything reachable, count components, find any path, or anything that backtracks.
 
 DFS follows one path as far as it goes, then **backs up** to the last node with an untried neighbour and goes deep again. Recursion does the backing up for free: each `dfs(v)` call waits on the stack until everything reachable from `v` is done.
@@ -713,12 +829,17 @@ DFS follows one path as far as it goes, then **backs up** to the last node with 
 
 The arrows show the **DFS tree**: each node points to the nodes it discovered. Gold is the call running now, pink calls wait on the stack (the current path from 0), teal calls have returned. Open **Code** to see each waiting `dfs(v)` call's arrow into the function, the call stack drawn in the code.
 
+**Backtracking: every path, not every node** (second step, `all_paths`). "Explore everything reachable" needs each node once, so the mark is permanent. "List every route from 0 to 4" is a different question: a node may lie on several routes. The fix is to mark a node only **while it is on the current route**: add it to `path` before the recursive call, and take it off again after. That undo is what "backtracking" means. Here node 3 is walked through on both paths; with a permanent mark the second would be lost. The cost is no longer O(V + E): a graph can hold exponentially many paths.
+
 **Cost:** each node is visited once and each adjacency list read once: O(V + E) time, O(V) space for `visited` and the recursion. On a very deep graph the recursion can overflow; an explicit stack does the same walk iteratively.
 
 **Practice:** Number of Connected Components, Clone Graph, All Paths From Source to Target, Keys and Rooms.""",
         'Explain going deep, backing up, why visited must be marked on arrival, and why the loop over every node is needed to cover a graph in pieces. Ask the learner to predict which node DFS visits next, what happens when a neighbour is already visited, and how many searches the loop starts.',
         'dfs.py', DFS_SOURCE, trace, elements, annotations=dfs_annotations(),
-        data={'nodes': [{'x': x, 'y': y, 'adj': a} for (x, y), a in zip(DFS_POS, adj)]}, call_entry=line_of(DFS_SOURCE, 'def dfs(u)'))
+        data={'nodes': [{'x': x, 'y': y, 'adj': a} for (x, y), a in zip(DFS_POS, adj)]}, call_entry=line_of(DFS_SOURCE, 'def dfs(u)'),
+        first={'title': 'Visit everything, one piece at a time', 'description': 'Deep first, with a permanent visited mark.'},
+        more=[{'id': 'all-paths', 'title': 'Every path (backtracking)', 'description': f'All routes from 0 to {DFS_TARGET}: mark a node only while it is on the route.',
+               'table': 'dfs_paths', 'trace': atrace, 'elements': paths_elements, 'call_entry': line_of(DFS_SOURCE, 'def walk(u)')}])
 
 
 def loop_tip(values, vi):
@@ -5266,6 +5387,15 @@ def code_sections(scene_id):
             S('d-start', 'Search from every node not yet reached', 'for s in range(n)', 'return order',
               hint='Try every node as a start; one not yet visited begins a new piece of the graph. Count the pieces.',
               prompt='Explain why one call to dfs is not enough for a graph in several pieces, and how the loop counts the components.'),
+            S('a-init', 'No path found yet; the route starts at the start', 'def all_paths(', 'path = [start]',
+              hint='Keep the list of paths found, and the route being tried, which begins at the start.'),
+            S('a-found', 'At the target: save a copy of the route', 'def walk(u)', 'return', 'def all_paths(',
+              hint='Reaching the target completes a path: store a copy and go back.'),
+            S('a-extend', 'Extend to each free neighbour, then undo', 'for v in adj[u]', 'path.pop()', 'def all_paths(',
+              hint='For each neighbour not on the route: add it, explore from it, then take it off again.',
+              prompt='Explain why the node is removed from the path after the recursive call, and what would be lost with a permanent visited mark.'),
+            S('a-start', 'Start from the start node', 'walk(start)', 'return paths', 'def all_paths(',
+              hint='Walk from the start and return every path collected.'),
         ]
     if scene_id == 'bfs':
         S = lambda *a, **k: section(BFS_SOURCE, *a, **k)
@@ -5731,6 +5861,7 @@ GLOSSARY = {
     'visited': _g('The set (or array) of nodes already reached. Checking it before entering a node keeps a traversal from going round a cycle forever and visits each node once.', ['visited set']),
     'connected component': _g('A largest group of nodes all reachable from each other in an undirected graph. One traversal from an unvisited node marks a whole component.', ['connected components', 'component', 'components']),
     'flood fill': _g('Marking every cell reachable from a start cell through matching neighbours, by DFS or BFS on the grid: counting islands is a flood fill from each unvisited land cell.'),
+    'backtracking': _g('A depth-first search that undoes each choice on the way back, so the same node or value can be used again on another branch. It lists every arrangement (all paths, all subsets) rather than visiting each node once.', ['backtrack', 'backtracks']),
     'multi-source BFS': _g('BFS started from many nodes at once, all in the queue at distance 0. It gives each node its distance to the nearest source in one pass.', ['multi-source']),
     'cycle': _g('A path that returns to where it started. In a directed graph, DFS finds one as an edge to a node still on the current path (a back edge).', ['cycles']),
     'back edge': _g('In a DFS, an edge to an ancestor still on the current path (a "gray" node). In a directed graph it is exactly a cycle.', ['back edges']),
@@ -5820,7 +5951,8 @@ CONCEPTS = [
     _c('dsa.bfs', 'Breadth-First Search', 'technique', 'BFS', refs=[_at('bfs', None, 'Level by level')]),
     _c('dsa.recursion', 'Recursion', 'technique', definition='A function calling itself on a smaller problem; recursive DFS uses the call stack as its stack.'),
     _c('dsa.deque', 'Deque', 'data-structure', 'deque'),
-    _c('dsa.multi-source-bfs', 'Multi-Source BFS', 'technique', 'multi-source BFS'),
+    _c('dsa.multi-source-bfs', 'Multi-Source BFS', 'technique', 'multi-source BFS', refs=[_at('grid-graphs', 'multi-source', 'Rotting oranges')]),
+    _c('dsa.backtracking', 'Backtracking', 'technique', 'backtracking', refs=[_at('dfs', 'all-paths', 'Every path')]),
     _c('dsa.grid-traversal', 'Grid Traversal', 'technique',
        definition='Treating a matrix as a graph whose nodes are cells and whose edges join neighbours, then flooding it with DFS or BFS.',
        refs=[_at('grid-graphs', None, 'A grid is a graph')]),
@@ -5928,6 +6060,7 @@ RELATIONS = [
     _r('dsa.bfs', 'uses', 'dsa.deque', 'The frontier is a queue.'),
     _r('dsa.bfs', 'solves', 'dsa.shortest-path', 'On unweighted graphs: the level is the distance.'),
     _r('dsa.multi-source-bfs', 'specializes', 'dsa.bfs'),
+    _r('dsa.backtracking', 'uses', 'dsa.dfs', 'A DFS whose visited mark is undone when the call returns.'),
     _r('dsa.grid-traversal', 'uses', 'dsa.dfs'),
     _r('dsa.grid-traversal', 'uses', 'dsa.bfs'),
     _r('dsa.flood-fill', 'specializes', 'dsa.grid-traversal'),
