@@ -153,7 +153,7 @@ The map lists them **in learning order**: each one builds on those before it, so
 | --- | --- | --- | --- | --- | --- |
 {table}
 
-Each scene starts with the signal to look for and the idea; visualizations are being added one by one.""",
+Each scene starts with the signal to look for and the idea, then plays the algorithm on a small example, one line of code at a time. Scene 17 is a recap: which shortest-path algorithm a problem needs.""",
     'prompt': 'Help the learner choose where to start among these graph algorithms, and how to recognize which one a problem needs.',
     'elements': [grid],
     'steps': [{
@@ -516,7 +516,7 @@ The run builds both from the edge list, one edge at a time. The graph is **undir
 Use the execution player to step through, or open **Code** to follow the active line.
 
 **Practice:** Find if Path Exists in Graph, Clone Graph, Find the Town Judge.""",
-        'Explain why problems give an edge list but algorithms want an adjacency list, and when a matrix wins. Ask the learner to predict which lists and cells change before each edge is added.',
+        'Explain why problems give an edge list but algorithms want an adjacency list, and when a matrix wins. Ask the learner to predict which lists and cells change before each edge is added. In the second step both forms answer the same two questions (the neighbours of a node, and whether two nodes share an edge): ask what each form has to look at, and which question each one answers faster.',
         'build_graph.py', REPR_SOURCE, trace, elements, annotations=representations_annotations(),
         data={'nodes': [{'x': round(x, 3), 'y': round(y, 3)} for x, y in pos]},
         first={'title': 'Build both from the edge list', 'description': 'One edge at a time, into the list and the matrix.'},
@@ -845,7 +845,7 @@ The arrows show the **DFS tree**: each node points to the nodes it discovered. G
 **Cost:** each node is visited once and each adjacency list read once: O(V + E) time, O(V) space for `visited` and the recursion. On a very deep graph the recursion can overflow; an explicit stack does the same walk iteratively.
 
 **Practice:** Number of Connected Components, Clone Graph, All Paths From Source to Target, Keys and Rooms.""",
-        'Explain going deep, backing up, why visited must be marked on arrival, and why the loop over every node is needed to cover a graph in pieces. Ask the learner to predict which node DFS visits next, what happens when a neighbour is already visited, and how many searches the loop starts.',
+        'Explain going deep, backing up, why visited must be marked on arrival, and why the loop over every node is needed to cover a graph in pieces. Ask the learner to predict which node DFS visits next, what happens when a neighbour is already visited, and how many searches the loop starts. In the all-paths step, explain backtracking: a node is marked only while it is on the current route and unmarked on the way back, so it can be used again on another route. Ask why a permanent visited mark would lose the second path, and what that freedom costs.',
         'dfs.py', DFS_SOURCE, trace, elements, annotations=dfs_annotations(),
         data={'nodes': [{'x': x, 'y': y, 'adj': a} for (x, y), a in zip(DFS_POS, adj)]}, call_entry=line_of(DFS_SOURCE, 'def dfs(u)'),
         first={'title': 'Visit everything, one piece at a time', 'description': 'Deep first, with a permanent visited mark.'},
@@ -1477,7 +1477,7 @@ Repeatedly remove the nodes whose degree has hit a threshold, updating their nei
 - **Peeling:** Kahn's **topological sort** peels nodes with in-degree 0 (leftovers mean a cycle); **eventual safe states** peels out-degree 0 on the reversed graph; **parallel courses** counts the peeling rounds (one per semester); and the tree centre above.
 
 **Practice:** Find the Town Judge, Find Center of Star Graph, Minimum Number of Vertices to Reach All Nodes, Maximal Network Rank, Minimum Height Trees.""",
-        'Explain in-degree and out-degree, and peeling by degree. Ask the learner to predict the counts after each edge, who the judge is, and which nodes become leaves after each peeling round.',
+        'Explain in-degree and out-degree, and peeling by degree. Ask the learner to predict the counts after each edge, who the judge is, and which nodes become leaves after each peeling round. In the no-judge step ask which count rules each candidate out. In the two-centres step ask why a tree has one centre or two and never more, and what decides which.',
         'degrees.py', DEGREES_SOURCE, jt, judge_elements, annotations=degrees_annotations(),
         data={'people': [{'x': x, 'y': y, 'out': o} for (x, y), o in zip(JUDGE_POS, outs)],
               'people2': [{'x': x, 'y': y, 'out': o} for (x, y), o in zip(JUDGE_POS, outs2)],
@@ -2365,7 +2365,7 @@ Once those are answered, the code is BFS with two changes. There is no adjacency
 **Cost:** O(states × moves per state × cost of making a move). Here O(N · 26 · L²).
 
 **Practice:** Word Ladder, Open the Lock, Minimum Genetic Mutation, Sliding Puzzle, Shortest Path to Get All Keys, Water and Jug Problem.""",
-        'Explain how to recognise a graph that is not given: name the state, the move, the start and goal, and what is not allowed. Then explain how a neighbour function replaces the adjacency list and a set of states replaces the visited array. Ask the learner to predict which words each blanked pattern finds, and to model another problem (the lock, a puzzle, a grid with keys) by naming its states and moves.',
+        'Explain how to recognise a graph that is not given: name the state, the move, the start and goal, and what is not allowed. Then explain how a neighbour function replaces the adjacency list and a set of states replaces the visited array. Ask the learner to predict which words each blanked pattern finds, and to model another problem (a puzzle, a grid with keys) by naming its states and moves. In the lock step, explain how arithmetic on the digits generates the neighbours, why putting the dead ends in seen before the search is all the blocking needed, and why this count starts at 0 where Word Ladder started at 1. Ask which states the start can reach in one move.',
         'word_ladder.py', WL_SOURCE, trace, elements, sections=ladder_sections(), annotations=ladder_annotations(),
         data={'wlNodes': [{'x': x, 'y': y} for x, y in WL_POS],
               # The middle column sits higher, so an arrow between the outer columns (a dial wrapping round) passes under it.
@@ -2815,7 +2815,7 @@ A graph is a **tree** exactly when it is connected and has no cycle: equivalentl
 **Cost:** O(V + E) for all three: each node is visited once and each edge looked at once (twice when undirected).
 
 **Practice:** Course Schedule, Find Eventual Safe States, Graph Valid Tree, Redundant Connection.""",
-        'Explain why a directed cycle needs three states while an undirected one needs only the parent. Ask the learner to predict, for each edge, whether it closes a cycle.',
+        'Explain why a directed cycle needs three states while an undirected one needs only the parent. Ask the learner to predict, for each edge, whether it closes a cycle. In the third step the same question is answered without DFS, by peeling nodes of in-degree 0 (Kahn): ask why the nodes left over at the end are exactly the ones on or behind a cycle.',
         'cycle.py', CYCLE_SOURCE, dtrace, elements(tr, True, LD),
         sections=cycle_sections(), annotations=cycle_annotations(),
         data={'cycNodes': pos(dadj), 'undNodes': pos(uadj)}, call_entry=LD('def dfs(u)'),
@@ -3196,7 +3196,7 @@ The rule doesn't care about order, so DFS works as well as BFS. The recursive ca
 **Cost:** O(V + E): each node is coloured once and each edge checked from both ends.
 
 **Practice:** Is Graph Bipartite?, Possible Bipartition.""",
-        'Explain why the first team choice forces every other node, and why an odd cycle makes a clash unavoidable. Ask the learner to predict each new node\'s team, and on the second graph, which edge will clash.',
+        'Explain why the first team choice forces every other node, and why an odd cycle makes a clash unavoidable. Ask the learner to predict each new node\'s team, and on the second graph, which edge will clash. In the DFS step, the same check runs recursively: ask what stays the same (the opposite colour for each neighbour, a clash on an edge inside one team) and what changes (the order nodes are coloured in).',
         'bipartite.py', BIP_SOURCE, btrace, elements(tr, 'bipNodes'),
         sections=bipartite_sections(), annotations=bipartite_annotations(),
         data={'bipNodes': pos(btrace, badj), 'oddNodes': pos(otrace, oadj), 'dfsNodes': pos(dtrace, dadj)},
@@ -4483,7 +4483,7 @@ Either way, use Bellman-Ford.
 **Cost:** O((V + E) log V) with a binary heap.
 
 **Practice:** Network Delay Time (as shown), Path with Minimum Effort and Swim in Rising Water (min-max), Cheapest Flights Within K Stops (state with stops).""",
-        'Explain why the popped node\'s distance is final when no edge is negative, what relaxation does, and why stale heap entries appear. Ask the learner to predict which node pops next and whether a relaxation improves the distance.',
+        'Explain why the popped node\'s distance is final when no edge is negative, what relaxation does, and why stale heap entries appear. Ask the learner to predict which node pops next and whether a relaxation improves the distance. In the negative-edge step Dijkstra returns a wrong distance: ask which node was settled too early, which edge would have improved it, and what to use instead (Bellman-Ford).',
         'dijkstra.py', DIJ_SOURCE, trace, elements, sections=dijkstra_sections(), annotations=dijkstra_annotations(),
         data={'dijNodes': nodes, 'dijNegNodes': neg_nodes},
         first={'title': 'Settle the closest, relax its edges', 'description': 'A min-heap pops the closest unsettled node.'},
