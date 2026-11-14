@@ -2259,7 +2259,7 @@
       "id": "topological-sort",
       "path": "graphs/topo.py",
       "language": "python",
-      "source": "from collections import deque\n\ndef topo_dfs(n, adj):\n    state = [0] * n  # 0 new, 1 on the path, 2 done\n    order = []\n\n    def dfs(u):\n        state[u] = 1\n        for v in adj[u]:\n            if state[v] == 1:\n                return False\n            if state[v] == 0 and not dfs(v):\n                return False\n        state[u] = 2\n        order.append(u)\n        return True\n\n    for u in range(n):\n        if state[u] == 0 and not dfs(u):\n            return []\n    return order[::-1]\n\ndef topo_kahn(n, adj):\n    indeg = [0] * n\n    for u in range(n):\n        for v in adj[u]:\n            indeg[v] += 1\n    queue = deque(u for u in range(n) if indeg[u] == 0)\n    order = []\n    while queue:\n        u = queue.popleft()\n        order.append(u)\n        for v in adj[u]:\n            indeg[v] -= 1\n            if indeg[v] == 0:\n                queue.append(v)\n    return order if len(order) == n else []",
+      "source": "from collections import deque\n\ndef topo_dfs(n, adj):\n    state = [0] * n  # 0 new, 1 on the path, 2 done\n    order = []\n\n    def dfs(u):\n        state[u] = 1\n        for v in adj[u]:\n            if state[v] == 1:\n                return False\n            if state[v] == 0 and not dfs(v):\n                return False\n        state[u] = 2\n        order.append(u)\n        return True\n\n    for u in range(n):\n        if state[u] == 0 and not dfs(u):\n            return []\n    return order[::-1]\n\ndef topo_kahn(n, adj):\n    indeg = [0] * n\n    for u in range(n):\n        for v in adj[u]:\n            indeg[v] += 1\n    queue = deque(u for u in range(n) if indeg[u] == 0)\n    order = []\n    while queue:\n        u = queue.popleft()\n        order.append(u)\n        for v in adj[u]:\n            indeg[v] -= 1\n            if indeg[v] == 0:\n                queue.append(v)\n    return order if len(order) == n else []\n\ndef longest_path(n, adj):\n    order = topo_kahn(n, adj)\n    if not order:\n        return -1  # a cycle: no order, no answer\n    depth = [1] * n  # alone, every task fits in the first term\n    for u in order:\n        for v in adj[u]:\n            depth[v] = max(depth[v], depth[u] + 1)  # v comes after u\n    return max(depth)",
       "sections": [
         {"id": "d-init", "title": "Every task new, nothing finished", "from": 1, "to": 6, "hint": "Track each task as new, on the current path, or done; collect tasks as they finish."},
         {"id": "d-visit", "title": "Finish everything after u first", "from": 7, "to": 13, "hint": "Mark u on the path, then finish each task that depends on it; meeting the path again is a cycle.", "prompt": "Explain why u can only be appended after every task that depends on it is finished, and what meeting a task on the current path means."},
@@ -2268,7 +2268,10 @@
         {"id": "k-count", "title": "Count what each task waits for", "from": 23, "to": 27, "hint": "For each edge u → v, v waits for one more task."},
         {"id": "k-start", "title": "Queue what waits for nothing", "from": 28, "to": 29, "hint": "Tasks with no prerequisites can start now; the order starts empty."},
         {"id": "k-take", "title": "Take a ready task; free what waited on it", "from": 30, "to": 36, "hint": "The taken task goes next in the order; each task it unblocks waits for one fewer, and joins the queue at zero.", "prompt": "Explain why a task can be placed once its indegree reaches 0, and why every edge then points forward in the order."},
-        {"id": "k-check", "title": "All placed, or a cycle", "from": 37, "to": 37, "hint": "If some task never got free, it waits on a cycle: no order exists."}
+        {"id": "k-check", "title": "All placed, or a cycle", "from": 37, "to": 38, "hint": "If some task never got free, it waits on a cycle: no order exists."},
+        {"id": "l-order", "title": "A topological order first", "from": 39, "to": 42, "hint": "Get a topological order; an empty one means a cycle, so there is no answer."},
+        {"id": "l-relax", "title": "In that order, push each task's depth to what depends on it", "from": 43, "to": 46, "hint": "Every task starts at depth 1. Going through the order, each task says to those after it: you come at least one later than me.", "prompt": "Explain why processing the tasks in topological order makes each depth final by the time it is used, and why that fails on a graph with a cycle."},
+        {"id": "l-return", "title": "The deepest task is the answer", "from": 47, "to": 47, "hint": "The largest depth is the length of the longest chain."}
       ],
       "annotations": [
         {"name": "deque", "text": "A double-ended queue: adding and removing at either end are $O(1)$."},
@@ -2294,10 +2297,10 @@
         {"name": "indeg", "text": "Each node's indegree: how many nodes still to be placed point at it."},
         {"name": "queue", "text": "Nodes with nothing left to wait for, ready to be placed, oldest first."},
         {"name": "order", "line": 3, "endLine": 22, "text": "Nodes as they finish: each after everything it points to. Reversed at the end, it is the order."},
-        {"name": "order", "line": 23, "endLine": 37, "text": "Nodes in the order they are placed: each only once all that points at it is placed."},
+        {"name": "order", "line": 23, "endLine": 47, "text": "Nodes in the order they are placed: each only once all that points at it is placed."},
         {"name": "dfs", "line": 3, "endLine": 22, "text": "Finishes everything after `u`, then `u` itself; `False` if it runs into a cycle."},
         {"name": "u", "line": 3, "endLine": 22, "text": "The node being explored, or in the loop at the bottom, a node to start from."},
-        {"name": "u", "line": 23, "endLine": 37, "text": "While counting, each node in turn; in the main loop, the node just placed."},
+        {"name": "u", "line": 23, "endLine": 47, "text": "While counting, each node in turn; in the main loop, the node just placed."},
         {"name": "v", "text": "A node `u` points to: it must come after `u`."},
         {
           "line": 10,
@@ -2335,7 +2338,11 @@
             "main": "dsa.kahn",
             "related": ["dsa.graph-cycle-detection"]
           }
-        }
+        },
+        {"name": "longest_path", "text": "Parallel Courses: the fewest terms needed when each task takes one term and must follow its prerequisites. That is the number of tasks on the longest chain. `-1` on a cycle. $O(V + E)$."},
+        {"name": "depth", "text": "`depth[v]` is the earliest term task `v` can run in: one more than the latest of its prerequisites."},
+        {"line": 40, "col": 12, "endCol": 29, "text": "Any topological order will do; the DFS one works as well."},
+        {"line": 46, "col": 23, "endCol": 50, "text": "Relaxing the edge `u → v`, keeping the **larger** value. `depth[u]` is final here, because everything before `u` in the order was already handled. With `min` and edge weights, the same loop gives shortest paths in a DAG, negative weights included."}
       ],
       "locations": [
         {"line": 4, "scene": "topological-sort", "step": "run", "snapshot": 0, "label": "Order by dependencies (topological sort) · Every task starts new."},
@@ -2441,7 +2448,24 @@
         {"line": 31, "scene": "topological-sort", "step": "kahn", "snapshot": 47, "label": "Kahn: take what waits for nothing · Take 3: everything it needs is done."},
         {"line": 32, "scene": "topological-sort", "step": "kahn", "snapshot": 48, "label": "Kahn: take what waits for nothing · 3 is next in the order."},
         {"line": 30, "scene": "topological-sort", "step": "kahn", "snapshot": 49, "label": "Kahn: take what waits for nothing · Nothing is left waiting."},
-        {"line": 37, "scene": "topological-sort", "step": "kahn", "snapshot": 50, "label": "Kahn: take what waits for nothing · All 6 placed: 0, 5, 1, 2, 4, 3. A different order from the DFS one, and just as valid: every arrow points forward."}
+        {"line": 37, "scene": "topological-sort", "step": "kahn", "snapshot": 50, "label": "Kahn: take what waits for nothing · All 6 placed: 0, 5, 1, 2, 4, 3. A different order from the DFS one, and just as valid: every arrow points forward."},
+        {"line": 39, "scene": "topological-sort", "step": "longest", "snapshot": 0, "label": "Use the order: the longest chain · Each task takes one term, and a task can only run in a term after all its prerequisites. Tasks with nothing between them can share a term. How many terms are needed?"},
+        {"line": 40, "scene": "topological-sort", "step": "longest", "snapshot": 1, "label": "Use the order: the longest chain · First a topological order: 0, 5, 1, 2, 4, 3, from the step before. Lined up in it, every arrow points right."},
+        {"line": 41, "scene": "topological-sort", "step": "longest", "snapshot": 2, "label": "Use the order: the longest chain · The order is not empty, so there is no cycle. With one, some task would wait forever: no schedule at all."},
+        {"line": 43, "scene": "topological-sort", "step": "longest", "snapshot": 3, "label": "Use the order: the longest chain · depth[v] will be the earliest term task v can run in. With no prerequisite counted yet, that is term 1 for everyone."},
+        {"line": 44, "scene": "topological-sort", "step": "longest", "snapshot": 4, "label": "Use the order: the longest chain · Task 0, in order. Every task it waits on stands to its left and was already handled, so depth[0] = 1 is final."},
+        {"line": 46, "scene": "topological-sort", "step": "longest", "snapshot": 5, "label": "Use the order: the longest chain · 0 → 2: task 2 must come after task 0, so no earlier than term 2. That raises depth[2] from 1 to 2."},
+        {"line": 46, "scene": "topological-sort", "step": "longest", "snapshot": 6, "label": "Use the order: the longest chain · 0 → 1: task 1 must come after task 0, so no earlier than term 2. That raises depth[1] from 1 to 2."},
+        {"line": 44, "scene": "topological-sort", "step": "longest", "snapshot": 7, "label": "Use the order: the longest chain · Task 5, in order. Every task it waits on stands to its left and was already handled, so depth[5] = 1 is final."},
+        {"line": 46, "scene": "topological-sort", "step": "longest", "snapshot": 8, "label": "Use the order: the longest chain · 5 → 2: task 2 must come after task 5, so no earlier than term 2. depth[2] is already 2: another prerequisite set it at least as late."},
+        {"line": 44, "scene": "topological-sort", "step": "longest", "snapshot": 9, "label": "Use the order: the longest chain · Task 1, in order. Every task it waits on stands to its left and was already handled, so depth[1] = 2 is final."},
+        {"line": 46, "scene": "topological-sort", "step": "longest", "snapshot": 10, "label": "Use the order: the longest chain · 1 → 4: task 4 must come after task 1, so no earlier than term 3. That raises depth[4] from 1 to 3."},
+        {"line": 44, "scene": "topological-sort", "step": "longest", "snapshot": 11, "label": "Use the order: the longest chain · Task 2, in order. Every task it waits on stands to its left and was already handled, so depth[2] = 2 is final."},
+        {"line": 46, "scene": "topological-sort", "step": "longest", "snapshot": 12, "label": "Use the order: the longest chain · 2 → 4: task 4 must come after task 2, so no earlier than term 3. depth[4] is already 3: another prerequisite set it at least as late."},
+        {"line": 44, "scene": "topological-sort", "step": "longest", "snapshot": 13, "label": "Use the order: the longest chain · Task 4, in order. Every task it waits on stands to its left and was already handled, so depth[4] = 3 is final."},
+        {"line": 46, "scene": "topological-sort", "step": "longest", "snapshot": 14, "label": "Use the order: the longest chain · 4 → 3: task 3 must come after task 4, so no earlier than term 4. That raises depth[3] from 1 to 4."},
+        {"line": 44, "scene": "topological-sort", "step": "longest", "snapshot": 15, "label": "Use the order: the longest chain · Task 3, in order. Every task it waits on stands to its left and was already handled, so depth[3] = 4 is final. Nothing waits on it."},
+        {"line": 47, "scene": "topological-sort", "step": "longest", "snapshot": 16, "label": "Use the order: the longest chain · 4 terms: the longest chain of prerequisites has 4 tasks, and each needs its own term. Node colours show the terms. One pass over the edges in topological order: O(V + E). This is the pattern for any best path in a DAG (longest, shortest, number of paths): when a node is reached, everything that leads into it is already final."}
       ],
       "alternatives": [
         {
@@ -28050,6 +28074,280 @@
             "message": "All 6 placed: 0, 5, 1, 2, 4, 3. A different order from the DFS one, and just as valid: every arrow points forward."
           }
         ],
+        "topo_longest": [
+          {
+            "order": [],
+            "pos": -1,
+            "u": -1,
+            "v": -1,
+            "vi": -1,
+            "adjU": [],
+            "vTip": "",
+            "depth": [0, 0, 0, 0, 0, 0],
+            "rank": [-1, -1, -1, -1, -1, -1],
+            "lined": 0,
+            "checkText": "check: —",
+            "result": "—",
+            "line": 39,
+            "message": "Each task takes one term, and a task can only run in a term after all its prerequisites. Tasks with nothing between them can share a term. How many terms are needed?"
+          },
+          {
+            "order": [0, 5, 1, 2, 4, 3],
+            "pos": -1,
+            "u": -1,
+            "v": -1,
+            "vi": -1,
+            "adjU": [],
+            "vTip": "",
+            "depth": [0, 0, 0, 0, 0, 0],
+            "rank": [0, 2, 3, 5, 4, 1],
+            "lined": 1,
+            "checkText": "check: —",
+            "result": "—",
+            "line": 40,
+            "message": "First a topological order: 0, 5, 1, 2, 4, 3, from the step before. Lined up in it, every arrow points right."
+          },
+          {
+            "order": [0, 5, 1, 2, 4, 3],
+            "pos": -1,
+            "u": -1,
+            "v": -1,
+            "vi": -1,
+            "adjU": [],
+            "vTip": "",
+            "depth": [0, 0, 0, 0, 0, 0],
+            "rank": [0, 2, 3, 5, 4, 1],
+            "lined": 1,
+            "checkText": "check: —",
+            "result": "—",
+            "line": 41,
+            "message": "The order is not empty, so there is no cycle. With one, some task would wait forever: no schedule at all."
+          },
+          {
+            "order": [0, 5, 1, 2, 4, 3],
+            "pos": -1,
+            "u": -1,
+            "v": -1,
+            "vi": -1,
+            "adjU": [],
+            "vTip": "",
+            "depth": [1, 1, 1, 1, 1, 1],
+            "rank": [0, 2, 3, 5, 4, 1],
+            "lined": 1,
+            "checkText": "check: —",
+            "result": "—",
+            "line": 43,
+            "message": "depth[v] will be the earliest term task v can run in. With no prerequisite counted yet, that is term 1 for everyone."
+          },
+          {
+            "order": [0, 5, 1, 2, 4, 3],
+            "pos": 0,
+            "u": 0,
+            "v": -1,
+            "vi": -1,
+            "adjU": [2, 1],
+            "vTip": "v \\in [2, 1]",
+            "depth": [1, 1, 1, 1, 1, 1],
+            "rank": [0, 2, 3, 5, 4, 1],
+            "lined": 1,
+            "checkText": "check: —",
+            "result": "—",
+            "line": 44,
+            "message": "Task 0, in order. Every task it waits on stands to its left and was already handled, so depth[0] = 1 is final."
+          },
+          {
+            "order": [0, 5, 1, 2, 4, 3],
+            "pos": 0,
+            "u": 0,
+            "v": 2,
+            "vi": 0,
+            "adjU": [2, 1],
+            "vTip": "v \\in [\\textcolor{#f1c65b}{\\mathbf{2}}, 1]",
+            "depth": [1, 1, 2, 1, 1, 1],
+            "rank": [0, 2, 3, 5, 4, 1],
+            "lined": 1,
+            "checkText": "max(1, 1 + 1) = 2",
+            "result": "—",
+            "line": 46,
+            "message": "0 → 2: task 2 must come after task 0, so no earlier than term 2. That raises depth[2] from 1 to 2."
+          },
+          {
+            "order": [0, 5, 1, 2, 4, 3],
+            "pos": 0,
+            "u": 0,
+            "v": 1,
+            "vi": 1,
+            "adjU": [2, 1],
+            "vTip": "v \\in [2, \\textcolor{#f1c65b}{\\mathbf{1}}]",
+            "depth": [1, 2, 2, 1, 1, 1],
+            "rank": [0, 2, 3, 5, 4, 1],
+            "lined": 1,
+            "checkText": "max(1, 1 + 1) = 2",
+            "result": "—",
+            "line": 46,
+            "message": "0 → 1: task 1 must come after task 0, so no earlier than term 2. That raises depth[1] from 1 to 2."
+          },
+          {
+            "order": [0, 5, 1, 2, 4, 3],
+            "pos": 1,
+            "u": 5,
+            "v": -1,
+            "vi": -1,
+            "adjU": [2],
+            "vTip": "v \\in [2]",
+            "depth": [1, 2, 2, 1, 1, 1],
+            "rank": [0, 2, 3, 5, 4, 1],
+            "lined": 1,
+            "checkText": "check: —",
+            "result": "—",
+            "line": 44,
+            "message": "Task 5, in order. Every task it waits on stands to its left and was already handled, so depth[5] = 1 is final."
+          },
+          {
+            "order": [0, 5, 1, 2, 4, 3],
+            "pos": 1,
+            "u": 5,
+            "v": 2,
+            "vi": 0,
+            "adjU": [2],
+            "vTip": "v \\in [\\textcolor{#f1c65b}{\\mathbf{2}}]",
+            "depth": [1, 2, 2, 1, 1, 1],
+            "rank": [0, 2, 3, 5, 4, 1],
+            "lined": 1,
+            "checkText": "max(2, 1 + 1) = 2",
+            "result": "—",
+            "line": 46,
+            "message": "5 → 2: task 2 must come after task 5, so no earlier than term 2. depth[2] is already 2: another prerequisite set it at least as late."
+          },
+          {
+            "order": [0, 5, 1, 2, 4, 3],
+            "pos": 2,
+            "u": 1,
+            "v": -1,
+            "vi": -1,
+            "adjU": [4],
+            "vTip": "v \\in [4]",
+            "depth": [1, 2, 2, 1, 1, 1],
+            "rank": [0, 2, 3, 5, 4, 1],
+            "lined": 1,
+            "checkText": "check: —",
+            "result": "—",
+            "line": 44,
+            "message": "Task 1, in order. Every task it waits on stands to its left and was already handled, so depth[1] = 2 is final."
+          },
+          {
+            "order": [0, 5, 1, 2, 4, 3],
+            "pos": 2,
+            "u": 1,
+            "v": 4,
+            "vi": 0,
+            "adjU": [4],
+            "vTip": "v \\in [\\textcolor{#f1c65b}{\\mathbf{4}}]",
+            "depth": [1, 2, 2, 1, 3, 1],
+            "rank": [0, 2, 3, 5, 4, 1],
+            "lined": 1,
+            "checkText": "max(1, 2 + 1) = 3",
+            "result": "—",
+            "line": 46,
+            "message": "1 → 4: task 4 must come after task 1, so no earlier than term 3. That raises depth[4] from 1 to 3."
+          },
+          {
+            "order": [0, 5, 1, 2, 4, 3],
+            "pos": 3,
+            "u": 2,
+            "v": -1,
+            "vi": -1,
+            "adjU": [4],
+            "vTip": "v \\in [4]",
+            "depth": [1, 2, 2, 1, 3, 1],
+            "rank": [0, 2, 3, 5, 4, 1],
+            "lined": 1,
+            "checkText": "check: —",
+            "result": "—",
+            "line": 44,
+            "message": "Task 2, in order. Every task it waits on stands to its left and was already handled, so depth[2] = 2 is final."
+          },
+          {
+            "order": [0, 5, 1, 2, 4, 3],
+            "pos": 3,
+            "u": 2,
+            "v": 4,
+            "vi": 0,
+            "adjU": [4],
+            "vTip": "v \\in [\\textcolor{#f1c65b}{\\mathbf{4}}]",
+            "depth": [1, 2, 2, 1, 3, 1],
+            "rank": [0, 2, 3, 5, 4, 1],
+            "lined": 1,
+            "checkText": "max(3, 2 + 1) = 3",
+            "result": "—",
+            "line": 46,
+            "message": "2 → 4: task 4 must come after task 2, so no earlier than term 3. depth[4] is already 3: another prerequisite set it at least as late."
+          },
+          {
+            "order": [0, 5, 1, 2, 4, 3],
+            "pos": 4,
+            "u": 4,
+            "v": -1,
+            "vi": -1,
+            "adjU": [3],
+            "vTip": "v \\in [3]",
+            "depth": [1, 2, 2, 1, 3, 1],
+            "rank": [0, 2, 3, 5, 4, 1],
+            "lined": 1,
+            "checkText": "check: —",
+            "result": "—",
+            "line": 44,
+            "message": "Task 4, in order. Every task it waits on stands to its left and was already handled, so depth[4] = 3 is final."
+          },
+          {
+            "order": [0, 5, 1, 2, 4, 3],
+            "pos": 4,
+            "u": 4,
+            "v": 3,
+            "vi": 0,
+            "adjU": [3],
+            "vTip": "v \\in [\\textcolor{#f1c65b}{\\mathbf{3}}]",
+            "depth": [1, 2, 2, 4, 3, 1],
+            "rank": [0, 2, 3, 5, 4, 1],
+            "lined": 1,
+            "checkText": "max(1, 3 + 1) = 4",
+            "result": "—",
+            "line": 46,
+            "message": "4 → 3: task 3 must come after task 4, so no earlier than term 4. That raises depth[3] from 1 to 4."
+          },
+          {
+            "order": [0, 5, 1, 2, 4, 3],
+            "pos": 5,
+            "u": 3,
+            "v": -1,
+            "vi": -1,
+            "adjU": [],
+            "vTip": "v \\in []",
+            "depth": [1, 2, 2, 4, 3, 1],
+            "rank": [0, 2, 3, 5, 4, 1],
+            "lined": 1,
+            "checkText": "check: —",
+            "result": "—",
+            "line": 44,
+            "message": "Task 3, in order. Every task it waits on stands to its left and was already handled, so depth[3] = 4 is final. Nothing waits on it."
+          },
+          {
+            "order": [0, 5, 1, 2, 4, 3],
+            "pos": -1,
+            "u": -1,
+            "v": -1,
+            "vi": -1,
+            "adjU": [],
+            "vTip": "",
+            "depth": [1, 2, 2, 4, 3, 1],
+            "rank": [0, 2, 3, 5, 4, 1],
+            "lined": 1,
+            "checkText": "check: —",
+            "result": "4",
+            "line": 47,
+            "message": "4 terms: the longest chain of prerequisites has 4 tasks, and each needs its own term. Node colours show the terms. One pass over the edges in topological order: O(V + E). This is the pattern for any best path in a DAG (longest, shortest, number of paths): when a node is reached, everything that leads into it is already final."
+          }
+        ],
         "topoNodes": [
           {
             "x": -5.6,
@@ -28079,8 +28377,8 @@
           }
         ]
       },
-      "markdown": "# Order by dependencies (topological sort)\n\n**Tier:** Core (expect these) · **Builds on:** Count degrees, BFS, DFS, Cycle detection\n\n**Signal:** prerequisites, build order, task scheduling: \"in what order can everything run?\"\n\nAn edge **u → v** means *u must come before v* (a course before the one that needs it, a library before the code that uses it). A **topological order** lists every node so that **every edge points forward**. It exists exactly when there is no cycle, and there is usually more than one.\n\n**Mind the direction when you build the graph.** Course Schedule gives pairs `[course, prerequisite]`: the edge runs **prerequisite → course**, so it is `adj[b].append(a)` for a pair `[a, b]`. Building it the other way round is the most common mistake on these problems, and it is easy to miss: the result is a valid-looking order, exactly reversed.\n\n## 1. DFS: finish order, reversed (this step)\n\nDFS finishes a task only after **everything that depends on it** has finished, so appending each task when it finishes lists them dependents-first. Reversed, that puts every task before what depends on it. Watch the first search: it goes 0 → 2 → 4 → 3, four calls deep, and 3 (which nothing depends on) is the **first** to finish, while 0 finishes only after everything below it. Meeting a task that is still on the current path is a cycle: `dfs` returns False, and the function returns `[]`.\n\n## 2. Kahn: take what waits for nothing (next step)\n\nCount each task's **indegree**, the number of things it waits for. Tasks at 0 are ready: queue them. Take one, append it to the order, and remove its edges: each task it unblocks waits for one fewer, and joins the queue when it reaches 0. Pink tasks are ready; a placed task goes pale, peeled off the graph like the degree scene's leaves, and the thick edges into a task are the ones it still waits for. Here 0 and 5 start; 1 is freed by 0, 2 needs both 0 and 5, 4 needs 1 and 2, and 3 comes last.\n\nIf the queue empties before every task is placed, the rest wait on each other in a loop: a cycle, and no order exists. That is the `len(order) == n` test on the last line, and what Course Schedule II asks for (return `[]`). The cycle scene's third step plays exactly that case.\n\nDFS gives **5, 0, 1, 2, 4, 3** and Kahn gives **0, 5, 1, 2, 4, 3**: both have every arrow pointing forward. At the end of each step the tasks line up in their order, so you can check it.\n\n**Cost:** O(V + E) for both.\n\n**Practice:** Course Schedule II, Alien Dictionary, Parallel Courses, Minimum Height Trees.",
-      "prompt": "Explain what a topological order is and why it exists exactly when there is no cycle. Ask the learner to predict which task finishes next in DFS, and which task is ready next in Kahn.",
+      "markdown": "# Order by dependencies (topological sort)\n\n**Tier:** Core (expect these) · **Builds on:** Count degrees, BFS, DFS, Cycle detection\n\n**Signal:** prerequisites, build order, task scheduling: \"in what order can everything run?\"\n\nAn edge **u → v** means *u must come before v* (a course before the one that needs it, a library before the code that uses it). A **topological order** lists every node so that **every edge points forward**. It exists exactly when there is no cycle, and there is usually more than one.\n\n**Mind the direction when you build the graph.** Course Schedule gives pairs `[course, prerequisite]`: the edge runs **prerequisite → course**, so it is `adj[b].append(a)` for a pair `[a, b]`. Building it the other way round is the most common mistake on these problems, and it is easy to miss: the result is a valid-looking order, exactly reversed.\n\n## 1. DFS: finish order, reversed (this step)\n\nDFS finishes a task only after **everything that depends on it** has finished, so appending each task when it finishes lists them dependents-first. Reversed, that puts every task before what depends on it. Watch the first search: it goes 0 → 2 → 4 → 3, four calls deep, and 3 (which nothing depends on) is the **first** to finish, while 0 finishes only after everything below it. Meeting a task that is still on the current path is a cycle: `dfs` returns False, and the function returns `[]`.\n\n## 2. Kahn: take what waits for nothing (next step)\n\nCount each task's **indegree**, the number of things it waits for. Tasks at 0 are ready: queue them. Take one, append it to the order, and remove its edges: each task it unblocks waits for one fewer, and joins the queue when it reaches 0. Pink tasks are ready; a placed task goes pale, peeled off the graph like the degree scene's leaves, and the thick edges into a task are the ones it still waits for. Here 0 and 5 start; 1 is freed by 0, 2 needs both 0 and 5, 4 needs 1 and 2, and 3 comes last.\n\nIf the queue empties before every task is placed, the rest wait on each other in a loop: a cycle, and no order exists. That is the `len(order) == n` test on the last line, and what Course Schedule II asks for (return `[]`). The cycle scene's third step plays exactly that case.\n\nDFS gives **5, 0, 1, 2, 4, 3** and Kahn gives **0, 5, 1, 2, 4, 3**: both have every arrow pointing forward. At the end of each step the tasks line up in their order, so you can check it.\n\n## 3. What the order is for: the longest chain (third step)\n\nAn order is rarely the final answer; it is what makes other questions easy. **Parallel Courses** asks for the fewest terms when each course takes one term: that is the number of courses on the **longest chain** of prerequisites. `longest_path` goes through the tasks in topological order and tells each task's dependents \"you come at least one later than me\". Because everything a task waits on stands earlier in the order, its own value is **final** by the time it is used, so one pass over the edges is enough.\n\nThe same loop with `min` and edge weights gives **shortest paths in a DAG** in O(V + E), negative weights included, with no heap; with a sum it counts paths. Any \"best path through dependencies\" is this pattern.\n\n**Cost:** O(V + E) for both.\n\n**Practice:** Course Schedule II, Alien Dictionary, Parallel Courses, Minimum Height Trees.",
+      "prompt": "Explain what a topological order is and why it exists exactly when there is no cycle. Ask the learner to predict which task finishes next in DFS, and which task is ready next in Kahn. In the third step, explain why going through the tasks in topological order makes each depth final before it is used, and how that gives the longest chain in one pass.",
       "elements": [
         {
           "id": "grid",
@@ -28389,6 +28687,124 @@
               "textExpr": "concat('len(queue) = ', arrayCount(dataTable('topo_kahn', frame, 'queue')))",
               "connectTo": {"object": "queue", "indexExpr": "0"},
               "codeRef": {"file": "topological-sort", "line": 30}
+            }
+          ]
+        },
+        {
+          "id": "longest",
+          "title": "Use the order: the longest chain",
+          "description": "In topological order, each task pushes its depth to what depends on it.",
+          "descriptionExpr": "dataTable('topo_longest', frame, 'message')",
+          "remove": [
+            {"id": "*"},
+            {"type": "slider"}
+          ],
+          "sliders": [
+            {"id": "frame", "label": "Execution state", "min": 0, "max": 16, "step": 1, "default": 0}
+          ],
+          "codeRef": {"file": "topological-sort", "lineExpr": "dataTable('topo_longest', frame, 'line')"},
+          "add": [
+            {
+              "id": "graph",
+              "type": "graph",
+              "label": "graph",
+              "lengthExpr": "6",
+              "valueExpr": "idx",
+              "positionExpr": ["dataTable('topo_longest', frame, 'lined') == 1 ? -5.6 + arrayAt(dataTable('topo_longest', frame, 'rank'), idx) * 1.5 : dataTable('topoNodes', idx, 'x')", "dataTable('topo_longest', frame, 'lined') == 1 ? 2.0 : dataTable('topoNodes', idx, 'y')", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 0.8,
+              "nodeHeight": 0.8,
+              "nodeCornerRadius": 0.4,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "colorExpr": "idx == dataTable('topo_longest', frame, 'u') ? '#f1c65b' : (arrayAt(dataTable('topo_longest', frame, 'depth'), idx) == 1 ? '#77bfae' : (arrayAt(dataTable('topo_longest', frame, 'depth'), idx) == 2 ? '#6ea8e0' : (arrayAt(dataTable('topo_longest', frame, 'depth'), idx) == 3 ? '#e5a65c' : (arrayAt(dataTable('topo_longest', frame, 'depth'), idx) == 4 ? '#b69bea' : ''))))",
+              "connectTo": {"indexExpr": "dataTable('topoNodes', idx, 'adj')", "pinned": true, "arrow": true, "bendExpr": "dataTable('topo_longest', frame, 'lined') == 1 ? 0.35 : 0.08", "color": "#7f93aa", "colorExpr": "idx == dataTable('topo_longest', frame, 'u') and to == dataTable('topo_longest', frame, 'v') ? '#f1c65b' : ''", "highlightExpr": "idx == dataTable('topo_longest', frame, 'u') and to == dataTable('topo_longest', frame, 'v')"}
+            },
+            {
+              "id": "adj-u",
+              "type": "array",
+              "label": "adj[u]",
+              "codeSymbol": "adj[u]",
+              "labelSide": "left",
+              "origin": [6.4, 3.0, 0],
+              "cellSize": 1.1,
+              "fontSize": 16,
+              "indexFontSize": 10,
+              "axisLabels": "plane",
+              "lengthExpr": "arrayCount(dataTable('topo_longest', frame, 'adjU'))",
+              "valueExpr": "arrayAt(dataTable('topo_longest', frame, 'adjU'), idx)",
+              "highlightExpr": "idx == dataTable('topo_longest', frame, 'vi')",
+              "connectTo": {"object": "graph", "indexExpr": "value", "pinned": true, "arrow": true, "color": "#8aa0b8", "highlightExpr": "idx == dataTable('topo_longest', frame, 'vi')"},
+              "markers": [
+                {"type": "step_marker", "indexName": "v", "indexExpr": "dataTable('topo_longest', frame, 'vi')", "valueExpr": "dataTable('topo_longest', frame, 'v')", "visibleExpr": "dataTable('topo_longest', frame, 'vi') >= 0", "color": "#f1c65b"}
+              ]
+            },
+            {
+              "id": "depth",
+              "type": "array",
+              "label": "depth",
+              "codeSymbol": "depth",
+              "labelSide": "left",
+              "origin": [-2.3, -1.0, 0],
+              "cellSize": 1.15,
+              "fontSize": 15,
+              "indexFontSize": 10,
+              "axisLabels": "plane",
+              "lengthExpr": "6",
+              "valueExpr": "arrayAt(dataTable('topo_longest', frame, 'depth'), idx)",
+              "colorExpr": "(arrayAt(dataTable('topo_longest', frame, 'depth'), idx) == 1 ? '#77bfae' : (arrayAt(dataTable('topo_longest', frame, 'depth'), idx) == 2 ? '#6ea8e0' : (arrayAt(dataTable('topo_longest', frame, 'depth'), idx) == 3 ? '#e5a65c' : (arrayAt(dataTable('topo_longest', frame, 'depth'), idx) == 4 ? '#b69bea' : ''))))",
+              "highlightExpr": "idx == dataTable('topo_longest', frame, 'v')"
+            },
+            {
+              "id": "order",
+              "type": "array",
+              "label": "order",
+              "codeSymbol": "order",
+              "labelSide": "left",
+              "origin": [-2.3, -3.4, 0],
+              "cellSize": 1.15,
+              "fontSize": 15,
+              "axisLabels": "plane",
+              "color": "#77bfae",
+              "lengthExpr": "arrayCount(dataTable('topo_longest', frame, 'order'))",
+              "valueExpr": "arrayAt(dataTable('topo_longest', frame, 'order'), idx)",
+              "highlightExpr": "idx == dataTable('topo_longest', frame, 'pos')",
+              "markers": [
+                {"type": "step_marker", "indexName": "u", "indexExpr": "dataTable('topo_longest', frame, 'pos')", "valueExpr": "dataTable('topo_longest', frame, 'u')", "visibleExpr": "dataTable('topo_longest', frame, 'pos') >= 0", "color": "#f1c65b"}
+              ]
+            },
+            {
+              "id": "u",
+              "type": "expression_label",
+              "position": [7.6, -3.7, 0],
+              "textExpr": "dataTable('topo_longest', frame, 'u') < 0 ? 'u: —' : concat('u = ', dataTable('topo_longest', frame, 'u'))",
+              "connectTo": {"object": "graph", "indexExpr": "dataTable('topo_longest', frame, 'u')"},
+              "codeRef": {"file": "topological-sort", "line": 44}
+            },
+            {
+              "id": "v",
+              "type": "expression_label",
+              "position": [7.6, -3.7, 0],
+              "textExpr": "dataTable('topo_longest', frame, 'v') < 0 ? 'v: —' : concat('v = ', dataTable('topo_longest', frame, 'v'))",
+              "connectTo": {"object": "graph", "indexExpr": "dataTable('topo_longest', frame, 'v')"},
+              "codeRef": {"file": "topological-sort", "line": 45},
+              "tooltipExpr": "dataTable('topo_longest', frame, 'vTip')"
+            },
+            {
+              "id": "check",
+              "type": "expression_label",
+              "position": [7.6, -3.7, 0],
+              "textExpr": "dataTable('topo_longest', frame, 'checkText')",
+              "connectTo": {"object": "depth", "indexExpr": "dataTable('topo_longest', frame, 'v')"},
+              "codeRef": {"file": "topological-sort", "line": 46},
+              "highlightExpr": "not equalText(dataTable('topo_longest', frame, 'checkText'), 'check: —')"
+            },
+            {
+              "id": "result",
+              "type": "expression_label",
+              "position": [7.6, -3.7, 0],
+              "textExpr": "concat('terms: ', dataTable('topo_longest', frame, 'result'))",
+              "codeRef": {"file": "topological-sort", "line": 47}
             }
           ]
         }

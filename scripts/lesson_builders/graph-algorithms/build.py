@@ -2763,7 +2763,17 @@ def topo_kahn(n, adj):
             indeg[v] -= 1
             if indeg[v] == 0:
                 queue.append(v)
-    return order if len(order) == n else []"""
+    return order if len(order) == n else []
+
+def longest_path(n, adj):
+    order = topo_kahn(n, adj)
+    if not order:
+        return -1  # a cycle: no order, no answer
+    depth = [1] * n  # alone, every task fits in the first term
+    for u in order:
+        for v in adj[u]:
+            depth[v] = max(depth[v], depth[u] + 1)  # v comes after u
+    return max(depth)"""
 # Tasks and what must come first: 0 and 5 wait on nothing; 4 needs 1 and 2; 3 comes last. The first DFS start, 0, is
 # a source with a chain below it (0 → 2 → 4 → 3), so the recursion goes four deep before anything finishes.
 TOPO_N, TOPO_EDGES = 6, [(5, 2), (0, 2), (0, 1), (2, 4), (1, 4), (4, 3)]
@@ -2938,7 +2948,54 @@ def topo_annotations():
         A.expr(K, 'if indeg[v] == 0', 'indeg[v] == 0', 'Everything before `v` is placed: it can be queued.'),
         kg(A.expr(K, 'return order if len(order) == n else []', 'len(order) == n', 'Every node placed. If not, the rest wait on each other around a cycle.'),
            'dsa.kahn', 'dsa.graph-cycle-detection'),
+        doc('longest_path', 'Parallel Courses: the fewest terms needed when each task takes one term and must follow its prerequisites. That is the number of tasks on the longest chain. `-1` on a cycle. $O(V + E)$.'),
+        doc('depth', '`depth[v]` is the earliest term task `v` can run in: one more than the latest of its prerequisites.'),
+        doc_expr(TOPO_SOURCE, 'order = topo_kahn(n, adj)', 'topo_kahn(n, adj)', 'Any topological order will do; the DFS one works as well.'),
+        doc_expr(TOPO_SOURCE, 'depth[v] = max(', 'max(depth[v], depth[u] + 1)', 'Relaxing the edge `u → v`, keeping the **larger** value. `depth[u]` is final here, because everything before `u` in the order was already handled. With `min` and edge weights, the same loop gives shortest paths in a DAG, negative weights included.'),
     ]
+
+
+def topo_longest_trace():
+    """longest_path on the scene's graph. Per frame: order; pos (the place in order the loop is at, −1 none); u, v, vi,
+    adjU, vTip; depth; rank and lined (the nodes stand in topological order once it is known); checkText; result."""
+    adj = topo_adj()
+    L = lambda t: topo_line('longest_path', t)
+    n = TOPO_N
+    order, indeg = [], [sum(1 for a in adj if v in a) for v in range(n)]
+    queue = [u for u in range(n) if indeg[u] == 0]
+    while queue:
+        u = queue.pop(0); order.append(u)
+        for v in adj[u]:
+            indeg[v] -= 1
+            if indeg[v] == 0: queue.append(v)
+    st = {'order': [], 'pos': -1, 'u': -1, 'v': -1, 'vi': -1, 'adjU': [], 'vTip': '', 'depth': [0] * n,
+          'rank': [-1] * n, 'lined': 0, 'checkText': 'check: —', 'result': '—'}
+    trace, emit0 = recorder(st)
+    def emit(line, message):
+        st['vTip'] = loop_tip(adj[st['u']], st['vi']) if st['u'] >= 0 else ''
+        emit0(line, message)
+    emit(L('def longest_path('), 'Each task takes one term, and a task can only run in a term after all its prerequisites. Tasks with nothing between them can share a term. How many terms are needed?')
+    st.update(order=order, rank=[order.index(i) for i in range(n)], lined=1)
+    emit(L('order = topo_kahn(n, adj)'), f'First a topological order: {", ".join(map(str, order))}, from the step before. Lined up in it, every arrow points right.')
+    emit(L('if not order'), 'The order is not empty, so there is no cycle. With one, some task would wait forever: no schedule at all.')
+    st['depth'] = [1] * n
+    emit(L('depth = [1] * n'), 'depth[v] will be the earliest term task v can run in. With no prerequisite counted yet, that is term 1 for everyone.')
+    for pos, u in enumerate(order):
+        st.update(pos=pos, u=u, v=-1, vi=-1, adjU=adj[u], checkText='check: —')
+        emit(L('for u in order'), f'Task {u}, in order. Every task it waits on stands to its left and was already handled, so depth[{u}] = {st["depth"][u]} is final.'
+             + ('' if adj[u] else ' Nothing waits on it.'))
+        for vi, v in enumerate(adj[u]):
+            old, new = st['depth'][v], max(st['depth'][v], st['depth'][u] + 1)
+            st.update(v=v, vi=vi, checkText=f'max({old}, {st["depth"][u]} + 1) = {new}')
+            st['depth'] = [new if i == v else x for i, x in enumerate(st['depth'])]
+            emit(L('depth[v] = max('), f'{u} → {v}: task {v} must come after task {u}, so no earlier than term {st["depth"][u] + 1}. '
+                 + (f'That raises depth[{v}] from {old} to {new}.' if new > old else f'depth[{v}] is already {old}: another prerequisite set it at least as late.'))
+    st.update(pos=-1, u=-1, v=-1, vi=-1, adjU=[], checkText='check: —', result=str(max(st['depth'])))
+    longest = max(st['depth'])
+    emit(L('return max(depth)'), f'{longest} terms: the longest chain of prerequisites has {longest} tasks, and each needs its own term. Node colours show the terms. '
+         'One pass over the edges in topological order: O(V + E). This is the pattern for any best path in a DAG (longest, shortest, number of paths): '
+         'when a node is reached, everything that leads into it is already final.')
+    return trace
 
 
 def topo_sections():
@@ -2963,6 +3020,13 @@ def topo_sections():
           prompt='Explain why a task can be placed once its indegree reaches 0, and why every edge then points forward in the order.'),
         S('k-check', 'All placed, or a cycle', 'return order if', None, K,
           hint='If some task never got free, it waits on a cycle: no order exists.'),
+        S('l-order', 'A topological order first', 'def longest_path(', 'return -1', 'def longest_path(',
+          hint='Get a topological order; an empty one means a cycle, so there is no answer.'),
+        S('l-relax', 'In that order, push each task\'s depth to what depends on it', 'depth = [1] * n', 'depth[v] = max(', 'def longest_path(',
+          hint='Every task starts at depth 1. Going through the order, each task says to those after it: you come at least one later than me.',
+          prompt='Explain why processing the tasks in topological order makes each depth final by the time it is used, and why that fails on a graph with a cycle.'),
+        S('l-return', 'The deepest task is the answer', 'return max(depth)', None, 'def longest_path(',
+          hint='The largest depth is the length of the longest chain.'),
     ]
 
 
@@ -3032,6 +3096,32 @@ def topo_scene(header):
             'lengthExpr': f"arrayCount({d('path')})", 'valueExpr': f"arrayAt({d('path')}, idx)", 'highlightExpr': f"idx == arrayCount({d('path')}) - 1"},
            {**label('state-v', f"{d('v')} < 0 ? 'state[v]: —' : concat('state[v] = ', arrayAt({d('state')}, {d('v')}))",
                     ['state', d('v')], LD('if state[v] == 1'), 'topological-sort'), 'highlightExpr': f"{d('v')} >= 0"}]
+    # The longest-path step: the tasks stand in topological order; a task's colour is its term.
+    ltrace = topo_longest_trace()
+    lp = lambda col: f"dataTable('topo_longest', frame, '{col}')"
+    LL = lambda t: topo_line('longest_path', t)
+    dep = f"arrayAt({lp('depth')}, idx)"
+    term = f"({dep} == 1 ? '#77bfae' : ({dep} == 2 ? '#6ea8e0' : ({dep} == 3 ? '#e5a65c' : ({dep} == 4 ? '#b69bea' : ''))))"
+    longest = [
+        graph(lp, f"idx == {lp('u')} ? '{GOLD}' : {term}"),
+        {'id': 'adj-u', 'type': 'array', 'label': 'adj[u]', 'codeSymbol': 'adj[u]', 'labelSide': 'left', 'origin': [6.4, 3.0, 0],
+         'cellSize': 1.1, 'fontSize': 16, 'indexFontSize': 10, 'axisLabels': 'plane',
+         'lengthExpr': f"arrayCount({lp('adjU')})", 'valueExpr': f"arrayAt({lp('adjU')}, idx)", 'highlightExpr': f"idx == {lp('vi')}",
+         'connectTo': {'object': 'graph', 'indexExpr': 'value', 'pinned': True, 'arrow': True, 'color': '#8aa0b8', 'highlightExpr': f"idx == {lp('vi')}"},
+         'markers': [{'type': 'step_marker', 'indexName': 'v', 'indexExpr': lp('vi'), 'valueExpr': lp('v'), 'visibleExpr': f"{lp('vi')} >= 0", 'color': GOLD}]},
+        {'id': 'depth', 'type': 'array', 'label': 'depth', 'codeSymbol': 'depth', 'labelSide': 'left', 'origin': [-2.3, -1.0, 0], 'cellSize': 1.15,
+         'fontSize': 15, 'indexFontSize': 10, 'axisLabels': 'plane', 'lengthExpr': str(TOPO_N), 'valueExpr': dep,
+         'colorExpr': term, 'highlightExpr': f"idx == {lp('v')}"},
+        {'id': 'order', 'type': 'array', 'label': 'order', 'codeSymbol': 'order', 'labelSide': 'left', 'origin': [-2.3, -3.4, 0], 'cellSize': 1.15,
+         'fontSize': 15, 'axisLabels': 'plane', 'color': '#77bfae',
+         'lengthExpr': f"arrayCount({lp('order')})", 'valueExpr': f"arrayAt({lp('order')}, idx)", 'highlightExpr': f"idx == {lp('pos')}",
+         'markers': [{'type': 'step_marker', 'indexName': 'u', 'indexExpr': lp('pos'), 'valueExpr': lp('u'), 'visibleExpr': f"{lp('pos')} >= 0", 'color': GOLD}]},
+        label('u', f"{lp('u')} < 0 ? 'u: —' : concat('u = ', {lp('u')})", ['graph', lp('u')], LL('for u in order'), 'topological-sort'),
+        {**label('v', f"{lp('v')} < 0 ? 'v: —' : concat('v = ', {lp('v')})", ['graph', lp('v')], LL('for v in adj[u]'), 'topological-sort'), 'tooltipExpr': lp('vTip')},
+        {**label('check', lp('checkText'), ['depth', lp('v')], LL('depth[v] = max('), 'topological-sort'),
+         'highlightExpr': f"not equalText({lp('checkText')}, 'check: —')"},
+        label('result', f"concat('terms: ', {lp('result')})", None, LL('return max(depth)'), 'topological-sort'),
+    ]
     return run_scene('topological-sort', 'Order by dependencies (topological sort)', header, """**Signal:** prerequisites, build order, task scheduling: "in what order can everything run?"
 
 An edge **u → v** means *u must come before v* (a course before the one that needs it, a library before the code that uses it). A **topological order** lists every node so that **every edge points forward**. It exists exactly when there is no cycle, and there is usually more than one.
@@ -3050,16 +3140,24 @@ If the queue empties before every task is placed, the rest wait on each other in
 
 DFS gives **5, 0, 1, 2, 4, 3** and Kahn gives **0, 5, 1, 2, 4, 3**: both have every arrow pointing forward. At the end of each step the tasks line up in their order, so you can check it.
 
+## 3. What the order is for: the longest chain (third step)
+
+An order is rarely the final answer; it is what makes other questions easy. **Parallel Courses** asks for the fewest terms when each course takes one term: that is the number of courses on the **longest chain** of prerequisites. `longest_path` goes through the tasks in topological order and tells each task's dependents "you come at least one later than me". Because everything a task waits on stands earlier in the order, its own value is **final** by the time it is used, so one pass over the edges is enough.
+
+The same loop with `min` and edge weights gives **shortest paths in a DAG** in O(V + E), negative weights included, with no heap; with a sum it counts paths. Any "best path through dependencies" is this pattern.
+
 **Cost:** O(V + E) for both.
 
 **Practice:** Course Schedule II, Alien Dictionary, Parallel Courses, Minimum Height Trees.""",
-        'Explain what a topological order is and why it exists exactly when there is no cycle. Ask the learner to predict which task finishes next in DFS, and which task is ready next in Kahn.',
+        'Explain what a topological order is and why it exists exactly when there is no cycle. Ask the learner to predict which task finishes next in DFS, and which task is ready next in Kahn. In the third step, explain why going through the tasks in topological order makes each depth final before it is used, and how that gives the longest chain in one pass.',
         'topo.py', TOPO_SOURCE, dtrace, dfs,
         sections=topo_sections(), annotations=topo_annotations(), call_entry=topo_line('topo_dfs', 'def dfs(u)'),
         data={'topoNodes': [{'x': x, 'y': y, 'adj': a} for (x, y), a in zip(TOPO_POS, adj)]},
         first={'title': 'DFS: finish order, reversed', 'description': 'A task finishes after everything that depends on it.'},
         more=[{'id': 'kahn', 'title': "Kahn: take what waits for nothing", 'description': 'Indegrees, a queue of ready tasks, and the order they leave in.',
-               'table': 'topo_kahn', 'trace': ktrace, 'elements': kahn}])
+               'table': 'topo_kahn', 'trace': ktrace, 'elements': kahn},
+              {'id': 'longest', 'title': 'Use the order: the longest chain', 'description': 'In topological order, each task pushes its depth to what depends on it.',
+               'table': 'topo_longest', 'trace': ltrace, 'elements': longest}])
 
 
 # ── 9. Union-find: edges arrive one by one; each node points to a parent, and the parent pointers form a forest ──
