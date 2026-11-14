@@ -8,9 +8,12 @@ independent stack from the pydantic-ai enricher; both can coexist.
 
 from __future__ import annotations
 
+import ast
 import contextlib
+import json
 import logging
 import os
+import re
 from typing import Any, Callable, ContextManager, Optional
 
 import dspy
@@ -95,12 +98,45 @@ def make_lm(temperature: float = 0.7, max_tokens: int = 32768) -> dspy.LM:
     return LanguageLM(LM_MODEL, **kwargs)
 
 
+_FIELD_HEADER = re.compile(r"^(\[\[ ## \w+ ## \]\])[ \t]*$", re.M)
+
+
+def _python_literals_as_json(completion: str) -> str:
+    """The response with each field written as a Python literal (``[{'code': '...'}]``: single quotes, ``True``)
+    rewritten as JSON. DSPy hands such a value to ``json_repair``, which does not fail on it but cuts it up at the
+    brackets and quotes inside its strings (code like ``word[:i]``), so the literal is read here first. A field
+    that is already JSON, or is not a list or dict literal, is left as it is."""
+    parts = _FIELD_HEADER.split(completion or "")
+    for i in range(2, len(parts), 2):
+        body = parts[i].strip()
+        if not body.startswith(("[", "{")):
+            continue
+        try:
+            json.loads(body)
+            continue
+        except ValueError:
+            pass
+        try:
+            value = ast.literal_eval(body)
+        except (ValueError, SyntaxError, MemoryError, RecursionError):
+            continue
+        if isinstance(value, (list, dict)):
+            try:
+                parts[i] = f"\n{json.dumps(value)}\n\n"
+            except (TypeError, ValueError):
+                continue
+            log.info("adapter: a field written as a Python literal was read as one")
+    return "".join(parts)
+
+
 class _HeadedChatAdapter(ChatAdapter):
-    """A ``ChatAdapter`` that forgives one formatting slip: a response that begins with its first output field's
-    text but leaves out that field's ``[[ ## name ## ]]`` header (the rest headed as asked). The header is put back
-    and the response parsed again; any other malformed response still raises."""
+    """A ``ChatAdapter`` that forgives two formatting slips. A response that begins with its first output field's
+    text but leaves out that field's ``[[ ## name ## ]]`` header (the rest headed as asked): the header is put back
+    and the response parsed again. A structured field written as a Python literal instead of JSON
+    (:func:`_python_literals_as_json`). Any other malformed response still raises."""
 
     def parse(self, signature, completion):
+        completion = _python_literals_as_json(completion)
         try:
             return super().parse(signature, completion)
         except AdapterParseError:
