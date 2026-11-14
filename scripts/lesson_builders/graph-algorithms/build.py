@@ -5789,8 +5789,8 @@ def bridges_scene(header):
         label('parent', f"{tr('u')} < 0 ? 'parent: —' : concat('parent = ', {tr('parent')})", None, L('def dfs(u, parent)'), 'bridges'),
         label('v', f"{tr('v')} < 0 ? 'v: —' : concat('v = ', {tr('v')})", ['graph', tr('v')], L('for v in adj[u]'), 'bridges'),
         label('timer', f"concat('timer = ', {tr('timer')})", None, L('timer += 1'), 'bridges'),
-        {**label('test', f"{tr('test')} == '' ? '—' : {tr('test')}", None, L('if low[v] > disc[u]'), 'bridges'),
-         'highlightExpr': f"{tr('test')} != ''"},
+        {**label('test', f"equalText({tr('test')}, '') ? '—' : {tr('test')}", None, L('if low[v] > disc[u]'), 'bridges'),
+         'highlightExpr': f"not equalText({tr('test')}, '')"},
     ]
     return run_scene('bridges', 'Critical edges (bridges and articulation points)', header, """**Signal:** "critical connections", a single point of failure, an edge or a node whose removal splits the network.
 
@@ -6075,8 +6075,8 @@ def scc_scene(header):
         label('v', f"{tr('v')} < 0 ? 'v: —' : concat('v = ', {tr('v')})", ['graph', tr('v')], L('for v in adj[u]'), 'scc'),
         label('w', f"{tr('w')} < 0 ? 'w: —' : concat('w = ', {tr('w')})", ['graph', tr('w')], L('w = stack.pop()'), 'scc'),
         label('timer', f"concat('timer = ', {tr('timer')})", None, L('timer += 1'), 'scc'),
-        {**label('test', f"{tr('test')} == '' ? '—' : {tr('test')}", None, L('if low[u] == disc[u]'), 'scc'),
-         'highlightExpr': f"{tr('test')} != ''"},
+        {**label('test', f"equalText({tr('test')}, '') ? '—' : {tr('test')}", None, L('if low[u] == disc[u]'), 'scc'),
+         'highlightExpr': f"not equalText({tr('test')}, '')"},
     ]
     return run_scene('scc', 'Mutual reachability (strongly connected components)', header, """**Signal:** a **directed** graph and groups in which everyone reaches everyone: mutual dependencies, cycles of imports, "can every city reach every other", or shrinking a graph with cycles into a DAG so that topological order or DP applies.
 
@@ -6297,8 +6297,8 @@ def euler_scene(header):
         label('start', f"{tr('start')} < 0 ? 'start: —' : concat('start = ', {tr('start')})", ['graph', tr('start')], L('start = 0'), 'euler-path'),
         label('u', f"{tr('u')} < 0 ? 'u: —' : concat('u = ', {tr('u')})", ['graph', tr('u')], L('def walk(u)'), 'euler-path'),
         label('v', f"{tr('v')} < 0 ? 'v: —' : concat('v = ', {tr('v')})", ['graph', tr('v')], L('v = adj[u].pop()'), 'euler-path'),
-        {**label('test', f"{tr('test')} == '' ? '—' : {tr('test')}", None, L('while adj[u]'), 'euler-path'),
-         'highlightExpr': f"{tr('test')} != ''"},
+        {**label('test', f"equalText({tr('test')}, '') ? '—' : {tr('test')}", None, L('while adj[u]'), 'euler-path'),
+         'highlightExpr': f"not equalText({tr('test')}, '')"},
     ]
     return run_scene('euler-path', 'Use every edge once (Hierholzer)', header, """**Signal:** use every **edge** exactly once: an itinerary that uses every ticket, a chain of dominoes, arranging pairs so each one's end matches the next one's start, drawing a figure without lifting the pen.
 
@@ -6339,6 +6339,265 @@ With no exceptions the path returns to where it began: an **Euler circuit**. For
         'euler_path.py', EUL_SOURCE, trace, elements, sections=euler_sections(), annotations=euler_annotations(),
         data={'eulNodes': [{'x': x, 'y': y, 'adj': a} for (x, y), a in zip(EUL_POS, full)]}, call_entry=line_of(EUL_SOURCE, 'def walk(u)'),
         first={'title': 'Hierholzer: walk until stuck, write backwards', 'description': 'Two triangles, a link and a dead end: use all eight edges once.'})
+
+
+# ── Max flow: Edmonds-Karp on a residual capacity matrix; the second path has to undo part of the first ──
+MF_SOURCE = """from collections import deque
+
+def max_flow(n, cap, s, t):
+    flow = 0
+    while True:
+        parent = [-1] * n
+        parent[s] = s
+        queue = deque([s])
+        while queue and parent[t] == -1:
+            u = queue.popleft()
+            for v in range(n):
+                if cap[u][v] > 0 and parent[v] == -1:
+                    parent[v] = u
+                    queue.append(v)
+        if parent[t] == -1:
+            return flow  # no path with room left
+        push = float('inf')
+        v = t
+        while v != s:
+            push = min(push, cap[parent[v]][v])
+            v = parent[v]
+        v = t
+        while v != s:
+            cap[parent[v]][v] -= push
+            cap[v][parent[v]] += push  # room to undo
+            v = parent[v]
+        flow += push"""
+# Source 0, sink 5. The shortest path 0 → 1 → 3 → 5 fills 3 → 5, which 2's flow also needs: the next path has to
+# send 1's flow round by 4 instead, by going backwards along 1 → 3.
+MF_N, MF_S, MF_T = 6, 0, 5
+MF_EDGES = [(0, 1, 3), (0, 2, 2), (1, 3, 3), (1, 4, 2), (2, 3, 2), (3, 5, 3), (4, 5, 2)]
+MF_POS = [(-6.2, 1.8), (-4.2, 3.4), (-4.2, 0.2), (-1.8, 0.2), (-1.8, 3.4), (0.2, 1.8)]
+MF_UNDO = '#e06c75'
+
+
+def max_flow_trace():
+    """Edmonds-Karp. Per frame: u, v; parent (−1 unset); queue; flow; pushText; round; capText (the residual matrix,
+    flattened) and capOn (0/1 per cell: has room); hit (the flat cell being read or written; −1 none) and hit2 (its
+    mirror, when both are written); changed (0/1 per cell, in this round's update); fl0 … (per node, the flow on each
+    of its original edges, as 'flow / capacity'); mark (flat, per original edge: 0 none, 1 in the BFS tree, 2 in it
+    backwards, 3 on the path, 4 on the path backwards); test."""
+    n, s, t = MF_N, MF_S, MF_T
+    L = lambda text, after=None: line_of(MF_SOURCE, text, after)
+    orig = {(a, b): c for a, b, c in MF_EDGES}
+    out = [[b for a, b, _ in MF_EDGES if a == u] for u in range(n)]
+    cap = [[orig.get((i, j), 0) for j in range(n)] for i in range(n)]
+    st = {'u': -1, 'v': -1, 'parent': [-1] * n, 'queue': [], 'flow': 0, 'pushText': '—', 'round': 0, 'capText': [], 'capOn': [],
+          'hit': -1, 'hit2': -1, 'changed': [0] * (n * n), 'mark': [0] * (n * n), 'test': '', **{f'fl{i}': [] for i in range(n)}}
+    trace, emit0 = recorder(st)
+    parent = [-1] * n
+    path = []   # the augmenting path's residual edges, (a, b), once found
+
+    def emit(line, message):
+        st['capText'] = [str(x) for row in cap for x in row]
+        st['capOn'] = [1 if x > 0 else 0 for row in cap for x in row]
+        for i in range(n):
+            st[f'fl{i}'] = [f'{orig[(i, b)] - cap[i][b]} / {orig[(i, b)]}' for b in out[i]]
+        mark = [0] * (n * n)
+        for (a, b) in orig:
+            if parent[b] == a and b != s: mark[a * n + b] = 1
+            elif parent[a] == b and a != s: mark[a * n + b] = 2
+        for a, b in path:
+            if (a, b) in orig: mark[a * n + b] = 3
+            else: mark[b * n + a] = 4
+        st['mark'] = mark; st['parent'] = list(parent)
+        emit0(line, message)
+
+    name = lambda a, b: f'{a} → {b}'
+    emit(L('flow = 0'), f'Send as much as possible from {s} to {t}; each edge is labelled flow / capacity. cap is the **residual** matrix: cap[u][v] is how much more can go from u to v. It starts as the capacities.')
+    rnd = 0
+    while True:
+        rnd += 1
+        st.update(round=rnd, u=-1, v=-1, queue=[], pushText='—', hit=-1, hit2=-1, changed=[0] * (n * n), test='')
+        path = []
+        parent[:] = [-1] * n
+        emit(L('parent = [-1] * n'), f'Round {rnd}: look for a path from {s} to {t} along which every edge has room left. parent doubles as the visited mark.')
+        parent[s] = s
+        queue = [s]; st['queue'] = list(queue)
+        emit(L('queue = deque([s])'), f'A BFS from {s}: it finds a path with the fewest edges, which is what bounds the number of rounds.')
+        while queue and parent[t] == -1:
+            u = queue.pop(0)
+            st.update(u=u, v=-1, queue=list(queue), hit=-1, test='')
+            room = [v for v in range(n) if cap[u][v] > 0]
+            emit(L('u = queue.popleft()'), f'Take {u}. Row {u} of cap has room towards: {", ".join(f"{v} ({cap[u][v]})" for v in room) or "nobody"}.')
+            for v in room:
+                new = parent[v] == -1
+                st.update(v=v, hit=u * n + v, test=f'{cap[u][v]} > 0 and parent[{v}] == -1 → {new}')
+                back = (u, v) not in orig
+                if not new:
+                    emit(L('if cap[u][v] > 0 and parent[v] == -1'), f'{u} → {v} has room, but {v} was already reached. Skip it.')
+                    continue
+                emit(L('if cap[u][v] > 0 and parent[v] == -1'), (f'{u} → {v} is not an edge of the graph: it is the **reverse** of {v} → {u}, which carries {cap[u][v]}. '
+                     f'Room here means that flow can be taken back.') if back else f'{u} → {v} has room for {cap[u][v]} more, and {v} is new.')
+                parent[v] = u; queue.append(v); st['queue'] = list(queue)
+                emit(L('parent[v] = u'), f'parent[{v}] = {u}; queue = {queue}.' + (f' {t} is reached: the search stops.' if v == t else ''))
+                if v == t: break
+        st.update(u=-1, v=-1, hit=-1)
+        found = parent[t] != -1
+        st['test'] = f'parent[{t}] == -1 → {not found}'
+        if not found:
+            reached = [x for x in range(n) if parent[x] != -1]
+            cut = [(a, b) for (a, b) in orig if a in reached and b not in reached]
+            emit(L('if parent[t] == -1'), f'The search ended without reaching {t}: no path has room left.')
+            st['test'] = ''
+            emit(L('return flow'), f'Maximum flow = {st["flow"]}. The search reached only {{{", ".join(map(str, reached))}}}; the edges leaving that set, {", ".join(name(a, b) for a, b in cut)}, '
+                 f'are all full and their capacities add up to {sum(orig[e] for e in cut)}. That is a **cut**, and no flow can exceed a cut: {st["flow"]} is optimal.')
+            return trace, out
+        v = t
+        while v != s:
+            path.append((parent[v], v)); v = parent[v]
+        route = [s] + [b for a, b in reversed(path)]
+        emit(L('if parent[t] == -1'), f'{t} was reached. Following parent back from {t} gives the path {" → ".join(map(str, route))}'
+             + (', which runs **backwards** along ' + ', '.join(name(b, a) for a, b in path if (a, b) not in orig) + '.' if any(e not in orig for e in path) else '.'))
+        push = float('inf'); st['pushText'] = '∞'; st['test'] = ''
+        emit(L("push = float('inf')"), 'How much fits along the whole path? As much as its tightest edge allows.')
+        for a, b in path:
+            old = push; push = min(push, cap[a][b])
+            st.update(u=a, v=b, hit=a * n + b, pushText=str(push), test=f'min({"∞" if old == float("inf") else old}, cap[{a}][{b}] = {cap[a][b]}) = {push}')
+            emit(L('push = min(push, cap[parent[v]][v])'), f'{a} → {b} has room for {cap[a][b]}: push = {push}.')
+        st.update(u=-1, v=-1, hit=-1, test='')
+        changed = [0] * (n * n)
+        for a, b in path:
+            cap[a][b] -= push; cap[b][a] += push
+            changed[a * n + b] = changed[b * n + a] = 1
+            st.update(u=a, v=b, hit=a * n + b, hit2=b * n + a, changed=list(changed))
+            emit(L('cap[parent[v]][v] -= push'), (f'{a} → {b}: {push} more flows along it. cap[{a}][{b}] = {cap[a][b]}, and cap[{b}][{a}] = {cap[b][a]}: that much could be taken back later.')
+                 if (a, b) in orig else
+                 (f'{a} → {b} is the reverse of {b} → {a}: {push} of the flow on {b} → {a} is **cancelled**. cap[{a}][{b}] = {cap[a][b]}, cap[{b}][{a}] = {cap[b][a]}. '
+                  f'Those units now leave {b} another way; nothing is lost.'))
+        st.update(u=-1, v=-1, hit=-1, hit2=-1)
+        st['flow'] += push
+        emit(L('flow += push'), f'{push} more units reach {t}: flow = {st["flow"]}.')
+
+
+def max_flow_annotations():
+    S = MF_SOURCE
+    return [
+        kg(doc('max_flow', 'Returns the most that can be sent from `s` to `t` without exceeding any edge\'s capacity. Edmonds-Karp: repeat a BFS for a path with room and push along it. $O(V \\cdot E^2)$; with this matrix each BFS is $O(V^2)$.'),
+           'dsa.max-flow', 'dsa.augmenting-path', 'dsa.bfs'),
+        doc('n', 'How many nodes the graph has.'),
+        kg(doc('cap', 'The **residual** capacities, changed in place: `cap[u][v]` is how much more can be sent from `u` to `v`. For an edge of the graph it is the unused capacity; for the reverse of an edge it is the flow that could be taken back.'),
+           'dsa.residual-graph', 'dsa.max-flow'),
+        doc('s', 'The source: where the flow starts.'),
+        doc('t', 'The sink: where it must arrive.'),
+        doc('flow', 'The total sent so far.'),
+        doc('parent', '`parent[v]` is the node the BFS reached `v` from; `-1` means not reached. Following it back from `t` gives the path.'),
+        doc('queue', 'The BFS queue.'),
+        doc('u', 'The node taken from the queue.'),
+        doc('v', 'In the search, a candidate next node; afterwards, the node being walked back from `t`.'),
+        doc('push', 'The **bottleneck** of the path: the smallest room on any of its edges.'),
+        doc_expr(S, 'while queue and parent[t] == -1', 'parent[t] == -1', 'Stop as soon as the sink is reached: one path is all a round needs.'),
+        kg(doc_expr(S, 'if cap[u][v] > 0 and parent[v] == -1', 'cap[u][v] > 0', 'Room left, in the residual sense. This is true for a reverse edge that carries flow, which is how a later path can redirect an earlier one.'),
+           'dsa.residual-graph', 'dsa.augmenting-path'),
+        doc_expr(S, 'return flow', 'return flow', 'No path with room: the flow is maximum. The nodes the last BFS reached and the rest form a **minimum cut**, whose capacity equals the flow.'),
+        doc_expr(S, 'push = min(push, cap[parent[v]][v])', 'min(push, cap[parent[v]][v])', 'A path carries only as much as its tightest edge.'),
+        kg(doc_expr(S, 'cap[v][parent[v]] += push', 'cap[v][parent[v]] += push', 'The step that makes the greedy choice safe: every unit sent can be sent back. Without it, a bad first path would block the best answer for good.'),
+           'dsa.residual-graph', 'dsa.max-flow'),
+        doc_block(S, 'while queue and parent[t] == -1', 'queue.append(v)', 'BFS, so each path found has the fewest edges possible. That choice bounds the number of rounds by $O(V \\cdot E)$ whatever the capacities are; a DFS (Ford-Fulkerson) can need as many rounds as the flow\'s value.'),
+    ]
+
+
+def max_flow_sections():
+    S = lambda *a, **k: section(MF_SOURCE, *a, **k)
+    return [
+        S('f-round', 'Each round: start a search from the source', 'def max_flow(', 'queue = deque([s])',
+          hint='Start the total at zero. Then repeat: clear the parent of every node, mark the source as its own parent, and queue it.'),
+        S('f-bfs', 'BFS along edges that still have room', 'while queue and parent[t] == -1', 'queue.append(v)',
+          hint='A BFS that stops when the sink is reached: from each node, go to every node not yet reached that there is still room towards, recording where it was reached from.'),
+        S('f-done', 'No path left: the flow is maximum', 'if parent[t] == -1', 'return flow',
+          hint='If the sink was not reached, return the total.'),
+        S('f-push', 'The tightest edge on the path', "push = float('inf')", ('v = parent[v]', 'push = min'),
+          hint='Walk back from the sink along the parents and take the smallest room seen.'),
+        S('f-update', 'Push: less room forward, more room back', 'v = t', 'flow += push', after='push = min',
+          hint='Walk back again: take that amount off the room of each edge on the path and add it to the room of its reverse. Add it to the total.'),
+    ]
+
+
+def max_flow_scene(header):
+    n = MF_N
+    trace, out = max_flow_trace()
+    L = lambda text, after=None: line_of(MF_SOURCE, text, after)
+    cell = f'row * {n} + col'
+    mark = f"arrayAt({tr('mark')}, idx * {n} + to)"
+    on_path = f"keyIndex({tr('queue')}, idx) >= 0"
+    # 0 no room, 1 room, 2 changed in this round, 3 the cell being read or written.
+    shade = (f"({cell} == {tr('hit')} or {cell} == {tr('hit2')}) ? 3 : (arrayAt({tr('changed')}, {cell}) == 1 ? 2 : (arrayAt({tr('capOn')}, {cell}) == 1 ? 1 : 0))")
+    elements = [
+        # Edges carry flow / capacity. Pink: in this round's BFS tree (purple: used backwards). Gold: on the path found; red: flow being cancelled.
+        {'id': 'graph', 'type': 'graph', 'label': 'graph', 'lengthExpr': str(n), 'valueExpr': 'idx',
+         'positionExpr': ["dataTable('mfNodes', idx, 'x')", "dataTable('mfNodes', idx, 'y')", '0'],
+         'nodeShape': 'rect', 'nodeWidth': 0.85, 'nodeHeight': 0.85, 'nodeCornerRadius': 0.42, 'valueLabel': 'inside', 'showIndices': False,
+         'colorExpr': f"idx == {tr('u')} ? '{GOLD}' : (idx == {tr('v')} ? '#e5a65c' : (arrayAt({tr('parent')}, idx) >= 0 ? '#e67db0' : ''))",
+         'connectTo': {'indexExpr': "dataTable('mfNodes', idx, 'adj')", 'pinned': True, 'arrow': True, 'bendExpr': '0', 'color': '#5a6b80',
+                       'colorExpr': f"{mark} == 4 ? '{MF_UNDO}' : ({mark} == 3 ? '{GOLD}' : ({mark} == 2 ? '#b69bea' : ({mark} == 1 ? '#e67db0' : '')))",
+                       'widthExpr': f"{mark} >= 3 ? 3.6 : ({mark} >= 1 ? 2.4 : 1.3)", 'highlightExpr': f"{mark} >= 3",
+                       'labelExpr': "arrayAt(dataTable('trace', frame, concat('fl', idx)), keyIndex(dataTable('mfNodes', idx, 'adj'), to))"}},
+        {'id': 'cap', 'type': 'tensor', 'label': 'cap (room left)', 'codeSymbol': 'cap', 'shape': [n, n], 'origin': [3.0, 3.0, 0], 'cellSize': 0.95,
+         'shader': {'ignorePlaneOpacity': True},
+         'valueExpr': shade, 'textExpr': f"arrayAt({tr('capText')}, {cell})",
+         'colorMap': {'stops': [{'t': 0, 'color': '#2a3644'}, {'t': 0.34, 'color': '#3f6f78'}, {'t': 0.67, 'color': '#77bfae'}, {'t': 1, 'color': GOLD}]},
+         'colorDomain': [0, 3],
+         'axes': [{'labels': [str(i) for i in range(n)], 'title': 'u (from)'}, {'labels': [str(i) for i in range(n)], 'title': 'v (to)'}]},
+        {'id': 'parent', 'type': 'array', 'label': 'parent', 'codeSymbol': 'parent', 'labelSide': 'left', 'origin': [-4.4, -1.9, 0], 'cellSize': 1.1,
+         'itemType': 'text', 'fontSize': 15, 'indexFontSize': 10, 'axisLabels': 'plane', 'lengthExpr': str(n),
+         'valueExpr': f"arrayAt({tr('parent')}, idx) < 0 ? '·' : concat(arrayAt({tr('parent')}, idx))",
+         'colorExpr': f"arrayAt({tr('parent')}, idx) >= 0 ? '#e67db0' : ''",
+         'highlightExpr': f"idx == {tr('v')} and {tr('line')} == {L('parent[v] = u')}"},
+        {'id': 'queue', 'type': 'array', 'label': 'queue', 'codeSymbol': 'queue', 'labelSide': 'left', 'origin': [-4.4, -3.5, 0], 'cellSize': 1.1,
+         'fontSize': 15, 'axisLabels': 'plane', 'showIndices': False, 'color': '#e67db0',
+         'lengthExpr': f"arrayCount({tr('queue')})", 'valueExpr': f"arrayAt({tr('queue')}, idx)",
+         'highlightExpr': f"idx == arrayCount({tr('queue')}) - 1 and {tr('line')} == {L('parent[v] = u')}"},
+        label('round', f"concat('round ', {tr('round')})", None, L('while True'), 'max-flow'),
+        label('flow', f"concat('flow = ', {tr('flow')})", None, L('flow += push'), 'max-flow'),
+        label('s-t', f"'s = {MF_S},  t = {MF_T}'", None, L('def max_flow('), 'max-flow'),
+        label('u', f"{tr('u')} < 0 ? 'u: —' : concat('u = ', {tr('u')})", ['graph', tr('u')], L('u = queue.popleft()'), 'max-flow'),
+        label('v', f"{tr('v')} < 0 ? 'v: —' : concat('v = ', {tr('v')})", ['graph', tr('v')], L('for v in range(n)'), 'max-flow'),
+        label('push', f"concat('push = ', {tr('pushText')})", None, L("push = float('inf')"), 'max-flow'),
+        {**label('test', f"equalText({tr('test')}, '') ? '—' : {tr('test')}", None, L('if cap[u][v] > 0 and parent[v] == -1'), 'max-flow'),
+         'highlightExpr': f"not equalText({tr('test')}, '')"},
+    ]
+    return run_scene('max-flow', 'Push as much as fits (max flow, matching)', header, f"""**Signal:** edges have **capacities** and the question is how much can get through: bandwidth, pipes, traffic. Or it is in disguise: **assign** workers to jobs, students to seats, as many pairs as possible (**bipartite matching**); or find the cheapest set of edges whose removal **separates** two nodes (a minimum cut).
+
+A **flow** sends units from a source `s` to a sink `t`. Two rules: no edge carries more than its capacity, and whatever enters a node leaves it (except at `s` and `t`).
+
+**The obvious greedy fails.** Find a path with room, push as much as fits, repeat: a poor early choice can use up an edge that a better arrangement needed, and block it for good.
+
+**The fix is the residual graph.** Alongside each edge keep a **reverse edge** whose room is the flow already sent. Pushing along a reverse edge **takes flow back**. Now every decision can be undone by a later path, and the same greedy becomes correct:
+
+1. Search for any path from `s` to `t` along edges with room left (an **augmenting path**).
+2. Find its tightest edge (the **bottleneck**) and push that much: room forward goes down, room backward goes up.
+3. Repeat until no path is left.
+
+Searching with **BFS** makes it **Edmonds-Karp**: the shortest path each time, which bounds the rounds at O(V · E) whatever the capacities.
+
+**This run:** source {MF_S}, sink {MF_T}. Round 1 takes the shortest path 0 → 1 → 3 → 5 and pushes 3, filling 3 → 5. Now node 2's flow has nowhere to go: its only route is through 3, and 3 → 5 is full. Round 2 finds 0 → 2 → 3 **→ 1** → 4 → 5: it goes **backwards** along 1 → 3, cancelling 2 of the units sent there. Read it as: node 2's flow takes over the exit 3 → 5, and the 2 units node 1 had been sending that way leave by 4 instead. Flow rises to 5. Round 3 finds nothing.
+
+The matrix on the right is `cap`, the room left, which is the only thing the code keeps. The cell of an edge's reverse (row v, column u) starts at 0 and fills up as flow is sent.
+
+**Max flow = min cut.** When the search fails, the nodes it reached and the rest split the graph, and every edge crossing forward is full. No flow can exceed the capacity of a cut, and this flow equals one: so it is maximum, and that cut is minimum. Here the cut is 0 → 1 and 0 → 2, capacity 5.
+
+**Bipartite matching** is max flow with every capacity 1: a source feeding each left node, each allowed pair an edge, each right node feeding the sink. The flow is the number of pairs. In an interview the usual code is the direct form (for each left node, try to find it a partner, re-seating earlier ones: Kuhn's algorithm), which is this same augmenting-path idea.
+
+**Pitfalls:**
+- **No reverse edges.** The plain greedy; it returns too little.
+- **An adjacency list without paired reverse edges.** Each edge needs to find its reverse in O(1): store them at indices `i` and `i ^ 1`.
+- **DFS instead of BFS** (Ford-Fulkerson): correct, but the number of rounds can grow with the size of the flow.
+- **Antiparallel edges** (u → v and v → u both present): in a matrix their rooms share cells, which is still correct for the flow's value; with edge lists keep them as separate pairs.
+- **Reaching for it too soon.** It is rare in interviews. Recognise the shape, say "this is max flow / matching", and write Kuhn's or Edmonds-Karp only if asked.
+
+**Cost:** O(V · E²) with adjacency lists; each BFS over this matrix is O(V²). Dinic's algorithm is faster, O(V² · E), and is the competitive-programming default.
+
+**Practice:** Maximum Students Taking Exam, Maximum Number of Accepted Invitations (matching), Minimum Number of Days to Disconnect Island and "minimum edges to cut" problems (min cut).""",
+        'Explain max flow with Edmonds-Karp: capacities, augmenting paths found by BFS, the bottleneck, and above all why a reverse edge is needed so that a later path can take flow back. Ask the learner what the plain greedy would return here, to predict the bottleneck of each path, and to read round 2\'s backward step in words. Then connect the end state to the minimum cut and to bipartite matching.',
+        'max_flow.py', MF_SOURCE, trace, elements, sections=max_flow_sections(), annotations=max_flow_annotations(),
+        data={'mfNodes': [{'x': x, 'y': y, 'adj': a} for (x, y), a in zip(MF_POS, out)]},
+        first={'title': 'Edmonds-Karp: find a path, push, repeat', 'description': 'Three rounds; the second has to undo part of the first.'})
 
 
 # ── Which shortest-path algorithm? A decision tree over the six, and six problems to place on it ──
@@ -6856,7 +7115,7 @@ BUILT = {'representations': representations_scene, 'dfs': dfs_scene, 'bfs': bfs_
          'union-find': uf_scene, 'mst': mst_scene,
          'dijkstra': dijkstra_scene, 'zero-one-bfs': zero_one_scene, 'a-star': a_star_scene,
          'bellman-ford': bellman_ford_scene, 'floyd-warshall': floyd_warshall_scene,
-         'shortest-path-choice': shortest_path_choice_scene, 'bridges': bridges_scene, 'scc': scc_scene, 'euler-path': euler_scene}
+         'shortest-path-choice': shortest_path_choice_scene, 'bridges': bridges_scene, 'scc': scc_scene, 'euler-path': euler_scene, 'max-flow': max_flow_scene}
 for i, (sid, short, title, tier, after, signal, idea, cost, practice) in enumerate(ALGORITHMS):
     header = f"**Tier:** {TIERS[tier][0]} ({TIERS[tier][2]})" + (' · **Builds on:** ' + ', '.join(SHORT[b] for b in after) if after else '')
     if sid in BUILT:
