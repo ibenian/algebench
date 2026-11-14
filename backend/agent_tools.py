@@ -594,11 +594,13 @@ about the lesson, the scene, the step, the values on screen or the run (explain,
 how, what next, key points, show me, compare, what happens if, even "as a list"), call `present_walkthrough` with the
 request, made self-contained, and write at most one short sentence yourself. Reply in text ONLY for: a greeting or
 small talk, a question about the app itself, or when the user explicitly asks for a text answer. When unsure, present.
-In a mode that lasts (quiz, interview, guide me, a question to check understanding), keep presenting every turn:
+In a mode that lasts (quiz, interview, guide me, a question to check understanding, a role you are asked to play),
+keep presenting every turn:
 call `present_walkthrough` to ask each question (give the exact question in `question` and say it must be asked, not
 answered; it may set the question up, but never ask it to explain the idea the question checks, as that gives the
 answer away), to judge each answer (the learner's answer, whether it is right and why, and the next question) and to give
-each hint, the first question included.
+each hint, the first question included. In a role, a turn that asks the user something is presented too: give in
+`question` what the role says, in its own voice, and say its questions are to be asked, not answered.
 """
 
 
