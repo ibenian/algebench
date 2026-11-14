@@ -54,6 +54,10 @@
       "aliases": ["backtrack", "backtracks"],
       "markdown": "A depth-first search that undoes each choice on the way back, so the same node or value can be used again on another branch. It lists every arrangement (all paths, all subsets) rather than visiting each node once."
     },
+    "implicit graph": {
+      "aliases": ["state space", "state-space", "implicit graphs"],
+      "markdown": "A graph that is never stored: its nodes are states (a word, a board, a lock setting) and its edges are given by a rule that generates the states one move away. Also called a state space."
+    },
     "multi-source BFS": {
       "aliases": ["multi-source"],
       "markdown": "BFS started from many nodes at once, all in the queue at distance 0. It gives each node its distance to the nearest source in one pass."
@@ -226,7 +230,7 @@
         "category": "concept",
         "glossary": "degree",
         "refs": [
-          {"scene": 6, "label": "Count degrees"}
+          {"scene": 7, "label": "Count degrees"}
         ]
       },
       {
@@ -235,7 +239,7 @@
         "category": "concept",
         "glossary": "in-degree",
         "refs": [
-          {"scene": 6, "step": 0, "label": "Town judge"}
+          {"scene": 7, "step": 0, "label": "Town judge"}
         ]
       },
       {
@@ -244,7 +248,7 @@
         "category": "technique",
         "definition": "Repeatedly removing the nodes of degree 1 (the leaves), layer by layer, until the centre is left.",
         "refs": [
-          {"scene": 6, "step": 2, "label": "Tree centre"}
+          {"scene": 7, "step": 2, "label": "Tree centre"}
         ]
       },
       {"id": "dsa.visited-set", "label": "Visited Set", "category": "invariant", "glossary": "visited"},
@@ -276,6 +280,15 @@
         "glossary": "multi-source BFS",
         "refs": [
           {"scene": 4, "step": 3, "label": "Rotting oranges"}
+        ]
+      },
+      {
+        "id": "dsa.implicit-graph",
+        "label": "Implicit Graph (State Space)",
+        "category": "concept",
+        "glossary": "implicit graph",
+        "refs": [
+          {"scene": 5, "label": "The graph is not given"}
         ]
       },
       {
@@ -313,7 +326,7 @@
         "category": "technique",
         "glossary": "cycle",
         "refs": [
-          {"scene": 7, "label": "Is there a cycle?"}
+          {"scene": 8, "label": "Is there a cycle?"}
         ]
       },
       {
@@ -322,7 +335,7 @@
         "category": "technique",
         "definition": "Marking nodes new, in progress and done: meeting an in-progress node again is a back edge, so a cycle.",
         "refs": [
-          {"scene": 7, "step": 0, "label": "Directed: three states"}
+          {"scene": 8, "step": 0, "label": "Directed: three states"}
         ]
       },
       {"id": "dsa.back-edge", "label": "Back Edge", "category": "concept", "glossary": "back edge"},
@@ -332,7 +345,7 @@
         "category": "technique",
         "definition": "In an undirected graph each edge is seen from both ends; the edge back to the parent is not a cycle.",
         "refs": [
-          {"scene": 7, "step": 1, "label": "Undirected: skip the parent"}
+          {"scene": 8, "step": 1, "label": "Undirected: skip the parent"}
         ]
       },
       {
@@ -341,7 +354,7 @@
         "category": "concept",
         "glossary": "bipartite",
         "refs": [
-          {"scene": 5, "label": "Two teams"}
+          {"scene": 6, "label": "Two teams"}
         ]
       },
       {
@@ -350,8 +363,8 @@
         "category": "technique",
         "definition": "Giving each node one of two colours so every edge joins different colours, by BFS or DFS; a clash means an odd cycle.",
         "refs": [
-          {"scene": 5, "step": 0, "label": "Colour by BFS"},
-          {"scene": 5, "step": 2, "label": "Colour by DFS"}
+          {"scene": 6, "step": 0, "label": "Colour by BFS"},
+          {"scene": 6, "step": 2, "label": "Colour by DFS"}
         ]
       },
       {
@@ -360,7 +373,7 @@
         "category": "concept",
         "glossary": "odd cycle",
         "refs": [
-          {"scene": 5, "step": 1, "label": "An odd cycle"}
+          {"scene": 6, "step": 1, "label": "An odd cycle"}
         ]
       },
       {
@@ -369,7 +382,7 @@
         "category": "technique",
         "glossary": "topological sort",
         "refs": [
-          {"scene": 8, "label": "Order by dependencies"}
+          {"scene": 9, "label": "Order by dependencies"}
         ]
       },
       {
@@ -378,7 +391,7 @@
         "category": "technique",
         "definition": "A node finishes after everything it reaches; listing nodes by finish time, reversed, gives a topological order.",
         "refs": [
-          {"scene": 8, "step": 0, "label": "Finish order, reversed"}
+          {"scene": 9, "step": 0, "label": "Finish order, reversed"}
         ]
       },
       {
@@ -387,8 +400,8 @@
         "category": "technique",
         "glossary": "Kahn's algorithm",
         "refs": [
-          {"scene": 8, "step": 1, "label": "Kahn"},
-          {"scene": 7, "step": 2, "label": "Count indegrees"}
+          {"scene": 9, "step": 1, "label": "Kahn"},
+          {"scene": 8, "step": 2, "label": "Count indegrees"}
         ]
       },
       {
@@ -397,7 +410,7 @@
         "category": "data-structure",
         "glossary": "union-find",
         "refs": [
-          {"scene": 9, "label": "Group as edges arrive"}
+          {"scene": 10, "label": "Group as edges arrive"}
         ]
       },
       {"id": "dsa.path-compression", "label": "Path Compression", "category": "technique", "glossary": "path compression"},
@@ -408,7 +421,7 @@
         "category": "problem",
         "glossary": "minimum spanning tree",
         "refs": [
-          {"scene": 10, "label": "Connect everything cheaply"}
+          {"scene": 11, "label": "Connect everything cheaply"}
         ]
       },
       {
@@ -417,7 +430,7 @@
         "category": "technique",
         "glossary": "Kruskal's algorithm",
         "refs": [
-          {"scene": 10, "step": 0, "label": "Cheapest edge first"}
+          {"scene": 11, "step": 0, "label": "Cheapest edge first"}
         ]
       },
       {
@@ -426,7 +439,7 @@
         "category": "technique",
         "glossary": "Prim's algorithm",
         "refs": [
-          {"scene": 10, "step": 1, "label": "Grow one tree"}
+          {"scene": 11, "step": 1, "label": "Grow one tree"}
         ]
       },
       {"id": "dsa.cut-property", "label": "Cut Property", "category": "invariant", "glossary": "cut property"},
@@ -438,7 +451,7 @@
         "category": "technique",
         "glossary": "Dijkstra's algorithm",
         "refs": [
-          {"scene": 12, "label": "Cheapest route"}
+          {"scene": 13, "label": "Cheapest route"}
         ]
       },
       {"id": "dsa.heap", "label": "Heap", "category": "data-structure", "glossary": "heap"},
@@ -448,7 +461,7 @@
         "category": "technique",
         "glossary": "0-1 BFS",
         "refs": [
-          {"scene": 11, "label": "Weights of 0 or 1"}
+          {"scene": 12, "label": "Weights of 0 or 1"}
         ]
       },
       {
@@ -457,7 +470,7 @@
         "category": "technique",
         "glossary": "A*",
         "refs": [
-          {"scene": 13, "label": "Guided search"}
+          {"scene": 14, "label": "Guided search"}
         ]
       },
       {"id": "dsa.heuristic", "label": "Heuristic", "category": "concept", "glossary": "heuristic"},
@@ -468,7 +481,7 @@
         "category": "technique",
         "glossary": "Bellman-Ford",
         "refs": [
-          {"scene": 14, "label": "Negative edges"}
+          {"scene": 15, "label": "Negative edges"}
         ]
       },
       {
@@ -477,7 +490,7 @@
         "category": "concept",
         "glossary": "negative cycle",
         "refs": [
-          {"scene": 14, "step": 2, "label": "A negative cycle"}
+          {"scene": 15, "step": 2, "label": "A negative cycle"}
         ]
       },
       {
@@ -486,7 +499,7 @@
         "category": "technique",
         "glossary": "Floyd-Warshall",
         "refs": [
-          {"scene": 15, "label": "Every pair at once"}
+          {"scene": 16, "label": "Every pair at once"}
         ]
       },
       {
@@ -495,7 +508,7 @@
         "category": "problem",
         "definition": "The shortest distance between every pair of nodes.",
         "refs": [
-          {"scene": 15, "label": "Every pair"}
+          {"scene": 16, "label": "Every pair"}
         ]
       },
       {
@@ -504,7 +517,7 @@
         "category": "concept",
         "glossary": "bridge",
         "refs": [
-          {"scene": 16, "label": "Critical edges"}
+          {"scene": 17, "label": "Critical edges"}
         ]
       },
       {
@@ -513,7 +526,7 @@
         "category": "concept",
         "glossary": "articulation point",
         "refs": [
-          {"scene": 16, "label": "Critical nodes"}
+          {"scene": 17, "label": "Critical nodes"}
         ]
       },
       {"id": "dsa.low-link", "label": "Low-Link Values", "category": "technique", "glossary": "low-link"},
@@ -523,7 +536,7 @@
         "category": "concept",
         "glossary": "strongly connected component",
         "refs": [
-          {"scene": 17, "label": "Mutual reachability"}
+          {"scene": 18, "label": "Mutual reachability"}
         ]
       },
       {
@@ -532,7 +545,7 @@
         "category": "technique",
         "glossary": "Hierholzer's algorithm",
         "refs": [
-          {"scene": 18, "label": "Use every edge once"}
+          {"scene": 19, "label": "Use every edge once"}
         ]
       },
       {
@@ -541,7 +554,7 @@
         "category": "problem",
         "glossary": "Euler path",
         "refs": [
-          {"scene": 18, "label": "Euler path"}
+          {"scene": 19, "label": "Euler path"}
         ]
       },
       {
@@ -550,7 +563,7 @@
         "category": "problem",
         "glossary": "max flow",
         "refs": [
-          {"scene": 19, "label": "Push as much as fits"}
+          {"scene": 20, "label": "Push as much as fits"}
         ]
       },
       {"id": "dsa.augmenting-path", "label": "Augmenting Path", "category": "technique", "glossary": "augmenting path"},
@@ -561,7 +574,7 @@
         "category": "problem",
         "glossary": "bipartite matching",
         "refs": [
-          {"scene": 19, "label": "Matching"}
+          {"scene": 20, "label": "Matching"}
         ]
       },
       {
@@ -570,7 +583,7 @@
         "category": "problem",
         "definition": "Find the one person everyone trusts who trusts nobody: in-degree n − 1, out-degree 0.",
         "refs": [
-          {"scene": 6, "label": "Town judge"}
+          {"scene": 7, "label": "Town judge"}
         ]
       },
       {
@@ -579,7 +592,7 @@
         "category": "problem",
         "definition": "Order courses so each comes after its prerequisites, or report that a cycle makes it impossible.",
         "refs": [
-          {"scene": 8, "label": "Course order"}
+          {"scene": 9, "label": "Course order"}
         ]
       },
       {"id": "cs.time-complexity", "label": "Time Complexity", "category": "analysis", "definition": "How the running time grows with the input size, in big-O."}
@@ -618,6 +631,7 @@
       {"source": "dsa.bfs", "target": "dsa.deque", "type": "uses", "description": "The frontier is a queue."},
       {"source": "dsa.bfs", "target": "dsa.shortest-path", "type": "solves", "description": "On unweighted graphs: the level is the distance."},
       {"source": "dsa.multi-source-bfs", "target": "dsa.bfs", "type": "specializes"},
+      {"source": "dsa.bfs", "target": "dsa.implicit-graph", "type": "solves", "description": "Fewest moves between two states, with neighbours generated on demand."},
       {"source": "dsa.backtracking", "target": "dsa.dfs", "type": "uses", "description": "A DFS whose visited mark is undone when the call returns."},
       {"source": "dsa.grid-traversal", "target": "dsa.dfs", "type": "uses"},
       {"source": "dsa.grid-traversal", "target": "dsa.bfs", "type": "uses"},
@@ -1674,6 +1688,104 @@
             {"function": "flood_fill_bfs", "label": "BFS (queue)", "approach": "Paints cells as they are queued and checks neighbours before queueing; the region grows in rings. No recursion.", "when": "Large regions, where recursion depth would overflow."}
           ]
         }
+      ]
+    },
+    {
+      "id": "state-space",
+      "path": "graphs/word_ladder.py",
+      "language": "python",
+      "source": "from collections import deque\n\ndef ladder_length(begin, end, words):\n    words = set(words)  # the nodes, with O(1) lookup\n    if end not in words:\n        return 0\n    queue = deque([(begin, 1)])\n    seen = {begin}\n    while queue:\n        word, steps = queue.popleft()\n        if word == end:\n            return steps\n        for i in range(len(word)):\n            for ch in 'abcdefghijklmnopqrstuvwxyz':\n                nxt = word[:i] + ch + word[i + 1:]  # one letter changed\n                if nxt in words and nxt not in seen:\n                    seen.add(nxt)\n                    queue.append((nxt, steps + 1))\n    return 0",
+      "sections": [
+        {"id": "s-setup", "title": "The nodes as a set; the start in the queue", "from": 1, "to": 8, "hint": "Turn the list into a set, give up if the target is not a word, then queue the start with a chain length of 1 and mark it seen."},
+        {"id": "s-take", "title": "Take the nearest word; stop at the target", "from": 9, "to": 12, "hint": "Take from the front. If it is the target, its chain length is the answer."},
+        {"id": "s-moves", "title": "Generate the neighbours: one letter changed", "from": 13, "to": 18, "hint": "For each position and each letter, build the changed word; if it is in the set and not seen, mark it and queue it one step further.", "prompt": "Explain how this loop stands in for an adjacency list: what the nodes and edges are, why the neighbours are generated rather than stored, and what one expansion costs."},
+        {"id": "s-fail", "title": "The queue ran out: no chain", "from": 19, "to": 19, "hint": "If every reachable word was expanded without meeting the target, there is no chain."}
+      ],
+      "annotations": [
+        {"name": "deque", "text": "A double-ended queue: adding and removing at either end are $O(1)$."},
+        {
+          "name": "ladder_length",
+          "text": "Word Ladder: the number of words in the shortest chain from `begin` to `end`, changing one letter at a time through words of the list; `0` when there is none. BFS over a graph that is never built.",
+          "concepts": {
+            "main": "dsa.implicit-graph",
+            "related": ["dsa.bfs", "dsa.shortest-path"]
+          }
+        },
+        {"name": "begin", "text": "The word to start from. It need not be in the list."},
+        {"name": "end", "text": "The word to reach. It must be in the list."},
+        {"name": "words", "text": "The allowed words: the nodes of the graph. As a set, \"is this a word?\" is $O(1)$."},
+        {"name": "queue", "text": "Words discovered but not yet expanded, each with the length of the chain that reached it."},
+        {"name": "seen", "text": "Every word discovered so far: the visited mark. A set, because the nodes are strings, not numbers `0` to `n - 1`."},
+        {"name": "word", "text": "The word being expanded: the nearest one still waiting."},
+        {"name": "steps", "text": "How many words the chain from `begin` to `word` holds, both included."},
+        {"name": "i", "text": "The position of the letter being changed."},
+        {"name": "ch", "text": "The letter tried at position `i`."},
+        {"name": "nxt", "text": "A candidate neighbour: `word` with one letter replaced. Most candidates are not words."},
+        {
+          "line": 4,
+          "col": 12,
+          "endCol": 22,
+          "text": "With a list, each lookup would scan every word. This one line is the difference between passing and timing out.",
+          "concepts": {
+            "main": "dsa.implicit-graph",
+            "related": ["dsa.visited-set"]
+          }
+        },
+        {"line": 7, "col": 19, "endCol": 29, "text": "The distance travels in the queue with the node. A `dist` dictionary keyed by word works as well."},
+        {"line": 11, "col": 11, "endCol": 22, "text": "Tested when the word is taken from the queue, so the count is the shortest: every shorter chain was taken before."},
+        {
+          "line": 15,
+          "col": 22,
+          "endCol": 50,
+          "text": "The neighbour function. This expression **is** the edge list: instead of storing which words touch, it generates every string one letter away and lets the set say which ones are nodes.",
+          "concepts": {
+            "main": "dsa.implicit-graph",
+            "related": ["dsa.bfs"]
+          }
+        },
+        {"line": 16, "col": 19, "endCol": 51, "text": "A real node, and a new one. `word` itself comes up here too (when `ch` is its own letter) and is skipped as seen."},
+        {"line": 17, "col": 20, "endCol": 33, "text": "Marked when queued, as in every BFS, so no word is queued twice."},
+        {"line": 13, "endLine": 18, "text": "For a word of length $L$: $26L$ candidates, each built in $O(L)$. Over $N$ words that is $O(N \\cdot 26 \\cdot L^2)$. Comparing every pair of words instead would be $O(N^2 L)$: worse when the list is long."}
+      ],
+      "locations": [
+        {"line": 3, "scene": "state-space", "step": "run", "snapshot": 0, "label": "The graph is not given (state-space search) · Change \"hit\" into \"cog\" one letter at a time, where every word on the way must be in the list. How many words long is the shortest chain? No graph is given: only two words, a list, and a rule."},
+        {"line": 4, "scene": "state-space", "step": "run", "snapshot": 1, "label": "The graph is not given (state-space search) · The list becomes a set: cog, dog, dot, hot, log, lot. These are the nodes. Two words are joined when they differ in exactly one letter, but nobody has listed those edges."},
+        {"line": 5, "scene": "state-space", "step": "run", "snapshot": 2, "label": "The graph is not given (state-space search) · \"cog\" is in the list, so it can be reached at all."},
+        {"line": 7, "scene": "state-space", "step": "run", "snapshot": 3, "label": "The graph is not given (state-space search) · Plain BFS from here on. The queue holds (word, chain length so far); \"hit\" alone is a chain of 1."},
+        {"line": 8, "scene": "state-space", "step": "run", "snapshot": 4, "label": "The graph is not given (state-space search) · seen is the visited mark: a set of words, since the nodes are not numbered."},
+        {"line": 10, "scene": "state-space", "step": "run", "snapshot": 5, "label": "The graph is not given (state-space search) · Take \"hit\", a chain of 1 word from \"hit\"."},
+        {"line": 15, "scene": "state-space", "step": "run", "snapshot": 6, "label": "The graph is not given (state-space search) · Letter 1: _it. Try all 26 letters in the gap and look each result up in the set. None is a word."},
+        {"line": 15, "scene": "state-space", "step": "run", "snapshot": 7, "label": "The graph is not given (state-space search) · Letter 2: h_t. New: hot."},
+        {"line": 18, "scene": "state-space", "step": "run", "snapshot": 8, "label": "The graph is not given (state-space search) · \"hot\" is a word and not seen: an edge hit – hot of the graph, found by generating it. Mark it and queue it with chain length 2."},
+        {"line": 15, "scene": "state-space", "step": "run", "snapshot": 9, "label": "The graph is not given (state-space search) · Letter 3: hi_. None is a word."},
+        {"line": 10, "scene": "state-space", "step": "run", "snapshot": 10, "label": "The graph is not given (state-space search) · Take \"hot\", a chain of 2 words from \"hit\"."},
+        {"line": 15, "scene": "state-space", "step": "run", "snapshot": 11, "label": "The graph is not given (state-space search) · Letter 1: _ot. New: dot, lot."},
+        {"line": 18, "scene": "state-space", "step": "run", "snapshot": 12, "label": "The graph is not given (state-space search) · \"dot\" is a word and not seen: an edge hot – dot of the graph, found by generating it. Mark it and queue it with chain length 3."},
+        {"line": 18, "scene": "state-space", "step": "run", "snapshot": 13, "label": "The graph is not given (state-space search) · \"lot\" is a word and not seen: an edge hot – lot of the graph, found by generating it. Mark it and queue it with chain length 3."},
+        {"line": 15, "scene": "state-space", "step": "run", "snapshot": 14, "label": "The graph is not given (state-space search) · Letter 2: h_t. None is a word."},
+        {"line": 15, "scene": "state-space", "step": "run", "snapshot": 15, "label": "The graph is not given (state-space search) · Letter 3: ho_. None is a word."},
+        {"line": 10, "scene": "state-space", "step": "run", "snapshot": 16, "label": "The graph is not given (state-space search) · Take \"dot\", a chain of 3 words from \"hit\"."},
+        {"line": 15, "scene": "state-space", "step": "run", "snapshot": 17, "label": "The graph is not given (state-space search) · Letter 1: _ot. Already seen: hot, lot."},
+        {"line": 15, "scene": "state-space", "step": "run", "snapshot": 18, "label": "The graph is not given (state-space search) · Letter 2: d_t. None is a word."},
+        {"line": 15, "scene": "state-space", "step": "run", "snapshot": 19, "label": "The graph is not given (state-space search) · Letter 3: do_. New: dog."},
+        {"line": 18, "scene": "state-space", "step": "run", "snapshot": 20, "label": "The graph is not given (state-space search) · \"dog\" is a word and not seen: an edge dot – dog of the graph, found by generating it. Mark it and queue it with chain length 4."},
+        {"line": 10, "scene": "state-space", "step": "run", "snapshot": 21, "label": "The graph is not given (state-space search) · Take \"lot\", a chain of 3 words from \"hit\"."},
+        {"line": 15, "scene": "state-space", "step": "run", "snapshot": 22, "label": "The graph is not given (state-space search) · Letter 1: _ot. Already seen: dot, hot."},
+        {"line": 15, "scene": "state-space", "step": "run", "snapshot": 23, "label": "The graph is not given (state-space search) · Letter 2: l_t. None is a word."},
+        {"line": 15, "scene": "state-space", "step": "run", "snapshot": 24, "label": "The graph is not given (state-space search) · Letter 3: lo_. New: log."},
+        {"line": 18, "scene": "state-space", "step": "run", "snapshot": 25, "label": "The graph is not given (state-space search) · \"log\" is a word and not seen: an edge lot – log of the graph, found by generating it. Mark it and queue it with chain length 4."},
+        {"line": 10, "scene": "state-space", "step": "run", "snapshot": 26, "label": "The graph is not given (state-space search) · Take \"dog\", a chain of 4 words from \"hit\"."},
+        {"line": 15, "scene": "state-space", "step": "run", "snapshot": 27, "label": "The graph is not given (state-space search) · Letter 1: _og. New: cog. Already seen: log."},
+        {"line": 18, "scene": "state-space", "step": "run", "snapshot": 28, "label": "The graph is not given (state-space search) · \"cog\" is a word and not seen: an edge dog – cog of the graph, found by generating it. Mark it and queue it with chain length 5."},
+        {"line": 15, "scene": "state-space", "step": "run", "snapshot": 29, "label": "The graph is not given (state-space search) · Letter 2: d_g. None is a word."},
+        {"line": 15, "scene": "state-space", "step": "run", "snapshot": 30, "label": "The graph is not given (state-space search) · Letter 3: do_. Already seen: dot."},
+        {"line": 10, "scene": "state-space", "step": "run", "snapshot": 31, "label": "The graph is not given (state-space search) · Take \"log\", a chain of 4 words from \"hit\"."},
+        {"line": 15, "scene": "state-space", "step": "run", "snapshot": 32, "label": "The graph is not given (state-space search) · Letter 1: _og. Already seen: cog, dog."},
+        {"line": 15, "scene": "state-space", "step": "run", "snapshot": 33, "label": "The graph is not given (state-space search) · Letter 2: l_g. None is a word."},
+        {"line": 15, "scene": "state-space", "step": "run", "snapshot": 34, "label": "The graph is not given (state-space search) · Letter 3: lo_. Already seen: lot."},
+        {"line": 10, "scene": "state-space", "step": "run", "snapshot": 35, "label": "The graph is not given (state-space search) · Take \"cog\", a chain of 5 words from \"hit\"."},
+        {"line": 12, "scene": "state-space", "step": "run", "snapshot": 36, "label": "The graph is not given (state-space search) · \"cog\" is the target, and BFS takes words in order of distance: the shortest chain has 5 words."},
+        {"line": 12, "scene": "state-space", "step": "run", "snapshot": 37, "label": "The graph is not given (state-space search) · Only now is the whole graph drawn (grey): 7 words and 9 edges. The code never built or stored it. It kept a queue and a set, and asked \"which words are one letter away?\" each time it needed neighbours: 26 tries for each of the 3 letters."}
       ]
     },
     {
@@ -3883,24 +3995,25 @@
           {"id": "dfs", "name": "2. DFS", "tier": 0, "x": -4.6, "y": 2.7499999999999996},
           {"id": "bfs", "name": "3. BFS", "tier": 0, "x": -4.6, "y": 1.3999999999999995},
           {"id": "grid-graphs", "name": "4. Grid graphs", "tier": 0, "x": -4.6, "y": 0.049999999999998934},
-          {"id": "bipartite", "name": "5. Bipartite check", "tier": 1, "x": -4.6, "y": -1.3000000000000007},
-          {"id": "degrees", "name": "6. Count degrees", "tier": 0, "x": -4.6, "y": -2.6500000000000004},
-          {"id": "cycle-detection", "name": "7. Cycle detection", "tier": 0, "x": -4.6, "y": -4.000000000000002},
-          {"id": "topological-sort", "name": "8. Topo sort (Kahn / DFS)", "tier": 0, "x": 1.5, "y": 4.1},
-          {"id": "union-find", "name": "9. Union-find", "tier": 0, "x": 1.5, "y": 2.7499999999999996},
-          {"id": "mst", "name": "10. Kruskal / Prim", "tier": 1, "x": 1.5, "y": 1.3999999999999995},
-          {"id": "zero-one-bfs", "name": "11. 0-1 BFS", "tier": 1, "x": 1.5, "y": 0.049999999999998934},
-          {"id": "dijkstra", "name": "12. Dijkstra", "tier": 1, "x": 1.5, "y": -1.3000000000000007},
-          {"id": "a-star", "name": "13. A*", "tier": 2, "x": 1.5, "y": -2.6500000000000004},
-          {"id": "bellman-ford", "name": "14. Bellman-Ford", "tier": 1, "x": 1.5, "y": -4.000000000000002},
-          {"id": "floyd-warshall", "name": "15. Floyd-Warshall", "tier": 2, "x": 7.6, "y": 4.1},
-          {"id": "bridges", "name": "16. Bridges", "tier": 2, "x": 7.6, "y": 2.7499999999999996},
-          {"id": "scc", "name": "17. Kosaraju / Tarjan", "tier": 2, "x": 7.6, "y": 1.3999999999999995},
-          {"id": "euler-path", "name": "18. Euler path (Hierholzer)", "tier": 2, "x": 7.6, "y": 0.049999999999998934},
-          {"id": "max-flow", "name": "19. Max flow (Edmonds-Karp)", "tier": 2, "x": 7.6, "y": -1.3000000000000007}
+          {"id": "state-space", "name": "5. State-space search", "tier": 0, "x": -4.6, "y": -1.3000000000000007},
+          {"id": "bipartite", "name": "6. Bipartite check", "tier": 1, "x": -4.6, "y": -2.6500000000000004},
+          {"id": "degrees", "name": "7. Count degrees", "tier": 0, "x": -4.6, "y": -4.000000000000002},
+          {"id": "cycle-detection", "name": "8. Cycle detection", "tier": 0, "x": 1.5, "y": 4.1},
+          {"id": "topological-sort", "name": "9. Topo sort (Kahn / DFS)", "tier": 0, "x": 1.5, "y": 2.7499999999999996},
+          {"id": "union-find", "name": "10. Union-find", "tier": 0, "x": 1.5, "y": 1.3999999999999995},
+          {"id": "mst", "name": "11. Kruskal / Prim", "tier": 1, "x": 1.5, "y": 0.049999999999998934},
+          {"id": "zero-one-bfs", "name": "12. 0-1 BFS", "tier": 1, "x": 1.5, "y": -1.3000000000000007},
+          {"id": "dijkstra", "name": "13. Dijkstra", "tier": 1, "x": 1.5, "y": -2.6500000000000004},
+          {"id": "a-star", "name": "14. A*", "tier": 2, "x": 1.5, "y": -4.000000000000002},
+          {"id": "bellman-ford", "name": "15. Bellman-Ford", "tier": 1, "x": 7.6, "y": 4.1},
+          {"id": "floyd-warshall", "name": "16. Floyd-Warshall", "tier": 2, "x": 7.6, "y": 2.7499999999999996},
+          {"id": "bridges", "name": "17. Bridges", "tier": 2, "x": 7.6, "y": 1.3999999999999995},
+          {"id": "scc", "name": "18. Kosaraju / Tarjan", "tier": 2, "x": 7.6, "y": 0.049999999999998934},
+          {"id": "euler-path", "name": "19. Euler path (Hierholzer)", "tier": 2, "x": 7.6, "y": -1.3000000000000007},
+          {"id": "max-flow", "name": "20. Max flow (Edmonds-Karp)", "tier": 2, "x": 7.6, "y": -2.6500000000000004}
         ]
       },
-      "markdown": "# Graph algorithms\n\nGraphs show up in interviews as networks, dependencies, grids, maps and social connections, often in disguise. Most problems need only a handful of algorithms; the rest are worth recognizing.\n\nThe map lists them **in learning order**: each one builds on those before it, so read down the columns. Colour shows how often interviews ask for it: **gold** core (expect these), **blue** common, **grey** advanced (worth recognizing). Click one to open it.\n\n| # | Algorithm | Tier | Builds on | Signal | Cost |\n| --- | --- | --- | --- | --- | --- |\n| 1 | Store a graph (adjacency list, matrix, edge list) | Core | — | Any graph problem: the first decision is how to hold the edges. | Build: O(V + E) for a list, O(V²) for a matrix. |\n| 2 | Go deep first (depth-first search) | Core | Representations | Explore everything reachable, count components, find any path, or anything that backtracks. | O(V + E) time, O(V) space for the visited set and the recursion stack. |\n| 3 | Level by level (breadth-first search) | Core | Representations | Shortest path in steps on an unweighted graph, \"minimum moves\", nearest X, or anything level by level. | O(V + E) time, O(V) space for the queue and the visited set. |\n| 4 | A grid is a graph (islands, flood fill) | Core | BFS, DFS | A 2D grid of cells with moves up, down, left and right. | O(rows × cols) time and space. |\n| 5 | Two teams (bipartite check) | Common | BFS, DFS | Split into two groups with every edge between groups, two-colouring, \"possible bipartition\". | O(V + E). |\n| 6 | Count degrees (in, out, and peeling) | Core | Representations | A node defined by how many edges touch it (\"trusted by everyone\", \"the centre\"), sources and sinks, or peeling a graph layer by layer. | O(V + E) to count; peeling is O(V + E) too. |\n| 7 | Is there a cycle? | Core | DFS, Count degrees | Can every task finish, is the graph a tree, deadlock, or a \"redundant\" edge. | O(V + E). |\n| 8 | Order by dependencies (topological sort) | Core | Count degrees, BFS, DFS, Cycle detection | Prerequisites, build order, task scheduling: \"in what order can everything run?\" | O(V + E). |\n| 9 | Group as edges arrive (union-find) | Core | Representations | Connectivity that grows edge by edge, counting groups, \"are these two connected?\", merging accounts. | About O(α(n)) per operation: effectively constant. |\n| 10 | Connect everything cheaply (minimum spanning tree) | Common | Union-find | Connect all points or cities at the lowest total cost. | Kruskal O(E log E); Prim O(E log V). |\n| 11 | Weights of 0 or 1 (0-1 BFS) | Common | BFS | Shortest path where every edge costs 0 or 1: free moves and paid moves. | O(V + E). |\n| 12 | Cheapest route (Dijkstra) | Common | BFS, 0-1 BFS | Shortest or cheapest path when edges have non-negative weights. | O((V + E) log V) with a binary heap. |\n| 13 | Guided search (A*) | Advanced | Dijkstra | Shortest path with a good estimate of the remaining distance, such as grid pathfinding. | Same worst case as Dijkstra; usually much faster. |\n| 14 | Negative edges (Bellman-Ford) | Common | Dijkstra | Weights can be negative, at most k edges, or \"detect a negative cycle\". | O(V · E). |\n| 15 | Every pair at once (Floyd-Warshall) | Advanced | Bellman-Ford | Shortest distances between every pair of nodes, on a small graph. | O(V³) time, O(V²) space. |\n| 16 | Critical edges (bridges and articulation points) | Advanced | DFS | Edges or nodes whose removal disconnects the graph: \"critical connections\". | O(V + E). |\n| 17 | Mutual reachability (strongly connected components) | Advanced | DFS, Bridges | Groups where every node reaches every other in a directed graph; condensing a graph into a DAG. | O(V + E). |\n| 18 | Use every edge once (Hierholzer) | Advanced | Count degrees, DFS | Use every edge exactly once: itineraries, domino chains, \"valid arrangement of pairs\". | O(E). |\n| 19 | Push as much as fits (max flow, matching) | Advanced | BFS | Capacities on edges, assignments, bipartite matching. | Edmonds-Karp O(V · E²). |\n\nEach scene starts with the signal to look for and the idea; visualizations are being added one by one.",
+      "markdown": "# Graph algorithms\n\nGraphs show up in interviews as networks, dependencies, grids, maps and social connections, often in disguise. Most problems need only a handful of algorithms; the rest are worth recognizing.\n\nThe map lists them **in learning order**: each one builds on those before it, so read down the columns. Colour shows how often interviews ask for it: **gold** core (expect these), **blue** common, **grey** advanced (worth recognizing). Click one to open it.\n\n| # | Algorithm | Tier | Builds on | Signal | Cost |\n| --- | --- | --- | --- | --- | --- |\n| 1 | Store a graph (adjacency list, matrix, edge list) | Core | — | Any graph problem: the first decision is how to hold the edges. | Build: O(V + E) for a list, O(V²) for a matrix. |\n| 2 | Go deep first (depth-first search) | Core | Representations | Explore everything reachable, count components, find any path, or anything that backtracks. | O(V + E) time, O(V) space for the visited set and the recursion stack. |\n| 3 | Level by level (breadth-first search) | Core | Representations | Shortest path in steps on an unweighted graph, \"minimum moves\", nearest X, or anything level by level. | O(V + E) time, O(V) space for the queue and the visited set. |\n| 4 | A grid is a graph (islands, flood fill) | Core | BFS, DFS | A 2D grid of cells with moves up, down, left and right. | O(rows × cols) time and space. |\n| 5 | The graph is not given (state-space search) | Core | BFS, Grid graphs | The fewest moves to turn X into Y, where nothing in the problem looks like a graph. | O(states × moves per state). |\n| 6 | Two teams (bipartite check) | Common | BFS, DFS | Split into two groups with every edge between groups, two-colouring, \"possible bipartition\". | O(V + E). |\n| 7 | Count degrees (in, out, and peeling) | Core | Representations | A node defined by how many edges touch it (\"trusted by everyone\", \"the centre\"), sources and sinks, or peeling a graph layer by layer. | O(V + E) to count; peeling is O(V + E) too. |\n| 8 | Is there a cycle? | Core | DFS, Count degrees | Can every task finish, is the graph a tree, deadlock, or a \"redundant\" edge. | O(V + E). |\n| 9 | Order by dependencies (topological sort) | Core | Count degrees, BFS, DFS, Cycle detection | Prerequisites, build order, task scheduling: \"in what order can everything run?\" | O(V + E). |\n| 10 | Group as edges arrive (union-find) | Core | Representations | Connectivity that grows edge by edge, counting groups, \"are these two connected?\", merging accounts. | About O(α(n)) per operation: effectively constant. |\n| 11 | Connect everything cheaply (minimum spanning tree) | Common | Union-find | Connect all points or cities at the lowest total cost. | Kruskal O(E log E); Prim O(E log V). |\n| 12 | Weights of 0 or 1 (0-1 BFS) | Common | BFS | Shortest path where every edge costs 0 or 1: free moves and paid moves. | O(V + E). |\n| 13 | Cheapest route (Dijkstra) | Common | BFS, 0-1 BFS | Shortest or cheapest path when edges have non-negative weights. | O((V + E) log V) with a binary heap. |\n| 14 | Guided search (A*) | Advanced | Dijkstra | Shortest path with a good estimate of the remaining distance, such as grid pathfinding. | Same worst case as Dijkstra; usually much faster. |\n| 15 | Negative edges (Bellman-Ford) | Common | Dijkstra | Weights can be negative, at most k edges, or \"detect a negative cycle\". | O(V · E). |\n| 16 | Every pair at once (Floyd-Warshall) | Advanced | Bellman-Ford | Shortest distances between every pair of nodes, on a small graph. | O(V³) time, O(V²) space. |\n| 17 | Critical edges (bridges and articulation points) | Advanced | DFS | Edges or nodes whose removal disconnects the graph: \"critical connections\". | O(V + E). |\n| 18 | Mutual reachability (strongly connected components) | Advanced | DFS, Bridges | Groups where every node reaches every other in a directed graph; condensing a graph into a DAG. | O(V + E). |\n| 19 | Use every edge once (Hierholzer) | Advanced | Count degrees, DFS | Use every edge exactly once: itineraries, domino chains, \"valid arrangement of pairs\". | O(E). |\n| 20 | Push as much as fits (max flow, matching) | Advanced | BFS | Capacities on edges, assignments, bipartite matching. | Edmonds-Karp O(V · E²). |\n\nEach scene starts with the signal to look for and the idea; visualizations are being added one by one.",
       "prompt": "Help the learner choose where to start among these graph algorithms, and how to recognize which one a problem needs.",
       "elements": [
         {
@@ -3925,7 +4038,7 @@
               "id": "algorithms",
               "type": "graph",
               "label": "graph algorithms",
-              "lengthExpr": "19",
+              "lengthExpr": "20",
               "valueExpr": "dataTable('index', idx, 'name')",
               "itemType": "string",
               "positionExpr": ["dataTable('index', idx, 'x')", "dataTable('index', idx, 'y')", "0"],
@@ -16147,6 +16260,1295 @@
       ],
       "stepPlayback": {"slider": "frame", "intervalMs": 1200},
       "codeRef": {"file": "grid-graphs", "lineExpr": "dataTable('trace', frame, 'line')", "callsExpr": "dataTable('trace', frame, 'calls')", "callEntryLine": 9}
+    },
+    {
+      "id": "state-space",
+      "title": "The graph is not given (state-space search)",
+      "description": "Change \"hit\" into \"cog\" one letter at a time, where every word on the way must be in the list. How many words long is the shortest chain? No graph is given: only two words, a list, and a rule.",
+      "range": [
+        [-7, 10],
+        [-5, 5],
+        [-2, 2]
+      ],
+      "camera": {
+        "position": [1.5, 0, 15],
+        "target": [1.5, 0, 0]
+      },
+      "data": {
+        "trace": [
+          {
+            "cur": -1,
+            "word": "—",
+            "steps": 0,
+            "i": -1,
+            "pattern": "—",
+            "matches": "—",
+            "shown": ["hit", "", "", "", "", "", "cog"],
+            "state": [0, 0, 0, 0, 0, 0, 0],
+            "queue": [],
+            "kids0": [],
+            "kids1": [],
+            "kids2": [],
+            "kids3": [],
+            "kids4": [],
+            "kids5": [],
+            "kids6": [],
+            "adj0": [],
+            "adj1": [],
+            "adj2": [],
+            "adj3": [],
+            "adj4": [],
+            "adj5": [],
+            "adj6": [],
+            "result": "—",
+            "wseen": [0, 0, 0, 0, 0, 0],
+            "whit": [0, 0, 0, 0, 0, 0],
+            "line": 3,
+            "message": "Change \"hit\" into \"cog\" one letter at a time, where every word on the way must be in the list. How many words long is the shortest chain? No graph is given: only two words, a list, and a rule."
+          },
+          {
+            "cur": -1,
+            "word": "—",
+            "steps": 0,
+            "i": -1,
+            "pattern": "—",
+            "matches": "—",
+            "shown": ["hit", "", "", "", "", "", "cog"],
+            "state": [0, 0, 0, 0, 0, 0, 0],
+            "queue": [],
+            "kids0": [],
+            "kids1": [],
+            "kids2": [],
+            "kids3": [],
+            "kids4": [],
+            "kids5": [],
+            "kids6": [],
+            "adj0": [],
+            "adj1": [],
+            "adj2": [],
+            "adj3": [],
+            "adj4": [],
+            "adj5": [],
+            "adj6": [],
+            "result": "—",
+            "wseen": [0, 0, 0, 0, 0, 0],
+            "whit": [0, 0, 0, 0, 0, 0],
+            "line": 4,
+            "message": "The list becomes a set: cog, dog, dot, hot, log, lot. These are the nodes. Two words are joined when they differ in exactly one letter, but nobody has listed those edges."
+          },
+          {
+            "cur": -1,
+            "word": "—",
+            "steps": 0,
+            "i": -1,
+            "pattern": "—",
+            "matches": "—",
+            "shown": ["hit", "", "", "", "", "", "cog"],
+            "state": [0, 0, 0, 0, 0, 0, 0],
+            "queue": [],
+            "kids0": [],
+            "kids1": [],
+            "kids2": [],
+            "kids3": [],
+            "kids4": [],
+            "kids5": [],
+            "kids6": [],
+            "adj0": [],
+            "adj1": [],
+            "adj2": [],
+            "adj3": [],
+            "adj4": [],
+            "adj5": [],
+            "adj6": [],
+            "result": "—",
+            "wseen": [0, 0, 0, 0, 0, 0],
+            "whit": [0, 0, 0, 0, 0, 0],
+            "line": 5,
+            "message": "\"cog\" is in the list, so it can be reached at all."
+          },
+          {
+            "cur": -1,
+            "word": "—",
+            "steps": 0,
+            "i": -1,
+            "pattern": "—",
+            "matches": "—",
+            "shown": ["hit", "", "", "", "", "", "cog"],
+            "state": [1, 0, 0, 0, 0, 0, 0],
+            "queue": ["hit:1"],
+            "kids0": [],
+            "kids1": [],
+            "kids2": [],
+            "kids3": [],
+            "kids4": [],
+            "kids5": [],
+            "kids6": [],
+            "adj0": [],
+            "adj1": [],
+            "adj2": [],
+            "adj3": [],
+            "adj4": [],
+            "adj5": [],
+            "adj6": [],
+            "result": "—",
+            "wseen": [0, 0, 0, 0, 0, 0],
+            "whit": [0, 0, 0, 0, 0, 0],
+            "line": 7,
+            "message": "Plain BFS from here on. The queue holds (word, chain length so far); \"hit\" alone is a chain of 1."
+          },
+          {
+            "cur": -1,
+            "word": "—",
+            "steps": 0,
+            "i": -1,
+            "pattern": "—",
+            "matches": "—",
+            "shown": ["hit", "", "", "", "", "", "cog"],
+            "state": [1, 0, 0, 0, 0, 0, 0],
+            "queue": ["hit:1"],
+            "kids0": [],
+            "kids1": [],
+            "kids2": [],
+            "kids3": [],
+            "kids4": [],
+            "kids5": [],
+            "kids6": [],
+            "adj0": [],
+            "adj1": [],
+            "adj2": [],
+            "adj3": [],
+            "adj4": [],
+            "adj5": [],
+            "adj6": [],
+            "result": "—",
+            "wseen": [0, 0, 0, 0, 0, 0],
+            "whit": [0, 0, 0, 0, 0, 0],
+            "line": 8,
+            "message": "seen is the visited mark: a set of words, since the nodes are not numbered."
+          },
+          {
+            "cur": 0,
+            "word": "hit",
+            "steps": 1,
+            "i": -1,
+            "pattern": "—",
+            "matches": "—",
+            "shown": ["hit", "", "", "", "", "", "cog"],
+            "state": [1, 0, 0, 0, 0, 0, 0],
+            "queue": [],
+            "kids0": [],
+            "kids1": [],
+            "kids2": [],
+            "kids3": [],
+            "kids4": [],
+            "kids5": [],
+            "kids6": [],
+            "adj0": [],
+            "adj1": [],
+            "adj2": [],
+            "adj3": [],
+            "adj4": [],
+            "adj5": [],
+            "adj6": [],
+            "result": "—",
+            "wseen": [0, 0, 0, 0, 0, 0],
+            "whit": [0, 0, 0, 0, 0, 0],
+            "line": 10,
+            "message": "Take \"hit\", a chain of 1 word from \"hit\"."
+          },
+          {
+            "cur": 0,
+            "word": "hit",
+            "steps": 1,
+            "i": 0,
+            "pattern": "_it",
+            "matches": "none",
+            "shown": ["hit", "", "", "", "", "", "cog"],
+            "state": [1, 0, 0, 0, 0, 0, 0],
+            "queue": [],
+            "kids0": [],
+            "kids1": [],
+            "kids2": [],
+            "kids3": [],
+            "kids4": [],
+            "kids5": [],
+            "kids6": [],
+            "adj0": [],
+            "adj1": [],
+            "adj2": [],
+            "adj3": [],
+            "adj4": [],
+            "adj5": [],
+            "adj6": [],
+            "result": "—",
+            "wseen": [0, 0, 0, 0, 0, 0],
+            "whit": [0, 0, 0, 0, 0, 0],
+            "line": 15,
+            "message": "Letter 1: _it. Try all 26 letters in the gap and look each result up in the set. None is a word."
+          },
+          {
+            "cur": 0,
+            "word": "hit",
+            "steps": 1,
+            "i": 1,
+            "pattern": "h_t",
+            "matches": "hot",
+            "shown": ["hit", "", "", "", "", "", "cog"],
+            "state": [1, 0, 0, 0, 0, 0, 0],
+            "queue": [],
+            "kids0": [],
+            "kids1": [],
+            "kids2": [],
+            "kids3": [],
+            "kids4": [],
+            "kids5": [],
+            "kids6": [],
+            "adj0": [],
+            "adj1": [],
+            "adj2": [],
+            "adj3": [],
+            "adj4": [],
+            "adj5": [],
+            "adj6": [],
+            "result": "—",
+            "wseen": [0, 0, 0, 0, 0, 0],
+            "whit": [0, 0, 0, 1, 0, 0],
+            "line": 15,
+            "message": "Letter 2: h_t. New: hot."
+          },
+          {
+            "cur": 0,
+            "word": "hit",
+            "steps": 1,
+            "i": 1,
+            "pattern": "h_t",
+            "matches": "hot",
+            "shown": ["hit", "hot", "", "", "", "", "cog"],
+            "state": [1, 1, 0, 0, 0, 0, 0],
+            "queue": ["hot:2"],
+            "kids0": [1],
+            "kids1": [],
+            "kids2": [],
+            "kids3": [],
+            "kids4": [],
+            "kids5": [],
+            "kids6": [],
+            "adj0": [],
+            "adj1": [],
+            "adj2": [],
+            "adj3": [],
+            "adj4": [],
+            "adj5": [],
+            "adj6": [],
+            "result": "—",
+            "wseen": [0, 0, 0, 1, 0, 0],
+            "whit": [0, 0, 0, 1, 0, 0],
+            "line": 18,
+            "message": "\"hot\" is a word and not seen: an edge hit – hot of the graph, found by generating it. Mark it and queue it with chain length 2."
+          },
+          {
+            "cur": 0,
+            "word": "hit",
+            "steps": 1,
+            "i": 2,
+            "pattern": "hi_",
+            "matches": "none",
+            "shown": ["hit", "hot", "", "", "", "", "cog"],
+            "state": [1, 1, 0, 0, 0, 0, 0],
+            "queue": ["hot:2"],
+            "kids0": [1],
+            "kids1": [],
+            "kids2": [],
+            "kids3": [],
+            "kids4": [],
+            "kids5": [],
+            "kids6": [],
+            "adj0": [],
+            "adj1": [],
+            "adj2": [],
+            "adj3": [],
+            "adj4": [],
+            "adj5": [],
+            "adj6": [],
+            "result": "—",
+            "wseen": [0, 0, 0, 1, 0, 0],
+            "whit": [0, 0, 0, 0, 0, 0],
+            "line": 15,
+            "message": "Letter 3: hi_. None is a word."
+          },
+          {
+            "cur": 1,
+            "word": "hot",
+            "steps": 2,
+            "i": -1,
+            "pattern": "—",
+            "matches": "—",
+            "shown": ["hit", "hot", "", "", "", "", "cog"],
+            "state": [2, 1, 0, 0, 0, 0, 0],
+            "queue": [],
+            "kids0": [1],
+            "kids1": [],
+            "kids2": [],
+            "kids3": [],
+            "kids4": [],
+            "kids5": [],
+            "kids6": [],
+            "adj0": [],
+            "adj1": [],
+            "adj2": [],
+            "adj3": [],
+            "adj4": [],
+            "adj5": [],
+            "adj6": [],
+            "result": "—",
+            "wseen": [0, 0, 0, 1, 0, 0],
+            "whit": [0, 0, 0, 0, 0, 0],
+            "line": 10,
+            "message": "Take \"hot\", a chain of 2 words from \"hit\"."
+          },
+          {
+            "cur": 1,
+            "word": "hot",
+            "steps": 2,
+            "i": 0,
+            "pattern": "_ot",
+            "matches": "dot, lot",
+            "shown": ["hit", "hot", "", "", "", "", "cog"],
+            "state": [2, 1, 0, 0, 0, 0, 0],
+            "queue": [],
+            "kids0": [1],
+            "kids1": [],
+            "kids2": [],
+            "kids3": [],
+            "kids4": [],
+            "kids5": [],
+            "kids6": [],
+            "adj0": [],
+            "adj1": [],
+            "adj2": [],
+            "adj3": [],
+            "adj4": [],
+            "adj5": [],
+            "adj6": [],
+            "result": "—",
+            "wseen": [0, 0, 0, 1, 0, 0],
+            "whit": [0, 0, 1, 0, 0, 1],
+            "line": 15,
+            "message": "Letter 1: _ot. New: dot, lot."
+          },
+          {
+            "cur": 1,
+            "word": "hot",
+            "steps": 2,
+            "i": 0,
+            "pattern": "_ot",
+            "matches": "dot, lot",
+            "shown": ["hit", "hot", "dot", "", "", "", "cog"],
+            "state": [2, 1, 1, 0, 0, 0, 0],
+            "queue": ["dot:3"],
+            "kids0": [1],
+            "kids1": [2],
+            "kids2": [],
+            "kids3": [],
+            "kids4": [],
+            "kids5": [],
+            "kids6": [],
+            "adj0": [],
+            "adj1": [],
+            "adj2": [],
+            "adj3": [],
+            "adj4": [],
+            "adj5": [],
+            "adj6": [],
+            "result": "—",
+            "wseen": [0, 0, 1, 1, 0, 0],
+            "whit": [0, 0, 1, 0, 0, 1],
+            "line": 18,
+            "message": "\"dot\" is a word and not seen: an edge hot – dot of the graph, found by generating it. Mark it and queue it with chain length 3."
+          },
+          {
+            "cur": 1,
+            "word": "hot",
+            "steps": 2,
+            "i": 0,
+            "pattern": "_ot",
+            "matches": "dot, lot",
+            "shown": ["hit", "hot", "dot", "lot", "", "", "cog"],
+            "state": [2, 1, 1, 1, 0, 0, 0],
+            "queue": ["dot:3", "lot:3"],
+            "kids0": [1],
+            "kids1": [2, 3],
+            "kids2": [],
+            "kids3": [],
+            "kids4": [],
+            "kids5": [],
+            "kids6": [],
+            "adj0": [],
+            "adj1": [],
+            "adj2": [],
+            "adj3": [],
+            "adj4": [],
+            "adj5": [],
+            "adj6": [],
+            "result": "—",
+            "wseen": [0, 0, 1, 1, 0, 1],
+            "whit": [0, 0, 1, 0, 0, 1],
+            "line": 18,
+            "message": "\"lot\" is a word and not seen: an edge hot – lot of the graph, found by generating it. Mark it and queue it with chain length 3."
+          },
+          {
+            "cur": 1,
+            "word": "hot",
+            "steps": 2,
+            "i": 1,
+            "pattern": "h_t",
+            "matches": "none",
+            "shown": ["hit", "hot", "dot", "lot", "", "", "cog"],
+            "state": [2, 1, 1, 1, 0, 0, 0],
+            "queue": ["dot:3", "lot:3"],
+            "kids0": [1],
+            "kids1": [2, 3],
+            "kids2": [],
+            "kids3": [],
+            "kids4": [],
+            "kids5": [],
+            "kids6": [],
+            "adj0": [],
+            "adj1": [],
+            "adj2": [],
+            "adj3": [],
+            "adj4": [],
+            "adj5": [],
+            "adj6": [],
+            "result": "—",
+            "wseen": [0, 0, 1, 1, 0, 1],
+            "whit": [0, 0, 0, 0, 0, 0],
+            "line": 15,
+            "message": "Letter 2: h_t. None is a word."
+          },
+          {
+            "cur": 1,
+            "word": "hot",
+            "steps": 2,
+            "i": 2,
+            "pattern": "ho_",
+            "matches": "none",
+            "shown": ["hit", "hot", "dot", "lot", "", "", "cog"],
+            "state": [2, 1, 1, 1, 0, 0, 0],
+            "queue": ["dot:3", "lot:3"],
+            "kids0": [1],
+            "kids1": [2, 3],
+            "kids2": [],
+            "kids3": [],
+            "kids4": [],
+            "kids5": [],
+            "kids6": [],
+            "adj0": [],
+            "adj1": [],
+            "adj2": [],
+            "adj3": [],
+            "adj4": [],
+            "adj5": [],
+            "adj6": [],
+            "result": "—",
+            "wseen": [0, 0, 1, 1, 0, 1],
+            "whit": [0, 0, 0, 0, 0, 0],
+            "line": 15,
+            "message": "Letter 3: ho_. None is a word."
+          },
+          {
+            "cur": 2,
+            "word": "dot",
+            "steps": 3,
+            "i": -1,
+            "pattern": "—",
+            "matches": "—",
+            "shown": ["hit", "hot", "dot", "lot", "", "", "cog"],
+            "state": [2, 2, 1, 1, 0, 0, 0],
+            "queue": ["lot:3"],
+            "kids0": [1],
+            "kids1": [2, 3],
+            "kids2": [],
+            "kids3": [],
+            "kids4": [],
+            "kids5": [],
+            "kids6": [],
+            "adj0": [],
+            "adj1": [],
+            "adj2": [],
+            "adj3": [],
+            "adj4": [],
+            "adj5": [],
+            "adj6": [],
+            "result": "—",
+            "wseen": [0, 0, 1, 1, 0, 1],
+            "whit": [0, 0, 0, 0, 0, 0],
+            "line": 10,
+            "message": "Take \"dot\", a chain of 3 words from \"hit\"."
+          },
+          {
+            "cur": 2,
+            "word": "dot",
+            "steps": 3,
+            "i": 0,
+            "pattern": "_ot",
+            "matches": "hot, lot",
+            "shown": ["hit", "hot", "dot", "lot", "", "", "cog"],
+            "state": [2, 2, 1, 1, 0, 0, 0],
+            "queue": ["lot:3"],
+            "kids0": [1],
+            "kids1": [2, 3],
+            "kids2": [],
+            "kids3": [],
+            "kids4": [],
+            "kids5": [],
+            "kids6": [],
+            "adj0": [],
+            "adj1": [],
+            "adj2": [],
+            "adj3": [],
+            "adj4": [],
+            "adj5": [],
+            "adj6": [],
+            "result": "—",
+            "wseen": [0, 0, 1, 1, 0, 1],
+            "whit": [0, 0, 0, 1, 0, 1],
+            "line": 15,
+            "message": "Letter 1: _ot. Already seen: hot, lot."
+          },
+          {
+            "cur": 2,
+            "word": "dot",
+            "steps": 3,
+            "i": 1,
+            "pattern": "d_t",
+            "matches": "none",
+            "shown": ["hit", "hot", "dot", "lot", "", "", "cog"],
+            "state": [2, 2, 1, 1, 0, 0, 0],
+            "queue": ["lot:3"],
+            "kids0": [1],
+            "kids1": [2, 3],
+            "kids2": [],
+            "kids3": [],
+            "kids4": [],
+            "kids5": [],
+            "kids6": [],
+            "adj0": [],
+            "adj1": [],
+            "adj2": [],
+            "adj3": [],
+            "adj4": [],
+            "adj5": [],
+            "adj6": [],
+            "result": "—",
+            "wseen": [0, 0, 1, 1, 0, 1],
+            "whit": [0, 0, 0, 0, 0, 0],
+            "line": 15,
+            "message": "Letter 2: d_t. None is a word."
+          },
+          {
+            "cur": 2,
+            "word": "dot",
+            "steps": 3,
+            "i": 2,
+            "pattern": "do_",
+            "matches": "dog",
+            "shown": ["hit", "hot", "dot", "lot", "", "", "cog"],
+            "state": [2, 2, 1, 1, 0, 0, 0],
+            "queue": ["lot:3"],
+            "kids0": [1],
+            "kids1": [2, 3],
+            "kids2": [],
+            "kids3": [],
+            "kids4": [],
+            "kids5": [],
+            "kids6": [],
+            "adj0": [],
+            "adj1": [],
+            "adj2": [],
+            "adj3": [],
+            "adj4": [],
+            "adj5": [],
+            "adj6": [],
+            "result": "—",
+            "wseen": [0, 0, 1, 1, 0, 1],
+            "whit": [0, 1, 0, 0, 0, 0],
+            "line": 15,
+            "message": "Letter 3: do_. New: dog."
+          },
+          {
+            "cur": 2,
+            "word": "dot",
+            "steps": 3,
+            "i": 2,
+            "pattern": "do_",
+            "matches": "dog",
+            "shown": ["hit", "hot", "dot", "lot", "dog", "", "cog"],
+            "state": [2, 2, 1, 1, 1, 0, 0],
+            "queue": ["lot:3", "dog:4"],
+            "kids0": [1],
+            "kids1": [2, 3],
+            "kids2": [4],
+            "kids3": [],
+            "kids4": [],
+            "kids5": [],
+            "kids6": [],
+            "adj0": [],
+            "adj1": [],
+            "adj2": [],
+            "adj3": [],
+            "adj4": [],
+            "adj5": [],
+            "adj6": [],
+            "result": "—",
+            "wseen": [0, 1, 1, 1, 0, 1],
+            "whit": [0, 1, 0, 0, 0, 0],
+            "line": 18,
+            "message": "\"dog\" is a word and not seen: an edge dot – dog of the graph, found by generating it. Mark it and queue it with chain length 4."
+          },
+          {
+            "cur": 3,
+            "word": "lot",
+            "steps": 3,
+            "i": -1,
+            "pattern": "—",
+            "matches": "—",
+            "shown": ["hit", "hot", "dot", "lot", "dog", "", "cog"],
+            "state": [2, 2, 2, 1, 1, 0, 0],
+            "queue": ["dog:4"],
+            "kids0": [1],
+            "kids1": [2, 3],
+            "kids2": [4],
+            "kids3": [],
+            "kids4": [],
+            "kids5": [],
+            "kids6": [],
+            "adj0": [],
+            "adj1": [],
+            "adj2": [],
+            "adj3": [],
+            "adj4": [],
+            "adj5": [],
+            "adj6": [],
+            "result": "—",
+            "wseen": [0, 1, 1, 1, 0, 1],
+            "whit": [0, 0, 0, 0, 0, 0],
+            "line": 10,
+            "message": "Take \"lot\", a chain of 3 words from \"hit\"."
+          },
+          {
+            "cur": 3,
+            "word": "lot",
+            "steps": 3,
+            "i": 0,
+            "pattern": "_ot",
+            "matches": "dot, hot",
+            "shown": ["hit", "hot", "dot", "lot", "dog", "", "cog"],
+            "state": [2, 2, 2, 1, 1, 0, 0],
+            "queue": ["dog:4"],
+            "kids0": [1],
+            "kids1": [2, 3],
+            "kids2": [4],
+            "kids3": [],
+            "kids4": [],
+            "kids5": [],
+            "kids6": [],
+            "adj0": [],
+            "adj1": [],
+            "adj2": [],
+            "adj3": [],
+            "adj4": [],
+            "adj5": [],
+            "adj6": [],
+            "result": "—",
+            "wseen": [0, 1, 1, 1, 0, 1],
+            "whit": [0, 0, 1, 1, 0, 0],
+            "line": 15,
+            "message": "Letter 1: _ot. Already seen: dot, hot."
+          },
+          {
+            "cur": 3,
+            "word": "lot",
+            "steps": 3,
+            "i": 1,
+            "pattern": "l_t",
+            "matches": "none",
+            "shown": ["hit", "hot", "dot", "lot", "dog", "", "cog"],
+            "state": [2, 2, 2, 1, 1, 0, 0],
+            "queue": ["dog:4"],
+            "kids0": [1],
+            "kids1": [2, 3],
+            "kids2": [4],
+            "kids3": [],
+            "kids4": [],
+            "kids5": [],
+            "kids6": [],
+            "adj0": [],
+            "adj1": [],
+            "adj2": [],
+            "adj3": [],
+            "adj4": [],
+            "adj5": [],
+            "adj6": [],
+            "result": "—",
+            "wseen": [0, 1, 1, 1, 0, 1],
+            "whit": [0, 0, 0, 0, 0, 0],
+            "line": 15,
+            "message": "Letter 2: l_t. None is a word."
+          },
+          {
+            "cur": 3,
+            "word": "lot",
+            "steps": 3,
+            "i": 2,
+            "pattern": "lo_",
+            "matches": "log",
+            "shown": ["hit", "hot", "dot", "lot", "dog", "", "cog"],
+            "state": [2, 2, 2, 1, 1, 0, 0],
+            "queue": ["dog:4"],
+            "kids0": [1],
+            "kids1": [2, 3],
+            "kids2": [4],
+            "kids3": [],
+            "kids4": [],
+            "kids5": [],
+            "kids6": [],
+            "adj0": [],
+            "adj1": [],
+            "adj2": [],
+            "adj3": [],
+            "adj4": [],
+            "adj5": [],
+            "adj6": [],
+            "result": "—",
+            "wseen": [0, 1, 1, 1, 0, 1],
+            "whit": [0, 0, 0, 0, 1, 0],
+            "line": 15,
+            "message": "Letter 3: lo_. New: log."
+          },
+          {
+            "cur": 3,
+            "word": "lot",
+            "steps": 3,
+            "i": 2,
+            "pattern": "lo_",
+            "matches": "log",
+            "shown": ["hit", "hot", "dot", "lot", "dog", "log", "cog"],
+            "state": [2, 2, 2, 1, 1, 1, 0],
+            "queue": ["dog:4", "log:4"],
+            "kids0": [1],
+            "kids1": [2, 3],
+            "kids2": [4],
+            "kids3": [5],
+            "kids4": [],
+            "kids5": [],
+            "kids6": [],
+            "adj0": [],
+            "adj1": [],
+            "adj2": [],
+            "adj3": [],
+            "adj4": [],
+            "adj5": [],
+            "adj6": [],
+            "result": "—",
+            "wseen": [0, 1, 1, 1, 1, 1],
+            "whit": [0, 0, 0, 0, 1, 0],
+            "line": 18,
+            "message": "\"log\" is a word and not seen: an edge lot – log of the graph, found by generating it. Mark it and queue it with chain length 4."
+          },
+          {
+            "cur": 4,
+            "word": "dog",
+            "steps": 4,
+            "i": -1,
+            "pattern": "—",
+            "matches": "—",
+            "shown": ["hit", "hot", "dot", "lot", "dog", "log", "cog"],
+            "state": [2, 2, 2, 2, 1, 1, 0],
+            "queue": ["log:4"],
+            "kids0": [1],
+            "kids1": [2, 3],
+            "kids2": [4],
+            "kids3": [5],
+            "kids4": [],
+            "kids5": [],
+            "kids6": [],
+            "adj0": [],
+            "adj1": [],
+            "adj2": [],
+            "adj3": [],
+            "adj4": [],
+            "adj5": [],
+            "adj6": [],
+            "result": "—",
+            "wseen": [0, 1, 1, 1, 1, 1],
+            "whit": [0, 0, 0, 0, 0, 0],
+            "line": 10,
+            "message": "Take \"dog\", a chain of 4 words from \"hit\"."
+          },
+          {
+            "cur": 4,
+            "word": "dog",
+            "steps": 4,
+            "i": 0,
+            "pattern": "_og",
+            "matches": "cog, log",
+            "shown": ["hit", "hot", "dot", "lot", "dog", "log", "cog"],
+            "state": [2, 2, 2, 2, 1, 1, 0],
+            "queue": ["log:4"],
+            "kids0": [1],
+            "kids1": [2, 3],
+            "kids2": [4],
+            "kids3": [5],
+            "kids4": [],
+            "kids5": [],
+            "kids6": [],
+            "adj0": [],
+            "adj1": [],
+            "adj2": [],
+            "adj3": [],
+            "adj4": [],
+            "adj5": [],
+            "adj6": [],
+            "result": "—",
+            "wseen": [0, 1, 1, 1, 1, 1],
+            "whit": [1, 0, 0, 0, 1, 0],
+            "line": 15,
+            "message": "Letter 1: _og. New: cog. Already seen: log."
+          },
+          {
+            "cur": 4,
+            "word": "dog",
+            "steps": 4,
+            "i": 0,
+            "pattern": "_og",
+            "matches": "cog, log",
+            "shown": ["hit", "hot", "dot", "lot", "dog", "log", "cog"],
+            "state": [2, 2, 2, 2, 1, 1, 1],
+            "queue": ["log:4", "cog:5"],
+            "kids0": [1],
+            "kids1": [2, 3],
+            "kids2": [4],
+            "kids3": [5],
+            "kids4": [6],
+            "kids5": [],
+            "kids6": [],
+            "adj0": [],
+            "adj1": [],
+            "adj2": [],
+            "adj3": [],
+            "adj4": [],
+            "adj5": [],
+            "adj6": [],
+            "result": "—",
+            "wseen": [1, 1, 1, 1, 1, 1],
+            "whit": [1, 0, 0, 0, 1, 0],
+            "line": 18,
+            "message": "\"cog\" is a word and not seen: an edge dog – cog of the graph, found by generating it. Mark it and queue it with chain length 5."
+          },
+          {
+            "cur": 4,
+            "word": "dog",
+            "steps": 4,
+            "i": 1,
+            "pattern": "d_g",
+            "matches": "none",
+            "shown": ["hit", "hot", "dot", "lot", "dog", "log", "cog"],
+            "state": [2, 2, 2, 2, 1, 1, 1],
+            "queue": ["log:4", "cog:5"],
+            "kids0": [1],
+            "kids1": [2, 3],
+            "kids2": [4],
+            "kids3": [5],
+            "kids4": [6],
+            "kids5": [],
+            "kids6": [],
+            "adj0": [],
+            "adj1": [],
+            "adj2": [],
+            "adj3": [],
+            "adj4": [],
+            "adj5": [],
+            "adj6": [],
+            "result": "—",
+            "wseen": [1, 1, 1, 1, 1, 1],
+            "whit": [0, 0, 0, 0, 0, 0],
+            "line": 15,
+            "message": "Letter 2: d_g. None is a word."
+          },
+          {
+            "cur": 4,
+            "word": "dog",
+            "steps": 4,
+            "i": 2,
+            "pattern": "do_",
+            "matches": "dot",
+            "shown": ["hit", "hot", "dot", "lot", "dog", "log", "cog"],
+            "state": [2, 2, 2, 2, 1, 1, 1],
+            "queue": ["log:4", "cog:5"],
+            "kids0": [1],
+            "kids1": [2, 3],
+            "kids2": [4],
+            "kids3": [5],
+            "kids4": [6],
+            "kids5": [],
+            "kids6": [],
+            "adj0": [],
+            "adj1": [],
+            "adj2": [],
+            "adj3": [],
+            "adj4": [],
+            "adj5": [],
+            "adj6": [],
+            "result": "—",
+            "wseen": [1, 1, 1, 1, 1, 1],
+            "whit": [0, 0, 1, 0, 0, 0],
+            "line": 15,
+            "message": "Letter 3: do_. Already seen: dot."
+          },
+          {
+            "cur": 5,
+            "word": "log",
+            "steps": 4,
+            "i": -1,
+            "pattern": "—",
+            "matches": "—",
+            "shown": ["hit", "hot", "dot", "lot", "dog", "log", "cog"],
+            "state": [2, 2, 2, 2, 2, 1, 1],
+            "queue": ["cog:5"],
+            "kids0": [1],
+            "kids1": [2, 3],
+            "kids2": [4],
+            "kids3": [5],
+            "kids4": [6],
+            "kids5": [],
+            "kids6": [],
+            "adj0": [],
+            "adj1": [],
+            "adj2": [],
+            "adj3": [],
+            "adj4": [],
+            "adj5": [],
+            "adj6": [],
+            "result": "—",
+            "wseen": [1, 1, 1, 1, 1, 1],
+            "whit": [0, 0, 0, 0, 0, 0],
+            "line": 10,
+            "message": "Take \"log\", a chain of 4 words from \"hit\"."
+          },
+          {
+            "cur": 5,
+            "word": "log",
+            "steps": 4,
+            "i": 0,
+            "pattern": "_og",
+            "matches": "cog, dog",
+            "shown": ["hit", "hot", "dot", "lot", "dog", "log", "cog"],
+            "state": [2, 2, 2, 2, 2, 1, 1],
+            "queue": ["cog:5"],
+            "kids0": [1],
+            "kids1": [2, 3],
+            "kids2": [4],
+            "kids3": [5],
+            "kids4": [6],
+            "kids5": [],
+            "kids6": [],
+            "adj0": [],
+            "adj1": [],
+            "adj2": [],
+            "adj3": [],
+            "adj4": [],
+            "adj5": [],
+            "adj6": [],
+            "result": "—",
+            "wseen": [1, 1, 1, 1, 1, 1],
+            "whit": [1, 1, 0, 0, 0, 0],
+            "line": 15,
+            "message": "Letter 1: _og. Already seen: cog, dog."
+          },
+          {
+            "cur": 5,
+            "word": "log",
+            "steps": 4,
+            "i": 1,
+            "pattern": "l_g",
+            "matches": "none",
+            "shown": ["hit", "hot", "dot", "lot", "dog", "log", "cog"],
+            "state": [2, 2, 2, 2, 2, 1, 1],
+            "queue": ["cog:5"],
+            "kids0": [1],
+            "kids1": [2, 3],
+            "kids2": [4],
+            "kids3": [5],
+            "kids4": [6],
+            "kids5": [],
+            "kids6": [],
+            "adj0": [],
+            "adj1": [],
+            "adj2": [],
+            "adj3": [],
+            "adj4": [],
+            "adj5": [],
+            "adj6": [],
+            "result": "—",
+            "wseen": [1, 1, 1, 1, 1, 1],
+            "whit": [0, 0, 0, 0, 0, 0],
+            "line": 15,
+            "message": "Letter 2: l_g. None is a word."
+          },
+          {
+            "cur": 5,
+            "word": "log",
+            "steps": 4,
+            "i": 2,
+            "pattern": "lo_",
+            "matches": "lot",
+            "shown": ["hit", "hot", "dot", "lot", "dog", "log", "cog"],
+            "state": [2, 2, 2, 2, 2, 1, 1],
+            "queue": ["cog:5"],
+            "kids0": [1],
+            "kids1": [2, 3],
+            "kids2": [4],
+            "kids3": [5],
+            "kids4": [6],
+            "kids5": [],
+            "kids6": [],
+            "adj0": [],
+            "adj1": [],
+            "adj2": [],
+            "adj3": [],
+            "adj4": [],
+            "adj5": [],
+            "adj6": [],
+            "result": "—",
+            "wseen": [1, 1, 1, 1, 1, 1],
+            "whit": [0, 0, 0, 0, 0, 1],
+            "line": 15,
+            "message": "Letter 3: lo_. Already seen: lot."
+          },
+          {
+            "cur": 6,
+            "word": "cog",
+            "steps": 5,
+            "i": -1,
+            "pattern": "—",
+            "matches": "—",
+            "shown": ["hit", "hot", "dot", "lot", "dog", "log", "cog"],
+            "state": [2, 2, 2, 2, 2, 2, 1],
+            "queue": [],
+            "kids0": [1],
+            "kids1": [2, 3],
+            "kids2": [4],
+            "kids3": [5],
+            "kids4": [6],
+            "kids5": [],
+            "kids6": [],
+            "adj0": [],
+            "adj1": [],
+            "adj2": [],
+            "adj3": [],
+            "adj4": [],
+            "adj5": [],
+            "adj6": [],
+            "result": "—",
+            "wseen": [1, 1, 1, 1, 1, 1],
+            "whit": [0, 0, 0, 0, 0, 0],
+            "line": 10,
+            "message": "Take \"cog\", a chain of 5 words from \"hit\"."
+          },
+          {
+            "cur": 6,
+            "word": "cog",
+            "steps": 5,
+            "i": -1,
+            "pattern": "—",
+            "matches": "—",
+            "shown": ["hit", "hot", "dot", "lot", "dog", "log", "cog"],
+            "state": [2, 2, 2, 2, 2, 2, 1],
+            "queue": [],
+            "kids0": [1],
+            "kids1": [2, 3],
+            "kids2": [4],
+            "kids3": [5],
+            "kids4": [6],
+            "kids5": [],
+            "kids6": [],
+            "adj0": [],
+            "adj1": [],
+            "adj2": [],
+            "adj3": [],
+            "adj4": [],
+            "adj5": [],
+            "adj6": [],
+            "result": "5",
+            "wseen": [1, 1, 1, 1, 1, 1],
+            "whit": [0, 0, 0, 0, 0, 0],
+            "line": 12,
+            "message": "\"cog\" is the target, and BFS takes words in order of distance: the shortest chain has 5 words."
+          },
+          {
+            "cur": 6,
+            "word": "cog",
+            "steps": 5,
+            "i": -1,
+            "pattern": "—",
+            "matches": "—",
+            "shown": ["hit", "hot", "dot", "lot", "dog", "log", "cog"],
+            "state": [2, 2, 2, 2, 2, 2, 1],
+            "queue": [],
+            "kids0": [1],
+            "kids1": [2, 3],
+            "kids2": [4],
+            "kids3": [5],
+            "kids4": [6],
+            "kids5": [],
+            "kids6": [],
+            "adj0": [1],
+            "adj1": [2, 3],
+            "adj2": [3, 4],
+            "adj3": [5],
+            "adj4": [5, 6],
+            "adj5": [6],
+            "adj6": [],
+            "result": "5",
+            "wseen": [1, 1, 1, 1, 1, 1],
+            "whit": [0, 0, 0, 0, 0, 0],
+            "line": 12,
+            "message": "Only now is the whole graph drawn (grey): 7 words and 9 edges. The code never built or stored it. It kept a queue and a set, and asked \"which words are one letter away?\" each time it needed neighbours: 26 tries for each of the 3 letters."
+          }
+        ],
+        "wlNodes": [
+          {"x": -5.8, "y": 2.6},
+          {"x": -3.8, "y": 2.6},
+          {"x": -1.8, "y": 3.6},
+          {"x": -1.8, "y": 1.6},
+          {"x": 0.2, "y": 3.6},
+          {"x": 0.2, "y": 1.6},
+          {"x": 2.2, "y": 2.6}
+        ]
+      },
+      "markdown": "# The graph is not given (state-space search)\n\n**Tier:** Core (expect these) · **Builds on:** BFS, Grid graphs\n\n**Signal:** \"the fewest moves to turn X into Y\", where a move is a small change: one letter, one dial click, one slide of a tile, one pour. No nodes or edges appear in the problem, and yet it is a shortest-path question.\n\nMost graph problems in interviews do not look like graphs. The skill is to **see the graph**, and it always takes the same four answers:\n\n| Question | Word Ladder | Open the Lock | Sliding Puzzle |\n| --- | --- | --- | --- |\n| What is a **state** (a node)? | a word | the four dials, e.g. `\"0201\"` | the board |\n| What is a **move** (an edge)? | change one letter | turn one dial one click | slide a tile into the gap |\n| **Start** and **goal**? | `begin`, `end` | `\"0000\"`, the target | the given board, the solved one |\n| What is **not allowed**? | words not in the list | the dead ends | nothing |\n\nOnce those are answered, the code is BFS with two changes. There is no adjacency list: a **neighbour function** generates the states one move away, and they are checked as they are made. And the visited mark is a **set of states**, because the nodes are strings or tuples, not numbers 0 to n − 1.\n\n**This run** is Word Ladder: from **hit** to **cog** through the words cog, dog, dot, hot, log, lot. Watch the picture: it starts with only the two given words, and each word **appears when the search discovers it**. The arrows show who found whom. For each word taken from the queue, the code blanks one letter at a time, tries all 26 letters in the gap, and asks the set whether the result is a word. The last frame draws, in grey, the whole graph the rule defines; the code never built it.\n\n**Why generate instead of build?** Comparing every pair of words to build the edges first costs O(N² · L). Generating 26 · L candidates per word costs O(N · 26 · L²), which wins when the list is long. For the lock or a puzzle there is no list at all: the states exist only as a rule, and there can be far too many to list (10,000 lock settings, 362,880 puzzle boards), so generating on demand is the only way.\n\n**Pitfalls:**\n- **Put everything that matters in the state.** If the same position can be worth more or less depending on what you carry (keys held, walls you may still break, fuel left), the state is the pair: `(position, keys)`. Marking only the position visited loses the better route.\n- **Make states hashable:** strings and tuples, not lists.\n- **Mark when queued**, as in every BFS.\n- **Count what is asked:** this problem counts words in the chain (start at 1); most count moves (start at 0).\n\n**Variations:**\n- **Blocked states** (Open the Lock): put the dead ends in `seen` before starting.\n- **Bidirectional BFS:** search from both ends and stop where they meet; with a large branching factor it explores far fewer states.\n- **Weighted moves:** the same idea with Dijkstra instead of BFS, or A* when the distance left can be estimated (the Sliding Puzzle).\n\n**Cost:** O(states × moves per state × cost of making a move). Here O(N · 26 · L²).\n\n**Practice:** Word Ladder, Open the Lock, Minimum Genetic Mutation, Sliding Puzzle, Shortest Path to Get All Keys, Water and Jug Problem.",
+      "prompt": "Explain how to recognise a graph that is not given: name the state, the move, the start and goal, and what is not allowed. Then explain how a neighbour function replaces the adjacency list and a set of states replaces the visited array. Ask the learner to predict which words each blanked pattern finds, and to model another problem (the lock, a puzzle, a grid with keys) by naming its states and moves.",
+      "elements": [
+        {
+          "id": "grid",
+          "type": "grid",
+          "plane": "xy",
+          "range": [
+            [-7, 10],
+            [-5, 5]
+          ],
+          "divisions": [17, 10],
+          "opacity": 0.09
+        }
+      ],
+      "steps": [
+        {
+          "id": "run",
+          "title": "Word Ladder: generate the neighbours",
+          "description": "BFS over words; each word appears when it is discovered.",
+          "descriptionExpr": "dataTable('trace', frame, 'message')",
+          "sliders": [
+            {"id": "frame", "label": "Execution state", "min": 0, "max": 37, "step": 1, "default": 0}
+          ],
+          "add": [
+            {
+              "id": "graph",
+              "type": "graph",
+              "label": "discovered so far",
+              "lengthExpr": "7",
+              "itemType": "string",
+              "valueExpr": "arrayAt(dataTable('trace', frame, 'shown'), idx)",
+              "positionExpr": ["dataTable('wlNodes', idx, 'x')", "dataTable('wlNodes', idx, 'y')", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 1.35,
+              "nodeHeight": 0.8,
+              "nodeCornerRadius": 0.3,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "idx == dataTable('trace', frame, 'cur') ? '#f1c65b' : (arrayAt(dataTable('trace', frame, 'state'), idx) == 1 ? '#e67db0' : (arrayAt(dataTable('trace', frame, 'state'), idx) == 2 ? '#77bfae' : (idx == 6 ? '#b69bea' : '#1f2937')))",
+              "connectTo": [
+                {"indexExpr": "dataTable('trace', frame, concat('adj', idx))", "pinned": true, "bendExpr": "0", "color": "#5a6b80"},
+                {"indexExpr": "dataTable('trace', frame, concat('kids', idx))", "pinned": true, "arrow": true, "bendExpr": "0", "color": "#77bfae", "highlightExpr": "true"}
+              ]
+            },
+            {
+              "id": "words",
+              "type": "array",
+              "label": "words",
+              "codeSymbol": "words",
+              "labelSide": "left",
+              "itemType": "text",
+              "origin": [-4.6, -0.6, 0],
+              "cellSize": 1.3,
+              "fontSize": 15,
+              "axisLabels": "plane",
+              "showIndices": false,
+              "values": ["cog", "dog", "dot", "hot", "log", "lot"],
+              "colorExpr": "arrayAt(dataTable('trace', frame, 'wseen'), idx) == 1 ? '#77bfae' : ''",
+              "highlightExpr": "arrayAt(dataTable('trace', frame, 'whit'), idx) == 1"
+            },
+            {
+              "id": "queue",
+              "type": "array",
+              "label": "queue",
+              "codeSymbol": "queue",
+              "labelSide": "left",
+              "itemType": "text",
+              "origin": [-4.6, -2.2, 0],
+              "cellSize": 1.6,
+              "fontSize": 15,
+              "axisLabels": "plane",
+              "showIndices": false,
+              "color": "#e67db0",
+              "lengthExpr": "arrayCount(dataTable('trace', frame, 'queue'))",
+              "valueExpr": "arrayAt(dataTable('trace', frame, 'queue'), idx)",
+              "highlightExpr": "idx == arrayCount(dataTable('trace', frame, 'queue')) - 1 and dataTable('trace', frame, 'line') == 18"
+            },
+            {
+              "id": "word",
+              "type": "expression_label",
+              "position": [7.6, -3.7, 0],
+              "textExpr": "concat('word = ', dataTable('trace', frame, 'word'))",
+              "connectTo": {"object": "graph", "indexExpr": "dataTable('trace', frame, 'cur')"},
+              "codeRef": {"file": "state-space", "line": 10}
+            },
+            {
+              "id": "steps",
+              "type": "expression_label",
+              "position": [7.6, -3.7, 0],
+              "textExpr": "dataTable('trace', frame, 'cur') < 0 ? 'steps: —' : concat('steps = ', dataTable('trace', frame, 'steps'))",
+              "codeRef": {"file": "state-space", "line": 10}
+            },
+            {
+              "id": "pattern",
+              "type": "expression_label",
+              "position": [7.6, -3.7, 0],
+              "textExpr": "concat('one letter changed: ', dataTable('trace', frame, 'pattern'))",
+              "codeRef": {"file": "state-space", "line": 15},
+              "highlightExpr": "dataTable('trace', frame, 'i') >= 0"
+            },
+            {
+              "id": "matches",
+              "type": "expression_label",
+              "position": [7.6, -3.7, 0],
+              "textExpr": "concat('in words: ', dataTable('trace', frame, 'matches'))",
+              "codeRef": {"file": "state-space", "line": 16},
+              "highlightExpr": "dataTable('trace', frame, 'i') >= 0"
+            },
+            {
+              "id": "result",
+              "type": "expression_label",
+              "position": [7.6, -3.7, 0],
+              "textExpr": "concat('result: ', dataTable('trace', frame, 'result'))",
+              "codeRef": {"file": "state-space", "line": 12}
+            }
+          ]
+        }
+      ],
+      "stepPlayback": {"slider": "frame", "intervalMs": 1200},
+      "codeRef": {"file": "state-space", "lineExpr": "dataTable('trace', frame, 'line')"}
     },
     {
       "id": "bipartite",

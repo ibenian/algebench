@@ -42,6 +42,11 @@ ALGORITHMS = [
      "Each cell is a node and each allowed move an edge, so BFS and DFS work unchanged; no adjacency list is needed, just the four direction offsets and a bounds check. Mark cells visited in place or in a set. Counting islands is counting connected components.",
      "O(rows × cols) time and space.",
      ["Number of Islands", "Max Area of Island", "Flood Fill", "Pacific Atlantic Water Flow", "Surrounded Regions"]),
+    ("state-space", "State-space search", "The graph is not given (state-space search)", 0, ["bfs", "grid-graphs"],
+     "the fewest moves to turn X into Y, where nothing in the problem looks like a graph.",
+     "Name the **state** (a word, a lock setting, a board), the **moves** between states, the start and the goal: that is a graph. Run BFS on it with a **neighbour function** that generates the states one move away instead of an adjacency list, and a **set** of seen states instead of a visited array. Put everything that matters into the state (position **and** keys held).",
+     "O(states × moves per state).",
+     ["Word Ladder", "Open the Lock", "Minimum Genetic Mutation", "Sliding Puzzle", "Shortest Path to Get All Keys"]),
     ("bipartite", "Bipartite check", "Two teams (bipartite check)", 1, ["bfs", "dfs"],
      "split into two groups with every edge between groups, two-colouring, \"possible bipartition\".",
      "Colour the start node, then colour each neighbour the opposite colour with BFS or DFS. A neighbour that already has the same colour is an odd cycle: not bipartite. Run it from every uncoloured node, since the graph may be disconnected.",
@@ -2013,6 +2018,215 @@ Gold is the call running now, pink cells wait on the call stack, and the edge fr
                'table': 'ff_islands', 'trace': isl_trace, 'elements': island_elements},
               {'id': 'multi-source', 'title': 'Many starts at once (rotting oranges)', 'description': 'Every source in the queue first; one ring per minute.',
                'table': 'ff_rot', 'trace': rtrace, 'elements': rot_elements}])
+
+
+# ── A graph that is not given: Word Ladder. The nodes are words, the edges a rule; BFS generates them as it goes ──
+WL_SOURCE = """from collections import deque
+
+def ladder_length(begin, end, words):
+    words = set(words)  # the nodes, with O(1) lookup
+    if end not in words:
+        return 0
+    queue = deque([(begin, 1)])
+    seen = {begin}
+    while queue:
+        word, steps = queue.popleft()
+        if word == end:
+            return steps
+        for i in range(len(word)):
+            for ch in 'abcdefghijklmnopqrstuvwxyz':
+                nxt = word[:i] + ch + word[i + 1:]  # one letter changed
+                if nxt in words and nxt not in seen:
+                    seen.add(nxt)
+                    queue.append((nxt, steps + 1))
+    return 0"""
+WL_BEGIN, WL_END = 'hit', 'cog'
+WL_WORDS = ['hot', 'dot', 'dog', 'lot', 'log', 'cog']
+# Every word the search can meet, laid out by its distance from the start; nothing is drawn until it is discovered.
+WL_NODES = ['hit', 'hot', 'dot', 'lot', 'dog', 'log', 'cog']
+WL_POS = [(-5.8, 2.6), (-3.8, 2.6), (-1.8, 3.6), (-1.8, 1.6), (0.2, 3.6), (0.2, 1.6), (2.2, 2.6)]
+
+
+def ladder_trace(begin, end, words):
+    """ladder_length(begin, end, words). Per frame: cur (the node of the word taken from the queue, −1 none), word and
+    steps; i (the letter position being changed, −1 none) and pattern (the word with that letter blanked); matches
+    (what the 26 candidates at that position hit in the word list); shown (per node, its word once it is known, else
+    ''); state (per node: 0 unknown, 1 queued, 2 processed); queue as "word:steps" texts; kids0 … (who discovered
+    whom); adj0 … (every edge of the graph, empty until the last frame reveals them); result."""
+    L = lambda t, after=None: line_of(WL_SOURCE, t, after)
+    n = len(WL_NODES)
+    node = WL_NODES.index
+    wordset = set(words)
+    assert all(w in WL_NODES for w in wordset)
+    one_apart = lambda a, b: sum(x != y for x, y in zip(a, b)) == 1
+    shown0 = [w if w in (begin, end) else '' for w in WL_NODES]
+    st = {'cur': -1, 'word': '—', 'steps': 0, 'i': -1, 'pattern': '—', 'matches': '—', 'shown': shown0, 'state': [0] * n,
+          'queue': [], **{f'kids{k}': [] for k in range(n)}, **{f'adj{k}': [] for k in range(n)}, 'result': '—',
+          'wseen': [0] * len(words), 'whit': [0] * len(words)}   # per word of the sorted list: discovered; hit by the pattern in hand
+    trace, emit0 = recorder(st)
+    listed = sorted(wordset)
+    def emit(line, message):
+        hits = st['matches'].split(', ') if st['i'] >= 0 else []
+        st['wseen'] = [1 if w in st['shown'] and (w != end or st['state'][node(end)] > 0) else 0 for w in listed]
+        st['whit'] = [1 if w in hits else 0 for w in listed]
+        emit0(line, message)
+    put = lambda col, k, v: st.update({col: [v if j == k else x for j, x in enumerate(st[col])]})
+    emit(L('def ladder_length('), f'Change "{begin}" into "{end}" one letter at a time, where every word on the way must be in the list. How many words long is the shortest chain? '
+         'No graph is given: only two words, a list, and a rule.')
+    emit(L('words = set(words)'), f'The list becomes a set: {", ".join(sorted(wordset))}. These are the nodes. Two words are joined when they differ in exactly one letter, but nobody has listed those edges.')
+    emit(L('if end not in words'), f'"{end}" is in the list, so it can be reached at all.')
+    q = [(begin, 1)]
+    st['queue'] = [f'{begin}:1']; put('state', node(begin), 1)
+    emit(L('queue = deque([(begin, 1)])'), f'Plain BFS from here on. The queue holds (word, chain length so far); "{begin}" alone is a chain of 1.')
+    emit(L('seen = {begin}'), 'seen is the visited mark: a set of words, since the nodes are not numbered.')
+    seen = {begin}
+    while q:
+        word, steps = q.pop(0); st['queue'] = st['queue'][1:]
+        st.update(cur=node(word), word=word, steps=steps, i=-1, pattern='—', matches='—')
+        emit(L('word, steps = queue.popleft()'), f'Take "{word}", a chain of {steps} word{"" if steps == 1 else "s"} from "{begin}".')
+        if word == end:
+            st['result'] = str(steps)
+            emit(L('return steps'), f'"{word}" is the target, and BFS takes words in order of distance: the shortest chain has {steps} words.')
+            break
+        for i in range(len(word)):
+            pattern = word[:i] + '_' + word[i + 1:]
+            hits = sorted(w for w in wordset if w != word and w[:i] == word[:i] and w[i + 1:] == word[i + 1:])
+            new = [w for w in hits if w not in seen]
+            old = [w for w in hits if w in seen]
+            st.update(i=i, pattern=pattern, matches=', '.join(hits) or 'none')
+            emit(L('nxt = word[:i] + ch'), f'Letter {i + 1}: {pattern}. ' + ('Try all 26 letters in the gap and look each result up in the set. ' if word == begin and i == 0 else '')
+                 + ('None is a word.' if not hits else
+                    (f'New: {", ".join(new)}. ' if new else '') + (f'Already seen: {", ".join(old)}.' if old else '')).strip())
+            for w in new:
+                seen.add(w); q.append((w, steps + 1))
+                put('shown', node(w), w); put('state', node(w), 1)
+                st[f'kids{node(word)}'] = st[f'kids{node(word)}'] + [node(w)]
+                st['queue'] = st['queue'] + [f'{w}:{steps + 1}']
+                emit(L('queue.append((nxt, steps + 1))'), f'"{w}" is a word and not seen: an edge {word} – {w} of the graph, found by generating it. Mark it and queue it with chain length {steps + 1}.')
+        put('state', node(word), 2)
+    for k, a in enumerate(WL_NODES):
+        st[f'adj{k}'] = [j for j, b in enumerate(WL_NODES) if j > k and one_apart(a, b)]
+    edges = sum(len(st[f'adj{k}']) for k in range(n))
+    st.update(i=-1, pattern='—', matches='—')
+    emit(L('return steps'), f'Only now is the whole graph drawn (grey): {n} words and {edges} edges. The code never built or stored it. It kept a queue and a set, '
+         f'and asked "which words are one letter away?" each time it needed neighbours: 26 tries for each of the {len(begin)} letters.')
+    return trace
+
+
+def ladder_annotations():
+    S = WL_SOURCE
+    return [
+        doc('deque', 'A double-ended queue: adding and removing at either end are $O(1)$.'),
+        kg(doc('ladder_length', 'Word Ladder: the number of words in the shortest chain from `begin` to `end`, changing one letter at a time through words of the list; `0` when there is none. BFS over a graph that is never built.'),
+           'dsa.implicit-graph', 'dsa.bfs', 'dsa.shortest-path'),
+        doc('begin', 'The word to start from. It need not be in the list.'),
+        doc('end', 'The word to reach. It must be in the list.'),
+        doc('words', 'The allowed words: the nodes of the graph. As a set, "is this a word?" is $O(1)$.'),
+        doc('queue', 'Words discovered but not yet expanded, each with the length of the chain that reached it.'),
+        doc('seen', 'Every word discovered so far: the visited mark. A set, because the nodes are strings, not numbers `0` to `n - 1`.'),
+        doc('word', 'The word being expanded: the nearest one still waiting.'),
+        doc('steps', 'How many words the chain from `begin` to `word` holds, both included.'),
+        doc('i', 'The position of the letter being changed.'),
+        doc('ch', 'The letter tried at position `i`.'),
+        doc('nxt', 'A candidate neighbour: `word` with one letter replaced. Most candidates are not words.'),
+        kg(doc_expr(S, 'words = set(words)', 'set(words)', 'With a list, each lookup would scan every word. This one line is the difference between passing and timing out.'),
+           'dsa.implicit-graph', 'dsa.visited-set'),
+        doc_expr(S, 'queue = deque([(begin, 1)])', '(begin, 1)', 'The distance travels in the queue with the node. A `dist` dictionary keyed by word works as well.'),
+        doc_expr(S, 'if word == end', 'word == end', 'Tested when the word is taken from the queue, so the count is the shortest: every shorter chain was taken before.'),
+        kg(doc_expr(S, 'nxt = word[:i] + ch', "word[:i] + ch + word[i + 1:]", 'The neighbour function. This expression **is** the edge list: instead of storing which words touch, it generates every string one letter away and lets the set say which ones are nodes.'),
+           'dsa.implicit-graph', 'dsa.bfs'),
+        doc_expr(S, 'if nxt in words and nxt not in seen', 'nxt in words and nxt not in seen', 'A real node, and a new one. `word` itself comes up here too (when `ch` is its own letter) and is skipped as seen.'),
+        doc_expr(S, 'seen.add(nxt)', 'seen.add(nxt)', 'Marked when queued, as in every BFS, so no word is queued twice.'),
+        doc_block(S, 'for i in range(len(word))', 'queue.append((nxt, steps + 1))', 'For a word of length $L$: $26L$ candidates, each built in $O(L)$. Over $N$ words that is $O(N \\cdot 26 \\cdot L^2)$. Comparing every pair of words instead would be $O(N^2 L)$: worse when the list is long.'),
+    ]
+
+
+def ladder_sections():
+    S = lambda *a, **k: section(WL_SOURCE, *a, **k)
+    return [
+        S('s-setup', 'The nodes as a set; the start in the queue', 'def ladder_length(', 'seen = {begin}',
+          hint='Turn the list into a set, give up if the target is not a word, then queue the start with a chain length of 1 and mark it seen.'),
+        S('s-take', 'Take the nearest word; stop at the target', 'while queue', 'return steps',
+          hint='Take from the front. If it is the target, its chain length is the answer.'),
+        S('s-moves', 'Generate the neighbours: one letter changed', 'for i in range(len(word))', 'queue.append((nxt, steps + 1))',
+          hint='For each position and each letter, build the changed word; if it is in the set and not seen, mark it and queue it one step further.',
+          prompt='Explain how this loop stands in for an adjacency list: what the nodes and edges are, why the neighbours are generated rather than stored, and what one expansion costs.'),
+        S('s-fail', 'The queue ran out: no chain', 'return 0', None, 'queue.append((nxt, steps + 1))',
+          hint='If every reachable word was expanded without meeting the target, there is no chain.'),
+    ]
+
+
+def state_space_scene(header):
+    trace = ladder_trace(WL_BEGIN, WL_END, WL_WORDS)
+    L = lambda t, after=None: line_of(WL_SOURCE, t, after)
+    n = len(WL_NODES)
+    state = lambda k: f"arrayAt({tr('state')}, idx) == {k}"
+    shown = f"arrayAt({tr('shown')}, idx)"
+    is_end = f"idx == {WL_NODES.index(WL_END)}"
+    elements = [
+        # The graph as the search knows it: a word appears when it is discovered; the edges drawn are who found whom.
+        # The last frame adds every edge the rule defines, in grey.
+        {'id': 'graph', 'type': 'graph', 'label': 'discovered so far', 'lengthExpr': str(n), 'itemType': 'string', 'valueExpr': shown,
+         'positionExpr': ["dataTable('wlNodes', idx, 'x')", "dataTable('wlNodes', idx, 'y')", '0'],
+         'nodeShape': 'rect', 'nodeWidth': 1.35, 'nodeHeight': 0.8, 'nodeCornerRadius': 0.3, 'valueLabel': 'inside', 'showIndices': False,
+         'axisLabels': 'plane',
+         'colorExpr': f"idx == {tr('cur')} ? '{GOLD}' : ({state(1)} ? '#e67db0' : ({state(2)} ? '#77bfae' : ({is_end} ? '#b69bea' : '#1f2937')))",
+         'connectTo': [
+             {'indexExpr': "dataTable('trace', frame, concat('adj', idx))", 'pinned': True, 'bendExpr': '0', 'color': '#5a6b80'},
+             {'indexExpr': "dataTable('trace', frame, concat('kids', idx))", 'pinned': True, 'arrow': True, 'bendExpr': '0',
+              'color': '#77bfae', 'highlightExpr': 'true'}]},
+        # What the problem actually hands over: a list of words. No edges.
+        {'id': 'words', 'type': 'array', 'label': 'words', 'codeSymbol': 'words', 'labelSide': 'left', 'itemType': 'text', 'origin': [-4.6, -0.6, 0],
+         'cellSize': 1.3, 'fontSize': 15, 'axisLabels': 'plane', 'showIndices': False, 'values': sorted(WL_WORDS),
+         'colorExpr': f"arrayAt({tr('wseen')}, idx) == 1 ? '#77bfae' : ''",
+         'highlightExpr': f"arrayAt({tr('whit')}, idx) == 1"},
+        {'id': 'queue', 'type': 'array', 'label': 'queue', 'codeSymbol': 'queue', 'labelSide': 'left', 'itemType': 'text', 'origin': [-4.6, -2.2, 0],
+         'cellSize': 1.6, 'fontSize': 15, 'axisLabels': 'plane', 'showIndices': False, 'color': '#e67db0',
+         'lengthExpr': f"arrayCount({tr('queue')})", 'valueExpr': f"arrayAt({tr('queue')}, idx)",
+         'highlightExpr': f"idx == arrayCount({tr('queue')}) - 1 and {tr('line')} == {L('queue.append((nxt, steps + 1))')}"},
+        label('word', f"concat('word = ', {tr('word')})", ['graph', tr('cur')], L('word, steps = queue.popleft()'), 'state-space'),
+        label('steps', f"{tr('cur')} < 0 ? 'steps: —' : concat('steps = ', {tr('steps')})", None, L('word, steps = queue.popleft()'), 'state-space'),
+        {**label('pattern', f"concat('one letter changed: ', {tr('pattern')})", None, L('nxt = word[:i] + ch'), 'state-space'),
+         'highlightExpr': f"{tr('i')} >= 0"},
+        {**label('matches', f"concat('in words: ', {tr('matches')})", None, L('if nxt in words and nxt not in seen'), 'state-space'),
+         'highlightExpr': f"{tr('i')} >= 0"},
+        label('result', f"concat('result: ', {tr('result')})", None, L('return steps'), 'state-space'),
+    ]
+    return run_scene('state-space', 'The graph is not given (state-space search)', header, f"""**Signal:** "the fewest moves to turn X into Y", where a move is a small change: one letter, one dial click, one slide of a tile, one pour. No nodes or edges appear in the problem, and yet it is a shortest-path question.
+
+Most graph problems in interviews do not look like graphs. The skill is to **see the graph**, and it always takes the same four answers:
+
+| Question | Word Ladder | Open the Lock | Sliding Puzzle |
+| --- | --- | --- | --- |
+| What is a **state** (a node)? | a word | the four dials, e.g. `"0201"` | the board |
+| What is a **move** (an edge)? | change one letter | turn one dial one click | slide a tile into the gap |
+| **Start** and **goal**? | `begin`, `end` | `"0000"`, the target | the given board, the solved one |
+| What is **not allowed**? | words not in the list | the dead ends | nothing |
+
+Once those are answered, the code is BFS with two changes. There is no adjacency list: a **neighbour function** generates the states one move away, and they are checked as they are made. And the visited mark is a **set of states**, because the nodes are strings or tuples, not numbers 0 to n − 1.
+
+**This run** is Word Ladder: from **{WL_BEGIN}** to **{WL_END}** through the words {", ".join(sorted(WL_WORDS))}. Watch the picture: it starts with only the two given words, and each word **appears when the search discovers it**. The arrows show who found whom. For each word taken from the queue, the code blanks one letter at a time, tries all 26 letters in the gap, and asks the set whether the result is a word. The last frame draws, in grey, the whole graph the rule defines; the code never built it.
+
+**Why generate instead of build?** Comparing every pair of words to build the edges first costs O(N² · L). Generating 26 · L candidates per word costs O(N · 26 · L²), which wins when the list is long. For the lock or a puzzle there is no list at all: the states exist only as a rule, and there can be far too many to list (10,000 lock settings, 362,880 puzzle boards), so generating on demand is the only way.
+
+**Pitfalls:**
+- **Put everything that matters in the state.** If the same position can be worth more or less depending on what you carry (keys held, walls you may still break, fuel left), the state is the pair: `(position, keys)`. Marking only the position visited loses the better route.
+- **Make states hashable:** strings and tuples, not lists.
+- **Mark when queued**, as in every BFS.
+- **Count what is asked:** this problem counts words in the chain (start at 1); most count moves (start at 0).
+
+**Variations:**
+- **Blocked states** (Open the Lock): put the dead ends in `seen` before starting.
+- **Bidirectional BFS:** search from both ends and stop where they meet; with a large branching factor it explores far fewer states.
+- **Weighted moves:** the same idea with Dijkstra instead of BFS, or A* when the distance left can be estimated (the Sliding Puzzle).
+
+**Cost:** O(states × moves per state × cost of making a move). Here O(N · 26 · L²).
+
+**Practice:** Word Ladder, Open the Lock, Minimum Genetic Mutation, Sliding Puzzle, Shortest Path to Get All Keys, Water and Jug Problem.""",
+        'Explain how to recognise a graph that is not given: name the state, the move, the start and goal, and what is not allowed. Then explain how a neighbour function replaces the adjacency list and a set of states replaces the visited array. Ask the learner to predict which words each blanked pattern finds, and to model another problem (the lock, a puzzle, a grid with keys) by naming its states and moves.',
+        'word_ladder.py', WL_SOURCE, trace, elements, sections=ladder_sections(), annotations=ladder_annotations(),
+        data={'wlNodes': [{'x': x, 'y': y} for x, y in WL_POS]},
+        first={'title': 'Word Ladder: generate the neighbours', 'description': 'BFS over words; each word appears when it is discovered.'})
 
 
 # ── 6. Is there a cycle? DFS with three states on a directed graph, then DFS that skips its parent on an undirected one ──
@@ -5747,6 +5961,7 @@ EXTRA_PROOFS = {'dijkstra': dijkstra_proof, 'mst': mst_proof, 'topological-sort'
 # ── One scene per algorithm: a built one where there is a builder, else a placeholder ──
 codeFiles = []
 BUILT = {'representations': representations_scene, 'dfs': dfs_scene, 'bfs': bfs_scene, 'degrees': degrees_scene, 'grid-graphs': grid_scene,
+         'state-space': state_space_scene,
          'cycle-detection': cycle_scene, 'bipartite': bipartite_scene, 'topological-sort': topo_scene,
          'union-find': uf_scene, 'mst': mst_scene,
          'dijkstra': dijkstra_scene, 'zero-one-bfs': zero_one_scene, 'a-star': a_star_scene,
@@ -5862,6 +6077,7 @@ GLOSSARY = {
     'connected component': _g('A largest group of nodes all reachable from each other in an undirected graph. One traversal from an unvisited node marks a whole component.', ['connected components', 'component', 'components']),
     'flood fill': _g('Marking every cell reachable from a start cell through matching neighbours, by DFS or BFS on the grid: counting islands is a flood fill from each unvisited land cell.'),
     'backtracking': _g('A depth-first search that undoes each choice on the way back, so the same node or value can be used again on another branch. It lists every arrangement (all paths, all subsets) rather than visiting each node once.', ['backtrack', 'backtracks']),
+    'implicit graph': _g('A graph that is never stored: its nodes are states (a word, a board, a lock setting) and its edges are given by a rule that generates the states one move away. Also called a state space.', ['state space', 'state-space', 'implicit graphs']),
     'multi-source BFS': _g('BFS started from many nodes at once, all in the queue at distance 0. It gives each node its distance to the nearest source in one pass.', ['multi-source']),
     'cycle': _g('A path that returns to where it started. In a directed graph, DFS finds one as an edge to a node still on the current path (a back edge).', ['cycles']),
     'back edge': _g('In a DFS, an edge to an ancestor still on the current path (a "gray" node). In a directed graph it is exactly a cycle.', ['back edges']),
@@ -5952,6 +6168,7 @@ CONCEPTS = [
     _c('dsa.recursion', 'Recursion', 'technique', definition='A function calling itself on a smaller problem; recursive DFS uses the call stack as its stack.'),
     _c('dsa.deque', 'Deque', 'data-structure', 'deque'),
     _c('dsa.multi-source-bfs', 'Multi-Source BFS', 'technique', 'multi-source BFS', refs=[_at('grid-graphs', 'multi-source', 'Rotting oranges')]),
+    _c('dsa.implicit-graph', 'Implicit Graph (State Space)', 'concept', 'implicit graph', refs=[_at('state-space', None, 'The graph is not given')]),
     _c('dsa.backtracking', 'Backtracking', 'technique', 'backtracking', refs=[_at('dfs', 'all-paths', 'Every path')]),
     _c('dsa.grid-traversal', 'Grid Traversal', 'technique',
        definition='Treating a matrix as a graph whose nodes are cells and whose edges join neighbours, then flooding it with DFS or BFS.',
@@ -6060,6 +6277,7 @@ RELATIONS = [
     _r('dsa.bfs', 'uses', 'dsa.deque', 'The frontier is a queue.'),
     _r('dsa.bfs', 'solves', 'dsa.shortest-path', 'On unweighted graphs: the level is the distance.'),
     _r('dsa.multi-source-bfs', 'specializes', 'dsa.bfs'),
+    _r('dsa.bfs', 'solves', 'dsa.implicit-graph', 'Fewest moves between two states, with neighbours generated on demand.'),
     _r('dsa.backtracking', 'uses', 'dsa.dfs', 'A DFS whose visited mark is undone when the call returns.'),
     _r('dsa.grid-traversal', 'uses', 'dsa.dfs'),
     _r('dsa.grid-traversal', 'uses', 'dsa.bfs'),
