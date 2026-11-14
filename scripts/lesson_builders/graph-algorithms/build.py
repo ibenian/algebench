@@ -740,7 +740,29 @@ def bfs(n, adj, start):
             if dist[v] == -1:
                 dist[v] = dist[u] + 1
                 queue.append(v)
-    return dist"""
+    return dist
+
+def shortest_path(n, adj, start, target):
+    parent = [-1] * n
+    seen = [False] * n
+    seen[start] = True
+    queue = deque([start])
+    while queue:
+        u = queue.popleft()
+        if u == target:
+            break  # taken from the queue: nothing nearer is left
+        for v in adj[u]:
+            if not seen[v]:
+                seen[v] = True
+                parent[v] = u  # v was first reached from u
+                queue.append(v)
+    if not seen[target]:
+        return []  # no path
+    path = [target]
+    while path[-1] != start:
+        path.append(parent[path[-1]])
+    return path[::-1]"""
+BFS_TARGET = 5   # shortest_path's target: taken from the queue while node 4 still waits
 
 
 def bfs_trace(n, edges, start=0):
@@ -792,6 +814,58 @@ def bfs_trace(n, edges, start=0):
     return trace, adj
 
 
+def bfs_path_trace(n, edges, start, target):
+    """shortest_path from start to target. Per frame: u, v, vi, adjU, vTip, queue, state and kids0 … as in bfs_trace;
+    parent (−1 none); path (the nodes collected walking back, then reversed); walk (the node the walk back is at,
+    −1 none); found (1 once the target is taken)."""
+    adj = adjacency(n, edges)
+    L = lambda t: line_of(BFS_SOURCE, t, 'def shortest_path')
+    st = {'u': -1, 'v': -1, 'vi': -1, 'parent': [-1] * n, 'queue': [], 'state': [0] * n, 'path': [], 'walk': -1, 'found': 0,
+          **{f'kids{i}': [] for i in range(n)}, 'adjU': [], 'vTip': ''}
+    trace, emit0 = recorder(st)
+    def emit(line, message):
+        st['vTip'] = loop_tip(adj[st['u']], st['vi']) if st['u'] >= 0 else ''
+        emit0(line, message)
+    emit(L('parent = [-1] * n'), f'The plain BFS returns how far each node is, not how to get there. To rebuild a path, remember for each node where it was first reached from: parent, -1 for "none yet".')
+    st['state'] = [1 if i == start else x for i, x in enumerate(st['state'])]
+    emit(L('seen[start] = True'), f'With no dist array, a separate mark says which nodes were reached. The start, {start}, is.')
+    st['queue'] = [start]
+    emit(L('queue = deque'), f'The queue starts with {start}. The target is {target}.')
+    while st['queue']:
+        u = st['queue'][0]; st['queue'] = st['queue'][1:]
+        st.update(u=u, v=-1, vi=-1, adjU=adj[u])
+        emit(L('u = queue.popleft()'), f'Take {u} from the front.' + ('' if u == target else f' Not the target, {target}.'))
+        if u == target:
+            st['found'] = 1
+            emit(L('if u == target'), f'{u} is the target. It left the queue, so every nearer node left before it: its path is a shortest one. Stop here: '
+                 + (f'{" and ".join(map(str, st["queue"]))} still wait{"s" if len(st["queue"]) == 1 else ""} in the queue and never need{"s" if len(st["queue"]) == 1 else ""} processing.' if st['queue'] else 'the queue is empty anyway.'))
+            break
+        for vi, v in enumerate(adj[u]):
+            st.update(v=v, vi=vi)
+            if st['state'][v]:
+                emit(L('if not seen[v]'), f'{v} was already reached' + (f' (from {st["parent"][v]})' if st['parent'][v] >= 0 else '') + ': its parent stays as it is. The first way in is the shortest.')
+                continue
+            st['state'] = [1 if i == v else x for i, x in enumerate(st['state'])]
+            st['parent'] = [u if i == v else x for i, x in enumerate(st['parent'])]
+            st[f'kids{u}'] = st[f'kids{u}'] + [v]
+            st['queue'] = st['queue'] + [v]
+            emit(L('parent[v] = u'), f'{v} is new: parent[{v}] = {u}, and {v} joins the queue. The arrow {u} → {v} is one edge of the BFS tree.')
+        st['state'] = [2 if i == u else x for i, x in enumerate(st['state'])]
+    st.update(v=-1, vi=-1, adjU=[])
+    emit(L('if not seen[target]'), f'{target} was reached, so a path exists. Had the queue emptied first, there would be none: return [].')
+    st.update(path=[target], walk=target)
+    emit(L('path = [target]'), f'Rebuild the path backwards: start at the target, {target}.')
+    while st['path'][-1] != start:
+        nxt = st['parent'][st['path'][-1]]
+        st.update(path=st['path'] + [nxt], walk=nxt)
+        emit(L('path.append(parent[path[-1]])'), f'parent[{st["path"][-2]}] = {nxt}: step back to {nxt}.' + (' That is the start: the walk back is done.' if nxt == start else ''))
+    back = st['path']
+    st.update(path=back[::-1], walk=-1, u=-1)
+    emit(L('return path[::-1]'), f'The walk collected {back}, target first. Reversed: {st["path"]}, a shortest path with {len(back) - 1} edges. '
+         f'Parents only point one way, back toward the start, which is why the path is read backwards.')
+    return trace
+
+
 def bfs_annotations():
     """The Code panel's hover docs for the breadth-first search scene."""
     S = BFS_SOURCE
@@ -826,13 +900,24 @@ def bfs_annotations():
                  'joins. Marking it on leaving would let other nodes queue it again.'),
         doc_block(S, 'while queue', 'queue.append(v)', 'Each node joins the queue at most once and each adjacency list '
                   'is read once, which gives $O(V + E)$ despite the nested loops.'),
+        doc('shortest_path', 'Returns the nodes of a shortest path from `start` to `target`, both included, or `[]` when there is none. $O(V + E)$.'),
+        doc('target', 'The node to reach.'),
+        doc('parent', '`parent[v]` is the node `v` was first reached from, `-1` for none. Following parents from any reached node leads back to `start` along a shortest path.'),
+        doc('seen', 'Whether each node has been reached: the visited mark, which `dist` doubled as in `bfs`.'),
+        doc('path', 'The path being rebuilt, from the target backwards.'),
+        doc_expr(S, 'if u == target', 'u == target', 'Tested when a node is **taken** from the queue. Testing it when the node is discovered also works and stops a little sooner; either way the path found is a shortest one.'),
+        doc_expr(S, 'parent[v] = u', 'parent[v] = u', 'Set once, when `v` is first reached, together with its mark. A later way into `v` never overwrites it.'),
+        doc_expr(S, 'path.append(parent[path[-1]])', 'parent[path[-1]]', 'The node before the last one collected: one step back toward the start.'),
+        doc_expr(S, 'return path[::-1]', 'path[::-1]', 'The path was collected target first, so reverse it.'),
     ]
 
 
 def bfs_scene(header):
     n, edges = DFS_N, DFS_EDGES
     trace, adj = bfs_trace(n, edges)
+    ptrace = bfs_path_trace(n, edges, 0, BFS_TARGET)
     L = lambda t: line_of(BFS_SOURCE, t)
+    LP = lambda t: line_of(BFS_SOURCE, t, 'def shortest_path')
     state = lambda i, k: f"arrayAt({tr('state')}, {i}) == {k}"
     current = f"(idx == {tr('u')} and to == {tr('v')}) or (idx == {tr('v')} and to == {tr('u')})"
     reached = f"arrayAt({tr('dist')}, idx) >= 0"
@@ -874,6 +959,28 @@ def bfs_scene(header):
                  ['dist', f"{tr('check')} >= 0 ? {tr('v')} : -1"], L('if dist[v] == -1'), 'bfs'),
          'highlightExpr': f"{tr('line')} == {L('if dist[v] == -1')}"},
     ]
+    # The path step: the same graph and queue; parent replaces dist, and the path found is drawn in gold.
+    pt = lambda col: f"dataTable('bfs_path', frame, '{col}')"
+    on_path = f"keyIndex({pt('path')}, idx) >= 0"
+    base = {e['id']: e for e in retabled(elements, {'trace': 'bfs_path'})}
+    path_elements = [
+        {**base['graph'], 'colorExpr': f"idx == {pt('walk')} ? '{GOLD}' : ({on_path} ? '#f0b35c' : ({base['graph']['colorExpr']}))"},
+        base['adj-u'],
+        {**base['queue'], 'highlightExpr': f"idx == arrayCount({pt('queue')}) - 1 and {pt('line')} == {LP('parent[v] = u')}"},
+        {'id': 'parent', 'type': 'array', 'label': 'parent', 'codeSymbol': 'parent', 'labelSide': 'left', 'origin': [-4.4, -2.2, 0], 'cellSize': 1.15,
+         'fontSize': 15, 'indexFontSize': 10, 'axisLabels': 'plane', 'lengthExpr': str(n),
+         'valueExpr': f"arrayAt({pt('parent')}, idx)", 'colorExpr': f"arrayAt({pt('parent')}, idx) >= 0 ? '#77bfae' : ''",
+         'highlightExpr': f"(idx == {pt('v')} and {pt('line')} == {LP('parent[v] = u')}) or (arrayCount({pt('path')}) > 1 and {pt('walk')} >= 0 and idx == arrayAt({pt('path')}, arrayCount({pt('path')}) - 2))"},
+        {'id': 'path', 'type': 'array', 'label': 'path', 'codeSymbol': 'path', 'labelSide': 'left', 'origin': [-4.4, -3.6, 0], 'cellSize': 1.15,
+         'fontSize': 15, 'indexFontSize': 10, 'axisLabels': 'plane', 'color': '#f0b35c',
+         'lengthExpr': f"arrayCount({pt('path')})", 'valueExpr': f"arrayAt({pt('path')}, idx)",
+         'highlightExpr': f"{pt('walk')} >= 0 and idx == arrayCount({pt('path')}) - 1"},
+        label('u', f"{pt('u')} < 0 ? 'u: —' : concat('u = ', {pt('u')})", ['graph', pt('u')], LP('u = queue.popleft()'), 'bfs'),
+        {**label('v', f"{pt('v')} < 0 ? 'v: —' : concat('v = ', {pt('v')})", ['graph', pt('v')], LP('for v in adj[u]'), 'bfs'),
+         'tooltipExpr': pt('vTip')},
+        {**label('target', f"{pt('found')} == 1 ? 'target = {BFS_TARGET}: reached' : 'target = {BFS_TARGET}'", ['graph', str(BFS_TARGET)], LP('if u == target'), 'bfs'),
+         'highlightExpr': f"{pt('line')} == {LP('if u == target')}"},
+    ]
     return run_scene('bfs', 'Level by level (breadth-first search)', header, """**Signal:** shortest path in steps on an unweighted graph, "minimum moves", nearest X, or anything level by level.
 
 BFS explores in rings: first every node one step from the start, then every node two steps away, and so on. A **queue** makes that happen: nodes leave from the front in the order they joined at the back, so nearer nodes are always processed first.
@@ -885,16 +992,19 @@ This is the DFS scene's graph, from the same start. DFS went 0, 1, 3, 2, 5, 4, d
 **Variants interviews ask for:**
 
 - **One target:** return `dist[u]` as soon as the target is taken from the queue (Word Ladder, Shortest Path in Binary Matrix).
-- **The path itself:** record `parent[v] = u` when v is queued, then follow parents back from the target.
+- **The path itself** (second step, `shortest_path`): record `parent[v] = u` when v is queued, then follow parents back from the target and reverse. It also stops as soon as the target is taken from the queue.
 - **Level by level:** `for _ in range(len(queue))` processes exactly one level per pass, for "minimum number of moves" counted in rounds (the Count degrees scene peels leaves this way).
 - **Multi-source BFS** starts with several nodes in the queue at distance 0, for "distance to the nearest gate" or "rotting oranges".
 
 **Cost:** O(V + E) time, O(V) space for the queue and `dist`.
 
 **Practice:** Word Ladder, Rotting Oranges, Shortest Path in Binary Matrix, Open the Lock.""",
-        'Explain why a queue gives shortest paths in steps, and why a node is marked when queued. Ask the learner to predict the queue after each node is processed, and each new dist value.',
+        'Explain why a queue gives shortest paths in steps, and why a node is marked when queued. Ask the learner to predict the queue after each node is processed, and each new dist value. In the path step, explain how a parent per node is enough to rebuild a shortest path, why it is read backwards, and why the search can stop when the target is taken.',
         'bfs.py', BFS_SOURCE, trace, elements, annotations=bfs_annotations(),
-        data={'nodes': [{'x': x, 'y': y, 'adj': a} for (x, y), a in zip(DFS_POS, adj)]})
+        data={'nodes': [{'x': x, 'y': y, 'adj': a} for (x, y), a in zip(DFS_POS, adj)]},
+        first={'title': 'Distances, level by level', 'description': 'A queue hands nodes out in order of distance.'},
+        more=[{'id': 'path', 'title': 'Rebuild the path', 'description': f'Record each node\'s parent, stop at the target ({BFS_TARGET}), and walk back.',
+               'table': 'bfs_path', 'trace': ptrace, 'elements': path_elements}])
 
 
 # ── 4. Count degrees: read the counts (the town judge), then peel by degree (a tree's centre) ──
@@ -4943,6 +5053,15 @@ def code_sections(scene_id):
               prompt='Explain why setting the distance when a node is queued (not when it is taken) keeps it from being queued twice, and why the first distance found is the shortest.'),
             S('b-return', 'Every distance from the start', 'return dist', None,
               hint='Return the distances; -1 marks a node that cannot be reached.'),
+            S('p-init', 'Remember where each node was reached from', 'def shortest_path(', 'queue = deque', 'def shortest_path(',
+              hint='Keep a parent for every node (-1 for none), mark the start as seen, and queue it.'),
+            S('p-take', 'Take the nearest; stop at the target', 'while queue', 'break', 'def shortest_path(',
+              hint='Take from the front; if it is the target, stop: nothing nearer is left.'),
+            S('p-discover', 'Record the parent as each node is discovered', 'for v in adj[u]', 'queue.append(v)', 'def shortest_path(',
+              hint='A neighbour not seen yet: mark it, record that it was reached from u, and queue it.',
+              prompt='Explain why the parent is set only the first time a node is reached, and why following parents back gives a shortest path.'),
+            S('p-walk', 'Walk the parents back, then reverse', 'if not seen[target]', 'return path[::-1]', 'def shortest_path(',
+              hint='If the target was never seen there is no path. Otherwise follow parents from the target to the start, and reverse.'),
         ]
     if scene_id == 'degrees':
         S = lambda *a, **k: section(DEGREES_SOURCE, *a, **k)
