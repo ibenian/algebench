@@ -983,8 +983,14 @@ function showBuiltScene(lesson: { scenes: unknown[] }, index: number, step?: num
  */
 const sendChatMessage = singleFlightSender(() => chatSending, _sendTurn);
 
+// The automatic turn in flight (silent, not asked by the learner): a narration, a welcome. It can be dropped.
+let autoTurnAbort: AbortController | null = null;
+window.algebenchCancelAutoTurn = () => autoTurnAbort?.abort();
+
 async function _sendTurn(text: string, { silent, noTools, display, typed, asked }: { silent: boolean; noTools: boolean; display?: string; typed?: boolean; asked?: boolean }): Promise<void> {
     setChatSending(true);
+    const abort = silent && !asked ? new AbortController() : null;
+    autoTurnAbort = abort;
     if (!silent) {
         addChatMessage('user', display ?? text);
         // The bubble shows `display`; the history the tutor reads keeps the full request.
@@ -1017,7 +1023,8 @@ async function _sendTurn(text: string, { silent, noTools, display, typed, asked 
         const res = await fetch('/api/chat', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload)
+            body: JSON.stringify(payload),
+            ...(abort ? { signal: abort.signal } : {}),
         });
 
         loadingEl.remove();
@@ -1295,7 +1302,7 @@ async function _sendTurn(text: string, { silent, noTools, display, typed, asked 
 
         // Speak via the message's own speaker controller so UI state stays in sync.
         // Silent mode: skip auto-speak; user can still click the speaker button (uses Read).
-        if (assistantMsg && typeof assistantMsg._startSpeak === 'function' && data.response && selectedTtsMode !== 'silent') {
+        if (assistantMsg && typeof assistantMsg._startSpeak === 'function' && data.response && selectedTtsMode !== 'silent' && !abort?.signal.aborted) {
             assistantMsg._startSpeak();
         }
         if (typeof window.algebenchRefreshPromptContext === 'function') {
@@ -1304,6 +1311,8 @@ async function _sendTurn(text: string, { silent, noTools, display, typed, asked 
 
     } catch (err) {
         loadingEl.remove();
+        // Dropped on purpose (playback paused): no reply, and no error to show.
+        if (abort?.signal.aborted) { if (autoTurnAbort === abort) autoTurnAbort = null; setChatSending(false); return; }
         console.error('%c🤖 Chat error: %c' + (err as Error), 'color: #ff4444; font-weight: bold', 'color: #ccc', err);
         const isNetwork = err instanceof TypeError && /fetch|network|connect/i.test(err.message);
         const msg = isNetwork
@@ -1313,6 +1322,7 @@ async function _sendTurn(text: string, { silent, noTools, display, typed, asked 
         if (chatHistory.length && chatHistory[chatHistory.length - 1]!.role === 'user') chatHistory.pop();
     }
 
+    if (autoTurnAbort === abort) autoTurnAbort = null;
     setChatSending(false);
 }
 

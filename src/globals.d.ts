@@ -502,6 +502,8 @@ interface Window {
   algebenchPauseTTS: () => void;
   algebenchResumeTTS: () => void;
   algebenchStopTTS: () => void;
+  /** Drop the automatic chat turn in flight (a narration, a welcome): its request is aborted and leaves no reply. */
+  algebenchCancelAutoTurn?: () => void;
   algebenchTTSActive?: () => boolean;
   /** Whether state narration (step player) is on. */
   algebenchNarrating?: () => boolean;

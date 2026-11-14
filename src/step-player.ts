@@ -136,9 +136,12 @@ export function setupStepPlayer(): void {
         timer=setTimeout(advance,interval());
     }
     play.onclick=()=>{
-        if(timer!==null){pause();return;}
+        // Pause means now: the tutor stops speaking, and what it was fetching or presenting for this state is dropped.
+        if(timer!==null){pause();narrator.hold();stopNarrating();return;}
         const s=slider();if(!s)return;
         if(s.value>=s.max)move(s.min);
+        // Playing again narrates the state on screen afresh, then goes on as usual.
+        narrator.resume();
         start();
     };
     speed.onchange=()=>{if(timer!==null){clearTimeout(timer);timer=null;start();}};

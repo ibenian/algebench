@@ -398,6 +398,8 @@ function paintPointer() {
 const sleep = (ms: number) => new Promise<void>(res => window.setTimeout(res, ms));
 class Stopped extends Error {}
 let run = 0;
+// Ends the wait for a walk-through still being fetched, when it is stopped before its first beat.
+let stopFetch: (() => void) | null = null;
 const alive = (r: number) => { if (r !== run) throw new Stopped(); };
 
 /** Glide to (x, y): eased, quicker for short hops, as a hand moves. */
@@ -1872,7 +1874,11 @@ export async function presentQuestion(question: string, {joinHistory = true, nar
     let steps: Beat[] | null = null;
     let heard: string[] = [];
     try {
-        const out = await invokeExpert('scene_present', describeView(question, presentCodeSetting() === 'auto' ? code : presentCodeSetting() as CodeMode)) as {result?: {steps: Beat[]}; reason?: string};
+        // Stopped while the walk-through is still being fetched: the wait ends now, and its answer is left unread.
+        const asked = invokeExpert('scene_present', describeView(question, presentCodeSetting() === 'auto' ? code : presentCodeSetting() as CodeMode));
+        asked.catch(() => {});
+        const out = await Promise.race([asked, new Promise<never>((_, reject) => { stopFetch = () => reject(new Stopped()); })])
+            .finally(() => { stopFetch = null; }) as {result?: {steps: Beat[]}; reason?: string};
         alive(r);
         // The file its code refs point into, kept for a replay (a later walk-through may be about another).
         (start as Start).code = codePath;
@@ -2047,7 +2053,7 @@ function addReplay(body: HTMLElement, steps: Beat[], start: Start) {
 /** Stop a walk-through now: the pointer goes, and so does the voice; what it wrote and drew stays. */
 export function stopPresenting(voiceTaken = false) {
     if (!playing) return;
-    run++;markPlaying(null);playing = false;unhover();document.body.classList.remove('ai-presenting');spotlightBeat = false;drawRing(null);pointer?.classList.remove('on', 'pressed');
+    run++;stopFetch?.();markPlaying(null);playing = false;unhover();document.body.classList.remove('ai-presenting');spotlightBeat = false;drawRing(null);pointer?.classList.remove('on', 'pressed');
     // Another voice taking over silences this one itself; stopping speech here would stop that voice's stream too.
     if (!voiceTaken && window.algebenchTTSActive?.()) window.algebenchStopTTS?.();
 }

@@ -26,6 +26,10 @@ export interface Narrator {
     readonly busy: boolean;
     set(on: boolean): void;
     stateChanged(): void;
+    /** Playback paused by the learner: speech stops now, the request in flight is dropped, nothing more is asked. */
+    hold(): void;
+    /** Playback resumed: the state on screen is narrated again, as if just arrived at. */
+    resume(): void;
 }
 
 /**
@@ -36,39 +40,61 @@ export interface Narrator {
 export function createNarrator(stateKey: () => string | null, describe: () => string,
     opening?: () => (() => Promise<boolean>) | null): Narrator {
     let on = false, sentKey: string | null = null, inFlight = false;
+    // held: paused by the learner. turn: counts the requests still wanted; one answered after a hold is ignored.
+    // again: the state already asked about is asked about once more (it was dropped by a hold).
+    let held = false, turn = 0, again = false;
     // doneKey: the last state whose narration finished (answered or failed); answeredAt: when it did.
     let doneKey: string | null = null, answeredAt = 0;
     const stopSpeech = () => window.algebenchStopTTS?.();
     const settle = createSettler(() => send());
     function send(): void {
         const key = stateKey();
-        if (!on || inFlight || key === null || key === sentKey) return;
-        inFlight = true; sentKey = key;
+        if (!on || held || inFlight || key === null || (key === sentKey && !again)) return;
+        inFlight = true; sentKey = key; again = false;
+        const mine = turn;
+        // A request dropped by a hold: its answer counts for nothing, and the state is asked again once resumed.
+        const dropped = () => { if (mine === turn) return false; if (on && !held) settle.after(0); return true; };
         // No tools: a narration is one sentence; a tool call (navigate_to, set_sliders) would move the lesson
         // under the learner and stop playback.
         const request = opening?.() ?? (() => window.sendChatMessage(prompt(describe()), {silent: true, noTools: true}));
         void request().then(sent => {
             inFlight = false;
+            if (dropped()) return;
             if (!sent) { sentKey = null; if (on) settle.after(RETRY_MS); return; }   // another turn was in flight
             doneKey = key; answeredAt = Date.now();
             if (on && stateKey() !== sentKey) settle.after(AFTER_TURN_MS);           // the state moved while we waited
-        }, () => { inFlight = false; sentKey = null; doneKey = key; answeredAt = 0; });  // failed: don't hold playback
+        }, () => { inFlight = false; if (dropped()) return; sentKey = null; doneKey = key; answeredAt = 0; });  // failed: don't hold playback
     }
     return {
         get on() { return on; },
         get busy() {
             const key = stateKey();
-            if (!on || key === null) return false;
+            if (!on || held || key === null) return false;
             return inFlight || key !== doneKey || Date.now() - answeredAt < SPEECH_START_MS;
         },
         set(next: boolean) {
-            on = next;
+            on = next; held = false; again = false;
             settle.cancel();
             sentKey = null; doneKey = null;
             if (on) send(); else stopSpeech();
         },
+        hold() {
+            if (!on || held) return;
+            held = true; turn++;
+            settle.cancel();
+            again = true; doneKey = null;
+            stopSpeech();
+            window.algebenchCancelAutoTurn?.();
+        },
+        resume() {
+            if (!held) return;
+            held = false;
+            if (on) send();
+        },
         stateChanged() {
             if (!on) return;
+            // The learner moving the run themself is narrated as usual, held or not.
+            held = false;
             const key = stateKey();
             // Every move counts towards the burst, even back to the state already narrated (scrubbing back and
             // forth); only a move away stops the speech, which is still about the state on screen otherwise.

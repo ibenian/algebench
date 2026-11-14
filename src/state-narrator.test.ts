@@ -3,14 +3,15 @@ import assert from 'node:assert/strict';
 import { createNarrator } from '/state-narrator.js';
 
 function harness() {
-    const sent: string[] = []; const prompts: string[] = []; const options: {silent?: boolean; noTools?: boolean}[] = []; let stops = 0; let key: string | null = 's:0';
+    const sent: string[] = []; const prompts: string[] = []; const options: {silent?: boolean; noTools?: boolean}[] = []; let stops = 0; let cancels = 0; let key: string | null = 's:0';
     let resolveTurn: ((ok: boolean) => void) | null = null;
     (globalThis as any).window = {
         sendChatMessage: (text: string, opts?: {silent?: boolean; noTools?: boolean}) => { sent.push(key!); prompts.push(text); options.push(opts ?? {}); return new Promise<boolean>(r => { resolveTurn = r; }); },
         algebenchStopTTS: () => { stops++; },
+        algebenchCancelAutoTurn: () => { cancels++; },
     };
     const narrator = createNarrator(() => key, () => `state ${key}`);
-    return { narrator, sent, prompts, options, stops: () => stops, setKey: (k: string | null) => { key = k; }, finish: (ok = true) => resolveTurn?.(ok) };
+    return { narrator, sent, prompts, options, stops: () => stops, cancels: () => cancels, setKey: (k: string | null) => { key = k; }, finish: (ok = true) => resolveTurn?.(ok) };
 }
 
 test('turning on narrates at once; changes settle, stop speech, and never overlap a turn', async () => {
@@ -96,5 +97,30 @@ test('busy holds until the state on screen is narrated and its speech has had ti
         mock.timers.tick(100);
         await Promise.resolve(); await Promise.resolve();
         assert.equal(h.narrator.busy, false, 'failed narration does not block');
+    } finally { mock.timers.reset(); }
+});
+
+test('a hold stops speech and drops the request in flight; resuming narrates the same state again', async () => {
+    mock.timers.enable({apis: ['setTimeout']});
+    try {
+        const h = harness();
+        h.narrator.set(true);
+        assert.equal(h.narrator.busy, true);
+        h.narrator.hold();
+        assert.equal(h.stops(), 1, 'speech stops at once');
+        assert.equal(h.cancels(), 1, 'the request in flight is dropped');
+        assert.equal(h.narrator.busy, false, 'nothing is awaited while held');
+        mock.timers.tick(2000);
+        assert.deepEqual(h.sent, ['s:0'], 'nothing is asked while held');
+        h.narrator.resume();
+        assert.deepEqual(h.sent, ['s:0'], 'the dropped request has not landed yet');
+        h.finish(); await Promise.resolve(); await Promise.resolve();
+        mock.timers.tick(10);
+        assert.deepEqual(h.sent, ['s:0', 's:0'], 'the same state is narrated again');
+        assert.equal(h.narrator.busy, true, 'and playback waits for it as usual');
+        h.finish(); await Promise.resolve(); await Promise.resolve();
+        h.narrator.hold(); h.setKey('s:1'); h.narrator.stateChanged();
+        mock.timers.tick(600);
+        assert.deepEqual(h.sent, ['s:0', 's:0', 's:1'], 'stepping by hand while held is narrated as usual');
     } finally { mock.timers.reset(); }
 });

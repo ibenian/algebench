@@ -9571,19 +9571,28 @@ var SPEECH_START_MS = 800;
 */
 function createNarrator(stateKey, describe, opening) {
 	let on = false, sentKey = null, inFlight = false;
+	let held = false, turn = 0, again = false;
 	let doneKey = null, answeredAt = 0;
 	const stopSpeech = () => window.algebenchStopTTS?.();
 	const settle = createSettler(() => send());
 	function send() {
 		const key = stateKey();
-		if (!on || inFlight || key === null || key === sentKey) return;
+		if (!on || held || inFlight || key === null || key === sentKey && !again) return;
 		inFlight = true;
 		sentKey = key;
+		again = false;
+		const mine = turn;
+		const dropped = () => {
+			if (mine === turn) return false;
+			if (on && !held) settle.after(0);
+			return true;
+		};
 		(opening?.() ?? (() => window.sendChatMessage(prompt(describe()), {
 			silent: true,
 			noTools: true
 		})))().then((sent) => {
 			inFlight = false;
+			if (dropped()) return;
 			if (!sent) {
 				sentKey = null;
 				if (on) settle.after(RETRY_MS);
@@ -9594,6 +9603,7 @@ function createNarrator(stateKey, describe, opening) {
 			if (on && stateKey() !== sentKey) settle.after(AFTER_TURN_MS);
 		}, () => {
 			inFlight = false;
+			if (dropped()) return;
 			sentKey = null;
 			doneKey = key;
 			answeredAt = 0;
@@ -9605,19 +9615,37 @@ function createNarrator(stateKey, describe, opening) {
 		},
 		get busy() {
 			const key = stateKey();
-			if (!on || key === null) return false;
+			if (!on || held || key === null) return false;
 			return inFlight || key !== doneKey || Date.now() - answeredAt < SPEECH_START_MS;
 		},
 		set(next) {
 			on = next;
+			held = false;
+			again = false;
 			settle.cancel();
 			sentKey = null;
 			doneKey = null;
 			if (on) send();
 			else stopSpeech();
 		},
+		hold() {
+			if (!on || held) return;
+			held = true;
+			turn++;
+			settle.cancel();
+			again = true;
+			doneKey = null;
+			stopSpeech();
+			window.algebenchCancelAutoTurn?.();
+		},
+		resume() {
+			if (!held) return;
+			held = false;
+			if (on) send();
+		},
 		stateChanged() {
 			if (!on) return;
+			held = false;
 			const key = stateKey();
 			if (key !== sentKey) stopSpeech();
 			const view = (k) => k?.slice(0, k.lastIndexOf(":"));
@@ -30382,6 +30410,7 @@ function paintPointer() {
 var sleep = (ms) => new Promise((res) => window.setTimeout(res, ms));
 var Stopped = class extends Error {};
 var run = 0;
+var stopFetch = null;
 var alive = (r) => {
 	if (r !== run) throw new Stopped();
 };
@@ -32430,7 +32459,13 @@ async function presentQuestion(question, { joinHistory = true, narrating = false
 	let steps = null;
 	let heard = [];
 	try {
-		const out = await invokeExpert("scene_present", describeView(question, presentCodeSetting() === "auto" ? code : presentCodeSetting()));
+		const asked = invokeExpert("scene_present", describeView(question, presentCodeSetting() === "auto" ? code : presentCodeSetting()));
+		asked.catch(() => {});
+		const out = await Promise.race([asked, new Promise((_, reject) => {
+			stopFetch = () => reject(new Stopped());
+		})]).finally(() => {
+			stopFetch = null;
+		});
 		alive(r);
 		start.code = codePath;
 		if (!out.result) {
@@ -32621,6 +32656,7 @@ function addReplay(body, steps, start) {
 function stopPresenting(voiceTaken = false) {
 	if (!playing) return;
 	run++;
+	stopFetch?.();
 	markPlaying(null);
 	playing = false;
 	unhover();
@@ -32892,11 +32928,14 @@ function setupStepPlayer() {
 	play.onclick = () => {
 		if (timer !== null) {
 			pause();
+			narrator.hold();
+			stopNarrating();
 			return;
 		}
 		const s = slider();
 		if (!s) return;
 		if (s.value >= s.max) move(s.min);
+		narrator.resume();
 		start();
 	};
 	speed.onchange = () => {
@@ -34895,8 +34934,12 @@ function showBuiltScene(lesson, index, step) {
 * is queued and a silent one is turned away with `false`.
 */
 var sendChatMessage$1 = singleFlightSender(() => chatSending, _sendTurn);
+var autoTurnAbort = null;
+window.algebenchCancelAutoTurn = () => autoTurnAbort?.abort();
 async function _sendTurn(text, { silent, noTools, display, typed, asked }) {
 	setChatSending(true);
+	const abort = silent && !asked ? new AbortController() : null;
+	autoTurnAbort = abort;
 	if (!silent) {
 		addChatMessage("user", display ?? text);
 		if (display) chatHistory[chatHistory.length - 1].text = text;
@@ -34917,7 +34960,8 @@ async function _sendTurn(text, { silent, noTools, display, typed, asked }) {
 		const res = await fetch("/api/chat", {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify(payload)
+			body: JSON.stringify(payload),
+			...abort ? { signal: abort.signal } : {}
 		});
 		loadingEl.remove();
 		if (!res.ok) {
@@ -35135,14 +35179,20 @@ async function _sendTurn(text, { silent, noTools, display, typed, asked }) {
 			"mem_set"
 		];
 		if ((data.toolCalls || []).some((tc) => memToolNames.includes(tc.name))) updateMemoryStatus();
-		if (assistantMsg && typeof assistantMsg._startSpeak === "function" && data.response && selectedTtsMode !== "silent") assistantMsg._startSpeak();
+		if (assistantMsg && typeof assistantMsg._startSpeak === "function" && data.response && selectedTtsMode !== "silent" && !abort?.signal.aborted) assistantMsg._startSpeak();
 		if (typeof window.algebenchRefreshPromptContext === "function") window.algebenchRefreshPromptContext("chat-turn");
 	} catch (err) {
 		loadingEl.remove();
+		if (abort?.signal.aborted) {
+			if (autoTurnAbort === abort) autoTurnAbort = null;
+			setChatSending(false);
+			return;
+		}
 		console.error("%c🤖 Chat error: %c" + err, "color: #ff4444; font-weight: bold", "color: #ccc", err);
 		addChatMessage("assistant", err instanceof TypeError && /fetch|network|connect/i.test(err.message) ? "Failed to reach AI service. Check your connection." : "Error processing response: " + err.message);
 		if (chatHistory.length && chatHistory[chatHistory.length - 1].role === "user") chatHistory.pop();
 	}
+	if (autoTurnAbort === abort) autoTurnAbort = null;
 	setChatSending(false);
 }
 function addChatMessage(role, content, toolCalls) {
