@@ -57,3 +57,9 @@ def test_a_code_mode_the_user_fixed_is_told_to_the_agent():
     assert "choose what teaches" in build_system_prompt({"runtime": on, "currentScene": {}})
     fixed = build_system_prompt({"runtime": {**on, "presenterCode": "only"}, "currentScene": {}})
     assert "always walk through the code alone" in fixed and "choose what teaches" not in fixed
+
+
+def test_a_fixed_code_mode_is_told_even_with_no_code_running():
+    """A file open in the Code panel but not running (an index scene): fullscreen's "only" still reaches the agent."""
+    fixed = build_system_prompt({"runtime": {"presenter": True, "presenterCode": "only"}, "currentScene": {}})
+    assert "always walk through the code alone" in fixed

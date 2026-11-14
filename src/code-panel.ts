@@ -35,6 +35,108 @@ const GUTTER_X=37;
 /** Section tones, in turn, and the structure modes' icons (code-sections.ts). */
 /** The Hide code eye, here and on Type along's button; struck through (style.css) while the code is hidden. */
 export const HIDE_CODE_ICON='<svg class="code-hide-icon" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="code-hide-slash" d="M4 4l16 16"/></svg>';
+const FULL_ICON='<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
+const UNFULL_ICON='<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>';
+
+/**
+ * Code fullscreen: the code panel covers the scene panel and the 3D view, up to the right panel (kept, so the
+ * chat stays at hand). The dock keeps its place in the layout, so the view underneath isn't resized; the panel
+ * floats over it, sized to reach the right panel's edge. Esc, the button again, another dock tab, or closing the
+ * dock ends it.
+ */
+/** The code is fullscreen: the view is hidden, so walk-throughs point at the code alone (presentCodeSetting). */
+let codeIsFullscreen=false;
+function codeFullscreen(button: HTMLButtonElement) {
+    const dock=document.getElementById('scene-dock'),panel=document.getElementById('scene-dock-panel');
+    const right=document.getElementById('explanation-panel'),main=document.getElementById('main-content');
+    let on=false,watch:ResizeObserver|null=null,openWatch:MutationObserver|null=null;
+    // The view's frame player (step-player.ts) is hidden with the view: while fullscreen, the player itself moves
+    // into a status line at the foot of the code panel, and back on exit (one control, one state).
+    const footer=document.createElement('div');footer.className='code-fs-status';footer.hidden=true;
+    // The selected line's actions (Line n · Go to step · + Watch) join it on the same line, on the left.
+    const homes=new Map<HTMLElement,{parent:Node;next:Node|null}>();
+    // No run to step through here (the player is hidden): say how to get one, in the player's place.
+    const noRun=document.createElement('span');noRun.className='code-fs-norun';
+    noRun.textContent='To step through, first ↗ Go to step';
+    noRun.title='There is no execution context here yet: nothing of this code runs at this step, so there is nothing to step through. '
+        +'Go to a step that runs it (select a line, then ↗ Go to step) to load its trace; the frame slider then appears here.';
+    let playerWatch:MutationObserver|null=null;
+    const paintNoRun=()=>{const player=document.getElementById('state-player');noRun.hidden=!!player&&!player.hidden;};
+    const borrowPlayer=()=>{
+        const code=document.getElementById('dock-tab-code');
+        if(!code)return;
+        const moved=[code.querySelector<HTMLElement>('.code-selection-actions'),document.getElementById('state-player')].filter((el):el is HTMLElement=>!!el);
+        for(const el of moved)homes.set(el,{parent:el.parentNode!,next:el.nextSibling});
+        code.append(footer);footer.append(...moved,noRun);footer.hidden=false;
+        const player=document.getElementById('state-player');
+        if(player){playerWatch=new MutationObserver(paintNoRun);playerWatch.observe(player,{attributes:true,attributeFilter:['hidden']});}
+        paintNoRun();
+    };
+    const returnPlayer=()=>{
+        for(const [el,home] of homes)if(el.parentNode===footer)home.parent.insertBefore(el,home.next&&home.next.parentNode===home.parent?home.next:null);
+        homes.clear();footer.hidden=true;footer.remove();
+        playerWatch?.disconnect();playerWatch=null;noRun.remove();
+    };
+    const size=()=>{
+        if(!on||!dock||!panel||!main)return;
+        const left=dock.getBoundingClientRect().left;
+        // The view's own gutter before the right panel, as the board leaves it: the resize handle sits in it,
+        // uncovered, so the right panel stays resizable.
+        const view=document.getElementById('viewport');
+        const gutter=view?parseFloat(getComputedStyle(view).paddingRight)||0:0;
+        const grip=document.getElementById('panel-resize-handle');
+        const edge=right&&!right.classList.contains('hidden')&&right.offsetWidth
+            ?Math.min(right.getBoundingClientRect().left-gutter,grip&&grip.offsetWidth?grip.getBoundingClientRect().left:Infinity)
+            :main.getBoundingClientRect().right-gutter;
+        panel.style.width=`${Math.max(320,edge-left)}px`;
+    };
+    const paint=()=>{
+        button.innerHTML=on?UNFULL_ICON:FULL_ICON;button.setAttribute('aria-pressed',String(on));
+        const label=on?'Exit fullscreen (Esc)':'Fullscreen code: cover the scene panel and the view, keeping the chat';
+        button.title=label;button.setAttribute('aria-label',on?'Exit fullscreen':'Fullscreen code');
+    };
+    const key=(e:KeyboardEvent)=>{
+        if(e.key!=='Escape'||e.defaultPrevented)return;
+        // A menu or dialog open in the panel takes its own Esc first.
+        if(document.querySelector('.code-view-menu:not([hidden]), .preset-more.open'))return;
+        e.preventDefault();e.stopPropagation();set(false);
+    };
+    const tabs=(e:Event)=>{const t=(e.target as Element).closest<HTMLElement>('.dock-tab');if(t&&t.dataset.dockTab!=='code')set(false);};
+    function set(next:boolean) {
+        if(next===on||!dock||!panel)return;
+        if(next){
+            // Open the dock on the Code tab first.
+            if(!panel.classList.contains('open'))document.getElementById('scene-dock-toggle')?.click();
+            const tab=document.querySelector<HTMLButtonElement>('.dock-tab[data-dock-tab="code"]');
+            if(tab&&!tab.classList.contains('active'))tab.click();
+            dock.style.width=`${dock.offsetWidth}px`;   // its place in the layout stays: the view isn't resized
+            on=true;codeIsFullscreen=true;document.body.classList.add('code-fullscreen');borrowPlayer();size();
+            watch=new ResizeObserver(size);
+            for(const el of [main,right])if(el)watch.observe(el);
+            window.addEventListener('resize',size);
+            document.addEventListener('keydown',key,true);
+            document.addEventListener('click',tabs,true);
+            openWatch=new MutationObserver(()=>{if(!panel.classList.contains('open'))set(false);});
+            openWatch.observe(panel,{attributes:true,attributeFilter:['class']});
+        }else{
+            // Straight back to its width: no slide (the panel's width transition is off for this change).
+            panel.classList.add('resizing');
+            on=false;codeIsFullscreen=false;document.body.classList.remove('code-fullscreen');returnPlayer();
+            panel.style.width='';dock.style.width='';
+            void panel.offsetWidth;
+            requestAnimationFrame(()=>panel.classList.remove('resizing'));
+            watch?.disconnect();watch=null;openWatch?.disconnect();openWatch=null;
+            window.removeEventListener('resize',size);
+            document.removeEventListener('keydown',key,true);
+            document.removeEventListener('click',tabs,true);
+        }
+        paint();
+    }
+    button.addEventListener('click',()=>set(!on));
+    paint();
+    return set;
+}
+
 const COPY_ICON='<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></svg>';
 const COPIED_ICON='<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 /** A button that puts text() on the clipboard, its icon a ✓ for a moment after. */
@@ -78,7 +180,8 @@ let shownPath: () => string = () => '';
 /** How walk-throughs use the code, as the reader set it (⚙ → Code in walk-throughs): the agent decides ('auto'), or always one way. */
 export type PresentCodeSetting = 'auto' | 'with' | 'only' | 'off';
 let presentCode: () => PresentCodeSetting = () => 'auto';
-export const presentCodeSetting = (): PresentCodeSetting => presentCode();
+/** The reader's setting, except while the code is fullscreen: the view is hidden then, so only the code is pointed at. */
+export const presentCodeSetting = (): PresentCodeSetting => codeIsFullscreen ? 'only' : presentCode();
 export const codeForPresenter = (): PresenterCode | null => presenterCode();
 /** The file the Code panel shows now, when it is on screen (the dock open on its tab); '' when it isn't. */
 export const shownCodePath = (): string => shownPath();
@@ -158,9 +261,11 @@ export function setupCodePanel(): void {
     hideCode.innerHTML=HIDE_CODE_ICON;
     hideCode.addEventListener('click',()=>{if(selected)setHidden(!veiled);});
     const copyFile=copyButton('code-copy-file','Copy the whole file',()=>selected?.source??'');
+    const fullButton=document.createElement('button');fullButton.type='button';fullButton.className='code-full-btn';
+    codeFullscreen(fullButton);
     // The path on the left, its controls in a column of their own that wraps within itself when the pane is narrow.
     const titleTools=document.createElement('div');titleTools.className='code-file-tools';
-    titleTools.append(modes,hideCode,copyFile,ask,codePromptsMenu(),viewSettingsMenu());
+    titleTools.append(modes,hideCode,copyFile,ask,codePromptsMenu(),viewSettingsMenu(),fullButton);
     title.append(titleText,titleTools);
     // The edge between the file list and the code resizes them, as Type along's top edge does: the code starts at
     // its usual height; a drag gives it more or less room (kept per browser), a double-click restores it.
@@ -839,7 +944,9 @@ export function setupCodePanel(): void {
             const presentHead=document.createElement('div');presentHead.className='code-view-heading';presentHead.textContent='Code presentation mode';
             const pick=document.createElement('select');pick.className='code-view-select';pick.setAttribute('aria-label','Code presentation mode');
             pick.title='How the AI presenter\'s walk-throughs point at the code';
-            for(const [mode,text] of PRESENT_CODE){const o=document.createElement('option');o.value=mode;o.textContent=text;o.selected=settings.presentCode===mode;pick.append(o);}
+            for(const [mode,text] of PRESENT_CODE){const o=document.createElement('option');o.value=mode;o.textContent=text;o.selected=(codeIsFullscreen?'only':settings.presentCode)===mode;pick.append(o);}
+            // Fullscreen hides the view: walk-throughs point at the code alone until it ends (the setting is kept).
+            if(codeIsFullscreen){pick.disabled=true;pick.title='Only code while the code is fullscreen: the view is hidden';}
             pick.addEventListener('change',()=>{settings.presentCode=pick.value as PresentCodeSetting;saveSettings();});
             const pickRow=document.createElement('label');pickRow.className='code-view-option';pickRow.append(pick);
             menu.append(presentHead,pickRow);
@@ -1393,9 +1500,12 @@ export function setupCodePanel(): void {
         else if(active&&selected){file=selected;try{lines=activeCodeLines(evalExpr(active,0));}catch{/* nothing executing */}}
         return file&&lines.size?{file,lines}:null;
     }
+    // The file running now; with nothing running, the file open in the panel (an index scene, a file opened to read),
+    // so a walk-through can still point at what the reader is looking at.
     presenterCode=()=>{
         const now=executing();
-        return now?{path:now.file.path,lines:now.file.source.split('\n'),running:[...now.lines].sort((a,b)=>a-b)}:null;
+        if(now)return {path:now.file.path,lines:now.file.source.split('\n'),running:[...now.lines].sort((a,b)=>a-b)};
+        return selected&&shownPath()?{path:selected.path,lines:selected.source.split('\n'),running:[]}:null;
     };
     shownPath=()=>selected&&body.offsetParent&&document.getElementById('scene-dock-panel')?.classList.contains('open')?selected.path:'';
     // The walk-through's file (the one executing when it was asked for: the run may move on, to a line of another

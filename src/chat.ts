@@ -20,7 +20,7 @@ import { playbackPosition } from '/step-player.js';
 import { speechText, extractInlineToolCalls } from '/speech-text.js';
 import { visibleAnnotationTexts } from '/labels.js';
 import { compileExpr, evalExpr } from '/expr.js';
-import { presenterOn, presentQuestion, stopPresenting, presentCodeSetting } from '/presenter.js';
+import { presenterOn, presentQuestion, stopPresenting, presentCodeSetting, presenterHasCode } from '/presenter.js';
 import type { CodeMode } from '/presenter.js';
 import { invokeExpert, ExpertError } from '/expert-client.js';
 import { setLanguage } from '/language.js';
@@ -472,8 +472,9 @@ function buildChatContext(): AlgeBenchChatContext {
             const code = window.algebenchGetActiveCode();
             if (code) runtime.activeCode = code;
             // The reader fixed how walk-throughs use the code (Code ⚙): the agent's own choice gives way to it.
+            // Told whenever there is code to point at (a file open, even when nothing of it runs here).
             const fixed = presentCodeSetting();
-            if (code && fixed !== 'auto') runtime.presenterCode = fixed;
+            if ((code || presenterHasCode()) && fixed !== 'auto') runtime.presenterCode = fixed;
         } catch (e) {
             console.warn('[chat] failed to read the active code:', e);
         }

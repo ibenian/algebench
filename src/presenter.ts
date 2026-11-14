@@ -30,6 +30,8 @@ import type { Element as LessonElement, Scene } from '/types/lesson.js';
 import { markGeometry, ringRadii } from '/ink-marks.js';
 import { codeForPresenter, revealCodeLines, shownCodePath, presentCodeSetting } from '/code-panel.js';
 export { presentCodeSetting };
+/** The Code panel has code a walk-through can point at (a file open, running or not). */
+export const presenterHasCode = (): boolean => !!codeForPresenter();
 import type { MarkShape } from '/ink-marks.js';
 
 interface Beat { say: string; target: string; part?: string; mark: 'point' | 'circle' | 'underline' | 'check' | 'cross' | 'bracket'; frame: number; write?: string; write_near?: string; write_side?: NoteSide | 'free' | ''; erase?: boolean; arrow_to?: string; arrow_from?: string; arrow_kind?: 'arrow' | 'line' | 'both'; spotlight?: boolean;
@@ -515,9 +517,24 @@ function holeFor(rect: DOMRect, view: DOMRect): Hole {
     const pad = 6, below = spotShape === 'underline' ? 12 : 0;
     return {x: x - pad, y: y - pad, w: rect.width + pad * 2, h: rect.height + pad * 2 + below, rx: 6, ry: 6};
 }
-/** Lay the dimming over the 3D view, and nowhere else, with a hole for each mark, partway there while it glides. */
+/**
+ * Where the dimming lies: the 3D view, and the Code panel too when a mark is on the code (both, for marks on both).
+ * With the code fullscreen the view is hidden under it: the panel alone.
+ */
+function spotArea(rects: DOMRect[]): DOMRect | null {
+    const view = state.renderer?.domElement.getBoundingClientRect() ?? null;
+    const panel = document.getElementById('scene-dock-panel');
+    const box = panel?.offsetParent ? panel.getBoundingClientRect() : null;
+    const inside = (r: DOMRect, b: DOMRect) => r.left + r.width / 2 >= b.left && r.left + r.width / 2 <= b.right && r.top + r.height / 2 >= b.top && r.top + r.height / 2 <= b.bottom;
+    if (document.body.classList.contains('code-fullscreen') && box) return box;
+    if (!box || !rects.some(r => inside(r, box))) return view;
+    if (!view) return box;
+    const left = Math.min(view.left, box.left), top = Math.min(view.top, box.top);
+    return new DOMRect(left, top, Math.max(view.right, box.right) - left, Math.max(view.bottom, box.bottom) - top);
+}
+/** Lay the dimming over where the marks are (spotArea), and nowhere else, with a hole for each mark, partway there while it glides. */
 function fitSpotlight(rects: DOMRect[]) {
-    const view = state.renderer?.domElement.getBoundingClientRect();
+    const view = spotArea(rects);
     if (!spot || !view) return;
     spotRects = rects;
     spot.style.left = `${view.left}px`;spot.style.top = `${view.top}px`;

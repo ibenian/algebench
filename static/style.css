@@ -6938,3 +6938,20 @@ body:has(#viewport:not(.graph-docked) #graph-viewport:not(.hidden)) :is(#ai-scra
 .kg-route-step.here::before { width: 9px; height: 9px; margin-top: -5px; left: 3px; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-color) 35%, transparent); background: var(--accent-color); }
 .kg-route-step.here .kg-link { font-weight: 700; color: var(--accent-color); }
 .kg-route-link { padding: 1px 0 1px 18px; border-left: 2px solid color-mix(in srgb, var(--accent-color) 60%, transparent); margin-left: 8px; font-size: 11px; font-style: italic; color: var(--accent-color); }
+/* Code fullscreen (code-panel.ts): the dock keeps its place; its panel floats over the view, up to the right panel. */
+.code-full-btn { display: grid; place-items: center; padding: 3px 4px; color: var(--text-color); background: transparent; border: 1px solid transparent; border-radius: 6px; cursor: pointer; opacity: .7; }
+.code-full-btn svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.code-full-btn:hover, .code-full-btn[aria-pressed="true"] { opacity: 1; border-color: var(--border-color); background: var(--panel-bg); }
+.code-full-btn[aria-pressed="true"] { color: var(--accent-color); }
+body.code-fullscreen #scene-dock-panel { position: absolute; top: 0; left: 0; bottom: 0; z-index: 40; transition: none; box-shadow: 8px 0 24px #0006; }
+body.code-fullscreen #scene-dock-resize-handle { display: none !important; }
+/* The view stays laid out at its size (nothing re-lays out on exit) but isn't drawn: its overlays sit above anything. */
+body.code-fullscreen #viewport { visibility: hidden; }
+/* Fullscreen code: the view's frame player, borrowed into a status line at the foot of the code panel. */
+.code-fs-status { flex: none; display: flex; align-items: center; gap: 12px; padding: 4px 10px; border-top: 1px solid var(--border-color); background: var(--panel-bg); }
+.code-fs-status .code-selection-actions { flex: none; padding: 0; border-top: 0; }
+.code-fs-status[hidden] { display: none; }
+.code-fs-status #state-player { position: static; transform: none; left: auto; right: auto; bottom: auto; flex: 1; min-width: 260px; width: auto; max-width: 620px; margin-left: auto; padding: 2px 0; border: 0; background: transparent; }
+.code-fs-status #state-player[hidden] { display: none; }
+.code-fs-status .code-fs-norun { margin-left: auto; padding: 6px 4px; font-size: 12px; color: var(--muted-color); cursor: help; }
+.code-fs-status .code-fs-norun[hidden] { display: none; }

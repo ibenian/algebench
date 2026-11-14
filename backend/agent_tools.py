@@ -739,7 +739,8 @@ def build_system_prompt(context, agent_memory=None):
                      "calculation or draw over the view (\"on the scratchpad\", \"write ... next to ...\") goes to "
                      "`present_walkthrough` too, NOT `set_info_overlay`. Answer in text only what the view can't show.")
         forced = runtime.get('presenterCode')
-        if runtime.get('activeCode') and forced in ('with', 'only', 'off'):
+        # Sent only when the Code panel has code to point at (running or just open): fixed, it is told either way.
+        if forced in ('with', 'only', 'off'):
             how = {"with": "always point at the code together with the view", "only": "always walk through the code alone",
                    "off": "never point at the code"}[forced]
             parts.append(f"- The user set walk-throughs to {how} (`present_walkthrough` `code` is \"{forced}\" whatever you "

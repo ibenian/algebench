@@ -27600,6 +27600,137 @@ var GUTTER_X = 37;
 /** Section tones, in turn, and the structure modes' icons (code-sections.ts). */
 /** The Hide code eye, here and on Type along's button; struck through (style.css) while the code is hidden. */
 var HIDE_CODE_ICON = "<svg class=\"code-hide-icon\" viewBox=\"0 0 24 24\" width=\"15\" height=\"15\" aria-hidden=\"true\"><path d=\"M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/><path class=\"code-hide-slash\" d=\"M4 4l16 16\"/></svg>";
+var FULL_ICON = "<svg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" aria-hidden=\"true\"><path d=\"M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5\"/></svg>";
+var UNFULL_ICON = "<svg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" aria-hidden=\"true\"><path d=\"M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5\"/></svg>";
+/**
+* Code fullscreen: the code panel covers the scene panel and the 3D view, up to the right panel (kept, so the
+* chat stays at hand). The dock keeps its place in the layout, so the view underneath isn't resized; the panel
+* floats over it, sized to reach the right panel's edge. Esc, the button again, another dock tab, or closing the
+* dock ends it.
+*/
+/** The code is fullscreen: the view is hidden, so walk-throughs point at the code alone (presentCodeSetting). */
+var codeIsFullscreen = false;
+function codeFullscreen(button) {
+	const dock = document.getElementById("scene-dock"), panel = document.getElementById("scene-dock-panel");
+	const right = document.getElementById("explanation-panel"), main = document.getElementById("main-content");
+	let on = false, watch = null, openWatch = null;
+	const footer = document.createElement("div");
+	footer.className = "code-fs-status";
+	footer.hidden = true;
+	const homes = /* @__PURE__ */ new Map();
+	const noRun = document.createElement("span");
+	noRun.className = "code-fs-norun";
+	noRun.textContent = "To step through, first ↗ Go to step";
+	noRun.title = "There is no execution context here yet: nothing of this code runs at this step, so there is nothing to step through. Go to a step that runs it (select a line, then ↗ Go to step) to load its trace; the frame slider then appears here.";
+	let playerWatch = null;
+	const paintNoRun = () => {
+		const player = document.getElementById("state-player");
+		noRun.hidden = !!player && !player.hidden;
+	};
+	const borrowPlayer = () => {
+		const code = document.getElementById("dock-tab-code");
+		if (!code) return;
+		const moved = [code.querySelector(".code-selection-actions"), document.getElementById("state-player")].filter((el) => !!el);
+		for (const el of moved) homes.set(el, {
+			parent: el.parentNode,
+			next: el.nextSibling
+		});
+		code.append(footer);
+		footer.append(...moved, noRun);
+		footer.hidden = false;
+		const player = document.getElementById("state-player");
+		if (player) {
+			playerWatch = new MutationObserver(paintNoRun);
+			playerWatch.observe(player, {
+				attributes: true,
+				attributeFilter: ["hidden"]
+			});
+		}
+		paintNoRun();
+	};
+	const returnPlayer = () => {
+		for (const [el, home] of homes) if (el.parentNode === footer) home.parent.insertBefore(el, home.next && home.next.parentNode === home.parent ? home.next : null);
+		homes.clear();
+		footer.hidden = true;
+		footer.remove();
+		playerWatch?.disconnect();
+		playerWatch = null;
+		noRun.remove();
+	};
+	const size = () => {
+		if (!on || !dock || !panel || !main) return;
+		const left = dock.getBoundingClientRect().left;
+		const view = document.getElementById("viewport");
+		const gutter = view ? parseFloat(getComputedStyle(view).paddingRight) || 0 : 0;
+		const grip = document.getElementById("panel-resize-handle");
+		const edge = right && !right.classList.contains("hidden") && right.offsetWidth ? Math.min(right.getBoundingClientRect().left - gutter, grip && grip.offsetWidth ? grip.getBoundingClientRect().left : Infinity) : main.getBoundingClientRect().right - gutter;
+		panel.style.width = `${Math.max(320, edge - left)}px`;
+	};
+	const paint = () => {
+		button.innerHTML = on ? UNFULL_ICON : FULL_ICON;
+		button.setAttribute("aria-pressed", String(on));
+		button.title = on ? "Exit fullscreen (Esc)" : "Fullscreen code: cover the scene panel and the view, keeping the chat";
+		button.setAttribute("aria-label", on ? "Exit fullscreen" : "Fullscreen code");
+	};
+	const key = (e) => {
+		if (e.key !== "Escape" || e.defaultPrevented) return;
+		if (document.querySelector(".code-view-menu:not([hidden]), .preset-more.open")) return;
+		e.preventDefault();
+		e.stopPropagation();
+		set(false);
+	};
+	const tabs = (e) => {
+		const t = e.target.closest(".dock-tab");
+		if (t && t.dataset.dockTab !== "code") set(false);
+	};
+	function set(next) {
+		if (next === on || !dock || !panel) return;
+		if (next) {
+			if (!panel.classList.contains("open")) document.getElementById("scene-dock-toggle")?.click();
+			const tab = document.querySelector(".dock-tab[data-dock-tab=\"code\"]");
+			if (tab && !tab.classList.contains("active")) tab.click();
+			dock.style.width = `${dock.offsetWidth}px`;
+			on = true;
+			codeIsFullscreen = true;
+			document.body.classList.add("code-fullscreen");
+			borrowPlayer();
+			size();
+			watch = new ResizeObserver(size);
+			for (const el of [main, right]) if (el) watch.observe(el);
+			window.addEventListener("resize", size);
+			document.addEventListener("keydown", key, true);
+			document.addEventListener("click", tabs, true);
+			openWatch = new MutationObserver(() => {
+				if (!panel.classList.contains("open")) set(false);
+			});
+			openWatch.observe(panel, {
+				attributes: true,
+				attributeFilter: ["class"]
+			});
+		} else {
+			panel.classList.add("resizing");
+			on = false;
+			codeIsFullscreen = false;
+			document.body.classList.remove("code-fullscreen");
+			returnPlayer();
+			panel.style.width = "";
+			dock.style.width = "";
+			panel.offsetWidth;
+			requestAnimationFrame(() => panel.classList.remove("resizing"));
+			watch?.disconnect();
+			watch = null;
+			openWatch?.disconnect();
+			openWatch = null;
+			window.removeEventListener("resize", size);
+			document.removeEventListener("keydown", key, true);
+			document.removeEventListener("click", tabs, true);
+		}
+		paint();
+	}
+	button.addEventListener("click", () => set(!on));
+	paint();
+	return set;
+}
 var COPY_ICON = "<svg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" aria-hidden=\"true\"><rect x=\"9\" y=\"9\" width=\"11\" height=\"11\" rx=\"2\"/><path d=\"M5 15V6a2 2 0 0 1 2-2h8\"/></svg>";
 var COPIED_ICON = "<svg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" aria-hidden=\"true\"><path d=\"M5 12.5l4.5 4.5L19 7.5\"/></svg>";
 /** A button that puts text() on the clipboard, its icon a ✓ for a moment after. */
@@ -27665,7 +27796,8 @@ var presenterCode = () => null;
 var revealLines = async () => false;
 var shownPath = () => "";
 var presentCode = () => "auto";
-var presentCodeSetting = () => presentCode();
+/** The reader's setting, except while the code is fullscreen: the view is hidden then, so only the code is pointed at. */
+var presentCodeSetting = () => codeIsFullscreen ? "only" : presentCode();
 var codeForPresenter = () => presenterCode();
 /** The file the Code panel shows now, when it is on screen (the dock open on its tab); '' when it isn't. */
 var shownCodePath = () => shownPath();
@@ -27785,9 +27917,13 @@ function setupCodePanel() {
 		if (selected) setHidden(!veiled);
 	});
 	const copyFile = copyButton("code-copy-file", "Copy the whole file", () => selected?.source ?? "");
+	const fullButton = document.createElement("button");
+	fullButton.type = "button";
+	fullButton.className = "code-full-btn";
+	codeFullscreen(fullButton);
 	const titleTools = document.createElement("div");
 	titleTools.className = "code-file-tools";
-	titleTools.append(modes, hideCode, copyFile, ask, codePromptsMenu(), viewSettingsMenu());
+	titleTools.append(modes, hideCode, copyFile, ask, codePromptsMenu(), viewSettingsMenu(), fullButton);
 	title.append(titleText, titleTools);
 	const split = document.createElement("div");
 	split.className = "code-tree-resize";
@@ -28812,8 +28948,12 @@ function setupCodePanel() {
 				const o = document.createElement("option");
 				o.value = mode;
 				o.textContent = text;
-				o.selected = settings.presentCode === mode;
+				o.selected = (codeIsFullscreen ? "only" : settings.presentCode) === mode;
 				pick.append(o);
+			}
+			if (codeIsFullscreen) {
+				pick.disabled = true;
+				pick.title = "Only code while the code is fullscreen: the view is hidden";
 			}
 			pick.addEventListener("change", () => {
 				settings.presentCode = pick.value;
@@ -29602,10 +29742,15 @@ function setupCodePanel() {
 	}
 	presenterCode = () => {
 		const now = executing();
-		return now ? {
+		if (now) return {
 			path: now.file.path,
 			lines: now.file.source.split("\n"),
 			running: [...now.lines].sort((a, b) => a - b)
+		};
+		return selected && shownPath() ? {
+			path: selected.path,
+			lines: selected.source.split("\n"),
+			running: []
 		} : null;
 	};
 	shownPath = () => selected && body.offsetParent && document.getElementById("scene-dock-panel")?.classList.contains("open") ? selected.path : "";
@@ -29702,6 +29847,8 @@ function setupCodePanel() {
 *   code:<n>      line n of the code executing now (code:<a>-<b> lines a to b), in the Code panel, which is brought
 *                 into view and scrolled to it before the pointer goes there; `part` the words in it.
 */
+/** The Code panel has code a walk-through can point at (a file open, running or not). */
+var presenterHasCode = () => !!codeForPresenter();
 /** The most lines of a file listed for the presenter; a longer file lists those round the running line. */
 var MAX_CODE_LINES = 160;
 var PREF_KEY = "algebench-presenter";
@@ -30317,9 +30464,24 @@ function holeFor(rect, view) {
 		ry: 6
 	};
 }
-/** Lay the dimming over the 3D view, and nowhere else, with a hole for each mark, partway there while it glides. */
+/**
+* Where the dimming lies: the 3D view, and the Code panel too when a mark is on the code (both, for marks on both).
+* With the code fullscreen the view is hidden under it: the panel alone.
+*/
+function spotArea(rects) {
+	const view = state.renderer?.domElement.getBoundingClientRect() ?? null;
+	const panel = document.getElementById("scene-dock-panel");
+	const box = panel?.offsetParent ? panel.getBoundingClientRect() : null;
+	const inside = (r, b) => r.left + r.width / 2 >= b.left && r.left + r.width / 2 <= b.right && r.top + r.height / 2 >= b.top && r.top + r.height / 2 <= b.bottom;
+	if (document.body.classList.contains("code-fullscreen") && box) return box;
+	if (!box || !rects.some((r) => inside(r, box))) return view;
+	if (!view) return box;
+	const left = Math.min(view.left, box.left), top = Math.min(view.top, box.top);
+	return new DOMRect(left, top, Math.max(view.right, box.right) - left, Math.max(view.bottom, box.bottom) - top);
+}
+/** Lay the dimming over where the marks are (spotArea), and nowhere else, with a hole for each mark, partway there while it glides. */
 function fitSpotlight(rects) {
-	const view = state.renderer?.domElement.getBoundingClientRect();
+	const view = spotArea(rects);
 	if (!spot || !view) return;
 	spotRects = rects;
 	spot.style.left = `${view.left}px`;
@@ -34254,7 +34416,7 @@ function buildChatContext() {
 		const code = window.algebenchGetActiveCode();
 		if (code) runtime.activeCode = code;
 		const fixed = presentCodeSetting();
-		if (code && fixed !== "auto") runtime.presenterCode = fixed;
+		if ((code || presenterHasCode()) && fixed !== "auto") runtime.presenterCode = fixed;
 	} catch (e) {
 		console.warn("[chat] failed to read the active code:", e);
 	}
