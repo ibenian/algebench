@@ -37,26 +37,26 @@ ALGORITHMS = [
      "A queue visits nodes in order of distance from the start: all nodes one step away, then two, and so on. Mark a node visited when it is **enqueued**, not when it is dequeued, or it is queued twice. The first time BFS reaches a node is along a shortest path. **Multi-source BFS** starts with every source in the queue (rotting oranges, distance to the nearest gate).",
      "O(V + E) time, O(V) space for the queue and the visited set.",
      ["Word Ladder", "Rotting Oranges", "Shortest Path in Binary Matrix", "Open the Lock"]),
-    ("degrees", "Count degrees", "Count degrees (in, out, and peeling)", 0, ["representations"],
-     "a node defined by how many edges touch it (\"trusted by everyone\", \"the centre\"), sources and sinks, or peeling a graph layer by layer.",
-     "One pass over the edges counts each node's **in-degree** and **out-degree**, with no traversal. Sometimes the counts are the answer: the town judge has in-degree n − 1 and out-degree 0; nodes nothing points at (in-degree 0) are the ones every search must start from. Degrees also prove shape: they sum to 2E, a tree has V − 1 edges, and an Euler path needs balanced degrees. **Peeling** repeatedly removes the nodes whose degree hits a threshold: leaves (degree 1) layer by layer find a tree's centre, and nodes with in-degree 0 give Kahn's topological sort.",
-     "O(V + E) to count; peeling is O(V + E) too.",
-     ["Find the Town Judge", "Find Center of Star Graph", "Minimum Number of Vertices to Reach All Nodes", "Maximal Network Rank", "Minimum Height Trees"]),
     ("grid-graphs", "Grid graphs", "A grid is a graph (islands, flood fill)", 0, ["bfs", "dfs"],
      "a 2D grid of cells with moves up, down, left and right.",
      "Each cell is a node and each allowed move an edge, so BFS and DFS work unchanged; no adjacency list is needed, just the four direction offsets and a bounds check. Mark cells visited in place or in a set. Counting islands is counting connected components.",
      "O(rows × cols) time and space.",
      ["Number of Islands", "Max Area of Island", "Flood Fill", "Pacific Atlantic Water Flow", "Surrounded Regions"]),
-    ("cycle-detection", "Cycle detection", "Is there a cycle?", 0, ["dfs", "degrees"],
-     "can every task finish, is the graph a tree, deadlock, or a \"redundant\" edge.",
-     "**Directed:** DFS with three colours: white (new), grey (on the current path), black (done); reaching a grey node is a cycle. **Undirected:** DFS that ignores the edge back to its parent, or union-find: an edge whose ends are already connected closes a cycle. A graph is a tree exactly when it is connected and has V − 1 edges.",
-     "O(V + E).",
-     ["Course Schedule", "Graph Valid Tree", "Redundant Connection", "Find Eventual Safe States"]),
     ("bipartite", "Bipartite check", "Two teams (bipartite check)", 1, ["bfs", "dfs"],
      "split into two groups with every edge between groups, two-colouring, \"possible bipartition\".",
      "Colour the start node, then colour each neighbour the opposite colour with BFS or DFS. A neighbour that already has the same colour is an odd cycle: not bipartite. Run it from every uncoloured node, since the graph may be disconnected.",
      "O(V + E).",
      ["Is Graph Bipartite?", "Possible Bipartition"]),
+    ("degrees", "Count degrees", "Count degrees (in, out, and peeling)", 0, ["representations"],
+     "a node defined by how many edges touch it (\"trusted by everyone\", \"the centre\"), sources and sinks, or peeling a graph layer by layer.",
+     "One pass over the edges counts each node's **in-degree** and **out-degree**, with no traversal. Sometimes the counts are the answer: the town judge has in-degree n − 1 and out-degree 0; nodes nothing points at (in-degree 0) are the ones every search must start from. Degrees also prove shape: they sum to 2E, a tree has V − 1 edges, and an Euler path needs balanced degrees. **Peeling** repeatedly removes the nodes whose degree hits a threshold: leaves (degree 1) layer by layer find a tree's centre, and nodes with in-degree 0 give Kahn's topological sort.",
+     "O(V + E) to count; peeling is O(V + E) too.",
+     ["Find the Town Judge", "Find Center of Star Graph", "Minimum Number of Vertices to Reach All Nodes", "Maximal Network Rank", "Minimum Height Trees"]),
+    ("cycle-detection", "Cycle detection", "Is there a cycle?", 0, ["dfs", "degrees"],
+     "can every task finish, is the graph a tree, deadlock, or a \"redundant\" edge.",
+     "**Directed:** DFS with three colours: white (new), grey (on the current path), black (done); reaching a grey node is a cycle. **Undirected:** DFS that ignores the edge back to its parent, or union-find: an edge whose ends are already connected closes a cycle. A graph is a tree exactly when it is connected and has V − 1 edges.",
+     "O(V + E).",
+     ["Course Schedule", "Graph Valid Tree", "Redundant Connection", "Find Eventual Safe States"]),
     ("topological-sort", "Topo sort (Kahn / DFS)", "Order by dependencies (topological sort)", 0, ["degrees", "bfs", "dfs", "cycle-detection"],
      "prerequisites, build order, task scheduling: \"in what order can everything run?\"",
      "**Kahn's algorithm** counts in-degrees and repeatedly takes a node that waits on nothing. **DFS** appends a node after everything that depends on it and reverses the list. Both detect a cycle: Kahn by leftover nodes, DFS by meeting a node still on its path. The common algorithm patterns lesson plays both step by step.",
@@ -72,16 +72,16 @@ ALGORITHMS = [
      "**Kruskal** sorts edges by weight and adds each one that does not close a cycle (union-find tells). **Prim** grows one tree from a start node, always adding the cheapest edge that leaves it (a min-heap). Both are greedy and both are correct because the cheapest edge across any cut is safe.",
      "Kruskal O(E log E); Prim O(E log V).",
      ["Min Cost to Connect All Points", "Connecting Cities With Minimum Cost"]),
-    ("dijkstra", "Dijkstra", "Cheapest route (Dijkstra)", 1, ["bfs"],
-     "shortest or cheapest path when edges have non-negative weights.",
-     "A **min-heap** of (distance, node) always pops the closest unsettled node, which is then final; relaxing its edges may improve its neighbours. It is BFS with a priority queue instead of a plain queue. Skip stale heap entries whose distance is worse than the one recorded. Negative edges break it.",
-     "O((V + E) log V) with a binary heap.",
-     ["Network Delay Time", "Path with Minimum Effort", "Cheapest Flights Within K Stops", "Swim in Rising Water"]),
-    ("zero-one-bfs", "0-1 BFS", "Weights of 0 or 1 (0-1 BFS)", 1, ["dijkstra"],
+    ("zero-one-bfs", "0-1 BFS", "Weights of 0 or 1 (0-1 BFS)", 1, ["bfs"],
      "shortest path where every edge costs 0 or 1: free moves and paid moves.",
-     "A deque replaces the heap: push a node reached by a 0-edge to the **front** and one reached by a 1-edge to the **back**. The deque stays sorted by distance, so it is Dijkstra without the log factor.",
+     "BFS with a **deque**: push a node reached by a 0-edge to the **front** and one reached by a 1-edge to the **back**. The deque stays sorted by distance, so the closest node is always taken next. A node can now be reached again more cheaply, so its distance is lowered when that happens: the step Dijkstra builds on.",
      "O(V + E).",
      ["Minimum Cost to Make at Least One Valid Path", "Minimum Obstacle Removal"]),
+    ("dijkstra", "Dijkstra", "Cheapest route (Dijkstra)", 1, ["bfs", "zero-one-bfs"],
+     "shortest or cheapest path when edges have non-negative weights.",
+     "A **min-heap** of (distance, node) always pops the closest unsettled node, which is then final; relaxing its edges may improve its neighbours. It is BFS with a priority queue instead of a plain queue: 0-1 BFS kept two distances in order with a deque, a heap keeps any. Skip stale heap entries whose distance is worse than the one recorded. Negative edges break it.",
+     "O((V + E) log V) with a binary heap.",
+     ["Network Delay Time", "Path with Minimum Effort", "Cheapest Flights Within K Stops", "Swim in Rising Water"]),
     ("a-star", "A*", "Guided search (A*)", 2, ["dijkstra"],
      "shortest path with a good estimate of the remaining distance, such as grid pathfinding.",
      "Dijkstra ordered by distance so far **plus** a heuristic estimate of the distance left. With an admissible heuristic (never overestimating, like Manhattan distance on a grid) the first time the goal is popped is optimal, and far fewer nodes are explored.",
@@ -3642,7 +3642,7 @@ def dijkstra_scene(header):
     elements = elements_for('trace', 'dijNodes', DIJ_N)
     return run_scene('dijkstra', 'Cheapest route (Dijkstra)', header, """**Signal:** shortest or cheapest path when edges have **non-negative** weights: travel time, network delay, "minimum effort".
 
-BFS finds shortest paths when every edge costs the same: nodes leave the queue in order of distance. With weights, a plain queue no longer does that, so Dijkstra uses a **min-heap** of (distance, node): it always pops the **closest** node not yet settled.
+BFS finds shortest paths when every edge costs the same: nodes leave the queue in order of distance. 0-1 BFS kept that order for two costs with a deque. With any non-negative weights the waiting nodes can sit at many distances, so Dijkstra uses a **min-heap** of (distance, node): it always pops the **closest** node not yet settled.
 
 - **Settle:** when a node is popped, its distance is **final**. Anything still in the heap is at least as far, and with no negative edges a detour through it can only add. Settled nodes are green.
 - **Relax:** for each edge u → v of weight w, if `dist[u] + w` beats `dist[v]`, lower it, record `prev[v] = u`, and push the new entry. Pink nodes wait in the heap.
@@ -3759,7 +3759,7 @@ def zero_one_annotations():
     S = ZOB_SOURCE
     return [
         doc('deque', 'A double-ended queue: adding and removing at either end are $O(1)$.'),
-        kg(doc('zero_one_bfs', 'Shortest distances from `src` when every edge weighs 0 or 1, with a deque instead of a heap. $O(V + E)$.'),
+        kg(doc('zero_one_bfs', 'Shortest distances from `src` when every edge weighs 0 or 1, with a deque: BFS that can also take free edges. $O(V + E)$.'),
            'dsa.zero-one-bfs', 'dsa.dijkstra', 'dsa.deque'),
         doc('n', 'How many nodes there are, numbered `0` to `n - 1`.'),
         doc('adj', 'The adjacency list: `adj[u]` holds `(v, weight)`, each weight 0 or 1.'),
@@ -3770,9 +3770,9 @@ def zero_one_annotations():
         doc('v', 'A neighbour of `u`.'),
         doc('w', 'The edge\'s weight: `0` or `1`.'),
         doc_expr(S, "dist = [float('inf')] * n", "[float('inf')] * n", 'Every node unreached: infinitely far.'),
-        doc_expr(S, 'if dist[u] + w < dist[v]', 'dist[u] + w < dist[v]', 'Through `u` is shorter than the best way to `v` so far.'),
+        doc_expr(S, 'if dist[u] + w < dist[v]', 'dist[u] + w < dist[v]', 'Through `u` is shorter than the best way to `v` so far, so lower it: this is **relaxing** the edge. BFS never needs it, because there the first way found is the shortest.'),
         doc_expr(S, 'dq.appendleft(v)', 'dq.appendleft(v)', 'A 0-edge: `v` is as close as `u`, so it goes in front, where the nearest nodes are.'),
-        kg(doc_expr(S, '                    dq.append(v)', 'dq.append(v)', 'A 1-edge: `v` is one further, so it goes at the back. The deque stays in order of distance, as a heap would keep it.'),
+        kg(doc_expr(S, '                    dq.append(v)', 'dq.append(v)', 'A 1-edge: `v` is one further, so it goes at the back. The deque stays in order of distance with no sorting at all. With larger weights that takes a heap: Dijkstra.'),
            'dsa.zero-one-bfs', 'dsa.deque', 'dsa.heap'),
     ]
 
@@ -3786,7 +3786,7 @@ def zero_one_sections():
           hint='The front of the deque is always the closest node waiting.'),
         S('z-relax', 'A shorter way? Front for free, back for one', 'for v, w in adj[u]', 'dq.append(v)',
           hint='If going through u is shorter, lower v\'s distance; a free edge puts v at the front, a paid one at the back.',
-          prompt='Explain why pushing 0-edges to the front and 1-edges to the back keeps the deque sorted by distance, so that it works like Dijkstra\'s heap.'),
+          prompt='Explain why pushing 0-edges to the front and 1-edges to the back keeps the deque sorted by distance, so the closest node is always at the front.'),
         S('z-return', 'Every distance from the source', 'return dist', None),
     ]
 
@@ -3837,12 +3837,14 @@ def zero_one_scene(header):
     ]
     return run_scene('zero-one-bfs', 'Weights of 0 or 1 (0-1 BFS)', header, """**Signal:** shortest path where every edge costs **0 or 1**: free moves and paid moves. "Minimum obstacles to remove", "minimum arrows to flip", walls you may break.
 
-Dijkstra needs a heap only to keep the waiting nodes **sorted by distance**. With weights of only 0 and 1, a **deque** stays sorted by itself:
+BFS works because its queue holds the waiting nodes **in order of distance**: every edge costs one step, so a new node always belongs at the back. Give some edges a cost of 0 and that breaks: a node reached for free is as close as the one being processed, and must not wait behind nodes that are further. A **deque** (a queue open at both ends) puts it right:
 
 - **Free edge (0):** v is exactly as far as u, the closest waiting node. It belongs at the **front**: `appendleft`.
 - **Paid edge (1):** v is one further. Nothing waiting is further than that, so it belongs at the **back**: `append`.
 
-So the deque only ever holds two distances, d at the front and d + 1 behind them, and `popleft` always takes the closest node, as Dijkstra's heap would, in O(1) instead of O(log V). Each cell reads **distance:node**.
+So the deque only ever holds two distances, d at the front and d + 1 behind them, and `popleft` always takes the closest node. Each cell reads **distance:node**.
+
+**One thing is new compared with BFS.** There a node was labelled once, the first time it was seen, and never again. Here the first way found is not always the cheapest, so the code tests `dist[u] + w < dist[v]` and **lowers** the distance whenever a cheaper way turns up. Lowering a distance along an edge is called **relaxing** the edge; every weighted shortest-path algorithm from here on is built from it.
 
 Here 1 is first reached by the paid edge 0 → 1 at distance 1, then by the free path 0 → 2 → 4 → 1 at distance **0**. It goes to the front, and its old entry at the back is taken later and finds nothing to improve: a node can sit in the deque twice, harmlessly.
 
@@ -3850,12 +3852,12 @@ The same happens one level on. Node 6 is first reached through 3 by a second pai
 
 Teal edges are free; a node's colour is its distance (green 0, blue 1, orange 2).
 
-With every weight 1, this is plain BFS; with weights larger than 1, use Dijkstra.
+With every weight 1, this is plain BFS. With weights larger than 1 a deque is not enough: the waiting nodes can be at many different distances, and keeping those in order takes a heap. That is **Dijkstra**, the next scene.
 
 **Cost:** O(V + E).
 
 **Practice:** Minimum Cost to Make at Least One Valid Path in a Grid, Minimum Obstacle Removal to Reach Corner.""",
-        'Explain why a free edge goes to the front and a paid edge to the back, and why that keeps the deque sorted like Dijkstra\'s heap. Ask the learner to predict where each push goes and which node is taken next.',
+        'Explain why a free edge goes to the front and a paid edge to the back, and why that keeps the deque sorted by distance, so the closest node is always taken next. Point out that a distance can now be lowered after it is first set (relaxing), which BFS never does. Ask the learner to predict where each push goes and which node is taken next.',
         'zero_one_bfs.py', ZOB_SOURCE, trace, elements, sections=zero_one_sections(), annotations=zero_one_annotations(),
         data={'zobNodes': nodes},
         first={'title': 'Free edges to the front, paid to the back', 'description': 'A deque that stays sorted by distance.'})
@@ -5421,9 +5423,11 @@ GLOSSARY = {
 # them. Each algorithm is referenced at its scene (listed before the problems, so it wins the scene's opening view),
 # and later steps name what they teach, so the focus follows navigation.
 def _at(scene, step=None, label=None):
-    ref = {'scene': scene}
+    """A place in the lesson, by scene id and step id, so it survives reordering: stored as their indices."""
+    k = next(i for i, sc in enumerate(scenes) if sc['id'] == scene)
+    ref = {'scene': k}
     if step is not None:
-        ref['step'] = step
+        ref['step'] = next(i for i, st in enumerate(scenes[k]['steps']) if st['id'] == step)
     if label:
         ref['label'] = label
     return ref
@@ -5443,94 +5447,94 @@ def _c(cid, label, category, glossary=None, definition=None, refs=None):
 CONCEPTS = [
     _c('dsa.graph-algorithm-map', 'Choosing a Graph Algorithm', 'technique',
        definition='Reading the question (reach? order? cheapest? every pair? capacities?) to pick the graph algorithm that fits.',
-       refs=[_at(0, None, 'The map')]),
+       refs=[_at('index', None, 'The map')]),
     # Representations and basic ideas
     _c('dsa.graph', 'Graph', 'data-structure', definition='Nodes joined by edges, directed or not, weighted or not. Every algorithm here walks one.'),
-    _c('dsa.adjacency-list', 'Adjacency List', 'data-structure', 'adjacency list', refs=[_at(1, None, 'Store a graph')]),
+    _c('dsa.adjacency-list', 'Adjacency List', 'data-structure', 'adjacency list', refs=[_at('representations', None, 'Store a graph')]),
     _c('dsa.adjacency-matrix', 'Adjacency Matrix', 'data-structure', 'adjacency matrix'),
     _c('dsa.edge-list', 'Edge List', 'data-structure', 'edge list'),
     _c('dsa.directed-graph', 'Directed Graph', 'concept', 'directed'),
     _c('dsa.undirected-graph', 'Undirected Graph', 'concept', 'undirected'),
     _c('dsa.dag', 'Directed Acyclic Graph', 'data-structure', 'DAG'),
-    _c('dsa.degree', 'Degree', 'concept', 'degree', refs=[_at(4, None, 'Count degrees')]),
-    _c('dsa.in-degree', 'In-Degree', 'concept', 'in-degree', refs=[_at(4, 0, 'Town judge')]),
+    _c('dsa.degree', 'Degree', 'concept', 'degree', refs=[_at('degrees', None, 'Count degrees')]),
+    _c('dsa.in-degree', 'In-Degree', 'concept', 'in-degree', refs=[_at('degrees', 'run', 'Town judge')]),
     _c('dsa.degree-peeling', 'Peeling by Degree', 'technique',
        definition='Repeatedly removing the nodes of degree 1 (the leaves), layer by layer, until the centre is left.',
-       refs=[_at(4, 1, 'Tree centre')]),
+       refs=[_at('degrees', 'peel', 'Tree centre')]),
     _c('dsa.visited-set', 'Visited Set', 'invariant', 'visited'),
     _c('dsa.sentinel', 'Sentinel Value', 'technique', 'sentinel'),
     # Traversals
-    _c('dsa.dfs', 'Depth-First Search', 'technique', 'DFS', refs=[_at(2, None, 'Go deep first')]),
-    _c('dsa.bfs', 'Breadth-First Search', 'technique', 'BFS', refs=[_at(3, None, 'Level by level')]),
+    _c('dsa.dfs', 'Depth-First Search', 'technique', 'DFS', refs=[_at('dfs', None, 'Go deep first')]),
+    _c('dsa.bfs', 'Breadth-First Search', 'technique', 'BFS', refs=[_at('bfs', None, 'Level by level')]),
     _c('dsa.recursion', 'Recursion', 'technique', definition='A function calling itself on a smaller problem; recursive DFS uses the call stack as its stack.'),
     _c('dsa.deque', 'Deque', 'data-structure', 'deque'),
     _c('dsa.multi-source-bfs', 'Multi-Source BFS', 'technique', 'multi-source BFS'),
     _c('dsa.grid-traversal', 'Grid Traversal', 'technique',
        definition='Treating a matrix as a graph whose nodes are cells and whose edges join neighbours, then flooding it with DFS or BFS.',
-       refs=[_at(5, None, 'A grid is a graph')]),
-    _c('dsa.flood-fill', 'Flood Fill', 'technique', 'flood fill', refs=[_at(5, 0, 'By DFS'), _at(5, 1, 'By BFS')]),
+       refs=[_at('grid-graphs', None, 'A grid is a graph')]),
+    _c('dsa.flood-fill', 'Flood Fill', 'technique', 'flood fill', refs=[_at('grid-graphs', 'run', 'By DFS'), _at('grid-graphs', 'bfs', 'By BFS')]),
     _c('dsa.connected-components', 'Connected Components', 'problem', 'connected component'),
     # Cycles and colouring
     _c('dsa.graph-cycle-detection', 'Cycle Detection in a Graph', 'technique', 'cycle',
-       refs=[_at(6, None, 'Is there a cycle?')]),
+       refs=[_at('cycle-detection', None, 'Is there a cycle?')]),
     _c('dsa.three-state-dfs', 'Three-State DFS', 'technique',
        definition='Marking nodes new, in progress and done: meeting an in-progress node again is a back edge, so a cycle.',
-       refs=[_at(6, 0, 'Directed: three states')]),
+       refs=[_at('cycle-detection', 'run', 'Directed: three states')]),
     _c('dsa.back-edge', 'Back Edge', 'concept', 'back edge'),
     _c('dsa.skip-parent', 'Skipping the Parent', 'technique',
        definition='In an undirected graph each edge is seen from both ends; the edge back to the parent is not a cycle.',
-       refs=[_at(6, 1, 'Undirected: skip the parent')]),
-    _c('dsa.bipartite', 'Bipartite Graph', 'concept', 'bipartite', refs=[_at(7, None, 'Two teams')]),
+       refs=[_at('cycle-detection', 'undirected', 'Undirected: skip the parent')]),
+    _c('dsa.bipartite', 'Bipartite Graph', 'concept', 'bipartite', refs=[_at('bipartite', None, 'Two teams')]),
     _c('dsa.two-colouring', 'Two-Colouring', 'technique',
        definition='Giving each node one of two colours so every edge joins different colours, by BFS or DFS; a clash means an odd cycle.',
-       refs=[_at(7, 0, 'Colour by BFS'), _at(7, 2, 'Colour by DFS')]),
-    _c('dsa.odd-cycle', 'Odd Cycle', 'concept', 'odd cycle', refs=[_at(7, 1, 'An odd cycle')]),
+       refs=[_at('bipartite', 'run', 'Colour by BFS'), _at('bipartite', 'dfs', 'Colour by DFS')]),
+    _c('dsa.odd-cycle', 'Odd Cycle', 'concept', 'odd cycle', refs=[_at('bipartite', 'odd', 'An odd cycle')]),
     # Ordering and grouping
-    _c('dsa.topological-sort', 'Topological Sort', 'technique', 'topological sort', refs=[_at(8, None, 'Order by dependencies')]),
+    _c('dsa.topological-sort', 'Topological Sort', 'technique', 'topological sort', refs=[_at('topological-sort', None, 'Order by dependencies')]),
     _c('dsa.dfs-finish-order', 'DFS Finish Order', 'technique',
        definition="A node finishes after everything it reaches; listing nodes by finish time, reversed, gives a topological order.",
-       refs=[_at(8, 0, 'Finish order, reversed')]),
-    _c('dsa.kahn', "Kahn's Algorithm", 'technique', "Kahn's algorithm", refs=[_at(8, 1, 'Kahn'), _at(6, 2, 'Count indegrees')]),
-    _c('dsa.union-find', 'Union-Find', 'data-structure', 'union-find', refs=[_at(9, None, 'Group as edges arrive')]),
+       refs=[_at('topological-sort', 'run', 'Finish order, reversed')]),
+    _c('dsa.kahn', "Kahn's Algorithm", 'technique', "Kahn's algorithm", refs=[_at('topological-sort', 'kahn', 'Kahn'), _at('cycle-detection', 'indegree', 'Count indegrees')]),
+    _c('dsa.union-find', 'Union-Find', 'data-structure', 'union-find', refs=[_at('union-find', None, 'Group as edges arrive')]),
     _c('dsa.path-compression', 'Path Compression', 'technique', 'path compression'),
     _c('dsa.union-by-rank', 'Union by Rank', 'technique', 'union by rank'),
     # Spanning trees
-    _c('dsa.mst', 'Minimum Spanning Tree', 'problem', 'minimum spanning tree', refs=[_at(10, None, 'Connect everything cheaply')]),
-    _c('dsa.kruskal', "Kruskal's Algorithm", 'technique', "Kruskal's algorithm", refs=[_at(10, 0, 'Cheapest edge first')]),
-    _c('dsa.prim', "Prim's Algorithm", 'technique', "Prim's algorithm", refs=[_at(10, 1, 'Grow one tree')]),
+    _c('dsa.mst', 'Minimum Spanning Tree', 'problem', 'minimum spanning tree', refs=[_at('mst', None, 'Connect everything cheaply')]),
+    _c('dsa.kruskal', "Kruskal's Algorithm", 'technique', "Kruskal's algorithm", refs=[_at('mst', 'run', 'Cheapest edge first')]),
+    _c('dsa.prim', "Prim's Algorithm", 'technique', "Prim's algorithm", refs=[_at('mst', 'prim', 'Grow one tree')]),
     _c('dsa.cut-property', 'Cut Property', 'invariant', 'cut property'),
     # Shortest paths
     _c('dsa.shortest-path', 'Shortest Path', 'problem', 'shortest path'),
     _c('dsa.relaxation', 'Edge Relaxation', 'technique', 'relax'),
-    _c('dsa.dijkstra', "Dijkstra's Algorithm", 'technique', "Dijkstra's algorithm", refs=[_at(11, None, 'Cheapest route')]),
+    _c('dsa.dijkstra', "Dijkstra's Algorithm", 'technique', "Dijkstra's algorithm", refs=[_at('dijkstra', None, 'Cheapest route')]),
     _c('dsa.heap', 'Heap', 'data-structure', 'heap'),
-    _c('dsa.zero-one-bfs', '0-1 BFS', 'technique', '0-1 BFS', refs=[_at(12, None, 'Weights of 0 or 1')]),
-    _c('dsa.a-star', 'A* Search', 'technique', 'A*', refs=[_at(13, None, 'Guided search')]),
+    _c('dsa.zero-one-bfs', '0-1 BFS', 'technique', '0-1 BFS', refs=[_at('zero-one-bfs', None, 'Weights of 0 or 1')]),
+    _c('dsa.a-star', 'A* Search', 'technique', 'A*', refs=[_at('a-star', None, 'Guided search')]),
     _c('dsa.heuristic', 'Heuristic', 'concept', 'heuristic'),
     _c('dsa.admissible-heuristic', 'Admissible Heuristic', 'invariant', 'admissible'),
-    _c('dsa.bellman-ford', 'Bellman-Ford', 'technique', 'Bellman-Ford', refs=[_at(14, None, 'Negative edges')]),
-    _c('dsa.negative-cycle', 'Negative Cycle', 'concept', 'negative cycle', refs=[_at(14, 1, 'A negative cycle')]),
-    _c('dsa.floyd-warshall', 'Floyd-Warshall', 'technique', 'Floyd-Warshall', refs=[_at(15, None, 'Every pair at once')]),
+    _c('dsa.bellman-ford', 'Bellman-Ford', 'technique', 'Bellman-Ford', refs=[_at('bellman-ford', None, 'Negative edges')]),
+    _c('dsa.negative-cycle', 'Negative Cycle', 'concept', 'negative cycle', refs=[_at('bellman-ford', 'negative-cycle', 'A negative cycle')]),
+    _c('dsa.floyd-warshall', 'Floyd-Warshall', 'technique', 'Floyd-Warshall', refs=[_at('floyd-warshall', None, 'Every pair at once')]),
     _c('dsa.all-pairs-shortest-paths', 'All-Pairs Shortest Paths', 'problem',
-       definition='The shortest distance between every pair of nodes.', refs=[_at(15, None, 'Every pair')]),
+       definition='The shortest distance between every pair of nodes.', refs=[_at('floyd-warshall', None, 'Every pair')]),
     # Connectivity
-    _c('dsa.bridge', 'Bridge', 'concept', 'bridge', refs=[_at(16, None, 'Critical edges')]),
-    _c('dsa.articulation-point', 'Articulation Point', 'concept', 'articulation point', refs=[_at(16, None, 'Critical nodes')]),
+    _c('dsa.bridge', 'Bridge', 'concept', 'bridge', refs=[_at('bridges', None, 'Critical edges')]),
+    _c('dsa.articulation-point', 'Articulation Point', 'concept', 'articulation point', refs=[_at('bridges', None, 'Critical nodes')]),
     _c('dsa.low-link', 'Low-Link Values', 'technique', 'low-link'),
-    _c('dsa.scc', 'Strongly Connected Component', 'concept', 'strongly connected component', refs=[_at(17, None, 'Mutual reachability')]),
+    _c('dsa.scc', 'Strongly Connected Component', 'concept', 'strongly connected component', refs=[_at('scc', None, 'Mutual reachability')]),
     # Euler paths and flow
-    _c('dsa.hierholzer', "Hierholzer's Algorithm", 'technique', "Hierholzer's algorithm", refs=[_at(18, None, 'Use every edge once')]),
-    _c('dsa.euler-path', 'Euler Path', 'problem', 'Euler path', refs=[_at(18, None, 'Euler path')]),
-    _c('dsa.max-flow', 'Maximum Flow', 'problem', 'max flow', refs=[_at(19, None, 'Push as much as fits')]),
+    _c('dsa.hierholzer', "Hierholzer's Algorithm", 'technique', "Hierholzer's algorithm", refs=[_at('euler-path', None, 'Use every edge once')]),
+    _c('dsa.euler-path', 'Euler Path', 'problem', 'Euler path', refs=[_at('euler-path', None, 'Euler path')]),
+    _c('dsa.max-flow', 'Maximum Flow', 'problem', 'max flow', refs=[_at('max-flow', None, 'Push as much as fits')]),
     _c('dsa.augmenting-path', 'Augmenting Path', 'technique', 'augmenting path'),
     _c('dsa.residual-graph', 'Residual Graph', 'concept', 'residual graph'),
-    _c('dsa.bipartite-matching', 'Bipartite Matching', 'problem', 'bipartite matching', refs=[_at(19, None, 'Matching')]),
+    _c('dsa.bipartite-matching', 'Bipartite Matching', 'problem', 'bipartite matching', refs=[_at('max-flow', None, 'Matching')]),
     # Problems the scenes solve
     _c('dsa.town-judge', 'Find the Town Judge', 'problem',
-       definition='Find the one person everyone trusts who trusts nobody: in-degree n − 1, out-degree 0.', refs=[_at(4, None, 'Town judge')]),
+       definition='Find the one person everyone trusts who trusts nobody: in-degree n − 1, out-degree 0.', refs=[_at('degrees', None, 'Town judge')]),
     _c('dsa.course-schedule', 'Course Schedule', 'problem',
        definition='Order courses so each comes after its prerequisites, or report that a cycle makes it impossible.',
-       refs=[_at(8, None, 'Course order')]),
+       refs=[_at('topological-sort', None, 'Course order')]),
     _c('cs.time-complexity', 'Time Complexity', 'analysis', definition='How the running time grows with the input size, in big-O.'),
 ]
 
@@ -5614,7 +5618,7 @@ RELATIONS = [
     _r('dsa.dijkstra', 'uses', 'dsa.relaxation'),
     _r('dsa.zero-one-bfs', 'solves', 'dsa.shortest-path', 'Weights of 0 or 1.'),
     _r('dsa.zero-one-bfs', 'uses', 'dsa.deque', 'Free edges to the front, paid to the back.'),
-    _r('dsa.zero-one-bfs', 'specializes', 'dsa.dijkstra'),
+    _r('dsa.zero-one-bfs', 'specializes', 'dsa.dijkstra', 'The same order of processing, kept by a deque because there are only two costs.'),
     _r('dsa.a-star', 'specializes', 'dsa.dijkstra', 'Priority = distance so far + a heuristic estimate of what is left.'),
     _r('dsa.a-star', 'uses', 'dsa.heuristic'),
     _r('dsa.a-star', 'uses', 'dsa.admissible-heuristic', 'An estimate that never overshoots keeps the answer optimal.'),
