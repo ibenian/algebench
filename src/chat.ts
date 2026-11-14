@@ -20,7 +20,7 @@ import { playbackPosition } from '/step-player.js';
 import { speechText, extractInlineToolCalls } from '/speech-text.js';
 import { visibleAnnotationTexts } from '/labels.js';
 import { compileExpr, evalExpr } from '/expr.js';
-import { presenterOn, presentQuestion, stopPresenting, presentCodeSetting, presenterHasCode } from '/presenter.js';
+import { presenterOn, presenting, presentQuestion, stopPresenting, presentCodeSetting, presenterHasCode } from '/presenter.js';
 import type { CodeMode } from '/presenter.js';
 import { invokeExpert, ExpertError } from '/expert-client.js';
 import { setLanguage } from '/language.js';
@@ -166,9 +166,9 @@ const COMMON_PROMPTS: {label: string; prompt: string; display?: string; takesOve
     {label: 'Ask me about the current scene', takesOver: true, prompt: "Ask me one question about this scene's main idea. Wait for my answer before explaining."},
     // Quiz mode lasts beyond one reply: the request stays in the history, so the tutor keeps asking until told otherwise.
     {label: 'Quiz mode', takesOver: true, prompt: "Switch to quiz mode: ask me one question at a time about this lesson, starting with what is on screen. After each answer, tell me briefly whether I'm right and why, then ask the next question, a little harder each time. Keep quizzing me until I ask for something else."},
-    // Interview mode lasts like quiz mode, and steers by where the reader is: the question at the start, guiding
+    // "Interview me" lasts like quiz mode, and steers by where the reader is: the question at the start, guiding
     // questions mid-run. Its options arrive as preset prompt chips, refreshed each turn.
-    {label: 'Interview mode', display: '🎤 Interview mode', takesOver: true, prompt: "Switch to interview mode: act as a friendly but rigorous technical interviewer for the problem in this scene, and stay in role until I ask for something else. Read where I am from the scene, step and execution state. At the start (the first step, or the first execution state), present the question as an interviewer would: a short, natural problem statement with a small example, then ask how I'd approach it, without hinting at the pattern. Mid-run, treat the current state as where we are in my solution: ask one guiding question at a time about the next key decision the algorithm makes (what to check, what to store, why it's correct), wait for my answer, and react like an interviewer: confirm what's right, probe what's vague, and nudge me back when I drift, without handing over the answer. You know the algorithm's key steps, so pace the interview through them, raise an edge case or ask for the complexity when it fits, and close by summarizing how I did. After every reply, call set_preset_prompts with 2 to 4 short options that fit the moment. They are things I can ask of you as the candidate, such as 'Give me a hint', 'Edge cases?', 'Check my approach', 'What's the complexity?' or 'I'm stuck', never possible answers to your question: no option may name the technique, an action the algorithm takes, or the next step."},
+    {label: 'Interview me', display: '🎤 Interview me', takesOver: true, prompt: "Switch to interview mode: act as a friendly but rigorous technical interviewer for the problem in this scene, and stay in role until I ask for something else. Read where I am from the scene, step and execution state. At the start (the first step, or the first execution state), present the question as an interviewer would: a short, natural problem statement with a small example, then ask how I'd approach it, without hinting at the pattern. Mid-run, treat the current state as where we are in my solution: ask one guiding question at a time about the next key decision the algorithm makes (what to check, what to store, why it's correct), wait for my answer, and react like an interviewer: confirm what's right, probe what's vague, and nudge me back when I drift, without handing over the answer. You know the algorithm's key steps, so pace the interview through them, raise an edge case or ask for the complexity when it fits, and close by summarizing how I did. After every reply, call set_preset_prompts with 2 to 4 short options that fit the moment. They are things I can ask of you as the candidate, such as 'Give me a hint', 'Edge cases?', 'Check my approach', 'What's the complexity?' or 'I'm stuck', never possible answers to your question: no option may name the technique, an action the algorithm takes, or the next step."},
     // The roles of interview mode swapped: the tutor is the candidate and models how a strong one works a problem
     // out, starting with the clarifying questions; the reader plays the interviewer.
     {label: 'You be the candidate', display: '🧑‍💻 You be the candidate', takesOver: true, prompt: "Switch roles: put yourself in the place of the person being interviewed on the problem in this scene, and I am the interviewer. Stay in role until I ask for something else. Show me how a strong candidate thinks, out loud and in the first person, as if you had not seen the solution: never jump to the known answer. First, before any approach, ask me the probing questions a good candidate asks to pin the problem down (the input's size and range, duplicates, empty or degenerate input, what to return when there is no answer, whether the input may be modified, what matters more: time or memory), two or three at a time, and wait for my answers. If I say \"you decide\", state the assumption you will work under and go on. Then reason through it step by step, one stage per reply, stopping after each for my reaction: restate the problem in your own words with a small example worked by hand; the brute force and its cost; what it wastes, and the observation that removes the waste; the approach you settle on and why it is correct; a dry run on the example; the edge cases; the time and space complexity. Use the values on screen when a concrete case helps. When I push back or add a constraint, respond as a candidate would: reconsider aloud and adjust. Write code only when I ask for it. After every reply, call set_preset_prompts with 2 to 4 short options an interviewer might say next, such as 'You decide', 'Go on', 'Why is that correct?', 'Can you do better?', 'What about an empty input?' or 'Write the code'."},
@@ -990,11 +990,44 @@ const sendChatMessage = singleFlightSender(() => chatSending, _sendTurn);
 let autoTurnAbort: AbortController | null = null;
 window.algebenchCancelAutoTurn = () => autoTurnAbort?.abort();
 
-async function _sendTurn(text: string, { silent, noTools, display, typed, asked }: { silent: boolean; noTools: boolean; display?: string; typed?: boolean; asked?: boolean }): Promise<void> {
+type TurnOptions = { silent: boolean; noTools: boolean; display?: string; typed?: boolean; asked?: boolean };
+// The walk-through answering the last turn, while it plays.
+let walkthroughPlaying: Promise<void> | null = null;
+// Questions given a second turn of their own already: one left unanswered again is not asked a third time.
+const answeredAgain = new Set<string>();
+
+/**
+ * One turn the learner sees. A question of theirs left unanswered before it (its walk-through was cut off before a
+ * word, by narration or by this very ask) is answered first, in a turn of its own, and this one after it: asked
+ * together, the tutor answers the older one and the new one is lost.
+ */
+async function _sendTurn(text: string, opts: TurnOptions): Promise<void> {
+    if (opts.silent) return _runTurn(text, opts, false);
+    // A walk-through just stopped before its first word leaves an empty reply behind for a moment: not an answer.
+    if (!presenting()) while (chatHistory.length && chatHistory[chatHistory.length - 1]!.role === 'assistant' && !chatHistory[chatHistory.length - 1]!.text) chatHistory.pop();
+    const pending = chatHistory[chatHistory.length - 1];
+    const earlier = pending?.role === 'user' && pending.text ? pending.text : null;
+    if (!earlier) return _runTurn(text, opts, false);
+    chatHistory.pop();
+    if (answeredAgain.has(earlier)) return _runTurn(text, opts, false);
+    answeredAgain.add(earlier);
+    // This question's bubble shows now; its place in the history comes after the earlier one's answer.
+    setChatSending(true);
+    addChatMessage('user', opts.display ?? text);
+    chatHistory.pop();
+    await _runTurn(earlier, { silent: false, noTools: false }, true);
+    setChatSending(true);
+    if (walkthroughPlaying) await walkthroughPlaying.catch(() => undefined);
+    return _runTurn(text, opts, true);
+}
+
+/** `shown`: the learner's bubble is already in the chat (the question is added to the history only). */
+async function _runTurn(text: string, { silent, noTools, display, typed, asked }: TurnOptions, shown: boolean): Promise<void> {
     setChatSending(true);
     const abort = silent && !asked ? new AbortController() : null;
     autoTurnAbort = abort;
-    if (!silent) {
+    if (!silent && shown) chatHistory.push({ role: 'user', text });
+    else if (!silent) {
         addChatMessage('user', display ?? text);
         // The bubble shows `display`; the history the tutor reads keeps the full request.
         if (display) chatHistory[chatHistory.length - 1]!.text = text;
@@ -1291,7 +1324,11 @@ async function _sendTurn(text: string, { silent, noTools, display, typed, asked 
         // A walk-through files what it said as the reply (presentAfter), in place of the unshown text.
         if (!presentAfter) chatHistory.push({ role: 'assistant', text: reply.text });
         for (const said of builderTurns) chatHistory.push({ role: 'assistant', text: said });
-        if (presentAfter) void presentAfter();
+        if (presentAfter) {
+            const playing = presentAfter().catch(() => undefined);
+            walkthroughPlaying = playing;
+            void playing.then(() => { if (walkthroughPlaying === playing) walkthroughPlaying = null; });
+        }
 
         while (chatHistory.length > CHAT_HISTORY_MAX) {
             chatHistory.shift();
@@ -1792,6 +1829,7 @@ window.algebenchTTSActive = function(): boolean {
 };
 
 window.algebenchStopTTS = function() {
+    dropPreparedSpeech();
     ++ttsRequestId;
     ttsPausedByUser = false;
     ttsHasOutputFile = false;
@@ -1842,6 +1880,59 @@ window.algebenchSpeakText = function(text, onEnd, owner = 'chat') {
 
 // ---- Core streaming speakText ----
 
+function requestSpeech(clean: string, abort: AbortController): Promise<Response> {
+    return fetch('/api/tts/stream', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: abort.signal,
+        body: JSON.stringify({
+            text: clean,
+            character: selectedTtsCharacter || 'joker',
+            voice: selectedTtsVoice || 'Charon',
+            mode: (selectedTtsMode === 'silent') ? 'perform' : (selectedTtsMode || 'read'),
+        }),
+    });
+}
+
+/** Speech requested before it is needed, by its text: a walk-through's next beat, fetched while this one plays. */
+const preparedSpeech = new Map<string, { abort: AbortController; response: Promise<Response> }>();
+const dropPreparedSpeech = () => { for (const p of preparedSpeech.values()) p.abort.abort(); preparedSpeech.clear(); };
+
+/** The same response, read as it arrives whether or not anyone is listening yet, so the server is never held up. */
+function drained(res: Response): Response {
+    if (!res.ok || !res.body) return res;
+    const reader = res.body.getReader();
+    const stream = new ReadableStream<Uint8Array>({
+        start(controller) {
+            void (async () => {
+                for (;;) {
+                    const { done, value } = await reader.read();
+                    if (done) { controller.close(); return; }
+                    controller.enqueue(value);
+                }
+            })().catch(err => controller.error(err));
+        },
+        cancel() { void reader.cancel(); },
+    });
+    return new Response(stream, { status: res.status, headers: res.headers });
+}
+
+/** Fetch the speech for `text` now, to be played by a later algebenchSpeakText of the same text. Two are kept at
+ *  most (the beat about to speak and the one after it); an older one is dropped. */
+window.algebenchPrepareSpeech = function(text: string): void {
+    const clean = speechText(stripGlossaryMarkers(text));
+    if (!clean || preparedSpeech.has(clean) || !_ensureTTSPlayer()) return;
+    while (preparedSpeech.size >= 2) {
+        const [oldest, entry] = preparedSpeech.entries().next().value!;
+        entry.abort.abort(); preparedSpeech.delete(oldest);
+    }
+    const abort = new AbortController();
+    const response = requestSpeech(clean, abort).then(drained);
+    // Never played (the walk-through stopped): the failure is nobody's.
+    response.catch(() => {});
+    preparedSpeech.set(clean, { abort, response });
+};
+
 async function speakText(text: string, { explicit = false }: { explicit?: boolean } = {}): Promise<void> {
     if (selectedTtsMode === 'silent' && !explicit) return;
 
@@ -1864,21 +1955,14 @@ async function speakText(text: string, { explicit = false }: { explicit?: boolea
     if (ttsAbortController) { ttsAbortController.abort(); ttsAbortController = null; }
     // What is still sounding stops now, not when the new voice's first sound arrives a moment later.
     player.stop();
-    const abort = new AbortController();
+    // Speech asked for ahead of time (algebenchPrepareSpeech) is already on its way: it starts without the wait.
+    const ready = preparedSpeech.get(clean);
+    preparedSpeech.delete(clean);
+    const abort = ready?.abort ?? new AbortController();
     ttsAbortController = abort;
     let response: Response;
     try {
-        response = await fetch('/api/tts/stream', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            signal: abort.signal,
-            body: JSON.stringify({
-                text: clean,
-                character: selectedTtsCharacter || 'joker',
-                voice: selectedTtsVoice || 'Charon',
-                mode: (selectedTtsMode === 'silent') ? 'perform' : (selectedTtsMode || 'read'),
-            }),
-        });
+        response = await (ready?.response ?? requestSpeech(clean, abort));
         if (!response.ok || ttsRequestId !== myId) return;
 
         ttsHasOutputFile = response.headers.get('X-TTS-Has-Output-File') === '1';

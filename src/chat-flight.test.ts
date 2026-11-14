@@ -118,10 +118,10 @@ test('a display text reaches the turn sender with the full text, and queues with
     const turns: unknown[] = [];
     let busy = false, release!: () => void;
     const send = singleFlightSender(() => busy, async (text, opts) => { turns.push([text, opts]); busy = true; await new Promise<void>(r => { release = r; }); busy = false; });
-    const first = send('long rules…', { display: '🎤 Interview mode' });
+    const first = send('long rules…', { display: '🎤 Interview me' });
     const second = send('more rules…', { display: 'short' });
     release(); await first; await new Promise(r => setTimeout(r, 0)); release(); await second;
-    assert.deepEqual(turns, [['long rules…', { silent: false, noTools: false, display: '🎤 Interview mode' }], ['more rules…', { silent: false, noTools: false, display: 'short' }]]);
+    assert.deepEqual(turns, [['long rules…', { silent: false, noTools: false, display: '🎤 Interview me' }], ['more rules…', { silent: false, noTools: false, display: 'short' }]]);
 });
 
 test('a typed message reaches the turn sender marked typed, and queues with it', async () => {

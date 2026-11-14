@@ -32318,6 +32318,8 @@ function speak$1(text, into, r) {
 		}, Math.max(1500, text.split(/\s+/).length * 260));
 	});
 }
+/** How long after a beat starts writing its voice starts. */
+var VOICE_LAG_MS = 350;
 /** What the expert is told about the view: the lesson around it, what is on screen, and the run's states. */
 function describeView(question, codeMode = "off") {
 	const ctx = window.algebenchBuildChatContext?.();
@@ -32529,7 +32531,8 @@ async function playBeats(steps, body, r, onBeat) {
 	}
 	ensurePointer().classList.add("on");
 	const said = [];
-	for (const beat of steps) {
+	if (steps[0]?.say) window.algebenchPrepareSpeech?.(steps[0].say);
+	for (const [at, beat] of steps.entries()) {
 		alive(r);
 		if (beat.frame >= 0) await dragSliderTo(beat.frame, r);
 		if (beat.slider?.startsWith("slider:") && typeof beat.slider_to === "number") await dragParamTo(beat.slider.slice(7), beat.slider_to, r);
@@ -32550,15 +32553,16 @@ async function playBeats(steps, body, r, onBeat) {
 			}
 		}
 		if (beat.erase_draw?.length) await eraseSketch(beat.erase_draw, r);
+		const line = document.createElement("p");
+		line.className = "ai-present-line";
+		body.append(line);
+		const words = (!!beat.write || !!beat.board?.length ? sleep(VOICE_LAG_MS) : Promise.resolve()).then(() => r === run ? speak$1(beat.say, line, r) : void 0);
+		if (steps[at + 1]?.say) window.algebenchPrepareSpeech?.(steps[at + 1].say);
 		for (const t of beat.board ?? []) {
 			const n = noteByText.get(noteKey(t));
 			if (n instanceof HTMLElement && n.isConnected && !n.classList.contains("fading")) await sendToBoard(n, r);
 			else await typeNote(t, "", r, true, beat.color);
 		}
-		const line = document.createElement("p");
-		line.className = "ai-present-line";
-		body.append(line);
-		const words = speak$1(beat.say, line, r);
 		const sketched = (beat.write ? typeNote(beat.write, beat.write_near || beat.target, r, false, beat.color, beat.write_side ?? "") : Promise.resolve(null)).then(async (note) => {
 			if (beat.draw?.elements?.length) await drawSketch(beat.draw, beat.color ?? "", r);
 			return note;
@@ -34320,8 +34324,8 @@ var COMMON_PROMPTS = [
 		prompt: "Switch to quiz mode: ask me one question at a time about this lesson, starting with what is on screen. After each answer, tell me briefly whether I'm right and why, then ask the next question, a little harder each time. Keep quizzing me until I ask for something else."
 	},
 	{
-		label: "Interview mode",
-		display: "🎤 Interview mode",
+		label: "Interview me",
+		display: "🎤 Interview me",
 		takesOver: true,
 		prompt: "Switch to interview mode: act as a friendly but rigorous technical interviewer for the problem in this scene, and stay in role until I ask for something else. Read where I am from the scene, step and execution state. At the start (the first step, or the first execution state), present the question as an interviewer would: a short, natural problem statement with a small example, then ask how I'd approach it, without hinting at the pattern. Mid-run, treat the current state as where we are in my solution: ask one guiding question at a time about the next key decision the algorithm makes (what to check, what to store, why it's correct), wait for my answer, and react like an interviewer: confirm what's right, probe what's vague, and nudge me back when I drift, without handing over the answer. You know the algorithm's key steps, so pace the interview through them, raise an edge case or ask for the complexity when it fits, and close by summarizing how I did. After every reply, call set_preset_prompts with 2 to 4 short options that fit the moment. They are things I can ask of you as the candidate, such as 'Give me a hint', 'Edge cases?', 'Check my approach', 'What's the complexity?' or 'I'm stuck', never possible answers to your question: no option may name the technique, an action the algorithm takes, or the next step."
 	},
@@ -34942,11 +34946,43 @@ function showBuiltScene(lesson, index, step) {
 var sendChatMessage$1 = singleFlightSender(() => chatSending, _sendTurn);
 var autoTurnAbort = null;
 window.algebenchCancelAutoTurn = () => autoTurnAbort?.abort();
-async function _sendTurn(text, { silent, noTools, display, typed, asked }) {
+var walkthroughPlaying = null;
+var answeredAgain = /* @__PURE__ */ new Set();
+/**
+* One turn the learner sees. A question of theirs left unanswered before it (its walk-through was cut off before a
+* word, by narration or by this very ask) is answered first, in a turn of its own, and this one after it: asked
+* together, the tutor answers the older one and the new one is lost.
+*/
+async function _sendTurn(text, opts) {
+	if (opts.silent) return _runTurn(text, opts, false);
+	if (!presenting()) while (chatHistory.length && chatHistory[chatHistory.length - 1].role === "assistant" && !chatHistory[chatHistory.length - 1].text) chatHistory.pop();
+	const pending = chatHistory[chatHistory.length - 1];
+	const earlier = pending?.role === "user" && pending.text ? pending.text : null;
+	if (!earlier) return _runTurn(text, opts, false);
+	chatHistory.pop();
+	if (answeredAgain.has(earlier)) return _runTurn(text, opts, false);
+	answeredAgain.add(earlier);
+	setChatSending(true);
+	addChatMessage("user", opts.display ?? text);
+	chatHistory.pop();
+	await _runTurn(earlier, {
+		silent: false,
+		noTools: false
+	}, true);
+	setChatSending(true);
+	if (walkthroughPlaying) await walkthroughPlaying.catch(() => void 0);
+	return _runTurn(text, opts, true);
+}
+/** `shown`: the learner's bubble is already in the chat (the question is added to the history only). */
+async function _runTurn(text, { silent, noTools, display, typed, asked }, shown) {
 	setChatSending(true);
 	const abort = silent && !asked ? new AbortController() : null;
 	autoTurnAbort = abort;
-	if (!silent) {
+	if (!silent && shown) chatHistory.push({
+		role: "user",
+		text
+	});
+	else if (!silent) {
 		addChatMessage("user", display ?? text);
 		if (display) chatHistory[chatHistory.length - 1].text = text;
 	}
@@ -35177,7 +35213,13 @@ async function _sendTurn(text, { silent, noTools, display, typed, asked }) {
 			role: "assistant",
 			text: said
 		});
-		if (presentAfter) presentAfter();
+		if (presentAfter) {
+			const playing = presentAfter().catch(() => void 0);
+			walkthroughPlaying = playing;
+			playing.then(() => {
+				if (walkthroughPlaying === playing) walkthroughPlaying = null;
+			});
+		}
 		while (chatHistory.length > CHAT_HISTORY_MAX) chatHistory.shift();
 		const memToolNames = [
 			"eval_math",
@@ -35603,6 +35645,7 @@ window.algebenchTTSActive = function() {
 	return Date.now() - ttsLastHeard < TTS_GAP_MS;
 };
 window.algebenchStopTTS = function() {
+	dropPreparedSpeech();
 	++ttsRequestId;
 	ttsPausedByUser = false;
 	ttsHasOutputFile = false;
@@ -35651,6 +35694,69 @@ window.algebenchSpeakText = function(text, onEnd, owner = "chat") {
 		}
 	}, 80);
 };
+function requestSpeech(clean, abort) {
+	return fetch("/api/tts/stream", {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		signal: abort.signal,
+		body: JSON.stringify({
+			text: clean,
+			character: selectedTtsCharacter || "joker",
+			voice: selectedTtsVoice || "Charon",
+			mode: selectedTtsMode === "silent" ? "perform" : selectedTtsMode || "read"
+		})
+	});
+}
+/** Speech requested before it is needed, by its text: a walk-through's next beat, fetched while this one plays. */
+var preparedSpeech = /* @__PURE__ */ new Map();
+var dropPreparedSpeech = () => {
+	for (const p of preparedSpeech.values()) p.abort.abort();
+	preparedSpeech.clear();
+};
+/** The same response, read as it arrives whether or not anyone is listening yet, so the server is never held up. */
+function drained(res) {
+	if (!res.ok || !res.body) return res;
+	const reader = res.body.getReader();
+	const stream = new ReadableStream({
+		start(controller) {
+			(async () => {
+				for (;;) {
+					const { done, value } = await reader.read();
+					if (done) {
+						controller.close();
+						return;
+					}
+					controller.enqueue(value);
+				}
+			})().catch((err) => controller.error(err));
+		},
+		cancel() {
+			reader.cancel();
+		}
+	});
+	return new Response(stream, {
+		status: res.status,
+		headers: res.headers
+	});
+}
+/** Fetch the speech for `text` now, to be played by a later algebenchSpeakText of the same text. Two are kept at
+*  most (the beat about to speak and the one after it); an older one is dropped. */
+window.algebenchPrepareSpeech = function(text) {
+	const clean = speechText(stripGlossaryMarkers(text));
+	if (!clean || preparedSpeech.has(clean) || !_ensureTTSPlayer()) return;
+	while (preparedSpeech.size >= 2) {
+		const [oldest, entry] = preparedSpeech.entries().next().value;
+		entry.abort.abort();
+		preparedSpeech.delete(oldest);
+	}
+	const abort = new AbortController();
+	const response = requestSpeech(clean, abort).then(drained);
+	response.catch(() => {});
+	preparedSpeech.set(clean, {
+		abort,
+		response
+	});
+};
 async function speakText(text, { explicit = false } = {}) {
 	if (selectedTtsMode === "silent" && !explicit) return;
 	const clean = speechText(stripGlossaryMarkers(text));
@@ -35667,21 +35773,13 @@ async function speakText(text, { explicit = false } = {}) {
 		ttsAbortController = null;
 	}
 	player.stop();
-	const abort = new AbortController();
+	const ready = preparedSpeech.get(clean);
+	preparedSpeech.delete(clean);
+	const abort = ready?.abort ?? new AbortController();
 	ttsAbortController = abort;
 	let response;
 	try {
-		response = await fetch("/api/tts/stream", {
-			method: "POST",
-			headers: { "Content-Type": "application/json" },
-			signal: abort.signal,
-			body: JSON.stringify({
-				text: clean,
-				character: selectedTtsCharacter || "joker",
-				voice: selectedTtsVoice || "Charon",
-				mode: selectedTtsMode === "silent" ? "perform" : selectedTtsMode || "read"
-			})
-		});
+		response = await (ready?.response ?? requestSpeech(clean, abort));
 		if (!response.ok || ttsRequestId !== myId) return;
 		ttsHasOutputFile = response.headers.get("X-TTS-Has-Output-File") === "1";
 		await player.playStreamWithAbort(response, abort);

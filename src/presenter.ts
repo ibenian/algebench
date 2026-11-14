@@ -1761,6 +1761,9 @@ function speak(text: string, into: HTMLElement, r: number): Promise<void> {
     });
 }
 
+/** How long after a beat starts writing its voice starts. */
+const VOICE_LAG_MS = 350;
+
 // ── Playing a walk-through ──
 
 /** What the expert is told about the view: the lesson around it, what is on screen, and the run's states. */
@@ -1925,7 +1928,9 @@ async function playBeats(steps: Beat[], body: HTMLElement, r: number, onBeat?: (
     if (viewport && pos.x < 0) { pos.x = viewport.left + viewport.width / 2;pos.y = viewport.top + viewport.height * .4;paintPointer(); }
     ensurePointer().classList.add('on');
     const said: string[] = [];
-    for (const beat of steps) {
+    // The first beat's voice is fetched while its slider and code are set up.
+    if (steps[0]?.say) window.algebenchPrepareSpeech?.(steps[0].say);
+    for (const [at, beat] of steps.entries()) {
         alive(r);
         if (beat.frame >= 0) await dragSliderTo(beat.frame, r);
         if (beat.slider?.startsWith('slider:') && typeof beat.slider_to === 'number') await dragParamTo(beat.slider.slice(7), beat.slider_to, r);
@@ -1945,15 +1950,19 @@ async function playBeats(steps: Beat[], body: HTMLElement, r: number, onBeat?: (
             for (const el of going) { el.classList.add('fading');window.setTimeout(() => el.remove(), 700); }
         }
         if (beat.erase_draw?.length) await eraseSketch(beat.erase_draw, r);
+        const line = document.createElement('p');line.className = 'ai-present-line';body.append(line);
+        // Talking while writing, as at a board: the beat ends when both are done. The writing starts first and the
+        // voice a moment after it (board lines included), not once it is done: its audio was fetched during the
+        // beat before, and the next beat's is asked for now.
+        const writes = !!beat.write || !!beat.board?.length;
+        const words = (writes ? sleep(VOICE_LAG_MS) : Promise.resolve()).then(() => r === run ? speak(beat.say, line, r) : undefined);
+        if (steps[at + 1]?.say) window.algebenchPrepareSpeech?.(steps[at + 1]!.say);
         // Kept on the board: a note written earlier slides up there; a line not written yet is written there.
         for (const t of beat.board ?? []) {
             const n = noteByText.get(noteKey(t));
             if (n instanceof HTMLElement && n.isConnected && !n.classList.contains('fading')) await sendToBoard(n, r);
             else await typeNote(t, '', r, true, beat.color);
         }
-        const line = document.createElement('p');line.className = 'ai-present-line';body.append(line);
-        // Talking while writing, as at a board: the beat ends when both are done.
-        const words = speak(beat.say, line, r);
         // What it writes, then an arrow from it (or from what it names) to what it points out.
         const noted = beat.write ? typeNote(beat.write, beat.write_near || beat.target, r, false, beat.color, beat.write_side ?? '') : Promise.resolve(null);
         const sketched = noted.then(async note => { if (beat.draw?.elements?.length) await drawSketch(beat.draw, beat.color ?? '', r);return note; });

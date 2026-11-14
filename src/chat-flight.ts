@@ -12,7 +12,7 @@
 /** `noTools`: a text-only turn — the server offers no tools and treats the
  *  message as nothing but a question (the learning plan's guide). */
 /** `display`: what the chat shows as the learner's message, when the text sent (and kept in the history the
- *  tutor reads on later turns) is a long instruction, e.g. a mode's rules behind a "🎤 Interview mode" bubble. */
+ *  tutor reads on later turns) is a long instruction, e.g. a mode's rules behind a "🎤 Interview me" bubble. */
 /** `typed`: the learner typed the message in the chat box, so the tutor echoes a question before answering it. */
 /** `asked`: a silent ask the learner made (an Ask-AI button), not an automatic turn: it may still be answered by presenting. */
 export interface SendOptions { silent?: boolean; noTools?: boolean; display?: string; typed?: boolean; asked?: boolean }
