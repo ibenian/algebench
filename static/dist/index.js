@@ -26670,13 +26670,9 @@ var REPEAT_COLORS = [
 	"#8fbf5a"
 ];
 var loopOf = /* @__PURE__ */ new WeakMap();
-/**
-* Draw the run's tree into host at the frame shown: `build(upto)` gives the tree for frames 0..upto, `last` is the
-* run's last frame. The node executing now is scrolled into view; clicking a node calls `pick` with the frame it
-* started at.
-*/
-function drawExecTree(host, build, last, frame, pick, ask, askRepeats) {
-	drawn.set(host, () => drawExecTree(host, build, last, frame, pick, ask, askRepeats));
+function drawExecTree(host, build, last, frame, pick, ask, askRepeats, hover) {
+	drawn.set(host, () => drawExecTree(host, build, last, frame, pick, ask, askRepeats, hover));
+	hover?.(null, null);
 	const now = build(frame), full = last >= 0 ? build(last) : now, whole = mode === "whole" ? full : null;
 	const tree = whole ?? now;
 	const ran = (n) => n.id < now.nodes.length;
@@ -26789,10 +26785,25 @@ function drawExecTree(host, build, last, frame, pick, ask, askRepeats) {
 			x: ask ? -9 : 0
 		});
 		t.textContent = label(n);
-		const tip = svg$2("title", {});
-		tip.textContent = n.kind === "call" ? `${n.label}${n.site ? `, called from line ${n.site}` : ""}${n.iteration ? ` in iteration ${n.iteration}` : ""}${future ? ", not run yet" : st.done ? ", returned" : ""}` : `${n.label}: ${future ? plural(n.iterations, "iteration") + ", not run yet" : `${plural(st.iterations, "iteration")} so far${whole ? ` of ${n.iterations}` : ""}`}${n.iteration ? ` (inside iteration ${n.iteration})` : ""}${!future && st.done ? ", ended" : ""}`;
-		tip.textContent += pick ? ` · click to go to frame ${n.frame}` : "";
-		g.append(t, tip);
+		const detail = n.kind === "call" ? [n.site ? `called from line ${n.site}${n.iteration ? ` in iteration ${n.iteration}` : ""}` : n.iteration ? `in iteration ${n.iteration}` : "", future ? "not run yet" : st.done ? "returned" : ""].filter(Boolean).join(", ") : `${future ? plural(n.iterations, "iteration") + ", not run yet" : `${plural(st.iterations, "iteration")} so far${whole ? ` of ${n.iterations}` : ""}`}${n.iteration ? ` (inside iteration ${n.iteration})` : ""}${!future && st.done ? ", ended" : ""}`;
+		const hints = [pick ? `click to go to frame ${n.frame}` : "", n.kind === "loop" ? "drag sideways to pick an iteration" : ""].filter(Boolean).join(" · ");
+		const said = `${n.label}${detail ? `${n.kind === "call" ? ", " : ": "}${detail}` : ""}${hints ? ` · ${hints}` : ""}`;
+		g.append(t);
+		if (hover) {
+			g.setAttribute("aria-label", said);
+			g.addEventListener("pointerenter", () => hover({
+				id: n.id,
+				label: n.label,
+				detail,
+				hint: hints
+			}, g));
+			g.addEventListener("pointerleave", () => hover(null, null));
+			g.addEventListener("pointerdown", () => hover(null, null));
+		} else {
+			const tip = svg$2("title", {});
+			tip.textContent = said;
+			g.append(tip);
+		}
 		if (ask) {
 			const a = svg$2("foreignObject", {
 				class: "exec-tree-ask",
@@ -26815,7 +26826,6 @@ function drawExecTree(host, build, last, frame, pick, ask, askRepeats) {
 				at,
 				pick
 			});
-			tip.textContent += ` · drag sideways to pick an iteration`;
 		}
 		root.append(g);
 		if (n.id === now.current) current = g;
@@ -27617,6 +27627,8 @@ function movesAt(moves, line) {
 var JUMP_HOLD_MS = 1e3;
 //#endregion
 //#region src/code-panel.ts
+/** The most lines of a node's code its tooltip shows. */
+var NODE_SNIPPET_LINES = 10;
 /** Where the gutter's arrows meet the line numbers (px from the panel's left edge). */
 var GUTTER_X = 37;
 /** Section tones, in turn, and the structure modes' icons (code-sections.ts). */
@@ -28304,6 +28316,8 @@ function setupCodePanel() {
 	* The execution tree of this step's run up to the frame shown, read off the trace's line (and calls) column and
 	* the code: nothing is recorded for it. A call is written with the values its arguments had where it was made.
 	*/
+	/** Whether the tooltip now open is a hovered execution-tree node's. */
+	let nodeHovered = false;
 	function renderExecTree() {
 		const scene = state.lessonSpec?.scenes?.[state.currentSceneIndex];
 		const ref = scene?.steps?.[state.currentStepIndex]?.codeRef ?? scene?.codeRef;
@@ -28370,7 +28384,52 @@ function setupCodePanel() {
 			const { from, to } = nodeLines(file.source, node);
 			return codeMessageFor(repeatedCallsPrompt(groups, extra, treeSize(whole)), from, to, file.source.split("\n").slice(from - 1, to).join("\n"));
 		});
-		drawExecTree(execPane, build, frames.length - 1, frame, pick, ask, askRepeats);
+		const hover = (node, anchor) => {
+			body.querySelectorAll(".code-line-node-hover").forEach((row) => row.classList.remove("code-line-node-hover"));
+			if (!node || !anchor) {
+				if (nodeHovered) showCodeSymbolTooltip(null, null);
+				nodeHovered = false;
+				return;
+			}
+			const n = build(frame).nodes[node.id] ?? build(frames.length - 1).nodes[node.id];
+			if (!n) return;
+			nodeHovered = true;
+			const { from, to } = nodeLines(file.source, n), shown = selected?.id === file.id, source = file.source.split("\n");
+			if (shown) for (let line = from; line <= to; line++) body.querySelector(`.code-line[data-line="${line}"]`)?.classList.add("code-line-node-hover");
+			const until = Math.min(to, from + NODE_SNIPPET_LINES - 1);
+			const indent = Math.min(...source.slice(from - 1, until).filter((text) => text.trim()).map((text) => text.length - text.trimStart().length));
+			const tip = document.createElement("div");
+			const snippet = document.createElement("div");
+			snippet.className = "code-node-snippet";
+			const lines = document.createElement("div");
+			lines.style.marginLeft = `-${Number.isFinite(indent) ? indent : 0}ch`;
+			for (let line = from; line <= until; line++) {
+				const painted = shown ? body.querySelector(`.code-line code[data-line="${line}"]`) : null;
+				const code = painted ? painted.cloneNode(true) : Object.assign(document.createElement("code"), { textContent: source[line - 1] ?? "" });
+				code.removeAttribute("style");
+				lines.append(code, "\n");
+			}
+			snippet.append(lines);
+			const numbers = document.createElement("div");
+			numbers.className = "code-node-snippet-lines";
+			numbers.textContent = `lines ${from}–${to}${to > until ? ` · ${to - until} more not shown` : ""}`;
+			const info = document.createElement("div");
+			info.className = "code-node-info";
+			if (n.kind === "call") {
+				const call = document.createElement("code");
+				call.textContent = node.label;
+				info.append(call, node.detail ? `, ${node.detail}` : "");
+			} else info.append(node.detail);
+			tip.append(snippet, numbers, info);
+			if (node.hint) {
+				const hint = document.createElement("div");
+				hint.className = "code-node-hint";
+				hint.textContent = node.hint;
+				tip.append(hint);
+			}
+			showCodeSymbolTooltip(anchor, null, tip.innerHTML);
+		};
+		drawExecTree(execPane, build, frames.length - 1, frame, pick, ask, askRepeats, hover);
 	}
 	function evaluate(expr) {
 		if (!compiled.has(expr)) try {

@@ -154,9 +154,15 @@ const loopOf = new WeakMap<Element, { name: string; starts: number[]; at: number
  * run's last frame. The node executing now is scrolled into view; clicking a node calls `pick` with the frame it
  * started at.
  */
+/** What a hovered node says: its code as written (a call with its values), its state in the run, and how to use it. */
+export interface NodeHover { id: number; label: string; detail: string; hint: string }
+
 export function drawExecTree(host: HTMLElement, build: (upto: number) => ExecTree, last: number, frame: number, pick?: (frame: number) => void,
-    ask?: (id: number) => HTMLElement, askRepeats?: (groups: RepeatGroup[], extra: number) => HTMLElement): void {
-    drawn.set(host, () => drawExecTree(host, build, last, frame, pick, ask, askRepeats));
+    ask?: (id: number) => HTMLElement, askRepeats?: (groups: RepeatGroup[], extra: number) => HTMLElement,
+    hover?: (node: NodeHover | null, anchor: Element | null) => void): void {
+    drawn.set(host, () => drawExecTree(host, build, last, frame, pick, ask, askRepeats, hover));
+    // The nodes are redrawn: the one hovered is gone, and with it its highlight and tooltip.
+    hover?.(null, null);
     const now = build(frame), full = last >= 0 ? build(last) : now, whole = mode === 'whole' ? full : null;
     const tree = whole ?? now;
     // Nodes are made in run order, so the first ones of the whole tree are those run so far.
@@ -220,12 +226,22 @@ export function drawExecTree(host: HTMLElement, build: (upto: number) => ExecTre
         }
         // The label sits left of the ✦ when there is one.
         const t = svg('text', { 'text-anchor': 'middle', dy: '0.35em', x: ask ? -ASK_W / 2 : 0 });t.textContent = label(n);
-        const tip = svg('title', {});
-        tip.textContent = n.kind === 'call'
-            ? `${n.label}${n.site ? `, called from line ${n.site}` : ''}${n.iteration ? ` in iteration ${n.iteration}` : ''}${future ? ', not run yet' : st.done ? ', returned' : ''}`
-            : `${n.label}: ${future ? plural(n.iterations, 'iteration') + ', not run yet' : `${plural(st.iterations, 'iteration')} so far${whole ? ` of ${n.iterations}` : ''}`}${n.iteration ? ` (inside iteration ${n.iteration})` : ''}${!future && st.done ? ', ended' : ''}`;
-        tip.textContent += pick ? ` · click to go to frame ${n.frame}` : '';
-        g.append(t, tip);
+        const detail = n.kind === 'call'
+            ? [n.site ? `called from line ${n.site}${n.iteration ? ` in iteration ${n.iteration}` : ''}` : n.iteration ? `in iteration ${n.iteration}` : '', future ? 'not run yet' : st.done ? 'returned' : ''].filter(Boolean).join(', ')
+            : `${future ? plural(n.iterations, 'iteration') + ', not run yet' : `${plural(st.iterations, 'iteration')} so far${whole ? ` of ${n.iterations}` : ''}`}${n.iteration ? ` (inside iteration ${n.iteration})` : ''}${!future && st.done ? ', ended' : ''}`;
+        const hints = [pick ? `click to go to frame ${n.frame}` : '', n.kind === 'loop' ? 'drag sideways to pick an iteration' : ''].filter(Boolean).join(' · ');
+        const said = `${n.label}${detail ? `${n.kind === 'call' ? ', ' : ': '}${detail}` : ''}${hints ? ` · ${hints}` : ''}`;
+        g.append(t);
+        if (hover) {
+            // The hover shows the node's code and lights its lines in the Code panel; the words stay for screen readers.
+            g.setAttribute('aria-label', said);
+            g.addEventListener('pointerenter', () => hover({ id: n.id, label: n.label, detail, hint: hints }, g));
+            g.addEventListener('pointerleave', () => hover(null, null));
+            g.addEventListener('pointerdown', () => hover(null, null));
+        } else {
+            const tip = svg('title', {});tip.textContent = said;
+            g.append(tip);
+        }
         if (ask) {
             // The app's Ask AI button (✦ in its circle): the tutor on this step of the run, its structure and cost.
             const a = svg('foreignObject', { class: 'exec-tree-ask', x: w / 2 - ASK_W - 2, y: -ASK_W / 2, width: ASK_W, height: ASK_W });
@@ -241,7 +257,6 @@ export function drawExecTree(host: HTMLElement, build: (upto: number) => ExecTre
             const starts = full.nodes[n.id]?.starts ?? n.starts;
             const at = Math.max(0, starts.filter(f => f <= frame).length - 1);
             loopOf.set(g, { name: `↻ ${loopName(n.label)}`, starts, at, pick });
-            tip.textContent += ` · drag sideways to pick an iteration`;
         }
         root.append(g);
         if (n.id === now.current) current = g;

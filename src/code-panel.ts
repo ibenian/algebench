@@ -10,6 +10,9 @@ import { fileTree, markedSegments, relatedLocations, activeCodeLines, lineAction
 import { setCodeFocus } from '/code-focus.js';
 import { execTree, nodeLines, nodePath, treeSize } from '/exec-tree.js';
 import { drawExecTree } from '/exec-tree-view.js';
+import type { NodeHover } from '/exec-tree-view.js';
+/** The most lines of a node's code its tooltip shows. */
+const NODE_SNIPPET_LINES=10;
 import { analyzeCode, lineReferences, setSymbolHover, hoveredSymbols, hoveredCodeLine, codeLineKey, symbolValues, rowSymbolKeys, usesAt, useSentence, definitionAt } from '/code-symbols.js';
 import { labelsForSymbol, labelsForCodeLine } from '/labels.js';
 import { showCodeSymbolTooltip, hideCodeTooltip } from '/label-tooltip.js';
@@ -488,6 +491,8 @@ export function setupCodePanel(): void {
      * The execution tree of this step's run up to the frame shown, read off the trace's line (and calls) column and
      * the code: nothing is recorded for it. A call is written with the values its arguments had where it was made.
      */
+    /** Whether the tooltip now open is a hovered execution-tree node's. */
+    let nodeHovered=false;
     function renderExecTree() {
         const scene=state.lessonSpec?.scenes?.[state.currentSceneIndex] as Scene|undefined;
         const ref=scene?.steps?.[state.currentStepIndex]?.codeRef??scene?.codeRef;
@@ -535,7 +540,39 @@ export function setupCodePanel(): void {
                 const {from,to}=nodeLines(file.source,node);
                 return codeMessageFor(repeatedCallsPrompt(groups,extra,treeSize(whole)),from,to,file.source.split('\n').slice(from-1,to).join('\n'));
             });
-        drawExecTree(execPane,build,frames.length-1,frame,pick,ask,askRepeats);
+        // Hovering a node lights the lines it stands for in the Code panel and shows them, coloured, in its tooltip.
+        const hover=(node:NodeHover|null,anchor:Element|null)=>{
+            body.querySelectorAll('.code-line-node-hover').forEach(row=>row.classList.remove('code-line-node-hover'));
+            // Only a tooltip this hover opened is closed: a redraw must not close one the code itself is showing.
+            if(!node||!anchor){if(nodeHovered)showCodeSymbolTooltip(null,null);nodeHovered=false;return;}
+            const n=build(frame).nodes[node.id]??build(frames.length-1).nodes[node.id];
+            if(!n)return;
+            nodeHovered=true;
+            const {from,to}=nodeLines(file.source,n),shown=selected?.id===file.id,source=file.source.split('\n');
+            if(shown)for(let line=from;line<=to;line++)body.querySelector(`.code-line[data-line="${line}"]`)?.classList.add('code-line-node-hover');
+            const until=Math.min(to,from+NODE_SNIPPET_LINES-1);
+            const indent=Math.min(...source.slice(from-1,until).filter(text=>text.trim()).map(text=>text.length-text.trimStart().length));
+            const tip=document.createElement('div');
+            const snippet=document.createElement('div');snippet.className='code-node-snippet';
+            const lines=document.createElement('div');lines.style.marginLeft=`-${Number.isFinite(indent)?indent:0}ch`;
+            for(let line=from;line<=until;line++){
+                // The panel's own line, as it is coloured there; plain text when another file is open.
+                const painted=shown?body.querySelector<HTMLElement>(`.code-line code[data-line="${line}"]`):null;
+                const code=painted?painted.cloneNode(true) as HTMLElement:Object.assign(document.createElement('code'),{textContent:source[line-1]??''});
+                code.removeAttribute('style');
+                lines.append(code,'\n');
+            }
+            snippet.append(lines);
+            const numbers=document.createElement('div');numbers.className='code-node-snippet-lines';
+            numbers.textContent=`lines ${from}–${to}${to>until?` · ${to-until} more not shown`:''}`;
+            const info=document.createElement('div');info.className='code-node-info';
+            if(n.kind==='call'){const call=document.createElement('code');call.textContent=node.label;info.append(call,node.detail?`, ${node.detail}`:'');}
+            else info.append(node.detail);
+            tip.append(snippet,numbers,info);
+            if(node.hint){const hint=document.createElement('div');hint.className='code-node-hint';hint.textContent=node.hint;tip.append(hint);}
+            showCodeSymbolTooltip(anchor,null,tip.innerHTML);
+        };
+        drawExecTree(execPane,build,frames.length-1,frame,pick,ask,askRepeats,hover);
     }
     function evaluate(expr: string) {
         if(!compiled.has(expr))try{compiled.set(expr,compileExpr(expr));}catch{compiled.set(expr,null);}

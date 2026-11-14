@@ -5895,6 +5895,13 @@ html[data-theme*="light"] .plan-panel { --plan-done: #2f8a55; }
 .step-marker .annotation-row[data-symbols] { pointer-events: auto; }
 /* The line a hovered row's codeRef points at. */
 .code-line.code-line-ref-hover { background: color-mix(in srgb, var(--accent-color) 18%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent-color) 45%, transparent); }
+/* The lines a hovered node of the execution tree stands for. */
+.code-line.code-line-node-hover { background: color-mix(in srgb, var(--accent-color) 18%, transparent); }
+/* That node's tooltip: its code as the panel colours it, then its state in the run. */
+.code-node-snippet { font-family: var(--font-mono, monospace); font-size: 12px; line-height: 1.5; white-space: pre; overflow: hidden; }
+.code-node-snippet code { font: inherit; white-space: pre; padding: 0; background: none; }
+.code-node-snippet-lines, .code-node-hint { font-size: 11px; opacity: 0.6; }
+.code-node-info { margin-top: 6px; padding-top: 6px; border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent); }
 /* An array or stack title naming the hovered variable: the same faint tint, text colour unchanged. */
 .array-title-symbol-hover { --sym-tint: color-mix(in srgb, var(--accent-color) 26%, transparent); background: var(--sym-tint); border-radius: 3px; box-shadow: 0 0 0 3px var(--sym-tint); }
 /* Padded sideways only (margin cancels padding, so nothing moves); the row's own height is enough. */
