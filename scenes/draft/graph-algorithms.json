@@ -195,6 +195,35 @@
     "bipartite matching": {
       "aliases": ["matching"],
       "markdown": "Pairing nodes across the two sides of a bipartite graph, each used at most once. Maximum matching is a max flow with unit capacities."
+    },
+    "Tarjan's algorithm": {
+      "aliases": ["Tarjan"],
+      "markdown": "Strongly connected components in one DFS: each node gets a discovery time and a low-link, waits on a stack, and a node whose low-link equals its own discovery time closes a component, popped off the stack. $O(V + E)$."
+    },
+    "Kosaraju's algorithm": {
+      "aliases": ["Kosaraju"],
+      "markdown": "Strongly connected components in two DFS passes: record the finish order on the graph, then search the reversed graph in decreasing finish order; each tree of the second pass is one component. $O(V + E)$."
+    },
+    "condensation": {
+      "aliases": ["condensation graph"],
+      "markdown": "The graph left when each strongly connected component is collapsed to a single node. It is always a DAG, so it can be sorted topologically."
+    },
+    "discovery time": {
+      "aliases": ["discovery times"],
+      "markdown": "The step at which a DFS first reaches a node, counted up from 0. An ancestor always has a smaller one than its descendants."
+    },
+    "Ford-Fulkerson": {
+      "aliases": ["Ford-Fulkerson method"],
+      "markdown": "The max-flow method: while the residual graph has an augmenting path, push its bottleneck along it. How the path is found is left open; with BFS it is Edmonds-Karp."
+    },
+    "Edmonds-Karp": {"markdown": "Ford-Fulkerson with each augmenting path found by BFS, so always a shortest one. That bounds the rounds: $O(V \\cdot E^2)$ whatever the capacities."},
+    "minimum cut": {
+      "aliases": ["min cut", "min-cut"],
+      "markdown": "The cheapest set of edges whose removal separates the source from the sink, counted by capacity. Its capacity equals the max flow; after the last round, it is the saturated edges leaving the nodes still reachable from the source."
+    },
+    "next hop": {
+      "aliases": ["next-hop"],
+      "markdown": "For a pair $(u, v)$, the first node to go to after $u$ on a shortest path to $v$. Keeping one per pair is enough to rebuild any path: follow next hops until $v$."
     }
   },
   "knowledgeGraph": {
@@ -288,7 +317,8 @@
         "category": "concept",
         "glossary": "implicit graph",
         "refs": [
-          {"scene": 5, "label": "The graph is not given"}
+          {"scene": 5, "label": "The graph is not given"},
+          {"scene": 5, "step": 1, "label": "Open the Lock"}
         ]
       },
       {
@@ -443,7 +473,15 @@
         ]
       },
       {"id": "dsa.cut-property", "label": "Cut Property", "category": "invariant", "glossary": "cut property"},
-      {"id": "dsa.shortest-path", "label": "Shortest Path", "category": "problem", "glossary": "shortest path"},
+      {
+        "id": "dsa.shortest-path",
+        "label": "Shortest Path",
+        "category": "problem",
+        "glossary": "shortest path",
+        "refs": [
+          {"scene": 17, "label": "Which algorithm?"}
+        ]
+      },
       {"id": "dsa.relaxation", "label": "Edge Relaxation", "category": "technique", "glossary": "relax"},
       {
         "id": "dsa.dijkstra",
@@ -503,6 +541,16 @@
         ]
       },
       {
+        "id": "dsa.path-reconstruction",
+        "label": "Path Reconstruction",
+        "category": "technique",
+        "glossary": "next hop",
+        "definition": "Keeping, beside each distance, the choice that produced it (a parent, or a next hop), so the path itself can be read back.",
+        "refs": [
+          {"scene": 16, "step": 1, "label": "Rebuild the path"}
+        ]
+      },
+      {
         "id": "dsa.all-pairs-shortest-paths",
         "label": "All-Pairs Shortest Paths",
         "category": "problem",
@@ -530,6 +578,7 @@
         ]
       },
       {"id": "dsa.low-link", "label": "Low-Link Values", "category": "technique", "glossary": "low-link"},
+      {"id": "dsa.discovery-time", "label": "Discovery Time", "category": "concept", "glossary": "discovery time"},
       {
         "id": "dsa.scc",
         "label": "Strongly Connected Component",
@@ -539,6 +588,17 @@
           {"scene": 19, "label": "Mutual reachability"}
         ]
       },
+      {
+        "id": "dsa.tarjan-scc",
+        "label": "Tarjan's SCC Algorithm",
+        "category": "technique",
+        "glossary": "Tarjan's algorithm",
+        "refs": [
+          {"scene": 19, "step": 0, "label": "One DFS and a stack"}
+        ]
+      },
+      {"id": "dsa.kosaraju", "label": "Kosaraju's Algorithm", "category": "technique", "glossary": "Kosaraju's algorithm"},
+      {"id": "dsa.condensation", "label": "Condensation Graph", "category": "concept", "glossary": "condensation"},
       {
         "id": "dsa.hierholzer",
         "label": "Hierholzer's Algorithm",
@@ -568,6 +628,17 @@
       },
       {"id": "dsa.augmenting-path", "label": "Augmenting Path", "category": "technique", "glossary": "augmenting path"},
       {"id": "dsa.residual-graph", "label": "Residual Graph", "category": "concept", "glossary": "residual graph"},
+      {"id": "dsa.ford-fulkerson", "label": "Ford-Fulkerson Method", "category": "technique", "glossary": "Ford-Fulkerson"},
+      {
+        "id": "dsa.edmonds-karp",
+        "label": "Edmonds-Karp",
+        "category": "technique",
+        "glossary": "Edmonds-Karp",
+        "refs": [
+          {"scene": 21, "step": 0, "label": "Shortest augmenting paths"}
+        ]
+      },
+      {"id": "dsa.min-cut", "label": "Minimum Cut", "category": "problem", "glossary": "minimum cut"},
       {
         "id": "dsa.bipartite-matching",
         "label": "Bipartite Matching",
@@ -680,12 +751,21 @@
       {"source": "dsa.bellman-ford", "target": "dsa.relaxation", "type": "uses"},
       {"source": "dsa.bellman-ford", "target": "dsa.negative-cycle", "type": "solves", "description": "An edge still relaxing after n − 1 rounds."},
       {"source": "dsa.floyd-warshall", "target": "dsa.all-pairs-shortest-paths", "type": "solves"},
+      {"source": "dsa.floyd-warshall", "target": "dsa.path-reconstruction", "type": "uses", "description": "A next-hop table beside the distances."},
+      {"source": "dsa.path-reconstruction", "target": "dsa.shortest-path", "type": "solves", "description": "The route, not only its length."},
       {"source": "dsa.all-pairs-shortest-paths", "target": "dsa.shortest-path", "type": "specializes"},
       {"source": "dsa.relaxation", "target": "dsa.dijkstra", "type": "prerequisite-of"},
       {"source": "dsa.low-link", "target": "dsa.dfs", "type": "uses"},
       {"source": "dsa.low-link", "target": "dsa.bridge", "type": "solves"},
       {"source": "dsa.low-link", "target": "dsa.articulation-point", "type": "solves"},
       {"source": "dsa.low-link", "target": "dsa.scc", "type": "solves", "description": "Tarjan's algorithm."},
+      {"source": "dsa.low-link", "target": "dsa.discovery-time", "type": "uses", "description": "The earliest one reachable from the subtree."},
+      {"source": "dsa.tarjan-scc", "target": "dsa.scc", "type": "solves"},
+      {"source": "dsa.tarjan-scc", "target": "dsa.low-link", "type": "uses", "description": "A node whose low-link is its own discovery time roots a component."},
+      {"source": "dsa.kosaraju", "target": "dsa.scc", "type": "solves", "description": "Two passes: finish order, then the reversed graph."},
+      {"source": "dsa.kosaraju", "target": "dsa.dfs-finish-order", "type": "uses"},
+      {"source": "dsa.condensation", "target": "dsa.scc", "type": "uses", "description": "One node per component."},
+      {"source": "dsa.condensation", "target": "dsa.dag", "type": "specializes"},
       {"source": "dsa.scc", "target": "dsa.dag", "type": "related-to", "description": "Contracting each component gives a DAG."},
       {"source": "dsa.scc", "target": "dsa.connected-components", "type": "specializes", "description": "For directed graphs: every node reaches every other."},
       {"source": "dsa.hierholzer", "target": "dsa.euler-path", "type": "solves"},
@@ -694,6 +774,12 @@
       {"source": "dsa.augmenting-path", "target": "dsa.max-flow", "type": "solves"},
       {"source": "dsa.augmenting-path", "target": "dsa.residual-graph", "type": "uses"},
       {"source": "dsa.augmenting-path", "target": "dsa.bfs", "type": "uses", "description": "Edmonds-Karp finds each path by BFS."},
+      {"source": "dsa.ford-fulkerson", "target": "dsa.max-flow", "type": "solves"},
+      {"source": "dsa.ford-fulkerson", "target": "dsa.augmenting-path", "type": "uses", "description": "Push along one until none is left."},
+      {"source": "dsa.edmonds-karp", "target": "dsa.ford-fulkerson", "type": "specializes", "description": "Each path found by BFS."},
+      {"source": "dsa.edmonds-karp", "target": "dsa.bfs", "type": "uses"},
+      {"source": "dsa.min-cut", "target": "dsa.max-flow", "type": "related-to", "description": "Equal in value: max-flow min-cut."},
+      {"source": "dsa.min-cut", "target": "dsa.residual-graph", "type": "uses", "description": "Read off what the source can still reach."},
       {"source": "dsa.max-flow", "target": "dsa.bipartite-matching", "type": "solves", "description": "Source to one side, other side to sink, capacity 1."},
       {"source": "dsa.bipartite-matching", "target": "dsa.bipartite", "type": "uses"}
     ]
