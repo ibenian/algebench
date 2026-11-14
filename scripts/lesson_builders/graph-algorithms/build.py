@@ -6112,6 +6112,235 @@ In an undirected graph, "connected" is simple: a search from any node finds its 
         first={'title': 'Tarjan: one DFS and a stack', 'description': 'Two cycles and a sink: which nodes reach each other?'})
 
 
+# ── Euler path: Hierholzer's walk on a directed graph where the first walk gets stuck with edges unused ──
+EUL_SOURCE = """def euler_path(n, edges):
+    adj = [[] for _ in range(n)]
+    diff = [0] * n  # out-degree minus in-degree
+    for u, v in edges:
+        adj[u].append(v)
+        diff[u] += 1
+        diff[v] -= 1
+    start = 0
+    for u in range(n):
+        if diff[u] == 1:
+            start = u  # one more edge out than in
+
+    path = []
+
+    def walk(u):
+        while adj[u]:
+            v = adj[u].pop()  # use this edge; it is gone
+            walk(v)
+        path.append(u)  # no edge left out of u
+
+    walk(start)
+    if len(path) != len(edges) + 1:
+        return []  # some edge was never reached
+    return path[::-1]"""
+# Two triangles (0 1 2 and 3 5 6) joined by 0 → 3, and a dead end 3 → 4. The walk reaches 4 with the first triangle unused.
+EUL_N, EUL_EDGES = 7, [(0, 1), (1, 2), (2, 0), (0, 3), (3, 4), (3, 5), (5, 6), (6, 3)]
+EUL_POS = [(-4.0, 2.5), (-5.8, 3.6), (-5.8, 1.4), (-1.8, 2.5), (-0.6, 1.0), (-0.6, 4.0), (0.8, 2.5)]
+
+
+def euler_trace(n, edges):
+    """Hierholzer's algorithm. Per frame: u, v (the running call's node and the edge end just taken; −1 none); eu, ev
+    (the edge being added or used); diff; adjU (what is left of adj[u]); used0 … (per node, the edge ends used so
+    far); ord0 … (per node, aligned with its full list: the edge's place in the final path, '' until the end);
+    stack and calls; path; start; test."""
+    full = [[v for a, v in edges if a == u] for u in range(n)]
+    L = lambda t: line_of(EUL_SOURCE, t)
+    st = {'u': -1, 'v': -1, 'eu': -1, 'ev': -1, 'diff': [0] * n, 'adjU': [], 'stack': [], 'calls': [], 'path': [], 'start': -1, 'test': '',
+          'scan': -1, **{f'used{i}': [] for i in range(n)}, **{f'ord{i}': [''] * len(full[i]) for i in range(n)}}
+    trace, emit = recorder(st)
+    adj = [[] for _ in range(n)]
+    emit(L('adj = [[] for _ in range(n)]'), f'An Euler path uses every edge exactly once. The {len(edges)} edges are directed. First build the lists.')
+    emit(L('diff = [0] * n'), 'diff[u] will be out-degree minus in-degree: how many more edges leave u than enter it.')
+    for u, v in edges:
+        adj[u].append(v)
+        d = list(st['diff']); d[u] += 1; d[v] -= 1
+        st.update(eu=u, ev=v, diff=d)
+        emit(L('adj[u].append(v)'), f'Edge {u} → {v}: adj[{u}] = {adj[u]}; one more out of {u} (diff {d[u]:+d}), one more into {v} (diff {d[v]:+d}).')
+    st.update(eu=-1, ev=-1)
+    st['start'] = 0
+    emit(L('start = 0'), f'diff = {st["diff"]}. A path that uses every edge enters and leaves each node equally often, except that it leaves its first node once more and enters its last once more. '
+         'If every diff is 0, any node with an edge can start (and the path is a circuit).')
+    for u in range(n):
+        st['scan'] = u
+        if st['diff'][u] == 1:
+            st['test'] = f'diff[{u}] == 1 → True'
+            emit(L('if diff[u] == 1'), f'diff[{u}] = +1: one more edge out than in. The path must start at {u}.')
+            st['start'] = u
+            emit(L('start = u'), f'start = {u}.')
+        elif st['diff'][u] == -1:
+            st['test'] = f'diff[{u}] == 1 → False'
+            emit(L('if diff[u] == 1'), f'diff[{u}] = −1: one more edge in than out. The path must end at {u}.')
+    st.update(scan=-1, test='')
+    emit(L('path = []'), f'Exactly one +1 and one −1, all others 0: a path can exist. It starts at {st["start"]}.')
+
+    def walk(u, site):
+        st['stack'] = st['stack'] + [u]; st['calls'] = st['calls'] + [site]
+        st.update(u=u, v=-1, adjU=adj[u], test='')
+        while True:
+            st.update(u=u, adjU=list(adj[u]))
+            st['test'] = f'adj[{u}] = {adj[u]} → {bool(adj[u])}'
+            if not adj[u]:
+                emit(L('while adj[u]'), f'No unused edge leaves {u}: the walk is stuck here.')
+                break
+            emit(L('while adj[u]'), f'{u} still has {len(adj[u])} unused edge{"s" if len(adj[u]) > 1 else ""}: {", ".join(f"{u} → {x}" for x in adj[u])}.')
+            v = adj[u].pop()
+            st[f'used{u}'] = st[f'used{u}'] + [v]
+            st.update(v=v, eu=u, ev=v, adjU=list(adj[u]), test='')
+            emit(L('v = adj[u].pop()'), f'Take {u} → {v} and remove it: an edge is used once.')
+            emit(L('walk(v)'), f'Call walk({v}).')
+            walk(v, L('walk(v)'))
+            st.update(u=u, v=v, eu=u, ev=v, adjU=list(adj[u]), test='')
+            emit(L('walk(v)'), f'walk({v}) has returned to walk({u}). ' + (f'{u} still has an unused edge: a detour that starts and ends at {u}, to be walked before {u} is written down.'
+                                                                      if adj[u] else f'Nothing is left at {u}.'))
+        st['path'] = st['path'] + [u]
+        st.update(v=-1, eu=-1, ev=-1)
+        emit(L('path.append(u)'), f'Write {u} down: path = {st["path"]}. A node is written only when it is stuck, so the path is built **from its end backwards**.')
+        st['stack'] = st['stack'][:-1]; st['calls'] = st['calls'][:-1]
+
+    emit(L('walk(start)'), f'Call walk({st["start"]}).')
+    walk(st['start'], L('walk(start)'))
+    st.update(u=-1, v=-1, adjU=[], eu=-1, ev=-1)
+    st['test'] = f'len(path) != len(edges) + 1: {len(st["path"])} != {len(edges) + 1} → {len(st["path"]) != len(edges) + 1}'
+    emit(L('if len(path) != len(edges) + 1'), f'{len(edges)} edges make a path of {len(edges) + 1} nodes, and path has {len(st["path"])}: every edge was used. '
+         'A shorter path would mean some edges were out of reach.')
+    order = st['path'][::-1]
+    seen = [0] * n
+    for k in range(len(order) - 1):
+        a, b = order[k], order[k + 1]
+        i = [j for j, x in enumerate(full[a]) if x == b and st[f'ord{a}'][j] == ''][0]
+        st[f'ord{a}'] = [str(k + 1) if j == i else x for j, x in enumerate(st[f'ord{a}'])]
+    st['test'] = ''
+    emit(L('return path[::-1]'), f'Reversed: {" → ".join(map(str, order))}. The numbers on the edges are the order they are used in. '
+         'The first walk went 0 → 3 → 5 → 6 → 3 → 4 and stuck with the triangle 0 → 1 → 2 → 0 unused; backing up to 0 spliced it in before 0 → 3.')
+    return trace, full
+
+
+def euler_annotations():
+    S = EUL_SOURCE
+    return [
+        kg(doc('euler_path', 'Returns an **Euler path** of a directed graph: a walk that uses every edge exactly once, as a list of nodes, or `[]` if there is none. Hierholzer\'s algorithm, $O(V + E)$.'),
+           'dsa.euler-path', 'dsa.hierholzer', 'dsa.dfs'),
+        doc('n', 'How many nodes the graph has.'),
+        doc('edges', 'The directed edges, as `(u, v)` pairs. The same pair may appear twice.'),
+        doc('adj', '`adj[u]` holds the ends of the edges out of `u` that have **not been used yet**. The walk empties it.'),
+        kg(doc('diff', '`diff[u]` is out-degree minus in-degree. An Euler path needs every value 0, except possibly one `+1` (the start) and one `-1` (the end).'),
+           'dsa.degree', 'dsa.euler-path'),
+        doc('start', 'Where the path must begin: the node with one more edge out than in, or node 0 when there is none.'),
+        doc('path', 'The nodes of the path, **in reverse**: a node is appended when no edge is left out of it.'),
+        doc('walk', 'Uses every edge still reachable from `u`, then writes `u` down.'),
+        doc('u', 'The node this call is at.'),
+        doc('v', 'The end of the edge just taken.'),
+        doc_expr(S, 'start = 0', 'start = 0', 'The default when every `diff` is 0: then an Euler **circuit** exists and any node with an edge can start. If node 0 may have no edges, pick a node that has one.'),
+        doc_expr(S, 'v = adj[u].pop()', 'adj[u].pop()', 'Removing the edge is the visited mark: edges are used once, nodes many times. `pop()` is $O(1)$; for the smallest itinerary in lexical order, sort each list in reverse first so `pop()` takes the smallest.'),
+        kg(doc_expr(S, 'path.append(u)', 'path.append(u)', '**After** the loop, not before: postorder. A node is written when it is stuck, and the first node to get stuck is the end of the path. Detours found while backing up are written before the node they hang off, which splices them in.'),
+           'dsa.hierholzer', 'dsa.dfs-finish-order'),
+        doc_expr(S, 'if len(path) != len(edges) + 1', 'len(path) != len(edges) + 1', 'The connectivity check. The degrees can be right while some edges sit in a separate piece the walk never reaches.'),
+        doc_expr(S, 'return path[::-1]', 'path[::-1]', 'The path was built from its end, so reverse it.'),
+        doc_block(S, 'def walk(u)', 'path.append(u)', 'Every edge is popped exactly once and every call appends once: $O(E)$. The recursion can be $E$ deep; an explicit stack does the same.'),
+    ]
+
+
+def euler_sections():
+    S = lambda *a, **k: section(EUL_SOURCE, *a, **k)
+    return [
+        S('e-build', 'Build the lists and count out minus in', 'def euler_path(', 'diff[v] -= 1',
+          hint='Build an adjacency list, and for each node count edges out minus edges in.'),
+        S('e-start', 'Find where the path must start', 'start = 0', 'start = u',
+          hint='Start at the node with one more edge out than in; if there is none, start at node 0.'),
+        S('e-walk', 'Walk until stuck, then write the node down', 'path = []', 'path.append(u)',
+          hint='A recursive walk: while the node has an unused edge, remove one and walk from its end; when none is left, append the node to the path.'),
+        S('e-return', 'Check every edge was used; reverse', 'walk(start)', 'return path[::-1]',
+          hint='Walk from the start. If the path does not have one node more than there are edges, return an empty list; otherwise return it reversed.'),
+    ]
+
+
+def euler_scene(header):
+    n = EUL_N
+    trace, full = euler_trace(n, EUL_EDGES)
+    L = lambda t: line_of(EUL_SOURCE, t)
+    current = f"idx == {tr('eu')} and to == {tr('ev')}"
+    used = "keyIndex(dataTable('trace', frame, concat('used', idx)), to) >= 0"
+    d = f"arrayAt({tr('diff')}, idx)"
+    elements = [
+        # Unused edges grey; used ones teal; the edge being taken gold. The last frame numbers the edges in path order.
+        {'id': 'graph', 'type': 'graph', 'label': 'graph', 'lengthExpr': str(n), 'valueExpr': 'idx',
+         'positionExpr': ["dataTable('eulNodes', idx, 'x')", "dataTable('eulNodes', idx, 'y')", '0'],
+         'nodeShape': 'rect', 'nodeWidth': 0.8, 'nodeHeight': 0.8, 'nodeCornerRadius': 0.4, 'valueLabel': 'inside', 'showIndices': False,
+         'colorExpr': f"idx == {tr('u')} ? '{GOLD}' : (keyIndex({tr('stack')}, idx) >= 0 ? '#e67db0' : (keyIndex({tr('path')}, idx) >= 0 ? '#77bfae' : ''))",
+         'connectTo': [
+             {'indexExpr': "dataTable('eulNodes', idx, 'adj')", 'pinned': True, 'arrow': True, 'bendExpr': '0', 'color': '#5a6b80',
+              'colorExpr': f"{current} ? '{GOLD}' : ({used} ? '#77bfae' : '')", 'widthExpr': f"{current} ? 3.4 : ({used} ? 2.6 : 1.3)",
+              'highlightExpr': f"{current} or {used}",
+              'labelExpr': "arrayAt(dataTable('trace', frame, concat('ord', idx)), keyIndex(dataTable('eulNodes', idx, 'adj'), to))"}]},
+        {'id': 'adj-u', 'type': 'array', 'label': 'adj[u]', 'codeSymbol': 'adj[u]', 'labelSide': 'left', 'origin': [4.6, 3.4, 0], 'cellSize': 1.1,
+         'fontSize': 16, 'indexFontSize': 10, 'axisLabels': 'plane',
+         'lengthExpr': f"arrayCount({tr('adjU')})", 'valueExpr': f"arrayAt({tr('adjU')}, idx)",
+         'highlightExpr': f"idx == arrayCount({tr('adjU')}) - 1 and {tr('line')} == {L('while adj[u]')}",
+         'connectTo': {'object': 'graph', 'indexExpr': 'value', 'pinned': True, 'arrow': True, 'color': '#8aa0b8'}},
+        {'id': 'diff', 'type': 'array', 'label': 'diff', 'codeSymbol': 'diff', 'labelSide': 'left', 'origin': [-4.4, -1.1, 0], 'cellSize': 1.15,
+         'itemType': 'text', 'fontSize': 15, 'indexFontSize': 10, 'axisLabels': 'plane', 'lengthExpr': str(n),
+         'valueExpr': f"{d} > 0 ? concat('+', {d}) : concat({d})",
+         'colorExpr': f"{d} > 0 ? '#6ea8e0' : ({d} < 0 ? '#e5a65c' : '')",
+         'highlightExpr': f"idx == {tr('eu')} or idx == {tr('ev')} or idx == {tr('scan')}"},
+        {'id': 'path', 'type': 'array', 'label': 'path', 'codeSymbol': 'path', 'labelSide': 'left', 'origin': [-4.4, -2.5, 0], 'cellSize': 1.15,
+         'fontSize': 15, 'indexFontSize': 10, 'axisLabels': 'plane', 'color': '#77bfae',
+         'lengthExpr': f"arrayCount({tr('path')})", 'valueExpr': f"arrayAt({tr('path')}, idx)",
+         'highlightExpr': f"idx == arrayCount({tr('path')}) - 1 and {tr('line')} == {L('path.append(u)')}"},
+        {'id': 'stack', 'type': 'stack', 'arrayLayout': 'horizontal', 'label': 'call stack', 'origin': [-4.4, -3.9, 0], 'cellSize': 1.15,
+         'showTop': False, 'containerColor': '#e67db0', 'fontSize': 15, 'axisLabels': 'plane', 'color': '#e67db0',
+         'lengthExpr': f"arrayCount({tr('stack')})", 'valueExpr': f"arrayAt({tr('stack')}, idx)",
+         'highlightExpr': f"idx == arrayCount({tr('stack')}) - 1"},
+        label('start', f"{tr('start')} < 0 ? 'start: —' : concat('start = ', {tr('start')})", ['graph', tr('start')], L('start = 0'), 'euler-path'),
+        label('u', f"{tr('u')} < 0 ? 'u: —' : concat('u = ', {tr('u')})", ['graph', tr('u')], L('def walk(u)'), 'euler-path'),
+        label('v', f"{tr('v')} < 0 ? 'v: —' : concat('v = ', {tr('v')})", ['graph', tr('v')], L('v = adj[u].pop()'), 'euler-path'),
+        {**label('test', f"{tr('test')} == '' ? '—' : {tr('test')}", None, L('while adj[u]'), 'euler-path'),
+         'highlightExpr': f"{tr('test')} != ''"},
+    ]
+    return run_scene('euler-path', 'Use every edge once (Hierholzer)', header, """**Signal:** use every **edge** exactly once: an itinerary that uses every ticket, a chain of dominoes, arranging pairs so each one's end matches the next one's start, drawing a figure without lifting the pen.
+
+Visiting every **node** once (a Hamiltonian path) is a hard problem with no fast algorithm. Using every **edge** once is easy, and it starts with counting degrees.
+
+**Does one exist?** Each time the path passes through a node it uses one edge in and one edge out. So in a directed graph:
+
+- every node has in-degree = out-degree, **except** possibly
+- one node with one extra edge **out** (the start) and one with one extra edge **in** (the end);
+- and all the edges are in one connected piece.
+
+With no exceptions the path returns to where it began: an **Euler circuit**. For an **undirected** graph the rule is: zero or two nodes of odd degree.
+
+**Hierholzer's algorithm** finds it in one pass:
+
+1. Start at the node with the extra out-edge (or anywhere, for a circuit).
+2. **Walk**, removing each edge as it is used, until the current node has none left.
+3. That node is **stuck**: write it down and step back.
+4. On the way back, a node that still has an unused edge starts a **detour**, which is walked in full before that node is written.
+5. Reverse what was written.
+
+**Why write a node only when stuck?** The first node to get stuck must be the end of the path: it is the only node that can run out of exits while edges elsewhere remain. Everything written after it comes earlier in the path. A detour from `u` always comes back to `u` (every other node on it has matching ins and outs), so writing it before `u` splices a loop into the path at `u`.
+
+**This run:** two triangles joined by 0 → 3, and a dead end 3 → 4. The walk goes 0 → 3 → 5 → 6 → 3 → 4 and gets stuck with the whole triangle 0 → 1 → 2 → 0 unused. A walk that stopped there would be wrong. Backing up, 4, 3, 6, 5 and 3 are written; at 0 an edge is left, the detour 0 → 1 → 2 → 0 is walked, and only then is 0 written. Reversed, the detour lands at the front.
+
+**Pitfalls:**
+- **Appending on the way in** (preorder). It works only when the walk never gets stuck early; a single dead end breaks it.
+- **Marking nodes visited.** Nodes repeat; edges are what get used up. Remove the edge.
+- **Scanning for an unused edge** with a loop over a boolean list: O(E) per step, O(E²) in all. `pop()` or an index that only moves forward keeps it O(E).
+- **Forgetting connectivity.** Right degrees with the edges in two pieces give a short path; compare its length with the edge count.
+- **Lexical order** (Reconstruct Itinerary): sort each list in reverse and `pop()` takes the smallest next stop.
+- **Undirected graphs:** each edge is in two lists; mark it used by id so the other copy is skipped.
+
+**Cost:** O(V + E): every edge is popped once.
+
+**Practice:** Reconstruct Itinerary, Valid Arrangement of Pairs, Cracking the Safe (an Euler circuit on a de Bruijn graph).""",
+        'Explain Euler paths: the degree condition for one to exist, and Hierholzer\'s algorithm, which writes a node down only when no edge is left out of it and reverses at the end. Ask the learner where the path must start and end from the degrees, to predict which node is written first, and why appending on the way in fails here. Contrast using every edge once with visiting every node once.',
+        'euler_path.py', EUL_SOURCE, trace, elements, sections=euler_sections(), annotations=euler_annotations(),
+        data={'eulNodes': [{'x': x, 'y': y, 'adj': a} for (x, y), a in zip(EUL_POS, full)]}, call_entry=line_of(EUL_SOURCE, 'def walk(u)'),
+        first={'title': 'Hierholzer: walk until stuck, write backwards', 'description': 'Two triangles, a link and a dead end: use all eight edges once.'})
+
+
 # ── Which shortest-path algorithm? A decision tree over the six, and six problems to place on it ──
 # Tree nodes: (text, scene to open on a click, x, y, children as (node, edge label)).
 SP_TREE = [
@@ -6627,7 +6856,7 @@ BUILT = {'representations': representations_scene, 'dfs': dfs_scene, 'bfs': bfs_
          'union-find': uf_scene, 'mst': mst_scene,
          'dijkstra': dijkstra_scene, 'zero-one-bfs': zero_one_scene, 'a-star': a_star_scene,
          'bellman-ford': bellman_ford_scene, 'floyd-warshall': floyd_warshall_scene,
-         'shortest-path-choice': shortest_path_choice_scene, 'bridges': bridges_scene, 'scc': scc_scene}
+         'shortest-path-choice': shortest_path_choice_scene, 'bridges': bridges_scene, 'scc': scc_scene, 'euler-path': euler_scene}
 for i, (sid, short, title, tier, after, signal, idea, cost, practice) in enumerate(ALGORITHMS):
     header = f"**Tier:** {TIERS[tier][0]} ({TIERS[tier][2]})" + (' · **Builds on:** ' + ', '.join(SHORT[b] for b in after) if after else '')
     if sid in BUILT:
