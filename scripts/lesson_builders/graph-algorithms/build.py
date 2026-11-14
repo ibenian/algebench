@@ -415,7 +415,7 @@ def representations_scene(header):
          'valueExpr': f"arrayAt({tr('m')}, row * {n} + col) == 0 ? 0 : (keyIndex({tr('lit')}, row * {n} + col) >= 0 ? 2 : 1)",
          'visibleExpr': f"{tr('hasMatrix')} == 1",
          'textExpr': f"arrayAt({tr('m')}, row * {n} + col)",
-         'colorMap': {'stops': [{'t': 0, 'color': '#2a3644'}, {'t': 0.5, 'color': BLUE}, {'t': 1, 'color': GOLD}]}, 'colorDomain': [0, 2],
+         'colorMap': {'stops': [{'t': 0, 'color': '#2a3644'}, {'t': 0.5, 'color': FW_STOP}, {'t': 1, 'color': GOLD}]}, 'colorDomain': [0, 2],
          'axes': [{'labels': [str(i) for i in range(n)], 'title': 'u'}, {'labels': [str(i) for i in range(n)], 'title': 'v'}]},
         label('u', f"{tr('u')} < 0 ? 'u: —' : concat('u = ', {tr('u')})", ['graph', tr('u')], L('for u, v in edges'), 'representations'),
         label('v', f"{tr('v')} < 0 ? 'v: —' : concat('v = ', {tr('v')})", ['graph', tr('v')], L('for u, v in edges'), 'representations'),
@@ -4145,6 +4145,222 @@ The second step adds the edge 3 → 2 of weight −5: the cycle 2 → 1 → 3 �
     return scene
 
 
+# ── 15. Floyd-Warshall: every pair at once, by allowing one more stop at a time ──
+FW_SOURCE = """def floyd_warshall(n, edges):
+    dist = [[float('inf')] * n for _ in range(n)]
+    for i in range(n):
+        dist[i][i] = 0
+    for u, v, w in edges:
+        dist[u][v] = w
+    for k in range(n):
+        for i in range(n):
+            for j in range(n):
+                if dist[i][k] + dist[k][j] < dist[i][j]:
+                    dist[i][j] = dist[i][k] + dist[k][j]
+    return dist"""
+FW_N = 4
+# A directed cycle 0 → 1 → 2 → 3 → 0 (4, −2, 3, 2: total 7, so no negative cycle) and two chords; every k improves something.
+FW_EDGES = [(0, 1, 4), (1, 2, -2), (2, 3, 3), (3, 0, 2), (0, 2, 6), (1, 3, 5)]
+# 0, 1, 2 a triangle with 3 inside, so no two edges cross.
+FW_POS = [(-6.6, -0.6), (-4.1, 3.9), (-1.6, -0.6), (-4.1, 1.0)]
+FW_STOP = '#e5a65c'   # node k, the stop being allowed, and its row and column in dist
+
+
+def floyd_warshall_trace():
+    """Per frame: k (the stop now allowed, -1 before), i and j (the pair, -1 outside); d, the matrix flattened row by
+    row (UNREACHED for ∞) and dText; improved, the cells lowered while this k was allowed (1/0); lit, the cell just
+    set (-1 none); checkText."""
+    L = lambda t: line_of(FW_SOURCE, t)
+    INF, n = float('inf'), FW_N
+    d = [[INF] * n for _ in range(n)]
+    text = lambda x: '∞' if x == INF else str(x)
+    st = {'k': -1, 'i': -1, 'j': -1, 'improved': [0] * (n * n), 'lit': -1, 'checkText': 'check: —'}
+    trace, emit0 = recorder(st)
+    def emit(line, message):
+        flat = [x for row in d for x in row]
+        emit0(line, message)
+        trace[-1].update(d=[UNREACHED if x == INF else x for x in flat], dText=[text(x) for x in flat])
+    emit(L('dist = [['), f'An {n} × {n} table: dist[i][j], the best known distance from i to j. Nothing is known yet: ∞.')
+    for i in range(n):
+        d[i][i] = 0
+    st['lit'] = -1
+    emit(L('dist[i][i] = 0'), 'Each node is 0 away from itself: the diagonal.')
+    for u, v, w in FW_EDGES:
+        d[u][v] = w
+    emit(L('dist[u][v] = w'), 'Each edge is a path with no stops in between: dist[u][v] = w. This is the table allowing no stops at all.')
+    for k in range(n):
+        st.update(k=k, i=-1, j=-1, improved=[0] * (n * n), lit=-1, checkText='check: —')
+        allowed = ', '.join(str(x) for x in range(k + 1))
+        emit(L('for k in range(n)'), f'Allow {k} as a stop. After this pass, dist[i][j] is the shortest path whose stops are all among {{{allowed}}}.')
+        for i in range(n):
+            for j in range(n):
+                st.update(i=i, j=j, lit=-1)
+                ik, kj, ij = d[i][k], d[k][j], d[i][j]
+                via = ik + kj
+                better = via < ij
+                if INF in (ik, kj):
+                    st['checkText'] = f'dist[{i}][{k}] + dist[{k}][{j}] = ∞: skip'
+                    msg = f'{i} → {j} through {k}: ' + (f'{i} cannot reach {k} yet.' if ik == INF else f'{k} cannot reach {j} yet.')
+                elif k in (i, j):
+                    st['checkText'] = f'{text(ik)} + {text(kj)} = {via} ≥ {text(ij)}'
+                    msg = f'{i} → {j} through {k}: {k} is an end of the pair, so going through it gains nothing.'
+                else:
+                    st['checkText'] = f'{ik} + {kj} = {via} ' + ('<' if better else '≥') + f' {text(ij)}'
+                    msg = f'{i} → {j} through {k}: {ik} + {kj} = {via}, ' + (f'shorter than {text(ij)}.' if better else f'no shorter than {text(ij)}.')
+                emit(L('if dist[i][k] + dist[k][j]'), msg)
+                if better:
+                    d[i][j] = via
+                    st['improved'] = [1 if c == i * n + j else x for c, x in enumerate(st['improved'])]
+                    st['lit'] = i * n + j
+                    emit(L('dist[i][j] = dist[i][k]'), f'dist[{i}][{j}] = {via}' + ('.' if ij == INF else f', down from {ij}.') + f' The best way from {i} to {j} now stops at {k}.')
+        lowered = sum(st['improved'])
+        st.update(i=-1, j=-1, lit=-1, checkText='check: —')
+        emit(L('for k in range(n)'), f'Pass k = {k} done: {lowered} distance{"s" if lowered != 1 else ""} lowered by stopping at {k}.'
+             if k < n - 1 else f'Pass k = {k} done: {lowered} lowered. Every node is now allowed as a stop.')
+    st.update(k=-1, improved=[0] * (n * n))
+    emit(L('return dist'), 'Every pair\'s shortest distance, after n passes of n² checks: O(n³). A negative number on the diagonal would mean a negative cycle.')
+    return trace
+
+
+def floyd_warshall_sections():
+    S = lambda *a, **k: section(FW_SOURCE, *a, **k)
+    return [
+        S('f-init', 'Start from the edges alone', 'def floyd_warshall(', 'dist[u][v] = w',
+          hint='Fill an n by n table: 0 on the diagonal, each edge\'s weight where there is one, infinity elsewhere.'),
+        S('f-passes', 'Allow one more stop per pass', 'for k in range(n)', 'dist[i][j] = dist[i][k]',
+          hint='For each node k in turn, let every pair i, j go through k when that is shorter: dist[i][k] + dist[k][j].',
+          prompt='Explain why k must be the outer loop, and what dist[i][j] means after the pass for k.'),
+        S('f-return', 'Every pair\'s distance', 'return dist', None),
+    ]
+
+
+def floyd_warshall_annotations():
+    """What floyd_warshall.py's names, key expressions and blocks mean, for hover."""
+    S = FW_SOURCE
+    return [
+        kg(doc('floyd_warshall', 'Shortest distances between **every pair** of nodes. Returns the $n \\times n$ table `dist`. '
+                                 'Negative edges are fine; a negative cycle shows up as a negative `dist[i][i]`.'),
+           'dsa.floyd-warshall', 'dsa.all-pairs-shortest-paths', 'dsa.shortest-path'),
+        doc('n', 'The number of nodes, $0$ to $n - 1$.'),
+        doc('edges', 'Every directed edge as `(u, v, w)`: from `u` to `v` with weight `w`.'),
+        kg(doc('dist', '`dist[i][j]`: the shortest known distance from `i` to `j`. After the pass for `k`, it is the shortest '
+                       'path whose stops (the nodes between `i` and `j`) are all among $0 \\ldots k$.'),
+           'dsa.floyd-warshall', 'dsa.adjacency-matrix'),
+        doc('k', 'The node being allowed as a stop in this pass. It must be the **outer** loop: every pair is updated for '
+                 'one `k` before the next is allowed.'),
+        doc('i', 'Where the path starts.'),
+        doc('j', 'Where the path ends.'),
+        doc('u', 'The edge\'s tail.'),
+        doc('v', 'The edge\'s head.'),
+        doc('w', 'The edge\'s weight; negative weights are allowed.'),
+        doc_expr(S, 'dist = [[', "[[float('inf')] * n for _ in range(n)]", 'A separate row per node, all $\\infty$. '
+                 "`[[float('inf')] * n] * n` would repeat one row, so setting a cell would change its whole column."),
+        doc_block(S, 'for i in range(n):', 'dist[i][i] = 0', 'A node is $0$ away from itself.'),
+        doc_block(S, 'for u, v, w in edges:', 'dist[u][v] = w', 'Paths with **no stops**: just the direct edges. With '
+                  'parallel edges, keep the smallest: `dist[u][v] = min(dist[u][v], w)`.'),
+        kg(doc_expr(S, 'if dist[i][k] + dist[k][j]', 'dist[i][k] + dist[k][j] < dist[i][j]',
+                    'Is going **through k** shorter? Both halves already use only stops below `k`, so this is the best path '
+                    'that may also stop at `k`. With either half $\\infty$, it never is.'),
+           'dsa.relaxation', 'dsa.floyd-warshall'),
+        kg(doc_block(S, 'for k in range(n)', 'dist[i][j] = dist[i][k]',
+                     'Dynamic programming over the stops: $d_k[i][j] = \\min(d_{k-1}[i][j],\\ d_{k-1}[i][k] + d_{k-1}[k][j])$. '
+                     'One table is enough, because row `k` and column `k` do not change during the pass for `k`. '
+                     '$n$ passes of $n^2$ checks: $O(n^3)$.'),
+           'dsa.floyd-warshall', 'dsa.all-pairs-shortest-paths'),
+    ]
+
+
+def floyd_warshall_proof():
+    return {
+        'id': 'floyd-warshall-stops', 'title': 'Why allowing one stop at a time finds every shortest path',
+        'technique': 'induction',
+        'techniqueHint': 'Induct on k: after the pass for k, each entry is the shortest path whose stops all lie in {0, …, k}.',
+        'goal': r"After the pass for $k$, $\mathrm{dist}[i][j] = d_k(i, j)$, the shortest path from $i$ to $j$ whose intermediate nodes are all in $\{0, \ldots, k\}$; after $k = n - 1$ that is the shortest path.",
+        'sceneStep': 0,
+        'prompt': 'Walk through the induction on k, why k must be the outer loop, and why one table is enough. Tie it to the scene: dist[1][0] stays ∞ until stops 2 and 3 are both allowed.',
+        'steps': [
+            {'id': 'f-def', 'type': 'definition', 'label': 'Shortest path with stops below a bound',
+             'math': r"d_k(i, j) = \min \{\, w(P) : P \text{ a path } i \to j \text{ with every intermediate node in } \{0, \ldots, k\} \,\}",
+             'justification': '$d_{-1}(i, j)$ allows no stops: the edge weight, $0$ on the diagonal, $\\infty$ without an edge. That is the table before the first pass.'},
+            {'id': 'f-split', 'type': 'step', 'label': 'A best path either avoids k or stops at k once',
+             'math': r"d_k(i, j) = \min\bigl(d_{k-1}(i, j),\ \htmlClass{hl-ik}{d_{k-1}(i, k)} + \htmlClass{hl-kj}{d_{k-1}(k, j)}\bigr)",
+             'highlights': {'ik': {'color': 'blue', 'label': 'from $i$ to $k$, stops below $k$'},
+                            'kj': {'color': 'orange', 'label': 'from $k$ to $j$, stops below $k$'}},
+             'justification': 'If the best path does not use $k$, it is counted in $d_{k-1}$. If it does, it uses $k$ once (no negative cycle, so a loop through $k$ never helps), and the parts before and after $k$ only stop at nodes below $k$.'},
+            {'id': 'f-one-table', 'type': 'step', 'label': 'One table is enough',
+             'math': r"d_k(i, k) = d_{k-1}(i, k), \quad d_k(k, j) = d_{k-1}(k, j)",
+             'justification': 'Stopping at $k$ on the way to $k$ (or from it) gains nothing, so row $k$ and column $k$ do not change during the pass for $k$: updating in place reads the right values.'},
+            {'id': 'f-order', 'type': 'remark', 'label': 'Why k is the outer loop',
+             'math': r"\text{for } k:\ \text{for } i:\ \text{for } j",
+             'justification': 'The recurrence needs every $d_{k-1}$ entry before any $d_k$ entry. With $k$ inside, `dist[i][j]` would be final before the paths through later stops were known.'},
+            {'id': 'f-cost', 'type': 'conclusion', 'label': 'Cost',
+             'math': r"O(V^3) \text{ time}, \quad O(V^2) \text{ space}",
+             'justification': '$n$ passes of $n^2$ checks. Good for small dense graphs; with non-negative weights and a sparse graph, Dijkstra from every node costs $O(V E \\log V)$ instead.'},
+        ],
+    }
+
+
+def floyd_warshall_scene(header):
+    L = lambda t: line_of(FW_SOURCE, t)
+    n = FW_N
+    trace = floyd_warshall_trace()
+    c = tr
+    out = [[(b, w) for a, b, w in FW_EDGES if a == i] for i in range(n)]
+    weights = [[next((w for a, b, w in FW_EDGES if (a, b) == (i, j)), 0) for j in range(n)] for i in range(n)]
+    nodes = [{'x': x, 'y': y, 'adj': [b for b, _ in out[i]], 'w': weights[i]} for i, (x, y) in enumerate(FW_POS)]
+    node = lambda col: f"dataTable('fwNodes', idx, '{col}')"
+    cell = f'row * {n} + col'
+    active = f"{c('i')} >= 0"
+    # 0 not yet reached, 1 known, 2 row or column k (what this pass reads), 3 lowered in this pass, 4 the pair in hand.
+    shade = (f"({active} and row == {c('i')} and col == {c('j')}) ? 4 : "
+             f"(arrayAt({c('improved')}, {cell}) == 1 ? 3 : "
+             f"(({c('k')} >= 0 and (row == {c('k')} or col == {c('k')})) ? 2 : "
+             f"(arrayAt({c('d')}, {cell}) >= {UNREACHED} ? 0 : 1)))")
+    fill = (f"(idx == {c('i')} or idx == {c('j')}) ? '{GOLD}' : (idx == {c('k')} ? '{FW_STOP}' : '')")
+    elements = [
+        # The graph: the pair in hand is gold, the stop being allowed orange (as in the matrix).
+        {'id': 'graph', 'type': 'graph', 'label': 'graph', 'lengthExpr': str(n), 'valueExpr': 'idx',
+         'nodeShape': 'rect', 'nodeWidth': 0.9, 'nodeHeight': 0.9, 'nodeCornerRadius': 0.45, 'valueLabel': 'inside', 'showIndices': False,
+         'positionExpr': [node('x'), node('y'), '0'], 'colorExpr': fill,
+         'connectTo': {'indexExpr': node('adj'), 'pinned': True, 'arrow': True, 'color': '#7f93aa',
+                       'bendExpr': '0',
+                       'labelExpr': f"concat(arrayAt({node('w')}, to))"}},
+        {'id': 'dist', 'type': 'tensor', 'label': 'dist', 'codeSymbol': 'dist', 'shape': [n, n], 'origin': [2.4, 1.8, 0], 'cellSize': 1.25,
+         'shader': {'ignorePlaneOpacity': True},
+         'valueExpr': shade, 'textExpr': f"arrayAt({c('dText')}, {cell})",
+         'colorMap': {'stops': [{'t': 0, 'color': '#2a3644'}, {'t': 0.25, 'color': '#3d4b5c'}, {'t': 0.5, 'color': FW_STOP},
+                                {'t': 0.75, 'color': BF_FIXED}, {'t': 1, 'color': GOLD}]}, 'colorDomain': [0, 4],
+         'axes': [{'labels': [str(i) for i in range(n)], 'title': 'i (from)'}, {'labels': [str(i) for i in range(n)], 'title': 'j (to)'}]},
+        label('k', f"{c('k')} < 0 ? 'k: —' : concat('k = ', {c('k')}, '  (stops allowed: 0 … ', {c('k')}, ')')", ['graph', c('k')], L('for k in range(n)'), 'floyd-warshall'),
+        label('i', f"{c('i')} < 0 ? 'i: —' : concat('i = ', {c('i')})", ['graph', c('i')], line_of(FW_SOURCE, 'for i in range(n)', 'for k in range(n)'), 'floyd-warshall'),
+        label('j', f"{c('j')} < 0 ? 'j: —' : concat('j = ', {c('j')})", ['graph', c('j')], L('for j in range(n)'), 'floyd-warshall'),
+        {**label('check', c('checkText'), None, L('if dist[i][k] + dist[k][j]'), 'floyd-warshall'),
+         'highlightExpr': f"not equalText({c('checkText')}, 'check: —')"},
+    ]
+    scene = run_scene('floyd-warshall', 'Every pair at once (Floyd-Warshall)', header, f"""**Signal:** shortest distances between **every pair** of nodes on a **small** graph (n up to a few hundred): "the city with the fewest neighbours within a distance", "can course a reach course b?" for many queries, transitive closure.
+
+Bellman-Ford and Dijkstra answer "from one source". Floyd-Warshall fills a whole table, `dist[i][j]` for every pair, by **dynamic programming over the stops**:
+
+- Start from paths with **no stops**: the edges themselves, 0 on the diagonal, ∞ elsewhere.
+- Then allow node **k = 0** as a stop, then 1, and so on. Allowing k, a pair can only improve by going **i → k → j**, so each cell checks `dist[i][k] + dist[k][j]`, both of which use only earlier stops.
+- After the pass for k = n − 1, every node is allowed and the table is final.
+
+**k must be the outer loop.** Each pass needs the whole table from the previous one; with k inside, a cell is settled before the paths through later stops exist. One table is enough because row k and column k do not change during pass k.
+
+In the matrix, the **gold** cell is the pair in hand (gold in the graph too), the **orange** row and column are k's (node k is orange), holding the two halves it reads, and **green** cells are the ones lowered in this pass. Watch dist[1][0]: there is no edge from 1 to 0, and the way round, 1 → 2 → 3 → 0, needs both 2 and 3 as stops, so it appears only at k = 3. The edge 1 → 2 weighs **−2**: negative edges are fine. A negative cycle would show up as a negative number on the diagonal.
+
+**Cost:** O(V³) time, O(V²) space: n passes of n² checks.
+
+**Practice:** Find the City With the Smallest Number of Neighbors at a Threshold Distance, Course Schedule IV (with `or` / `and` in place of `min` / `+`: transitive closure).""",
+        'Explain how Floyd-Warshall builds all-pairs distances by allowing one more stop per pass, why k is the outer loop, and why one table is enough. Ask the learner to predict which cells the next k lowers.',
+        'floyd_warshall.py', FW_SOURCE, trace, elements,
+        sections=floyd_warshall_sections(), annotations=floyd_warshall_annotations(),
+        data={'fwNodes': nodes},
+        first={'title': 'Allow one more stop per pass', 'description': 'Start from the edges, then let each node in turn be a stop.'})
+    scene['proof'] = floyd_warshall_proof()
+    return scene
+
+
 def code_sections(scene_id):
     """The teaching structure of each scene's code file (cycle.py has its own, cycle_sections)."""
     if scene_id == 'representations':
@@ -4233,7 +4449,7 @@ BUILT = {'representations': representations_scene, 'dfs': dfs_scene, 'bfs': bfs_
          'cycle-detection': cycle_scene, 'bipartite': bipartite_scene, 'topological-sort': topo_scene,
          'union-find': uf_scene, 'mst': mst_scene,
          'dijkstra': dijkstra_scene, 'zero-one-bfs': zero_one_scene, 'a-star': a_star_scene,
-         'bellman-ford': bellman_ford_scene}
+         'bellman-ford': bellman_ford_scene, 'floyd-warshall': floyd_warshall_scene}
 for i, (sid, short, title, tier, after, signal, idea, cost, practice) in enumerate(ALGORITHMS):
     header = f"**Tier:** {TIERS[tier][0]} ({TIERS[tier][2]})" + (' · **Builds on:** ' + ', '.join(SHORT[b] for b in after) if after else '')
     if sid in BUILT:
