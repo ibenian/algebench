@@ -3948,11 +3948,12 @@
       "id": "floyd-warshall",
       "path": "graphs/floyd_warshall.py",
       "language": "python",
-      "source": "def floyd_warshall(n, edges):\n    dist = [[float('inf')] * n for _ in range(n)]\n    for i in range(n):\n        dist[i][i] = 0\n    for u, v, w in edges:\n        dist[u][v] = w\n    for k in range(n):\n        for i in range(n):\n            for j in range(n):\n                if dist[i][k] + dist[k][j] < dist[i][j]:\n                    dist[i][j] = dist[i][k] + dist[k][j]\n    return dist",
+      "source": "def floyd_warshall(n, edges):\n    dist = [[float('inf')] * n for _ in range(n)]\n    nxt = [[-1] * n for _ in range(n)]  # nxt[i][j]: the node after i on the way to j\n    for i in range(n):\n        dist[i][i] = 0\n        nxt[i][i] = i\n    for u, v, w in edges:\n        dist[u][v] = w\n        nxt[u][v] = v\n    for k in range(n):\n        for i in range(n):\n            for j in range(n):\n                if dist[i][k] + dist[k][j] < dist[i][j]:\n                    dist[i][j] = dist[i][k] + dist[k][j]\n                    nxt[i][j] = nxt[i][k]  # set off as if going to k\n    return dist, nxt\n\ndef path(nxt, u, v):\n    if nxt[u][v] == -1:\n        return []  # v cannot be reached from u\n    route = [u]\n    while u != v:\n        u = nxt[u][v]\n        route.append(u)\n    return route",
       "sections": [
-        {"id": "f-init", "title": "Start from the edges alone", "from": 1, "to": 6, "hint": "Fill an n by n table: 0 on the diagonal, each edge's weight where there is one, infinity elsewhere."},
-        {"id": "f-passes", "title": "Allow one more stop per pass", "from": 7, "to": 11, "hint": "For each node k in turn, let every pair i, j go through k when that is shorter: dist[i][k] + dist[k][j].", "prompt": "Explain why k must be the outer loop, and what dist[i][j] means after the pass for k."},
-        {"id": "f-return", "title": "Every pair's distance", "from": 12, "to": 12}
+        {"id": "f-init", "title": "Start from the edges alone", "from": 1, "to": 9, "hint": "Fill an n by n table: 0 on the diagonal, each edge's weight where there is one, infinity elsewhere."},
+        {"id": "f-passes", "title": "Allow one more stop per pass", "from": 10, "to": 15, "hint": "For each node k in turn, let every pair i, j go through k when that is shorter: dist[i][k] + dist[k][j].", "prompt": "Explain why k must be the outer loop, and what dist[i][j] means after the pass for k."},
+        {"id": "f-return", "title": "Every pair's distance", "from": 16, "to": 17},
+        {"id": "p-walk", "title": "Rebuild a path: follow the next hops", "from": 18, "to": 25, "hint": "If the table has no next hop for the pair, there is no path. Otherwise start at u and keep replacing u with the next hop towards v, recording each node, until u is v."}
       ],
       "annotations": [
         {
@@ -3980,10 +3981,10 @@
         {"name": "v", "text": "The edge's head."},
         {"name": "w", "text": "The edge's weight; negative weights are allowed."},
         {"line": 2, "col": 11, "endCol": 49, "text": "A separate row per node, all $\\infty$. `[[float('inf')] * n] * n` would repeat one row, so setting a cell would change its whole column."},
-        {"line": 3, "endLine": 4, "text": "A node is $0$ away from itself."},
-        {"line": 5, "endLine": 6, "text": "Paths with **no stops**: just the direct edges. With parallel edges, keep the smallest: `dist[u][v] = min(dist[u][v], w)`."},
+        {"line": 4, "endLine": 5, "text": "A node is $0$ away from itself."},
+        {"line": 7, "endLine": 8, "text": "Paths with **no stops**: just the direct edges. With parallel edges, keep the smallest: `dist[u][v] = min(dist[u][v], w)`."},
         {
-          "line": 10,
+          "line": 13,
           "col": 19,
           "endCol": 55,
           "text": "Is going **through k** shorter? Both halves already use only stops below `k`, so this is the best path that may also stop at `k`. With either half $\\infty$, it never is.",
@@ -3993,72 +3994,102 @@
           }
         },
         {
-          "line": 7,
-          "endLine": 11,
+          "line": 10,
+          "endLine": 14,
           "text": "Dynamic programming over the stops: $d_k[i][j] = \\min(d_{k-1}[i][j],\\ d_{k-1}[i][k] + d_{k-1}[k][j])$. One table is enough, because row `k` and column `k` do not change during the pass for `k`. $n$ passes of $n^2$ checks: $O(n^3)$.",
           "concepts": {
             "main": "dsa.floyd-warshall",
             "related": ["dsa.all-pairs-shortest-paths"]
           }
-        }
+        },
+        {"name": "nxt", "text": "`nxt[i][j]`: the node that comes right after `i` on the shortest known path to `j`; `-1` when there is none. One number per pair, $O(n^2)$ space, is enough to rebuild every path."},
+        {"name": "path", "text": "Rebuilds the shortest path from `u` to `v` out of the next-hop table, as a list of nodes; `[]` when `v` cannot be reached. $O(\\text{length})$."},
+        {"name": "route", "text": "The nodes of the path, in order."},
+        {"line": 9, "col": 8, "endCol": 21, "text": "Along an edge the next node is its other end."},
+        {"line": 15, "col": 20, "endCol": 41, "text": "The new best path is `i → … → k → … → j`, so its first step is the first step towards `k`. Storing `k` itself (the stop) also works, but then rebuilding needs recursion on both halves."},
+        {"line": 23, "col": 12, "endCol": 21, "text": "The column stays at `v`: every node on a shortest path to `v` knows its own next step towards `v`."}
       ],
       "locations": [
         {"line": 2, "scene": "floyd-warshall", "step": "run", "snapshot": 0, "label": "Every pair at once (Floyd-Warshall) · An 4 × 4 table: dist[i][j], the best known distance from i to j. Nothing is known yet: ∞."},
-        {"line": 4, "scene": "floyd-warshall", "step": "run", "snapshot": 1, "label": "Every pair at once (Floyd-Warshall) · Each node is 0 away from itself: the diagonal."},
-        {"line": 6, "scene": "floyd-warshall", "step": "run", "snapshot": 2, "label": "Every pair at once (Floyd-Warshall) · Each edge is a path with no stops in between: dist[u][v] = w. This is the table allowing no stops at all."},
-        {"line": 7, "scene": "floyd-warshall", "step": "run", "snapshot": 3, "label": "Every pair at once (Floyd-Warshall) · Allow 0 as a stop. After this pass, dist[i][j] is the shortest path whose stops are all among {0}. Row 0 and column 0 cannot change in this pass (going through 0 to reach 0 gains nothing), so every check reads settled values."},
-        {"line": 8, "scene": "floyd-warshall", "step": "run", "snapshot": 4, "label": "Every pair at once (Floyd-Warshall) · i = 0 is the stop itself: every check in row 0 is 0 + dist[0][j], which is dist[0][j]. Nothing changes."},
-        {"line": 8, "scene": "floyd-warshall", "step": "run", "snapshot": 5, "label": "Every pair at once (Floyd-Warshall) · 1 cannot reach 0 yet (dist[1][0] = ∞), so no pair starting at 1 can go through 0. Row 1 stays."},
-        {"line": 8, "scene": "floyd-warshall", "step": "run", "snapshot": 6, "label": "Every pair at once (Floyd-Warshall) · 2 cannot reach 0 yet (dist[2][0] = ∞), so no pair starting at 2 can go through 0. Row 2 stays."},
-        {"line": 10, "scene": "floyd-warshall", "step": "run", "snapshot": 7, "label": "Every pair at once (Floyd-Warshall) · 3 → 1 through 0: 2 + 4 = 6, shorter than ∞."},
-        {"line": 11, "scene": "floyd-warshall", "step": "run", "snapshot": 8, "label": "Every pair at once (Floyd-Warshall) · dist[3][1] = 6. The best way from 3 to 1 now stops at 0."},
-        {"line": 10, "scene": "floyd-warshall", "step": "run", "snapshot": 9, "label": "Every pair at once (Floyd-Warshall) · 3 → 2 through 0: 2 + 6 = 8, shorter than ∞."},
-        {"line": 11, "scene": "floyd-warshall", "step": "run", "snapshot": 10, "label": "Every pair at once (Floyd-Warshall) · dist[3][2] = 8. The best way from 3 to 2 now stops at 0."},
-        {"line": 10, "scene": "floyd-warshall", "step": "run", "snapshot": 11, "label": "Every pair at once (Floyd-Warshall) · 3 → 3 through 0: 0 cannot reach 3 yet."},
-        {"line": 7, "scene": "floyd-warshall", "step": "run", "snapshot": 12, "label": "Every pair at once (Floyd-Warshall) · Pass k = 0 done: 2 distances lowered by stopping at 0."},
-        {"line": 7, "scene": "floyd-warshall", "step": "run", "snapshot": 13, "label": "Every pair at once (Floyd-Warshall) · Allow 1 as a stop. After this pass, dist[i][j] is the shortest path whose stops are all among {0, 1}. Row 1 and column 1 cannot change in this pass (going through 1 to reach 1 gains nothing), so every check reads settled values."},
-        {"line": 10, "scene": "floyd-warshall", "step": "run", "snapshot": 14, "label": "Every pair at once (Floyd-Warshall) · 0 → 0 through 1: 1 cannot reach 0 yet."},
-        {"line": 10, "scene": "floyd-warshall", "step": "run", "snapshot": 15, "label": "Every pair at once (Floyd-Warshall) · 0 → 2 through 1: 4 + (-2) = 2, shorter than 6."},
-        {"line": 11, "scene": "floyd-warshall", "step": "run", "snapshot": 16, "label": "Every pair at once (Floyd-Warshall) · dist[0][2] = 2, down from 6. The best way from 0 to 2 now stops at 1."},
-        {"line": 10, "scene": "floyd-warshall", "step": "run", "snapshot": 17, "label": "Every pair at once (Floyd-Warshall) · 0 → 3 through 1: 4 + 5 = 9, shorter than ∞."},
-        {"line": 11, "scene": "floyd-warshall", "step": "run", "snapshot": 18, "label": "Every pair at once (Floyd-Warshall) · dist[0][3] = 9. The best way from 0 to 3 now stops at 1."},
-        {"line": 8, "scene": "floyd-warshall", "step": "run", "snapshot": 19, "label": "Every pair at once (Floyd-Warshall) · i = 1 is the stop itself: every check in row 1 is 0 + dist[1][j], which is dist[1][j]. Nothing changes."},
-        {"line": 8, "scene": "floyd-warshall", "step": "run", "snapshot": 20, "label": "Every pair at once (Floyd-Warshall) · 2 cannot reach 1 yet (dist[2][1] = ∞), so no pair starting at 2 can go through 1. Row 2 stays."},
-        {"line": 10, "scene": "floyd-warshall", "step": "run", "snapshot": 21, "label": "Every pair at once (Floyd-Warshall) · 3 → 0 through 1: 1 cannot reach 0 yet."},
-        {"line": 10, "scene": "floyd-warshall", "step": "run", "snapshot": 22, "label": "Every pair at once (Floyd-Warshall) · 3 → 2 through 1: 6 + (-2) = 4, shorter than 8."},
-        {"line": 11, "scene": "floyd-warshall", "step": "run", "snapshot": 23, "label": "Every pair at once (Floyd-Warshall) · dist[3][2] = 4, down from 8. The best way from 3 to 2 now stops at 1."},
-        {"line": 10, "scene": "floyd-warshall", "step": "run", "snapshot": 24, "label": "Every pair at once (Floyd-Warshall) · 3 → 3 through 1: 6 + 5 = 11, no shorter than 0."},
-        {"line": 7, "scene": "floyd-warshall", "step": "run", "snapshot": 25, "label": "Every pair at once (Floyd-Warshall) · Pass k = 1 done: 3 distances lowered by stopping at 1."},
-        {"line": 7, "scene": "floyd-warshall", "step": "run", "snapshot": 26, "label": "Every pair at once (Floyd-Warshall) · Allow 2 as a stop. After this pass, dist[i][j] is the shortest path whose stops are all among {0, 1, 2}. Row 2 and column 2 cannot change in this pass (going through 2 to reach 2 gains nothing), so every check reads settled values."},
-        {"line": 10, "scene": "floyd-warshall", "step": "run", "snapshot": 27, "label": "Every pair at once (Floyd-Warshall) · 0 → 0 through 2: 2 cannot reach 0 yet."},
-        {"line": 10, "scene": "floyd-warshall", "step": "run", "snapshot": 28, "label": "Every pair at once (Floyd-Warshall) · 0 → 1 through 2: 2 cannot reach 1 yet."},
-        {"line": 10, "scene": "floyd-warshall", "step": "run", "snapshot": 29, "label": "Every pair at once (Floyd-Warshall) · 0 → 3 through 2: 2 + 3 = 5, shorter than 9."},
-        {"line": 11, "scene": "floyd-warshall", "step": "run", "snapshot": 30, "label": "Every pair at once (Floyd-Warshall) · dist[0][3] = 5, down from 9. The best way from 0 to 3 now stops at 2."},
-        {"line": 10, "scene": "floyd-warshall", "step": "run", "snapshot": 31, "label": "Every pair at once (Floyd-Warshall) · 1 → 0 through 2: 2 cannot reach 0 yet."},
-        {"line": 10, "scene": "floyd-warshall", "step": "run", "snapshot": 32, "label": "Every pair at once (Floyd-Warshall) · 1 → 1 through 2: 2 cannot reach 1 yet."},
-        {"line": 10, "scene": "floyd-warshall", "step": "run", "snapshot": 33, "label": "Every pair at once (Floyd-Warshall) · 1 → 3 through 2: (-2) + 3 = 1, shorter than 5."},
-        {"line": 11, "scene": "floyd-warshall", "step": "run", "snapshot": 34, "label": "Every pair at once (Floyd-Warshall) · dist[1][3] = 1, down from 5. The best way from 1 to 3 now stops at 2."},
-        {"line": 8, "scene": "floyd-warshall", "step": "run", "snapshot": 35, "label": "Every pair at once (Floyd-Warshall) · i = 2 is the stop itself: every check in row 2 is 0 + dist[2][j], which is dist[2][j]. Nothing changes."},
-        {"line": 10, "scene": "floyd-warshall", "step": "run", "snapshot": 36, "label": "Every pair at once (Floyd-Warshall) · 3 → 0 through 2: 2 cannot reach 0 yet."},
-        {"line": 10, "scene": "floyd-warshall", "step": "run", "snapshot": 37, "label": "Every pair at once (Floyd-Warshall) · 3 → 1 through 2: 2 cannot reach 1 yet."},
-        {"line": 10, "scene": "floyd-warshall", "step": "run", "snapshot": 38, "label": "Every pair at once (Floyd-Warshall) · 3 → 3 through 2: 4 + 3 = 7, no shorter than 0."},
-        {"line": 7, "scene": "floyd-warshall", "step": "run", "snapshot": 39, "label": "Every pair at once (Floyd-Warshall) · Pass k = 2 done: 2 distances lowered by stopping at 2."},
-        {"line": 7, "scene": "floyd-warshall", "step": "run", "snapshot": 40, "label": "Every pair at once (Floyd-Warshall) · Allow 3 as a stop. After this pass, dist[i][j] is the shortest path whose stops are all among {0, 1, 2, 3}. Row 3 and column 3 cannot change in this pass (going through 3 to reach 3 gains nothing), so every check reads settled values."},
-        {"line": 10, "scene": "floyd-warshall", "step": "run", "snapshot": 41, "label": "Every pair at once (Floyd-Warshall) · 0 → 0 through 3: 5 + 2 = 7, no shorter than 0."},
-        {"line": 10, "scene": "floyd-warshall", "step": "run", "snapshot": 42, "label": "Every pair at once (Floyd-Warshall) · 0 → 1 through 3: 5 + 6 = 11, no shorter than 4."},
-        {"line": 10, "scene": "floyd-warshall", "step": "run", "snapshot": 43, "label": "Every pair at once (Floyd-Warshall) · 0 → 2 through 3: 5 + 4 = 9, no shorter than 2."},
-        {"line": 10, "scene": "floyd-warshall", "step": "run", "snapshot": 44, "label": "Every pair at once (Floyd-Warshall) · 1 → 0 through 3: 1 + 2 = 3, shorter than ∞."},
-        {"line": 11, "scene": "floyd-warshall", "step": "run", "snapshot": 45, "label": "Every pair at once (Floyd-Warshall) · dist[1][0] = 3. The best way from 1 to 0 now stops at 3."},
-        {"line": 10, "scene": "floyd-warshall", "step": "run", "snapshot": 46, "label": "Every pair at once (Floyd-Warshall) · 1 → 1 through 3: 1 + 6 = 7, no shorter than 0."},
-        {"line": 10, "scene": "floyd-warshall", "step": "run", "snapshot": 47, "label": "Every pair at once (Floyd-Warshall) · 1 → 2 through 3: 1 + 4 = 5, no shorter than -2."},
-        {"line": 10, "scene": "floyd-warshall", "step": "run", "snapshot": 48, "label": "Every pair at once (Floyd-Warshall) · 2 → 0 through 3: 3 + 2 = 5, shorter than ∞."},
-        {"line": 11, "scene": "floyd-warshall", "step": "run", "snapshot": 49, "label": "Every pair at once (Floyd-Warshall) · dist[2][0] = 5. The best way from 2 to 0 now stops at 3."},
-        {"line": 10, "scene": "floyd-warshall", "step": "run", "snapshot": 50, "label": "Every pair at once (Floyd-Warshall) · 2 → 1 through 3: 3 + 6 = 9, shorter than ∞."},
-        {"line": 11, "scene": "floyd-warshall", "step": "run", "snapshot": 51, "label": "Every pair at once (Floyd-Warshall) · dist[2][1] = 9. The best way from 2 to 1 now stops at 3."},
-        {"line": 10, "scene": "floyd-warshall", "step": "run", "snapshot": 52, "label": "Every pair at once (Floyd-Warshall) · 2 → 2 through 3: 3 + 4 = 7, no shorter than 0."},
-        {"line": 8, "scene": "floyd-warshall", "step": "run", "snapshot": 53, "label": "Every pair at once (Floyd-Warshall) · i = 3 is the stop itself: every check in row 3 is 0 + dist[3][j], which is dist[3][j]. Nothing changes."},
-        {"line": 7, "scene": "floyd-warshall", "step": "run", "snapshot": 54, "label": "Every pair at once (Floyd-Warshall) · Pass k = 3 done: 3 lowered. Every node is now allowed as a stop."},
-        {"line": 12, "scene": "floyd-warshall", "step": "run", "snapshot": 55, "label": "Every pair at once (Floyd-Warshall) · Every pair's shortest distance, after n passes of n² checks: O(n³). A negative number on the diagonal would mean a negative cycle."}
+        {"line": 5, "scene": "floyd-warshall", "step": "run", "snapshot": 1, "label": "Every pair at once (Floyd-Warshall) · Each node is 0 away from itself: the diagonal."},
+        {"line": 8, "scene": "floyd-warshall", "step": "run", "snapshot": 2, "label": "Every pair at once (Floyd-Warshall) · Each edge is a path with no stops in between: dist[u][v] = w. This is the table allowing no stops at all."},
+        {"line": 10, "scene": "floyd-warshall", "step": "run", "snapshot": 3, "label": "Every pair at once (Floyd-Warshall) · Allow 0 as a stop. After this pass, dist[i][j] is the shortest path whose stops are all among {0}. Row 0 and column 0 cannot change in this pass (going through 0 to reach 0 gains nothing), so every check reads settled values."},
+        {"line": 11, "scene": "floyd-warshall", "step": "run", "snapshot": 4, "label": "Every pair at once (Floyd-Warshall) · i = 0 is the stop itself: every check in row 0 is 0 + dist[0][j], which is dist[0][j]. Nothing changes."},
+        {"line": 11, "scene": "floyd-warshall", "step": "run", "snapshot": 5, "label": "Every pair at once (Floyd-Warshall) · 1 cannot reach 0 yet (dist[1][0] = ∞), so no pair starting at 1 can go through 0. Row 1 stays."},
+        {"line": 11, "scene": "floyd-warshall", "step": "run", "snapshot": 6, "label": "Every pair at once (Floyd-Warshall) · 2 cannot reach 0 yet (dist[2][0] = ∞), so no pair starting at 2 can go through 0. Row 2 stays."},
+        {"line": 13, "scene": "floyd-warshall", "step": "run", "snapshot": 7, "label": "Every pair at once (Floyd-Warshall) · 3 → 1 through 0: 2 + 4 = 6, shorter than ∞."},
+        {"line": 14, "scene": "floyd-warshall", "step": "run", "snapshot": 8, "label": "Every pair at once (Floyd-Warshall) · dist[3][1] = 6. The best way from 3 to 1 now stops at 0."},
+        {"line": 15, "scene": "floyd-warshall", "step": "run", "snapshot": 9, "label": "Every pair at once (Floyd-Warshall) · nxt[3][1] = nxt[3][0] = 0: to go from 3 to 1, set off as you would towards 0. One number per pair is enough to rebuild any path later."},
+        {"line": 13, "scene": "floyd-warshall", "step": "run", "snapshot": 10, "label": "Every pair at once (Floyd-Warshall) · 3 → 2 through 0: 2 + 6 = 8, shorter than ∞."},
+        {"line": 14, "scene": "floyd-warshall", "step": "run", "snapshot": 11, "label": "Every pair at once (Floyd-Warshall) · dist[3][2] = 8. The best way from 3 to 2 now stops at 0."},
+        {"line": 15, "scene": "floyd-warshall", "step": "run", "snapshot": 12, "label": "Every pair at once (Floyd-Warshall) · nxt[3][2] = nxt[3][0] = 0: to go from 3 to 2, set off as you would towards 0. One number per pair is enough to rebuild any path later."},
+        {"line": 13, "scene": "floyd-warshall", "step": "run", "snapshot": 13, "label": "Every pair at once (Floyd-Warshall) · 3 → 3 through 0: 0 cannot reach 3 yet."},
+        {"line": 10, "scene": "floyd-warshall", "step": "run", "snapshot": 14, "label": "Every pair at once (Floyd-Warshall) · Pass k = 0 done: 2 distances lowered by stopping at 0."},
+        {"line": 10, "scene": "floyd-warshall", "step": "run", "snapshot": 15, "label": "Every pair at once (Floyd-Warshall) · Allow 1 as a stop. After this pass, dist[i][j] is the shortest path whose stops are all among {0, 1}. Row 1 and column 1 cannot change in this pass (going through 1 to reach 1 gains nothing), so every check reads settled values."},
+        {"line": 13, "scene": "floyd-warshall", "step": "run", "snapshot": 16, "label": "Every pair at once (Floyd-Warshall) · 0 → 0 through 1: 1 cannot reach 0 yet."},
+        {"line": 13, "scene": "floyd-warshall", "step": "run", "snapshot": 17, "label": "Every pair at once (Floyd-Warshall) · 0 → 2 through 1: 4 + (-2) = 2, shorter than 6."},
+        {"line": 14, "scene": "floyd-warshall", "step": "run", "snapshot": 18, "label": "Every pair at once (Floyd-Warshall) · dist[0][2] = 2, down from 6. The best way from 0 to 2 now stops at 1."},
+        {"line": 15, "scene": "floyd-warshall", "step": "run", "snapshot": 19, "label": "Every pair at once (Floyd-Warshall) · nxt[0][2] = nxt[0][1] = 1: to go from 0 to 2, set off as you would towards 1. One number per pair is enough to rebuild any path later."},
+        {"line": 13, "scene": "floyd-warshall", "step": "run", "snapshot": 20, "label": "Every pair at once (Floyd-Warshall) · 0 → 3 through 1: 4 + 5 = 9, shorter than ∞."},
+        {"line": 14, "scene": "floyd-warshall", "step": "run", "snapshot": 21, "label": "Every pair at once (Floyd-Warshall) · dist[0][3] = 9. The best way from 0 to 3 now stops at 1."},
+        {"line": 15, "scene": "floyd-warshall", "step": "run", "snapshot": 22, "label": "Every pair at once (Floyd-Warshall) · nxt[0][3] = nxt[0][1] = 1: to go from 0 to 3, set off as you would towards 1. One number per pair is enough to rebuild any path later."},
+        {"line": 11, "scene": "floyd-warshall", "step": "run", "snapshot": 23, "label": "Every pair at once (Floyd-Warshall) · i = 1 is the stop itself: every check in row 1 is 0 + dist[1][j], which is dist[1][j]. Nothing changes."},
+        {"line": 11, "scene": "floyd-warshall", "step": "run", "snapshot": 24, "label": "Every pair at once (Floyd-Warshall) · 2 cannot reach 1 yet (dist[2][1] = ∞), so no pair starting at 2 can go through 1. Row 2 stays."},
+        {"line": 13, "scene": "floyd-warshall", "step": "run", "snapshot": 25, "label": "Every pair at once (Floyd-Warshall) · 3 → 0 through 1: 1 cannot reach 0 yet."},
+        {"line": 13, "scene": "floyd-warshall", "step": "run", "snapshot": 26, "label": "Every pair at once (Floyd-Warshall) · 3 → 2 through 1: 6 + (-2) = 4, shorter than 8."},
+        {"line": 14, "scene": "floyd-warshall", "step": "run", "snapshot": 27, "label": "Every pair at once (Floyd-Warshall) · dist[3][2] = 4, down from 8. The best way from 3 to 2 now stops at 1."},
+        {"line": 15, "scene": "floyd-warshall", "step": "run", "snapshot": 28, "label": "Every pair at once (Floyd-Warshall) · nxt[3][2] = nxt[3][1] = 0: to go from 3 to 2, set off as you would towards 1. One number per pair is enough to rebuild any path later."},
+        {"line": 13, "scene": "floyd-warshall", "step": "run", "snapshot": 29, "label": "Every pair at once (Floyd-Warshall) · 3 → 3 through 1: 6 + 5 = 11, no shorter than 0."},
+        {"line": 10, "scene": "floyd-warshall", "step": "run", "snapshot": 30, "label": "Every pair at once (Floyd-Warshall) · Pass k = 1 done: 3 distances lowered by stopping at 1."},
+        {"line": 10, "scene": "floyd-warshall", "step": "run", "snapshot": 31, "label": "Every pair at once (Floyd-Warshall) · Allow 2 as a stop. After this pass, dist[i][j] is the shortest path whose stops are all among {0, 1, 2}. Row 2 and column 2 cannot change in this pass (going through 2 to reach 2 gains nothing), so every check reads settled values."},
+        {"line": 13, "scene": "floyd-warshall", "step": "run", "snapshot": 32, "label": "Every pair at once (Floyd-Warshall) · 0 → 0 through 2: 2 cannot reach 0 yet."},
+        {"line": 13, "scene": "floyd-warshall", "step": "run", "snapshot": 33, "label": "Every pair at once (Floyd-Warshall) · 0 → 1 through 2: 2 cannot reach 1 yet."},
+        {"line": 13, "scene": "floyd-warshall", "step": "run", "snapshot": 34, "label": "Every pair at once (Floyd-Warshall) · 0 → 3 through 2: 2 + 3 = 5, shorter than 9."},
+        {"line": 14, "scene": "floyd-warshall", "step": "run", "snapshot": 35, "label": "Every pair at once (Floyd-Warshall) · dist[0][3] = 5, down from 9. The best way from 0 to 3 now stops at 2."},
+        {"line": 15, "scene": "floyd-warshall", "step": "run", "snapshot": 36, "label": "Every pair at once (Floyd-Warshall) · nxt[0][3] = nxt[0][2] = 1: to go from 0 to 3, set off as you would towards 2. One number per pair is enough to rebuild any path later."},
+        {"line": 13, "scene": "floyd-warshall", "step": "run", "snapshot": 37, "label": "Every pair at once (Floyd-Warshall) · 1 → 0 through 2: 2 cannot reach 0 yet."},
+        {"line": 13, "scene": "floyd-warshall", "step": "run", "snapshot": 38, "label": "Every pair at once (Floyd-Warshall) · 1 → 1 through 2: 2 cannot reach 1 yet."},
+        {"line": 13, "scene": "floyd-warshall", "step": "run", "snapshot": 39, "label": "Every pair at once (Floyd-Warshall) · 1 → 3 through 2: (-2) + 3 = 1, shorter than 5."},
+        {"line": 14, "scene": "floyd-warshall", "step": "run", "snapshot": 40, "label": "Every pair at once (Floyd-Warshall) · dist[1][3] = 1, down from 5. The best way from 1 to 3 now stops at 2."},
+        {"line": 15, "scene": "floyd-warshall", "step": "run", "snapshot": 41, "label": "Every pair at once (Floyd-Warshall) · nxt[1][3] = nxt[1][2] = 2: to go from 1 to 3, set off as you would towards 2. One number per pair is enough to rebuild any path later."},
+        {"line": 11, "scene": "floyd-warshall", "step": "run", "snapshot": 42, "label": "Every pair at once (Floyd-Warshall) · i = 2 is the stop itself: every check in row 2 is 0 + dist[2][j], which is dist[2][j]. Nothing changes."},
+        {"line": 13, "scene": "floyd-warshall", "step": "run", "snapshot": 43, "label": "Every pair at once (Floyd-Warshall) · 3 → 0 through 2: 2 cannot reach 0 yet."},
+        {"line": 13, "scene": "floyd-warshall", "step": "run", "snapshot": 44, "label": "Every pair at once (Floyd-Warshall) · 3 → 1 through 2: 2 cannot reach 1 yet."},
+        {"line": 13, "scene": "floyd-warshall", "step": "run", "snapshot": 45, "label": "Every pair at once (Floyd-Warshall) · 3 → 3 through 2: 4 + 3 = 7, no shorter than 0."},
+        {"line": 10, "scene": "floyd-warshall", "step": "run", "snapshot": 46, "label": "Every pair at once (Floyd-Warshall) · Pass k = 2 done: 2 distances lowered by stopping at 2."},
+        {"line": 10, "scene": "floyd-warshall", "step": "run", "snapshot": 47, "label": "Every pair at once (Floyd-Warshall) · Allow 3 as a stop. After this pass, dist[i][j] is the shortest path whose stops are all among {0, 1, 2, 3}. Row 3 and column 3 cannot change in this pass (going through 3 to reach 3 gains nothing), so every check reads settled values."},
+        {"line": 13, "scene": "floyd-warshall", "step": "run", "snapshot": 48, "label": "Every pair at once (Floyd-Warshall) · 0 → 0 through 3: 5 + 2 = 7, no shorter than 0."},
+        {"line": 13, "scene": "floyd-warshall", "step": "run", "snapshot": 49, "label": "Every pair at once (Floyd-Warshall) · 0 → 1 through 3: 5 + 6 = 11, no shorter than 4."},
+        {"line": 13, "scene": "floyd-warshall", "step": "run", "snapshot": 50, "label": "Every pair at once (Floyd-Warshall) · 0 → 2 through 3: 5 + 4 = 9, no shorter than 2."},
+        {"line": 13, "scene": "floyd-warshall", "step": "run", "snapshot": 51, "label": "Every pair at once (Floyd-Warshall) · 1 → 0 through 3: 1 + 2 = 3, shorter than ∞."},
+        {"line": 14, "scene": "floyd-warshall", "step": "run", "snapshot": 52, "label": "Every pair at once (Floyd-Warshall) · dist[1][0] = 3. The best way from 1 to 0 now stops at 3."},
+        {"line": 15, "scene": "floyd-warshall", "step": "run", "snapshot": 53, "label": "Every pair at once (Floyd-Warshall) · nxt[1][0] = nxt[1][3] = 2: to go from 1 to 0, set off as you would towards 3. One number per pair is enough to rebuild any path later."},
+        {"line": 13, "scene": "floyd-warshall", "step": "run", "snapshot": 54, "label": "Every pair at once (Floyd-Warshall) · 1 → 1 through 3: 1 + 6 = 7, no shorter than 0."},
+        {"line": 13, "scene": "floyd-warshall", "step": "run", "snapshot": 55, "label": "Every pair at once (Floyd-Warshall) · 1 → 2 through 3: 1 + 4 = 5, no shorter than -2."},
+        {"line": 13, "scene": "floyd-warshall", "step": "run", "snapshot": 56, "label": "Every pair at once (Floyd-Warshall) · 2 → 0 through 3: 3 + 2 = 5, shorter than ∞."},
+        {"line": 14, "scene": "floyd-warshall", "step": "run", "snapshot": 57, "label": "Every pair at once (Floyd-Warshall) · dist[2][0] = 5. The best way from 2 to 0 now stops at 3."},
+        {"line": 15, "scene": "floyd-warshall", "step": "run", "snapshot": 58, "label": "Every pair at once (Floyd-Warshall) · nxt[2][0] = nxt[2][3] = 3: to go from 2 to 0, set off as you would towards 3. One number per pair is enough to rebuild any path later."},
+        {"line": 13, "scene": "floyd-warshall", "step": "run", "snapshot": 59, "label": "Every pair at once (Floyd-Warshall) · 2 → 1 through 3: 3 + 6 = 9, shorter than ∞."},
+        {"line": 14, "scene": "floyd-warshall", "step": "run", "snapshot": 60, "label": "Every pair at once (Floyd-Warshall) · dist[2][1] = 9. The best way from 2 to 1 now stops at 3."},
+        {"line": 15, "scene": "floyd-warshall", "step": "run", "snapshot": 61, "label": "Every pair at once (Floyd-Warshall) · nxt[2][1] = nxt[2][3] = 3: to go from 2 to 1, set off as you would towards 3. One number per pair is enough to rebuild any path later."},
+        {"line": 13, "scene": "floyd-warshall", "step": "run", "snapshot": 62, "label": "Every pair at once (Floyd-Warshall) · 2 → 2 through 3: 3 + 4 = 7, no shorter than 0."},
+        {"line": 11, "scene": "floyd-warshall", "step": "run", "snapshot": 63, "label": "Every pair at once (Floyd-Warshall) · i = 3 is the stop itself: every check in row 3 is 0 + dist[3][j], which is dist[3][j]. Nothing changes."},
+        {"line": 10, "scene": "floyd-warshall", "step": "run", "snapshot": 64, "label": "Every pair at once (Floyd-Warshall) · Pass k = 3 done: 3 lowered. Every node is now allowed as a stop."},
+        {"line": 16, "scene": "floyd-warshall", "step": "run", "snapshot": 65, "label": "Every pair at once (Floyd-Warshall) · Every pair's shortest distance, after n passes of n² checks: O(n³). A negative number on the diagonal would mean a negative cycle. nxt holds the first step of each of those paths: the next step walks it."},
+        {"line": 18, "scene": "floyd-warshall", "step": "path", "snapshot": 0, "label": "Which path? Follow the next hops · dist[0][3] = 5, but which nodes does that path go through? The table nxt has the answer. Before stepping: nxt[0][3] = 1. Follow the table yourself from there and predict the route."},
+        {"line": 19, "scene": "floyd-warshall", "step": "path", "snapshot": 1, "label": "Which path? Follow the next hops · nxt[0][3] = 1, not −1: 3 can be reached from 0."},
+        {"line": 21, "scene": "floyd-warshall", "step": "path", "snapshot": 2, "label": "Which path? Follow the next hops · The route starts at 0."},
+        {"line": 22, "scene": "floyd-warshall", "step": "path", "snapshot": 3, "label": "Which path? Follow the next hops · 0 is not 3 yet."},
+        {"line": 23, "scene": "floyd-warshall", "step": "path", "snapshot": 4, "label": "Which path? Follow the next hops · nxt[0][3] = 1: from 0, the best way to 3 begins with the edge 0 → 1. The column stays at 3; only the row moves."},
+        {"line": 24, "scene": "floyd-warshall", "step": "path", "snapshot": 5, "label": "Which path? Follow the next hops · route = [0, 1]."},
+        {"line": 22, "scene": "floyd-warshall", "step": "path", "snapshot": 6, "label": "Which path? Follow the next hops · 1 is not 3 yet."},
+        {"line": 23, "scene": "floyd-warshall", "step": "path", "snapshot": 7, "label": "Which path? Follow the next hops · nxt[1][3] = 2: from 1, the best way to 3 begins with the edge 1 → 2. The column stays at 3; only the row moves."},
+        {"line": 24, "scene": "floyd-warshall", "step": "path", "snapshot": 8, "label": "Which path? Follow the next hops · route = [0, 1, 2]."},
+        {"line": 22, "scene": "floyd-warshall", "step": "path", "snapshot": 9, "label": "Which path? Follow the next hops · 2 is not 3 yet."},
+        {"line": 23, "scene": "floyd-warshall", "step": "path", "snapshot": 10, "label": "Which path? Follow the next hops · nxt[2][3] = 3: from 2, the best way to 3 begins with the edge 2 → 3. The column stays at 3; only the row moves."},
+        {"line": 24, "scene": "floyd-warshall", "step": "path", "snapshot": 11, "label": "Which path? Follow the next hops · route = [0, 1, 2, 3]."},
+        {"line": 22, "scene": "floyd-warshall", "step": "path", "snapshot": 12, "label": "Which path? Follow the next hops · u = 3 = v: arrived."},
+        {"line": 25, "scene": "floyd-warshall", "step": "path", "snapshot": 13, "label": "Which path? Follow the next hops · 0 → 1 → 2 → 3: 4 + (−2) + 3 = 5, which is dist[0][3]. The direct-looking 0 → 2 → 3 costs 9. Each step is one table lookup, so a path of L nodes takes O(L)."}
       ]
     },
     {
@@ -50828,7 +50859,7 @@
             "via": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "cur": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "checkText": "check: —",
-            "line": 4,
+            "line": 5,
             "message": "Each node is 0 away from itself: the diagonal.",
             "d": [0, 1000000000, 1000000000, 1000000000, 1000000000, 0, 1000000000, 1000000000, 1000000000, 1000000000, 0, 1000000000, 1000000000, 1000000000, 1000000000, 0],
             "dText": ["0", "∞", "∞", "∞", "∞", "0", "∞", "∞", "∞", "∞", "0", "∞", "∞", "∞", "∞", "0"]
@@ -50841,7 +50872,7 @@
             "via": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "cur": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "checkText": "check: —",
-            "line": 6,
+            "line": 8,
             "message": "Each edge is a path with no stops in between: dist[u][v] = w. This is the table allowing no stops at all.",
             "d": [0, 4, 6, 1000000000, 1000000000, 0, -2, 5, 1000000000, 1000000000, 0, 3, 2, 1000000000, 1000000000, 0],
             "dText": ["0", "4", "6", "∞", "∞", "0", "-2", "5", "∞", "∞", "0", "3", "2", "∞", "∞", "0"]
@@ -50854,7 +50885,7 @@
             "via": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "cur": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "checkText": "check: —",
-            "line": 7,
+            "line": 10,
             "message": "Allow 0 as a stop. After this pass, dist[i][j] is the shortest path whose stops are all among {0}. Row 0 and column 0 cannot change in this pass (going through 0 to reach 0 gains nothing), so every check reads settled values.",
             "d": [0, 4, 6, 1000000000, 1000000000, 0, -2, 5, 1000000000, 1000000000, 0, 3, 2, 1000000000, 1000000000, 0],
             "dText": ["0", "4", "6", "∞", "∞", "0", "-2", "5", "∞", "∞", "0", "3", "2", "∞", "∞", "0"]
@@ -50867,7 +50898,7 @@
             "via": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "cur": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "checkText": "row 0: dist[0][0] + dist[0][j] = dist[0][j]",
-            "line": 8,
+            "line": 11,
             "message": "i = 0 is the stop itself: every check in row 0 is 0 + dist[0][j], which is dist[0][j]. Nothing changes.",
             "d": [0, 4, 6, 1000000000, 1000000000, 0, -2, 5, 1000000000, 1000000000, 0, 3, 2, 1000000000, 1000000000, 0],
             "dText": ["0", "4", "6", "∞", "∞", "0", "-2", "5", "∞", "∞", "0", "3", "2", "∞", "∞", "0"]
@@ -50880,7 +50911,7 @@
             "via": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "cur": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "checkText": "row 1: dist[1][0] = ∞, skip",
-            "line": 8,
+            "line": 11,
             "message": "1 cannot reach 0 yet (dist[1][0] = ∞), so no pair starting at 1 can go through 0. Row 1 stays.",
             "d": [0, 4, 6, 1000000000, 1000000000, 0, -2, 5, 1000000000, 1000000000, 0, 3, 2, 1000000000, 1000000000, 0],
             "dText": ["0", "4", "6", "∞", "∞", "0", "-2", "5", "∞", "∞", "0", "3", "2", "∞", "∞", "0"]
@@ -50893,7 +50924,7 @@
             "via": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "cur": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "checkText": "row 2: dist[2][0] = ∞, skip",
-            "line": 8,
+            "line": 11,
             "message": "2 cannot reach 0 yet (dist[2][0] = ∞), so no pair starting at 2 can go through 0. Row 2 stays.",
             "d": [0, 4, 6, 1000000000, 1000000000, 0, -2, 5, 1000000000, 1000000000, 0, 3, 2, 1000000000, 1000000000, 0],
             "dText": ["0", "4", "6", "∞", "∞", "0", "-2", "5", "∞", "∞", "0", "3", "2", "∞", "∞", "0"]
@@ -50906,7 +50937,7 @@
             "via": [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0],
             "cur": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "checkText": "2 + 4 = 6 < ∞",
-            "line": 10,
+            "line": 13,
             "message": "3 → 1 through 0: 2 + 4 = 6, shorter than ∞.",
             "d": [0, 4, 6, 1000000000, 1000000000, 0, -2, 5, 1000000000, 1000000000, 0, 3, 2, 1000000000, 1000000000, 0],
             "dText": ["0", "4", "6", "∞", "∞", "0", "-2", "5", "∞", "∞", "0", "3", "2", "∞", "∞", "0"]
@@ -50919,8 +50950,21 @@
             "via": [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0],
             "cur": [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0],
             "checkText": "2 + 4 = 6 < ∞",
-            "line": 11,
+            "line": 14,
             "message": "dist[3][1] = 6. The best way from 3 to 1 now stops at 0.",
+            "d": [0, 4, 6, 1000000000, 1000000000, 0, -2, 5, 1000000000, 1000000000, 0, 3, 2, 6, 1000000000, 0],
+            "dText": ["0", "4", "6", "∞", "∞", "0", "-2", "5", "∞", "∞", "0", "3", "2", "6", "∞", "0"]
+          },
+          {
+            "k": 0,
+            "i": 3,
+            "j": 1,
+            "improved": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0],
+            "via": [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0],
+            "cur": [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0],
+            "checkText": "2 + 4 = 6 < ∞",
+            "line": 15,
+            "message": "nxt[3][1] = nxt[3][0] = 0: to go from 3 to 1, set off as you would towards 0. One number per pair is enough to rebuild any path later.",
             "d": [0, 4, 6, 1000000000, 1000000000, 0, -2, 5, 1000000000, 1000000000, 0, 3, 2, 6, 1000000000, 0],
             "dText": ["0", "4", "6", "∞", "∞", "0", "-2", "5", "∞", "∞", "0", "3", "2", "6", "∞", "0"]
           },
@@ -50932,7 +50976,7 @@
             "via": [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0],
             "cur": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "checkText": "2 + 6 = 8 < ∞",
-            "line": 10,
+            "line": 13,
             "message": "3 → 2 through 0: 2 + 6 = 8, shorter than ∞.",
             "d": [0, 4, 6, 1000000000, 1000000000, 0, -2, 5, 1000000000, 1000000000, 0, 3, 2, 6, 1000000000, 0],
             "dText": ["0", "4", "6", "∞", "∞", "0", "-2", "5", "∞", "∞", "0", "3", "2", "6", "∞", "0"]
@@ -50945,8 +50989,21 @@
             "via": [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0],
             "cur": [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0],
             "checkText": "2 + 6 = 8 < ∞",
-            "line": 11,
+            "line": 14,
             "message": "dist[3][2] = 8. The best way from 3 to 2 now stops at 0.",
+            "d": [0, 4, 6, 1000000000, 1000000000, 0, -2, 5, 1000000000, 1000000000, 0, 3, 2, 6, 8, 0],
+            "dText": ["0", "4", "6", "∞", "∞", "0", "-2", "5", "∞", "∞", "0", "3", "2", "6", "8", "0"]
+          },
+          {
+            "k": 0,
+            "i": 3,
+            "j": 2,
+            "improved": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0],
+            "via": [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0],
+            "cur": [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0],
+            "checkText": "2 + 6 = 8 < ∞",
+            "line": 15,
+            "message": "nxt[3][2] = nxt[3][0] = 0: to go from 3 to 2, set off as you would towards 0. One number per pair is enough to rebuild any path later.",
             "d": [0, 4, 6, 1000000000, 1000000000, 0, -2, 5, 1000000000, 1000000000, 0, 3, 2, 6, 8, 0],
             "dText": ["0", "4", "6", "∞", "∞", "0", "-2", "5", "∞", "∞", "0", "3", "2", "6", "8", "0"]
           },
@@ -50958,7 +51015,7 @@
             "via": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0],
             "cur": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "checkText": "2 + ∞ = ∞: skip",
-            "line": 10,
+            "line": 13,
             "message": "3 → 3 through 0: 0 cannot reach 3 yet.",
             "d": [0, 4, 6, 1000000000, 1000000000, 0, -2, 5, 1000000000, 1000000000, 0, 3, 2, 6, 8, 0],
             "dText": ["0", "4", "6", "∞", "∞", "0", "-2", "5", "∞", "∞", "0", "3", "2", "6", "8", "0"]
@@ -50971,7 +51028,7 @@
             "via": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "cur": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "checkText": "check: —",
-            "line": 7,
+            "line": 10,
             "message": "Pass k = 0 done: 2 distances lowered by stopping at 0.",
             "d": [0, 4, 6, 1000000000, 1000000000, 0, -2, 5, 1000000000, 1000000000, 0, 3, 2, 6, 8, 0],
             "dText": ["0", "4", "6", "∞", "∞", "0", "-2", "5", "∞", "∞", "0", "3", "2", "6", "8", "0"]
@@ -50984,7 +51041,7 @@
             "via": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "cur": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "checkText": "check: —",
-            "line": 7,
+            "line": 10,
             "message": "Allow 1 as a stop. After this pass, dist[i][j] is the shortest path whose stops are all among {0, 1}. Row 1 and column 1 cannot change in this pass (going through 1 to reach 1 gains nothing), so every check reads settled values.",
             "d": [0, 4, 6, 1000000000, 1000000000, 0, -2, 5, 1000000000, 1000000000, 0, 3, 2, 6, 8, 0],
             "dText": ["0", "4", "6", "∞", "∞", "0", "-2", "5", "∞", "∞", "0", "3", "2", "6", "8", "0"]
@@ -50997,7 +51054,7 @@
             "via": [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "cur": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "checkText": "4 + ∞ = ∞: skip",
-            "line": 10,
+            "line": 13,
             "message": "0 → 0 through 1: 1 cannot reach 0 yet.",
             "d": [0, 4, 6, 1000000000, 1000000000, 0, -2, 5, 1000000000, 1000000000, 0, 3, 2, 6, 8, 0],
             "dText": ["0", "4", "6", "∞", "∞", "0", "-2", "5", "∞", "∞", "0", "3", "2", "6", "8", "0"]
@@ -51010,7 +51067,7 @@
             "via": [0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "cur": [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "checkText": "4 + (-2) = 2 < 6",
-            "line": 10,
+            "line": 13,
             "message": "0 → 2 through 1: 4 + (-2) = 2, shorter than 6.",
             "d": [0, 4, 6, 1000000000, 1000000000, 0, -2, 5, 1000000000, 1000000000, 0, 3, 2, 6, 8, 0],
             "dText": ["0", "4", "6", "∞", "∞", "0", "-2", "5", "∞", "∞", "0", "3", "2", "6", "8", "0"]
@@ -51023,8 +51080,21 @@
             "via": [0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "cur": [0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "checkText": "4 + (-2) = 2 < 6",
-            "line": 11,
+            "line": 14,
             "message": "dist[0][2] = 2, down from 6. The best way from 0 to 2 now stops at 1.",
+            "d": [0, 4, 2, 1000000000, 1000000000, 0, -2, 5, 1000000000, 1000000000, 0, 3, 2, 6, 8, 0],
+            "dText": ["0", "4", "2", "∞", "∞", "0", "-2", "5", "∞", "∞", "0", "3", "2", "6", "8", "0"]
+          },
+          {
+            "k": 1,
+            "i": 0,
+            "j": 2,
+            "improved": [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            "via": [0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            "cur": [0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            "checkText": "4 + (-2) = 2 < 6",
+            "line": 15,
+            "message": "nxt[0][2] = nxt[0][1] = 1: to go from 0 to 2, set off as you would towards 1. One number per pair is enough to rebuild any path later.",
             "d": [0, 4, 2, 1000000000, 1000000000, 0, -2, 5, 1000000000, 1000000000, 0, 3, 2, 6, 8, 0],
             "dText": ["0", "4", "2", "∞", "∞", "0", "-2", "5", "∞", "∞", "0", "3", "2", "6", "8", "0"]
           },
@@ -51036,7 +51106,7 @@
             "via": [0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0],
             "cur": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "checkText": "4 + 5 = 9 < ∞",
-            "line": 10,
+            "line": 13,
             "message": "0 → 3 through 1: 4 + 5 = 9, shorter than ∞.",
             "d": [0, 4, 2, 1000000000, 1000000000, 0, -2, 5, 1000000000, 1000000000, 0, 3, 2, 6, 8, 0],
             "dText": ["0", "4", "2", "∞", "∞", "0", "-2", "5", "∞", "∞", "0", "3", "2", "6", "8", "0"]
@@ -51049,8 +51119,21 @@
             "via": [0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0],
             "cur": [0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0],
             "checkText": "4 + 5 = 9 < ∞",
-            "line": 11,
+            "line": 14,
             "message": "dist[0][3] = 9. The best way from 0 to 3 now stops at 1.",
+            "d": [0, 4, 2, 9, 1000000000, 0, -2, 5, 1000000000, 1000000000, 0, 3, 2, 6, 8, 0],
+            "dText": ["0", "4", "2", "9", "∞", "0", "-2", "5", "∞", "∞", "0", "3", "2", "6", "8", "0"]
+          },
+          {
+            "k": 1,
+            "i": 0,
+            "j": 3,
+            "improved": [0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            "via": [0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0],
+            "cur": [0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0],
+            "checkText": "4 + 5 = 9 < ∞",
+            "line": 15,
+            "message": "nxt[0][3] = nxt[0][1] = 1: to go from 0 to 3, set off as you would towards 1. One number per pair is enough to rebuild any path later.",
             "d": [0, 4, 2, 9, 1000000000, 0, -2, 5, 1000000000, 1000000000, 0, 3, 2, 6, 8, 0],
             "dText": ["0", "4", "2", "9", "∞", "0", "-2", "5", "∞", "∞", "0", "3", "2", "6", "8", "0"]
           },
@@ -51062,7 +51145,7 @@
             "via": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "cur": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "checkText": "row 1: dist[1][1] + dist[1][j] = dist[1][j]",
-            "line": 8,
+            "line": 11,
             "message": "i = 1 is the stop itself: every check in row 1 is 0 + dist[1][j], which is dist[1][j]. Nothing changes.",
             "d": [0, 4, 2, 9, 1000000000, 0, -2, 5, 1000000000, 1000000000, 0, 3, 2, 6, 8, 0],
             "dText": ["0", "4", "2", "9", "∞", "0", "-2", "5", "∞", "∞", "0", "3", "2", "6", "8", "0"]
@@ -51075,7 +51158,7 @@
             "via": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "cur": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "checkText": "row 2: dist[2][1] = ∞, skip",
-            "line": 8,
+            "line": 11,
             "message": "2 cannot reach 1 yet (dist[2][1] = ∞), so no pair starting at 2 can go through 1. Row 2 stays.",
             "d": [0, 4, 2, 9, 1000000000, 0, -2, 5, 1000000000, 1000000000, 0, 3, 2, 6, 8, 0],
             "dText": ["0", "4", "2", "9", "∞", "0", "-2", "5", "∞", "∞", "0", "3", "2", "6", "8", "0"]
@@ -51088,7 +51171,7 @@
             "via": [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0],
             "cur": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0],
             "checkText": "6 + ∞ = ∞: skip",
-            "line": 10,
+            "line": 13,
             "message": "3 → 0 through 1: 1 cannot reach 0 yet.",
             "d": [0, 4, 2, 9, 1000000000, 0, -2, 5, 1000000000, 1000000000, 0, 3, 2, 6, 8, 0],
             "dText": ["0", "4", "2", "9", "∞", "0", "-2", "5", "∞", "∞", "0", "3", "2", "6", "8", "0"]
@@ -51101,7 +51184,7 @@
             "via": [0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0],
             "cur": [0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0],
             "checkText": "6 + (-2) = 4 < 8",
-            "line": 10,
+            "line": 13,
             "message": "3 → 2 through 1: 6 + (-2) = 4, shorter than 8.",
             "d": [0, 4, 2, 9, 1000000000, 0, -2, 5, 1000000000, 1000000000, 0, 3, 2, 6, 8, 0],
             "dText": ["0", "4", "2", "9", "∞", "0", "-2", "5", "∞", "∞", "0", "3", "2", "6", "8", "0"]
@@ -51114,8 +51197,21 @@
             "via": [0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0],
             "cur": [0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0],
             "checkText": "6 + (-2) = 4 < 8",
-            "line": 11,
+            "line": 14,
             "message": "dist[3][2] = 4, down from 8. The best way from 3 to 2 now stops at 1.",
+            "d": [0, 4, 2, 9, 1000000000, 0, -2, 5, 1000000000, 1000000000, 0, 3, 2, 6, 4, 0],
+            "dText": ["0", "4", "2", "9", "∞", "0", "-2", "5", "∞", "∞", "0", "3", "2", "6", "4", "0"]
+          },
+          {
+            "k": 1,
+            "i": 3,
+            "j": 2,
+            "improved": [0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0],
+            "via": [0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0],
+            "cur": [0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0],
+            "checkText": "6 + (-2) = 4 < 8",
+            "line": 15,
+            "message": "nxt[3][2] = nxt[3][1] = 0: to go from 3 to 2, set off as you would towards 1. One number per pair is enough to rebuild any path later.",
             "d": [0, 4, 2, 9, 1000000000, 0, -2, 5, 1000000000, 1000000000, 0, 3, 2, 6, 4, 0],
             "dText": ["0", "4", "2", "9", "∞", "0", "-2", "5", "∞", "∞", "0", "3", "2", "6", "4", "0"]
           },
@@ -51127,7 +51223,7 @@
             "via": [0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0],
             "cur": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "checkText": "6 + 5 = 11 ≥ 0",
-            "line": 10,
+            "line": 13,
             "message": "3 → 3 through 1: 6 + 5 = 11, no shorter than 0.",
             "d": [0, 4, 2, 9, 1000000000, 0, -2, 5, 1000000000, 1000000000, 0, 3, 2, 6, 4, 0],
             "dText": ["0", "4", "2", "9", "∞", "0", "-2", "5", "∞", "∞", "0", "3", "2", "6", "4", "0"]
@@ -51140,7 +51236,7 @@
             "via": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "cur": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "checkText": "check: —",
-            "line": 7,
+            "line": 10,
             "message": "Pass k = 1 done: 3 distances lowered by stopping at 1.",
             "d": [0, 4, 2, 9, 1000000000, 0, -2, 5, 1000000000, 1000000000, 0, 3, 2, 6, 4, 0],
             "dText": ["0", "4", "2", "9", "∞", "0", "-2", "5", "∞", "∞", "0", "3", "2", "6", "4", "0"]
@@ -51153,7 +51249,7 @@
             "via": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "cur": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "checkText": "check: —",
-            "line": 7,
+            "line": 10,
             "message": "Allow 2 as a stop. After this pass, dist[i][j] is the shortest path whose stops are all among {0, 1, 2}. Row 2 and column 2 cannot change in this pass (going through 2 to reach 2 gains nothing), so every check reads settled values.",
             "d": [0, 4, 2, 9, 1000000000, 0, -2, 5, 1000000000, 1000000000, 0, 3, 2, 6, 4, 0],
             "dText": ["0", "4", "2", "9", "∞", "0", "-2", "5", "∞", "∞", "0", "3", "2", "6", "4", "0"]
@@ -51166,7 +51262,7 @@
             "via": [0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "cur": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "checkText": "2 + ∞ = ∞: skip",
-            "line": 10,
+            "line": 13,
             "message": "0 → 0 through 2: 2 cannot reach 0 yet.",
             "d": [0, 4, 2, 9, 1000000000, 0, -2, 5, 1000000000, 1000000000, 0, 3, 2, 6, 4, 0],
             "dText": ["0", "4", "2", "9", "∞", "0", "-2", "5", "∞", "∞", "0", "3", "2", "6", "4", "0"]
@@ -51179,7 +51275,7 @@
             "via": [0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "cur": [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "checkText": "2 + ∞ = ∞: skip",
-            "line": 10,
+            "line": 13,
             "message": "0 → 1 through 2: 2 cannot reach 1 yet.",
             "d": [0, 4, 2, 9, 1000000000, 0, -2, 5, 1000000000, 1000000000, 0, 3, 2, 6, 4, 0],
             "dText": ["0", "4", "2", "9", "∞", "0", "-2", "5", "∞", "∞", "0", "3", "2", "6", "4", "0"]
@@ -51192,7 +51288,7 @@
             "via": [0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0],
             "cur": [0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0],
             "checkText": "2 + 3 = 5 < 9",
-            "line": 10,
+            "line": 13,
             "message": "0 → 3 through 2: 2 + 3 = 5, shorter than 9.",
             "d": [0, 4, 2, 9, 1000000000, 0, -2, 5, 1000000000, 1000000000, 0, 3, 2, 6, 4, 0],
             "dText": ["0", "4", "2", "9", "∞", "0", "-2", "5", "∞", "∞", "0", "3", "2", "6", "4", "0"]
@@ -51205,8 +51301,21 @@
             "via": [0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0],
             "cur": [0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0],
             "checkText": "2 + 3 = 5 < 9",
-            "line": 11,
+            "line": 14,
             "message": "dist[0][3] = 5, down from 9. The best way from 0 to 3 now stops at 2.",
+            "d": [0, 4, 2, 5, 1000000000, 0, -2, 5, 1000000000, 1000000000, 0, 3, 2, 6, 4, 0],
+            "dText": ["0", "4", "2", "5", "∞", "0", "-2", "5", "∞", "∞", "0", "3", "2", "6", "4", "0"]
+          },
+          {
+            "k": 2,
+            "i": 0,
+            "j": 3,
+            "improved": [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            "via": [0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0],
+            "cur": [0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0],
+            "checkText": "2 + 3 = 5 < 9",
+            "line": 15,
+            "message": "nxt[0][3] = nxt[0][2] = 1: to go from 0 to 3, set off as you would towards 2. One number per pair is enough to rebuild any path later.",
             "d": [0, 4, 2, 5, 1000000000, 0, -2, 5, 1000000000, 1000000000, 0, 3, 2, 6, 4, 0],
             "dText": ["0", "4", "2", "5", "∞", "0", "-2", "5", "∞", "∞", "0", "3", "2", "6", "4", "0"]
           },
@@ -51218,7 +51327,7 @@
             "via": [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "cur": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "checkText": "(-2) + ∞ = ∞: skip",
-            "line": 10,
+            "line": 13,
             "message": "1 → 0 through 2: 2 cannot reach 0 yet.",
             "d": [0, 4, 2, 5, 1000000000, 0, -2, 5, 1000000000, 1000000000, 0, 3, 2, 6, 4, 0],
             "dText": ["0", "4", "2", "5", "∞", "0", "-2", "5", "∞", "∞", "0", "3", "2", "6", "4", "0"]
@@ -51231,7 +51340,7 @@
             "via": [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "cur": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "checkText": "(-2) + ∞ = ∞: skip",
-            "line": 10,
+            "line": 13,
             "message": "1 → 1 through 2: 2 cannot reach 1 yet.",
             "d": [0, 4, 2, 5, 1000000000, 0, -2, 5, 1000000000, 1000000000, 0, 3, 2, 6, 4, 0],
             "dText": ["0", "4", "2", "5", "∞", "0", "-2", "5", "∞", "∞", "0", "3", "2", "6", "4", "0"]
@@ -51244,7 +51353,7 @@
             "via": [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0],
             "cur": [0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0],
             "checkText": "(-2) + 3 = 1 < 5",
-            "line": 10,
+            "line": 13,
             "message": "1 → 3 through 2: (-2) + 3 = 1, shorter than 5.",
             "d": [0, 4, 2, 5, 1000000000, 0, -2, 5, 1000000000, 1000000000, 0, 3, 2, 6, 4, 0],
             "dText": ["0", "4", "2", "5", "∞", "0", "-2", "5", "∞", "∞", "0", "3", "2", "6", "4", "0"]
@@ -51257,8 +51366,21 @@
             "via": [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0],
             "cur": [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0],
             "checkText": "(-2) + 3 = 1 < 5",
-            "line": 11,
+            "line": 14,
             "message": "dist[1][3] = 1, down from 5. The best way from 1 to 3 now stops at 2.",
+            "d": [0, 4, 2, 5, 1000000000, 0, -2, 1, 1000000000, 1000000000, 0, 3, 2, 6, 4, 0],
+            "dText": ["0", "4", "2", "5", "∞", "0", "-2", "1", "∞", "∞", "0", "3", "2", "6", "4", "0"]
+          },
+          {
+            "k": 2,
+            "i": 1,
+            "j": 3,
+            "improved": [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0],
+            "via": [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0],
+            "cur": [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0],
+            "checkText": "(-2) + 3 = 1 < 5",
+            "line": 15,
+            "message": "nxt[1][3] = nxt[1][2] = 2: to go from 1 to 3, set off as you would towards 2. One number per pair is enough to rebuild any path later.",
             "d": [0, 4, 2, 5, 1000000000, 0, -2, 1, 1000000000, 1000000000, 0, 3, 2, 6, 4, 0],
             "dText": ["0", "4", "2", "5", "∞", "0", "-2", "1", "∞", "∞", "0", "3", "2", "6", "4", "0"]
           },
@@ -51270,7 +51392,7 @@
             "via": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "cur": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "checkText": "row 2: dist[2][2] + dist[2][j] = dist[2][j]",
-            "line": 8,
+            "line": 11,
             "message": "i = 2 is the stop itself: every check in row 2 is 0 + dist[2][j], which is dist[2][j]. Nothing changes.",
             "d": [0, 4, 2, 5, 1000000000, 0, -2, 1, 1000000000, 1000000000, 0, 3, 2, 6, 4, 0],
             "dText": ["0", "4", "2", "5", "∞", "0", "-2", "1", "∞", "∞", "0", "3", "2", "6", "4", "0"]
@@ -51283,7 +51405,7 @@
             "via": [0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0],
             "cur": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0],
             "checkText": "4 + ∞ = ∞: skip",
-            "line": 10,
+            "line": 13,
             "message": "3 → 0 through 2: 2 cannot reach 0 yet.",
             "d": [0, 4, 2, 5, 1000000000, 0, -2, 1, 1000000000, 1000000000, 0, 3, 2, 6, 4, 0],
             "dText": ["0", "4", "2", "5", "∞", "0", "-2", "1", "∞", "∞", "0", "3", "2", "6", "4", "0"]
@@ -51296,7 +51418,7 @@
             "via": [0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0],
             "cur": [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0],
             "checkText": "4 + ∞ = ∞: skip",
-            "line": 10,
+            "line": 13,
             "message": "3 → 1 through 2: 2 cannot reach 1 yet.",
             "d": [0, 4, 2, 5, 1000000000, 0, -2, 1, 1000000000, 1000000000, 0, 3, 2, 6, 4, 0],
             "dText": ["0", "4", "2", "5", "∞", "0", "-2", "1", "∞", "∞", "0", "3", "2", "6", "4", "0"]
@@ -51309,7 +51431,7 @@
             "via": [0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0],
             "cur": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "checkText": "4 + 3 = 7 ≥ 0",
-            "line": 10,
+            "line": 13,
             "message": "3 → 3 through 2: 4 + 3 = 7, no shorter than 0.",
             "d": [0, 4, 2, 5, 1000000000, 0, -2, 1, 1000000000, 1000000000, 0, 3, 2, 6, 4, 0],
             "dText": ["0", "4", "2", "5", "∞", "0", "-2", "1", "∞", "∞", "0", "3", "2", "6", "4", "0"]
@@ -51322,7 +51444,7 @@
             "via": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "cur": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "checkText": "check: —",
-            "line": 7,
+            "line": 10,
             "message": "Pass k = 2 done: 2 distances lowered by stopping at 2.",
             "d": [0, 4, 2, 5, 1000000000, 0, -2, 1, 1000000000, 1000000000, 0, 3, 2, 6, 4, 0],
             "dText": ["0", "4", "2", "5", "∞", "0", "-2", "1", "∞", "∞", "0", "3", "2", "6", "4", "0"]
@@ -51335,7 +51457,7 @@
             "via": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "cur": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "checkText": "check: —",
-            "line": 7,
+            "line": 10,
             "message": "Allow 3 as a stop. After this pass, dist[i][j] is the shortest path whose stops are all among {0, 1, 2, 3}. Row 3 and column 3 cannot change in this pass (going through 3 to reach 3 gains nothing), so every check reads settled values.",
             "d": [0, 4, 2, 5, 1000000000, 0, -2, 1, 1000000000, 1000000000, 0, 3, 2, 6, 4, 0],
             "dText": ["0", "4", "2", "5", "∞", "0", "-2", "1", "∞", "∞", "0", "3", "2", "6", "4", "0"]
@@ -51348,7 +51470,7 @@
             "via": [0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0],
             "cur": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "checkText": "5 + 2 = 7 ≥ 0",
-            "line": 10,
+            "line": 13,
             "message": "0 → 0 through 3: 5 + 2 = 7, no shorter than 0.",
             "d": [0, 4, 2, 5, 1000000000, 0, -2, 1, 1000000000, 1000000000, 0, 3, 2, 6, 4, 0],
             "dText": ["0", "4", "2", "5", "∞", "0", "-2", "1", "∞", "∞", "0", "3", "2", "6", "4", "0"]
@@ -51361,7 +51483,7 @@
             "via": [0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0],
             "cur": [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "checkText": "5 + 6 = 11 ≥ 4",
-            "line": 10,
+            "line": 13,
             "message": "0 → 1 through 3: 5 + 6 = 11, no shorter than 4.",
             "d": [0, 4, 2, 5, 1000000000, 0, -2, 1, 1000000000, 1000000000, 0, 3, 2, 6, 4, 0],
             "dText": ["0", "4", "2", "5", "∞", "0", "-2", "1", "∞", "∞", "0", "3", "2", "6", "4", "0"]
@@ -51374,7 +51496,7 @@
             "via": [0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0],
             "cur": [0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "checkText": "5 + 4 = 9 ≥ 2",
-            "line": 10,
+            "line": 13,
             "message": "0 → 2 through 3: 5 + 4 = 9, no shorter than 2.",
             "d": [0, 4, 2, 5, 1000000000, 0, -2, 1, 1000000000, 1000000000, 0, 3, 2, 6, 4, 0],
             "dText": ["0", "4", "2", "5", "∞", "0", "-2", "1", "∞", "∞", "0", "3", "2", "6", "4", "0"]
@@ -51387,7 +51509,7 @@
             "via": [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0],
             "cur": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "checkText": "1 + 2 = 3 < ∞",
-            "line": 10,
+            "line": 13,
             "message": "1 → 0 through 3: 1 + 2 = 3, shorter than ∞.",
             "d": [0, 4, 2, 5, 1000000000, 0, -2, 1, 1000000000, 1000000000, 0, 3, 2, 6, 4, 0],
             "dText": ["0", "4", "2", "5", "∞", "0", "-2", "1", "∞", "∞", "0", "3", "2", "6", "4", "0"]
@@ -51400,8 +51522,21 @@
             "via": [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0],
             "cur": [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "checkText": "1 + 2 = 3 < ∞",
-            "line": 11,
+            "line": 14,
             "message": "dist[1][0] = 3. The best way from 1 to 0 now stops at 3.",
+            "d": [0, 4, 2, 5, 3, 0, -2, 1, 1000000000, 1000000000, 0, 3, 2, 6, 4, 0],
+            "dText": ["0", "4", "2", "5", "3", "0", "-2", "1", "∞", "∞", "0", "3", "2", "6", "4", "0"]
+          },
+          {
+            "k": 3,
+            "i": 1,
+            "j": 0,
+            "improved": [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            "via": [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0],
+            "cur": [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            "checkText": "1 + 2 = 3 < ∞",
+            "line": 15,
+            "message": "nxt[1][0] = nxt[1][3] = 2: to go from 1 to 0, set off as you would towards 3. One number per pair is enough to rebuild any path later.",
             "d": [0, 4, 2, 5, 3, 0, -2, 1, 1000000000, 1000000000, 0, 3, 2, 6, 4, 0],
             "dText": ["0", "4", "2", "5", "3", "0", "-2", "1", "∞", "∞", "0", "3", "2", "6", "4", "0"]
           },
@@ -51413,7 +51548,7 @@
             "via": [0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0],
             "cur": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "checkText": "1 + 6 = 7 ≥ 0",
-            "line": 10,
+            "line": 13,
             "message": "1 → 1 through 3: 1 + 6 = 7, no shorter than 0.",
             "d": [0, 4, 2, 5, 3, 0, -2, 1, 1000000000, 1000000000, 0, 3, 2, 6, 4, 0],
             "dText": ["0", "4", "2", "5", "3", "0", "-2", "1", "∞", "∞", "0", "3", "2", "6", "4", "0"]
@@ -51426,7 +51561,7 @@
             "via": [0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0],
             "cur": [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "checkText": "1 + 4 = 5 ≥ -2",
-            "line": 10,
+            "line": 13,
             "message": "1 → 2 through 3: 1 + 4 = 5, no shorter than -2.",
             "d": [0, 4, 2, 5, 3, 0, -2, 1, 1000000000, 1000000000, 0, 3, 2, 6, 4, 0],
             "dText": ["0", "4", "2", "5", "3", "0", "-2", "1", "∞", "∞", "0", "3", "2", "6", "4", "0"]
@@ -51439,7 +51574,7 @@
             "via": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0],
             "cur": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "checkText": "3 + 2 = 5 < ∞",
-            "line": 10,
+            "line": 13,
             "message": "2 → 0 through 3: 3 + 2 = 5, shorter than ∞.",
             "d": [0, 4, 2, 5, 3, 0, -2, 1, 1000000000, 1000000000, 0, 3, 2, 6, 4, 0],
             "dText": ["0", "4", "2", "5", "3", "0", "-2", "1", "∞", "∞", "0", "3", "2", "6", "4", "0"]
@@ -51452,8 +51587,21 @@
             "via": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0],
             "cur": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0],
             "checkText": "3 + 2 = 5 < ∞",
-            "line": 11,
+            "line": 14,
             "message": "dist[2][0] = 5. The best way from 2 to 0 now stops at 3.",
+            "d": [0, 4, 2, 5, 3, 0, -2, 1, 5, 1000000000, 0, 3, 2, 6, 4, 0],
+            "dText": ["0", "4", "2", "5", "3", "0", "-2", "1", "5", "∞", "0", "3", "2", "6", "4", "0"]
+          },
+          {
+            "k": 3,
+            "i": 2,
+            "j": 0,
+            "improved": [0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0],
+            "via": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0],
+            "cur": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0],
+            "checkText": "3 + 2 = 5 < ∞",
+            "line": 15,
+            "message": "nxt[2][0] = nxt[2][3] = 3: to go from 2 to 0, set off as you would towards 3. One number per pair is enough to rebuild any path later.",
             "d": [0, 4, 2, 5, 3, 0, -2, 1, 5, 1000000000, 0, 3, 2, 6, 4, 0],
             "dText": ["0", "4", "2", "5", "3", "0", "-2", "1", "5", "∞", "0", "3", "2", "6", "4", "0"]
           },
@@ -51465,7 +51613,7 @@
             "via": [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0],
             "cur": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "checkText": "3 + 6 = 9 < ∞",
-            "line": 10,
+            "line": 13,
             "message": "2 → 1 through 3: 3 + 6 = 9, shorter than ∞.",
             "d": [0, 4, 2, 5, 3, 0, -2, 1, 5, 1000000000, 0, 3, 2, 6, 4, 0],
             "dText": ["0", "4", "2", "5", "3", "0", "-2", "1", "5", "∞", "0", "3", "2", "6", "4", "0"]
@@ -51478,8 +51626,21 @@
             "via": [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0],
             "cur": [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0],
             "checkText": "3 + 6 = 9 < ∞",
-            "line": 11,
+            "line": 14,
             "message": "dist[2][1] = 9. The best way from 2 to 1 now stops at 3.",
+            "d": [0, 4, 2, 5, 3, 0, -2, 1, 5, 9, 0, 3, 2, 6, 4, 0],
+            "dText": ["0", "4", "2", "5", "3", "0", "-2", "1", "5", "9", "0", "3", "2", "6", "4", "0"]
+          },
+          {
+            "k": 3,
+            "i": 2,
+            "j": 1,
+            "improved": [0, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0],
+            "via": [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0],
+            "cur": [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0],
+            "checkText": "3 + 6 = 9 < ∞",
+            "line": 15,
+            "message": "nxt[2][1] = nxt[2][3] = 3: to go from 2 to 1, set off as you would towards 3. One number per pair is enough to rebuild any path later.",
             "d": [0, 4, 2, 5, 3, 0, -2, 1, 5, 9, 0, 3, 2, 6, 4, 0],
             "dText": ["0", "4", "2", "5", "3", "0", "-2", "1", "5", "9", "0", "3", "2", "6", "4", "0"]
           },
@@ -51491,7 +51652,7 @@
             "via": [0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0],
             "cur": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "checkText": "3 + 4 = 7 ≥ 0",
-            "line": 10,
+            "line": 13,
             "message": "2 → 2 through 3: 3 + 4 = 7, no shorter than 0.",
             "d": [0, 4, 2, 5, 3, 0, -2, 1, 5, 9, 0, 3, 2, 6, 4, 0],
             "dText": ["0", "4", "2", "5", "3", "0", "-2", "1", "5", "9", "0", "3", "2", "6", "4", "0"]
@@ -51504,7 +51665,7 @@
             "via": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "cur": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "checkText": "row 3: dist[3][3] + dist[3][j] = dist[3][j]",
-            "line": 8,
+            "line": 11,
             "message": "i = 3 is the stop itself: every check in row 3 is 0 + dist[3][j], which is dist[3][j]. Nothing changes.",
             "d": [0, 4, 2, 5, 3, 0, -2, 1, 5, 9, 0, 3, 2, 6, 4, 0],
             "dText": ["0", "4", "2", "5", "3", "0", "-2", "1", "5", "9", "0", "3", "2", "6", "4", "0"]
@@ -51517,7 +51678,7 @@
             "via": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "cur": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "checkText": "check: —",
-            "line": 7,
+            "line": 10,
             "message": "Pass k = 3 done: 3 lowered. Every node is now allowed as a stop.",
             "d": [0, 4, 2, 5, 3, 0, -2, 1, 5, 9, 0, 3, 2, 6, 4, 0],
             "dText": ["0", "4", "2", "5", "3", "0", "-2", "1", "5", "9", "0", "3", "2", "6", "4", "0"]
@@ -51530,10 +51691,166 @@
             "via": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "cur": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             "checkText": "check: —",
-            "line": 12,
-            "message": "Every pair's shortest distance, after n passes of n² checks: O(n³). A negative number on the diagonal would mean a negative cycle.",
+            "line": 16,
+            "message": "Every pair's shortest distance, after n passes of n² checks: O(n³). A negative number on the diagonal would mean a negative cycle. nxt holds the first step of each of those paths: the next step walks it.",
             "d": [0, 4, 2, 5, 3, 0, -2, 1, 5, 9, 0, 3, 2, 6, 4, 0],
             "dText": ["0", "4", "2", "5", "3", "0", "-2", "1", "5", "9", "0", "3", "2", "6", "4", "0"]
+          }
+        ],
+        "fw_path": [
+          {
+            "u": 0,
+            "v": 3,
+            "route": [],
+            "hit": -1,
+            "walked": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            "test": "",
+            "nxtText": ["0", "1", "1", "1", "2", "1", "2", "2", "3", "3", "2", "3", "0", "0", "0", "3"],
+            "line": 18,
+            "message": "dist[0][3] = 5, but which nodes does that path go through? The table nxt has the answer. Before stepping: nxt[0][3] = 1. Follow the table yourself from there and predict the route."
+          },
+          {
+            "u": 0,
+            "v": 3,
+            "route": [],
+            "hit": 3,
+            "walked": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            "test": "nxt[0][3] == -1 → False",
+            "nxtText": ["0", "1", "1", "1", "2", "1", "2", "2", "3", "3", "2", "3", "0", "0", "0", "3"],
+            "line": 19,
+            "message": "nxt[0][3] = 1, not −1: 3 can be reached from 0."
+          },
+          {
+            "u": 0,
+            "v": 3,
+            "route": [0],
+            "hit": -1,
+            "walked": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            "test": "",
+            "nxtText": ["0", "1", "1", "1", "2", "1", "2", "2", "3", "3", "2", "3", "0", "0", "0", "3"],
+            "line": 21,
+            "message": "The route starts at 0."
+          },
+          {
+            "u": 0,
+            "v": 3,
+            "route": [0],
+            "hit": -1,
+            "walked": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            "test": "u != v: 0 != 3 → True",
+            "nxtText": ["0", "1", "1", "1", "2", "1", "2", "2", "3", "3", "2", "3", "0", "0", "0", "3"],
+            "line": 22,
+            "message": "0 is not 3 yet."
+          },
+          {
+            "u": 0,
+            "v": 3,
+            "route": [0],
+            "hit": 3,
+            "walked": [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            "test": "",
+            "nxtText": ["0", "1", "1", "1", "2", "1", "2", "2", "3", "3", "2", "3", "0", "0", "0", "3"],
+            "line": 23,
+            "message": "nxt[0][3] = 1: from 0, the best way to 3 begins with the edge 0 → 1. The column stays at 3; only the row moves."
+          },
+          {
+            "u": 1,
+            "v": 3,
+            "route": [0, 1],
+            "hit": -1,
+            "walked": [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            "test": "",
+            "nxtText": ["0", "1", "1", "1", "2", "1", "2", "2", "3", "3", "2", "3", "0", "0", "0", "3"],
+            "line": 24,
+            "message": "route = [0, 1]."
+          },
+          {
+            "u": 1,
+            "v": 3,
+            "route": [0, 1],
+            "hit": -1,
+            "walked": [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            "test": "u != v: 1 != 3 → True",
+            "nxtText": ["0", "1", "1", "1", "2", "1", "2", "2", "3", "3", "2", "3", "0", "0", "0", "3"],
+            "line": 22,
+            "message": "1 is not 3 yet."
+          },
+          {
+            "u": 1,
+            "v": 3,
+            "route": [0, 1],
+            "hit": 7,
+            "walked": [0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            "test": "",
+            "nxtText": ["0", "1", "1", "1", "2", "1", "2", "2", "3", "3", "2", "3", "0", "0", "0", "3"],
+            "line": 23,
+            "message": "nxt[1][3] = 2: from 1, the best way to 3 begins with the edge 1 → 2. The column stays at 3; only the row moves."
+          },
+          {
+            "u": 2,
+            "v": 3,
+            "route": [0, 1, 2],
+            "hit": -1,
+            "walked": [0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            "test": "",
+            "nxtText": ["0", "1", "1", "1", "2", "1", "2", "2", "3", "3", "2", "3", "0", "0", "0", "3"],
+            "line": 24,
+            "message": "route = [0, 1, 2]."
+          },
+          {
+            "u": 2,
+            "v": 3,
+            "route": [0, 1, 2],
+            "hit": -1,
+            "walked": [0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            "test": "u != v: 2 != 3 → True",
+            "nxtText": ["0", "1", "1", "1", "2", "1", "2", "2", "3", "3", "2", "3", "0", "0", "0", "3"],
+            "line": 22,
+            "message": "2 is not 3 yet."
+          },
+          {
+            "u": 2,
+            "v": 3,
+            "route": [0, 1, 2],
+            "hit": 11,
+            "walked": [0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0],
+            "test": "",
+            "nxtText": ["0", "1", "1", "1", "2", "1", "2", "2", "3", "3", "2", "3", "0", "0", "0", "3"],
+            "line": 23,
+            "message": "nxt[2][3] = 3: from 2, the best way to 3 begins with the edge 2 → 3. The column stays at 3; only the row moves."
+          },
+          {
+            "u": 3,
+            "v": 3,
+            "route": [0, 1, 2, 3],
+            "hit": -1,
+            "walked": [0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0],
+            "test": "",
+            "nxtText": ["0", "1", "1", "1", "2", "1", "2", "2", "3", "3", "2", "3", "0", "0", "0", "3"],
+            "line": 24,
+            "message": "route = [0, 1, 2, 3]."
+          },
+          {
+            "u": 3,
+            "v": 3,
+            "route": [0, 1, 2, 3],
+            "hit": -1,
+            "walked": [0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0],
+            "test": "u != v: 3 != 3 → False",
+            "nxtText": ["0", "1", "1", "1", "2", "1", "2", "2", "3", "3", "2", "3", "0", "0", "0", "3"],
+            "line": 22,
+            "message": "u = 3 = v: arrived."
+          },
+          {
+            "u": 3,
+            "v": 3,
+            "route": [0, 1, 2, 3],
+            "hit": -1,
+            "walked": [0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0],
+            "test": "",
+            "nxtText": ["0", "1", "1", "1", "2", "1", "2", "2", "3", "3", "2", "3", "0", "0", "0", "3"],
+            "line": 25,
+            "message": "0 → 1 → 2 → 3: 4 + (−2) + 3 = 5, which is dist[0][3]. The direct-looking 0 → 2 → 3 costs 9. Each step is one table lookup, so a path of L nodes takes O(L)."
           }
         ],
         "fwNodes": [
@@ -51563,8 +51880,8 @@
           }
         ]
       },
-      "markdown": "# Every pair at once (Floyd-Warshall)\n\n**Tier:** Advanced (rare; worth recognizing) · **Builds on:** Bellman-Ford\n\n**Signal:** shortest distances between **every pair** of nodes on a **small** graph (n up to a few hundred): \"the city with the fewest neighbours within a distance\", \"can course a reach course b?\" for many queries, transitive closure.\n\nBellman-Ford and Dijkstra answer \"from one source\". Floyd-Warshall fills a whole table, `dist[i][j]` for every pair, by **dynamic programming over the stops**:\n\n- Start from paths with **no stops**: the edges themselves, 0 on the diagonal, ∞ elsewhere.\n- Then allow node **k = 0** as a stop, then 1, and so on. Allowing k, a pair can only improve by going **i → k → j**, so each cell checks `dist[i][k] + dist[k][j]`, both of which use only earlier stops.\n- After the pass for k = n − 1, every node is allowed and the table is final.\n\n**k must be the outer loop.** Each pass needs the whole table from the previous one; with k inside, a cell is settled before the paths through later stops exist. One table is enough because row k and column k do not change during pass k.\n\nIn the matrix, the **gold** cell is the pair in hand (gold in the graph too). The dim **orange** row and column are k's (node k is orange): they do not change in this pass, and the two **bright orange** cells in them are the halves the check reads. **Green** cells are the ones lowered in this pass. In the graph, the **orange** edges are the path being tested, i → k → j, and the **gold** edges the best path known from i to j.\n\nChecks that cannot change anything are taken a row at a time: the row of k itself, and any row whose node cannot reach k yet.\n\nWatch dist[1][0]: only node 3 has an edge into 0, so the cell stays ∞ until k = 3. It is then set to **3**, not to 7 (1 → 3 → 0 by the direct edges), because pass 2 had already lowered dist[1][3] to 1 through node 2: each pass builds on the one before. The edge 1 → 2 weighs **−2**: negative edges are fine. A negative cycle would show up as a negative number on the diagonal.\n\n**Cost:** O(n³) time, O(n²) space: n passes of n² checks.\n\n**Practice:** Find the City With the Smallest Number of Neighbors at a Threshold Distance, Course Schedule IV (with `or` / `and` in place of `min` / `+`: transitive closure).",
-      "prompt": "Explain how Floyd-Warshall builds all-pairs distances by allowing one more stop per pass, why k is the outer loop, and why one table is enough. Ask the learner to predict which cells the next k lowers.",
+      "markdown": "# Every pair at once (Floyd-Warshall)\n\n**Tier:** Advanced (rare; worth recognizing) · **Builds on:** Bellman-Ford\n\n**Signal:** shortest distances between **every pair** of nodes on a **small** graph (n up to a few hundred): \"the city with the fewest neighbours within a distance\", \"can course a reach course b?\" for many queries, transitive closure.\n\nBellman-Ford and Dijkstra answer \"from one source\". Floyd-Warshall fills a whole table, `dist[i][j]` for every pair, by **dynamic programming over the stops**:\n\n- Start from paths with **no stops**: the edges themselves, 0 on the diagonal, ∞ elsewhere.\n- Then allow node **k = 0** as a stop, then 1, and so on. Allowing k, a pair can only improve by going **i → k → j**, so each cell checks `dist[i][k] + dist[k][j]`, both of which use only earlier stops.\n- After the pass for k = n − 1, every node is allowed and the table is final.\n\n**k must be the outer loop.** Each pass needs the whole table from the previous one; with k inside, a cell is settled before the paths through later stops exist. One table is enough because row k and column k do not change during pass k.\n\nIn the matrix, the **gold** cell is the pair in hand; in the graph its start i is **gold** and its end j **blue**. The dim **orange** row and column are k's (node k is orange): they do not change in this pass, and the two **bright orange** cells in them are the halves the check reads. **Green** cells are the ones lowered in this pass. In the graph, the **orange** edges are the path being tested, i → k → j, and the **gold** edges the best path known from i to j.\n\nChecks that cannot change anything are taken a row at a time: the row of k itself, and any row whose node cannot reach k yet.\n\nWatch dist[1][0]: only node 3 has an edge into 0, so the cell stays ∞ until k = 3. It is then set to **3**, not to 7 (1 → 3 → 0 by the direct edges), because pass 2 had already lowered dist[1][3] to 1 through node 2: each pass builds on the one before. The edge 1 → 2 weighs **−2**: negative edges are fine. A negative cycle would show up as a negative number on the diagonal.\n\n**Which path, not only how long** (second step, `path`). The table of distances says 0 reaches 3 at cost 5, not how. A second table fixes that: `nxt[i][j]` is the node right after i on the best way to j. An edge sets it to its own end; when going through k improves a pair, the pair takes k's first step, `nxt[i][j] = nxt[i][k]`. Rebuilding a path is then a walk: from u, go to `nxt[u][v]`, and repeat until v. The step opens with the first lookup only: **predict the route before stepping.**\n\n**Cost:** O(n³) time, O(n²) space: n passes of n² checks.\n\n**Practice:** Find the City With the Smallest Number of Neighbors at a Threshold Distance, Course Schedule IV (with `or` / `and` in place of `min` / `+`: transitive closure).",
+      "prompt": "Explain how Floyd-Warshall builds all-pairs distances by allowing one more stop per pass, why k is the outer loop, and why one table is enough. Ask the learner to predict which cells the next k lowers. In the path step, explain the next-hop table: why nxt[i][j] takes nxt[i][k] when k improves the pair, and how following it rebuilds a path one lookup at a time. Ask the learner to read the route from 0 to 3 off the table before stepping.",
       "elements": [
         {
           "id": "grid",
@@ -51585,7 +51902,7 @@
           "description": "Start from the edges, then let each node in turn be a stop.",
           "descriptionExpr": "dataTable('trace', frame, 'message')",
           "sliders": [
-            {"id": "frame", "label": "Execution state", "min": 0, "max": 55, "step": 1, "default": 0}
+            {"id": "frame", "label": "Execution state", "min": 0, "max": 65, "step": 1, "default": 0}
           ],
           "add": [
             {
@@ -51601,7 +51918,7 @@
               "valueLabel": "inside",
               "showIndices": false,
               "positionExpr": ["dataTable('fwNodes', idx, 'x')", "dataTable('fwNodes', idx, 'y')", "0"],
-              "colorExpr": "(idx == dataTable('trace', frame, 'i') or idx == dataTable('trace', frame, 'j')) ? '#f1c65b' : (idx == dataTable('trace', frame, 'k') ? '#e5a65c' : '')",
+              "colorExpr": "idx == dataTable('trace', frame, 'i') ? '#f1c65b' : (idx == dataTable('trace', frame, 'j') ? '#6ea8e0' : (idx == dataTable('trace', frame, 'k') ? '#e5a65c' : ''))",
               "connectTo": {"indexExpr": "dataTable('fwNodes', idx, 'adj')", "pinned": true, "arrow": true, "color": "#7f93aa", "bendExpr": "0", "colorExpr": "arrayAt(dataTable('trace', frame, 'via'), idx * 4 + to) == 1 ? '#e5a65c' : (arrayAt(dataTable('trace', frame, 'cur'), idx * 4 + to) == 1 ? '#f1c65b' : '')", "highlightExpr": "arrayAt(dataTable('trace', frame, 'via'), idx * 4 + to) == 1 or arrayAt(dataTable('trace', frame, 'cur'), idx * 4 + to) == 1", "widthExpr": "(arrayAt(dataTable('trace', frame, 'via'), idx * 4 + to) == 1 or arrayAt(dataTable('trace', frame, 'cur'), idx * 4 + to) == 1) ? 2.6 : 1.2", "labelExpr": "concat(arrayAt(dataTable('fwNodes', idx, 'w'), to))"}
             },
             {
@@ -51643,7 +51960,7 @@
               "position": [7.6, -3.7, 0],
               "textExpr": "dataTable('trace', frame, 'k') < 0 ? 'k: —' : (dataTable('trace', frame, 'k') == 0 ? 'k = 0  (stops allowed: 0)' : concat('k = ', dataTable('trace', frame, 'k'), '  (stops allowed: 0 … ', dataTable('trace', frame, 'k'), ')'))",
               "connectTo": {"object": "graph", "indexExpr": "dataTable('trace', frame, 'k')"},
-              "codeRef": {"file": "floyd-warshall", "line": 7}
+              "codeRef": {"file": "floyd-warshall", "line": 10}
             },
             {
               "id": "i",
@@ -51651,7 +51968,7 @@
               "position": [7.6, -3.7, 0],
               "textExpr": "dataTable('trace', frame, 'i') < 0 ? 'i: —' : concat('i = ', dataTable('trace', frame, 'i'))",
               "connectTo": {"object": "graph", "indexExpr": "dataTable('trace', frame, 'i')"},
-              "codeRef": {"file": "floyd-warshall", "line": 8}
+              "codeRef": {"file": "floyd-warshall", "line": 11}
             },
             {
               "id": "j",
@@ -51659,7 +51976,7 @@
               "position": [7.6, -3.7, 0],
               "textExpr": "dataTable('trace', frame, 'j') < 0 ? 'j: —' : concat('j = ', dataTable('trace', frame, 'j'))",
               "connectTo": {"object": "graph", "indexExpr": "dataTable('trace', frame, 'j')"},
-              "codeRef": {"file": "floyd-warshall", "line": 9}
+              "codeRef": {"file": "floyd-warshall", "line": 12}
             },
             {
               "id": "dist-ik",
@@ -51667,7 +51984,7 @@
               "position": [7.6, -3.7, 0],
               "textExpr": "dataTable('trace', frame, 'j') < 0 ? 'dist[i][k]: —' : concat('dist[i][k] = dist[', dataTable('trace', frame, 'i'), '][', dataTable('trace', frame, 'k'), '] = ', arrayAt(dataTable('trace', frame, 'dText'), dataTable('trace', frame, 'i') * 4 + dataTable('trace', frame, 'k')))",
               "connectTo": {"object": "dist", "indexExpr": "dataTable('trace', frame, 'j') < 0 ? -1 : dataTable('trace', frame, 'i') * 4 + dataTable('trace', frame, 'k')"},
-              "codeRef": {"file": "floyd-warshall", "line": 10},
+              "codeRef": {"file": "floyd-warshall", "line": 13},
               "highlightExpr": "dataTable('trace', frame, 'j') >= 0"
             },
             {
@@ -51676,7 +51993,7 @@
               "position": [7.6, -3.7, 0],
               "textExpr": "dataTable('trace', frame, 'j') < 0 ? 'dist[k][j]: —' : concat('dist[k][j] = dist[', dataTable('trace', frame, 'k'), '][', dataTable('trace', frame, 'j'), '] = ', arrayAt(dataTable('trace', frame, 'dText'), dataTable('trace', frame, 'k') * 4 + dataTable('trace', frame, 'j')))",
               "connectTo": {"object": "dist", "indexExpr": "dataTable('trace', frame, 'j') < 0 ? -1 : dataTable('trace', frame, 'k') * 4 + dataTable('trace', frame, 'j')"},
-              "codeRef": {"file": "floyd-warshall", "line": 10},
+              "codeRef": {"file": "floyd-warshall", "line": 13},
               "highlightExpr": "dataTable('trace', frame, 'j') >= 0"
             },
             {
@@ -51685,16 +52002,128 @@
               "position": [7.6, -3.7, 0],
               "textExpr": "dataTable('trace', frame, 'j') < 0 ? 'dist[i][j]: —' : concat('dist[i][j] = dist[', dataTable('trace', frame, 'i'), '][', dataTable('trace', frame, 'j'), '] = ', arrayAt(dataTable('trace', frame, 'dText'), dataTable('trace', frame, 'i') * 4 + dataTable('trace', frame, 'j')))",
               "connectTo": {"object": "dist", "indexExpr": "dataTable('trace', frame, 'j') < 0 ? -1 : dataTable('trace', frame, 'i') * 4 + dataTable('trace', frame, 'j')"},
-              "codeRef": {"file": "floyd-warshall", "line": 10},
-              "highlightExpr": "dataTable('trace', frame, 'j') >= 0 and dataTable('trace', frame, 'line') == 11"
+              "codeRef": {"file": "floyd-warshall", "line": 13},
+              "highlightExpr": "dataTable('trace', frame, 'j') >= 0 and dataTable('trace', frame, 'line') == 14"
             },
             {
               "id": "check",
               "type": "expression_label",
               "position": [7.6, -3.7, 0],
               "textExpr": "dataTable('trace', frame, 'checkText')",
-              "codeRef": {"file": "floyd-warshall", "line": 10},
+              "codeRef": {"file": "floyd-warshall", "line": 13},
               "highlightExpr": "not equalText(dataTable('trace', frame, 'checkText'), 'check: —')"
+            }
+          ]
+        },
+        {
+          "id": "path",
+          "title": "Which path? Follow the next hops",
+          "description": "Rebuild the path from 0 to 3 out of one table.",
+          "descriptionExpr": "dataTable('fw_path', frame, 'message')",
+          "remove": [
+            {"id": "*"},
+            {"type": "slider"}
+          ],
+          "sliders": [
+            {"id": "frame", "label": "Execution state", "min": 0, "max": 13, "step": 1, "default": 0}
+          ],
+          "codeRef": {"file": "floyd-warshall", "lineExpr": "dataTable('fw_path', frame, 'line')"},
+          "add": [
+            {
+              "id": "graph",
+              "type": "graph",
+              "label": "graph",
+              "lengthExpr": "4",
+              "valueExpr": "idx",
+              "nodeShape": "rect",
+              "nodeWidth": 0.9,
+              "nodeHeight": 0.9,
+              "nodeCornerRadius": 0.45,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "positionExpr": ["dataTable('fwNodes', idx, 'x')", "dataTable('fwNodes', idx, 'y')", "0"],
+              "colorExpr": "idx == dataTable('fw_path', frame, 'u') ? '#f1c65b' : (idx == dataTable('fw_path', frame, 'v') ? '#6ea8e0' : (keyIndex(dataTable('fw_path', frame, 'route'), idx) >= 0 ? '#77bfae' : ''))",
+              "connectTo": {"indexExpr": "dataTable('fwNodes', idx, 'adj')", "pinned": true, "arrow": true, "color": "#7f93aa", "bendExpr": "0", "colorExpr": "arrayAt(dataTable('fw_path', frame, 'walked'), idx * 4 + to) == 1 ? '#f1c65b' : ''", "highlightExpr": "arrayAt(dataTable('fw_path', frame, 'walked'), idx * 4 + to) == 1", "widthExpr": "arrayAt(dataTable('fw_path', frame, 'walked'), idx * 4 + to) == 1 ? 3 : 1.2", "labelExpr": "concat(arrayAt(dataTable('fwNodes', idx, 'w'), to))"}
+            },
+            {
+              "id": "nxt",
+              "type": "tensor",
+              "label": "nxt (next hop)",
+              "codeSymbol": "nxt",
+              "shape": [4, 4],
+              "origin": [2.4, 1.8, 0],
+              "cellSize": 1.25,
+              "shader": {"ignorePlaneOpacity": true},
+              "valueExpr": "row * 4 + col == dataTable('fw_path', frame, 'hit') ? 3 : (col == dataTable('fw_path', frame, 'v') ? 2 : (equalText(arrayAt(dataTable('fw_path', frame, 'nxtText'), row * 4 + col), '·') ? 0 : 1))",
+              "textExpr": "arrayAt(dataTable('fw_path', frame, 'nxtText'), row * 4 + col)",
+              "colorMap": {
+                "stops": [
+                  {"t": 0, "color": "#2a3644"},
+                  {"t": 0.34, "color": "#3d4b5c"},
+                  {"t": 0.67, "color": "#35607f"},
+                  {"t": 1, "color": "#f1c65b"}
+                ]
+              },
+              "colorDomain": [0, 3],
+              "axes": [
+                {
+                  "labels": ["0", "1", "2", "3"],
+                  "title": "i (from)"
+                },
+                {
+                  "labels": ["0", "1", "2", "3"],
+                  "title": "j (to)"
+                }
+              ]
+            },
+            {
+              "id": "route",
+              "type": "array",
+              "label": "route",
+              "codeSymbol": "route",
+              "labelSide": "left",
+              "origin": [-4.4, -2.6, 0],
+              "cellSize": 1.15,
+              "fontSize": 15,
+              "indexFontSize": 10,
+              "axisLabels": "plane",
+              "color": "#77bfae",
+              "lengthExpr": "arrayCount(dataTable('fw_path', frame, 'route'))",
+              "valueExpr": "arrayAt(dataTable('fw_path', frame, 'route'), idx)",
+              "highlightExpr": "idx == arrayCount(dataTable('fw_path', frame, 'route')) - 1 and dataTable('fw_path', frame, 'line') == 24"
+            },
+            {
+              "id": "u",
+              "type": "expression_label",
+              "position": [7.6, -3.7, 0],
+              "textExpr": "concat('u = ', dataTable('fw_path', frame, 'u'))",
+              "connectTo": {"object": "graph", "indexExpr": "dataTable('fw_path', frame, 'u')"},
+              "codeRef": {"file": "floyd-warshall", "line": 18}
+            },
+            {
+              "id": "v",
+              "type": "expression_label",
+              "position": [7.6, -3.7, 0],
+              "textExpr": "concat('v = ', dataTable('fw_path', frame, 'v'))",
+              "connectTo": {"object": "graph", "indexExpr": "dataTable('fw_path', frame, 'v')"},
+              "codeRef": {"file": "floyd-warshall", "line": 18}
+            },
+            {
+              "id": "nxt-uv",
+              "type": "expression_label",
+              "position": [7.6, -3.7, 0],
+              "textExpr": "concat('nxt[u][v] = nxt[', dataTable('fw_path', frame, 'u'), '][', dataTable('fw_path', frame, 'v'), '] = ', arrayAt(dataTable('fw_path', frame, 'nxtText'), dataTable('fw_path', frame, 'u') * 4 + dataTable('fw_path', frame, 'v')))",
+              "connectTo": {"object": "nxt", "indexExpr": "dataTable('fw_path', frame, 'hit')"},
+              "codeRef": {"file": "floyd-warshall", "line": 23},
+              "highlightExpr": "dataTable('fw_path', frame, 'hit') >= 0"
+            },
+            {
+              "id": "test",
+              "type": "expression_label",
+              "position": [7.6, -3.7, 0],
+              "textExpr": "equalText(dataTable('fw_path', frame, 'test'), '') ? '—' : dataTable('fw_path', frame, 'test')",
+              "codeRef": {"file": "floyd-warshall", "line": 22},
+              "highlightExpr": "not equalText(dataTable('fw_path', frame, 'test'), '')"
             }
           ]
         }

@@ -5450,16 +5450,30 @@ Four steps:
 # ── 15. Floyd-Warshall: every pair at once, by allowing one more stop at a time ──
 FW_SOURCE = """def floyd_warshall(n, edges):
     dist = [[float('inf')] * n for _ in range(n)]
+    nxt = [[-1] * n for _ in range(n)]  # nxt[i][j]: the node after i on the way to j
     for i in range(n):
         dist[i][i] = 0
+        nxt[i][i] = i
     for u, v, w in edges:
         dist[u][v] = w
+        nxt[u][v] = v
     for k in range(n):
         for i in range(n):
             for j in range(n):
                 if dist[i][k] + dist[k][j] < dist[i][j]:
                     dist[i][j] = dist[i][k] + dist[k][j]
-    return dist"""
+                    nxt[i][j] = nxt[i][k]  # set off as if going to k
+    return dist, nxt
+
+def path(nxt, u, v):
+    if nxt[u][v] == -1:
+        return []  # v cannot be reached from u
+    route = [u]
+    while u != v:
+        u = nxt[u][v]
+        route.append(u)
+    return route"""
+FW_FROM, FW_TO = 0, 3   # the pair whose path the second step rebuilds
 FW_N = 4
 # A directed cycle 0 → 1 → 2 → 3 → 0 (4, −2, 3, 2: total 7, so no negative cycle) and two chords; every k improves something.
 FW_EDGES = [(0, 1, 4), (1, 2, -2), (2, 3, 3), (3, 0, 2), (0, 2, 6), (1, 3, 5)]
@@ -5497,7 +5511,7 @@ def floyd_warshall_trace():
         trace[-1].update(d=[UNREACHED if x == INF else x for x in flat], dText=[text(x) for x in flat])
     emit(L('dist = [['), f'An {n} × {n} table: dist[i][j], the best known distance from i to j. Nothing is known yet: ∞.')
     for i in range(n):
-        d[i][i] = 0
+        d[i][i], nxt[i][i] = 0, i
     emit(L('dist[i][i] = 0'), 'Each node is 0 away from itself: the diagonal.')
     for u, v, w in FW_EDGES:
         d[u][v], nxt[u][v] = w, v
@@ -5542,24 +5556,66 @@ def floyd_warshall_trace():
                     st['cur'] = edges_on(i, j)
                     emit(L('dist[i][j] = dist[i][k]'), f'dist[{i}][{j}] = {via}' + ('.' if ij == INF else f', down from {ij}.')
                          + f' The best way from {i} to {j} now stops at {k}.')
+                    emit(L('nxt[i][j] = nxt[i][k]'), f'nxt[{i}][{j}] = nxt[{i}][{k}] = {nxt[i][j]}: to go from {i} to {j}, set off as you would towards {k}. '
+                         'One number per pair is enough to rebuild any path later.')
         lowered = sum(st['improved'])
         st.update(i=-1, j=-1, via=list(none), cur=list(none), checkText='check: —')
         emit(L('for k in range(n)'), f'Pass k = {k} done: {lowered} distance{"s" if lowered != 1 else ""} lowered by stopping at {k}.'
              if k < n - 1 else f'Pass k = {k} done: {lowered} lowered. Every node is now allowed as a stop.')
     st.update(k=-1, improved=list(none))
-    emit(L('return dist'), 'Every pair\'s shortest distance, after n passes of n² checks: O(n³). A negative number on the diagonal would mean a negative cycle.')
+    emit(L('return dist'), 'Every pair\'s shortest distance, after n passes of n² checks: O(n³). A negative number on the diagonal would mean a negative cycle. '
+         'nxt holds the first step of each of those paths: the next step walks it.')
+    return trace, d, nxt
+
+
+def fw_path_trace(d, nxt, a, b):
+    """path(nxt, a, b). Per frame: u, v; route; hit (the nxt cell read, flattened; −1 none); walked (the graph's edges
+    walked so far, flattened u * n + v, 1/0); nxtText (the table, flattened, · for −1); test."""
+    n = FW_N
+    L = lambda t: line_of(FW_SOURCE, t, 'def path(')
+    st = {'u': a, 'v': b, 'route': [], 'hit': -1, 'walked': [0] * (n * n), 'test': '',
+          'nxtText': ['·' if x is None else str(x) for row in nxt for x in row]}
+    trace, emit = recorder(st)
+    emit(L('def path('), f'dist[{a}][{b}] = {d[a][b]}, but which nodes does that path go through? The table nxt has the answer. '
+         f'Before stepping: nxt[{a}][{b}] = {nxt[a][b]}. Follow the table yourself from there and predict the route.')
+    st.update(hit=a * n + b, test=f'nxt[{a}][{b}] == -1 → False')
+    emit(L('if nxt[u][v] == -1'), f'nxt[{a}][{b}] = {nxt[a][b]}, not −1: {b} can be reached from {a}.')
+    u = a
+    st.update(route=[u], hit=-1, test='')
+    emit(L('route = [u]'), f'The route starts at {u}.')
+    while True:
+        st.update(u=u, hit=-1, test=f'u != v: {u} != {b} → {u != b}')
+        if u == b:
+            emit(L('while u != v'), f'u = {b} = v: arrived.')
+            break
+        emit(L('while u != v'), f'{u} is not {b} yet.')
+        w = nxt[u][b]
+        st.update(hit=u * n + b, test='')
+        st['walked'] = [1 if k == u * n + w else x for k, x in enumerate(st['walked'])]
+        emit(L('u = nxt[u][v]'), f'nxt[{u}][{b}] = {w}: from {u}, the best way to {b} begins with the edge {u} → {w}. The column stays at {b}; only the row moves.')
+        u = w
+        st.update(u=u, route=st['route'] + [u], hit=-1)
+        emit(L('route.append(u)'), f'route = {st["route"]}.')
+    st.update(hit=-1, test='')
+    route = st['route']
+    weights = {(x, y): w for x, y, w in FW_EDGES}
+    parts = [weights[(route[k], route[k + 1])] for k in range(len(route) - 1)]
+    emit(L('return route'), f'{" → ".join(map(str, route))}: {" + ".join(f"(−{-w})" if w < 0 else str(w) for w in parts)} = {sum(parts)}, which is dist[{a}][{b}]. '
+         f'The direct-looking 0 → 2 → 3 costs 9. Each step is one table lookup, so a path of L nodes takes O(L).')
     return trace
 
 
 def floyd_warshall_sections():
     S = lambda *a, **k: section(FW_SOURCE, *a, **k)
     return [
-        S('f-init', 'Start from the edges alone', 'def floyd_warshall(', 'dist[u][v] = w',
+        S('f-init', 'Start from the edges alone', 'def floyd_warshall(', 'nxt[u][v] = v',
           hint='Fill an n by n table: 0 on the diagonal, each edge\'s weight where there is one, infinity elsewhere.'),
-        S('f-passes', 'Allow one more stop per pass', 'for k in range(n)', 'dist[i][j] = dist[i][k]',
+        S('f-passes', 'Allow one more stop per pass', 'for k in range(n)', 'nxt[i][j] = nxt[i][k]',
           hint='For each node k in turn, let every pair i, j go through k when that is shorter: dist[i][k] + dist[k][j].',
           prompt='Explain why k must be the outer loop, and what dist[i][j] means after the pass for k.'),
         S('f-return', 'Every pair\'s distance', 'return dist', None),
+        S('p-walk', 'Rebuild a path: follow the next hops', 'def path(', 'return route',
+          hint='If the table has no next hop for the pair, there is no path. Otherwise start at u and keep replacing u with the next hop towards v, recording each node, until u is v.'),
     ]
 
 
@@ -5596,6 +5652,12 @@ def floyd_warshall_annotations():
                      'One table is enough, because row `k` and column `k` do not change during the pass for `k`. '
                      '$n$ passes of $n^2$ checks: $O(n^3)$.'),
            'dsa.floyd-warshall', 'dsa.all-pairs-shortest-paths'),
+        doc('nxt', '`nxt[i][j]`: the node that comes right after `i` on the shortest known path to `j`; `-1` when there is none. One number per pair, $O(n^2)$ space, is enough to rebuild every path.'),
+        doc('path', 'Rebuilds the shortest path from `u` to `v` out of the next-hop table, as a list of nodes; `[]` when `v` cannot be reached. $O(\\text{length})$.'),
+        doc('route', 'The nodes of the path, in order.'),
+        doc_expr(S, 'nxt[u][v] = v', 'nxt[u][v] = v', 'Along an edge the next node is its other end.'),
+        doc_expr(S, 'nxt[i][j] = nxt[i][k]', 'nxt[i][j] = nxt[i][k]', 'The new best path is `i → … → k → … → j`, so its first step is the first step towards `k`. Storing `k` itself (the stop) also works, but then rebuilding needs recursion on both halves.'),
+        doc_expr(S, 'u = nxt[u][v]', 'nxt[u][v]', 'The column stays at `v`: every node on a shortest path to `v` knows its own next step towards `v`.'),
     ]
 
 
@@ -5643,7 +5705,7 @@ def floyd_warshall_proof():
 def floyd_warshall_scene(header):
     L = lambda t: line_of(FW_SOURCE, t)
     n = FW_N
-    trace = floyd_warshall_trace()
+    trace, final_d, final_nxt = floyd_warshall_trace()
     c = tr
     out = [[(b, w) for a, b, w in FW_EDGES if a == i] for i in range(n)]
     weights = [[next((w for a, b, w in FW_EDGES if (a, b) == (i, j)), 0) for j in range(n)] for i in range(n)]
@@ -5660,9 +5722,10 @@ def floyd_warshall_scene(header):
              f"(arrayAt({c('d')}, {cell}) >= {UNREACHED} ? 0 : 1))))")
     edge = 'idx * %d + to' % n
     on_via, on_cur = f"arrayAt({c('via')}, {edge}) == 1", f"arrayAt({c('cur')}, {edge}) == 1"
-    fill = (f"(idx == {c('i')} or idx == {c('j')}) ? '{GOLD}' : (idx == {c('k')} ? '{FW_STOP}' : '')")
+    FW_J = '#6ea8e0'   # node j, so the two ends of the pair can be told apart
+    fill = (f"idx == {c('i')} ? '{GOLD}' : (idx == {c('j')} ? '{FW_J}' : (idx == {c('k')} ? '{FW_STOP}' : ''))")
     elements = [
-        # The graph: the pair in hand is gold, the stop being allowed orange (as in the matrix). The edges of the
+        # The graph: of the pair in hand, i is gold and j blue; the stop being allowed is orange (as in the matrix). The edges of the
         # path being tested, i → k → j, are orange; those of the best path known from i to j, gold.
         {'id': 'graph', 'type': 'graph', 'label': 'graph', 'lengthExpr': str(n), 'valueExpr': 'idx',
          'nodeShape': 'rect', 'nodeWidth': 0.9, 'nodeHeight': 0.9, 'nodeCornerRadius': 0.45, 'valueLabel': 'inside', 'showIndices': False,
@@ -5690,6 +5753,37 @@ def floyd_warshall_scene(header):
         {**label('check', c('checkText'), None, L('if dist[i][k] + dist[k][j]'), 'floyd-warshall'),
          'highlightExpr': f"not equalText({c('checkText')}, 'check: —')"},
     ]
+    # The path step: the next-hop table, the cell being read, and the edges walked so far.
+    ptrace = fw_path_trace(final_d, final_nxt, FW_FROM, FW_TO)
+    pc = lambda col: f"dataTable('fw_path', frame, '{col}')"
+    LP = lambda t: line_of(FW_SOURCE, t, 'def path(')
+    walked = f"arrayAt({pc('walked')}, {edge}) == 1"
+    path_elements = [
+        {'id': 'graph', 'type': 'graph', 'label': 'graph', 'lengthExpr': str(n), 'valueExpr': 'idx',
+         'nodeShape': 'rect', 'nodeWidth': 0.9, 'nodeHeight': 0.9, 'nodeCornerRadius': 0.45, 'valueLabel': 'inside', 'showIndices': False,
+         'positionExpr': [node('x'), node('y'), '0'],
+         'colorExpr': f"idx == {pc('u')} ? '{GOLD}' : (idx == {pc('v')} ? '{FW_J}' : (keyIndex({pc('route')}, idx) >= 0 ? '{BF_FIXED}' : ''))",
+         'connectTo': {'indexExpr': node('adj'), 'pinned': True, 'arrow': True, 'color': '#7f93aa', 'bendExpr': '0',
+                       'colorExpr': f"{walked} ? '{GOLD}' : ''", 'highlightExpr': walked, 'widthExpr': f"{walked} ? 3 : 1.2",
+                       'labelExpr': f"concat(arrayAt({node('w')}, to))"}},
+        {'id': 'nxt', 'type': 'tensor', 'label': 'nxt (next hop)', 'codeSymbol': 'nxt', 'shape': [n, n], 'origin': [2.4, 1.8, 0], 'cellSize': 1.25,
+         'shader': {'ignorePlaneOpacity': True},
+         'valueExpr': f"{cell} == {pc('hit')} ? 3 : (col == {pc('v')} ? 2 : (equalText(arrayAt({pc('nxtText')}, {cell}), '·') ? 0 : 1))",
+         'textExpr': f"arrayAt({pc('nxtText')}, {cell})",
+         'colorMap': {'stops': [{'t': 0, 'color': '#2a3644'}, {'t': 0.34, 'color': '#3d4b5c'}, {'t': 0.67, 'color': '#35607f'}, {'t': 1, 'color': GOLD}]},
+         'colorDomain': [0, 3],
+         'axes': [{'labels': [str(i) for i in range(n)], 'title': 'i (from)'}, {'labels': [str(i) for i in range(n)], 'title': 'j (to)'}]},
+        {'id': 'route', 'type': 'array', 'label': 'route', 'codeSymbol': 'route', 'labelSide': 'left', 'origin': [-4.4, -2.6, 0], 'cellSize': 1.15,
+         'fontSize': 15, 'indexFontSize': 10, 'axisLabels': 'plane', 'color': BF_FIXED,
+         'lengthExpr': f"arrayCount({pc('route')})", 'valueExpr': f"arrayAt({pc('route')}, idx)",
+         'highlightExpr': f"idx == arrayCount({pc('route')}) - 1 and {pc('line')} == {LP('route.append(u)')}"},
+        label('u', f"concat('u = ', {pc('u')})", ['graph', pc('u')], LP('def path('), 'floyd-warshall'),
+        label('v', f"concat('v = ', {pc('v')})", ['graph', pc('v')], LP('def path('), 'floyd-warshall'),
+        {**label('nxt-uv', f"concat('nxt[u][v] = nxt[', {pc('u')}, '][', {pc('v')}, '] = ', arrayAt({pc('nxtText')}, {pc('u')} * {n} + {pc('v')}))",
+                 ['nxt', pc('hit')], LP('u = nxt[u][v]'), 'floyd-warshall'), 'highlightExpr': f"{pc('hit')} >= 0"},
+        {**label('test', f"equalText({pc('test')}, '') ? '—' : {pc('test')}", None, LP('while u != v'), 'floyd-warshall'),
+         'highlightExpr': f"not equalText({pc('test')}, '')"},
+    ]
     scene = run_scene('floyd-warshall', 'Every pair at once (Floyd-Warshall)', header, f"""**Signal:** shortest distances between **every pair** of nodes on a **small** graph (n up to a few hundred): "the city with the fewest neighbours within a distance", "can course a reach course b?" for many queries, transitive closure.
 
 Bellman-Ford and Dijkstra answer "from one source". Floyd-Warshall fills a whole table, `dist[i][j]` for every pair, by **dynamic programming over the stops**:
@@ -5700,20 +5794,24 @@ Bellman-Ford and Dijkstra answer "from one source". Floyd-Warshall fills a whole
 
 **k must be the outer loop.** Each pass needs the whole table from the previous one; with k inside, a cell is settled before the paths through later stops exist. One table is enough because row k and column k do not change during pass k.
 
-In the matrix, the **gold** cell is the pair in hand (gold in the graph too). The dim **orange** row and column are k's (node k is orange): they do not change in this pass, and the two **bright orange** cells in them are the halves the check reads. **Green** cells are the ones lowered in this pass. In the graph, the **orange** edges are the path being tested, i → k → j, and the **gold** edges the best path known from i to j.
+In the matrix, the **gold** cell is the pair in hand; in the graph its start i is **gold** and its end j **blue**. The dim **orange** row and column are k's (node k is orange): they do not change in this pass, and the two **bright orange** cells in them are the halves the check reads. **Green** cells are the ones lowered in this pass. In the graph, the **orange** edges are the path being tested, i → k → j, and the **gold** edges the best path known from i to j.
 
 Checks that cannot change anything are taken a row at a time: the row of k itself, and any row whose node cannot reach k yet.
 
 Watch dist[1][0]: only node 3 has an edge into 0, so the cell stays ∞ until k = 3. It is then set to **3**, not to 7 (1 → 3 → 0 by the direct edges), because pass 2 had already lowered dist[1][3] to 1 through node 2: each pass builds on the one before. The edge 1 → 2 weighs **−2**: negative edges are fine. A negative cycle would show up as a negative number on the diagonal.
 
+**Which path, not only how long** (second step, `path`). The table of distances says 0 reaches 3 at cost 5, not how. A second table fixes that: `nxt[i][j]` is the node right after i on the best way to j. An edge sets it to its own end; when going through k improves a pair, the pair takes k's first step, `nxt[i][j] = nxt[i][k]`. Rebuilding a path is then a walk: from u, go to `nxt[u][v]`, and repeat until v. The step opens with the first lookup only: **predict the route before stepping.**
+
 **Cost:** O(n³) time, O(n²) space: n passes of n² checks.
 
 **Practice:** Find the City With the Smallest Number of Neighbors at a Threshold Distance, Course Schedule IV (with `or` / `and` in place of `min` / `+`: transitive closure).""",
-        'Explain how Floyd-Warshall builds all-pairs distances by allowing one more stop per pass, why k is the outer loop, and why one table is enough. Ask the learner to predict which cells the next k lowers.',
+        'Explain how Floyd-Warshall builds all-pairs distances by allowing one more stop per pass, why k is the outer loop, and why one table is enough. Ask the learner to predict which cells the next k lowers. In the path step, explain the next-hop table: why nxt[i][j] takes nxt[i][k] when k improves the pair, and how following it rebuilds a path one lookup at a time. Ask the learner to read the route from 0 to 3 off the table before stepping.',
         'floyd_warshall.py', FW_SOURCE, trace, elements,
         sections=floyd_warshall_sections(), annotations=floyd_warshall_annotations(),
         data={'fwNodes': nodes},
-        first={'title': 'Allow one more stop per pass', 'description': 'Start from the edges, then let each node in turn be a stop.'})
+        first={'title': 'Allow one more stop per pass', 'description': 'Start from the edges, then let each node in turn be a stop.'},
+        more=[{'id': 'path', 'title': 'Which path? Follow the next hops', 'description': 'Rebuild the path from 0 to 3 out of one table.',
+               'table': 'fw_path', 'trace': ptrace, 'elements': path_elements}])
     scene['proof'] = floyd_warshall_proof()
     return scene
 
