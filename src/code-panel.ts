@@ -243,10 +243,13 @@ export function setupCodePanel(): void {
     // ✦ in the header, beside ⋯: explains the selection, or with none, the active code (the function running now).
     const ask=makeAiAskButton('ai-ask-btn','Ask AI about this code: the selection, or the running function',()=>{
         if(!selected)return null;
-        const scene=state.lessonSpec?.scenes?.[state.currentSceneIndex];
         const scope=first?{from:first,to:last}:inlineScope(selected.source,lastLines)??{from:1,to:selected.source.split('\n').length};
         const text=first?excerpt:selected.source.split('\n').slice(scope.from-1,scope.to).join('\n');
-        return `Explain this ${first?'selected':'active'} code in the context of the current lesson. This source is displayed, not executed.\nFile: ${selected.path}\nLines: ${scope.from}–${scope.to}\n${first?'Selected':'Active'} text:\n${text}\nCurrent scene: ${scene?.title??''}\nCurrent lesson step: ${state.currentStepIndex+1}\nScalar variables: ${JSON.stringify(Object.fromEntries(Object.entries(state.sceneSliders).filter(([,v])=>v.kind!=='tensor').map(([k,v])=>[k,v.value])))}`;
+        // The scene, step, sliders and the running function are in the chat's context already: only what it lacks is sent.
+        const ctx=contextScope();
+        if(!first&&ctx&&ctx.from===scope.from&&ctx.to===scope.to)
+            return `Explain the active code (the Active Code in the context: ${selected.path}, lines ${scope.from}–${scope.to}) in the context of the current lesson. This source is displayed, not executed.`;
+        return `Explain this ${first?'selected':'active'} code in the context of the current lesson. This source is displayed, not executed.\nFile: ${selected.path}\nLines: ${scope.from}–${scope.to}\n${first?'Selected':'Active'} text:\n${text}`;
     });
     const jump=document.createElement('button');jump.type='button';jump.textContent='↗ Go to step';
     const what=document.createElement('span');what.className='code-line-actions';
@@ -296,7 +299,7 @@ export function setupCodePanel(): void {
     paintTop();
     /**
      * "⋯" in the header: prompts about the active code (code-prompts.ts), so no selection is needed; those about a
-     * line wait for one. They are sent silently: the request carries the whole file and state, so only the tutor's
+     * line wait for one. They are sent silently: the request carries the selection, and the chat context the running code and state, so only the tutor's
      * reply shows in the chat.
      */
     function codePromptsMenu() {
@@ -340,12 +343,15 @@ export function setupCodePanel(): void {
     }
     /** A prompt about lines from–to of the open file, with the state and the file's structure. */
     function codeMessageFor(prompt: CodePrompt,from:number,to:number,text:string,active?:{from:number;to:number}|null) {
-        const file=selected!,scene=state.lessonSpec?.scenes?.[state.currentSceneIndex];
+        const file=selected!;
         const sections=codeSections(file);
-        return codePromptMessage(prompt,{path:file.path,source:file.source,first:from,last:to,excerpt:text,executing:[...lastLines],waitingCalls:shownCalls,
-            scene:scene?.title??'',step:state.currentStepIndex+1,
-            values:Object.fromEntries(Object.entries(state.sceneSliders).filter(([,v])=>v.kind!=='tensor').map(([k,v])=>[k,v.value])),
-            ...(sections.length?{sections:sectionsOutline(sections)}:{}),...(active?{active}:{})});
+        return codePromptMessage(prompt,{path:file.path,source:file.source,first:from,last:to,excerpt:text,waitingCalls:shownCalls,
+            inContext:contextScope(),...(sections.length?{sections:sectionsOutline(sections)}:{}),...(active?{active}:{})});
+    }
+    /** The lines of the open file the chat context carries as its Active Code (runtime.activeCode), or null. */
+    function contextScope():{from:number;to:number}|null {
+        const code=window.algebenchGetActiveCode?.();
+        return code&&selected&&code.path===selected.path?{from:code.scope.from,to:code.scope.to}:null;
     }
     function renderLineActions() {
         what.replaceChildren();

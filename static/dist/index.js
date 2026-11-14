@@ -27059,18 +27059,17 @@ function codePromptMessage(prompt, c) {
 	const active = c.active && (c.active.from > 1 || c.active.to < lines.length) ? c.active : null;
 	const owner = active ? enclosingFunction(c.source, active.from) : null;
 	const fn = c.first ? enclosingFunction(c.source, c.first) : null;
+	const ctx = c.inContext ?? null;
+	const activeInContext = !!active && !!ctx && ctx.from === active.from && ctx.to === active.to;
 	return [
 		prompt.prompt,
-		...active ? [`Answer only for the active code: lines ${active.from}–${active.to}${owner ? `, ${owner.name}()` : ""}. The rest of the file is context; do not analyze, count or include it in the answer.`, `Active code:\n${lines.slice(active.from - 1, active.to).map((text, i) => number(text, active.from - 1 + i)).join("\n")}`] : [],
+		...active ? [`Answer only for the active code: lines ${active.from}–${active.to}${owner ? `, ${owner.name}()` : ""}. The rest of the file is context; do not analyze, count or include it in the answer.`, activeInContext ? "The active code is the Active Code in the context (the scene, step, sliders and executing line are there too)." : `Active code:\n${lines.slice(active.from - 1, active.to).map((text, i) => number(text, active.from - 1 + i)).join("\n")}`] : [],
 		"",
 		`File: ${c.path} (shown, not executed)`,
 		...c.first ? [`Selected: ${c.first === c.last ? `line ${c.first}` : `lines ${c.first}–${c.last}`}${fn ? `, inside ${fn.name}() (line ${fn.line})` : ""}`, `Selected text:\n${c.excerpt}`] : ["Nothing is selected: the question is about the active code as a whole."],
 		...c.sections ? [`The code's sections (its teaching structure; explain in these terms):\n${c.sections}`] : [],
-		`Executing now: ${c.executing.length ? `line ${c.executing.join(", ")}` : "no line marked"}`,
 		`Calls waiting to return (call-site lines, outermost first): ${c.waitingCalls.length ? c.waitingCalls.join(", ") : "none"}`,
-		`Scene: ${c.scene}, step ${c.step}`,
-		`Scalar variables: ${JSON.stringify(c.values)}`,
-		`${active ? "Full source (context only)" : "Full source"}:\n${numbered}`
+		...ctx ? [] : [`${active ? "Full source (context only)" : "Full source"}:\n${numbered}`]
 	].join("\n");
 }
 //#endregion
@@ -27896,7 +27895,6 @@ function setupCodePanel() {
 	targets.hidden = true;
 	const ask = makeAiAskButton("ai-ask-btn", "Ask AI about this code: the selection, or the running function", () => {
 		if (!selected) return null;
-		const scene = state.lessonSpec?.scenes?.[state.currentSceneIndex];
 		const scope = first ? {
 			from: first,
 			to: last
@@ -27905,7 +27903,9 @@ function setupCodePanel() {
 			to: selected.source.split("\n").length
 		};
 		const text = first ? excerpt : selected.source.split("\n").slice(scope.from - 1, scope.to).join("\n");
-		return `Explain this ${first ? "selected" : "active"} code in the context of the current lesson. This source is displayed, not executed.\nFile: ${selected.path}\nLines: ${scope.from}–${scope.to}\n${first ? "Selected" : "Active"} text:\n${text}\nCurrent scene: ${scene?.title ?? ""}\nCurrent lesson step: ${state.currentStepIndex + 1}\nScalar variables: ${JSON.stringify(Object.fromEntries(Object.entries(state.sceneSliders).filter(([, v]) => v.kind !== "tensor").map(([k, v]) => [k, v.value])))}`;
+		const ctx = contextScope();
+		if (!first && ctx && ctx.from === scope.from && ctx.to === scope.to) return `Explain the active code (the Active Code in the context: ${selected.path}, lines ${scope.from}–${scope.to}) in the context of the current lesson. This source is displayed, not executed.`;
+		return `Explain this ${first ? "selected" : "active"} code in the context of the current lesson. This source is displayed, not executed.\nFile: ${selected.path}\nLines: ${scope.from}–${scope.to}\n${first ? "Selected" : "Active"} text:\n${text}`;
 	});
 	const jump = document.createElement("button");
 	jump.type = "button";
@@ -27991,7 +27991,7 @@ function setupCodePanel() {
 	paintTop();
 	/**
 	* "⋯" in the header: prompts about the active code (code-prompts.ts), so no selection is needed; those about a
-	* line wait for one. They are sent silently: the request carries the whole file and state, so only the tutor's
+	* line wait for one. They are sent silently: the request carries the selection, and the chat context the running code and state, so only the tutor's
 	* reply shows in the chat.
 	*/
 	function codePromptsMenu() {
@@ -28072,7 +28072,7 @@ function setupCodePanel() {
 	}
 	/** A prompt about lines from–to of the open file, with the state and the file's structure. */
 	function codeMessageFor(prompt, from, to, text, active) {
-		const file = selected, scene = state.lessonSpec?.scenes?.[state.currentSceneIndex];
+		const file = selected;
 		const sections = codeSections(file);
 		return codePromptMessage(prompt, {
 			path: file.path,
@@ -28080,14 +28080,19 @@ function setupCodePanel() {
 			first: from,
 			last: to,
 			excerpt: text,
-			executing: [...lastLines],
 			waitingCalls: shownCalls,
-			scene: scene?.title ?? "",
-			step: state.currentStepIndex + 1,
-			values: Object.fromEntries(Object.entries(state.sceneSliders).filter(([, v]) => v.kind !== "tensor").map(([k, v]) => [k, v.value])),
+			inContext: contextScope(),
 			...sections.length ? { sections: sectionsOutline(sections) } : {},
 			...active ? { active } : {}
 		});
+	}
+	/** The lines of the open file the chat context carries as its Active Code (runtime.activeCode), or null. */
+	function contextScope() {
+		const code = window.algebenchGetActiveCode?.();
+		return code && selected && code.path === selected.path ? {
+			from: code.scope.from,
+			to: code.scope.to
+		} : null;
 	}
 	function renderLineActions() {
 		what.replaceChildren();

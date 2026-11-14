@@ -23,13 +23,13 @@ test('a line belongs to the nearest def above it that is indented less', () => {
     assert.equal(enclosingFunction('x = 1\ny = 2', 2), null, 'module level');
 });
 
-test('a prompt carries the selection, its function, execution, waiting calls and the numbered source', () => {
+test('a prompt carries the selection, its function, waiting calls and, with nothing running, the numbered source', () => {
     const message = codePromptMessage(CODE_PROMPTS[2]!, {path: 'patterns/subsets.py', source: SOURCE, first: 8, last: 8,
-        excerpt: '            backtrack(i + 1)', executing: [5], waitingCalls: [11, 8], scene: 'Backtracking', step: 1, values: {frame: 9}});
+        excerpt: '            backtrack(i + 1)', waitingCalls: [11, 8]});
     assert.ok(message.startsWith(CODE_PROMPTS[2]!.prompt));
     assert.match(message, /Selected: line 8, inside backtrack\(\) \(line 4\)/);
-    assert.match(message, /Executing now: line 5/);
     assert.match(message, /Calls waiting to return \(call-site lines, outermost first\): 11, 8/);
+    assert.doesNotMatch(message, /Executing now|Scene:|Scalar variables/, 'the chat context has the state');
     assert.match(message, / {2}8 {2}\s+backtrack\(i \+ 1\)/, 'numbered, so the tutor can cite lines');
     assert.equal(new Set(CODE_PROMPTS.map(p => p.label)).size, CODE_PROMPTS.length);
 });
@@ -37,13 +37,13 @@ test('a prompt carries the selection, its function, execution, waiting calls and
 test('a prompt with an active block answers for that block only, the rest of the file being context', () => {
     const source = `def bfs(g):\n    return 1\n\ndef dfs(g):\n    return 2`;
     const message = codePromptMessage(CODE_PROMPTS[6]!, {path: 'g.py', source, first: 5, last: 5, excerpt: '    return 2',
-        executing: [5], waitingCalls: [], scene: 'S', step: 1, values: {}, active: {from: 4, to: 5}});
+        waitingCalls: [], active: {from: 4, to: 5}});
     assert.match(message, /Answer only for the active code: lines 4–5, dfs\(\)/);
     assert.match(message, /Active code:\n {2}4 {2}def dfs\(g\):\n {2}5 {6}return 2/);
     assert.doesNotMatch(message.split('Full source')[0]!, /def bfs/, 'the other function is only in the full source');
     assert.match(message, /Full source \(context only\):/);
     const whole = codePromptMessage(CODE_PROMPTS[6]!, {path: 'g.py', source, first: 1, last: 1, excerpt: 'def bfs(g):',
-        executing: [], waitingCalls: [], scene: 'S', step: 1, values: {}, active: {from: 1, to: 5}});
+        waitingCalls: [], active: {from: 1, to: 5}});
     assert.doesNotMatch(whole, /Answer only/, 'a block that is the whole file needs no restriction');
 });
 
@@ -51,12 +51,27 @@ test('without a selection a prompt is about the active code as a whole; line pro
     const source = `def bfs(g):\n    return 1\n\ndef dfs(g):\n    return 2`;
     const gist = CODE_PROMPTS[0]!;
     const message = codePromptMessage(gist, {path: 'g.py', source, first: 0, last: 0, excerpt: '',
-        executing: [5], waitingCalls: [], scene: 'S', step: 1, values: {}, active: {from: 4, to: 5}});
+        waitingCalls: [], active: {from: 4, to: 5}});
     assert.doesNotMatch(message, /Selected/);
     assert.match(message, /Nothing is selected: the question is about the active code as a whole\./);
     assert.match(message, /Answer only for the active code: lines 4–5, dfs\(\)/);
     assert.ok(!gist.line, 'the gist needs no selection');
     assert.ok(CODE_PROMPTS.some(p => p.line) && CODE_PROMPTS.some(p => !p.line));
+});
+
+test('with code running, the Active Code the context carries is named, not repeated, and the file is left out', () => {
+    const source = `def bfs(g):\n    return 1\n\ndef dfs(g):\n    return 2`;
+    const message = codePromptMessage(CODE_PROMPTS[6]!, {path: 'g.py', source, first: 5, last: 5, excerpt: '    return 2',
+        waitingCalls: [], active: {from: 4, to: 5}, inContext: {from: 4, to: 5}});
+    assert.match(message, /Answer only for the active code: lines 4–5, dfs\(\)/);
+    assert.match(message, /the Active Code in the context/);
+    assert.doesNotMatch(message, /Active code:\n|Full source/);
+    assert.match(message, /Selected text:\n {4}return 2/, 'the selection is not in the context: it is sent');
+    // An active block other than the context's (a selection elsewhere): sent, though the file still is not.
+    const other = codePromptMessage(CODE_PROMPTS[6]!, {path: 'g.py', source, first: 2, last: 2, excerpt: '    return 1',
+        waitingCalls: [], active: {from: 1, to: 2}, inContext: {from: 4, to: 5}});
+    assert.match(other, /Active code:\n {2}1 {2}def bfs/);
+    assert.doesNotMatch(other, /Full source/);
 });
 
 test("the tooltip's explain prompt names its subject and carries the code's note when there is one", () => {

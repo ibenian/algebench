@@ -81,11 +81,17 @@ export function enclosingFunction(source: string, line: number): {name: string; 
 export interface CodeContext {
     /** The selection: lines first–last of the file and their text, or first 0 when nothing is selected. */
     path: string; source: string; first: number; last: number; excerpt: string;
-    executing: number[]; waitingCalls: number[]; scene: string; step: number; values: Record<string, unknown>;
+    waitingCalls: number[];
     /** The file's teaching structure (code-sections.ts sectionsOutline), when it has one. */
     sections?: string;
     /** The active code (the top-level block running now, else the one holding the selection): the answer is about it only. */
     active?: {from: number; to: number};
+    /**
+     * The lines the chat context already carries as its Active Code (runtime.activeCode's scope: the function running
+     * now), or null when nothing runs. The context also has the scene, step, sliders and executing lines, so the
+     * message leaves those out; with code running it leaves out the file too, and names the Active Code instead.
+     */
+    inContext?: {from: number; to: number} | null;
 }
 
 /** The message for one prompt: the request, then the code and the state it is about. */
@@ -96,11 +102,15 @@ export function codePromptMessage(prompt: CodePrompt, c: CodeContext): string {
     const active = c.active && (c.active.from > 1 || c.active.to < lines.length) ? c.active : null;
     const owner = active ? enclosingFunction(c.source, active.from) : null;
     const fn = c.first ? enclosingFunction(c.source, c.first) : null;
+    const ctx = c.inContext ?? null;
+    // The context's Active Code is this very block: named, not repeated.
+    const activeInContext = !!active && !!ctx && ctx.from === active.from && ctx.to === active.to;
     return [
         prompt.prompt,
         ...(active ? [
             `Answer only for the active code: lines ${active.from}–${active.to}${owner ? `, ${owner.name}()` : ''}. The rest of the file is context; do not analyze, count or include it in the answer.`,
-            `Active code:\n${lines.slice(active.from - 1, active.to).map((text, i) => number(text, active.from - 1 + i)).join('\n')}`,
+            activeInContext ? 'The active code is the Active Code in the context (the scene, step, sliders and executing line are there too).'
+                : `Active code:\n${lines.slice(active.from - 1, active.to).map((text, i) => number(text, active.from - 1 + i)).join('\n')}`,
         ] : []),
         '',
         `File: ${c.path} (shown, not executed)`,
@@ -109,10 +119,8 @@ export function codePromptMessage(prompt: CodePrompt, c: CodeContext): string {
             `Selected text:\n${c.excerpt}`,
         ] : ['Nothing is selected: the question is about the active code as a whole.']),
         ...(c.sections ? [`The code's sections (its teaching structure; explain in these terms):\n${c.sections}`] : []),
-        `Executing now: ${c.executing.length ? `line ${c.executing.join(', ')}` : 'no line marked'}`,
         `Calls waiting to return (call-site lines, outermost first): ${c.waitingCalls.length ? c.waitingCalls.join(', ') : 'none'}`,
-        `Scene: ${c.scene}, step ${c.step}`,
-        `Scalar variables: ${JSON.stringify(c.values)}`,
-        `${active ? 'Full source (context only)' : 'Full source'}:\n${numbered}`,
+        // Nothing runs, so the context has no code: the file comes with the question.
+        ...(ctx ? [] : [`${active ? 'Full source (context only)' : 'Full source'}:\n${numbered}`]),
     ].join('\n');
 }
