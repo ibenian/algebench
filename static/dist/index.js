@@ -27939,7 +27939,7 @@ function setupCodePanel() {
 	codeFullscreen$1(fullButton);
 	const titleTools = document.createElement("div");
 	titleTools.className = "code-file-tools";
-	titleTools.append(modes, hideCode, copyFile, ask, codePromptsMenu(), viewSettingsMenu(), fullButton);
+	titleTools.append(modes, hideCode, copyFile, ask, codePromptsMenu(), fullButton, viewSettingsMenu());
 	title.append(titleText, titleTools);
 	const split = document.createElement("div");
 	split.className = "code-tree-resize";

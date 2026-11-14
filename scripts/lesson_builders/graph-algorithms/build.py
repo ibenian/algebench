@@ -4,6 +4,7 @@ visualization.
 
 Run: ./run.sh scripts/lesson_builders/graph-algorithms/build.py
 """
+import json
 import sys
 from pathlib import Path
 
@@ -209,6 +210,15 @@ label = lambda id, text, connect=None, line=None, file=None: {
     **({'codeRef': {'file': file, 'line': line}} if line else {})}
 
 
+def retabled(elements, tables, patch=None):
+    """A step's elements for another run of the same view: every dataTable('old', …) reads 'new' instead (tables:
+    {old: new}), and patch ({element id: fields}) overrides what depends on the run's input, such as a length."""
+    text = json.dumps(elements)
+    for old, new in tables.items():
+        text = text.replace(f"dataTable('{old}'", f"dataTable('{new}'")
+    return [{**e, **(patch or {}).get(e['id'], {})} for e in json.loads(text)]
+
+
 def cover_lines(source, sections):
     """Sections that leave no line out: the first starts at line 1 (taking the imports), each runs on over the blank
     lines after it, and a code line no section holds is an error, so "sections only" never shows a stray line."""
@@ -322,8 +332,16 @@ REPR_SOURCE = """def build(n, edges):
         adj[u].append(v)
         adj[v].append(u)
         matrix[u][v] = matrix[v][u] = 1
-    return adj, matrix"""
+    return adj, matrix
+
+def compare(adj, matrix, u, v):
+    from_list = adj[u]  # u's neighbours, ready to walk: O(deg u)
+    from_matrix = [w for w in range(len(matrix)) if matrix[u][w]]  # the whole row: O(V)
+    in_matrix = matrix[u][v] == 1  # is (u, v) an edge? one cell: O(1)
+    in_list = v in adj[u]  # the same question: scan u's neighbours, O(deg u)
+    return from_list, from_matrix, in_matrix, in_list"""
 REPR_N, REPR_EDGES = 5, [(0, 1), (0, 2), (1, 2), (1, 3), (2, 4), (3, 4)]
+REPR_ASK = (1, 4)   # compare's question: the neighbours of 1, and whether 1 – 4 is an edge (it is not)
 
 
 def representations_trace(n, edges):
@@ -351,6 +369,32 @@ def representations_trace(n, edges):
     return trace
 
 
+def compare_trace(n, edges, built, u, v):
+    """compare(adj, matrix, u, v) on the finished build (built: its last frame). Per frame, besides the build's own
+    columns: scan (the node whose neighbour list is being read, -1 none), lit (the matrix cells being read), costText
+    (what the line had to look at) and answerText (what it found)."""
+    L = lambda t: line_of(REPR_SOURCE, t, 'def compare(')
+    keep = {k: x for k, x in built.items() if k not in ('line', 'message')}
+    st = {**keep, 'k': -1, 'u': u, 'v': v, 'lit': [], 'scan': -1, 'costText': 'looked at: —', 'answerText': 'answer: —'}
+    trace, emit = recorder(st)
+    adj_u = st[f'adj{u}']
+    edge = v in adj_u
+    emit(L('def compare('), f'Both forms are built. Ask each the same two questions: who are {u}\'s neighbours, and is {u} – {v} an edge?')
+    st.update(scan=u, costText=f'looked at: {len(adj_u)} list entries', answerText=f'answer: {adj_u}')
+    emit(L('from_list = adj[u]'), f'From the list: adj[{u}] is the answer, {adj_u}. Walking it costs {len(adj_u)} steps, one per neighbour: O(deg u).')
+    st.update(scan=-1, lit=[u * n + w for w in range(n)], costText=f'looked at: {n} matrix cells')
+    emit(L('from_matrix = ['), f'From the matrix: every cell of row {u} must be read to find the {len(adj_u)} ones, {n} cells however few neighbours there are: O(V). '
+         f'On a graph of 100 000 nodes that is 100 000 cells per node.')
+    st.update(lit=[u * n + v], costText='looked at: 1 matrix cell', answerText=f'answer: {edge}')
+    emit(L('in_matrix = matrix[u][v]'), f'Is {u} – {v} an edge? The matrix reads one cell, matrix[{u}][{v}] = {1 if edge else 0}: {"yes" if edge else "no"}. O(1).')
+    st.update(scan=u, lit=[], costText=f'looked at: {len(adj_u)} list entries')
+    emit(L('in_list = v in adj[u]'), f'The list must scan adj[{u}] = {adj_u} for {v}: {len(adj_u)} entries, {"found" if edge else "not found"}. O(deg u). '
+         f'A set per node (adj[u] as a set) makes this O(1) too.')
+    st.update(scan=-1, costText='looked at: —')
+    emit(L('return from_list'), 'The list wins on neighbours, which is what every traversal asks; the matrix wins on single edge checks. That is the whole trade-off.')
+    return trace
+
+
 def representations_annotations():
     """The Code panel's hover docs for the Store a graph scene."""
     S = REPR_SOURCE
@@ -364,10 +408,16 @@ def representations_annotations():
            'dsa.adjacency-list', 'dsa.edge-list'),
         kg(doc('matrix', 'The **adjacency matrix**: `matrix[u][v]` is `1` when the edge exists, so checking one edge is $O(1)$.'),
            'dsa.adjacency-matrix', 'dsa.adjacency-list'),
+        doc('u', 'The node whose neighbours are asked for, and one end of the edge being checked.', 'def compare(', 'return from_list', S),
+        doc('v', 'The other end of the edge being checked.', 'def compare(', 'return from_list', S),
         doc('u', 'One end of the current edge.'),
         doc('v', 'The other end of the current edge.'),
+        doc('compare', 'Asks both forms the same two questions, to compare what each costs: the neighbours of `u`, and whether `(u, v)` is an edge.'),
+        doc('w', 'Each node in turn, as a possible neighbour of `u`: the matrix has to try them all.'),
         doc_expr(S, 'adj = [[]', '[[] for _ in range(n)]', 'One new empty list per node. `[[]] * n` would make every '
-                 'entry the same list, so one append would show up for all nodes.'),
+                 'entry the same list, so one append would show up for all nodes. This form needs nodes numbered `0` to `n - 1`. '
+                 'For any other labels (words, city names, objects) use `adj = defaultdict(list)` and append the same way. '
+                 'For a weighted graph store pairs: `adj[u].append((v, w))`.'),
         doc_expr(S, 'matrix = [[0]', '[[0] * n for _ in range(n)]', 'A separate row per node, $V^2$ cells before any '
                  'edge is added. `[[0] * n] * n` would repeat one row, so setting a cell would change its whole column.'),
         kg(doc_block(S, 'adj[u].append(v)', 'adj[v].append(u)', 'The graph is **undirected**, so each edge goes into both '
@@ -412,7 +462,7 @@ def representations_scene(header):
         {'id': 'matrix', 'type': 'tensor', 'label': 'matrix', 'shape': [n, n], 'origin': [6.6, 0.4, 0], 'cellSize': 0.9,
          'shader': {'ignorePlaneOpacity': True},
          # 0 no edge, 1 an edge, 2 an edge just set (lit).
-         'valueExpr': f"arrayAt({tr('m')}, row * {n} + col) == 0 ? 0 : (keyIndex({tr('lit')}, row * {n} + col) >= 0 ? 2 : 1)",
+         'valueExpr': f"keyIndex({tr('lit')}, row * {n} + col) >= 0 ? 2 : (arrayAt({tr('m')}, row * {n} + col) == 0 ? 0 : 1)",
          'visibleExpr': f"{tr('hasMatrix')} == 1",
          'textExpr': f"arrayAt({tr('m')}, row * {n} + col)",
          'colorMap': {'stops': [{'t': 0, 'color': '#2a3644'}, {'t': 0.5, 'color': FW_STOP}, {'t': 1, 'color': GOLD}]}, 'colorDomain': [0, 2],
@@ -420,6 +470,14 @@ def representations_scene(header):
         label('u', f"{tr('u')} < 0 ? 'u: —' : concat('u = ', {tr('u')})", ['graph', tr('u')], L('for u, v in edges'), 'representations'),
         label('v', f"{tr('v')} < 0 ? 'v: —' : concat('v = ', {tr('v')})", ['graph', tr('v')], L('for u, v in edges'), 'representations'),
     ]
+    # The second step asks both forms questions: the same view, with the list or the matrix cells being read lit.
+    a = lambda col: f"dataTable('repr_ask', frame, '{col}')"
+    LA = lambda t: line_of(REPR_SOURCE, t, 'def compare(')
+    ask_trace = compare_trace(n, edges, trace[-1], *REPR_ASK)
+    ask_elements = retabled(elements, {'trace': 'repr_ask'},
+                            {f'adj-{i}': {'highlightExpr': f"{a('scan')} == {i}"} for i in range(n)}) + [
+        label('cost', a('costText'), None, LA('from_list = adj[u]'), 'representations'),
+        label('answer', a('answerText'), None, LA('from_list = adj[u]'), 'representations')]
     return run_scene('representations', 'Store a graph (adjacency list, matrix, edge list)', header, f"""**Signal:** any graph problem: the first decision is how to hold the edges.
 
 Problems usually hand you an **edge list**: pairs `(u, v)`, one per connection. It is easy to store but slow to ask "who are `u`'s neighbours?", so step one is almost always to build one of these:
@@ -428,6 +486,14 @@ Problems usually hand you an **edge list**: pairs `(u, v)`, one per connection. 
 - **Adjacency matrix** (`matrix[u][v]` = 1 for an edge): "is there an edge?" in O(1), but O(V²) space and O(V) to list neighbours, however few there are. Fine for small, dense graphs.
 
 The run builds both from the edge list, one edge at a time. The graph is **undirected**, so each edge goes into two lists (`adj[u]` and `adj[v]`) and two matrix cells, which is why the matrix is symmetric. For a directed graph, drop the second line: store `u → v` only.
+
+**The second step asks both the same two questions** (`compare`): who are 1's neighbours, and is 1 – 4 an edge? The list answers the first by walking 3 entries, the matrix by reading all 5 cells of a row; the matrix answers the second from one cell, the list by scanning. Traversals ask the first question at every node, which is why the list is the default.
+
+**Variants you will need:**
+
+- **Nodes that are not 0 … n − 1** (words, city names, objects): `adj = defaultdict(list)`, appended to the same way.
+- **Weighted edges:** store pairs, `adj[u].append((v, w))`. The shortest-path scenes use this form.
+- **Fast edge checks on a sparse graph:** a set per node, `adj[u].add(v)`, gives O(1) checks without the V² matrix.
 
 | | Edge list | Adjacency list | Adjacency matrix |
 | --- | --- | --- | --- |
@@ -441,13 +507,17 @@ Use the execution player to step through, or open **Code** to follow the active 
 **Practice:** Find if Path Exists in Graph, Clone Graph, Find the Town Judge.""",
         'Explain why problems give an edge list but algorithms want an adjacency list, and when a matrix wins. Ask the learner to predict which lists and cells change before each edge is added.',
         'build_graph.py', REPR_SOURCE, trace, elements, annotations=representations_annotations(),
-        data={'nodes': [{'x': round(x, 3), 'y': round(y, 3)} for x, y in pos]})
+        data={'nodes': [{'x': round(x, 3), 'y': round(y, 3)} for x, y in pos]},
+        first={'title': 'Build both from the edge list', 'description': 'One edge at a time, into the list and the matrix.'},
+        more=[{'id': 'ask', 'title': 'Ask both the same questions', 'description': 'Neighbours of a node, and "is this an edge?": what each form has to look at.',
+               'table': 'repr_ask', 'trace': ask_trace, 'elements': ask_elements}])
 
 
 # ── 2. DFS: go deep first, recursively, on an undirected graph with a cycle ──
 DFS_SOURCE = """def dfs_order(n, adj):
     visited = [False] * n
     order = []
+    components = 0
 
     def dfs(u):
         visited[u] = True
@@ -456,10 +526,14 @@ DFS_SOURCE = """def dfs_order(n, adj):
             if not visited[v]:
                 dfs(v)
 
-    dfs(0)
-    return order"""
-DFS_N, DFS_EDGES = 6, [(0, 1), (0, 2), (1, 3), (2, 3), (3, 4), (2, 5)]
-DFS_POS = [(-5.6, 2.2), (-3.6, 3.4), (-3.6, 1.0), (-1.6, 2.2), (0.4, 3.4), (-1.6, -0.2)]
+    for s in range(n):
+        if not visited[s]:
+            components += 1  # nothing reached s: a new piece
+            dfs(s)
+    return order, components"""
+# Two pieces: 0 … 5 with a cycle (0 – 1 – 3 – 2), and 6 – 7, which no search from 0 reaches. BFS uses the same graph.
+DFS_N, DFS_EDGES = 8, [(0, 1), (0, 2), (1, 3), (2, 3), (3, 4), (2, 5), (6, 7)]
+DFS_POS = [(-5.6, 2.2), (-3.6, 3.4), (-3.6, 1.0), (-1.6, 2.2), (0.4, 3.4), (-1.6, -0.2), (0.8, 1.3), (0.8, -0.3)]
 
 
 def adjacency(n, edges):
@@ -478,7 +552,8 @@ def dfs_trace(n, edges):
     adj = adjacency(n, edges)
     L = lambda t: line_of(DFS_SOURCE, t)
     st = {'u': -1, 'v': -1, 'vi': -1, 'check': -1, 'visited': [0] * n, 'order': [], 'stack': [], 'calls': [],
-          'parent': [-1] * n, **{f'kids{i}': [] for i in range(n)}, 'done': [0] * n, 'adjU': [], 'vTip': ''}
+          'parent': [-1] * n, **{f'kids{i}': [] for i in range(n)}, 'done': [0] * n, 'adjU': [], 'vTip': '',
+          's': -1, 'components': 0}   # s: the node the loop at the bottom is at (-1 before it)
     trace, emit = recorder(st)
     # vTip: every value v takes in the current call's loop, the current one in gold bold (LaTeX, for the v row's
     # tooltip in the Code panel).
@@ -492,6 +567,7 @@ def dfs_trace(n, edges):
         st['vTip'] = tip(); emit0(line, message)
     emit(L('visited = [False]'), f'No node visited yet. adj lists each node\'s neighbours: {adj}.')
     emit(L('order = []'), 'order will record nodes in the order DFS first reaches them.')
+    emit(L('components = 0'), 'components will count the separate pieces of the graph.')
 
     def dfs(u, site):
         st['stack'] = st['stack'] + [u]; st['calls'] = st['calls'] + [site]
@@ -505,24 +581,39 @@ def dfs_trace(n, edges):
             emit(L('for v in adj[u]'), f'Neighbour {vi + 1} of {len(adj[u])} of {u}: {v}.')
             new = not st['visited'][v]
             st['check'] = 1 if new else 0
+            depth = len(st['stack']) - 1   # edges walked from the search's start to u
             emit(L('if not visited[v]'), f'{v} is new: go deeper before trying {u}\'s other neighbours.' if new
-                 else f'{v} is already visited' + (' (it is where we came from)' if st['parent'][u] == v else ': an edge back into explored territory, a cycle') + '. Skip it.')
+                 else f'{v} is already visited' + (' (it is where we came from)' if st['parent'][u] == v else ': an edge back into explored territory, a cycle') + '. Skip it.'
+                 + (f' Note: DFS reached {u} in {depth} steps ({" → ".join(map(str, st["stack"]))}), yet this edge puts it 1 step from {v}. DFS finds a path, not the shortest one.'
+                    if st['parent'][u] != v and v == st['stack'][0] and depth > 1 else ''))
             if new:
                 st['parent'] = [u if i == v else x for i, x in enumerate(st['parent'])]
                 st[f'kids{u}'] = st[f'kids{u}'] + [v]
                 emit(L('dfs(v)'), f'Call dfs({v}): {u} waits until everything reachable from {v} is done.')
                 dfs(v, L('dfs(v)'))
+                emit(L('dfs(v)'), f'dfs({v}) has run out of neighbours and returns to dfs({u}), which '
+                     + ('goes on to its next neighbour.' if vi < len(adj[u]) - 1 else 'has no neighbours left either.'))
                 st.update(u=u, v=v, vi=vi, check=1, adjU=adj[u])
         st['done'] = [1 if i == u else x for i, x in enumerate(st['done'])]
         st['stack'] = st['stack'][:-1]; st['calls'] = st['calls'][:-1]
         back = st['stack'][-1] if st['stack'] else -1
         st.update(u=back, v=-1, vi=-1, check=-1, adjU=adj[back] if back >= 0 else [])
-        if back >= 0:
-            emit(L('dfs(v)'), f'dfs({u}) has run out of neighbours and returns: back in dfs({back}), at the next neighbour.')
 
-    emit(L('dfs(0)'), 'Start the search at node 0.')
-    dfs(0, L('dfs(0)'))
-    emit(L('return order'), f'Done: order = {st["order"]}. Every node and every edge was looked at once: O(V + E).')
+    for s0 in range(n):
+        st.update(s=s0, u=-1, v=-1, vi=-1, check=-1, adjU=[])
+        if st['visited'][s0]:
+            emit(L('if not visited[s]'), f'{s0} is visited already: an earlier search reached it, so it belongs to a piece already counted.')
+            continue
+        emit(L('if not visited[s]'), 'Start at node 0: nothing is visited yet.' if s0 == 0 else
+             f'{s0} is still unvisited: no search so far could reach it. It is in another piece of the graph.')
+        st['components'] += 1
+        emit(L('components += 1'), f'A new piece: components = {st["components"]}.')
+        emit(L('dfs(s)'), f'Call dfs({s0}): it will visit everything reachable from {s0}.')
+        dfs(s0, L('dfs(s)'))
+        st.update(s=s0)
+        emit(L('dfs(s)'), f'dfs({s0}) returns: everything reachable from {s0} is visited.')
+    st.update(s=-1)
+    emit(L('return order'), f'Done: order = {st["order"]}, in {st["components"]} pieces. Each node was visited once, and each edge looked at twice, once from each end: O(V + E).')
     return trace, adj
 
 
@@ -530,7 +621,11 @@ def dfs_annotations():
     """The Code panel's hover docs for the depth-first search scene."""
     S = DFS_SOURCE
     return [
-        doc('dfs_order', 'Returns the nodes in the order DFS reaches them from node `0`. $O(V + E)$ time, $O(V)$ space.'),
+        doc('dfs_order', 'Returns the nodes in the order DFS reaches them, and how many separate pieces (connected components) '
+            'the graph has. $O(V + E)$ time, $O(V)$ space.'),
+        kg(doc('components', 'How many separate pieces the graph has: one more each time the loop finds a node no earlier search reached.'),
+           'dsa.connected-components', 'dsa.dfs'),
+        doc('s', 'Each node in turn, as a possible start for a new search.'),
         doc('n', 'How many nodes the graph has, numbered `0` to `n - 1`.'),
         doc('adj', 'The adjacency list: `adj[u]` holds the neighbours of `u`.'),
         kg(doc('visited', '`visited[u]` is `True` once DFS has reached `u`. Without it, a cycle would keep the walk going forever.'),
@@ -552,8 +647,9 @@ def dfs_annotations():
            'dsa.recursion', 'dsa.dfs'),
         doc_block(S, 'for v in adj[u]', '                dfs(v)', 'Each list is read once across the whole run, so '
                   'this loop runs $2E$ times in total on an undirected graph. With $V$ calls, that gives $O(V + E)$.'),
-        kg(doc_expr(S, '    dfs(0)', 'dfs(0)', 'One start reaches only the component of node `0`. To cover the whole graph, '
-                 'call `dfs` from every node still unvisited: each such call is a new component.'),
+        kg(doc_expr(S, 'if not visited[s]', 'not visited[s]', 'One start reaches only its own piece of the graph. Calling just '
+                 '`dfs(0)` is the standard bug: nodes in other pieces are never visited. So try every node, and start a search '
+                 'only from one still unvisited: each such start is a new component.'),
            'dsa.connected-components', 'dsa.dfs'),
     ]
 
@@ -598,6 +694,8 @@ def dfs_scene(header):
          'fontSize': 16, 'indexFontSize': 10, 'axisLabels': 'plane', 'color': '#b69bea',
          'lengthExpr': f"arrayCount({tr('order')})", 'valueExpr': f"arrayAt({tr('order')}, idx)",
          'highlightExpr': f"idx == arrayCount({tr('order')}) - 1 and {tr('line')} == {L('order.append(u)')}"},
+        label('s', f"{tr('s')} < 0 ? 's: —' : concat('s = ', {tr('s')})", ['graph', tr('s')], L('for s in range(n)'), 'dfs'),
+        label('components', f"concat('components = ', {tr('components')})", None, L('components = 0'), 'dfs'),
         label('u', f"{tr('u')} < 0 ? 'u: —' : concat('u = ', {tr('u')})", ['graph', tr('u')], L('def dfs(u)'), 'dfs'),
         {**label('v', f"{tr('v')} < 0 ? 'v: —' : concat('v = ', {tr('v')})", ['graph', tr('v')], L('for v in adj[u]'), 'dfs'),
          'tooltipExpr': tr('vTip')},
@@ -609,14 +707,16 @@ def dfs_scene(header):
 
 DFS follows one path as far as it goes, then **backs up** to the last node with an untried neighbour and goes deep again. Recursion does the backing up for free: each `dfs(v)` call waits on the stack until everything reachable from `v` is done.
 
-**Mark a node visited the moment you reach it.** A graph, unlike a tree, has cycles and several paths into one node; without `visited`, DFS would walk round a cycle forever. Here node 2 sees 0 again through the edge 0–2: already visited, so it is skipped, and that edge closes a cycle.
+**Mark a node visited the moment you reach it.** A graph, unlike a tree, has cycles and several paths into one node; without `visited`, DFS would walk round a cycle forever. Here node 2 sees 0 again through the edge 0–2: already visited, so it is skipped, and that edge closes a cycle. It also shows what DFS does **not** give: 2 was reached in three steps (0 → 1 → 3 → 2) although it is one step from 0. DFS finds *a* path, not the shortest; that is BFS, next.
+
+**One search covers one piece.** The graph here is in two pieces: 6 – 7 cannot be reached from 0. Calling only `dfs(0)` would never visit them, the standard bug. So the loop at the bottom tries every node and starts a new search from each one still unvisited; the number of searches it starts is the number of **connected components**.
 
 The arrows show the **DFS tree**: each node points to the nodes it discovered. Gold is the call running now, pink calls wait on the stack (the current path from 0), teal calls have returned. Open **Code** to see each waiting `dfs(v)` call's arrow into the function, the call stack drawn in the code.
 
 **Cost:** each node is visited once and each adjacency list read once: O(V + E) time, O(V) space for `visited` and the recursion. On a very deep graph the recursion can overflow; an explicit stack does the same walk iteratively.
 
 **Practice:** Number of Connected Components, Clone Graph, All Paths From Source to Target, Keys and Rooms.""",
-        'Explain going deep, backing up, and why visited must be marked on arrival. Ask the learner to predict which node DFS visits next, and what happens when a neighbour is already visited.',
+        'Explain going deep, backing up, why visited must be marked on arrival, and why the loop over every node is needed to cover a graph in pieces. Ask the learner to predict which node DFS visits next, what happens when a neighbour is already visited, and how many searches the loop starts.',
         'dfs.py', DFS_SOURCE, trace, elements, annotations=dfs_annotations(),
         data={'nodes': [{'x': x, 'y': y, 'adj': a} for (x, y), a in zip(DFS_POS, adj)]}, call_entry=line_of(DFS_SOURCE, 'def dfs(u)'))
 
@@ -674,7 +774,9 @@ def bfs_trace(n, edges, start=0):
             new = st['dist'][v] == -1
             st['check'] = 1 if new else 0
             emit(L('if dist[v] == -1'), f'{v} has not been reached: it is one step further than {u}.' if new
-                 else f'{v} was already reached (dist {st["dist"][v]}): a shorter or equal path got there first. Skip it.')
+                 else (f'{v} was already reached (dist {st["dist"][v]}) and is still waiting in the queue. Its mark was set when it joined, '
+                       f'so it is skipped; marked only on leaving, it would be queued a second time here.' if st['state'][v] == 1
+                       else f'{v} was already reached (dist {st["dist"][v]}): a shorter or equal path got there first. Skip it.'))
             if new:
                 st['dist'] = [st['dist'][u] + 1 if i == v else d for i, d in enumerate(st['dist'])]
                 st[f'kids{u}'] = st[f'kids{u}'] + [v]
@@ -684,7 +786,9 @@ def bfs_trace(n, edges, start=0):
         st['state'] = [2 if i == u else x for i, x in enumerate(st['state'])]
     st.update(u=-1, v=-1, vi=-1, check=-1, adjU=[])
     emit(L('while queue'), 'The queue is empty: every node reachable from the start has been processed.')
-    emit(L('return dist'), f'dist = {st["dist"]}: the fewest edges from {start} to each node. O(V + E).')
+    lost = [i for i, d in enumerate(st['dist']) if d == -1]
+    emit(L('return dist'), f'dist = {st["dist"]}: the fewest edges from {start} to each node. O(V + E).'
+         + (f' {" and ".join(map(str, lost))} still hold -1: no path from {start} leads there, they are in another piece.' if lost else ''))
     return trace, adj
 
 
@@ -711,12 +815,13 @@ def bfs_annotations():
                  'several, all at distance `0`, for "distance to the nearest gate".'),
            'dsa.multi-source-bfs', 'dsa.bfs'),
         doc_expr(S, 'u = queue.popleft()', 'queue.popleft()', 'Takes the oldest entry in $O(1)$. Nodes leave in the order '
-                 'they joined, so nearer nodes are always processed first.'),
+                 'they joined, so nearer nodes are always processed first. For one target, `if u == target: return dist[u]` '
+                 'goes right after this: no need to finish the rest.'),
         kg(doc_expr(S, 'if dist[v] == -1', 'dist[v] == -1', 'True only the first time `v` is reached, and because of the '
                  'order above, that first time is along a shortest path.'),
            'dsa.bfs', 'dsa.shortest-path'),
         doc_expr(S, 'dist[v] = dist[u] + 1', 'dist[u] + 1', 'One step further than `u`. This value is final: no later '
-                 'path to `v` can be shorter.'),
+                 'path to `v` can be shorter. To rebuild the path itself, also record `parent[v] = u` here and follow it back from the target.'),
         doc_expr(S, 'queue.append(v)', 'queue.append(v)', '`dist[v]` was set just before this, so `v` is marked as it '
                  'joins. Marking it on leaving would let other nodes queue it again.'),
         doc_block(S, 'while queue', 'queue.append(v)', 'Each node joins the queue at most once and each adjacency list '
@@ -775,9 +880,14 @@ BFS explores in rings: first every node one step from the start, then every node
 
 **Mark a node when it joins the queue, not when it leaves.** Here `dist` is the mark: `-1` means unreached. Setting `dist[v]` at the moment `v` is queued stops another node from queueing it again, and the first time BFS reaches a node is along a **shortest** path, so its distance is final then.
 
-This is the DFS scene's graph, from the same start. DFS went 0, 1, 3, 2, 5, 4, deep before wide; BFS goes 0, 1, 2, 3, 5, 4, near before far. Gold is the node being processed, pink nodes wait in the queue, teal nodes are done; the arrows are the **BFS tree**, and following them from 0 gives a shortest path to every node.
+This is the DFS scene's graph, from the same start. DFS went 0, 1, 3, 2, 5, 4, deep before wide; BFS goes 0, 1, 2, 3, 5, 4, near before far. DFS reached node 2 after three steps; BFS gives `dist[2] = 1`. Watch node 2 look at node 3 while 3 is **still in the queue**: that is the moment the marking rule matters. Nodes 6 and 7 are in another piece, so they keep `-1`: unreachable. Gold is the node being processed, pink nodes wait in the queue, teal nodes are done; the arrows are the **BFS tree**, and following them from 0 gives a shortest path to every node.
 
-**Multi-source BFS** starts with several nodes in the queue at distance 0, for "distance to the nearest gate" or "rotting oranges".
+**Variants interviews ask for:**
+
+- **One target:** return `dist[u]` as soon as the target is taken from the queue (Word Ladder, Shortest Path in Binary Matrix).
+- **The path itself:** record `parent[v] = u` when v is queued, then follow parents back from the target.
+- **Level by level:** `for _ in range(len(queue))` processes exactly one level per pass, for "minimum number of moves" counted in rounds (the Count degrees scene peels leaves this way).
+- **Multi-source BFS** starts with several nodes in the queue at distance 0, for "distance to the nearest gate" or "rotting oranges".
 
 **Cost:** O(V + E) time, O(V) space for the queue and `dist`.
 
@@ -802,6 +912,8 @@ def find_judge(n, trust):
     return -1
 
 def tree_centers(n, edges):
+    if n == 1:
+        return [0]  # a single node has no leaf to peel
     adj = [[] for _ in range(n)]
     degree = [0] * n
     for u, v in edges:
@@ -823,6 +935,10 @@ def tree_centers(n, edges):
 JUDGE_N, JUDGE_TRUST = 4, [(0, 2), (1, 2), (3, 2), (0, 1)]
 JUDGE_POS = [(-5.6, 3.4), (-5.6, 0.6), (-3.2, 2.0), (-0.8, 3.4)]
 TREE_N, TREE_EDGES = 7, [(0, 3), (1, 3), (2, 3), (3, 4), (4, 5), (5, 6)]
+# The same tree without node 6: its longest path has an odd number of edges, so two centres are left.
+TREE2_N, TREE2_EDGES = 6, TREE_EDGES[:-1]
+# Everyone trusts 2, but 2 trusts 3: in-degree alone would name 2 the judge.
+JUDGE2_TRUST = [(0, 2), (1, 2), (3, 2), (2, 3)]
 TREE_POS = [(-5.0, 2.7), (-5.4, 1.2), (-5.0, -0.3), (-3.5, 1.2), (-2.0, 1.2), (-0.5, 1.2), (1.0, 1.2)]
 
 
@@ -849,7 +965,10 @@ def judge_trace(n, trust):
         emit(L('for p in range(n)'), f'Check {p}: the judge is trusted by everyone else ({n - 1}) and trusts no one.')
         ok = st['indeg'][p] == n - 1 and st['outdeg'][p] == 0
         st['ok'] = 1 if ok else 0
-        emit(L('if indeg[p] == n - 1'), f'indeg[{p}] = {st["indeg"][p]}, outdeg[{p}] = {st["outdeg"][p]}: ' + ('both fit.' if ok else 'not the judge.'))
+        trusted = st['indeg'][p] == n - 1
+        emit(L('if indeg[p] == n - 1'), f'indeg[{p}] = {st["indeg"][p]}, outdeg[{p}] = {st["outdeg"][p]}: ' + ('both fit.' if ok else
+             (f'everyone else trusts {p}, but {p} trusts someone too. Not the judge: the in-degree alone would have got this wrong.' if trusted
+              else f'not everyone trusts {p}. Not the judge.')))
         if ok:
             st['result'] = str(p)
             emit(L('return p'), f'{p} is the judge, found from the counts alone: one pass over the edges and one over the people, O(V + E).')
@@ -872,22 +991,18 @@ def centers_trace(n, edges):
           'adjU': [], 'adjV': [], 'counted': []}
     trace, emit = recorder(st)
     built = [[] for _ in range(n)]   # adj as the counting loop fills it; adjU / adjV show adj[u] / adj[v]
-    bump = lambda node, by: [d + by if j == node else d for j, d in enumerate(st['degree'])]
+    bump = lambda node, by, base=None: [d + by if j == node else d for j, d in enumerate(base or st['degree'])]
+    emit(L('if n == 1'), f'{n} nodes. A single node would be its own centre, with no leaf to peel: that case returns at once.')
     emit(L('adj = [[] for _ in range(n)]'), f'{n} empty neighbour lists.')
     emit(L('degree = [0] * n'), 'Every degree starts at 0.')
+    # Building the lists is the first scene's subject: here each edge is one frame, its four lines done.
     for k, (u, v) in enumerate(edges):
-        st.update(k=k, u=u, v=v)
-        st.update(adjU=list(built[u]), adjV=list(built[v]))
-        emit(L('for u, v in edges'), f'Edge {u}–{v}.')
-        built[u].append(v); st['adjU'] = list(built[u])
-        emit(L('adj[u].append(v)'), f'{v} is a neighbour of {u}: adj[{u}] = {built[u]}.')
-        built[v].append(u); st['adjV'] = list(built[v])
-        emit(L('adj[v].append(u)'), f'{u} is a neighbour of {v}: adj[{v}] = {built[v]}.')
-        st['degree'] = bump(u, 1)
-        emit(L('degree[u] += 1'), f'degree[{u}] = {st["degree"][u]}.')
-        st['degree'] = bump(v, 1)
+        built[u].append(v); built[v].append(u)
+        st['degree'] = bump(v, 1, bump(u, 1))
         st['counted'] = st['counted'] + [[u, v]]
-        emit(L('degree[v] += 1'), f'degree[{v}] = {st["degree"][v]}.')
+        st.update(k=k, u=u, v=v, adjU=list(built[u]), adjV=list(built[v]))
+        emit(L('degree[v] += 1'), f'Edge {u}–{v}: each joins the other\'s neighbour list, and both degrees go up: '
+             f'degree[{u}] = {st["degree"][u]}, degree[{v}] = {st["degree"][v]}.')
     st.update(k=-1, u=-1, v=-1, adjU=[], adjV=[])
     for i in range(n):
         leaf_now = st['degree'][i] == 1
@@ -913,6 +1028,12 @@ def centers_trace(n, edges):
             # Every neighbour, as the code does: one already peeled drops to 0 and never becomes a leaf again.
             for ni, nb in enumerate(adj[leaf]):
                 st.update(nb=nb, ni=ni, cnb=-1)
+                if st['removed'][nb]:
+                    # A neighbour peeled earlier changes nothing: its three lines are one frame.
+                    st['degree'] = bump(nb, -1)
+                    st['cnb'] = 0
+                    emit(L('degree[nb] -= 1'), f'Neighbour {nb} was peeled already: its count drops to {st["degree"][nb]}, never back to 1, so it stays out.')
+                    continue
                 emit(L('for nb in adj[leaf]'), f'Neighbour {ni + 1} of {len(adj[leaf])} of {leaf}: {nb}.')
                 st['degree'] = bump(nb, -1)
                 emit(L('degree[nb] -= 1'), f'{nb} loses an edge: degree[{nb}] = {st["degree"][nb]}.' if not st['removed'][nb]
@@ -924,7 +1045,9 @@ def centers_trace(n, edges):
                     emit(L('leaves.append(nb)'), f'{nb} waits for the next round. leaves = {st["leaves"]}.')
         st.update(leaf=-1, nb=-1, ni=-1, cnb=-1, adjLeaf=[])
     st['result'] = str(st['leaves'])
-    emit(L('return list(leaves)'), f'{st["leaves"]} is the centre: rooting the tree there gives the smallest height. Each node and edge is handled once: O(V).')
+    emit(L('return list(leaves)'), (f'{st["leaves"]} is the centre: rooting the tree there gives the smallest height.' if len(st['leaves']) == 1 else
+         f'{st["leaves"]}: two centres. The longest path has an odd number of edges, so its middle is an edge, and either end of it gives the smallest height.')
+         + ' Each node and edge is handled once: O(V).')
     return trace, adj
 
 
@@ -937,7 +1060,8 @@ def degrees_annotations():
         doc('deque', 'A double-ended queue: adding and removing at either end are $O(1)$.'),
         # The town judge
         doc('find_judge', 'Returns the one person everyone trusts and who trusts nobody, or `-1`. $O(V + E)$ time, $O(V)$ space.'),
-        doc('n', 'How many people there are, numbered `0` to `n - 1`.', *judge, S),
+        doc('n', 'How many people there are, numbered `0` to `n - 1`. LeetCode numbers them `1` to `n`: size the arrays '
+                 '`n + 1` and scan `1` to `n`, or an index is out of range.', *judge, S),
         doc('trust', 'The directed edges: a pair `(a, b)` means `a` trusts `b`. Pairs are assumed distinct, or the counts would be too high.'),
         kg(doc('indeg', '`indeg[p]` is the **in-degree** of `p`: how many people trust them.'),
            'dsa.in-degree', 'dsa.degree'),
@@ -948,8 +1072,9 @@ def degrees_annotations():
         doc_block(S, 'outdeg[a] += 1', 'indeg[b] += 1', 'Each edge adds one to both counts, so the two arrays each sum '
                   'to $E$. The edge itself is never stored: the counts are all this problem needs.'),
         kg(doc_expr(S, 'if indeg[p] == n - 1', 'indeg[p] == n - 1 and outdeg[p] == 0', 'Trusted by all $n - 1$ others, '
-                 'trusting nobody. At most one person can pass: a second judge would have to be trusted by the first, '
-                 'who trusts nobody.'),
+                 'trusting nobody. Both halves are needed: someone everyone trusts who trusts back is not a judge. At most one '
+                 'person can pass: a second judge would have to be trusted by the first, who trusts nobody. One array is '
+                 'enough: `score[b] += 1; score[a] -= 1`, and the judge is whoever scores $n - 1$.'),
            'dsa.town-judge', 'dsa.in-degree'),
         # The tree centres
         kg(doc('tree_centers', 'Returns the centre of a tree, the one or two nodes with the shortest distance to their '
@@ -978,13 +1103,18 @@ def degrees_annotations():
         kg(doc_expr(S, 'if degree[nb] == 1', 'degree[nb] == 1', 'Exactly one neighbour left: `nb` has just become a leaf. '
                  'Its count passes 1 only once, so it joins the queue only once.'),
            'dsa.degree-peeling'),
-        doc_expr(S, 'return list(leaves)', 'list(leaves)', 'The one or two nodes left. A one-node tree has no node of '
-                 'degree 1, so this returns `[]`: handle `n == 1` first if the problem allows it.'),
+        doc_expr(S, 'return list(leaves)', 'list(leaves)', 'The one or two nodes left: one when the longest path has an '
+                 'even number of edges, two when it is odd.'),
+        doc_block(S, 'if n == 1', 'return [0]', 'A one-node tree has no node of degree 1, so the queue would start empty '
+                  'and the function would return `[]`. Its only node is its centre. This is the test Minimum Height Trees '
+                  'is best known for failing.'),
     ]
 
 
 def degrees_scene(header):
     jt, (ct, tadj) = judge_trace(JUDGE_N, JUDGE_TRUST), centers_trace(TREE_N, TREE_EDGES)
+    jt2, (ct2, tadj2) = judge_trace(JUDGE_N, JUDGE2_TRUST), centers_trace(TREE2_N, TREE2_EDGES)
+    outs2 = [[b for a, b in JUDGE2_TRUST if a == i] for i in range(JUDGE_N)]
     LJ = lambda t: line_of(DEGREES_SOURCE, t, 'def find_judge')
     LC = lambda t: line_of(DEGREES_SOURCE, t, 'def tree_centers')
     n = JUDGE_N
@@ -1090,13 +1220,17 @@ A node's **degree** is how many edges touch it. In a directed graph it splits in
 
 In Find the Town Judge, an edge `a → b` means "a trusts b". The judge is trusted by everyone else and trusts no one: in-degree n − 1, out-degree 0. Count, then scan; no search needed.
 
-## 2. Peel by degree (next step)
+## 2. Both halves matter (second step)
 
-Repeatedly remove the nodes whose degree has hit a threshold, updating their neighbours as you go. Peeling a tree's **leaves** (degree 1) round by round, with a queue, closes in from every side at once; the one or two nodes left last are the tree's **centre**, the roots that make it shortest (Minimum Height Trees). Removed nodes dim; pink nodes are queued for the next round.
+Change one pair: everyone still trusts 2, but now 2 trusts 3. The in-degree alone would name 2 the judge; the out-degree rules it out, and the answer is −1. (LeetCode numbers people from 1: size the arrays n + 1.)
+
+## 3. Peel by degree (third and fourth steps)
+
+Repeatedly remove the nodes whose degree has hit a threshold, updating their neighbours as you go. Peeling a tree's **leaves** (degree 1) round by round, with a queue, closes in from every side at once; the one or two nodes left last are the tree's **centre**, the roots that make it shortest (Minimum Height Trees). The third step's tree has one centre; the fourth drops a node, so the longest path has an odd number of edges and **two** are left. A one-node tree has no leaf at all, so the code returns it at once. Removed nodes dim; pink nodes are queued for the next round.
 
 ## Where degree counting is used
 
-- **The counts are the answer:** the town judge (in n − 1, out 0); the centre of a star graph (degree n − 1); the smallest set of starting points that reach everything (exactly the nodes with in-degree 0); maximal network rank (two degrees added, minus 1 if the two are joined).
+- **The counts are the answer:** the town judge (in n − 1, out 0); the centre of a star graph (degree n − 1); the smallest set of starting points that reach everything (in a DAG, exactly the nodes with in-degree 0); maximal network rank (two degrees added, minus 1 if the two are joined).
 - **The counts prove a shape:** degrees always add up to 2E (each edge has two ends); a connected graph is a tree exactly when it has V − 1 edges; a path has two nodes of degree 1 and the rest degree 2; an **Euler path** needs balanced degrees (in = out everywhere, except one start and one end), which tells you up front whether an itinerary can use every ticket.
 - **Peeling:** Kahn's **topological sort** peels nodes with in-degree 0 (leftovers mean a cycle); **eventual safe states** peels out-degree 0 on the reversed graph; **parallel courses** counts the peeling rounds (one per semester); and the tree centre above.
 
@@ -1104,10 +1238,21 @@ Repeatedly remove the nodes whose degree has hit a threshold, updating their nei
         'Explain in-degree and out-degree, and peeling by degree. Ask the learner to predict the counts after each edge, who the judge is, and which nodes become leaves after each peeling round.',
         'degrees.py', DEGREES_SOURCE, jt, judge_elements, annotations=degrees_annotations(),
         data={'people': [{'x': x, 'y': y, 'out': o} for (x, y), o in zip(JUDGE_POS, outs)],
-              'treeNodes': [{'x': x, 'y': y, 'adj': a} for (x, y), a in zip(TREE_POS, tadj)]},
+              'people2': [{'x': x, 'y': y, 'out': o} for (x, y), o in zip(JUDGE_POS, outs2)],
+              'treeNodes': [{'x': x, 'y': y, 'adj': a} for (x, y), a in zip(TREE_POS, tadj)],
+              'treeNodes2': [{'x': x, 'y': y, 'adj': a} for (x, y), a in zip(TREE_POS, tadj2)]},
         first={'title': 'Read the counts (town judge)', 'description': 'Count in- and out-degrees, then find who everyone trusts.'},
-        more=[{'id': 'peel', 'title': 'Peel by degree (tree centre)', 'description': "Peel a tree's leaves round by round to find its centre.",
-               'table': 'deg_peel', 'trace': ct, 'elements': center_elements}])
+        more=[{'id': 'no-judge', 'title': 'Both halves matter (no judge)', 'description': 'Everyone trusts 2, but 2 trusts back: the out-degree decides.',
+               'table': 'deg_nojudge', 'trace': jt2,
+               'elements': retabled(judge_elements, {'trace': 'deg_nojudge', 'people': 'people2'},
+                                    {'trust': {'values': [f'({a}, {b})' for a, b in JUDGE2_TRUST]}})},
+              {'id': 'peel', 'title': 'Peel by degree (tree centre)', 'description': "Peel a tree's leaves round by round to find its centre.",
+               'table': 'deg_peel', 'trace': ct, 'elements': center_elements},
+              {'id': 'two-centres', 'title': 'A tree with two centres', 'description': 'One node fewer: the longest path has an odd number of edges.',
+               'table': 'deg_peel2', 'trace': ct2,
+               'elements': retabled(center_elements, {'deg_peel': 'deg_peel2', 'treeNodes': 'treeNodes2'},
+                                    {'tree': {'lengthExpr': str(TREE2_N)}, 'degree': {'lengthExpr': str(TREE2_N)},
+                                     'tree-edges': {'values': [f'({u}, {v})' for u, v in TREE2_EDGES]}})}])
 
 
 # ── 5. A grid is a graph: flood fill, a recursive DFS whose neighbours come from four offsets ──
@@ -1143,7 +1288,25 @@ def flood_fill_bfs(image, sr, sc, color):
             if 0 <= nr < rows and 0 <= nc < cols and image[nr][nc] == old:
                 image[nr][nc] = color
                 queue.append((nr, nc))
-    return image"""
+    return image
+
+def count_islands(grid):
+    rows, cols = len(grid), len(grid[0])
+    count = 0
+
+    def sink(r, c):
+        if not (0 <= r < rows and 0 <= c < cols) or grid[r][c] != 1:
+            return
+        grid[r][c] = 0  # visited: sunk, so it is never counted again
+        for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            sink(r + dr, c + dc)
+
+    for r in range(rows):
+        for c in range(cols):
+            if grid[r][c] == 1:
+                count += 1  # land no fill has reached: a new island
+                sink(r, c)
+    return count"""
 # A winding region of 1s around a 0 hole it encloses (left alone: another colour), and a block of 1s at the bottom
 # left that touches the region only at a corner (left alone: corners are not neighbours).
 IMAGE = [[1, 1, 0, 2, 2, 2],
@@ -1180,10 +1343,9 @@ def grid_trace(image, start, color):
         why = 'off the image' if not inside else (f'colour {st["img"][r * cols + c]}, not {old}' if st['img'][r * cols + c] != old else '')
         st['ok'] = 0 if why else 1
         st['checkText'] = ('✗ ' + why) if why else f'✓ colour {old}: fill it'
-        emit(L('if not (0 <= r < rows'), f'fill({r}, {c}): ' + (f'{why}, so return at once.' if why else f'colour {old}, part of the region.'))
-        if why:
-            emit(line_of(GRID_SOURCE, 'return', 'def fill'), f'Back out of fill({r}, {c}).')
-        else:
+        # A call that returns at once is one frame: its check and its return together.
+        emit(L('if not (0 <= r < rows'), f'fill({r}, {c}): ' + (f'{why}, so it returns at once.' if why else f'colour {old}, part of the region.'))
+        if not why:
             st['img'] = [color if i == r * cols + c else x for i, x in enumerate(st['img'])]
             emit(L('image[r][c] = color'), f'Colour ({r}, {c}) with {color}. It no longer matches {old}, so no other path can enter it again: the colour is the visited mark.')
             for d, (dr, dc) in enumerate(DIRS):
@@ -1215,14 +1377,16 @@ def grid_bfs_trace(image, start, color):
     old = img[sr * cols + sc]
     at = lambda r, c: r * cols + c
     st = {'img': list(img), 'r': -1, 'c': -1, 'cur': -1, 'd': -1, 'nr': -1, 'nc': -1, 'nbr': -1, 'ok': -1,
-          'checkText': 'check: —', 'queue': [], 'old': old}
+          'checkText': 'check: —', 'queue': [], 'old': old,
+          'ring': [-1] * (rows * cols)}   # each painted cell's distance from the start, in steps: its ring
     trace, emit = recorder(st)
     paint = lambda i: [color if j == i else x for j, x in enumerate(st['img'])]
+    def set_ring(i, k): st['ring'] = [k if j == i else x for j, x in enumerate(st['ring'])]
     emit(L('rows, cols ='), f'The same image, filled level by level from ({sr}, {sc}).')
     emit(L('old = image[sr][sc]'), f'old = {old}.')
     emit(L('if old == color'), f'{old} is not {color}: there is work to do.')
-    st['img'] = paint(at(sr, sc))
-    emit(L('image[sr][sc] = color'), f'Paint the start as it joins the queue: as in BFS, a cell is marked when queued, so it is never queued twice.')
+    st['img'] = paint(at(sr, sc)); set_ring(at(sr, sc), 0)
+    emit(L('image[sr][sc] = color'), f'Paint the start as it joins the queue: as in BFS, a cell is marked when queued, so it is never queued twice. Each painted cell shows its ring: how many steps it is from the start. The start is ring 0.')
     q = [(sr, sc)]; st['queue'] = [f'({sr}, {sc})']
     emit(L('queue = deque'), 'The queue holds the cells painted but not yet expanded.')
     while q:
@@ -1235,20 +1399,70 @@ def grid_bfs_trace(image, start, color):
             nr, nc = r + dr, c + dc
             inside = 0 <= nr < rows and 0 <= nc < cols
             st.update(d=d, nr=nr, nc=nc, nbr=at(nr, nc) if inside else -1, ok=-1, checkText='check: —')
-            emit(L('nr, nc = r + dr'), f'Direction ({dr}, {dc}): ({nr}, {nc}).')
             why = 'off the image' if not inside else (f'colour {st["img"][at(nr, nc)]}, not {old}' if st['img'][at(nr, nc)] != old else '')
             st['ok'] = 0 if why else 1
             st['checkText'] = ('✗ ' + why) if why else f'✓ colour {old}: paint and queue it'
-            emit(L('if 0 <= nr < rows'), f'({nr}, {nc}) is {why}: skip it.' if why else f'({nr}, {nc}) has colour {old}: part of the region.')
+            # One frame per neighbour: the step and its check together.
+            emit(L('if 0 <= nr < rows'), f'Direction ({dr}, {dc}): ({nr}, {nc}) is {why}: skip it.' if why
+                 else f'Direction ({dr}, {dc}): ({nr}, {nc}) has colour {old}: part of the region.')
             if not why:
-                st['img'] = paint(at(nr, nc))
-                emit(L('image[nr][nc] = color'), f'Paint ({nr}, {nc}) now, as it is queued.')
+                k = st['ring'][at(r, c)] + 1
+                st['img'] = paint(at(nr, nc)); set_ring(at(nr, nc), k)
+                emit(L('image[nr][nc] = color'), f'Paint ({nr}, {nc}) now, as it is queued: ring {k}, one step further than ({r}, {c}).')
                 q.append((nr, nc)); st['queue'] = st['queue'] + [f'({nr}, {nc})']
                 emit(L('queue.append((nr, nc))'), f'({nr}, {nc}) joins the back of the queue.')
     st.update(r=-1, c=-1, cur=-1, d=-1, nr=-1, nc=-1, nbr=-1, ok=-1, checkText='check: —')
     emit(L('while queue'), 'The queue is empty.')
     filled = sum(1 for a, b in zip(img, st['img']) if a != b)
-    emit(L('return image'), f'Done: the same {filled} cells as the DFS run, reached in rings around the start instead of down one path at a time. O(rows × cols), with a queue in place of the call stack.')
+    far = max(st['ring'])
+    emit(L('return image'), f'Done: the same {filled} cells as the DFS run, reached ring by ring: every cell of ring k was painted before any of ring k + 1, out to ring {far}. '
+         f'Those numbers are shortest distances from the start, which the DFS run cannot give. O(rows × cols), with a queue in place of the call stack.')
+    return trace
+
+
+def islands_trace(image):
+    """count_islands on image, with 1 as land. Per frame: img (the grid, flattened: sunk land is 0, as the code leaves
+    it); isle (per cell, the island it was counted in, 0 none), for the colours; r, c and cur (the cell the scan is
+    at, -1 none); count; size (cells in the island just sunk); checkText.
+
+    The scan gets a frame at each land cell of the original image (water is passed over). A fill gets a frame per
+    cell it sinks (calls that return at once are not shown: the first step plays those), then one back in the scan."""
+    rows, cols = len(image), len(image[0])
+    L = lambda t: line_of(GRID_SOURCE, t, 'def count_islands')
+    img = [x for row in image for x in row]
+    at = lambda r, c: r * cols + c
+    st = {'img': list(img), 'isle': [0] * (rows * cols), 'r': -1, 'c': -1, 'cur': -1, 'count': 0, 'size': 0, 'checkText': 'check: —'}
+    trace, emit = recorder(st)
+    emit(L('rows, cols ='), f'The same image, read as a map: 1 is land, anything else is water. How many islands (groups of land joined side by side)?')
+    emit(L('count = 0'), 'No island counted yet.')
+    def sink(r, c, cells, frm=None):
+        if not (0 <= r < rows and 0 <= c < cols) or st['img'][at(r, c)] != 1:
+            return
+        st['img'][at(r, c)] = 0; cells.append(at(r, c))
+        st['isle'] = [st['count'] if i == at(r, c) else x for i, x in enumerate(st['isle'])]
+        st.update(r=r, c=c, cur=at(r, c), size=len(cells))
+        emit(L('grid[r][c] = 0'), f'sink({r}, {c}): land, so it is sunk (set to 0). Its four neighbours are tried next.' if frm is None
+             else f'sink({r}, {c}), called from ({frm[0]}, {frm[1]}): land, so it is sunk too. {len(cells)} cells so far.')
+        for dr, dc in DIRS: sink(r + dr, c + dc, cells, (r, c))
+    for r in range(rows):
+        for c in range(cols):
+            if img[at(r, c)] != 1:
+                continue   # water in the original image: the scan passes over it
+            st.update(r=r, c=c, cur=at(r, c), size=0)
+            if st['img'][at(r, c)] != 1:
+                st['checkText'] = f'grid[{r}][{c}] = 0: sunk'
+                emit(L('if grid[r][c] == 1'), f'({r}, {c}) was land, but an earlier fill sank it: it belongs to island {st["isle"][at(r, c)]}, already counted.')
+                continue
+            st['checkText'] = f'grid[{r}][{c}] = 1: new land'
+            emit(L('if grid[r][c] == 1'), f'({r}, {c}) is land that no fill has reached: it must be a new island.')
+            st['count'] += 1
+            emit(L('count += 1'), f'count = {st["count"]}.')
+            cells = []
+            sink(r, c, cells)
+            st.update(r=r, c=c, cur=at(r, c), size=len(cells), checkText='check: —')
+            emit(L('                sink(r, c)'), f'Back in the scan: sink({r}, {c}) has returned. It was the flood fill of the first step, and it sank all {len(cells)} cells of this island, so the scan never counts them again.')
+    st.update(r=-1, c=-1, cur=-1, size=0, checkText='check: —')
+    emit(L('return count'), f'{st["count"]} islands. Each cell is scanned once and sunk at most once: O(rows × cols). The scan over every cell is the loop over every node of the DFS scene: one fill covers one piece.')
     return trace
 
 
@@ -1284,6 +1498,13 @@ def grid_annotations():
         doc('nr', 'The neighbour\'s row. It may be off the image, which the next line checks.'),
         doc('nc', 'The neighbour\'s column. It may be off the image, which the next line checks.'),
         doc('queue', 'Cells already painted whose neighbours are still to be checked, oldest first.'),
+        kg(doc('count_islands', 'How many groups of land (`1`) cells joined side by side the grid holds. Scans every cell and '
+            'flood-fills from each land cell not yet reached. Changes `grid`: sunk land becomes `0`. $O(R \\cdot C)$.'),
+           'dsa.flood-fill', 'dsa.connected-components'),
+        doc('grid', 'The map, a list of rows: `1` is land, anything else is water.'),
+        doc('count', 'The islands found so far: one more each time the scan meets land no fill has reached.'),
+        doc('sink', 'Flood fill that turns an island into water, cell by cell. Sinking is the visited mark: to keep the '
+            'grid unchanged, use a `visited` set instead.'),
         doc_expr(S, 'if old == color', 'old == color', 'Painting with the colour already there would leave every cell '
                  'still `old`. Nothing would count as visited, and the fill would go round forever.'),
         doc_expr(S, 'if not (0 <= r < rows', '0 <= r < rows and 0 <= c < cols', 'Inside the image. This must come '
@@ -1319,7 +1540,9 @@ def grid_scene(header):
     rows, cols = len(image), len(image[0])
     trace = grid_trace(image, (sr, sc), color)
     bfs_trace = grid_bfs_trace(image, (sr, sc), color)
+    isl_trace = islands_trace(image)
     L = lambda t: line_of(GRID_SOURCE, t)
+    LI = lambda t: line_of(GRID_SOURCE, t, 'def count_islands')
     LB = lambda t: line_of(GRID_SOURCE, t, 'def flood_fill_bfs')
     cell = 1.0
     cells = [{'x': round(-5.6 + c * cell, 3), 'y': round(3.5 - r * cell, 3)} for r in range(rows) for c in range(cols)]
@@ -1360,7 +1583,8 @@ def grid_scene(header):
     bpal = ' : '.join(f"({bpx} == {k} ? '{v}'" for k, v in palette.items()) + " : ''" + ')' * len(palette)
     in_queue = f"keyIndex({b('queue')}, concat('(', floor(idx / {cols}), ', ', mod(idx, {cols}), ')')) >= 0"
     bfs_elements = [
-        {**elements[0], 'valueExpr': bpx,
+        # A painted cell shows its ring (its distance from the start in steps) in place of its colour's number.
+        {**elements[0], 'valueExpr': f"arrayAt({b('ring')}, idx) >= 0 ? arrayAt({b('ring')}, idx) : {bpx}",
          'colorExpr': f"idx == {b('cur')} ? '{GOLD}' : ({in_queue} ? '#e67db0' : {bpal})",
          'connectTo': {'indexExpr': f"idx == {b('cur')} ? {b('nbr')} : -1", 'pinned': True, 'arrow': True, 'bendExpr': '0', 'color': '#7f93aa',
                        'colorExpr': f"{b('ok')} == 1 ? '{GOLD}' : ({b('ok')} == 0 ? '#e06c75' : '')", 'highlightExpr': f"{b('ok')} >= 0"}},
@@ -1383,8 +1607,24 @@ def grid_scene(header):
                 'color': '#8aa0b8', 'fontSize': 12} for k in range(cols)],
              {'id': 'ff-row-head', 'type': 'text', 'text': 'r \\ c', 'position': [round(-5.6 - 0.8 * cell, 3), round(3.5 + 0.75 * cell, 3), 0],
               'color': '#6b7a8c', 'fontSize': 10}]
+    # The islands step: the same image; each island takes a colour as it is counted and sunk.
+    i = lambda col: f"dataTable('ff_islands', frame, '{col}')"
+    ipx = f"arrayAt({i('img')}, idx)"
+    ipal = ' : '.join(f"({ipx} == {k} ? '{v}'" for k, v in palette.items()) + " : ''" + ')' * len(palette)
+    isle = f"arrayAt({i('isle')}, idx)"
+    island_elements = [
+        {**elements[0], 'valueExpr': ipx,
+         'colorExpr': f"idx == {i('cur')} ? '{GOLD}' : ({isle} == 1 ? '#b69bea' : ({isle} == 2 ? '#e5a65c' : {ipal}))",
+         'connectTo': {'indexExpr': '-1', 'pinned': True}},
+        *[{**l, 'position': [7.6, 0.6, 0]} for l in [
+            label('rc', f"{i('r')} < 0 ? '(r, c): —' : concat('(r, c) = (', {i('r')}, ', ', {i('c')}, ')')", ['grid', i('cur')], LI('for c in range(cols)'), 'grid-graphs'),
+            label('count', f"concat('count = ', {i('count')})", None, LI('count = 0'), 'grid-graphs'),
+            label('size', f"{i('size')} < 1 ? 'cells sunk: —' : concat('cells sunk: ', {i('size')})", None, LI('                sink(r, c)'), 'grid-graphs'),
+            {**label('check', i('checkText'), None, LI('if grid[r][c] == 1'), 'grid-graphs'), 'highlightExpr': f"{i('line')} == {LI('if grid[r][c] == 1')}"}]],
+    ]
     elements += marks
     bfs_elements += marks
+    island_elements += marks
     return run_scene('grid-graphs', 'A grid is a graph (islands, flood fill)', header, f"""**Signal:** a 2D grid of cells, with moves up, down, left and right: flood fill, islands, mazes, rotting oranges.
 
 A grid **is** a graph, just not written as one: every cell is a node, and two cells are joined when they touch side by side. There is no adjacency list to build. The neighbours of `(r, c)` come from four offsets, `(1, 0)`, `(-1, 0)`, `(0, 1)` and `(0, -1)`, and a test: inside the grid, and the right kind of cell. Every traversal from the earlier scenes then works unchanged.
@@ -1393,23 +1633,27 @@ This run is **flood fill** (the paint bucket): recolour every cell of the start'
 
 Gold is the call running now, pink cells wait on the call stack, and the edge from the calling cell to the one being called is lit gold when it is filled and red when the call returns at once. Two kinds of cell are left alone: the **0 the region encloses** (another colour, so `fill` returns at once), and the **block of 1s at the bottom left**, which touches the region only at a corner: corners are not neighbours.
 
-**The BFS version** (next step) fills the same cells with a queue instead of the call stack: each cell is painted as it is **queued**, so it is never queued twice, and the region grows in rings around the start rather than down one path at a time. Either works for flood fill; BFS also avoids deep recursion on large images.
+**The BFS version** (second step) fills the same cells with a queue instead of the call stack: each cell is painted as it is **queued**, so it is never queued twice, and the region grows in **rings** around the start rather than down one path at a time. Each painted cell shows its ring number, its distance from the start in steps: every cell of one ring is painted before any of the next. Either works for flood fill; BFS also avoids deep recursion on large images, and its ring numbers are shortest distances.
+
+**Islands** (third step, `count_islands`): read the same image as a map, with 1 as land. Scan every cell; each land cell that no fill has reached is a **new island**: count it, then flood-fill it away (sink it) so it is never counted again. The image holds two: the winding region, and the block at the bottom left that touches it only at a corner. This is the DFS scene's loop over every node, on a grid: one fill covers one piece.
 
 **Variations:**
-- **Islands** (count groups of 1s): flood fill from every unvisited land cell; each fill is one island. The patterns lesson plays it.
-- **Shortest path in a maze:** BFS, since it reaches cells in order of distance; DFS would not.
+- **Max Area of Island:** have the fill return how many cells it sank, and keep the largest.
+- **Shortest path in a maze:** BFS, since it reaches cells in order of distance (the ring numbers); DFS would not.
 - **Multi-source BFS** (rotting oranges, distance to the nearest gate): every source starts in the queue at distance 0.
 - **Diagonal moves:** eight offsets instead of four.
 
 **Cost:** each cell is painted once and tries 4 neighbours: O(rows × cols) time, and up to O(rows × cols) recursion depth, which an explicit stack avoids on large images.
 
 **Practice:** Flood Fill, Number of Islands, Max Area of Island, Surrounded Regions, Rotting Oranges, Shortest Path in Binary Matrix.""",
-        'Explain how a grid is a graph with neighbours from four offsets, and how flood fill uses the new colour as its visited mark. Ask the learner to predict which calls return at once and why, and why the enclosed 0 and the bottom-left block stay unfilled.',
+        'Explain how a grid is a graph with neighbours from four offsets, how flood fill uses the new colour as its visited mark, and how scanning every cell and filling from each unreached land cell counts islands. Ask the learner to predict which calls return at once and why, and why the enclosed 0 and the bottom-left block stay unfilled.',
         'flood_fill.py', GRID_SOURCE, trace, elements, annotations=grid_annotations(),
         data={'cells': cells}, call_entry=line_of(GRID_SOURCE, 'def fill(r, c)'),
         first={'title': 'Flood fill by DFS (recursion)', 'description': 'Flood fill with a recursive DFS: one path deep, then back up.'},
         more=[{'id': 'bfs', 'title': 'Flood fill by BFS (queue)', 'description': 'The same fill with a queue: the region grows in rings.',
-               'table': 'ff_bfs', 'trace': bfs_trace, 'elements': bfs_elements}])
+               'table': 'ff_bfs', 'trace': bfs_trace, 'elements': bfs_elements},
+              {'id': 'islands', 'title': 'Count the islands', 'description': 'Scan every cell; fill from each land cell not yet reached.',
+               'table': 'ff_islands', 'trace': isl_trace, 'elements': island_elements}])
 
 
 # ── 6. Is there a cycle? DFS with three states on a directed graph, then DFS that skips its parent on an undirected one ──
@@ -1465,11 +1709,14 @@ def has_cycle_kahn(n, adj):
             if indeg[v] == 0:
                 queue.append(v)
     return taken < n"""
-# Directed: 3 → 2 reaches a finished node (not a cycle) before 3 → 4 → 5 → 3 closes one.
-CYC_N, CYC_EDGES = 6, [(0, 1), (1, 2), (0, 3), (3, 2), (3, 4), (4, 5), (5, 3)]
+# Directed, in two pieces as seen from 0: the search from 0 (0 → 1 → 2) finds nothing, so the loop over the nodes
+# must start a second one at 3. There 3 → 2 reaches a node the first search finished (not a cycle) before
+# 3 → 4 → 5 → 3 closes one.
+CYC_N, CYC_EDGES = 6, [(0, 1), (1, 2), (3, 2), (3, 4), (4, 5), (5, 3)]
 CYC_POS = [(-5.6, 2.0), (-3.6, 3.3), (-1.6, 3.3), (-3.6, 0.7), (-1.6, 0.7), (-2.6, -0.8)]
-# Undirected: the walk back to the parent is not a cycle; 3 – 4 – 5 – 3 is.
-UND_N, UND_EDGES = 6, [(0, 1), (1, 2), (1, 3), (3, 4), (4, 5), (5, 3)]
+# Undirected, two pieces: 0 – 1 – 2 is a tree (the walk back to the parent is not a cycle), and the cycle
+# 3 – 4 – 5 – 3 is in the piece only a second search reaches.
+UND_N, UND_EDGES = 6, [(0, 1), (1, 2), (3, 4), (4, 5), (5, 3)]
 
 
 def cycle_trace(n, edges, directed):
@@ -1512,7 +1759,7 @@ def cycle_trace(n, edges, directed):
                 on_path, new = st['state'][v] == 1, st['state'][v] == 0
                 st['checkText'] = (f'state[{v}] = 1: on the path' if on_path else f'state[{v}] = {st["state"][v]}: ' + ('new' if new else 'done, no loop through it'))
                 emit(L('if state[v] == 1'), f'{v} is on the current path: {u} → {v} leads back into it. A cycle!' if on_path
-                     else (f'{v} is new.' if new else f'{v} is done: everything reachable from it was explored and returned, so this edge closes no loop.'))
+                     else (f'{v} is new.' if new else f'{v} is done: everything reachable from it was explored and returned (maybe by an earlier search), so this edge closes no loop.'))
                 if on_path: return close(u, v)
                 if not new: continue
                 st['checkText'] = f'state[{v}] == 0: explore {v}'
@@ -1557,10 +1804,14 @@ def cycle_trace(n, edges, directed):
         return True
 
     for s0 in range(n):
-        st.update(u=-1, v=-1, vi=-1, adjU=[])
+        st.update(u=-1, v=-1, vi=-1, adjU=[], checkText='check: —')
         if st['state'][s0]:
+            st['checkText'] = (f'state[{s0}] = {st["state"][s0]}: not new' if directed else f'visited[{s0}] = True')
+            emit(L('if state[u] == 0 and dfs(u)' if directed else 'if not visited[u] and dfs(u, -1)'),
+                 f'{s0} was reached by an earlier search, which found no cycle through it: no new search from it.')
             continue
-        emit(L('for u in range(n)'), f'Start a search from {s0}.')
+        emit(L('for u in range(n)'), f'Start a search from {s0}.' if s0 == 0 else
+             f'{s0} is still new: the earlier search never reached it. The graph is in pieces, so start another search from {s0}.')
         if dfs(s0, -1, L('dfs(u)' if directed else 'dfs(u, -1)', 'for u in range(n)')):
             st.update(u=-1, v=-1, vi=-1, adjU=[], result='True')
             emit(L('return True', 'for u in range(n)'), 'There is a cycle. O(V + E): each node and edge is looked at once.')
@@ -1712,11 +1963,15 @@ def cycle_annotations():
         expr(D, 'if state[v] == 0 and dfs(v)', 'state[v] == 0 and dfs(v)', 'Goes deeper only into a new node, and `and` stops `dfs` from running '
              'otherwise. A done node (`2`) is skipped: everything past it was searched and holds no cycle, so `3 → 2` is no cycle.'),
         expr(D, 'state[u] = 2', 'state[u] = 2', 'Every edge out of `u` is explored and none closed a loop: `u` leaves the path, done. '
-             'Marking it `1` forever, or back to `0`, would get later searches wrong.'),
+             'Leaving it `1` would report false cycles (an edge into it later, like `3 → 2`, would look like a way back into the path). '
+             'Resetting it to `0` stays correct but explores the same nodes again from every way in: exponential in the worst case. '
+             '`2` is the memo that keeps the search $O(V + E)$.'),
         expr(D, 'if state[u] == 0 and dfs(u)', 'state[u] == 0 and dfs(u)', 'A new search only from a node no earlier search reached. The graph '
              'may be in pieces, and a cycle may sit in a piece the first search never reaches.'),
         kg(expr(U, 'if v == parent', 'v == parent', 'The edge just walked, seen from its other end. Without this skip, every edge would look like a '
-             'two-node cycle. (If two edges join the same pair, this skips both and misses that cycle.)'),
+             'two-node cycle. Two edges joining the same pair are still caught with a list: the parent meets the child a second '
+             'time, already visited. They are **missed** when neighbours are kept in a set (the doubled edge is stored once); '
+             'the robust form skips the **edge** just used (its id), not the parent node.'),
            'dsa.skip-parent', 'dsa.undirected-graph'),
         expr(U, 'if visited[v] or dfs(v, u)', 'visited[v]', 'Visited, and not the parent: `v` was already reached another way, so this edge '
              'makes a second way in, which closes a loop.'),
@@ -1824,11 +2079,13 @@ A cycle is a path that leads back to where it started. DFS finds one by noticing
 
 ## 1. Directed graph: three states (this step)
 
-Each node is **new** (0), **on the current path** (1, pink) or **done** (2, teal). Reaching a node that is on the path means the path loops back into itself: a cycle. Reaching a node that is **done** is not one: everything reachable from it was explored and returned. The graph shows both: `3 → 2` meets a finished node, then `3 → 4 → 5 → 3` closes a loop, drawn red. Two states (just "visited") would wrongly call `3 → 2` a cycle.
+Each node is **new** (0), **on the current path** (1, pink) or **done** (2, teal). Reaching a node that is on the path means the path loops back into itself: a cycle. Reaching a node that is **done** is not one: everything reachable from it was explored and returned. Two states (just "visited") would wrongly call that a cycle.
+
+The graph is in **two pieces** as seen from 0: the search from 0 covers 0 → 1 → 2 and finds nothing. Calling only `dfs(0)` would stop there and miss the cycle, so the loop over every node starts a second search at 3. There `3 → 2` meets a node the first search finished (no cycle), then `3 → 4 → 5 → 3` closes a loop, drawn red.
 
 ## 2. Undirected graph: skip the parent (next step)
 
-Every edge appears in both directions, so the walk straight back to the node you came from is not a cycle: skip the **parent**. Any other already-visited neighbour is a second way in, so it closes a cycle. (Union-find spots the same thing as edges arrive: an edge whose ends are already joined closes a loop.)
+Every edge appears in both directions, so the walk straight back to the node you came from is not a cycle: skip the **parent**. Any other already-visited neighbour is a second way in, so it closes a cycle. Here too the graph is in two pieces: 0 – 1 – 2 is a tree, and the cycle 3 – 4 – 5 – 3 is found only by the second search. (Union-find spots the same thing as edges arrive: an edge whose ends are already joined closes a loop.)
 
 ## 3. Directed graph: count indegrees (third step)
 
@@ -2269,9 +2526,10 @@ def topo_kahn(n, adj):
             if indeg[v] == 0:
                 queue.append(v)
     return order if len(order) == n else []"""
-# Tasks and what must come first: 4 and 5 wait on nothing; 0 needs 1 and 2; 3 comes last.
-TOPO_N, TOPO_EDGES = 6, [(5, 2), (4, 2), (4, 1), (2, 0), (1, 0), (0, 3)]
-TOPO_POS = [(-1.6, 2.0), (-3.6, 3.0), (-3.6, 1.0), (0.4, 2.0), (-5.6, 3.0), (-5.6, 1.0)]
+# Tasks and what must come first: 0 and 5 wait on nothing; 4 needs 1 and 2; 3 comes last. The first DFS start, 0, is
+# a source with a chain below it (0 → 2 → 4 → 3), so the recursion goes four deep before anything finishes.
+TOPO_N, TOPO_EDGES = 6, [(5, 2), (0, 2), (0, 1), (2, 4), (1, 4), (4, 3)]
+TOPO_POS = [(-5.6, 3.0), (-3.6, 3.0), (-3.6, 1.0), (0.4, 2.0), (-1.6, 2.0), (-5.6, 1.0)]
 
 
 def edge_counts(c):
@@ -2417,7 +2675,9 @@ def topo_annotations():
         kg(doc('topo_kahn', 'The same kind of order by peeling off nodes that wait for nothing (Kahn\'s algorithm); `[]` if there is a cycle. $O(V + E)$.'),
            'dsa.kahn', 'dsa.topological-sort', 'dsa.in-degree'),
         doc('n', 'How many nodes the graph has, numbered `0` to `n - 1`.'),
-        doc('adj', 'The adjacency list: `adj[u]` lists the nodes `u` points to, the ones that must come after it.'),
+        doc('adj', 'The adjacency list: `adj[u]` lists the nodes `u` points to, the ones that must come after it. Mind the '
+                   'input\'s direction: Course Schedule gives pairs `[course, prerequisite]`, so the edge is prerequisite → course, '
+                   '`adj[b].append(a)`. Built the other way round, the result is a valid-looking order, reversed.'),
         doc('state', 'One state per node: `0` new, `1` on the current path, `2` done. Reaching a node still on the path means a cycle.'),
         doc('indeg', 'Each node\'s indegree: how many nodes still to be placed point at it.'),
         doc('queue', 'Nodes with nothing left to wait for, ready to be placed, oldest first.'),
@@ -2538,17 +2798,19 @@ def topo_scene(header):
 
 An edge **u → v** means *u must come before v* (a course before the one that needs it, a library before the code that uses it). A **topological order** lists every node so that **every edge points forward**. It exists exactly when there is no cycle, and there is usually more than one.
 
+**Mind the direction when you build the graph.** Course Schedule gives pairs `[course, prerequisite]`: the edge runs **prerequisite → course**, so it is `adj[b].append(a)` for a pair `[a, b]`. Building it the other way round is the most common mistake on these problems, and it is easy to miss: the result is a valid-looking order, exactly reversed.
+
 ## 1. DFS: finish order, reversed (this step)
 
-DFS finishes a task only after **everything that depends on it** has finished, so appending each task when it finishes lists them dependents-first. Reversed, that puts every task before what depends on it. Meeting a task that is still on the current path is a cycle.
+DFS finishes a task only after **everything that depends on it** has finished, so appending each task when it finishes lists them dependents-first. Reversed, that puts every task before what depends on it. Watch the first search: it goes 0 → 2 → 4 → 3, four calls deep, and 3 (which nothing depends on) is the **first** to finish, while 0 finishes only after everything below it. Meeting a task that is still on the current path is a cycle: `dfs` returns False, and the function returns `[]`.
 
 ## 2. Kahn: take what waits for nothing (next step)
 
-Count each task's **indegree**, the number of things it waits for. Tasks at 0 are ready: queue them. Take one, append it to the order, and remove its edges: each task it unblocks waits for one fewer, and joins the queue when it reaches 0. Pink tasks are ready; a placed task goes pale, peeled off the graph like the degree scene's leaves, and the thick edges into a task are the ones it still waits for. Here 4 and 5 start; 1 is freed by 4, 2 needs both 4 and 5, 0 needs 1 and 2, and 3 comes last.
+Count each task's **indegree**, the number of things it waits for. Tasks at 0 are ready: queue them. Take one, append it to the order, and remove its edges: each task it unblocks waits for one fewer, and joins the queue when it reaches 0. Pink tasks are ready; a placed task goes pale, peeled off the graph like the degree scene's leaves, and the thick edges into a task are the ones it still waits for. Here 0 and 5 start; 1 is freed by 0, 2 needs both 0 and 5, 4 needs 1 and 2, and 3 comes last.
 
-If the queue empties before every task is placed, the rest wait on each other in a loop: a cycle, and no order exists (the cycle scene's third step).
+If the queue empties before every task is placed, the rest wait on each other in a loop: a cycle, and no order exists. That is the `len(order) == n` test on the last line, and what Course Schedule II asks for (return `[]`). The cycle scene's third step plays exactly that case.
 
-DFS gives **5, 4, 2, 1, 0, 3** and Kahn gives **4, 5, 1, 2, 0, 3**: both have every arrow pointing forward. At the end of each step the tasks line up in their order, so you can check it.
+DFS gives **5, 0, 1, 2, 4, 3** and Kahn gives **0, 5, 1, 2, 4, 3**: both have every arrow pointing forward. At the end of each step the tasks line up in their order, so you can check it.
 
 **Cost:** O(V + E) for both.
 
@@ -2682,7 +2944,13 @@ def uf_trace():
         st['merged'] = st['merged'] + [[a, b]]
         emit(L('parent[rb] = ra'), f'Link root {rb} under {ra}: one group now.')
         st['changed'] = -1
-        if st['rank'][ra] == st['rank'][rb]:
+        # The test that decides whether the rank grows: shown on every merge, since raising it always is the usual mistake.
+        equal = st['rank'][ra] == st['rank'][rb]
+        st['checkText'] = f'rank[{ra}] = {st["rank"][ra]}, rank[{rb}] = {st["rank"][rb]}: ' + ('equal' if equal else 'not equal')
+        emit(L('if rank[ra] == rank[rb]'), f'rank[{ra}] = {st["rank"][ra]}, rank[{rb}] = {st["rank"][rb]}: ' +
+             ('two trees of the same height, so the joined one is a level taller.' if equal else
+              f'the taller tree took in the shorter one, which fits under it: the height does not change, and rank[{ra}] stays {st["rank"][ra]}.'))
+        if equal:
             st['rank'] = [r + 1 if j == ra else r for j, r in enumerate(st['rank'])]
             emit(L('rank[ra] += 1'), f'Equal heights, so the joined tree is one taller: rank[{ra}] = {st["rank"][ra]}.')
         st['groups'] -= 1; st['checkText'] = 'check: —'
@@ -2719,7 +2987,7 @@ def uf_annotations():
         kg(doc_expr(S, 'if rank[ra] < rank[rb]', 'rank[ra] < rank[rb]', 'Union by rank: `ra` should be the taller tree, so swap if it isn\'t.'),
            'dsa.union-by-rank', 'dsa.union-find'),
         doc_expr(S, 'parent[rb] = ra', 'parent[rb] = ra', 'One root under the other: the two groups are one.'),
-        doc_expr(S, 'if rank[ra] == rank[rb]', 'rank[ra] == rank[rb]', 'Equal heights: the joined tree is one taller.'),
+        doc_expr(S, 'if rank[ra] == rank[rb]', 'rank[ra] == rank[rb]', 'Equal heights: the joined tree is one taller. Only then: a shorter tree fits under a taller one without adding a level. Raising the rank on every merge is the usual mistake, and it loses the $\\log n$ height bound.'),
         doc_expr(S, 'if union(a, b)', 'union(a, b)', '`True` only when the edge joined two groups, so the count drops.'),
     ]
 
@@ -2842,13 +3110,13 @@ def kruskal(n, edges):
         cost += w
         if len(tree) == n - 1:
             break
-    return cost, tree
+    return (cost, tree) if len(tree) == n - 1 else None  # None: not connected
 
 def prim(n, adj):
     seen = [False] * n
     heap = [(0, 0, -1)]  # (weight, node, reached from)
     tree, cost = [], 0
-    while heap:
+    while heap and len(tree) < n - 1:
         w, u, p = heapq.heappop(heap)
         if seen[u]:
             continue  # a cheaper edge reached u first
@@ -2859,9 +3127,11 @@ def prim(n, adj):
         for v, wv in adj[u]:
             if not seen[v]:
                 heapq.heappush(heap, (wv, v, u))
-    return cost, tree"""
+    return (cost, tree) if len(tree) == n - 1 else None  # None: not connected"""
 MST_N = 7
-MST_EDGES = [(0, 1, 4), (1, 2, 8), (0, 3, 7), (1, 4, 2), (2, 4, 6), (2, 5, 5), (3, 4, 9), (4, 5, 1), (3, 6, 3), (4, 6, 10), (5, 6, 11)]
+# Sorted, 2 – 5 (6) and 2 – 4 (7) both come after 2 is joined through 1 – 2 (5): two edges are rejected as cycles
+# before 0 – 3 (8) completes the tree.
+MST_EDGES = [(0, 1, 4), (1, 2, 5), (0, 3, 8), (1, 4, 2), (2, 4, 7), (2, 5, 6), (3, 4, 9), (4, 5, 1), (3, 6, 3), (4, 6, 10), (5, 6, 11)]
 MST_POS = [(-6.0, 3.4), (-3.6, 4.1), (-1.2, 3.4), (-6.0, 1.0), (-3.6, 1.8), (-1.2, 1.0), (-3.6, -0.4)]
 MST_TREE, MST_REJECT, MST_FRONTIER = '#4fdca4', '#e06c75', '#e67db0'
 
@@ -2915,7 +3185,8 @@ def kruskal_trace():
             emit(L('break'), f'{MST_N - 1} edges join all {MST_N} nodes: the tree is complete. The rest are never looked at.')
             break
     st.update(ei=-1, w=-1, a=-1, b=-1, ra=-1, rb=-1, result=f'cost {st["cost"]}')
-    emit(L('return cost, tree'), f'Minimum spanning tree: {len(st["tree"])} edges, total weight {st["cost"]}.')
+    emit(L('return (cost, tree)'), f'{len(st["tree"])} edges for {MST_N} nodes, so everything is connected: the minimum spanning tree, total weight {st["cost"]}. '
+         f'With fewer than {MST_N - 1} edges the graph would be in pieces, and there is no spanning tree: None.')
     return trace
 
 
@@ -2929,8 +3200,8 @@ def prim_trace(adj):
     st['heap'] = [[0, 0, -1]]
     emit(L('heap = [(0, 0, -1)]'), 'Start at node 0: it costs nothing to reach, and `-1` is a sentinel: reached from no node.')
     emit(L('tree, cost = [], 0'), 'The tree starts empty, at cost 0.')
-    while st['heap']:
-        emit(L('while heap'), f'{len(st["heap"])} candidate edge{"s" if len(st["heap"]) > 1 else ""} in the heap.')
+    while st['heap'] and len(st['tree']) < MST_N - 1:
+        emit(L('while heap'), f'{len(st["heap"])} candidate edge{"s" if len(st["heap"]) > 1 else ""} in the heap, {len(st["tree"])} of {MST_N - 1} edges taken.')
         (w, u, p), st['heap'] = st['heap'][0], st['heap'][1:]
         st.update(w=w, u=u, p=p, v=-1)
         emit(L('w, u, p = heapq.heappop(heap)'), f'Pop the cheapest: reach {u}' + (f' from {p} for {w}.' if p >= 0 else '.'))
@@ -2954,8 +3225,12 @@ def prim_trace(adj):
             st['heap'] = sorted(st['heap'] + [[wv, v, u]])
             emit(L('heapq.heappush(heap, (wv, v, u))'), f'{u} – {v} leaves the tree: push it, weight {wv}.')
         st.update(v=-1, wv=-1)
-    st.update(w=-1, u=-1, p=-1, result=f'cost {st["cost"]}')
-    emit(L('return cost, tree'), f'The heap is empty. Same total as Kruskal: {st["cost"]}.')
+    st.update(w=-1, u=-1, p=-1)
+    left = len(st['heap'])
+    emit(L('while heap'), f'{MST_N - 1} edges join all {MST_N} nodes: the tree is complete. The {left} entr{"ies" if left != 1 else "y"} left in the heap '
+         f'all lead to nodes already in the tree, and are never looked at.')
+    st['result'] = f'cost {st["cost"]}'
+    emit(L('return (cost, tree)'), f'Same total as Kruskal: {st["cost"]}. Had the heap run out before {MST_N - 1} edges, the graph would be in pieces: None.')
     return trace
 
 
@@ -3016,7 +3291,7 @@ def mst_sections():
         S('k-take', 'Take it unless it closes a cycle', 'if ra == rb', 'break', K,
           hint='An edge inside one group would close a cycle; any other joins two pieces, so take it, until n - 1 are taken.',
           prompt='Explain why the cheapest edge joining two different groups is always safe to take (the cut property), and why an edge within a group is never needed.'),
-        S('k-return', 'The total and the tree', 'return cost, tree', None, K),
+        S('k-return', 'The total and the tree', 'return (cost, tree)', None, K),
         S('p-init', 'Start at node 0', P, 'tree, cost = [], 0', P,
           hint='A min-heap of candidate edges, starting with node 0 at no cost.'),
         S('p-pop', 'Pop the cheapest edge; skip it if stale', 'while heap', 'continue', P,
@@ -3024,7 +3299,7 @@ def mst_sections():
         S('p-add', 'Add the node; push its edges out', 'seen[u] = True', 'heapq.heappush', P,
           hint='Add the node and its edge to the tree, then push every edge from it to a node outside.',
           prompt='Explain why the cheapest edge leaving the tree is always safe, and why stale heap entries are skipped rather than removed.'),
-        S('p-return', 'The total and the tree', 'return cost, tree', None, P),
+        S('p-return', 'The total and the tree', 'return (cost, tree)', None, P),
     ]
 
 
@@ -3087,7 +3362,7 @@ def mst_scene(header):
         {**label('check', k('checkText'), None, LK('if ra == rb'), 'mst'), 'highlightExpr': f"not equalText({k('checkText')}, 'check: —')"},
         label('cost', f"concat('cost = ', {k('cost')})", None, LK('cost += w'), 'mst'),
         label('tree-len', f"concat('len(tree) = ', arrayCount({k('tree')}))", ['tree', '0'], LK('if len(tree) == n - 1'), 'mst'),
-        label('result', f"concat('result: ', {k('result')})", None, LK('return cost, tree'), 'mst'),
+        label('result', f"concat('result: ', {k('result')})", None, LK('return (cost, tree)'), 'mst'),
     ]
     p = lambda col: f"dataTable('mst_prim', frame, '{col}')"
     pcur = f"((idx == {p('p')} and to == {p('u')}) or (idx == {p('u')} and to == {p('p')}))"
@@ -3113,7 +3388,7 @@ def mst_scene(header):
         {**label('check', p('checkText'), None, LP('if seen[u]'), 'mst'), 'highlightExpr': f"not equalText({p('checkText')}, 'check: —')"},
         label('cost', f"concat('cost = ', {p('cost')})", None, LP('cost += w'), 'mst'),
         label('heap-len', f"concat('len(heap) = ', arrayCount({p('heapNames')}))", ['heap', '0'], LP('while heap'), 'mst'),
-        label('result', f"concat('result: ', {p('result')})", None, LP('return cost, tree'), 'mst'),
+        label('result', f"concat('result: ', {p('result')})", None, LP('return (cost, tree)'), 'mst'),
     ]
     for f in ptrace:
         # The heap's entries and the tree's edges as text, for the arrays (a cell holds a string, not a pair).
@@ -3127,15 +3402,17 @@ A **spanning tree** uses n − 1 edges to connect all n nodes with no cycle. The
 
 ## 1. Kruskal: cheapest edge first (this step)
 
-Sort the edges by weight and walk the list. An edge whose ends are already in one group would close a **cycle** (red): skip it. Any other joins two pieces, so take it (green) and merge the groups, with **union-find** from the previous scene. Nodes are coloured by group, so you can watch the pieces merge. Stop once n − 1 edges are taken: here edge 0 – 3 completes the tree and the four dearest edges are never looked at.
+Sort the edges by weight and walk the list. An edge whose ends are already in one group would close a **cycle** (red): skip it. Any other joins two pieces, so take it (green) and merge the groups, with **union-find** from the previous scene. Nodes are coloured by group, so you can watch the pieces merge. Here 2 – 5 and 2 – 4 are both skipped: by then 2, 4 and 5 are in one group, joined through cheaper edges. Stop once n − 1 edges are taken: edge 0 – 3 completes the tree and the three dearest edges are never looked at.
 
 ## 2. Prim: grow one tree (next step)
 
-Start from node 0 and keep a **min-heap** of edges leaving the tree (pink). Pop the cheapest; if it reaches a node already in the tree it is **stale**, skip it. Otherwise add the node and its edge, and push its edges to nodes outside. The heap is shown sorted; a real heap only keeps its minimum at the front.
+Start from node 0 and keep a **min-heap** of edges leaving the tree (pink). Pop the cheapest; if it reaches a node already in the tree it is **stale**, skip it. Otherwise add the node and its edge, and push its edges to nodes outside. Like Kruskal, it stops at n − 1 edges; whatever is left in the heap is stale. The heap is shown sorted; a real heap only keeps its minimum at the front.
 
-Both find the same total, **22**, here even the same tree: with distinct weights the minimum spanning tree is unique.
+Both find the same total, **23**, here even the same tree: with distinct weights the minimum spanning tree is unique.
 
-**Cost:** Kruskal O(E log E) for the sort; Prim O(E log V) with a binary heap. Kruskal suits an edge list, Prim an adjacency list of a dense graph.
+**Not connected:** a graph in pieces has no spanning tree. Both functions then end with fewer than n − 1 edges and return `None`. That check is the whole point of Connecting Cities With Minimum Cost (answer −1).
+
+**Cost:** Kruskal O(E log E) for the sort; Prim O(E log V) with a binary heap: the same order, since log E is at most 2 log V. Kruskal suits an edge list; Prim suits an adjacency list. On a **complete** graph (Min Cost to Connect All Points: every pair of points is an edge, E ≈ V²) neither is the best choice: there is no edge list to sort, and the heap fills with up to E stale entries. Use Prim **without a heap**: keep each outside node's cheapest edge to the tree in an array and scan it for the minimum, O(V²).
 
 **Practice:** Min Cost to Connect All Points, Connecting Cities With Minimum Cost.""",
         'Explain the cut property and why each greedy choice is safe. Ask the learner to predict which edge Kruskal takes or skips next, and which edge Prim pops next.',
@@ -3175,14 +3452,16 @@ DIJ_POS = [(-6.0, 2.1), (-3.5, 3.6), (-3.5, 0.6), (-1.0, 3.6), (-1.0, 0.6), (1.5
 DIJ_DONE, DIJ_HEAP = '#77bfae', '#e67db0'
 
 
-def dijkstra_trace():
+def dijkstra_trace(n=None, edges=None, negative=False):
     """Dijkstra from 0. Per frame: d, u (the popped entry); v, w, vi; dist (UNREACHED until reached) and distText ('∞'); prev;
     done (settled nodes, 1/0); heap (entries [d, v], sorted) and heapNames; adjU and adjV (u's edges as text, and
     their nodes); checkText; result."""
+    n, edges = n or DIJ_N, edges or DIJ_EDGES
     L = lambda t: line_of(DIJ_SOURCE, t)
-    adj = [[(b, w) for a, b, w in DIJ_EDGES if a == i] for i in range(DIJ_N)]
+    adj = [[(b, w) for a, b, w in edges if a == i] for i in range(n)]
+    pops = [0] * n   # how many times each node passed the stale check
     INF = float('inf')
-    st = {'d': -1, 'u': -1, 'v': -1, 'w': -1, 'vi': -1, 'dist': [INF] * DIJ_N, 'prev': [-1] * DIJ_N, 'done': [0] * DIJ_N,
+    st = {'d': -1, 'u': -1, 'v': -1, 'w': -1, 'vi': -1, 'dist': [INF] * n, 'prev': [-1] * n, 'done': [0] * n,
           'heap': [], 'checkText': 'check: —', 'result': '—'}
     trace, emit0 = recorder(st)
     def emit(line, message):
@@ -3214,8 +3493,11 @@ def dijkstra_trace():
             st['checkText'] = 'check: —'
             continue
         put('done', u, 1)
+        pops[u] += 1
         st['checkText'] = f'd = {d} = dist[{u}]: settled'
-        emit(L('if d > dist[u]'), f'dist[{u}] = {d} is final: nothing left in the heap is closer, and no edge is negative.')
+        emit(L('if d > dist[u]'), (f'dist[{u}] = {d} is final: nothing left in the heap is closer, and no edge is negative.' if not negative else
+             f'{u} is back: it was settled once already, and now passes the stale check again at {d}. Its edges are relaxed a second time.' if pops[u] > 1 else
+             f'Nothing left in the heap is closer than {u} at {d}, so Dijkstra takes dist[{u}] = {d} as final. That holds only when no edge is negative.'))
         for vi, (v, w) in enumerate(adj[u]):
             st.update(v=v, w=w, vi=vi)
             nd, old = d + w, st['dist'][v]
@@ -3223,8 +3505,11 @@ def dijkstra_trace():
             st['checkText'] = f'd + w = {d} + {w} = {nd} ' + ('<' if nd < old else '≥') + f' dist[{v}] = {oldText}'
             emit(L('if d + w < dist[v]'), f'Through {u}, {v} is {nd} away; ' + (f'better than {oldText}.' if nd < old else f'no better than {oldText}.'))
             if nd < old:
+                beaten = st['done'][v] == 1   # only a negative edge can lower a settled node
                 put('dist', v, nd)
-                emit(L('dist[v] = d + w'), f'Relax: dist[{v}] = {nd}' + ('.' if old == INF else f', down from {old}.'))
+                if beaten: put('done', v, 0)
+                emit(L('dist[v] = d + w'), f'Relax: dist[{v}] = {nd}' + ('.' if old == INF else f', down from {old}.')
+                     + (f' But {v} was already settled at {old}: the negative edge {u} → {v} beat a "final" distance.' if beaten else ''))
                 put('prev', v, u)
                 emit(L('prev[v] = u'), f'The best way to {v} now comes from {u}.')
                 st['heap'] = sorted(st['heap'] + [[nd, v]])
@@ -3232,6 +3517,23 @@ def dijkstra_trace():
             st['checkText'] = 'check: —'
         st.update(v=-1, w=-1, vi=-1)
     st.update(d=-1, u=-1, result=str(st['dist']))
+    if negative:
+        # What the common variant returns: a settled set, so a node's edges are relaxed only once.
+        seen, vd, heap = [False] * n, [INF] * n, [(0, 0)]
+        vd[0] = 0
+        while heap:
+            heap.sort()
+            (d, u), heap = heap[0], heap[1:]
+            if seen[u]: continue
+            seen[u] = True
+            for v, w in adj[u]:
+                if d + w < vd[v]:
+                    vd[v] = d + w
+                    heap.append((vd[v], v))
+        again = ', '.join(str(k) for k in range(n) if pops[k] > 1)
+        emit(L('return dist, prev'), f'{", ".join(map(str, st["dist"]))}: right, but only because this version has no settled set and relaxed {again} twice. '
+             f'With a settled set (the common version) the answer would be {", ".join(map(str, vd))}: wrong. With a negative cycle this version never ends. Use Bellman-Ford.')
+        return trace, adj
     emit(L('return dist, prev'), f'Shortest distances from 0: {", ".join(map(str, st["dist"]))}. Following prev back gives each path.')
     return trace, adj
 
@@ -3249,8 +3551,8 @@ def dijkstra_annotations():
         doc('dist', 'The shortest distance found so far to each node; final once the node comes off the heap.'),
         doc('prev', 'The node before each node on its shortest path; follow it back to `src` to get the path.'),
         doc('heap', 'Nodes to visit as `(distance, node)`, nearest on top. A node may be in it more than once.'),
-        doc('d', 'The distance `u` had when it was pushed.'),
-        doc('u', 'The nearest node not finished yet: its distance is final.'),
+        doc('d', 'The distance `u` had when it was pushed. To stop at one target, `if u == target: return d` goes right after the stale check.'),
+        doc('u', 'The nearest node not finished yet: with no negative edge, its distance is final.'),
         doc('v', 'A neighbour of `u`.'),
         doc('w', 'The weight of the edge from `u` to `v`.'),
         kg(doc_expr(S, "dist = [float('inf')] * n", "[float('inf')] * n", 'Every node unreached: infinitely far.'),
@@ -3284,54 +3586,60 @@ def dijkstra_sections():
 
 def dijkstra_scene(header):
     trace, adj = dijkstra_trace()
+    # The Bellman-Ford scene's graph, with its negative edge 2 → 1: the code as shown, where "final when popped" fails.
+    ntrace, nadj = dijkstra_trace(BF_N, BF_EDGES, negative=True)
     L = lambda t: line_of(DIJ_SOURCE, t)
-    c = tr
-    weights = [[next((w for a, b, w in DIJ_EDGES if (a, b) == (i, j)), 0) for j in range(DIJ_N)] for i in range(DIJ_N)]
-    nodes = [{'x': x, 'y': y, 'adj': [b for b, _ in adj[i]], 'w': weights[i]} for i, (x, y) in enumerate(DIJ_POS)]
-    cur = f"idx == {c('u')} and to == {c('v')}"
-    path = f"arrayAt({c('prev')}, to) == idx"
-    fill = (f"idx == {c('u')} ? '{GOLD}' : (arrayAt({c('done')}, idx) == 1 ? '{DIJ_DONE}' : "
-            f"(keyIndex({c('inHeap')}, idx) >= 0 ? '{DIJ_HEAP}' : ''))")
-    elements = [
-        {'id': 'graph', 'type': 'graph', 'label': 'graph', 'lengthExpr': str(DIJ_N), 'valueExpr': 'idx',
-         'nodeShape': 'rect', 'nodeWidth': 0.75, 'nodeHeight': 0.75, 'nodeCornerRadius': 0.375, 'valueLabel': 'inside', 'showIndices': False,
-         'positionExpr': ["dataTable('dijNodes', idx, 'x')", "dataTable('dijNodes', idx, 'y')", '0'], 'colorExpr': fill,
-         # The edge each node's best distance comes through (prev) is thick: together they form the shortest-path tree.
-         'connectTo': {'indexExpr': "dataTable('dijNodes', idx, 'adj')", 'pinned': True, 'arrow': True, 'color': '#4a5563',
-                       'colorExpr': f"{cur} ? '{GOLD}' : ({path} ? '{DIJ_DONE}' : '')", 'highlightExpr': cur,
-                       'widthExpr': f"{path} ? 3.2 : ({cur} ? 2.4 : 1.2)",
-                       'labelExpr': "concat(arrayAt(dataTable('dijNodes', idx, 'w'), to))"}},
-        {'id': 'heap', 'type': 'array', 'label': 'heap', 'codeSymbol': 'heap', 'labelSide': 'left', 'origin': [-2.3, -1.7, 0], 'cellSize': 1.0,
-         'fontSize': 15, 'axisLabels': 'plane', 'itemType': 'text', 'color': DIJ_HEAP, 'showIndices': False,
-         'lengthExpr': f"arrayCount({c('heapNames')})", 'valueExpr': f"arrayAt({c('heapNames')}, idx)",
-         'highlightExpr': f"idx == 0 and {c('line')} == {L('while heap')}"},
-        # The popped node's edges, with (v, w) walking along them; each links to its node in the graph.
-        {'id': 'adj-u', 'type': 'array', 'label': 'adj[u]', 'codeSymbol': 'adj[u]', 'labelSide': 'left', 'origin': [3.4, 5.0, 0], 'cellSize': 1.25,
-         'fontSize': 13, 'indexFontSize': 10, 'axisLabels': 'plane', 'itemType': 'text',
-         'lengthExpr': f"arrayCount({c('adjU')})", 'valueExpr': f"arrayAt({c('adjU')}, idx)", 'highlightExpr': f"idx == {c('vi')}",
-         'connectTo': {'object': 'graph', 'indexExpr': f"arrayAt({c('adjV')}, idx)", 'pinned': True, 'arrow': True, 'color': '#8aa0b8',
-                       'highlightExpr': f"idx == {c('vi')}"}},
-        {'id': 'dist', 'type': 'array', 'label': 'dist', 'codeSymbol': 'dist', 'labelSide': 'left', 'origin': [-2.3, -3.0, 0], 'cellSize': 1.0,
-         'fontSize': 15, 'indexFontSize': 10, 'axisLabels': 'plane', 'itemType': 'text', 'lengthExpr': str(DIJ_N),
-         'valueExpr': f"arrayAt({c('distText')}, idx)", 'colorExpr': f"arrayAt({c('done')}, idx) == 1 ? '{DIJ_DONE}' : ''",
-         'highlightExpr': f"idx == {c('v')} or idx == {c('u')}"},
-        {'id': 'prev', 'type': 'array', 'label': 'prev', 'codeSymbol': 'prev', 'labelSide': 'left', 'origin': [-2.3, -4.3, 0], 'cellSize': 1.0,
-         'fontSize': 15, 'indexFontSize': 10, 'axisLabels': 'plane', 'lengthExpr': str(DIJ_N), 'valueExpr': f"arrayAt({c('prev')}, idx)",
-         'highlightExpr': f"idx == {c('v')} and {c('line')} == {L('prev[v] = u')}"},
-        label('src', "'src = 0'", ['graph', '0'], L('def dijkstra('), 'dijkstra'),
-        label('d', f"{c('d')} < 0 ? 'd: —' : concat('d = ', {c('d')})", None, L('d, u = heapq.heappop(heap)'), 'dijkstra'),
-        label('u', f"{c('u')} < 0 ? 'u: —' : concat('u = ', {c('u')})", ['graph', c('u')], L('d, u = heapq.heappop(heap)'), 'dijkstra'),
-        label('dist-u', f"{c('u')} < 0 ? 'dist[u]: —' : concat('dist[u] = ', arrayAt({c('distText')}, {c('u')}))", ['dist', c('u')], L('if d > dist[u]'), 'dijkstra'),
-        label('v', f"{c('v')} < 0 ? 'v: —' : concat('v = ', {c('v')})", ['graph', c('v')], L('for v, w in adj[u]'), 'dijkstra'),
-        label('w', f"{c('w')} < 0 ? 'w: —' : concat('w = ', {c('w')})", None, L('for v, w in adj[u]'), 'dijkstra'),
-        label('d-plus-w', f"{c('w')} < 0 ? 'd + w: —' : concat('d + w = ', {c('d')} + {c('w')})", None, L('if d + w < dist[v]'), 'dijkstra'),
-        # Named as the code writes it, so it shows on every line that reads or sets dist[v].
-        {**label('dist-v', f"{c('v')} < 0 ? 'dist[v]: —' : concat('dist[v] = ', arrayAt({c('distText')}, {c('v')}))",
-                 ['dist', c('v')], L('if d + w < dist[v]'), 'dijkstra'), 'highlightExpr': f"{c('v')} >= 0"},
-        {**label('check', c('checkText'), None, L('if d + w < dist[v]'), 'dijkstra'), 'highlightExpr': f"not equalText({c('checkText')}, 'check: —')"},
-        label('heap-len', f"concat('len(heap) = ', arrayCount({c('heapNames')}))", ['heap', '0'], L('while heap'), 'dijkstra'),
-        label('result', f"concat('result: ', {c('result')})", None, L('return dist, prev'), 'dijkstra'),
-    ]
+    def node_table(n, edges, adj, pos):
+        weights = [[next((w for a, b, w in edges if (a, b) == (i, j)), 0) for j in range(n)] for i in range(n)]
+        return [{'x': x, 'y': y, 'adj': [b for b, _ in adj[i]], 'w': weights[i]} for i, (x, y) in enumerate(pos)]
+    nodes, neg_nodes = node_table(DIJ_N, DIJ_EDGES, adj, DIJ_POS), node_table(BF_N, BF_EDGES, nadj, BF_POS)
+    def elements_for(table, nt, n):
+        c = lambda col: f"dataTable('{table}', frame, '{col}')"
+        cur = f"idx == {c('u')} and to == {c('v')}"
+        path = f"arrayAt({c('prev')}, to) == idx"
+        fill = (f"idx == {c('u')} ? '{GOLD}' : (arrayAt({c('done')}, idx) == 1 ? '{DIJ_DONE}' : "
+                f"(keyIndex({c('inHeap')}, idx) >= 0 ? '{DIJ_HEAP}' : ''))")
+        return [
+            {'id': 'graph', 'type': 'graph', 'label': 'graph', 'lengthExpr': str(n), 'valueExpr': 'idx',
+             'nodeShape': 'rect', 'nodeWidth': 0.75, 'nodeHeight': 0.75, 'nodeCornerRadius': 0.375, 'valueLabel': 'inside', 'showIndices': False,
+             'positionExpr': [f"dataTable('{nt}', idx, 'x')", f"dataTable('{nt}', idx, 'y')", '0'], 'colorExpr': fill,
+             # The edge each node's best distance comes through (prev) is thick: together they form the shortest-path tree.
+             'connectTo': {'indexExpr': f"dataTable('{nt}', idx, 'adj')", 'pinned': True, 'arrow': True, 'color': '#4a5563',
+                           'colorExpr': f"{cur} ? '{GOLD}' : ({path} ? '{DIJ_DONE}' : '')", 'highlightExpr': cur,
+                           'widthExpr': f"{path} ? 3.2 : ({cur} ? 2.4 : 1.2)",
+                           'labelExpr': f"concat(arrayAt(dataTable('{nt}', idx, 'w'), to))"}},
+            {'id': 'heap', 'type': 'array', 'label': 'heap', 'codeSymbol': 'heap', 'labelSide': 'left', 'origin': [-2.3, -1.7, 0], 'cellSize': 1.0,
+             'fontSize': 15, 'axisLabels': 'plane', 'itemType': 'text', 'color': DIJ_HEAP, 'showIndices': False,
+             'lengthExpr': f"arrayCount({c('heapNames')})", 'valueExpr': f"arrayAt({c('heapNames')}, idx)",
+             'highlightExpr': f"idx == 0 and {c('line')} == {L('while heap')}"},
+            # The popped node's edges, with (v, w) walking along them; each links to its node in the graph.
+            {'id': 'adj-u', 'type': 'array', 'label': 'adj[u]', 'codeSymbol': 'adj[u]', 'labelSide': 'left', 'origin': [3.4, 5.0, 0], 'cellSize': 1.25,
+             'fontSize': 13, 'indexFontSize': 10, 'axisLabels': 'plane', 'itemType': 'text',
+             'lengthExpr': f"arrayCount({c('adjU')})", 'valueExpr': f"arrayAt({c('adjU')}, idx)", 'highlightExpr': f"idx == {c('vi')}",
+             'connectTo': {'object': 'graph', 'indexExpr': f"arrayAt({c('adjV')}, idx)", 'pinned': True, 'arrow': True, 'color': '#8aa0b8',
+                           'highlightExpr': f"idx == {c('vi')}"}},
+            {'id': 'dist', 'type': 'array', 'label': 'dist', 'codeSymbol': 'dist', 'labelSide': 'left', 'origin': [-2.3, -3.0, 0], 'cellSize': 1.0,
+             'fontSize': 15, 'indexFontSize': 10, 'axisLabels': 'plane', 'itemType': 'text', 'lengthExpr': str(n),
+             'valueExpr': f"arrayAt({c('distText')}, idx)", 'colorExpr': f"arrayAt({c('done')}, idx) == 1 ? '{DIJ_DONE}' : ''",
+             'highlightExpr': f"idx == {c('v')} or idx == {c('u')}"},
+            {'id': 'prev', 'type': 'array', 'label': 'prev', 'codeSymbol': 'prev', 'labelSide': 'left', 'origin': [-2.3, -4.3, 0], 'cellSize': 1.0,
+             'fontSize': 15, 'indexFontSize': 10, 'axisLabels': 'plane', 'lengthExpr': str(n), 'valueExpr': f"arrayAt({c('prev')}, idx)",
+             'highlightExpr': f"idx == {c('v')} and {c('line')} == {L('prev[v] = u')}"},
+            label('src', "'src = 0'", ['graph', '0'], L('def dijkstra('), 'dijkstra'),
+            label('d', f"{c('d')} < 0 ? 'd: —' : concat('d = ', {c('d')})", None, L('d, u = heapq.heappop(heap)'), 'dijkstra'),
+            label('u', f"{c('u')} < 0 ? 'u: —' : concat('u = ', {c('u')})", ['graph', c('u')], L('d, u = heapq.heappop(heap)'), 'dijkstra'),
+            label('dist-u', f"{c('u')} < 0 ? 'dist[u]: —' : concat('dist[u] = ', arrayAt({c('distText')}, {c('u')}))", ['dist', c('u')], L('if d > dist[u]'), 'dijkstra'),
+            label('v', f"{c('v')} < 0 ? 'v: —' : concat('v = ', {c('v')})", ['graph', c('v')], L('for v, w in adj[u]'), 'dijkstra'),
+            label('w', f"{c('w')} < 0 ? 'w: —' : concat('w = ', {c('w')})", None, L('for v, w in adj[u]'), 'dijkstra'),
+            label('d-plus-w', f"{c('w')} < 0 ? 'd + w: —' : concat('d + w = ', {c('d')} + {c('w')})", None, L('if d + w < dist[v]'), 'dijkstra'),
+            # Named as the code writes it, so it shows on every line that reads or sets dist[v].
+            {**label('dist-v', f"{c('v')} < 0 ? 'dist[v]: —' : concat('dist[v] = ', arrayAt({c('distText')}, {c('v')}))",
+                     ['dist', c('v')], L('if d + w < dist[v]'), 'dijkstra'), 'highlightExpr': f"{c('v')} >= 0"},
+            {**label('check', c('checkText'), None, L('if d + w < dist[v]'), 'dijkstra'), 'highlightExpr': f"not equalText({c('checkText')}, 'check: —')"},
+            label('heap-len', f"concat('len(heap) = ', arrayCount({c('heapNames')}))", ['heap', '0'], L('while heap'), 'dijkstra'),
+            label('result', f"concat('result: ', {c('result')})", None, L('return dist, prev'), 'dijkstra'),
+        ]
+    elements = elements_for('trace', 'dijNodes', DIJ_N)
     return run_scene('dijkstra', 'Cheapest route (Dijkstra)', header, """**Signal:** shortest or cheapest path when edges have **non-negative** weights: travel time, network delay, "minimum effort".
 
 BFS finds shortest paths when every edge costs the same: nodes leave the queue in order of distance. With weights, a plain queue no longer does that, so Dijkstra uses a **min-heap** of (distance, node): it always pops the **closest** node not yet settled.
@@ -3342,15 +3650,28 @@ BFS finds shortest paths when every edge costs the same: nodes leave the queue i
 
 Here the direct edge 0 → 1 costs 7, but 0 → 2 → 1 costs 2 + 3 = **5**, so 1 is relaxed twice and its (7, 1) entry turns stale; 3 drops from 10 to **6** the same way. The thick edges are each node's `prev`: the **shortest-path tree**, and following them back from any node gives its path.
 
-**Negative edges break it:** a settled node could later be beaten by a path through a negative edge (use Bellman-Ford).
+**Negative edges break "final when popped"** (second step). On the next scene's graph, node 1 is settled at 4 and then beaten at **3** through the edge 2 → 1 of weight −2. What happens next depends on the version:
+
+- **This code** has no settled set, so it pushes 1 again and relaxes its edges a second time. The answer comes out right, but nodes can be re-expanded exponentially often, and with a negative cycle it never ends.
+- **With a settled set** (`if u in visited: continue`), the common version, node 1's edges are never relaxed again and the answer is **wrong**.
+
+Either way, use Bellman-Ford.
+
+**Variants interviews ask for:**
+
+- **One target:** return as soon as the target is popped; its distance is final then.
+- **A limit on stops** (Cheapest Flights Within K Stops): pruning on `dist[v]` is wrong, because a dearer path with fewer stops may be the only one that gets there in time. The state is (node, stops used), or use Bellman-Ford's rounds.
+- **Min-max paths** (Path with Minimum Effort, Swim in Rising Water): a path costs its **largest** edge, so relax with `max(d, w)` in place of `d + w`. The same proof holds, because the cost still never decreases along a path.
 
 **Cost:** O((V + E) log V) with a binary heap.
 
-**Practice:** Network Delay Time, Path with Minimum Effort, Cheapest Flights Within K Stops, Swim in Rising Water.""",
+**Practice:** Network Delay Time (as shown), Path with Minimum Effort and Swim in Rising Water (min-max), Cheapest Flights Within K Stops (state with stops).""",
         'Explain why the popped node\'s distance is final when no edge is negative, what relaxation does, and why stale heap entries appear. Ask the learner to predict which node pops next and whether a relaxation improves the distance.',
         'dijkstra.py', DIJ_SOURCE, trace, elements, sections=dijkstra_sections(), annotations=dijkstra_annotations(),
-        data={'dijNodes': nodes},
-        first={'title': 'Settle the closest, relax its edges', 'description': 'A min-heap pops the closest unsettled node.'})
+        data={'dijNodes': nodes, 'dijNegNodes': neg_nodes},
+        first={'title': 'Settle the closest, relax its edges', 'description': 'A min-heap pops the closest unsettled node.'},
+        more=[{'id': 'negative-edge', 'title': 'A negative edge: popped is not final', 'description': 'Node 1 is settled at 4, then beaten at 3 through 2 → 1 (−2).',
+               'table': 'dij_neg', 'trace': ntrace, 'elements': elements_for('dij_neg', 'dijNegNodes', BF_N)}])
 
 
 # ── 12. 0-1 BFS: a deque in place of Dijkstra's heap; a 0-edge goes to the front, a 1-edge to the back ──
@@ -3371,7 +3692,10 @@ def zero_one_bfs(n, adj, src):
                     dq.append(v)  # one step further: the back
     return dist"""
 ZOB_N = 7
-ZOB_EDGES = [(0, 1, 1), (0, 2, 0), (2, 3, 1), (2, 4, 0), (4, 1, 0), (1, 5, 1), (4, 6, 1), (3, 6, 0), (5, 6, 0)]
+# Two nodes are reached twice. 1: by the paid edge 0 → 1, then for free through 2 and 4 (to the front, at distance 0).
+# 6: by two paid edges through 3 (distance 2, to the back), then through the free edge 5 → 6 (distance 1, to the front,
+# ahead of the nodes waiting at 1 … and of its own stale entry).
+ZOB_EDGES = [(0, 1, 1), (0, 2, 0), (2, 3, 1), (2, 4, 0), (4, 1, 0), (1, 5, 1), (3, 6, 1), (5, 6, 0)]
 ZOB_POS = [(-6.0, 2.1), (-3.6, 3.7), (-3.6, 0.5), (-1.6, -0.6), (-1.6, 2.1), (0.8, 3.7), (0.8, 0.5)]
 ZOB_LEVEL = ['#77bfae', '#6ea8e0', '#e5a65c']   # distance 0, 1, 2
 ZOB_FREE = '#5fb3a3'                           # a 0-edge
@@ -3520,7 +3844,11 @@ Dijkstra needs a heap only to keep the waiting nodes **sorted by distance**. Wit
 
 So the deque only ever holds two distances, d at the front and d + 1 behind them, and `popleft` always takes the closest node, as Dijkstra's heap would, in O(1) instead of O(log V). Each cell reads **distance:node**.
 
-Here 1 is first reached by the paid edge 0 → 1 at distance 1, then by the free path 0 → 2 → 4 → 1 at distance **0**. It goes to the front, and its old entry at the back is taken later and finds nothing to improve: a node can sit in the deque twice, harmlessly. Teal edges are free; a node's colour is its distance (green 0, blue 1).
+Here 1 is first reached by the paid edge 0 → 1 at distance 1, then by the free path 0 → 2 → 4 → 1 at distance **0**. It goes to the front, and its old entry at the back is taken later and finds nothing to improve: a node can sit in the deque twice, harmlessly.
+
+The same happens one level on. Node 6 is first reached through 3 by a second paid edge, at distance **2** (orange), and goes to the back. Then the free edge 5 → 6 lowers it to **1**: it goes to the **front**, ahead of its own old entry. So the rule holds at every level, not only next to the start: the deque holds distance d at the front and d + 1 behind.
+
+Teal edges are free; a node's colour is its distance (green 0, blue 1, orange 2).
 
 With every weight 1, this is plain BFS; with weights larger than 1, use Dijkstra.
 
@@ -3624,6 +3952,7 @@ def a_star_trace():
     h = lambda rc: abs(rc[0] - AST_GOAL[0]) + abs(rc[1] - AST_GOAL[1])
     st = {'cell': -1, 'f': -1, 'd': -1, 'nb': -1, 'nd': -1, 'hn': -1, 'fn': -1, 'nbText': '—', 'cellText': '—',
           'g': [UNREACHED] * n, 'closed': [0] * n, 'prev': [-1] * n, 'heap': [], 'path': [], 'popped': 0,
+          'dij': [],   # on the last frame: the cells Dijkstra (h = 0) pops before the goal that A* never popped
           'checkText': 'check: —', 'result': '—'}
     trace, emit0 = recorder(st)
     def emit(line, message, returns=None):
@@ -3687,7 +4016,13 @@ def a_star_trace():
             emit(L('heapq.heappush'), f'g = {k["nd"]}, h = {h(nb)}: push it with f = {k["f"]}, reached from {st["cellText"]}.',
                  {'h(nb)': h(nb)})
     cost, popped = a_star_search(h, record)
-    _, dij_popped = a_star_search(lambda rc: 0)
+    # The same search with h = 0 is Dijkstra: which cells it pops before the goal.
+    dij_cells = []
+    _, dij_popped = a_star_search(lambda rc: 0, lambda event, **k: dij_cells.append(at(k['cell'])) if event == 'pop' else None)
+    mine = {i for i, x in enumerate(st['closed']) if x} | set(st['path'])
+    st['dij'] = sorted(set(dij_cells) - mine)
+    emit(L('return d  #'), f'For comparison, the blue cells are the {len(st["dij"])} more that Dijkstra (h = 0) pops before it reaches the goal: '
+         f'{dij_popped} pops against {popped}. It spreads evenly from the start; h kept A* from looking there.')
     return trace, cost, popped, dij_popped
 
 
@@ -3762,8 +4097,10 @@ def a_star_scene(header):
     known = f"{gk} < {UNREACHED}"
     on_path = f"keyIndex({c('path')}, idx) >= 0"
     start, goal = AST_START[0] * AST_COLS + AST_START[1], AST_GOAL[0] * AST_COLS + AST_GOAL[1]
+    # On the last frame, the cells only Dijkstra would have popped are blue.
     fill = (f"{cell('wall')} == 1 ? '{AST_WALL}' : ({on_path} ? '{AST_PATH}' : (idx == {c('cell')} ? '{GOLD}' : "
-            f"(arrayAt({c('closed')}, idx) == 1 ? '{AST_CLOSED}' : (keyIndex({c('inHeap')}, idx) >= 0 ? '{AST_OPEN}' : '{AST_UNSEEN}'))))")
+            f"(arrayAt({c('closed')}, idx) == 1 ? '{AST_CLOSED}' : (keyIndex({c('dij')}, idx) >= 0 ? '{BLUE}' : "
+            f"(keyIndex({c('inHeap')}, idx) >= 0 ? '{AST_OPEN}' : '{AST_UNSEEN}')))))")
     elements = [
         # One node per cell. Inside, g + h once the cell is reached; the corner tag marks the start and the goal.
         {'id': 'grid-cells', 'type': 'graph', 'label': 'grid', 'codeSymbol': 'grid', 'lengthExpr': str(AST_ROWS * AST_COLS),
@@ -3812,9 +4149,11 @@ Dijkstra pops the cell **closest to the start**, so it spreads out evenly in eve
 So A* prefers cells that look like they lie on a short **whole** path. When two cells tie on f, the one with the smaller h (nearer the goal) goes first, so A* keeps pressing on instead of widening. Each cell shows **g+h**; pink cells wait in the heap, green ones are expanded, and the gold chain is the path found.
 
 - **Admissible:** h must never **overestimate**. Manhattan distance can't: every step moves one row or one column, and walls only add steps. Then the first time the goal is popped, its cost is optimal.
+- **Consistent:** h never drops by more than the cost of the step taken (`h(a) ≤ cost(a, b) + h(b)`). Manhattan distance is. Then f never decreases along a path, so every cell's cost is **final when it is popped** and no cell is expanded twice.
+- **The pitfall:** many versions keep a `visited` set and never look at a popped cell again. That is only safe with a **consistent** h. With one that is admissible but not consistent, a cell can be popped before its best cost is known, and the closed-set version returns a wrong answer. This code is safe either way: it compares against `g` and re-pushes a cell reached more cheaply.
 - **h = 0** turns A* back into Dijkstra. The better h is (closer to the real cost, still never over), the fewer cells A* expands.
 
-Here a wall stands in the way, so A* first heads straight at it, then works round its lower end, and reaches the goal at cost **{cost}** after popping **{popped}** cells. Dijkstra on the same grid pops **{dij_popped}** cells before reaching the goal: {saved} more.
+Here a wall stands in the way, so A* first heads straight at it, then works round its lower end, and reaches the goal at cost **{cost}** after popping **{popped}** cells. Dijkstra on the same grid pops **{dij_popped}** cells before reaching the goal: {saved} more. The **last frame** shows them in blue: everything Dijkstra would have looked at and A* did not.
 
 **Cost:** the same worst case as Dijkstra, O((V + E) log V); usually far fewer cells.
 
@@ -3870,7 +4209,7 @@ def a_star_proof(cost):
             {'id': 'a-fewer', 'type': 'theorem', 'label': 'Why A* expands fewer cells than Dijkstra',
              'math': r"\text{expanded} \subseteq \{\, n : g^*(n) + h(n) \le C^* \,\}",
              'justification': 'A cell is only popped while its $f$ is at most $C^*$. With $h = 0$ that is every cell closer than the goal (Dijkstra); a larger admissible $h$ rules more of them out.',
-             'explanation': 'With the Manhattan distance (it also never drops by more than one per move, so it is consistent), a popped cell\'s cost is final, which is why the code can skip a stale entry instead of expanding a cell twice.'},
+             'explanation': 'The Manhattan distance also never drops by more than one per move, so it is consistent: a popped cell\'s cost is final, and no cell is pushed again after it is expanded. Skipping a stale entry is valid for any heuristic; what consistency adds is that a version with a visited set stays correct.'},
         ],
     }
 
@@ -3892,12 +4231,26 @@ BF_SOURCE = """def bellman_ford(n, edges, src):
     for u, v, w in edges:
         if dist[u] + w < dist[v]:
             return None  # still improving: a negative cycle
-    return dist, prev"""
+    return dist, prev
+
+
+def cheapest_within_k(n, edges, src, k):
+    dist = [float('inf')] * n
+    dist[src] = 0
+    for _ in range(k):
+        last = dist[:]  # the distances before this round
+        for u, v, w in edges:
+            if last[u] + w < dist[v]:
+                dist[v] = last[u] + w
+    return dist"""
 BF_N = 5
 # Listed so each round fixes one more edge of the path 0 → 2 → 1 → 3 → 4: it needs all n - 1 rounds.
 BF_EDGES = [(3, 4, 2), (1, 3, 3), (2, 1, -2), (0, 1, 4), (0, 2, 5), (2, 4, 8)]
 # The same graph with 3 → 2 of weight -5: the cycle 2 → 1 → 3 → 2 sums to -2 + 3 - 5 = -4.
 BF_CYCLE_EDGES = BF_EDGES + [(3, 2, -5)]
+# The same edges listed along the path 0 → 2 → 1 → 3 → 4: one round finds everything, the second is quiet.
+BF_LUCKY_EDGES = [(0, 2, 5), (2, 1, -2), (1, 3, 3), (3, 4, 2), (0, 1, 4), (2, 4, 8)]
+BF_K = 2   # cheapest_within_k's bound in its step
 BF_POS = [(-6.0, 2.1), (-3.5, 3.6), (-3.5, 0.6), (-1.0, 3.6), (1.5, 2.1)]
 BF_FIXED = '#77bfae'
 
@@ -3925,7 +4278,8 @@ def bellman_ford_trace(edges):
     emit(L('dist[src] = 0'), 'The source is 0 away from itself.')
     for i in range(n - 1):
         st.update(i=i, changed=-1, improved=[0] * n, ei=-1, u=-1, v=-1, w=0)
-        emit(L('for i in range(n - 1)'), f'Round {i + 1} of {n - 1}: after it, every shortest path of at most {i + 1} edge{"s" if i else ""} is found.')
+        emit(L('for i in range(n - 1)'), f'Round {i + 1} of {n - 1}: after it, every shortest path of at most {i + 1} edge{"s" if i else ""} is found '
+             f'(and maybe longer ones: a distance lowered in this round is used at once).')
         st['changed'] = 0
         emit(L('changed = False'), 'Nothing improved in this round yet.')
         for ei, (u, v, w) in enumerate(edges):
@@ -3937,22 +4291,26 @@ def bellman_ford_trace(edges):
             emit(L('if dist[u] + w < dist[v]'), f'Edge {u} → {v} ({w}): ' + (f'{u} is not reached yet, nothing to offer.' if du == INF else
                  f'through {u}, {v} is {du + w} away; ' + (f'better than {text(dv)}.' if better else f'no better than {text(dv)}.')))
             if better:
+                ahead = st['improved'][u] == 1   # dist[u] was itself lowered in this round
                 put('dist', v, du + w)
                 put('improved', v, 1)
-                emit(L('dist[v] = dist[u] + w'), f'Relax: dist[{v}] = {du + w}' + ('.' if dv == INF else f', down from {dv}.'))
+                emit(L('dist[v] = dist[u] + w'), f'Relax: dist[{v}] = {du + w}' + ('.' if dv == INF else f', down from {dv}.')
+                     + (f' dist[{u}] was itself lowered in this round, so this path is longer than the round guarantees: relaxing in place runs ahead.' if ahead else ''))
                 put('prev', v, u)
                 emit(L('prev[v] = u'), f'The best way to {v} now comes from {u}.')
                 st['changed'] = 1
                 emit(L('changed = True'), 'This round improved something: another round may improve more.')
             st['checkText'] = 'check: —'
         st.update(ei=-1, u=-1, v=-1, w=0)
-        emit(L('if not changed'), f'Round {i + 1} ' + ('lowered ' + ', '.join(str(k) for k, x in enumerate(st['improved']) if x) + ': keep going.'
+        emit(L('if not changed'), f'Round {i + 1} ' + ('lowered ' + ', '.join(str(k) for k, x in enumerate(st['improved']) if x)
+                                                        + (': keep going.' if i < n - 2 else ': that was the last round.')
                                                         if st['changed'] else 'changed nothing: every distance is final.'))
         if not st['changed']:
             emit(L('break  #'), 'Stop early: another round would find nothing either.')
             break
-    st.update(i=-1, phase=1, changed=-1, improved=[0] * n)
-    emit(L('for u, v, w in edges:', 'break  #'), f'{n - 1} rounds settle every shortest path, which has at most {n - 1} edges. One more pass: can anything still improve?')
+    st.update(i=-1, phase=1, improved=[0] * n)
+    emit(L('for u, v, w in edges:', 'break  #'), (f'A quiet round: every distance is final. One more pass confirms it: can anything still improve?' if not st['changed'] else
+          f'If no negative cycle is reachable, {n - 1} rounds have settled every shortest path (each has at most {n - 1} edges). One more pass checks: can anything still improve?'))
     for ei, (u, v, w) in enumerate(edges):
         st.update(ei=ei, u=u, v=v, w=w)
         du, dv = st['dist'][u], st['dist'][v]
@@ -3961,11 +4319,61 @@ def bellman_ford_trace(edges):
         emit(L('if dist[u] + w < dist[v]', 'break  #'), f'Edge {u} → {v} ({w}): ' + ('it still improves!' if better else 'no improvement.'))
         if better:
             st['result'] = 'None (negative cycle)'
-            emit(L('return None'), f'After {n - 1} rounds a shortest path cannot improve, unless it can loop forever: a cycle with negative total weight is reachable.')
+            emit(L('return None'), f'After {n - 1} rounds a shortest path cannot improve, unless it can loop forever: a cycle with negative total weight is reachable. Every round kept lowering the nodes on it.')
             return trace
         st['checkText'] = 'check: —'
     st.update(ei=-1, u=-1, v=-1, w=0, phase=1, result=str([text(x) for x in st['dist']]).replace("'", ''))
     emit(L('return dist, prev'), f'No negative cycle. Shortest distances from 0: {", ".join(text(x) for x in st["dist"])}; following prev back gives each path.')
+    return trace
+
+
+def within_k_trace(edges, k):
+    """cheapest_within_k from 0 over edges. Per frame: r (the round, -1 outside); ei, u, v, w; dist and last
+    (UNREACHED until reached) with distText and lastText; improved (lowered this round); checkText; result."""
+    F = 'def cheapest_within_k('
+    L = lambda t: line_of(BF_SOURCE, t, F)
+    INF = float('inf')
+    n = BF_N
+    text = lambda x: '∞' if x == INF else str(x)
+    st = {'r': -1, 'ei': -1, 'u': -1, 'v': -1, 'w': 0, 'dist': [INF] * n, 'last': [INF] * n, 'improved': [0] * n,
+          'checkText': 'check: —', 'result': '—'}
+    trace, emit0 = recorder(st)
+    def emit(line, message):
+        emit0(line, message)
+        f = trace[-1]
+        for key in ('dist', 'last'):
+            f[key + 'Text'] = [text(x) for x in f[key]]
+            f[key] = [UNREACHED if x == INF else x for x in f[key]]
+    def put(key, i, x): st[key] = [x if j == i else y for j, y in enumerate(st[key])]
+    emit(L('dist = [float'), f'Cheapest way to each node using at most k = {k} edges. Every distance starts unknown.')
+    put('dist', 0, 0)
+    emit(L('dist[src] = 0'), 'The source is 0 away from itself, with no edges.')
+    for r in range(k):
+        st.update(r=r, improved=[0] * n, ei=-1, u=-1, v=-1, w=0)
+        emit(L('for _ in range(k)'), f'Round {r + 1} of {k}: after it, dist must hold paths of at most {r + 1} edge{"s" if r else ""}, and no longer ones.')
+        st['last'] = list(st['dist'])
+        emit(L('last = dist[:]'), f'Copy the distances as they stand: paths of at most {r} edge{"s" if r != 1 else ""}. This round reads only the copy, so each new path adds exactly one edge.')
+        for ei, (u, v, w) in enumerate(edges):
+            st.update(ei=ei, u=u, v=v, w=w)
+            lu, du, dv = st['last'][u], st['dist'][u], st['dist'][v]
+            better = lu + w < dv
+            st['checkText'] = (f'last[{u}] = ∞: skip' if lu == INF else
+                               f'last[u] + w = {lu} + {w} = {lu + w} ' + ('<' if better else '≥') + f' dist[{v}] = {text(dv)}')
+            if lu == INF and du != INF:
+                msg = (f'Edge {u} → {v} ({w}): last[{u}] is ∞, because {u} was only reached in this round. Reading dist[{u}] = {du} instead '
+                       f'would set dist[{v}] = {du + w}, a path of {r + 2} edges in round {r + 1}. The copy prevents it.')
+            elif lu == INF:
+                msg = f'Edge {u} → {v} ({w}): {u} is not reached yet, nothing to offer.'
+            else:
+                msg = f'Edge {u} → {v} ({w}): through {u}, {v} is {lu + w} away; ' + (f'better than {text(dv)}.' if better else f'no better than {text(dv)}.')
+            emit(L('if last[u] + w < dist[v]'), msg)
+            if better:
+                put('dist', v, lu + w)
+                put('improved', v, 1)
+                emit(L('dist[v] = last[u] + w'), f'dist[{v}] = {lu + w}' + ('.' if dv == INF else f', down from {dv}.'))
+            st['checkText'] = 'check: —'
+    st.update(r=-1, ei=-1, u=-1, v=-1, w=0, improved=[0] * n, result=str([text(x) for x in st['dist']]).replace("'", ''))
+    emit(L('return dist'), f'With at most {k} edges: {", ".join(text(x) for x in st["dist"])}. A node still ∞ needs more than {k} edges.')
     return trace
 
 
@@ -3981,6 +4389,9 @@ def bellman_ford_sections():
           hint='If any edge can still lower a distance after n - 1 rounds, a negative cycle is reachable and there is no shortest path.',
           prompt='Explain why an improvement in the extra pass proves a negative cycle.'),
         S('b-return', 'Distances and the path tree', 'return dist, prev', None),
+        S('b-k', 'At most k edges: relax from a copy', 'def cheapest_within_k(', 'return dist', after='def cheapest_within_k(',
+          hint='Run k rounds, but in each one read the distances from a copy made before the round, so a path grows by one edge per round.',
+          prompt='Explain why "at most k edges" needs a copy of the previous round\'s distances, and what goes wrong when relaxing in place.'),
     ]
 
 
@@ -3997,7 +4408,14 @@ def bellman_ford_annotations():
         doc('src', 'The node every distance is measured from.'),
         doc('dist', 'The best known distance from `src` to each node; $\\infty$ until reached.'),
         doc('prev', 'The node each node\'s best distance comes from: follow it back to rebuild the path.'),
-        doc('i', 'The round, $0$ to $n - 2$. After round $i$, every shortest path of at most $i + 1$ edges is found.'),
+        doc('i', 'The round, $0$ to $n - 2$. After round $i$, every shortest path of at most $i + 1$ edges is found. Longer '
+                 'ones may be found too: a distance lowered earlier in the round is used at once.'),
+        doc('k', 'The most edges a path may use. "At most k stops" is $k + 1$ edges.'),
+        doc('last', 'The distances as they were **before this round**. Reading these (not `dist`) means a path found in this '
+                    'round cannot be extended again in the same round: each round adds exactly one edge.'),
+        kg(doc('cheapest_within_k', 'The cheapest path from `src` to each node using **at most `k` edges** (Cheapest Flights '
+                                    'Within K Stops, with `k + 1` edges). Bellman-Ford\'s rounds, each relaxing from a copy.'),
+           'dsa.bellman-ford', 'dsa.shortest-path'),
         doc('changed', 'Whether this round lowered any distance. A quiet round means the next one would find nothing either.'),
         doc('u', 'The edge\'s tail: where it starts.'),
         doc('v', 'The edge\'s head: where it ends.'),
@@ -4053,7 +4471,7 @@ def bellman_ford_proof(dist):
             {'id': 'b-cycle', 'type': 'theorem', 'label': 'An improvement after n − 1 rounds proves a negative cycle',
              'math': r"\exists (u, v):\ \mathrm{dist}[u] + w(u, v) < \mathrm{dist}[v] \;\Longrightarrow\; \text{a negative cycle is reachable from } s",
              'justification': 'Suppose no negative cycle were reachable. Then every distance would already equal $\\delta(v)$, and $\\delta(v) \\le \\delta(u) + w(u, v)$ for every edge (the triangle inequality), so no edge could improve anything. Contradiction.',
-             'explanation': 'In the second step, the cycle 2 → 1 → 3 → 2 sums to −4: each lap lowers the distances again, so the check pass still finds an improvement and the function returns None.'},
+             'explanation': 'In the negative-cycle step, the cycle 2 → 1 → 3 → 2 sums to −4: each lap lowers the distances again, so the check pass still finds an improvement and the function returns None.'},
             {'id': 'b-cost', 'type': 'step', 'label': 'Cost',
              'math': r"O(V \cdot E)",
              'justification': '$n - 1$ rounds, each relaxing all $E$ edges, then one more pass for the check.'},
@@ -4064,6 +4482,7 @@ def bellman_ford_proof(dist):
 def bellman_ford_scene(header):
     L = lambda t, after=None: line_of(BF_SOURCE, t, after)
     trace, ctrace = bellman_ford_trace(BF_EDGES), bellman_ford_trace(BF_CYCLE_EDGES)
+    ltrace, ktrace = bellman_ford_trace(BF_LUCKY_EDGES), within_k_trace(BF_EDGES, BF_K)
     def nodes(edges):
         out = [[(b, w) for a, b, w in edges if a == i] for i in range(BF_N)]
         weights = [[next((w for a, b, w in edges if (a, b) == (i, j)), 0) for j in range(BF_N)] for i in range(BF_N)]
@@ -4118,28 +4537,76 @@ def bellman_ford_scene(header):
         ]
     # Both runs share bellman_ford.py, so the code ref and the labels name the same file.
     file = 'bellman-ford'
+    def k_elements(table, step):
+        """cheapest_within_k's view: the graph, the edge list, and last above dist (the copy the round reads)."""
+        KL = lambda t: line_of(BF_SOURCE, t, 'def cheapest_within_k(')
+        c = lambda col: f"dataTable('{table}', frame, '{col}')"
+        cur = f"idx == {c('u')} and to == {c('v')}"
+        node = lambda col: f"dataTable('bfNodes', idx, '{col}')"
+        fill = (f"idx == {c('v')} ? '{GOLD}' : (arrayAt({c('improved')}, idx) == 1 ? '{BF_FIXED}' : "
+                f"(arrayAt({c('dist')}, idx) < {UNREACHED} ? '{BLUE}' : ''))")
+        row = lambda id, y, extra: {'id': id, 'type': 'array', 'label': id, 'codeSymbol': id, 'labelSide': 'left', 'origin': [-4.6, y, 0],
+                                    'cellSize': 1.0, 'fontSize': 15, 'indexFontSize': 10, 'axisLabels': 'plane', 'itemType': 'text',
+                                    'lengthExpr': str(BF_N), 'valueExpr': f"arrayAt({c(id + 'Text')}, idx)", **extra}
+        return [
+            {'id': 'graph', 'type': 'graph', 'label': 'graph', 'lengthExpr': str(BF_N), 'valueExpr': 'idx',
+             'nodeShape': 'rect', 'nodeWidth': 0.75, 'nodeHeight': 0.75, 'nodeCornerRadius': 0.375, 'valueLabel': 'inside', 'showIndices': False,
+             'positionExpr': [node('x'), node('y'), '0'], 'colorExpr': fill,
+             'connectTo': {'indexExpr': node('adj'), 'pinned': True, 'arrow': True, 'color': '#4a5563',
+                           'colorExpr': f"{cur} ? '{GOLD}' : ''", 'highlightExpr': cur, 'widthExpr': f"{cur} ? 2.4 : 1.2",
+                           'labelExpr': f"concat(arrayAt({node('w')}, to))"}},
+            {'id': 'edges', 'type': 'array', 'label': 'edges', 'codeSymbol': 'edges', 'labelSide': 'left', 'origin': [-4.6, -1.5, 0],
+             'cellSize': 1.2, 'fontSize': 15, 'indexFontSize': 10, 'axisLabels': 'plane', 'itemType': 'text', 'lengthExpr': str(len(BF_EDGES)),
+             'valueExpr': "dataTable('bfEdges', idx, 'name')", 'highlightExpr': f"idx == {c('ei')}",
+             'colorExpr': f"idx == {c('ei')} ? '{GOLD}' : ''"},
+            # last is what the round reads (its u cell lit); dist is what it writes (its v cell lit).
+            row('last', -2.9, {'highlightExpr': f"idx == {c('u')}", 'colorExpr': f"idx == {c('u')} ? '{BLUE}' : ''"}),
+            row('dist', -4.2, {'highlightExpr': f"idx == {c('v')}", 'colorExpr': f"arrayAt({c('improved')}, idx) == 1 ? '{BF_FIXED}' : ''"}),
+            label('src', "'src = 0'", ['graph', '0'], KL('def cheapest_within_k('), step),
+            label('k', f"'k = {BF_K}'", None, KL('def cheapest_within_k('), step),
+            label('round', f"{c('r')} < 0 ? 'round: —' : concat('round ', {c('r')} + 1, ' of {BF_K}')", None, KL('for _ in range(k)'), step),
+            label('u', f"{c('u')} < 0 ? 'u: —' : concat('u = ', {c('u')})", ['graph', c('u')], KL('for u, v, w in edges'), step),
+            label('v', f"{c('v')} < 0 ? 'v: —' : concat('v = ', {c('v')})", ['graph', c('v')], KL('for u, v, w in edges'), step),
+            label('w', f"{c('ei')} < 0 ? 'w: —' : concat('w = ', {c('w')})", None, KL('for u, v, w in edges'), step),
+            label('last-u', f"{c('u')} < 0 ? 'last[u]: —' : concat('last[u] = ', arrayAt({c('lastText')}, {c('u')}))",
+                  ['last', c('u')], KL('if last[u] + w < dist[v]'), step),
+            {**label('dist-v', f"{c('v')} < 0 ? 'dist[v]: —' : concat('dist[v] = ', arrayAt({c('distText')}, {c('v')}))",
+                     ['dist', c('v')], KL('if last[u] + w < dist[v]'), step), 'highlightExpr': f"{c('v')} >= 0"},
+            {**label('check', c('checkText'), None, KL('if last[u] + w < dist[v]'), step), 'highlightExpr': f"not equalText({c('checkText')}, 'check: —')"},
+            label('result', f"concat('result: ', {c('result')})", None, KL('return dist'), step),
+        ]
     scene = run_scene(file, 'Negative edges (Bellman-Ford)', header, f"""**Signal:** shortest paths when weights can be **negative**; "at most k edges" or "k stops"; "detect a negative cycle" (arbitrage, impossible schedules).
 
 Dijkstra trusts that the closest node in the heap is final. A negative edge breaks that: a node settled early can be beaten later by a detour through a negative edge. Bellman-Ford trusts nothing early. It simply **relaxes every edge, round after round**:
 
-- **Round i** fixes one more edge of every shortest path: after round $i$, every shortest path that uses at most $i$ edges is found.
+- **Round i** fixes one more edge of every shortest path: after round $i$, every shortest path that uses at most $i$ edges is found. It may find longer ones too: a distance lowered early in a round is used by the edges after it in the same round.
 - A shortest path visits each node at most once, so it has at most **n − 1 edges**: n − 1 rounds are enough. A round that changes nothing means everything is final already, so the loop can stop early.
 - **One more pass** checks the result: if an edge can still lower a distance, the path can keep improving by going round a **negative cycle**, and shortest distances do not exist.
 
 Here the edges are listed in an unlucky order, so each round reaches only one more edge along the path 0 → 2 → 1 → 3 → 4 (weights 5, −2, 3, 2): dist[1] drops from 4 to **3** through the negative edge, and dist[4] from 13 to 9 to **8**, needing all 4 rounds. Green marks what a round lowered; the thick edges are each node's `prev`, the shortest-path tree.
 
-The second step adds the edge 3 → 2 of weight −5: the cycle 2 → 1 → 3 → 2 sums to **−4**, every round keeps lowering it, and the check pass returns `None`.
+Four steps:
+
+1. **The unlucky order** above: all 4 rounds are needed. Even so, round 1 already sets dist[4] = 13 through 0 → 2 → 4, a **two-edge** path, because dist[2] had just been lowered: relaxing in place runs ahead of the guarantee.
+2. **The same edges in path order:** round 1 finds every final distance, round 2 changes nothing, and the loop **stops early**. The order decides how fast, never whether the answer is right.
+3. **A negative cycle:** adding 3 → 2 of weight −5 makes the cycle 2 → 1 → 3 → 2 sum to **−4**. Every round keeps lowering it, and the check pass returns `None`.
+4. **At most k edges** (`cheapest_within_k`): running ahead is harmless for shortest paths but **wrong** when the number of edges is limited. With k = 1, relaxing in place would report node 4 at 13, which takes two edges. Each round must read a **copy** of the distances made before it, so a path grows by exactly one edge per round. "At most k stops" is k + 1 edges.
 
 **Cost:** O(V · E): n − 1 rounds of E relaxations.
 
-**Practice:** Cheapest Flights Within K Stops (relax from a copy of the last round's `dist`, k + 1 rounds), Network Delay Time, detecting arbitrage.""",
-        'Explain why relaxing every edge n − 1 times finds every shortest path even with negative edges, why the edge order changes only how fast, and how the extra pass detects a negative cycle. Ask the learner to predict which distances the next round lowers.',
+**Practice:** Cheapest Flights Within K Stops (step 4, with k + 1 rounds), Network Delay Time, detecting arbitrage.""",
+        'Explain why relaxing every edge n − 1 times finds every shortest path even with negative edges, why the edge order changes only how fast, how the extra pass detects a negative cycle, and why "at most k edges" must relax from a copy of the previous round. Ask the learner to predict which distances the next round lowers.',
         'bellman_ford.py', BF_SOURCE, trace, elements('trace', 'bfNodes', 'bfEdges', BF_EDGES, file),
         sections=bellman_ford_sections(), annotations=bellman_ford_annotations(),
-        data={'bfNodes': nodes(BF_EDGES), 'bfCycleNodes': nodes(BF_CYCLE_EDGES), 'bfEdges': elist(BF_EDGES), 'bfCycleEdges': elist(BF_CYCLE_EDGES)},
+        data={'bfNodes': nodes(BF_EDGES), 'bfCycleNodes': nodes(BF_CYCLE_EDGES), 'bfEdges': elist(BF_EDGES), 'bfCycleEdges': elist(BF_CYCLE_EDGES),
+              'bfLuckyEdges': elist(BF_LUCKY_EDGES)},
         first={'title': 'Relax every edge, round after round', 'description': 'n − 1 rounds over the edge list, then a check pass.'},
-        more=[{'id': 'negative-cycle', 'title': 'A negative cycle', 'description': 'Add 3 → 2 (−5): the cycle 2 → 1 → 3 → 2 sums to −4.',
-               'table': 'bf_cycle', 'trace': ctrace, 'elements': elements('bf_cycle', 'bfCycleNodes', 'bfCycleEdges', BF_CYCLE_EDGES, file)}])
+        more=[{'id': 'path-order', 'title': 'The same edges in path order', 'description': 'One round finds everything; a quiet second round stops the loop.',
+               'table': 'bf_lucky', 'trace': ltrace, 'elements': elements('bf_lucky', 'bfNodes', 'bfLuckyEdges', BF_LUCKY_EDGES, file)},
+              {'id': 'negative-cycle', 'title': 'A negative cycle', 'description': 'Add 3 → 2 (−5): the cycle 2 → 1 → 3 → 2 sums to −4.',
+               'table': 'bf_cycle', 'trace': ctrace, 'elements': elements('bf_cycle', 'bfCycleNodes', 'bfCycleEdges', BF_CYCLE_EDGES, file)},
+              {'id': 'within-k', 'title': 'At most k edges: relax from a copy', 'description': f'k = {BF_K}: each round reads the distances from before it.',
+               'table': 'bf_k', 'trace': ktrace, 'elements': k_elements('bf_k', file)}])
     final = [x for x in trace[-1]['distText']]
     scene['proof'] = bellman_ford_proof(', '.join(final))
     return scene
@@ -4417,19 +4884,23 @@ def code_sections(scene_id):
               prompt='Explain why each edge is recorded twice, in both the list and the matrix, and what each form costs in space and in lookup time.'),
             S('r-return', 'Hand back both forms', 'return adj, matrix', None,
               hint='Return the adjacency list and the matrix.'),
+            S('r-ask', 'Ask each form the same questions', 'def compare(', 'return from_list',
+              hint='Get a node\'s neighbours from the list and from the matrix, then check one edge in the matrix and in the list.',
+              prompt='Explain what each form has to look at to list a node\'s neighbours and to check one edge, and why traversals prefer the list.'),
         ]
     if scene_id == 'dfs':
         S = lambda *a, **k: section(DFS_SOURCE, *a, **k)
         return [
-            S('d-init', 'Nothing visited, no order yet', 'def dfs_order(', 'order = []',
-              hint='Remember which nodes were visited, and the order they were reached in.'),
+            S('d-init', 'Nothing visited, no order yet', 'def dfs_order(', 'components = 0',
+              hint='Remember which nodes were visited, the order they were reached in, and how many pieces were found.'),
             S('d-visit', 'Visit u: mark it, record it', 'def dfs(u)', 'order.append(u)',
               hint='On arriving at u, mark it visited at once, so no other path enters it again, and record it.'),
             S('d-deeper', 'Go deeper into each new neighbour', 'for v in adj[u]', 'dfs(v)',
               hint='For each neighbour not seen yet, go all the way down from it before trying the next one.',
               prompt='Explain how this loop and the recursive call make the search go deep first, and what the call stack holds while it does.'),
-            S('d-start', 'Start at 0, return the order', 'dfs(0)', 'return order',
-              hint='Start the search at node 0; the order is the answer.'),
+            S('d-start', 'Search from every node not yet reached', 'for s in range(n)', 'return order',
+              hint='Try every node as a start; one not yet visited begins a new piece of the graph. Count the pieces.',
+              prompt='Explain why one call to dfs is not enough for a graph in several pieces, and how the loop counts the components.'),
         ]
     if scene_id == 'bfs':
         S = lambda *a, **k: section(BFS_SOURCE, *a, **k)
@@ -4483,6 +4954,13 @@ def code_sections(scene_id):
               prompt='Explain why this version paints a cell when it is queued rather than when it is taken, and how its order of painting differs from the recursive fill.'),
             S('q-return', 'Return the painted image', 'return image', None, 'queue.append((nr, nc))',
               hint='When the queue is empty the region is painted.'),
+            S('i-setup', 'No island counted yet', 'def count_islands(', 'count = 0', 'def count_islands(',
+              hint='Read the grid\'s size and start the count at 0.'),
+            S('i-sink', 'Sink one island: a flood fill', 'def sink(r, c)', 'sink(r + dr, c + dc)', 'def count_islands(',
+              hint='A flood fill that turns land into water: off the grid or not land, return; otherwise sink the cell and spread to its four neighbours.'),
+            S('i-scan', 'Scan every cell; each unsunk land cell is a new island', 'for r in range(rows)', 'return count', 'def count_islands(',
+              hint='Visit every cell. Land that no fill has reached starts a new island: count it, then sink the whole island.',
+              prompt='Explain why scanning every cell and filling from each unvisited land cell counts the islands, and how sinking a cell serves as the visited mark.'),
         ]
     return []
 

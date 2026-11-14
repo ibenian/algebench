@@ -270,7 +270,7 @@ export function setupCodePanel(): void {
     codeFullscreen(fullButton);
     // The path on the left, its controls in a column of their own that wraps within itself when the pane is narrow.
     const titleTools=document.createElement('div');titleTools.className='code-file-tools';
-    titleTools.append(modes,hideCode,copyFile,ask,codePromptsMenu(),viewSettingsMenu(),fullButton);
+    titleTools.append(modes,hideCode,copyFile,ask,codePromptsMenu(),fullButton,viewSettingsMenu());
     title.append(titleText,titleTools);
     // The edge between the file list and the code resizes them, as Type along's top edge does: the code starts at
     // its usual height; a drag gives it more or less room (kept per browser), a double-click restores it.
