@@ -2045,7 +2045,32 @@ def ladder_length(begin, end, words):
                 if nxt in words and nxt not in seen:
                     seen.add(nxt)
                     queue.append((nxt, steps + 1))
-    return 0"""
+    return 0
+
+def open_lock(deadends, target, digits=10):
+    start = '0' * len(target)
+    seen = set(deadends)  # blocked states: never to be entered
+    if start in seen:
+        return -1
+    seen.add(start)
+    queue = deque([(start, 0)])
+    while queue:
+        state, turns = queue.popleft()
+        if state == target:
+            return turns
+        for i in range(len(state)):
+            for step in (1, -1):
+                d = (int(state[i]) + step) % digits  # the dial wraps round
+                nxt = state[:i] + str(d) + state[i + 1:]
+                if nxt not in seen:
+                    seen.add(nxt)
+                    queue.append((nxt, turns + 1))
+    return -1"""
+# open_lock's run: two dials of three digits (9 states); both states next to the start on the way to the target are dead ends.
+LOCK_DIGITS, LOCK_TARGET, LOCK_DEAD = 3, '11', ['01', '10']
+# Dial values in the order they are drawn (dial 1 across, dial 2 down).
+LOCK_COLS, LOCK_ROWS = [0, 1, 2], [2, 0, 1]
+LOCK_STATES = [f'{a}{b}' for b in LOCK_ROWS for a in LOCK_COLS]
 WL_BEGIN, WL_END = 'hit', 'cog'
 WL_WORDS = ['hot', 'dot', 'dog', 'lot', 'log', 'cog']
 # Every word the search can meet, laid out by its distance from the start; nothing is drawn until it is discovered.
@@ -2144,7 +2169,80 @@ def ladder_annotations():
         doc_expr(S, 'if nxt in words and nxt not in seen', 'nxt in words and nxt not in seen', 'A real node, and a new one. `word` itself comes up here too (when `ch` is its own letter) and is skipped as seen.'),
         doc_expr(S, 'seen.add(nxt)', 'seen.add(nxt)', 'Marked when queued, as in every BFS, so no word is queued twice.'),
         doc_block(S, 'for i in range(len(word))', 'queue.append((nxt, steps + 1))', 'For a word of length $L$: $26L$ candidates, each built in $O(L)$. Over $N$ words that is $O(N \\cdot 26 \\cdot L^2)$. Comparing every pair of words instead would be $O(N^2 L)$: worse when the list is long.'),
+        kg(doc('open_lock', 'Open the Lock: the fewest single-click turns from all zeros to `target`, never showing a state in `deadends`; `-1` when it cannot be done. The states are never listed: each one\'s neighbours are computed from its digits.'),
+           'dsa.implicit-graph', 'dsa.bfs', 'dsa.shortest-path'),
+        doc('deadends', 'States the lock must never show.'),
+        doc('target', 'The state to reach, as a string of digits.'),
+        doc('digits', 'How many digits each dial has: 10 on the real lock, 3 in this run so the whole state space fits on screen.'),
+        doc('start', 'All zeros, with as many dials as `target` has.'),
+        doc('state', 'The state being expanded: the nearest one still waiting.'),
+        doc('turns', 'How many moves from the start reached `state`.'),
+        doc('step', 'The direction of the turn: `1` up, `-1` down.'),
+        doc('d', 'The digit dial `i` shows after the turn.'),
+        kg(doc_expr(S, 'seen = set(deadends)', 'set(deadends)', 'The whole treatment of blocked states. A dead end is "already seen", so it is never queued and never expanded. No second test is needed in the loop.'),
+           'dsa.visited-set', 'dsa.implicit-graph'),
+        doc_expr(S, 'if start in seen', 'start in seen', 'The one case the trick does not cover by itself: the start is queued without being tested.'),
+        doc_expr(S, 'd = (int(state[i]) + step) % digits', '(int(state[i]) + step) % digits', 'The wrap: one up from the last digit is 0, and one down from 0 is the last digit. Python\'s `%` returns a non-negative result for `-1`.'),
+        kg(doc_expr(S, 'nxt = state[:i] + str(d) + state[i + 1:]', 'state[:i] + str(d) + state[i + 1:]', 'The neighbour function: every state has exactly two neighbours per dial. A string, so it can go in a set.'),
+           'dsa.implicit-graph', 'dsa.bfs'),
+        doc_block(S, 'for i in range(len(state))', 'queue.append((nxt, turns + 1))', 'With $D$ dials of 10 digits there are $10^D$ states, each with $2D$ neighbours built in $O(D)$: $O(10^D \\cdot D^2)$. For the real lock, 10,000 states and 8 moves each.'),
     ]
+
+
+def lock_trace(deadends, target, digits):
+    """open_lock(deadends, target, digits). Per frame: cur (the node of the state taken; −1 none), state and turns;
+    mark (per node: 0 unseen, 1 queued, 2 expanded, 3 a dead end); kids0 … (per node, the nodes it discovered);
+    queue (as 'state:turns'); nxt (the candidate, or —) and nxtAt (its node; −1 none); test; result."""
+    L = lambda t: line_of(WL_SOURCE, t, 'def open_lock(')
+    at = {x: k for k, x in enumerate(LOCK_STATES)}
+    N = len(LOCK_STATES)
+    st = {'cur': -1, 'state': '—', 'turns': 0, 'mark': [0] * N, 'queue': [], 'nxt': '—', 'nxtAt': -1, 'test': '', 'result': '—',
+          **{f'kids{i}': [] for i in range(N)}}
+    trace, emit = recorder(st)
+    setm = lambda x, v: [v if k == at[x] else y for k, y in enumerate(st['mark'])]
+    start = '0' * len(target)
+    emit(L('def open_lock('), f'A lock with {len(target)} dials of {digits} digits each, showing {start}. One move turns one dial one click, either way, and it wraps round. '
+         f'Reach {target} in the fewest moves without ever showing a dead end ({", ".join(deadends)}). No list of states is given, only the rule.')
+    emit(L("start = '0' * len(target)"), f'The start state is {start}. There are {digits ** len(target)} states in all; the picture leaves room for each, but the code never lists them.')
+    seen = set(deadends)
+    for x in deadends: st['mark'] = setm(x, 3)
+    emit(L('seen = set(deadends)'), f'Put the dead ends in seen before the search begins. The check that stops a state being queued twice now also keeps the search out of them, with no extra code.')
+    emit(L('if start in seen'), f'{start} is not a dead end, so there is something to search.')
+    seen.add(start); st['mark'] = setm(start, 1)
+    queue = [(start, 0)]; st['queue'] = [f'{a}:{b}' for a, b in queue]
+    came = {}
+    emit(L('queue = deque([(start, 0)])'), f'Queue {start} with 0 turns. This problem counts moves, so it starts at 0; Word Ladder counted words and started at 1.')
+    while queue:
+        state, turns = queue.pop(0)
+        st.update(cur=at[state], state=state, turns=turns, queue=[f'{a}:{b}' for a, b in queue], nxt='—', nxtAt=-1, test='')
+        emit(L('state, turns = queue.popleft()'), f'Take {state}, {turns} turn{"" if turns == 1 else "s"} from the start.')
+        st['test'] = f"'{state}' == '{target}' → {state == target}"
+        if state == target:
+            emit(L('if state == target'), f'{state} is the target.')
+            st['result'] = str(turns); st['test'] = ''
+            route = [state]
+            while route[-1] != start: route.append(came[route[-1]])
+            emit(L('return turns'), f'{turns} turns: {" → ".join(reversed(route))}. Without the dead ends it would be 2 (00 → 10 → 11); with both blocked, BFS went the other way round dial 1, where 0 wraps to 2, '
+                 f'without being told how. It expanded {sum(1 for m in st["mark"] if m == 2)} of the {digits ** len(target) - len(deadends)} open states.')
+            return trace
+        emit(L('if state == target'), f'{state} is not the target: generate its neighbours, two per dial.')
+        for i in range(len(state)):
+            for step in (1, -1):
+                d = (int(state[i]) + step) % digits
+                nxt = state[:i] + str(d) + state[i + 1:]
+                new = nxt not in seen
+                st.update(nxt=nxt, nxtAt=at[nxt], test=f"'{nxt}' not in seen → {new}")
+                how = f'dial {i + 1} {"up" if step == 1 else "down"}: {state[i]} → {d}' + (' (wraps)' if abs(int(state[i]) - d) > 1 else '')
+                if not new:
+                    emit(L('if nxt not in seen'), f'{how} gives {nxt}, ' + ('a dead end: it was put in seen at the start. Skip it.' if nxt in deadends else 'already seen. Skip it.'))
+                    continue
+                seen.add(nxt); queue.append((nxt, turns + 1)); came[nxt] = state
+                st['mark'] = setm(nxt, 1); st[f'kids{at[state]}'] = st[f'kids{at[state]}'] + [at[nxt]]
+                st['queue'] = [f'{a}:{b}' for a, b in queue]
+                emit(L('queue.append((nxt, turns + 1))'), f'{how} gives {nxt}: new. Mark it and queue it at {turns + 1} turn{"" if turns == 0 else "s"}.')
+        st['mark'] = setm(state, 2)
+        st.update(nxt='—', nxtAt=-1, test='')
+    return trace
 
 
 def ladder_sections():
@@ -2159,6 +2257,15 @@ def ladder_sections():
           prompt='Explain how this loop stands in for an adjacency list: what the nodes and edges are, why the neighbours are generated rather than stored, and what one expansion costs.'),
         S('s-fail', 'The queue ran out: no chain', 'return 0', None, 'queue.append((nxt, steps + 1))',
           hint='If every reachable word was expanded without meeting the target, there is no chain.'),
+        S('l-setup', 'Dead ends go into seen first', 'def open_lock(', 'queue = deque([(start, 0)])',
+          hint='The start is all zeros. Put the blocked states into the seen set; if the start is one of them give up, otherwise mark it and queue it with 0 turns.'),
+        S('l-take', 'Take the nearest state; stop at the target', 'while queue', 'return turns', after='def open_lock(',
+          hint='Take from the front. If it is the target, its number of turns is the answer.'),
+        S('l-moves', 'Generate the neighbours: one dial, one click', 'for i in range(len(state))', 'queue.append((nxt, turns + 1))',
+          hint='For each dial and each direction, compute the new digit (wrapping round) and build the new state; if it is not seen, mark it and queue it one turn further.',
+          prompt='Explain how arithmetic on the digits stands in for an adjacency list here, how many neighbours a state has, and why putting the dead ends in seen is all the blocking that is needed.'),
+        S('l-fail', 'The queue ran out: the target is walled off', 'return -1', None, 'queue.append((nxt, turns + 1))',
+          hint='If the queue empties without meeting the target, it cannot be reached.'),
     ]
 
 
@@ -2198,6 +2305,33 @@ def state_space_scene(header):
          'highlightExpr': f"{tr('i')} >= 0"},
         label('result', f"concat('result: ', {tr('result')})", None, L('return steps'), 'state-space'),
     ]
+    # The lock step: all 16 states laid out by their dials; arrows are who discovered whom.
+    ltrace = lock_trace(LOCK_DEAD, LOCK_TARGET, LOCK_DIGITS)
+    lk = lambda col: f"dataTable('lock', frame, '{col}')"
+    LL = lambda t: line_of(WL_SOURCE, t, 'def open_lock(')
+    m = f"arrayAt({lk('mark')}, idx)"
+    target_at = LOCK_STATES.index(LOCK_TARGET)
+    lock_elements = [
+        {'id': 'graph', 'type': 'graph', 'label': 'every state (never stored)', 'lengthExpr': str(len(LOCK_STATES)), 'itemType': 'string',
+         'valueExpr': "dataTable('lockNodes', idx, 'name')",
+         'positionExpr': ["dataTable('lockNodes', idx, 'x')", "dataTable('lockNodes', idx, 'y')", '0'],
+         'nodeShape': 'rect', 'nodeWidth': 1.2, 'nodeHeight': 0.8, 'nodeCornerRadius': 0.3, 'valueLabel': 'inside', 'showIndices': False,
+         'axisLabels': 'plane',
+         'colorExpr': f"idx == {lk('cur')} ? '{GOLD}' : (idx == {lk('nxtAt')} ? '#e5a65c' : ({m} == 3 ? '#e06c75' : ({m} == 1 ? '#e67db0' : ({m} == 2 ? '#77bfae' : (idx == {target_at} ? '#b69bea' : '#1f2937')))))",
+         'connectTo': {'indexExpr': "dataTable('lock', frame, concat('kids', idx))", 'pinned': True, 'arrow': True, 'bendExpr': '0',
+                       'color': '#77bfae', 'highlightExpr': 'true'}},
+        {'id': 'queue', 'type': 'array', 'label': 'queue', 'codeSymbol': 'queue', 'labelSide': 'left', 'itemType': 'text', 'origin': [-4.4, -2.2, 0],
+         'cellSize': 1.5, 'fontSize': 15, 'axisLabels': 'plane', 'showIndices': False, 'color': '#e67db0',
+         'lengthExpr': f"arrayCount({lk('queue')})", 'valueExpr': f"arrayAt({lk('queue')}, idx)",
+         'highlightExpr': f"idx == arrayCount({lk('queue')}) - 1 and {lk('line')} == {LL('queue.append((nxt, turns + 1))')}"},
+        label('state', f"concat('state = ', {lk('state')})", ['graph', lk('cur')], LL('state, turns = queue.popleft()'), 'state-space'),
+        label('turns', f"{lk('cur')} < 0 ? 'turns: —' : concat('turns = ', {lk('turns')})", None, LL('state, turns = queue.popleft()'), 'state-space'),
+        label('target', f"'target = {LOCK_TARGET},  dead ends: {', '.join(LOCK_DEAD)}'", ['graph', str(target_at)], LL('def open_lock('), 'state-space'),
+        label('nxt', f"concat('nxt = ', {lk('nxt')})", ['graph', lk('nxtAt')], LL('nxt = state[:i]'), 'state-space'),
+        {**label('test', f"equalText({lk('test')}, '') ? '—' : {lk('test')}", None, LL('if nxt not in seen'), 'state-space'),
+         'highlightExpr': f"not equalText({lk('test')}, '')"},
+        label('result', f"concat('result: ', {lk('result')})", None, LL('return turns'), 'state-space'),
+    ]
     return run_scene('state-space', 'The graph is not given (state-space search)', header, f"""**Signal:** "the fewest moves to turn X into Y", where a move is a small change: one letter, one dial click, one slide of a tile, one pour. No nodes or edges appear in the problem, and yet it is a shortest-path question.
 
 Most graph problems in interviews do not look like graphs. The skill is to **see the graph**, and it always takes the same four answers:
@@ -2212,6 +2346,8 @@ Most graph problems in interviews do not look like graphs. The skill is to **see
 Once those are answered, the code is BFS with two changes. There is no adjacency list: a **neighbour function** generates the states one move away, and they are checked as they are made. And the visited mark is a **set of states**, because the nodes are strings or tuples, not numbers 0 to n − 1.
 
 **This run** is Word Ladder: from **{WL_BEGIN}** to **{WL_END}** through the words {", ".join(sorted(WL_WORDS))}. Watch the picture: it starts with only the two given words, and each word **appears when the search discovers it**. The arrows show who found whom. For each word taken from the queue, the code blanks one letter at a time, tries all 26 letters in the gap, and asks the set whether the result is a word. The last frame draws, in grey, the whole graph the rule defines; the code never built it.
+
+**Second step, Open the Lock.** Here there is not even a list: a state is the string of digits the dials show, and its neighbours come from arithmetic (one dial, one click up or down, wrapping round). The run uses two dials of three digits so that all 9 states fit on screen, laid out by their dials. The target is 11, and both states on the short ways to it, 01 and 10, are dead ends. Two things to watch: the dead ends are put into `seen` **before** the search, so the ordinary "not seen" test keeps the search out of them with no extra code; and the count starts at 0, because this problem counts moves, not states.
 
 **Why generate instead of build?** Comparing every pair of words to build the edges first costs O(N² · L). Generating 26 · L candidates per word costs O(N · 26 · L²), which wins when the list is long. For the lock or a puzzle there is no list at all: the states exist only as a rule, and there can be far too many to list (10,000 lock settings, 362,880 puzzle boards), so generating on demand is the only way.
 
@@ -2231,8 +2367,12 @@ Once those are answered, the code is BFS with two changes. There is no adjacency
 **Practice:** Word Ladder, Open the Lock, Minimum Genetic Mutation, Sliding Puzzle, Shortest Path to Get All Keys, Water and Jug Problem.""",
         'Explain how to recognise a graph that is not given: name the state, the move, the start and goal, and what is not allowed. Then explain how a neighbour function replaces the adjacency list and a set of states replaces the visited array. Ask the learner to predict which words each blanked pattern finds, and to model another problem (the lock, a puzzle, a grid with keys) by naming its states and moves.',
         'word_ladder.py', WL_SOURCE, trace, elements, sections=ladder_sections(), annotations=ladder_annotations(),
-        data={'wlNodes': [{'x': x, 'y': y} for x, y in WL_POS]},
-        first={'title': 'Word Ladder: generate the neighbours', 'description': 'BFS over words; each word appears when it is discovered.'})
+        data={'wlNodes': [{'x': x, 'y': y} for x, y in WL_POS],
+              # The middle column sits higher, so an arrow between the outer columns (a dial wrapping round) passes under it.
+              'lockNodes': [{'name': x, 'x': -5.2 + 2.2 * (k % 3), 'y': 3.4 - 1.5 * (k // 3) + (0.6 if k % 3 == 1 else 0)} for k, x in enumerate(LOCK_STATES)]},
+        first={'title': 'Word Ladder: generate the neighbours', 'description': 'BFS over words; each word appears when it is discovered.'},
+        more=[{'id': 'lock', 'title': 'Open the Lock: states from arithmetic, dead ends in seen',
+               'description': 'Two dials of three digits; both short ways to the target are blocked.', 'table': 'lock', 'trace': ltrace, 'elements': lock_elements}])
 
 
 # ── 6. Is there a cycle? DFS with three states on a directed graph, then DFS that skips its parent on an undirected one ──
