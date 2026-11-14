@@ -4992,6 +4992,274 @@ def code_sections(scene_id):
     return []
 
 
+# ── Proofs for the scenes whose builders return run_scene directly ──
+def dijkstra_proof():
+    """Why a node's distance is final when it is popped, and where a negative edge breaks the argument."""
+    return {
+        'id': 'dijkstra-final', 'title': 'Why a popped distance is final',
+        'technique': 'induction',
+        'techniqueHint': 'Induct on the order of the pops: assume every earlier pop was final, and squeeze the next one between two bounds.',
+        'goal': r"With no negative edge, when $u$ is popped with $d = \mathrm{dist}[u]$, then $\mathrm{dist}[u] = \delta(u)$, the true shortest distance from the source.",
+        'sceneStep': 0,
+        'prompt': 'Walk through why Dijkstra is correct: dist is always a real path length, the first unpopped node on a shortest path, where non-negative weights are used, the heap minimum, and the squeeze. Then show exactly which step a negative edge breaks. Tie it to the scene: final distances 0, 5, 2, 6, 7, 10, the stale entries (7, 1) and (10, 3), and the negative-edge step where node 1 is popped at 4 but is really 3 away.',
+        'steps': [
+            {'id': 'dj-def', 'type': 'definition', 'label': 'True distance, and the bound that always holds',
+             'math': r"\delta(v) \le \mathrm{dist}[v]",
+             'justification': r"$\delta(v)$ is the weight of a shortest path from the source to $v$. Every finite `dist[v]` was set by relaxing along real edges, so it is the weight of some real path: it can be too high, never too low."},
+            {'id': 'dj-hyp', 'type': 'assumption', 'label': 'Induction: every earlier pop was final',
+             'math': r"\mathrm{dist}[x] = \delta(x) \quad \text{for every } x \text{ popped before } u",
+             'justification': r"The first pop is the source at distance 0, which is right: with no negative edge, no path back to the source costs less than nothing. Now let $u$ be the next node popped with a current (not stale) entry."},
+            {'id': 'dj-first', 'type': 'lemma', 'label': 'On a shortest path to u, look at the first node not yet popped',
+             'math': r"\mathrm{dist}[y] \le \htmlClass{hl-x}{\delta(x)} + \htmlClass{hl-w}{w(x, y)} = \delta(y)",
+             'highlights': {'x': {'color': 'green', 'label': 'final, by the induction'},
+                            'w': {'color': 'orange', 'label': 'the edge of the shortest path from $x$ to $y$'}},
+             'justification': r"Take a shortest path $P$ from the source to $u$. Let $y$ be its first node not yet popped ($y$ may be $u$ itself) and $x$ the node before it. $x$ was popped with its true distance, and popping it relaxed the edge $(x, y)$. The equality holds because a piece of a shortest path is itself shortest.",
+             'explanation': r"Relaxing the edge also pushed an entry for $y$ with this value, so $y$ is waiting in the heap."},
+            {'id': 'dj-nonneg', 'type': 'step', 'label': 'No negative edge: y is no farther than u',
+             'math': r"\delta(y) \le \delta(u)",
+             'justification': r"$y$ comes before $u$ on $P$, and the rest of $P$ from $y$ to $u$ has weight at least 0. **This is the only place the proof uses non-negative weights.**"},
+            {'id': 'dj-heap', 'type': 'step', 'label': 'The heap popped u, not y',
+             'math': r"\mathrm{dist}[u] \le \mathrm{dist}[y]",
+             'justification': r"Both have entries in the heap, and the heap pops the smallest."},
+            {'id': 'dj-squeeze', 'type': 'conclusion', 'label': 'Squeezed: the popped distance is the true one',
+             'math': r"\delta(u) \le \mathrm{dist}[u] \le \mathrm{dist}[y] \le \delta(y) \le \delta(u)",
+             'justification': r"The chain starts and ends at $\delta(u)$, so every term is equal: $\mathrm{dist}[u] = \delta(u)$. By induction every pop is final.",
+             'explanation': r"In the scene the pops come in order of distance, 0, 2, 5, 6, 7, 10 (nodes 0, 2, 1, 3, 4, 5), and each caption says the popped distance is final. The result is 0, 5, 2, 6, 7, 10."},
+            {'id': 'dj-stale', 'type': 'remark', 'label': 'Stale entries are safe to skip',
+             'math': r"d > \mathrm{dist}[u] \;\Longrightarrow\; \text{skip}",
+             'justification': r"A heap has no cheap way to lower an entry, so relaxing pushes a new one and leaves the old behind. `dist[u]` only falls, so an entry with a larger $d$ belongs to a worse path that was already beaten.",
+             'explanation': r"In the scene, (7, 1) is left behind when node 1 is lowered to 5, and (10, 3) when node 3 is lowered to 6: both are popped later and skipped."},
+            {'id': 'dj-negative', 'type': 'remark', 'label': 'Where a negative edge breaks it',
+             'math': r"w < 0 \;\Longrightarrow\; \delta(y) \le \delta(u) \text{ can fail}",
+             'justification': r"With a negative edge the rest of the path after $y$ can have negative weight, so a node farther along can be **closer** than $y$. The heap minimum is then no longer final.",
+             'explanation': r"In the negative-edge step, node 1 is popped at 4 (the edge 0 → 1), but 0 → 2 → 1 costs 5 − 2 = 3. A version with a settled set never looks at node 1 again and returns 0, 3, 5, 7, 9: wrong. This code relaxes node 1 a second time and recovers, at the price of repeated work, and it never ends on a negative cycle."},
+            {'id': 'dj-cost', 'type': 'step', 'label': 'Cost',
+             'math': r"O((V + E) \log V)",
+             'justification': r"Each edge pushes at most one entry, so the heap holds at most $E$ entries, and each push or pop costs $O(\log E) = O(\log V)$."},
+        ],
+    }
+
+
+def mst_proof():
+    """The cut property, and why it makes both Kruskal and Prim correct."""
+    return {
+        'id': 'mst-cut', 'title': 'Why the cheapest edge across a cut is always safe',
+        'technique': 'contradiction',
+        'techniqueHint': 'Assume a minimum spanning tree leaves the edge out, swap it in for a dearer edge, and get a cheaper tree.',
+        'goal': r"For any split of the nodes into two sides, the cheapest edge crossing it belongs to the minimum spanning tree. Kruskal and Prim only ever take such an edge.",
+        'sceneStep': 0,
+        'prompt': 'Walk through the cut property with the exchange argument, then show that every edge Kruskal takes and every edge Prim takes is the cheapest edge across some cut. Tie it to the scene: Kruskal takes 4 – 5 (1) first, rejects 2 – 5 (6) and 2 – 4 (7), and both algorithms reach total 23.',
+        'steps': [
+            {'id': 'ms-cut', 'type': 'definition', 'label': 'A cut, and the edges crossing it',
+             'math': r"V = S \,\cup\, (V \setminus S), \qquad e = (a, b) \text{ crosses when } a \in S,\ b \notin S",
+             'justification': r"A cut is any split of the nodes into two non-empty sides. A spanning tree connects everything, so it must use at least one crossing edge."},
+            {'id': 'ms-distinct', 'type': 'assumption', 'label': 'Take the weights to be distinct',
+             'math': r"w(e) \ne w(f) \quad \text{for } e \ne f",
+             'justification': r"This keeps the argument short and makes the minimum spanning tree unique. The last step says what changes with ties."},
+            {'id': 'ms-suppose', 'type': 'assumption', 'label': 'Suppose a minimum spanning tree T leaves out the cheapest crossing edge e',
+             'math': r"e \notin T",
+             'justification': r"This is the assumption to refute."},
+            {'id': 'ms-cycle', 'type': 'step', 'label': 'Adding e to T closes a cycle that crosses the cut again',
+             'math': r"T + e \text{ has one cycle, containing } e \text{ and another crossing edge } \htmlClass{hl-f}{f}",
+             'highlights': {'f': {'color': 'orange', 'label': 'in $T$, crossing the same cut, so $w(f) > w(e)$'}},
+             'justification': r"$T$ already joins the two ends of $e$ by a path, so $e$ closes a cycle. A cycle that crosses from $S$ to the other side must cross back, so it holds a second crossing edge $f$. Since $e$ is the cheapest crossing edge, $w(f) > w(e)$."},
+            {'id': 'ms-swap', 'type': 'step', 'label': 'Swap f for e: a cheaper spanning tree',
+             'math': r"w(T - f + e) = w(T) - w(f) + w(e) < w(T)",
+             'justification': r"Removing an edge of the cycle keeps everything connected, with $n - 1$ edges again: a spanning tree. It is cheaper than $T$, which was supposed to be minimum. Contradiction."},
+            {'id': 'ms-lemma', 'type': 'lemma', 'label': 'The cut property',
+             'math': r"e = \arg\min \{\, w(f) : f \text{ crosses } S \,\} \;\Longrightarrow\; e \in \text{MST}",
+             'justification': r"So the cheapest edge across **any** cut is in the minimum spanning tree. An algorithm that only takes such edges can never take a wrong one."},
+            {'id': 'ms-kruskal', 'type': 'step', 'label': 'Kruskal: each edge taken is the cheapest out of a group',
+             'math': r"S = \text{the group of } a \text{ when } (a, b) \text{ is taken}",
+             'justification': r"Kruskal takes $(a, b)$ when `find(a)` and `find(b)` differ, so the edge crosses out of $a$'s group. Could a cheaper edge cross out of it? It came earlier in the sorted order, and its ends were in different groups then too (groups only merge). So it would have been taken and its ends joined. None is left: $(a, b)$ is the cheapest.",
+             'explanation': r"In the scene the first edge taken is 4 – 5 (weight 1): the cheapest edge out of the group {4}. The rejected edges 2 – 5 (6) and 2 – 4 (7) have both ends in one group already, so they cross no cut between groups; each would only close a cycle on which it is the dearest edge."},
+            {'id': 'ms-prim', 'type': 'step', 'label': 'Prim: each edge taken is the cheapest out of the tree',
+             'math': r"S = \text{the nodes already in the tree}",
+             'justification': r"The heap holds the edges leaving the tree. Entries whose far end is already `seen` are skipped, so the first one kept is the cheapest edge from the tree to a node outside it: the cheapest edge across the cut $S$."},
+            {'id': 'ms-done', 'type': 'conclusion', 'label': 'Both build the minimum spanning tree',
+             'math': r"n - 1 \text{ safe edges, no cycle} \;\Longrightarrow\; \text{the MST}",
+             'justification': r"Every edge taken belongs to the minimum spanning tree, and that tree has exactly $n - 1$ edges. So once $n - 1$ are taken, they **are** the tree.",
+             'explanation': r"In the scene both runs end with 6 edges for 7 nodes and total weight 23, by different routes: Kruskal by weight across the whole graph, Prim outwards from node 0."},
+            {'id': 'ms-ties', 'type': 'remark', 'label': 'With equal weights',
+             'math': r"w(f) \ge w(e) \;\Longrightarrow\; w(T - f + e) \le w(T)",
+             'justification': r"With ties the swap gives a tree that is no dearer, so **some** minimum spanning tree contains $e$. There can be several such trees; the two algorithms may return different ones, always with the same total."},
+            {'id': 'ms-cost', 'type': 'step', 'label': 'Cost',
+             'math': r"O(E \log E)",
+             'justification': r"Kruskal: the sort dominates. Prim with a heap: each edge is pushed at most twice."},
+        ],
+    }
+
+
+def topo_proof():
+    """Why reversed finishing order is a valid order, and why Kahn places every node exactly when there is no cycle."""
+    return {
+        'id': 'topo-order', 'title': 'Why both orders put every edge forwards',
+        'technique': 'cases',
+        'techniqueHint': 'For the DFS, look at the state of v when the edge u → v is examined: each state says v finishes before u, or exposes a cycle.',
+        'goal': r"If the graph has no cycle, both functions return an order with $u$ before $v$ for every edge $u \to v$. If it has one, both return the empty list.",
+        'sceneStep': 0,
+        'prompt': 'Walk through why reversing the DFS finishing order gives a valid order (the three states of v when u → v is examined), why a state-1 neighbour means no order exists, and why Kahn places all n nodes exactly when there is no cycle. Tie it to the scene: finish order 3, 4, 2, 1, 0, 5 reversed is 5, 0, 1, 2, 4, 3; Kahn gives 0, 5, 1, 2, 4, 3.',
+        'steps': [
+            {'id': 'tp-def', 'type': 'definition', 'label': 'A valid order',
+             'math': r"\mathrm{pos}(u) < \mathrm{pos}(v) \quad \text{for every edge } u \to v",
+             'justification': r"An edge $u \to v$ means $u$ must come first. A graph can have many valid orders."},
+            {'id': 'tp-none', 'type': 'lemma', 'label': 'A cycle rules out every order',
+             'math': r"v_0 \to v_1 \to \cdots \to v_m = v_0 \;\Longrightarrow\; \mathrm{pos}(v_0) < \mathrm{pos}(v_0)",
+             'justification': r"Follow the inequality round the cycle: each node would have to come before itself. So returning the empty list on a cycle is the right answer, not a failure of the method."},
+            {'id': 'tp-cases', 'type': 'step', 'label': 'DFS: when u → v is examined, v is in one of three states',
+             'math': r"\mathrm{state}[v] = \begin{cases} 0 & \text{new: } \mathtt{dfs(v)} \text{ runs inside } \mathtt{dfs(u)} \text{ and returns first} \\ 2 & \text{done: } v \text{ finished earlier} \\ 1 & \text{on the path: a cycle} \end{cases}",
+             'justification': r"State 1 means $v$ is still on the call stack, so the calls trace a path from $v$ to $u$; with the edge $u \to v$ that is a cycle, and the function returns the empty list. In the other two cases $v$ is appended to `order` before $u$ is."},
+            {'id': 'tp-finish', 'type': 'lemma', 'label': 'With no cycle, v always finishes before u',
+             'math': r"u \to v \;\Longrightarrow\; \mathrm{finish}(v) < \mathrm{finish}(u)",
+             'justification': r"That is the last step with state 1 ruled out. A node is appended only after every node it points to."},
+            {'id': 'tp-reverse', 'type': 'conclusion', 'label': 'Reversing the finishing order gives a valid order',
+             'math': r"\mathrm{pos}(u) < \mathrm{pos}(v) \quad \text{in } \mathtt{order[::-1]}",
+             'justification': r"Later to finish means earlier in the reversed list.",
+             'explanation': r"In the scene the nodes finish in the order 3, 4, 2, 1, 0, 5: node 3, with nothing after it, finishes first. Reversed: 5, 0, 1, 2, 4, 3, and every arrow points forward."},
+            {'id': 'tp-kahn', 'type': 'step', 'label': 'Kahn: a node is placed only after everything before it',
+             'math': r"\mathrm{indeg}[v] = 0 \iff \text{every } u \text{ with } u \to v \text{ is already placed}",
+             'justification': r"`indeg[v]` counts the prerequisites of $v$ not yet placed: placing $u$ lowers it by one for each edge $u \to v$. A node joins the queue only at 0, so it is placed after all of them: the order is valid.",
+             'explanation': r"In the scene Kahn gives 0, 5, 1, 2, 4, 3: a different order from the DFS one, and just as valid."},
+            {'id': 'tp-all', 'type': 'theorem', 'label': 'Kahn places all n nodes exactly when there is no cycle',
+             'math': r"\mathrm{len}(\mathtt{order}) = n \iff \text{no cycle}",
+             'justification': r"A node on a cycle always waits on the node before it on the cycle, so its count never reaches 0: it is never placed. Conversely, if some nodes are left when the queue empties, each of them still waits on another left-over node; walking backwards along those edges never leaves the left-over set, so in a finite graph the walk repeats a node: a cycle.",
+             'explanation': r"The cycle scene uses this as its third method: 2 nodes placed out of 6 there, so there is a cycle."},
+            {'id': 'tp-cost', 'type': 'step', 'label': 'Cost',
+             'math': r"O(V + E)",
+             'justification': r"Either way each node is handled once and each edge once."},
+        ],
+    }
+
+
+def bfs_proof():
+    """Why the distance BFS writes the first time it reaches a node is the fewest edges."""
+    return {
+        'id': 'bfs-shortest', 'title': 'Why the first reach is the shortest',
+        'technique': 'invariant',
+        'techniqueHint': 'Show the queue always holds distances in order, at most two neighbouring values, then argue that a too-large label would break that order.',
+        'goal': r"When BFS ends, $\mathrm{dist}[v] = \delta(v)$, the fewest edges from the start to $v$, and $-1$ exactly for the nodes with no path.",
+        'sceneStep': 0,
+        'prompt': 'Walk through the queue invariant (distances in order, at most two neighbouring values), why nodes are therefore popped in order of distance, and the contradiction that shows no label is too large. Tie it to the scene: dist = [0, 1, 1, 2, 3, 2, -1, -1], node 3 labelled 2 from node 1, and nodes 6 and 7 left at -1. End with why the same invariant with a deque gives 0-1 BFS.',
+        'steps': [
+            {'id': 'bq-def', 'type': 'definition', 'label': 'Fewest edges, and the bound that always holds',
+             'math': r"\delta(v) \le \mathrm{dist}[v]",
+             'justification': r"$\delta(v)$ is the number of edges on a shortest path from the start. A label is set as `dist[u] + 1` along a real edge, so it counts the edges of a real path: never too small."},
+            {'id': 'bq-inv', 'type': 'lemma', 'label': 'The queue holds distances in order, at most two values',
+             'math': r"\text{queue} = [\,\underbrace{d, \ldots, d}_{\text{front}},\ \underbrace{d + 1, \ldots, d + 1}_{\text{back}}\,]",
+             'justification': r"True at the start: the queue is just the start node, at 0. Popping a node at distance $d$ from the front appends its new neighbours at $d + 1$ to the back, which keeps the shape. When the last $d$ leaves, the queue is all $d + 1$, and the next pops append $d + 2$."},
+            {'id': 'bq-order', 'type': 'step', 'label': 'So nodes are popped in order of their labels',
+             'math': r"u \text{ popped before } x \;\Longrightarrow\; \mathrm{dist}[u] \le \mathrm{dist}[x]",
+             'justification': r"A queue pops in the order of arrival, and by the invariant the labels arrive in non-decreasing order."},
+            {'id': 'bq-suppose', 'type': 'assumption', 'label': 'Suppose some label is too large',
+             'math': r"\mathrm{dist}[v] > \delta(v) = k",
+             'justification': r"Take such a $v$ with $k$ as small as possible, and let $u$ be the node before $v$ on a shortest path. Then $\delta(u) = k - 1$, and $u$ is labelled correctly: $\mathrm{dist}[u] = k - 1$."},
+            {'id': 'bq-contra', 'type': 'step', 'label': 'Then v was labelled by a node popped before u, yet farther than u',
+             'math': r"\mathrm{dist}[x] = \mathrm{dist}[v] - 1 \ge k > k - 1 = \mathrm{dist}[u]",
+             'justification': r"When $u$ is popped it looks at $v$. Had $v$ still been unlabelled, it would get $k$. So $v$ was labelled earlier, by some $x$ popped before $u$. But then $x$ has the larger label and was popped first: against the order of the last step. Contradiction."},
+            {'id': 'bq-done', 'type': 'conclusion', 'label': 'Every label is the fewest edges',
+             'math': r"\mathrm{dist}[v] = \delta(v)",
+             'justification': r"That is why the label is written once, when the node is first reached, and never revised: the test `dist[v] == -1` is both the visited mark and the proof that the first value is final.",
+             'explanation': r"In the scene dist = [0, 1, 1, 2, 3, 2, -1, -1]. Node 3 is reached from node 1 at distance 2; when node 2 looks at it later it is already labelled, and node 2 could not have done better."},
+            {'id': 'bq-unreached', 'type': 'remark', 'label': 'A label of −1 means no path',
+             'math': r"\mathrm{dist}[v] = -1 \iff v \text{ is not reachable from the start}",
+             'justification': r"Every labelled node is popped and looks at all its neighbours, so a node with a path to it cannot be missed. In the scene nodes 6 and 7 sit in another piece and keep −1."},
+            {'id': 'bq-deque', 'type': 'remark', 'label': 'The same invariant gives 0-1 BFS',
+             'math': r"w = 0:\ \text{front (distance } d) \qquad w = 1:\ \text{back (distance } d + 1)",
+             'justification': r"With edge weights 0 or 1, a free edge reaches a node as close as $u$ itself, so it goes to the **front** of a deque; a paid edge goes to the back. The deque keeps the shape above, so the first pop of a node is final, as in Dijkstra, without a heap.",
+             'explanation': r"The 0-1 BFS scene plays this: node 6 is first reached at distance 2, then a free edge lowers it to 1 and puts it at the front."},
+            {'id': 'bq-cost', 'type': 'step', 'label': 'Cost',
+             'math': r"O(V + E)",
+             'justification': r"Each node is queued once, and each edge is looked at once from each end."},
+        ],
+    }
+
+
+def cycle_proof():
+    """Why meeting a node on the current path is exactly what a cycle looks like to a DFS."""
+    return {
+        'id': 'cycle-back-edge', 'title': 'Why a node on the current path means a cycle, and only that',
+        'technique': 'equivalence',
+        'techniqueHint': 'Show a state-1 neighbour gives a cycle, then that every cycle produces a state-1 neighbour.',
+        'goal': r"`has_cycle` returns True exactly when the directed graph has a cycle: the search meets a node in state 1 if and only if a cycle exists.",
+        'sceneStep': 0,
+        'prompt': 'Walk through both directions: a state-1 neighbour closes a cycle with the call stack, and any cycle must produce one. Explain why a done node (state 2) is not a cycle and why two states are not enough, why every node must be tried as a start, and how the undirected and in-degree versions follow. Tie it to the scene: the cycle 3 → 4 → 5 → 3 is found by the second search, and the edge 3 → 2 meets a done node.',
+        'steps': [
+            {'id': 'cy-states', 'type': 'definition', 'label': 'Three states',
+             'math': r"\mathrm{state}[v] \in \{\, 0 \text{ new},\ 1 \text{ on the path},\ 2 \text{ done} \,\}",
+             'justification': r"State 1 means `dfs(v)` has started and not returned. The nodes in state 1 are exactly the nodes on the call stack, and the calls trace a path through them, in order."},
+            {'id': 'cy-sound', 'type': 'step', 'label': 'A neighbour on the path closes a cycle',
+             'math': r"u \to v,\ \mathrm{state}[v] = 1 \;\Longrightarrow\; v \to \cdots \to u \to v",
+             'justification': r"$v$ is on the call stack below $u$, so the calls give a path from $v$ to $u$. The edge $u \to v$ leads back to its start: a cycle. So True is never returned by mistake."},
+            {'id': 'cy-complete', 'type': 'theorem', 'label': 'Every cycle is found',
+             'math': r"\text{a cycle exists} \;\Longrightarrow\; \text{some edge is examined with } \mathrm{state}[v] = 1",
+             'justification': r"Let $v$ be the first node of the cycle that the search enters, and $u$ the node just before it on the cycle. When `dfs(v)` starts, the other nodes of the cycle are all new, and $u$ is reachable from $v$ along the cycle. A DFS explores everything new that is reachable before it returns, so the edge $u \to v$ is examined while `dfs(v)` is still running: $v$ is in state 1. (If the search stops earlier, it has already found another cycle.)"},
+            {'id': 'cy-done', 'type': 'remark', 'label': 'A done node is not a cycle: why two states are not enough',
+             'math': r"u \to v,\ \mathrm{state}[v] = 2 \;\not\Longrightarrow\; \text{a cycle}",
+             'justification': r"A done node was fully explored and nothing led back to the path, so reaching it again is only a second way in. With a plain visited flag, states 1 and 2 look the same and that second way in would be reported as a cycle.",
+             'explanation': r"In the scene, the edge 3 → 2 meets node 2, which the first search finished: two paths arrive at 2 (from 1 and from 3), but nothing leads from 2 back to 3."},
+            {'id': 'cy-outer', 'type': 'remark', 'label': 'Every node must be tried as a start',
+             'math': r"\text{for } s \text{ in } 0 \ldots n - 1:\ \text{if state}[s] = 0",
+             'justification': r"A search from one node only sees what that node reaches. The theorem above needs the search to enter the cycle at all.",
+             'explanation': r"In the scene the search from 0 finishes 0, 1 and 2 and finds nothing. The cycle 3 → 4 → 5 → 3 is only found by the second search, from 3."},
+            {'id': 'cy-undirected', 'type': 'step', 'label': 'Undirected: a visited neighbour that is not the parent',
+             'math': r"u - v,\ v \text{ visited},\ v \ne \mathrm{parent}(u) \;\Longrightarrow\; \text{a cycle}",
+             'justification': r"In an undirected search every visited node in the same piece is joined to $u$ by tree edges. The edge $u - v$ is not one of them (the only tree edge back from $u$ leads to its parent), so it closes a loop with the tree path. Conversely, with no such edge every edge is a tree edge, and a tree has no cycle.",
+             'explanation': r"The parent has to be skipped because each undirected edge is stored in both lists. In the second step the triangle 3 – 4 – 5 is caught this way."},
+            {'id': 'cy-kahn', 'type': 'step', 'label': 'The in-degree version',
+             'math': r"\text{taken} < n \iff \text{a cycle}",
+             'justification': r"Repeatedly take a node that waits on nothing. A node on a cycle always waits on the one before it, so it is never taken; and if nodes are left over, each waits on another left-over node, which in a finite graph forces a cycle.",
+             'explanation': r"In the third step only 2 of the 6 nodes are taken. The topological-sort scene proves this in full."},
+            {'id': 'cy-cost', 'type': 'step', 'label': 'Cost',
+             'math': r"O(V + E)",
+             'justification': r"Each node changes state at most twice and each edge is examined once (twice when undirected)."},
+        ],
+    }
+
+
+def centres_proof():
+    """Why peeling the leaves of a tree, layer by layer, ends on its centre."""
+    return {
+        'id': 'tree-centres', 'title': 'Why peeling leaves finds the centre',
+        'technique': 'invariant',
+        'techniqueHint': 'Show one round of peeling lowers the height from every surviving node by exactly one, so the best root does not change.',
+        'goal': r"`tree_centers` returns the nodes $v$ with the smallest $\mathrm{ecc}(v)$, the distance from $v$ to the node farthest from it: the roots that give the tree its minimum height. There are one or two.",
+        'sceneStep': 2,
+        'prompt': 'Walk through why the farthest node from anywhere is a leaf, why a leaf is never a centre in a tree of more than two nodes, why removing every leaf lowers every remaining eccentricity by exactly one, and why the loop stops at one or two nodes. Tie it to the scene: the 7-node tree peels 0, 1, 2, 6, then 3 and 5, leaving [4]; the 6-node tree leaves [3, 4].',
+        'steps': [
+            {'id': 'tc-def', 'type': 'definition', 'label': 'Eccentricity: how far the farthest node is',
+             'math': r"\mathrm{ecc}(v) = \max_{x} \mathrm{d}(v, x)",
+             'justification': r"Rooting the tree at $v$ gives height $\mathrm{ecc}(v)$. A **centre** is a node where this is smallest."},
+            {'id': 'tc-far', 'type': 'lemma', 'label': 'The farthest node from anywhere is a leaf',
+             'math': r"\mathrm{d}(v, x) = \mathrm{ecc}(v) \;\Longrightarrow\; x \text{ is a leaf}",
+             'justification': r"If $x$ had a second neighbour, the path from $v$ could be extended through it by one edge, and that node would be farther. (In a tree the path between two nodes is unique, so the extension really is longer.)"},
+            {'id': 'tc-leaf', 'type': 'lemma', 'label': 'With more than two nodes, a leaf is never a centre',
+             'math': r"\mathrm{ecc}(\ell) = \mathrm{ecc}(p) + 1",
+             'justification': r"Every path out of a leaf $\ell$ goes through its one neighbour $p$, so every other node is one edge farther from $\ell$ than from $p$. With more than two nodes, $p$ has a node at distance at least 1 besides $\ell$, so the formula holds and $p$ is strictly better."},
+            {'id': 'tc-peel', 'type': 'step', 'label': 'Remove every leaf: each remaining height drops by exactly one',
+             'math': r"\mathrm{ecc}_{T'}(v) = \mathrm{ecc}_{T}(v) - 1 \quad \text{for every } v \text{ left in } T'",
+             'justification': r"Let $T'$ be the tree with all leaves removed. The farthest node from $v$ was a leaf, so it is gone, and the path to it now ends one edge earlier, at a node that is still there. Nothing farther remains, so the maximum drops by exactly one, for every $v$ at once.",
+             'explanation': r"That is why the code peels a whole layer per round (`for _ in range(len(leaves))`): removing only some of the leaves would lower the heights unevenly."},
+            {'id': 'tc-same', 'type': 'conclusion', 'label': 'So the centre survives each round',
+             'math': r"\arg\min_{v \in T} \mathrm{ecc}_{T}(v) = \arg\min_{v \in T'} \mathrm{ecc}_{T'}(v)",
+             'justification': r"The centres are not leaves, so they are still in $T'$; and subtracting one from every remaining height does not change which is smallest. The tree shrinks, its centre stays."},
+            {'id': 'tc-stop', 'type': 'step', 'label': 'Stop at one or two nodes',
+             'math': r"\text{remaining} \le 2",
+             'justification': r"A tree with one node is its own centre. With two nodes, both have height 1 from either end: both are centres. Peeling further would remove the answer, which is why the loop runs `while remaining > 2`.",
+             'explanation': r"In the scene the 7-node tree loses 0, 1, 2 and 6, then 3 and 5, leaving [4]. The 6-node tree loses 0, 1, 2 and 5 and stops with [3, 4]."},
+            {'id': 'tc-two', 'type': 'remark', 'label': 'One centre or two',
+             'math': r"\text{longest path has an even number of edges} \iff \text{one centre}",
+             'justification': r"The centre is the middle of a longest path. With an even number of edges the middle is a node; with an odd number it is an edge, and both ends of that edge are centres."},
+            {'id': 'tc-cost', 'type': 'step', 'label': 'Cost',
+             'math': r"O(V)",
+             'justification': r"Each node is removed at most once and each edge lowers a degree once."},
+        ],
+    }
+
+
+EXTRA_PROOFS = {'dijkstra': dijkstra_proof, 'mst': mst_proof, 'topological-sort': topo_proof, 'bfs': bfs_proof,
+                'cycle-detection': cycle_proof, 'degrees': centres_proof}
+
+
 # ── One scene per algorithm: a built one where there is a builder, else a placeholder ──
 codeFiles = []
 BUILT = {'representations': representations_scene, 'dfs': dfs_scene, 'bfs': bfs_scene, 'degrees': degrees_scene, 'grid-graphs': grid_scene,
@@ -5003,6 +5271,7 @@ for i, (sid, short, title, tier, after, signal, idea, cost, practice) in enumera
     header = f"**Tier:** {TIERS[tier][0]} ({TIERS[tier][2]})" + (' · **Builds on:** ' + ', '.join(SHORT[b] for b in after) if after else '')
     if sid in BUILT:
         scenes.append(BUILT[sid](header))
+        if sid in EXTRA_PROOFS: scenes[-1]['proof'] = EXTRA_PROOFS[sid]()
         continue
     scenes.append({
         'id': sid, 'title': title, 'description': f'Signal: {signal}', 'range': RANGE, 'camera': cam,
