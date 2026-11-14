@@ -102,6 +102,12 @@ ALGORITHMS = [
      "Dynamic programming over intermediate nodes: for each k, allow paths through node k and update dist[i][j] = min(dist[i][j], dist[i][k] + dist[k][j]). Three nested loops, k outermost.",
      "O(V³) time, O(V²) space.",
      ["Find the City With the Smallest Number of Neighbors at a Threshold Distance", "Course Schedule IV"]),
+    ("shortest-path-choice", "Which shortest path?", "Which shortest-path algorithm?", 0,
+     ["bfs", "zero-one-bfs", "dijkstra", "a-star", "bellman-ford", "floyd-warshall"],
+     "a shortest-path problem, and the question is which of the six tools it needs.",
+     "Three facts about the problem pick the algorithm: whether it asks about **every pair** of nodes, whether any edge is **negative**, and what the **weights** are (all equal, 0 or 1, or anything non-negative). A fourth, one goal with a good estimate of the distance left, upgrades Dijkstra to A*.",
+     "From O(V + E) (BFS) to O(V³) (Floyd-Warshall).",
+     ["Shortest Path in Binary Matrix", "Minimum Obstacle Removal to Reach Corner", "Network Delay Time", "Cheapest Flights Within K Stops"]),
     ("bridges", "Bridges", "Critical edges (bridges and articulation points)", 2, ["dfs"],
      "edges or nodes whose removal disconnects the graph: \"critical connections\".",
      "One DFS records each node's discovery time and **low-link**, the earliest time reachable from its subtree with one back edge. Edge (u, v) is a bridge when low[v] > disc[u]: nothing below v climbs back above u.",
@@ -130,7 +136,7 @@ scenes = []
 # ── Index: every algorithm as a node, in importance order, three columns; a click opens its scene ──
 cols, rows = 3, (len(ALGORITHMS) + 2) // 3
 index_rows = [{'id': a[0], 'name': f'{i + 1}. {a[1]}', 'tier': a[3],
-               'x': -4.6 + (i // rows) * 6.1, 'y': 4.1 - (i % rows) * 1.35} for i, a in enumerate(ALGORITHMS)]
+               'x': -4.6 + (i // rows) * 6.1, 'y': 4.1 - (i % rows) * (1.35 if rows <= 7 else 1.2)} for i, a in enumerate(ALGORITHMS)]
 SHORT = {a[0]: a[1] for a in ALGORITHMS}
 builds = lambda a: ', '.join(SHORT[b] for b in a[4]) or '—'
 table = '\n'.join(f'| {i + 1} | {a[2]} | {TIERS[a[3]][0]} | {builds(a)} | {a[5][0].upper() + a[5][1:]} | {a[7]} |' for i, a in enumerate(ALGORITHMS))
@@ -5572,6 +5578,127 @@ Watch dist[1][0]: only node 3 has an edge into 0, so the cell stays ∞ until k 
     return scene
 
 
+# ── Which shortest-path algorithm? A decision tree over the six, and six problems to place on it ──
+# Tree nodes: (text, scene to open on a click, x, y, children as (node, edge label)).
+SP_TREE = [
+    ('Every pair of nodes?', '', -3.5, 3.8, [(4, 'yes'), (1, 'no')]),
+    ('Any negative edge?', '', -3.5, 1.6, [(5, 'yes'), (2, 'no')]),
+    ('What are the weights?', '', -3.5, -0.6, [(6, 'all equal'), (7, '0 or 1'), (3, 'any ≥ 0')]),
+    ('One goal and an estimate?', '', -3.5, -3.3, [(8, 'yes'), (9, 'no')]),
+    ('Floyd-Warshall', 'floyd-warshall', 4.5, 3.8, []),
+    ('Bellman-Ford', 'bellman-ford', 4.5, 1.6, []),
+    ('BFS', 'bfs', 4.5, 0.2, []),
+    ('0-1 BFS', 'zero-one-bfs', 4.5, -1.4, []),
+    ('A*', 'a-star', 4.5, -2.7, []),
+    ('Dijkstra', 'dijkstra', 4.5, -3.9, []),
+]
+# Problems: (the problem, the facts that decide it, the path through the tree, why).
+SP_CASES = [
+    ('A knight on a chessboard: the fewest moves to reach a given square.',
+     'One start. Every move costs the same.', [0, 1, 2, 6],
+     'BFS. Every edge costs 1, so the level a square is found on is its distance. O(V + E).'),
+    ('A grid of open cells and walls: reach the far corner breaking as few walls as possible.',
+     'One start. Stepping onto an open cell is free (0); onto a wall costs 1.', [0, 1, 2, 7],
+     '0-1 BFS. A free move goes to the front of the deque and a paid one to the back, so the deque stays in distance order. O(V + E), with no heap.'),
+    ('A signal leaves one server; each cable has a delay. When has every server received it?',
+     'One start. Delays differ and none is negative.', [0, 1, 2, 3, 9],
+     'Dijkstra. Unequal weights need a heap to find the closest unsettled node; with no negative edge, that node is final. The answer is the largest distance. O((V + E) log V).'),
+    ('A robot on a large grid with obstacles: the shortest route from its cell to one target cell.',
+     'One start, one goal. Steps cost 1 or more, and the Manhattan distance never overestimates what is left.', [0, 1, 2, 3, 8],
+     'A*. Dijkstra would find it too, but it spreads in every direction; ordering by distance so far plus the estimate searches toward the goal.'),
+    ('Currency exchange: each trade multiplies by a rate. Is there a loop of trades that ends with more than it began with?',
+     'With the logarithm of each rate as the weight, a profitable loop is a negative cycle.', [0, 1, 5],
+     'Bellman-Ford. Negative edges break Dijkstra, and only Bellman-Ford reports a negative cycle: a round V that still improves something. O(V · E).'),
+    ('For each of 100 cities, count the cities within distance T; return the city with the fewest.',
+     'Distances between every pair are needed, and the graph is small.', [0, 4],
+     'Floyd-Warshall. Three loops fill the whole table in O(V³): a million steps for 100 cities, with far less code than Dijkstra from every city.'),
+]
+
+
+def shortest_path_choice_scene(header):
+    frames = [{'message': 'Four questions pick the algorithm. Read the tree from the top, then step forward: each problem is posed first. Decide before the next frame.',
+               'path': [], 'answer': -1, 'problem': '—', 'facts': '—'}]
+    for k, (problem, facts, path, why) in enumerate(SP_CASES):
+        frames.append({'message': f'Problem {k + 1} of {len(SP_CASES)}. {problem} {facts} Which algorithm?',
+                       'path': [], 'answer': -1, 'problem': f'{k + 1} of {len(SP_CASES)}', 'facts': facts})
+        frames.append({'message': f'Problem {k + 1}: {why}', 'path': path, 'answer': path[-1],
+                       'problem': f'{k + 1} of {len(SP_CASES)}', 'facts': facts})
+    f = lambda col: f"dataTable('choice', frame, '{col}')"
+    on_path = f"keyIndex({f('path')}, idx) >= 0"
+    edge_on = f"{on_path} and keyIndex({f('path')}, to) >= 0"
+    is_answer = 'idx >= 4'
+    elements = [
+        {'id': 'tree', 'type': 'graph', 'label': 'which algorithm?', 'lengthExpr': str(len(SP_TREE)), 'itemType': 'string',
+         'valueExpr': "dataTable('spTree', idx, 'name')",
+         'positionExpr': ["dataTable('spTree', idx, 'x')", "dataTable('spTree', idx, 'y')", '0'],
+         'nodeShape': 'rect', 'nodeWidth': 5.4, 'nodeHeight': 1.0, 'nodeCornerRadius': 0.25, 'valueLabel': 'inside', 'showIndices': False,
+         'axisLabels': 'plane',
+         'colorExpr': f"idx == {f('answer')} ? '{GOLD}' : ({on_path} ? '#77bfae' : ({is_answer} ? '#6ea8e0' : '#1f2937'))",
+         'connectTo': {'indexExpr': "dataTable('spTree', idx, 'to')", 'pinned': True, 'arrow': True, 'bendExpr': '0', 'color': '#5a6b80',
+                       'colorExpr': f"{edge_on} ? '{GOLD}' : ''", 'widthExpr': f"{edge_on} ? 3.2 : 1.2", 'highlightExpr': edge_on,
+                       'labelExpr': "arrayAt(dataTable('spTree', idx, 'labels'), keyIndex(dataTable('spTree', idx, 'to'), to))"},
+         'onClick': [{'action': 'goToScene', 'sceneExpr': "dataTable('spTree', idx, 'scene')"}]},
+        {'id': 'problem', 'type': 'expression_label', 'position': [8.6, 4.2, 0], 'textExpr': f"concat('problem: ', {f('problem')})"},
+        {'id': 'answer', 'type': 'expression_label', 'position': [8.6, 4.2, 0],
+         'textExpr': f"{f('answer')} < 0 ? 'answer: ?' : concat('answer: ', dataTable('spTree', {f('answer')}, 'name'))",
+         'highlightExpr': f"{f('answer')} >= 0"},
+    ]
+    title = 'Which shortest-path algorithm?'
+    return {
+        'id': 'shortest-path-choice', 'title': title, 'description': frames[0]['message'], 'range': RANGE, 'camera': cam,
+        'data': {'choice': frames,
+                 'spTree': [{'name': name, 'scene': scene, 'x': x, 'y': y, 'to': [c for c, _ in kids], 'labels': [l for _, l in kids]}
+                            for name, scene, x, y, kids in SP_TREE]},
+        'markdown': f"""# {title}
+
+{header}
+
+**Signal:** the problem is a shortest-path problem; what is left is to choose the tool. Six scenes each taught one. They differ in what they assume, and using one outside its assumptions gives a wrong answer (Dijkstra with a negative edge) or wastes time (Bellman-Ford where BFS would do).
+
+**Ask in this order:**
+
+1. **Every pair of nodes, on a small graph?** Floyd-Warshall.
+2. **Any negative edge, or a negative cycle to detect?** Bellman-Ford.
+3. **What are the weights?** All equal: BFS. Only 0 and 1: 0-1 BFS. Anything non-negative: Dijkstra.
+4. **One goal, and an estimate of the distance left that never overestimates?** A* instead of Dijkstra.
+
+The tree on the left is those four questions. Step through the run: each problem is posed on one frame and answered on the next, with its path through the tree lit. **Decide before you step.** Click an algorithm to open its scene.
+
+| Algorithm | Weights | Answers | Data structure | Cost |
+| --- | --- | --- | --- | --- |
+| **BFS** | all equal | one source to all | queue | O(V + E) |
+| **0-1 BFS** | 0 or 1 | one source to all | deque | O(V + E) |
+| **Dijkstra** | any ≥ 0 | one source to all | min-heap | O((V + E) log V) |
+| **A\\*** | any ≥ 0, plus an estimate | one source to one goal | min-heap | Dijkstra's worst case; usually far less |
+| **Bellman-Ford** | any; reports a negative cycle | one source to all | the edge list | O(V · E) |
+| **Floyd-Warshall** | any; no negative cycle | every pair | V × V table | O(V³) |
+
+**The ladder.** Read down the first three rows: each drops an assumption of the one above and pays for it with a heavier data structure. Equal weights keep a queue in distance order for free. Two weights need a deque with two ends. Any weights need a heap. Negative weights break the idea that the closest node is final, so Bellman-Ford gives it up and relaxes every edge, round after round.
+
+**When the tree is not enough:**
+- **A limit on the number of edges** ("at most k stops"): Bellman-Ford stopped after k + 1 rounds, relaxing from a copy; or Dijkstra over the state `(node, stops used)`.
+- **A DAG:** relax the edges in topological order, O(V + E), even with negative weights. The same pass finds the **longest** path, which is hard on a general graph.
+- **Extra things to carry** (keys, fuel, walls you may break): they go into the state, and the choice is then made on the state graph.
+- **Many sources, the nearest one:** put them all in the queue or the heap at distance 0.
+- **"Minimise the largest edge on the path"** instead of the sum: Dijkstra with `max` in place of `+`, or binary search on the answer with a BFS.
+- **All pairs on a large sparse graph:** Dijkstra from every node, O(V · (V + E) log V), beats O(V³).
+
+**Pitfalls:**
+- **Dijkstra with a negative edge.** It can settle a node too early and never corrects it.
+- **BFS on a weighted graph.** Fewest edges is not cheapest.
+- **A heap where a queue would do.** Correct, but slower and more code; say why you do not need it.
+- **Reading the answer wrong.** "When has everyone heard" is the largest distance; "is it reachable" needs no distances at all.
+
+**Practice:** Shortest Path in Binary Matrix (BFS), Minimum Obstacle Removal to Reach Corner (0-1 BFS), Network Delay Time (Dijkstra), Cheapest Flights Within K Stops (Bellman-Ford with k rounds), Find the City With the Smallest Number of Neighbors at a Threshold Distance (Floyd-Warshall).""",
+        'prompt': 'Help the learner choose among BFS, 0-1 BFS, Dijkstra, A*, Bellman-Ford and Floyd-Warshall. For each problem in the run, ask which facts decide it (every pair? a negative edge? what weights? one goal with an estimate?) before giving the answer, and ask what goes wrong with the neighbouring choice. Offer further problems to classify, including ones the tree does not cover: a limit on edges, a DAG, extra state.',
+        'elements': [grid],
+        'steps': [{'id': 'choose', 'title': 'Six problems: decide, then step', 'description': 'Each problem is posed, then answered on the tree.',
+                   'descriptionExpr': f('message'),
+                   'sliders': [{'id': 'frame', 'label': 'Problem', 'min': 0, 'max': len(frames) - 1, 'step': 1, 'default': 0}],
+                   'add': elements}],
+    }
+
+
 def code_sections(scene_id):
     """The teaching structure of each scene's code file (cycle.py has its own, cycle_sections)."""
     if scene_id == 'representations':
@@ -5965,7 +6092,8 @@ BUILT = {'representations': representations_scene, 'dfs': dfs_scene, 'bfs': bfs_
          'cycle-detection': cycle_scene, 'bipartite': bipartite_scene, 'topological-sort': topo_scene,
          'union-find': uf_scene, 'mst': mst_scene,
          'dijkstra': dijkstra_scene, 'zero-one-bfs': zero_one_scene, 'a-star': a_star_scene,
-         'bellman-ford': bellman_ford_scene, 'floyd-warshall': floyd_warshall_scene}
+         'bellman-ford': bellman_ford_scene, 'floyd-warshall': floyd_warshall_scene,
+         'shortest-path-choice': shortest_path_choice_scene}
 for i, (sid, short, title, tier, after, signal, idea, cost, practice) in enumerate(ALGORITHMS):
     header = f"**Tier:** {TIERS[tier][0]} ({TIERS[tier][2]})" + (' · **Builds on:** ' + ', '.join(SHORT[b] for b in after) if after else '')
     if sid in BUILT:
