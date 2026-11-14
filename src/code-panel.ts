@@ -346,9 +346,9 @@ export function setupCodePanel(): void {
     /** A prompt about lines from–to of the open file, with the state and the file's structure. */
     function codeMessageFor(prompt: CodePrompt,from:number,to:number,text:string,active?:{from:number;to:number}|null) {
         const file=selected!;
-        const sections=codeSections(file);
+        const sections=codeSections(file),own=sectionAt(sections,from);
         return codePromptMessage(prompt,{path:file.path,source:file.source,first:from,last:to,excerpt:text,waitingCalls:shownCalls,
-            inContext:contextScope(),...(sections.length?{sections:sectionsOutline(sections)}:{}),...(active?{active}:{})});
+            inContext:contextScope(),...(sections.length?{sections:sectionsOutline(sections)}:{}),...(own?{section:sectionsOutline([own])}:{}),...(active?{active}:{})});
     }
     /** The lines of the open file the chat context carries as its Active Code (runtime.activeCode), or null. */
     function contextScope():{from:number;to:number}|null {

@@ -61,17 +61,27 @@ test('without a selection a prompt is about the active code as a whole; line pro
 
 test('with code running, the Active Code the context carries is named, not repeated, and the file is left out', () => {
     const source = `def bfs(g):\n    return 1\n\ndef dfs(g):\n    return 2`;
-    const message = codePromptMessage(CODE_PROMPTS[6]!, {path: 'g.py', source, first: 5, last: 5, excerpt: '    return 2',
+    const gist = CODE_PROMPTS[0]!;
+    const message = codePromptMessage(gist, {path: 'g.py', source, first: 0, last: 0, excerpt: '',
         waitingCalls: [], active: {from: 4, to: 5}, inContext: {from: 4, to: 5}});
     assert.match(message, /Answer only for the active code: lines 4–5, dfs\(\)/);
     assert.match(message, /the Active Code in the context/);
     assert.doesNotMatch(message, /Active code:\n|Full source/);
-    assert.match(message, /Selected text:\n {4}return 2/, 'the selection is not in the context: it is sent');
     // An active block other than the context's (a selection elsewhere): sent, though the file still is not.
     const other = codePromptMessage(CODE_PROMPTS[6]!, {path: 'g.py', source, first: 2, last: 2, excerpt: '    return 1',
         waitingCalls: [], active: {from: 1, to: 2}, inContext: {from: 4, to: 5}});
     assert.match(other, /Active code:\n {2}1 {2}def bfs/);
+    assert.match(other, /Selected text:\n {4}return 1/, 'a line outside the context is sent');
     assert.doesNotMatch(other, /Full source/);
+});
+
+test('a question about a line the context already lists sends the request and the line number only', () => {
+    const source = `def bfs(g):\n    return 1\n\ndef dfs(g):\n    return 2`;
+    const base = {path: 'g.py', source, first: 5, last: 5, excerpt: '    return 2', sections: 'lines 1–2: A\nlines 4–5: B',
+        section: 'lines 4–5: B', active: {from: 4, to: 5}, inContext: {from: 4, to: 5}};
+    const message = codePromptMessage(CODE_PROMPTS[6]!, {...base, waitingCalls: []});
+    assert.equal(message, `${CODE_PROMPTS[6]!.prompt}\n\nSelected: line 5 of \`g.py\`, inside dfs(), in the Active Code of the context.\nIts section: lines 4–5: B`);
+    assert.match(codePromptMessage(CODE_PROMPTS[6]!, {...base, waitingCalls: [11, 8]}), /\nCalls waiting to return \(call-site lines, outermost first\): 11, 8$/);
 });
 
 test("the tooltip's explain prompt names its subject and carries the code's note when there is one", () => {

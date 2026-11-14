@@ -84,12 +84,15 @@ export interface CodeContext {
     waitingCalls: number[];
     /** The file's teaching structure (code-sections.ts sectionsOutline), when it has one. */
     sections?: string;
+    /** The section holding the selection (one sectionsOutline line), when it has one. */
+    section?: string;
     /** The active code (the top-level block running now, else the one holding the selection): the answer is about it only. */
     active?: {from: number; to: number};
     /**
      * The lines the chat context already carries as its Active Code (runtime.activeCode's scope: the function running
      * now), or null when nothing runs. The context also has the scene, step, sliders and executing lines, so the
      * message leaves those out; with code running it leaves out the file too, and names the Active Code instead.
+     * A prompt about lines inside that Active Code sends only the request and which lines: the rest is there.
      */
     inContext?: {from: number; to: number} | null;
 }
@@ -105,6 +108,15 @@ export function codePromptMessage(prompt: CodePrompt, c: CodeContext): string {
     const ctx = c.inContext ?? null;
     // The context's Active Code is this very block: named, not repeated.
     const activeInContext = !!active && !!ctx && ctx.from === active.from && ctx.to === active.to;
+    const which = c.first === c.last ? `line ${c.first}` : `lines ${c.first}–${c.last}`;
+    // A question about lines the context's Active Code already lists: their text, the file and the state are there.
+    if (prompt.line && ctx && c.first >= ctx.from && c.last <= ctx.to) return [
+        prompt.prompt,
+        '',
+        `Selected: ${which} of \`${c.path}\`${fn ? `, inside ${fn.name}()` : ''}, in the Active Code of the context.`,
+        ...(c.section ? [`Its section: ${c.section}`] : []),
+        ...(c.waitingCalls.length ? [`Calls waiting to return (call-site lines, outermost first): ${c.waitingCalls.join(', ')}`] : []),
+    ].join('\n');
     return [
         prompt.prompt,
         ...(active ? [
@@ -115,7 +127,7 @@ export function codePromptMessage(prompt: CodePrompt, c: CodeContext): string {
         '',
         `File: ${c.path} (shown, not executed)`,
         ...(c.first ? [
-            `Selected: ${c.first === c.last ? `line ${c.first}` : `lines ${c.first}–${c.last}`}${fn ? `, inside ${fn.name}() (line ${fn.line})` : ''}`,
+            `Selected: ${which}${fn ? `, inside ${fn.name}() (line ${fn.line})` : ''}`,
             `Selected text:\n${c.excerpt}`,
         ] : ['Nothing is selected: the question is about the active code as a whole.']),
         ...(c.sections ? [`The code's sections (its teaching structure; explain in these terms):\n${c.sections}`] : []),

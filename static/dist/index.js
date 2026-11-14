@@ -27061,12 +27061,20 @@ function codePromptMessage(prompt, c) {
 	const fn = c.first ? enclosingFunction(c.source, c.first) : null;
 	const ctx = c.inContext ?? null;
 	const activeInContext = !!active && !!ctx && ctx.from === active.from && ctx.to === active.to;
+	const which = c.first === c.last ? `line ${c.first}` : `lines ${c.first}–${c.last}`;
+	if (prompt.line && ctx && c.first >= ctx.from && c.last <= ctx.to) return [
+		prompt.prompt,
+		"",
+		`Selected: ${which} of \`${c.path}\`${fn ? `, inside ${fn.name}()` : ""}, in the Active Code of the context.`,
+		...c.section ? [`Its section: ${c.section}`] : [],
+		...c.waitingCalls.length ? [`Calls waiting to return (call-site lines, outermost first): ${c.waitingCalls.join(", ")}`] : []
+	].join("\n");
 	return [
 		prompt.prompt,
 		...active ? [`Answer only for the active code: lines ${active.from}–${active.to}${owner ? `, ${owner.name}()` : ""}. The rest of the file is context; do not analyze, count or include it in the answer.`, activeInContext ? "The active code is the Active Code in the context (the scene, step, sliders and executing line are there too)." : `Active code:\n${lines.slice(active.from - 1, active.to).map((text, i) => number(text, active.from - 1 + i)).join("\n")}`] : [],
 		"",
 		`File: ${c.path} (shown, not executed)`,
-		...c.first ? [`Selected: ${c.first === c.last ? `line ${c.first}` : `lines ${c.first}–${c.last}`}${fn ? `, inside ${fn.name}() (line ${fn.line})` : ""}`, `Selected text:\n${c.excerpt}`] : ["Nothing is selected: the question is about the active code as a whole."],
+		...c.first ? [`Selected: ${which}${fn ? `, inside ${fn.name}() (line ${fn.line})` : ""}`, `Selected text:\n${c.excerpt}`] : ["Nothing is selected: the question is about the active code as a whole."],
 		...c.sections ? [`The code's sections (its teaching structure; explain in these terms):\n${c.sections}`] : [],
 		`Calls waiting to return (call-site lines, outermost first): ${c.waitingCalls.length ? c.waitingCalls.join(", ") : "none"}`,
 		...ctx ? [] : [`${active ? "Full source (context only)" : "Full source"}:\n${numbered}`]
@@ -28074,7 +28082,7 @@ function setupCodePanel() {
 	/** A prompt about lines from–to of the open file, with the state and the file's structure. */
 	function codeMessageFor(prompt, from, to, text, active) {
 		const file = selected;
-		const sections = codeSections(file);
+		const sections = codeSections(file), own = sectionAt(sections, from);
 		return codePromptMessage(prompt, {
 			path: file.path,
 			source: file.source,
@@ -28084,6 +28092,7 @@ function setupCodePanel() {
 			waitingCalls: shownCalls,
 			inContext: contextScope(),
 			...sections.length ? { sections: sectionsOutline(sections) } : {},
+			...own ? { section: sectionsOutline([own]) } : {},
 			...active ? { active } : {}
 		});
 	}
