@@ -99,6 +99,8 @@ function codeFullscreen(button: HTMLButtonElement) {
         if(e.key!=='Escape'||e.defaultPrevented)return;
         // A menu or dialog open in the panel takes its own Esc first.
         if(document.querySelector('.code-view-menu:not([hidden]), .preset-more.open'))return;
+        // Type along's focus mode is over the code: Esc leaves it first, and fullscreen on the next one.
+        if(document.body.classList.contains('cp-focus-mode'))return;
         e.preventDefault();e.stopPropagation();set(false);
     };
     const tabs=(e:Event)=>{const t=(e.target as Element).closest<HTMLElement>('.dock-tab');if(t&&t.dataset.dockTab!=='code')set(false);};

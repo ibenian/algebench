@@ -27689,6 +27689,7 @@ function codeFullscreen$1(button) {
 	const key = (e) => {
 		if (e.key !== "Escape" || e.defaultPrevented) return;
 		if (document.querySelector(".code-view-menu:not([hidden]), .preset-more.open")) return;
+		if (document.body.classList.contains("cp-focus-mode")) return;
 		e.preventDefault();
 		e.stopPropagation();
 		set(false);
