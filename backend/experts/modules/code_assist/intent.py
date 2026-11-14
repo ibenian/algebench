@@ -60,7 +60,7 @@ class Assistant(dspy.Module):
         self.predict = dspy.Predict(signature)
 
     def forward(self, **inputs):
-        with _LM(), dspy.context(adapter=make_adapter(restore_first_header=True)):
+        with _LM(), dspy.context(adapter=make_adapter(line_oriented=True)):
             return self.predict(**inputs)
 
 

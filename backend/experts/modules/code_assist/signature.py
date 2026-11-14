@@ -18,7 +18,7 @@ class AssistStep(BaseModel):
 
     say: str = Field(description="what you think before typing, said aloud: one or two short first-person sentences "
                                  "(about 25 words at most), no code blocks")
-    code: str = Field(default="", description="the WHOLE editor contents after this step, every line, exactly as it should "
+    code: str = Field(default="", json_schema_extra={"multiline": True}, description="the WHOLE editor contents after this step, every line, exactly as it should "
                                               "read (plain code, no line numbers, no fences); empty when this step types "
                                               "nothing and only selects and talks")
     erase: list[int] = Field(default_factory=list, description="the lines this step deletes or rewrites on purpose, "
@@ -26,13 +26,13 @@ class AssistStep(BaseModel):
                                                                "step, your previous step's code after that); a line "
                                                                "left out of `code` but not listed here is put back. "
                                                                "Empty when you only add")
-    select: str = Field(default="", description="optional: a piece of the editor (as it is after this step) to select "
+    select: str = Field(default="", json_schema_extra={"multiline": True}, description="optional: a piece of the editor (as it is after this step) to select "
                                                 "while you talk about it, copied character for character: a line, a "
                                                 "condition, an expression, a few lines; empty for none")
     select_line: int = Field(default=0, description="with `select`: the line of the editor (as numbered after this "
                                                     "step) where the selection starts, so a name used on several "
                                                     "lines is taken where you mean; 0 for none")
-    draft: str = Field(default="", description="optional: the whole editor as you FIRST type this step, with a slip a "
+    draft: str = Field(default="", json_schema_extra={"multiline": True}, description="optional: the whole editor as you FIRST type this step, with a slip a "
                                                "real programmer makes and catches (empty when you type it right "
                                                "straight away)")
     notice: str = Field(default="", description="with a draft: what you notice is wrong with it, said aloud before "

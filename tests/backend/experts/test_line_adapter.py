@@ -505,3 +505,171 @@ def test_unquoting_does_not_touch_latex():
     block = LineAdapter().parse_block(r"label: $\vec{a} \times \vec{b}$",
                                       QuotedBlock, "elements")
     assert block.label == r"$\vec{a} \times \vec{b}$"
+
+
+# --------------------------------------------------------------------------- #
+# the indexed form: list items with multi-line and nested parts
+# --------------------------------------------------------------------------- #
+
+class _Mark(BaseModel):
+    kind: str
+    line: int = 0
+    label: str = ""
+
+
+class _Move(BaseModel):
+    say: str
+    code: str = Field(default="", json_schema_extra={"multiline": True})
+    erase: list[int] = Field(default_factory=list)
+    draw: list[_Mark] = Field(default_factory=list)
+    cursor_line: int = 0
+
+
+class _MovesSig(dspy.Signature):
+    """Answer."""
+    question: str = dspy.InputField()
+    steps: list[_Move] = dspy.OutputField()
+    closing: str = dspy.OutputField()
+
+
+_CODE = 'for l in "abc":\n    nxt = word[:i] + l + word[i + 1:]\n\n    queue.append('
+_MOVES = ("[[ ## steps ## ]]\n[[ ## steps[0] ## ]]\nsay: Push it: \"it's\" [x].\ncursor_line: 4\n"
+          f"[[ ## steps[0].code ## ]]\n{_CODE}\n[[ ## steps[0].erase ## ]]\n3\n4\n"
+          "[[ ## steps[0].draw[0] ## ]]\nkind: check\nline: 3\n[[ ## steps[0].draw[1] ## ]]\nkind: note\nlabel: a: b\n"
+          "[[ ## steps[1] ## ]]\nsay: Done typing.\n\n[[ ## closing ## ]]\nOver to you.\n\n[[ ## completed ## ]]\n")
+
+
+def test_indexed_items_carry_multiline_text_lists_and_nested_blocks():
+    out = LineAdapter().parse(_MovesSig, _MOVES)
+    first, second = out["steps"]
+    assert first.code == _CODE, "quotes, brackets, indentation and the blank line inside are kept as written"
+    assert first.say == "Push it: \"it's\" [x]." and first.cursor_line == 4 and first.erase == [3, 4]
+    assert [(m.kind, m.line, m.label) for m in first.draw] == [("check", 3, ""), ("note", 0, "a: b")]
+    assert second == _Move(say="Done typing.") and out["closing"] == "Over to you."
+
+
+def test_the_indexed_form_round_trips_through_a_demo():
+    adapter = LineAdapter()
+    out = adapter.parse(_MovesSig, _MOVES)
+    assert adapter.parse(_MovesSig, adapter.format_assistant_message_content(_MovesSig, out)) == out
+
+
+def test_an_empty_indexed_list_is_no_items():
+    text = "[[ ## steps ## ]]\n\n[[ ## closing ## ]]\nNothing to do.\n\n[[ ## completed ## ]]"
+    assert LineAdapter().parse(_MovesSig, text)["steps"] == []
+
+
+@pytest.mark.parametrize("body, why", [
+    ("say: no marker", "text before the first"),
+    ("[[ ## steps[0] ## ]]\nsay: a\n[[ ## steps[0] ## ]]\nsay: b", "more than once"),
+    ("[[ ## steps[0] ## ]]\nsay: a\n[[ ## steps[0].nope ## ]]\nx", "unknown part"),
+    ("[[ ## steps[0] ## ]]\nsay: a\nerase: 3", "under its own"),
+    ("[[ ## steps[0] ## ]]\nsay: a\ncode: x\n[[ ## steps[0].code ## ]]\ny", "both as a line and under a marker"),
+    ("[[ ## steps[0] ## ]]\nsay: a\n[[ ## steps[0].code[1] ## ]]\ny", "only a list of blocks"),
+    ("[[ ## other[0] ## ]]\nsay: a", "another field"),
+])
+def test_a_misplaced_marker_or_part_raises(body, why):
+    with pytest.raises(AdapterParseError, match=why):
+        LineAdapter().parse(_MovesSig, f"[[ ## steps ## ]]\n{body}\n\n[[ ## closing ## ]]\nx\n\n[[ ## completed ## ]]")
+
+
+def test_the_prompt_shows_the_indexed_form_and_does_not_ask_for_a_python_literal():
+    adapter = LineAdapter()
+    structure = adapter.format_field_structure(_MovesSig)
+    assert "[[ ## steps[0] ## ]]" in structure and "[[ ## steps[0].code ## ]]" in structure and "[[ ## steps[0].draw[0] ## ]]" in structure
+    assert "The ONE exception" in structure
+    reminder = adapter.user_message_output_requirements(_MovesSig)
+    assert "valid Python list" not in reminder and "never JSON or a Python literal" in reminder
+
+
+class _Flat(BaseModel):
+    a: str
+    b: int = 0
+
+
+class _FlatSig(dspy.Signature):
+    """Answer."""
+    q: str = dspy.InputField()
+    items: list[_Flat] = dspy.OutputField()
+
+
+class _Deep(BaseModel):
+    marks: list[_Move] = Field(default_factory=list)
+
+
+class _DeepSig(dspy.Signature):
+    """Answer."""
+    q: str = dspy.InputField()
+    items: list[_Deep] = dspy.OutputField()
+
+
+def test_a_flat_signature_keeps_its_prompt():
+    """Signatures with no multi-line or nested part read exactly as before."""
+    from dspy.adapters.chat_adapter import ChatAdapter
+    adapter = LineAdapter()
+    structure = adapter.format_field_structure(_FlatSig)
+    assert "items[0]" not in structure and "The ONE exception" not in structure and "blank line between blocks" in structure
+    assert adapter.user_message_output_requirements(_FlatSig) == ChatAdapter().user_message_output_requirements(_FlatSig)
+
+
+def test_nesting_below_a_part_is_still_refused():
+    with pytest.raises(LineFormatError, match="one level deep"):
+        LineAdapter().format_field_structure(_DeepSig)
+
+
+# --------------------------------------------------------------------------- #
+# part markers on a single top-level object
+# --------------------------------------------------------------------------- #
+
+class _PlanSig(dspy.Signature):
+    """Answer."""
+    question: str = dspy.InputField()
+    plan: _Move = dspy.OutputField()
+    closing: str = dspy.OutputField()
+
+
+_PLAN = ("[[ ## plan ## ]]\nsay: Push it.\ncursor_line: 4\n"
+         f"[[ ## plan.code ## ]]\n{_CODE}\n[[ ## plan.erase ## ]]\n3\n4\n"
+         "[[ ## plan.draw[0] ## ]]\nkind: check\nline: 3\n[[ ## plan.draw[1] ## ]]\nkind: note\nlabel: a: b\n\n"
+         "[[ ## closing ## ]]\nOver to you.\n\n[[ ## completed ## ]]\n")
+
+
+def test_a_single_object_carries_multiline_text_lists_and_nested_blocks():
+    adapter = LineAdapter()
+    out = adapter.parse(_PlanSig, _PLAN)
+    plan = out["plan"]
+    assert plan.say == "Push it." and plan.cursor_line == 4 and plan.code == _CODE and plan.erase == [3, 4]
+    assert [(m.kind, m.line, m.label) for m in plan.draw] == [("check", 3, ""), ("note", 0, "a: b")]
+    assert adapter.parse(_PlanSig, adapter.format_assistant_message_content(_PlanSig, out)) == out
+
+
+def test_a_single_object_may_give_only_parts():
+    text = f"[[ ## plan ## ]]\n[[ ## plan.code ## ]]\n{_CODE}\n\n[[ ## closing ## ]]\nx\n\n[[ ## completed ## ]]"
+    with pytest.raises(AdapterParseError):          # `say` is required: pydantic still validates
+        LineAdapter().parse(_PlanSig, text)
+    out = LineAdapter().parse(_PlanSig, text.replace("[[ ## plan ## ]]\n", "[[ ## plan ## ]]\nsay: Hi.\n"))
+    assert out["plan"].code == _CODE
+
+
+@pytest.mark.parametrize("body, why", [
+    ("say: a\n[[ ## plan[0].code ## ]]\nx", "one object, not a list"),
+    ("say: a\n[[ ## plan.nope ## ]]\nx", "unknown part"),
+    ("say: a\nerase: 3", "under its own"),
+    ("", "empty block"),
+])
+def test_a_misplaced_part_of_a_single_object_raises(body, why):
+    with pytest.raises(AdapterParseError, match=why):
+        LineAdapter().parse(_PlanSig, f"[[ ## plan ## ]]\n{body}\n\n[[ ## closing ## ]]\nx\n\n[[ ## completed ## ]]")
+
+
+def test_a_list_part_without_its_item_number_raises():
+    with pytest.raises(AdapterParseError, match="needs its item's number"):
+        LineAdapter().parse(_MovesSig, "[[ ## steps ## ]]\n[[ ## steps[0] ## ]]\nsay: a\n[[ ## steps.code ## ]]\nx\n\n[[ ## closing ## ]]\nx\n\n[[ ## completed ## ]]")
+
+
+def test_the_prompt_shows_a_single_objects_parts():
+    adapter = LineAdapter()
+    structure = adapter.format_field_structure(_PlanSig)
+    assert "[[ ## plan.code ## ]]" in structure and "[[ ## plan.draw[0] ## ]]" in structure and "plan[0]" not in structure
+    reminder = adapter.user_message_output_requirements(_PlanSig)
+    assert "valid Python" not in reminder and "its parts under `[[ ## plan.part ## ]]` markers" in reminder

@@ -121,6 +121,43 @@ A real derivation through the derive expert:
 `\frac` ×28, `\right` ×8, `\text` ×1 — the three that collide with JSON escapes —
 all written as in a document, all arriving intact.
 
+## List items with multi-line or nested parts (the indexed form)
+
+A `list[BaseModel]` whose items hold something a `key: value` line cannot (a
+multi-line value, a list, another block) is written with a marker per item and per
+part, still with no escape layer:
+
+```
+[[ ## steps ## ]]
+[[ ## steps[0] ## ]]
+say: Now push the new word onto the queue.
+cursor_line: 16
+[[ ## steps[0].code ## ]]
+for l in "abc":
+    nxt = word[:i] + l + word[i + 1:]
+[[ ## steps[0].erase ## ]]
+3
+4
+[[ ## steps[0].draw[0] ## ]]
+kind: check
+line: 15
+[[ ## steps[1] ## ]]
+say: Done.
+```
+
+- `[[ ## field[i] ## ]]` opens item `i`; its one-line values follow as `key: value`.
+- `[[ ## field[i].part ## ]]` opens a part, which runs to the next marker:
+  - a `str` declared `Field(json_schema_extra={"multiline": True})` is taken as
+    written (indentation and inner blank lines kept; blank lines at its ends dropped);
+  - a `list[str]` / `list[int]` is one value per line;
+  - a leaf-only model is one block; a list of them is `field[i].part[j]` per item.
+- An empty part is left out. A model with only one-line fields keeps the
+  blank-line form above, and its prompt is unchanged.
+
+The model is told this form by `describe_items`, and the inherited reminder that
+asks for "a valid Python list[...]" is replaced for such a field: obeyed, it gives
+a Python literal (first used by `code_assist`, whose steps carry the whole editor).
+
 ---
 
 # Limitations
@@ -131,6 +168,8 @@ items are **enforced** — the format raises rather than guessing — because a 
 failure here would be the same class of bug the adapter exists to remove.
 
 ## 1. A value cannot contain a newline
+
+(Except a part of a list item declared multi-line and given under its own marker: see the indexed form above.)
 
 The core constraint, and what buys the escape-free property. A value runs to end
 of line, so a newline has nowhere to go.
@@ -146,6 +185,8 @@ use for one (its line break is `\\`; a literal newline is whitespace).
 prose. Use `JSONAdapter` for those.
 
 ## 2. One level of nesting, and no mappings
+
+(Items of a top-level `list[BaseModel]` may go one level further, in the indexed form above. Nothing deeper.)
 
 | annotation | supported |
 |---|---|

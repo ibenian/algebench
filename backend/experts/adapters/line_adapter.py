@@ -216,6 +216,38 @@ def _is_leaf(a: Any) -> bool:
     return not (isinstance(a, type) and issubclass(a, _COLLECTIONS))  # bare dict, set, …
 
 
+def _is_multiline(info: Any) -> bool:
+    """A model field declared ``Field(json_schema_extra={"multiline": True})``: a value that may span lines (code,
+    a paragraph), so inside a list item it is written under its own marker instead of as a ``key: value`` line."""
+    extra = getattr(info, "json_schema_extra", None)
+    return isinstance(extra, dict) and bool(extra.get("multiline"))
+
+
+def _part_kind(info: Any) -> str:
+    """How one field of a list item is written: ``line`` (a ``key: value`` line), or under its own marker as
+    ``text`` (multi-line), ``list`` (plain values), ``models`` (a list of blocks) or ``model`` (one block)."""
+    a = _unwrap_optional(getattr(info, "annotation", None))
+    item = _list_item_type(a)
+    if item is not None:
+        return "models" if _is_model(item) else "list"
+    if _is_model(a):
+        return "model"
+    return "text" if _is_multiline(info) else "line"
+
+
+def _has_parts(model: Any) -> bool:
+    """True when ``model`` needs part markers: one of its fields is not a ``key: value`` line."""
+    return _is_model(model) and any(_part_kind(f) != "line" for f in model.model_fields.values())
+
+
+def _parts_model(annotation: Any) -> tuple[Any, bool] | None:
+    """``(model, is_list)`` for an output field written with part markers (a model with parts, or a list of
+    them), else None."""
+    item = _list_item_type(annotation)
+    model = item if item is not None else _unwrap_optional(annotation)
+    return (model, item is not None) if _has_parts(model) else None
+
+
 # --------------------------------------------------------------------------- #
 # the adapter
 # --------------------------------------------------------------------------- #
@@ -263,6 +295,15 @@ class LineAdapter(ChatAdapter):
     KEY_PATTERN: re.Pattern = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*): ?(.*)$")
     #: Splits repeated ``list[BaseModel]`` blocks.
     BLOCK_SPLIT: re.Pattern = re.compile(r"\n\s*\n")
+    #: A marker inside a field, on a line of its own. In a list: ``[[ ## steps[0] ## ]]`` starts item 0,
+    #: ``[[ ## steps[0].code ## ]]`` one of its parts, ``[[ ## steps[0].draw[1] ## ]]`` an item of a list part.
+    #: In a single object the item index is left out: ``[[ ## plan.code ## ]]``, ``[[ ## plan.marks[1] ## ]]``.
+    #: ``ChatAdapter``'s own field pattern is ``\w+`` only, so these are never taken for a top-level field.
+    PART_MARKER: re.Pattern = re.compile(r"^\[\[ ## (\w+)(?:\[(\d+)\])?(?:\.(\w+)(?:\[(\d+)\])?)? ## \]\]$")
+
+    def part_marker(self, line: str) -> re.Match | None:
+        m = self.PART_MARKER.match(line.strip())
+        return m if m and (m.group(2) is not None or m.group(3) is not None) else None
 
     def __init__(self, *args, **kwargs):
         kwargs.setdefault("use_json_adapter_fallback", self.SILENT_JSON_FALLBACK)
@@ -286,8 +327,13 @@ class LineAdapter(ChatAdapter):
 
     # ---------------------------------------------------------------- render
 
-    def check_model(self, model: Type[BaseModel], field: str) -> Type[BaseModel]:
+    def check_model(self, model: Type[BaseModel], field: str, *, parts: bool = False) -> Type[BaseModel]:
         """Reject a model this format cannot express, LOUDLY and early.
+
+        ``parts`` is the one place nesting is allowed: a top-level model field, or the items of a top-level
+        ``list[BaseModel]`` field, written with part markers (:meth:`render_parts`). There a field may also be a
+        list of plain values, a leaf-only model or a list of them, each under its own marker. Those nested models
+        are checked without ``parts``.
 
         A block is a flat list of ``key: value`` lines, so a model field that is
         itself a model or a collection has nowhere to go. Without this check it
@@ -307,13 +353,54 @@ class LineAdapter(ChatAdapter):
                 f"serialises to message content, not text. It is supported as an "
                 f"INPUT (this adapter does not touch inputs) but cannot be a "
                 f"line-format output field.")
-        bad = [n for n, f in model.model_fields.items() if not _is_leaf(f.annotation)]
+        bad = []
+        for n, f in model.model_fields.items():
+            if _is_leaf(f.annotation):
+                continue
+            a = _unwrap_optional(f.annotation)
+            item = _list_item_type(a)
+            nested = item if item is not None else a
+            if parts and _is_model(nested):
+                self.check_model(nested, f"{field}.{n}")
+            elif not (parts and item is not None and _is_leaf(item)):
+                bad.append(n)
         if bad:
             raise LineFormatError(
                 f"{field}: {model.__name__} has non-leaf field(s) {bad} — the line "
-                f"format is one level deep. Lift them into the signature as their "
+                f"format is one level deep{' below a top-level object or list item' if parts else ''}. Lift them into the signature as their "
                 f"own output fields, or use JSONAdapter for this signature.")
         return model
+
+    def render_parts(self, head: str, model: BaseModel, *, opener: bool) -> str:
+        """A model with parts: its ``key: value`` lines (after its own ``[[ ## head ## ]]`` marker when it is a
+        list item, ``opener``), then each part that is not empty under a marker of its own. A multi-line part is
+        written as it reads, with nothing escaped."""
+        field = head
+        self.check_model(type(model), field, parts=True)
+        lines = [f"[[ ## {head} ## ]]"] if opener else []
+        marked: list[str] = []
+        for name, info in type(model).model_fields.items():
+            value, kind = getattr(model, name), _part_kind(info)
+            if kind == "line":
+                lines.append(f"{name}{self.KEY_SEP}{self.check_value(name, self.scalar_str(value))}")
+            elif kind == "text":
+                text = self.scalar_str(value)
+                if any(self.part_marker(ln) or field_header_pattern.fullmatch(ln.strip()) for ln in text.splitlines()):
+                    raise LineFormatError(f"{head}.{name}: a line of the value reads as a marker")
+                if text.strip():
+                    marked += [f"[[ ## {head}.{name} ## ]]", text]
+            elif kind == "list":
+                items = [self.check_value(name, self.scalar_str(v)) for v in value or []]
+                if any(not v.strip() for v in items):
+                    raise LineFormatError(f"{head}.{name}: an empty list item cannot be represented")
+                if items:
+                    marked += [f"[[ ## {head}.{name} ## ]]", *items]
+            elif kind == "models":
+                for j, v in enumerate(value or []):
+                    marked += [f"[[ ## {head}.{name}[{j}] ## ]]", self.render_model(v, f"{head}.{name}")]
+            elif value is not None:
+                marked += [f"[[ ## {head}.{name} ## ]]", self.render_model(value, f"{head}.{name}")]
+        return "\n".join(lines + marked)
 
     def render_model(self, model: BaseModel, field: str = "") -> str:
         self.check_model(type(model), field or type(model).__name__)
@@ -328,6 +415,8 @@ class LineAdapter(ChatAdapter):
         item = _list_item_type(annotation)
         if item is not None:
             items = list(value or [])
+            if _has_parts(item):
+                return "\n".join(self.render_parts(f"{field}[{i}]", v, opener=True) for i, v in enumerate(items))
             if _is_model(item):
                 return "\n\n".join(self.render_model(v, field) for v in items)
             out = []
@@ -342,6 +431,8 @@ class LineAdapter(ChatAdapter):
                         f"the line format (a blank line means 'no item')")
                 out.append(text)
             return "\n".join(out)
+        if _has_parts(_unwrap_optional(annotation)) and isinstance(value, BaseModel):
+            return self.render_parts(field, value, opener=False)
         if _is_model(_unwrap_optional(annotation)) and isinstance(value, BaseModel):
             return self.render_model(value, field)
         return self.check_value(field, self.scalar_str(value))
@@ -392,6 +483,13 @@ class LineAdapter(ChatAdapter):
     def parse_block(self, block: str, model: Type[BaseModel], field: str) -> BaseModel:
         """One ``key: value`` block -> a model instance. Pydantic still validates."""
         self.check_model(model, field)
+        data = self.parse_keys(block, model, field)
+        if not data:
+            raise LineFormatError(f"{field}: empty block")
+        return model(**data)                 # pydantic validation is preserved
+
+    def parse_keys(self, block: str, model: Type[BaseModel], field: str) -> dict[str, Any]:
+        """The ``key: value`` lines of one block, as a dict of raw values."""
         data: dict[str, str] = {}
         for lineno, line in enumerate(block.splitlines(), 1):
             if not line.strip():
@@ -417,10 +515,91 @@ class LineAdapter(ChatAdapter):
             if key in data:
                 raise LineFormatError(
                     f"{field}: duplicate key {key!r} in one block")
+            if _part_kind(model.model_fields[key]) not in ("line", "text"):
+                raise LineFormatError(
+                    f"{field}: {key!r} is not a one-line value; it goes under its own "
+                    f"[[ ## {field}.{key} ## ]] marker")
             data[key] = _unquote(val)
-        if not data:
-            raise LineFormatError(f"{field}: empty block")
-        return model(**data)                 # pydantic validation is preserved
+        return data
+
+    def parse_items(self, field: str, text: str, model: Type[BaseModel], *, single: bool = False) -> list[BaseModel]:
+        """A field written with part markers -> its items, in index order (one item when ``single``).
+
+        In a list, ``[[ ## field[i] ## ]]`` opens item ``i`` and is followed by its ``key: value`` lines, and
+        ``[[ ## field[i].part ## ]]`` (or ``.part[j]`` for an item of a list of blocks) opens one of its parts,
+        which runs to the next marker. A ``single`` object has no item index: its ``key: value`` lines come first,
+        then ``[[ ## field.part ## ]]``. A multi-line part is taken as written, less the blank lines at its ends.
+        Anything out of place raises."""
+        self.check_model(model, field, parts=True)
+        keys: dict[int, list[str]] = {0: []} if single else {}
+        parts: dict[tuple[int, str], dict[int | None, list[str]]] = {}
+        order: list[int] = [0] if single else []
+        target: list[str] | None = keys[0] if single else None
+        for line in text.splitlines():
+            m = self.part_marker(line)
+            if not m:
+                if target is None:
+                    if line.strip():
+                        raise LineFormatError(f"{field}: text before the first [[ ## {field}[0] ## ]] marker: {line.strip()[:60]!r}")
+                    continue
+                target.append(line)
+                continue
+            if m.group(1) != field:
+                raise LineFormatError(f"{field}: marker for another field inside it: {line.strip()!r}")
+            if single and m.group(2) is not None:
+                raise LineFormatError(f"{field}: is one object, not a list; its parts are [[ ## {field}.part ## ]]: {line.strip()!r}")
+            if not single and m.group(2) is None:
+                raise LineFormatError(f"{field}: a part needs its item's number, [[ ## {field}[n].{m.group(3)} ## ]]: {line.strip()!r}")
+            i, name, j = int(m.group(2) or 0), m.group(3), None if m.group(4) is None else int(m.group(4))
+            at = field if single else f"{field}[{i}]"
+            if i not in order:
+                order.append(i)
+            if name is None:
+                if i in keys:
+                    raise LineFormatError(f"{field}: item {i} appears more than once")
+                target = keys[i] = []
+                continue
+            if name not in model.model_fields:
+                raise LineFormatError(f"{at}: unknown part {name!r} (expected one of {sorted(model.model_fields)})")
+            kind = _part_kind(model.model_fields[name])
+            if j is not None and kind != "models":
+                raise LineFormatError(f"{at}.{name}: only a list of blocks takes an index")
+            slot = parts.setdefault((i, name), {})
+            if j in slot or (slot and (j is None) != (None in slot)):
+                raise LineFormatError(f"{at}.{name}{'' if j is None else f'[{j}]'}: given more than once")
+            target = slot[j] = []
+        items = []
+        for i in sorted(order):
+            head = field if single else f"{field}[{i}]"
+            data = self.parse_keys("\n".join(keys.get(i, [])), model, head)
+            for (at, name), slot in parts.items():
+                if at != i:
+                    continue
+                where = f"{head}.{name}"
+                if name in data:
+                    raise LineFormatError(f"{where}: given both as a line and under a marker")
+                info = model.model_fields[name]
+                kind, a = _part_kind(info), _unwrap_optional(info.annotation)
+                body = {j: "\n".join(lines) for j, lines in slot.items()}
+                if kind in ("line", "text"):
+                    lines = slot[None]
+                    while lines and not lines[0].strip():
+                        lines = lines[1:]
+                    while lines and not lines[-1].strip():
+                        lines = lines[:-1]
+                    data[name] = "\n".join(lines)
+                elif kind == "list":
+                    data[name] = [parse_value(ln.strip(), _list_item_type(a)) for ln in slot[None] if ln.strip()]
+                elif kind == "model":
+                    data[name] = self.parse_block(body[None].strip(), a, where)
+                elif None in body:
+                    data[name] = [self.parse_block(b, _list_item_type(a), where) for b in self.split_blocks(body[None], _list_item_type(a))]
+                else:
+                    data[name] = [self.parse_block(body[j].strip(), _list_item_type(a), f"{where}[{j}]") for j in sorted(body)]
+            if single and not data:
+                raise LineFormatError(f"{field}: empty block")
+            items.append(model(**data))
+        return items
 
     def check_annotation(self, field: str, annotation: Any) -> Any:
         """Reject a field type this format cannot express — LOUDLY.
@@ -451,6 +630,8 @@ class LineAdapter(ChatAdapter):
         self.check_annotation(field, annotation)
         item = _list_item_type(annotation)
         if item is not None:
+            if _has_parts(item):
+                return self.parse_items(field, text, item)
             if _is_model(item):
                 return [self.parse_block(b, item, field)
                         for b in self.split_blocks(text, item)]
@@ -461,6 +642,8 @@ class LineAdapter(ChatAdapter):
             return [parse_value(ln.strip(), item)
                     for ln in text.splitlines() if ln.strip()]
         inner = _unwrap_optional(annotation)
+        if _has_parts(inner):
+            return self.parse_items(field, text, inner, single=True)[0]
         if _is_model(inner):
             return self.parse_block(text.strip(), inner, field)
         # Leaves keep DSPy's coercion (int/float/bool/Literal/Enum); ``str`` is
@@ -502,6 +685,8 @@ class LineAdapter(ChatAdapter):
 
         self.check_annotation(name, annotation)
         item = _list_item_type(annotation)
+        if _has_parts(item):
+            return self.describe_items(name, item)
         if item is not None and _is_model(item):
             return (f"[[ ## {name} ## ]]\n"
                     f"  # one block per item, blank line between blocks:\n"
@@ -509,11 +694,58 @@ class LineAdapter(ChatAdapter):
         if item is not None:
             return f"[[ ## {name} ## ]]\n  # one item per line"
         inner = _unwrap_optional(annotation)
+        if _has_parts(inner):
+            return self.describe_items(name, inner, single=True)
         if _is_model(inner):
             return f"[[ ## {name} ## ]]\n{keys_of(inner)}"
         return f"[[ ## {name} ## ]]\n{{{name}}}"
 
+    def describe_items(self, name: str, model: Type[BaseModel], *, single: bool = False) -> str:
+        """Prompt text for a field written with part markers (:meth:`parse_items`)."""
+        self.check_model(model, name, parts=True)
+        fields = {k: (f, _part_kind(f)) for k, f in model.model_fields.items()}
+        head = name if single else f"{name}[0]"
+        lines = [f"    {k}{self.KEY_SEP}<{self.describe_leaf(k, f)}>" for k, (f, kind) in fields.items() if kind == "line"]
+        out = ([f"[[ ## {name} ## ]]", f"  # one object: its one-line values first:", *lines,
+                f"  # then its other parts, each under a marker of its own, on a line of its own. Leave a part's marker out when the part is empty."]
+               if single else
+               [f"[[ ## {name} ## ]]",
+                f"  # one item after another, numbered from 0. An item starts with its marker on a line of its own, then its one-line values:",
+                f"[[ ## {head} ## ]]", *lines,
+                f"  # then the item's other parts, each under a marker of its own. Leave a part's marker out when the part is empty."])
+        for k, (f, kind) in fields.items():
+            a = _unwrap_optional(f.annotation)
+            if kind == "text":
+                out += [f"  # may span lines: plain text exactly as it should read, every line with its indentation, up to the next marker (no quotes, no escapes, no code fences):",
+                        f"[[ ## {head}.{k} ## ]]", f"<{self.describe_leaf(k, f)}>"]
+            elif kind == "list":
+                out += [f"  # plain values, one per line:", f"[[ ## {head}.{k} ## ]]", f"<{self.describe_leaf(k, f)}>"]
+            elif kind in ("models", "model"):
+                sub = _list_item_type(a) if kind == "models" else a
+                desc = getattr(f, "description", None) or k
+                out += [f"  # {desc}" + (f" — one marker per item: {k}[0], {k}[1], …" if kind == "models" else ""),
+                        f"[[ ## {head}.{k}{'[0]' if kind == 'models' else ''} ## ]]",
+                        *(f"    {sk}{self.KEY_SEP}<{self.describe_leaf(sk, sf)}>" for sk, sf in sub.model_fields.items())]
+        if not single:
+            out.append(f"  # the next item starts at [[ ## {name}[1] ## ]]; with no items, write nothing under [[ ## {name} ## ]]")
+        return "\n".join(out)
+
     # --------------------------------------------------------- Adapter hooks
+
+    def marked_fields(self, signature: Type[Signature]) -> dict[str, bool]:
+        """The output fields written with part markers, each with whether it is a list (else one object)."""
+        found = {n: _parts_model(f.annotation) for n, f in signature.output_fields.items()}
+        return {n: hit[1] for n, hit in found.items() if hit}
+
+    def user_message_output_requirements(self, signature: Type[Signature]) -> str:
+        """``ChatAdapter``'s reminder asks for each non-``str`` field "as a valid Python list[...]", which a model
+        obeys with a Python literal. For a field in the indexed form that contradicts the format, so it is dropped."""
+        text = super().user_message_output_requirements(signature)
+        for name, is_list in self.marked_fields(signature).items():
+            how = f"its items under `[[ ## {name}[n] ## ]]` markers" if is_list else f"its parts under `[[ ## {name}.part ## ]]` markers"
+            text = re.sub(rf"(`\[\[ ## {re.escape(name)} ## \]\]`) \(must be formatted as a valid Python [^)]*(?:\([^)]*\)[^)]*)*\)",
+                          lambda m: f"{m.group(1)} ({how}, as shown above; never JSON or a Python literal)", text)
+        return text
 
     def format_field_structure(self, signature: Type[Signature]) -> str:
         parts = ["All interactions will be structured in the following way, "
@@ -525,6 +757,9 @@ class LineAdapter(ChatAdapter):
                  "is refused and the WHOLE answer is lost, however good the rest "
                  "of it is. If something will not fit, shorten it or split it "
                  "across separate items — never wrap it.",
+                 *(["The ONE exception: a part given under a marker of its own "
+                    "([[ ## field.part ## ]] or [[ ## field[n].part ## ]]), where the structure below says it may span lines."]
+                   if self.marked_fields(signature) else []),
                  ""]
         for name in signature.input_fields:
             parts.append(f"[[ ## {name} ## ]]\n{{{name}}}\n")
