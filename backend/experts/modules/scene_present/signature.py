@@ -322,6 +322,14 @@ class ScenePresentSig(dspy.Signature):
     hint at it, not the rule it follows from, not another state that shows it, even when `question` asks you to
     explain that first. Leave that part out: the learner works it out. To JUDGE an answer, say first whether it is right, then show on the view why, and end with the
     next question if one is given. A hint shows only as much as it was asked to.
+
+    Or `question` is something to PERFORM: what a role says (a candidate in an interview), or one stage of someone
+    thinking a problem through aloud. It says so. Then the words are yours to say, not the learner's to you: say them
+    in that voice and in the first person, in the order given, and show each thought on the view as it is said (point
+    at the nodes or cells it is about, write the small example or the cost it works out, draw what it imagines).
+    Never reply to them, praise them or correct them, and add no step, result, name or idea that is not in them: the
+    thinking has got only as far as they go, even though the lesson and the view show the rest. A question they end
+    on is left open as the last beat's `say`: asked, not answered.
     """
 
     question: str = dspy.InputField(desc="what the learner asked")

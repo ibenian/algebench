@@ -982,7 +982,9 @@ def get_gemini_client():
 def _detect_navigation(message, context):
     """Detect simple navigation commands and return (scene, step, direction) or None."""
     msg = message.strip().lower()
-    nav_next = msg in ('next', 'next step', 'continue', 'go on', 'forward', 'n')
+    # "go on" and "continue" are not here: after a reply in stages (a role, a quiz, thinking a problem through) they
+    # mean the next part of that, which only the agent, with the conversation, can tell from "the next step".
+    nav_next = msg in ('next', 'next step', 'forward', 'n')
     nav_prev = msg in ('previous', 'prev', 'back', 'go back', 'previous step', 'p')
     if not nav_next and not nav_prev:
         return None
