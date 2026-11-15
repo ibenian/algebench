@@ -6435,7 +6435,11 @@ body:has(.push-array) #legend { display: none; }
 /* A line the AI assistant typed (Help me): its spark where a seen line has the eye, in the assistant's colour. */
 .cp-ai-mark { position: absolute; width: .83em; height: .83em; right: -.5em; top: 50%; margin-top: -.42em; color: #a78bfa; }
 .cp-mark.assisted { border-left-color: color-mix(in srgb, #a78bfa 55%, transparent); } .cp-mark.assisted .cp-status { color: color-mix(in srgb, #a78bfa 70%, var(--muted-color)); }
-.cp-mark.fuzzy { border-left-color: #e3b04f; } .cp-mark.fuzzy .cp-status { color: #e3b04f; font-weight: 600; font-size: .9em; }
+.cp-mark.fuzzy { border-left-color: #e3b04f; } .cp-mark.fuzzy .cp-status { color: #e3b04f; }
+/* A close line's match, as a small meter: how far it is filled is how close the line is. */
+.cp-meter { display: inline-block; position: relative; width: calc(var(--cp-font, 12px) * 1.5); height: 4px; border-radius: 2px; vertical-align: middle; overflow: hidden;
+    background: color-mix(in srgb, #e3b04f 24%, transparent); }
+.cp-meter::after { content: ''; position: absolute; inset: 0 auto 0 0; width: var(--fill, 0%); border-radius: 2px; background: #e3b04f; }
 .cp-mark.miss { border-left-color: #e0645c; } .cp-mark.miss .cp-status { color: #e0645c; }
 .cp-mark.noted .cp-n { opacity: 1; color: #d36ba6; text-decoration: underline dotted; }
 .cp-mark.cp-flash { animation: cp-flash .9s ease-out; }

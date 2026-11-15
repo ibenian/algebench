@@ -591,7 +591,9 @@ export function setupCodePractice(): void {
             const mark = el('span', 'cp-status');
             if (t.neutral) row.classList.add('neutral');
             else if (t.exact) { row.classList.add(line?.assisted ? 'assisted' : line?.paired ? 'paired' : line?.peeked ? 'seen' : 'exact');mark.textContent = '✓'; }
-            else if (line) { row.classList.add('fuzzy');mark.textContent = `${line.score}`; }
+            // Close but not exact: a small meter filled to the match, not its number, which read as one more number
+            // beside the line's own and the code's. The exact figure is in the row's tooltip.
+            else if (line) { row.classList.add('fuzzy');const meter = el('span', 'cp-meter');meter.style.setProperty('--fill', `${line.score}%`);mark.append(meter); }
             else if (text.trim()) { row.classList.add('miss');mark.textContent = '✗'; }
             // Seen in the Code panel before it was typed: a small eye after the mark (the line counts half).
             if (line?.peeked) { mark.insertAdjacentHTML('beforeend', ICON_SEEN);row.classList.add('peeked'); }

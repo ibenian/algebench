@@ -38338,7 +38338,9 @@ function setupCodePractice() {
 				mark.textContent = "✓";
 			} else if (line) {
 				row.classList.add("fuzzy");
-				mark.textContent = `${line.score}`;
+				const meter = el("span", "cp-meter");
+				meter.style.setProperty("--fill", `${line.score}%`);
+				mark.append(meter);
 			} else if (text.trim()) {
 				row.classList.add("miss");
 				mark.textContent = "✗";
