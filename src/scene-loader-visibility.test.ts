@@ -98,6 +98,25 @@ test('hide fades a plane mesh out and show brings it back to the opacity it had'
     assert.ok(Math.abs(m.material.opacity - 0.95) < 1e-9, `faded back in to 0.95, got ${m.material.opacity}`);
 });
 
+test('show brings an element\'s labels back, except one its owner has collapsed', () => {
+    // A stack keeps its "empty" caption out of the layout while it holds items; showing the stack again must not
+    // put the caption back over its first item.
+    const label = (collapsed?: boolean) => ({ el: { style: { display: '', opacity: '' } }, ...(collapsed === undefined ? {} : { collapsed }) });
+    const title = label(), empty = label(true);
+    const tracker = register('stack', []);
+    (tracker.labels as unknown[]).push(title, empty);
+    // The fade-out announces that the labels are gone; nothing listens here.
+    const announce = globalThis as unknown as { dispatchEvent?: unknown; CustomEvent?: unknown };
+    announce.dispatchEvent ??= () => true;
+    announce.CustomEvent ??= class {};
+    hideElementById('stack');
+    frames(250);
+    assert.equal(title.el.style.display, 'none');
+    showElementById('stack');
+    assert.equal(title.el.style.display, '', 'its title is back');
+    assert.equal(empty.el.style.display, 'none', 'the collapsed caption stays out');
+});
+
 test('a hide that lands while a fade-in is still ramping records the fade target, not the 0 it started from', () => {
     // A forward jump runs several steps in one synchronous loop: the element's
     // fade-in has already set opacity to 0 and published its target when the

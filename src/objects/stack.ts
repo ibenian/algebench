@@ -89,6 +89,7 @@ export function renderStack(el:Element,view:MathBoxNode) {
             empty.forceHidden=length!==0;
             // Scene fades also write opacity; remove the empty caption from
             // layout until the next empty state so a fade cannot reveal it.
+            empty.collapsed=length!==0;
             empty.el.style.display=length===0?'':'none';
             cancelAnimationFrame(frame);
             if(from<0){shown=length;draw(length);return;}

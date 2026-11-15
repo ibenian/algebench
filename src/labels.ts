@@ -370,6 +370,9 @@ export interface Label3D {
     screenX: number | null;
     screenY: number | null;
     forceHidden: boolean;
+    /** Its owner keeps it out of the layout for now (display: none), as a stack does its "empty" caption while it
+     *  holds items. Showing the element again (after a step's remove, a legend toggle) leaves it out. */
+    collapsed?: boolean;
     align: string;
     /** Cached DOM size, measured lazily, and the labelScale it was measured at. */
     boxW: number | null;

@@ -508,7 +508,8 @@ export function showElementById(id: string): void {
 
     for (const entry of t.arrowMeshes) entry.mesh.visible = true;
     for (const m of t.planeMeshes) m.visible = true;
-    for (const lbl of t.labels) lbl.el.style.display = '';
+    // A label its owner has collapsed (a stack's "empty" caption while it holds items) stays out.
+    for (const lbl of t.labels) lbl.el.style.display = lbl.collapsed ? 'none' : '';
     for (const entry of (t.pointNodes || [])) { try { entry.node!.set('visible', true); } catch(e) {} }
     if (t.group) { try { t.group.set('visible', true); } catch(e) {} }
 

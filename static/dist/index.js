@@ -14265,6 +14265,7 @@ function renderStack(el, view) {
 			const from = shown, start = performance.now();
 			target = length;
 			empty.forceHidden = length !== 0;
+			empty.collapsed = length !== 0;
 			empty.el.style.display = length === 0 ? "" : "none";
 			cancelAnimationFrame(frame);
 			if (from < 0) {
@@ -24709,7 +24710,7 @@ function showElementById(id) {
 	}
 	for (const entry of t.arrowMeshes) entry.mesh.visible = true;
 	for (const m of t.planeMeshes) m.visible = true;
-	for (const lbl of t.labels) lbl.el.style.display = "";
+	for (const lbl of t.labels) lbl.el.style.display = lbl.collapsed ? "none" : "";
 	for (const entry of t.pointNodes || []) try {
 		entry.node.set("visible", true);
 	} catch (e) {}
