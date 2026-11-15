@@ -35,3 +35,12 @@ test('an owner gives its links a default exit, and an entry that names one wins'
     const [entry] = evaluateLinkTargets(compileLinkTargets({object: 'a', indexExpr: 'idx', exit: 'none'}, 'g', false), [0], {exit: 'flicker'});
     assert.equal(entry!.exit, 'none');
 });
+
+test('a link group is dashed only when its entry says so', () => {
+    const [plain] = evaluateLinkTargets(compileLinkTargets({object: 'a', indexExpr: 'idx'}, 'g', false), [0]);
+    assert.ok(!('dashed' in plain!));
+    const [dashed] = evaluateLinkTargets(compileLinkTargets({object: 'a', indexExpr: 'idx', dashed: true}, 'g', false), [0]);
+    assert.equal(dashed!.dashed, true);
+    const [flow] = evaluateLinkTargets(compileLinkTargets({object: 'a', indexExpr: 'idx', flow: true}, 'g', false), [0]);
+    assert.ok(flow!.flow && !('flow' in plain!));
+});

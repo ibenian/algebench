@@ -2563,6 +2563,8 @@ function paintCellLinks() {
 				lit: !!style?.lit,
 				...width ? { width } : {},
 				...style?.label ? { label: style.label } : {},
+				...group.dashed ? { dashed: true } : {},
+				...group.flow ? { flow: true } : {},
 				...group.exit ? { exit: group.exit } : {},
 				...group.exitMs !== void 0 ? { exitMs: group.exitMs } : {},
 				...group.arrow ? { head: arrowHeadPath(end, curve.arrive, Math.max(style?.lit ? 8 : 6, (width ?? 0) * 2.4)) } : {}
@@ -2609,7 +2611,7 @@ function paintCellLinks() {
 		};
 		set.last = new Map(shown ? paths.map((p) => [p.key, p]) : []);
 		const labelled = [];
-		set.svg.replaceChildren(...(shown ? paths : []).flatMap(({ key, d, color, head, lit, width, label }) => {
+		set.svg.replaceChildren(...(shown ? paths : []).flatMap(({ key, d, color, head, lit, width, label, dashed, flow }) => {
 			const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
 			path.setAttribute("d", d);
 			path.setAttribute("fill", "none");
@@ -2617,6 +2619,8 @@ function paintCellLinks() {
 			path.setAttribute("stroke-opacity", lit ? "1" : ".6");
 			path.setAttribute("stroke-width", String(width ?? (lit ? 3 : 1.4)));
 			path.setAttribute("stroke-linecap", "round");
+			if (dashed || flow) path.setAttribute("stroke-dasharray", "5 5");
+			if (flow) path.classList.add("cell-link-flow");
 			if (label) labelled.push({
 				path,
 				text: label,
@@ -13027,6 +13031,8 @@ function compileLinkTargets(connectTo, self, allowSelf) {
 			width: width ? compileExpr(width) : void 0,
 			label: label ? compileExpr(label) : void 0,
 			arrow: !!c.arrow,
+			dashed: "dashed" in c && !!c.dashed,
+			flow: "flow" in c && !!c.flow,
 			pinned: !!c.pinned,
 			..."exit" in c && c.exit ? { exit: c.exit } : {},
 			..."exitMs" in c && c.exitMs !== void 0 ? { exitMs: c.exitMs } : {},
@@ -13136,6 +13142,8 @@ function evaluateLinkTargets(targets, values, extra = {}) {
 			pairs: g.pairs,
 			color: t.base,
 			...t.arrow ? { arrow: true } : {},
+			...t.dashed ? { dashed: true } : {},
+			...t.flow ? { flow: true } : {},
 			...!t.index ? { whole: true } : {},
 			...g.styles.some(Boolean) ? { styles: g.styles } : {},
 			...extra,

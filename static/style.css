@@ -6703,6 +6703,11 @@ body.cp-focus-mode #kg-layer { z-index: 9550; }   /* a graph opened from the sta
 .code-view-watch button:hover { color: #e0645c; }
 
 /* A link's label (connectTo labelExpr): small text in a dark pill at the curve's midpoint, edged in the link's colour. */
+/* A flowing link: its dashes (5 on, 5 off) move towards the target, one period per cycle. */
+.cell-link-flow { animation: cell-link-flow .5s linear infinite; }
+@keyframes cell-link-flow { to { stroke-dashoffset: -10; } }
+/* Small and in place, so it is kept under reduced motion, only slower: without it the link no longer says which way the value goes. */
+@media (prefers-reduced-motion: reduce) { .cell-link-flow { animation-duration: 1.6s; } }
 .cell-link-label { font: 600 10px ui-monospace, monospace; text-anchor: middle; dominant-baseline: central; fill: var(--text-color, #e8e6da); }
 .cell-link-label-pill { fill: var(--panel-bg, #15181d); fill-opacity: .92; stroke-width: 1; }
 .cp-assist-notice { margin-top: 5px; color: color-mix(in srgb, #e0b04a 80%, var(--text-color)); }

@@ -21,12 +21,14 @@ export interface CellLinkGroup {
     whole?: boolean;
     /** Per pair, from colorExpr / highlightExpr: its own colour, and whether it is lit (thicker, glowing). */
     styles?: ({color?: string; lit?: boolean; bend?: number; arcCentre?: number[]; port?: number; width?: number; label?: string} | null)[];
+    /** Drawn as dashed lines (connectTo's `dashed`); `flow`: dashed, the dashes moving towards the target. */
+    dashed?: boolean; flow?: boolean;
     /** Graph edges: how much they bow, as a fraction of their length. */
     bend?: number;
     /** How these links leave when they go from the state, and how long that takes. */
     exit?: LinkExit; exitMs?: number;
 }
-type Painted = {key: string; d: string; color: string; head?: string; lit?: boolean; width?: number; label?: string; exit?: LinkExit; exitMs?: number};
+type Painted = {key: string; d: string; color: string; head?: string; lit?: boolean; width?: number; label?: string; dashed?: boolean; flow?: boolean; exit?: LinkExit; exitMs?: number};
 interface LinkSet { groups: CellLinkGroup[]; svg: SVGSVGElement | null; drawn: string; pinned: boolean; hovered: boolean; toggle: HTMLButtonElement | null;
     /** What was last drawn by link, and the links on their way out, flickering in a layer of their own. */
     last: Map<string, Painted>; dying: Map<string, SVGElement[]>; ghosts: SVGSVGElement | null;
@@ -170,7 +172,7 @@ export function paintCellLinks(): void {
             }
             const style = group.styles?.[p];
             const width = style?.width;
-            paths.push({ key: linkKey(group, i, j), d: curve.d, color: style?.color || group.color, lit: !!style?.lit, ...(width ? {width} : {}), ...(style?.label ? {label: style.label} : {}), ...(group.exit ? {exit: group.exit} : {}), ...(group.exitMs !== undefined ? {exitMs: group.exitMs} : {}),
+            paths.push({ key: linkKey(group, i, j), d: curve.d, color: style?.color || group.color, lit: !!style?.lit, ...(width ? {width} : {}), ...(style?.label ? {label: style.label} : {}), ...(group.dashed ? {dashed: true} : {}), ...(group.flow ? {flow: true} : {}), ...(group.exit ? {exit: group.exit} : {}), ...(group.exitMs !== undefined ? {exitMs: group.exitMs} : {}),
                 ...(group.arrow ? {head: arrowHeadPath(end, curve.arrive, Math.max(style?.lit ? 8 : 6, (width ?? 0) * 2.4))} : {}) });
         });
         paintToggle(set, container, linked ? outsideRight(from, screen) : null);
@@ -198,10 +200,12 @@ export function paintCellLinks(): void {
         };
         set.last = new Map(shown ? paths.map(p => [p.key, p]) : []);
         const labelled: {path: SVGPathElement; text: string; color: string}[] = [];
-        set.svg!.replaceChildren(...(shown ? paths : []).flatMap(({key, d, color, head, lit, width, label}) => {
+        set.svg!.replaceChildren(...(shown ? paths : []).flatMap(({key, d, color, head, lit, width, label, dashed, flow}) => {
             const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
             path.setAttribute('d', d); path.setAttribute('fill', 'none'); path.setAttribute('stroke', color);
             path.setAttribute('stroke-opacity', lit ? '1' : '.6'); path.setAttribute('stroke-width', String(width ?? (lit ? 3 : 1.4))); path.setAttribute('stroke-linecap', 'round');
+            if (dashed || flow) path.setAttribute('stroke-dasharray', '5 5');
+            if (flow) path.classList.add('cell-link-flow');
             if (label) labelled.push({path, text: label, color});
             if (lit) path.style.filter = `drop-shadow(0 0 3px ${color})`;
             fadeIn(key, path);

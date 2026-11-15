@@ -1327,6 +1327,14 @@ export type ConnectTarget =
        * ARRAY / STACK / GRAPH links: a short label at the link's midpoint, about half the size of node text, with 'idx', 'value' and 'to' bound. An empty string draws nothing.
        */
       labelExpr?: string;
+      /**
+       * ARRAY / STACK / GRAPH links: draw this entry's links as dashed lines, to set one kind of link apart from another drawn solid (a DFS tree's back edges beside its tree edges).
+       */
+      dashed?: boolean;
+      /**
+       * ARRAY / STACK / GRAPH links: draw this entry's links dashed, with the dashes moving towards the target: a value being carried from one cell to another (the disc[v] that an update writes into low[u]). Slower when the reader prefers reduced motion.
+       */
+      flow?: boolean;
     }
   | {
       /**
@@ -1373,6 +1381,14 @@ export type ConnectTarget =
        * ARRAY / STACK / GRAPH links: a short label at the link's midpoint, about half the size of node text, with 'idx', 'value' and 'to' bound. An empty string draws nothing.
        */
       labelExpr?: string;
+      /**
+       * ARRAY / STACK / GRAPH links: draw this entry's links as dashed lines, to set one kind of link apart from another drawn solid (a DFS tree's back edges beside its tree edges).
+       */
+      dashed?: boolean;
+      /**
+       * ARRAY / STACK / GRAPH links: draw this entry's links dashed, with the dashes moving towards the target: a value being carried from one cell to another (the disc[v] that an update writes into low[u]). Slower when the reader prefers reduced motion.
+       */
+      flow?: boolean;
     }
   | {
       /**
@@ -1438,6 +1454,14 @@ export type ConnectTarget =
        * ARRAY / STACK / GRAPH links: a short label at the link's midpoint, about half the size of node text, with 'idx', 'value' and 'to' bound. An empty string draws nothing.
        */
       labelExpr?: string;
+      /**
+       * ARRAY / STACK / GRAPH links: draw this entry's links as dashed lines, to set one kind of link apart from another drawn solid (a DFS tree's back edges beside its tree edges).
+       */
+      dashed?: boolean;
+      /**
+       * ARRAY / STACK / GRAPH links: draw this entry's links dashed, with the dashes moving towards the target: a value being carried from one cell to another (the disc[v] that an update writes into low[u]). Slower when the reader prefers reduced motion.
+       */
+      flow?: boolean;
     };
 /**
  * 3D vector as [x,y,z] numeric array.
