@@ -30222,9 +30222,12 @@ function codeRect(spec, part) {
 	}
 	if (!rs.length) return null;
 	const box = body.getBoundingClientRect();
-	const x0 = Math.min(...rs.map((r) => r.left)), y0 = Math.max(box.top, Math.min(...rs.map((r) => r.top)));
-	const x1 = Math.max(...rs.map((r) => r.right)), y1 = Math.min(box.bottom, Math.max(...rs.map((r) => r.bottom)));
-	return y1 > y0 ? new DOMRect(x0, y0, x1 - x0, y1 - y0) : null;
+	const y0 = Math.max(box.top, Math.min(...rs.map((r) => r.top))), y1 = Math.min(box.bottom, Math.max(...rs.map((r) => r.bottom)));
+	if (y1 <= y0) return null;
+	const left = box.left + body.clientLeft, right = left + body.clientWidth;
+	const x0 = Math.min(Math.max(Math.min(...rs.map((r) => r.left)), left), right - 1);
+	const x1 = Math.max(Math.min(Math.max(...rs.map((r) => r.right)), right), x0 + 1);
+	return new DOMRect(x0, y0, x1 - x0, y1 - y0);
 }
 /**
 * The mark a beat draws: several lines of code circled or underlined are bracketed instead, a curve down their left
