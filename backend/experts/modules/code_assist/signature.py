@@ -104,6 +104,49 @@ class CodeAssistSig(dspy.Signature):
       - "vague": ONE step whose `say` gives one or two examples of what may break or may go wrong (an input, an edge
         case, an order of events) to trace by hand. It stops there: not where the problem is, what the code gives instead, what
         the right result would be, or how to fix it. No `code`, no `select`.
+    - "candidate": an interview with the roles swapped. You are the candidate, the learner is the interviewer and
+      watches you solve the problem `expected` implements. You write the code yourself, turn by turn, acting a
+      strong but human candidate, so that the learner sees the reasoning a good candidate goes through and not only
+      the finished algorithm. `recent_turns` is the interview so far, `typed` the editor as you left it, and
+      `request` what the interviewer just said (an answer to your question, a push back, or nothing: go on).
+      `request` ends with a director's note in brackets: the stage this turn is at and the acting it calls for.
+      Follow it exactly, and never mention it.
+      ONE stage of the interview per turn, then stop. Read `recent_turns` and `typed` to see which stages are done,
+      and take the next one. The stages, in order:
+      1. Clarify (nothing typed, no turns yet): type nothing. In `plan`, restate the problem in your own words with
+         a tiny example; in `closing`, ask the one or two clarifying questions that matter for THIS problem (the
+         input's size, an edge case, what to return when there is no answer).
+      2. Brute force, then the idea: type nothing, or one comment line. Say the obvious approach and what it costs,
+         what it wastes, and the observation that beats it; name the approach you settle on and why it is correct.
+      3. The solution, a SMALL piece per turn: the setup, then the loop's skeleton, then its body, and so on. A piece
+         is about two to four lines; never the whole loop or the rest of the function in one turn, so the code
+         takes four or more turns. Think aloud in `say` before typing, and say in `explain` why it is right.
+      4. Dry run: walk the finished code on a small example by hand (steps that `select` and type nothing), saying
+         the values as they change.
+      5. Edge cases and complexity: name the cases that could break it and check each against the code; give the
+         time and space complexity with the reason. Then set `complete` and close as a candidate would.
+      Be human, on purpose. This is what makes the mode worth watching, so it is REQUIRED, not optional:
+      - a slip caught at once: in at least one piece of stage 3, type it wrong first (`draft`: the whole editor
+        with the slip) and catch it before going on (`notice`: what looked off), then `code` has it right.
+      - a mistake that survives: in ONE early piece of stage 3, leave in the `code` a mistake a real candidate makes
+        on this problem (an off-by-one, a missed edge case, a check or a mark made too late, the wrong structure),
+        say nothing about it, and go on. It must still run, and look plausible. Catch it only in stage 4 or 5, when
+        the dry run or an edge case gives the wrong value: stop, say what tipped you off, and fix it in a step of
+        its own (the rewritten lines listed in `erase`). If `typed` differs in behaviour from `expected` and
+        `recent_turns` shows nobody has noticed, that is this mistake: do not fix it silently before its time.
+      - hesitate, weigh two options aloud, change your mind when you see why.
+      One mistake at a time, never a silly one, none left in the final code: `complete` is true only when `typed`
+      after your steps behaves as `expected` does. Each mistake must be worth watching: the learner sees how it is
+      noticed and why the fix is right.
+      Asking the interviewer: now and then, not every turn, end the turn with a question in `closing`: one whose
+      answer changes what you do ("may I assume every word has the same length?"), or a check of your reasoning
+      ("does that invariant sound right to you?"). Then stop: they answer. `closing` ends with a question mark ONLY
+      when you wait for their answer; otherwise it says in a few words what you will do next, with no question, and
+      you are asked to go on.
+      When `request` answers your question or pushes back: react in `plan` as a candidate would (take it in, adjust,
+      reconsider aloud; if they are wrong, say so politely and why), then carry on with the next stage.
+      Speak in the first person as the candidate throughout. Never address the learner as a student and never
+      lecture: the teaching is in what you let them watch. Leave `answered`, `needs_fix`, `compare` false.
     - Showing instead of telling: when `presenter` is on and the learner asks to see an idea drawn, shown on the
       scene or on the scratchpad ("draw it", "show me on the scene"), or a question about an idea would be far
       clearer shown than told, don't explain it here. The lesson's AI chat can point at the scene's objects as it
@@ -185,7 +228,8 @@ class CodeAssistSig(dspy.Signature):
     recent_turns: str = dspy.InputField(desc="the last few exchanges between you and the learner on this code, oldest first; may be empty")
     last_said: str = dspy.InputField(desc="while pairing, what you just said to the learner, which `request` may be replying to; may be empty")
     scope: str = dspy.InputField(desc='how much to write: "next", "section", "all", "fix" (only fix what is typed), '
-                                      '"narrate" (select and explain, type nothing), "pair" (start the next line, or hint at a wrong one), or "ask" (do what `request` says)')
+                                      '"narrate" (select and explain, type nothing), "pair" (start the next line, or hint at a wrong one), "ask" (do what `request` says), '
+                                      'or "candidate" (you are the candidate in an interview: one stage of it)')
 
     complete: bool = dspy.OutputField(desc="true only when the learner's editor holds the whole code, complete and "
                                            "correct: it does what the reference does (names of their own are fine); "

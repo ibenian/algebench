@@ -154,11 +154,61 @@ def within_hint_level(step, level: str, typed: str) -> None:
     step.code, step.select, step.select_line, step.cursor_line, step.draw, step.erase_marks = "", "", 0, 0, [], []
 
 
+def _code_lines(text: str) -> list[tuple[int, str]]:
+    """The lines that are code, numbered from 1, without their trailing comment or surrounding space."""
+    out = []
+    for n, line in enumerate(text.split("\n"), 1):
+        code = re.sub(r"\s+#.*$", "", line).strip()
+        if code and not code.startswith(_COMMENT):
+            out.append((n, code))
+    return out
+
+
+def candidate_direction(req: CodeAssistRequest) -> str:
+    """The stage a candidate's turn is at and the acting it calls for, read off the editor: which of the reference's
+    lines are written, and whether a line that isn't the reference's is standing. The model follows a stage far
+    better than it chooses one, and left to itself it never takes the wrong turns the mode is for."""
+    reference = {code for _, code in _code_lines(req.expected)}
+    typed = _code_lines(req.typed)
+    written = len({code for _, code in typed} & reference) / max(1, len(reference))
+    odd = [(n, code) for n, code in typed if code not in reference]
+    turns = req.recent_turns.count("Learner:")
+    # The interview opens with the questions and the idea, whatever is in the editor already.
+    if not turns:
+        return "Stage 1: clarify. Type nothing." + (" The code in the editor is where you start from: you carry it on after." if typed else "")
+    if turns == 1:
+        return "Stage 2: the brute force, what it costs, and the idea that beats it. Type nothing, or one comment line."
+    if not typed:
+        return "Stage 3: the first small piece of the solution (two to four lines)."
+    if odd:
+        n, code = odd[0]
+        if written >= 0.8:
+            return (f"Stage 4: dry run the code on a small example now. If line {n} (`{code}`) is the mistake you left "
+                    "in, the dry run gives a wrong value there: notice it at that point, say what tipped you off, and "
+                    "fix it in a step of its own. If that line is right as it is, leave it.")
+        return (f"Stage 3: the next small piece (two to four lines). Line {n} (`{code}`) stays as it is for now: if it "
+                "is the mistake you left in, it is caught later, in the dry run.")
+    if written < 0.5:
+        return ("Stage 3: the next small piece (two to four lines). In this piece, leave in ONE plausible mistake on "
+                "purpose, in `code` itself (a check or a mark made too late, an off-by-one, a missed case), and say "
+                "nothing about it: you believe it is right. It is caught later.")
+    if written < 0.8:
+        return ("Stage 3: the next small piece (two to four lines). Type it wrong first (`draft`, a slip a careful "
+                "candidate makes) and catch it at once (`notice`); `code` has it right.")
+    if written < 1:
+        return "Stage 3: the last piece of the solution."
+    return ("The code is whole. If `recent_turns` shows no dry run yet, stage 4: dry run it on a small example. "
+            "Otherwise stage 5: the edge cases and the complexity, then `complete`.")
+
+
 @register_handler("code_assist", request_model=CodeAssistRequest, speaks=True)
 def code_assist(req: CodeAssistRequest) -> dict:
     if req.scope == "ask" and not req.request.strip():
         return {"reason": ASK_FIRST}
-    out = assist_code(req.scope, editor_text=req.typed, canvas=req.canvas, **render_inputs(req))
+    inputs = render_inputs(req)
+    if req.scope == "candidate":
+        inputs["request"] = "\n".join(filter(None, [inputs["request"], f"[Director's note, never said aloud: {candidate_direction(req)}]"]))
+    out = assist_code(req.scope, editor_text=req.typed, canvas=req.canvas, **inputs)
     if out.error:
         return {"reason": out.error}
     if out.compare and req.scope in ("ask", "pair"):
@@ -180,6 +230,9 @@ def code_assist(req: CodeAssistRequest) -> dict:
         return {"quiet": True}   # nothing to say at this level: the learner carries on
     if not out.steps:
         # A fix with nothing to fix, or a question with nothing to type: the answer is all there is.
+        if req.scope == "candidate" and (out.plan or out.closing):
+            # A turn of talk alone (the opening questions, a reaction): what the candidate said, as one reply.
+            return {"reason": "\n\n".join(filter(None, [out.plan, out.closing])), **({"complete": True} if out.complete else {})}
         if req.scope in ("fix", "ask", "narrate", "pair") and out.closing:
             # Pairing's last word: whether the code is now done and right, for the editor to show.
             return {"reason": out.closing, **({"complete": True} if req.scope == "pair" and out.complete else {})}

@@ -363,3 +363,48 @@ def test_a_request_for_a_comparison_goes_to_the_clients_compare(monkeypatch):
     assert h.code_assist(_req(scope="ask", request="compare it with the original")) == {"compare": True}
     assert h.code_assist(_req(scope="pair", request="I just finished line 2: `# compare it`")) == {"compare": True}
     assert "compare" not in h.code_assist(_req(scope="next")), "only the learner's own words can ask for it"
+
+
+# ── You be the candidate ──
+
+_REF = "def f(xs):\n    seen = set()  # a note\n    for x in xs:\n        if x in seen:\n            return x\n        seen.add(x)\n    return None"
+
+
+def _direction(typed="", turns=0):
+    from backend.experts.handlers.code_assist.handler import candidate_direction
+    return candidate_direction(CodeAssistRequest(expected=_REF, typed=typed, scope="candidate", recent_turns="Learner: \nYou: x\n" * turns))
+
+
+def test_a_candidate_starts_by_clarifying_then_the_brute_force_then_the_code():
+    assert _direction().startswith("Stage 1")
+    assert _direction(turns=1).startswith("Stage 2")
+    assert _direction(turns=2).startswith("Stage 3: the first small piece")
+
+
+def test_a_candidate_is_told_to_leave_a_mistake_in_early_and_to_slip_later():
+    early = "def f(xs):\n    seen = set()"
+    assert "leave in ONE plausible mistake" in _direction(early, 3)
+    later = "def f(xs):\n    seen = set()\n    for x in xs:\n        if x in seen:"
+    assert "`draft`" in _direction(later, 4), "a comment on the reference's line does not make the typed one differ"
+
+
+def test_a_line_that_is_not_the_references_waits_for_the_dry_run():
+    wrong = "def f(xs):\n    seen = []\n    for x in xs:"
+    assert "Line 2 (`seen = []`) stays as it is for now" in _direction(wrong, 4)
+    whole = _REF.replace("seen = set()  # a note", "seen = []")
+    told = _direction(whole, 7)
+    assert told.startswith("Stage 4") and "line 2 (`seen = []`)" in told
+    assert _direction(_REF, 8).startswith("The code is whole")
+
+
+def test_a_candidates_turn_carries_the_direction_and_talk_alone_is_one_reply(monkeypatch):
+    seen = {}
+
+    def fake(scope, editor_text="", canvas=False, **inputs):
+        seen.update(inputs, scope=scope)
+        return intent.CodeAssist(plan="So we want X.", closing="May I assume Y?")
+
+    monkeypatch.setattr(h, "assist_code", fake)
+    out = h.code_assist(CodeAssistRequest(expected=_REF, scope="candidate", request="go on"))
+    assert seen["scope"] == "candidate" and seen["request"].startswith("go on\n[Director's note, never said aloud: Stage 1")
+    assert out == {"reason": "So we want X.\n\nMay I assume Y?"}
