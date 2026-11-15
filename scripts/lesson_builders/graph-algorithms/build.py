@@ -5845,22 +5845,54 @@ BR_SOURCE = """def find_bridges(n, adj):
     return bridges"""
 # Two triangles (0 1 2 and 3 4 5) joined by the edge 1 – 3, and a tail 5 – 6: the joining edge and the tail are the bridges.
 BR_N, BR_EDGES = 7, [(0, 1), (1, 2), (2, 0), (1, 3), (3, 4), (4, 5), (5, 3), (5, 6)]
-BR_POS = [(-5.8, 3.5), (-4.0, 2.4), (-5.8, 1.3), (-2.0, 2.4), (-0.2, 3.5), (-0.2, 1.3), (1.6, 1.3)]
+# The graph sits above the rows (the view shows more height than the grid's ±5), leaving the right for the DFS tree.
+BR_POS = [(-5.8, 6.5), (-4.0, 5.4), (-5.8, 4.3), (-2.0, 5.4), (-0.2, 6.5), (-0.2, 4.3), (1.6, 4.3)]
 BR_RED = '#e06c75'
+BR_PURPLE, BR_SUBTREE = '#c58af9', '#a8904a'   # a back edge and the cycle it closes; the running node's subtree
 
 
 def bridges_trace(n, edges):
     """Recursive DFS. Per frame: u, v (vi its place in adj[u]), parent (of the running call); disc and low (−1 unset);
     timer; stack and calls (the waiting calls and their call sites); kids0 … (tree edges) and br0 … (bridges found,
-    parent → child); bridges (as text); done (0/1 per node); test (the comparison just made, as text); adjU."""
+    parent → child); bridges (as text); done (0/1 per node); test (the comparison just made, as text); adjU.
+
+    The DFS tree view reads the same frames. Its nodes are numbered by discovery (order: the node at each place), so
+    it grows as nodes are reached: tk0 … (tree edges), tb0 … (back edges, from the lower end up to the ancestor) and
+    tbr0 … (bridges), all between places; sub (the places in the running node's subtree, itself included); and, while
+    a back edge is looked at, the cycle it closes: cyc (places) and cycN (nodes) on the tree path between its ends,
+    cycA and cycD (the places of the ancestor and the descendant; −1 otherwise).
+
+    Returns the trace, the adjacency list, and each node's (parent, children) in the finished DFS forest."""
     adj = adjacency(n, edges)
     L = lambda t: line_of(BR_SOURCE, t)
     st = {'u': -1, 'v': -1, 'vi': -1, 'parent': -1, 'disc': [-1] * n, 'low': [-1] * n, 'timer': 0, 'stack': [], 'calls': [],
           **{f'kids{i}': [] for i in range(n)}, **{f'br{i}': [] for i in range(n)}, 'bridges': [], 'done': [0] * n,
-          'test': '', 'adjU': [], 'lowHit': -1, 's': -1}
-    trace, emit = recorder(st)
+          'test': '', 'adjU': [], 'lowHit': -1, 's': -1,
+          'order': [], **{f'tk{i}': [] for i in range(n)}, **{f'tb{i}': [] for i in range(n)}, **{f'tbr{i}': [] for i in range(n)},
+          'sub': [], 'cyc': [], 'cycN': [], 'cycA': -1, 'cycD': -1}
+    trace, record = recorder(st)
     par = [-1] * n
     kids = [[] for _ in range(n)]
+    pos = {}   # node → its place in the DFS tree view (its discovery number)
+
+    def below(u):
+        return [u] + [x for k in kids[u] for x in below(k)]
+
+    def emit(line, message):
+        # The running node's subtree so far, as places in the tree view.
+        st['sub'] = sorted(pos[x] for x in below(st['u']) if x in pos) if st['u'] >= 0 else []
+        record(line, message)
+
+    def cycle(u, v):
+        """Mark the cycle the back edge u – v closes: the tree path between its ends."""
+        low_end, top = (u, v) if st['disc'][u] > st['disc'][v] else (v, u)
+        path = [low_end]
+        while path[-1] != top:
+            path.append(par[path[-1]])
+        st.update(cyc=sorted(pos[x] for x in path), cycN=sorted(path), cycA=pos[top], cycD=pos[low_end])
+        return low_end, top
+
+    clear = lambda: st.update(cyc=[], cycN=[], cycA=-1, cycD=-1)
     emit(L('def find_bridges(n, adj)'), f'This works on an **undirected** graph: every edge is stored in both lists (1 is in adj[0] and 0 is in adj[1]) and can be crossed either way. adj = {adj}.')
     emit(L('disc = [-1] * n'), 'disc[u] will hold the time DFS first reaches u; −1 means not reached.')
     emit(L('low = [-1] * n'), 'low[u] will hold the earliest discovery time reachable from u\'s subtree, going down tree edges and then up at most one back edge.')
@@ -5872,7 +5904,11 @@ def bridges_trace(n, edges):
         st['stack'] = st['stack'] + [u]; st['calls'] = st['calls'] + [site]
         st.update(u=u, v=-1, vi=-1, parent=parent, test='', adjU=adj[u], lowHit=u)
         st['disc'] = setl('disc', u, st['timer']); st['low'] = setl('low', u, st['timer'])
-        emit(L('disc[u] = low[u] = timer'), f'Reach {u} at time {st["timer"]}: disc[{u}] = low[{u}] = {st["timer"]}. So far the earliest node {u} can reach is itself.')
+        pos[u] = len(st['order']); st['order'] = st['order'] + [u]
+        if parent >= 0:
+            st[f'tk{pos[parent]}'] = st[f'tk{pos[parent]}'] + [pos[u]]
+        emit(L('disc[u] = low[u] = timer'), f'Reach {u} at time {st["timer"]}: disc[{u}] = low[{u}] = {st["timer"]}. So far the earliest node {u} can reach is itself.'
+             + (f' In the DFS tree, {u} hangs below its parent {parent}.' if parent >= 0 else f' {u} is the root of the DFS tree on the right.'))
         st['timer'] += 1; st['lowHit'] = -1
         emit(L('timer += 1'), f'timer = {st["timer"]} for the next discovery.')
         for vi, v in enumerate(adj[u]):
@@ -5887,13 +5923,19 @@ def bridges_trace(n, edges):
             emit(L('if v == parent'), f'{v} is not where {u} came from.')
             if st['disc'][v] != -1:
                 st['test'] = f'disc[{v}] != -1 → True'
-                emit(L('if disc[v] != -1'), f'{v} was already reached, at time {st["disc"][v]}: the edge {u} – {v} is a **back edge**, a second way to reach {v}.')
+                low_end, top = cycle(u, v)
+                first = pos[top] not in st[f'tb{pos[low_end]}']
+                if first:
+                    st[f'tb{pos[low_end]}'] = st[f'tb{pos[low_end]}'] + [pos[top]]
+                emit(L('if disc[v] != -1'), f'{v} was already reached, at time {st["disc"][v]}: the edge {u} – {v} is a **back edge**, a second way to reach {v}.'
+                     + (f' The tree draws it dashed, from {low_end} up to its ancestor {top}: with the tree path between them it closes a cycle.' if first
+                        else f' It is the dashed edge the tree already shows, met again from its upper end.'))
                 old = st['low'][u]; new = min(old, st['disc'][v])
                 st['low'] = setl('low', u, new); st['lowHit'] = u
                 st['test'] = f'min({old}, {st["disc"][v]}) = {new}'
                 emit(L('low[u] = min(low[u], disc[v])'), f'low[{u}] = min({old}, disc[{v}] = {st["disc"][v]}) = {new}.'
                      + (f' From {u} there is a way up to time {new}, around a cycle.' if new < old else f' No improvement: {u} already reaches time {old}.'))
-                st['lowHit'] = -1
+                st['lowHit'] = -1; clear()
                 continue
             st['test'] = f'disc[{v}] != -1 → False'
             emit(L('if disc[v] != -1'), f'{v} has not been reached: {u} – {v} becomes a **tree edge**.')
@@ -5916,6 +5958,7 @@ def bridges_trace(n, edges):
                   f'Cut {u} – {v} and that route still connects them: not a bridge.'))
             if is_bridge:
                 st['bridges'] = st['bridges'] + [f'{u} – {v}']; st[f'br{u}'] = st[f'br{u}'] + [v]
+                st[f'tbr{pos[u]}'] = st[f'tbr{pos[u]}'] + [pos[v]]
                 emit(L('bridges.append((u, v))'), f'{u} – {v} is a bridge. bridges = [{", ".join(st["bridges"])}].')
         st['done'] = setl('done', u, 1)
         st['stack'] = st['stack'][:-1]; st['calls'] = st['calls'][:-1]
@@ -5935,7 +5978,25 @@ def bridges_trace(n, edges):
     st.update(u=-1, v=-1, vi=-1, parent=-1, test='', adjU=[], lowHit=-1)
     emit(L('return bridges'), f'{len(st["bridges"])} bridges: {", ".join(st["bridges"])}. Every other edge lies on a triangle. '
          f'The same disc and low give the **articulation points** (nodes whose removal disconnects the graph): {", ".join(map(str, cut))}. Here each is an end of a bridge; the joint of two cycles is one too, with no bridge at all.')
-    return trace, adj
+    return trace, adj, (par, kids)
+
+
+def forest_layout(par, kids, x0, y0, dx, dy):
+    """Where each node of a DFS forest is drawn: a leaf takes the next column, a parent sits over the middle of its
+    children, and each level is one row lower. Roots (and their trees) follow each other left to right."""
+    at, column = {}, [0]
+    def place(u, depth):
+        for k in kids[u]:
+            place(k, depth + 1)
+        if kids[u]:
+            x = sum(at[k][0] for k in kids[u]) / len(kids[u])
+        else:
+            x = x0 + column[0] * dx; column[0] += 1
+        at[u] = (round(x, 3), round(y0 - depth * dy, 3))
+    for u in range(len(par)):
+        if par[u] == -1:
+            place(u, 0)
+    return [at[u] for u in range(len(par))]
 
 
 def bridges_annotations():
@@ -5988,10 +6049,31 @@ def bridges_sections():
 
 def bridges_scene(header):
     n = BR_N
-    trace, adj = bridges_trace(n, BR_EDGES)
+    trace, adj, (par, kids) = bridges_trace(n, BR_EDGES)
+    tree_at = forest_layout(par, kids, 5.4, 7.6, 3.2, 1.3)
+    root_x, root_y = tree_at[next(u for u in range(n) if par[u] == -1)]
     L = lambda t: line_of(BR_SOURCE, t)
     current = f"(idx == {tr('u')} and to == {tr('v')}) or (idx == {tr('v')} and to == {tr('u')})"
     is_bridge = "keyIndex(dataTable('trace', frame, concat('br', idx)), to) >= 0"
+    # The cycle a back edge closes: the tree edges between two nodes of its path (cycN in the graph, cyc in the tree).
+    on_cycle = lambda col: f"(keyIndex({tr(col)}, idx) >= 0 and keyIndex({tr(col)}, to) >= 0)"
+    # The DFS tree view: its nodes are numbered by discovery, so `node` is the graph node at a place.
+    node = f"arrayAt({tr('order')}, idx)"
+    found = f"arrayCount({tr('order')})"
+    tree_bridge = "keyIndex(dataTable('trace', frame, concat('tbr', idx)), to) >= 0"
+    in_subtree = f"keyIndex({tr('sub')}, idx) >= 0"
+    # A value on its way into low[u]: disc[v] on a back edge, low[v] when a child returns. Drawn as flowing dashes
+    # from the cell read to the cell written, in the rows and beside the tree.
+    back_line, child_line = L('low[u] = min(low[u], disc[v])'), L('low[u] = min(low[u], low[v])')
+    carry = lambda at, line, to, color, obj=None: {
+        **({'object': obj} if obj else {}), 'indexExpr': f"({at} == {tr('v')} and {tr('line')} == {line}) ? {to} : -1",
+        'pinned': True, 'arrow': True, 'flow': True, 'color': color, 'widthExpr': '2.2', 'highlightExpr': 'true'}
+    u_place = f"keyIndex({tr('order')}, {tr('u')})"
+    chip = lambda id, name, dx, color, lit, link: {
+        'id': id, 'type': 'graph', 'label': name, 'lengthExpr': found, 'valueExpr': f"arrayAt({tr(name)}, {node})",
+        'positionExpr': [f"dataTable('brTree', {node}, 'x') + {dx}", f"dataTable('brTree', {node}, 'y')", '0'],
+        'nodeShape': 'rect', 'nodeWidth': 0.56, 'nodeHeight': 0.52, 'nodeCornerRadius': 0.1, 'valueLabel': 'inside', 'showIndices': False,
+        'color': color, 'highlightExpr': lit, 'connectTo': link}
     num = lambda col: f"arrayAt({tr(col)}, idx) < 0 ? '·' : concat(arrayAt({tr(col)}, idx))"
     row = lambda id, y, color, extra: {
         'id': id, 'type': 'array', 'label': id, 'codeSymbol': id, 'labelSide': 'left', 'origin': [-4.4, y, 0], 'cellSize': 1.15,
@@ -6007,20 +6089,43 @@ def bridges_scene(header):
              {'indexExpr': "dataTable('brNodes', idx, 'adj')", 'pinned': True, 'bendExpr': '0', 'color': '#4a5868',
               'colorExpr': f"{current} ? '{GOLD}' : ''", 'highlightExpr': current},
              {'indexExpr': "dataTable('trace', frame, concat('kids', idx))", 'pinned': True, 'arrow': True, 'bendExpr': '0', 'color': '#77bfae',
-              'colorExpr': f"{is_bridge} ? '{BR_RED}' : ''", 'widthExpr': f"{is_bridge} ? 4.5 : 2", 'highlightExpr': 'true'}]},
-        {'id': 'adj-u', 'type': 'array', 'label': 'adj[u]', 'codeSymbol': 'adj[u]', 'labelSide': 'left', 'origin': [4.6, 3.4, 0], 'cellSize': 1.1,
+              'colorExpr': f"{is_bridge} ? '{BR_RED}' : ({on_cycle('cycN')} ? '{BR_PURPLE}' : '')",
+              'widthExpr': f"{is_bridge} ? 4.5 : ({on_cycle('cycN')} ? 3.5 : 2)", 'highlightExpr': 'true'}]},
+        # The DFS tree: the same nodes, only the tree edges (solid, parent → child), growing as nodes are reached. Back
+        # edges are dashed, from the lower end up to its ancestor. Colours match the graph: the running node gold, its
+        # ancestors (the waiting calls) pink, finished nodes teal; the running node's subtree is tinted.
+        {'id': 'tree', 'type': 'graph', 'label': 'DFS tree', 'lengthExpr': found, 'valueExpr': node,
+         'positionExpr': ["dataTable('brTree', value, 'x')", "dataTable('brTree', value, 'y')", '0'],
+         'nodeShape': 'rect', 'nodeWidth': 0.72, 'nodeHeight': 0.72, 'nodeCornerRadius': 0.36, 'valueLabel': 'inside', 'showIndices': False,
+         'colorExpr': f"value == {tr('u')} ? '{GOLD}' : ({in_subtree} ? '{BR_SUBTREE}' : (keyIndex({tr('stack')}, value) >= 0 ? '#e67db0' : (arrayAt({tr('done')}, value) == 1 ? '#77bfae' : '')))",
+         'highlightExpr': f"idx == {tr('cycA')}",
+         'connectTo': [
+             {'indexExpr': "dataTable('trace', frame, concat('tk', idx))", 'pinned': True, 'arrow': True, 'bendExpr': '0', 'color': '#77bfae',
+              'colorExpr': f"{tree_bridge} ? '{BR_RED}' : ({on_cycle('cyc')} ? '{BR_PURPLE}' : ({in_subtree} ? '{BR_SUBTREE}' : ''))",
+              'widthExpr': f"{tree_bridge} ? 4.5 : ({on_cycle('cyc')} ? 3.5 : 2)", 'highlightExpr': 'true'},
+             {'indexExpr': "dataTable('trace', frame, concat('tb', idx))", 'pinned': True, 'arrow': True, 'dashed': True, 'bendExpr': '0.3', 'color': BR_PURPLE,
+              'widthExpr': f"(idx == {tr('cycD')} and to == {tr('cycA')}) ? 3 : 1.8", 'highlightExpr': f"idx == {tr('cycD')} and to == {tr('cycA')}"}]},
+        # disc and low beside each tree node, in the colours of the two rows.
+        chip('tree-disc', 'disc', -1.75, '#6ea8e0', f"({node} == {tr('u')} and {tr('line')} == {L('if low[v] > disc[u]')}) or ({node} == {tr('v')} and {tr('line')} == {L('low[u] = min(low[u], disc[v])')})",
+             carry(node, back_line, u_place, '#6ea8e0', 'tree-low')),
+        chip('tree-low', 'low', -1.05, '#e5a65c', f"{node} == {tr('lowHit')} or ({node} == {tr('v')} and ({tr('line')} == {L('if low[v] > disc[u]')} or {tr('line')} == {L('low[u] = min(low[u], low[v])')}))",
+             carry(node, child_line, u_place, '#e5a65c')),
+        {'id': 'tree-title', 'type': 'text', 'text': 'DFS tree', 'position': [round(root_x, 3), round(root_y + 2.5, 3), 0], 'color': '#c9d4e0', 'fontSize': 13},
+        {'id': 'tree-key', 'type': 'text', 'text': 'dashed: back edge', 'position': [round(root_x, 3), round(root_y + 1.75, 3), 0], 'color': BR_PURPLE, 'fontSize': 10},
+        {'id': 'tree-cols', 'type': 'text', 'text': 'disc  low', 'position': [round(root_x - 1.4, 3), round(root_y + 0.85, 3), 0], 'color': '#8aa0b8', 'fontSize': 10},
+        {'id': 'adj-u', 'type': 'array', 'label': 'adj[u]', 'codeSymbol': 'adj[u]', 'labelSide': 'left', 'origin': [-3.4, 2.3, 0], 'cellSize': 1.1,
          'fontSize': 16, 'indexFontSize': 10, 'axisLabels': 'plane',
          'lengthExpr': f"arrayCount({tr('adjU')})", 'valueExpr': f"arrayAt({tr('adjU')}, idx)",
          'highlightExpr': f"idx == {tr('vi')}",
          'connectTo': {'object': 'graph', 'indexExpr': 'value', 'pinned': True, 'arrow': True, 'color': '#8aa0b8',
                        'highlightExpr': f"idx == {tr('vi')}"},
          'markers': [{'type': 'step_marker', 'indexName': 'v', 'indexExpr': tr('vi'), 'valueExpr': tr('v'), 'visibleExpr': f"{tr('vi')} >= 0", 'color': GOLD}]},
-        {'id': 'bridges', 'type': 'array', 'label': 'bridges', 'codeSymbol': 'bridges', 'labelSide': 'left', 'itemType': 'text', 'origin': [5.6, 1.3, 0],
-         'cellSize': 1.7, 'fontSize': 15, 'axisLabels': 'plane', 'showIndices': False, 'color': BR_RED,
+        {'id': 'bridges', 'type': 'array', 'label': 'bridges', 'codeSymbol': 'bridges', 'labelSide': 'left', 'itemType': 'text', 'origin': [3.2, 2.3, 0],
+         'cellSize': 1.5, 'fontSize': 15, 'axisLabels': 'plane', 'showIndices': False, 'color': BR_RED,
          'lengthExpr': f"arrayCount({tr('bridges')})", 'valueExpr': f"arrayAt({tr('bridges')}, idx)",
          'highlightExpr': f"idx == arrayCount({tr('bridges')}) - 1 and {tr('line')} == {L('bridges.append((u, v))')}"},
-        row('disc', -0.9, '#6ea8e0', {'highlightExpr': f"(idx == {tr('u')} and {tr('line')} == {L('if low[v] > disc[u]')}) or (idx == {tr('v')} and {tr('line')} == {L('low[u] = min(low[u], disc[v])')})"}),
-        row('low', -2.3, '#e5a65c', {'highlightExpr': f"idx == {tr('lowHit')} or (idx == {tr('v')} and ({tr('line')} == {L('if low[v] > disc[u]')} or {tr('line')} == {L('low[u] = min(low[u], low[v])')}))"}),
+        row('disc', -0.9, '#6ea8e0', {'connectTo': carry('idx', back_line, tr('u'), '#6ea8e0', 'low'), 'highlightExpr': f"(idx == {tr('u')} and {tr('line')} == {L('if low[v] > disc[u]')}) or (idx == {tr('v')} and {tr('line')} == {L('low[u] = min(low[u], disc[v])')})"}),
+        row('low', -2.3, '#e5a65c', {'connectTo': carry('idx', child_line, tr('u'), '#e5a65c', 'low'), 'highlightExpr': f"idx == {tr('lowHit')} or (idx == {tr('v')} and ({tr('line')} == {L('if low[v] > disc[u]')} or {tr('line')} == {L('low[u] = min(low[u], low[v])')}))"}),
         {'id': 'stack', 'type': 'stack', 'arrayLayout': 'horizontal', 'label': 'call stack', 'origin': [-4.4, -3.8, 0], 'cellSize': 1.15,
          'showTop': False, 'containerColor': '#e67db0', 'fontSize': 15, 'axisLabels': 'plane', 'color': '#e67db0',
          'lengthExpr': f"arrayCount({tr('stack')})", 'valueExpr': f"arrayAt({tr('stack')}, idx)",
@@ -6046,6 +6151,8 @@ Trying each edge (remove it, run a search, see if the graph fell apart) costs O(
 
 A DFS on an undirected graph sorts every edge into two kinds. A **tree edge** leads to a new node. A **back edge** leads to a node already reached, which is always an ancestor on the current path: a second way up, and so a cycle.
 
+**The DFS tree (on the right)** is the same graph, redrawn the way the search saw it: the same nodes with the same numbers, and only the tree edges, each a solid arrow from a **parent** down to its **child**. It grows as nodes are reached. The nodes on the way up from a node to the root are its **ancestors** (pink: their calls are waiting), and everything hanging below a node is its **subtree** (tinted while that node is the running one). A back edge is an edge of the original graph that is not in the tree: it is drawn **dashed**, from a node up to an ancestor, and it changes nobody's parent. When one is found, the tree path it closes into a cycle lights up. Beside each node are its `disc` and `low`: a back edge pulls `low` down at its lower end, and the value is then handed up the tree, one returning call at a time.
+
 **The test.** When `dfs(v)` returns to `u` along the tree edge u – v:
 
 - `low[v] > disc[u]`: nothing at or below `v` climbs back to `u` or above. Cut u – v and `v`'s whole subtree is cut off. **Bridge.**
@@ -6064,9 +6171,10 @@ A DFS on an undirected graph sorts every edge into two kinds. A **tree edge** le
 **Cost:** O(V + E) time, O(V) space.
 
 **Practice:** Critical Connections in a Network, Minimum Number of Days to Disconnect Island (articulation points on a grid).""",
-        'Explain bridges: an edge on no cycle, found in one DFS by comparing low[v] with disc[u] when the call for v returns. Make sure the learner can say what low means in words (the earliest time reachable going down and then up one back edge). Ask them to predict low for a node before its call returns, and whether an edge will be a bridge. Then ask how the test changes for articulation points and why the search root is a special case.',
+        'Explain bridges: an edge on no cycle, found in one DFS by comparing low[v] with disc[u] when the call for v returns. Make sure the learner can say what low means in words (the earliest time reachable going down and then up one back edge). Ask them to predict low for a node before its call returns, and whether an edge will be a bridge. Then ask how the test changes for articulation points and why the search root is a special case. The DFS tree on the right draws tree edges solid and back edges dashed, with disc and low beside each node: use it to ask which nodes are a node\'s ancestors, what its subtree is, and which tree path a back edge closes into a cycle.',
         'bridges.py', BR_SOURCE, trace, elements, sections=bridges_sections(), annotations=bridges_annotations(),
-        data={'brNodes': [{'x': x, 'y': y, 'adj': a} for (x, y), a in zip(BR_POS, adj)]}, call_entry=line_of(BR_SOURCE, 'def dfs(u, parent)'),
+        data={'brNodes': [{'x': x, 'y': y, 'adj': a} for (x, y), a in zip(BR_POS, adj)],
+              'brTree': [{'x': x, 'y': y} for x, y in tree_at]}, call_entry=line_of(BR_SOURCE, 'def dfs(u, parent)'),
         first={'title': "Tarjan's bridge-finding: one DFS, discovery times and low-links", 'description': 'Two triangles joined by an edge, with a tail: which edges are critical?'})
 
 
