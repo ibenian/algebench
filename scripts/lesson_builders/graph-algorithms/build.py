@@ -108,7 +108,7 @@ ALGORITHMS = [
      "Three facts about the problem pick the algorithm: whether it asks about **every pair** of nodes, whether any edge is **negative**, and what the **weights** are (all equal, 0 or 1, or anything non-negative). A fourth, one goal with a good estimate of the distance left, upgrades Dijkstra to A*.",
      "From O(V + E) (BFS) to O(V³) (Floyd-Warshall).",
      ["Shortest Path in Binary Matrix", "Minimum Obstacle Removal to Reach Corner", "Network Delay Time", "Cheapest Flights Within K Stops"]),
-    ("bridges", "Bridges", "Critical edges (bridges and articulation points)", 2, ["dfs"],
+    ("bridges", "Bridges (Tarjan)", "Critical edges (Tarjan's bridge-finding algorithm)", 2, ["dfs"],
      "edges or nodes whose removal disconnects the graph: \"critical connections\".",
      "One DFS records each node's discovery time and **low-link**, the earliest time reachable from its subtree with one back edge. Edge (u, v) is a bridge when low[v] > disc[u]: nothing below v climbs back above u.",
      "O(V + E).",
@@ -5861,7 +5861,8 @@ def bridges_trace(n, edges):
     trace, emit = recorder(st)
     par = [-1] * n
     kids = [[] for _ in range(n)]
-    emit(L('disc = [-1] * n'), f'disc[u] will hold the time DFS first reaches u; −1 means not reached. adj = {adj}.')
+    emit(L('def find_bridges(n, adj)'), f'This works on an **undirected** graph: every edge is stored in both lists (1 is in adj[0] and 0 is in adj[1]) and can be crossed either way. adj = {adj}.')
+    emit(L('disc = [-1] * n'), 'disc[u] will hold the time DFS first reaches u; −1 means not reached.')
     emit(L('low = [-1] * n'), 'low[u] will hold the earliest discovery time reachable from u\'s subtree, going down tree edges and then up at most one back edge.')
     emit(L('bridges = []'), 'An edge is a bridge when removing it disconnects the graph. The list starts empty.')
     emit(L('timer = 0'), 'timer counts discoveries: the next node reached gets time 0.')
@@ -6024,6 +6025,7 @@ def bridges_scene(header):
          'showTop': False, 'containerColor': '#e67db0', 'fontSize': 15, 'axisLabels': 'plane', 'color': '#e67db0',
          'lengthExpr': f"arrayCount({tr('stack')})", 'valueExpr': f"arrayAt({tr('stack')}, idx)",
          'highlightExpr': f"idx == arrayCount({tr('stack')}) - 1"},
+        label('s', f"{tr('s')} < 0 ? 's: —' : concat('s = ', {tr('s')})", ['graph', tr('s')], L('for s in range(n)'), 'bridges'),
         label('u', f"{tr('u')} < 0 ? 'u: —' : concat('u = ', {tr('u')})", ['graph', tr('u')], L('def dfs(u, parent)'), 'bridges'),
         label('parent', f"{tr('u')} < 0 ? 'parent: —' : concat('parent = ', {tr('parent')})", None, L('def dfs(u, parent)'), 'bridges'),
         label('v', f"{tr('v')} < 0 ? 'v: —' : concat('v = ', {tr('v')})", ['graph', tr('v')], L('for v in adj[u]'), 'bridges'),
@@ -6031,11 +6033,13 @@ def bridges_scene(header):
         {**label('test', f"equalText({tr('test')}, '') ? '—' : {tr('test')}", None, L('if low[v] > disc[u]'), 'bridges'),
          'highlightExpr': f"not equalText({tr('test')}, '')"},
     ]
-    return run_scene('bridges', 'Critical edges (bridges and articulation points)', header, """**Signal:** "critical connections", a single point of failure, an edge or a node whose removal splits the network.
+    return run_scene('bridges', "Critical edges (Tarjan's bridge-finding algorithm)", header, """**Signal:** "critical connections", a single point of failure, an edge or a node whose removal splits the network.
+
+**This is for an undirected graph.** Every edge can be crossed either way, and "disconnects" means no path is left in either direction. (For a directed graph the matching question is strongly connected components, the next scene.)
 
 A **bridge** is an edge that is the only link between two parts of the graph. Equivalently: an edge that lies on **no cycle**. An edge on a cycle can be cut and the rest of the cycle still connects its ends.
 
-Trying each edge (remove it, run a search, see if the graph fell apart) costs O(E · (V + E)). One DFS does it in O(V + E), with two numbers per node:
+Trying each edge (remove it, run a search, see if the graph fell apart) costs O(E · (V + E)). **Tarjan's bridge-finding algorithm** does it in one DFS, O(V + E), with two numbers per node:
 
 - **`disc[u]`**: the time DFS first reached `u`. Earlier means higher up.
 - **`low[u]`**: the earliest time reachable from `u` by going **down** tree edges and then **up one back edge**. It answers "how high can anything at or below `u` climb without using the edge it came in by?"
@@ -6063,7 +6067,7 @@ A DFS on an undirected graph sorts every edge into two kinds. A **tree edge** le
         'Explain bridges: an edge on no cycle, found in one DFS by comparing low[v] with disc[u] when the call for v returns. Make sure the learner can say what low means in words (the earliest time reachable going down and then up one back edge). Ask them to predict low for a node before its call returns, and whether an edge will be a bridge. Then ask how the test changes for articulation points and why the search root is a special case.',
         'bridges.py', BR_SOURCE, trace, elements, sections=bridges_sections(), annotations=bridges_annotations(),
         data={'brNodes': [{'x': x, 'y': y, 'adj': a} for (x, y), a in zip(BR_POS, adj)]}, call_entry=line_of(BR_SOURCE, 'def dfs(u, parent)'),
-        first={'title': 'One DFS: discovery times and low-links', 'description': 'Two triangles joined by an edge, with a tail: which edges are critical?'})
+        first={'title': "Tarjan's bridge-finding: one DFS, discovery times and low-links", 'description': 'Two triangles joined by an edge, with a tail: which edges are critical?'})
 
 
 # ── Strongly connected components: Tarjan's one DFS with a stack of nodes not yet assigned ──
@@ -7342,8 +7346,54 @@ def centres_proof():
     }
 
 
+def bridges_proof():
+    """Why the tree edge u - v is a bridge exactly when low[v] > disc[u]."""
+    return {
+        'id': 'bridge-low-link', 'title': 'Why low[v] > disc[u] means a bridge, and only that',
+        'technique': 'equivalence',
+        'techniqueHint': 'Show a child that cannot climb to u leaves no second way out of its subtree, then that a child that can climb puts the edge on a cycle.',
+        'goal': r"`find_bridges` returns exactly the bridges of an undirected graph: the tree edge $u - v$ is a bridge if and only if $\mathrm{low}[v] > \mathrm{disc}[u]$, and no other edge is one.",
+        'sceneStep': 0,
+        'prompt': 'Walk through why an undirected DFS has only tree edges and back edges to an ancestor, what low[v] is once dfs(v) returns, and both directions of the test: low[v] > disc[u] leaves no edge out of v\'s subtree but u - v, and low[v] <= disc[u] puts u - v on a cycle. Explain why a back edge is never a bridge, so only tree edges are tested. Tie it to the scene: disc is 0 to 6 and low ends as [0, 0, 0, 3, 3, 3, 6], so 1 - 3 and 5 - 6 pass the test and the triangle edges do not. Then how >= gives articulation points.',
+        'steps': [
+            {'id': 'br-def', 'type': 'definition', 'label': 'A bridge, and the subtree of v',
+             'math': r"T(v) = \{\, v \text{ and every node discovered during } \mathrm{dfs}(v) \,\}",
+             'justification': r"A **bridge** is an edge whose removal leaves its two ends with no path between them. $\mathrm{disc}[x]$ is the time the search first reached $x$. When `dfs(u)` calls `dfs(v)`, $u - v$ is a **tree edge**, $u$ is the parent of $v$, and $T(v)$ is everything found before that call returns."},
+            {'id': 'br-nocross', 'type': 'lemma', 'label': 'Every other edge joins a node to one of its ancestors',
+             'math': r"x - y \text{ not a tree edge},\ \mathrm{disc}[x] < \mathrm{disc}[y] \;\Longrightarrow\; y \in T(x)",
+             'justification': r"When `dfs(x)` starts, $y$ is still new, and $y$ is a neighbour of $x$. `dfs(x)` looks at every neighbour before it returns, so $y$ is discovered while that call is running, somewhere below $x$. An undirected DFS therefore has no edge between two separate branches: a non-tree edge always goes straight up the current path. These are the **back edges**."},
+            {'id': 'br-low', 'type': 'lemma', 'label': 'What low[v] holds when dfs(v) returns',
+             'math': r"\mathrm{low}[v] = \min\Bigl(\mathrm{disc}[v],\ \min\{\, \mathrm{disc}[w] : x - w \text{ a back edge},\ x \in T(v) \,\}\Bigr)",
+             'justification': r"By induction on the calls, deepest first. A node starts with its own time. Each back edge it meets lowers the value to the other end's time (`min(low[u], disc[v])`), and each child that returns hands up its own minimum (`min(low[u], low[v])`). So the value covers every back edge leaving any node of $T(v)$. The edge to the parent is skipped: it is a tree edge, not a second way up."},
+            {'id': 'br-sound', 'type': 'step', 'label': 'A child that cannot climb to u: the edge is a bridge',
+             'math': r"\mathrm{low}[v] > \mathrm{disc}[u] \;\Longrightarrow\; u - v \text{ is the only edge leaving } T(v)",
+             'justification': r"Suppose another edge $x - w$ leaves $T(v)$, with $x$ inside and $w$ outside. It is not a tree edge (tree edges from $T(v)$ stay inside, except $u - v$), so it is a back edge and $w$ is an ancestor of $x$. An ancestor of $x$ outside $T(v)$ is $u$ or above it, so $\mathrm{disc}[w] \le \mathrm{disc}[u]$. Then the lemma gives $\mathrm{low}[v] \le \mathrm{disc}[w] \le \mathrm{disc}[u]$, against the assumption. With $u - v$ the only edge out, removing it cuts $T(v)$ off from $u$."},
+            {'id': 'br-complete', 'type': 'step', 'label': 'A child that can climb to u or above: the edge is on a cycle',
+             'math': r"\mathrm{low}[v] \le \mathrm{disc}[u] \;\Longrightarrow\; w \to \cdots \to u \to v \to \cdots \to x \to w",
+             'justification': r"Since $\mathrm{disc}[v] > \mathrm{disc}[u]$, the minimum comes from a back edge $x - w$ with $x \in T(v)$ and $\mathrm{disc}[w] \le \mathrm{disc}[u]$. $w$ is an ancestor of $x$ that is no later than $u$, so it is $u$ or above it. Tree edges lead down from $w$ to $u$, across $u - v$, and down to $x$; the back edge closes the loop. Remove $u - v$ and its ends are still joined the other way round: from $v$ down to $x$, up the back edge to $w$, and down to $u$. Not a bridge."},
+            {'id': 'br-test', 'type': 'theorem', 'label': 'The test',
+             'math': r"u - v \text{ is a bridge} \iff \mathrm{low}[v] > \mathrm{disc}[u]",
+             'justification': r"The last two steps are the two directions, and one of the two conditions always holds. The test is made when `dfs(v)` returns, which is the moment $\mathrm{low}[v]$ is final."},
+            {'id': 'br-back', 'type': 'remark', 'label': 'Only tree edges need testing',
+             'math': r"x - w \text{ a back edge} \;\Longrightarrow\; x - w \text{ is on a cycle}",
+             'justification': r"A back edge joins $x$ to an ancestor $w$, and tree edges already lead from $w$ down to $x$. Together they form a cycle, so a back edge is never a bridge. Every edge is a tree edge or a back edge, so the code has judged them all."},
+            {'id': 'br-scene', 'type': 'remark', 'label': 'In this run',
+             'math': r"\mathrm{low}[3] = 3 > \mathrm{disc}[1] = 1, \qquad \mathrm{low}[6] = 6 > \mathrm{disc}[5] = 5",
+             'justification': r"The search reaches the nodes in order, so $\mathrm{disc}$ is 0 to 6, and $\mathrm{low}$ ends as $[0, 0, 0, 3, 3, 3, 6]$. Nothing in the second triangle climbs above node 3, and nothing at node 6 climbs at all: 1 – 3 and 5 – 6 are bridges.",
+             'explanation': r"Inside a triangle the test fails. For the tree edge 3 – 4, $\mathrm{low}[4] = 3 \le \mathrm{disc}[3] = 3$: the back edge 5 – 3 gives a second way round."},
+            {'id': 'br-artic', 'type': 'remark', 'label': 'Articulation points: the same argument with ≥',
+             'math': r"\mathrm{low}[v] \ge \mathrm{disc}[u] \;\Longrightarrow\; \text{removing } u \text{ cuts off } T(v)",
+             'justification': r"Removing the node $u$ also removes every back edge that ends at $u$, so reaching $u$ itself no longer helps: $T(v)$ needs a way strictly above $u$. That holds when $u$ is not the start of the search. The start has nothing above it, and is critical exactly when it has two or more children, since no edge joins two of its subtrees.",
+             'explanation': r"This is also why a back edge must use `disc[v]` and not `low[v]`: for bridges both give the same answers, but for articulation points `low[v]` can report a climb that passes through $u$."},
+            {'id': 'br-cost', 'type': 'step', 'label': 'Cost',
+             'math': r"O(V + E)",
+             'justification': r"One DFS: each node is entered once and each edge is looked at once from each end."},
+        ],
+    }
+
+
 EXTRA_PROOFS = {'dijkstra': dijkstra_proof, 'mst': mst_proof, 'topological-sort': topo_proof, 'bfs': bfs_proof,
-                'cycle-detection': cycle_proof, 'degrees': centres_proof}
+                'cycle-detection': cycle_proof, 'degrees': centres_proof, 'bridges': bridges_proof}
 
 
 # ── One scene per algorithm: a built one where there is a builder, else a placeholder ──
