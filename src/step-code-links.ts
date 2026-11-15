@@ -1,4 +1,5 @@
 /** Step captions link into the same authored locations used by the code browser. */
+import { pointOf } from '/code-locate-link.js';
 import { state } from '/state.js';
 import { compileExpr, evalExpr } from '/expr.js';
 import { activeCodeLines, stepCodeLocations } from '/code-panel-model.js';
@@ -42,7 +43,7 @@ export function makeStepCodeLinks(): HTMLElement | null {
         button.setAttribute('aria-label', 'Open ' + file.path + ' line ' + location.line);
         button.addEventListener('mousedown', event => event.stopPropagation());
         button.onclick = () => window.dispatchEvent(new CustomEvent('algebench:opencode', {
-            detail: {fileId: file.id, line: location.line, select: false},
+            detail: {fileId: file.id, line: location.line, select: false, from: pointOf(button)},
         }));
         links.append(button);
     }

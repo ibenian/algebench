@@ -13,6 +13,7 @@ import { wireRowTooltip, refreshLabelTooltip } from '/label-tooltip.js';
 import { CODE_ICON } from '/icons.js';
 import { paintCellLinks } from '/cell-links.js';
 import { dataToWorld, worldToData, currentDataOffset, withDataOffset } from '/coords.js';
+import { pointOf } from '/code-locate-link.js';
 import { extractActiveGlossaryTerms, restoreGlossaryTerms, stripGlossaryMarkers, stripGlossaryMath } from '/glossary-core.js';
 
 export const AI_SPARKLE_SVG = '<svg viewBox="0 0 16 16" fill="currentColor" width="11" height="11"><path d="M8 1c0 4-3 6.5-7 7 4 .5 7 3 7 7 0-4 3-6.5 7-7-4-.5-7-3-7-7z"/></svg>';
@@ -721,7 +722,7 @@ function groupAnnotations(scale: number): void {
                         open.addEventListener('click', event => {
                             event.stopPropagation();
                             const now = member.annotation!.code;   // the line may have moved since the row was built
-                            if (now) window.dispatchEvent(new CustomEvent('algebench:opencode', {detail: {fileId: now.fileId, line: now.line}}));
+                            if (now) window.dispatchEvent(new CustomEvent('algebench:opencode', {detail: {fileId: now.fileId, line: now.line, from: pointOf(open)}}));
                         });
                         row.append(open);
                         // Clicking the row itself opens its line too, like the caption's code link: the line is
@@ -733,7 +734,7 @@ function groupAnnotations(scale: number): void {
                             down = null;
                             if (moved || (event.target as HTMLElement).closest('button')) return;
                             const now = member.annotation!.code;
-                            if (now) window.dispatchEvent(new CustomEvent('algebench:opencode', {detail: {fileId: now.fileId, line: now.line, select: false}}));
+                            if (now) window.dispatchEvent(new CustomEvent('algebench:opencode', {detail: {fileId: now.fileId, line: now.line, select: false, from: {x: event.clientX, y: event.clientY}}}));
                         });
                         row.classList.add('annotation-row-coded');
                     }

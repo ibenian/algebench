@@ -32,6 +32,8 @@ import { lessonId, formerLessonKeys } from '/lesson-id.js';
 import type { Watch } from '/watch-store.js';
 import { lineJump, jumpArrowPath, waitingCalls, callArrowPath, JUMP_HOLD_MS, lineTransitions, movesAt } from '/code-jump.js';
 import type { LessonFormat, Scene, Element as LessonElement } from '/types/lesson.js';
+import { showLocateLink } from '/code-locate-link.js';
+import type { Point } from '/code-locate-link.js';
 
 /** Where the gutter's arrows meet the line numbers (px from the panel's left edge). */
 const GUTTER_X=37;
@@ -1512,12 +1514,14 @@ export function setupCodePanel(): void {
     window.addEventListener('algebench:opencode', event => {
         // select: false only reveals the line. Caption links point at the line that is executing now, which
         // is already highlighted; selecting it too would leave a stale selection behind as playback moves on.
-        const target = (event as CustomEvent<{fileId: string; line: number; select?: boolean}>).detail;
+        // from: where on screen the line was asked for; a link is drawn from there to the line, to lead the eye to it.
+        const target = (event as CustomEvent<{fileId: string; line: number; select?: boolean; from?: Point}>).detail;
         refresh();
         const file = files.find(file => file.id === target?.fileId);
         if (!file || !Number.isInteger(target.line) || target.line < 1 || target.line > file.source.split('\n').length) return;
         window.dispatchEvent(new CustomEvent('algebench:playbackpause'));
-        document.querySelector<HTMLButtonElement>('.dock-tab[data-dock-tab="code"]')?.click();
+        const tab = document.querySelector<HTMLButtonElement>('.dock-tab[data-dock-tab="code"]'), shown = !!tab?.classList.contains('active') && !!body.offsetParent;
+        tab?.click();
         open(file);
         if (target.select !== false) choose(target.line, target.line, file.source.split('\n')[target.line - 1]!); // bounds checked above
         const row = body.querySelector<HTMLElement>(`[data-line="${target.line}"]`);
@@ -1526,6 +1530,9 @@ export function setupCodePanel(): void {
             body.scrollTop += rect.top - viewport.top - Math.max(0, (viewport.height - rect.height) / 2);
             // Focus follows a selection; a revealed (unselected) line keeps no focus ring behind.
             if (target.select !== false) row.querySelector<HTMLButtonElement>('button')?.focus({preventScroll: true});
+            // Once the panel has settled where it is (it may just have been switched to), the link to the line.
+            const from = target.from;
+            if (from) window.setTimeout(() => requestAnimationFrame(() => { if (row.isConnected) showLocateLink(from, row, body); }), shown ? 0 : 260);
         }
     });
     window.addEventListener('algebench:navchange',refresh);

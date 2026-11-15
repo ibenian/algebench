@@ -34,6 +34,7 @@ import type { Label3D } from '/labels.js';
 import type { Object3D, Raycaster, Vector2, Vector3 } from 'three';
 import { showTensorCellPop, scheduleHide as scheduleTensorPopHide, tensorPopTarget, beginCellScrub, isScrubbing } from '/tensor-slider-pop.js';
 import type { TensorCellHover } from '/objects/tensor.js';
+import { pointOf } from '/code-locate-link.js';
 
 /** One element's registry entry, as src/state.ts types it. */
 type PickerReg = NonNullable<AppState['elementRegistry'][string]>;
@@ -579,7 +580,7 @@ function syncCodeButton(id: string) {
         button.addEventListener('mouseleave', hideBtn);
         button.addEventListener('click', () => {
             const target = _hoveredId && objectCodeTarget(_hoveredId);
-            if (target) window.dispatchEvent(new CustomEvent('algebench:opencode', {detail:{fileId:target.file.id,line:target.line}}));
+            if (target) window.dispatchEvent(new CustomEvent('algebench:opencode', {detail:{fileId:target.file.id,line:target.line,from:pointOf(button)}}));
         });
         document.body.appendChild(button);
         _codeBtn = button;

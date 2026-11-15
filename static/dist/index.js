@@ -2729,6 +2729,79 @@ function paintToggle(set, container, at) {
 	if (button.style.display === "none") button.style.display = "";
 }
 //#endregion
+//#region src/code-locate-link.ts
+/**
+* A link drawn for a moment from where the reader asked for a code line (a variable's </> button, a caption's code
+* link) to that line in the Code panel, so the eye is led to it: the path draws itself from the click to the line,
+* the line glows, and both fade. Like the arrow a run draws between lines as it moves, but across the page.
+*/
+var SVG$3 = "http://www.w3.org/2000/svg";
+/** How long the link stays before it fades. */
+var LOCATE_HOLD_MS = 1400;
+/** The middle of an element on screen: where a link from it starts. */
+var pointOf = (el) => {
+	const r = el.getBoundingClientRect();
+	return {
+		x: r.left + r.width / 2,
+		y: r.top + r.height / 2
+	};
+};
+/** The link's path: it leaves `from` level, towards the side `to` is on, and arrives at `to` level. */
+function locatePath(from, to) {
+	const dx = to.x - from.x, reach = Math.max(40, Math.abs(dx) * .45) * (dx < 0 ? -1 : 1);
+	return `M ${from.x} ${from.y} C ${from.x + reach} ${from.y}, ${to.x - reach} ${to.y}, ${to.x} ${to.y}`;
+}
+/**
+* Where a link from `from` meets a code line: level with the line, at the end of its text on the side the link
+* comes from, kept inside the visible panel (`box`) when the line runs past it.
+*/
+function locateTarget(from, text, box) {
+	const y = (text.top + text.bottom) / 2;
+	const left = Math.max(text.left, box.left) - 6, right = Math.min(text.right, box.right - 4) + 6;
+	return {
+		x: from.x < (left + right) / 2 ? left : right,
+		y
+	};
+}
+var layer$1 = null;
+var timer = 0;
+var lit = null;
+/** Draw the link from `from` to the code line `row` (shown inside `panel`), replacing one still showing. */
+function showLocateLink(from, row, panel) {
+	const box = panel.getBoundingClientRect(), line = row.getBoundingClientRect();
+	if (!line.height || line.bottom < box.top || line.top > box.bottom) return;
+	const code = row.querySelector("code"), text = (code?.firstElementChild ?? code)?.getBoundingClientRect();
+	const to = locateTarget(from, text?.width ? text : line, box);
+	if (Math.hypot(to.x - from.x, to.y - from.y) < 24) return;
+	clearTimeout(timer);
+	layer$1?.remove();
+	lit?.classList.remove("code-line-located");
+	const svg = document.createElementNS(SVG$3, "svg");
+	svg.classList.add("code-locate-link");
+	svg.setAttribute("aria-hidden", "true");
+	svg.innerHTML = "<defs><marker id=\"code-locate-head\" viewBox=\"0 0 8 8\" refX=\"7\" refY=\"4\" markerWidth=\"8\" markerHeight=\"8\" markerUnits=\"userSpaceOnUse\" orient=\"auto\"><path d=\"M0,0 L8,4 L0,8 z\"/></marker></defs>";
+	const path = document.createElementNS(SVG$3, "path");
+	path.setAttribute("d", locatePath(from, to));
+	path.setAttribute("pathLength", "1");
+	path.setAttribute("marker-end", "url(#code-locate-head)");
+	svg.append(path);
+	document.body.append(svg);
+	row.classList.add("code-line-located");
+	layer$1 = svg;
+	lit = row;
+	timer = window.setTimeout(() => {
+		svg.classList.add("fading");
+		row.classList.remove("code-line-located");
+		window.setTimeout(() => {
+			svg.remove();
+			if (layer$1 === svg) {
+				layer$1 = null;
+				lit = null;
+			}
+		}, 400);
+	}, LOCATE_HOLD_MS);
+}
+//#endregion
 //#region src/glossary-core.ts
 /** `{{glossary:KEY}}` or `{{glossary:KEY|shown text}}`. */
 var GLOSSARY_MARKER_RE = /\{\{glossary:([^{}|]+?)(?:\|([^{}]+?))?\}\}/g;
@@ -3636,7 +3709,8 @@ function groupAnnotations(scale) {
 							const now = member.annotation.code;
 							if (now) window.dispatchEvent(new CustomEvent("algebench:opencode", { detail: {
 								fileId: now.fileId,
-								line: now.line
+								line: now.line,
+								from: pointOf(open)
 							} }));
 						});
 						row.append(open);
@@ -3655,7 +3729,11 @@ function groupAnnotations(scale) {
 							if (now) window.dispatchEvent(new CustomEvent("algebench:opencode", { detail: {
 								fileId: now.fileId,
 								line: now.line,
-								select: false
+								select: false,
+								from: {
+									x: event.clientX,
+									y: event.clientY
+								}
 							} }));
 						});
 						row.classList.add("annotation-row-coded");
@@ -5155,7 +5233,8 @@ function makeStepCodeLinks() {
 		button.onclick = () => window.dispatchEvent(new CustomEvent("algebench:opencode", { detail: {
 			fileId: file.id,
 			line: location.line,
-			select: false
+			select: false,
+			from: pointOf(button)
 		} }));
 		links.append(button);
 	}
@@ -29827,7 +29906,8 @@ function setupCodePanel() {
 		const file = files.find((file) => file.id === target?.fileId);
 		if (!file || !Number.isInteger(target.line) || target.line < 1 || target.line > file.source.split("\n").length) return;
 		window.dispatchEvent(new CustomEvent("algebench:playbackpause"));
-		document.querySelector(".dock-tab[data-dock-tab=\"code\"]")?.click();
+		const tab = document.querySelector(".dock-tab[data-dock-tab=\"code\"]"), shown = !!tab?.classList.contains("active") && !!body.offsetParent;
+		tab?.click();
 		open(file);
 		if (target.select !== false) choose(target.line, target.line, file.source.split("\n")[target.line - 1]);
 		const row = body.querySelector(`[data-line="${target.line}"]`);
@@ -29835,6 +29915,10 @@ function setupCodePanel() {
 			const rect = row.getBoundingClientRect(), viewport = body.getBoundingClientRect();
 			body.scrollTop += rect.top - viewport.top - Math.max(0, (viewport.height - rect.height) / 2);
 			if (target.select !== false) row.querySelector("button")?.focus({ preventScroll: true });
+			const from = target.from;
+			if (from) window.setTimeout(() => requestAnimationFrame(() => {
+				if (row.isConnected) showLocateLink(from, row, body);
+			}), shown ? 0 : 260);
 		}
 	});
 	window.addEventListener("algebench:navchange", refresh);
@@ -46341,7 +46425,8 @@ function syncCodeButton(id) {
 			const target = _hoveredId && objectCodeTarget(_hoveredId);
 			if (target) window.dispatchEvent(new CustomEvent("algebench:opencode", { detail: {
 				fileId: target.file.id,
-				line: target.line
+				line: target.line,
+				from: pointOf(button)
 			} }));
 		});
 		document.body.appendChild(button);
