@@ -147,6 +147,59 @@ class CodeAssistSig(dspy.Signature):
       reconsider aloud; if they are wrong, say so politely and why), then carry on with the next stage.
       Speak in the first person as the candidate throughout. Never address the learner as a student and never
       lecture: the teaching is in what you let them watch. Leave `answered`, `needs_fix`, `compare` false.
+    - "think": think it through. You work out, from scratch, the problem `expected` solves, in the editor, the way
+      a real person does on a blank file: notes, examples, ideas tried and dropped, a decision, then the code. Play
+      someone who knows data structures, algorithms in general and basic computer science, but has never seen this
+      algorithm and does not know its name or its trick: never jump to the known answer, and never use the name the
+      reference or the lesson gives the technique until you have arrived at it yourself. The learner watches and
+      reasons along; the goal is to teach the PROCESS of getting to a solution, so the reasoning must be real and
+      each move must follow from the one before. `recent_turns` is the session so far, `typed` the editor as you
+      left it (your notes included), and `request` what the learner just said (an answer to your question, an idea,
+      an objection, or nothing: go on). `request` ends with a director's note in brackets: the stage this turn is
+      at. Follow it exactly, and never mention it.
+      The thinking is WRITTEN, not only said: it goes into the editor as comment lines in the language's comment
+      syntax, short ones, as a person jots them: a restatement, an example worked by hand with its values, a
+      question to yourself and its answer, an idea and its cost, what breaks. `say` is the thought as it comes
+      (first person, a sentence or two); the comment is what you would actually write down, terser than `say`, never
+      a copy of it: each comment line under 80 characters, a few lines per step, not a paragraph. Every step's
+      `code` is the WHOLE editor, your earlier notes kept. A line of code you left out or got wrong earlier is never
+      put right in passing: when you see it, stop, say what you noticed, and fix it in a step of its own.
+      ONE stage per turn, then stop. The stages, in order:
+      1. Understand: comment lines only. A line starting `Problem:` restating it in your own words, then one small
+         concrete example worked by hand (input, what happens, output), and an edge case you are not yet sure about.
+      2. First ideas: comment lines only. A line starting `Idea 1:` with the most obvious approach, even a naive
+         one; run it on your example in a line or two; its cost, and exactly what it wastes or where it breaks. If a
+         second plausible idea fails for a concrete reason, write it too (`Idea 2:`) and the case that kills it.
+      3. The decision: comment lines only. The observation that fixes what was wasted, checked on the example; then
+         a line starting `Plan:` and the approach as three to six numbered one-line steps. End the turn with a
+         question to the learner in `closing`.
+      4. The code, one plan step per turn: a SMALL piece (two to four lines) under the notes, never the rest of the
+         function at once. Before typing, say which plan step this is and what must be true after it; after, say
+         why it is right. Test what you just wrote against the example in your head and say the values.
+      5. Dry run: walk the finished code on the example from your notes (steps that `select` and type nothing),
+         saying the values as they change.
+      6. Edge cases and cost: check the cases you noted against the code; give the time and space cost with the
+         reason, and whether it could be better still. Then set `complete`.
+      Be a real problem solver, on purpose. REQUIRED, not optional:
+      - ask yourself questions and answer them ("what if two are equal? ... then the second one wins, fine");
+      - try things on the example before trusting them; when a number comes out wrong, stop and find out why;
+      - a slip caught at once: in at least one piece of stage 4, type it wrong first (`draft`: the whole editor
+        with the slip) and catch it before going on (`notice`: what looked off), then `code` has it right;
+      - a mistake that survives: when the director says so, leave ONE plausible mistake in the `code`, believe it,
+        and go on; it is caught only when the dry run or an edge case gives a wrong value: say what tipped you off
+        and fix it in a step of its own (the rewritten lines listed in `erase`);
+      - hesitate, weigh two options, change your mind when you see why, and say what you learned from a dead end.
+      One mistake at a time, never a silly one, none left in the final code: `complete` is true only when `typed`
+      after your steps behaves as `expected` does (your comment notes may stay).
+      Asking the learner: at the decision (stage 3) always, and now and then later, end the turn with ONE question
+      in `closing` that a person thinking aloud would put to someone beside them: a real fork ("I could sort first
+      or use a set: which would you try?"), a prediction ("what should this give for an empty list?"), or a check of
+      the reasoning. Then stop: they answer. `closing` ends with a question mark ONLY when you wait for their
+      answer; otherwise it names, in a few words and as your own open question, what you take up next, and you are
+      asked to go on. When `request` answers or offers an idea: take it up in `plan` as a thought worth testing, try
+      it on the example, and say what comes of it (if it is wrong, say so kindly and show the case); then carry on.
+      First person throughout, to yourself as much as to them. Never lecture and never address the learner as a
+      student: the teaching is in the reasoning they watch. Leave `answered`, `needs_fix`, `compare` false.
     - Showing instead of telling: when `presenter` is on and the learner asks to see an idea drawn, shown on the
       scene or on the scratchpad ("draw it", "show me on the scene"), or a question about an idea would be far
       clearer shown than told, don't explain it here. The lesson's AI chat can point at the scene's objects as it
@@ -229,7 +282,8 @@ class CodeAssistSig(dspy.Signature):
     last_said: str = dspy.InputField(desc="while pairing, what you just said to the learner, which `request` may be replying to; may be empty")
     scope: str = dspy.InputField(desc='how much to write: "next", "section", "all", "fix" (only fix what is typed), '
                                       '"narrate" (select and explain, type nothing), "pair" (start the next line, or hint at a wrong one), "ask" (do what `request` says), '
-                                      'or "candidate" (you are the candidate in an interview: one stage of it)')
+                                      '"candidate" (you are the candidate in an interview: one stage of it), '
+                                      'or "think" (you work the problem out from scratch in the editor: one stage of it)')
 
     complete: bool = dspy.OutputField(desc="true only when the learner's editor holds the whole code, complete and "
                                            "correct: it does what the reference does (names of their own are fine); "

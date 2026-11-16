@@ -30,7 +30,9 @@ MAX_STEPS = 14
 #: How many steps each scope may take: "next" is one move (and a fix before it).
 STEP_LIMIT = {"next": 2, "section": MAX_STEPS, "all": MAX_STEPS, "fix": MAX_STEPS, "ask": MAX_STEPS, "narrate": MAX_STEPS, "pair": 1,
               # A candidate's turn is one stage of the interview: a few moves, then the interviewer's turn.
-              "candidate": 3}
+              "candidate": 3,
+              # Thinking it through: one stage of the reasoning, written into the editor, then a pause.
+              "think": 4}
 
 #: The learner waits with the keyboard handed over: answer quickly.
 _LM = scoped_lm(reasoning_effort="low")

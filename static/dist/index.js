@@ -37696,7 +37696,8 @@ var MORE_CHOICES = /* @__PURE__ */ new Set([
 	"quiz",
 	"series",
 	"funfact",
-	"candidate"
+	"candidate",
+	"think"
 ]);
 /** What the Fun fact preset asks of the assistant, and what the chat shows as the learner's message. */
 var FUN_FACT_ASKED = "Tell me a fun fact about this algorithm.";
@@ -39147,6 +39148,9 @@ function setupCodePractice() {
 	let askedQuestions = [];
 	let pairing = false, pairNudged = -1, pairIdle = 0, resumeAt = -1, userCaretAt = 0;
 	let candidate = false;
+	let thinking = false;
+	/** The mode in which the assistant has the editor turn after turn, if any. */
+	const acting = () => candidate ? "candidate" : thinking ? "think" : null;
 	let pairBase = /* @__PURE__ */ new Set();
 	const pairStarted = /* @__PURE__ */ new Map();
 	/** The paired lines' shares, as the scoring takes them (an attempt from before shares had a list: half each). */
@@ -39344,7 +39348,7 @@ function setupCodePractice() {
 		words.type = "text";
 		words.maxLength = 600;
 		const answering = quiz?.kind === "answer";
-		words.placeholder = answering ? "Your answer to the question above (Enter to send)…" : candidate ? "Answer the candidate, or push back (Enter to send)…" : pairing ? "Ask me anything about this line…" : "say what you need, e.g. \"write the loop\" or \"why {0: 1}?\"";
+		words.placeholder = answering ? "Your answer to the question above (Enter to send)…" : candidate ? "Answer the candidate, or push back (Enter to send)…" : thinking ? "Answer, or offer an idea to try (Enter to send)…" : pairing ? "Ask me anything about this line…" : "say what you need, e.g. \"write the loop\" or \"why {0: 1}?\"";
 		words.setAttribute("aria-label", answering ? "Your answer to the question" : "Describe the help you want");
 		const send = el("button", "cp-help-send");
 		send.type = "submit";
@@ -39354,7 +39358,7 @@ function setupCodePractice() {
 		ask.addEventListener("submit", (e) => {
 			e.preventDefault();
 			if (!words.value.trim()) return;
-			assist(quiz ? "grade" : candidate ? "candidate" : "ask", words.value.trim());
+			assist(quiz ? "grade" : acting() ?? "ask", words.value.trim());
 		});
 		row.append(label, ask);
 		if (candidate) {
@@ -39371,6 +39375,24 @@ function setupCodePractice() {
 			end.addEventListener("click", () => {
 				candidate = false;
 				offerHelp(message("assistant", Object.assign(el("div", ""), { textContent: "OK, the interview is over. The code so far is yours to carry on with." })));
+			});
+			row.append(go, end);
+			return row;
+		}
+		if (thinking) {
+			label.textContent = "You:";
+			const go = el("button", "cp-help-btn");
+			go.type = "button";
+			go.textContent = "Keep thinking";
+			go.title = "The next stage of the reasoning (what you typed is taken up first)";
+			go.addEventListener("click", () => void assist("think", words.value.trim()));
+			const end = el("button", "cp-help-btn cp-quiz-end");
+			end.type = "button";
+			end.textContent = "Stop thinking";
+			end.title = "Stop here: the keyboard is yours";
+			end.addEventListener("click", () => {
+				thinking = false;
+				offerHelp(message("assistant", Object.assign(el("div", ""), { textContent: "OK, I'll stop there. The notes and the code so far are yours to carry on with." })));
 			});
 			row.append(go, end);
 			return row;
@@ -39456,6 +39478,11 @@ function setupCodePractice() {
 				"A fun fact about this algorithm: where it came from, a surprising use, or a quirk. I type nothing"
 			],
 			[
+				"think",
+				"Think it through",
+				"I work the problem out from scratch in the editor as a person would: notes and a small example, a first idea and what is wrong with it, a plan, a question for you, then the code step by step, with a wrong turn caught on the way"
+			],
+			[
 				"candidate",
 				"You be the candidate",
 				"An interview with the roles swapped: I solve it as a candidate would, thinking aloud, asking you questions, taking a wrong turn and catching it, while you interview me"
@@ -39470,7 +39497,7 @@ function setupCodePractice() {
 		const more = el("button", "cp-help-btn cp-help-more");
 		more.type = "button";
 		more.textContent = "…";
-		more.title = "More: walk through, dry run, complexity, finish or write it all, questions, quiz, fun fact, you be the candidate";
+		more.title = "More: walk through, dry run, complexity, finish or write it all, questions, quiz, fun fact, think it through, you be the candidate";
 		more.addEventListener("click", () => {
 			extra.forEach((b) => {
 				b.hidden = false;
@@ -40172,6 +40199,8 @@ function setupCodePractice() {
 		].includes(scope)) pairing = false;
 		const candidateStart = scope === "candidate" && !candidate;
 		candidate = scope === "candidate";
+		const thinkStart = scope === "think" && !thinking;
+		thinking = scope === "think";
 		clearTimeout(pairIdle);
 		if (pairStart && hintLevel() !== "direct") {
 			series = null;
@@ -40245,15 +40274,17 @@ function setupCodePractice() {
 			pair: "Let's pair: you type, and I'll help when you need it.",
 			hint: "Give me a hint.",
 			finish: "Finish this line for me.",
-			candidate: candidateStart ? "You be the candidate: solve this as you would in an interview, and I'll interview you." : own
+			candidate: candidateStart ? "You be the candidate: solve this as you would in an interview, and I'll interview you." : own,
+			think: thinkStart ? "Think it through: work this out from scratch, and I'll follow your reasoning." : own
 		}[scope];
 		const finishing = scope === "finish";
 		if (scope === "hint") scope = "pair";
-		if (!(scope === "quiz" && series && !starting) && !(scope === "pair" && !pairStart && asked !== "Give me a hint.") && !(scope === "candidate" && !asked)) message("user", Object.assign(el("div", ""), { textContent: ![
+		if (!(scope === "quiz" && series && !starting) && !(scope === "pair" && !pairStart && asked !== "Give me a hint.") && !((scope === "candidate" || scope === "think") && !asked)) message("user", Object.assign(el("div", ""), { textContent: ![
 			"ask",
 			"quiz",
 			"grade",
-			"candidate"
+			"candidate",
+			"think"
 		].includes(scope) && own ? `${asked} ${own}` : asked }));
 		if (scope === "quiz") {
 			quiz?.card.querySelector(".cp-quiz-controls")?.remove();
@@ -40277,7 +40308,8 @@ function setupCodePractice() {
 			"all",
 			"fix",
 			"ask",
-			"candidate"
+			"candidate",
+			"think"
 		].includes(scope)) startRecording(() => {
 			if (key !== blockAt) return false;
 			closeAlternatives();
@@ -40328,7 +40360,7 @@ function setupCodePractice() {
 				...where,
 				scope,
 				request: proposed ? `Do the fix you just proposed: ${proposed}` : request,
-				present: presenterOn() && !canvasOn() && scope !== "candidate" && (!pairing || scope === "ask"),
+				present: presenterOn() && !canvasOn() && scope !== "candidate" && scope !== "think" && (!pairing || scope === "ask"),
 				hint_level: pairing ? hintLevel() : "direct",
 				last_said: said.slice(0, 600),
 				recent_turns: recentTurns(),
@@ -40364,9 +40396,9 @@ function setupCodePractice() {
 					return;
 				}
 				if (scope === "pair" && out.reason && (out.complete || hintLevel() === "direct")) pairing = false;
-				if (scope === "candidate" && out.reason) {
+				if ((scope === "candidate" || scope === "think") && out.reason) {
 					candidateWaits = /\?\s*$/.test(out.reason);
-					if (out.complete) candidate = false;
+					if (out.complete) candidate = thinking = false;
 					await say(out.reason, bubble("cp-assist-close"), run);
 					ended = true;
 					return;
@@ -40395,9 +40427,9 @@ function setupCodePractice() {
 				return;
 			}
 			const r = out.result;
-			if (scope === "candidate") {
+			if (scope === "candidate" || scope === "think") {
 				candidateWaits = /\?\s*$/.test(r.closing ?? "");
-				if (r.complete) candidate = false;
+				if (r.complete) candidate = thinking = false;
 			}
 			if (scope === "pair" && r.needs_fix) proposal = r.steps[r.steps.length - 1]?.say ?? "";
 			dropKept();
@@ -40499,7 +40531,7 @@ function setupCodePractice() {
 					pairing = false;
 					await say(r.closing, bubble("cp-assist-close"), run);
 				}
-			} else if (scope === "candidate") {
+			} else if (scope === "candidate" || scope === "think") {
 				if (r.closing) await say(r.closing, bubble("cp-assist-close"), run);
 			} else await say(r.closing || "Over to you.", bubble("cp-assist-close"), run);
 			ended = true;
@@ -40507,7 +40539,7 @@ function setupCodePractice() {
 			waiting.remove();
 			if (!(e instanceof Stopped) && assisting === run) message("assistant", Object.assign(el("div", "cp-report-reason"), { textContent: e.message }));
 		} finally {
-			if (!ended) candidate = false;
+			if (!ended) candidate = thinking = false;
 			if (turnWords.length && key === blockKey) turns.push(`Learner: ${asked && own ? `${own}` : asked ?? ""}\nYou: ${turnWords.join(" ")}`);
 			handBack(run, blockKey, exactBefore, assistedBefore, ended);
 			endRecording();
@@ -40527,6 +40559,9 @@ function setupCodePractice() {
 			else if (pairing) pairWait();
 			if (ended && candidate && key === blockKey && !candidateWaits) window.setTimeout(() => {
 				if (candidate && !assisting && key === blockKey) assist("candidate");
+			}, 900);
+			if (ended && thinking && key === blockKey && !candidateWaits) window.setTimeout(() => {
+				if (thinking && !assisting && key === blockKey) assist("think");
 			}, 900);
 		}
 	}

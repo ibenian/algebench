@@ -408,3 +408,39 @@ def test_a_candidates_turn_carries_the_direction_and_talk_alone_is_one_reply(mon
     out = h.code_assist(CodeAssistRequest(expected=_REF, scope="candidate", request="go on"))
     assert seen["scope"] == "candidate" and seen["request"].startswith("go on\n[Director's note, never said aloud: Stage 1")
     assert out == {"reason": "So we want X.\n\nMay I assume Y?"}
+
+
+# ── Think it through ──
+
+def _thinking(typed=""):
+    from backend.experts.handlers.code_assist.handler import think_direction
+    return think_direction(CodeAssistRequest(expected=_REF, typed=typed, scope="think"))
+
+
+def test_thinking_it_through_goes_by_the_notes_it_has_written():
+    assert _thinking().startswith("Stage 1: understand")
+    notes = "# Problem: find the first value seen twice\n# e.g. [3, 1, 3] -> 3"
+    assert _thinking(notes).startswith("Stage 2: first ideas")
+    notes += "\n# Idea 1: compare every pair, O(n^2)"
+    assert _thinking(notes).startswith("Stage 3: the decision")
+    notes += "\n# Plan:\n# 1. keep a set of what was seen"
+    assert _thinking(notes).startswith("Stage 4: the first small piece")
+    assert _thinking(notes + "\n" + _REF).startswith("The code is whole") and "stage 5: dry run" in _thinking(notes + "\n" + _REF)
+
+
+def test_thinking_starts_with_its_notes_even_over_code_already_typed():
+    told = _thinking("def f(xs):\n    seen = set()")
+    assert told.startswith("Stage 1") and "write your notes above it" in told
+
+
+def test_a_thinking_turn_carries_its_direction_and_talk_alone_is_one_reply(monkeypatch):
+    seen = {}
+
+    def fake(scope, editor_text="", canvas=False, **inputs):
+        seen.update(inputs, scope=scope)
+        return intent.CodeAssist(plan="Hm, a set would do it.", closing="Which would you try first?")
+
+    monkeypatch.setattr(h, "assist_code", fake)
+    out = h.code_assist(CodeAssistRequest(expected=_REF, scope="think", request=""))
+    assert seen["scope"] == "think" and seen["request"].startswith("[Director's note, never said aloud: Stage 1: understand")
+    assert out == {"reason": "Hm, a set would do it.\n\nWhich would you try first?"}
