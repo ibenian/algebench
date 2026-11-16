@@ -8,7 +8,7 @@ export type Frame = Record<string, Value> & { line: number; message: string; sta
  * Records full copies of `vars` (arrays sliced) with the active one-based source line, and what the calls on that
  * line returned when given (`{'h(start)': 6}`, keyed by each call's source without spaces): the frame's `returns`.
  */
-function recorder<V extends Record<string, Value>>(vars: V) {
+export function recorder<V extends Record<string, Value>>(vars: V) {
     const trace: (V & Frame)[] = [];
     // ln_<var>: the line where <var> was last assigned, read off its tip changing. Labels link to it.
     const tipText: Record<string, Value> = {}, tipLine: Record<string, number> = {};

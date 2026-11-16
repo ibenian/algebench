@@ -9,6 +9,7 @@ import {
     unionFindTrace, UNION_FIND_SOURCE, kmpTrace, KMP_SOURCE,
 } from './algorithms.js';
 import type { Frame } from './algorithms.js';
+import { PREP_WINDOW_SOURCE, prepWindowTrace, PREP_OFF_BY_ONE_SOURCE, prepOffByOneTrace } from './prep.js';
 import { PATTERN_INPUTS as IN } from './inputs.js';
 
 type Json = Record<string, unknown>;
@@ -20,6 +21,9 @@ type Json = Record<string, unknown>;
 const ARRAY_TEXT: 'screen' | 'plane' = (process.env.ARRAY_TEXT === 'screen' ? 'screen' : 'plane');
 const tr = (col: string) => `dataTable('trace', frame, '${col}')`;
 const inp = (col: string) => `dataTable('input', 0, '${col}')`;
+/** Reads a column of a prep step's own table (`prep_<step id>`). */
+const prepColumn = (id: string) => (col: string) => `dataTable('${prepTable(id)}', frame, '${col}')`;
+const prepTable = (id: string) => `prep_${id.replace(/-/g, '_')}`;
 const GOLD = '#f1c65b', TEAL = '#77bfae', BLUE = '#9dbde3', PINK = '#e67db0';
 const RANGE = [[-7, 10], [-5, 5], [-2, 2]];
 const grid = { id: 'grid', type: 'grid', plane: 'xy', range: [[-7, 10], [-5, 5]], divisions: [17, 10], opacity: 0.09 };
@@ -151,6 +155,26 @@ interface PatternScene {
     more?: { steps: Json[]; data: Record<string, unknown[]>; locations: Json[] };
     /** The code's teaching structure (see section()) and its hover explanations (see doc(), docBlock(), docExpr()). */
     sections?: Json[]; annotations?: Json[];
+    /** The prep steps that open the scene, before the run (see prepStep()). */
+    prep?: Prep[];
+}
+/** A prep step: its step (id `prep-…`, title `Prep: …`), the table it plays, and its own code file under prep/. */
+interface Prep { step: Json; data: Record<string, unknown[]>; file: Json }
+/**
+ * A prep step of a scene: prep steps come first, each with nothing to solve. One drills the ranges and indices the
+ * main code depends on; another runs the usual off-by-one. `id` is the step's id without its `prep-` prefix; the
+ * trace plays from the step's own table (prepColumn(id) reads it).
+ */
+function prepStep(scene: string, o: { id: string; title: string; description: string; file: string; source: string; trace: Frame[]; elements: Json[]; sections: Json[]; annotations: Json[] }): Prep {
+    const id = `prep-${o.id}`, fileId = `${scene}-${id}`, pr = prepColumn(o.id);
+    return {
+        step: { id, title: `Prep: ${o.title}`, description: o.description, descriptionExpr: pr('message'),
+            sliders: [{ id: 'frame', label: 'Execution state', min: 0, max: o.trace.length - 1, step: 1, default: 0 }],
+            codeRef: { file: fileId, lineExpr: pr('line') }, add: o.elements },
+        data: { [prepTable(o.id)]: o.trace },
+        file: { id: fileId, path: `prep/${o.file}`, language: 'python', source: o.source, sections: coverLines(o.source, o.sections), annotations: o.annotations,
+            locations: o.trace.map((f, snapshot) => ({ line: f.line, scene, step: id, snapshot, label: `Prep: ${o.title} · ${f.message}` })) },
+    };
 }
 /** The 1-based line of source holding text, searched from the line holding after when given. */
 function lineOf(source: string, text: string, after?: string): number {
@@ -212,19 +236,24 @@ function returnsRef(trace: Frame[], table = 'trace'): Json {
 }
 function pattern(p: PatternScene) {
     const x = p.cameraX ?? 0;
+    const prep = p.prep ?? [], CLEAR = [{ id: '*' }, { type: 'slider' }];
+    const runRef = { file: p.id, lineExpr: tr('line'), ...(p.callEntryLine ? { callsExpr: tr('calls'), callEntryLine: p.callEntryLine } : {}), ...returnsRef(p.trace) };
     scenes.push({
         id: p.id, title: p.title, description: PROBLEMS[p.id]!.problem, range: RANGE,
         camera: { position: [x, 0, 16], target: [x, 0, 0] },
-        data: { input: [p.input], trace: p.trace, ...p.more?.data }, markdown: withProblem(p.id, p.markdown), prompt: p.prompt, elements: [grid],
-        steps: [{
+        data: { input: [p.input], trace: p.trace, ...p.more?.data, ...Object.assign({}, ...prep.map(x => x.data)) }, markdown: withProblem(p.id, p.markdown), prompt: p.prompt, elements: [grid],
+        // Prep steps come first, each clearing the one before; the run then clears them and names the scene's own code file.
+        steps: [...prep.map((x, i) => (i ? { ...x.step, remove: CLEAR } : x.step)), {
+            ...(prep.length ? { remove: CLEAR, codeRef: runRef } : {}),
             // The caption narrates the current step, as in the database lab; description is the fallback.
             id: 'run', title: 'Run the algorithm', description: 'Follow the highlighted code line with the execution player.', descriptionExpr: tr('message'),
             sliders: [{ id: 'frame', label: 'Execution state', min: 0, max: p.trace.length - 1, step: 1, default: 0 }],
             add: p.elements.map(withTip(p.id)),
         }, ...(p.more?.steps ?? [])],
         stepPlayback: { slider: 'frame', intervalMs: 1200 },
-        codeRef: { file: p.id, lineExpr: tr('line'), ...(p.callEntryLine ? { callsExpr: tr('calls'), callEntryLine: p.callEntryLine } : {}), ...returnsRef(p.trace) },
+        codeRef: prep.length ? prep[0]!.step.codeRef : runRef,
     });
+    codeFiles.push(...prep.map(x => x.file));
     codeFiles.push({
         id: p.id, path: `patterns/${p.file}`, language: 'python', source: p.source,
         ...(p.sections?.length ? { sections: coverLines(p.source, p.sections) } : {}), ...(p.annotations?.length ? { annotations: p.annotations } : {}),
@@ -661,9 +690,101 @@ pattern({
         docExpr(SLIDING_WINDOW_SOURCE, 'window = sum(', 'sum(nums[:k])', 'The first window, summed once in full.'),
         docExpr(SLIDING_WINDOW_SOURCE, 'window += nums[right]', 'nums[right] - nums[right - k]', 'In comes `nums[right]`, out goes `nums[right − k]`, the number that just left the window.'),
     ],
+    prep: (() => {
+        const { nums, k } = IN.slidingWindow, RED = '#e06c75';
+        const vars = (pr: (col: string) => string) => (id: string, at: number[], highlightExpr?: string) => label(id, pr(`${id}Text`), at, undefined, highlightExpr);
+        // The window is lit while left..right is a whole window: on the for line right has moved and left has not yet.
+        const lit = (pr: (col: string) => string) => `${pr('right')} - ${pr('left')} + 1 == ${inp('k')} and idx >= ${pr('left')} and idx <= ${pr('right')}`;
+        const common = (pr: (col: string) => string) => [
+            label('n', `concat('n = ', arrayCount(${inp('nums')}))`, [-4, -2.6, 0]),
+            label('k', `concat('k = ', ${inp('k')})`, [-4, -2.6, 0]),
+        ];
+        const edges = (() => {
+            const S = PREP_WINDOW_SOURCE, pr = prepColumn('window-edges'), text = vars(pr);
+            return prepStep('sliding-window', {
+                id: 'window-edges', title: 'the edges of a window of k', description: 'Which indices a window of k covers, which one enters and which one leaves.',
+                file: 'window_edges.py', source: S, trace: prepWindowTrace(nums, k),
+                sections: [
+                    section(S, 'pw-first', 'The first window and how many fit', 'def window_edges(', 'windows = n - k + 1', {
+                        hint: 'The length, the first k items as a slice, and how many windows of size k an array of n holds.' }),
+                    section(S, 'pw-edges', 'The window\'s edges as right moves', 'for right in range(k, n)', 'return windows', {
+                        hint: 'For each index that enters, from k to the last: where the window starts, and the index that just left.' }),
+                ],
+                annotations: [
+                    doc('window_edges', '`window_edges(nums, k)` solves nothing: it walks the indices a fixed window of `k` uses, so the main code\'s `range(k, len(nums))` and `nums[right - k]` are familiar.'),
+                    doc('nums', 'The input numbers, at indices `0` to `n - 1`.'),
+                    doc('k', 'The window size.'),
+                    doc('n', 'How many numbers there are. The last index is `n - 1`.'),
+                    doc('first', 'The first window: indices `0` to `k - 1`.'),
+                    doc('windows', 'How many windows of size `k` fit: one for each start `0` to `n - k`.'),
+                    doc('right', 'The index that enters: the window\'s last index.'),
+                    doc('left', 'The window\'s first index. The window is `left .. right`, both included.'),
+                    doc('leaves', 'The index that just left the window: one before `left`.'),
+                    docExpr(S, 'first = nums[:k]', 'nums[:k]', 'A slice `a[i:j]` runs from `i` to `j - 1`: its length is `j - i`. So `nums[:k]` is exactly `k` items and index `k` is not in it.'),
+                    docExpr(S, 'windows = n - k + 1', 'n - k + 1', 'The starts run from `0` to `n - k`, both included: `(n - k) - 0 + 1` of them. Forgetting the `+ 1` loses the last window.'),
+                    docExpr(S, 'for right in range(k, n)', 'range(k, n)', '`k`, `k + 1`, …, `n - 1`: `n - k` values. The first window is already taken care of, so the loop starts at the first index outside it.'),
+                    docExpr(S, 'left = right - k + 1', 'right - k + 1', 'An inclusive range `left .. right` holds `right - left + 1` items. Setting that to `k` gives `left = right - k + 1`.'),
+                    docExpr(S, 'leaves = right - k', 'right - k', 'One less than `left`: the first index outside the window on the left. This is the index the main code subtracts.'),
+                ],
+                elements: [
+                    array('nums', 'nums', [-4.5, 1.2, 0], {
+                        from: inp('nums'), highlightExpr: lit(pr),
+                        markers: [marker('left', pr('left'), GOLD, `${pr('left')} >= 0`), marker('right', pr('right'), GOLD, `${pr('right')} >= 0`),
+                            marker('right − k', pr('leaves'), PINK, `${pr('leaves')} >= 0`)],
+                    }),
+                    ...common(pr),
+                    text('windows', [-4, -2.6, 0]),
+                    { ...text('right', [-4, -2.6, 0]), connectTo: { object: 'nums', indexExpr: pr('right') } },
+                    { ...text('left', [-4, -2.6, 0]), connectTo: { object: 'nums', indexExpr: pr('left') } },
+                    { ...text('leaves', [-4, -2.6, 0]), connectTo: { object: 'nums', indexExpr: pr('leaves') } },
+                    text('length', [-4, -2.6, 0]),
+                ],
+            });
+        })();
+        const wrong = (() => {
+            const S = PREP_OFF_BY_ONE_SOURCE, pr = prepColumn('off-by-one'), text = vars(pr);
+            return prepStep('sliding-window', {
+                id: 'off-by-one', title: 'one index off', description: 'The main code\'s loop with right − k + 1 in place of right − k: what an off-by-one does.',
+                file: 'off_by_one.py', source: S, trace: prepOffByOneTrace(nums, k),
+                sections: [
+                    section(S, 'po-wrong', 'A running sum that drops the wrong item', 'def off_by_one(', 'return window', {
+                        hint: 'Sum the first k items, then for each index that enters add it and subtract the window\'s own first item: one index too far right.' }),
+                ],
+                annotations: [
+                    doc('off_by_one', 'The main code\'s loop with one index wrong, to show what an off-by-one does: no crash, wrong values.'),
+                    doc('nums', 'The input numbers, at indices `0` to `n - 1`.'),
+                    doc('k', 'The window size.'),
+                    doc('window', 'The running sum this loop keeps. It should equal the sum of the cells in the window.'),
+                    doc('right', 'The index that enters: the window\'s last index.'),
+                    docExpr(S, 'window += nums[right] - nums[right - k + 1]', 'nums[right - k + 1]', 'The off-by-one: `right - k + 1` is the window\'s first index, still inside. The item that left is `nums[right - k]`.'),
+                ],
+                elements: [
+                    // The cell the mistake subtracts is red; the one that should leave keeps its pink marker.
+                    array('nums', 'nums', [-4.5, 1.2, 0], {
+                        from: inp('nums'), highlightExpr: lit(pr), colorExpr: `idx == ${pr('wrong')} ? '${RED}' : ''`,
+                        markers: [marker('left', pr('left'), GOLD), marker('right', pr('right'), GOLD),
+                            marker('right − k', pr('leaves'), PINK, `${pr('leaves')} >= 0`), marker('right − k + 1', pr('wrong'), RED, `${pr('wrong')} >= 0`)],
+                    }),
+                    ...common(pr),
+                    { ...text('right', [-4, -2.6, 0]), connectTo: { object: 'nums', indexExpr: pr('right') } },
+                    { ...text('left', [-4, -2.6, 0]), connectTo: { object: 'nums', indexExpr: pr('left') } },
+                    // What the running sum says against what the cells add up to.
+                    text('window', [4, -2.6, 0], `${pr('bad')} == 1`),
+                    text('truth', [4, -2.6, 0]),
+                    label('verdict', pr('verdict'), [4, -2.6, 0], undefined, `${pr('bad')} == 1`),
+                ],
+            });
+        })();
+        return [edges, wrong];
+    })(),
     markdown: `# Slide a window (sliding window)
 
 **Signal:** the best (largest, smallest, longest) **contiguous** subarray or substring.
+
+**Prep (the first two steps):** before the algorithm, two short runs with nothing to solve.
+
+1. **The edges of a window of k** walks the indices a window uses on this same array: \`nums[:k]\` is indices 0 to k − 1; there are n − k + 1 windows; \`range(k, n)\` yields the index that **enters**; the window is \`right − k + 1 .. right\`; and \`right − k\` is the index that just **left**.
+2. **One index off** runs the main code's loop with \`right − k + 1\` in place of \`right − k\` and shows what an off-by-one does: no error, wrong sums.
 
 Neighbouring windows share all but two elements. Instead of re-summing each window of size k = ${IN.slidingWindow.k}, slide it one step: add the element that enters on the right, subtract the one that leaves on the left. That turns O(n·k) into O(n).
 
@@ -672,7 +793,7 @@ This scene uses a fixed-size window. Variable-size windows (longest substring wi
 ${MD_TAIL}
 
 **Practice:** Maximum Average Subarray I, Longest Substring Without Repeating Characters, Minimum Window Substring.`,
-    prompt: 'Explain the incremental update and why it is O(1). Contrast fixed and variable windows. Ask the learner to predict the next window sum before the player shows it.',
+    prompt: 'Explain the incremental update and why it is O(1). Contrast fixed and variable windows. Ask the learner to predict the next window sum before the player shows it. On the two prep steps (the first two), stay on indices and ranges. On the first: which indices nums[:k] covers, why there are n - k + 1 windows, why the window is right - k + 1 .. right and right - k is the index that left; ask the learner to predict left and the leaving index before each frame. On the second (one index off): ask which index the loop should subtract and which it does, and to predict the wrong sum before each update.',
     elements: [
         array('nums', 'nums', [-4.5, 1.2, 0], {
             from: inp('nums'), highlightExpr: `idx >= ${tr('left')} and idx <= ${tr('right')}`,
@@ -2685,7 +2806,7 @@ const CONCEPTS: Json[] = [
     concept('dsa.prefix-sum', 'Prefix Sum', 'technique', { glossary: 'prefix sum', refs: [at(1, 0, 'Running totals')] }),
     concept('dsa.hash-map-lookup', 'Remember What You Have Seen', 'technique', { definition: 'Store each item (or running value) in a hash map as you go, so "have I seen its partner?" is one lookup instead of a scan.', refs: [at(2, 0, 'Find the partner'), at(2, 1, 'Count by prefix')] }),
     concept('dsa.two-pointers', 'Two Pointers', 'technique', { glossary: 'two pointers', refs: [at(3, 0, 'Squeeze from both ends')] }),
-    concept('dsa.sliding-window', 'Sliding Window', 'technique', { glossary: 'sliding window', refs: [at(4, 0, 'Slide a window')] }),
+    concept('dsa.sliding-window', 'Sliding Window', 'technique', { glossary: 'sliding window', refs: [at(4, 2, 'Slide a window'), at(4, 0, 'Prep: the edges of a window'), at(4, 1, 'Prep: one index off')] }),
     concept('dsa.kadane', "Kadane's Algorithm", 'technique', { glossary: "Kadane's algorithm", refs: [at(5, 0, 'Best running sum')] }),
     concept('dsa.binary-search', 'Binary Search', 'technique', { glossary: 'binary search', refs: [at(6, 0, 'Halve the search')] }),
     concept('dsa.interval-merging', 'Merging Intervals', 'technique', { definition: 'Sort intervals by start, then sweep once: an interval that starts before the current one ends extends it, otherwise it starts a new one.', refs: [at(7, 0, 'Merge overlapping ranges')] }),

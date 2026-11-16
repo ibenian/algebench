@@ -201,7 +201,9 @@
         "category": "technique",
         "glossary": "sliding window",
         "refs": [
-          {"scene": 4, "label": "Slide a window"}
+          {"scene": 4, "step": 2, "label": "Slide a window"},
+          {"scene": 4, "label": "Prep: the edges of a window"},
+          {"scene": 4, "step": 1, "label": "Prep: one index off"}
         ]
       },
       {
@@ -782,6 +784,84 @@
     ]
   },
   "codeFiles": [
+    {
+      "id": "sliding-window-prep-window-edges",
+      "path": "prep/window_edges.py",
+      "language": "python",
+      "source": "def window_edges(nums, k):\n    n = len(nums)\n    first = nums[:k]  # indices 0 .. k - 1: the end of a slice is left out\n    windows = n - k + 1  # how many windows of size k fit in n items\n    for right in range(k, n):  # the index that enters: k .. n - 1\n        left = right - k + 1  # the window is left .. right, both included\n        leaves = right - k  # one before left: the index that just left\n    return windows",
+      "sections": [
+        {"id": "pw-first", "title": "The first window and how many fit", "from": 1, "to": 4, "hint": "The length, the first k items as a slice, and how many windows of size k an array of n holds."},
+        {"id": "pw-edges", "title": "The window's edges as right moves", "from": 5, "to": 8, "hint": "For each index that enters, from k to the last: where the window starts, and the index that just left."}
+      ],
+      "annotations": [
+        {"name": "window_edges", "text": "`window_edges(nums, k)` solves nothing: it walks the indices a fixed window of `k` uses, so the main code's `range(k, len(nums))` and `nums[right - k]` are familiar."},
+        {"name": "nums", "text": "The input numbers, at indices `0` to `n - 1`."},
+        {"name": "k", "text": "The window size."},
+        {"name": "n", "text": "How many numbers there are. The last index is `n - 1`."},
+        {"name": "first", "text": "The first window: indices `0` to `k - 1`."},
+        {"name": "windows", "text": "How many windows of size `k` fit: one for each start `0` to `n - k`."},
+        {"name": "right", "text": "The index that enters: the window's last index."},
+        {"name": "left", "text": "The window's first index. The window is `left .. right`, both included."},
+        {"name": "leaves", "text": "The index that just left the window: one before `left`."},
+        {"line": 3, "col": 12, "endCol": 20, "text": "A slice `a[i:j]` runs from `i` to `j - 1`: its length is `j - i`. So `nums[:k]` is exactly `k` items and index `k` is not in it."},
+        {"line": 4, "col": 14, "endCol": 23, "text": "The starts run from `0` to `n - k`, both included: `(n - k) - 0 + 1` of them. Forgetting the `+ 1` loses the last window."},
+        {"line": 5, "col": 17, "endCol": 28, "text": "`k`, `k + 1`, …, `n - 1`: `n - k` values. The first window is already taken care of, so the loop starts at the first index outside it."},
+        {"line": 6, "col": 15, "endCol": 28, "text": "An inclusive range `left .. right` holds `right - left + 1` items. Setting that to `k` gives `left = right - k + 1`."},
+        {"line": 7, "col": 17, "endCol": 26, "text": "One less than `left`: the first index outside the window on the left. This is the index the main code subtracts."}
+      ],
+      "locations": [
+        {"line": 2, "scene": "sliding-window", "step": "prep-window-edges", "snapshot": 0, "label": "Prep: the edges of a window of k · n = 8 items, at indices 0 to 7. The last index is n − 1; nums[8] does not exist."},
+        {"line": 3, "scene": "sliding-window", "step": "prep-window-edges", "snapshot": 1, "label": "Prep: the edges of a window of k · nums[:3] is indices 0 to 2: a slice leaves its end out, so it holds exactly k = 3 items. The first window ends at index k − 1 = 2, not at k."},
+        {"line": 4, "scene": "sliding-window", "step": "prep-window-edges", "snapshot": 2, "label": "Prep: the edges of a window of k · A window of 3 can start at index 0, 1, … up to 5: that is n − k + 1 = 6 windows, not n − k. Count the starts, not the gaps between them."},
+        {"line": 5, "scene": "sliding-window", "step": "prep-window-edges", "snapshot": 3, "label": "Prep: the edges of a window of k · range(k, n) starts at k = 3: the first index NOT in the first window. It is the one that enters next."},
+        {"line": 6, "scene": "sliding-window", "step": "prep-window-edges", "snapshot": 4, "label": "Prep: the edges of a window of k · The window ends at right = 3 and holds k = 3 items, so it starts at right − k + 1 = 1. The + 1 is there because both ends are included: 1, 2, 3 is 3 indices."},
+        {"line": 7, "scene": "sliding-window", "step": "prep-window-edges", "snapshot": 5, "label": "Prep: the edges of a window of k · The index that just left is one before left: right − k = 0. So \"right − k\" is OUTSIDE the window and \"right − k + 1\" is its first item. The main code depends on exactly this."},
+        {"line": 5, "scene": "sliding-window", "step": "prep-window-edges", "snapshot": 6, "label": "Prep: the edges of a window of k · right = 4 enters."},
+        {"line": 6, "scene": "sliding-window", "step": "prep-window-edges", "snapshot": 7, "label": "Prep: the edges of a window of k · The window is nums[2..4]: right − left + 1 = 3 items."},
+        {"line": 7, "scene": "sliding-window", "step": "prep-window-edges", "snapshot": 8, "label": "Prep: the edges of a window of k · nums[1] has left; it is one before left = 2."},
+        {"line": 5, "scene": "sliding-window", "step": "prep-window-edges", "snapshot": 9, "label": "Prep: the edges of a window of k · right = 5 enters."},
+        {"line": 6, "scene": "sliding-window", "step": "prep-window-edges", "snapshot": 10, "label": "Prep: the edges of a window of k · The window is nums[3..5]: right − left + 1 = 3 items."},
+        {"line": 7, "scene": "sliding-window", "step": "prep-window-edges", "snapshot": 11, "label": "Prep: the edges of a window of k · nums[2] has left; it is one before left = 3."},
+        {"line": 5, "scene": "sliding-window", "step": "prep-window-edges", "snapshot": 12, "label": "Prep: the edges of a window of k · right = 6 enters."},
+        {"line": 6, "scene": "sliding-window", "step": "prep-window-edges", "snapshot": 13, "label": "Prep: the edges of a window of k · The window is nums[4..6]: right − left + 1 = 3 items."},
+        {"line": 7, "scene": "sliding-window", "step": "prep-window-edges", "snapshot": 14, "label": "Prep: the edges of a window of k · nums[3] has left; it is one before left = 4."},
+        {"line": 5, "scene": "sliding-window", "step": "prep-window-edges", "snapshot": 15, "label": "Prep: the edges of a window of k · right = 7 = n − 1, the last index. range(k, n) stops before n, so the loop never reads past the end."},
+        {"line": 6, "scene": "sliding-window", "step": "prep-window-edges", "snapshot": 16, "label": "Prep: the edges of a window of k · The window is nums[5..7]: right − left + 1 = 3 items."},
+        {"line": 7, "scene": "sliding-window", "step": "prep-window-edges", "snapshot": 17, "label": "Prep: the edges of a window of k · nums[4] has left; it is one before left = 5."},
+        {"line": 8, "scene": "sliding-window", "step": "prep-window-edges", "snapshot": 18, "label": "Prep: the edges of a window of k · 6 windows: the first from nums[:k], then one for each of the 5 values of right. The next step runs this loop with one index wrong."}
+      ]
+    },
+    {
+      "id": "sliding-window-prep-off-by-one",
+      "path": "prep/off_by_one.py",
+      "language": "python",
+      "source": "def off_by_one(nums, k):\n    window = sum(nums[:k])\n    for right in range(k, len(nums)):\n        window += nums[right] - nums[right - k + 1]  # wrong: still inside\n    return window",
+      "sections": [
+        {"id": "po-wrong", "title": "A running sum that drops the wrong item", "from": 1, "to": 5, "hint": "Sum the first k items, then for each index that enters add it and subtract the window's own first item: one index too far right."}
+      ],
+      "annotations": [
+        {"name": "off_by_one", "text": "The main code's loop with one index wrong, to show what an off-by-one does: no crash, wrong values."},
+        {"name": "nums", "text": "The input numbers, at indices `0` to `n - 1`."},
+        {"name": "k", "text": "The window size."},
+        {"name": "window", "text": "The running sum this loop keeps. It should equal the sum of the cells in the window."},
+        {"name": "right", "text": "The index that enters: the window's last index."},
+        {"line": 4, "col": 32, "endCol": 51, "text": "The off-by-one: `right - k + 1` is the window's first index, still inside. The item that left is `nums[right - k]`."}
+      ],
+      "locations": [
+        {"line": 2, "scene": "sliding-window", "step": "prep-off-by-one", "snapshot": 0, "label": "Prep: one index off · The main code's loop, with one index changed. It keeps a running sum of the window. The first window, nums[0..2], sums to 8: correct so far."},
+        {"line": 3, "scene": "sliding-window", "step": "prep-off-by-one", "snapshot": 1, "label": "Prep: one index off · right = 3: nums[3] = 1 enters and nums[0] = 2 should leave."},
+        {"line": 4, "scene": "sliding-window", "step": "prep-off-by-one", "snapshot": 2, "label": "Prep: one index off · It subtracts nums[right − k + 1] = nums[1] = 1, the window's own first item, instead of nums[0] = 2, the one that left. window says 8; the cells add up to 7."},
+        {"line": 3, "scene": "sliding-window", "step": "prep-off-by-one", "snapshot": 3, "label": "Prep: one index off · right = 4: nums[4] = 3 enters and nums[1] = 1 should leave."},
+        {"line": 4, "scene": "sliding-window", "step": "prep-off-by-one", "snapshot": 4, "label": "Prep: one index off · It subtracts nums[right − k + 1] = nums[2] = 5, the window's own first item, instead of nums[1] = 1, the one that left. window says 6; the cells add up to 9."},
+        {"line": 3, "scene": "sliding-window", "step": "prep-off-by-one", "snapshot": 5, "label": "Prep: one index off · right = 5: nums[5] = 2 enters and nums[2] = 5 should leave."},
+        {"line": 4, "scene": "sliding-window", "step": "prep-off-by-one", "snapshot": 6, "label": "Prep: one index off · It subtracts nums[right − k + 1] = nums[3] = 1, the window's own first item, instead of nums[2] = 5, the one that left. window says 7; the cells add up to 6."},
+        {"line": 3, "scene": "sliding-window", "step": "prep-off-by-one", "snapshot": 7, "label": "Prep: one index off · right = 6: nums[6] = 6 enters and nums[3] = 1 should leave."},
+        {"line": 4, "scene": "sliding-window", "step": "prep-off-by-one", "snapshot": 8, "label": "Prep: one index off · It subtracts nums[right − k + 1] = nums[4] = 3, the window's own first item, instead of nums[3] = 1, the one that left. window says 10; the cells add up to 11."},
+        {"line": 3, "scene": "sliding-window", "step": "prep-off-by-one", "snapshot": 9, "label": "Prep: one index off · right = 7: nums[7] = 1 enters and nums[4] = 3 should leave."},
+        {"line": 4, "scene": "sliding-window", "step": "prep-off-by-one", "snapshot": 10, "label": "Prep: one index off · It subtracts nums[right − k + 1] = nums[5] = 2, the window's own first item, instead of nums[4] = 3, the one that left. Here the two values happen to be equal, so window is 9 and looks right: an off-by-one can hide on some inputs."},
+        {"line": 5, "scene": "sliding-window", "step": "prep-off-by-one", "snapshot": 11, "label": "Prep: one index off · It returns 9, and the last window does sum to 9: right by luck, after being wrong on 4 of the 5 slides. A test that only checked this result would pass. Nothing crashed and no index was out of range: an off-by-one inside the array gives wrong values silently. The main code subtracts nums[right − k]."}
+      ]
+    },
     {
       "id": "prefix-sum",
       "path": "patterns/prefix_sum.py",
@@ -5465,10 +5545,45 @@
           {"left": 5, "right": 7, "dropped": 4, "window": 9, "best": 11, "bestLeft": 4, "prevBest": -1, "improved": 0, "wOld": 11, "wIn": 1, "wOut": 3, "wRight": 7, "tip_window": "\\text{window} = 11 + \\text{nums}\\lbrack 7\\rbrack - \\text{nums}\\lbrack 4\\rbrack = 11 + 1 - 3 = 9", "tip_best": "\\text{best} = \\max(9, 11) = 11", "tip_cmp": "", "tip_right": "\\text{right} = 7 \\quad \\text{(next of range(3, 8))}", "ln_window": 5, "ln_best": 6, "ln_cmp": 0, "ln_right": 4, "line": 5, "message": "window = 11 + 1 − 3 = 9. An O(1) update instead of re-summing 3 numbers.", "status": "Running", "running": 1},
           {"left": 5, "right": 7, "dropped": -1, "window": 9, "best": 11, "bestLeft": 4, "prevBest": 11, "improved": 0, "wOld": 11, "wIn": 1, "wOut": 3, "wRight": 7, "tip_window": "\\text{window} = 11 + \\text{nums}\\lbrack 7\\rbrack - \\text{nums}\\lbrack 4\\rbrack = 11 + 1 - 3 = 9", "tip_best": "\\text{best} = \\max(11, 9) = 11", "tip_cmp": "\\text{best} = \\max(11, 9) = 11", "tip_right": "\\text{right} = 7 \\quad \\text{(next of range(3, 8))}", "ln_window": 5, "ln_best": 6, "ln_cmp": 6, "ln_right": 4, "line": 6, "message": "9 does not beat best = 11.", "status": "Running", "running": 1},
           {"left": 4, "right": 6, "dropped": -1, "window": 9, "best": 11, "bestLeft": 4, "prevBest": -1, "improved": 0, "wOld": 11, "wIn": 1, "wOut": 3, "wRight": 7, "tip_window": "\\text{window} = 11 + \\text{nums}\\lbrack 7\\rbrack - \\text{nums}\\lbrack 4\\rbrack = 11 + 1 - 3 = 9", "tip_best": "\\text{best} = \\max(11, 9) = 11", "tip_cmp": "", "tip_right": "\\text{right} = 7 \\quad \\text{(next of range(3, 8))}", "ln_window": 5, "ln_best": 6, "ln_cmp": 0, "ln_right": 4, "line": 7, "message": "The best window is nums[4..6], with sum 11.", "status": "Done", "running": 0}
+        ],
+        "prep_window_edges": [
+          {"left": -1, "right": -1, "leaves": -1, "windowsText": "windows: —", "rightText": "right: —", "leftText": "left: —", "leavesText": "leaves: —", "lengthText": "length: —", "line": 2, "message": "n = 8 items, at indices 0 to 7. The last index is n − 1; nums[8] does not exist.", "status": "Running", "running": 1},
+          {"left": 0, "right": 2, "leaves": -1, "windowsText": "windows: —", "rightText": "right: —", "leftText": "left: —", "leavesText": "leaves: —", "lengthText": "length = right - left + 1 = 3", "line": 3, "message": "nums[:3] is indices 0 to 2: a slice leaves its end out, so it holds exactly k = 3 items. The first window ends at index k − 1 = 2, not at k.", "status": "Running", "running": 1},
+          {"left": 0, "right": 2, "leaves": -1, "windowsText": "windows = n - k + 1 = 6", "rightText": "right: —", "leftText": "left: —", "leavesText": "leaves: —", "lengthText": "length = right - left + 1 = 3", "line": 4, "message": "A window of 3 can start at index 0, 1, … up to 5: that is n − k + 1 = 6 windows, not n − k. Count the starts, not the gaps between them.", "status": "Running", "running": 1},
+          {"left": 0, "right": 3, "leaves": -1, "windowsText": "windows = n - k + 1 = 6", "rightText": "right = 3", "leftText": "left: —", "leavesText": "leaves: —", "lengthText": "length = right - left + 1 = 3", "line": 5, "message": "range(k, n) starts at k = 3: the first index NOT in the first window. It is the one that enters next.", "status": "Running", "running": 1},
+          {"left": 1, "right": 3, "leaves": -1, "windowsText": "windows = n - k + 1 = 6", "rightText": "right = 3", "leftText": "left = right - k + 1 = 1", "leavesText": "leaves: —", "lengthText": "length = right - left + 1 = 3", "line": 6, "message": "The window ends at right = 3 and holds k = 3 items, so it starts at right − k + 1 = 1. The + 1 is there because both ends are included: 1, 2, 3 is 3 indices.", "status": "Running", "running": 1},
+          {"left": 1, "right": 3, "leaves": 0, "windowsText": "windows = n - k + 1 = 6", "rightText": "right = 3", "leftText": "left = right - k + 1 = 1", "leavesText": "leaves = right - k = 0", "lengthText": "length = right - left + 1 = 3", "line": 7, "message": "The index that just left is one before left: right − k = 0. So \"right − k\" is OUTSIDE the window and \"right − k + 1\" is its first item. The main code depends on exactly this.", "status": "Running", "running": 1},
+          {"left": 1, "right": 4, "leaves": 0, "windowsText": "windows = n - k + 1 = 6", "rightText": "right = 4", "leftText": "left = right - k + 1 = 1", "leavesText": "leaves = right - k = 0", "lengthText": "length = right - left + 1 = 3", "line": 5, "message": "right = 4 enters.", "status": "Running", "running": 1},
+          {"left": 2, "right": 4, "leaves": 0, "windowsText": "windows = n - k + 1 = 6", "rightText": "right = 4", "leftText": "left = right - k + 1 = 2", "leavesText": "leaves = right - k = 0", "lengthText": "length = right - left + 1 = 3", "line": 6, "message": "The window is nums[2..4]: right − left + 1 = 3 items.", "status": "Running", "running": 1},
+          {"left": 2, "right": 4, "leaves": 1, "windowsText": "windows = n - k + 1 = 6", "rightText": "right = 4", "leftText": "left = right - k + 1 = 2", "leavesText": "leaves = right - k = 1", "lengthText": "length = right - left + 1 = 3", "line": 7, "message": "nums[1] has left; it is one before left = 2.", "status": "Running", "running": 1},
+          {"left": 2, "right": 5, "leaves": 1, "windowsText": "windows = n - k + 1 = 6", "rightText": "right = 5", "leftText": "left = right - k + 1 = 2", "leavesText": "leaves = right - k = 1", "lengthText": "length = right - left + 1 = 3", "line": 5, "message": "right = 5 enters.", "status": "Running", "running": 1},
+          {"left": 3, "right": 5, "leaves": 1, "windowsText": "windows = n - k + 1 = 6", "rightText": "right = 5", "leftText": "left = right - k + 1 = 3", "leavesText": "leaves = right - k = 1", "lengthText": "length = right - left + 1 = 3", "line": 6, "message": "The window is nums[3..5]: right − left + 1 = 3 items.", "status": "Running", "running": 1},
+          {"left": 3, "right": 5, "leaves": 2, "windowsText": "windows = n - k + 1 = 6", "rightText": "right = 5", "leftText": "left = right - k + 1 = 3", "leavesText": "leaves = right - k = 2", "lengthText": "length = right - left + 1 = 3", "line": 7, "message": "nums[2] has left; it is one before left = 3.", "status": "Running", "running": 1},
+          {"left": 3, "right": 6, "leaves": 2, "windowsText": "windows = n - k + 1 = 6", "rightText": "right = 6", "leftText": "left = right - k + 1 = 3", "leavesText": "leaves = right - k = 2", "lengthText": "length = right - left + 1 = 3", "line": 5, "message": "right = 6 enters.", "status": "Running", "running": 1},
+          {"left": 4, "right": 6, "leaves": 2, "windowsText": "windows = n - k + 1 = 6", "rightText": "right = 6", "leftText": "left = right - k + 1 = 4", "leavesText": "leaves = right - k = 2", "lengthText": "length = right - left + 1 = 3", "line": 6, "message": "The window is nums[4..6]: right − left + 1 = 3 items.", "status": "Running", "running": 1},
+          {"left": 4, "right": 6, "leaves": 3, "windowsText": "windows = n - k + 1 = 6", "rightText": "right = 6", "leftText": "left = right - k + 1 = 4", "leavesText": "leaves = right - k = 3", "lengthText": "length = right - left + 1 = 3", "line": 7, "message": "nums[3] has left; it is one before left = 4.", "status": "Running", "running": 1},
+          {"left": 4, "right": 7, "leaves": 3, "windowsText": "windows = n - k + 1 = 6", "rightText": "right = 7", "leftText": "left = right - k + 1 = 4", "leavesText": "leaves = right - k = 3", "lengthText": "length = right - left + 1 = 3", "line": 5, "message": "right = 7 = n − 1, the last index. range(k, n) stops before n, so the loop never reads past the end.", "status": "Running", "running": 1},
+          {"left": 5, "right": 7, "leaves": 3, "windowsText": "windows = n - k + 1 = 6", "rightText": "right = 7", "leftText": "left = right - k + 1 = 5", "leavesText": "leaves = right - k = 3", "lengthText": "length = right - left + 1 = 3", "line": 6, "message": "The window is nums[5..7]: right − left + 1 = 3 items.", "status": "Running", "running": 1},
+          {"left": 5, "right": 7, "leaves": 4, "windowsText": "windows = n - k + 1 = 6", "rightText": "right = 7", "leftText": "left = right - k + 1 = 5", "leavesText": "leaves = right - k = 4", "lengthText": "length = right - left + 1 = 3", "line": 7, "message": "nums[4] has left; it is one before left = 5.", "status": "Running", "running": 1},
+          {"left": 5, "right": 7, "leaves": 4, "windowsText": "windows = n - k + 1 = 6", "rightText": "right = 7", "leftText": "left = right - k + 1 = 5", "leavesText": "leaves = right - k = 4", "lengthText": "length = right - left + 1 = 3", "line": 8, "message": "6 windows: the first from nums[:k], then one for each of the 5 values of right. The next step runs this loop with one index wrong.", "status": "Done", "running": 0}
+        ],
+        "prep_off_by_one": [
+          {"left": 0, "right": 2, "leaves": -1, "wrong": -1, "window": 8, "truth": 8, "rightText": "right: —", "leftText": "left = 0", "windowText": "window = 8", "truthText": "cells in the window: 8", "verdict": "they agree", "bad": 0, "line": 2, "message": "The main code's loop, with one index changed. It keeps a running sum of the window. The first window, nums[0..2], sums to 8: correct so far.", "status": "Running", "running": 1},
+          {"left": 1, "right": 3, "leaves": 0, "wrong": -1, "window": 8, "truth": 7, "rightText": "right = 3", "leftText": "left = 1", "windowText": "window = 8", "truthText": "cells in the window: 7", "verdict": "window not updated yet", "bad": 0, "line": 3, "message": "right = 3: nums[3] = 1 enters and nums[0] = 2 should leave.", "status": "Running", "running": 1},
+          {"left": 1, "right": 3, "leaves": 0, "wrong": 1, "window": 8, "truth": 7, "rightText": "right = 3", "leftText": "left = 1", "windowText": "window = 8 + 1 - 1 = 8", "truthText": "cells in the window: 7", "verdict": "off by 1", "bad": 1, "line": 4, "message": "It subtracts nums[right − k + 1] = nums[1] = 1, the window's own first item, instead of nums[0] = 2, the one that left. window says 8; the cells add up to 7.", "status": "Running", "running": 1},
+          {"left": 2, "right": 4, "leaves": 1, "wrong": -1, "window": 8, "truth": 9, "rightText": "right = 4", "leftText": "left = 2", "windowText": "window = 8 + 1 - 1 = 8", "truthText": "cells in the window: 9", "verdict": "window not updated yet", "bad": 0, "line": 3, "message": "right = 4: nums[4] = 3 enters and nums[1] = 1 should leave.", "status": "Running", "running": 1},
+          {"left": 2, "right": 4, "leaves": 1, "wrong": 2, "window": 6, "truth": 9, "rightText": "right = 4", "leftText": "left = 2", "windowText": "window = 8 + 3 - 5 = 6", "truthText": "cells in the window: 9", "verdict": "off by 3", "bad": 1, "line": 4, "message": "It subtracts nums[right − k + 1] = nums[2] = 5, the window's own first item, instead of nums[1] = 1, the one that left. window says 6; the cells add up to 9.", "status": "Running", "running": 1},
+          {"left": 3, "right": 5, "leaves": 2, "wrong": -1, "window": 6, "truth": 6, "rightText": "right = 5", "leftText": "left = 3", "windowText": "window = 8 + 3 - 5 = 6", "truthText": "cells in the window: 6", "verdict": "window not updated yet", "bad": 0, "line": 3, "message": "right = 5: nums[5] = 2 enters and nums[2] = 5 should leave.", "status": "Running", "running": 1},
+          {"left": 3, "right": 5, "leaves": 2, "wrong": 3, "window": 7, "truth": 6, "rightText": "right = 5", "leftText": "left = 3", "windowText": "window = 6 + 2 - 1 = 7", "truthText": "cells in the window: 6", "verdict": "off by 1", "bad": 1, "line": 4, "message": "It subtracts nums[right − k + 1] = nums[3] = 1, the window's own first item, instead of nums[2] = 5, the one that left. window says 7; the cells add up to 6.", "status": "Running", "running": 1},
+          {"left": 4, "right": 6, "leaves": 3, "wrong": -1, "window": 7, "truth": 11, "rightText": "right = 6", "leftText": "left = 4", "windowText": "window = 6 + 2 - 1 = 7", "truthText": "cells in the window: 11", "verdict": "window not updated yet", "bad": 0, "line": 3, "message": "right = 6: nums[6] = 6 enters and nums[3] = 1 should leave.", "status": "Running", "running": 1},
+          {"left": 4, "right": 6, "leaves": 3, "wrong": 4, "window": 10, "truth": 11, "rightText": "right = 6", "leftText": "left = 4", "windowText": "window = 7 + 6 - 3 = 10", "truthText": "cells in the window: 11", "verdict": "off by 1", "bad": 1, "line": 4, "message": "It subtracts nums[right − k + 1] = nums[4] = 3, the window's own first item, instead of nums[3] = 1, the one that left. window says 10; the cells add up to 11.", "status": "Running", "running": 1},
+          {"left": 5, "right": 7, "leaves": 4, "wrong": -1, "window": 10, "truth": 9, "rightText": "right = 7", "leftText": "left = 5", "windowText": "window = 7 + 6 - 3 = 10", "truthText": "cells in the window: 9", "verdict": "window not updated yet", "bad": 0, "line": 3, "message": "right = 7: nums[7] = 1 enters and nums[4] = 3 should leave.", "status": "Running", "running": 1},
+          {"left": 5, "right": 7, "leaves": 4, "wrong": 5, "window": 9, "truth": 9, "rightText": "right = 7", "leftText": "left = 5", "windowText": "window = 10 + 1 - 2 = 9", "truthText": "cells in the window: 9", "verdict": "they agree (by luck)", "bad": 0, "line": 4, "message": "It subtracts nums[right − k + 1] = nums[5] = 2, the window's own first item, instead of nums[4] = 3, the one that left. Here the two values happen to be equal, so window is 9 and looks right: an off-by-one can hide on some inputs.", "status": "Running", "running": 1},
+          {"left": 5, "right": 7, "leaves": 4, "wrong": -1, "window": 9, "truth": 9, "rightText": "right = 7", "leftText": "left = 5", "windowText": "window = 10 + 1 - 2 = 9", "truthText": "cells in the window: 9", "verdict": "they agree (by luck)", "bad": 0, "line": 5, "message": "It returns 9, and the last window does sum to 9: right by luck, after being wrong on 4 of the 5 slides. A test that only checked this result would pass. Nothing crashed and no index was out of range: an off-by-one inside the array gives wrong values silently. The main code subtracts nums[right − k].", "status": "Done", "running": 0}
         ]
       },
-      "markdown": "# Slide a window (sliding window)\n\n**Problem:** Find the largest sum of any k consecutive numbers in an array.\n\n**Example:** nums = [2, 1, 5, 1, 3, 2, 6, 1], k = 3 → 11, from nums[4..6].\n\n**Signal:** the best (largest, smallest, longest) **contiguous** subarray or substring.\n\nNeighbouring windows share all but two elements. Instead of re-summing each window of size k = 3, slide it one step: add the element that enters on the right, subtract the one that leaves on the left. That turns O(n·k) into O(n).\n\nThis scene uses a fixed-size window. Variable-size windows (longest substring without repeats, minimum window substring) grow `right` every step and shrink `left` while a constraint is broken. The invariant is the same: the window state is updated incrementally, never recomputed.\n\nUse the execution player to step through, or open **Code** to see the active Python line. The code is display-only; every view reads the same recorded execution snapshot.\n\n**Practice:** Maximum Average Subarray I, Longest Substring Without Repeating Characters, Minimum Window Substring.",
-      "prompt": "Explain the incremental update and why it is O(1). Contrast fixed and variable windows. Ask the learner to predict the next window sum before the player shows it.",
+      "markdown": "# Slide a window (sliding window)\n\n**Problem:** Find the largest sum of any k consecutive numbers in an array.\n\n**Example:** nums = [2, 1, 5, 1, 3, 2, 6, 1], k = 3 → 11, from nums[4..6].\n\n**Signal:** the best (largest, smallest, longest) **contiguous** subarray or substring.\n\n**Prep (the first two steps):** before the algorithm, two short runs with nothing to solve.\n\n1. **The edges of a window of k** walks the indices a window uses on this same array: `nums[:k]` is indices 0 to k − 1; there are n − k + 1 windows; `range(k, n)` yields the index that **enters**; the window is `right − k + 1 .. right`; and `right − k` is the index that just **left**.\n2. **One index off** runs the main code's loop with `right − k + 1` in place of `right − k` and shows what an off-by-one does: no error, wrong sums.\n\nNeighbouring windows share all but two elements. Instead of re-summing each window of size k = 3, slide it one step: add the element that enters on the right, subtract the one that leaves on the left. That turns O(n·k) into O(n).\n\nThis scene uses a fixed-size window. Variable-size windows (longest substring without repeats, minimum window substring) grow `right` every step and shrink `left` while a constraint is broken. The invariant is the same: the window state is updated incrementally, never recomputed.\n\nUse the execution player to step through, or open **Code** to see the active Python line. The code is display-only; every view reads the same recorded execution snapshot.\n\n**Practice:** Maximum Average Subarray I, Longest Substring Without Repeating Characters, Minimum Window Substring.",
+      "prompt": "Explain the incremental update and why it is O(1). Contrast fixed and variable windows. Ask the learner to predict the next window sum before the player shows it. On the two prep steps (the first two), stay on indices and ranges. On the first: which indices nums[:k] covers, why there are n - k + 1 windows, why the window is right - k + 1 .. right and right - k is the index that left; ask the learner to predict left and the leaving index before each frame. On the second (one index off): ask which index the loop should subtract and which it does, and to predict the wrong sum before each update.",
       "elements": [
         {
           "id": "grid",
@@ -5484,6 +5599,172 @@
       ],
       "steps": [
         {
+          "id": "prep-window-edges",
+          "title": "Prep: the edges of a window of k",
+          "description": "Which indices a window of k covers, which one enters and which one leaves.",
+          "descriptionExpr": "dataTable('prep_window_edges', frame, 'message')",
+          "sliders": [
+            {"id": "frame", "label": "Execution state", "min": 0, "max": 18, "step": 1, "default": 0}
+          ],
+          "codeRef": {"file": "sliding-window-prep-window-edges", "lineExpr": "dataTable('prep_window_edges', frame, 'line')"},
+          "add": [
+            {
+              "id": "nums",
+              "type": "array",
+              "itemType": "number",
+              "origin": [-4.5, 1.2, 0],
+              "cellSize": 1.35,
+              "fontSize": 16,
+              "indexFontSize": 10,
+              "label": "nums",
+              "labelSide": "left",
+              "axisLabels": "plane",
+              "lengthExpr": "arrayCount(dataTable('input', 0, 'nums'))",
+              "valueExpr": "arrayAt(dataTable('input', 0, 'nums'), idx)",
+              "highlightExpr": "dataTable('prep_window_edges', frame, 'right') - dataTable('prep_window_edges', frame, 'left') + 1 == dataTable('input', 0, 'k') and idx >= dataTable('prep_window_edges', frame, 'left') and idx <= dataTable('prep_window_edges', frame, 'right')",
+              "markers": [
+                {"type": "step_marker", "indexName": "left", "indexExpr": "dataTable('prep_window_edges', frame, 'left')", "visibleExpr": "dataTable('prep_window_edges', frame, 'left') >= 0", "color": "#f1c65b"},
+                {"type": "step_marker", "indexName": "right", "indexExpr": "dataTable('prep_window_edges', frame, 'right')", "visibleExpr": "dataTable('prep_window_edges', frame, 'right') >= 0", "color": "#f1c65b"},
+                {"type": "step_marker", "indexName": "right − k", "indexExpr": "dataTable('prep_window_edges', frame, 'leaves')", "visibleExpr": "dataTable('prep_window_edges', frame, 'leaves') >= 0", "color": "#e67db0"}
+              ]
+            },
+            {
+              "id": "n",
+              "type": "expression_label",
+              "position": [-4, -2.6, 0],
+              "textExpr": "concat('n = ', arrayCount(dataTable('input', 0, 'nums')))"
+            },
+            {
+              "id": "k",
+              "type": "expression_label",
+              "position": [-4, -2.6, 0],
+              "textExpr": "concat('k = ', dataTable('input', 0, 'k'))"
+            },
+            {
+              "id": "windows",
+              "type": "expression_label",
+              "position": [-4, -2.6, 0],
+              "textExpr": "dataTable('prep_window_edges', frame, 'windowsText')"
+            },
+            {
+              "id": "right",
+              "type": "expression_label",
+              "position": [-4, -2.6, 0],
+              "textExpr": "dataTable('prep_window_edges', frame, 'rightText')",
+              "connectTo": {"object": "nums", "indexExpr": "dataTable('prep_window_edges', frame, 'right')"}
+            },
+            {
+              "id": "left",
+              "type": "expression_label",
+              "position": [-4, -2.6, 0],
+              "textExpr": "dataTable('prep_window_edges', frame, 'leftText')",
+              "connectTo": {"object": "nums", "indexExpr": "dataTable('prep_window_edges', frame, 'left')"}
+            },
+            {
+              "id": "leaves",
+              "type": "expression_label",
+              "position": [-4, -2.6, 0],
+              "textExpr": "dataTable('prep_window_edges', frame, 'leavesText')",
+              "connectTo": {"object": "nums", "indexExpr": "dataTable('prep_window_edges', frame, 'leaves')"}
+            },
+            {
+              "id": "length",
+              "type": "expression_label",
+              "position": [-4, -2.6, 0],
+              "textExpr": "dataTable('prep_window_edges', frame, 'lengthText')"
+            }
+          ]
+        },
+        {
+          "id": "prep-off-by-one",
+          "title": "Prep: one index off",
+          "description": "The main code's loop with right − k + 1 in place of right − k: what an off-by-one does.",
+          "descriptionExpr": "dataTable('prep_off_by_one', frame, 'message')",
+          "sliders": [
+            {"id": "frame", "label": "Execution state", "min": 0, "max": 11, "step": 1, "default": 0}
+          ],
+          "codeRef": {"file": "sliding-window-prep-off-by-one", "lineExpr": "dataTable('prep_off_by_one', frame, 'line')"},
+          "add": [
+            {
+              "id": "nums",
+              "type": "array",
+              "itemType": "number",
+              "origin": [-4.5, 1.2, 0],
+              "cellSize": 1.35,
+              "fontSize": 16,
+              "indexFontSize": 10,
+              "label": "nums",
+              "labelSide": "left",
+              "axisLabels": "plane",
+              "lengthExpr": "arrayCount(dataTable('input', 0, 'nums'))",
+              "valueExpr": "arrayAt(dataTable('input', 0, 'nums'), idx)",
+              "highlightExpr": "dataTable('prep_off_by_one', frame, 'right') - dataTable('prep_off_by_one', frame, 'left') + 1 == dataTable('input', 0, 'k') and idx >= dataTable('prep_off_by_one', frame, 'left') and idx <= dataTable('prep_off_by_one', frame, 'right')",
+              "colorExpr": "idx == dataTable('prep_off_by_one', frame, 'wrong') ? '#e06c75' : ''",
+              "markers": [
+                {"type": "step_marker", "indexName": "left", "indexExpr": "dataTable('prep_off_by_one', frame, 'left')", "color": "#f1c65b"},
+                {"type": "step_marker", "indexName": "right", "indexExpr": "dataTable('prep_off_by_one', frame, 'right')", "color": "#f1c65b"},
+                {"type": "step_marker", "indexName": "right − k", "indexExpr": "dataTable('prep_off_by_one', frame, 'leaves')", "visibleExpr": "dataTable('prep_off_by_one', frame, 'leaves') >= 0", "color": "#e67db0"},
+                {"type": "step_marker", "indexName": "right − k + 1", "indexExpr": "dataTable('prep_off_by_one', frame, 'wrong')", "visibleExpr": "dataTable('prep_off_by_one', frame, 'wrong') >= 0", "color": "#e06c75"}
+              ]
+            },
+            {
+              "id": "n",
+              "type": "expression_label",
+              "position": [-4, -2.6, 0],
+              "textExpr": "concat('n = ', arrayCount(dataTable('input', 0, 'nums')))"
+            },
+            {
+              "id": "k",
+              "type": "expression_label",
+              "position": [-4, -2.6, 0],
+              "textExpr": "concat('k = ', dataTable('input', 0, 'k'))"
+            },
+            {
+              "id": "right",
+              "type": "expression_label",
+              "position": [-4, -2.6, 0],
+              "textExpr": "dataTable('prep_off_by_one', frame, 'rightText')",
+              "connectTo": {"object": "nums", "indexExpr": "dataTable('prep_off_by_one', frame, 'right')"}
+            },
+            {
+              "id": "left",
+              "type": "expression_label",
+              "position": [-4, -2.6, 0],
+              "textExpr": "dataTable('prep_off_by_one', frame, 'leftText')",
+              "connectTo": {"object": "nums", "indexExpr": "dataTable('prep_off_by_one', frame, 'left')"}
+            },
+            {
+              "id": "window",
+              "type": "expression_label",
+              "position": [4, -2.6, 0],
+              "textExpr": "dataTable('prep_off_by_one', frame, 'windowText')",
+              "highlightExpr": "dataTable('prep_off_by_one', frame, 'bad') == 1"
+            },
+            {
+              "id": "truth",
+              "type": "expression_label",
+              "position": [4, -2.6, 0],
+              "textExpr": "dataTable('prep_off_by_one', frame, 'truthText')"
+            },
+            {
+              "id": "verdict",
+              "type": "expression_label",
+              "position": [4, -2.6, 0],
+              "textExpr": "dataTable('prep_off_by_one', frame, 'verdict')",
+              "highlightExpr": "dataTable('prep_off_by_one', frame, 'bad') == 1"
+            }
+          ],
+          "remove": [
+            {"id": "*"},
+            {"type": "slider"}
+          ]
+        },
+        {
+          "remove": [
+            {"id": "*"},
+            {"type": "slider"}
+          ],
+          "codeRef": {"file": "sliding-window", "lineExpr": "dataTable('trace', frame, 'line')"},
           "id": "run",
           "title": "Run the algorithm",
           "description": "Follow the highlighted code line with the execution player.",
@@ -5581,7 +5862,7 @@
         }
       ],
       "stepPlayback": {"slider": "frame", "intervalMs": 1200},
-      "codeRef": {"file": "sliding-window", "lineExpr": "dataTable('trace', frame, 'line')"}
+      "codeRef": {"file": "sliding-window-prep-window-edges", "lineExpr": "dataTable('prep_window_edges', frame, 'line')"}
     },
     {
       "id": "kadane",

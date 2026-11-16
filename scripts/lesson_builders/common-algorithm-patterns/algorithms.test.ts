@@ -380,6 +380,9 @@ test('every trace frame has the same keys and ends Done',()=>{
  }
 });
 
+// The run step's code reference: its own when a prep step opens the scene, else the scene's.
+const runRef=(scene:{codeRef:any;steps:{id:string;codeRef?:any}[]})=>scene.steps.find(s=>s.id==='run')?.codeRef??scene.codeRef;
+
 test('draft lesson is in sync with the traces and every bound expression evaluates',()=>{
  const lesson=JSON.parse(readFileSync(new URL('../../../scenes/draft/common-algorithm-patterns.json',import.meta.url),'utf8'));
  const expected:Record<string,[string,Frame[]]>={
@@ -416,14 +419,14 @@ test('draft lesson is in sync with the traces and every bound expression evaluat
  assert.deepEqual(animated.map((s:{id:string})=>s.id).sort(),Object.keys(expected).sort());
  for(const scene of animated){
   const [source,trace]=expected[scene.id]!,file=lesson.codeFiles.find((f:{id:string})=>f.id===scene.id);
-  assert.equal(scene.codeRef.file,scene.id);assert.equal(file.source,source);assert.deepEqual(scene.data.trace,trace);
+  assert.equal(runRef(scene).file,scene.id);assert.equal(file.source,source);assert.deepEqual(scene.data.trace,trace);
   assert.equal(file.locations.filter((l:{step:string})=>l.step==='run').length,trace.length);
   const lines=source.split('\n').length;
   for(let frame=0;frame<trace.length;frame++){
    const scope:Record<string,unknown>={frame,dataTable:(table:string,row:number,column:string)=>scene.data[table][row][column]};
-   const line=math.evaluate(scene.codeRef.lineExpr,scope);
+   const line=math.evaluate(runRef(scene).lineExpr,scope);
    assert.equal(line,trace[frame]!.line);assert.ok(line>=1&&line<=lines);
-   for(const el of scene.steps[0].add){
+   for(const el of scene.steps.find((s:{id:string})=>s.id==='run').add){
     // Arrays, stacks and dicts evaluate per cell, with idx (and value) bound.
     const cells=['array','stack','dict'].includes(el.type);
     for(const key of ['textExpr','visibleExpr','highlightExpr','tooltipExpr'])if(el[key]&&!cells)assert.doesNotThrow(()=>math.evaluate(el[key],scope),`${scene.id}/${el.id}.${key}`);
@@ -470,7 +473,7 @@ test('every label tooltip reads a recorded tip column of well-formed LaTeX',()=>
  const lesson=JSON.parse(readFileSync(new URL('../../../scenes/draft/common-algorithm-patterns.json',import.meta.url),'utf8'));
  let tips=0;
  for(const scene of lesson.scenes.filter((s:{data?:{trace?:unknown}})=>s.data?.trace)){
-  for(const el of scene.steps[0].add.filter((e:{tooltipExpr?:string})=>e.tooltipExpr)){
+  for(const el of scene.steps.find((s:{id:string})=>s.id==='run').add.filter((e:{tooltipExpr?:string})=>e.tooltipExpr)){
    const column=/dataTable\('trace', frame, '(tip_\w+)'\)/.exec(el.tooltipExpr)?.[1];
    assert.ok(column,`${scene.id}/${el.id} reads a tip column`);
    for(const frame of scene.data.trace){
@@ -491,8 +494,8 @@ test('label code links resolve to a real line, the one that last assigned the va
  const lesson=JSON.parse(readFileSync(new URL('../../../scenes/draft/common-algorithm-patterns.json',import.meta.url),'utf8'));
  let links=0;
  for(const scene of lesson.scenes.filter((s:{data?:{trace?:unknown}})=>s.data?.trace)){
-  const file=lesson.codeFiles.find((f:{id:string})=>f.id===scene.codeRef.file),lines=file.source.split('\n').length;
-  for(const el of scene.steps[0].add.filter((e:{codeRef?:unknown})=>e.codeRef)){
+  const file=lesson.codeFiles.find((f:{id:string})=>f.id===runRef(scene).file),lines=file.source.split('\n').length;
+  for(const el of scene.steps.find((s:{id:string})=>s.id==='run').add.filter((e:{codeRef?:unknown})=>e.codeRef)){
    assert.equal(el.codeRef.file,file.id,`${scene.id}/${el.id} links into the scene's file`);
    for(const frame of scene.data.trace){
     // An ln_<var> column names the line that last assigned the value; any other lineExpr is evaluated.
@@ -558,4 +561,33 @@ test('union-find: one count_components, with each find under the loop that made 
  const finds=nodes.filter(n=>n.kind==='call'&&n.parent!==null);
  assert.equal(finds.length,IN.unionFind.edges.length*2);
  assert.deepEqual(finds.slice(0,2).map(n=>n.label),['find(a)','find(b)']);
+});
+
+// ── Prep steps ──
+test('the sliding-window prep steps: every window edge, then the off-by-one going wrong',async()=>{
+ const {prepWindowTrace,PREP_WINDOW_SOURCE,prepOffByOneTrace,PREP_OFF_BY_ONE_SOURCE}=await import('./prep.js');
+ const {nums,k}=IN.slidingWindow,edges=prepWindowTrace(nums,k),wrong=prepOffByOneTrace(nums,k);
+ for(const [source,trace] of [[PREP_WINDOW_SOURCE,edges],[PREP_OFF_BY_ONE_SOURCE,wrong]] as const){
+  const lines=source.split('\n');
+  for(const f of trace)assert.ok(f.line>=1&&f.line<=lines.length&&lines[f.line-1]!.trim(),'every frame is on a line of code');
+  // The markers never drop out: once a variable has a value it keeps pointing at an index.
+  for(const name of ['left','right','leaves']){const first=trace.findIndex(f=>(f[name] as number)>=0);assert.ok(first>=0&&trace.slice(first).every(f=>(f[name] as number)>=0),`${name} stays set`);}
+ }
+ // Once an iteration has set all three, left..right is k items and the index that left is one before left.
+ const lines=PREP_WINDOW_SOURCE.split('\n'),set=edges.filter(f=>lines[f.line-1]!.includes('leaves = right - k'));
+ assert.equal(set.length,nums.length-k);
+ for(const f of set){assert.equal((f.right as number)-(f.left as number)+1,k);assert.equal(f.leaves,(f.left as number)-1);}
+ // The mistake: truth is what the lit cells add up to, and the mistaken sum is wrong on most slides.
+ const sum=(a:number,b:number)=>nums.slice(a,b+1).reduce((s,x)=>s+x,0);
+ for(const f of wrong)assert.equal(f.truth,sum(f.left as number,f.right as number));
+ assert.ok(wrong.filter(f=>f.bad===1).length>=3,'the off-by-one is wrong on most slides');
+ const lesson=JSON.parse(readFileSync(new URL('../../../scenes/draft/common-algorithm-patterns.json',import.meta.url),'utf8'));
+ const scene=lesson.scenes.find((s:{id:string})=>s.id==='sliding-window');
+ assert.deepEqual(scene.steps.map((s:{id:string})=>s.id),['prep-window-edges','prep-off-by-one','run']);
+ for(const step of scene.steps.slice(0,2))assert.ok(step.title.startsWith('Prep: '));
+ assert.deepEqual(scene.data.prep_window_edges,edges);assert.deepEqual(scene.data.prep_off_by_one,wrong);
+ // Each prep step has its own file under prep/, and neither holds the other's function.
+ const files=scene.steps.slice(0,2).map((step:{codeRef:{file:string}})=>lesson.codeFiles.find((f:{id:string})=>f.id===step.codeRef.file));
+ assert.deepEqual(files.map((f:{path:string})=>f.path),['prep/window_edges.py','prep/off_by_one.py']);
+ assert.ok(!files[0].source.includes('off_by_one')&&!files[1].source.includes('window_edges'));
 });
