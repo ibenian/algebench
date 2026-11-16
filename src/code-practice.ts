@@ -3,7 +3,7 @@
  * that runs no code, the file open in the Code panel) and sees,
  * as they type, how each line, each section and the whole block matches it (code-practice-core.ts). Lines they
  * could see in the Code panel score less; "Hide code" hides it there. The coach (✦) reviews the typed code by
- * meaning (the code_practice expert): on Check, and while it is on, on each new line and after a pause.
+ * meaning (the code_practice expert): while it is on, on each new line and after a pause (and at once on Cmd/Ctrl+Enter).
  */
 import { state } from '/state.js';
 import { codeView, HIDE_CODE_ICON } from '/code-panel.js';
@@ -149,12 +149,11 @@ export function setupCodePractice(): void {
     hide.insertAdjacentHTML('afterbegin', HIDE_CODE_ICON);
     const coach = tool('✦ Coach', 'The coach reviews your code on each new line and after a 5 s pause');
     const hint = tool('Hint', 'Hints: the coach also says how to begin and what to write next. Off, it only comments on what you typed');
-    const check = tool('Check', 'Ask the coach to review what you typed now');
     const reset = tool('Reset', 'Start this block again');
     // Speaker, as on the state player: the coach's commentary is read aloud while it is on.
     const speak = tool('', '');speak.classList.add('cp-speak');
     speak.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>';
-    tools.append(hide, coach, hint, check, speak, reset);
+    tools.append(hide, coach, hint, speak, reset);
     head.insertAdjacentHTML('beforeend', ICON_TYPE);
     head.append(title, target, total, toggle);
     const bodyEl = el('div', 'cp-body');
@@ -209,7 +208,7 @@ export function setupCodePractice(): void {
     const report = el('div', 'cp-report');report.setAttribute('aria-live', 'polite');
     const MAX_MESSAGES = 30;
     const WELCOME = 'OK, let\'s start coding. I\'ll guide you along the way. You can talk to me in comments: explain your thinking or ask me anything about the code.';
-    const EMPTY_REPORT = 'The coach reviews each new line, after a pause, or on Check.';
+    const EMPTY_REPORT = 'The coach reviews each new line and after a pause.';
     const clearReport = () => { reportSummary.textContent = '';reportGrip.classList.remove('fresh', 'perfect');report.replaceChildren(Object.assign(el('div', 'cp-report-empty'), {textContent: EMPTY_REPORT})); };
     clearReport();
     // Read at the bottom, the thread stays at the bottom: whatever grows it (words as they're said, the reply's
@@ -336,13 +335,14 @@ export function setupCodePractice(): void {
     let attempt: Attempt = {text: '', peeked: [], reviews: {}, celebrated: []};
     let score: PracticeScore | null = null, tokens: CodeToken[] = [], tokenText = '';
     let notes = new Map<number, string>(), cheerTimer = 0, reviewSeq = 0, lastReviewed = '', idle = 0, highlightTimer = 0;
-    coach.setAttribute('aria-pressed', String(!!prefs.coach));
-    hint.setAttribute('aria-pressed', String(!!prefs.hints));
+    // Coach, Hint and the speaker are on until the learner turns them off.
+    coach.setAttribute('aria-pressed', String(prefs.coach !== false));
+    hint.setAttribute('aria-pressed', String(prefs.hints !== false));
     // The coach's controls and its review show only while the coach is on.
-    for (const b of [hint, check, speak]) b.classList.add('cp-coach-only');
+    for (const b of [hint, speak]) b.classList.add('cp-coach-only');
     const paintCoach = () => root.classList.toggle('coach-off', coach.getAttribute('aria-pressed') !== 'true');
     paintCoach();
-    paintSpeak(!!prefs.speak);
+    paintSpeak(prefs.speak !== false);
 
     function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string): HTMLElementTagNameMap[K] {
         const node = document.createElement(tag);node.className = cls;return node;
@@ -1763,15 +1763,20 @@ export function setupCodePractice(): void {
         const debugStart = scope === 'debug' && !debugging;
         debugging = scope === 'debug';
         clearTimeout(pairIdle);
-        // Below direct no line is started, so beginning asks nothing of the model: the learner is told and types.
+        // Below direct no line is started: the learner is told how it will go.
         if (pairStart && hintLevel() !== 'direct') {
             series = null;quiz?.card.querySelector('.cp-quiz-controls')?.remove();quiz = null;
             const text = HINT_LEVELS.find(h => h.level === hintLevel())!.start;
-            offerHelp(message('assistant', Object.assign(el('div', 'cp-assist cp-assist-close'), {textContent: text})));
-            if (speakOn()) window.algebenchSpeakText?.(text, undefined, 'coach');
-            input.focus();input.setSelectionRange(userCaret, userCaret);
-            pairWait();
-            return;
+            // With code typed already the learner is told and types. On an empty editor the model takes the first
+            // turn after it, to say what the function is for, as far as the level allows.
+            if (input.value.trim()) {
+                offerHelp(message('assistant', Object.assign(el('div', 'cp-assist cp-assist-close'), {textContent: text})));
+                if (speakOn()) window.algebenchSpeakText?.(text, undefined, 'coach');
+                input.focus();input.setSelectionRange(userCaret, userCaret);
+                pairWait();
+                return;
+            }
+            message('assistant', Object.assign(el('div', 'cp-assist cp-assist-close'), {textContent: text}));
         }
         if (scope === 'hint') {
             const j = caretLine();
@@ -2207,7 +2212,6 @@ export function setupCodePractice(): void {
         }
         else if (speakOn() && window.algebenchTTSActive?.()) window.algebenchStopTTS?.();
     });
-    check.addEventListener('click', () => void review(true));
     hint.addEventListener('click', () => {
         hint.setAttribute('aria-pressed', String(!hintsOn()));savePrefs();
         // On: a hint for where the learner is now, a start if nothing is typed yet.
@@ -2304,7 +2308,7 @@ export function setupCodePractice(): void {
         new MutationObserver(mirror).observe(presenterSwitch, {attributes: true, attributeFilter: ['aria-pressed', 'title']});
         mirror();
     }
-    // In capture, ahead of the editor's own Cmd/Ctrl+Enter (Check) and Enter.
+    // In capture, ahead of the editor's own Cmd/Ctrl+Enter (review now) and Enter.
     document.addEventListener('keydown', e => {
         if (e.key !== 'Enter' || !e.shiftKey || !(e.metaKey || e.ctrlKey) || (root.hidden && !focused)) return;
         e.preventDefault();e.stopPropagation();setFocus(!focused);

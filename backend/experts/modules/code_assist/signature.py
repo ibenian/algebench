@@ -97,6 +97,13 @@ class CodeAssistSig(dspy.Signature):
       has to give and asks what theirs gives instead, not what to change it to. The same holds for what you say
       when starting a line (its purpose and why it comes now, not how it is written) and for any note you draw
       beside the code: a note may name what a line is for, never what goes on it.
+      Starting a function (nothing typed yet, or the next line is a `def`): before anything about the line, say
+      what the function is supposed to do, so the learner knows what they are writing. One sentence, as specific
+      as `hint_level` allows: "direct" says it plainly, what it is given and what it must return ("We need a
+      function that takes the numbers and a window size k and returns the largest sum of k neighbours"); "point"
+      gives the goal in a sentence and asks what it has to take and return; "question" gives the goal and asks one
+      question about how to begin; "vague" gives the goal in broad words and nothing about its inputs or result.
+      Never just "we need a function" or "start with the function definition".
       When the code is complete, no steps: say so in `closing`.
       `hint_level` says how much a pair turn may help. The rules above are "direct". The other levels never start a
       line and never name the fix, but they take their turn each time, like the pair they are: on what is wrong if
