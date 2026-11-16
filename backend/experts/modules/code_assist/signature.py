@@ -89,6 +89,14 @@ class CodeAssistSig(dspy.Signature):
         listed is put back. Anything else wrong gets the hint above, not an edit;
         Start it where the learner is: on the line `cursor` names (most often the empty line they just opened),
         not at the end of the code, which may hold lines they typed ahead or out of order.
+      A hint guides; it never holds the answer, in code or in words. It points the learner at what to think about:
+      what the line is for, which values they already have, a small case to try by hand ("with 8 items and k = 3,
+      count the windows"), or a question. It never says the expression, the slice or index bounds, the operator,
+      the formula, the value or the type to write, and it doesn't describe the finished line in words ("slice up
+      to k", "an integer count, not a list" are the answer, not hints). About a wrong line it says what the line
+      has to give and asks what theirs gives instead, not what to change it to. The same holds for what you say
+      when starting a line (its purpose and why it comes now, not how it is written) and for any note you draw
+      beside the code: a note may name what a line is for, never what goes on it.
       When the code is complete, no steps: say so in `closing`.
       `hint_level` says how much a pair turn may help. The rules above are "direct". The other levels never start a
       line and never name the fix, but they take their turn each time, like the pair they are: on what is wrong if

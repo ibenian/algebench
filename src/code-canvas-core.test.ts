@@ -37,7 +37,7 @@ test('marks lay out on the code; what names nothing is left out', () => {
 test('a cross is red and a note goes after the code on its line', () => {
     const [cross, note] = layoutMarks([{kind: 'cross', line: 3}, {kind: 'note', line: 3, label: 'always 1?'}], CODE, m).marks;
     assert.equal(cross!.color, 'red');
-    assert.equal(note!.text!.x, 8 + 16 * 10 + 20);
+    assert.equal(note!.text!.x, 8 + 16 * 10 + 40);
     assert.equal(note!.text!.words, 'always 1?');
 });
 

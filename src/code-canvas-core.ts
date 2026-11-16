@@ -105,6 +105,10 @@ export function translatePath(d: string, dx: number, dy: number): string {
 const SIDE_GAP = 56;
 /** A note's letters, as a share of the code's (style.css `.cp-canvas-text`). */
 const NOTE_SCALE = .82;
+/** The space between the code and a note beside it, in characters: the note is the AI's, set apart from the line. */
+export const NOTE_GAP = 4;
+/** The room the AI's sign before a note takes, in the note's characters (style.css `.cp-canvas-text::before`). */
+const NOTE_SIGN = 2.5;
 /**
  * Every mark, laid out. Shapes stand in a column to the right of the code, each by its line (or under the one before
  * it), so an arrow can find them whichever order they come in. Marks naming code that isn't there are left out.
@@ -147,9 +151,9 @@ export function layoutMarks(marks: readonly CodeMark[], lines: readonly string[]
         if (mark.kind === 'note') {
             if (!mark.label) continue;
             const row = m.row(span!.fromLine)!, end = row.left + (lines[span!.fromLine] ?? '').trimEnd().length * m.charWidth;
-            const x = Math.max(end, box.left + (span!.fromLine === span!.toLine ? box.width : 0), noteEnd.get(span!.fromLine) ?? 0) + m.charWidth * 2;
-            noteEnd.set(span!.fromLine, x + mark.label.length * m.charWidth * NOTE_SCALE);
-            grow({left: x, top: row.top, width: mark.label.length * m.charWidth, height: row.height, bottom: row.top + row.height});
+            const x = Math.max(end, box.left + (span!.fromLine === span!.toLine ? box.width : 0), noteEnd.get(span!.fromLine) ?? 0) + m.charWidth * NOTE_GAP;
+            noteEnd.set(span!.fromLine, x + (mark.label.length + NOTE_SIGN) * m.charWidth * NOTE_SCALE);
+            grow({left: x, top: row.top, width: (mark.label.length + NOTE_SIGN) * m.charWidth, height: row.height, bottom: row.top + row.height});
             out.push({source: index, paths: [], color, text: {x, y: row.top + row.height / 2, words: mark.label, centred: false}});
         } else if (mark.kind === 'arrow') {
             const shape = mark.to_id ? shapes.get(mark.to_id) : undefined;

@@ -36325,6 +36325,8 @@ function translatePath(d, dx, dy) {
 var SIDE_GAP = 56;
 /** A note's letters, as a share of the code's (style.css `.cp-canvas-text`). */
 var NOTE_SCALE = .82;
+/** The room the AI's sign before a note takes, in the note's characters (style.css `.cp-canvas-text::before`). */
+var NOTE_SIGN = 2.5;
 /**
 * Every mark, laid out. Shapes stand in a column to the right of the code, each by its line (or under the one before
 * it), so an arrow can find them whichever order they come in. Marks naming code that isn't there are left out.
@@ -36393,12 +36395,12 @@ function layoutMarks(marks, lines, m) {
 		if (mark.kind === "note") {
 			if (!mark.label) continue;
 			const row = m.row(span.fromLine), end = row.left + (lines[span.fromLine] ?? "").trimEnd().length * m.charWidth;
-			const x = Math.max(end, box.left + (span.fromLine === span.toLine ? box.width : 0), noteEnd.get(span.fromLine) ?? 0) + m.charWidth * 2;
-			noteEnd.set(span.fromLine, x + mark.label.length * m.charWidth * NOTE_SCALE);
+			const x = Math.max(end, box.left + (span.fromLine === span.toLine ? box.width : 0), noteEnd.get(span.fromLine) ?? 0) + m.charWidth * 4;
+			noteEnd.set(span.fromLine, x + (mark.label.length + NOTE_SIGN) * m.charWidth * NOTE_SCALE);
 			grow({
 				left: x,
 				top: row.top,
-				width: mark.label.length * m.charWidth,
+				width: (mark.label.length + NOTE_SIGN) * m.charWidth,
 				height: row.height,
 				bottom: row.top + row.height
 			});
@@ -39620,10 +39622,22 @@ function setupCodePractice() {
 		into.classList.add("speaking");
 		const plain = text.replace(/[`*_]/g, "");
 		const words = plain.split(/\s+/).length;
-		const speech = new Promise((res) => {
+		let spoken = false;
+		const speech = new Promise((done) => {
+			const res = () => {
+				spoken = true;
+				done();
+			};
 			const speakNow = window.algebenchSpeakText;
-			if (speakOn() && speakNow) speakNow(plain, res, "coach");
-			else window.setTimeout(res, Math.min(6e3, Math.max(1200, words * 230)));
+			if (speakOn() && speakNow) {
+				speakNow(plain, res, "coach");
+				window.setTimeout(() => {
+					if (!spoken && assisting === run) {
+						window.algebenchStopTTS?.();
+						res();
+					}
+				}, 1e4 + words * 600);
+			} else window.setTimeout(res, Math.min(6e3, Math.max(1200, words * 230)));
 		});
 		let shown = "";
 		for (const part of text.split(/(\s+)/)) {

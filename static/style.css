@@ -6606,6 +6606,8 @@ body.cp-focus-mode #kg-layer { z-index: 9550; }   /* a graph opened from the sta
 .cp-canvas path.cp-canvas-fill { fill: color-mix(in srgb, var(--ink) 13%, transparent); stroke: none; }
 .cp-canvas-text { position: absolute; transform: translateY(-50%); color: var(--ink); font-size: .82em; font-weight: 600; line-height: 1.2; white-space: pre; }
 .cp-canvas-text.centred { transform: translate(-50%, -50%); }
+/* A note beside the code is the AI's: its sign comes first, so it never reads as part of the line. */
+.cp-canvas-text:not(.centred)::before { content: '✨'; display: inline-block; width: 2.5ch; font-weight: 400; }
 /* Help me: the assistant at the keyboard (code-practice.ts). Its colour marks everything it does: the editor's
    ring, its caret and name tag, and its messages. */
 .code-practice { --ai-tone: #a78bfa; }

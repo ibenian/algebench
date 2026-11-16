@@ -1342,12 +1342,17 @@ export function setupCodePractice(): void {
         into.classList.add('speaking');
         const plain = text.replace(/[`*_]/g, '');
         const words = plain.split(/\s+/).length;
-        const speech = new Promise<void>(res => {
+        let spoken = false;
+        const speech = new Promise<void>(done => {
+            const res = () => { spoken = true;done(); };
             const speakNow = window.algebenchSpeakText;
             if (speakOn() && speakNow) {
                 // The speech reports its end (a failed or cut-off stream's too): the next step waits for it, however
                 // long its voice takes to prepare and say.
                 speakNow(plain, res, 'coach');
+                // A voice that stalls must not hold the turn: past the longest these words could take, it is cut
+                // and the turn goes on (the words are on screen).
+                window.setTimeout(() => { if (!spoken && assisting === run) { window.algebenchStopTTS?.();res(); } }, 10000 + words * 600);
             } else window.setTimeout(res, Math.min(6000, Math.max(1200, words * 230)));
         });
         let shown = '';
