@@ -6435,7 +6435,22 @@ SCC_SOURCE = """def tarjan_scc(n, adj):
     for s in range(n):
         if disc[s] == -1:
             dfs(s)
-    return components"""
+    return components
+
+
+def condensation(n, adj):
+    components = tarjan_scc(n, adj)
+    comp = [-1] * n  # each node's component
+    for i, members in enumerate(components):
+        for u in members:
+            comp[u] = i
+
+    dag = [set() for _ in components]  # one node per component
+    for u in range(n):
+        for v in adj[u]:
+            if comp[u] != comp[v]:  # the edge leaves u's component
+                dag[comp[u]].add(comp[v])  # a set: parallel edges merge
+    return dag"""
 # Directed: a cycle 0 → 1 → 2 → 0, a cycle 3 → 4 → 5 → 3 reached by 1 → 3, and node 6 reached from both (2 → 6, 5 → 6).
 SCC_N, SCC_EDGES = 7, [(0, 1), (1, 2), (2, 0), (2, 6), (1, 3), (3, 4), (4, 5), (5, 3), (5, 6)]
 SCC_POS = [(-5.8, 3.5), (-4.0, 2.4), (-5.8, 1.3), (-2.0, 2.4), (-0.2, 3.5), (-0.2, 1.3), (-3.0, 0.0)]
@@ -6581,6 +6596,17 @@ def scc_annotations():
         kg(doc_expr(S, 'if low[u] == disc[u]', 'low[u] == disc[u]', '`u` is the **root** of its component: the first of its nodes that DFS reached. Everything above it on the stack is the rest.'),
            'dsa.scc', 'dsa.low-link'),
         doc_block(S, 'while True', 'break', 'Pops down to and including `u`. Every node is pushed once and popped once, so all the pops together cost $O(V)$.'),
+        kg(doc('condensation', 'Returns the **condensation** of a directed graph: one node per strongly connected component, and an edge wherever some edge of the graph crosses from one component to another. It is always a DAG. $O(V + E)$.'),
+           'dsa.condensation', 'dsa.scc', 'dsa.dag'),
+        doc('comp', '`comp[u]` is the number of the component `u` is in: its position in `components`.'),
+        doc('members', 'The nodes of component `i`.'),
+        doc('i', 'The number of the component being labelled.'),
+        kg(doc('dag', 'The condensation as an adjacency list of sets: `dag[c]` holds the components that component `c` has an edge to.'), 'dsa.condensation', 'dsa.dag'),
+        kg(doc_expr(S, 'components = tarjan_scc(n, adj)', 'tarjan_scc(n, adj)', 'The components come first. Tarjan numbers them in reverse topological order, so every edge of the condensation will run from a higher number to a lower one.'),
+           'dsa.tarjan-scc', 'dsa.condensation'),
+        kg(doc_expr(S, 'if comp[u] != comp[v]', 'comp[u] != comp[v]', 'The edge **crosses** components. An edge with both ends in one component vanishes when that component becomes a single node.'),
+           'dsa.condensation'),
+        doc_expr(S, 'dag[comp[u]].add(comp[v])', 'dag[comp[u]].add(comp[v])', 'The edge between nodes becomes an edge between their components. Several edges can join the same two components; the set keeps one.'),
     ]
 
 
@@ -6599,7 +6625,384 @@ def scc_sections():
           hint='If the low-link still equals the discovery time, pop the stack down to and including this node: that is one component.'),
         S('t-start', 'Search from every node', 'for s in range(n)', 'return components',
           hint='Start a search from every node not yet reached; return the components.'),
+        S('c-label', 'Condensation: number every node by its component', 'def condensation(', 'comp[u] = i',
+          hint='A second function. Get the components from the first one; then, for each component and each node in it, record the component\'s position in the list as that node\'s number.'),
+        S('c-edges', 'Keep the edges that cross components', 'dag = [set()', 'return dag',
+          hint='One empty set per component. For every edge whose two ends have different component numbers, add the head\'s number to the tail\'s set. Return the sets.'),
     ]
+
+
+# ── Kosaraju: two plain searches (finish order, then the reversed graph), on the same graph as Tarjan's run ──
+KOS_SOURCE = """def kosaraju_scc(n, adj):
+    visited = [False] * n
+    order = []  # nodes as their searches finish, earliest first
+
+    def finish(u):
+        visited[u] = True
+        for v in adj[u]:
+            if not visited[v]:
+                finish(v)
+        order.append(u)  # everything u reaches is done
+
+    for s in range(n):
+        if not visited[s]:
+            finish(s)
+
+    radj = [[] for _ in range(n)]  # every edge reversed
+    for u in range(n):
+        for v in adj[u]:
+            radj[v].append(u)
+
+    comp = [-1] * n  # each node's component; -1: none yet
+    components = []
+
+    def collect(u, component):
+        comp[u] = len(components)
+        component.append(u)
+        for v in radj[u]:
+            if comp[v] == -1:
+                collect(v, component)
+
+    for s in reversed(order):
+        if comp[s] == -1:
+            component = []
+            collect(s, component)
+            components.append(component)
+    return components"""
+
+
+def kosaraju_trace(n, edges):
+    """Kosaraju's algorithm. Per frame: phase (1 the first search, 2 reversing, 3 collecting) and passText; s, u, v;
+    visited (0/1); order (finish order); oi (the place in order the last loop is at; −1); comp (−1 none) and
+    components (as text); cstack (the waiting calls); e0 … (edges still pointing forwards) and r0 … (edges reversed,
+    from the node they now leave); test."""
+    adj = [sorted(v for a, v in edges if a == u) for u in range(n)]
+    L = lambda t, after=None: line_of(KOS_SOURCE, t, after)
+    st = {'phase': 1, 'passText': 'pass 1: record finish order', 's': -1, 'u': -1, 'v': -1, 'visited': [0] * n, 'order': [], 'oi': -1,
+          'comp': [-1] * n, 'components': [], 'cstack': [], 'test': '',
+          **{f'e{i}': list(adj[i]) for i in range(n)}, **{f'r{i}': [] for i in range(n)}}
+    trace, emit = recorder(st)
+    setl = lambda arr, i, x: [x if k == i else y for k, y in enumerate(st[arr])]
+    emit(L('visited = [False] * n'), f'The edges are directed: adj = {adj}. visited[u] will say whether the first search has reached u.')
+    emit(L('order = []'), 'order will list the nodes as their searches finish, earliest first. A node finishes when everything it reaches is done.')
+
+    def finish(u):
+        st['cstack'] = st['cstack'] + [u]
+        st.update(u=u, v=-1, test=''); st['visited'] = setl('visited', u, 1)
+        emit(L('visited[u] = True'), f'Reach {u}: visited[{u}] = True.')
+        for v in adj[u]:
+            st.update(u=u, v=v, test='')
+            emit(L('for v in adj[u]', 'def finish'), f'Edge {u} → {v}.')
+            new = not st['visited'][v]
+            st['test'] = f'not visited[{v}] → {new}'
+            emit(L('if not visited[v]'), f'{v} has not been reached: search it first.' if new else f'{v} was already reached: nothing to do.')
+            if new:
+                emit(L('finish(v)'), f'Call finish({v}).')
+                finish(v)
+                st.update(u=u, v=v, test='')
+                emit(L('finish(v)'), f'finish({v}) has returned to finish({u}).')
+        st.update(u=u, v=-1, test=''); st['order'] = st['order'] + [u]
+        emit(L('order.append(u)'), f'Everything {u} reaches is done, so {u} finishes: order = {st["order"]}.')
+        st['cstack'] = st['cstack'][:-1]
+
+    skipped = False
+    for s0 in range(n):
+        st.update(s=s0, u=-1, v=-1, test='')
+        if st['visited'][s0]:
+            if not skipped:
+                st['test'] = f'not visited[{s0}] → False'
+                emit(L('if not visited[s]'), f'{s0} was reached by the search from 0, as was every other node here. On a directed graph one start may not reach everything, so the loop tries them all.')
+                skipped = True
+            continue
+        st['test'] = f'not visited[{s0}] → True'
+        emit(L('if not visited[s]'), f'{s0} has not been reached: start the first search from it.')
+        emit(L('finish(s)'), f'Call finish({s0}).')
+        finish(s0)
+    last = st['order'][-1]
+    st.update(s=-1, u=-1, v=-1, test='', phase=2, passText='reverse every edge')
+    emit(L('radj = [[] for _ in range(n)]'), f'The node that finished last, {last}, lies in a component that nothing else leads into. Now reverse every edge. Reversing changes nothing about who reaches whom **both ways**, so the components stay the same, but a search can no longer leave a component the way it could before.')
+    for u in range(n):
+        for v in adj[u]:
+            st.update(u=u, v=v)
+            st[f'e{u}'] = [x for x in st[f'e{u}'] if x != v]; st[f'r{v}'] = st[f'r{v}'] + [u]
+            emit(L('radj[v].append(u)'), f'{u} → {v} becomes {v} → {u}: radj[{v}] = {st[f"r{v}"]}.')
+    st.update(u=-1, v=-1, phase=3, passText='pass 2: collect on the reversed graph')
+    emit(L('comp = [-1] * n'), 'comp[u] will hold the number of u\'s component; −1 means none yet.')
+    emit(L('components = []'), 'The second search runs on the reversed graph and takes its starts from the end of order: latest finish first.')
+
+    def collect(u, members):
+        k = len(st['components'])
+        st['cstack'] = st['cstack'] + [u]
+        st.update(u=u, v=-1, test=''); st['comp'] = setl('comp', u, k)
+        emit(L('comp[u] = len(components)'), f'{u} joins component {k + 1}.')
+        members.append(u)
+        emit(L('component.append(u)'), f'component = {members}.')
+        for v in st[f'r{u}']:
+            st.update(u=u, v=v, test='')
+            emit(L('for v in radj[u]'), f'Reversed edge {u} → {v} (it was {v} → {u}).')
+            free = st['comp'][v] == -1
+            st['test'] = f'comp[{v}] == -1 → {free}'
+            emit(L('if comp[v] == -1'), f'{v} has no component yet: it joins this one.' if free else
+                 (f'{v} is already in this component.' if st['comp'][v] == k else
+                  f'{v} already belongs to component {st["comp"][v] + 1}, found earlier. The search stops there: this is what keeps it from leaking out of its own component.'))
+            if free:
+                emit(L('collect(v, component)'), f'Call collect({v}).')
+                collect(v, members)
+                st.update(u=u, v=v, test='')
+        st['cstack'] = st['cstack'][:-1]
+
+    for oi in range(n - 1, -1, -1):
+        s0 = st['order'][oi]
+        st.update(s=s0, oi=oi, u=-1, v=-1, test='')
+        emit(L('for s in reversed(order)'), f'Next start, latest finish first: {s0}.')
+        free = st['comp'][s0] == -1
+        st['test'] = f'comp[{s0}] == -1 → {free}'
+        emit(L('if comp[s] == -1'), f'{s0} has no component yet: it starts a new one.' if free else f'{s0} is already in component {st["comp"][s0] + 1}: skip it.')
+        if not free:
+            continue
+        members = []
+        emit(L('component = []'), f'Collect component {len(st["components"]) + 1}.')
+        emit(L('collect(s, component)'), f'Call collect({s0}).')
+        collect(s0, members)
+        st.update(s=s0, u=-1, v=-1, test='')
+        st['components'] = st['components'] + [' '.join(map(str, members))]
+        emit(L('components.append(component)'), f'Component {len(st["components"])}: {{{", ".join(map(str, sorted(members)))}}}.'
+             + (' A single node is a component of its own.' if len(members) == 1 else ' Each of them reaches every other.'))
+    st.update(s=-1, oi=-1, u=-1, v=-1, test='')
+    comps = ['{' + ', '.join(sorted(c.split())) + '}' for c in st['components']]
+    emit(L('return components'), f'{len(comps)} components: {", ".join(comps)}. They come out in **topological order** of the components, sources first, '
+         'the opposite of Tarjan\'s. Two plain searches and one reversed graph, with no low-links.')
+    return trace, adj
+
+
+def kosaraju_annotations():
+    S = KOS_SOURCE
+    return [
+        kg(doc('kosaraju_scc', 'Returns the **strongly connected components** of a directed graph, by Kosaraju\'s algorithm: a search for finish order, then a search of the reversed graph in that order. $O(V + E)$.'),
+           'dsa.kosaraju', 'dsa.scc', 'dsa.dfs-finish-order'),
+        doc('n', 'How many nodes the graph has, numbered `0` to `n - 1`.'),
+        doc('adj', 'The adjacency list of a **directed** graph: `adj[u]` holds the nodes `u` has an edge to.'),
+        doc('visited', '`visited[u]` is `True` once the first search has reached `u`.'),
+        kg(doc('order', 'The nodes in the order their searches **finish**, earliest first. The last one lies in a component no other component leads into.'),
+           'dsa.dfs-finish-order', 'dsa.kosaraju'),
+        doc('finish', 'The first search: explores everything `u` reaches, then records `u` in `order`.'),
+        doc('radj', 'The **reversed graph**: `radj[v]` holds every `u` with an edge `u → v`. It has the same components as the graph.'),
+        doc('comp', '`comp[u]` is the number of the component `u` is in; `-1` means none yet, so it doubles as the visited mark of the second search.'),
+        doc('components', 'The components found, each a list of nodes, in topological order: sources first.'),
+        doc('component', 'The component being collected.'),
+        doc('collect', 'The second search, on the reversed graph: everything it reaches that has no component yet joins this one.'),
+        doc('u', 'The node this call is exploring.'),
+        doc('v', 'A node `u` has an edge to (in `radj`: a node with an edge to `u`).'),
+        doc('s', 'A start: each node in turn in the first loop, each node latest finish first in the last.'),
+        doc_expr(S, 'order.append(u)', 'order.append(u)', 'Appended **after** the loop, not on arrival: this is finish order, not discovery order.'),
+        doc_expr(S, 'radj[v].append(u)', 'radj[v].append(u)', 'The edge `u → v` stored as `v → u`.'),
+        kg(doc_expr(S, 'for s in reversed(order)', 'reversed(order)', 'Latest finish first. That start lies in a component with nothing leading in, so on the reversed graph nothing leads out: the search collects exactly that component.'),
+           'dsa.kosaraju', 'dsa.dfs-finish-order'),
+        doc_expr(S, 'if comp[v] == -1', 'comp[v] == -1', 'A node that already has a component is not entered. Earlier components act as walls, which is why each search stays inside one component.'),
+    ]
+
+
+def kosaraju_sections():
+    S = lambda *a, **k: section(KOS_SOURCE, *a, **k)
+    return [
+        S('k-init', 'A visited flag and a finish list', 'def kosaraju_scc(', 'order = []',
+          hint='A visited flag per node, and an empty list that will hold the nodes in the order they finish.'),
+        S('k-finish', 'First search: record each node as it finishes', 'def finish(u)', 'order.append(u)',
+          hint='A plain depth-first search that marks the node, searches every unvisited neighbour, and only then appends the node to the list.'),
+        S('k-starts', 'Run it from every node', 'for s in range(n)', 'finish(s)',
+          hint='Start the first search from every node not yet visited.'),
+        S('k-reverse', 'Reverse every edge', 'radj = [[]', 'radj[v].append(u)',
+          hint='Build a second adjacency list in which each edge points the other way.'),
+        S('k-comp', 'A component number per node', 'comp = [-1] * n', 'components = []',
+          hint='A component number per node, −1 for none yet, and the list of components.'),
+        S('k-collect', 'Second search: gather one component', 'def collect(u, component)', 'collect(v, component)',
+          hint='A depth-first search on the reversed graph: number the node, add it to the component, and go on to every neighbour that has no number yet.'),
+        S('k-order', 'Start from the latest finish', 'for s in reversed(order)', 'return components',
+          hint='Take the nodes latest finish first; each one with no component yet starts a new component and collects it. Return the components.'),
+    ]
+
+
+def kosaraju_step():
+    """The scene's first step: Kosaraju's run, with its own code file. Returns the step and its trace."""
+    n = SCC_N
+    trace, adj = kosaraju_trace(n, SCC_EDGES)
+    L = lambda t, after=None: line_of(KOS_SOURCE, t, after)
+    k = lambda col: f"dataTable('kosaraju', frame, '{col}')"
+    current = f"idx == {k('u')} and to == {k('v')}"
+    comp = f"arrayAt({k('comp')}, idx)"
+    # The same colour for the same component as in Tarjan's step, which finds them in the opposite order.
+    comp_color = lambda c: f"({c} == 0 ? '{SCC_PALETTE[2]}' : ({c} == 1 ? '{SCC_PALETTE[1]}' : '{SCC_PALETTE[0]}'))"
+    lbl = lambda id, text, connect, line: {**label(id, text, connect, line, 'kosaraju'), 'textExpr': text}
+    codeFiles.append({'id': 'kosaraju', 'path': 'graphs/kosaraju_scc.py', 'language': 'python', 'source': KOS_SOURCE,
+                      'sections': cover_lines(KOS_SOURCE, kosaraju_sections()), 'annotations': kosaraju_annotations(),
+                      'locations': [{'line': f['line'], 'scene': 'scc', 'step': 'kosaraju', 'snapshot': i, 'label': f"Kosaraju: two searches · {f['message']}"}
+                                    for i, f in enumerate(trace)]})
+    elements = [
+        # Gold: the running call. Pink: its waiting callers. Grey: finished by the first search. In the second search a
+        # node without a component yet is dim, and a component takes its colour.
+        # Edges point forwards until they are reversed, then they are redrawn the other way in purple.
+        {'id': 'graph', 'type': 'graph', 'label': 'graph', 'lengthExpr': str(n), 'valueExpr': 'idx',
+         'positionExpr': ["dataTable('sccNodes', idx, 'x')", "dataTable('sccNodes', idx, 'y')", '0'],
+         'nodeShape': 'rect', 'nodeWidth': 0.8, 'nodeHeight': 0.8, 'nodeCornerRadius': 0.4, 'valueLabel': 'inside', 'showIndices': False,
+         'colorExpr': f"idx == {k('u')} ? '{GOLD}' : ({comp} >= 0 ? {comp_color(comp)} : (keyIndex({k('cstack')}, idx) >= 0 ? '#e67db0' : "
+                      f"(({k('phase')} == 1 and keyIndex({k('order')}, idx) >= 0) ? '{GREY}' : ({k('phase')} == 3 ? '#56657a' : ''))))",
+         # A node's place in the finish order, once it has one.
+         'badgeExpr': f"keyIndex({k('order')}, idx) >= 0 ? concat('#', keyIndex({k('order')}, idx) + 1) : ''",
+         'connectTo': [
+             {'indexExpr': "dataTable('kosaraju', frame, concat('e', idx))", 'pinned': True, 'arrow': True, 'bendExpr': '0', 'color': '#5a6b80',
+              'colorExpr': f"{current} ? '{GOLD}' : ''", 'widthExpr': f"{current} ? 3 : 1.4", 'highlightExpr': current},
+             {'indexExpr': "dataTable('kosaraju', frame, concat('r', idx))", 'pinned': True, 'arrow': True, 'bendExpr': '0', 'color': BR_PURPLE,
+              'colorExpr': f"({current} and {k('phase')} == 3) ? '{GOLD}' : ''",
+              'widthExpr': f"(({current} and {k('phase')} == 3) or (to == {k('u')} and idx == {k('v')} and {k('phase')} == 2)) ? 3 : 1.6",
+              'highlightExpr': f"({current} and {k('phase')} == 3) or (to == {k('u')} and idx == {k('v')} and {k('phase')} == 2)"}]},
+        {'id': 'order', 'type': 'array', 'label': 'order', 'codeSymbol': 'order', 'labelSide': 'left', 'origin': [3.9, 3.4, 0], 'cellSize': 0.85,
+         'fontSize': 15, 'indexFontSize': 10, 'axisLabels': 'plane',
+         'lengthExpr': f"arrayCount({k('order')})", 'valueExpr': f"arrayAt({k('order')}, idx)",
+         'highlightExpr': f"idx == {k('oi')} or (idx == arrayCount({k('order')}) - 1 and {k('line')} == {L('order.append(u)')})",
+         'markers': [{'type': 'step_marker', 'indexName': 's', 'indexExpr': k('oi'), 'valueExpr': k('s'), 'visibleExpr': f"{k('oi')} >= 0", 'color': GOLD}]},
+        {'id': 'components', 'type': 'array', 'label': 'components', 'codeSymbol': 'components', 'labelSide': 'left', 'itemType': 'text', 'origin': [5.6, 1.5, 0],
+         'cellSize': 1.7, 'fontSize': 15, 'axisLabels': 'plane', 'showIndices': False,
+         'lengthExpr': f"arrayCount({k('components')})", 'valueExpr': f"arrayAt({k('components')}, idx)",
+         'colorExpr': comp_color('idx'),
+         'highlightExpr': f"idx == arrayCount({k('components')}) - 1 and {k('line')} == {L('components.append(component)')}"},
+        {'id': 'call-stack', 'type': 'stack', 'arrayLayout': 'horizontal', 'label': 'call stack', 'origin': [5.6, -0.4, 0], 'cellSize': 0.95,
+         'showTop': False, 'containerColor': '#e67db0', 'fontSize': 14, 'axisLabels': 'plane', 'color': '#e67db0',
+         'lengthExpr': f"arrayCount({k('cstack')})", 'valueExpr': f"arrayAt({k('cstack')}, idx)",
+         'highlightExpr': f"idx == arrayCount({k('cstack')}) - 1"},
+        lbl('pass', k('passText'), None, None),
+        lbl('s', f"{k('s')} < 0 ? 's: —' : concat('s = ', {k('s')})", ['graph', k('s')], L('for s in range(n)')),
+        lbl('u', f"{k('u')} < 0 ? 'u: —' : concat('u = ', {k('u')})", ['graph', k('u')], L('def finish(u)')),
+        lbl('v', f"{k('v')} < 0 ? 'v: —' : concat('v = ', {k('v')})", ['graph', k('v')], L('for v in adj[u]', 'def finish')),
+        {**lbl('test', f"equalText({k('test')}, '') ? '—' : {k('test')}", None, L('if not visited[v]')), 'highlightExpr': f"not equalText({k('test')}, '')"},
+    ]
+    step = {'id': 'kosaraju', 'title': 'Kosaraju: two searches and a reversed graph', 'description': 'Search for finish order, reverse the edges, search again.',
+            'descriptionExpr': k('message'),
+            'sliders': [{'id': 'frame', 'label': 'Execution state', 'min': 0, 'max': len(trace) - 1, 'step': 1, 'default': 0}],
+            'codeRef': code_ref('kosaraju', 'kosaraju', None, trace), 'add': elements}
+    return step, trace
+
+
+# Where each component's node sits, in the order Tarjan's run finds them: {6}, {3, 4, 5}, {0, 1, 2}.
+CON_POS = [(6.5, 1.0), (8.4, 3.4), (4.6, 3.4)]
+
+
+def tarjan_components(n, adj):
+    """What the lesson's own tarjan_scc returns: the input of the condensation step."""
+    scope = {}
+    exec(SCC_SOURCE, scope)
+    return scope['tarjan_scc'](n, adj)
+
+
+def condensation_trace(n, edges):
+    """Builds the condensation from Tarjan's components. Per frame: i, u, v; comp (−1 none); dagN (how many nodes
+    the condensation has yet); d0 … (its edges) and dagText (each set as text); ci, cj (the edge just added; −1);
+    e0 … (the graph's edges not found crossing) and x0 … (those found crossing); test."""
+    adj = [sorted(v for a, v in edges if a == u) for u in range(n)]
+    components = tarjan_components(n, adj)
+    m = len(components)
+    L = lambda t: line_of(SCC_SOURCE, t, 'def condensation')
+    st = {'i': -1, 'u': -1, 'v': -1, 'comp': [-1] * n, 'dagN': 0, 'dagText': [], 'ci': -1, 'cj': -1, 'test': '',
+          **{f'd{i}': [] for i in range(m)}, **{f'e{i}': list(adj[i]) for i in range(n)}, **{f'x{i}': [] for i in range(n)}}
+    trace, emit = recorder(st)
+    name = lambda c: '{' + ', '.join(map(str, sorted(components[c]))) + '}'
+    emit(L('components = tarjan_scc(n, adj)'), f'The condensation starts from the components, so it calls tarjan_scc: the run of the previous step. It returns {components}.')
+    emit(L('comp = [-1] * n'), 'comp[u] will hold the number of the component u is in.')
+    comp = [-1] * n
+    for i, members in enumerate(components):
+        st.update(i=i, u=-1)
+        emit(L('for i, members in enumerate(components)'), f'Component {i} is {name(i)}.')
+        for u in members:
+            comp[u] = i
+            st.update(u=u, comp=list(comp))
+            emit(L('comp[u] = i'), f'comp[{u}] = {i}.')
+    st.update(i=-1, u=-1, dagN=m, dagText=['{}'] * m)
+    emit(L('dag = [set() for _ in components]'), f'The condensation gets one node per component, {m} here, and no edges yet. dag[c] will be the set of components that c has an edge to.')
+    dag = [set() for _ in range(m)]
+    for u in range(n):
+        for v in adj[u]:
+            st.update(u=u, v=v, test='', ci=-1, cj=-1)
+            emit(L('for v in adj[u]'), f'Edge {u} → {v}.')
+            cross = comp[u] != comp[v]
+            st['test'] = f'comp[{u}] != comp[{v}] → {cross}'
+            emit(L('if comp[u] != comp[v]'), f'{u} is in component {comp[u]} and {v} is in component {comp[v]}: the edge crosses, so the condensation gets it.' if cross else
+                 f'Both ends are in component {comp[u]}: the edge stays inside it and disappears when the component shrinks to one node.')
+            if cross:
+                dag[comp[u]].add(comp[v])
+                st[f'e{u}'] = [x for x in st[f'e{u}'] if x != v]; st[f'x{u}'] = st[f'x{u}'] + [v]
+                st[f'd{comp[u]}'] = sorted(dag[comp[u]])
+                st.update(ci=comp[u], cj=comp[v], dagText=['{' + ', '.join(map(str, sorted(d))) + '}' for d in dag])
+                emit(L('dag[comp[u]].add(comp[v])'), f'{name(comp[u])} → {name(comp[v])}: dag[{comp[u]}] = {st["dagText"][comp[u]]}. Because it is a set, a second edge between the same two components would add nothing.')
+    st.update(u=-1, v=-1, test='', ci=-1, cj=-1)
+    crossing = sum(len(d) for d in dag)
+    emit(L('return dag'), f'{m} nodes and {crossing} edges, from {n} nodes and {len(edges)} edges. No cycle is left: a cycle through two components would have made them one. '
+         'Every edge points from a higher component number to a lower one, because Tarjan numbers the components in **reverse topological order**.')
+    return trace, adj, components
+
+
+def condensation_step():
+    """The scene's third step: the components shrink to single nodes, by a second function in Tarjan's file that
+    calls it. Returns the step and the tables it reads."""
+    n = SCC_N
+    trace, adj, components = condensation_trace(n, SCC_EDGES)
+    m = len(components)
+    L = lambda t: line_of(SCC_SOURCE, t, 'def condensation')
+    k = lambda col: f"dataTable('condense', frame, '{col}')"
+    current = f"idx == {k('u')} and to == {k('v')}"
+    added = f"idx == {k('ci')} and to == {k('cj')}"
+    comp = f"arrayAt({k('comp')}, idx)"
+    # The colours of Tarjan's step, whose component numbers these are.
+    comp_color = lambda c: f"({c} == 0 ? '{SCC_PALETTE[0]}' : ({c} == 1 ? '{SCC_PALETTE[1]}' : '{SCC_PALETTE[2]}'))"
+    lbl = lambda id, text, connect, line: {**label(id, text, connect, line, 'scc'), 'textExpr': text}
+    # Tarjan's file, registered by the scene, gains this step's lines.
+    next(f for f in codeFiles if f['id'] == 'scc')['locations'] += [
+        {'line': f['line'], 'scene': 'scc', 'step': 'condensation', 'snapshot': i, 'label': f"Condensation: one node per component · {f['message']}"}
+        for i, f in enumerate(trace)]
+    elements = [
+        # A node takes its component's colour once it is numbered. An edge found crossing turns purple.
+        {'id': 'graph', 'type': 'graph', 'label': 'graph', 'lengthExpr': str(n), 'valueExpr': 'idx',
+         'positionExpr': ["dataTable('sccNodes', idx, 'x')", "dataTable('sccNodes', idx, 'y')", '0'],
+         'nodeShape': 'rect', 'nodeWidth': 0.8, 'nodeHeight': 0.8, 'nodeCornerRadius': 0.4, 'valueLabel': 'inside', 'showIndices': False,
+         'colorExpr': f"{comp} >= 0 ? {comp_color(comp)} : ''",
+         'highlightExpr': f"idx == {k('u')} or (idx == {k('v')} and {k('v')} >= 0)",
+         'connectTo': [
+             {'indexExpr': "dataTable('condense', frame, concat('e', idx))", 'pinned': True, 'arrow': True, 'bendExpr': '0', 'color': '#5a6b80',
+              'colorExpr': f"{current} ? '{GOLD}' : ''", 'widthExpr': f"{current} ? 3 : 1.4", 'highlightExpr': current},
+             {'indexExpr': "dataTable('condense', frame, concat('x', idx))", 'pinned': True, 'arrow': True, 'bendExpr': '0', 'color': BR_PURPLE,
+              'colorExpr': f"{current} ? '{GOLD}' : ''", 'widthExpr': f"{current} ? 3 : 2.2", 'highlightExpr': current}]},
+        # The condensation: it has no nodes until the code creates them, and gains an edge for each crossing edge.
+        {'id': 'dag-graph', 'type': 'graph', 'label': 'condensation', 'lengthExpr': k('dagN'), 'itemType': 'text',
+         'valueExpr': "dataTable('dagNodes', idx, 'name')",
+         'positionExpr': ["dataTable('dagNodes', idx, 'x')", "dataTable('dagNodes', idx, 'y')", '0'],
+         'nodeShape': 'rect', 'nodeWidth': 2.0, 'nodeHeight': 0.9, 'nodeCornerRadius': 0.45, 'valueLabel': 'inside', 'showIndices': False,
+         'colorExpr': comp_color('idx'), 'highlightExpr': f"idx == {k('ci')} or idx == {k('cj')}",
+         'connectTo': [
+             {'indexExpr': "dataTable('condense', frame, concat('d', idx))", 'pinned': True, 'arrow': True, 'bendExpr': '0', 'color': BR_PURPLE,
+              'colorExpr': f"{added} ? '{GOLD}' : ''", 'widthExpr': f"{added} ? 3 : 2.2", 'highlightExpr': added}]},
+        {'id': 'comp', 'type': 'array', 'label': 'comp', 'codeSymbol': 'comp', 'labelSide': 'left', 'origin': [-4.4, -1.6, 0], 'cellSize': 1.15,
+         'itemType': 'text', 'fontSize': 15, 'indexFontSize': 10, 'axisLabels': 'plane', 'lengthExpr': str(n),
+         'valueExpr': f"{comp} < 0 ? '·' : concat({comp})", 'colorExpr': f"{comp} >= 0 ? {comp_color(comp)} : ''",
+         'highlightExpr': f"idx == {k('u')} or (idx == {k('v')} and {k('v')} >= 0)"},
+        {'id': 'components', 'type': 'array', 'label': 'components', 'codeSymbol': 'components', 'labelSide': 'left', 'itemType': 'text', 'origin': [-2.6, -3.4, 0],
+         'cellSize': 1.7, 'fontSize': 15, 'indexFontSize': 10, 'axisLabels': 'plane',
+         'lengthExpr': str(m), 'valueExpr': "dataTable('dagNodes', idx, 'members')", 'colorExpr': comp_color('idx'),
+         'highlightExpr': f"idx == {k('i')}"},
+        {'id': 'dag', 'type': 'array', 'label': 'dag', 'codeSymbol': 'dag', 'labelSide': 'left', 'itemType': 'text', 'origin': [5.6, -1.0, 0],
+         'cellSize': 1.7, 'fontSize': 15, 'indexFontSize': 10, 'axisLabels': 'plane',
+         'lengthExpr': f"arrayCount({k('dagText')})", 'valueExpr': f"arrayAt({k('dagText')}, idx)", 'colorExpr': comp_color('idx'),
+         'highlightExpr': f"idx == {k('ci')}"},
+        lbl('i', f"{k('i')} < 0 ? 'i: —' : concat('i = ', {k('i')})", None, L('for i, members in enumerate(components)')),
+        lbl('u', f"{k('u')} < 0 ? 'u: —' : concat('u = ', {k('u')})", ['graph', k('u')], L('for u in range(n)')),
+        lbl('v', f"{k('v')} < 0 ? 'v: —' : concat('v = ', {k('v')})", ['graph', k('v')], L('for v in adj[u]')),
+        {**lbl('test', f"equalText({k('test')}, '') ? '—' : {k('test')}", None, L('if comp[u] != comp[v]')), 'highlightExpr': f"not equalText({k('test')}, '')"},
+    ]
+    step = {'id': 'condensation', 'title': 'Condensation: one node per component', 'description': 'Number the nodes by component, then keep the edges that cross.',
+            'descriptionExpr': k('message'), 'remove': [{'id': '*'}, {'type': 'slider'}],
+            'sliders': [{'id': 'frame', 'label': 'Execution state', 'min': 0, 'max': len(trace) - 1, 'step': 1, 'default': 0}],
+            'codeRef': code_ref('scc', 'condense', None, trace), 'add': elements}
+    tables = {'condense': trace,
+              'dagNodes': [{'x': x, 'y': y, 'name': '{' + ', '.join(map(str, sorted(c))) + '}', 'members': ' '.join(map(str, c))}
+                           for (x, y), c in zip(CON_POS, components)]}
+    return step, tables
 
 
 def scc_scene(header):
@@ -6652,11 +7055,21 @@ def scc_scene(header):
         {**label('test', f"equalText({tr('test')}, '') ? '—' : {tr('test')}", None, L('if low[u] == disc[u]'), 'scc'),
          'highlightExpr': f"not equalText({tr('test')}, '')"},
     ]
-    return run_scene('scc', 'Mutual reachability (strongly connected components)', header, """**Signal:** a **directed** graph and groups in which everyone reaches everyone: mutual dependencies, cycles of imports, "can every city reach every other", or shrinking a graph with cycles into a DAG so that topological order or DP applies.
+    scene = run_scene('scc', 'Mutual reachability (strongly connected components)', header, """**Signal:** a **directed** graph and groups in which everyone reaches everyone: mutual dependencies, cycles of imports, "can every city reach every other", or shrinking a graph with cycles into a DAG so that topological order or DP applies.
 
 In an undirected graph, "connected" is simple: a search from any node finds its whole piece. With directions it splits in two: `u` may reach `v` without `v` reaching `u`. A **strongly connected component** (SCC) is a largest set of nodes that all reach each other. Every node is in exactly one; a node on no cycle is a component of its own.
 
-**Tarjan's algorithm** is the bridge-finding DFS with one addition: a **stack** of nodes that have been reached but not yet placed in a component.
+The scene shows two algorithms on the same graph (two cycles, 0 → 1 → 2 → 0 and 3 → 4 → 5 → 3, joined by 1 → 3, and node 6 with edges in from both). **Kosaraju's** comes first because it needs nothing beyond a plain DFS; **Tarjan's** does the job in one pass.
+
+**Kosaraju's algorithm (first step)** is two plain searches:
+
+1. **Search the graph and record finish order.** A node finishes when everything it reaches is done, so the node that finishes **last** lies in a component that no other component leads into.
+2. **Reverse every edge.** Mutual reachability does not care about direction, so the components are unchanged. But a component nothing led into is now one nothing leads **out of**.
+3. **Search the reversed graph, latest finish first.** The first search starts in that sealed component and collects exactly it. Each later search is walled in by the components already numbered, so it too collects exactly one.
+
+The components come out in topological order, sources first. It is easy to remember and has no low-links, at the price of two passes and a second copy of the graph. **Watch for:** the edges flipping one at a time, then 3 looking at 1 in the second search and stopping, because 1 already has a component.
+
+**Tarjan's algorithm (second step)** is the bridge-finding DFS with one addition: a **stack** of nodes that have been reached but not yet placed in a component.
 
 - On arrival, stamp `disc[u] = low[u]` and **push** `u`.
 - A **tree edge** to a new node: recurse, then `low[u] = min(low[u], low[v])`.
@@ -6666,11 +7079,17 @@ In an undirected graph, "connected" is simple: a search from any node finds its 
 
 **The stack is not the call stack.** A node stays on it after its call returns, until the first node of its component finishes. Watch 2 in this run: `dfs(2)` returns, but 2 waits on the stack until `dfs(0)` ends.
 
-**This run:** a cycle 0 → 1 → 2 → 0, a second cycle 3 → 4 → 5 → 3 entered by 1 → 3, and node 6 with edges in from both. Node 6 finishes first, alone. When 5 later looks at 6, it is off the stack and the edge is ignored: the frame to watch. Then {3, 4, 5} comes off, then {0, 1, 2}.
+**Tarjan's run:** node 6 finishes first, alone. When 5 later looks at 6, it is off the stack and the edge is ignored: the frame to watch. Then {3, 4, 5} comes off, then {0, 1, 2}.
 
 **The order they come out in** is a reverse topological order of the components: the one with no edges leaving it first. Shrink each component to a single node and what remains, the **condensation**, is always a DAG.
 
-**Kosaraju's algorithm** is the alternative, with two plain DFS passes and no low-links: (1) DFS the graph and record nodes in finish order; (2) reverse every edge; (3) DFS the reversed graph taking starts in decreasing finish order: each search collects one component. Easier to remember, twice the passes, and it needs the reversed graph. Both are O(V + E).
+**Building the condensation (third step)** is a second function in Tarjan's file. It calls `tarjan_scc` for the components (Kosaraju's would do as well) and then needs one pass over the edges:
+
+1. **Number every node by its component:** `comp[u]`.
+2. **Keep an edge `u → v` only when `comp[u] != comp[v]`,** as the edge `comp[u] → comp[v]`. An edge inside a component disappears with it.
+3. **Collect them in a set,** since several edges can join the same two components.
+
+It is also called the **component graph**. It cannot contain a cycle: a cycle through two components would make their nodes mutually reachable, so they would have been one component. That is what makes it useful: topological order and DP over a DAG now apply to a graph that had cycles. **Watch for:** the three edges that turn purple, and the six that do not.
 
 **Pitfalls:**
 - **Testing `visited` instead of `on_stack`.** An edge into a finished component would pull `low[u]` down and merge components that are not mutually reachable.
@@ -6680,10 +7099,23 @@ In an undirected graph, "connected" is simple: a search from any node finds its 
 **Cost:** O(V + E) time, O(V) space.
 
 **Practice:** Course Schedule (a cycle exists exactly when some component has more than one node, or a self-loop), Critical Connections in a Network (the undirected cousin), Maximum Employees to Be Invited to a Meeting, Minimum Edge Reversals / "make the graph strongly connected" problems on the condensation.""",
-        'Explain strongly connected components and Tarjan\'s algorithm: the stack of unassigned nodes, why an edge to a node on the stack lowers low[u] and an edge to a node off the stack is ignored, and why low[u] == disc[u] marks the first node of a component. Ask the learner to predict which nodes are popped, and what would go wrong with a plain visited test. Compare with Kosaraju\'s two passes and with bridge-finding.',
+        'Explain strongly connected components and Tarjan\'s algorithm: the stack of unassigned nodes, why an edge to a node on the stack lowers low[u] and an edge to a node off the stack is ignored, and why low[u] == disc[u] marks the first node of a component. Ask the learner to predict which nodes are popped, and what would go wrong with a plain visited test. In the first step (Kosaraju), ask why the node that finishes last is a safe place to start the second search, what reversing the edges changes and what it leaves alone, and why a search on the reversed graph cannot leak into a component already numbered. Then compare the two: Kosaraju is two plain passes and a reversed copy, Tarjan one pass with low-links, and they report the components in opposite orders. Compare both with bridge-finding. In the third step (the condensation), ask which edges survive and why, why a set is used, and why the result can never contain a cycle; ask what it is good for (topological order and DP on a graph that had cycles).',
         'tarjan_scc.py', SCC_SOURCE, trace, elements, sections=scc_sections(), annotations=scc_annotations(),
         data={'sccNodes': [{'x': x, 'y': y, 'adj': a} for (x, y), a in zip(SCC_POS, adj)]}, call_entry=line_of(SCC_SOURCE, 'def dfs(u)'),
         first={'title': 'Tarjan: one DFS and a stack', 'description': 'Two cycles and a sink: which nodes reach each other?'})
+    # Kosaraju's run comes first: it needs nothing beyond a plain DFS. Tarjan's step then clears the view for its own
+    # run and names its own code file, which was the scene's.
+    first, kosaraju = kosaraju_step()
+    tarjan = scene['steps'][0]
+    tarjan.update(remove=[{'id': '*'}, {'type': 'slider'}], codeRef=scene['codeRef'])
+    # Last, the components Tarjan's run returned shrink to single nodes.
+    third, tables = condensation_step()
+    scene['steps'] = [first, tarjan, third]
+    scene['codeRef'] = first['codeRef']
+    scene['description'] = kosaraju[0]['message']
+    scene['data']['kosaraju'] = kosaraju
+    scene['data'].update(tables)
+    return scene
 
 
 # ── Euler path: Hierholzer's walk on a directed graph where the first walk gets stuck with edges unused ──
@@ -7890,7 +8322,7 @@ GLOSSARY = {
     'bipartite matching': _g('Pairing nodes across the two sides of a bipartite graph, each used at most once. Maximum matching is a max flow with unit capacities.', ['matching']),
     "Tarjan's algorithm": _g('Strongly connected components in one DFS: each node gets a discovery time and a low-link, waits on a stack, and a node whose low-link equals its own discovery time closes a component, popped off the stack. $O(V + E)$.', ['Tarjan']),
     "Kosaraju's algorithm": _g('Strongly connected components in two DFS passes: record the finish order on the graph, then search the reversed graph in decreasing finish order; each tree of the second pass is one component. $O(V + E)$.', ['Kosaraju']),
-    'condensation': _g('The graph left when each strongly connected component is collapsed to a single node. It is always a DAG, so it can be sorted topologically.', ['condensation graph']),
+    'condensation': _g('The graph left when each strongly connected component is collapsed to a single node. It is always a DAG, so it can be sorted topologically.', ['condensation graph', 'component graph']),
     'discovery time': _g('The step at which a DFS first reaches a node, counted up from 0. An ancestor always has a smaller one than its descendants.', ['discovery times']),
     'Ford-Fulkerson': _g('The max-flow method: while the residual graph has an augmenting path, push its bottleneck along it. How the path is found is left open; with BFS it is Edmonds-Karp.', ['Ford-Fulkerson method']),
     'Edmonds-Karp': _g('Ford-Fulkerson with each augmenting path found by BFS, so always a shortest one. That bounds the rounds: $O(V \\cdot E^2)$ whatever the capacities.'),
@@ -8009,8 +8441,8 @@ CONCEPTS = [
     _c('dsa.discovery-time', 'Discovery Time', 'concept', 'discovery time', refs=[_at('bridge-ideas', 'discovery-time', 'When the search first arrives')]),
     _c('dsa.scc', 'Strongly Connected Component', 'concept', 'strongly connected component', refs=[_at('scc', None, 'Mutual reachability')]),
     _c('dsa.tarjan-scc', "Tarjan's SCC Algorithm", 'technique', "Tarjan's algorithm", refs=[_at('scc', 'run', 'One DFS and a stack')]),
-    _c('dsa.kosaraju', "Kosaraju's Algorithm", 'technique', "Kosaraju's algorithm"),
-    _c('dsa.condensation', 'Condensation Graph', 'concept', 'condensation'),
+    _c('dsa.kosaraju', "Kosaraju's Algorithm", 'technique', "Kosaraju's algorithm", refs=[_at('scc', 'kosaraju', 'Two searches and a reversed graph')]),
+    _c('dsa.condensation', 'Condensation Graph', 'concept', 'condensation', refs=[_at('scc', 'condensation', 'One node per component')]),
     # Euler paths and flow
     _c('dsa.hierholzer', "Hierholzer's Algorithm", 'technique', "Hierholzer's algorithm", refs=[_at('euler-path', None, 'Use every edge once')]),
     _c('dsa.euler-path', 'Euler Path', 'problem', 'Euler path', refs=[_at('euler-path', None, 'Euler path')]),
@@ -8137,6 +8569,8 @@ RELATIONS = [
     _r('dsa.kosaraju', 'uses', 'dsa.dfs-finish-order'),
     _r('dsa.condensation', 'uses', 'dsa.scc', 'One node per component.'),
     _r('dsa.condensation', 'specializes', 'dsa.dag'),
+    _r('dsa.tarjan-scc', 'related-to', 'dsa.condensation', 'Its components come out in reverse topological order of the condensation.'),
+    _r('dsa.kosaraju', 'related-to', 'dsa.condensation', 'Its components come out in topological order of the condensation.'),
     _r('dsa.scc', 'related-to', 'dsa.dag', 'Contracting each component gives a DAG.'),
     _r('dsa.scc', 'specializes', 'dsa.connected-components', 'For directed graphs: every node reaches every other.'),
     # Euler paths and flow
