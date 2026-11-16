@@ -130,3 +130,360 @@ function offByOneFixed(nums: number[], k: number) {
     emit(L('return window'), `It returns ${v.window}, and window matched the cells on all ${n - k} slides. The only change from off_by_one is right − k for right − k + 1. This update is the heart of the main code, which also keeps the best sum seen.`, 'Done');
     return trace;
 }
+
+// ── Running totals (prefix sum) ──
+
+export const PREP_PREFIX_SOURCE = `def prefix_indices(nums):
+    n = len(nums)
+    prefix = [0] * (n + 1)  # one more entry than nums
+    for m in range(1, n + 1):  # m: how many numbers are summed
+        last = m - 1  # the last index that prefix[m] covers
+        prefix[m] = prefix[m - 1] + nums[last]
+    return prefix`;
+
+export const PREP_RANGE_SUM_SOURCE = `def range_sum_wrong(prefix, i, j):
+    return prefix[j] - prefix[i]  # wrong: stops before nums[j]
+
+
+def range_sum_fixed(prefix, i, j):
+    return prefix[j + 1] - prefix[i]  # fixed: through nums[j]`;
+
+/** What prefix[m] covers. Per frame: m (the entry being filled; −1 none), last (the last index of nums it covers), prefix. */
+export function prepPrefixTrace(nums: number[]) {
+    const L = lineIn(PREP_PREFIX_SOURCE), n = nums.length;
+    const v = { m: -1, last: -1, prefix: [] as number[], mText: 'm: —', lastText: 'last: —', coversText: 'prefix[m] covers: —', sizeText: 'len(prefix): —' };
+    const { trace, emit } = recorder(v);
+    emit(L('n = len(nums)'), `n = ${n} numbers, at indices 0 to ${n - 1}.`);
+    v.prefix = Array<number>(n + 1).fill(0); v.sizeText = `len(prefix) = n + 1 = ${n + 1}`;
+    emit(L('prefix = [0] * (n + 1)'), `prefix has n + 1 = ${n + 1} entries, at indices 0 to ${n}: one more than nums. prefix[0] stays 0, the sum of no numbers.`);
+    for (let m = 1; m <= n; m++) {
+        v.m = m; v.mText = `m = ${m}`;
+        emit(L('for m in range(1, n + 1)'), m === 1 ? `range(1, n + 1) is 1 to ${n}. m counts how many numbers are summed, so it starts at 1 and reaches n itself.`
+            : m === n ? `m = ${n} = n: prefix[n] sums all ${n} numbers. range(1, n + 1) includes n; range(1, n) would leave the last entry at 0.`
+            : `m = ${m}: the first ${m} numbers.`);
+        v.last = m - 1; v.lastText = `last = m - 1 = ${m - 1}`; v.coversText = `prefix[${m}] covers nums[0..${m - 1}]`;
+        emit(L('last = m - 1'), m === 1 ? 'The first m = 1 numbers are index 0 alone: the last index covered is m − 1 = 0. prefix[m] never includes nums[m].'
+            : `The first ${m} numbers end at index ${m - 1}.`);
+        v.prefix = v.prefix.slice(); v.prefix[m] = v.prefix[m - 1]! + nums[m - 1]!;
+        emit(L('prefix[m] = prefix[m - 1] + nums[last]'), `prefix[${m}] = prefix[${m - 1}] + nums[${m - 1}] = ${v.prefix[m - 1]} + ${nums[m - 1]} = ${v.prefix[m]}: the sum of nums[0..${m - 1}].`);
+    }
+    emit(L('return prefix'), 'prefix[m] is the sum of the first m numbers, nums[0..m − 1]. So the sum THROUGH index j is prefix[j + 1], and the sum BEFORE index i is prefix[i]. The next step gets one of them wrong.', 'Done');
+    return trace;
+}
+
+/**
+ * The range sum with one index off, then fixed, on the scene's queries. Per frame: i, j (the range; −1 none), hi (the
+ * prefix entry used for the range's end; −1), fixed (0 the mistake, 1 the fix), got, truth, bad, prefix, and label texts.
+ */
+export function prepRangeSumTrace(nums: number[], queries: [number, number][]) {
+    const at = lineIn(PREP_RANGE_SUM_SOURCE), n = nums.length;
+    const prefix = [0]; for (const x of nums) prefix.push(prefix[prefix.length - 1]! + x);
+    const sum = (a: number, b: number) => nums.slice(a, b + 1).reduce((s, x) => s + x, 0);
+    const v = { i: -1, j: -1, hi: -1, fixed: 0, got: 0, truth: 0, bad: 0, prefix,
+        callText: 'range: —', gotText: 'returns: —', truthText: 'the cells add up to: —', verdict: '—' };
+    const { trace, emit } = recorder(v);
+    for (const fixed of [0, 1]) {
+        const name = fixed ? 'range_sum_fixed' : 'range_sum_wrong', L = (text: string) => at(text, `def ${name}(`);
+        v.fixed = fixed;
+        queries.forEach(([i, j], q) => {
+            v.i = i; v.j = j; v.hi = -1; v.truth = sum(i, j); v.bad = 0;
+            v.callText = `${name}(prefix, ${i}, ${j})`; v.gotText = 'returns: —'; v.truthText = `nums[${i}..${j}] adds up to ${v.truth}`; v.verdict = '—';
+            emit(L(`def ${name}(`), q === 0 && !fixed ? `Asked for the sum of nums[${i}..${j}], both ends included: ${nums.slice(i, j + 1).join(' + ')} = ${v.truth}.`
+                : q === 0 ? `The same two queries, with the index put right. nums[${i}..${j}] adds up to ${v.truth}.`
+                : `Next query: nums[${i}..${j}] adds up to ${v.truth}.`);
+            v.hi = fixed ? j + 1 : j; v.got = prefix[v.hi]! - prefix[i]!; v.bad = v.got === v.truth ? 0 : 1;
+            v.gotText = `prefix[${v.hi}] - prefix[${i}] = ${prefix[v.hi]} - ${prefix[i]} = ${v.got}`; v.verdict = v.bad ? `off by ${Math.abs(v.got - v.truth)}: nums[${j}] is missing` : 'they agree';
+            const last = fixed === 1 && q === queries.length - 1;
+            emit(L('return prefix['), fixed
+                ? `prefix[j + 1] = prefix[${j + 1}] is the sum through index ${j}; prefix[${i}] is the sum before index ${i}. Their difference is ${v.got}: exactly nums[${i}..${j}].`
+                    + (last ? ' The only change is j + 1 for j. This subtraction is the main code\'s range_sum.' : '')
+                : `prefix[j] = prefix[${j}] is the sum of nums[0..${j - 1}]: it stops BEFORE index ${j}. So this returns ${v.got}, the sum of nums[${i}..${j - 1}], and nums[${j}] = ${nums[j]} is lost. No error, and index ${j} is a valid entry of prefix.`
+                    + (q === queries.length - 1 ? ' Next, the same queries with the index fixed.' : ''), last ? 'Done' : 'Running');
+        });
+    }
+    if (n < 1) throw new Error('empty input');
+    return trace;
+}
+
+// ── Halve the search (binary search) ──
+
+export const PREP_SEARCH_SOURCE = `def search_range(nums, target):
+    lo, hi = 0, len(nums) - 1  # both ends included
+    while lo <= hi:  # the range lo .. hi still holds an index
+        mid = (lo + hi) // 2  # the middle, rounded down
+        if nums[mid] == target:
+            return mid
+        if nums[mid] < target:
+            lo = mid + 1  # mid is ruled out too
+        else:
+            hi = mid - 1  # mid is ruled out too
+    return -1`;
+
+const searchBody = (cond: string) => `    lo, hi = 0, len(nums) - 1
+    while ${cond}
+        mid = (lo + hi) // 2
+        if nums[mid] == target:
+            return mid
+        if nums[mid] < target:
+            lo = mid + 1
+        else:
+            hi = mid - 1
+    return -1`;
+export const PREP_SEARCH_OFF_SOURCE = `def search_wrong(nums, target):
+${searchBody('lo < hi:  # wrong: stops with one index left')}
+
+
+def search_fixed(nums, target):
+${searchBody('lo <= hi:  # fixed: one index is still a range')}`;
+
+/** One binary search on a plain sorted array. `strict` loops on lo < hi (the mistake). Columns as prepSearchTrace. */
+function searchRun(source: string, fn: string, nums: number[], target: number, strict: boolean, intro: string, outro: (found: number) => string, last: boolean) {
+    const at = lineIn(source), L = (text: string) => at(text, `def ${fn}(`), n = nums.length;
+    const v = { nums, target, lo: 0, hi: n - 1, mid: -1, found: -1, bad: 0, fixed: strict ? 0 : 1,
+        loText: 'lo = 0', hiText: `hi = ${n - 1}`, midText: 'mid: —', sizeText: `in range: ${n} items`, cmpText: 'nums[mid]: —', resultText: 'returns: —' };
+    const { trace, emit } = recorder(v);
+    const size = () => { v.sizeText = v.hi >= v.lo ? `in range: hi - lo + 1 = ${v.hi - v.lo + 1}` : 'in range: 0 (lo passed hi)'; };
+    size();
+    emit(L('lo, hi = 0, len(nums) - 1'), intro);
+    let lo = 0, hi = n - 1, result = -1;
+    for (;;) {
+        const go = strict ? lo < hi : lo <= hi, items = hi - lo + 1;
+        emit(L('while lo <'), go ? `lo = ${lo}, hi = ${hi}: ${items} item${items === 1 ? '' : 's'} left, so look again.`
+            : items === 1 ? `lo = hi = ${lo}: one index is left, nums[${lo}] = ${nums[lo]}, and lo < hi is False, so the loop stops without looking at it.`
+            : `lo = ${lo} has passed hi = ${hi}: the range is empty, nothing is left to look at.`);
+        if (!go) break;
+        const mid = (lo + hi) >> 1;
+        v.mid = mid; v.midText = `mid = (${lo} + ${hi}) // 2 = ${mid}`; v.cmpText = `nums[mid] = ${nums[mid]}`;
+        emit(L('mid = (lo + hi) // 2'), `mid = (${lo} + ${hi}) // 2 = ${mid}, rounded down${items % 2 === 0 ? ': with an even count it is the left of the two middle items' : ''}. It is always inside lo..hi.`);
+        const x = nums[mid]!;
+        v.cmpText = `nums[mid] = ${x} ${x === target ? '==' : x < target ? '<' : '>'} ${target}`;
+        emit(L('if nums[mid] == target'), x === target ? `nums[${mid}] = ${x} is the target.` : `nums[${mid}] = ${x} is not ${target}.`);
+        if (x === target) { result = mid; v.found = mid; v.resultText = `returns ${mid}`; emit(L('return mid'), outro(mid), last ? 'Done' : 'Running'); return trace; }
+        emit(L('if nums[mid] < target'), x < target ? `${x} < ${target}: the target is to the right of mid.` : `${x} > ${target}: the target is to the left of mid.`);
+        if (x < target) { lo = mid + 1; v.lo = lo; v.loText = `lo = mid + 1 = ${lo}`; size();
+            emit(L('lo = mid + 1'), `nums[${mid}] is too small, and so is everything left of it. mid itself is ruled out, so lo = mid + 1 = ${lo}, not mid.`); }
+        else { hi = mid - 1; v.hi = hi; v.hiText = `hi = mid - 1 = ${hi}`; size();
+            emit(L('hi = mid - 1'), `nums[${mid}] is too big, and so is everything right of it. mid itself is ruled out, so hi = mid - 1 = ${hi}, not mid.`); }
+    }
+    v.bad = nums.includes(target) ? 1 : 0; v.resultText = 'returns -1';
+    emit(L('return -1'), outro(result), last ? 'Done' : 'Running');
+    return trace;
+}
+
+/**
+ * lo, mid and hi on a plain sorted array. Per frame: nums, target, lo, hi (the range, both included), mid (−1 none
+ * yet), found (the index returned; −1), bad (1 when it returns −1 though the target is there), fixed, label texts.
+ */
+export function prepSearchTrace(nums: number[], target: number) {
+    return searchRun(PREP_SEARCH_SOURCE, 'search_range', nums, target, false,
+        `A plain sorted array, no rotation. lo = 0 and hi = n − 1 = ${nums.length - 1} are both indices the target may be at, so the range lo..hi holds hi − lo + 1 = ${nums.length} items.`,
+        found => `Found at index ${found}. Three things to keep: hi starts at n − 1, the loop runs while lo <= hi, and each move steps PAST mid (mid + 1, mid − 1). The main code keeps all three and only adds which half to keep.`, true);
+}
+
+/** The search that stops one index early (lo < hi), then fixed, both on a target that is the last index left. */
+export function prepSearchOffTrace(nums: number[], target: number) {
+    return [
+        ...searchRun(PREP_SEARCH_OFF_SOURCE, 'search_wrong', nums, target, true,
+            `The same search with one comparison changed: while lo < hi. The target ${target} is in the array.`,
+            () => `It returns −1, though ${target} is at index ${nums.indexOf(target)}: the one index left was never looked at. No error, and on many targets this loop still finds the answer. Next, the same search fixed.`, false),
+        ...searchRun(PREP_SEARCH_OFF_SOURCE, 'search_fixed', nums, target, false,
+            `search_fixed: the same search with while lo <= hi.`,
+            found => `Found at index ${found}. With lo == hi the range still holds one index, so lo <= hi must let the loop run once more. The only change is <= for <.`, true),
+    ];
+}
+
+// ── Reuse answers (1D dynamic programming) ──
+
+export const PREP_DP_SOURCE = `def dp_indices(houses):
+    n = len(houses)
+    size = n + 1  # dp[0]: no houses; dp[n]: all of them
+    for i in range(2, n + 1):  # dp[0] and dp[1] are set by hand
+        house = i - 1  # the i-th house, as an index into houses
+        skip_from = i - 1  # the answer for one house fewer
+        take_from = i - 2  # the answer for two houses fewer
+    return size`;
+
+const robBody = (index: string) => `    dp = [0] * (len(houses) + 1)
+    dp[1] = houses[0]
+    for i in range(2, len(houses) + 1):
+        take = dp[i - 2] + houses[${index}
+        dp[i] = max(dp[i - 1], take)
+    return dp[-1]`;
+export const PREP_DP_OFF_SOURCE = `def rob_wrong(houses):
+${robBody('i]  # wrong: the house after the i-th')}
+
+
+def rob_fixed(houses):
+${robBody('i - 1]  # fixed: the i-th house')}`;
+
+/** The indices of a dp array one longer than its input. Per frame: i, house, skipFrom, takeFrom (−1 none), dp (zeros). */
+export function prepDpTrace(houses: number[]) {
+    const L = lineIn(PREP_DP_SOURCE), n = houses.length;
+    const v = { i: -1, house: -1, skipFrom: -1, takeFrom: -1, dp: Array<number>(n + 1).fill(0), shown: 0,
+        sizeText: 'size: —', iText: 'i: —', houseText: 'house: —', skipText: 'skip_from: —', takeText: 'take_from: —' };
+    const { trace, emit } = recorder(v);
+    emit(L('n = len(houses)'), `n = ${n} houses, at indices 0 to ${n - 1}.`);
+    v.shown = 1; v.sizeText = `size = n + 1 = ${n + 1}`;
+    emit(L('size = n + 1'), `dp gets n + 1 = ${n + 1} entries, at indices 0 to ${n}. dp[i] is the answer for the FIRST i houses: dp[0] is for no houses and dp[${n}] for all ${n}. Its values do not matter in this step, only its indices.`);
+    for (let i = 2; i <= n; i++) {
+        v.i = i; v.iText = `i = ${i}`;
+        emit(L('for i in range(2, n + 1)'), i === 2 ? `range(2, n + 1) is 2 to ${n}. i counts houses, not an index of houses; dp[0] and dp[1] are filled before the loop.`
+            : i === n ? `i = ${n} = n: the last entry, dp[n]. range(2, n + 1) includes n.` : `i = ${i}: the first ${i} houses.`);
+        v.house = i - 1; v.houseText = `house = i - 1 = ${i - 1}`;
+        emit(L('house = i - 1'), i === 2 ? 'The 2nd house is houses[1]: counting from 1, indexing from 0. So the house that dp[i] decides about is houses[i − 1], never houses[i].'
+            : i === n ? `The last house is houses[${n - 1}]. houses[${n}] does not exist: using houses[i] here would run off the end.` : `The ${i}th house is houses[${i - 1}].`);
+        v.skipFrom = i - 1; v.skipText = `skip_from = i - 1 = ${i - 1}`;
+        emit(L('skip_from = i - 1'), `Skipping this house leaves the first ${i - 1}: their answer is dp[${i - 1}].`);
+        v.takeFrom = i - 2; v.takeText = `take_from = i - 2 = ${i - 2}`;
+        emit(L('take_from = i - 2'), `Taking it rules out its neighbour, leaving the first ${i - 2}: their answer is dp[${i - 2}]. i − 2 is never negative because the loop starts at 2.`);
+    }
+    emit(L('return size'), 'Two different kinds of number share the letter i: dp[i − 1] and dp[i − 2] index dp, while houses[i − 1] indexes houses. The same "i − 1" means "one house fewer" in dp and "this house" in houses. The next step mixes them up.', 'Done');
+    return trace;
+}
+
+/**
+ * The house index one off, then fixed. Per frame: i, house (the index of houses read; −1 none or out of range), dp,
+ * want (what dp[i] should be), bad, fixed, crashed (1 on the IndexError), and label texts.
+ */
+export function prepDpOffTrace(houses: number[]) {
+    const at = lineIn(PREP_DP_OFF_SOURCE), n = houses.length;
+    const truth = [0, houses[0]!]; for (let i = 2; i <= n; i++) truth.push(Math.max(truth[i - 1]!, truth[i - 2]! + houses[i - 1]!));
+    const v = { i: -1, house: -1, dp: [] as number[], want: 0, bad: 0, fixed: 0, crashed: 0,
+        iText: 'i: —', takeText: 'take: —', cellText: 'dp[i]: —', wantText: 'should be: —', verdict: '—' };
+    const { trace, emit } = recorder(v);
+    for (const fixed of [0, 1]) {
+        const name = fixed ? 'rob_fixed' : 'rob_wrong', L = (text: string) => at(text, `def ${name}(`);
+        Object.assign(v, { i: -1, house: -1, dp: Array<number>(n + 1).fill(0), bad: 0, fixed, crashed: 0, iText: 'i: —', takeText: 'take: —', cellText: 'dp[i]: —', wantText: 'should be: —', verdict: '—' });
+        emit(L('dp = [0] * (len(houses) + 1)'), fixed ? 'rob_fixed: the same loop with houses[i − 1].' : 'The main code\'s loop with one index changed: houses[i] in place of houses[i − 1].');
+        v.dp = v.dp.slice(); v.dp[1] = houses[0]!;
+        emit(L('dp[1] = houses[0]'), `dp[1] = houses[0] = ${houses[0]}: one house, take it. Correct so far.`);
+        for (let i = 2; i <= n; i++) {
+            v.i = i; v.iText = `i = ${i}`; v.house = -1; v.want = truth[i]!; v.wantText = `dp[${i}] should be ${truth[i]}`; v.bad = 0; v.verdict = 'dp[i] not set yet'; v.takeText = 'take: —'; v.cellText = 'dp[i]: —';
+            emit(L('for i in range(2, len(houses) + 1)'), `i = ${i}: decide about the ${i === 2 ? '2nd' : i === 3 ? '3rd' : `${i}th`} house, houses[${i - 1}] = ${houses[i - 1]}.`);
+            const idx = fixed ? i - 1 : i;
+            if (idx >= n) {
+                v.crashed = 1; v.takeText = `take = dp[${i - 2}] + houses[${idx}]`; v.verdict = 'IndexError';
+                emit(L('take = dp[i - 2] + houses['), `houses[${idx}] does not exist: the last index is ${n - 1}. Python raises IndexError here and the function never returns. Until now it was wrong silently: every dp[i] used the house AFTER the one it was deciding about. Next, the same loop fixed.`);
+                break;
+            }
+            v.house = idx; const take = v.dp[i - 2]! + houses[idx]!;
+            v.takeText = `take = dp[${i - 2}] + houses[${idx}] = ${v.dp[i - 2]} + ${houses[idx]} = ${take}`;
+            emit(L('take = dp[i - 2] + houses['), fixed ? `houses[i − 1] = houses[${idx}] = ${houses[idx]} is the ${i === 2 ? '2nd' : i === 3 ? '3rd' : `${i}th`} house: take = ${take}.`
+                : `It reads houses[i] = houses[${idx}] = ${houses[idx]}, the house AFTER the one being decided (houses[${i - 1}] = ${houses[i - 1]}). take = ${take}.`);
+            v.dp = v.dp.slice(); v.dp[i] = Math.max(v.dp[i - 1]!, take);
+            v.bad = v.dp[i] === truth[i] ? 0 : 1; v.cellText = `dp[${i}] = max(${v.dp[i - 1]}, ${take}) = ${v.dp[i]}`; v.verdict = v.bad ? `off by ${Math.abs(v.dp[i]! - truth[i]!)}` : fixed ? 'they agree' : 'they agree (by luck)';
+            emit(L('dp[i] = max(dp[i - 1], take)'), v.bad ? `dp[${i}] = ${v.dp[i]}, but the best for the first ${i} houses is ${truth[i]}. No error: houses[${idx}] is a valid index.`
+                : `dp[${i}] = ${v.dp[i]}${fixed ? `, the best for the first ${i} houses.` : ', which happens to be right: an off-by-one can hide on some inputs.'}`);
+        }
+        if (fixed) { v.house = -1;
+            emit(L('return dp[-1]'), `It returns dp[-1] = ${v.dp[n]}, and every dp[i] matched. The only change is houses[i − 1] for houses[i]. This is the main code's recurrence.`, 'Done'); }
+    }
+    return trace;
+}
+
+// ── Fill a table (2D dynamic programming) ──
+
+export const PREP_TABLE_SOURCE = `def table_indices(a, b):
+    rows, cols = len(b) + 1, len(a) + 1  # an extra row and column: the empty prefixes
+    for i in range(1, rows):  # row i: the first i letters of b
+        for j in range(1, cols):  # column j: the first j letters of a
+            letter_b = b[i - 1]  # the i-th letter of b
+            letter_a = a[j - 1]  # the j-th letter of a
+    return rows * cols`;
+
+const lcsBody = (from: string, note: string) => `    dp = [[0] * (len(a) + 1) for _ in range(len(b) + 1)]
+    for i in range(${from}len(b) + 1):${note}
+        for j in range(${from}len(a) + 1):
+            if b[i - 1] == a[j - 1]:
+                dp[i][j] = dp[i - 1][j - 1] + 1
+            else:
+                dp[i][j] = max(dp[i - 1][j], dp[i][j - 1])
+    return dp[-1][-1]`;
+export const PREP_TABLE_OFF_SOURCE = `def lcs_wrong(a, b):
+${lcsBody('', '  # wrong: row 0 and column 0 are the empty prefixes')}
+
+
+def lcs_fixed(a, b):
+${lcsBody('1, ', '  # fixed: start at 1')}`;
+
+const rowsOf = (dp: number[][]) => Object.fromEntries(dp.map((r, k) => [`r${k}`, r.slice()])) as Record<string, number[]>;
+
+/** The indices of a table one row and column larger than its strings. Per frame: i, j (−1 none), r0…: the table (zeros). */
+export function prepTableTrace(a: string, b: string) {
+    const L = lineIn(PREP_TABLE_SOURCE), rows = b.length + 1, cols = a.length + 1;
+    const zeros = Array.from({ length: rows }, () => Array<number>(cols).fill(0));
+    const v = { i: -1, j: -1, shown: 0, ...rowsOf(zeros), sizeText: 'rows, cols: —', iText: 'i: —', jText: 'j: —', bText: 'letter_b: —', aText: 'letter_a: —', cellText: 'cell: —' };
+    const { trace, emit } = recorder(v);
+    v.shown = 1; v.sizeText = `rows, cols = ${rows}, ${cols}`;
+    emit(L('rows, cols = len(b) + 1, len(a) + 1'), `b has ${b.length} letters and a has ${a.length}, so the table is ${rows} rows by ${cols} columns: one extra of each. Row 0 and column 0 stand for "no letters yet" and stay 0. Its values do not matter in this step, only its indices.`);
+    const ord = (k: number) => k === 1 ? '1st' : k === 2 ? '2nd' : k === 3 ? '3rd' : `${k}th`;
+    for (let i = 1; i < rows; i++) {
+        v.i = i; v.iText = `i = ${i}`; v.bText = 'letter_b: —';
+        emit(L('for i in range(1, rows)'), i === 1 ? `range(1, rows) is 1 to ${rows - 1}: row 0 is skipped. Row i is for the first i letters of b.`
+            : i === rows - 1 ? `i = ${i}, the last row: all ${b.length} letters of b.` : `Row ${i}: the first ${i} letters of b.`);
+        for (let j = 1; j < cols; j++) {
+            // The first row in full; later rows only their last cell: the pattern does not change.
+            if (i > 1 && j < cols - 1) continue;
+            v.j = j; v.jText = `j = ${j}`; v.cellText = `cell = dp[${i}][${j}]`;
+            if (i === 1 && (j === 1 || j === cols - 1))
+                emit(L('for j in range(1, cols)'), j === 1 ? `range(1, cols) is 1 to ${cols - 1}: column 0 is skipped. Column j is for the first j letters of a.` : `j = ${j}, the last column: all ${a.length} letters of a.`);
+            v.bText = `letter_b = b[${i - 1}] = '${b[i - 1]}'`;
+            emit(L('letter_b = b[i - 1]'), i === 1 && j === 1 ? `Row 1 is about the 1st letter of b, and that is b[0]: counting from 1, indexing from 0. Row i always reads b[i − 1].`
+                : `Row ${i} reads b[${i - 1}] = '${b[i - 1]}', the ${ord(i)} letter of b.`);
+            v.aText = `letter_a = a[${j - 1}] = '${a[j - 1]}'`;
+            emit(L('letter_a = a[j - 1]'), i === 1 && j === 1 ? `Column 1 reads a[0]. So cell dp[1][1] compares b[0] with a[0]: the table's indices are one ahead of the strings'.`
+                : j === cols - 1 ? `Column ${j} reads a[${j - 1}] = '${a[j - 1]}', the last letter of a. a[${j}] does not exist.`
+                : `Cell dp[${i}][${j}] compares b[${i - 1}] = '${b[i - 1]}' with a[${j - 1}] = '${a[j - 1]}'.`);
+        }
+    }
+    emit(L('return rows * cols'), `${rows * cols} cells, of which the loops visit ${(rows - 1) * (cols - 1)}: every cell outside row 0 and column 0. Cell dp[i][j] is about b[i − 1] and a[j − 1]. The next step starts the loops at 0 instead.`, 'Done');
+    return trace;
+}
+
+/**
+ * The table filled from 0 (the mistake), then from 1. Per frame: i, j, r0…: the table, want (what the cell should
+ * hold), bad, fixed, and label texts. Row 0 of the mistake is traced cell by cell; after it, a frame per row.
+ */
+export function prepTableOffTrace(a: string, b: string) {
+    const at = lineIn(PREP_TABLE_OFF_SOURCE), rows = b.length + 1, cols = a.length + 1;
+    const fill = (from: number, each: (i: number, j: number, dp: number[][], match: boolean) => void) => {
+        const dp = Array.from({ length: rows }, () => Array<number>(cols).fill(0));
+        const wrap = <T,>(xs: ArrayLike<T>, k: number) => xs[(k + xs.length) % xs.length]!;   // Python's negative index
+        for (let i = from; i < rows; i++) for (let j = from; j < cols; j++) {
+            const match = wrap(b, i - 1) === wrap(a, j - 1);
+            dp[i]![j] = match ? wrap(wrap(dp, i - 1), j - 1) + 1 : Math.max(wrap(dp, i - 1)[j]!, wrap(dp[i]!, j - 1));
+            each(i, j, dp, match);
+        }
+        return dp;
+    };
+    const truth = fill(1, () => {});
+    const blank = Array.from({ length: rows }, () => Array<number>(cols).fill(0));
+    const v = { i: -1, j: -1, want: 0, bad: 0, fixed: 0, ...rowsOf(blank), iText: 'i: —', jText: 'j: —', cmpText: 'compares: —', cellText: 'dp[i][j]: —', wantText: 'should be: —', verdict: '—' };
+    const { trace, emit } = recorder(v);
+    const cmp = (i: number, j: number) => `b[${i - 1}] = '${b.at(i - 1)}' with a[${j - 1}] = '${a.at(j - 1)}'`;
+    for (const fixed of [0, 1]) {
+        const name = fixed ? 'lcs_fixed' : 'lcs_wrong', L = (text: string) => at(text, `def ${name}(`);
+        Object.assign(v, { i: -1, j: -1, want: 0, bad: 0, fixed, ...rowsOf(blank), iText: 'i: —', jText: 'j: —', cmpText: 'compares: —', cellText: 'dp[i][j]: —', wantText: 'should be: —', verdict: '—' });
+        emit(L('dp = [[0] * (len(a) + 1)'), fixed ? 'lcs_fixed: the same loops, starting at 1. Row 0 and column 0 are left at 0.' : 'The main code with both loops starting at 0 instead of 1. Row 0 and column 0 should stay 0: they stand for an empty prefix.');
+        const dp = fill(fixed ? 1 : 0, (i, j, now, match) => {
+            const whole = !fixed && i === 0, rowEnd = j === cols - 1;
+            if (!whole && !rowEnd) return;
+            Object.assign(v, rowsOf(now), { i, j, want: truth[i]![j]!, bad: now[i]![j] === truth[i]![j] ? 0 : 1 });
+            v.iText = `i = ${i}`; v.jText = `j = ${j}`; v.cmpText = `compares ${cmp(i, j)}`; v.cellText = `dp[${i}][${j}] = ${now[i]![j]}`; v.wantText = `should be ${truth[i]![j]}`;
+            const wrongCells = now[i]!.filter((x, c) => x !== truth[i]![c]).length;
+            v.verdict = whole ? (v.bad ? 'wrong: row 0 must stay 0' : 'they agree') : wrongCells ? `${wrongCells} wrong in this row` : 'the row agrees';
+            const line = L(match ? 'dp[i][j] = dp[i - 1][j - 1] + 1' : 'dp[i][j] = max(dp[i - 1][j], dp[i][j - 1])');
+            if (whole) emit(line, j === 0 ? `i = 0 and j = 0: b[i − 1] is b[−1] = '${b.at(-1)}' and a[j − 1] is a[−1] = '${a.at(-1)}'. In Python a negative index counts from the END, so this is not an error: it compares the two LAST letters. dp[0][0] = ${now[0]![0]}.`
+                : `Row 0 still reads b[−1] = '${b.at(-1)}', the last letter of b, against a[${j - 1}] = '${a.at(j - 1)}'${match ? ': they match, so it adds 1 to dp[−1][' + (j - 1) + '], a cell of the LAST row' : ''}. dp[0][${j}] = ${now[0]![j]}${v.bad ? ', but row 0 must stay 0.' : '.'}`);
+            else emit(line, fixed ? `Row ${i} filled: [${now[i]!.join(', ')}]. It reads b[${i - 1}] = '${b[i - 1]}' and builds on row ${i - 1}.`
+                : `Row ${i} filled: [${now[i]!.join(', ')}]; it should be [${truth[i]!.join(', ')}]. ${wrongCells ? `${wrongCells} cell${wrongCells === 1 ? ' is' : 's are'} wrong: each cell builds on the ones above and to its left, and at j = 0 "left" wraps round to the row's last cell.` : 'This row happens to agree.'}`);
+        });
+        const got = dp[rows - 1]![cols - 1]!, want = truth[rows - 1]![cols - 1]!;
+        Object.assign(v, rowsOf(dp), { i: rows - 1, j: cols - 1, want, bad: got === want ? 0 : 1 });
+        v.cellText = `dp[-1][-1] = ${got}`; v.wantText = `should be ${want}`; v.verdict = got === want ? (fixed ? 'they agree' : 'they agree (by luck)') : `off by ${Math.abs(got - want)}`;
+        emit(L('return dp[-1][-1]'), fixed ? `It returns ${got}, the length of the longest common subsequence. The only change is range(1, …) for range(…). This is the main code.`
+            : (got === want ? `It returns ${got}, which happens to be right, though cells of the table are wrong: a test on this input alone would pass.` : `It returns ${got}; the right answer is ${want}.`)
+                + ' Nothing crashed: b[−1] and dp[−1] are valid in Python, so starting at 0 fails silently. Next, the same loops starting at 1.', fixed ? 'Done' : 'Running');
+    }
+    return trace;
+}

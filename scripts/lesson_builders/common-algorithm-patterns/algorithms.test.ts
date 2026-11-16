@@ -599,3 +599,42 @@ test('the sliding-window prep steps: every window edge, then the off-by-one goin
  assert.deepEqual(files.map((f:{path:string})=>f.path),['prep/window_edges.py','prep/off_by_one.py']);
  assert.ok(!files[0].source.includes('off_by_one')&&!files[1].source.includes('window_edges'));
 });
+
+test('first-batch prep steps: indices, then the off-by-one and its fix, in four scenes',async()=>{
+ const P=await import('./prep.js');
+ const lesson=JSON.parse(readFileSync(new URL('../../../scenes/draft/common-algorithm-patterns.json',import.meta.url),'utf8'));
+ const sorted=[...IN.rotated.nums].sort((x,y)=>x-y);
+ const want:Record<string,[string,string,Frame[]][]>={
+  'prefix-sum':[['prefix-indices',P.PREP_PREFIX_SOURCE,P.prepPrefixTrace(IN.prefix.nums)],['range-off-by-one',P.PREP_RANGE_SUM_SOURCE,P.prepRangeSumTrace(IN.prefix.nums,IN.prefix.queries)]],
+  'rotated-search':[['search-range',P.PREP_SEARCH_SOURCE,P.prepSearchTrace(sorted,IN.rotated.target)],['search-off-by-one',P.PREP_SEARCH_OFF_SOURCE,P.prepSearchOffTrace(sorted,sorted[6]!)]],
+  'dynamic-programming':[['dp-indices',P.PREP_DP_SOURCE,P.prepDpTrace(IN.dp.houses)],['dp-off-by-one',P.PREP_DP_OFF_SOURCE,P.prepDpOffTrace(IN.dp.houses)]],
+  'dp-2d':[['table-indices',P.PREP_TABLE_SOURCE,P.prepTableTrace(IN.lcs.a,IN.lcs.b)],['table-off-by-one',P.PREP_TABLE_OFF_SOURCE,P.prepTableOffTrace(IN.lcs.a,IN.lcs.b)]],
+ };
+ for(const [sceneId,steps] of Object.entries(want)){
+  const scene=lesson.scenes.find((s:{id:string})=>s.id===sceneId);
+  assert.deepEqual(scene.steps.slice(0,3).map((s:{id:string})=>s.id),[...steps.map(([id])=>`prep-${id}`),'run'],sceneId);
+  for(const [id,source,trace] of steps){
+   const step=scene.steps.find((s:{id:string})=>s.id===`prep-${id}`),file=lesson.codeFiles.find((f:{id:string})=>f.id===step.codeRef.file);
+   assert.ok(step.title.startsWith('Prep: '));assert.ok(file.path.startsWith('prep/'));assert.equal(file.source,source);
+   assert.deepEqual(scene.data[`prep_${id.replace(/-/g,'_')}`],trace);
+   const lines=source.split('\n');
+   for(const f of trace)assert.ok(f.line>=1&&f.line<=lines.length&&lines[f.line-1]!.trim(),`${id}: every frame is on a line of code`);
+   // One run, ended once, on its last frame.
+   assert.equal(trace.filter(f=>f.status==='Done').length,1,id);assert.equal(trace[trace.length-1]!.status,'Done',id);
+  }
+  // The second step is the mistake and then its fix: the mistake goes wrong somewhere, the fix never does.
+  const off=steps[1]![2],wrong=off.filter(f=>f.fixed===0),fixed=off.filter(f=>f.fixed===1);
+  assert.ok(wrong.length&&fixed.length&&off.findIndex(f=>f.fixed===1)===wrong.length,`${sceneId}: the fix follows the mistake`);
+  assert.ok(wrong.some(f=>f.bad===1),`${sceneId}: the mistake shows`);assert.ok(fixed.every(f=>f.bad===0),`${sceneId}: the fix holds`);
+ }
+ // What each mistake does, on these inputs.
+ const range=want['prefix-sum']![1]![2];
+ for(const f of range.filter(f=>f.hi as number>=0))assert.equal(f.got,(f.fixed?0:-IN.prefix.nums[f.j as number]!)+(f.truth as number));
+ const search=want['rotated-search']![1]![2];
+ assert.equal(search.filter(f=>f.fixed===0).at(-1)!.found,-1);assert.equal(search.at(-1)!.found,6);
+ const rob=want['dynamic-programming']![1]![2];
+ assert.equal(rob.filter(f=>f.fixed===0).at(-1)!.crashed,1);assert.equal((rob.at(-1)!.dp as number[]).at(-1),(last(houseRobberTrace(IN.dp.houses)).dp as number[]).at(-1));
+ const table=want['dp-2d']![1]![2],lastRow=`r${IN.lcs.b.length}`;
+ assert.notEqual((table.filter(f=>f.fixed===0).at(-1)![lastRow] as number[]).at(-1),(table.at(-1)![lastRow] as number[]).at(-1));
+ assert.deepEqual(table.at(-1)![lastRow],last(lcsTrace(IN.lcs.a,IN.lcs.b))[lastRow]);
+});

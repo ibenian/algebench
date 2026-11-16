@@ -9,7 +9,11 @@ import {
     unionFindTrace, UNION_FIND_SOURCE, kmpTrace, KMP_SOURCE,
 } from './algorithms.js';
 import type { Frame } from './algorithms.js';
-import { PREP_WINDOW_SOURCE, prepWindowTrace, PREP_OFF_BY_ONE_SOURCE, prepOffByOneTrace } from './prep.js';
+import { PREP_WINDOW_SOURCE, prepWindowTrace, PREP_OFF_BY_ONE_SOURCE, prepOffByOneTrace,
+    PREP_PREFIX_SOURCE, prepPrefixTrace, PREP_RANGE_SUM_SOURCE, prepRangeSumTrace,
+    PREP_SEARCH_SOURCE, prepSearchTrace, PREP_SEARCH_OFF_SOURCE, prepSearchOffTrace,
+    PREP_DP_SOURCE, prepDpTrace, PREP_DP_OFF_SOURCE, prepDpOffTrace,
+    PREP_TABLE_SOURCE, prepTableTrace, PREP_TABLE_OFF_SOURCE, prepTableOffTrace } from './prep.js';
 import { PATTERN_INPUTS as IN } from './inputs.js';
 
 type Json = Record<string, unknown>;
@@ -412,7 +416,295 @@ Each following scene runs one pattern on a small example.`,
 });
 
 // ── Prefix sum ──
+// ── Prep steps: before a scene's run, two short runs with nothing to solve. The first drills the ranges and indices
+// the main code depends on; the second runs the usual off-by-one and then the same code fixed. ──
+const PREP_RED = '#e06c75', PURPLE = '#b69bea';
+/** A prep step's label reading its `<id>Text` column; labels at one position share a box. */
+const prepText = (pr: (col: string) => string) => (id: string, at: number[], highlightExpr?: string) => label(id, pr(`${id}Text`), at, undefined, highlightExpr);
+const PREP: Record<string, Prep[]> = {};
+
+PREP['prefix-sum'] = (() => {
+    const { nums, queries } = IN.prefix;
+    const covers = (() => {
+        const S = PREP_PREFIX_SOURCE, pr = prepColumn('prefix-indices'), text = prepText(pr);
+        return prepStep('prefix-sum', {
+            id: 'prefix-indices', title: 'what prefix[m] covers', description: 'prefix is one longer than nums: entry m is the sum of the first m numbers, nums[0..m − 1].',
+            file: 'prefix_indices.py', source: S, trace: prepPrefixTrace(nums),
+            sections: [
+                section(S, 'pp-size', 'One entry more than nums', 'def prefix_indices(', 'prefix = [0] * (n + 1)', { hint: 'The length, then a list of n + 1 zeros: entry 0 is the sum of no numbers.' }),
+                section(S, 'pp-fill', 'Entry m sums the first m numbers', 'for m in range(1, n + 1)', 'return prefix', { hint: 'For m from 1 to n: the last index covered is m − 1, and the entry is the one before plus that number.' }),
+            ],
+            annotations: [
+                doc('prefix_indices', '`prefix_indices(nums)` builds the running totals the long way, naming the index each entry ends at, so the main code\'s `prefix[j + 1] - prefix[i]` is familiar.'),
+                doc('nums', 'The input numbers, at indices `0` to `n - 1`.'),
+                doc('n', 'How many numbers there are.'),
+                doc('prefix', '`prefix[m]` is the sum of the first `m` numbers, `nums[0..m-1]`. It has `n + 1` entries.'),
+                doc('m', 'How many numbers are summed: a count, 1 to `n`, not an index of `nums`.'),
+                doc('last', 'The last index of `nums` that `prefix[m]` covers: `m - 1`.'),
+                docExpr(S, 'prefix = [0] * (n + 1)', 'n + 1', 'A count of 0 to `n` numbers is `n + 1` different counts, so `prefix` needs `n + 1` entries.'),
+                docExpr(S, 'for m in range(1, n + 1)', 'range(1, n + 1)', '`1`, `2`, …, `n`: the end of a range is left out, so `n + 1` is what makes `m` reach `n`.'),
+                docExpr(S, 'last = m - 1', 'm - 1', 'The first `m` numbers sit at indices `0` to `m - 1`. A count is always one more than the last index it covers.'),
+            ],
+            elements: [
+                array('nums', 'nums', [-5, 1.8, 0], { from: inp('nums'), highlightExpr: `idx <= ${pr('last')}`, markers: [marker('last', pr('last'), PINK, `${pr('last')} >= 0`)] }),
+                array('prefix', 'prefix', [-5.675, -0.9, 0], { from: pr('prefix'), color: PURPLE, highlightExpr: `idx == ${pr('m')}`, markers: [marker('m', pr('m'), GOLD, `${pr('m')} >= 0`)] }),
+                label('n', `concat('n = ', arrayCount(${inp('nums')}))`, [-4.5, -3.6, 0]),
+                text('size', [-4.5, -3.6, 0]),
+                { ...text('m', [-4.5, -3.6, 0]), connectTo: { object: 'prefix', indexExpr: pr('m') } },
+                { ...text('last', [-4.5, -3.6, 0]), connectTo: { object: 'nums', indexExpr: pr('last') } },
+                text('covers', [4, -3.6, 0]),
+            ],
+        });
+    })();
+    const off = (() => {
+        const S = PREP_RANGE_SUM_SOURCE, pr = prepColumn('range-off-by-one'), text = prepText(pr);
+        return prepStep('prefix-sum', {
+            id: 'range-off-by-one', title: 'one index off, then fixed', description: 'The range sum with prefix[j] in place of prefix[j + 1]: what an off-by-one does. Then the same query fixed.',
+            file: 'range_sum_off_by_one.py', source: S, trace: prepRangeSumTrace(nums, queries),
+            sections: [
+                section(S, 'pr-wrong', 'A range sum that stops one short', 'def range_sum_wrong(', 'return prefix[j] - prefix[i]', { hint: 'The total at j minus the total at i: one entry too early for a range that includes index j.' }),
+                section(S, 'pr-fixed', 'The same sum, through index j', 'def range_sum_fixed(', 'return prefix[j + 1] - prefix[i]', { hint: 'The total through index j is one entry further on.' }),
+            ],
+            annotations: [
+                doc('range_sum_wrong', 'The main code\'s `range_sum` with one index wrong, to show what an off-by-one does: no crash, a sum one item short.'),
+                doc('range_sum_fixed', 'The function above with the index put right.'),
+                doc('prefix', '`prefix[m]` is the sum of the first `m` numbers, `nums[0..m-1]`.'),
+                doc('i', 'The first index of the range, included.'),
+                doc('j', 'The last index of the range, included.'),
+                docExpr(S, 'return prefix[j] - prefix[i]', 'prefix[j]', 'The off-by-one: `prefix[j]` is the sum of `nums[0..j-1]`, so it stops before index `j`.'),
+                docExpr(S, 'return prefix[j + 1] - prefix[i]', 'prefix[j + 1]', 'The sum of `nums[0..j]`: through index `j`, which the range includes.'),
+            ],
+            elements: [
+                // The cell the mistake loses is red.
+                array('nums', 'nums', [-5, 1.8, 0], { from: inp('nums'), highlightExpr: `idx >= ${pr('i')} and idx <= ${pr('j')}`,
+                    colorExpr: `${pr('bad')} == 1 and idx == ${pr('j')} ? '${PREP_RED}' : ''`, markers: [marker('i', pr('i'), PINK, `${pr('i')} >= 0`), marker('j', pr('j'), PINK, `${pr('j')} >= 0`)] }),
+                array('prefix', 'prefix', [-5.675, -0.9, 0], { from: pr('prefix'), color: PURPLE, highlightExpr: `${pr('hi')} >= 0 and (idx == ${pr('i')} or idx == ${pr('hi')})`,
+                    markers: [marker('i', pr('i'), PINK, `${pr('hi')} >= 0`), marker('j', pr('hi'), PREP_RED, `${pr('hi')} >= 0 and ${pr('fixed')} == 0`), marker('j + 1', pr('hi'), PINK, `${pr('hi')} >= 0 and ${pr('fixed')} == 1`)] }),
+                text('call', [-4.5, -3.6, 0]),
+                text('got', [-4.5, -3.6, 0], `${pr('bad')} == 1`),
+                text('truth', [4, -3.6, 0]),
+                label('verdict', pr('verdict'), [4, -3.6, 0], undefined, `${pr('bad')} == 1`),
+            ],
+        });
+    })();
+    return [covers, off];
+})();
+
+PREP['rotated-search'] = (() => {
+    const sorted = [...IN.rotated.nums].sort((x, y) => x - y), found = IN.rotated.target, edge = sorted[6]!;
+    const view = (pr: (col: string) => string): Json[] => {
+        const text = prepText(pr);
+        return [
+            array('nums', 'nums', [-5.5, 1.2, 0], { from: pr('nums'), cellSize: 1.25, fontSize: 15, highlightExpr: `idx >= ${pr('lo')} and idx <= ${pr('hi')}`,
+                colorExpr: `${pr('bad')} == 1 and arrayAt(${pr('nums')}, idx) == ${pr('target')} ? '${PREP_RED}' : (idx == ${pr('found')} ? '${TEAL}' : '')`,
+                markers: [marker('lo', pr('lo')), marker('mid', pr('mid'), PINK, `${pr('mid')} >= 0`), marker('hi', pr('hi'), GOLD, `${pr('hi')} >= 0`)] }),
+            { ...text('lo', [-4.5, -2.6, 0]), connectTo: { object: 'nums', indexExpr: pr('lo') } },
+            { ...text('mid', [-4.5, -2.6, 0]), connectTo: { object: 'nums', indexExpr: pr('mid') } },
+            { ...text('hi', [-4.5, -2.6, 0]), connectTo: { object: 'nums', indexExpr: pr('hi') } },
+            text('size', [-4.5, -2.6, 0]),
+            label('target', `concat('target = ', ${pr('target')})`, [4, -2.6, 0]),
+            text('cmp', [4, -2.6, 0]),
+            text('result', [4, -2.6, 0], `${pr('bad')} == 1`),
+        ];
+    };
+    const names = [
+        doc('nums', 'A sorted array: no rotation in this step.'), doc('target', 'The value to find.'),
+        doc('lo', 'The first index still in the range, included.'), doc('hi', 'The last index still in the range, included.'),
+        doc('mid', 'The middle index of `lo .. hi`, rounded down.'),
+    ];
+    const range = (() => {
+        const S = PREP_SEARCH_SOURCE, pr = prepColumn('search-range');
+        return prepStep('rotated-search', {
+            id: 'search-range', title: 'lo, mid and hi on a sorted array', description: 'A plain binary search: which indices lo..hi covers, where mid falls, and why each move steps past mid.',
+            file: 'search_range.py', source: S, trace: prepSearchTrace(sorted, found),
+            sections: [
+                section(S, 'ps-range', 'A range with both ends included', 'def search_range(', 'lo, hi = 0', { hint: 'lo is the first index and hi the last one: n − 1, not n.' }),
+                section(S, 'ps-mid', 'While it holds an index, look at the middle', 'while lo <= hi', 'return mid', { hint: 'Loop while lo has not passed hi; the middle is their sum halved, rounded down.' }),
+                section(S, 'ps-move', 'Step past mid', 'if nums[mid] < target', 'hi = mid - 1', { hint: 'Too small: the range starts after mid. Too big: it ends before mid.' }),
+                section(S, 'ps-none', 'The range is empty: not found', 'return -1', null, { hint: 'lo passed hi.' }),
+            ],
+            annotations: [
+                doc('search_range', '`search_range(nums, target)` is a plain binary search on a sorted array: the index of `target`, or −1. The main code is this with one more question per step.'),
+                ...names,
+                docExpr(S, 'lo, hi = 0, len(nums) - 1', 'len(nums) - 1', 'The last index. With `hi = len(nums)` the range would include an index that does not exist.'),
+                docExpr(S, 'while lo <= hi', 'lo <= hi', '`lo .. hi` holds `hi - lo + 1` indices: one when `lo == hi`, none once `lo > hi`. So the loop must run while `lo <= hi`.'),
+                docExpr(S, 'mid = (lo + hi) // 2', '(lo + hi) // 2', 'Halfway between, rounded down. It is always at least `lo` and at most `hi`.'),
+                docExpr(S, 'lo = mid + 1', 'mid + 1', '`nums[mid]` was just checked and is not the target, so the range starts after it. `lo = mid` could loop for ever on a range of two.'),
+                docExpr(S, 'hi = mid - 1', 'mid - 1', '`nums[mid]` is ruled out, so the range ends before it.'),
+            ],
+            elements: view(pr),
+        });
+    })();
+    const off = (() => {
+        const S = PREP_SEARCH_OFF_SOURCE, pr = prepColumn('search-off-by-one');
+        return prepStep('rotated-search', {
+            id: 'search-off-by-one', title: 'one comparison off, then fixed', description: 'The search with lo < hi in place of lo <= hi: it stops with one index left. Then the same search fixed.',
+            file: 'search_off_by_one.py', source: S, trace: prepSearchOffTrace(sorted, edge),
+            sections: [
+                section(S, 'po-wrong', 'A search that stops one index early', 'def search_wrong(', 'return -1', { hint: 'The plain search, looping only while lo is below hi.' }),
+                { ...section(S, 'po-fixed', 'The same search, looking at the last index too', 'def search_fixed(', 'return -1', { hint: 'The plain search, looping while lo has not passed hi.' }),
+                    to: lineOf(S, 'return -1', 'def search_fixed(') },
+            ],
+            annotations: [
+                doc('search_wrong', 'The plain search with one comparison wrong, to show what an off-by-one does: no crash, a target reported missing.'),
+                doc('search_fixed', 'The function above with the comparison put right.'),
+                ...names,
+                docExpr(S, 'while lo < hi', 'lo < hi', 'The off-by-one: when `lo == hi` one index is still in the range, and this stops before looking at it.'),
+                docExpr(S, 'while lo <= hi', 'lo <= hi', 'A range of one index (`lo == hi`) still has to be looked at.'),
+            ],
+            elements: view(pr),
+        });
+    })();
+    return [range, off];
+})();
+
+PREP['dynamic-programming'] = (() => {
+    const { houses } = IN.dp;
+    const indices = (() => {
+        const S = PREP_DP_SOURCE, pr = prepColumn('dp-indices'), text = prepText(pr);
+        return prepStep('dynamic-programming', {
+            id: 'dp-indices', title: 'dp is one longer than houses', description: 'dp[i] is the answer for the first i houses, so the i-th house is houses[i − 1].',
+            file: 'dp_indices.py', source: S, trace: prepDpTrace(houses),
+            sections: [
+                section(S, 'pd-size', 'One entry more than houses', 'def dp_indices(', 'size = n + 1', { hint: 'The number of houses, and a table size one larger.' }),
+                section(S, 'pd-loop', 'Which house, and which earlier answers', 'for i in range(2, n + 1)', 'return size', { hint: 'For i from 2 to n: the i-th house\'s index, then the entries for one and for two houses fewer.' }),
+            ],
+            annotations: [
+                doc('dp_indices', '`dp_indices(houses)` solves nothing: it walks the indices the main code uses, so `dp[i - 1]`, `dp[i - 2]` and `houses[i - 1]` are familiar.'),
+                doc('houses', 'The money in each house, at indices `0` to `n - 1`.'),
+                doc('n', 'How many houses there are.'),
+                doc('size', 'The length `dp` needs: `n + 1`, for 0 houses up to all `n`.'),
+                doc('i', 'How many houses are considered: a count, not an index of `houses`.'),
+                doc('house', 'The index in `houses` of the `i`-th house: `i - 1`.'),
+                doc('skip_from', 'The entry of `dp` holding the answer for one house fewer.'),
+                doc('take_from', 'The entry of `dp` holding the answer for two houses fewer.'),
+                docExpr(S, 'for i in range(2, n + 1)', 'range(2, n + 1)', '`2`, `3`, …, `n`. It starts at 2 because `dp[0]` and `dp[1]` are known, and `i - 2` must not go below 0.'),
+                docExpr(S, 'house = i - 1', 'i - 1', 'The `i`-th house, counting from 1, sits at index `i - 1`. Here `i - 1` indexes `houses`.'),
+                docExpr(S, 'skip_from = i - 1', 'i - 1', 'One house fewer. Here `i - 1` indexes `dp`: the same expression, a different array and meaning.'),
+            ],
+            elements: [
+                array('houses', 'houses', [-4.5, 1.8, 0], { from: inp('houses'), highlightExpr: `idx == ${pr('house')}`, markers: [marker('i − 1', pr('house'), PINK, `${pr('house')} >= 0`)] }),
+                array('dp', 'dp', [-5.175, -1.7, 0], { from: pr('dp'), color: PURPLE, highlightExpr: `idx == ${pr('i')}`,
+                    markers: [marker('i', pr('i'), GOLD, `${pr('i')} >= 0`), marker('i − 1', pr('skipFrom'), PINK, `${pr('skipFrom')} >= 0`), marker('i − 2', pr('takeFrom'), TEAL, `${pr('takeFrom')} >= 0`)] }),
+                text('size', [-4, -4.3, 0]),
+                { ...text('i', [-4, -4.3, 0]), connectTo: { object: 'dp', indexExpr: pr('i') } },
+                { ...text('house', [-4, -4.3, 0]), connectTo: { object: 'houses', indexExpr: pr('house') } },
+                { ...text('skip', [3.2, -4.3, 0]), connectTo: { object: 'dp', indexExpr: pr('skipFrom') } },
+                { ...text('take', [3.2, -4.3, 0]), connectTo: { object: 'dp', indexExpr: pr('takeFrom') } },
+            ],
+        });
+    })();
+    const off = (() => {
+        const S = PREP_DP_OFF_SOURCE, pr = prepColumn('dp-off-by-one'), text = prepText(pr);
+        return prepStep('dynamic-programming', {
+            id: 'dp-off-by-one', title: 'one index off, then fixed', description: 'The main loop with houses[i] in place of houses[i − 1]: wrong values, then an IndexError. Then the same loop fixed.',
+            file: 'rob_off_by_one.py', source: S, trace: prepDpOffTrace(houses),
+            sections: [
+                section(S, 'pb-wrong', 'A loop that reads the next house', 'def rob_wrong(', 'return dp[-1]', { hint: 'The main loop, adding houses[i] to the answer for two houses fewer.' }),
+                { ...section(S, 'pb-fixed', 'The same loop, reading the i-th house', 'def rob_fixed(', 'return dp[-1]', { hint: 'The main loop, adding houses[i − 1].' }), to: lineOf(S, 'return dp[-1]', 'def rob_fixed(') },
+            ],
+            annotations: [
+                doc('rob_wrong', 'The main code\'s loop with one index wrong: each `dp[i]` uses the house after the one it decides about, and the last pass runs off the end.'),
+                doc('rob_fixed', 'The function above with the index put right.'),
+                doc('houses', 'The money in each house, at indices `0` to `n - 1`.'),
+                doc('dp', '`dp[i]` is the most money from the first `i` houses.'),
+                doc('i', 'How many houses are considered: a count, not an index of `houses`.'),
+                doc('take', 'The total if this house is robbed: the answer for two houses fewer, plus this house.'),
+                docExpr(S, 'take = dp[i - 2] + houses[i]', 'houses[i]', 'The off-by-one: the `i`-th house is `houses[i - 1]`. `houses[i]` is the next one, and at `i = n` it does not exist.'),
+                docExpr(S, 'take = dp[i - 2] + houses[i - 1]', 'houses[i - 1]', 'The `i`-th house, counting from 1.'),
+            ],
+            elements: [
+                array('houses', 'houses', [-4.5, 1.8, 0], { from: inp('houses'), highlightExpr: `idx == ${pr('i')} - 1`,
+                    colorExpr: `${pr('fixed')} == 0 and idx == ${pr('house')} ? '${PREP_RED}' : ''`,
+                    markers: [marker('i − 1', `${pr('i')} - 1`, PINK, `${pr('i')} >= 2`), marker('i', pr('house'), PREP_RED, `${pr('fixed')} == 0 and ${pr('house')} >= 0`)] }),
+                array('dp', 'dp', [-5.175, -0.9, 0], { from: pr('dp'), color: PURPLE, highlightExpr: `idx == ${pr('i')}`, colorExpr: `${pr('bad')} == 1 and idx == ${pr('i')} ? '${PREP_RED}' : ''`,
+                    markers: [marker('i', pr('i'), GOLD, `${pr('i')} >= 0`)] }),
+                { ...text('i', [-4, -3.6, 0]), connectTo: { object: 'dp', indexExpr: pr('i') } },
+                text('take', [-4, -3.6, 0], `${pr('crashed')} == 1`),
+                text('cell', [-4, -3.6, 0], `${pr('bad')} == 1`),
+                text('want', [3.2, -3.6, 0]),
+                label('verdict', pr('verdict'), [3.2, -3.6, 0], undefined, `${pr('bad')} == 1 or ${pr('crashed')} == 1`),
+            ],
+        });
+    })();
+    return [indices, off];
+})();
+
+PREP['dp-2d'] = (() => {
+    const { a, b } = IN.lcs;
+    const x0 = -3.4, y0 = 1.9, size = 1.0, rowY = (k: number) => +(y0 - k * size).toFixed(2), vars: [number, number, number] = [6.2, 1.6, 0];
+    /** The strings and the table, as in the scene's run: a across the top, b down the left, one array per table row. */
+    const table = (pr: (col: string) => string, extra: (k: number) => Json): Json[] => {
+        const i = pr('i'), j = pr('j');
+        return [
+            array('a', 'a', [x0 + size, +(y0 + 1.25).toFixed(2), 0], { from: inp('a'), itemType: 'character', cellSize: size, fontSize: 14, showIndices: false,
+                highlightExpr: `${j} >= 1 and idx == ${j} - 1`, markers: [marker('j − 1', `${j} - 1`, GOLD, `${j} >= 1`)] }),
+            array('b', 'b', [x0 - size - 0.25, rowY(1), 0], { from: inp('b'), itemType: 'character', cellSize: size, fontSize: 14, showIndices: false, labelSide: 'top',
+                direction: [0, -1, 0], arraySpacing: size, highlightExpr: `${i} >= 1 and idx == ${i} - 1` }),
+            ...Array.from({ length: b.length + 1 }, (_, k) => array(`row${k}`, '', [x0, rowY(k), 0], {
+                from: pr(`r${k}`), cellSize: size, fontSize: 14, color: PURPLE, showIndices: false, highlightExpr: `${i} == ${k} and idx == ${j}`, ...extra(k) })),
+        ];
+    };
+    const indices = (() => {
+        const S = PREP_TABLE_SOURCE, pr = prepColumn('table-indices'), text = prepText(pr);
+        return prepStep('dp-2d', {
+            id: 'table-indices', title: 'the table\'s extra row and column', description: 'The table is one row and one column larger than the strings: cell dp[i][j] is about b[i − 1] and a[j − 1].',
+            file: 'table_indices.py', source: S, trace: prepTableTrace(a, b),
+            sections: [
+                section(S, 'pt-size', 'One row and column more than the strings', 'def table_indices(', 'rows, cols =', { hint: 'One row per prefix of b and one column per prefix of a, the empty ones included.' }),
+                section(S, 'pt-walk', 'Each cell and the two letters it is about', 'for i in range(1, rows)', 'return rows * cols', { hint: 'Rows from 1, columns from 1; row i reads the i-th letter of b and column j the j-th letter of a.' }),
+            ],
+            annotations: [
+                doc('table_indices', '`table_indices(a, b)` solves nothing: it walks the table\'s cells and names the letter each row and column reads, so the main code\'s `b[i - 1] == a[j - 1]` is familiar.'),
+                doc('a', 'The first string; its letters head the columns.'), doc('b', 'The second string; its letters head the rows.'),
+                doc('rows', 'The table\'s row count: `len(b) + 1`.'), doc('cols', 'The table\'s column count: `len(a) + 1`.'),
+                doc('i', 'The row: how many letters of `b` are considered.'), doc('j', 'The column: how many letters of `a` are considered.'),
+                doc('letter_b', 'The `i`-th letter of `b`, at index `i - 1`.'), doc('letter_a', 'The `j`-th letter of `a`, at index `j - 1`.'),
+                docExpr(S, 'for i in range(1, rows)', 'range(1, rows)', '`1` to `rows - 1`: row 0 is the empty prefix of `b` and is never filled.'),
+                docExpr(S, 'letter_b = b[i - 1]', 'b[i - 1]', 'Row `i` is about the first `i` letters of `b`; the last of them is at index `i - 1`.'),
+                docExpr(S, 'letter_a = a[j - 1]', 'a[j - 1]', 'Column `j` is about the first `j` letters of `a`; the last of them is at index `j - 1`.'),
+            ],
+            elements: [
+                ...table(pr, k => ({ colorExpr: `${k} == 0 or idx == 0 ? '#6b7280' : ''` })),
+                text('size', vars),
+                { ...text('i', vars), connectTo: { object: 'b', indexExpr: `${pr('i')} >= 1 ? ${pr('i')} - 1 : -1` } },
+                { ...text('j', vars), connectTo: { object: 'a', indexExpr: `${pr('j')} >= 1 ? ${pr('j')} - 1 : -1` } },
+                label('letter-b', pr('bText'), vars), label('letter-a', pr('aText'), vars), text('cell', vars),
+            ],
+        });
+    })();
+    const off = (() => {
+        const S = PREP_TABLE_OFF_SOURCE, pr = prepColumn('table-off-by-one'), text = prepText(pr);
+        return prepStep('dp-2d', {
+            id: 'table-off-by-one', title: 'starting at 0, then fixed', description: 'The main code with both loops starting at 0: b[−1] and dp[−1] wrap round, with no error. Then the same loops from 1.',
+            file: 'lcs_off_by_one.py', source: S, trace: prepTableOffTrace(a, b),
+            sections: [
+                section(S, 'pl-wrong', 'Loops that start at row 0 and column 0', 'def lcs_wrong(', 'return dp[-1][-1]', { hint: 'The main code with range(len(b) + 1) and range(len(a) + 1): no starting value.' }),
+                { ...section(S, 'pl-fixed', 'The same loops, starting at 1', 'def lcs_fixed(', 'return dp[-1][-1]', { hint: 'The main code: both ranges start at 1.' }), to: lineOf(S, 'return dp[-1][-1]', 'def lcs_fixed(') },
+            ],
+            annotations: [
+                doc('lcs_wrong', 'The main code with both loops starting at 0. Row 0 and column 0 get filled from wrapped-around indices, and every later cell builds on them.'),
+                doc('lcs_fixed', 'The function above with the loops starting at 1.'),
+                doc('a', 'The first string.'), doc('b', 'The second string.'),
+                doc('dp', '`dp[i][j]` is the answer for the first `i` letters of `b` and the first `j` letters of `a`.'),
+                doc('i', 'The row.'), doc('j', 'The column.'),
+                docExpr(S, 'for i in range(len(b) + 1)', 'range(len(b) + 1)', 'The off-by-one: this starts at 0, where `b[i - 1]` is `b[-1]`, the LAST letter, and `dp[i - 1]` is the last row.'),
+                docExpr(S, 'for i in range(1, len(b) + 1)', 'range(1, len(b) + 1)', 'Starts at 1: row 0 stays 0, and `b[i - 1]` begins at `b[0]`.'),
+            ],
+            elements: [
+                // In the mistaken run, a row-0 or column-0 cell that is not 0 is red.
+                ...table(pr, k => ({ colorExpr: `${pr('fixed')} == 0 and (${k} == 0 or idx == 0) and arrayAt(${pr(`r${k}`)}, idx) != 0 ? '${PREP_RED}' : ''` })),
+                text('i', vars), text('j', vars), text('cmp', vars),
+                text('cell', vars, `${pr('bad')} == 1`), text('want', vars),
+                label('verdict', pr('verdict'), vars, undefined, `${pr('bad')} == 1`),
+            ],
+        });
+    })();
+    return [indices, off];
+})();
+
 pattern({
+    prep: PREP['prefix-sum'],
     id: 'prefix-sum', title: 'Running totals (prefix sum)', file: 'prefix_sum.py', source: PREFIX_SOURCE,
     input: { nums: IN.prefix.nums }, trace: prefixSumTrace(IN.prefix.nums, IN.prefix.queries),
     sections: [
@@ -443,6 +735,11 @@ pattern({
 
 **Signal:** many "sum of nums[i..j]" queries on an array that does not change.
 
+**Prep (the first two steps):** before the algorithm, two short runs with nothing to solve.
+
+1. **What prefix[m] covers** builds the totals naming each index: \`prefix\` has n + 1 entries, and \`prefix[m]\` is the sum of the first m numbers, \`nums[0..m − 1]\`.
+2. **One index off, then fixed** answers this scene's queries with \`prefix[j]\` in place of \`prefix[j + 1]\`: no error, a sum one item short. It then runs the fixed version.
+
 Build \`prefix\` once, where \`prefix[m]\` is the sum of the first \`m\` numbers. Each prefix cell sits on the boundary *before* position m, so it covers everything to its left. Then
 
 $$\\text{sum}(i..j) = \\text{prefix}[j+1] - \\text{prefix}[i]$$
@@ -452,7 +749,7 @@ because the larger prefix includes the range and the smaller one removes everyth
 ${MD_TAIL}
 
 **Practice:** Range Sum Query, Contiguous Array, Subarray Sum Equals K.`,
-    prompt: 'Explain why prefix[j+1] - prefix[i] isolates the range. Stress the off-by-one: prefix has n+1 entries and prefix[0] = 0. Ask the learner to predict a query answer before the player reveals it. Displayed Python is not executing in the browser.',
+    prompt: 'Explain why prefix[j+1] - prefix[i] isolates the range. Stress the off-by-one: prefix has n+1 entries and prefix[0] = 0. Ask the learner to predict a query answer before the player reveals it. Displayed Python is not executing in the browser. On the two prep steps (the first two), stay on indices. On the first: prefix[m] sums the first m numbers, so its last index is m - 1; ask which index each entry ends at. On the second (one index off, then fixed): ask which item prefix[j] - prefix[i] loses and why no error is raised; in its second half ask what changed.',
     elements: [
         array('nums', 'nums', [-5, 1.8, 0], {
             from: inp('nums'),
@@ -1114,6 +1411,7 @@ ${MD_TAIL}
 // ── Modified binary search ──
 const MID_HIT = `${tr('comparing')} == 1 and arrayAt(${inp('nums')}, ${tr('mid')}) == ${inp('target')}`;
 pattern({
+    prep: PREP['rotated-search'],
     id: 'rotated-search', title: 'Halve the search (binary search)', file: 'rotated_search.py', source: ROTATED_SEARCH_SOURCE,
     input: { nums: IN.rotated.nums, target: IN.rotated.target }, trace: rotatedSearchTrace(IN.rotated.nums, IN.rotated.target),
     sections: [
@@ -1146,12 +1444,17 @@ pattern({
 
 **Signal:** data that is sorted *with a twist* (rotated, sorted rows and columns, or a monotone yes/no condition) and an O(log n) expectation.
 
+**Prep (the first two steps):** before the algorithm, two short runs on this array put back in order, with no rotation.
+
+1. **lo, mid and hi on a sorted array** is a plain binary search: \`hi\` starts at n − 1, the range \`lo..hi\` holds \`hi − lo + 1\` items, and each move steps past \`mid\`.
+2. **One comparison off, then fixed** runs it with \`while lo < hi\`: it stops with one index left and reports a target that is there as missing. It then runs the fixed version.
+
 A rotated sorted array is two sorted runs. Cut it at \`mid\` and **at least one half is fully sorted**: if \`nums[lo] ≤ nums[mid]\` the left half is, otherwise the right half is. A sorted half lets you check in O(1) whether the target lies inside it, so you still discard half the candidates each step. Highlighted cells are the candidates still in play. Target here: **${IN.rotated.target}**.
 
 ${MD_TAIL}
 
 **Practice:** Search in Rotated Sorted Array, Find Minimum in Rotated Sorted Array, Search a 2D Matrix II.`,
-    prompt: 'Explain why one half is always sorted and how that keeps O(log n). Ask the learner to predict which half survives before each step.',
+    prompt: 'Explain why one half is always sorted and how that keeps O(log n). Ask the learner to predict which half survives before each step. On the two prep steps (the first two), the array is plain sorted, with no rotation: stay on the range. On the first: hi = n - 1, lo..hi holds hi - lo + 1 items, mid rounds down, each move steps past mid; ask the learner to predict mid and the new range. On the second (one comparison off, then fixed): ask how many indices are left when lo == hi and why lo < hi skips it.',
     elements: [
         array('nums', 'nums', [-5.5, 1.2, 0], {
             from: inp('nums'), cellSize: 1.25, fontSize: 15,
@@ -1254,6 +1557,7 @@ ${MD_TAIL}
 
 // ── Dynamic programming ──
 pattern({
+    prep: PREP['dynamic-programming'],
     id: 'dynamic-programming', title: 'Reuse answers (dynamic programming)', file: 'house_robber.py', source: HOUSE_ROBBER_SOURCE,
     input: { houses: IN.dp.houses }, trace: houseRobberTrace(IN.dp.houses),
     sections: [
@@ -1286,6 +1590,11 @@ pattern({
 
 **Signal:** "maximum / minimum / number of ways", where a choice now affects which choices remain, and the same subproblems recur.
 
+**Prep (the first two steps):** before the algorithm, two short runs with nothing to solve.
+
+1. **dp is one longer than houses** walks the indices: \`dp\` has n + 1 entries, \`dp[i]\` is the answer for the first i houses, and the i-th house is \`houses[i − 1]\`.
+2. **One index off, then fixed** runs the main loop with \`houses[i]\` in place of \`houses[i − 1]\`: wrong values with no error, then an IndexError on the last pass. It then runs the fixed loop.
+
 House robber: you cannot rob two adjacent houses. Let \`dp[i]\` be the most you can steal from the first \`i\` houses. For house \`i − 1\` there are only two options:
 
 $$dp[i] = \\max(\\underbrace{dp[i-1]}_{\\text{skip}},\\; \\underbrace{dp[i-2] + \\text{houses}[i-1]}_{\\text{take}})$$
@@ -1297,7 +1606,7 @@ The same recipe (define the state, write the recurrence, fill in order) drives t
 ${MD_TAIL}
 
 **Practice:** Climbing Stairs, House Robber, Coin Change, Longest Common Subsequence, Longest Increasing Subsequence, Partition Equal Subset Sum.`,
-    prompt: 'Explain state, recurrence, and fill order. Ask the learner to predict dp[i] from the two cells before it before the player reveals it. Note dp only needs the last two values, so space can drop to O(1).',
+    prompt: 'Explain state, recurrence, and fill order. Ask the learner to predict dp[i] from the two cells before it before the player reveals it. Note dp only needs the last two values, so space can drop to O(1). On the two prep steps (the first two), stay on indices. On the first: dp has n + 1 entries, dp[i] is for the first i houses, and the i-th house is houses[i - 1]; ask which house and which dp entries each i uses. On the second (one index off, then fixed): ask which house houses[i] reads, why it is silent until the last pass, and what the IndexError is.',
     elements: [
         array('houses', 'houses', [-4.5, 1.8, 0], {
             from: inp('houses'), highlightExpr: `idx == ${tr('house')}`, markers: [marker('i − 1', tr('house'), PINK)],
@@ -1337,6 +1646,7 @@ ${MD_TAIL}
     const inRow = (indexAt: (k: number) => string) => rows.map((_, k) => ({ object: `row${k}`, indexExpr: indexAt(k), pinned: true }));
     const vars: [number, number, number] = [6.2, 1.6, 0];
     pattern({
+        prep: PREP['dp-2d'],
         id: 'dp-2d', title: 'Fill a table (2D dynamic programming)', file: 'lcs.py', source: LCS_SOURCE,
         input: { a: [...a], b: [...b] }, trace: lcsTrace(a, b),
         sections: [
@@ -1371,6 +1681,11 @@ ${MD_TAIL}
 
 **Signal:** two sequences to align or compare (common subsequence, edit distance), or a grid walked right and down. The state needs two indices.
 
+**Prep (the first two steps):** before the algorithm, two short runs with nothing to solve.
+
+1. **The table's extra row and column** walks the cells: the table is one row and one column larger than the strings, and cell \`dp[i][j]\` is about \`b[i − 1]\` and \`a[j − 1]\`.
+2. **Starting at 0, then fixed** runs the main code with both loops starting at 0: \`b[−1]\` and \`dp[−1]\` wrap round to the end, with no error and a wrong answer. It then runs the loops from 1.
+
 Longest common subsequence: let \`dp[i][j]\` be the LCS length of the first i letters of b and the first j of a. Compare the last letters of the two prefixes:
 
 $$dp[i][j] = \\begin{cases} dp[i-1][j-1] + 1 & b[i-1] = a[j-1] \\\\ \\max(dp[i-1][j],\; dp[i][j-1]) & \\text{otherwise} \\end{cases}$$
@@ -1380,7 +1695,7 @@ A match extends the best answer without both letters; otherwise one of the two l
 ${MD_TAIL}
 
 **Practice:** Longest Common Subsequence, Edit Distance, Unique Paths, Minimum Path Sum, Longest Palindromic Subsequence.`,
-        prompt: 'Explain the 2D state and why each cell depends only on cells above and to the left. Ask the learner to predict each cell (match: diagonal + 1; else the max of above and left) before the player reveals it.',
+        prompt: 'Explain the 2D state and why each cell depends only on cells above and to the left. Ask the learner to predict each cell (match: diagonal + 1; else the max of above and left) before the player reveals it. On the two prep steps (the first two), stay on indices. On the first: the table has len(b) + 1 rows and len(a) + 1 columns, and cell dp[i][j] reads b[i - 1] and a[j - 1]; ask which letters a cell compares. On the second (starting at 0, then fixed): ask what b[-1] and dp[-1] mean in Python and why nothing crashes.',
         elements: [
             // a across the top, its letter j − 1 over table column j.
             array('a', 'a', [x0 + size, +(y0 + 1.25).toFixed(2), 0], {
@@ -2807,12 +3122,12 @@ const at = (scene: number, step: number | undefined, label: string): Ref => (ste
 const CONCEPTS: Json[] = [
     concept('dsa.pattern-selection', 'Choosing a Pattern', 'technique', { definition: 'Reading the input and the question (sorted? ranges? order? choices?) to pick the pattern that fits before writing any code.', refs: [at(0, 0, 'What are you given?')] }),
     // Patterns
-    concept('dsa.prefix-sum', 'Prefix Sum', 'technique', { glossary: 'prefix sum', refs: [at(1, 0, 'Running totals')] }),
+    concept('dsa.prefix-sum', 'Prefix Sum', 'technique', { glossary: 'prefix sum', refs: [at(1, 2, 'Running totals'), at(1, 0, 'Prep: what prefix[m] covers'), at(1, 1, 'Prep: one index off, then fixed')] }),
     concept('dsa.hash-map-lookup', 'Remember What You Have Seen', 'technique', { definition: 'Store each item (or running value) in a hash map as you go, so "have I seen its partner?" is one lookup instead of a scan.', refs: [at(2, 0, 'Find the partner'), at(2, 1, 'Count by prefix')] }),
     concept('dsa.two-pointers', 'Two Pointers', 'technique', { glossary: 'two pointers', refs: [at(3, 0, 'Squeeze from both ends')] }),
     concept('dsa.sliding-window', 'Sliding Window', 'technique', { glossary: 'sliding window', refs: [at(4, 2, 'Slide a window'), at(4, 0, 'Prep: the edges of a window'), at(4, 1, 'Prep: one index off, then fixed')] }),
     concept('dsa.kadane', "Kadane's Algorithm", 'technique', { glossary: "Kadane's algorithm", refs: [at(5, 0, 'Best running sum')] }),
-    concept('dsa.binary-search', 'Binary Search', 'technique', { glossary: 'binary search', refs: [at(6, 0, 'Halve the search')] }),
+    concept('dsa.binary-search', 'Binary Search', 'technique', { glossary: 'binary search', refs: [at(6, 2, 'Halve the search'), at(6, 0, 'Prep: lo, mid and hi'), at(6, 1, 'Prep: one comparison off, then fixed')] }),
     concept('dsa.interval-merging', 'Merging Intervals', 'technique', { definition: 'Sort intervals by start, then sweep once: an interval that starts before the current one ends extends it, otherwise it starts a new one.', refs: [at(7, 0, 'Merge overlapping ranges')] }),
     concept('dsa.greedy', 'Greedy', 'technique', { glossary: 'greedy', refs: [at(8, 0, 'Take the best step now')] }),
     concept('dsa.bit-manipulation', 'Bit Manipulation', 'technique', { definition: 'Working on the bits of integers directly: XOR to cancel pairs, masks to represent sets, shifts to multiply and divide by powers of two.', refs: [at(9, 0, 'Flip bits')] }),
@@ -2842,7 +3157,7 @@ const CONCEPTS: Json[] = [
     concept('dsa.memoization', 'Memoization', 'technique', { glossary: 'memoization', refs: [at(21, 1, 'Fast power with a memo'), at(21, 3, 'Fibonacci with a memo')] }),
     concept('dsa.backtracking', 'Backtracking', 'technique', { glossary: 'backtracking', refs: [at(22, 0, 'Try, undo, retry')] }),
     concept('dsa.pruning', 'Pruning', 'technique', { glossary: 'pruning' }),
-    concept('dsa.dynamic-programming', 'Dynamic Programming', 'technique', { glossary: 'dynamic programming', refs: [at(23, 0, 'Reuse answers'), at(24, 0, 'Fill a table')] }),
+    concept('dsa.dynamic-programming', 'Dynamic Programming', 'technique', { glossary: 'dynamic programming', refs: [at(23, 2, 'Reuse answers'), at(24, 2, 'Fill a table'), at(23, 0, 'Prep: dp is one longer than houses'), at(24, 0, 'Prep: the table\'s extra row and column')] }),
     concept('dsa.subproblem', 'Subproblem', 'concept', { glossary: 'subproblem' }),
     concept('dsa.recurrence', 'Recurrence', 'concept', { glossary: 'recurrence' }),
     // Structures
