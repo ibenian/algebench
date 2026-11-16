@@ -48,7 +48,7 @@ interface Attempt { text: string; peeked: number[]; assisted?: number[]; paired?
 /** Help me's reply: how it will go about it, its moves at the keyboard (each the whole editor after it), and its hand-back. */
 interface AssistPlan { plan: string; steps: {say: string; code: string; explain: string; draft?: string; notice?: string; select?: string; select_line?: number; cursor_line?: number; draw?: CodeMark[]; erase_marks?: string[]}[]; closing: string; needs_fix?: boolean }
 /** Help me's choices kept behind "…": the everyday ones (fix, next step, compare, pair) show at once. */
-const MORE_CHOICES = new Set<AssistScope>(['narrate', 'dryrun', 'complexity', 'section', 'all', 'quiz', 'series', 'funfact', 'candidate', 'think']);
+const MORE_CHOICES = new Set<AssistScope>(['narrate', 'dryrun', 'complexity', 'section', 'all', 'quiz', 'series', 'funfact', 'candidate', 'think', 'debug']);
 /** What the Fun fact preset asks of the assistant, and what the chat shows as the learner's message. */
 const FUN_FACT_ASKED = 'Tell me a fun fact about this algorithm.';
 const FUN_FACT_REQUEST = `${FUN_FACT_ASKED} One fact: where it came from, a surprising place it is used, or a quirk of how it works. Only what you are sure is true: no dates, names or numbers you are unsure of, and don't overstate (the idea behind something is not its exact code). Explain it on the code where it fits, and type nothing in my editor.`;
@@ -65,7 +65,9 @@ const HINT_LEVELS: {level: HintLevel; label: string; title: string; start: strin
     {level: 'question', label: 'Question', title: 'I only ask a question, for you to reason it out', start: 'OK, you type. After each line you finish, I\'ll only ask you a question to reason through.', noun: 'Question'},
     {level: 'vague', label: 'Vague', title: 'I only say what may break, not where or how to fix it', start: 'OK, you type. After each line you finish, I\'ll only say what may break, not where.', noun: 'Think about'},
 ];
-type AssistScope = 'next' | 'section' | 'all' | 'fix' | 'narrate' | 'complexity' | 'dryrun' | 'funfact' | 'ask' | 'quiz' | 'series' | 'grade' | 'pairing' | 'pair' | 'hint' | 'finish' | 'candidate' | 'think';
+/** The modes that run stage after stage with a director's note: the assistant keeps the editor between turns. */
+const STAGED = new Set<string>(['candidate', 'think', 'debug']);
+type AssistScope = 'next' | 'section' | 'all' | 'fix' | 'narrate' | 'complexity' | 'dryrun' | 'funfact' | 'ask' | 'quiz' | 'series' | 'grade' | 'pairing' | 'pair' | 'hint' | 'finish' | 'candidate' | 'think' | 'debug';
 /** One question of a quiz (Quiz me), and how it went: sent with the next ask, so the questions build on each other. */
 interface QuizTurn { question: string; kind: 'type' | 'answer'; outcome: 'correct' | 'partly' | 'incorrect' | 'shown' | 'skipped'; answer: string }
 type AssistStep = AssistPlan['steps'][number];
@@ -1031,8 +1033,11 @@ export function setupCodePractice(): void {
     // Think it through: the assistant works the problem out from scratch in the editor (notes, examples, ideas tried
     // and dropped, a plan, then the code), stage by stage, the learner reasoning along. It runs as the interview does.
     let thinking = false;
+    // Find the bug: the learner planted a bug; the assistant hunts for it as a person debugs (a look, tests traced by
+    // hand until one fails, the trace that pins it down, the fix), stage by stage. It runs as thinking it through does.
+    let debugging = false;
     /** The mode in which the assistant has the editor turn after turn, if any. */
-    const acting = (): 'candidate' | 'think' | null => candidate ? 'candidate' : thinking ? 'think' : null;
+    const acting = (): 'candidate' | 'think' | 'debug' | null => candidate ? 'candidate' : thinking ? 'think' : debugging ? 'debug' : null;
     // The lines exact when pairing began, and how many characters the assistant typed of each line it started (by
     // the line's place in the editor): a started line the learner then finishes is written together.
     let pairBase = new Set<number>();
@@ -1191,6 +1196,7 @@ export function setupCodePractice(): void {
         words.placeholder = answering ? 'Your answer to the question above (Enter to send)…'
             : candidate ? 'Answer the candidate, or push back (Enter to send)…'
             : thinking ? 'Answer, or offer an idea to try (Enter to send)…'
+            : debugging ? 'Answer, or give a hint about where to look (Enter to send)…'
             : pairing ? 'Ask me anything about this line…' : 'say what you need, e.g. "write the loop" or "why {0: 1}?"';
         words.setAttribute('aria-label', answering ? 'Your answer to the question' : 'Describe the help you want');
         const send = el('button', 'cp-help-send');send.type = 'submit';send.textContent = '➤';send.title = 'Ask (Enter)';
@@ -1219,6 +1225,16 @@ export function setupCodePractice(): void {
             go.addEventListener('click', () => void assist('think', words.value.trim()));
             const end = el('button', 'cp-help-btn cp-quiz-end');end.type = 'button';end.textContent = 'Stop thinking';end.title = 'Stop here: the keyboard is yours';
             end.addEventListener('click', () => { thinking = false;offerHelp(message('assistant', Object.assign(el('div', ''), {textContent: 'OK, I\'ll stop there. The notes and the code so far are yours to carry on with.'}))); });
+            row.append(go, end);
+            return row;
+        }
+        if (debugging) {
+            // Finding the bug: what is typed above is an answer or a hint; or the hunt goes on, or it stops.
+            label.textContent = 'You:';
+            const go = el('button', 'cp-help-btn');go.type = 'button';go.textContent = 'Keep debugging';go.title = 'The next stage of the hunt (what you typed is taken up first)';
+            go.addEventListener('click', () => void assist('debug', words.value.trim()));
+            const end = el('button', 'cp-help-btn cp-quiz-end');end.type = 'button';end.textContent = 'Stop debugging';end.title = 'Stop here: the keyboard is yours';
+            end.addEventListener('click', () => { debugging = false;offerHelp(message('assistant', Object.assign(el('div', ''), {textContent: 'OK, I\'ll stop there. My notes and the code are yours to carry on with.'}))); });
             row.append(go, end);
             return row;
         }
@@ -1252,13 +1268,14 @@ export function setupCodePractice(): void {
             ['series', 'Quiz me', 'A quiz: question after question, each building on the last, in a teaching order. Any other choice ends it'],
             ['funfact', 'Fun fact', 'A fun fact about this algorithm: where it came from, a surprising use, or a quirk. I type nothing'],
             ['think', 'Think it through', 'I work the problem out from scratch in the editor as a person would: notes and a small example, a first idea and what is wrong with it, a plan, a question for you, then the code step by step, with a wrong turn caught on the way'],
+            ['debug', 'Find the bug', 'Change the code to plant a bug, then I hunt for it as a person debugs: a look over the code, tests run by hand until one fails, the trace that pins the bug down, and only then the fix'],
             ['candidate', 'You be the candidate', 'An interview with the roles swapped: I solve it as a candidate would, thinking aloud, asking you questions, taking a wrong turn and catching it, while you interview me'],
             ['pairing', 'Pair with me', 'You type, and I help as much as the Hints level says: from starting each line, down to only saying what may break'],
         ];
         // The everyday choices show; the rest wait behind "…", which opens them in place.
         const extra: HTMLButtonElement[] = [];
         const more = el('button', 'cp-help-btn cp-help-more');more.type = 'button';more.textContent = '…';
-        more.title = 'More: walk through, dry run, complexity, finish or write it all, questions, quiz, fun fact, think it through, you be the candidate';
+        more.title = 'More: walk through, dry run, complexity, finish or write it all, questions, quiz, fun fact, think it through, find the bug, you be the candidate';
         more.addEventListener('click', () => { extra.forEach(b => { b.hidden = false; });more.remove(); });
         for (const [scope, text, title] of choices) {
             // Pair with me stays beside the hint level it goes by, last on the row; "…" comes before them.
@@ -1743,6 +1760,8 @@ export function setupCodePractice(): void {
         candidate = scope === 'candidate';
         const thinkStart = scope === 'think' && !thinking;
         thinking = scope === 'think';
+        const debugStart = scope === 'debug' && !debugging;
+        debugging = scope === 'debug';
         clearTimeout(pairIdle);
         // Below direct no line is started, so beginning asks nothing of the model: the learner is told and types.
         if (pairStart && hintLevel() !== 'direct') {
@@ -1792,13 +1811,14 @@ export function setupCodePractice(): void {
             complexity: '', dryrun: '', funfact: '', series: '', grade: pending?.kind === 'answer' ? own : 'Check my answer.',
             pairing: '', pair: 'Let\'s pair: you type, and I\'ll help when you need it.', hint: 'Give me a hint.', finish: 'Finish this line for me.',
             candidate: candidateStart ? 'You be the candidate: solve this as you would in an interview, and I\'ll interview you.' : own,
-            think: thinkStart ? 'Think it through: work this out from scratch, and I\'ll follow your reasoning.' : own}[scope];
+            think: thinkStart ? 'Think it through: work this out from scratch, and I\'ll follow your reasoning.' : own,
+            debug: debugStart ? 'Find the bug: I changed the code. Debug it and show me how you find it.' : own}[scope];
         // The next question of a quiz, and pairing's next line, come by themselves: no message from the learner for them.
         const finishing = scope === 'finish';
         if (scope === 'hint') scope = 'pair';
         // Nor for the candidate carrying on by themself: only what the interviewer says is theirs.
-        if (!(scope === 'quiz' && series && !starting) && !(scope === 'pair' && !pairStart && asked !== 'Give me a hint.') && !((scope === 'candidate' || scope === 'think') && !asked))
-            message('user', Object.assign(el('div', ''), {textContent: !['ask', 'quiz', 'grade', 'candidate', 'think'].includes(scope) && own ? `${asked} ${own}` : asked}));
+        if (!(scope === 'quiz' && series && !starting) && !(scope === 'pair' && !pairStart && asked !== 'Give me a hint.') && !(STAGED.has(scope) && !asked))
+            message('user', Object.assign(el('div', ''), {textContent: !['ask', 'quiz', 'grade', 'candidate', 'think', 'debug'].includes(scope) && own ? `${asked} ${own}` : asked}));
         // A new question replaces one still waiting.
         if (scope === 'quiz') { quiz?.card.querySelector('.cp-quiz-controls')?.remove();quiz = null; }
         root.classList.add('cp-assisting');input.readOnly = true;takeBack.hidden = false;helpTool.hidden = true;
@@ -1810,7 +1830,7 @@ export function setupCodePractice(): void {
         turnWords = [];
         // Replayable: the walk-throughs and help that talk; pairing's small turns and a quiz's aren't worth one each.
         const blockAt = key;
-        if (['narrate', 'next', 'section', 'all', 'fix', 'ask', 'candidate', 'think'].includes(scope)) startRecording(() => {
+        if (['narrate', 'next', 'section', 'all', 'fix', 'ask', 'candidate', 'think', 'debug'].includes(scope)) startRecording(() => {
             if (key !== blockAt) return false;
             closeAlternatives();closeCompare();canvas.clear();
             return true;
@@ -1831,7 +1851,7 @@ export function setupCodePractice(): void {
                     answer_key: pending!.answerKey, setup: pending!.setup, answer: request})
                 // While pairing, the scene is shown only when the learner asks for something: a presentation of its
                 // own pulls them away from the line they are typing.
-                : await invokeExpert('code_assist', {...where, scope, request: proposed ? `Do the fix you just proposed: ${proposed}` : request, present: presenterOn() && !canvasOn() && scope !== 'candidate' && scope !== 'think' && (!pairing || scope === 'ask'), hint_level: pairing ? hintLevel() : 'direct', last_said: said.slice(0, 600), recent_turns: recentTurns(), canvas: canvasOn(), canvas_marks: canvasOn() ? canvas.describe().slice(0, 40) : [], cursor: input.value.slice(0, userCaret).split('\n').length,
+                : await invokeExpert('code_assist', {...where, scope, request: proposed ? `Do the fix you just proposed: ${proposed}` : request, present: presenterOn() && !canvasOn() && !STAGED.has(scope) && (!pairing || scope === 'ask'), hint_level: pairing ? hintLevel() : 'direct', last_said: said.slice(0, 600), recent_turns: recentTurns(), canvas: canvasOn(), canvas_marks: canvasOn() ? canvas.describe().slice(0, 40) : [], cursor: input.value.slice(0, userCaret).split('\n').length,
                     // The coach's remarks, while they still number the lines as they are.
                     issues: attempt.reviewed === input.value ? (attempt.issues ?? []).slice(0, 40) : []}))) as {result?: AssistPlan & Partial<QuizAsk> & Partial<QuizGrade>; reason?: string; complete?: boolean; show?: string; quiet?: boolean; answered?: boolean; compare?: boolean};
             waiting.remove();
@@ -1857,10 +1877,10 @@ export function setupCodePractice(): void {
                 }
                 // Nothing left to write: pairing is done. Below direct only a finished, right block ends it.
                 if (scope === 'pair' && out.reason && (out.complete || hintLevel() === 'direct')) pairing = false;
-                if ((scope === 'candidate' || scope === 'think') && out.reason) {
+                if (STAGED.has(scope) && out.reason) {
                     // A turn of talk alone: what the candidate said, and whether it waits on the interviewer.
                     candidateWaits = /\?\s*$/.test(out.reason);
-                    if (out.complete) candidate = thinking = false;
+                    if (out.complete) candidate = thinking = debugging = false;
                     await say(out.reason, bubble('cp-assist-close'), run);
                     ended = true;return;
                 }
@@ -1880,7 +1900,7 @@ export function setupCodePractice(): void {
                 return;
             }
             const r = out.result;
-            if (scope === 'candidate' || scope === 'think') { candidateWaits = /\?\s*$/.test(r.closing ?? '');if ((r as {complete?: boolean}).complete) candidate = thinking = false; }
+            if (STAGED.has(scope)) { candidateWaits = /\?\s*$/.test(r.closing ?? '');if ((r as {complete?: boolean}).complete) candidate = thinking = debugging = false; }
             if (scope === 'pair' && r.needs_fix) proposal = r.steps[r.steps.length - 1]?.say ?? '';
             dropKept();   // the assistant takes over: its own selections from here
             reportSummary.textContent = scope === 'quiz' ? '✦ setting a question' : scope === 'grade' ? '✦ checking your answer' : '✦ AI at the keyboard';
@@ -1963,7 +1983,7 @@ export function setupCodePractice(): void {
             }
             // Pairing hands the keyboard back without a word: the learner carries on with the line.
             else if (scope === 'pair' || scope === 'finish') { if (r.closing && !r.steps.length) { pairing = false;await say(r.closing, bubble('cp-assist-close'), run); } }
-            else if (scope === 'candidate' || scope === 'think') { if (r.closing) await say(r.closing, bubble('cp-assist-close'), run); }
+            else if (STAGED.has(scope)) { if (r.closing) await say(r.closing, bubble('cp-assist-close'), run); }
             else await say(r.closing || 'Over to you.', bubble('cp-assist-close'), run);
             ended = true;
         } catch (e) {
@@ -1971,7 +1991,7 @@ export function setupCodePractice(): void {
             if (!(e instanceof Stopped) && assisting === run) message('assistant', Object.assign(el('div', 'cp-report-reason'), {textContent: (e as Error).message}));
         } finally {
             // Stopped (the keyboard taken back, a failure): the interview is over, before the help row is drawn.
-            if (!ended) candidate = thinking = false;
+            if (!ended) candidate = thinking = debugging = false;
             if (turnWords.length && key === blockKey) turns.push(`Learner: ${asked && own ? `${own}` : asked ?? ''}\nYou: ${turnWords.join(' ')}`);
             handBack(run, blockKey, exactBefore, assistedBefore, ended);
             endRecording();
@@ -1985,6 +2005,8 @@ export function setupCodePractice(): void {
             if (ended && candidate && key === blockKey && !candidateWaits) window.setTimeout(() => { if (candidate && !assisting && key === blockKey) void assist('candidate'); }, 900);
             // So does thinking it through: stage after stage, stopping where it asked the learner something.
             if (ended && thinking && key === blockKey && !candidateWaits) window.setTimeout(() => { if (thinking && !assisting && key === blockKey) void assist('think'); }, 900);
+            // And the hunt for a bug: stage after stage, stopping where it asked whether that is the one.
+            if (ended && debugging && key === blockKey && !candidateWaits) window.setTimeout(() => { if (debugging && !assisting && key === blockKey) void assist('debug'); }, 900);
         }
     }
     /**

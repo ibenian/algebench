@@ -444,3 +444,22 @@ def test_a_thinking_turn_carries_its_direction_and_talk_alone_is_one_reply(monke
     out = h.code_assist(CodeAssistRequest(expected=_REF, scope="think", request=""))
     assert seen["scope"] == "think" and seen["request"].startswith("[Director's note, never said aloud: Stage 1: understand")
     assert out == {"reason": "Hm, a set would do it.\n\nWhich would you try first?"}
+
+
+def _debugging(typed=_REF):
+    from backend.experts.handlers.code_assist.handler import debug_direction
+    return debug_direction(CodeAssistRequest(expected=_REF, typed=typed, scope="debug"))
+
+
+def test_finding_a_bug_goes_by_its_notes_and_never_straight_to_the_line():
+    assert _debugging().startswith("Stage 1: a look") and "No test" in _debugging()
+    notes = "# Debug: returns the pair of indices that add up to target"
+    assert _debugging(notes + "\n" + _REF).startswith("Stage 2: the first test")
+    notes += "\n# Test: f([2, 7], 9) should give [0, 1] -> ok"
+    assert _debugging(notes + "\n" + _REF).startswith("Stage 2: another test (1 so far")
+    failing = notes + "\n# Fails: f([3, 3], 6) gave None, expected [0, 1]"
+    assert _debugging(failing + "\n" + _REF).startswith("Stage 3: pin it down")
+    assert _debugging(failing + "\n# Bug: line 3 looks up after it stores\n" + _REF).startswith("Stage 4: the fix")
+    # Test after test passing does not go on for ever, and invents nothing.
+    many = notes + "".join(f"\n# Test: case {k} -> ok" for k in range(4))
+    assert _debugging(many + "\n" + _REF).startswith("Five tests and none fails")

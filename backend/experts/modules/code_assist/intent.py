@@ -32,7 +32,9 @@ STEP_LIMIT = {"next": 2, "section": MAX_STEPS, "all": MAX_STEPS, "fix": MAX_STEP
               # A candidate's turn is one stage of the interview: a few moves, then the interviewer's turn.
               "candidate": 3,
               # Thinking it through: one stage of the reasoning, written into the editor, then a pause.
-              "think": 4}
+              "think": 4,
+              # Finding a bug: one stage of the hunt (a look, a test traced by hand, the trace that pins it down).
+              "debug": 8}
 
 #: The learner waits with the keyboard handed over: answer quickly.
 _LM = scoped_lm(reasoning_effort="low")

@@ -225,13 +225,43 @@ def think_direction(req: CodeAssistRequest) -> str:
     return _writing_direction(req, 4) + " Keep every note above the code as it is."
 
 
+def debug_direction(req: CodeAssistRequest) -> str:
+    """The stage a find-the-bug turn is at, read off the notes it has written in the editor: the look leaves a
+    `Debug:` line, each test a `Test:` line, the failing one a `Fails:` line and the cause a `Bug:` line. So the
+    hunt goes look, test until one fails, pin it down, fix, and never straight to the line."""
+    notes = [line.strip().lstrip("".join(_COMMENT)).strip().casefold() for line in req.typed.split("\n") if line.strip().startswith(_COMMENT)]
+    has = lambda word: any(note.startswith(word) for note in notes)
+    tests = sum(note.startswith("test") for note in notes)
+    if not has("debug"):
+        return ("Stage 1: a look. `plan` is your first reaction, said as a person mutters it when handed a bug (\"Hmm, "
+                "what could be the bug? Let's see what we can do.\"), not a description of what you will do. Then read "
+                "the code part by part typing nothing, judge no line yet, and end by adding the `Debug:` comment line. "
+                "No test in this turn.")
+    if has("bug"):
+        return ("Stage 4: the fix, if the learner wants it from you: fix the line in a step of its own, run the failing "
+                "test again by hand, then remove your notes and set `complete`. If they said the bug you named is not "
+                "theirs, remove the `Bug:` and `Fails:` lines and test again instead.")
+    if has("fails"):
+        return ("Stage 3: pin it down. Trace the failing input again slowly, a step per line run, saying at each what the "
+                "value is and what it must be, up to the FIRST one that differs (at least three steps: do not name the "
+                "line in the first). Then `select` the line that produced it, add the `Bug:` comment line (not the "
+                "fix), and ask the learner in `closing`.")
+    if not tests:
+        return "Stage 2: the first test, the plainest case. One `Test:` line, traced by hand, ended `-> ok` or followed by `Fails:`."
+    if tests < 5:
+        return (f"Stage 2: another test ({tests} so far, none failing). Pick one that goes after what the earlier ones "
+                "could not show: a boundary, equal values, the loop's last pass. One `Test:` line, traced by hand.")
+    return ("Five tests and none fails. Say plainly that you have not found a bug, what you ruled out and what you would "
+            "try next, ask the learner in `closing` for a hint about where to look, and type nothing.")
+
+
 @register_handler("code_assist", request_model=CodeAssistRequest, speaks=True)
 def code_assist(req: CodeAssistRequest) -> dict:
     if req.scope == "ask" and not req.request.strip():
         return {"reason": ASK_FIRST}
     inputs = render_inputs(req)
-    if req.scope in ("candidate", "think"):
-        direction = candidate_direction(req) if req.scope == "candidate" else think_direction(req)
+    if req.scope in ("candidate", "think", "debug"):
+        direction = {"candidate": candidate_direction, "think": think_direction, "debug": debug_direction}[req.scope](req)
         inputs["request"] = "\n".join(filter(None, [inputs["request"], f"[Director's note, never said aloud: {direction}]"]))
     out = assist_code(req.scope, editor_text=req.typed, canvas=req.canvas, **inputs)
     if out.error:
@@ -255,7 +285,7 @@ def code_assist(req: CodeAssistRequest) -> dict:
         return {"quiet": True}   # nothing to say at this level: the learner carries on
     if not out.steps:
         # A fix with nothing to fix, or a question with nothing to type: the answer is all there is.
-        if req.scope in ("candidate", "think") and (out.plan or out.closing):
+        if req.scope in ("candidate", "think", "debug") and (out.plan or out.closing):
             # A turn of talk alone (the opening questions, a reaction): what the candidate said, as one reply.
             return {"reason": "\n\n".join(filter(None, [out.plan, out.closing])), **({"complete": True} if out.complete else {})}
         if req.scope in ("fix", "ask", "narrate", "pair") and out.closing:

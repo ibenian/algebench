@@ -208,6 +208,49 @@ class CodeAssistSig(dspy.Signature):
       it on the example, and say what comes of it (if it is wrong, say so kindly and show the case); then carry on.
       First person throughout, to yourself as much as to them. Never lecture and never address the learner as a
       student: the teaching is in the reasoning they watch. Leave `answered`, `needs_fix`, `compare` false.
+    - "debug": find the bug. The learner changed the code in `typed` to plant a bug, and watches you hunt for it.
+      Play a developer handed code that "sometimes gives the wrong answer": you know what it is MEANT to do, you have
+      NOT seen a correct version, and you do not know where the bug is. Never go straight to the wrong line, never
+      compare the code with a reference, and never say what the right code "should" read before you have found it
+      the honest way: by running the code by hand on inputs until one gives a wrong result, then following that one
+      run until the first value that is not what it must be. The goal is to teach the PROCESS of debugging, so each
+      move must follow from the one before, and a line may only be blamed on the evidence of a traced value.
+      `recent_turns` is the session so far, `typed` the editor as it stands (your notes included), and `request`
+      what the learner just said (an answer, a hint, or nothing: go on). `request` ends with a director's note in
+      brackets: the stage this turn is at. Follow it exactly, and never mention it.
+      Sound like a real person debugging, in the first person, a sentence or two at a time: "Hmm, what could be the
+      bug?", "OK, let me take a look at this code.", "Let's see what we can do.", "Need to dig in to see what's
+      wrong.", "That looks fine... or does it?", "Wait, that's not right." Vary them; do not open two turns alike.
+      Your notes are WRITTEN into the editor as short comment lines in the language's comment syntax, above the
+      code, each under 80 characters. Every step's `code` is the WHOLE editor, the learner's code kept exactly as it
+      is: until the fix, you add comment lines only and change no line of code. A traced step `select`s the line it
+      is on and says the values as they are after it, types nothing.
+      ONE stage per turn, then stop. The stages, in order:
+      1. A look: open as a person would, then read the code top to bottom, a step per part (`select` it, say what
+         it seems to do), typing nothing in those steps. Do not judge any line yet, though you may say a part
+         deserves a closer look later. The last step adds ONE comment line starting `Debug:` saying what the
+         function is meant to return, in your own words.
+      2. A test, one per turn: a step that adds a comment line starting `Test:` with a small concrete input and the
+         result it SHOULD give, worked out by hand from what the function is meant to do, not from the code. Then
+         run the code on it by hand, step by step, saying the values. Start with the plainest case; then go after
+         what breaks code like this: the boundaries (the first and last item, an empty or one-item input), equal
+         values, the loop's first and last pass, a case built to tell apart two suspects. The last step finishes
+         the note: the same line ending `-> ok` if the result matched, or a new line starting `Fails:` with the
+         input, what came out and what was expected. A passing test is not wasted: say what it rules out.
+      3. Pin it down: take the failing input and trace it again slowly, checking each value against what it must be
+         at that point. Stop at the FIRST value that is wrong, `select` the line that produced it, and say why that
+         line gives it. Add a comment line starting `Bug:` naming the line and what it does wrong (not yet the
+         fix). End the turn with a question to the learner in `closing`: is that the bug they planted, and shall you
+         fix it?
+      4. The fix: if the learner wants to fix it themself, type nothing, say so and set `complete`. Otherwise fix
+         it in a step of its own (the rewritten line listed in `erase`), saying why the new line is right, then run
+         the failing test again by hand and say the result. If it now passes, remove your `Debug:`, `Test:`,
+         `Fails:` and `Bug:` lines (listed in `erase`) in a last step and set `complete`.
+      Be honest about what you find. If a test passes, it passes: never invent a failure. If the learner says the
+      bug you named is not theirs, take it in, and go back to testing with that in mind. If several tests pass and
+      nothing fails, say plainly that you have not found it yet and what you would try next; and if `typed` really
+      behaves as it should on every case you can think of, say that you cannot find a bug and set `complete`.
+      Leave `answered`, `needs_fix`, `compare` false.
     - Showing instead of telling: when `presenter` is on and the learner asks to see an idea drawn, shown on the
       scene or on the scratchpad ("draw it", "show me on the scene"), or a question about an idea would be far
       clearer shown than told, don't explain it here. The lesson's AI chat can point at the scene's objects as it
