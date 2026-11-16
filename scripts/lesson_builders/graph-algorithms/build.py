@@ -6178,6 +6178,229 @@ A DFS on an undirected graph sorts every edge into two kinds. A **tree edge** le
         first={'title': "Tarjan's bridge-finding: one DFS, discovery times and low-links", 'description': 'Two triangles joined by an edge, with a tail: which edges are critical?'})
 
 
+# ── Before bridges: the three ideas the algorithm rests on, each as a short animation on the same graph ──
+BI_POS = [(-3.7, 4.6), (-1.2, 3.1), (-3.7, 1.6), (1.6, 3.1), (4.1, 4.6), (4.1, 1.6), (6.6, 1.6)]
+
+
+def bridge_ideas_scene(header):
+    """Three steps on the bridges scene's graph, graphs only: cut each edge and see whether the graph falls apart
+    (critical edge); walk a DFS and stamp each node as it is reached (discovery time); then, on the DFS tree, see
+    how far each subtree can climb (low-link) and read the critical edges off it."""
+    n, edges = BR_N, BR_EDGES
+    trace, adj, (par, kids) = bridges_trace(n, edges)
+    disc, low = trace[-1]['disc'], trace[-1]['low']
+    name = lambda a, b: f'{a} – {b}'
+    col = lambda table: (lambda c: f"dataTable('{table}', frame, '{c}')")
+    lists = lambda key, pairs: {f'{key}{i}': [b for a, b in pairs if a == i] for i in range(n)}
+    per_node = lambda table, key: f"dataTable('{table}', frame, concat('{key}', idx))"
+    PINK, TEAL, DIM, EDGE = '#e67db0', '#77bfae', '#4a5868', '#6b7c90'
+    node = lambda id, label, pos, extra: {
+        'id': id, 'type': 'graph', 'label': label, 'lengthExpr': str(n), 'valueExpr': 'idx', 'positionExpr': pos,
+        'nodeShape': 'rect', 'nodeWidth': 0.9, 'nodeHeight': 0.9, 'nodeCornerRadius': 0.45, 'valueLabel': 'inside', 'showIndices': False, **extra}
+    at = lambda table: [f"dataTable('{table}', idx, 'x')", f"dataTable('{table}', idx, 'y')", '0']
+
+    # ── 1. Critical edge: cut each edge in turn ──
+    def reach(start, without):
+        seen, todo, prev = {start}, [start], {}
+        for u in todo:
+            for v in adj[u]:
+                if v not in seen and {u, v} != set(without):
+                    seen.add(v); prev[v] = u; todo.append(v)
+        return seen, prev
+    critical = [e for e in edges if e[1] not in reach(e[0], e)[0]]
+    plain = [BLUE] * n
+    cut = [{'message': 'A **critical edge** (a **bridge**) is an edge whose removal splits the graph in two. Here is a small network. Step forward: each edge is cut in turn. Decide first whether the graph falls apart.',
+            **lists('e', edges), **lists('x', []), **lists('d', []), **lists('c', []), 'ask': [-1, -1], 'colors': plain}]
+    for a, b in edges:
+        rest = [e for e in edges if e != (a, b)]
+        cut.append({'message': f'Cut {name(a, b)}. Is every node still reachable from every other? Decide, then step.',
+                    **lists('e', edges), **lists('x', []), **lists('d', []), **lists('c', []), 'ask': [a, b], 'colors': plain})
+        side, prev = reach(a, (a, b))
+        if b in side:
+            path = [b]
+            while path[-1] != a:
+                path.append(prev[path[-1]])
+            path.reverse()
+            cut.append({'message': f'Still in one piece: {a} reaches {b} the other way round, {" → ".join(map(str, path))}. The edge {name(a, b)} lies on a cycle, so it is **not critical**.',
+                        **lists('e', rest), **lists('x', [(a, b)]), **lists('d', list(zip(path, path[1:]))), **lists('c', []), 'ask': [-1, -1], 'colors': plain})
+        else:
+            cut.append({'message': f'It falls in two: {{{", ".join(map(str, sorted(side)))}}} and {{{", ".join(str(x) for x in range(n) if x not in side)}}}. Nothing else joins them, so {name(a, b)} is a **critical edge**.',
+                        **lists('e', rest), **lists('x', [(a, b)]), **lists('d', []), **lists('c', []), 'ask': [-1, -1],
+                        'colors': ['#6ea8e0' if x in side else '#e5a65c' for x in range(n)]})
+    cut.append({'message': f'{len(critical)} critical edges: {" and ".join(name(a, b) for a, b in critical)}. Each is the only link between two parts; every other edge lies on a cycle. Checking them one at a time costs a whole search per edge. The next two ideas find them all in a single search.',
+                **lists('e', [e for e in edges if e not in critical]), **lists('x', []), **lists('d', []), **lists('c', critical), 'ask': [-1, -1], 'colors': plain})
+    c = col('cut')
+    asked = f"((idx == arrayAt({c('ask')}, 0) and to == arrayAt({c('ask')}, 1)))"
+    step_cut = [node('net', 'network', at('biNodes'), {
+        'colorExpr': f"arrayAt({c('colors')}, idx)",
+        'connectTo': [
+            {'indexExpr': per_node('cut', 'e'), 'pinned': True, 'bendExpr': '0', 'color': EDGE, 'colorExpr': f"{asked} ? '{GOLD}' : ''",
+             'widthExpr': f"{asked} ? 4 : 2", 'highlightExpr': asked},
+            {'indexExpr': per_node('cut', 'x'), 'pinned': True, 'dashed': True, 'bendExpr': '0', 'color': BR_RED, 'widthExpr': '1.6'},
+            {'indexExpr': per_node('cut', 'd'), 'pinned': True, 'arrow': True, 'flow': True, 'bendExpr': '0', 'color': TEAL, 'widthExpr': '3', 'highlightExpr': 'true'},
+            {'indexExpr': per_node('cut', 'c'), 'pinned': True, 'bendExpr': '0', 'color': BR_RED, 'widthExpr': '4.5', 'highlightExpr': 'true'}]})]
+
+    # ── 2. Discovery time: one DFS, each node stamped as it is reached ──
+    order = sorted(range(n), key=lambda x: disc[x])
+    back = [(a, b) if disc[a] > disc[b] else (b, a) for a, b in edges if par[a] != b and par[b] != a]   # lower end → ancestor
+    walk, w = [], {'u': -1, 'disc': [-1] * n, 'stack': [], 'done': [0] * n, 'tree': [], 'back': [], 'go': []}
+    def shot(message, go=()):
+        known = {frozenset(e) for e in w['tree'] + w['back']}
+        walk.append({'message': message, 'u': w['u'], 'disc': list(w['disc']), 'stack': list(w['stack']), 'done': list(w['done']),
+                     **lists('e', [e for e in edges if frozenset(e) not in known]), **lists('t', w['tree']), **lists('b', w['back']), **lists('g', list(go))})
+    shot('One depth-first search visits every node. A clock starts at 0, and each node is stamped with the time the search **first reaches** it: its **discovery time**. Step forward to walk the search from node 0.')
+    def visit(u, parent):
+        w['disc'][u] = len([d for d in w['disc'] if d >= 0]); w['u'] = u; w['stack'] = w['stack'] + [u]
+        if parent >= 0:
+            w['tree'] = w['tree'] + [(parent, u)]
+        shot(f'Reach {u} at time {w["disc"][u]}: its discovery time is {w["disc"][u]}.' + ('' if parent >= 0 else ' It is where the search starts.')
+             + (f' The edge {name(parent, u)} was walked to get here: a **tree edge**.' if parent >= 0 else ''), [(parent, u)] if parent >= 0 else [])
+        for v in adj[u]:
+            if v == parent:
+                continue
+            if w['disc'][v] >= 0:
+                if (u, v) in back and (u, v) not in w['back']:
+                    w['back'] = w['back'] + [(u, v)]
+                    shot(f'From {u}, the edge to {v} leads to a node already reached, at time {w["disc"][v]}. It is not walked. It is a **back edge**, drawn dashed: it points back up to an earlier node.')
+                continue
+            visit(v, u)
+            w['u'] = u
+            shot(f'Everything reachable from {v} is done. Back to {u}.')
+        w['done'][u] = 1; w['stack'] = w['stack'][:-1]
+    visit(order[0], -1)
+    w['u'] = -1
+    shot('Every node has its time. Follow the solid arrows away from 0 and the times only grow, so a smaller time means "reached earlier", and every node the search passed through on the way to a node is earlier than it. Each dashed edge points from a later node back to an earlier one on that way. The times turn "above" and "below" into numbers that can be compared.')
+    k = col('walk')
+    step_walk = [node('search', 'search', at('biNodes'), {
+        'colorExpr': f"idx == {k('u')} ? '{GOLD}' : (keyIndex({k('stack')}, idx) >= 0 ? '{PINK}' : (arrayAt({k('done')}, idx) == 1 ? '{TEAL}' : '{DIM}'))",
+        'badgeExpr': f"arrayAt({k('disc')}, idx) < 0 ? '' : concat('t = ', arrayAt({k('disc')}, idx))",
+        'connectTo': [
+            {'indexExpr': per_node('walk', 'e'), 'pinned': True, 'bendExpr': '0', 'color': DIM, 'widthExpr': '1.6'},
+            {'indexExpr': per_node('walk', 't'), 'pinned': True, 'arrow': True, 'bendExpr': '0', 'color': TEAL, 'widthExpr': '2.4', 'highlightExpr': 'true'},
+            {'indexExpr': per_node('walk', 'b'), 'pinned': True, 'arrow': True, 'dashed': True, 'bendExpr': '0', 'color': BR_PURPLE, 'widthExpr': '2', 'highlightExpr': 'true'},
+            {'indexExpr': per_node('walk', 'g'), 'pinned': True, 'arrow': True, 'flow': True, 'bendExpr': '0', 'color': GOLD, 'widthExpr': '3.5', 'highlightExpr': 'true'}]})]
+
+    # ── 3. Low-link: on the DFS tree, how high each subtree can climb ──
+    tree_at = forest_layout(par, kids, 0.2, 7.4, 3.6, 1.55)
+    below = lambda u: [u] + [x for kid in kids[u] for x in below(kid)]
+    def way_down(u, x):
+        path = [x]
+        while path[-1] != u:
+            path.append(par[path[-1]])
+        return list(zip(path[::-1], path[::-1][1:]))
+    climb, lw = [], [-1] * n
+    def frame(message, u=-1, sub=(), down=(), up=(), hit=-1, crit=()):
+        climb.append({'message': message, 'u': u, 'sub': sorted(sub), 'low': list(lw), 'hit': hit,
+                      **lists('r', list(down)), **lists('k', list(up)), **lists('c', list(crit))})
+    frame('The same search, redrawn as its **DFS tree**: each node hangs under the node that reached it. Solid arrows are tree edges, dashed arrows are back edges, and the blue tag is the discovery time. One number per node is still missing.')
+    frame('The **low-link** of a node is the earliest discovery time that can be reached from it by going **down** tree edges and then **up one back edge**. It says how high the node\'s subtree can climb without using the edge it hangs from. Step forward: it is worked out for each node, deepest first.')
+    done_order = []   # each node after everything below it
+    def finish(u):
+        for kid in kids[u]:
+            finish(kid)
+        done_order.append(u)
+    finish(order[0])
+    for u in done_order:
+        sub = below(u)
+        frame(f'Node {u}, reached at time {disc[u]}. Its subtree is {{{", ".join(map(str, sorted(sub)))}}}. How early a time can anything in it reach?', u, sub)
+        ways = sorted(((disc[b], a, b) for a, b in back if a in sub), key=lambda t: t[0])
+        lw[u] = low[u]
+        if not ways:
+            frame(f'No back edge leaves the subtree of {u}: there is no way up at all. The earliest it reaches is itself: low-link = {low[u]}.', u, sub, hit=u)
+            continue
+        _, x, top = ways[0]
+        down = way_down(u, x)
+        going = 'Its own back edge' if x == u else f'Down to {x}, then its back edge'
+        if top == u:
+            frame(f'{going} comes up to {u} itself, and no higher. low-link = {low[u]}, its own time.', u, sub, down, [(x, top)], top)
+        else:
+            frame(f'{going} goes up to {top}, reached at time {disc[top]}. Nothing reaches earlier: low-link = {low[u]}.', u, sub, down, [(x, top)], top)
+    verdict = lambda a, b: f'low-link of {b} is {low[b]}, discovery time of {a} is {disc[a]}'
+    crit = []
+    for a, b in [e for e in sorted(((par[v], v) for v in range(n) if par[v] >= 0), key=lambda e: disc[e[1]]) if low[e[1]] > disc[e[0]]]:
+        crit.append((a, b))
+        frame(f'Now read a tree edge, {name(a, b)}: {verdict(a, b)}. {low[b]} is later than {disc[a]}, so nothing under {b} climbs back to {a} or above. Cut {name(a, b)} and the subtree of {b} is cut off: a **critical edge**.',
+              b, below(b), crit=crit)
+    safe = next(((par[v], v) for v in order if par[v] >= 0 and low[v] <= disc[par[v]] and low[v] == disc[par[v]]), None)
+    if safe:
+        a, b = safe
+        x, top = next((x, t) for _, x, t in sorted((disc[t], x, t) for x, t in back if x in below(b)))
+        frame(f'Compare {name(a, b)}: {verdict(a, b)}. Not later: the subtree of {b} climbs back to {a} by another road, so cutting {name(a, b)} leaves it attached. **Not critical.**',
+              b, below(b), way_down(b, x), [(x, top)], top, crit)
+    frame(f'That is the whole test: a tree edge is critical exactly when the low-link below it is **later** than the discovery time above it. It finds {" and ".join(name(a, b) for a, b in crit)}, the same two edges as cutting every edge by hand. The next scene computes both numbers during the search itself: Tarjan\'s algorithm.', crit=crit)
+    m = col('climb')
+    in_sub = f"keyIndex({m('sub')}, idx) >= 0"
+    tag = lambda id, label, dx, color, value, lit: {
+        'id': id, 'type': 'graph', 'label': label, 'lengthExpr': str(n), 'valueExpr': value,
+        'positionExpr': [f"dataTable('biTree', idx, 'x') + {dx}", "dataTable('biTree', idx, 'y')", '0'],
+        'nodeShape': 'rect', 'nodeWidth': 0.7, 'nodeHeight': 0.62, 'nodeCornerRadius': 0.12, 'valueLabel': 'inside', 'showIndices': False,
+        'color': color, 'highlightExpr': lit}
+    step_climb = [
+        node('dfs-tree', 'DFS tree', at('biTree'), {
+            'colorExpr': f"idx == {m('u')} ? '{GOLD}' : ({in_sub} ? '{BR_SUBTREE}' : '{TEAL}')", 'highlightExpr': f"idx == {m('hit')}",
+            'connectTo': [
+                {'indexExpr': "dataTable('biTree', idx, 'kids')", 'pinned': True, 'arrow': True, 'bendExpr': '0', 'color': TEAL,
+                 'colorExpr': f"{in_sub} ? '{BR_SUBTREE}' : ''", 'widthExpr': '2.2', 'highlightExpr': 'true'},
+                {'indexExpr': "dataTable('biTree', idx, 'back')", 'pinned': True, 'arrow': True, 'dashed': True, 'bendExpr': '0.3', 'color': BR_PURPLE, 'widthExpr': '2'},
+                {'indexExpr': per_node('climb', 'c'), 'pinned': True, 'arrow': True, 'bendExpr': '0', 'color': BR_RED, 'widthExpr': '5', 'highlightExpr': 'true'},
+                {'indexExpr': per_node('climb', 'r'), 'pinned': True, 'arrow': True, 'flow': True, 'bendExpr': '0', 'color': '#e5a65c', 'widthExpr': '3.5', 'highlightExpr': 'true'},
+                {'indexExpr': per_node('climb', 'k'), 'pinned': True, 'arrow': True, 'flow': True, 'bendExpr': '0.3', 'color': '#e5a65c', 'widthExpr': '3.5', 'highlightExpr': 'true'}]}),
+        tag('tree-time', 'discovery time', -2.0, '#6ea8e0', "dataTable('biTree', idx, 'disc')", f"idx == {m('hit')}"),
+        tag('tree-link', 'low-link', -1.2, '#e5a65c', f"arrayAt({m('low')}, idx) < 0 ? '·' : concat(arrayAt({m('low')}, idx))", f"idx == {m('u')} and arrayAt({m('low')}, idx) >= 0"),
+    ]
+    # Captions, as in the bridges scene: what the view is, what a dashed edge is, and what the two tags are.
+    text = lambda id, words, x, y, color, size: {'id': id, 'type': 'text', 'text': words, 'position': [round(x, 3), round(y, 3), 0], 'color': color, 'fontSize': size}
+    root_x, root_y = tree_at[order[0]]
+    step_climb += [
+        text('bi-tree-title', 'DFS tree', root_x, root_y + 2.5, '#c9d4e0', 13),
+        text('bi-tree-key', 'dashed: back edge', root_x, root_y + 1.75, BR_PURPLE, 10),
+        text('bi-tree-cols', 'time  low-link', root_x - 1.6, root_y + 0.9, '#8aa0b8', 10)]
+    mid_x = sum(x for x, _ in BI_POS) / n
+    top_y = max(y for _, y in BI_POS)
+    step_walk += [
+        text('bi-walk-title', 'Depth-first search from 0', mid_x, top_y + 3.0, '#c9d4e0', 13),
+        text('bi-walk-key', 't = discovery time   ·   solid arrow: tree edge', mid_x, top_y + 2.2, '#8aa0b8', 10),
+        text('bi-walk-back', 'dashed: back edge', mid_x, top_y + 1.5, BR_PURPLE, 10)]
+    step_cut += [
+        text('bi-cut-title', 'Cut one edge at a time', mid_x, top_y + 3.0, '#c9d4e0', 13),
+        text('bi-cut-key', 'dashed red: the edge that was cut', mid_x, top_y + 2.2, BR_RED, 10),
+        text('bi-cut-way', 'moving dashes: another way round', mid_x, top_y + 1.5, '#77bfae', 10)]
+    title = 'Three ideas behind finding critical edges'
+    frames_slider = lambda rows: [{'id': 'frame', 'label': 'Step', 'min': 0, 'max': len(rows) - 1, 'step': 1, 'default': 0}]
+    step = lambda id, t, d, table, rows, elements, first=False: {
+        'id': id, 'title': t, 'description': d, 'descriptionExpr': f"dataTable('{table}', frame, 'message')",
+        **({} if first else {'remove': [{'id': '*'}, {'type': 'slider'}]}), 'sliders': frames_slider(rows), 'add': elements}
+    return {
+        'id': 'bridge-ideas', 'title': title, 'description': cut[0]['message'], 'range': RANGE, 'camera': cam,
+        'data': {'cut': cut, 'walk': walk, 'climb': climb,
+                 'biNodes': [{'x': x, 'y': y} for x, y in BI_POS],
+                 'biTree': [{'x': x, 'y': y, 'kids': kids[u], 'back': [b for a, b in back if a == u], 'disc': disc[u]} for u, (x, y) in enumerate(tree_at)]},
+        'markdown': f"""# {title}
+
+{header}
+
+The next scene finds every critical edge of a network in one search. It rests on three ideas, shown here one at a time on the same small graph, before any code. **Play each step, or step through it and decide before each answer.**
+
+**1. Critical edge (bridge).** An edge is critical when removing it splits the graph in two: it is the only link between two parts. An edge on a cycle is never critical, because the rest of the cycle still joins its ends. Testing this directly means cutting an edge and searching again, once per edge.
+
+**2. Discovery time.** Run one depth-first search and stamp each node with the time the search first reaches it: 0, 1, 2, … The edges the search walks are **tree edges**. An edge that leads to a node already reached is not walked: it is a **back edge**, and it always points from a later node to an earlier one that the search passed through on its way. Smaller time means earlier, and earlier means higher up.
+
+**3. Low-link.** Redraw the search as a tree. The low-link of a node is the earliest discovery time reachable from it by going down tree edges and then up **one** back edge. It measures how high the node's subtree can climb without the edge it hangs from.
+
+**Putting them together.** Take a tree edge from a parent to a child. If the child's low-link is **later** than the parent's discovery time, nothing under the child climbs back to the parent or above: the edge is the only way in, so it is critical. Otherwise some back edge gives a second road, and the edge is on a cycle.
+
+**Colours:** gold is the node being looked at, pink the nodes the search is still inside, teal a finished node, olive the subtree of the node being looked at. Red marks a critical edge, dashed purple a back edge, and moving dashes show a route being followed.""",
+        'prompt': 'Teach three ideas before the bridge-finding algorithm, with no code: a critical edge (removing it disconnects the graph; an edge on a cycle never is), discovery time (when a DFS first reaches a node; tree edges are walked, back edges lead to an earlier node on the current path), and low-link (the earliest discovery time reachable from a node by going down tree edges and then up one back edge). In the first step ask the learner to predict, for each edge, whether cutting it splits the graph, and why. In the second, ask what time the next node gets and whether an edge will be a tree edge or a back edge. In the third, ask for a node\'s low-link before it is shown, and finally why a child\'s low-link later than its parent\'s discovery time means the edge between them is critical. Use the graph on screen: two triangles 0 1 2 and 3 4 5 joined by 1 – 3, with a tail 5 – 6.',
+        'elements': [grid],
+        'steps': [
+            step('critical-edge', 'Critical edge: cut it and see', 'Each edge is cut in turn: does the graph fall apart?', 'cut', cut, step_cut, True),
+            step('discovery-time', 'Discovery time: when the search first arrives', 'One depth-first search stamps each node with its time.', 'walk', walk, step_walk),
+            step('low-link', 'Low-link: how high a subtree can climb', 'On the DFS tree: down tree edges, then up one back edge.', 'climb', climb, step_climb),
+        ],
+        'stepPlayback': {'slider': 'frame', 'intervalMs': 1800},
+    }
+
+
 # ── Strongly connected components: Tarjan's one DFS with a stack of nodes not yet assigned ──
 SCC_SOURCE = """def tarjan_scc(n, adj):
     disc = [-1] * n  # when DFS first reached each node
@@ -7516,6 +7739,9 @@ BUILT = {'representations': representations_scene, 'dfs': dfs_scene, 'bfs': bfs_
 for i, (sid, short, title, tier, after, signal, idea, cost, practice) in enumerate(ALGORITHMS):
     header = f"**Tier:** {TIERS[tier][0]} ({TIERS[tier][2]})" + (' · **Builds on:** ' + ', '.join(SHORT[b] for b in after) if after else '')
     if sid in BUILT:
+        # Not an algorithm of its own (so not on the map): the ideas the bridges scene rests on, shown just before it.
+        if sid == 'bridges':
+            scenes.append(bridge_ideas_scene(header))
         scenes.append(BUILT[sid](header))
         if sid in EXTRA_PROOFS: scenes[-1]['proof'] = EXTRA_PROOFS[sid]()
         continue
@@ -7777,10 +8003,10 @@ CONCEPTS = [
     _c('dsa.all-pairs-shortest-paths', 'All-Pairs Shortest Paths', 'problem',
        definition='The shortest distance between every pair of nodes.', refs=[_at('floyd-warshall', None, 'Every pair')]),
     # Connectivity
-    _c('dsa.bridge', 'Bridge', 'concept', 'bridge', refs=[_at('bridges', None, 'Critical edges')]),
+    _c('dsa.bridge', 'Bridge', 'concept', 'bridge', refs=[_at('bridge-ideas', 'critical-edge', 'What a critical edge is'), _at('bridges', None, 'Critical edges')]),
     _c('dsa.articulation-point', 'Articulation Point', 'concept', 'articulation point', refs=[_at('bridges', None, 'Critical nodes')]),
-    _c('dsa.low-link', 'Low-Link Values', 'technique', 'low-link'),
-    _c('dsa.discovery-time', 'Discovery Time', 'concept', 'discovery time'),
+    _c('dsa.low-link', 'Low-Link Values', 'technique', 'low-link', refs=[_at('bridge-ideas', 'low-link', 'How high a subtree can climb')]),
+    _c('dsa.discovery-time', 'Discovery Time', 'concept', 'discovery time', refs=[_at('bridge-ideas', 'discovery-time', 'When the search first arrives')]),
     _c('dsa.scc', 'Strongly Connected Component', 'concept', 'strongly connected component', refs=[_at('scc', None, 'Mutual reachability')]),
     _c('dsa.tarjan-scc', "Tarjan's SCC Algorithm", 'technique', "Tarjan's algorithm", refs=[_at('scc', 'run', 'One DFS and a stack')]),
     _c('dsa.kosaraju', "Kosaraju's Algorithm", 'technique', "Kosaraju's algorithm"),
