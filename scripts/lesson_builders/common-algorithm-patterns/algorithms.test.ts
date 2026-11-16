@@ -567,7 +567,9 @@ test('union-find: one count_components, with each find under the loop that made 
 test('the sliding-window prep steps: every window edge, then the off-by-one going wrong',async()=>{
  const {prepWindowTrace,PREP_WINDOW_SOURCE,prepOffByOneTrace,PREP_OFF_BY_ONE_SOURCE}=await import('./prep.js');
  const {nums,k}=IN.slidingWindow,edges=prepWindowTrace(nums,k),wrong=prepOffByOneTrace(nums,k);
- for(const [source,trace] of [[PREP_WINDOW_SOURCE,edges],[PREP_OFF_BY_ONE_SOURCE,wrong]] as const){
+ // The second step is two calls, one after the other; each starts its variables afresh.
+ const split=wrong.findIndex(f=>f.line>PREP_OFF_BY_ONE_SOURCE.split('\n').findIndex(l=>l.includes('def off_by_one_fixed(')));
+ for(const [source,trace] of [[PREP_WINDOW_SOURCE,edges],[PREP_OFF_BY_ONE_SOURCE,wrong.slice(0,split)],[PREP_OFF_BY_ONE_SOURCE,wrong.slice(split)]] as const){
   const lines=source.split('\n');
   for(const f of trace)assert.ok(f.line>=1&&f.line<=lines.length&&lines[f.line-1]!.trim(),'every frame is on a line of code');
   // The markers never drop out: once a variable has a value it keeps pointing at an index.
@@ -580,7 +582,13 @@ test('the sliding-window prep steps: every window edge, then the off-by-one goin
  // The mistake: truth is what the lit cells add up to, and the mistaken sum is wrong on most slides.
  const sum=(a:number,b:number)=>nums.slice(a,b+1).reduce((s,x)=>s+x,0);
  for(const f of wrong)assert.equal(f.truth,sum(f.left as number,f.right as number));
- assert.ok(wrong.filter(f=>f.bad===1).length>=3,'the off-by-one is wrong on most slides');
+ assert.ok(wrong.slice(0,split).filter(f=>f.bad===1).length>=3,'the off-by-one is wrong on most slides');
+ // The step then runs the fix: after the mistaken run's return, every update leaves the sum equal to the cells.
+ const src=PREP_OFF_BY_ONE_SOURCE.split('\n'),fixedAt=src.findIndex(l=>l.includes('def off_by_one_fixed('))+1;
+ const fixed=wrong.filter(f=>f.line>fixedAt);
+ assert.ok(fixed.length>=nums.length-k&&wrong.findIndex(f=>f.line>fixedAt)===wrong.length-fixed.length,'the fixed run comes after the mistaken one');
+ for(const f of fixed){assert.equal(f.bad,0);assert.equal(f.wrong,-1);if(src[f.line-1]!.includes('window +=')||src[f.line-1]!.includes('return'))assert.equal(f.window,f.truth);}
+ assert.equal(wrong.filter(f=>f.status==='Done').length,1);assert.equal(wrong[wrong.length-1]!.status,'Done');assert.equal(fixed.length,wrong.length-split);
  const lesson=JSON.parse(readFileSync(new URL('../../../scenes/draft/common-algorithm-patterns.json',import.meta.url),'utf8'));
  const scene=lesson.scenes.find((s:{id:string})=>s.id==='sliding-window');
  assert.deepEqual(scene.steps.map((s:{id:string})=>s.id),['prep-window-edges','prep-off-by-one','run']);

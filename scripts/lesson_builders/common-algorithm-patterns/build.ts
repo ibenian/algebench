@@ -744,11 +744,13 @@ pattern({
         const wrong = (() => {
             const S = PREP_OFF_BY_ONE_SOURCE, pr = prepColumn('off-by-one'), text = vars(pr);
             return prepStep('sliding-window', {
-                id: 'off-by-one', title: 'one index off', description: 'The main code\'s loop with right − k + 1 in place of right − k: what an off-by-one does.',
+                id: 'off-by-one', title: 'one index off, then fixed', description: 'The main code\'s loop with right − k + 1 in place of right − k: what an off-by-one does. Then the same loop fixed.',
                 file: 'off_by_one.py', source: S, trace: prepOffByOneTrace(nums, k),
                 sections: [
                     section(S, 'po-wrong', 'A running sum that drops the wrong item', 'def off_by_one(', 'return window', {
                         hint: 'Sum the first k items, then for each index that enters add it and subtract the window\'s own first item: one index too far right.' }),
+                    section(S, 'po-fixed', 'The same sum, dropping the item that left', 'def off_by_one_fixed(', 'return window', {
+                        hint: 'The same loop, subtracting the item k places back: the one that just left the window.' }),
                 ],
                 annotations: [
                     doc('off_by_one', 'The main code\'s loop with one index wrong, to show what an off-by-one does: no crash, wrong values.'),
@@ -757,6 +759,8 @@ pattern({
                     doc('window', 'The running sum this loop keeps. It should equal the sum of the cells in the window.'),
                     doc('right', 'The index that enters: the window\'s last index.'),
                     docExpr(S, 'window += nums[right] - nums[right - k + 1]', 'nums[right - k + 1]', 'The off-by-one: `right - k + 1` is the window\'s first index, still inside. The item that left is `nums[right - k]`.'),
+                    doc('off_by_one_fixed', 'The loop above with the index put right: it subtracts the item that left, so the sum stays true.'),
+                    docExpr(S, 'window += nums[right] - nums[right - k]  # fixed', 'nums[right - k]', 'The item that left: `right - k` is one before the window\'s first index, `right - k + 1`.'),
                 ],
                 elements: [
                     // The cell the mistake subtracts is red; the one that should leave keeps its pink marker.
@@ -784,7 +788,7 @@ pattern({
 **Prep (the first two steps):** before the algorithm, two short runs with nothing to solve.
 
 1. **The edges of a window of k** walks the indices a window uses on this same array: \`nums[:k]\` is indices 0 to k − 1; there are n − k + 1 windows; \`range(k, n)\` yields the index that **enters**; the window is \`right − k + 1 .. right\`; and \`right − k\` is the index that just **left**.
-2. **One index off** runs the main code's loop with \`right − k + 1\` in place of \`right − k\` and shows what an off-by-one does: no error, wrong sums.
+2. **One index off, then fixed** runs the main code's loop with \`right − k + 1\` in place of \`right − k\` and shows what an off-by-one does: no error, wrong sums. It then runs the fixed loop, \`off_by_one_fixed\`, on the same array: the running sum matches the window on every slide.
 
 Neighbouring windows share all but two elements. Instead of re-summing each window of size k = ${IN.slidingWindow.k}, slide it one step: add the element that enters on the right, subtract the one that leaves on the left. That turns O(n·k) into O(n).
 
@@ -793,7 +797,7 @@ This scene uses a fixed-size window. Variable-size windows (longest substring wi
 ${MD_TAIL}
 
 **Practice:** Maximum Average Subarray I, Longest Substring Without Repeating Characters, Minimum Window Substring.`,
-    prompt: 'Explain the incremental update and why it is O(1). Contrast fixed and variable windows. Ask the learner to predict the next window sum before the player shows it. On the two prep steps (the first two), stay on indices and ranges. On the first: which indices nums[:k] covers, why there are n - k + 1 windows, why the window is right - k + 1 .. right and right - k is the index that left; ask the learner to predict left and the leaving index before each frame. On the second (one index off): ask which index the loop should subtract and which it does, and to predict the wrong sum before each update.',
+    prompt: 'Explain the incremental update and why it is O(1). Contrast fixed and variable windows. Ask the learner to predict the next window sum before the player shows it. On the two prep steps (the first two), stay on indices and ranges. On the first: which indices nums[:k] covers, why there are n - k + 1 windows, why the window is right - k + 1 .. right and right - k is the index that left; ask the learner to predict left and the leaving index before each frame. On the second (one index off, then fixed): ask which index the loop should subtract and which it does, and to predict the wrong sum before each update; in its second half (off_by_one_fixed) ask what changed and why right - k is outside the window.',
     elements: [
         array('nums', 'nums', [-4.5, 1.2, 0], {
             from: inp('nums'), highlightExpr: `idx >= ${tr('left')} and idx <= ${tr('right')}`,
@@ -2806,7 +2810,7 @@ const CONCEPTS: Json[] = [
     concept('dsa.prefix-sum', 'Prefix Sum', 'technique', { glossary: 'prefix sum', refs: [at(1, 0, 'Running totals')] }),
     concept('dsa.hash-map-lookup', 'Remember What You Have Seen', 'technique', { definition: 'Store each item (or running value) in a hash map as you go, so "have I seen its partner?" is one lookup instead of a scan.', refs: [at(2, 0, 'Find the partner'), at(2, 1, 'Count by prefix')] }),
     concept('dsa.two-pointers', 'Two Pointers', 'technique', { glossary: 'two pointers', refs: [at(3, 0, 'Squeeze from both ends')] }),
-    concept('dsa.sliding-window', 'Sliding Window', 'technique', { glossary: 'sliding window', refs: [at(4, 2, 'Slide a window'), at(4, 0, 'Prep: the edges of a window'), at(4, 1, 'Prep: one index off')] }),
+    concept('dsa.sliding-window', 'Sliding Window', 'technique', { glossary: 'sliding window', refs: [at(4, 2, 'Slide a window'), at(4, 0, 'Prep: the edges of a window'), at(4, 1, 'Prep: one index off, then fixed')] }),
     concept('dsa.kadane', "Kadane's Algorithm", 'technique', { glossary: "Kadane's algorithm", refs: [at(5, 0, 'Best running sum')] }),
     concept('dsa.binary-search', 'Binary Search', 'technique', { glossary: 'binary search', refs: [at(6, 0, 'Halve the search')] }),
     concept('dsa.interval-merging', 'Merging Intervals', 'technique', { definition: 'Sort intervals by start, then sweep once: an interval that starts before the current one ends extends it, otherwise it starts a new one.', refs: [at(7, 0, 'Merge overlapping ranges')] }),

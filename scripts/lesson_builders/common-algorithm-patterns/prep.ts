@@ -23,6 +23,13 @@ export const PREP_OFF_BY_ONE_SOURCE = `def off_by_one(nums, k):
     window = sum(nums[:k])
     for right in range(k, len(nums)):
         window += nums[right] - nums[right - k + 1]  # wrong: still inside
+    return window
+
+
+def off_by_one_fixed(nums, k):
+    window = sum(nums[:k])
+    for right in range(k, len(nums)):
+        window += nums[right] - nums[right - k]  # fixed: the one that left
     return window`;
 
 /**
@@ -64,7 +71,12 @@ export function prepWindowTrace(nums: number[], k: number) {
  * wrong (the index subtracted; −1); window (the mistaken sum) and truth (what the cells in the window add up to);
  * bad (1 when they differ); and the label texts.
  */
+/** Both runs, one after the other, in one table: the mistake, then the fix. */
 export function prepOffByOneTrace(nums: number[], k: number) {
+    return [...offByOneWrong(nums, k), ...offByOneFixed(nums, k)];
+}
+
+function offByOneWrong(nums: number[], k: number) {
     const L = lineIn(PREP_OFF_BY_ONE_SOURCE), n = nums.length;
     const sum = (a: number, b: number) => nums.slice(a, b + 1).reduce((s, x) => s + x, 0);
     const v = { left: 0, right: k - 1, leaves: -1, wrong: -1, window: sum(0, k - 1), truth: sum(0, k - 1),
@@ -89,6 +101,32 @@ export function prepOffByOneTrace(nums: number[], k: number) {
     emit(L('return window'), (v.window === v.truth
         ? `It returns ${v.window}, and the last window does sum to ${v.truth}: right by luck, after being wrong on ${wrongSlides} of the ${slides} slides. A test that only checked this result would pass.`
         : `It returns ${v.window}; the last window really sums to ${v.truth}. It was wrong on ${wrongSlides} of the ${slides} slides.`)
-        + ' Nothing crashed and no index was out of range: an off-by-one inside the array gives wrong values silently. The main code subtracts nums[right − k].', 'Done');
+        + ' Nothing crashed and no index was out of range: an off-by-one inside the array gives wrong values silently. Next, the same loop with the index fixed.');
+    return trace;
+}
+
+/**
+ * The off-by-one fixed: the same running sum, subtracting the item that left (right − k). The columns are those of
+ * the mistaken run (`wrong` stays −1); `bad` stays 0, since the sum and the cells agree on every slide.
+ */
+function offByOneFixed(nums: number[], k: number) {
+    const at = lineIn(PREP_OFF_BY_ONE_SOURCE), L = (text: string) => at(text, 'def off_by_one_fixed('), n = nums.length;
+    const sum = (a: number, b: number) => nums.slice(a, b + 1).reduce((s, x) => s + x, 0);
+    const v = { left: 0, right: k - 1, leaves: -1, wrong: -1, window: sum(0, k - 1), truth: sum(0, k - 1),
+        rightText: 'right: —', leftText: 'left = 0', windowText: '', truthText: '', verdict: 'they agree', bad: 0 };
+    const { trace, emit } = recorder(v);
+    v.windowText = `window = ${v.window}`; v.truthText = `cells in the window: ${v.truth}`;
+    emit(L('window = sum(nums[:k])'), `off_by_one_fixed: the same loop with the index put right. The first window, nums[0..${k - 1}], sums to ${v.window}, as before.`);
+    for (let right = k; right < n; right++) {
+        v.right = right; v.left = right - k + 1; v.rightText = `right = ${right}`; v.leftText = `left = ${v.left}`; v.leaves = right - k;
+        v.truth = sum(v.left, right); v.truthText = `cells in the window: ${v.truth}`; v.verdict = 'window not updated yet';
+        emit(L('for right in range(k, len(nums))'), `right = ${right}: nums[${right}] = ${nums[right]} enters and nums[${right - k}] = ${nums[right - k]} leaves.`);
+        const old = v.window;
+        v.window += nums[right]! - nums[v.leaves]!; v.windowText = `window = ${old} + ${nums[right]} - ${nums[v.leaves]} = ${v.window}`; v.verdict = 'they agree';
+        emit(L('window += nums[right] - nums[right - k]'), right === k
+            ? `It subtracts nums[right − k] = nums[${v.leaves}] = ${nums[v.leaves]}: one before left = ${v.left}, the item that is no longer in the window. window is ${v.window} and the cells add up to ${v.truth}.`
+            : `Subtract nums[${v.leaves}] = ${nums[v.leaves]}, add nums[${right}] = ${nums[right]}: window is ${v.window}, and the cells add up to ${v.truth}.`);
+    }
+    emit(L('return window'), `It returns ${v.window}, and window matched the cells on all ${n - k} slides. The only change from off_by_one is right − k for right − k + 1. This update is the heart of the main code, which also keeps the best sum seen.`, 'Done');
     return trace;
 }
