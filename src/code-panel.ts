@@ -16,7 +16,7 @@ const NODE_SNIPPET_LINES=10;
 import { analyzeCode, lineReferences, setSymbolHover, hoveredSymbols, hoveredCodeLine, codeLineKey, symbolValues, rowSymbolKeys, usesAt, useSentence, definitionAt } from '/code-symbols.js';
 import { labelsForSymbol, labelsForCodeLine } from '/labels.js';
 import { showCodeSymbolTooltip, hideCodeTooltip } from '/label-tooltip.js';
-import { KG_ICON } from '/icons.js';
+import { KG_ICON, GOTO_ICON } from '/icons.js';
 import type { CodeTooltipAsk } from '/label-tooltip.js';
 import type { CodeReference, CodeFunction, CodeCall, CodeUse, CodeUseKind, CodeUseNote } from '/code-symbols.js';
 import type { CodeFile, FileTree } from '/code-panel-model.js';
@@ -32,7 +32,7 @@ import { lessonId, formerLessonKeys } from '/lesson-id.js';
 import type { Watch } from '/watch-store.js';
 import { lineJump, jumpArrowPath, waitingCalls, callArrowPath, JUMP_HOLD_MS, lineTransitions, movesAt } from '/code-jump.js';
 import type { LessonFormat, Scene, Element as LessonElement } from '/types/lesson.js';
-import { showLocateLink } from '/code-locate-link.js';
+import { showLocateLink, pointOf } from '/code-locate-link.js';
 import type { Point } from '/code-locate-link.js';
 
 /** Where the gutter's arrows meet the line numbers (px from the panel's left edge). */
@@ -1311,8 +1311,11 @@ export function setupCodePanel(): void {
         if(!entry)return;
         for(let line=entry.line!;line<=(entry.endLine??entry.line!);line++)body.querySelector(`.code-line[data-line="${line}"]`)?.classList.add('code-doc-lit');
     }
-    /** The tooltip's ✦: the tutor explains subject (on lines from–to) at once, building on its note. */
-    function askAbout(subject:string,from:number,to:number,note:CodeAnnotation|null):CodeTooltipAsk|null {
+    /**
+     * The tooltip's ✦: the tutor explains subject (on lines from–to) at once, building on its note. A call's tooltip
+     * also gets a button that goes to the function it calls (goTo: its name and def line).
+     */
+    function askAbout(subject:string,from:number,to:number,note:CodeAnnotation|null,goTo:{name:string;line:number}|null=null):CodeTooltipAsk|null {
         if(!selected)return null;
         const file=selected,text=file.source.split('\n').slice(from-1,to).join('\n');
         const askButton=()=>makeSilentAiAskButton('ai-ask-btn code-doc-ask','Ask AI to explain this',()=>{
@@ -1320,19 +1323,40 @@ export function setupCodePanel(): void {
             choose(from,to,text);
             return codeMessageFor(explainPrompt(subject,note?.text??null),from,to,text,inlineScope(file.source,lastLines)??inlineScope(file.source,new Set([from])));
         });
+        // Go to the function: its def line is scrolled into view, with a link drawn from the button to lead the eye.
+        const goButton=goTo&&(()=>{
+            const btn=document.createElement('button');btn.type='button';btn.className='code-doc-goto';
+            btn.title=`Show where ${goTo.name} is defined (line ${goTo.line})`;
+            btn.innerHTML=GOTO_ICON;
+            const label=document.createElement('span');label.textContent='Go to ';
+            const name=document.createElement('code');name.textContent=goTo.name;
+            const where=document.createElement('i');where.textContent=`line ${goTo.line}`;
+            btn.append(label,name,where);
+            btn.addEventListener('click',event=>{
+                event.stopPropagation();
+                const at=pointOf(btn);
+                hideCodeTooltip();
+                window.dispatchEvent(new CustomEvent('algebench:opencode',{detail:{fileId:file.id,line:goTo.line,select:false,from:at}}));
+            });
+            return btn;
+        });
+        const goKey=goTo?`:goto:${goTo.line}`:'';
         const concepts=note?.concepts,kg=window.algebenchKnowledgeGraph;
-        if(!concepts||!kg)return {key:`${file.id}:${from}-${to}:${subject}`,make:askButton};
+        if(!concepts||!kg)return {key:`${file.id}:${from}-${to}:${subject}${goKey}`,make:askButton,...(goButton?{footer:goButton}:{})};
         // A note that names concepts: a row under it naming them, which opens the Knowledge Graph on the main
         // concept with the related ones and only the concepts linking them.
         const related=concepts.related??[],label=(id:string)=>kg.store.getNode(id)?.data.label??id;
-        return {key:`${file.id}:${from}-${to}:${subject}:kg:${concepts.main}:${related.join(',')}`,make:askButton,footer:()=>{
+        return {key:`${file.id}:${from}-${to}:${subject}${goKey}:kg:${concepts.main}:${related.join(',')}`,make:askButton,footer:()=>{
             const btn=document.createElement('button');btn.type='button';btn.className='code-doc-concepts';
             btn.title='Show these concepts in the Knowledge Graph';
             btn.innerHTML=KG_ICON;
             const main=document.createElement('b');main.textContent=label(concepts.main);btn.append(main);
             for(const id of related){const s=document.createElement('span');s.textContent=label(id);btn.append(s);}
             btn.addEventListener('click',event=>{event.stopPropagation();hideCodeTooltip();void kg.openConcept(concepts.main,'popup',related);});
-            return btn;
+            if(!goButton)return btn;
+            // A call: the way to its function sits on top of its concepts.
+            const rows=document.createElement('div');rows.className='code-doc-actions';rows.append(goButton(),btn);
+            return rows;
         }};
     }
     /**
@@ -1423,7 +1447,8 @@ export function setupCodePanel(): void {
             const name=call.textContent??'';
             const tex=key&&returns.has(key)?`${plainTex(key)}\\to ${plainTex(formatWatch(returns.get(key)))}`:null;
             const entry=docFor([key,name],line);
-            showCodeSymbolTooltip(call,tex,entryHtml(entry),askAbout(`the call \`${key??name}\` (function \`${name}\`)`,line,line,entry),key??name);return;
+            const def=Number(call.dataset.def),goTo=def>=1&&def!==line?{name,line:def}:null;
+            showCodeSymbolTooltip(call,tex,entryHtml(entry),askAbout(`the call \`${key??name}\` (function \`${name}\`)`,line,line,entry,goTo),key??name);return;
         }
         const fn=target.closest<HTMLElement>('.code-fn');
         if(fn){

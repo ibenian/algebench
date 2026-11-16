@@ -1,5 +1,5 @@
 import { a as getLanguage, i as LANGUAGES, n as ExpertError, o as onLanguageChange, r as invokeExpert, s as setLanguage, t as DERIVE_TIMEOUT_MS } from "./expert-client.js";
-import { A as WINDOW_FULLSCREEN_ICON, C as PLAY_ICON, D as UNDOCK_ICON, E as TRASH_ICON, O as USER_ICON, S as PLAN_ICON, T as SHARE_VIEW_ICON, _ as GEAR_ICON, a as wireThemeToggle, b as NEXT_ICON, c as AI_ICON, d as CODE_ICON, f as DOCK_BOTTOM_ICON, g as FUNCTION_ANALYSIS_ICON, k as WINDOW_DOCK_ICON, l as ANGLE_LOCK_ICON, m as FIRST_ICON, n as applyTheme, o as validateProofData, p as DOCK_LEFT_ICON, r as initialTheme, s as ProofAnimator, u as BRACES_ICON, v as KG_ICON, w as PREV_ICON, x as PAUSE_ICON, y as LAST_ICON } from "./theme.js";
+import { A as WINDOW_DOCK_ICON, C as PLAN_ICON, D as TRASH_ICON, E as SHARE_VIEW_ICON, O as UNDOCK_ICON, S as PAUSE_ICON, T as PREV_ICON, _ as GEAR_ICON, a as wireThemeToggle, b as LAST_ICON, c as AI_ICON, d as CODE_ICON, f as DOCK_BOTTOM_ICON, g as FUNCTION_ANALYSIS_ICON, j as WINDOW_FULLSCREEN_ICON, k as USER_ICON, l as ANGLE_LOCK_ICON, m as FIRST_ICON, n as applyTheme, o as validateProofData, p as DOCK_LEFT_ICON, r as initialTheme, s as ProofAnimator, u as BRACES_ICON, w as PLAY_ICON, x as NEXT_ICON, y as KG_ICON } from "./theme.js";
 //#region \0rolldown/runtime.js
 var __defProp = Object.defineProperty;
 var __exportAll = (all, no_symbols) => {
@@ -29594,8 +29594,11 @@ function setupCodePanel() {
 		if (!entry) return;
 		for (let line = entry.line; line <= (entry.endLine ?? entry.line); line++) body.querySelector(`.code-line[data-line="${line}"]`)?.classList.add("code-doc-lit");
 	}
-	/** The tooltip's ✦: the tutor explains subject (on lines from–to) at once, building on its note. */
-	function askAbout(subject, from, to, note) {
+	/**
+	* The tooltip's ✦: the tutor explains subject (on lines from–to) at once, building on its note. A call's tooltip
+	* also gets a button that goes to the function it calls (goTo: its name and def line).
+	*/
+	function askAbout(subject, from, to, note, goTo = null) {
 		if (!selected) return null;
 		const file = selected, text = file.source.split("\n").slice(from - 1, to).join("\n");
 		const askButton = () => makeSilentAiAskButton("ai-ask-btn code-doc-ask", "Ask AI to explain this", () => {
@@ -29603,14 +29606,42 @@ function setupCodePanel() {
 			choose(from, to, text);
 			return codeMessageFor(explainPrompt(subject, note?.text ?? null), from, to, text, inlineScope(file.source, lastLines) ?? inlineScope(file.source, /* @__PURE__ */ new Set([from])));
 		});
+		const goButton = goTo && (() => {
+			const btn = document.createElement("button");
+			btn.type = "button";
+			btn.className = "code-doc-goto";
+			btn.title = `Show where ${goTo.name} is defined (line ${goTo.line})`;
+			btn.innerHTML = "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 4v9a3 3 0 0 0 3 3h11\"/><path d=\"M15 12l4 4-4 4\"/></svg>";
+			const label = document.createElement("span");
+			label.textContent = "Go to ";
+			const name = document.createElement("code");
+			name.textContent = goTo.name;
+			const where = document.createElement("i");
+			where.textContent = `line ${goTo.line}`;
+			btn.append(label, name, where);
+			btn.addEventListener("click", (event) => {
+				event.stopPropagation();
+				const at = pointOf(btn);
+				hideCodeTooltip();
+				window.dispatchEvent(new CustomEvent("algebench:opencode", { detail: {
+					fileId: file.id,
+					line: goTo.line,
+					select: false,
+					from: at
+				} }));
+			});
+			return btn;
+		});
+		const goKey = goTo ? `:goto:${goTo.line}` : "";
 		const concepts = note?.concepts, kg = window.algebenchKnowledgeGraph;
 		if (!concepts || !kg) return {
-			key: `${file.id}:${from}-${to}:${subject}`,
-			make: askButton
+			key: `${file.id}:${from}-${to}:${subject}${goKey}`,
+			make: askButton,
+			...goButton ? { footer: goButton } : {}
 		};
 		const related = concepts.related ?? [], label = (id) => kg.store.getNode(id)?.data.label ?? id;
 		return {
-			key: `${file.id}:${from}-${to}:${subject}:kg:${concepts.main}:${related.join(",")}`,
+			key: `${file.id}:${from}-${to}:${subject}${goKey}:kg:${concepts.main}:${related.join(",")}`,
 			make: askButton,
 			footer: () => {
 				const btn = document.createElement("button");
@@ -29631,7 +29662,11 @@ function setupCodePanel() {
 					hideCodeTooltip();
 					kg.openConcept(concepts.main, "popup", related);
 				});
-				return btn;
+				if (!goButton) return btn;
+				const rows = document.createElement("div");
+				rows.className = "code-doc-actions";
+				rows.append(goButton(), btn);
+				return rows;
 			}
 		};
 	}
@@ -29780,7 +29815,11 @@ function setupCodePanel() {
 			const name = call.textContent ?? "";
 			const tex = key && returns.has(key) ? `${plainTex(key)}\\to ${plainTex(formatWatch(returns.get(key)))}` : null;
 			const entry = docFor([key, name], line);
-			showCodeSymbolTooltip(call, tex, entryHtml(entry), askAbout(`the call \`${key ?? name}\` (function \`${name}\`)`, line, line, entry), key ?? name);
+			const def = Number(call.dataset.def), goTo = def >= 1 && def !== line ? {
+				name,
+				line: def
+			} : null;
+			showCodeSymbolTooltip(call, tex, entryHtml(entry), askAbout(`the call \`${key ?? name}\` (function \`${name}\`)`, line, line, entry, goTo), key ?? name);
 			return;
 		}
 		const fn = target.closest(".code-fn");
