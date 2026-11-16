@@ -2132,6 +2132,21 @@ export function setupCodePractice(): void {
         if (stillPairing) { pairing = true;pairWait(); }
     });
     takeBack.addEventListener('click', () => stopAssist());
+    // A toolbar button is the learner's word: whatever the AI is doing stops at once (its turn at the keyboard, a
+    // review on its way, anything being said), before the button does its own work. Pairing stays on, as when
+    // another voice takes over: only the turn is cut.
+    tools.addEventListener('click', e => {
+        if (!(e.target as HTMLElement).closest('button')) return;
+        clearTimeout(idle);reviewSeq++;
+        clearInterval(holdTimer);holdTimer = 0;held = null;coachTalking = false;
+        const stillPairing = pairing && !!assisting;
+        stopAssist();
+        if (stillPairing) { pairing = true;pairWait(); }
+        if (window.algebenchTTSActive?.()) window.algebenchStopTTS?.();
+        // An answer still on its way is dropped when it lands: its waiting dots go now.
+        for (const dots of report.querySelectorAll('.cp-msg > .chat-loading')) dots.parentElement!.remove();
+        if (/^(reviewing|↻)/.test(reportSummary.textContent ?? '')) reportSummary.textContent = '';
+    }, true);
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && assisting) { e.preventDefault();stopAssist(); } });
     helpTool.addEventListener('click', () => {
         if (assisting || !current) return;

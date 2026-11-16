@@ -40801,6 +40801,24 @@ function setupCodePractice() {
 		}
 	});
 	takeBack.addEventListener("click", () => stopAssist());
+	tools.addEventListener("click", (e) => {
+		if (!e.target.closest("button")) return;
+		clearTimeout(idle);
+		reviewSeq++;
+		clearInterval(holdTimer);
+		holdTimer = 0;
+		held = null;
+		coachTalking = false;
+		const stillPairing = pairing && !!assisting;
+		stopAssist();
+		if (stillPairing) {
+			pairing = true;
+			pairWait();
+		}
+		if (window.algebenchTTSActive?.()) window.algebenchStopTTS?.();
+		for (const dots of report.querySelectorAll(".cp-msg > .chat-loading")) dots.parentElement.remove();
+		if (/^(reviewing|↻)/.test(reportSummary.textContent ?? "")) reportSummary.textContent = "";
+	}, true);
 	document.addEventListener("keydown", (e) => {
 		if (e.key === "Escape" && assisting) {
 			e.preventDefault();
