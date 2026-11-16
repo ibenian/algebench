@@ -5795,7 +5795,8 @@ html[data-theme*="light"] .plan-panel { --plan-done: #2f8a55; }
 .code-inline-on-hover .code-line:hover .code-inline-values { visibility: visible; }
 .code-line.execution-line .code-inline-value { color: var(--text-color); border-color: color-mix(in srgb, var(--accent-color) 70%, transparent); }
 .code-inline-float {
-    position: fixed; z-index: 10060; pointer-events: none; transform: translateY(-50%);
+    /* Under the AI's scratchpad, spotlight and pointer (8997 and up): what is drawn on a line goes over its float. */
+    position: fixed; z-index: 8990; pointer-events: none; transform: translateY(-50%);
     /* The line's own flex layout and line height, so its parts sit exactly where they do in the line. */
     display: flex; padding: 0; border-radius: 7px;
     background: var(--panel-bg); box-shadow: 0 4px 14px #0006; font: 12px/1.9 ui-monospace, monospace;
