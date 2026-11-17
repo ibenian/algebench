@@ -14,7 +14,7 @@ import { PREP_WINDOW_SOURCE, prepWindowTrace, PREP_OFF_BY_ONE_SOURCE, prepOffByO
     PREP_SEARCH_SOURCE, prepSearchTrace, PREP_SEARCH_OFF_SOURCE, prepSearchOffTrace,
     PREP_DP_SOURCE, prepDpTrace, PREP_DP_OFF_SOURCE, prepDpOffTrace,
     PREP_TABLE_SOURCE, prepTableTrace, PREP_TABLE_OFF_SOURCE, prepTableOffTrace,
-    PREP_DICT_SOURCE, prepDictTrace, PITFALL_TWO_SUM_SOURCE, pitfallTwoSumTrace } from './prep.js';
+    PREP_DICT_SOURCE, prepDictTrace, PITFALL_TWO_SUM_SOURCE, pitfallTwoSumTrace, PREP_TWO_ENDS_SOURCE, prepTwoEndsTrace, PREP_WHICH_SIDE_SOURCE, prepWhichSideTrace } from './prep.js';
 import { PATTERN_INPUTS as IN } from './inputs.js';
 
 type Json = Record<string, unknown>;
@@ -708,6 +708,77 @@ PREP['dp-2d'] = (() => {
     return [indices, off];
 })();
 
+PREP['two-pointers'] = (() => {
+    const S = PREP_TWO_ENDS_SOURCE, pr = prepColumn('two-ends'), text = prepText(pr);
+    // The second step: which index to move. The sum at the two ends, then a goal above it and a goal below it.
+    const which = (() => {
+        const W = PREP_WHICH_SIDE_SOURCE, pw = prepColumn('which-side'), text = prepText(pw), { nums } = IN.twoPointers;
+        const ends = nums[0]! + nums[nums.length - 1]!;
+        return prepStep('two-pointers', {
+            id: 'which-side', title: 'which index to move', description: 'On a sorted array, moving left can only raise the sum and moving right can only lower it.',
+            file: 'which_side.py', source: W, trace: prepWhichSideTrace(nums, [ends + 5, ends - 7]),
+            sections: [
+                section(W, 'pw-sum', 'The sum at the two ends', 'def which_side(', 'total = nums[left] + nums[right]', { hint: 'left on the first index, right on the last, and the sum of the two numbers.' }),
+                section(W, 'pw-try', 'What each move would do to the sum', 'if_left_moves =', 'if_right_moves =', { hint: 'The sum with left one step in, and the sum with right one step in.' }),
+                section(W, 'pw-pick', 'Pick the move that helps', 'if total < goal', 'return side', { hint: 'Too small: move left. Otherwise: move right.' }),
+            ],
+            annotations: [
+                doc('which_side', '`which_side(nums, goal)` makes ONE decision: with the sum of the two ends too small or too big for `goal`, which index should move. The main code makes this decision every pass.'),
+                doc('nums', 'A SORTED array, smallest to largest. The rule depends on that.'),
+                doc('goal', 'The sum being aimed for.'),
+                doc('left', 'The index of the smaller number of the pair.'), doc('right', 'The index of the larger number of the pair.'),
+                doc('total', 'The sum of the two numbers the indices are on.'),
+                doc('if_left_moves', 'The sum if `left` steps right: never smaller than `total`.'),
+                doc('if_right_moves', 'The sum if `right` steps left: never bigger than `total`.'),
+                doc('side', 'The index to move.'),
+                docExpr(W, 'if_left_moves = nums[left + 1] + nums[right]', 'nums[left + 1]', 'The next number to the right. Sorted order means `nums[left + 1] >= nums[left]`, so swapping it in cannot lower the sum.'),
+                docExpr(W, 'if_right_moves = nums[left] + nums[right - 1]', 'nums[right - 1]', 'The next number to the left. Sorted order means `nums[right - 1] <= nums[right]`, so swapping it in cannot raise the sum.'),
+                docExpr(W, 'if total < goal', 'total < goal', 'Too small: the sum has to grow, and only moving `left` can do that.'),
+            ],
+            elements: [
+                // The cell a move would bring in is teal (left's) or pink (right's) while that move is being weighed.
+                array('nums', 'nums', [-4.5, 1.2, 0], { from: inp('nums'), highlightExpr: `idx == ${pw('left')} or idx == ${pw('right')}`,
+                    colorExpr: `${pw('weigh')} == 1 and idx == ${pw('left')} + 1 ? '${TEAL}' : (${pw('weigh')} == 2 and idx == ${pw('right')} - 1 ? '${PINK}' : '')`,
+                    markers: [marker('left', pw('left')), marker('right', pw('right'), PINK),
+                        marker('left + 1', `${pw('left')} + 1`, TEAL, `${pw('weigh')} == 1`), marker('right − 1', `${pw('right')} - 1`, PINK, `${pw('weigh')} == 2`)] }),
+                text('total', [-4, -2.6, 0]),
+                text('up', [-4, -2.6, 0], `${pw('pick')} == 1`),
+                text('down', [-4, -2.6, 0], `${pw('pick')} == 2`),
+                text('goal', [4, -2.6, 0]),
+                text('side', [4, -2.6, 0]),
+            ],
+        });
+    })();
+    return [prepStep('two-pointers', {
+        id: 'two-ends', title: 'two indices closing in', description: 'left starts at the first index and right at the last; each pass drops one cell until they meet.',
+        file: 'close_in.py', source: S, trace: prepTwoEndsTrace(IN.twoPointers.nums),
+        sections: [
+            section(S, 'pe-ends', 'Start on the first and the last index', 'def close_in(', 'moves = 0', { hint: 'left is 0, right is the last index, and a counter starts at 0.' }),
+            section(S, 'pe-loop', 'While two cells remain, drop one', 'while left < right', 'moves += 1', { hint: 'Loop while the indices are on different cells; count the cells in play, then move one index inward, taking turns.' }),
+            section(S, 'pe-done', 'They met', 'return moves', null, { hint: 'Return how many moves it took.' }),
+        ],
+        annotations: [
+            doc('close_in', '`close_in(nums)` solves nothing: it walks two indices inward from both ends, one cell dropped each pass, so the main code\'s `left`, `right` and `while left < right` are familiar.'),
+            doc('nums', 'The input numbers, at indices `0` to `len(nums) - 1`. Their values do not matter in this step.'),
+            doc('left', 'The leftmost index still in play. It only moves right.'),
+            doc('right', 'The rightmost index still in play. It only moves left.'),
+            doc('moves', 'How many cells have been dropped so far.'),
+            doc('in_play', 'How many cells are left between the two indices, both included.'),
+            docExpr(S, 'left, right = 0, len(nums) - 1', 'len(nums) - 1', 'The last index. `len(nums)` is one past the end: `nums[len(nums)]` raises `IndexError`.'),
+            docExpr(S, 'while left < right', 'left < right', 'True while the two indices are on different cells. When `left == right` one cell is left, and one cell cannot be a pair.'),
+            docExpr(S, 'in_play = right - left + 1', 'right - left + 1', 'An inclusive range `left .. right` holds `right - left + 1` cells.'),
+            docExpr(S, 'if moves % 2 == 0', 'moves % 2 == 0', 'Only a way to take turns here. The main code decides which side to move from the sum of the two values.'),
+        ],
+        elements: [
+            array('nums', 'nums', [-4.5, 1.2, 0], { from: inp('nums'), highlightExpr: `idx >= ${pr('left')} and idx <= ${pr('right')}`,
+                markers: [marker('left', pr('left')), marker('right', pr('right'), PINK)] }),
+            { ...text('left', [-4, -2.6, 0]), connectTo: { object: 'nums', indexExpr: pr('left') } },
+            { ...text('right', [-4, -2.6, 0]), connectTo: { object: 'nums', indexExpr: pr('right') } },
+            text('play', [4, -2.6, 0]), text('moves', [4, -2.6, 0]),
+        ],
+    }), which];
+})();
+
 pattern({
     prep: PREP['prefix-sum'],
     id: 'prefix-sum', title: 'Running totals (prefix sum)', file: 'prefix_sum.py', source: PREFIX_SOURCE,
@@ -979,6 +1050,7 @@ ${MD_TAIL}
 })();
 // ── Two pointers ──
 pattern({
+    prep: PREP['two-pointers'],
     id: 'two-pointers', title: 'Squeeze from both ends (two pointers)', file: 'two_pointers.py', source: TWO_POINTERS_SOURCE,
     input: { nums: IN.twoPointers.nums, target: IN.twoPointers.target }, trace: twoPointersTrace(IN.twoPointers.nums, IN.twoPointers.target),
     sections: [
@@ -1012,6 +1084,11 @@ pattern({
 
 **Signal:** a **sorted** array and a question about a pair (or triple) of elements.
 
+**Prep (the first two steps):** before the algorithm, two short runs with nothing to solve.
+
+1. **Two indices closing in** walks \`left\` and \`right\` inward from both ends: \`right\` starts at \`len(nums) − 1\`, \`right − left + 1\` cells are in play, each pass drops exactly one, and \`while left < right\` stops when they meet, because one cell is not a pair.
+2. **Which index to move** makes the one decision the algorithm repeats: on a sorted array, moving \`left\` can only raise the sum and moving \`right\` can only lower it. It tries a goal above the sum of the two ends, then one below.
+
 This is **Two Sum** again, solved the other way. The hash-map scene ("Remember what you've seen") finds the pair in one pass with a dict: O(n) time, O(n) extra space. When the array is sorted, the order itself does the dict's job: two pointers find the pair in O(n) time with **O(1)** space. On unsorted input, sorting first costs O(n log n) and shuffles the indices you have to return, so the dict is the better choice there.
 
 Put \`left\` at the smallest value and \`right\` at the largest. Compare their sum with the target:
@@ -1024,7 +1101,7 @@ Each step rules out one element for good, so the scan is O(n) with O(1) space, c
 ${MD_TAIL}
 
 **Practice:** Two Sum II, 3Sum, Container With Most Water.`,
-    prompt: 'This is Two Sum on a sorted array, the alternative to the hash-map solution: compare the two (time, space, and when each fits). Explain why moving a pointer never skips a valid pair: the discarded element cannot be part of any solution. Ask the learner to predict which pointer moves before each step.',
+    prompt: 'This is Two Sum on a sorted array, the alternative to the hash-map solution: compare the two (time, space, and when each fits). Explain why moving a pointer never skips a valid pair: the discarded element cannot be part of any solution. Ask the learner to predict which pointer moves before each step. On the two prep steps (the first two): in the first no values matter, only the indices: ask where right starts and why, how many cells are in play, and why the loop is left < right and not <=. In the second (which index to move): ask what each move does to the sum and why, before the code works it out, and which move helps for each goal; stress that it depends on the array being sorted.',
     elements: [
         array('nums', 'nums', [-4.5, 1.2, 0], {
             from: inp('nums'), highlightExpr: `idx == ${tr('left')} or idx == ${tr('right')}`,
@@ -3201,7 +3278,7 @@ const CONCEPTS: Json[] = [
     // Patterns
     concept('dsa.prefix-sum', 'Prefix Sum', 'technique', { glossary: 'prefix sum', refs: [at(1, 2, 'Running totals'), at(1, 0, 'Prep: what prefix[m] covers'), at(1, 1, 'Prep: one index off, then fixed')] }),
     concept('dsa.hash-map-lookup', 'Remember What You Have Seen', 'technique', { definition: 'Store each item (or running value) in a hash map as you go, so "have I seen its partner?" is one lookup instead of a scan.', refs: [at(2, 1, 'Find the partner'), at(2, 3, 'Count by prefix'), at(2, 0, 'Prep: what a dict remembers'), at(2, 2, 'Pitfall: recording before the lookup')] }),
-    concept('dsa.two-pointers', 'Two Pointers', 'technique', { glossary: 'two pointers', refs: [at(3, 0, 'Squeeze from both ends')] }),
+    concept('dsa.two-pointers', 'Two Pointers', 'technique', { glossary: 'two pointers', refs: [at(3, 2, 'Squeeze from both ends'), at(3, 0, 'Prep: two indices closing in'), at(3, 1, 'Prep: which index to move')] }),
     concept('dsa.sliding-window', 'Sliding Window', 'technique', { glossary: 'sliding window', refs: [at(4, 2, 'Slide a window'), at(4, 0, 'Prep: the edges of a window'), at(4, 1, 'Prep: one index off, then fixed')] }),
     concept('dsa.kadane', "Kadane's Algorithm", 'technique', { glossary: "Kadane's algorithm", refs: [at(5, 0, 'Best running sum')] }),
     concept('dsa.binary-search', 'Binary Search', 'technique', { glossary: 'binary search', refs: [at(6, 2, 'Halve the search'), at(6, 0, 'Prep: lo, mid and hi'), at(6, 1, 'Prep: one comparison off, then fixed')] }),

@@ -196,7 +196,9 @@
         "category": "technique",
         "glossary": "two pointers",
         "refs": [
-          {"scene": 3, "label": "Squeeze from both ends"}
+          {"scene": 3, "step": 2, "label": "Squeeze from both ends"},
+          {"scene": 3, "label": "Prep: two indices closing in"},
+          {"scene": 3, "step": 1, "label": "Prep: which index to move"}
         ]
       },
       {
@@ -944,6 +946,96 @@
         {"line": 5, "scene": "hash-map", "step": "pitfall-two-sum-too-early", "snapshot": 7, "label": "Pitfall: recording before the lookup · The partner 11 needs is 22 − 11 = 11."},
         {"line": 6, "scene": "hash-map", "step": "pitfall-two-sum-too-early", "snapshot": 8, "label": "Pitfall: recording before the lookup · 11 is in seen, but only because this very number was just put there: 11 has found ITSELF."},
         {"line": 7, "scene": "hash-map", "step": "pitfall-two-sum-too-early", "snapshot": 9, "label": "Pitfall: recording before the lookup · It returns [1, 1]: index 1 twice, as if one cell could be both numbers of the pair. There is only one 11 in nums. No error, and it only shows when the target is twice a number. The main code looks up first, so at the lookup seen holds only EARLIER numbers and a number can never find itself."}
+      ]
+    },
+    {
+      "id": "two-pointers-prep-two-ends",
+      "path": "prep/close_in.py",
+      "language": "python",
+      "source": "def close_in(nums):\n    left, right = 0, len(nums) - 1  # the first and the last index\n    moves = 0\n    while left < right:  # two different cells are still in play\n        in_play = right - left + 1  # cells from left to right, both included\n        if moves % 2 == 0:\n            left += 1  # drop the leftmost cell\n        else:\n            right -= 1  # drop the rightmost cell\n        moves += 1\n    return moves  # n - 1: each move drops exactly one cell",
+      "sections": [
+        {"id": "pe-ends", "title": "Start on the first and the last index", "from": 1, "to": 3, "hint": "left is 0, right is the last index, and a counter starts at 0."},
+        {"id": "pe-loop", "title": "While two cells remain, drop one", "from": 4, "to": 10, "hint": "Loop while the indices are on different cells; count the cells in play, then move one index inward, taking turns."},
+        {"id": "pe-done", "title": "They met", "from": 11, "to": 11, "hint": "Return how many moves it took."}
+      ],
+      "annotations": [
+        {"name": "close_in", "text": "`close_in(nums)` solves nothing: it walks two indices inward from both ends, one cell dropped each pass, so the main code's `left`, `right` and `while left < right` are familiar."},
+        {"name": "nums", "text": "The input numbers, at indices `0` to `len(nums) - 1`. Their values do not matter in this step."},
+        {"name": "left", "text": "The leftmost index still in play. It only moves right."},
+        {"name": "right", "text": "The rightmost index still in play. It only moves left."},
+        {"name": "moves", "text": "How many cells have been dropped so far."},
+        {"name": "in_play", "text": "How many cells are left between the two indices, both included."},
+        {"line": 2, "col": 21, "endCol": 34, "text": "The last index. `len(nums)` is one past the end: `nums[len(nums)]` raises `IndexError`."},
+        {"line": 4, "col": 10, "endCol": 22, "text": "True while the two indices are on different cells. When `left == right` one cell is left, and one cell cannot be a pair."},
+        {"line": 5, "col": 18, "endCol": 34, "text": "An inclusive range `left .. right` holds `right - left + 1` cells."},
+        {"line": 6, "col": 11, "endCol": 25, "text": "Only a way to take turns here. The main code decides which side to move from the sum of the two values."}
+      ],
+      "locations": [
+        {"line": 2, "scene": "two-pointers", "step": "prep-two-ends", "snapshot": 0, "label": "Prep: two indices closing in · left = 0 is the first index and right = len(nums) − 1 = 7 the last. Not len(nums): nums[8] does not exist. Every cell from left to right is still in play."},
+        {"line": 4, "scene": "two-pointers", "step": "prep-two-ends", "snapshot": 1, "label": "Prep: two indices closing in · left < right: the two indices are on different cells, so they can be a pair. The loop needs TWO cells, which is why it is <, not <=."},
+        {"line": 5, "scene": "two-pointers", "step": "prep-two-ends", "snapshot": 2, "label": "Prep: two indices closing in · From index 0 to index 7, both included, is 7 − 0 + 1 = 8 cells. The + 1 is there because both ends count."},
+        {"line": 7, "scene": "two-pointers", "step": "prep-two-ends", "snapshot": 3, "label": "Prep: two indices closing in · left += 1: the cell at index 0 is dropped for good. left only ever moves right."},
+        {"line": 4, "scene": "two-pointers", "step": "prep-two-ends", "snapshot": 4, "label": "Prep: two indices closing in · left = 1 < right = 7: still two different cells."},
+        {"line": 5, "scene": "two-pointers", "step": "prep-two-ends", "snapshot": 5, "label": "Prep: two indices closing in · 7 cells are left in play: nums[1..7]."},
+        {"line": 9, "scene": "two-pointers", "step": "prep-two-ends", "snapshot": 6, "label": "Prep: two indices closing in · right -= 1: the cell at index 7 is dropped for good. right only ever moves left."},
+        {"line": 4, "scene": "two-pointers", "step": "prep-two-ends", "snapshot": 7, "label": "Prep: two indices closing in · left = 1 < right = 6: still two different cells."},
+        {"line": 5, "scene": "two-pointers", "step": "prep-two-ends", "snapshot": 8, "label": "Prep: two indices closing in · 6 cells are left in play: nums[1..6]."},
+        {"line": 7, "scene": "two-pointers", "step": "prep-two-ends", "snapshot": 9, "label": "Prep: two indices closing in · left += 1: the cell at index 1 is dropped for good. left only ever moves right."},
+        {"line": 4, "scene": "two-pointers", "step": "prep-two-ends", "snapshot": 10, "label": "Prep: two indices closing in · left = 2 < right = 6: still two different cells."},
+        {"line": 5, "scene": "two-pointers", "step": "prep-two-ends", "snapshot": 11, "label": "Prep: two indices closing in · 5 cells are left in play: nums[2..6]."},
+        {"line": 9, "scene": "two-pointers", "step": "prep-two-ends", "snapshot": 12, "label": "Prep: two indices closing in · right -= 1: the cell at index 6 is dropped for good. right only ever moves left."},
+        {"line": 4, "scene": "two-pointers", "step": "prep-two-ends", "snapshot": 13, "label": "Prep: two indices closing in · left = 2 < right = 5: still two different cells."},
+        {"line": 5, "scene": "two-pointers", "step": "prep-two-ends", "snapshot": 14, "label": "Prep: two indices closing in · 4 cells are left in play: nums[2..5]."},
+        {"line": 7, "scene": "two-pointers", "step": "prep-two-ends", "snapshot": 15, "label": "Prep: two indices closing in · left += 1: the cell at index 2 is dropped for good. left only ever moves right."},
+        {"line": 4, "scene": "two-pointers", "step": "prep-two-ends", "snapshot": 16, "label": "Prep: two indices closing in · left = 3 < right = 5: still two different cells."},
+        {"line": 5, "scene": "two-pointers", "step": "prep-two-ends", "snapshot": 17, "label": "Prep: two indices closing in · 3 cells are left in play: nums[3..5]."},
+        {"line": 9, "scene": "two-pointers", "step": "prep-two-ends", "snapshot": 18, "label": "Prep: two indices closing in · right -= 1: the cell at index 5 is dropped for good. right only ever moves left."},
+        {"line": 4, "scene": "two-pointers", "step": "prep-two-ends", "snapshot": 19, "label": "Prep: two indices closing in · left = 3 < right = 4: still two different cells."},
+        {"line": 5, "scene": "two-pointers", "step": "prep-two-ends", "snapshot": 20, "label": "Prep: two indices closing in · 2 cells are left in play: nums[3..4]."},
+        {"line": 7, "scene": "two-pointers", "step": "prep-two-ends", "snapshot": 21, "label": "Prep: two indices closing in · left += 1: the cell at index 3 is dropped for good. left only ever moves right."},
+        {"line": 4, "scene": "two-pointers", "step": "prep-two-ends", "snapshot": 22, "label": "Prep: two indices closing in · left = right = 4: both are on the same cell. One cell is not a pair, so left < right is False and the loop stops. With <= it would run once more and pair nums[4] with itself."},
+        {"line": 11, "scene": "two-pointers", "step": "prep-two-ends", "snapshot": 23, "label": "Prep: two indices closing in · 7 moves for 8 cells: n − 1. Each pass drops exactly one cell and the indices never cross, so the loop cannot run more than n − 1 times. The main code moves the same way; what it adds is HOW it chooses which side to drop."}
+      ]
+    },
+    {
+      "id": "two-pointers-prep-which-side",
+      "path": "prep/which_side.py",
+      "language": "python",
+      "source": "def which_side(nums, goal):\n    left, right = 0, len(nums) - 1\n    total = nums[left] + nums[right]\n    if_left_moves = nums[left + 1] + nums[right]  # a bigger number comes in\n    if_right_moves = nums[left] + nums[right - 1]  # a smaller number comes in\n    if total < goal:\n        side = 'left'  # too small: only a bigger sum can help\n    else:\n        side = 'right'  # too big: only a smaller sum can help\n    return side",
+      "sections": [
+        {"id": "pw-sum", "title": "The sum at the two ends", "from": 1, "to": 3, "hint": "left on the first index, right on the last, and the sum of the two numbers."},
+        {"id": "pw-try", "title": "What each move would do to the sum", "from": 4, "to": 5, "hint": "The sum with left one step in, and the sum with right one step in."},
+        {"id": "pw-pick", "title": "Pick the move that helps", "from": 6, "to": 10, "hint": "Too small: move left. Otherwise: move right."}
+      ],
+      "annotations": [
+        {"name": "which_side", "text": "`which_side(nums, goal)` makes ONE decision: with the sum of the two ends too small or too big for `goal`, which index should move. The main code makes this decision every pass."},
+        {"name": "nums", "text": "A SORTED array, smallest to largest. The rule depends on that."},
+        {"name": "goal", "text": "The sum being aimed for."},
+        {"name": "left", "text": "The index of the smaller number of the pair."},
+        {"name": "right", "text": "The index of the larger number of the pair."},
+        {"name": "total", "text": "The sum of the two numbers the indices are on."},
+        {"name": "if_left_moves", "text": "The sum if `left` steps right: never smaller than `total`."},
+        {"name": "if_right_moves", "text": "The sum if `right` steps left: never bigger than `total`."},
+        {"name": "side", "text": "The index to move."},
+        {"line": 4, "col": 20, "endCol": 34, "text": "The next number to the right. Sorted order means `nums[left + 1] >= nums[left]`, so swapping it in cannot lower the sum."},
+        {"line": 5, "col": 34, "endCol": 49, "text": "The next number to the left. Sorted order means `nums[right - 1] <= nums[right]`, so swapping it in cannot raise the sum."},
+        {"line": 6, "col": 7, "endCol": 19, "text": "Too small: the sum has to grow, and only moving `left` can do that."}
+      ],
+      "locations": [
+        {"line": 2, "scene": "two-pointers", "step": "prep-which-side", "snapshot": 0, "label": "Prep: which index to move · nums is SORTED, smallest to largest. left is on the smallest number, 2, and right on the largest, 17. The goal is a sum of 24."},
+        {"line": 3, "scene": "two-pointers", "step": "prep-which-side", "snapshot": 1, "label": "Prep: which index to move · total = nums[left] + nums[right] = 2 + 17 = 19. The goal is 24: too small."},
+        {"line": 4, "scene": "two-pointers", "step": "prep-which-side", "snapshot": 2, "label": "Prep: which index to move · If left moves, 2 leaves and 3 comes in. The array is sorted, so the number to the right of left is never smaller: the sum can only go UP, here to 20."},
+        {"line": 5, "scene": "two-pointers", "step": "prep-which-side", "snapshot": 3, "label": "Prep: which index to move · If right moves, 17 leaves and 13 comes in. The number to the left of right is never bigger: the sum can only go DOWN, here to 15."},
+        {"line": 6, "scene": "two-pointers", "step": "prep-which-side", "snapshot": 4, "label": "Prep: which index to move · 19 < 24 is True: the sum is too small, so it has to go up."},
+        {"line": 7, "scene": "two-pointers", "step": "prep-which-side", "snapshot": 5, "label": "Prep: which index to move · Move left: it is the only move that raises the sum. Moving right would lower it further from 24."},
+        {"line": 10, "scene": "two-pointers", "step": "prep-which-side", "snapshot": 6, "label": "Prep: which index to move · For a goal of 24 the answer is \"left\". Next, a goal on the other side of 19."},
+        {"line": 2, "scene": "two-pointers", "step": "prep-which-side", "snapshot": 7, "label": "Prep: which index to move · The same start, with another goal: 12."},
+        {"line": 3, "scene": "two-pointers", "step": "prep-which-side", "snapshot": 8, "label": "Prep: which index to move · total = nums[left] + nums[right] = 2 + 17 = 19. The goal is 12: too big."},
+        {"line": 4, "scene": "two-pointers", "step": "prep-which-side", "snapshot": 9, "label": "Prep: which index to move · If left moves, 2 leaves and 3 comes in. The array is sorted, so the number to the right of left is never smaller: the sum can only go UP, here to 20."},
+        {"line": 5, "scene": "two-pointers", "step": "prep-which-side", "snapshot": 10, "label": "Prep: which index to move · If right moves, 17 leaves and 13 comes in. The number to the left of right is never bigger: the sum can only go DOWN, here to 15."},
+        {"line": 6, "scene": "two-pointers", "step": "prep-which-side", "snapshot": 11, "label": "Prep: which index to move · 19 < 12 is False: the sum is too big, so it has to go down."},
+        {"line": 9, "scene": "two-pointers", "step": "prep-which-side", "snapshot": 12, "label": "Prep: which index to move · Move right: it is the only move that lowers the sum. Moving left would raise it further from 12."},
+        {"line": 10, "scene": "two-pointers", "step": "prep-which-side", "snapshot": 13, "label": "Prep: which index to move · The whole rule: sum too small → move left (the sum goes up); sum too big → move right (it goes down). It works only because the array is sorted. The main code makes this one decision every pass."}
       ]
     },
     {
@@ -7133,10 +7225,52 @@
           {"left": 2, "right": 6, "total": 18, "hasTotal": 1, "sumL": 2, "sumR": 6, "found": 0, "tip_left": "\\text{left} = 1 + 1 = 2", "tip_right": "\\text{right} = 7 - 1 = 6", "tip_total": "\\text{total} = \\text{nums}\\lbrack 2\\rbrack + \\text{nums}\\lbrack 6\\rbrack = 5 + 13 = 18", "tip_cmp": "18 = 18 \\;\\Rightarrow\\; \\text{found at } (2, 6)", "ln_left": 8, "ln_right": 10, "ln_total": 4, "ln_cmp": 4, "line": 4, "message": "nums[2] + nums[6] = 5 + 13 = 18.", "status": "Running", "running": 1},
           {"left": 2, "right": 6, "total": 18, "hasTotal": 1, "sumL": 2, "sumR": 6, "found": 0, "tip_left": "\\text{left} = 1 + 1 = 2", "tip_right": "\\text{right} = 7 - 1 = 6", "tip_total": "\\text{total} = \\text{nums}\\lbrack 2\\rbrack + \\text{nums}\\lbrack 6\\rbrack = 5 + 13 = 18", "tip_cmp": "18 = 18 \\;\\Rightarrow\\; \\text{found at } (2, 6)", "ln_left": 8, "ln_right": 10, "ln_total": 4, "ln_cmp": 4, "line": 5, "message": "Is 18 equal to the target 18?", "status": "Running", "running": 1},
           {"left": 2, "right": 6, "total": 18, "hasTotal": 1, "sumL": 2, "sumR": 6, "found": 1, "tip_left": "\\text{left} = 1 + 1 = 2", "tip_right": "\\text{right} = 7 - 1 = 6", "tip_total": "\\text{total} = \\text{nums}\\lbrack 2\\rbrack + \\text{nums}\\lbrack 6\\rbrack = 5 + 13 = 18", "tip_cmp": "18 = 18 \\;\\Rightarrow\\; \\text{found at } (2, 6)", "ln_left": 8, "ln_right": 10, "ln_total": 4, "ln_cmp": 4, "line": 6, "message": "Found it: indices 2 and 6.", "status": "Done", "running": 0}
+        ],
+        "prep_two_ends": [
+          {"left": 0, "right": 7, "moves": 0, "leftText": "left = 0", "rightText": "right = 7", "playText": "in_play: —", "movesText": "moves = 0", "line": 2, "message": "left = 0 is the first index and right = len(nums) − 1 = 7 the last. Not len(nums): nums[8] does not exist. Every cell from left to right is still in play.", "status": "Running", "running": 1},
+          {"left": 0, "right": 7, "moves": 0, "leftText": "left = 0", "rightText": "right = 7", "playText": "in_play: —", "movesText": "moves = 0", "line": 4, "message": "left < right: the two indices are on different cells, so they can be a pair. The loop needs TWO cells, which is why it is <, not <=.", "status": "Running", "running": 1},
+          {"left": 0, "right": 7, "moves": 0, "leftText": "left = 0", "rightText": "right = 7", "playText": "in_play = right - left + 1 = 8", "movesText": "moves = 0", "line": 5, "message": "From index 0 to index 7, both included, is 7 − 0 + 1 = 8 cells. The + 1 is there because both ends count.", "status": "Running", "running": 1},
+          {"left": 1, "right": 7, "moves": 0, "leftText": "left = 1", "rightText": "right = 7", "playText": "in_play = right - left + 1 = 8", "movesText": "moves = 0", "line": 7, "message": "left += 1: the cell at index 0 is dropped for good. left only ever moves right.", "status": "Running", "running": 1},
+          {"left": 1, "right": 7, "moves": 1, "leftText": "left = 1", "rightText": "right = 7", "playText": "in_play = right - left + 1 = 8", "movesText": "moves = 1", "line": 4, "message": "left = 1 < right = 7: still two different cells.", "status": "Running", "running": 1},
+          {"left": 1, "right": 7, "moves": 1, "leftText": "left = 1", "rightText": "right = 7", "playText": "in_play = right - left + 1 = 7", "movesText": "moves = 1", "line": 5, "message": "7 cells are left in play: nums[1..7].", "status": "Running", "running": 1},
+          {"left": 1, "right": 6, "moves": 1, "leftText": "left = 1", "rightText": "right = 6", "playText": "in_play = right - left + 1 = 7", "movesText": "moves = 1", "line": 9, "message": "right -= 1: the cell at index 7 is dropped for good. right only ever moves left.", "status": "Running", "running": 1},
+          {"left": 1, "right": 6, "moves": 2, "leftText": "left = 1", "rightText": "right = 6", "playText": "in_play = right - left + 1 = 7", "movesText": "moves = 2", "line": 4, "message": "left = 1 < right = 6: still two different cells.", "status": "Running", "running": 1},
+          {"left": 1, "right": 6, "moves": 2, "leftText": "left = 1", "rightText": "right = 6", "playText": "in_play = right - left + 1 = 6", "movesText": "moves = 2", "line": 5, "message": "6 cells are left in play: nums[1..6].", "status": "Running", "running": 1},
+          {"left": 2, "right": 6, "moves": 2, "leftText": "left = 2", "rightText": "right = 6", "playText": "in_play = right - left + 1 = 6", "movesText": "moves = 2", "line": 7, "message": "left += 1: the cell at index 1 is dropped for good. left only ever moves right.", "status": "Running", "running": 1},
+          {"left": 2, "right": 6, "moves": 3, "leftText": "left = 2", "rightText": "right = 6", "playText": "in_play = right - left + 1 = 6", "movesText": "moves = 3", "line": 4, "message": "left = 2 < right = 6: still two different cells.", "status": "Running", "running": 1},
+          {"left": 2, "right": 6, "moves": 3, "leftText": "left = 2", "rightText": "right = 6", "playText": "in_play = right - left + 1 = 5", "movesText": "moves = 3", "line": 5, "message": "5 cells are left in play: nums[2..6].", "status": "Running", "running": 1},
+          {"left": 2, "right": 5, "moves": 3, "leftText": "left = 2", "rightText": "right = 5", "playText": "in_play = right - left + 1 = 5", "movesText": "moves = 3", "line": 9, "message": "right -= 1: the cell at index 6 is dropped for good. right only ever moves left.", "status": "Running", "running": 1},
+          {"left": 2, "right": 5, "moves": 4, "leftText": "left = 2", "rightText": "right = 5", "playText": "in_play = right - left + 1 = 5", "movesText": "moves = 4", "line": 4, "message": "left = 2 < right = 5: still two different cells.", "status": "Running", "running": 1},
+          {"left": 2, "right": 5, "moves": 4, "leftText": "left = 2", "rightText": "right = 5", "playText": "in_play = right - left + 1 = 4", "movesText": "moves = 4", "line": 5, "message": "4 cells are left in play: nums[2..5].", "status": "Running", "running": 1},
+          {"left": 3, "right": 5, "moves": 4, "leftText": "left = 3", "rightText": "right = 5", "playText": "in_play = right - left + 1 = 4", "movesText": "moves = 4", "line": 7, "message": "left += 1: the cell at index 2 is dropped for good. left only ever moves right.", "status": "Running", "running": 1},
+          {"left": 3, "right": 5, "moves": 5, "leftText": "left = 3", "rightText": "right = 5", "playText": "in_play = right - left + 1 = 4", "movesText": "moves = 5", "line": 4, "message": "left = 3 < right = 5: still two different cells.", "status": "Running", "running": 1},
+          {"left": 3, "right": 5, "moves": 5, "leftText": "left = 3", "rightText": "right = 5", "playText": "in_play = right - left + 1 = 3", "movesText": "moves = 5", "line": 5, "message": "3 cells are left in play: nums[3..5].", "status": "Running", "running": 1},
+          {"left": 3, "right": 4, "moves": 5, "leftText": "left = 3", "rightText": "right = 4", "playText": "in_play = right - left + 1 = 3", "movesText": "moves = 5", "line": 9, "message": "right -= 1: the cell at index 5 is dropped for good. right only ever moves left.", "status": "Running", "running": 1},
+          {"left": 3, "right": 4, "moves": 6, "leftText": "left = 3", "rightText": "right = 4", "playText": "in_play = right - left + 1 = 3", "movesText": "moves = 6", "line": 4, "message": "left = 3 < right = 4: still two different cells.", "status": "Running", "running": 1},
+          {"left": 3, "right": 4, "moves": 6, "leftText": "left = 3", "rightText": "right = 4", "playText": "in_play = right - left + 1 = 2", "movesText": "moves = 6", "line": 5, "message": "2 cells are left in play: nums[3..4].", "status": "Running", "running": 1},
+          {"left": 4, "right": 4, "moves": 6, "leftText": "left = 4", "rightText": "right = 4", "playText": "in_play = right - left + 1 = 2", "movesText": "moves = 6", "line": 7, "message": "left += 1: the cell at index 3 is dropped for good. left only ever moves right.", "status": "Running", "running": 1},
+          {"left": 4, "right": 4, "moves": 7, "leftText": "left = 4", "rightText": "right = 4", "playText": "in_play = right - left + 1 = 2", "movesText": "moves = 7", "line": 4, "message": "left = right = 4: both are on the same cell. One cell is not a pair, so left < right is False and the loop stops. With <= it would run once more and pair nums[4] with itself.", "status": "Running", "running": 1},
+          {"left": 4, "right": 4, "moves": 7, "leftText": "left = 4", "rightText": "right = 4", "playText": "in_play = right - left + 1 = 2", "movesText": "moves = 7", "line": 11, "message": "7 moves for 8 cells: n − 1. Each pass drops exactly one cell and the indices never cross, so the loop cannot run more than n − 1 times. The main code moves the same way; what it adds is HOW it chooses which side to drop.", "status": "Done", "running": 0}
+        ],
+        "prep_which_side": [
+          {"left": 0, "right": 7, "goal": 24, "total": -1, "up": -1, "down": -1, "weigh": 0, "side": "", "pick": 0, "goalText": "goal = 24", "totalText": "total: —", "upText": "if_left_moves: —", "downText": "if_right_moves: —", "sideText": "side: —", "line": 2, "message": "nums is SORTED, smallest to largest. left is on the smallest number, 2, and right on the largest, 17. The goal is a sum of 24.", "status": "Running", "running": 1},
+          {"left": 0, "right": 7, "goal": 24, "total": 19, "up": -1, "down": -1, "weigh": 0, "side": "", "pick": 0, "goalText": "goal = 24", "totalText": "total = 2 + 17 = 19", "upText": "if_left_moves: —", "downText": "if_right_moves: —", "sideText": "side: —", "line": 3, "message": "total = nums[left] + nums[right] = 2 + 17 = 19. The goal is 24: too small.", "status": "Running", "running": 1},
+          {"left": 0, "right": 7, "goal": 24, "total": 19, "up": 20, "down": -1, "weigh": 1, "side": "", "pick": 0, "goalText": "goal = 24", "totalText": "total = 2 + 17 = 19", "upText": "if_left_moves = 3 + 17 = 20", "downText": "if_right_moves: —", "sideText": "side: —", "line": 4, "message": "If left moves, 2 leaves and 3 comes in. The array is sorted, so the number to the right of left is never smaller: the sum can only go UP, here to 20.", "status": "Running", "running": 1},
+          {"left": 0, "right": 7, "goal": 24, "total": 19, "up": 20, "down": 15, "weigh": 2, "side": "", "pick": 0, "goalText": "goal = 24", "totalText": "total = 2 + 17 = 19", "upText": "if_left_moves = 3 + 17 = 20", "downText": "if_right_moves = 2 + 13 = 15", "sideText": "side: —", "line": 5, "message": "If right moves, 17 leaves and 13 comes in. The number to the left of right is never bigger: the sum can only go DOWN, here to 15.", "status": "Running", "running": 1},
+          {"left": 0, "right": 7, "goal": 24, "total": 19, "up": 20, "down": 15, "weigh": 0, "side": "", "pick": 0, "goalText": "goal = 24", "totalText": "total = 2 + 17 = 19", "upText": "if_left_moves = 3 + 17 = 20", "downText": "if_right_moves = 2 + 13 = 15", "sideText": "side: —", "line": 6, "message": "19 < 24 is True: the sum is too small, so it has to go up.", "status": "Running", "running": 1},
+          {"left": 0, "right": 7, "goal": 24, "total": 19, "up": 20, "down": 15, "weigh": 1, "side": "left", "pick": 1, "goalText": "goal = 24", "totalText": "total = 2 + 17 = 19", "upText": "if_left_moves = 3 + 17 = 20", "downText": "if_right_moves = 2 + 13 = 15", "sideText": "side = 'left'", "line": 7, "message": "Move left: it is the only move that raises the sum. Moving right would lower it further from 24.", "status": "Running", "running": 1},
+          {"left": 0, "right": 7, "goal": 24, "total": 19, "up": 20, "down": 15, "weigh": 1, "side": "left", "pick": 1, "goalText": "goal = 24", "totalText": "total = 2 + 17 = 19", "upText": "if_left_moves = 3 + 17 = 20", "downText": "if_right_moves = 2 + 13 = 15", "sideText": "side = 'left'", "line": 10, "message": "For a goal of 24 the answer is \"left\". Next, a goal on the other side of 19.", "status": "Running", "running": 1},
+          {"left": 0, "right": 7, "goal": 12, "total": -1, "up": -1, "down": -1, "weigh": 0, "side": "", "pick": 0, "goalText": "goal = 12", "totalText": "total: —", "upText": "if_left_moves: —", "downText": "if_right_moves: —", "sideText": "side: —", "line": 2, "message": "The same start, with another goal: 12.", "status": "Running", "running": 1},
+          {"left": 0, "right": 7, "goal": 12, "total": 19, "up": -1, "down": -1, "weigh": 0, "side": "", "pick": 0, "goalText": "goal = 12", "totalText": "total = 2 + 17 = 19", "upText": "if_left_moves: —", "downText": "if_right_moves: —", "sideText": "side: —", "line": 3, "message": "total = nums[left] + nums[right] = 2 + 17 = 19. The goal is 12: too big.", "status": "Running", "running": 1},
+          {"left": 0, "right": 7, "goal": 12, "total": 19, "up": 20, "down": -1, "weigh": 1, "side": "", "pick": 0, "goalText": "goal = 12", "totalText": "total = 2 + 17 = 19", "upText": "if_left_moves = 3 + 17 = 20", "downText": "if_right_moves: —", "sideText": "side: —", "line": 4, "message": "If left moves, 2 leaves and 3 comes in. The array is sorted, so the number to the right of left is never smaller: the sum can only go UP, here to 20.", "status": "Running", "running": 1},
+          {"left": 0, "right": 7, "goal": 12, "total": 19, "up": 20, "down": 15, "weigh": 2, "side": "", "pick": 0, "goalText": "goal = 12", "totalText": "total = 2 + 17 = 19", "upText": "if_left_moves = 3 + 17 = 20", "downText": "if_right_moves = 2 + 13 = 15", "sideText": "side: —", "line": 5, "message": "If right moves, 17 leaves and 13 comes in. The number to the left of right is never bigger: the sum can only go DOWN, here to 15.", "status": "Running", "running": 1},
+          {"left": 0, "right": 7, "goal": 12, "total": 19, "up": 20, "down": 15, "weigh": 0, "side": "", "pick": 0, "goalText": "goal = 12", "totalText": "total = 2 + 17 = 19", "upText": "if_left_moves = 3 + 17 = 20", "downText": "if_right_moves = 2 + 13 = 15", "sideText": "side: —", "line": 6, "message": "19 < 12 is False: the sum is too big, so it has to go down.", "status": "Running", "running": 1},
+          {"left": 0, "right": 7, "goal": 12, "total": 19, "up": 20, "down": 15, "weigh": 2, "side": "right", "pick": 2, "goalText": "goal = 12", "totalText": "total = 2 + 17 = 19", "upText": "if_left_moves = 3 + 17 = 20", "downText": "if_right_moves = 2 + 13 = 15", "sideText": "side = 'right'", "line": 9, "message": "Move right: it is the only move that lowers the sum. Moving left would raise it further from 12.", "status": "Running", "running": 1},
+          {"left": 0, "right": 7, "goal": 12, "total": 19, "up": 20, "down": 15, "weigh": 2, "side": "right", "pick": 2, "goalText": "goal = 12", "totalText": "total = 2 + 17 = 19", "upText": "if_left_moves = 3 + 17 = 20", "downText": "if_right_moves = 2 + 13 = 15", "sideText": "side = 'right'", "line": 10, "message": "The whole rule: sum too small → move left (the sum goes up); sum too big → move right (it goes down). It works only because the array is sorted. The main code makes this one decision every pass.", "status": "Done", "running": 0}
         ]
       },
-      "markdown": "# Squeeze from both ends (two pointers)\n\n**Problem:** Two Sum on a sorted array: given a sorted array and a target, find two numbers that add up to the target, and return their indices.\n\n**Example:** nums = [2, 3, 5, 7, 8, 11, 13, 17], target = 18 → indices 2 and 6 (5 + 13).\n\n**Signal:** a **sorted** array and a question about a pair (or triple) of elements.\n\nThis is **Two Sum** again, solved the other way. The hash-map scene (\"Remember what you've seen\") finds the pair in one pass with a dict: O(n) time, O(n) extra space. When the array is sorted, the order itself does the dict's job: two pointers find the pair in O(n) time with **O(1)** space. On unsorted input, sorting first costs O(n log n) and shuffles the indices you have to return, so the dict is the better choice there.\n\nPut `left` at the smallest value and `right` at the largest. Compare their sum with the target:\n\n- **Too small:** `nums[right]` is the largest value still available, so `nums[left]` cannot reach the target with anything. Discard it: `left += 1`.\n- **Too big:** `nums[left]` is the smallest value still available, so `nums[right]` overshoots with everything. Discard it: `right -= 1`.\n\nEach step rules out one element for good, so the scan is O(n) with O(1) space, compared with O(n²) for checking every pair. Target here: **18**.\n\nUse the execution player to step through, or open **Code** to see the active Python line. The code is display-only; every view reads the same recorded execution snapshot.\n\n**Practice:** Two Sum II, 3Sum, Container With Most Water.",
-      "prompt": "This is Two Sum on a sorted array, the alternative to the hash-map solution: compare the two (time, space, and when each fits). Explain why moving a pointer never skips a valid pair: the discarded element cannot be part of any solution. Ask the learner to predict which pointer moves before each step.",
+      "markdown": "# Squeeze from both ends (two pointers)\n\n**Problem:** Two Sum on a sorted array: given a sorted array and a target, find two numbers that add up to the target, and return their indices.\n\n**Example:** nums = [2, 3, 5, 7, 8, 11, 13, 17], target = 18 → indices 2 and 6 (5 + 13).\n\n**Signal:** a **sorted** array and a question about a pair (or triple) of elements.\n\n**Prep (the first two steps):** before the algorithm, two short runs with nothing to solve.\n\n1. **Two indices closing in** walks `left` and `right` inward from both ends: `right` starts at `len(nums) − 1`, `right − left + 1` cells are in play, each pass drops exactly one, and `while left < right` stops when they meet, because one cell is not a pair.\n2. **Which index to move** makes the one decision the algorithm repeats: on a sorted array, moving `left` can only raise the sum and moving `right` can only lower it. It tries a goal above the sum of the two ends, then one below.\n\nThis is **Two Sum** again, solved the other way. The hash-map scene (\"Remember what you've seen\") finds the pair in one pass with a dict: O(n) time, O(n) extra space. When the array is sorted, the order itself does the dict's job: two pointers find the pair in O(n) time with **O(1)** space. On unsorted input, sorting first costs O(n log n) and shuffles the indices you have to return, so the dict is the better choice there.\n\nPut `left` at the smallest value and `right` at the largest. Compare their sum with the target:\n\n- **Too small:** `nums[right]` is the largest value still available, so `nums[left]` cannot reach the target with anything. Discard it: `left += 1`.\n- **Too big:** `nums[left]` is the smallest value still available, so `nums[right]` overshoots with everything. Discard it: `right -= 1`.\n\nEach step rules out one element for good, so the scan is O(n) with O(1) space, compared with O(n²) for checking every pair. Target here: **18**.\n\nUse the execution player to step through, or open **Code** to see the active Python line. The code is display-only; every view reads the same recorded execution snapshot.\n\n**Practice:** Two Sum II, 3Sum, Container With Most Water.",
+      "prompt": "This is Two Sum on a sorted array, the alternative to the hash-map solution: compare the two (time, space, and when each fits). Explain why moving a pointer never skips a valid pair: the discarded element cannot be part of any solution. Ask the learner to predict which pointer moves before each step. On the two prep steps (the first two): in the first no values matter, only the indices: ask where right starts and why, how many cells are in play, and why the loop is left < right and not <=. In the second (which index to move): ask what each move does to the sum and why, before the code works it out, and which move helps for each goal; stress that it depends on the array being sorted.",
       "elements": [
         {
           "id": "grid",
@@ -7152,6 +7286,138 @@
       ],
       "steps": [
         {
+          "id": "prep-two-ends",
+          "title": "Prep: two indices closing in",
+          "description": "left starts at the first index and right at the last; each pass drops one cell until they meet.",
+          "descriptionExpr": "dataTable('prep_two_ends', frame, 'message')",
+          "sliders": [
+            {"id": "frame", "label": "Execution state", "min": 0, "max": 23, "step": 1, "default": 0}
+          ],
+          "codeRef": {"file": "two-pointers-prep-two-ends", "lineExpr": "dataTable('prep_two_ends', frame, 'line')"},
+          "add": [
+            {
+              "id": "nums",
+              "type": "array",
+              "itemType": "number",
+              "origin": [-4.5, 1.2, 0],
+              "cellSize": 1.35,
+              "fontSize": 16,
+              "indexFontSize": 10,
+              "label": "nums",
+              "labelSide": "left",
+              "axisLabels": "plane",
+              "lengthExpr": "arrayCount(dataTable('input', 0, 'nums'))",
+              "valueExpr": "arrayAt(dataTable('input', 0, 'nums'), idx)",
+              "highlightExpr": "idx >= dataTable('prep_two_ends', frame, 'left') and idx <= dataTable('prep_two_ends', frame, 'right')",
+              "markers": [
+                {"type": "step_marker", "indexName": "left", "indexExpr": "dataTable('prep_two_ends', frame, 'left')", "color": "#f1c65b"},
+                {"type": "step_marker", "indexName": "right", "indexExpr": "dataTable('prep_two_ends', frame, 'right')", "color": "#e67db0"}
+              ]
+            },
+            {
+              "id": "left",
+              "type": "expression_label",
+              "position": [-4, -2.6, 0],
+              "textExpr": "dataTable('prep_two_ends', frame, 'leftText')",
+              "connectTo": {"object": "nums", "indexExpr": "dataTable('prep_two_ends', frame, 'left')"}
+            },
+            {
+              "id": "right",
+              "type": "expression_label",
+              "position": [-4, -2.6, 0],
+              "textExpr": "dataTable('prep_two_ends', frame, 'rightText')",
+              "connectTo": {"object": "nums", "indexExpr": "dataTable('prep_two_ends', frame, 'right')"}
+            },
+            {
+              "id": "play",
+              "type": "expression_label",
+              "position": [4, -2.6, 0],
+              "textExpr": "dataTable('prep_two_ends', frame, 'playText')"
+            },
+            {
+              "id": "moves",
+              "type": "expression_label",
+              "position": [4, -2.6, 0],
+              "textExpr": "dataTable('prep_two_ends', frame, 'movesText')"
+            }
+          ]
+        },
+        {
+          "id": "prep-which-side",
+          "title": "Prep: which index to move",
+          "description": "On a sorted array, moving left can only raise the sum and moving right can only lower it.",
+          "descriptionExpr": "dataTable('prep_which_side', frame, 'message')",
+          "sliders": [
+            {"id": "frame", "label": "Execution state", "min": 0, "max": 13, "step": 1, "default": 0}
+          ],
+          "codeRef": {"file": "two-pointers-prep-which-side", "lineExpr": "dataTable('prep_which_side', frame, 'line')"},
+          "add": [
+            {
+              "id": "nums",
+              "type": "array",
+              "itemType": "number",
+              "origin": [-4.5, 1.2, 0],
+              "cellSize": 1.35,
+              "fontSize": 16,
+              "indexFontSize": 10,
+              "label": "nums",
+              "labelSide": "left",
+              "axisLabels": "plane",
+              "lengthExpr": "arrayCount(dataTable('input', 0, 'nums'))",
+              "valueExpr": "arrayAt(dataTable('input', 0, 'nums'), idx)",
+              "highlightExpr": "idx == dataTable('prep_which_side', frame, 'left') or idx == dataTable('prep_which_side', frame, 'right')",
+              "colorExpr": "dataTable('prep_which_side', frame, 'weigh') == 1 and idx == dataTable('prep_which_side', frame, 'left') + 1 ? '#77bfae' : (dataTable('prep_which_side', frame, 'weigh') == 2 and idx == dataTable('prep_which_side', frame, 'right') - 1 ? '#e67db0' : '')",
+              "markers": [
+                {"type": "step_marker", "indexName": "left", "indexExpr": "dataTable('prep_which_side', frame, 'left')", "color": "#f1c65b"},
+                {"type": "step_marker", "indexName": "right", "indexExpr": "dataTable('prep_which_side', frame, 'right')", "color": "#e67db0"},
+                {"type": "step_marker", "indexName": "left + 1", "indexExpr": "dataTable('prep_which_side', frame, 'left') + 1", "visibleExpr": "dataTable('prep_which_side', frame, 'weigh') == 1", "color": "#77bfae"},
+                {"type": "step_marker", "indexName": "right − 1", "indexExpr": "dataTable('prep_which_side', frame, 'right') - 1", "visibleExpr": "dataTable('prep_which_side', frame, 'weigh') == 2", "color": "#e67db0"}
+              ]
+            },
+            {
+              "id": "total",
+              "type": "expression_label",
+              "position": [-4, -2.6, 0],
+              "textExpr": "dataTable('prep_which_side', frame, 'totalText')"
+            },
+            {
+              "id": "up",
+              "type": "expression_label",
+              "position": [-4, -2.6, 0],
+              "textExpr": "dataTable('prep_which_side', frame, 'upText')",
+              "highlightExpr": "dataTable('prep_which_side', frame, 'pick') == 1"
+            },
+            {
+              "id": "down",
+              "type": "expression_label",
+              "position": [-4, -2.6, 0],
+              "textExpr": "dataTable('prep_which_side', frame, 'downText')",
+              "highlightExpr": "dataTable('prep_which_side', frame, 'pick') == 2"
+            },
+            {
+              "id": "goal",
+              "type": "expression_label",
+              "position": [4, -2.6, 0],
+              "textExpr": "dataTable('prep_which_side', frame, 'goalText')"
+            },
+            {
+              "id": "side",
+              "type": "expression_label",
+              "position": [4, -2.6, 0],
+              "textExpr": "dataTable('prep_which_side', frame, 'sideText')"
+            }
+          ],
+          "remove": [
+            {"id": "*"},
+            {"type": "slider"}
+          ]
+        },
+        {
+          "remove": [
+            {"id": "*"},
+            {"type": "slider"}
+          ],
+          "codeRef": {"file": "two-pointers", "lineExpr": "dataTable('trace', frame, 'line')"},
           "id": "run",
           "title": "Run the algorithm",
           "description": "Follow the highlighted code line with the execution player.",
@@ -7228,7 +7494,7 @@
         }
       ],
       "stepPlayback": {"slider": "frame", "intervalMs": 1200},
-      "codeRef": {"file": "two-pointers", "lineExpr": "dataTable('trace', frame, 'line')"}
+      "codeRef": {"file": "two-pointers-prep-two-ends", "lineExpr": "dataTable('prep_two_ends', frame, 'line')"}
     },
     {
       "id": "sliding-window",

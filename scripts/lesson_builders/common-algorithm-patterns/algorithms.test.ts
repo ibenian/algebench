@@ -662,3 +662,26 @@ test('hash-map: a prep step before the run (what the dict remembers) and a pitfa
  const right=twoSumTrace(nums,nums[1]!*2).at(-1)!.result as string,[a,b]=right.match(/\d+/g)!.map(Number);
  assert.ok(a !== b && (nums[a!] as number) + (nums[b!] as number) === (nums[1] as number) * 2);
 });
+
+test('two-pointers prep step: two indices close in, one cell dropped a pass, until they meet',async()=>{
+ const P=await import('./prep.js');
+ const lesson=JSON.parse(readFileSync(new URL('../../../scenes/draft/common-algorithm-patterns.json',import.meta.url),'utf8'));
+ const scene=lesson.scenes.find((s:{id:string})=>s.id==='two-pointers'),{nums}=IN.twoPointers,trace=P.prepTwoEndsTrace(nums);
+ assert.deepEqual(scene.steps.map((s:{id:string})=>s.id),['prep-two-ends','prep-which-side','run']);
+ // Which index to move: a goal above the sum of the ends says left (the sum goes up), one below says right.
+ const ends=nums[0]!+nums.at(-1)!,which=P.prepWhichSideTrace(nums,[ends+5,ends-7]);
+ assert.deepEqual(scene.data.prep_which_side,which);
+ for(const f of which){assert.ok(P.PREP_WHICH_SIDE_SOURCE.split('\n')[f.line-1]!.trim());if((f.up as number)>=0)assert.ok((f.up as number)>=(f.total as number));if((f.down as number)>=0)assert.ok((f.down as number)<=(f.total as number));}
+ assert.deepEqual(which.filter(f=>f.message.startsWith('For a goal')||f.status==='Done').map(f=>f.side),['left','right']);
+ assert.equal(which.filter(f=>f.status==='Done').length,1);
+ assert.deepEqual(scene.data.prep_two_ends,trace);
+ const lines=P.PREP_TWO_ENDS_SOURCE.split('\n');
+ for(const f of trace)assert.ok(f.line>=1&&f.line<=lines.length&&lines[f.line-1]!.trim());
+ assert.equal(trace.filter(f=>f.status==='Done').length,1);
+ // The range only shrinks, by one cell a move, and the indices never cross.
+ for(let k=1;k<trace.length;k++){const a=trace[k-1]!,b=trace[k]!;
+  assert.ok((b.left as number)>=(a.left as number)&&(b.right as number)<=(a.right as number)&&(b.left as number)<=(b.right as number));
+  assert.ok((b.left as number)-(a.left as number)+(a.right as number)-(b.right as number)<=1);}
+ const end=trace.at(-1)!;
+ assert.equal(end.left,end.right);assert.equal(end.moves,nums.length-1);
+});

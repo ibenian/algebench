@@ -581,3 +581,91 @@ export function pitfallTwoSumTrace(nums: number[], target: number) {
     emit(L('return []'), 'No two numbers add up to the target.', 'Done');
     return trace;
 }
+
+// ── Squeeze from both ends (two pointers) ──
+
+export const PREP_TWO_ENDS_SOURCE = `def close_in(nums):
+    left, right = 0, len(nums) - 1  # the first and the last index
+    moves = 0
+    while left < right:  # two different cells are still in play
+        in_play = right - left + 1  # cells from left to right, both included
+        if moves % 2 == 0:
+            left += 1  # drop the leftmost cell
+        else:
+            right -= 1  # drop the rightmost cell
+        moves += 1
+    return moves  # n - 1: each move drops exactly one cell`;
+
+/**
+ * Two indices closing in from both ends, a cell dropped each pass. Per frame: left, right, moves, and label texts.
+ * The `if` and `moves += 1` lines are not stopped on: the range and the move are what the step is about.
+ */
+export function prepTwoEndsTrace(nums: number[]) {
+    const L = lineIn(PREP_TWO_ENDS_SOURCE), n = nums.length;
+    const v = { left: 0, right: n - 1, moves: 0, leftText: 'left = 0', rightText: `right = ${n - 1}`, playText: 'in_play: —', movesText: 'moves = 0' };
+    const { trace, emit } = recorder(v);
+    emit(L('left, right = 0, len(nums) - 1'), `left = 0 is the first index and right = len(nums) − 1 = ${n - 1} the last. Not len(nums): nums[${n}] does not exist. Every cell from left to right is still in play.`);
+    for (;;) {
+        const go = v.left < v.right;
+        emit(L('while left < right'), go ? (v.moves === 0 ? `left < right: the two indices are on different cells, so they can be a pair. The loop needs TWO cells, which is why it is <, not <=.` : `left = ${v.left} < right = ${v.right}: still two different cells.`)
+            : `left = right = ${v.left}: both are on the same cell. One cell is not a pair, so left < right is False and the loop stops. With <= it would run once more and pair nums[${v.left}] with itself.`);
+        if (!go) break;
+        const inPlay = v.right - v.left + 1;
+        v.playText = `in_play = right - left + 1 = ${inPlay}`;
+        emit(L('in_play = right - left + 1'), v.moves === 0 ? `From index ${v.left} to index ${v.right}, both included, is ${v.right} − ${v.left} + 1 = ${inPlay} cells. The + 1 is there because both ends count.`
+            : `${inPlay} cells are left in play: nums[${v.left}..${v.right}].`);
+        if (v.moves % 2 === 0) { v.left += 1; v.leftText = `left = ${v.left}`;
+            emit(L('left += 1'), `left += 1: the cell at index ${v.left - 1} is dropped for good. left only ever moves right.`); }
+        else { v.right -= 1; v.rightText = `right = ${v.right}`;
+            emit(L('right -= 1'), `right -= 1: the cell at index ${v.right + 1} is dropped for good. right only ever moves left.`); }
+        v.moves += 1; v.movesText = `moves = ${v.moves}`;
+    }
+    emit(L('return moves'), `${v.moves} moves for ${n} cells: n − 1. Each pass drops exactly one cell and the indices never cross, so the loop cannot run more than n − 1 times. The main code moves the same way; what it adds is HOW it chooses which side to drop.`, 'Done');
+    return trace;
+}
+
+export const PREP_WHICH_SIDE_SOURCE = `def which_side(nums, goal):
+    left, right = 0, len(nums) - 1
+    total = nums[left] + nums[right]
+    if_left_moves = nums[left + 1] + nums[right]  # a bigger number comes in
+    if_right_moves = nums[left] + nums[right - 1]  # a smaller number comes in
+    if total < goal:
+        side = 'left'  # too small: only a bigger sum can help
+    else:
+        side = 'right'  # too big: only a smaller sum can help
+    return side`;
+
+/**
+ * Which index to move, on a sorted array: moving left can only raise the sum, moving right can only lower it. The
+ * function is called once per goal. Per frame: left, right, goal, total, up, down (the sums after each move; −1 not
+ * worked out yet), weigh (0 none, 1 the cell left would move to, 2 the cell right would move to), side and pick (0 none, 1 left, 2 right), label texts.
+ */
+export function prepWhichSideTrace(nums: number[], goals: number[]) {
+    const L = lineIn(PREP_WHICH_SIDE_SOURCE), n = nums.length;
+    const blank = (goal: number) => ({ left: 0, right: n - 1, goal, total: -1, up: -1, down: -1, weigh: 0, side: '', pick: 0,
+        goalText: `goal = ${goal}`, totalText: 'total: —', upText: 'if_left_moves: —', downText: 'if_right_moves: —', sideText: 'side: —' });
+    const v = blank(goals[0]!);
+    const { trace, emit } = recorder(v);
+    goals.forEach((goal, g) => {
+        Object.assign(v, blank(goal));
+        const a = nums[0]!, b = nums[n - 1]!, total = a + b, up = nums[1]! + b, down = a + nums[n - 2]!;
+        emit(L('left, right = 0, len(nums) - 1'), g === 0 ? `nums is SORTED, smallest to largest. left is on the smallest number, ${a}, and right on the largest, ${b}. The goal is a sum of ${goal}.`
+            : `The same start, with another goal: ${goal}.`);
+        v.total = total; v.totalText = `total = ${a} + ${b} = ${total}`;
+        emit(L('total = nums[left] + nums[right]'), `total = nums[left] + nums[right] = ${a} + ${b} = ${total}. The goal is ${goal}: ${total < goal ? 'too small' : 'too big'}.`);
+        v.up = up; v.weigh = 1; v.upText = `if_left_moves = ${nums[1]} + ${b} = ${up}`;
+        emit(L('if_left_moves = nums[left + 1] + nums[right]'), `If left moves, ${a} leaves and ${nums[1]} comes in. The array is sorted, so the number to the right of left is never smaller: the sum can only go UP, here to ${up}.`);
+        v.down = down; v.weigh = 2; v.downText = `if_right_moves = ${a} + ${nums[n - 2]} = ${down}`;
+        emit(L('if_right_moves = nums[left] + nums[right - 1]'), `If right moves, ${b} leaves and ${nums[n - 2]} comes in. The number to the left of right is never bigger: the sum can only go DOWN, here to ${down}.`);
+        v.weigh = 0;
+        emit(L('if total < goal'), `${total} < ${goal} is ${total < goal ? 'True' : 'False'}: the sum is ${total < goal ? 'too small, so it has to go up' : 'too big, so it has to go down'}.`);
+        const last = g === goals.length - 1;
+        if (total < goal) { v.side = 'left'; v.pick = 1; v.sideText = "side = 'left'"; v.weigh = 1;
+            emit(L("side = 'left'"), `Move left: it is the only move that raises the sum. Moving right would lower it further from ${goal}.`); }
+        else { v.side = 'right'; v.pick = 2; v.sideText = "side = 'right'"; v.weigh = 2;
+            emit(L("side = 'right'"), `Move right: it is the only move that lowers the sum. Moving left would raise it further from ${goal}.`); }
+        emit(L('return side'), last ? 'The whole rule: sum too small → move left (the sum goes up); sum too big → move right (it goes down). It works only because the array is sorted. The main code makes this one decision every pass.'
+            : `For a goal of ${goal} the answer is "${v.side}". Next, a goal on the other side of ${total}.`, last ? 'Done' : 'Running');
+    });
+    return trace;
+}
