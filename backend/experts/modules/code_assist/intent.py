@@ -36,7 +36,7 @@ STEP_LIMIT = {"next": 2, "section": MAX_STEPS, "all": MAX_STEPS, "fix": MAX_STEP
               # Finding a bug: one stage of the hunt (a look, a test traced by hand, the trace that pins it down).
               "debug": 8,
               # Bug hunt: one step plants the bug; a turn of the hunt points at code and talks.
-              "plant": 1, "hunt": 4}
+              "plant": 1, "hunt": 4, "lines": 0}
 
 #: The learner waits with the keyboard handed over: answer quickly.
 _LM = scoped_lm(reasoning_effort="low")
@@ -207,7 +207,7 @@ def assist_code(scope: str, editor_text: str = "", canvas: bool = False, **input
     whole of it (the code must stay whole: lines leave only when a step erases them on purpose)."""
     try:
         out = retry_on_parse_error(lambda: _assistant(canvas)(scope=scope, **inputs), label="code_assist")
-        partial = [] if scope in ("narrate", "hunt") else partial_steps(out.steps, editor_text)
+        partial = [] if scope in ("narrate", "hunt", "lines") else partial_steps(out.steps, editor_text)
         if partial:
             log.info("code_assist: step(s) %s sent part of the editor; asking again", partial)
             again = {**inputs, "request": "\n".join(filter(None, [inputs.get("request", ""),

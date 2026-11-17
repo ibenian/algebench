@@ -38123,6 +38123,59 @@ function setupCodePractice() {
 	let score = null, tokens = [], tokenText = "";
 	const huntPast = [];
 	let hunt = null, huntIdle = 0;
+	const SAID = {
+		huntAsk: "Give me a bug to find: slip one into the code, and I'll hunt for it.",
+		huntStart: "Done: there is one bug in the code now. It still runs, but it gives a wrong answer on some input. Find it: tell me what you think, or reason in comments in the code and press Enter. You can fix it too.",
+		huntStuck: "Stuck? Tell me what you have checked so far, or ask for a hint.",
+		huntHint: "Want a hint? I can narrow down where to look.",
+		huntWon: "Bug found! Nice hunting.",
+		pairNudge: "Need a hand with this line? I can give you a hint, or finish it."
+	};
+	const saidKeys = Object.keys(SAID), saidSource = saidKeys.map((k) => SAID[k]).join("\n");
+	let saidIn = {
+		lang: "",
+		lines: []
+	}, saidLoading = "";
+	const ownLine = (k) => saidIn.lang === getLanguage() && saidIn.lines[saidKeys.indexOf(k)] || SAID[k];
+	async function loadSaid() {
+		const lang = getLanguage();
+		if (/^english\b/i.test(lang) || saidIn.lang === lang || saidLoading === lang) return;
+		const store = `algebench.cp.said.${lang}`;
+		try {
+			const kept = JSON.parse(localStorage.getItem(store) ?? "null");
+			if (kept?.source === saidSource && kept.lines?.length === saidKeys.length) {
+				saidIn = {
+					lang,
+					lines: kept.lines
+				};
+				return;
+			}
+		} catch {}
+		saidLoading = lang;
+		try {
+			const out = await invokeExpert("code_assist", {
+				expected: "-",
+				scope: "lines",
+				request: saidSource
+			});
+			if (out.translated && out.lines?.length === saidKeys.length && getLanguage() === lang) {
+				saidIn = {
+					lang,
+					lines: out.lines
+				};
+				try {
+					localStorage.setItem(store, JSON.stringify({
+						source: saidSource,
+						lines: out.lines
+					}));
+				} catch {}
+			}
+		} catch {} finally {
+			if (saidLoading === lang) saidLoading = "";
+		}
+	}
+	loadSaid();
+	onLanguageChange(() => void loadSaid());
 	let notes = /* @__PURE__ */ new Map(), cheerTimer = 0, reviewSeq = 0, lastReviewed = "", idle = 0, highlightTimer = 0;
 	coach.setAttribute("aria-pressed", String(prefs.coach !== false));
 	hint.setAttribute("aria-pressed", String(prefs.hints !== false));
@@ -39247,7 +39300,7 @@ function setupCodePractice() {
 			return;
 		}
 		if (hunt.nudged >= 2) return;
-		const text = hunt.nudged++ ? "Want a hint? I can narrow down where to look." : "Stuck? Tell me what you have checked so far, or ask for a hint.";
+		const text = ownLine(hunt.nudged++ ? "huntHint" : "huntStuck");
 		offerHelp(message("assistant", Object.assign(el("div", "cp-assist cp-assist-close"), { textContent: text })));
 		if (speakOn()) window.algebenchSpeakText?.(text, void 0, "coach");
 		huntWait();
@@ -39265,7 +39318,7 @@ function setupCodePractice() {
 		reviewSeq++;
 		report.querySelectorAll(".cp-help").forEach((h) => h.remove());
 		const base = score?.typedAll ? input.value.replace(/\s+$/, "") : block;
-		message("user", Object.assign(el("div", ""), { textContent: "Give me a bug to find: slip one into the code, and I'll hunt for it." }));
+		message("user", Object.assign(el("div", ""), { textContent: ownLine("huntAsk") }));
 		const waiting = message("assistant", el("div", "chat-loading"));
 		waiting.querySelector(".chat-loading").innerHTML = "<span></span><span></span><span></span>";
 		const run = ++assistSeq, blockKey = key;
@@ -39322,11 +39375,11 @@ function setupCodePractice() {
 			takeBack.hidden = true;
 			helpTool.hidden = false;
 			if (key === blockKey) {
-				const text = hunt ? "Done: there is one bug in the code now. It still runs, but it gives a wrong answer on some input. Find it: tell me what you think, or reason in comments in the code and press Enter. You can fix it too." : failed || "OK, no bug hunt.";
+				const text = hunt ? ownLine("huntStart") : failed || "OK, no bug hunt.";
 				offerHelp(message("assistant", Object.assign(el("div", hunt ? "cp-assist cp-assist-close" : "cp-report-reason"), { textContent: text })));
 				if (hunt) {
 					if (speakOn()) window.algebenchSpeakText?.(text, void 0, "coach");
-					input.focus();
+					if (!focusAnswer()) input.focus();
 					huntWait();
 				}
 			}
@@ -39354,7 +39407,7 @@ function setupCodePractice() {
 		root.classList.remove("cp-hunting");
 		if (report.lastElementChild && !quiz) offerHelp(report.lastElementChild);
 		if (shown) return;
-		cheer.textContent = "🎯 Bug found! Nice hunting.";
+		cheer.textContent = `🎯 ${ownLine("huntWon")}`;
 		cheer.classList.add("big");
 		cheer.hidden = false;
 		cheer.classList.remove("pop", "fading");
@@ -39399,7 +39452,7 @@ function setupCodePractice() {
 		const line = caretLine();
 		if (pairNudged === line) return;
 		pairNudged = line;
-		const text = "Need a hand with this line? I can give you a hint, or finish it.";
+		const text = ownLine("pairNudge");
 		offerHelp(message("assistant", Object.assign(el("div", "cp-assist cp-assist-close"), { textContent: text })));
 		if (speakOn()) window.algebenchSpeakText?.(text, void 0, "coach");
 	}
@@ -39737,6 +39790,12 @@ function setupCodePractice() {
 		return row;
 	}
 	/** Help me sits under the latest message only: an older one's choices would act on code that has moved on. */
+	/** The cursor into the answer box under the last message, when there is one. */
+	function focusAnswer() {
+		const box = report.querySelector(".cp-help-input");
+		box?.focus();
+		return !!box;
+	}
 	function offerHelp(msg) {
 		report.querySelectorAll(".cp-help").forEach((h) => h.remove());
 		(msg.classList.contains("msg-body") ? msg : msg.querySelector(".msg-body"))?.append(helpChoices());
@@ -40974,7 +41033,7 @@ function setupCodePractice() {
 			}
 			input.focus();
 			input.setSelectionRange(at, at);
-		} else {
+		} else if ((candidate || thinking || debugging || hunt) && focusAnswer()) {} else {
 			input.focus();
 			input.setSelectionRange(input.value.length, input.value.length);
 		}

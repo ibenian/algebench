@@ -207,7 +207,7 @@ export function prepRangeSumTrace(nums: number[], queries: [number, number][]) {
 
 // ── Halve the search (binary search) ──
 
-export const PREP_SEARCH_SOURCE = `def search_range(nums, target):
+export const PREP_SEARCH_SOURCE = `def binary_search(nums, target):
     lo, hi = 0, len(nums) - 1  # both ends included
     while lo <= hi:  # the range lo .. hi still holds an index
         mid = (lo + hi) // 2  # the middle, rounded down
@@ -229,12 +229,8 @@ const searchBody = (cond: string) => `    lo, hi = 0, len(nums) - 1
         else:
             hi = mid - 1
     return -1`;
-export const PREP_SEARCH_OFF_SOURCE = `def search_wrong(nums, target):
-${searchBody('lo < hi:  # wrong: stops with one index left')}
-
-
-def search_fixed(nums, target):
-${searchBody('lo <= hi:  # fixed: one index is still a range')}`;
+export const PITFALL_SEARCH_SOURCE = `def search_stops_early(nums, target):
+${searchBody('lo < hi:  # wrong: stops with one index left')}`;
 
 /** One binary search on a plain sorted array. `strict` loops on lo < hi (the mistake). Columns as prepSearchTrace. */
 function searchRun(source: string, fn: string, nums: number[], target: number, strict: boolean, intro: string, outro: (found: number) => string, last: boolean) {
@@ -271,25 +267,20 @@ function searchRun(source: string, fn: string, nums: number[], target: number, s
 }
 
 /**
- * lo, mid and hi on a plain sorted array. Per frame: nums, target, lo, hi (the range, both included), mid (−1 none
+ * Regular binary search on a plain sorted array. Per frame: nums, target, lo, hi (the range, both included), mid (−1 none
  * yet), found (the index returned; −1), bad (1 when it returns −1 though the target is there), fixed, label texts.
  */
 export function prepSearchTrace(nums: number[], target: number) {
-    return searchRun(PREP_SEARCH_SOURCE, 'search_range', nums, target, false,
+    return searchRun(PREP_SEARCH_SOURCE, 'binary_search', nums, target, false,
         `A plain sorted array, no rotation. lo = 0 and hi = n − 1 = ${nums.length - 1} are both indices the target may be at, so the range lo..hi holds hi − lo + 1 = ${nums.length} items.`,
-        found => `Found at index ${found}. Three things to keep: hi starts at n − 1, the loop runs while lo <= hi, and each move steps PAST mid (mid + 1, mid − 1). The main code keeps all three and only adds which half to keep.`, true);
+        found => `Found at index ${found}. Three things to keep: hi starts at n − 1, the loop runs while lo <= hi, and each move steps PAST mid (mid + 1, mid − 1). The search on a rotated array keeps all three and only changes how it decides which way to go.`, true);
 }
 
-/** The search that stops one index early (lo < hi), then fixed, both on a target that is the last index left. */
-export function prepSearchOffTrace(nums: number[], target: number) {
-    return [
-        ...searchRun(PREP_SEARCH_OFF_SOURCE, 'search_wrong', nums, target, true,
-            `The same search with one comparison changed: while lo < hi. The target ${target} is in the array.`,
-            () => `It returns −1, though ${target} is at index ${nums.indexOf(target)}: the one index left was never looked at. No error, and on many targets this loop still finds the answer. Next, the same search fixed.`, false),
-        ...searchRun(PREP_SEARCH_OFF_SOURCE, 'search_fixed', nums, target, false,
-            `search_fixed: the same search with while lo <= hi.`,
-            found => `Found at index ${found}. With lo == hi the range still holds one index, so lo <= hi must let the loop run once more. The only change is <= for <.`, true),
-    ];
+/** The search that stops one index early (lo < hi), on a target that is the last index left. */
+export function pitfallSearchTrace(nums: number[], target: number) {
+    return searchRun(PITFALL_SEARCH_SOURCE, 'search_stops_early', nums, target, true,
+        `A plain binary search with one comparison changed: while lo < hi. The array is sorted and the target ${target} is in it.`,
+        () => `It returns −1, though ${target} is at index ${nums.indexOf(target)}: the one index left was never looked at. No error, and on many targets this loop still finds the answer. With lo == hi the range still holds one index, so the loop has to be while lo <= hi, as in the code you just ran.`, true);
 }
 
 // ── Reuse answers (1D dynamic programming) ──
@@ -750,5 +741,104 @@ export function pitfallKadaneTrace(nums: number[]) {
         emit(L('best = max(best, cur)'), `best = max(0, ${v.cur}) = 0. The starting 0 wins, though no subarray sums to 0: the best real sum so far is ${truth}.`);
     });
     emit(L('return best'), `It returns 0. The right answer is ${truth}, the largest single number, because a subarray has to hold at least one. No error; it only shows when every number is negative. The main code starts cur and best at nums[0], a sum that really exists, and loops from index 1.`, 'Done');
+    return trace;
+}
+
+export const PREP_WHICH_HALF_SOURCE = `def which_half(nums, lo, hi, target):
+    mid = (lo + hi) // 2
+    left_sorted = nums[lo] <= nums[mid]  # no drop between lo and mid
+    if left_sorted:
+        inside = nums[lo] <= target < nums[mid]  # is target in the sorted left half?
+        go = 'left' if inside else 'right'
+    else:
+        inside = nums[mid] < target <= nums[hi]  # is target in the sorted right half?
+        go = 'right' if inside else 'left'
+    return go`;
+
+/**
+ * Go left or go right on a ROTATED array: one decision per call. Per frame: lo, hi, mid (−1 not worked out), target,
+ * half (0 not known, 1 the left half is sorted, 2 the right), inside (−1 not asked, 0 no, 1 yes), pick (0 none,
+ * 1 left, 2 right), and label texts.
+ */
+export function prepWhichHalfTrace(nums: number[], calls: [number, number, number][]) {
+    const L = lineIn(PREP_WHICH_HALF_SOURCE);
+    const v = { lo: 0, hi: 0, mid: -1, target: 0, half: 0, inside: -1, pick: 0,
+        callText: 'call: —', targetText: 'target: —', midText: 'mid: —', sortedText: 'left_sorted: —', insideText: 'inside: —', goText: 'go: —' };
+    const { trace, emit } = recorder(v);
+    calls.forEach(([lo, hi, target], c) => {
+        Object.assign(v, { lo, hi, mid: -1, target, half: 0, inside: -1, pick: 0,
+            callText: `call ${c + 1} of ${calls.length}: which_half(nums, ${lo}, ${hi}, ${target})`, targetText: `target = ${target}`,
+            midText: 'mid: —', sortedText: 'left_sorted: —', insideText: 'inside: —', goText: 'go: —' });
+        emit(L('def which_half('), c === 0 ? `There is no loop here: the function makes ONE decision, and it is called ${calls.length} times, on ${calls.length} separate moments. The array is ROTATED: it rises, drops once, then rises again. First call: the range ${lo}..${hi}, looking for ${target}.`
+            : `A new call, not the next pass of a loop: the range ${lo}..${hi}, looking for ${target}.`);
+        const mid = (lo + hi) >> 1, a = nums[lo]!, m = nums[mid]!, b = nums[hi]!;
+        v.mid = mid; v.midText = `mid = (${lo} + ${hi}) // 2 = ${mid}`;
+        emit(L('mid = (lo + hi) // 2'), `mid = ${mid}, nums[mid] = ${m}. On a plain sorted array, comparing ${m} with the target would be enough. Here it is not: the drop may be on either side of mid.`);
+        const leftSorted = a <= m;
+        v.half = leftSorted ? 1 : 2; v.sortedText = `left_sorted = ${a} <= ${m} = ${leftSorted ? 'True' : 'False'}`;
+        emit(L('left_sorted = nums[lo] <= nums[mid]'), leftSorted
+            ? `nums[lo] = ${a} <= nums[mid] = ${m}: the values rise all the way from lo to mid, so the LEFT half has no drop in it and is sorted.`
+            : `nums[lo] = ${a} > nums[mid] = ${m}: the values drop somewhere between lo and mid. There is only one drop, so the RIGHT half, mid to hi, must be sorted.`);
+        emit(L('if left_sorted'), `left_sorted is ${leftSorted ? 'True' : 'False'}: ask about the ${leftSorted ? 'left' : 'right'} half, the one that is sorted. A sorted half can be checked by its two ends alone.`);
+        const inside = leftSorted ? a <= target && target < m : m < target && target <= b;
+        v.inside = inside ? 1 : 0;
+        if (leftSorted) { v.insideText = `inside = ${a} <= ${target} < ${m} = ${inside ? 'True' : 'False'}`;
+            emit(L('inside = nums[lo] <= target < nums[mid]'), `The left half runs from ${a} up to just below ${m}. Is ${target} in that range? ${inside ? 'Yes' : 'No'}.`); }
+        else { v.insideText = `inside = ${m} < ${target} <= ${b} = ${inside ? 'True' : 'False'}`;
+            emit(L('inside = nums[mid] < target <= nums[hi]'), `The right half runs from just above ${m} up to ${b}. Is ${target} in that range? ${inside ? 'Yes' : 'No'}.`); }
+        const left = leftSorted === inside;
+        v.pick = left ? 1 : 2; v.goText = `go = '${left ? 'left' : 'right'}'`;
+        emit(L(leftSorted ? "go = 'left' if inside else 'right'" : "go = 'right' if inside else 'left'"), inside
+            ? `The target is inside the sorted ${leftSorted ? 'left' : 'right'} half, so go ${left ? 'left' : 'right'}: it can only be there.`
+            : `The target is NOT in the sorted ${leftSorted ? 'left' : 'right'} half, so it can only be in the other one: go ${left ? 'left' : 'right'}. That half is not sorted, but there is nowhere else left.`);
+        const last = c === calls.length - 1;
+        emit(L('return go'), last ? 'The whole rule, in two questions: which half is sorted (compare nums[lo] with nums[mid]), and is the target inside it (compare with its two ends). Yes: go there. No: go to the other half. The main code asks these two questions every pass.'
+            : `It returns '${left ? 'left' : 'right'}'.`, last ? 'Done' : 'Running');
+    });
+    return trace;
+}
+
+export const PREP_WHICH_WAY_SOURCE = `def which_way(nums, lo, hi, target):
+    mid = (lo + hi) // 2
+    if nums[mid] == target:
+        go = 'found'
+    elif nums[mid] < target:
+        go = 'right'  # nums[mid] and everything before it are too small
+    else:
+        go = 'left'  # nums[mid] and everything after it are too big
+    return go`;
+
+/**
+ * Go left or go right on a SORTED array: one decision per call. Per frame: nums, lo, hi, mid (−1 not worked out),
+ * target, pick (0 none, 1 left, 2 right, 3 found), and label texts.
+ */
+export function prepWhichWayTrace(nums: number[], calls: [number, number, number][]) {
+    const L = lineIn(PREP_WHICH_WAY_SOURCE);
+    const v = { nums, lo: 0, hi: 0, mid: -1, target: 0, pick: 0,
+        callText: 'call: —', targetText: 'target: —', midText: 'mid: —', cmpText: 'nums[mid]: —', goText: 'go: —' };
+    const { trace, emit } = recorder(v);
+    calls.forEach(([lo, hi, target], c) => {
+        Object.assign(v, { lo, hi, mid: -1, target, pick: 0,
+            callText: `call ${c + 1} of ${calls.length}: which_way(nums, ${lo}, ${hi}, ${target})`, targetText: `target = ${target}`,
+            midText: 'mid: —', cmpText: 'nums[mid]: —', goText: 'go: —' });
+        emit(L('def which_way('), c === 0 ? `There is no loop here: the function makes ONE decision, and it is called ${calls.length} times, on ${calls.length} separate moments. The array is sorted. First call: the range ${lo}..${hi}, looking for ${target}.`
+            : `A new call, not the next pass of a loop: the range ${lo}..${hi}, looking for ${target}.`);
+        const mid = (lo + hi) >> 1, m = nums[mid]!;
+        v.mid = mid; v.midText = `mid = (${lo} + ${hi}) // 2 = ${mid}`;
+        emit(L('mid = (lo + hi) // 2'), `mid = ${mid}, nums[mid] = ${m}. One look at this value decides everything, because the array is sorted: all values before it are smaller, all values after it are bigger.`);
+        v.cmpText = `nums[mid] = ${m} ${m === target ? '==' : m < target ? '<' : '>'} ${target}`;
+        emit(L('if nums[mid] == target'), m === target ? `nums[mid] = ${m} is the target.` : `nums[mid] = ${m} is not ${target}. So is it too small or too big?`);
+        if (m === target) { v.pick = 3; v.goText = "go = 'found'"; emit(L("go = 'found'"), `Found at index ${mid}: no side to choose.`); }
+        else {
+            emit(L('elif nums[mid] < target'), m < target ? `${m} < ${target}: nums[mid] is too small.` : `${m} < ${target} is False: nums[mid] is too big.`);
+            if (m < target) { v.pick = 2; v.goText = "go = 'right'";
+                emit(L("go = 'right'"), `Everything before mid is smaller still, so indices ${lo}..${mid} are all too small. The target can only be to the right, in ${mid + 1}..${hi}.`); }
+            else { v.pick = 1; v.goText = "go = 'left'";
+                emit(L("go = 'left'"), `Everything after mid is bigger still, so indices ${mid}..${hi} are all too big. The target can only be to the left, in ${lo}..${mid - 1}.`); }
+        }
+        const last = c === calls.length - 1;
+        emit(L('return go'), last ? 'The whole rule: compare nums[mid] with the target. Too small: go right, past mid. Too big: go left, before mid. Equal: found. Binary search repeats this one decision until the range is empty.'
+            : `It returns '${v.pick === 1 ? 'left' : v.pick === 2 ? 'right' : 'found'}'.`, last ? 'Done' : 'Running');
+    });
     return trace;
 }

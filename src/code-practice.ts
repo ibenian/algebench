@@ -16,6 +16,7 @@ import type { PracticeScore } from '/code-practice-core.js';
 import { lineTokens, paintTokens } from '/code-highlight.js';
 import type { CodeToken } from '/code-highlight.js';
 import { invokeExpert } from '/expert-client.js';
+import { getLanguage, onLanguageChange } from '/language.js';
 import { presenterOn, presenting, presentQuestion, pointerTrace, pointerTo, pointerDone } from '/presenter.js';
 import { suppressChatWelcome } from '/chat.js';
 import { sceneHasCode } from '/describe-problem.js';
@@ -339,6 +340,38 @@ export function setupCodePractice(): void {
     // assistant's private note on the bug; `seen` the editor at the last turn, to tell what the learner added since.
     const huntPast: string[] = [];   // the bugs planted so far this session: the next one is another
     let hunt: {saved: Attempt; before: string; secret: string; found: boolean; hints: number; seen: string; nudged: number} | null = null, huntIdle = 0;
+    // The lines the app itself says (not written by the AI on the spot). In another language, the assistant
+    // renders them once and they are kept; until then, and in English, these are said.
+    const SAID = {
+        huntAsk: 'Give me a bug to find: slip one into the code, and I\'ll hunt for it.',
+        huntStart: 'Done: there is one bug in the code now. It still runs, but it gives a wrong answer on some input. Find it: tell me what you think, or reason in comments in the code and press Enter. You can fix it too.',
+        huntStuck: 'Stuck? Tell me what you have checked so far, or ask for a hint.',
+        huntHint: 'Want a hint? I can narrow down where to look.',
+        huntWon: 'Bug found! Nice hunting.',
+        pairNudge: 'Need a hand with this line? I can give you a hint, or finish it.',
+    };
+    type SaidKey = keyof typeof SAID;
+    const saidKeys = Object.keys(SAID) as SaidKey[], saidSource = saidKeys.map(k => SAID[k]).join('\n');
+    let saidIn: {lang: string; lines: string[]} = {lang: '', lines: []}, saidLoading = '';
+    const ownLine = (k: SaidKey) => (saidIn.lang === getLanguage() && saidIn.lines[saidKeys.indexOf(k)]) || SAID[k];
+    async function loadSaid() {
+        const lang = getLanguage();
+        if (/^english\b/i.test(lang) || saidIn.lang === lang || saidLoading === lang) return;
+        const store = `algebench.cp.said.${lang}`;
+        try {
+            const kept = JSON.parse(localStorage.getItem(store) ?? 'null') as {source?: string; lines?: string[]} | null;
+            if (kept?.source === saidSource && kept.lines?.length === saidKeys.length) { saidIn = {lang, lines: kept.lines};return; }
+        } catch { /* nothing kept: ask */ }
+        saidLoading = lang;
+        try {
+            const out = await invokeExpert('code_assist', {expected: '-', scope: 'lines', request: saidSource}) as {lines?: string[]; translated?: boolean};
+            if (out.translated && out.lines?.length === saidKeys.length && getLanguage() === lang) {
+                saidIn = {lang, lines: out.lines};
+                try { localStorage.setItem(store, JSON.stringify({source: saidSource, lines: out.lines})); } catch { /* not kept */ }
+            }
+        } catch { /* the English lines stay */ } finally { if (saidLoading === lang) saidLoading = ''; }
+    }
+    void loadSaid();onLanguageChange(() => void loadSaid());
     let notes = new Map<number, string>(), cheerTimer = 0, reviewSeq = 0, lastReviewed = '', idle = 0, highlightTimer = 0;
     // Coach, Hint and the speaker are on until the learner turns them off.
     coach.setAttribute('aria-pressed', String(prefs.coach !== false));
@@ -1103,7 +1136,7 @@ export function setupCodePractice(): void {
             || [...report.querySelectorAll<HTMLInputElement>('.cp-help-input')].some(box => box.value.trim());
         if (answering) { huntWait();return; }
         if (hunt.nudged >= 2) return;
-        const text = hunt.nudged++ ? 'Want a hint? I can narrow down where to look.' : 'Stuck? Tell me what you have checked so far, or ask for a hint.';
+        const text = ownLine(hunt.nudged++ ? 'huntHint' : 'huntStuck');
         offerHelp(message('assistant', Object.assign(el('div', 'cp-assist cp-assist-close'), {textContent: text})));
         if (speakOn()) window.algebenchSpeakText?.(text, undefined, 'coach');
         huntWait();
@@ -1117,7 +1150,7 @@ export function setupCodePractice(): void {
         report.querySelectorAll('.cp-help').forEach(h => h.remove());
         // The learner's own code when it is whole and right; otherwise the lesson's.
         const base = score?.typedAll ? input.value.replace(/\s+$/, '') : block;
-        message('user', Object.assign(el('div', ''), {textContent: 'Give me a bug to find: slip one into the code, and I\'ll hunt for it.'}));
+        message('user', Object.assign(el('div', ''), {textContent: ownLine('huntAsk')}));
         const waiting = message('assistant', el('div', 'chat-loading'));
         waiting.querySelector('.chat-loading')!.innerHTML = '<span></span><span></span><span></span>';
         const run = ++assistSeq, blockKey = key;assisting = run;
@@ -1144,10 +1177,10 @@ export function setupCodePractice(): void {
             if (assisting === run) assisting = 0;
             root.classList.remove('cp-assisting');input.readOnly = false;takeBack.hidden = true;helpTool.hidden = false;
             if (key === blockKey) {
-                const text = hunt ? 'Done: there is one bug in the code now. It still runs, but it gives a wrong answer on some input. Find it: tell me what you think, or reason in comments in the code and press Enter. You can fix it too.'
+                const text = hunt ? ownLine('huntStart')
                     : failed || 'OK, no bug hunt.';
                 offerHelp(message('assistant', Object.assign(el('div', hunt ? 'cp-assist cp-assist-close' : 'cp-report-reason'), {textContent: text})));
-                if (hunt) { if (speakOn()) window.algebenchSpeakText?.(text, undefined, 'coach');input.focus();huntWait(); }
+                if (hunt) { if (speakOn()) window.algebenchSpeakText?.(text, undefined, 'coach');if (!focusAnswer()) input.focus();huntWait(); }
             }
         }
     }
@@ -1167,7 +1200,7 @@ export function setupCodePractice(): void {
         // The row under the last message was drawn for a hunt still on: now it is a talk about the bug.
         if (report.lastElementChild && !quiz) offerHelp(report.lastElementChild as HTMLElement);
         if (shown) return;
-        cheer.textContent = '🎯 Bug found! Nice hunting.';cheer.classList.add('big');cheer.hidden = false;
+        cheer.textContent = `🎯 ${ownLine('huntWon')}`;cheer.classList.add('big');cheer.hidden = false;
         cheer.classList.remove('pop', 'fading');void cheer.offsetWidth;cheer.classList.add('pop');
         clearTimeout(cheerTimer);
         cheerTimer = window.setTimeout(() => { cheer.classList.add('fading');cheerTimer = window.setTimeout(() => { cheer.hidden = true; }, 600); }, 6000);
@@ -1198,7 +1231,7 @@ export function setupCodePractice(): void {
         const line = caretLine();
         if (pairNudged === line) return;
         pairNudged = line;
-        const text = 'Need a hand with this line? I can give you a hint, or finish it.';
+        const text = ownLine('pairNudge');
         offerHelp(message('assistant', Object.assign(el('div', 'cp-assist cp-assist-close'), {textContent: text})));
         if (speakOn()) window.algebenchSpeakText?.(text, undefined, 'coach');
     }
@@ -1401,6 +1434,12 @@ export function setupCodePractice(): void {
         return row;
     }
     /** Help me sits under the latest message only: an older one's choices would act on code that has moved on. */
+    /** The cursor into the answer box under the last message, when there is one. */
+    function focusAnswer(): boolean {
+        const box = report.querySelector<HTMLInputElement>('.cp-help-input');
+        box?.focus();
+        return !!box;
+    }
     function offerHelp(msg: HTMLElement) {
         report.querySelectorAll('.cp-help').forEach(h => h.remove());
         // A message, or its body itself (a question's card is one).
@@ -2239,6 +2278,8 @@ export function setupCodePractice(): void {
             }
             input.focus();input.setSelectionRange(at, at);
         }
+        // A talk (the interview, thinking aloud, debugging, a bug hunt): the answer box is where the next words go.
+        else if ((candidate || thinking || debugging || hunt) && focusAnswer()) { /* in the answer box */ }
         else { input.focus();input.setSelectionRange(input.value.length, input.value.length); }
         resumeAt = -1;
     }

@@ -232,6 +232,10 @@ class CodeAssistSig(dspy.Signature):
       it: no comment about it, and a comment on the changed line that would give it away is reworded to fit the
       new code. `closing` is your private note, never shown: the changed line as it now reads, what it does wrong,
       and one small input with the result it gives and the result it should give.
+    - "lines": no code at all. `request` holds lines the app itself says to the learner, one a line. `plan` is
+      the same lines in the learner's language: as many lines, in the same order, one a line, each saying what
+      its line says in a natural, friendly voice, and nothing else (no numbers, no quotes, no notes). No steps;
+      `closing` stays empty.
     - "hunt": bug hunt, the hunt. You planted one bug in `typed` (your private note about it ends `request`, in
       brackets, with the stage of the hunt: never read it out, never mention it) and the learner is looking for
       it. `request` is what they just said or did: words typed to you, comment lines they wrote in the code as

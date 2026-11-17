@@ -11,6 +11,7 @@ import difflib
 import logging
 import re
 
+from backend.util import reply_language
 from backend.experts.handlers.code_practice.handler import _numbered
 from backend.experts.handlers.code_practice.names import undefined_names
 from backend.experts.modules.code_assist.intent import assist_code
@@ -279,6 +280,15 @@ def debug_direction(req: CodeAssistRequest) -> str:
 def code_assist(req: CodeAssistRequest) -> dict:
     if req.scope == "ask" and not req.request.strip():
         return {"reason": ASK_FIRST}
+    if req.scope == "lines":
+        # The app's own fixed lines (a nudge, a cheer), in the learner's language; as they are in English, or
+        # when the answer does not line up with what was asked.
+        asked = [line.strip() for line in req.request.splitlines() if line.strip()]
+        if not asked or reply_language.is_default():
+            return {"lines": asked}
+        out = assist_code("lines", **render_inputs(req))
+        got = [line.strip()[:400] for line in (out.plan or "").splitlines() if line.strip()]
+        return {"lines": got if len(got) == len(asked) else asked, "translated": len(got) == len(asked)}
     inputs = render_inputs(req)
     if req.scope == "plant":
         # One bug, secretly: the code with it and the private note about it, for the client to keep.

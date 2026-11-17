@@ -11,7 +11,7 @@ import {
 import type { Frame } from './algorithms.js';
 import { PREP_WINDOW_SOURCE, prepWindowTrace, PREP_OFF_BY_ONE_SOURCE, prepOffByOneTrace,
     PREP_PREFIX_SOURCE, prepPrefixTrace, PREP_RANGE_SUM_SOURCE, prepRangeSumTrace,
-    PREP_SEARCH_SOURCE, prepSearchTrace, PREP_SEARCH_OFF_SOURCE, prepSearchOffTrace,
+    PREP_SEARCH_SOURCE, prepSearchTrace, PITFALL_SEARCH_SOURCE, pitfallSearchTrace, PREP_WHICH_HALF_SOURCE, prepWhichHalfTrace, PREP_WHICH_WAY_SOURCE, prepWhichWayTrace,
     PREP_DP_SOURCE, prepDpTrace, PREP_DP_OFF_SOURCE, prepDpOffTrace,
     PREP_TABLE_SOURCE, prepTableTrace, PREP_TABLE_OFF_SOURCE, prepTableOffTrace,
     PREP_DICT_SOURCE, prepDictTrace, PITFALL_TWO_SUM_SOURCE, pitfallTwoSumTrace, PREP_TWO_ENDS_SOURCE, prepTwoEndsTrace, PREP_WHICH_SIDE_SOURCE, prepWhichSideTrace,
@@ -173,17 +173,20 @@ interface Prep { step: Json; data: Record<string, unknown[]>; file: Json }
  * main code depends on; another runs the usual off-by-one. `id` is the step's id without its `prep-` prefix; the
  * trace plays from the step's own table (prepColumn(id) reads it).
  */
-function prepStep(scene: string, o: { id: string; title: string; description: string; file: string; source: string; trace: Frame[]; elements: Json[]; sections: Json[]; annotations: Json[]; kind?: 'prep' | 'pitfall' }): Prep {
+function prepStep(scene: string, o: { id: string; title: string; description: string; file: string; source: string; trace: Frame[]; elements: Json[]; sections: Json[]; annotations: Json[]; kind?: 'prep' | 'pitfall' | 'step' }): Prep {
     // A pitfall is the same kind of step placed AFTER the run: the code just seen, with its usual mistake.
-    const kind = o.kind ?? 'prep', word = kind === 'prep' ? 'Prep' : 'Pitfall';
-    const id = `${kind}-${o.id}`, fileId = `${scene}-${id}`, pr = prepColumn(o.id);
+    // A 'step' is a whole algorithm in its own right (plain binary search before the rotated one): no prefix on its
+    // id or title, and its file sits beside the scene's main one, under patterns/.
+    const kind = o.kind ?? 'prep', plain = kind === 'step';
+    const title = plain ? o.title : `${kind === 'prep' ? 'Prep' : 'Pitfall'}: ${o.title}`;
+    const id = plain ? o.id : `${kind}-${o.id}`, fileId = `${scene}-${id}`, pr = prepColumn(o.id);
     return {
-        step: { id, title: `${word}: ${o.title}`, description: o.description, descriptionExpr: pr('message'),
+        step: { id, title, description: o.description, descriptionExpr: pr('message'),
             sliders: [{ id: 'frame', label: 'Execution state', min: 0, max: o.trace.length - 1, step: 1, default: 0 }],
             codeRef: { file: fileId, lineExpr: pr('line') }, add: o.elements },
         data: { [prepTable(o.id)]: o.trace },
-        file: { id: fileId, path: `${kind === 'prep' ? 'prep' : 'pitfalls'}/${o.file}`, language: 'python', source: o.source, sections: coverLines(o.source, o.sections), annotations: o.annotations,
-            locations: o.trace.map((f, snapshot) => ({ line: f.line, scene, step: id, snapshot, label: `${word}: ${o.title} · ${f.message}` })) },
+        file: { id: fileId, path: `${plain ? 'patterns' : kind === 'prep' ? 'prep' : 'pitfalls'}/${o.file}`, language: 'python', source: o.source, sections: coverLines(o.source, o.sections), annotations: o.annotations,
+            locations: o.trace.map((f, snapshot) => ({ line: f.line, scene, step: id, snapshot, label: `${title} · ${f.message}` })) },
     };
 }
 /** The 1-based line of source holding text, searched from the line holding after when given. */
@@ -496,7 +499,7 @@ PREP['prefix-sum'] = (() => {
     return [covers, off];
 })();
 
-PREP['rotated-search'] = (() => {
+const SEARCH_STEPS = (() => {
     const sorted = [...IN.rotated.nums].sort((x, y) => x - y), found = IN.rotated.target, edge = sorted[6]!;
     const view = (pr: (col: string) => string): Json[] => {
         const text = prepText(pr);
@@ -519,18 +522,18 @@ PREP['rotated-search'] = (() => {
         doc('mid', 'The middle index of `lo .. hi`, rounded down.'),
     ];
     const range = (() => {
-        const S = PREP_SEARCH_SOURCE, pr = prepColumn('search-range');
+        const S = PREP_SEARCH_SOURCE, pr = prepColumn('binary-search');
         return prepStep('rotated-search', {
-            id: 'search-range', title: 'lo, mid and hi on a sorted array', description: 'A plain binary search: which indices lo..hi covers, where mid falls, and why each move steps past mid.',
-            file: 'search_range.py', source: S, trace: prepSearchTrace(sorted, found),
+            kind: 'step', id: 'binary-search', title: 'Binary search on a sorted array', description: 'Regular binary search, with no rotation: which indices lo..hi covers, where mid falls, and why each move steps past mid.',
+            file: 'binary_search.py', source: S, trace: prepSearchTrace(sorted, found),
             sections: [
-                section(S, 'ps-range', 'A range with both ends included', 'def search_range(', 'lo, hi = 0', { hint: 'lo is the first index and hi the last one: n − 1, not n.' }),
+                section(S, 'ps-range', 'A range with both ends included', 'def binary_search(', 'lo, hi = 0', { hint: 'lo is the first index and hi the last one: n − 1, not n.' }),
                 section(S, 'ps-mid', 'While it holds an index, look at the middle', 'while lo <= hi', 'return mid', { hint: 'Loop while lo has not passed hi; the middle is their sum halved, rounded down.' }),
                 section(S, 'ps-move', 'Step past mid', 'if nums[mid] < target', 'hi = mid - 1', { hint: 'Too small: the range starts after mid. Too big: it ends before mid.' }),
                 section(S, 'ps-none', 'The range is empty: not found', 'return -1', null, { hint: 'lo passed hi.' }),
             ],
             annotations: [
-                doc('search_range', '`search_range(nums, target)` is a plain binary search on a sorted array: the index of `target`, or −1. The main code is this with one more question per step.'),
+                doc('binary_search', '`binary_search(nums, target)` is regular binary search on a sorted array: the index of `target`, or −1. The search on a rotated array is this with a different way of choosing left or right.'),
                 ...names,
                 docExpr(S, 'lo, hi = 0, len(nums) - 1', 'len(nums) - 1', 'The last index. With `hi = len(nums)` the range would include an index that does not exist.'),
                 docExpr(S, 'while lo <= hi', 'lo <= hi', '`lo .. hi` holds `hi - lo + 1` indices: one when `lo == hi`, none once `lo > hi`. So the loop must run while `lo <= hi`.'),
@@ -541,27 +544,101 @@ PREP['rotated-search'] = (() => {
             elements: view(pr),
         });
     })();
-    const off = (() => {
-        const S = PREP_SEARCH_OFF_SOURCE, pr = prepColumn('search-off-by-one');
+    // The prep step for the plain search: go left or go right on the sorted array, one decision per call.
+    const way = (() => {
+        const S = PREP_WHICH_WAY_SOURCE, pr = prepColumn('which-way'), text = prepText(pr), n = sorted.length;
+        // Three moments, one for each outcome: too small, too big, found (the range the first call leaves).
+        const calls: [number, number, number][] = [[0, n - 1, sorted[7]!], [0, n - 1, sorted[1]!], [5, n - 1, sorted[7]!]];
         return prepStep('rotated-search', {
-            id: 'search-off-by-one', title: 'one comparison off, then fixed', description: 'The search with lo < hi in place of lo <= hi: it stops with one index left. Then the same search fixed.',
-            file: 'search_off_by_one.py', source: S, trace: prepSearchOffTrace(sorted, edge),
+            id: 'which-way', title: 'go left or go right', description: 'On a sorted array: compare nums[mid] with the target. Too small goes right, too big goes left, equal is found.',
+            file: 'which_way.py', source: S, trace: prepWhichWayTrace(sorted, calls),
             sections: [
-                section(S, 'po-wrong', 'A search that stops one index early', 'def search_wrong(', 'return -1', { hint: 'The plain search, looping only while lo is below hi.' }),
-                { ...section(S, 'po-fixed', 'The same search, looking at the last index too', 'def search_fixed(', 'return -1', { hint: 'The plain search, looping while lo has not passed hi.' }),
-                    to: lineOf(S, 'return -1', 'def search_fixed(') },
+                section(S, 'pw-mid', 'Look at the middle', 'def which_way(', 'mid = (lo + hi) // 2', { hint: 'The middle index of the range.' }),
+                section(S, 'pw-compare', 'Equal, too small, or too big', 'if nums[mid] == target', "go = 'left'", { hint: 'Equal: found. Too small: go right. Otherwise: go left.' }),
+                section(S, 'pw-done', 'The way to go', 'return go', null, { hint: 'Return the side.' }),
             ],
             annotations: [
-                doc('search_wrong', 'The plain search with one comparison wrong, to show what an off-by-one does: no crash, a target reported missing.'),
-                doc('search_fixed', 'The function above with the comparison put right.'),
+                doc('which_way', '`which_way(nums, lo, hi, target)` makes ONE decision on a sorted array: with the range `lo..hi` cut at its middle, which side can still hold `target`. Binary search makes this decision every pass.'),
+                doc('nums', 'A sorted array: every value is at least the one before it.'),
+                doc('lo', 'The first index of the range.'), doc('hi', 'The last index of the range.'), doc('target', 'The value being looked for.'),
+                doc('mid', 'The middle index of `lo .. hi`, rounded down.'),
+                doc('go', 'The side to keep, or `found`.'),
+                docExpr(S, 'elif nums[mid] < target', 'nums[mid] < target', 'Too small. Because the array is sorted, every value before `mid` is too small as well, so the whole left side is ruled out by this one comparison.'),
+            ],
+            elements: [
+                // The side chosen stays lit. Teal: the target, found at mid.
+                array('nums', 'nums', [-5.5, 1.2, 0], { from: pr('nums'), cellSize: 1.25, fontSize: 15,
+                    // Once the side is chosen, only it stays lit: the ruled-out side goes dark.
+                    highlightExpr: `idx >= ${pr('lo')} and idx <= ${pr('hi')} and (${pr('pick')} == 0 or (${pr('pick')} == 1 and idx < ${pr('mid')}) or (${pr('pick')} == 2 and idx > ${pr('mid')}) or (${pr('pick')} == 3 and idx == ${pr('mid')}))`,
+                    colorExpr: `${pr('pick')} == 1 and idx >= ${pr('lo')} and idx < ${pr('mid')} ? '${GOLD}' : (${pr('pick')} == 2 and idx > ${pr('mid')} and idx <= ${pr('hi')} ? '${GOLD}' : (${pr('pick')} == 3 and idx == ${pr('mid')} ? '${TEAL}' : ''))`,
+                    markers: [marker('lo', pr('lo')), marker('mid', pr('mid'), PINK, `${pr('mid')} >= 0`), marker('hi', pr('hi'))] }),
+                text('call', [-4.5, -2.6, 0]),
+                { ...text('mid', [-4.5, -2.6, 0]), connectTo: { object: 'nums', indexExpr: pr('mid') } },
+                text('target', [4, -2.6, 0]),
+                text('cmp', [4, -2.6, 0]),
+                text('go', [4, -2.6, 0], `${pr('pick')} > 0`),
+            ],
+        });
+    })();
+    // The prep step for the rotated search: go left or go right, on the rotated array itself, one decision per call.
+    const which = (() => {
+        const S = PREP_WHICH_HALF_SOURCE, pr = prepColumn('which-half'), text = prepText(pr), nums = IN.rotated.nums, n = nums.length;
+        // Four moments, one for each way it can go: the sorted half on either side, the target in it or not.
+        const calls: [number, number, number][] = [[0, n - 1, IN.rotated.target], [0, n - 1, nums[1]!], [0, 4, nums[1]!], [0, 4, nums[3]!]];
+        return prepStep('rotated-search', {
+            id: 'which-half', title: 'go left or go right on a rotated array', description: 'On a rotated array: find which half is sorted, check whether the target is inside it, and go there or to the other half.',
+            file: 'which_half.py', source: S, trace: prepWhichHalfTrace(nums, calls),
+            sections: [
+                section(S, 'ph-sorted', 'Which half is sorted', 'def which_half(', 'left_sorted = nums[lo] <= nums[mid]', { hint: 'The middle index, then whether the values rise from lo to mid.' }),
+                section(S, 'ph-left', 'Left half sorted: is the target in it?', 'if left_sorted', "go = 'left' if inside else 'right'", { hint: 'Check the target against the left half\'s two ends: inside means left, otherwise right.' }),
+                section(S, 'ph-right', 'Otherwise the right half is sorted', 'else:', "go = 'right' if inside else 'left'", { hint: 'Check the target against the right half\'s two ends: inside means right, otherwise left.' }),
+                section(S, 'ph-done', 'The way to go', 'return go', null, { hint: 'Return the side.' }),
+            ],
+            annotations: [
+                doc('which_half', '`which_half(nums, lo, hi, target)` makes ONE decision on a rotated sorted array: with the range `lo..hi` cut at its middle, which half can still hold `target`. The main code makes this decision every pass.'),
+                doc('nums', 'A sorted array rotated at some index: it rises, drops once, then rises again.'),
+                doc('lo', 'The first index of the range.'), doc('hi', 'The last index of the range.'), doc('target', 'The value being looked for.'),
+                doc('mid', 'The middle index of `lo .. hi`, rounded down.'),
+                doc('left_sorted', 'Whether the left half, `lo` to `mid`, is in order. If it is not, the right half is.'),
+                doc('inside', 'Whether `target` lies between the two ends of the sorted half.'),
+                doc('go', 'The half to keep.'),
+                docExpr(S, 'left_sorted = nums[lo] <= nums[mid]', 'nums[lo] <= nums[mid]', 'No drop between `lo` and `mid`. The array drops only once, so at least one of the two halves is always sorted.'),
+                docExpr(S, 'inside = nums[lo] <= target < nums[mid]', 'nums[lo] <= target < nums[mid]', 'A sorted half holds exactly the values between its two ends, so two comparisons say whether the target is in it. `nums[mid]` itself is left out: the main code checks it separately.'),
+                docExpr(S, 'inside = nums[mid] < target <= nums[hi]', 'nums[mid] < target <= nums[hi]', 'The same check on the right half: above `nums[mid]`, up to and including `nums[hi]`.'),
+            ],
+            elements: [
+                // Teal: the half found to be sorted. The half chosen stays lit.
+                array('nums', 'nums', [-5.5, 1.2, 0], { from: inp('nums'), cellSize: 1.25, fontSize: 15,
+                    highlightExpr: `idx >= ${pr('lo')} and idx <= ${pr('hi')} and (${pr('pick')} == 0 or (${pr('pick')} == 1 and idx < ${pr('mid')}) or (${pr('pick')} == 2 and idx > ${pr('mid')}))`,
+                    colorExpr: `${pr('pick')} == 1 and idx >= ${pr('lo')} and idx < ${pr('mid')} ? '${GOLD}' : (${pr('pick')} == 2 and idx > ${pr('mid')} and idx <= ${pr('hi')} ? '${GOLD}' : (${pr('pick')} == 0 and ${pr('half')} == 1 and idx >= ${pr('lo')} and idx <= ${pr('mid')} ? '${TEAL}' : (${pr('pick')} == 0 and ${pr('half')} == 2 and idx >= ${pr('mid')} and idx <= ${pr('hi')} ? '${TEAL}' : '')))`,
+                    markers: [marker('lo', pr('lo')), marker('mid', pr('mid'), PINK, `${pr('mid')} >= 0`), marker('hi', pr('hi'))] }),
+                text('call', [-4.5, -2.6, 0]),
+                { ...text('mid', [-4.5, -2.6, 0]), connectTo: { object: 'nums', indexExpr: pr('mid') } },
+                text('sorted', [-4.5, -2.6, 0]),
+                text('target', [4, -2.6, 0]),
+                text('inside', [4, -2.6, 0]),
+                text('go', [4, -2.6, 0], `${pr('pick')} > 0`),
+            ],
+        });
+    })();
+    // After the run, a pitfall step: the plain search looping on lo < hi.
+    const early = (() => {
+        const S = PITFALL_SEARCH_SOURCE, pr = prepColumn('search-stops-early');
+        return prepStep('rotated-search', {
+            kind: 'pitfall', id: 'search-stops-early', title: 'one comparison off', description: 'A plain binary search with lo < hi in place of lo <= hi: it stops with one index left and reports a target that is there as missing.',
+            file: 'search_stops_early.py', source: S, trace: pitfallSearchTrace(sorted, edge),
+            sections: [
+                section(S, 'po-wrong', 'A search that stops one index early', 'def search_stops_early(', 'return -1', { hint: 'The plain search, looping only while lo is below hi.' }),
+            ],
+            annotations: [
+                doc('search_stops_early', 'A plain binary search with one comparison wrong: no crash, a target reported missing.'),
                 ...names,
                 docExpr(S, 'while lo < hi', 'lo < hi', 'The off-by-one: when `lo == hi` one index is still in the range, and this stops before looking at it.'),
-                docExpr(S, 'while lo <= hi', 'lo <= hi', 'A range of one index (`lo == hi`) still has to be looked at.'),
             ],
             elements: view(pr),
         });
     })();
-    return [range, off];
+    return { before: [way, range, which], after: [early] };
 })();
 
 PREP['dynamic-programming'] = (() => {
@@ -1633,7 +1710,7 @@ ${MD_TAIL}
 // ── Modified binary search ──
 const MID_HIT = `${tr('comparing')} == 1 and arrayAt(${inp('nums')}, ${tr('mid')}) == ${inp('target')}`;
 pattern({
-    prep: PREP['rotated-search'],
+    prep: SEARCH_STEPS.before, after: SEARCH_STEPS.after,
     id: 'rotated-search', title: 'Halve the search (binary search)', file: 'rotated_search.py', source: ROTATED_SEARCH_SOURCE,
     input: { nums: IN.rotated.nums, target: IN.rotated.target }, trace: rotatedSearchTrace(IN.rotated.nums, IN.rotated.target),
     sections: [
@@ -1666,17 +1743,20 @@ pattern({
 
 **Signal:** data that is sorted *with a twist* (rotated, sorted rows and columns, or a monotone yes/no condition) and an O(log n) expectation.
 
-**Prep (the first two steps):** before the algorithm, two short runs on this array put back in order, with no rotation.
+**Before the rotated search (the first three steps):**
 
-1. **lo, mid and hi on a sorted array** is a plain binary search: \`hi\` starts at n − 1, the range \`lo..hi\` holds \`hi − lo + 1\` items, and each move steps past \`mid\`.
-2. **One comparison off, then fixed** runs it with \`while lo < hi\`: it stops with one index left and reports a target that is there as missing. It then runs the fixed version.
+1. **Prep: go left or go right** makes the one decision of regular binary search, in three separate calls on this array put back in order: compare \`nums[mid]\` with the target; too small goes right, too big goes left, equal is found.
+2. **Binary search on a sorted array** is the regular algorithm, on this array put back in order, with no rotation: \`hi\` starts at n − 1, the range \`lo..hi\` holds \`hi − lo + 1\` items, and each move steps past \`mid\`.
+3. **Prep: go left or go right on a rotated array** makes the one decision that rotation changes, in four separate calls on the rotated array: find which half is sorted, check whether the target is inside it, and go there or to the other half.
+
+**Pitfall (the step after the algorithm): one comparison off.** A plain search with \`while lo < hi\`: it stops with one index left and reports a target that is there as missing.
 
 A rotated sorted array is two sorted runs. Cut it at \`mid\` and **at least one half is fully sorted**: if \`nums[lo] ≤ nums[mid]\` the left half is, otherwise the right half is. A sorted half lets you check in O(1) whether the target lies inside it, so you still discard half the candidates each step. Highlighted cells are the candidates still in play. Target here: **${IN.rotated.target}**.
 
 ${MD_TAIL}
 
 **Practice:** Search in Rotated Sorted Array, Find Minimum in Rotated Sorted Array, Search a 2D Matrix II.`,
-    prompt: 'Explain why one half is always sorted and how that keeps O(log n). Ask the learner to predict which half survives before each step. On the two prep steps (the first two), the array is plain sorted, with no rotation: stay on the range. On the first: hi = n - 1, lo..hi holds hi - lo + 1 items, mid rounds down, each move steps past mid; ask the learner to predict mid and the new range. On the second (one comparison off, then fixed): ask how many indices are left when lo == hi and why lo < hi skips it.',
+    prompt: 'Explain why one half is always sorted and how that keeps O(log n). Ask the learner to predict which half survives before each step. On the first prep step (go left or go right), the array is sorted and each call is one decision: ask whether nums[mid] is too small or too big and which side that rules out, before the code answers. On the second step (binary search on a sorted array), there is no rotation: stay on the range: hi = n - 1, lo..hi holds hi - lo + 1 items, mid rounds down, each move steps past mid; ask the learner to predict mid and the new range. On the second prep step (the third step, go left or go right on a rotated array), the array is rotated and each call is one decision: ask which half is sorted and how they can tell, whether the target is inside it, and so which way to go, before the code answers. On the pitfall step (after the run, one comparison off): ask how many indices are left when lo == hi and why lo < hi skips it.',
     elements: [
         array('nums', 'nums', [-5.5, 1.2, 0], {
             from: inp('nums'), cellSize: 1.25, fontSize: 15,
@@ -1692,6 +1772,8 @@ ${MD_TAIL}
         label('compare', `${tr('comparing')} == 1 ? concat('nums[mid] = ', arrayAt(${inp('nums')}, ${tr('mid')}), arrayAt(${inp('nums')}, ${tr('mid')}) == ${inp('target')} ? ' = target: found' : concat(' ≠ ', ${inp('target')})) : 'compare: —'`, [4, -2.6, 0], undefined, MID_HIT),
     ],
 });
+// The run is named for what it searches, beside the first step's "on a sorted array".
+Object.assign((scenes.at(-1)!.steps as Json[]).find(step => step.id === 'run')!, { title: 'Binary search on a rotated array', description: 'The same search on a sorted array that was rotated: each pass finds the sorted half and goes by it.' });
 
 // ── Merge intervals ──
 const ivs = IN.intervals.input;
@@ -3349,7 +3431,7 @@ const CONCEPTS: Json[] = [
     concept('dsa.two-pointers', 'Two Pointers', 'technique', { glossary: 'two pointers', refs: [at(3, 2, 'Squeeze from both ends'), at(3, 0, 'Prep: two indices closing in'), at(3, 1, 'Prep: which index to move')] }),
     concept('dsa.sliding-window', 'Sliding Window', 'technique', { glossary: 'sliding window', refs: [at(4, 2, 'Slide a window'), at(4, 0, 'Prep: the edges of a window'), at(4, 1, 'Prep: one index off, then fixed')] }),
     concept('dsa.kadane', "Kadane's Algorithm", 'technique', { glossary: "Kadane's algorithm", refs: [at(5, 1, 'Best running sum'), at(5, 0, 'Prep: extend or start over'), at(5, 2, 'Pitfall: starting best at 0')] }),
-    concept('dsa.binary-search', 'Binary Search', 'technique', { glossary: 'binary search', refs: [at(6, 2, 'Halve the search'), at(6, 0, 'Prep: lo, mid and hi'), at(6, 1, 'Prep: one comparison off, then fixed')] }),
+    concept('dsa.binary-search', 'Binary Search', 'technique', { glossary: 'binary search', refs: [at(6, 3, 'Binary search on a rotated array'), at(6, 1, 'Binary search on a sorted array'), at(6, 0, 'Prep: go left or go right'), at(6, 2, 'Prep: go left or go right on a rotated array'), at(6, 4, 'Pitfall: one comparison off')] }),
     concept('dsa.interval-merging', 'Merging Intervals', 'technique', { definition: 'Sort intervals by start, then sweep once: an interval that starts before the current one ends extends it, otherwise it starts a new one.', refs: [at(7, 0, 'Merge overlapping ranges')] }),
     concept('dsa.greedy', 'Greedy', 'technique', { glossary: 'greedy', refs: [at(8, 0, 'Take the best step now')] }),
     concept('dsa.bit-manipulation', 'Bit Manipulation', 'technique', { definition: 'Working on the bits of integers directly: XOR to cancel pairs, masks to represent sets, shifts to multiply and divide by powers of two.', refs: [at(9, 0, 'Flip bits')] }),

@@ -600,13 +600,12 @@ test('the sliding-window prep steps: every window edge, then the off-by-one goin
  assert.ok(!files[0].source.includes('off_by_one')&&!files[1].source.includes('window_edges'));
 });
 
-test('first-batch prep steps: indices, then the off-by-one and its fix, in four scenes',async()=>{
+test('first-batch prep steps: indices, then the off-by-one and its fix, in three scenes',async()=>{
  const P=await import('./prep.js');
  const lesson=JSON.parse(readFileSync(new URL('../../../scenes/draft/common-algorithm-patterns.json',import.meta.url),'utf8'));
  const sorted=[...IN.rotated.nums].sort((x,y)=>x-y);
  const want:Record<string,[string,string,Frame[]][]>={
   'prefix-sum':[['prefix-indices',P.PREP_PREFIX_SOURCE,P.prepPrefixTrace(IN.prefix.nums)],['range-off-by-one',P.PREP_RANGE_SUM_SOURCE,P.prepRangeSumTrace(IN.prefix.nums,IN.prefix.queries)]],
-  'rotated-search':[['search-range',P.PREP_SEARCH_SOURCE,P.prepSearchTrace(sorted,IN.rotated.target)],['search-off-by-one',P.PREP_SEARCH_OFF_SOURCE,P.prepSearchOffTrace(sorted,sorted[6]!)]],
   'dynamic-programming':[['dp-indices',P.PREP_DP_SOURCE,P.prepDpTrace(IN.dp.houses)],['dp-off-by-one',P.PREP_DP_OFF_SOURCE,P.prepDpOffTrace(IN.dp.houses)]],
   'dp-2d':[['table-indices',P.PREP_TABLE_SOURCE,P.prepTableTrace(IN.lcs.a,IN.lcs.b)],['table-off-by-one',P.PREP_TABLE_OFF_SOURCE,P.prepTableOffTrace(IN.lcs.a,IN.lcs.b)]],
  };
@@ -630,8 +629,30 @@ test('first-batch prep steps: indices, then the off-by-one and its fix, in four 
  // What each mistake does, on these inputs.
  const range=want['prefix-sum']![1]![2];
  for(const f of range.filter(f=>f.hi as number>=0))assert.equal(f.got,(f.fixed?0:-IN.prefix.nums[f.j as number]!)+(f.truth as number));
- const search=want['rotated-search']![1]![2];
- assert.equal(search.filter(f=>f.fixed===0).at(-1)!.found,-1);assert.equal(search.at(-1)!.found,6);
+ // Binary search: a prep step before the run (a plain search that finds its target) and a pitfall step after it
+ // (the same search on lo < hi, missing a target that is there).
+ const searchScene=lesson.scenes.find((s:{id:string})=>s.id==='rotated-search'),plain=P.prepSearchTrace(sorted,IN.rotated.target),early=P.pitfallSearchTrace(sorted,sorted[6]!);
+ assert.deepEqual(searchScene.steps.map((s:{id:string})=>s.id),['prep-which-way','binary-search','prep-which-half','run','pitfall-search-stops-early']);
+ assert.equal(lesson.codeFiles.find((f:{id:string})=>f.id===searchScene.steps[1].codeRef.file).path,'patterns/binary_search.py');
+ assert.deepEqual(searchScene.steps.map((s:{title:string})=>s.title),['Prep: go left or go right','Binary search on a sorted array','Prep: go left or go right on a rotated array','Binary search on a rotated array','Pitfall: one comparison off']);
+ // Go left or go right on the sorted array: three calls, one per outcome, each agreeing with where the target is.
+ const way=searchScene.data.prep_which_way as Frame[],n=sorted.length;
+ assert.deepEqual(way,P.prepWhichWayTrace(sorted,[[0,n-1,sorted[7]!],[0,n-1,sorted[1]!],[5,n-1,sorted[7]!]]));
+ const ways=way.filter(f=>P.PREP_WHICH_WAY_SOURCE.split('\n')[f.line-1]!.includes('return'));
+ assert.deepEqual(ways.map(f=>f.pick),[2,1,3]);
+ for(const f of ways){const at=sorted.indexOf(f.target as number),mid=f.mid as number;assert.ok(f.pick===1?at<mid:f.pick===2?at>mid:at===mid);}
+ assert.equal(way.filter(f=>f.status==='Done').length,1);assert.equal(way[way.length-1]!.status,'Done');
+ // Go left or go right on the rotated array: four calls, one for each way it can go, each agreeing with where the target really is.
+ const rot=IN.rotated.nums,which=searchScene.data.prep_which_half as Frame[];
+ assert.deepEqual(which,P.prepWhichHalfTrace(rot,[[0,rot.length-1,IN.rotated.target],[0,rot.length-1,rot[1]!],[0,4,rot[1]!],[0,4,rot[3]!]]));
+ const decided=which.filter(f=>f.pick!==0&&P.PREP_WHICH_HALF_SOURCE.split('\n')[f.line-1]!.includes('return'));
+ assert.deepEqual(new Set(decided.map(f=>`${f.half}${f.inside}`)),new Set(['11','10','21','20']));
+ for(const f of decided){const at=rot.indexOf(f.target as number);assert.ok(f.pick===1?at<(f.mid as number):at>(f.mid as number),'the half chosen holds the target');}
+ assert.equal(which.filter(f=>f.status==='Done').length,1);
+ assert.deepEqual(searchScene.data.prep_binary_search,plain);assert.deepEqual(searchScene.data.prep_search_stops_early,early);
+ assert.equal(plain.at(-1)!.found,sorted.indexOf(IN.rotated.target));
+ assert.equal(early.at(-1)!.found,-1);assert.equal(early.at(-1)!.bad,1);assert.equal(early.at(-1)!.status,'Done');
+ assert.equal(early.at(-1)!.lo,early.at(-1)!.hi);assert.equal(sorted[early.at(-1)!.lo as number],sorted[6]);
  const rob=want['dynamic-programming']![1]![2];
  assert.equal(rob.filter(f=>f.fixed===0).at(-1)!.crashed,1);assert.equal((rob.at(-1)!.dp as number[]).at(-1),(last(houseRobberTrace(IN.dp.houses)).dp as number[]).at(-1));
  const table=want['dp-2d']![1]![2],lastRow=`r${IN.lcs.b.length}`;
