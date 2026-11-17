@@ -6475,6 +6475,15 @@ body:has(.push-array) #legend { display: none; }
 .cp-input::selection { background: color-mix(in srgb, var(--accent-color) 35%, transparent); color: transparent; }
 .cp-cheer { position: sticky; bottom: 0; z-index: 2; box-shadow: var(--shadow-sm); backdrop-filter: blur(6px); transition: opacity .6s; font-size: .85rem; padding: 6px 10px; border-radius: 6px; background: color-mix(in srgb, #4fb39a 18%, transparent); border: 1px solid color-mix(in srgb, #4fb39a 55%, transparent); }
 .cp-cheer.fading { opacity: 0; }
+/* Bug hunt: the editor goes dark while the bug is slipped in, and glows green when it is found. */
+.cp-editor { transition: filter .45s ease; }
+.cp-editor.cp-hunt-dark { filter: brightness(.08) blur(2px); }
+/* While hunting, nothing says which line differs from the lesson's code: no line marks, tints or scores. */
+.cp-hunting .cp-mark { border-left-color: transparent !important; }
+.cp-hunting .cp-mark .cp-status, .cp-hunting .cp-sections, .cp-hunting .cp-code-summary, .cp-hunting .cp-total { visibility: hidden; }
+.cp-hunting .cp-line { background: none !important; }
+.cp-editor.cp-hunt-won { animation: cp-hunt-won 1.8s ease-out; }
+@keyframes cp-hunt-won { 0% { box-shadow: 0 0 0 0 #4fb39a00, inset 0 0 0 0 #4fb39a00; } 25% { box-shadow: 0 0 22px 4px #4fb39acc, inset 0 0 40px 0 #4fb39a55; } 100% { box-shadow: 0 0 0 0 #4fb39a00, inset 0 0 0 0 #4fb39a00; } }
 .cp-cheer.big { font-size: 1rem; font-weight: 600; background: color-mix(in srgb, #e3b04f 22%, transparent); border-color: #e3b04f; }
 .cp-cheer.pop { animation: cp-pop .45s cubic-bezier(.3, 1.6, .5, 1); }
 @keyframes cp-pop { 0% { transform: scale(.85); opacity: 0; } 100% { transform: none; opacity: 1; } }

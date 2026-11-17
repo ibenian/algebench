@@ -463,3 +463,16 @@ def test_finding_a_bug_goes_by_its_notes_and_never_straight_to_the_line():
     # Test after test passing does not go on for ever, and invents nothing.
     many = notes + "".join(f"\n# Test: case {k} -> ok" for k in range(4))
     assert _debugging(many + "\n" + _REF).startswith("Five tests and none fails")
+
+
+def test_bug_hunt_takes_one_small_bug_and_keeps_its_secret_out_of_what_is_said():
+    from backend.experts.handlers.code_assist.handler import hunt_direction, planted
+    assert planted(_REF.replace("if x in seen", "if x not in seen"), _REF)
+    assert planted(_REF.replace("seen = set()  # a note", "seen = set()  # reworded"), _REF) is False, "a comment alone is no bug"
+    assert planted(_REF, _REF) is False
+    assert planted("def f(xs):\n    return None", _REF) is False, "not a rewrite"
+    ask = lambda **kw: hunt_direction(CodeAssistRequest(expected=_REF, typed=_REF, scope="hunt", **kw))
+    assert "line 4 tests `not in`" in ask(secret="line 4 tests `not in`") and "what kind of input to try" in ask(secret="x")
+    assert "2 hint(s)" in ask(secret="x", hints=2) and "several lines, not the line" in ask(secret="x", hints=2)
+    assert "the line itself" in ask(secret="x", hints=9)
+    assert "just talk about it" in ask(secret="FOUND. line 4 tests `not in`")

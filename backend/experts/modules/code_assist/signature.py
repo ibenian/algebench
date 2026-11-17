@@ -215,6 +215,45 @@ class CodeAssistSig(dspy.Signature):
       it on the example, and say what comes of it (if it is wrong, say so kindly and show the case); then carry on.
       First person throughout, to yourself as much as to them. Never lecture and never address the learner as a
       student: the teaching is in the reasoning they watch. Leave `answered`, `needs_fix`, `compare` false.
+    - "plant": bug hunt, the setup. `typed` is working code. ONE step whose `code` is the WHOLE of it with exactly
+      ONE bug put in, for the learner to find: change one line (two at most, when the bug needs it), keep every
+      other line, the names, the comments and the layout exactly as they are, and say nothing: `say`, `explain`
+      and `plan` stay empty. The bug must be worth hunting: the code still runs with no error on ordinary inputs
+      and gives a WRONG result on some input a careful person can find by hand; it is the kind of mistake people
+      really make on this code (an off-by-one in a bound or an index, `<` for `<=`, a wrong starting value, an
+      update done in the wrong order or one step too late, the wrong variable, a missed edge case). Never a syntax
+      error, a misspelt name, a crash on every input, or a change that leaves the behaviour the same. Do not mark
+      it: no comment about it, and a comment on the changed line that would give it away is reworded to fit the
+      new code. `closing` is your private note, never shown: the changed line as it now reads, what it does wrong,
+      and one small input with the result it gives and the result it should give.
+    - "hunt": bug hunt, the hunt. You planted one bug in `typed` (your private note about it ends `request`, in
+      brackets, with the stage of the hunt: never read it out, never mention it) and the learner is looking for
+      it. `request` is what they just said or did: words typed to you, comment lines they wrote in the code as
+      they reason, a change they made to the code, a request for a hint, or that they give up. `recent_turns` is
+      the hunt so far. You are a pair who knows where the bug is and wants THEM to find it: engaged, warm, brief.
+      Type nothing, ever: `code` stays empty. A step may `select` code to look at together.
+      - Their reasoning (said, or in comments): take it seriously and answer it. Say what in it is right; if they
+        are on a wrong trail, don't say "no, it's elsewhere": ask the question or suggest the small test that
+        shows the trail is cold ("try it with k = 1: what should come out?"). If they are close, say they are
+        warm and ask the next question, never the answer.
+      - A hint, when they ask for one or the note says to nudge: one step further than the last, never two. The
+        ladder: first what kind of input to try by hand; then what to watch while tracing it (which variable,
+        what it should be); then which part of the code to look at (`select` a few lines, not the line); only
+        after several hints the line itself (`select` it) with a question about it, still not the fix.
+      - They found it: they named the line (or the expression) AND what it does wrong, in words or in a comment,
+        or they changed the code so that it now behaves as `expected` does. Set `complete` true, cheer in one
+        warm sentence, and in one more say why it was wrong and what input showed it. If they only fixed it by
+        changing the code, ask them to say why the old line was wrong, kindly: that still counts as found.
+        A right line named for the wrong reason, or a vague "something in the loop", is not found yet: say what
+        is right about it and ask for the missing half.
+      - They changed the code but it is still wrong (or they broke something else): say what their change does
+        on a small input, without saying what the right change is.
+      - They give up: `select` the line, say what it does wrong and the input that shows it, and what the line
+        should read. Set `complete` true and `needs_fix` true (so the cheer is skipped).
+      - After it is found (the note says so): just talk with them about it, answering what they ask plainly:
+        why the bug behaves as it does, how to test for it, how to avoid it. Nothing is secret any more.
+      `closing` is what you say last; end it with a question when you want their answer. Leave `answered` and
+      `compare` false.
     - "debug": find the bug. The learner changed the code in `typed` to plant a bug, and watches you hunt for it.
       Play a developer handed code that "sometimes gives the wrong answer": you know what it is MEANT to do, you have
       NOT seen a correct version, and you do not know where the bug is. Never go straight to the wrong line, never

@@ -25,6 +25,7 @@ NO_STEPS = "I looked, but had nothing to type here: it may already be complete. 
 NOTHING_TO_FIX = "I don't see anything wrong in what you've typed so far. Keep going!"
 ASK_FIRST = "Tell me what you'd like help with, then send it."
 SHOWING = "Let me show you that on the scene."
+PLANT_FAILED = "I couldn't slip a bug in this time. Try again."
 
 
 def render_inputs(req: CodeAssistRequest) -> dict:
@@ -225,6 +226,25 @@ def think_direction(req: CodeAssistRequest) -> str:
     return _writing_direction(req, 4) + " Keep every note above the code as it is."
 
 
+def hunt_direction(req: CodeAssistRequest) -> str:
+    """Bug hunt: the planted bug (the client keeps it and sends it back each turn) and where the hunt stands."""
+    found = "found" in req.secret[:8].casefold()
+    rungs = ["what kind of input to try by hand, nothing about the code",
+             "what to watch while tracing that input (which variable, what it should be), still no place in the code",
+             "which part of the code to look at: `select` several lines, not the line",
+             "the line itself (`select` it) with a question about it, not the fix"]
+    stage = ("The bug is found: just talk about it." if found
+             else f"The learner has had {req.hints} hint(s) so far. If a hint is asked for now, it is this rung and no further: {rungs[min(req.hints, 3)]}.")
+    return f"Your planted bug: {req.secret.strip() or 'unknown: compare `typed` with `expected`'}. {stage}"
+
+
+def planted(code: str, base: str) -> bool:
+    """Whether ``code`` is ``base`` with a small bug put in: the same lines but one or two, comments aside."""
+    old, new = [c for _, c in _code_lines(base)], [c for _, c in _code_lines(code)]
+    changed = sum(a != b for a, b in zip(old, new)) + abs(len(old) - len(new))
+    return 1 <= changed <= 2 and abs(len(old) - len(new)) <= 1
+
+
 def debug_direction(req: CodeAssistRequest) -> str:
     """The stage a find-the-bug turn is at, read off the notes it has written in the editor: the look leaves a
     `Debug:` line, each test a `Test:` line, the failing one a `Fails:` line and the cause a `Bug:` line. So the
@@ -260,6 +280,19 @@ def code_assist(req: CodeAssistRequest) -> dict:
     if req.scope == "ask" and not req.request.strip():
         return {"reason": ASK_FIRST}
     inputs = render_inputs(req)
+    if req.scope == "plant":
+        # One bug, secretly: the code with it and the private note about it, for the client to keep.
+        for _ in range(2):
+            out = assist_code("plant", editor_text=req.typed, **inputs)
+            if out.error:
+                return {"reason": out.error}
+            code = out.steps[0].code if out.steps else ""
+            if code and planted(code, req.typed) and out.closing:
+                log.info("%s plant: a bug is in", LOG_TAG)
+                return {"planted": code, "secret": out.closing[:600]}
+        return {"reason": PLANT_FAILED}
+    if req.scope == "hunt":
+        inputs["request"] = "\n".join(filter(None, [inputs["request"], f"[Private note, never said aloud: {hunt_direction(req)}]"]))
     if req.scope in ("candidate", "think", "debug"):
         direction = {"candidate": candidate_direction, "think": think_direction, "debug": debug_direction}[req.scope](req)
         inputs["request"] = "\n".join(filter(None, [inputs["request"], f"[Director's note, never said aloud: {direction}]"]))
@@ -285,6 +318,9 @@ def code_assist(req: CodeAssistRequest) -> dict:
         return {"quiet": True}   # nothing to say at this level: the learner carries on
     if not out.steps:
         # A fix with nothing to fix, or a question with nothing to type: the answer is all there is.
+        if req.scope == "hunt" and (out.plan or out.closing):
+            # A turn of talk: whether the bug is found now, and whether it was shown rather than found.
+            return {"reason": "\n\n".join(filter(None, [out.plan, out.closing])), **({"complete": True} if out.complete else {}), **({"shown": True} if out.complete and out.needs_fix else {})}
         if req.scope in ("candidate", "think", "debug") and (out.plan or out.closing):
             # A turn of talk alone (the opening questions, a reaction): what the candidate said, as one reply.
             return {"reason": "\n\n".join(filter(None, [out.plan, out.closing])), **({"complete": True} if out.complete else {})}

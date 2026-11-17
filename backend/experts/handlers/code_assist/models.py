@@ -25,7 +25,11 @@ class CodeAssistRequest(BaseModel):
     issues: list[OpenNote] = Field(default_factory=list, max_length=40)
     #: The next logical piece, the rest of the section, the rest of the block, only fixes to what is typed, or what
     #: the learner asked for in ``request``.
-    scope: Literal["next", "section", "all", "fix", "narrate", "pair", "ask", "candidate", "think", "debug"] = "next"
+    scope: Literal["next", "section", "all", "fix", "narrate", "pair", "ask", "candidate", "think", "debug", "plant", "hunt"] = "next"
+    #: Bug hunt: the bug the assistant planted (the line and what it does wrong), kept by the client, never shown.
+    secret: str = Field(default="", max_length=600)
+    #: Bug hunt: how many hints the learner has had so far.
+    hints: int = Field(default=0, ge=0, le=50)
     #: The learner's own words: what "ask" does, or how to go about another scope.
     request: str = Field(default="", max_length=600)
     #: The line of ``typed`` the learner's cursor is on (from 1); 0 when not known.

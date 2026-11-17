@@ -48,7 +48,7 @@ interface Attempt { text: string; peeked: number[]; assisted?: number[]; paired?
 /** Help me's reply: how it will go about it, its moves at the keyboard (each the whole editor after it), and its hand-back. */
 interface AssistPlan { plan: string; steps: {say: string; code: string; explain: string; draft?: string; notice?: string; select?: string; select_line?: number; cursor_line?: number; draw?: CodeMark[]; erase_marks?: string[]}[]; closing: string; needs_fix?: boolean }
 /** Help me's choices kept behind "…": the everyday ones (fix, next step, compare, pair) show at once. */
-const MORE_CHOICES = new Set<AssistScope>(['narrate', 'dryrun', 'complexity', 'section', 'all', 'quiz', 'series', 'funfact', 'candidate', 'think', 'debug']);
+const MORE_CHOICES = new Set<AssistScope>(['narrate', 'dryrun', 'complexity', 'section', 'all', 'quiz', 'series', 'funfact', 'candidate', 'think', 'debug', 'hunt']);
 /** What the Fun fact preset asks of the assistant, and what the chat shows as the learner's message. */
 const FUN_FACT_ASKED = 'Tell me a fun fact about this algorithm.';
 const FUN_FACT_REQUEST = `${FUN_FACT_ASKED} One fact: where it came from, a surprising place it is used, or a quirk of how it works. Only what you are sure is true: no dates, names or numbers you are unsure of, and don't overstate (the idea behind something is not its exact code). Explain it on the code where it fits, and type nothing in my editor.`;
@@ -67,7 +67,7 @@ const HINT_LEVELS: {level: HintLevel; label: string; title: string; start: strin
 ];
 /** The modes that run stage after stage with a director's note: the assistant keeps the editor between turns. */
 const STAGED = new Set<string>(['candidate', 'think', 'debug']);
-type AssistScope = 'next' | 'section' | 'all' | 'fix' | 'narrate' | 'complexity' | 'dryrun' | 'funfact' | 'ask' | 'quiz' | 'series' | 'grade' | 'pairing' | 'pair' | 'hint' | 'finish' | 'candidate' | 'think' | 'debug';
+type AssistScope = 'next' | 'section' | 'all' | 'fix' | 'narrate' | 'complexity' | 'dryrun' | 'funfact' | 'ask' | 'quiz' | 'series' | 'grade' | 'pairing' | 'pair' | 'hint' | 'finish' | 'candidate' | 'think' | 'debug' | 'hunt';
 /** One question of a quiz (Quiz me), and how it went: sent with the next ask, so the questions build on each other. */
 interface QuizTurn { question: string; kind: 'type' | 'answer'; outcome: 'correct' | 'partly' | 'incorrect' | 'shown' | 'skipped'; answer: string }
 type AssistStep = AssistPlan['steps'][number];
@@ -334,6 +334,11 @@ export function setupCodePractice(): void {
     const focusReportDefault = () => Math.round(window.innerHeight * .34);
     let attempt: Attempt = {text: '', peeked: [], reviews: {}, celebrated: []};
     let score: PracticeScore | null = null, tokens: CodeToken[] = [], tokenText = '';
+    // Bug hunt: the assistant slipped one bug into the code and the learner looks for it. `saved` is the attempt as
+    // it was (the hunt works on a copy, and nothing of it is stored); `before` the editor to put back; `secret` the
+    // assistant's private note on the bug; `seen` the editor at the last turn, to tell what the learner added since.
+    const huntPast: string[] = [];   // the bugs planted so far this session: the next one is another
+    let hunt: {saved: Attempt; before: string; secret: string; found: boolean; hints: number; seen: string; nudged: number} | null = null, huntIdle = 0;
     let notes = new Map<number, string>(), cheerTimer = 0, reviewSeq = 0, lastReviewed = '', idle = 0, highlightTimer = 0;
     // Coach, Hint and the speaker are on until the learner turns them off.
     coach.setAttribute('aria-pressed', String(prefs.coach !== false));
@@ -462,7 +467,7 @@ export function setupCodePractice(): void {
         return {text: '', peeked: [], reviews: {}, celebrated: []};
     }
     function persist() {
-        if (!key) return;   // nothing targeted yet
+        if (!key || hunt) return;   // nothing targeted yet; a bug hunt's code is not the learner's attempt
         // Kept now in memory; written a moment after the typing stops, so each keystroke isn't a write.
         const lesson = lessonId(), file = current?.file.path ?? '', block = key, now = attempt;
         cache.set([lesson, file, block].join('\u0000'), now);
@@ -477,6 +482,7 @@ export function setupCodePractice(): void {
     /** Leaving a block (a scene or step switch): the coach's word on it is over, spoken or still coming. */
     function hushCoach() {
         stopAssist();
+        if (hunt) { attempt = hunt.saved;hunt = null;clearTimeout(huntIdle);root.classList.remove('cp-hunting'); }
         reviewSeq++;greeting = '';
         if (spoken && window.algebenchTTSActive?.()) window.algebenchStopTTS?.();
         spoken = '';
@@ -781,7 +787,7 @@ export function setupCodePractice(): void {
     async function review(force: boolean) {
         // With hints, an empty editor is a beginning: the coach says how to start.
         // While a question waits for its answer, the coach holds its tongue: the answer is the learner's own.
-        if (assisting || quiz || pairing || !coachOn() || !current || !score || (!input.value.trim() && !hintsOn())) return;
+        if (assisting || quiz || pairing || hunt || !coachOn() || !current || !score || (!input.value.trim() && !hintsOn())) return;
         const cursor = input.value.slice(0, input.selectionStart).split('\n').length - 1;
         const focus = focusSection(score, cursor, sections);
         const signature = reviewKey(input.value);
@@ -1037,7 +1043,7 @@ export function setupCodePractice(): void {
     // hand until one fails, the trace that pins it down, the fix), stage by stage. It runs as thinking it through does.
     let debugging = false;
     /** The mode in which the assistant has the editor turn after turn, if any. */
-    const acting = (): 'candidate' | 'think' | 'debug' | null => candidate ? 'candidate' : thinking ? 'think' : debugging ? 'debug' : null;
+    const acting = (): 'candidate' | 'think' | 'debug' | 'hunt' | null => candidate ? 'candidate' : thinking ? 'think' : debugging ? 'debug' : hunt ? 'hunt' : null;
     // The lines exact when pairing began, and how many characters the assistant typed of each line it started (by
     // the line's place in the editor): a started line the learner then finishes is written together.
     let pairBase = new Set<number>();
@@ -1081,8 +1087,101 @@ export function setupCodePractice(): void {
     let pairSaid = '';
     const PAIR_IDLE_MS = 60000;
     // Typing in the answer box counts as much as typing in the editor.
-    report.addEventListener('input', () => pairWait());
+    report.addEventListener('input', () => { pairWait();huntWait(); });
     const caretLine = () => input.value.slice(0, input.selectionStart).split('\n').length - 1;
+    const HUNT_IDLE_MS = 45000;
+    function huntWait() {
+        clearTimeout(huntIdle);
+        if (hunt && !hunt.found) huntIdle = window.setTimeout(huntNudge, HUNT_IDLE_MS);
+    }
+    /** A long pause in a bug hunt: an offer of help, twice at most, once nothing is being said. */
+    function huntNudge() {
+        if (!hunt || hunt.found || assisting || quiz) return;
+        if (window.algebenchTTSActive?.() || chatTalking() || held) { huntIdle = window.setTimeout(huntNudge, 1000);return; }
+        const active = document.activeElement;
+        const answering = (!!active && report.contains(active) && active.matches('input, textarea'))
+            || [...report.querySelectorAll<HTMLInputElement>('.cp-help-input')].some(box => box.value.trim());
+        if (answering) { huntWait();return; }
+        if (hunt.nudged >= 2) return;
+        const text = hunt.nudged++ ? 'Want a hint? I can narrow down where to look.' : 'Stuck? Tell me what you have checked so far, or ask for a hint.';
+        offerHelp(message('assistant', Object.assign(el('div', 'cp-assist cp-assist-close'), {textContent: text})));
+        if (speakOn()) window.algebenchSpeakText?.(text, undefined, 'coach');
+        huntWait();
+    }
+    /** Bug hunt, its start: the assistant picks a bug unseen, the editor goes dark for a moment, and the code comes back with it in. */
+    async function startHunt() {
+        if (!current || assisting) return;
+        endHunt();
+        candidate = thinking = debugging = pairing = false;series = null;quiz?.card.querySelector('.cp-quiz-controls')?.remove();quiz = null;
+        clearTimeout(pairIdle);clearTimeout(idle);reviewSeq++;
+        report.querySelectorAll('.cp-help').forEach(h => h.remove());
+        // The learner's own code when it is whole and right; otherwise the lesson's.
+        const base = score?.typedAll ? input.value.replace(/\s+$/, '') : block;
+        message('user', Object.assign(el('div', ''), {textContent: 'Give me a bug to find: slip one into the code, and I\'ll hunt for it.'}));
+        const waiting = message('assistant', el('div', 'chat-loading'));
+        waiting.querySelector('.chat-loading')!.innerHTML = '<span></span><span></span><span></span>';
+        const run = ++assistSeq, blockKey = key;assisting = run;
+        root.classList.add('cp-assisting');input.readOnly = true;takeBack.hidden = false;helpTool.hidden = true;
+        let failed = '';
+        try {
+            const out = await invokeExpert('code_assist', {language: current.file.language ?? '', expected: block, first_line: current.from, typed: base, scope: 'plant', request: huntPast.length ? `A different bug from these, which they have had: ${huntPast.slice(-4).join(' | ')}`.slice(0, 590) : ''}) as {planted?: string; secret?: string; reason?: string};
+            if (assisting !== run || key !== blockKey) return;
+            if (!out.planted) { failed = out.reason ?? 'No bug came back.';return; }
+            // Lights out while the code changes, so the eye can't catch which line moved.
+            editor.classList.add('cp-hunt-dark');
+            await sleep(600);
+            if (assisting !== run || key !== blockKey) return;
+            hunt = {saved: attempt, before: input.value, secret: out.secret ?? '', found: false, hints: 0, seen: out.planted, nudged: 0};
+            root.classList.add('cp-hunting');huntPast.push((out.secret ?? '').slice(0, 120));
+            attempt = JSON.parse(JSON.stringify(attempt)) as Attempt;
+            input.value = out.planted;attempt.text = input.value;cheer.hidden = true;
+            render(false);highlight();canvas.clear();
+            await sleep(500);
+        } catch (e) {
+            failed = (e as Error).message;
+        } finally {
+            waiting.remove();editor.classList.remove('cp-hunt-dark');
+            if (assisting === run) assisting = 0;
+            root.classList.remove('cp-assisting');input.readOnly = false;takeBack.hidden = true;helpTool.hidden = false;
+            if (key === blockKey) {
+                const text = hunt ? 'Done: there is one bug in the code now. It still runs, but it gives a wrong answer on some input. Find it: tell me what you think, or reason in comments in the code and press Enter. You can fix it too.'
+                    : failed || 'OK, no bug hunt.';
+                offerHelp(message('assistant', Object.assign(el('div', hunt ? 'cp-assist cp-assist-close' : 'cp-report-reason'), {textContent: text})));
+                if (hunt) { if (speakOn()) window.algebenchSpeakText?.(text, undefined, 'coach');input.focus();huntWait(); }
+            }
+        }
+    }
+    /** The hunt is over: the learner's own code and attempt come back as they were. */
+    function endHunt() {
+        if (!hunt) return;
+        clearTimeout(huntIdle);
+        const h = hunt;hunt = null;
+        attempt = h.saved;input.value = h.before;root.classList.remove('cp-hunting');
+        editor.classList.remove('cp-hunt-won');
+        render(false);highlight();canvas.clear();
+    }
+    /** The bug is found: a cheer and a green glow on the code (none when it was shown, not found). The talk goes on. */
+    function huntWon(shown: boolean) {
+        if (!hunt) return;
+        hunt.found = true;clearTimeout(huntIdle);root.classList.remove('cp-hunting');
+        // The row under the last message was drawn for a hunt still on: now it is a talk about the bug.
+        if (report.lastElementChild && !quiz) offerHelp(report.lastElementChild as HTMLElement);
+        if (shown) return;
+        cheer.textContent = '🎯 Bug found! Nice hunting.';cheer.classList.add('big');cheer.hidden = false;
+        cheer.classList.remove('pop', 'fading');void cheer.offsetWidth;cheer.classList.add('pop');
+        clearTimeout(cheerTimer);
+        cheerTimer = window.setTimeout(() => { cheer.classList.add('fading');cheerTimer = window.setTimeout(() => { cheer.hidden = true; }, 600); }, 6000);
+        editor.classList.remove('cp-hunt-won');void editor.offsetWidth;editor.classList.add('cp-hunt-won');
+        report.lastElementChild?.classList.add('cp-msg-perfect');
+    }
+    /** Enter in a bug hunt: comments the learner wrote since the last turn are their words; a change to the code is looked at. */
+    function huntSaid() {
+        if (!hunt || assisting) return;
+        const said = newComments(hunt.seen, input.value);
+        const code = (text: string) => text.split('\n').map(l => l.replace(/\s*(#|\/\/).*$/, '').trimEnd()).filter(l => l.trim()).join('\n');
+        if (said.length) void assist('hunt', said.join('\n').slice(0, 580));
+        else if (code(hunt.seen) !== code(input.value)) void assist('hunt', 'I changed the code: have a look.');
+    }
     function pairWait() {
         clearTimeout(pairIdle);
         if (pairing) pairIdle = window.setTimeout(pairNudge, PAIR_IDLE_MS);
@@ -1197,6 +1296,7 @@ export function setupCodePractice(): void {
             : candidate ? 'Answer the candidate, or push back (Enter to send)…'
             : thinking ? 'Answer, or offer an idea to try (Enter to send)…'
             : debugging ? 'Answer, or give a hint about where to look (Enter to send)…'
+            : hunt ? (hunt.found ? 'Ask anything about the bug (Enter to send)…' : 'Say where you think the bug is, or think aloud (Enter to send)…')
             : pairing ? 'Ask me anything about this line…' : 'say what you need, e.g. "write the loop" or "why {0: 1}?"';
         words.setAttribute('aria-label', answering ? 'Your answer to the question' : 'Describe the help you want');
         const send = el('button', 'cp-help-send');send.type = 'submit';send.textContent = '➤';send.title = 'Ask (Enter)';
@@ -1226,6 +1326,18 @@ export function setupCodePractice(): void {
             const end = el('button', 'cp-help-btn cp-quiz-end');end.type = 'button';end.textContent = 'Stop thinking';end.title = 'Stop here: the keyboard is yours';
             end.addEventListener('click', () => { thinking = false;offerHelp(message('assistant', Object.assign(el('div', ''), {textContent: 'OK, I\'ll stop there. The notes and the code so far are yours to carry on with.'}))); });
             row.append(go, end);
+            return row;
+        }
+        if (hunt) {
+            // Bug hunt: what is typed above is the learner's reasoning, a guess or a question. Found, it is a talk about the bug.
+            label.textContent = 'You:';
+            const b = (text: string, title: string, run: () => void, cls = 'cp-help-btn') => { const x = el('button', cls);x.type = 'button';x.textContent = text;x.title = title;x.addEventListener('click', run);return x; };
+            if (!hunt.found) row.append(
+                b('Give me a hint', 'A nudge toward the bug, one step at a time', () => void assist('hunt', 'Give me a hint.')),
+                b('Show me', 'I give up: point at the bug and explain it', () => void assist('hunt', 'I give up: show me the bug.')));
+            row.append(b(hunt.found ? 'Back to my code' : 'End hunt', 'Stop the hunt: your own code comes back as it was', () => {
+                endHunt();offerHelp(message('assistant', Object.assign(el('div', ''), {textContent: 'OK, the hunt is over. Your code is back as you left it.'})));
+            }, 'cp-help-btn cp-quiz-end'));
             return row;
         }
         if (debugging) {
@@ -1268,14 +1380,15 @@ export function setupCodePractice(): void {
             ['series', 'Quiz me', 'A quiz: question after question, each building on the last, in a teaching order. Any other choice ends it'],
             ['funfact', 'Fun fact', 'A fun fact about this algorithm: where it came from, a surprising use, or a quirk. I type nothing'],
             ['think', 'Think it through', 'I work the problem out from scratch in the editor as a person would: notes and a small example, a first idea and what is wrong with it, a plan, a question for you, then the code step by step, with a wrong turn caught on the way'],
-            ['debug', 'Find the bug', 'Change the code to plant a bug, then I hunt for it as a person debugs: a look over the code, tests run by hand until one fails, the trace that pins the bug down, and only then the fix'],
+            ['hunt', 'Give me a bug to find', 'Your turn: I slip one bug into the code without saying where, and you hunt for it: think aloud, reason in comments, test it by hand. I nudge you along and cheer when you find it'],
+            ['debug', 'Debug my bug', 'You watch: change the code to plant a bug, then I hunt for it as a person debugs: a look over the code, tests run by hand until one fails, the trace that pins the bug down, and only then the fix'],
             ['candidate', 'You be the candidate', 'An interview with the roles swapped: I solve it as a candidate would, thinking aloud, asking you questions, taking a wrong turn and catching it, while you interview me'],
             ['pairing', 'Pair with me', 'You type, and I help as much as the Hints level says: from starting each line, down to only saying what may break'],
         ];
         // The everyday choices show; the rest wait behind "…", which opens them in place.
         const extra: HTMLButtonElement[] = [];
         const more = el('button', 'cp-help-btn cp-help-more');more.type = 'button';more.textContent = '…';
-        more.title = 'More: walk through, dry run, complexity, finish or write it all, questions, quiz, fun fact, think it through, find the bug, you be the candidate';
+        more.title = 'More: walk through, dry run, complexity, finish or write it all, questions, quiz, fun fact, think it through, a bug for you to find, a bug of yours for me to debug, you be the candidate';
         more.addEventListener('click', () => { extra.forEach(b => { b.hidden = false; });more.remove(); });
         for (const [scope, text, title] of choices) {
             // Pair with me stays beside the hint level it goes by, last on the row; "…" comes before them.
@@ -1760,6 +1873,10 @@ export function setupCodePractice(): void {
         candidate = scope === 'candidate';
         const thinkStart = scope === 'think' && !thinking;
         thinking = scope === 'think';
+        // Bug hunt: its first turn slips the bug in; a question asked meanwhile is part of the hunt; anything else ends it.
+        if (scope === 'hunt' && !hunt) { void startHunt();return; }
+        if (hunt && scope === 'ask') scope = 'hunt';
+        if (scope !== 'hunt') endHunt();
         const debugStart = scope === 'debug' && !debugging;
         debugging = scope === 'debug';
         clearTimeout(pairIdle);
@@ -1817,13 +1934,13 @@ export function setupCodePractice(): void {
             pairing: '', pair: 'Let\'s pair: you type, and I\'ll help when you need it.', hint: 'Give me a hint.', finish: 'Finish this line for me.',
             candidate: candidateStart ? 'You be the candidate: solve this as you would in an interview, and I\'ll interview you.' : own,
             think: thinkStart ? 'Think it through: work this out from scratch, and I\'ll follow your reasoning.' : own,
-            debug: debugStart ? 'Find the bug: I changed the code. Debug it and show me how you find it.' : own}[scope];
+            debug: debugStart ? 'Debug my bug: I changed the code. Debug it and show me how you find it.' : own, hunt: own}[scope];
         // The next question of a quiz, and pairing's next line, come by themselves: no message from the learner for them.
         const finishing = scope === 'finish';
         if (scope === 'hint') scope = 'pair';
         // Nor for the candidate carrying on by themself: only what the interviewer says is theirs.
         if (!(scope === 'quiz' && series && !starting) && !(scope === 'pair' && !pairStart && asked !== 'Give me a hint.') && !(STAGED.has(scope) && !asked))
-            message('user', Object.assign(el('div', ''), {textContent: !['ask', 'quiz', 'grade', 'candidate', 'think', 'debug'].includes(scope) && own ? `${asked} ${own}` : asked}));
+            message('user', Object.assign(el('div', ''), {textContent: !['ask', 'quiz', 'grade', 'candidate', 'think', 'debug', 'hunt'].includes(scope) && own ? `${asked} ${own}` : asked}));
         // A new question replaces one still waiting.
         if (scope === 'quiz') { quiz?.card.querySelector('.cp-quiz-controls')?.remove();quiz = null; }
         root.classList.add('cp-assisting');input.readOnly = true;takeBack.hidden = false;helpTool.hidden = true;
@@ -1835,14 +1952,14 @@ export function setupCodePractice(): void {
         turnWords = [];
         // Replayable: the walk-throughs and help that talk; pairing's small turns and a quiz's aren't worth one each.
         const blockAt = key;
-        if (['narrate', 'next', 'section', 'all', 'fix', 'ask', 'candidate', 'think', 'debug'].includes(scope)) startRecording(() => {
+        if (['narrate', 'next', 'section', 'all', 'fix', 'ask', 'candidate', 'think', 'debug', 'hunt'].includes(scope)) startRecording(() => {
             if (key !== blockAt) return false;
             closeAlternatives();closeCompare();canvas.clear();
             return true;
         });
         let ended = false, nextAfter = false, compareNext = false, pointed: [number, number] | null = null, leaveOn = 0, proposal = '';
         // The candidate's turn ended on a question to the interviewer: it waits for their answer.
-        let candidateWaits = false;
+        let candidateWaits = false, huntDone = false, huntShown = false;
         const hintWas = asked === 'Give me a hint.';
         try {
             const where = {language: current.file.language ?? '', expected: block, first_line: current.from,
@@ -1856,7 +1973,7 @@ export function setupCodePractice(): void {
                     answer_key: pending!.answerKey, setup: pending!.setup, answer: request})
                 // While pairing, the scene is shown only when the learner asks for something: a presentation of its
                 // own pulls them away from the line they are typing.
-                : await invokeExpert('code_assist', {...where, scope, request: proposed ? `Do the fix you just proposed: ${proposed}` : request, present: presenterOn() && !canvasOn() && !STAGED.has(scope) && (!pairing || scope === 'ask'), hint_level: pairing ? hintLevel() : 'direct', last_said: said.slice(0, 600), recent_turns: recentTurns(), canvas: canvasOn(), canvas_marks: canvasOn() ? canvas.describe().slice(0, 40) : [], cursor: input.value.slice(0, userCaret).split('\n').length,
+                : await invokeExpert('code_assist', {...where, scope, request: proposed ? `Do the fix you just proposed: ${proposed}` : request, ...(scope === 'hunt' && hunt ? {secret: `${hunt.found ? 'FOUND. ' : ''}${hunt.secret}`.slice(0, 600), hints: hunt.hints} : {}), present: presenterOn() && !canvasOn() && !STAGED.has(scope) && scope !== 'hunt' && (!pairing || scope === 'ask'), hint_level: pairing ? hintLevel() : 'direct', last_said: said.slice(0, 600), recent_turns: recentTurns(), canvas: canvasOn(), canvas_marks: canvasOn() ? canvas.describe().slice(0, 40) : [], cursor: input.value.slice(0, userCaret).split('\n').length,
                     // The coach's remarks, while they still number the lines as they are.
                     issues: attempt.reviewed === input.value ? (attempt.issues ?? []).slice(0, 40) : []}))) as {result?: AssistPlan & Partial<QuizAsk> & Partial<QuizGrade>; reason?: string; complete?: boolean; show?: string; quiet?: boolean; answered?: boolean; compare?: boolean};
             waiting.remove();
@@ -1882,6 +1999,12 @@ export function setupCodePractice(): void {
                 }
                 // Nothing left to write: pairing is done. Below direct only a finished, right block ends it.
                 if (scope === 'pair' && out.reason && (out.complete || hintLevel() === 'direct')) pairing = false;
+                if (scope === 'hunt' && out.reason) {
+                    // A turn of talk: whether the bug is found now, or was shown.
+                    huntDone = !!out.complete;huntShown = !!(out as {shown?: boolean}).shown;
+                    await say(out.reason, bubble('cp-assist-close'), run);
+                    ended = true;return;
+                }
                 if (STAGED.has(scope) && out.reason) {
                     // A turn of talk alone: what the candidate said, and whether it waits on the interviewer.
                     candidateWaits = /\?\s*$/.test(out.reason);
@@ -1907,6 +2030,7 @@ export function setupCodePractice(): void {
             const r = out.result;
             if (STAGED.has(scope)) { candidateWaits = /\?\s*$/.test(r.closing ?? '');if ((r as {complete?: boolean}).complete) candidate = thinking = debugging = false; }
             if (scope === 'pair' && r.needs_fix) proposal = r.steps[r.steps.length - 1]?.say ?? '';
+            if (scope === 'hunt') { huntDone = !!(r as {complete?: boolean}).complete;huntShown = huntDone && !!r.needs_fix; }
             dropKept();   // the assistant takes over: its own selections from here
             reportSummary.textContent = scope === 'quiz' ? '✦ setting a question' : scope === 'grade' ? '✦ checking your answer' : '✦ AI at the keyboard';
             // Pairing says what each line is for in that line's step: no plan before it.
@@ -1988,7 +2112,7 @@ export function setupCodePractice(): void {
             }
             // Pairing hands the keyboard back without a word: the learner carries on with the line.
             else if (scope === 'pair' || scope === 'finish') { if (r.closing && !r.steps.length) { pairing = false;await say(r.closing, bubble('cp-assist-close'), run); } }
-            else if (STAGED.has(scope)) { if (r.closing) await say(r.closing, bubble('cp-assist-close'), run); }
+            else if (STAGED.has(scope) || scope === 'hunt') { if (r.closing) await say(r.closing, bubble('cp-assist-close'), run); }
             else await say(r.closing || 'Over to you.', bubble('cp-assist-close'), run);
             ended = true;
         } catch (e) {
@@ -2001,6 +2125,12 @@ export function setupCodePractice(): void {
             handBack(run, blockKey, exactBefore, assistedBefore, ended);
             endRecording();
             if (compareNext && key === blockKey) { void compare(false);return; }
+            if (scope === 'hunt' && hunt && key === blockKey) {
+                hunt.seen = input.value;
+                if (ended && /hint/i.test(asked ?? '')) hunt.hints++;
+                if (ended && huntDone && !hunt.found) huntWon(huntShown);
+                huntWait();
+            }
             if (ended && pairing && key === blockKey) { leavePointing(pointed, leaveOn);trimPairTail();fixProposed = proposal; }
             // In a quiz, a judged answer leads to the next question; pairing, a finished line to the next line.
             if (ended && nextAfter) nextInSeries();
@@ -2183,7 +2313,8 @@ export function setupCodePractice(): void {
             // With Shift (or, while pairing, Cmd/Ctrl) it is only a new line: the AI doesn't take a turn. Shift also keeps
             // the blank lines at the end, so the learner can leave room.
             const quiet = e.shiftKey || e.metaKey || e.ctrlKey;
-            if (pairing) { if (!e.shiftKey) trimPairTail();if (!quiet) pairLineDone(line); }
+            if (hunt) { if (!quiet) huntSaid(); }
+            else if (pairing) { if (!e.shiftKey) trimPairTail();if (!quiet) pairLineDone(line); }
             else if (coachOn() && !quiet) void review(false);
         }
     });
@@ -2193,7 +2324,7 @@ export function setupCodePractice(): void {
         render();highlight();markPaired();canvas.edited();
         clearTimeout(idle);
         if (coachOn()) idle = window.setTimeout(() => void review(false), IDLE_REVIEW_MS);
-        pairWait();
+        pairWait();huntWait();
     });
     input.addEventListener('keyup', e => { if (e.key.startsWith('Arrow')) render(false); });
     input.addEventListener('click', () => render(false));
@@ -2250,6 +2381,7 @@ export function setupCodePractice(): void {
             return;
         }
         disarmReset();
+        hunt = null;clearTimeout(huntIdle);root.classList.remove('cp-hunting');   // a bug hunt goes with the code it was in
         // Starting afresh ends Help me too: the assistant stops, and its work goes with the rest (a question too).
         stopAssist(true);quiz = null;series = null;pairing = false;clearTimeout(pairIdle);
         attempt = {text: '', peeked: [], reviews: {}, celebrated: []};input.value = '';notes = new Map();
