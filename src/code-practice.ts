@@ -314,7 +314,7 @@ export function setupCodePractice(): void {
     const content = document.getElementById('explanation-content');
     function foldDoc(folded: boolean) {
         doc!.classList.toggle('doc-folded', folded);docHead.classList.toggle('side-section-folded', folded);
-        paintFold(docToggle, folded, folded ? 'Show the Doc' : 'Fold the Doc down to its header (Type along gets the room)');
+        paintFold(docToggle, folded, folded ? 'Show the Doc' : 'Fold the Doc down to its header (the sections below get the room)');
     }
     if (content) { doc.prepend(docHead);foldDoc(!!prefs.docFolded); }
     const flipDoc = () => { if (docToggle.hidden) return;prefs.docFolded = !doc!.classList.contains('doc-folded');foldDoc(prefs.docFolded);savePrefs(); };
@@ -512,9 +512,9 @@ export function setupCodePractice(): void {
         // Focus mode stays through a moment between steps that runs nothing; another scene without a block ends it.
         if (!v && focused && state.currentSceneIndex !== shownScene) setFocus(false);
         root.hidden = !v && !focused;
-        // Folding the Doc only makes room for Type along: without it, the Doc stays and the switch goes.
-        docToggle.hidden = root.hidden;docHead.classList.toggle('side-section-foldable', !root.hidden);
-        foldDoc(!!prefs.docFolded && !root.hidden);
+        // The Doc folds whether or not Type along is shown: the Knowledge Graph and a docked plan share the panel too.
+        docToggle.hidden = false;docHead.classList.add('side-section-foldable');
+        foldDoc(!!prefs.docFolded);
         // Another scene ends the coach's word; the view between steps can briefly run nothing, which must not.
         const scene = state.currentSceneIndex, left = scene !== shownScene;shownScene = scene;
         if (!v) { if (current && left) hushCoach();current = null;paintAltTool();return; }

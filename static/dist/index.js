@@ -38080,7 +38080,7 @@ function setupCodePractice() {
 	function foldDoc(folded) {
 		doc.classList.toggle("doc-folded", folded);
 		docHead.classList.toggle("side-section-folded", folded);
-		paintFold$1(docToggle, folded, folded ? "Show the Doc" : "Fold the Doc down to its header (Type along gets the room)");
+		paintFold$1(docToggle, folded, folded ? "Show the Doc" : "Fold the Doc down to its header (the sections below get the room)");
 	}
 	if (content) {
 		doc.prepend(docHead);
@@ -38372,9 +38372,9 @@ function setupCodePractice() {
 		const shown = codeView(), v = shown && (shown.running || !sceneHasCode()) ? shown : null;
 		if (!v && focused && state.currentSceneIndex !== shownScene) setFocus(false);
 		root.hidden = !v && !focused;
-		docToggle.hidden = root.hidden;
-		docHead.classList.toggle("side-section-foldable", !root.hidden);
-		foldDoc(!!prefs.docFolded && !root.hidden);
+		docToggle.hidden = false;
+		docHead.classList.add("side-section-foldable");
+		foldDoc(!!prefs.docFolded);
 		const scene = state.currentSceneIndex, left = scene !== shownScene;
 		shownScene = scene;
 		if (!v) {
