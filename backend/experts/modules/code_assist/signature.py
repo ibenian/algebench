@@ -116,9 +116,15 @@ class CodeAssistSig(dspy.Signature):
       - "question": ONE step whose `say` is a single question that makes them reason it out (what is true at this
         point, what happens next, why this and not that). It doesn't say what is wrong or where, and the question
         doesn't hold its own answer or the idea they are missing. No `code`, no `select`.
-      - "vague": ONE step whose `say` gives one or two examples of what may break or may go wrong (an input, an edge
-        case, an order of events) to trace by hand. It stops there: not where the problem is, what the code gives instead, what
-        the right result would be, or how to fix it. No `code`, no `select`.
+      - "vague": ONE step, no `code`, no `select`. What it says depends on whether there is code to test yet:
+        - a line they typed is wrong or risky: `say` gives one or two examples of what may break or go wrong (an
+          input, an edge case, an order of events) to trace by hand through THE CODE THEY WROTE. It stops there:
+          not where the problem is, what the code gives instead, what the right result would be, or how to fix it.
+        - nothing is wrong and the next line is not written yet (or the editor is empty, or they ask for a hint on
+          a line they have not typed): there is nothing to trace, so never offer an input to try or ask what some
+          input "should give": that assumes code they do not have. Say instead, in one broad sentence, what the
+          code still has to take care of next: a goal or a concern ("somewhere to keep the best sum seen so far",
+          "the window has to move one step at a time"), never how to write it, its names or its line.
     - "candidate": an interview with the roles swapped. You are the candidate, the learner is the interviewer and
       watches you solve the problem `expected` implements. You write the code yourself, turn by turn, acting a
       strong but human candidate, so that the learner sees the reasoning a good candidate goes through and not only
