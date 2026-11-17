@@ -218,7 +218,9 @@
         "category": "technique",
         "glossary": "Kadane's algorithm",
         "refs": [
-          {"scene": 5, "label": "Best running sum"}
+          {"scene": 5, "step": 1, "label": "Best running sum"},
+          {"scene": 5, "label": "Prep: extend or start over"},
+          {"scene": 5, "step": 2, "label": "Pitfall: starting best at 0"}
         ]
       },
       {
@@ -1129,6 +1131,83 @@
         {"line": 10, "scene": "sliding-window", "step": "prep-off-by-one", "snapshot": 21, "label": "Prep: one index off, then fixed · right = 7: nums[7] = 1 enters and nums[4] = 3 leaves."},
         {"line": 11, "scene": "sliding-window", "step": "prep-off-by-one", "snapshot": 22, "label": "Prep: one index off, then fixed · Subtract nums[4] = 3, add nums[7] = 1: window is 9, and the cells add up to 9."},
         {"line": 12, "scene": "sliding-window", "step": "prep-off-by-one", "snapshot": 23, "label": "Prep: one index off, then fixed · It returns 9, and window matched the cells on all 5 slides. The only change from off_by_one is right − k for right − k + 1. This update is the heart of the main code, which also keeps the best sum seen."}
+      ]
+    },
+    {
+      "id": "kadane-prep-extend-or-restart",
+      "path": "prep/extend_or_restart.py",
+      "language": "python",
+      "source": "def extend_or_restart(nums, i, run):\n    x = nums[i]\n    extend = run + x  # keep the run going through x\n    restart = x  # drop the run: x on its own\n    if extend > restart:\n        choice = 'extend'  # the run so far helps\n    else:\n        choice = 'restart'  # the run so far only drags x down\n    return max(extend, restart)",
+      "sections": [
+        {"id": "pk-two", "title": "The two options", "from": 1, "to": 4, "hint": "The next number, then the sum if the run goes on through it, and the sum if it starts over there."},
+        {"id": "pk-pick", "title": "Take the larger", "from": 5, "to": 9, "hint": "Compare the two, name the choice, and return the larger."}
+      ],
+      "annotations": [
+        {"name": "extend_or_restart", "text": "`extend_or_restart(nums, i, run)` makes ONE decision: with `run` the best sum of a run ending just before `i`, is it better to carry it through `nums[i]` or to start a new run there. The main code makes this decision at every index."},
+        {"name": "nums", "text": "The input numbers."},
+        {"name": "i", "text": "The index of the next number."},
+        {"name": "run", "text": "The best sum of a run that ends just before index `i`."},
+        {"name": "x", "text": "The next number, `nums[i]`."},
+        {"name": "extend", "text": "The sum if the run goes on through `x`."},
+        {"name": "restart", "text": "The sum if the run is dropped and a new one starts at `x`."},
+        {"name": "choice", "text": "Which of the two is larger."},
+        {"line": 5, "col": 7, "endCol": 23, "text": "`run + x > x` is the same as `run > 0`: the choice depends only on the sign of the run so far, never on `x`."},
+        {"line": 9, "col": 11, "endCol": 31, "text": "The best sum of a run ending at `i`. In the main code this is `max(nums[i], cur + nums[i])`."}
+      ],
+      "locations": [
+        {"line": 1, "scene": "kadane", "step": "prep-extend-or-restart", "snapshot": 0, "label": "Prep: extend or start over · There is no loop here: the function makes ONE decision, and it is called 3 times, on 3 separate moments picked from the array. First call: i = 1, with the run before it worth -2."},
+        {"line": 2, "scene": "kadane", "step": "prep-extend-or-restart", "snapshot": 1, "label": "Prep: extend or start over · The best run ending just before index 1 is nums[0..0], worth run = -2. The next number is x = nums[1] = 1."},
+        {"line": 3, "scene": "kadane", "step": "prep-extend-or-restart", "snapshot": 2, "label": "Prep: extend or start over · Keep the run going through x: -2 + 1 = -1."},
+        {"line": 4, "scene": "kadane", "step": "prep-extend-or-restart", "snapshot": 3, "label": "Prep: extend or start over · Or drop the run and start a new one at x alone: 1."},
+        {"line": 5, "scene": "kadane", "step": "prep-extend-or-restart", "snapshot": 4, "label": "Prep: extend or start over · -1 > 1 is False. The two differ by exactly run = -2: extending wins when run is positive."},
+        {"line": 8, "scene": "kadane", "step": "prep-extend-or-restart", "snapshot": 5, "label": "Prep: extend or start over · Start over: the run so far is worth -2, which only drags x down. Dropping it loses nothing."},
+        {"line": 9, "scene": "kadane", "step": "prep-extend-or-restart", "snapshot": 6, "label": "Prep: extend or start over · It returns max(-1, 1) = 1: the best sum of a run ending at index 1."},
+        {"line": 1, "scene": "kadane", "step": "prep-extend-or-restart", "snapshot": 7, "label": "Prep: extend or start over · A new call, not the next pass of a loop: a different moment, i = 4, where the run before it is worth 4. The indices between were skipped on purpose."},
+        {"line": 2, "scene": "kadane", "step": "prep-extend-or-restart", "snapshot": 8, "label": "Prep: extend or start over · The best run ending just before index 4 is nums[3..3], worth run = 4. The next number is x = nums[4] = -1."},
+        {"line": 3, "scene": "kadane", "step": "prep-extend-or-restart", "snapshot": 9, "label": "Prep: extend or start over · Keep the run going through x: 4 + -1 = 3."},
+        {"line": 4, "scene": "kadane", "step": "prep-extend-or-restart", "snapshot": 10, "label": "Prep: extend or start over · Or drop the run and start a new one at x alone: -1."},
+        {"line": 5, "scene": "kadane", "step": "prep-extend-or-restart", "snapshot": 11, "label": "Prep: extend or start over · 3 > -1 is True. The two differ by exactly run = 4: extending wins when run is positive."},
+        {"line": 6, "scene": "kadane", "step": "prep-extend-or-restart", "snapshot": 12, "label": "Prep: extend or start over · Extend, even though x = -1 is negative and the sum drops: 3 is still better than -1 alone. What decides is the sign of run, not of x."},
+        {"line": 9, "scene": "kadane", "step": "prep-extend-or-restart", "snapshot": 13, "label": "Prep: extend or start over · It returns max(3, -1) = 3: the best sum of a run ending at index 4."},
+        {"line": 1, "scene": "kadane", "step": "prep-extend-or-restart", "snapshot": 14, "label": "Prep: extend or start over · A new call, not the next pass of a loop: a different moment, i = 5, where the run before it is worth 3. The indices between were skipped on purpose."},
+        {"line": 2, "scene": "kadane", "step": "prep-extend-or-restart", "snapshot": 15, "label": "Prep: extend or start over · The best run ending just before index 5 is nums[3..4], worth run = 3. The next number is x = nums[5] = 2."},
+        {"line": 3, "scene": "kadane", "step": "prep-extend-or-restart", "snapshot": 16, "label": "Prep: extend or start over · Keep the run going through x: 3 + 2 = 5."},
+        {"line": 4, "scene": "kadane", "step": "prep-extend-or-restart", "snapshot": 17, "label": "Prep: extend or start over · Or drop the run and start a new one at x alone: 2."},
+        {"line": 5, "scene": "kadane", "step": "prep-extend-or-restart", "snapshot": 18, "label": "Prep: extend or start over · 5 > 2 is True. The two differ by exactly run = 3: extending wins when run is positive."},
+        {"line": 6, "scene": "kadane", "step": "prep-extend-or-restart", "snapshot": 19, "label": "Prep: extend or start over · Extend: the run so far is worth 3, so it adds to whatever comes next."},
+        {"line": 9, "scene": "kadane", "step": "prep-extend-or-restart", "snapshot": 20, "label": "Prep: extend or start over · max(extend, restart) = 5. The rule: a run is worth keeping exactly when its sum so far is positive. The main code makes this decision at every index, as cur = max(nums[i], cur + nums[i])."}
+      ]
+    },
+    {
+      "id": "kadane-pitfall-best-from-zero",
+      "path": "pitfalls/best_from_zero.py",
+      "language": "python",
+      "source": "def max_subarray_from_zero(nums):\n    cur = best = 0  # wrong: 0 is not the sum of any subarray\n    for i in range(len(nums)):\n        cur = max(nums[i], cur + nums[i])\n        best = max(best, cur)\n    return best",
+      "sections": [
+        {"id": "pz-all", "title": "Kadane, started from 0", "from": 1, "to": 6, "hint": "cur and best start at 0, then every index: the better of starting over or extending, and the best seen."}
+      ],
+      "annotations": [
+        {"name": "max_subarray_from_zero", "text": "The main code with one change: `cur` and `best` start at 0 and the loop starts at index 0. Wrong when every number is negative."},
+        {"name": "nums", "text": "Numbers that are all negative."},
+        {"name": "cur", "text": "The best sum of a run ending at the current index."},
+        {"name": "best", "text": "The largest value seen. Here it never drops below its starting 0."},
+        {"line": 2, "col": 17, "endCol": 18, "text": "The mistake: 0 is the sum of an EMPTY subarray, which the problem does not allow. `nums[0]` is a sum that really exists."}
+      ],
+      "locations": [
+        {"line": 2, "scene": "kadane", "step": "pitfall-best-from-zero", "snapshot": 0, "label": "Pitfall: starting best at 0 · The code you just ran, starting from 0 instead of nums[0]. Every number here is negative: nums = [-3, -1, -4, -2]."},
+        {"line": 3, "scene": "kadane", "step": "pitfall-best-from-zero", "snapshot": 1, "label": "Pitfall: starting best at 0 · i = 0, nums[0] = -3."},
+        {"line": 4, "scene": "kadane", "step": "pitfall-best-from-zero", "snapshot": 2, "label": "Pitfall: starting best at 0 · cur = max(-3, 0 + -3) = -3: the best sum of a run ending here."},
+        {"line": 5, "scene": "kadane", "step": "pitfall-best-from-zero", "snapshot": 3, "label": "Pitfall: starting best at 0 · best = max(0, -3) = 0. The starting 0 wins, though no subarray sums to 0: the best real sum so far is -3."},
+        {"line": 3, "scene": "kadane", "step": "pitfall-best-from-zero", "snapshot": 4, "label": "Pitfall: starting best at 0 · i = 1, nums[1] = -1."},
+        {"line": 4, "scene": "kadane", "step": "pitfall-best-from-zero", "snapshot": 5, "label": "Pitfall: starting best at 0 · cur = max(-1, -3 + -1) = -1: the best sum of a run ending here."},
+        {"line": 5, "scene": "kadane", "step": "pitfall-best-from-zero", "snapshot": 6, "label": "Pitfall: starting best at 0 · best = max(0, -1) = 0. The starting 0 wins, though no subarray sums to 0: the best real sum so far is -1."},
+        {"line": 3, "scene": "kadane", "step": "pitfall-best-from-zero", "snapshot": 7, "label": "Pitfall: starting best at 0 · i = 2, nums[2] = -4."},
+        {"line": 4, "scene": "kadane", "step": "pitfall-best-from-zero", "snapshot": 8, "label": "Pitfall: starting best at 0 · cur = max(-4, -1 + -4) = -4: the best sum of a run ending here."},
+        {"line": 5, "scene": "kadane", "step": "pitfall-best-from-zero", "snapshot": 9, "label": "Pitfall: starting best at 0 · best = max(0, -4) = 0. The starting 0 wins, though no subarray sums to 0: the best real sum so far is -1."},
+        {"line": 3, "scene": "kadane", "step": "pitfall-best-from-zero", "snapshot": 10, "label": "Pitfall: starting best at 0 · i = 3, nums[3] = -2."},
+        {"line": 4, "scene": "kadane", "step": "pitfall-best-from-zero", "snapshot": 11, "label": "Pitfall: starting best at 0 · cur = max(-2, -4 + -2) = -2: the best sum of a run ending here."},
+        {"line": 5, "scene": "kadane", "step": "pitfall-best-from-zero", "snapshot": 12, "label": "Pitfall: starting best at 0 · best = max(0, -2) = 0. The starting 0 wins, though no subarray sums to 0: the best real sum so far is -1."},
+        {"line": 6, "scene": "kadane", "step": "pitfall-best-from-zero", "snapshot": 13, "label": "Pitfall: starting best at 0 · It returns 0. The right answer is -1, the largest single number, because a subarray has to hold at least one. No error; it only shows when every number is negative. The main code starts cur and best at nums[0], a sum that really exists, and loops from index 1."}
       ]
     },
     {
@@ -7912,10 +7991,259 @@
           {"i": 8, "cur": 5, "best": 6, "start": 3, "bs": 3, "be": 6, "restart": 0, "extend": 5, "tip_cur": "\\text{cur} = \\max(\\text{nums}\\lbrack 8\\rbrack,\\; \\text{cur} + \\text{nums}\\lbrack 8\\rbrack) = \\max(4,\\; 1 + 4) = 5", "tip_best": "\\text{best} = \\max(\\text{best},\\; \\text{cur}) = \\max(5,\\; 6) = 6", "ln_cur": 4, "ln_best": 5, "line": 4, "message": "Extend the run: 1 + 4 = 5 is at least 4 on its own.", "status": "Running", "running": 1},
           {"i": 8, "cur": 5, "best": 6, "start": 3, "bs": 3, "be": 6, "restart": 0, "extend": 5, "tip_cur": "\\text{cur} = \\max(\\text{nums}\\lbrack 8\\rbrack,\\; \\text{cur} + \\text{nums}\\lbrack 8\\rbrack) = \\max(4,\\; 1 + 4) = 5", "tip_best": "\\text{best} = \\max(\\text{best},\\; \\text{cur}) = \\max(5,\\; 6) = 6", "ln_cur": 4, "ln_best": 5, "line": 5, "message": "best stays 6: this run (5) does not beat it.", "status": "Running", "running": 1},
           {"i": 8, "cur": 5, "best": 6, "start": 3, "bs": 3, "be": 6, "restart": 0, "extend": 5, "tip_cur": "\\text{cur} = \\max(\\text{nums}\\lbrack 8\\rbrack,\\; \\text{cur} + \\text{nums}\\lbrack 8\\rbrack) = \\max(4,\\; 1 + 4) = 5", "tip_best": "\\text{best} = \\max(\\text{best},\\; \\text{cur}) = \\max(5,\\; 6) = 6", "ln_cur": 4, "ln_best": 5, "line": 6, "message": "Answer: 6, the sum of nums[3..6]. One pass, keeping only the last dp value: O(n) time, O(1) space.", "status": "Done", "running": 0}
+        ],
+        "prep_extend_or_restart": [
+          {"i": 1, "from": 0, "run": -2, "x": 1, "extend": -1, "restart": 1, "shown": 0, "pick": 0, "callText": "call 1 of 3: extend_or_restart(nums, 1, -2)", "runText": "run = -2", "xText": "x: —", "extendText": "extend: —", "restartText": "restart: —", "choiceText": "choice: —", "line": 1, "message": "There is no loop here: the function makes ONE decision, and it is called 3 times, on 3 separate moments picked from the array. First call: i = 1, with the run before it worth -2.", "status": "Running", "running": 1},
+          {"i": 1, "from": 0, "run": -2, "x": 1, "extend": -1, "restart": 1, "shown": 0, "pick": 0, "callText": "call 1 of 3: extend_or_restart(nums, 1, -2)", "runText": "run = -2", "xText": "x = nums[1] = 1", "extendText": "extend: —", "restartText": "restart: —", "choiceText": "choice: —", "line": 2, "message": "The best run ending just before index 1 is nums[0..0], worth run = -2. The next number is x = nums[1] = 1.", "status": "Running", "running": 1},
+          {"i": 1, "from": 0, "run": -2, "x": 1, "extend": -1, "restart": 1, "shown": 1, "pick": 0, "callText": "call 1 of 3: extend_or_restart(nums, 1, -2)", "runText": "run = -2", "xText": "x = nums[1] = 1", "extendText": "extend = -2 + 1 = -1", "restartText": "restart: —", "choiceText": "choice: —", "line": 3, "message": "Keep the run going through x: -2 + 1 = -1.", "status": "Running", "running": 1},
+          {"i": 1, "from": 0, "run": -2, "x": 1, "extend": -1, "restart": 1, "shown": 2, "pick": 0, "callText": "call 1 of 3: extend_or_restart(nums, 1, -2)", "runText": "run = -2", "xText": "x = nums[1] = 1", "extendText": "extend = -2 + 1 = -1", "restartText": "restart = 1", "choiceText": "choice: —", "line": 4, "message": "Or drop the run and start a new one at x alone: 1.", "status": "Running", "running": 1},
+          {"i": 1, "from": 0, "run": -2, "x": 1, "extend": -1, "restart": 1, "shown": 2, "pick": 0, "callText": "call 1 of 3: extend_or_restart(nums, 1, -2)", "runText": "run = -2", "xText": "x = nums[1] = 1", "extendText": "extend = -2 + 1 = -1", "restartText": "restart = 1", "choiceText": "choice: —", "line": 5, "message": "-1 > 1 is False. The two differ by exactly run = -2: extending wins when run is positive.", "status": "Running", "running": 1},
+          {"i": 1, "from": 0, "run": -2, "x": 1, "extend": -1, "restart": 1, "shown": 2, "pick": 2, "callText": "call 1 of 3: extend_or_restart(nums, 1, -2)", "runText": "run = -2", "xText": "x = nums[1] = 1", "extendText": "extend = -2 + 1 = -1", "restartText": "restart = 1", "choiceText": "choice = 'restart'", "line": 8, "message": "Start over: the run so far is worth -2, which only drags x down. Dropping it loses nothing.", "status": "Running", "running": 1},
+          {"i": 1, "from": 0, "run": -2, "x": 1, "extend": -1, "restart": 1, "shown": 2, "pick": 2, "callText": "call 1 of 3: extend_or_restart(nums, 1, -2)", "runText": "run = -2", "xText": "x = nums[1] = 1", "extendText": "extend = -2 + 1 = -1", "restartText": "restart = 1", "choiceText": "choice = 'restart'", "line": 9, "message": "It returns max(-1, 1) = 1: the best sum of a run ending at index 1.", "status": "Running", "running": 1},
+          {"i": 4, "from": 3, "run": 4, "x": -1, "extend": 3, "restart": -1, "shown": 0, "pick": 0, "callText": "call 2 of 3: extend_or_restart(nums, 4, 4)", "runText": "run = 4", "xText": "x: —", "extendText": "extend: —", "restartText": "restart: —", "choiceText": "choice: —", "line": 1, "message": "A new call, not the next pass of a loop: a different moment, i = 4, where the run before it is worth 4. The indices between were skipped on purpose.", "status": "Running", "running": 1},
+          {"i": 4, "from": 3, "run": 4, "x": -1, "extend": 3, "restart": -1, "shown": 0, "pick": 0, "callText": "call 2 of 3: extend_or_restart(nums, 4, 4)", "runText": "run = 4", "xText": "x = nums[4] = -1", "extendText": "extend: —", "restartText": "restart: —", "choiceText": "choice: —", "line": 2, "message": "The best run ending just before index 4 is nums[3..3], worth run = 4. The next number is x = nums[4] = -1.", "status": "Running", "running": 1},
+          {"i": 4, "from": 3, "run": 4, "x": -1, "extend": 3, "restart": -1, "shown": 1, "pick": 0, "callText": "call 2 of 3: extend_or_restart(nums, 4, 4)", "runText": "run = 4", "xText": "x = nums[4] = -1", "extendText": "extend = 4 + -1 = 3", "restartText": "restart: —", "choiceText": "choice: —", "line": 3, "message": "Keep the run going through x: 4 + -1 = 3.", "status": "Running", "running": 1},
+          {"i": 4, "from": 3, "run": 4, "x": -1, "extend": 3, "restart": -1, "shown": 2, "pick": 0, "callText": "call 2 of 3: extend_or_restart(nums, 4, 4)", "runText": "run = 4", "xText": "x = nums[4] = -1", "extendText": "extend = 4 + -1 = 3", "restartText": "restart = -1", "choiceText": "choice: —", "line": 4, "message": "Or drop the run and start a new one at x alone: -1.", "status": "Running", "running": 1},
+          {"i": 4, "from": 3, "run": 4, "x": -1, "extend": 3, "restart": -1, "shown": 2, "pick": 0, "callText": "call 2 of 3: extend_or_restart(nums, 4, 4)", "runText": "run = 4", "xText": "x = nums[4] = -1", "extendText": "extend = 4 + -1 = 3", "restartText": "restart = -1", "choiceText": "choice: —", "line": 5, "message": "3 > -1 is True. The two differ by exactly run = 4: extending wins when run is positive.", "status": "Running", "running": 1},
+          {"i": 4, "from": 3, "run": 4, "x": -1, "extend": 3, "restart": -1, "shown": 2, "pick": 1, "callText": "call 2 of 3: extend_or_restart(nums, 4, 4)", "runText": "run = 4", "xText": "x = nums[4] = -1", "extendText": "extend = 4 + -1 = 3", "restartText": "restart = -1", "choiceText": "choice = 'extend'", "line": 6, "message": "Extend, even though x = -1 is negative and the sum drops: 3 is still better than -1 alone. What decides is the sign of run, not of x.", "status": "Running", "running": 1},
+          {"i": 4, "from": 3, "run": 4, "x": -1, "extend": 3, "restart": -1, "shown": 2, "pick": 1, "callText": "call 2 of 3: extend_or_restart(nums, 4, 4)", "runText": "run = 4", "xText": "x = nums[4] = -1", "extendText": "extend = 4 + -1 = 3", "restartText": "restart = -1", "choiceText": "choice = 'extend'", "line": 9, "message": "It returns max(3, -1) = 3: the best sum of a run ending at index 4.", "status": "Running", "running": 1},
+          {"i": 5, "from": 3, "run": 3, "x": 2, "extend": 5, "restart": 2, "shown": 0, "pick": 0, "callText": "call 3 of 3: extend_or_restart(nums, 5, 3)", "runText": "run = 3", "xText": "x: —", "extendText": "extend: —", "restartText": "restart: —", "choiceText": "choice: —", "line": 1, "message": "A new call, not the next pass of a loop: a different moment, i = 5, where the run before it is worth 3. The indices between were skipped on purpose.", "status": "Running", "running": 1},
+          {"i": 5, "from": 3, "run": 3, "x": 2, "extend": 5, "restart": 2, "shown": 0, "pick": 0, "callText": "call 3 of 3: extend_or_restart(nums, 5, 3)", "runText": "run = 3", "xText": "x = nums[5] = 2", "extendText": "extend: —", "restartText": "restart: —", "choiceText": "choice: —", "line": 2, "message": "The best run ending just before index 5 is nums[3..4], worth run = 3. The next number is x = nums[5] = 2.", "status": "Running", "running": 1},
+          {"i": 5, "from": 3, "run": 3, "x": 2, "extend": 5, "restart": 2, "shown": 1, "pick": 0, "callText": "call 3 of 3: extend_or_restart(nums, 5, 3)", "runText": "run = 3", "xText": "x = nums[5] = 2", "extendText": "extend = 3 + 2 = 5", "restartText": "restart: —", "choiceText": "choice: —", "line": 3, "message": "Keep the run going through x: 3 + 2 = 5.", "status": "Running", "running": 1},
+          {"i": 5, "from": 3, "run": 3, "x": 2, "extend": 5, "restart": 2, "shown": 2, "pick": 0, "callText": "call 3 of 3: extend_or_restart(nums, 5, 3)", "runText": "run = 3", "xText": "x = nums[5] = 2", "extendText": "extend = 3 + 2 = 5", "restartText": "restart = 2", "choiceText": "choice: —", "line": 4, "message": "Or drop the run and start a new one at x alone: 2.", "status": "Running", "running": 1},
+          {"i": 5, "from": 3, "run": 3, "x": 2, "extend": 5, "restart": 2, "shown": 2, "pick": 0, "callText": "call 3 of 3: extend_or_restart(nums, 5, 3)", "runText": "run = 3", "xText": "x = nums[5] = 2", "extendText": "extend = 3 + 2 = 5", "restartText": "restart = 2", "choiceText": "choice: —", "line": 5, "message": "5 > 2 is True. The two differ by exactly run = 3: extending wins when run is positive.", "status": "Running", "running": 1},
+          {"i": 5, "from": 3, "run": 3, "x": 2, "extend": 5, "restart": 2, "shown": 2, "pick": 1, "callText": "call 3 of 3: extend_or_restart(nums, 5, 3)", "runText": "run = 3", "xText": "x = nums[5] = 2", "extendText": "extend = 3 + 2 = 5", "restartText": "restart = 2", "choiceText": "choice = 'extend'", "line": 6, "message": "Extend: the run so far is worth 3, so it adds to whatever comes next.", "status": "Running", "running": 1},
+          {"i": 5, "from": 3, "run": 3, "x": 2, "extend": 5, "restart": 2, "shown": 2, "pick": 1, "callText": "call 3 of 3: extend_or_restart(nums, 5, 3)", "runText": "run = 3", "xText": "x = nums[5] = 2", "extendText": "extend = 3 + 2 = 5", "restartText": "restart = 2", "choiceText": "choice = 'extend'", "line": 9, "message": "max(extend, restart) = 5. The rule: a run is worth keeping exactly when its sum so far is positive. The main code makes this decision at every index, as cur = max(nums[i], cur + nums[i]).", "status": "Done", "running": 0}
+        ],
+        "prep_best_from_zero": [
+          {
+            "nums": [-3, -1, -4, -2],
+            "i": -1,
+            "cur": 0,
+            "best": 0,
+            "truth": 0,
+            "bad": 0,
+            "curText": "cur = 0",
+            "bestText": "best = 0",
+            "truthText": "best real sum: —",
+            "verdict": "—",
+            "line": 2,
+            "message": "The code you just ran, starting from 0 instead of nums[0]. Every number here is negative: nums = [-3, -1, -4, -2].",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "nums": [-3, -1, -4, -2],
+            "i": 0,
+            "cur": 0,
+            "best": 0,
+            "truth": 0,
+            "bad": 0,
+            "curText": "cur = 0",
+            "bestText": "best = 0",
+            "truthText": "best real sum: —",
+            "verdict": "—",
+            "line": 3,
+            "message": "i = 0, nums[0] = -3.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "nums": [-3, -1, -4, -2],
+            "i": 0,
+            "cur": -3,
+            "best": 0,
+            "truth": 0,
+            "bad": 0,
+            "curText": "cur = max(-3, 0 + -3) = -3",
+            "bestText": "best = 0",
+            "truthText": "best real sum: —",
+            "verdict": "—",
+            "line": 4,
+            "message": "cur = max(-3, 0 + -3) = -3: the best sum of a run ending here.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "nums": [-3, -1, -4, -2],
+            "i": 0,
+            "cur": -3,
+            "best": 0,
+            "truth": -3,
+            "bad": 1,
+            "curText": "cur = max(-3, 0 + -3) = -3",
+            "bestText": "best = 0",
+            "truthText": "best real sum = -3",
+            "verdict": "best is not a sum of any subarray",
+            "line": 5,
+            "message": "best = max(0, -3) = 0. The starting 0 wins, though no subarray sums to 0: the best real sum so far is -3.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "nums": [-3, -1, -4, -2],
+            "i": 1,
+            "cur": -3,
+            "best": 0,
+            "truth": -3,
+            "bad": 1,
+            "curText": "cur = max(-3, 0 + -3) = -3",
+            "bestText": "best = 0",
+            "truthText": "best real sum = -3",
+            "verdict": "best is not a sum of any subarray",
+            "line": 3,
+            "message": "i = 1, nums[1] = -1.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "nums": [-3, -1, -4, -2],
+            "i": 1,
+            "cur": -1,
+            "best": 0,
+            "truth": -3,
+            "bad": 1,
+            "curText": "cur = max(-1, -3 + -1) = -1",
+            "bestText": "best = 0",
+            "truthText": "best real sum = -3",
+            "verdict": "best is not a sum of any subarray",
+            "line": 4,
+            "message": "cur = max(-1, -3 + -1) = -1: the best sum of a run ending here.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "nums": [-3, -1, -4, -2],
+            "i": 1,
+            "cur": -1,
+            "best": 0,
+            "truth": -1,
+            "bad": 1,
+            "curText": "cur = max(-1, -3 + -1) = -1",
+            "bestText": "best = 0",
+            "truthText": "best real sum = -1",
+            "verdict": "best is not a sum of any subarray",
+            "line": 5,
+            "message": "best = max(0, -1) = 0. The starting 0 wins, though no subarray sums to 0: the best real sum so far is -1.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "nums": [-3, -1, -4, -2],
+            "i": 2,
+            "cur": -1,
+            "best": 0,
+            "truth": -1,
+            "bad": 1,
+            "curText": "cur = max(-1, -3 + -1) = -1",
+            "bestText": "best = 0",
+            "truthText": "best real sum = -1",
+            "verdict": "best is not a sum of any subarray",
+            "line": 3,
+            "message": "i = 2, nums[2] = -4.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "nums": [-3, -1, -4, -2],
+            "i": 2,
+            "cur": -4,
+            "best": 0,
+            "truth": -1,
+            "bad": 1,
+            "curText": "cur = max(-4, -1 + -4) = -4",
+            "bestText": "best = 0",
+            "truthText": "best real sum = -1",
+            "verdict": "best is not a sum of any subarray",
+            "line": 4,
+            "message": "cur = max(-4, -1 + -4) = -4: the best sum of a run ending here.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "nums": [-3, -1, -4, -2],
+            "i": 2,
+            "cur": -4,
+            "best": 0,
+            "truth": -1,
+            "bad": 1,
+            "curText": "cur = max(-4, -1 + -4) = -4",
+            "bestText": "best = 0",
+            "truthText": "best real sum = -1",
+            "verdict": "best is not a sum of any subarray",
+            "line": 5,
+            "message": "best = max(0, -4) = 0. The starting 0 wins, though no subarray sums to 0: the best real sum so far is -1.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "nums": [-3, -1, -4, -2],
+            "i": 3,
+            "cur": -4,
+            "best": 0,
+            "truth": -1,
+            "bad": 1,
+            "curText": "cur = max(-4, -1 + -4) = -4",
+            "bestText": "best = 0",
+            "truthText": "best real sum = -1",
+            "verdict": "best is not a sum of any subarray",
+            "line": 3,
+            "message": "i = 3, nums[3] = -2.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "nums": [-3, -1, -4, -2],
+            "i": 3,
+            "cur": -2,
+            "best": 0,
+            "truth": -1,
+            "bad": 1,
+            "curText": "cur = max(-2, -4 + -2) = -2",
+            "bestText": "best = 0",
+            "truthText": "best real sum = -1",
+            "verdict": "best is not a sum of any subarray",
+            "line": 4,
+            "message": "cur = max(-2, -4 + -2) = -2: the best sum of a run ending here.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "nums": [-3, -1, -4, -2],
+            "i": 3,
+            "cur": -2,
+            "best": 0,
+            "truth": -1,
+            "bad": 1,
+            "curText": "cur = max(-2, -4 + -2) = -2",
+            "bestText": "best = 0",
+            "truthText": "best real sum = -1",
+            "verdict": "best is not a sum of any subarray",
+            "line": 5,
+            "message": "best = max(0, -2) = 0. The starting 0 wins, though no subarray sums to 0: the best real sum so far is -1.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "nums": [-3, -1, -4, -2],
+            "i": 3,
+            "cur": -2,
+            "best": 0,
+            "truth": -1,
+            "bad": 1,
+            "curText": "cur = max(-2, -4 + -2) = -2",
+            "bestText": "best = 0",
+            "truthText": "best real sum = -1",
+            "verdict": "best is not a sum of any subarray",
+            "line": 6,
+            "message": "It returns 0. The right answer is -1, the largest single number, because a subarray has to hold at least one. No error; it only shows when every number is negative. The main code starts cur and best at nums[0], a sum that really exists, and loops from index 1.",
+            "status": "Done",
+            "running": 0
+          }
         ]
       },
-      "markdown": "# Keep the best running sum (Kadane)\n\n**Problem:** Find the largest sum of any contiguous subarray (of any length) in an array of positive and negative numbers.\n\n**Example:** nums = [-2, 1, -3, 4, -1, 2, 1, -5, 4] → 6, from nums[3..6].\n\n**Signal:** the largest (or smallest) sum of a contiguous subarray, of any length; or the best profit from one buy and one sell.\n\nLet `cur` be the best sum of a subarray that *ends at* i. It either extends the best run ending at i − 1 or starts fresh at nums[i]:\n\n$$\\text{cur}_i = \\max(\\text{nums}[i],; \\text{cur}_{i-1} + \\text{nums}[i])$$\n\nStarting fresh wins exactly when the run so far is negative: it only drags the sum down. The answer is the largest `cur` seen. Each value needs only the one before it, so a single pass with two variables suffices: O(n) time, O(1) space, instead of O(n²) for every start and end.\n\nUnlike a sliding window, the length is free, so the window resets instead of sliding.\n\nUse the execution player to step through, or open **Code** to see the active Python line. The code is display-only; every view reads the same recorded execution snapshot.\n\n**Practice:** Maximum Subarray, Maximum Product Subarray, Best Time to Buy and Sell Stock, Maximum Sum Circular Subarray.",
-      "prompt": "Explain why a negative running sum should be dropped. Ask the learner to predict, at each index, whether the run extends or starts fresh, and whether best changes, before the player reveals it.",
+      "markdown": "# Keep the best running sum (Kadane)\n\n**Problem:** Find the largest sum of any contiguous subarray (of any length) in an array of positive and negative numbers.\n\n**Example:** nums = [-2, 1, -3, 4, -1, 2, 1, -5, 4] → 6, from nums[3..6].\n\n**Signal:** the largest (or smallest) sum of a contiguous subarray, of any length; or the best profit from one buy and one sell.\n\n**Prep (the first step): extend or start over.** Before the algorithm, a short run makes its one decision on three moments from this array: with the run so far worth `run`, carry it through the next number or start a new run there. Extending wins exactly when `run` is positive.\n\nLet `cur` be the best sum of a subarray that *ends at* i. It either extends the best run ending at i − 1 or starts fresh at nums[i]:\n\n$$\\text{cur}_i = \\max(\\text{nums}[i],; \\text{cur}_{i-1} + \\text{nums}[i])$$\n\nStarting fresh wins exactly when the run so far is negative: it only drags the sum down. The answer is the largest `cur` seen. Each value needs only the one before it, so a single pass with two variables suffices: O(n) time, O(1) space, instead of O(n²) for every start and end.\n\nUnlike a sliding window, the length is free, so the window resets instead of sliding.\n\n**Pitfall (the step after the algorithm): starting best at 0.** The same code with `cur = best = 0`, on numbers that are all negative: it returns 0, a sum no subarray has.\n\nUse the execution player to step through, or open **Code** to see the active Python line. The code is display-only; every view reads the same recorded execution snapshot.\n\n**Practice:** Maximum Subarray, Maximum Product Subarray, Best Time to Buy and Sell Stock, Maximum Sum Circular Subarray.",
+      "prompt": "Explain why a negative running sum should be dropped. Ask the learner to predict, at each index, whether the run extends or starts fresh, and whether best changes, before the player reveals it. On the prep step (the first, extend or start over): ask the learner to pick extend or restart before the code compares them, and to say what the choice depends on (the sign of the run so far, not of the next number). On the pitfall step (after the run, starting best at 0): ask what 0 would be the sum of, and what the answer should be when every number is negative.",
       "elements": [
         {
           "id": "grid",
@@ -7931,6 +8259,81 @@
       ],
       "steps": [
         {
+          "id": "prep-extend-or-restart",
+          "title": "Prep: extend or start over",
+          "description": "The one decision Kadane repeats, made in three separate calls: keep the run going through the next number, or drop it and start there.",
+          "descriptionExpr": "dataTable('prep_extend_or_restart', frame, 'message')",
+          "sliders": [
+            {"id": "frame", "label": "Execution state", "min": 0, "max": 20, "step": 1, "default": 0}
+          ],
+          "codeRef": {"file": "kadane-prep-extend-or-restart", "lineExpr": "dataTable('prep_extend_or_restart', frame, 'line')"},
+          "add": [
+            {
+              "id": "nums",
+              "type": "array",
+              "itemType": "number",
+              "origin": [-5.5, 1.8, 0],
+              "cellSize": 1.35,
+              "fontSize": 16,
+              "indexFontSize": 10,
+              "label": "nums",
+              "labelSide": "left",
+              "axisLabels": "plane",
+              "lengthExpr": "arrayCount(dataTable('input', 0, 'nums'))",
+              "valueExpr": "arrayAt(dataTable('input', 0, 'nums'), idx)",
+              "highlightExpr": "idx == dataTable('prep_extend_or_restart', frame, 'i')",
+              "colorExpr": "idx >= dataTable('prep_extend_or_restart', frame, 'from') and idx < dataTable('prep_extend_or_restart', frame, 'i') ? '#f1c65b' : ''",
+              "markers": [
+                {"type": "step_marker", "indexName": "i", "indexExpr": "dataTable('prep_extend_or_restart', frame, 'i')", "visibleExpr": "dataTable('prep_extend_or_restart', frame, 'i') >= 0", "color": "#e67db0"}
+              ]
+            },
+            {
+              "id": "call",
+              "type": "expression_label",
+              "position": [-4, -3.6, 0],
+              "textExpr": "dataTable('prep_extend_or_restart', frame, 'callText')"
+            },
+            {
+              "id": "run",
+              "type": "expression_label",
+              "position": [-4, -3.6, 0],
+              "textExpr": "dataTable('prep_extend_or_restart', frame, 'runText')"
+            },
+            {
+              "id": "x",
+              "type": "expression_label",
+              "position": [-4, -3.6, 0],
+              "textExpr": "dataTable('prep_extend_or_restart', frame, 'xText')",
+              "connectTo": {"object": "nums", "indexExpr": "dataTable('prep_extend_or_restart', frame, 'i')"}
+            },
+            {
+              "id": "extend",
+              "type": "expression_label",
+              "position": [3.2, -3.6, 0],
+              "textExpr": "dataTable('prep_extend_or_restart', frame, 'extendText')",
+              "highlightExpr": "dataTable('prep_extend_or_restart', frame, 'pick') == 1"
+            },
+            {
+              "id": "restart",
+              "type": "expression_label",
+              "position": [3.2, -3.6, 0],
+              "textExpr": "dataTable('prep_extend_or_restart', frame, 'restartText')",
+              "highlightExpr": "dataTable('prep_extend_or_restart', frame, 'pick') == 2"
+            },
+            {
+              "id": "choice",
+              "type": "expression_label",
+              "position": [3.2, -3.6, 0],
+              "textExpr": "dataTable('prep_extend_or_restart', frame, 'choiceText')"
+            }
+          ]
+        },
+        {
+          "remove": [
+            {"id": "*"},
+            {"type": "slider"}
+          ],
+          "codeRef": {"file": "kadane", "lineExpr": "dataTable('trace', frame, 'line')"},
           "id": "run",
           "title": "Run the algorithm",
           "description": "Follow the highlighted code line with the execution player.",
@@ -7994,10 +8397,70 @@
               "codeRef": {"file": "kadane", "line": 4}
             }
           ]
+        },
+        {
+          "id": "pitfall-best-from-zero",
+          "title": "Pitfall: starting best at 0",
+          "description": "The same code starting cur and best at 0: on only negative numbers it returns 0, a sum no subarray has.",
+          "descriptionExpr": "dataTable('prep_best_from_zero', frame, 'message')",
+          "sliders": [
+            {"id": "frame", "label": "Execution state", "min": 0, "max": 13, "step": 1, "default": 0}
+          ],
+          "codeRef": {"file": "kadane-pitfall-best-from-zero", "lineExpr": "dataTable('prep_best_from_zero', frame, 'line')"},
+          "add": [
+            {
+              "id": "nums",
+              "type": "array",
+              "itemType": "number",
+              "origin": [-3.5, 1.8, 0],
+              "cellSize": 1.35,
+              "fontSize": 16,
+              "indexFontSize": 10,
+              "label": "nums",
+              "labelSide": "left",
+              "axisLabels": "plane",
+              "lengthExpr": "arrayCount(dataTable('prep_best_from_zero', frame, 'nums'))",
+              "valueExpr": "arrayAt(dataTable('prep_best_from_zero', frame, 'nums'), idx)",
+              "highlightExpr": "idx == dataTable('prep_best_from_zero', frame, 'i')",
+              "markers": [
+                {"type": "step_marker", "indexName": "i", "indexExpr": "dataTable('prep_best_from_zero', frame, 'i')", "visibleExpr": "dataTable('prep_best_from_zero', frame, 'i') >= 0", "color": "#f1c65b"}
+              ]
+            },
+            {
+              "id": "cur",
+              "type": "expression_label",
+              "position": [-4, -3.6, 0],
+              "textExpr": "dataTable('prep_best_from_zero', frame, 'curText')"
+            },
+            {
+              "id": "best",
+              "type": "expression_label",
+              "position": [-4, -3.6, 0],
+              "textExpr": "dataTable('prep_best_from_zero', frame, 'bestText')",
+              "highlightExpr": "dataTable('prep_best_from_zero', frame, 'bad') == 1"
+            },
+            {
+              "id": "truth",
+              "type": "expression_label",
+              "position": [3.2, -3.6, 0],
+              "textExpr": "dataTable('prep_best_from_zero', frame, 'truthText')"
+            },
+            {
+              "id": "verdict",
+              "type": "expression_label",
+              "position": [3.2, -3.6, 0],
+              "textExpr": "dataTable('prep_best_from_zero', frame, 'verdict')",
+              "highlightExpr": "dataTable('prep_best_from_zero', frame, 'bad') == 1"
+            }
+          ],
+          "remove": [
+            {"id": "*"},
+            {"type": "slider"}
+          ]
         }
       ],
       "stepPlayback": {"slider": "frame", "intervalMs": 1200},
-      "codeRef": {"file": "kadane", "lineExpr": "dataTable('trace', frame, 'line')"}
+      "codeRef": {"file": "kadane-prep-extend-or-restart", "lineExpr": "dataTable('prep_extend_or_restart', frame, 'line')"}
     },
     {
       "id": "rotated-search",

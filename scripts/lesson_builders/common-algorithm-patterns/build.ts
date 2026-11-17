@@ -14,7 +14,8 @@ import { PREP_WINDOW_SOURCE, prepWindowTrace, PREP_OFF_BY_ONE_SOURCE, prepOffByO
     PREP_SEARCH_SOURCE, prepSearchTrace, PREP_SEARCH_OFF_SOURCE, prepSearchOffTrace,
     PREP_DP_SOURCE, prepDpTrace, PREP_DP_OFF_SOURCE, prepDpOffTrace,
     PREP_TABLE_SOURCE, prepTableTrace, PREP_TABLE_OFF_SOURCE, prepTableOffTrace,
-    PREP_DICT_SOURCE, prepDictTrace, PITFALL_TWO_SUM_SOURCE, pitfallTwoSumTrace, PREP_TWO_ENDS_SOURCE, prepTwoEndsTrace, PREP_WHICH_SIDE_SOURCE, prepWhichSideTrace } from './prep.js';
+    PREP_DICT_SOURCE, prepDictTrace, PITFALL_TWO_SUM_SOURCE, pitfallTwoSumTrace, PREP_TWO_ENDS_SOURCE, prepTwoEndsTrace, PREP_WHICH_SIDE_SOURCE, prepWhichSideTrace,
+    PREP_EXTEND_SOURCE, prepExtendTrace, PITFALL_KADANE_SOURCE, pitfallKadaneTrace } from './prep.js';
 import { PATTERN_INPUTS as IN } from './inputs.js';
 
 type Json = Record<string, unknown>;
@@ -1274,7 +1275,70 @@ ${MD_TAIL}
 
 
 // ── Kadane ──
+// Kadane: before the run, its one decision (extend the run or start over); after it, the pitfall of starting from 0.
+const KADANE_STEPS = (() => {
+    const { nums } = IN.kadane, negatives = [-3, -1, -4, -2];
+    const decide = (() => {
+        const S = PREP_EXTEND_SOURCE, pr = prepColumn('extend-or-restart'), text = prepText(pr);
+        return prepStep('kadane', {
+            id: 'extend-or-restart', title: 'extend or start over', description: 'The one decision Kadane repeats, made in three separate calls: keep the run going through the next number, or drop it and start there.',
+            file: 'extend_or_restart.py', source: S, trace: prepExtendTrace(nums, [1, 4, 5]),
+            sections: [
+                section(S, 'pk-two', 'The two options', 'def extend_or_restart(', 'restart = x', { hint: 'The next number, then the sum if the run goes on through it, and the sum if it starts over there.' }),
+                section(S, 'pk-pick', 'Take the larger', 'if extend > restart', 'return max(extend, restart)', { hint: 'Compare the two, name the choice, and return the larger.' }),
+            ],
+            annotations: [
+                doc('extend_or_restart', '`extend_or_restart(nums, i, run)` makes ONE decision: with `run` the best sum of a run ending just before `i`, is it better to carry it through `nums[i]` or to start a new run there. The main code makes this decision at every index.'),
+                doc('nums', 'The input numbers.'), doc('i', 'The index of the next number.'),
+                doc('run', 'The best sum of a run that ends just before index `i`.'),
+                doc('x', 'The next number, `nums[i]`.'),
+                doc('extend', 'The sum if the run goes on through `x`.'),
+                doc('restart', 'The sum if the run is dropped and a new one starts at `x`.'),
+                doc('choice', 'Which of the two is larger.'),
+                docExpr(S, 'if extend > restart', 'extend > restart', '`run + x > x` is the same as `run > 0`: the choice depends only on the sign of the run so far, never on `x`.'),
+                docExpr(S, 'return max(extend, restart)', 'max(extend, restart)', 'The best sum of a run ending at `i`. In the main code this is `max(nums[i], cur + nums[i])`.'),
+            ],
+            elements: [
+                // Gold: the run that ends just before i. The next number is under the marker.
+                array('nums', 'nums', [-5.5, 1.8, 0], { from: inp('nums'), highlightExpr: `idx == ${pr('i')}`,
+                    colorExpr: `idx >= ${pr('from')} and idx < ${pr('i')} ? '${GOLD}' : ''`, markers: [marker('i', pr('i'), PINK, `${pr('i')} >= 0`)] }),
+                text('call', [-4, -3.6, 0]),
+                text('run', [-4, -3.6, 0]),
+                { ...text('x', [-4, -3.6, 0]), connectTo: { object: 'nums', indexExpr: pr('i') } },
+                text('extend', [3.2, -3.6, 0], `${pr('pick')} == 1`),
+                text('restart', [3.2, -3.6, 0], `${pr('pick')} == 2`),
+                text('choice', [3.2, -3.6, 0]),
+            ],
+        });
+    })();
+    const zero = (() => {
+        const S = PITFALL_KADANE_SOURCE, pr = prepColumn('best-from-zero'), text = prepText(pr);
+        return prepStep('kadane', {
+            kind: 'pitfall', id: 'best-from-zero', title: 'starting best at 0', description: 'The same code starting cur and best at 0: on only negative numbers it returns 0, a sum no subarray has.',
+            file: 'best_from_zero.py', source: S, trace: pitfallKadaneTrace(negatives),
+            sections: [
+                section(S, 'pz-all', 'Kadane, started from 0', 'def max_subarray_from_zero(', 'return best', { hint: 'cur and best start at 0, then every index: the better of starting over or extending, and the best seen.' }),
+            ],
+            annotations: [
+                doc('max_subarray_from_zero', 'The main code with one change: `cur` and `best` start at 0 and the loop starts at index 0. Wrong when every number is negative.'),
+                doc('nums', 'Numbers that are all negative.'),
+                doc('cur', 'The best sum of a run ending at the current index.'),
+                doc('best', 'The largest value seen. Here it never drops below its starting 0.'),
+                docExpr(S, 'cur = best = 0', '0', 'The mistake: 0 is the sum of an EMPTY subarray, which the problem does not allow. `nums[0]` is a sum that really exists.'),
+            ],
+            elements: [
+                array('nums', 'nums', [-3.5, 1.8, 0], { from: pr('nums'), highlightExpr: `idx == ${pr('i')}`, markers: [marker('i', pr('i'), GOLD, `${pr('i')} >= 0`)] }),
+                text('cur', [-4, -3.6, 0]),
+                text('best', [-4, -3.6, 0], `${pr('bad')} == 1`),
+                text('truth', [3.2, -3.6, 0]),
+                label('verdict', pr('verdict'), [3.2, -3.6, 0], undefined, `${pr('bad')} == 1`),
+            ],
+        });
+    })();
+    return { before: [decide], after: [zero] };
+})();
 pattern({
+    prep: KADANE_STEPS.before, after: KADANE_STEPS.after,
     id: 'kadane', title: 'Keep the best running sum (Kadane)', file: 'kadane.py', source: KADANE_SOURCE,
     input: { nums: IN.kadane.nums }, trace: kadaneTrace(IN.kadane.nums),
     sections: [
@@ -1299,6 +1363,8 @@ pattern({
 
 **Signal:** the largest (or smallest) sum of a contiguous subarray, of any length; or the best profit from one buy and one sell.
 
+**Prep (the first step): extend or start over.** Before the algorithm, a short run makes its one decision on three moments from this array: with the run so far worth \`run\`, carry it through the next number or start a new run there. Extending wins exactly when \`run\` is positive.
+
 Let \`cur\` be the best sum of a subarray that *ends at* i. It either extends the best run ending at i − 1 or starts fresh at nums[i]:
 
 $$\\text{cur}_i = \\max(\\text{nums}[i],\; \\text{cur}_{i-1} + \\text{nums}[i])$$
@@ -1307,10 +1373,12 @@ Starting fresh wins exactly when the run so far is negative: it only drags the s
 
 Unlike a sliding window, the length is free, so the window resets instead of sliding.
 
+**Pitfall (the step after the algorithm): starting best at 0.** The same code with \`cur = best = 0\`, on numbers that are all negative: it returns 0, a sum no subarray has.
+
 ${MD_TAIL}
 
 **Practice:** Maximum Subarray, Maximum Product Subarray, Best Time to Buy and Sell Stock, Maximum Sum Circular Subarray.`,
-    prompt: 'Explain why a negative running sum should be dropped. Ask the learner to predict, at each index, whether the run extends or starts fresh, and whether best changes, before the player reveals it.',
+    prompt: 'Explain why a negative running sum should be dropped. Ask the learner to predict, at each index, whether the run extends or starts fresh, and whether best changes, before the player reveals it. On the prep step (the first, extend or start over): ask the learner to pick extend or restart before the code compares them, and to say what the choice depends on (the sign of the run so far, not of the next number). On the pitfall step (after the run, starting best at 0): ask what 0 would be the sum of, and what the answer should be when every number is negative.',
     elements: [
         // Gold: the run cur covers (start..i). Teal: the best run found so far.
         array('nums', 'nums', [-5.5, 1.8, 0], {
@@ -3280,7 +3348,7 @@ const CONCEPTS: Json[] = [
     concept('dsa.hash-map-lookup', 'Remember What You Have Seen', 'technique', { definition: 'Store each item (or running value) in a hash map as you go, so "have I seen its partner?" is one lookup instead of a scan.', refs: [at(2, 1, 'Find the partner'), at(2, 3, 'Count by prefix'), at(2, 0, 'Prep: what a dict remembers'), at(2, 2, 'Pitfall: recording before the lookup')] }),
     concept('dsa.two-pointers', 'Two Pointers', 'technique', { glossary: 'two pointers', refs: [at(3, 2, 'Squeeze from both ends'), at(3, 0, 'Prep: two indices closing in'), at(3, 1, 'Prep: which index to move')] }),
     concept('dsa.sliding-window', 'Sliding Window', 'technique', { glossary: 'sliding window', refs: [at(4, 2, 'Slide a window'), at(4, 0, 'Prep: the edges of a window'), at(4, 1, 'Prep: one index off, then fixed')] }),
-    concept('dsa.kadane', "Kadane's Algorithm", 'technique', { glossary: "Kadane's algorithm", refs: [at(5, 0, 'Best running sum')] }),
+    concept('dsa.kadane', "Kadane's Algorithm", 'technique', { glossary: "Kadane's algorithm", refs: [at(5, 1, 'Best running sum'), at(5, 0, 'Prep: extend or start over'), at(5, 2, 'Pitfall: starting best at 0')] }),
     concept('dsa.binary-search', 'Binary Search', 'technique', { glossary: 'binary search', refs: [at(6, 2, 'Halve the search'), at(6, 0, 'Prep: lo, mid and hi'), at(6, 1, 'Prep: one comparison off, then fixed')] }),
     concept('dsa.interval-merging', 'Merging Intervals', 'technique', { definition: 'Sort intervals by start, then sweep once: an interval that starts before the current one ends extends it, otherwise it starts a new one.', refs: [at(7, 0, 'Merge overlapping ranges')] }),
     concept('dsa.greedy', 'Greedy', 'technique', { glossary: 'greedy', refs: [at(8, 0, 'Take the best step now')] }),

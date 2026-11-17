@@ -669,3 +669,86 @@ export function prepWhichSideTrace(nums: number[], goals: number[]) {
     });
     return trace;
 }
+
+// ── Keep the best running sum (Kadane) ──
+
+export const PREP_EXTEND_SOURCE = `def extend_or_restart(nums, i, run):
+    x = nums[i]
+    extend = run + x  # keep the run going through x
+    restart = x  # drop the run: x on its own
+    if extend > restart:
+        choice = 'extend'  # the run so far helps
+    else:
+        choice = 'restart'  # the run so far only drags x down
+    return max(extend, restart)`;
+
+export const PITFALL_KADANE_SOURCE = `def max_subarray_from_zero(nums):
+    cur = best = 0  # wrong: 0 is not the sum of any subarray
+    for i in range(len(nums)):
+        cur = max(nums[i], cur + nums[i])
+        best = max(best, cur)
+    return best`;
+
+/**
+ * Kadane's one decision, on moments taken from the scene's own array: with `run` the best sum of a run ending just
+ * before i, extend it through nums[i] or start over at nums[i]. One call per moment. Per frame: i, from (where the
+ * run before i starts), run, x, extend, restart (shown: 0 not worked out yet), pick (0 none, 1 extend, 2 restart),
+ * and label texts.
+ */
+export function prepExtendTrace(nums: number[], moments: number[]) {
+    const L = lineIn(PREP_EXTEND_SOURCE);
+    // The best run ending at each index, and where it starts: what `run` is at each moment.
+    const cur: number[] = [nums[0]!], start: number[] = [0];
+    for (let k = 1; k < nums.length; k++) { const keep = cur[k - 1]! > 0; cur.push(keep ? cur[k - 1]! + nums[k]! : nums[k]!); start.push(keep ? start[k - 1]! : k); }
+    const v = { i: -1, from: -1, run: 0, x: 0, extend: 0, restart: 0, shown: 0, pick: 0,
+        callText: 'call: —', runText: 'run: —', xText: 'x: —', extendText: 'extend: —', restartText: 'restart: —', choiceText: 'choice: —' };
+    const { trace, emit } = recorder(v);
+    moments.forEach((i, m) => {
+        const run = cur[i - 1]!, x = nums[i]!, extend = run + x;
+        Object.assign(v, { i, from: start[i - 1]!, run, x, extend, restart: x, shown: 0, pick: 0,
+            runText: `run = ${run}`, xText: `x = nums[${i}] = ${x}`, extendText: 'extend: —', restartText: 'restart: —', choiceText: 'choice: —' });
+        // Each moment is its own call: the function is entered afresh, so i is not a loop counter.
+        v.callText = `call ${m + 1} of ${moments.length}: extend_or_restart(nums, ${i}, ${run})`; v.xText = 'x: —';
+        emit(L('def extend_or_restart('), m === 0 ? `There is no loop here: the function makes ONE decision, and it is called ${moments.length} times, on ${moments.length} separate moments picked from the array. First call: i = ${i}, with the run before it worth ${run}.`
+            : `A new call, not the next pass of a loop: a different moment, i = ${i}, where the run before it is worth ${run}. The indices between were skipped on purpose.`);
+        v.xText = `x = nums[${i}] = ${x}`;
+        emit(L('x = nums[i]'), `The best run ending just before index ${i} is nums[${start[i - 1]}..${i - 1}], worth run = ${run}. The next number is x = nums[${i}] = ${x}.`);
+        v.shown = 1; v.extendText = `extend = ${run} + ${x} = ${extend}`;
+        emit(L('extend = run + x'), `Keep the run going through x: ${run} + ${x} = ${extend}.`);
+        v.shown = 2; v.restartText = `restart = ${x}`;
+        emit(L('restart = x'), `Or drop the run and start a new one at x alone: ${x}.`);
+        emit(L('if extend > restart'), `${extend} > ${x} is ${extend > x ? 'True' : 'False'}. The two differ by exactly run = ${run}: extending wins when run is positive.`);
+        const last = m === moments.length - 1;
+        if (extend > x) { v.pick = 1; v.choiceText = "choice = 'extend'";
+            emit(L("choice = 'extend'"), x < 0 ? `Extend, even though x = ${x} is negative and the sum drops: ${extend} is still better than ${x} alone. What decides is the sign of run, not of x.`
+                : `Extend: the run so far is worth ${run}, so it adds to whatever comes next.`); }
+        else { v.pick = 2; v.choiceText = "choice = 'restart'";
+            emit(L("choice = 'restart'"), `Start over: the run so far is worth ${run}, which only drags x down. Dropping it loses nothing.`); }
+        emit(L('return max(extend, restart)'), last ? `max(extend, restart) = ${Math.max(extend, x)}. The rule: a run is worth keeping exactly when its sum so far is positive. The main code makes this decision at every index, as cur = max(nums[i], cur + nums[i]).`
+            : `It returns max(${extend}, ${x}) = ${Math.max(extend, x)}: the best sum of a run ending at index ${i}.`, last ? 'Done' : 'Running');
+    });
+    return trace;
+}
+
+/**
+ * Kadane started from 0 on an array of only negative numbers. Per frame: nums, i, cur, best, truth (the best real
+ * subarray sum so far), bad (1 while best is not a sum any subarray has), and label texts.
+ */
+export function pitfallKadaneTrace(nums: number[]) {
+    const L = lineIn(PITFALL_KADANE_SOURCE);
+    const v = { nums, i: -1, cur: 0, best: 0, truth: 0, bad: 0, curText: 'cur = 0', bestText: 'best = 0', truthText: 'best real sum: —', verdict: '—' };
+    const { trace, emit } = recorder(v);
+    emit(L('cur = best = 0'), `The code you just ran, starting from 0 instead of nums[0]. Every number here is negative: nums = [${nums.join(', ')}].`);
+    let truth = -Infinity, real = -Infinity;
+    nums.forEach((x, i) => {
+        v.i = i;
+        emit(L('for i in range(len(nums))'), `i = ${i}, nums[${i}] = ${x}.`);
+        const before = v.cur; v.cur = Math.max(x, v.cur + x); v.curText = `cur = max(${x}, ${before} + ${x}) = ${v.cur}`;
+        real = Math.max(x, real === -Infinity ? x : real + x); truth = Math.max(truth, real);
+        emit(L('cur = max(nums[i], cur + nums[i])'), `cur = max(${x}, ${before} + ${x}) = ${v.cur}: the best sum of a run ending here.`);
+        v.truth = truth; v.truthText = `best real sum = ${truth}`; v.bad = 1; v.verdict = 'best is not a sum of any subarray';
+        emit(L('best = max(best, cur)'), `best = max(0, ${v.cur}) = 0. The starting 0 wins, though no subarray sums to 0: the best real sum so far is ${truth}.`);
+    });
+    emit(L('return best'), `It returns 0. The right answer is ${truth}, the largest single number, because a subarray has to hold at least one. No error; it only shows when every number is negative. The main code starts cur and best at nums[0], a sum that really exists, and loops from index 1.`, 'Done');
+    return trace;
+}

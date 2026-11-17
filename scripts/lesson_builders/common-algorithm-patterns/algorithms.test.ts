@@ -685,3 +685,25 @@ test('two-pointers prep step: two indices close in, one cell dropped a pass, unt
  const end=trace.at(-1)!;
  assert.equal(end.left,end.right);assert.equal(end.moves,nums.length-1);
 });
+
+test('kadane: a prep step for its one decision and a pitfall step for starting at 0',async()=>{
+ const P=await import('./prep.js');
+ const lesson=JSON.parse(readFileSync(new URL('../../../scenes/draft/common-algorithm-patterns.json',import.meta.url),'utf8'));
+ const scene=lesson.scenes.find((s:{id:string})=>s.id==='kadane'),{nums}=IN.kadane;
+ assert.deepEqual(scene.steps.map((s:{id:string})=>s.id),['prep-extend-or-restart','run','pitfall-best-from-zero']);
+ const decide=P.prepExtendTrace(nums,[1,4,5]),zero=P.pitfallKadaneTrace([-3,-1,-4,-2]);
+ assert.deepEqual(scene.data.prep_extend_or_restart,decide);assert.deepEqual(scene.data.prep_best_from_zero,zero);
+ for(const [source,trace] of [[P.PREP_EXTEND_SOURCE,decide],[P.PITFALL_KADANE_SOURCE,zero]] as const){
+  const lines=source.split('\n');
+  for(const f of trace)assert.ok(f.line>=1&&f.line<=lines.length&&lines[f.line-1]!.trim());
+  assert.equal(trace.filter(f=>f.status==='Done').length,1);assert.equal(trace.at(-1)!.status,'Done');
+ }
+ // Each moment's run is what the real algorithm holds just before that index, and the choice goes by its sign.
+ const real=kadaneTrace(nums),curBefore=(i:number)=>real.filter(f=>(f.i as number)===i-1).at(-1)!.cur as number;
+ const picks=decide.filter(f=>f.pick!==0);
+ assert.ok(picks.some(f=>f.pick===1)&&picks.some(f=>f.pick===2),'both choices are shown');
+ for(const f of picks){assert.equal(f.run,curBefore(f.i as number));assert.equal(f.pick,(f.run as number)>0?1:2);assert.equal(f.extend,(f.run as number)+nums[f.i as number]!);}
+ assert.ok(picks.some(f=>f.pick===1&&(f.x as number)<0),'extending through a negative number is shown');
+ // From 0, an all-negative array gives 0; the real answer is its largest number.
+ assert.equal(zero.at(-1)!.best,0);assert.equal(zero.at(-1)!.truth,-1);
+});
