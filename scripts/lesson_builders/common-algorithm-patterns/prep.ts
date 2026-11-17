@@ -487,3 +487,97 @@ export function prepTableOffTrace(a: string, b: string) {
     }
     return trace;
 }
+
+// ── Remember what you've seen (hash map) ──
+
+export const PREP_DICT_SOURCE = `def dict_lookup(nums):
+    seen = {}
+    for i, num in enumerate(nums):
+        seen[num] = i  # key: the number; value: its index
+    num = nums[1]
+    stored = num in seen  # "in" asks about keys: was this number stored?
+    index = seen[num]  # the value under that key: where the number sits
+    wrong_way = index in seen  # an index is not a key: False here
+    return index`;
+
+export const PITFALL_TWO_SUM_SOURCE = `def two_sum_too_early(nums, target):
+    seen = {}
+    for i, num in enumerate(nums):
+        seen[num] = i  # wrong: recorded before the lookup
+        other = target - num
+        if other in seen:
+            return [seen[other], i]
+    return []`;
+
+/**
+ * What a dict remembers: number → index, asked by key. Per frame: i (the cell of nums in hand; −1 none), keys, vals
+ * (the dict), look (the entry read or written; −1), miss (1 while a lookup finds nothing), and label texts.
+ */
+export function prepDictTrace(nums: number[]) {
+    const L = lineIn(PREP_DICT_SOURCE);
+    const v = { i: -1, keys: [] as number[], vals: [] as number[], look: -1, miss: 0,
+        numText: 'num: —', storedText: 'stored: —', indexText: 'index: —', wrongText: 'wrong_way: —' };
+    const { trace, emit } = recorder(v);
+    emit(L('seen = {}'), 'seen starts empty. A dict stores pairs: a KEY you look things up by, and the VALUE kept under it.');
+    nums.forEach((num, i) => {
+        v.i = i; v.look = -1; v.numText = `num = ${num}`;
+        emit(L('for i, num in enumerate(nums)'), `enumerate gives the index and the number together: i = ${i}, num = ${num}.`);
+        v.keys = [...v.keys, num]; v.vals = [...v.vals, i]; v.look = i;
+        emit(L('seen[num] = i'), i === 0 ? `seen[${num}] = ${i}: the NUMBER ${num} is the key and its INDEX ${i} is the value. The dict answers "where did I see ${num}?", so the number has to be the key.`
+            : `seen[${num}] = ${i}: key ${num}, value ${i}.`);
+    });
+    const num = nums[1]!;
+    v.i = 1; v.look = -1; v.numText = `num = nums[1] = ${num}`;
+    emit(L('num = nums[1]'), `Take one number back out: nums[1] = ${num}.`);
+    v.look = 1; v.storedText = `stored = ${num} in seen = True`;
+    emit(L('stored = num in seen'), `"${num} in seen" asks whether ${num} is a KEY. It is: True. "in" never looks at the values.`);
+    v.indexText = `index = seen[${num}] = 1`;
+    emit(L('index = seen[num]'), `seen[${num}] gives the value under that key: 1, an INDEX. Reading the dict gives back where the number is, not the number.`);
+    const hit = nums.indexOf(1);
+    v.look = hit; v.miss = hit < 0 ? 1 : 0; v.wrongText = `wrong_way = 1 in seen = ${hit < 0 ? 'False' : 'True'}`;
+    emit(L('wrong_way = index in seen'), hit < 0 ? `"1 in seen" asks whether the number 1 was stored. 1 is where ${num} sits, but no number 1 is in nums: False. Looking an index up as if it were a number finds nothing, with no error.`
+        : '"1 in seen" asks whether the number 1 was stored. It happens to be one of the numbers here, so this is True for the wrong reason.');
+    v.look = 1; v.miss = 0;
+    emit(L('return index'), 'A dict works one way round: here number → index. Ask it with a number ("is this number stored?", "where is it?"), never with an index. The main code keeps exactly this dict.', 'Done');
+    return trace;
+}
+
+/**
+ * Two Sum recording a number before it looks up its partner, on a target that is twice a number. Per frame: i, num,
+ * other, hasOther, keys, vals, seen, look, cond (−1 not asked, 0 no, 1 yes), target, bad (1 when it returns one
+ * index twice), and label texts.
+ */
+export function pitfallTwoSumTrace(nums: number[], target: number) {
+    const L = lineIn(PITFALL_TWO_SUM_SOURCE);
+    const v = { i: -1, num: 0, other: 0, hasOther: 0, keys: [] as number[], vals: [] as number[], seen: [] as number[], look: -1, cond: -1, target, bad: 0,
+        numText: 'num: —', otherText: 'other: —', condText: 'other in seen: —', resultText: 'return: —', verdict: '—' };
+    const { trace, emit } = recorder(v);
+    emit(L('seen = {}'), `The code you just ran, with one line moved: the number is recorded BEFORE its partner is looked up. target = ${target}.`);
+    for (let i = 0; i < nums.length; i++) {
+        const num = nums[i]!;
+        Object.assign(v, { i, num, look: -1, cond: -1, hasOther: 0, numText: `num = ${num}`, otherText: 'other: —', condText: 'other in seen: —' });
+        emit(L('for i, num in enumerate(nums)'), `i = ${i}, num = ${num}.`);
+        const had = v.keys.indexOf(num);
+        if (had >= 0) { v.vals = v.vals.slice(); v.vals[had] = i; v.look = had; } else { v.keys = [...v.keys, num]; v.vals = [...v.vals, i]; v.look = v.keys.length - 1; }
+        v.seen = v.keys;   // the dict's keys, so the Code panel can test `other in seen`
+        emit(L('seen[num] = i'), `seen[${num}] = ${i} is recorded first: ${num} is in seen before its own partner has been looked up.`);
+        v.other = target - num; v.hasOther = 1; v.otherText = `other = ${target} - ${num} = ${v.other}`; v.look = -1;
+        emit(L('other = target - num'), `The partner ${num} needs is ${target} − ${num} = ${v.other}.`);
+        const hit = v.keys.indexOf(v.other);
+        v.cond = hit >= 0 ? 1 : 0; v.look = hit; v.condText = `other in seen → ${hit >= 0 ? 'True' : 'False'}`;
+        emit(L('if other in seen'), hit < 0 ? `${v.other} is not in seen.`
+            : v.vals[hit] === i ? `${v.other} is in seen, but only because this very number was just put there: ${num} has found ITSELF.`
+            : `${v.other} is in seen, recorded at index ${v.vals[hit]}: an earlier number.`);
+        if (hit >= 0) {
+            const first = v.vals[hit]!;
+            v.bad = first === i ? 1 : 0; v.resultText = `return [${first}, ${i}]`; v.verdict = v.bad ? 'the same index twice' : `nums[${first}] + nums[${i}] = ${target}`;
+            emit(L('return [seen[other], i]'), v.bad
+                ? `It returns [${first}, ${i}]: index ${i} twice, as if one cell could be both numbers of the pair. There is only one ${num} in nums. No error, and it only shows when the target is twice a number. The main code looks up first, so at the lookup seen holds only EARLIER numbers and a number can never find itself.`
+                : `It returns [${first}, ${i}].`, 'Done');
+            return trace;
+        }
+    }
+    v.resultText = 'return []'; v.verdict = 'no pair';
+    emit(L('return []'), 'No two numbers add up to the target.', 'Done');
+    return trace;
+}

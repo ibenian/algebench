@@ -638,3 +638,27 @@ test('first-batch prep steps: indices, then the off-by-one and its fix, in four 
  assert.notEqual((table.filter(f=>f.fixed===0).at(-1)![lastRow] as number[]).at(-1),(table.at(-1)![lastRow] as number[]).at(-1));
  assert.deepEqual(table.at(-1)![lastRow],last(lcsTrace(IN.lcs.a,IN.lcs.b))[lastRow]);
 });
+
+test('hash-map: a prep step before the run (what the dict remembers) and a pitfall step after it',async()=>{
+ const P=await import('./prep.js');
+ const lesson=JSON.parse(readFileSync(new URL('../../../scenes/draft/common-algorithm-patterns.json',import.meta.url),'utf8'));
+ const scene=lesson.scenes.find((s:{id:string})=>s.id==='hash-map'),{nums}=IN.hashMap;
+ assert.deepEqual(scene.steps.map((s:{id:string})=>s.id),['prep-dict-lookup','run','pitfall-two-sum-too-early','subarray-sum']);
+ assert.equal(scene.steps[1].title,'Find the partner (Two Sum)');assert.ok(scene.steps[2].title.startsWith('Pitfall: '));
+ const dict=P.prepDictTrace(nums),early=P.pitfallTwoSumTrace(nums,nums[1]!*2);
+ assert.deepEqual(scene.data.prep_dict_lookup,dict);assert.deepEqual(scene.data.prep_two_sum_too_early,early);
+ const files=[scene.steps[0],scene.steps[2]].map((step:{codeRef:{file:string}})=>lesson.codeFiles.find((f:{id:string})=>f.id===step.codeRef.file));
+ assert.deepEqual(files.map((f:{path:string})=>f.path),['prep/dict_lookup.py','pitfalls/two_sum_too_early.py']);
+ for(const [source,trace] of [[P.PREP_DICT_SOURCE,dict],[P.PITFALL_TWO_SUM_SOURCE,early]] as const){
+  const lines=source.split('\n');
+  for(const f of trace)assert.ok(f.line>=1&&f.line<=lines.length&&lines[f.line-1]!.trim());
+  assert.equal(trace.filter(f=>f.status==='Done').length,1);assert.equal(trace.at(-1)!.status,'Done');
+ }
+ // The dict ends as number → index, and an index asked as a key misses.
+ assert.deepEqual(dict.at(-1)!.keys,nums);assert.deepEqual(dict.at(-1)!.vals,nums.map((_,i)=>i));
+ assert.ok(dict.some(f=>f.miss===1));
+ // Recording first, the number finds itself: one index twice. The main code, on the same target, finds two cells.
+ assert.equal(early.at(-1)!.bad,1);assert.equal(early.at(-1)!.resultText,'return [1, 1]');
+ const right=twoSumTrace(nums,nums[1]!*2).at(-1)!.result as string,[a,b]=right.match(/\d+/g)!.map(Number);
+ assert.ok(a !== b && (nums[a!] as number) + (nums[b!] as number) === (nums[1] as number) * 2);
+});

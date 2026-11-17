@@ -13,7 +13,8 @@ import { PREP_WINDOW_SOURCE, prepWindowTrace, PREP_OFF_BY_ONE_SOURCE, prepOffByO
     PREP_PREFIX_SOURCE, prepPrefixTrace, PREP_RANGE_SUM_SOURCE, prepRangeSumTrace,
     PREP_SEARCH_SOURCE, prepSearchTrace, PREP_SEARCH_OFF_SOURCE, prepSearchOffTrace,
     PREP_DP_SOURCE, prepDpTrace, PREP_DP_OFF_SOURCE, prepDpOffTrace,
-    PREP_TABLE_SOURCE, prepTableTrace, PREP_TABLE_OFF_SOURCE, prepTableOffTrace } from './prep.js';
+    PREP_TABLE_SOURCE, prepTableTrace, PREP_TABLE_OFF_SOURCE, prepTableOffTrace,
+    PREP_DICT_SOURCE, prepDictTrace, PITFALL_TWO_SUM_SOURCE, pitfallTwoSumTrace } from './prep.js';
 import { PATTERN_INPUTS as IN } from './inputs.js';
 
 type Json = Record<string, unknown>;
@@ -161,6 +162,8 @@ interface PatternScene {
     sections?: Json[]; annotations?: Json[];
     /** The prep steps that open the scene, before the run (see prepStep()). */
     prep?: Prep[];
+    /** Pitfall steps right after the run (prepStep() with kind 'pitfall'): the code just seen, with its usual mistake. */
+    after?: Prep[];
 }
 /** A prep step: its step (id `prep-…`, title `Prep: …`), the table it plays, and its own code file under prep/. */
 interface Prep { step: Json; data: Record<string, unknown[]>; file: Json }
@@ -169,15 +172,17 @@ interface Prep { step: Json; data: Record<string, unknown[]>; file: Json }
  * main code depends on; another runs the usual off-by-one. `id` is the step's id without its `prep-` prefix; the
  * trace plays from the step's own table (prepColumn(id) reads it).
  */
-function prepStep(scene: string, o: { id: string; title: string; description: string; file: string; source: string; trace: Frame[]; elements: Json[]; sections: Json[]; annotations: Json[] }): Prep {
-    const id = `prep-${o.id}`, fileId = `${scene}-${id}`, pr = prepColumn(o.id);
+function prepStep(scene: string, o: { id: string; title: string; description: string; file: string; source: string; trace: Frame[]; elements: Json[]; sections: Json[]; annotations: Json[]; kind?: 'prep' | 'pitfall' }): Prep {
+    // A pitfall is the same kind of step placed AFTER the run: the code just seen, with its usual mistake.
+    const kind = o.kind ?? 'prep', word = kind === 'prep' ? 'Prep' : 'Pitfall';
+    const id = `${kind}-${o.id}`, fileId = `${scene}-${id}`, pr = prepColumn(o.id);
     return {
-        step: { id, title: `Prep: ${o.title}`, description: o.description, descriptionExpr: pr('message'),
+        step: { id, title: `${word}: ${o.title}`, description: o.description, descriptionExpr: pr('message'),
             sliders: [{ id: 'frame', label: 'Execution state', min: 0, max: o.trace.length - 1, step: 1, default: 0 }],
             codeRef: { file: fileId, lineExpr: pr('line') }, add: o.elements },
         data: { [prepTable(o.id)]: o.trace },
-        file: { id: fileId, path: `prep/${o.file}`, language: 'python', source: o.source, sections: coverLines(o.source, o.sections), annotations: o.annotations,
-            locations: o.trace.map((f, snapshot) => ({ line: f.line, scene, step: id, snapshot, label: `Prep: ${o.title} · ${f.message}` })) },
+        file: { id: fileId, path: `${kind === 'prep' ? 'prep' : 'pitfalls'}/${o.file}`, language: 'python', source: o.source, sections: coverLines(o.source, o.sections), annotations: o.annotations,
+            locations: o.trace.map((f, snapshot) => ({ line: f.line, scene, step: id, snapshot, label: `${word}: ${o.title} · ${f.message}` })) },
     };
 }
 /** The 1-based line of source holding text, searched from the line holding after when given. */
@@ -240,12 +245,12 @@ function returnsRef(trace: Frame[], table = 'trace'): Json {
 }
 function pattern(p: PatternScene) {
     const x = p.cameraX ?? 0;
-    const prep = p.prep ?? [], CLEAR = [{ id: '*' }, { type: 'slider' }];
+    const prep = p.prep ?? [], after = p.after ?? [], CLEAR = [{ id: '*' }, { type: 'slider' }];
     const runRef = { file: p.id, lineExpr: tr('line'), ...(p.callEntryLine ? { callsExpr: tr('calls'), callEntryLine: p.callEntryLine } : {}), ...returnsRef(p.trace) };
     scenes.push({
         id: p.id, title: p.title, description: PROBLEMS[p.id]!.problem, range: RANGE,
         camera: { position: [x, 0, 16], target: [x, 0, 0] },
-        data: { input: [p.input], trace: p.trace, ...p.more?.data, ...Object.assign({}, ...prep.map(x => x.data)) }, markdown: withProblem(p.id, p.markdown), prompt: p.prompt, elements: [grid],
+        data: { input: [p.input], trace: p.trace, ...p.more?.data, ...Object.assign({}, ...[...prep, ...after].map(x => x.data)) }, markdown: withProblem(p.id, p.markdown), prompt: p.prompt, elements: [grid],
         // Prep steps come first, each clearing the one before; the run then clears them and names the scene's own code file.
         steps: [...prep.map((x, i) => (i ? { ...x.step, remove: CLEAR } : x.step)), {
             ...(prep.length ? { remove: CLEAR, codeRef: runRef } : {}),
@@ -253,11 +258,11 @@ function pattern(p: PatternScene) {
             id: 'run', title: 'Run the algorithm', description: 'Follow the highlighted code line with the execution player.', descriptionExpr: tr('message'),
             sliders: [{ id: 'frame', label: 'Execution state', min: 0, max: p.trace.length - 1, step: 1, default: 0 }],
             add: p.elements.map(withTip(p.id)),
-        }, ...(p.more?.steps ?? [])],
+        }, ...after.map(x => ({ ...x.step, remove: CLEAR })), ...(p.more?.steps ?? [])],
         stepPlayback: { slider: 'frame', intervalMs: 1200 },
         codeRef: prep.length ? prep[0]!.step.codeRef : runRef,
     });
-    codeFiles.push(...prep.map(x => x.file));
+    codeFiles.push(...[...prep, ...after].map(x => x.file));
     codeFiles.push({
         id: p.id, path: `patterns/${p.file}`, language: 'python', source: p.source,
         ...(p.sections?.length ? { sections: coverLines(p.source, p.sections) } : {}), ...(p.annotations?.length ? { annotations: p.annotations } : {}),
@@ -816,7 +821,75 @@ ${MD_TAIL}
             ['count', `${sb('line')} == ${L2('subarray_count += count.get')} ? ${sb('look')} : -1`], `${sb('line')} == ${L2('subarray_count += count.get')}`), codeRef: ref(L2('subarray_count += count.get')) },
         { ...label('subarray_count', `concat('subarray_count = ', ${sb('subarrayCount')})`, [4.6, -3.6, 0]), codeRef: ref(L2('return subarray_count')) },
     ];
+    // Before the run, a prep step: what the dict remembers (number → index, asked by key). After it, a pitfall step:
+    // the same code recording a number before looking up its partner.
+    const prep = (() => {
+        const RED = '#e06c75', twice = nums[1]! * 2;   // a target that is twice one number: it finds itself
+        const lookup = (() => {
+            const P = PREP_DICT_SOURCE, pr = prepColumn('dict-lookup'), text = (id: string, at: number[], hl?: string) => label(id, pr(`${id}Text`), at, undefined, hl);
+            return prepStep('hash-map', {
+                id: 'dict-lookup', title: 'what a dict remembers', description: 'seen maps each number to its index: the number is the key, and "in" asks about keys.',
+                file: 'dict_lookup.py', source: P, trace: prepDictTrace(nums),
+                sections: [
+                    section(P, 'pd-fill', 'Store each number with its index', 'def dict_lookup(', 'seen[num] = i', { hint: 'An empty dict, then for each index and number: the number is the key, the index the value.' }),
+                    section(P, 'pd-ask', 'Ask it by number', 'num = nums[1]', 'return index', { hint: 'Take a number, ask whether it is stored, read where; then ask with an index instead, to see it miss.' }),
+                ],
+                annotations: [
+                    doc('dict_lookup', '`dict_lookup(nums)` solves nothing: it fills the dict the main code uses and reads it back, so `other in seen` and `seen[other]` are familiar.'),
+                    doc('nums', 'The input numbers.'),
+                    doc('seen', 'A dict from each number to its index: `seen[number] = index`.'),
+                    doc('i', 'The index of the current number.'),
+                    doc('num', 'A number of `nums`: the KEY it is stored under.'),
+                    doc('stored', 'Whether `num` is a key of `seen`.'),
+                    doc('index', 'The value stored under `num`: where it sits in `nums`.'),
+                    doc('wrong_way', 'The same question asked with an index instead of a number.'),
+                    docExpr(P, 'for i, num in enumerate(nums)', 'enumerate(nums)', 'Each index together with its number: `(0, nums[0])`, `(1, nums[1])`, …'),
+                    docExpr(P, 'seen[num] = i', 'seen[num] = i', 'Key `num`, value `i`. Written the other way round (`seen[i] = num`) the dict could not answer "is this number here?".'),
+                    docExpr(P, 'stored = num in seen', 'num in seen', '`in` on a dict tests its KEYS, in O(1) on average. It never looks at the values.'),
+                    docExpr(P, 'index = seen[num]', 'seen[num]', 'The value under the key: an index. A key that is not there raises `KeyError`, which is why the main code asks `in` first.'),
+                ],
+                elements: [
+                    array('nums', 'nums', [-4.4, 2.4, 0], { from: inp('nums'), highlightExpr: `idx == ${pr('i')}`, markers: [marker('i', pr('i'), PINK, `${pr('i')} >= 0`)] }),
+                    dict('seen', pr, [-4.4, -0.8, 0], { connectTo: { object: 'nums', indexExpr: 'value', arrow: true, pinned: true, color: '#7f93aa', highlightExpr: `idx == ${pr('look')}` } }),
+                    text('num', [4.6, -3.6, 0]), text('stored', [4.6, -3.6, 0]), text('index', [4.6, -3.6, 0]), text('wrong', [4.6, -3.6, 0], `${pr('miss')} == 1`),
+                ],
+            });
+        })();
+        const early = (() => {
+            const P = PITFALL_TWO_SUM_SOURCE, pr = prepColumn('two-sum-too-early'), text = (id: string, at: number[], hl?: string) => label(id, pr(`${id}Text`), at, undefined, hl);
+            const hit = `${pr('cond')} == 1`;
+            return prepStep('hash-map', {
+                kind: 'pitfall', id: 'two-sum-too-early', title: 'recording before the lookup', description: 'Two Sum with the number recorded before its partner is looked up: it can find itself.',
+                file: 'two_sum_too_early.py', source: P, trace: pitfallTwoSumTrace(nums, twice),
+                sections: [
+                    section(P, 'pe-wrong', 'Record first, then look up', 'def two_sum_too_early(', 'return []', { hint: 'For each number: store it, work out its partner, then look the partner up.' }),
+                ],
+                annotations: [
+                    doc('two_sum_too_early', 'The main code with one line moved up: the number is in `seen` before its partner is looked up, so it can pair with itself.'),
+                    doc('nums', 'The input numbers.'), doc('target', 'The sum the pair must have. Here it is twice one of the numbers.'),
+                    doc('seen', 'A dict from each number already recorded to its index.'),
+                    doc('i', 'The index of the current number.'), doc('num', 'The current number.'), doc('other', 'The partner `num` needs: `target - num`.'),
+                    docBlock(P, 'seen[num] = i  # wrong', 'if other in seen', 'The mistake: `num` is recorded, then looked for. When `other == num`, the lookup finds the number just stored.'),
+                ],
+                elements: [
+                    // On a hit the current cell points at the entry it found; a number that found itself is red.
+                    array('nums', 'nums', [-4.4, 2.4, 0], { from: inp('nums'), highlightExpr: `idx == ${pr('i')}`, colorExpr: `${pr('bad')} == 1 and idx == ${pr('i')} ? '${RED}' : ''`,
+                        markers: [marker('i', pr('i'), PINK, `${pr('i')} >= 0`)],
+                        connectTo: { object: 'seen', indexExpr: `idx == ${pr('i')} and ${hit} ? ${pr('look')} : -1`, arrow: true, pinned: true, color: GOLD } }),
+                    dict('seen', pr, [-4.4, -0.8, 0], { markers: [marker('other', pr('look'), GOLD, hit)],
+                        connectTo: { object: 'nums', indexExpr: 'value', arrow: true, pinned: true, color: '#7f93aa', highlightExpr: `idx == ${pr('look')} and ${hit}` } }),
+                    text('num', [4.6, -3.6, 0]),
+                    label('target', `concat('target = ', ${pr('target')})`, [4.6, -3.6, 0]),
+                    text('other', [4.6, -3.6, 0]), text('cond', [4.6, -3.6, 0]),
+                    text('result', [4.6, -3.6, 0], `${pr('bad')} == 1`),
+                    label('verdict', pr('verdict'), [4.6, -3.6, 0], undefined, `${pr('bad')} == 1`),
+                ],
+            });
+        })();
+        return { before: [lookup], after: [early] };
+    })();
     pattern({
+        prep: prep.before, after: prep.after,
         id: 'hash-map', title: "Remember what you've seen (hash map)", file: 'hash_map.py', source: HASH_MAP_SOURCE,
         input: { nums, target, sums, sumTarget }, trace: twoSum,
         sections: [
@@ -881,23 +954,27 @@ ${MD_TAIL}
 
 **Signal:** unsorted data and a question about pairs or earlier values: "two numbers that sum to…", "have I seen this before?", "how many times…", "first repeat".
 
+**Prep (the first step): what a dict remembers.** Before the algorithm, a short run with nothing to solve fills \`seen\` and reads it back: the number is the key and its index the value, \`in\` asks about keys, and \`seen[num]\` gives back an index.
+
 A **dict** (hash map) answers "have I seen this?" in O(1) on average, so one pass can do what nested loops do in O(n²). Walk the input once; at each element, **look up** what you need from the past, then **record** the current element for the elements still to come.
 
 ## 1. Two Sum (this step)
 
 For each \`num\`, its partner is \`other = target − num\`. If \`other\` is already a key in \`seen\`, the answer is \`[seen[other], i]\`; otherwise remember \`seen[num] = i\`. Each entry in \`seen\` points back at the cell of \`nums\` it indexes; on a hit, \`nums[i]\` points at its partner's entry. O(n) time and O(n) space, against O(n²) for checking every pair. The sorted version needs no dict: see the two-pointers scene.
 
-## 2. Count by prefix (next step)
+**Pitfall (the step after this one): recording before the lookup.** The same code with \`seen[num] = i\` moved above the lookup, on a target that is twice one number: it returns the same index twice, with no error.
+
+## 2. Count by prefix (the last step)
 
 Subarrays summing to \`k\`: a subarray ending here sums to \`k\` exactly when an earlier **prefix sum** equals \`prefix − k\`. So keep \`count\`, how often each prefix sum has appeared, starting with \`{0: 1}\` for the empty prefix, and add \`count.get(prefix − k, 0)\` at each step. This works with negative numbers, where a sliding window cannot.
 
 ${MD_TAIL}
 
 **Practice:** Two Sum, Contains Duplicate, Subarray Sum Equals K, Longest Consecutive Sequence, Group Anagrams.`,
-        prompt: 'Explain why a dict turns the pair search into one pass: look up first, then record. Ask the learner to predict, before each lookup, whether other is already in seen, and for subarray sums, how many subarrays end at the current index.',
+        prompt: 'Explain why a dict turns the pair search into one pass: look up first, then record. Ask the learner to predict, before each lookup, whether other is already in seen, and for subarray sums, how many subarrays end at the current index. On the prep step (the first), stay on how the dict is used: which is the key and which the value, what `in` tests, what seen[num] gives back; ask what an index looked up as a key finds. On the pitfall step (after the run): ask what is in seen at the moment of the lookup, and why a number can find itself when it is recorded first.',
         elements: twoSumElements,
     });
-    const scene = scenes.at(-1)!, first = (scene.steps as Json[])[0]!;
+    const scene = scenes.at(-1)!, first = (scene.steps as Json[]).find(step => step.id === 'run')!;
     Object.assign(first, { title: 'Find the partner (Two Sum)', description: 'Two Sum: look up target − num among the numbers seen so far, then remember num.' });
 })();
 // ── Two pointers ──
@@ -3123,7 +3200,7 @@ const CONCEPTS: Json[] = [
     concept('dsa.pattern-selection', 'Choosing a Pattern', 'technique', { definition: 'Reading the input and the question (sorted? ranges? order? choices?) to pick the pattern that fits before writing any code.', refs: [at(0, 0, 'What are you given?')] }),
     // Patterns
     concept('dsa.prefix-sum', 'Prefix Sum', 'technique', { glossary: 'prefix sum', refs: [at(1, 2, 'Running totals'), at(1, 0, 'Prep: what prefix[m] covers'), at(1, 1, 'Prep: one index off, then fixed')] }),
-    concept('dsa.hash-map-lookup', 'Remember What You Have Seen', 'technique', { definition: 'Store each item (or running value) in a hash map as you go, so "have I seen its partner?" is one lookup instead of a scan.', refs: [at(2, 0, 'Find the partner'), at(2, 1, 'Count by prefix')] }),
+    concept('dsa.hash-map-lookup', 'Remember What You Have Seen', 'technique', { definition: 'Store each item (or running value) in a hash map as you go, so "have I seen its partner?" is one lookup instead of a scan.', refs: [at(2, 1, 'Find the partner'), at(2, 3, 'Count by prefix'), at(2, 0, 'Prep: what a dict remembers'), at(2, 2, 'Pitfall: recording before the lookup')] }),
     concept('dsa.two-pointers', 'Two Pointers', 'technique', { glossary: 'two pointers', refs: [at(3, 0, 'Squeeze from both ends')] }),
     concept('dsa.sliding-window', 'Sliding Window', 'technique', { glossary: 'sliding window', refs: [at(4, 2, 'Slide a window'), at(4, 0, 'Prep: the edges of a window'), at(4, 1, 'Prep: one index off, then fixed')] }),
     concept('dsa.kadane', "Kadane's Algorithm", 'technique', { glossary: "Kadane's algorithm", refs: [at(5, 0, 'Best running sum')] }),

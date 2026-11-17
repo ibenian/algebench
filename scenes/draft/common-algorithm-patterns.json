@@ -184,8 +184,10 @@
         "category": "technique",
         "definition": "Store each item (or running value) in a hash map as you go, so \"have I seen its partner?\" is one lookup instead of a scan.",
         "refs": [
-          {"scene": 2, "label": "Find the partner"},
-          {"scene": 2, "step": 1, "label": "Count by prefix"}
+          {"scene": 2, "step": 1, "label": "Find the partner"},
+          {"scene": 2, "step": 3, "label": "Count by prefix"},
+          {"scene": 2, "label": "Prep: what a dict remembers"},
+          {"scene": 2, "step": 2, "label": "Pitfall: recording before the lookup"}
         ]
       },
       {
@@ -867,6 +869,81 @@
         {"line": 6, "scene": "prefix-sum", "step": "prep-range-off-by-one", "snapshot": 5, "label": "Prep: one index off, then fixed · prefix[j + 1] = prefix[6] is the sum through index 5; prefix[2] is the sum before index 2. Their difference is 19: exactly nums[2..5]."},
         {"line": 5, "scene": "prefix-sum", "step": "prep-range-off-by-one", "snapshot": 6, "label": "Prep: one index off, then fixed · Next query: nums[0..3] adds up to 9."},
         {"line": 6, "scene": "prefix-sum", "step": "prep-range-off-by-one", "snapshot": 7, "label": "Prep: one index off, then fixed · prefix[j + 1] = prefix[4] is the sum through index 3; prefix[0] is the sum before index 0. Their difference is 9: exactly nums[0..3]. The only change is j + 1 for j. This subtraction is the main code's range_sum."}
+      ]
+    },
+    {
+      "id": "hash-map-prep-dict-lookup",
+      "path": "prep/dict_lookup.py",
+      "language": "python",
+      "source": "def dict_lookup(nums):\n    seen = {}\n    for i, num in enumerate(nums):\n        seen[num] = i  # key: the number; value: its index\n    num = nums[1]\n    stored = num in seen  # \"in\" asks about keys: was this number stored?\n    index = seen[num]  # the value under that key: where the number sits\n    wrong_way = index in seen  # an index is not a key: False here\n    return index",
+      "sections": [
+        {"id": "pd-fill", "title": "Store each number with its index", "from": 1, "to": 4, "hint": "An empty dict, then for each index and number: the number is the key, the index the value."},
+        {"id": "pd-ask", "title": "Ask it by number", "from": 5, "to": 9, "hint": "Take a number, ask whether it is stored, read where; then ask with an index instead, to see it miss."}
+      ],
+      "annotations": [
+        {"name": "dict_lookup", "text": "`dict_lookup(nums)` solves nothing: it fills the dict the main code uses and reads it back, so `other in seen` and `seen[other]` are familiar."},
+        {"name": "nums", "text": "The input numbers."},
+        {"name": "seen", "text": "A dict from each number to its index: `seen[number] = index`."},
+        {"name": "i", "text": "The index of the current number."},
+        {"name": "num", "text": "A number of `nums`: the KEY it is stored under."},
+        {"name": "stored", "text": "Whether `num` is a key of `seen`."},
+        {"name": "index", "text": "The value stored under `num`: where it sits in `nums`."},
+        {"name": "wrong_way", "text": "The same question asked with an index instead of a number."},
+        {"line": 3, "col": 18, "endCol": 33, "text": "Each index together with its number: `(0, nums[0])`, `(1, nums[1])`, …"},
+        {"line": 4, "col": 8, "endCol": 21, "text": "Key `num`, value `i`. Written the other way round (`seen[i] = num`) the dict could not answer \"is this number here?\"."},
+        {"line": 6, "col": 13, "endCol": 24, "text": "`in` on a dict tests its KEYS, in O(1) on average. It never looks at the values."},
+        {"line": 7, "col": 12, "endCol": 21, "text": "The value under the key: an index. A key that is not there raises `KeyError`, which is why the main code asks `in` first."}
+      ],
+      "locations": [
+        {"line": 2, "scene": "hash-map", "step": "prep-dict-lookup", "snapshot": 0, "label": "Prep: what a dict remembers · seen starts empty. A dict stores pairs: a KEY you look things up by, and the VALUE kept under it."},
+        {"line": 3, "scene": "hash-map", "step": "prep-dict-lookup", "snapshot": 1, "label": "Prep: what a dict remembers · enumerate gives the index and the number together: i = 0, num = 4."},
+        {"line": 4, "scene": "hash-map", "step": "prep-dict-lookup", "snapshot": 2, "label": "Prep: what a dict remembers · seen[4] = 0: the NUMBER 4 is the key and its INDEX 0 is the value. The dict answers \"where did I see 4?\", so the number has to be the key."},
+        {"line": 3, "scene": "hash-map", "step": "prep-dict-lookup", "snapshot": 3, "label": "Prep: what a dict remembers · enumerate gives the index and the number together: i = 1, num = 11."},
+        {"line": 4, "scene": "hash-map", "step": "prep-dict-lookup", "snapshot": 4, "label": "Prep: what a dict remembers · seen[11] = 1: key 11, value 1."},
+        {"line": 3, "scene": "hash-map", "step": "prep-dict-lookup", "snapshot": 5, "label": "Prep: what a dict remembers · enumerate gives the index and the number together: i = 2, num = 7."},
+        {"line": 4, "scene": "hash-map", "step": "prep-dict-lookup", "snapshot": 6, "label": "Prep: what a dict remembers · seen[7] = 2: key 7, value 2."},
+        {"line": 3, "scene": "hash-map", "step": "prep-dict-lookup", "snapshot": 7, "label": "Prep: what a dict remembers · enumerate gives the index and the number together: i = 3, num = 2."},
+        {"line": 4, "scene": "hash-map", "step": "prep-dict-lookup", "snapshot": 8, "label": "Prep: what a dict remembers · seen[2] = 3: key 2, value 3."},
+        {"line": 3, "scene": "hash-map", "step": "prep-dict-lookup", "snapshot": 9, "label": "Prep: what a dict remembers · enumerate gives the index and the number together: i = 4, num = 15."},
+        {"line": 4, "scene": "hash-map", "step": "prep-dict-lookup", "snapshot": 10, "label": "Prep: what a dict remembers · seen[15] = 4: key 15, value 4."},
+        {"line": 3, "scene": "hash-map", "step": "prep-dict-lookup", "snapshot": 11, "label": "Prep: what a dict remembers · enumerate gives the index and the number together: i = 5, num = 5."},
+        {"line": 4, "scene": "hash-map", "step": "prep-dict-lookup", "snapshot": 12, "label": "Prep: what a dict remembers · seen[5] = 5: key 5, value 5."},
+        {"line": 5, "scene": "hash-map", "step": "prep-dict-lookup", "snapshot": 13, "label": "Prep: what a dict remembers · Take one number back out: nums[1] = 11."},
+        {"line": 6, "scene": "hash-map", "step": "prep-dict-lookup", "snapshot": 14, "label": "Prep: what a dict remembers · \"11 in seen\" asks whether 11 is a KEY. It is: True. \"in\" never looks at the values."},
+        {"line": 7, "scene": "hash-map", "step": "prep-dict-lookup", "snapshot": 15, "label": "Prep: what a dict remembers · seen[11] gives the value under that key: 1, an INDEX. Reading the dict gives back where the number is, not the number."},
+        {"line": 8, "scene": "hash-map", "step": "prep-dict-lookup", "snapshot": 16, "label": "Prep: what a dict remembers · \"1 in seen\" asks whether the number 1 was stored. 1 is where 11 sits, but no number 1 is in nums: False. Looking an index up as if it were a number finds nothing, with no error."},
+        {"line": 9, "scene": "hash-map", "step": "prep-dict-lookup", "snapshot": 17, "label": "Prep: what a dict remembers · A dict works one way round: here number → index. Ask it with a number (\"is this number stored?\", \"where is it?\"), never with an index. The main code keeps exactly this dict."}
+      ]
+    },
+    {
+      "id": "hash-map-pitfall-two-sum-too-early",
+      "path": "pitfalls/two_sum_too_early.py",
+      "language": "python",
+      "source": "def two_sum_too_early(nums, target):\n    seen = {}\n    for i, num in enumerate(nums):\n        seen[num] = i  # wrong: recorded before the lookup\n        other = target - num\n        if other in seen:\n            return [seen[other], i]\n    return []",
+      "sections": [
+        {"id": "pe-wrong", "title": "Record first, then look up", "from": 1, "to": 8, "hint": "For each number: store it, work out its partner, then look the partner up."}
+      ],
+      "annotations": [
+        {"name": "two_sum_too_early", "text": "The main code with one line moved up: the number is in `seen` before its partner is looked up, so it can pair with itself."},
+        {"name": "nums", "text": "The input numbers."},
+        {"name": "target", "text": "The sum the pair must have. Here it is twice one of the numbers."},
+        {"name": "seen", "text": "A dict from each number already recorded to its index."},
+        {"name": "i", "text": "The index of the current number."},
+        {"name": "num", "text": "The current number."},
+        {"name": "other", "text": "The partner `num` needs: `target - num`."},
+        {"line": 4, "endLine": 6, "text": "The mistake: `num` is recorded, then looked for. When `other == num`, the lookup finds the number just stored."}
+      ],
+      "locations": [
+        {"line": 2, "scene": "hash-map", "step": "pitfall-two-sum-too-early", "snapshot": 0, "label": "Pitfall: recording before the lookup · The code you just ran, with one line moved: the number is recorded BEFORE its partner is looked up. target = 22."},
+        {"line": 3, "scene": "hash-map", "step": "pitfall-two-sum-too-early", "snapshot": 1, "label": "Pitfall: recording before the lookup · i = 0, num = 4."},
+        {"line": 4, "scene": "hash-map", "step": "pitfall-two-sum-too-early", "snapshot": 2, "label": "Pitfall: recording before the lookup · seen[4] = 0 is recorded first: 4 is in seen before its own partner has been looked up."},
+        {"line": 5, "scene": "hash-map", "step": "pitfall-two-sum-too-early", "snapshot": 3, "label": "Pitfall: recording before the lookup · The partner 4 needs is 22 − 4 = 18."},
+        {"line": 6, "scene": "hash-map", "step": "pitfall-two-sum-too-early", "snapshot": 4, "label": "Pitfall: recording before the lookup · 18 is not in seen."},
+        {"line": 3, "scene": "hash-map", "step": "pitfall-two-sum-too-early", "snapshot": 5, "label": "Pitfall: recording before the lookup · i = 1, num = 11."},
+        {"line": 4, "scene": "hash-map", "step": "pitfall-two-sum-too-early", "snapshot": 6, "label": "Pitfall: recording before the lookup · seen[11] = 1 is recorded first: 11 is in seen before its own partner has been looked up."},
+        {"line": 5, "scene": "hash-map", "step": "pitfall-two-sum-too-early", "snapshot": 7, "label": "Pitfall: recording before the lookup · The partner 11 needs is 22 − 11 = 11."},
+        {"line": 6, "scene": "hash-map", "step": "pitfall-two-sum-too-early", "snapshot": 8, "label": "Pitfall: recording before the lookup · 11 is in seen, but only because this very number was just put there: 11 has found ITSELF."},
+        {"line": 7, "scene": "hash-map", "step": "pitfall-two-sum-too-early", "snapshot": 9, "label": "Pitfall: recording before the lookup · It returns [1, 1]: index 1 twice, as if one cell could be both numbers of the pair. There is only one 11 in nums. No error, and it only shows when the target is twice a number. The main code looks up first, so at the lookup seen holds only EARLIER numbers and a number can never find itself."}
       ]
     },
     {
@@ -6203,10 +6280,434 @@
             "status": "Done",
             "running": 0
           }
+        ],
+        "prep_dict_lookup": [
+          {"i": -1, "keys": [], "vals": [], "look": -1, "miss": 0, "numText": "num: —", "storedText": "stored: —", "indexText": "index: —", "wrongText": "wrong_way: —", "line": 2, "message": "seen starts empty. A dict stores pairs: a KEY you look things up by, and the VALUE kept under it.", "status": "Running", "running": 1},
+          {"i": 0, "keys": [], "vals": [], "look": -1, "miss": 0, "numText": "num = 4", "storedText": "stored: —", "indexText": "index: —", "wrongText": "wrong_way: —", "line": 3, "message": "enumerate gives the index and the number together: i = 0, num = 4.", "status": "Running", "running": 1},
+          {
+            "i": 0,
+            "keys": [4],
+            "vals": [0],
+            "look": 0,
+            "miss": 0,
+            "numText": "num = 4",
+            "storedText": "stored: —",
+            "indexText": "index: —",
+            "wrongText": "wrong_way: —",
+            "line": 4,
+            "message": "seen[4] = 0: the NUMBER 4 is the key and its INDEX 0 is the value. The dict answers \"where did I see 4?\", so the number has to be the key.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "i": 1,
+            "keys": [4],
+            "vals": [0],
+            "look": -1,
+            "miss": 0,
+            "numText": "num = 11",
+            "storedText": "stored: —",
+            "indexText": "index: —",
+            "wrongText": "wrong_way: —",
+            "line": 3,
+            "message": "enumerate gives the index and the number together: i = 1, num = 11.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "i": 1,
+            "keys": [4, 11],
+            "vals": [0, 1],
+            "look": 1,
+            "miss": 0,
+            "numText": "num = 11",
+            "storedText": "stored: —",
+            "indexText": "index: —",
+            "wrongText": "wrong_way: —",
+            "line": 4,
+            "message": "seen[11] = 1: key 11, value 1.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "i": 2,
+            "keys": [4, 11],
+            "vals": [0, 1],
+            "look": -1,
+            "miss": 0,
+            "numText": "num = 7",
+            "storedText": "stored: —",
+            "indexText": "index: —",
+            "wrongText": "wrong_way: —",
+            "line": 3,
+            "message": "enumerate gives the index and the number together: i = 2, num = 7.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "i": 2,
+            "keys": [4, 11, 7],
+            "vals": [0, 1, 2],
+            "look": 2,
+            "miss": 0,
+            "numText": "num = 7",
+            "storedText": "stored: —",
+            "indexText": "index: —",
+            "wrongText": "wrong_way: —",
+            "line": 4,
+            "message": "seen[7] = 2: key 7, value 2.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "i": 3,
+            "keys": [4, 11, 7],
+            "vals": [0, 1, 2],
+            "look": -1,
+            "miss": 0,
+            "numText": "num = 2",
+            "storedText": "stored: —",
+            "indexText": "index: —",
+            "wrongText": "wrong_way: —",
+            "line": 3,
+            "message": "enumerate gives the index and the number together: i = 3, num = 2.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "i": 3,
+            "keys": [4, 11, 7, 2],
+            "vals": [0, 1, 2, 3],
+            "look": 3,
+            "miss": 0,
+            "numText": "num = 2",
+            "storedText": "stored: —",
+            "indexText": "index: —",
+            "wrongText": "wrong_way: —",
+            "line": 4,
+            "message": "seen[2] = 3: key 2, value 3.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "i": 4,
+            "keys": [4, 11, 7, 2],
+            "vals": [0, 1, 2, 3],
+            "look": -1,
+            "miss": 0,
+            "numText": "num = 15",
+            "storedText": "stored: —",
+            "indexText": "index: —",
+            "wrongText": "wrong_way: —",
+            "line": 3,
+            "message": "enumerate gives the index and the number together: i = 4, num = 15.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "i": 4,
+            "keys": [4, 11, 7, 2, 15],
+            "vals": [0, 1, 2, 3, 4],
+            "look": 4,
+            "miss": 0,
+            "numText": "num = 15",
+            "storedText": "stored: —",
+            "indexText": "index: —",
+            "wrongText": "wrong_way: —",
+            "line": 4,
+            "message": "seen[15] = 4: key 15, value 4.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "i": 5,
+            "keys": [4, 11, 7, 2, 15],
+            "vals": [0, 1, 2, 3, 4],
+            "look": -1,
+            "miss": 0,
+            "numText": "num = 5",
+            "storedText": "stored: —",
+            "indexText": "index: —",
+            "wrongText": "wrong_way: —",
+            "line": 3,
+            "message": "enumerate gives the index and the number together: i = 5, num = 5.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "i": 5,
+            "keys": [4, 11, 7, 2, 15, 5],
+            "vals": [0, 1, 2, 3, 4, 5],
+            "look": 5,
+            "miss": 0,
+            "numText": "num = 5",
+            "storedText": "stored: —",
+            "indexText": "index: —",
+            "wrongText": "wrong_way: —",
+            "line": 4,
+            "message": "seen[5] = 5: key 5, value 5.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "i": 1,
+            "keys": [4, 11, 7, 2, 15, 5],
+            "vals": [0, 1, 2, 3, 4, 5],
+            "look": -1,
+            "miss": 0,
+            "numText": "num = nums[1] = 11",
+            "storedText": "stored: —",
+            "indexText": "index: —",
+            "wrongText": "wrong_way: —",
+            "line": 5,
+            "message": "Take one number back out: nums[1] = 11.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "i": 1,
+            "keys": [4, 11, 7, 2, 15, 5],
+            "vals": [0, 1, 2, 3, 4, 5],
+            "look": 1,
+            "miss": 0,
+            "numText": "num = nums[1] = 11",
+            "storedText": "stored = 11 in seen = True",
+            "indexText": "index: —",
+            "wrongText": "wrong_way: —",
+            "line": 6,
+            "message": "\"11 in seen\" asks whether 11 is a KEY. It is: True. \"in\" never looks at the values.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "i": 1,
+            "keys": [4, 11, 7, 2, 15, 5],
+            "vals": [0, 1, 2, 3, 4, 5],
+            "look": 1,
+            "miss": 0,
+            "numText": "num = nums[1] = 11",
+            "storedText": "stored = 11 in seen = True",
+            "indexText": "index = seen[11] = 1",
+            "wrongText": "wrong_way: —",
+            "line": 7,
+            "message": "seen[11] gives the value under that key: 1, an INDEX. Reading the dict gives back where the number is, not the number.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "i": 1,
+            "keys": [4, 11, 7, 2, 15, 5],
+            "vals": [0, 1, 2, 3, 4, 5],
+            "look": -1,
+            "miss": 1,
+            "numText": "num = nums[1] = 11",
+            "storedText": "stored = 11 in seen = True",
+            "indexText": "index = seen[11] = 1",
+            "wrongText": "wrong_way = 1 in seen = False",
+            "line": 8,
+            "message": "\"1 in seen\" asks whether the number 1 was stored. 1 is where 11 sits, but no number 1 is in nums: False. Looking an index up as if it were a number finds nothing, with no error.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "i": 1,
+            "keys": [4, 11, 7, 2, 15, 5],
+            "vals": [0, 1, 2, 3, 4, 5],
+            "look": 1,
+            "miss": 0,
+            "numText": "num = nums[1] = 11",
+            "storedText": "stored = 11 in seen = True",
+            "indexText": "index = seen[11] = 1",
+            "wrongText": "wrong_way = 1 in seen = False",
+            "line": 9,
+            "message": "A dict works one way round: here number → index. Ask it with a number (\"is this number stored?\", \"where is it?\"), never with an index. The main code keeps exactly this dict.",
+            "status": "Done",
+            "running": 0
+          }
+        ],
+        "prep_two_sum_too_early": [
+          {"i": -1, "num": 0, "other": 0, "hasOther": 0, "keys": [], "vals": [], "seen": [], "look": -1, "cond": -1, "target": 22, "bad": 0, "numText": "num: —", "otherText": "other: —", "condText": "other in seen: —", "resultText": "return: —", "verdict": "—", "line": 2, "message": "The code you just ran, with one line moved: the number is recorded BEFORE its partner is looked up. target = 22.", "status": "Running", "running": 1},
+          {"i": 0, "num": 4, "other": 0, "hasOther": 0, "keys": [], "vals": [], "seen": [], "look": -1, "cond": -1, "target": 22, "bad": 0, "numText": "num = 4", "otherText": "other: —", "condText": "other in seen: —", "resultText": "return: —", "verdict": "—", "line": 3, "message": "i = 0, num = 4.", "status": "Running", "running": 1},
+          {
+            "i": 0,
+            "num": 4,
+            "other": 0,
+            "hasOther": 0,
+            "keys": [4],
+            "vals": [0],
+            "seen": [4],
+            "look": 0,
+            "cond": -1,
+            "target": 22,
+            "bad": 0,
+            "numText": "num = 4",
+            "otherText": "other: —",
+            "condText": "other in seen: —",
+            "resultText": "return: —",
+            "verdict": "—",
+            "line": 4,
+            "message": "seen[4] = 0 is recorded first: 4 is in seen before its own partner has been looked up.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "i": 0,
+            "num": 4,
+            "other": 18,
+            "hasOther": 1,
+            "keys": [4],
+            "vals": [0],
+            "seen": [4],
+            "look": -1,
+            "cond": -1,
+            "target": 22,
+            "bad": 0,
+            "numText": "num = 4",
+            "otherText": "other = 22 - 4 = 18",
+            "condText": "other in seen: —",
+            "resultText": "return: —",
+            "verdict": "—",
+            "line": 5,
+            "message": "The partner 4 needs is 22 − 4 = 18.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "i": 0,
+            "num": 4,
+            "other": 18,
+            "hasOther": 1,
+            "keys": [4],
+            "vals": [0],
+            "seen": [4],
+            "look": -1,
+            "cond": 0,
+            "target": 22,
+            "bad": 0,
+            "numText": "num = 4",
+            "otherText": "other = 22 - 4 = 18",
+            "condText": "other in seen → False",
+            "resultText": "return: —",
+            "verdict": "—",
+            "line": 6,
+            "message": "18 is not in seen.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "i": 1,
+            "num": 11,
+            "other": 18,
+            "hasOther": 0,
+            "keys": [4],
+            "vals": [0],
+            "seen": [4],
+            "look": -1,
+            "cond": -1,
+            "target": 22,
+            "bad": 0,
+            "numText": "num = 11",
+            "otherText": "other: —",
+            "condText": "other in seen: —",
+            "resultText": "return: —",
+            "verdict": "—",
+            "line": 3,
+            "message": "i = 1, num = 11.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "i": 1,
+            "num": 11,
+            "other": 18,
+            "hasOther": 0,
+            "keys": [4, 11],
+            "vals": [0, 1],
+            "seen": [4, 11],
+            "look": 1,
+            "cond": -1,
+            "target": 22,
+            "bad": 0,
+            "numText": "num = 11",
+            "otherText": "other: —",
+            "condText": "other in seen: —",
+            "resultText": "return: —",
+            "verdict": "—",
+            "line": 4,
+            "message": "seen[11] = 1 is recorded first: 11 is in seen before its own partner has been looked up.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "i": 1,
+            "num": 11,
+            "other": 11,
+            "hasOther": 1,
+            "keys": [4, 11],
+            "vals": [0, 1],
+            "seen": [4, 11],
+            "look": -1,
+            "cond": -1,
+            "target": 22,
+            "bad": 0,
+            "numText": "num = 11",
+            "otherText": "other = 22 - 11 = 11",
+            "condText": "other in seen: —",
+            "resultText": "return: —",
+            "verdict": "—",
+            "line": 5,
+            "message": "The partner 11 needs is 22 − 11 = 11.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "i": 1,
+            "num": 11,
+            "other": 11,
+            "hasOther": 1,
+            "keys": [4, 11],
+            "vals": [0, 1],
+            "seen": [4, 11],
+            "look": 1,
+            "cond": 1,
+            "target": 22,
+            "bad": 0,
+            "numText": "num = 11",
+            "otherText": "other = 22 - 11 = 11",
+            "condText": "other in seen → True",
+            "resultText": "return: —",
+            "verdict": "—",
+            "line": 6,
+            "message": "11 is in seen, but only because this very number was just put there: 11 has found ITSELF.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "i": 1,
+            "num": 11,
+            "other": 11,
+            "hasOther": 1,
+            "keys": [4, 11],
+            "vals": [0, 1],
+            "seen": [4, 11],
+            "look": 1,
+            "cond": 1,
+            "target": 22,
+            "bad": 1,
+            "numText": "num = 11",
+            "otherText": "other = 22 - 11 = 11",
+            "condText": "other in seen → True",
+            "resultText": "return [1, 1]",
+            "verdict": "the same index twice",
+            "line": 7,
+            "message": "It returns [1, 1]: index 1 twice, as if one cell could be both numbers of the pair. There is only one 11 in nums. No error, and it only shows when the target is twice a number. The main code looks up first, so at the lookup seen holds only EARLIER numbers and a number can never find itself.",
+            "status": "Done",
+            "running": 0
+          }
         ]
       },
-      "markdown": "# Remember what you've seen (hash map)\n\n**Problem:** Given an unsorted list and a target, find two numbers that add up to the target, and return their indices.\n\n**Example:** nums = [4, 11, 7, 2, 15, 5], target = 9 → [2, 3].\n\n**Signal:** unsorted data and a question about pairs or earlier values: \"two numbers that sum to…\", \"have I seen this before?\", \"how many times…\", \"first repeat\".\n\nA **dict** (hash map) answers \"have I seen this?\" in O(1) on average, so one pass can do what nested loops do in O(n²). Walk the input once; at each element, **look up** what you need from the past, then **record** the current element for the elements still to come.\n\n## 1. Two Sum (this step)\n\nFor each `num`, its partner is `other = target − num`. If `other` is already a key in `seen`, the answer is `[seen[other], i]`; otherwise remember `seen[num] = i`. Each entry in `seen` points back at the cell of `nums` it indexes; on a hit, `nums[i]` points at its partner's entry. O(n) time and O(n) space, against O(n²) for checking every pair. The sorted version needs no dict: see the two-pointers scene.\n\n## 2. Count by prefix (next step)\n\nSubarrays summing to `k`: a subarray ending here sums to `k` exactly when an earlier **prefix sum** equals `prefix − k`. So keep `count`, how often each prefix sum has appeared, starting with `{0: 1}` for the empty prefix, and add `count.get(prefix − k, 0)` at each step. This works with negative numbers, where a sliding window cannot.\n\nUse the execution player to step through, or open **Code** to see the active Python line. The code is display-only; every view reads the same recorded execution snapshot.\n\n**Practice:** Two Sum, Contains Duplicate, Subarray Sum Equals K, Longest Consecutive Sequence, Group Anagrams.",
-      "prompt": "Explain why a dict turns the pair search into one pass: look up first, then record. Ask the learner to predict, before each lookup, whether other is already in seen, and for subarray sums, how many subarrays end at the current index.",
+      "markdown": "# Remember what you've seen (hash map)\n\n**Problem:** Given an unsorted list and a target, find two numbers that add up to the target, and return their indices.\n\n**Example:** nums = [4, 11, 7, 2, 15, 5], target = 9 → [2, 3].\n\n**Signal:** unsorted data and a question about pairs or earlier values: \"two numbers that sum to…\", \"have I seen this before?\", \"how many times…\", \"first repeat\".\n\n**Prep (the first step): what a dict remembers.** Before the algorithm, a short run with nothing to solve fills `seen` and reads it back: the number is the key and its index the value, `in` asks about keys, and `seen[num]` gives back an index.\n\nA **dict** (hash map) answers \"have I seen this?\" in O(1) on average, so one pass can do what nested loops do in O(n²). Walk the input once; at each element, **look up** what you need from the past, then **record** the current element for the elements still to come.\n\n## 1. Two Sum (this step)\n\nFor each `num`, its partner is `other = target − num`. If `other` is already a key in `seen`, the answer is `[seen[other], i]`; otherwise remember `seen[num] = i`. Each entry in `seen` points back at the cell of `nums` it indexes; on a hit, `nums[i]` points at its partner's entry. O(n) time and O(n) space, against O(n²) for checking every pair. The sorted version needs no dict: see the two-pointers scene.\n\n**Pitfall (the step after this one): recording before the lookup.** The same code with `seen[num] = i` moved above the lookup, on a target that is twice one number: it returns the same index twice, with no error.\n\n## 2. Count by prefix (the last step)\n\nSubarrays summing to `k`: a subarray ending here sums to `k` exactly when an earlier **prefix sum** equals `prefix − k`. So keep `count`, how often each prefix sum has appeared, starting with `{0: 1}` for the empty prefix, and add `count.get(prefix − k, 0)` at each step. This works with negative numbers, where a sliding window cannot.\n\nUse the execution player to step through, or open **Code** to see the active Python line. The code is display-only; every view reads the same recorded execution snapshot.\n\n**Practice:** Two Sum, Contains Duplicate, Subarray Sum Equals K, Longest Consecutive Sequence, Group Anagrams.",
+      "prompt": "Explain why a dict turns the pair search into one pass: look up first, then record. Ask the learner to predict, before each lookup, whether other is already in seen, and for subarray sums, how many subarrays end at the current index. On the prep step (the first), stay on how the dict is used: which is the key and which the value, what `in` tests, what seen[num] gives back; ask what an index looked up as a key finds. On the pitfall step (after the run): ask what is in seen at the moment of the lookup, and why a number can find itself when it is recorded first.",
       "elements": [
         {
           "id": "grid",
@@ -6222,6 +6723,82 @@
       ],
       "steps": [
         {
+          "id": "prep-dict-lookup",
+          "title": "Prep: what a dict remembers",
+          "description": "seen maps each number to its index: the number is the key, and \"in\" asks about keys.",
+          "descriptionExpr": "dataTable('prep_dict_lookup', frame, 'message')",
+          "sliders": [
+            {"id": "frame", "label": "Execution state", "min": 0, "max": 17, "step": 1, "default": 0}
+          ],
+          "codeRef": {"file": "hash-map-prep-dict-lookup", "lineExpr": "dataTable('prep_dict_lookup', frame, 'line')"},
+          "add": [
+            {
+              "id": "nums",
+              "type": "array",
+              "itemType": "number",
+              "origin": [-4.4, 2.4, 0],
+              "cellSize": 1.35,
+              "fontSize": 16,
+              "indexFontSize": 10,
+              "label": "nums",
+              "labelSide": "left",
+              "axisLabels": "plane",
+              "lengthExpr": "arrayCount(dataTable('input', 0, 'nums'))",
+              "valueExpr": "arrayAt(dataTable('input', 0, 'nums'), idx)",
+              "highlightExpr": "idx == dataTable('prep_dict_lookup', frame, 'i')",
+              "markers": [
+                {"type": "step_marker", "indexName": "i", "indexExpr": "dataTable('prep_dict_lookup', frame, 'i')", "visibleExpr": "dataTable('prep_dict_lookup', frame, 'i') >= 0", "color": "#e67db0"}
+              ]
+            },
+            {
+              "id": "seen",
+              "type": "dict",
+              "label": "seen",
+              "origin": [-4.4, -0.8, 0],
+              "labelSide": "left",
+              "cellSize": 1.35,
+              "fontSize": 16,
+              "indexFontSize": 10,
+              "axisLabels": "plane",
+              "lengthExpr": "arrayCount(dataTable('prep_dict_lookup', frame, 'keys'))",
+              "keyExpr": "arrayAt(dataTable('prep_dict_lookup', frame, 'keys'), idx)",
+              "valueExpr": "arrayAt(dataTable('prep_dict_lookup', frame, 'vals'), idx)",
+              "highlightExpr": "idx == dataTable('prep_dict_lookup', frame, 'look')",
+              "connectTo": {"object": "nums", "indexExpr": "value", "arrow": true, "pinned": true, "color": "#7f93aa", "highlightExpr": "idx == dataTable('prep_dict_lookup', frame, 'look')"}
+            },
+            {
+              "id": "num",
+              "type": "expression_label",
+              "position": [4.6, -3.6, 0],
+              "textExpr": "dataTable('prep_dict_lookup', frame, 'numText')"
+            },
+            {
+              "id": "stored",
+              "type": "expression_label",
+              "position": [4.6, -3.6, 0],
+              "textExpr": "dataTable('prep_dict_lookup', frame, 'storedText')"
+            },
+            {
+              "id": "index",
+              "type": "expression_label",
+              "position": [4.6, -3.6, 0],
+              "textExpr": "dataTable('prep_dict_lookup', frame, 'indexText')"
+            },
+            {
+              "id": "wrong",
+              "type": "expression_label",
+              "position": [4.6, -3.6, 0],
+              "textExpr": "dataTable('prep_dict_lookup', frame, 'wrongText')",
+              "highlightExpr": "dataTable('prep_dict_lookup', frame, 'miss') == 1"
+            }
+          ]
+        },
+        {
+          "remove": [
+            {"id": "*"},
+            {"type": "slider"}
+          ],
+          "codeRef": {"file": "hash-map", "lineExpr": "dataTable('trace', frame, 'line')"},
           "id": "run",
           "title": "Find the partner (Two Sum)",
           "description": "Two Sum: look up target − num among the numbers seen so far, then remember num.",
@@ -6324,6 +6901,99 @@
           ]
         },
         {
+          "id": "pitfall-two-sum-too-early",
+          "title": "Pitfall: recording before the lookup",
+          "description": "Two Sum with the number recorded before its partner is looked up: it can find itself.",
+          "descriptionExpr": "dataTable('prep_two_sum_too_early', frame, 'message')",
+          "sliders": [
+            {"id": "frame", "label": "Execution state", "min": 0, "max": 9, "step": 1, "default": 0}
+          ],
+          "codeRef": {"file": "hash-map-pitfall-two-sum-too-early", "lineExpr": "dataTable('prep_two_sum_too_early', frame, 'line')"},
+          "add": [
+            {
+              "id": "nums",
+              "type": "array",
+              "itemType": "number",
+              "origin": [-4.4, 2.4, 0],
+              "cellSize": 1.35,
+              "fontSize": 16,
+              "indexFontSize": 10,
+              "label": "nums",
+              "labelSide": "left",
+              "axisLabels": "plane",
+              "lengthExpr": "arrayCount(dataTable('input', 0, 'nums'))",
+              "valueExpr": "arrayAt(dataTable('input', 0, 'nums'), idx)",
+              "highlightExpr": "idx == dataTable('prep_two_sum_too_early', frame, 'i')",
+              "colorExpr": "dataTable('prep_two_sum_too_early', frame, 'bad') == 1 and idx == dataTable('prep_two_sum_too_early', frame, 'i') ? '#e06c75' : ''",
+              "markers": [
+                {"type": "step_marker", "indexName": "i", "indexExpr": "dataTable('prep_two_sum_too_early', frame, 'i')", "visibleExpr": "dataTable('prep_two_sum_too_early', frame, 'i') >= 0", "color": "#e67db0"}
+              ],
+              "connectTo": {"object": "seen", "indexExpr": "idx == dataTable('prep_two_sum_too_early', frame, 'i') and dataTable('prep_two_sum_too_early', frame, 'cond') == 1 ? dataTable('prep_two_sum_too_early', frame, 'look') : -1", "arrow": true, "pinned": true, "color": "#f1c65b"}
+            },
+            {
+              "id": "seen",
+              "type": "dict",
+              "label": "seen",
+              "origin": [-4.4, -0.8, 0],
+              "labelSide": "left",
+              "cellSize": 1.35,
+              "fontSize": 16,
+              "indexFontSize": 10,
+              "axisLabels": "plane",
+              "lengthExpr": "arrayCount(dataTable('prep_two_sum_too_early', frame, 'keys'))",
+              "keyExpr": "arrayAt(dataTable('prep_two_sum_too_early', frame, 'keys'), idx)",
+              "valueExpr": "arrayAt(dataTable('prep_two_sum_too_early', frame, 'vals'), idx)",
+              "highlightExpr": "idx == dataTable('prep_two_sum_too_early', frame, 'look')",
+              "markers": [
+                {"type": "step_marker", "indexName": "other", "indexExpr": "dataTable('prep_two_sum_too_early', frame, 'look')", "visibleExpr": "dataTable('prep_two_sum_too_early', frame, 'cond') == 1", "color": "#f1c65b"}
+              ],
+              "connectTo": {"object": "nums", "indexExpr": "value", "arrow": true, "pinned": true, "color": "#7f93aa", "highlightExpr": "idx == dataTable('prep_two_sum_too_early', frame, 'look') and dataTable('prep_two_sum_too_early', frame, 'cond') == 1"}
+            },
+            {
+              "id": "num",
+              "type": "expression_label",
+              "position": [4.6, -3.6, 0],
+              "textExpr": "dataTable('prep_two_sum_too_early', frame, 'numText')"
+            },
+            {
+              "id": "target",
+              "type": "expression_label",
+              "position": [4.6, -3.6, 0],
+              "textExpr": "concat('target = ', dataTable('prep_two_sum_too_early', frame, 'target'))"
+            },
+            {
+              "id": "other",
+              "type": "expression_label",
+              "position": [4.6, -3.6, 0],
+              "textExpr": "dataTable('prep_two_sum_too_early', frame, 'otherText')"
+            },
+            {
+              "id": "cond",
+              "type": "expression_label",
+              "position": [4.6, -3.6, 0],
+              "textExpr": "dataTable('prep_two_sum_too_early', frame, 'condText')"
+            },
+            {
+              "id": "result",
+              "type": "expression_label",
+              "position": [4.6, -3.6, 0],
+              "textExpr": "dataTable('prep_two_sum_too_early', frame, 'resultText')",
+              "highlightExpr": "dataTable('prep_two_sum_too_early', frame, 'bad') == 1"
+            },
+            {
+              "id": "verdict",
+              "type": "expression_label",
+              "position": [4.6, -3.6, 0],
+              "textExpr": "dataTable('prep_two_sum_too_early', frame, 'verdict')",
+              "highlightExpr": "dataTable('prep_two_sum_too_early', frame, 'bad') == 1"
+            }
+          ],
+          "remove": [
+            {"id": "*"},
+            {"type": "slider"}
+          ]
+        },
+        {
           "id": "subarray-sum",
           "title": "Count by prefix (subarray sum = target)",
           "description": "Subarrays summing to target: count earlier prefix sums in a dict.",
@@ -6420,7 +7090,7 @@
         }
       ],
       "stepPlayback": {"slider": "frame", "intervalMs": 1200},
-      "codeRef": {"file": "hash-map", "lineExpr": "dataTable('trace', frame, 'line')"}
+      "codeRef": {"file": "hash-map-prep-dict-lookup", "lineExpr": "dataTable('prep_dict_lookup', frame, 'line')"}
     },
     {
       "id": "two-pointers",
