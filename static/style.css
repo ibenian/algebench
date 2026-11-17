@@ -6612,9 +6612,12 @@ body.cp-focus-mode #kg-layer { z-index: 9550; }   /* a graph opened from the sta
 .cp-canvas { position: absolute; left: 0; top: 0; z-index: 2; pointer-events: none; --ink: #7dffcf; }
 .cp-canvas[hidden] { display: none; }
 .cp-canvas svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.cp-canvas path { fill: none; stroke: var(--ink); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-.cp-canvas path.cp-canvas-fill { fill: color-mix(in srgb, var(--ink) 13%, transparent); stroke: none; }
-.cp-canvas-text { position: absolute; transform: translateY(-50%); color: var(--ink); font-size: .82em; font-weight: 600; line-height: 1.2; white-space: pre; }
+/* Drawn in light, as the presenter's ring and notes are: a bright core with a glow of its own ink round it. */
+.cp-canvas path { fill: none; stroke: var(--ink); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round;
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--ink) 85%, transparent)) drop-shadow(0 0 11px color-mix(in srgb, var(--ink) 50%, transparent)); }
+.cp-canvas path.cp-canvas-fill { fill: color-mix(in srgb, var(--ink) 13%, transparent); stroke: none; filter: none; }
+.cp-canvas-text { position: absolute; transform: translateY(-50%); color: var(--ink); font-size: .82em; font-weight: 600; line-height: 1.2; white-space: pre;
+  text-shadow: 0 0 6px color-mix(in srgb, var(--ink) 70%, transparent), 0 0 14px color-mix(in srgb, var(--ink) 35%, transparent); }
 .cp-canvas-text.centred { transform: translate(-50%, -50%); }
 /* A note beside the code is the AI's: its sign comes first, so it never reads as part of the line. */
 .cp-canvas-text:not(.centred)::before { content: '✨'; display: inline-block; width: 2.5ch; font-weight: 400; }
