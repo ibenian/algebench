@@ -536,12 +536,16 @@ export function setupCodePractice(): void {
         picker.value = String(v.from);targetText.hidden = true;picker.hidden = false;
         picker.title = `${name}: the functions this step runs. Pick one to go to where it first runs.`;
     }
-    let shownScene = -1;
+    let shownScene = -1, shownPlace = '';
     /** Follow the Code panel to the block running now; each block keeps its own attempt. */
     function retarget() {
         // The block running now; in a scene that runs no code, the file open in the Code panel. A scene that runs
         // code types only its running block, so a moment between steps that runs nothing doesn't swap the attempt.
         const shown = codeView(), v = shown && (shown.running || !sceneHasCode()) ? shown : null;
+        // Another file opened in the Code panel to read, the step still where it was: the block being typed stays.
+        const place = `${state.currentSceneIndex}/${state.currentStepIndex}`;
+        if (!v && current && shown && shown.file.id !== current.file.id && place === shownPlace) return;
+        if (v) shownPlace = place;
         // Focus mode stays through a moment between steps that runs nothing; another scene without a block ends it.
         if (!v && focused && state.currentSceneIndex !== shownScene) setFocus(false);
         root.hidden = !v && !focused;

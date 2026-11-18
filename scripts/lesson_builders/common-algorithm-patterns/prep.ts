@@ -762,11 +762,11 @@ export const PREP_WHICH_HALF_SOURCE = `def which_half(nums, lo, hi, target):
  */
 export function prepWhichHalfTrace(nums: number[], calls: [number, number, number][]) {
     const L = lineIn(PREP_WHICH_HALF_SOURCE);
-    const v = { lo: 0, hi: 0, mid: -1, target: 0, half: 0, inside: -1, pick: 0,
+    const v = { lo: 0, hi: 0, mid: -1, target: 0, half: 0, inside: -1, pick: 0, left_sorted: 0,
         callText: 'call: —', targetText: 'target: —', midText: 'mid: —', sortedText: 'left_sorted: —', insideText: 'inside: —', goText: 'go: —' };
     const { trace, emit } = recorder(v);
     calls.forEach(([lo, hi, target], c) => {
-        Object.assign(v, { lo, hi, mid: -1, target, half: 0, inside: -1, pick: 0,
+        Object.assign(v, { lo, hi, mid: -1, target, half: 0, inside: -1, pick: 0, left_sorted: 0,
             callText: `call ${c + 1} of ${calls.length}: which_half(nums, ${lo}, ${hi}, ${target})`, targetText: `target = ${target}`,
             midText: 'mid: —', sortedText: 'left_sorted: —', insideText: 'inside: —', goText: 'go: —' });
         emit(L('def which_half('), c === 0 ? `There is no loop here: the function makes ONE decision, and it is called ${calls.length} times, on ${calls.length} separate moments. The array is ROTATED: it rises, drops once, then rises again. First call: the range ${lo}..${hi}, looking for ${target}.`
@@ -775,7 +775,7 @@ export function prepWhichHalfTrace(nums: number[], calls: [number, number, numbe
         v.mid = mid; v.midText = `mid = (${lo} + ${hi}) // 2 = ${mid}`;
         emit(L('mid = (lo + hi) // 2'), `mid = ${mid}, nums[mid] = ${m}. On a plain sorted array, comparing ${m} with the target would be enough. Here it is not: the drop may be on either side of mid.`);
         const leftSorted = a <= m;
-        v.half = leftSorted ? 1 : 2; v.sortedText = `left_sorted = ${a} <= ${m} = ${leftSorted ? 'True' : 'False'}`;
+        v.half = leftSorted ? 1 : 2; v.left_sorted = leftSorted ? 1 : 0; v.sortedText = `left_sorted = ${a} <= ${m} = ${leftSorted ? 'True' : 'False'}`;
         emit(L('left_sorted = nums[lo] <= nums[mid]'), leftSorted
             ? `nums[lo] = ${a} <= nums[mid] = ${m}: the values rise all the way from lo to mid, so the LEFT half has no drop in it and is sorted.`
             : `nums[lo] = ${a} > nums[mid] = ${m}: the values drop somewhere between lo and mid. There is only one drop, so the RIGHT half, mid to hi, must be sorted.`);
@@ -839,6 +839,52 @@ export function prepWhichWayTrace(nums: number[], calls: [number, number, number
         const last = c === calls.length - 1;
         emit(L('return go'), last ? 'The whole rule: compare nums[mid] with the target. Too small: go right, past mid. Too big: go left, before mid. Equal: found. Binary search repeats this one decision until the range is empty.'
             : `It returns '${v.pick === 1 ? 'left' : v.pick === 2 ? 'right' : 'found'}'.`, last ? 'Done' : 'Running');
+    });
+    return trace;
+}
+
+export const PREP_MERGE_OR_NEW_SOURCE = `def merge_or_new(last, nxt):
+    overlap = nxt[0] <= last[1]  # nxt starts before last ends, or right at its end
+    if overlap:
+        out = [[last[0], max(last[1], nxt[1])]]  # one interval, with the later end
+    else:
+        out = [last, nxt]  # a gap between them: two intervals
+    return out`;
+
+/**
+ * Merge or start a new interval: one decision per call, on a pair where nxt starts no earlier than last. Per frame:
+ * inS / inE (the starts and ends of last and nxt), outS / outE with m (the result so far), pick (0 none, 1 merged,
+ * 2 kept apart), and label texts.
+ */
+export function prepMergeOrNewTrace(calls: [[number, number], [number, number]][]) {
+    const L = lineIn(PREP_MERGE_OR_NEW_SOURCE);
+    const v = { inS: [0, 0], inE: [0, 0], outS: [] as number[], outE: [] as number[], m: 0, pick: 0, overlap: 0,
+        callText: 'call: —', lastText: 'last: —', nxtText: 'nxt: —', overlapText: 'overlap: —', outText: 'out: —' };
+    const { trace, emit } = recorder(v);
+    calls.forEach(([[ls, le], [ns, ne]], c) => {
+        Object.assign(v, { inS: [ls, ns], inE: [le, ne], outS: [], outE: [], m: 0, pick: 0, overlap: 0,
+            callText: `call ${c + 1} of ${calls.length}: merge_or_new([${ls}, ${le}], [${ns}, ${ne}])`, lastText: `last = [${ls}, ${le}]`, nxtText: `nxt = [${ns}, ${ne}]`,
+            overlapText: 'overlap: —', outText: 'out: —' });
+        emit(L('def merge_or_new('), c === 0 ? `There is no loop here: the function makes ONE decision, and it is called ${calls.length} times, on ${calls.length} separate pairs. In every pair nxt starts no earlier than last, as it does once intervals are sorted by start. First pair: [${ls}, ${le}] and [${ns}, ${ne}].`
+            : `A new call, not the next pass of a loop: [${ls}, ${le}] and [${ns}, ${ne}].`);
+        const overlap = ns <= le;
+        v.overlap = overlap ? 1 : 0; v.overlapText = `overlap = ${ns} <= ${le} = ${overlap ? 'True' : 'False'}`;
+        emit(L('overlap = nxt[0] <= last[1]'), overlap
+            ? (ns === le ? `nxt starts at ${ns}, exactly where last ends: with <=, touching counts as overlapping.` : `nxt starts at ${ns}, before last ends at ${le}: they overlap. Only these two numbers are compared: the start of one, the end of the other.`)
+            : `nxt starts at ${ns}, after last ends at ${le}: there is a gap from ${le} to ${ns}, so they do not overlap.`);
+        emit(L('if overlap'), `overlap is ${overlap ? 'True' : 'False'}.`);
+        if (overlap) {
+            const end = Math.max(le, ne);
+            Object.assign(v, { outS: [ls], outE: [end], m: 1, pick: 1, outText: `out = [[${ls}, max(${le}, ${ne})]] = [[${ls}, ${end}]]` });
+            emit(L('out = [[last[0], max(last[1], nxt[1])]]'), ne > le ? `One interval. It starts where last starts, ${ls}, and ends at the later end: max(${le}, ${ne}) = ${ne}. last is stretched.`
+                : `One interval. nxt ends at ${ne}, no later than last's ${le}: it lies inside last. max(${le}, ${ne}) = ${le} keeps last's end; taking nxt's end would SHRINK it.`);
+        } else {
+            Object.assign(v, { outS: [ls, ns], outE: [le, ne], m: 2, pick: 2, outText: `out = [[${ls}, ${le}], [${ns}, ${ne}]]` });
+            emit(L('out = [last, nxt]'), `Two intervals, as they were. last is finished: everything after nxt starts later still, so nothing can reach back to it.`);
+        }
+        const last = c === calls.length - 1;
+        emit(L('return out'), last ? 'The whole rule: compare the next start with the last end. At or before it: merge, keeping the later end. After it: start a new interval. The main code makes this decision for every interval, against the last merged one.'
+            : `It returns ${v.m === 1 ? 'one interval' : 'two intervals'}.`, last ? 'Done' : 'Running');
     });
     return trace;
 }

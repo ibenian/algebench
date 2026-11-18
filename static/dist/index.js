@@ -38419,10 +38419,13 @@ function setupCodePractice() {
 		picker.hidden = false;
 		picker.title = `${name}: the functions this step runs. Pick one to go to where it first runs.`;
 	}
-	let shownScene = -1;
+	let shownScene = -1, shownPlace = "";
 	/** Follow the Code panel to the block running now; each block keeps its own attempt. */
 	function retarget() {
 		const shown = codeView(), v = shown && (shown.running || !sceneHasCode()) ? shown : null;
+		const place = `${state.currentSceneIndex}/${state.currentStepIndex}`;
+		if (!v && current && shown && shown.file.id !== current.file.id && place === shownPlace) return;
+		if (v) shownPlace = place;
 		if (!v && focused && state.currentSceneIndex !== shownScene) setFocus(false);
 		root.hidden = !v && !focused;
 		docToggle.hidden = false;

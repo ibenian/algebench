@@ -11,7 +11,7 @@ import {
 import type { Frame } from './algorithms.js';
 import { PREP_WINDOW_SOURCE, prepWindowTrace, PREP_OFF_BY_ONE_SOURCE, prepOffByOneTrace,
     PREP_PREFIX_SOURCE, prepPrefixTrace, PREP_RANGE_SUM_SOURCE, prepRangeSumTrace,
-    PREP_SEARCH_SOURCE, prepSearchTrace, PITFALL_SEARCH_SOURCE, pitfallSearchTrace, PREP_WHICH_HALF_SOURCE, prepWhichHalfTrace, PREP_WHICH_WAY_SOURCE, prepWhichWayTrace,
+    PREP_SEARCH_SOURCE, prepSearchTrace, PITFALL_SEARCH_SOURCE, pitfallSearchTrace, PREP_WHICH_HALF_SOURCE, prepWhichHalfTrace, PREP_WHICH_WAY_SOURCE, prepWhichWayTrace, PREP_MERGE_OR_NEW_SOURCE, prepMergeOrNewTrace,
     PREP_DP_SOURCE, prepDpTrace, PREP_DP_OFF_SOURCE, prepDpOffTrace,
     PREP_TABLE_SOURCE, prepTableTrace, PREP_TABLE_OFF_SOURCE, prepTableOffTrace,
     PREP_DICT_SOURCE, prepDictTrace, PITFALL_TWO_SUM_SOURCE, pitfallTwoSumTrace, PREP_TWO_ENDS_SOURCE, prepTwoEndsTrace, PREP_WHICH_SIDE_SOURCE, prepWhichSideTrace,
@@ -1797,7 +1797,45 @@ const intervalChart = {
         },
     ],
 };
+// Before the run, its one decision: does the next interval merge into the last one, or start a new one.
+const INTERVAL_PAIRS: [[number, number], [number, number]][] = [[[1, 3], [2, 6]], [[1, 6], [8, 10]], [[8, 10], [10, 12]], [[1, 10], [3, 5]]];
+const INTERVAL_STEPS = (() => {
+    const S = PREP_MERGE_OR_NEW_SOURCE, pr = prepColumn('merge-or-new'), text = prepText(pr);
+    const span = (starts: string, ends: string) => `concat(arrayAt(${pr(starts)}, i), '–', arrayAt(${pr(ends)}, i))`;
+    return [prepStep('merge-intervals', {
+        id: 'merge-or-new', title: 'merge or start new', description: 'Two intervals, the second starting no earlier than the first: compare its start with the first one\'s end. At or before it, they merge and keep the later end; after it, they stay apart.',
+        file: 'merge_or_new.py', source: S, trace: prepMergeOrNewTrace(INTERVAL_PAIRS),
+        sections: [
+            section(S, 'pm-overlap', 'Do they overlap?', 'def merge_or_new(', 'overlap = nxt[0] <= last[1]', { hint: 'The next start against the last end.' }),
+            section(S, 'pm-merge', 'Overlap: one interval, the later end', 'if overlap', 'out = [[last[0], max(last[1], nxt[1])]]', { hint: 'Keep the first start; the end is the later of the two.' }),
+            section(S, 'pm-new', 'A gap: two intervals', 'else:', 'out = [last, nxt]', { hint: 'Both stay as they are.' }),
+            section(S, 'pm-done', 'The result', 'return out', null, { hint: 'Return the interval or intervals.' }),
+        ],
+        annotations: [
+            doc('merge_or_new', '`merge_or_new(last, nxt)` makes ONE decision on two intervals, `nxt` starting no earlier than `last`: one merged interval, or the two kept apart. The main code makes this decision for every interval.'),
+            doc('last', 'The earlier interval, `[start, end]`.'), doc('nxt', 'The next interval, `[start, end]`; it starts no earlier than `last`.'),
+            doc('overlap', 'Whether `nxt` begins at or before the point where `last` ends.'),
+            doc('out', 'What the pair becomes: one interval, or both.'),
+            docExpr(S, 'overlap = nxt[0] <= last[1]', 'nxt[0] <= last[1]', 'Start of the next against end of the last. `<=`, not `<`: `[8, 10]` and `[10, 12]` touch at 10 and merge.'),
+            docExpr(S, 'out = [[last[0], max(last[1], nxt[1])]]', 'max(last[1], nxt[1])', 'The later end. When `nxt` lies inside `last`, its end is the smaller one and must not replace it.'),
+        ],
+        elements: [
+            { id: 'pair', type: 'chart', origin: [-5, -0.2, 0], size: [11, 2.6], xDomain: [0, 14], yDomain: [-0.5, 2.5],
+                axes: [{ ticks: 7 }, { ticks: 4, labels: ['out', 'last', 'nxt'] }],
+                intervals: [
+                    { color: '#74d0c2', countExpr: '2', startExpr: `arrayAt(${pr('inS')}, i)`, endExpr: `arrayAt(${pr('inE')}, i)`, laneExpr: '1 + i', labelExpr: span('inS', 'inE') },
+                    { color: '#b69bea', countExpr: pr('m'), startExpr: `arrayAt(${pr('outS')}, i)`, endExpr: `arrayAt(${pr('outE')}, i)`, lane: 0, highlightExpr: `${pr('pick')} == 1`, labelExpr: span('outS', 'outE') },
+                ] },
+            text('call', [-4.5, -2.6, 0]),
+            text('last', [-4.5, -2.6, 0]),
+            text('nxt', [-4.5, -2.6, 0]),
+            text('overlap', [4, -2.6, 0]),
+            text('out', [4, -2.6, 0], `${pr('pick')} > 0`),
+        ],
+    })];
+})();
 pattern({
+    prep: INTERVAL_STEPS,
     id: 'merge-intervals', title: 'Merge overlapping ranges (intervals)', file: 'merge_intervals.py', source: MERGE_INTERVALS_SOURCE,
     input: { intervals: ivs.map(([s, e]) => `[${s},${e}]`) }, trace: mergeIntervalsTrace(ivs), cameraX: -1,
     sections: [
@@ -1834,7 +1872,7 @@ Sorting dominates: O(n log n) time.
 ${MD_TAIL}
 
 **Practice:** Merge Intervals, Insert Interval, Non-overlapping Intervals.`,
-    prompt: 'Explain why sorting by start means only the last merged interval can overlap the next one. Ask the learner to predict whether the next interval extends the last group or starts a new one.',
+    prompt: 'Explain why sorting by start means only the last merged interval can overlap the next one. Ask the learner to predict whether the next interval extends the last group or starts a new one. On the prep step (the first, merge or start new), each call is one decision on one pair, not a loop: ask whether the pair overlaps and which two numbers say so, and, when it does, what the merged end is, before the code answers; dwell on the touching pair and on the interval that lies inside the other.',
     elements: [
         intervalChart,
         array('starts', 'start', [-4, 3.0, 0], {
@@ -3432,7 +3470,7 @@ const CONCEPTS: Json[] = [
     concept('dsa.sliding-window', 'Sliding Window', 'technique', { glossary: 'sliding window', refs: [at(4, 2, 'Slide a window'), at(4, 0, 'Prep: the edges of a window'), at(4, 1, 'Prep: one index off, then fixed')] }),
     concept('dsa.kadane', "Kadane's Algorithm", 'technique', { glossary: "Kadane's algorithm", refs: [at(5, 1, 'Best running sum'), at(5, 0, 'Prep: extend or start over'), at(5, 2, 'Pitfall: starting best at 0')] }),
     concept('dsa.binary-search', 'Binary Search', 'technique', { glossary: 'binary search', refs: [at(6, 3, 'Binary search on a rotated array'), at(6, 1, 'Binary search on a sorted array'), at(6, 0, 'Prep: go left or go right'), at(6, 2, 'Prep: go left or go right on a rotated array'), at(6, 4, 'Pitfall: one comparison off')] }),
-    concept('dsa.interval-merging', 'Merging Intervals', 'technique', { definition: 'Sort intervals by start, then sweep once: an interval that starts before the current one ends extends it, otherwise it starts a new one.', refs: [at(7, 0, 'Merge overlapping ranges')] }),
+    concept('dsa.interval-merging', 'Merging Intervals', 'technique', { definition: 'Sort intervals by start, then sweep once: an interval that starts before the current one ends extends it, otherwise it starts a new one.', refs: [at(7, 1, 'Merge overlapping ranges'), at(7, 0, 'Prep: merge or start new')] }),
     concept('dsa.greedy', 'Greedy', 'technique', { glossary: 'greedy', refs: [at(8, 0, 'Take the best step now')] }),
     concept('dsa.bit-manipulation', 'Bit Manipulation', 'technique', { definition: 'Working on the bits of integers directly: XOR to cancel pairs, masks to represent sets, shifts to multiply and divide by powers of two.', refs: [at(9, 0, 'Flip bits')] }),
     concept('dsa.xor', 'XOR', 'concept', { glossary: 'XOR' }),

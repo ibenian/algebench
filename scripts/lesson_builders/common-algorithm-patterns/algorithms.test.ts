@@ -728,3 +728,25 @@ test('kadane: a prep step for its one decision and a pitfall step for starting a
  // From 0, an all-negative array gives 0; the real answer is its largest number.
  assert.equal(zero.at(-1)!.best,0);assert.equal(zero.at(-1)!.truth,-1);
 });
+test('merge intervals has a prep step: merge or start new, one decision per call',async()=>{
+ const P=await import('./prep.js');
+ const lesson=JSON.parse(readFileSync(new URL('../../../scenes/draft/common-algorithm-patterns.json',import.meta.url),'utf8'));
+ const scene=lesson.scenes.find((s:{id:string})=>s.id==='merge-intervals');
+ assert.deepEqual(scene.steps.slice(0,2).map((s:{id:string})=>s.id),['prep-merge-or-new','run']);
+ assert.equal(scene.steps[0].title,'Prep: merge or start new');
+ const trace=scene.data.prep_merge_or_new as Frame[],lines=P.PREP_MERGE_OR_NEW_SOURCE.split('\n');
+ for(const f of trace)assert.ok(f.line>=1&&f.line<=lines.length&&lines[f.line-1]!.trim());
+ assert.equal(trace.filter(f=>f.status==='Done').length,1);assert.equal(trace.at(-1)!.status,'Done');
+ // Every call's result is what the real algorithm makes of that pair.
+ const done=trace.filter(f=>lines[f.line-1]!.includes('return'));
+ assert.equal(done.length,4);
+ for(const f of done){
+  const inS=f.inS as number[],inE=f.inE as number[],real=mergeIntervalsTrace([[inS[0]!,inE[0]!],[inS[1]!,inE[1]!]]).at(-1)!;
+  assert.deepEqual([f.outS,f.outE],[(real.mStarts as number[]).slice(0,real.m as number),(real.mEnds as number[]).slice(0,real.m as number)]);
+  assert.ok(inS[1]!>=inS[0]!,'nxt starts no earlier than last');
+ }
+ // The four cases: stretched, a gap, touching, one inside the other.
+ const kind=(f:Frame)=>{const s=f.inS as number[],e=f.inE as number[];return f.pick===2?'gap':s[1]===e[0]?'touch':e[1]!<=e[0]!?'inside':'stretch';};
+ assert.deepEqual(done.map(kind),['stretch','gap','touch','inside']);
+
+});
