@@ -34821,6 +34821,10 @@ function setupChat() {
 	const sendBtn = document.getElementById("chat-send");
 	initChatTtsControls();
 	input.addEventListener("keydown", (e) => {
+		if (e.key === "Escape" && !e.isComposing) {
+			if (stopReplyAndVoice()) e.preventDefault();
+			return;
+		}
 		if (e.key === "Enter" && !e.shiftKey) {
 			e.preventDefault();
 			const text = input.value.trim();
@@ -35086,6 +35090,7 @@ function showBuiltScene(lesson, index, step) {
 */
 var sendChatMessage$1 = singleFlightSender(() => chatSending, _sendTurn);
 var autoTurnAbort = null;
+var turnAbort = null;
 window.algebenchCancelAutoTurn = () => autoTurnAbort?.abort();
 var walkthroughPlaying = null;
 var answeredAgain = /* @__PURE__ */ new Set();
@@ -35119,6 +35124,8 @@ async function _runTurn(text, { silent, noTools, display, typed, asked }, shown)
 	setChatSending(true);
 	const abort = silent && !asked ? new AbortController() : null;
 	autoTurnAbort = abort;
+	const dropped = abort ? null : new AbortController();
+	turnAbort = dropped;
 	if (!silent && shown) chatHistory.push({
 		role: "user",
 		text
@@ -35144,7 +35151,7 @@ async function _runTurn(text, { silent, noTools, display, typed, asked }, shown)
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
 			body: JSON.stringify(payload),
-			...abort ? { signal: abort.signal } : {}
+			signal: (abort ?? dropped).signal
 		});
 		loadingEl.remove();
 		if (!res.ok) {
@@ -35368,7 +35375,7 @@ async function _runTurn(text, { silent, noTools, display, typed, asked }, shown)
 			"mem_set"
 		];
 		if ((data.toolCalls || []).some((tc) => memToolNames.includes(tc.name))) updateMemoryStatus();
-		if (assistantMsg && typeof assistantMsg._startSpeak === "function" && data.response && selectedTtsMode !== "silent" && !abort?.signal.aborted) assistantMsg._startSpeak();
+		if (assistantMsg && typeof assistantMsg._startSpeak === "function" && data.response && selectedTtsMode !== "silent" && !abort?.signal.aborted && !dropped?.signal.aborted) assistantMsg._startSpeak();
 		if (typeof window.algebenchRefreshPromptContext === "function") window.algebenchRefreshPromptContext("chat-turn");
 	} catch (err) {
 		loadingEl.remove();
@@ -35377,12 +35384,40 @@ async function _runTurn(text, { silent, noTools, display, typed, asked }, shown)
 			setChatSending(false);
 			return;
 		}
+		if (dropped?.signal.aborted) {
+			if (turnAbort === dropped) turnAbort = null;
+			if (!silent && chatHistory.length && chatHistory[chatHistory.length - 1].role === "user") chatHistory.pop();
+			setChatSending(false);
+			return;
+		}
 		console.error("%c🤖 Chat error: %c" + err, "color: #ff4444; font-weight: bold", "color: #ccc", err);
 		addChatMessage("assistant", err instanceof TypeError && /fetch|network|connect/i.test(err.message) ? "Failed to reach AI service. Check your connection." : "Error processing response: " + err.message);
 		if (chatHistory.length && chatHistory[chatHistory.length - 1].role === "user") chatHistory.pop();
 	}
 	if (autoTurnAbort === abort) autoTurnAbort = null;
+	if (turnAbort === dropped) turnAbort = null;
 	setChatSending(false);
+}
+/** Esc in the chat box: drop the reply being waited for and silence the voice. Says whether there was anything to stop. */
+function stopReplyAndVoice() {
+	const waiting = !!(turnAbort || autoTurnAbort), speaking = !!activeSpeakBtn || !!window.algebenchTTSActive?.();
+	turnAbort?.abort();
+	autoTurnAbort?.abort();
+	if (activeSpeakBtn) {
+		const btn = activeSpeakBtn;
+		if (btn._ttsLoadPoll) {
+			clearInterval(btn._ttsLoadPoll);
+			btn._ttsLoadPoll = null;
+		}
+		if (btn._ttsStatePoll) {
+			clearInterval(btn._ttsStatePoll);
+			btn._ttsStatePoll = null;
+		}
+		btn._setBtnState?.(null);
+		activeSpeakBtn = null;
+	}
+	if (speaking) window.algebenchStopTTS?.();
+	return waiting || speaking;
 }
 function addChatMessage(role, content, toolCalls) {
 	const messagesEl = document.getElementById("chat-messages");

@@ -638,6 +638,8 @@ function setupChat(): void {
 
     // Send on Enter (Shift+Enter for newline)
     input.addEventListener('keydown', (e) => {
+        // Esc stops the reply being waited for and the voice. (A walk-through ends on Esc by itself: presenter.ts.)
+        if (e.key === 'Escape' && !e.isComposing) { if (stopReplyAndVoice()) e.preventDefault(); return; }
         if (e.key === 'Enter' && !e.shiftKey) {
             e.preventDefault();
             const text = input.value.trim();
@@ -991,6 +993,8 @@ const sendChatMessage = singleFlightSender(() => chatSending, _sendTurn);
 
 // The automatic turn in flight (silent, not asked by the learner): a narration, a welcome. It can be dropped.
 let autoTurnAbort: AbortController | null = null;
+// The turn the learner started, while its reply is awaited.
+let turnAbort: AbortController | null = null;
 window.algebenchCancelAutoTurn = () => autoTurnAbort?.abort();
 
 type TurnOptions = { silent: boolean; noTools: boolean; display?: string; typed?: boolean; asked?: boolean };
@@ -1029,6 +1033,9 @@ async function _runTurn(text: string, { silent, noTools, display, typed, asked }
     setChatSending(true);
     const abort = silent && !asked ? new AbortController() : null;
     autoTurnAbort = abort;
+    // Every other turn can be dropped by the learner (Esc in the chat box).
+    const dropped = abort ? null : new AbortController();
+    turnAbort = dropped;
     if (!silent && shown) chatHistory.push({ role: 'user', text });
     else if (!silent) {
         addChatMessage('user', display ?? text);
@@ -1063,7 +1070,7 @@ async function _runTurn(text: string, { silent, noTools, display, typed, asked }
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload),
-            ...(abort ? { signal: abort.signal } : {}),
+            signal: (abort ?? dropped)!.signal,
         });
 
         loadingEl.remove();
@@ -1345,7 +1352,7 @@ async function _runTurn(text: string, { silent, noTools, display, typed, asked }
 
         // Speak via the message's own speaker controller so UI state stays in sync.
         // Silent mode: skip auto-speak; user can still click the speaker button (uses Read).
-        if (assistantMsg && typeof assistantMsg._startSpeak === 'function' && data.response && selectedTtsMode !== 'silent' && !abort?.signal.aborted) {
+        if (assistantMsg && typeof assistantMsg._startSpeak === 'function' && data.response && selectedTtsMode !== 'silent' && !abort?.signal.aborted && !dropped?.signal.aborted) {
             assistantMsg._startSpeak();
         }
         if (typeof window.algebenchRefreshPromptContext === 'function') {
@@ -1356,6 +1363,13 @@ async function _runTurn(text: string, { silent, noTools, display, typed, asked }
         loadingEl.remove();
         // Dropped on purpose (playback paused): no reply, and no error to show.
         if (abort?.signal.aborted) { if (autoTurnAbort === abort) autoTurnAbort = null; setChatSending(false); return; }
+        // Dropped by the learner (Esc): no reply and no error.
+        if (dropped?.signal.aborted) {
+            if (turnAbort === dropped) turnAbort = null;
+            // Its bubble stays, but an unanswered question is not sent again with the next one.
+            if (!silent && chatHistory.length && chatHistory[chatHistory.length - 1]!.role === 'user') chatHistory.pop();
+            setChatSending(false); return;
+        }
         console.error('%c🤖 Chat error: %c' + (err as Error), 'color: #ff4444; font-weight: bold', 'color: #ccc', err);
         const isNetwork = err instanceof TypeError && /fetch|network|connect/i.test(err.message);
         const msg = isNetwork
@@ -1366,7 +1380,23 @@ async function _runTurn(text: string, { silent, noTools, display, typed, asked }
     }
 
     if (autoTurnAbort === abort) autoTurnAbort = null;
+    if (turnAbort === dropped) turnAbort = null;
     setChatSending(false);
+}
+
+/** Esc in the chat box: drop the reply being waited for and silence the voice. Says whether there was anything to stop. */
+function stopReplyAndVoice(): boolean {
+    const waiting = !!(turnAbort || autoTurnAbort), speaking = !!activeSpeakBtn || !!window.algebenchTTSActive?.();
+    turnAbort?.abort(); autoTurnAbort?.abort();
+    if (activeSpeakBtn) {
+        const btn = activeSpeakBtn;
+        if (btn._ttsLoadPoll) { clearInterval(btn._ttsLoadPoll); btn._ttsLoadPoll = null; }
+        if (btn._ttsStatePoll) { clearInterval(btn._ttsStatePoll); btn._ttsStatePoll = null; }
+        btn._setBtnState?.(null);
+        activeSpeakBtn = null;
+    }
+    if (speaking) window.algebenchStopTTS?.();
+    return waiting || speaking;
 }
 
 // ----- Message Rendering -----
