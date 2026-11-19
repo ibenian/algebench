@@ -11,7 +11,7 @@ import {
 import type { Frame } from './algorithms.js';
 import { PREP_WINDOW_SOURCE, prepWindowTrace, PREP_OFF_BY_ONE_SOURCE, prepOffByOneTrace,
     PREP_PREFIX_SOURCE, prepPrefixTrace, PREP_RANGE_SUM_SOURCE, prepRangeSumTrace,
-    PREP_SEARCH_SOURCE, prepSearchTrace, PITFALL_SEARCH_SOURCE, pitfallSearchTrace, PREP_WHICH_HALF_SOURCE, prepWhichHalfTrace, PREP_WHICH_WAY_SOURCE, prepWhichWayTrace, PREP_MERGE_OR_NEW_SOURCE, prepMergeOrNewTrace,
+    PREP_SEARCH_SOURCE, prepSearchTrace, PITFALL_SEARCH_SOURCE, pitfallSearchTrace, PREP_WHICH_HALF_SOURCE, prepWhichHalfTrace, PREP_WHICH_WAY_SOURCE, prepWhichWayTrace, PREP_MERGE_OR_NEW_SOURCE, prepMergeOrNewTrace, PREP_NEW_REACH_SOURCE, prepNewReachTrace, MIN_JUMPS_SOURCE, minJumpsTrace,
     PREP_DP_SOURCE, prepDpTrace, PREP_DP_OFF_SOURCE, prepDpOffTrace,
     PREP_TABLE_SOURCE, prepTableTrace, PREP_TABLE_OFF_SOURCE, prepTableOffTrace,
     PREP_DICT_SOURCE, prepDictTrace, PITFALL_TWO_SUM_SOURCE, pitfallTwoSumTrace, PREP_TWO_ENDS_SOURCE, prepTwoEndsTrace, PREP_WHICH_SIDE_SOURCE, prepWhichSideTrace,
@@ -296,7 +296,7 @@ const DECISIONS: { category: string; signals: { signal: string; pattern: string;
         { signal: 'next greater?', pattern: 'Monotonic stack', scene: 'monotonic-stack', problems: ['Daily Temperatures', 'Next Greater Element'] },
         { signal: 'k largest?', pattern: 'Heap', scene: 'top-k', problems: ['Kth Largest Element', 'Top K Frequent Elements'] },
         { signal: 'overlapping ranges?', pattern: 'Merge intervals', scene: 'merge-intervals', problems: ['Merge Intervals', 'Meeting Rooms II'] },
-        { signal: 'local best is safe?', pattern: 'Greedy', scene: 'greedy', problems: ['Jump Game'] },
+        { signal: 'local best is safe?', pattern: 'Greedy', scene: 'greedy', problems: ['Jump Game I', 'Jump Game II'] },
         { signal: 'pairs cancel?', pattern: 'Bit tricks', scene: 'bit-manipulation', problems: ['Single Number'] } ] },
     { category: 'Strings', signals: [
         { signal: 'pattern in text?', pattern: 'KMP', scene: 'string-matching', problems: ['First Occurrence in a String'] },
@@ -2153,7 +2153,81 @@ ${MD_TAIL}
 });
 
 // ── Greedy ──
+// Before the run, its one decision: standing on i, are we stuck, and if not how far does reach go now.
+const GREEDY_STEPS = (() => {
+    const S = PREP_NEW_REACH_SOURCE, pr = prepColumn('new-reach'), text = prepText(pr);
+    // Three moments on the scene's own array, one for each outcome: pushed, kept, stuck.
+    const calls: [number, number][] = [[0, 0], [3, 2], [3, 4]];
+    return [prepStep('greedy', {
+        id: 'new-reach', title: 'stuck, or a farther reach', description: 'Standing on index i with the reach so far: past reach is stuck. Otherwise a jump from i lands at i + nums[i], and reach becomes the farther of the two.',
+        file: 'new_reach.py', source: S, trace: prepNewReachTrace(IN.greedy.nums, calls),
+        sections: [
+            section(S, 'pg-stuck', 'Past reach: stuck', 'def new_reach(', 'return None', { hint: 'If i is beyond reach, no jump so far lands on it.' }),
+            section(S, 'pg-land', 'Where a jump from i lands', 'land = i + nums[i]', null, { hint: 'The index plus its longest jump.' }),
+            section(S, 'pg-max', 'Keep the farther one', 'return max(reach, land)', null, { hint: 'The farther of the old reach and the landing index.' }),
+        ],
+        annotations: [
+            doc('new_reach', '`new_reach(nums, reach, i)` makes ONE decision, standing on index `i`: `None` when `i` cannot be reached, otherwise the reach after a jump from `i` is counted. The main code makes this decision for every index.'),
+            doc('nums', '`nums[i]`: the longest jump allowed from index i.'),
+            doc('reach', 'The farthest index known to be reachable before this call.'),
+            doc('i', 'The index being stood on.'),
+            doc('land', 'The farthest index a jump from `i` lands on.'),
+            docExpr(S, 'if i > reach', 'i > reach', 'No jump so far lands on `i`: there is a gap before it.'),
+            docExpr(S, 'return max(reach, land)', 'max(reach, land)', 'The farther of the two. `max`, not `land` alone: a short jump must not pull the reach back.'),
+        ],
+        elements: [
+            // Lit: every index within reach. Teal: where a jump from i lands. Red: the index that cannot be reached.
+            array('nums', 'nums', [-4.5, 1.2, 0], { from: pr('nums'),
+                highlightExpr: `idx <= ${pr('now')}`,
+                colorExpr: `${pr('pick')} == 3 and idx == ${pr('i')} ? '${PREP_RED}' : (${pr('land')} >= 0 and idx == ${pr('land')} ? '${TEAL}' : '')`,
+                markers: [marker('i', pr('i')), marker('reach', pr('now'), PINK), marker('land', pr('land'), TEAL, `${pr('land')} >= 0`)] }),
+            text('call', [-4, -2.6, 0]),
+            { ...text('reach', [-4, -2.6, 0]), connectTo: { object: 'nums', indexExpr: pr('reach') } },
+            { ...text('i', [-4, -2.6, 0]), connectTo: { object: 'nums', indexExpr: pr('i') } },
+            { ...text('land', [4, -2.6, 0]), connectTo: { object: 'nums', indexExpr: pr('land') } },
+            text('out', [4, -2.6, 0], `${pr('pick')} > 0`),
+        ],
+    })];
+})();
+// After the run, the same reach answering a second question: the fewest jumps (Jump Game II).
+const MIN_JUMPS_STEP = (() => {
+    const S = MIN_JUMPS_SOURCE, pr = prepColumn('min-jumps'), text = prepText(pr);
+    return prepStep('greedy', {
+        kind: 'step', id: 'min-jumps', title: 'Fewest jumps (Jump Game II)', description: 'The same reach, on an array where the end can be reached: count a jump each time the walk uses up the range the jumps so far can land in.',
+        file: 'min_jumps.py', source: S, trace: minJumpsTrace(IN.greedy.reachable),
+        sections: [
+            section(S, 'mj-start', 'Start: no jumps, the range is index 0', 'def min_jumps(', 'reach = 0', { hint: 'jumps counts; end closes the range the jumps so far land in; reach is where one more jump could land.' }),
+            section(S, 'mj-reach', 'Walk, pushing the reach', 'for i in range(', 'reach = max(reach, i + nums[i])', { hint: 'Every index but the last; reach is pushed as in can_jump.' }),
+            section(S, 'mj-jump', 'End of the range: one more jump', 'if i == end', 'end = reach', { hint: 'At the last index of the range, count a jump and move the end to reach.',
+                prompt: 'Explain why a jump is counted only at the end of the range, and why it does not matter which index the jump leaves from.' }),
+            section(S, 'mj-done', 'The count', 'return jumps', null, { hint: 'Return the number of jumps.' }),
+        ],
+        annotations: [
+            doc('min_jumps', '`min_jumps(nums)` is Jump Game II: the fewest jumps from index 0 to the last index, on an array where it can be reached. O(n).'),
+            doc('nums', '`nums[i]`: the longest jump allowed from index i.'),
+            doc('jumps', 'The number of jumps counted so far.'),
+            doc('end', 'The last index that `jumps` jumps can land on.'),
+            doc('reach', 'The farthest index that `jumps + 1` jumps can land on, from the indices seen so far.'),
+            doc('i', 'The index being stood on.'),
+            docExpr(S, 'for i in range(len(nums) - 1)', 'len(nums) - 1', 'The last index is left out: standing on it needs no further jump. Including it would count one jump too many when `end` is the last index.'),
+            docExpr(S, 'if i == end', 'i == end', 'The walk is at the last index the jumps so far can land on. Going on needs one more jump.'),
+        ],
+        elements: [
+            // Lit: every index the jumps so far land on. Gold: the range of the latest jump.
+            array('nums', 'nums', [-5, 1.2, 0], { from: pr('nums'),
+                highlightExpr: `idx <= ${pr('end')}`,
+                colorExpr: `idx >= ${pr('start')} and idx <= ${pr('end')} ? '${GOLD}' : ''`,
+                markers: [marker('i', pr('i'), GOLD, `${pr('i')} >= 0`), marker('end', pr('end'), TEAL), marker('reach', pr('reach'), PINK)] }),
+            { ...text('i', [-4.5, -2.6, 0]), connectTo: { object: 'nums', indexExpr: pr('i') } },
+            { ...text('reach', [-4.5, -2.6, 0]), connectTo: { object: 'nums', indexExpr: pr('reach') } },
+            { ...text('end', [-4.5, -2.6, 0]), connectTo: { object: 'nums', indexExpr: pr('end') } },
+            text('cmp', [4, -2.6, 0]),
+            text('jumps', [4, -2.6, 0]),
+        ],
+    });
+})();
 pattern({
+    prep: GREEDY_STEPS, after: [MIN_JUMPS_STEP],
     id: 'greedy', title: 'Take the best step now (greedy)', file: 'greedy.py', source: GREEDY_SOURCE,
     input: { nums: IN.greedy.nums }, trace: greedyTrace(IN.greedy.nums),
     sections: [
@@ -2178,14 +2252,18 @@ pattern({
 
 **Signal:** a sequence of choices where the locally best choice never hurts later ones, often "can you reach…", "minimum number of…", or scheduling.
 
-Jump game: each value is the longest jump allowed from that index. Instead of exploring every path, keep one number, **reach**: the farthest index any path found so far can get to. Walking left to right, every index up to reach is reachable (gold), and each one may push reach farther. If the walk ever steps past reach, the rest is cut off.
+**Before the algorithm (the first step), Prep: stuck, or a farther reach** makes its one decision in three separate calls on this array: an index past reach is stuck; otherwise a jump from it lands at \`i + nums[i]\`, and reach becomes the farther of the two.
+
+**After the algorithm (the last step), Fewest jumps (Jump Game II)** asks a second question of the same reach, on **${list(IN.greedy.reachable)}**, where the end can be reached: how few jumps get there. It counts a jump each time the walk uses up the range the jumps so far can land in.
+
+Jump Game I: each value is the longest jump allowed from that index. Instead of exploring every path, keep one number, **reach**: the farthest index any path found so far can get to. Walking left to right, every index up to reach is reachable (gold), and each one may push reach farther. If the walk ever steps past reach, the rest is cut off.
 
 A greedy solution needs an argument for why the local choice is safe; here, any index within reach is as good as any other for extending it. O(n) time, O(1) space.
 
 ${MD_TAIL}
 
 **Practice:** Jump Game, Jump Game II, Gas Station, Non-overlapping Intervals.`,
-    prompt: 'Explain why tracking only the farthest reach is enough, and why greedy needs a safety argument. Ask the learner to predict whether the walk will get stuck before it does.',
+    prompt: 'Explain why tracking only the farthest reach is enough, and why greedy needs a safety argument. Ask the learner to predict whether the walk will get stuck before it does. On the prep step (stuck, or a farther reach), each call is one decision: ask whether i is within reach, where a jump from i lands, and whether that moves reach, before the code answers. On the last step (fewest jumps, Jump Game II), the end can be reached and the question is how few jumps: ask the learner which indices the jumps so far can land on, and whether a jump is counted at this index, before the code answers.',
     elements: [
         array('nums', 'nums', [-4.5, 1.2, 0], {
             from: inp('nums'), highlightExpr: `idx <= ${tr('reach')}`,
@@ -2196,6 +2274,9 @@ ${MD_TAIL}
         label('verdict', `concat('can reach end = ', ${tr('ok')} < 0 ? '?' : (${tr('ok')} == 1 ? 'True' : 'False'))`, [4, -2.6, 0]),
     ],
 });
+
+// The run is named for its problem, beside the last step's Jump Game II.
+Object.assign((scenes.at(-1)!.steps as Json[]).find(step => step.id === 'run')!, { title: 'Can you reach the end (Jump Game I)', description: 'Walk the array once, keeping the farthest index that can be reached: an index past it means stuck.' });
 
 // ── Bit manipulation ──
 pattern({
@@ -3471,7 +3552,7 @@ const CONCEPTS: Json[] = [
     concept('dsa.kadane', "Kadane's Algorithm", 'technique', { glossary: "Kadane's algorithm", refs: [at(5, 1, 'Best running sum'), at(5, 0, 'Prep: extend or start over'), at(5, 2, 'Pitfall: starting best at 0')] }),
     concept('dsa.binary-search', 'Binary Search', 'technique', { glossary: 'binary search', refs: [at(6, 3, 'Binary search on a rotated array'), at(6, 1, 'Binary search on a sorted array'), at(6, 0, 'Prep: go left or go right'), at(6, 2, 'Prep: go left or go right on a rotated array'), at(6, 4, 'Pitfall: one comparison off')] }),
     concept('dsa.interval-merging', 'Merging Intervals', 'technique', { definition: 'Sort intervals by start, then sweep once: an interval that starts before the current one ends extends it, otherwise it starts a new one.', refs: [at(7, 1, 'Merge overlapping ranges'), at(7, 0, 'Prep: merge or start new')] }),
-    concept('dsa.greedy', 'Greedy', 'technique', { glossary: 'greedy', refs: [at(8, 0, 'Take the best step now')] }),
+    concept('dsa.greedy', 'Greedy', 'technique', { glossary: 'greedy', refs: [at(8, 1, 'Can you reach the end (Jump Game I)'), at(8, 0, 'Prep: stuck, or a farther reach')] }),
     concept('dsa.bit-manipulation', 'Bit Manipulation', 'technique', { definition: 'Working on the bits of integers directly: XOR to cancel pairs, masks to represent sets, shifts to multiply and divide by powers of two.', refs: [at(9, 0, 'Flip bits')] }),
     concept('dsa.xor', 'XOR', 'concept', { glossary: 'XOR' }),
     concept('dsa.bitmask', 'Bitmask', 'concept', { glossary: 'bitmask' }),
@@ -3523,7 +3604,8 @@ const CONCEPTS: Json[] = [
     concept('dsa.maximum-subarray', 'Maximum Subarray', 'problem', { definition: 'The largest sum of any contiguous subarray.', refs: [at(5, undefined, 'Maximum subarray')] }),
     concept('dsa.rotated-array-search', 'Search a Rotated Sorted Array', 'problem', { definition: 'Find a target in a sorted array rotated at an unknown point, in $O(\\log n)$.', refs: [at(6, undefined, 'Rotated array')] }),
     concept('dsa.merge-intervals', 'Merge Intervals', 'problem', { definition: 'Merge every group of overlapping [start, end] intervals.', refs: [at(7, undefined, 'Merge intervals')] }),
-    concept('dsa.jump-game', 'Jump Game', 'problem', { definition: 'Each value is the longest jump from its index; can you reach the last index?', refs: [at(8, undefined, 'Jump game')] }),
+    concept('dsa.jump-game', 'Jump Game I', 'problem', { definition: 'Each value is the longest jump from its index; can you reach the last index?', refs: [at(8, undefined, 'Jump game')] }),
+    concept('dsa.jump-game-ii', 'Jump Game II', 'problem', { definition: 'Each value is the longest jump from its index, and the last index can be reached; what is the fewest jumps that get there?', refs: [at(8, 2, 'Fewest jumps (Jump Game II)')] }),
     concept('dsa.single-number', 'Single Number', 'problem', { definition: 'Every number appears twice except one; find it in $O(1)$ extra space.', refs: [at(9, undefined, 'Single number')] }),
     concept('dsa.substring-search', 'Substring Search', 'problem', { definition: 'Find every index where a pattern occurs in a text.', refs: [at(10, undefined, 'Pattern in text')] }),
     concept('dsa.next-greater-element', 'Next Greater Element', 'problem', { definition: 'For each item, the first later item bigger than it.', refs: [at(12, undefined, 'Next bigger value')] }),
@@ -3555,6 +3637,7 @@ const RELATIONS: Json[] = [
     rel('dsa.binary-search', 'solves', 'dsa.rotated-array-search', 'One half of a rotated array is always sorted; check whether the target lies in it.'),
     rel('dsa.interval-merging', 'solves', 'dsa.merge-intervals'),
     rel('dsa.greedy', 'solves', 'dsa.jump-game', 'Keep the farthest reachable index.'),
+    rel('dsa.greedy', 'solves', 'dsa.jump-game-ii', 'Count a jump each time the range of the jumps so far is used up.'),
     rel('dsa.bit-manipulation', 'solves', 'dsa.single-number', 'XOR everything: pairs cancel.'),
     rel('dsa.kmp', 'solves', 'dsa.substring-search'),
     rel('dsa.monotonic-stack', 'solves', 'dsa.next-greater-element'),

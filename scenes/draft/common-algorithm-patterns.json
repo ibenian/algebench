@@ -252,7 +252,8 @@
         "category": "technique",
         "glossary": "greedy",
         "refs": [
-          {"scene": 8, "label": "Take the best step now"}
+          {"scene": 8, "step": 1, "label": "Can you reach the end (Jump Game I)"},
+          {"scene": 8, "label": "Prep: stuck, or a farther reach"}
         ]
       },
       {
@@ -588,11 +589,20 @@
       },
       {
         "id": "dsa.jump-game",
-        "label": "Jump Game",
+        "label": "Jump Game I",
         "category": "problem",
         "definition": "Each value is the longest jump from its index; can you reach the last index?",
         "refs": [
           {"scene": 8, "label": "Jump game"}
+        ]
+      },
+      {
+        "id": "dsa.jump-game-ii",
+        "label": "Jump Game II",
+        "category": "problem",
+        "definition": "Each value is the longest jump from its index, and the last index can be reached; what is the fewest jumps that get there?",
+        "refs": [
+          {"scene": 8, "step": 2, "label": "Fewest jumps (Jump Game II)"}
         ]
       },
       {
@@ -727,6 +737,7 @@
       {"source": "dsa.binary-search", "target": "dsa.rotated-array-search", "type": "solves", "description": "One half of a rotated array is always sorted; check whether the target lies in it."},
       {"source": "dsa.interval-merging", "target": "dsa.merge-intervals", "type": "solves"},
       {"source": "dsa.greedy", "target": "dsa.jump-game", "type": "solves", "description": "Keep the farthest reachable index."},
+      {"source": "dsa.greedy", "target": "dsa.jump-game-ii", "type": "solves", "description": "Count a jump each time the range of the jumps so far is used up."},
       {"source": "dsa.bit-manipulation", "target": "dsa.single-number", "type": "solves", "description": "XOR everything: pairs cancel."},
       {"source": "dsa.kmp", "target": "dsa.substring-search", "type": "solves"},
       {"source": "dsa.monotonic-stack", "target": "dsa.next-greater-element", "type": "solves"},
@@ -1625,6 +1636,91 @@
         {"line": 19, "scene": "dp-2d", "step": "prep-table-off-by-one", "snapshot": 15, "label": "Prep: starting at 0, then fixed · Row 3 filled: [0, 0, 1, 2, 2, 2]. It reads b[2] = 'c' and builds on row 2."},
         {"line": 19, "scene": "dp-2d", "step": "prep-table-off-by-one", "snapshot": 16, "label": "Prep: starting at 0, then fixed · Row 4 filled: [0, 0, 1, 2, 3, 3]. It reads b[3] = 'b' and builds on row 3."},
         {"line": 20, "scene": "dp-2d", "step": "prep-table-off-by-one", "snapshot": 17, "label": "Prep: starting at 0, then fixed · It returns 3, the length of the longest common subsequence. The only change is range(1, …) for range(…). This is the main code."}
+      ]
+    },
+    {
+      "id": "greedy-prep-new-reach",
+      "path": "prep/new_reach.py",
+      "language": "python",
+      "source": "def new_reach(nums, reach, i):\n    if i > reach:\n        return None  # stuck: no jump so far lands on i\n    land = i + nums[i]  # the farthest index a jump from i lands on\n    return max(reach, land)  # the farther of the two",
+      "sections": [
+        {"id": "pg-stuck", "title": "Past reach: stuck", "from": 1, "to": 3, "hint": "If i is beyond reach, no jump so far lands on it."},
+        {"id": "pg-land", "title": "Where a jump from i lands", "from": 4, "to": 4, "hint": "The index plus its longest jump."},
+        {"id": "pg-max", "title": "Keep the farther one", "from": 5, "to": 5, "hint": "The farther of the old reach and the landing index."}
+      ],
+      "annotations": [
+        {"name": "new_reach", "text": "`new_reach(nums, reach, i)` makes ONE decision, standing on index `i`: `None` when `i` cannot be reached, otherwise the reach after a jump from `i` is counted. The main code makes this decision for every index."},
+        {"name": "nums", "text": "`nums[i]`: the longest jump allowed from index i."},
+        {"name": "reach", "text": "The farthest index known to be reachable before this call."},
+        {"name": "i", "text": "The index being stood on."},
+        {"name": "land", "text": "The farthest index a jump from `i` lands on."},
+        {"line": 2, "col": 7, "endCol": 16, "text": "No jump so far lands on `i`: there is a gap before it."},
+        {"line": 5, "col": 11, "endCol": 27, "text": "The farther of the two. `max`, not `land` alone: a short jump must not pull the reach back."}
+      ],
+      "locations": [
+        {"line": 1, "scene": "greedy", "step": "prep-new-reach", "snapshot": 0, "label": "Prep: stuck, or a farther reach · There is no loop here: the function makes ONE decision, and it is called 3 times, on 3 separate moments. reach is the farthest index known to be reachable (lit cells). First call: reach = 0, standing on index 0."},
+        {"line": 2, "scene": "greedy", "step": "prep-new-reach", "snapshot": 1, "label": "Prep: stuck, or a farther reach · 0 > 0 is False: index 0 is within reach, so we can stand on it."},
+        {"line": 4, "scene": "greedy", "step": "prep-new-reach", "snapshot": 2, "label": "Prep: stuck, or a farther reach · nums[0] = 3: from index 0 a jump lands on 3 at the farthest, or anywhere before it."},
+        {"line": 5, "scene": "greedy", "step": "prep-new-reach", "snapshot": 3, "label": "Prep: stuck, or a farther reach · 3 is farther than 0: reach is pushed to 3."},
+        {"line": 1, "scene": "greedy", "step": "prep-new-reach", "snapshot": 4, "label": "Prep: stuck, or a farther reach · A new call, not the next pass of a loop: reach = 3, standing on index 2."},
+        {"line": 2, "scene": "greedy", "step": "prep-new-reach", "snapshot": 5, "label": "Prep: stuck, or a farther reach · 2 > 3 is False: index 2 is within reach, so we can stand on it."},
+        {"line": 4, "scene": "greedy", "step": "prep-new-reach", "snapshot": 6, "label": "Prep: stuck, or a farther reach · nums[2] = 1: from index 2 a jump lands on 3 at the farthest, or anywhere before it."},
+        {"line": 5, "scene": "greedy", "step": "prep-new-reach", "snapshot": 7, "label": "Prep: stuck, or a farther reach · 3 is no farther than 3: reach stays 3. A shorter jump never pulls it back."},
+        {"line": 1, "scene": "greedy", "step": "prep-new-reach", "snapshot": 8, "label": "Prep: stuck, or a farther reach · A new call, not the next pass of a loop: reach = 3, standing on index 4."},
+        {"line": 2, "scene": "greedy", "step": "prep-new-reach", "snapshot": 9, "label": "Prep: stuck, or a farther reach · 4 > 3: index 4 is past reach. No jump found so far lands on it."},
+        {"line": 3, "scene": "greedy", "step": "prep-new-reach", "snapshot": 10, "label": "Prep: stuck, or a farther reach · Stuck: index 4 cannot be reached, so its jump of 4 is no use, however long it is. The whole rule: an index past reach means stuck. Otherwise a jump from it lands at i + nums[i], and reach becomes the farther of the two. The main code makes this decision for every index, and never tries the jumps one by one."}
+      ]
+    },
+    {
+      "id": "greedy-min-jumps",
+      "path": "patterns/min_jumps.py",
+      "language": "python",
+      "source": "def min_jumps(nums):\n    jumps = 0\n    end = 0  # the farthest index the jumps taken so far land on\n    reach = 0  # the farthest index one more jump lands on\n    for i in range(len(nums) - 1):\n        reach = max(reach, i + nums[i])\n        if i == end:\n            jumps += 1  # the range is used up: one more jump\n            end = reach\n    return jumps",
+      "sections": [
+        {"id": "mj-start", "title": "Start: no jumps, the range is index 0", "from": 1, "to": 4, "hint": "jumps counts; end closes the range the jumps so far land in; reach is where one more jump could land."},
+        {"id": "mj-reach", "title": "Walk, pushing the reach", "from": 5, "to": 6, "hint": "Every index but the last; reach is pushed as in can_jump."},
+        {"id": "mj-jump", "title": "End of the range: one more jump", "from": 7, "to": 9, "hint": "At the last index of the range, count a jump and move the end to reach.", "prompt": "Explain why a jump is counted only at the end of the range, and why it does not matter which index the jump leaves from."},
+        {"id": "mj-done", "title": "The count", "from": 10, "to": 10, "hint": "Return the number of jumps."}
+      ],
+      "annotations": [
+        {"name": "min_jumps", "text": "`min_jumps(nums)` is Jump Game II: the fewest jumps from index 0 to the last index, on an array where it can be reached. O(n)."},
+        {"name": "nums", "text": "`nums[i]`: the longest jump allowed from index i."},
+        {"name": "jumps", "text": "The number of jumps counted so far."},
+        {"name": "end", "text": "The last index that `jumps` jumps can land on."},
+        {"name": "reach", "text": "The farthest index that `jumps + 1` jumps can land on, from the indices seen so far."},
+        {"name": "i", "text": "The index being stood on."},
+        {"line": 5, "col": 19, "endCol": 32, "text": "The last index is left out: standing on it needs no further jump. Including it would count one jump too many when `end` is the last index."},
+        {"line": 7, "col": 11, "endCol": 19, "text": "The walk is at the last index the jumps so far can land on. Going on needs one more jump."}
+      ],
+      "locations": [
+        {"line": 2, "scene": "greedy", "step": "min-jumps", "snapshot": 0, "label": "Fewest jumps (Jump Game II) · The same array game, a new question: not whether the last index can be reached (here it can), but the FEWEST jumps that get there."},
+        {"line": 3, "scene": "greedy", "step": "min-jumps", "snapshot": 1, "label": "Fewest jumps (Jump Game II) · end closes the range that the jumps taken so far can land in. With no jumps, that range is index 0 alone."},
+        {"line": 4, "scene": "greedy", "step": "min-jumps", "snapshot": 2, "label": "Fewest jumps (Jump Game II) · reach is as before: the farthest index found so far. Here it means where ONE MORE jump could land."},
+        {"line": 5, "scene": "greedy", "step": "min-jumps", "snapshot": 3, "label": "Fewest jumps (Jump Game II) · Walk every index but the last: standing on the last index needs no further jump. Index 0."},
+        {"line": 6, "scene": "greedy", "step": "min-jumps", "snapshot": 4, "label": "Fewest jumps (Jump Game II) · From index 0 a jump lands on 2: reach grows to 2. This is the new_reach decision from the prep step."},
+        {"line": 7, "scene": "greedy", "step": "min-jumps", "snapshot": 5, "label": "Fewest jumps (Jump Game II) · Index 0 is the last one of the range 0..0. Every index in it has been looked at, so reach = 2 is the best any of them can do."},
+        {"line": 8, "scene": "greedy", "step": "min-jumps", "snapshot": 6, "label": "Fewest jumps (Jump Game II) · To get past index 0, one more jump is needed: jumps = 1. Which index it leaves from does not matter for the count."},
+        {"line": 9, "scene": "greedy", "step": "min-jumps", "snapshot": 7, "label": "Fewest jumps (Jump Game II) · That jump lands anywhere in 1..2: the new range."},
+        {"line": 5, "scene": "greedy", "step": "min-jumps", "snapshot": 8, "label": "Fewest jumps (Jump Game II) · Index 1, inside the range 1..2 that 1 jump can land in."},
+        {"line": 6, "scene": "greedy", "step": "min-jumps", "snapshot": 9, "label": "Fewest jumps (Jump Game II) · From index 1 a jump lands on 4: reach grows to 4. This is the new_reach decision from the prep step."},
+        {"line": 7, "scene": "greedy", "step": "min-jumps", "snapshot": 10, "label": "Fewest jumps (Jump Game II) · Index 1 is not the end of the range yet: index 2 may still push reach farther, so it is too early to count a jump."},
+        {"line": 5, "scene": "greedy", "step": "min-jumps", "snapshot": 11, "label": "Fewest jumps (Jump Game II) · Index 2, inside the range 1..2 that 1 jump can land in."},
+        {"line": 6, "scene": "greedy", "step": "min-jumps", "snapshot": 12, "label": "Fewest jumps (Jump Game II) · From index 2 a jump lands on 3, no farther than reach = 4."},
+        {"line": 7, "scene": "greedy", "step": "min-jumps", "snapshot": 13, "label": "Fewest jumps (Jump Game II) · Index 2 is the last one of the range 1..2. Every index in it has been looked at, so reach = 4 is the best any of them can do."},
+        {"line": 8, "scene": "greedy", "step": "min-jumps", "snapshot": 14, "label": "Fewest jumps (Jump Game II) · To get past index 2, one more jump is needed: jumps = 2. Which index it leaves from does not matter for the count."},
+        {"line": 9, "scene": "greedy", "step": "min-jumps", "snapshot": 15, "label": "Fewest jumps (Jump Game II) · That jump lands anywhere in 3..4: the new range."},
+        {"line": 5, "scene": "greedy", "step": "min-jumps", "snapshot": 16, "label": "Fewest jumps (Jump Game II) · Index 3, inside the range 3..4 that 2 jumps can land in."},
+        {"line": 6, "scene": "greedy", "step": "min-jumps", "snapshot": 17, "label": "Fewest jumps (Jump Game II) · From index 3 a jump lands on 4, no farther than reach = 4."},
+        {"line": 7, "scene": "greedy", "step": "min-jumps", "snapshot": 18, "label": "Fewest jumps (Jump Game II) · Index 3 is not the end of the range yet: index 4 may still push reach farther, so it is too early to count a jump."},
+        {"line": 5, "scene": "greedy", "step": "min-jumps", "snapshot": 19, "label": "Fewest jumps (Jump Game II) · Index 4, inside the range 3..4 that 2 jumps can land in."},
+        {"line": 6, "scene": "greedy", "step": "min-jumps", "snapshot": 20, "label": "Fewest jumps (Jump Game II) · From index 4 a jump lands on 6: reach grows to 6. This is the new_reach decision from the prep step."},
+        {"line": 7, "scene": "greedy", "step": "min-jumps", "snapshot": 21, "label": "Fewest jumps (Jump Game II) · Index 4 is the last one of the range 3..4. Every index in it has been looked at, so reach = 6 is the best any of them can do."},
+        {"line": 8, "scene": "greedy", "step": "min-jumps", "snapshot": 22, "label": "Fewest jumps (Jump Game II) · To get past index 4, one more jump is needed: jumps = 3. Which index it leaves from does not matter for the count."},
+        {"line": 9, "scene": "greedy", "step": "min-jumps", "snapshot": 23, "label": "Fewest jumps (Jump Game II) · That jump lands anywhere in 5..6: the new range. It holds the last index, 6."},
+        {"line": 5, "scene": "greedy", "step": "min-jumps", "snapshot": 24, "label": "Fewest jumps (Jump Game II) · Index 5, inside the range 5..6 that 3 jumps can land in."},
+        {"line": 6, "scene": "greedy", "step": "min-jumps", "snapshot": 25, "label": "Fewest jumps (Jump Game II) · From index 5 a jump lands on 6, no farther than reach = 6."},
+        {"line": 7, "scene": "greedy", "step": "min-jumps", "snapshot": 26, "label": "Fewest jumps (Jump Game II) · Index 5 is not the end of the range yet: index 6 may still push reach farther, so it is too early to count a jump."},
+        {"line": 10, "scene": "greedy", "step": "min-jumps", "snapshot": 27, "label": "Fewest jumps (Jump Game II) · 3 jumps. Each range is everything one more jump can land in, so the indices are sorted by how many jumps they cost, and the last index is taken at the first range that holds it. No path was ever tried: one pass, O(n)."}
       ]
     },
     {
@@ -3772,10 +3868,10 @@
           {"text": "Unsorted array", "p": 0, "kind": 1, "pick": 4},
           {"text": "Ranges in an array", "p": 0, "kind": 1, "pick": 8},
           {"text": "Order & selection", "p": 0, "kind": 1, "pick": 15},
-          {"text": "Strings", "p": 0, "kind": 1, "pick": 23},
-          {"text": "Linked list", "p": 0, "kind": 1, "pick": 26},
-          {"text": "Trees & graphs", "p": 0, "kind": 1, "pick": 30},
-          {"text": "Choices", "p": 0, "kind": 1, "pick": 37}
+          {"text": "Strings", "p": 0, "kind": 1, "pick": 24},
+          {"text": "Linked list", "p": 0, "kind": 1, "pick": 27},
+          {"text": "Trees & graphs", "p": 0, "kind": 1, "pick": 31},
+          {"text": "Choices", "p": 0, "kind": 1, "pick": 38}
         ],
         "dp_root": [
           {
@@ -3884,9 +3980,14 @@
             "why": "Meeting Rooms II: order & selection → overlapping ranges? → Merge intervals. Its step shows the whole branch."
           },
           {
-            "name": "Jump Game",
+            "name": "Jump Game I",
             "on": [1, 0, 0, 0, 1, 0, 0, 0, 0],
-            "why": "Jump Game: order & selection → local best is safe? → Greedy. Its step shows the whole branch."
+            "why": "Jump Game I: order & selection → local best is safe? → Greedy. Its step shows the whole branch."
+          },
+          {
+            "name": "Jump Game II",
+            "on": [1, 0, 0, 0, 1, 0, 0, 0, 0],
+            "why": "Jump Game II: order & selection → local best is safe? → Greedy. Its step shows the whole branch."
           },
           {
             "name": "Single Number",
@@ -4117,7 +4218,7 @@
           {"text": "Merge intervals", "p": 5, "kind": 2, "pick": -1, "scene": "merge-intervals"},
           {"text": "local best is safe?", "p": 0, "kind": 1, "pick": 6, "scene": ""},
           {"text": "Greedy", "p": 7, "kind": 2, "pick": -1, "scene": "greedy"},
-          {"text": "pairs cancel?", "p": 0, "kind": 1, "pick": 7, "scene": ""},
+          {"text": "pairs cancel?", "p": 0, "kind": 1, "pick": 8, "scene": ""},
           {"text": "Bit tricks", "p": 9, "kind": 2, "pick": -1, "scene": "bit-manipulation"}
         ],
         "dp_3": [
@@ -4152,9 +4253,14 @@
             "why": "Meeting Rooms II: order & selection, and the problem asks \"overlapping ranges?\" → Merge intervals."
           },
           {
-            "name": "Jump Game",
+            "name": "Jump Game I",
             "on": [1, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0],
-            "why": "Jump Game: order & selection, and the problem asks \"local best is safe?\" → Greedy."
+            "why": "Jump Game I: order & selection, and the problem asks \"local best is safe?\" → Greedy."
+          },
+          {
+            "name": "Jump Game II",
+            "on": [1, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0],
+            "why": "Jump Game II: order & selection, and the problem asks \"local best is safe?\" → Greedy."
           },
           {
             "name": "Single Number",
@@ -4329,7 +4435,7 @@
             {"type": "slider"}
           ],
           "sliders": [
-            {"id": "problem", "label": "Problem", "min": 0, "max": 43, "step": 1, "default": 0, "valueExpr": "dataTable('dp_root', problem, 'name')", "reset": true}
+            {"id": "problem", "label": "Problem", "min": 0, "max": 44, "step": 1, "default": 0, "valueExpr": "dataTable('dp_root', problem, 'name')", "reset": true}
           ],
           "add": [
             {
@@ -4514,7 +4620,7 @@
             {"type": "slider"}
           ],
           "sliders": [
-            {"id": "problem", "label": "Problem", "min": 0, "max": 7, "step": 1, "default": 0, "valueExpr": "dataTable('dp_3', problem, 'name')", "reset": true}
+            {"id": "problem", "label": "Problem", "min": 0, "max": 8, "step": 1, "default": 0, "valueExpr": "dataTable('dp_3', problem, 'name')", "reset": true}
           ],
           "add": [
             {
@@ -11055,10 +11161,677 @@
           {"i": 4, "jump": 4, "reach": 3, "ok": -1, "tip_reach": "\\text{reach} = \\max(\\text{reach}, i + \\text{jump}) = \\max(3, 3 + 0) = 3", "ln_reach": 6, "line": 3, "message": "Stand on index 4; it allows a jump of up to 4.", "status": "Running", "running": 1},
           {"i": 4, "jump": 4, "reach": 3, "ok": -1, "tip_reach": "\\text{reach} = \\max(\\text{reach}, i + \\text{jump}) = \\max(3, 3 + 0) = 3", "ln_reach": 6, "line": 4, "message": "Is index 4 beyond reach = 3?", "status": "Running", "running": 1},
           {"i": 4, "jump": 4, "reach": 3, "ok": 0, "tip_reach": "\\text{reach} = \\max(\\text{reach}, i + \\text{jump}) = \\max(3, 3 + 0) = 3", "ln_reach": 6, "line": 5, "message": "Yes: index 4 cannot be reached, so neither can the end.", "status": "Done", "running": 0}
+        ],
+        "prep_new_reach": [
+          {
+            "nums": [3, 2, 1, 0, 4],
+            "reach": 0,
+            "i": 0,
+            "land": -1,
+            "now": 0,
+            "pick": 0,
+            "callText": "call 1 of 3: new_reach(nums, 0, 0)",
+            "reachText": "reach = 0",
+            "iText": "i = 0",
+            "landText": "land: —",
+            "outText": "returns: —",
+            "line": 1,
+            "message": "There is no loop here: the function makes ONE decision, and it is called 3 times, on 3 separate moments. reach is the farthest index known to be reachable (lit cells). First call: reach = 0, standing on index 0.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "nums": [3, 2, 1, 0, 4],
+            "reach": 0,
+            "i": 0,
+            "land": -1,
+            "now": 0,
+            "pick": 0,
+            "callText": "call 1 of 3: new_reach(nums, 0, 0)",
+            "reachText": "reach = 0",
+            "iText": "i = 0",
+            "landText": "land: —",
+            "outText": "returns: —",
+            "line": 2,
+            "message": "0 > 0 is False: index 0 is within reach, so we can stand on it.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "nums": [3, 2, 1, 0, 4],
+            "reach": 0,
+            "i": 0,
+            "land": 3,
+            "now": 0,
+            "pick": 0,
+            "callText": "call 1 of 3: new_reach(nums, 0, 0)",
+            "reachText": "reach = 0",
+            "iText": "i = 0",
+            "landText": "land = 0 + 3 = 3",
+            "outText": "returns: —",
+            "line": 4,
+            "message": "nums[0] = 3: from index 0 a jump lands on 3 at the farthest, or anywhere before it.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "nums": [3, 2, 1, 0, 4],
+            "reach": 0,
+            "i": 0,
+            "land": 3,
+            "now": 3,
+            "pick": 1,
+            "callText": "call 1 of 3: new_reach(nums, 0, 0)",
+            "reachText": "reach = 0",
+            "iText": "i = 0",
+            "landText": "land = 0 + 3 = 3",
+            "outText": "returns max(0, 3) = 3",
+            "line": 5,
+            "message": "3 is farther than 0: reach is pushed to 3.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "nums": [3, 2, 1, 0, 4],
+            "reach": 3,
+            "i": 2,
+            "land": -1,
+            "now": 3,
+            "pick": 0,
+            "callText": "call 2 of 3: new_reach(nums, 3, 2)",
+            "reachText": "reach = 3",
+            "iText": "i = 2",
+            "landText": "land: —",
+            "outText": "returns: —",
+            "line": 1,
+            "message": "A new call, not the next pass of a loop: reach = 3, standing on index 2.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "nums": [3, 2, 1, 0, 4],
+            "reach": 3,
+            "i": 2,
+            "land": -1,
+            "now": 3,
+            "pick": 0,
+            "callText": "call 2 of 3: new_reach(nums, 3, 2)",
+            "reachText": "reach = 3",
+            "iText": "i = 2",
+            "landText": "land: —",
+            "outText": "returns: —",
+            "line": 2,
+            "message": "2 > 3 is False: index 2 is within reach, so we can stand on it.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "nums": [3, 2, 1, 0, 4],
+            "reach": 3,
+            "i": 2,
+            "land": 3,
+            "now": 3,
+            "pick": 0,
+            "callText": "call 2 of 3: new_reach(nums, 3, 2)",
+            "reachText": "reach = 3",
+            "iText": "i = 2",
+            "landText": "land = 2 + 1 = 3",
+            "outText": "returns: —",
+            "line": 4,
+            "message": "nums[2] = 1: from index 2 a jump lands on 3 at the farthest, or anywhere before it.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "nums": [3, 2, 1, 0, 4],
+            "reach": 3,
+            "i": 2,
+            "land": 3,
+            "now": 3,
+            "pick": 2,
+            "callText": "call 2 of 3: new_reach(nums, 3, 2)",
+            "reachText": "reach = 3",
+            "iText": "i = 2",
+            "landText": "land = 2 + 1 = 3",
+            "outText": "returns max(3, 3) = 3",
+            "line": 5,
+            "message": "3 is no farther than 3: reach stays 3. A shorter jump never pulls it back.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "nums": [3, 2, 1, 0, 4],
+            "reach": 3,
+            "i": 4,
+            "land": -1,
+            "now": 3,
+            "pick": 0,
+            "callText": "call 3 of 3: new_reach(nums, 3, 4)",
+            "reachText": "reach = 3",
+            "iText": "i = 4",
+            "landText": "land: —",
+            "outText": "returns: —",
+            "line": 1,
+            "message": "A new call, not the next pass of a loop: reach = 3, standing on index 4.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "nums": [3, 2, 1, 0, 4],
+            "reach": 3,
+            "i": 4,
+            "land": -1,
+            "now": 3,
+            "pick": 0,
+            "callText": "call 3 of 3: new_reach(nums, 3, 4)",
+            "reachText": "reach = 3",
+            "iText": "i = 4",
+            "landText": "land: —",
+            "outText": "returns: —",
+            "line": 2,
+            "message": "4 > 3: index 4 is past reach. No jump found so far lands on it.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "nums": [3, 2, 1, 0, 4],
+            "reach": 3,
+            "i": 4,
+            "land": -1,
+            "now": 3,
+            "pick": 3,
+            "callText": "call 3 of 3: new_reach(nums, 3, 4)",
+            "reachText": "reach = 3",
+            "iText": "i = 4",
+            "landText": "land: —",
+            "outText": "returns None: stuck",
+            "line": 3,
+            "message": "Stuck: index 4 cannot be reached, so its jump of 4 is no use, however long it is. The whole rule: an index past reach means stuck. Otherwise a jump from it lands at i + nums[i], and reach becomes the farther of the two. The main code makes this decision for every index, and never tries the jumps one by one.",
+            "status": "Done",
+            "running": 0
+          }
+        ],
+        "prep_min_jumps": [
+          {
+            "nums": [2, 3, 1, 1, 2, 1, 4],
+            "i": -1,
+            "reach": 0,
+            "end": 0,
+            "start": 0,
+            "jumps": 0,
+            "iText": "i: —",
+            "reachText": "reach = 0",
+            "endText": "end = 0",
+            "jumpsText": "jumps = 0",
+            "cmpText": "i == end: —",
+            "line": 2,
+            "message": "The same array game, a new question: not whether the last index can be reached (here it can), but the FEWEST jumps that get there.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "nums": [2, 3, 1, 1, 2, 1, 4],
+            "i": -1,
+            "reach": 0,
+            "end": 0,
+            "start": 0,
+            "jumps": 0,
+            "iText": "i: —",
+            "reachText": "reach = 0",
+            "endText": "end = 0",
+            "jumpsText": "jumps = 0",
+            "cmpText": "i == end: —",
+            "line": 3,
+            "message": "end closes the range that the jumps taken so far can land in. With no jumps, that range is index 0 alone.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "nums": [2, 3, 1, 1, 2, 1, 4],
+            "i": -1,
+            "reach": 0,
+            "end": 0,
+            "start": 0,
+            "jumps": 0,
+            "iText": "i: —",
+            "reachText": "reach = 0",
+            "endText": "end = 0",
+            "jumpsText": "jumps = 0",
+            "cmpText": "i == end: —",
+            "line": 4,
+            "message": "reach is as before: the farthest index found so far. Here it means where ONE MORE jump could land.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "nums": [2, 3, 1, 1, 2, 1, 4],
+            "i": 0,
+            "reach": 0,
+            "end": 0,
+            "start": 0,
+            "jumps": 0,
+            "iText": "i = 0",
+            "reachText": "reach = 0",
+            "endText": "end = 0",
+            "jumpsText": "jumps = 0",
+            "cmpText": "i == end: —",
+            "line": 5,
+            "message": "Walk every index but the last: standing on the last index needs no further jump. Index 0.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "nums": [2, 3, 1, 1, 2, 1, 4],
+            "i": 0,
+            "reach": 2,
+            "end": 0,
+            "start": 0,
+            "jumps": 0,
+            "iText": "i = 0",
+            "reachText": "reach = max(0, 0 + 2) = 2",
+            "endText": "end = 0",
+            "jumpsText": "jumps = 0",
+            "cmpText": "i == end: —",
+            "line": 6,
+            "message": "From index 0 a jump lands on 2: reach grows to 2. This is the new_reach decision from the prep step.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "nums": [2, 3, 1, 1, 2, 1, 4],
+            "i": 0,
+            "reach": 2,
+            "end": 0,
+            "start": 0,
+            "jumps": 0,
+            "iText": "i = 0",
+            "reachText": "reach = max(0, 0 + 2) = 2",
+            "endText": "end = 0",
+            "jumpsText": "jumps = 0",
+            "cmpText": "i == end: 0 == 0 = True",
+            "line": 7,
+            "message": "Index 0 is the last one of the range 0..0. Every index in it has been looked at, so reach = 2 is the best any of them can do.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "nums": [2, 3, 1, 1, 2, 1, 4],
+            "i": 0,
+            "reach": 2,
+            "end": 0,
+            "start": 0,
+            "jumps": 1,
+            "iText": "i = 0",
+            "reachText": "reach = max(0, 0 + 2) = 2",
+            "endText": "end = 0",
+            "jumpsText": "jumps = 1",
+            "cmpText": "i == end: 0 == 0 = True",
+            "line": 8,
+            "message": "To get past index 0, one more jump is needed: jumps = 1. Which index it leaves from does not matter for the count.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "nums": [2, 3, 1, 1, 2, 1, 4],
+            "i": 0,
+            "reach": 2,
+            "end": 2,
+            "start": 1,
+            "jumps": 1,
+            "iText": "i = 0",
+            "reachText": "reach = max(0, 0 + 2) = 2",
+            "endText": "end = reach = 2",
+            "jumpsText": "jumps = 1",
+            "cmpText": "i == end: 0 == 0 = True",
+            "line": 9,
+            "message": "That jump lands anywhere in 1..2: the new range.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "nums": [2, 3, 1, 1, 2, 1, 4],
+            "i": 1,
+            "reach": 2,
+            "end": 2,
+            "start": 1,
+            "jumps": 1,
+            "iText": "i = 1",
+            "reachText": "reach = max(0, 0 + 2) = 2",
+            "endText": "end = reach = 2",
+            "jumpsText": "jumps = 1",
+            "cmpText": "i == end: —",
+            "line": 5,
+            "message": "Index 1, inside the range 1..2 that 1 jump can land in.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "nums": [2, 3, 1, 1, 2, 1, 4],
+            "i": 1,
+            "reach": 4,
+            "end": 2,
+            "start": 1,
+            "jumps": 1,
+            "iText": "i = 1",
+            "reachText": "reach = max(2, 1 + 3) = 4",
+            "endText": "end = reach = 2",
+            "jumpsText": "jumps = 1",
+            "cmpText": "i == end: —",
+            "line": 6,
+            "message": "From index 1 a jump lands on 4: reach grows to 4. This is the new_reach decision from the prep step.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "nums": [2, 3, 1, 1, 2, 1, 4],
+            "i": 1,
+            "reach": 4,
+            "end": 2,
+            "start": 1,
+            "jumps": 1,
+            "iText": "i = 1",
+            "reachText": "reach = max(2, 1 + 3) = 4",
+            "endText": "end = reach = 2",
+            "jumpsText": "jumps = 1",
+            "cmpText": "i == end: 1 == 2 = False",
+            "line": 7,
+            "message": "Index 1 is not the end of the range yet: index 2 may still push reach farther, so it is too early to count a jump.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "nums": [2, 3, 1, 1, 2, 1, 4],
+            "i": 2,
+            "reach": 4,
+            "end": 2,
+            "start": 1,
+            "jumps": 1,
+            "iText": "i = 2",
+            "reachText": "reach = max(2, 1 + 3) = 4",
+            "endText": "end = reach = 2",
+            "jumpsText": "jumps = 1",
+            "cmpText": "i == end: —",
+            "line": 5,
+            "message": "Index 2, inside the range 1..2 that 1 jump can land in.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "nums": [2, 3, 1, 1, 2, 1, 4],
+            "i": 2,
+            "reach": 4,
+            "end": 2,
+            "start": 1,
+            "jumps": 1,
+            "iText": "i = 2",
+            "reachText": "reach = max(4, 2 + 1) = 4",
+            "endText": "end = reach = 2",
+            "jumpsText": "jumps = 1",
+            "cmpText": "i == end: —",
+            "line": 6,
+            "message": "From index 2 a jump lands on 3, no farther than reach = 4.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "nums": [2, 3, 1, 1, 2, 1, 4],
+            "i": 2,
+            "reach": 4,
+            "end": 2,
+            "start": 1,
+            "jumps": 1,
+            "iText": "i = 2",
+            "reachText": "reach = max(4, 2 + 1) = 4",
+            "endText": "end = reach = 2",
+            "jumpsText": "jumps = 1",
+            "cmpText": "i == end: 2 == 2 = True",
+            "line": 7,
+            "message": "Index 2 is the last one of the range 1..2. Every index in it has been looked at, so reach = 4 is the best any of them can do.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "nums": [2, 3, 1, 1, 2, 1, 4],
+            "i": 2,
+            "reach": 4,
+            "end": 2,
+            "start": 1,
+            "jumps": 2,
+            "iText": "i = 2",
+            "reachText": "reach = max(4, 2 + 1) = 4",
+            "endText": "end = reach = 2",
+            "jumpsText": "jumps = 2",
+            "cmpText": "i == end: 2 == 2 = True",
+            "line": 8,
+            "message": "To get past index 2, one more jump is needed: jumps = 2. Which index it leaves from does not matter for the count.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "nums": [2, 3, 1, 1, 2, 1, 4],
+            "i": 2,
+            "reach": 4,
+            "end": 4,
+            "start": 3,
+            "jumps": 2,
+            "iText": "i = 2",
+            "reachText": "reach = max(4, 2 + 1) = 4",
+            "endText": "end = reach = 4",
+            "jumpsText": "jumps = 2",
+            "cmpText": "i == end: 2 == 2 = True",
+            "line": 9,
+            "message": "That jump lands anywhere in 3..4: the new range.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "nums": [2, 3, 1, 1, 2, 1, 4],
+            "i": 3,
+            "reach": 4,
+            "end": 4,
+            "start": 3,
+            "jumps": 2,
+            "iText": "i = 3",
+            "reachText": "reach = max(4, 2 + 1) = 4",
+            "endText": "end = reach = 4",
+            "jumpsText": "jumps = 2",
+            "cmpText": "i == end: —",
+            "line": 5,
+            "message": "Index 3, inside the range 3..4 that 2 jumps can land in.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "nums": [2, 3, 1, 1, 2, 1, 4],
+            "i": 3,
+            "reach": 4,
+            "end": 4,
+            "start": 3,
+            "jumps": 2,
+            "iText": "i = 3",
+            "reachText": "reach = max(4, 3 + 1) = 4",
+            "endText": "end = reach = 4",
+            "jumpsText": "jumps = 2",
+            "cmpText": "i == end: —",
+            "line": 6,
+            "message": "From index 3 a jump lands on 4, no farther than reach = 4.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "nums": [2, 3, 1, 1, 2, 1, 4],
+            "i": 3,
+            "reach": 4,
+            "end": 4,
+            "start": 3,
+            "jumps": 2,
+            "iText": "i = 3",
+            "reachText": "reach = max(4, 3 + 1) = 4",
+            "endText": "end = reach = 4",
+            "jumpsText": "jumps = 2",
+            "cmpText": "i == end: 3 == 4 = False",
+            "line": 7,
+            "message": "Index 3 is not the end of the range yet: index 4 may still push reach farther, so it is too early to count a jump.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "nums": [2, 3, 1, 1, 2, 1, 4],
+            "i": 4,
+            "reach": 4,
+            "end": 4,
+            "start": 3,
+            "jumps": 2,
+            "iText": "i = 4",
+            "reachText": "reach = max(4, 3 + 1) = 4",
+            "endText": "end = reach = 4",
+            "jumpsText": "jumps = 2",
+            "cmpText": "i == end: —",
+            "line": 5,
+            "message": "Index 4, inside the range 3..4 that 2 jumps can land in.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "nums": [2, 3, 1, 1, 2, 1, 4],
+            "i": 4,
+            "reach": 6,
+            "end": 4,
+            "start": 3,
+            "jumps": 2,
+            "iText": "i = 4",
+            "reachText": "reach = max(4, 4 + 2) = 6",
+            "endText": "end = reach = 4",
+            "jumpsText": "jumps = 2",
+            "cmpText": "i == end: —",
+            "line": 6,
+            "message": "From index 4 a jump lands on 6: reach grows to 6. This is the new_reach decision from the prep step.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "nums": [2, 3, 1, 1, 2, 1, 4],
+            "i": 4,
+            "reach": 6,
+            "end": 4,
+            "start": 3,
+            "jumps": 2,
+            "iText": "i = 4",
+            "reachText": "reach = max(4, 4 + 2) = 6",
+            "endText": "end = reach = 4",
+            "jumpsText": "jumps = 2",
+            "cmpText": "i == end: 4 == 4 = True",
+            "line": 7,
+            "message": "Index 4 is the last one of the range 3..4. Every index in it has been looked at, so reach = 6 is the best any of them can do.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "nums": [2, 3, 1, 1, 2, 1, 4],
+            "i": 4,
+            "reach": 6,
+            "end": 4,
+            "start": 3,
+            "jumps": 3,
+            "iText": "i = 4",
+            "reachText": "reach = max(4, 4 + 2) = 6",
+            "endText": "end = reach = 4",
+            "jumpsText": "jumps = 3",
+            "cmpText": "i == end: 4 == 4 = True",
+            "line": 8,
+            "message": "To get past index 4, one more jump is needed: jumps = 3. Which index it leaves from does not matter for the count.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "nums": [2, 3, 1, 1, 2, 1, 4],
+            "i": 4,
+            "reach": 6,
+            "end": 6,
+            "start": 5,
+            "jumps": 3,
+            "iText": "i = 4",
+            "reachText": "reach = max(4, 4 + 2) = 6",
+            "endText": "end = reach = 6",
+            "jumpsText": "jumps = 3",
+            "cmpText": "i == end: 4 == 4 = True",
+            "line": 9,
+            "message": "That jump lands anywhere in 5..6: the new range. It holds the last index, 6.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "nums": [2, 3, 1, 1, 2, 1, 4],
+            "i": 5,
+            "reach": 6,
+            "end": 6,
+            "start": 5,
+            "jumps": 3,
+            "iText": "i = 5",
+            "reachText": "reach = max(4, 4 + 2) = 6",
+            "endText": "end = reach = 6",
+            "jumpsText": "jumps = 3",
+            "cmpText": "i == end: —",
+            "line": 5,
+            "message": "Index 5, inside the range 5..6 that 3 jumps can land in.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "nums": [2, 3, 1, 1, 2, 1, 4],
+            "i": 5,
+            "reach": 6,
+            "end": 6,
+            "start": 5,
+            "jumps": 3,
+            "iText": "i = 5",
+            "reachText": "reach = max(6, 5 + 1) = 6",
+            "endText": "end = reach = 6",
+            "jumpsText": "jumps = 3",
+            "cmpText": "i == end: —",
+            "line": 6,
+            "message": "From index 5 a jump lands on 6, no farther than reach = 6.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "nums": [2, 3, 1, 1, 2, 1, 4],
+            "i": 5,
+            "reach": 6,
+            "end": 6,
+            "start": 5,
+            "jumps": 3,
+            "iText": "i = 5",
+            "reachText": "reach = max(6, 5 + 1) = 6",
+            "endText": "end = reach = 6",
+            "jumpsText": "jumps = 3",
+            "cmpText": "i == end: 5 == 6 = False",
+            "line": 7,
+            "message": "Index 5 is not the end of the range yet: index 6 may still push reach farther, so it is too early to count a jump.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "nums": [2, 3, 1, 1, 2, 1, 4],
+            "i": 5,
+            "reach": 6,
+            "end": 6,
+            "start": 5,
+            "jumps": 3,
+            "iText": "i = 5",
+            "reachText": "reach = max(6, 5 + 1) = 6",
+            "endText": "end = reach = 6",
+            "jumpsText": "jumps = 3",
+            "cmpText": "i == end: 5 == 6 = False",
+            "line": 10,
+            "message": "3 jumps. Each range is everything one more jump can land in, so the indices are sorted by how many jumps they cost, and the last index is taken at the first range that holds it. No path was ever tried: one pass, O(n).",
+            "status": "Done",
+            "running": 0
+          }
         ]
       },
-      "markdown": "# Take the best step now (greedy)\n\n**Problem:** Each value is the longest jump allowed from that index. Starting at index 0, can you reach the last index?\n\n**Example:** nums = [3, 2, 1, 0, 4] → False: every path gets stuck on the 0.\n\n**Signal:** a sequence of choices where the locally best choice never hurts later ones, often \"can you reach…\", \"minimum number of…\", or scheduling.\n\nJump game: each value is the longest jump allowed from that index. Instead of exploring every path, keep one number, **reach**: the farthest index any path found so far can get to. Walking left to right, every index up to reach is reachable (gold), and each one may push reach farther. If the walk ever steps past reach, the rest is cut off.\n\nA greedy solution needs an argument for why the local choice is safe; here, any index within reach is as good as any other for extending it. O(n) time, O(1) space.\n\nUse the execution player to step through, or open **Code** to see the active Python line. The code is display-only; every view reads the same recorded execution snapshot.\n\n**Practice:** Jump Game, Jump Game II, Gas Station, Non-overlapping Intervals.",
-      "prompt": "Explain why tracking only the farthest reach is enough, and why greedy needs a safety argument. Ask the learner to predict whether the walk will get stuck before it does.",
+      "markdown": "# Take the best step now (greedy)\n\n**Problem:** Each value is the longest jump allowed from that index. Starting at index 0, can you reach the last index?\n\n**Example:** nums = [3, 2, 1, 0, 4] → False: every path gets stuck on the 0.\n\n**Signal:** a sequence of choices where the locally best choice never hurts later ones, often \"can you reach…\", \"minimum number of…\", or scheduling.\n\n**Before the algorithm (the first step), Prep: stuck, or a farther reach** makes its one decision in three separate calls on this array: an index past reach is stuck; otherwise a jump from it lands at `i + nums[i]`, and reach becomes the farther of the two.\n\n**After the algorithm (the last step), Fewest jumps (Jump Game II)** asks a second question of the same reach, on **[2, 3, 1, 1, 2, 1, 4]**, where the end can be reached: how few jumps get there. It counts a jump each time the walk uses up the range the jumps so far can land in.\n\nJump Game I: each value is the longest jump allowed from that index. Instead of exploring every path, keep one number, **reach**: the farthest index any path found so far can get to. Walking left to right, every index up to reach is reachable (gold), and each one may push reach farther. If the walk ever steps past reach, the rest is cut off.\n\nA greedy solution needs an argument for why the local choice is safe; here, any index within reach is as good as any other for extending it. O(n) time, O(1) space.\n\nUse the execution player to step through, or open **Code** to see the active Python line. The code is display-only; every view reads the same recorded execution snapshot.\n\n**Practice:** Jump Game, Jump Game II, Gas Station, Non-overlapping Intervals.",
+      "prompt": "Explain why tracking only the farthest reach is enough, and why greedy needs a safety argument. Ask the learner to predict whether the walk will get stuck before it does. On the prep step (stuck, or a farther reach), each call is one decision: ask whether i is within reach, where a jump from i lands, and whether that moves reach, before the code answers. On the last step (fewest jumps, Jump Game II), the end can be reached and the question is how few jumps: ask the learner which indices the jumps so far can land on, and whether a jump is counted at this index, before the code answers.",
       "elements": [
         {
           "id": "grid",
@@ -11074,9 +11847,81 @@
       ],
       "steps": [
         {
+          "id": "prep-new-reach",
+          "title": "Prep: stuck, or a farther reach",
+          "description": "Standing on index i with the reach so far: past reach is stuck. Otherwise a jump from i lands at i + nums[i], and reach becomes the farther of the two.",
+          "descriptionExpr": "dataTable('prep_new_reach', frame, 'message')",
+          "sliders": [
+            {"id": "frame", "label": "Execution state", "min": 0, "max": 10, "step": 1, "default": 0}
+          ],
+          "codeRef": {"file": "greedy-prep-new-reach", "lineExpr": "dataTable('prep_new_reach', frame, 'line')"},
+          "add": [
+            {
+              "id": "nums",
+              "type": "array",
+              "itemType": "number",
+              "origin": [-4.5, 1.2, 0],
+              "cellSize": 1.35,
+              "fontSize": 16,
+              "indexFontSize": 10,
+              "label": "nums",
+              "labelSide": "left",
+              "axisLabels": "plane",
+              "lengthExpr": "arrayCount(dataTable('prep_new_reach', frame, 'nums'))",
+              "valueExpr": "arrayAt(dataTable('prep_new_reach', frame, 'nums'), idx)",
+              "highlightExpr": "idx <= dataTable('prep_new_reach', frame, 'now')",
+              "colorExpr": "dataTable('prep_new_reach', frame, 'pick') == 3 and idx == dataTable('prep_new_reach', frame, 'i') ? '#e06c75' : (dataTable('prep_new_reach', frame, 'land') >= 0 and idx == dataTable('prep_new_reach', frame, 'land') ? '#77bfae' : '')",
+              "markers": [
+                {"type": "step_marker", "indexName": "i", "indexExpr": "dataTable('prep_new_reach', frame, 'i')", "color": "#f1c65b"},
+                {"type": "step_marker", "indexName": "reach", "indexExpr": "dataTable('prep_new_reach', frame, 'now')", "color": "#e67db0"},
+                {"type": "step_marker", "indexName": "land", "indexExpr": "dataTable('prep_new_reach', frame, 'land')", "visibleExpr": "dataTable('prep_new_reach', frame, 'land') >= 0", "color": "#77bfae"}
+              ]
+            },
+            {
+              "id": "call",
+              "type": "expression_label",
+              "position": [-4, -2.6, 0],
+              "textExpr": "dataTable('prep_new_reach', frame, 'callText')"
+            },
+            {
+              "id": "reach",
+              "type": "expression_label",
+              "position": [-4, -2.6, 0],
+              "textExpr": "dataTable('prep_new_reach', frame, 'reachText')",
+              "connectTo": {"object": "nums", "indexExpr": "dataTable('prep_new_reach', frame, 'reach')"}
+            },
+            {
+              "id": "i",
+              "type": "expression_label",
+              "position": [-4, -2.6, 0],
+              "textExpr": "dataTable('prep_new_reach', frame, 'iText')",
+              "connectTo": {"object": "nums", "indexExpr": "dataTable('prep_new_reach', frame, 'i')"}
+            },
+            {
+              "id": "land",
+              "type": "expression_label",
+              "position": [4, -2.6, 0],
+              "textExpr": "dataTable('prep_new_reach', frame, 'landText')",
+              "connectTo": {"object": "nums", "indexExpr": "dataTable('prep_new_reach', frame, 'land')"}
+            },
+            {
+              "id": "out",
+              "type": "expression_label",
+              "position": [4, -2.6, 0],
+              "textExpr": "dataTable('prep_new_reach', frame, 'outText')",
+              "highlightExpr": "dataTable('prep_new_reach', frame, 'pick') > 0"
+            }
+          ]
+        },
+        {
+          "remove": [
+            {"id": "*"},
+            {"type": "slider"}
+          ],
+          "codeRef": {"file": "greedy", "lineExpr": "dataTable('trace', frame, 'line')"},
           "id": "run",
-          "title": "Run the algorithm",
-          "description": "Follow the highlighted code line with the execution player.",
+          "title": "Can you reach the end (Jump Game I)",
+          "description": "Walk the array once, keeping the farthest index that can be reached: an index past it means stuck.",
           "descriptionExpr": "dataTable('trace', frame, 'message')",
           "sliders": [
             {"id": "frame", "label": "Execution state", "min": 0, "max": 15, "step": 1, "default": 0}
@@ -11125,10 +11970,80 @@
               "textExpr": "concat('can reach end = ', dataTable('trace', frame, 'ok') < 0 ? '?' : (dataTable('trace', frame, 'ok') == 1 ? 'True' : 'False'))"
             }
           ]
+        },
+        {
+          "id": "min-jumps",
+          "title": "Fewest jumps (Jump Game II)",
+          "description": "The same reach, on an array where the end can be reached: count a jump each time the walk uses up the range the jumps so far can land in.",
+          "descriptionExpr": "dataTable('prep_min_jumps', frame, 'message')",
+          "sliders": [
+            {"id": "frame", "label": "Execution state", "min": 0, "max": 27, "step": 1, "default": 0}
+          ],
+          "codeRef": {"file": "greedy-min-jumps", "lineExpr": "dataTable('prep_min_jumps', frame, 'line')"},
+          "add": [
+            {
+              "id": "nums",
+              "type": "array",
+              "itemType": "number",
+              "origin": [-5, 1.2, 0],
+              "cellSize": 1.35,
+              "fontSize": 16,
+              "indexFontSize": 10,
+              "label": "nums",
+              "labelSide": "left",
+              "axisLabels": "plane",
+              "lengthExpr": "arrayCount(dataTable('prep_min_jumps', frame, 'nums'))",
+              "valueExpr": "arrayAt(dataTable('prep_min_jumps', frame, 'nums'), idx)",
+              "highlightExpr": "idx <= dataTable('prep_min_jumps', frame, 'end')",
+              "colorExpr": "idx >= dataTable('prep_min_jumps', frame, 'start') and idx <= dataTable('prep_min_jumps', frame, 'end') ? '#f1c65b' : ''",
+              "markers": [
+                {"type": "step_marker", "indexName": "i", "indexExpr": "dataTable('prep_min_jumps', frame, 'i')", "visibleExpr": "dataTable('prep_min_jumps', frame, 'i') >= 0", "color": "#f1c65b"},
+                {"type": "step_marker", "indexName": "end", "indexExpr": "dataTable('prep_min_jumps', frame, 'end')", "color": "#77bfae"},
+                {"type": "step_marker", "indexName": "reach", "indexExpr": "dataTable('prep_min_jumps', frame, 'reach')", "color": "#e67db0"}
+              ]
+            },
+            {
+              "id": "i",
+              "type": "expression_label",
+              "position": [-4.5, -2.6, 0],
+              "textExpr": "dataTable('prep_min_jumps', frame, 'iText')",
+              "connectTo": {"object": "nums", "indexExpr": "dataTable('prep_min_jumps', frame, 'i')"}
+            },
+            {
+              "id": "reach",
+              "type": "expression_label",
+              "position": [-4.5, -2.6, 0],
+              "textExpr": "dataTable('prep_min_jumps', frame, 'reachText')",
+              "connectTo": {"object": "nums", "indexExpr": "dataTable('prep_min_jumps', frame, 'reach')"}
+            },
+            {
+              "id": "end",
+              "type": "expression_label",
+              "position": [-4.5, -2.6, 0],
+              "textExpr": "dataTable('prep_min_jumps', frame, 'endText')",
+              "connectTo": {"object": "nums", "indexExpr": "dataTable('prep_min_jumps', frame, 'end')"}
+            },
+            {
+              "id": "cmp",
+              "type": "expression_label",
+              "position": [4, -2.6, 0],
+              "textExpr": "dataTable('prep_min_jumps', frame, 'cmpText')"
+            },
+            {
+              "id": "jumps",
+              "type": "expression_label",
+              "position": [4, -2.6, 0],
+              "textExpr": "dataTable('prep_min_jumps', frame, 'jumpsText')"
+            }
+          ],
+          "remove": [
+            {"id": "*"},
+            {"type": "slider"}
+          ]
         }
       ],
       "stepPlayback": {"slider": "frame", "intervalMs": 1200},
-      "codeRef": {"file": "greedy", "lineExpr": "dataTable('trace', frame, 'line')"}
+      "codeRef": {"file": "greedy-prep-new-reach", "lineExpr": "dataTable('prep_new_reach', frame, 'line')"}
     },
     {
       "id": "bit-manipulation",

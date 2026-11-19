@@ -750,3 +750,39 @@ test('merge intervals has a prep step: merge or start new, one decision per call
  assert.deepEqual(done.map(kind),['stretch','gap','touch','inside']);
 
 });
+test('greedy has a prep step: stuck, or a farther reach, one decision per call',async()=>{
+ const P=await import('./prep.js');
+ const lesson=JSON.parse(readFileSync(new URL('../../../scenes/draft/common-algorithm-patterns.json',import.meta.url),'utf8'));
+ const scene=lesson.scenes.find((s:{id:string})=>s.id==='greedy');
+ assert.deepEqual(scene.steps.slice(0,2).map((s:{id:string})=>s.id),['prep-new-reach','run']);
+ assert.deepEqual(scene.steps.map((s:{id:string})=>s.id),['prep-new-reach','run','min-jumps']);
+ assert.equal(scene.steps[0].title,'Prep: stuck, or a farther reach');
+ const trace=scene.data.prep_new_reach as Frame[],lines=P.PREP_NEW_REACH_SOURCE.split('\n');
+ for(const f of trace)assert.ok(f.line>=1&&f.line<=lines.length&&lines[f.line-1]!.trim());
+ assert.equal(trace.filter(f=>f.status==='Done').length,1);assert.equal(trace.at(-1)!.status,'Done');
+ // One call for each outcome, each agreeing with the rule the main code applies.
+ const done=trace.filter(f=>lines[f.line-1]!.includes('return'));
+ assert.deepEqual(done.map(f=>f.pick),[1,2,3]);
+ for(const f of done){
+  const nums=f.nums as number[],reach=f.reach as number,i=f.i as number;
+  if(f.pick===3)assert.ok(i>reach);else assert.equal(f.now,Math.max(reach,i+nums[i]!));
+ }
+ assert.deepEqual(done[0]!.nums,IN.greedy.nums);
+});
+test('greedy ends with Jump Game II: the fewest jumps, checked against a search of every path',async()=>{
+ const P=await import('./prep.js');
+ const fewest=(nums:number[])=>{const d=nums.map(()=>Infinity);d[0]=0;
+  for(let i=0;i<nums.length;i++)for(let j=i+1;j<=Math.min(nums.length-1,i+nums[i]!);j++)d[j]=Math.min(d[j]!,d[i]!+1);return d.at(-1)!;};
+ for(const nums of [IN.greedy.reachable,[0],[1,1],[2,3,1,1,4],[5,1,1,1,1,1],[1,2,1,1,1],[2,1]]){
+  const trace=P.minJumpsTrace(nums) as Frame[];
+  assert.equal(trace.at(-1)!.jumps,fewest(nums));
+  assert.equal(trace.filter(f=>f.status==='Done').length,1);assert.equal(trace.at(-1)!.status,'Done');
+ }
+ assert.equal(fewest(IN.greedy.reachable),3);
+ const lesson=JSON.parse(readFileSync(new URL('../../../scenes/draft/common-algorithm-patterns.json',import.meta.url),'utf8'));
+ const scene=lesson.scenes.find((s:{id:string})=>s.id==='greedy'),step=scene.steps.at(-1);
+ assert.equal(step.title,'Fewest jumps (Jump Game II)');
+ assert.equal(scene.steps[1].title,'Can you reach the end (Jump Game I)');
+ const lines=P.MIN_JUMPS_SOURCE.split('\n');
+ for(const f of scene.data.prep_min_jumps as Frame[])assert.ok(f.line>=1&&f.line<=lines.length&&lines[f.line-1]!.trim());
+});

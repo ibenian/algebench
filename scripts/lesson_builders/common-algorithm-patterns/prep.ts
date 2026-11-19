@@ -888,3 +888,86 @@ export function prepMergeOrNewTrace(calls: [[number, number], [number, number]][
     });
     return trace;
 }
+
+export const PREP_NEW_REACH_SOURCE = `def new_reach(nums, reach, i):
+    if i > reach:
+        return None  # stuck: no jump so far lands on i
+    land = i + nums[i]  # the farthest index a jump from i lands on
+    return max(reach, land)  # the farther of the two`;
+
+/**
+ * Stuck, or a farther reach: one decision per call, standing on index i with the reach so far. Per frame: nums,
+ * reach (as passed in), i, land (−1 not worked out), now (the reach to draw: the result once there is one),
+ * pick (0 none, 1 pushed, 2 kept, 3 stuck), and label texts.
+ */
+export function prepNewReachTrace(nums: number[], calls: [number, number][]) {
+    const L = lineIn(PREP_NEW_REACH_SOURCE);
+    const v = { nums, reach: 0, i: 0, land: -1, now: 0, pick: 0,
+        callText: 'call: —', reachText: 'reach: —', iText: 'i: —', landText: 'land: —', outText: 'returns: —' };
+    const { trace, emit } = recorder(v);
+    calls.forEach(([reach, i], c) => {
+        Object.assign(v, { reach, i, land: -1, now: reach, pick: 0,
+            callText: `call ${c + 1} of ${calls.length}: new_reach(nums, ${reach}, ${i})`, reachText: `reach = ${reach}`, iText: `i = ${i}`,
+            landText: 'land: —', outText: 'returns: —' });
+        emit(L('def new_reach('), c === 0 ? `There is no loop here: the function makes ONE decision, and it is called ${calls.length} times, on ${calls.length} separate moments. reach is the farthest index known to be reachable (lit cells). First call: reach = ${reach}, standing on index ${i}.`
+            : `A new call, not the next pass of a loop: reach = ${reach}, standing on index ${i}.`);
+        const stuck = i > reach, last = c === calls.length - 1;
+        const rule = 'The whole rule: an index past reach means stuck. Otherwise a jump from it lands at i + nums[i], and reach becomes the farther of the two. The main code makes this decision for every index, and never tries the jumps one by one.';
+        emit(L('if i > reach'), stuck ? `${i} > ${reach}: index ${i} is past reach. No jump found so far lands on it.` : `${i} > ${reach} is False: index ${i} is within reach, so we can stand on it.`);
+        if (stuck) {
+            v.pick = 3; v.outText = 'returns None: stuck';
+            emit(L('return None'), last ? `Stuck: index ${i} cannot be reached, so its jump of ${nums[i]} is no use, however long it is. ${rule}` : `Stuck: index ${i} cannot be reached, so its jump of ${nums[i]} is no use.`, last ? 'Done' : 'Running');
+            return;
+        }
+        const land = i + nums[i]!;
+        v.land = land; v.landText = `land = ${i} + ${nums[i]} = ${land}`;
+        emit(L('land = i + nums[i]'), `nums[${i}] = ${nums[i]}: from index ${i} a jump lands on ${land} at the farthest${nums[i] === 0 ? ', which is index ' + i + ' itself' : ', or anywhere before it'}.`);
+        const out = Math.max(reach, land);
+        Object.assign(v, { now: out, pick: land > reach ? 1 : 2, outText: `returns max(${reach}, ${land}) = ${out}` });
+        const said = land > reach ? `${land} is farther than ${reach}: reach is pushed to ${land}.` : `${land} is no farther than ${reach}: reach stays ${reach}. A shorter jump never pulls it back.`;
+        emit(L('return max(reach, land)'), last ? `${said} ${rule}` : said, last ? 'Done' : 'Running');
+    });
+    return trace;
+}
+
+export const MIN_JUMPS_SOURCE = `def min_jumps(nums):
+    jumps = 0
+    end = 0  # the farthest index the jumps taken so far land on
+    reach = 0  # the farthest index one more jump lands on
+    for i in range(len(nums) - 1):
+        reach = max(reach, i + nums[i])
+        if i == end:
+            jumps += 1  # the range is used up: one more jump
+            end = reach
+    return jumps`;
+
+/**
+ * Jump Game II: the fewest jumps to the last index, on an array where it can be reached. Per frame: nums, i (−1 before
+ * the walk), reach, end, start (the first index of the range the latest jump lands in), jumps, and label texts.
+ */
+export function minJumpsTrace(nums: number[]) {
+    const L = lineIn(MIN_JUMPS_SOURCE), n = nums.length;
+    const v = { nums, i: -1, reach: 0, end: 0, start: 0, jumps: 0,
+        iText: 'i: —', reachText: 'reach = 0', endText: 'end = 0', jumpsText: 'jumps = 0', cmpText: 'i == end: —' };
+    const { trace, emit } = recorder(v);
+    emit(L('jumps = 0'), `The same array game, a new question: not whether the last index can be reached (here it can), but the FEWEST jumps that get there.`);
+    emit(L('end = 0'), 'end closes the range that the jumps taken so far can land in. With no jumps, that range is index 0 alone.');
+    emit(L('reach = 0'), 'reach is as before: the farthest index found so far. Here it means where ONE MORE jump could land.');
+    for (let i = 0; i < n - 1; i++) {
+        Object.assign(v, { i, iText: `i = ${i}`, cmpText: 'i == end: —' });
+        emit(L('for i in range('), i === 0 ? `Walk every index but the last: standing on the last index needs no further jump. Index ${i}.` : `Index ${i}, inside the range ${v.start}..${v.end} that ${v.jumps} jump${v.jumps === 1 ? '' : 's'} can land in.`);
+        const old = v.reach, land = i + nums[i]!;
+        v.reach = Math.max(old, land); v.reachText = `reach = max(${old}, ${i} + ${nums[i]}) = ${v.reach}`;
+        emit(L('reach = max(reach, i + nums[i])'), land > old ? `From index ${i} a jump lands on ${land}: reach grows to ${land}. This is the new_reach decision from the prep step.` : `From index ${i} a jump lands on ${land}, no farther than reach = ${old}.`);
+        v.cmpText = `i == end: ${i} == ${v.end} = ${i === v.end ? 'True' : 'False'}`;
+        emit(L('if i == end'), i === v.end ? `Index ${i} is the last one of the range ${v.start}..${v.end}. Every index in it has been looked at, so reach = ${v.reach} is the best any of them can do.` : `Index ${i} is not the end of the range yet: index ${v.end} may still push reach farther, so it is too early to count a jump.`);
+        if (i === v.end) {
+            v.jumps++; v.jumpsText = `jumps = ${v.jumps}`;
+            emit(L('jumps += 1'), `To get past index ${v.end}, one more jump is needed: jumps = ${v.jumps}. Which index it leaves from does not matter for the count.`);
+            v.start = v.end + 1; v.end = v.reach; v.endText = `end = reach = ${v.end}`;
+            emit(L('end = reach'), `That jump lands anywhere in ${v.start}..${v.end}: the new range.${v.end >= n - 1 ? ` It holds the last index, ${n - 1}.` : ''}`);
+        }
+    }
+    emit(L('return jumps'), `${v.jumps} jumps. Each range is everything one more jump can land in, so the indices are sorted by how many jumps they cost, and the last index is taken at the first range that holds it. No path was ever tried: one pass, O(n).`, 'Done');
+    return trace;
+}
