@@ -37955,7 +37955,7 @@ function setupCodePractice() {
 	speak.innerHTML = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"currentColor\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z\"/></svg>";
 	tools.append(hide, coach, hint, speak, reset);
 	head.insertAdjacentHTML("beforeend", ICON_TYPE);
-	head.append(title, target, total, toggle);
+	head.append(title, target, toggle);
 	const bodyEl = el("div", "cp-body");
 	bodyEl.append(tools);
 	const chips = el("div", "cp-sections");
@@ -38053,7 +38053,7 @@ function setupCodePractice() {
 	const codeSummary = el("span", "cp-code-summary");
 	const codeToggle = foldButton();
 	codeHead.insertAdjacentHTML("beforeend", ICON_CODE);
-	codeHead.append(codeTitle, codeSummary, codeToggle);
+	codeHead.append(codeTitle, codeSummary, total, codeToggle);
 	bodyEl.append(codeHead, chips, editor, cheer, reportGrip, report);
 	const grip = el("div", "cp-resize");
 	grip.setAttribute("role", "separator");
@@ -39053,12 +39053,9 @@ function setupCodePractice() {
 			r.direction && `Next: ${r.direction}`
 		].filter(Boolean).join(" ").replace(/[`*]/g, ""), show ?? void 0);
 	}
-	const helpTool = tool("✋ Help me", "Let the assistant take the keyboard: the next step, this section, or the whole block");
-	helpTool.classList.add("cp-coach-only", "cp-help-tool");
 	const takeBack = tool("■ Take back", "Stop the assistant and type yourself again (Esc)");
 	takeBack.classList.add("cp-take-back");
 	takeBack.hidden = true;
-	tools.insertBefore(helpTool, reset);
 	tools.insertBefore(takeBack, reset);
 	const aiCaret = el("div", "cp-ai-caret");
 	aiCaret.hidden = true;
@@ -39233,7 +39230,7 @@ function setupCodePractice() {
 		else openAlternatives();
 	});
 	const questionTool = tool("? Question", "Ask about a piece of code: click a line (shift-click for more lines) or drag a box round any part, then type beside it: a question, an issue you see, or a change to make (Esc to cancel)");
-	tools.insertBefore(questionTool, helpTool);
+	tools.insertBefore(questionTool, takeBack);
 	questionTool.classList.add("cp-alt-keep");
 	const paintQuestion = (on) => questionTool.setAttribute("aria-pressed", String(on));
 	paintQuestion(false);
@@ -39447,7 +39444,6 @@ function setupCodePractice() {
 		root.classList.add("cp-assisting");
 		input.readOnly = true;
 		takeBack.hidden = false;
-		helpTool.hidden = true;
 		let failed = "";
 		try {
 			const out = await invokeExpert("code_assist", {
@@ -39494,7 +39490,6 @@ function setupCodePractice() {
 			root.classList.remove("cp-assisting");
 			input.readOnly = false;
 			takeBack.hidden = true;
-			helpTool.hidden = false;
 			if (key === blockKey) {
 				const text = hunt ? ownLine("huntStart") : failed || "OK, no bug hunt.";
 				offerHelp(message("assistant", Object.assign(el("div", hunt ? "cp-assist cp-assist-close" : "cp-report-reason"), { textContent: text })));
@@ -39962,7 +39957,6 @@ function setupCodePractice() {
 		root.classList.add("cp-assisting");
 		input.readOnly = true;
 		takeBack.hidden = false;
-		helpTool.hidden = true;
 		reportSummary.textContent = "↻ replaying";
 		const kept = new Map(said.map((s) => [s, [...s.into.children].filter((c) => c.matches(".cp-help, .cp-replay, .cp-assist-note"))]));
 		try {
@@ -39991,7 +39985,6 @@ function setupCodePractice() {
 			root.classList.remove("cp-assisting");
 			input.readOnly = false;
 			takeBack.hidden = true;
-			helpTool.hidden = false;
 			aiCaret.hidden = true;
 			clearSelection();
 			questionAnswered();
@@ -40229,7 +40222,6 @@ function setupCodePractice() {
 		root.classList.add("cp-assisting");
 		input.readOnly = true;
 		takeBack.hidden = false;
-		helpTool.hidden = true;
 		reportSummary.textContent = "comparing…";
 		startRecording(null);
 		const exactBefore = new Set(score.lines.filter((l) => l.similarity === 1).map((l) => l.line));
@@ -40398,7 +40390,6 @@ function setupCodePractice() {
 		if (asked) message("user", Object.assign(el("div", ""), { textContent: asked }));
 		root.classList.add("cp-assisting");
 		takeBack.hidden = false;
-		helpTool.hidden = true;
 		reportSummary.textContent = "comparing…";
 		startRecording(null);
 		const waiting = message("assistant", el("div", "chat-loading"));
@@ -40422,7 +40413,6 @@ function setupCodePractice() {
 			if (assisting === run) assisting = 0;
 			root.classList.remove("cp-assisting");
 			takeBack.hidden = true;
-			helpTool.hidden = false;
 			aiCaret.hidden = true;
 			questionAnswered();
 			reportSummary.textContent = "";
@@ -40714,7 +40704,6 @@ function setupCodePractice() {
 		root.classList.add("cp-assisting");
 		input.readOnly = true;
 		takeBack.hidden = false;
-		helpTool.hidden = true;
 		reportSummary.textContent = "taking the keyboard…";
 		const exactBefore = new Set(score.lines.filter((l) => l.similarity === 1).map((l) => l.line));
 		const assistedBefore = new Set(attempt.assisted);
@@ -41120,7 +41109,6 @@ function setupCodePractice() {
 		root.classList.remove("cp-assisting");
 		input.readOnly = false;
 		takeBack.hidden = true;
-		helpTool.hidden = false;
 		aiCaret.hidden = true;
 		clearSelection();
 		questionAnswered();
@@ -41173,7 +41161,6 @@ function setupCodePractice() {
 		root.classList.remove("cp-assisting");
 		input.readOnly = false;
 		takeBack.hidden = true;
-		helpTool.hidden = false;
 		aiCaret.hidden = true;
 		clearSelection();
 		questionAnswered();
@@ -41220,11 +41207,6 @@ function setupCodePractice() {
 			e.preventDefault();
 			stopAssist();
 		}
-	});
-	helpTool.addEventListener("click", () => {
-		if (assisting || !current) return;
-		if (report.hidden) foldReport(false);
-		offerHelp(message("assistant", Object.assign(el("div", ""), { textContent: "How much should I take on? I'll think aloud as I type, and you can take the keyboard back any time (Esc)." })));
 	});
 	/** While pairing, the empty lines at the end go: only the one being written on stays. */
 	function trimPairTail() {
@@ -41386,7 +41368,7 @@ function setupCodePractice() {
 	const fontDown = tool("A−", "Smaller code"), fontSizeBtn = tool("", "Back to the default size"), fontUp = tool("A+", "Larger code");
 	const fontTools = el("span", "cp-font");
 	fontTools.append(fontDown, fontSizeBtn, fontUp);
-	codeHead.append(fontTools);
+	codeHead.insertBefore(fontTools, total);
 	function paintFont() {
 		root.style.setProperty("--cp-font", `${fontSize()}px`);
 		fontSizeBtn.textContent = String(fontSize());
@@ -41428,7 +41410,7 @@ function setupCodePractice() {
 		document.body.classList.toggle("cp-focus-mode", on);
 		head.classList.toggle("side-section-foldable", !on);
 		toggle.hidden = on;
-		if (on) head.insertBefore(tools, total);
+		if (on) head.insertBefore(tools, focusBtn);
 		else bodyEl.prepend(tools);
 		paintFocus();
 		paintFont();

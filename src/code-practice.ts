@@ -159,7 +159,7 @@ export function setupCodePractice(): void {
     speak.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>';
     tools.append(hide, coach, hint, speak, reset);
     head.insertAdjacentHTML('beforeend', ICON_TYPE);
-    head.append(title, target, total, toggle);
+    head.append(title, target, toggle);
     const bodyEl = el('div', 'cp-body');
     bodyEl.append(tools);
     const chips = el('div', 'cp-sections');
@@ -230,7 +230,8 @@ export function setupCodePractice(): void {
     const codeSummary = el('span', 'cp-code-summary');
     const codeToggle = foldButton();
     codeHead.insertAdjacentHTML('beforeend', ICON_CODE);
-    codeHead.append(codeTitle, codeSummary, codeToggle);
+    // The score ring sits with the code it scores.
+    codeHead.append(codeTitle, codeSummary, total, codeToggle);
     bodyEl.append(codeHead, chips, editor, cheer, reportGrip, report);
     // The top edge resizes the panel, as the side panel's edge does; double-click returns to the default height.
     const grip = el('div', 'cp-resize');grip.setAttribute('role', 'separator');grip.setAttribute('aria-orientation', 'horizontal');
@@ -933,16 +934,13 @@ export function setupCodePractice(): void {
             .filter(Boolean).join(' ').replace(/[`*]/g, ''), show ?? undefined);
     }
 
-    // ── Help me: the assistant takes the keyboard (the code_assist expert) ──
+    // ── The assistant takes the keyboard (the code_assist expert), asked from the choices under the coach's messages ──
     // It says how it will go about it, then, step by step, thinks aloud, types (the change from the editor to the
     // step's text, at a person's pace: code-assist-play.ts) and says why it works; then it hands the keyboard back.
-    const helpTool = tool('✋ Help me', 'Let the assistant take the keyboard: the next step, this section, or the whole block');
-    helpTool.classList.add('cp-coach-only', 'cp-help-tool');
     const takeBack = tool('■ Take back', 'Stop the assistant and type yourself again (Esc)');
     takeBack.classList.add('cp-take-back');takeBack.hidden = true;
-    // Take back takes Help me's place while the assistant works, so nothing moves under the pointer: Reset staying put
-    // means a second click on Take back can't land on it.
-    tools.insertBefore(helpTool, reset);tools.insertBefore(takeBack, reset);
+    // Shown only while the assistant works, just before Reset.
+    tools.insertBefore(takeBack, reset);
     // Its own caret, as a collaborator's in a shared editor, with its name on it.
     const aiCaret = el('div', 'cp-ai-caret');aiCaret.hidden = true;
     const aiTag = el('span', 'cp-ai-tag');aiTag.textContent = '✦ AI';aiCaret.append(aiTag);
@@ -1038,7 +1036,7 @@ export function setupCodePractice(): void {
     // Question: point at code (a line, more lines, or a box round any part) and ask about it beside it.
     const questionTool = tool('? Question', 'Ask about a piece of code: click a line (shift-click for more lines) or drag a box round any part, then type beside it: a question, an issue you see, or a change to make (Esc to cancel)');
     // Question, then Help me (Take back in its place on the assistant's turn), then the comparisons.
-    tools.insertBefore(questionTool, helpTool);questionTool.classList.add('cp-alt-keep');
+    tools.insertBefore(questionTool, takeBack);questionTool.classList.add('cp-alt-keep');
     const paintQuestion = (on: boolean) => questionTool.setAttribute('aria-pressed', String(on));
     paintQuestion(false);
     const QUESTION_HINT = 'Ask, point out an issue, or ask for a change…';
@@ -1166,7 +1164,7 @@ export function setupCodePractice(): void {
         const waiting = message('assistant', el('div', 'chat-loading'));
         waiting.querySelector('.chat-loading')!.innerHTML = '<span></span><span></span><span></span>';
         const run = ++assistSeq, blockKey = key;assisting = run;
-        root.classList.add('cp-assisting');input.readOnly = true;takeBack.hidden = false;helpTool.hidden = true;
+        root.classList.add('cp-assisting');input.readOnly = true;takeBack.hidden = false;
         let failed = '';
         try {
             const out = await invokeExpert('code_assist', {language: current.file.language ?? '', expected: block, first_line: current.from, typed: base, scope: 'plant', request: huntPast.length ? `A different bug from these, which they have had: ${huntPast.slice(-4).join(' | ')}`.slice(0, 590) : ''}) as {planted?: string; secret?: string; reason?: string};
@@ -1187,7 +1185,7 @@ export function setupCodePractice(): void {
         } finally {
             waiting.remove();editor.classList.remove('cp-hunt-dark');
             if (assisting === run) assisting = 0;
-            root.classList.remove('cp-assisting');input.readOnly = false;takeBack.hidden = true;helpTool.hidden = false;
+            root.classList.remove('cp-assisting');input.readOnly = false;takeBack.hidden = true;
             if (key === blockKey) {
                 const text = hunt ? ownLine('huntStart')
                     : failed || 'OK, no bug hunt.';
@@ -1489,7 +1487,7 @@ export function setupCodePractice(): void {
         if (prepare && !prepare()) return;
         if (window.algebenchTTSActive?.()) window.algebenchStopTTS?.();
         const run = ++assistSeq;assisting = run;replaying = true;
-        root.classList.add('cp-assisting');input.readOnly = true;takeBack.hidden = false;helpTool.hidden = true;
+        root.classList.add('cp-assisting');input.readOnly = true;takeBack.hidden = false;
         reportSummary.textContent = '↻ replaying';
         // A bubble said into may since hold more than its words (Help me, this button, a note): kept aside while its
         // words are said again, then put back.
@@ -1509,7 +1507,7 @@ export function setupCodePractice(): void {
             for (const s of said) if (s.into.isConnected) { s.into.classList.remove('speaking');s.into.innerHTML = renderMarkdown(s.text, {untrusted: true, glossary: false});s.into.append(...kept.get(s)!); }
             replaying = false;turnWords = [];
             if (assisting === run) assisting = 0;
-            root.classList.remove('cp-assisting');input.readOnly = false;takeBack.hidden = true;helpTool.hidden = false;aiCaret.hidden = true;clearSelection();questionAnswered();
+            root.classList.remove('cp-assisting');input.readOnly = false;takeBack.hidden = true;aiCaret.hidden = true;clearSelection();questionAnswered();
             reportSummary.textContent = '';
         }
     }
@@ -1684,7 +1682,7 @@ export function setupCodePractice(): void {
         if (report.hidden) foldReport(false);
         // Asked for in their own words, it is already there.
         if (asked) message('user', Object.assign(el('div', ''), {textContent: asked}));
-        root.classList.add('cp-assisting');input.readOnly = true;takeBack.hidden = false;helpTool.hidden = true;
+        root.classList.add('cp-assisting');input.readOnly = true;takeBack.hidden = false;
         reportSummary.textContent = 'comparing…';
         startRecording(null);
         const exactBefore = new Set(score.lines.filter(l => l.similarity === 1).map(l => l.line));
@@ -1796,7 +1794,7 @@ export function setupCodePractice(): void {
         report.querySelectorAll('.cp-help').forEach(h => h.remove());
         if (report.hidden) foldReport(false);
         if (asked) message('user', Object.assign(el('div', ''), {textContent: asked}));
-        root.classList.add('cp-assisting');takeBack.hidden = false;helpTool.hidden = true;
+        root.classList.add('cp-assisting');takeBack.hidden = false;
         reportSummary.textContent = 'comparing…';
         startRecording(null);
         const waiting = message('assistant', el('div', 'chat-loading'));
@@ -1817,7 +1815,7 @@ export function setupCodePractice(): void {
             waiting.remove();done();
             if (turnWords.length && key === blockKey && alternating) altTurns.push(`Learner: ${asked}\nYou: ${turnWords.join(' ')}`);
             if (assisting === run) assisting = 0;
-            root.classList.remove('cp-assisting');takeBack.hidden = true;helpTool.hidden = false;aiCaret.hidden = true;questionAnswered();
+            root.classList.remove('cp-assisting');takeBack.hidden = true;aiCaret.hidden = true;questionAnswered();
             reportSummary.textContent = '';
             if (key === blockKey && alternating) offerHelp(ended ? report.lastElementChild as HTMLElement : message('assistant', Object.assign(el('div', 'cp-assist cp-assist-close'), {textContent: 'OK. Ask me about them any time.'})));
             endRecording();
@@ -1996,7 +1994,7 @@ export function setupCodePractice(): void {
             message('user', Object.assign(el('div', ''), {textContent: !['ask', 'quiz', 'grade', 'candidate', 'think', 'debug', 'hunt'].includes(scope) && own ? `${asked} ${own}` : asked}));
         // A new question replaces one still waiting.
         if (scope === 'quiz') { quiz?.card.querySelector('.cp-quiz-controls')?.remove();quiz = null; }
-        root.classList.add('cp-assisting');input.readOnly = true;takeBack.hidden = false;helpTool.hidden = true;
+        root.classList.add('cp-assisting');input.readOnly = true;takeBack.hidden = false;
         reportSummary.textContent = 'taking the keyboard…';
         const exactBefore = new Set(score.lines.filter(l => l.similarity === 1).map(l => l.line));
         const assistedBefore = new Set(attempt.assisted);
@@ -2261,7 +2259,7 @@ export function setupCodePractice(): void {
     }
     function handBack(run: number, blockKey: string, exactBefore: Set<number>, assistedBefore: Set<number>, ended: boolean) {
         if (assisting === run) assisting = 0;
-        root.classList.remove('cp-assisting');input.readOnly = false;takeBack.hidden = true;helpTool.hidden = false;aiCaret.hidden = true;clearSelection();questionAnswered();
+        root.classList.remove('cp-assisting');input.readOnly = false;takeBack.hidden = true;aiCaret.hidden = true;clearSelection();questionAnswered();
         reportSummary.textContent = '';
         // The lesson moved on meanwhile (that block's report is gone), or Reset started the block afresh: nothing to hand back.
         if (key !== blockKey || dropped) { dropped = false;return; }
@@ -2303,7 +2301,7 @@ export function setupCodePractice(): void {
     function stopAssist(drop = false) {
         if (!assisting) return;
         assisting = 0;dropped = drop;series = null;pairing = false;clearTimeout(pairIdle);   // taking the keyboard back ends a quiz, and pairing
-        root.classList.remove('cp-assisting');input.readOnly = false;takeBack.hidden = true;helpTool.hidden = false;aiCaret.hidden = true;clearSelection();questionAnswered();
+        root.classList.remove('cp-assisting');input.readOnly = false;takeBack.hidden = true;aiCaret.hidden = true;clearSelection();questionAnswered();
         if (!voiceTaken && window.algebenchTTSActive?.()) window.algebenchStopTTS?.();
     }
     // Another voice started (the chat, the presenter, the Doc): the coach stops going on, its word and any move at the
@@ -2334,11 +2332,6 @@ export function setupCodePractice(): void {
         if (/^(reviewing|↻)/.test(reportSummary.textContent ?? '')) reportSummary.textContent = '';
     }, true);
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && assisting) { e.preventDefault();stopAssist(); } });
-    helpTool.addEventListener('click', () => {
-        if (assisting || !current) return;
-        if (report.hidden) foldReport(false);
-        offerHelp(message('assistant', Object.assign(el('div', ''), {textContent: 'How much should I take on? I\'ll think aloud as I type, and you can take the keyboard back any time (Esc).'})));
-    });
 
     /** While pairing, the empty lines at the end go: only the one being written on stays. */
     function trimPairTail() {
@@ -2448,7 +2441,8 @@ export function setupCodePractice(): void {
     const fontSize = () => (focused ? prefs.focusFont : prefs.font) ?? (focused ? FOCUS_FONT : BASE_FONT);
     const fontDown = tool('A−', 'Smaller code'), fontSizeBtn = tool('', 'Back to the default size'), fontUp = tool('A+', 'Larger code');
     const fontTools = el('span', 'cp-font');fontTools.append(fontDown, fontSizeBtn, fontUp);
-    codeHead.append(fontTools);
+    // The font buttons, then the score and the fold at the far right.
+    codeHead.insertBefore(fontTools, total);
     function paintFont() {
         root.style.setProperty('--cp-font', `${fontSize()}px`);
         fontSizeBtn.textContent = String(fontSize());
@@ -2485,7 +2479,7 @@ export function setupCodePractice(): void {
         root.classList.toggle('cp-focus', on);document.body.classList.toggle('cp-focus-mode', on);
         head.classList.toggle('side-section-foldable', !on);toggle.hidden = on;
         // It doesn't fold here, so its header has the room: the toolbar moves up onto it.
-        if (on) head.insertBefore(tools, total);else bodyEl.prepend(tools);
+        if (on) head.insertBefore(tools, focusBtn);else bodyEl.prepend(tools);
         paintFocus();paintFont();canvas.setVisible(canvasOn());
         setReportHeight(on ? prefs.focusReportHeight ?? focusReportDefault() : prefs.reportHeight ?? REPORT_HEIGHT);
         if (!root.hidden) input.focus();
