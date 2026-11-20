@@ -332,7 +332,7 @@ export class GraphViewModel<N, E> {
     /** Change the focus neighbourhood's radius (1-hop, 2-hop, …). */
     setFocusDepth(depth: number): boolean {
         if (this.focus === null) return false;
-        const d = Math.max(0, Math.min(6, Math.floor(depth)));
+        const d = Math.max(0, Math.min(12, Math.floor(depth)));   // 12: past the width of the graphs there are, so "+" can reach all that is linked
         if (this.hubView) {
             // Leaving the hubs for a plain neighbourhood: the hubs go, the focus stays.
             this.hubView = false;

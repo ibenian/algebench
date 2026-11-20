@@ -3662,6 +3662,8 @@ const RELATIONS: Json[] = [
     rel('dsa.bit-manipulation', 'uses', 'dsa.bitmask'),
     rel('dsa.kmp', 'uses', 'dsa.string'),
     rel('dsa.trie', 'uses', 'dsa.string'),
+    rel('dsa.string', 'specializes', 'dsa.array', 'A string is an array of characters, so the array patterns apply to it.'),
+    rel('dsa.bitmask', 'related-to', 'dsa.subsets', 'The n bits of a number say which of n items are in a subset: counting from 0 to 2ⁿ − 1 lists every subset.'),
     rel('dsa.monotonic-stack', 'uses', 'dsa.stack'),
     rel('dsa.monotonic-queue', 'uses', 'dsa.deque'),
     rel('dsa.monotonic-queue', 'related-to', 'dsa.sliding-window'),

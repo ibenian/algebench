@@ -378,7 +378,6 @@ export class GraphExplorer<N, E> {
         }
         this.root.querySelector<HTMLButtonElement>('[data-kg-tb="forward"]')!.disabled = !vm.canGoForward;
         const depthBox = this.root.querySelector<HTMLElement>('.kg-depth')!;
-        depthBox.classList.toggle('kg-disabled', vm.focus === null);
         this.depthLabel.textContent = vm.focus === null ? 'overview' : vm.hubView ? 'hubs' : `${vm.focusDepth}-hop`;
         this.root.querySelector('[data-kg-tb="hubs"]')?.classList.toggle('active', vm.hubView);
         this.renderDetails();
@@ -822,8 +821,16 @@ export class GraphExplorer<N, E> {
             case 'overview': this.opts.overview?.(); break;
             // A new picture, even with the same focus: arranged afresh around it and fitted.
             case 'hubs': if (vm.showHubs({ weight: (e) => this.adapter.hubWeight?.(e as never) ?? 1 })) this.view?.runLayout(); break;
-            case 'depth-': vm.setFocusDepth(vm.focusDepth - 1); break;
-            case 'depth+': vm.setFocusDepth(vm.focusDepth + 1); break;
+            // An overview has no focus to count hops from: − and + halve and double how many concepts it shows,
+            // up to all of them in scope.
+            case 'depth-':
+                if (vm.focus !== null) vm.setFocusDepth(vm.focusDepth - 1);
+                else if (vm.visibleNodes.size > 10) vm.showOverview(Math.max(10, Math.ceil(vm.visibleNodes.size / 2)));
+                break;
+            case 'depth+':
+                if (vm.focus !== null) vm.setFocusDepth(vm.focusDepth + 1);
+                else if (vm.visibleNodes.size < vm.scopedNodeCount()) vm.showOverview(vm.visibleNodes.size * 2);
+                break;
             case 'zoom-': this.view?.zoomBy(1 / 1.2); break;
             case 'zoom+': this.view?.zoomBy(1.2); break;
             case 'fit': this.view?.fit(); break;

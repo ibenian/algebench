@@ -28702,7 +28702,10 @@ function setupCodePanel() {
 			window.dispatchEvent(new CustomEvent("algebench:codeview"));
 		}
 	}
-	/** The top-level blocks the step's run goes through, in file order: what Type along can practise in this step. */
+	/**
+	* What Type along can practise in this step, in file order: the top-level blocks the step's run goes through,
+	* and the file's other functions (a variant shown beside the traced one), marked as not run.
+	*/
 	function runBlocks(source) {
 		const out = /* @__PURE__ */ new Map(), lines = source.split("\n");
 		for (const line of new Set(runLines)) {
@@ -28711,9 +28714,18 @@ function setupCodePanel() {
 			const def = /^\s*(?:async\s+)?(?:def|function|class)\s+([A-Za-z_]\w*)/.exec(lines[scope.from - 1] ?? "");
 			out.set(scope.from, {
 				name: def ? def[1] : `lines ${scope.from}–${scope.to}`,
-				...scope
+				...scope,
+				run: true
 			});
 		}
+		if (out.size) lines.forEach((text, i) => {
+			const def = /^(?:async\s+)?(?:def|function|class)\s+([A-Za-z_]\w*)/.exec(text), scope = def && inlineScope(source, /* @__PURE__ */ new Set([i + 1]));
+			if (def && scope && !out.has(scope.from)) out.set(scope.from, {
+				name: def[1],
+				...scope,
+				run: false
+			});
+		});
 		return [...out.values()].sort((a, b) => a.from - b.from);
 	}
 	/** Move the run to the first state where `block` runs (its block then becomes the running one). */
@@ -31071,13 +31083,49 @@ function besideAt(near, side, w, h, gap = 16) {
 * left, above, below), within the view and clear of the notes already written; with nothing to sit beside, down
 * the view's top-left corner. Says which side it took, for a note that follows what it is beside.
 */
+/** Types drawn as a body of cells or nodes: writing goes round them when there is room. */
+var BODY_TYPES = /* @__PURE__ */ new Set([
+	"array",
+	"stack",
+	"queue",
+	"dict",
+	"heap",
+	"grid",
+	"graph",
+	"tree",
+	"tensor",
+	"matrix",
+	"linkedlist",
+	"chart"
+]);
+/** Where the scene's arrays, stacks, grids, graphs (and the like) are on screen now. */
+function sceneBodies() {
+	const out = [];
+	for (const [id, reg] of Object.entries(state.elementRegistry)) {
+		if (!reg || reg.hidden || state.legendToggledOff.has(id)) continue;
+		const type = String(reg.type ?? elementSpec(id)?.type ?? "").toLowerCase();
+		if (!BODY_TYPES.has(type) && !objectCellAnchor(id, 0) && !objectTensorRegion(id) && !objectChartMarks(id)?.length) continue;
+		const box = rectOf(objectWorldCorners(id).map((c) => project(c)));
+		if (box && box.width * box.height > 4) out.push(box);
+	}
+	return out;
+}
 function placeNote(w, h, near, side = "") {
+	const bodies = sceneBodies();
+	return (bodies.length ? placeNoteClear(w, h, near, side, bodies) : null) ?? placeNoteClear(w, h, near, side, []) ?? {
+		x: (state.renderer?.domElement.getBoundingClientRect().left ?? 0) + 24,
+		y: (state.renderer?.domElement.getBoundingClientRect().top ?? 0) + 56,
+		side: ""
+	};
+}
+function placeNoteClear(w, h, near, side, bodies) {
 	const view = state.renderer?.domElement.getBoundingClientRect() ?? new DOMRect(0, 0, innerWidth, innerHeight);
 	const panels = [...document.querySelectorAll(".annotation-badge, #step-caption, #state-player, .code-step-targets, #dock-tab-code .code-source")].filter((el) => el.offsetParent).map((el) => el.getBoundingClientRect());
 	const gap = 16, taken = [
 		...notes.filter((n) => n.classList.contains("ai-note") || n.classList.contains("ai-drawing")).map((n) => n.getBoundingClientRect()),
 		...board.map((n) => n.getBoundingClientRect()),
 		...panels,
+		...bodies,
 		...near ? [near] : []
 	].filter((r) => r.width);
 	const fits = (x, y) => {
@@ -31124,6 +31172,21 @@ function placeNote(w, h, near, side = "") {
 				side: s
 			};
 		}
+		const body = bodies.find((b) => near.left >= b.left - 1 && near.right <= b.right + 1 && near.top >= b.top - 1 && near.bottom <= b.bottom + 1);
+		if (body) {
+			const c = besideAt(near, "right", w, h, gap), m = besideAt(near, "above", w, h, gap);
+			const at = {
+				right: [body.right + gap, c.y],
+				left: [body.left - gap - w, c.y],
+				above: [m.x, body.top - gap - h],
+				below: [m.x, body.bottom + gap]
+			};
+			for (const s of order) if (fits(...at[s])) return {
+				x: at[s][0],
+				y: at[s][1],
+				side: s
+			};
+		}
 		const p = besideAt(near, "right", w, h, gap);
 		for (const y of [p.y + h + 8, p.y - h - 8]) if (fits(p.x, y)) return {
 			x: p.x,
@@ -31136,11 +31199,7 @@ function placeNote(w, h, near, side = "") {
 		y,
 		side: ""
 	};
-	return {
-		x: view.left + 24,
-		y: view.top + 56,
-		side: ""
-	};
+	return null;
 }
 var esc$1 = (t) => t.replace(/[&<>"]/g, (c) => ({
 	"&": "&amp;",
@@ -32460,10 +32519,12 @@ function describeView(question, codeMode = "off") {
 	const ctx = window.algebenchBuildChatContext?.();
 	const scene = sceneNow();
 	const step = scene?.steps?.[state.currentStepIndex];
+	const told = [scene?.prompt, step?.prompt].filter(Boolean).join("\n").slice(0, 4e3);
 	const lesson = [
 		`Lesson: ${ctx?.lessonTitle ?? ""}`,
 		`Scene: ${scene?.title ?? ""}`,
 		step ? `Step: ${step.title ?? ""}${step.description ? ` (${step.description})` : ""}` : "",
+		told ? `Author's instructions for the tutor (follow them):\n${told}` : "",
 		(scene?.markdown ?? "").slice(0, 3500)
 	].filter(Boolean).join("\n");
 	const rt = ctx?.runtime;
@@ -37866,7 +37927,20 @@ function setupCodePractice() {
 	picker.addEventListener("click", (e) => e.stopPropagation());
 	picker.addEventListener("change", () => {
 		const block = current?.blocks().find((b) => String(b.from) === picker.value);
-		if (block && current) current.jumpTo(block);
+		if (!block || !current) return;
+		if (block.run === false) {
+			pinned = {
+				file: current.file.id,
+				place: `${state.currentSceneIndex}/${state.currentStepIndex}`,
+				from: block.from,
+				to: block.to
+			};
+			retarget();
+		} else {
+			pinned = null;
+			current.jumpTo(block);
+			retarget();
+		}
 	});
 	const total = el("span", "cp-total");
 	total.setAttribute("role", "status");
@@ -38430,7 +38504,8 @@ function setupCodePractice() {
 	}
 	/**
 	* What is being typed: the file and the block's lines. A step whose run goes through several functions offers
-	* them to pick from; picking one moves the run to where it first runs, and Type along follows it there.
+	* them to pick from; picking one moves the run to where it first runs, and Type along follows it there. The
+	* file's functions the run never enters are offered too: picking one types it, the run left where it is.
 	*/
 	function showTarget(v) {
 		const name = v.file.path.split("/").pop(), blocks = v.running ? v.blocks() : [];
@@ -38446,18 +38521,26 @@ function setupCodePractice() {
 			picker.dataset.options = options;
 			picker.replaceChildren(...blocks.map((b) => Object.assign(document.createElement("option"), {
 				value: String(b.from),
-				textContent: `${b.name} · ${b.from}–${b.to}`
+				textContent: `${b.name} · ${b.from}–${b.to}${b.run === false ? " (not run)" : ""}`
 			})));
 		}
 		picker.value = String(v.from);
 		targetText.hidden = true;
 		picker.hidden = false;
-		picker.title = `${name}: the functions this step runs. Pick one to go to where it first runs.`;
+		picker.title = `${name}: the functions in this step. Pick one to go to where it first runs; one marked "not run" is typed without moving the run.`;
 	}
 	let shownScene = -1, shownPlace = "";
+	/** A function picked that the run never enters: typed in place of the running block until the step or file changes. */
+	let pinned = null;
 	/** Follow the Code panel to the block running now; each block keeps its own attempt. */
 	function retarget() {
-		const shown = codeView(), v = shown && (shown.running || !sceneHasCode()) ? shown : null;
+		const shown = codeView(), live = shown && (shown.running || !sceneHasCode()) ? shown : null;
+		if (pinned && (!live || live.file.id !== pinned.file || pinned.place !== `${state.currentSceneIndex}/${state.currentStepIndex}`)) pinned = null;
+		const v = live && pinned ? {
+			...live,
+			from: pinned.from,
+			to: pinned.to
+		} : live;
 		const place = `${state.currentSceneIndex}/${state.currentStepIndex}`;
 		if (!v && current && shown && shown.file.id !== current.file.id && place === shownPlace) return;
 		if (v) shownPlace = place;
@@ -40491,6 +40574,7 @@ function setupCodePractice() {
 	}
 	async function assist(scope, request = "") {
 		if (!current || !score || assisting) return;
+		stopPresenting();
 		closeAlternatives();
 		closeCompare();
 		if (scope === "grade" && !quiz) return;
@@ -40797,7 +40881,7 @@ function setupCodePractice() {
 				head.textContent = r.steps.length > 1 && scope !== "quiz" && scope !== "grade" ? `${noun} ${k + 1} of ${r.steps.length}` : scope === "next" ? "Next step" : noun;
 				const thought = el("div", "cp-assist-say");
 				body.append(head, thought);
-				const types = !!step.code && step.code !== input.value;
+				const types = step.clear ? !!input.value : !!step.code && step.code !== input.value;
 				clearSelection();
 				if (scope === "grade" && types) {
 					head.hidden = true;
@@ -47812,6 +47896,7 @@ var CytoscapeGraphView = class {
 		this.hoverNode = null;
 		this.hoverResetTimer = null;
 		this.dimAround = null;
+		this.dimPinned = null;
 		this.walk = null;
 		this.route = null;
 		this.dimTimer = null;
@@ -47943,21 +48028,28 @@ var CytoscapeGraphView = class {
 				this.opts.onMultiTap(ev.target.id());
 				return;
 			}
+			const id = ev.target.id();
+			this.dimPinned = this.walk || this.dimPinned === id ? null : id;
 			this.vm.select({
 				kind: "node",
-				id: ev.target.id()
+				id
 			});
+			this.applyDim();
 		});
 		cy.on("tap", "edge", (ev) => {
+			this.dimPinned = null;
 			this.vm.select({
 				kind: "edge",
 				id: ev.target.id()
 			});
+			this.applyDim();
 		});
 		cy.on("tap", (ev) => {
 			if (ev.target === cy) {
+				this.dimPinned = null;
 				this.opts.onBackgroundTap?.();
 				this.vm.select(null);
+				this.applyDim();
 			}
 		});
 		cy.on("dbltap", "node", (ev) => {
@@ -48489,7 +48581,7 @@ var CytoscapeGraphView = class {
 	refreshDim() {
 		if (this.walk) this.drawWalk();
 		if (this.route) this.drawRoute();
-		if (this.dimAround !== null || this.walk || this.route) this.applyDim();
+		if (this.dimAround !== null || this.dimPinned !== null || this.walk || this.route) this.applyDim();
 	}
 	/** The neighbours of `id` on screen, as walk moves: where each sits (on screen) and the link to it. */
 	walkMoves(id) {
@@ -48520,6 +48612,7 @@ var CytoscapeGraphView = class {
 	/** Draw walk mode (null: end it). */
 	setWalk(walk) {
 		this.walk = walk;
+		if (walk) this.dimPinned = null;
 		this.drawWalk();
 		this.applyDim();
 	}
@@ -48573,9 +48666,9 @@ var CytoscapeGraphView = class {
 		const cy = this.cy;
 		if (!cy) return;
 		const mode = graphViewSettings().hoverDim;
-		const anchor = this.dimAround ?? this.walk?.here ?? null;
+		const anchor = this.dimAround ?? this.walk?.here ?? this.dimPinned ?? null;
 		const around = anchor !== null && mode !== "off" ? cy.getElementById(anchor) : null;
-		const route = this.dimAround === null && mode !== "off" && this.route && this.route.nodes.length > 1 ? this.route.nodes.filter((v) => cy.getElementById(v).nonempty()) : null;
+		const route = this.dimAround === null && this.dimPinned === null && mode !== "off" && this.route && this.route.nodes.length > 1 ? this.route.nodes.filter((v) => cy.getElementById(v).nonempty()) : null;
 		if (route?.length) {
 			this.fadeFrom(route, mode, 1);
 			return;
@@ -48984,7 +49077,7 @@ var GraphExplorer = class {
 			b.setAttribute("aria-checked", String(on));
 		}
 		this.root.querySelector("[data-kg-tb=\"forward\"]").disabled = !vm.canGoForward;
-		this.root.querySelector(".kg-depth").classList.toggle("kg-disabled", vm.focus === null);
+		this.root.querySelector(".kg-depth");
 		this.depthLabel.textContent = vm.focus === null ? "overview" : vm.hubView ? "hubs" : `${vm.focusDepth}-hop`;
 		this.root.querySelector("[data-kg-tb=\"hubs\"]")?.classList.toggle("active", vm.hubView);
 		this.renderDetails();
@@ -49515,10 +49608,12 @@ var GraphExplorer = class {
 				if (vm.showHubs({ weight: (e) => this.adapter.hubWeight?.(e) ?? 1 })) this.view?.runLayout();
 				break;
 			case "depth-":
-				vm.setFocusDepth(vm.focusDepth - 1);
+				if (vm.focus !== null) vm.setFocusDepth(vm.focusDepth - 1);
+				else if (vm.visibleNodes.size > 10) vm.showOverview(Math.max(10, Math.ceil(vm.visibleNodes.size / 2)));
 				break;
 			case "depth+":
-				vm.setFocusDepth(vm.focusDepth + 1);
+				if (vm.focus !== null) vm.setFocusDepth(vm.focusDepth + 1);
+				else if (vm.visibleNodes.size < vm.scopedNodeCount()) vm.showOverview(vm.visibleNodes.size * 2);
 				break;
 			case "zoom-":
 				this.view?.zoomBy(1 / 1.2);
@@ -49916,7 +50011,7 @@ var GraphViewModel = class {
 	/** Change the focus neighbourhood's radius (1-hop, 2-hop, …). */
 	setFocusDepth(depth) {
 		if (this.focus === null) return false;
-		const d = Math.max(0, Math.min(6, Math.floor(depth)));
+		const d = Math.max(0, Math.min(12, Math.floor(depth)));
 		if (this.hubView) {
 			this.hubView = false;
 			for (const id of [...this.roots.keys()]) if (id !== this.focus) this.roots.delete(id);
@@ -51819,6 +51914,7 @@ function onLessonLoaded(spec) {
 		actions: { openLesson: (id, sc, st) => {
 			openLesson(id, sc, st);
 		} },
+		overview: () => vm.showOverview(vm.scopeId === "local" ? 1e3 : 40),
 		makeAskButton,
 		detailsContext: () => ({ currentLessonId: currentLessonId() }),
 		scopes: SCOPES,

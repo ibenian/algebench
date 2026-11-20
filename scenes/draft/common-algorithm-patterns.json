@@ -761,6 +761,8 @@
       {"source": "dsa.bit-manipulation", "target": "dsa.bitmask", "type": "uses"},
       {"source": "dsa.kmp", "target": "dsa.string", "type": "uses"},
       {"source": "dsa.trie", "target": "dsa.string", "type": "uses"},
+      {"source": "dsa.string", "target": "dsa.array", "type": "specializes", "description": "A string is an array of characters, so the array patterns apply to it."},
+      {"source": "dsa.bitmask", "target": "dsa.subsets", "type": "related-to", "description": "The n bits of a number say which of n items are in a subset: counting from 0 to 2ⁿ − 1 lists every subset."},
       {"source": "dsa.monotonic-stack", "target": "dsa.stack", "type": "uses"},
       {"source": "dsa.monotonic-queue", "target": "dsa.deque", "type": "uses"},
       {"source": "dsa.monotonic-queue", "target": "dsa.sliding-window", "type": "related-to"},

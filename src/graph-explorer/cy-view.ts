@@ -190,6 +190,8 @@ export class CytoscapeGraphView<N, E> {
     private hoverResetTimer: ReturnType<typeof setTimeout> | null = null;
     /** Hover highlight (hover-dim.ts): the concept the rest is faded around, and the deferred un-fade. */
     private dimAround: string | null = null;
+    /** The concept clicked: the fade stays around it (the pointer gone too) until it is clicked again or the canvas is. */
+    private dimPinned: string | null = null;
     /** Walk mode, as the explorer last drew it (null: not walking). */
     private walk: WalkView | null = null;
     /** Route mode, as the explorer last drew it (null: no route). */
@@ -312,10 +314,13 @@ export class CytoscapeGraphView<N, E> {
         cy.on('tap', 'node', (ev) => {
             const oe = ev.originalEvent as MouseEvent | undefined;
             if (oe && (oe.shiftKey || oe.metaKey || oe.ctrlKey) && this.opts.onMultiTap) { this.opts.onMultiTap(ev.target.id()); return; }
-            this.vm.select({ kind: 'node', id: ev.target.id() });
+            const id = ev.target.id();
+            this.dimPinned = this.walk || this.dimPinned === id ? null : id;
+            this.vm.select({ kind: 'node', id });
+            this.applyDim();
         });
-        cy.on('tap', 'edge', (ev) => { this.vm.select({ kind: 'edge', id: ev.target.id() }); });
-        cy.on('tap', (ev) => { if (ev.target === cy) { this.opts.onBackgroundTap?.(); this.vm.select(null); } });
+        cy.on('tap', 'edge', (ev) => { this.dimPinned = null; this.vm.select({ kind: 'edge', id: ev.target.id() }); this.applyDim(); });
+        cy.on('tap', (ev) => { if (ev.target === cy) { this.dimPinned = null; this.opts.onBackgroundTap?.(); this.vm.select(null); this.applyDim(); } });
         cy.on('dbltap', 'node', (ev) => {
             const id = ev.target.id();
             if (this.vm.isExpanded(id)) this.vm.collapse(id); else this.vm.expand(id);
@@ -798,7 +803,7 @@ export class CytoscapeGraphView<N, E> {
     private refreshDim(): void {
         if (this.walk) this.drawWalk();
         if (this.route) this.drawRoute();
-        if (this.dimAround !== null || this.walk || this.route) this.applyDim();
+        if (this.dimAround !== null || this.dimPinned !== null || this.walk || this.route) this.applyDim();
     }
 
     /** The neighbours of `id` on screen, as walk moves: where each sits (on screen) and the link to it. */
@@ -820,6 +825,7 @@ export class CytoscapeGraphView<N, E> {
     /** Draw walk mode (null: end it). */
     setWalk(walk: WalkView | null): void {
         this.walk = walk;
+        if (walk) this.dimPinned = null;
         this.drawWalk();
         this.applyDim();
     }
@@ -874,10 +880,12 @@ export class CytoscapeGraphView<N, E> {
         const cy = this.cy;
         if (!cy) return;
         const mode = graphViewSettings().hoverDim;
-        const anchor = this.dimAround ?? this.walk?.here ?? null;      // walking: faded around the walker
+        // Hovering wins while it lasts. Walking: faded around the walker, so the concepts it can step to (and their
+        // names) stay lit whatever was clicked before. Else the clicked concept.
+        const anchor = this.dimAround ?? this.walk?.here ?? this.dimPinned ?? null;
         const around = anchor !== null && mode !== 'off' ? cy.getElementById(anchor) : null;
         // A route (and no hover): the route stays lit, the rest fades by its distance from the route.
-        const route = this.dimAround === null && mode !== 'off' && this.route && this.route.nodes.length > 1
+        const route = this.dimAround === null && this.dimPinned === null && mode !== 'off' && this.route && this.route.nodes.length > 1
             ? this.route.nodes.filter((v) => cy.getElementById(v).nonempty()) : null;
         if (route?.length) { this.fadeFrom(route, mode, 1); return; }
         if (!around || around.empty()) {

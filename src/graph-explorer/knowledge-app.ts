@@ -771,6 +771,8 @@ export function onLessonLoaded(spec: unknown): void {
         // go back to the panel, whose section folds to its header instead.
         onRequestMode: (m) => { void (m === 'closed' ? setEmbeddedFolded(true) : setMode(slot, m)); },
         actions: { openLesson: (id, sc, st) => { void openLesson(id, sc, st); } },
+        // Local: the whole lesson (a lesson's graph is small). Global: the best-connected, as the status bar's graph.
+        overview: () => vm.showOverview(vm.scopeId === 'local' ? 1000 : 40),
         makeAskButton,
         detailsContext: () => ({ currentLessonId: currentLessonId() }),
         scopes: SCOPES,
