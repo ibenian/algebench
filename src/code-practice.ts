@@ -32,6 +32,7 @@ import { alternativesFocus, blockAlternatives, createAlternativesView, toView } 
 import type { AltGroup, AltResult, AltSource } from '/code-alternatives.js';
 import type { LessonFormat } from '/types/lesson.js';
 import type { CodeMark } from '/code-canvas-core.js';
+import { getCursor, getStack } from '/nav-history.js';
 
 /** The coach looks again after this long without typing. */
 const IDLE_REVIEW_MS = 5000;
@@ -2484,7 +2485,31 @@ export function setupCodePractice(): void {
         setReportHeight(on ? prefs.focusReportHeight ?? focusReportDefault() : prefs.reportHeight ?? REPORT_HEIGHT);
         if (!root.hidden) input.focus();
         retarget();
+        // The browser's Back leaves focus mode, as Esc does: entering adds a history entry for Back to take.
+        try {
+            if (on) window.history.pushState({...(window.history.state ?? {}), cpFocus: true}, '', window.location.href);
+            else if (!leavingByBack && window.history.state?.cpFocus) { droppingEntry = true;window.history.back(); }
+        } catch { /* a sandboxed page has no history to write */ }
     };
+    let leavingByBack = false, droppingEntry = false;
+    // Before the lesson's own Back handling (nav-history.ts), which would take the step back with it.
+    window.addEventListener('popstate', e => {
+        const mine = droppingEntry || focused;
+        if (!mine) return;
+        e.stopImmediatePropagation();
+        // The entry gone back to may hold an older address (the sliders moved since): the lesson stays where it is.
+        const query = getStack()[getCursor()];
+        if (query !== undefined && query !== window.location.search.replace(/^\?/, '')) {
+            try { window.history.replaceState({vs: query}, '', window.location.pathname + (query ? `?${query}` : '') + window.location.hash); } catch { /* as above */ }
+        }
+        if (droppingEntry) { droppingEntry = false;return; }
+        // What Esc does, in its order: the assistant stops, a comparison closes, then focus mode ends.
+        leavingByBack = true;
+        document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true}));
+        leavingByBack = false;
+        // Something else took that Esc (the assistant was typing): still in focus mode, so Back gets its entry again.
+        if (focused) { try { window.history.pushState({...(window.history.state ?? {}), cpFocus: true}, '', window.location.href); } catch { /* as above */ } }
+    }, true);
     focusBtn.addEventListener('click', e => { e.stopPropagation();setFocus(!focused); });
     // Anything that opens the chat (an Ask AI anywhere, Cmd-click filling its box) needs it on screen: focus mode
     // covers it, so it ends.

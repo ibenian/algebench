@@ -37763,6 +37763,149 @@ function createAlternativesView(o) {
 		}
 	};
 }
+var NavStack = class {
+	constructor(max = 100) {
+		this.max = Math.max(1, max | 0);
+		this.entries = [];
+		this.cursor = -1;
+	}
+	/**
+	* Push a new entry after the cursor. Truncates any forward history
+	* (classic browser behavior). No-op if equal to the current entry.
+	* Enforces the max size by dropping the oldest entries.
+	* @returns true if an entry was added.
+	*/
+	push(entry) {
+		if (this.cursor >= 0 && this.entries[this.cursor] === entry) return false;
+		this.entries.length = this.cursor + 1;
+		this.entries.push(entry);
+		this.cursor = this.entries.length - 1;
+		if (this.entries.length > this.max) {
+			const overflow = this.entries.length - this.max;
+			this.entries.splice(0, overflow);
+			this.cursor -= overflow;
+		}
+		return true;
+	}
+	/** Replace the current entry in place (or seed the stack if empty). */
+	replace(entry) {
+		if (this.cursor < 0) {
+			this.entries = [entry];
+			this.cursor = 0;
+		} else this.entries[this.cursor] = entry;
+	}
+	canBack() {
+		return this.cursor > 0;
+	}
+	canForward() {
+		return this.cursor >= 0 && this.cursor < this.entries.length - 1;
+	}
+	/** Move cursor back one; returns the new current entry or null. */
+	back() {
+		if (!this.canBack()) return null;
+		this.cursor -= 1;
+		return this.entries[this.cursor];
+	}
+	/** Move cursor forward one; returns the new current entry or null. */
+	forward() {
+		if (!this.canForward()) return null;
+		this.cursor += 1;
+		return this.entries[this.cursor];
+	}
+	/**
+	* Sync the cursor to a known entry (used on popstate where the browser,
+	* not us, moved). Picks the nearest matching index to the current cursor.
+	* @returns true if found.
+	*/
+	syncTo(entry) {
+		if (this.cursor >= 0 && this.entries[this.cursor] === entry) return true;
+		let best = -1, bestDist = Infinity;
+		for (let i = 0; i < this.entries.length; i++) if (this.entries[i] === entry) {
+			const d = Math.abs(i - this.cursor);
+			if (d < bestDist) {
+				bestDist = d;
+				best = i;
+			}
+		}
+		if (best >= 0) {
+			this.cursor = best;
+			return true;
+		}
+		return false;
+	}
+	current() {
+		return this.cursor >= 0 ? this.entries[this.cursor] : null;
+	}
+	getStack() {
+		return this.entries.slice();
+	}
+	getCursor() {
+		return this.cursor;
+	}
+	get size() {
+		return this.entries.length;
+	}
+};
+//#endregion
+//#region src/nav-history.ts
+var stack = new NavStack(100);
+var _applyingFromHistory = false;
+/** True while a popstate-driven apply is in flight (guards push loops). */
+function isApplyingFromHistory() {
+	return _applyingFromHistory;
+}
+function urlFor(query) {
+	const path = window.location.pathname;
+	const hash = window.location.hash || "";
+	return path + (query ? "?" + query : "") + hash;
+}
+/**
+* Push a new history entry for a discrete navigation (scene/step/proof step).
+* No-op while applying from history, or when identical to the current URL.
+*/
+function pushView(vs) {
+	if (_applyingFromHistory) return;
+	const query = serializeViewState(vs);
+	if (query === window.location.search.replace(/^\?/, "")) return;
+	stack.push(query);
+	try {
+		window.history.pushState({ vs: query }, "", urlFor(query));
+	} catch (_) {}
+}
+/**
+* Rewrite the current URL in place (selection / sliders / camera capture).
+* Does not create a history entry.
+*/
+function replaceView(vs) {
+	if (_applyingFromHistory) return;
+	const query = serializeViewState(vs);
+	if (query === window.location.search.replace(/^\?/, "")) return;
+	stack.replace(query);
+	try {
+		window.history.replaceState({ vs: query }, "", urlFor(query));
+	} catch (_) {}
+}
+/**
+* Install the browser back/forward handler. `applyFn(vs, {fromHistory:true})`
+* is invoked with the parsed ViewState for the URL the browser navigated to.
+*/
+function setupPopstateListener(applyFn) {
+	window.addEventListener("popstate", (e) => {
+		const query = e.state && e.state.vs != null ? e.state.vs : window.location.search.replace(/^\?/, "");
+		stack.syncTo(query);
+		const vs = parseViewState(query);
+		_applyingFromHistory = true;
+		Promise.resolve().then(() => applyFn(vs, { fromHistory: true })).catch((err) => console.error("popstate apply failed:", err)).finally(() => {
+			_applyingFromHistory = false;
+		});
+	});
+}
+function getStack() {
+	return stack.getStack();
+}
+function getCursor() {
+	return stack.getCursor();
+}
 //#endregion
 //#region src/code-practice.ts
 /**
@@ -41418,7 +41561,43 @@ function setupCodePractice() {
 		setReportHeight(on ? prefs.focusReportHeight ?? focusReportDefault() : prefs.reportHeight ?? REPORT_HEIGHT);
 		if (!root.hidden) input.focus();
 		retarget();
+		try {
+			if (on) window.history.pushState({
+				...window.history.state ?? {},
+				cpFocus: true
+			}, "", window.location.href);
+			else if (!leavingByBack && window.history.state?.cpFocus) {
+				droppingEntry = true;
+				window.history.back();
+			}
+		} catch {}
 	};
+	let leavingByBack = false, droppingEntry = false;
+	window.addEventListener("popstate", (e) => {
+		if (!(droppingEntry || focused)) return;
+		e.stopImmediatePropagation();
+		const query = getStack()[getCursor()];
+		if (query !== void 0 && query !== window.location.search.replace(/^\?/, "")) try {
+			window.history.replaceState({ vs: query }, "", window.location.pathname + (query ? `?${query}` : "") + window.location.hash);
+		} catch {}
+		if (droppingEntry) {
+			droppingEntry = false;
+			return;
+		}
+		leavingByBack = true;
+		document.dispatchEvent(new KeyboardEvent("keydown", {
+			key: "Escape",
+			bubbles: true,
+			cancelable: true
+		}));
+		leavingByBack = false;
+		if (focused) try {
+			window.history.pushState({
+				...window.history.state ?? {},
+				cpFocus: true
+			}, "", window.location.href);
+		} catch {}
+	}, true);
 	focusBtn.addEventListener("click", (e) => {
 		e.stopPropagation();
 		setFocus(!focused);
@@ -43983,143 +44162,6 @@ function setupContextStatusPopup() {
 			clearPopupResizeHandlers();
 			popup.classList.add("hidden");
 		}
-	});
-}
-var NavStack = class {
-	constructor(max = 100) {
-		this.max = Math.max(1, max | 0);
-		this.entries = [];
-		this.cursor = -1;
-	}
-	/**
-	* Push a new entry after the cursor. Truncates any forward history
-	* (classic browser behavior). No-op if equal to the current entry.
-	* Enforces the max size by dropping the oldest entries.
-	* @returns true if an entry was added.
-	*/
-	push(entry) {
-		if (this.cursor >= 0 && this.entries[this.cursor] === entry) return false;
-		this.entries.length = this.cursor + 1;
-		this.entries.push(entry);
-		this.cursor = this.entries.length - 1;
-		if (this.entries.length > this.max) {
-			const overflow = this.entries.length - this.max;
-			this.entries.splice(0, overflow);
-			this.cursor -= overflow;
-		}
-		return true;
-	}
-	/** Replace the current entry in place (or seed the stack if empty). */
-	replace(entry) {
-		if (this.cursor < 0) {
-			this.entries = [entry];
-			this.cursor = 0;
-		} else this.entries[this.cursor] = entry;
-	}
-	canBack() {
-		return this.cursor > 0;
-	}
-	canForward() {
-		return this.cursor >= 0 && this.cursor < this.entries.length - 1;
-	}
-	/** Move cursor back one; returns the new current entry or null. */
-	back() {
-		if (!this.canBack()) return null;
-		this.cursor -= 1;
-		return this.entries[this.cursor];
-	}
-	/** Move cursor forward one; returns the new current entry or null. */
-	forward() {
-		if (!this.canForward()) return null;
-		this.cursor += 1;
-		return this.entries[this.cursor];
-	}
-	/**
-	* Sync the cursor to a known entry (used on popstate where the browser,
-	* not us, moved). Picks the nearest matching index to the current cursor.
-	* @returns true if found.
-	*/
-	syncTo(entry) {
-		if (this.cursor >= 0 && this.entries[this.cursor] === entry) return true;
-		let best = -1, bestDist = Infinity;
-		for (let i = 0; i < this.entries.length; i++) if (this.entries[i] === entry) {
-			const d = Math.abs(i - this.cursor);
-			if (d < bestDist) {
-				bestDist = d;
-				best = i;
-			}
-		}
-		if (best >= 0) {
-			this.cursor = best;
-			return true;
-		}
-		return false;
-	}
-	current() {
-		return this.cursor >= 0 ? this.entries[this.cursor] : null;
-	}
-	getStack() {
-		return this.entries.slice();
-	}
-	getCursor() {
-		return this.cursor;
-	}
-	get size() {
-		return this.entries.length;
-	}
-};
-//#endregion
-//#region src/nav-history.ts
-var stack = new NavStack(100);
-var _applyingFromHistory = false;
-/** True while a popstate-driven apply is in flight (guards push loops). */
-function isApplyingFromHistory() {
-	return _applyingFromHistory;
-}
-function urlFor(query) {
-	const path = window.location.pathname;
-	const hash = window.location.hash || "";
-	return path + (query ? "?" + query : "") + hash;
-}
-/**
-* Push a new history entry for a discrete navigation (scene/step/proof step).
-* No-op while applying from history, or when identical to the current URL.
-*/
-function pushView(vs) {
-	if (_applyingFromHistory) return;
-	const query = serializeViewState(vs);
-	if (query === window.location.search.replace(/^\?/, "")) return;
-	stack.push(query);
-	try {
-		window.history.pushState({ vs: query }, "", urlFor(query));
-	} catch (_) {}
-}
-/**
-* Rewrite the current URL in place (selection / sliders / camera capture).
-* Does not create a history entry.
-*/
-function replaceView(vs) {
-	if (_applyingFromHistory) return;
-	const query = serializeViewState(vs);
-	if (query === window.location.search.replace(/^\?/, "")) return;
-	stack.replace(query);
-	try {
-		window.history.replaceState({ vs: query }, "", urlFor(query));
-	} catch (_) {}
-}
-/**
-* Install the browser back/forward handler. `applyFn(vs, {fromHistory:true})`
-* is invoked with the parsed ViewState for the URL the browser navigated to.
-*/
-function setupPopstateListener(applyFn) {
-	window.addEventListener("popstate", (e) => {
-		const query = e.state && e.state.vs != null ? e.state.vs : window.location.search.replace(/^\?/, "");
-		stack.syncTo(query);
-		const vs = parseViewState(query);
-		_applyingFromHistory = true;
-		Promise.resolve().then(() => applyFn(vs, { fromHistory: true })).catch((err) => console.error("popstate apply failed:", err)).finally(() => {
-			_applyingFromHistory = false;
-		});
 	});
 }
 //#endregion
