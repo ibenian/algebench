@@ -476,3 +476,13 @@ def test_bug_hunt_takes_one_small_bug_and_keeps_its_secret_out_of_what_is_said()
     assert "2 hint(s)" in ask(secret="x", hints=2) and "several lines, not the line" in ask(secret="x", hints=2)
     assert "the line itself" in ask(secret="x", hints=9)
     assert "just talk about it" in ask(secret="FOUND. line 4 tests `not in`")
+
+
+def test_a_step_that_clears_empties_the_editor_and_later_steps_start_from_nothing():
+    typed = "def f(n):\n    return n"
+    cleared, after = intent.clean_steps([CanvasStep(say="Clearing it.", clear=True), CanvasStep(say="a", code="def g():")], editor=typed)
+    assert cleared.clear and cleared.code == ""
+    assert after.code == "def g():" and not after.clear
+    # Nothing to clear, or a turn that only talks: the flag is dropped, so the step is talk.
+    assert not intent.clean_steps([CanvasStep(say="a", clear=True, select="x")], editor="")[0].clear
+    assert not intent.clean_steps([CanvasStep(say="a", clear=True, select="x")], editor=typed, talk_only=True)[0].clear

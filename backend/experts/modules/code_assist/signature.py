@@ -26,6 +26,10 @@ class AssistStep(BaseModel):
                                                                "step, your previous step's code after that); a line "
                                                                "left out of `code` but not listed here is put back. "
                                                                "Empty when you only add")
+    clear: bool = Field(default=False, description="true only when the learner asked, in `request`, to empty the editor "
+                                                   "(clear it, wipe it, start over): this step deletes every line, and "
+                                                   "its `code` stays empty. Never say the editor was cleared without "
+                                                   "a step that sets this")
     select: str = Field(default="", json_schema_extra={"multiline": True}, description="optional: a piece of the editor (as it is after this step) to select "
                                                 "while you talk about it, copied character for character: a line, a "
                                                 "condition, an expression, a few lines; empty for none")

@@ -173,7 +173,7 @@ const MODE_INFO:Record<StructureMode,{title:string;icon:string}>={
  * whole file when nothing runs, `running` false), the lines a reader can see on screen, and a way to hide the code while typing.
  */
 /** A top-level block of the code (a function, or code outside any), named by its `def` when it has one. */
-export interface CodeBlock { name: string; from: number; to: number }
+export interface CodeBlock { name: string; from: number; to: number; /** False for a function the step's run never enters: it can be typed, not jumped to. */ run?: boolean }
 export interface CodeView { file: CodeFile; from: number; to: number; running: boolean; blocks(): CodeBlock[]; jumpTo(block: CodeBlock): void; tone(sectionId: string): string | undefined; shown(): Set<number>; hidden(): boolean; setHidden(on: boolean): void }
 let view: CodeView | null = null;
 export const codeView = (): CodeView | null => view;
@@ -691,15 +691,22 @@ export function setupCodePanel(): void {
         const key=`${file.id}:${scope.from}-${scope.to}:${!!running}`;
         if(key!==lastViewKey){lastViewKey=key;window.dispatchEvent(new CustomEvent('algebench:codeview'));}
     }
-    /** The top-level blocks the step's run goes through, in file order: what Type along can practise in this step. */
+    /**
+     * What Type along can practise in this step, in file order: the top-level blocks the step's run goes through,
+     * and the file's other functions (a variant shown beside the traced one), marked as not run.
+     */
     function runBlocks(source:string):CodeBlock[] {
         const out=new Map<number,CodeBlock>(),lines=source.split('\n');
         for(const line of new Set(runLines)){
             const scope=inlineScope(source,new Set([line]));
             if(!scope||out.has(scope.from))continue;
             const def=/^\s*(?:async\s+)?(?:def|function|class)\s+([A-Za-z_]\w*)/.exec(lines[scope.from-1]??'');
-            out.set(scope.from,{name:def?def[1]!:`lines ${scope.from}–${scope.to}`,...scope});
+            out.set(scope.from,{name:def?def[1]!:`lines ${scope.from}–${scope.to}`,...scope,run:true});
         }
+        if(out.size)lines.forEach((text,i)=>{
+            const def=/^(?:async\s+)?(?:def|function|class)\s+([A-Za-z_]\w*)/.exec(text),scope=def&&inlineScope(source,new Set([i+1]));
+            if(def&&scope&&!out.has(scope.from))out.set(scope.from,{name:def[1]!,...scope,run:false});
+        });
         return [...out.values()].sort((a,b)=>a.from-b.from);
     }
     /** Move the run to the first state where `block` runs (its block then becomes the running one). */

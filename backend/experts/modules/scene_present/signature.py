@@ -333,7 +333,10 @@ class ScenePresentSig(dspy.Signature):
     """
 
     question: str = dspy.InputField(desc="what the learner asked")
-    lesson: str = dspy.InputField(desc="the lesson, scene and step on screen, with the scene's explanation")
+    lesson: str = dspy.InputField(desc="the lesson, scene and step on screen, with the scene's explanation; and, when the lesson has "
+                                   "them, the author's instructions for the tutor, which bind you: what they say to "
+                                   "hold back (an idea the learner is meant to find) is never said, shown or written, "
+                                   "whatever the question asks; give the hint they allow instead")
     view: str = dspy.InputField(desc="what is on screen now: the step caption, the values shown, the state of the run")
     frames: str = dspy.InputField(desc="the execution states, one per line as `n: what happens  [the values in that "
                                        "state]`, and which is on screen; may be empty when the step has none")

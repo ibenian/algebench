@@ -17,7 +17,7 @@ import { lineTokens, paintTokens } from '/code-highlight.js';
 import type { CodeToken } from '/code-highlight.js';
 import { invokeExpert } from '/expert-client.js';
 import { getLanguage, onLanguageChange } from '/language.js';
-import { presenterOn, presenting, presentQuestion, pointerTrace, pointerTo, pointerDone } from '/presenter.js';
+import { presenterOn, presenting, presentQuestion, stopPresenting, pointerTrace, pointerTo, pointerDone } from '/presenter.js';
 import { suppressChatWelcome } from '/chat.js';
 import { sceneHasCode } from '/describe-problem.js';
 import { createPracticeStore } from '/practice-store.js';
@@ -47,7 +47,7 @@ const LEGACY_KEY = 'algebench-code-practice', VIEW_KEY = 'algebench-code-practic
  *  each with the share of it the learner typed. */
 interface Attempt { text: string; peeked: number[]; assisted?: number[]; paired?: Record<number, number>; reviews: Record<string, number>; celebrated: string[]; reviewed?: string; issues?: {line: number; note: string}[] }
 /** Help me's reply: how it will go about it, its moves at the keyboard (each the whole editor after it), and its hand-back. */
-interface AssistPlan { plan: string; steps: {say: string; code: string; explain: string; draft?: string; notice?: string; select?: string; select_line?: number; cursor_line?: number; draw?: CodeMark[]; erase_marks?: string[]}[]; closing: string; needs_fix?: boolean }
+interface AssistPlan { plan: string; steps: {say: string; code: string; clear?: boolean; explain: string; draft?: string; notice?: string; select?: string; select_line?: number; cursor_line?: number; draw?: CodeMark[]; erase_marks?: string[]}[]; closing: string; needs_fix?: boolean }
 /** Help me's choices kept behind "…": the everyday ones (fix, next step, compare, pair) show at once. */
 const MORE_CHOICES = new Set<AssistScope>(['narrate', 'dryrun', 'complexity', 'section', 'all', 'quiz', 'series', 'funfact', 'candidate', 'think', 'debug', 'hunt']);
 /** What the Fun fact preset asks of the assistant, and what the chat shows as the learner's message. */
@@ -142,7 +142,10 @@ export function setupCodePractice(): void {
     picker.addEventListener('click', e => e.stopPropagation());
     picker.addEventListener('change', () => {
         const block = current?.blocks().find(b => String(b.from) === picker.value);
-        if (block && current) current.jumpTo(block);
+        if (!block || !current) return;
+        // A function the run never enters has no state to go to: it is typed where the run stands.
+        if (block.run === false) { pinned = {file: current.file.id, place: `${state.currentSceneIndex}/${state.currentStepIndex}`, from: block.from, to: block.to};retarget(); }
+        else { pinned = null;current.jumpTo(block);retarget(); }
     });
     const total = el('span', 'cp-total');total.setAttribute('role', 'status');
     const tools = el('div', 'cp-tools');
@@ -522,7 +525,8 @@ export function setupCodePractice(): void {
     }
     /**
      * What is being typed: the file and the block's lines. A step whose run goes through several functions offers
-     * them to pick from; picking one moves the run to where it first runs, and Type along follows it there.
+     * them to pick from; picking one moves the run to where it first runs, and Type along follows it there. The
+     * file's functions the run never enters are offered too: picking one types it, the run left where it is.
      */
     function showTarget(v: CodeView) {
         const name = v.file.path.split('/').pop(), blocks = v.running ? v.blocks() : [];
@@ -531,17 +535,21 @@ export function setupCodePractice(): void {
         const options = blocks.map(b => `${b.from}:${b.to}:${b.name}`).join('|');
         if (picker.dataset.options !== options) {
             picker.dataset.options = options;
-            picker.replaceChildren(...blocks.map(b => Object.assign(document.createElement('option'), {value: String(b.from), textContent: `${b.name} · ${b.from}–${b.to}`})));
+            picker.replaceChildren(...blocks.map(b => Object.assign(document.createElement('option'), {value: String(b.from), textContent: `${b.name} · ${b.from}–${b.to}${b.run === false ? ' (not run)' : ''}`})));
         }
         picker.value = String(v.from);targetText.hidden = true;picker.hidden = false;
-        picker.title = `${name}: the functions this step runs. Pick one to go to where it first runs.`;
+        picker.title = `${name}: the functions in this step. Pick one to go to where it first runs; one marked "not run" is typed without moving the run.`;
     }
     let shownScene = -1, shownPlace = '';
+    /** A function picked that the run never enters: typed in place of the running block until the step or file changes. */
+    let pinned: {file: string; place: string; from: number; to: number} | null = null;
     /** Follow the Code panel to the block running now; each block keeps its own attempt. */
     function retarget() {
         // The block running now; in a scene that runs no code, the file open in the Code panel. A scene that runs
         // code types only its running block, so a moment between steps that runs nothing doesn't swap the attempt.
-        const shown = codeView(), v = shown && (shown.running || !sceneHasCode()) ? shown : null;
+        const shown = codeView(), live = shown && (shown.running || !sceneHasCode()) ? shown : null;
+        if (pinned && (!live || live.file.id !== pinned.file || pinned.place !== `${state.currentSceneIndex}/${state.currentStepIndex}`)) pinned = null;
+        const v = live && pinned ? {...live, from: pinned.from, to: pinned.to} : live;
         // Another file opened in the Code panel to read, the step still where it was: the block being typed stays.
         const place = `${state.currentSceneIndex}/${state.currentStepIndex}`;
         if (!v && current && shown && shown.file.id !== current.file.id && place === shownPlace) return;
@@ -1895,6 +1903,8 @@ export function setupCodePractice(): void {
     }
     async function assist(scope: AssistScope, request = '') {
         if (!current || !score || assisting) return;
+        // A walk-through still playing (one asked for in the chat) ends here: this turn takes the voice and the pointer.
+        stopPresenting();
         closeAlternatives();closeCompare();
         if (scope === 'grade' && !quiz) return;
         // Complexity is a walk through the code with one question in mind: nothing is typed.
@@ -2088,7 +2098,8 @@ export function setupCodePractice(): void {
                 const thought = el('div', 'cp-assist-say');
                 body.append(head, thought);
                 // A step that types nothing points first, then talks; one that types points at what it typed, after.
-                const types = !!step.code && step.code !== input.value;
+                // Emptying the editor (asked for) is typing too: every line deleted.
+                const types = step.clear ? !!input.value : !!step.code && step.code !== input.value;
                 clearSelection();
                 // Judging an answer explains like a teacher at a board: what it types comes first, in silence, then
                 // it points at it ("Look here") and talks. Elsewhere it thinks aloud first, then types.

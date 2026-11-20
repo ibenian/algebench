@@ -164,17 +164,21 @@ def clean_steps(raw, *, talk_only: bool = False, drafts: bool = True, editor: st
         if talk_only:
             code = ""
         erase = {int(k) for k in (s.erase or []) if str(k).lstrip("-").isdigit()}
-        if code:
+        # Emptying the editor, as the learner asked: the one step whose empty code is typed (everything deleted).
+        clear = bool(getattr(s, "clear", False)) and not talk_only and bool(before.strip())
+        if clear:
+            code = ""
+        elif code:
             code = keep_lines(keep_unerased(code, before, erase), before, erase)
         # Typing nothing and pointing at nothing is talk alone: it joins the step before.
-        typed_nothing = not code or (steps and code == steps[-1].code)
+        typed_nothing = not clear and (not code or (steps and not steps[-1].clear and code == steps[-1].code))
         marks = clean_marks(getattr(s, "draw", None))
         gone = [str(name).strip() for name in (getattr(s, "erase_marks", None) or []) if str(name).strip()]
         if steps and typed_nothing and not select and not marks and not gone:
             steps[-1].explain = " ".join(filter(None, [steps[-1].explain, _clean(s.say), _clean(s.explain)]))
             continue
-        draft = keep_lines(keep_unerased(clean_code(s.draft), before, erase), before, erase) if s.draft else ""
-        if code:
+        draft = keep_lines(keep_unerased(clean_code(s.draft), before, erase), before, erase) if s.draft and not clear else ""
+        if code or clear:
             before = code
         # A draft is a slip caught: one that is the fix already, or comes with nothing noticed, is no draft.
         keep = drafts and code and draft and draft != code and _clean(s.notice)
@@ -182,7 +186,7 @@ def clean_steps(raw, *, talk_only: bool = False, drafts: bool = True, editor: st
             line = max(0, int(s.select_line or 0)) if select else 0
         except (TypeError, ValueError):
             line = 0
-        steps.append(CanvasStep(say=_clean(s.say), code=code, draw=marks, erase_marks=gone, erase=sorted(erase), select=select, select_line=line, explain=_clean(s.explain),
+        steps.append(CanvasStep(say=_clean(s.say), code=code, clear=clear, draw=marks, erase_marks=gone, erase=sorted(erase), select=select, select_line=line, explain=_clean(s.explain),
                                 cursor_line=max(0, int(s.cursor_line or 0)), draft=draft if keep else "", notice=_clean(s.notice) if keep else ""))
     return steps
 

@@ -797,7 +797,27 @@ function besideAt(near: DOMRect, side: NoteSide, w: number, h: number, gap = 16)
  * left, above, below), within the view and clear of the notes already written; with nothing to sit beside, down
  * the view's top-left corner. Says which side it took, for a note that follows what it is beside.
  */
+/** Types drawn as a body of cells or nodes: writing goes round them when there is room. */
+const BODY_TYPES = new Set(['array', 'stack', 'queue', 'dict', 'heap', 'grid', 'graph', 'tree', 'tensor', 'matrix', 'linkedlist', 'chart']);
+/** Where the scene's arrays, stacks, grids, graphs (and the like) are on screen now. */
+function sceneBodies(): DOMRect[] {
+    const out: DOMRect[] = [];
+    for (const [id, reg] of Object.entries(state.elementRegistry)) {
+        if (!reg || reg.hidden || state.legendToggledOff.has(id)) continue;
+        const type = String(reg.type ?? (elementSpec(id) as {type?: string} | undefined)?.type ?? '').toLowerCase();
+        if (!BODY_TYPES.has(type) && !objectCellAnchor(id, 0) && !objectTensorRegion(id) && !objectChartMarks(id)?.length) continue;
+        const box = rectOf(objectWorldCorners(id).map(c => project(c)));
+        if (box && box.width * box.height > 4) out.push(box);
+    }
+    return out;
+}
 function placeNote(w: number, h: number, near: DOMRect | null, side: NoteSide | '' = ''): {x: number; y: number; side: NoteSide | ''} {
+    // First clear of the scene's own objects too; with no such room, as before, clear of notes and panels only.
+    const bodies = sceneBodies();
+    return (bodies.length ? placeNoteClear(w, h, near, side, bodies) : null) ?? placeNoteClear(w, h, near, side, [])
+        ?? {x: (state.renderer?.domElement.getBoundingClientRect().left ?? 0) + 24, y: (state.renderer?.domElement.getBoundingClientRect().top ?? 0) + 56, side: ''};
+}
+function placeNoteClear(w: number, h: number, near: DOMRect | null, side: NoteSide | '', bodies: DOMRect[]): {x: number; y: number; side: NoteSide | ''} | null {
     const view = state.renderer?.domElement.getBoundingClientRect() ?? new DOMRect(0, 0, innerWidth, innerHeight);
     // Kept clear: the notes already written, what the note is about, and the panels drawn over the view (the
     // variables box, the step caption, the player): a note on top of them would hide what it explains. The Code
@@ -805,7 +825,7 @@ function placeNote(w: number, h: number, near: DOMRect | null, side: NoteSide | 
     const panels = [...document.querySelectorAll<HTMLElement>('.annotation-badge, #step-caption, #state-player, .code-step-targets, #dock-tab-code .code-source')]
         .filter(el => el.offsetParent).map(el => el.getBoundingClientRect());
     const gap = 16, taken = [...notes.filter(n => n.classList.contains('ai-note') || n.classList.contains('ai-drawing')).map(n => n.getBoundingClientRect()),
-        ...board.map(n => n.getBoundingClientRect()), ...panels, ...(near ? [near] : [])]
+        ...board.map(n => n.getBoundingClientRect()), ...panels, ...bodies, ...(near ? [near] : [])]
         .filter(r => r.width);
     const fits = (x: number, y: number) => {
         const r = new DOMRect(x, y, w, h);
@@ -832,13 +852,20 @@ function placeNote(w: number, h: number, near: DOMRect | null, side: NoteSide | 
     }
     if (near) {
         for (const s of order) { const p = besideAt(near, s, w, h, gap);if (fits(p.x, p.y)) return {...p, side: s}; }
+        // A cell inside an array or grid: out beside the whole of it, level with the cell.
+        const body = bodies.find(b => near.left >= b.left - 1 && near.right <= b.right + 1 && near.top >= b.top - 1 && near.bottom <= b.bottom + 1);
+        if (body) {
+            const c = besideAt(near, 'right', w, h, gap), m = besideAt(near, 'above', w, h, gap);
+            const at: Record<NoteSide, [number, number]> = {right: [body.right + gap, c.y], left: [body.left - gap - w, c.y], above: [m.x, body.top - gap - h], below: [m.x, body.bottom + gap]};
+            for (const s of order) if (fits(...at[s])) return {x: at[s][0], y: at[s][1], side: s};
+        }
         // Crowded round it: a little along its right side, below or above where the first would go.
         const p = besideAt(near, 'right', w, h, gap);
         for (const y of [p.y + h + 8, p.y - h - 8]) if (fits(p.x, y)) return {x: p.x, y, side: 'right'};
     }
     // A free spot down the left of the view, then down its right.
     for (const x of [view.left + 24, view.right - w - 24]) for (let y = view.top + 56;y + h < view.bottom - 6;y += h + 10) if (fits(x, y)) return {x, y, side: ''};
-    return {x: view.left + 24, y: view.top + 56, side: ''};
+    return null;
 }
 const esc = (t: string) => t.replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]!));
 type Katex = {renderToString(t: string, o: object): string};
@@ -1775,9 +1802,11 @@ const VOICE_LAG_MS = 350;
 function describeView(question: string, codeMode: CodeMode = 'off') {
     const ctx = window.algebenchBuildChatContext?.();
     const scene = sceneNow() as (Scene & {markdown?: string; title?: string}) | undefined;
-    const step = scene?.steps?.[state.currentStepIndex] as {title?: string; description?: string; descriptionExpr?: string} | undefined;
+    const step = scene?.steps?.[state.currentStepIndex] as {title?: string; description?: string; descriptionExpr?: string; prompt?: string} | undefined;
+    // What the lesson's author told the tutor (what to lead the learner to, what not to give away) binds a walk-through too.
+    const told = [(scene as {prompt?: string} | undefined)?.prompt, step?.prompt].filter(Boolean).join('\n').slice(0, 4000);
     const lesson = [`Lesson: ${ctx?.lessonTitle ?? ''}`, `Scene: ${scene?.title ?? ''}`, step ? `Step: ${step.title ?? ''}${step.description ? ` (${step.description})` : ''}` : '',
-        (scene?.markdown ?? '').slice(0, 3500)].filter(Boolean).join('\n');
+        told ? `Author's instructions for the tutor (follow them):\n${told}` : '', (scene?.markdown ?? '').slice(0, 3500)].filter(Boolean).join('\n');
     const rt = ctx?.runtime as {currentCaption?: string; screenValues?: string[]; simulationState?: string} | undefined;
     const view = [rt?.currentCaption ? `Caption: ${rt.currentCaption}` : '', rt?.screenValues?.length ? `Values on screen:\n${rt.screenValues.join('\n')}` : '',
         rt?.simulationState ? `State:\n${rt.simulationState.slice(0, 2500)}` : ''].filter(Boolean).join('\n');
