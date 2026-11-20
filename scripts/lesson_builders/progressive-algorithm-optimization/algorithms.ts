@@ -213,8 +213,10 @@ def min_jumps(nums):
         for k in range(i + 1, min(i + nums[i], n - 1) + 1):
             if dist[k] == -1:
                 dist[k] = dist[i] + 1
+                if k == n - 1:
+                    return dist[k]  # the last index: its first arrival is the shortest
                 queue.append(k)
-    return dist[n - 1]`;
+    return dist[n - 1]  # reached only when nums has one index`;
 
 /**
  * Per frame: nums, dist (−1 not reached), shade (the layer each index is drawn in; −1 none), queue, i and k (−1 unset),
@@ -232,6 +234,10 @@ export function bfsTrace(nums: number[], dp: number[]) {
         keyText: 'key point: —', iText: 'i: —', kText: 'k: —', looksText: 'edges looked at = 0', frontText: 'frontier: —' };
     const { trace, emit } = recorder(v);
     const front = () => { v.wait = nums.map((_, k) => v.queue.includes(k) ? 1 : 0); v.frontText = `frontier (in the queue): ${v.queue.length ? v.queue.join(', ') : '—'}`; };
+    const done = (line: number) => {
+        Object.assign(v, { i: -1, k: -1, far: -1, iText: 'i: —', kText: 'k: —', keyText: 'key point: same answers as the table' });
+        emit(line, `dist = [${v.dist.join(', ')}], the same as dp, and the answer is ${v.dist[n - 1]}. Why it is right: the queue hands out indices in order of distance, so the first time an index is reached is by a shortest path. Cost: it looked at ${v.looks} edges; an array can have about n²/2 of them, so this is still O(n²) time and O(n) space. Nothing is faster yet. What we gained is a picture with structure in it.`, 'Done');
+    };
     const top = L('def min_jumps(');
     emit(top, `The table is full: dp = [${dp.join(', ')}]. Every value is "one more than the cheapest index that can jump here". Before any new code, look at that rule again.`);
     emit(top, 'The question for this leap: Is there another way to interpret the minimum number of jumps? What else is counted one move at a time, taking the fewest moves?');
@@ -260,13 +266,14 @@ export function bfsTrace(nums: number[], dp: number[]) {
             if (fresh) {
                 v.dist[k] = v.dist[i]! + 1; v.shade[k] = v.dist[k]!; v.par[k] = i;
                 emit(L('dist[k] = dist[i] + 1'), `dist[${k}] = ${v.dist[i]} + 1 = ${v.dist[k]}: one more jump than index ${i}.`);
+                emit(L('if k == n - 1'), k === n - 1 ? `Index ${k} is the last index, reached for the first time: nothing found later can be shorter, so the search stops here.` : `Index ${k} is not the last index: the search goes on.`);
+                if (k === n - 1) { done(L('return dist[k]')); return trace; }
                 v.queue.push(k); front();
                 emit(L('queue.append(k)'), `Index ${k} joins the back of the queue.`);
             }
         }
     }
-    Object.assign(v, { i: -1, k: -1, far: -1, iText: 'i: —', kText: 'k: —', keyText: 'key point: same answers as the table' });
-    emit(L('return dist[n - 1]'), `dist = [${v.dist.join(', ')}], the same as dp, and the answer is ${v.dist[n - 1]}. Why it is right: the queue hands out indices in order of distance, so the first time an index is reached is by a shortest path. Cost: it looked at ${v.looks} edges; an array can have about n²/2 of them, so this is still O(n²) time and O(n) space. Nothing is faster yet. What we gained is a picture with structure in it.`, 'Done');
+    done(L('return dist[n - 1]'));
     return trace;
 }
 

@@ -175,12 +175,13 @@ const jumpGame = (() => {
         sections: [
             section(BFS_SOURCE, 'bf-start', 'Start: index 0 costs 0', '', 'queue = deque([0])', 'dist marks every index unreached except 0; the queue starts with 0.'),
             section(BFS_SOURCE, 'bf-take', 'Take the next index', 'while queue', 'i = queue.popleft()', 'The front of the queue is the nearest index not yet followed.'),
-            section(BFS_SOURCE, 'bf-follow', 'Follow its jumps', 'for k in range(', 'queue.append(k)', 'Every index a jump lands on: if it is new, it costs one more jump, and it joins the queue.'),
-            section(BFS_SOURCE, 'bf-answer', 'The answer', 'return dist[n - 1]', null, 'The distance of the last index.')],
+            section(BFS_SOURCE, 'bf-follow', 'Follow its jumps', 'for k in range(', 'queue.append(k)', 'Every index a jump lands on: if it is new, it costs one more jump. The last index ends the search; any other joins the queue.'),
+            section(BFS_SOURCE, 'bf-answer', 'A list of one index', 'return dist[n - 1]', null, 'With one index there is nothing to reach: 0 jumps.')],
         annotations: [doc('min_jumps', '`min_jumps(nums)`: the fewest jumps, as a shortest path found by breadth-first search. Still O(n²) time, O(n) space.'), NUMS_DOC,
             doc('dist', '`dist[i]`: the fewest jumps to index i; −1 while it has not been reached. The same numbers as `dp`.'),
             doc('queue', 'Indices that are reached but whose jumps have not been followed, nearest first.'), doc('i', 'The index whose jumps are being followed.'), doc('k', 'An index a jump from `i` lands on.'),
             docExpr(BFS_SOURCE, 'for k in range(', 'range(i + 1, min(i + nums[i], n - 1) + 1)', 'Every index a jump from `i` lands on: the edges out of `i`.'),
+            docExpr(BFS_SOURCE, 'if k == n - 1', 'k == n - 1', 'The last index, at its first arrival. Every earlier index already has its distance by now, so stopping here loses nothing.'),
             docExpr(BFS_SOURCE, 'if dist[k] == -1', 'dist[k] == -1', 'Only the FIRST arrival counts: the queue hands out indices nearest first, so a later arrival is never shorter.')],
         elements: c => [
             keyLabel(c),
