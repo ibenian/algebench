@@ -11,6 +11,7 @@ type-check include `scripts/lesson_builders/**`, so a builder's tests run with t
 | Folder | Builds | Command |
 |---|---|---|
 | [`common-algorithm-patterns/`](common-algorithm-patterns/) | `scenes/draft/common-algorithm-patterns.json` | `./run.sh scripts/lesson_builders/common-algorithm-patterns/build.py` |
+| [`progressive-algorithm-optimization/`](progressive-algorithm-optimization/) | `scenes/draft/progressive-algorithm-optimization.json` (Progressive Algorithm Optimization: one problem per scene) | `./run.sh scripts/lesson_builders/progressive-algorithm-optimization/build.py` |
 | [`test-graph/`](test-graph/) | `scenes/draft/test-graph.json` (graph object test scenes) | `./run.sh scripts/lesson_builders/test-graph/build.py` |
 | [`graph-algorithms/`](graph-algorithms/) | `scenes/draft/graph-algorithms.json` (graph algorithms: index and scenes) | `./run.sh scripts/lesson_builders/graph-algorithms/build.py` |
 | [`test-array/`](test-array/) | `scenes/draft/test-array.json` (array and dict test scenes) | `./run.sh scripts/lesson_builders/test-array/build.py` |
@@ -43,3 +44,18 @@ and explain blocks (`doc_block`) and key expressions (`doc_expr`) that deserve i
   generator, and that every bound expression evaluates.
 
 Set `ARRAY_TEXT=screen` when building to draw array text as screen labels instead of on the arrays' faces.
+
+## progressive-algorithm-optimization
+
+Progressive Algorithm Optimization: one scene per problem. A scene's steps start from a base solution, and each later step
+improves it through one conceptual leap, until the final version; prep steps come first when the code needs them.
+
+- `plan.ts`: each problem's discovery plan: the baseline, the target, the versions, and every leap between them
+  (prerequisites, the property behind it, the question that opens it, the insight, how it is validated, the complexity
+  change, and five tutor hints from an observation to the full explanation).
+- `algorithms.ts`: the Python shown for each version and a recorded run of it. A leap's run opens with what to look
+  at in the previous version, the leap's question, and its key points, before the improved code runs.
+- `build.ts`: lays out the scene. The doc opens with the conceptual-leap count and the ordered list (`leapDoc`); a
+  leap's hints go to the tutor as its step's `prompt` (`leapPrompt`).
+- `algorithms.test.ts`: every version against an independent breadth-first search (and all versions against each
+  other on every small array), the plan's completeness, and that each leap step poses its question before its key points.
