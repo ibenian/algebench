@@ -6,6 +6,7 @@ import { NUMS, distances, RECURSION_SOURCE, recursionTrace, DP_SOURCE, dpTrace, 
 import type { Frame } from './algorithms.js';
 import { JUMP_GAME_II } from './plan.js';
 import type { Leap, Plan } from './plan.js';
+import { codeDerivations } from './derivations.js';
 
 type Json = Record<string, unknown>;
 
@@ -122,7 +123,8 @@ const jumpGame = (() => {
             section(RECURSION_SOURCE, 'rc-skip', 'The last jump leaves from before j', 'best = fewest(nums, i, j - 1)', null, 'The same question with one index fewer to ask: this call stands in for a loop.'),
             section(RECURSION_SOURCE, 'rc-take', 'Or it leaves from j', 'if j + nums[j] >= i', 'return best', 'If j can land on i: the fewest jumps to j, plus one. Keep the cheaper.'),
             section(RECURSION_SOURCE, 'rc-ask', 'Ask for the last index', 'def min_jumps(', 'return fewest(nums, n - 1, n - 2)', 'The fewest jumps to the last index, with every earlier index allowed to make the last jump.'),
-            section(RECURSION_SOURCE, 'rc-forward', 'The same recursion, read forward', 'def fewest_forward(', 'return fewest_forward(nums, 0, nums[0])', 'Not traced here. It asks for the fewest jumps from index i to the last index, so it starts on index 0 and tries each first jump. It gives the same answers and repeats the same work.')],
+            section(RECURSION_SOURCE, 'rc-forward', 'The same recursion, read forward', 'def fewest_forward(', 'return fewest_forward(nums, 0, nums[0])', 'Not traced here. It asks for the fewest jumps from index i to the last index, so it starts on index 0 and tries each first jump. It gives the same answers and repeats the same work.'),
+            section(RECURSION_SOURCE, 'rc-memo', 'The first recursion, with a memo', 'def fewest_memo(', 'return fewest_memo(nums, n - 1, n - 2, {})', 'Not traced here. The same calls as fewest, but the fewest jumps to each index is kept in memo the first time it is worked out and read back after that.')],
         annotations: [doc('fewest', '`fewest(nums, i, j)`: the fewest jumps that reach index `i`, when the last jump leaves from index `j` or an earlier one. It remembers nothing between calls.'),
             doc('min_jumps', '`min_jumps(nums)`: the fewest jumps from index 0 to the last index, by pure recursion. O(2ⁿ) time in the worst case, O(n) space.'), NUMS_DOC,
             doc('i', 'The index asked about.'), doc('j', 'The latest index still allowed to make the last jump to `i`.'), doc('best', 'The fewest jumps to `i` found so far, in this call.'),
@@ -353,4 +355,7 @@ const KNOWLEDGE_GRAPH: Json = {
     ],
 };
 
-process.stdout.write(JSON.stringify({ title: 'Progressive Algorithm Optimization', knowledgeGraph: KNOWLEDGE_GRAPH, codeFiles: jumpGame.files, scenes: [jumpGame.scene] }));
+// The derivations between the versions (derivations.ts): offered from the code in hand by Type along.
+const CODE_DERIVATIONS = codeDerivations(JUMP_GAME_II, part => `${JUMP_GAME_II.id}-${part}`, idea);
+
+process.stdout.write(JSON.stringify({ title: 'Progressive Algorithm Optimization', knowledgeGraph: KNOWLEDGE_GRAPH, codeFiles: jumpGame.files, codeDerivations: CODE_DERIVATIONS, scenes: [jumpGame.scene] }));

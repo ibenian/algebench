@@ -86,3 +86,57 @@ test('the prep step: one call for each outcome, each agreeing with the rule',()=
  assert.deepEqual(done.map(f=>f.ok),[1,1,0]);
  for(const f of done){const j=f.j as number,i=f.i as number;assert.equal(f.ok,j<i&&i<=j+NUMS[j]!?1:0);}
 });
+
+// ── Code derivations (derivations.ts) ──
+import {spawnSync} from 'node:child_process';
+interface DStep {id:string;title:string;code?:string;leap?:{insight:string;visualization?:{scene:string;step:string}}}
+interface Deriv {id:string;intent:string;from:{file:string;function:string};to:{file:string;function:string};steps:DStep[];concepts:string[]}
+const derivations=lesson.codeDerivations as Deriv[];
+const fnCode=(ref:Deriv['from'])=>{
+ const source=(lesson.codeFiles.find((f:{id:string})=>f.id===ref.file)?.source??'') as string;
+ const lines=source.split('\n'),from=lines.findIndex(l=>l.startsWith(`def ${ref.function}(`));
+ if(from<0)return '';
+ let to=from+1;while(to<lines.length&&(!lines[to]!.trim()||/^\s/.test(lines[to]!)))to++;
+ return lines.slice(from,to).join('\n').trimEnd();
+};
+test('one derivation per leap, version to version, and two that leave the base recursion sideways',()=>{
+ const key=(r:Deriv['from'])=>`${r.file}#${r.function}`;
+ plan.leaps.forEach((leap,k)=>{
+  const d=derivations[k]!;
+  assert.equal(key(d.from),k?`jump-game-ii-leap-${k}#min_jumps`:'jump-game-ii-base#fewest');assert.equal(key(d.to),`jump-game-ii-leap-${k+1}#min_jumps`);
+  assert.equal(d.steps[0]!.leap?.insight,leap.insight,'the first step is the plan\'s leap');
+ });
+ assert.deepEqual(derivations.slice(plan.leaps.length).map(d=>key(d.to)),['jump-game-ii-base#fewest_forward','jump-game-ii-base#fewest_memo']);
+ const concepts=new Set(lesson.knowledgeGraph.concepts.map((c:{id:string})=>c.id));
+ for(const d of derivations){
+  assert.ok(fnCode(d.from)&&fnCode(d.to),d.id);
+  for(const c of d.concepts)assert.ok(concepts.has(c),`${d.id}: ${c}`);
+  // The last step lands on the target itself, so it carries no code of its own; every step before it is a leap or a state.
+  assert.equal(d.steps.at(-1)!.code,undefined,d.id);
+  for(const s of d.steps.slice(0,-1))assert.ok(s.leap||s.code,`${d.id}.${s.id}`);
+  for(const s of d.steps)if(s.leap?.visualization)assert.ok(scene.steps.some((x:{id:string})=>x.id===s.leap!.visualization!.step),`${d.id}.${s.id}`);
+ }
+});
+test('every state a derivation passes through gives the right answers (run in Python)',t=>{
+ const states=derivations.flatMap(d=>[...d.steps.filter(s=>s.code).map(s=>({id:`${d.id}.${s.id}`,code:s.code!})),{id:`${d.id}.target`,code:fnCode(d.to)}]);
+ const harness=`
+import json, sys
+from collections import deque
+def call(ns, name, nums):
+    n = len(nums); f = ns[name]; args = f.__code__.co_varnames[:f.__code__.co_argcount]
+    if name == 'min_jumps': return f(nums)
+    if name == 'fewest': return f(nums, n - 1, n - 2) if len(args) == 3 else f(nums, n - 1)
+    if name == 'fewest_memo': return f(nums, n - 1, n - 2, {})
+    return f(nums, 0, nums[0]) if 'step' in args else f(nums, 0, n - 1)
+job = json.load(sys.stdin); wrong = []
+for s in job['states']:
+    ns = {'deque': deque}; exec(s['code'], ns); name = s['code'].split('(')[0].split()[-1]
+    for nums, want in job['cases']:
+        if call(ns, name, list(nums)) != want: wrong.append([s['id'], nums]); break
+print(json.dumps(wrong))`;
+ const cases=ARRAYS.map(a=>[a,distances(a)[a.length-1]]);
+ const run=spawnSync('python3',['-I','-c',harness],{input:JSON.stringify({states,cases}),encoding:'utf8'});
+ if(run.error){t.skip('python3 is not here');return;}
+ assert.equal(run.status,0,run.stderr);assert.deepEqual(JSON.parse(run.stdout),[]);
+ assert.ok(states.length>=15);
+});

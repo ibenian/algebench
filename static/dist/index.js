@@ -39886,14 +39886,32 @@ function setupCodePractice() {
 		closeAlternatives();
 		closeCompare();
 		const at = (v) => !!v && v.file.id === to.file.id && v.from === to.from;
+		const here = () => current;
 		if (!at(current)) {
-			if (current.file.id !== to.file.id || ![...picker.options].some((o) => o.value === String(to.from))) {
+			if (current.file.id !== to.file.id) {
+				const scenes = state.lessonSpec?.scenes ?? [];
+				const shown = (to.file.locations ?? []).map((l) => {
+					const scene = scenes.findIndex((x) => x.id === l.scene);
+					return {
+						scene,
+						step: scenes[scene]?.steps?.findIndex((x) => x.id === l.step) ?? -1
+					};
+				}).find((l) => l.scene >= 0 && l.step >= 0);
+				if (shown) {
+					window.dispatchEvent(new CustomEvent("algebench:playbackpause"));
+					navigateTo$1(shown.scene, shown.step);
+					for (let waited = 0; here()?.file.id !== to.file.id && waited <= 4e3; waited += 50) await sleep(50);
+				}
+			}
+			if (here()?.file.id !== to.file.id || !(at(here()) || [...picker.options].some((o) => o.value === String(to.from)))) {
 				message("assistant", Object.assign(el("div", "cp-assist cp-assist-close"), { textContent: `To code it, open ${to.file.path} on a step that shows ${to.name}.` }));
 				return null;
 			}
-			picker.value = String(to.from);
-			picker.dispatchEvent(new Event("change"));
-			for (let waited = 0; !(at(current) && !input.disabled && score); waited += 50) {
+			if (!at(here())) {
+				picker.value = String(to.from);
+				picker.dispatchEvent(new Event("change"));
+			}
+			for (let waited = 0; !(at(here()) && !input.disabled && score); waited += 50) {
 				if (waited > 4e3) return null;
 				await sleep(50);
 			}

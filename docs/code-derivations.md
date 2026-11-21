@@ -124,7 +124,9 @@ learner's questions without losing the derivation.
    - **✦ Explain**: asks the chat tutor to present it (⌘-click edits the request first).
    - **⌨ Code it**: the assistant does the conversion end to end in Type along, presented like
      Help me's *Write it all and talk me through it*. Type along moves to the target's block (so the
-     result is scored against the target) and the source code goes in the editor. Then the
+     result is scored against the target) and the source code goes in the editor. When the target
+     is in another file, the lesson first goes to the first step that shows that file
+     (its `locations`). Then the
      `code_assist` expert is called with scope `all` and a `derivation` brief
      (`derivationBrief()`: the steps in order, each leap's insight, reasoning and check, and any
      authored intermediate `code`). Server-side the brief becomes a director's note: edit the

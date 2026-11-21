@@ -52,7 +52,24 @@ def fewest_forward(nums, i, step):
     return best
 
 def min_jumps_forward(nums):
-    return fewest_forward(nums, 0, nums[0])`;
+    return fewest_forward(nums, 0, nums[0])
+
+# The first recursion with a memo: the fewest jumps to each index is worked out once.
+def fewest_memo(nums, i, j, memo):
+    if i == 0:
+        return 0  # we start on index 0
+    if j < 0:
+        return len(nums)  # no index left to ask: more than any real answer
+    best = fewest_memo(nums, i, j - 1, memo)  # the best last jump from before j
+    if j + nums[j] >= i:  # a jump from j can land on i
+        if j not in memo:
+            memo[j] = fewest_memo(nums, j, j - 1, memo)  # the fewest jumps to j, kept
+        best = min(best, memo[j] + 1)
+    return best
+
+def min_jumps_memo(nums):
+    n = len(nums)
+    return fewest_memo(nums, n - 1, n - 2, {})`;
 
 /**
  * Pure recursion: fewest(i, j) is the fewest jumps to index i when the last jump leaves from index j or an earlier

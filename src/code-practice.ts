@@ -6,6 +6,7 @@
  * meaning (the code_practice expert): while it is on, on each new line and after a pause (and at once on Cmd/Ctrl+Enter).
  */
 import { state } from '/state.js';
+import { navigateTo } from '/scene-loader.js';
 import { codeView, HIDE_CODE_ICON } from '/code-panel.js';
 import { WINDOW_DOCK_ICON, WINDOW_FULLSCREEN_ICON } from '/icons.js';
 import type { CodeView } from '/code-panel.js';
@@ -1081,15 +1082,29 @@ export function setupCodePractice(): void {
         if (!current || assisting || !from || !to) return null;
         stopPresenting();closeAlternatives();closeCompare();
         const at = (v: CodeView | null) => !!v && v.file.id === to.file.id && v.from === to.from;
+        const here = () => current;   // read again after each wait: Type along moves on meanwhile
         if (!at(current)) {
-            // The target's function, picked as the learner would pick it from the header (in this file only).
-            if (current.file.id !== to.file.id || ![...picker.options].some(o => o.value === String(to.from))) {
+            if (current.file.id !== to.file.id) {
+                // The target is in another file (the next version of a chain): go to the first step that shows it.
+                const scenes = state.lessonSpec?.scenes ?? [];
+                const shown = (to.file.locations ?? []).map(l => {
+                    const scene = scenes.findIndex(x => x.id === l.scene);
+                    return {scene, step: scenes[scene]?.steps?.findIndex(x => x.id === l.step) ?? -1};
+                }).find(l => l.scene >= 0 && l.step >= 0);
+                if (shown) {
+                    window.dispatchEvent(new CustomEvent('algebench:playbackpause'));
+                    navigateTo(shown.scene, shown.step);
+                    for (let waited = 0; here()?.file.id !== to.file.id && waited <= 4000; waited += 50) await sleep(50);
+                }
+            }
+            // The target's function, picked as the learner would pick it from the header.
+            if (here()?.file.id !== to.file.id || !(at(here()) || [...picker.options].some(o => o.value === String(to.from)))) {
                 message('assistant', Object.assign(el('div', 'cp-assist cp-assist-close'), {textContent: `To code it, open ${to.file.path} on a step that shows ${to.name}.`}));
                 return null;
             }
-            picker.value = String(to.from);picker.dispatchEvent(new Event('change'));
+            if (!at(here())) { picker.value = String(to.from);picker.dispatchEvent(new Event('change')); }
             // Its attempt arrives from storage: wait for the editor to be the target's and ready.
-            for (let waited = 0; !(at(current) && !input.disabled && score); waited += 50) {
+            for (let waited = 0; !(at(here()) && !input.disabled && score); waited += 50) {
                 if (waited > 4000) return null;
                 await sleep(50);
             }

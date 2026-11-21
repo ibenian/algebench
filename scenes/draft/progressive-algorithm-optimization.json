@@ -199,13 +199,14 @@
       "id": "jump-game-ii-base",
       "path": "jump_game_ii/v1_recursion.py",
       "language": "python",
-      "source": "def fewest(nums, i, j):\n    if i == 0:\n        return 0  # we start on index 0\n    if j < 0:\n        return len(nums)  # no index left to ask: more than any real answer\n    best = fewest(nums, i, j - 1)  # the best last jump from before j\n    if j + nums[j] >= i:  # a jump from j can land on i\n        best = min(best, fewest(nums, j, j - 1) + 1)\n    return best\n\ndef min_jumps(nums):\n    n = len(nums)\n    return fewest(nums, n - 1, n - 2)\n\n# The same recursion read forward: the fewest jumps from index i to the last index.\n# step is the longest first jump still allowed.\ndef fewest_forward(nums, i, step):\n    last = len(nums) - 1\n    if i == last:\n        return 0  # already on the last index\n    if step == 0:\n        return len(nums)  # no jump length left to try: more than any real answer\n    best = fewest_forward(nums, i, step - 1)  # the best first jump shorter than step\n    if i + step <= last:  # a jump of this length stays inside the list\n        best = min(best, fewest_forward(nums, i + step, nums[i + step]) + 1)\n    return best\n\ndef min_jumps_forward(nums):\n    return fewest_forward(nums, 0, nums[0])",
+      "source": "def fewest(nums, i, j):\n    if i == 0:\n        return 0  # we start on index 0\n    if j < 0:\n        return len(nums)  # no index left to ask: more than any real answer\n    best = fewest(nums, i, j - 1)  # the best last jump from before j\n    if j + nums[j] >= i:  # a jump from j can land on i\n        best = min(best, fewest(nums, j, j - 1) + 1)\n    return best\n\ndef min_jumps(nums):\n    n = len(nums)\n    return fewest(nums, n - 1, n - 2)\n\n# The same recursion read forward: the fewest jumps from index i to the last index.\n# step is the longest first jump still allowed.\ndef fewest_forward(nums, i, step):\n    last = len(nums) - 1\n    if i == last:\n        return 0  # already on the last index\n    if step == 0:\n        return len(nums)  # no jump length left to try: more than any real answer\n    best = fewest_forward(nums, i, step - 1)  # the best first jump shorter than step\n    if i + step <= last:  # a jump of this length stays inside the list\n        best = min(best, fewest_forward(nums, i + step, nums[i + step]) + 1)\n    return best\n\ndef min_jumps_forward(nums):\n    return fewest_forward(nums, 0, nums[0])\n\n# The first recursion with a memo: the fewest jumps to each index is worked out once.\ndef fewest_memo(nums, i, j, memo):\n    if i == 0:\n        return 0  # we start on index 0\n    if j < 0:\n        return len(nums)  # no index left to ask: more than any real answer\n    best = fewest_memo(nums, i, j - 1, memo)  # the best last jump from before j\n    if j + nums[j] >= i:  # a jump from j can land on i\n        if j not in memo:\n            memo[j] = fewest_memo(nums, j, j - 1, memo)  # the fewest jumps to j, kept\n        best = min(best, memo[j] + 1)\n    return best\n\ndef min_jumps_memo(nums):\n    n = len(nums)\n    return fewest_memo(nums, n - 1, n - 2, {})",
       "sections": [
         {"id": "rc-base", "title": "Two ends: index 0, and no index left to ask", "from": 1, "to": 5, "hint": "Index 0 costs 0 jumps. With no earlier index left, answer \"no way yet\"."},
         {"id": "rc-skip", "title": "The last jump leaves from before j", "from": 6, "to": 6, "hint": "The same question with one index fewer to ask: this call stands in for a loop."},
         {"id": "rc-take", "title": "Or it leaves from j", "from": 7, "to": 9, "hint": "If j can land on i: the fewest jumps to j, plus one. Keep the cheaper."},
         {"id": "rc-ask", "title": "Ask for the last index", "from": 11, "to": 13, "hint": "The fewest jumps to the last index, with every earlier index allowed to make the last jump."},
-        {"id": "rc-forward", "title": "The same recursion, read forward", "from": 17, "to": 29, "hint": "Not traced here. It asks for the fewest jumps from index i to the last index, so it starts on index 0 and tries each first jump. It gives the same answers and repeats the same work."}
+        {"id": "rc-forward", "title": "The same recursion, read forward", "from": 17, "to": 29, "hint": "Not traced here. It asks for the fewest jumps from index i to the last index, so it starts on index 0 and tries each first jump. It gives the same answers and repeats the same work."},
+        {"id": "rc-memo", "title": "The first recursion, with a memo", "from": 32, "to": 46, "hint": "Not traced here. The same calls as fewest, but the fewest jumps to each index is kept in memo the first time it is worked out and read back after that."}
       ],
       "annotations": [
         {"name": "fewest", "text": "`fewest(nums, i, j)`: the fewest jumps that reach index `i`, when the last jump leaves from index `j` or an earlier one. It remembers nothing between calls."},
@@ -687,6 +688,207 @@
         {"line": 1, "scene": "jump-game-ii", "step": "compare", "snapshot": 5, "label": "Compare and reflect · Reflect 4 of 6: Why can two numbers replace the queue? Answer in the chat, in your own words."},
         {"line": 1, "scene": "jump-game-ii", "step": "compare", "snapshot": 6, "label": "Compare and reflect · Reflect 5 of 6: Why does the one-pass version find the FEWEST jumps, and not just some number of jumps? Answer in the chat, in your own words."},
         {"line": 1, "scene": "jump-game-ii", "step": "compare", "snapshot": 7, "label": "Compare and reflect · Reflect 6 of 6: Which of these five ideas could you use on another problem? Name one problem and the idea. Answer in the chat, in your own words."}
+      ]
+    }
+  ],
+  "codeDerivations": [
+    {
+      "id": "recursion-to-table",
+      "title": "Answer each question once: a table",
+      "from": {"file": "jump-game-ii-base", "function": "fewest"},
+      "to": {"file": "jump-game-ii-leap-1", "function": "min_jumps"},
+      "intent": "optimize",
+      "description": "The recursion works out the fewest jumps to the same index again and again. Keeping each answer in a table, filled from index 0 upward, turns every repeated call into a lookup. Time O(2ⁿ) in the worst case → O(n²): n answers, each from at most n lookups. Space stays O(n): a table instead of a stack of calls.",
+      "concepts": ["pad.overlapping-subproblems", "dsa.recursion", "dsa.dynamic-programming"],
+      "steps": [
+        {
+          "id": "count-the-answers",
+          "title": "Count the different questions",
+          "description": "Look at the asked row of the recursion: the same index is asked for many times. How many different answers are there in all?",
+          "leap": {
+            "insight": "Only n different answers exist, one per index. Store each in dp[i] and fill the table from left to right: every answer an index needs is already there, so each call becomes a lookup, and the calls that step j down become a loop.",
+            "reasoning": "fewest(nums, j, j − 1), the fewest jumps to index j, depends only on j. So the recursion has only n different answers to find, however many calls it makes; and the answer for i only needs answers for indices before i. dp[i] is computed by the same rule as fewest(nums, i, i − 1), from dp[j] for j < i. By induction on i the stored values equal the recursion's answers (dp[0] = 0 is the base case), so dp[i] is the fewest jumps to i.",
+            "expertPrompt": "Ask \"The recursion asks for the fewest jumps to the same index again and again. Can the answer ever be different?\" and lead the learner to the idea with one pointer at a time, in this order: Look at the row that counts how many times each index was asked for. / When the fewest jumps to index 1 is asked for a second time, can the answer be different from the first time? / How many DIFFERENT answers does the recursion need in all? What does \"the fewest jumps to index j\" depend on? / There are only n different answers, one per index. What if each were written down the first time and read back after that? In which order could you work them out so that nothing is ever missing? State the idea outright only when they are stuck or ask.",
+            "verification": "The learner can say in their own words why this holds: fewest(nums, j, j − 1), the fewest jumps to index j, depends only on j. So the recursion has only n different answers to find, however many calls it makes; and the answer for i only needs answers for indices before i.",
+            "visualization": {"focus": "the asked row: how many times the fewest jumps to each index was asked for", "scene": "jump-game-ii", "step": "base"}
+          }
+        },
+        {"id": "loop-over-j", "title": "Turn the calls that step j down into a loop", "description": "The call with j − 1 only moves on to the next earlier index. Write that as for j in range(i): the function then needs i alone, and the \"no index left\" case goes.", "code": "def fewest(nums, i):\n    if i == 0:\n        return 0  # we start on index 0\n    best = len(nums)  # more than any real answer\n    for j in range(i):\n        if j + nums[j] >= i:  # a jump from j can land on i\n            best = min(best, fewest(nums, j) + 1)\n    return best"},
+        {"id": "fill-the-table", "title": "Keep each answer in dp[i], filled from left to right", "description": "Rename the function min_jumps. The answer for index i goes into dp[i], an outer loop takes i from 1 to n − 1, and the call fewest(nums, j) becomes the lookup dp[j]. Left to right, every dp[j] an index needs is already there. Return dp[n − 1]."}
+      ]
+    },
+    {
+      "id": "table-to-bfs",
+      "title": "Read the table as a shortest path: breadth-first search",
+      "from": {"file": "jump-game-ii-leap-1", "function": "min_jumps"},
+      "to": {"file": "jump-game-ii-leap-2", "function": "min_jumps"},
+      "intent": "optimize",
+      "description": "Every table entry is one more than another entry: a distance. With the indices as places and the jumps as moves of equal cost, breadth-first search from index 0 finds the same numbers. None: following every edge is still O(n²) time, O(n) space. The gain is a model with structure to exploit.",
+      "concepts": ["pad.shortest-path-reformulation", "dsa.dynamic-programming", "dsa.bfs"],
+      "steps": [
+        {
+          "id": "see-the-graph",
+          "title": "See the jumps as moves between places",
+          "description": "Each dp[i] is one more than some dp[j]. What kind of quantity grows by exactly one per move?",
+          "leap": {
+            "insight": "Indices are places, jumps are one-step moves between them, and dp[i] is the distance from index 0. So breadth-first search from index 0 computes it.",
+            "reasoning": "dp[i] = 1 + min(dp[j]) over the indices j that can jump to i, with dp[0] = 0: the shortest-path equation on a graph whose vertices are the indices and whose edges are the allowed jumps, all of cost 1. A sequence of k jumps from 0 to i is a path of k edges, and the other way round, so the fewest jumps equals the shortest path length. Breadth-first search reaches vertices in order of distance when all edges cost the same.",
+            "expertPrompt": "Ask \"Is there another way to interpret the minimum number of jumps?\" and lead the learner to the idea with one pointer at a time, in this order: Look at where the jumps into one index come from, and which of them the table uses. / Every value is one more than another value. What kind of quantity grows by exactly one per move? / Think of the indices as places and each allowed jump as a single move between two places. What is dp[i] then? / If indices are vertices and jumps are edges that each cost 1, dp[i] is the length of the shortest path from index 0. Which traversal finds shortest paths when every edge costs the same? State the idea outright only when they are stuck or ask.",
+            "verification": "The learner can say in their own words why this holds: dp[i] = 1 + min(dp[j]) over the indices j that can jump to i, with dp[0] = 0: the shortest-path equation on a graph whose vertices are the indices and whose edges are the allowed jumps, all of cost 1.",
+            "visualization": {"focus": "The search filling dist in the order of the queue, each index coloured by its distance.", "scene": "jump-game-ii", "step": "leap-1"}
+          }
+        },
+        {"id": "push-forward", "title": "Push from i instead of asking who reaches i", "description": "Rename dp to dist. Instead of asking every earlier j whether it lands on i, let each i offer dist[i] + 1 to every index k it can land on, and keep the smaller. Indices are taken in order, so dist[i] is final when i is taken.", "code": "def min_jumps(nums):\n    n = len(nums)\n    dist = [n] * n  # more than any real answer: not reached yet\n    dist[0] = 0\n    for i in range(n):\n        for k in range(i + 1, min(i + nums[i], n - 1) + 1):\n            dist[k] = min(dist[k], dist[i] + 1)\n    return dist[n - 1]"},
+        {
+          "id": "queue",
+          "title": "Take the indices in order of arrival",
+          "description": "Mark an index not yet reached with −1, keep the reached ones in a queue, and write dist[k] only the first time k is reached.",
+          "code": "def min_jumps(nums):\n    n = len(nums)\n    dist = [-1] * n  # -1: not reached yet\n    dist[0] = 0\n    queue = deque([0])\n    while queue:\n        i = queue.popleft()\n        for k in range(i + 1, min(i + nums[i], n - 1) + 1):\n            if dist[k] == -1:\n                dist[k] = dist[i] + 1\n                queue.append(k)\n    return dist[n - 1]",
+          "leap": {
+            "insight": "Breadth-first search reaches the indices in order of distance, so the first time an index is reached is by a shortest way: its distance is written once and never needs a min.",
+            "reasoning": "The queue holds indices in non-decreasing distance. If k is first reached from i, any other way to k leaves from an index taken later, whose distance is at least dist[i].",
+            "expertPrompt": "Ask what order the queue hands out indices in, by distance, and whether a later arrival at the same index could ever be shorter. Let the learner say why the min is no longer needed.",
+            "verification": "The learner can explain why dist[k] is written only once, on the first arrival.",
+            "visualization": {"focus": "the search tree: each index joined to the index it was first reached from, the queue coloured as the frontier", "scene": "jump-game-ii", "step": "leap-2"}
+          }
+        },
+        {"id": "stop-at-the-last-index", "title": "Stop at the last index", "description": "The first arrival at the last index is the answer: return it there, without emptying the queue."}
+      ]
+    },
+    {
+      "id": "bfs-to-layers",
+      "title": "A layer is an interval: no queue",
+      "from": {"file": "jump-game-ii-leap-2", "function": "min_jumps"},
+      "to": {"file": "jump-game-ii-leap-3", "function": "min_jumps"},
+      "intent": "optimize",
+      "description": "The indices at the same distance sit side by side, so a breadth-first layer is just its first and last index. The queue and the per-edge work go. Time O(n²) → O(n): each index is looked at once, in its own layer. Space O(n) → O(1).",
+      "concepts": ["pad.bfs-layer-structure", "dsa.bfs"],
+      "steps": [
+        {
+          "id": "layers-are-runs",
+          "title": "See that each layer is an unbroken run",
+          "description": "Look at dist from left to right: does it ever go down?",
+          "leap": {
+            "insight": "The indices at distance k sit side by side, so a layer is an interval: its first and last index. The next layer is everything past it, up to the farthest landing of any index in it.",
+            "reasoning": "If index i can be reached in k jumps, so can i − 1 (shorten the last jump by one). So dist(i − 1) <= dist(i): distance never decreases as the index grows, for reachable indices. Take a shortest path to i; its last jump leaves some j < i. If j < i − 1, the same jump made one shorter lands on i − 1; if j = i − 1, then i − 1 was reached in fewer jumps still. Either way dist(i − 1) <= dist(i), so equal distances form runs.",
+            "expertPrompt": "Ask \"Do we really need an explicit queue and individual graph edges?\" and lead the learner to the idea with one pointer at a time, in this order: Look at how the distances change as the index increases. / Do indices that need the same number of jumps appear together, or scattered? / Can an index ever need fewer jumps than the index just before it? Try to build an example. / If you can reach i in k jumps, shorten the last jump by one: where do you land, and in how many jumps? What does that say about the shape of each layer? State the idea outright only when they are stuck or ask.",
+            "verification": "The learner can say in their own words why this holds: If index i can be reached in k jumps, so can i − 1 (shorten the last jump by one). So dist(i − 1) <= dist(i): distance never decreases as the index grows, for reachable indices.",
+            "visualization": {"focus": "The array coloured by distance, then the layer growing as an interval with no edge followed one by one.", "scene": "jump-game-ii", "step": "leap-2"}
+          }
+        },
+        {"id": "interval-for-queue", "title": "Replace the queue with start and end", "description": "The current layer is start..end. Scan it for far, the farthest landing; everything from end + 1 to far is the next layer, one jump further.", "code": "def min_jumps(nums):\n    n = len(nums)\n    dist = [-1] * n  # -1: not reached yet\n    dist[0] = 0\n    start, end = 0, 0  # the current layer: indices start..end\n    while end < n - 1:\n        far = end\n        for i in range(start, end + 1):\n            far = max(far, i + nums[i])\n        for k in range(end + 1, min(far, n - 1) + 1):\n            dist[k] = dist[end] + 1\n        start, end = end + 1, far  # the next layer\n    return dist[n - 1]"},
+        {"id": "count-the-layers", "title": "Count layers instead of storing distances", "description": "Only the distance of the last index is wanted, and that is the number of layers passed. Replace dist with one counter, jumps."}
+      ]
+    },
+    {
+      "id": "layers-to-frontier",
+      "title": "Two numbers for the frontier: end and reach",
+      "from": {"file": "jump-game-ii-leap-3", "function": "min_jumps"},
+      "to": {"file": "jump-game-ii-leap-4", "function": "min_jumps"},
+      "intent": "optimize",
+      "description": "start and the per-layer reset of far carry no information: the scan index already stands on each layer's start, and one running maximum does for far. None in order: still O(n) time and O(1) space, with one variable fewer.",
+      "concepts": ["pad.sufficient-state", "dsa.bfs"],
+      "steps": [
+        {
+          "id": "what-is-needed",
+          "title": "Ask what the next layer really needs",
+          "description": "Look at start, end and far: where does each get its value, and where is it used?",
+          "leap": {
+            "insight": "Keep `end`, the last index of the current layer, and `reach`, the farthest landing found so far: reach = max(reach, i + nums[i]). start and the per-layer reset are not needed.",
+            "reasoning": "The scan position i never moves back, so it already stands on each layer's start; and a running maximum of i + nums[i] over all indices scanned so far equals the maximum over the current layer alone, once the layer is scanned. Landings from earlier layers are at most the current end (that is how end was set), and some index of a layer that does not hold the last index lands past end, so the maximum over everything scanned is the maximum over the current layer.",
+            "expertPrompt": "Ask \"What is the minimum information needed to construct the next layer?\" and lead the learner to the idea with one pointer at a time, in this order: Look at start, end and far in the last version: where does each one get its value, and where is it used? / What is start always equal to, at the moment a layer begins? Is anything else already holding that value? / far is reset for every layer. Would the answer change if it were never reset? / If the scan index i only moves forward, it is standing on the next start when a layer ends. And a maximum over everything scanned so far cannot be less than the maximum over this layer. So which variables are left? State the idea outright only when they are stuck or ask.",
+            "verification": "The learner can say in their own words why this holds: The scan position i never moves back, so it already stands on each layer's start; and a running maximum of i + nums[i] over all indices scanned so far equals the maximum over the current layer alone, once the layer is scanned.",
+            "visualization": {"focus": "end fixed while i scans the layer, reach moving ahead of it.", "scene": "jump-game-ii", "step": "leap-3"}
+          }
+        },
+        {"id": "drop-start", "title": "Let i carry on across layers", "description": "i only moves forward, and when a layer ends it stands on the next start. Keep i outside the outer loop and scan while i <= end; start goes.", "code": "def min_jumps(nums):\n    n = len(nums)\n    jumps = 0\n    end = 0  # the last index of the current layer\n    i = 0\n    while end < n - 1:\n        far = end\n        while i <= end:  # the rest of the current layer\n            far = max(far, i + nums[i])\n            i += 1\n        end = far  # the next layer ends here\n        jumps += 1\n    return jumps"},
+        {
+          "id": "running-maximum",
+          "title": "Never reset the farthest landing",
+          "description": "Replace far, set again for every layer, with reach, a maximum over every index scanned so far.",
+          "leap": {
+            "insight": "A maximum over everything scanned so far equals the maximum over the current layer alone, once the layer is scanned, so it never has to be reset.",
+            "reasoning": "Landings from earlier layers are at most the current end (that is how end was set), and some index of a layer that does not hold the last index lands past end, so the maximum over everything scanned is the maximum over the current layer.",
+            "expertPrompt": "Ask whether the answer could change if far were never reset. Have the learner bound the landings of the earlier layers: how far can they reach, compared with the current end?",
+            "verification": "The learner can explain why landings from earlier layers cannot pass the current end, so they never win the maximum.",
+            "visualization": {"focus": "end fixed while i scans the layer, reach moving ahead of it", "scene": "jump-game-ii", "step": "leap-4"}
+          }
+        }
+      ]
+    },
+    {
+      "id": "frontier-to-one-pass",
+      "title": "One pass: a layer ends at i == end",
+      "from": {"file": "jump-game-ii-leap-4", "function": "min_jumps"},
+      "to": {"file": "jump-game-ii-leap-5", "function": "min_jumps"},
+      "intent": "simplify",
+      "description": "The inner loop ends exactly when i passes end, so the layer boundary can be a test inside one loop over the indices. Same order, O(n) time and O(1) space: one loop instead of two.",
+      "concepts": ["pad.greedy-layer-transition", "dsa.greedy"],
+      "steps": [
+        {
+          "id": "layer-boundary",
+          "title": "Find the moment a layer is finished",
+          "description": "Watch i in the two loops: what is its value on the last pass of the inner loop, each time?",
+          "leap": {
+            "insight": "At i == end. So one loop over i suffices: push reach on every index, and when i == end count a jump and set end = reach. Do not visit the last index.",
+            "reasoning": "Scanning indices in order visits layer after layer; a layer is fully scanned exactly when i == end, and at that moment reach is the end of the next layer. Invariant after processing index i: every index <= end is reachable in at most `jumps` jumps, and reach is the farthest landing from indices <= i. At i == end the layer is exhausted, so one more jump is necessary and reaches exactly up to reach.",
+            "expertPrompt": "Ask \"When have we finished exploring every index in the current layer?\" and lead the learner to the idea with one pointer at a time, in this order: Watch i in the two loops of the last version: does it ever go back? / What is the value of i on the last pass of the inner loop, each time? / The inner loop runs while i <= end. Which single comparison marks its last pass? / If one loop walked every index and checked i == end on each, what would it have to do at that index to stand in for the outer loop? State the idea outright only when they are stuck or ask.",
+            "verification": "The learner can say in their own words why this holds: Scanning indices in order visits layer after layer; a layer is fully scanned exactly when i == end, and at that moment reach is the end of the next layer.",
+            "visualization": {"focus": "One loop walking the array, the check i == end lighting up at each layer's last index.", "scene": "jump-game-ii", "step": "leap-4"}
+          }
+        },
+        {"id": "one-loop", "title": "Merge the two loops", "description": "One loop moves i and pushes reach on every index. When i == end the layer is scanned: count a jump and set end = reach. Stop before the last index, which needs no further jump.", "code": "def min_jumps(nums):\n    n = len(nums)\n    jumps = 0\n    end = 0  # the last index the jumps counted so far land on\n    reach = 0  # the farthest index one more jump lands on\n    i = 0\n    while i < n - 1:\n        reach = max(reach, i + nums[i])\n        if i == end:  # the layer is scanned\n            jumps += 1\n            end = reach\n        i += 1\n    return jumps"},
+        {"id": "for-loop", "title": "Write it as a for loop", "description": "i goes up by one on every pass, so the while loop is for i in range(len(nums) − 1), and n is no longer needed."}
+      ]
+    },
+    {
+      "id": "recursion-backward-to-forward",
+      "title": "Ask from the other end: the recursion read forward",
+      "from": {"file": "jump-game-ii-base", "function": "fewest"},
+      "to": {"file": "jump-game-ii-base", "function": "fewest_forward"},
+      "intent": "alternative",
+      "description": "The same recursion in the direction of the jumps: the fewest jumps from index i to the last index, by trying each first jump. Same answers, same repeated work.",
+      "concepts": ["dsa.recursion"],
+      "steps": [
+        {
+          "id": "mirror",
+          "title": "Mirror the question",
+          "description": "fewest asks for the fewest jumps TO index i and looks at the last jump. What is the same question about the first jump?",
+          "leap": {
+            "insight": "The fewest jumps to index i, decided by the last jump, mirrors the fewest jumps from index i to the last index, decided by the first jump.",
+            "reasoning": "A way from index 0 to the last index is a first jump followed by a way from where it lands, just as it is a way to some index followed by a last jump. Either end can be the one that is peeled off.",
+            "expertPrompt": "Ask what the recursion peels off a path (its last jump) and what else could be peeled off instead. Let the learner state what the mirrored function returns before any code changes.",
+            "verification": "The learner can say what fewest_forward(nums, i, …) returns and which index the first call starts on.",
+            "visualization": {"focus": "a path of jumps, with its last jump and then its first jump marked", "scene": "jump-game-ii", "step": "base"}
+          }
+        },
+        {"id": "swap-the-ends", "title": "Swap the two ends", "description": "The base case moves from index 0 to the last index. j becomes the latest index the first jump may land on: with none left (j <= i) there is no way yet, and a landing on j costs the fewest jumps from j, plus one.", "code": "def fewest_forward(nums, i, j):\n    last = len(nums) - 1\n    if i == last:\n        return 0  # already on the last index\n    if j <= i:\n        return len(nums)  # no landing left to try: more than any real answer\n    best = fewest_forward(nums, i, j - 1)  # the best first jump that lands before j\n    if i + nums[i] >= j:  # a jump from i can land on j\n        best = min(best, fewest_forward(nums, j, last) + 1)\n    return best"},
+        {"id": "count-by-length", "title": "Count by jump length", "description": "A landing index j is a jump of length j − i, and nums[i] is the longest allowed. Carry the length as step: it starts at nums[i], ends at 0, and the test becomes \"does a jump of this length stay inside the list\"."}
+      ]
+    },
+    {
+      "id": "recursion-to-memo",
+      "title": "Remember the answers: a memo",
+      "from": {"file": "jump-game-ii-base", "function": "fewest"},
+      "to": {"file": "jump-game-ii-base", "function": "fewest_memo"},
+      "intent": "optimize",
+      "description": "The recursion keeps its shape and gains a memo: the fewest jumps to each index is worked out on the first request and read back after that. It is the top-down way to the cost the table reaches bottom-up. Time O(2ⁿ) in the worst case → O(n²): n answers, each from at most n lookups. Space stays O(n): a table instead of a stack of calls.",
+      "concepts": ["pad.overlapping-subproblems", "dsa.recursion", "dsa.dynamic-programming"],
+      "steps": [
+        {
+          "id": "count-the-answers",
+          "title": "Count the different questions",
+          "description": "Look at the asked row: the fewest jumps to the same index is asked for many times. Can the answer ever be different?",
+          "leap": {
+            "insight": "Only n different answers exist, one per index. Store each in dp[i] and fill the table from left to right: every answer an index needs is already there, so each call becomes a lookup, and the calls that step j down become a loop.",
+            "reasoning": "fewest(nums, j, j − 1), the fewest jumps to index j, depends only on j. So the recursion has only n different answers to find, however many calls it makes; and the answer for i only needs answers for indices before i. dp[i] is computed by the same rule as fewest(nums, i, i − 1), from dp[j] for j < i. By induction on i the stored values equal the recursion's answers (dp[0] = 0 is the base case), so dp[i] is the fewest jumps to i.",
+            "expertPrompt": "Ask \"The recursion asks for the fewest jumps to the same index again and again. Can the answer ever be different?\" and lead the learner to the idea with one pointer at a time, in this order: Look at the row that counts how many times each index was asked for. / When the fewest jumps to index 1 is asked for a second time, can the answer be different from the first time? / How many DIFFERENT answers does the recursion need in all? What does \"the fewest jumps to index j\" depend on? / There are only n different answers, one per index. What if each were written down the first time and read back after that? In which order could you work them out so that nothing is ever missing? State the idea outright only when they are stuck or ask.",
+            "verification": "The learner can say in their own words why this holds: fewest(nums, j, j − 1), the fewest jumps to index j, depends only on j. So the recursion has only n different answers to find, however many calls it makes; and the answer for i only needs answers for indices before i.",
+            "visualization": {"focus": "the asked row: how many times the fewest jumps to each index was asked for", "scene": "jump-game-ii", "step": "base"}
+          }
+        },
+        {"id": "pass-a-memo", "title": "Give every call one shared memo", "description": "Rename the function fewest_memo, add a memo parameter (a dictionary from an index to the fewest jumps to it) and pass the same one to every call.", "code": "def fewest_memo(nums, i, j, memo):\n    if i == 0:\n        return 0  # we start on index 0\n    if j < 0:\n        return len(nums)  # no index left to ask: more than any real answer\n    best = fewest_memo(nums, i, j - 1, memo)  # the best last jump from before j\n    if j + nums[j] >= i:  # a jump from j can land on i\n        best = min(best, fewest_memo(nums, j, j - 1, memo) + 1)\n    return best"},
+        {"id": "look-before-working", "title": "Look in the memo before doing the work", "description": "The call fewest_memo(nums, j, j − 1, memo) is the fewest jumps to j, and depends on j alone. Work it out only when j is not in the memo, keep it there, and read it back."}
       ]
     }
   ],
