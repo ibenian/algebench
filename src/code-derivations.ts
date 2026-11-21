@@ -222,6 +222,26 @@ export function derivationBrief(d: CodeDerivation, fromName: string, toName: str
     return lines.join('\n').slice(0, 8000);
 }
 
+/** Code compared as a person reads it: no comment-only or blank lines, no trailing spaces, no trailing comments. */
+function codeShape(code: string): string {
+    return code.split('\n').map(l => l.replace(/\s+#.*$/, '').replace(/\s+$/, '')).filter(l => l.trim() && !/^\s*#/.test(l)).join('\n');
+}
+
+/**
+ * Let me code: how many of the derivation's steps the learner's code has reached, by the authored states (each step's
+ * `code`, and the target's at the last step). The furthest step whose state the editor matches counts, with every
+ * step before it; 0 until one is reached. Comments and blank lines don't count against a match.
+ */
+export function derivationProgress(d: CodeDerivation, targetCode: string, typed: string): number {
+    const now = codeShape(typed);
+    let done = 0;
+    d.steps.forEach((s, k) => {
+        const state = s.code ?? (k === d.steps.length - 1 ? targetCode : null);
+        if (state !== null && codeShape(state) === now) done = k + 1;
+    });
+    return done;
+}
+
 /** What the chat is asked when the learner starts a guided derivation: the tutor's obligations are in its prompt. */
 export function guidePrompt(d: CodeDerivation): string {
     const leaps = leapCount(d);

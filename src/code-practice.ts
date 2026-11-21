@@ -30,7 +30,7 @@ import type { CompareMatch, CompareResult } from '/code-compare.js';
 import { createQuestionLayer, questionRequest } from '/code-question.js';
 import { alternativesFocus, blockAlternatives, createAlternativesView, toView } from '/code-alternatives.js';
 import type { AltGroup, AltResult, AltSource } from '/code-alternatives.js';
-import { activeDerivation, derivationBrief, findDerivation, implementationAt, derivationAltGroup, derivationBetween, guidePrompt, outgoingDerivations, refFromAltId, resolveImplementation, stepPrompt, intentInfo } from '/code-derivations.js';
+import { activeDerivation, derivationBrief, derivationProgress, findDerivation, implementationAt, derivationAltGroup, derivationBetween, guidePrompt, outgoingDerivations, refFromAltId, resolveImplementation, stepPrompt, intentInfo } from '/code-derivations.js';
 import type { CodeDerivation } from '/code-derivations.js';
 import { createDerivationView } from '/code-derivation-view.js';
 import type { LessonFormat } from '/types/lesson.js';
@@ -338,6 +338,8 @@ export function setupCodePractice(): void {
     });
 
     let current: CodeView | null = null, key = '', block = '', sections: CodeSection[] = [];
+    /** The derivation this block is being worked through (Code it / Let me code), while Type along stays on it. */
+    let deriving: {id: string; key: string} | null = null;
     let focused = false, setFocus: (on: boolean) => void = () => {};
     // The Question tool put down (another block, Reset): set once it exists.
     let clearQuestion = () => {}, questionAnswered = () => {};
@@ -612,6 +614,7 @@ export function setupCodePractice(): void {
     let hadText = false;
     function render(celebrate = true) {
         if (!current) return;
+        paintDerivationProgress();
         // Emptying the editor is starting again, as Reset is: what was seen or written with help before goes too. Only
         // when it held code: lines seen before typing anything still count.
         const empty = !input.value.trim();
@@ -859,6 +862,7 @@ export function setupCodePractice(): void {
                 match: score.typed.map((t, j) => ({typed: j + 1, score: Math.round(100 * t.similarity), ...(t.reference != null ? {reference: t.reference} : {})}))
                     .filter((_, j) => !score!.typed[j]!.neutral).slice(0, 400),
                 attempts: attempt.reviews[id] ?? 0, hints: hintsOn(), present: presenterOn(),
+                ...(derivingBrief() ? {derivation: derivingBrief()} : {}),
             }) as {result?: Review; reason?: string; compare?: boolean};
             waiting.remove();
             if (seq !== reviewSeq) return;
@@ -1018,6 +1022,7 @@ export function setupCodePractice(): void {
         guidePrompt, stepPrompt,
         sideBySide: d => openDerivationSides(d),
         codeIt: d => void codeIt(d),
+        letMeCode: d => void letMeCode(d),
         conceptLabel: id => lessonCode()?.knowledgeGraph?.concepts?.find(c => c.id === id)?.label ?? id,
         closed: () => paintNextTool(),
         section: {icon: ICON_NEXT, foldButton, paintFold},
@@ -1065,50 +1070,95 @@ export function setupCodePractice(): void {
      * typed (to the step's authored `code`, or the target's at the last). Ordinary Help me rules: the lines it makes
      * exact are the assistant's, and Take back stops it.
      */
-    async function codeIt(d: CodeDerivation, replace = false) {
+    /**
+     * Code it and Let me code start the same way: Type along on the target's block (what is typed is scored against
+     * it), the source in its editor. Other code there is asked about first, in the coach's thread (the app's browser
+     * pane shows no dialogs; a confirm() there reads as Cancel); `again` is the same action, answered yes.
+     */
+    async function startDerivation(d: CodeDerivation, replace: boolean, again: () => void) {
         const files = lessonCode()?.codeFiles ?? [];
         const from = resolveImplementation(files, d.from), to = resolveImplementation(files, d.to);
-        if (!current || assisting || !from || !to) return;
+        if (!current || assisting || !from || !to) return null;
         stopPresenting();closeAlternatives();closeCompare();
         const at = (v: CodeView | null) => !!v && v.file.id === to.file.id && v.from === to.from;
         if (!at(current)) {
             // The target's function, picked as the learner would pick it from the header (in this file only).
             if (current.file.id !== to.file.id || ![...picker.options].some(o => o.value === String(to.from))) {
                 message('assistant', Object.assign(el('div', 'cp-assist cp-assist-close'), {textContent: `To code it, open ${to.file.path} on a step that shows ${to.name}.`}));
-                return;
+                return null;
             }
             picker.value = String(to.from);picker.dispatchEvent(new Event('change'));
             // Its attempt arrives from storage: wait for the editor to be the target's and ready.
             for (let waited = 0; !(at(current) && !input.disabled && score); waited += 50) {
-                if (waited > 4000) return;
+                if (waited > 4000) return null;
                 await sleep(50);
             }
         }
-        if (assisting || !current || !score) return;
-        // Other code in the target's editor is asked about in the coach's thread, not a browser dialog (the app's
-        // browser pane shows none, and a confirm() there reads as Cancel).
+        if (assisting || !current || !score) return null;
         if (!replace && input.value.trim() && input.value.trim() !== from.code.trim()) {
             const body = message('assistant', Object.assign(el('div', 'cp-assist cp-assist-close'),
-                {textContent: `The editor for ${to.name} already has code. Code it starts again from ${from.name}, so it replaces what is there.`})).querySelector<HTMLElement>('.msg-body')!;
+                {textContent: `The editor for ${to.name} already has code. This starts again from ${from.name}, so it replaces what is there.`})).querySelector<HTMLElement>('.msg-body')!;
             const row = el('div', 'cp-code-it-ask');
             const choice = (label: string, title: string, act: () => void) => {
                 const b = el('button', 'cp-help-btn');b.type = 'button';b.textContent = label;b.title = title;
                 b.addEventListener('click', () => { row.remove();act(); });return b;
             };
-            row.append(choice('Replace and code it', `Start from ${from.name} and code it into ${to.name}`, () => void codeIt(d, true)),
-                choice('Keep my code', 'Leave the editor as it is', () => {}));
+            row.append(choice('Replace and start', `Start again from ${from.name}`, again), choice('Keep my code', 'Leave the editor as it is', () => {}));
             body.append(row);
-            return;
+            return null;
         }
-        // The source in the target's editor, then Help me's "write it all", briefed with the derivation: the expert plans
-        // the edits and the turn plays them as any other, talking, selecting, typing, catching slips and drawing.
-        input.value = from.code;attempt.text = input.value;render(false);canvas.edited();highlight();persist();
+        // A fresh attempt that starts at the source: the coach's baseline is the source (what changes from it is the
+        // learner's work, not code removed from an earlier try), and nothing earlier counts as seen or AI-typed.
+        input.value = from.code;
+        attempt = {text: from.code, peeked: [], reviews: {}, celebrated: [], reviewed: from.code};lastReviewed = reviewKey(from.code);
+        render(false);canvas.edited();highlight();persist();
+        // From here on this block's help (Help me, pairing, the coach) follows the derivation.
+        deriving = {id: d.id, key};
+        paintDerivationProgress();
+        return {from, to};
+    }
+    /** Code it: the assistant turns the source into the target, briefed with the derivation (see startDerivation). */
+    async function codeIt(d: CodeDerivation, replace = false) {
+        const ends = await startDerivation(d, replace, () => void codeIt(d, true));
+        if (!ends) return;
+        const {from, to} = ends;
         // The coding takes the room: Derivations folds to its header (a click there brings the steps back).
         derivation.fold(true);
         await assist('all', `Turn ${from.name} into ${to.name}: ${d.title}.`, {
             derivation: derivationBrief(d, from.name, to.name),
             display: `Code it: ${d.title}, from ${from.name} to ${to.name}.`,
         });
+    }
+    /**
+     * Let me code: the same start, and the keyboard is the learner's. They edit the source into the target; Help me,
+     * Pair with me and the coach's reviews are briefed with the derivation, so help comes step by step along it, and
+     * the Derivations section ticks off each step the code reaches.
+     */
+    async function letMeCode(d: CodeDerivation, replace = false) {
+        const ends = await startDerivation(d, replace, () => void letMeCode(d, true));
+        if (!ends) return;
+        const {from, to} = ends, leaps = d.steps.filter(s => s.leap).length;
+        message('user', Object.assign(el('div', ''), {textContent: `Let me code it: ${d.title}, from ${from.name} to ${to.name}.`}));
+        const text = `Your turn: edit ${from.name} into ${to.name}, step by step. There are ${d.steps.length} steps`
+            + (leaps ? `, ${leaps} of them leaps` : '') + `; the first is “${d.steps[0]!.title}”. Ask in a # comment, or use Help me or Pair with me when you want a hand.`;
+        offerHelp(message('assistant', Object.assign(el('div', 'cp-assist cp-assist-close'), {textContent: text})));
+        if (speakOn()) window.algebenchSpeakText?.(text, undefined, 'coach');
+        // The editor takes the room: Derivations folds to its header, which keeps the progress (2/4 ✓).
+        derivation.fold(true);
+        input.focus();input.setSelectionRange(0, 0);
+    }
+    function derivingBrief(): string {
+        const d = deriving && deriving.key === key ? findDerivation(lessonCode(), deriving.id) : null;
+        if (!d) return '';
+        const files = lessonCode()?.codeFiles ?? [];
+        return derivationBrief(d, resolveImplementation(files, d.from)?.name ?? '', resolveImplementation(files, d.to)?.name ?? '');
+    }
+    /** Ticks off, in the Derivations section, the steps the editor's code has reached. */
+    function paintDerivationProgress() {
+        const d = deriving && deriving.key === key ? findDerivation(lessonCode(), deriving.id) : null;
+        if (!d || activeDerivation()?.id !== d.id) return;
+        const to = resolveImplementation(lessonCode()?.codeFiles ?? [], d.to);
+        if (to) derivation.setProgress(derivationProgress(d, to.code, input.value));
     }
     /** In Alternatives, an authored derivation between the two sides (either way round) is offered as its intent. */
     function paintAltDerivation(left: AltSource | null, right: AltSource | null) {
@@ -2150,7 +2200,7 @@ export function setupCodePractice(): void {
                     answer_key: pending!.answerKey, setup: pending!.setup, answer: request})
                 // While pairing, the scene is shown only when the learner asks for something: a presentation of its
                 // own pulls them away from the line they are typing.
-                : await invokeExpert('code_assist', {...where, scope, ...(extra.derivation ? {derivation: extra.derivation} : {}), request: proposed ? `Do the fix you just proposed: ${proposed}` : request, ...(scope === 'hunt' && hunt ? {secret: `${hunt.found ? 'FOUND. ' : ''}${hunt.secret}`.slice(0, 600), hints: hunt.hints} : {}), present: presenterOn() && !canvasOn() && !STAGED.has(scope) && scope !== 'hunt' && (!pairing || scope === 'ask'), hint_level: pairing ? hintLevel() : 'direct', last_said: said.slice(0, 600), recent_turns: recentTurns(), canvas: canvasOn(), canvas_marks: canvasOn() ? canvas.describe().slice(0, 40) : [], cursor: input.value.slice(0, userCaret).split('\n').length,
+                : await invokeExpert('code_assist', {...where, scope, ...((extra.derivation ?? derivingBrief()) ? {derivation: extra.derivation ?? derivingBrief()} : {}), request: proposed ? `Do the fix you just proposed: ${proposed}` : request, ...(scope === 'hunt' && hunt ? {secret: `${hunt.found ? 'FOUND. ' : ''}${hunt.secret}`.slice(0, 600), hints: hunt.hints} : {}), present: presenterOn() && !canvasOn() && !STAGED.has(scope) && scope !== 'hunt' && (!pairing || scope === 'ask'), hint_level: pairing ? hintLevel() : 'direct', last_said: said.slice(0, 600), recent_turns: recentTurns(), canvas: canvasOn(), canvas_marks: canvasOn() ? canvas.describe().slice(0, 40) : [], cursor: input.value.slice(0, userCaret).split('\n').length,
                     // The coach's remarks, while they still number the lines as they are.
                     issues: attempt.reviewed === input.value ? (attempt.issues ?? []).slice(0, 40) : []}))) as {result?: AssistPlan & Partial<QuizAsk> & Partial<QuizGrade>; reason?: string; complete?: boolean; show?: string; quiet?: boolean; answered?: boolean; compare?: boolean};
             waiting.remove();

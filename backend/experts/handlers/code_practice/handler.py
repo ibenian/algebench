@@ -123,6 +123,14 @@ def render_inputs(req: CodePracticeRequest) -> dict:
         a, b = max(s.start, req.first_line), min(s.end, req.first_line + len(lines) - 1)
         body = _numbered("\n".join(lines[a - req.first_line:b - req.first_line + 1]), a) if a <= b else ""
         section = f"title: {s.title}\n" + (f"hint: {s.hint}\n" if s.hint else "") + f"lines {s.start}-{s.end}:\n{body}"
+    if req.derivation.strip():
+        # Let me code: the review follows the derivation the learner is working through, not a write-from-scratch.
+        section = "\n\n".join(filter(None, [section, (
+            "DERIVATION EXERCISE: the learner did not start from an empty editor. It began with the derivation's "
+            "SOURCE, and they are editing it into `expected` (the TARGET) along the steps below. Lines of the source "
+            "that are still there are their starting point, not mistakes. Judge progress by derivation step: say "
+            "which step they are on, and with hints on, guide only the next step (for a LEAP, lead them to its "
+            "insight before the change).\n" + req.derivation.strip())]))
     match = "\n".join(
         f"typed line {m.typed}: " + (f"{m.score}% like reference line {m.reference}" if m.reference else "no matching reference line")
         for m in req.match)

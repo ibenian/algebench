@@ -24,6 +24,8 @@ export interface DerivationViewHooks {
     stepPrompt(d: CodeDerivation, stepId: string): string;
     /** The assistant codes it in Type along: the source in the editor, each step's change typed as it is explained. */
     codeIt?(d: CodeDerivation): void;
+    /** The learner codes it in Type along: the same start, the keyboard theirs, help along the derivation's steps. */
+    letMeCode?(d: CodeDerivation): void;
     /** Set the two ends side by side (Alternatives' split); absent when that can't be done here. */
     sideBySide?(d: CodeDerivation): void;
     /** Concept labels for the derivation's Knowledge Graph refs. */
@@ -51,8 +53,9 @@ export function createDerivationView(hooks: DerivationViewHooks) {
     let offered: CodeDerivation[] = [], fromName = '', goBack: (() => void) | undefined;
 
     /** What the body shows now, named on the header beside the section's title. */
+    let shownTitle = '';
     function show(title: string, content: HTMLElement, backTo?: () => void) {
-        summary.textContent = title;goBack = backTo;back.hidden = !backTo;
+        shownTitle = title;summary.textContent = title;goBack = backTo;back.hidden = !backTo;
         body.replaceChildren(content);body.scrollTop = 0;root.hidden = false;paintFold();
     }
 
@@ -99,6 +102,7 @@ export function createDerivationView(hooks: DerivationViewHooks) {
         const actions = el('div', 'cp-deriv-actions');
         actions.append(button('cp-deriv-guide', '✦ Explain', 'The tutor presents the derivation in the chat, step by step, leaps included. ⌘-click to edit the request first', e => hooks.ask(hooks.guidePrompt(d), e)));
         if (hooks.codeIt) actions.append(button('cp-deriv-code', '⌨ Code it', `Start from ${from} in Type along and watch it turned into ${to}, one step at a time`, () => hooks.codeIt!(d)));
+        if (hooks.letMeCode) actions.append(button('cp-deriv-code cp-deriv-mine', '✎ Let me code', `Start from ${from} in Type along and turn it into ${to} yourself; Pair with me or Hint help step by step`, () => hooks.letMeCode!(d)));
         if (hooks.sideBySide) actions.append(button('cp-deriv-side', '⇋ Side by side', `Set ${from} and ${to} side by side and compare them`, () => hooks.sideBySide!(d)));
         card.append(actions);
         const steps = el('ol', 'cp-deriv-steps');
@@ -147,6 +151,15 @@ export function createDerivationView(hooks: DerivationViewHooks) {
         open,
         close,
         isOpen: () => !root.hidden,
+        /** Let me code: the first `done` steps reached (✓), the next one current. */
+        setProgress(done: number) {
+            const items = [...root.querySelectorAll<HTMLElement>('.cp-deriv-step')];
+            items.forEach((li, k) => { li.classList.toggle('done', k < done);li.classList.toggle('current', k === done); });
+            // On the header too, which is all that shows while the section is folded.
+            summary.textContent = items.length ? `${shownTitle} · ${done}/${items.length}${done ? ' ✓' : ''}` : shownTitle;
+            const next = items[done]?.dataset.step, now = activeDerivation();
+            if (now && next && now.step !== next) setActiveDerivation({id: now.id, step: next});
+        },
         /** Mark the step being worked on (Code it moves through them). */
         selectStep: (stepId: string) => select(stepId),
         /** Fold the section down to its header (true) or open it. */

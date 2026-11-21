@@ -134,6 +134,14 @@ learner's questions without losing the derivation.
      focus mode. It can be replayed and stopped with Take back. The lines it types count as
      AI-typed. If the editor already holds other code for the target, it asks in the coach's thread first (Replace and code it, or Keep my code), and once it starts, the Derivations section folds to its header.
    - **?** on a step: makes it the current step and asks about it.
+   - **✎ Let me code**: the same start as Code it (the target's block, a fresh attempt whose
+     baseline is the source), but the keyboard is the learner's. They edit the source into the
+     target. Every helper is briefed with the derivation (`derivation` on `code_assist` and
+     `code_practice`), so Help me, Pair with me, hints and the coach's reviews help with the *next
+     derivation step*: they name it, lead to a leap's insight with a question before giving the
+     change, and never suggest rewriting from scratch. The Derivations section ticks off ✓ each
+     step the code has reached (`derivationProgress`: the editor matches a step's authored `code`,
+     or the target at the last step, ignoring comments and blank lines).
    - **⇋ Side by side**: opens the two ends in Alternatives' split view (source left, target right),
      which the `code_alternatives` expert compares.
    - Clicking a step title makes it the current step without asking.

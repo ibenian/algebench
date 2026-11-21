@@ -488,7 +488,7 @@ def test_a_step_that_clears_empties_the_editor_and_later_steps_start_from_nothin
     assert not intent.clean_steps([CanvasStep(say="a", clear=True, select="x")], editor=typed, talk_only=True)[0].clear
 
 
-def test_code_it_briefs_all_with_the_derivation_and_nothing_else(monkeypatch):
+def test_code_it_briefs_all_with_the_derivation(monkeypatch):
     seen = {}
     def fake(scope, **kw):
         seen[scope] = kw["request"]
@@ -498,6 +498,27 @@ def test_code_it_briefs_all_with_the_derivation_and_nothing_else(monkeypatch):
     assert seen["all"].startswith("Turn f into g.\n[Director's note, never said aloud: The editor holds the SOURCE")
     assert "Never skip a leap" in seen["all"] and seen["all"].rstrip().endswith("1. LEAP: Spot repeats]")
     h.code_assist(_req(scope="next", derivation="Derivation: memo"))
-    assert "Director's note" not in seen["next"], "the brief is for Code it's write-it-all only"
+    assert "The editor holds the SOURCE" not in seen["next"], "Code it's direction is for write-it-all only"
     h.code_assist(_req(scope="all", request="Write it."))
     assert seen["all"] == "Write it."
+
+
+def test_let_me_code_briefs_other_scopes_with_the_guided_direction(monkeypatch):
+    seen = {}
+    monkeypatch.setattr(h, "assist_code", lambda scope, **kw: seen.setdefault(scope, kw["request"]) and intent.CodeAssist(closing="ok"))
+    h.code_assist(_req(scope="pair", request="", derivation="Derivation: memo"))
+    assert "is working through an authored code derivation" in seen["pair"] and "help with the\nNEXT" not in seen["pair"]
+    assert "NEXT one only" in seen["pair"] and seen["pair"].rstrip().endswith("Derivation: memo]")
+
+
+def test_let_me_code_keeps_the_keyboard_the_learners_on_a_remark(monkeypatch):
+    typed = "def f(n):\n    return n"
+    monkeypatch.setattr(h, "assist_code", lambda scope, **_: intent.CodeAssist(
+        plan="p", steps=[CanvasStep(say="Step 2", code=EXPECTED, draft="x", notice="y", explain="")], closing="c"))
+    out = h.code_assist(_req(scope="ask", typed=typed, request="ok i marked it", derivation="Derivation: memo"))
+    step = out["result"]["steps"][0]
+    assert (step["code"], step["draft"], step["notice"]) == (typed, "", ""), "a remark is answered in words"
+    out = h.code_assist(_req(scope="ask", typed=typed, request="add the memo check for me", derivation="Derivation: memo"))
+    assert out["result"]["steps"][0]["code"] == EXPECTED, "asked to write, it writes"
+    out = h.code_assist(_req(scope="ask", typed=typed, request="ok i marked it"))
+    assert out["result"]["steps"][0]["code"] == EXPECTED, "outside a derivation, ask is unchanged"

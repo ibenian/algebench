@@ -62,3 +62,6 @@ class CodePracticeRequest(BaseModel):
     hints: bool = False
     #: The AI presenter is on: the coach may hand a concept to the chat, to be shown on the view or the scratchpad.
     present: bool = False
+    #: Let me code: the authored derivation the learner is working through (src/code-derivations.ts
+    #: derivationBrief). The typed code started from its source; ``expected`` is its target.
+    derivation: str = Field(default="", max_length=8000)

@@ -6592,7 +6592,7 @@ body.cp-focus-mode #kg-layer { z-index: 9550; }   /* a graph opened from the sta
 .cp-deriv-head .side-section-title { flex: none; }
 .cp-deriv-summary { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-transform: none; letter-spacing: 0; font-size: 12px; color: var(--text-color); }
 .cp-deriv-back[hidden] { display: none; }
-.cp-deriv-body { overflow: auto; max-height: var(--cp-deriv-h, 38vh); padding: 6px 10px 8px; color: var(--text-color); font: 12px/1.45 var(--ui-font, system-ui, sans-serif); overscroll-behavior: contain; }
+.cp-deriv-body { overflow: auto; max-height: var(--cp-deriv-h, min(22vh, 180px)); padding: 6px 10px 8px; color: var(--text-color); font: 12px/1.45 var(--ui-font, system-ui, sans-serif); overscroll-behavior: contain; }
 .cp-deriv-body[hidden] { display: none; }
 .cp-deriv button { font: inherit; color: inherit; cursor: pointer; }
 .cp-deriv-intents, .cp-deriv-targets { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -6616,6 +6616,8 @@ body.cp-focus-mode #kg-layer { z-index: 9550; }   /* a graph opened from the sta
 .cp-deriv-guide:hover, .cp-deriv-code:hover, .cp-deriv-side:hover, .cp-deriv-reveal:hover { background: color-mix(in srgb, #a78bfa 34%, transparent); }
 .code-practice.cp-assisting .cp-deriv-code { opacity: .45; pointer-events: none; }
 .cp-code-it-ask { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.cp-deriv-step.done .cp-deriv-step-title::after { content: ' ✓'; color: #4fb39a; }
+.cp-deriv-step.done .cp-deriv-step-desc { opacity: .7; }
 .cp-deriv-steps { margin: 4px 0 0; padding-left: 1.6em; }
 .cp-deriv-step { margin: 2px 0; padding: 2px 4px; border-radius: 4px; }
 .cp-deriv-step.current { background: color-mix(in srgb, var(--deriv-tone, #4fb39a) 14%, transparent); }
@@ -6629,7 +6631,7 @@ body.cp-focus-mode #kg-layer { z-index: 9550; }   /* a graph opened from the sta
 .cp-deriv-insight-key { font-weight: 600; color: var(--ai-tone, #c4b5fd); }
 .cp-alt-action:empty { display: none; }
 .cp-alt-info .cp-deriv { margin: 6px 0 0; border: 1px solid var(--border-color); border-radius: 6px; }
-.cp-focus .cp-deriv-body { font-size: 16px; }
+.cp-focus .cp-deriv-body { font-size: 16px; max-height: var(--cp-deriv-h, min(26vh, 260px)); }
 .cmp-grid { position: relative; display: grid; grid-template-columns: minmax(max-content, 1fr) 72px minmax(max-content, 1fr); min-width: 100%; width: max-content; padding-bottom: 12px; }
 .cmp-mid { position: relative; }
 .cmp-links { position: absolute; left: 0; top: 0; overflow: visible; }

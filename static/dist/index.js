@@ -35224,6 +35224,24 @@ function derivationBrief(d, fromName, toName) {
 	});
 	return lines.join("\n").slice(0, 8e3);
 }
+/** Code compared as a person reads it: no comment-only or blank lines, no trailing spaces, no trailing comments. */
+function codeShape(code) {
+	return code.split("\n").map((l) => l.replace(/\s+#.*$/, "").replace(/\s+$/, "")).filter((l) => l.trim() && !/^\s*#/.test(l)).join("\n");
+}
+/**
+* Let me code: how many of the derivation's steps the learner's code has reached, by the authored states (each step's
+* `code`, and the target's at the last step). The furthest step whose state the editor matches counts, with every
+* step before it; 0 until one is reached. Comments and blank lines don't count against a match.
+*/
+function derivationProgress(d, targetCode, typed) {
+	const now = codeShape(typed);
+	let done = 0;
+	d.steps.forEach((s, k) => {
+		const state = s.code ?? (k === d.steps.length - 1 ? targetCode : null);
+		if (state !== null && codeShape(state) === now) done = k + 1;
+	});
+	return done;
+}
 /** What the chat is asked when the learner starts a guided derivation: the tutor's obligations are in its prompt. */
 function guidePrompt$1(d) {
 	const leaps = leapCount(d);
@@ -38070,7 +38088,9 @@ function createDerivationView(hooks) {
 	root.append(head, body);
 	let offered = [], fromName = "", goBack;
 	/** What the body shows now, named on the header beside the section's title. */
+	let shownTitle = "";
 	function show(title, content, backTo) {
+		shownTitle = title;
 		summary.textContent = title;
 		goBack = backTo;
 		back.hidden = !backTo;
@@ -38123,6 +38143,7 @@ function createDerivationView(hooks) {
 		const actions = el$1("div", "cp-deriv-actions");
 		actions.append(button$1("cp-deriv-guide", "✦ Explain", "The tutor presents the derivation in the chat, step by step, leaps included. ⌘-click to edit the request first", (e) => hooks.ask(hooks.guidePrompt(d), e)));
 		if (hooks.codeIt) actions.append(button$1("cp-deriv-code", "⌨ Code it", `Start from ${from} in Type along and watch it turned into ${to}, one step at a time`, () => hooks.codeIt(d)));
+		if (hooks.letMeCode) actions.append(button$1("cp-deriv-code cp-deriv-mine", "✎ Let me code", `Start from ${from} in Type along and turn it into ${to} yourself; Pair with me or Hint help step by step`, () => hooks.letMeCode(d)));
 		if (hooks.sideBySide) actions.append(button$1("cp-deriv-side", "⇋ Side by side", `Set ${from} and ${to} side by side and compare them`, () => hooks.sideBySide(d)));
 		card.append(actions);
 		const steps = el$1("ol", "cp-deriv-steps");
@@ -38188,6 +38209,20 @@ function createDerivationView(hooks) {
 		open,
 		close,
 		isOpen: () => !root.hidden,
+		/** Let me code: the first `done` steps reached (✓), the next one current. */
+		setProgress(done) {
+			const items = [...root.querySelectorAll(".cp-deriv-step")];
+			items.forEach((li, k) => {
+				li.classList.toggle("done", k < done);
+				li.classList.toggle("current", k === done);
+			});
+			summary.textContent = items.length ? `${shownTitle} · ${done}/${items.length}${done ? " ✓" : ""}` : shownTitle;
+			const next = items[done]?.dataset.step, now = activeDerivation();
+			if (now && next && now.step !== next) setActiveDerivation({
+				id: now.id,
+				step: next
+			});
+		},
 		/** Mark the step being worked on (Code it moves through them). */
 		selectStep: (stepId) => select(stepId),
 		/** Fold the section down to its header (true) or open it. */
@@ -38803,6 +38838,8 @@ function setupCodePractice() {
 		savePrefs();
 	});
 	let current = null, key = "", block = "", sections = [];
+	/** The derivation this block is being worked through (Code it / Let me code), while Type along stays on it. */
+	let deriving = null;
 	let focused = false, setFocus = () => {};
 	let clearQuestion = () => {}, questionAnswered = () => {};
 	const focusReportDefault = () => Math.round(window.innerHeight * .34);
@@ -39209,6 +39246,7 @@ function setupCodePractice() {
 	let hadText = false;
 	function render(celebrate = true) {
 		if (!current) return;
+		paintDerivationProgress();
 		const empty = !input.value.trim();
 		if (empty && hadText && (attempt.peeked.length || attempt.assisted?.length || Object.keys(attempt.paired ?? {}).length)) {
 			attempt.peeked = [];
@@ -39529,7 +39567,8 @@ function setupCodePractice() {
 				})).filter((_, j) => !score.typed[j].neutral).slice(0, 400),
 				attempts: attempt.reviews[id] ?? 0,
 				hints: hintsOn(),
-				present: presenterOn()
+				present: presenterOn(),
+				...derivingBrief() ? { derivation: derivingBrief() } : {}
 			});
 			waiting.remove();
 			if (seq !== reviewSeq) return;
@@ -39773,6 +39812,7 @@ function setupCodePractice() {
 		stepPrompt,
 		sideBySide: (d) => openDerivationSides(d),
 		codeIt: (d) => void codeIt(d),
+		letMeCode: (d) => void letMeCode(d),
 		conceptLabel: (id) => lessonCode()?.knowledgeGraph?.concepts?.find((c) => c.id === id)?.label ?? id,
 		closed: () => paintNextTool(),
 		section: {
@@ -39833,10 +39873,15 @@ function setupCodePractice() {
 	* typed (to the step's authored `code`, or the target's at the last). Ordinary Help me rules: the lines it makes
 	* exact are the assistant's, and Take back stops it.
 	*/
-	async function codeIt(d, replace = false) {
+	/**
+	* Code it and Let me code start the same way: Type along on the target's block (what is typed is scored against
+	* it), the source in its editor. Other code there is asked about first, in the coach's thread (the app's browser
+	* pane shows no dialogs; a confirm() there reads as Cancel); `again` is the same action, answered yes.
+	*/
+	async function startDerivation(d, replace, again) {
 		const files = lessonCode()?.codeFiles ?? [];
 		const from = resolveImplementation(files, d.from), to = resolveImplementation(files, d.to);
-		if (!current || assisting || !from || !to) return;
+		if (!current || assisting || !from || !to) return null;
 		stopPresenting();
 		closeAlternatives();
 		closeCompare();
@@ -39844,18 +39889,18 @@ function setupCodePractice() {
 		if (!at(current)) {
 			if (current.file.id !== to.file.id || ![...picker.options].some((o) => o.value === String(to.from))) {
 				message("assistant", Object.assign(el("div", "cp-assist cp-assist-close"), { textContent: `To code it, open ${to.file.path} on a step that shows ${to.name}.` }));
-				return;
+				return null;
 			}
 			picker.value = String(to.from);
 			picker.dispatchEvent(new Event("change"));
 			for (let waited = 0; !(at(current) && !input.disabled && score); waited += 50) {
-				if (waited > 4e3) return;
+				if (waited > 4e3) return null;
 				await sleep(50);
 			}
 		}
-		if (assisting || !current || !score) return;
+		if (assisting || !current || !score) return null;
 		if (!replace && input.value.trim() && input.value.trim() !== from.code.trim()) {
-			const body = message("assistant", Object.assign(el("div", "cp-assist cp-assist-close"), { textContent: `The editor for ${to.name} already has code. Code it starts again from ${from.name}, so it replaces what is there.` })).querySelector(".msg-body");
+			const body = message("assistant", Object.assign(el("div", "cp-assist cp-assist-close"), { textContent: `The editor for ${to.name} already has code. This starts again from ${from.name}, so it replaces what is there.` })).querySelector(".msg-body");
 			const row = el("div", "cp-code-it-ask");
 			const choice = (label, title, act) => {
 				const b = el("button", "cp-help-btn");
@@ -39868,21 +39913,73 @@ function setupCodePractice() {
 				});
 				return b;
 			};
-			row.append(choice("Replace and code it", `Start from ${from.name} and code it into ${to.name}`, () => void codeIt(d, true)), choice("Keep my code", "Leave the editor as it is", () => {}));
+			row.append(choice("Replace and start", `Start again from ${from.name}`, again), choice("Keep my code", "Leave the editor as it is", () => {}));
 			body.append(row);
-			return;
+			return null;
 		}
 		input.value = from.code;
-		attempt.text = input.value;
+		attempt = {
+			text: from.code,
+			peeked: [],
+			reviews: {},
+			celebrated: [],
+			reviewed: from.code
+		};
+		lastReviewed = reviewKey(from.code);
 		render(false);
 		canvas.edited();
 		highlight();
 		persist();
+		deriving = {
+			id: d.id,
+			key
+		};
+		paintDerivationProgress();
+		return {
+			from,
+			to
+		};
+	}
+	/** Code it: the assistant turns the source into the target, briefed with the derivation (see startDerivation). */
+	async function codeIt(d, replace = false) {
+		const ends = await startDerivation(d, replace, () => void codeIt(d, true));
+		if (!ends) return;
+		const { from, to } = ends;
 		derivation.fold(true);
 		await assist("all", `Turn ${from.name} into ${to.name}: ${d.title}.`, {
 			derivation: derivationBrief(d, from.name, to.name),
 			display: `Code it: ${d.title}, from ${from.name} to ${to.name}.`
 		});
+	}
+	/**
+	* Let me code: the same start, and the keyboard is the learner's. They edit the source into the target; Help me,
+	* Pair with me and the coach's reviews are briefed with the derivation, so help comes step by step along it, and
+	* the Derivations section ticks off each step the code reaches.
+	*/
+	async function letMeCode(d, replace = false) {
+		const ends = await startDerivation(d, replace, () => void letMeCode(d, true));
+		if (!ends) return;
+		const { from, to } = ends, leaps = d.steps.filter((s) => s.leap).length;
+		message("user", Object.assign(el("div", ""), { textContent: `Let me code it: ${d.title}, from ${from.name} to ${to.name}.` }));
+		const text = `Your turn: edit ${from.name} into ${to.name}, step by step. There are ${d.steps.length} steps` + (leaps ? `, ${leaps} of them leaps` : "") + `; the first is “${d.steps[0].title}”. Ask in a # comment, or use Help me or Pair with me when you want a hand.`;
+		offerHelp(message("assistant", Object.assign(el("div", "cp-assist cp-assist-close"), { textContent: text })));
+		if (speakOn()) window.algebenchSpeakText?.(text, void 0, "coach");
+		derivation.fold(true);
+		input.focus();
+		input.setSelectionRange(0, 0);
+	}
+	function derivingBrief() {
+		const d = deriving && deriving.key === key ? findDerivation(lessonCode(), deriving.id) : null;
+		if (!d) return "";
+		const files = lessonCode()?.codeFiles ?? [];
+		return derivationBrief(d, resolveImplementation(files, d.from)?.name ?? "", resolveImplementation(files, d.to)?.name ?? "");
+	}
+	/** Ticks off, in the Derivations section, the steps the editor's code has reached. */
+	function paintDerivationProgress() {
+		const d = deriving && deriving.key === key ? findDerivation(lessonCode(), deriving.id) : null;
+		if (!d || activeDerivation()?.id !== d.id) return;
+		const to = resolveImplementation(lessonCode()?.codeFiles ?? [], d.to);
+		if (to) derivation.setProgress(derivationProgress(d, to.code, input.value));
 	}
 	/** In Alternatives, an authored derivation between the two sides (either way round) is offered as its intent. */
 	function paintAltDerivation(left, right) {
@@ -41504,7 +41601,7 @@ function setupCodePractice() {
 			}) : await invokeExpert("code_assist", {
 				...where,
 				scope,
-				...extra.derivation ? { derivation: extra.derivation } : {},
+				...extra.derivation ?? derivingBrief() ? { derivation: extra.derivation ?? derivingBrief() } : {},
 				request: proposed ? `Do the fix you just proposed: ${proposed}` : request,
 				...scope === "hunt" && hunt ? {
 					secret: `${hunt.found ? "FOUND. " : ""}${hunt.secret}`.slice(0, 600),

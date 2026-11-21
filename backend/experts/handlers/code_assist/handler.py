@@ -259,6 +259,23 @@ def derivation_direction(req: CodeAssistRequest) -> str:
             "Close by comparing the cost of the source and the target.\n\n" + req.derivation.strip())
 
 
+def guided_derivation_direction(req: CodeAssistRequest) -> str:
+    """Let me code: the learner is turning a derivation's source into ``expected`` themself; help along its steps."""
+    return ("The learner is working through an authored code derivation: the editor started from its SOURCE, and "
+            "`expected` is its TARGET. They are transforming the code step by step, editing it, not writing it from "
+            "scratch: never suggest retyping it, and keep their surviving lines. Work out from the editor which "
+            "derivation steps are done (the steps' code, when given, shows each intermediate state) and help with the "
+            "NEXT one only, in your scope's own way. Name the step. For a step marked LEAP, lead the learner to its "
+            "insight with a question or a pointer before giving the change; state the insight outright only when "
+            "they are stuck or ask. The keyboard is THEIRS: a remark, an answer or a question from them is answered "
+            "in words, with no code typed; type only when they ask you to write, fix or finish something.\n\n"
+            + req.derivation.strip())
+
+
+#: Words by which a learner asks the assistant to write code, in a free-form request (Let me code's guard).
+_ASKS_FOR_CODE = re.compile(r"\b(write|type|code it|fix|finish|complete|change|add|insert|do it|do that|show me the code|for me)\b", re.I)
+
+
 def debug_direction(req: CodeAssistRequest) -> str:
     """The stage a find-the-bug turn is at, read off the notes it has written in the editor: the look leaves a
     `Debug:` line, each test a `Test:` line, the failing one a `Fails:` line and the cause a `Bug:` line. So the
@@ -316,8 +333,9 @@ def code_assist(req: CodeAssistRequest) -> dict:
         return {"reason": PLANT_FAILED}
     if req.scope == "hunt":
         inputs["request"] = "\n".join(filter(None, [inputs["request"], f"[Private note, never said aloud: {hunt_direction(req)}]"]))
-    if req.scope == "all" and req.derivation.strip():
-        inputs["request"] = "\n".join(filter(None, [inputs["request"], f"[Director's note, never said aloud: {derivation_direction(req)}]"]))
+    if req.derivation.strip() and req.scope not in ("lines", "plant", "hunt"):
+        direction = derivation_direction(req) if req.scope == "all" else guided_derivation_direction(req)
+        inputs["request"] = "\n".join(filter(None, [inputs["request"], f"[Director's note, never said aloud: {direction}]"]))
     if req.scope in ("candidate", "think", "debug"):
         direction = {"candidate": candidate_direction, "think": think_direction, "debug": debug_direction}[req.scope](req)
         inputs["request"] = "\n".join(filter(None, [inputs["request"], f"[Director's note, never said aloud: {direction}]"]))
@@ -338,6 +356,10 @@ def code_assist(req: CodeAssistRequest) -> dict:
     if answered:
         word = out.closing or " ".join(s.say for s in out.steps)
         return {"reason": word or NO_STEPS, "answered": True}
+    if req.derivation.strip() and req.scope == "ask" and not _ASKS_FOR_CODE.search(req.request):
+        # Let me code: the learner is coding. A remark or a question is answered in words: nothing is typed.
+        for step in out.steps:
+            step.code, step.draft, step.notice, step.clear = req.typed, "", "", False
     hinting = req.scope == "pair" and req.hint_level != "direct"
     if hinting and not out.steps and not out.closing:
         return {"quiet": True}   # nothing to say at this level: the learner carries on

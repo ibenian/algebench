@@ -111,3 +111,14 @@ test('Code it briefs the code assistant with every step in order, leaps marked w
     assert.match(brief, /2\. b\n   The code after this step:\n      def fib_memo\(n, memo\):/);
     assert.match(brief, /3\. LEAP: c/);
 });
+
+test('Let me code ticks off the steps the editor has reached, by the authored states', async () => {
+    const { derivationProgress } = await import('./code-derivations.js');
+    const memo = d('memo', 'fib', 'fib_memo', 'optimize', 1);
+    memo.steps[1] = {...memo.steps[1]!, code: 'def fib_memo(n, memo):\n    return n'};
+    const target = 'def fib_memo(n, memo):\n    if n in memo:\n        return memo[n]\n    return n';
+    assert.equal(derivationProgress(memo, target, 'def fib(n):\n    return n'), 0);
+    assert.equal(derivationProgress(memo, target, 'def fib_memo(n, memo):\n    return n'), 2, 'step b reached, a before it');
+    assert.equal(derivationProgress(memo, target, 'def fib_memo(n, memo):  # shared memo\n\n    # base\n    return n  '), 2, 'comments and blank lines do not count');
+    assert.equal(derivationProgress(memo, target, target), 3, 'the target is the last step');
+});

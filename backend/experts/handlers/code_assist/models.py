@@ -32,9 +32,10 @@ class CodeAssistRequest(BaseModel):
     hints: int = Field(default=0, ge=0, le=50)
     #: The learner's own words: what "ask" does, or how to go about another scope.
     request: str = Field(default="", max_length=600)
-    #: Code it ("all" only): an authored code derivation, as the client's brief (src/code-derivations.ts
-    #: derivationBrief). ``typed`` then holds the derivation's source and ``expected`` its target; the assistant
-    #: transforms one into the other along the derivation's steps, presenting each leap.
+    #: An authored code derivation, as the client's brief (src/code-derivations.ts derivationBrief): the editor
+    #: started from its source and ``expected`` is its target. With "all" (Code it) the assistant transforms one into
+    #: the other along the steps; with any other scope (Let me code) the learner is doing that, and help follows the
+    #: derivation step they are on.
     derivation: str = Field(default="", max_length=8000)
     #: The line of ``typed`` the learner's cursor is on (from 1); 0 when not known.
     cursor: int = Field(default=0, ge=0, le=10_000)
