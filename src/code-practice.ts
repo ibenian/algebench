@@ -31,7 +31,7 @@ import type { CompareMatch, CompareResult } from '/code-compare.js';
 import { createQuestionLayer, questionRequest } from '/code-question.js';
 import { alternativesFocus, blockAlternatives, createAlternativesView, toView } from '/code-alternatives.js';
 import type { AltGroup, AltResult, AltSource } from '/code-alternatives.js';
-import { activeDerivation, derivationBrief, derivationProgress, findDerivation, implementationAt, derivationAltGroup, derivationBetween, guidePrompt, outgoingDerivations, refFromAltId, resolveImplementation, stepPrompt, intentInfo } from '/code-derivations.js';
+import { activeDerivation, derivationBrief, derivationEndNames, derivationProgress, findDerivation, implementationAt, derivationAltGroup, derivationBetween, guidePrompt, outgoingDerivations, refFromAltId, resolveImplementation, stepPrompt, intentInfo } from '/code-derivations.js';
 import type { CodeDerivation } from '/code-derivations.js';
 import { createDerivationView } from '/code-derivation-view.js';
 import type { LessonFormat } from '/types/lesson.js';
@@ -1018,7 +1018,7 @@ export function setupCodePractice(): void {
     const derivationsHere = (): CodeDerivation[] => current ? outgoingDerivations(lessonCode(), {file: current.file.id, from: current.from, to: current.to}) : [];
     const endName = (ref: CodeDerivation['from']) => resolveImplementation(lessonCode()?.codeFiles ?? [], ref)?.name ?? ref.function ?? ref.file;
     const derivation = createDerivationView({
-        names: d => [endName(d.from), endName(d.to)],
+        names: d => derivationEndNames(lessonCode()?.codeFiles ?? [], d),
         ask: (prompt, e) => sendAiPrompt(prompt, e),
         guidePrompt, stepPrompt,
         sideBySide: d => openDerivationSides(d),
@@ -1078,9 +1078,14 @@ export function setupCodePractice(): void {
      */
     async function startDerivation(d: CodeDerivation, replace: boolean, again: () => void) {
         const files = lessonCode()?.codeFiles ?? [];
-        const from = resolveImplementation(files, d.from), to = resolveImplementation(files, d.to);
-        if (!current || assisting || !from || !to) return null;
+        const found = [resolveImplementation(files, d.from), resolveImplementation(files, d.to)], names = derivationEndNames(files, d);
+        if (!current || assisting || !found[0] || !found[1]) return null;
+        // Named apart: the two ends of a version chain are the same function in two files.
+        const from = {...found[0], name: names[0]}, to = {...found[1], name: names[1]};
         stopPresenting();closeAlternatives();closeCompare();
+        // The click itself folds Derivations to its header: the editor and the coach's thread (where a question about
+        // code already there is asked) take the room at once, not after the move to the target.
+        derivation.fold(true);
         const at = (v: CodeView | null) => !!v && v.file.id === to.file.id && v.from === to.from;
         const here = () => current;   // read again after each wait: Type along moves on meanwhile
         if (!at(current)) {
@@ -1124,9 +1129,21 @@ export function setupCodePractice(): void {
         }
         // A fresh attempt that starts at the source: the coach's baseline is the source (what changes from it is the
         // learner's work, not code removed from an earlier try), and nothing earlier counts as seen or AI-typed.
+        // Code that changes goes in with the lights out, as a planted bug does: the swap reads as one move.
+        const swap = input.value !== from.code, blockKey = key;
+        if (swap) {
+            input.readOnly = true;editor.classList.add('cp-hunt-dark');
+            await sleep(600);
+            if (assisting || key !== blockKey) { editor.classList.remove('cp-hunt-dark');input.readOnly = false;return null; }
+        }
         input.value = from.code;
         attempt = {text: from.code, peeked: [], reviews: {}, celebrated: [], reviewed: from.code};lastReviewed = reviewKey(from.code);
         render(false);canvas.edited();highlight();persist();
+        if (swap) {
+            await sleep(500);
+            editor.classList.remove('cp-hunt-dark');input.readOnly = false;
+            if (assisting || key !== blockKey) return null;
+        }
         // From here on this block's help (Help me, pairing, the coach) follows the derivation.
         deriving = {id: d.id, key};
         paintDerivationProgress();
@@ -1141,6 +1158,8 @@ export function setupCodePractice(): void {
         derivation.fold(true);
         await assist('all', `Turn ${from.name} into ${to.name}: ${d.title}.`, {
             derivation: derivationBrief(d, from.name, to.name),
+            // The authored states, the target last: the change is cut into one-place moves between them.
+            states: d.steps.flatMap((s, k) => { const code = s.code ?? (k === d.steps.length - 1 ? to.code : null);return code ? [{step: k + 1, code}] : []; }),
             display: `Code it: ${d.title}, from ${from.name} to ${to.name}.`,
         });
     }
@@ -1166,7 +1185,7 @@ export function setupCodePractice(): void {
         const d = deriving && deriving.key === key ? findDerivation(lessonCode(), deriving.id) : null;
         if (!d) return '';
         const files = lessonCode()?.codeFiles ?? [];
-        return derivationBrief(d, resolveImplementation(files, d.from)?.name ?? '', resolveImplementation(files, d.to)?.name ?? '');
+        return derivationBrief(d, ...derivationEndNames(files, d));
     }
     /** Ticks off, in the Derivations section, the steps the editor's code has reached. */
     function paintDerivationProgress() {
@@ -1786,6 +1805,22 @@ export function setupCodePractice(): void {
     const dropKept = () => { keptSelection.replaceChildren();kept = null; };
     input.addEventListener('focus', dropKept);input.addEventListener('input', dropKept);
     function clearSelection() { aiSelection.replaceChildren();selection = null; }
+    /** Selects what a change to `target` will replace: its lines, from the first one touched to the last (an insertion: the caret where it goes). */
+    function selectChange(target: string) {
+        const edits = editsBetween(input.value, target), first = edits[0];
+        if (!first) return;
+        // Later edits are placed in the text as already edited: only the first is sure, and adjacent ones that touch it.
+        const text = input.value;
+        // New lines go in at the caret; a piece added inside a line (a rename, a parameter) changes that line.
+        if (!first.remove && first.insert.includes('\n')) { placeCaret(Math.min(first.at, text.length));return; }
+        let a = text.lastIndexOf('\n', Math.max(0, first.at - 1)) + 1, b = text.indexOf('\n', first.at + first.remove - 1);
+        if (b < 0) b = text.length;
+        while (a < b && /\s/.test(text[a]!)) a++;   // not the indentation
+        if (a >= b) return;
+        drawRange(aiSelection, a, b, 'cp-ai-sel');
+        selection = [a, b];
+        placeCaret(b);
+    }
     /** After a pointing hint: the cursor at the end of the line to work on, what was asked about lit until they type. */
     function leavePointing(range: [number, number] | null, line: number) {
         const lines = input.value.split('\n');
@@ -2090,7 +2125,7 @@ export function setupCodePractice(): void {
         }, () => { altAbout = null;alt.view.unpin(); });
     }
     /** `extra`: Code it's derivation brief for the expert, and what the learner's message shows in place of the request. */
-    async function assist(scope: AssistScope, request = '', extra: {derivation?: string; display?: string} = {}) {
+    async function assist(scope: AssistScope, request = '', extra: {derivation?: string; display?: string; states?: {step: number; code: string}[]} = {}) {
         if (!current || !score || assisting) return;
         // A walk-through still playing (one asked for in the chat) ends here: this turn takes the voice and the pointer.
         stopPresenting();
@@ -2215,7 +2250,7 @@ export function setupCodePractice(): void {
                     answer_key: pending!.answerKey, setup: pending!.setup, answer: request})
                 // While pairing, the scene is shown only when the learner asks for something: a presentation of its
                 // own pulls them away from the line they are typing.
-                : await invokeExpert('code_assist', {...where, scope, ...((extra.derivation ?? derivingBrief()) ? {derivation: extra.derivation ?? derivingBrief()} : {}), request: proposed ? `Do the fix you just proposed: ${proposed}` : request, ...(scope === 'hunt' && hunt ? {secret: `${hunt.found ? 'FOUND. ' : ''}${hunt.secret}`.slice(0, 600), hints: hunt.hints} : {}), present: presenterOn() && !canvasOn() && !STAGED.has(scope) && scope !== 'hunt' && (!pairing || scope === 'ask'), hint_level: pairing ? hintLevel() : 'direct', last_said: said.slice(0, 600), recent_turns: recentTurns(), canvas: canvasOn(), canvas_marks: canvasOn() ? canvas.describe().slice(0, 40) : [], cursor: input.value.slice(0, userCaret).split('\n').length,
+                : await invokeExpert('code_assist', {...where, scope, ...((extra.derivation ?? derivingBrief()) ? {derivation: extra.derivation ?? derivingBrief()} : {}), ...(extra.states?.length ? {derivation_states: extra.states} : {}), request: proposed ? `Do the fix you just proposed: ${proposed}` : request, ...(scope === 'hunt' && hunt ? {secret: `${hunt.found ? 'FOUND. ' : ''}${hunt.secret}`.slice(0, 600), hints: hunt.hints} : {}), present: presenterOn() && !canvasOn() && !STAGED.has(scope) && scope !== 'hunt' && (!pairing || scope === 'ask'), hint_level: pairing ? hintLevel() : 'direct', last_said: said.slice(0, 600), recent_turns: recentTurns(), canvas: canvasOn(), canvas_marks: canvasOn() ? canvas.describe().slice(0, 40) : [], cursor: input.value.slice(0, userCaret).split('\n').length,
                     // The coach's remarks, while they still number the lines as they are.
                     issues: attempt.reviewed === input.value ? (attempt.issues ?? []).slice(0, 40) : []}))) as {result?: AssistPlan & Partial<QuizAsk> & Partial<QuizGrade>; reason?: string; complete?: boolean; show?: string; quiet?: boolean; answered?: boolean; compare?: boolean};
             waiting.remove();
@@ -2305,6 +2340,8 @@ export function setupCodePractice(): void {
                     continue;
                 }
                 const shown = !types && !!step.select && selectText(step.select, step.select_line);
+                // Code it: the code about to change is selected while it is talked about, then changed.
+                if (types && extra.derivation && !step.clear) selectChange(step.code);
                 // "Look here" only when there is something to look at: a step pointing at nothing is talk.
                 head.hidden = scope === 'grade' && !shown;
                 // What it draws goes with what it says, as at a board; what is about to be typed isn't there to draw on yet.
@@ -2324,7 +2361,9 @@ export function setupCodePractice(): void {
                     await sleep(500);await say(step.notice, caught, run);
                     body.classList.add('typing');
                 }
+                clearSelection();
                 await typeTo(step.code, run);
+                paintDerivationProgress();   // Code it: a derivation step reached is ticked as it is reached
                 markAssisted(exactBefore);
                 body.classList.remove('typing');
                 if (step.select) selectText(step.select, step.select_line);

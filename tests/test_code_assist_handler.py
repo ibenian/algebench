@@ -522,3 +522,53 @@ def test_let_me_code_keeps_the_keyboard_the_learners_on_a_remark(monkeypatch):
     assert out["result"]["steps"][0]["code"] == EXPECTED, "asked to write, it writes"
     out = h.code_assist(_req(scope="ask", typed=typed, request="ok i marked it"))
     assert out["result"]["steps"][0]["code"] == EXPECTED, "outside a derivation, ask is unchanged"
+
+
+# ── Code it, move by move (a derivation's change cut into one-place moves) ──────────────────────────────
+
+_MOVES_SOURCE = """def fewest(nums, i, j):
+    if i == 0:
+        return 0  # we start on index 0
+    best = fewest(nums, i, j - 1)  # the best last jump from before j
+    return best"""
+_MOVES_STATE = """def fewest_forward(nums, i, j):
+    last = len(nums) - 1
+    if i == last:
+        return 0  # already on the last index
+    best = fewest_forward(nums, i, j - 1)  # the best first jump that lands before j
+    return best"""
+_MOVES_TARGET = _MOVES_STATE.replace("j", "step")
+
+
+def test_derivation_moves_change_one_place_each_and_reach_every_state():
+    from backend.experts.handlers.code_assist.moves import derivation_moves
+
+    moves = derivation_moves(_MOVES_SOURCE, [_MOVES_STATE, _MOVES_TARGET])
+    first = [m for m in moves if m.stage == 0]
+    # The rename, the new line, the base case (its comment goes with it), the call: four moves, not one.
+    assert [(m.before.count("\n") + bool(m.before), m.after.count("\n") + bool(m.after)) for m in first] == [(1, 1), (0, 1), (2, 2), (1, 1)]
+    assert first[-1].code == _MOVES_STATE and moves[-1].code == _MOVES_TARGET
+    # Each move leaves every line it does not name as it was.
+    before = _MOVES_SOURCE
+    for m in moves:
+        changed = set(before.split("\n")) ^ set(m.code.split("\n"))
+        assert changed <= set(m.before.split("\n")) | set(m.after.split("\n"))
+        before = m.code
+
+
+def test_follow_moves_gives_each_typing_step_its_move():
+    from types import SimpleNamespace as Step
+    from backend.experts.handlers.code_assist.handler import follow_moves
+    from backend.experts.handlers.code_assist.moves import derivation_moves
+
+    moves = derivation_moves(_MOVES_SOURCE, [_MOVES_STATE])
+    step = lambda code: Step(say="…", code=code, clear=False, draft="x", notice="y", erase=[1], select="", select_line=0)
+    # A step that only talks, then one per move (their own code is ignored: the move's is typed).
+    steps = [step("")] + [step(f"anything {k}") for k in range(len(moves))]
+    assert follow_moves(steps, moves, _MOVES_SOURCE)
+    assert [s.code for s in steps] == [""] + [m.code for m in moves]
+    assert all(not s.draft and not s.notice for s in steps)
+    # Everything lumped into one step: not one per move, and that step still ends on the last state.
+    lumped = [step(_MOVES_STATE)]
+    assert not follow_moves(lumped, moves, _MOVES_SOURCE)
+    assert lumped[0].code == moves[-1].code

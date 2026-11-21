@@ -134,7 +134,15 @@ learner's questions without losing the derivation.
      change it licenses, never skip a leap, end exactly on the target, and close on the cost. The
      turn plays as any other: it speaks, selects, types, catches slips, adds comments and draws in
      focus mode. It can be replayed and stopped with Take back. The lines it types count as
-     AI-typed. If the editor already holds other code for the target, it asks in the coach's thread first (Replace and code it, or Keep my code), and once it starts, the Derivations section folds to its header.
+     AI-typed. **One place per step.** The client also sends `derivation_states` (each step's
+     authored `code`, the target last). The server cuts the difference between consecutive states
+     into moves (`backend/experts/handlers/code_assist/moves.py`: one rewritten line, or a run of
+     added or removed lines, top to bottom) and lists them in the director's note. The model only
+     talks: `follow_moves()` gives the k-th code-changing step the k-th move's code, so a step can
+     never change more than its own place (not one step per move: asked once more, then the last
+     step types the rest). The client selects the code about to change while the step is said,
+     then types the change, and ticks the Derivations progress as each state is reached. Code
+     replaced at the start (the source going in) dims the editor as a planted bug does. If the editor already holds other code for the target, it asks in the coach's thread first (Replace and code it, or Keep my code), and once it starts, the Derivations section folds to its header.
    - **?** on a step: makes it the current step and asks about it.
    - **✎ Let me code**: the same start as Code it (the target's block, a fresh attempt whose
      baseline is the source), but the keyboard is the learner's. They edit the source into the

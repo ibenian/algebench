@@ -93,6 +93,19 @@ export function derivationBetween(lesson: DerivationLesson | null | undefined, f
     return resolvedDerivations(lesson).find(d => sameImplementation(d.from, from) && sameImplementation(d.to, to)) ?? null;
 }
 
+/**
+ * The two ends by name, as the learner is told them. Versions of one function in different files share its name
+ * (min_jumps in v2_table.py and in v3_bfs.py): each then says its file, so "from" and "to" can be told apart.
+ */
+export function derivationEndNames(files: readonly CodeFile[], d: CodeDerivation): [string, string] {
+    const from = resolveImplementation(files, d.from), to = resolveImplementation(files, d.to);
+    const plain = (impl: Implementation | null, ref: CodeImplementationRef) => impl?.name ?? ref.function ?? ref.file;
+    const a = plain(from, d.from), b = plain(to, d.to);
+    if (a !== b || !from || !to) return [a, b];
+    const inFile = (impl: Implementation) => `${impl.name} (${impl.file.path.split('/').pop()})`;
+    return [inFile(from), inFile(to)];
+}
+
 export const leapCount = (d: CodeDerivation): number => d.steps.filter(s => s.leap).length;
 
 export function findDerivation(lesson: DerivationLesson | null | undefined, id: string): CodeDerivation | null {

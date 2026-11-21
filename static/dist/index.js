@@ -35105,6 +35105,18 @@ function groupByIntent(derivations) {
 function derivationBetween(lesson, from, to) {
 	return resolvedDerivations(lesson).find((d) => sameImplementation(d.from, from) && sameImplementation(d.to, to)) ?? null;
 }
+/**
+* The two ends by name, as the learner is told them. Versions of one function in different files share its name
+* (min_jumps in v2_table.py and in v3_bfs.py): each then says its file, so "from" and "to" can be told apart.
+*/
+function derivationEndNames(files, d) {
+	const from = resolveImplementation(files, d.from), to = resolveImplementation(files, d.to);
+	const plain = (impl, ref) => impl?.name ?? ref.function ?? ref.file;
+	const a = plain(from, d.from), b = plain(to, d.to);
+	if (a !== b || !from || !to) return [a, b];
+	const inFile = (impl) => `${impl.name} (${impl.file.path.split("/").pop()})`;
+	return [inFile(from), inFile(to)];
+}
 var leapCount = (d) => d.steps.filter((s) => s.leap).length;
 function findDerivation(lesson, id) {
 	return resolvedDerivations(lesson).find((d) => d.id === id) ?? null;
@@ -39806,7 +39818,7 @@ function setupCodePractice() {
 	}) : [];
 	const endName = (ref) => resolveImplementation(lessonCode()?.codeFiles ?? [], ref)?.name ?? ref.function ?? ref.file;
 	const derivation = createDerivationView({
-		names: (d) => [endName(d.from), endName(d.to)],
+		names: (d) => derivationEndNames(lessonCode()?.codeFiles ?? [], d),
 		ask: (prompt, e) => sendAiPrompt(prompt, e),
 		guidePrompt: guidePrompt$1,
 		stepPrompt,
@@ -39880,11 +39892,19 @@ function setupCodePractice() {
 	*/
 	async function startDerivation(d, replace, again) {
 		const files = lessonCode()?.codeFiles ?? [];
-		const from = resolveImplementation(files, d.from), to = resolveImplementation(files, d.to);
-		if (!current || assisting || !from || !to) return null;
+		const found = [resolveImplementation(files, d.from), resolveImplementation(files, d.to)], names = derivationEndNames(files, d);
+		if (!current || assisting || !found[0] || !found[1]) return null;
+		const from = {
+			...found[0],
+			name: names[0]
+		}, to = {
+			...found[1],
+			name: names[1]
+		};
 		stopPresenting();
 		closeAlternatives();
 		closeCompare();
+		derivation.fold(true);
 		const at = (v) => !!v && v.file.id === to.file.id && v.from === to.from;
 		const here = () => current;
 		if (!at(current)) {
@@ -39935,6 +39955,17 @@ function setupCodePractice() {
 			body.append(row);
 			return null;
 		}
+		const swap = input.value !== from.code, blockKey = key;
+		if (swap) {
+			input.readOnly = true;
+			editor.classList.add("cp-hunt-dark");
+			await sleep(600);
+			if (assisting || key !== blockKey) {
+				editor.classList.remove("cp-hunt-dark");
+				input.readOnly = false;
+				return null;
+			}
+		}
 		input.value = from.code;
 		attempt = {
 			text: from.code,
@@ -39948,6 +39979,12 @@ function setupCodePractice() {
 		canvas.edited();
 		highlight();
 		persist();
+		if (swap) {
+			await sleep(500);
+			editor.classList.remove("cp-hunt-dark");
+			input.readOnly = false;
+			if (assisting || key !== blockKey) return null;
+		}
 		deriving = {
 			id: d.id,
 			key
@@ -39966,6 +40003,13 @@ function setupCodePractice() {
 		derivation.fold(true);
 		await assist("all", `Turn ${from.name} into ${to.name}: ${d.title}.`, {
 			derivation: derivationBrief(d, from.name, to.name),
+			states: d.steps.flatMap((s, k) => {
+				const code = s.code ?? (k === d.steps.length - 1 ? to.code : null);
+				return code ? [{
+					step: k + 1,
+					code
+				}] : [];
+			}),
 			display: `Code it: ${d.title}, from ${from.name} to ${to.name}.`
 		});
 	}
@@ -39989,8 +40033,7 @@ function setupCodePractice() {
 	function derivingBrief() {
 		const d = deriving && deriving.key === key ? findDerivation(lessonCode(), deriving.id) : null;
 		if (!d) return "";
-		const files = lessonCode()?.codeFiles ?? [];
-		return derivationBrief(d, resolveImplementation(files, d.from)?.name ?? "", resolveImplementation(files, d.to)?.name ?? "");
+		return derivationBrief(d, ...derivationEndNames(lessonCode()?.codeFiles ?? [], d));
 	}
 	/** Ticks off, in the Derivations section, the steps the editor's code has reached. */
 	function paintDerivationProgress() {
@@ -40950,6 +40993,23 @@ function setupCodePractice() {
 		aiSelection.replaceChildren();
 		selection = null;
 	}
+	/** Selects what a change to `target` will replace: its lines, from the first one touched to the last (an insertion: the caret where it goes). */
+	function selectChange(target) {
+		const first = editsBetween(input.value, target)[0];
+		if (!first) return;
+		const text = input.value;
+		if (!first.remove && first.insert.includes("\n")) {
+			placeCaret(Math.min(first.at, text.length));
+			return;
+		}
+		let a = text.lastIndexOf("\n", Math.max(0, first.at - 1)) + 1, b = text.indexOf("\n", first.at + first.remove - 1);
+		if (b < 0) b = text.length;
+		while (a < b && /\s/.test(text[a])) a++;
+		if (a >= b) return;
+		drawRange(aiSelection, a, b, "cp-ai-sel");
+		selection = [a, b];
+		placeCaret(b);
+	}
 	/** After a pointing hint: the cursor at the end of the line to work on, what was asked about lit until they type. */
 	function leavePointing(range, line) {
 		const lines = input.value.split("\n");
@@ -41620,6 +41680,7 @@ function setupCodePractice() {
 				...where,
 				scope,
 				...extra.derivation ?? derivingBrief() ? { derivation: extra.derivation ?? derivingBrief() } : {},
+				...extra.states?.length ? { derivation_states: extra.states } : {},
 				request: proposed ? `Do the fix you just proposed: ${proposed}` : request,
 				...scope === "hunt" && hunt ? {
 					secret: `${hunt.found ? "FOUND. " : ""}${hunt.secret}`.slice(0, 600),
@@ -41741,6 +41802,7 @@ function setupCodePractice() {
 					continue;
 				}
 				const shown = !types && !!step.select && selectText(step.select, step.select_line);
+				if (types && extra.derivation && !step.clear) selectChange(step.code);
 				head.hidden = scope === "grade" && !shown;
 				recordAct = () => {
 					if (step.select) selectText(step.select, step.select_line);
@@ -41765,7 +41827,9 @@ function setupCodePractice() {
 					await say(step.notice, caught, run);
 					body.classList.add("typing");
 				}
+				clearSelection();
 				await typeTo(step.code, run);
+				paintDerivationProgress();
 				markAssisted(exactBefore);
 				body.classList.remove("typing");
 				if (step.select) selectText(step.select, step.select_line);

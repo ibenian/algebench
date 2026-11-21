@@ -12,6 +12,15 @@ from pydantic import BaseModel, ConfigDict, Field
 from backend.experts.handlers.code_practice.models import MAX_CODE_CHARS, OpenNote, PracticeSection
 
 
+class DerivationState(BaseModel):
+    """The code an authored derivation has reached after one of its steps (the last one's is its target)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    step: int = Field(ge=1, le=40)
+    code: str = Field(min_length=1, max_length=MAX_CODE_CHARS)
+
+
 class CodeAssistRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -37,6 +46,9 @@ class CodeAssistRequest(BaseModel):
     #: the other along the steps; with any other scope (Let me code) the learner is doing that, and help follows the
     #: derivation step they are on.
     derivation: str = Field(default="", max_length=8000)
+    #: Code it: the derivation's authored states, in order, ending at ``expected``. With them the change is cut into
+    #: moves of one place each (see ``moves.py``) and every step's code is one move: the assistant only talks.
+    derivation_states: list[DerivationState] = Field(default_factory=list, max_length=40)
     #: The line of ``typed`` the learner's cursor is on (from 1); 0 when not known.
     cursor: int = Field(default=0, ge=0, le=10_000)
     #: How much a pairing turn helps: starts lines and hints plainly, points without writing, only asks, or only warns.
