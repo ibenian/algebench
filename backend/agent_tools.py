@@ -587,6 +587,99 @@ def knowledge_graph_section(kg):
     return "\n".join(lines)
 
 
+DERIVATION_MAX_EDGES = 30
+DERIVATION_MAX_STEPS = 20
+DERIVATION_CODE_MAX_LINES = 60
+
+
+def _derivation_edge(e):
+    if not isinstance(e, dict) or not e.get('id') or not e.get('title'):
+        return None
+    leaps = e.get('leaps') if isinstance(e.get('leaps'), int) else 0
+    return (f"`{_kg_text(e['id'], 80)}` [{_kg_text(e.get('intent', ''), 30)}] \"{_kg_text(e['title'], 120)}\": "
+            f"{_kg_text(e.get('from', ''), 120)} → {_kg_text(e.get('to', ''), 120)}"
+            + (f" ({leaps} leap{'s' if leaps != 1 else ''})" if leaps else ''))
+
+
+def _derivation_code(code):
+    lines = str(code or '').split('\n')[:DERIVATION_CODE_MAX_LINES]
+    return '\n'.join(line[:200] for line in lines)
+
+
+def code_derivations_section(cd):
+    """Render ``runtime.codeDerivations`` (src/code-derivations.ts) as a prompt section, or '' when absent: what leaves
+    the code in hand, the lesson's derivation graph, and the derivation open now with its steps, leaps and both ends.
+    States the tutor's obligations: resolve requests to authored derivations only, and address every leap.
+    Every list is re-capped here; the client bounds them too, but the server must not trust that."""
+    if not isinstance(cd, dict):
+        return ""
+    lines = ["\n## Code Derivations",
+             "Authored, directed transformations between implementations in this lesson's code (a directed graph, "
+             "not a fixed sequence). They are the only transformations you may present as part of the lesson."]
+    at = cd.get('atCode')
+    if at:
+        lines.append(f"- **Code in hand**: {_kg_text(at, 160)}")
+    available = [x for x in (_derivation_edge(e) for e in (cd.get('available') or [])[:DERIVATION_MAX_EDGES]) if x]
+    if available:
+        lines.append("- **Leaving the code in hand** (offered under Type along's ➜ Derivations):")
+        lines.extend(f"  - {x}" for x in available)
+    elif at:
+        lines.append("- No authored derivation leaves the code in hand.")
+    graph = [x for x in (_derivation_edge(e) for e in (cd.get('graph') or [])[:DERIVATION_MAX_EDGES]) if x]
+    if graph:
+        more = int(cd.get('graphOmitted') or 0)
+        lines.append(f"- All derivations in the lesson{f' (+ {more} more)' if more else ''}:")
+        lines.extend(f"  - {x}" for x in graph)
+    lines.append(
+        "- Requests like \"let's optimize this\", \"can we simplify this?\", \"what can we do next?\" or \"how do we get "
+        "from this to that?\" are about these derivations: match the intent and the code in hand to the lists above "
+        "(a path may chain several derivations). If none fits, say the lesson has no authored derivation for it; you "
+        "may still discuss the idea, but say plainly that it is your own suggestion, not one of the lesson's.")
+    active = cd.get('active')
+    if isinstance(active, dict) and active.get('title'):
+        lines.append(f"\n### Open derivation: \"{_kg_text(active['title'], 120)}\" [{_kg_text(active.get('intent', ''), 30)}]")
+        lines.append(f"- From {_kg_text(active.get('from', ''), 120)} to {_kg_text(active.get('to', ''), 120)}.")
+        if active.get('description'):
+            lines.append(f"- What it does: {_kg_text(active['description'], 600)}")
+        if active.get('expertPrompt'):
+            lines.append(f"- Author's guidance: {_kg_text(active['expertPrompt'], 600)}")
+        concepts = [_kg_text(c.get('label') or c.get('id'), 80) for c in (active.get('concepts') or [])[:10] if isinstance(c, dict)]
+        if concepts:
+            lines.append(f"- Knowledge Graph concepts it draws on: {', '.join(concepts)}")
+        steps = [s for s in (active.get('steps') or [])[:DERIVATION_MAX_STEPS] if isinstance(s, dict) and s.get('title')]
+        current = active.get('currentStep')
+        leaps = 0
+        lines.append("- Steps, in order (✦ marks a conceptual leap):")
+        for k, s in enumerate(steps, 1):
+            leap = s.get('leap') if isinstance(s.get('leap'), dict) else None
+            leaps += bool(leap)
+            here = ' ← the learner is on this step' if current and s.get('id') == current else ''
+            lines.append(f"  {k}. {'✦ ' if leap else ''}{_kg_text(s['title'], 120)}{here}"
+                         + (f" — {_kg_text(s['description'], 400)}" if s.get('description') else ''))
+            if leap:
+                for key, label in (('insight', 'Insight'), ('reasoning', 'Why it holds'), ('expertPrompt', 'How to bring it out'),
+                                   ('verification', 'Check understanding')):
+                    if leap.get(key):
+                        lines.append(f"     - {label}: {_kg_text(leap[key], 500)}")
+                vis = leap.get('visualization') if isinstance(leap.get('visualization'), dict) else None
+                if vis:
+                    where = ', '.join(f"{f} {_kg_text(vis[f], 80)}" for f in ('scene', 'step') if vis.get(f))
+                    lines.append(f"     - View: {_kg_text(vis.get('focus', ''), 200)}{f' ({where})' if where else ''}")
+        lang = _kg_text(active.get('language', ''), 20)
+        for key, label in (('fromCode', 'Source'), ('toCode', 'Target')):
+            if active.get(key):
+                lines.append(f"- {label} code:\n```{lang}\n{_derivation_code(active[key])}\n```")
+        lines.append(
+            f"- When guiding through this derivation: explain why the transformation is worth making, tie each step to "
+            f"the code and its behaviour, and use the scene's visualizations where a step or leap points at them. "
+            f"It has {leaps} conceptual leap{'s' if leaps != 1 else ''}. In a complete walk-through you MUST address "
+            "every ✦ leap explicitly — in your own words, preferably letting the learner reach the insight first "
+            "(ask, then confirm with its check) — never skip one silently. Ordinary steps may be brief. This is "
+            "guidance, not a script: answer the learner's questions and follow their pace without losing the "
+            "derivation, and finish by comparing the source and target conceptually and in cost.")
+    return "\n".join(lines)
+
+
 PRESENTER_FIRST = """
 ## PRESENTER MODE IS ON — answer by presenting
 The user switched the presenter on: they want answers shown on the view, not written in the chat. For ANY request
@@ -1012,12 +1105,17 @@ def build_system_prompt(context, agent_memory=None):
     if kg_section:
         parts.append(kg_section)
 
+    # Code derivations — authored transformations between implementations, and the one being guided through.
+    cd_section = code_derivations_section(runtime.get('codeDerivations'))
+    if cd_section:
+        parts.append(cd_section)
+
     # Agent tools reference (loaded from external file)
     if _AGENT_TOOLS_REFERENCE:
         parts.append(_AGENT_TOOLS_REFERENCE)
 
     # Log context breadcrumbs — which sections were included
-    sections = ["Instructions", "Current State", "Lesson Structure", "Current Scene Definition", "Scene Documentation", "Current Scene Instructions", "Current Step Instructions", "Agent Tools Reference"]
+    sections = ["Instructions", "Current State", "Lesson Structure", "Current Scene Definition", "Scene Documentation", "Current Scene Instructions", "Current Step Instructions", "Code Derivations", "Agent Tools Reference"]
     included = []
     prompt_text = "\n".join(parts)
     for s in sections:

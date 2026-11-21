@@ -6582,6 +6582,54 @@ body.cp-focus-mode #kg-layer { z-index: 9550; }   /* a graph opened from the sta
 .cp-alt-card-ask:hover { background: color-mix(in srgb, #a78bfa 34%, transparent); }
 .code-practice.cp-assisting .cp-alt-card-ask { opacity: .45; pointer-events: none; }
 .cp-focus .cp-alt-about { font-size: 16px; }
+/* Derivations (src/code-derivation-view.ts): a Type along section like Your code and Coach review — its header folds it,
+   its body scrolls. The derivations leaving the code in hand, by intent, then one derivation's steps. */
+.cp-deriv { flex: none; display: flex; flex-direction: column; min-height: 0; }
+.cp-deriv[hidden] { display: none; }
+.cp-deriv-head { cursor: pointer; user-select: none; }
+/* The Type along title bar is clickable: it folds the panel, or in focus mode the Derivations section. */
+.code-practice:not(.cp-focus) .cp-head, .code-practice.cp-focus.cp-deriv-open .cp-head { cursor: pointer; }
+.cp-deriv-head .side-section-title { flex: none; }
+.cp-deriv-summary { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-transform: none; letter-spacing: 0; font-size: 12px; color: var(--text-color); }
+.cp-deriv-back[hidden] { display: none; }
+.cp-deriv-body { overflow: auto; max-height: var(--cp-deriv-h, 38vh); padding: 6px 10px 8px; color: var(--text-color); font: 12px/1.45 var(--ui-font, system-ui, sans-serif); overscroll-behavior: contain; }
+.cp-deriv-body[hidden] { display: none; }
+.cp-deriv button { font: inherit; color: inherit; cursor: pointer; }
+.cp-deriv-intents, .cp-deriv-targets { display: flex; flex-wrap: wrap; gap: 6px; }
+.cp-deriv-intent, .cp-deriv-target { display: inline-flex; align-items: baseline; gap: 6px; padding: 3px 10px; border: 1px solid var(--border-color); border-radius: 8px;
+    background: color-mix(in srgb, var(--deriv-tone, #4fb39a) 10%, transparent); }
+.cp-deriv-intent:hover, .cp-deriv-target:hover { border-color: var(--deriv-tone, #4fb39a); background: color-mix(in srgb, var(--deriv-tone, #4fb39a) 22%, transparent); }
+.cp-deriv-targets { flex-direction: column; align-items: stretch; }
+.cp-deriv-target { text-align: left; flex-wrap: wrap; }
+.cp-deriv-target-title { font-weight: 600; }
+.cp-deriv-count { padding: 0 6px; border-radius: 8px; font-size: .85em; color: var(--muted-color); background: color-mix(in srgb, var(--muted-color) 15%, transparent); }
+.cp-deriv-leaps, .cp-deriv-leap-badge { color: var(--ai-tone, #c4b5fd); font-size: .9em; font-weight: 600; white-space: nowrap; }
+.cp-deriv-route { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; margin-bottom: 2px; }
+.cp-deriv-route code, .cp-deriv-target-to { font: 600 1em ui-monospace, monospace; }
+.cp-deriv-arrow { color: var(--muted-color); }
+.cp-deriv-chip { padding: 0 6px; border-radius: 8px; font-weight: 600; color: var(--deriv-tone, #4fb39a); background: color-mix(in srgb, var(--deriv-tone, #4fb39a) 18%, transparent); }
+.cp-deriv-desc { color: var(--text-color); margin: 2px 0 4px; }
+.cp-deriv-concepts { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 4px; }
+.cp-deriv-concept { padding: 0 6px; border-radius: 8px; font-size: .85em; color: var(--muted-color); border: 1px solid var(--border-color); }
+.cp-deriv-actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; }
+.cp-deriv-guide, .cp-deriv-code, .cp-deriv-side, .cp-deriv-reveal { padding: 1px 8px; border: 1px solid color-mix(in srgb, #a78bfa 60%, transparent); border-radius: 6px; background: color-mix(in srgb, #a78bfa 16%, transparent); }
+.cp-deriv-guide:hover, .cp-deriv-code:hover, .cp-deriv-side:hover, .cp-deriv-reveal:hover { background: color-mix(in srgb, #a78bfa 34%, transparent); }
+.code-practice.cp-assisting .cp-deriv-code { opacity: .45; pointer-events: none; }
+.cp-code-it-ask { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.cp-deriv-steps { margin: 4px 0 0; padding-left: 1.6em; }
+.cp-deriv-step { margin: 2px 0; padding: 2px 4px; border-radius: 4px; }
+.cp-deriv-step.current { background: color-mix(in srgb, var(--deriv-tone, #4fb39a) 14%, transparent); }
+.cp-deriv-is-leap::marker { color: var(--ai-tone, #c4b5fd); font-weight: 700; }
+.cp-deriv-step-row { display: flex; align-items: baseline; gap: 6px; }
+.cp-deriv-step-title { padding: 0; border: none; background: none; text-align: left; font-weight: 600 !important; }
+.cp-deriv-step-title:hover { text-decoration: underline; }
+.cp-deriv-step-ask { margin-left: auto; padding: 0 .45em; border: 1px solid color-mix(in srgb, #a78bfa 60%, transparent); border-radius: 6px; background: color-mix(in srgb, #a78bfa 16%, transparent); color: #c4b5fd !important; }
+.cp-deriv-step-desc { color: var(--muted-color); }
+.cp-deriv-insight { margin-top: 2px; }
+.cp-deriv-insight-key { font-weight: 600; color: var(--ai-tone, #c4b5fd); }
+.cp-alt-action:empty { display: none; }
+.cp-alt-info .cp-deriv { margin: 6px 0 0; border: 1px solid var(--border-color); border-radius: 6px; }
+.cp-focus .cp-deriv-body { font-size: 16px; }
 .cmp-grid { position: relative; display: grid; grid-template-columns: minmax(max-content, 1fr) 72px minmax(max-content, 1fr); min-width: 100%; width: max-content; padding-bottom: 12px; }
 .cmp-mid { position: relative; }
 .cmp-links { position: absolute; left: 0; top: 0; overflow: visible; }

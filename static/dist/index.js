@@ -3028,15 +3028,15 @@ function restoreGlossaryTerms(html, terms) {
 function stripGlossaryMath(tex) {
 	return tex.replace(/\\htmlClass\{glossary-term glossary-k-[a-z0-9]+-\d+\}\{(\\[a-z]+\{[^{}]+\})\}/g, "$1");
 }
-var active$1 = {
+var active$2 = {
 	glossary: {},
 	threshold: null,
 	matcher: null,
 	dirty: false
 };
 function setActiveGlossary(glossary) {
-	active$1.glossary = sanitizeGlossary(glossary);
-	active$1.dirty = true;
+	active$2.glossary = sanitizeGlossary(glossary);
+	active$2.dirty = true;
 }
 /** `glossaryMatchThreshold` of the loaded lesson. Absent falls back to
 *  DEFAULT_GLOSSARY_THRESHOLD; zero or negative turns automatic matching off
@@ -3044,21 +3044,21 @@ function setActiveGlossary(glossary) {
 function setGlossaryThreshold(n) {
 	const v = typeof n === "number" && Number.isFinite(n) ? n : 2;
 	const t = v > 0 ? v : null;
-	if (t !== active$1.threshold) {
-		active$1.threshold = t;
-		active$1.dirty = true;
+	if (t !== active$2.threshold) {
+		active$2.threshold = t;
+		active$2.dirty = true;
 	}
 }
 function getActiveGlossary() {
-	return active$1.glossary;
+	return active$2.glossary;
 }
 /** Extract terms from `src` against the active glossary. */
 function extractActiveGlossaryTerms(src) {
-	if (active$1.dirty) {
-		active$1.matcher = active$1.threshold == null ? null : buildGlossaryMatcher(active$1.glossary, active$1.threshold);
-		active$1.dirty = false;
+	if (active$2.dirty) {
+		active$2.matcher = active$2.threshold == null ? null : buildGlossaryMatcher(active$2.glossary, active$2.threshold);
+		active$2.dirty = false;
 	}
-	return extractGlossaryTerms(src, active$1.glossary, active$1.matcher);
+	return extractGlossaryTerms(src, active$2.glossary, active$2.matcher);
 }
 //#endregion
 //#region src/labels.ts
@@ -33888,6 +33888,1354 @@ function singleFlightSender(isBusy, sendTurn) {
 	return send;
 }
 //#endregion
+//#region src/code-canvas-core.ts
+/**
+* The code canvas: what the agent draws on the code in Type along's focus mode with the presenter on, on its turn. Marks name the code
+* itself (a line, a run of lines, a piece of text on a line) and are laid out here into strokes and words, in the
+* editor's own coordinates. It knows only the code, nothing of the 3D view. Pure, so it is testable; code-canvas.ts paints it.
+*/
+/** A mark as the agent is told it is on the board: its name, then what it is and where. */
+function describeMark(mark) {
+	const place = (line, end, text) => [line ? `line ${line}${end && end !== line ? `-${end}` : ""}` : "", text ? `"${text}"` : ""].filter(Boolean).join(" ");
+	const to = mark.to_id ? `shape ${mark.to_id}` : place(mark.to_line, mark.to_end_line, mark.to_text);
+	return [
+		`${mark.mid ?? "?"}:`,
+		mark.kind === "shape" ? `${mark.shape || "rectangle"} shape${mark.id ? ` ${mark.id}` : ""}` : mark.kind,
+		place(mark.line, mark.end_line, mark.text),
+		to ? `to ${to}` : "",
+		mark.label ? `"${mark.label}"` : ""
+	].filter(Boolean).join(" ");
+}
+/** What a mark names: `text` on `line` when both are there, else the lines, from their indentation to their end. */
+function resolveSpan(lines, line = 0, endLine = 0, text = "") {
+	const source = lines.join("\n");
+	if (text.trim()) {
+		const at = findSelection(source, text, 0, line);
+		if (at) {
+			const where = (offset) => {
+				const before = source.slice(0, offset).split("\n");
+				return [before.length - 1, before[before.length - 1].length];
+			};
+			const [fromLine, fromCol] = where(at[0]), [toLine, toCol] = where(at[1]);
+			return {
+				fromLine,
+				fromCol,
+				toLine,
+				toCol
+			};
+		}
+	}
+	if (line < 1 || line > lines.length) return null;
+	const last = Math.max(line, Math.min(endLine || line, lines.length));
+	const first = lines[line - 1];
+	return {
+		fromLine: line - 1,
+		fromCol: first.length - first.trimStart().length,
+		toLine: last - 1,
+		toCol: lines[last - 1].trimEnd().length
+	};
+}
+/** The box round a span: across its lines from the leftmost start to the rightmost end. */
+function spanBox(span, lines, m) {
+	const top = m.row(span.fromLine), bottom = m.row(span.toLine);
+	if (!top || !bottom) return null;
+	let fromCol = span.fromCol, toCol = span.toCol;
+	for (let k = span.fromLine; k <= span.toLine; k++) {
+		const text = lines[k] ?? "";
+		if (k > span.fromLine) fromCol = Math.min(fromCol, text.length - text.trimStart().length);
+		if (k < span.toLine) toCol = Math.max(toCol, text.trimEnd().length);
+	}
+	const left = top.left + fromCol * m.charWidth, width = Math.max(m.charWidth, (toCol - fromCol) * m.charWidth), height = bottom.top + bottom.height - top.top;
+	return {
+		left,
+		top: top.top,
+		width,
+		height,
+		bottom: top.top + height
+	};
+}
+/** A bowed arrow between two points, its head at `b`: the shaft first, then the head. */
+function arrowPaths(a, b) {
+	const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
+	const bow = Math.min(40, len * .18), mid = {
+		x: (a.x + b.x) / 2 - dy / len * bow,
+		y: (a.y + b.y) / 2 + dx / len * bow
+	};
+	const angle = Math.atan2(b.y - mid.y, b.x - mid.x), head = 9;
+	const wing = (d) => `${b.x + head * Math.cos(angle + d)} ${b.y + head * Math.sin(angle + d)}`;
+	return [smoothPath([
+		a,
+		mid,
+		b
+	]), `M${wing(2.6)} L${b.x} ${b.y} L${wing(-2.6)}`];
+}
+var placed = (g, d) => translatePath(d, g.left, g.top);
+/** A stroke moved by (dx, dy): its absolute coordinates shifted (arcs keep their radii, flags and rotation). */
+function translatePath(d, dx, dy) {
+	return d.replace(/([MLQA])\s*([^MLQA]*)/g, (_all, cmd, rest) => {
+		const n = rest.trim().split(/[\s,]+/).filter(Boolean).map(Number);
+		if (cmd === "A") {
+			const out = [];
+			for (let i = 0; i + 6 < n.length; i += 7) out.push(n[i], n[i + 1], n[i + 2], n[i + 3], n[i + 4], n[i + 5] + dx, n[i + 6] + dy);
+			return `A${out.join(" ")} `;
+		}
+		return `${cmd}${n.map((v, i) => i % 2 ? v + dy : v + dx).join(" ")} `;
+	}).trim();
+}
+var SIDE_GAP = 56;
+/** A note's letters, as a share of the code's (style.css `.cp-canvas-text`). */
+var NOTE_SCALE = .82;
+/** The room the AI's sign before a note takes, in the note's characters (style.css `.cp-canvas-text::before`). */
+var NOTE_SIGN = 2.5;
+/**
+* Every mark, laid out. Shapes stand in a column to the right of the code, each by its line (or under the one before
+* it), so an arrow can find them whichever order they come in. Marks naming code that isn't there are left out.
+*/
+function layoutMarks(marks, lines, m) {
+	const origin = m.row(0);
+	const codeRight = (origin?.left ?? 0) + Math.max(0, ...lines.map((l) => l.trimEnd().length)) * m.charWidth;
+	const rowHeight = origin?.height ?? 20;
+	const column = codeRight + SIDE_GAP;
+	const shapes = /* @__PURE__ */ new Map();
+	let below = origin?.top ?? 0;
+	const shapeOf = /* @__PURE__ */ new Map();
+	for (const mark of marks) {
+		if (mark.kind !== "shape") continue;
+		const type = mark.shape === "ellipse" || mark.shape === "diamond" ? mark.shape : "rectangle";
+		const w = Math.max(rowHeight * 3, (mark.label ?? "").length * m.charWidth * .9 + rowHeight * 1.2), h = rowHeight * (type === "rectangle" ? 1.5 : 2);
+		const by = mark.line ? m.row(mark.line - 1)?.top ?? below : below, top = Math.max(by, below);
+		const s = {
+			type,
+			cx: column + w / 2,
+			cy: top + h / 2,
+			w,
+			h,
+			box: {
+				left: column,
+				top,
+				width: w,
+				height: h,
+				bottom: top + h
+			}
+		};
+		below = top + h + rowHeight * .5;
+		shapeOf.set(mark, s);
+		if (mark.id) shapes.set(mark.id, s);
+	}
+	const out = [];
+	let width = codeRight, height = 0, firstTop = null;
+	const noteEnd = /* @__PURE__ */ new Map();
+	const grow = (b) => {
+		width = Math.max(width, b.left + b.width + 16);
+		height = Math.max(height, b.bottom + 8);
+		firstTop ??= b.top;
+	};
+	for (const [index, mark] of marks.entries()) {
+		const color = mark.color ?? (mark.kind === "cross" ? "red" : "");
+		if (mark.kind === "shape") {
+			const s = shapeOf.get(mark);
+			grow(s.box);
+			out.push({
+				source: index,
+				paths: [shapeStroke(s.type, s.cx, s.cy, s.w, s.h)],
+				color,
+				...mark.label ? { text: {
+					x: s.cx,
+					y: s.cy,
+					words: mark.label,
+					centred: true
+				} } : {}
+			});
+			continue;
+		}
+		const span = resolveSpan(lines, mark.line, mark.end_line, mark.text);
+		const box = span && spanBox(span, lines, m);
+		if (!box) continue;
+		grow(box);
+		if (mark.kind === "note") {
+			if (!mark.label) continue;
+			const row = m.row(span.fromLine), end = row.left + (lines[span.fromLine] ?? "").trimEnd().length * m.charWidth;
+			const x = Math.max(end, box.left + (span.fromLine === span.toLine ? box.width : 0), noteEnd.get(span.fromLine) ?? 0) + m.charWidth * 4;
+			noteEnd.set(span.fromLine, x + (mark.label.length + NOTE_SIGN) * m.charWidth * NOTE_SCALE);
+			grow({
+				left: x,
+				top: row.top,
+				width: (mark.label.length + NOTE_SIGN) * m.charWidth,
+				height: row.height,
+				bottom: row.top + row.height
+			});
+			out.push({
+				source: index,
+				paths: [],
+				color,
+				text: {
+					x,
+					y: row.top + row.height / 2,
+					words: mark.label,
+					centred: false
+				}
+			});
+		} else if (mark.kind === "arrow") {
+			const shape = mark.to_id ? shapes.get(mark.to_id) : void 0;
+			const toSpan = shape ? null : resolveSpan(lines, mark.to_line, mark.to_end_line, mark.to_text);
+			const toBox = shape?.box ?? (toSpan && spanBox(toSpan, lines, m));
+			if (!toBox) continue;
+			grow(toBox);
+			const down = !shape && toBox.top >= box.bottom, up = !shape && toBox.bottom <= box.top;
+			const start = {
+				x: down || up ? box.left + box.width / 2 : box.left + box.width + 4,
+				y: down ? box.bottom : up ? box.top : box.top + box.height / 2
+			};
+			const end = shape ? edgePoint(shape.type, shape.cx, shape.cy, shape.w, shape.h, start, 4) : {
+				x: down || up ? toBox.left + toBox.width / 2 : toBox.left + toBox.width + 4,
+				y: down ? toBox.top : up ? toBox.bottom : toBox.top + toBox.height / 2
+			};
+			out.push({
+				source: index,
+				paths: arrowPaths(start, end),
+				color
+			});
+		} else if (mark.kind === "box") {
+			const x = box.left - 4, y = box.top - 1, w = box.width + 8, h = box.height + 2;
+			const d = shapeStroke("rectangle", x + w / 2, y + h / 2, w, h);
+			out.push({
+				source: index,
+				paths: [d],
+				fill: `M${x} ${y} H${x + w} V${y + h} H${x} Z`,
+				color
+			});
+		} else {
+			const beside = mark.kind === "check" || mark.kind === "cross";
+			const rowH = m.row(span.fromLine).height;
+			const g = markGeometry(beside ? {
+				left: box.left + box.width + rowH * .3,
+				top: box.top + box.height / 2 - rowH / 2,
+				width: rowH,
+				height: rowH,
+				bottom: box.top + box.height / 2 + rowH / 2
+			} : box, mark.kind);
+			grow({
+				left: g.left,
+				top: g.top,
+				width: g.w,
+				height: g.h,
+				bottom: g.top + g.h
+			});
+			out.push({
+				source: index,
+				paths: g.strokes.map((d) => placed(g, d)),
+				color
+			});
+		}
+	}
+	return {
+		marks: out,
+		width,
+		height,
+		firstTop
+	};
+}
+/**
+* Where a line went when the code changed: the same place if it is still there; else the nearest line with its text;
+* else, with no line added or taken away (the one being typed on), the same place. Null when it has gone.
+*/
+function remapLine(before, after, line) {
+	const text = before[line - 1];
+	if (text === void 0) return null;
+	if (after[line - 1] === text) return line;
+	if (text.trim()) {
+		let best = -1;
+		after.forEach((t, k) => {
+			if (t === text && (best < 0 || Math.abs(k + 1 - line) < Math.abs(best - line))) best = k + 1;
+		});
+		if (best > 0) return best;
+	}
+	return before.length === after.length ? line : null;
+}
+/**
+* Marks carried over an edit: each follows its lines, and goes if what it named has gone. A check or a cross also goes
+* when the code it judged changes: it was a verdict on what was there, and that code no longer is.
+*/
+function remapMarks(marks, before, after) {
+	const out = [];
+	for (const mark of marks) {
+		const next = { ...mark };
+		let gone = false;
+		for (const key of [
+			"line",
+			"end_line",
+			"to_line",
+			"to_end_line"
+		]) {
+			const at = mark[key];
+			if (!at) continue;
+			const moved = remapLine(before, after, at);
+			if (moved == null) gone = true;
+			else next[key] = moved;
+		}
+		if (!gone && (mark.kind === "check" || mark.kind === "cross") && mark.line) {
+			const span = (lines, from, to) => lines.slice(from - 1, to).join("\n");
+			if (span(before, mark.line, mark.end_line || mark.line) !== span(after, next.line, next.end_line || next.line)) gone = true;
+		}
+		if (!gone) out.push(next);
+	}
+	return out;
+}
+//#endregion
+//#region src/code-canvas.ts
+/**
+* The code canvas's layer: the agent's marks painted over Type along's editor, scrolling with the code. It follows
+* the code as it changes and is drawn afresh at another font size. See code-canvas-core.ts for what marks are.
+*/
+var WORD_MS = 16;
+var INKS = /* @__PURE__ */ new Set([
+	"yellow",
+	"red",
+	"blue",
+	"purple",
+	"orange",
+	"pink"
+]);
+var SVG$1 = "http://www.w3.org/2000/svg";
+function createCodeCanvas(o) {
+	const layer = document.createElement("div");
+	layer.className = "cp-canvas";
+	layer.setAttribute("aria-hidden", "true");
+	o.stack.append(layer);
+	let marks = [], lines = [], shown = 0, run = 0, named = 0;
+	const metrics = {
+		get charWidth() {
+			return o.charWidth();
+		},
+		row(k) {
+			const row = o.rowAt(k);
+			return row ? {
+				left: row.offsetLeft,
+				top: row.offsetTop,
+				height: row.offsetHeight
+			} : null;
+		}
+	};
+	const inkOf = (color) => INKS.has(color) ? `ai-ink-${color}` : "";
+	function paintMark(mark, svg, animate, strokes) {
+		const ink = inkOf(mark.color);
+		const g = document.createElementNS(SVG$1, "g");
+		if (ink) g.classList.add(ink);
+		g.dataset.source = String(mark.source);
+		if (mark.fill) {
+			const f = document.createElementNS(SVG$1, "path");
+			f.setAttribute("d", mark.fill);
+			f.classList.add("cp-canvas-fill");
+			g.append(f);
+		}
+		for (const d of mark.paths) {
+			const p = document.createElementNS(SVG$1, "path");
+			p.setAttribute("d", d);
+			p.setAttribute("pathLength", "1");
+			if (animate) {
+				p.style.strokeDasharray = "1";
+				p.style.strokeDashoffset = "1";
+				strokes.push(p);
+			}
+			g.append(p);
+		}
+		svg.append(g);
+		if (!mark.text) return null;
+		const t = document.createElement("div");
+		t.className = `cp-canvas-text${mark.text.centred ? " centred" : ""} ${ink}`.trim();
+		t.dataset.source = String(mark.source);
+		t.style.left = `${mark.text.x}px`;
+		t.style.top = `${mark.text.y}px`;
+		t.textContent = mark.text.words;
+		layer.append(t);
+		return t;
+	}
+	/** Everything up to the `shown`th mark; the last one being drawn, when `animate`. */
+	function paint(animate = false) {
+		layer.replaceChildren();
+		if (!marks.length) {
+			layer.style.width = layer.style.height = "0";
+			return null;
+		}
+		const laid = layoutMarks(marks, lines, metrics);
+		layer.style.width = `${laid.width}px`;
+		layer.style.height = `${laid.height}px`;
+		const svg = document.createElementNS(SVG$1, "svg");
+		layer.append(svg);
+		let last = null;
+		const strokes = [];
+		for (const mark of laid.marks) {
+			if (mark.source >= shown) continue;
+			const drawing = animate && mark.source === shown - 1;
+			const words = paintMark(mark, svg, drawing, strokes);
+			if (drawing) last = words;
+		}
+		return {
+			last,
+			strokes,
+			firstTop: laid.firstTop
+		};
+	}
+	return {
+		async play(next) {
+			if (!next.length) return;
+			const mine = ++run;
+			lines = o.text().split("\n");
+			marks = [...marks, ...next.map((mark) => ({
+				...mark,
+				mid: `m${++named}`
+			}))];
+			for (let k = 0; k < next.length; k++) {
+				shown++;
+				const at = paint(true);
+				if (k === 0 && at?.firstTop != null) {
+					const view = o.editor, top = at.firstTop;
+					if (top < view.scrollTop || top > view.scrollTop + view.clientHeight - 60) view.scrollTop = Math.max(0, top - 40);
+					const first = at.strokes[0]?.getBoundingClientRect(), box = view.getBoundingClientRect();
+					if (first && first.width) {
+						if (first.left < box.left + 20) view.scrollLeft -= box.left + 40 - first.left;
+						else if (first.right > box.right - 20) view.scrollLeft += Math.min(first.right - box.right + 40, first.left - box.left - 40);
+					}
+				}
+				const live = () => mine === run;
+				for (const stroke of at?.strokes ?? []) {
+					await o.hand.trace(stroke, live);
+					if (!live()) return o.hand.done();
+				}
+				const words = at?.last, whole = words?.textContent ?? "";
+				if (words) {
+					words.textContent = "";
+					words.classList.add("writing");
+					const b = words.getBoundingClientRect();
+					await o.hand.moveTo(b.left, b.top + b.height / 2);
+					for (let c = 1; c <= whole.length; c++) {
+						words.textContent = whole.slice(0, c);
+						await new Promise((res) => window.setTimeout(res, WORD_MS));
+						if (!live()) return o.hand.done();
+					}
+				}
+			}
+			o.hand.done();
+		},
+		redraw() {
+			if (marks.length) paint();
+		},
+		edited() {
+			const after = o.text().split("\n");
+			if (!marks.length || after.join("\n") === lines.join("\n")) {
+				lines = after;
+				return;
+			}
+			const kept = remapMarks(marks.slice(0, shown), lines, after);
+			marks = [...kept, ...marks.slice(shown)];
+			shown = kept.length;
+			lines = after;
+			paint();
+		},
+		erase(names) {
+			if (!names.length || !marks.length) return;
+			run++;
+			const kept = names.includes("all") ? [] : marks.slice(0, shown).filter((mark) => !names.includes(mark.mid ?? ""));
+			marks = kept;
+			shown = kept.length;
+			paint();
+		},
+		clearCrosses() {
+			if (!marks.some((m) => m.kind === "cross")) return;
+			run++;
+			marks = marks.slice(0, shown).filter((m) => m.kind !== "cross");
+			shown = marks.length;
+			paint();
+		},
+		describe() {
+			return marks.slice(0, shown).map(describeMark);
+		},
+		within(box) {
+			if (layer.hidden || !shown) return [];
+			const hit = /* @__PURE__ */ new Set();
+			layer.querySelectorAll("[data-source]").forEach((e) => {
+				const r = e.getBoundingClientRect();
+				if (r.width + r.height > 0 && r.left < box.right && r.right > box.left && r.top < box.bottom && r.bottom > box.top) hit.add(Number(e.dataset.source));
+			});
+			return [...hit].filter((k) => k < shown).sort((a, b) => a - b).map((k) => describeMark(marks[k]));
+		},
+		setVisible(on) {
+			layer.hidden = !on;
+		},
+		clear() {
+			run++;
+			marks = [];
+			shown = 0;
+			layer.replaceChildren();
+			layer.style.width = layer.style.height = "0";
+		}
+	};
+}
+//#endregion
+//#region src/code-compare.ts
+/**
+* Compare: two pieces of code side by side, each in its own order, the logical parts an expert matched joined across the
+* middle. A connector that crosses another is a part out of order. The agent points with the laser and draws on either
+* side (two code canvases) as it talks. Read only.
+*
+* The view only draws. What the two sides are, and what a part's verdict says, is its `CompareKind`: by default the
+* learner's code against the original (code_compare); code-alternatives.ts sets two alternative solutions side by side.
+* Internally the left side is "original" and the right "yours", whatever the kind calls them.
+*/
+var SVG = "http://www.w3.org/2000/svg";
+var LABELS = {
+	exact: "exact",
+	equivalent: "logically equivalent",
+	alternate: "alternate solution",
+	incorrect: "incorrect",
+	missing: "missing",
+	extra: "extra"
+};
+/** The learner's code against the original it was typed from. */
+var ORIGINAL_KIND = {
+	titles: () => ["Original", "Your code"],
+	sides: () => ["original", "your code"],
+	label: (verdict) => LABELS[verdict] ?? verdict,
+	tone: (verdict) => verdict,
+	gap: (m) => m.verdict === "missing" ? "not in your code yet" : null,
+	askTitle: (m) => m.yours_from ? "Explain this difference" : "Help with this part"
+};
+function el$3(tag, cls) {
+	const e = document.createElement(tag);
+	e.className = cls;
+	return e;
+}
+/** A part as the learner and the model read it: which lines on each side. */
+function describePart(m, kind = ORIGINAL_KIND) {
+	const run = (name, a, b) => a ? `${name} ${a === b ? `line ${a}` : `lines ${a}-${b}`}` : "";
+	const [left, right] = kind.sides();
+	return [run(left, m.original_from, m.original_to), run(right, m.yours_from, m.yours_to)].filter(Boolean).join(", ");
+}
+function createCompareView(o) {
+	const kind = o.kind ?? ORIGINAL_KIND;
+	const grid = el$3("div", "cmp-grid");
+	const leftCol = el$3("div", "cmp-side"), mid = el$3("div", "cmp-mid"), rightCol = el$3("div", "cmp-side");
+	const links = document.createElementNS(SVG, "svg");
+	links.classList.add("cmp-links");
+	mid.append(links);
+	grid.append(leftCol, mid, rightCol);
+	o.host.append(grid);
+	const laser = el$3("div", "cp-ai-selection");
+	let left = [], right = [], leftRows = [], rightRows = [], matches = [];
+	let pointing = null;
+	let pinned = null;
+	let gaps = /* @__PURE__ */ new Map();
+	const canvasOn = (side, rows) => createCodeCanvas({
+		stack: grid,
+		rowAt: (k) => rows()[k],
+		editor: o.host,
+		charWidth: o.charWidth,
+		text: () => side().join("\n"),
+		hand: o.hand
+	});
+	const leftInk = canvasOn(() => left, () => leftRows), rightInk = canvasOn(() => right, () => rightRows);
+	grid.append(laser);
+	function askButton(m) {
+		const ai = el$3("button", "cmp-ask");
+		ai.type = "button";
+		ai.textContent = "✦";
+		ai.title = `${kind.askTitle(m)} (${describePart(m, kind)}). ⌘-click to ask your own question`;
+		ai.setAttribute("aria-label", ai.title);
+		ai.addEventListener("click", (e) => {
+			pinned = String(matches.indexOf(m));
+			hover(pinned);
+			o.ask(m, e.metaKey || e.ctrlKey);
+		});
+		return ai;
+	}
+	function noteOf(m) {
+		const note = el$3("div", "cmp-note"), chip = el$3("span", "cmp-chip");
+		chip.textContent = kind.label(m.verdict);
+		note.append(chip, document.createTextNode(m.comment ? ` ${m.comment}` : ""));
+		return note;
+	}
+	/** One side: its lines in their own order, each part's lines together with its verdict and comment under them. */
+	function paintSide(col, title, lines, part, rows, noted) {
+		const head = el$3("div", "cmp-head");
+		head.textContent = title;
+		const parts = matches.filter((m) => part(m)[0]).sort((a, b) => part(a)[0] - part(b)[0]);
+		col.replaceChildren(head, ...parts.map((m) => {
+			const group = el$3("div", `cmp-part cmp-${kind.tone(m.verdict)}`);
+			group.dataset.match = String(matches.indexOf(m));
+			const [from, to] = part(m);
+			for (let k = from; k <= to; k++) {
+				const line = el$3("div", "cmp-line"), n = el$3("span", "cmp-n"), code = el$3("span", "cmp-code");
+				n.textContent = String(k);
+				code.textContent = lines[k - 1] || " ";
+				rows[k - 1] = code;
+				line.append(n, code);
+				group.append(line);
+				if (k === from && noted && lines.slice(from - 1, to).some((text) => text.trim())) line.append(askButton(m));
+			}
+			if (kind.tone(m.verdict) !== "exact" || m.comment) {
+				if (noted || !m.yours_from) group.append(noteOf(m));
+			}
+			return group;
+		}));
+	}
+	/** A part they haven't written has a place on their side too: a gap after what they wrote just before it in the original. */
+	function paintGaps() {
+		gaps = /* @__PURE__ */ new Map();
+		const parts = [...matches].filter((m) => m.original_from).sort((a, b) => a.original_from - b.original_from);
+		let anchor = rightCol.firstElementChild;
+		for (const m of parts) {
+			if (m.yours_from) {
+				anchor = rightRows[m.yours_to - 1]?.closest(".cmp-part") ?? anchor;
+				continue;
+			}
+			const words = kind.gap(m);
+			if (words == null) continue;
+			const gap = el$3("div", `cmp-part cmp-${kind.tone(m.verdict)} cmp-gap`);
+			gap.textContent = words;
+			gap.dataset.match = String(matches.indexOf(m));
+			gap.append(askButton(m));
+			anchor.after(gap);
+			anchor = gap;
+			gaps.set(m, gap);
+		}
+	}
+	/**
+	* Matched parts side by side: each part's first line level with its other side's, the side that is ahead waiting
+	* with space above, as a diff does. Only parts in the same order on both sides can all be level (the longest run of
+	* them, by each side's order); a part moved out of order keeps its place, its ribbon crossing the others.
+	*/
+	function align() {
+		[...leftCol.querySelectorAll(".cmp-part"), ...rightCol.querySelectorAll(".cmp-part")].forEach((p) => {
+			p.style.marginTop = "";
+		});
+		const rightOrder = [...rightCol.children];
+		const pairs = matches.filter((m) => m.original_from).map((m) => {
+			const a = leftRows[m.original_from - 1]?.closest(".cmp-part");
+			const b = m.yours_from ? rightRows[m.yours_from - 1]?.closest(".cmp-part") : gaps.get(m);
+			return a && b ? {
+				a,
+				b,
+				at: rightOrder.indexOf(b),
+				from: m.original_from
+			} : null;
+		}).filter((p) => !!p).sort((x, y) => x.from - y.from);
+		const tails = [], back = [];
+		pairs.forEach((p, k) => {
+			let lo = 0, hi = tails.length;
+			while (lo < hi) {
+				const mid = lo + hi >> 1;
+				if (pairs[tails[mid]].at < p.at) lo = mid + 1;
+				else hi = mid;
+			}
+			back[k] = lo ? tails[lo - 1] : -1;
+			tails[lo] = k;
+		});
+		const run = [];
+		for (let k = tails.length ? tails[tails.length - 1] : -1; k >= 0; k = back[k]) run.unshift(pairs[k]);
+		const base = (e) => parseFloat(getComputedStyle(e).marginTop) || 0;
+		for (const { a, b } of run) {
+			const gap = a.offsetTop - b.offsetTop;
+			if (gap > .5) b.style.marginTop = `${base(b) + gap}px`;
+			else if (gap < -.5) a.style.marginTop = `${base(a) - gap}px`;
+		}
+	}
+	/** Pointed at, a part stands out with its other side and the ribbon between them; the rest step back. */
+	function hover(match) {
+		grid.classList.toggle("cmp-hovering", match != null);
+		grid.querySelectorAll("[data-match]").forEach((e) => e.classList.toggle("cmp-hot", e.dataset.match === match));
+	}
+	grid.addEventListener("mouseover", (e) => hover(e.target.closest("[data-match]")?.dataset.match ?? pinned));
+	grid.addEventListener("mouseleave", () => hover(pinned));
+	/** A ribbon across the middle for each part both sides have: from its lines on the left to its lines on the right. */
+	function paintLinks() {
+		links.replaceChildren();
+		const width = mid.offsetWidth;
+		links.setAttribute("width", String(width));
+		links.setAttribute("height", String(grid.scrollHeight));
+		for (const m of matches) {
+			if (!m.original_from) continue;
+			const a = leftRows[m.original_from - 1], b = leftRows[m.original_to - 1];
+			const c = m.yours_from ? rightRows[m.yours_from - 1] : gaps.get(m), d = m.yours_from ? rightRows[m.yours_to - 1] : gaps.get(m);
+			if (!a || !b || !c || !d) continue;
+			const y0 = a.offsetTop, y1 = b.offsetTop + b.offsetHeight, y2 = c.offsetTop, y3 = d.offsetTop + d.offsetHeight, h = width / 2;
+			const path = document.createElementNS(SVG, "path");
+			path.setAttribute("d", `M0 ${y0} C${h} ${y0} ${h} ${y2} ${width} ${y2} L${width} ${y3} C${h} ${y3} ${h} ${y1} 0 ${y1} Z`);
+			path.classList.add(`cmp-${kind.tone(m.verdict)}`);
+			path.dataset.match = String(matches.indexOf(m));
+			links.append(path);
+		}
+	}
+	function paintLaser() {
+		laser.replaceChildren();
+		if (!pointing?.line) return null;
+		const isLeft = pointing.side === "original", lines = isLeft ? left : right, rows = isLeft ? leftRows : rightRows;
+		const metrics = {
+			charWidth: o.charWidth(),
+			row(k) {
+				const r = rows[k];
+				return r ? {
+					left: r.offsetLeft,
+					top: r.offsetTop,
+					height: r.offsetHeight
+				} : null;
+			}
+		};
+		const span = resolveSpan(lines, pointing.line, 0, pointing.text);
+		const box = span && spanBox(span, lines, metrics);
+		if (!box) return null;
+		const mark = el$3("div", "cp-ai-sel");
+		Object.assign(mark.style, {
+			left: `${box.left}px`,
+			top: `${box.top}px`,
+			width: `${box.width}px`,
+			height: `${box.height}px`
+		});
+		laser.append(mark);
+		return mark;
+	}
+	async function highlight(lines, rows, language) {
+		if (!language || !lines.join("").trim()) return;
+		const res = await fetch("/api/code/highlight", {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify({
+				language,
+				source: lines.join("\n")
+			})
+		}).catch(() => null);
+		const body = res?.ok ? await res.json() : null;
+		if (!Array.isArray(body?.tokens) || rows !== leftRows && rows !== rightRows) return;
+		lines.forEach((text, k) => {
+			if (text && rows[k]) paintTokens(rows[k], lineTokens(body.tokens, k + 1));
+		});
+	}
+	return {
+		show(result, original, typed, language, blurred = false) {
+			grid.classList.toggle("cmp-blurred", blurred);
+			left = original;
+			right = typed;
+			matches = result.matches;
+			leftRows = [];
+			rightRows = [];
+			pointing = null;
+			pinned = null;
+			leftInk.clear();
+			rightInk.clear();
+			laser.replaceChildren();
+			const [leftTitle, rightTitle] = kind.titles();
+			paintSide(leftCol, leftTitle, left, (m) => [m.original_from, m.original_to], leftRows, false);
+			paintSide(rightCol, rightTitle, right, (m) => [m.yours_from, m.yours_to], rightRows, true);
+			paintGaps();
+			align();
+			o.host.scrollTop = 0;
+			paintLinks();
+			highlight(left, leftRows, language);
+			highlight(right, rightRows, language);
+		},
+		/** One point of the walk: the last point's marks go, the laser on what this one is about, then what it draws. */
+		async step(step, drawing) {
+			leftInk.erase(["all"]);
+			rightInk.erase(["all"]);
+			pointing = step.point?.line ? step.point : null;
+			const mark = paintLaser();
+			if (mark) {
+				const top = mark.offsetTop;
+				if (top < o.host.scrollTop + 30 || top > o.host.scrollTop + o.host.clientHeight - 60) o.host.scrollTop = Math.max(0, top - 80);
+				const left = mark.offsetLeft, right = left + mark.offsetWidth;
+				if (left < o.host.scrollLeft + 20 || right > o.host.scrollLeft + o.host.clientWidth - 20) o.host.scrollLeft = Math.max(0, Math.min(left - 40, right - o.host.clientWidth + 40));
+				const b = mark.getBoundingClientRect();
+				await o.hand.moveTo(b.left + b.width / 2, b.top + b.height);
+				o.hand.done();
+			}
+			if (!drawing) return;
+			await rightInk.play(step.draw ?? []);
+			await leftInk.play(step.draw_original ?? []);
+		},
+		/** The grid the sides are laid out in, and each side's lines as drawn: what a question is asked over. */
+		grid,
+		rows() {
+			const of = (side, rs, text) => rs.map((el, k) => el && {
+				side,
+				line: k + 1,
+				el,
+				hit: el.parentElement ?? el,
+				text: text[k] ?? ""
+			}).filter(Boolean);
+			return [...of("original", leftRows, left), ...of("yours", rightRows, right)];
+		},
+		/** What the agent drew inside this box (client pixels), on either side. */
+		within(box) {
+			const [leftName, rightName] = kind.sides();
+			return [...leftInk.within(box).map((m) => `on ${leftName === "original" ? "the original" : leftName}: ${m}`), ...rightInk.within(box).map((m) => `on ${rightName}: ${m}`)];
+		},
+		/** The comparison as the model is told it, for a question about it. */
+		describe() {
+			return matches.map((m) => `${describePart(m, kind)}: ${m.verdict}${m.comment ? `: ${m.comment}` : ""}`).join("\n");
+		},
+		unpin() {
+			pinned = null;
+			hover(null);
+		},
+		/** The walk is over: the laser goes, the last marks stay. */
+		endPointing() {
+			pointing = null;
+			laser.replaceChildren();
+		},
+		redraw() {
+			align();
+			paintLinks();
+			leftInk.redraw();
+			rightInk.redraw();
+			paintLaser();
+		},
+		setVisible(on) {
+			leftInk.setVisible(on);
+			rightInk.setVisible(on);
+		},
+		clear() {
+			leftInk.clear();
+			rightInk.clear();
+			pointing = null;
+			pinned = null;
+			laser.replaceChildren();
+			leftCol.replaceChildren();
+			rightCol.replaceChildren();
+			links.replaceChildren();
+		}
+	};
+}
+//#endregion
+//#region src/code-alternatives.ts
+/**
+* Alternatives: two solutions to the same problem side by side, picked from the lesson's alternatives group for the code
+* in hand (`codeFiles[].alternatives`, known at once, no search), the learner's own code among them. It draws in Compare's split view (code-compare.ts)
+* with its own kind, and has its own picker bar, its own wire shape and its own expert: comparing alternatives is not
+* checking the learner's code against the original, and the two are kept apart so each can grow on its own.
+*/
+var DEF = /^(?:async\s+)?(?:def|function|class)\s+([A-Za-z_]\w*)/;
+/** The top-level functions of a source: each from its header to the last code line before the next top-level line. */
+function topLevelFunctions(source) {
+	const lines = source.split("\n"), out = [];
+	let open = null;
+	lines.forEach((text, k) => {
+		if (!text.trim() || /^\s/.test(text) || /^[@#)\]}]/.test(text)) {
+			if (open && text.trim()) open.to = k + 1;
+			return;
+		}
+		if (open) out.push(open);
+		const def = DEF.exec(text);
+		open = def ? {
+			name: def[1],
+			from: k + 1,
+			to: k + 1
+		} : null;
+	});
+	if (open) out.push(open);
+	return out;
+}
+/**
+* The alternatives group the code in hand belongs to: a group (declared on any file) with a member whose function, in
+* `at`'s file, overlaps its lines. Members whose function can't be found are left out; null when nothing is left to compare.
+*/
+function blockAlternatives(files, at) {
+	const byId = new Map(files.map((f) => [f.id, f]));
+	const find = (fileId, name) => {
+		const file = byId.get(fileId), fn = file && topLevelFunctions(file.source).find((f) => f.name === name);
+		return fn ? {
+			...fn,
+			code: file.source.split("\n").slice(fn.from - 1, fn.to).join("\n").replace(/\s+$/, "")
+		} : null;
+	};
+	for (const file of files) for (const group of file.alternatives ?? []) {
+		const members = group.members.map((m) => ({
+			m,
+			fileId: m.file ?? file.id,
+			fn: find(m.file ?? file.id, m.function)
+		})).filter((x) => !!x.fn);
+		const here = members.find((x) => x.fileId === at.file && x.fn.from <= at.to && x.fn.to >= at.from);
+		if (!here || members.length < 2) continue;
+		const source = (x) => ({
+			id: `alt:${x.fileId}:${x.m.function}`,
+			name: x.m.function,
+			label: x.m.label,
+			code: x.fn.code,
+			...x.m.approach ? { approach: x.m.approach } : {},
+			...x.m.when ? { when: x.m.when } : {}
+		});
+		return {
+			title: group.title,
+			prompt: group.prompt ?? "",
+			here: source(here),
+			others: members.filter((x) => x !== here).map(source)
+		};
+	}
+	return null;
+}
+/** What the comparer is told of the two from the lesson: the problem, what to bring out, and each side's approach. */
+function alternativesFocus(group, left, right) {
+	const side = (where, s) => [
+		`${where}, ${s.name}: ${s.label}.`,
+		s.approach,
+		s.when ? `When to choose it: ${s.when}` : ""
+	].filter(Boolean).join(" ");
+	return [
+		`The problem both solve: ${group.title}.`,
+		group.prompt,
+		side("Left", left),
+		side("Right", right)
+	].filter(Boolean).join("\n").slice(0, 2e3);
+}
+var TONES = {
+	same: "exact",
+	equivalent: "equivalent",
+	different: "alternate",
+	only_left: "missing",
+	only_right: "extra"
+};
+/** The expert's answer in the split view's terms: its left is the view's "original", its right the view's "yours". */
+function toView(r) {
+	return {
+		summary: r.summary,
+		same_behaviour: false,
+		debrief: r.takeaways ?? [],
+		closing: r.closing,
+		steps: (r.steps ?? []).map(viewStep),
+		matches: (r.matches ?? []).map((m) => ({
+			original_from: m.left_from,
+			original_to: m.left_to,
+			yours_from: m.right_from,
+			yours_to: m.right_to,
+			verdict: m.verdict,
+			comment: m.comment
+		}))
+	};
+}
+function viewStep(s) {
+	return {
+		say: s.say,
+		draw: s.draw ?? [],
+		draw_original: s.draw_left ?? [],
+		...s.point ? { point: {
+			side: s.point.side === "left" ? "original" : "yours",
+			line: s.point.line,
+			text: s.point.text
+		} } : {}
+	};
+}
+function el$2(tag, cls) {
+	const e = document.createElement(tag);
+	e.className = cls;
+	return e;
+}
+/**
+* The picker bar over the split view: the left side (what to compare against) and the right (by default the code in
+* hand), with a swap between them. A change of either side is a new comparison (`choose`). The caller places `root`.
+*/
+function createAlternativesView(o) {
+	const root = el$2("div", "cp-alt");
+	const bar = el$2("div", "cp-alt-bar");
+	const pick = (side) => {
+		const s = el$2("select", "cp-alt-pick");
+		s.setAttribute("aria-label", `${side} side`);
+		s.addEventListener("change", () => {
+			paintAbout();
+			o.choose();
+		});
+		return s;
+	};
+	const leftPick = pick("Left"), rightPick = pick("Right");
+	const swap = el$2("button", "cp-alt-swap");
+	swap.type = "button";
+	swap.textContent = "⇄";
+	swap.title = "Swap the sides";
+	swap.setAttribute("aria-label", swap.title);
+	swap.addEventListener("click", () => {
+		const l = leftPick.value;
+		leftPick.value = rightPick.value;
+		rightPick.value = l;
+		paintAbout();
+		o.choose();
+	});
+	const status = el$2("span", "cp-alt-status");
+	status.setAttribute("role", "status");
+	const action = el$2("span", "cp-alt-action");
+	bar.append(leftPick, swap, rightPick, action, status);
+	const info = el$2("div", "cp-alt-info");
+	const INFO_KEY = "algebench-alt-info-open";
+	let infoOpen = true;
+	try {
+		infoOpen = localStorage.getItem(INFO_KEY) !== "0";
+	} catch {}
+	info.hidden = !infoOpen;
+	const title = el$2("span", "cp-alt-heading");
+	const about = el$2("div", "cp-alt-about");
+	info.append(about);
+	const scroll = el$2("div", "cp-compare cp-alt-view");
+	root.append(bar, scroll);
+	let sources = [];
+	const chosen = (s) => sources.find((x) => x.id === s.value) ?? null;
+	let names = ["left", "right"];
+	const kind = {
+		titles: () => names,
+		sides: () => names,
+		label: (verdict) => ({
+			same: "same",
+			equivalent: "equivalent",
+			different: "different approach",
+			only_left: `only in ${names[0]}`,
+			only_right: `only in ${names[1]}`
+		})[verdict] ?? verdict,
+		tone: (verdict) => TONES[verdict] ?? "alternate",
+		gap: (m) => m.verdict === "only_left" ? `not in ${names[1]}` : null,
+		askTitle: () => "Explain this part"
+	};
+	const view = createCompareView({
+		host: scroll,
+		charWidth: o.charWidth,
+		hand: o.hand,
+		ask: o.ask,
+		kind
+	});
+	function card(source, other) {
+		const c = el$2("div", "cp-alt-card");
+		if (!source) return c;
+		const head = el$2("div", "cp-alt-card-head");
+		const name = el$2("code", "cp-alt-card-name");
+		name.textContent = source.name;
+		const label = el$2("span", "cp-alt-card-label");
+		label.textContent = source.label;
+		head.append(name, label);
+		c.append(head);
+		if (source.id === "scene") {
+			const tag = el$2("span", "cp-alt-card-tag");
+			tag.textContent = "this scene";
+			head.append(tag);
+		}
+		if (other) {
+			const ai = el$2("button", "cp-alt-card-ask");
+			ai.type = "button";
+			ai.textContent = "✦";
+			ai.title = `Explain ${source.name}: how it works, and when to choose it over ${other.name}`;
+			ai.setAttribute("aria-label", ai.title);
+			ai.addEventListener("click", () => o.explain(source, other));
+			head.append(ai);
+		}
+		if (source.approach) c.append(Object.assign(el$2("div", "cp-alt-card-approach"), { textContent: source.approach }));
+		if (source.when) {
+			const when = el$2("div", "cp-alt-card-when"), key = el$2("span", "cp-alt-card-key");
+			key.textContent = "When: ";
+			when.append(key, document.createTextNode(source.when));
+			c.append(when);
+		}
+		return c;
+	}
+	function paintAbout() {
+		const l = chosen(leftPick), r = chosen(rightPick);
+		about.replaceChildren(card(l, r), card(r, l));
+		o.picked?.(l, r);
+	}
+	return {
+		root,
+		info,
+		heading: title,
+		view,
+		scroll,
+		kind,
+		infoOpen: () => infoOpen,
+		setInfoOpen(on) {
+			infoOpen = on;
+			info.hidden = !on;
+			try {
+				localStorage.setItem(INFO_KEY, on ? "1" : "0");
+			} catch {}
+		},
+		/** The sources to choose from, and which goes on each side. */
+		setSources(heading, list, left, right) {
+			sources = list;
+			title.textContent = heading;
+			for (const s of [leftPick, rightPick]) s.replaceChildren(...list.map((x) => {
+				const opt = el$2("option", "");
+				opt.value = x.id;
+				opt.textContent = `${x.id === "scene" ? "This scene: " : ""}${x.name} — ${x.label}`;
+				if (x.approach) opt.title = x.approach;
+				return opt;
+			}));
+			leftPick.value = left;
+			rightPick.value = right;
+			paintAbout();
+		},
+		/** What is on each side now (null when the list is empty). */
+		picked() {
+			const left = chosen(leftPick), right = chosen(rightPick);
+			return left && right ? {
+				left,
+				right
+			} : null;
+		},
+		/** The sides as the comparison on screen names them, set as it is shown. */
+		name(left, right) {
+			names = [left.name, right.name];
+		},
+		sideName: (side) => side === "original" ? names[0] : names[1],
+		setBusy(on) {
+			leftPick.disabled = rightPick.disabled = swap.disabled = on;
+		},
+		/** The caller's action on the pair on screen, or none. */
+		setAction(node) {
+			action.replaceChildren(...node ? [node] : []);
+		},
+		setStatus(text) {
+			status.textContent = text;
+		},
+		clear() {
+			view.clear();
+			status.textContent = "";
+			title.textContent = "";
+			about.replaceChildren();
+			action.replaceChildren();
+		}
+	};
+}
+//#endregion
+//#region src/code-derivations.ts
+/**
+* Code derivations: authored, directed transformations from one implementation to another (`codeDerivations` in the
+* lesson, docs/code-derivations.md). Together they form a directed graph over implementations, not a sequence: any
+* number may leave the code in hand, and the learner picks where to go.
+*
+* This module is the model: resolving the two ends, finding what leaves the code in hand, grouping it by intent,
+* finding the edge between two implementations, and the bounded snapshot the chat tutor is told
+* (`runtime.codeDerivations`, rendered by backend/agent_tools.py). Pure apart from the small active-derivation store at
+* the end, so it is unit-tested in Node. Nothing here invents an edge: every derivation offered is one the lesson
+* authored, with both ends found in its code.
+*/
+/**
+* The intents the menu knows by name, in the order it offers them. Any other kebab-case intent is accepted and shown
+* under its own name (`intentInfo`): the list names the common ones, it does not close the set.
+*/
+var DERIVATION_INTENTS = {
+	optimize: {
+		label: "Optimize",
+		icon: "⚡",
+		blurb: "Same answers, less time or memory"
+	},
+	simplify: {
+		label: "Simplify",
+		icon: "✂",
+		blurb: "Same behaviour, less to read"
+	},
+	refactor: {
+		label: "Refactor",
+		icon: "♻",
+		blurb: "Same behaviour, better structure"
+	},
+	generalize: {
+		label: "Generalize",
+		icon: "⤢",
+		blurb: "Solve a wider problem"
+	},
+	alternative: {
+		label: "Alternative",
+		icon: "⇋",
+		blurb: "Another way to the same answer"
+	}
+};
+function intentInfo(intent) {
+	return DERIVATION_INTENTS[intent] ?? {
+		label: intent.split("-").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" "),
+		icon: "➜",
+		blurb: ""
+	};
+}
+/** The function (or whole file) a reference names; null when the file or the function isn't there. */
+function resolveImplementation(files, ref) {
+	const file = files.find((f) => f.id === ref.file);
+	if (!file) return null;
+	const lines = file.source.split("\n");
+	if (ref.function === void 0) return {
+		ref,
+		file,
+		name: file.path.split("/").pop() ?? file.path,
+		from: 1,
+		to: lines.length,
+		code: file.source.replace(/\s+$/, "")
+	};
+	const fn = topLevelFunctions(file.source).find((f) => f.name === ref.function);
+	return fn ? {
+		ref,
+		file,
+		name: fn.name,
+		from: fn.from,
+		to: fn.to,
+		code: lines.slice(fn.from - 1, fn.to).join("\n").replace(/\s+$/, "")
+	} : null;
+}
+var implementationKey = (ref) => `${ref.file}#${ref.function ?? ""}`;
+var sameImplementation = (a, b) => implementationKey(a) === implementationKey(b);
+/** Whether the code in hand is (or is inside) this implementation: same file, overlapping lines. */
+function implementationAt(files, ref, at) {
+	if (ref.file !== at.file) return false;
+	const impl = resolveImplementation(files, ref);
+	return !!impl && impl.from <= at.to && impl.to >= at.from;
+}
+/** The derivations whose two ends both resolve: the only ones ever offered. */
+function resolvedDerivations(lesson) {
+	const files = lesson?.codeFiles ?? [];
+	return (lesson?.codeDerivations ?? []).filter((d) => resolveImplementation(files, d.from) && resolveImplementation(files, d.to));
+}
+/**
+* What leaves the code in hand. A function-level end is preferred over a whole-file one: on `fib`, a derivation from
+* `fib` is what is meant, not one from the file `fib` sits in (both are offered when both exist).
+*/
+function outgoingDerivations(lesson, at) {
+	if (!at) return [];
+	const files = lesson?.codeFiles ?? [];
+	return resolvedDerivations(lesson).filter((d) => implementationAt(files, d.from, at));
+}
+/** Derivations by intent: the known intents in their order, then any others by name. Only intents with derivations. */
+function groupByIntent(derivations) {
+	const known = Object.keys(DERIVATION_INTENTS);
+	return [...new Set(derivations.map((d) => d.intent))].sort((a, b) => (known.indexOf(a) + 1 || known.length + 1) - (known.indexOf(b) + 1 || known.length + 1) || a.localeCompare(b)).map((intent) => ({
+		intent,
+		...intentInfo(intent),
+		derivations: derivations.filter((d) => d.intent === intent)
+	}));
+}
+/** The authored derivation from `from` to `to`, respecting direction; null when the lesson has none. */
+function derivationBetween(lesson, from, to) {
+	return resolvedDerivations(lesson).find((d) => sameImplementation(d.from, from) && sameImplementation(d.to, to)) ?? null;
+}
+var leapCount = (d) => d.steps.filter((s) => s.leap).length;
+function findDerivation(lesson, id) {
+	return resolvedDerivations(lesson).find((d) => d.id === id) ?? null;
+}
+/** The id Alternatives gives a source (`alt:<file>:<function>`), so a derivation's ends can go in its pickers. */
+var altSourceId = (ref) => `alt:${ref.file}:${ref.function ?? ""}`;
+/** Back from an Alternatives source id to the implementation it names. */
+function refFromAltId(id) {
+	const m = /^alt:([^:]+):(.*)$/.exec(id);
+	return m ? {
+		file: m[1],
+		...m[2] ? { function: m[2] } : {}
+	} : null;
+}
+/**
+* A derivation as an Alternatives group, to set its two ends side by side in that view: the source as the code in
+* hand, the target as the one other member. The derivation's description stands in for the group's prompt.
+*/
+function derivationAltGroup(lesson, d) {
+	const files = lesson?.codeFiles ?? [];
+	const from = resolveImplementation(files, d.from), to = resolveImplementation(files, d.to);
+	if (!from || !to) return null;
+	const source = (impl, label) => ({
+		id: altSourceId(impl.ref),
+		name: impl.name,
+		label,
+		code: impl.code
+	});
+	return {
+		title: d.title,
+		prompt: [d.description, d.expert?.prompt].filter(Boolean).join("\n"),
+		here: source(from, "before"),
+		others: [source(to, "after")]
+	};
+}
+var CODE_MAX_LINES = 60;
+var clip$1 = (s, n) => s.length > n ? s.slice(0, n - 1) + "…" : s;
+var clipCode = (code) => code.split("\n").slice(0, CODE_MAX_LINES).join("\n");
+function endName(files, ref) {
+	const impl = resolveImplementation(files, ref);
+	return impl ? ref.function ? `${impl.name} (${impl.file.path})` : impl.file.path : implementationKey(ref);
+}
+function edge(files, d) {
+	return {
+		id: d.id,
+		title: clip$1(d.title, 120),
+		intent: d.intent,
+		from: endName(files, d.from),
+		to: endName(files, d.to),
+		leaps: leapCount(d)
+	};
+}
+/** The bounded snapshot the chat sends as `runtime.codeDerivations`; null when the lesson has no derivations. */
+function derivationContext(lesson, at, active) {
+	const all = resolvedDerivations(lesson);
+	if (!all.length) return null;
+	const files = lesson?.codeFiles ?? [];
+	const hand = at && files.find((f) => f.id === at.file);
+	const handFn = hand ? topLevelFunctions(hand.source).find((f) => f.from <= at.to && f.to >= at.from) : void 0;
+	const d = active ? all.find((x) => x.id === active.id) ?? null : null;
+	let activeCtx = null;
+	if (d) {
+		const from = resolveImplementation(files, d.from), to = resolveImplementation(files, d.to);
+		const concepts = (d.concepts ?? []).map((id) => ({
+			id,
+			label: lesson?.knowledgeGraph?.concepts?.find((c) => c.id === id)?.label ?? id
+		}));
+		activeCtx = {
+			...edge(files, d),
+			concepts,
+			currentStep: active.step && d.steps.some((s) => s.id === active.step) ? active.step : null,
+			steps: d.steps.map((s) => ({
+				id: s.id,
+				title: s.title,
+				...s.description ? { description: s.description } : {},
+				...s.leap ? { leap: s.leap } : {}
+			})),
+			fromCode: clipCode(from.code),
+			toCode: clipCode(to.code),
+			language: from.file.language ?? "",
+			...d.description ? { description: d.description } : {},
+			...d.expert?.prompt ? { expertPrompt: d.expert.prompt } : {}
+		};
+	}
+	return {
+		atCode: hand ? handFn ? `${handFn.name} (${hand.path})` : hand.path : null,
+		available: outgoingDerivations(lesson, at).map((x) => edge(files, x)),
+		graph: all.slice(0, 30).map((x) => edge(files, x)),
+		graphOmitted: Math.max(0, all.length - 30),
+		active: activeCtx
+	};
+}
+var active$1 = null;
+var activeDerivation = () => active$1;
+function setActiveDerivation(next) {
+	if (JSON.stringify(next) === JSON.stringify(active$1)) return;
+	active$1 = next;
+	if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("algebench:derivation"));
+}
+/**
+* The derivation as the code assistant is briefed for Code it (code_assist's `derivation`): what it does, the
+* author's guidance, and each step in order, a leap with its insight, reasoning and check. Bounded to the field's size.
+*/
+function derivationBrief(d, fromName, toName) {
+	const lines = [`Derivation: ${d.title} [${d.intent}], from ${fromName} to ${toName}.`];
+	if (d.description) lines.push(`What it does: ${d.description}`);
+	if (d.expert?.prompt) lines.push(`Author's guidance: ${d.expert.prompt}`);
+	lines.push("Steps, in order:");
+	d.steps.forEach((s, k) => {
+		lines.push(`${k + 1}. ${s.leap ? "LEAP: " : ""}${s.title}${s.description ? ` — ${s.description}` : ""}`);
+		if (s.leap) {
+			lines.push(`   Insight: ${s.leap.insight}`);
+			if (s.leap.reasoning) lines.push(`   Why it holds: ${s.leap.reasoning}`);
+			if (s.leap.verification) lines.push(`   The learner should come away able to: ${s.leap.verification}`);
+		}
+		if (s.code) lines.push(`   The code after this step:\n${s.code.split("\n").map((l) => "      " + l).join("\n")}`);
+	});
+	return lines.join("\n").slice(0, 8e3);
+}
+/** What the chat is asked when the learner starts a guided derivation: the tutor's obligations are in its prompt. */
+function guidePrompt$1(d) {
+	const leaps = leapCount(d);
+	return `Guide me through the derivation "${d.title}", from the code I have to the target, step by step.` + (leaps ? ` It has ${leaps} conceptual leap${leaps === 1 ? "" : "s"}; make sure I get each one.` : "");
+}
+/** What the chat is asked about one step of the open derivation. */
+function stepPrompt(d, stepId) {
+	const k = d.steps.findIndex((s) => s.id === stepId), s = d.steps[k];
+	if (!s) return guidePrompt$1(d);
+	return `In the derivation "${d.title}", explain step ${k + 1}, "${s.title}"` + (s.leap ? ": it is a conceptual leap, so help me see the idea, not just the edit." : ": what changes in the code, and why.");
+}
+//#endregion
 //#region src/view-state.ts
 var CAM_DECIMALS = 4;
 var DEFAULT_UP = [
@@ -34798,6 +36146,17 @@ function buildChatContext() {
 		if (kg) runtime.knowledgeGraph = kg;
 	} catch (e) {
 		console.warn("[chat] failed to read knowledge graph state:", e);
+	}
+	try {
+		const v = codeView();
+		const cd = derivationContext(typeof lessonSpec !== "undefined" ? lessonSpec : null, v ? {
+			file: v.file.id,
+			from: v.from,
+			to: v.to
+		} : null, activeDerivation());
+		if (cd) runtime.codeDerivations = cd;
+	} catch (e) {
+		console.warn("[chat] failed to read code derivations:", e);
 	}
 	if (_lastFocusedSurface) runtime.lastFocusedSurface = _lastFocusedSurface;
 	const viewing = [];
@@ -36324,823 +37683,6 @@ function createPracticeStore(factory = globalThis.indexedDB) {
 	};
 }
 //#endregion
-//#region src/code-canvas-core.ts
-/**
-* The code canvas: what the agent draws on the code in Type along's focus mode with the presenter on, on its turn. Marks name the code
-* itself (a line, a run of lines, a piece of text on a line) and are laid out here into strokes and words, in the
-* editor's own coordinates. It knows only the code, nothing of the 3D view. Pure, so it is testable; code-canvas.ts paints it.
-*/
-/** A mark as the agent is told it is on the board: its name, then what it is and where. */
-function describeMark(mark) {
-	const place = (line, end, text) => [line ? `line ${line}${end && end !== line ? `-${end}` : ""}` : "", text ? `"${text}"` : ""].filter(Boolean).join(" ");
-	const to = mark.to_id ? `shape ${mark.to_id}` : place(mark.to_line, mark.to_end_line, mark.to_text);
-	return [
-		`${mark.mid ?? "?"}:`,
-		mark.kind === "shape" ? `${mark.shape || "rectangle"} shape${mark.id ? ` ${mark.id}` : ""}` : mark.kind,
-		place(mark.line, mark.end_line, mark.text),
-		to ? `to ${to}` : "",
-		mark.label ? `"${mark.label}"` : ""
-	].filter(Boolean).join(" ");
-}
-/** What a mark names: `text` on `line` when both are there, else the lines, from their indentation to their end. */
-function resolveSpan(lines, line = 0, endLine = 0, text = "") {
-	const source = lines.join("\n");
-	if (text.trim()) {
-		const at = findSelection(source, text, 0, line);
-		if (at) {
-			const where = (offset) => {
-				const before = source.slice(0, offset).split("\n");
-				return [before.length - 1, before[before.length - 1].length];
-			};
-			const [fromLine, fromCol] = where(at[0]), [toLine, toCol] = where(at[1]);
-			return {
-				fromLine,
-				fromCol,
-				toLine,
-				toCol
-			};
-		}
-	}
-	if (line < 1 || line > lines.length) return null;
-	const last = Math.max(line, Math.min(endLine || line, lines.length));
-	const first = lines[line - 1];
-	return {
-		fromLine: line - 1,
-		fromCol: first.length - first.trimStart().length,
-		toLine: last - 1,
-		toCol: lines[last - 1].trimEnd().length
-	};
-}
-/** The box round a span: across its lines from the leftmost start to the rightmost end. */
-function spanBox(span, lines, m) {
-	const top = m.row(span.fromLine), bottom = m.row(span.toLine);
-	if (!top || !bottom) return null;
-	let fromCol = span.fromCol, toCol = span.toCol;
-	for (let k = span.fromLine; k <= span.toLine; k++) {
-		const text = lines[k] ?? "";
-		if (k > span.fromLine) fromCol = Math.min(fromCol, text.length - text.trimStart().length);
-		if (k < span.toLine) toCol = Math.max(toCol, text.trimEnd().length);
-	}
-	const left = top.left + fromCol * m.charWidth, width = Math.max(m.charWidth, (toCol - fromCol) * m.charWidth), height = bottom.top + bottom.height - top.top;
-	return {
-		left,
-		top: top.top,
-		width,
-		height,
-		bottom: top.top + height
-	};
-}
-/** A bowed arrow between two points, its head at `b`: the shaft first, then the head. */
-function arrowPaths(a, b) {
-	const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
-	const bow = Math.min(40, len * .18), mid = {
-		x: (a.x + b.x) / 2 - dy / len * bow,
-		y: (a.y + b.y) / 2 + dx / len * bow
-	};
-	const angle = Math.atan2(b.y - mid.y, b.x - mid.x), head = 9;
-	const wing = (d) => `${b.x + head * Math.cos(angle + d)} ${b.y + head * Math.sin(angle + d)}`;
-	return [smoothPath([
-		a,
-		mid,
-		b
-	]), `M${wing(2.6)} L${b.x} ${b.y} L${wing(-2.6)}`];
-}
-var placed = (g, d) => translatePath(d, g.left, g.top);
-/** A stroke moved by (dx, dy): its absolute coordinates shifted (arcs keep their radii, flags and rotation). */
-function translatePath(d, dx, dy) {
-	return d.replace(/([MLQA])\s*([^MLQA]*)/g, (_all, cmd, rest) => {
-		const n = rest.trim().split(/[\s,]+/).filter(Boolean).map(Number);
-		if (cmd === "A") {
-			const out = [];
-			for (let i = 0; i + 6 < n.length; i += 7) out.push(n[i], n[i + 1], n[i + 2], n[i + 3], n[i + 4], n[i + 5] + dx, n[i + 6] + dy);
-			return `A${out.join(" ")} `;
-		}
-		return `${cmd}${n.map((v, i) => i % 2 ? v + dy : v + dx).join(" ")} `;
-	}).trim();
-}
-var SIDE_GAP = 56;
-/** A note's letters, as a share of the code's (style.css `.cp-canvas-text`). */
-var NOTE_SCALE = .82;
-/** The room the AI's sign before a note takes, in the note's characters (style.css `.cp-canvas-text::before`). */
-var NOTE_SIGN = 2.5;
-/**
-* Every mark, laid out. Shapes stand in a column to the right of the code, each by its line (or under the one before
-* it), so an arrow can find them whichever order they come in. Marks naming code that isn't there are left out.
-*/
-function layoutMarks(marks, lines, m) {
-	const origin = m.row(0);
-	const codeRight = (origin?.left ?? 0) + Math.max(0, ...lines.map((l) => l.trimEnd().length)) * m.charWidth;
-	const rowHeight = origin?.height ?? 20;
-	const column = codeRight + SIDE_GAP;
-	const shapes = /* @__PURE__ */ new Map();
-	let below = origin?.top ?? 0;
-	const shapeOf = /* @__PURE__ */ new Map();
-	for (const mark of marks) {
-		if (mark.kind !== "shape") continue;
-		const type = mark.shape === "ellipse" || mark.shape === "diamond" ? mark.shape : "rectangle";
-		const w = Math.max(rowHeight * 3, (mark.label ?? "").length * m.charWidth * .9 + rowHeight * 1.2), h = rowHeight * (type === "rectangle" ? 1.5 : 2);
-		const by = mark.line ? m.row(mark.line - 1)?.top ?? below : below, top = Math.max(by, below);
-		const s = {
-			type,
-			cx: column + w / 2,
-			cy: top + h / 2,
-			w,
-			h,
-			box: {
-				left: column,
-				top,
-				width: w,
-				height: h,
-				bottom: top + h
-			}
-		};
-		below = top + h + rowHeight * .5;
-		shapeOf.set(mark, s);
-		if (mark.id) shapes.set(mark.id, s);
-	}
-	const out = [];
-	let width = codeRight, height = 0, firstTop = null;
-	const noteEnd = /* @__PURE__ */ new Map();
-	const grow = (b) => {
-		width = Math.max(width, b.left + b.width + 16);
-		height = Math.max(height, b.bottom + 8);
-		firstTop ??= b.top;
-	};
-	for (const [index, mark] of marks.entries()) {
-		const color = mark.color ?? (mark.kind === "cross" ? "red" : "");
-		if (mark.kind === "shape") {
-			const s = shapeOf.get(mark);
-			grow(s.box);
-			out.push({
-				source: index,
-				paths: [shapeStroke(s.type, s.cx, s.cy, s.w, s.h)],
-				color,
-				...mark.label ? { text: {
-					x: s.cx,
-					y: s.cy,
-					words: mark.label,
-					centred: true
-				} } : {}
-			});
-			continue;
-		}
-		const span = resolveSpan(lines, mark.line, mark.end_line, mark.text);
-		const box = span && spanBox(span, lines, m);
-		if (!box) continue;
-		grow(box);
-		if (mark.kind === "note") {
-			if (!mark.label) continue;
-			const row = m.row(span.fromLine), end = row.left + (lines[span.fromLine] ?? "").trimEnd().length * m.charWidth;
-			const x = Math.max(end, box.left + (span.fromLine === span.toLine ? box.width : 0), noteEnd.get(span.fromLine) ?? 0) + m.charWidth * 4;
-			noteEnd.set(span.fromLine, x + (mark.label.length + NOTE_SIGN) * m.charWidth * NOTE_SCALE);
-			grow({
-				left: x,
-				top: row.top,
-				width: (mark.label.length + NOTE_SIGN) * m.charWidth,
-				height: row.height,
-				bottom: row.top + row.height
-			});
-			out.push({
-				source: index,
-				paths: [],
-				color,
-				text: {
-					x,
-					y: row.top + row.height / 2,
-					words: mark.label,
-					centred: false
-				}
-			});
-		} else if (mark.kind === "arrow") {
-			const shape = mark.to_id ? shapes.get(mark.to_id) : void 0;
-			const toSpan = shape ? null : resolveSpan(lines, mark.to_line, mark.to_end_line, mark.to_text);
-			const toBox = shape?.box ?? (toSpan && spanBox(toSpan, lines, m));
-			if (!toBox) continue;
-			grow(toBox);
-			const down = !shape && toBox.top >= box.bottom, up = !shape && toBox.bottom <= box.top;
-			const start = {
-				x: down || up ? box.left + box.width / 2 : box.left + box.width + 4,
-				y: down ? box.bottom : up ? box.top : box.top + box.height / 2
-			};
-			const end = shape ? edgePoint(shape.type, shape.cx, shape.cy, shape.w, shape.h, start, 4) : {
-				x: down || up ? toBox.left + toBox.width / 2 : toBox.left + toBox.width + 4,
-				y: down ? toBox.top : up ? toBox.bottom : toBox.top + toBox.height / 2
-			};
-			out.push({
-				source: index,
-				paths: arrowPaths(start, end),
-				color
-			});
-		} else if (mark.kind === "box") {
-			const x = box.left - 4, y = box.top - 1, w = box.width + 8, h = box.height + 2;
-			const d = shapeStroke("rectangle", x + w / 2, y + h / 2, w, h);
-			out.push({
-				source: index,
-				paths: [d],
-				fill: `M${x} ${y} H${x + w} V${y + h} H${x} Z`,
-				color
-			});
-		} else {
-			const beside = mark.kind === "check" || mark.kind === "cross";
-			const rowH = m.row(span.fromLine).height;
-			const g = markGeometry(beside ? {
-				left: box.left + box.width + rowH * .3,
-				top: box.top + box.height / 2 - rowH / 2,
-				width: rowH,
-				height: rowH,
-				bottom: box.top + box.height / 2 + rowH / 2
-			} : box, mark.kind);
-			grow({
-				left: g.left,
-				top: g.top,
-				width: g.w,
-				height: g.h,
-				bottom: g.top + g.h
-			});
-			out.push({
-				source: index,
-				paths: g.strokes.map((d) => placed(g, d)),
-				color
-			});
-		}
-	}
-	return {
-		marks: out,
-		width,
-		height,
-		firstTop
-	};
-}
-/**
-* Where a line went when the code changed: the same place if it is still there; else the nearest line with its text;
-* else, with no line added or taken away (the one being typed on), the same place. Null when it has gone.
-*/
-function remapLine(before, after, line) {
-	const text = before[line - 1];
-	if (text === void 0) return null;
-	if (after[line - 1] === text) return line;
-	if (text.trim()) {
-		let best = -1;
-		after.forEach((t, k) => {
-			if (t === text && (best < 0 || Math.abs(k + 1 - line) < Math.abs(best - line))) best = k + 1;
-		});
-		if (best > 0) return best;
-	}
-	return before.length === after.length ? line : null;
-}
-/**
-* Marks carried over an edit: each follows its lines, and goes if what it named has gone. A check or a cross also goes
-* when the code it judged changes: it was a verdict on what was there, and that code no longer is.
-*/
-function remapMarks(marks, before, after) {
-	const out = [];
-	for (const mark of marks) {
-		const next = { ...mark };
-		let gone = false;
-		for (const key of [
-			"line",
-			"end_line",
-			"to_line",
-			"to_end_line"
-		]) {
-			const at = mark[key];
-			if (!at) continue;
-			const moved = remapLine(before, after, at);
-			if (moved == null) gone = true;
-			else next[key] = moved;
-		}
-		if (!gone && (mark.kind === "check" || mark.kind === "cross") && mark.line) {
-			const span = (lines, from, to) => lines.slice(from - 1, to).join("\n");
-			if (span(before, mark.line, mark.end_line || mark.line) !== span(after, next.line, next.end_line || next.line)) gone = true;
-		}
-		if (!gone) out.push(next);
-	}
-	return out;
-}
-//#endregion
-//#region src/code-canvas.ts
-/**
-* The code canvas's layer: the agent's marks painted over Type along's editor, scrolling with the code. It follows
-* the code as it changes and is drawn afresh at another font size. See code-canvas-core.ts for what marks are.
-*/
-var WORD_MS = 16;
-var INKS = /* @__PURE__ */ new Set([
-	"yellow",
-	"red",
-	"blue",
-	"purple",
-	"orange",
-	"pink"
-]);
-var SVG$1 = "http://www.w3.org/2000/svg";
-function createCodeCanvas(o) {
-	const layer = document.createElement("div");
-	layer.className = "cp-canvas";
-	layer.setAttribute("aria-hidden", "true");
-	o.stack.append(layer);
-	let marks = [], lines = [], shown = 0, run = 0, named = 0;
-	const metrics = {
-		get charWidth() {
-			return o.charWidth();
-		},
-		row(k) {
-			const row = o.rowAt(k);
-			return row ? {
-				left: row.offsetLeft,
-				top: row.offsetTop,
-				height: row.offsetHeight
-			} : null;
-		}
-	};
-	const inkOf = (color) => INKS.has(color) ? `ai-ink-${color}` : "";
-	function paintMark(mark, svg, animate, strokes) {
-		const ink = inkOf(mark.color);
-		const g = document.createElementNS(SVG$1, "g");
-		if (ink) g.classList.add(ink);
-		g.dataset.source = String(mark.source);
-		if (mark.fill) {
-			const f = document.createElementNS(SVG$1, "path");
-			f.setAttribute("d", mark.fill);
-			f.classList.add("cp-canvas-fill");
-			g.append(f);
-		}
-		for (const d of mark.paths) {
-			const p = document.createElementNS(SVG$1, "path");
-			p.setAttribute("d", d);
-			p.setAttribute("pathLength", "1");
-			if (animate) {
-				p.style.strokeDasharray = "1";
-				p.style.strokeDashoffset = "1";
-				strokes.push(p);
-			}
-			g.append(p);
-		}
-		svg.append(g);
-		if (!mark.text) return null;
-		const t = document.createElement("div");
-		t.className = `cp-canvas-text${mark.text.centred ? " centred" : ""} ${ink}`.trim();
-		t.dataset.source = String(mark.source);
-		t.style.left = `${mark.text.x}px`;
-		t.style.top = `${mark.text.y}px`;
-		t.textContent = mark.text.words;
-		layer.append(t);
-		return t;
-	}
-	/** Everything up to the `shown`th mark; the last one being drawn, when `animate`. */
-	function paint(animate = false) {
-		layer.replaceChildren();
-		if (!marks.length) {
-			layer.style.width = layer.style.height = "0";
-			return null;
-		}
-		const laid = layoutMarks(marks, lines, metrics);
-		layer.style.width = `${laid.width}px`;
-		layer.style.height = `${laid.height}px`;
-		const svg = document.createElementNS(SVG$1, "svg");
-		layer.append(svg);
-		let last = null;
-		const strokes = [];
-		for (const mark of laid.marks) {
-			if (mark.source >= shown) continue;
-			const drawing = animate && mark.source === shown - 1;
-			const words = paintMark(mark, svg, drawing, strokes);
-			if (drawing) last = words;
-		}
-		return {
-			last,
-			strokes,
-			firstTop: laid.firstTop
-		};
-	}
-	return {
-		async play(next) {
-			if (!next.length) return;
-			const mine = ++run;
-			lines = o.text().split("\n");
-			marks = [...marks, ...next.map((mark) => ({
-				...mark,
-				mid: `m${++named}`
-			}))];
-			for (let k = 0; k < next.length; k++) {
-				shown++;
-				const at = paint(true);
-				if (k === 0 && at?.firstTop != null) {
-					const view = o.editor, top = at.firstTop;
-					if (top < view.scrollTop || top > view.scrollTop + view.clientHeight - 60) view.scrollTop = Math.max(0, top - 40);
-					const first = at.strokes[0]?.getBoundingClientRect(), box = view.getBoundingClientRect();
-					if (first && first.width) {
-						if (first.left < box.left + 20) view.scrollLeft -= box.left + 40 - first.left;
-						else if (first.right > box.right - 20) view.scrollLeft += Math.min(first.right - box.right + 40, first.left - box.left - 40);
-					}
-				}
-				const live = () => mine === run;
-				for (const stroke of at?.strokes ?? []) {
-					await o.hand.trace(stroke, live);
-					if (!live()) return o.hand.done();
-				}
-				const words = at?.last, whole = words?.textContent ?? "";
-				if (words) {
-					words.textContent = "";
-					words.classList.add("writing");
-					const b = words.getBoundingClientRect();
-					await o.hand.moveTo(b.left, b.top + b.height / 2);
-					for (let c = 1; c <= whole.length; c++) {
-						words.textContent = whole.slice(0, c);
-						await new Promise((res) => window.setTimeout(res, WORD_MS));
-						if (!live()) return o.hand.done();
-					}
-				}
-			}
-			o.hand.done();
-		},
-		redraw() {
-			if (marks.length) paint();
-		},
-		edited() {
-			const after = o.text().split("\n");
-			if (!marks.length || after.join("\n") === lines.join("\n")) {
-				lines = after;
-				return;
-			}
-			const kept = remapMarks(marks.slice(0, shown), lines, after);
-			marks = [...kept, ...marks.slice(shown)];
-			shown = kept.length;
-			lines = after;
-			paint();
-		},
-		erase(names) {
-			if (!names.length || !marks.length) return;
-			run++;
-			const kept = names.includes("all") ? [] : marks.slice(0, shown).filter((mark) => !names.includes(mark.mid ?? ""));
-			marks = kept;
-			shown = kept.length;
-			paint();
-		},
-		clearCrosses() {
-			if (!marks.some((m) => m.kind === "cross")) return;
-			run++;
-			marks = marks.slice(0, shown).filter((m) => m.kind !== "cross");
-			shown = marks.length;
-			paint();
-		},
-		describe() {
-			return marks.slice(0, shown).map(describeMark);
-		},
-		within(box) {
-			if (layer.hidden || !shown) return [];
-			const hit = /* @__PURE__ */ new Set();
-			layer.querySelectorAll("[data-source]").forEach((e) => {
-				const r = e.getBoundingClientRect();
-				if (r.width + r.height > 0 && r.left < box.right && r.right > box.left && r.top < box.bottom && r.bottom > box.top) hit.add(Number(e.dataset.source));
-			});
-			return [...hit].filter((k) => k < shown).sort((a, b) => a - b).map((k) => describeMark(marks[k]));
-		},
-		setVisible(on) {
-			layer.hidden = !on;
-		},
-		clear() {
-			run++;
-			marks = [];
-			shown = 0;
-			layer.replaceChildren();
-			layer.style.width = layer.style.height = "0";
-		}
-	};
-}
-//#endregion
-//#region src/code-compare.ts
-/**
-* Compare: two pieces of code side by side, each in its own order, the logical parts an expert matched joined across the
-* middle. A connector that crosses another is a part out of order. The agent points with the laser and draws on either
-* side (two code canvases) as it talks. Read only.
-*
-* The view only draws. What the two sides are, and what a part's verdict says, is its `CompareKind`: by default the
-* learner's code against the original (code_compare); code-alternatives.ts sets two alternative solutions side by side.
-* Internally the left side is "original" and the right "yours", whatever the kind calls them.
-*/
-var SVG = "http://www.w3.org/2000/svg";
-var LABELS = {
-	exact: "exact",
-	equivalent: "logically equivalent",
-	alternate: "alternate solution",
-	incorrect: "incorrect",
-	missing: "missing",
-	extra: "extra"
-};
-/** The learner's code against the original it was typed from. */
-var ORIGINAL_KIND = {
-	titles: () => ["Original", "Your code"],
-	sides: () => ["original", "your code"],
-	label: (verdict) => LABELS[verdict] ?? verdict,
-	tone: (verdict) => verdict,
-	gap: (m) => m.verdict === "missing" ? "not in your code yet" : null,
-	askTitle: (m) => m.yours_from ? "Explain this difference" : "Help with this part"
-};
-function el$2(tag, cls) {
-	const e = document.createElement(tag);
-	e.className = cls;
-	return e;
-}
-/** A part as the learner and the model read it: which lines on each side. */
-function describePart(m, kind = ORIGINAL_KIND) {
-	const run = (name, a, b) => a ? `${name} ${a === b ? `line ${a}` : `lines ${a}-${b}`}` : "";
-	const [left, right] = kind.sides();
-	return [run(left, m.original_from, m.original_to), run(right, m.yours_from, m.yours_to)].filter(Boolean).join(", ");
-}
-function createCompareView(o) {
-	const kind = o.kind ?? ORIGINAL_KIND;
-	const grid = el$2("div", "cmp-grid");
-	const leftCol = el$2("div", "cmp-side"), mid = el$2("div", "cmp-mid"), rightCol = el$2("div", "cmp-side");
-	const links = document.createElementNS(SVG, "svg");
-	links.classList.add("cmp-links");
-	mid.append(links);
-	grid.append(leftCol, mid, rightCol);
-	o.host.append(grid);
-	const laser = el$2("div", "cp-ai-selection");
-	let left = [], right = [], leftRows = [], rightRows = [], matches = [];
-	let pointing = null;
-	let pinned = null;
-	let gaps = /* @__PURE__ */ new Map();
-	const canvasOn = (side, rows) => createCodeCanvas({
-		stack: grid,
-		rowAt: (k) => rows()[k],
-		editor: o.host,
-		charWidth: o.charWidth,
-		text: () => side().join("\n"),
-		hand: o.hand
-	});
-	const leftInk = canvasOn(() => left, () => leftRows), rightInk = canvasOn(() => right, () => rightRows);
-	grid.append(laser);
-	function askButton(m) {
-		const ai = el$2("button", "cmp-ask");
-		ai.type = "button";
-		ai.textContent = "✦";
-		ai.title = `${kind.askTitle(m)} (${describePart(m, kind)}). ⌘-click to ask your own question`;
-		ai.setAttribute("aria-label", ai.title);
-		ai.addEventListener("click", (e) => {
-			pinned = String(matches.indexOf(m));
-			hover(pinned);
-			o.ask(m, e.metaKey || e.ctrlKey);
-		});
-		return ai;
-	}
-	function noteOf(m) {
-		const note = el$2("div", "cmp-note"), chip = el$2("span", "cmp-chip");
-		chip.textContent = kind.label(m.verdict);
-		note.append(chip, document.createTextNode(m.comment ? ` ${m.comment}` : ""));
-		return note;
-	}
-	/** One side: its lines in their own order, each part's lines together with its verdict and comment under them. */
-	function paintSide(col, title, lines, part, rows, noted) {
-		const head = el$2("div", "cmp-head");
-		head.textContent = title;
-		const parts = matches.filter((m) => part(m)[0]).sort((a, b) => part(a)[0] - part(b)[0]);
-		col.replaceChildren(head, ...parts.map((m) => {
-			const group = el$2("div", `cmp-part cmp-${kind.tone(m.verdict)}`);
-			group.dataset.match = String(matches.indexOf(m));
-			const [from, to] = part(m);
-			for (let k = from; k <= to; k++) {
-				const line = el$2("div", "cmp-line"), n = el$2("span", "cmp-n"), code = el$2("span", "cmp-code");
-				n.textContent = String(k);
-				code.textContent = lines[k - 1] || " ";
-				rows[k - 1] = code;
-				line.append(n, code);
-				group.append(line);
-				if (k === from && noted && lines.slice(from - 1, to).some((text) => text.trim())) line.append(askButton(m));
-			}
-			if (kind.tone(m.verdict) !== "exact" || m.comment) {
-				if (noted || !m.yours_from) group.append(noteOf(m));
-			}
-			return group;
-		}));
-	}
-	/** A part they haven't written has a place on their side too: a gap after what they wrote just before it in the original. */
-	function paintGaps() {
-		gaps = /* @__PURE__ */ new Map();
-		const parts = [...matches].filter((m) => m.original_from).sort((a, b) => a.original_from - b.original_from);
-		let anchor = rightCol.firstElementChild;
-		for (const m of parts) {
-			if (m.yours_from) {
-				anchor = rightRows[m.yours_to - 1]?.closest(".cmp-part") ?? anchor;
-				continue;
-			}
-			const words = kind.gap(m);
-			if (words == null) continue;
-			const gap = el$2("div", `cmp-part cmp-${kind.tone(m.verdict)} cmp-gap`);
-			gap.textContent = words;
-			gap.dataset.match = String(matches.indexOf(m));
-			gap.append(askButton(m));
-			anchor.after(gap);
-			anchor = gap;
-			gaps.set(m, gap);
-		}
-	}
-	/**
-	* Matched parts side by side: each part's first line level with its other side's, the side that is ahead waiting
-	* with space above, as a diff does. Only parts in the same order on both sides can all be level (the longest run of
-	* them, by each side's order); a part moved out of order keeps its place, its ribbon crossing the others.
-	*/
-	function align() {
-		[...leftCol.querySelectorAll(".cmp-part"), ...rightCol.querySelectorAll(".cmp-part")].forEach((p) => {
-			p.style.marginTop = "";
-		});
-		const rightOrder = [...rightCol.children];
-		const pairs = matches.filter((m) => m.original_from).map((m) => {
-			const a = leftRows[m.original_from - 1]?.closest(".cmp-part");
-			const b = m.yours_from ? rightRows[m.yours_from - 1]?.closest(".cmp-part") : gaps.get(m);
-			return a && b ? {
-				a,
-				b,
-				at: rightOrder.indexOf(b),
-				from: m.original_from
-			} : null;
-		}).filter((p) => !!p).sort((x, y) => x.from - y.from);
-		const tails = [], back = [];
-		pairs.forEach((p, k) => {
-			let lo = 0, hi = tails.length;
-			while (lo < hi) {
-				const mid = lo + hi >> 1;
-				if (pairs[tails[mid]].at < p.at) lo = mid + 1;
-				else hi = mid;
-			}
-			back[k] = lo ? tails[lo - 1] : -1;
-			tails[lo] = k;
-		});
-		const run = [];
-		for (let k = tails.length ? tails[tails.length - 1] : -1; k >= 0; k = back[k]) run.unshift(pairs[k]);
-		const base = (e) => parseFloat(getComputedStyle(e).marginTop) || 0;
-		for (const { a, b } of run) {
-			const gap = a.offsetTop - b.offsetTop;
-			if (gap > .5) b.style.marginTop = `${base(b) + gap}px`;
-			else if (gap < -.5) a.style.marginTop = `${base(a) - gap}px`;
-		}
-	}
-	/** Pointed at, a part stands out with its other side and the ribbon between them; the rest step back. */
-	function hover(match) {
-		grid.classList.toggle("cmp-hovering", match != null);
-		grid.querySelectorAll("[data-match]").forEach((e) => e.classList.toggle("cmp-hot", e.dataset.match === match));
-	}
-	grid.addEventListener("mouseover", (e) => hover(e.target.closest("[data-match]")?.dataset.match ?? pinned));
-	grid.addEventListener("mouseleave", () => hover(pinned));
-	/** A ribbon across the middle for each part both sides have: from its lines on the left to its lines on the right. */
-	function paintLinks() {
-		links.replaceChildren();
-		const width = mid.offsetWidth;
-		links.setAttribute("width", String(width));
-		links.setAttribute("height", String(grid.scrollHeight));
-		for (const m of matches) {
-			if (!m.original_from) continue;
-			const a = leftRows[m.original_from - 1], b = leftRows[m.original_to - 1];
-			const c = m.yours_from ? rightRows[m.yours_from - 1] : gaps.get(m), d = m.yours_from ? rightRows[m.yours_to - 1] : gaps.get(m);
-			if (!a || !b || !c || !d) continue;
-			const y0 = a.offsetTop, y1 = b.offsetTop + b.offsetHeight, y2 = c.offsetTop, y3 = d.offsetTop + d.offsetHeight, h = width / 2;
-			const path = document.createElementNS(SVG, "path");
-			path.setAttribute("d", `M0 ${y0} C${h} ${y0} ${h} ${y2} ${width} ${y2} L${width} ${y3} C${h} ${y3} ${h} ${y1} 0 ${y1} Z`);
-			path.classList.add(`cmp-${kind.tone(m.verdict)}`);
-			path.dataset.match = String(matches.indexOf(m));
-			links.append(path);
-		}
-	}
-	function paintLaser() {
-		laser.replaceChildren();
-		if (!pointing?.line) return null;
-		const isLeft = pointing.side === "original", lines = isLeft ? left : right, rows = isLeft ? leftRows : rightRows;
-		const metrics = {
-			charWidth: o.charWidth(),
-			row(k) {
-				const r = rows[k];
-				return r ? {
-					left: r.offsetLeft,
-					top: r.offsetTop,
-					height: r.offsetHeight
-				} : null;
-			}
-		};
-		const span = resolveSpan(lines, pointing.line, 0, pointing.text);
-		const box = span && spanBox(span, lines, metrics);
-		if (!box) return null;
-		const mark = el$2("div", "cp-ai-sel");
-		Object.assign(mark.style, {
-			left: `${box.left}px`,
-			top: `${box.top}px`,
-			width: `${box.width}px`,
-			height: `${box.height}px`
-		});
-		laser.append(mark);
-		return mark;
-	}
-	async function highlight(lines, rows, language) {
-		if (!language || !lines.join("").trim()) return;
-		const res = await fetch("/api/code/highlight", {
-			method: "POST",
-			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify({
-				language,
-				source: lines.join("\n")
-			})
-		}).catch(() => null);
-		const body = res?.ok ? await res.json() : null;
-		if (!Array.isArray(body?.tokens) || rows !== leftRows && rows !== rightRows) return;
-		lines.forEach((text, k) => {
-			if (text && rows[k]) paintTokens(rows[k], lineTokens(body.tokens, k + 1));
-		});
-	}
-	return {
-		show(result, original, typed, language, blurred = false) {
-			grid.classList.toggle("cmp-blurred", blurred);
-			left = original;
-			right = typed;
-			matches = result.matches;
-			leftRows = [];
-			rightRows = [];
-			pointing = null;
-			pinned = null;
-			leftInk.clear();
-			rightInk.clear();
-			laser.replaceChildren();
-			const [leftTitle, rightTitle] = kind.titles();
-			paintSide(leftCol, leftTitle, left, (m) => [m.original_from, m.original_to], leftRows, false);
-			paintSide(rightCol, rightTitle, right, (m) => [m.yours_from, m.yours_to], rightRows, true);
-			paintGaps();
-			align();
-			o.host.scrollTop = 0;
-			paintLinks();
-			highlight(left, leftRows, language);
-			highlight(right, rightRows, language);
-		},
-		/** One point of the walk: the last point's marks go, the laser on what this one is about, then what it draws. */
-		async step(step, drawing) {
-			leftInk.erase(["all"]);
-			rightInk.erase(["all"]);
-			pointing = step.point?.line ? step.point : null;
-			const mark = paintLaser();
-			if (mark) {
-				const top = mark.offsetTop;
-				if (top < o.host.scrollTop + 30 || top > o.host.scrollTop + o.host.clientHeight - 60) o.host.scrollTop = Math.max(0, top - 80);
-				const left = mark.offsetLeft, right = left + mark.offsetWidth;
-				if (left < o.host.scrollLeft + 20 || right > o.host.scrollLeft + o.host.clientWidth - 20) o.host.scrollLeft = Math.max(0, Math.min(left - 40, right - o.host.clientWidth + 40));
-				const b = mark.getBoundingClientRect();
-				await o.hand.moveTo(b.left + b.width / 2, b.top + b.height);
-				o.hand.done();
-			}
-			if (!drawing) return;
-			await rightInk.play(step.draw ?? []);
-			await leftInk.play(step.draw_original ?? []);
-		},
-		/** The grid the sides are laid out in, and each side's lines as drawn: what a question is asked over. */
-		grid,
-		rows() {
-			const of = (side, rs, text) => rs.map((el, k) => el && {
-				side,
-				line: k + 1,
-				el,
-				hit: el.parentElement ?? el,
-				text: text[k] ?? ""
-			}).filter(Boolean);
-			return [...of("original", leftRows, left), ...of("yours", rightRows, right)];
-		},
-		/** What the agent drew inside this box (client pixels), on either side. */
-		within(box) {
-			const [leftName, rightName] = kind.sides();
-			return [...leftInk.within(box).map((m) => `on ${leftName === "original" ? "the original" : leftName}: ${m}`), ...rightInk.within(box).map((m) => `on ${rightName}: ${m}`)];
-		},
-		/** The comparison as the model is told it, for a question about it. */
-		describe() {
-			return matches.map((m) => `${describePart(m, kind)}: ${m.verdict}${m.comment ? `: ${m.comment}` : ""}`).join("\n");
-		},
-		unpin() {
-			pinned = null;
-			hover(null);
-		},
-		/** The walk is over: the laser goes, the last marks stay. */
-		endPointing() {
-			pointing = null;
-			laser.replaceChildren();
-		},
-		redraw() {
-			align();
-			paintLinks();
-			leftInk.redraw();
-			rightInk.redraw();
-			paintLaser();
-		},
-		setVisible(on) {
-			leftInk.setVisible(on);
-			rightInk.setVisible(on);
-		},
-		clear() {
-			leftInk.clear();
-			rightInk.clear();
-			pointing = null;
-			pinned = null;
-			laser.replaceChildren();
-			leftCol.replaceChildren();
-			rightCol.replaceChildren();
-			links.replaceChildren();
-		}
-	};
-}
-//#endregion
 //#region src/code-question.ts
 var DRAG_PX = 5;
 var BOX_W = 300;
@@ -37479,288 +38021,185 @@ function createQuestionLayer(o) {
 	};
 }
 //#endregion
-//#region src/code-alternatives.ts
+//#region src/code-derivation-view.ts
 /**
-* Alternatives: two solutions to the same problem side by side, picked from the lesson's alternatives group for the code
-* in hand (`codeFiles[].alternatives`, known at once, no search), the learner's own code among them. It draws in Compare's split view (code-compare.ts)
-* with its own kind, and has its own picker bar, its own wire shape and its own expert: comparing alternatives is not
-* checking the learner's code against the original, and the two are kept apart so each can grow on its own.
+* The Derivations section in Type along: its menu (intents that leave the code in hand, then the authored targets
+* under one), and the derivation opened from it — what it does, its steps in order, the leaps marked. A leap's insight
+* stays folded until the learner asks for it, so they get the chance to see it first. Guiding is the chat tutor's
+* (Guide me, Ask): this panel only shows the structure and keeps the open derivation and step in the shared store
+* (code-derivations.ts), which the chat context carries. The caller places `root`.
 */
-var DEF = /^(?:async\s+)?(?:def|function|class)\s+([A-Za-z_]\w*)/;
-/** The top-level functions of a source: each from its header to the last code line before the next top-level line. */
-function topLevelFunctions(source) {
-	const lines = source.split("\n"), out = [];
-	let open = null;
-	lines.forEach((text, k) => {
-		if (!text.trim() || /^\s/.test(text) || /^[@#)\]}]/.test(text)) {
-			if (open && text.trim()) open.to = k + 1;
-			return;
-		}
-		if (open) out.push(open);
-		const def = DEF.exec(text);
-		open = def ? {
-			name: def[1],
-			from: k + 1,
-			to: k + 1
-		} : null;
-	});
-	if (open) out.push(open);
-	return out;
-}
-/**
-* The alternatives group the code in hand belongs to: a group (declared on any file) with a member whose function, in
-* `at`'s file, overlaps its lines. Members whose function can't be found are left out; null when nothing is left to compare.
-*/
-function blockAlternatives(files, at) {
-	const byId = new Map(files.map((f) => [f.id, f]));
-	const find = (fileId, name) => {
-		const file = byId.get(fileId), fn = file && topLevelFunctions(file.source).find((f) => f.name === name);
-		return fn ? {
-			...fn,
-			code: file.source.split("\n").slice(fn.from - 1, fn.to).join("\n").replace(/\s+$/, "")
-		} : null;
-	};
-	for (const file of files) for (const group of file.alternatives ?? []) {
-		const members = group.members.map((m) => ({
-			m,
-			fileId: m.file ?? file.id,
-			fn: find(m.file ?? file.id, m.function)
-		})).filter((x) => !!x.fn);
-		const here = members.find((x) => x.fileId === at.file && x.fn.from <= at.to && x.fn.to >= at.from);
-		if (!here || members.length < 2) continue;
-		const source = (x) => ({
-			id: `alt:${x.fileId}:${x.m.function}`,
-			name: x.m.function,
-			label: x.m.label,
-			code: x.fn.code,
-			...x.m.approach ? { approach: x.m.approach } : {},
-			...x.m.when ? { when: x.m.when } : {}
-		});
-		return {
-			title: group.title,
-			prompt: group.prompt ?? "",
-			here: source(here),
-			others: members.filter((x) => x !== here).map(source)
-		};
-	}
-	return null;
-}
-/** What the comparer is told of the two from the lesson: the problem, what to bring out, and each side's approach. */
-function alternativesFocus(group, left, right) {
-	const side = (where, s) => [
-		`${where}, ${s.name}: ${s.label}.`,
-		s.approach,
-		s.when ? `When to choose it: ${s.when}` : ""
-	].filter(Boolean).join(" ");
-	return [
-		`The problem both solve: ${group.title}.`,
-		group.prompt,
-		side("Left", left),
-		side("Right", right)
-	].filter(Boolean).join("\n").slice(0, 2e3);
-}
-var TONES = {
-	same: "exact",
-	equivalent: "equivalent",
-	different: "alternate",
-	only_left: "missing",
-	only_right: "extra"
-};
-/** The expert's answer in the split view's terms: its left is the view's "original", its right the view's "yours". */
-function toView(r) {
-	return {
-		summary: r.summary,
-		same_behaviour: false,
-		debrief: r.takeaways ?? [],
-		closing: r.closing,
-		steps: (r.steps ?? []).map(viewStep),
-		matches: (r.matches ?? []).map((m) => ({
-			original_from: m.left_from,
-			original_to: m.left_to,
-			yours_from: m.right_from,
-			yours_to: m.right_to,
-			verdict: m.verdict,
-			comment: m.comment
-		}))
-	};
-}
-function viewStep(s) {
-	return {
-		say: s.say,
-		draw: s.draw ?? [],
-		draw_original: s.draw_left ?? [],
-		...s.point ? { point: {
-			side: s.point.side === "left" ? "original" : "yours",
-			line: s.point.line,
-			text: s.point.text
-		} } : {}
-	};
-}
-function el$1(tag, cls) {
+function el$1(tag, cls, text) {
 	const e = document.createElement(tag);
 	e.className = cls;
+	if (text !== void 0) e.textContent = text;
 	return e;
 }
-/**
-* The picker bar over the split view: the left side (what to compare against) and the right (by default the code in
-* hand), with a swap between them. A change of either side is a new comparison (`choose`). The caller places `root`.
-*/
-function createAlternativesView(o) {
-	const root = el$1("div", "cp-alt");
-	const bar = el$1("div", "cp-alt-bar");
-	const pick = (side) => {
-		const s = el$1("select", "cp-alt-pick");
-		s.setAttribute("aria-label", `${side} side`);
-		s.addEventListener("change", () => {
-			paintAbout();
-			o.choose();
-		});
-		return s;
-	};
-	const leftPick = pick("Left"), rightPick = pick("Right");
-	const swap = el$1("button", "cp-alt-swap");
-	swap.type = "button";
-	swap.textContent = "⇄";
-	swap.title = "Swap the sides";
-	swap.setAttribute("aria-label", swap.title);
-	swap.addEventListener("click", () => {
-		const l = leftPick.value;
-		leftPick.value = rightPick.value;
-		rightPick.value = l;
-		paintAbout();
-		o.choose();
+function button$1(cls, text, title, onClick) {
+	const b = el$1("button", cls, text);
+	b.type = "button";
+	b.title = title;
+	b.addEventListener("click", onClick);
+	return b;
+}
+function createDerivationView(hooks) {
+	const root = el$1("div", "cp-deriv");
+	root.hidden = true;
+	root.setAttribute("role", "region");
+	root.setAttribute("aria-label", "Derivations");
+	const head = el$1("div", "side-section-head side-section-foldable cp-deriv-head");
+	head.insertAdjacentHTML("beforeend", hooks.section.icon);
+	const back = button$1("side-head-btn cp-deriv-back", "‹", "Back", () => goBack?.());
+	const headTitle = el$1("span", "side-section-title", "Derivations");
+	const summary = el$1("span", "cp-deriv-summary");
+	const fold = hooks.section.foldButton();
+	fold.addEventListener("click", (e) => {
+		e.stopPropagation();
+		setFolded(!folded);
 	});
-	const status = el$1("span", "cp-alt-status");
-	status.setAttribute("role", "status");
-	bar.append(leftPick, swap, rightPick, status);
-	const info = el$1("div", "cp-alt-info");
-	const INFO_KEY = "algebench-alt-info-open";
-	let infoOpen = true;
-	try {
-		infoOpen = localStorage.getItem(INFO_KEY) !== "0";
-	} catch {}
-	info.hidden = !infoOpen;
-	const title = el$1("span", "cp-alt-heading");
-	const about = el$1("div", "cp-alt-about");
-	info.append(about);
-	const scroll = el$1("div", "cp-compare cp-alt-view");
-	root.append(bar, scroll);
-	let sources = [];
-	const chosen = (s) => sources.find((x) => x.id === s.value) ?? null;
-	let names = ["left", "right"];
-	const kind = {
-		titles: () => names,
-		sides: () => names,
-		label: (verdict) => ({
-			same: "same",
-			equivalent: "equivalent",
-			different: "different approach",
-			only_left: `only in ${names[0]}`,
-			only_right: `only in ${names[1]}`
-		})[verdict] ?? verdict,
-		tone: (verdict) => TONES[verdict] ?? "alternate",
-		gap: (m) => m.verdict === "only_left" ? `not in ${names[1]}` : null,
-		askTitle: () => "Explain this part"
-	};
-	const view = createCompareView({
-		host: scroll,
-		charWidth: o.charWidth,
-		hand: o.hand,
-		ask: o.ask,
-		kind
+	const shut = button$1("side-head-btn cp-deriv-close", "✕", "Close", (e) => {
+		e.stopPropagation();
+		close();
+		hooks.closed?.();
 	});
-	function card(source, other) {
-		const c = el$1("div", "cp-alt-card");
-		if (!source) return c;
-		const head = el$1("div", "cp-alt-card-head");
-		const name = el$1("code", "cp-alt-card-name");
-		name.textContent = source.name;
-		const label = el$1("span", "cp-alt-card-label");
-		label.textContent = source.label;
-		head.append(name, label);
-		c.append(head);
-		if (source.id === "scene") {
-			const tag = el$1("span", "cp-alt-card-tag");
-			tag.textContent = "this scene";
-			head.append(tag);
-		}
-		if (other) {
-			const ai = el$1("button", "cp-alt-card-ask");
-			ai.type = "button";
-			ai.textContent = "✦";
-			ai.title = `Explain ${source.name}: how it works, and when to choose it over ${other.name}`;
-			ai.setAttribute("aria-label", ai.title);
-			ai.addEventListener("click", () => o.explain(source, other));
-			head.append(ai);
-		}
-		if (source.approach) c.append(Object.assign(el$1("div", "cp-alt-card-approach"), { textContent: source.approach }));
-		if (source.when) {
-			const when = el$1("div", "cp-alt-card-when"), key = el$1("span", "cp-alt-card-key");
-			key.textContent = "When: ";
-			when.append(key, document.createTextNode(source.when));
-			c.append(when);
-		}
-		return c;
+	head.append(back, headTitle, summary, fold, shut);
+	head.addEventListener("click", (e) => {
+		if (!e.target.closest("button")) setFolded(!folded);
+	});
+	const body = el$1("div", "cp-deriv-body");
+	root.append(head, body);
+	let offered = [], fromName = "", goBack;
+	/** What the body shows now, named on the header beside the section's title. */
+	function show(title, content, backTo) {
+		summary.textContent = title;
+		goBack = backTo;
+		back.hidden = !backTo;
+		body.replaceChildren(content);
+		body.scrollTop = 0;
+		root.hidden = false;
+		paintFold();
 	}
-	function paintAbout() {
-		const l = chosen(leftPick), r = chosen(rightPick);
-		about.replaceChildren(card(l, r), card(r, l));
+	/** The intents with a derivation leaving the code in hand. */
+	function showIntents() {
+		setActiveDerivation(null);
+		const groups = groupByIntent(offered);
+		const list = el$1("div", "cp-deriv-intents");
+		for (const g of groups) {
+			const b = button$1("cp-deriv-intent", "", g.blurb || g.label, () => showTargets(g));
+			b.append(el$1("span", "cp-deriv-icon", g.icon), el$1("span", "cp-deriv-intent-label", g.label), el$1("span", "cp-deriv-count", String(g.derivations.length)));
+			list.append(b);
+		}
+		show(`from ${fromName}`, list);
+	}
+	/** The authored targets under one intent. */
+	function showTargets(g) {
+		const list = el$1("div", "cp-deriv-targets");
+		for (const d of g.derivations) {
+			const [, to] = hooks.names(d), leaps = leapCount(d);
+			const b = button$1("cp-deriv-target", "", d.description ?? d.title, () => open(d, () => showTargets(g)));
+			b.append(el$1("span", "cp-deriv-target-title", d.title), el$1("code", "cp-deriv-target-to", `→ ${to}`));
+			if (leaps) b.append(el$1("span", "cp-deriv-leaps", `✦ ${leaps} leap${leaps === 1 ? "" : "s"}`));
+			list.append(b);
+		}
+		show(`${g.icon} ${g.label}`, list, showIntents);
+	}
+	/** One derivation: what it does, its steps, the leaps marked; `back` returns to where it was picked from. */
+	function open(d, back) {
+		setActiveDerivation({
+			id: d.id,
+			step: null
+		});
+		const info = intentInfo(d.intent), [from, to] = hooks.names(d);
+		const card = el$1("div", "cp-deriv-card");
+		const route = el$1("div", "cp-deriv-route");
+		route.append(el$1("span", `cp-deriv-chip cp-deriv-intent-${d.intent}`, `${info.icon} ${info.label}`), el$1("code", "", from), el$1("span", "cp-deriv-arrow", "→"), el$1("code", "", to));
+		card.append(route);
+		if (d.description) card.append(el$1("div", "cp-deriv-desc", d.description));
+		if (d.concepts?.length) {
+			const concepts = el$1("div", "cp-deriv-concepts");
+			for (const id of d.concepts) concepts.append(el$1("span", "cp-deriv-concept", hooks.conceptLabel(id)));
+			card.append(concepts);
+		}
+		const actions = el$1("div", "cp-deriv-actions");
+		actions.append(button$1("cp-deriv-guide", "✦ Explain", "The tutor presents the derivation in the chat, step by step, leaps included. ⌘-click to edit the request first", (e) => hooks.ask(hooks.guidePrompt(d), e)));
+		if (hooks.codeIt) actions.append(button$1("cp-deriv-code", "⌨ Code it", `Start from ${from} in Type along and watch it turned into ${to}, one step at a time`, () => hooks.codeIt(d)));
+		if (hooks.sideBySide) actions.append(button$1("cp-deriv-side", "⇋ Side by side", `Set ${from} and ${to} side by side and compare them`, () => hooks.sideBySide(d)));
+		card.append(actions);
+		const steps = el$1("ol", "cp-deriv-steps");
+		d.steps.forEach((s) => {
+			const li = el$1("li", `cp-deriv-step${s.leap ? " cp-deriv-is-leap" : ""}`);
+			li.dataset.step = s.id;
+			const row = el$1("div", "cp-deriv-step-row");
+			const pick = button$1("cp-deriv-step-title", s.title, "Make this the step you are on", () => select(s.id));
+			row.append(pick);
+			if (s.leap) row.append(el$1("span", "cp-deriv-leap-badge", "✦ Leap"));
+			row.append(button$1("cp-deriv-step-ask", "?", `Ask the tutor about this step. ⌘-click to edit the question first`, (e) => {
+				select(s.id);
+				hooks.ask(hooks.stepPrompt(d, s.id), e);
+			}));
+			li.append(row);
+			if (s.description) li.append(el$1("div", "cp-deriv-step-desc", s.description));
+			if (s.leap) {
+				const insight = el$1("div", "cp-deriv-insight");
+				const reveal = button$1("cp-deriv-reveal", "Reveal the insight", "Try to say what makes this step possible first", () => {
+					insight.replaceChildren(el$1("span", "cp-deriv-insight-key", "Insight: "), document.createTextNode(s.leap.insight));
+				});
+				insight.append(reveal);
+				li.append(insight);
+			}
+			steps.append(li);
+		});
+		card.append(steps);
+		show(d.title, card, back);
+	}
+	let folded = false;
+	function paintFold() {
+		root.classList.toggle("cp-deriv-folded", folded);
+		head.classList.toggle("side-section-folded", folded);
+		body.hidden = folded;
+		hooks.section.paintFold(fold, folded, folded ? "Show Derivations" : "Fold Derivations down to its header");
+	}
+	function setFolded(on) {
+		folded = on;
+		paintFold();
+	}
+	function select(stepId) {
+		const now = activeDerivation();
+		if (now) setActiveDerivation({
+			id: now.id,
+			step: stepId
+		});
+		root.querySelectorAll(".cp-deriv-step").forEach((li) => li.classList.toggle("current", li.dataset.step === stepId));
+	}
+	function close() {
+		root.hidden = true;
+		body.replaceChildren();
+		summary.textContent = "";
+		setActiveDerivation(null);
 	}
 	return {
 		root,
-		info,
-		heading: title,
-		view,
-		scroll,
-		kind,
-		infoOpen: () => infoOpen,
-		setInfoOpen(on) {
-			infoOpen = on;
-			info.hidden = !on;
-			try {
-				localStorage.setItem(INFO_KEY, on ? "1" : "0");
-			} catch {}
+		/** The menu over what leaves the code in hand (named `from`). */
+		showMenu(list, from) {
+			offered = list;
+			fromName = from;
+			showIntents();
 		},
-		/** The sources to choose from, and which goes on each side. */
-		setSources(heading, list, left, right) {
-			sources = list;
-			title.textContent = heading;
-			for (const s of [leftPick, rightPick]) s.replaceChildren(...list.map((x) => {
-				const opt = el$1("option", "");
-				opt.value = x.id;
-				opt.textContent = `${x.id === "scene" ? "This scene: " : ""}${x.name} — ${x.label}`;
-				if (x.approach) opt.title = x.approach;
-				return opt;
-			}));
-			leftPick.value = left;
-			rightPick.value = right;
-			paintAbout();
+		open,
+		close,
+		isOpen: () => !root.hidden,
+		/** Mark the step being worked on (Code it moves through them). */
+		selectStep: (stepId) => select(stepId),
+		/** Fold the section down to its header (true) or open it. */
+		fold(on) {
+			if (!root.hidden) setFolded(on);
 		},
-		/** What is on each side now (null when the list is empty). */
-		picked() {
-			const left = chosen(leftPick), right = chosen(rightPick);
-			return left && right ? {
-				left,
-				right
-			} : null;
+		/** Fold the panel down to its header, or back open. */
+		toggleFold() {
+			if (!root.hidden) setFolded(!folded);
 		},
-		/** The sides as the comparison on screen names them, set as it is shown. */
-		name(left, right) {
-			names = [left.name, right.name];
-		},
-		sideName: (side) => side === "original" ? names[0] : names[1],
-		setBusy(on) {
-			leftPick.disabled = rightPick.disabled = swap.disabled = on;
-		},
-		setStatus(text) {
-			status.textContent = text;
-		},
-		clear() {
-			view.clear();
-			status.textContent = "";
-			title.textContent = "";
-			about.replaceChildren();
-		}
+		/** The derivation on screen, if one is open (not the menu). */
+		openId: () => root.hidden ? null : activeDerivation()?.id ?? null
 	};
 }
 var NavStack = class {
@@ -38032,6 +38471,7 @@ var ICON_CODE = svg$1("<path d=\"M8 7l-5 5 5 5M16 7l5 5-5 5\"/>");
 /** Focus mode fills the window and comes back to the panel: the same icons as the Knowledge Graph's window buttons. */
 var ICON_FOCUS = WINDOW_FULLSCREEN_ICON;
 var ICON_FOCUS_EXIT = WINDOW_DOCK_ICON;
+var ICON_NEXT = svg$1("<path d=\"M4 12h14M13 6l6 6-6 6\"/>");
 var ICON_COACH = svg$1("<path d=\"M12 3l1.9 5.6L19.5 10l-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.4z\"/>");
 function foldButton() {
 	const b = document.createElement("button");
@@ -39292,7 +39732,8 @@ function setupCodePractice() {
 		explain: (side, other) => {
 			altAbout = null;
 			askAlternatives(`Explain ${side.name} — ${side.label}: how it works, what it costs, and when to choose it over ${other.name}.`);
-		}
+		},
+		picked: (left, right) => paintAltDerivation(left, right)
 	});
 	compareHost.after(alt.root);
 	codeHead.before(alt.info);
@@ -39318,17 +39759,161 @@ function setupCodePractice() {
 	takeBack.classList.add("cp-alt-keep");
 	speak.classList.add("cp-alt-keep");
 	tools.insertBefore(altTool, reset);
+	const lessonCode = () => state.lessonSpec;
+	const derivationsHere = () => current ? outgoingDerivations(lessonCode(), {
+		file: current.file.id,
+		from: current.from,
+		to: current.to
+	}) : [];
+	const endName = (ref) => resolveImplementation(lessonCode()?.codeFiles ?? [], ref)?.name ?? ref.function ?? ref.file;
+	const derivation = createDerivationView({
+		names: (d) => [endName(d.from), endName(d.to)],
+		ask: (prompt, e) => sendAiPrompt(prompt, e),
+		guidePrompt: guidePrompt$1,
+		stepPrompt,
+		sideBySide: (d) => openDerivationSides(d),
+		codeIt: (d) => void codeIt(d),
+		conceptLabel: (id) => lessonCode()?.knowledgeGraph?.concepts?.find((c) => c.id === id)?.label ?? id,
+		closed: () => paintNextTool(),
+		section: {
+			icon: ICON_NEXT,
+			foldButton,
+			paintFold: paintFold$1
+		}
+	});
+	codeHead.before(derivation.root);
+	const nextTool = tool("➜ Derivations", "");
+	nextTool.classList.add("cp-alt-keep");
+	tools.insertBefore(nextTool, altTool);
+	/** Offered only on code the lesson has derivations leaving, with how many. */
+	function paintNextTool() {
+		const list = derivationsHere();
+		const open = activeDerivation(), d = open ? findDerivation(lessonCode(), open.id) : null;
+		const onEnd = !!d && !!current && [d.from, d.to].some((ref) => implementationAt(lessonCode()?.codeFiles ?? [], ref, {
+			file: current.file.id,
+			from: current.from,
+			to: current.to
+		}));
+		nextTool.hidden = !list.length && !onEnd;
+		nextTool.textContent = list.length ? `➜ Derivations · ${list.length}` : "➜ Derivations";
+		nextTool.setAttribute("aria-pressed", String(derivation.isOpen()));
+		root.classList.toggle("cp-deriv-open", derivation.isOpen());
+		nextTool.title = `Where this code can go next: ${list.map((d) => `${intentInfo(d.intent).label}: ${d.title}`).join("; ")}`;
+		if (derivation.isOpen() && !list.length && !onEnd) derivation.close();
+	}
+	nextTool.addEventListener("click", () => {
+		if (derivation.isOpen()) {
+			derivation.close();
+			paintNextTool();
+			return;
+		}
+		if (!current) return;
+		derivation.showMenu(derivationsHere(), endName({
+			file: current.file.id,
+			function: blockFunction()
+		}));
+		paintNextTool();
+	});
+	/** The function the block in hand is, by name (the block is one top-level function in Type along). */
+	function blockFunction() {
+		return current?.file.source.split("\n")[current.from - 1]?.match(/^(?:async\s+)?(?:def|function|class)\s+([A-Za-z_]\w*)/)?.[1] ?? "";
+	}
+	/** A derivation's two ends side by side in Alternatives' split, compared at once; its own group, not the lesson's. */
+	let altOverride = null;
+	function openDerivationSides(d) {
+		const group = derivationAltGroup(lessonCode(), d);
+		if (!current || !score || assisting || !group) return;
+		altOverride = group;
+		enterAlternatives(group, "scene", group.others[0].id);
+		compareAlternatives();
+	}
+	/**
+	* Code it: the assistant turns the source into the target in the editor. Type along moves to the target's block
+	* (what is typed is scored against it), the source goes in the editor, and each step is said, then its change
+	* typed (to the step's authored `code`, or the target's at the last). Ordinary Help me rules: the lines it makes
+	* exact are the assistant's, and Take back stops it.
+	*/
+	async function codeIt(d, replace = false) {
+		const files = lessonCode()?.codeFiles ?? [];
+		const from = resolveImplementation(files, d.from), to = resolveImplementation(files, d.to);
+		if (!current || assisting || !from || !to) return;
+		stopPresenting();
+		closeAlternatives();
+		closeCompare();
+		const at = (v) => !!v && v.file.id === to.file.id && v.from === to.from;
+		if (!at(current)) {
+			if (current.file.id !== to.file.id || ![...picker.options].some((o) => o.value === String(to.from))) {
+				message("assistant", Object.assign(el("div", "cp-assist cp-assist-close"), { textContent: `To code it, open ${to.file.path} on a step that shows ${to.name}.` }));
+				return;
+			}
+			picker.value = String(to.from);
+			picker.dispatchEvent(new Event("change"));
+			for (let waited = 0; !(at(current) && !input.disabled && score); waited += 50) {
+				if (waited > 4e3) return;
+				await sleep(50);
+			}
+		}
+		if (assisting || !current || !score) return;
+		if (!replace && input.value.trim() && input.value.trim() !== from.code.trim()) {
+			const body = message("assistant", Object.assign(el("div", "cp-assist cp-assist-close"), { textContent: `The editor for ${to.name} already has code. Code it starts again from ${from.name}, so it replaces what is there.` })).querySelector(".msg-body");
+			const row = el("div", "cp-code-it-ask");
+			const choice = (label, title, act) => {
+				const b = el("button", "cp-help-btn");
+				b.type = "button";
+				b.textContent = label;
+				b.title = title;
+				b.addEventListener("click", () => {
+					row.remove();
+					act();
+				});
+				return b;
+			};
+			row.append(choice("Replace and code it", `Start from ${from.name} and code it into ${to.name}`, () => void codeIt(d, true)), choice("Keep my code", "Leave the editor as it is", () => {}));
+			body.append(row);
+			return;
+		}
+		input.value = from.code;
+		attempt.text = input.value;
+		render(false);
+		canvas.edited();
+		highlight();
+		persist();
+		derivation.fold(true);
+		await assist("all", `Turn ${from.name} into ${to.name}: ${d.title}.`, {
+			derivation: derivationBrief(d, from.name, to.name),
+			display: `Code it: ${d.title}, from ${from.name} to ${to.name}.`
+		});
+	}
+	/** In Alternatives, an authored derivation between the two sides (either way round) is offered as its intent. */
+	function paintAltDerivation(left, right) {
+		const group = altGroup();
+		const ref = (s) => !s ? null : s.id === "scene" ? group ? refFromAltId(group.here.id) : null : refFromAltId(s.id);
+		const l = ref(left), r = ref(right);
+		const d = l && r ? derivationBetween(lessonCode(), l, r) ?? derivationBetween(lessonCode(), r, l) : null;
+		if (!d) {
+			alt.setAction(null);
+			return;
+		}
+		const info = intentInfo(d.intent);
+		const b = tool(`${info.icon} ${info.label}: ${endName(d.from)} → ${endName(d.to)}`, `Open the derivation "${d.title}"`);
+		b.classList.add("cp-alt-derive");
+		b.addEventListener("click", () => {
+			derivation.open(d);
+			paintNextTool();
+		});
+		alt.setAction(b);
+	}
 	let altTurns = [];
 	let altFrom = {
 		focused: false,
 		open: true
 	};
 	let alternating = false, altShown = null, altAbout = null;
-	const altGroup = () => current ? blockAlternatives(state.lessonSpec?.codeFiles ?? [], {
+	const altGroup = () => altOverride ?? (current ? blockAlternatives(state.lessonSpec?.codeFiles ?? [], {
 		file: current.file.id,
 		from: current.from,
 		to: current.to
-	}) : null;
+	}) : null);
 	/** Offered only on code the lesson gives alternatives for, with how many. */
 	function paintAltTool() {
 		const group = alternating ? null : altGroup();
@@ -39336,6 +39921,7 @@ function setupCodePractice() {
 		altTool.textContent = alternating ? "✕ Close alternatives" : `⇋ Alternatives · ${group?.others.length ?? 0}`;
 		altTool.setAttribute("aria-pressed", String(alternating));
 		altTool.title = alternating ? "Back to your code (Esc)" : `${group?.title ?? ""}: compare ${group?.here.name ?? ""} (${group?.here.label ?? ""}) side by side with\n${group?.others.map((o) => `• ${o.name} (${o.label})`).join("\n") ?? ""}`;
+		paintNextTool();
 	}
 	paintAltTool();
 	function closeAlternatives(goOn = true) {
@@ -39345,6 +39931,8 @@ function setupCodePractice() {
 		altShownResult = null;
 		altAbout = null;
 		altTurns = [];
+		altOverride = null;
+		codeHead.before(derivation.root);
 		altFold.hidden = true;
 		head.classList.remove("cp-alt-foldable");
 		altQuestion.stop();
@@ -40593,6 +41181,7 @@ function setupCodePractice() {
 			paintAltTool();
 		}
 		alt.clear();
+		alt.info.append(derivation.root);
 		const here = {
 			...group.here,
 			id: "scene"
@@ -40705,7 +41294,8 @@ function setupCodePractice() {
 			alt.view.unpin();
 		});
 	}
-	async function assist(scope, request = "") {
+	/** `extra`: Code it's derivation brief for the expert, and what the learner's message shows in place of the request. */
+	async function assist(scope, request = "", extra = {}) {
 		if (!current || !score || assisting) return;
 		stopPresenting();
 		closeAlternatives();
@@ -40831,7 +41421,7 @@ function setupCodePractice() {
 		}[scope];
 		const finishing = scope === "finish";
 		if (scope === "hint") scope = "pair";
-		if (!(scope === "quiz" && series && !starting) && !(scope === "pair" && !pairStart && asked !== "Give me a hint.") && !(STAGED.has(scope) && !asked)) message("user", Object.assign(el("div", ""), { textContent: ![
+		if (!(scope === "quiz" && series && !starting) && !(scope === "pair" && !pairStart && asked !== "Give me a hint.") && !(STAGED.has(scope) && !asked)) message("user", Object.assign(el("div", ""), { textContent: extra.display ?? (![
 			"ask",
 			"quiz",
 			"grade",
@@ -40839,7 +41429,7 @@ function setupCodePractice() {
 			"think",
 			"debug",
 			"hunt"
-		].includes(scope) && own ? `${asked} ${own}` : asked }));
+		].includes(scope) && own ? `${asked} ${own}` : asked) }));
 		if (scope === "quiz") {
 			quiz?.card.querySelector(".cp-quiz-controls")?.remove();
 			quiz = null;
@@ -40914,6 +41504,7 @@ function setupCodePractice() {
 			}) : await invokeExpert("code_assist", {
 				...where,
 				scope,
+				...extra.derivation ? { derivation: extra.derivation } : {},
 				request: proposed ? `Do the fix you just proposed: ${proposed}` : request,
 				...scope === "hunt" && hunt ? {
 					secret: `${hunt.found ? "FOUND. " : ""}${hunt.secret}`.slice(0, 600),
@@ -41425,7 +42016,9 @@ function setupCodePractice() {
 		flipOpen();
 	});
 	head.addEventListener("click", (e) => {
-		if (!focused && !e.target.closest("button, select")) flipOpen();
+		if (e.target.closest("button, select")) return;
+		if (!focused) flipOpen();
+		else if (!alternating) derivation.toggleFold();
 	});
 	paintOpen();
 	hide.addEventListener("click", () => {

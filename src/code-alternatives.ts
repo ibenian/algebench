@@ -86,7 +86,9 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string): HTMLEle
  * The picker bar over the split view: the left side (what to compare against) and the right (by default the code in
  * hand), with a swap between them. A change of either side is a new comparison (`choose`). The caller places `root`.
  */
-export function createAlternativesView(o: {charWidth: () => number; hand: CanvasHand; ask: (m: CompareMatch, ownWords: boolean) => void; choose: () => void; explain: (side: AltSource, other: AltSource) => void}) {
+export function createAlternativesView(o: {charWidth: () => number; hand: CanvasHand; ask: (m: CompareMatch, ownWords: boolean) => void; choose: () => void; explain: (side: AltSource, other: AltSource) => void;
+    /** The two sides were set or changed: for the caller's own action on the pair (an authored derivation between them). */
+    picked?: (left: AltSource | null, right: AltSource | null) => void}) {
     const root = el('div', 'cp-alt');
     const bar = el('div', 'cp-alt-bar');
     const pick = (side: string) => { const s = el('select', 'cp-alt-pick');s.setAttribute('aria-label', `${side} side`);s.addEventListener('change', () => { paintAbout();o.choose(); });return s; };
@@ -94,7 +96,9 @@ export function createAlternativesView(o: {charWidth: () => number; hand: Canvas
     const swap = el('button', 'cp-alt-swap');swap.type = 'button';swap.textContent = '⇄';swap.title = 'Swap the sides';swap.setAttribute('aria-label', swap.title);
     swap.addEventListener('click', () => { const l = leftPick.value;leftPick.value = rightPick.value;rightPick.value = l;paintAbout();o.choose(); });
     const status = el('span', 'cp-alt-status');status.setAttribute('role', 'status');
-    bar.append(leftPick, swap, rightPick, status);
+    // The caller's action on the pair on screen (a derivation joining them), after the pickers.
+    const action = el('span', 'cp-alt-action');
+    bar.append(leftPick, swap, rightPick, action, status);
     // What the lesson says of each side, shown at once, before any comparison comes back: its approach and when to choose
     // it (`info`), and the problem both solve (`heading`). The caller places both, the heading on the panel's title bar,
     // whose click folds `info` away (`setInfoOpen`); folded or not is remembered.
@@ -142,7 +146,7 @@ export function createAlternativesView(o: {charWidth: () => number; hand: Canvas
         }
         return c;
     }
-    function paintAbout() { const l = chosen(leftPick), r = chosen(rightPick);about.replaceChildren(card(l, r), card(r, l)); }
+    function paintAbout() { const l = chosen(leftPick), r = chosen(rightPick);about.replaceChildren(card(l, r), card(r, l));o.picked?.(l, r); }
     return {
         root, info, heading: title, view, scroll, kind,
         infoOpen: () => infoOpen,
@@ -170,7 +174,9 @@ export function createAlternativesView(o: {charWidth: () => number; hand: Canvas
         name(left: AltSource, right: AltSource) { names = [left.name, right.name]; },
         sideName: (side: string) => side === 'original' ? names[0] : names[1],
         setBusy(on: boolean) { leftPick.disabled = rightPick.disabled = swap.disabled = on; },
+        /** The caller's action on the pair on screen, or none. */
+        setAction(node: HTMLElement | null) { action.replaceChildren(...(node ? [node] : [])); },
         setStatus(text: string) { status.textContent = text; },
-        clear() { view.clear();status.textContent = '';title.textContent = '';about.replaceChildren(); },
+        clear() { view.clear();status.textContent = '';title.textContent = '';about.replaceChildren();action.replaceChildren(); },
     };
 }

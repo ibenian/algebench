@@ -486,3 +486,18 @@ def test_a_step_that_clears_empties_the_editor_and_later_steps_start_from_nothin
     # Nothing to clear, or a turn that only talks: the flag is dropped, so the step is talk.
     assert not intent.clean_steps([CanvasStep(say="a", clear=True, select="x")], editor="")[0].clear
     assert not intent.clean_steps([CanvasStep(say="a", clear=True, select="x")], editor=typed, talk_only=True)[0].clear
+
+
+def test_code_it_briefs_all_with_the_derivation_and_nothing_else(monkeypatch):
+    seen = {}
+    def fake(scope, **kw):
+        seen[scope] = kw["request"]
+        return intent.CodeAssist(plan="p", steps=[CanvasStep(say="s", code=EXPECTED, explain="")], closing="c")
+    monkeypatch.setattr(h, "assist_code", fake)
+    h.code_assist(_req(scope="all", request="Turn f into g.", derivation="Derivation: memo\n1. LEAP: Spot repeats"))
+    assert seen["all"].startswith("Turn f into g.\n[Director's note, never said aloud: The editor holds the SOURCE")
+    assert "Never skip a leap" in seen["all"] and seen["all"].rstrip().endswith("1. LEAP: Spot repeats]")
+    h.code_assist(_req(scope="next", derivation="Derivation: memo"))
+    assert "Director's note" not in seen["next"], "the brief is for Code it's write-it-all only"
+    h.code_assist(_req(scope="all", request="Write it."))
+    assert seen["all"] == "Write it."

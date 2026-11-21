@@ -32,6 +32,10 @@ class CodeAssistRequest(BaseModel):
     hints: int = Field(default=0, ge=0, le=50)
     #: The learner's own words: what "ask" does, or how to go about another scope.
     request: str = Field(default="", max_length=600)
+    #: Code it ("all" only): an authored code derivation, as the client's brief (src/code-derivations.ts
+    #: derivationBrief). ``typed`` then holds the derivation's source and ``expected`` its target; the assistant
+    #: transforms one into the other along the derivation's steps, presenting each leap.
+    derivation: str = Field(default="", max_length=8000)
     #: The line of ``typed`` the learner's cursor is on (from 1); 0 when not known.
     cursor: int = Field(default=0, ge=0, le=10_000)
     #: How much a pairing turn helps: starts lines and hints plainly, points without writing, only asks, or only warns.

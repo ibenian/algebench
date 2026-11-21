@@ -52,6 +52,8 @@ var LAST_ICON = "<svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"cu
 var PLAN_ICON = "<svg viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"6\" cy=\"19\" r=\"2\"/><circle cx=\"18\" cy=\"5\" r=\"2\"/><path d=\"M8 19h6.5a3.5 3.5 0 0 0 0-7h-5a3.5 3.5 0 0 1 0-7H16\"/></svg>";
 /** The Knowledge Graph: a concept and the concepts it links to (glossary and code-note buttons). */
 var KG_ICON = "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"3\"/><circle cx=\"4.5\" cy=\"6\" r=\"2\"/><circle cx=\"19.5\" cy=\"6\" r=\"2\"/><circle cx=\"12\" cy=\"20.5\" r=\"2\"/><path d=\"M6.3 7l3.6 3.2M17.7 7l-3.6 3.2M12 15v3.5\"/></svg>";
+/** Go to a function's definition: an arrow turning into a line (a call tooltip's button). */
+var GOTO_ICON = "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 4v9a3 3 0 0 0 3 3h11\"/><path d=\"M15 12l4 4-4 4\"/></svg>";
 //#endregion
 //#region src/proof-animation/proof-animation.ts
 var EASE = "cubic-bezier(0.42, 0, 0.58, 1)";
@@ -3043,6 +3045,6 @@ function wireThemeToggle(btn, { key = THEME_KEY, onChange } = {}) {
 	return paint;
 }
 //#endregion
-export { WINDOW_FULLSCREEN_ICON as A, PLAY_ICON as C, UNDOCK_ICON as D, TRASH_ICON as E, USER_ICON as O, PLAN_ICON as S, SHARE_VIEW_ICON as T, GEAR_ICON as _, wireThemeToggle as a, NEXT_ICON as b, AI_ICON as c, CODE_ICON as d, DOCK_BOTTOM_ICON as f, FUNCTION_ANALYSIS_ICON as g, FULLSCREEN_ICON as h, persistTheme as i, WINDOW_DOCK_ICON as k, ANGLE_LOCK_ICON as l, FIRST_ICON as m, applyTheme as n, validateProofData as o, DOCK_LEFT_ICON as p, initialTheme as r, ProofAnimator as s, THEMES as t, BRACES_ICON as u, KG_ICON as v, PREV_ICON as w, PAUSE_ICON as x, LAST_ICON as y };
+export { WINDOW_DOCK_ICON as A, PLAN_ICON as C, TRASH_ICON as D, SHARE_VIEW_ICON as E, UNDOCK_ICON as O, PAUSE_ICON as S, PREV_ICON as T, GEAR_ICON as _, wireThemeToggle as a, LAST_ICON as b, AI_ICON as c, CODE_ICON as d, DOCK_BOTTOM_ICON as f, FUNCTION_ANALYSIS_ICON as g, FULLSCREEN_ICON as h, persistTheme as i, WINDOW_FULLSCREEN_ICON as j, USER_ICON as k, ANGLE_LOCK_ICON as l, FIRST_ICON as m, applyTheme as n, validateProofData as o, DOCK_LEFT_ICON as p, initialTheme as r, ProofAnimator as s, THEMES as t, BRACES_ICON as u, GOTO_ICON as v, PLAY_ICON as w, NEXT_ICON as x, KG_ICON as y };
 
 //# sourceMappingURL=theme.js.map

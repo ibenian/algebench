@@ -22,7 +22,7 @@ import { suppressChatWelcome } from '/chat.js';
 import { sceneHasCode } from '/describe-problem.js';
 import { createPracticeStore } from '/practice-store.js';
 import { lessonId, formerLessonKeys } from '/lesson-id.js';
-import { renderMarkdown } from '/labels.js';
+import { renderMarkdown, sendAiPrompt } from '/labels.js';
 import { editsBetween, keystrokes, backspaces, keyDelay, findSelection } from '/code-assist-play.js';
 import { createCodeCanvas } from '/code-canvas.js';
 import { createCompareView, describePart } from '/code-compare.js';
@@ -30,6 +30,9 @@ import type { CompareMatch, CompareResult } from '/code-compare.js';
 import { createQuestionLayer, questionRequest } from '/code-question.js';
 import { alternativesFocus, blockAlternatives, createAlternativesView, toView } from '/code-alternatives.js';
 import type { AltGroup, AltResult, AltSource } from '/code-alternatives.js';
+import { activeDerivation, derivationBrief, findDerivation, implementationAt, derivationAltGroup, derivationBetween, guidePrompt, outgoingDerivations, refFromAltId, resolveImplementation, stepPrompt, intentInfo } from '/code-derivations.js';
+import type { CodeDerivation } from '/code-derivations.js';
+import { createDerivationView } from '/code-derivation-view.js';
 import type { LessonFormat } from '/types/lesson.js';
 import type { CodeMark } from '/code-canvas-core.js';
 import { getCursor, getStack } from '/nav-history.js';
@@ -109,6 +112,7 @@ const ICON_DOC = svg('<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0
 const ICON_CODE = svg('<path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/>');
 /** Focus mode fills the window and comes back to the panel: the same icons as the Knowledge Graph's window buttons. */
 const ICON_FOCUS = WINDOW_FULLSCREEN_ICON, ICON_FOCUS_EXIT = WINDOW_DOCK_ICON;
+const ICON_NEXT = svg('<path d="M4 12h14M13 6l6 6-6 6"/>');
 const ICON_COACH = svg('<path d="M12 3l1.9 5.6L19.5 10l-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.4z"/>');
 
 function foldButton(): HTMLButtonElement {
@@ -988,7 +992,8 @@ export function setupCodePractice(): void {
     // Compare but a comparison of its own: what is on each side is picked from what the expert finds in the lesson.
     const alt = createAlternativesView({charWidth: () => { measure();return charWidth; }, hand: {trace: pointerTrace, moveTo: pointerTo, done: pointerDone},
         ask: askAboutAltPart, choose: () => void compareAlternatives(),
-        explain: (side, other) => { altAbout = null;void askAlternatives(`Explain ${side.name} — ${side.label}: how it works, what it costs, and when to choose it over ${other.name}.`); }});
+        explain: (side, other) => { altAbout = null;void askAlternatives(`Explain ${side.name} — ${side.label}: how it works, what it costs, and when to choose it over ${other.name}.`); },
+        picked: (left, right) => paintAltDerivation(left, right)});
     compareHost.after(alt.root);
     // The approaches, under the panel's title: above the code, not in it. The title bar folds them: the problem both
     // solve beside the title, a chevron at its end.
@@ -1002,13 +1007,128 @@ export function setupCodePractice(): void {
     head.addEventListener('click', e => { if (alternating && !(e.target as HTMLElement).closest('button, select')) flipAltInfo(); });
     const altTool = tool('⇋ Alternatives', '');altTool.classList.add('cp-alt-keep');takeBack.classList.add('cp-alt-keep');speak.classList.add('cp-alt-keep');
     tools.insertBefore(altTool, reset);
+    // Derivations: the authored derivations leaving the code in hand (code-derivations.ts), by intent, then by target.
+    // The panel shows a derivation's structure; the chat tutor guides through it, told the open one and its step.
+    const lessonCode = () => state.lessonSpec as LessonFormat | null;
+    const derivationsHere = (): CodeDerivation[] => current ? outgoingDerivations(lessonCode(), {file: current.file.id, from: current.from, to: current.to}) : [];
+    const endName = (ref: CodeDerivation['from']) => resolveImplementation(lessonCode()?.codeFiles ?? [], ref)?.name ?? ref.function ?? ref.file;
+    const derivation = createDerivationView({
+        names: d => [endName(d.from), endName(d.to)],
+        ask: (prompt, e) => sendAiPrompt(prompt, e),
+        guidePrompt, stepPrompt,
+        sideBySide: d => openDerivationSides(d),
+        codeIt: d => void codeIt(d),
+        conceptLabel: id => lessonCode()?.knowledgeGraph?.concepts?.find(c => c.id === id)?.label ?? id,
+        closed: () => paintNextTool(),
+        section: {icon: ICON_NEXT, foldButton, paintFold},
+    });
+    codeHead.before(derivation.root);
+    const nextTool = tool('➜ Derivations', '');nextTool.classList.add('cp-alt-keep');
+    tools.insertBefore(nextTool, altTool);
+    /** Offered only on code the lesson has derivations leaving, with how many. */
+    function paintNextTool() {
+        const list = derivationsHere();
+        // The derivation open stays open on either of its ends: Code it moves Type along to the target's block.
+        const open = activeDerivation(), d = open ? findDerivation(lessonCode(), open.id) : null;
+        const onEnd = !!d && !!current && [d.from, d.to].some(ref => implementationAt(lessonCode()?.codeFiles ?? [], ref, {file: current!.file.id, from: current!.from, to: current!.to}));
+        nextTool.hidden = !list.length && !onEnd;
+        nextTool.textContent = list.length ? `➜ Derivations · ${list.length}` : '➜ Derivations';nextTool.setAttribute('aria-pressed', String(derivation.isOpen()));
+        // In focus mode the title bar folds Derivations, so it shows a pointer only while that section is open.
+        root.classList.toggle('cp-deriv-open', derivation.isOpen());
+        nextTool.title = `Where this code can go next: ${list.map(d => `${intentInfo(d.intent).label}: ${d.title}`).join('; ')}`;
+        // Another block: a derivation that doesn't leave it closes (the store, and so the tutor, let go of it too).
+        if (derivation.isOpen() && !list.length && !onEnd) derivation.close();
+    }
+    nextTool.addEventListener('click', () => {
+        if (derivation.isOpen()) { derivation.close();paintNextTool();return; }
+        if (!current) return;
+        derivation.showMenu(derivationsHere(), endName({file: current.file.id, function: blockFunction()}));
+        paintNextTool();
+    });
+    /** The function the block in hand is, by name (the block is one top-level function in Type along). */
+    function blockFunction(): string {
+        return current?.file.source.split('\n')[current.from - 1]?.match(/^(?:async\s+)?(?:def|function|class)\s+([A-Za-z_]\w*)/)?.[1] ?? '';
+    }
+    /** A derivation's two ends side by side in Alternatives' split, compared at once; its own group, not the lesson's. */
+    let altOverride: AltGroup | null = null;
+    function openDerivationSides(d: CodeDerivation) {
+        const group = derivationAltGroup(lessonCode(), d);
+        if (!current || !score || assisting || !group) return;
+        altOverride = group;
+        // Read left to right: the code in hand (the source) on the left, the target on the right.
+        enterAlternatives(group, 'scene', group.others[0]!.id);
+        void compareAlternatives();
+    }
+    /**
+     * Code it: the assistant turns the source into the target in the editor. Type along moves to the target's block
+     * (what is typed is scored against it), the source goes in the editor, and each step is said, then its change
+     * typed (to the step's authored `code`, or the target's at the last). Ordinary Help me rules: the lines it makes
+     * exact are the assistant's, and Take back stops it.
+     */
+    async function codeIt(d: CodeDerivation, replace = false) {
+        const files = lessonCode()?.codeFiles ?? [];
+        const from = resolveImplementation(files, d.from), to = resolveImplementation(files, d.to);
+        if (!current || assisting || !from || !to) return;
+        stopPresenting();closeAlternatives();closeCompare();
+        const at = (v: CodeView | null) => !!v && v.file.id === to.file.id && v.from === to.from;
+        if (!at(current)) {
+            // The target's function, picked as the learner would pick it from the header (in this file only).
+            if (current.file.id !== to.file.id || ![...picker.options].some(o => o.value === String(to.from))) {
+                message('assistant', Object.assign(el('div', 'cp-assist cp-assist-close'), {textContent: `To code it, open ${to.file.path} on a step that shows ${to.name}.`}));
+                return;
+            }
+            picker.value = String(to.from);picker.dispatchEvent(new Event('change'));
+            // Its attempt arrives from storage: wait for the editor to be the target's and ready.
+            for (let waited = 0; !(at(current) && !input.disabled && score); waited += 50) {
+                if (waited > 4000) return;
+                await sleep(50);
+            }
+        }
+        if (assisting || !current || !score) return;
+        // Other code in the target's editor is asked about in the coach's thread, not a browser dialog (the app's
+        // browser pane shows none, and a confirm() there reads as Cancel).
+        if (!replace && input.value.trim() && input.value.trim() !== from.code.trim()) {
+            const body = message('assistant', Object.assign(el('div', 'cp-assist cp-assist-close'),
+                {textContent: `The editor for ${to.name} already has code. Code it starts again from ${from.name}, so it replaces what is there.`})).querySelector<HTMLElement>('.msg-body')!;
+            const row = el('div', 'cp-code-it-ask');
+            const choice = (label: string, title: string, act: () => void) => {
+                const b = el('button', 'cp-help-btn');b.type = 'button';b.textContent = label;b.title = title;
+                b.addEventListener('click', () => { row.remove();act(); });return b;
+            };
+            row.append(choice('Replace and code it', `Start from ${from.name} and code it into ${to.name}`, () => void codeIt(d, true)),
+                choice('Keep my code', 'Leave the editor as it is', () => {}));
+            body.append(row);
+            return;
+        }
+        // The source in the target's editor, then Help me's "write it all", briefed with the derivation: the expert plans
+        // the edits and the turn plays them as any other, talking, selecting, typing, catching slips and drawing.
+        input.value = from.code;attempt.text = input.value;render(false);canvas.edited();highlight();persist();
+        // The coding takes the room: Derivations folds to its header (a click there brings the steps back).
+        derivation.fold(true);
+        await assist('all', `Turn ${from.name} into ${to.name}: ${d.title}.`, {
+            derivation: derivationBrief(d, from.name, to.name),
+            display: `Code it: ${d.title}, from ${from.name} to ${to.name}.`,
+        });
+    }
+    /** In Alternatives, an authored derivation between the two sides (either way round) is offered as its intent. */
+    function paintAltDerivation(left: AltSource | null, right: AltSource | null) {
+        const group = altGroup();
+        const ref = (s: AltSource | null) => !s ? null : s.id === 'scene' ? (group ? refFromAltId(group.here.id) : null) : refFromAltId(s.id);
+        const l = ref(left), r = ref(right);
+        const d = l && r ? derivationBetween(lessonCode(), l, r) ?? derivationBetween(lessonCode(), r, l) : null;
+        if (!d) { alt.setAction(null);return; }
+        const info = intentInfo(d.intent);
+        const b = tool(`${info.icon} ${info.label}: ${endName(d.from)} → ${endName(d.to)}`, `Open the derivation "${d.title}"`);b.classList.add('cp-alt-derive');
+        b.addEventListener('click', () => { derivation.open(d);paintNextTool(); });
+        alt.setAction(b);
+    }
     // The lesson's alternatives group for the code in hand; what is on screen; the part asked about.
     // Its talk is its own context: kept apart from Type along's turns, and gone when it closes.
     let altTurns: string[] = [];
     // Where it was opened from, to go back to on close: focus mode or not, the panel folded or open.
     let altFrom = {focused: false, open: true};
     let alternating = false, altShown: {left: AltSource; right: AltSource} | null = null, altAbout: CompareMatch | null = null;
-    const altGroup = (): AltGroup | null => current ? blockAlternatives((state.lessonSpec as LessonFormat | null)?.codeFiles ?? [], {file: current.file.id, from: current.from, to: current.to}) : null;
+    const altGroup = (): AltGroup | null => altOverride ?? (current ? blockAlternatives((state.lessonSpec as LessonFormat | null)?.codeFiles ?? [], {file: current.file.id, from: current.from, to: current.to}) : null);
     /** Offered only on code the lesson gives alternatives for, with how many. */
     function paintAltTool() {
         const group = alternating ? null : altGroup();
@@ -1016,11 +1136,13 @@ export function setupCodePractice(): void {
         altTool.textContent = alternating ? '✕ Close alternatives' : `⇋ Alternatives · ${group?.others.length ?? 0}`;altTool.setAttribute('aria-pressed', String(alternating));
         altTool.title = alternating ? 'Back to your code (Esc)'
             : `${group?.title ?? ''}: compare ${group?.here.name ?? ''} (${group?.here.label ?? ''}) side by side with\n${group?.others.map(o => `• ${o.name} (${o.label})`).join('\n') ?? ''}`;
+        // Shown with Alternatives and on every change of the code in hand, so Derivations follows the same block.
+        paintNextTool();
     }
     paintAltTool();
     function closeAlternatives(goOn = true) {
         if (!alternating) return;
-        alternating = false;altShown = null;altShownResult = null;altAbout = null;altTurns = [];altFold.hidden = true;head.classList.remove('cp-alt-foldable');altQuestion.stop();root.classList.remove('cp-alt-comparing');title.textContent = 'Type along';codeTitle.textContent = 'Your code';reportTitle.textContent = 'Coach review';alt.clear();paintAltTool();
+        alternating = false;altShown = null;altShownResult = null;altAbout = null;altTurns = [];altOverride = null;codeHead.before(derivation.root);altFold.hidden = true;head.classList.remove('cp-alt-foldable');altQuestion.stop();root.classList.remove('cp-alt-comparing');title.textContent = 'Type along';codeTitle.textContent = 'Your code';reportTitle.textContent = 'Coach review';alt.clear();paintAltTool();
         if (goOn && pairAfterCompare) { pairing = true;pairWait(); }
         pairAfterCompare = false;
         if (assisting) stopAssist();
@@ -1839,6 +1961,8 @@ export function setupCodePractice(): void {
             alternating = true;altTurns = [];altFold.hidden = false;paintAltFold();head.classList.add('cp-alt-foldable');root.classList.add('cp-alt-comparing');title.textContent = 'Compare alternatives';codeTitle.textContent = 'Code';reportTitle.textContent = 'Discussion';paintAltTool();
         }
         alt.clear();
+        // The derivation card goes in with the approaches, so the title bar folds it away with them.
+        alt.info.append(derivation.root);
         const here = {...group.here, id: 'scene'};
         alt.setSources(group.title, [here, ...group.others], left, right);
     }
@@ -1900,7 +2024,8 @@ export function setupCodePractice(): void {
             await say(result.closing, bubble('cp-assist-close'), run);
         }, () => { altAbout = null;alt.view.unpin(); });
     }
-    async function assist(scope: AssistScope, request = '') {
+    /** `extra`: Code it's derivation brief for the expert, and what the learner's message shows in place of the request. */
+    async function assist(scope: AssistScope, request = '', extra: {derivation?: string; display?: string} = {}) {
         if (!current || !score || assisting) return;
         // A walk-through still playing (one asked for in the chat) ends here: this turn takes the voice and the pointer.
         stopPresenting();
@@ -1992,7 +2117,7 @@ export function setupCodePractice(): void {
         if (scope === 'hint') scope = 'pair';
         // Nor for the candidate carrying on by themself: only what the interviewer says is theirs.
         if (!(scope === 'quiz' && series && !starting) && !(scope === 'pair' && !pairStart && asked !== 'Give me a hint.') && !(STAGED.has(scope) && !asked))
-            message('user', Object.assign(el('div', ''), {textContent: !['ask', 'quiz', 'grade', 'candidate', 'think', 'debug', 'hunt'].includes(scope) && own ? `${asked} ${own}` : asked}));
+            message('user', Object.assign(el('div', ''), {textContent: extra.display ?? (!['ask', 'quiz', 'grade', 'candidate', 'think', 'debug', 'hunt'].includes(scope) && own ? `${asked} ${own}` : asked)}));
         // A new question replaces one still waiting.
         if (scope === 'quiz') { quiz?.card.querySelector('.cp-quiz-controls')?.remove();quiz = null; }
         root.classList.add('cp-assisting');input.readOnly = true;takeBack.hidden = false;
@@ -2025,7 +2150,7 @@ export function setupCodePractice(): void {
                     answer_key: pending!.answerKey, setup: pending!.setup, answer: request})
                 // While pairing, the scene is shown only when the learner asks for something: a presentation of its
                 // own pulls them away from the line they are typing.
-                : await invokeExpert('code_assist', {...where, scope, request: proposed ? `Do the fix you just proposed: ${proposed}` : request, ...(scope === 'hunt' && hunt ? {secret: `${hunt.found ? 'FOUND. ' : ''}${hunt.secret}`.slice(0, 600), hints: hunt.hints} : {}), present: presenterOn() && !canvasOn() && !STAGED.has(scope) && scope !== 'hunt' && (!pairing || scope === 'ask'), hint_level: pairing ? hintLevel() : 'direct', last_said: said.slice(0, 600), recent_turns: recentTurns(), canvas: canvasOn(), canvas_marks: canvasOn() ? canvas.describe().slice(0, 40) : [], cursor: input.value.slice(0, userCaret).split('\n').length,
+                : await invokeExpert('code_assist', {...where, scope, ...(extra.derivation ? {derivation: extra.derivation} : {}), request: proposed ? `Do the fix you just proposed: ${proposed}` : request, ...(scope === 'hunt' && hunt ? {secret: `${hunt.found ? 'FOUND. ' : ''}${hunt.secret}`.slice(0, 600), hints: hunt.hints} : {}), present: presenterOn() && !canvasOn() && !STAGED.has(scope) && scope !== 'hunt' && (!pairing || scope === 'ask'), hint_level: pairing ? hintLevel() : 'direct', last_said: said.slice(0, 600), recent_turns: recentTurns(), canvas: canvasOn(), canvas_marks: canvasOn() ? canvas.describe().slice(0, 40) : [], cursor: input.value.slice(0, userCaret).split('\n').length,
                     // The coach's remarks, while they still number the lines as they are.
                     issues: attempt.reviewed === input.value ? (attempt.issues ?? []).slice(0, 40) : []}))) as {result?: AssistPlan & Partial<QuizAsk> & Partial<QuizGrade>; reason?: string; complete?: boolean; show?: string; quiet?: boolean; answered?: boolean; compare?: boolean};
             waiting.remove();
@@ -2394,7 +2519,12 @@ export function setupCodePractice(): void {
         else hushCoach();
     };
     toggle.addEventListener('click', e => { e.stopPropagation();flipOpen(); });
-    head.addEventListener('click', e => { if (!focused && !(e.target as HTMLElement).closest('button, select')) flipOpen(); });
+    head.addEventListener('click', e => {
+        if ((e.target as HTMLElement).closest('button, select')) return;
+        if (!focused) flipOpen();
+        // In focus mode the panel stays open; its title folds the Derivations section instead (Alternatives folds its own).
+        else if (!alternating) derivation.toggleFold();
+    });
     paintOpen();
     hide.addEventListener('click', () => { if (!current) return;current.setHidden(!current.hidden()); });
     // The Code panel's own Hide code button flips the same switch.

@@ -29,6 +29,9 @@ import type { BuildOp } from '/placement.js';
 import { findCamButton } from '/cam-buttons.js';
 import { stripGlossaryMarkers } from '/glossary-core.js';
 import { singleFlightSender } from '/chat-flight.js';
+import { activeDerivation, derivationContext } from '/code-derivations.js';
+import { codeView } from '/code-panel.js';
+import type { LessonFormat } from '/types/lesson.js';
 import { DESCRIBE_PROBLEM } from '/describe-problem.js';
 import {
     buildSceneRequestFromToolCall, interpretBuildSceneReply,
@@ -505,6 +508,16 @@ function buildChatContext(): AlgeBenchChatContext {
         } catch (e) {
             console.warn('[chat] failed to read knowledge graph state:', e);
         }
+    }
+
+    // Code derivations: what leaves the code in hand, the lesson's whole derivation graph, and the one open with its
+    // step — so "let's optimize this" resolves to an authored derivation and the tutor never invents one.
+    try {
+        const v = codeView();
+        const cd = derivationContext((typeof lessonSpec !== 'undefined' ? lessonSpec : null) as LessonFormat | null, v ? {file: v.file.id, from: v.from, to: v.to} : null, activeDerivation());
+        if (cd) runtime.codeDerivations = cd;
+    } catch (e) {
+        console.warn('[chat] failed to read code derivations:', e);
     }
 
     // Which surface did the user last touch? Disambiguates dock visibility

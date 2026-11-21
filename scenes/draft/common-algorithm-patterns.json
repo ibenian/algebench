@@ -3820,6 +3820,47 @@
       ]
     }
   ],
+  "codeDerivations": [
+    {
+      "id": "fib-recursive-to-memoized",
+      "title": "Introduce memoization",
+      "from": {"file": "recursion", "function": "fib"},
+      "to": {"file": "recursion", "function": "fib_memo"},
+      "intent": "optimize",
+      "description": "Plain recursive Fibonacci asks for the same smaller numbers again and again, and redoes all the work below each repeat. Remembering each answer the first time it is computed turns the exponential call tree into a linear chain, at the cost of O(n) memory for the memo.",
+      "steps": [
+        {
+          "id": "identify-repetition",
+          "title": "Spot the repeated calls",
+          "description": "Read the call tree of fib(n): fib(n - 2) is asked for by fib(n) and again inside fib(n - 1), and the repeats multiply further down.",
+          "leap": {
+            "insight": "The same subproblem is solved many times, and fib(k) always has the same answer, so each answer could be reused instead of recomputed.",
+            "reasoning": "fib depends only on its argument: no state, no side effects. Two calls with the same k must return the same value, so computing it once and reusing it cannot change the result.",
+            "expertPrompt": "Use the call tree on screen: have the learner find a fib(k) that appears more than once, and ask whether the second one could ever return something different. Let them say why not before naming memoization.",
+            "verification": "The learner can point at a repeated call in the tree and explain why reusing its first answer is correct.",
+            "visualization": {"focus": "the repeated fib(k) subtrees in the call tree", "scene": "recursion", "step": "fib"}
+          }
+        },
+        {"id": "add-memo", "title": "Give every call one shared memo", "description": "Add a memo parameter, a dictionary from n to fib(n), and pass the same dictionary to both recursive calls. The base case stays as it was.", "code": "def fib_memo(n, memo):\n    if n < 2:\n        return n\n    return fib_memo(n - 1, memo) + fib_memo(n - 2, memo)"},
+        {
+          "id": "check-memo",
+          "title": "Look in the memo before doing the work",
+          "description": "After the base case, return memo[n] if n is already there.",
+          "code": "def fib_memo(n, memo):\n    if n < 2:\n        return n\n    if n in memo:\n        return memo[n]\n    return fib_memo(n - 1, memo) + fib_memo(n - 2, memo)",
+          "leap": {
+            "insight": "A memo hit replaces an entire recursive subtree with one lookup; because both calls share the memo, every n is computed once, and the exponential tree collapses into a linear chain.",
+            "reasoning": "The first call to reach fib(k) computes and stores it; every later call for k ends at the check. There are only n + 1 distinct values of k, so there are O(n) computed calls in all, against O(φ^n) before.",
+            "expertPrompt": "Switch to the memoized call tree and contrast it with the plain one: which branches stop at the check, and what work each of them skipped. Ask the learner to predict how many calls fib_memo(6) makes before showing it.",
+            "verification": "The learner can explain why returning the stored value is valid and why the call count drops from exponential to linear.",
+            "visualization": {"focus": "branches that end at the memo check", "scene": "recursion", "step": "fib-memo"}
+          }
+        },
+        {"id": "store-result", "title": "Store the answer before returning it", "description": "Compute fib_memo(n - 1, memo) + fib_memo(n - 2, memo), save it in memo[n], then return it, so the next call for n finds it."}
+      ],
+      "concepts": ["dsa.recursion", "dsa.subproblem", "dsa.memoization", "dsa.dynamic-programming"],
+      "expert": {"prompt": "Start from what the learner sees in fib's call tree, not from the word memoization. Keep the code changes small and tied to the step they belong to; spend the time on the two leaps. Close by comparing the cost: O(φ^n) time and O(n) stack before, O(n) time and O(n) memory after."}
+    }
+  ],
   "scenes": [
     {
       "id": "overview",

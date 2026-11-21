@@ -305,6 +305,8 @@ interface AlgeBenchChatRuntimeContext {
   graphPanel?: AlgeBenchGraphPanelState;
   /** The Knowledge Graph view the learner last looked at (kept after it closes). */
   knowledgeGraph?: import('/graph-explorer/agent-context.js').KnowledgeGraphContext;
+  /** Code derivations from the code in hand, the lesson's derivation graph, and the one open (code-derivations.ts). */
+  codeDerivations?: import('/code-derivations.js').DerivationContext;
   lastFocusedSurface?: string;
   userViewing?: string[];
   coach?: unknown;

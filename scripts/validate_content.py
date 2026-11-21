@@ -796,6 +796,99 @@ def check_glossary(data, domains_dir=DOMAINS_DIR):
     return errors, warnings, checked
 
 
+# Intents the Derivations menu knows by name (src/code-derivations.ts DERIVATION_INTENTS; a test keeps the two in step).
+# Others are accepted (the schema allows any kebab-case value) and shown under their own name, so an unknown one warns.
+KNOWN_DERIVATION_INTENTS = ('optimize', 'simplify', 'refactor', 'generalize', 'alternative')
+_TOP_DEF = re.compile(r'^(?:async\s+)?(?:def|function|class)\s+([A-Za-z_]\w*)')
+
+
+def _top_level_functions(source):
+    """Top-level def/function/class names, as Alternatives and derivations find them (src/code-alternatives.ts)."""
+    return {m.group(1) for m in (_TOP_DEF.match(line) for line in (source or '').split('\n')) if m}
+
+
+def check_code_derivations(data):
+    """codeDerivations: unique ids, both ends naming real code, unique step ids, leaps with an insight, and concepts
+    that the lesson's knowledgeGraph knows. The graph may branch and cycle; only a self-loop is an error.
+    Returns (errors, warnings, count)."""
+    errors, warnings = [], []
+    derivations = data.get('codeDerivations')
+    if derivations is None:
+        return errors, warnings, 0
+    if not isinstance(derivations, list):
+        return ['codeDerivations: must be an array'], warnings, 0
+    files = {f.get('id'): f for f in data.get('codeFiles') or [] if isinstance(f, dict)}
+    kg = data.get('knowledgeGraph') if isinstance(data.get('knowledgeGraph'), dict) else {}
+    concept_ids = {c.get('id') for c in kg.get('concepts', []) if isinstance(c, dict)}
+    seen = set()
+    for i, d in enumerate(derivations):
+        where = f'codeDerivations[{i}]'
+        if not isinstance(d, dict):
+            errors.append(f'{where}: must be an object')
+            continue
+        did = d.get('id')
+        if not isinstance(did, str) or not did:
+            errors.append(f'{where}: missing id')
+        elif did in seen:
+            errors.append(f'{where}: duplicate id {did!r}')
+        else:
+            seen.add(did)
+            where = f'codeDerivations[{i}] ({did})'
+        ends = {}
+        for end in ('from', 'to'):
+            ref = d.get(end)
+            if not isinstance(ref, dict) or not isinstance(ref.get('file'), str):
+                errors.append(f'{where}.{end}: must name a code file ({{"file": ..., "function": ...}})')
+                continue
+            f = files.get(ref['file'])
+            if f is None:
+                errors.append(f'{where}.{end}: no codeFiles entry with id {ref["file"]!r}')
+                continue
+            fn = ref.get('function')
+            if fn is not None and fn not in _top_level_functions(f.get('source')):
+                errors.append(f'{where}.{end}: {ref["file"]!r} has no top-level function {fn!r}')
+                continue
+            ends[end] = (ref['file'], fn)
+        if len(ends) == 2 and ends['from'] == ends['to']:
+            errors.append(f'{where}: from and to are the same implementation')
+        intent = d.get('intent')
+        if not isinstance(intent, str) or not re.fullmatch(r'[a-z][a-z0-9-]*', intent):
+            errors.append(f'{where}.intent: must be a kebab-case word, got {intent!r}')
+        elif intent not in KNOWN_DERIVATION_INTENTS:
+            warnings.append(f'{where}.intent: {intent!r} is not one of {", ".join(KNOWN_DERIVATION_INTENTS)} '
+                            '(accepted, and shown under its own name)')
+        steps = d.get('steps')
+        if not isinstance(steps, list) or not steps:
+            errors.append(f'{where}.steps: needs at least one step')
+            steps = []
+        step_ids = set()
+        for j, s in enumerate(steps):
+            sw = f'{where}.steps[{j}]'
+            if not isinstance(s, dict):
+                errors.append(f'{sw}: must be an object')
+                continue
+            sid = s.get('id')
+            if not isinstance(sid, str) or not sid:
+                errors.append(f'{sw}: missing id')
+            elif sid in step_ids:
+                errors.append(f'{sw}: duplicate step id {sid!r}')
+            else:
+                step_ids.add(sid)
+            if not isinstance(s.get('title'), str) or not s['title']:
+                errors.append(f'{sw}: missing title')
+            if 'code' in s and not isinstance(s['code'], str):
+                errors.append(f'{sw}.code: must be a string (the implementation after this step)')
+            if 'leap' in s:
+                leap = s['leap']
+                if not isinstance(leap, dict) or not isinstance(leap.get('insight'), str) or not leap['insight'].strip():
+                    errors.append(f'{sw}.leap: a leap must state its insight')
+        for cid in d.get('concepts') or []:
+            if cid not in concept_ids:
+                warnings.append(f'{where}.concepts: {cid!r} is not a concept of this lesson\'s knowledgeGraph '
+                                '(fine only if another lesson defines it)')
+    return errors, warnings, len(derivations)
+
+
 def validate_file(path, fix=False):
     """Run all content checks on a single file. Returns (errors, warnings, fixes, stats)."""
     try:
@@ -865,6 +958,11 @@ def validate_file(path, fix=False):
 
     # Code annotations' Knowledge Graph concepts
     warnings.extend(check_annotation_concepts(data))
+
+    # Code derivations
+    dv_errors, dv_warnings, _ = check_code_derivations(data)
+    errors.extend(dv_errors)
+    warnings.extend(dv_warnings)
 
     # Apply fixes if requested
     if fix and fixes:

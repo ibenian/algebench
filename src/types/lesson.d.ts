@@ -1533,6 +1533,10 @@ export interface LessonFormat {
    * Display-only source files in the Code dock. Never executed.
    */
   codeFiles?: CodeFile[];
+  /**
+   * Directed, authored transformations from one implementation in codeFiles to another (recursive → memoized, BFS → greedy, …). Together they form a directed graph over implementations, not a sequence: any number may leave or reach the same code, and cycles are allowed. Offered from the code in hand by Type along's Derivations, and from Alternatives when the two sides are joined by one. See docs/code-derivations.md.
+   */
+  codeDerivations?: CodeDerivation[];
 }
 /**
  * Lesson-wide glossary. Layered over the glossaries of imported domains; a lesson entry wins on a shared key.
@@ -2884,6 +2888,128 @@ export interface CodeAnnotationConcepts {
    * Other concepts shown with it, each joined to the graph by a shortest chain of relationships.
    */
   related?: string[];
+}
+/**
+ * A directed, authored transformation from one implementation to another: pedagogical guidance for the tutor, not a patch to apply. See docs/code-derivations.md.
+ */
+export interface CodeDerivation {
+  /**
+   * Stable, unique among the lesson's derivations.
+   */
+  id: string;
+  /**
+   * What the transformation does, as a target to pick ("Introduce memoization").
+   */
+  title: string;
+  from: CodeImplementationRef;
+  to: CodeImplementationRef1;
+  /**
+   * What the transformation is for. Known: optimize, simplify, refactor, generalize, alternative (each with its own label in the Derivations menu). Other kebab-case values are accepted and shown under their own name.
+   */
+  intent: string;
+  /**
+   * The transformation as a whole: what it buys and what it costs.
+   */
+  description?: string;
+  /**
+   * @minItems 1
+   */
+  steps: [CodeDerivationStep, ...CodeDerivationStep[]];
+  /**
+   * Knowledge Graph concept ids the transformation draws on. References only: a derivation is not a Knowledge Graph edge.
+   */
+  concepts?: string[];
+  expert?: {
+    /**
+     * Guidance for the tutor on presenting this derivation as a whole.
+     */
+    prompt?: string;
+  };
+  visualization?: CodeDerivationVisualization;
+}
+/**
+ * The implementation it starts from.
+ */
+export interface CodeImplementationRef {
+  /**
+   * The code file's id.
+   */
+  file: string;
+  /**
+   * The top-level function's name, as its def writes it. Omitted: the whole file is the implementation.
+   */
+  function?: string;
+}
+/**
+ * The implementation it arrives at.
+ */
+export interface CodeImplementationRef1 {
+  /**
+   * The code file's id.
+   */
+  file: string;
+  /**
+   * The top-level function's name, as its def writes it. Omitted: the whole file is the implementation.
+   */
+  function?: string;
+}
+/**
+ * One step from source to target, in order. An ordinary step describes a change; a step with a leap also carries the idea that makes the change possible.
+ */
+export interface CodeDerivationStep {
+  /**
+   * Unique within the derivation.
+   */
+  id: string;
+  title: string;
+  /**
+   * What changes in the code at this step, and to what end.
+   */
+  description?: string;
+  /**
+   * Optional: the implementation as it stands after this step. Code it briefs the code assistant with it, so its edits follow the author's intermediate states; the assistant still plans and presents the edits itself, and always ends on the target's code.
+   */
+  code?: string;
+  leap?: CodeDerivationLeap;
+}
+/**
+ * A conceptual leap: the insight a learner needs to make this step, not just the edit. Its presence is what marks the step as a leap. The tutor must address every leap in a guided derivation, in its own words.
+ */
+export interface CodeDerivationLeap {
+  /**
+   * The idea itself, in one sentence ("Identical subproblems produce reusable results").
+   */
+  insight: string;
+  /**
+   * Why the insight holds, and why it licenses the change.
+   */
+  reasoning?: string;
+  /**
+   * How the tutor should bring the learner to it: what to show, what to ask. Guidance, not a script.
+   */
+  expertPrompt?: string;
+  /**
+   * What the learner can explain or do once they have it: how the tutor checks understanding before moving on.
+   */
+  verification?: string;
+  visualization?: CodeDerivationVisualization;
+}
+/**
+ * Presentation hints for the view. Optional and advisory: the tutor decides how to use the existing scene and code visuals.
+ */
+export interface CodeDerivationVisualization {
+  /**
+   * What to bring the learner's eye to, in words ("the repeated fib(2) calls in the tree").
+   */
+  focus?: string;
+  /**
+   * Id of a scene whose visualization illustrates this.
+   */
+  scene?: string;
+  /**
+   * Id of a step in that scene.
+   */
+  step?: string;
 }
 /**
  * Single-scene format with top-level 'elements' (no 'scenes' array).

@@ -328,6 +328,20 @@
       ],
       "port": 5766,
       "autoPort": true
+    },
+    {
+      "name": "algorithm-patterns",
+      "runtimeExecutable": "./algebench",
+      "runtimeArgs": [
+        "scenes/draft/common-algorithm-patterns.json",
+        "--port",
+        "5767",
+        "--debug",
+        "--server-only",
+        "--skip-tour"
+      ],
+      "port": 5767,
+      "autoPort": true
     }
   ]
 }

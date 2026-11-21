@@ -246,6 +246,19 @@ def planted(code: str, base: str) -> bool:
     return 1 <= changed <= 2 and abs(len(old) - len(new)) <= 1
 
 
+def derivation_direction(req: CodeAssistRequest) -> str:
+    """Code it: the editor holds a derivation's source; turn it into ``expected`` along the authored steps."""
+    return ("The editor holds the SOURCE implementation of an authored code derivation, and `expected` is its TARGET. "
+            "Transform the editor's code into `expected` by editing it, not by retyping it from scratch: keep the lines "
+            "that survive, rename what is renamed, insert and change only what each step changes. Follow the derivation's "
+            "steps below in order, one or more of your steps per derivation step, and open each step's `say` with what "
+            "that derivation step is for. A step marked LEAP carries the idea that makes its change possible: say that "
+            "insight in your own words, and why it holds, BEFORE typing the change, selecting the code that shows it "
+            "(and drawing on it when you can). Never skip a leap. A short comment in the code may mark where an idea "
+            "lands, but the last step's code must equal `expected` exactly (remove any teaching comment by then). "
+            "Close by comparing the cost of the source and the target.\n\n" + req.derivation.strip())
+
+
 def debug_direction(req: CodeAssistRequest) -> str:
     """The stage a find-the-bug turn is at, read off the notes it has written in the editor: the look leaves a
     `Debug:` line, each test a `Test:` line, the failing one a `Fails:` line and the cause a `Bug:` line. So the
@@ -303,6 +316,8 @@ def code_assist(req: CodeAssistRequest) -> dict:
         return {"reason": PLANT_FAILED}
     if req.scope == "hunt":
         inputs["request"] = "\n".join(filter(None, [inputs["request"], f"[Private note, never said aloud: {hunt_direction(req)}]"]))
+    if req.scope == "all" and req.derivation.strip():
+        inputs["request"] = "\n".join(filter(None, [inputs["request"], f"[Director's note, never said aloud: {derivation_direction(req)}]"]))
     if req.scope in ("candidate", "think", "debug"):
         direction = {"candidate": candidate_direction, "think": think_direction, "debug": debug_direction}[req.scope](req)
         inputs["request"] = "\n".join(filter(None, [inputs["request"], f"[Director's note, never said aloud: {direction}]"]))
