@@ -6699,6 +6699,10 @@ body.cp-focus-mode #kg-layer { z-index: 9550; }   /* a graph opened from the sta
 .cp-assist { border-left: 2px solid var(--ai-tone); padding-left: 8px; }
 .cp-assist-head { font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ai-tone); margin-bottom: 2px; }
 .cp-assist-step.typing .cp-assist-head::after { content: ' · typing…'; font-weight: 500; text-transform: none; letter-spacing: 0; }
+.cp-step-replay { float: right; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; margin: -2px -2px 0 6px; padding: 0; border: 0; border-radius: 5px; background: none; color: var(--ai-tone); opacity: .45; cursor: pointer; }
+.cp-step-replay svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.cp-step-replay:hover, .cp-step-replay:focus-visible { opacity: 1; background: color-mix(in srgb, var(--ai-tone) 14%, transparent); }
+.cp-assisting .cp-step-replay { pointer-events: none; opacity: .2; }
 .cp-assist-say { font-style: italic; }
 .cp-assist-why { margin-top: 5px; }
 .cp-assist-note { margin-top: 6px; font-size: 11px; color: var(--muted-color); }

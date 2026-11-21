@@ -1670,9 +1670,9 @@ export function setupCodePractice(): void {
      * puts the view back as the turn had it (the comparison it was about), or says it can't (another block).
      */
     interface Said { text: string; into: HTMLElement; act?: () => unknown }
-    interface Recorded { said: Said[]; prepare: (() => boolean) | null }
+    interface Recorded { said: Said[]; prepare: (() => boolean) | null; steps: StepRecord[] }
     let recording: Recorded | null = null, recordAct: (() => unknown) | null = null, replaying = false;
-    function startRecording(prepare: (() => boolean) | null) { recording = {said: [], prepare};recordAct = null; }
+    function startRecording(prepare: (() => boolean) | null) { recording = {said: [], prepare, steps: []};recordAct = null; }
     /** What puts the view back for this turn's replay, once it is known (a comparison, after it is shown). */
     function setRecordPrepare(prepare: () => boolean) { if (recording) recording.prepare = prepare; }
     function endRecording() { recording = null;recordAct = null; }
@@ -1686,7 +1686,8 @@ export function setupCodePractice(): void {
         const btn = el('button', 'ai-present-replay cp-replay');btn.type = 'button';
         btn.title = 'Play this again from the start: what was said, and what was pointed at and drawn';
         btn.innerHTML = '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg><span>Replay</span>';
-        btn.addEventListener('click', () => void replayTurn(turn.said, turn.prepare));
+        // A turn that changed the code plays again with its code changes, from where it started.
+        btn.addEventListener('click', () => void (turn.steps.some(r => r.after !== null && r.after !== r.before) ? replayFrom(turn, 0) : replayTurn(turn.said, turn.prepare)));
         body.append(btn);
     }
     async function replayTurn(said: Said[], prepare: (() => boolean) | null) {
@@ -1713,6 +1714,69 @@ export function setupCodePractice(): void {
             // Stopped partway, every bubble has its words back in full.
             for (const s of said) if (s.into.isConnected) { s.into.classList.remove('speaking');s.into.innerHTML = renderMarkdown(s.text, {untrusted: true, glossary: false});s.into.append(...kept.get(s)!); }
             replaying = false;turnWords = [];
+            if (assisting === run) assisting = 0;
+            root.classList.remove('cp-assisting');input.readOnly = false;takeBack.hidden = true;aiCaret.hidden = true;clearSelection();questionAnswered();
+            reportSummary.textContent = '';
+        }
+    }
+    /**
+     * Replay with the code: every step of a turn knows where it started (the editor as it found it) and where it left
+     * it. Played again from a step, the editor goes back to that step's start and the turn runs on from there as it
+     * first did: the code about to change is selected while it is talked about, the change is typed, and so on
+     * through the turn's last words. Afterwards the editor is as it was before the replay, whatever it held.
+     */
+    interface StepRecord { from: number; to: number; before: string; after: string | null }
+    function addStepReplay(turn: Recorded, rec: StepRecord, body: HTMLElement) {
+        const btn = el('button', 'cp-step-replay');btn.type = 'button';
+        btn.title = 'Play again from this step: the code goes back to where this step started';
+        btn.setAttribute('aria-label', 'Replay from this step');
+        btn.innerHTML = '<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>';
+        btn.addEventListener('click', () => void replayFrom(turn, turn.steps.indexOf(rec)));
+        body.prepend(btn);
+    }
+    async function replayFrom(turn: Recorded, first: number) {
+        if (!current || assisting || first < 0) return;
+        if (turn.prepare && !turn.prepare()) return;
+        const steps = turn.steps.slice(first), end = (r: StepRecord) => r.to < 0 ? turn.said.length : r.to;
+        const typed = (r: StepRecord) => r.after !== null && r.after !== r.before;
+        if (window.algebenchTTSActive?.()) window.algebenchStopTTS?.();
+        const run = ++assistSeq;assisting = run;replaying = true;
+        clearTimeout(idle);reviewSeq++;
+        root.classList.add('cp-assisting');input.readOnly = true;takeBack.hidden = false;
+        reportSummary.textContent = '↻ replaying';
+        const held = input.value;
+        const put = (code: string) => { if (input.value === code) return;input.value = code;attempt.text = code;render(false);canvas.edited();highlight(); };
+        const all = turn.said.slice(first ? steps[0]!.from : 0).filter(x => x.into.isConnected);
+        const kept = new Map(all.map(x => [x, [...x.into.children].filter(c => c.matches('.cp-help, .cp-replay, .cp-assist-note'))]));
+        const speak = async (x: Said, act: boolean) => {
+            if (!x.into.isConnected) return;
+            x.into.scrollIntoView({block: 'nearest'});
+            await Promise.all([say(x.text, x.into, run), act ? x.act?.() : null]);
+            x.into.append(...(kept.get(x) ?? []));
+        };
+        try {
+            clearSelection();selectedTo = 0;
+            // The code as the first step played found it, before a word is said.
+            put(steps[0]!.before);
+            if (!first) for (const x of turn.said.slice(0, steps[0]!.from)) await speak(x, true);   // the plan
+            for (const r of steps) {
+                const said = turn.said.slice(r.from, end(r)), types = typed(r);
+                clearSelection();
+                if (types) { put(r.before);selectChange(r.after!); }
+                // What a typing step points at is in the code it types: after the typing, not with its first words.
+                if (said[0]) await speak(said[0], !types);
+                if (types) { clearSelection();await typeTo(r.after!, run);paintDerivationProgress();await said[0]?.act?.(); }
+                for (const x of said.slice(1)) await speak(x, true);
+            }
+            clearSelection();
+            for (const x of turn.said.slice(end(steps.at(-1)!))) await speak(x, true);   // the closing
+            await sleep(400);
+        } catch (e) {
+            if (!(e instanceof Stopped)) throw e;
+        } finally {
+            for (const x of all) if (x.into.isConnected) { x.into.classList.remove('speaking');x.into.innerHTML = renderMarkdown(x.text, {untrusted: true, glossary: false});x.into.append(...(kept.get(x) ?? [])); }
+            replaying = false;turnWords = [];
+            put(held);paintDerivationProgress();
             if (assisting === run) assisting = 0;
             root.classList.remove('cp-assisting');input.readOnly = false;takeBack.hidden = true;aiCaret.hidden = true;clearSelection();questionAnswered();
             reportSummary.textContent = '';
@@ -2313,7 +2377,11 @@ export function setupCodePractice(): void {
             // Pairing says what each line is for in that line's step: no plan before it.
             if (r.plan && scope !== 'pair' && scope !== 'finish') await say(r.plan, bubble('cp-assist-plan'), run);
             selectedTo = 0;
+            // Each step can be played again by itself: its words, and the change it made.
+            const turn = recording;
+            const closeStep = () => { const last = turn?.steps.at(-1);if (last && turn) last.to = turn.said.length; };
             for (const [k, step] of r.steps.entries()) {
+                closeStep();
                 const body = bubble('cp-assist-step');
                 const noun = scope === 'fix' ? 'Fix' : scope === 'narrate' ? 'Part' : scope === 'quiz' ? 'Setting it up' : scope === 'grade' ? 'Look here'
                     : scope === 'pair' ? (hintLevel() !== 'direct' ? HINT_LEVELS.find(h => h.level === hintLevel())!.noun : step.code ? 'Next line' : 'Hint') : scope === 'finish' ? 'Finishing the line' : 'Step';
@@ -2324,6 +2392,10 @@ export function setupCodePractice(): void {
                 // A step that types nothing points first, then talks; one that types points at what it typed, after.
                 // Emptying the editor (asked for) is typing too: every line deleted.
                 const types = step.clear ? !!input.value : !!step.code && step.code !== input.value;
+                if (turn && scope !== 'quiz' && scope !== 'grade') {
+                    const rec: StepRecord = {from: turn.said.length, to: -1, before: input.value, after: types ? (step.clear ? '' : step.code) : null};
+                    turn.steps.push(rec);addStepReplay(turn, rec, body);
+                }
                 clearSelection();
                 // Judging an answer explains like a teacher at a board: what it types comes first, in silence, then
                 // it points at it ("Look here") and talks. Elsewhere it thinks aloud first, then types.
@@ -2371,6 +2443,7 @@ export function setupCodePractice(): void {
                 if (step.explain) { const why = el('div', 'cp-assist-why');body.append(why);await say(step.explain, why, run); }
                 await drawn;
             }
+            closeStep();
             // Pointing: what it asked about stays lit after the hand-back, and the cursor waits where to work.
             if (scope === 'pair' && hintLevel() === 'point') { pointed = selection;leaveOn = r.steps[r.steps.length - 1]?.cursor_line ?? 0; }
             clearSelection();

@@ -40810,7 +40810,8 @@ function setupCodePractice() {
 	function startRecording(prepare) {
 		recording = {
 			said: [],
-			prepare
+			prepare,
+			steps: []
 		};
 		recordAct = null;
 	}
@@ -40833,7 +40834,7 @@ function setupCodePractice() {
 		btn.type = "button";
 		btn.title = "Play this again from the start: what was said, and what was pointed at and drawn";
 		btn.innerHTML = "<svg viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" aria-hidden=\"true\"><path d=\"M3 12a9 9 0 1 0 3-6.7\"/><path d=\"M3 4v5h5\"/></svg><span>Replay</span>";
-		btn.addEventListener("click", () => void replayTurn(turn.said, turn.prepare));
+		btn.addEventListener("click", () => void (turn.steps.some((r) => r.after !== null && r.after !== r.before) ? replayFrom(turn, 0) : replayTurn(turn.said, turn.prepare)));
 		body.append(btn);
 	}
 	async function replayTurn(said, prepare) {
@@ -40870,6 +40871,96 @@ function setupCodePractice() {
 			}
 			replaying = false;
 			turnWords = [];
+			if (assisting === run) assisting = 0;
+			root.classList.remove("cp-assisting");
+			input.readOnly = false;
+			takeBack.hidden = true;
+			aiCaret.hidden = true;
+			clearSelection();
+			questionAnswered();
+			reportSummary.textContent = "";
+		}
+	}
+	function addStepReplay(turn, rec, body) {
+		const btn = el("button", "cp-step-replay");
+		btn.type = "button";
+		btn.title = "Play again from this step: the code goes back to where this step started";
+		btn.setAttribute("aria-label", "Replay from this step");
+		btn.innerHTML = "<svg viewBox=\"0 0 24 24\" width=\"12\" height=\"12\" aria-hidden=\"true\"><path d=\"M3 12a9 9 0 1 0 3-6.7\"/><path d=\"M3 4v5h5\"/></svg>";
+		btn.addEventListener("click", () => void replayFrom(turn, turn.steps.indexOf(rec)));
+		body.prepend(btn);
+	}
+	async function replayFrom(turn, first) {
+		if (!current || assisting || first < 0) return;
+		if (turn.prepare && !turn.prepare()) return;
+		const steps = turn.steps.slice(first), end = (r) => r.to < 0 ? turn.said.length : r.to;
+		const typed = (r) => r.after !== null && r.after !== r.before;
+		if (window.algebenchTTSActive?.()) window.algebenchStopTTS?.();
+		const run = ++assistSeq;
+		assisting = run;
+		replaying = true;
+		clearTimeout(idle);
+		reviewSeq++;
+		root.classList.add("cp-assisting");
+		input.readOnly = true;
+		takeBack.hidden = false;
+		reportSummary.textContent = "↻ replaying";
+		const held = input.value;
+		const put = (code) => {
+			if (input.value === code) return;
+			input.value = code;
+			attempt.text = code;
+			render(false);
+			canvas.edited();
+			highlight();
+		};
+		const all = turn.said.slice(first ? steps[0].from : 0).filter((x) => x.into.isConnected);
+		const kept = new Map(all.map((x) => [x, [...x.into.children].filter((c) => c.matches(".cp-help, .cp-replay, .cp-assist-note"))]));
+		const speak = async (x, act) => {
+			if (!x.into.isConnected) return;
+			x.into.scrollIntoView({ block: "nearest" });
+			await Promise.all([say(x.text, x.into, run), act ? x.act?.() : null]);
+			x.into.append(...kept.get(x) ?? []);
+		};
+		try {
+			clearSelection();
+			selectedTo = 0;
+			put(steps[0].before);
+			if (!first) for (const x of turn.said.slice(0, steps[0].from)) await speak(x, true);
+			for (const r of steps) {
+				const said = turn.said.slice(r.from, end(r)), types = typed(r);
+				clearSelection();
+				if (types) {
+					put(r.before);
+					selectChange(r.after);
+				}
+				if (said[0]) await speak(said[0], !types);
+				if (types) {
+					clearSelection();
+					await typeTo(r.after, run);
+					paintDerivationProgress();
+					await said[0]?.act?.();
+				}
+				for (const x of said.slice(1)) await speak(x, true);
+			}
+			clearSelection();
+			for (const x of turn.said.slice(end(steps.at(-1)))) await speak(x, true);
+			await sleep(400);
+		} catch (e) {
+			if (!(e instanceof Stopped)) throw e;
+		} finally {
+			for (const x of all) if (x.into.isConnected) {
+				x.into.classList.remove("speaking");
+				x.into.innerHTML = renderMarkdown$1(x.text, {
+					untrusted: true,
+					glossary: false
+				});
+				x.into.append(...kept.get(x) ?? []);
+			}
+			replaying = false;
+			turnWords = [];
+			put(held);
+			paintDerivationProgress();
 			if (assisting === run) assisting = 0;
 			root.classList.remove("cp-assisting");
 			input.readOnly = false;
@@ -41773,7 +41864,13 @@ function setupCodePractice() {
 			reportSummary.textContent = scope === "quiz" ? "✦ setting a question" : scope === "grade" ? "✦ checking your answer" : "✦ AI at the keyboard";
 			if (r.plan && scope !== "pair" && scope !== "finish") await say(r.plan, bubble("cp-assist-plan"), run);
 			selectedTo = 0;
+			const turn = recording;
+			const closeStep = () => {
+				const last = turn?.steps.at(-1);
+				if (last && turn) last.to = turn.said.length;
+			};
 			for (const [k, step] of r.steps.entries()) {
+				closeStep();
 				const body = bubble("cp-assist-step");
 				const noun = scope === "fix" ? "Fix" : scope === "narrate" ? "Part" : scope === "quiz" ? "Setting it up" : scope === "grade" ? "Look here" : scope === "pair" ? hintLevel() !== "direct" ? HINT_LEVELS.find((h) => h.level === hintLevel()).noun : step.code ? "Next line" : "Hint" : scope === "finish" ? "Finishing the line" : "Step";
 				const head = el("div", "cp-assist-head");
@@ -41781,6 +41878,16 @@ function setupCodePractice() {
 				const thought = el("div", "cp-assist-say");
 				body.append(head, thought);
 				const types = step.clear ? !!input.value : !!step.code && step.code !== input.value;
+				if (turn && scope !== "quiz" && scope !== "grade") {
+					const rec = {
+						from: turn.said.length,
+						to: -1,
+						before: input.value,
+						after: types ? step.clear ? "" : step.code : null
+					};
+					turn.steps.push(rec);
+					addStepReplay(turn, rec, body);
+				}
 				clearSelection();
 				if (scope === "grade" && types) {
 					head.hidden = true;
@@ -41841,6 +41948,7 @@ function setupCodePractice() {
 				}
 				await drawn;
 			}
+			closeStep();
 			if (scope === "pair" && hintLevel() === "point") {
 				pointed = selection;
 				leaveOn = r.steps[r.steps.length - 1]?.cursor_line ?? 0;

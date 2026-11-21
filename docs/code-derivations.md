@@ -142,6 +142,10 @@ learner's questions without losing the derivation.
      never change more than its own place (not one step per move: asked once more, then the last
      step types the rest). The client selects the code about to change while the step is said,
      then types the change, and ticks the Derivations progress as each state is reached. Code
+     Every step of an assistant turn (here and in Help me) has its own ↻: it puts the
+     editor back to how that step found it and plays the turn on from there (select, say, type,
+     step after step through the closing words), then restores what the editor held. The turn's
+     Replay button does the same from the first step. Code
      replaced at the start (the source going in) dims the editor as a planted bug does. If the editor already holds other code for the target, it asks in the coach's thread first (Replace and code it, or Keep my code), and once it starts, the Derivations section folds to its header.
    - **?** on a step: makes it the current step and asks about it.
    - **✎ Let me code**: the same start as Code it (the target's block, a fresh attempt whose
