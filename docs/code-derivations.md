@@ -142,11 +142,21 @@ learner's questions without losing the derivation.
      AI-typed. **One place per step.** The client also sends `derivation_states` (each step's
      authored `code`, the target last). The server cuts the difference between consecutive states
      into moves (`backend/experts/handlers/code_assist/moves.py`: one rewritten line, or a run of
-     added or removed lines, top to bottom) and lists them in the director's note. The model only
-     talks: `follow_moves()` gives the k-th code-changing step the k-th move's code, so a step can
-     never change more than its own place (not one step per move: asked once more, then the last
-     step types the rest). The client selects the code about to change while the step is said,
-     then types the change, and ticks the Derivations progress as each state is reached. Code
+     added or removed lines, top to bottom) and lists them in the director's note. The model
+     writes no code: a step that performs move k sets `code` to `MOVE k`, and every step, talk or
+     move, carries `derivation_step` (the derivation step it belongs to). `follow_moves()` gives
+     each named move its code and `number_steps()` checks the step numbers against the moves, so a
+     step can never change more than its own place and the answer stays short (no whole-editor
+     copies, no step cap). Too few moves named: asked once more; none: the moves play with plain
+     words. The client selects the code about to change while the step is said, types the change,
+     and moves the Derivations progress by the step numbers.
+     **Resume.** A Code it stopped partway (Take back, or Question, which pauses it and carries on
+     after the answer) leaves `▶ Resume derivation` as the first Help me prompt; typing "resume"
+     does the same. It asks the expert again from the code as it is now, with the states that are
+     left. "Keep my code", when the target's editor already holds other code, carries on the same
+     way. `… from my code` prompts start a derivation from the learner's own version of the source.
+     In Let me code the progress follows the step number the assistant reports in its hints, and
+     otherwise the state the code is nearest to (line order, spacing and comments apart).
      Every step of an assistant turn (here and in Help me) has its own ↻: it puts the
      editor back to how that step found it and plays the turn on from there (select, say, type,
      step after step through the closing words). The code stays where the replay ends (or is stopped), and work goes on from it. The turn's

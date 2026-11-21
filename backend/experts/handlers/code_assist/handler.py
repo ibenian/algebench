@@ -272,41 +272,67 @@ def derivation_direction(req: CodeAssistRequest) -> str:
 
 def moves_direction(req: CodeAssistRequest, moves: list[Move]) -> str:
     """Code it, move by move: the change is already cut into one-place moves; the assistant talks each one through."""
-    return ("The editor holds the SOURCE implementation of an authored code derivation, and `expected` is its TARGET. "
-            "You turn one into the other in front of the learner by editing in place, one small move at a time, as "
-            "a person refactors: point at a piece, say what is about to change and why, change just that, go on.\n"
-            f"The change is already cut into the {len(moves)} MOVES listed at the end. Your steps that change code are "
-            "exactly those moves, in that order, ONE STEP PER MOVE: never two moves in one step, none skipped, none "
-            "added. For each, `say` names the existing code about to change (the learner sees it selected while you "
-            "talk) and says why it changes, in one or two short sentences tied to the derivation step it belongs to, "
-            "and `code` is the whole editor after that move alone: every other line exactly as it was. The code may "
-            "not run between moves; say so only if it matters.\n"
-            "Between moves you may add steps that type nothing (empty `code`): open each derivation step with what "
-            "it is for, and for a step marked LEAP say its insight in your own words, and why it holds, in such a "
-            "step BEFORE its first move, selecting the code that shows it (drawing on it when you can). Never skip "
-            "a leap. Close by comparing the cost of the source and the target.\n\n"
+    return ("The editor holds code partway along an authored code derivation, and `expected` is its TARGET. You turn "
+            "one into the other in front of the learner by editing in place, one small move at a time, as a person "
+            "refactors: point at a piece, say what is about to change and why, change just that, go on.\n"
+            f"The change is already cut into the {len(moves)} MOVES listed at the end, and the app types each one "
+            "itself. So in this turn YOU WRITE NO CODE. For the step that performs move k, set `code` to exactly "
+            "`MOVE k` (nothing else, never the editor's contents); in a step that only talks, leave `code` empty. "
+            "Give every move a step of its own, in order from MOVE 1: never two moves in one step, none skipped. "
+            "In a move's step, `say` names the existing code about to change (the learner sees it selected while "
+            "you talk) and says why it changes, in one or two short sentences tied to the derivation step it "
+            "belongs to. The code may not run between moves; say so only if it matters.\n"
+            "Between moves you may add steps that only talk: open each derivation step with what it is for, and "
+            "for a step marked LEAP say its insight in your own words, and why it holds, in such a step BEFORE its "
+            "first move, with `select` on the code that shows it (drawing on it when you can). Never skip a leap. "
+            "Leave `draft`, `notice` and `erase` empty. In EVERY step, talk or move, set `derivation_step` to the "
+            "number of the derivation step it belongs to. Close by comparing the cost of the source and the target.\n\n"
             + req.derivation.strip() + "\n\nThe moves, each for the derivation step named:\n" + describe(moves))
 
 
-def follow_moves(steps: list, moves: list[Move], typed: str) -> bool:
-    """Sets each code-changing step to its move, in order: the k-th step that changes the editor types the k-th move
-    and nothing else. Returns whether the steps were one per move; if they were fewer, the last one types the rest."""
-    typing, prev = [], typed
+def follow_moves(steps: list, moves: list[Move]) -> bool:
+    """Gives each step that names a move (``MOVE k``) that move's code: the editor after it. Moves named out of order
+    or twice only talk; a move no step named is typed with the next one that is; the last step that types ends on
+    the last move. Returns whether most moves had a step of their own (if not, the turn is worth asking for again)."""
+    at, typing = 0, []
     for step in steps:
-        changes = bool(step.code.strip()) and step.code.rstrip() != prev.rstrip() and not step.clear
-        if changes:
+        mark = re.search(r"MOVE (\d+)", step.code or "")
+        k = int(mark.group(1)) if mark else 0
+        if at < k <= len(moves):
+            step.code, at = moves[k - 1].code, k
             typing.append(step)
-            prev = step.code
         else:
             step.code = ""
-        step.draft, step.notice, step.clear, step.erase = "", "", False, []
-    for k, step in enumerate(typing):
-        step.code = moves[k].code if k < len(moves) else ""
-        if k >= len(moves):
-            step.select, step.select_line = "", 0   # nothing left to change: only its words stay
-    if typing and len(typing) < len(moves):
+    if typing and at < len(moves):
         typing[-1].code = moves[-1].code
-    return len(typing) == len(moves)
+    return len(typing) * 2 >= len(moves)
+
+
+def number_steps(steps: list, moves: list[Move]) -> None:
+    """Each step's ``derivation_step``: the derivation step it belongs to, for the client's progress. A step that types
+    a move gets that move's (worked out here, whatever the model said); a step that only talks keeps the model's
+    number when it fits between its neighbours, and otherwise takes the next move's (talk comes before its moves)."""
+    stage_of = {m.code: m.stage + 1 for m in reversed(moves)}
+    known = [stage_of.get(step.code) if step.code else None for step in steps]
+    low = 1
+    for k, step in enumerate(steps):
+        ahead = next((n for n in known[k:] if n), moves[-1].stage + 1)
+        said = step.derivation_step
+        step.derivation_step = known[k] or (said if low <= said <= ahead else ahead)
+        low = step.derivation_step
+
+
+def plain_steps(moves: list[Move]) -> list[dict]:
+    """The moves as steps with plain words, for when the assistant gave none that could be used: Code it still plays."""
+    def one(text: str) -> str:
+        line = text.strip().split("\n")[0].strip()
+        return f"`{line}`" + (" and the lines with it" if "\n" in text.strip() else "")
+    out = []
+    for m in moves:
+        say = (f"This goes in: {one(m.after)}." if not m.before else f"This is no longer needed: {one(m.before)}." if not m.after
+               else f"{one(m.before)} becomes {one(m.after)}.")
+        out.append({"say": say, "code": m.code, "explain": "", "derivation_step": m.stage + 1})
+    return out
 
 
 def guided_derivation_direction(req: CodeAssistRequest) -> str:
@@ -318,7 +344,10 @@ def guided_derivation_direction(req: CodeAssistRequest) -> str:
             "NEXT one only, in your scope's own way. Name the step. For a step marked LEAP, lead the learner to its "
             "insight with a question or a pointer before giving the change; state the insight outright only when "
             "they are stuck or ask. The keyboard is THEIRS: a remark, an answer or a question from them is answered "
-            "in words, with no code typed; type only when they ask you to write, fix or finish something.\n\n"
+            "in words, with no code typed; type only when they ask you to write, fix or finish something. In every "
+            "step set `derivation_step` to the number of the derivation step the learner is on NOW: the first one "
+            "their code has not finished, judged by what the code does, not by its exact wording (one past the "
+            "last step when the code is the target).\n\n"
             + req.derivation.strip())
 
 
@@ -394,16 +423,26 @@ def code_assist(req: CodeAssistRequest) -> dict:
     if req.scope in ("candidate", "think", "debug"):
         direction = {"candidate": candidate_direction, "think": think_direction, "debug": debug_direction}[req.scope](req)
         inputs["request"] = "\n".join(filter(None, [inputs["request"], f"[Director's note, never said aloud: {direction}]"]))
-    out = assist_code(req.scope, editor_text=req.typed, canvas=req.canvas, **inputs)
+    out = assist_code(req.scope, editor_text=req.typed, canvas=req.canvas, marks=bool(moves), **inputs)
     if out.error:
         return {"reason": out.error}
     if moves:
-        # Each step types its own move. Not one step per move: asked once more, then taken as it came.
-        if not follow_moves(out.steps, moves, req.typed):
-            again = assist_code(req.scope, editor_text=req.typed, canvas=req.canvas, **inputs)
-            if not again.error and follow_moves(again.steps, moves, req.typed):
+        # Each step types its own move, worked out here. Too few moves with a step of their own: asked once more,
+        # and failing that the moves play with plain words, so Code it never ends with nothing.
+        if not follow_moves(out.steps, moves):
+            log.info("%s all: few steps named a move (%d moves); asking again", LOG_TAG, len(moves))
+            again = assist_code(req.scope, editor_text=req.typed, canvas=req.canvas, marks=True, **inputs)
+            if not again.error and follow_moves(again.steps, moves):
                 out = again
-            log.info("%s all: the steps were not one per move (%d moves); asked again", LOG_TAG, len(moves))
+            elif not any(step.code for step in out.steps):
+                log.info("%s all: no step named a move; playing the moves with plain words", LOG_TAG)
+                return {"result": {"plan": out.plan, "steps": plain_steps(moves), "closing": out.closing}}
+        if not req.canvas:   # the canvas is focus mode's alone
+            for step in out.steps:
+                step.draw, step.erase_marks = [], []
+        log.info("%s all: %d step(s) for %d move(s)", LOG_TAG, len(out.steps), len(moves))
+        number_steps(out.steps, moves)
+        return {"result": out.model_dump(exclude={"error"})}
     if out.compare and req.scope in ("ask", "pair"):
         return {"compare": True}   # the client runs its Compare
     if out.show and req.present:

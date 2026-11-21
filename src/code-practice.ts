@@ -52,7 +52,7 @@ const LEGACY_KEY = 'algebench-code-practice', VIEW_KEY = 'algebench-code-practic
  *  each with the share of it the learner typed. */
 interface Attempt { text: string; peeked: number[]; assisted?: number[]; paired?: Record<number, number>; reviews: Record<string, number>; celebrated: string[]; reviewed?: string; issues?: {line: number; note: string}[] }
 /** Help me's reply: how it will go about it, its moves at the keyboard (each the whole editor after it), and its hand-back. */
-interface AssistPlan { plan: string; steps: {say: string; code: string; clear?: boolean; explain: string; draft?: string; notice?: string; select?: string; select_line?: number; cursor_line?: number; draw?: CodeMark[]; erase_marks?: string[]}[]; closing: string; needs_fix?: boolean }
+interface AssistPlan { plan: string; steps: {say: string; code: string; derivation_step?: number; clear?: boolean; explain: string; draft?: string; notice?: string; select?: string; select_line?: number; cursor_line?: number; draw?: CodeMark[]; erase_marks?: string[]}[]; closing: string; needs_fix?: boolean }
 /** Help me's choices kept behind "…": the everyday ones (fix, next step, compare, pair) show at once. */
 const MORE_CHOICES = new Set<AssistScope>(['narrate', 'dryrun', 'complexity', 'section', 'all', 'quiz', 'series', 'funfact', 'candidate', 'think', 'debug', 'hunt']);
 /** What the Fun fact preset asks of the assistant, and what the chat shows as the learner's message. */
@@ -340,7 +340,7 @@ export function setupCodePractice(): void {
 
     let current: CodeView | null = null, key = '', block = '', sections: CodeSection[] = [];
     /** The derivation this block is being worked through (Code it / Let me code), while Type along stays on it. */
-    let deriving: {id: string; key: string} | null = null;
+    let deriving: {id: string; key: string; floor?: number} | null = null;   // floor: steps Code it has moved past
     let focused = false, setFocus: (on: boolean) => void = () => {};
     // The Question tool put down (another block, Reset): set once it exists.
     let clearQuestion = () => {}, questionAnswered = () => {};
@@ -1079,12 +1079,13 @@ export function setupCodePractice(): void {
      * it), the source in its editor. Other code there is asked about first, in the coach's thread (the app's browser
      * pane shows no dialogs; a confirm() there reads as Cancel); `again` is the same action, answered yes.
      */
-    async function startDerivation(d: CodeDerivation, replace: boolean, again: () => void) {
+    async function startDerivation(d: CodeDerivation, replace: boolean, again: () => void, mine?: string, keep?: () => void) {
         const files = lessonCode()?.codeFiles ?? [];
         const found = [resolveImplementation(files, d.from), resolveImplementation(files, d.to)], names = derivationEndNames(files, d);
         if (!current || assisting || !found[0] || !found[1]) return null;
         // Named apart: the two ends of a version chain are the same function in two files.
-        const from = {...found[0], name: names[0]}, to = {...found[1], name: names[1]};
+        // `mine`: the learner's own version of the source is what the editor starts from, not the lesson's.
+        const from = {...found[0], name: mine === undefined ? names[0] : 'your code', ...(mine === undefined ? {} : {code: mine})}, to = {...found[1], name: names[1]};
         stopPresenting();closeAlternatives();closeCompare();
         // The click itself folds Derivations to its header: the editor and the coach's thread (where a question about
         // code already there is asked) take the room at once, not after the move to the target.
@@ -1126,7 +1127,10 @@ export function setupCodePractice(): void {
                 const b = el('button', 'cp-help-btn');b.type = 'button';b.textContent = label;b.title = title;
                 b.addEventListener('click', () => { row.remove();act(); });return b;
             };
-            row.append(choice('Replace and start', `Start again from ${from.name}`, again), choice('Keep my code', 'Leave the editor as it is', () => {}));
+            row.append(choice('Replace and start', `Start again from ${from.name}`, again), choice('Keep my code', `Carry on toward ${to.name} from the code that is there`, () => {
+                // Kept: the derivation goes on from the code as it is, not from its source.
+                deriving = {id: d.id, key};paintDerivationProgress();keep?.();
+            }));
             body.append(row);
             return null;
         }
@@ -1153,17 +1157,20 @@ export function setupCodePractice(): void {
         return {from, to};
     }
     /** Code it: the assistant turns the source into the target, briefed with the derivation (see startDerivation). */
-    async function codeIt(d: CodeDerivation, replace = false) {
-        const ends = await startDerivation(d, replace, () => void codeIt(d, true));
+    async function codeIt(d: CodeDerivation, replace = false, mine?: string) {
+        const ends = await startDerivation(d, replace, () => void codeIt(d, true, mine), mine,
+            () => { derivation.fold(true);codeItAt = {id: d.id, key, done: 0};resumeAfter = null;resumeCodeIt(); });
         if (!ends) return;
         const {from, to} = ends;
         // The coding takes the room: Derivations folds to its header (a click there brings the steps back).
         derivation.fold(true);
-        await assist('all', `Turn ${from.name} into ${to.name}: ${d.title}.`, {
+        codeItAt = {id: d.id, key, done: 0};   // under way: stopped partway, it can be resumed
+        await assist('all', mine === undefined ? `Turn ${from.name} into ${to.name}: ${d.title}.`
+            : `Turn my own code into ${to.name}: ${d.title}. The editor holds MY version of the source, not the lesson's: work from it as it is, keeping my names and lines where they survive.`, {
             derivation: derivationBrief(d, from.name, to.name),
             // The authored states, the target last: the change is cut into one-place moves between them.
             states: d.steps.flatMap((s, k) => { const code = s.code ?? (k === d.steps.length - 1 ? to.code : null);return code ? [{step: k + 1, code}] : []; }),
-            display: `Code it: ${d.title}, from ${from.name} to ${to.name}.`,
+            display: mine === undefined ? `Code it: ${d.title}, from ${from.name} to ${to.name}.` : `${intentInfo(d.intent).label} from my code: ${d.title}, to ${to.name}.`,
         });
     }
     /**
@@ -1172,7 +1179,14 @@ export function setupCodePractice(): void {
      * the Derivations section ticks off each step the code reaches.
      */
     async function letMeCode(d: CodeDerivation, replace = false) {
-        const ends = await startDerivation(d, replace, () => void letMeCode(d, true));
+        const ends = await startDerivation(d, replace, () => void letMeCode(d, true), undefined, () => {
+            // The code there is kept: the learner carries on from it, with the same help along the derivation.
+            const names = derivationEndNames(lessonCode()?.codeFiles ?? [], d);
+            const text = `Your turn: carry on from the code that is there, toward ${names[1]}. Ask in a # comment, or use Help me or Pair with me when you want a hand.`;
+            offerHelp(message('assistant', Object.assign(el('div', 'cp-assist cp-assist-close'), {textContent: text})));
+            if (speakOn()) window.algebenchSpeakText?.(text, undefined, 'coach');
+            derivation.fold(true);input.focus();
+        });
         if (!ends) return;
         const {from, to} = ends, leaps = d.steps.filter(s => s.leap).length;
         message('user', Object.assign(el('div', ''), {textContent: `Let me code it: ${d.title}, from ${from.name} to ${to.name}.`}));
@@ -1195,7 +1209,8 @@ export function setupCodePractice(): void {
         const d = deriving && deriving.key === key ? findDerivation(lessonCode(), deriving.id) : null;
         if (!d || activeDerivation()?.id !== d.id) return;
         const to = resolveImplementation(lessonCode()?.codeFiles ?? [], d.to);
-        if (to) derivation.setProgress(derivationProgress(d, to.code, input.value));
+        // The steps the code has reached, or (Code it) the ones the assistant has moved past, whichever is further.
+        if (to) derivation.setProgress(Math.min(d.steps.length, Math.max(deriving?.id === d.id ? deriving.floor ?? 0 : 0, derivationProgress(d, to.code, input.value))));
     }
     /** In Alternatives, an authored derivation between the two sides (either way round) is offered as its intent. */
     function paintAltDerivation(left: AltSource | null, right: AltSource | null) {
@@ -1216,6 +1231,11 @@ export function setupCodePractice(): void {
     let altFrom = {focused: false, open: true};
     let alternating = false, altShown: {left: AltSource; right: AltSource} | null = null, altAbout: CompareMatch | null = null;
     const altGroup = (): AltGroup | null => altOverride ?? (current ? blockAlternatives((state.lessonSpec as LessonFormat | null)?.codeFiles ?? [], {file: current.file.id, from: current.from, to: current.to}) : null);
+    // Code it, stopped partway (a question asked meanwhile, or Take back): which derivation, on which block, and how
+    // many of its steps were done. Resuming asks the expert again, from the code as it is NOW (the learner may have
+    // changed it) through the steps that are left.
+    interface CodeItAt { id: string; key: string; done: number }
+    let codeItAt: CodeItAt | null = null, resumeAfter: CodeItAt | null = null, turnsOpen = 0;
     /** Offered only on code the lesson gives alternatives for, with how many. */
     function paintAltTool() {
         const group = alternating ? null : altGroup();
@@ -1252,7 +1272,7 @@ export function setupCodePractice(): void {
     const QUESTION_HINT = 'Ask, point out an issue, or ask for a change…';
     const editorQuestion = createQuestionLayer({host: editor, view: editor, slack: 80, charWidth: () => { measure();return charWidth; },
         rows: () => { const text = input.value.split('\n');return text.map((t, k) => ({side: 'yours', line: k + 1, el: paint.children[k] as HTMLElement, hit: paint.children[k] as HTMLElement, text: t})).filter(r => r.el); },
-        marksWithin: box => canvas.within(box), placeholder: QUESTION_HINT, maxLength: 380, cancelled: () => paintQuestion(false),
+        marksWithin: box => canvas.within(box), placeholder: QUESTION_HINT, maxLength: 380, cancelled: () => { paintQuestion(false);resumeCodeIt(); },
         send: async (pick, words) => { paintQuestion(false);await assist('ask', questionRequest(pick, words, 600, () => 'my code')); }});
     const compareQuestion = createQuestionLayer({host: compareView.grid, view: compareHost, charWidth: () => { measure();return charWidth; },
         rows: () => compareView.rows(), marksWithin: box => compareView.within(box), placeholder: QUESTION_HINT, maxLength: 380, cancelled: () => paintQuestion(false),
@@ -1265,8 +1285,19 @@ export function setupCodePractice(): void {
     clearQuestion = stopQuestion;
     questionAnswered = () => { editorQuestion.answered();compareQuestion.answered();altQuestion.answered(); };
     questionTool.addEventListener('click', () => {
-        if (questionTool.getAttribute('aria-pressed') === 'true') { stopQuestion();return; }
-        if (assisting || !current) return;
+        if (questionTool.getAttribute('aria-pressed') === 'true') { stopQuestion();resumeCodeIt();return; }
+        if (!current) return;
+        if (assisting) {
+            // In the middle of Code it: it pauses on the step it is on, the question is asked, and it carries on.
+            if (!codeItAt || replaying || codeItAt.key !== key) return;
+            resumeAfter = codeItAt;stopAssist();
+            void (async () => {
+                for (let waited = 0; turnsOpen && waited < 15000; waited += 50) await sleep(50);   // the turn hands back first
+                if (assisting || !resumeAfter) return;
+                stopQuestion();paintQuestion(true);questionLayer().start();
+            })();
+            return;
+        }
         stopQuestion();paintQuestion(true);
         // Code already selected in the editor is what the question is about.
         const a = input.selectionStart, b = input.selectionEnd;
@@ -1280,6 +1311,21 @@ export function setupCodePractice(): void {
     const recentTurns = () => turns.slice(-4).join('\n').slice(-2800);
     let selectedTo = 0, selection: [number, number] | null = null, kept: [number, number] | null = null, caretAt = 0;
     let assisting = 0, assistSeq = 0, charWidth = 0;
+    function resumeCodeIt() {
+        const at = resumeAfter ?? codeItAt;resumeAfter = null;
+        const d = at && at.key === key ? findDerivation(lessonCode(), at.id) : null;
+        if (!at || !d || assisting) return;
+        const files = lessonCode()?.codeFiles ?? [], to = resolveImplementation(files, d.to), [fromName, toName] = derivationEndNames(files, d);
+        if (!to) return;
+        // The steps the code has reached count as done, whichever is further: where it stopped, or where the code is now.
+        const done = Math.max(at.done, derivationProgress(d, to.code, input.value));
+        const states = d.steps.flatMap((x, k) => { const code = x.code ?? (k === d.steps.length - 1 ? to.code : null);return code && k + 1 > done ? [{step: k + 1, code}] : []; });
+        if (!states.length) { message('assistant', Object.assign(el('div', 'cp-assist cp-assist-close'), {textContent: `The code is already ${toName}: nothing is left of this derivation.`}));codeItAt = null;return; }
+        codeItAt = {id: d.id, key, done};
+        void assist('all', `Carry on the derivation from the code as it is now: it is partway from ${fromName} to ${toName}. Derivation steps 1 to ${done} are done; do not repeat or explain them again. The learner may have changed the code: work from what is there.`.slice(0, 590), {
+            derivation: derivationBrief(d, fromName, toName), states, display: `Resume: ${d.title}, from the code as it is.`,
+        });
+    }
     // The question waiting for the learner's answer, and the ones asked on this block (so none is asked twice).
     let quiz: {question: string; kind: 'type' | 'answer'; answerKey: string; setup: string; card: HTMLElement} | null = null;
     let askedQuestions: string[] = [];
@@ -1459,9 +1505,10 @@ export function setupCodePractice(): void {
      * A line finished (Enter): the assistant looks at it, then hints or starts the next. Enter on an empty line is a
      * turn too: the learner has nothing to add there, and hands over after the last line they wrote.
      */
-    function pairLineDone(finished: string) {
+    function pairLineDone(finished: string, sameLine = false) {
         if (!pairing || assisting) return;
-        const lines = input.value.split('\n'), j = caretLine() - 1, text = lines[j] ?? '';
+        // After Enter the finished line is the one above the caret; handed over with no new line, it is the caret's own.
+        const lines = input.value.split('\n'), j = caretLine() - (sameLine ? 0 : 1), text = lines[j] ?? '';
         if (j < 0) return;
         // Empty or not by the line Enter was pressed on: trimming blank lines after it may have moved the caret up.
         if (finished.trim()) { if (text.trim()) void assist('pair', `I just finished line ${j + 1}: \`${text.trim()}\``);return; }
@@ -1643,6 +1690,24 @@ export function setupCodePractice(): void {
         const more = el('button', 'cp-help-btn cp-help-more');more.type = 'button';more.textContent = '…';
         more.title = 'More: walk through, dry run, complexity, finish or write it all, questions, quiz, fun fact, think it through, a bug for you to find, a bug of yours for me to debug, you be the candidate';
         more.addEventListener('click', () => { extra.forEach(b => { b.hidden = false; });more.remove(); });
+        // Code it stopped partway on this block: carrying it on is the first choice.
+        const paused = codeItAt && codeItAt.key === key ? findDerivation(lessonCode(), codeItAt.id) : null;
+        if (paused) {
+            const b = el('button', 'cp-help-btn cp-resume');b.type = 'button';b.textContent = '▶ Resume derivation';
+            b.title = `Carry on “${paused.title}” from the code as it is now: the assistant works out the steps that are left`;
+            b.addEventListener('click', () => { resumeAfter = null;resumeCodeIt(); });row.append(b);
+        }
+        // Where this code can go, starting from what the learner has written, not from the lesson's version of it.
+        if (!paused && input.value.trim()) {
+            const leaving = derivationsHere(), files = lessonCode()?.codeFiles ?? [];
+            for (const d of leaving) {
+                const info = intentInfo(d.intent), toName = derivationEndNames(files, d)[1];
+                const b = el('button', 'cp-help-btn cp-from-mine');b.type = 'button';
+                b.textContent = `${info.icon} ${info.label} from my code${leaving.filter(x => x.intent === d.intent).length > 1 ? `: ${toName}` : ''}`;
+                b.title = `${d.title}: the assistant starts from your code as it is and turns it into ${toName}, one step at a time`;
+                b.addEventListener('click', () => void codeIt(d, false, input.value));row.append(b);
+            }
+        }
         for (const [scope, text, title] of choices) {
             // Pair with me stays beside the hint level it goes by, last on the row; "…" comes before them.
             if (scope === 'pairing') { row.append(more);if (input.value.trim()) row.append(compareChoice()); }
@@ -2204,6 +2269,8 @@ export function setupCodePractice(): void {
     /** `extra`: Code it's derivation brief for the expert, and what the learner's message shows in place of the request. */
     async function assist(scope: AssistScope, request = '', extra: {derivation?: string; display?: string; states?: {step: number; code: string}[]} = {}) {
         if (!current || !score || assisting) return;
+        // "resume" (or "continue") after Code it was stopped: the derivation carries on from the code as it is.
+        if (scope === 'ask' && codeItAt?.key === key && /^\s*(resume|continue|carry on|go on|keep going)\b[\s.!]*$/i.test(request)) { resumeAfter = null;resumeCodeIt();return; }
         // A walk-through still playing (one asked for in the chat) ends here: this turn takes the voice and the pointer.
         stopPresenting();
         closeAlternatives();closeCompare();
@@ -2315,6 +2382,7 @@ export function setupCodePractice(): void {
         // The candidate's turn ended on a question to the interviewer: it waits for their answer.
         let candidateWaits = false, huntDone = false, huntShown = false;
         const hintWas = asked === 'Give me a hint.';
+        turnsOpen++;
         try {
             const where = {language: current.file.language ?? '', expected: block, first_line: current.from,
                 section: focus ? {title: focus.title, hint: focus.hint ?? '', start: focus.from, end: focus.to} : null, typed: input.value};
@@ -2353,6 +2421,8 @@ export function setupCodePractice(): void {
                 }
                 // Nothing left to write: pairing is done. Below direct only a finished, right block ends it.
                 if (scope === 'pair' && out.reason && (out.complete || hintLevel() === 'direct')) pairing = false;
+                // The code is done and right: every step of the derivation it was following is done.
+                if (scope === 'pair' && out.complete && deriving?.key === blockKey) { deriving.floor = 99;paintDerivationProgress(); }
                 if (scope === 'hunt' && out.reason) {
                     // A turn of talk: whether the bug is found now, or was shown.
                     huntDone = !!out.complete;huntShown = !!(out as {shown?: boolean}).shown;
@@ -2395,6 +2465,11 @@ export function setupCodePractice(): void {
             const closeStep = () => { const last = turn?.steps.at(-1);if (last && turn) last.to = turn.said.length; };
             for (const [k, step] of r.steps.entries()) {
                 closeStep();
+                // Code it: how far it has got, should it be stopped and resumed.
+                if (scope === 'all' && codeItAt?.key === blockKey) {
+                    const d = findDerivation(lessonCode(), codeItAt.id), to = d ? resolveImplementation(lessonCode()?.codeFiles ?? [], d.to) : null;
+                    if (d && to) codeItAt.done = Math.max(codeItAt.done, derivationProgress(d, to.code, input.value));
+                }
                 const body = bubble('cp-assist-step');
                 const noun = scope === 'fix' ? 'Fix' : scope === 'narrate' ? 'Part' : scope === 'quiz' ? 'Setting it up' : scope === 'grade' ? 'Look here'
                     : scope === 'pair' ? (hintLevel() !== 'direct' ? HINT_LEVELS.find(h => h.level === hintLevel())!.noun : step.code ? 'Next line' : 'Hint') : scope === 'finish' ? 'Finishing the line' : 'Step';
@@ -2405,6 +2480,9 @@ export function setupCodePractice(): void {
                 // A step that types nothing points first, then talks; one that types points at what it typed, after.
                 // Emptying the editor (asked for) is typing too: every line deleted.
                 const types = step.clear ? !!input.value : !!step.code && step.code !== input.value;
+                // Code it: each step, talk or move, says which derivation step it is on: the ones before it are done.
+                // Let me code: the assistant says which step the learner's code is on, whatever its wording.
+                if (step.derivation_step && deriving?.key === blockKey) { deriving.floor = Math.max(deriving.floor ?? 0, step.derivation_step - 1);paintDerivationProgress(); }
                 if (turn && scope !== 'quiz' && scope !== 'grade') {
                     const rec: StepRecord = {from: turn.said.length, to: -1, before: input.value, after: types ? (step.clear ? '' : step.code) : null};
                     turn.steps.push(rec);addStepReplay(turn, rec, body);
@@ -2482,7 +2560,7 @@ export function setupCodePractice(): void {
             else if (scope === 'pair' || scope === 'finish') { if (r.closing && !r.steps.length) { pairing = false;await say(r.closing, bubble('cp-assist-close'), run); } }
             else if (STAGED.has(scope) || scope === 'hunt') { if (r.closing) await say(r.closing, bubble('cp-assist-close'), run); }
             else await say(r.closing || 'Over to you.', bubble('cp-assist-close'), run);
-            ended = true;
+            ended = true;if (scope === 'all' && extra.derivation) codeItAt = null;
         } catch (e) {
             waiting.remove();
             if (!(e instanceof Stopped) && assisting === run) message('assistant', Object.assign(el('div', 'cp-report-reason'), {textContent: (e as Error).message}));
@@ -2492,6 +2570,11 @@ export function setupCodePractice(): void {
             if (turnWords.length && key === blockKey) turns.push(`Learner: ${asked && own ? `${own}` : asked ?? ''}\nYou: ${turnWords.join(' ')}`);
             handBack(run, blockKey, exactBefore, assistedBefore, ended);
             endRecording();
+            turnsOpen--;
+            // The question that paused Code it is answered: the derivation carries on from the step it was on.
+            if (scope === 'ask' && resumeAfter) { if (ended && key === blockKey) window.setTimeout(resumeCodeIt, 900);else resumeAfter = null; }
+            // Any other turn started meanwhile leaves the paused one behind.
+            else if (scope !== 'all' && scope !== 'ask') resumeAfter = null;
             if (compareNext && key === blockKey) { void compare(false);return; }
             if (scope === 'hunt' && hunt && key === blockKey) {
                 hunt.seen = input.value;
@@ -2667,17 +2750,23 @@ export function setupCodePractice(): void {
             if (!edit) return;
             input.setSelectionRange(edit.from, edit.to);insert(edit.insert);
             input.setSelectionRange(edit.start, edit.end);
-        } else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !pairing) {
-            e.preventDefault();void review(true);
+        } else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !e.shiftKey && !e.isComposing) {
+            // Cmd/Ctrl+Enter gives up the turn as Enter does, with no new line: the hunt hears what was reasoned, a
+            // pairing partner takes the line the caret is on, and otherwise the coach reviews at once.
+            e.preventDefault();
+            const start = input.value.lastIndexOf('\n', input.selectionStart - 1) + 1;
+            if (hunt) huntSaid();
+            else if (pairing) pairLineDone(input.value.slice(start, input.selectionStart), true);
+            else void review(true);
         } else if (e.key === 'Enter' && !e.isComposing) {
             e.preventDefault();
             const start = input.value.lastIndexOf('\n', input.selectionStart - 1) + 1;
             const line = input.value.slice(start, input.selectionStart);
             const indent = /^\s*/.exec(line)![0] + (/[:{[(]\s*$/.test(line) ? INDENT : '');
             insert('\n' + indent);
-            // With Shift (or, while pairing, Cmd/Ctrl) it is only a new line: the AI doesn't take a turn. Shift also keeps
-            // the blank lines at the end, so the learner can leave room.
-            const quiet = e.shiftKey || e.metaKey || e.ctrlKey;
+            // With Shift it is only a new line: the AI doesn't take a turn, and the blank lines at the end are kept, so
+            // the learner can leave room.
+            const quiet = e.shiftKey;
             if (hunt) { if (!quiet) huntSaid(); }
             else if (pairing) { if (!e.shiftKey) trimPairTail();if (!quiet) pairLineDone(line); }
             else if (coachOn() && !quiet) void review(false);

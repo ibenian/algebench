@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-    resolveImplementation, incomingDerivations, outgoingDerivations, groupByIntent, derivationBetween, derivationContext, derivationAltGroup,
+    resolveImplementation, incomingDerivations, outgoingDerivations, derivationProgress, groupByIntent, derivationBetween, derivationContext, derivationAltGroup,
     intentInfo, leapCount, refFromAltId, altSourceId, resolvedDerivations,
 } from './code-derivations.js';
 import type { DerivationLesson } from './code-derivations.js';
@@ -126,4 +126,15 @@ test('Let me code ticks off the steps the editor has reached, by the authored st
     assert.equal(derivationProgress(memo, target, 'def fib_memo(n, memo):\n    return n'), 2, 'step b reached, a before it');
     assert.equal(derivationProgress(memo, target, 'def fib_memo(n, memo):  # shared memo\n\n    # base\n    return n  '), 2, 'comments and blank lines do not count');
     assert.equal(derivationProgress(memo, target, target), 3, 'the target is the last step');
+});
+
+test('progress follows the learner\'s own code: order, spacing and comments apart', () => {
+    const state = 'def f(nums):\n    n = len(nums)\n    start, end = 0, 0  # the layer\n    jumps = 0\n    return jumps';
+    const target = 'def g(nums):\n    n = len(nums)\n    end = 0\n    jumps = 0\n    reach = 0\n    return jumps';
+    const dv = {id: 'x', title: 'x', intent: 'optimize', from: {file: 'a'}, to: {file: 'b'}, steps: [{id: 'leap', title: 'leap'}, {id: 's', title: 's', code: state}, {id: 't', title: 't'}]} as never;
+    // The learner's version of the state: two lines swapped, no comment, other spacing.
+    assert.equal(derivationProgress(dv, target, 'def f(nums):\n    n=len(nums)\n    jumps = 0\n    start,end = 0,0\n\n    return jumps'), 2);
+    assert.equal(derivationProgress(dv, target, target.replace('reach = 0', 'reach=0  # mine')), 3);
+    // Code that is neither state is nowhere yet.
+    assert.equal(derivationProgress(dv, target, 'def f(nums):\n    pass'), 0);
 });

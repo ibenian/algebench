@@ -556,19 +556,51 @@ def test_derivation_moves_change_one_place_each_and_reach_every_state():
         before = m.code
 
 
-def test_follow_moves_gives_each_typing_step_its_move():
+def test_follow_moves_gives_each_named_move_its_code():
     from types import SimpleNamespace as Step
-    from backend.experts.handlers.code_assist.handler import follow_moves
+    from backend.experts.handlers.code_assist.handler import follow_moves, plain_steps
     from backend.experts.handlers.code_assist.moves import derivation_moves
 
     moves = derivation_moves(_MOVES_SOURCE, [_MOVES_STATE])
-    step = lambda code: Step(say="…", code=code, clear=False, draft="x", notice="y", erase=[1], select="", select_line=0)
-    # A step that only talks, then one per move (their own code is ignored: the move's is typed).
-    steps = [step("")] + [step(f"anything {k}") for k in range(len(moves))]
-    assert follow_moves(steps, moves, _MOVES_SOURCE)
+    step = lambda code: Step(say="…", code=code)
+    # A step that only talks, then one per move: each gets the editor after its move.
+    steps = [step("")] + [step(f"MOVE {k}") for k in range(1, len(moves) + 1)]
+    assert follow_moves(steps, moves)
     assert [s.code for s in steps] == [""] + [m.code for m in moves]
-    assert all(not s.draft and not s.notice for s in steps)
-    # Everything lumped into one step: not one per move, and that step still ends on the last state.
-    lumped = [step(_MOVES_STATE)]
-    assert not follow_moves(lumped, moves, _MOVES_SOURCE)
+    # A move named twice or out of order only talks; a skipped move is typed with the next one named.
+    steps = [step("MOVE 1"), step("MOVE 1"), step("MOVE 3"), step("MOVE 2")]
+    assert follow_moves(steps, moves)
+    assert steps[1].code == "" and steps[3].code == ""
+    # One step for everything: not enough, and that step still ends on the last state.
+    lumped = [step("MOVE 1")]
+    assert not follow_moves(lumped, moves)
     assert lumped[0].code == moves[-1].code
+    # With no usable steps at all the moves still play, in plain words.
+    plain = plain_steps(moves)
+    assert [p["code"] for p in plain] == [m.code for m in moves] and all(p["say"] for p in plain)
+
+
+def test_marked_steps_keep_only_the_move_named():
+    from backend.experts.modules.code_assist.intent import marked_steps
+    from backend.experts.modules.code_assist.signature import AssistStep
+
+    steps = marked_steps([AssistStep(say="Why it holds.", code=""), AssistStep(say="Rename it.", code="move 2"),
+                          AssistStep(say="", code="MOVE 3"), AssistStep(say="Whole editor sent.", code="def f():\n    pass")])
+    assert [s.code for s in steps] == ["", "MOVE 2", ""]
+
+
+def test_number_steps_gives_every_step_its_derivation_step():
+    from types import SimpleNamespace as Step
+    from backend.experts.handlers.code_assist.handler import follow_moves, number_steps
+    from backend.experts.handlers.code_assist.moves import Move, derivation_moves
+
+    moves = [Move(m.stage + 1, m.before, m.after, m.code) for m in derivation_moves(_MOVES_SOURCE, [_MOVES_STATE, _MOVES_TARGET])]
+    first = sum(m.stage == 1 for m in moves)
+    step = lambda code, said=0: Step(say="…", code=code, derivation_step=said)
+    # Talk before the moves of each state; the model numbered the first talk 1 (a leap with no code) and one wrongly.
+    steps = [step("", 1)] + [step(f"MOVE {k}", 9) for k in range(1, first + 1)] + [step("", 0)] + [step(f"MOVE {k}") for k in range(first + 1, len(moves) + 1)]
+    assert follow_moves(steps, moves)
+    number_steps(steps, moves)
+    numbers = [s.derivation_step for s in steps]
+    assert numbers == [1] + [2] * first + [3] * (len(moves) - first + 1)
+    assert numbers == sorted(numbers)

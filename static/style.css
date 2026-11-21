@@ -6609,6 +6609,12 @@ body.cp-focus-mode #kg-layer { z-index: 9550; }   /* a graph opened from the sta
 .cp-deriv-targets { flex-direction: column; align-items: stretch; }
 .cp-deriv-target { text-align: left; flex-wrap: wrap; }
 .cp-deriv-target-title { font-weight: 400; color: var(--muted-color); }
+/* Ask AI on what a derivation says: beside the text, there when the text is hovered (or the button has the keyboard). */
+.cp-deriv-desc:hover .cp-deriv-ai, .cp-deriv-step-desc:hover .cp-deriv-ai, .cp-deriv-insight:hover .cp-deriv-ai,
+.cp-deriv-choice-wrap:hover .cp-deriv-ai, .cp-deriv-ai:focus-visible, .cp-deriv-ai[aria-busy="true"] { opacity: 1; }
+.cp-deriv-choice-wrap { position: relative; }
+.cp-deriv-choice-wrap > .cp-deriv-choice { width: 100%; padding-right: 30px; }
+.cp-deriv-choice-wrap > .cp-deriv-ai { position: absolute; top: 5px; right: 6px; margin: 0; }
 .cp-deriv-menu { display: flex; flex-direction: column; gap: 6px; }
 .cp-deriv-group-label { font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted-color); }
 .cp-deriv-group-label:not(:first-child) { margin-top: 6px; }
@@ -6713,6 +6719,7 @@ body.cp-focus-mode #kg-layer { z-index: 9550; }   /* a graph opened from the sta
 .cp-assist { border-left: 2px solid var(--ai-tone); padding-left: 8px; }
 .cp-assist-head { font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ai-tone); margin-bottom: 2px; }
 .cp-assist-step.typing .cp-assist-head::after { content: ' · typing…'; font-weight: 500; text-transform: none; letter-spacing: 0; }
+.cp-help-btn.cp-resume { color: var(--ai-tone); border-color: color-mix(in srgb, var(--ai-tone) 55%, transparent); font-weight: 600; }
 .cp-step-replay { float: right; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; margin: -2px -2px 0 6px; padding: 0; border: 0; border-radius: 5px; background: none; color: var(--ai-tone); opacity: .45; cursor: pointer; }
 .cp-step-replay svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .cp-step-replay:hover, .cp-step-replay:focus-visible { opacity: 1; background: color-mix(in srgb, var(--ai-tone) 14%, transparent); }

@@ -7,12 +7,20 @@
  */
 import { activeDerivation, groupByIntent, intentInfo, leapCount, setActiveDerivation } from '/code-derivations.js';
 import type { CodeDerivation } from '/code-derivations.js';
+import { makeAiAskButton } from '/labels.js';
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: string): HTMLElementTagNameMap[K] {
     const e = document.createElement(tag);e.className = cls;if (text !== undefined) e.textContent = text;return e;
 }
 function button(cls: string, text: string, title: string, onClick: (e: MouseEvent) => void) {
     const b = el('button', cls, text);b.type = 'button';b.title = title;b.addEventListener('click', onClick);return b;
+}
+
+/** The app's Ask AI button, shown when its text is hovered: click asks the tutor, ⌘-click puts the question in the chat to edit first. */
+function askButton(title: string, prompt: () => string): HTMLButtonElement {
+    const b = makeAiAskButton('ai-ask-btn cp-deriv-ai', `${title}. ⌘-click to edit the question first`, prompt);
+    b.addEventListener('click', e => e.stopPropagation());
+    return b;
 }
 
 export interface DerivationViewHooks {
@@ -91,7 +99,10 @@ export function createDerivationView(hooks: DerivationViewHooks) {
                 route.append(el('code', 'cp-deriv-target-to', `${from} → ${to}`));
                 if (leaps) route.append(el('span', 'cp-deriv-leaps', `✦ ${leaps} leap${leaps === 1 ? '' : 's'}`));
                 b.append(el('span', 'cp-deriv-target-title', d.title), route);
-                list.append(b);
+                const wrap = el('div', 'cp-deriv-choice-wrap');
+                wrap.append(b, askButton('Ask AI what this derivation is about', () =>
+                    `What is the derivation “${d.title}” (${from} → ${to}) about? Say in a few sentences what changes and why it is worth doing, without walking through its steps yet.${d.description ? ` Its description: “${d.description}”` : ''}`));
+                list.append(wrap);
             }
             menu.append(list);
         };
@@ -108,7 +119,11 @@ export function createDerivationView(hooks: DerivationViewHooks) {
         const route = el('div', 'cp-deriv-route');
         route.append(el('span', `cp-deriv-chip cp-deriv-intent-${d.intent}`, `${info.icon} ${info.label}`), el('code', '', from), el('span', 'cp-deriv-arrow', '→'), el('code', '', to));
         card.append(route);
-        if (d.description) card.append(el('div', 'cp-deriv-desc', d.description));
+        if (d.description) {
+            const desc = el('div', 'cp-deriv-desc', d.description);
+            desc.append(askButton('Ask AI about this description', () => `About the derivation “${d.title}” (${from} → ${to}): explain this in more detail, with a small example: “${d.description}”`));
+            card.append(desc);
+        }
         if (d.concepts?.length) {
             const concepts = el('div', 'cp-deriv-concepts');
             for (const id of d.concepts) concepts.append(el('span', 'cp-deriv-concept', hooks.conceptLabel(id)));
@@ -129,11 +144,16 @@ export function createDerivationView(hooks: DerivationViewHooks) {
             if (s.leap) row.append(el('span', 'cp-deriv-leap-badge', '✦ Leap'));
             row.append(button('cp-deriv-step-ask', '?', `Ask the tutor about this step. ⌘-click to edit the question first`, e => { select(s.id);hooks.ask(hooks.stepPrompt(d, s.id), e); }));
             li.append(row);
-            if (s.description) li.append(el('div', 'cp-deriv-step-desc', s.description));
+            if (s.description) {
+                const desc = el('div', 'cp-deriv-step-desc', s.description);
+                desc.append(askButton('Ask AI about this step', () => { select(s.id);return hooks.stepPrompt(d, s.id); }));
+                li.append(desc);
+            }
             if (s.leap) {
                 const insight = el('div', 'cp-deriv-insight');
                 const reveal = button('cp-deriv-reveal', 'Reveal the insight', 'Try to say what makes this step possible first', () => {
-                    insight.replaceChildren(el('span', 'cp-deriv-insight-key', 'Insight: '), document.createTextNode(s.leap!.insight));
+                    insight.replaceChildren(el('span', 'cp-deriv-insight-key', 'Insight: '), document.createTextNode(s.leap!.insight),
+                        askButton('Ask AI why this insight holds', () => `In the derivation “${d.title}” (${from} → ${to}), step “${s.title}” rests on this insight: “${s.leap!.insight}” Why does it hold, and how would I have found it myself? Show it on a small example.`));
                 });
                 insight.append(reveal);li.append(insight);
             }

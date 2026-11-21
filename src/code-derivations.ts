@@ -256,20 +256,37 @@ function codeShape(code: string): string {
     return code.split('\n').map(l => l.replace(/\s+#.*$/, '').replace(/\s+$/, '')).filter(l => l.trim() && !/^\s*#/.test(l)).join('\n');
 }
 
+/** A line as it counts when two versions of code are compared: no comment, no indentation, spacing evened out. */
+const lineShape = (line: string): string => line.replace(/\s+#.*$/, '').trim().replace(/\s+/g, ' ').replace(/\s*([(),:[\]=+\-*/<>])\s*/g, '$1');
+
+/** How alike two pieces of code are, as sets of lines (order and layout aside): 1 when each holds every line of the other. */
+function alike(a: string, b: string): number {
+    const lines = (code: string) => codeShape(code).split('\n').map(lineShape).filter(Boolean);
+    const x = lines(a), y = lines(b);
+    if (!x.length || !y.length) return 0;
+    const inY = new Set(y), inX = new Set(x);
+    return Math.min(x.filter(l => inY.has(l)).length / x.length, y.filter(l => inX.has(l)).length / y.length);
+}
+
 /**
  * Let me code: how many of the derivation's steps the learner's code has reached, by the authored states (each step's
- * `code`, and the target's at the last step). The furthest step whose state the editor matches counts, with every
- * step before it; 0 until one is reached. Comments and blank lines don't count against a match.
+ * `code`, and the target's at the last step). The furthest step whose state the editor holds counts, with every step
+ * before it; 0 until one is reached. A learner's code is theirs: comments, blank lines, spacing and the order of
+ * lines don't count against a match, and the state it is nearest to is the one it has reached.
  */
 export function derivationProgress(d: CodeDerivation, targetCode: string, typed: string): number {
-    const now = codeShape(typed);
-    let done = 0;
+    let done = 0, best = 0;
     d.steps.forEach((s, k) => {
         const state = s.code ?? (k === d.steps.length - 1 ? targetCode : null);
-        if (state !== null && codeShape(state) === now) done = k + 1;
+        if (state === null) return;
+        const score = alike(state, typed);
+        // All its lines, or (the layout apart) the nearest state and near enough: later states win a tie.
+        if (score >= MATCH && score >= best) { best = score;done = k + 1; }
     });
     return done;
 }
+/** How alike the code and a state must be for the state to count as reached. */
+const MATCH = 0.9;
 
 /** What the chat is asked when the learner starts a guided derivation: the tutor's obligations are in its prompt. */
 export function guidePrompt(d: CodeDerivation): string {

@@ -186,7 +186,11 @@ def clean_steps(raw, *, talk_only: bool = False, drafts: bool = True, editor: st
             line = max(0, int(s.select_line or 0)) if select else 0
         except (TypeError, ValueError):
             line = 0
-        steps.append(CanvasStep(say=_clean(s.say), code=code, clear=clear, draw=marks, erase_marks=gone, erase=sorted(erase), select=select, select_line=line, explain=_clean(s.explain),
+        try:
+            number = max(0, int(getattr(s, "derivation_step", 0) or 0))
+        except (TypeError, ValueError):
+            number = 0
+        steps.append(CanvasStep(say=_clean(s.say), code=code, clear=clear, derivation_step=number, draw=marks, erase_marks=gone, erase=sorted(erase), select=select, select_line=line, explain=_clean(s.explain),
                                 cursor_line=max(0, int(s.cursor_line or 0)), draft=draft if keep else "", notice=_clean(s.notice) if keep else ""))
     return steps
 
@@ -206,9 +210,45 @@ def partial_steps(raw, editor: str) -> list[int]:
     return out
 
 
-def assist_code(scope: str, editor_text: str = "", canvas: bool = False, **inputs) -> CodeAssist:
+#: A step's `code` when the code of each step is worked out by the caller: the move it performs, by number.
+MOVE_MARK = re.compile(r"\bMOVE\s*(\d+)\b", re.I)
+
+
+def marked_steps(raw) -> list[AssistStep]:
+    """The steps of a turn that writes no code: each keeps its words and what it points at, and its ``code`` is the
+    mark of the move it performs (``MOVE 3``) or empty. Nothing is joined or dropped: the caller pairs them with moves."""
+    steps: list[AssistStep] = []
+    for s in raw or []:
+        if not isinstance(s, AssistStep) or not (_clean(s.say) or _clean(s.explain)):
+            continue
+        mark = MOVE_MARK.search(str(s.code or ""))
+        select = str(s.select or "").strip("\n")
+        try:
+            line = max(0, int(s.select_line or 0)) if select else 0
+        except (TypeError, ValueError):
+            line = 0
+        try:
+            number = max(0, int(getattr(s, "derivation_step", 0) or 0))
+        except (TypeError, ValueError):
+            number = 0
+        steps.append(CanvasStep(say=_clean(s.say), code=f"MOVE {int(mark.group(1))}" if mark else "", derivation_step=number, draw=clean_marks(getattr(s, "draw", None)),
+                                erase_marks=[str(n).strip() for n in (getattr(s, "erase_marks", None) or []) if str(n).strip()],
+                                select=select, select_line=line, explain=_clean(s.explain)))
+    return steps
+
+
+def assist_code(scope: str, editor_text: str = "", canvas: bool = False, marks: bool = False, **inputs) -> CodeAssist:
     """Ask the model for the steps; one more ask if the answer was malformed, or sent part of the editor for the
-    whole of it (the code must stay whole: lines leave only when a step erases them on purpose)."""
+    whole of it (the code must stay whole: lines leave only when a step erases them on purpose). ``marks``: the
+    caller works out each step's code itself, so the steps only name their move (see :func:`marked_steps`): the
+    answer is short, and nothing about its code is checked or limited here."""
+    if marks:
+        try:
+            out = retry_on_parse_error(lambda: _assistant(canvas)(scope=scope, **inputs), label="code_assist")
+        except Exception as e:
+            log.exception("code_assist: the model call failed")
+            return CodeAssist(error=model_error_message(e) or f"{CALL_FAILED} ({type(e).__name__})")
+        return CodeAssist(plan=_clean(out.plan), steps=marked_steps(out.steps), closing=_clean(out.closing))
     try:
         out = retry_on_parse_error(lambda: _assistant(canvas)(scope=scope, **inputs), label="code_assist")
         partial = [] if scope in ("narrate", "hunt", "lines") else partial_steps(out.steps, editor_text)

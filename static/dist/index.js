@@ -35254,20 +35254,37 @@ function derivationBrief(d, fromName, toName) {
 function codeShape(code) {
 	return code.split("\n").map((l) => l.replace(/\s+#.*$/, "").replace(/\s+$/, "")).filter((l) => l.trim() && !/^\s*#/.test(l)).join("\n");
 }
+/** A line as it counts when two versions of code are compared: no comment, no indentation, spacing evened out. */
+var lineShape = (line) => line.replace(/\s+#.*$/, "").trim().replace(/\s+/g, " ").replace(/\s*([(),:[\]=+\-*/<>])\s*/g, "$1");
+/** How alike two pieces of code are, as sets of lines (order and layout aside): 1 when each holds every line of the other. */
+function alike(a, b) {
+	const lines = (code) => codeShape(code).split("\n").map(lineShape).filter(Boolean);
+	const x = lines(a), y = lines(b);
+	if (!x.length || !y.length) return 0;
+	const inY = new Set(y), inX = new Set(x);
+	return Math.min(x.filter((l) => inY.has(l)).length / x.length, y.filter((l) => inX.has(l)).length / y.length);
+}
 /**
 * Let me code: how many of the derivation's steps the learner's code has reached, by the authored states (each step's
-* `code`, and the target's at the last step). The furthest step whose state the editor matches counts, with every
-* step before it; 0 until one is reached. Comments and blank lines don't count against a match.
+* `code`, and the target's at the last step). The furthest step whose state the editor holds counts, with every step
+* before it; 0 until one is reached. A learner's code is theirs: comments, blank lines, spacing and the order of
+* lines don't count against a match, and the state it is nearest to is the one it has reached.
 */
 function derivationProgress(d, targetCode, typed) {
-	const now = codeShape(typed);
-	let done = 0;
+	let done = 0, best = 0;
 	d.steps.forEach((s, k) => {
 		const state = s.code ?? (k === d.steps.length - 1 ? targetCode : null);
-		if (state !== null && codeShape(state) === now) done = k + 1;
+		if (state === null) return;
+		const score = alike(state, typed);
+		if (score >= MATCH && score >= best) {
+			best = score;
+			done = k + 1;
+		}
 	});
 	return done;
 }
+/** How alike the code and a state must be for the state to count as reached. */
+var MATCH = .9;
 /** What the chat is asked when the learner starts a guided derivation: the tutor's obligations are in its prompt. */
 function guidePrompt$1(d) {
 	const leaps = leapCount(d);
@@ -38086,6 +38103,12 @@ function button$1(cls, text, title, onClick) {
 	b.addEventListener("click", onClick);
 	return b;
 }
+/** The app's Ask AI button, shown when its text is hovered: click asks the tutor, ⌘-click puts the question in the chat to edit first. */
+function askButton(title, prompt) {
+	const b = makeAiAskButton("ai-ask-btn cp-deriv-ai", `${title}. ⌘-click to edit the question first`, prompt);
+	b.addEventListener("click", (e) => e.stopPropagation());
+	return b;
+}
 function createDerivationView(hooks) {
 	const root = el$1("div", "cp-deriv");
 	root.hidden = true;
@@ -38150,7 +38173,9 @@ function createDerivationView(hooks) {
 				route.append(el$1("code", "cp-deriv-target-to", `${from} → ${to}`));
 				if (leaps) route.append(el$1("span", "cp-deriv-leaps", `✦ ${leaps} leap${leaps === 1 ? "" : "s"}`));
 				b.append(el$1("span", "cp-deriv-target-title", d.title), route);
-				list.append(b);
+				const wrap = el$1("div", "cp-deriv-choice-wrap");
+				wrap.append(b, askButton("Ask AI what this derivation is about", () => `What is the derivation “${d.title}” (${from} → ${to}) about? Say in a few sentences what changes and why it is worth doing, without walking through its steps yet.${d.description ? ` Its description: “${d.description}”` : ""}`));
+				list.append(wrap);
 			}
 			menu.append(list);
 		};
@@ -38169,7 +38194,11 @@ function createDerivationView(hooks) {
 		const route = el$1("div", "cp-deriv-route");
 		route.append(el$1("span", `cp-deriv-chip cp-deriv-intent-${d.intent}`, `${info.icon} ${info.label}`), el$1("code", "", from), el$1("span", "cp-deriv-arrow", "→"), el$1("code", "", to));
 		card.append(route);
-		if (d.description) card.append(el$1("div", "cp-deriv-desc", d.description));
+		if (d.description) {
+			const desc = el$1("div", "cp-deriv-desc", d.description);
+			desc.append(askButton("Ask AI about this description", () => `About the derivation “${d.title}” (${from} → ${to}): explain this in more detail, with a small example: “${d.description}”`));
+			card.append(desc);
+		}
 		if (d.concepts?.length) {
 			const concepts = el$1("div", "cp-deriv-concepts");
 			for (const id of d.concepts) concepts.append(el$1("span", "cp-deriv-concept", hooks.conceptLabel(id)));
@@ -38194,11 +38223,18 @@ function createDerivationView(hooks) {
 				hooks.ask(hooks.stepPrompt(d, s.id), e);
 			}));
 			li.append(row);
-			if (s.description) li.append(el$1("div", "cp-deriv-step-desc", s.description));
+			if (s.description) {
+				const desc = el$1("div", "cp-deriv-step-desc", s.description);
+				desc.append(askButton("Ask AI about this step", () => {
+					select(s.id);
+					return hooks.stepPrompt(d, s.id);
+				}));
+				li.append(desc);
+			}
 			if (s.leap) {
 				const insight = el$1("div", "cp-deriv-insight");
 				const reveal = button$1("cp-deriv-reveal", "Reveal the insight", "Try to say what makes this step possible first", () => {
-					insight.replaceChildren(el$1("span", "cp-deriv-insight-key", "Insight: "), document.createTextNode(s.leap.insight));
+					insight.replaceChildren(el$1("span", "cp-deriv-insight-key", "Insight: "), document.createTextNode(s.leap.insight), askButton("Ask AI why this insight holds", () => `In the derivation “${d.title}” (${from} → ${to}), step “${s.title}” rests on this insight: “${s.leap.insight}” Why does it hold, and how would I have found it myself? Show it on a small example.`));
 				});
 				insight.append(reveal);
 				li.append(insight);
@@ -39922,13 +39958,14 @@ function setupCodePractice() {
 	* it), the source in its editor. Other code there is asked about first, in the coach's thread (the app's browser
 	* pane shows no dialogs; a confirm() there reads as Cancel); `again` is the same action, answered yes.
 	*/
-	async function startDerivation(d, replace, again) {
+	async function startDerivation(d, replace, again, mine, keep) {
 		const files = lessonCode()?.codeFiles ?? [];
 		const found = [resolveImplementation(files, d.from), resolveImplementation(files, d.to)], names = derivationEndNames(files, d);
 		if (!current || assisting || !found[0] || !found[1]) return null;
 		const from = {
 			...found[0],
-			name: names[0]
+			name: mine === void 0 ? names[0] : "your code",
+			...mine === void 0 ? {} : { code: mine }
 		}, to = {
 			...found[1],
 			name: names[1]
@@ -39983,7 +40020,14 @@ function setupCodePractice() {
 				});
 				return b;
 			};
-			row.append(choice("Replace and start", `Start again from ${from.name}`, again), choice("Keep my code", "Leave the editor as it is", () => {}));
+			row.append(choice("Replace and start", `Start again from ${from.name}`, again), choice("Keep my code", `Carry on toward ${to.name} from the code that is there`, () => {
+				deriving = {
+					id: d.id,
+					key
+				};
+				paintDerivationProgress();
+				keep?.();
+			}));
 			body.append(row);
 			return null;
 		}
@@ -40028,12 +40072,26 @@ function setupCodePractice() {
 		};
 	}
 	/** Code it: the assistant turns the source into the target, briefed with the derivation (see startDerivation). */
-	async function codeIt(d, replace = false) {
-		const ends = await startDerivation(d, replace, () => void codeIt(d, true));
+	async function codeIt(d, replace = false, mine) {
+		const ends = await startDerivation(d, replace, () => void codeIt(d, true, mine), mine, () => {
+			derivation.fold(true);
+			codeItAt = {
+				id: d.id,
+				key,
+				done: 0
+			};
+			resumeAfter = null;
+			resumeCodeIt();
+		});
 		if (!ends) return;
 		const { from, to } = ends;
 		derivation.fold(true);
-		await assist("all", `Turn ${from.name} into ${to.name}: ${d.title}.`, {
+		codeItAt = {
+			id: d.id,
+			key,
+			done: 0
+		};
+		await assist("all", mine === void 0 ? `Turn ${from.name} into ${to.name}: ${d.title}.` : `Turn my own code into ${to.name}: ${d.title}. The editor holds MY version of the source, not the lesson's: work from it as it is, keeping my names and lines where they survive.`, {
 			derivation: derivationBrief(d, from.name, to.name),
 			states: d.steps.flatMap((s, k) => {
 				const code = s.code ?? (k === d.steps.length - 1 ? to.code : null);
@@ -40042,7 +40100,7 @@ function setupCodePractice() {
 					code
 				}] : [];
 			}),
-			display: `Code it: ${d.title}, from ${from.name} to ${to.name}.`
+			display: mine === void 0 ? `Code it: ${d.title}, from ${from.name} to ${to.name}.` : `${intentInfo(d.intent).label} from my code: ${d.title}, to ${to.name}.`
 		});
 	}
 	/**
@@ -40051,7 +40109,13 @@ function setupCodePractice() {
 	* the Derivations section ticks off each step the code reaches.
 	*/
 	async function letMeCode(d, replace = false) {
-		const ends = await startDerivation(d, replace, () => void letMeCode(d, true));
+		const ends = await startDerivation(d, replace, () => void letMeCode(d, true), void 0, () => {
+			const text = `Your turn: carry on from the code that is there, toward ${derivationEndNames(lessonCode()?.codeFiles ?? [], d)[1]}. Ask in a # comment, or use Help me or Pair with me when you want a hand.`;
+			offerHelp(message("assistant", Object.assign(el("div", "cp-assist cp-assist-close"), { textContent: text })));
+			if (speakOn()) window.algebenchSpeakText?.(text, void 0, "coach");
+			derivation.fold(true);
+			input.focus();
+		});
 		if (!ends) return;
 		const { from, to } = ends, leaps = d.steps.filter((s) => s.leap).length;
 		message("user", Object.assign(el("div", ""), { textContent: `Let me code it: ${d.title}, from ${from.name} to ${to.name}.` }));
@@ -40072,7 +40136,7 @@ function setupCodePractice() {
 		const d = deriving && deriving.key === key ? findDerivation(lessonCode(), deriving.id) : null;
 		if (!d || activeDerivation()?.id !== d.id) return;
 		const to = resolveImplementation(lessonCode()?.codeFiles ?? [], d.to);
-		if (to) derivation.setProgress(derivationProgress(d, to.code, input.value));
+		if (to) derivation.setProgress(Math.min(d.steps.length, Math.max(deriving?.id === d.id ? deriving.floor ?? 0 : 0, derivationProgress(d, to.code, input.value))));
 	}
 	/** In Alternatives, an authored derivation between the two sides (either way round) is offered as its intent. */
 	function paintAltDerivation(left, right) {
@@ -40104,6 +40168,7 @@ function setupCodePractice() {
 		from: current.from,
 		to: current.to
 	}) : null);
+	let codeItAt = null, resumeAfter = null, turnsOpen = 0;
 	/** Offered only on code the lesson gives alternatives for, with how many. */
 	function paintAltTool() {
 		const group = alternating ? null : altGroup();
@@ -40176,7 +40241,10 @@ function setupCodePractice() {
 		marksWithin: (box) => canvas.within(box),
 		placeholder: QUESTION_HINT,
 		maxLength: 380,
-		cancelled: () => paintQuestion(false),
+		cancelled: () => {
+			paintQuestion(false);
+			resumeCodeIt();
+		},
 		send: async (pick, words) => {
 			paintQuestion(false);
 			await assist("ask", questionRequest(pick, words, 600, () => "my code"));
@@ -40234,9 +40302,23 @@ function setupCodePractice() {
 	questionTool.addEventListener("click", () => {
 		if (questionTool.getAttribute("aria-pressed") === "true") {
 			stopQuestion();
+			resumeCodeIt();
 			return;
 		}
-		if (assisting || !current) return;
+		if (!current) return;
+		if (assisting) {
+			if (!codeItAt || replaying || codeItAt.key !== key) return;
+			resumeAfter = codeItAt;
+			stopAssist();
+			(async () => {
+				for (let waited = 0; turnsOpen && waited < 15e3; waited += 50) await sleep(50);
+				if (assisting || !resumeAfter) return;
+				stopQuestion();
+				paintQuestion(true);
+				questionLayer().start();
+			})();
+			return;
+		}
 		stopQuestion();
 		paintQuestion(true);
 		const a = input.selectionStart, b = input.selectionEnd;
@@ -40249,6 +40331,37 @@ function setupCodePractice() {
 	const recentTurns = () => turns.slice(-4).join("\n").slice(-2800);
 	let selectedTo = 0, selection = null, kept = null, caretAt = 0;
 	let assisting = 0, assistSeq = 0, charWidth = 0;
+	function resumeCodeIt() {
+		const at = resumeAfter ?? codeItAt;
+		resumeAfter = null;
+		const d = at && at.key === key ? findDerivation(lessonCode(), at.id) : null;
+		if (!at || !d || assisting) return;
+		const files = lessonCode()?.codeFiles ?? [], to = resolveImplementation(files, d.to), [fromName, toName] = derivationEndNames(files, d);
+		if (!to) return;
+		const done = Math.max(at.done, derivationProgress(d, to.code, input.value));
+		const states = d.steps.flatMap((x, k) => {
+			const code = x.code ?? (k === d.steps.length - 1 ? to.code : null);
+			return code && k + 1 > done ? [{
+				step: k + 1,
+				code
+			}] : [];
+		});
+		if (!states.length) {
+			message("assistant", Object.assign(el("div", "cp-assist cp-assist-close"), { textContent: `The code is already ${toName}: nothing is left of this derivation.` }));
+			codeItAt = null;
+			return;
+		}
+		codeItAt = {
+			id: d.id,
+			key,
+			done
+		};
+		assist("all", `Carry on the derivation from the code as it is now: it is partway from ${fromName} to ${toName}. Derivation steps 1 to ${done} are done; do not repeat or explain them again. The learner may have changed the code: work from what is there.`.slice(0, 590), {
+			derivation: derivationBrief(d, fromName, toName),
+			states,
+			display: `Resume: ${d.title}, from the code as it is.`
+		});
+	}
 	let quiz = null;
 	let askedQuestions = [];
 	let pairing = false, pairNudged = -1, pairIdle = 0, resumeAt = -1, userCaretAt = 0;
@@ -40497,9 +40610,9 @@ function setupCodePractice() {
 	* A line finished (Enter): the assistant looks at it, then hints or starts the next. Enter on an empty line is a
 	* turn too: the learner has nothing to add there, and hands over after the last line they wrote.
 	*/
-	function pairLineDone(finished) {
+	function pairLineDone(finished, sameLine = false) {
 		if (!pairing || assisting) return;
-		const lines = input.value.split("\n"), j = caretLine() - 1, text = lines[j] ?? "";
+		const lines = input.value.split("\n"), j = caretLine() - (sameLine ? 0 : 1), text = lines[j] ?? "";
 		if (j < 0) return;
 		if (finished.trim()) {
 			if (text.trim()) assist("pair", `I just finished line ${j + 1}: \`${text.trim()}\``);
@@ -40807,6 +40920,30 @@ function setupCodePractice() {
 			});
 			more.remove();
 		});
+		const paused = codeItAt && codeItAt.key === key ? findDerivation(lessonCode(), codeItAt.id) : null;
+		if (paused) {
+			const b = el("button", "cp-help-btn cp-resume");
+			b.type = "button";
+			b.textContent = "▶ Resume derivation";
+			b.title = `Carry on “${paused.title}” from the code as it is now: the assistant works out the steps that are left`;
+			b.addEventListener("click", () => {
+				resumeAfter = null;
+				resumeCodeIt();
+			});
+			row.append(b);
+		}
+		if (!paused && input.value.trim()) {
+			const leaving = derivationsHere(), files = lessonCode()?.codeFiles ?? [];
+			for (const d of leaving) {
+				const info = intentInfo(d.intent), toName = derivationEndNames(files, d)[1];
+				const b = el("button", "cp-help-btn cp-from-mine");
+				b.type = "button";
+				b.textContent = `${info.icon} ${info.label} from my code${leaving.filter((x) => x.intent === d.intent).length > 1 ? `: ${toName}` : ""}`;
+				b.title = `${d.title}: the assistant starts from your code as it is and turns it into ${toName}, one step at a time`;
+				b.addEventListener("click", () => void codeIt(d, false, input.value));
+				row.append(b);
+			}
+		}
 		for (const [scope, text, title] of choices) {
 			if (scope === "pairing") {
 				row.append(more);
@@ -41607,6 +41744,11 @@ function setupCodePractice() {
 	/** `extra`: Code it's derivation brief for the expert, and what the learner's message shows in place of the request. */
 	async function assist(scope, request = "", extra = {}) {
 		if (!current || !score || assisting) return;
+		if (scope === "ask" && codeItAt?.key === key && /^\s*(resume|continue|carry on|go on|keep going)\b[\s.!]*$/i.test(request)) {
+			resumeAfter = null;
+			resumeCodeIt();
+			return;
+		}
 		stopPresenting();
 		closeAlternatives();
 		closeCompare();
@@ -41775,6 +41917,7 @@ function setupCodePractice() {
 		let ended = false, nextAfter = false, compareNext = false, pointed = null, leaveOn = 0, proposal = "";
 		let candidateWaits = false, huntDone = false, huntShown = false;
 		const hintWas = asked === "Give me a hint.";
+		turnsOpen++;
 		try {
 			const where = {
 				language: current.file.language ?? "",
@@ -41857,6 +42000,10 @@ function setupCodePractice() {
 					return;
 				}
 				if (scope === "pair" && out.reason && (out.complete || hintLevel() === "direct")) pairing = false;
+				if (scope === "pair" && out.complete && deriving?.key === blockKey) {
+					deriving.floor = 99;
+					paintDerivationProgress();
+				}
 				if (scope === "hunt" && out.reason) {
 					huntDone = !!out.complete;
 					huntShown = !!out.shown;
@@ -41915,6 +42062,10 @@ function setupCodePractice() {
 			};
 			for (const [k, step] of r.steps.entries()) {
 				closeStep();
+				if (scope === "all" && codeItAt?.key === blockKey) {
+					const d = findDerivation(lessonCode(), codeItAt.id), to = d ? resolveImplementation(lessonCode()?.codeFiles ?? [], d.to) : null;
+					if (d && to) codeItAt.done = Math.max(codeItAt.done, derivationProgress(d, to.code, input.value));
+				}
 				const body = bubble("cp-assist-step");
 				const noun = scope === "fix" ? "Fix" : scope === "narrate" ? "Part" : scope === "quiz" ? "Setting it up" : scope === "grade" ? "Look here" : scope === "pair" ? hintLevel() !== "direct" ? HINT_LEVELS.find((h) => h.level === hintLevel()).noun : step.code ? "Next line" : "Hint" : scope === "finish" ? "Finishing the line" : "Step";
 				const head = el("div", "cp-assist-head");
@@ -41922,6 +42073,10 @@ function setupCodePractice() {
 				const thought = el("div", "cp-assist-say");
 				body.append(head, thought);
 				const types = step.clear ? !!input.value : !!step.code && step.code !== input.value;
+				if (step.derivation_step && deriving?.key === blockKey) {
+					deriving.floor = Math.max(deriving.floor ?? 0, step.derivation_step - 1);
+					paintDerivationProgress();
+				}
 				if (turn && scope !== "quiz" && scope !== "grade") {
 					const rec = {
 						from: turn.said.length,
@@ -42027,6 +42182,7 @@ function setupCodePractice() {
 				if (r.closing) await say(r.closing, bubble("cp-assist-close"), run);
 			} else await say(r.closing || "Over to you.", bubble("cp-assist-close"), run);
 			ended = true;
+			if (scope === "all" && extra.derivation) codeItAt = null;
 		} catch (e) {
 			waiting.remove();
 			if (!(e instanceof Stopped) && assisting === run) message("assistant", Object.assign(el("div", "cp-report-reason"), { textContent: e.message }));
@@ -42035,6 +42191,11 @@ function setupCodePractice() {
 			if (turnWords.length && key === blockKey) turns.push(`Learner: ${asked && own ? `${own}` : asked ?? ""}\nYou: ${turnWords.join(" ")}`);
 			handBack(run, blockKey, exactBefore, assistedBefore, ended);
 			endRecording();
+			turnsOpen--;
+			if (scope === "ask" && resumeAfter) {
+				if (ended && key === blockKey) window.setTimeout(resumeCodeIt, 900);
+				else resumeAfter = null;
+			} else if (scope !== "all" && scope !== "ask") resumeAfter = null;
 			if (compareNext && key === blockKey) {
 				compare(false);
 				return;
@@ -42295,15 +42456,18 @@ function setupCodePractice() {
 			input.setSelectionRange(edit.from, edit.to);
 			insert(edit.insert);
 			input.setSelectionRange(edit.start, edit.end);
-		} else if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !pairing) {
+		} else if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !e.shiftKey && !e.isComposing) {
 			e.preventDefault();
-			review(true);
+			const start = input.value.lastIndexOf("\n", input.selectionStart - 1) + 1;
+			if (hunt) huntSaid();
+			else if (pairing) pairLineDone(input.value.slice(start, input.selectionStart), true);
+			else review(true);
 		} else if (e.key === "Enter" && !e.isComposing) {
 			e.preventDefault();
 			const start = input.value.lastIndexOf("\n", input.selectionStart - 1) + 1;
 			const line = input.value.slice(start, input.selectionStart);
 			insert("\n" + (/^\s*/.exec(line)[0] + (/[:{[(]\s*$/.test(line) ? INDENT : "")));
-			const quiet = e.shiftKey || e.metaKey || e.ctrlKey;
+			const quiet = e.shiftKey;
 			if (hunt) {
 				if (!quiet) huntSaid();
 			} else if (pairing) {

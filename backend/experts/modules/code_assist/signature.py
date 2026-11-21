@@ -41,6 +41,9 @@ class AssistStep(BaseModel):
                                                "straight away)")
     notice: str = Field(default="", description="with a draft: what you notice is wrong with it, said aloud before "
                                                 "fixing it to `code`; empty without a draft")
+    derivation_step: int = Field(default=0, description="when the request gives an authored derivation with numbered steps: the number of "
+                                                        "the derivation step this step belongs to (its talk and its changes alike); "
+                                                        "0 when there is no derivation")
     cursor_line: int = Field(default=0, description="pairing at hint_level \"point\": the line of the editor (as numbered "
                                                     "after this step) to leave the learner's cursor on, where they "
                                                     "should work next; 0 to leave it where it is")
