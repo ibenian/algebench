@@ -31,7 +31,7 @@ import type { CompareMatch, CompareResult } from '/code-compare.js';
 import { createQuestionLayer, questionRequest } from '/code-question.js';
 import { alternativesFocus, blockAlternatives, createAlternativesView, toView } from '/code-alternatives.js';
 import type { AltGroup, AltResult, AltSource } from '/code-alternatives.js';
-import { activeDerivation, derivationBrief, derivationEndNames, derivationProgress, findDerivation, implementationAt, derivationAltGroup, derivationBetween, guidePrompt, outgoingDerivations, refFromAltId, resolveImplementation, stepPrompt, intentInfo } from '/code-derivations.js';
+import { activeDerivation, derivationBrief, derivationEndLabels, derivationEndNames, derivationProgress, findDerivation, implementationAt, derivationAltGroup, derivationBetween, guidePrompt, incomingDerivations, outgoingDerivations, refFromAltId, resolveImplementation, stepPrompt, intentInfo } from '/code-derivations.js';
 import type { CodeDerivation } from '/code-derivations.js';
 import { createDerivationView } from '/code-derivation-view.js';
 import type { LessonFormat } from '/types/lesson.js';
@@ -1016,9 +1016,11 @@ export function setupCodePractice(): void {
     // The panel shows a derivation's structure; the chat tutor guides through it, told the open one and its step.
     const lessonCode = () => state.lessonSpec as LessonFormat | null;
     const derivationsHere = (): CodeDerivation[] => current ? outgoingDerivations(lessonCode(), {file: current.file.id, from: current.from, to: current.to}) : [];
+    const derivationsInto = (): CodeDerivation[] => current ? incomingDerivations(lessonCode(), {file: current.file.id, from: current.from, to: current.to}) : [];
     const endName = (ref: CodeDerivation['from']) => resolveImplementation(lessonCode()?.codeFiles ?? [], ref)?.name ?? ref.function ?? ref.file;
     const derivation = createDerivationView({
         names: d => derivationEndNames(lessonCode()?.codeFiles ?? [], d),
+        ends: d => derivationEndLabels(lessonCode()?.codeFiles ?? [], d),
         ask: (prompt, e) => sendAiPrompt(prompt, e),
         guidePrompt, stepPrompt,
         sideBySide: d => openDerivationSides(d),
@@ -1031,9 +1033,9 @@ export function setupCodePractice(): void {
     codeHead.before(derivation.root);
     const nextTool = tool('➜ Derivations', '');nextTool.classList.add('cp-alt-keep');
     tools.insertBefore(nextTool, altTool);
-    /** Offered only on code the lesson has derivations leaving, with how many. */
+    /** Offered only on code the lesson has derivations leaving or arriving at, with how many. */
     function paintNextTool() {
-        const list = derivationsHere();
+        const leaving = derivationsHere(), into = derivationsInto(), list = [...leaving, ...into];
         // The derivation open stays open on either of its ends: Code it moves Type along to the target's block.
         const open = activeDerivation(), d = open ? findDerivation(lessonCode(), open.id) : null;
         const onEnd = !!d && !!current && [d.from, d.to].some(ref => implementationAt(lessonCode()?.codeFiles ?? [], ref, {file: current!.file.id, from: current!.from, to: current!.to}));
@@ -1041,14 +1043,15 @@ export function setupCodePractice(): void {
         nextTool.textContent = list.length ? `➜ Derivations · ${list.length}` : '➜ Derivations';nextTool.setAttribute('aria-pressed', String(derivation.isOpen()));
         // In focus mode the title bar folds Derivations, so it shows a pointer only while that section is open.
         root.classList.toggle('cp-deriv-open', derivation.isOpen());
-        nextTool.title = `Where this code can go next: ${list.map(d => `${intentInfo(d.intent).label}: ${d.title}`).join('; ')}`;
+        const titles = (ds: CodeDerivation[]) => ds.map(d => `${intentInfo(d.intent).label}: ${d.title}`).join('; ');
+        nextTool.title = [leaving.length ? `Where this code can go next: ${titles(leaving)}` : '', into.length ? `How to arrive at this code from other code: ${titles(into)}` : ''].filter(Boolean).join('. ');
         // Another block: a derivation that doesn't leave it closes (the store, and so the tutor, let go of it too).
         if (derivation.isOpen() && !list.length && !onEnd) derivation.close();
     }
     nextTool.addEventListener('click', () => {
         if (derivation.isOpen()) { derivation.close();paintNextTool();return; }
         if (!current) return;
-        derivation.showMenu(derivationsHere(), endName({file: current.file.id, function: blockFunction()}));
+        derivation.showMenu(derivationsHere(), endName({file: current.file.id, function: blockFunction()}), derivationsInto());
         paintNextTool();
     });
     /** The function the block in hand is, by name (the block is one top-level function in Type along). */
@@ -1723,12 +1726,12 @@ export function setupCodePractice(): void {
      * Replay with the code: every step of a turn knows where it started (the editor as it found it) and where it left
      * it. Played again from a step, the editor goes back to that step's start and the turn runs on from there as it
      * first did: the code about to change is selected while it is talked about, the change is typed, and so on
-     * through the turn's last words. Afterwards the editor is as it was before the replay, whatever it held.
+     * through the turn's last words. The code then stays as the replay left it: work goes on from there.
      */
     interface StepRecord { from: number; to: number; before: string; after: string | null }
     function addStepReplay(turn: Recorded, rec: StepRecord, body: HTMLElement) {
         const btn = el('button', 'cp-step-replay');btn.type = 'button';
-        btn.title = 'Play again from this step: the code goes back to where this step started';
+        btn.title = 'Replay the code edits from this step on: the code goes back to where this step started, and stays where the replay ends';
         btn.setAttribute('aria-label', 'Replay from this step');
         btn.innerHTML = '<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>';
         btn.addEventListener('click', () => void replayFrom(turn, turn.steps.indexOf(rec)));
@@ -1744,7 +1747,6 @@ export function setupCodePractice(): void {
         clearTimeout(idle);reviewSeq++;
         root.classList.add('cp-assisting');input.readOnly = true;takeBack.hidden = false;
         reportSummary.textContent = '↻ replaying';
-        const held = input.value;
         const put = (code: string) => { if (input.value === code) return;input.value = code;attempt.text = code;render(false);canvas.edited();highlight(); };
         const all = turn.said.slice(first ? steps[0]!.from : 0).filter(x => x.into.isConnected);
         const kept = new Map(all.map(x => [x, [...x.into.children].filter(c => c.matches('.cp-help, .cp-replay, .cp-assist-note'))]));
@@ -1757,7 +1759,16 @@ export function setupCodePractice(): void {
         try {
             clearSelection();selectedTo = 0;
             // The code as the first step played found it, before a word is said.
-            put(steps[0]!.before);
+            // Going back to that code is a fade out and in, as when a bug is planted: the swap reads as one move.
+            if (input.value !== steps[0]!.before) {
+                editor.classList.add('cp-hunt-dark');
+                await sleep(600);
+                if (assisting !== run) throw new Stopped();
+                put(steps[0]!.before);
+                await sleep(500);
+                editor.classList.remove('cp-hunt-dark');
+                if (assisting !== run) throw new Stopped();
+            }
             if (!first) for (const x of turn.said.slice(0, steps[0]!.from)) await speak(x, true);   // the plan
             for (const r of steps) {
                 const said = turn.said.slice(r.from, end(r)), types = typed(r);
@@ -1775,8 +1786,10 @@ export function setupCodePractice(): void {
             if (!(e instanceof Stopped)) throw e;
         } finally {
             for (const x of all) if (x.into.isConnected) { x.into.classList.remove('speaking');x.into.innerHTML = renderMarkdown(x.text, {untrusted: true, glossary: false});x.into.append(...(kept.get(x) ?? [])); }
-            replaying = false;turnWords = [];
-            put(held);paintDerivationProgress();
+            replaying = false;turnWords = [];editor.classList.remove('cp-hunt-dark');
+            // The code stays where the replay left it (its end, or where it was stopped): the attempt is that code
+            // now, and the coach and the help that follow go on from it.
+            attempt.text = input.value;render(false);canvas.edited();highlight();persist();paintDerivationProgress();
             if (assisting === run) assisting = 0;
             root.classList.remove('cp-assisting');input.readOnly = false;takeBack.hidden = true;aiCaret.hidden = true;clearSelection();questionAnswered();
             reportSummary.textContent = '';

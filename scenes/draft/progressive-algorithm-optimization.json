@@ -199,7 +199,7 @@
       "id": "jump-game-ii-base",
       "path": "jump_game_ii/v1_recursion.py",
       "language": "python",
-      "source": "def fewest(nums, i, j):\n    if i == 0:\n        return 0  # we start on index 0\n    if j < 0:\n        return len(nums)  # no index left to ask: more than any real answer\n    best = fewest(nums, i, j - 1)  # the best last jump from before j\n    if j + nums[j] >= i:  # a jump from j can land on i\n        best = min(best, fewest(nums, j, j - 1) + 1)\n    return best\n\ndef min_jumps(nums):\n    n = len(nums)\n    return fewest(nums, n - 1, n - 2)\n\n# The same recursion read forward: the fewest jumps from index i to the last index.\n# step is the longest first jump still allowed.\ndef fewest_forward(nums, i, step):\n    last = len(nums) - 1\n    if i == last:\n        return 0  # already on the last index\n    if step == 0:\n        return len(nums)  # no jump length left to try: more than any real answer\n    best = fewest_forward(nums, i, step - 1)  # the best first jump shorter than step\n    if i + step <= last:  # a jump of this length stays inside the list\n        best = min(best, fewest_forward(nums, i + step, nums[i + step]) + 1)\n    return best\n\ndef min_jumps_forward(nums):\n    return fewest_forward(nums, 0, nums[0])\n\n# The first recursion with a memo: the fewest jumps to each index is worked out once.\ndef fewest_memo(nums, i, j, memo):\n    if i == 0:\n        return 0  # we start on index 0\n    if j < 0:\n        return len(nums)  # no index left to ask: more than any real answer\n    best = fewest_memo(nums, i, j - 1, memo)  # the best last jump from before j\n    if j + nums[j] >= i:  # a jump from j can land on i\n        if j not in memo:\n            memo[j] = fewest_memo(nums, j, j - 1, memo)  # the fewest jumps to j, kept\n        best = min(best, memo[j] + 1)\n    return best\n\ndef min_jumps_memo(nums):\n    n = len(nums)\n    return fewest_memo(nums, n - 1, n - 2, {})",
+      "source": "def fewest(nums, i, j):\n    if i == 0:\n        return 0  # we start on index 0\n    if j < 0:\n        return len(nums)  # no index left to ask: more than any real answer\n    best = fewest(nums, i, j - 1)  # the best last jump from before j\n    if j + nums[j] >= i:  # a jump from j can land on i\n        best = min(best, fewest(nums, j, j - 1) + 1)\n    return best\n\ndef min_jumps_recursive(nums):\n    n = len(nums)\n    return fewest(nums, n - 1, n - 2)\n\n# The same recursion read forward: the fewest jumps from index i to the last index.\n# step is the longest first jump still allowed.\ndef fewest_forward(nums, i, step):\n    last = len(nums) - 1\n    if i == last:\n        return 0  # already on the last index\n    if step == 0:\n        return len(nums)  # no jump length left to try: more than any real answer\n    best = fewest_forward(nums, i, step - 1)  # the best first jump shorter than step\n    if i + step <= last:  # a jump of this length stays inside the list\n        best = min(best, fewest_forward(nums, i + step, nums[i + step]) + 1)\n    return best\n\ndef min_jumps_forward(nums):\n    return fewest_forward(nums, 0, nums[0])\n\n# The first recursion with a memo: the fewest jumps to each index is worked out once.\ndef fewest_memo(nums, i, j, memo):\n    if i == 0:\n        return 0  # we start on index 0\n    if j < 0:\n        return len(nums)  # no index left to ask: more than any real answer\n    best = fewest_memo(nums, i, j - 1, memo)  # the best last jump from before j\n    if j + nums[j] >= i:  # a jump from j can land on i\n        if j not in memo:\n            memo[j] = fewest_memo(nums, j, j - 1, memo)  # the fewest jumps to j, kept\n        best = min(best, memo[j] + 1)\n    return best\n\ndef min_jumps_memo(nums):\n    n = len(nums)\n    return fewest_memo(nums, n - 1, n - 2, {})",
       "sections": [
         {"id": "rc-base", "title": "Two ends: index 0, and no index left to ask", "from": 1, "to": 5, "hint": "Index 0 costs 0 jumps. With no earlier index left, answer \"no way yet\"."},
         {"id": "rc-skip", "title": "The last jump leaves from before j", "from": 6, "to": 6, "hint": "The same question with one index fewer to ask: this call stands in for a loop."},
@@ -210,7 +210,7 @@
       ],
       "annotations": [
         {"name": "fewest", "text": "`fewest(nums, i, j)`: the fewest jumps that reach index `i`, when the last jump leaves from index `j` or an earlier one. It remembers nothing between calls."},
-        {"name": "min_jumps", "text": "`min_jumps(nums)`: the fewest jumps from index 0 to the last index, by pure recursion. O(2ⁿ) time in the worst case, O(n) space."},
+        {"name": "min_jumps_recursive", "text": "`min_jumps_recursive(nums)`: the fewest jumps from index 0 to the last index, by pure recursion. O(2ⁿ) time in the worst case, O(n) space."},
         {"name": "nums", "text": "`nums[i]`: the longest jump allowed from index i. Shorter jumps are allowed too."},
         {"name": "i", "text": "The index asked about."},
         {"name": "j", "text": "The latest index still allowed to make the last jump to `i`."},
@@ -234,7 +234,7 @@
           "title": "The first question the recursion is asked",
           "prompt": "Two one-line starts for the same recursion read in opposite directions. Bring out which index each starts on and what its second argument allows at the start. Do not name memoization or tables.",
           "members": [
-            {"function": "min_jumps", "label": "Backward: ask about the last index", "approach": "Asks for the fewest jumps to the last index, with every earlier index allowed to make the last jump."},
+            {"function": "min_jumps_recursive", "label": "Backward: ask about the last index", "approach": "Asks for the fewest jumps to the last index, with every earlier index allowed to make the last jump."},
             {"function": "min_jumps_forward", "label": "Forward: ask from index 0", "approach": "Asks for the fewest jumps from index 0, with every jump length index 0 allows."}
           ]
         }
@@ -341,7 +341,7 @@
       "id": "jump-game-ii-leap-1",
       "path": "jump_game_ii/v2_table.py",
       "language": "python",
-      "source": "def min_jumps(nums):\n    n = len(nums)\n    dp = [0] * n  # dp[i]: the fewest jumps that reach index i\n    for i in range(1, n):\n        best = n  # more than any real answer\n        for j in range(i):\n            if j + nums[j] >= i:  # a jump from j can land on i\n                best = min(best, dp[j] + 1)\n        dp[i] = best\n    return dp[n - 1]",
+      "source": "def min_jumps_table(nums):\n    n = len(nums)\n    dp = [0] * n  # dp[i]: the fewest jumps that reach index i\n    for i in range(1, n):\n        best = n  # more than any real answer\n        for j in range(i):\n            if j + nums[j] >= i:  # a jump from j can land on i\n                best = min(best, dp[j] + 1)\n        dp[i] = best\n    return dp[n - 1]",
       "sections": [
         {"id": "dp-table", "title": "The table: dp[i] = fewest jumps to i", "from": 1, "to": 3, "hint": "One entry per index; dp[0] = 0 because we start there."},
         {"id": "dp-each", "title": "For each index, ask every earlier one", "from": 4, "to": 8, "hint": "best starts above any real answer; each j that can jump to i offers dp[j] + 1."},
@@ -349,7 +349,7 @@
         {"id": "dp-answer", "title": "The answer", "from": 10, "to": 10, "hint": "The entry for the last index."}
       ],
       "annotations": [
-        {"name": "min_jumps", "text": "`min_jumps(nums)`: the fewest jumps from index 0 to the last index, by filling a table. O(n²) time, O(n) space."},
+        {"name": "min_jumps_table", "text": "`min_jumps_table(nums)`: the fewest jumps from index 0 to the last index, by filling a table. O(n²) time, O(n) space."},
         {"name": "nums", "text": "`nums[i]`: the longest jump allowed from index i. Shorter jumps are allowed too."},
         {"name": "dp", "text": "`dp[i]`: the fewest jumps that reach index i."},
         {"name": "i", "text": "The index whose dp entry is being filled."},
@@ -445,7 +445,7 @@
       "id": "jump-game-ii-leap-2",
       "path": "jump_game_ii/v3_bfs.py",
       "language": "python",
-      "source": "from collections import deque\n\ndef min_jumps(nums):\n    n = len(nums)\n    dist = [-1] * n  # -1: not reached yet\n    dist[0] = 0\n    queue = deque([0])\n    while queue:\n        i = queue.popleft()\n        for k in range(i + 1, min(i + nums[i], n - 1) + 1):\n            if dist[k] == -1:\n                dist[k] = dist[i] + 1\n                if k == n - 1:\n                    return dist[k]  # the last index: its first arrival is the shortest\n                queue.append(k)\n    return dist[n - 1]  # reached only when nums has one index",
+      "source": "from collections import deque\n\ndef min_jumps_bfs(nums):\n    n = len(nums)\n    dist = [-1] * n  # -1: not reached yet\n    dist[0] = 0\n    queue = deque([0])\n    while queue:\n        i = queue.popleft()\n        for k in range(i + 1, min(i + nums[i], n - 1) + 1):\n            if dist[k] == -1:\n                dist[k] = dist[i] + 1\n                if k == n - 1:\n                    return dist[k]  # the last index: its first arrival is the shortest\n                queue.append(k)\n    return dist[n - 1]  # reached only when nums has one index",
       "sections": [
         {"id": "bf-start", "title": "Start: index 0 costs 0", "from": 1, "to": 7, "hint": "dist marks every index unreached except 0; the queue starts with 0."},
         {"id": "bf-take", "title": "Take the next index", "from": 8, "to": 9, "hint": "The front of the queue is the nearest index not yet followed."},
@@ -453,7 +453,7 @@
         {"id": "bf-answer", "title": "A list of one index", "from": 16, "to": 16, "hint": "With one index there is nothing to reach: 0 jumps."}
       ],
       "annotations": [
-        {"name": "min_jumps", "text": "`min_jumps(nums)`: the fewest jumps, as a shortest path found by breadth-first search. Still O(n²) time, O(n) space."},
+        {"name": "min_jumps_bfs", "text": "`min_jumps_bfs(nums)`: the fewest jumps, as a shortest path found by breadth-first search. Still O(n²) time, O(n) space."},
         {"name": "nums", "text": "`nums[i]`: the longest jump allowed from index i. Shorter jumps are allowed too."},
         {"name": "dist", "text": "`dist[i]`: the fewest jumps to index i; −1 while it has not been reached. The same numbers as `dp`."},
         {"name": "queue", "text": "Indices that are reached but whose jumps have not been followed, nearest first."},
@@ -515,7 +515,7 @@
       "id": "jump-game-ii-leap-3",
       "path": "jump_game_ii/v4_layers.py",
       "language": "python",
-      "source": "def min_jumps(nums):\n    n = len(nums)\n    start, end = 0, 0  # the current layer: indices start..end\n    jumps = 0\n    while end < n - 1:\n        far = end\n        for i in range(start, end + 1):\n            far = max(far, i + nums[i])\n        start, end = end + 1, far  # the next layer\n        jumps += 1\n    return jumps",
+      "source": "def min_jumps_layers(nums):\n    n = len(nums)\n    start, end = 0, 0  # the current layer: indices start..end\n    jumps = 0\n    while end < n - 1:\n        far = end\n        for i in range(start, end + 1):\n            far = max(far, i + nums[i])\n        start, end = end + 1, far  # the next layer\n        jumps += 1\n    return jumps",
       "sections": [
         {"id": "iv-start", "title": "The first layer: index 0", "from": 1, "to": 4, "hint": "start = end = 0, at a cost of 0 jumps."},
         {"id": "iv-scan", "title": "Scan the layer for the farthest landing", "from": 5, "to": 8, "hint": "Until the layer holds the last index: the farthest landing of any index in it."},
@@ -523,7 +523,7 @@
         {"id": "iv-answer", "title": "The answer", "from": 11, "to": 11, "hint": "The number of the layer that holds the last index."}
       ],
       "annotations": [
-        {"name": "min_jumps", "text": "`min_jumps(nums)`: breadth-first search with each layer kept as an interval. O(n) time, O(1) space."},
+        {"name": "min_jumps_layers", "text": "`min_jumps_layers(nums)`: breadth-first search with each layer kept as an interval. O(n) time, O(1) space."},
         {"name": "nums", "text": "`nums[i]`: the longest jump allowed from index i. Shorter jumps are allowed too."},
         {"name": "start", "text": "The first index of the current layer."},
         {"name": "end", "text": "The last index of the current layer."},
@@ -564,7 +564,7 @@
       "id": "jump-game-ii-leap-4",
       "path": "jump_game_ii/v5_frontier.py",
       "language": "python",
-      "source": "def min_jumps(nums):\n    n = len(nums)\n    jumps = 0\n    end = 0  # the last index of the current layer\n    reach = 0  # the farthest landing found so far\n    i = 0\n    while end < n - 1:\n        while i <= end:  # the rest of the current layer\n            reach = max(reach, i + nums[i])\n            i += 1\n        end = reach  # the next layer ends here\n        jumps += 1\n    return jumps",
+      "source": "def min_jumps_frontier(nums):\n    n = len(nums)\n    jumps = 0\n    end = 0  # the last index of the current layer\n    reach = 0  # the farthest landing found so far\n    i = 0\n    while end < n - 1:\n        while i <= end:  # the rest of the current layer\n            reach = max(reach, i + nums[i])\n            i += 1\n        end = reach  # the next layer ends here\n        jumps += 1\n    return jumps",
       "sections": [
         {"id": "fr-start", "title": "Start: the frontier is index 0", "from": 1, "to": 6, "hint": "No jumps; the layer ends at 0; nothing reached beyond; the scan starts at 0."},
         {"id": "fr-scan", "title": "Scan the rest of the layer", "from": 7, "to": 10, "hint": "Push reach on every index up to end. end does not move meanwhile."},
@@ -572,7 +572,7 @@
         {"id": "fr-answer", "title": "The answer", "from": 13, "to": 13, "hint": "The jumps counted."}
       ],
       "annotations": [
-        {"name": "min_jumps", "text": "`min_jumps(nums)`: the layers kept as two numbers, `end` and `reach`. O(n) time, O(1) space."},
+        {"name": "min_jumps_frontier", "text": "`min_jumps_frontier(nums)`: the layers kept as two numbers, `end` and `reach`. O(n) time, O(1) space."},
         {"name": "nums", "text": "`nums[i]`: the longest jump allowed from index i. Shorter jumps are allowed too."},
         {"name": "end", "text": "The last index of the current layer. It stays fixed while the layer is scanned."},
         {"name": "reach", "text": "The farthest landing from every index scanned so far."},
@@ -616,7 +616,7 @@
       "id": "jump-game-ii-leap-5",
       "path": "jump_game_ii/v6_one_pass.py",
       "language": "python",
-      "source": "def min_jumps(nums):\n    jumps = 0\n    end = 0  # the last index the jumps counted so far land on\n    reach = 0  # the farthest index one more jump lands on\n    for i in range(len(nums) - 1):\n        reach = max(reach, i + nums[i])\n        if i == end:  # the layer is scanned\n            jumps += 1\n            end = reach\n    return jumps",
+      "source": "def min_jumps_one_pass(nums):\n    jumps = 0\n    end = 0  # the last index the jumps counted so far land on\n    reach = 0  # the farthest index one more jump lands on\n    for i in range(len(nums) - 1):\n        reach = max(reach, i + nums[i])\n        if i == end:  # the layer is scanned\n            jumps += 1\n            end = reach\n    return jumps",
       "sections": [
         {"id": "gr-start", "title": "Start: no jumps, the layer is index 0", "from": 1, "to": 4, "hint": "jumps counts; end closes the current layer; reach is where one more jump could land."},
         {"id": "gr-reach", "title": "Walk, pushing the reach", "from": 5, "to": 6, "hint": "Every index but the last."},
@@ -624,7 +624,7 @@
         {"id": "gr-answer", "title": "The count", "from": 10, "to": 10, "hint": "The number of jumps."}
       ],
       "annotations": [
-        {"name": "min_jumps", "text": "`min_jumps(nums)`: the final version. One pass, O(n) time, O(1) space."},
+        {"name": "min_jumps_one_pass", "text": "`min_jumps_one_pass(nums)`: the final version. One pass, O(n) time, O(1) space."},
         {"name": "nums", "text": "`nums[i]`: the longest jump allowed from index i. Shorter jumps are allowed too."},
         {"name": "jumps", "text": "The number of jumps counted so far."},
         {"name": "end", "text": "The last index that `jumps` jumps can land on."},
@@ -671,12 +671,12 @@
       "id": "jump-game-ii-compare",
       "path": "jump_game_ii/final.py",
       "language": "python",
-      "source": "def min_jumps(nums):\n    jumps = 0\n    end = 0  # the last index the jumps counted so far land on\n    reach = 0  # the farthest index one more jump lands on\n    for i in range(len(nums) - 1):\n        reach = max(reach, i + nums[i])\n        if i == end:  # the layer is scanned\n            jumps += 1\n            end = reach\n    return jumps",
+      "source": "def min_jumps_one_pass(nums):\n    jumps = 0\n    end = 0  # the last index the jumps counted so far land on\n    reach = 0  # the farthest index one more jump lands on\n    for i in range(len(nums) - 1):\n        reach = max(reach, i + nums[i])\n        if i == end:  # the layer is scanned\n            jumps += 1\n            end = reach\n    return jumps",
       "sections": [
         {"id": "fn-all", "title": "The final version", "from": 1, "to": 10, "hint": "One pass: push reach on every index; at i == end count a jump and move end to reach."}
       ],
       "annotations": [
-        {"name": "min_jumps", "text": "`min_jumps(nums)`: the final version, reached in five leaps from pure recursion."},
+        {"name": "min_jumps_one_pass", "text": "`min_jumps_one_pass(nums)`: the final version, reached in five leaps from pure recursion."},
         {"name": "nums", "text": "`nums[i]`: the longest jump allowed from index i. Shorter jumps are allowed too."}
       ],
       "locations": [
@@ -696,7 +696,7 @@
       "id": "recursion-to-table",
       "title": "Answer each question once: a table",
       "from": {"file": "jump-game-ii-base", "function": "fewest"},
-      "to": {"file": "jump-game-ii-leap-1", "function": "min_jumps"},
+      "to": {"file": "jump-game-ii-leap-1", "function": "min_jumps_table"},
       "intent": "optimize",
       "description": "The recursion works out the fewest jumps to the same index again and again. Keeping each answer in a table, filled from index 0 upward, turns every repeated call into a lookup. Time O(2ⁿ) in the worst case → O(n²): n answers, each from at most n lookups. Space stays O(n): a table instead of a stack of calls.",
       "concepts": ["pad.overlapping-subproblems", "dsa.recursion", "dsa.dynamic-programming"],
@@ -714,14 +714,14 @@
           }
         },
         {"id": "loop-over-j", "title": "Turn the calls that step j down into a loop", "description": "The call with j − 1 only moves on to the next earlier index. Write that as for j in range(i): the function then needs i alone, and the \"no index left\" case goes.", "code": "def fewest(nums, i):\n    if i == 0:\n        return 0  # we start on index 0\n    best = len(nums)  # more than any real answer\n    for j in range(i):\n        if j + nums[j] >= i:  # a jump from j can land on i\n            best = min(best, fewest(nums, j) + 1)\n    return best"},
-        {"id": "fill-the-table", "title": "Keep each answer in dp[i], filled from left to right", "description": "Rename the function min_jumps. The answer for index i goes into dp[i], an outer loop takes i from 1 to n − 1, and the call fewest(nums, j) becomes the lookup dp[j]. Left to right, every dp[j] an index needs is already there. Return dp[n − 1]."}
+        {"id": "fill-the-table", "title": "Keep each answer in dp[i], filled from left to right", "description": "Rename the function min_jumps_table. The answer for index i goes into dp[i], an outer loop takes i from 1 to n − 1, and the call fewest(nums, j) becomes the lookup dp[j]. Left to right, every dp[j] an index needs is already there. Return dp[n − 1]."}
       ]
     },
     {
       "id": "table-to-bfs",
       "title": "Read the table as a shortest path: breadth-first search",
-      "from": {"file": "jump-game-ii-leap-1", "function": "min_jumps"},
-      "to": {"file": "jump-game-ii-leap-2", "function": "min_jumps"},
+      "from": {"file": "jump-game-ii-leap-1", "function": "min_jumps_table"},
+      "to": {"file": "jump-game-ii-leap-2", "function": "min_jumps_bfs"},
       "intent": "optimize",
       "description": "Every table entry is one more than another entry: a distance. With the indices as places and the jumps as moves of equal cost, breadth-first search from index 0 finds the same numbers. None: following every edge is still O(n²) time, O(n) space. The gain is a model with structure to exploit.",
       "concepts": ["pad.shortest-path-reformulation", "dsa.dynamic-programming", "dsa.bfs"],
@@ -738,12 +738,12 @@
             "visualization": {"focus": "The search filling dist in the order of the queue, each index coloured by its distance.", "scene": "jump-game-ii", "step": "leap-1"}
           }
         },
-        {"id": "push-forward", "title": "Push from i instead of asking who reaches i", "description": "Rename dp to dist. Instead of asking every earlier j whether it lands on i, let each i offer dist[i] + 1 to every index k it can land on, and keep the smaller. Indices are taken in order, so dist[i] is final when i is taken.", "code": "def min_jumps(nums):\n    n = len(nums)\n    dist = [n] * n  # more than any real answer: not reached yet\n    dist[0] = 0\n    for i in range(n):\n        for k in range(i + 1, min(i + nums[i], n - 1) + 1):\n            dist[k] = min(dist[k], dist[i] + 1)\n    return dist[n - 1]"},
+        {"id": "push-forward", "title": "Push from i instead of asking who reaches i", "description": "Rename the function min_jumps_bfs. Rename dp to dist. Instead of asking every earlier j whether it lands on i, let each i offer dist[i] + 1 to every index k it can land on, and keep the smaller. Indices are taken in order, so dist[i] is final when i is taken.", "code": "def min_jumps_bfs(nums):\n    n = len(nums)\n    dist = [n] * n  # more than any real answer: not reached yet\n    dist[0] = 0\n    for i in range(n):\n        for k in range(i + 1, min(i + nums[i], n - 1) + 1):\n            dist[k] = min(dist[k], dist[i] + 1)\n    return dist[n - 1]"},
         {
           "id": "queue",
           "title": "Take the indices in order of arrival",
           "description": "Mark an index not yet reached with −1, keep the reached ones in a queue, and write dist[k] only the first time k is reached.",
-          "code": "def min_jumps(nums):\n    n = len(nums)\n    dist = [-1] * n  # -1: not reached yet\n    dist[0] = 0\n    queue = deque([0])\n    while queue:\n        i = queue.popleft()\n        for k in range(i + 1, min(i + nums[i], n - 1) + 1):\n            if dist[k] == -1:\n                dist[k] = dist[i] + 1\n                queue.append(k)\n    return dist[n - 1]",
+          "code": "def min_jumps_bfs(nums):\n    n = len(nums)\n    dist = [-1] * n  # -1: not reached yet\n    dist[0] = 0\n    queue = deque([0])\n    while queue:\n        i = queue.popleft()\n        for k in range(i + 1, min(i + nums[i], n - 1) + 1):\n            if dist[k] == -1:\n                dist[k] = dist[i] + 1\n                queue.append(k)\n    return dist[n - 1]",
           "leap": {
             "insight": "Breadth-first search reaches the indices in order of distance, so the first time an index is reached is by a shortest way: its distance is written once and never needs a min.",
             "reasoning": "The queue holds indices in non-decreasing distance. If k is first reached from i, any other way to k leaves from an index taken later, whose distance is at least dist[i].",
@@ -758,8 +758,8 @@
     {
       "id": "bfs-to-layers",
       "title": "A layer is an interval: no queue",
-      "from": {"file": "jump-game-ii-leap-2", "function": "min_jumps"},
-      "to": {"file": "jump-game-ii-leap-3", "function": "min_jumps"},
+      "from": {"file": "jump-game-ii-leap-2", "function": "min_jumps_bfs"},
+      "to": {"file": "jump-game-ii-leap-3", "function": "min_jumps_layers"},
       "intent": "optimize",
       "description": "The indices at the same distance sit side by side, so a breadth-first layer is just its first and last index. The queue and the per-edge work go. Time O(n²) → O(n): each index is looked at once, in its own layer. Space O(n) → O(1).",
       "concepts": ["pad.bfs-layer-structure", "dsa.bfs"],
@@ -776,15 +776,15 @@
             "visualization": {"focus": "The array coloured by distance, then the layer growing as an interval with no edge followed one by one.", "scene": "jump-game-ii", "step": "leap-2"}
           }
         },
-        {"id": "interval-for-queue", "title": "Replace the queue with start and end", "description": "The current layer is start..end. Scan it for far, the farthest landing; everything from end + 1 to far is the next layer, one jump further.", "code": "def min_jumps(nums):\n    n = len(nums)\n    dist = [-1] * n  # -1: not reached yet\n    dist[0] = 0\n    start, end = 0, 0  # the current layer: indices start..end\n    while end < n - 1:\n        far = end\n        for i in range(start, end + 1):\n            far = max(far, i + nums[i])\n        for k in range(end + 1, min(far, n - 1) + 1):\n            dist[k] = dist[end] + 1\n        start, end = end + 1, far  # the next layer\n    return dist[n - 1]"},
+        {"id": "interval-for-queue", "title": "Replace the queue with start and end", "description": "Rename the function min_jumps_layers. The current layer is start..end. Scan it for far, the farthest landing; everything from end + 1 to far is the next layer, one jump further.", "code": "def min_jumps_layers(nums):\n    n = len(nums)\n    dist = [-1] * n  # -1: not reached yet\n    dist[0] = 0\n    start, end = 0, 0  # the current layer: indices start..end\n    while end < n - 1:\n        far = end\n        for i in range(start, end + 1):\n            far = max(far, i + nums[i])\n        for k in range(end + 1, min(far, n - 1) + 1):\n            dist[k] = dist[end] + 1\n        start, end = end + 1, far  # the next layer\n    return dist[n - 1]"},
         {"id": "count-the-layers", "title": "Count layers instead of storing distances", "description": "Only the distance of the last index is wanted, and that is the number of layers passed. Replace dist with one counter, jumps."}
       ]
     },
     {
       "id": "layers-to-frontier",
       "title": "Two numbers for the frontier: end and reach",
-      "from": {"file": "jump-game-ii-leap-3", "function": "min_jumps"},
-      "to": {"file": "jump-game-ii-leap-4", "function": "min_jumps"},
+      "from": {"file": "jump-game-ii-leap-3", "function": "min_jumps_layers"},
+      "to": {"file": "jump-game-ii-leap-4", "function": "min_jumps_frontier"},
       "intent": "optimize",
       "description": "start and the per-layer reset of far carry no information: the scan index already stands on each layer's start, and one running maximum does for far. None in order: still O(n) time and O(1) space, with one variable fewer.",
       "concepts": ["pad.sufficient-state", "dsa.bfs"],
@@ -801,7 +801,7 @@
             "visualization": {"focus": "end fixed while i scans the layer, reach moving ahead of it.", "scene": "jump-game-ii", "step": "leap-3"}
           }
         },
-        {"id": "drop-start", "title": "Let i carry on across layers", "description": "i only moves forward, and when a layer ends it stands on the next start. Keep i outside the outer loop and scan while i <= end; start goes.", "code": "def min_jumps(nums):\n    n = len(nums)\n    jumps = 0\n    end = 0  # the last index of the current layer\n    i = 0\n    while end < n - 1:\n        far = end\n        while i <= end:  # the rest of the current layer\n            far = max(far, i + nums[i])\n            i += 1\n        end = far  # the next layer ends here\n        jumps += 1\n    return jumps"},
+        {"id": "drop-start", "title": "Let i carry on across layers", "description": "Rename the function min_jumps_frontier. i only moves forward, and when a layer ends it stands on the next start. Keep i outside the outer loop and scan while i <= end; start goes.", "code": "def min_jumps_frontier(nums):\n    n = len(nums)\n    jumps = 0\n    end = 0  # the last index of the current layer\n    i = 0\n    while end < n - 1:\n        far = end\n        while i <= end:  # the rest of the current layer\n            far = max(far, i + nums[i])\n            i += 1\n        end = far  # the next layer ends here\n        jumps += 1\n    return jumps"},
         {
           "id": "running-maximum",
           "title": "Never reset the farthest landing",
@@ -819,8 +819,8 @@
     {
       "id": "frontier-to-one-pass",
       "title": "One pass: a layer ends at i == end",
-      "from": {"file": "jump-game-ii-leap-4", "function": "min_jumps"},
-      "to": {"file": "jump-game-ii-leap-5", "function": "min_jumps"},
+      "from": {"file": "jump-game-ii-leap-4", "function": "min_jumps_frontier"},
+      "to": {"file": "jump-game-ii-leap-5", "function": "min_jumps_one_pass"},
       "intent": "simplify",
       "description": "The inner loop ends exactly when i passes end, so the layer boundary can be a test inside one loop over the indices. Same order, O(n) time and O(1) space: one loop instead of two.",
       "concepts": ["pad.greedy-layer-transition", "dsa.greedy"],
@@ -837,7 +837,7 @@
             "visualization": {"focus": "One loop walking the array, the check i == end lighting up at each layer's last index.", "scene": "jump-game-ii", "step": "leap-4"}
           }
         },
-        {"id": "one-loop", "title": "Merge the two loops", "description": "One loop moves i and pushes reach on every index. When i == end the layer is scanned: count a jump and set end = reach. Stop before the last index, which needs no further jump.", "code": "def min_jumps(nums):\n    n = len(nums)\n    jumps = 0\n    end = 0  # the last index the jumps counted so far land on\n    reach = 0  # the farthest index one more jump lands on\n    i = 0\n    while i < n - 1:\n        reach = max(reach, i + nums[i])\n        if i == end:  # the layer is scanned\n            jumps += 1\n            end = reach\n        i += 1\n    return jumps"},
+        {"id": "one-loop", "title": "Merge the two loops", "description": "Rename the function min_jumps_one_pass. One loop moves i and pushes reach on every index. When i == end the layer is scanned: count a jump and set end = reach. Stop before the last index, which needs no further jump.", "code": "def min_jumps_one_pass(nums):\n    n = len(nums)\n    jumps = 0\n    end = 0  # the last index the jumps counted so far land on\n    reach = 0  # the farthest index one more jump lands on\n    i = 0\n    while i < n - 1:\n        reach = max(reach, i + nums[i])\n        if i == end:  # the layer is scanned\n            jumps += 1\n            end = reach\n        i += 1\n    return jumps"},
         {"id": "for-loop", "title": "Write it as a for loop", "description": "i goes up by one on every pass, so the while loop is for i in range(len(nums) − 1), and n is no longer needed."}
       ]
     },

@@ -117,8 +117,13 @@ learner's questions without losing the derivation.
 1. **Type along on a block** (for example `fib`). If derivations leave it, the toolbar shows
    `➜ Derivations · N`. The Derivations section opens in Type along like Your code and Coach
    review: its header folds it, and its body scrolls.
-2. **Derivations** → the intents that apply (`⚡ Optimize 1`).
-3. **An intent** → its authored targets (`Introduce memoization → fib_memo ✦ 2 leaps`).
+   The count and the menu also cover the derivations that **arrive** at the block
+   (`incomingDerivations()`).
+2. **Derivations** → the intents that apply (`⚡ Optimize 2`), over both directions.
+3. **An intent** → its authored targets (`Introduce memoization → fib_memo ✦ 2 leaps`). With
+   arriving derivations too, the intent shows two groups: "From fib to…" (targets) and
+   "To fib from…" (starting codes, `fib_slow → …`). Either opens the same card; for an arriving
+   one, Code it and Let me code stay on this block and put the starting code in the editor.
 4. **A target** → the derivation card: the route `fib → fib_memo`, the description, concept chips,
    the steps with leaps marked, and these actions:
    - **✦ Explain**: asks the chat tutor to present it (⌘-click edits the request first).
@@ -144,7 +149,7 @@ learner's questions without losing the derivation.
      then types the change, and ticks the Derivations progress as each state is reached. Code
      Every step of an assistant turn (here and in Help me) has its own ↻: it puts the
      editor back to how that step found it and plays the turn on from there (select, say, type,
-     step after step through the closing words), then restores what the editor held. The turn's
+     step after step through the closing words). The code stays where the replay ends (or is stopped), and work goes on from it. The turn's
      Replay button does the same from the first step. Code
      replaced at the start (the source going in) dims the editor as a planted bug does. If the editor already holds other code for the target, it asks in the coach's thread first (Replace and code it, or Keep my code), and once it starts, the Derivations section folds to its header.
    - **?** on a step: makes it the current step and asks about it.

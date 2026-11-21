@@ -1,12 +1,12 @@
 /**
- * The Derivations section in Type along: its menu (intents that leave the code in hand, then the authored targets
- * under one), and the derivation opened from it — what it does, its steps in order, the leaps marked. A leap's insight
+ * The Derivations section in Type along: its menu (the intents of the derivations that leave the code in hand or
+ * arrive at it; under one, the authored targets it can go to and the starting codes it can be reached from), and the derivation opened from it — what it does, its steps in order, the leaps marked. A leap's insight
  * stays folded until the learner asks for it, so they get the chance to see it first. Guiding is the chat tutor's
  * (Guide me, Ask): this panel only shows the structure and keeps the open derivation and step in the shared store
  * (code-derivations.ts), which the chat context carries. The caller places `root`.
  */
 import { activeDerivation, groupByIntent, intentInfo, leapCount, setActiveDerivation } from '/code-derivations.js';
-import type { CodeDerivation, IntentGroup } from '/code-derivations.js';
+import type { CodeDerivation } from '/code-derivations.js';
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: string): HTMLElementTagNameMap[K] {
     const e = document.createElement(tag);e.className = cls;if (text !== undefined) e.textContent = text;return e;
@@ -18,6 +18,8 @@ function button(cls: string, text: string, title: string, onClick: (e: MouseEven
 export interface DerivationViewHooks {
     /** The two ends, by name, for "fib → fib_memo". */
     names(d: CodeDerivation): [string, string];
+    /** The two ends in full, each with its file, for the list of choices: "fib (recursion.py)". */
+    ends(d: CodeDerivation): [string, string];
     /** Ask the chat tutor (the event carries ⌘-click, to edit the question first). */
     ask(prompt: string, e: MouseEvent): void;
     guidePrompt(d: CodeDerivation): string;
@@ -44,45 +46,58 @@ export function createDerivationView(hooks: DerivationViewHooks) {
     const back = button('side-head-btn cp-deriv-back', '‹', 'Back', () => goBack?.());
     const headTitle = el('span', 'side-section-title', 'Derivations');
     const summary = el('span', 'cp-deriv-summary');
+    // The steps done, kept whole when the summary beside it is cut short.
+    const progress = el('span', 'cp-deriv-progress');
     const fold = hooks.section.foldButton();fold.addEventListener('click', e => { e.stopPropagation();setFolded(!folded); });
     const shut = button('side-head-btn cp-deriv-close', '✕', 'Close', e => { e.stopPropagation();close();hooks.closed?.(); });
-    head.append(back, headTitle, summary, fold, shut);
+    head.append(back, headTitle, summary, progress, fold, shut);
     head.addEventListener('click', e => { if (!(e.target as HTMLElement).closest('button')) setFolded(!folded); });
     const body = el('div', 'cp-deriv-body');
     root.append(head, body);
-    let offered: CodeDerivation[] = [], fromName = '', goBack: (() => void) | undefined;
+    let offered: CodeDerivation[] = [], arriving: CodeDerivation[] = [], fromName = '', goBack: (() => void) | undefined;
 
     /** What the body shows now, named on the header beside the section's title. */
     let shownTitle = '';
     function show(title: string, content: HTMLElement, backTo?: () => void) {
-        shownTitle = title;summary.textContent = title;goBack = backTo;back.hidden = !backTo;
+        shownTitle = title;summary.textContent = title;summary.title = title;progress.textContent = '';goBack = backTo;back.hidden = !backTo;
         body.replaceChildren(content);body.scrollTop = 0;root.hidden = false;paintFold();
     }
 
-    /** The intents with a derivation leaving the code in hand. */
+    /** The intents with a derivation leaving the code in hand, or arriving at it. */
     function showIntents() {
         setActiveDerivation(null);
-        const groups = groupByIntent(offered);
         const list = el('div', 'cp-deriv-intents');
-        for (const g of groups) {
-            const b = button('cp-deriv-intent', '', g.blurb || g.label, () => showTargets(g));
+        for (const g of groupByIntent([...offered, ...arriving])) {
+            const b = button('cp-deriv-intent', '', g.blurb || g.label, () => showEnds(g.intent));
             b.append(el('span', 'cp-deriv-icon', g.icon), el('span', 'cp-deriv-intent-label', g.label), el('span', 'cp-deriv-count', String(g.derivations.length)));
             list.append(b);
         }
-        show(`from ${fromName}`, list);
+        show(fromName, list);
     }
 
-    /** The authored targets under one intent. */
-    function showTargets(g: IntentGroup) {
-        const list = el('div', 'cp-deriv-targets');
-        for (const d of g.derivations) {
-            const [, to] = hooks.names(d), leaps = leapCount(d);
-            const b = button('cp-deriv-target', '', d.description ?? d.title, () => open(d, () => showTargets(g)));
-            b.append(el('span', 'cp-deriv-target-title', d.title), el('code', 'cp-deriv-target-to', `→ ${to}`));
-            if (leaps) b.append(el('span', 'cp-deriv-leaps', `✦ ${leaps} leap${leaps === 1 ? '' : 's'}`));
-            list.append(b);
-        }
-        show(`${g.icon} ${g.label}`, list, showIntents);
+    /** Under one intent: where the code in hand can go (its targets), and where it can be reached from (its sources). */
+    function showEnds(intent: string) {
+        const info = intentInfo(intent), menu = el('div', 'cp-deriv-menu');
+        // One heading per direction; under it each choice is what it is, then the route in full, both ends with
+        // their file.
+        const group = (label: string, ds: CodeDerivation[], cls: string) => {
+            if (!ds.length) return;
+            menu.append(el('div', 'cp-deriv-group-label', label));
+            const list = el('div', 'cp-deriv-targets cp-deriv-choices');
+            for (const d of ds) {
+                const leaps = leapCount(d), [from, to] = hooks.ends(d);
+                const b = button(`cp-deriv-target cp-deriv-choice${cls}`, '', d.description ?? d.title, () => open(d, () => showEnds(intent)));
+                const route = el('span', 'cp-deriv-choice-route');
+                route.append(el('code', 'cp-deriv-target-to', `${from} → ${to}`));
+                if (leaps) route.append(el('span', 'cp-deriv-leaps', `✦ ${leaps} leap${leaps === 1 ? '' : 's'}`));
+                b.append(el('span', 'cp-deriv-target-title', d.title), route);
+                list.append(b);
+            }
+            menu.append(list);
+        };
+        group(`From ${fromName}`, offered.filter(d => d.intent === intent), '');
+        group(`To ${fromName}`, arriving.filter(d => d.intent === intent), ' cp-deriv-source');
+        show(`${info.icon} ${info.label} · ${fromName}`, menu, showIntents);
     }
 
     /** One derivation: what it does, its steps, the leaps marked; `back` returns to where it was picked from. */
@@ -125,7 +140,9 @@ export function createDerivationView(hooks: DerivationViewHooks) {
             steps.append(li);
         });
         card.append(steps);
-        show(d.title, card, back);
+        // The header says what is being done (it is all that shows while the section is folded): the intent, the
+        // route, and what the derivation is.
+        show(`${info.icon} ${info.label} · ${from} → ${to} · ${d.title}`, card, back);
     }
 
     // Folded: only the header shows. Kept across what is shown (menu, targets, a derivation) until unfolded.
@@ -142,12 +159,12 @@ export function createDerivationView(hooks: DerivationViewHooks) {
         root.querySelectorAll<HTMLElement>('.cp-deriv-step').forEach(li => li.classList.toggle('current', li.dataset.step === stepId));
     }
 
-    function close() { root.hidden = true;body.replaceChildren();summary.textContent = '';setActiveDerivation(null); }
+    function close() { root.hidden = true;body.replaceChildren();summary.textContent = '';progress.textContent = '';setActiveDerivation(null); }
 
     return {
         root,
-        /** The menu over what leaves the code in hand (named `from`). */
-        showMenu(list: CodeDerivation[], from: string) { offered = list;fromName = from;showIntents(); },
+        /** The menu over what leaves the code in hand (named `from`), and what arrives at it from other code. */
+        showMenu(list: CodeDerivation[], from: string, incoming: CodeDerivation[] = []) { offered = list;arriving = incoming;fromName = from;showIntents(); },
         open,
         close,
         isOpen: () => !root.hidden,
@@ -156,7 +173,7 @@ export function createDerivationView(hooks: DerivationViewHooks) {
             const items = [...root.querySelectorAll<HTMLElement>('.cp-deriv-step')];
             items.forEach((li, k) => { li.classList.toggle('done', k < done);li.classList.toggle('current', k === done); });
             // On the header too, which is all that shows while the section is folded.
-            summary.textContent = items.length ? `${shownTitle} · ${done}/${items.length}${done ? ' ✓' : ''}` : shownTitle;
+            progress.textContent = items.length ? `${done}/${items.length}${done ? ' ✓' : ''}` : '';
             const next = items[done]?.dataset.step, now = activeDerivation();
             if (now && next && now.step !== next) setActiveDerivation({id: now.id, step: next});
         },

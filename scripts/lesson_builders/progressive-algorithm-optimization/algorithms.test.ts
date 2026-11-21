@@ -103,7 +103,8 @@ test('one derivation per leap, version to version, and two that leave the base r
  const key=(r:Deriv['from'])=>`${r.file}#${r.function}`;
  plan.leaps.forEach((leap,k)=>{
   const d=derivations[k]!;
-  assert.equal(key(d.from),k?`jump-game-ii-leap-${k}#min_jumps`:'jump-game-ii-base#fewest');assert.equal(key(d.to),`jump-game-ii-leap-${k+1}#min_jumps`);
+  const fns=['table','bfs','layers','frontier','one_pass'];
+  assert.equal(key(d.from),k?`jump-game-ii-leap-${k}#min_jumps_${fns[k-1]}`:'jump-game-ii-base#fewest');assert.equal(key(d.to),`jump-game-ii-leap-${k+1}#min_jumps_${fns[k]}`);
   assert.equal(d.steps[0]!.leap?.insight,leap.insight,'the first step is the plan\'s leap');
  });
  assert.deepEqual(derivations.slice(plan.leaps.length).map(d=>key(d.to)),['jump-game-ii-base#fewest_forward','jump-game-ii-base#fewest_memo']);
@@ -124,7 +125,7 @@ import json, sys
 from collections import deque
 def call(ns, name, nums):
     n = len(nums); f = ns[name]; args = f.__code__.co_varnames[:f.__code__.co_argcount]
-    if name == 'min_jumps': return f(nums)
+    if name.startswith('min_jumps'): return f(nums)
     if name == 'fewest': return f(nums, n - 1, n - 2) if len(args) == 3 else f(nums, n - 1)
     if name == 'fewest_memo': return f(nums, n - 1, n - 2, {})
     return f(nums, 0, nums[0]) if 'step' in args else f(nums, 0, n - 1)

@@ -6590,6 +6590,13 @@ body.cp-focus-mode #kg-layer { z-index: 9550; }   /* a graph opened from the sta
 /* The Type along title bar is clickable: it folds the panel, or in focus mode the Derivations section. */
 .code-practice:not(.cp-focus) .cp-head, .code-practice.cp-focus.cp-deriv-open .cp-head { cursor: pointer; }
 .cp-deriv-head .side-section-title { flex: none; }
+.cp-deriv-progress { flex: none; font-size: 12px; font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--ai-tone); white-space: nowrap; }
+.cp-deriv-progress:empty { display: none; }
+/* Folded, the header is all there is: what is being done is read in full, on a line of its own under the title. */
+.cp-deriv-folded .cp-deriv-head { flex-wrap: wrap; row-gap: 0; }
+.cp-deriv-folded .cp-deriv-summary { order: 9; flex: 1 0 100%; white-space: normal; overflow: visible; line-height: 1.35; padding: 0 2px 4px; }
+.cp-deriv-folded .cp-deriv-summary:empty { display: none; }
+.cp-deriv-folded .cp-deriv-progress { margin-left: auto; }
 .cp-deriv-summary { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-transform: none; letter-spacing: 0; font-size: 12px; color: var(--text-color); }
 .cp-deriv-back[hidden] { display: none; }
 .cp-deriv-body { overflow: auto; max-height: var(--cp-deriv-h, min(22vh, 180px)); padding: 6px 10px 8px; color: var(--text-color); font: 12px/1.45 var(--ui-font, system-ui, sans-serif); overscroll-behavior: contain; }
@@ -6601,7 +6608,14 @@ body.cp-focus-mode #kg-layer { z-index: 9550; }   /* a graph opened from the sta
 .cp-deriv-intent:hover, .cp-deriv-target:hover { border-color: var(--deriv-tone, #4fb39a); background: color-mix(in srgb, var(--deriv-tone, #4fb39a) 22%, transparent); }
 .cp-deriv-targets { flex-direction: column; align-items: stretch; }
 .cp-deriv-target { text-align: left; flex-wrap: wrap; }
-.cp-deriv-target-title { font-weight: 600; }
+.cp-deriv-target-title { font-weight: 400; color: var(--muted-color); }
+.cp-deriv-menu { display: flex; flex-direction: column; gap: 6px; }
+.cp-deriv-group-label { font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted-color); }
+.cp-deriv-group-label:not(:first-child) { margin-top: 6px; }
+.cp-deriv-choices { flex-direction: column; flex-wrap: nowrap; }
+.cp-deriv-choice { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.cp-deriv-choice .cp-deriv-target-title { font-weight: 600; color: var(--text-color); }
+.cp-deriv-choice-route { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
 .cp-deriv-count { padding: 0 6px; border-radius: 8px; font-size: .85em; color: var(--muted-color); background: color-mix(in srgb, var(--muted-color) 15%, transparent); }
 .cp-deriv-leaps, .cp-deriv-leap-badge { color: var(--ai-tone, #c4b5fd); font-size: .9em; font-weight: 600; white-space: nowrap; }
 .cp-deriv-route { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; margin-bottom: 2px; }

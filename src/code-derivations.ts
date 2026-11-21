@@ -78,6 +78,13 @@ export function outgoingDerivations(lesson: DerivationLesson | null | undefined,
     return resolvedDerivations(lesson).filter(d => implementationAt(files, d.from, at));
 }
 
+/** What arrives at the code in hand: the derivations it is the target of, each from another starting code. */
+export function incomingDerivations(lesson: DerivationLesson | null | undefined, at: CodeAt | null): CodeDerivation[] {
+    if (!at) return [];
+    const files = lesson?.codeFiles ?? [];
+    return resolvedDerivations(lesson).filter(d => implementationAt(files, d.to, at) && !implementationAt(files, d.from, at));
+}
+
 export interface IntentGroup { intent: string; label: string; icon: string; blurb: string; derivations: CodeDerivation[] }
 
 /** Derivations by intent: the known intents in their order, then any others by name. Only intents with derivations. */
@@ -104,6 +111,15 @@ export function derivationEndNames(files: readonly CodeFile[], d: CodeDerivation
     if (a !== b || !from || !to) return [a, b];
     const inFile = (impl: Implementation) => `${impl.name} (${impl.file.path.split('/').pop()})`;
     return [inFile(from), inFile(to)];
+}
+
+/** The two ends in full, for a list of choices: the function with its file (`fib (recursion.py)`), or the file alone. */
+export function derivationEndLabels(files: readonly CodeFile[], d: CodeDerivation): [string, string] {
+    const label = (ref: CodeImplementationRef) => {
+        const impl = resolveImplementation(files, ref), file = impl?.file.path.split('/').pop() ?? ref.file;
+        return ref.function ? `${impl?.name ?? ref.function} (${file})` : file;
+    };
+    return [label(d.from), label(d.to)];
 }
 
 export const leapCount = (d: CodeDerivation): number => d.steps.filter(s => s.leap).length;

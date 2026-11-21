@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-    resolveImplementation, outgoingDerivations, groupByIntent, derivationBetween, derivationContext, derivationAltGroup,
+    resolveImplementation, incomingDerivations, outgoingDerivations, groupByIntent, derivationBetween, derivationContext, derivationAltGroup,
     intentInfo, leapCount, refFromAltId, altSourceId, resolvedDerivations,
 } from './code-derivations.js';
 import type { DerivationLesson } from './code-derivations.js';
@@ -40,6 +40,11 @@ test('only derivations leaving the code in hand are offered, and only with both 
     assert.deepEqual(outgoingDerivations(l, {file: 'rec', from: 6, to: 10}).map(x => x.id), ['table']);
     assert.deepEqual(outgoingDerivations(l, {file: 'rec', from: 12, to: 16}), []);
     assert.deepEqual(outgoingDerivations(l, null), []);
+    // What arrives at code: the derivations it is the target of.
+    assert.deepEqual(incomingDerivations(l, {file: 'rec', from: 6, to: 10}).map(x => x.id), ['memo']);
+    assert.deepEqual(incomingDerivations(l, {file: 'rec', from: 12, to: 16}).map(x => x.id), ['table']);
+    assert.deepEqual(incomingDerivations(l, {file: 'rec', from: 1, to: 4}), []);
+    assert.deepEqual(incomingDerivations(l, null), []);
     assert.deepEqual(resolvedDerivations(l).map(x => x.id), ['memo', 'table']);
 });
 

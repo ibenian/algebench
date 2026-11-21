@@ -34,7 +34,7 @@ export const RECURSION_SOURCE = `def fewest(nums, i, j):
         best = min(best, fewest(nums, j, j - 1) + 1)
     return best
 
-def min_jumps(nums):
+def min_jumps_recursive(nums):
     n = len(nums)
     return fewest(nums, n - 1, n - 2)
 
@@ -83,7 +83,7 @@ export function recursionTrace(nums: number[]) {
         callText: 'call: —', cmpText: 'j + nums[j] >= i: —', bestText: 'best: —', callsText: 'calls = 0', depthText: 'calls in progress = 0' };
     const { trace, emit } = recorder(v);
     const none = (x: number) => (x === n ? 'none yet' : `${x}`);
-    emit(L('def min_jumps('), `nums[i] is the longest jump allowed from index i, and the last index can be reached. The question: the fewest jumps from index 0 to index ${n - 1}. The plainest correct idea: the last jump to an index i leaves from some earlier index j that can reach i, so the fewest jumps to i is one more than the fewest jumps to the best such j.`);
+    emit(L('def min_jumps_recursive('), `nums[i] is the longest jump allowed from index i, and the last index can be reached. The question: the fewest jumps from index 0 to index ${n - 1}. The plainest correct idea: the last jump to an index i leaves from some earlier index j that can reach i, so the fewest jumps to i is one more than the fewest jumps to the best such j.`);
     emit(L('return fewest(nums, n - 1, n - 2)'), `Ask for the last index: fewest(nums, ${n - 1}, ${n - 2}) means "the fewest jumps to index ${n - 1}, when the last jump leaves from index ${n - 2} or an earlier one".`);
     const fewest = (i: number, j: number, depth: number): number => {
         v.calls++;
@@ -125,7 +125,7 @@ export function recursionTrace(nums: number[]) {
 
 // ── Jump Game II. Leap 1: the table, O(n²) ──
 
-export const DP_SOURCE = `def min_jumps(nums):
+export const DP_SOURCE = `def min_jumps_table(nums):
     n = len(nums)
     dp = [0] * n  # dp[i]: the fewest jumps that reach index i
     for i in range(1, n):
@@ -146,7 +146,7 @@ export function dpTrace(nums: number[]) {
     const v = { nums, dp: nums.map(() => 0), done: 0, i: -1, j: -1, land: -1, hit: -1, best: -1, checks: 0,
         keyText: 'key point: —', iText: 'i: —', jText: 'j: —', cmpText: 'j + nums[j] >= i: —', bestText: 'best: —', checksText: 'checks = 0' };
     const { trace, emit } = recorder(v);
-    const top = L('def min_jumps(');
+    const top = L('def min_jumps_table(');
     emit(top, `The recursion made ${rec.calls} calls for ${n} ${n === 1 ? 'index' : 'indices'}, and asked for the fewest jumps to index 0 alone ${asked0} time${asked0 === 1 ? '' : 's'}. Before any new code, look at those repeats.`);
     emit(top, 'The question for this leap: The recursion asks for the fewest jumps to the same index again and again. Can the answer ever be different?');
     v.keyText = 'key point: one answer per index';
@@ -220,7 +220,7 @@ export function canLandTrace(nums: number[], calls: [number, number][]) {
 
 export const BFS_SOURCE = `from collections import deque
 
-def min_jumps(nums):
+def min_jumps_bfs(nums):
     n = len(nums)
     dist = [-1] * n  # -1: not reached yet
     dist[0] = 0
@@ -255,7 +255,7 @@ export function bfsTrace(nums: number[], dp: number[]) {
         Object.assign(v, { i: -1, k: -1, far: -1, iText: 'i: —', kText: 'k: —', keyText: 'key point: same answers as the table' });
         emit(line, `dist = [${v.dist.join(', ')}], the same as dp, and the answer is ${v.dist[n - 1]}. Why it is right: the queue hands out indices in order of distance, so the first time an index is reached is by a shortest path. Cost: it looked at ${v.looks} edges; an array can have about n²/2 of them, so this is still O(n²) time and O(n) space. Nothing is faster yet. What we gained is a picture with structure in it.`, 'Done');
     };
-    const top = L('def min_jumps(');
+    const top = L('def min_jumps_bfs(');
     emit(top, `The table is full: dp = [${dp.join(', ')}]. Every value is "one more than the cheapest index that can jump here". Before any new code, look at that rule again.`);
     emit(top, 'The question for this leap: Is there another way to interpret the minimum number of jumps? What else is counted one move at a time, taking the fewest moves?');
     v.keyText = 'key point: index = place, jump = one move';
@@ -296,7 +296,7 @@ export function bfsTrace(nums: number[], dp: number[]) {
 
 // ── Leap 2. Layers are intervals ──
 
-export const INTERVAL_SOURCE = `def min_jumps(nums):
+export const INTERVAL_SOURCE = `def min_jumps_layers(nums):
     n = len(nums)
     start, end = 0, 0  # the current layer: indices start..end
     jumps = 0
@@ -310,7 +310,7 @@ export const INTERVAL_SOURCE = `def min_jumps(nums):
 
 /** Per frame: nums, shade (layer per index; −1 none), start, end, i and far (−1 unset), jumps, looks, and label texts. */
 export function intervalTrace(nums: number[]) {
-    const L = lineIn(INTERVAL_SOURCE), n = nums.length, d = distances(nums), top = L('def min_jumps('), layers = Math.max(...d);
+    const L = lineIn(INTERVAL_SOURCE), n = nums.length, d = distances(nums), top = L('def min_jumps_layers('), layers = Math.max(...d);
     const v = { nums, shade: d.slice(), start: -1, end: -1, i: -1, far: -1, jumps: 0, looks: 0,
         keyText: 'key point: —', layerText: 'layer: —', iText: 'i: —', farText: 'far: —', jumpsText: 'jumps = 0', looksText: 'indices looked at = 0' };
     const { trace, emit } = recorder(v);
@@ -351,7 +351,7 @@ export function intervalTrace(nums: number[]) {
 
 // ── Leap 3. The frontier as two numbers ──
 
-export const FRONTIER_SOURCE = `def min_jumps(nums):
+export const FRONTIER_SOURCE = `def min_jumps_frontier(nums):
     n = len(nums)
     jumps = 0
     end = 0  # the last index of the current layer
@@ -367,7 +367,7 @@ export const FRONTIER_SOURCE = `def min_jumps(nums):
 
 /** Per frame: nums, shade, first (where the current layer began, for drawing only), end, reach, i, jumps, texts. */
 export function frontierTrace(nums: number[]) {
-    const L = lineIn(FRONTIER_SOURCE), n = nums.length, top = L('def min_jumps(');
+    const L = lineIn(FRONTIER_SOURCE), n = nums.length, top = L('def min_jumps_frontier(');
     const v = { nums, shade: nums.map(() => -1), first: 0, end: 0, reach: 0, i: -1, jumps: 0,
         keyText: 'key point: —', iText: 'i: —', endText: 'end: —', reachText: 'reach: —', jumpsText: 'jumps = 0' };
     const { trace, emit } = recorder(v);
@@ -407,7 +407,7 @@ export function frontierTrace(nums: number[]) {
 
 // ── Leap 4. One pass ──
 
-export const GREEDY_SOURCE = `def min_jumps(nums):
+export const GREEDY_SOURCE = `def min_jumps_one_pass(nums):
     jumps = 0
     end = 0  # the last index the jumps counted so far land on
     reach = 0  # the farthest index one more jump lands on
@@ -420,7 +420,7 @@ export const GREEDY_SOURCE = `def min_jumps(nums):
 
 /** Per frame: nums, shade, first, end, reach, i (−1 before the walk), jumps, steps (loop passes), texts. */
 export function greedyTrace(nums: number[]) {
-    const L = lineIn(GREEDY_SOURCE), n = nums.length, top = L('def min_jumps(');
+    const L = lineIn(GREEDY_SOURCE), n = nums.length, top = L('def min_jumps_one_pass(');
     const v = { nums, shade: nums.map(() => -1), first: 0, end: 0, reach: 0, i: -1, jumps: 0, steps: 0,
         keyText: 'key point: —', iText: 'i: —', endText: 'end = 0', reachText: 'reach = 0', jumpsText: 'jumps = 0', cmpText: 'i == end: —' };
     const { trace, emit } = recorder(v);

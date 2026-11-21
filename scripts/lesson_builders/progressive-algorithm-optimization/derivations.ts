@@ -29,7 +29,7 @@ const LOOP_OVER_J = `def fewest(nums, i):
             best = min(best, fewest(nums, j) + 1)
     return best`;
 
-const PUSH_FORWARD = `def min_jumps(nums):
+const PUSH_FORWARD = `def min_jumps_bfs(nums):
     n = len(nums)
     dist = [n] * n  # more than any real answer: not reached yet
     dist[0] = 0
@@ -38,7 +38,7 @@ const PUSH_FORWARD = `def min_jumps(nums):
             dist[k] = min(dist[k], dist[i] + 1)
     return dist[n - 1]`;
 
-const QUEUE_NO_EXIT = `def min_jumps(nums):
+const QUEUE_NO_EXIT = `def min_jumps_bfs(nums):
     n = len(nums)
     dist = [-1] * n  # -1: not reached yet
     dist[0] = 0
@@ -51,7 +51,7 @@ const QUEUE_NO_EXIT = `def min_jumps(nums):
                 queue.append(k)
     return dist[n - 1]`;
 
-const LAYERS_WITH_DIST = `def min_jumps(nums):
+const LAYERS_WITH_DIST = `def min_jumps_layers(nums):
     n = len(nums)
     dist = [-1] * n  # -1: not reached yet
     dist[0] = 0
@@ -65,7 +65,7 @@ const LAYERS_WITH_DIST = `def min_jumps(nums):
         start, end = end + 1, far  # the next layer
     return dist[n - 1]`;
 
-const NO_START = `def min_jumps(nums):
+const NO_START = `def min_jumps_frontier(nums):
     n = len(nums)
     jumps = 0
     end = 0  # the last index of the current layer
@@ -79,7 +79,7 @@ const NO_START = `def min_jumps(nums):
         jumps += 1
     return jumps`;
 
-const ONE_WHILE = `def min_jumps(nums):
+const ONE_WHILE = `def min_jumps_one_pass(nums):
     n = len(nums)
     jumps = 0
     end = 0  # the last index the jumps counted so far land on
@@ -123,7 +123,9 @@ export const STEP_STATES = { LOOP_OVER_J, PUSH_FORWARD, QUEUE_NO_EXIT, LAYERS_WI
  */
 export function codeDerivations(plan: Plan, file: (part: string) => string, idea: (leap: Leap) => string): Json[] {
     const [toTable, toBfs, toLayers, toFrontier, toOnePass] = plan.leaps as [Leap, Leap, Leap, Leap, Leap];
-    const fn = (part: string, name = 'min_jumps') => ({ file: file(part), function: name });
+    // Each version's function carries its algorithm in its name, so the two ends of a derivation read apart.
+    const VERSION_FN: Record<string, string> = { base: 'min_jumps_recursive', 'leap-1': 'min_jumps_table', 'leap-2': 'min_jumps_bfs', 'leap-3': 'min_jumps_layers', 'leap-4': 'min_jumps_frontier', 'leap-5': 'min_jumps_one_pass' };
+    const fn = (part: string, name = VERSION_FN[part]!) => ({ file: file(part), function: name });
     return [
         {
             id: 'recursion-to-table', title: 'Answer each question once: a table', from: fn('base', 'fewest'), to: fn('leap-1'), intent: 'optimize',
@@ -133,7 +135,7 @@ export function codeDerivations(plan: Plan, file: (part: string) => string, idea
                 step('count-the-answers', 'Count the different questions', 'Look at the asked row of the recursion: the same index is asked for many times. How many different answers are there in all?',
                     { leap: leapOf(plan, toTable, 'base', 'the asked row: how many times the fewest jumps to each index was asked for') }),
                 step('loop-over-j', 'Turn the calls that step j down into a loop', 'The call with j − 1 only moves on to the next earlier index. Write that as for j in range(i): the function then needs i alone, and the "no index left" case goes.', { code: LOOP_OVER_J }),
-                step('fill-the-table', 'Keep each answer in dp[i], filled from left to right', 'Rename the function min_jumps. The answer for index i goes into dp[i], an outer loop takes i from 1 to n − 1, and the call fewest(nums, j) becomes the lookup dp[j]. Left to right, every dp[j] an index needs is already there. Return dp[n − 1].'),
+                step('fill-the-table', 'Keep each answer in dp[i], filled from left to right', 'Rename the function min_jumps_table. The answer for index i goes into dp[i], an outer loop takes i from 1 to n − 1, and the call fewest(nums, j) becomes the lookup dp[j]. Left to right, every dp[j] an index needs is already there. Return dp[n − 1].'),
             ],
         },
         {
@@ -142,7 +144,7 @@ export function codeDerivations(plan: Plan, file: (part: string) => string, idea
             concepts: [idea(toBfs), 'dsa.dynamic-programming', 'dsa.bfs'],
             steps: [
                 step('see-the-graph', 'See the jumps as moves between places', 'Each dp[i] is one more than some dp[j]. What kind of quantity grows by exactly one per move?', { leap: leapOf(plan, toBfs, 'leap-1') }),
-                step('push-forward', 'Push from i instead of asking who reaches i', 'Rename dp to dist. Instead of asking every earlier j whether it lands on i, let each i offer dist[i] + 1 to every index k it can land on, and keep the smaller. Indices are taken in order, so dist[i] is final when i is taken.', { code: PUSH_FORWARD }),
+                step('push-forward', 'Push from i instead of asking who reaches i', 'Rename the function min_jumps_bfs. Rename dp to dist. Instead of asking every earlier j whether it lands on i, let each i offer dist[i] + 1 to every index k it can land on, and keep the smaller. Indices are taken in order, so dist[i] is final when i is taken.', { code: PUSH_FORWARD }),
                 step('queue', 'Take the indices in order of arrival', 'Mark an index not yet reached with −1, keep the reached ones in a queue, and write dist[k] only the first time k is reached.',
                     { code: QUEUE_NO_EXIT, leap: {
                         insight: 'Breadth-first search reaches the indices in order of distance, so the first time an index is reached is by a shortest way: its distance is written once and never needs a min.',
@@ -160,7 +162,7 @@ export function codeDerivations(plan: Plan, file: (part: string) => string, idea
             concepts: [idea(toLayers), 'dsa.bfs'],
             steps: [
                 step('layers-are-runs', 'See that each layer is an unbroken run', 'Look at dist from left to right: does it ever go down?', { leap: leapOf(plan, toLayers, 'leap-2') }),
-                step('interval-for-queue', 'Replace the queue with start and end', 'The current layer is start..end. Scan it for far, the farthest landing; everything from end + 1 to far is the next layer, one jump further.', { code: LAYERS_WITH_DIST }),
+                step('interval-for-queue', 'Replace the queue with start and end', 'Rename the function min_jumps_layers. The current layer is start..end. Scan it for far, the farthest landing; everything from end + 1 to far is the next layer, one jump further.', { code: LAYERS_WITH_DIST }),
                 step('count-the-layers', 'Count layers instead of storing distances', 'Only the distance of the last index is wanted, and that is the number of layers passed. Replace dist with one counter, jumps.'),
             ],
         },
@@ -170,7 +172,7 @@ export function codeDerivations(plan: Plan, file: (part: string) => string, idea
             concepts: [idea(toFrontier), 'dsa.bfs'],
             steps: [
                 step('what-is-needed', 'Ask what the next layer really needs', 'Look at start, end and far: where does each get its value, and where is it used?', { leap: leapOf(plan, toFrontier, 'leap-3') }),
-                step('drop-start', 'Let i carry on across layers', 'i only moves forward, and when a layer ends it stands on the next start. Keep i outside the outer loop and scan while i <= end; start goes.', { code: NO_START }),
+                step('drop-start', 'Let i carry on across layers', 'Rename the function min_jumps_frontier. i only moves forward, and when a layer ends it stands on the next start. Keep i outside the outer loop and scan while i <= end; start goes.', { code: NO_START }),
                 step('running-maximum', 'Never reset the farthest landing', 'Replace far, set again for every layer, with reach, a maximum over every index scanned so far.',
                     { leap: {
                         insight: 'A maximum over everything scanned so far equals the maximum over the current layer alone, once the layer is scanned, so it never has to be reset.',
@@ -187,7 +189,7 @@ export function codeDerivations(plan: Plan, file: (part: string) => string, idea
             concepts: [idea(toOnePass), 'dsa.greedy'],
             steps: [
                 step('layer-boundary', 'Find the moment a layer is finished', 'Watch i in the two loops: what is its value on the last pass of the inner loop, each time?', { leap: leapOf(plan, toOnePass, 'leap-4') }),
-                step('one-loop', 'Merge the two loops', 'One loop moves i and pushes reach on every index. When i == end the layer is scanned: count a jump and set end = reach. Stop before the last index, which needs no further jump.', { code: ONE_WHILE }),
+                step('one-loop', 'Merge the two loops', 'Rename the function min_jumps_one_pass. One loop moves i and pushes reach on every index. When i == end the layer is scanned: count a jump and set end = reach. Stop before the last index, which needs no further jump.', { code: ONE_WHILE }),
                 step('for-loop', 'Write it as a for loop', 'i goes up by one on every pass, so the while loop is for i in range(len(nums) − 1), and n is no longer needed.'),
             ],
         },

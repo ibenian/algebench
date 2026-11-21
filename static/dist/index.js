@@ -35092,6 +35092,12 @@ function outgoingDerivations(lesson, at) {
 	const files = lesson?.codeFiles ?? [];
 	return resolvedDerivations(lesson).filter((d) => implementationAt(files, d.from, at));
 }
+/** What arrives at the code in hand: the derivations it is the target of, each from another starting code. */
+function incomingDerivations(lesson, at) {
+	if (!at) return [];
+	const files = lesson?.codeFiles ?? [];
+	return resolvedDerivations(lesson).filter((d) => implementationAt(files, d.to, at) && !implementationAt(files, d.from, at));
+}
 /** Derivations by intent: the known intents in their order, then any others by name. Only intents with derivations. */
 function groupByIntent(derivations) {
 	const known = Object.keys(DERIVATION_INTENTS);
@@ -35116,6 +35122,14 @@ function derivationEndNames(files, d) {
 	if (a !== b || !from || !to) return [a, b];
 	const inFile = (impl) => `${impl.name} (${impl.file.path.split("/").pop()})`;
 	return [inFile(from), inFile(to)];
+}
+/** The two ends in full, for a list of choices: the function with its file (`fib (recursion.py)`), or the file alone. */
+function derivationEndLabels(files, d) {
+	const label = (ref) => {
+		const impl = resolveImplementation(files, ref), file = impl?.file.path.split("/").pop() ?? ref.file;
+		return ref.function ? `${impl?.name ?? ref.function} (${file})` : file;
+	};
+	return [label(d.from), label(d.to)];
 }
 var leapCount = (d) => d.steps.filter((s) => s.leap).length;
 function findDerivation(lesson, id) {
@@ -38053,8 +38067,8 @@ function createQuestionLayer(o) {
 //#endregion
 //#region src/code-derivation-view.ts
 /**
-* The Derivations section in Type along: its menu (intents that leave the code in hand, then the authored targets
-* under one), and the derivation opened from it — what it does, its steps in order, the leaps marked. A leap's insight
+* The Derivations section in Type along: its menu (the intents of the derivations that leave the code in hand or
+* arrive at it; under one, the authored targets it can go to and the starting codes it can be reached from), and the derivation opened from it — what it does, its steps in order, the leaps marked. A leap's insight
 * stays folded until the learner asks for it, so they get the chance to see it first. Guiding is the chat tutor's
 * (Guide me, Ask): this panel only shows the structure and keeps the open derivation and step in the shared store
 * (code-derivations.ts), which the chat context carries. The caller places `root`.
@@ -38082,6 +38096,7 @@ function createDerivationView(hooks) {
 	const back = button$1("side-head-btn cp-deriv-back", "‹", "Back", () => goBack?.());
 	const headTitle = el$1("span", "side-section-title", "Derivations");
 	const summary = el$1("span", "cp-deriv-summary");
+	const progress = el$1("span", "cp-deriv-progress");
 	const fold = hooks.section.foldButton();
 	fold.addEventListener("click", (e) => {
 		e.stopPropagation();
@@ -38092,18 +38107,17 @@ function createDerivationView(hooks) {
 		close();
 		hooks.closed?.();
 	});
-	head.append(back, headTitle, summary, fold, shut);
+	head.append(back, headTitle, summary, progress, fold, shut);
 	head.addEventListener("click", (e) => {
 		if (!e.target.closest("button")) setFolded(!folded);
 	});
 	const body = el$1("div", "cp-deriv-body");
 	root.append(head, body);
-	let offered = [], fromName = "", goBack;
-	/** What the body shows now, named on the header beside the section's title. */
-	let shownTitle = "";
+	let offered = [], arriving = [], fromName = "", goBack;
 	function show(title, content, backTo) {
-		shownTitle = title;
 		summary.textContent = title;
+		summary.title = title;
+		progress.textContent = "";
 		goBack = backTo;
 		back.hidden = !backTo;
 		body.replaceChildren(content);
@@ -38111,29 +38125,38 @@ function createDerivationView(hooks) {
 		root.hidden = false;
 		paintFold();
 	}
-	/** The intents with a derivation leaving the code in hand. */
+	/** The intents with a derivation leaving the code in hand, or arriving at it. */
 	function showIntents() {
 		setActiveDerivation(null);
-		const groups = groupByIntent(offered);
 		const list = el$1("div", "cp-deriv-intents");
-		for (const g of groups) {
-			const b = button$1("cp-deriv-intent", "", g.blurb || g.label, () => showTargets(g));
+		for (const g of groupByIntent([...offered, ...arriving])) {
+			const b = button$1("cp-deriv-intent", "", g.blurb || g.label, () => showEnds(g.intent));
 			b.append(el$1("span", "cp-deriv-icon", g.icon), el$1("span", "cp-deriv-intent-label", g.label), el$1("span", "cp-deriv-count", String(g.derivations.length)));
 			list.append(b);
 		}
-		show(`from ${fromName}`, list);
+		show(fromName, list);
 	}
-	/** The authored targets under one intent. */
-	function showTargets(g) {
-		const list = el$1("div", "cp-deriv-targets");
-		for (const d of g.derivations) {
-			const [, to] = hooks.names(d), leaps = leapCount(d);
-			const b = button$1("cp-deriv-target", "", d.description ?? d.title, () => open(d, () => showTargets(g)));
-			b.append(el$1("span", "cp-deriv-target-title", d.title), el$1("code", "cp-deriv-target-to", `→ ${to}`));
-			if (leaps) b.append(el$1("span", "cp-deriv-leaps", `✦ ${leaps} leap${leaps === 1 ? "" : "s"}`));
-			list.append(b);
-		}
-		show(`${g.icon} ${g.label}`, list, showIntents);
+	/** Under one intent: where the code in hand can go (its targets), and where it can be reached from (its sources). */
+	function showEnds(intent) {
+		const info = intentInfo(intent), menu = el$1("div", "cp-deriv-menu");
+		const group = (label, ds, cls) => {
+			if (!ds.length) return;
+			menu.append(el$1("div", "cp-deriv-group-label", label));
+			const list = el$1("div", "cp-deriv-targets cp-deriv-choices");
+			for (const d of ds) {
+				const leaps = leapCount(d), [from, to] = hooks.ends(d);
+				const b = button$1(`cp-deriv-target cp-deriv-choice${cls}`, "", d.description ?? d.title, () => open(d, () => showEnds(intent)));
+				const route = el$1("span", "cp-deriv-choice-route");
+				route.append(el$1("code", "cp-deriv-target-to", `${from} → ${to}`));
+				if (leaps) route.append(el$1("span", "cp-deriv-leaps", `✦ ${leaps} leap${leaps === 1 ? "" : "s"}`));
+				b.append(el$1("span", "cp-deriv-target-title", d.title), route);
+				list.append(b);
+			}
+			menu.append(list);
+		};
+		group(`From ${fromName}`, offered.filter((d) => d.intent === intent), "");
+		group(`To ${fromName}`, arriving.filter((d) => d.intent === intent), " cp-deriv-source");
+		show(`${info.icon} ${info.label} · ${fromName}`, menu, showIntents);
 	}
 	/** One derivation: what it does, its steps, the leaps marked; `back` returns to where it was picked from. */
 	function open(d, back) {
@@ -38183,7 +38206,7 @@ function createDerivationView(hooks) {
 			steps.append(li);
 		});
 		card.append(steps);
-		show(d.title, card, back);
+		show(`${info.icon} ${info.label} · ${from} → ${to} · ${d.title}`, card, back);
 	}
 	let folded = false;
 	function paintFold() {
@@ -38208,13 +38231,15 @@ function createDerivationView(hooks) {
 		root.hidden = true;
 		body.replaceChildren();
 		summary.textContent = "";
+		progress.textContent = "";
 		setActiveDerivation(null);
 	}
 	return {
 		root,
-		/** The menu over what leaves the code in hand (named `from`). */
-		showMenu(list, from) {
+		/** The menu over what leaves the code in hand (named `from`), and what arrives at it from other code. */
+		showMenu(list, from, incoming = []) {
 			offered = list;
+			arriving = incoming;
 			fromName = from;
 			showIntents();
 		},
@@ -38228,7 +38253,7 @@ function createDerivationView(hooks) {
 				li.classList.toggle("done", k < done);
 				li.classList.toggle("current", k === done);
 			});
-			summary.textContent = items.length ? `${shownTitle} · ${done}/${items.length}${done ? " ✓" : ""}` : shownTitle;
+			progress.textContent = items.length ? `${done}/${items.length}${done ? " ✓" : ""}` : "";
 			const next = items[done]?.dataset.step, now = activeDerivation();
 			if (now && next && now.step !== next) setActiveDerivation({
 				id: now.id,
@@ -39816,9 +39841,15 @@ function setupCodePractice() {
 		from: current.from,
 		to: current.to
 	}) : [];
+	const derivationsInto = () => current ? incomingDerivations(lessonCode(), {
+		file: current.file.id,
+		from: current.from,
+		to: current.to
+	}) : [];
 	const endName = (ref) => resolveImplementation(lessonCode()?.codeFiles ?? [], ref)?.name ?? ref.function ?? ref.file;
 	const derivation = createDerivationView({
 		names: (d) => derivationEndNames(lessonCode()?.codeFiles ?? [], d),
+		ends: (d) => derivationEndLabels(lessonCode()?.codeFiles ?? [], d),
 		ask: (prompt, e) => sendAiPrompt(prompt, e),
 		guidePrompt: guidePrompt$1,
 		stepPrompt,
@@ -39837,9 +39868,9 @@ function setupCodePractice() {
 	const nextTool = tool("➜ Derivations", "");
 	nextTool.classList.add("cp-alt-keep");
 	tools.insertBefore(nextTool, altTool);
-	/** Offered only on code the lesson has derivations leaving, with how many. */
+	/** Offered only on code the lesson has derivations leaving or arriving at, with how many. */
 	function paintNextTool() {
-		const list = derivationsHere();
+		const leaving = derivationsHere(), into = derivationsInto(), list = [...leaving, ...into];
 		const open = activeDerivation(), d = open ? findDerivation(lessonCode(), open.id) : null;
 		const onEnd = !!d && !!current && [d.from, d.to].some((ref) => implementationAt(lessonCode()?.codeFiles ?? [], ref, {
 			file: current.file.id,
@@ -39850,7 +39881,8 @@ function setupCodePractice() {
 		nextTool.textContent = list.length ? `➜ Derivations · ${list.length}` : "➜ Derivations";
 		nextTool.setAttribute("aria-pressed", String(derivation.isOpen()));
 		root.classList.toggle("cp-deriv-open", derivation.isOpen());
-		nextTool.title = `Where this code can go next: ${list.map((d) => `${intentInfo(d.intent).label}: ${d.title}`).join("; ")}`;
+		const titles = (ds) => ds.map((d) => `${intentInfo(d.intent).label}: ${d.title}`).join("; ");
+		nextTool.title = [leaving.length ? `Where this code can go next: ${titles(leaving)}` : "", into.length ? `How to arrive at this code from other code: ${titles(into)}` : ""].filter(Boolean).join(". ");
 		if (derivation.isOpen() && !list.length && !onEnd) derivation.close();
 	}
 	nextTool.addEventListener("click", () => {
@@ -39863,7 +39895,7 @@ function setupCodePractice() {
 		derivation.showMenu(derivationsHere(), endName({
 			file: current.file.id,
 			function: blockFunction()
-		}));
+		}), derivationsInto());
 		paintNextTool();
 	});
 	/** The function the block in hand is, by name (the block is one top-level function in Type along). */
@@ -40884,7 +40916,7 @@ function setupCodePractice() {
 	function addStepReplay(turn, rec, body) {
 		const btn = el("button", "cp-step-replay");
 		btn.type = "button";
-		btn.title = "Play again from this step: the code goes back to where this step started";
+		btn.title = "Replay the code edits from this step on: the code goes back to where this step started, and stays where the replay ends";
 		btn.setAttribute("aria-label", "Replay from this step");
 		btn.innerHTML = "<svg viewBox=\"0 0 24 24\" width=\"12\" height=\"12\" aria-hidden=\"true\"><path d=\"M3 12a9 9 0 1 0 3-6.7\"/><path d=\"M3 4v5h5\"/></svg>";
 		btn.addEventListener("click", () => void replayFrom(turn, turn.steps.indexOf(rec)));
@@ -40905,7 +40937,6 @@ function setupCodePractice() {
 		input.readOnly = true;
 		takeBack.hidden = false;
 		reportSummary.textContent = "↻ replaying";
-		const held = input.value;
 		const put = (code) => {
 			if (input.value === code) return;
 			input.value = code;
@@ -40925,7 +40956,15 @@ function setupCodePractice() {
 		try {
 			clearSelection();
 			selectedTo = 0;
-			put(steps[0].before);
+			if (input.value !== steps[0].before) {
+				editor.classList.add("cp-hunt-dark");
+				await sleep(600);
+				if (assisting !== run) throw new Stopped();
+				put(steps[0].before);
+				await sleep(500);
+				editor.classList.remove("cp-hunt-dark");
+				if (assisting !== run) throw new Stopped();
+			}
 			if (!first) for (const x of turn.said.slice(0, steps[0].from)) await speak(x, true);
 			for (const r of steps) {
 				const said = turn.said.slice(r.from, end(r)), types = typed(r);
@@ -40959,7 +40998,12 @@ function setupCodePractice() {
 			}
 			replaying = false;
 			turnWords = [];
-			put(held);
+			editor.classList.remove("cp-hunt-dark");
+			attempt.text = input.value;
+			render(false);
+			canvas.edited();
+			highlight();
+			persist();
 			paintDerivationProgress();
 			if (assisting === run) assisting = 0;
 			root.classList.remove("cp-assisting");
