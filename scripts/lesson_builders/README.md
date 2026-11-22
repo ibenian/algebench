@@ -103,6 +103,9 @@ The scenes, in teaching order (each answers what the one before leaves open):
   sliders of its own in place of a run) and `VIEW` (the scene's range and camera). `sliding_counter.py` uses all four:
   its playground step drives a timeline chart and an estimate chart from three sliders, and its traced steps show the
   same two charts bound to the run.
+  `leaky_bucket.py` has a playground too (`explore`, `EXPLORE_LINE`). Its charts cannot be computed by an expression,
+  since whether a request gets in depends on the ones before it, so every setting of its sliders is simulated when the
+  lesson is built (`simulate`, `PLAY`) and the step reads the row for the sliders' values from a data table.
 - `knowledge.py`: the lesson's `GLOSSARY` (terms the scene text uses, linked where they first appear) and its
   Knowledge Graph (`CONCEPTS`, `RELATIONS`). Concept ids are namespaced `sysd.` (system design), for other
   system-design lessons to reuse. A concept's places are written by scene id and step id and resolved to indices at

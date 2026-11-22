@@ -64,6 +64,7 @@ PARTS = [
 #: time a panel belongs to (it shows only while that request is being decided), or None for the whole step.
 _AT, _PREV = 11, 3
 _SHARE = 1 - Fraction(_AT % WINDOW, WINDOW)
+EXPLORE_LINE = "estimate ←"   # the line the playground step stands on
 INFO_AT = "top-left"   # the bottom-left corner holds this scene's sliders
 INFO = {
     "weigh": [

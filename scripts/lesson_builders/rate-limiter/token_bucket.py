@@ -112,3 +112,109 @@ def run() -> dict:
     frames, decisions = on_redis.run_part()
     out["frames"]["redis"], out["files"], out["redis_decisions"] = frames, {"redis": on_redis.ID}, decisions
     return out
+
+
+# ── The playground: the scene's first step, the bucket's arithmetic as two charts under sliders ──
+# Whether a request gets a token depends on the ones before it, so every setting of the sliders is simulated here,
+# when the lesson is built, by the same arithmetic as the function above; the step reads the row for the sliders'
+# values (PLAY) and draws it.
+
+T1 = 20                                   # seconds of time the charts show
+_N = 12                                   # requests in the playground's stream, the first at t = 1 s
+_GAPS = [0.5, 1, 1.5, 2, 2.5, 3]          # seconds between arriving requests
+_LIMITS = [1, 2, 3, 4, 5]                 # requests per period in the long run
+_CAPACITIES = [1, 2, 3, 4, 5]
+EXPLORE_LINE = "tokens ← tokens + ("
+BLUE, PALE, GREEN, RED, AMBER = "#6fa8dc", "#8fa8be", "#77bfae", "#e8776f", "#e0b060"
+
+
+def simulate(gap, limit: int, capacity: int) -> dict:
+    """One stream of requests, `gap` seconds apart, through a token bucket that starts full: who gets a token, and
+    the tokens left after each arrival. Lists are padded to a fixed length so every bar always has a place to stand."""
+    rate, tokens, last = Fraction(limit, WINDOW), Fraction(capacity), Fraction(1)
+    arrive, after, ok_at, no_at = [], [], [], []
+    for k in range(_N):
+        now = Fraction(1) + k * Fraction(gap).limit_denominator(2)
+        tokens, last = min(Fraction(capacity), tokens + (now - last) * rate), now
+        if tokens < 1:
+            no_at.append(now)
+        else:
+            ok_at.append(now)
+            tokens -= 1
+        arrive.append(now)
+        after.append(tokens)
+    pad = lambda xs, n: [round(float(x), 4) for x in xs] + [-9.0] * (n - len(xs))
+    return {"gap": gap, "limit": limit, "capacity": capacity, "arrive": pad(arrive, _N), "after": pad(after, _N),
+            "okAt": pad(ok_at, _N), "noAt": pad(no_at, _N), "okCount": len(ok_at), "noCount": len(no_at)}
+
+
+#: The playground's data table: one row per setting of the three sliders, in the order `_ROW` counts them.
+PLAY = [simulate(g, l, c) for g in _GAPS for l in _LIMITS for c in _CAPACITIES]
+_ROW = f"(round(gap / 0.5 - 1) * {len(_LIMITS) * len(_CAPACITIES)} + (limit - 1) * {len(_CAPACITIES)} + (capacity - 1))"
+_COL = lambda name: f"dataTable('tokenPlay', {_ROW}, '{name}')"
+_AT = lambda name, i: f"arrayAt({_COL(name)}, {i})"
+_RATE = f"(limit / {WINDOW})"
+
+
+def _tokens(t: str) -> str:
+    """The tokens in the bucket at time `t`: full before the first request, then what the latest arrival left plus
+    what has dripped in since, up to the capacity."""
+    piece = lambda j: (f"({_AT('arrive', j)} <= {t}) * " + (f"({t} < {_AT('arrive', j + 1)}) * " if j + 1 < _N else "")
+                       + f"min(capacity, {_AT('after', j)} + ({t} - {_AT('arrive', j)}) * {_RATE})")
+    return f"(({t} < {_AT('arrive', 0)}) * capacity + " + " + ".join(piece(j) for j in range(_N)) + ")"
+
+
+def explore(file_id: str, line: int) -> dict:
+    """The learner sets how fast requests arrive, the long-run limit and the bucket's capacity, and reads the result."""
+    marks = lambda label, color, count, at, lane: {"label": label, "color": color, "countExpr": count, "startExpr": f"{at} - 0.1", "endExpr": f"{at} + 0.1", "lane": lane}
+    timeline = {
+        "id": "timeline", "type": "chart", "origin": [-6.4, 2.6, 0], "size": [13.6, 2.0], "xDomain": [0, T1], "yDomain": [-0.5, 1.5],
+        "axes": [{"ticks": 5, "title": "time (s)"}, {"ticks": 3, "labels": ["to the API", "arriving"]}],
+        "intervals": [
+            marks("arrives, gets a token", "#ffffff", _COL("okCount"), _AT("okAt", "i"), 1),
+            marks("arrives, refused (no whole token)", RED, _COL("noCount"), _AT("noAt", "i"), 1),
+            marks("reaches the API, at once", GREEN, _COL("okCount"), _AT("okAt", "i"), 0),
+            {"color": PALE, "opacity": 0.35, "thickness": 1.9, "countExpr": "1", "startExpr": "tnow - 0.04", "endExpr": "tnow + 0.04", "lane": 0.5},
+        ],
+    }
+    tokens = _tokens("tnow")
+    fixed = lambda y, digits: f"format({y}, {{notation: 'fixed', precision: {digits}}})"
+    curve = {
+        "id": "tokens-curve", "type": "chart", "origin": [-6.4, -5.2, 0], "size": [13.6, 4.6], "xDomain": [0, T1], "yDomain": [0, 6],
+        "axes": [{"ticks": 5, "title": "time (s)"}, {"ticks": 6, "title": "tokens in the bucket"}],
+        "series": [
+            {"id": "tokens", "label": "tokens", "color": BLUE, "n": 321, "xExpr": f"i * {T1} / 320", "yExpr": _tokens("x")},
+            {"id": "now", "label": "now", "color": "#ffffff", "kind": "points", "size": 12, "n": 2, "xExpr": "tnow", "yExpr": tokens, "pointLabelWidth": 5,
+             "pointLabelExpr": f"i == 0 ? concat('tokens ', {fixed(tokens, 2)}) : ''"},
+        ],
+        # The capacity is the ceiling; below one whole token a request is refused.
+        "hlines": [{"yExpr": "capacity", "color": AMBER, "width": 2}, {"y": 1, "color": RED, "width": 2}],
+        "bands": [{"lo": 0, "hi": 1, "color": RED, "opacity": 0.1}],
+    }
+    live = lambda expr: "{{" + expr + "}}"
+    say = (f"$\\text{{rate}} = \\dfrac{{\\text{{limit}}}}{{\\text{{period}}}} = \\dfrac{{ {live('limit')} }}{{{WINDOW}}} = {live(_RATE)}$ tokens a second\n\n"
+           f"$\\text{{tokens}}(t) = \\min\\bigl(\\text{{capacity}},\\ \\text{{tokens}}_{{\\text{{last}}}} + (t - \\text{{last}}) \\times \\text{{rate}}\\bigr) = {live(tokens)}$ "
+           f"at $t = {live('tnow')}$ s\n\n"
+           f"A request needs $\\text{{tokens}} \\ge 1$ and spends one. A full bucket lets $\\text{{capacity}} = {live('capacity')}$ through at once; "
+           f"after that, one every $\\dfrac{{\\text{{period}}}}{{\\text{{limit}}}} = {live(f'{WINDOW} / limit')}$ s.")
+    return {
+        "id": "play", "title": "The math of the token bucket",
+        "description": "Move the sliders: how fast requests arrive, the long-run limit, and how much the bucket holds.",
+        "remove": [{"id": "*"}, {"type": "slider"}],
+        "sliders": [
+            {"id": "tnow", "label": "Time t, in seconds", "min": 0, "max": T1, "step": 0.5, "default": 4},
+            {"id": "gap", "label": "Seconds between arriving requests", "min": _GAPS[0], "max": _GAPS[-1], "step": 0.5, "default": 1},
+            {"id": "limit", "label": f"limit: requests per {WINDOW} seconds in the long run", "min": _LIMITS[0], "max": _LIMITS[-1], "step": 1, "default": LIMIT},
+            {"id": "capacity", "label": "capacity: tokens the bucket holds", "min": _CAPACITIES[0], "max": _CAPACITIES[-1], "step": 1, "default": CAPACITY},
+        ],
+        "camera": {"position": [0, 2.0, 17], "target": [0, 2.0, 0]},
+        "codeRef": {"file": file_id, "line": line},
+        "prompt": ("A step to play in, before the run: twelve requests arrive a fixed gap apart, from t = 1 s, at a bucket that starts full. Sliders set that "
+                   "gap, the long-run limit (which gives the refill rate), the bucket's capacity, and a time t to read values at. The top chart is time: each "
+                   "request as it arrives (white when it gets a token, red when it is refused) and, below, when it reaches the API, which is at once. The "
+                   "bottom chart is the tokens in the bucket: down one at each accepted request, up at the refill rate, never above the capacity, with a red "
+                   "line at one token. Ask the learner to predict before they move a slider: how many get through at once from a full bucket? Once the burst "
+                   "is spent, how far apart are the requests that get through? Which slider sets the burst and which the long-run rate?"),
+        "info": [{"id": "token-play-numbers", "title": "Rate and tokens, live", "position": "top-left", "content": say}],
+        "add": [timeline, curve],
+    }

@@ -528,8 +528,8 @@ def test_the_sliding_counter_charts_are_the_same_in_the_playground_and_the_run(l
     # In the playground the default sliders are that same moment: requests bunched late, true count 3, estimate 2.7.
     when = [10 * ((i + 0.5) / 3) ** (2 ** -2) for i in range(3)]
     assert sum(t > 1 for t in when) == 3 and [round(t) for t in when] == [6, 8, 10]
-    # Only this scene has charts and a playground; the others keep the shared layout and view.
-    assert all(not any(e["type"] == "chart" for st in s["steps"] for e in st["add"]) for s in lesson["scenes"] if s["id"] != "sliding-counter")
+    # Only the scenes with a playground have charts; the others keep the shared layout and view.
+    assert all(not any(e["type"] == "chart" for st in s["steps"] for e in st["add"]) for s in lesson["scenes"] if s["id"] not in ("sliding-counter", "leaky-bucket", "token-bucket"))
 
 
 def test_the_sliding_counter_charts_share_one_time_axis_and_the_run_steps_show_the_sliders(lesson):
@@ -545,3 +545,54 @@ def test_the_sliding_counter_charts_share_one_time_axis_and_the_run_steps_show_t
         assert frame["id"] == "frame" and [s["id"] for s in held] == ["tnow", "prev", "cur"]
         assert held[0]["minExpr"] == f"dataTable('{table}', frame, 'now')"   # the time slider is the run's own clock
         assert all(s["minExpr"] == s["maxExpr"] and f"dataTable('{table}', frame, " in s["minExpr"] for s in held)
+
+
+def test_the_leaky_bucket_playground_is_simulated_for_every_setting_of_its_sliders(mods, lesson):
+    scene = next(s for s in lesson["scenes"] if s["id"] == "leaky-bucket")
+    play, *traced = scene["steps"]
+    assert play["id"] == "play" and play["title"] == "The math of the leaky bucket" and [s["id"] for s in play["sliders"]] == ["tnow", "gap", "interval", "capacity"]
+    assert all(st["sliders"][0]["id"] == "frame" and "camera" in st for st in traced)
+    assert {e["id"] for e in play["add"]} == {"timeline", "level-curve"} and all(e["type"] == "chart" for e in play["add"])
+    rows = scene["data"]["leakyPlay"]
+    gap, interval, capacity = (next(s for s in play["sliders"] if s["id"] == name) for name in ("gap", "interval", "capacity"))
+    values = lambda s: [s["min"] + k * s["step"] for k in range(round((s["max"] - s["min"]) / s["step"]) + 1)]
+    # One row per setting, in the order the step's row expression counts them.
+    assert [(r["gap"], r["interval"], r["capacity"]) for r in rows] == [(g, i, c) for g in values(gap) for i in values(interval) for c in values(capacity)]
+    for r in rows:
+        n = r["okCount"] + r["noCount"]
+        arrive = [1 + k * r["gap"] for k in range(n)]
+        assert n == 10 and r["arrive"] == arrive
+        # Against the plain restatement of the rule: the same requests get in.
+        ok = _leaky_bucket([("u", Fraction(t).limit_denominator(2)) for t in arrive], capacity=r["capacity"], rate=Fraction(1, r["interval"]))
+        assert [t for t, o in zip(arrive, ok) if o] == r["okAt"][:r["okCount"]] and [t for t, o in zip(arrive, ok) if not o] == r["noAt"][:r["noCount"]]
+        out, came = r["outAt"][:r["okCount"]], r["okAt"][:r["okCount"]]
+        # What the panel says: the API gets them at least an interval apart, and none waits longer than (capacity - 1) x interval.
+        assert all(b - a >= r["interval"] - 1e-3 for a, b in zip(out, out[1:]))
+        assert all(-1e-9 <= o - c <= (r["capacity"] - 1) * r["interval"] + 1e-3 for o, c in zip(out, came))
+        assert all(0 <= level <= r["capacity"] for level in r["after"])
+    # The sliders open on the scene's own settings.
+    assert (interval["default"], capacity["default"]) == (mods["leaky_bucket"].INTERVAL, mods["leaky_bucket"].CAPACITY)
+
+
+def test_the_token_bucket_playground_is_simulated_for_every_setting_of_its_sliders(mods, lesson):
+    scene = next(s for s in lesson["scenes"] if s["id"] == "token-bucket")
+    play, *traced = scene["steps"]
+    assert play["id"] == "play" and play["title"] == "The math of the token bucket" and [s["id"] for s in play["sliders"]] == ["tnow", "gap", "limit", "capacity"]
+    assert all(st["sliders"][0]["id"] == "frame" and "camera" in st for st in traced) and [st["id"] for st in traced] == ["burst", "refill", "redis"]
+    assert {e["id"] for e in play["add"]} == {"timeline", "tokens-curve"} and all(e["type"] == "chart" for e in play["add"])
+    rows = scene["data"]["tokenPlay"]
+    gap, limit, capacity = (next(s for s in play["sliders"] if s["id"] == name) for name in ("gap", "limit", "capacity"))
+    values = lambda s: [s["min"] + k * s["step"] for k in range(round((s["max"] - s["min"]) / s["step"]) + 1)]
+    assert [(r["gap"], r["limit"], r["capacity"]) for r in rows] == [(g, l, c) for g in values(gap) for l in values(limit) for c in values(capacity)]
+    for r in rows:
+        n = r["okCount"] + r["noCount"]
+        arrive = [1 + k * r["gap"] for k in range(n)]
+        assert n == 12 and r["arrive"] == arrive
+        # Against the plain restatement of the rule: the same requests get a token.
+        ok = _token_bucket([("u", Fraction(t).limit_denominator(2)) for t in arrive], capacity=r["capacity"], rate=Fraction(r["limit"], 10))
+        assert [t for t, o in zip(arrive, ok) if o] == r["okAt"][:r["okCount"]] and [t for t, o in zip(arrive, ok) if not o] == r["noAt"][:r["noCount"]]
+        # What the panel says: never more than the capacity, and over any stretch no more than the burst plus the refill.
+        assert all(0 <= t <= r["capacity"] for t in r["after"])
+        assert r["okCount"] <= r["capacity"] + (arrive[-1] - arrive[0]) * r["limit"] / 10 + 1e-9
+    # The sliders open on the scene's own settings.
+    assert (limit["default"], capacity["default"]) == (3, mods["token_bucket"].CAPACITY)

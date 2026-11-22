@@ -179,7 +179,10 @@ def build():
             # It has a camera of its own, so the steps after it say theirs: a step keeps the last camera set.
             for st in steps:
                 st['camera'] = getattr(mod, 'VIEW', {}).get('camera', camera(pair))
-            steps.insert(0, mod.explore(mod.ID, line_of(mod.PSEUDOCODE, 'estimate ←')))
+            steps.insert(0, mod.explore(mod.ID, line_of(mod.PSEUDOCODE, mod.EXPLORE_LINE)))
+            # What it draws may be simulated at build time for every setting of its sliders: a table of its own.
+            if hasattr(mod, 'PLAY'):
+                data[f"{mod.ID.split('-')[0]}Play"] = mod.PLAY
         first = by_id[shows.get(next(iter(run['frames'])), mod.ID)]
         scenes.append({
             'id': mod.ID, 'title': mod.TITLE, 'description': mod.DESCRIPTION, 'range': RANGE, 'camera': camera(pair), **getattr(mod, 'VIEW', {}), 'data': data, 'markdown': markdown(mod, k),

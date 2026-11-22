@@ -109,3 +109,108 @@ def run() -> dict:
     view = lambda: (list(store), [round(float(level), 2) for level, _ in store.values()], [f"at {at} s" for _, at in store.values()])
     sim = Sim(PSEUDOCODE, [n for n, _ in NAMES], view, CONSTANTS)
     return run_parts(sim, PARTS, lambda e: allow_request(store, sim, *e))
+
+
+# ── The playground: the scene's first step, the bucket's arithmetic as two charts under sliders ──
+# Every setting of the sliders is simulated here, when the lesson is built, by the same arithmetic as the function
+# above; the step reads the row for the sliders' values (PLAY) and draws it.
+
+T1 = 20                                   # seconds of time the charts show
+_N = 10                                   # requests in the playground's stream, the first at t = 1 s
+_GAPS = [0.5, 1, 1.5, 2, 2.5, 3]          # seconds between arriving requests
+_INTERVALS = [1, 2, 3, 4]                 # seconds between requests let out
+_CAPACITIES = [1, 2, 3, 4, 5]
+EXPLORE_LINE = "wait ←"
+BLUE, PALE, GREEN, RED, AMBER = "#6fa8dc", "#8fa8be", "#77bfae", "#e8776f", "#e0b060"
+
+
+def simulate(gap, interval: int, capacity: int) -> dict:
+    """One stream of requests, `gap` seconds apart, through a leaky bucket: who gets in, how long each waits, and
+    the level after each arrival. Lists are padded to a fixed length so every bar always has a place to stand."""
+    rate, level, last = Fraction(1, interval), Fraction(0), Fraction(1)
+    arrive, after, ok_at, out_at, no_at = [], [], [], [], []
+    for k in range(_N):
+        now = Fraction(1) + k * Fraction(gap).limit_denominator(2)
+        level, last = max(Fraction(0), level - (now - last) * rate), now
+        if level + 1 > capacity:
+            no_at.append(now)
+        else:
+            ok_at.append(now)
+            out_at.append(now + level / rate)
+            level += 1
+        arrive.append(now)
+        after.append(level)
+    pad = lambda xs, n: [round(float(x), 4) for x in xs] + [-9.0] * (n - len(xs))
+    return {"gap": gap, "interval": interval, "capacity": capacity, "arrive": pad(arrive, _N), "after": pad(after, _N),
+            "okAt": pad(ok_at, _N), "outAt": pad(out_at, _N), "noAt": pad(no_at, _N), "okCount": len(ok_at), "noCount": len(no_at)}
+
+
+#: The playground's data table: one row per setting of the three sliders, in the order `_ROW` counts them.
+PLAY = [simulate(g, i, c) for g in _GAPS for i in _INTERVALS for c in _CAPACITIES]
+_ROW = f"(round(gap / 0.5 - 1) * {len(_INTERVALS) * len(_CAPACITIES)} + (interval - 1) * {len(_CAPACITIES)} + (capacity - 1))"
+_COL = lambda name: f"dataTable('leakyPlay', {_ROW}, '{name}')"
+_AT = lambda name, i: f"arrayAt({_COL(name)}, {i})"
+
+
+def _level(t: str) -> str:
+    """The bucket's level at time `t`: the level after the latest arrival, less what has drained since."""
+    piece = lambda j: (f"({_AT('arrive', j)} <= {t}) * " + (f"({t} < {_AT('arrive', j + 1)}) * " if j + 1 < _N else "")
+                       + f"max(0, {_AT('after', j)} - ({t} - {_AT('arrive', j)}) / interval)")
+    return "(" + " + ".join(piece(j) for j in range(_N)) + ")"
+
+
+def explore(file_id: str, line: int) -> dict:
+    """The learner sets how fast requests arrive, how fast the bucket drains and how much it holds, and reads the result."""
+    marks = lambda label, color, count, at, lane: {"label": label, "color": color, "countExpr": count, "startExpr": f"{at} - 0.1", "endExpr": f"{at} + 0.1", "lane": lane}
+    timeline = {
+        "id": "timeline", "type": "chart", "origin": [-6.4, 2.6, 0], "size": [13.6, 2.6], "xDomain": [0, T1], "yDomain": [-0.5, 2.5],
+        "axes": [{"ticks": 5, "title": "time (s)"}, {"ticks": 4, "labels": ["to the API", "waiting", "arriving"]}],
+        "intervals": [
+            marks("arrives, accepted", "#ffffff", _COL("okCount"), _AT("okAt", "i"), 2),
+            marks("arrives, refused (bucket full)", RED, _COL("noCount"), _AT("noAt", "i"), 2),
+            {"label": "waits in the bucket", "color": BLUE, "opacity": 0.55, "thickness": 0.35, "countExpr": _COL("okCount"),
+             "startExpr": _AT("okAt", "i"), "endExpr": _AT("outAt", "i"), "laneExpr": "1 + 0.3 * (mod(i, 3) - 1)"},
+            marks("reaches the API", GREEN, _COL("okCount"), _AT("outAt", "i"), 0),
+            {"color": PALE, "opacity": 0.35, "thickness": 2.9, "countExpr": "1", "startExpr": "tnow - 0.04", "endExpr": "tnow + 0.04", "lane": 1},
+        ],
+    }
+    level = _level("tnow")
+    fixed = lambda y, digits: f"format({y}, {{notation: 'fixed', precision: {digits}}})"
+    curve = {
+        "id": "level-curve", "type": "chart", "origin": [-6.4, -5.2, 0], "size": [13.6, 4.6], "xDomain": [0, T1], "yDomain": [0, 6],
+        "axes": [{"ticks": 5, "title": "time (s)"}, {"ticks": 6, "title": "level: requests in the bucket"}],
+        "series": [
+            {"id": "level", "label": "level", "color": BLUE, "n": 321, "xExpr": f"i * {T1} / 320", "yExpr": _level("x")},
+            {"id": "now", "label": "now", "color": "#ffffff", "kind": "points", "size": 12, "n": 2, "xExpr": "tnow", "yExpr": level, "pointLabelWidth": 5,
+             "pointLabelExpr": f"i == 0 ? concat('level ', {fixed(level, 1)}, ', wait ', {fixed(f'{level} * interval', 1)}, ' s') : ''"},
+        ],
+        "hlines": [{"yExpr": "capacity", "color": RED, "width": 2}],
+        "bands": [{"loExpr": "capacity", "hi": 6, "color": RED, "opacity": 0.1}],
+    }
+    live = lambda expr: "{{" + expr + "}}"
+    say = (f"$\\text{{rate}} = \\dfrac{{1}}{{\\text{{interval}}}} = \\dfrac{{1}}{{ {live('interval')} }} = {live('1 / interval')}$ requests a second\n\n"
+           f"$\\text{{level}}(t) = \\max\\bigl(0,\\ \\text{{level}}_{{\\text{{last}}}} - (t - \\text{{last}}) \\times \\text{{rate}}\\bigr) = {live(level)}$ at $t = {live('tnow')}$ s\n\n"
+           f"$\\text{{wait}} = \\dfrac{{\\text{{level}}}}{{\\text{{rate}}}} = {live(level)} \\times {live('interval')} = {live(f'{level} * interval')}$ s for a request arriving now, if there is room for it\n\n"
+           f"Accepted while $\\text{{level}} + 1 \\le \\text{{capacity}} = {live('capacity')}$, so nothing waits longer than "
+           f"$(\\text{{capacity}} - 1) \\times \\text{{interval}} = {live('(capacity - 1) * interval')}$ s.")
+    return {
+        "id": "play", "title": "The math of the leaky bucket",
+        "description": "Move the sliders: how fast requests arrive, how fast the bucket drains, and how much it holds.",
+        "remove": [{"id": "*"}, {"type": "slider"}],
+        "sliders": [
+            {"id": "tnow", "label": "Time t, in seconds", "min": 0, "max": T1, "step": 0.5, "default": 4},
+            {"id": "gap", "label": "Seconds between arriving requests", "min": _GAPS[0], "max": _GAPS[-1], "step": 0.5, "default": 1},
+            {"id": "interval", "label": "interval: seconds between requests let out", "min": _INTERVALS[0], "max": _INTERVALS[-1], "step": 1, "default": INTERVAL},
+            {"id": "capacity", "label": "capacity: requests the bucket holds", "min": _CAPACITIES[0], "max": _CAPACITIES[-1], "step": 1, "default": CAPACITY},
+        ],
+        "camera": {"position": [0, 2.0, 17], "target": [0, 2.0, 0]},
+        "codeRef": {"file": file_id, "line": line},
+        "prompt": ("A step to play in, before the run: ten requests arrive a fixed gap apart, from t = 1 s. Sliders set that gap, the interval at which the bucket "
+                   "lets requests out, the bucket's capacity, and a time t to read values at. The top chart is time: each request as it arrives (white, or red "
+                   "when the bucket is full and it is refused), the time it waits (blue), and when it reaches the API (green). The bottom chart is the bucket's "
+                   "level: up one at each accepted request, down at the drain rate, with the capacity as a red line. Ask the learner to predict before they "
+                   "move a slider: how far apart are the green marks, whatever the arrivals look like? When does the first request get refused? What is the "
+                   "longest any request waits, and which two settings fix it?"),
+        "info": [{"id": "leaky-play-numbers", "title": "Rate, level and wait, live", "position": "top-left", "content": say}],
+        "add": [timeline, curve],
+    }
