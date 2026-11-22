@@ -14,7 +14,8 @@ the panel's default colour. The panel draws these ranges first and anything else
 that marks code by column range (variable references, for example) layers on
 top, splitting the coloured spans as it needs to.
 
-Any language Pygments knows by name or alias is coloured; an unknown one gets
+Any language Pygments knows by name or alias is coloured, and ``pseudocode``
+(backend/pseudocode_lexer.py); an unknown one gets
 no tokens and an explanation, and the panel shows the source uncoloured.
 """
 
@@ -29,6 +30,8 @@ from pydantic import BaseModel
 from pygments.lexers import get_lexer_by_name
 from pygments.token import Comment, Keyword, Name, Number, Operator, String
 from pygments.util import ClassNotFound
+
+from backend.pseudocode_lexer import PseudocodeLexer
 
 MAX_SOURCE_CHARS = 200_000
 
@@ -79,11 +82,16 @@ def highlight(language: str, source: str) -> dict:
     """
     if len(source) > MAX_SOURCE_CHARS:
         return {"tokens": [], "error": "source too large to highlight"}
-    try:
-        # No newline stripping or adding: token offsets must index the source exactly as the panel shows it.
-        lexer = get_lexer_by_name(language, stripnl=False, stripall=False, ensurenl=False)
-    except ClassNotFound:
-        return {"tokens": [], "error": f"no highlighter for {language!r}"}
+    # No newline stripping or adding: token offsets must index the source exactly as the panel shows it.
+    options = dict(stripnl=False, stripall=False, ensurenl=False)
+    if language.strip().lower() in PseudocodeLexer.aliases:
+        # AlgeBench's structured pseudocode: ours, not one Pygments ships (docs/pseudocode-language.md).
+        lexer = PseudocodeLexer(**options)
+    else:
+        try:
+            lexer = get_lexer_by_name(language, **options)
+        except ClassNotFound:
+            return {"tokens": [], "error": f"no highlighter for {language!r}"}
     lines = source.split("\n")
     starts, at = [], 0
     for text in lines:

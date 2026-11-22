@@ -1,0 +1,180 @@
+# Structured pseudocode
+
+AlgeBench shows system-design mechanisms as **structured English pseudocode**: the notation of an algorithms
+textbook (CLRS), loosened for systems. It is treated like source code for learning (a Code panel file, traced line
+by line, typed along, compared) but it is never run. What runs is a Python simulation at build time; its recorded
+trace names pseudocode lines (see [Traced pseudocode](#traced-pseudocode)).
+
+This is a convention, not a language. There is no grammar, no compiler and no reserved vocabulary. A line is right
+when a reader who does not know Python understands exactly what the system does.
+
+## Principles
+
+- **Plain English first.** A statement is a sentence about what the system does: `Find the user's rate limit policy`.
+- **Familiar control flow.** Blocks are indented under a line that ends in a colon, as in Python and CLRS.
+- **One observable thing per line.** A line reads state, changes state, decides, or sends something. Bookkeeping the
+  reader would not see from outside the system is left out.
+- **Consistent, not strict.** Lessons use the same words for the same things; a learner may use their own.
+- **Typeable.** Nothing needs a special key. Mathematical notation is welcome where it is clearer, and each symbol
+  has a plain form.
+
+## Structure
+
+| To say | Write | Also fine |
+|---|---|---|
+| A named procedure | `Procedure Allow-Request(user, now):` | `ALLOW-REQUEST(user, now)` |
+| A decision | `If the count has reached the limit:` | `If count ≥ limit:` |
+| The other case | `Otherwise:` | `Else:`, `Else if …:` |
+| A loop over things | `For each incoming request:` | `For every …:`, `For all …:` |
+| A loop on a condition | `While the queue is not empty:` | `Repeat:` … `Until …` |
+| The result | `Return allowed` | `Return` alone, to stop |
+| A name for a value | `window ← the minute that now falls in` | `window := …`, `Set window to …` |
+| A comment | `// 0 when the key is new` | `# …` |
+
+Control-flow words open a statement and its line ends with a colon (or holds `then` for a one-line `If … then …`).
+The same words inside a sentence are just English: `Count the requests for each user`.
+
+## Operations
+
+`READ`, `WRITE`, `SEND`, `RETRY`, `LOCK`, `ATOMIC INCREMENT` and the like are **not keywords**. They are the names of
+what a system does, written in capitals at the start of a statement when the lesson wants the operation itself to
+stand out (because its cost, its atomicity or its failure is the point):
+
+```pseudocode
+READ the counter for key          // one round trip to the store
+ATOMIC INCREMENT the counter      // read and add in one step: no other server can come between
+```
+
+Any operation can be named this way, and none has to be. `Read the current request count` says the same thing.
+
+## Notation
+
+| Symbol | Plain form | Meaning |
+|---|---|---|
+| `←` | `:=`, `Set x to …` | give a name to a value |
+| `≥` `≤` `≠` | `>=` `<=` `!=`, or words | comparisons |
+| `"429 Too Many Requests"` | | a literal message or value |
+| `` `now` `` | | a name from the heading, when a sentence needs to point at it |
+
+Learners are never asked to type `←` or `≥`.
+
+## Canonical examples
+
+These document the convention; they are not lessons.
+
+**Rate limiting**
+
+```pseudocode
+For each incoming request:
+    Find the user's rate limit policy
+    Read the current request count
+
+    If the count has reached the limit:
+        Reject the request
+    Otherwise:
+        Increment the counter
+        Allow the request
+```
+
+**Caching** (read-through)
+
+```pseudocode
+Procedure Get-Profile(user):
+    READ the profile from the cache
+    If it is there:                     // a hit
+        Return it
+    READ the profile from the database  // a miss: the slow path
+    WRITE it to the cache, to expire in 5 minutes
+    Return it
+```
+
+**Concurrency** (a lock around read-modify-write)
+
+```pseudocode
+Procedure Withdraw(account, amount):
+    LOCK the account row
+    If the balance is less than amount:
+        UNLOCK the row
+        Return "insufficient funds"
+    Set the balance to balance - amount
+    UNLOCK the row
+    Return "ok"
+```
+
+**Retry** (bounded, with backoff)
+
+```pseudocode
+Procedure Send-With-Retry(message):
+    wait ← 1 second
+    For each attempt, up to 5:
+        SEND the message
+        If it was acknowledged:
+            Return delivered
+        Wait for `wait`, plus a little random time
+        wait ← 2 × wait
+    Move the message to the dead-letter queue
+    Return failed
+```
+
+## Highlighting
+
+The Code panel colours pseudocode through the same endpoint as Python and SQL (`POST /api/code/highlight`, language
+`pseudocode`), with a small Pygments `RegexLexer`: [`backend/pseudocode_lexer.py`](../backend/pseudocode_lexer.py).
+It uses the existing token kinds, so every theme already has its colours.
+
+| Coloured as | What |
+|---|---|
+| keyword | control flow where a statement starts (`If …:`, `For each …:`, `Otherwise:`, `Return`), a `Procedure` heading's first word, and capitals anywhere a statement starts (`IF`, `RETURN`); `AND` `OR` `NOT` `THEN` in capitals |
+| function | the procedure's name in a heading |
+| builtin | an operation in capitals at the start of a statement (`READ`, `ATOMIC INCREMENT`) |
+| comment | `// …`, `# …` |
+| string | `"…"` and `` `…` `` |
+| number | `5`, `99.9%` |
+| operator | `←` `:=` `≥` `≤` `≠` `==` `!=` `<=` `>=`, and a lone `= < > + - * /` between spaces |
+| constant | `TRUE` `FALSE` `NIL` `NULL` `NONE` |
+
+Everything else is plain text. In particular: control-flow words inside a sentence, acronyms inside a sentence
+(`API`, `TTL`), apostrophes (`the user's limit`), hyphenated words and URLs. The lexer imposes no grammar and never
+fails: text it does not recognize is text.
+
+## Traced pseudocode
+
+A lesson builder produces four things together:
+
+1. the pseudocode (a `codeFiles` entry with `"language": "pseudocode"`);
+2. a Python simulation of the same mechanism;
+3. the trace the simulation records when the builder runs it;
+4. on every trace frame, the pseudocode line it shows (`line`).
+
+The scene's `codeRef` is the ordinary one (`{"file": …, "lineExpr": "dataTable('trace', frame, 'line')"}`), so the
+Code panel follows the trace exactly as it follows Python: the executing line is lit, each line links back to its
+frames, and Type along, walkthroughs, Compare and derivations see a code file like any other. No new reference
+mechanism, IDs or intermediate form.
+
+Rules for the mapping:
+
+- **By line.** A frame names one pseudocode line, found by its text when the builder runs (`line_of(source, text)`),
+  never by a hard-coded number.
+- **Not one to one.** The simulation and the pseudocode need not share structure. One pseudocode line may get many
+  frames (every pass of a loop, every request), and one Python statement may be several pseudocode lines or none.
+- **Faithful.** Every frame's state is what the simulation really held when the behaviour that line describes
+  happened. A line the run never reaches is either shown by another run or does not belong in the pseudocode.
+- **Context travels in the frame.** Which request, which actor, which pass: columns of the trace table, shown by the
+  scene's own elements.
+
+The builder's tests check that every frame names a real line, that every executable line is reached, and that
+repeated passes land on the same lines in the same order.
+
+## Type along
+
+A learner reproduces the reference pseudocode in their own words. Wording is free: `Go through all requests and see
+whether each user is over the limit` is the same as
+
+```pseudocode
+For each incoming request:
+    Check whether the user exceeded the limit
+```
+
+For a pseudocode file the coach judges meaning (the same steps, in an order that gives the same behaviour, with the
+same decisions) and Type along shows no per-line text match. The learner's text is never run and no trace is made
+from it.

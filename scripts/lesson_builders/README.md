@@ -15,6 +15,7 @@ type-check include `scripts/lesson_builders/**`, so a builder's tests run with t
 | [`test-graph/`](test-graph/) | `scenes/draft/test-graph.json` (graph object test scenes) | `./run.sh scripts/lesson_builders/test-graph/build.py` |
 | [`graph-algorithms/`](graph-algorithms/) | `scenes/draft/graph-algorithms.json` (graph algorithms: index and scenes) | `./run.sh scripts/lesson_builders/graph-algorithms/build.py` |
 | [`test-array/`](test-array/) | `scenes/draft/test-array.json` (array and dict test scenes) | `./run.sh scripts/lesson_builders/test-array/build.py` |
+| [`rate-limiter/`](rate-limiter/) | `scenes/draft/rate-limiter.json` (system design as traced pseudocode: a fixed-window rate limiter) | `./run.sh scripts/lesson_builders/rate-limiter/build.py` |
 
 ## Recorded runs: what calls returned
 
@@ -59,3 +60,23 @@ improves it through one conceptual leap, until the final version; prep steps com
   leap's hints go to the tutor as its step's `prompt` (`leapPrompt`).
 - `algorithms.test.ts`: every version against an independent breadth-first search (and all versions against each
   other on every small array), the plan's completeness, and that each leap step poses its question before its key points.
+
+## rate-limiter
+
+System design as **traced pseudocode** ([docs/pseudocode-language.md](../../docs/pseudocode-language.md)). The Code
+panel shows structured English pseudocode; the Python that actually runs is here and is never part of the lesson.
+
+- `simulation.py`: the pseudocode (`PSEUDOCODE`), a fixed-window limiter in Python (`CounterStore`, `allow_request`),
+  and the recorder. Each frame names the pseudocode line it shows by that line's text (`line_of`), with the state the
+  simulation held then: the request, the counters and their expiry, which pipes carry something, the decisions so far.
+  The example is one run in three parts (`PARTS`), one per step of the scene.
+- `build.py`: lays out the one scene (a `system_dag` of client, limiter, API and counter store; the store's counters;
+  the log of decisions) and writes the lesson. The doc opens with the conceptual-leap count and the ordered list
+  (`LEAPS`), each tied to the step that brings it up; a leap's problem and insight go to the tutor as its step's
+  `prompt`.
+- Tests: `tests/test_rate_limiter_lesson.py` (the limiter against an independent count; every frame on a real line and
+  every line reached; repeated requests on the same lines in order; frames faithful to the store; the committed JSON
+  in sync) and `tests/test_pseudocode_lexer.py`.
+
+Other mechanisms (sliding window, token bucket, an atomic distributed limiter) would be further scenes with their own
+pseudocode and simulation. Nothing here generalizes over them yet, on purpose.

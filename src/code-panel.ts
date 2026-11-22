@@ -700,7 +700,10 @@ export function setupCodePanel(): void {
         for(const line of new Set(runLines)){
             const scope=inlineScope(source,new Set([line]));
             if(!scope||out.has(scope.from))continue;
-            const def=/^\s*(?:async\s+)?(?:def|function|class)\s+([A-Za-z_]\w*)/.exec(lines[scope.from-1]??'');
+            const head=lines[scope.from-1]??'';
+            // A pseudocode procedure is named by its heading: "Procedure Allow-Request(user):" or CLRS's "ALLOW-REQUEST(user)".
+            const def=/^\s*(?:async\s+)?(?:def|function|class)\s+([A-Za-z_]\w*)/.exec(head)
+                ??/^(?:procedure|function|algorithm)\s+([A-Za-z_][\w-]*)/i.exec(head)??/^([A-Z][A-Z0-9]*(?:[-_][A-Z0-9]+)*)\(/.exec(head);
             out.set(scope.from,{name:def?def[1]!:`lines ${scope.from}–${scope.to}`,...scope,run:true});
         }
         if(out.size)lines.forEach((text,i)=>{

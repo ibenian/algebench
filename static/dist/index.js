@@ -28711,7 +28711,8 @@ function setupCodePanel() {
 		for (const line of new Set(runLines)) {
 			const scope = inlineScope(source, /* @__PURE__ */ new Set([line]));
 			if (!scope || out.has(scope.from)) continue;
-			const def = /^\s*(?:async\s+)?(?:def|function|class)\s+([A-Za-z_]\w*)/.exec(lines[scope.from - 1] ?? "");
+			const head = lines[scope.from - 1] ?? "";
+			const def = /^\s*(?:async\s+)?(?:def|function|class)\s+([A-Za-z_]\w*)/.exec(head) ?? /^(?:procedure|function|algorithm)\s+([A-Za-z_][\w-]*)/i.exec(head) ?? /^([A-Z][A-Z0-9]*(?:[-_][A-Z0-9]+)*)\(/.exec(head);
 			out.set(scope.from, {
 				name: def ? def[1] : `lines ${scope.from}–${scope.to}`,
 				...scope,
@@ -38533,6 +38534,8 @@ var STAGED = /* @__PURE__ */ new Set([
 	"think",
 	"debug"
 ]);
+/** Structured English pseudocode (docs/pseudocode-language.md): wording is the learner's own, so text is not matched. */
+var isPseudocode = (language) => /^pseudo(code)?$/i.test(language?.trim() ?? "");
 var QUIZ_VERDICTS = {
 	correct: "Correct",
 	partly: "Partly right",
@@ -39390,6 +39393,8 @@ function setupCodePractice() {
 			return row;
 		}));
 		paintLines(typedLines);
+		const prose = isPseudocode(current?.file.language);
+		root.classList.toggle("cp-prose", prose);
 		chips.replaceChildren(...score.sections.map((s) => {
 			const chip = el("span", "cp-chip");
 			chip.classList.toggle("focus", s.id === focus?.id);
@@ -39397,14 +39402,15 @@ function setupCodePractice() {
 			chip.style.setProperty("--fill", `${s.score}%`);
 			const tone = current?.tone(s.id);
 			if (tone) chip.style.setProperty("--tone", tone);
-			chip.textContent = `${s.score === 100 ? "★ " : ""}${s.title} · ${s.score}%`;
+			chip.textContent = prose ? s.title : `${s.score === 100 ? "★ " : ""}${s.title} · ${s.score}%`;
 			chip.title = `${s.title}: lines ${s.from}–${s.to}`;
 			return chip;
 		}));
 		chips.hidden = !score.sections.length;
 		const exact = score.lines.filter((l) => l.similarity === 1).length;
 		const seen = score.lines.filter((l) => l.peeked).length, helped = score.lines.filter((l) => l.assisted).length, together = score.lines.filter((l) => l.paired).length;
-		codeSummary.textContent = `${exact} of ${score.lines.length} lines exact${seen ? ` · ${seen} seen (half marks)` : ""}${together ? ` · ${together} AI + you` : ""}${helped ? ` · ${helped} AI-typed (${100 * ASSIST_FACTOR}%)` : ""}`;
+		const written = input.value.split("\n").filter((l) => l.trim()).length;
+		codeSummary.textContent = prose ? `${written} line${written === 1 ? "" : "s"} · judged by meaning, not wording` : `${exact} of ${score.lines.length} lines exact${seen ? ` · ${seen} seen (half marks)` : ""}${together ? ` · ${together} AI + you` : ""}${helped ? ` · ${helped} AI-typed (${100 * ASSIST_FACTOR}%)` : ""}`;
 		codeSummary.title = [
 			seen ? "Lines visible in the Code panel while you practised (marked with an eye) score half." : "",
 			together ? "Lines written with the AI in pair programming (spark and figure) score the share of them you typed." : "",
@@ -39607,7 +39613,7 @@ function setupCodePractice() {
 	async function review(force) {
 		if (assisting || quiz || pairing || hunt || !coachOn() || !current || !score || !input.value.trim() && !hintsOn()) return;
 		const cursor = input.value.slice(0, input.selectionStart).split("\n").length - 1;
-		const focus = focusSection(score, cursor, sections);
+		const focus = isPseudocode(current.file.language) ? null : focusSection(score, cursor, sections);
 		const signature = reviewKey(input.value);
 		if (!force && signature === lastReviewed) return;
 		lastReviewed = signature;
@@ -40644,6 +40650,7 @@ function setupCodePractice() {
 	const sleep = (ms) => new Promise((res) => window.setTimeout(res, ms));
 	function focusNow() {
 		if (!score) return null;
+		if (isPseudocode(current?.file.language)) return null;
 		return focusSection(score, input.value.slice(0, input.selectionStart).split("\n").length - 1, sections);
 	}
 	/** What the learner can ask for: the next step, the rest of the section they are on, or the rest of the block. */

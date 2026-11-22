@@ -6480,6 +6480,10 @@ body:has(.push-array) #legend { display: none; }
 .cp-editor.cp-hunt-dark { filter: brightness(.08) blur(2px); }
 /* While hunting, nothing says which line differs from the lesson's code: no line marks, tints or scores. */
 .cp-hunting .cp-mark { border-left-color: transparent !important; }
+/* Pseudocode is typed in the learner's own words: no line is marked right or wrong by its text. */
+.cp-prose .cp-mark { border-left-color: transparent !important; }
+.cp-prose .cp-mark .cp-status { visibility: hidden; }
+.cp-prose .cp-chip { --fill: 0% !important; }
 .cp-hunting .cp-mark .cp-status, .cp-hunting .cp-sections, .cp-hunting .cp-code-summary, .cp-hunting .cp-total { visibility: hidden; }
 .cp-hunting .cp-line { background: none !important; }
 .cp-editor.cp-hunt-won { animation: cp-hunt-won 1.8s ease-out; }

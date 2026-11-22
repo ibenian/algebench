@@ -101,6 +101,24 @@ def changed_lines(previous: str | None, typed: str) -> set[int] | None:
     return added if rows else None
 
 
+def is_pseudocode(language: str) -> bool:
+    """Structured English pseudocode (docs/pseudocode-language.md): the learner writes it in their own words."""
+    return language.strip().lower() in ("pseudocode", "pseudo")
+
+
+PSEUDOCODE_NOTE = (
+    "PSEUDOCODE EXERCISE: `expected` is structured English pseudocode, not a programming language, and the learner "
+    "is writing the same mechanism IN THEIR OWN WORDS. Judge meaning only. Their sentences, line breaks, names and "
+    "order of independent steps may all differ from the reference; one of their lines may cover several reference "
+    "lines, or several of theirs one. \"Go through all requests and see whether each user is over the limit\" is "
+    "the same as \"For each incoming request: / Check whether the user exceeded the limit\". Never ask for the "
+    "reference's wording, capitals, keywords, colons, indentation or symbols (←, ≥): there is no syntax to get "
+    "wrong. What counts as missing or wrong is BEHAVIOUR: a step, a decision or a case of the reference that their "
+    "text does not say (or says differently, so the system would behave differently), or an order that changes "
+    "what happens. Name such a gap by what the system would do wrong, not by the reference line. It is correct "
+    "and complete when every behaviour of the reference is said.")
+
+
 def missing_lines(req: CodePracticeRequest) -> list[tuple[int, str]]:
     """The reference lines of the section (or the whole block) that no typed line stands for, by the client's
     match: ``(file line, text)``. Blank and comment lines aside. Code still missing them is not finished."""
@@ -108,6 +126,8 @@ def missing_lines(req: CodePracticeRequest) -> list[tuple[int, str]]:
     a, b = req.first_line, req.first_line + len(lines) - 1
     if req.section:
         a, b = max(a, req.section.start), min(b, req.section.end)
+    if is_pseudocode(req.language):
+        return []   # own words: no reference line is "missing" by its text; the coach reads for meaning
     covered = {m.reference for m in req.match if m.reference}
     return [(n, lines[n - req.first_line].strip()) for n in range(a, b + 1)
             if n not in covered and lines[n - req.first_line].strip()
@@ -131,7 +151,9 @@ def render_inputs(req: CodePracticeRequest) -> dict:
             "that are still there are their starting point, not mistakes. Judge progress by derivation step: say "
             "which step they are on, and with hints on, guide only the next step (for a LEAP, lead them to its "
             "insight before the change).\n" + req.derivation.strip())]))
-    match = "\n".join(
+    if is_pseudocode(req.language):
+        section = "\n\n".join(filter(None, [section, PSEUDOCODE_NOTE]))
+    match = "" if is_pseudocode(req.language) else "\n".join(
         f"typed line {m.typed}: " + (f"{m.score}% like reference line {m.reference}" if m.reference else "no matching reference line")
         for m in req.match)
     return {
@@ -139,7 +161,7 @@ def render_inputs(req: CodePracticeRequest) -> dict:
         "expected": _numbered(req.expected, req.first_line),
         "section": section,
         "typed": _numbered(req.typed, marked=changed_lines(req.previous, req.typed)),
-        "match": match or "not measured",
+        "match": match or ("not measured: pseudocode is compared by meaning" if is_pseudocode(req.language) else "not measured"),
         "attempts": str(req.attempts),
         "hints": "on" if req.hints else "off",
         "presenter": "on" if req.present else "off",

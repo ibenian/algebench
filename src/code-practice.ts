@@ -73,6 +73,8 @@ const HINT_LEVELS: {level: HintLevel; label: string; title: string; start: strin
 ];
 /** The modes that run stage after stage with a director's note: the assistant keeps the editor between turns. */
 const STAGED = new Set<string>(['candidate', 'think', 'debug']);
+/** Structured English pseudocode (docs/pseudocode-language.md): wording is the learner's own, so text is not matched. */
+const isPseudocode = (language?: string): boolean => /^pseudo(code)?$/i.test(language?.trim() ?? '');
 type AssistScope = 'next' | 'section' | 'all' | 'fix' | 'narrate' | 'complexity' | 'dryrun' | 'funfact' | 'ask' | 'quiz' | 'series' | 'grade' | 'pairing' | 'pair' | 'hint' | 'finish' | 'candidate' | 'think' | 'debug' | 'hunt';
 /** One question of a quiz (Quiz me), and how it went: sent with the next ask, so the questions build on each other. */
 interface QuizTurn { question: string; kind: 'type' | 'answer'; outcome: 'correct' | 'partly' | 'incorrect' | 'shown' | 'skipped'; answer: string }
@@ -674,12 +676,15 @@ export function setupCodePractice(): void {
             row.append(n, mark);return row;
         }));
         paintLines(typedLines);
+        const prose = isPseudocode(current?.file.language);
+        root.classList.toggle('cp-prose', prose);
         chips.replaceChildren(...score.sections.map(s => {
             const chip = el('span', 'cp-chip');
             chip.classList.toggle('focus', s.id === focus?.id);chip.classList.toggle('done', s.score === 100);
             chip.style.setProperty('--fill', `${s.score}%`);
             const tone = current?.tone(s.id);if (tone) chip.style.setProperty('--tone', tone);
-            chip.textContent = `${s.score === 100 ? '★ ' : ''}${s.title} · ${s.score}%`;
+            // Pseudocode is written in the learner's own words: a text match says nothing, so none is shown.
+            chip.textContent = prose ? s.title : `${s.score === 100 ? '★ ' : ''}${s.title} · ${s.score}%`;
             chip.title = `${s.title}: lines ${s.from}–${s.to}`;
             return chip;
         }));
@@ -687,7 +692,9 @@ export function setupCodePractice(): void {
         const exact = score.lines.filter(l => l.similarity === 1).length;
         // The score is the match from memory: a line seen in the Code panel counts half, so say how many were.
         const seen = score.lines.filter(l => l.peeked).length, helped = score.lines.filter(l => l.assisted).length, together = score.lines.filter(l => l.paired).length;
-        codeSummary.textContent = `${exact} of ${score.lines.length} lines exact${seen ? ` · ${seen} seen (half marks)` : ''}${together ? ` · ${together} AI + you` : ''}${helped ? ` · ${helped} AI-typed (${100 * ASSIST_FACTOR}%)` : ''}`;
+        const written = input.value.split('\n').filter(l => l.trim()).length;
+        codeSummary.textContent = prose ? `${written} line${written === 1 ? '' : 's'} · judged by meaning, not wording`
+            : `${exact} of ${score.lines.length} lines exact${seen ? ` · ${seen} seen (half marks)` : ''}${together ? ` · ${together} AI + you` : ''}${helped ? ` · ${helped} AI-typed (${100 * ASSIST_FACTOR}%)` : ''}`;
         codeSummary.title = [seen ? 'Lines visible in the Code panel while you practised (marked with an eye) score half.' : '',
             together ? 'Lines written with the AI in pair programming (spark and figure) score the share of them you typed.' : '',
             helped ? `Lines the AI assistant typed (marked with a spark) score ${100 * ASSIST_FACTOR}%.` : '',
@@ -844,7 +851,8 @@ export function setupCodePractice(): void {
         // While a question waits for its answer, the coach holds its tongue: the answer is the learner's own.
         if (assisting || quiz || pairing || hunt || !coachOn() || !current || !score || (!input.value.trim() && !hintsOn())) return;
         const cursor = input.value.slice(0, input.selectionStart).split('\n').length - 1;
-        const focus = focusSection(score, cursor, sections);
+        // Pseudocode is reviewed whole: its sections can't be placed in text the learner worded themself.
+        const focus = isPseudocode(current.file.language) ? null : focusSection(score, cursor, sections);
         const signature = reviewKey(input.value);
         if (!force && signature === lastReviewed) return;
         lastReviewed = signature;
@@ -1534,6 +1542,8 @@ export function setupCodePractice(): void {
 
     function focusNow(): CodeSection | null {
         if (!score) return null;
+        // Pseudocode in the learner's own words has no text to place a section by: the whole block is the unit.
+        if (isPseudocode(current?.file.language)) return null;
         return focusSection(score, input.value.slice(0, input.selectionStart).split('\n').length - 1, sections);
     }
     /** What the learner can ask for: the next step, the rest of the section they are on, or the rest of the block. */
