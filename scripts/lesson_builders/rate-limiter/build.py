@@ -1,8 +1,8 @@
-"""Write scenes/draft/rate-limiter.json: a fixed-window rate limiter as traced pseudocode.
+"""Write scenes/draft/rate-limiter.json: rate limiting, one mechanism per scene, as traced pseudocode.
 
 The Code panel shows structured English pseudocode (docs/pseudocode-language.md). What runs, here and now, is the
-Python in simulation.py; each frame it records names the pseudocode line it shows, so the panel follows the run as
-it follows Python. The lesson carries the pseudocode and the trace, never the Python.
+Python simulation in each mechanism's module; each frame it records names the pseudocode line it shows, so the panel
+follows the run as it follows Python. The lesson carries the pseudocode and the traces, never the Python.
 
 Run: ./run.sh scripts/lesson_builders/rate-limiter/build.py
 """
@@ -14,151 +14,147 @@ ROOT = HERE.parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(HERE))
 from _json_format import dumps_compact_leaves  # noqa: E402
-import simulation  # noqa: E402
-from simulation import LIMIT, PSEUDOCODE, WINDOW, line_of  # noqa: E402
+import atomic, concurrency, fixed_window, gcra, leaky_bucket, sliding_counter, sliding_log, token_bucket  # noqa: E402,E401
 
-FILE, SCENE = 'fixed-window', 'fixed-window'
+#: The scenes, in teaching order: each one answers what the one before it leaves open.
+MECHANISMS = [fixed_window, sliding_log, sliding_counter, token_bucket, leaky_bucket, gcra, concurrency, atomic]
 OUT = ROOT / 'scenes' / 'draft' / 'rate-limiter.json'
-GREEN, RED, GOLD = '#77bfae', '#e8776f', '#f1cc59'
-RANGE = [[-9, 9], [-8, 5], [-2, 2]]
-CAMERA = {'position': [0, -0.7, 17], 'target': [0, -0.7, 0]}
-
-# The conceptual leaps, in the order the scene's steps bring them up. A leap is something the design needs that is
-# not obvious until the problem it answers is seen.
-LEAPS = [
-    {'step': 'count', 'title': 'Cut time into windows, and count per window',
-     'problem': 'To know whether a user is over the limit you would have to remember when each of their requests came.',
-     'insight': 'Cut time into fixed windows and keep one number per user per window. The window is part of the key, so an old window\'s requests stop counting without anyone looking at them again.'},
-    {'step': 'limit', 'title': 'Decide before you count',
-     'problem': 'If every request is counted first and checked after, a client that keeps retrying pushes its own counter up while it is being refused.',
-     'insight': 'Read the counter and decide first. Only a request that is let through is counted, so a refusal costs one read and changes nothing.'},
-    {'step': 'forget', 'title': 'Let the store forget',
-     'problem': 'One counter per user per window is a new key every ten seconds for every user: the store fills with counters nobody will read again.',
-     'insight': 'Give each key an expiry at the end of its own window when it is created. The store deletes it, and the limiter never has to clean up.'},
-]
-
-STEPS = {
-    'count': ('Count each user in each window', 'Three requests arrive. Watch which counter each one touches.'),
-    'limit': ('Reach the limit', 'ada keeps sending. Watch what a refused request does to the store.'),
-    'forget': ('A new window', 'Time passes into the next window. Watch what happens to the old counters.'),
-}
+GREEN, RED = '#77bfae', '#e8776f'
+RANGE = [[-9, 9], [-9, 6], [-2, 2]]
 
 
-def section(id, title, start, end, hint):
-    return {'id': id, 'title': title, 'from': line_of(start), 'to': line_of(end), 'hint': hint}
+def line_of(source, text):
+    found = [i + 1 for i, line in enumerate(source.split('\n')) if text in line]
+    if len(found) != 1:
+        raise ValueError(f'{text!r} names {len(found)} pseudocode lines')
+    return found[0]
 
 
-SECTIONS = [
-    section('which-counter', 'Which counter', 'Procedure Allow-Request', 'key ←', 'The window the time falls in, and the key for this user in it.'),
-    section('decide', 'Decide before counting', 'READ the counter', 'Return rejected', 'Read the count; at the limit, refuse and stop, writing nothing.'),
-    section('count', 'Count, and let it expire', 'INCREMENT the counter', 'Set the key to expire', 'Count this request; a new key is told when to disappear.'),
-    section('forward', 'Let it through', 'Forward the request', 'Return allowed', 'The API serves the request.'),
-]
-
-ANNOTATIONS = [
-    {'name': 'Allow-Request', 'text': f'Decides one request: let it through to the API, or refuse it. At most {LIMIT} requests per user in each {WINDOW}-second window.'},
-    {'name': 'user', 'text': 'Who is asking: the limit is per user.'},
-    {'name': 'now', 'text': 'The time the request arrives, in seconds.'},
-    {'name': 'window', 'text': f'Which {WINDOW}-second stretch of time `now` is in: 0 for seconds 0 to {WINDOW - 1}, 1 for {WINDOW} to {2 * WINDOW - 1}, and so on.'},
-    {'name': 'key', 'text': 'The name of one counter in the store: one user in one window.'},
-    {'name': 'count', 'text': 'How many of this user\'s requests were let through in this window so far.'},
-    {'name': 'limit', 'text': f'How many requests a user may make per window: {LIMIT} here.'},
-]
+def sections(mod):
+    """The code's teaching structure: each section from its first line to its last, running on over blank lines."""
+    lines = mod.PSEUDOCODE.split('\n')
+    out = [{'id': i, 'title': t, 'from': line_of(mod.PSEUDOCODE, a), 'to': line_of(mod.PSEUDOCODE, b), 'hint': h} for i, t, a, b, h in mod.SECTIONS]
+    for k, s in enumerate(out):
+        stop = out[k + 1]['from'] - 1 if k + 1 < len(out) else len(lines)
+        while s['to'] < stop and not lines[s['to']].strip():
+            s['to'] += 1
+    covered = [n for s in out for n in range(s['from'], s['to'] + 1)]
+    assert covered == list(range(1, len(lines) + 1)), f'{mod.ID}: sections leave lines out or overlap'
+    return out
 
 
-def elements(table):
-    """What the scene draws for one part of the run: the diagram, the store's counters and the log of decisions."""
+def elements(table, shown, labels, pair=False):
+    """What a step draws: the diagram, the store entry by entry, the log of decisions, and the function's names.
+    `shown` is the module whose code the step runs (its file and names); `pair`: two limiter servers, A and B."""
     col = lambda c: f"dataTable('{table}', frame, '{c}')"
-    ref = lambda text: {'file': FILE, 'line': line_of(text)}
+    ref = lambda text: {'file': shown.ID, 'line': line_of(shown.PSEUDOCODE, text)}
+    heading = shown.PSEUDOCODE.split('\n')[0]
     port = lambda id, side, offset=0: {'id': id, 'side': side, 'offset': offset}
-    block = lambda id, label, kind, x, y, text, ports, code: {
-        'id': id, 'label': label, 'kind': kind, 'position': [x, y, 0], 'size': [4.6, 1.9, 0.18], 'textExpr': col(text), 'ports': ports, 'codeRef': ref(code)}
+    block = lambda id, label, kind, x, y, text, ports, w=4.0: {
+        'id': id, 'label': label, 'kind': kind, 'position': [x, y, 0], 'size': [w, 1.9, 0.18], 'textExpr': col(text), 'ports': ports,
+        'codeRef': {'file': shown.ID, 'line': 1}}
     wire = lambda id, a, b, flow, **more: {'id': id, 'from': {'block': a[0], 'port': a[1]}, 'to': {'block': b[0], 'port': b[1]}, 'activeExpr': col(flow), **more}
+    drop = -2.6 if pair else 0   # two limiters stand one above the other: everything under them moves down
+    if pair:
+        blocks = [
+            block('client', 'Client', 'client', -4.8, 2.0, 'clientText', [port('a', 'right', 0.5), port('b', 'right', -0.5)]),
+            block('a', 'Limiter A', 'gateway', 0.0, 3.3, 'aText', [port('in', 'left', 0.45), port('out', 'right'), port('store', 'left', -0.45)]),
+            block('b', 'Limiter B', 'gateway', 0.0, 0.7, 'bText', [port('in', 'left'), port('out', 'right'), port('store', 'bottom', -0.6)]),
+            block('api', 'API', 'service', 4.8, 2.0, 'apiText', [port('a', 'left', 0.5), port('b', 'left', -0.5)]),
+            block('store', 'Shared store', 'database', -2.4, -2.5, 'storeText', [port('a', 'top', -0.7), port('b', 'top', 0.7)]),
+        ]
+        wires = [wire(f'request-{x}', ('client', x), (x, 'in'), f'flow_in_{x}') for x in 'ab']
+        wires += [wire(f'forward-{x}', (x, 'out'), ('api', x), f'flow_api_{x}', activeColor=GREEN) for x in 'ab']
+        wires += [wire(f'counter-{x}', (x, 'store'), ('store', x), f'flow_store_{x}') for x in 'ab']
+    else:
+        blocks = [
+            block('client', 'Client', 'client', -4.8, 3.2, 'clientText', [port('out', 'right', 0.35), port('back', 'right', -0.35)]),
+            block('limiter', 'Rate limiter', 'gateway', 0.0, 3.2, 'limiterText', [port('in', 'left', 0.35), port('refuse', 'left', -0.35), port('out', 'right'), port('store', 'bottom', -0.6)]),
+            block('api', 'API', 'service', 4.8, 3.2, 'apiText', [port('in', 'left')]),
+            block('store', 'Store', 'database', -2.4, 0.1, 'storeText', [port('io', 'top')]),
+        ]
+        wires = [wire('request', ('client', 'out'), ('limiter', 'in'), 'flow_in'), wire('refuse', ('limiter', 'refuse'), ('client', 'back'), 'flow_reject', activeColor=RED),
+                 wire('forward', ('limiter', 'out'), ('api', 'in'), 'flow_api', activeColor=GREEN), wire('counter', ('limiter', 'store'), ('store', 'io'), 'flow_store')]
+    names = [n for n, _ in shown.NAMES]
     return [
-        {'id': 'system', 'type': 'system_dag', 'label': 'Rate limiter in front of the API', 'pipeRadius': 0.055,
-         'blocks': [
-             block('client', 'Client', 'client', -6.0, 3.2, 'clientText', [port('out', 'right', 0.35), port('back', 'right', -0.35)], 'Procedure Allow-Request'),
-             block('limiter', 'Rate limiter', 'gateway', 0.0, 3.2, 'limiterText', [port('in', 'left', 0.35), port('refuse', 'left', -0.35), port('out', 'right'), port('store', 'bottom')], 'If count ≥ limit'),
-             block('api', 'API', 'service', 6.0, 3.2, 'apiText', [port('in', 'left')], 'Forward the request'),
-             block('store', 'Counter store', 'database', 0.0, 0.1, 'storeText', [port('io', 'top')], 'READ the counter'),
-         ],
-         'connections': [
-             wire('request', ('client', 'out'), ('limiter', 'in'), 'flow_in'),
-             wire('refuse', ('limiter', 'refuse'), ('client', 'back'), 'flow_reject', activeColor=RED),
-             wire('forward', ('limiter', 'out'), ('api', 'in'), 'flow_api', activeColor=GREEN),
-             wire('counter', ('limiter', 'store'), ('store', 'io'), 'flow_store'),
-         ]},
-        # The store, entry by entry: one counter per user per window, the one in hand lit.
-        {'id': 'counters', 'type': 'dict', 'label': 'counters in the store', 'origin': [0, -2.5, 0], 'cellSize': 2.6,
-         'lengthExpr': f"arrayCount({col('keys')})", 'keyExpr': f"arrayAt({col('keys')}, idx)", 'valueExpr': f"arrayAt({col('counts')}, idx)",
-         'highlightExpr': f"idx == {col('active')}", 'axisLabels': 'plane', 'codeRef': ref('INCREMENT the counter')},
-        {'id': 'expiry', 'type': 'array', 'itemType': 'string', 'origin': [0, -3.8, 0], 'cellSize': 2.6, 'fontSize': 13,
-         'showIndices': False, 'lengthExpr': f"arrayCount({col('ttl')})", 'valueExpr': f"arrayAt({col('ttl')}, idx)", 'axisLabels': 'plane',
-         'color': '#8fa8be', 'codeRef': ref('Set the key to expire')},
-        # Every request so far: green got through, red was refused.
-        {'id': 'decisions', 'type': 'array', 'label': 'requests so far', 'itemType': 'string', 'origin': [0, -6.0, 0], 'cellSize': 1.7, 'fontSize': 13,
-         'showIndices': False, 'lengthExpr': f"arrayCount({col('log')})", 'valueExpr': f"arrayAt({col('log')}, idx)", 'axisLabels': 'plane',
-         'colorExpr': f"arrayAt({col('logOk')}, idx) == 1 ? '{GREEN}' : '{RED}'"},
+        {'id': 'system', 'type': 'system_dag', 'label': 'Rate limiter in front of the API', 'pipeRadius': 0.055, 'blocks': blocks, 'connections': wires},
+        # The store, entry by entry, the one in hand lit.
+        {'id': 'store-entries', 'type': 'dict', 'label': labels[0], 'labelPosition': [-3.4, -1.75 + drop, 0], 'origin': [-5.2, -2.9 + drop, 0], 'cellSize': 2.6,
+         'lengthExpr': f"arrayCount({col('keys')})", 'keyExpr': f"arrayAt({col('keys')}, idx)", 'valueExpr': f"arrayAt({col('vals')}, idx)",
+         'highlightExpr': f"idx == {col('active')}", 'axisLabels': 'plane'},
+        {'id': 'store-notes', 'type': 'array', 'itemType': 'string', 'origin': [-5.2, -4.2 + drop, 0], 'cellSize': 2.6, 'fontSize': 13,
+         'showIndices': False, 'lengthExpr': f"arrayCount({col('notes')})", 'valueExpr': f"arrayAt({col('notes')}, idx)", 'axisLabels': 'plane', 'color': '#8fa8be'},
+        # Every request so far, tagged with when it came: green got through, red was refused. A list, not a dictionary
+        # (two requests may share a tag), so an array whose cells show a tag where an array shows its index.
+        {'id': 'decisions', 'type': 'array', 'label': 'requests so far', 'labelPosition': [-3.4, -5.6 + drop, 0], 'itemType': 'string', 'origin': [-6.0, -6.7 + drop, 0],
+         'cellSize': 1.5, 'lengthExpr': f"arrayCount({col('log')})", 'keyExpr': f"arrayAt({col('logTag')}, idx)", 'valueExpr': f"arrayAt({col('log')}, idx)",
+         'axisLabels': 'plane', 'colorExpr': f"arrayAt({col('logOk')}, idx) == 1 ? '{GREEN}' : '{RED}'"},
+        # The function's names: the Code panel reads these rows and shows each value beside the line that last set it (ln_<name>).
+        *[{'id': name, 'type': 'expression_label', 'position': [4.4, -2.0 + drop, 0], 'textExpr': col(f'{name}Text'),
+           'codeRef': {'file': shown.ID, 'lineExpr': col(f'ln_{name}')}} for name in names],
+        # Summaries: not names of the function, so tied to no line.
+        *([{'id': 'server', 'type': 'expression_label', 'position': [4.4, -2.0 + drop, 0], 'textExpr': col('serverText')}] if pair else []),
+        {'id': 'tally', 'type': 'expression_label', 'position': [4.4, -2.0 + drop, 0], 'textExpr': col('tallyText')},
     ]
 
 
-def step(id, table, frames):
-    title, description = STEPS[id]
-    col = lambda c: f"dataTable('{table}', frame, '{c}')"
-    leap = next(x for x in LEAPS if x['step'] == id)
-    return {
-        'id': id, 'title': title, 'description': description, 'descriptionExpr': col('message'),
-        'remove': [{'id': '*'}, {'type': 'slider'}],
-        'sliders': [{'id': 'frame', 'label': 'Execution state', 'min': 0, 'max': len(frames) - 1, 'step': 1, 'default': 0}],
-        'codeRef': {'file': FILE, 'lineExpr': col('line')},
-        'prompt': (f"This step is about one design decision of a fixed-window rate limiter: {leap['title']}. The problem it answers: {leap['problem']} "
-                   f"The insight: {leap['insight']} Lead the learner to it with questions about what they see in the run (which counter a request touches, "
-                   "what a refused request writes, what the store holds) before stating it. The code is pseudocode: talk about what the system does, not about syntax."),
-        'add': elements(table),
-    }
+def camera(pair):
+    y = -2.4 if pair else -1.4
+    return {'position': [0, y, 20 if pair else 18], 'target': [0, y, 0]}
 
 
-def markdown():
-    leaps = '\n'.join(f"{k}. **{x['title']}** (step {k}, “{STEPS[x['step']][0]}”). {x['problem']} {x['insight']}" for k, x in enumerate(LEAPS, 1))
-    return f"""# Rate limiter: a fixed window
-
-A rate limiter stands in front of an API and decides, for every request, whether to let it through. The rule here: **at most {LIMIT} requests per user in any {WINDOW}-second window**.
-
-The Code panel shows the limiter as pseudocode. Step through the run: each state lights the line that describes what the limiter just did, and the diagram shows where the request and the counters are.
-
-**Conceptual leaps: {len(LEAPS)}.** Each step of this scene brings up one.
-
-{leaps}
-
-**What this version leaves open.** A user can send {LIMIT} requests at the end of one window and {LIMIT} more at the start of the next: {2 * LIMIT} in a few seconds. And two limiter servers can both read the same count before either adds to it. Sliding windows, token buckets and an atomic increment answer these; they are other scenes."""
+def markdown(mod, k):
+    leaps = '\n'.join(f"{n}. **{x['title']}** (step {n}, “{mod.STEPS[x['step']][0]}”). {x['problem']} {x['insight']}" for n, x in enumerate(mod.LEAPS, 1))
+    order = ''
+    if k == 0:
+        rows = '\n'.join(f"| {n} | {m.TITLE} | {m.DESCRIPTION} |" for n, m in enumerate(MECHANISMS, 1))
+        order = f"\n\n**The lesson, in order.** Each scene answers what the one before leaves open.\n\n| # | Mechanism | Idea |\n| --- | --- | --- |\n{rows}"
+    return (f"# {mod.TITLE}\n\n{mod.INTRO}\n\nThe Code panel shows the limiter as pseudocode. Step through the run: each state lights the line that describes what "
+            f"the limiter just did, and the diagram shows where the request and the stored state are.\n\n**Conceptual leaps: {len(mod.LEAPS)}.** Each step of this scene brings up one.\n\n"
+            f"{leaps}\n\n**What this version leaves open.** {mod.LEAVES_OPEN}{order}")
 
 
 def build():
-    run = simulation.run()
-    frames = run['frames']
-    tables = {'count': 'trace', 'limit': 'limit', 'forget': 'forget'}
-    code_file = {
-        'id': FILE, 'path': 'rate_limiter/fixed_window.pseudo', 'language': 'pseudocode', 'source': PSEUDOCODE,
-        'sections': SECTIONS, 'annotations': ANNOTATIONS,
-        'locations': [{'line': f['line'], 'scene': SCENE, 'step': part, 'snapshot': k, 'label': f"{STEPS[part][0]} · {f['message']}"}
-                      for part in tables for k, f in enumerate(frames[part])],
-    }
-    scene = {
-        'id': SCENE, 'title': 'Fixed window', 'description': 'A rate limiter that counts each user\'s requests in fixed windows of time.',
-        'range': RANGE, 'camera': CAMERA,
-        'data': {table: frames[part] for part, table in tables.items()},
-        'markdown': markdown(),
-        'prompt': ('A fixed-window rate limiter, shown as structured English pseudocode traced by a real simulation. Help the learner see why each '
-                   'line is there: what would go wrong without it. The pseudocode is not Python: never ask for syntax, and accept the learner\'s own wording.'),
-        'elements': [],
-        'steps': [step(part, table, frames[part]) for part, table in tables.items()],
-        'stepPlayback': {'slider': 'frame', 'intervalMs': 1300},
-        'codeRef': {'file': FILE, 'lineExpr': "dataTable('trace', frame, 'line')"},
-    }
-    return {'title': 'Rate Limiter', 'codeFiles': [code_file], 'scenes': [scene]}
+    by_id = {m.ID: m for m in MECHANISMS}
+    files = {m.ID: {'id': m.ID, 'path': m.PATH, 'language': 'pseudocode', 'source': m.PSEUDOCODE, 'sections': sections(m),
+                    'annotations': [{'name': n, 'text': t} for n, t in [*m.FUNCTIONS.items(), *m.NAMES]], 'locations': []} for m in MECHANISMS}
+    scenes = []
+    for k, mod in enumerate(MECHANISMS):
+        run = mod.run()
+        shows = run.get('files', {})
+        pair = mod is atomic
+        steps, data = [], {}
+        for n, (part, frames) in enumerate(run['frames'].items()):
+            table = 'trace' if n == 0 else part
+            shown = by_id[shows.get(part, mod.ID)]
+            title, description = mod.STEPS[part]
+            leap = next(x for x in mod.LEAPS if x['step'] == part)
+            col = lambda c, table=table: f"dataTable('{table}', frame, '{c}')"
+            data[table] = frames
+            files[shown.ID]['locations'] += [{'line': f['line'], 'scene': mod.ID, 'step': part, 'snapshot': i, 'label': f"{mod.TITLE} · {title} · {f['message']}"}
+                                             for i, f in enumerate(frames)]
+            steps.append({
+                'id': part, 'title': title, 'description': description, 'descriptionExpr': col('message'),
+                'remove': [{'id': '*'}, {'type': 'slider'}],
+                'sliders': [{'id': 'frame', 'label': 'Execution state', 'min': 0, 'max': len(frames) - 1, 'step': 1, 'default': 0}],
+                'codeRef': {'file': shown.ID, 'lineExpr': col('line')},
+                'prompt': (f"This step is about one design decision of a rate limiter ({mod.TITLE.lower()}): {leap['title']}. The problem it answers: {leap['problem']} "
+                           f"The insight: {leap['insight']} Lead the learner to it with questions about what they see in the run (what is read, what is written, what the "
+                           "store holds) before stating it. The code is pseudocode: talk about what the system does, not about syntax."),
+                'add': elements(table, shown, (mod.STORE_LABEL, mod.NOTES_LABEL), pair),
+            })
+        first = by_id[shows.get(next(iter(run['frames'])), mod.ID)]
+        scenes.append({
+            'id': mod.ID, 'title': mod.TITLE, 'description': mod.DESCRIPTION, 'range': RANGE, 'camera': camera(pair), 'data': data, 'markdown': markdown(mod, k),
+            'prompt': (f"A rate limiter ({mod.TITLE.lower()}), shown as structured English pseudocode traced by a real simulation. Help the learner see why each line is "
+                       "there: what would go wrong without it. The pseudocode is not Python: never ask for syntax, and accept the learner's own wording."),
+            'elements': [], 'steps': steps, 'stepPlayback': {'slider': 'frame', 'intervalMs': 1300},
+            'codeRef': {'file': first.ID, 'lineExpr': "dataTable('trace', frame, 'line')"},
+        })
+    return {'title': 'Rate Limiter', 'codeFiles': list(files.values()), 'scenes': scenes}
 
 
 if __name__ == '__main__':
     lesson = build()
     OUT.write_text(dumps_compact_leaves(lesson) + '\n', encoding='utf-8')
-    print('wrote', OUT.relative_to(ROOT), len(lesson['scenes']), 'scene,', sum(len(v) for v in lesson['scenes'][0]['data'].values()), 'frames')
+    print('wrote', OUT.relative_to(ROOT), len(lesson['scenes']), 'scenes,', sum(len(v) for s in lesson['scenes'] for v in s['data'].values()), 'frames')

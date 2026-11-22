@@ -997,7 +997,8 @@ var analyses = /* @__PURE__ */ new Map();
 /** The analyzer language for a file, or null when there is none for it. */
 function codeLanguage(file) {
 	const language = file.language?.toLowerCase();
-	return language === "python" || !language && /\.py$/i.test(file.path) ? "python" : null;
+	if (language === "python" || !language && /\.py$/i.test(file.path)) return "python";
+	return language === "pseudocode" || language === "pseudo" || !language && /\.pseudo(code)?$/i.test(file.path) ? "pseudocode" : null;
 }
 /** The file's analysis, fetched once per distinct source; null when unavailable (no analyzer, offline, error). */
 function analyzeCode(file) {

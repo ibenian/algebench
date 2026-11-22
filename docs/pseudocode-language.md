@@ -22,7 +22,7 @@ when a reader who does not know Python understands exactly what the system does.
 
 | To say | Write | Also fine |
 |---|---|---|
-| A named procedure | `Procedure Allow-Request(user, now):` | `ALLOW-REQUEST(user, now)` |
+| A named function | `Function Allow-Request(user, now):` | `Procedure …:`, `ALLOW-REQUEST(user, now)` |
 | A decision | `If the count has reached the limit:` | `If count ≥ limit:` |
 | The other case | `Otherwise:` | `Else:`, `Else if …:` |
 | A loop over things | `For each incoming request:` | `For every …:`, `For all …:` |
@@ -30,6 +30,9 @@ when a reader who does not know Python understands exactly what the system does.
 | The result | `Return allowed` | `Return` alone, to stop |
 | A name for a value | `window ← the minute that now falls in` | `window := …`, `Set window to …` |
 | A comment | `// 0 when the key is new` | `# …` |
+
+`Function` is the default word for a named piece of logic, whether or not it returns a value. `Procedure` (the CLRS
+word) and `Algorithm` mean the same and are coloured the same.
 
 Control-flow words open a statement and its line ends with a colon (or holds `then` for a one-line `If … then …`).
 The same words inside a sentence are just English: `Count the requests for each user`.
@@ -46,6 +49,10 @@ ATOMIC INCREMENT the counter      // read and add in one step: no other server c
 ```
 
 Any operation can be named this way, and none has to be. `Read the current request count` says the same thing.
+
+Within one lesson, pick one style and keep it. The default is plain sentence case throughout (`Read the counter`,
+`Increment the counter`), as in the Rate Limiter lesson; capitals are for a lesson where the operation itself is the
+subject, such as an atomic increment against a read followed by a write.
 
 ## Notation
 
@@ -79,7 +86,7 @@ For each incoming request:
 **Caching** (read-through)
 
 ```pseudocode
-Procedure Get-Profile(user):
+Function Get-Profile(user):
     READ the profile from the cache
     If it is there:                     // a hit
         Return it
@@ -91,7 +98,7 @@ Procedure Get-Profile(user):
 **Concurrency** (a lock around read-modify-write)
 
 ```pseudocode
-Procedure Withdraw(account, amount):
+Function Withdraw(account, amount):
     LOCK the account row
     If the balance is less than amount:
         UNLOCK the row
@@ -104,7 +111,7 @@ Procedure Withdraw(account, amount):
 **Retry** (bounded, with backoff)
 
 ```pseudocode
-Procedure Send-With-Retry(message):
+Function Send-With-Retry(message):
     wait ← 1 second
     For each attempt, up to 5:
         SEND the message
@@ -124,7 +131,7 @@ It uses the existing token kinds, so every theme already has its colours.
 
 | Coloured as | What |
 |---|---|
-| keyword | control flow where a statement starts (`If …:`, `For each …:`, `Otherwise:`, `Return`), a `Procedure` heading's first word, and capitals anywhere a statement starts (`IF`, `RETURN`); `AND` `OR` `NOT` `THEN` in capitals |
+| keyword | control flow where a statement starts (`If …:`, `For each …:`, `Otherwise:`, `Return`), a heading's first word (`Function`, `Procedure`, `Algorithm`), and capitals anywhere a statement starts (`IF`, `RETURN`); `AND` `OR` `NOT` `THEN` in capitals |
 | function | the procedure's name in a heading |
 | builtin | an operation in capitals at the start of a statement (`READ`, `ATOMIC INCREMENT`) |
 | comment | `// …`, `# …` |
@@ -162,8 +169,28 @@ Rules for the mapping:
 - **Context travels in the frame.** Which request, which actor, which pass: columns of the trace table, shown by the
   scene's own elements.
 
+The first lesson built this way is the Rate Limiter ([scripts/lesson_builders/rate-limiter](../scripts/lesson_builders/rate-limiter/)):
+eight mechanisms, one per scene, each with its own pseudocode and simulation.
+
 The builder's tests check that every frame names a real line, that every executable line is reached, and that
 repeated passes land on the same lines in the same order.
+
+## Names and values
+
+The Code panel shows a value beside a name, and on hover, only for names it can find. With no grammar, a name is a
+word the text itself treats as one ([`backend/code_intel/pseudocode_symbols.py`](../backend/code_intel/pseudocode_symbols.py)):
+
+- a parameter in a heading: `Function Allow-Request(user, now):`;
+- the target of an assignment: `window ← …`, `window := …`, `Set window to …`, `… into count`;
+- a bare word compared with an operator: `count ≥ limit`;
+- a word in backticks: `` `rate` ``.
+
+A constant that a sentence only mentions (`rate`, `capacity`) is put in backticks so it is a name. What a function
+returns is not a name: in `Return allowed` the word is an outcome, as `True` is. The function's own name is found
+from its heading, and its description shows on hover like any other.
+
+A lesson gives each name a value row in the scene (`name = value`, or `name: —` while unset) with a `codeRef` whose
+`lineExpr` is the line that last set it; the panel shows the value beside that line.
 
 ## Type along
 

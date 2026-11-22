@@ -63,20 +63,39 @@ improves it through one conceptual leap, until the final version; prep steps com
 
 ## rate-limiter
 
-System design as **traced pseudocode** ([docs/pseudocode-language.md](../../docs/pseudocode-language.md)). The Code
-panel shows structured English pseudocode; the Python that actually runs is here and is never part of the lesson.
+System design as **traced pseudocode** ([docs/pseudocode-language.md](../../docs/pseudocode-language.md)): rate
+limiting, one mechanism per scene. The Code panel shows structured English pseudocode; the Python that actually runs
+is here and is never part of the lesson.
 
-- `simulation.py`: the pseudocode (`PSEUDOCODE`), a fixed-window limiter in Python (`CounterStore`, `allow_request`),
-  and the recorder. Each frame names the pseudocode line it shows by that line's text (`line_of`), with the state the
-  simulation held then: the request, the counters and their expiry, which pipes carry something, the decisions so far.
-  The example is one run in three parts (`PARTS`), one per step of the scene.
-- `build.py`: lays out the one scene (a `system_dag` of client, limiter, API and counter store; the store's counters;
-  the log of decisions) and writes the lesson. The doc opens with the conceptual-leap count and the ordered list
-  (`LEAPS`), each tied to the step that brings it up; a leap's problem and insight go to the tutor as its step's
-  `prompt`.
-- Tests: `tests/test_rate_limiter_lesson.py` (the limiter against an independent count; every frame on a real line and
-  every line reached; repeated requests on the same lines in order; frames faithful to the store; the committed JSON
-  in sync) and `tests/test_pseudocode_lexer.py`.
+The scenes, in teaching order (each answers what the one before leaves open):
 
-Other mechanisms (sliding window, token bucket, an atomic distributed limiter) would be further scenes with their own
-pseudocode and simulation. Nothing here generalizes over them yet, on purpose.
+| # | Module | Mechanism | What it adds |
+|---|---|---|---|
+| 1 | `fixed_window.py` | Fixed window | a counter per user per clock window |
+| 2 | `sliding_log.py` | Sliding window log | the last ten seconds exactly, one stored time per request |
+| 3 | `sliding_counter.py` | Sliding window counter | an estimate of the same from two counters |
+| 4 | `token_bucket.py` | Token bucket | an allowance instead of a history: bursts up to a capacity |
+| 5 | `leaky_bucket.py` | Leaky bucket | bursts delayed to a steady rate, not passed on |
+| 6 | `gcra.py` | One timestamp (GCRA) | token-bucket behaviour from a single stored time |
+| 7 | `concurrency.py` | Concurrency limit | a cap on requests in flight, not on their rate |
+| 8 | `atomic.py` | Two servers | the read-then-write race, and the atomic increment that removes it |
+
+- `common.py`: the recorder (`Sim`). A simulation calls `sim.emit(text, message, sets={...}, …)` as it runs: `text`
+  names the pseudocode line (by its text, never a number) and `sets` the names that line just gave a value. Each frame
+  snapshots what the scene draws: the diagram's texts and active pipes, the store entry by entry, the log of
+  decisions, and every name's value with the line that last set it (`<name>Text`, `ln_<name>`).
+- A mechanism module holds its `PSEUDOCODE`, the Python that simulates it, its example (`PARTS`: one run in parts, one
+  per step of the scene), its names and their hover text (`NAMES`, `FUNCTIONS`), the code's teaching `SECTIONS`, and
+  its conceptual `LEAPS`, each tied to the step that brings it up.
+- `atomic.py` runs two servers on one store with their steps interleaved. Its first step plays the race on the first
+  scene's pseudocode (the fixed window); its second plays the same requests on its own, atomic version.
+- `build.py`: lays out every scene the same way (a `system_dag` of client, limiter, API and store; the store's
+  entries; the log of decisions; the function's names as value rows) and writes the lesson. A scene's doc opens with
+  the conceptual-leap count and the ordered list; a leap's problem and insight go to the tutor as its step's `prompt`.
+- Tests: `tests/test_rate_limiter_lesson.py` (each simulation against an independent restatement of its rule; every
+  frame on a real line and every line of every file reached; repeated calls on the same paths; values and the lines
+  that set them; the race and its fix; the committed JSON in sync), `tests/test_pseudocode_lexer.py`,
+  `tests/test_pseudocode_symbols.py`.
+
+To add a mechanism: a new module with the same names, added to `MECHANISMS` in `build.py` and `ORDER` in the test, with
+a reference function there.

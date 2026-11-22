@@ -13,9 +13,10 @@ from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+from backend.code_intel.pseudocode_symbols import analyze_pseudocode
 from backend.code_intel.python_symbols import MAX_SOURCE_CHARS, analyze_python
 
-_ANALYZERS = {"python": analyze_python}
+_ANALYZERS = {"python": analyze_python, "pseudocode": analyze_pseudocode, "pseudo": analyze_pseudocode}
 
 
 class AnalyzeRequest(BaseModel):

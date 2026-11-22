@@ -92,7 +92,9 @@ const analyses = new Map<string, Promise<CodeAnalysis | null>>();
 /** The analyzer language for a file, or null when there is none for it. */
 export function codeLanguage(file: {path: string; language?: string}): string | null {
     const language = file.language?.toLowerCase();
-    return language === 'python' || (!language && /\.py$/i.test(file.path)) ? 'python' : null;
+    if (language === 'python' || (!language && /\.py$/i.test(file.path))) return 'python';
+    // Structured pseudocode has its own analyzer: the names its text assigns, compares or takes as parameters.
+    return language === 'pseudocode' || language === 'pseudo' || (!language && /\.pseudo(code)?$/i.test(file.path)) ? 'pseudocode' : null;
 }
 
 /** The file's analysis, fetched once per distinct source; null when unavailable (no analyzer, offline, error). */
