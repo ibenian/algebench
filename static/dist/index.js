@@ -19626,6 +19626,7 @@ function renderChart(el, view) {
 			px: new Array(n).fill(0),
 			py: new Array(n).fill(0),
 			pointLabels: new Array(n).fill(""),
+			pointLabelWidth: Number(sp.pointLabelWidth) > 0 ? Number(sp.pointLabelWidth) : 1.5,
 			node: null,
 			data: null,
 			entry: null
@@ -20432,7 +20433,7 @@ function renderChart(el, view) {
 				const x = sr.px[i], y = sr.py[i];
 				if (!txt || !Number.isFinite(x) || !Number.isFinite(y) || x < xDom[0] || x > xDom[1] || y < yDom[0] || y > yDom[1]) return;
 				const [h, v] = toPlane(x, y);
-				const fontPx = Math.min(pxPer * .34, fitLatexPx(txt, pxPer * 1.5, pxPer * .7));
+				const fontPx = Math.min(pxPer * .34, fitLatexPx(txt, pxPer * sr.pointLabelWidth, pxPer * .7));
 				const measured = measureLatex(txt);
 				const tw = measured.w * fontPx / 100, th = measured.h * fontPx / 100;
 				const px = X(h), py = Y(v), gap = Math.max(5, pxPer * .09);
@@ -39363,6 +39364,18 @@ function setupCodePractice() {
 		greeting = WELCOME;
 	}
 	/**
+	* Help me is there from the start: a block that opens with nothing for the coach to say (code from an earlier
+	* visit that it has already reviewed, or an empty editor with hints off) gets a line from it with the choices under it.
+	*/
+	function standby() {
+		if (!current || !coachOn() || !root.classList.contains("open") || report.querySelector(".chat-msg")) return;
+		if (!input.value.trim()) {
+			welcome();
+			return;
+		}
+		offerHelp(message("assistant", Object.assign(el("div", "cp-assist cp-assist-close"), { textContent: "Your code is as you left it. Carry on, or ask me for a hand." })));
+	}
+	/**
 	* The attempt for a block: this session's, else the stored one, else one stored under a former key of the lesson
 	* (formerLessonKeys), else one kept in localStorage; an older one moves to the new key now. What was seen in the
 	* Code panel counts only in the session it was seen in: an attempt from an earlier one comes back without it.
@@ -39564,6 +39577,7 @@ function setupCodePractice() {
 				return;
 			}
 			if (hintsOn() && !input.value.trim() && root.classList.contains("open")) review(true);
+			standby();
 		});
 	}
 	let hadText = false;
@@ -42757,8 +42771,10 @@ function setupCodePractice() {
 		root.classList.toggle("open");
 		paintOpen();
 		savePrefs();
-		if (root.classList.contains("open")) review(!input.value.trim());
-		else hushCoach();
+		if (root.classList.contains("open")) {
+			review(!input.value.trim());
+			standby();
+		} else hushCoach();
 	};
 	toggle.addEventListener("click", (e) => {
 		e.stopPropagation();

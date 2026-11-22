@@ -5,7 +5,9 @@ Pseudocode has no grammar, so nothing is parsed. A name is a word the text itsel
 * a parameter in a procedure heading: ``Procedure Allow-Request(user, now):`` or ``ALLOW-REQUEST(user, now)``;
 * the target of an assignment: ``window ← …``, ``window := …``, ``Set window to …``, ``… into count``;
 * a bare word compared with an operator: ``count ≥ limit``;
-* a word in backticks: `` `now` ``.
+* a bare word in the arithmetic of an assignment, or bounding it: ``wait ← level / rate``, ``… , but at most capacity``.
+
+A word in backticks is a name too, for text that has them; the convention itself does not need them.
 
 What a function returns is not a name: in ``Return allowed`` the word is an outcome, a value, as ``True`` is.
 
@@ -27,6 +29,10 @@ _ASSIGN = re.compile(rf"^\s*({_WORD})\s*(?:←|:=)")
 _SET = re.compile(rf"^\s*[Ss]et\s+({_WORD})\s+to\b")
 _INTO = re.compile(rf"\binto\s+({_WORD})\s*$")
 _COMPARE = re.compile(rf"(?:\b({_WORD})\s*)?(?:≥|≤|≠|==|!=|<=|>=|(?<=\s)[<>=](?=\s))(?:\s*({_WORD})\b)?")
+#: In the value of an assignment: a word beside an arithmetic sign, or after "at most" / "at least".
+_VALUE = re.compile(r"(?:←|:=)(.*)$")
+_ARITHMETIC = re.compile(rf"(?:\b({_WORD})\s+)?(?<=\s)[-+×*/÷](?=\s)(?:\s+({_WORD})\b)?")
+_BOUND = re.compile(rf"\bat (?:most|least)\s+({_WORD})\b")
 _TICKED = re.compile(rf"`({_WORD})`")
 #: A technology annotation ([REDIS], [SQL]): what follows it on the line is that system's own command text.
 _TECH = re.compile(r"\[[A-Z][A-Z0-9]*\]")
@@ -81,8 +87,13 @@ def analyze_pseudocode(source: str) -> dict:
                 stores.add((n, m.start(1)))
         # A comparison inside a command ([SQL] … WHERE id = 7) is the command's, not a name of the pseudocode.
         tech = _TECH.search(visible)
-        for m in _COMPARE.finditer(visible[:tech.start()] if tech else visible):
+        own = visible[:tech.start()] if tech else visible
+        for m in _COMPARE.finditer(own):
             variables.update(w for w in m.groups() if w and w.lower() not in _NOT_NAMES)
+        value = _VALUE.search(own)
+        if value:
+            for m in [*_ARITHMETIC.finditer(value.group(1)), *_BOUND.finditer(value.group(1))]:
+                variables.update(w for w in m.groups() if w and w.lower() not in _NOT_NAMES)
         variables.update(m.group(1) for m in _TICKED.finditer(visible))
     references = []
     if variables:

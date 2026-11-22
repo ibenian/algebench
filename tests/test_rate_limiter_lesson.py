@@ -305,11 +305,16 @@ def test_scenes_come_in_teaching_order_and_show_only_pseudocode(mods, lesson):
     assert all(f"| {k} | {mods[name].TITLE} |" in lesson["scenes"][0]["markdown"] for k, name in enumerate(ORDER, 1))
 
 
+def _traced(scene):
+    """A scene's steps that play a run (the frame slider); a playground step has sliders of its own instead."""
+    return [st for st in scene["steps"] if st["sliders"][0]["id"] == "frame"]
+
+
 def test_every_scene_follows_its_trace_through_the_ordinary_code_reference(mods, lesson):
     files = {f["id"]: f for f in lesson["codeFiles"]}
     for scene in lesson["scenes"]:
         assert scene["codeRef"]["lineExpr"] == "dataTable('trace', frame, 'line')" and scene["codeRef"]["file"] in files
-        for k, step in enumerate(scene["steps"]):
+        for k, step in enumerate(_traced(scene)):
             ref = step["codeRef"]
             table = ref["lineExpr"].split("'")[1]
             frames, code = scene["data"][table], files[ref["file"]]
@@ -330,13 +335,14 @@ def test_every_scene_follows_its_trace_through_the_ordinary_code_reference(mods,
             # The diagram's blocks point into the file the step shows.
             assert all(b["codeRef"]["file"] == code["id"] for e in step["add"] if e["type"] == "system_dag" for b in e["blocks"])
         # A step whose code is written for Redis shows Redis in the diagram, and no other step does.
-        for step in scene["steps"]:
+        for step in _traced(scene):
             source = files[step["codeRef"]["file"]]["source"]
             store = next(b for e in step["add"] if e["type"] == "system_dag" for b in e["blocks"] if b["id"] == "store")
             assert ("Redis" in store["label"]) == ("[REDIS]" in source), (scene["id"], step["id"])
         # The conceptual leaps are counted and listed in the doc, one per step.
-        assert f"Conceptual leaps: {len(scene['steps'])}." in scene["markdown"]
-        assert all(f"(step {k}, “{step['title']}”)" in scene["markdown"] for k, step in enumerate(scene["steps"], 1))
+        # One leap per step of the run; a step with sliders of its own (a playground) brings none.
+        assert f"Conceptual leaps: {len(_traced(scene))}." in scene["markdown"]
+        assert all(f"(step {k}, “{step['title']}”)" in scene["markdown"] for k, step in enumerate(scene["steps"], 1) if step in _traced(scene))
         assert "What this version leaves open." in scene["markdown"]
     for code in files.values():
         lines = code["source"].split("\n")
@@ -354,7 +360,7 @@ def test_every_value_shown_is_a_name_the_code_panel_can_point_at(mods, lesson):
         assert set(out["variables"]) == {n for n, _ in mod.NAMES}, name
         assert {f["name"] for f in out["functions"]} == set(mod.FUNCTIONS), name
     for scene in lesson["scenes"]:
-        for step in scene["steps"]:
+        for step in _traced(scene):
             source = next(f["source"] for f in lesson["codeFiles"] if f["id"] == step["codeRef"]["file"])
             rows = {e["id"] for e in step["add"] if e["type"] == "expression_label" and "codeRef" in e} - {"sent"}
             assert rows == set(analyze_pseudocode(source)["variables"]), (scene["id"], step["id"])
@@ -429,3 +435,113 @@ def test_the_coach_reads_pseudocode_for_meaning():
     # A programming language is judged as before.
     python = CodePracticeRequest(language="python", expected="for r in requests:\n    check(r)", typed="for r in requests:", match=[{"typed": 1, "reference": 1, "score": 100}])
     assert [n for n, _ in missing_lines(python)] == [2] and "OWN WORDS" not in render_inputs(python)["section"]
+
+
+# ── Glossary and Knowledge Graph ───────────────────────────────────────────────────────────────────────
+
+def test_the_knowledge_graph_is_whole(lesson):
+    graph, glossary = lesson["knowledgeGraph"], lesson["glossary"]
+    ids = [c["id"] for c in graph["concepts"]]
+    assert len(ids) == len(set(ids)) and graph["mainConcept"] in ids
+    for c in graph["concepts"]:
+        # Each concept is defined, here or by a glossary entry of this lesson, and taught somewhere that exists.
+        assert ("definition" in c) != ("glossary" in c), c["id"]
+        assert c.get("glossary", next(iter(glossary))) in glossary, c["id"]
+        assert c["refs"], c["id"]
+        for ref in c["refs"]:
+            scene = lesson["scenes"][ref["scene"]]
+            assert "step" not in ref or 0 <= ref["step"] < len(scene["steps"]), c["id"]
+    # No relation names a concept that is not there, none is stated twice, and nothing is left unconnected.
+    ends = [(x["source"], x["target"]) for x in graph["relations"]]
+    assert all(a in ids and b in ids and a != b for a, b in ends)
+    assert len(ends) == len(set(ends)) and not any((b, a) in ends for a, b in ends)
+    assert {i for pair in ends for i in pair} == set(ids)
+    # Every mechanism of the lesson is a concept taught at its own scene.
+    opening = {c["refs"][0]["scene"] for c in graph["concepts"] if c["category"] == "technique" and "step" not in c["refs"][0]}
+    assert opening == set(range(len(lesson["scenes"]) - 1))
+
+
+def test_glossary_terms_are_used_and_hover_notes_name_real_concepts(lesson):
+    text = " ".join(part for s in lesson["scenes"] for part in [s["markdown"], s["description"], *(st["description"] + " " + st["title"] for st in s["steps"])]).lower()
+    for key, entry in lesson["glossary"].items():
+        assert "_" not in key and entry["markdown"]
+        assert any(word.lower() in text for word in [key, *entry.get("aliases", [])]), f"{key!r} appears nowhere in the lesson's text"
+    ids = {c["id"] for c in lesson["knowledgeGraph"]["concepts"]}
+    tagged = [a for f in lesson["codeFiles"] for a in f["annotations"] if "concepts" in a]
+    assert all({a["concepts"]["main"], *a["concepts"].get("related", [])} <= ids for a in tagged)
+    # Every function's note opens the graph on its mechanism.
+    for f in lesson["codeFiles"]:
+        heads = [a for a in f["annotations"] if a["name"] in ("Allow-Request", "Start-Request", "Finish-Request")]
+        assert heads and all("concepts" in a for a in heads), f["id"]
+
+
+def test_the_sliding_counter_info_panels_agree_with_the_run(lesson):
+    scene = next(s for s in lesson["scenes"] if s["id"] == "sliding-counter")
+    play, weigh, approximate = scene["steps"]
+    always, worked = weigh["info"]
+    # One panel at a time: the worked example while its request is decided, the formula otherwise.
+    assert always["visibleExpr"] == "dataTable('trace', frame, 'now') != 11" and worked["visibleExpr"] == "dataTable('trace', frame, 'now') == 11"
+    # The worked example is this run's own request at t = 11 s: nothing counted yet, three before, nine tenths of them.
+    decided = [f for f in scene["data"]["trace"] if f["now"] == 11 and f["verdict"]]
+    assert decided and all(f["user"] == "ada" and f["previousText"] == "previous = 3" and f["overlapText"] == "overlap = 0.9"
+                           and f["estimateText"] == "estimate = 2.7" and f["verdict"] == "allowed" for f in decided)
+    assert "0 + 3 \\times 0.9 = 2.7 < 3" in worked["content"] and "2.7" in approximate["info"][0]["content"]
+    # Panels lie over the view, so they stay short.
+    assert all(len(p["content"]) < 420 for st in (weigh, approximate) for p in st["info"])
+
+
+def test_the_sliding_counter_charts_are_the_same_in_the_playground_and_the_run(lesson):
+    scene = next(s for s in lesson["scenes"] if s["id"] == "sliding-counter")
+    play, *traced = scene["steps"]
+    # The playground comes first and is driven by its own three sliders, which open on the run's request at t = 11 s.
+    assert play["id"] == "play" and {s["id"]: s["default"] for s in play["sliders"]} == {"tnow": 11, "prev": 3, "cur": 0, "late": 1}
+    assert play["title"] == "Estimating the sliding window count"
+    charts = lambda step: {e["id"]: e for e in step["add"] if e["type"] == "chart"}
+    assert set(charts(play)) == {"timeline", "estimate-curve"}
+    for step in traced:
+        assert step["sliders"][0]["id"] == "frame" and set(charts(step)) == {"timeline", "estimate-curve"}
+        # The same charts, the same axes: only what drives them differs.
+        for name in ("timeline", "estimate-curve"):
+            a, b = charts(play)[name], charts(step)[name]
+            assert (a["xDomain"], a["yDomain"], a["axes"][0]) == (b["xDomain"], b["yDomain"], b["axes"][0])
+        assert "frame" in json.dumps(charts(step)) and "frame" not in json.dumps(charts(play))
+    for table in scene["data"].values():
+        for f in table:
+            # The seconds of the previous window still inside the last ten are the overlap the code computes.
+            assert f["tlWindow"] == f["now"] // 10 and f["tlInside"] == 10 - f["now"] % 10
+            if f["overlapText"] != "overlap: —":
+                assert f["overlapText"] == "overlap = " + ("1" if f["tlInside"] == 10 else f"0.{f['tlInside']}")
+            # The bars on the bottom lane are this user's own requests that got through, each at its time.
+            assert f["tlTimes"][:f["tlShown"]] == [int(tag.split()[0]) for who, tag, ok in zip(f["log"], f["logTag"], f["logOk"]) if who == f["user"] and ok]
+            assert len(f["tlTimes"]) == 6
+            # The chart's counters are the code's own, once it has read them, and give the estimate it computes.
+            if f["previousText"] != "previous: —":
+                assert f["previousText"] == f"previous = {f['tlPrev']}" and f["currentText"] == f"current = {f['tlCur']}"
+            if f["estimateText"] != "estimate: —" and f["line"] <= 6:
+                assert abs(float(f["estimateText"].split("= ")[1]) - (f["tlCur"] + f["tlPrev"] * f["tlInside"] / 10)) < 0.006
+    # The estimate chart draws the true count beside the estimate, in both. In the run, at t = 11 s, they part:
+    # all three of ada's requests are under ten seconds old, and the estimate says 2.7.
+    for step in scene["steps"]:
+        assert [x["id"] for x in charts(step)["estimate-curve"]["series"]] == ["true", "estimate", "true-here", "here"]
+    assert {(f["tlTrue"], f["estimateText"]) for f in scene["data"]["trace"] if f["now"] == 11 and f["user"] == "ada" and f["line"] in (6, 7)} == {(3, "estimate = 2.7")}
+    assert all(f["tlTrue"] == sum(1 for t in f["tlTimes"][:f["tlShown"]] if f["now"] - t < 10) for table in scene["data"].values() for f in table)
+    # In the playground the default sliders are that same moment: requests bunched late, true count 3, estimate 2.7.
+    when = [10 * ((i + 0.5) / 3) ** (2 ** -2) for i in range(3)]
+    assert sum(t > 1 for t in when) == 3 and [round(t) for t in when] == [6, 8, 10]
+    # Only this scene has charts and a playground; the others keep the shared layout and view.
+    assert all(not any(e["type"] == "chart" for st in s["steps"] for e in st["add"]) for s in lesson["scenes"] if s["id"] != "sliding-counter")
+
+
+def test_the_sliding_counter_charts_share_one_time_axis_and_the_run_steps_show_the_sliders(lesson):
+    scene = next(s for s in lesson["scenes"] if s["id"] == "sliding-counter")
+    for step in scene["steps"]:
+        charts = {e["id"]: e for e in step["add"] if e["type"] == "chart"}
+        # Both charts cover the same two windows, seconds 0 to 20, so a window's end is not a jump in the picture.
+        assert charts["timeline"]["xDomain"] == charts["estimate-curve"]["xDomain"] == [0, 20]
+    for step in scene["steps"][1:]:
+        frame, *held = step["sliders"]
+        table = step["codeRef"]["lineExpr"].split("'")[1]
+        # The playground's sliders again, each held at the run's own value at every frame.
+        assert frame["id"] == "frame" and [s["id"] for s in held] == ["tnow", "prev", "cur"]
+        assert held[0]["minExpr"] == f"dataTable('{table}', frame, 'now')"   # the time slider is the run's own clock
+        assert all(s["minExpr"] == s["maxExpr"] and f"dataTable('{table}', frame, " in s["minExpr"] for s in held)

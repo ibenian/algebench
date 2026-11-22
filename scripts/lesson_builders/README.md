@@ -98,6 +98,16 @@ The scenes, in teaching order (each answers what the one before leaves open):
 - `build.py`: lays out every scene the same way (a `system_dag` of client, limiter, API and store; the store's
   entries; the log of decisions; the function's names as value rows) and writes the lesson. A scene's doc opens with
   the conceptual-leap count and the ordered list; a leap's problem and insight go to the tutor as its step's `prompt`.
+- A mechanism may add to the shared layout: `INFO` (short info panels per step, one optionally tied to a request's
+  time), `timeline(col)` (extra elements for its traced steps, bound to the trace), `explore(...)` (a first step with
+  sliders of its own in place of a run) and `VIEW` (the scene's range and camera). `sliding_counter.py` uses all four:
+  its playground step drives a timeline chart and an estimate chart from three sliders, and its traced steps show the
+  same two charts bound to the run.
+- `knowledge.py`: the lesson's `GLOSSARY` (terms the scene text uses, linked where they first appear) and its
+  Knowledge Graph (`CONCEPTS`, `RELATIONS`). Concept ids are namespaced `sysd.` (system design), for other
+  system-design lessons to reuse. A concept's places are written by scene id and step id and resolved to indices at
+  build time. A function's hover note, and a Redis command's, names the concept it explains (`FILE_CONCEPT`,
+  `COMMAND_CONCEPT`), which gives the note a Knowledge Graph button.
 - Tests: `tests/test_rate_limiter_lesson.py` (each simulation against an independent restatement of its rule; every
   frame on a real line and every line of every file reached; repeated calls on the same paths; values and the lines
   that set them; the race and its fix; the committed JSON in sync), `tests/test_pseudocode_lexer.py`,

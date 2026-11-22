@@ -12,7 +12,7 @@ PSEUDOCODE = f"""Function Allow-Request(user, now):
     If the size of log ≥ limit:
         {REJECT}
         Return rejected
-    Add `now` to log
+    Add now to log
     Write log back to the store
     Forward the request to the API
     Return allowed"""
@@ -28,7 +28,7 @@ CONSTANTS = {"limit": (LIMIT, "If the size of log ≥ limit")}
 SECTIONS = [
     ("recent", "What happened lately", "Function Allow-Request", "Drop from log", "The user's recent request times, with the old ones dropped."),
     ("decide", "Decide", "If the size of log", "Return rejected", "As many recent requests as the limit: refuse."),
-    ("record", "Remember this one", "Add `now`", "Return allowed", "Its time joins the log; the API serves it."),
+    ("record", "Remember this one", "Add now", "Return allowed", "Its time joins the log; the API serves it."),
 ]
 STORE_LABEL, NOTES_LABEL = "times kept per user", "the times"
 
@@ -75,7 +75,7 @@ def allow_request(store: dict, sim: Sim, user: str, now: int) -> bool:
         return False
     sim.emit("If the size of log", f"{len(log)} < {LIMIT}: there is room.", say=f"{len(log)} of {LIMIT}", active=user)
     log.append(now)
-    sim.emit("Add `now`", f"This request's own time joins the log: {fmt(log)}.", sets={"log": log}, say=f"log {fmt(log)}", active=user)
+    sim.emit("Add now", f"This request's own time joins the log: {fmt(log)}.", sets={"log": log}, say=f"log {fmt(log)}", active=user)
     store[user] = log
     sim.emit("Write log back", f"The store now holds {fmt(log)} for {user}: one number per request it let through.", say=f"log {fmt(log)}", active=user, flow_store=1)
     sim.decide(True)

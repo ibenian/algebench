@@ -5,8 +5,8 @@ ID, TITLE = "sliding-log-redis", "Sliding window log on Redis"
 PATH = "rate_limiter/sliding_window_log.redis.pseudo"
 
 PSEUDOCODE = f"""Function Allow-Request(user, now):
-    logKey ← user's sorted set of request times
-    cutoff ← `now` - {WINDOW}
+    logKey ← the key of user's sorted set of request times
+    cutoff ← now - {WINDOW}
     // Drop members scored -inf to cutoff: too old.
     [REDIS] ZREMRANGEBYSCORE logKey -inf cutoff
     // How many members are left.
@@ -15,7 +15,7 @@ PSEUDOCODE = f"""Function Allow-Request(user, now):
         {REJECT}
         Return rejected
     // Add it: score and member are its time.
-    [REDIS] ZADD logKey `now` `now`
+    [REDIS] ZADD logKey now now
     // Delete the set after {WINDOW} idle seconds.
     [REDIS] EXPIRE logKey {WINDOW}
     Forward the request to the API
@@ -26,7 +26,7 @@ NAMES = [
     ("user", "Who is asking: the limit is per user."),
     ("now", "The time the request arrives, in seconds."),
     ("limit", f"How many requests a user may make in any {WINDOW} seconds: {LIMIT} here."),
-    ("logKey", "The name of this user's sorted set in Redis. Each member is one request; its score is the time it came."),
+    ("logKey", "The key (name) of this user's sorted set in Redis. Each member is one request; its score is the time it came."),
     ("cutoff", f"The oldest time that still counts is just after this: anything scored at or below it is {WINDOW} seconds old or older."),
     ("count", f"How many members the set has after the old ones were dropped: the requests of the last {WINDOW} seconds."),
 ]
@@ -50,7 +50,7 @@ def allow_request(store: dict, sim: Sim, user: str, now: int) -> bool:
     sim.begin(user, now, "Function Allow-Request")
     sim.emit("Function Allow-Request", f"{user} sends request {sim.request['n']} at t = {now} s.", flow_in=1)
     key = f"log:{user}"
-    sim.emit("logKey ←", f"The set is named “{key}”.", sets={"logKey": key}, say=key, active=key)
+    sim.emit("logKey ←", f"The key “{key}” names {user}'s sorted set in Redis.", sets={"logKey": key}, say=key, active=key)
     sim.emit("cutoff ←", f"{now} − {WINDOW} = {now - WINDOW}: a time scored {now - WINDOW} or less is too old to count.", sets={"cutoff": now - WINDOW}, say=f"cutoff {now - WINDOW}", active=key)
     members = store.setdefault(key, [])
     old = [t for t in members if t <= now - WINDOW]

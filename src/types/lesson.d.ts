@@ -303,6 +303,10 @@ export type Element = {
      */
     pointLabelExpr?: string;
     /**
+     * For kind 'points', the width a point's label may take, in units of the chart's 'size'. A longer label is shrunk to fit. Default 1.5, which suits short IDs; a label that is a phrase needs more.
+     */
+    pointLabelWidth?: number;
+    /**
      * Line width. Default 2.5.
      */
     width?: number;

@@ -57,3 +57,11 @@ def test_a_technology_command_names_nothing_new_but_still_refers_to_names():
     # `id` and `tier` are the command's own; `count`, `row` and `total` are given values by the pseudocode.
     assert out["variables"] == ["count", "row", "total", "user"]
     assert [(r["line"], r["key"]) for r in out["references"]] == [(1, "user"), (2, "count"), (2, "user"), (3, "row"), (3, "user"), (4, "total")]
+
+
+def test_names_in_the_arithmetic_of_an_assignment_need_no_marking():
+    source = "Function Allow(user, now):\n    tokens ← tokens + (now - last) × rate, but at most capacity\n    wait ← level / rate\n    Reject - the user is over the rate"
+    out = analyze_pseudocode(source)
+    # `rate` and `capacity` are never assigned here: the arithmetic names them. A dash in a sentence names nothing.
+    assert out["variables"] == ["capacity", "last", "level", "now", "rate", "tokens", "user", "wait"]
+    assert [(r["line"], r["key"]) for r in out["references"] if r["line"] == 4] == [(4, "user"), (4, "rate")]

@@ -8,19 +8,19 @@ PATH = "rate_limiter/token_bucket.redis.pseudo"
 CAPACITY, RATE = LIMIT, Fraction(LIMIT, WINDOW)
 
 PSEUDOCODE = f"""Function Allow-Request(user, now):
-    bucketKey ← user's bucket in Redis
+    bucketKey ← the key of user's bucket in Redis
     // Run the indented lines in Redis as one script.
-    [REDIS] EVAL script 1 bucketKey `now` `rate` `capacity`
+    [REDIS] EVAL script 1 bucketKey now rate capacity
         // Read both fields of the hash.
         tokens, last ← [REDIS] HMGET bucketKey "tokens" "last"
-        tokens ← tokens + (`now` - `last`) × `rate`, but at most `capacity`
+        tokens ← tokens + (now - last) × rate, but at most capacity
         If tokens ≥ 1:
             tokens ← tokens - 1
             answer ← "yes"
         Otherwise:
             answer ← "no"
         // Write both fields back to the hash.
-        [REDIS] HSET bucketKey "tokens" tokens "last" `now`
+        [REDIS] HSET bucketKey "tokens" tokens "last" now
     If answer = "no":
         {REJECT}
         Return rejected
@@ -33,7 +33,7 @@ NAMES = [
     ("now", "The time the request arrives, in seconds."),
     ("rate", f"How fast a bucket refills: {fmt(RATE)} tokens a second."),
     ("capacity", f"The most a bucket can hold: {CAPACITY}."),
-    ("bucketKey", "The name of this user's bucket in Redis: a hash with two fields, tokens and last."),
+    ("bucketKey", "The key (name) of this user's bucket in Redis: a hash with two fields, tokens and last."),
     ("tokens", "The user's allowance, inside the script: read from Redis, refilled, perhaps spent, and written back."),
     ("last", "When the bucket was last brought up to date, as Redis holds it."),
     ("answer", "What the script returns to the limiter: yes or no. It is the only thing that crosses the network back."),
@@ -56,7 +56,7 @@ def allow_request(store: dict, sim: Sim, user: str, now: int) -> bool:
     sim.begin(user, now, "Function Allow-Request")
     sim.emit("Function Allow-Request", f"{user} sends request {sim.request['n']} at t = {now} s.", flow_in=1)
     key = f"bucket:{user}"
-    sim.emit("bucketKey ←", f"The bucket is the hash “{key}”.", sets={"bucketKey": key}, say=key, active=key)
+    sim.emit("bucketKey ←", f"The key “{key}” names {user}'s bucket in Redis, a hash.", sets={"bucketKey": key}, say=key, active=key)
     sim.emit("[REDIS] EVAL", f"Sent to Redis: EVAL script 1 {key} {now} {fmt(RATE)} {CAPACITY}. " + "The limiter sends the script and the values it needs (now, rate, capacity) in one round trip. From here to the HSET, Redis runs nothing else.",
              say="script running", active=key, flow_store=1)
     new = key not in store

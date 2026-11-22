@@ -10,11 +10,11 @@ TOLERANCE = 6    # how far ahead of schedule a user may run: two requests' worth
 PSEUDOCODE = f"""Function Allow-Request(user, now):
     Read the time kept for user into due
     If due < now:
-        due ← `now`
+        due ← now
     If due - now > tolerance:
         {REJECT}
         Return rejected
-    due ← due + `interval`
+    due ← due + interval
     Write due back to the store
     Forward the request to the API
     Return allowed"""
@@ -29,7 +29,7 @@ NAMES = [
 ]
 CONSTANTS = {"interval": (INTERVAL, "due ← due +"), "tolerance": (TOLERANCE, "If due - now > tolerance")}
 SECTIONS = [
-    ("schedule", "Where the schedule stands", "Function Allow-Request", "due ← `now`", "The time the next request is due; never in the past."),
+    ("schedule", "Where the schedule stands", "Function Allow-Request", "due ← now", "The time the next request is due; never in the past."),
     ("decide", "Too far ahead?", "If due - now > tolerance", "Return rejected", "Further ahead of schedule than the tolerance: refuse."),
     ("advance", "Push the schedule on", "due ← due +", "Return allowed", "The next one is due an interval later."),
 ]
@@ -67,7 +67,7 @@ def allow_request(store: dict, sim: Sim, user: str, now: int) -> bool:
     if due < now:
         sim.emit("If due < now", f"{due} < {now}: the due time is in the past. {user} has been idle and is not behind on anything.", say=f"due {due} s", active=user)
         due = now
-        sim.emit("due ← `now`", f"The schedule restarts from now: due = {now} s. Idle time is not saved up beyond this.", sets={"due": due}, say=f"due {due} s", active=user)
+        sim.emit("due ← now", f"The schedule restarts from now: due = {now} s. Idle time is not saved up beyond this.", sets={"due": due}, say=f"due {due} s", active=user)
     else:
         sim.emit("If due < now", f"{due} ≥ {now}: the due time is not in the past.", say=f"due {due} s", active=user)
     ahead = due - now

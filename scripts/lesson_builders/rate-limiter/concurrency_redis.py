@@ -6,24 +6,24 @@ PATH = "rate_limiter/concurrency_limit.redis.pseudo"
 LIMIT, TIMEOUT = 2, 10
 
 PSEUDOCODE = f"""Function Start-Request(user, id, now):
-    slotsKey ← user's sorted set of requests in flight
+    slotsKey ← the key of user's sorted set of requests in flight
     // Drop members scored -inf to now: lapsed slots.
-    [REDIS] ZREMRANGEBYSCORE slotsKey -inf `now`
+    [REDIS] ZREMRANGEBYSCORE slotsKey -inf now
     // How many requests are still in flight.
     active ← [REDIS] ZCARD slotsKey
     If active ≥ limit:
         {REJECT}
         Return rejected
-    deadline ← `now` + `timeout`
+    deadline ← now + timeout
     // Take a slot: score = deadline, member = id.
-    [REDIS] ZADD slotsKey deadline `id`
+    [REDIS] ZADD slotsKey deadline id
     Forward the request to the API
     Return allowed
 
 Function Finish-Request(user, id):
-    slotsKey ← the same sorted set, for user
+    slotsKey ← the key of the same sorted set, for user
     // Give this request's slot back.
-    [REDIS] ZREM slotsKey `id`"""
+    [REDIS] ZREM slotsKey id"""
 
 FUNCTIONS = {
     "Start-Request": f"Decides one request when it arrives. At most {LIMIT} of a user's requests in flight, and a slot is never held for more than {TIMEOUT} seconds.",
@@ -35,7 +35,7 @@ NAMES = [
     ("now", "The time the request arrives, in seconds."),
     ("limit", f"How many of a user's requests may be in flight at once: {LIMIT} here."),
     ("timeout", f"The longest a request may hold a slot: {TIMEOUT} seconds. After that the slot counts as free, whatever happened to the request."),
-    ("slotsKey", "The name of this user's sorted set in Redis. Each member is a request in flight; its score is the time its slot runs out."),
+    ("slotsKey", "The key (name) of this user's sorted set in Redis. Each member is a request in flight; its score is the time its slot runs out."),
     ("active", "How many of this user's requests are in flight, after the slots that ran out were dropped."),
     ("deadline", f"When this request's slot runs out if it never says it finished: {TIMEOUT} seconds from now."),
 ]
@@ -62,13 +62,13 @@ def handle(store: dict, sim: Sim, kind: str, user: str, now: int, rid: str):
         sim.begin(user, now, "Function Finish-Request", {"user": user, "id": rid})
         sim.request["n"] -= 1
         sim.emit("Function Finish-Request", f"At t = {now} s the API finishes {user}'s request {rid}.", say=f"{rid} done", active=key, flow_api=1)
-        sim.emit("the same sorted set", f"The set is “{key}”.", sets={"slotsKey": key}, say=key, active=key)
+        sim.emit("the same sorted set", f"The key “{key}” names {user}'s sorted set in Redis.", sets={"slotsKey": key}, say=key, active=key)
         store[key].pop(rid, None)
         sim.emit("[REDIS] ZREM slotsKey", f"Sent to Redis: ZREM {key} {rid}. " + f"{rid} leaves the set: {len(store[key])} in flight.", say=f"{len(store[key])} in flight", active=key, flow_store=1)
         return None
     sim.begin(user, now, "Function Start-Request", {"user": user, "id": rid, "now": now})
     sim.emit("Function Start-Request", f"{user} sends request {rid} at t = {now} s.", flow_in=1)
-    sim.emit("requests in flight", f"The set is named “{key}”.", sets={"slotsKey": key}, say=key, active=key)
+    sim.emit("requests in flight", f"The key “{key}” names {user}'s sorted set in Redis.", sets={"slotsKey": key}, say=key, active=key)
     slots = store.setdefault(key, {})
     late = [r for r, at in slots.items() if at <= now]
     for r in late:

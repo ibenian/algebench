@@ -14,6 +14,7 @@ ROOT = HERE.parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(HERE))
 from _json_format import dumps_compact_leaves  # noqa: E402
+import knowledge  # noqa: E402
 import atomic, concurrency, concurrency_redis, fixed_window, gcra, leaky_bucket, sliding_counter, sliding_log, sliding_log_redis, token_bucket, token_bucket_redis  # noqa: E402,E401
 
 #: The scenes, in teaching order: each one answers what the one before it leaves open.
@@ -113,20 +114,34 @@ def camera(pair):
 
 
 def markdown(mod, k):
-    leaps = '\n'.join(f"{n}. **{x['title']}** (step {n}, “{mod.STEPS[x['step']][0]}”). {x['problem']} {x['insight']}" for n, x in enumerate(mod.LEAPS, 1))
+    first = 2 if hasattr(mod, 'explore') else 1   # a playground step comes before the run's steps
+    leaps = '\n'.join(f"{n}. **{x['title']}** (step {n + first - 1}, “{mod.STEPS[x['step']][0]}”). {x['problem']} {x['insight']}" for n, x in enumerate(mod.LEAPS, 1))
     order = ''
     if k == 0:
         rows = '\n'.join(f"| {n} | {m.TITLE} | {m.DESCRIPTION} |" for n, m in enumerate(MECHANISMS, 1))
         order = f"\n\n**The lesson, in order.** Each scene answers what the one before leaves open.\n\n| # | Mechanism | Idea |\n| --- | --- | --- |\n{rows}"
     return (f"# {mod.TITLE}\n\n{mod.INTRO}\n\nThe Code panel shows the limiter as pseudocode. Step through the run: each state lights the line that describes what "
-            f"the limiter just did, and the diagram shows where the request and the stored state are.\n\n**Conceptual leaps: {len(mod.LEAPS)}.** Each step of this scene brings up one.\n\n"
+            f"the limiter just did, and the diagram shows where the request and the stored state are.\n\n**Conceptual leaps: {len(mod.LEAPS)}.** Each step of the run brings up one.\n\n"
             f"{leaps}\n\n**What this version leaves open.** {mod.LEAVES_OPEN}{order}")
+
+
+def visible(col, when, others):
+    """One panel at a time: a panel tied to a request shows while that request is decided, the step's own panel otherwise."""
+    if when is not None:
+        return {'visibleExpr': f"{col('now')} == {when}"}
+    return {'visibleExpr': ' and '.join(f"{col('now')} != {w}" for w in others)} if others else {}
+
+
+def annotation(mod, name, text):
+    """A hover note; one that explains a concept of the Knowledge Graph says which, and gets a button to it."""
+    concepts = knowledge.annotation_concepts(mod.ID, name, mod.FUNCTIONS)
+    return {'name': name, 'text': text, **({'concepts': concepts} if concepts else {})}
 
 
 def build():
     by_id = {m.ID: m for m in FILES}
     files = {m.ID: {'id': m.ID, 'path': m.PATH, 'language': 'pseudocode', 'source': m.PSEUDOCODE, 'sections': sections(m),
-                    'annotations': [{'name': n, 'text': t} for n, t in [*m.FUNCTIONS.items(), *m.NAMES, *getattr(m, 'NOTES', [])]], 'locations': []} for m in FILES}
+                    'annotations': [annotation(m, n, t) for n, t in [*m.FUNCTIONS.items(), *m.NAMES, *getattr(m, 'NOTES', [])]], 'locations': []} for m in FILES}
     scenes = []
     for k, mod in enumerate(MECHANISMS):
         run = mod.run()
@@ -145,22 +160,36 @@ def build():
             steps.append({
                 'id': part, 'title': title, 'description': description, 'descriptionExpr': col('message'),
                 'remove': [{'id': '*'}, {'type': 'slider'}],
-                'sliders': [{'id': 'frame', 'label': 'Execution state', 'min': 0, 'max': len(frames) - 1, 'step': 1, 'default': 0}],
+                'sliders': [{'id': 'frame', 'label': 'Execution state', 'min': 0, 'max': len(frames) - 1, 'step': 1, 'default': 0},
+                            *(mod.bound_sliders(col) if hasattr(mod, 'bound_sliders') else [])],
                 'codeRef': {'file': shown.ID, 'lineExpr': col('line')},
                 'prompt': (f"This step is about one design decision of a rate limiter ({mod.TITLE.lower()}): {leap['title']}. The problem it answers: {leap['problem']} "
                            f"The insight: {leap['insight']} Lead the learner to it with questions about what they see in the run (what is read, what is written, what the "
                            "store holds) before stating it. The code is pseudocode: talk about what the system does, not about syntax."),
-                'add': elements(table, shown, (shown.STORE_LABEL, shown.NOTES_LABEL) if shown is not fixed_window or mod is fixed_window else (mod.STORE_LABEL, mod.NOTES_LABEL), pair),
+                # A mechanism may explain a step's idea in panels over the view; one tied to a request shows while it is decided.
+                **({'info': [{'id': f'{mod.ID}-{part}-info-{i}', 'title': t, 'position': getattr(mod, 'INFO_AT', 'bottom-left'), 'content': text,
+                              **visible(col, when, [w for _, _, w in mod.INFO[part] if w is not None])}
+                             for i, (t, text, when) in enumerate(mod.INFO[part])]} if part in getattr(mod, 'INFO', {}) else {}),
+                # ... and may draw something of its own beside the usual layout.
+                'add': elements(table, shown, (shown.STORE_LABEL, shown.NOTES_LABEL) if shown is not fixed_window or mod is fixed_window else (mod.STORE_LABEL, mod.NOTES_LABEL), pair)
+                       + (mod.timeline(col) if hasattr(mod, 'timeline') else []),
             })
+        # A mechanism may open with a step that has sliders of its own in place of a run.
+        if hasattr(mod, 'explore'):
+            # It has a camera of its own, so the steps after it say theirs: a step keeps the last camera set.
+            for st in steps:
+                st['camera'] = getattr(mod, 'VIEW', {}).get('camera', camera(pair))
+            steps.insert(0, mod.explore(mod.ID, line_of(mod.PSEUDOCODE, 'estimate ←')))
         first = by_id[shows.get(next(iter(run['frames'])), mod.ID)]
         scenes.append({
-            'id': mod.ID, 'title': mod.TITLE, 'description': mod.DESCRIPTION, 'range': RANGE, 'camera': camera(pair), 'data': data, 'markdown': markdown(mod, k),
+            'id': mod.ID, 'title': mod.TITLE, 'description': mod.DESCRIPTION, 'range': RANGE, 'camera': camera(pair), **getattr(mod, 'VIEW', {}), 'data': data, 'markdown': markdown(mod, k),
             'prompt': (f"A rate limiter ({mod.TITLE.lower()}), shown as structured English pseudocode traced by a real simulation. Help the learner see why each line is "
                        "there: what would go wrong without it. The pseudocode is not Python: never ask for syntax, and accept the learner's own wording."),
             'elements': [], 'steps': steps, 'stepPlayback': {'slider': 'frame', 'intervalMs': 1300},
             'codeRef': {'file': first.ID, 'lineExpr': "dataTable('trace', frame, 'line')"},
         })
-    return {'title': 'Rate Limiter', 'codeFiles': list(files.values()), 'scenes': scenes}
+    return {'title': 'Rate Limiter', 'glossary': knowledge.GLOSSARY, 'knowledgeGraph': knowledge.knowledge_graph(scenes),
+            'codeFiles': list(files.values()), 'scenes': scenes}
 
 
 if __name__ == '__main__':

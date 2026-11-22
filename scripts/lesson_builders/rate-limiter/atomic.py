@@ -7,7 +7,7 @@ DESCRIPTION = "Two limiter servers share the store. Reading and then writing let
 PATH = "rate_limiter/atomic_increment.pseudo"
 
 PSEUDOCODE = f"""Function Allow-Request(user, now):
-    window ← the {WINDOW}-second window `now` is in
+    window ← the {WINDOW}-second window that now falls in
     counterKey ← (user, window)
     // Add one and get the new value, in one step.
     count ← [REDIS] INCR counterKey

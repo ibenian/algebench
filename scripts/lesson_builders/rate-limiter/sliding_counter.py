@@ -8,7 +8,7 @@ DESCRIPTION = "Estimate the last ten seconds from the current window's counter a
 PATH = "rate_limiter/sliding_window_counter.pseudo"
 
 PSEUDOCODE = f"""Function Allow-Request(user, now):
-    window ← the {WINDOW}-second window `now` is in
+    window ← the {WINDOW}-second window that now falls in
     Read the counter for (user, window) into current
     Read the counter for (user, window - 1) into previous
     overlap ← the share of the previous window still inside the last {WINDOW} seconds
@@ -60,6 +60,28 @@ PARTS = [
     ("approximate", [("ada", 12), ("ada", 13), ("ada", 16), ("ada", 17)]),
 ]
 
+#: Info panels per step, each (title, markdown, when): short, since they lie over the view. `when` names the request
+#: time a panel belongs to (it shows only while that request is being decided), or None for the whole step.
+_AT, _PREV = 11, 3
+_SHARE = 1 - Fraction(_AT % WINDOW, WINDOW)
+INFO_AT = "top-left"   # the bottom-left corner holds this scene's sliders
+INFO = {
+    "weigh": [
+        ("The estimate",
+         "$\\text{estimate} = \\text{current} + \\text{previous} \\times \\text{overlap}$\n\n"
+         f"$\\text{{overlap}} = 1 - \\dfrac{{t \\bmod {WINDOW}}}{{{WINDOW}}}$\n\n"
+         f"**overlap**: the share of the previous window still inside the last {WINDOW} seconds, amber on the timeline. The dots are when this user's requests really came.", None),
+        (f"At t = {_AT} s",
+         f"The last {WINDOW} seconds run from {_AT - WINDOW} to {_AT}: {fmt(_SHARE * WINDOW)} of the previous window's {WINDOW} seconds are still inside, so overlap = {fmt(_SHARE)}.\n\n"
+         f"$0 + {_PREV} \\times {fmt(_SHARE)} = {fmt(_PREV * _SHARE)} < {LIMIT}$: allowed.", _AT),
+    ],
+    "approximate": [
+        ("Why it is only an estimate",
+         "A counter says **how many** requests a window had, not **when**. The estimate assumes they were spread evenly.\n\n"
+         f"ada's {_PREV} came late (6, 8, 9 s), so at t = {_AT} s all {_PREV} were under {WINDOW} seconds old: the log counts {_PREV} and refuses, "
+         f"the estimate says {fmt(_PREV * _SHARE)} and allows.\n\nThe gain: two numbers per user, not one stored time per request.", None),
+    ],
+}
 
 def allow_request(store: dict, sim: Sim, user: str, now: int) -> bool:
     sim.begin(user, now, "Function Allow-Request")
@@ -94,8 +116,171 @@ def allow_request(store: dict, sim: Sim, user: str, now: int) -> bool:
     return True
 
 
+# ── Two charts, shared by the playground step and the traced steps ──
+# The timeline: the clock's windows, the last ten seconds sliding over them, and requests. The curve: the estimate as a
+# request comes later in the window. In the playground three sliders drive them; in a traced step the run does.
+
+T0, T1 = 0, 2 * WINDOW                # the stretch of time both charts show: two windows
+# In a traced step the charts stand to the right of the usual layout, and the view widens to take them in.
+VIEW = {"range": [[-9, 19], [-12, 6], [-2, 2]], "camera": {"position": [4.7, -1.8, 21.5], "target": [4.7, -1.8, 0]}}
+_MARKS = 6                            # at most this many of one user's requests are drawn
+AMBER, BLUE, PALE, GREEN, RED = "#e0b060", "#6fa8dc", "#8fa8be", "#77bfae", "#e8776f"
+
+
+def timeline_chart(now: str, edge: str, requests: dict, origin, size, lane0: str) -> dict:
+    """A chart of time. `now` and `edge` (where the current window starts) are expressions; `requests` is the set of
+    bars drawn on the bottom lane, which `lane0` names."""
+    one = lambda label, color, start, end, lane, **more: {"label": label, "color": color, "countExpr": "1", "startExpr": start, "endExpr": end, "lane": lane, **more}
+    return {
+        "id": "timeline", "type": "chart", "origin": origin, "size": size, "xDomain": [T0, T1], "yDomain": [-0.5, 2.5],
+        "axes": [{"ticks": 6, "title": "time (s)"}, {"ticks": 4, "labels": [lane0, "windows", f"last {WINDOW} s"]}],
+        "intervals": [
+            {"id": "windows", "color": PALE, "opacity": 0.2, "start": [w + 0.06 for w in range(T0, T1, WINDOW)], "end": [w + WINDOW - 0.06 for w in range(T0, T1, WINDOW)], "lane": 1},
+            one(f"the last {WINDOW} seconds", GREEN, f"max({now} - {WINDOW}, {T0})", now, 2, opacity=0.7),
+            one("previous window, part still inside (overlap)", AMBER, f"max({now} - {WINDOW}, {T0})", f"max({edge}, {T0})", 1),
+            one("current window, time elapsed", BLUE, edge, now, 1),
+            requests,
+        ],
+    }
+
+
+def estimate_chart(now: str, estimate, true, origin, size) -> dict:
+    """The estimate and the true count over the same two windows of time as the timeline, with a dot on each at `now`.
+    `estimate(t)` and `true(t)` are the expressions for their values at time `t`."""
+    # One label for both dots, on the estimate's: two labels land on each other whenever the values are close.
+    fixed = lambda y, digits: f"format({y}, {{notation: 'fixed', precision: {digits}}})"
+    both = f"i == 0 ? concat('estimate ', {fixed(estimate(f'({now})'), 1)}, ', true ', {fixed(true(f'({now})'), 0)}) : ''"
+    dot = lambda id, label, color, y, said: {"id": id, "label": label, "color": color, "kind": "points", "size": 12, "n": 2, "xExpr": now, "yExpr": y,
+                                             **({"pointLabelExpr": said, "pointLabelWidth": 5} if said else {})}
+    line = lambda id, label, color, y: {"id": id, "label": label, "color": color, "n": 161, "xExpr": f"{T0} + i * {T1 - T0} / 160", "yExpr": y}
+    return {
+        "id": "estimate-curve", "type": "chart", "origin": origin, "size": size, "xDomain": [T0, T1], "yDomain": [0, 8],
+        "axes": [{"ticks": 5, "title": "time (s)"}, {"ticks": 5, "title": f"requests in the last {WINDOW} s"}],
+        "series": [
+            # The true count moves in steps: up as a request comes, down as one turns ten seconds old.
+            line("true", "true count", GREEN, true("x")),
+            # The estimate follows the counter while a window runs, then lets that window fade over the next one.
+            line("estimate", "estimate", AMBER, estimate("x")),
+            dot("true-here", "true count now", GREEN, true(f"({now})"), None),
+            dot("here", "estimate now", AMBER, estimate(f"({now})"), both),
+        ],
+        "hlines": [{"y": LIMIT, "color": RED, "width": 2}],
+        "bands": [{"lo": LIMIT, "hi": 8, "color": RED, "opacity": 0.1}],
+    }
+
+
+def _curves(count: int, when, live=lambda i: "1"):
+    """(estimate, true, current, previous) as expressions of time, for `count` requests at `when(i)`; `live(i)` says whether request i is there.
+    The first window is seconds 0 to 10, the second 10 to 20; a comparison counts as 1 or 0."""
+    each = lambda term: "(" + " + ".join(term(i) for i in range(count)) + ")"
+    has = live
+    first = lambda t: each(lambda i: f"{has(i)} * ({when(i)} >= 0) * ({when(i)} < {WINDOW}) * ({when(i)} <= {t})")      # window 0's counter at t
+    whole = each(lambda i: f"{has(i)} * ({when(i)} >= 0) * ({when(i)} < {WINDOW})")                                 # window 0's counter at its end
+    second = lambda t: each(lambda i: f"{has(i)} * ({when(i)} >= {WINDOW}) * ({when(i)} <= {t})")                       # window 1's counter at t
+    estimate = lambda t: f"(({t} < {WINDOW}) * {first(t)} + ({t} >= {WINDOW}) * ({second(t)} + {whole} * (1 - ({t} - {WINDOW}) / {WINDOW})))"
+    true = lambda t: each(lambda i: f"{has(i)} * ({when(i)} > {t} - {WINDOW}) * ({when(i)} <= {t})")
+    current = lambda t: f"(({t} < {WINDOW}) * {first(t)} + ({t} >= {WINDOW}) * {second(t)})"   # the counter of t's own window
+    previous = lambda t: f"(({t} >= {WINDOW}) * {whole})"                                        # the counter of the window before it
+    return estimate, true, current, previous
+
+
+def timeline(col) -> list[dict]:
+    """The traced steps' charts, bound to the run: `col(name)` is the expression for a column of the step's trace."""
+    at = lambda i: f"arrayAt({col('tlTimes')}, {i})"
+    dots = {"label": "this user's requests", "color": "#ffffff", "countExpr": col("tlShown"), "startExpr": f"{at('i')} - 0.12", "endExpr": f"{at('i')} + 0.12", "lane": 0}
+    # A dot that is not shown waits before time 0, where neither curve counts it.
+    estimate, true, _, _ = _curves(_MARKS, at)
+    return [timeline_chart(col("now"), f"({col('tlWindow')} * {WINDOW})", dots, [10.6, 2.0, 0], [7.2, 2.2], "requests"),
+            estimate_chart(col("now"), estimate, true, [10.6, -6.4, 0], [7.2, 6.2])]
+
+
+def bound_sliders(col) -> list[dict]:
+    """The playground's sliders again in a traced step, each held at the run's own value: its range narrows to that
+    one value at every frame, so the slider shows where the run is and cannot be moved away from it."""
+    held = lambda id, label, top, value: {"id": id, "label": label, "min": 0, "max": top, "step": 1, "default": 0, "minExpr": value, "maxExpr": value}
+    return [held("tnow", "Time t, in seconds (from the run)", T1, col("now")),
+            held("prev", "previous (from the run)", _MARKS, col("tlPrev")),
+            held("cur", "current (from the run)", _MARKS, col("tlCur"))]
+
+
+# ── The playground: the scene's first step, sliders in place of a run ──
+
+#: When the first window's request i of `prev` came, by the `late` slider: evenly spread at 0, bunched at the
+#: window's end toward 1 and at its start toward -1. The first window is seconds 0 to 10, the second 10 to 20.
+_WHEN = lambda i: f"({WINDOW} * (({i} + 0.5) / max(prev, 1)) ^ (2 ^ (-2 * late)))"
+#: The second window's request j of `cur`: evenly spread over seconds 10 to 20, so each counts from when it comes.
+_LATER = lambda j: f"({WINDOW} + ({j} + 0.5) * {WINDOW} / max(cur, 1))"
+# Both windows' requests as one list for the curves: the first _MARKS are the first window's, the rest the second's.
+_ESTIMATE, _TRUE, _CURRENT, _PREVIOUS = _curves(2 * _MARKS, lambda i: _WHEN(i) if i < _MARKS else _LATER(i - _MARKS),
+                           lambda i: f"({i} < prev)" if i < _MARKS else f"({i - _MARKS} < cur)")
+
+
+def with_marks(chart: dict, more: dict) -> dict:
+    """`chart` with another set of bars on its lanes."""
+    chart["intervals"].append(more)
+    return chart
+
+
+def explore(file_id: str, line: int) -> dict:
+    """The learner sets the time, the two windows' requests, and when the first window's came; the second window's come evenly."""
+    mark = lambda label, count, at: {"label": label, "color": "#ffffff", "countExpr": count, "startExpr": f"{at} - 0.12", "endExpr": f"{at} + 0.12", "lane": 0}
+    came, later = mark("requests", "prev", _WHEN("i")), mark("", "cur", _LATER("i"))
+    del later["label"]   # one legend entry for both windows' marks
+    estimate, true = _ESTIMATE("tnow"), _TRUE("tnow")
+    into = f"(tnow - {WINDOW} * floor(tnow / {WINDOW}))"
+    live = lambda expr: "{{" + expr + "}}"   # a number the panel keeps up to date
+    overlap = f"1 - {into} / {WINDOW}"
+    say = (f"$\\text{{overlap}} = 1 - \\dfrac{{t \\bmod {WINDOW}}}{{{WINDOW}}} = 1 - \\dfrac{{ {live(into)} }}{{{WINDOW}}} = {live(overlap)}$\n\n"
+           f"$\\text{{estimate}} = \\text{{current}} + \\text{{previous}} \\times \\text{{overlap}} = {live(_CURRENT('tnow'))} + {live(_PREVIOUS('tnow'))} \\times {live(overlap)} = {live(estimate)}$\n\n"
+           f"**current**, **previous**: the requests in $t$'s window so far, and in the window before. **overlap**: the share of that window still in the last {WINDOW} s.\n\n"
+           f"**true count** $= {live(true)}$ (the log's count). Limit: {LIMIT}.")
+    verdict = lambda id, title, text, when: {"id": id, "title": title, "position": "top-right", "content": text, "visibleExpr": when}
+    under, over = f"{estimate} < {LIMIT}", f"{estimate} >= {LIMIT}"
+    return {
+        "id": "play", "title": "Estimating the sliding window count",
+        "description": "Move the sliders: the time, how many requests each window had, and when the first window's came.",
+        "remove": [{"id": "*"}, {"type": "slider"}],
+        "sliders": [
+            {"id": "tnow", "label": "Time t, in seconds", "min": T0, "max": T1, "step": 0.5, "default": 11},
+            {"id": "prev", "label": "Requests in the first window (0 to 10 s)", "min": 0, "max": _MARKS, "step": 1, "default": 3},
+            {"id": "cur", "label": "Requests in the second window (10 to 20 s), evenly spread", "min": 0, "max": _MARKS, "step": 1, "default": 0},
+            {"id": "late", "label": "The first window's requests came: early (-1), evenly (0), late (1)", "min": -1, "max": 1, "step": 0.25, "default": 1},
+        ],
+        "camera": {"position": [0, 2.0, 17], "target": [0, 2.0, 0]},
+        "codeRef": {"file": file_id, "line": line},
+        "prompt": ("A step to play in, before the run: sliders set the time t (0 to 20 s, two windows), how many requests the first window and the second had, and "
+                   "when in the first window its requests came (early, evenly, late). The top chart is time: the last ten seconds over the windows, amber being "
+                   "the overlap with the previous window, the white marks the first window's requests. The bottom chart, on the same time axis, compares the "
+                   "estimate (it follows the counter, then slopes down) with the true count (steps), with the limit as a red line. Ask the learner to predict "
+                   "before they move a slider: when does a full previous window stop blocking a new request? When does the estimate undercount, and when does "
+                   "it overcount? Why does the limiter not just use the true count?"),
+        "info": [
+            {"id": "play-numbers", "title": "Estimate and true count, live", "position": "top-left", "content": say},
+            verdict("play-allowed", "Allowed", "The true count agrees.", f"{under} and {true} < {LIMIT}"),
+            verdict("play-allowed-wrongly", "Allowed, wrongly", "The estimate **undercounts**:\n\nthe log would refuse.", f"{under} and {true} >= {LIMIT}"),
+            verdict("play-refused", "Refused", "The true count agrees.", f"{over} and {true} >= {LIMIT}"),
+            verdict("play-refused-wrongly", "Refused, wrongly", "The estimate **overcounts**:\n\nthe log would allow.", f"{over} and {true} < {LIMIT}"),
+        ],
+        "add": [with_marks(timeline_chart("tnow", f"(floor(tnow / {WINDOW}) * {WINDOW})", came, [-6.4, 2.6, 0], [13.6, 2.3], "requests"), later),
+                estimate_chart("tnow", _ESTIMATE, _TRUE, [-6.4, -5.2, 0], [13.6, 4.6])],
+    }
+
+
 def run() -> dict:
     store: dict = {}
     view = lambda: ([f"{u} · w{w}" for u, w in store], list(store.values()), [f"s {w * WINDOW}–{(w + 1) * WINDOW - 1}" for _, w in store])
     sim = Sim(PSEUDOCODE, [n for n, _ in NAMES], view, CONSTANTS)
-    return run_parts(sim, PARTS, lambda e: allow_request(store, sim, *e))
+    out = run_parts(sim, PARTS, lambda e: allow_request(store, sim, *e))
+    # What the timeline draws, from what each frame already says: the window, the seconds of the previous one still
+    # inside the last ten, and the times of this user's requests that got through.
+    for f in sim.frames:
+        times = [int(tag.split()[0]) for who, tag, ok in zip(f["log"], f["logTag"], f["logOk"]) if who == f["user"] and ok]
+        assert len(times) <= _MARKS
+        # Every dot always has a place to stand (a hidden one waits at the left end), so its position never fails to evaluate.
+        f.update(tlWindow=f["now"] // WINDOW, tlInside=WINDOW - f["now"] % WINDOW, tlShown=len(times), tlTimes=times + [-WINDOW] * (_MARKS - len(times)))
+        # The two counters as the store holds them now, for the estimate chart.
+        held = dict(zip(f["keys"], f["vals"]))
+        f.update(tlCur=held.get(f"{f['user']} · w{f['tlWindow']}", 0), tlPrev=held.get(f"{f['user']} · w{f['tlWindow'] - 1}", 0))
+        # The exact count the log would give at this moment: this user's requests less than ten seconds old.
+        f["tlTrue"] = sum(1 for t in times if f["now"] - t < WINDOW)
+    return out

@@ -295,6 +295,7 @@ interface SeriesSpec {
     opacity?: unknown;
     size?: unknown;
     pointLabelExpr?: unknown;
+    pointLabelWidth?: unknown;
 }
 
 interface LineSpec {
@@ -467,6 +468,7 @@ export function renderChart(el: Element, view: MathBoxNode) {
         xSrc: string | null; ySrc: string | null; pointLabelSrc: string | null;
         px: number[]; py: number[];                        // current sample values (data units)
         pointLabels: string[];
+        pointLabelWidth: number;                           // the width a point's label may take, in data units of the paper
         node: MathBoxNode | null; data: MathBoxNode | null; entry: LineEntry | null;
     }
     const seriesSpecs = Array.isArray(chart.series) ? (chart.series as SeriesSpec[]) : [];
@@ -497,6 +499,7 @@ export function renderChart(el: Element, view: MathBoxNode) {
             pointLabelSrc: typeof sp.pointLabelExpr === 'string' ? sp.pointLabelExpr.trim() || null : null,
             px: new Array(n).fill(0), py: new Array(n).fill(0),
             pointLabels: new Array(n).fill(''),
+            pointLabelWidth: Number(sp.pointLabelWidth) > 0 ? Number(sp.pointLabelWidth) : 1.5,
             node: null, data: null, entry: null,
         });
     });
@@ -1140,8 +1143,9 @@ export function renderChart(el: Element, view: MathBoxNode) {
                 // Point IDs are short mathematical labels. Giving them the
                 // same cramped height as a long tick string shrinks KaTeX's
                 // subscript layout until it looks broken on the 3D plane.
-                // Use the axis-title scale, still fitting unusually long text.
-                const fontPx = Math.min(pxPer * 0.34, fitLatexPx(txt, pxPer * 1.5, pxPer * 0.7));
+                // Use the axis-title scale, still fitting unusually long text: a label that is a phrase, not
+                // an ID, asks for more room with pointLabelWidth.
+                const fontPx = Math.min(pxPer * 0.34, fitLatexPx(txt, pxPer * sr.pointLabelWidth, pxPer * 0.7));
                 const measured = measureLatex(txt);
                 const tw = measured.w * fontPx / 100, th = measured.h * fontPx / 100;
                 const px = X(h), py = Y(v), gap = Math.max(5, pxPer * 0.09);

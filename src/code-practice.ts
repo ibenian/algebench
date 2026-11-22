@@ -485,6 +485,15 @@ export function setupCodePractice(): void {
         greeting = WELCOME;
     }
     /**
+     * Help me is there from the start: a block that opens with nothing for the coach to say (code from an earlier
+     * visit that it has already reviewed, or an empty editor with hints off) gets a line from it with the choices under it.
+     */
+    function standby() {
+        if (!current || !coachOn() || !root.classList.contains('open') || report.querySelector('.chat-msg')) return;
+        if (!input.value.trim()) { welcome();return; }
+        offerHelp(message('assistant', Object.assign(el('div', 'cp-assist cp-assist-close'), {textContent: 'Your code is as you left it. Carry on, or ask me for a hand.'})));
+    }
+    /**
      * The attempt for a block: this session's, else the stored one, else one stored under a former key of the lesson
      * (formerLessonKeys), else one kept in localStorage; an older one moves to the new key now. What was seen in the
      * Code panel counts only in the session it was seen in: an attempt from an earlier one comes back without it.
@@ -611,6 +620,7 @@ export function setupCodePractice(): void {
             // An empty block is a beginning, each time it is reached: the coach says how to start, even if it said so
             // on an earlier visit (that start was stored as reviewed, and would be skipped as nothing new).
             if (hintsOn() && !input.value.trim() && root.classList.contains('open')) void review(true);
+            standby();
         });
     }
 
@@ -2803,7 +2813,7 @@ export function setupCodePractice(): void {
         root.classList.toggle('open');paintOpen();savePrefs();
         // Opened on an empty editor, the coach says how to start, as on reaching an empty block; with code typed, it
         // reviews what is new since its last word.
-        if (root.classList.contains('open')) void review(!input.value.trim());
+        if (root.classList.contains('open')) { void review(!input.value.trim());standby(); }
         // Folded away, the coach is put aside too: its speech stops and a review still coming isn't shown.
         else hushCoach();
     };

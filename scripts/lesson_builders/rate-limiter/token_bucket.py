@@ -12,8 +12,8 @@ RATE = Fraction(LIMIT, WINDOW)   # tokens per second
 
 PSEUDOCODE = f"""Function Allow-Request(user, now):
     Read the bucket for user into tokens and last
-    tokens ← tokens + (`now` - last) × `rate`, but at most `capacity`
-    last ← `now`
+    tokens ← tokens + (now - last) × rate, but at most capacity
+    last ← now
     Write tokens and last back to the bucket
     If tokens < 1:
         {REJECT}

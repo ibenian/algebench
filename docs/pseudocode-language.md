@@ -81,7 +81,7 @@ Reply with [HTTP] 429 and a Retry-After header
   command, give its real arguments in their real order, and put the plain-words meaning in a comment on the line above:
 
   ```pseudocode
-  cutoff ← `now` - 10
+  cutoff ← now - 10
   // Remove every member scored from -inf up to the cutoff: the times that are too old.
   [REDIS] ZREMRANGEBYSCORE key -inf cutoff
   ```
@@ -122,7 +122,6 @@ changes.
 | `←` | `:=`, `Set x to …` | give a name to a value |
 | `≥` `≤` `≠` | `>=` `<=` `!=`, or words | comparisons |
 | `"429 Too Many Requests"` | | a literal message or value |
-| `` `now` `` | | a name from the heading, when a sentence needs to point at it |
 
 Learners are never asked to type `←` or `≥`.
 
@@ -246,9 +245,13 @@ word the text itself treats as one ([`backend/code_intel/pseudocode_symbols.py`]
 - a parameter in a heading: `Function Allow-Request(user, now):`;
 - the target of an assignment: `window ← …`, `window := …`, `Set window to …`, `… into count`;
 - a bare word compared with an operator: `count ≥ limit`;
-- a word in backticks: `` `rate` ``.
+- a bare word in the arithmetic of an assignment, or bounding it: `wait ← level / rate`, `…, but at most capacity`.
 
-A constant that a sentence only mentions (`rate`, `capacity`) is put in backticks so it is a name. What a function
+Names are written bare, with no marking: `cutoff ← now - 10`, `[REDIS] ZADD logKey now now`. Backticks are not part
+of any system's syntax and the convention does not use them; a sentence that needs to point at a name is worded so
+the name stands where the rules above find it (`window ← the 10-second window that now falls in`: `now` is a
+parameter, so every later mention of it is a reference). Text that does carry a backticked word still has it read as a
+name. What a function
 returns is not a name: in `Return allowed` the word is an outcome, as `True` is. The function's own name is found
 from its heading, and its description shows on hover like any other.
 

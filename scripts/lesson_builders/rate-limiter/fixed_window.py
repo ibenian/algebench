@@ -6,7 +6,7 @@ DESCRIPTION = "Count each user's requests in fixed windows of time."
 PATH = "rate_limiter/fixed_window.pseudo"
 
 PSEUDOCODE = f"""Function Allow-Request(user, now):
-    window ← the {WINDOW}-second window `now` is in
+    window ← the {WINDOW}-second window that now falls in
     key ← (user, window)
     Read the counter for key into count
     If count ≥ limit:
@@ -36,7 +36,7 @@ SECTIONS = [
 ]
 STORE_LABEL, NOTES_LABEL = "counters", "expiry"
 
-INTRO = (f"A rate limiter stands in front of an API and decides, for every request, whether to let it through. The rule in every scene of this "
+INTRO = (f"A rate limiter stands in front of an API and decides, for every request, whether to let it through or refuse it with HTTP 429. The rule in every scene of this "
          f"lesson: **at most {LIMIT} requests per user in {WINDOW} seconds**. This first version cuts time into fixed {WINDOW}-second windows and counts.")
 LEAPS = [
     {"step": "count", "title": "Cut time into windows, and count per window",

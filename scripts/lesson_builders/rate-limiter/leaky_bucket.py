@@ -11,16 +11,16 @@ RATE = Fraction(1, 2)   # requests drained per second: one every two seconds
 
 PSEUDOCODE = f"""Function Allow-Request(user, now):
     Read the bucket for user into level and last
-    level ← level - (`now` - last) × `rate`, but at least 0
-    last ← `now`
+    level ← level - (now - last) × rate, but at least 0
+    last ← now
     If level + 1 > capacity:
         Write the drained level and last back to the bucket
         {REJECT}
         Return rejected
-    wait ← level / `rate`
+    wait ← level / rate
     level ← level + 1
     Write the new level and last back to the bucket
-    Forward the request to the API after `wait` seconds
+    Forward the request to the API after wait seconds
     Return allowed"""
 
 FUNCTIONS = {"Allow-Request": f"Decides one request. Accepted requests wait their turn: the bucket holds up to {CAPACITY} and lets one out every {fmt(1 / RATE)} seconds."}
