@@ -148,7 +148,22 @@ export function rasterLatex(src: string, fontPx: number, color: string): LatexRa
         const rr = range.getBoundingClientRect();
         ctx.font = font;
         ctx.fillStyle = cs.color;
-        ctx.fillText(t.textContent || '', rr.left - box.left, baseline);
+        // The canvas does not always set a run as wide as the page laid it out: a system font is tracked by its
+        // size in the page (tighter as it grows) and not on a canvas, so a large label came out wider than the
+        // box measured for it and lost its last characters. Give the run the page's width: by letter spacing where
+        // the canvas has it, else by squeezing it into that width.
+        const text = t.textContent || '';
+        const spare = rr.width - ctx.measureText(text).width;
+        const spaced = ctx as CanvasRenderingContext2D & { letterSpacing?: string };
+        if (Math.abs(spare) > 0.5 && text.length > 1 && typeof spaced.letterSpacing === 'string') {
+            spaced.letterSpacing = `${spare / text.length}px`;
+            ctx.fillText(text, rr.left - box.left, baseline);
+            spaced.letterSpacing = '0px';
+        } else if (spare < -0.5) {
+            ctx.fillText(text, rr.left - box.left, baseline, rr.width);
+        } else {
+            ctx.fillText(text, rr.left - box.left, baseline);
+        }
         if (fonts && !pending) { try { if (!fonts.check(font, t.textContent || '')) pending = true; } catch (_e) { /* ignore */ } }
     }
     // Rules: KaTeX draws fraction bars, over/underlines and \rule as borders.

@@ -261,3 +261,16 @@ test('intervalBars clamps the count, drops unevaluable bars and normalises rever
     intervalBars(2.9, 256, (i: number, n: number) => { seen = n; return read(i); });
     assert.equal(seen, 2, 'a fractional count floors, and n is the clamped count');
 });
+
+test('segmentHitsBox: a drawing that runs through the legend, with or without a point inside it', async () => {
+    const { segmentHitsBox } = await import('/objects/chart.js');
+    const box = { x0: 4, x1: 6, y0: 2, y1: 3 };
+    assert.equal(segmentHitsBox(5, 2.5, 5, 2.5, box), true);     // a dot inside
+    assert.equal(segmentHitsBox(0, 2.5, 10, 2.5, box), true);    // a line straight across, both ends outside
+    assert.equal(segmentHitsBox(3, 0, 7, 5, box), true);         // a diagonal through it
+    assert.equal(segmentHitsBox(4, 3, 6, 3, box), true);         // along its edge
+    assert.equal(segmentHitsBox(0, 0, 10, 1, box), false);       // passes below
+    assert.equal(segmentHitsBox(0, 4, 3.9, 0, box), false);      // passes to the left
+    assert.equal(segmentHitsBox(7, 2.5, 9, 2.5, box), false);    // stops short of it
+    assert.equal(segmentHitsBox(NaN, 2.5, 5, 2.5, box), false);  // a gap in the data draws nothing
+});

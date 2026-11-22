@@ -163,7 +163,7 @@ def explore(file_id: str, line: int) -> dict:
     """The learner sets how fast requests arrive, how fast the bucket drains and how much it holds, and reads the result."""
     marks = lambda label, color, count, at, lane: {"label": label, "color": color, "countExpr": count, "startExpr": f"{at} - 0.1", "endExpr": f"{at} + 0.1", "lane": lane}
     timeline = {
-        "id": "timeline", "type": "chart", "origin": [-6.4, 2.6, 0], "size": [13.6, 2.6], "xDomain": [0, T1], "yDomain": [-0.5, 2.5],
+        "id": "timeline", "type": "chart", "origin": [-6.4, 2.6, 0], "size": [11.4, 2.6], "xDomain": [0, T1], "yDomain": [-0.5, 2.5],
         "axes": [{"ticks": 5, "title": "time (s)"}, {"ticks": 4, "labels": ["to the API", "waiting", "arriving"]}],
         "intervals": [
             marks("arrives, accepted", "#ffffff", _COL("okCount"), _AT("okAt", "i"), 2),
@@ -177,7 +177,7 @@ def explore(file_id: str, line: int) -> dict:
     level = _level("tnow")
     fixed = lambda y, digits: f"format({y}, {{notation: 'fixed', precision: {digits}}})"
     curve = {
-        "id": "level-curve", "type": "chart", "origin": [-6.4, -5.2, 0], "size": [13.6, 4.6], "xDomain": [0, T1], "yDomain": [0, 6],
+        "id": "level-curve", "type": "chart", "origin": [-6.4, -5.2, 0], "size": [11.4, 4.6], "xDomain": [0, T1], "yDomain": [0, 6],
         "axes": [{"ticks": 5, "title": "time (s)"}, {"ticks": 6, "title": "level: requests in the bucket"}],
         "series": [
             {"id": "level", "label": "level", "color": BLUE, "n": 321, "xExpr": f"i * {T1} / 320", "yExpr": _level("x")},

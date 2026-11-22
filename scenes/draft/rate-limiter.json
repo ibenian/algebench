@@ -9696,13 +9696,13 @@
       "title": "Sliding window counter",
       "description": "Estimate the last ten seconds from the current window's counter and a share of the previous one's.",
       "range": [
-        [-9, 19],
+        [-9, 21],
         [-12, 6],
         [-2, 2]
       ],
       "camera": {
-        "position": [4.7, -1.8, 21.5],
-        "target": [4.7, -1.8, 0]
+        "position": [5.8, -1.8, 23.5],
+        "target": [5.8, -1.8, 0]
       },
       "data": {
         "trace": [
@@ -14234,7 +14234,7 @@
               "id": "timeline",
               "type": "chart",
               "origin": [-6.4, 2.6, 0],
-              "size": [13.6, 2.3],
+              "size": [11.4, 2.3],
               "xDomain": [0, 20],
               "yDomain": [-0.5, 2.5],
               "axes": [
@@ -14254,8 +14254,8 @@
                   "lane": 1
                 },
                 {"label": "the last 10 seconds", "color": "#77bfae", "countExpr": "1", "startExpr": "max(tnow - 10, 0)", "endExpr": "tnow", "lane": 2, "opacity": 0.7},
-                {"label": "previous window, part still inside (overlap)", "color": "#e0b060", "countExpr": "1", "startExpr": "max(tnow - 10, 0)", "endExpr": "max((floor(tnow / 10) * 10), 0)", "lane": 1},
-                {"label": "current window, time elapsed", "color": "#6fa8dc", "countExpr": "1", "startExpr": "(floor(tnow / 10) * 10)", "endExpr": "tnow", "lane": 1},
+                {"label": "overlap (of the previous window)", "color": "#e0b060", "countExpr": "1", "startExpr": "max(tnow - 10, 0)", "endExpr": "max((floor(tnow / 10) * 10), 0)", "lane": 1},
+                {"label": "time elapsed (current window)", "color": "#6fa8dc", "countExpr": "1", "startExpr": "(floor(tnow / 10) * 10)", "endExpr": "tnow", "lane": 1},
                 {"label": "requests", "color": "#ffffff", "countExpr": "prev", "startExpr": "(10 * ((i + 0.5) / max(prev, 1)) ^ (2 ^ (-2 * late))) - 0.12", "endExpr": "(10 * ((i + 0.5) / max(prev, 1)) ^ (2 ^ (-2 * late))) + 0.12", "lane": 0},
                 {"color": "#ffffff", "countExpr": "cur", "startExpr": "(10 + (i + 0.5) * 10 / max(cur, 1)) - 0.12", "endExpr": "(10 + (i + 0.5) * 10 / max(cur, 1)) + 0.12", "lane": 0}
               ]
@@ -14264,7 +14264,7 @@
               "id": "estimate-curve",
               "type": "chart",
               "origin": [-6.4, -5.2, 0],
-              "size": [13.6, 4.6],
+              "size": [11.4, 4.6],
               "xDomain": [0, 20],
               "yDomain": [0, 8],
               "axes": [
@@ -14502,7 +14502,7 @@
               "id": "timeline",
               "type": "chart",
               "origin": [10.6, 2.0, 0],
-              "size": [7.2, 2.2],
+              "size": [5.4, 2.2],
               "xDomain": [0, 20],
               "yDomain": [-0.5, 2.5],
               "axes": [
@@ -14522,8 +14522,8 @@
                   "lane": 1
                 },
                 {"label": "the last 10 seconds", "color": "#77bfae", "countExpr": "1", "startExpr": "max(dataTable('trace', frame, 'now') - 10, 0)", "endExpr": "dataTable('trace', frame, 'now')", "lane": 2, "opacity": 0.7},
-                {"label": "previous window, part still inside (overlap)", "color": "#e0b060", "countExpr": "1", "startExpr": "max(dataTable('trace', frame, 'now') - 10, 0)", "endExpr": "max((dataTable('trace', frame, 'tlWindow') * 10), 0)", "lane": 1},
-                {"label": "current window, time elapsed", "color": "#6fa8dc", "countExpr": "1", "startExpr": "(dataTable('trace', frame, 'tlWindow') * 10)", "endExpr": "dataTable('trace', frame, 'now')", "lane": 1},
+                {"label": "overlap (of the previous window)", "color": "#e0b060", "countExpr": "1", "startExpr": "max(dataTable('trace', frame, 'now') - 10, 0)", "endExpr": "max((dataTable('trace', frame, 'tlWindow') * 10), 0)", "lane": 1},
+                {"label": "time elapsed (current window)", "color": "#6fa8dc", "countExpr": "1", "startExpr": "(dataTable('trace', frame, 'tlWindow') * 10)", "endExpr": "dataTable('trace', frame, 'now')", "lane": 1},
                 {"label": "this user's requests", "color": "#ffffff", "countExpr": "dataTable('trace', frame, 'tlShown')", "startExpr": "arrayAt(dataTable('trace', frame, 'tlTimes'), i) - 0.12", "endExpr": "arrayAt(dataTable('trace', frame, 'tlTimes'), i) + 0.12", "lane": 0}
               ]
             },
@@ -14531,7 +14531,7 @@
               "id": "estimate-curve",
               "type": "chart",
               "origin": [10.6, -6.4, 0],
-              "size": [7.2, 6.2],
+              "size": [5.4, 6.2],
               "xDomain": [0, 20],
               "yDomain": [0, 8],
               "axes": [
@@ -14553,8 +14553,8 @@
             }
           ],
           "camera": {
-            "position": [4.7, -1.8, 21.5],
-            "target": [4.7, -1.8, 0]
+            "position": [5.8, -1.8, 23.5],
+            "target": [5.8, -1.8, 0]
           }
         },
         {
@@ -14772,7 +14772,7 @@
               "id": "timeline",
               "type": "chart",
               "origin": [10.6, 2.0, 0],
-              "size": [7.2, 2.2],
+              "size": [5.4, 2.2],
               "xDomain": [0, 20],
               "yDomain": [-0.5, 2.5],
               "axes": [
@@ -14792,8 +14792,8 @@
                   "lane": 1
                 },
                 {"label": "the last 10 seconds", "color": "#77bfae", "countExpr": "1", "startExpr": "max(dataTable('approximate', frame, 'now') - 10, 0)", "endExpr": "dataTable('approximate', frame, 'now')", "lane": 2, "opacity": 0.7},
-                {"label": "previous window, part still inside (overlap)", "color": "#e0b060", "countExpr": "1", "startExpr": "max(dataTable('approximate', frame, 'now') - 10, 0)", "endExpr": "max((dataTable('approximate', frame, 'tlWindow') * 10), 0)", "lane": 1},
-                {"label": "current window, time elapsed", "color": "#6fa8dc", "countExpr": "1", "startExpr": "(dataTable('approximate', frame, 'tlWindow') * 10)", "endExpr": "dataTable('approximate', frame, 'now')", "lane": 1},
+                {"label": "overlap (of the previous window)", "color": "#e0b060", "countExpr": "1", "startExpr": "max(dataTable('approximate', frame, 'now') - 10, 0)", "endExpr": "max((dataTable('approximate', frame, 'tlWindow') * 10), 0)", "lane": 1},
+                {"label": "time elapsed (current window)", "color": "#6fa8dc", "countExpr": "1", "startExpr": "(dataTable('approximate', frame, 'tlWindow') * 10)", "endExpr": "dataTable('approximate', frame, 'now')", "lane": 1},
                 {"label": "this user's requests", "color": "#ffffff", "countExpr": "dataTable('approximate', frame, 'tlShown')", "startExpr": "arrayAt(dataTable('approximate', frame, 'tlTimes'), i) - 0.12", "endExpr": "arrayAt(dataTable('approximate', frame, 'tlTimes'), i) + 0.12", "lane": 0}
               ]
             },
@@ -14801,7 +14801,7 @@
               "id": "estimate-curve",
               "type": "chart",
               "origin": [10.6, -6.4, 0],
-              "size": [7.2, 6.2],
+              "size": [5.4, 6.2],
               "xDomain": [0, 20],
               "yDomain": [0, 8],
               "axes": [
@@ -14823,8 +14823,8 @@
             }
           ],
           "camera": {
-            "position": [4.7, -1.8, 21.5],
-            "target": [4.7, -1.8, 0]
+            "position": [5.8, -1.8, 23.5],
+            "target": [5.8, -1.8, 0]
           }
         }
       ],
@@ -23198,7 +23198,7 @@
               "id": "timeline",
               "type": "chart",
               "origin": [-6.4, 2.6, 0],
-              "size": [13.6, 2.0],
+              "size": [11.4, 2.0],
               "xDomain": [0, 20],
               "yDomain": [-0.5, 1.5],
               "axes": [
@@ -23219,7 +23219,7 @@
               "id": "tokens-curve",
               "type": "chart",
               "origin": [-6.4, -5.2, 0],
-              "size": [13.6, 4.6],
+              "size": [11.4, 4.6],
               "xDomain": [0, 20],
               "yDomain": [0, 6],
               "axes": [
@@ -29315,7 +29315,7 @@
               "id": "timeline",
               "type": "chart",
               "origin": [-6.4, 2.6, 0],
-              "size": [13.6, 2.6],
+              "size": [11.4, 2.6],
               "xDomain": [0, 20],
               "yDomain": [-0.5, 2.5],
               "axes": [
@@ -29337,7 +29337,7 @@
               "id": "level-curve",
               "type": "chart",
               "origin": [-6.4, -5.2, 0],
-              "size": [13.6, 4.6],
+              "size": [11.4, 4.6],
               "xDomain": [0, 20],
               "yDomain": [0, 6],
               "axes": [

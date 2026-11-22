@@ -123,7 +123,7 @@ def allow_request(store: dict, sim: Sim, user: str, now: int) -> bool:
 
 T0, T1 = 0, 2 * WINDOW                # the stretch of time both charts show: two windows
 # In a traced step the charts stand to the right of the usual layout, and the view widens to take them in.
-VIEW = {"range": [[-9, 19], [-12, 6], [-2, 2]], "camera": {"position": [4.7, -1.8, 21.5], "target": [4.7, -1.8, 0]}}
+VIEW = {"range": [[-9, 21], [-12, 6], [-2, 2]], "camera": {"position": [5.8, -1.8, 23.5], "target": [5.8, -1.8, 0]}}
 _MARKS = 6                            # at most this many of one user's requests are drawn
 AMBER, BLUE, PALE, GREEN, RED = "#e0b060", "#6fa8dc", "#8fa8be", "#77bfae", "#e8776f"
 
@@ -138,8 +138,8 @@ def timeline_chart(now: str, edge: str, requests: dict, origin, size, lane0: str
         "intervals": [
             {"id": "windows", "color": PALE, "opacity": 0.2, "start": [w + 0.06 for w in range(T0, T1, WINDOW)], "end": [w + WINDOW - 0.06 for w in range(T0, T1, WINDOW)], "lane": 1},
             one(f"the last {WINDOW} seconds", GREEN, f"max({now} - {WINDOW}, {T0})", now, 2, opacity=0.7),
-            one("previous window, part still inside (overlap)", AMBER, f"max({now} - {WINDOW}, {T0})", f"max({edge}, {T0})", 1),
-            one("current window, time elapsed", BLUE, edge, now, 1),
+            one("overlap (of the previous window)", AMBER, f"max({now} - {WINDOW}, {T0})", f"max({edge}, {T0})", 1),
+            one("time elapsed (current window)", BLUE, edge, now, 1),
             requests,
         ],
     }
@@ -191,8 +191,8 @@ def timeline(col) -> list[dict]:
     dots = {"label": "this user's requests", "color": "#ffffff", "countExpr": col("tlShown"), "startExpr": f"{at('i')} - 0.12", "endExpr": f"{at('i')} + 0.12", "lane": 0}
     # A dot that is not shown waits before time 0, where neither curve counts it.
     estimate, true, _, _ = _curves(_MARKS, at)
-    return [timeline_chart(col("now"), f"({col('tlWindow')} * {WINDOW})", dots, [10.6, 2.0, 0], [7.2, 2.2], "requests"),
-            estimate_chart(col("now"), estimate, true, [10.6, -6.4, 0], [7.2, 6.2])]
+    return [timeline_chart(col("now"), f"({col('tlWindow')} * {WINDOW})", dots, [10.6, 2.0, 0], [5.4, 2.2], "requests"),
+            estimate_chart(col("now"), estimate, true, [10.6, -6.4, 0], [5.4, 6.2])]
 
 
 def bound_sliders(col) -> list[dict]:
@@ -262,8 +262,8 @@ def explore(file_id: str, line: int) -> dict:
             verdict("play-refused", "Refused", "The true count agrees.", f"{over} and {true} >= {LIMIT}"),
             verdict("play-refused-wrongly", "Refused, wrongly", "The estimate **overcounts**:\n\nthe log would allow.", f"{over} and {true} < {LIMIT}"),
         ],
-        "add": [with_marks(timeline_chart("tnow", f"(floor(tnow / {WINDOW}) * {WINDOW})", came, [-6.4, 2.6, 0], [13.6, 2.3], "requests"), later),
-                estimate_chart("tnow", _ESTIMATE, _TRUE, [-6.4, -5.2, 0], [13.6, 4.6])],
+        "add": [with_marks(timeline_chart("tnow", f"(floor(tnow / {WINDOW}) * {WINDOW})", came, [-6.4, 2.6, 0], [11.4, 2.3], "requests"), later),
+                estimate_chart("tnow", _ESTIMATE, _TRUE, [-6.4, -5.2, 0], [11.4, 4.6])],
     }
 
 

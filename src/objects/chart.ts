@@ -362,6 +362,24 @@ export function staticTickLabel(list: readonly string[], k: number): string {
     return list[k] ?? '';
 }
 
+/** A box on the plot, in plot units: x0 <= x1 and y0 <= y1. */
+export interface PlotBox { x0: number; x1: number; y0: number; y1: number }
+
+/** Whether the segment from (ax, ay) to (bx, by) touches `box` (Liang-Barsky): a line can cross a box with neither end inside it. */
+export function segmentHitsBox(ax: number, ay: number, bx: number, by: number, box: PlotBox): boolean {
+    if (![ax, ay, bx, by].every(Number.isFinite)) return false;
+    let t0 = 0, t1 = 1;
+    const dx = bx - ax, dy = by - ay;
+    const edges: [number, number][] = [[-dx, ax - box.x0], [dx, box.x1 - ax], [-dy, ay - box.y0], [dy, box.y1 - ay]];
+    for (const [p, q] of edges) {
+        if (p === 0) { if (q < 0) return false; continue; }
+        const r = q / p;
+        if (p < 0) { if (r > t1) return false; if (r > t0) t0 = r; }
+        else { if (r < t0) return false; if (r < t1) t1 = r; }
+    }
+    return true;
+}
+
 export interface IntervalBar { s: number; e: number; lane: number; hl: boolean; text: string }
 /** One thing drawn on a chart that the presenter can point at: a bar or a plotted point, with its world corners. */
 export interface ChartMark { about: string; corners: Vec3[] }
@@ -929,11 +947,32 @@ export function renderChart(el: Element, view: MathBoxNode) {
     // Same reservation the left margin makes, once per right axis: room for
     // the tick numbers, plus more when a rotated title sits outside them.
     const mR = 0.35 + rightAxes.reduce((acc, a) => acc + (a.title ? 1.6 : 1.1), 0);
+    // The legend sits inside the plot, top-right, until a drawing runs through it; from then on it stands
+    // beside the plot instead. The paper keeps that room from the start (it is transparent while unused),
+    // because the canvas cannot grow later.
+    const legendRows: { label: string; color: Rgb3; swatch: 'points' | 'line' | 'bar' }[] = [
+        ...series.filter(sr => sr.label).map(sr => ({ label: sr.label!, color: sr.color, swatch: sr.kind })),
+        ...intervalSets.filter(v => v.label).map(v => ({ label: v.label!, color: v.color, swatch: 'bar' as const })),
+    ];
+    /** The legend's measures at `px` pixels per plot unit. Everything scales with `px`, so one call at any density gives its size in units. */
+    const legendSize = (px: number) => {
+        // The same size the axis titles actually render at (they are fitted
+        // to the plot width, so a small chart shrinks them below the cap),
+        // so the paper has one text size.
+        const titleRef = xTitle || yTitle;
+        const fontPx = titleRef ? fitLatexPx(titleRef, (xTitle ? W : H) * px, px * 0.5) : px * 0.4;
+        const rowH = fontPx * 1.25, pad = fontPx * 0.3, swatchW = fontPx * 0.9, gap = fontPx * 0.25;
+        let textW = 0;
+        for (const sr of legendRows) textW = Math.max(textW, measureLatex(sr.label).w * fontPx / 100);
+        return { fontPx, rowH, pad, swatchW, gap, boxW: pad * 2 + swatchW + gap + textW, boxH: pad * 2 + rowH * legendRows.length };
+    };
+    const legendRoom = legendRows.length ? legendSize(1000).boxW / 1000 * 1.25 + 0.2 : 0;   // a little over: fonts may still be loading
+    let legendOutside = false;
     // Pixel density from the paper's longer side so the canvas never exceeds
     // MAX_PAPER_PX a side, the same ceiling tensor puts on its label canvas
     // and comfortably under any GPU's texture limit; a huge chart just gets
     // coarser paper.
-    const paperW = W + mL + mR, paperH = H + mB + mT;
+    const paperW = W + mL + mR + legendRoom, paperH = H + mB + mT;
     const pxPer = Math.min(160, MAX_PAPER_PX / Math.max(paperW, paperH));
     const canvas = document.createElement('canvas');
     canvas.width = Math.min(MAX_PAPER_PX, Math.ceil(paperW * pxPer));
@@ -963,7 +1002,7 @@ export function renderChart(el: Element, view: MathBoxNode) {
         paperMat.addEventListener('dispose', () => { offFonts(); tex && tex.dispose(); });
         const uv = new Float32Array([0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1]);
         paper.mesh.geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-        writeQuad(paper.attr, -mL, W + mR, -mB, H + mT, 0);
+        writeQuad(paper.attr, -mL, W + mR + legendRoom, -mB, H + mT, 0);
     }
     // Bar labels sit inside their bars, so they cannot be painted on the paper, which lies behind the bars.
     // They get their own transparent sheet on the slot above the bars, created only when a set labels its bars.
@@ -982,7 +1021,7 @@ export function renderChart(el: Element, view: MathBoxNode) {
             sheetMat.addEventListener('dispose', () => inkTex.dispose());
             sheet.mesh.geometry.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1]), 2));
             // Just above the bars (lift * 1.5), so the text is never buried in them.
-            writeQuad(sheet.attr, -mL, W + mR, -mB, H + mT, lift * 2.5);
+            writeQuad(sheet.attr, -mL, W + mR + legendRoom, -mB, H + mT, lift * 2.5);
             ink = { ctx: inkCtx, tex: inkTex };
         }
     }
@@ -993,9 +1032,38 @@ export function renderChart(el: Element, view: MathBoxNode) {
         return formatTick(v, step);
     };
 
+    /** Whether a line, a dot, a reference line or a bar is drawn where the legend sits inside the plot. */
+    function legendCovered(): boolean {
+        const m = legendSize(pxPer);
+        const x1 = W - m.pad / pxPer, y1 = H - m.pad / pxPer;
+        const box: PlotBox = { x0: x1 - m.boxW / pxPer, x1, y0: y1 - m.boxH / pxPer, y1 };
+        for (const sr of series) {
+            let ph = NaN, pv = NaN;
+            for (let i = 0; i < sr.n; i++) {
+                const [h, v] = toPlane(sr.px[i]!, sr.py[i]!);
+                if (sr.kind === 'points') { if (segmentHitsBox(h, v, h, v, box)) return true; }
+                else if (segmentHitsBox(ph, pv, h, v, box)) return true;
+                ph = h; pv = v;
+            }
+        }
+        for (const l of hlines) {
+            const v = toPlane(0, l.y)[1];
+            if (Number.isFinite(v) && v >= box.y0 && v <= box.y1) return true;
+        }
+        for (const set of intervalSets) {
+            for (const b of set.bars) {
+                const [h0, v0] = toPlane(Math.min(b.s, b.e), b.lane - set.thickness / 2), [h1, v1] = toPlane(Math.max(b.s, b.e), b.lane + set.thickness / 2);
+                if ([h0, v0, h1, v1].every(Number.isFinite) && h0 <= box.x1 && h1 >= box.x0 && v0 <= box.y1 && v1 >= box.y0) return true;
+            }
+        }
+        return false;
+    }
+
     function paintPaper(tSec: number) {
         if (!ctx || !tex) return;
         lastT = tSec;
+        // Staying outside once moved keeps the legend from jumping back and forth as a slider or a run moves the drawing.
+        if (legendRows.length && !legendOutside && legendCovered()) legendOutside = true;
         const xt = niceTicks(xDom[0], xDom[1], xTickCount);
         const yt = niceTicks(yDom[0], yDom[1], yTickCount);
         const xLabels = xt.ticks.map((v, k) =>
@@ -1026,7 +1094,7 @@ export function renderChart(el: Element, view: MathBoxNode) {
         const key = JSON.stringify([xDom, yDom, xLabels, yLabels,
                                     rightAxes.map(a => a.dom),
                                     rightTicks.map(t => t && t.labels),
-                                    pointLabelKey, barLabelKey]);
+                                    pointLabelKey, barLabelKey, legendOutside]);
         if (key === paperKey) return;
         paperKey = key;
 
@@ -1184,25 +1252,12 @@ export function renderChart(el: Element, view: MathBoxNode) {
             }
             ink.tex.needsUpdate = true;
         }
-        // Series legend, on the paper, top-right of the plot: a swatch (dot
-        // or dash) beside each labelled series, drawn straight over the grid
-        // with no backing. A chart whose series carry no labels gets
-        // none, so a single-series chart stays as clean as before.
-        const legendRows: { label: string; color: Rgb3; swatch: 'points' | 'line' | 'bar' }[] = [
-            ...series.filter(sr => sr.label).map(sr => ({ label: sr.label!, color: sr.color, swatch: sr.kind })),
-            ...intervalSets.filter(v => v.label).map(v => ({ label: v.label!, color: v.color, swatch: 'bar' as const })),
-        ];
+        // Series legend, on the paper: a swatch (dot or dash) beside each labelled series, drawn with no backing.
+        // Inside the plot, top-right, while nothing is drawn there; beside the plot once something is. A chart
+        // whose series carry no labels gets none, so a single-series chart stays as clean as before.
         if (legendRows.length) {
-            // The same size the axis titles actually render at (they are fitted
-            // to the plot width, so a small chart shrinks them below the cap),
-            // so the paper has one text size.
-            const titleRef = xTitle || yTitle;
-            const fontPx = titleRef ? fitLatexPx(titleRef, (xTitle ? W : H) * pxPer, pxPer * 0.5) : pxPer * 0.4;
-            const rowH = fontPx * 1.25, pad = fontPx * 0.3, swatchW = fontPx * 0.9, gap = fontPx * 0.25;
-            let textW = 0;
-            for (const sr of legendRows) textW = Math.max(textW, measureLatex(sr.label).w * fontPx / 100);
-            const boxW = pad * 2 + swatchW + gap + textW;
-            const bx = X(W) - pad - boxW, by = Y(H) + pad;
+            const { fontPx, rowH, pad, swatchW, gap, boxW } = legendSize(pxPer);
+            const bx = legendOutside ? X(W) + mR * pxPer : X(W) - pad - boxW, by = Y(H) + (legendOutside ? 0 : pad);
             legendRows.forEach((sr, k) => {
                 const cy = by + pad + rowH * (k + 0.5);
                 const sx = bx + pad;

@@ -9910,7 +9910,15 @@ function rasterLatex(src, fontPx, color) {
 		const rr = range.getBoundingClientRect();
 		ctx.font = font;
 		ctx.fillStyle = cs.color;
-		ctx.fillText(t.textContent || "", rr.left - box.left, baseline);
+		const text = t.textContent || "";
+		const spare = rr.width - ctx.measureText(text).width;
+		const spaced = ctx;
+		if (Math.abs(spare) > .5 && text.length > 1 && typeof spaced.letterSpacing === "string") {
+			spaced.letterSpacing = `${spare / text.length}px`;
+			ctx.fillText(text, rr.left - box.left, baseline);
+			spaced.letterSpacing = "0px";
+		} else if (spare < -.5) ctx.fillText(text, rr.left - box.left, baseline, rr.width);
+		else ctx.fillText(text, rr.left - box.left, baseline);
 		if (fonts && !pending) try {
 			if (!fonts.check(font, t.textContent || "")) pending = true;
 		} catch (_e) {}
@@ -19496,6 +19504,38 @@ function axisLabelList(axis, hasLabelExpr) {
 function staticTickLabel(list, k) {
 	return list[k] ?? "";
 }
+/** Whether the segment from (ax, ay) to (bx, by) touches `box` (Liang-Barsky): a line can cross a box with neither end inside it. */
+function segmentHitsBox(ax, ay, bx, by, box) {
+	if (![
+		ax,
+		ay,
+		bx,
+		by
+	].every(Number.isFinite)) return false;
+	let t0 = 0, t1 = 1;
+	const dx = bx - ax, dy = by - ay;
+	const edges = [
+		[-dx, ax - box.x0],
+		[dx, box.x1 - ax],
+		[-dy, ay - box.y0],
+		[dy, box.y1 - ay]
+	];
+	for (const [p, q] of edges) {
+		if (p === 0) {
+			if (q < 0) return false;
+			continue;
+		}
+		const r = q / p;
+		if (p < 0) {
+			if (r > t1) return false;
+			if (r > t0) t0 = r;
+		} else {
+			if (r < t0) return false;
+			if (r < t1) t1 = r;
+		}
+	}
+	return true;
+}
 /** A series with more samples than this is a curve, not points to name one by one. */
 var MAX_NAMED_POINTS = 40;
 /**
@@ -20127,7 +20167,35 @@ function renderChart(el, view) {
 	const mB = xTitle ? 1.1 : .7;
 	const mT = .25;
 	const mR = .35 + rightAxes.reduce((acc, a) => acc + (a.title ? 1.6 : 1.1), 0);
-	const paperW = W + mL + mR, paperH = H + mB + mT;
+	const legendRows = [...series.filter((sr) => sr.label).map((sr) => ({
+		label: sr.label,
+		color: sr.color,
+		swatch: sr.kind
+	})), ...intervalSets.filter((v) => v.label).map((v) => ({
+		label: v.label,
+		color: v.color,
+		swatch: "bar"
+	}))];
+	/** The legend's measures at `px` pixels per plot unit. Everything scales with `px`, so one call at any density gives its size in units. */
+	const legendSize = (px) => {
+		const titleRef = xTitle || yTitle;
+		const fontPx = titleRef ? fitLatexPx(titleRef, (xTitle ? W : H) * px, px * .5) : px * .4;
+		const rowH = fontPx * 1.25, pad = fontPx * .3, swatchW = fontPx * .9, gap = fontPx * .25;
+		let textW = 0;
+		for (const sr of legendRows) textW = Math.max(textW, measureLatex(sr.label).w * fontPx / 100);
+		return {
+			fontPx,
+			rowH,
+			pad,
+			swatchW,
+			gap,
+			boxW: pad * 2 + swatchW + gap + textW,
+			boxH: pad * 2 + rowH * legendRows.length
+		};
+	};
+	const legendRoom = legendRows.length ? legendSize(1e3).boxW / 1e3 * 1.25 + .2 : 0;
+	let legendOutside = false;
+	const paperW = W + mL + mR + legendRoom, paperH = H + mB + mT;
 	const pxPer = Math.min(160, MAX_PAPER_PX / Math.max(paperW, paperH));
 	const canvas = document.createElement("canvas");
 	canvas.width = Math.min(MAX_PAPER_PX, Math.ceil(paperW * pxPer));
@@ -20182,7 +20250,7 @@ function renderChart(el, view) {
 			1
 		]);
 		paper.mesh.geometry.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
-		writeQuad(paper.attr, -mL, W + mR, -mB, H + mT, 0);
+		writeQuad(paper.attr, -mL, W + mR + legendRoom, -mB, H + mT, 0);
 	}
 	let ink = null;
 	if (ctx && intervalSets.some((v) => v.labelSrc)) {
@@ -20219,7 +20287,7 @@ function renderChart(el, view) {
 				0,
 				1
 			]), 2));
-			writeQuad(sheet.attr, -mL, W + mR, -mB, H + mT, lift * 2.5);
+			writeQuad(sheet.attr, -mL, W + mR + legendRoom, -mB, H + mT, lift * 2.5);
 			ink = {
 				ctx: inkCtx,
 				tex: inkTex
@@ -20236,9 +20304,46 @@ function renderChart(el, view) {
 		}
 		return formatTick(v, step);
 	};
+	/** Whether a line, a dot, a reference line or a bar is drawn where the legend sits inside the plot. */
+	function legendCovered() {
+		const m = legendSize(pxPer);
+		const x1 = W - m.pad / pxPer, y1 = H - m.pad / pxPer;
+		const box = {
+			x0: x1 - m.boxW / pxPer,
+			x1,
+			y0: y1 - m.boxH / pxPer,
+			y1
+		};
+		for (const sr of series) {
+			let ph = NaN, pv = NaN;
+			for (let i = 0; i < sr.n; i++) {
+				const [h, v] = toPlane(sr.px[i], sr.py[i]);
+				if (sr.kind === "points") {
+					if (segmentHitsBox(h, v, h, v, box)) return true;
+				} else if (segmentHitsBox(ph, pv, h, v, box)) return true;
+				ph = h;
+				pv = v;
+			}
+		}
+		for (const l of hlines) {
+			const v = toPlane(0, l.y)[1];
+			if (Number.isFinite(v) && v >= box.y0 && v <= box.y1) return true;
+		}
+		for (const set of intervalSets) for (const b of set.bars) {
+			const [h0, v0] = toPlane(Math.min(b.s, b.e), b.lane - set.thickness / 2), [h1, v1] = toPlane(Math.max(b.s, b.e), b.lane + set.thickness / 2);
+			if ([
+				h0,
+				v0,
+				h1,
+				v1
+			].every(Number.isFinite) && h0 <= box.x1 && h1 >= box.x0 && v0 <= box.y1 && v1 >= box.y0) return true;
+		}
+		return false;
+	}
 	function paintPaper(tSec) {
 		if (!ctx || !tex) return;
 		lastT = tSec;
+		if (legendRows.length && !legendOutside && legendCovered()) legendOutside = true;
 		const xt = niceTicks(xDom[0], xDom[1], xTickCount);
 		const yt = niceTicks(yDom[0], yDom[1], yTickCount);
 		const xLabels = xt.ticks.map((v, k) => xLabelList ? staticTickLabel(xLabelList, k) : tickText(xLabelFn, v, xt.step, tSec));
@@ -20265,7 +20370,8 @@ function renderChart(el, view) {
 			rightAxes.map((a) => a.dom),
 			rightTicks.map((t) => t && t.labels),
 			pointLabelKey,
-			barLabelKey
+			barLabelKey,
+			legendOutside
 		]);
 		if (key === paperKey) return;
 		paperKey = key;
@@ -20541,23 +20647,9 @@ function renderChart(el, view) {
 			}
 			ink.tex.needsUpdate = true;
 		}
-		const legendRows = [...series.filter((sr) => sr.label).map((sr) => ({
-			label: sr.label,
-			color: sr.color,
-			swatch: sr.kind
-		})), ...intervalSets.filter((v) => v.label).map((v) => ({
-			label: v.label,
-			color: v.color,
-			swatch: "bar"
-		}))];
 		if (legendRows.length) {
-			const titleRef = xTitle || yTitle;
-			const fontPx = titleRef ? fitLatexPx(titleRef, (xTitle ? W : H) * pxPer, pxPer * .5) : pxPer * .4;
-			const rowH = fontPx * 1.25, pad = fontPx * .3, swatchW = fontPx * .9, gap = fontPx * .25;
-			let textW = 0;
-			for (const sr of legendRows) textW = Math.max(textW, measureLatex(sr.label).w * fontPx / 100);
-			const boxW = pad * 2 + swatchW + gap + textW;
-			const bx = X(W) - pad - boxW, by = Y(H) + pad;
+			const { fontPx, rowH, pad, swatchW, gap, boxW } = legendSize(pxPer);
+			const bx = legendOutside ? X(W) + mR * pxPer : X(W) - pad - boxW, by = Y(H) + (legendOutside ? 0 : pad);
 			legendRows.forEach((sr, k) => {
 				const cy = by + pad + rowH * (k + .5);
 				const sx = bx + pad;
