@@ -7,9 +7,12 @@ ID, TITLE = "leaky-bucket", "Leaky bucket"
 DESCRIPTION = "Queue requests in a bucket that drains at a steady rate, so the API never sees a burst."
 PATH = "rate_limiter/leaky_bucket.pseudo"
 CAPACITY = LIMIT
-RATE = Fraction(1, 2)   # requests drained per second: one every two seconds
+INTERVAL = 2                  # seconds between two requests let out
+RATE = Fraction(1, INTERVAL)  # requests drained per second
 
 PSEUDOCODE = f"""Function Allow-Request(user, now):
+    // One request out every interval, as requests per second.
+    rate ← 1 ÷ interval
     Read the bucket for user into level and last
     level ← level - (now - last) × rate, but at least 0
     last ← now
@@ -27,15 +30,16 @@ FUNCTIONS = {"Allow-Request": f"Decides one request. Accepted requests wait thei
 NAMES = [
     ("user", "Who is asking: each user has their own bucket."),
     ("now", "The time the request arrives, in seconds."),
-    ("rate", f"How fast a bucket drains: {fmt(RATE)} requests a second, one every {fmt(1 / RATE)} seconds. It is the steady rate the API sees."),
+    ("interval", f"The time between two requests the bucket lets out: {INTERVAL} seconds here."),
+    ("rate", f"How fast a bucket drains: one request per interval, {fmt(RATE)} requests a second here. It is the steady rate the API sees."),
     ("capacity", f"How many requests may wait in a bucket: {CAPACITY}. One more overflows."),
     ("level", "How full the bucket is: the requests still waiting ahead, counting a part-drained one as a fraction."),
     ("last", "When the bucket was last brought up to date."),
     ("wait", "How long this request waits before the API gets it: the time the requests ahead of it take to drain."),
 ]
-CONSTANTS = {"rate": (RATE, "level ← level - ("), "capacity": (CAPACITY, "If level + 1 > capacity")}
+CONSTANTS = {"interval": (INTERVAL, "rate ←"), "capacity": (CAPACITY, "If level + 1 > capacity")}
 SECTIONS = [
-    ("drain", "Bring the bucket up to date", "Function Allow-Request", "last ←", "Take off what has drained since last time."),
+    ("drain", "Bring the bucket up to date", "Function Allow-Request", "last ←", "Work out the drain rate, then take off what has drained since last time."),
     ("overflow", "Would it overflow?", "If level + 1 > capacity", "Return rejected", "No room for one more: refuse."),
     ("queue", "Take its place in line", "wait ←", "Return allowed", "It waits behind what is in the bucket, then goes through."),
 ]
@@ -66,6 +70,7 @@ PARTS = [
 def allow_request(store: dict, sim: Sim, user: str, now: int) -> bool:
     sim.begin(user, now, "Function Allow-Request")
     sim.emit("Function Allow-Request", f"{user} sends request {sim.request['n']} at t = {now} s.", flow_in=1)
+    sim.emit("rate ←", f"One request every {INTERVAL} seconds is 1 ÷ {INTERVAL} = {fmt(RATE)} requests a second.", sets={"rate": RATE}, say=f"rate {fmt(RATE)}")
     new = user not in store
     level, last = store.get(user, (Fraction(0), now))
     sim.emit("Read the bucket", (f"{user} has no bucket yet: a new one starts empty." if new else f"{user}'s bucket: level {fmt(level)} as of t = {last} s."),
