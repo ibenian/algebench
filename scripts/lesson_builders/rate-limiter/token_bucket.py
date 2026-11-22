@@ -11,6 +11,8 @@ CAPACITY = LIMIT
 RATE = Fraction(LIMIT, WINDOW)   # tokens per second
 
 PSEUDOCODE = f"""Function Allow-Request(user, now):
+    // The long-run limit as tokens per second.
+    rate ← limit ÷ period
     Read the bucket for user into tokens and last
     tokens ← tokens + (now - last) × rate, but at most capacity
     last ← now
@@ -27,14 +29,16 @@ FUNCTIONS = {"Allow-Request": f"Decides one request. A user's bucket holds up to
 NAMES = [
     ("user", "Who is asking: each user has their own bucket."),
     ("now", "The time the request arrives, in seconds."),
-    ("rate", f"How fast a bucket refills: {fmt(RATE)} tokens a second here, which is {LIMIT} per {WINDOW} seconds."),
+    ("limit", f"How many requests a user may make per period in the long run: {LIMIT} here."),
+    ("period", f"The stretch of time the limit is counted over: {WINDOW} seconds here."),
+    ("rate", f"How fast a bucket refills: the limit spread over its period, {fmt(RATE)} tokens a second here."),
     ("capacity", f"The most a bucket can hold: {CAPACITY}. It is also the largest burst a user can make at once."),
     ("tokens", "The user's allowance right now: how many requests they could make this instant. It can be a fraction while it refills."),
     ("last", "When the bucket was last brought up to date."),
 ]
-CONSTANTS = {"rate": (RATE, "tokens ← tokens + ("), "capacity": (CAPACITY, "tokens ← tokens + (")}
+CONSTANTS = {"limit": (LIMIT, "rate ←"), "period": (WINDOW, "rate ←"), "capacity": (CAPACITY, "tokens ← tokens + (")}
 SECTIONS = [
-    ("refill", "Bring the bucket up to date", "Function Allow-Request", "Write tokens and last back", "Add what has dripped in since last time, up to the capacity."),
+    ("refill", "Bring the bucket up to date", "Function Allow-Request", "Write tokens and last back", "Work out the refill rate, then add what has dripped in since last time, up to the capacity."),
     ("decide", "Is there a token?", "If tokens < 1", "Return rejected", "Less than one token: refuse."),
     ("spend", "Spend one", "tokens ← tokens - 1", "Return allowed", "Take a token, save the bucket, forward."),
 ]
@@ -67,6 +71,7 @@ PARTS = [
 def allow_request(store: dict, sim: Sim, user: str, now: int) -> bool:
     sim.begin(user, now, "Function Allow-Request")
     sim.emit("Function Allow-Request", f"{user} sends request {sim.request['n']} at t = {now} s.", flow_in=1)
+    sim.emit("rate ←", f"{LIMIT} requests per {WINDOW} seconds is {LIMIT} ÷ {WINDOW} = {fmt(RATE)} tokens a second.", sets={"rate": RATE}, say=f"rate {fmt(RATE)}")
     new = user not in store
     tokens, last = store.get(user, (Fraction(CAPACITY), now))
     sim.emit("Read the bucket", (f"{user} has no bucket yet: a new one starts full, {CAPACITY} tokens, as of now." if new

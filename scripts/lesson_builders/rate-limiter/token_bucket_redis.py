@@ -8,6 +8,8 @@ PATH = "rate_limiter/token_bucket.redis.pseudo"
 CAPACITY, RATE = LIMIT, Fraction(LIMIT, WINDOW)
 
 PSEUDOCODE = f"""Function Allow-Request(user, now):
+    // The long-run limit as tokens per second.
+    rate ← limit ÷ period
     bucketKey ← the key of user's bucket in Redis
     // Run the indented lines in Redis as one script.
     [REDIS] EVAL script 1 bucketKey now rate capacity
@@ -31,14 +33,16 @@ FUNCTIONS = {"Allow-Request": f"The token bucket, with the whole read, refill, s
 NAMES = [
     ("user", "Who is asking: each user has their own bucket."),
     ("now", "The time the request arrives, in seconds."),
-    ("rate", f"How fast a bucket refills: {fmt(RATE)} tokens a second."),
+    ("limit", f"How many requests a user may make per period in the long run: {LIMIT} here."),
+    ("period", f"The stretch of time the limit is counted over: {WINDOW} seconds here."),
+    ("rate", f"How fast a bucket refills: the limit spread over its period, {fmt(RATE)} tokens a second."),
     ("capacity", f"The most a bucket can hold: {CAPACITY}."),
     ("bucketKey", "The key (name) of this user's bucket in Redis: a hash with two fields, tokens and last."),
     ("tokens", "The user's allowance, inside the script: read from Redis, refilled, perhaps spent, and written back."),
     ("last", "When the bucket was last brought up to date, as Redis holds it."),
     ("answer", "What the script returns to the limiter: yes or no. It is the only thing that crosses the network back."),
 ]
-CONSTANTS = {"rate": (RATE, "tokens ← tokens + ("), "capacity": (CAPACITY, "tokens ← tokens + (")}
+CONSTANTS = {"limit": (LIMIT, "rate ←"), "period": (WINDOW, "rate ←"), "capacity": (CAPACITY, "tokens ← tokens + (")}
 SECTIONS = [
     ("script", "One script in the store", "Function Allow-Request", "[REDIS] HSET", "Read the bucket, refill it, spend a token if there is one, write it back: all inside Redis."),
     ("decide", "Act on the answer", 'If answer = "no"', "Return allowed", "The script said no: refuse. Otherwise forward."),
@@ -55,6 +59,7 @@ EVENTS = [("ada", 1), ("ada", 2), ("ada", 3), ("ada", 4), ("ada", 5)]
 def allow_request(store: dict, sim: Sim, user: str, now: int) -> bool:
     sim.begin(user, now, "Function Allow-Request")
     sim.emit("Function Allow-Request", f"{user} sends request {sim.request['n']} at t = {now} s.", flow_in=1)
+    sim.emit("rate ←", f"{LIMIT} requests per {WINDOW} seconds is {LIMIT} ÷ {WINDOW} = {fmt(RATE)} tokens a second.", sets={"rate": RATE}, say=f"rate {fmt(RATE)}")
     key = f"bucket:{user}"
     sim.emit("bucketKey ←", f"The key “{key}” names {user}'s bucket in Redis, a hash.", sets={"bucketKey": key}, say=key, active=key)
     sim.emit("[REDIS] EVAL", f"Sent to Redis: EVAL script 1 {key} {now} {fmt(RATE)} {CAPACITY}. " + "The limiter sends the script and the values it needs (now, rate, capacity) in one round trip. From here to the HSET, Redis runs nothing else.",
