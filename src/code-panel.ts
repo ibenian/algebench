@@ -5,6 +5,7 @@ import type { CompiledExpr } from '/expr.js';
 import { makeAiAskButton, makeSilentAiAskButton, sendAiPrompt, renderMarkdown } from '/labels.js';
 import { annotationFor, annotatedExpressions, annotatedBlockAt } from '/code-annotations.js';
 import type { CodeAnnotation } from '/code-annotations.js';
+import { techAnnotations } from '/pseudocode-tech.js';
 import { navigateTo, addTransientElements } from '/scene-loader.js';
 import { fileTree, markedSegments, relatedLocations, activeCodeLines, lineActionsFor, resolveCodeRef } from '/code-panel-model.js';
 import { setCodeFocus } from '/code-focus.js';
@@ -13,7 +14,7 @@ import { drawExecTree } from '/exec-tree-view.js';
 import type { NodeHover } from '/exec-tree-view.js';
 /** The most lines of a node's code its tooltip shows. */
 const NODE_SNIPPET_LINES=10;
-import { analyzeCode, lineReferences, setSymbolHover, hoveredSymbols, hoveredCodeLine, codeLineKey, symbolValues, rowSymbolKeys, usesAt, useSentence, definitionAt } from '/code-symbols.js';
+import { analyzeCode, codeLanguage, lineReferences, setSymbolHover, hoveredSymbols, hoveredCodeLine, codeLineKey, symbolValues, rowSymbolKeys, usesAt, useSentence, definitionAt } from '/code-symbols.js';
 import { labelsForSymbol, labelsForCodeLine } from '/labels.js';
 import { showCodeSymbolTooltip, hideCodeTooltip } from '/label-tooltip.js';
 import { KG_ICON, GOTO_ICON } from '/icons.js';
@@ -996,7 +997,7 @@ export function setupCodePanel(): void {
                 check('Only on the hovered line',settings.onHover,on=>{settings.onHover=on;},!settings.inline),
                 check('Structure the running function only',settings.structureRunning,on=>{settings.structureRunning=on;},!selected||!codeSections(selected).length),
                 check('Blur code outside the running function',settings.blurInactive,on=>{settings.blurInactive=on;paintBlur();}),
-                check('Explanations on hover',settings.annotations,on=>{settings.annotations=on;},!selected?.annotations?.length));
+                check('Explanations on hover',settings.annotations,on=>{settings.annotations=on;},!annotationsOf(selected).length));
             // How the AI presenter's walk-throughs point at the code: its choice per question, or always one way.
             const presentHead=document.createElement('div');presentHead.className='code-view-heading';presentHead.textContent='Code presentation mode';
             const pick=document.createElement('select');pick.className='code-view-select';pick.setAttribute('aria-label','Code presentation mode');
@@ -1259,9 +1260,23 @@ export function setupCodePanel(): void {
         refreshBinding();
         void analyzeCode(file).then(analysis=>{if(analysis&&selected===file){markSymbols(analysis.references);codeCalls=analysis.calls??[];codeUses=analysis.uses??[];markCalls(analysis.functions??[],codeCalls);scheduleInline();}});
     }
+    /**
+     * A file's annotations: its own, and for pseudocode the ones its technology tags and commands get from the shared
+     * catalogue (`[REDIS] ZCARD …`, see pseudocode-tech.ts). They are ordinary column-range entries, so they hover
+     * like any documented expression.
+     */
+    const withTech=new WeakMap<CodeFile,CodeAnnotation[]>();
+    function annotationsOf(file:CodeFile|null|undefined):CodeAnnotation[] {
+        if(!file)return [];
+        const own=file.annotations??[];
+        if(codeLanguage(file)!=='pseudocode')return own;
+        let all=withTech.get(file);
+        if(!all){all=[...own,...techAnnotations(file.source,own)];withTech.set(file,all);}
+        return all;
+    }
     /** Wrap each annotated expression (a column range) in a span holding its annotation, for hover. */
     function markAnnotatedExpressions(file:CodeFile) {
-        annotatedExpressions(file.annotations??[]).forEach(entry=>{
+        annotatedExpressions(annotationsOf(file)).forEach(entry=>{
             const code=body.querySelector<HTMLElement>(`.code-line[data-line="${entry.line}"] code`);
             if(code)wrapColumns(code,entry.col!,entry.endCol!,()=>{const span=document.createElement('span');span.className='code-doc';docEntries.set(span,entry);return span;});
         });
@@ -1306,8 +1321,8 @@ export function setupCodePanel(): void {
     }
     /** The annotation for the first of names that has one at line; null with explanations off. */
     function docFor(names:(string|undefined)[],line:number):CodeAnnotation|null {
-        if(!settings.annotations||!selected?.annotations?.length)return null;
-        return annotationFor(selected.annotations,names.filter((n):n is string=>!!n),line);
+        if(!settings.annotations||!annotationsOf(selected).length)return null;
+        return annotationFor(annotationsOf(selected),names.filter((n):n is string=>!!n),line);
     }
     function entryHtml(entry:CodeAnnotation|null):string|null {
         if(!entry)return null;
@@ -1476,7 +1491,7 @@ export function setupCodePanel(): void {
             showCodeSymbolTooltip(expr,null,entryHtml(exprEntry),askAbout(`the expression \`${expr.textContent??''}\``,line,line,exprEntry));return;
         }
         // A block shows when the pointer is on its code, not the gutter or the blank after it.
-        const block=settings.annotations&&selected&&target.closest('.code-line code')?annotatedBlockAt(selected.annotations??[],line):null;
+        const block=settings.annotations&&selected&&target.closest('.code-line code')?annotatedBlockAt(annotationsOf(selected),line):null;
         if(block){
             lightDocBlock(block);
             const to=block.endLine??block.line!,first=body.querySelector<HTMLElement>(`.code-line[data-line="${block.line}"] code`),

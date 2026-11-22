@@ -1,4 +1,5 @@
 """Sliding window log: remember when each request came, and count the last ten seconds exactly."""
+import sliding_log_redis as on_redis
 from common import LIMIT, REJECT, WINDOW, Sim, fmt, run_parts
 
 ID, TITLE = "sliding-log", "Sliding window log"
@@ -47,6 +48,8 @@ STEPS = {
 }
 LEAVES_OPEN = (f"The store keeps one time per request: with a limit of 10,000 an hour, that is up to 10,000 numbers per user. "
                "The next scene gets close to the same answer with two counters.")
+LEAPS.append(on_redis.LEAP)
+STEPS["redis"] = on_redis.STEP
 PARTS = [
     ("edge", [("ada", 6), ("ada", 8), ("ada", 9), ("bob", 10), ("ada", 11)]),
     ("slide", [("ada", 13), ("bob", 14), ("ada", 16), ("ada", 17)]),
@@ -85,4 +88,8 @@ def run() -> dict:
     store: dict = {}
     view = lambda: (list(store), [len(v) for v in store.values()], ["t = " + ", ".join(map(str, v)) for v in store.values()])
     sim = Sim(PSEUDOCODE, [n for n, _ in NAMES], view, CONSTANTS)
-    return run_parts(sim, PARTS, lambda e: allow_request(store, sim, *e))
+    out = run_parts(sim, PARTS, lambda e: allow_request(store, sim, *e))
+    # A last step plays the same mechanism as it is written for Redis, on its own code and its own run.
+    frames, decisions = on_redis.run_part()
+    out["frames"]["redis"], out["files"], out["redis_decisions"] = frames, {"redis": on_redis.ID}, decisions
+    return out

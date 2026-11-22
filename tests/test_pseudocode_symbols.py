@@ -49,3 +49,11 @@ def test_a_heading_names_a_function_and_later_mentions_with_arguments_are_calls(
     assert out["calls"] == [{"name": "Allow-Request", "line": 5, "col": 4, "endCol": 17, "defLine": 1}]
     # The CLRS heading, too.
     assert analyze_pseudocode("ALLOW-REQUEST(user)")["functions"] == [{"name": "ALLOW-REQUEST", "line": 1, "col": 0, "endCol": 13}]
+
+
+def test_a_technology_command_names_nothing_new_but_still_refers_to_names():
+    source = "Function Allow(user):\n    count ← [REDIS] ZCARD user\n    row ← [SQL] SELECT plan FROM users WHERE id = user AND tier > 2\n    [REDIS] INCR the counter into total"
+    out = analyze_pseudocode(source)
+    # `id` and `tier` are the command's own; `count`, `row` and `total` are given values by the pseudocode.
+    assert out["variables"] == ["count", "row", "total", "user"]
+    assert [(r["line"], r["key"]) for r in out["references"]] == [(1, "user"), (2, "count"), (2, "user"), (3, "row"), (3, "user"), (4, "total")]

@@ -50,9 +50,70 @@ ATOMIC INCREMENT the counter      // read and add in one step: no other server c
 
 Any operation can be named this way, and none has to be. `Read the current request count` says the same thing.
 
+When the operation belongs to a particular system, say so with a [technology annotation](#technology-annotations)
+instead: `[REDIS] INCR the counter` names the system and its command, and both explain themselves on hover.
+
 Within one lesson, pick one style and keep it. The default is plain sentence case throughout (`Read the counter`,
 `Increment the counter`), as in the Rate Limiter lesson; capitals are for a lesson where the operation itself is the
 subject, such as an atomic increment against a read followed by a write.
+
+## Technology annotations
+
+A line can say which system carries it out by naming it in brackets, and then use that system's own commands:
+
+```pseudocode
+count ← [REDIS] ZCARD userRateLimitKey
+[SQL] SELECT balance FROM accounts WHERE id = account FOR UPDATE   // locks the row
+[KAFKA] PRODUCE the order event to `orders`, keyed by user
+Reply with [HTTP] 429 and a Retry-After header
+[FLINK] keyBy user, then window by 10 seconds
+[SPARK] groupBy user and agg the counts
+```
+
+- **The tag** is bracketed capitals. `[REDIS]`, `[SQL]`, `[KAFKA]`, `[HTTP]`, `[FLINK]` and `[SPARK]` are known; any other
+  (`[S3]`, `[GRPC]`) works the same way and simply has no built-in explanation. `[0]`, `[i]` and `[note]` are not tags.
+- **It can stand anywhere** a statement names the system: at the start of a line, after an assignment, or in the
+  middle of a sentence. What follows it on the line, up to the next tag or a comment, is that system's.
+- **Commands are optional.** `[REDIS] Increment the counter for key` is as good as `[REDIS] INCR the counter for key`.
+  Use the real command when knowing it is part of the lesson (its atomicity, its cost, its name in an interview), and
+  plain words when it is not. A line with a tag still reads as a sentence.
+- **A real command is written as the system takes it, with a comment that says what it does.** When a line names a
+  command, give its real arguments in their real order, and put the plain-words meaning in a comment on the line above:
+
+  ```pseudocode
+  cutoff ← `now` - 10
+  // Remove every member scored from -inf up to the cutoff: the times that are too old.
+  [REDIS] ZREMRANGEBYSCORE key -inf cutoff
+  ```
+
+  Half-real lines (`ZREMRANGEBYSCORE key up to now - 10`) look like syntax and are not. A value the command needs is
+  given a name first (`cutoff`), so the command line holds only what the system would be sent. A comment-only line is
+  not a step: no trace frame lands on it.
+- **Names still work.** `count ← [REDIS] ZCARD key` gives `count` a value like any assignment, and a name used inside a
+  command (`WHERE id = account`) is still a reference. A comparison inside a command names nothing new.
+
+**Colours.** The tag is coloured as a `decorator`, apart from everything else; capitals after it are the system's
+commands (`builtin`); single-quoted strings are strings there, as in SQL.
+
+**Hover.** These are ordinary code annotations: there is no second mechanism. For a pseudocode file the Code panel adds,
+to the file's own `annotations`, one column-range entry over each tag (what the technology is and what matters about
+it in a design) and one over each of its commands on the line (what the command does), from a shared catalogue:
+[`src/pseudocode-tech.ts`](../src/pseudocode-tech.ts). Every pseudocode file in every lesson gets them with no
+authoring. Known commands include Redis commands (`INCR`, `EXPIRE`, `ZADD`, `ZCARD`, `EVAL`, …), SQL clauses (`SELECT`,
+`FOR UPDATE`, `ON CONFLICT`, …), Kafka operations (`PRODUCE`, `CONSUME`, `COMMIT OFFSET`, …), HTTP methods, status codes
+and headers (`POST`, `429`, `Retry-After`, …), and Flink and Spark operators as they are written (`keyBy`, `window`,
+`groupBy`, `agg`, …). A command in capitals that the catalogue does not know still says whose command it is.
+
+**A lesson's own words.** To say why a command matters *here*, give the file a named annotation, exactly as for a
+variable: `[REDIS]` for the tag, `REDIS INCR` (or just `INCR`) for a command, file-wide or scoped to lines with
+`line`/`endLine`. It replaces the catalogue's text.
+
+```json
+{"name": "REDIS INCR", "text": "`INCR` (Redis): adds one and returns the new value as a single step. Two servers that send it at the same moment are given two different numbers."}
+```
+
+To add a technology or a command for every lesson, add it to `TECHNOLOGIES` in `src/pseudocode-tech.ts`; nothing else
+changes.
 
 ## Notation
 
@@ -135,6 +196,8 @@ It uses the existing token kinds, so every theme already has its colours.
 | function | the procedure's name in a heading |
 | builtin | an operation in capitals at the start of a statement (`READ`, `ATOMIC INCREMENT`) |
 | comment | `// …`, `# …` |
+| decorator | a technology annotation: `[REDIS]`, `[SQL]`, any bracketed capitals |
+| builtin (after a tag) | that system's commands in capitals: `ZCARD`, `SELECT`, `FOR UPDATE` |
 | string | `"…"` and `` `…` `` |
 | number | `5`, `99.9%` |
 | operator | `←` `:=` `≥` `≤` `≠` `==` `!=` `<=` `>=`, and a lone `= < > + - * /` between spaces |

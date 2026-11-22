@@ -1,4 +1,5 @@
 """Concurrency limit: cap how many of a user's requests are in flight, whatever their rate."""
+import concurrency_redis as on_redis
 from common import REJECT, Sim, run_parts
 
 ID, TITLE = "concurrency", "Concurrency limit"
@@ -51,6 +52,8 @@ STEPS = {
 LEAVES_OPEN = ("Every scene so far had one limiter server. With two, each reads the store, decides, and writes, and their steps can interleave. "
                "The last scene shows what that breaks and how one atomic step fixes it.")
 #: (kind, user, now, request id)
+LEAPS.append(on_redis.LEAP)
+STEPS["redis"] = on_redis.STEP
 PARTS = [
     ("in-flight", [("start", "ada", 1, "r1"), ("start", "ada", 2, "r2"), ("start", "bob", 3, "b1"), ("start", "ada", 4, "r3")]),
     ("release", [("finish", "ada", 6, "r1"), ("start", "ada", 7, "r4"), ("finish", "bob", 8, "b1"), ("finish", "ada", 9, "r2")]),
@@ -91,4 +94,8 @@ def run() -> dict:
     store, flying = {}, {}
     view = lambda: (list(store), list(store.values()), [", ".join(flying[u]) or "none" for u in store])
     sim = Sim(PSEUDOCODE, [n for n, _ in NAMES], view, CONSTANTS)
-    return run_parts(sim, PARTS, lambda e: handle(store, flying, sim, *e))
+    out = run_parts(sim, PARTS, lambda e: handle(store, flying, sim, *e))
+    # A last step plays the same mechanism as it is written for Redis, on its own code and its own run.
+    frames, decisions = on_redis.run_part()
+    out["frames"]["redis"], out["files"], out["redis_decisions"] = frames, {"redis": on_redis.ID}, decisions
+    return out

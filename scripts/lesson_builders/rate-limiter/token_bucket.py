@@ -1,6 +1,7 @@
 """Token bucket: an allowance that refills at a steady rate and is spent one token per request."""
 from fractions import Fraction
 
+import token_bucket_redis as on_redis
 from common import LIMIT, REJECT, WINDOW, Sim, fmt, run_parts
 
 ID, TITLE = "token-bucket", "Token bucket"
@@ -55,6 +56,8 @@ STEPS = {
 }
 LEAVES_OPEN = ("A burst goes straight through to the API all at once. When the service behind must never see more than a steady trickle, bursts have to be "
                "smoothed, not just bounded. The next scene queues them.")
+LEAPS.append(on_redis.LEAP)
+STEPS["redis"] = on_redis.STEP
 PARTS = [
     ("burst", [("ada", 1), ("ada", 2), ("ada", 3), ("bob", 3), ("ada", 4)]),
     ("refill", [("ada", 5), ("ada", 6), ("bob", 9), ("ada", 12)]),
@@ -99,4 +102,8 @@ def run() -> dict:
     store: dict = {}
     view = lambda: (list(store), [round(float(t), 2) for t, _ in store.values()], [f"at {at} s" for _, at in store.values()])
     sim = Sim(PSEUDOCODE, [n for n, _ in NAMES], view, CONSTANTS)
-    return run_parts(sim, PARTS, lambda e: allow_request(store, sim, *e))
+    out = run_parts(sim, PARTS, lambda e: allow_request(store, sim, *e))
+    # A last step plays the same mechanism as it is written for Redis, on its own code and its own run.
+    frames, decisions = on_redis.run_part()
+    out["frames"]["redis"], out["files"], out["redis_decisions"] = frames, {"redis": on_redis.ID}, decisions
+    return out

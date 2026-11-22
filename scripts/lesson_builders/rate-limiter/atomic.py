@@ -8,10 +8,12 @@ PATH = "rate_limiter/atomic_increment.pseudo"
 
 PSEUDOCODE = f"""Function Allow-Request(user, now):
     window ← the {WINDOW}-second window `now` is in
-    key ← (user, window)
-    ATOMIC INCREMENT the counter for key into count
+    counterKey ← (user, window)
+    // Add one and get the new value, in one step.
+    count ← [REDIS] INCR counterKey
     If count = 1:
-        Set the key to expire when its window ends
+        // A new counter: delete it {WINDOW} seconds from now.
+        [REDIS] EXPIRE counterKey {WINDOW}
     If count > limit:
         {REJECT}
         Return rejected
@@ -24,16 +26,18 @@ NAMES = [
     ("now", "The time the request arrives, in seconds."),
     ("limit", f"How many requests a user may make per window: {LIMIT} here."),
     ("window", f"Which {WINDOW}-second stretch of time `now` is in."),
-    ("key", "The name of one counter in the store: one user in one window."),
+    ("counterKey", "The name of one counter in Redis: one user in one window."),
     ("count", "The counter's value after this request was added to it: the store adds one and answers in a single step."),
 ]
 CONSTANTS = {"limit": (LIMIT, "If count > limit")}
 SECTIONS = [
-    ("which-counter", "Which counter", "Function Allow-Request", "key ←", "The window and the key, as in the fixed window."),
-    ("count-first", "Count in one step", "ATOMIC INCREMENT", "Set the key to expire", "Add one and learn the new value at once; a new key gets its expiry."),
+    ("which-counter", "Which counter", "Function Allow-Request", "counterKey ←", "The window and the key, as in the fixed window."),
+    ("count-first", "Count in one step", "// Add one and get", "[REDIS] EXPIRE", "Add one and learn the new value at once; a new key gets its expiry."),
     ("decide", "Decide from the new value", "If count > limit", "Return allowed", "Past the limit: refuse. Otherwise forward."),
 ]
 STORE_LABEL, NOTES_LABEL = "counters", "expiry"
+#: The lesson's own word on a command, in place of the shared catalogue's: why it matters here.
+NOTES = [("REDIS INCR", "`INCR` (Redis): adds one to the counter and returns the new value as a single step. Redis runs one command at a time, so two servers that send it at the same moment are given two different numbers. That is the whole fix.")]
 
 INTRO = ("Real limiters run on several servers that share one store. The first scene's limiter reads the counter, decides, and then writes: three "
          "steps. Here two servers run those steps at the same moment.")
@@ -149,12 +153,12 @@ def atomic() -> tuple[list, list]:
     shared.switch("A", user, now, 1)
     shared.emit("Function Allow-Request", f"{user}'s first request of the window arrives at t = {now} s. No other server is busy.", flow_in=1)
     shared.emit("window ←", f"window {now // WINDOW}.", sets={"window": now // WINDOW}, say=f"window {now // WINDOW}")
-    shared.emit("key ←", f"key “{name(key)}”.", sets={"key": key}, say=name(key))
+    shared.emit("counterKey ←", f"key “{name(key)}”.", sets={"counterKey": key}, say=name(key))
     first = store.increment(key)
-    shared.emit("ATOMIC INCREMENT", f"the store adds one to a counter that did not exist and answers {first}.", sets={"count": first}, say=f"count {first} of {LIMIT}", active=name(key), flow_store=1)
+    shared.emit("[REDIS] INCR", f"sends INCR {name(key).replace(' · ', ':')}: the store adds one to a counter that did not exist and answers {first}.", sets={"count": first}, say=f"count {first} of {LIMIT}", active=name(key), flow_store=1)
     shared.emit("If count = 1", "1: this request created the key.", say=f"count {first} of {LIMIT}", active=name(key))
-    store.expires[key] = (now // WINDOW + 1) * WINDOW
-    shared.emit("Set the key to expire", f"the store will delete “{name(key)}” at t = {store.expires[key]} s.", say=f"count {first} of {LIMIT}", active=name(key), flow_store=1)
+    store.expires[key] = now + WINDOW
+    shared.emit("[REDIS] EXPIRE", f"sends EXPIRE {name(key).replace(' · ', ':')} {WINDOW}: the store will delete “{name(key)}” at t = {store.expires[key]} s.", say=f"count {first} of {LIMIT}", active=name(key), flow_store=1)
     shared.emit("If count > limit", f"{first} ≤ {LIMIT}: within the limit.", say=f"count {first} of {LIMIT}", active=name(key))
     shared.sim.decide(True, user, f"A · {now} s")
     shared.emit("Forward the request", f"forwards {user}'s request to the API.", verdict="allowed", active=name(key), flow_api=1)
@@ -170,11 +174,11 @@ def atomic() -> tuple[list, list]:
         if phase == "arrive":
             shared.emit("Function Allow-Request", f"{user}'s request arrives at t = {now} s.", flow_in=1)
             shared.emit("window ←", f"window {window}.", sets={"window": window}, say=f"window {window}")
-            shared.emit("key ←", f"key “{name(key)}”.", sets={"key": key}, say=name(key), active=name(key))
+            shared.emit("counterKey ←", f"key “{name(key)}”.", sets={"counterKey": key}, say=name(key), active=name(key))
         elif phase == "count":
             count = store.increment(key)
             state[server] = count
-            shared.emit("ATOMIC INCREMENT", f"the store adds one and answers {count}, in one step. No other server can have been given {count}.",
+            shared.emit("[REDIS] INCR", f"sends INCR {name(key).replace(' · ', ':')}: the store adds one and answers {count}, in one step. No other server can have been given {count}.",
                         sets={"count": count}, say=f"count {count} of {LIMIT}", active=name(key), flow_store=1)
             shared.emit("If count = 1", f"{count} is not 1: the key already existed.", say=f"count {count} of {LIMIT}", active=name(key))
         else:

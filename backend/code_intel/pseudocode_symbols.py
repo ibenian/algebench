@@ -9,7 +9,8 @@ Pseudocode has no grammar, so nothing is parsed. A name is a word the text itsel
 
 What a function returns is not a name: in ``Return allowed`` the word is an outcome, a value, as ``True`` is.
 
-Every other whole-word occurrence of such a name is a reference to it, except inside a comment or a double-quoted
+A technology annotation's command text (``[SQL] SELECT … WHERE id = 7``) names nothing new, though a name used in it is
+still a reference. Every other whole-word occurrence of such a name is a reference to it, except inside a comment or a double-quoted
 string. The result has the shape the Python analyzer returns, so the panel treats both alike.
 """
 
@@ -27,6 +28,8 @@ _SET = re.compile(rf"^\s*[Ss]et\s+({_WORD})\s+to\b")
 _INTO = re.compile(rf"\binto\s+({_WORD})\s*$")
 _COMPARE = re.compile(rf"(?:\b({_WORD})\s*)?(?:≥|≤|≠|==|!=|<=|>=|(?<=\s)[<>=](?=\s))(?:\s*({_WORD})\b)?")
 _TICKED = re.compile(rf"`({_WORD})`")
+#: A technology annotation ([REDIS], [SQL]): what follows it on the line is that system's own command text.
+_TECH = re.compile(r"\[[A-Z][A-Z0-9]*\]")
 #: Words a comparison may sit next to that are English, not names.
 _NOT_NAMES = {"the", "a", "an", "is", "it", "its", "to", "of", "and", "or", "not", "if", "then", "than", "at", "in", "on", "has", "have"}
 
@@ -76,7 +79,9 @@ def analyze_pseudocode(source: str) -> dict:
             if m:
                 variables.add(m.group(1))
                 stores.add((n, m.start(1)))
-        for m in _COMPARE.finditer(visible):
+        # A comparison inside a command ([SQL] … WHERE id = 7) is the command's, not a name of the pseudocode.
+        tech = _TECH.search(visible)
+        for m in _COMPARE.finditer(visible[:tech.start()] if tech else visible):
             variables.update(w for w in m.groups() if w and w.lower() not in _NOT_NAMES)
         variables.update(m.group(1) for m in _TICKED.finditer(visible))
     references = []

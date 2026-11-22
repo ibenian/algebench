@@ -5,11 +5,14 @@ lesson is built; as it goes it tells a `Sim` what just happened (`emit`), naming
 the `Sim` snapshots what the scene draws: the diagram's texts and active pipes, the store, the log of decisions, and
 the value of every name in the function with the line that last set it.
 """
+import re
 from fractions import Fraction
 
 LIMIT = 3      # the limit every mechanism is given, so they can be compared
 WINDOW = 10    # seconds
 REJECT = 'Reject the request with "429 Too Many Requests"'
+#: A message that opens by quoting a command as the system received it, values filled in.
+_SENT = re.compile(r"^(?:Server [AB]: )?(?:Sent to Redis: |The script runs: |sends )((?:[A-Z]+) [^\n]*?)(?:\. |: )")
 
 
 def fmt(value) -> str:
@@ -41,6 +44,7 @@ class Sim:
         self.request = dict(n=0, user="", now=0)
         self.values: dict[str, str | None] = {}
         self.set_on: dict[str, int] = {}
+        self.sent: tuple[str, int] | None = None   # the last command a system was sent in this call, and its line
 
     def line_of(self, text: str) -> int:
         """The 1-based pseudocode line holding `text`: exactly one line must."""
@@ -53,6 +57,7 @@ class Sim:
         """A new call: the function's own names are unset again, its parameters and the constants are given."""
         self.request = dict(n=self.request["n"] + 1, user=user, now=now)
         self.values = {name: None for name in self.names}
+        self.sent = None
         self.set_on = {name: self.line_of(heading) for name in self.names}
         for name, value in (params if params is not None else {"user": user, "now": now}).items():
             self.values[name] = fmt(value)
@@ -76,6 +81,9 @@ class Sim:
         line = self.line_of(text)
         for name, value in (sets or {}).items():
             self.values[name], self.set_on[name] = fmt(value), line
+        said = _SENT.match(message)
+        if said:
+            self.sent = (said.group(1), line)
         keys, vals, notes = self.store_view()
         r = self.request
         frame = {
@@ -91,6 +99,8 @@ class Sim:
             "log": list(self.log), "logTag": list(self.log_tag), "logOk": list(self.log_ok), "allowed": self.allowed, "rejected": self.rejected,
             # How the requests so far came out. Not a variable of the function: a summary the scene shows.
             "tallyText": f"{self.allowed} allowed · {self.rejected} rejected",
+            # The last command as the system received it, values substituted for names, shown beside its line.
+            "sentText": f"sent: {self.sent[0]}" if self.sent else "sent: —", "ln_sent": self.sent[1] if self.sent else line,
         }
         # The function's names: each value ("—" while unset) and the line that last set it, where the panel shows it.
         for name in self.names:

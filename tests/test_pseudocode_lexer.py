@@ -85,3 +85,21 @@ def test_python_and_sql_are_unaffected():
     sql = kinds("SELECT count FROM limits WHERE user = 'ada'", "sql")
     assert (1, "keyword", "SELECT") in sql and (1, "string", "'ada'") in sql
     assert highlight("no-such-language", "x")["error"]
+
+
+def test_technology_annotations_and_their_commands():
+    # The annotation is coloured apart from everything else, and the capitals after it are that system's commands.
+    assert kinds("count ← [REDIS] ZCARD userRateLimitKey") == [(1, "operator", "←"), (1, "decorator", "[REDIS]"), (1, "builtin", "ZCARD")]
+    assert kinds("[SQL] SELECT balance FROM accounts WHERE id = 7 FOR UPDATE  // locks the row") == [
+        (1, "decorator", "[SQL]"), (1, "builtin", "SELECT"), (1, "builtin", "FROM"), (1, "builtin", "WHERE"), (1, "operator", "="),
+        (1, "number", "7"), (1, "builtin", "FOR"), (1, "builtin", "UPDATE"), (1, "comment", "// locks the row")]
+    assert kinds("    [KAFKA] PRODUCE the event to `orders`") == [(1, "decorator", "[KAFKA]"), (1, "builtin", "PRODUCE"), (1, "string", "`orders`")]
+    assert kinds("Reply with [HTTP] 429 and a Retry-After header") == [(1, "decorator", "[HTTP]"), (1, "number", "429")]
+    assert kinds("[SQL] INSERT INTO users VALUES ('ada')") == [(1, "decorator", "[SQL]"), (1, "builtin", "INSERT"), (1, "builtin", "INTO"), (1, "builtin", "VALUES"), (1, "string", "'ada'")]
+    # Lower-case operators of a framework stay plain words; only the annotation is coloured.
+    assert kinds("[FLINK] keyBy user, then window by 10 seconds") == [(1, "decorator", "[FLINK]"), (1, "number", "10")]
+    # Any bracketed capitals work the same way; a bracketed index or lower-case word is not an annotation.
+    assert kinds("[S3] PUT the file") == [(1, "decorator", "[S3]"), (1, "builtin", "PUT")]
+    assert kinds("Take items[0] and items[i], see [note] below") == [(1, "number", "0")]
+    # Without an annotation, capitals inside a sentence are still just an acronym.
+    assert kinds("Call the API over HTTP") == []

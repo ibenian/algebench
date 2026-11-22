@@ -87,8 +87,14 @@ The scenes, in teaching order (each answers what the one before leaves open):
 - A mechanism module holds its `PSEUDOCODE`, the Python that simulates it, its example (`PARTS`: one run in parts, one
   per step of the scene), its names and their hover text (`NAMES`, `FUNCTIONS`), the code's teaching `SECTIONS`, and
   its conceptual `LEAPS`, each tied to the step that brings it up.
+- A module may add `NOTES`: named annotations of its own, such as `("REDIS INCR", …)`, which replace the shared
+  catalogue's hover text for a technology tag or command (docs/pseudocode-language.md, Technology annotations).
+- `sliding_log_redis.py`, `token_bucket_redis.py`, `concurrency_redis.py`: the same mechanism as it is written for
+  Redis, with `[REDIS]` tags and real commands. Each is a code file and a run of its own, shown as its scene's last step
+  ("On Redis"), and brings one more conceptual leap: a sorted set as the log, a script for several steps, a slot that
+  expires. A step whose code uses Redis labels the diagram's store "Redis".
 - `atomic.py` runs two servers on one store with their steps interleaved. Its first step plays the race on the first
-  scene's pseudocode (the fixed window); its second plays the same requests on its own, atomic version.
+  scene's pseudocode (the fixed window); its second plays the same requests on its own, atomic version, written with `[REDIS] INCR` and `[REDIS] EXPIRE`.
 - `build.py`: lays out every scene the same way (a `system_dag` of client, limiter, API and store; the store's
   entries; the log of decisions; the function's names as value rows) and writes the lesson. A scene's doc opens with
   the conceptual-leap count and the ordered list; a leap's problem and insight go to the tutor as its step's `prompt`.

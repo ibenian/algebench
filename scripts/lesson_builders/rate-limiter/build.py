@@ -14,13 +14,16 @@ ROOT = HERE.parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(HERE))
 from _json_format import dumps_compact_leaves  # noqa: E402
-import atomic, concurrency, fixed_window, gcra, leaky_bucket, sliding_counter, sliding_log, token_bucket  # noqa: E402,E401
+import atomic, concurrency, concurrency_redis, fixed_window, gcra, leaky_bucket, sliding_counter, sliding_log, sliding_log_redis, token_bucket, token_bucket_redis  # noqa: E402,E401
 
 #: The scenes, in teaching order: each one answers what the one before it leaves open.
 MECHANISMS = [fixed_window, sliding_log, sliding_counter, token_bucket, leaky_bucket, gcra, concurrency, atomic]
+#: Code a scene shows in a step of its own (the mechanism as written for Redis), listed after its scene's file.
+ALSO = {sliding_log: sliding_log_redis, token_bucket: token_bucket_redis, concurrency: concurrency_redis}
+FILES = [f for m in MECHANISMS for f in (m, ALSO.get(m)) if f]
 OUT = ROOT / 'scenes' / 'draft' / 'rate-limiter.json'
 GREEN, RED = '#77bfae', '#e8776f'
-RANGE = [[-9, 9], [-9, 6], [-2, 2]]
+RANGE = [[-9, 9], [-12, 6], [-2, 2]]
 
 
 def line_of(source, text):
@@ -50,28 +53,30 @@ def elements(table, shown, labels, pair=False):
     ref = lambda text: {'file': shown.ID, 'line': line_of(shown.PSEUDOCODE, text)}
     heading = shown.PSEUDOCODE.split('\n')[0]
     port = lambda id, side, offset=0: {'id': id, 'side': side, 'offset': offset}
-    block = lambda id, label, kind, x, y, text, ports, w=4.0: {
+    block = lambda id, label, kind, x, y, text, ports, w=3.6: {
         'id': id, 'label': label, 'kind': kind, 'position': [x, y, 0], 'size': [w, 1.9, 0.18], 'textExpr': col(text), 'ports': ports,
         'codeRef': {'file': shown.ID, 'line': 1}}
     wire = lambda id, a, b, flow, **more: {'id': id, 'from': {'block': a[0], 'port': a[1]}, 'to': {'block': b[0], 'port': b[1]}, 'activeExpr': col(flow), **more}
-    drop = -2.6 if pair else 0   # two limiters stand one above the other: everything under them moves down
+    drop = -3.6 if pair else -0.6   # room under the diagram; two limiters stand one above the other, so more
+    # Code written for Redis says so in the diagram too: the store is Redis.
+    on_redis = '[REDIS]' in shown.PSEUDOCODE
     if pair:
         blocks = [
-            block('client', 'Client', 'client', -4.8, 2.0, 'clientText', [port('a', 'right', 0.5), port('b', 'right', -0.5)]),
-            block('a', 'Limiter A', 'gateway', 0.0, 3.3, 'aText', [port('in', 'left', 0.45), port('out', 'right'), port('store', 'left', -0.45)]),
-            block('b', 'Limiter B', 'gateway', 0.0, 0.7, 'bText', [port('in', 'left'), port('out', 'right'), port('store', 'bottom', -0.6)]),
-            block('api', 'API', 'service', 4.8, 2.0, 'apiText', [port('a', 'left', 0.5), port('b', 'left', -0.5)]),
-            block('store', 'Shared store', 'database', -2.4, -2.5, 'storeText', [port('a', 'top', -0.7), port('b', 'top', 0.7)]),
+            block('client', 'Client', 'client', -5.8, 2.0, 'clientText', [port('a', 'right', 0.5), port('b', 'right', -0.5)]),
+            block('a', 'Limiter A', 'gateway', 0.0, 3.7, 'aText', [port('in', 'left', 0.45), port('out', 'right'), port('store', 'left', -0.45)]),
+            block('b', 'Limiter B', 'gateway', 0.0, 0.3, 'bText', [port('in', 'left'), port('out', 'right'), port('store', 'bottom', -0.6)]),
+            block('api', 'API', 'service', 5.8, 2.0, 'apiText', [port('a', 'left', 0.5), port('b', 'left', -0.5)]),
+            block('store', 'Redis (shared)' if on_redis else 'Shared store', 'database', -2.9, -3.2, 'storeText', [port('a', 'top', -0.7), port('b', 'top', 0.7)]),
         ]
         wires = [wire(f'request-{x}', ('client', x), (x, 'in'), f'flow_in_{x}') for x in 'ab']
         wires += [wire(f'forward-{x}', (x, 'out'), ('api', x), f'flow_api_{x}', activeColor=GREEN) for x in 'ab']
         wires += [wire(f'counter-{x}', (x, 'store'), ('store', x), f'flow_store_{x}') for x in 'ab']
     else:
         blocks = [
-            block('client', 'Client', 'client', -4.8, 3.2, 'clientText', [port('out', 'right', 0.35), port('back', 'right', -0.35)]),
+            block('client', 'Client', 'client', -5.8, 3.2, 'clientText', [port('out', 'right', 0.35), port('back', 'right', -0.35)]),
             block('limiter', 'Rate limiter', 'gateway', 0.0, 3.2, 'limiterText', [port('in', 'left', 0.35), port('refuse', 'left', -0.35), port('out', 'right'), port('store', 'bottom', -0.6)]),
-            block('api', 'API', 'service', 4.8, 3.2, 'apiText', [port('in', 'left')]),
-            block('store', 'Store', 'database', -2.4, 0.1, 'storeText', [port('io', 'top')]),
+            block('api', 'API', 'service', 5.8, 3.2, 'apiText', [port('in', 'left')]),
+            block('store', 'Redis' if on_redis else 'Store', 'database', -2.9, -0.5, 'storeText', [port('io', 'top')]),
         ]
         wires = [wire('request', ('client', 'out'), ('limiter', 'in'), 'flow_in'), wire('refuse', ('limiter', 'refuse'), ('client', 'back'), 'flow_reject', activeColor=RED),
                  wire('forward', ('limiter', 'out'), ('api', 'in'), 'flow_api', activeColor=GREEN), wire('counter', ('limiter', 'store'), ('store', 'io'), 'flow_store')]
@@ -92,6 +97,10 @@ def elements(table, shown, labels, pair=False):
         # The function's names: the Code panel reads these rows and shows each value beside the line that last set it (ln_<name>).
         *[{'id': name, 'type': 'expression_label', 'position': [4.4, -2.0 + drop, 0], 'textExpr': col(f'{name}Text'),
            'codeRef': {'file': shown.ID, 'lineExpr': col(f'ln_{name}')}} for name in names],
+        # The command a tagged line really sent, with values in place of names, beside that line in the Code panel.
+        # In the view it stands alone above the diagram, so the names' panel keeps its width.
+        *([{'id': 'sent', 'type': 'expression_label', 'position': [0, 6.4 if pair else 5.6, 0], 'textExpr': col('sentText'),
+            'codeRef': {'file': shown.ID, 'lineExpr': col('ln_sent')}}] if on_redis else []),
         # Summaries: not names of the function, so tied to no line.
         *([{'id': 'server', 'type': 'expression_label', 'position': [4.4, -2.0 + drop, 0], 'textExpr': col('serverText')}] if pair else []),
         {'id': 'tally', 'type': 'expression_label', 'position': [4.4, -2.0 + drop, 0], 'textExpr': col('tallyText')},
@@ -99,8 +108,8 @@ def elements(table, shown, labels, pair=False):
 
 
 def camera(pair):
-    y = -2.4 if pair else -1.4
-    return {'position': [0, y, 20 if pair else 18], 'target': [0, y, 0]}
+    y = -3.0 if pair else -1.8
+    return {'position': [0, y, 22 if pair else 19], 'target': [0, y, 0]}
 
 
 def markdown(mod, k):
@@ -115,9 +124,9 @@ def markdown(mod, k):
 
 
 def build():
-    by_id = {m.ID: m for m in MECHANISMS}
+    by_id = {m.ID: m for m in FILES}
     files = {m.ID: {'id': m.ID, 'path': m.PATH, 'language': 'pseudocode', 'source': m.PSEUDOCODE, 'sections': sections(m),
-                    'annotations': [{'name': n, 'text': t} for n, t in [*m.FUNCTIONS.items(), *m.NAMES]], 'locations': []} for m in MECHANISMS}
+                    'annotations': [{'name': n, 'text': t} for n, t in [*m.FUNCTIONS.items(), *m.NAMES, *getattr(m, 'NOTES', [])]], 'locations': []} for m in FILES}
     scenes = []
     for k, mod in enumerate(MECHANISMS):
         run = mod.run()
@@ -141,7 +150,7 @@ def build():
                 'prompt': (f"This step is about one design decision of a rate limiter ({mod.TITLE.lower()}): {leap['title']}. The problem it answers: {leap['problem']} "
                            f"The insight: {leap['insight']} Lead the learner to it with questions about what they see in the run (what is read, what is written, what the "
                            "store holds) before stating it. The code is pseudocode: talk about what the system does, not about syntax."),
-                'add': elements(table, shown, (mod.STORE_LABEL, mod.NOTES_LABEL), pair),
+                'add': elements(table, shown, (shown.STORE_LABEL, shown.NOTES_LABEL) if shown is not fixed_window or mod is fixed_window else (mod.STORE_LABEL, mod.NOTES_LABEL), pair),
             })
         first = by_id[shows.get(next(iter(run['frames'])), mod.ID)]
         scenes.append({
