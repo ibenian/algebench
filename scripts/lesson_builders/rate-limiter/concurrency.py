@@ -45,15 +45,15 @@ LEAPS = [
      "insight": "Count the request out when it ends, on every path: success, error, timeout, a dropped connection. A slot that is not given back is lost, which is why real systems also give each slot an expiry."},
 ]
 STEPS = {
-    "in-flight": ("Slots fill up", "ada starts three slow requests one after another. None has finished yet."),
+    "in-flight": ("Slots fill up", "ada starts three slow requests one after another, and bob one. None has finished yet."),
     "release": ("A slot comes back", "One request finishes. Watch what ada can do then."),
 }
 LEAVES_OPEN = ("Every scene so far had one limiter server. With two, each reads the store, decides, and writes, and their steps can interleave. "
                "The last scene shows what that breaks and how one atomic step fixes it.")
 #: (kind, user, now, request id)
 PARTS = [
-    ("in-flight", [("start", "ada", 1, "r1"), ("start", "ada", 2, "r2"), ("start", "ada", 3, "r3")]),
-    ("release", [("finish", "ada", 6, "r1"), ("start", "ada", 7, "r4"), ("finish", "ada", 8, "r2")]),
+    ("in-flight", [("start", "ada", 1, "r1"), ("start", "ada", 2, "r2"), ("start", "bob", 3, "b1"), ("start", "ada", 4, "r3")]),
+    ("release", [("finish", "ada", 6, "r1"), ("start", "ada", 7, "r4"), ("finish", "bob", 8, "b1"), ("finish", "ada", 9, "r2")]),
 ]
 
 

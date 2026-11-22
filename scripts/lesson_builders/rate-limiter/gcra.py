@@ -46,14 +46,14 @@ LEAPS = [
      "insight": "Allow the user to be ahead of schedule by a tolerance. How far due is ahead of now is exactly how much burst they have used; past the tolerance, refuse."},
 ]
 STEPS = {
-    "schedule": ("The schedule moves on", "ada sends requests faster than one per interval. Watch due run ahead of now."),
+    "schedule": ("The schedule moves on", "ada sends requests faster than one per interval. Watch her due time run ahead of now; bob has a schedule of his own."),
     "ahead": ("Too far ahead", "ada keeps going, then waits. Watch due − now against the tolerance."),
 }
 LEAVES_OPEN = ("Every version so far limits how often requests start. None knows how long they take: ten slow requests at once can sink a service that a "
                "rate limit says is fine. The next scene limits what is in flight.")
 PARTS = [
-    ("schedule", [("ada", 1), ("ada", 2), ("ada", 3)]),
-    ("ahead", [("ada", 4), ("ada", 5), ("ada", 8), ("ada", 20)]),
+    ("schedule", [("ada", 1), ("ada", 2), ("ada", 3), ("bob", 3)]),
+    ("ahead", [("ada", 4), ("ada", 5), ("bob", 6), ("ada", 8), ("ada", 20)]),
 ]
 
 

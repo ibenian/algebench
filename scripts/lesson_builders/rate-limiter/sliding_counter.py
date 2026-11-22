@@ -50,13 +50,13 @@ LEAPS = [
      "insight": "The estimate assumes they were spread evenly. When they were bunched late, it undercounts a little and lets one through that the log would refuse. Two numbers per user buy an answer that is close, and the error shrinks as limits grow."},
 ]
 STEPS = {
-    "weigh": ("Two counters, one estimate", "ada fills one window, then sends early in the next. Watch the estimate at t = 11 s."),
+    "weigh": ("Two counters, one estimate", "ada fills one window (bob's one request has its own counter), then sends early in the next. Watch the estimate at t = 11 s."),
     "approximate": ("Where the estimate is off", "The log refused the request at t = 11 s; the estimate let it through. Watch the estimate as the window moves on."),
 }
 LEAVES_OPEN = ("Counting what happened, exactly or roughly, treats every moment alike: there is no way to say “short bursts are fine, as long as the long-run "
                "rate holds”. The next scene stops counting the past and keeps an allowance instead.")
 PARTS = [
-    ("weigh", [("ada", 6), ("ada", 8), ("ada", 9), ("ada", 11)]),
+    ("weigh", [("ada", 6), ("ada", 8), ("bob", 9), ("ada", 9), ("ada", 11)]),
     ("approximate", [("ada", 12), ("ada", 13), ("ada", 16), ("ada", 17)]),
 ]
 

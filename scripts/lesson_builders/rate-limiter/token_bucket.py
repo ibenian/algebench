@@ -50,14 +50,14 @@ LEAPS = [
      "insight": "Store the time of the last update. On each request, add (now − last) × rate tokens, capped at the capacity. The refill is computed when it is needed, from two numbers."},
 ]
 STEPS = {
-    "burst": ("Spend a full bucket", "ada sends three requests in three seconds, then a fourth."),
+    "burst": ("Spend a full bucket", "ada sends three requests in three seconds, then a fourth. bob's first request finds his own bucket full."),
     "refill": ("The bucket refills", "Time passes between requests. Watch tokens grow before each decision."),
 }
 LEAVES_OPEN = ("A burst goes straight through to the API all at once. When the service behind must never see more than a steady trickle, bursts have to be "
                "smoothed, not just bounded. The next scene queues them.")
 PARTS = [
-    ("burst", [("ada", 1), ("ada", 2), ("ada", 3), ("ada", 4)]),
-    ("refill", [("ada", 5), ("ada", 6), ("ada", 12)]),
+    ("burst", [("ada", 1), ("ada", 2), ("ada", 3), ("bob", 3), ("ada", 4)]),
+    ("refill", [("ada", 5), ("ada", 6), ("bob", 9), ("ada", 12)]),
 ]
 
 

@@ -42,14 +42,14 @@ LEAPS = [
      "insight": "Drop the old times at the start of every request, before counting. The log is cleaned by the very requests that read it."},
 ]
 STEPS = {
-    "edge": ("Across the old window's edge", "ada sends three requests late in one clock window and one early in the next."),
-    "slide": ("The window slides", "Time passes. Watch a time leave the log, and a request get through because of it."),
+    "edge": ("Across the old window's edge", "ada sends three requests late in one clock window and one early in the next. bob sends one in between: his log is his own."),
+    "slide": ("The window slides", "Time passes. Watch a time leave ada's log, and a request get through because of it, while bob's log goes its own way."),
 }
 LEAVES_OPEN = (f"The store keeps one time per request: with a limit of 10,000 an hour, that is up to 10,000 numbers per user. "
                "The next scene gets close to the same answer with two counters.")
 PARTS = [
-    ("edge", [("ada", 6), ("ada", 8), ("ada", 9), ("ada", 11)]),
-    ("slide", [("ada", 13), ("ada", 16), ("ada", 17)]),
+    ("edge", [("ada", 6), ("ada", 8), ("ada", 9), ("bob", 10), ("ada", 11)]),
+    ("slide", [("ada", 13), ("bob", 14), ("ada", 16), ("ada", 17)]),
 ]
 
 

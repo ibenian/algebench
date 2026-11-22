@@ -86,7 +86,7 @@ def elements(table, shown, labels, pair=False):
          'showIndices': False, 'lengthExpr': f"arrayCount({col('notes')})", 'valueExpr': f"arrayAt({col('notes')}, idx)", 'axisLabels': 'plane', 'color': '#8fa8be'},
         # Every request so far, tagged with when it came: green got through, red was refused. A list, not a dictionary
         # (two requests may share a tag), so an array whose cells show a tag where an array shows its index.
-        {'id': 'decisions', 'type': 'array', 'label': 'requests so far', 'labelPosition': [-3.4, -5.6 + drop, 0], 'itemType': 'string', 'origin': [-6.0, -6.7 + drop, 0],
+        {'id': 'decisions', 'type': 'array', 'label': 'served requests so far', 'labelPosition': [-3.4, -5.6 + drop, 0], 'itemType': 'string', 'origin': [-6.0, -6.7 + drop, 0],
          'cellSize': 1.5, 'lengthExpr': f"arrayCount({col('log')})", 'keyExpr': f"arrayAt({col('logTag')}, idx)", 'valueExpr': f"arrayAt({col('log')}, idx)",
          'axisLabels': 'plane', 'colorExpr': f"arrayAt({col('logOk')}, idx) == 1 ? '{GREEN}' : '{RED}'"},
         # The function's names: the Code panel reads these rows and shows each value beside the line that last set it (ln_<name>).

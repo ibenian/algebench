@@ -52,14 +52,14 @@ LEAPS = [
      "insight": "Give the bucket a capacity. A request that would overflow it is refused at once, which also bounds the longest wait: capacity ÷ rate."},
 ]
 STEPS = {
-    "smooth": ("A burst is smoothed", "ada sends three requests in three seconds. Watch the wait each one is given."),
+    "smooth": ("A burst is smoothed", "ada sends three requests in three seconds. Watch the wait each one is given; bob, alone in his bucket, does not wait."),
     "overflow": ("The bucket overflows", "More arrive than drain. Watch the level reach the capacity."),
 }
 LEAVES_OPEN = ("A token bucket and a leaky bucket each keep two numbers per user and need a refill or drain computed from elapsed time. The next scene gets "
                "the same burst-then-steady behaviour from a single stored time.")
 PARTS = [
-    ("smooth", [("ada", 1), ("ada", 2), ("ada", 3)]),
-    ("overflow", [("ada", 4), ("ada", 5), ("ada", 6), ("ada", 9)]),
+    ("smooth", [("ada", 1), ("ada", 2), ("ada", 3), ("bob", 3)]),
+    ("overflow", [("ada", 4), ("ada", 5), ("ada", 6), ("bob", 7), ("ada", 9)]),
 ]
 
 
