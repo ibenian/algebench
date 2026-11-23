@@ -6329,6 +6329,18 @@
                   "lane": 1
                 },
                 {"color": "#8fa8be", "opacity": 0.35, "thickness": 2.9, "countExpr": "1", "startExpr": "tnow - 0.04", "endExpr": "tnow + 0.04", "lane": 1}
+              ],
+              "series": [
+                {
+                  "id": "edge-10-label",
+                  "color": "#ffffff",
+                  "kind": "points",
+                  "size": 1,
+                  "x": [10, 10],
+                  "y": [2.35, 2.35],
+                  "pointLabelWidth": 4,
+                  "pointLabelExpr": "i == 0 ? 'window edge' : ''"
+                }
               ]
             },
             {
@@ -6350,6 +6362,16 @@
                   "opacity": 0.6,
                   "x": [10, 10],
                   "y": [0, 11]
+                },
+                {
+                  "id": "edge-10-label",
+                  "color": "#ffffff",
+                  "kind": "points",
+                  "size": 1,
+                  "x": [10, 10],
+                  "y": [10.34, 10.34],
+                  "pointLabelWidth": 4,
+                  "pointLabelExpr": "i == 0 ? 'window edge' : ''"
                 },
                 {"id": "recent", "label": "really, in the last 10 s", "color": "#77bfae", "n": 321, "xExpr": "i * 20 / 320", "yExpr": "((arrayAt(dataTable('fixedPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 0) > x - 10) * (arrayAt(dataTable('fixedPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 0) <= x) + (arrayAt(dataTable('fixedPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 1) > x - 10) * (arrayAt(dataTable('fixedPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 1) <= x) + (arrayAt(dataTable('fixedPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 2) > x - 10) * (arrayAt(dataTable('fixedPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 2) <= x) + (arrayAt(dataTable('fixedPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 3) > x - 10) * (arrayAt(dataTable('fixedPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 3) <= x) + (arrayAt(dataTable('fixedPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 4) > x - 10) * (arrayAt(dataTable('fixedPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 4) <= x) + (arrayAt(dataTable('fixedPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 5) > x - 10) * (arrayAt(dataTable('fixedPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 5) <= x) + (arrayAt(dataTable('fixedPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 6) > x - 10) * (arrayAt(dataTable('fixedPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 6) <= x) + (arrayAt(dataTable('fixedPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 7) > x - 10) * (arrayAt(dataTable('fixedPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 7) <= x) + (arrayAt(dataTable('fixedPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 8) > x - 10) * (arrayAt(dataTable('fixedPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 8) <= x) + (arrayAt(dataTable('fixedPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 9) > x - 10) * (arrayAt(dataTable('fixedPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 9) <= x) + (arrayAt(dataTable('fixedPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 10) > x - 10) * (arrayAt(dataTable('fixedPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 10) <= x) + (arrayAt(dataTable('fixedPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 11) > x - 10) * (arrayAt(dataTable('fixedPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 11) <= x) + (arrayAt(dataTable('fixedPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 12) > x - 10) * (arrayAt(dataTable('fixedPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 12) <= x) + (arrayAt(dataTable('fixedPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 13) > x - 10) * (arrayAt(dataTable('fixedPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 13) <= x) + (arrayAt(dataTable('fixedPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 14) > x - 10) * (arrayAt(dataTable('fixedPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 14) <= x) + (arrayAt(dataTable('fixedPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 15) > x - 10) * (arrayAt(dataTable('fixedPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 15) <= x))"},
                 {"id": "counter", "label": "the window's counter", "color": "#e0b060", "n": 321, "xExpr": "i * 20 / 320", "yExpr": "((arrayAt(dataTable('fixedPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 0) >= 10 * floor(x / 10)) * (arrayAt(dataTable('fixedPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 0) <= x) + (arrayAt(dataTable('fixedPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 1) >= 10 * floor(x / 10)) * (arrayAt(dataTable('fixedPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 1) <= x) + (arrayAt(dataTable('fixedPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 2) >= 10 * floor(x / 10)) * (arrayAt(dataTable('fixedPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 2) <= x) + (arrayAt(dataTable('fixedPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 3) >= 10 * floor(x / 10)) * (arrayAt(dataTable('fixedPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 3) <= x) + (arrayAt(dataTable('fixedPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 4) >= 10 * floor(x / 10)) * (arrayAt(dataTable('fixedPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 4) <= x) + (arrayAt(dataTable('fixedPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 5) >= 10 * floor(x / 10)) * (arrayAt(dataTable('fixedPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 5) <= x) + (arrayAt(dataTable('fixedPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 6) >= 10 * floor(x / 10)) * (arrayAt(dataTable('fixedPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 6) <= x) + (arrayAt(dataTable('fixedPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 7) >= 10 * floor(x / 10)) * (arrayAt(dataTable('fixedPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 7) <= x) + (arrayAt(dataTable('fixedPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 8) >= 10 * floor(x / 10)) * (arrayAt(dataTable('fixedPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 8) <= x) + (arrayAt(dataTable('fixedPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 9) >= 10 * floor(x / 10)) * (arrayAt(dataTable('fixedPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 9) <= x) + (arrayAt(dataTable('fixedPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 10) >= 10 * floor(x / 10)) * (arrayAt(dataTable('fixedPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 10) <= x) + (arrayAt(dataTable('fixedPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 11) >= 10 * floor(x / 10)) * (arrayAt(dataTable('fixedPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 11) <= x) + (arrayAt(dataTable('fixedPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 12) >= 10 * floor(x / 10)) * (arrayAt(dataTable('fixedPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 12) <= x) + (arrayAt(dataTable('fixedPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 13) >= 10 * floor(x / 10)) * (arrayAt(dataTable('fixedPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 13) <= x) + (arrayAt(dataTable('fixedPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 14) >= 10 * floor(x / 10)) * (arrayAt(dataTable('fixedPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 14) <= x) + (arrayAt(dataTable('fixedPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 15) >= 10 * floor(x / 10)) * (arrayAt(dataTable('fixedPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 15) <= x))"},
@@ -12393,6 +12415,18 @@
                   "lane": 1
                 },
                 {"color": "#8fa8be", "opacity": 0.35, "thickness": 2.9, "countExpr": "1", "startExpr": "tnow - 0.04", "endExpr": "tnow + 0.04", "lane": 1}
+              ],
+              "series": [
+                {
+                  "id": "edge-10-label",
+                  "color": "#ffffff",
+                  "kind": "points",
+                  "size": 1,
+                  "x": [10, 10],
+                  "y": [2.35, 2.35],
+                  "pointLabelWidth": 4,
+                  "pointLabelExpr": "i == 0 ? 'window edge' : ''"
+                }
               ]
             },
             {
@@ -12414,6 +12448,16 @@
                   "opacity": 0.6,
                   "x": [10, 10],
                   "y": [0, 7]
+                },
+                {
+                  "id": "edge-10-label",
+                  "color": "#ffffff",
+                  "kind": "points",
+                  "size": 1,
+                  "x": [10, 10],
+                  "y": [6.58, 6.58],
+                  "pointLabelWidth": 4,
+                  "pointLabelExpr": "i == 0 ? 'window edge' : ''"
                 },
                 {"id": "clock", "label": "a fixed window's counter, for contrast", "color": "#e0b060", "n": 321, "xExpr": "i * 20 / 320", "yExpr": "((arrayAt(dataTable('slidingPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 0) >= 10 * floor(x / 10)) * (arrayAt(dataTable('slidingPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 0) <= x) + (arrayAt(dataTable('slidingPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 1) >= 10 * floor(x / 10)) * (arrayAt(dataTable('slidingPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 1) <= x) + (arrayAt(dataTable('slidingPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 2) >= 10 * floor(x / 10)) * (arrayAt(dataTable('slidingPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 2) <= x) + (arrayAt(dataTable('slidingPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 3) >= 10 * floor(x / 10)) * (arrayAt(dataTable('slidingPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 3) <= x) + (arrayAt(dataTable('slidingPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 4) >= 10 * floor(x / 10)) * (arrayAt(dataTable('slidingPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 4) <= x) + (arrayAt(dataTable('slidingPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 5) >= 10 * floor(x / 10)) * (arrayAt(dataTable('slidingPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 5) <= x) + (arrayAt(dataTable('slidingPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 6) >= 10 * floor(x / 10)) * (arrayAt(dataTable('slidingPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 6) <= x) + (arrayAt(dataTable('slidingPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 7) >= 10 * floor(x / 10)) * (arrayAt(dataTable('slidingPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 7) <= x) + (arrayAt(dataTable('slidingPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 8) >= 10 * floor(x / 10)) * (arrayAt(dataTable('slidingPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 8) <= x) + (arrayAt(dataTable('slidingPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 9) >= 10 * floor(x / 10)) * (arrayAt(dataTable('slidingPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 9) <= x) + (arrayAt(dataTable('slidingPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 10) >= 10 * floor(x / 10)) * (arrayAt(dataTable('slidingPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 10) <= x) + (arrayAt(dataTable('slidingPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 11) >= 10 * floor(x / 10)) * (arrayAt(dataTable('slidingPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 11) <= x) + (arrayAt(dataTable('slidingPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 12) >= 10 * floor(x / 10)) * (arrayAt(dataTable('slidingPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 12) <= x) + (arrayAt(dataTable('slidingPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 13) >= 10 * floor(x / 10)) * (arrayAt(dataTable('slidingPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 13) <= x) + (arrayAt(dataTable('slidingPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 14) >= 10 * floor(x / 10)) * (arrayAt(dataTable('slidingPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 14) <= x) + (arrayAt(dataTable('slidingPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 15) >= 10 * floor(x / 10)) * (arrayAt(dataTable('slidingPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 15) <= x))"},
                 {"id": "size", "label": "the log: times under 10 s old", "color": "#77bfae", "n": 321, "xExpr": "i * 20 / 320", "yExpr": "((arrayAt(dataTable('slidingPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 0) > x - 10) * (arrayAt(dataTable('slidingPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 0) <= x) + (arrayAt(dataTable('slidingPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 1) > x - 10) * (arrayAt(dataTable('slidingPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 1) <= x) + (arrayAt(dataTable('slidingPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 2) > x - 10) * (arrayAt(dataTable('slidingPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 2) <= x) + (arrayAt(dataTable('slidingPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 3) > x - 10) * (arrayAt(dataTable('slidingPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 3) <= x) + (arrayAt(dataTable('slidingPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 4) > x - 10) * (arrayAt(dataTable('slidingPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 4) <= x) + (arrayAt(dataTable('slidingPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 5) > x - 10) * (arrayAt(dataTable('slidingPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 5) <= x) + (arrayAt(dataTable('slidingPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 6) > x - 10) * (arrayAt(dataTable('slidingPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 6) <= x) + (arrayAt(dataTable('slidingPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 7) > x - 10) * (arrayAt(dataTable('slidingPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 7) <= x) + (arrayAt(dataTable('slidingPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 8) > x - 10) * (arrayAt(dataTable('slidingPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 8) <= x) + (arrayAt(dataTable('slidingPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 9) > x - 10) * (arrayAt(dataTable('slidingPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 9) <= x) + (arrayAt(dataTable('slidingPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 10) > x - 10) * (arrayAt(dataTable('slidingPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 10) <= x) + (arrayAt(dataTable('slidingPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 11) > x - 10) * (arrayAt(dataTable('slidingPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 11) <= x) + (arrayAt(dataTable('slidingPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 12) > x - 10) * (arrayAt(dataTable('slidingPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 12) <= x) + (arrayAt(dataTable('slidingPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 13) > x - 10) * (arrayAt(dataTable('slidingPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 13) <= x) + (arrayAt(dataTable('slidingPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 14) > x - 10) * (arrayAt(dataTable('slidingPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 14) <= x) + (arrayAt(dataTable('slidingPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 15) > x - 10) * (arrayAt(dataTable('slidingPlay', (round(gap / 0.5 - 1) * 25 + (limit - 1) * 5 + (start - 1) / 2), 'okAt'), 15) <= x))"},
@@ -20770,6 +20814,18 @@
                   "lane": 1
                 },
                 {"color": "#6c7f8f", "countExpr": "cur", "startExpr": "(10 + (i + 0.5) * 10 / max(cur, 1)) - 0.12", "endExpr": "(10 + (i + 0.5) * 10 / max(cur, 1)) + 0.12", "lane": 0, "highlightExpr": "((10 + (i + 0.5) * 10 / max(cur, 1)) > tnow - 10) and ((10 + (i + 0.5) * 10 / max(cur, 1)) <= tnow)"}
+              ],
+              "series": [
+                {
+                  "id": "edge-10-label",
+                  "color": "#ffffff",
+                  "kind": "points",
+                  "size": 1,
+                  "x": [10, 10],
+                  "y": [2.35, 2.35],
+                  "pointLabelWidth": 4,
+                  "pointLabelExpr": "i == 0 ? 'window edge' : ''"
+                }
               ]
             },
             {
@@ -20791,6 +20847,16 @@
                   "opacity": 0.6,
                   "x": [10, 10],
                   "y": [0, 8]
+                },
+                {
+                  "id": "edge-10-label",
+                  "color": "#ffffff",
+                  "kind": "points",
+                  "size": 1,
+                  "x": [10, 10],
+                  "y": [7.5, 7.5],
+                  "pointLabelWidth": 4,
+                  "pointLabelExpr": "i == 0 ? 'window edge' : ''"
                 },
                 {"id": "true", "label": "true count", "color": "#77bfae", "n": 161, "xExpr": "0 + i * 20 / 160", "yExpr": "((0 < prev) * ((10 * ((0 + 0.5) / max(prev, 1)) ^ (2 ^ (-2 * late))) > x - 10) * ((10 * ((0 + 0.5) / max(prev, 1)) ^ (2 ^ (-2 * late))) <= x) + (1 < prev) * ((10 * ((1 + 0.5) / max(prev, 1)) ^ (2 ^ (-2 * late))) > x - 10) * ((10 * ((1 + 0.5) / max(prev, 1)) ^ (2 ^ (-2 * late))) <= x) + (2 < prev) * ((10 * ((2 + 0.5) / max(prev, 1)) ^ (2 ^ (-2 * late))) > x - 10) * ((10 * ((2 + 0.5) / max(prev, 1)) ^ (2 ^ (-2 * late))) <= x) + (3 < prev) * ((10 * ((3 + 0.5) / max(prev, 1)) ^ (2 ^ (-2 * late))) > x - 10) * ((10 * ((3 + 0.5) / max(prev, 1)) ^ (2 ^ (-2 * late))) <= x) + (4 < prev) * ((10 * ((4 + 0.5) / max(prev, 1)) ^ (2 ^ (-2 * late))) > x - 10) * ((10 * ((4 + 0.5) / max(prev, 1)) ^ (2 ^ (-2 * late))) <= x) + (5 < prev) * ((10 * ((5 + 0.5) / max(prev, 1)) ^ (2 ^ (-2 * late))) > x - 10) * ((10 * ((5 + 0.5) / max(prev, 1)) ^ (2 ^ (-2 * late))) <= x) + (0 < cur) * ((10 + (0 + 0.5) * 10 / max(cur, 1)) > x - 10) * ((10 + (0 + 0.5) * 10 / max(cur, 1)) <= x) + (1 < cur) * ((10 + (1 + 0.5) * 10 / max(cur, 1)) > x - 10) * ((10 + (1 + 0.5) * 10 / max(cur, 1)) <= x) + (2 < cur) * ((10 + (2 + 0.5) * 10 / max(cur, 1)) > x - 10) * ((10 + (2 + 0.5) * 10 / max(cur, 1)) <= x) + (3 < cur) * ((10 + (3 + 0.5) * 10 / max(cur, 1)) > x - 10) * ((10 + (3 + 0.5) * 10 / max(cur, 1)) <= x) + (4 < cur) * ((10 + (4 + 0.5) * 10 / max(cur, 1)) > x - 10) * ((10 + (4 + 0.5) * 10 / max(cur, 1)) <= x) + (5 < cur) * ((10 + (5 + 0.5) * 10 / max(cur, 1)) > x - 10) * ((10 + (5 + 0.5) * 10 / max(cur, 1)) <= x))"},
                 {"id": "estimate", "label": "estimate", "color": "#e0b060", "n": 161, "xExpr": "0 + i * 20 / 160", "yExpr": "((x < 10) * ((0 < prev) * ((10 * ((0 + 0.5) / max(prev, 1)) ^ (2 ^ (-2 * late))) >= 0) * ((10 * ((0 + 0.5) / max(prev, 1)) ^ (2 ^ (-2 * late))) < 10) * ((10 * ((0 + 0.5) / max(prev, 1)) ^ (2 ^ (-2 * late))) <= x) + (1 < prev) * ((10 * ((1 + 0.5) / max(prev, 1)) ^ (2 ^ (-2 * late))) >= 0) * ((10 * ((1 + 0.5) / max(prev, 1)) ^ (2 ^ (-2 * late))) < 10) * ((10 * ((1 + 0.5) / max(prev, 1)) ^ (2 ^ (-2 * late))) <= x) + (2 < prev) * ((10 * ((2 + 0.5) / max(prev, 1)) ^ (2 ^ (-2 * late))) >= 0) * ((10 * ((2 + 0.5) / max(prev, 1)) ^ (2 ^ (-2 * late))) < 10) * ((10 * ((2 + 0.5) / max(prev, 1)) ^ (2 ^ (-2 * late))) <= x) + (3 < prev) * ((10 * ((3 + 0.5) / max(prev, 1)) ^ (2 ^ (-2 * late))) >= 0) * ((10 * ((3 + 0.5) / max(prev, 1)) ^ (2 ^ (-2 * late))) < 10) * ((10 * ((3 + 0.5) / max(prev, 1)) ^ (2 ^ (-2 * late))) <= x) + (4 < prev) * ((10 * ((4 + 0.5) / max(prev, 1)) ^ (2 ^ (-2 * late))) >= 0) * ((10 * ((4 + 0.5) / max(prev, 1)) ^ (2 ^ (-2 * late))) < 10) * ((10 * ((4 + 0.5) / max(prev, 1)) ^ (2 ^ (-2 * late))) <= x) + (5 < prev) * ((10 * ((5 + 0.5) / max(prev, 1)) ^ (2 ^ (-2 * late))) >= 0) * ((10 * ((5 + 0.5) / max(prev, 1)) ^ (2 ^ (-2 * late))) < 10) * ((10 * ((5 + 0.5) / max(prev, 1)) ^ (2 ^ (-2 * late))) <= x) + (0 < cur) * ((10 + (0 + 0.5) * 10 / max(cur, 1)) >= 0) * ((10 + (0 + 0.5) * 10 / max(cur, 1)) < 10) * ((10 + (0 + 0.5) * 10 / max(cur, 1)) <= x) + (1 < cur) * ((10 + (1 + 0.5) * 10 / max(cur, 1)) >= 0) * ((10 + (1 + 0.5) * 10 / max(cur, 1)) < 10) * ((10 + (1 + 0.5) * 10 / max(cur, 1)) <= x) + (2 < cur) * ((10 + (2 + 0.5) * 10 / max(cur, 1)) >= 0) * ((10 + (2 + 0.5) * 10 / max(cur, 1)) < 10) * ((10 + (2 + 0.5) * 10 / max(cur, 1)) <= x) + (3 < cur) * ((10 + (3 + 0.5) * 10 / max(cur, 1)) >= 0) * ((10 + (3 + 0.5) * 10 / max(cur, 1)) < 10) * ((10 + (3 + 0.5) * 10 / max(cur, 1)) <= x) + (4 < cur) * ((10 + (4 + 0.5) * 10 / max(cur, 1)) >= 0) * ((10 + (4 + 0.5) * 10 / max(cur, 1)) < 10) * ((10 + (4 + 0.5) * 10 / max(cur, 1)) <= x) + (5 < cur) * ((10 + (5 + 0.5) * 10 / max(cur, 1)) >= 0) * ((10 + (5 + 0.5) * 10 / max(cur, 1)) < 10) * ((10 + (5 + 0.5) * 10 / max(cur, 1)) <= x)) + (x >= 10) * (((0 < prev) * ((10 * ((0 + 0.5) / max(prev, 1)) ^ (2 ^ (-2 * late))) >= 10) * ((10 * ((0 + 0.5) / max(prev, 1)) ^ (2 ^ (-2 * late))) <= x) + (1 < prev) * ((10 * ((1 + 0.5) / max(prev, 1)) ^ (2 ^ (-2 * late))) >= 10) * ((10 * ((1 + 0.5) / max(prev, 1)) ^ (2 ^ (-2 * late))) <= x) + (2 < prev) * ((10 * ((2 + 0.5) / max(prev, 1)) ^ (2 ^ (-2 * late))) >= 10) * ((10 * ((2 + 0.5) / max(prev, 1)) ^ (2 ^ (-2 * late))) <= x) + (3 < prev) * ((10 * ((3 + 0.5) / max(prev, 1)) ^ (2 ^ (-2 * late))) >= 10) * ((10 * ((3 + 0.5) / max(prev, 1)) ^ (2 ^ (-2 * late))) <= x) + (4 < prev) * ((10 * ((4 + 0.5) / max(prev, 1)) ^ (2 ^ (-2 * late))) >= 10) * ((10 * ((4 + 0.5) / max(prev, 1)) ^ (2 ^ (-2 * late))) <= x) + (5 < prev) * ((10 * ((5 + 0.5) / max(prev, 1)) ^ (2 ^ (-2 * late))) >= 10) * ((10 * ((5 + 0.5) / max(prev, 1)) ^ (2 ^ (-2 * late))) <= x) + (0 < cur) * ((10 + (0 + 0.5) * 10 / max(cur, 1)) >= 10) * ((10 + (0 + 0.5) * 10 / max(cur, 1)) <= x) + (1 < cur) * ((10 + (1 + 0.5) * 10 / max(cur, 1)) >= 10) * ((10 + (1 + 0.5) * 10 / max(cur, 1)) <= x) + (2 < cur) * ((10 + (2 + 0.5) * 10 / max(cur, 1)) >= 10) * ((10 + (2 + 0.5) * 10 / max(cur, 1)) <= x) + (3 < cur) * ((10 + (3 + 0.5) * 10 / max(cur, 1)) >= 10) * ((10 + (3 + 0.5) * 10 / max(cur, 1)) <= x) + (4 < cur) * ((10 + (4 + 0.5) * 10 / max(cur, 1)) >= 10) * ((10 + (4 + 0.5) * 10 / max(cur, 1)) <= x) + (5 < cur) * ((10 + (5 + 0.5) * 10 / max(cur, 1)) >= 10) * ((10 + (5 + 0.5) * 10 / max(cur, 1)) <= x)) + ((0 < prev) * ((10 * ((0 + 0.5) / max(prev, 1)) ^ (2 ^ (-2 * late))) >= 0) * ((10 * ((0 + 0.5) / max(prev, 1)) ^ (2 ^ (-2 * late))) < 10) + (1 < prev) * ((10 * ((1 + 0.5) / max(prev, 1)) ^ (2 ^ (-2 * late))) >= 0) * ((10 * ((1 + 0.5) / max(prev, 1)) ^ (2 ^ (-2 * late))) < 10) + (2 < prev) * ((10 * ((2 + 0.5) / max(prev, 1)) ^ (2 ^ (-2 * late))) >= 0) * ((10 * ((2 + 0.5) / max(prev, 1)) ^ (2 ^ (-2 * late))) < 10) + (3 < prev) * ((10 * ((3 + 0.5) / max(prev, 1)) ^ (2 ^ (-2 * late))) >= 0) * ((10 * ((3 + 0.5) / max(prev, 1)) ^ (2 ^ (-2 * late))) < 10) + (4 < prev) * ((10 * ((4 + 0.5) / max(prev, 1)) ^ (2 ^ (-2 * late))) >= 0) * ((10 * ((4 + 0.5) / max(prev, 1)) ^ (2 ^ (-2 * late))) < 10) + (5 < prev) * ((10 * ((5 + 0.5) / max(prev, 1)) ^ (2 ^ (-2 * late))) >= 0) * ((10 * ((5 + 0.5) / max(prev, 1)) ^ (2 ^ (-2 * late))) < 10) + (0 < cur) * ((10 + (0 + 0.5) * 10 / max(cur, 1)) >= 0) * ((10 + (0 + 0.5) * 10 / max(cur, 1)) < 10) + (1 < cur) * ((10 + (1 + 0.5) * 10 / max(cur, 1)) >= 0) * ((10 + (1 + 0.5) * 10 / max(cur, 1)) < 10) + (2 < cur) * ((10 + (2 + 0.5) * 10 / max(cur, 1)) >= 0) * ((10 + (2 + 0.5) * 10 / max(cur, 1)) < 10) + (3 < cur) * ((10 + (3 + 0.5) * 10 / max(cur, 1)) >= 0) * ((10 + (3 + 0.5) * 10 / max(cur, 1)) < 10) + (4 < cur) * ((10 + (4 + 0.5) * 10 / max(cur, 1)) >= 0) * ((10 + (4 + 0.5) * 10 / max(cur, 1)) < 10) + (5 < cur) * ((10 + (5 + 0.5) * 10 / max(cur, 1)) >= 0) * ((10 + (5 + 0.5) * 10 / max(cur, 1)) < 10)) * (1 - (x - 10) / 10)))"},
@@ -21054,6 +21120,18 @@
                   "end": [10.05],
                   "lane": 1
                 }
+              ],
+              "series": [
+                {
+                  "id": "edge-10-label",
+                  "color": "#ffffff",
+                  "kind": "points",
+                  "size": 1,
+                  "x": [10, 10],
+                  "y": [2.35, 2.35],
+                  "pointLabelWidth": 4,
+                  "pointLabelExpr": "i == 0 ? 'window edge' : ''"
+                }
               ]
             },
             {
@@ -21075,6 +21153,16 @@
                   "opacity": 0.6,
                   "x": [10, 10],
                   "y": [0, 8]
+                },
+                {
+                  "id": "edge-10-label",
+                  "color": "#ffffff",
+                  "kind": "points",
+                  "size": 1,
+                  "x": [10, 10],
+                  "y": [7.5, 7.5],
+                  "pointLabelWidth": 4,
+                  "pointLabelExpr": "i == 0 ? 'window edge' : ''"
                 },
                 {"id": "true", "label": "true count", "color": "#77bfae", "n": 161, "xExpr": "0 + i * 20 / 160", "yExpr": "(1 * (arrayAt(dataTable('trace', frame, 'tlTimes'), 0) > x - 10) * (arrayAt(dataTable('trace', frame, 'tlTimes'), 0) <= x) + 1 * (arrayAt(dataTable('trace', frame, 'tlTimes'), 1) > x - 10) * (arrayAt(dataTable('trace', frame, 'tlTimes'), 1) <= x) + 1 * (arrayAt(dataTable('trace', frame, 'tlTimes'), 2) > x - 10) * (arrayAt(dataTable('trace', frame, 'tlTimes'), 2) <= x) + 1 * (arrayAt(dataTable('trace', frame, 'tlTimes'), 3) > x - 10) * (arrayAt(dataTable('trace', frame, 'tlTimes'), 3) <= x) + 1 * (arrayAt(dataTable('trace', frame, 'tlTimes'), 4) > x - 10) * (arrayAt(dataTable('trace', frame, 'tlTimes'), 4) <= x) + 1 * (arrayAt(dataTable('trace', frame, 'tlTimes'), 5) > x - 10) * (arrayAt(dataTable('trace', frame, 'tlTimes'), 5) <= x))"},
                 {"id": "estimate", "label": "estimate", "color": "#e0b060", "n": 161, "xExpr": "0 + i * 20 / 160", "yExpr": "((x < 10) * (1 * (arrayAt(dataTable('trace', frame, 'tlTimes'), 0) >= 0) * (arrayAt(dataTable('trace', frame, 'tlTimes'), 0) < 10) * (arrayAt(dataTable('trace', frame, 'tlTimes'), 0) <= x) + 1 * (arrayAt(dataTable('trace', frame, 'tlTimes'), 1) >= 0) * (arrayAt(dataTable('trace', frame, 'tlTimes'), 1) < 10) * (arrayAt(dataTable('trace', frame, 'tlTimes'), 1) <= x) + 1 * (arrayAt(dataTable('trace', frame, 'tlTimes'), 2) >= 0) * (arrayAt(dataTable('trace', frame, 'tlTimes'), 2) < 10) * (arrayAt(dataTable('trace', frame, 'tlTimes'), 2) <= x) + 1 * (arrayAt(dataTable('trace', frame, 'tlTimes'), 3) >= 0) * (arrayAt(dataTable('trace', frame, 'tlTimes'), 3) < 10) * (arrayAt(dataTable('trace', frame, 'tlTimes'), 3) <= x) + 1 * (arrayAt(dataTable('trace', frame, 'tlTimes'), 4) >= 0) * (arrayAt(dataTable('trace', frame, 'tlTimes'), 4) < 10) * (arrayAt(dataTable('trace', frame, 'tlTimes'), 4) <= x) + 1 * (arrayAt(dataTable('trace', frame, 'tlTimes'), 5) >= 0) * (arrayAt(dataTable('trace', frame, 'tlTimes'), 5) < 10) * (arrayAt(dataTable('trace', frame, 'tlTimes'), 5) <= x)) + (x >= 10) * ((1 * (arrayAt(dataTable('trace', frame, 'tlTimes'), 0) >= 10) * (arrayAt(dataTable('trace', frame, 'tlTimes'), 0) <= x) + 1 * (arrayAt(dataTable('trace', frame, 'tlTimes'), 1) >= 10) * (arrayAt(dataTable('trace', frame, 'tlTimes'), 1) <= x) + 1 * (arrayAt(dataTable('trace', frame, 'tlTimes'), 2) >= 10) * (arrayAt(dataTable('trace', frame, 'tlTimes'), 2) <= x) + 1 * (arrayAt(dataTable('trace', frame, 'tlTimes'), 3) >= 10) * (arrayAt(dataTable('trace', frame, 'tlTimes'), 3) <= x) + 1 * (arrayAt(dataTable('trace', frame, 'tlTimes'), 4) >= 10) * (arrayAt(dataTable('trace', frame, 'tlTimes'), 4) <= x) + 1 * (arrayAt(dataTable('trace', frame, 'tlTimes'), 5) >= 10) * (arrayAt(dataTable('trace', frame, 'tlTimes'), 5) <= x)) + (1 * (arrayAt(dataTable('trace', frame, 'tlTimes'), 0) >= 0) * (arrayAt(dataTable('trace', frame, 'tlTimes'), 0) < 10) + 1 * (arrayAt(dataTable('trace', frame, 'tlTimes'), 1) >= 0) * (arrayAt(dataTable('trace', frame, 'tlTimes'), 1) < 10) + 1 * (arrayAt(dataTable('trace', frame, 'tlTimes'), 2) >= 0) * (arrayAt(dataTable('trace', frame, 'tlTimes'), 2) < 10) + 1 * (arrayAt(dataTable('trace', frame, 'tlTimes'), 3) >= 0) * (arrayAt(dataTable('trace', frame, 'tlTimes'), 3) < 10) + 1 * (arrayAt(dataTable('trace', frame, 'tlTimes'), 4) >= 0) * (arrayAt(dataTable('trace', frame, 'tlTimes'), 4) < 10) + 1 * (arrayAt(dataTable('trace', frame, 'tlTimes'), 5) >= 0) * (arrayAt(dataTable('trace', frame, 'tlTimes'), 5) < 10)) * (1 - (x - 10) / 10)))"},
@@ -21341,6 +21429,18 @@
                   "end": [10.05],
                   "lane": 1
                 }
+              ],
+              "series": [
+                {
+                  "id": "edge-10-label",
+                  "color": "#ffffff",
+                  "kind": "points",
+                  "size": 1,
+                  "x": [10, 10],
+                  "y": [2.35, 2.35],
+                  "pointLabelWidth": 4,
+                  "pointLabelExpr": "i == 0 ? 'window edge' : ''"
+                }
               ]
             },
             {
@@ -21362,6 +21462,16 @@
                   "opacity": 0.6,
                   "x": [10, 10],
                   "y": [0, 8]
+                },
+                {
+                  "id": "edge-10-label",
+                  "color": "#ffffff",
+                  "kind": "points",
+                  "size": 1,
+                  "x": [10, 10],
+                  "y": [7.5, 7.5],
+                  "pointLabelWidth": 4,
+                  "pointLabelExpr": "i == 0 ? 'window edge' : ''"
                 },
                 {"id": "true", "label": "true count", "color": "#77bfae", "n": 161, "xExpr": "0 + i * 20 / 160", "yExpr": "(1 * (arrayAt(dataTable('approximate', frame, 'tlTimes'), 0) > x - 10) * (arrayAt(dataTable('approximate', frame, 'tlTimes'), 0) <= x) + 1 * (arrayAt(dataTable('approximate', frame, 'tlTimes'), 1) > x - 10) * (arrayAt(dataTable('approximate', frame, 'tlTimes'), 1) <= x) + 1 * (arrayAt(dataTable('approximate', frame, 'tlTimes'), 2) > x - 10) * (arrayAt(dataTable('approximate', frame, 'tlTimes'), 2) <= x) + 1 * (arrayAt(dataTable('approximate', frame, 'tlTimes'), 3) > x - 10) * (arrayAt(dataTable('approximate', frame, 'tlTimes'), 3) <= x) + 1 * (arrayAt(dataTable('approximate', frame, 'tlTimes'), 4) > x - 10) * (arrayAt(dataTable('approximate', frame, 'tlTimes'), 4) <= x) + 1 * (arrayAt(dataTable('approximate', frame, 'tlTimes'), 5) > x - 10) * (arrayAt(dataTable('approximate', frame, 'tlTimes'), 5) <= x))"},
                 {"id": "estimate", "label": "estimate", "color": "#e0b060", "n": 161, "xExpr": "0 + i * 20 / 160", "yExpr": "((x < 10) * (1 * (arrayAt(dataTable('approximate', frame, 'tlTimes'), 0) >= 0) * (arrayAt(dataTable('approximate', frame, 'tlTimes'), 0) < 10) * (arrayAt(dataTable('approximate', frame, 'tlTimes'), 0) <= x) + 1 * (arrayAt(dataTable('approximate', frame, 'tlTimes'), 1) >= 0) * (arrayAt(dataTable('approximate', frame, 'tlTimes'), 1) < 10) * (arrayAt(dataTable('approximate', frame, 'tlTimes'), 1) <= x) + 1 * (arrayAt(dataTable('approximate', frame, 'tlTimes'), 2) >= 0) * (arrayAt(dataTable('approximate', frame, 'tlTimes'), 2) < 10) * (arrayAt(dataTable('approximate', frame, 'tlTimes'), 2) <= x) + 1 * (arrayAt(dataTable('approximate', frame, 'tlTimes'), 3) >= 0) * (arrayAt(dataTable('approximate', frame, 'tlTimes'), 3) < 10) * (arrayAt(dataTable('approximate', frame, 'tlTimes'), 3) <= x) + 1 * (arrayAt(dataTable('approximate', frame, 'tlTimes'), 4) >= 0) * (arrayAt(dataTable('approximate', frame, 'tlTimes'), 4) < 10) * (arrayAt(dataTable('approximate', frame, 'tlTimes'), 4) <= x) + 1 * (arrayAt(dataTable('approximate', frame, 'tlTimes'), 5) >= 0) * (arrayAt(dataTable('approximate', frame, 'tlTimes'), 5) < 10) * (arrayAt(dataTable('approximate', frame, 'tlTimes'), 5) <= x)) + (x >= 10) * ((1 * (arrayAt(dataTable('approximate', frame, 'tlTimes'), 0) >= 10) * (arrayAt(dataTable('approximate', frame, 'tlTimes'), 0) <= x) + 1 * (arrayAt(dataTable('approximate', frame, 'tlTimes'), 1) >= 10) * (arrayAt(dataTable('approximate', frame, 'tlTimes'), 1) <= x) + 1 * (arrayAt(dataTable('approximate', frame, 'tlTimes'), 2) >= 10) * (arrayAt(dataTable('approximate', frame, 'tlTimes'), 2) <= x) + 1 * (arrayAt(dataTable('approximate', frame, 'tlTimes'), 3) >= 10) * (arrayAt(dataTable('approximate', frame, 'tlTimes'), 3) <= x) + 1 * (arrayAt(dataTable('approximate', frame, 'tlTimes'), 4) >= 10) * (arrayAt(dataTable('approximate', frame, 'tlTimes'), 4) <= x) + 1 * (arrayAt(dataTable('approximate', frame, 'tlTimes'), 5) >= 10) * (arrayAt(dataTable('approximate', frame, 'tlTimes'), 5) <= x)) + (1 * (arrayAt(dataTable('approximate', frame, 'tlTimes'), 0) >= 0) * (arrayAt(dataTable('approximate', frame, 'tlTimes'), 0) < 10) + 1 * (arrayAt(dataTable('approximate', frame, 'tlTimes'), 1) >= 0) * (arrayAt(dataTable('approximate', frame, 'tlTimes'), 1) < 10) + 1 * (arrayAt(dataTable('approximate', frame, 'tlTimes'), 2) >= 0) * (arrayAt(dataTable('approximate', frame, 'tlTimes'), 2) < 10) + 1 * (arrayAt(dataTable('approximate', frame, 'tlTimes'), 3) >= 0) * (arrayAt(dataTable('approximate', frame, 'tlTimes'), 3) < 10) + 1 * (arrayAt(dataTable('approximate', frame, 'tlTimes'), 4) >= 0) * (arrayAt(dataTable('approximate', frame, 'tlTimes'), 4) < 10) + 1 * (arrayAt(dataTable('approximate', frame, 'tlTimes'), 5) >= 0) * (arrayAt(dataTable('approximate', frame, 'tlTimes'), 5) < 10)) * (1 - (x - 10) / 10)))"},
@@ -21646,6 +21756,18 @@
                   "end": [10.05],
                   "lane": 1
                 }
+              ],
+              "series": [
+                {
+                  "id": "edge-10-label",
+                  "color": "#ffffff",
+                  "kind": "points",
+                  "size": 1,
+                  "x": [10, 10],
+                  "y": [2.35, 2.35],
+                  "pointLabelWidth": 4,
+                  "pointLabelExpr": "i == 0 ? 'window edge' : ''"
+                }
               ]
             },
             {
@@ -21667,6 +21789,16 @@
                   "opacity": 0.6,
                   "x": [10, 10],
                   "y": [0, 8]
+                },
+                {
+                  "id": "edge-10-label",
+                  "color": "#ffffff",
+                  "kind": "points",
+                  "size": 1,
+                  "x": [10, 10],
+                  "y": [7.5, 7.5],
+                  "pointLabelWidth": 4,
+                  "pointLabelExpr": "i == 0 ? 'window edge' : ''"
                 },
                 {"id": "true", "label": "true count", "color": "#77bfae", "n": 161, "xExpr": "0 + i * 20 / 160", "yExpr": "(1 * (arrayAt(dataTable('redis', frame, 'tlTimes'), 0) > x - 10) * (arrayAt(dataTable('redis', frame, 'tlTimes'), 0) <= x) + 1 * (arrayAt(dataTable('redis', frame, 'tlTimes'), 1) > x - 10) * (arrayAt(dataTable('redis', frame, 'tlTimes'), 1) <= x) + 1 * (arrayAt(dataTable('redis', frame, 'tlTimes'), 2) > x - 10) * (arrayAt(dataTable('redis', frame, 'tlTimes'), 2) <= x) + 1 * (arrayAt(dataTable('redis', frame, 'tlTimes'), 3) > x - 10) * (arrayAt(dataTable('redis', frame, 'tlTimes'), 3) <= x) + 1 * (arrayAt(dataTable('redis', frame, 'tlTimes'), 4) > x - 10) * (arrayAt(dataTable('redis', frame, 'tlTimes'), 4) <= x) + 1 * (arrayAt(dataTable('redis', frame, 'tlTimes'), 5) > x - 10) * (arrayAt(dataTable('redis', frame, 'tlTimes'), 5) <= x))"},
                 {"id": "estimate", "label": "estimate", "color": "#e0b060", "n": 161, "xExpr": "0 + i * 20 / 160", "yExpr": "((x < 10) * (1 * (arrayAt(dataTable('redis', frame, 'tlTimes'), 0) >= 0) * (arrayAt(dataTable('redis', frame, 'tlTimes'), 0) < 10) * (arrayAt(dataTable('redis', frame, 'tlTimes'), 0) <= x) + 1 * (arrayAt(dataTable('redis', frame, 'tlTimes'), 1) >= 0) * (arrayAt(dataTable('redis', frame, 'tlTimes'), 1) < 10) * (arrayAt(dataTable('redis', frame, 'tlTimes'), 1) <= x) + 1 * (arrayAt(dataTable('redis', frame, 'tlTimes'), 2) >= 0) * (arrayAt(dataTable('redis', frame, 'tlTimes'), 2) < 10) * (arrayAt(dataTable('redis', frame, 'tlTimes'), 2) <= x) + 1 * (arrayAt(dataTable('redis', frame, 'tlTimes'), 3) >= 0) * (arrayAt(dataTable('redis', frame, 'tlTimes'), 3) < 10) * (arrayAt(dataTable('redis', frame, 'tlTimes'), 3) <= x) + 1 * (arrayAt(dataTable('redis', frame, 'tlTimes'), 4) >= 0) * (arrayAt(dataTable('redis', frame, 'tlTimes'), 4) < 10) * (arrayAt(dataTable('redis', frame, 'tlTimes'), 4) <= x) + 1 * (arrayAt(dataTable('redis', frame, 'tlTimes'), 5) >= 0) * (arrayAt(dataTable('redis', frame, 'tlTimes'), 5) < 10) * (arrayAt(dataTable('redis', frame, 'tlTimes'), 5) <= x)) + (x >= 10) * ((1 * (arrayAt(dataTable('redis', frame, 'tlTimes'), 0) >= 10) * (arrayAt(dataTable('redis', frame, 'tlTimes'), 0) <= x) + 1 * (arrayAt(dataTable('redis', frame, 'tlTimes'), 1) >= 10) * (arrayAt(dataTable('redis', frame, 'tlTimes'), 1) <= x) + 1 * (arrayAt(dataTable('redis', frame, 'tlTimes'), 2) >= 10) * (arrayAt(dataTable('redis', frame, 'tlTimes'), 2) <= x) + 1 * (arrayAt(dataTable('redis', frame, 'tlTimes'), 3) >= 10) * (arrayAt(dataTable('redis', frame, 'tlTimes'), 3) <= x) + 1 * (arrayAt(dataTable('redis', frame, 'tlTimes'), 4) >= 10) * (arrayAt(dataTable('redis', frame, 'tlTimes'), 4) <= x) + 1 * (arrayAt(dataTable('redis', frame, 'tlTimes'), 5) >= 10) * (arrayAt(dataTable('redis', frame, 'tlTimes'), 5) <= x)) + (1 * (arrayAt(dataTable('redis', frame, 'tlTimes'), 0) >= 0) * (arrayAt(dataTable('redis', frame, 'tlTimes'), 0) < 10) + 1 * (arrayAt(dataTable('redis', frame, 'tlTimes'), 1) >= 0) * (arrayAt(dataTable('redis', frame, 'tlTimes'), 1) < 10) + 1 * (arrayAt(dataTable('redis', frame, 'tlTimes'), 2) >= 0) * (arrayAt(dataTable('redis', frame, 'tlTimes'), 2) < 10) + 1 * (arrayAt(dataTable('redis', frame, 'tlTimes'), 3) >= 0) * (arrayAt(dataTable('redis', frame, 'tlTimes'), 3) < 10) + 1 * (arrayAt(dataTable('redis', frame, 'tlTimes'), 4) >= 0) * (arrayAt(dataTable('redis', frame, 'tlTimes'), 4) < 10) + 1 * (arrayAt(dataTable('redis', frame, 'tlTimes'), 5) >= 0) * (arrayAt(dataTable('redis', frame, 'tlTimes'), 5) < 10)) * (1 - (x - 10) / 10)))"},

@@ -136,6 +136,12 @@ DIM = "#6c7f8f"   # a request outside the last ten seconds
 inside = lambda at, now: f"({at} > {now} - {WINDOW}) and ({at} <= {now})"
 
 
+def edge_labels(y) -> list[dict]:
+    """What the line at each window's edge is, written beside it at height `y`: a point too small to see, for its label."""
+    return [{"id": f"edge-{e}-label", "color": "#ffffff", "kind": "points", "size": 1, "x": [e, e], "y": [y, y], "pointLabelWidth": 4,
+             "pointLabelExpr": "i == 0 ? 'window edge' : ''"} for e in range(T0 + WINDOW, T1, WINDOW)]
+
+
 def timeline_chart(now: str, edge: str, requests: dict, origin, size, lane0: str) -> dict:
     """A chart of time. `now` and `edge` (where the current window starts) are expressions; `requests` is the set of
     bars drawn on the bottom lane, which `lane0` names."""
@@ -153,6 +159,7 @@ def timeline_chart(now: str, edge: str, requests: dict, origin, size, lane0: str
             {"id": "edges", "color": "#ffffff", "opacity": 0.8, "thickness": 2.9, "start": [e - 0.05 for e in range(T0 + WINDOW, T1, WINDOW)],
              "end": [e + 0.05 for e in range(T0 + WINDOW, T1, WINDOW)], "lane": 1},
         ],
+        "series": edge_labels(2.35),
     }
 
 
@@ -171,6 +178,7 @@ def estimate_chart(now: str, estimate, true, origin, size) -> dict:
         "series": [
             # Where one clock window ends and the next begins.
             *[{"id": f"edge-{e}", "color": "#ffffff", "width": 1.5, "opacity": 0.6, "x": [e, e], "y": [0, 8]} for e in range(T0 + WINDOW, T1, WINDOW)],
+            *edge_labels(7.5),
             # The true count moves in steps: up as a request comes, down as one turns ten seconds old.
             line("true", "true count", GREEN, true("x")),
             # The estimate follows the counter while a window runs, then lets that window fade over the next one.

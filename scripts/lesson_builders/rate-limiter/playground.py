@@ -46,9 +46,16 @@ def window_edges(window: int, lane, thickness) -> dict:
     return {"color": WHITE, "opacity": 0.8, "thickness": thickness, "start": [e - 0.05 for e in edges], "end": [e + 0.05 for e in edges], "lane": lane}
 
 
+def window_edge_labels(window: int, y, start: int = 0) -> list[dict]:
+    """What the line at each edge is, written beside it at height `y`: a point too small to see, for its label."""
+    return [{"id": f"edge-{e}-label", "color": WHITE, "kind": "points", "size": 1, "x": [e, e], "y": [y, y], "pointLabelWidth": 4,
+             "pointLabelExpr": "i == 0 ? 'window edge' : ''"} for e in range(start + window, T1, window)]
+
+
 def window_edge_lines(window: int, top) -> list[dict]:
-    """The same edges on a chart of values: an upright line at each, from the axis to the chart's top."""
-    return [{"id": f"edge-{e}", "color": WHITE, "width": 1.5, "opacity": 0.6, "x": [e, e], "y": [0, top]} for e in range(window, T1, window)]
+    """The same edges on a chart of values: an upright line at each, from the axis to the chart's top, and its label."""
+    return [*[{"id": f"edge-{e}", "color": WHITE, "width": 1.5, "opacity": 0.6, "x": [e, e], "y": [0, top]} for e in range(window, T1, window)],
+            *window_edge_labels(window, top * 0.94)]
 
 
 def fixed(y: str, digits: int) -> str:

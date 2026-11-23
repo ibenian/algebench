@@ -142,6 +142,7 @@ def explore(file_id: str, line: int) -> dict:
             pg.window_edges(WINDOW, 1, 2.9),
             pg.now_line(1, 2.9),
         ],
+        "series": pg.window_edge_labels(WINDOW, 2.35),
     }
     size, clock = _SIZE("tnow"), _CLOCK("tnow")
     curve = {

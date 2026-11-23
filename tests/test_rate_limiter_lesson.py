@@ -530,7 +530,9 @@ def test_the_sliding_counter_charts_are_the_same_in_the_playground_and_the_run(l
     # The estimate chart draws the true count beside the estimate, in both. In the run, at t = 11 s, they part:
     # all three of ada's requests are under ten seconds old, and the estimate says 2.7.
     for step in scene["steps"]:
-        assert [x["id"] for x in charts(step)["estimate-curve"]["series"]] == ["edge-10", "true", "estimate", "true-here", "here"]
+        assert [x["id"] for x in charts(step)["estimate-curve"]["series"]] == ["edge-10", "edge-10-label", "true", "estimate", "true-here", "here"]
+        # ... and says what it is, on both.
+        assert [x["id"] for x in charts(step)["timeline"]["series"]] == ["edge-10-label"]
         # The window's edge is drawn on both charts, at the same time.
         edge = next(x for x in charts(step)["estimate-curve"]["series"] if x["id"] == "edge-10")
         bar = next(v for v in charts(step)["timeline"]["intervals"] if v.get("id") == "edges")
