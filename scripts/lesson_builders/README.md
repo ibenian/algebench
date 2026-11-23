@@ -89,10 +89,15 @@ The scenes, in teaching order (each answers what the one before leaves open):
   its conceptual `LEAPS`, each tied to the step that brings it up.
 - A module may add `NOTES`: named annotations of its own, such as `("REDIS INCR", …)`, which replace the shared
   catalogue's hover text for a technology tag or command (docs/pseudocode-language.md, Technology annotations).
-- `sliding_log_redis.py`, `token_bucket_redis.py`, `concurrency_redis.py`: the same mechanism as it is written for
+- `sliding_log_redis.py`, `token_bucket_redis.py`, `leaky_bucket_redis.py`, `concurrency_redis.py`: the same mechanism as it is written for
   Redis, with `[REDIS]` tags and real commands. Each is a code file and a run of its own, shown as its scene's last step
-  ("On Redis"), and brings one more conceptual leap: a sorted set as the log, a script for several steps, a slot that
+  ("On Redis"), and brings one more conceptual leap: a sorted set as the log, a script for several steps, a script that answers with the wait, a slot that
   expires. A step whose code uses Redis labels the diagram's store "Redis".
+- The two bucket scenes' Redis modules also hold the real script (`LUA`, `LUA_PATH`): the Lua that Redis runs for the
+  pseudocode's indented block. The builder lists it as a code file of its own, right after its pseudocode, for
+  reference only (it is not traced), and links the two with `see` on their hover notes: from the `EVAL` line to the
+  script and from the script's opening lines back. The tests run both scripts on a real Redis when `redis-server` is
+  installed, and compare their answers with the simulation's.
 - `atomic.py` runs two servers on one store with their steps interleaved. Its first step plays the race on the first
   scene's pseudocode (the fixed window); its second plays the same requests on its own, atomic version, written with `[REDIS] INCR` and `[REDIS] EXPIRE`.
 - `build.py`: lays out every scene the same way (a `system_dag` of client, limiter, API and store; the store's

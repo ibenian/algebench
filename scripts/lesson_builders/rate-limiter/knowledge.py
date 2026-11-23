@@ -86,8 +86,8 @@ CONCEPTS = [
      [('atomic', None, 'Two servers, one store')]),
     ('sysd.race-condition', 'Race Condition (Read, Decide, Write)', 'problem', {'glossary': 'race'}, [('atomic', 'race', 'The race')]),
     ('sysd.atomic-operation', 'Atomic Operation', 'invariant', {'glossary': 'atomic'}, [('atomic', 'atomic', 'One atomic step')]),
-    ('sysd.server-side-script', 'Server-Side Script', 'technique', {'glossary': 'Lua script'}, [('token-bucket', 'redis', 'Several steps, one script')]),
-    ('sysd.redis', 'Redis', 'system', {'glossary': 'Redis'}, [('sliding-log', 'redis', 'Sliding log on Redis'), ('token-bucket', 'redis', 'Token bucket on Redis'), ('concurrency', 'redis', 'Concurrency limit on Redis')]),
+    ('sysd.server-side-script', 'Server-Side Script', 'technique', {'glossary': 'Lua script'}, [('token-bucket', 'redis', 'Several steps, one script'), ('leaky-bucket', 'redis', 'A place in line, in one step')]),
+    ('sysd.redis', 'Redis', 'system', {'glossary': 'Redis'}, [('sliding-log', 'redis', 'Sliding log on Redis'), ('token-bucket', 'redis', 'Token bucket on Redis'), ('leaky-bucket', 'redis', 'Leaky bucket on Redis'), ('concurrency', 'redis', 'Concurrency limit on Redis')]),
     ('sysd.redis-sorted-set', 'Sorted Set', 'data-structure', {'glossary': 'sorted set'}, [('sliding-log', 'redis', 'The log as a sorted set'), ('concurrency', 'redis', 'Slots scored by deadline')]),
 ]
 
@@ -132,6 +132,7 @@ RELATIONS = [
     r('sysd.atomic-operation', 'solves', 'sysd.race-condition', 'Nothing can come between the read and the write when they are one step.'),
     r('sysd.server-side-script', 'specializes', 'sysd.atomic-operation', 'An atomic step you write yourself, for logic no single command covers.'),
     r('sysd.token-bucket', 'uses', 'sysd.server-side-script', 'Read, refill, spend and write must be one unit.'),
+    r('sysd.leaky-bucket', 'uses', 'sysd.server-side-script', 'Read, drain, take a place in line and write must be one unit, and the script answers with the wait.'),
     r('sysd.decide-before-count', 'related-to', 'sysd.atomic-operation', 'An atomic increment counts first and decides after: it gives this up, unless the whole decision runs as one script.'),
     r('sysd.redis', 'uses', 'sysd.shared-store', 'The store the limiter servers share in this lesson.'),
     r('sysd.redis-sorted-set', 'part-of', 'sysd.redis', 'One of its built-in data structures.'),
@@ -150,6 +151,7 @@ FILE_CONCEPT = {
     'token-bucket': ('sysd.token-bucket', ['sysd.burst', 'sysd.lazy-update']),
     'token-bucket-redis': ('sysd.token-bucket', ['sysd.server-side-script', 'sysd.atomic-operation']),
     'leaky-bucket': ('sysd.leaky-bucket', ['sysd.traffic-shaping', 'sysd.bounded-queue']),
+    'leaky-bucket-redis': ('sysd.leaky-bucket', ['sysd.server-side-script', 'sysd.atomic-operation']),
     'gcra': ('sysd.gcra', ['sysd.token-bucket', 'sysd.burst']),
     'concurrency': ('sysd.concurrency-limit', ['sysd.slot-lease']),
     'concurrency-redis': ('sysd.concurrency-limit', ['sysd.slot-lease', 'sysd.redis-sorted-set']),

@@ -2879,6 +2879,7 @@ export interface CodeAnnotation {
    */
   text: string;
   concepts?: CodeAnnotationConcepts;
+  see?: CodeAnnotationSee;
 }
 /**
  * The Knowledge Graph concepts this explains (ids from a lesson's knowledgeGraph). Its hover note then has a Knowledge Graph button that opens the graph on main, with each related concept added and only the concepts linking them in between.
@@ -2892,6 +2893,23 @@ export interface CodeAnnotationConcepts {
    * Other concepts shown with it, each joined to the graph by a shortest chain of relationships.
    */
   related?: string[];
+}
+/**
+ * Other code this note points to, in codeFiles: its hover note gets a button that opens that file in the Code tab, at 'line' when given. For a reference implementation kept beside the code being taught (the real script behind a pseudocode block), and the way back from it.
+ */
+export interface CodeAnnotationSee {
+  /**
+   * The code file's id.
+   */
+  file: string;
+  /**
+   * The line to show. Default 1.
+   */
+  line?: number;
+  /**
+   * What the button says after 'Open'. Default: the file's name.
+   */
+  label?: string;
 }
 /**
  * A directed, authored transformation from one implementation to another: pedagogical guidance for the tutor, not a patch to apply. See docs/code-derivations.md.

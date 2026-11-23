@@ -1,5 +1,5 @@
 import { a as getLanguage, i as LANGUAGES, n as ExpertError, o as onLanguageChange, r as invokeExpert, s as setLanguage, t as DERIVE_TIMEOUT_MS } from "./expert-client.js";
-import { A as WINDOW_DOCK_ICON, C as PLAN_ICON, D as TRASH_ICON, E as SHARE_VIEW_ICON, O as UNDOCK_ICON, S as PAUSE_ICON, T as PREV_ICON, _ as GEAR_ICON, a as wireThemeToggle, b as LAST_ICON, c as AI_ICON, d as CODE_ICON, f as DOCK_BOTTOM_ICON, g as FUNCTION_ANALYSIS_ICON, j as WINDOW_FULLSCREEN_ICON, k as USER_ICON, l as ANGLE_LOCK_ICON, m as FIRST_ICON, n as applyTheme, o as validateProofData, p as DOCK_LEFT_ICON, r as initialTheme, s as ProofAnimator, u as BRACES_ICON, w as PLAY_ICON, x as NEXT_ICON, y as KG_ICON } from "./theme.js";
+import { A as WINDOW_DOCK_ICON, C as PLAN_ICON, D as TRASH_ICON, E as SHARE_VIEW_ICON, O as UNDOCK_ICON, S as PAUSE_ICON, T as PREV_ICON, _ as GEAR_ICON, a as wireThemeToggle, b as LAST_ICON, c as AI_ICON, d as CODE_ICON, f as DOCK_BOTTOM_ICON, g as FUNCTION_ANALYSIS_ICON, j as WINDOW_FULLSCREEN_ICON, k as USER_ICON, l as ANGLE_LOCK_ICON, m as FIRST_ICON, n as applyTheme, o as validateProofData, p as DOCK_LEFT_ICON, r as initialTheme, s as ProofAnimator, u as BRACES_ICON, v as GOTO_ICON, w as PLAY_ICON, x as NEXT_ICON, y as KG_ICON } from "./theme.js";
 //#region \0rolldown/runtime.js
 var __defProp = Object.defineProperty;
 var __exportAll = (all, no_symbols) => {
@@ -26662,23 +26662,31 @@ function codeOf$1(line) {
 function lineAnnotations(text, line, own) {
 	const code = codeOf$1(text), end = code.length, tags = [...code.matchAll(TAG)];
 	const out = [];
-	const mine = (names) => annotationFor(own, names, line)?.text;
+	const mine = (names) => annotationFor(own, names, line);
+	const extras = (entry) => ({
+		...entry?.concepts ? { concepts: entry.concepts } : {},
+		...entry?.see ? { see: entry.see } : {}
+	});
 	tags.forEach((tag, k) => {
 		const id = tag[1], tech = TECHNOLOGIES[id], at = tag.index, after = at + tag[0].length;
 		const label = tech?.name ?? id;
+		const tagged = mine([tag[0]]);
 		out.push({
+			...extras(tagged),
 			line,
 			col: at,
 			endCol: after,
-			text: mine([tag[0]]) ?? (tech ? `**${tech.name}.** ${tech.text}\n\nIn this pseudocode the tag says which system carries out the rest of the line.` : `**${id}.** The system that carries out the rest of this line.`)
+			text: tagged?.text ?? (tech ? `**${tech.name}.** ${tech.text}\n\nIn this pseudocode the tag says which system carries out the rest of the line.` : `**${id}.** The system that carries out the rest of this line.`)
 		});
 		const stop = tags[k + 1]?.index ?? end, region = code.slice(after, stop);
 		const taken = [];
 		const add = (from, to, command, known) => {
 			if (taken.some(([a, b]) => from < b && to > a)) return;
 			taken.push([from, to]);
-			const said = mine([`${id} ${command}`, command]) ?? (known ? known.startsWith("**") ? known : `\`${command}\` (${label}): ${known}` : `\`${command}\`: a ${label} command.`);
+			const authored = mine([`${id} ${command}`, command]);
+			const said = authored?.text ?? (known ? known.startsWith("**") ? known : `\`${command}\` (${label}): ${known}` : `\`${command}\`: a ${label} command.`);
 			out.push({
+				...extras(authored),
 				line,
 				col: after + from,
 				endCol: after + to,
@@ -29986,39 +29994,78 @@ function setupCodePanel() {
 			return btn;
 		});
 		const goKey = goTo ? `:goto:${goTo.line}` : "";
+		const see = note?.see, seen = see ? files.find((f) => f.id === see.file) : void 0;
+		const seeButton = see && seen ? (() => {
+			const btn = document.createElement("button");
+			btn.type = "button";
+			btn.className = "code-doc-goto code-doc-see";
+			const line = see.line ?? 1, name = see.label ?? seen.path.split("/").pop();
+			btn.title = `Open ${seen.path}${see.line ? ` at line ${line}` : ""}`;
+			btn.innerHTML = GOTO_ICON;
+			const label = document.createElement("span");
+			label.textContent = "Open ";
+			const what = document.createElement("code");
+			what.textContent = name;
+			btn.append(label, what);
+			btn.addEventListener("click", (event) => {
+				event.stopPropagation();
+				const at = pointOf(btn);
+				hideCodeTooltip();
+				window.dispatchEvent(new CustomEvent("algebench:opencode", { detail: {
+					fileId: seen.id,
+					line,
+					select: false,
+					from: at
+				} }));
+			});
+			return btn;
+		}) : null;
 		const concepts = note?.concepts, kg = window.algebenchKnowledgeGraph;
-		if (!concepts || !kg) return {
-			key: `${file.id}:${from}-${to}:${subject}${goKey}`,
-			make: askButton,
-			...goButton ? { footer: goButton } : {}
+		const related = concepts?.related ?? [];
+		const conceptsButton = concepts && kg ? (() => {
+			const label = (id) => kg.store.getNode(id)?.data.label ?? id;
+			const btn = document.createElement("button");
+			btn.type = "button";
+			btn.className = "code-doc-concepts";
+			btn.title = "Show these concepts in the Knowledge Graph";
+			btn.innerHTML = KG_ICON;
+			const main = document.createElement("b");
+			main.textContent = label(concepts.main);
+			btn.append(main);
+			for (const id of related) {
+				const s = document.createElement("span");
+				s.textContent = label(id);
+				btn.append(s);
+			}
+			btn.addEventListener("click", (event) => {
+				event.stopPropagation();
+				hideCodeTooltip();
+				kg.openConcept(concepts.main, "popup", related);
+			});
+			return btn;
+		}) : null;
+		const buttons = [
+			goButton,
+			seeButton,
+			conceptsButton
+		].filter((b) => !!b);
+		const key = `${file.id}:${from}-${to}:${subject}${goKey}${seeButton ? `:see:${see.file}:${see.line ?? 1}` : ""}${conceptsButton ? `:kg:${concepts.main}:${related.join(",")}` : ""}`;
+		if (!buttons.length) return {
+			key,
+			make: askButton
 		};
-		const related = concepts.related ?? [], label = (id) => kg.store.getNode(id)?.data.label ?? id;
+		if (buttons.length === 1) return {
+			key,
+			make: askButton,
+			footer: buttons[0]
+		};
 		return {
-			key: `${file.id}:${from}-${to}:${subject}${goKey}:kg:${concepts.main}:${related.join(",")}`,
+			key,
 			make: askButton,
 			footer: () => {
-				const btn = document.createElement("button");
-				btn.type = "button";
-				btn.className = "code-doc-concepts";
-				btn.title = "Show these concepts in the Knowledge Graph";
-				btn.innerHTML = KG_ICON;
-				const main = document.createElement("b");
-				main.textContent = label(concepts.main);
-				btn.append(main);
-				for (const id of related) {
-					const s = document.createElement("span");
-					s.textContent = label(id);
-					btn.append(s);
-				}
-				btn.addEventListener("click", (event) => {
-					event.stopPropagation();
-					hideCodeTooltip();
-					kg.openConcept(concepts.main, "popup", related);
-				});
-				if (!goButton) return btn;
 				const rows = document.createElement("div");
 				rows.className = "code-doc-actions";
-				rows.append(goButton(), btn);
+				rows.append(...buttons.map((make) => make()));
 				return rows;
 			}
 		};

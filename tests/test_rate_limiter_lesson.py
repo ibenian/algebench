@@ -15,7 +15,7 @@ BUILDER = ROOT / "scripts" / "lesson_builders" / "rate-limiter"
 LESSON = ROOT / "scenes" / "draft" / "rate-limiter.json"
 ORDER = ["fixed_window", "sliding_log", "sliding_counter", "token_bucket", "leaky_bucket", "gcra", "concurrency", "atomic"]
 #: A scene's last step may show the mechanism as written for Redis: its own code file and its own run.
-ON_REDIS = {"sliding_log": "sliding_log_redis", "token_bucket": "token_bucket_redis", "concurrency": "concurrency_redis"}
+ON_REDIS = {"sliding_log": "sliding_log_redis", "token_bucket": "token_bucket_redis", "leaky_bucket": "leaky_bucket_redis", "concurrency": "concurrency_redis"}
 #: Every code file's module, in the order the lesson lists the files.
 FILES = [f for name in ORDER for f in (name, ON_REDIS.get(name)) if f]
 
@@ -155,7 +155,7 @@ def test_each_simulation_decides_as_its_rule_says(name, mods, runs):
     assert True in decided and False in decided
 
 
-@pytest.mark.parametrize("name,reference", [("sliding_log", _sliding_log), ("token_bucket", _token_bucket), ("concurrency", _concurrency_with_deadlines)])
+@pytest.mark.parametrize("name,reference", [("sliding_log", _sliding_log), ("token_bucket", _token_bucket), ("leaky_bucket", _leaky_bucket), ("concurrency", _concurrency_with_deadlines)])
 def test_the_redis_version_decides_as_the_same_rule_says(name, reference, mods, runs):
     redis = mods[ON_REDIS[name]]
     decided = [d[-1] for d in runs[name]["redis_decisions"]]
@@ -296,13 +296,19 @@ def test_the_committed_lesson_is_what_the_builder_makes(mods, lesson):
 
 def test_scenes_come_in_teaching_order_and_show_only_pseudocode(mods, lesson):
     assert [s["id"] for s in lesson["scenes"]] == [mods[name].ID for name in ORDER]
-    assert [f["id"] for f in lesson["codeFiles"]] == [mods[name].ID for name in FILES]
+    assert [f["id"] for f in _pseudocode(lesson)] == [mods[name].ID for name in FILES]
     text = json.dumps(lesson)
-    assert all(f["language"] == "pseudocode" for f in lesson["codeFiles"])
+    # The only other files are the real scripts kept beside two of them for reference.
+    assert {f["language"] for f in lesson["codeFiles"]} == {"pseudocode", "lua"}
     # The Python that ran is nowhere in the lesson.
     assert "def " not in text and "CounterStore" not in text and "import " not in text
     # The first scene lists the whole order.
     assert all(f"| {k} | {mods[name].TITLE} |" in lesson["scenes"][0]["markdown"] for k, name in enumerate(ORDER, 1))
+
+
+def _pseudocode(lesson):
+    """The lesson's pseudocode files: what the scenes run. A real script kept beside one for reference is not among them."""
+    return [f for f in lesson["codeFiles"] if f["language"] == "pseudocode"]
 
 
 def _traced(scene):
@@ -344,7 +350,7 @@ def test_every_scene_follows_its_trace_through_the_ordinary_code_reference(mods,
         assert f"Conceptual leaps: {len(_traced(scene))}." in scene["markdown"]
         assert all(f"(step {k}, “{step['title']}”)" in scene["markdown"] for k, step in enumerate(scene["steps"], 1) if step in _traced(scene))
         assert "What this version leaves open." in scene["markdown"]
-    for code in files.values():
+    for code in _pseudocode(lesson):
         lines = code["source"].split("\n")
         assert [n for s in code["sections"] for n in range(s["from"], s["to"] + 1)] == list(range(1, len(lines) + 1))
         assert code["locations"], f"{code['id']} is never run"
@@ -405,7 +411,7 @@ def test_redis_lines_use_real_commands_and_say_what_they_do(mods):
 
 
 def test_each_redis_command_is_shown_as_it_was_sent(mods, runs):
-    for name in ["sliding_log", "token_bucket", "concurrency", "atomic"]:
+    for name in ["sliding_log", "token_bucket", "leaky_bucket", "concurrency", "atomic"]:
         part = "atomic" if name == "atomic" else "redis"
         source = mods[ON_REDIS.get(name, name)].PSEUDOCODE.split("\n")
         frames = runs[name]["frames"][part]
@@ -470,7 +476,7 @@ def test_glossary_terms_are_used_and_hover_notes_name_real_concepts(lesson):
     tagged = [a for f in lesson["codeFiles"] for a in f["annotations"] if "concepts" in a]
     assert all({a["concepts"]["main"], *a["concepts"].get("related", [])} <= ids for a in tagged)
     # Every function's note opens the graph on its mechanism.
-    for f in lesson["codeFiles"]:
+    for f in _pseudocode(lesson):
         heads = [a for a in f["annotations"] if a["name"] in ("Allow-Request", "Start-Request", "Finish-Request")]
         assert heads and all("concepts" in a for a in heads), f["id"]
 
@@ -596,3 +602,78 @@ def test_the_token_bucket_playground_is_simulated_for_every_setting_of_its_slide
         assert r["okCount"] <= r["capacity"] + (arrive[-1] - arrive[0]) * r["limit"] / 10 + 1e-9
     # The sliders open on the scene's own settings.
     assert (limit["default"], capacity["default"]) == (3, mods["token_bucket"].CAPACITY)
+
+
+# ── The real scripts behind the two bucket scenes' Redis steps ─────────────────────────────────────────
+
+LUA = {"token_bucket_redis": "token-bucket-redis", "leaky_bucket_redis": "leaky-bucket-redis"}
+
+
+def test_each_script_step_links_to_its_real_script_and_back(mods, lesson):
+    files = {f["id"]: f for f in lesson["codeFiles"]}
+    order = [f["id"] for f in lesson["codeFiles"]]
+    for name, file_id in LUA.items():
+        pseudo, real = files[file_id], files[f"{file_id}-lua"]
+        assert real["language"] == "lua" and real["source"] == mods[name].LUA and real["path"].endswith(".lua")
+        assert order.index(real["id"]) == order.index(file_id) + 1
+        # From the EVAL line's note to the script, and from the script's opening note back to that line.
+        there = next(a for a in pseudo["annotations"] if a.get("name") == "REDIS EVAL")
+        assert there["see"] == {"file": real["id"], "label": "the real Lua script"} and "concepts" in there
+        back = real["annotations"][0]["see"]
+        assert back["file"] == file_id and "[REDIS] EVAL" in pseudo["source"].split("\n")[back["line"] - 1]
+        # The script takes what the EVAL line sends, by position, and uses the commands the pseudocode names.
+        assert "tonumber(ARGV[1]), tonumber(ARGV[2]), tonumber(ARGV[3])" in real["source"] and "KEYS[1]" in real["source"]
+        for command in ("HMGET", "HSET"):
+            assert f"redis.call('{command}'" in real["source"] and f"[REDIS] {command}" in pseudo["source"]
+    # No other note points anywhere.
+    assert sum("see" in a for f in lesson["codeFiles"] for a in f["annotations"]) == 2 * len(LUA)
+
+
+@pytest.fixture(scope="module")
+def redis_port(tmp_path_factory):
+    """A real Redis on a free local port, for the tests that run the scripts; skipped where Redis is not installed."""
+    import shutil, socket, subprocess, time
+
+    server, cli = shutil.which("redis-server"), shutil.which("redis-cli")
+    if not server or not cli:
+        pytest.skip("redis-server and redis-cli are not installed")
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    proc = subprocess.Popen([server, "--port", str(port), "--bind", "127.0.0.1", "--save", "", "--appendonly", "no", "--dir", str(tmp_path_factory.mktemp("redis"))],
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        for _ in range(50):
+            if subprocess.run([cli, "-p", str(port), "ping"], capture_output=True, text=True).stdout.strip() == "PONG":
+                break
+            time.sleep(0.1)
+        else:
+            pytest.skip("redis-server did not start")
+        yield port
+    finally:
+        proc.terminate()
+        proc.wait(timeout=5)
+
+
+def _eval(port, script, key, *args):
+    import subprocess
+
+    out = subprocess.run(["redis-cli", "-p", str(port), "EVAL", script, "1", key, *map(str, args)], capture_output=True, text=True, check=True)
+    assert not out.stdout.startswith("(error)") and "ERR" not in out.stdout, out.stdout
+    return out.stdout.strip()
+
+
+def test_the_token_bucket_script_runs_on_redis_as_the_simulation_does(mods, runs, redis_port):
+    redis = mods["token_bucket_redis"]
+    said = [_eval(redis_port, redis.LUA, "tokens:ada", now, float(redis.RATE), redis.CAPACITY) for _, now in redis.EVENTS]
+    assert said == ["yes" if d[-1] else "no" for d in runs["token_bucket"]["redis_decisions"]] and {"yes", "no"} <= set(said)
+
+
+def test_the_leaky_bucket_script_runs_on_redis_as_the_simulation_does(mods, runs, redis_port):
+    redis = mods["leaky_bucket_redis"]
+    said = [_eval(redis_port, redis.LUA, "leaky:ada", now, float(redis.RATE), redis.CAPACITY) for _, now in redis.EVENTS]
+    decided = [d[-1] for d in runs["leaky_bucket"]["redis_decisions"]]
+    assert [a != "full" for a in said] == decided and "full" in said
+    # The waits the script answers with are the ones the run shows: the level ahead of each request, over the rate.
+    shown = [f["answerText"] for f in runs["leaky_bucket"]["frames"]["redis"] if f["line"] == redis.PSEUDOCODE.split("\n").index("            answer ← level / rate") + 1]
+    assert [float(a) for a in said if a != "full"] == [float(t.split("= ")[1]) for t in shown]

@@ -49,6 +49,32 @@ SECTIONS = [
 ]
 STORE_LABEL, NOTES_LABEL = "tokens in each bucket", "last updated"
 NOTES = [("REDIS EVAL", "`EVAL` (Redis): runs a script inside Redis from start to finish. Redis does one thing at a time, so no other server's command can run between the script's read and its write: the indented lines behave as a single step.")]
+#: The script as Redis really runs it: Lua. The pseudocode's indented block says the same thing; this file is kept
+#: beside it for reference and is not traced. tests/test_rate_limiter_lesson.py runs it on a real Redis when one is installed.
+LUA_PATH = "rate_limiter/token_bucket.lua"
+LUA = """-- The token bucket's script, as sent with: EVAL script 1 bucketKey now rate capacity
+-- KEYS[1] is the bucket's key; ARGV holds now, rate and capacity, in that order.
+local now, rate, capacity = tonumber(ARGV[1]), tonumber(ARGV[2]), tonumber(ARGV[3])
+
+-- Read both fields of the hash. A bucket that does not exist yet is full, as of now.
+local fields = redis.call('HMGET', KEYS[1], 'tokens', 'last')
+local tokens = tonumber(fields[1]) or capacity
+local last = tonumber(fields[2]) or now
+
+-- Add what has dripped in since the last update, up to the capacity.
+tokens = math.min(capacity, tokens + (now - last) * rate)
+
+local answer
+if tokens >= 1 then
+  tokens = tokens - 1
+  answer = 'yes'
+else
+  answer = 'no'
+end
+
+-- Write both fields back to the hash. The numbers go as text, in full.
+redis.call('HSET', KEYS[1], 'tokens', tostring(tokens), 'last', tostring(now))
+return answer"""
 LEAP = {"step": "redis", "title": "Several steps, one script",
         "problem": "A token bucket must read two values, compute, and write two values back. No single command does that, and with two limiter servers both can read the same tokens before either writes: one token spent twice.",
         "insight": "Send the steps to the store instead of the data to the limiter: a script that Redis runs from start to finish with nothing in between. The limiter gets back one word, yes or no. The last scene shows the race this prevents."}

@@ -3741,6 +3741,18 @@
                 },
                 "required": ["main"],
                 "additionalProperties": false
+              },
+              "see": {
+                "title": "CodeAnnotationSee",
+                "type": "object",
+                "description": "Other code this note points to, in codeFiles: its hover note gets a button that opens that file in the Code tab, at 'line' when given. For a reference implementation kept beside the code being taught (the real script behind a pseudocode block), and the way back from it.",
+                "properties": {
+                  "file": { "type": "string", "minLength": 1, "description": "The code file's id." },
+                  "line": { "type": "integer", "minimum": 1, "description": "The line to show. Default 1." },
+                  "label": { "type": "string", "minLength": 1, "description": "What the button says after 'Open'. Default: the file's name." }
+                },
+                "required": ["file"],
+                "additionalProperties": false
               }
             },
             "required": [

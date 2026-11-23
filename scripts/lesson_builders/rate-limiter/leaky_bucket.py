@@ -1,6 +1,7 @@
 """Leaky bucket: requests wait in a bucket that drains at a steady rate; a full bucket overflows."""
 from fractions import Fraction
 
+import leaky_bucket_redis as on_redis
 from common import LIMIT, REJECT, Sim, fmt, run_parts
 
 ID, TITLE = "leaky-bucket", "Leaky bucket"
@@ -61,6 +62,8 @@ STEPS = {
 }
 LEAVES_OPEN = ("A token bucket and a leaky bucket each keep two numbers per user and need a refill or drain computed from elapsed time. The next scene gets "
                "the same burst-then-steady behaviour from a single stored time.")
+LEAPS.append(on_redis.LEAP)
+STEPS["redis"] = on_redis.STEP
 PARTS = [
     ("smooth", [("ada", 1), ("ada", 2), ("ada", 3), ("bob", 3)]),
     ("overflow", [("ada", 4), ("ada", 5), ("ada", 6), ("bob", 7), ("ada", 9)]),
@@ -108,7 +111,11 @@ def run() -> dict:
     store: dict = {}
     view = lambda: (list(store), [round(float(level), 2) for level, _ in store.values()], [f"at {at} s" for _, at in store.values()])
     sim = Sim(PSEUDOCODE, [n for n, _ in NAMES], view, CONSTANTS)
-    return run_parts(sim, PARTS, lambda e: allow_request(store, sim, *e))
+    out = run_parts(sim, PARTS, lambda e: allow_request(store, sim, *e))
+    # A last step plays the same mechanism as it is written for Redis, on its own code and its own run.
+    frames, decisions = on_redis.run_part()
+    out["frames"]["redis"], out["files"], out["redis_decisions"] = frames, {"redis": on_redis.ID}, decisions
+    return out
 
 
 # ── The playground: the scene's first step, the bucket's arithmetic as two charts under sliders ──

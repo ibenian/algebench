@@ -197,11 +197,15 @@ function codeOf(line: string): string {
 function lineAnnotations(text: string, line: number, own: readonly CodeAnnotation[]): CodeAnnotation[] {
     const code = codeOf(text), end = code.length, tags = [...code.matchAll(TAG)];
     const out: CodeAnnotation[] = [];
-    const mine = (names: string[]) => annotationFor(own, names, line)?.text;
+    const mine = (names: string[]) => annotationFor(own, names, line);
+    // What a lesson's own entry says beyond its text (the concepts it explains, other code it points to) goes with it.
+    const extras = (entry: CodeAnnotation | null | undefined): Partial<CodeAnnotation> =>
+        ({...(entry?.concepts ? {concepts: entry.concepts} : {}), ...(entry?.see ? {see: entry.see} : {})});
     tags.forEach((tag, k) => {
         const id = tag[1]!, tech = TECHNOLOGIES[id], at = tag.index!, after = at + tag[0].length;
         const label = tech?.name ?? id;
-        out.push({line, col: at, endCol: after, text: mine([tag[0]]) ?? (tech
+        const tagged = mine([tag[0]]);
+        out.push({...extras(tagged), line, col: at, endCol: after, text: tagged?.text ?? (tech
             ? `**${tech.name}.** ${tech.text}\n\nIn this pseudocode the tag says which system carries out the rest of the line.`
             : `**${id}.** The system that carries out the rest of this line.`)});
         // The command text runs to the next tag or the end of the code.
@@ -210,8 +214,9 @@ function lineAnnotations(text: string, line: number, own: readonly CodeAnnotatio
         const add = (from: number, to: number, command: string, known: string | undefined) => {
             if (taken.some(([a, b]) => from < b && to > a)) return;
             taken.push([from, to]);
-            const said = mine([`${id} ${command}`, command]) ?? (known ? (known.startsWith('**') ? known : `\`${command}\` (${label}): ${known}`) : `\`${command}\`: a ${label} command.`);
-            out.push({line, col: after + from, endCol: after + to, text: said});
+            const authored = mine([`${id} ${command}`, command]);
+            const said = authored?.text ?? (known ? (known.startsWith('**') ? known : `\`${command}\` (${label}): ${known}`) : `\`${command}\`: a ${label} command.`);
+            out.push({...extras(authored), line, col: after + from, endCol: after + to, text: said});
         };
         // Known commands, longest first, so `FOR UPDATE` is not read as `UPDATE`.
         for (const command of Object.keys(tech?.commands ?? {}).sort((a, b) => b.length - a.length)) {

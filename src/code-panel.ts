@@ -1366,21 +1366,45 @@ export function setupCodePanel(): void {
             return btn;
         });
         const goKey=goTo?`:goto:${goTo.line}`:'';
-        const concepts=note?.concepts,kg=window.algebenchKnowledgeGraph;
-        if(!concepts||!kg)return {key:`${file.id}:${from}-${to}:${subject}${goKey}`,make:askButton,...(goButton?{footer:goButton}:{})};
+        // Other code the note points to (a reference implementation, or the way back from one): a button that opens it.
+        const see=note?.see,seen=see?files.find(f=>f.id===see.file):undefined;
+        const seeButton=see&&seen?(()=>{
+            const btn=document.createElement('button');btn.type='button';btn.className='code-doc-goto code-doc-see';
+            const line=see.line??1,name=see.label??seen.path.split('/').pop()!;
+            btn.title=`Open ${seen.path}${see.line?` at line ${line}`:''}`;
+            btn.innerHTML=GOTO_ICON;
+            const label=document.createElement('span');label.textContent='Open ';
+            const what=document.createElement('code');what.textContent=name;
+            btn.append(label,what);
+            btn.addEventListener('click',event=>{
+                event.stopPropagation();
+                const at=pointOf(btn);
+                hideCodeTooltip();
+                window.dispatchEvent(new CustomEvent('algebench:opencode',{detail:{fileId:seen.id,line,select:false,from:at}}));
+            });
+            return btn;
+        }):null;
         // A note that names concepts: a row under it naming them, which opens the Knowledge Graph on the main
         // concept with the related ones and only the concepts linking them.
-        const related=concepts.related??[],label=(id:string)=>kg.store.getNode(id)?.data.label??id;
-        return {key:`${file.id}:${from}-${to}:${subject}${goKey}:kg:${concepts.main}:${related.join(',')}`,make:askButton,footer:()=>{
+        const concepts=note?.concepts,kg=window.algebenchKnowledgeGraph;
+        const related=concepts?.related??[];
+        const conceptsButton=concepts&&kg?(()=>{
+            const label=(id:string)=>kg.store.getNode(id)?.data.label??id;
             const btn=document.createElement('button');btn.type='button';btn.className='code-doc-concepts';
             btn.title='Show these concepts in the Knowledge Graph';
             btn.innerHTML=KG_ICON;
             const main=document.createElement('b');main.textContent=label(concepts.main);btn.append(main);
             for(const id of related){const s=document.createElement('span');s.textContent=label(id);btn.append(s);}
             btn.addEventListener('click',event=>{event.stopPropagation();hideCodeTooltip();void kg.openConcept(concepts.main,'popup',related);});
-            if(!goButton)return btn;
-            // A call: the way to its function sits on top of its concepts.
-            const rows=document.createElement('div');rows.className='code-doc-actions';rows.append(goButton(),btn);
+            return btn;
+        }):null;
+        // A call's way to its function sits on top, then other code, then the concepts.
+        const buttons=[goButton,seeButton,conceptsButton].filter((b):b is ()=>HTMLButtonElement=>!!b);
+        const key=`${file.id}:${from}-${to}:${subject}${goKey}${seeButton?`:see:${see!.file}:${see!.line??1}`:''}${conceptsButton?`:kg:${concepts!.main}:${related.join(',')}`:''}`;
+        if(!buttons.length)return {key,make:askButton};
+        if(buttons.length===1)return {key,make:askButton,footer:buttons[0]!};
+        return {key,make:askButton,footer:()=>{
+            const rows=document.createElement('div');rows.className='code-doc-actions';rows.append(...buttons.map(make=>make()));
             return rows;
         }};
     }

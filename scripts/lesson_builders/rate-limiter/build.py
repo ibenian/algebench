@@ -15,12 +15,12 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(HERE))
 from _json_format import dumps_compact_leaves  # noqa: E402
 import knowledge  # noqa: E402
-import atomic, concurrency, concurrency_redis, fixed_window, gcra, leaky_bucket, sliding_counter, sliding_log, sliding_log_redis, token_bucket, token_bucket_redis  # noqa: E402,E401
+import atomic, concurrency, concurrency_redis, fixed_window, gcra, leaky_bucket, leaky_bucket_redis, sliding_counter, sliding_log, sliding_log_redis, token_bucket, token_bucket_redis  # noqa: E402,E401
 
 #: The scenes, in teaching order: each one answers what the one before it leaves open.
 MECHANISMS = [fixed_window, sliding_log, sliding_counter, token_bucket, leaky_bucket, gcra, concurrency, atomic]
 #: Code a scene shows in a step of its own (the mechanism as written for Redis), listed after its scene's file.
-ALSO = {sliding_log: sliding_log_redis, token_bucket: token_bucket_redis, concurrency: concurrency_redis}
+ALSO = {sliding_log: sliding_log_redis, token_bucket: token_bucket_redis, leaky_bucket: leaky_bucket_redis, concurrency: concurrency_redis}
 FILES = [f for m in MECHANISMS for f in (m, ALSO.get(m)) if f]
 OUT = ROOT / 'scenes' / 'draft' / 'rate-limiter.json'
 GREEN, RED = '#77bfae', '#e8776f'
@@ -133,9 +133,19 @@ def visible(col, when, others):
 
 
 def annotation(mod, name, text):
-    """A hover note; one that explains a concept of the Knowledge Graph says which, and gets a button to it."""
+    """A hover note; one that explains a concept of the Knowledge Graph says which, and gets a button to it. The
+    note on a script's EVAL also opens the real script, where the module keeps one."""
     concepts = knowledge.annotation_concepts(mod.ID, name, mod.FUNCTIONS)
-    return {'name': name, 'text': text, **({'concepts': concepts} if concepts else {})}
+    see = {'file': f'{mod.ID}-lua', 'label': 'the real Lua script'} if name == 'REDIS EVAL' and hasattr(mod, 'LUA') else None
+    return {'name': name, 'text': text, **({'concepts': concepts} if concepts else {}), **({'see': see} if see else {})}
+
+
+def reference(mod):
+    """The real script behind a pseudocode file: a code file of its own, shown for reference, with the way back."""
+    back = {'file': mod.ID, 'line': line_of(mod.PSEUDOCODE, '[REDIS] EVAL'), 'label': 'the pseudocode'}
+    return {'id': f'{mod.ID}-lua', 'path': mod.LUA_PATH, 'language': 'lua', 'source': mod.LUA, 'locations': [],
+            'annotations': [{'line': 1, 'endLine': 2, 'see': back,
+                             'text': 'The real script for this step: what Redis runs when the limiter sends `EVAL`. The pseudocode\'s indented block says the same thing in plain words.'}]}
 
 
 def build():
@@ -191,8 +201,10 @@ def build():
             'elements': [], 'steps': steps, 'stepPlayback': {'slider': 'frame', 'intervalMs': 1300},
             'codeRef': {'file': first.ID, 'lineExpr': "dataTable('trace', frame, 'line')"},
         })
+    # A real script is listed right after the pseudocode it stands behind.
+    listed = [f for m in FILES for f in (files[m.ID], reference(m) if hasattr(m, 'LUA') else None) if f]
     return {'title': 'Rate Limiter', 'glossary': knowledge.GLOSSARY, 'knowledgeGraph': knowledge.knowledge_graph(scenes),
-            'codeFiles': list(files.values()), 'scenes': scenes}
+            'codeFiles': listed, 'scenes': scenes}
 
 
 if __name__ == '__main__':
