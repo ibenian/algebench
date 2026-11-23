@@ -1,4 +1,5 @@
 """Fixed window: one counter per user per window of time."""
+import playground as pg
 from common import LIMIT, REJECT, WINDOW, Sim, run_parts
 
 ID, TITLE = "fixed-window", "Fixed window"
@@ -138,3 +139,81 @@ def run() -> dict:
     store = CounterStore()
     sim = Sim(PSEUDOCODE, [n for n, _ in NAMES], store.view, CONSTANTS)
     return run_parts(sim, PARTS, lambda e: allow_request(store, sim, *e))
+
+
+# ── The playground: the scene's first step, the counter's arithmetic as two charts under sliders ──
+
+_N = 16                                   # requests in the playground's stream
+_LIMITS = [1, 2, 3, 4, 5]
+_STARTS = [1, 3, 5, 7, 9]                 # when the first request comes: how late in its window the stream begins
+EXPLORE_LINE = "If count ≥ limit"
+
+
+def simulate(gap, limit: int, start: int) -> dict:
+    """One stream of requests through a fixed-window counter: who gets in."""
+    seen, ok_at, no_at = {}, [], []
+    for now in pg.stream(_N, gap, start):
+        window = now // WINDOW
+        if seen.get(window, 0) >= limit:
+            no_at.append(now)
+        else:
+            seen[window] = seen.get(window, 0) + 1
+            ok_at.append(now)
+    return {"gap": gap, "limit": limit, "start": start, "okAt": pg.pad(ok_at, _N), "noAt": pg.pad(no_at, _N), "okCount": len(ok_at), "noCount": len(no_at)}
+
+
+#: The playground's data table: one row per setting of the three sliders, in the order `_ROW` counts them.
+PLAY = [simulate(g, l, s) for g in pg.GAPS for l in _LIMITS for s in _STARTS]
+_ROW = f"({pg.GAP_INDEX} * {len(_LIMITS) * len(_STARTS)} + (limit - 1) * {len(_STARTS)} + (start - 1) / 2)"
+_COL, _AT = pg.table("fixedPlay", _ROW)
+_SUM = lambda term: "(" + " + ".join(term(_AT("okAt", i)) for i in range(_N)) + ")"
+#: The counter of the clock window `t` is in, as it stands at `t`; and the requests really let through in the ten seconds up to `t`.
+_COUNTER = lambda t: _SUM(lambda at: f"({at} >= {WINDOW} * floor({t} / {WINDOW})) * ({at} <= {t})")
+_RECENT = lambda t: _SUM(lambda at: f"({at} > {t} - {WINDOW}) * ({at} <= {t})")
+
+
+def explore(file_id: str, line: int) -> dict:
+    """The learner sets how fast requests arrive, the limit, and how late in a window the stream begins."""
+    timeline = {
+        "id": "timeline", "type": "chart", "origin": pg.TIMELINE_AT[0], "size": [pg.TIMELINE_AT[1], 2.6], "xDomain": [0, pg.T1], "yDomain": [-0.5, 2.5],
+        "axes": [{"ticks": 5, "title": "time (s)"}, {"ticks": 4, "labels": ["to the API", "arriving", "windows"]}],
+        "intervals": [
+            {"id": "windows", "label": "the clock's windows", "color": pg.PALE, "opacity": 0.25, "start": [0.06, WINDOW + 0.06], "end": [WINDOW - 0.06, 2 * WINDOW - 0.06], "lane": 2},
+            pg.marks("arrives, counted", pg.WHITE, _COL("okCount"), _AT("okAt", "i"), 1),
+            pg.marks("arrives, refused (window full)", pg.RED, _COL("noCount"), _AT("noAt", "i"), 1),
+            pg.marks("reaches the API, at once", pg.GREEN, _COL("okCount"), _AT("okAt", "i"), 0),
+            pg.window_edges(WINDOW, 1, 2.9),
+            pg.now_line(1, 2.9),
+        ],
+    }
+    counter, recent = _COUNTER("tnow"), _RECENT("tnow")
+    curve = {
+        "id": "count-curve", "type": "chart", "origin": pg.CURVE_AT[0], "size": pg.CURVE_AT[1], "xDomain": [0, pg.T1], "yDomain": [0, 2 * max(_LIMITS) + 1],
+        "axes": [{"ticks": 5, "title": "time (s)"}, {"ticks": 6, "title": "requests let through"}],
+        "series": [
+            *pg.window_edge_lines(WINDOW, 2 * max(_LIMITS) + 1),
+            pg.line("recent", f"really, in the last {WINDOW} s", pg.GREEN, _RECENT),
+            pg.line("counter", "the window's counter", pg.AMBER, _COUNTER),
+            pg.dot("recent-now", "now", pg.GREEN, recent, None),
+            pg.dot("counter-now", "now", pg.AMBER, counter, f"concat('counter ', {pg.fixed(counter, 0)}, ', last {WINDOW} s ', {pg.fixed(recent, 0)})"),
+        ],
+        "hlines": [{"yExpr": "limit", "color": pg.RED, "width": 2}],
+        "bands": [{"loExpr": "limit", "hi": 2 * max(_LIMITS) + 1, "color": pg.RED, "opacity": 0.1}],
+    }
+    say = (f"$\\text{{window}} = \\left\\lfloor \\dfrac{{t}}{{{WINDOW}}} \\right\\rfloor = {pg.live(f'floor(tnow / {WINDOW})')}$ at $t = {pg.live('tnow')}$ s, "
+           f"and its counter stands at ${pg.live(counter)}$ (limit ${pg.live('limit')}$)\n\n"
+           f"Requests really let through in the last {WINDOW} s: ${pg.live(recent)}$\n\n"
+           f"The counter starts from 0 at every window's edge, so a user can have $\\text{{limit}}$ at the end of one window and $\\text{{limit}}$ at the start "
+           f"of the next: up to $2 \\times \\text{{limit}} = {pg.live('2 * limit')}$ within moments.")
+    return pg.step(
+        file_id, line, "The math of the fixed window", "Move the sliders: how fast requests arrive, the limit, and when in its window the stream begins.",
+        [pg.TIME_SLIDER, pg.GAP_SLIDER,
+         {"id": "limit", "label": f"limit: requests per {WINDOW}-second window", "min": _LIMITS[0], "max": _LIMITS[-1], "step": 1, "default": LIMIT},
+         {"id": "start", "label": "First request at t (seconds)", "min": _STARTS[0], "max": _STARTS[-1], "step": 2, "default": 7}],
+        ("A step to play in, before the run: sixteen requests arrive a fixed gap apart. Sliders set that gap, the limit, when the first request comes (how "
+         "late in its window), and a time t to read values at. The top chart is time: the clock's two windows, each request as it arrives (white when "
+         "counted, red when refused) and when it reaches the API. The bottom chart compares the window's counter (it climbs to the limit, then drops to 0 at "
+         "the window's edge) with the requests really let through in the last ten seconds, with the limit as a red line. Ask the learner to predict before "
+         "they move a slider: where is the green line above the limit, and why? What start time makes it worst? What would a limiter have to remember to "
+         "keep the green line under the red one?"),
+        ("The window's counter, live", say), [timeline, curve])

@@ -1,4 +1,5 @@
 """Sliding window log: remember when each request came, and count the last ten seconds exactly."""
+import playground as pg
 import sliding_log_redis as on_redis
 from common import LIMIT, REJECT, WINDOW, Sim, fmt, run_parts
 
@@ -93,3 +94,80 @@ def run() -> dict:
     frames, decisions = on_redis.run_part()
     out["frames"]["redis"], out["files"], out["redis_decisions"] = frames, {"redis": on_redis.ID}, decisions
     return out
+
+
+# ── The playground: the scene's first step, the log's arithmetic as two charts under sliders ──
+
+_N = 16                                   # requests in the playground's stream
+_LIMITS = [1, 2, 3, 4, 5]
+_STARTS = [1, 3, 5, 7, 9]                 # when the first request comes
+EXPLORE_LINE = "If the size of log ≥ limit"
+
+
+def simulate(gap, limit: int, start: int) -> dict:
+    """One stream of requests through a sliding window log: who gets in."""
+    log, ok_at, no_at = [], [], []
+    for now in pg.stream(_N, gap, start):
+        log = [t for t in log if now - t < WINDOW]
+        if len(log) >= limit:
+            no_at.append(now)
+        else:
+            log.append(now)
+            ok_at.append(now)
+    return {"gap": gap, "limit": limit, "start": start, "okAt": pg.pad(ok_at, _N), "noAt": pg.pad(no_at, _N), "okCount": len(ok_at), "noCount": len(no_at)}
+
+
+#: The playground's data table: one row per setting of the three sliders, in the order `_ROW` counts them.
+PLAY = [simulate(g, l, s) for g in pg.GAPS for l in _LIMITS for s in _STARTS]
+_ROW = f"({pg.GAP_INDEX} * {len(_LIMITS) * len(_STARTS)} + (limit - 1) * {len(_STARTS)} + (start - 1) / 2)"
+_COL, _AT = pg.table("slidingPlay", _ROW)
+_SUM = lambda term: "(" + " + ".join(term(_AT("okAt", i)) for i in range(_N)) + ")"
+#: The size of the log at `t`: the logged times less than ten seconds old. And, for contrast, what a fixed window's counter would say.
+_SIZE = lambda t: _SUM(lambda at: f"({at} > {t} - {WINDOW}) * ({at} <= {t})")
+_CLOCK = lambda t: _SUM(lambda at: f"({at} >= {WINDOW} * floor({t} / {WINDOW})) * ({at} <= {t})")
+
+
+def explore(file_id: str, line: int) -> dict:
+    """The learner sets how fast requests arrive, the limit, and when the stream begins."""
+    timeline = {
+        "id": "timeline", "type": "chart", "origin": pg.TIMELINE_AT[0], "size": [pg.TIMELINE_AT[1], 2.6], "xDomain": [0, pg.T1], "yDomain": [-0.5, 2.5],
+        "axes": [{"ticks": 5, "title": "time (s)"}, {"ticks": 4, "labels": ["to the API", "arriving", f"last {WINDOW} s"]}],
+        "intervals": [
+            {"label": f"the last {WINDOW} seconds", "color": pg.GREEN, "opacity": 0.7, "countExpr": "1", "startExpr": f"max(tnow - {WINDOW}, 0)", "endExpr": "tnow", "lane": 2},
+            # A logged time is lit while it is inside the last ten seconds: those are what the log's size counts.
+            pg.marks(f"arrives, logged (lit: in the last {WINDOW} s)", "#6c7f8f", _COL("okCount"), _AT("okAt", "i"), 1,
+                     highlightExpr=f"({_AT('okAt', 'i')} > tnow - {WINDOW}) and ({_AT('okAt', 'i')} <= tnow)"),
+            pg.marks("arrives, refused (log full)", pg.RED, _COL("noCount"), _AT("noAt", "i"), 1),
+            pg.marks("reaches the API, at once", pg.GREEN, _COL("okCount"), _AT("okAt", "i"), 0),
+            pg.window_edges(WINDOW, 1, 2.9),
+            pg.now_line(1, 2.9),
+        ],
+    }
+    size, clock = _SIZE("tnow"), _CLOCK("tnow")
+    curve = {
+        "id": "size-curve", "type": "chart", "origin": pg.CURVE_AT[0], "size": pg.CURVE_AT[1], "xDomain": [0, pg.T1], "yDomain": [0, max(_LIMITS) + 2],
+        "axes": [{"ticks": 5, "title": "time (s)"}, {"ticks": 6, "title": "requests counted"}],
+        "series": [
+            *pg.window_edge_lines(WINDOW, max(_LIMITS) + 2),
+            pg.line("clock", "a fixed window's counter, for contrast", pg.AMBER, _CLOCK),
+            pg.line("size", f"the log: times under {WINDOW} s old", pg.GREEN, _SIZE),
+            pg.dot("size-now", "now", pg.GREEN, size, f"concat('log ', {pg.fixed(size, 0)})"),
+        ],
+        "hlines": [{"yExpr": "limit", "color": pg.RED, "width": 2}],
+        "bands": [{"loExpr": "limit", "hi": max(_LIMITS) + 2, "color": pg.RED, "opacity": 0.1}],
+    }
+    say = (f"$\\text{{cutoff}} = t - {WINDOW} = {pg.live(f'tnow - {WINDOW}')}$ s at $t = {pg.live('tnow')}$ s\n\n"
+           f"$\\text{{size}} = $ the logged times after the cutoff $= {pg.live(size)}$ (limit ${pg.live('limit')}$)\n\n"
+           f"A request is logged only while $\\text{{size}} < \\text{{limit}}$, and each time leaves the count exactly {WINDOW} s after it came, so the count never "
+           f"passes the limit over any {WINDOW} seconds. The price: up to $\\text{{limit}} = {pg.live('limit')}$ stored times per user.")
+    return pg.step(
+        file_id, line, "The math of the sliding window log", "Move the sliders: how fast requests arrive, the limit, and when the stream begins.",
+        [pg.TIME_SLIDER, pg.GAP_SLIDER,
+         {"id": "limit", "label": f"limit: requests in any {WINDOW} seconds", "min": _LIMITS[0], "max": _LIMITS[-1], "step": 1, "default": LIMIT},
+         {"id": "start", "label": "First request at t (seconds)", "min": _STARTS[0], "max": _STARTS[-1], "step": 2, "default": 7}],
+        ("A step to play in, before the run: sixteen requests arrive a fixed gap apart. Sliders set that gap, the limit, when the first request comes, and a "
+         "time t to read values at. The top chart is time: the last ten seconds as a bar that follows t, each request as it arrives (white when logged, red "
+         "when refused) and when it reaches the API. The bottom chart is the size of the log, the times less than ten seconds old, against the limit as a red "
+         "line, with a fixed window's counter drawn for contrast. Ask the learner to predict before they move a slider: can the green line ever pass the red "
+         "one? When does a refused user get in again, and why exactly then? Where do the two lines part, and which is right?"),
+        ("The log, live", say), [timeline, curve])

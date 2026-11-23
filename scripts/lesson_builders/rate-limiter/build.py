@@ -15,12 +15,13 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(HERE))
 from _json_format import dumps_compact_leaves  # noqa: E402
 import knowledge  # noqa: E402
-import atomic, concurrency, concurrency_redis, fixed_window, gcra, leaky_bucket, leaky_bucket_redis, sliding_counter, sliding_log, sliding_log_redis, token_bucket, token_bucket_redis  # noqa: E402,E401
+import atomic, concurrency, concurrency_redis, fixed_window, gcra, gcra_redis, leaky_bucket, leaky_bucket_redis, sliding_counter_redis, sliding_counter, sliding_log, sliding_log_redis, token_bucket, token_bucket_redis  # noqa: E402,E401
 
 #: The scenes, in teaching order: each one answers what the one before it leaves open.
 MECHANISMS = [fixed_window, sliding_log, sliding_counter, token_bucket, leaky_bucket, gcra, concurrency, atomic]
 #: Code a scene shows in a step of its own (the mechanism as written for Redis), listed after its scene's file.
-ALSO = {sliding_log: sliding_log_redis, token_bucket: token_bucket_redis, leaky_bucket: leaky_bucket_redis, concurrency: concurrency_redis}
+ALSO = {sliding_log: sliding_log_redis, sliding_counter: sliding_counter_redis, token_bucket: token_bucket_redis, leaky_bucket: leaky_bucket_redis,
+        gcra: gcra_redis, concurrency: concurrency_redis}
 FILES = [f for m in MECHANISMS for f in (m, ALSO.get(m)) if f]
 OUT = ROOT / 'scenes' / 'draft' / 'rate-limiter.json'
 GREEN, RED = '#77bfae', '#e8776f'

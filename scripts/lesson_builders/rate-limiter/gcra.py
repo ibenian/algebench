@@ -1,4 +1,7 @@
 """GCRA (generic cell rate algorithm): one stored time per user, the moment their next request is due."""
+from fractions import Fraction
+
+import gcra_redis as on_redis
 from common import REJECT, Sim, fmt, run_parts
 
 ID, TITLE = "gcra", "One timestamp (GCRA)"
@@ -51,6 +54,8 @@ STEPS = {
 }
 LEAVES_OPEN = ("Every version so far limits how often requests start. None knows how long they take: ten slow requests at once can sink a service that a "
                "rate limit says is fine. The next scene limits what is in flight.")
+LEAPS.append(on_redis.LEAP)
+STEPS["redis"] = on_redis.STEP
 PARTS = [
     ("schedule", [("ada", 1), ("ada", 2), ("ada", 3), ("bob", 3)]),
     ("ahead", [("ada", 4), ("ada", 5), ("bob", 6), ("ada", 8), ("ada", 20)]),
@@ -95,4 +100,114 @@ def run() -> dict:
         now = sim.request["now"] if sim else 0
         return (list(store), list(store.values()), [f"{max(0, d - now)} s ahead" for d in store.values()])
     sim = Sim(PSEUDOCODE, [n for n, _ in NAMES], view, CONSTANTS)
-    return run_parts(sim, PARTS, lambda e: allow_request(store, sim, *e))
+    out = run_parts(sim, PARTS, lambda e: allow_request(store, sim, *e))
+    # A last step plays the same mechanism as it is written for Redis, on its own code and its own run.
+    frames, decisions = on_redis.run_part()
+    out["frames"]["redis"], out["files"], out["redis_decisions"] = frames, {"redis": on_redis.ID}, decisions
+    return out
+
+
+# ── The playground: the scene's first step, the schedule's arithmetic as two charts under sliders ──
+# Whether a request gets in depends on the ones before it, so every setting of the sliders is simulated here, when
+# the lesson is built, by the same arithmetic as the function above; the step reads the row for the sliders' values
+# (PLAY) and draws it.
+
+T1 = 20                                   # seconds of time the charts show
+_N = 12                                   # requests in the playground's stream, the first at t = 1 s
+_GAPS = [0.5, 1, 1.5, 2, 2.5, 3]          # seconds between arriving requests
+_INTERVALS = [1, 2, 3, 4]                 # seconds one request "costs"
+_TOLERANCES = [0, 2, 4, 6, 8]             # seconds a user may run ahead of schedule
+EXPLORE_LINE = "If due - now > tolerance"
+BLUE, PALE, GREEN, RED, AMBER = "#6fa8dc", "#8fa8be", "#77bfae", "#e8776f", "#e0b060"
+
+
+def simulate(gap, interval: int, tolerance: int) -> dict:
+    """One stream of requests, `gap` seconds apart, against one schedule: who gets in, and when the next request is
+    due after each arrival. Lists are padded to a fixed length so every bar always has a place to stand."""
+    due = None
+    arrive, after, ok_at, no_at = [], [], [], []
+    for k in range(_N):
+        now = Fraction(1) + k * Fraction(gap).limit_denominator(2)
+        due = now if due is None or due < now else due
+        if due - now > tolerance:
+            no_at.append(now)
+        else:
+            ok_at.append(now)
+            due += interval
+        arrive.append(now)
+        after.append(due)
+    pad = lambda xs, n: [round(float(x), 4) for x in xs] + [-9.0] * (n - len(xs))
+    return {"gap": gap, "interval": interval, "tolerance": tolerance, "arrive": pad(arrive, _N), "after": pad(after, _N),
+            "okAt": pad(ok_at, _N), "noAt": pad(no_at, _N), "okCount": len(ok_at), "noCount": len(no_at)}
+
+
+#: The playground's data table: one row per setting of the three sliders, in the order `_ROW` counts them.
+PLAY = [simulate(g, i, t) for g in _GAPS for i in _INTERVALS for t in _TOLERANCES]
+_ROW = f"(round(gap / 0.5 - 1) * {len(_INTERVALS) * len(_TOLERANCES)} + (interval - 1) * {len(_TOLERANCES)} + round(tolerance / 2))"
+_COL = lambda name: f"dataTable('gcraPlay', {_ROW}, '{name}')"
+_AT = lambda name, i: f"arrayAt({_COL(name)}, {i})"
+
+
+def _ahead(t: str) -> str:
+    """How far ahead of now the schedule stands at time `t`: the due time the latest arrival left, less `t`, never below 0."""
+    piece = lambda j: (f"({_AT('arrive', j)} <= {t}) * " + (f"({t} < {_AT('arrive', j + 1)}) * " if j + 1 < _N else "")
+                       + f"max(0, {_AT('after', j)} - {t})")
+    return "(" + " + ".join(piece(j) for j in range(_N)) + ")"
+
+
+def explore(file_id: str, line: int) -> dict:
+    """The learner sets how fast requests arrive, what one request costs and how far ahead a user may run."""
+    marks = lambda label, color, count, at, lane: {"label": label, "color": color, "countExpr": count, "startExpr": f"{at} - 0.1", "endExpr": f"{at} + 0.1", "lane": lane}
+    timeline = {
+        "id": "timeline", "type": "chart", "origin": [-6.4, 2.6, 0], "size": [11.4, 2.0], "xDomain": [0, T1], "yDomain": [-0.5, 1.5],
+        "axes": [{"ticks": 5, "title": "time (s)"}, {"ticks": 3, "labels": ["to the API", "arriving"]}],
+        "intervals": [
+            marks("arrives, accepted", "#ffffff", _COL("okCount"), _AT("okAt", "i"), 1),
+            marks("arrives, refused (too far ahead)", RED, _COL("noCount"), _AT("noAt", "i"), 1),
+            marks("reaches the API, at once", GREEN, _COL("okCount"), _AT("okAt", "i"), 0),
+            {"color": PALE, "opacity": 0.35, "thickness": 1.9, "countExpr": "1", "startExpr": "tnow - 0.04", "endExpr": "tnow + 0.04", "lane": 0.5},
+        ],
+    }
+    ahead = _ahead("tnow")
+    fixed = lambda y, digits: f"format({y}, {{notation: 'fixed', precision: {digits}}})"
+    top = max(_TOLERANCES) + max(_INTERVALS) + 1
+    curve = {
+        "id": "ahead-curve", "type": "chart", "origin": [-6.4, -5.2, 0], "size": [11.4, 4.6], "xDomain": [0, T1], "yDomain": [0, top],
+        "axes": [{"ticks": 5, "title": "time (s)"}, {"ticks": 6, "title": "due - now: seconds ahead of schedule"}],
+        "series": [
+            {"id": "ahead", "label": "due - now", "color": BLUE, "n": 321, "xExpr": f"i * {T1} / 320", "yExpr": _ahead("x")},
+            {"id": "now", "label": "now", "color": "#ffffff", "kind": "points", "size": 12, "n": 2, "xExpr": "tnow", "yExpr": ahead, "pointLabelWidth": 5,
+             "pointLabelExpr": f"i == 0 ? concat({fixed(ahead, 1)}, ' s ahead') : ''"},
+        ],
+        # A request that arrives while the line is above the tolerance is refused.
+        "hlines": [{"yExpr": "tolerance", "color": RED, "width": 2}],
+        "bands": [{"loExpr": "tolerance", "hi": top, "color": RED, "opacity": 0.1}],
+    }
+    live = lambda expr: "{{" + expr + "}}"
+    say = (f"$\\text{{due}} \\leftarrow \\max(\\text{{due}},\\ \\text{{now}}) + \\text{{interval}}$ for each accepted request, with interval $= {live('interval')}$ s\n\n"
+           f"$\\text{{due}} - \\text{{now}} = {live(ahead)}$ s ahead of schedule at $t = {live('tnow')}$ s\n\n"
+           f"Accepted while $\\text{{due}} - \\text{{now}} \\le \\text{{tolerance}} = {live('tolerance')}$ s. From an idle start that lets "
+           f"$\\left\\lfloor \\dfrac{{\\text{{tolerance}}}}{{\\text{{interval}}}} \\right\\rfloor + 1 = {live('floor(tolerance / interval) + 1')}$ through at once; "
+           f"after that, one every {live('interval')} s.")
+    return {
+        "id": "play", "title": "The math of GCRA",
+        "description": "Move the sliders: how fast requests arrive, what one request costs in time, and how far ahead of schedule a user may run.",
+        "remove": [{"id": "*"}, {"type": "slider"}],
+        "sliders": [
+            {"id": "tnow", "label": "Time t, in seconds", "min": 0, "max": T1, "step": 0.5, "default": 4},
+            {"id": "gap", "label": "Seconds between arriving requests", "min": _GAPS[0], "max": _GAPS[-1], "step": 0.5, "default": 1},
+            {"id": "interval", "label": "interval: seconds one request costs", "min": _INTERVALS[0], "max": _INTERVALS[-1], "step": 1, "default": INTERVAL},
+            {"id": "tolerance", "label": "tolerance: seconds a user may run ahead", "min": _TOLERANCES[0], "max": _TOLERANCES[-1], "step": 2, "default": TOLERANCE},
+        ],
+        "camera": {"position": [0, 2.0, 17], "target": [0, 2.0, 0]},
+        "codeRef": {"file": file_id, "line": line},
+        "prompt": ("A step to play in, before the run: twelve requests arrive a fixed gap apart, from t = 1 s, for a user whose schedule starts idle. Sliders set "
+                   "that gap, the interval (the time one request costs), the tolerance (how far ahead of schedule the user may run), and a time t to read values "
+                   "at. The top chart is time: each request as it arrives (white when accepted, red when refused) and, below, when it reaches the API, which is "
+                   "at once. The bottom chart is due minus now, how far ahead of schedule the user stands: up one interval at each accepted request, down one "
+                   "second per second, never below zero, with the tolerance as a red line. Ask the learner to predict before they move a slider: how many get "
+                   "through at once from an idle start? With the tolerance at 0, what is left of the burst? Which slider sets the long-run rate? How does this "
+                   "chart compare with the token bucket's, and what plays the part of the tokens?"),
+        "info": [{"id": "gcra-play-numbers", "title": "The schedule, live", "position": "top-left", "content": say}],
+        "add": [timeline, curve],
+    }

@@ -33,6 +33,8 @@ export { presentCodeSetting };
 /** The Code panel has code a walk-through can point at (a file open, running or not). */
 export const presenterHasCode = (): boolean => !!codeForPresenter();
 import type { MarkShape } from '/ink-marks.js';
+import { esc, mathHtml, strayMath } from '/presenter-math.js';
+import type { Katex } from '/presenter-math.js';
 
 interface Beat { say: string; target: string; part?: string; mark: 'point' | 'circle' | 'underline' | 'check' | 'cross' | 'bracket'; frame: number; write?: string; write_near?: string; write_side?: NoteSide | 'free' | ''; erase?: boolean; arrow_to?: string; arrow_from?: string; arrow_kind?: 'arrow' | 'line' | 'both'; spotlight?: boolean;
     slider?: string; slider_to?: number | null; board?: string[]; erase_notes?: string[]; erase_draw?: string[]; together?: string[]; color?: string; draw?: Drawing | null }
@@ -867,8 +869,6 @@ function placeNoteClear(w: number, h: number, near: DOMRect | null, side: NoteSi
     for (const x of [view.left + 24, view.right - w - 24]) for (let y = view.top + 56;y + h < view.bottom - 6;y += h + 10) if (fits(x, y)) return {x, y, side: ''};
     return null;
 }
-const esc = (t: string) => t.replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]!));
-type Katex = {renderToString(t: string, o: object): string};
 /**
  * A note's text as shown: plain text in the typing face, `code` in code colours, and $math$, when a note needs real
  * notation, set by KaTeX as the info overlays are (an unclosed one too, as it is being typed).
@@ -889,47 +889,6 @@ function inkHtml(src: string): string {
         out += /\\[A-Za-z]/.test(plain) ? strayMath(plain, katex) : esc(plain);i += plain.length;
     }
     return out;
-}
-/**
- * Plain text holding LaTeX commands the model wrote without $...$ ("temps[2]=75 \\ge temps[3]=71"): its formula runs
- * (words with a command, a digit, a bracket or an operator, and single letters) set as math, the words between as text.
- */
-function strayMath(plain: string, katex?: Katex): string {
-    const mathy = (w: string) => /\\[A-Za-z]|[\d=<>^_[\](){}+*|]/.test(w) || /^[A-Za-z]$/.test(w);
-    let out = '', run: string[] = [];
-    const flush = () => { if (run.length) out += mathHtml(run.join(' '), true, katex);run = []; };
-    for (const part of plain.split(/(\s+)/)) {
-        if (!part) continue;
-        if (!part.trim()) { if (!run.length) out += esc(part);continue; }
-        if (mathy(part)) { run.push(part);continue; }
-        const after = run.length > 0;
-        flush();out += (after ? ' ' : '') + esc(part);
-    }
-    flush();
-    return out;
-}
-/**
- * Math set by KaTeX. Being typed (`open`), it is set as far as it goes: a command still being spelled is left out
- * and the braces still open are closed, so `\frac{1}{2` already reads as a fraction.
- */
-function mathHtml(body: string, open: boolean, katex?: Katex): string {
-    if (!katex) return esc(body);
-    const tries = [body];
-    if (open) {
-        let cut = body;
-        for (let k = 0; k < 3; k++) cut = cut.replace(/\\(begin|end)\{[A-Za-z*]*$/, '').replace(/\\[A-Za-z]*$/, '').replace(/[\\^_]$/, '');
-        // Nothing settable yet (a command still being spelled): nothing shows, rather than its letters.
-        if (!cut.trim()) return '';
-        const depth = [...cut].reduce((d, c, i) => c === '{' && cut[i - 1] !== '\\' ? d + 1 : c === '}' && cut[i - 1] !== '\\' ? Math.max(0, d - 1) : d, 0);
-        // Environments still open (a matrix being typed, row by row) are ended too.
-        const open = [...cut.matchAll(/\\(begin|end)\{([A-Za-z*]+)\}/g)].reduce<string[]>((stack, m) => {
-            if (m[1] === 'begin') stack.push(m[2]!);else stack.pop();
-            return stack;
-        }, []);
-        tries.push(cut + '}'.repeat(depth) + open.reverse().map(env => `\\end{${env}}`).join(''));
-    }
-    for (const t of tries) if (t) try { return katex.renderToString(t, {throwOnError: true, displayMode: false}); } catch { /* next */ }
-    return `<span class="ai-note-raw">${esc(body)}</span>`;
 }
 /** Type `text` as a note over the view at a person's pace: plain text in the typing face, $math$ set key by key. */
 /** The presenter's colours (style.css `.ai-ink-*`); green when none is named. */

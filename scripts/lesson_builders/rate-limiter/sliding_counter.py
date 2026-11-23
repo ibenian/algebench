@@ -1,6 +1,7 @@
 """Sliding window counter: two fixed-window counters, the older one weighted by how much of it still counts."""
 from fractions import Fraction
 
+import sliding_counter_redis as on_redis
 from common import LIMIT, REJECT, WINDOW, Sim, fmt, run_parts
 
 ID, TITLE = "sliding-counter", "Sliding window counter"
@@ -55,6 +56,8 @@ STEPS = {
 }
 LEAVES_OPEN = ("Counting what happened, exactly or roughly, treats every moment alike: there is no way to say “short bursts are fine, as long as the long-run "
                "rate holds”. The next scene stops counting the past and keeps an allowance instead.")
+LEAPS.append(on_redis.LEAP)
+STEPS["redis"] = on_redis.STEP
 PARTS = [
     ("weigh", [("ada", 6), ("ada", 8), ("bob", 9), ("ada", 9), ("ada", 11)]),
     ("approximate", [("ada", 12), ("ada", 13), ("ada", 16), ("ada", 17)]),
@@ -128,6 +131,11 @@ _MARKS = 6                            # at most this many of one user's requests
 AMBER, BLUE, PALE, GREEN, RED = "#e0b060", "#6fa8dc", "#8fa8be", "#77bfae", "#e8776f"
 
 
+DIM = "#6c7f8f"   # a request outside the last ten seconds
+#: Whether the request at `at` is inside the ten seconds up to `now`: what the true count counts.
+inside = lambda at, now: f"({at} > {now} - {WINDOW}) and ({at} <= {now})"
+
+
 def timeline_chart(now: str, edge: str, requests: dict, origin, size, lane0: str) -> dict:
     """A chart of time. `now` and `edge` (where the current window starts) are expressions; `requests` is the set of
     bars drawn on the bottom lane, which `lane0` names."""
@@ -141,6 +149,9 @@ def timeline_chart(now: str, edge: str, requests: dict, origin, size, lane0: str
             one("overlap (of the previous window)", AMBER, f"max({now} - {WINDOW}, {T0})", f"max({edge}, {T0})", 1),
             one("time elapsed (current window)", BLUE, edge, now, 1),
             requests,
+            # Where one clock window ends and the next begins: a bright line across the rows.
+            {"id": "edges", "color": "#ffffff", "opacity": 0.8, "thickness": 2.9, "start": [e - 0.05 for e in range(T0 + WINDOW, T1, WINDOW)],
+             "end": [e + 0.05 for e in range(T0 + WINDOW, T1, WINDOW)], "lane": 1},
         ],
     }
 
@@ -158,6 +169,8 @@ def estimate_chart(now: str, estimate, true, origin, size) -> dict:
         "id": "estimate-curve", "type": "chart", "origin": origin, "size": size, "xDomain": [T0, T1], "yDomain": [0, 8],
         "axes": [{"ticks": 5, "title": "time (s)"}, {"ticks": 5, "title": f"requests in the last {WINDOW} s"}],
         "series": [
+            # Where one clock window ends and the next begins.
+            *[{"id": f"edge-{e}", "color": "#ffffff", "width": 1.5, "opacity": 0.6, "x": [e, e], "y": [0, 8]} for e in range(T0 + WINDOW, T1, WINDOW)],
             # The true count moves in steps: up as a request comes, down as one turns ten seconds old.
             line("true", "true count", GREEN, true("x")),
             # The estimate follows the counter while a window runs, then lets that window fade over the next one.
@@ -188,7 +201,9 @@ def _curves(count: int, when, live=lambda i: "1"):
 def timeline(col) -> list[dict]:
     """The traced steps' charts, bound to the run: `col(name)` is the expression for a column of the step's trace."""
     at = lambda i: f"arrayAt({col('tlTimes')}, {i})"
-    dots = {"label": "this user's requests", "color": "#ffffff", "countExpr": col("tlShown"), "startExpr": f"{at('i')} - 0.12", "endExpr": f"{at('i')} + 0.12", "lane": 0}
+    # A request is lit while it is inside the last ten seconds, and dims as the window slides past it.
+    dots = {"label": f"this user's requests (lit: in the last {WINDOW} s)", "color": DIM, "countExpr": col("tlShown"), "startExpr": f"{at('i')} - 0.12", "endExpr": f"{at('i')} + 0.12",
+            "lane": 0, "highlightExpr": inside(at("i"), col("now"))}
     # A dot that is not shown waits before time 0, where neither curve counts it.
     estimate, true, _, _ = _curves(_MARKS, at)
     return [timeline_chart(col("now"), f"({col('tlWindow')} * {WINDOW})", dots, [10.6, 2.0, 0], [5.4, 2.2], "requests"),
@@ -224,8 +239,9 @@ def with_marks(chart: dict, more: dict) -> dict:
 
 def explore(file_id: str, line: int) -> dict:
     """The learner sets the time, the two windows' requests, and when the first window's came; the second window's come evenly."""
-    mark = lambda label, count, at: {"label": label, "color": "#ffffff", "countExpr": count, "startExpr": f"{at} - 0.12", "endExpr": f"{at} + 0.12", "lane": 0}
-    came, later = mark("requests", "prev", _WHEN("i")), mark("", "cur", _LATER("i"))
+    mark = lambda label, count, at: {"label": label, "color": DIM, "countExpr": count, "startExpr": f"{at} - 0.12", "endExpr": f"{at} + 0.12", "lane": 0,
+                                     "highlightExpr": inside(at, "tnow")}
+    came, later = mark(f"requests (lit: in the last {WINDOW} s)", "prev", _WHEN("i")), mark("", "cur", _LATER("i"))
     del later["label"]   # one legend entry for both windows' marks
     estimate, true = _ESTIMATE("tnow"), _TRUE("tnow")
     into = f"(tnow - {WINDOW} * floor(tnow / {WINDOW}))"
@@ -272,16 +288,25 @@ def run() -> dict:
     view = lambda: ([f"{u} · w{w}" for u, w in store], list(store.values()), [f"s {w * WINDOW}–{(w + 1) * WINDOW - 1}" for _, w in store])
     sim = Sim(PSEUDOCODE, [n for n, _ in NAMES], view, CONSTANTS)
     out = run_parts(sim, PARTS, lambda e: allow_request(store, sim, *e))
-    # What the timeline draws, from what each frame already says: the window, the seconds of the previous one still
-    # inside the last ten, and the times of this user's requests that got through.
-    for f in sim.frames:
+    chart_fields(sim.frames, lambda user, window: f"{user} · w{window}")
+    # A last step plays the same mechanism as it is written for Redis, on its own code and its own run; the charts follow it too.
+    frames, decisions = on_redis.run_part()
+    chart_fields(frames, lambda user, window: f"rate:{user}:w{window}")
+    out["frames"]["redis"], out["files"], out["redis_decisions"] = frames, {"redis": on_redis.ID}, decisions
+    return out
+
+
+def chart_fields(frames: list[dict], key) -> None:
+    """What the charts draw, added to each frame from what it already says: the window, the seconds of the previous one
+    still inside the last ten, and the times of this user's requests that got through. `key(user, window)` is how
+    the run names a counter in its store."""
+    for f in frames:
         times = [int(tag.split()[0]) for who, tag, ok in zip(f["log"], f["logTag"], f["logOk"]) if who == f["user"] and ok]
         assert len(times) <= _MARKS
         # Every dot always has a place to stand (a hidden one waits at the left end), so its position never fails to evaluate.
         f.update(tlWindow=f["now"] // WINDOW, tlInside=WINDOW - f["now"] % WINDOW, tlShown=len(times), tlTimes=times + [-WINDOW] * (_MARKS - len(times)))
         # The two counters as the store holds them now, for the estimate chart.
         held = dict(zip(f["keys"], f["vals"]))
-        f.update(tlCur=held.get(f"{f['user']} · w{f['tlWindow']}", 0), tlPrev=held.get(f"{f['user']} · w{f['tlWindow'] - 1}", 0))
+        f.update(tlCur=held.get(key(f["user"], f["tlWindow"]), 0), tlPrev=held.get(key(f["user"], f["tlWindow"] - 1), 0))
         # The exact count the log would give at this moment: this user's requests less than ten seconds old.
         f["tlTrue"] = sum(1 for t in times if f["now"] - t < WINDOW)
-    return out

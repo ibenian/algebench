@@ -89,11 +89,12 @@ The scenes, in teaching order (each answers what the one before leaves open):
   its conceptual `LEAPS`, each tied to the step that brings it up.
 - A module may add `NOTES`: named annotations of its own, such as `("REDIS INCR", …)`, which replace the shared
   catalogue's hover text for a technology tag or command (docs/pseudocode-language.md, Technology annotations).
-- `sliding_log_redis.py`, `token_bucket_redis.py`, `leaky_bucket_redis.py`, `concurrency_redis.py`: the same mechanism as it is written for
+- `sliding_log_redis.py`, `sliding_counter_redis.py`, `token_bucket_redis.py`, `leaky_bucket_redis.py`, `gcra_redis.py`,
+  `concurrency_redis.py`: the same mechanism as it is written for
   Redis, with `[REDIS]` tags and real commands. Each is a code file and a run of its own, shown as its scene's last step
   ("On Redis"), and brings one more conceptual leap: a sorted set as the log, a script for several steps, a script that answers with the wait, a slot that
   expires. A step whose code uses Redis labels the diagram's store "Redis".
-- The two bucket scenes' Redis modules also hold the real script (`LUA`, `LUA_PATH`): the Lua that Redis runs for the
+- The Redis modules that run a script (both buckets and GCRA) also hold the real script (`LUA`, `LUA_PATH`): the Lua that Redis runs for the
   pseudocode's indented block. The builder lists it as a code file of its own, right after its pseudocode, for
   reference only (it is not traced), and links the two with `see` on their hover notes: from the `EVAL` line to the
   script and from the script's opening lines back. The tests run both scripts on a real Redis when `redis-server` is
@@ -111,6 +112,9 @@ The scenes, in teaching order (each answers what the one before leaves open):
   `leaky_bucket.py` has a playground too (`explore`, `EXPLORE_LINE`). Its charts cannot be computed by an expression,
   since whether a request gets in depends on the ones before it, so every setting of its sliders is simulated when the
   lesson is built (`simulate`, `PLAY`) and the step reads the row for the sliders' values from a data table.
+  Every scene but the last now opens with such a playground. `playground.py` holds what the newer ones share (the
+  stream of requests, the pieces of a chart, the step around them); the fixed window, the sliding log, GCRA and the
+  concurrency limit each add their own `simulate` and their two charts.
 - `knowledge.py`: the lesson's `GLOSSARY` (terms the scene text uses, linked where they first appear) and its
   Knowledge Graph (`CONCEPTS`, `RELATIONS`). Concept ids are namespaced `sysd.` (system design), for other
   system-design lessons to reuse. A concept's places are written by scene id and step id and resolved to indices at

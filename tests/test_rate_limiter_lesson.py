@@ -15,7 +15,8 @@ BUILDER = ROOT / "scripts" / "lesson_builders" / "rate-limiter"
 LESSON = ROOT / "scenes" / "draft" / "rate-limiter.json"
 ORDER = ["fixed_window", "sliding_log", "sliding_counter", "token_bucket", "leaky_bucket", "gcra", "concurrency", "atomic"]
 #: A scene's last step may show the mechanism as written for Redis: its own code file and its own run.
-ON_REDIS = {"sliding_log": "sliding_log_redis", "token_bucket": "token_bucket_redis", "leaky_bucket": "leaky_bucket_redis", "concurrency": "concurrency_redis"}
+ON_REDIS = {"sliding_log": "sliding_log_redis", "sliding_counter": "sliding_counter_redis", "token_bucket": "token_bucket_redis", "leaky_bucket": "leaky_bucket_redis",
+            "gcra": "gcra_redis", "concurrency": "concurrency_redis"}
 #: Every code file's module, in the order the lesson lists the files.
 FILES = [f for name in ORDER for f in (name, ON_REDIS.get(name)) if f]
 
@@ -155,7 +156,8 @@ def test_each_simulation_decides_as_its_rule_says(name, mods, runs):
     assert True in decided and False in decided
 
 
-@pytest.mark.parametrize("name,reference", [("sliding_log", _sliding_log), ("token_bucket", _token_bucket), ("leaky_bucket", _leaky_bucket), ("concurrency", _concurrency_with_deadlines)])
+@pytest.mark.parametrize("name,reference", [("sliding_log", _sliding_log), ("sliding_counter", _sliding_counter), ("token_bucket", _token_bucket), ("leaky_bucket", _leaky_bucket),
+                                            ("gcra", _gcra), ("concurrency", _concurrency_with_deadlines)])
 def test_the_redis_version_decides_as_the_same_rule_says(name, reference, mods, runs):
     redis = mods[ON_REDIS[name]]
     decided = [d[-1] for d in runs[name]["redis_decisions"]]
@@ -395,7 +397,7 @@ def test_redis_lines_use_real_commands_and_say_what_they_do(mods):
 
     # A Redis command's real shape: its name, then its arguments as Redis takes them.
     real = {"ZREMRANGEBYSCORE": r"ZREMRANGEBYSCORE \S+ -inf \S+$", "ZCARD": r"ZCARD \S+$", "ZADD": r"ZADD \S+ \S+ \S+$", "ZREM": r"ZREM \S+ \S+$",
-            "EXPIRE": r"EXPIRE \S+ \d+$", "INCR": r"INCR \S+$", "EVAL": r"EVAL script 1 \S+( \S+)*$", "HMGET": r'HMGET \S+ "\w+" "\w+"$', "HSET": r'HSET \S+( "\w+" \S+)+$'}
+            "EXPIRE": r"EXPIRE \S+ \d+$", "INCR": r"INCR \S+$", "EVAL": r"EVAL script 1 \S+( \S+)*$", "MGET": r"MGET \S+ \S+$", "GET": r"GET \S+$", "SET": r"SET \S+ \S+$", "HMGET": r'HMGET \S+ "\w+" "\w+"$', "HSET": r'HSET \S+( "\w+" \S+)+$'}
     seen = set()
     for name in [*ON_REDIS.values(), "atomic"]:
         lines = mods[name].PSEUDOCODE.split("\n")
@@ -411,7 +413,7 @@ def test_redis_lines_use_real_commands_and_say_what_they_do(mods):
 
 
 def test_each_redis_command_is_shown_as_it_was_sent(mods, runs):
-    for name in ["sliding_log", "token_bucket", "leaky_bucket", "concurrency", "atomic"]:
+    for name in ["sliding_log", "sliding_counter", "token_bucket", "leaky_bucket", "gcra", "concurrency", "atomic"]:
         part = "atomic" if name == "atomic" else "redis"
         source = mods[ON_REDIS.get(name, name)].PSEUDOCODE.split("\n")
         frames = runs[name]["frames"][part]
@@ -483,7 +485,7 @@ def test_glossary_terms_are_used_and_hover_notes_name_real_concepts(lesson):
 
 def test_the_sliding_counter_info_panels_agree_with_the_run(lesson):
     scene = next(s for s in lesson["scenes"] if s["id"] == "sliding-counter")
-    play, weigh, approximate = scene["steps"]
+    play, weigh, approximate, on_redis = scene["steps"]
     always, worked = weigh["info"]
     # One panel at a time: the worked example while its request is decided, the formula otherwise.
     assert always["visibleExpr"] == "dataTable('trace', frame, 'now') != 11" and worked["visibleExpr"] == "dataTable('trace', frame, 'now') == 11"
@@ -528,14 +530,20 @@ def test_the_sliding_counter_charts_are_the_same_in_the_playground_and_the_run(l
     # The estimate chart draws the true count beside the estimate, in both. In the run, at t = 11 s, they part:
     # all three of ada's requests are under ten seconds old, and the estimate says 2.7.
     for step in scene["steps"]:
-        assert [x["id"] for x in charts(step)["estimate-curve"]["series"]] == ["true", "estimate", "true-here", "here"]
+        assert [x["id"] for x in charts(step)["estimate-curve"]["series"]] == ["edge-10", "true", "estimate", "true-here", "here"]
+        # The window's edge is drawn on both charts, at the same time.
+        edge = next(x for x in charts(step)["estimate-curve"]["series"] if x["id"] == "edge-10")
+        bar = next(v for v in charts(step)["timeline"]["intervals"] if v.get("id") == "edges")
+        assert edge["x"] == [10, 10] and bar["start"] == [9.95] and bar["end"] == [10.05]
     assert {(f["tlTrue"], f["estimateText"]) for f in scene["data"]["trace"] if f["now"] == 11 and f["user"] == "ada" and f["line"] in (6, 7)} == {(3, "estimate = 2.7")}
     assert all(f["tlTrue"] == sum(1 for t in f["tlTimes"][:f["tlShown"]] if f["now"] - t < 10) for table in scene["data"].values() for f in table)
     # In the playground the default sliders are that same moment: requests bunched late, true count 3, estimate 2.7.
     when = [10 * ((i + 0.5) / 3) ** (2 ** -2) for i in range(3)]
     assert sum(t > 1 for t in when) == 3 and [round(t) for t in when] == [6, 8, 10]
     # Only the scenes with a playground have charts; the others keep the shared layout and view.
-    assert all(not any(e["type"] == "chart" for st in s["steps"] for e in st["add"]) for s in lesson["scenes"] if s["id"] not in ("sliding-counter", "leaky-bucket", "token-bucket"))
+    assert all(not any(e["type"] == "chart" for st in s["steps"] for e in st["add"]) for s in lesson["scenes"] if s["id"] == "atomic")
+    # Every other scene opens with a playground of charts.
+    assert all(s["steps"][0]["id"] == "play" and all(e["type"] == "chart" for e in s["steps"][0]["add"]) for s in lesson["scenes"] if s["id"] != "atomic")
 
 
 def test_the_sliding_counter_charts_share_one_time_axis_and_the_run_steps_show_the_sliders(lesson):
@@ -606,7 +614,7 @@ def test_the_token_bucket_playground_is_simulated_for_every_setting_of_its_slide
 
 # ── The real scripts behind the two bucket scenes' Redis steps ─────────────────────────────────────────
 
-LUA = {"token_bucket_redis": "token-bucket-redis", "leaky_bucket_redis": "leaky-bucket-redis"}
+LUA = {"token_bucket_redis": "token-bucket-redis", "leaky_bucket_redis": "leaky-bucket-redis", "gcra_redis": "gcra-redis"}
 
 
 def test_each_script_step_links_to_its_real_script_and_back(mods, lesson):
@@ -623,8 +631,8 @@ def test_each_script_step_links_to_its_real_script_and_back(mods, lesson):
         assert back["file"] == file_id and "[REDIS] EVAL" in pseudo["source"].split("\n")[back["line"] - 1]
         # The script takes what the EVAL line sends, by position, and uses the commands the pseudocode names.
         assert "tonumber(ARGV[1]), tonumber(ARGV[2]), tonumber(ARGV[3])" in real["source"] and "KEYS[1]" in real["source"]
-        for command in ("HMGET", "HSET"):
-            assert f"redis.call('{command}'" in real["source"] and f"[REDIS] {command}" in pseudo["source"]
+        used = re.findall(r"redis\.call\('(\w+)'", real["source"])
+        assert used and set(used) == set(re.findall(r"\[REDIS\] (\w+)", pseudo["source"])) - {"EVAL"}
     # No other note points anywhere.
     assert sum("see" in a for f in lesson["codeFiles"] for a in f["annotations"]) == 2 * len(LUA)
 
@@ -677,3 +685,90 @@ def test_the_leaky_bucket_script_runs_on_redis_as_the_simulation_does(mods, runs
     # The waits the script answers with are the ones the run shows: the level ahead of each request, over the rate.
     shown = [f["answerText"] for f in runs["leaky_bucket"]["frames"]["redis"] if f["line"] == redis.PSEUDOCODE.split("\n").index("            answer ← level / rate") + 1]
     assert [float(a) for a in said if a != "full"] == [float(t.split("= ")[1]) for t in shown]
+
+
+def test_the_gcra_playground_is_simulated_for_every_setting_of_its_sliders(mods, lesson):
+    scene = next(s for s in lesson["scenes"] if s["id"] == "gcra")
+    play, *traced = scene["steps"]
+    assert play["id"] == "play" and play["title"] == "The math of GCRA" and [s["id"] for s in play["sliders"]] == ["tnow", "gap", "interval", "tolerance"]
+    assert all(st["sliders"][0]["id"] == "frame" and "camera" in st for st in traced) and [st["id"] for st in traced] == ["schedule", "ahead", "redis"]
+    assert {e["id"] for e in play["add"]} == {"timeline", "ahead-curve"} and all(e["type"] == "chart" for e in play["add"])
+    rows = scene["data"]["gcraPlay"]
+    gap, interval, tolerance = (next(s for s in play["sliders"] if s["id"] == name) for name in ("gap", "interval", "tolerance"))
+    values = lambda s: [s["min"] + k * s["step"] for k in range(round((s["max"] - s["min"]) / s["step"]) + 1)]
+    assert [(r["gap"], r["interval"], r["tolerance"]) for r in rows] == [(g, i, t) for g in values(gap) for i in values(interval) for t in values(tolerance)]
+    for r in rows:
+        n = r["okCount"] + r["noCount"]
+        arrive = [1 + k * r["gap"] for k in range(n)]
+        assert n == 12 and r["arrive"] == arrive
+        # Against the plain restatement of the rule: the same requests get in.
+        ok = _gcra([("u", Fraction(t).limit_denominator(2)) for t in arrive], interval=r["interval"], tolerance=r["tolerance"])
+        assert [t for t, o in zip(arrive, ok) if o] == r["okAt"][:r["okCount"]] and [t for t, o in zip(arrive, ok) if not o] == r["noAt"][:r["noCount"]]
+        # What the panel says: the schedule never stands further ahead than the tolerance plus one interval,
+        # and when requests come all but at once the burst is floor(tolerance / interval) + 1.
+        assert all(0 <= due - at <= r["tolerance"] + r["interval"] for due, at in zip(r["after"], arrive))
+        if r["gap"] == 0.5 and r["interval"] >= 2:
+            burst = next(k for k, o in enumerate(ok) if not o)
+            assert r["tolerance"] // r["interval"] + 1 <= burst <= r["tolerance"] // r["interval"] + 1 + (burst - 1) * 0.5 // r["interval"] + 1
+    # The sliders open on the scene's own settings.
+    assert (interval["default"], tolerance["default"]) == (mods["gcra"].INTERVAL, mods["gcra"].TOLERANCE)
+
+
+@pytest.mark.parametrize("scene_id,table,title,reference", [
+    ("fixed-window", "fixedPlay", "The math of the fixed window", _fixed_window),
+    ("sliding-log", "slidingPlay", "The math of the sliding window log", _sliding_log),
+])
+def test_the_window_playgrounds_are_simulated_for_every_setting_of_their_sliders(scene_id, table, title, reference, lesson):
+    scene = next(s for s in lesson["scenes"] if s["id"] == scene_id)
+    play, *traced = scene["steps"]
+    assert play["id"] == "play" and play["title"] == title and [s["id"] for s in play["sliders"]] == ["tnow", "gap", "limit", "start"]
+    assert all(st["sliders"][0]["id"] == "frame" and "camera" in st for st in traced)
+    gap, limit, start = (next(s for s in play["sliders"] if s["id"] == name) for name in ("gap", "limit", "start"))
+    values = lambda s: [s["min"] + k * s["step"] for k in range(round((s["max"] - s["min"]) / s["step"]) + 1)]
+    rows = scene["data"][table]
+    assert [(r["gap"], r["limit"], r["start"]) for r in rows] == [(g, l, s) for g in values(gap) for l in values(limit) for s in values(start)]
+    over = 0
+    for r in rows:
+        n = r["okCount"] + r["noCount"]
+        arrive = [r["start"] + k * r["gap"] for k in range(n)]
+        assert n == 16
+        # Against the plain restatement of the rule: the same requests get in.
+        ok = reference([("u", Fraction(t).limit_denominator(2)) for t in arrive], limit=r["limit"])
+        got = r["okAt"][:r["okCount"]]
+        assert [t for t, o in zip(arrive, ok) if o] == got and [t for t, o in zip(arrive, ok) if not o] == r["noAt"][:r["noCount"]]
+        # What the charts show: the most requests let through in any ten seconds.
+        most = max(sum(1 for u in got if t - 10 < u <= t) for t in got)
+        assert most <= (2 * r["limit"] if scene_id == "fixed-window" else r["limit"])
+        over += most > r["limit"]
+    # The fixed window's weakness is there to be found with the sliders; the log has none.
+    assert (over > 0) == (scene_id == "fixed-window")
+
+
+def test_the_concurrency_playground_is_simulated_for_every_setting_of_its_sliders(mods, lesson):
+    scene = next(s for s in lesson["scenes"] if s["id"] == "concurrency")
+    play, *traced = scene["steps"]
+    assert play["id"] == "play" and play["title"] == "The math of the concurrency limit" and [s["id"] for s in play["sliders"]] == ["tnow", "gap", "duration", "limit"]
+    assert all(st["sliders"][0]["id"] == "frame" and "camera" in st for st in traced)
+    gap, duration, limit = (next(s for s in play["sliders"] if s["id"] == name) for name in ("gap", "duration", "limit"))
+    values = lambda s: [s["min"] + k * s["step"] for k in range(round((s["max"] - s["min"]) / s["step"]) + 1)]
+    rows = scene["data"]["concurrencyPlay"]
+    assert [(r["gap"], r["duration"], r["limit"]) for r in rows] == [(g, d, l) for g in values(gap) for d in values(duration) for l in values(limit)]
+    for r in rows:
+        n, k = r["okCount"] + r["noCount"], r["okCount"]
+        assert n == 12
+        held = list(zip(r["okAt"][:k], r["endAt"][:k], r["slot"][:k]))
+        assert all(end - at == r["duration"] and 0 <= slot < r["limit"] for at, end, slot in held)
+        # A request is in only while fewer than the limit are in flight, and no slot holds two at once.
+        for at, _, slot in held:
+            flying = [(a, e, s) for a, e, s in held if a < at < e]
+            assert len(flying) < r["limit"] and all(s != slot for _, _, s in flying)
+        # A refused one found every slot taken.
+        for at in r["noAt"][:r["noCount"]]:
+            assert sum(1 for a, e, _ in held if a <= at < e) == r["limit"]
+    assert limit["default"] == mods["concurrency"].LIMIT
+
+
+def test_the_gcra_script_runs_on_redis_as_the_simulation_does(mods, runs, redis_port):
+    redis = mods["gcra_redis"]
+    said = [_eval(redis_port, redis.LUA, "due:ada", now, redis.INTERVAL, redis.TOLERANCE) for _, now in redis.EVENTS]
+    assert said == ["yes" if d[-1] else "no" for d in runs["gcra"]["redis_decisions"]] and {"yes", "no"} <= set(said)

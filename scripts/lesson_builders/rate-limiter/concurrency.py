@@ -1,4 +1,5 @@
 """Concurrency limit: cap how many of a user's requests are in flight, whatever their rate."""
+import playground as pg
 import concurrency_redis as on_redis
 from common import REJECT, Sim, run_parts
 
@@ -99,3 +100,77 @@ def run() -> dict:
     frames, decisions = on_redis.run_part()
     out["frames"]["redis"], out["files"], out["redis_decisions"] = frames, {"redis": on_redis.ID}, decisions
     return out
+
+
+# ── The playground: the scene's first step, the slots as two charts under sliders ──
+
+_N = 12                                   # requests in the playground's stream, the first at t = 1 s
+_DURATIONS = [1, 2, 3, 4, 5]              # seconds a request takes
+_LIMITS = [1, 2, 3, 4, 5]
+EXPLORE_LINE = "If active ≥ limit"
+
+
+def simulate(gap, duration: int, limit: int) -> dict:
+    """One stream of requests, each taking `duration` seconds: which get a slot, which slot, and when they finish."""
+    busy = {}                             # slot -> when its request ends
+    ok_at, end_at, slot_of, no_at = [], [], [], []
+    for now in pg.stream(_N, gap):
+        busy = {slot: end for slot, end in busy.items() if end > now}
+        if len(busy) >= limit:
+            no_at.append(now)
+            continue
+        slot = next(k for k in range(limit) if k not in busy)
+        busy[slot] = now + duration
+        ok_at.append(now)
+        end_at.append(now + duration)
+        slot_of.append(slot)
+    return {"gap": gap, "duration": duration, "limit": limit, "okAt": pg.pad(ok_at, _N), "endAt": pg.pad(end_at, _N), "slot": slot_of + [0] * (_N - len(slot_of)),
+            "noAt": pg.pad(no_at, _N), "okCount": len(ok_at), "noCount": len(no_at)}
+
+
+#: The playground's data table: one row per setting of the three sliders, in the order `_ROW` counts them.
+PLAY = [simulate(g, d, l) for g in pg.GAPS for d in _DURATIONS for l in _LIMITS]
+_ROW = f"({pg.GAP_INDEX} * {len(_DURATIONS) * len(_LIMITS)} + (duration - 1) * {len(_LIMITS)} + (limit - 1))"
+_COL, _AT = pg.table("concurrencyPlay", _ROW)
+#: How many requests are in flight at `t`: started, not yet finished.
+_ACTIVE = lambda t: "(" + " + ".join(f"({_AT('okAt', i)} <= {t}) * ({t} < {_AT('endAt', i)})" for i in range(_N)) + ")"
+
+
+def explore(file_id: str, line: int) -> dict:
+    """The learner sets how fast requests arrive, how long each takes, and how many may be in flight."""
+    top = max(_LIMITS)
+    timeline = {
+        "id": "timeline", "type": "chart", "origin": [-6.4, 2.2, 0], "size": [pg.TIMELINE_AT[1], 3.4], "xDomain": [0, pg.T1], "yDomain": [-0.5, top + 0.5],
+        "axes": [{"ticks": 5, "title": "time (s)"}, {"ticks": top + 2, "labels": [*[f"slot {k + 1}" for k in range(top)], "refused"]}],
+        "intervals": [
+            {"label": "in flight: holds its slot", "color": pg.BLUE, "opacity": 0.75, "thickness": 0.6, "countExpr": _COL("okCount"),
+             "startExpr": _AT("okAt", "i"), "endExpr": _AT("endAt", "i"), "laneExpr": _AT("slot", "i")},
+            pg.marks("refused (no free slot)", pg.RED, _COL("noCount"), _AT("noAt", "i"), top),
+            pg.now_line(top / 2, top + 0.9),
+        ],
+    }
+    active = _ACTIVE("tnow")
+    curve = {
+        "id": "active-curve", "type": "chart", "origin": [-6.4, -5.6, 0], "size": [11.4, 4.2], "xDomain": [0, pg.T1], "yDomain": [0, top + 1],
+        "axes": [{"ticks": 5, "title": "time (s)"}, {"ticks": 6, "title": "requests in flight"}],
+        "series": [
+            pg.line("active", "in flight", pg.BLUE, _ACTIVE),
+            pg.dot("active-now", "now", pg.WHITE, active, f"concat({pg.fixed(active, 0)}, ' in flight')"),
+        ],
+        "hlines": [{"yExpr": "limit", "color": pg.RED, "width": 2}],
+    }
+    say = (f"$\\text{{active}} = $ requests started and not yet finished $= {pg.live(active)}$ at $t = {pg.live('tnow')}$ s (limit ${pg.live('limit')}$)\n\n"
+           f"A request is let in only while $\\text{{active}} < \\text{{limit}}$, and holds its slot for the ${pg.live('duration')}$ s it takes.\n\n"
+           f"So however fast requests arrive, at most $\\dfrac{{\\text{{limit}}}}{{\\text{{duration}}}} = \\dfrac{{ {pg.live('limit')} }}{{ {pg.live('duration')} }} = "
+           f"{pg.live('limit / duration')}$ a second get through. Time is not in the rule at all: only the count.")
+    return pg.step(
+        file_id, line, "The math of the concurrency limit", "Move the sliders: how fast requests arrive, how long each takes, and how many may be in flight.",
+        [pg.TIME_SLIDER, pg.GAP_SLIDER,
+         {"id": "duration", "label": "Seconds each request takes", "min": _DURATIONS[0], "max": _DURATIONS[-1], "step": 1, "default": 3},
+         {"id": "limit", "label": "limit: requests in flight at once", "min": _LIMITS[0], "max": _LIMITS[-1], "step": 1, "default": LIMIT}],
+        ("A step to play in, before the run: twelve requests arrive a fixed gap apart, from t = 1 s, each taking the same time. Sliders set that gap, how long "
+         "a request takes, the limit on how many may be in flight, and a time t to read values at. The top chart shows each accepted request as a bar on the "
+         "slot it holds, from start to finish, and the refused ones as red marks on the top row. The bottom chart is the number in flight over time, with the "
+         "limit as a red line. Ask the learner to predict before they move a slider: with slow requests, how many get through per second whatever the "
+         "arrival rate? What happens to a rate limit's promise when requests get slower? What would happen to a slot whose request never finishes?"),
+        ("In flight, live", say), [timeline, curve])

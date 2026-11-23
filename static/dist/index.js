@@ -30478,6 +30478,76 @@ function setupCodePanel() {
 	refresh();
 }
 //#endregion
+//#region src/presenter-math.ts
+/**
+* The math in a presenter note: setting $...$ by KaTeX as it is typed, and finding the formulas in text where the
+* model wrote LaTeX without the dollar signs. Pure, so it can be tested without a page.
+*/
+var esc$1 = (t) => t.replace(/[&<>"]/g, (c) => ({
+	"&": "&amp;",
+	"<": "&lt;",
+	">": "&gt;",
+	"\"": "&quot;"
+})[c]);
+/**
+* Plain text holding LaTeX commands the model wrote without $...$ ("temps[2]=75 \\ge temps[3]=71"): its formula runs
+* (words with a command, a digit, a bracket or an operator, and single letters) set as math, the words between as text.
+*/
+function strayMath(plain, katex) {
+	const mathy = (w) => /\\[A-Za-z]|[\d=<>^_[\](){}+*|]/.test(w) || /^[A-Za-z]$/.test(w) || /^[-−–/÷×·]+$/.test(w);
+	const depth = (t) => [...t].reduce((d, c, i) => c === "{" && t[i - 1] !== "\\" ? d + 1 : c === "}" && t[i - 1] !== "\\" ? d - 1 : d, 0);
+	let out = "", run = [], open = 0;
+	const flush = () => {
+		if (run.length) out += mathHtml(run.join(" "), true, katex);
+		run = [];
+		open = 0;
+	};
+	for (const part of plain.split(/(\s+)/)) {
+		if (!part) continue;
+		if (!part.trim()) {
+			if (!run.length) out += esc$1(part);
+			continue;
+		}
+		if (mathy(part) || open > 0) {
+			run.push(part);
+			open = Math.max(0, open + depth(part));
+			continue;
+		}
+		const after = run.length > 0;
+		flush();
+		out += (after ? " " : "") + esc$1(part);
+	}
+	flush();
+	return out;
+}
+/**
+* Math set by KaTeX. Being typed (`open`), it is set as far as it goes: a command still being spelled is left out
+* and the braces still open are closed, so `\frac{1}{2` already reads as a fraction.
+*/
+function mathHtml(body, open, katex) {
+	if (!katex) return esc$1(body);
+	const tries = [body];
+	if (open) {
+		let cut = body;
+		for (let k = 0; k < 3; k++) cut = cut.replace(/\\(begin|end)\{[A-Za-z*]*$/, "").replace(/\\[A-Za-z]*$/, "").replace(/[\\^_]$/, "");
+		if (!cut.trim()) return "";
+		const depth = [...cut].reduce((d, c, i) => c === "{" && cut[i - 1] !== "\\" ? d + 1 : c === "}" && cut[i - 1] !== "\\" ? Math.max(0, d - 1) : d, 0);
+		const open = [...cut.matchAll(/\\(begin|end)\{([A-Za-z*]+)\}/g)].reduce((stack, m) => {
+			if (m[1] === "begin") stack.push(m[2]);
+			else stack.pop();
+			return stack;
+		}, []);
+		tries.push(cut + "}".repeat(depth) + open.reverse().map((env) => `\\end{${env}}`).join(""));
+	}
+	for (const t of tries) if (t) try {
+		return katex.renderToString(t, {
+			throwOnError: true,
+			displayMode: false
+		});
+	} catch {}
+	return `<span class="ai-note-raw">${esc$1(body)}</span>`;
+}
+//#endregion
 //#region src/presenter.ts
 /**
 * AI presenter: with the presenter switch on (chat toolbar), a question typed in the chat is answered as a
@@ -31589,12 +31659,6 @@ function placeNoteClear(w, h, near, side, bodies) {
 	};
 	return null;
 }
-var esc$1 = (t) => t.replace(/[&<>"]/g, (c) => ({
-	"&": "&amp;",
-	"<": "&lt;",
-	">": "&gt;",
-	"\"": "&quot;"
-})[c]);
 /**
 * A note's text as shown: plain text in the typing face, `code` in code colours, and $math$, when a note needs real
 * notation, set by KaTeX as the info overlays are (an unclosed one too, as it is being typed).
@@ -31616,61 +31680,6 @@ function inkHtml(src) {
 		i += plain.length;
 	}
 	return out;
-}
-/**
-* Plain text holding LaTeX commands the model wrote without $...$ ("temps[2]=75 \\ge temps[3]=71"): its formula runs
-* (words with a command, a digit, a bracket or an operator, and single letters) set as math, the words between as text.
-*/
-function strayMath(plain, katex) {
-	const mathy = (w) => /\\[A-Za-z]|[\d=<>^_[\](){}+*|]/.test(w) || /^[A-Za-z]$/.test(w);
-	let out = "", run = [];
-	const flush = () => {
-		if (run.length) out += mathHtml(run.join(" "), true, katex);
-		run = [];
-	};
-	for (const part of plain.split(/(\s+)/)) {
-		if (!part) continue;
-		if (!part.trim()) {
-			if (!run.length) out += esc$1(part);
-			continue;
-		}
-		if (mathy(part)) {
-			run.push(part);
-			continue;
-		}
-		const after = run.length > 0;
-		flush();
-		out += (after ? " " : "") + esc$1(part);
-	}
-	flush();
-	return out;
-}
-/**
-* Math set by KaTeX. Being typed (`open`), it is set as far as it goes: a command still being spelled is left out
-* and the braces still open are closed, so `\frac{1}{2` already reads as a fraction.
-*/
-function mathHtml(body, open, katex) {
-	if (!katex) return esc$1(body);
-	const tries = [body];
-	if (open) {
-		let cut = body;
-		for (let k = 0; k < 3; k++) cut = cut.replace(/\\(begin|end)\{[A-Za-z*]*$/, "").replace(/\\[A-Za-z]*$/, "").replace(/[\\^_]$/, "");
-		if (!cut.trim()) return "";
-		const depth = [...cut].reduce((d, c, i) => c === "{" && cut[i - 1] !== "\\" ? d + 1 : c === "}" && cut[i - 1] !== "\\" ? Math.max(0, d - 1) : d, 0);
-		const open = [...cut.matchAll(/\\(begin|end)\{([A-Za-z*]+)\}/g)].reduce((stack, m) => {
-			if (m[1] === "begin") stack.push(m[2]);
-			else stack.pop();
-			return stack;
-		}, []);
-		tries.push(cut + "}".repeat(depth) + open.reverse().map((env) => `\\end{${env}}`).join(""));
-	}
-	for (const t of tries) if (t) try {
-		return katex.renderToString(t, {
-			throwOnError: true,
-			displayMode: false
-		});
-	} catch {}
-	return `<span class="ai-note-raw">${esc$1(body)}</span>`;
 }
 /** Type `text` as a note over the view at a person's pace: plain text in the typing face, $math$ set key by key. */
 /** The presenter's colours (style.css `.ai-ink-*`); green when none is named. */
