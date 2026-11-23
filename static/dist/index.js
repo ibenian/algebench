@@ -27397,6 +27397,10 @@ var CODE_PROMPTS = [
 		prompt: "Explain the gist of this algorithm in a few sentences: the problem it solves, the one idea that makes it work, and how the code carries that idea out. Stay at that level: no line-by-line walkthrough."
 	},
 	{
+		label: "Walk me through it end to end",
+		prompt: "Walk me through this code end to end: follow one input (one request, one call) from the first line that runs to the last, in the order the lines run, not the order they are written. At each step say what the line does and why it is there, with the values on screen where there are any. Where the path branches, say which way this input goes and what would send it the other way. Where the code hands work to another system or function, say what goes over and what comes back. Close with the whole path in one sentence. If the code is pseudocode, talk about what the system does, not about syntax."
+	},
+	{
 		label: "Analyze code structure",
 		prompt: "Analyze the structure of this code: its functions and how they call each other, its loops and branches, and the data structures it keeps. Say where the selected lines fit in."
 	},

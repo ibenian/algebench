@@ -2,6 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CODE_PROMPTS, enclosingFunction, codePromptMessage, explainPrompt, execNodePrompt, repeatedCallsPrompt } from '/code-prompts.js';
 
+/** A preset by its label: the list grows, so tests name the one they mean instead of counting to it. */
+const preset = (label: string) => { const found = CODE_PROMPTS.find(p => p.label === label);assert.ok(found, label);return found!; };
+const GIST = preset('Explain the gist of this code'), WHAT_FOR = preset("What's this line for?"), SHARE = preset("This line's share of the complexity");
+
 const SOURCE = `def subsets(nums):
     out, path = [], []
 
@@ -24,9 +28,9 @@ test('a line belongs to the nearest def above it that is indented less', () => {
 });
 
 test('a prompt carries the selection, its function, waiting calls and, with nothing running, the numbered source', () => {
-    const message = codePromptMessage(CODE_PROMPTS[2]!, {path: 'patterns/subsets.py', source: SOURCE, first: 8, last: 8,
+    const message = codePromptMessage(WHAT_FOR, {path: 'patterns/subsets.py', source: SOURCE, first: 8, last: 8,
         excerpt: '            backtrack(i + 1)', waitingCalls: [11, 8]});
-    assert.ok(message.startsWith(CODE_PROMPTS[2]!.prompt));
+    assert.ok(message.startsWith(WHAT_FOR.prompt));
     assert.match(message, /Selected: line 8, inside backtrack\(\) \(line 4\)/);
     assert.match(message, /Calls waiting to return \(call-site lines, outermost first\): 11, 8/);
     assert.doesNotMatch(message, /Executing now|Scene:|Scalar variables/, 'the chat context has the state');
@@ -36,20 +40,20 @@ test('a prompt carries the selection, its function, waiting calls and, with noth
 
 test('a prompt with an active block answers for that block only, the rest of the file being context', () => {
     const source = `def bfs(g):\n    return 1\n\ndef dfs(g):\n    return 2`;
-    const message = codePromptMessage(CODE_PROMPTS[6]!, {path: 'g.py', source, first: 5, last: 5, excerpt: '    return 2',
+    const message = codePromptMessage(SHARE, {path: 'g.py', source, first: 5, last: 5, excerpt: '    return 2',
         waitingCalls: [], active: {from: 4, to: 5}});
     assert.match(message, /Answer only for the active code: lines 4–5, dfs\(\)/);
     assert.match(message, /Active code:\n {2}4 {2}def dfs\(g\):\n {2}5 {6}return 2/);
     assert.doesNotMatch(message.split('Full source')[0]!, /def bfs/, 'the other function is only in the full source');
     assert.match(message, /Full source \(context only\):/);
-    const whole = codePromptMessage(CODE_PROMPTS[6]!, {path: 'g.py', source, first: 1, last: 1, excerpt: 'def bfs(g):',
+    const whole = codePromptMessage(SHARE, {path: 'g.py', source, first: 1, last: 1, excerpt: 'def bfs(g):',
         waitingCalls: [], active: {from: 1, to: 5}});
     assert.doesNotMatch(whole, /Answer only/, 'a block that is the whole file needs no restriction');
 });
 
 test('without a selection a prompt is about the active code as a whole; line prompts are marked as needing one', () => {
     const source = `def bfs(g):\n    return 1\n\ndef dfs(g):\n    return 2`;
-    const gist = CODE_PROMPTS[0]!;
+    const gist = GIST;
     const message = codePromptMessage(gist, {path: 'g.py', source, first: 0, last: 0, excerpt: '',
         waitingCalls: [], active: {from: 4, to: 5}});
     assert.doesNotMatch(message, /Selected/);
@@ -61,14 +65,14 @@ test('without a selection a prompt is about the active code as a whole; line pro
 
 test('with code running, the Active Code the context carries is named, not repeated, and the file is left out', () => {
     const source = `def bfs(g):\n    return 1\n\ndef dfs(g):\n    return 2`;
-    const gist = CODE_PROMPTS[0]!;
+    const gist = GIST;
     const message = codePromptMessage(gist, {path: 'g.py', source, first: 0, last: 0, excerpt: '',
         waitingCalls: [], active: {from: 4, to: 5}, inContext: {from: 4, to: 5}});
     assert.match(message, /Answer only for the active code: lines 4–5, dfs\(\)/);
     assert.match(message, /the Active Code in the context/);
     assert.doesNotMatch(message, /Active code:\n|Full source/);
     // An active block other than the context's (a selection elsewhere): sent, though the file still is not.
-    const other = codePromptMessage(CODE_PROMPTS[6]!, {path: 'g.py', source, first: 2, last: 2, excerpt: '    return 1',
+    const other = codePromptMessage(SHARE, {path: 'g.py', source, first: 2, last: 2, excerpt: '    return 1',
         waitingCalls: [], active: {from: 1, to: 2}, inContext: {from: 4, to: 5}});
     assert.match(other, /Active code:\n {2}1 {2}def bfs/);
     assert.match(other, /Selected text:\n {4}return 1/, 'a line outside the context is sent');
@@ -79,9 +83,9 @@ test('a question about a line the context already lists sends the request and th
     const source = `def bfs(g):\n    return 1\n\ndef dfs(g):\n    return 2`;
     const base = {path: 'g.py', source, first: 5, last: 5, excerpt: '    return 2', sections: 'lines 1–2: A\nlines 4–5: B',
         section: 'lines 4–5: B', active: {from: 4, to: 5}, inContext: {from: 4, to: 5}};
-    const message = codePromptMessage(CODE_PROMPTS[6]!, {...base, waitingCalls: []});
-    assert.equal(message, `${CODE_PROMPTS[6]!.prompt}\n\nSelected: line 5 of \`g.py\`, inside dfs(), in the Active Code of the context.\nIts section: lines 4–5: B`);
-    assert.match(codePromptMessage(CODE_PROMPTS[6]!, {...base, waitingCalls: [11, 8]}), /\nCalls waiting to return \(call-site lines, outermost first\): 11, 8$/);
+    const message = codePromptMessage(SHARE, {...base, waitingCalls: []});
+    assert.equal(message, `${SHARE.prompt}\n\nSelected: line 5 of \`g.py\`, inside dfs(), in the Active Code of the context.\nIts section: lines 4–5: B`);
+    assert.match(codePromptMessage(SHARE, {...base, waitingCalls: [11, 8]}), /\nCalls waiting to return \(call-site lines, outermost first\): 11, 8$/);
 });
 
 test("the tooltip's explain prompt names its subject and carries the code's note when there is one", () => {
@@ -115,4 +119,14 @@ test('the repeated-calls alert asks for a way to compute each distinct call once
     assert.ok(p.line);
     assert.match(p.prompt, /fib\(2\) ×2, fib\(1\) ×3 \(3 calls repeated; the whole run: 9 calls\)/);
     assert.match(p.prompt, /memoization/);
+});
+
+test('walk me through it end to end: a whole-code preset, offered right after the gist', () => {
+    const walk = preset('Walk me through it end to end');
+    assert.equal(CODE_PROMPTS.indexOf(walk), 1);
+    // It is about the whole code, so it needs no selected line, and its message carries the code.
+    assert.ok(!walk.line);
+    const message = codePromptMessage(walk, {path: 'rate_limiter/token_bucket.pseudo', source: 'Function Allow-Request(user, now):\n    Return allowed', first: 0, last: 0, excerpt: '', waitingCalls: []});
+    assert.ok(message.startsWith(walk.prompt) && message.includes('Return allowed'));
+    assert.match(walk.prompt, /in the order the lines run/);
 });
