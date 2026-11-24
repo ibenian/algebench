@@ -1,5 +1,6 @@
 """Concurrency limit: cap how many of a user's requests are in flight, whatever their rate."""
 import playground as pg
+import runcharts as rc
 import concurrency_redis as on_redis
 from common import REJECT, Sim, run_parts
 
@@ -91,15 +92,92 @@ def handle(store: dict, flying: dict, sim: Sim, kind: str, user: str, now: int, 
     return True
 
 
+class Flights:
+    """Who is in flight, watched from outside the simulation: every time a frame is recorded it looks at the store,
+    and notes which requests have just taken a slot, which have just given one back, and which were refused. From
+    that it gives each frame every user's history so far, for the run's charts."""
+
+    def __init__(self, in_flight):
+        self.in_flight = in_flight        # () -> {user: [request ids in flight]}, as the store has it now
+        self.sim = None
+        self.began, self.ended, self.refused, self.snaps = {}, {}, [], []
+
+    def snap(self) -> None:
+        now, user = self.sim.request["now"], self.sim.request["user"]
+        flying = {rid: who for who, rids in self.in_flight().items() for rid in rids}
+        for rid, who in flying.items():
+            if rid not in self.began:
+                taken = {slot for r, (w, _, slot) in self.began.items() if w == who and r not in self.ended}
+                self.began[rid] = (who, now, next(k for k in range(LIMIT) if k not in taken))
+        for rid in self.began:
+            if rid not in flying and rid not in self.ended:
+                self.ended[rid] = now
+        refusals = self.sim.log_ok.count(0)
+        if refusals > len(self.refused):
+            self.refused.append((user, now))
+        self.snaps.append((dict(self.began), dict(self.ended), list(self.refused)))
+
+    def fields(self, frames: list[dict]) -> None:
+        """Adds each user's history to each frame: their requests' starts, ends (far off while still in flight) and
+        slots, and when they were refused."""
+        users = rc.users_of(frames)
+        assert len(frames) == len(self.snaps)
+        for f, (began, ended, refused) in zip(frames, self.snaps):
+            f["rcWho"] = users.index(f["user"])
+            for user in users:
+                mine = [(start, ended.get(rid, rc.FAR), slot) for rid, (who, start, slot) in began.items() if who == user]
+                no = [at for who, at in refused if who == user]
+                f.update({f"rcTimes_{user}": rc.fill([a for a, _, _ in mine]), f"rcStart_{user}": rc.fill([a for a, _, _ in mine]),
+                          f"rcEnd_{user}": rc.fill([b for _, b, _ in mine]), f"rcSlot_{user}": [slot for _, _, slot in mine] + [0] * (rc.HISTORY - len(mine)),
+                          f"rcCount_{user}": len(mine), f"rcNoAt_{user}": rc.fill(no), f"rcNoCount_{user}": len(no)})
+
+
 def run() -> dict:
     store, flying = {}, {}
-    view = lambda: (list(store), list(store.values()), [", ".join(flying[u]) or "none" for u in store])
-    sim = Sim(PSEUDOCODE, [n for n, _ in NAMES], view, CONSTANTS)
+    flights = Flights(lambda: flying)
+
+    def view():
+        flights.snap()
+        return (list(store), list(store.values()), [", ".join(flying[u]) or "none" for u in store])
+
+    sim = flights.sim = Sim(PSEUDOCODE, [n for n, _ in NAMES], view, CONSTANTS)
     out = run_parts(sim, PARTS, lambda e: handle(store, flying, sim, *e))
+    flights.fields(sim.frames)
     # A last step plays the same mechanism as it is written for Redis, on its own code and its own run.
-    frames, decisions = on_redis.run_part()
+    frames, decisions = on_redis.run_part(Flights)
     out["frames"]["redis"], out["files"], out["redis_decisions"] = frames, {"redis": on_redis.ID}, decisions
     return out
+
+
+# ── The run's charts: every user's slots and requests in flight, bound to the trace ──
+
+VIEW = rc.VIEW
+
+
+def timeline(col, frames: list[dict]) -> list[dict]:
+    """A lane per slot per user: each request is a bar from its start to its end, or to the run's clock while it is
+    still in flight. A refusal is a red line across the user's slots: none was free."""
+    users = rc.charted(frames)
+    color = dict(zip(users, rc.USER_COLORS))
+    now = col("now")
+    at = lambda name, user, i: f"arrayAt({col(f'rc{name}_{user}')}, {i})"
+    lanes = len(users) * LIMIT
+    top = lambda k: lanes - 1 - k * LIMIT           # the lane of user k's first slot
+    chart = {
+        "id": "timeline", "type": "chart", "origin": rc.TIMELINE_AT[0], "size": [5.4, 2.6], "xDomain": [0, rc.T1], "yDomain": [-0.5, lanes - 0.5],
+        "axes": [{"ticks": 5, "title": "time (s)"}, {"ticks": lanes + 1, "labels": [f"{user} {slot + 1}" for user in reversed(users) for slot in reversed(range(LIMIT))]}],
+        "intervals": [
+            *[{"label": f"{user}: in flight, on its slot", "color": color[user], "opacity": 0.8, "thickness": 0.6, "countExpr": col(f"rcCount_{user}"),
+               "startExpr": at("Start", user, "i"), "endExpr": f"min({at('End', user, 'i')}, {now})", "laneExpr": f"{top(k)} - {at('Slot', user, 'i')}"} for k, user in enumerate(users)],
+            *[{**({"label": "refused: no slot free"} if k == 0 else {}), "color": rc.RED, "thickness": LIMIT - 0.2, "countExpr": col(f"rcNoCount_{user}"),
+               "startExpr": f"{at('NoAt', user, 'i')} - 0.1", "endExpr": f"{at('NoAt', user, 'i')} + 0.1", "lane": top(k) - (LIMIT - 1) / 2} for k, user in enumerate(users)],
+            {"color": rc.PALE, "opacity": 0.35, "thickness": lanes - 0.1, "countExpr": "1", "startExpr": f"{now} - 0.04", "endExpr": f"{now} + 0.04", "lane": (lanes - 1) / 2},
+        ],
+    }
+    # In flight at `t`: started, and not ended (a request still in flight has no end yet).
+    active = lambda of, t: rc.total(lambda i: f"({of('Start', i)} <= {t}) * ({t} < {of('End', i)})")
+    curve = rc.charts(col, frames, value=active, title="each user's requests in flight", top=LIMIT + 1, lines=[{"y": LIMIT, "color": rc.RED, "width": 2}])[1]
+    return [chart, {**curve, "id": "active-curve"}]
 
 
 # ── The playground: the scene's first step, the slots as two charts under sliders ──

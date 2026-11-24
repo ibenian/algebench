@@ -1,6 +1,7 @@
 """Sliding window counter: two fixed-window counters, the older one weighted by how much of it still counts."""
 from fractions import Fraction
 
+import runcharts as rc
 import sliding_counter_redis as on_redis
 from common import LIMIT, REJECT, WINDOW, Sim, fmt, run_parts
 
@@ -142,24 +143,26 @@ def edge_labels(y) -> list[dict]:
              "pointLabelExpr": "i == 0 ? 'window edge' : ''"} for e in range(T0 + WINDOW, T1, WINDOW)]
 
 
-def timeline_chart(now: str, edge: str, requests: dict, origin, size, lane0: str) -> dict:
-    """A chart of time. `now` and `edge` (where the current window starts) are expressions; `requests` is the set of
-    bars drawn on the bottom lane, which `lane0` names."""
+def timeline_chart(now: str, edge: str, requests: list[dict], origin, size, lanes: list[str]) -> dict:
+    """A chart of time. `now` and `edge` (where the current window starts) are expressions; `requests` are the sets of
+    bars on the request lanes at the bottom, which `lanes` names from the top one down. Above them come the clock's
+    windows and the last ten seconds."""
+    base = len(lanes)                     # the request lanes are 0 to base - 1; the windows stand on lane `base`
     one = lambda label, color, start, end, lane, **more: {"label": label, "color": color, "countExpr": "1", "startExpr": start, "endExpr": end, "lane": lane, **more}
     return {
-        "id": "timeline", "type": "chart", "origin": origin, "size": size, "xDomain": [T0, T1], "yDomain": [-0.5, 2.5],
-        "axes": [{"ticks": 6, "title": "time (s)"}, {"ticks": 4, "labels": [lane0, "windows", f"last {WINDOW} s"]}],
+        "id": "timeline", "type": "chart", "origin": origin, "size": size, "xDomain": [T0, T1], "yDomain": [-0.5, base + 1.5],
+        "axes": [{"ticks": 6, "title": "time (s)"}, {"ticks": base + 3, "labels": [*reversed(lanes), "windows", f"last {WINDOW} s"]}],
         "intervals": [
-            {"id": "windows", "color": PALE, "opacity": 0.2, "start": [w + 0.06 for w in range(T0, T1, WINDOW)], "end": [w + WINDOW - 0.06 for w in range(T0, T1, WINDOW)], "lane": 1},
-            one(f"the last {WINDOW} seconds", GREEN, f"max({now} - {WINDOW}, {T0})", now, 2, opacity=0.7),
-            one("overlap (of the previous window)", AMBER, f"max({now} - {WINDOW}, {T0})", f"max({edge}, {T0})", 1),
-            one("time elapsed (current window)", BLUE, edge, now, 1),
-            requests,
+            {"id": "windows", "color": PALE, "opacity": 0.2, "start": [w + 0.06 for w in range(T0, T1, WINDOW)], "end": [w + WINDOW - 0.06 for w in range(T0, T1, WINDOW)], "lane": base},
+            one(f"the last {WINDOW} seconds", GREEN, f"max({now} - {WINDOW}, {T0})", now, base + 1, opacity=0.7),
+            one("overlap (of the previous window)", AMBER, f"max({now} - {WINDOW}, {T0})", f"max({edge}, {T0})", base),
+            one("time elapsed (current window)", BLUE, edge, now, base),
+            *requests,
             # Where one clock window ends and the next begins: a bright line across the rows.
-            {"id": "edges", "color": "#ffffff", "opacity": 0.8, "thickness": 2.9, "start": [e - 0.05 for e in range(T0 + WINDOW, T1, WINDOW)],
-             "end": [e + 0.05 for e in range(T0 + WINDOW, T1, WINDOW)], "lane": 1},
+            {"id": "edges", "color": "#ffffff", "opacity": 0.8, "thickness": base + 1.9, "start": [e - 0.05 for e in range(T0 + WINDOW, T1, WINDOW)],
+             "end": [e + 0.05 for e in range(T0 + WINDOW, T1, WINDOW)], "lane": (base + 1) / 2},
         ],
-        "series": edge_labels(2.35),
+        "series": edge_labels(base + 1.35),
     }
 
 
@@ -206,16 +209,30 @@ def _curves(count: int, when, live=lambda i: "1"):
     return estimate, true, current, previous
 
 
-def timeline(col, frames=None) -> list[dict]:
+#: In a traced step the charts stand to the right of the usual layout (runcharts.py), with every user of the run on them.
+def timeline(col, frames: list[dict]) -> list[dict]:
     """The traced steps' charts, bound to the run: `col(name)` is the expression for a column of the step's trace."""
-    at = lambda i: f"arrayAt({col('tlTimes')}, {i})"
-    # A request is lit while it is inside the last ten seconds, and dims as the window slides past it.
-    dots = {"label": f"a user's requests (lit: in the last {WINDOW} s)", "legendExpr": f"concat({col('user')}, \"'s requests (lit: in the last {WINDOW} s)\")", "color": DIM, "countExpr": col("tlShown"), "startExpr": f"{at('i')} - 0.12", "endExpr": f"{at('i')} + 0.12",
-            "lane": 0, "highlightExpr": inside(at("i"), col("now"))}
-    # A dot that is not shown waits before time 0, where neither curve counts it.
-    estimate, true, _, _ = _curves(_MARKS, at)
-    return [timeline_chart(col("now"), f"({col('tlWindow')} * {WINDOW})", dots, [10.6, 2.0, 0], [5.4, 2.2], "requests"),
-            estimate_chart(col("now"), estimate, true, [10.6, -6.4, 0], [5.4, 6.2])]
+    users = rc.charted(frames)
+    color = dict(zip(users, rc.USER_COLORS))
+    now = col("now")
+    at = lambda user, i: f"arrayAt({col(f'rcOkAt_{user}')}, {i})"
+    # A lane of requests per user, the first on top. A request is lit while it is inside the last ten seconds, and
+    # goes back to its user's colour as the window slides past it.
+    lanes = [{"label": f"{user}'s requests (lit: in the last {WINDOW} s)", "color": color[user], "countExpr": col(f"rcOkCount_{user}"),
+              "startExpr": f"{at(user, 'i')} - 0.12", "endExpr": f"{at(user, 'i')} + 0.12", "lane": len(users) - 1 - k, "highlightExpr": inside(at(user, "i"), now)}
+             for k, user in enumerate(users)]
+    # A user's estimate at `t`: the counter of the window `t` is in, plus the previous window's by its overlap. Beside
+    # it, thinner, the true count: their requests less than ten seconds old.
+    start = lambda t: f"({WINDOW} * floor({t} / {WINDOW}))"
+    estimate = lambda of, t: ("(" + rc.total(lambda i: f"({of('OkAt', i)} >= {start(t)}) * ({of('OkAt', i)} <= {t})") + " + "
+                              + rc.total(lambda i: f"({of('OkAt', i)} >= {start(t)} - {WINDOW}) * ({of('OkAt', i)} < {start(t)})") + f" * (1 - ({t} - {start(t)}) / {WINDOW}))")
+    true = lambda of, t: rc.total(lambda i: f"({of('OkAt', i)} > {t} - {WINDOW}) * ({of('OkAt', i)} <= {t})")
+    edges = [*[{"id": f"edge-{e}", "color": "#ffffff", "width": 1.5, "opacity": 0.6, "x": [e, e], "y": [0, LIMIT + 3]} for e in range(T0 + WINDOW, T1, WINDOW)],
+             *edge_labels(LIMIT + 2.6)]
+    curve = rc.charts(col, frames, value=estimate, title=f"each user's estimate for the last {WINDOW} s", top=LIMIT + 3, digits=1, more=edges,
+                      thin=true, thin_label="thin: the true count", lines=[{"y": LIMIT, "color": RED, "width": 2}],
+                      bands=[{"lo": LIMIT, "hi": LIMIT + 3, "color": RED, "opacity": 0.1}])[1]
+    return [timeline_chart(now, f"({col('tlWindow')} * {WINDOW})", lanes, rc.TIMELINE_AT[0], [5.4, 2.6], users), {**curve, "id": "estimate-curve"}]
 
 
 def bound_sliders(col) -> list[dict]:
@@ -237,12 +254,6 @@ _LATER = lambda j: f"({WINDOW} + ({j} + 0.5) * {WINDOW} / max(cur, 1))"
 # Both windows' requests as one list for the curves: the first _MARKS are the first window's, the rest the second's.
 _ESTIMATE, _TRUE, _CURRENT, _PREVIOUS = _curves(2 * _MARKS, lambda i: _WHEN(i) if i < _MARKS else _LATER(i - _MARKS),
                            lambda i: f"({i} < prev)" if i < _MARKS else f"({i - _MARKS} < cur)")
-
-
-def with_marks(chart: dict, more: dict) -> dict:
-    """`chart` with another set of bars on its lanes."""
-    chart["intervals"].append(more)
-    return chart
 
 
 def explore(file_id: str, line: int) -> dict:
@@ -286,7 +297,7 @@ def explore(file_id: str, line: int) -> dict:
             verdict("play-refused", "Refused", "The true count agrees.", f"{over} and {true} >= {LIMIT}"),
             verdict("play-refused-wrongly", "Refused, wrongly", "The estimate **overcounts**:\n\nthe log would allow.", f"{over} and {true} < {LIMIT}"),
         ],
-        "add": [with_marks(timeline_chart("tnow", f"(floor(tnow / {WINDOW}) * {WINDOW})", came, [-6.4, 2.6, 0], [11.4, 2.3], "requests"), later),
+        "add": [timeline_chart("tnow", f"(floor(tnow / {WINDOW}) * {WINDOW})", [came, later], [-6.4, 2.6, 0], [11.4, 2.3], ["requests"]),
                 estimate_chart("tnow", _ESTIMATE, _TRUE, [-6.4, -5.2, 0], [11.4, 4.6])],
     }
 
@@ -297,9 +308,11 @@ def run() -> dict:
     sim = Sim(PSEUDOCODE, [n for n, _ in NAMES], view, CONSTANTS)
     out = run_parts(sim, PARTS, lambda e: allow_request(store, sim, *e))
     chart_fields(sim.frames, lambda user, window: f"{user} · w{window}")
+    rc.fields(sim.frames)
     # A last step plays the same mechanism as it is written for Redis, on its own code and its own run; the charts follow it too.
     frames, decisions = on_redis.run_part()
     chart_fields(frames, lambda user, window: f"rate:{user}:w{window}")
+    rc.fields(frames)
     out["frames"]["redis"], out["files"], out["redis_decisions"] = frames, {"redis": on_redis.ID}, decisions
     return out
 

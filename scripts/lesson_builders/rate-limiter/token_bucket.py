@@ -192,10 +192,10 @@ def timeline(col, frames: list[dict]) -> list[dict]:
             # Up to the run's clock, what happened. After it, what a bucket would do if no more requests came: the
             # refill, at its own slow rate. Drawn faint, so it is not read as part of the run.
             # (A solid line's samples stop at the clock: the ones past it all stand on its last point.)
-            *[{"id": f"tokens-{user}", "label": f"{user}'s tokens", "color": color[user], "n": 321, "xExpr": f"min(i * {T1} / 320, {now})", "yExpr": tokens(user, "x")}
+            *[{"id": f"tokens-{user}", "label": f"{user}'s tokens", "color": color[user], "n": 161, "xExpr": f"min(i * {T1} / 160, {now})", "yExpr": tokens(user, "x")}
               for user in users],
-            *[{"id": f"tokens-ahead-{user}", **({"label": "ahead, if no more come"} if k == 0 else {}), "color": color[user], "opacity": 0.35, "width": 1.5, "n": 161,
-               "xExpr": f"{now} + i * ({T1} - {now}) / 160", "yExpr": tokens(user, "x")} for k, user in enumerate(users)],
+            *[{"id": f"tokens-ahead-{user}", **({"label": "ahead, if no more come"} if k == 0 else {}), "color": color[user], "opacity": 0.35, "width": 1.5, "n": 81,
+               "xExpr": f"{now} + i * ({T1} - {now}) / 80", "yExpr": tokens(user, "x")} for k, user in enumerate(users)],
             {"id": "now", "label": "now: the request being decided", "color": "#ffffff", "kind": "points", "size": 12, "n": 2, "xExpr": now, "yExpr": here, "pointLabelWidth": 5,
              "pointLabelExpr": f"i == 0 ? concat({col('user')}, ' ', format({here}, {{notation: 'fixed', precision: 2}})) : ''"},
         ],

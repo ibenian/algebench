@@ -115,6 +115,10 @@ The scenes, in teaching order (each answers what the one before leaves open):
   Every scene but the last now opens with such a playground. `playground.py` holds what the newer ones share (the
   stream of requests, the pieces of a chart, the step around them); the fixed window, the sliding log, GCRA and the
   concurrency limit each add their own `simulate` and their two charts.
+- `runcharts.py`: the charts beside a run's steps, with every user of the run on them at once (a timeline lane and a curve per user,
+  drawn solid up to the run's clock). Every mechanism but the atomic one uses it through `timeline(col, frames)`.
+- A mechanism may carry a derivation (`PROOF`), shown in the scene's proof panel; its steps name scene steps by id (`sceneStep`) and the
+  builder turns them into indices. `leaky_bucket.py` derives the leaky bucket from the token bucket (level = capacity − tokens).
 - `knowledge.py`: the lesson's `GLOSSARY` (terms the scene text uses, linked where they first appear) and its
   Knowledge Graph (`CONCEPTS`, `RELATIONS`). Concept ids are namespaced `sysd.` (system design), for other
   system-design lessons to reuse. A concept's places are written by scene id and step id and resolved to indices at

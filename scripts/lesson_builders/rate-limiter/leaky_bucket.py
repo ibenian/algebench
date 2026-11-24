@@ -2,6 +2,7 @@
 from fractions import Fraction
 
 import leaky_bucket_redis as on_redis
+import runcharts as rc
 from common import LIMIT, REJECT, Sim, fmt, run_parts
 
 ID, TITLE = "leaky-bucket", "Leaky bucket"
@@ -70,6 +71,61 @@ PARTS = [
 ]
 
 
+# From the token bucket to this one, in symbols: the leaky bucket's level is the token bucket's missing tokens. A step's `sceneStep`
+# names one of this scene's steps by id; the builder turns it into the step's index.
+def _hl(name, tex):
+    return rf"\htmlClass{{hl-{name}}}{{{tex}}}"
+
+
+PROOF = {
+    "id": "token-to-leaky",
+    "title": "From the token bucket to the leaky bucket",
+    "technique": "equivalence",
+    "techniqueHint": "One change of variable turns every line of the token bucket into a line of the leaky bucket, so both make the same decisions; only what happens to an accepted request differs.",
+    "goal": r"With the same capacity $C$ and rate $r$, set $\ell = C - \tau$: the token bucket's rule on $\tau$ becomes the leaky bucket's rule on $\ell$",
+    "prompt": ("A derivation that the leaky bucket is the token bucket seen from the other side: its level is the tokens missing from a full token bucket. "
+               "Ask the learner to predict each rewritten line before showing it, and to connect the overflow check and the drain to the lines of the pseudocode. "
+               "The one real difference is the wait: the leaky bucket delays an accepted request, the token bucket forwards it at once."),
+    "steps": [
+        {"id": "token-rule", "type": "definition", "label": "The token bucket",
+         "math": r"\tau' = \min(C, \tau + (t - t_0) r)",
+         "justification": r"Refill for the time since $t_0$, capped at the capacity ($\tau'$ is the new value); allow if $\tau' \ge 1$, then spend one token",
+         "explanation": "This is the previous scene's code: `tokens ← tokens + (now - last) × rate, but at most capacity`, then `If tokens < 1` refuse, else spend one."},
+        {"id": "level", "type": "definition", "label": "Count what is missing instead",
+         "math": _hl("level", r"\ell") + r" = C - \tau, \qquad \tau = C - \ell",
+         "highlights": {"level": {"color": "cyan", "label": "The leaky bucket's level: tokens missing from a full token bucket"}},
+         "justification": r"A full token bucket ($\tau = C$) is an empty leaky bucket ($\ell = 0$)",
+         "explanation": "Every token spent is one unit of water in the leaky bucket; every token refilled is one unit drained."},
+        {"id": "drain", "type": "substitution", "label": "The refill becomes the drain",
+         "math": r"\ell' = C - \min(C, C - \ell + (t - t_0) r) = " + _hl("drain", r"\max(0, \ell - (t - t_0) r)"),
+         "highlights": {"drain": {"color": "green", "label": "level ← level - (now - last) × rate, but at least 0"}},
+         "justification": r"$C - \min(C, x) = \max(0, C - x)$",
+         "explanation": "Taking a minimum and subtracting from the capacity turns the cap at `capacity` into a floor at 0: the bucket drains but never below empty.",
+         "sceneStep": "smooth"},
+        {"id": "overflow", "type": "substitution", "label": "Enough tokens is room in the bucket",
+         "math": r"C - \ell \ge 1 \iff " + _hl("room", r"\ell + 1 \le C"),
+         "highlights": {"room": {"color": "yellow", "label": "Refused when level + 1 > capacity"}},
+         "justification": r"The token test $\tau \ge 1$ with $\tau = C - \ell$, rearranged",
+         "explanation": "The token bucket refuses when it has no whole token; the leaky bucket refuses when one more request would overflow it. It is the same test.",
+         "sceneStep": "overflow"},
+        {"id": "spend", "type": "substitution", "label": "Spending a token is filling one unit",
+         "math": r"\ell' = C - (\tau - 1) = \ell + 1",
+         "justification": r"Spending sets $\tau' = \tau - 1$; one token fewer is one unit more"},
+        {"id": "same", "type": "conclusion", "label": "The same decisions",
+         "math": r"\text{allow}_{\text{token}}(t_1, \dots, t_n) = \text{allow}_{\text{leaky}}(t_1, \dots, t_n)",
+         "justification": r"Every line maps to a line, so for any arrival times both accept the same requests",
+         "explanation": ("With the same capacity and rate, both buckets accept and refuse exactly the same requests. "
+                         "(This lesson gives them different settings, so their runs differ: the token bucket refills 1 token a second, the leaky bucket drains one request every 2 s.)")},
+        {"id": "wait", "type": "theorem", "label": "What differs: when an accepted request goes",
+         "math": r"w = " + _hl("wait", r"\frac{\ell}{r}") + r" \le \frac{C - 1}{r}",
+         "highlights": {"wait": {"color": "orange", "label": "wait ← level / rate"}},
+         "justification": r"Leaky: an accepted request has $\ell \le C - 1$ ahead of it, draining at $r$ a second. Token: $w = 0$",
+         "explanation": ("The leaky bucket, used as a queue, holds the request until what is ahead of it has drained, so the API sees at most one request every 1/r seconds. "
+                         "The token bucket forwards it at once, so a burst of up to C reaches the API together. Same admissions, different output."),
+         "sceneStep": "smooth"},
+    ],
+}
+
 def allow_request(store: dict, sim: Sim, user: str, now: int) -> bool:
     sim.begin(user, now, "Function Allow-Request")
     sim.emit("Function Allow-Request", f"{user} sends request {sim.request['n']} at t = {now} s.", flow_in=1)
@@ -115,6 +171,8 @@ def run() -> dict:
     # A last step plays the same mechanism as it is written for Redis, on its own code and its own run.
     frames, decisions = on_redis.run_part()
     out["frames"]["redis"], out["files"], out["redis_decisions"] = frames, {"redis": on_redis.ID}, decisions
+    rc.fields(sim.frames, levels)
+    rc.fields(frames, levels)
     return out
 
 
@@ -221,3 +279,26 @@ def explore(file_id: str, line: int) -> dict:
         "info": [{"id": "leaky-play-numbers", "title": "Rate, level and wait, live", "position": "top-left", "content": say}],
         "add": [timeline, curve],
     }
+
+
+# ── The run's charts: the level of every user's bucket over time, bound to the trace ──
+
+VIEW = rc.VIEW
+
+
+def levels(decided, user) -> dict:
+    """The level each of a user's requests left their bucket at, by the rule, checked against how the run decided it."""
+    level, last, after = Fraction(0), None, []
+    for at, ok in decided:
+        level = max(Fraction(0), level - ((at - last) * RATE if last is not None else 0))
+        assert ok == (level + 1 <= CAPACITY), (user, at)
+        level, last = level + ok, at
+        after.append(level)
+    return {"After": after}
+
+
+def timeline(col, frames: list[dict]) -> list[dict]:
+    """A bucket's level at `t`: what the latest request left, less what has drained since; empty before the first."""
+    level = lambda at, t: rc.pieces(lambda j: at("Times", j), t, lambda j: f"max(0, {at('After', j)} - ({t} - {at('Times', j)}) * {float(RATE)})")
+    return rc.charts(col, frames, value=level, title="level of each user's bucket", top=CAPACITY + 1, digits=1, ok="accepted",
+                     lines=[{"y": CAPACITY, "color": rc.RED, "width": 2}])

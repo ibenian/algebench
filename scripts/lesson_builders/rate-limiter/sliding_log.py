@@ -1,5 +1,6 @@
 """Sliding window log: remember when each request came, and count the last ten seconds exactly."""
 import playground as pg
+import runcharts as rc
 import sliding_log_redis as on_redis
 from common import LIMIT, REJECT, WINDOW, Sim, fmt, run_parts
 
@@ -93,6 +94,8 @@ def run() -> dict:
     # A last step plays the same mechanism as it is written for Redis, on its own code and its own run.
     frames, decisions = on_redis.run_part()
     out["frames"]["redis"], out["files"], out["redis_decisions"] = frames, {"redis": on_redis.ID}, decisions
+    rc.fields(sim.frames)
+    rc.fields(frames)
     return out
 
 
@@ -172,3 +175,15 @@ def explore(file_id: str, line: int) -> dict:
          "line, with a fixed window's counter drawn for contrast. Ask the learner to predict before they move a slider: can the green line ever pass the red "
          "one? When does a refused user get in again, and why exactly then? Where do the two lines part, and which is right?"),
         ("The log, live", say), [timeline, curve])
+
+
+# ── The run's charts: the size of every user's log over time, bound to the trace ──
+
+VIEW = rc.VIEW
+
+
+def timeline(col, frames: list[dict]) -> list[dict]:
+    """The size of a user's log at `t`: their logged times less than ten seconds old."""
+    size = lambda at, t: rc.total(lambda i: f"({at('OkAt', i)} > {t} - {WINDOW}) * ({at('OkAt', i)} <= {t})")
+    return rc.charts(col, frames, value=size, title="size of each user's log", top=LIMIT + 2, ok="logged",
+                     lines=[{"y": LIMIT, "color": rc.RED, "width": 2}], bands=[{"lo": LIMIT, "hi": LIMIT + 2, "color": rc.RED, "opacity": 0.1}])

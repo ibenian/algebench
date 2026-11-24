@@ -2,6 +2,7 @@
 from fractions import Fraction
 
 import gcra_redis as on_redis
+import runcharts as rc
 from common import REJECT, Sim, fmt, run_parts
 
 ID, TITLE = "gcra", "One timestamp (GCRA)"
@@ -104,6 +105,8 @@ def run() -> dict:
     # A last step plays the same mechanism as it is written for Redis, on its own code and its own run.
     frames, decisions = on_redis.run_part()
     out["frames"]["redis"], out["files"], out["redis_decisions"] = frames, {"redis": on_redis.ID}, decisions
+    rc.fields(sim.frames, dues)
+    rc.fields(frames, dues)
     return out
 
 
@@ -211,3 +214,27 @@ def explore(file_id: str, line: int) -> dict:
         "info": [{"id": "gcra-play-numbers", "title": "The schedule, live", "position": "top-left", "content": say}],
         "add": [timeline, curve],
     }
+
+
+# ── The run's charts: how far ahead of schedule every user stands, bound to the trace ──
+
+VIEW = rc.VIEW
+
+
+def dues(decided, user) -> dict:
+    """When a user's next request was due after each of theirs, by the rule, checked against how the run decided it."""
+    due, after = None, []
+    for at, ok in decided:
+        due = at if due is None or due < at else due
+        assert ok == (due - at <= TOLERANCE), (user, at)
+        due += INTERVAL if ok else 0
+        after.append(due)
+    return {"After": after}
+
+
+def timeline(col, frames: list[dict]) -> list[dict]:
+    """How far ahead of `t` a user's schedule stands: the due time their latest request left, less `t`, never below 0."""
+    ahead = lambda at, t: rc.pieces(lambda j: at("Times", j), t, lambda j: f"max(0, {at('After', j)} - {t})")
+    top = TOLERANCE + INTERVAL + 1
+    return rc.charts(col, frames, value=ahead, title="due - now: seconds each user is ahead", top=top, digits=1, unit=" s", ok="accepted",
+                     lines=[{"y": TOLERANCE, "color": rc.RED, "width": 2}], bands=[{"lo": TOLERANCE, "hi": top, "color": rc.RED, "opacity": 0.1}])

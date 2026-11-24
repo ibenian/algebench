@@ -195,12 +195,18 @@ def build():
             if hasattr(mod, 'PLAY'):
                 data[f"{mod.ID.split('-')[0]}Play"] = mod.PLAY
         first = by_id[shows.get(next(iter(run['frames'])), mod.ID)]
+        # A mechanism may carry a derivation; its steps name scene steps by id.
+        proof = None
+        if hasattr(mod, 'PROOF'):
+            index = {st['id']: i for i, st in enumerate(steps)}
+            proof = {**mod.PROOF, 'steps': [{**ps, 'sceneStep': index[ps['sceneStep']]} if 'sceneStep' in ps else ps for ps in mod.PROOF['steps']]}
         scenes.append({
             'id': mod.ID, 'title': mod.TITLE, 'description': mod.DESCRIPTION, 'range': RANGE, 'camera': camera(pair), **getattr(mod, 'VIEW', {}), 'data': data, 'markdown': markdown(mod, k),
             'prompt': (f"A rate limiter ({mod.TITLE.lower()}), shown as structured English pseudocode traced by a real simulation. Help the learner see why each line is "
                        "there: what would go wrong without it. The pseudocode is not Python: never ask for syntax, and accept the learner's own wording."),
             'elements': [], 'steps': steps, 'stepPlayback': {'slider': 'frame', 'intervalMs': 1300},
             'codeRef': {'file': first.ID, 'lineExpr': "dataTable('trace', frame, 'line')"},
+            **({'proof': proof} if proof else {}),
         })
     # A real script is listed right after the pseudocode it stands behind.
     listed = [f for m in FILES for f in (files[m.ID], reference(m) if hasattr(m, 'LUA') else None) if f]

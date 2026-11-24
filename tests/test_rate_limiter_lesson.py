@@ -508,11 +508,23 @@ def test_the_sliding_counter_charts_are_the_same_in_the_playground_and_the_run(l
     assert set(charts(play)) == {"timeline", "estimate-curve"}
     for step in traced:
         assert step["sliders"][0]["id"] == "frame" and set(charts(step)) == {"timeline", "estimate-curve"}
-        # The same charts, the same axes: only what drives them differs.
+        # The same charts on the same time axis: what drives them differs, and the run has a lane and a curve per user.
         for name in ("timeline", "estimate-curve"):
             a, b = charts(play)[name], charts(step)[name]
-            assert (a["xDomain"], a["yDomain"], a["axes"][0]) == (b["xDomain"], b["yDomain"], b["axes"][0])
+            assert (a["xDomain"], a["axes"][0]["title"]) == (b["xDomain"], b["axes"][0]["title"])
         assert "frame" in json.dumps(charts(step)) and "frame" not in json.dumps(charts(play))
+        table = step["codeRef"]["lineExpr"].split("'")[1]
+        users = ["ada", "bob"] if table != "redis" else ["ada"]
+        timeline, curve = charts(step)["timeline"], charts(step)["estimate-curve"]
+        assert timeline["axes"][1]["labels"] == [*users[::-1], "windows", "last 10 s"]
+        lanes = [v for v in timeline["intervals"] if "requests" in v.get("label", "")]
+        assert [v["label"].split("'")[0] for v in lanes] == users and all("highlightExpr" in v for v in lanes) and len({v["color"] for v in lanes}) == len(users)
+        ids = [x["id"] for x in curve["series"]]
+        assert ids == ["edge-10", "edge-10-label", *[f"thin-{u}" for u in users], *[f"value-{u}" for u in users], *[f"ahead-{u}" for u in users], "now"]
+        for f in scene["data"][table]:
+            for u in users:
+                # Each user's lane is their own requests that got through so far, each at its time.
+                assert f[f"rcOkAt_{u}"][:f[f"rcOkCount_{u}"]] == [float(tag.split()[0]) for who, tag, ok in zip(f["log"], f["logTag"], f["logOk"]) if who == u and ok]
     for table in scene["data"].values():
         for f in table:
             # The seconds of the previous window still inside the last ten are the overlap the code computes.
@@ -529,8 +541,8 @@ def test_the_sliding_counter_charts_are_the_same_in_the_playground_and_the_run(l
                 assert abs(float(f["estimateText"].split("= ")[1]) - (f["tlCur"] + f["tlPrev"] * f["tlInside"] / 10)) < 0.006
     # The estimate chart draws the true count beside the estimate, in both. In the run, at t = 11 s, they part:
     # all three of ada's requests are under ten seconds old, and the estimate says 2.7.
+    assert [x["id"] for x in charts(play)["estimate-curve"]["series"]] == ["edge-10", "edge-10-label", "true", "estimate", "true-here", "here"]
     for step in scene["steps"]:
-        assert [x["id"] for x in charts(step)["estimate-curve"]["series"]] == ["edge-10", "edge-10-label", "true", "estimate", "true-here", "here"]
         # ... and says what it is, on both.
         assert [x["id"] for x in charts(step)["timeline"]["series"]] == ["edge-10-label"]
         # The window's edge is drawn on both charts, at the same time.
@@ -799,7 +811,7 @@ def test_the_token_bucket_run_charts_follow_the_trace(mods, lesson):
         for u in users:
             solid, ahead = curves[f"tokens-{u}"], curves[f"tokens-ahead-{u}"]
             # A curve is solid only up to the run's clock; what the bucket would do after it is drawn apart, and faint.
-            assert solid["xExpr"] == f"min(i * 20 / 320, dataTable('{table}', frame, 'now'))" and solid["yExpr"] == ahead["yExpr"]
+            assert solid["xExpr"] == f"min(i * 20 / 160, dataTable('{table}', frame, 'now'))" and solid["yExpr"] == ahead["yExpr"]
             assert ahead["opacity"] < 0.5 and ahead["color"] == solid["color"] and ahead["xExpr"].startswith(f"dataTable('{table}', frame, 'now') + ")
         assert "this user" not in json.dumps(charts) and "legendExpr" not in json.dumps(charts)
         for f in frames:
@@ -819,3 +831,106 @@ def test_the_token_bucket_run_charts_follow_the_trace(mods, lesson):
     # Before anyone's first request both buckets are full and there are no marks.
     first = scene["data"]["trace"][0]
     assert all(first[f"tbOkCount_{u}"] == 0 and first[f"tbNoCount_{u}"] == 0 for u in ("ada", "bob"))
+
+
+# ── The run's charts: every user of a run on them at once ──────────────────────────────────────────────
+
+RUN_CHARTS = {"fixed-window": "value-curve", "sliding-log": "value-curve", "sliding-counter": "estimate-curve", "token-bucket": "tokens-curve",
+              "leaky-bucket": "value-curve", "gcra": "value-curve", "concurrency": "active-curve"}
+
+
+def test_every_run_step_shows_its_charts_with_all_the_runs_users(lesson):
+    for scene in lesson["scenes"]:
+        if scene["id"] == "atomic":
+            continue
+        play, *traced = scene["steps"]
+        for step in traced:
+            table = step["codeRef"]["lineExpr"].split("'")[1]
+            frames = scene["data"][table]
+            charts = {e["id"]: e for e in step["add"] if e["type"] == "chart"}
+            # Two charts beside the diagram, driven by the frame, on the playground's time axis.
+            assert set(charts) == {"timeline", RUN_CHARTS[scene["id"]]}, (scene["id"], step["id"])
+            assert all(f"dataTable('{table}', frame, " in json.dumps(c) and c["xDomain"] == [0, 20] for c in charts.values())
+            assert step["camera"] == scene["camera"] and scene["camera"]["position"][0] > 4      # the view is widened for them
+            if scene["id"] == "token-bucket":
+                continue        # its own fields, checked in its own test
+            users = [k[len("rcTimes_"):] for k in frames[0] if k.startswith("rcTimes_")]
+            assert users and users[0] == "ada" and set(users) <= {"ada", "bob"}
+            curve = {x["id"]: x for x in charts[RUN_CHARTS[scene["id"]]]["series"]}
+            for u in users:
+                # A curve per user in their own colour: solid up to the run's clock, the same curve drawn faint after it.
+                solid, ahead = curve[f"value-{u}"], curve[f"ahead-{u}"]
+                assert solid["label"] == u and solid["color"] == ahead["color"] and ahead["opacity"] < 0.5
+                assert solid["xExpr"] == f"min(i * 20 / 160, dataTable('{table}', frame, 'now'))" and solid["yExpr"] == ahead["yExpr"]
+            assert len({curve[f"value-{u}"]["color"] for u in users}) == len(users)
+            # The dot is on the curve of the user whose request is being decided.
+            assert all(users[f["rcWho"]] == f["user"] for f in frames) and "rcWho" in curve["now"]["yExpr"]
+            for f in frames:
+                for u in users:
+                    if scene["id"] == "concurrency":
+                        n = f[f"rcCount_{u}"]
+                        bars = list(zip(f[f"rcStart_{u}"][:n], f[f"rcEnd_{u}"][:n], f[f"rcSlot_{u}"][:n]))
+                        # A request ends after it starts, and no two of a user's requests hold one slot at once.
+                        assert all(a <= b for a, b, _ in bars)
+                        assert not any(s1 == s2 and a1 < b2 and a2 < b1 for i, (a1, b1, s1) in enumerate(bars) for a2, b2, s2 in bars[i + 1:])
+                        # Never more in flight than the limit, at any start.
+                        assert all(sum(1 for a2, b2, _ in bars if a2 <= a < b2) <= 2 for a, _, _ in bars)
+                    else:
+                        decided = [(float(tag.split()[0].split("→")[0]), ok) for who, tag, ok in zip(f["log"], f["logTag"], f["logOk"]) if who == u]
+                        # The marks are each user's requests so far, where they came and as they were decided.
+                        assert f[f"rcOkAt_{u}"][:f[f"rcOkCount_{u}"]] == [t for t, ok in decided if ok]
+                        assert f[f"rcNoAt_{u}"][:f[f"rcNoCount_{u}"]] == [t for t, ok in decided if not ok]
+                        assert f[f"rcTimes_{u}"][len(decided):] == [999.0] * (10 - len(decided))
+
+
+def test_the_run_charts_values_are_what_the_code_holds(lesson):
+    """At the line where the code has just worked a value out, the chart's curve gives the same number at the run's clock."""
+    files = {c["id"]: c["source"].split("\n") for c in lesson["codeFiles"]}
+    checked = set()
+    for scene_id, line, name, value in [
+        ("leaky-bucket", "level ← level - (", "level", lambda f, u, k: max(0, f[f"rcAfter_{u}"][k] - (f["now"] - f[f"rcTimes_{u}"][k]) * 0.5)),
+        ("sliding-log", "If the size of log ≥ limit", None, None),
+    ]:
+        scene = next(s for s in lesson["scenes"] if s["id"] == scene_id)
+        for step in scene["steps"][1:]:
+            table = step["codeRef"]["lineExpr"].split("'")[1]
+            source = files[step["codeRef"]["file"]]
+            for f in scene["data"][table]:
+                u = f["user"]
+                decided = [t for who, t in zip(f["log"], f["logTag"]) if who == u]
+                if not decided or line not in source[f["line"] - 1]:
+                    continue
+                if name:
+                    shown = float(f[f"{name}Text"].split("= ")[1])
+                    assert abs(value(f, u, len(decided) - 1) - shown) < 0.006, (scene_id, table, f["now"])
+                else:
+                    # The log's size on the chart is the user's logged times under ten seconds old; never above the limit.
+                    assert sum(1 for t in f[f"rcOkAt_{u}"][:f[f"rcOkCount_{u}"]] if f["now"] - 10 < t <= f["now"]) <= 3
+                checked.add(scene_id)
+    assert checked == {"leaky-bucket", "sliding-log"}
+
+
+def test_the_token_to_leaky_derivation_holds_and_is_on_the_leaky_scene(lesson):
+    """The derivation's claim: with the same capacity and rate, a token bucket and a leaky bucket (level = capacity - tokens) accept
+    the same requests, and the leaky bucket's wait is level / rate, never more than (capacity - 1) / rate."""
+    import random
+    rng = random.Random(7)
+    for _ in range(200):
+        capacity, rate = rng.randint(1, 5), Fraction(rng.randint(1, 4), rng.randint(1, 4))
+        times = sorted(Fraction(rng.randint(0, 80), 4) for _ in range(rng.randint(1, 25)))
+        tokens, level, t_tok, t_leak = Fraction(capacity), Fraction(0), times[0], times[0]
+        for t in times:
+            tokens = min(capacity, tokens + (t - t_tok) * rate); t_tok = t
+            level = max(Fraction(0), level - (t - t_leak) * rate); t_leak = t
+            assert level == capacity - tokens
+            token_allows, leaky_allows = tokens >= 1, level + 1 <= capacity
+            assert token_allows == leaky_allows
+            if leaky_allows:
+                assert level / rate <= Fraction(capacity - 1) / rate
+                tokens, level = tokens - 1, level + 1
+    scene = next(s for s in lesson["scenes"] if s["id"] == "leaky-bucket")
+    proof = scene["proof"]
+    assert proof["id"] == "token-to-leaky"
+    ids = [st["id"] for st in scene["steps"]]
+    linked = {p["id"]: ids[p["sceneStep"]] for p in proof["steps"] if "sceneStep" in p}
+    assert linked == {"drain": "smooth", "overflow": "overflow", "wait": "smooth"}

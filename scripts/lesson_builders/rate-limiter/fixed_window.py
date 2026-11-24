@@ -1,5 +1,6 @@
 """Fixed window: one counter per user per window of time."""
 import playground as pg
+import runcharts as rc
 from common import LIMIT, REJECT, WINDOW, Sim, run_parts
 
 ID, TITLE = "fixed-window", "Fixed window"
@@ -138,7 +139,9 @@ def allow_request(store: CounterStore, sim: Sim, user: str, now: int) -> bool:
 def run() -> dict:
     store = CounterStore()
     sim = Sim(PSEUDOCODE, [n for n, _ in NAMES], store.view, CONSTANTS)
-    return run_parts(sim, PARTS, lambda e: allow_request(store, sim, *e))
+    out = run_parts(sim, PARTS, lambda e: allow_request(store, sim, *e))
+    rc.fields(sim.frames)
+    return out
 
 
 # ── The playground: the scene's first step, the counter's arithmetic as two charts under sliders ──
@@ -218,3 +221,16 @@ def explore(file_id: str, line: int) -> dict:
          "they move a slider: where is the green line above the limit, and why? What start time makes it worst? What would a limiter have to remember to "
          "keep the green line under the red one?"),
         ("The window's counter, live", say), [timeline, curve])
+
+
+# ── The run's charts: every user's counter over time, bound to the trace ──
+
+VIEW = rc.VIEW
+
+
+def timeline(col, frames: list[dict]) -> list[dict]:
+    """A user's counter is the requests of theirs let through in the clock window `t` is in, up to `t`."""
+    counter = lambda at, t: rc.total(lambda i: f"({at('OkAt', i)} >= {WINDOW} * floor({t} / {WINDOW})) * ({at('OkAt', i)} <= {t})")
+    return rc.charts(col, frames, value=counter, title="each user's counter for the current window", top=LIMIT + 2, ok="counted",
+                     lines=[{"y": LIMIT, "color": rc.RED, "width": 2}], bands=[{"lo": LIMIT, "hi": LIMIT + 2, "color": rc.RED, "opacity": 0.1}],
+                     more=pg.window_edge_lines(WINDOW, LIMIT + 2))

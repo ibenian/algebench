@@ -93,8 +93,20 @@ def handle(store: dict, sim: Sim, kind: str, user: str, now: int, rid: str):
     return True
 
 
-def run_part():
+def run_part(Flights=None):
+    """The run; `Flights` (concurrency.py) watches who is in flight, for the run's charts."""
     store: dict = {}
-    view = lambda: (list(store), [len(v) for v in store.values()], [", ".join(f"{r}→{at}" for r, at in v.items()) or "none" for v in store.values()])
+    flights = Flights(lambda: {key.split(":")[1]: list(slots) for key, slots in store.items()}) if Flights else None
+
+    def view():
+        if flights:
+            flights.snap()
+        return (list(store), [len(v) for v in store.values()], [", ".join(f"{r}→{at}" for r, at in v.items()) or "none" for v in store.values()])
+
     sim = Sim(PSEUDOCODE, [n for n, _ in NAMES], view, CONSTANTS)
-    return sim.frames, [(*e, handle(store, sim, *e)) for e in EVENTS]
+    if flights:
+        flights.sim = sim
+    decisions = [(*e, handle(store, sim, *e)) for e in EVENTS]
+    if flights:
+        flights.fields(sim.frames)
+    return sim.frames, decisions
