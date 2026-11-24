@@ -126,57 +126,78 @@ _FAR = 999.0                              # where an unused place in a list of t
 VIEW = {"range": [[-9, 21], [-12, 6], [-2, 2]], "camera": {"position": [5.8, -1.8, 23.5], "target": [5.8, -1.8, 0]}}
 
 
+#: Each user's own colour on the charts, in the order the run meets them.
+USER_COLORS = ["#6fa8dc", "#c9a0e8", "#e0b060", "#77bfae"]
+
+
+def users_of(frames: list[dict]) -> list[str]:
+    """Everyone a run's frames know of, in the order they first appear: each gets a lane and a curve."""
+    return list(dict.fromkeys(who for f in frames for who in [*f["log"], f["user"]]))
+
+
 def chart_fields(frames: list[dict]) -> None:
-    """What the charts draw, added to each frame from the decisions logged so far."""
+    """What the charts draw, added to each frame from the decisions logged so far: every user's history, side by side."""
+    users = users_of(frames)
+    fill = lambda xs: [round(float(x), 4) for x in xs] + [_FAR] * (_HISTORY - len(xs))
     for f in frames:
-        mine = [(Fraction(tag.split()[0]), bool(ok)) for who, tag, ok in zip(f["log"], f["logTag"], f["logOk"]) if who == f["user"]]
-        assert len(mine) <= _HISTORY
-        tokens, last, after = Fraction(CAPACITY), None, []
-        for at, ok in mine:
-            tokens = min(Fraction(CAPACITY), tokens + ((at - last) * RATE if last is not None else 0))
-            # The log and the rule must tell the same story: a request got a token exactly when one was there.
-            assert ok == (tokens >= 1), (f["user"], at)
-            tokens, last = tokens - ok, at
-            after.append(tokens)
-        fill = lambda xs: [round(float(x), 4) for x in xs] + [_FAR] * (_HISTORY - len(xs))
-        f.update(tbTimes=fill([at for at, _ in mine]), tbAfter=fill(after), tbOkAt=fill([at for at, ok in mine if ok]), tbNoAt=fill([at for at, ok in mine if not ok]),
-                 tbOkCount=sum(ok for _, ok in mine), tbNoCount=sum(not ok for _, ok in mine))
+        f["tbWho"] = users.index(f["user"])     # whose request is being decided: their curve carries the dot
+        for user in users:
+            theirs = [(Fraction(tag.split()[0]), bool(ok)) for who, tag, ok in zip(f["log"], f["logTag"], f["logOk"]) if who == user]
+            assert len(theirs) <= _HISTORY
+            tokens, last, after = Fraction(CAPACITY), None, []
+            for at, ok in theirs:
+                tokens = min(Fraction(CAPACITY), tokens + ((at - last) * RATE if last is not None else 0))
+                # The log and the rule must tell the same story: a request got a token exactly when one was there.
+                assert ok == (tokens >= 1), (user, at)
+                tokens, last = tokens - ok, at
+                after.append(tokens)
+            f.update({f"tbTimes_{user}": fill([at for at, _ in theirs]), f"tbAfter_{user}": fill(after),
+                      f"tbOkAt_{user}": fill([at for at, ok in theirs if ok]), f"tbNoAt_{user}": fill([at for at, ok in theirs if not ok]),
+                      f"tbOkCount_{user}": sum(ok for _, ok in theirs), f"tbNoCount_{user}": sum(not ok for _, ok in theirs)})
 
 
-def timeline(col) -> list[dict]:
-    """The traced steps' charts: `col(name)` is the expression for a column of the step's trace."""
+def timeline(col, frames: list[dict]) -> list[dict]:
+    """The traced steps' charts: `col(name)` is the expression for a column of the step's trace. Every user of the
+    run is on them at once, each in their own colour: a lane of requests on the first, a bucket on the second."""
+    users = users_of(frames)
+    color = dict(zip(users, USER_COLORS))
     at = lambda name, i: f"arrayAt({col(name)}, {i})"
     now = col("now")
-    marks = lambda label, color, count, where, lane: {"label": label, "color": color, "countExpr": count, "startExpr": f"{where} - 0.1", "endExpr": f"{where} + 0.1", "lane": lane}
-    # The legend names whose history this is: the charts follow the user whose request is being decided.
-    whose = lambda rest: {"label": f"a user{rest}", "legendExpr": f"concat({col('user')}, \"{rest}\")"}
+    marks = lambda label, hue, count, where, lane: {**({"label": label} if label else {}), "color": hue, "countExpr": count, "startExpr": f"{where} - 0.1",
+                                                    "endExpr": f"{where} + 0.1", "lane": lane}
+    lane = {user: len(users) - 1 - k for k, user in enumerate(users)}     # the first user on top
     chart = {
-        "id": "timeline", "type": "chart", "origin": [10.6, 2.0, 0], "size": [5.4, 2.0], "xDomain": [0, T1], "yDomain": [-0.5, 1.5],
-        "axes": [{"ticks": 5, "title": "time (s)"}, {"ticks": 3, "labels": ["to the API", "arriving"]}],
+        "id": "timeline", "type": "chart", "origin": [10.6, 2.0, 0], "size": [5.4, 2.0], "xDomain": [0, T1], "yDomain": [-0.5, len(users) - 0.5],
+        "axes": [{"ticks": 5, "title": "time (s)"}, {"ticks": len(users) + 1, "labels": list(reversed(users))}],
         "intervals": [
-            {**marks("", "#ffffff", col("tbOkCount"), at("tbOkAt", "i"), 1), **whose("'s requests: got a token")},
-            marks("refused", RED, col("tbNoCount"), at("tbNoAt", "i"), 1),
-            marks("reached the API", GREEN, col("tbOkCount"), at("tbOkAt", "i"), 0),
-            {"color": PALE, "opacity": 0.35, "thickness": 1.9, "countExpr": "1", "startExpr": f"{now} - 0.04", "endExpr": f"{now} + 0.04", "lane": 0.5},
+            *[marks(f"{user}: got a token", color[user], col(f"tbOkCount_{user}"), at(f"tbOkAt_{user}", "i"), lane[user]) for user in users],
+            *[marks("refused" if k == 0 else "", RED, col(f"tbNoCount_{user}"), at(f"tbNoAt_{user}", "i"), lane[user]) for k, user in enumerate(users)],
+            {"color": PALE, "opacity": 0.35, "thickness": len(users) - 0.1, "countExpr": "1", "startExpr": f"{now} - 0.04", "endExpr": f"{now} + 0.04", "lane": (len(users) - 1) / 2},
         ],
     }
-    # Full before this user's first request; after each one, what it left plus what has dripped in since.
-    piece = lambda j, t: (f"({at('tbTimes', j)} <= {t}) * " + (f"({t} < {at('tbTimes', j + 1)}) * " if j + 1 < _HISTORY else "")
-                          + f"min({CAPACITY}, {at('tbAfter', j)} + ({t} - {at('tbTimes', j)}) * {float(RATE)})")
-    tokens = lambda t: f"(({t} < {at('tbTimes', 0)}) * {CAPACITY} + " + " + ".join(piece(j, t) for j in range(_HISTORY)) + ")"
-    here = tokens(f"({now})")
+
+    def tokens(user: str, t: str) -> str:
+        """Full before the user's first request; after each one, what it left plus what has dripped in since."""
+        times, after = f"tbTimes_{user}", f"tbAfter_{user}"
+        piece = lambda j: (f"({at(times, j)} <= {t}) * " + (f"({t} < {at(times, j + 1)}) * " if j + 1 < _HISTORY else "")
+                           + f"min({CAPACITY}, {at(after, j)} + ({t} - {at(times, j)}) * {float(RATE)})")
+        return f"(({t} < {at(times, 0)}) * {CAPACITY} + " + " + ".join(piece(j) for j in range(_HISTORY)) + ")"
+
+    # The dot rides the curve of the user whose request is being decided.
+    here = "(" + " + ".join(f"({col('tbWho')} == {k}) * {tokens(user, f'({now})')}" for k, user in enumerate(users)) + ")"
     curve = {
         "id": "tokens-curve", "type": "chart", "origin": [10.6, -6.4, 0], "size": [5.4, 6.2], "xDomain": [0, T1], "yDomain": [0, CAPACITY + 1],
-        "axes": [{"ticks": 5, "title": "time (s)"}, {"ticks": CAPACITY + 2, "title": "tokens in the bucket"}],
+        "axes": [{"ticks": 5, "title": "time (s)"}, {"ticks": CAPACITY + 2, "title": "tokens in each bucket"}],
         "series": [
-            # Up to the run's clock, what happened. After it, what the bucket would do if no more requests came: the
+            # Up to the run's clock, what happened. After it, what a bucket would do if no more requests came: the
             # refill, at its own slow rate. Drawn faint, so it is not read as part of the run.
-            # (The solid line's samples stop at the clock: the ones past it all stand on its last point.)
-            {"id": "tokens", "color": BLUE, "n": 321, "xExpr": f"min(i * {T1} / 320, {now})", "yExpr": tokens("x"), **whose("'s tokens")},
-            {"id": "tokens-ahead", "label": "ahead, if no more come", "color": BLUE, "opacity": 0.35, "width": 1.5, "n": 161,
-             "xExpr": f"{now} + i * ({T1} - {now}) / 160", "yExpr": tokens("x")},
-            {"id": "now", "label": "now", "color": "#ffffff", "kind": "points", "size": 12, "n": 2, "xExpr": now, "yExpr": here, "pointLabelWidth": 5,
-             "pointLabelExpr": f"i == 0 ? concat('tokens ', format({here}, {{notation: 'fixed', precision: 2}})) : ''"},
+            # (A solid line's samples stop at the clock: the ones past it all stand on its last point.)
+            *[{"id": f"tokens-{user}", "label": f"{user}'s tokens", "color": color[user], "n": 321, "xExpr": f"min(i * {T1} / 320, {now})", "yExpr": tokens(user, "x")}
+              for user in users],
+            *[{"id": f"tokens-ahead-{user}", **({"label": "ahead, if no more come"} if k == 0 else {}), "color": color[user], "opacity": 0.35, "width": 1.5, "n": 161,
+               "xExpr": f"{now} + i * ({T1} - {now}) / 160", "yExpr": tokens(user, "x")} for k, user in enumerate(users)],
+            {"id": "now", "label": "now: the request being decided", "color": "#ffffff", "kind": "points", "size": 12, "n": 2, "xExpr": now, "yExpr": here, "pointLabelWidth": 5,
+             "pointLabelExpr": f"i == 0 ? concat({col('user')}, ' ', format({here}, {{notation: 'fixed', precision: 2}})) : ''"},
         ],
         "hlines": [{"y": CAPACITY, "color": AMBER, "width": 2}, {"y": 1, "color": RED, "width": 2}],
         "bands": [{"lo": 0, "hi": 1, "color": RED, "opacity": 0.1}],

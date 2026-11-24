@@ -206,7 +206,7 @@ def _curves(count: int, when, live=lambda i: "1"):
     return estimate, true, current, previous
 
 
-def timeline(col) -> list[dict]:
+def timeline(col, frames=None) -> list[dict]:
     """The traced steps' charts, bound to the run: `col(name)` is the expression for a column of the step's trace."""
     at = lambda i: f"arrayAt({col('tlTimes')}, {i})"
     # A request is lit while it is inside the last ten seconds, and dims as the window slides past it.

@@ -183,7 +183,7 @@ def build():
                              for i, (t, text, when) in enumerate(mod.INFO[part])]} if part in getattr(mod, 'INFO', {}) else {}),
                 # ... and may draw something of its own beside the usual layout.
                 'add': elements(table, shown, (shown.STORE_LABEL, shown.NOTES_LABEL) if shown is not fixed_window or mod is fixed_window else (mod.STORE_LABEL, mod.NOTES_LABEL), pair)
-                       + (mod.timeline(col) if hasattr(mod, 'timeline') else []),
+                       + (mod.timeline(col, frames) if hasattr(mod, 'timeline') else []),
             })
         # A mechanism may open with a step that has sliders of its own in place of a run.
         if hasattr(mod, 'explore'):
