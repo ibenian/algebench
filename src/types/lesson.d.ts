@@ -303,6 +303,10 @@ export type Element = {
      */
     pointLabelExpr?: string;
     /**
+     * Expression giving this series' legend text, re-evaluated as the lesson's state changes (no per-sample scope). It replaces 'label' whenever it yields text; keep 'label' as the text to show until then, and as long as the longest text expected, since the legend's room is measured from it. Example: "concat(dataTable('trace', frame, 'user'), ' so far')".
+     */
+    legendExpr?: string;
+    /**
      * For kind 'points', the width a point's label may take, in units of the chart's 'size'. A longer label is shrunk to fit. Default 1.5, which suits short IDs; a label that is a phrase needs more.
      */
     pointLabelWidth?: number;
@@ -386,6 +390,10 @@ export type Element = {
      * Expression, per bar with 'i' and 'n' bound; truthy draws the bar in the highlight gold.
      */
     highlightExpr?: string;
+    /**
+     * Expression giving the set's legend text, re-evaluated as the lesson's state changes (no per-bar scope). It replaces 'label' whenever it yields text; keep 'label' as the fallback, as long as the longest text expected.
+     */
+    legendExpr?: string;
     /**
      * Expression for text drawn inside bar i (centred, sized to fit; omitted when the bar is too small), with 'i' and 'n' bound. Example: "concat(arrayAt(starts, i), '–', arrayAt(ends, i))".
      */

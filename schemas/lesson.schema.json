@@ -721,6 +721,10 @@
                 "type": "string",
                 "description": "For kind 'points', text drawn beside each point. Evaluated per sample with 'i', 'n', and 'x' bound."
               },
+              "legendExpr": {
+                "type": "string",
+                "description": "Expression giving this series' legend text, re-evaluated as the lesson's state changes (no per-sample scope). It replaces 'label' whenever it yields text; keep 'label' as the text to show until then, and as long as the longest text expected, since the legend's room is measured from it. Example: \"concat(dataTable('trace', frame, 'user'), ' so far')\"."
+              },
               "pointLabelWidth": {
                 "type": "number",
                 "exclusiveMinimum": 0,
@@ -821,6 +825,7 @@
               "endExpr": { "type": "string", "description": "Expression for bar i's end, with 'i' and 'n' bound. Wins over 'end'." },
               "laneExpr": { "type": "string", "description": "Expression for bar i's lane, with 'i' and 'n' bound. Wins over 'lane'." },
               "highlightExpr": { "type": "string", "description": "Expression, per bar with 'i' and 'n' bound; truthy draws the bar in the highlight gold." },
+              "legendExpr": { "type": "string", "description": "Expression giving the set's legend text, re-evaluated as the lesson's state changes (no per-bar scope). It replaces 'label' whenever it yields text; keep 'label' as the fallback, as long as the longest text expected." },
               "labelExpr": { "type": "string", "description": "Expression for text drawn inside bar i (centred, sized to fit; omitted when the bar is too small), with 'i' and 'n' bound. Example: \"concat(arrayAt(starts, i), '–', arrayAt(ends, i))\"." }
             },
             "additionalProperties": false

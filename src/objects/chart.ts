@@ -296,6 +296,7 @@ interface SeriesSpec {
     size?: unknown;
     pointLabelExpr?: unknown;
     pointLabelWidth?: unknown;
+    legendExpr?: unknown;
 }
 
 interface LineSpec {
@@ -320,6 +321,7 @@ interface IntervalSpec {
     laneExpr?: unknown;
     highlightExpr?: unknown;
     labelExpr?: unknown;
+    legendExpr?: unknown;
 }
 
 interface BandSpec {
@@ -477,6 +479,8 @@ export function renderChart(el: Element, view: MathBoxNode) {
         color: Rgb3; n: number; kind: 'line' | 'points'; width: number; opacity: number;
         /** Legend text drawn on the paper (KaTeX); no label, no legend row. */
         label: string | null;
+        /** The legend text as an expression (no per-sample scope): it replaces `label` whenever it yields text. */
+        legendFn: { src: string; fn: CompiledExpr } | null;
         /** Dot size in px for a point series; null = 3 x width, the old default. */
         size: number | null;
         xs: number[] | null; ys: number[] | null;          // literal data
@@ -510,6 +514,7 @@ export function renderChart(el: Element, view: MathBoxNode) {
             width: Number(sp.width) > 0 ? Number(sp.width) : 2.5,
             opacity: Number.isFinite(Number(sp.opacity)) ? Math.max(0, Math.min(1, Number(sp.opacity))) : 1,
             label: typeof sp.label === 'string' && sp.label.trim() ? sp.label.trim() : null,
+            legendFn: compileOpt(sp.legendExpr, `series[${k}].legendExpr`),
             size: Number(sp.size) > 0 ? Number(sp.size) : null,
             xs, ys, xFn, yFn, pointLabelFn,
             xSrc: typeof sp.xExpr === 'string' ? sp.xExpr.trim() || null : null,
@@ -564,7 +569,7 @@ export function renderChart(el: Element, view: MathBoxNode) {
     // lesson state -- a merge result that grows as a sweep runs, say. ──
     type Fn = { src: string; fn: CompiledExpr } | null;
     interface IntervalSet {
-        color: Rgb3; opacity: number; thickness: number; label: string | null;
+        color: Rgb3; opacity: number; thickness: number; label: string | null; legendFn: Fn;
         starts: number[] | null; ends: number[] | null; lanes: number[] | null; lane: number;
         countSrc: string | null; startSrc: string | null; endSrc: string | null; laneSrc: string | null; hlSrc: string | null; labelSrc: string | null;
         countFn: Fn; startFn: Fn; endFn: Fn; laneFn: Fn; hlFn: Fn; labelFn: Fn;
@@ -581,6 +586,7 @@ export function renderChart(el: Element, view: MathBoxNode) {
             opacity: Number.isFinite(Number(sp.opacity)) ? Math.max(0, Math.min(1, Number(sp.opacity))) : 0.85,
             thickness: Number(sp.thickness) > 0 ? Number(sp.thickness) : 0.6,
             label: typeof sp.label === 'string' && sp.label.trim() ? sp.label.trim() : null,
+            legendFn: compileOpt(sp.legendExpr, `intervals[${k}].legendExpr`),
             starts, ends, lanes: numList(sp.lane), lane: Number.isFinite(Number(sp.lane)) ? Number(sp.lane) : 0,
             countSrc: srcOf(sp.countExpr), startSrc: srcOf(sp.startExpr), endSrc: srcOf(sp.endExpr),
             laneSrc: srcOf(sp.laneExpr), hlSrc: srcOf(sp.highlightExpr), labelSrc: srcOf(sp.labelExpr),
@@ -678,7 +684,7 @@ export function renderChart(el: Element, view: MathBoxNode) {
     // ── Evaluate everything at `tSec` into the sample arrays and domains ──
     // Declared, not compiled: a channel refused under the untrusted state
     // must still register the updater so a trust change can bring it back.
-    const live = series.some(s => s.xSrc || s.ySrc || s.pointLabelSrc) || hlines.some(l => l.src) || bands.some(b => b.loSrc || b.hiSrc) || !!xLabelSrc || !!yLabelSrc
+    const live = series.some(s => s.xSrc || s.ySrc || s.pointLabelSrc || s.legendFn) || intervalSets.some(v => v.legendFn) || hlines.some(l => l.src) || bands.some(b => b.loSrc || b.hiSrc) || !!xLabelSrc || !!yLabelSrc
         || intervalSets.some(v => v.countSrc || v.startSrc || v.endSrc || v.laneSrc || v.hlSrc || v.labelSrc)
         || rightAxes.length > 0;
     /** Evaluate one interval set's bars through the pure `intervalBars`. */
@@ -731,6 +737,11 @@ export function renderChart(el: Element, view: MathBoxNode) {
             if (b.hiFn) { try { const v = Number(evalExpr(b.hiFn.fn, tSec, {})); if (Number.isFinite(v)) b.hi = v; } catch (_e) { /* keep */ } }
         }
         for (const v of intervalSets) sampleIntervals(v, tSec);
+        // A legend entry that follows the lesson's state (whose data this is): its text, when the expression yields some.
+        for (const owner of [...series, ...intervalSets]) {
+            if (!owner.legendFn) continue;
+            try { const out = evalExpr(owner.legendFn.fn, tSec, {});if (typeof out === 'string' && out.trim()) owner.label = out.trim(); } catch (_e) { /* keep the last text */ }
+        }
         if (!xFixed) {
             const xs: number[] = [];
             for (const s of series) for (const x of s.px) xs.push(x);
@@ -950,10 +961,13 @@ export function renderChart(el: Element, view: MathBoxNode) {
     // The legend sits inside the plot, top-right, until a drawing runs through it; from then on it stands
     // beside the plot instead. The paper keeps that room from the start (it is transparent while unused),
     // because the canvas cannot grow later.
-    const legendRows: { label: string; color: Rgb3; swatch: 'points' | 'line' | 'bar' }[] = [
+    let legendRows: { label: string; color: Rgb3; swatch: 'points' | 'line' | 'bar' }[] = [];
+    /** The legend's rows as the labels stand now: a legendExpr may have changed one. */
+    const readLegend = () => { legendRows = [
         ...series.filter(sr => sr.label).map(sr => ({ label: sr.label!, color: sr.color, swatch: sr.kind })),
         ...intervalSets.filter(v => v.label).map(v => ({ label: v.label!, color: v.color, swatch: 'bar' as const })),
-    ];
+    ]; };
+    readLegend();
     /** The legend's measures at `px` pixels per plot unit. Everything scales with `px`, so one call at any density gives its size in units. */
     const legendSize = (px: number) => {
         // The same size the axis titles actually render at (they are fitted
@@ -1063,6 +1077,7 @@ export function renderChart(el: Element, view: MathBoxNode) {
         if (!ctx || !tex) return;
         lastT = tSec;
         // Staying outside once moved keeps the legend from jumping back and forth as a slider or a run moves the drawing.
+        readLegend();
         if (legendRows.length && !legendOutside && legendCovered()) legendOutside = true;
         const xt = niceTicks(xDom[0], xDom[1], xTickCount);
         const yt = niceTicks(yDom[0], yDom[1], yTickCount);
@@ -1094,7 +1109,7 @@ export function renderChart(el: Element, view: MathBoxNode) {
         const key = JSON.stringify([xDom, yDom, xLabels, yLabels,
                                     rightAxes.map(a => a.dom),
                                     rightTicks.map(t => t && t.labels),
-                                    pointLabelKey, barLabelKey, legendOutside]);
+                                    pointLabelKey, barLabelKey, legendOutside, legendRows.map(r => r.label)]);
         if (key === paperKey) return;
         paperKey = key;
 

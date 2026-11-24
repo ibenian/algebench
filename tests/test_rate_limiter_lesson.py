@@ -774,3 +774,36 @@ def test_the_gcra_script_runs_on_redis_as_the_simulation_does(mods, runs, redis_
     redis = mods["gcra_redis"]
     said = [_eval(redis_port, redis.LUA, "due:ada", now, redis.INTERVAL, redis.TOLERANCE) for _, now in redis.EVENTS]
     assert said == ["yes" if d[-1] else "no" for d in runs["gcra"]["redis_decisions"]] and {"yes", "no"} <= set(said)
+
+
+def test_the_token_bucket_run_charts_follow_the_trace(mods, lesson):
+    scene = next(s for s in lesson["scenes"] if s["id"] == "token-bucket")
+    play, *traced = scene["steps"]
+    for step in traced:
+        table = step["codeRef"]["lineExpr"].split("'")[1]
+        charts = {e["id"]: e for e in step["add"] if e["type"] == "chart"}
+        # The playground's two charts again, on the same axes, driven by the frame instead of the sliders.
+        assert set(charts) == {"timeline", "tokens-curve"} and all(f"dataTable('{table}', frame, " in json.dumps(c) for c in charts.values())
+        for name in charts:
+            mine, theirs = charts[name], next(e for e in play["add"] if e["id"] == name)
+            assert mine["xDomain"] == theirs["xDomain"] and mine["axes"][0] == theirs["axes"][0]
+        for f in scene["data"][table]:
+            decided = [(float(tag.split()[0]), ok) for who, tag, ok in zip(f["log"], f["logTag"], f["logOk"]) if who == f["user"]]
+            # The marks are this user's own requests so far, each where it came and as it was decided.
+            assert f["tbOkAt"][:f["tbOkCount"]] == [t for t, ok in decided if ok] and f["tbNoAt"][:f["tbNoCount"]] == [t for t, ok in decided if not ok]
+            assert f["tbTimes"][:len(decided)] == [t for t, _ in decided] and all(0 <= a <= 3 for a in f["tbAfter"][:len(decided)])
+            # The curve's value at the run's clock is what the code holds once it has refilled (line "tokens ← tokens + (").
+            if decided and f["tokensText"] != "tokens: —" and "tokens ← tokens + (" in next(c for c in lesson["codeFiles"] if c["id"] == step["codeRef"]["file"])["source"].split("\n")[f["line"] - 1]:
+                last, left = f["tbTimes"][len(decided) - 1], f["tbAfter"][len(decided) - 1]
+                assert abs(min(3, left + (f["now"] - last) * 0.3) - float(f["tokensText"].split("= ")[1])) < 0.006
+        # The curve is solid only up to the run's clock; what the bucket would do after it is drawn apart, and faint.
+        solid, ahead = (next(v for v in charts["tokens-curve"]["series"] if v["id"] == name) for name in ("tokens", "tokens-ahead"))
+        assert solid["xExpr"] == f"min(i * 20 / 320, dataTable('{table}', frame, 'now'))" and solid["yExpr"] == ahead["yExpr"]
+        assert ahead["opacity"] < 0.5 and ahead["xExpr"].startswith(f"dataTable('{table}', frame, 'now') + ") and "if no more come" in ahead["label"]
+        # The legend names the user the charts are showing, from the frame.
+        named = [x["legendExpr"] for c in charts.values() for x in [*c.get("intervals", []), *c.get("series", [])] if "legendExpr" in x]
+        assert named == [f"concat(dataTable('{table}', frame, 'user'), \"'s requests: got a token\")", f"concat(dataTable('{table}', frame, 'user'), \"'s tokens\")"]
+        assert "this user" not in json.dumps(charts)
+    # A user with no request yet has a full bucket and no marks.
+    first = scene["data"]["trace"][0]
+    assert first["tbOkCount"] == 0 and first["tbNoCount"] == 0 and first["tbTimes"][0] == 999.0

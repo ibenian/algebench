@@ -19654,6 +19654,7 @@ function renderChart(el, view) {
 			width: Number(sp.width) > 0 ? Number(sp.width) : 2.5,
 			opacity: Number.isFinite(Number(sp.opacity)) ? Math.max(0, Math.min(1, Number(sp.opacity))) : 1,
 			label: typeof sp.label === "string" && sp.label.trim() ? sp.label.trim() : null,
+			legendFn: compileOpt(sp.legendExpr, `series[${k}].legendExpr`),
 			size: Number(sp.size) > 0 ? Number(sp.size) : null,
 			xs,
 			ys,
@@ -19719,6 +19720,7 @@ function renderChart(el, view) {
 			opacity: Number.isFinite(Number(sp.opacity)) ? Math.max(0, Math.min(1, Number(sp.opacity))) : .85,
 			thickness: Number(sp.thickness) > 0 ? Number(sp.thickness) : .6,
 			label: typeof sp.label === "string" && sp.label.trim() ? sp.label.trim() : null,
+			legendFn: compileOpt(sp.legendExpr, `intervals[${k}].legendExpr`),
 			starts,
 			ends,
 			lanes: numList(sp.lane),
@@ -19797,7 +19799,7 @@ function renderChart(el, view) {
 	/** Plot-local v for a value read on right axis `a`. The mapping is affine,
 	*  so the two endpoints fix it and the interior interpolates. */
 	const toPlaneYOn = (y, a) => rightAxisPlace(y, a.dom, H);
-	const live = series.some((s) => s.xSrc || s.ySrc || s.pointLabelSrc) || hlines.some((l) => l.src) || bands.some((b) => b.loSrc || b.hiSrc) || !!xLabelSrc || !!yLabelSrc || intervalSets.some((v) => v.countSrc || v.startSrc || v.endSrc || v.laneSrc || v.hlSrc || v.labelSrc) || rightAxes.length > 0;
+	const live = series.some((s) => s.xSrc || s.ySrc || s.pointLabelSrc || s.legendFn) || intervalSets.some((v) => v.legendFn) || hlines.some((l) => l.src) || bands.some((b) => b.loSrc || b.hiSrc) || !!xLabelSrc || !!yLabelSrc || intervalSets.some((v) => v.countSrc || v.startSrc || v.endSrc || v.laneSrc || v.hlSrc || v.labelSrc) || rightAxes.length > 0;
 	/** Evaluate one interval set's bars through the pure `intervalBars`. */
 	function sampleIntervals(v, tSec) {
 		let n = v.max;
@@ -19891,6 +19893,13 @@ function renderChart(el, view) {
 			} catch (_e) {}
 		}
 		for (const v of intervalSets) sampleIntervals(v, tSec);
+		for (const owner of [...series, ...intervalSets]) {
+			if (!owner.legendFn) continue;
+			try {
+				const out = evalExpr(owner.legendFn.fn, tSec, {});
+				if (typeof out === "string" && out.trim()) owner.label = out.trim();
+			} catch (_e) {}
+		}
 		if (!xFixed) {
 			const xs = [];
 			for (const s of series) for (const x of s.px) xs.push(x);
@@ -20167,15 +20176,20 @@ function renderChart(el, view) {
 	const mB = xTitle ? 1.1 : .7;
 	const mT = .25;
 	const mR = .35 + rightAxes.reduce((acc, a) => acc + (a.title ? 1.6 : 1.1), 0);
-	const legendRows = [...series.filter((sr) => sr.label).map((sr) => ({
-		label: sr.label,
-		color: sr.color,
-		swatch: sr.kind
-	})), ...intervalSets.filter((v) => v.label).map((v) => ({
-		label: v.label,
-		color: v.color,
-		swatch: "bar"
-	}))];
+	let legendRows = [];
+	/** The legend's rows as the labels stand now: a legendExpr may have changed one. */
+	const readLegend = () => {
+		legendRows = [...series.filter((sr) => sr.label).map((sr) => ({
+			label: sr.label,
+			color: sr.color,
+			swatch: sr.kind
+		})), ...intervalSets.filter((v) => v.label).map((v) => ({
+			label: v.label,
+			color: v.color,
+			swatch: "bar"
+		}))];
+	};
+	readLegend();
 	/** The legend's measures at `px` pixels per plot unit. Everything scales with `px`, so one call at any density gives its size in units. */
 	const legendSize = (px) => {
 		const titleRef = xTitle || yTitle;
@@ -20343,6 +20357,7 @@ function renderChart(el, view) {
 	function paintPaper(tSec) {
 		if (!ctx || !tex) return;
 		lastT = tSec;
+		readLegend();
 		if (legendRows.length && !legendOutside && legendCovered()) legendOutside = true;
 		const xt = niceTicks(xDom[0], xDom[1], xTickCount);
 		const yt = niceTicks(yDom[0], yDom[1], yTickCount);
@@ -20371,7 +20386,8 @@ function renderChart(el, view) {
 			rightTicks.map((t) => t && t.labels),
 			pointLabelKey,
 			barLabelKey,
-			legendOutside
+			legendOutside,
+			legendRows.map((r) => r.label)
 		]);
 		if (key === paperKey) return;
 		paperKey = key;

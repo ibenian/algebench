@@ -21110,7 +21110,7 @@
                 {"label": "the last 10 seconds", "color": "#77bfae", "countExpr": "1", "startExpr": "max(dataTable('trace', frame, 'now') - 10, 0)", "endExpr": "dataTable('trace', frame, 'now')", "lane": 2, "opacity": 0.7},
                 {"label": "overlap (of the previous window)", "color": "#e0b060", "countExpr": "1", "startExpr": "max(dataTable('trace', frame, 'now') - 10, 0)", "endExpr": "max((dataTable('trace', frame, 'tlWindow') * 10), 0)", "lane": 1},
                 {"label": "time elapsed (current window)", "color": "#6fa8dc", "countExpr": "1", "startExpr": "(dataTable('trace', frame, 'tlWindow') * 10)", "endExpr": "dataTable('trace', frame, 'now')", "lane": 1},
-                {"label": "this user's requests (lit: in the last 10 s)", "color": "#6c7f8f", "countExpr": "dataTable('trace', frame, 'tlShown')", "startExpr": "arrayAt(dataTable('trace', frame, 'tlTimes'), i) - 0.12", "endExpr": "arrayAt(dataTable('trace', frame, 'tlTimes'), i) + 0.12", "lane": 0, "highlightExpr": "(arrayAt(dataTable('trace', frame, 'tlTimes'), i) > dataTable('trace', frame, 'now') - 10) and (arrayAt(dataTable('trace', frame, 'tlTimes'), i) <= dataTable('trace', frame, 'now'))"},
+                {"label": "a user's requests (lit: in the last 10 s)", "legendExpr": "concat(dataTable('trace', frame, 'user'), \"'s requests (lit: in the last 10 s)\")", "color": "#6c7f8f", "countExpr": "dataTable('trace', frame, 'tlShown')", "startExpr": "arrayAt(dataTable('trace', frame, 'tlTimes'), i) - 0.12", "endExpr": "arrayAt(dataTable('trace', frame, 'tlTimes'), i) + 0.12", "lane": 0, "highlightExpr": "(arrayAt(dataTable('trace', frame, 'tlTimes'), i) > dataTable('trace', frame, 'now') - 10) and (arrayAt(dataTable('trace', frame, 'tlTimes'), i) <= dataTable('trace', frame, 'now'))"},
                 {
                   "id": "edges",
                   "color": "#ffffff",
@@ -21419,7 +21419,7 @@
                 {"label": "the last 10 seconds", "color": "#77bfae", "countExpr": "1", "startExpr": "max(dataTable('approximate', frame, 'now') - 10, 0)", "endExpr": "dataTable('approximate', frame, 'now')", "lane": 2, "opacity": 0.7},
                 {"label": "overlap (of the previous window)", "color": "#e0b060", "countExpr": "1", "startExpr": "max(dataTable('approximate', frame, 'now') - 10, 0)", "endExpr": "max((dataTable('approximate', frame, 'tlWindow') * 10), 0)", "lane": 1},
                 {"label": "time elapsed (current window)", "color": "#6fa8dc", "countExpr": "1", "startExpr": "(dataTable('approximate', frame, 'tlWindow') * 10)", "endExpr": "dataTable('approximate', frame, 'now')", "lane": 1},
-                {"label": "this user's requests (lit: in the last 10 s)", "color": "#6c7f8f", "countExpr": "dataTable('approximate', frame, 'tlShown')", "startExpr": "arrayAt(dataTable('approximate', frame, 'tlTimes'), i) - 0.12", "endExpr": "arrayAt(dataTable('approximate', frame, 'tlTimes'), i) + 0.12", "lane": 0, "highlightExpr": "(arrayAt(dataTable('approximate', frame, 'tlTimes'), i) > dataTable('approximate', frame, 'now') - 10) and (arrayAt(dataTable('approximate', frame, 'tlTimes'), i) <= dataTable('approximate', frame, 'now'))"},
+                {"label": "a user's requests (lit: in the last 10 s)", "legendExpr": "concat(dataTable('approximate', frame, 'user'), \"'s requests (lit: in the last 10 s)\")", "color": "#6c7f8f", "countExpr": "dataTable('approximate', frame, 'tlShown')", "startExpr": "arrayAt(dataTable('approximate', frame, 'tlTimes'), i) - 0.12", "endExpr": "arrayAt(dataTable('approximate', frame, 'tlTimes'), i) + 0.12", "lane": 0, "highlightExpr": "(arrayAt(dataTable('approximate', frame, 'tlTimes'), i) > dataTable('approximate', frame, 'now') - 10) and (arrayAt(dataTable('approximate', frame, 'tlTimes'), i) <= dataTable('approximate', frame, 'now'))"},
                 {
                   "id": "edges",
                   "color": "#ffffff",
@@ -21746,7 +21746,7 @@
                 {"label": "the last 10 seconds", "color": "#77bfae", "countExpr": "1", "startExpr": "max(dataTable('redis', frame, 'now') - 10, 0)", "endExpr": "dataTable('redis', frame, 'now')", "lane": 2, "opacity": 0.7},
                 {"label": "overlap (of the previous window)", "color": "#e0b060", "countExpr": "1", "startExpr": "max(dataTable('redis', frame, 'now') - 10, 0)", "endExpr": "max((dataTable('redis', frame, 'tlWindow') * 10), 0)", "lane": 1},
                 {"label": "time elapsed (current window)", "color": "#6fa8dc", "countExpr": "1", "startExpr": "(dataTable('redis', frame, 'tlWindow') * 10)", "endExpr": "dataTable('redis', frame, 'now')", "lane": 1},
-                {"label": "this user's requests (lit: in the last 10 s)", "color": "#6c7f8f", "countExpr": "dataTable('redis', frame, 'tlShown')", "startExpr": "arrayAt(dataTable('redis', frame, 'tlTimes'), i) - 0.12", "endExpr": "arrayAt(dataTable('redis', frame, 'tlTimes'), i) + 0.12", "lane": 0, "highlightExpr": "(arrayAt(dataTable('redis', frame, 'tlTimes'), i) > dataTable('redis', frame, 'now') - 10) and (arrayAt(dataTable('redis', frame, 'tlTimes'), i) <= dataTable('redis', frame, 'now'))"},
+                {"label": "a user's requests (lit: in the last 10 s)", "legendExpr": "concat(dataTable('redis', frame, 'user'), \"'s requests (lit: in the last 10 s)\")", "color": "#6c7f8f", "countExpr": "dataTable('redis', frame, 'tlShown')", "startExpr": "arrayAt(dataTable('redis', frame, 'tlTimes'), i) - 0.12", "endExpr": "arrayAt(dataTable('redis', frame, 'tlTimes'), i) + 0.12", "lane": 0, "highlightExpr": "(arrayAt(dataTable('redis', frame, 'tlTimes'), i) > dataTable('redis', frame, 'now') - 10) and (arrayAt(dataTable('redis', frame, 'tlTimes'), i) <= dataTable('redis', frame, 'now'))"},
                 {
                   "id": "edges",
                   "color": "#ffffff",
@@ -21827,21 +21827,266 @@
       "title": "Token bucket",
       "description": "Keep an allowance of tokens that refills steadily; a request spends one.",
       "range": [
-        [-9, 9],
+        [-9, 21],
         [-12, 6],
         [-2, 2]
       ],
       "camera": {
-        "position": [0, -1.8, 19],
-        "target": [0, -1.8, 0]
+        "position": [5.8, -1.8, 23.5],
+        "target": [5.8, -1.8, 0]
       },
       "data": {
         "trace": [
-          {"line": 1, "message": "ada sends request 1 at t = 1 s.", "request": 1, "user": "ada", "now": 1, "verdict": "", "clientText": "ada · t = 1 s", "limiterText": "…", "apiText": "served 0", "storeText": "0 entries", "flow_in": 1, "flow_store": 0, "flow_api": 0, "flow_reject": 0, "keys": [], "vals": [], "notes": [], "active": -1, "log": [], "logTag": [], "logOk": [], "allowed": 0, "rejected": 0, "tallyText": "0 allowed · 0 rejected", "sentText": "sent: —", "ln_sent": 1, "userText": "user = ada", "ln_user": 1, "nowText": "now = 1", "ln_now": 1, "limitText": "limit = 3", "ln_limit": 3, "periodText": "period = 10", "ln_period": 3, "rateText": "rate: —", "ln_rate": 1, "capacityText": "capacity = 3", "ln_capacity": 5, "tokensText": "tokens: —", "ln_tokens": 1, "lastText": "last: —", "ln_last": 1},
-          {"line": 3, "message": "3 requests per 10 seconds is 3 ÷ 10 = 0.3 tokens a second.", "request": 1, "user": "ada", "now": 1, "verdict": "", "clientText": "ada · t = 1 s", "limiterText": "rate 0.3", "apiText": "served 0", "storeText": "0 entries", "flow_in": 0, "flow_store": 0, "flow_api": 0, "flow_reject": 0, "keys": [], "vals": [], "notes": [], "active": -1, "log": [], "logTag": [], "logOk": [], "allowed": 0, "rejected": 0, "tallyText": "0 allowed · 0 rejected", "sentText": "sent: —", "ln_sent": 3, "userText": "user = ada", "ln_user": 1, "nowText": "now = 1", "ln_now": 1, "limitText": "limit = 3", "ln_limit": 3, "periodText": "period = 10", "ln_period": 3, "rateText": "rate = 0.3", "ln_rate": 3, "capacityText": "capacity = 3", "ln_capacity": 5, "tokensText": "tokens: —", "ln_tokens": 1, "lastText": "last: —", "ln_last": 1},
-          {"line": 4, "message": "ada has no bucket yet: a new one starts full, 3 tokens, as of now.", "request": 1, "user": "ada", "now": 1, "verdict": "", "clientText": "ada · t = 1 s", "limiterText": "3 tokens", "apiText": "served 0", "storeText": "0 entries", "flow_in": 0, "flow_store": 1, "flow_api": 0, "flow_reject": 0, "keys": [], "vals": [], "notes": [], "active": -1, "log": [], "logTag": [], "logOk": [], "allowed": 0, "rejected": 0, "tallyText": "0 allowed · 0 rejected", "sentText": "sent: —", "ln_sent": 4, "userText": "user = ada", "ln_user": 1, "nowText": "now = 1", "ln_now": 1, "limitText": "limit = 3", "ln_limit": 3, "periodText": "period = 10", "ln_period": 3, "rateText": "rate = 0.3", "ln_rate": 3, "capacityText": "capacity = 3", "ln_capacity": 5, "tokensText": "tokens = 3", "ln_tokens": 4, "lastText": "last = 1", "ln_last": 4},
-          {"line": 5, "message": "0 s since the last update × 0.3 a second = 0 tokens dripped in: 3 + 0 = 3.", "request": 1, "user": "ada", "now": 1, "verdict": "", "clientText": "ada · t = 1 s", "limiterText": "3 tokens", "apiText": "served 0", "storeText": "0 entries", "flow_in": 0, "flow_store": 0, "flow_api": 0, "flow_reject": 0, "keys": [], "vals": [], "notes": [], "active": -1, "log": [], "logTag": [], "logOk": [], "allowed": 0, "rejected": 0, "tallyText": "0 allowed · 0 rejected", "sentText": "sent: —", "ln_sent": 5, "userText": "user = ada", "ln_user": 1, "nowText": "now = 1", "ln_now": 1, "limitText": "limit = 3", "ln_limit": 3, "periodText": "period = 10", "ln_period": 3, "rateText": "rate = 0.3", "ln_rate": 3, "capacityText": "capacity = 3", "ln_capacity": 5, "tokensText": "tokens = 3", "ln_tokens": 5, "lastText": "last = 1", "ln_last": 4},
-          {"line": 6, "message": "The bucket is now up to date as of t = 1 s.", "request": 1, "user": "ada", "now": 1, "verdict": "", "clientText": "ada · t = 1 s", "limiterText": "3 tokens", "apiText": "served 0", "storeText": "0 entries", "flow_in": 0, "flow_store": 0, "flow_api": 0, "flow_reject": 0, "keys": [], "vals": [], "notes": [], "active": -1, "log": [], "logTag": [], "logOk": [], "allowed": 0, "rejected": 0, "tallyText": "0 allowed · 0 rejected", "sentText": "sent: —", "ln_sent": 6, "userText": "user = ada", "ln_user": 1, "nowText": "now = 1", "ln_now": 1, "limitText": "limit = 3", "ln_limit": 3, "periodText": "period = 10", "ln_period": 3, "rateText": "rate = 0.3", "ln_rate": 3, "capacityText": "capacity = 3", "ln_capacity": 5, "tokensText": "tokens = 3", "ln_tokens": 5, "lastText": "last = 1", "ln_last": 6},
+          {
+            "line": 1,
+            "message": "ada sends request 1 at t = 1 s.",
+            "request": 1,
+            "user": "ada",
+            "now": 1,
+            "verdict": "",
+            "clientText": "ada · t = 1 s",
+            "limiterText": "…",
+            "apiText": "served 0",
+            "storeText": "0 entries",
+            "flow_in": 1,
+            "flow_store": 0,
+            "flow_api": 0,
+            "flow_reject": 0,
+            "keys": [],
+            "vals": [],
+            "notes": [],
+            "active": -1,
+            "log": [],
+            "logTag": [],
+            "logOk": [],
+            "allowed": 0,
+            "rejected": 0,
+            "tallyText": "0 allowed · 0 rejected",
+            "sentText": "sent: —",
+            "ln_sent": 1,
+            "userText": "user = ada",
+            "ln_user": 1,
+            "nowText": "now = 1",
+            "ln_now": 1,
+            "limitText": "limit = 3",
+            "ln_limit": 3,
+            "periodText": "period = 10",
+            "ln_period": 3,
+            "rateText": "rate: —",
+            "ln_rate": 1,
+            "capacityText": "capacity = 3",
+            "ln_capacity": 5,
+            "tokensText": "tokens: —",
+            "ln_tokens": 1,
+            "lastText": "last: —",
+            "ln_last": 1,
+            "tbTimes": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 0,
+            "tbNoCount": 0
+          },
+          {
+            "line": 3,
+            "message": "3 requests per 10 seconds is 3 ÷ 10 = 0.3 tokens a second.",
+            "request": 1,
+            "user": "ada",
+            "now": 1,
+            "verdict": "",
+            "clientText": "ada · t = 1 s",
+            "limiterText": "rate 0.3",
+            "apiText": "served 0",
+            "storeText": "0 entries",
+            "flow_in": 0,
+            "flow_store": 0,
+            "flow_api": 0,
+            "flow_reject": 0,
+            "keys": [],
+            "vals": [],
+            "notes": [],
+            "active": -1,
+            "log": [],
+            "logTag": [],
+            "logOk": [],
+            "allowed": 0,
+            "rejected": 0,
+            "tallyText": "0 allowed · 0 rejected",
+            "sentText": "sent: —",
+            "ln_sent": 3,
+            "userText": "user = ada",
+            "ln_user": 1,
+            "nowText": "now = 1",
+            "ln_now": 1,
+            "limitText": "limit = 3",
+            "ln_limit": 3,
+            "periodText": "period = 10",
+            "ln_period": 3,
+            "rateText": "rate = 0.3",
+            "ln_rate": 3,
+            "capacityText": "capacity = 3",
+            "ln_capacity": 5,
+            "tokensText": "tokens: —",
+            "ln_tokens": 1,
+            "lastText": "last: —",
+            "ln_last": 1,
+            "tbTimes": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 0,
+            "tbNoCount": 0
+          },
+          {
+            "line": 4,
+            "message": "ada has no bucket yet: a new one starts full, 3 tokens, as of now.",
+            "request": 1,
+            "user": "ada",
+            "now": 1,
+            "verdict": "",
+            "clientText": "ada · t = 1 s",
+            "limiterText": "3 tokens",
+            "apiText": "served 0",
+            "storeText": "0 entries",
+            "flow_in": 0,
+            "flow_store": 1,
+            "flow_api": 0,
+            "flow_reject": 0,
+            "keys": [],
+            "vals": [],
+            "notes": [],
+            "active": -1,
+            "log": [],
+            "logTag": [],
+            "logOk": [],
+            "allowed": 0,
+            "rejected": 0,
+            "tallyText": "0 allowed · 0 rejected",
+            "sentText": "sent: —",
+            "ln_sent": 4,
+            "userText": "user = ada",
+            "ln_user": 1,
+            "nowText": "now = 1",
+            "ln_now": 1,
+            "limitText": "limit = 3",
+            "ln_limit": 3,
+            "periodText": "period = 10",
+            "ln_period": 3,
+            "rateText": "rate = 0.3",
+            "ln_rate": 3,
+            "capacityText": "capacity = 3",
+            "ln_capacity": 5,
+            "tokensText": "tokens = 3",
+            "ln_tokens": 4,
+            "lastText": "last = 1",
+            "ln_last": 4,
+            "tbTimes": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 0,
+            "tbNoCount": 0
+          },
+          {
+            "line": 5,
+            "message": "0 s since the last update × 0.3 a second = 0 tokens dripped in: 3 + 0 = 3.",
+            "request": 1,
+            "user": "ada",
+            "now": 1,
+            "verdict": "",
+            "clientText": "ada · t = 1 s",
+            "limiterText": "3 tokens",
+            "apiText": "served 0",
+            "storeText": "0 entries",
+            "flow_in": 0,
+            "flow_store": 0,
+            "flow_api": 0,
+            "flow_reject": 0,
+            "keys": [],
+            "vals": [],
+            "notes": [],
+            "active": -1,
+            "log": [],
+            "logTag": [],
+            "logOk": [],
+            "allowed": 0,
+            "rejected": 0,
+            "tallyText": "0 allowed · 0 rejected",
+            "sentText": "sent: —",
+            "ln_sent": 5,
+            "userText": "user = ada",
+            "ln_user": 1,
+            "nowText": "now = 1",
+            "ln_now": 1,
+            "limitText": "limit = 3",
+            "ln_limit": 3,
+            "periodText": "period = 10",
+            "ln_period": 3,
+            "rateText": "rate = 0.3",
+            "ln_rate": 3,
+            "capacityText": "capacity = 3",
+            "ln_capacity": 5,
+            "tokensText": "tokens = 3",
+            "ln_tokens": 5,
+            "lastText": "last = 1",
+            "ln_last": 4,
+            "tbTimes": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 0,
+            "tbNoCount": 0
+          },
+          {
+            "line": 6,
+            "message": "The bucket is now up to date as of t = 1 s.",
+            "request": 1,
+            "user": "ada",
+            "now": 1,
+            "verdict": "",
+            "clientText": "ada · t = 1 s",
+            "limiterText": "3 tokens",
+            "apiText": "served 0",
+            "storeText": "0 entries",
+            "flow_in": 0,
+            "flow_store": 0,
+            "flow_api": 0,
+            "flow_reject": 0,
+            "keys": [],
+            "vals": [],
+            "notes": [],
+            "active": -1,
+            "log": [],
+            "logTag": [],
+            "logOk": [],
+            "allowed": 0,
+            "rejected": 0,
+            "tallyText": "0 allowed · 0 rejected",
+            "sentText": "sent: —",
+            "ln_sent": 6,
+            "userText": "user = ada",
+            "ln_user": 1,
+            "nowText": "now = 1",
+            "ln_now": 1,
+            "limitText": "limit = 3",
+            "ln_limit": 3,
+            "periodText": "period = 10",
+            "ln_period": 3,
+            "rateText": "rate = 0.3",
+            "ln_rate": 3,
+            "capacityText": "capacity = 3",
+            "ln_capacity": 5,
+            "tokensText": "tokens = 3",
+            "ln_tokens": 5,
+            "lastText": "last = 1",
+            "ln_last": 6,
+            "tbTimes": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 0,
+            "tbNoCount": 0
+          },
           {
             "line": 7,
             "message": "Saved: 3 tokens as of t = 1 s. The refill is kept even if this request is refused.",
@@ -21884,7 +22129,13 @@
             "tokensText": "tokens = 3",
             "ln_tokens": 5,
             "lastText": "last = 1",
-            "ln_last": 6
+            "ln_last": 6,
+            "tbTimes": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 0,
+            "tbNoCount": 0
           },
           {
             "line": 8,
@@ -21928,7 +22179,13 @@
             "tokensText": "tokens = 3",
             "ln_tokens": 5,
             "lastText": "last = 1",
-            "ln_last": 6
+            "ln_last": 6,
+            "tbTimes": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 0,
+            "tbNoCount": 0
           },
           {
             "line": 11,
@@ -21972,7 +22229,13 @@
             "tokensText": "tokens = 2",
             "ln_tokens": 11,
             "lastText": "last = 1",
-            "ln_last": 6
+            "ln_last": 6,
+            "tbTimes": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 0,
+            "tbNoCount": 0
           },
           {
             "line": 12,
@@ -22016,7 +22279,13 @@
             "tokensText": "tokens = 2",
             "ln_tokens": 11,
             "lastText": "last = 1",
-            "ln_last": 6
+            "ln_last": 6,
+            "tbTimes": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 0,
+            "tbNoCount": 0
           },
           {
             "line": 13,
@@ -22060,7 +22329,13 @@
             "tokensText": "tokens = 2",
             "ln_tokens": 11,
             "lastText": "last = 1",
-            "ln_last": 6
+            "ln_last": 6,
+            "tbTimes": [1.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 1,
+            "tbNoCount": 0
           },
           {
             "line": 14,
@@ -22104,7 +22379,13 @@
             "tokensText": "tokens = 2",
             "ln_tokens": 11,
             "lastText": "last = 1",
-            "ln_last": 6
+            "ln_last": 6,
+            "tbTimes": [1.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 1,
+            "tbNoCount": 0
           },
           {
             "line": 1,
@@ -22148,7 +22429,13 @@
             "tokensText": "tokens: —",
             "ln_tokens": 1,
             "lastText": "last: —",
-            "ln_last": 1
+            "ln_last": 1,
+            "tbTimes": [1.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 1,
+            "tbNoCount": 0
           },
           {
             "line": 3,
@@ -22192,7 +22479,13 @@
             "tokensText": "tokens: —",
             "ln_tokens": 1,
             "lastText": "last: —",
-            "ln_last": 1
+            "ln_last": 1,
+            "tbTimes": [1.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 1,
+            "tbNoCount": 0
           },
           {
             "line": 4,
@@ -22236,7 +22529,13 @@
             "tokensText": "tokens = 2",
             "ln_tokens": 4,
             "lastText": "last = 1",
-            "ln_last": 4
+            "ln_last": 4,
+            "tbTimes": [1.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 1,
+            "tbNoCount": 0
           },
           {
             "line": 5,
@@ -22280,7 +22579,13 @@
             "tokensText": "tokens = 2.3",
             "ln_tokens": 5,
             "lastText": "last = 1",
-            "ln_last": 4
+            "ln_last": 4,
+            "tbTimes": [1.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 1,
+            "tbNoCount": 0
           },
           {
             "line": 6,
@@ -22324,7 +22629,13 @@
             "tokensText": "tokens = 2.3",
             "ln_tokens": 5,
             "lastText": "last = 2",
-            "ln_last": 6
+            "ln_last": 6,
+            "tbTimes": [1.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 1,
+            "tbNoCount": 0
           },
           {
             "line": 7,
@@ -22368,7 +22679,13 @@
             "tokensText": "tokens = 2.3",
             "ln_tokens": 5,
             "lastText": "last = 2",
-            "ln_last": 6
+            "ln_last": 6,
+            "tbTimes": [1.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 1,
+            "tbNoCount": 0
           },
           {
             "line": 8,
@@ -22412,7 +22729,13 @@
             "tokensText": "tokens = 2.3",
             "ln_tokens": 5,
             "lastText": "last = 2",
-            "ln_last": 6
+            "ln_last": 6,
+            "tbTimes": [1.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 1,
+            "tbNoCount": 0
           },
           {
             "line": 11,
@@ -22456,7 +22779,13 @@
             "tokensText": "tokens = 1.3",
             "ln_tokens": 11,
             "lastText": "last = 2",
-            "ln_last": 6
+            "ln_last": 6,
+            "tbTimes": [1.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 1,
+            "tbNoCount": 0
           },
           {
             "line": 12,
@@ -22500,7 +22829,13 @@
             "tokensText": "tokens = 1.3",
             "ln_tokens": 11,
             "lastText": "last = 2",
-            "ln_last": 6
+            "ln_last": 6,
+            "tbTimes": [1.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 1,
+            "tbNoCount": 0
           },
           {
             "line": 13,
@@ -22544,7 +22879,13 @@
             "tokensText": "tokens = 1.3",
             "ln_tokens": 11,
             "lastText": "last = 2",
-            "ln_last": 6
+            "ln_last": 6,
+            "tbTimes": [1.0, 2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 2,
+            "tbNoCount": 0
           },
           {
             "line": 14,
@@ -22588,7 +22929,13 @@
             "tokensText": "tokens = 1.3",
             "ln_tokens": 11,
             "lastText": "last = 2",
-            "ln_last": 6
+            "ln_last": 6,
+            "tbTimes": [1.0, 2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 2,
+            "tbNoCount": 0
           },
           {
             "line": 1,
@@ -22632,7 +22979,13 @@
             "tokensText": "tokens: —",
             "ln_tokens": 1,
             "lastText": "last: —",
-            "ln_last": 1
+            "ln_last": 1,
+            "tbTimes": [1.0, 2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 2,
+            "tbNoCount": 0
           },
           {
             "line": 3,
@@ -22676,7 +23029,13 @@
             "tokensText": "tokens: —",
             "ln_tokens": 1,
             "lastText": "last: —",
-            "ln_last": 1
+            "ln_last": 1,
+            "tbTimes": [1.0, 2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 2,
+            "tbNoCount": 0
           },
           {
             "line": 4,
@@ -22720,7 +23079,13 @@
             "tokensText": "tokens = 1.3",
             "ln_tokens": 4,
             "lastText": "last = 2",
-            "ln_last": 4
+            "ln_last": 4,
+            "tbTimes": [1.0, 2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 2,
+            "tbNoCount": 0
           },
           {
             "line": 5,
@@ -22764,7 +23129,13 @@
             "tokensText": "tokens = 1.6",
             "ln_tokens": 5,
             "lastText": "last = 2",
-            "ln_last": 4
+            "ln_last": 4,
+            "tbTimes": [1.0, 2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 2,
+            "tbNoCount": 0
           },
           {
             "line": 6,
@@ -22808,7 +23179,13 @@
             "tokensText": "tokens = 1.6",
             "ln_tokens": 5,
             "lastText": "last = 3",
-            "ln_last": 6
+            "ln_last": 6,
+            "tbTimes": [1.0, 2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 2,
+            "tbNoCount": 0
           },
           {
             "line": 7,
@@ -22852,7 +23229,13 @@
             "tokensText": "tokens = 1.6",
             "ln_tokens": 5,
             "lastText": "last = 3",
-            "ln_last": 6
+            "ln_last": 6,
+            "tbTimes": [1.0, 2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 2,
+            "tbNoCount": 0
           },
           {
             "line": 8,
@@ -22896,7 +23279,13 @@
             "tokensText": "tokens = 1.6",
             "ln_tokens": 5,
             "lastText": "last = 3",
-            "ln_last": 6
+            "ln_last": 6,
+            "tbTimes": [1.0, 2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 2,
+            "tbNoCount": 0
           },
           {
             "line": 11,
@@ -22940,7 +23329,13 @@
             "tokensText": "tokens = 0.6",
             "ln_tokens": 11,
             "lastText": "last = 3",
-            "ln_last": 6
+            "ln_last": 6,
+            "tbTimes": [1.0, 2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 2,
+            "tbNoCount": 0
           },
           {
             "line": 12,
@@ -22984,7 +23379,13 @@
             "tokensText": "tokens = 0.6",
             "ln_tokens": 11,
             "lastText": "last = 3",
-            "ln_last": 6
+            "ln_last": 6,
+            "tbTimes": [1.0, 2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 2,
+            "tbNoCount": 0
           },
           {
             "line": 13,
@@ -23028,7 +23429,13 @@
             "tokensText": "tokens = 0.6",
             "ln_tokens": 11,
             "lastText": "last = 3",
-            "ln_last": 6
+            "ln_last": 6,
+            "tbTimes": [1.0, 2.0, 3.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 0.6, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 3.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 3,
+            "tbNoCount": 0
           },
           {
             "line": 14,
@@ -23072,7 +23479,13 @@
             "tokensText": "tokens = 0.6",
             "ln_tokens": 11,
             "lastText": "last = 3",
-            "ln_last": 6
+            "ln_last": 6,
+            "tbTimes": [1.0, 2.0, 3.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 0.6, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 3.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 3,
+            "tbNoCount": 0
           },
           {
             "line": 1,
@@ -23116,7 +23529,13 @@
             "tokensText": "tokens: —",
             "ln_tokens": 1,
             "lastText": "last: —",
-            "ln_last": 1
+            "ln_last": 1,
+            "tbTimes": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 0,
+            "tbNoCount": 0
           },
           {
             "line": 3,
@@ -23160,7 +23579,13 @@
             "tokensText": "tokens: —",
             "ln_tokens": 1,
             "lastText": "last: —",
-            "ln_last": 1
+            "ln_last": 1,
+            "tbTimes": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 0,
+            "tbNoCount": 0
           },
           {
             "line": 4,
@@ -23204,7 +23629,13 @@
             "tokensText": "tokens = 3",
             "ln_tokens": 4,
             "lastText": "last = 3",
-            "ln_last": 4
+            "ln_last": 4,
+            "tbTimes": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 0,
+            "tbNoCount": 0
           },
           {
             "line": 5,
@@ -23248,7 +23679,13 @@
             "tokensText": "tokens = 3",
             "ln_tokens": 5,
             "lastText": "last = 3",
-            "ln_last": 4
+            "ln_last": 4,
+            "tbTimes": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 0,
+            "tbNoCount": 0
           },
           {
             "line": 6,
@@ -23292,7 +23729,13 @@
             "tokensText": "tokens = 3",
             "ln_tokens": 5,
             "lastText": "last = 3",
-            "ln_last": 6
+            "ln_last": 6,
+            "tbTimes": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 0,
+            "tbNoCount": 0
           },
           {
             "line": 7,
@@ -23336,7 +23779,13 @@
             "tokensText": "tokens = 3",
             "ln_tokens": 5,
             "lastText": "last = 3",
-            "ln_last": 6
+            "ln_last": 6,
+            "tbTimes": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 0,
+            "tbNoCount": 0
           },
           {
             "line": 8,
@@ -23380,7 +23829,13 @@
             "tokensText": "tokens = 3",
             "ln_tokens": 5,
             "lastText": "last = 3",
-            "ln_last": 6
+            "ln_last": 6,
+            "tbTimes": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 0,
+            "tbNoCount": 0
           },
           {
             "line": 11,
@@ -23424,7 +23879,13 @@
             "tokensText": "tokens = 2",
             "ln_tokens": 11,
             "lastText": "last = 3",
-            "ln_last": 6
+            "ln_last": 6,
+            "tbTimes": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 0,
+            "tbNoCount": 0
           },
           {
             "line": 12,
@@ -23468,7 +23929,13 @@
             "tokensText": "tokens = 2",
             "ln_tokens": 11,
             "lastText": "last = 3",
-            "ln_last": 6
+            "ln_last": 6,
+            "tbTimes": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 0,
+            "tbNoCount": 0
           },
           {
             "line": 13,
@@ -23512,7 +23979,13 @@
             "tokensText": "tokens = 2",
             "ln_tokens": 11,
             "lastText": "last = 3",
-            "ln_last": 6
+            "ln_last": 6,
+            "tbTimes": [3.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [3.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 1,
+            "tbNoCount": 0
           },
           {
             "line": 14,
@@ -23556,7 +24029,13 @@
             "tokensText": "tokens = 2",
             "ln_tokens": 11,
             "lastText": "last = 3",
-            "ln_last": 6
+            "ln_last": 6,
+            "tbTimes": [3.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [3.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 1,
+            "tbNoCount": 0
           },
           {
             "line": 1,
@@ -23600,7 +24079,13 @@
             "tokensText": "tokens: —",
             "ln_tokens": 1,
             "lastText": "last: —",
-            "ln_last": 1
+            "ln_last": 1,
+            "tbTimes": [1.0, 2.0, 3.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 0.6, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 3.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 3,
+            "tbNoCount": 0
           },
           {
             "line": 3,
@@ -23644,7 +24129,13 @@
             "tokensText": "tokens: —",
             "ln_tokens": 1,
             "lastText": "last: —",
-            "ln_last": 1
+            "ln_last": 1,
+            "tbTimes": [1.0, 2.0, 3.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 0.6, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 3.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 3,
+            "tbNoCount": 0
           },
           {
             "line": 4,
@@ -23688,7 +24179,13 @@
             "tokensText": "tokens = 0.6",
             "ln_tokens": 4,
             "lastText": "last = 3",
-            "ln_last": 4
+            "ln_last": 4,
+            "tbTimes": [1.0, 2.0, 3.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 0.6, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 3.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 3,
+            "tbNoCount": 0
           },
           {
             "line": 5,
@@ -23732,7 +24229,13 @@
             "tokensText": "tokens = 0.9",
             "ln_tokens": 5,
             "lastText": "last = 3",
-            "ln_last": 4
+            "ln_last": 4,
+            "tbTimes": [1.0, 2.0, 3.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 0.6, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 3.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 3,
+            "tbNoCount": 0
           },
           {
             "line": 6,
@@ -23776,7 +24279,13 @@
             "tokensText": "tokens = 0.9",
             "ln_tokens": 5,
             "lastText": "last = 4",
-            "ln_last": 6
+            "ln_last": 6,
+            "tbTimes": [1.0, 2.0, 3.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 0.6, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 3.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 3,
+            "tbNoCount": 0
           },
           {
             "line": 7,
@@ -23820,7 +24329,13 @@
             "tokensText": "tokens = 0.9",
             "ln_tokens": 5,
             "lastText": "last = 4",
-            "ln_last": 6
+            "ln_last": 6,
+            "tbTimes": [1.0, 2.0, 3.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 0.6, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 3.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 3,
+            "tbNoCount": 0
           },
           {
             "line": 8,
@@ -23864,7 +24379,13 @@
             "tokensText": "tokens = 0.9",
             "ln_tokens": 5,
             "lastText": "last = 4",
-            "ln_last": 6
+            "ln_last": 6,
+            "tbTimes": [1.0, 2.0, 3.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 0.6, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 3.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 3,
+            "tbNoCount": 0
           },
           {
             "line": 9,
@@ -23908,7 +24429,13 @@
             "tokensText": "tokens = 0.9",
             "ln_tokens": 5,
             "lastText": "last = 4",
-            "ln_last": 6
+            "ln_last": 6,
+            "tbTimes": [1.0, 2.0, 3.0, 4.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 0.6, 0.9, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 3.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [4.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 3,
+            "tbNoCount": 1
           },
           {
             "line": 10,
@@ -23952,7 +24479,13 @@
             "tokensText": "tokens = 0.9",
             "ln_tokens": 5,
             "lastText": "last = 4",
-            "ln_last": 6
+            "ln_last": 6,
+            "tbTimes": [1.0, 2.0, 3.0, 4.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 0.6, 0.9, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 3.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [4.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 3,
+            "tbNoCount": 1
           }
         ],
         "refill": [
@@ -23998,7 +24531,13 @@
             "tokensText": "tokens: —",
             "ln_tokens": 1,
             "lastText": "last: —",
-            "ln_last": 1
+            "ln_last": 1,
+            "tbTimes": [1.0, 2.0, 3.0, 4.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 0.6, 0.9, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 3.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [4.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 3,
+            "tbNoCount": 1
           },
           {
             "line": 3,
@@ -24042,7 +24581,13 @@
             "tokensText": "tokens: —",
             "ln_tokens": 1,
             "lastText": "last: —",
-            "ln_last": 1
+            "ln_last": 1,
+            "tbTimes": [1.0, 2.0, 3.0, 4.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 0.6, 0.9, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 3.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [4.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 3,
+            "tbNoCount": 1
           },
           {
             "line": 4,
@@ -24086,7 +24631,13 @@
             "tokensText": "tokens = 0.9",
             "ln_tokens": 4,
             "lastText": "last = 4",
-            "ln_last": 4
+            "ln_last": 4,
+            "tbTimes": [1.0, 2.0, 3.0, 4.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 0.6, 0.9, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 3.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [4.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 3,
+            "tbNoCount": 1
           },
           {
             "line": 5,
@@ -24130,7 +24681,13 @@
             "tokensText": "tokens = 1.2",
             "ln_tokens": 5,
             "lastText": "last = 4",
-            "ln_last": 4
+            "ln_last": 4,
+            "tbTimes": [1.0, 2.0, 3.0, 4.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 0.6, 0.9, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 3.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [4.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 3,
+            "tbNoCount": 1
           },
           {
             "line": 6,
@@ -24174,7 +24731,13 @@
             "tokensText": "tokens = 1.2",
             "ln_tokens": 5,
             "lastText": "last = 5",
-            "ln_last": 6
+            "ln_last": 6,
+            "tbTimes": [1.0, 2.0, 3.0, 4.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 0.6, 0.9, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 3.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [4.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 3,
+            "tbNoCount": 1
           },
           {
             "line": 7,
@@ -24218,7 +24781,13 @@
             "tokensText": "tokens = 1.2",
             "ln_tokens": 5,
             "lastText": "last = 5",
-            "ln_last": 6
+            "ln_last": 6,
+            "tbTimes": [1.0, 2.0, 3.0, 4.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 0.6, 0.9, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 3.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [4.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 3,
+            "tbNoCount": 1
           },
           {
             "line": 8,
@@ -24262,7 +24831,13 @@
             "tokensText": "tokens = 1.2",
             "ln_tokens": 5,
             "lastText": "last = 5",
-            "ln_last": 6
+            "ln_last": 6,
+            "tbTimes": [1.0, 2.0, 3.0, 4.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 0.6, 0.9, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 3.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [4.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 3,
+            "tbNoCount": 1
           },
           {
             "line": 11,
@@ -24306,7 +24881,13 @@
             "tokensText": "tokens = 0.2",
             "ln_tokens": 11,
             "lastText": "last = 5",
-            "ln_last": 6
+            "ln_last": 6,
+            "tbTimes": [1.0, 2.0, 3.0, 4.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 0.6, 0.9, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 3.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [4.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 3,
+            "tbNoCount": 1
           },
           {
             "line": 12,
@@ -24350,7 +24931,13 @@
             "tokensText": "tokens = 0.2",
             "ln_tokens": 11,
             "lastText": "last = 5",
-            "ln_last": 6
+            "ln_last": 6,
+            "tbTimes": [1.0, 2.0, 3.0, 4.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 0.6, 0.9, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 3.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [4.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 3,
+            "tbNoCount": 1
           },
           {
             "line": 13,
@@ -24394,7 +24981,13 @@
             "tokensText": "tokens = 0.2",
             "ln_tokens": 11,
             "lastText": "last = 5",
-            "ln_last": 6
+            "ln_last": 6,
+            "tbTimes": [1.0, 2.0, 3.0, 4.0, 5.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 0.6, 0.9, 0.2, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 3.0, 5.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [4.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 4,
+            "tbNoCount": 1
           },
           {
             "line": 14,
@@ -24438,7 +25031,13 @@
             "tokensText": "tokens = 0.2",
             "ln_tokens": 11,
             "lastText": "last = 5",
-            "ln_last": 6
+            "ln_last": 6,
+            "tbTimes": [1.0, 2.0, 3.0, 4.0, 5.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 0.6, 0.9, 0.2, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 3.0, 5.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [4.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 4,
+            "tbNoCount": 1
           },
           {
             "line": 1,
@@ -24482,7 +25081,13 @@
             "tokensText": "tokens: —",
             "ln_tokens": 1,
             "lastText": "last: —",
-            "ln_last": 1
+            "ln_last": 1,
+            "tbTimes": [1.0, 2.0, 3.0, 4.0, 5.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 0.6, 0.9, 0.2, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 3.0, 5.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [4.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 4,
+            "tbNoCount": 1
           },
           {
             "line": 3,
@@ -24526,7 +25131,13 @@
             "tokensText": "tokens: —",
             "ln_tokens": 1,
             "lastText": "last: —",
-            "ln_last": 1
+            "ln_last": 1,
+            "tbTimes": [1.0, 2.0, 3.0, 4.0, 5.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 0.6, 0.9, 0.2, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 3.0, 5.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [4.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 4,
+            "tbNoCount": 1
           },
           {
             "line": 4,
@@ -24570,7 +25181,13 @@
             "tokensText": "tokens = 0.2",
             "ln_tokens": 4,
             "lastText": "last = 5",
-            "ln_last": 4
+            "ln_last": 4,
+            "tbTimes": [1.0, 2.0, 3.0, 4.0, 5.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 0.6, 0.9, 0.2, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 3.0, 5.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [4.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 4,
+            "tbNoCount": 1
           },
           {
             "line": 5,
@@ -24614,7 +25231,13 @@
             "tokensText": "tokens = 0.5",
             "ln_tokens": 5,
             "lastText": "last = 5",
-            "ln_last": 4
+            "ln_last": 4,
+            "tbTimes": [1.0, 2.0, 3.0, 4.0, 5.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 0.6, 0.9, 0.2, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 3.0, 5.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [4.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 4,
+            "tbNoCount": 1
           },
           {
             "line": 6,
@@ -24658,7 +25281,13 @@
             "tokensText": "tokens = 0.5",
             "ln_tokens": 5,
             "lastText": "last = 6",
-            "ln_last": 6
+            "ln_last": 6,
+            "tbTimes": [1.0, 2.0, 3.0, 4.0, 5.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 0.6, 0.9, 0.2, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 3.0, 5.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [4.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 4,
+            "tbNoCount": 1
           },
           {
             "line": 7,
@@ -24702,7 +25331,13 @@
             "tokensText": "tokens = 0.5",
             "ln_tokens": 5,
             "lastText": "last = 6",
-            "ln_last": 6
+            "ln_last": 6,
+            "tbTimes": [1.0, 2.0, 3.0, 4.0, 5.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 0.6, 0.9, 0.2, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 3.0, 5.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [4.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 4,
+            "tbNoCount": 1
           },
           {
             "line": 8,
@@ -24746,7 +25381,13 @@
             "tokensText": "tokens = 0.5",
             "ln_tokens": 5,
             "lastText": "last = 6",
-            "ln_last": 6
+            "ln_last": 6,
+            "tbTimes": [1.0, 2.0, 3.0, 4.0, 5.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 0.6, 0.9, 0.2, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 3.0, 5.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [4.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 4,
+            "tbNoCount": 1
           },
           {
             "line": 9,
@@ -24790,7 +25431,13 @@
             "tokensText": "tokens = 0.5",
             "ln_tokens": 5,
             "lastText": "last = 6",
-            "ln_last": 6
+            "ln_last": 6,
+            "tbTimes": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 0.6, 0.9, 0.2, 0.5, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 3.0, 5.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [4.0, 6.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 4,
+            "tbNoCount": 2
           },
           {
             "line": 10,
@@ -24834,7 +25481,13 @@
             "tokensText": "tokens = 0.5",
             "ln_tokens": 5,
             "lastText": "last = 6",
-            "ln_last": 6
+            "ln_last": 6,
+            "tbTimes": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 0.6, 0.9, 0.2, 0.5, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 3.0, 5.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [4.0, 6.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 4,
+            "tbNoCount": 2
           },
           {
             "line": 1,
@@ -24878,7 +25531,13 @@
             "tokensText": "tokens: —",
             "ln_tokens": 1,
             "lastText": "last: —",
-            "ln_last": 1
+            "ln_last": 1,
+            "tbTimes": [3.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [3.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 1,
+            "tbNoCount": 0
           },
           {
             "line": 3,
@@ -24922,7 +25581,13 @@
             "tokensText": "tokens: —",
             "ln_tokens": 1,
             "lastText": "last: —",
-            "ln_last": 1
+            "ln_last": 1,
+            "tbTimes": [3.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [3.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 1,
+            "tbNoCount": 0
           },
           {
             "line": 4,
@@ -24966,7 +25631,13 @@
             "tokensText": "tokens = 2",
             "ln_tokens": 4,
             "lastText": "last = 3",
-            "ln_last": 4
+            "ln_last": 4,
+            "tbTimes": [3.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [3.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 1,
+            "tbNoCount": 0
           },
           {
             "line": 5,
@@ -25010,7 +25681,13 @@
             "tokensText": "tokens = 3",
             "ln_tokens": 5,
             "lastText": "last = 3",
-            "ln_last": 4
+            "ln_last": 4,
+            "tbTimes": [3.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [3.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 1,
+            "tbNoCount": 0
           },
           {
             "line": 6,
@@ -25054,7 +25731,13 @@
             "tokensText": "tokens = 3",
             "ln_tokens": 5,
             "lastText": "last = 9",
-            "ln_last": 6
+            "ln_last": 6,
+            "tbTimes": [3.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [3.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 1,
+            "tbNoCount": 0
           },
           {
             "line": 7,
@@ -25098,7 +25781,13 @@
             "tokensText": "tokens = 3",
             "ln_tokens": 5,
             "lastText": "last = 9",
-            "ln_last": 6
+            "ln_last": 6,
+            "tbTimes": [3.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [3.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 1,
+            "tbNoCount": 0
           },
           {
             "line": 8,
@@ -25142,7 +25831,13 @@
             "tokensText": "tokens = 3",
             "ln_tokens": 5,
             "lastText": "last = 9",
-            "ln_last": 6
+            "ln_last": 6,
+            "tbTimes": [3.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [3.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 1,
+            "tbNoCount": 0
           },
           {
             "line": 11,
@@ -25186,7 +25881,13 @@
             "tokensText": "tokens = 2",
             "ln_tokens": 11,
             "lastText": "last = 9",
-            "ln_last": 6
+            "ln_last": 6,
+            "tbTimes": [3.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [3.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 1,
+            "tbNoCount": 0
           },
           {
             "line": 12,
@@ -25230,7 +25931,13 @@
             "tokensText": "tokens = 2",
             "ln_tokens": 11,
             "lastText": "last = 9",
-            "ln_last": 6
+            "ln_last": 6,
+            "tbTimes": [3.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [3.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 1,
+            "tbNoCount": 0
           },
           {
             "line": 13,
@@ -25274,7 +25981,13 @@
             "tokensText": "tokens = 2",
             "ln_tokens": 11,
             "lastText": "last = 9",
-            "ln_last": 6
+            "ln_last": 6,
+            "tbTimes": [3.0, 9.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [3.0, 9.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 2,
+            "tbNoCount": 0
           },
           {
             "line": 14,
@@ -25318,7 +26031,13 @@
             "tokensText": "tokens = 2",
             "ln_tokens": 11,
             "lastText": "last = 9",
-            "ln_last": 6
+            "ln_last": 6,
+            "tbTimes": [3.0, 9.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [3.0, 9.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 2,
+            "tbNoCount": 0
           },
           {
             "line": 1,
@@ -25362,7 +26081,13 @@
             "tokensText": "tokens: —",
             "ln_tokens": 1,
             "lastText": "last: —",
-            "ln_last": 1
+            "ln_last": 1,
+            "tbTimes": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 0.6, 0.9, 0.2, 0.5, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 3.0, 5.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [4.0, 6.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 4,
+            "tbNoCount": 2
           },
           {
             "line": 3,
@@ -25406,7 +26131,13 @@
             "tokensText": "tokens: —",
             "ln_tokens": 1,
             "lastText": "last: —",
-            "ln_last": 1
+            "ln_last": 1,
+            "tbTimes": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 0.6, 0.9, 0.2, 0.5, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 3.0, 5.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [4.0, 6.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 4,
+            "tbNoCount": 2
           },
           {
             "line": 4,
@@ -25450,7 +26181,13 @@
             "tokensText": "tokens = 0.5",
             "ln_tokens": 4,
             "lastText": "last = 6",
-            "ln_last": 4
+            "ln_last": 4,
+            "tbTimes": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 0.6, 0.9, 0.2, 0.5, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 3.0, 5.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [4.0, 6.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 4,
+            "tbNoCount": 2
           },
           {
             "line": 5,
@@ -25494,7 +26231,13 @@
             "tokensText": "tokens = 2.3",
             "ln_tokens": 5,
             "lastText": "last = 6",
-            "ln_last": 4
+            "ln_last": 4,
+            "tbTimes": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 0.6, 0.9, 0.2, 0.5, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 3.0, 5.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [4.0, 6.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 4,
+            "tbNoCount": 2
           },
           {
             "line": 6,
@@ -25538,7 +26281,13 @@
             "tokensText": "tokens = 2.3",
             "ln_tokens": 5,
             "lastText": "last = 12",
-            "ln_last": 6
+            "ln_last": 6,
+            "tbTimes": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 0.6, 0.9, 0.2, 0.5, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 3.0, 5.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [4.0, 6.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 4,
+            "tbNoCount": 2
           },
           {
             "line": 7,
@@ -25582,7 +26331,13 @@
             "tokensText": "tokens = 2.3",
             "ln_tokens": 5,
             "lastText": "last = 12",
-            "ln_last": 6
+            "ln_last": 6,
+            "tbTimes": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 0.6, 0.9, 0.2, 0.5, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 3.0, 5.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [4.0, 6.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 4,
+            "tbNoCount": 2
           },
           {
             "line": 8,
@@ -25626,7 +26381,13 @@
             "tokensText": "tokens = 2.3",
             "ln_tokens": 5,
             "lastText": "last = 12",
-            "ln_last": 6
+            "ln_last": 6,
+            "tbTimes": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 0.6, 0.9, 0.2, 0.5, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 3.0, 5.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [4.0, 6.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 4,
+            "tbNoCount": 2
           },
           {
             "line": 11,
@@ -25670,7 +26431,13 @@
             "tokensText": "tokens = 1.3",
             "ln_tokens": 11,
             "lastText": "last = 12",
-            "ln_last": 6
+            "ln_last": 6,
+            "tbTimes": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 0.6, 0.9, 0.2, 0.5, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 3.0, 5.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [4.0, 6.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 4,
+            "tbNoCount": 2
           },
           {
             "line": 12,
@@ -25714,7 +26481,13 @@
             "tokensText": "tokens = 1.3",
             "ln_tokens": 11,
             "lastText": "last = 12",
-            "ln_last": 6
+            "ln_last": 6,
+            "tbTimes": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 0.6, 0.9, 0.2, 0.5, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 3.0, 5.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [4.0, 6.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 4,
+            "tbNoCount": 2
           },
           {
             "line": 13,
@@ -25758,7 +26531,13 @@
             "tokensText": "tokens = 1.3",
             "ln_tokens": 11,
             "lastText": "last = 12",
-            "ln_last": 6
+            "ln_last": 6,
+            "tbTimes": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 12.0, 999.0],
+            "tbAfter": [2.0, 1.3, 0.6, 0.9, 0.2, 0.5, 1.3, 999.0],
+            "tbOkAt": [1.0, 2.0, 3.0, 5.0, 12.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [4.0, 6.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 5,
+            "tbNoCount": 2
           },
           {
             "line": 14,
@@ -25802,19 +26581,502 @@
             "tokensText": "tokens = 1.3",
             "ln_tokens": 11,
             "lastText": "last = 12",
-            "ln_last": 6
+            "ln_last": 6,
+            "tbTimes": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 12.0, 999.0],
+            "tbAfter": [2.0, 1.3, 0.6, 0.9, 0.2, 0.5, 1.3, 999.0],
+            "tbOkAt": [1.0, 2.0, 3.0, 5.0, 12.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [4.0, 6.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 5,
+            "tbNoCount": 2
           }
         ],
         "redis": [
-          {"line": 1, "message": "ada sends request 1 at t = 1 s.", "request": 1, "user": "ada", "now": 1, "verdict": "", "clientText": "ada · t = 1 s", "limiterText": "…", "apiText": "served 0", "storeText": "0 entries", "flow_in": 1, "flow_store": 0, "flow_api": 0, "flow_reject": 0, "keys": [], "vals": [], "notes": [], "active": -1, "log": [], "logTag": [], "logOk": [], "allowed": 0, "rejected": 0, "tallyText": "0 allowed · 0 rejected", "sentText": "sent: —", "ln_sent": 1, "userText": "user = ada", "ln_user": 1, "nowText": "now = 1", "ln_now": 1, "limitText": "limit = 3", "ln_limit": 3, "periodText": "period = 10", "ln_period": 3, "rateText": "rate: —", "ln_rate": 1, "capacityText": "capacity = 3", "ln_capacity": 9, "bucketKeyText": "bucketKey: —", "ln_bucketKey": 1, "tokensText": "tokens: —", "ln_tokens": 1, "lastText": "last: —", "ln_last": 1, "answerText": "answer: —", "ln_answer": 1},
-          {"line": 3, "message": "3 requests per 10 seconds is 3 ÷ 10 = 0.3 tokens a second.", "request": 1, "user": "ada", "now": 1, "verdict": "", "clientText": "ada · t = 1 s", "limiterText": "rate 0.3", "apiText": "served 0", "storeText": "0 entries", "flow_in": 0, "flow_store": 0, "flow_api": 0, "flow_reject": 0, "keys": [], "vals": [], "notes": [], "active": -1, "log": [], "logTag": [], "logOk": [], "allowed": 0, "rejected": 0, "tallyText": "0 allowed · 0 rejected", "sentText": "sent: —", "ln_sent": 3, "userText": "user = ada", "ln_user": 1, "nowText": "now = 1", "ln_now": 1, "limitText": "limit = 3", "ln_limit": 3, "periodText": "period = 10", "ln_period": 3, "rateText": "rate = 0.3", "ln_rate": 3, "capacityText": "capacity = 3", "ln_capacity": 9, "bucketKeyText": "bucketKey: —", "ln_bucketKey": 1, "tokensText": "tokens: —", "ln_tokens": 1, "lastText": "last: —", "ln_last": 1, "answerText": "answer: —", "ln_answer": 1},
-          {"line": 4, "message": "The key “bucket:ada” names ada's bucket in Redis, a hash.", "request": 1, "user": "ada", "now": 1, "verdict": "", "clientText": "ada · t = 1 s", "limiterText": "bucket:ada", "apiText": "served 0", "storeText": "0 entries", "flow_in": 0, "flow_store": 0, "flow_api": 0, "flow_reject": 0, "keys": [], "vals": [], "notes": [], "active": -1, "log": [], "logTag": [], "logOk": [], "allowed": 0, "rejected": 0, "tallyText": "0 allowed · 0 rejected", "sentText": "sent: —", "ln_sent": 4, "userText": "user = ada", "ln_user": 1, "nowText": "now = 1", "ln_now": 1, "limitText": "limit = 3", "ln_limit": 3, "periodText": "period = 10", "ln_period": 3, "rateText": "rate = 0.3", "ln_rate": 3, "capacityText": "capacity = 3", "ln_capacity": 9, "bucketKeyText": "bucketKey = bucket:ada", "ln_bucketKey": 4, "tokensText": "tokens: —", "ln_tokens": 1, "lastText": "last: —", "ln_last": 1, "answerText": "answer: —", "ln_answer": 1},
-          {"line": 6, "message": "Sent to Redis: EVAL script 1 bucket:ada 1 0.3 3. The limiter sends the script and the values it needs (now, rate, capacity) in one round trip. From here to the HSET, Redis runs nothing else.", "request": 1, "user": "ada", "now": 1, "verdict": "", "clientText": "ada · t = 1 s", "limiterText": "script running", "apiText": "served 0", "storeText": "0 entries", "flow_in": 0, "flow_store": 1, "flow_api": 0, "flow_reject": 0, "keys": [], "vals": [], "notes": [], "active": -1, "log": [], "logTag": [], "logOk": [], "allowed": 0, "rejected": 0, "tallyText": "0 allowed · 0 rejected", "sentText": "sent: EVAL script 1 bucket:ada 1 0.3 3", "ln_sent": 6, "userText": "user = ada", "ln_user": 1, "nowText": "now = 1", "ln_now": 1, "limitText": "limit = 3", "ln_limit": 3, "periodText": "period = 10", "ln_period": 3, "rateText": "rate = 0.3", "ln_rate": 3, "capacityText": "capacity = 3", "ln_capacity": 9, "bucketKeyText": "bucketKey = bucket:ada", "ln_bucketKey": 4, "tokensText": "tokens: —", "ln_tokens": 1, "lastText": "last: —", "ln_last": 1, "answerText": "answer: —", "ln_answer": 1},
-          {"line": 8, "message": "The script runs: HMGET bucket:ada tokens last. No such hash yet: a new bucket is full, 3 tokens, as of now.", "request": 1, "user": "ada", "now": 1, "verdict": "", "clientText": "ada · t = 1 s", "limiterText": "3 tokens", "apiText": "served 0", "storeText": "0 entries", "flow_in": 0, "flow_store": 0, "flow_api": 0, "flow_reject": 0, "keys": [], "vals": [], "notes": [], "active": -1, "log": [], "logTag": [], "logOk": [], "allowed": 0, "rejected": 0, "tallyText": "0 allowed · 0 rejected", "sentText": "sent: HMGET bucket:ada tokens last", "ln_sent": 8, "userText": "user = ada", "ln_user": 1, "nowText": "now = 1", "ln_now": 1, "limitText": "limit = 3", "ln_limit": 3, "periodText": "period = 10", "ln_period": 3, "rateText": "rate = 0.3", "ln_rate": 3, "capacityText": "capacity = 3", "ln_capacity": 9, "bucketKeyText": "bucketKey = bucket:ada", "ln_bucketKey": 4, "tokensText": "tokens = 3", "ln_tokens": 8, "lastText": "last = 1", "ln_last": 8, "answerText": "answer: —", "ln_answer": 1},
-          {"line": 9, "message": "0 s × 0.3 = 0 dripped in: 3 tokens, at the capacity.", "request": 1, "user": "ada", "now": 1, "verdict": "", "clientText": "ada · t = 1 s", "limiterText": "3 tokens", "apiText": "served 0", "storeText": "0 entries", "flow_in": 0, "flow_store": 0, "flow_api": 0, "flow_reject": 0, "keys": [], "vals": [], "notes": [], "active": -1, "log": [], "logTag": [], "logOk": [], "allowed": 0, "rejected": 0, "tallyText": "0 allowed · 0 rejected", "sentText": "sent: HMGET bucket:ada tokens last", "ln_sent": 8, "userText": "user = ada", "ln_user": 1, "nowText": "now = 1", "ln_now": 1, "limitText": "limit = 3", "ln_limit": 3, "periodText": "period = 10", "ln_period": 3, "rateText": "rate = 0.3", "ln_rate": 3, "capacityText": "capacity = 3", "ln_capacity": 9, "bucketKeyText": "bucketKey = bucket:ada", "ln_bucketKey": 4, "tokensText": "tokens = 3", "ln_tokens": 9, "lastText": "last = 1", "ln_last": 8, "answerText": "answer: —", "ln_answer": 1},
-          {"line": 10, "message": "3 ≥ 1: there is a token.", "request": 1, "user": "ada", "now": 1, "verdict": "", "clientText": "ada · t = 1 s", "limiterText": "3 tokens", "apiText": "served 0", "storeText": "0 entries", "flow_in": 0, "flow_store": 0, "flow_api": 0, "flow_reject": 0, "keys": [], "vals": [], "notes": [], "active": -1, "log": [], "logTag": [], "logOk": [], "allowed": 0, "rejected": 0, "tallyText": "0 allowed · 0 rejected", "sentText": "sent: HMGET bucket:ada tokens last", "ln_sent": 8, "userText": "user = ada", "ln_user": 1, "nowText": "now = 1", "ln_now": 1, "limitText": "limit = 3", "ln_limit": 3, "periodText": "period = 10", "ln_period": 3, "rateText": "rate = 0.3", "ln_rate": 3, "capacityText": "capacity = 3", "ln_capacity": 9, "bucketKeyText": "bucketKey = bucket:ada", "ln_bucketKey": 4, "tokensText": "tokens = 3", "ln_tokens": 9, "lastText": "last = 1", "ln_last": 8, "answerText": "answer: —", "ln_answer": 1},
-          {"line": 11, "message": "Spent: 2 left.", "request": 1, "user": "ada", "now": 1, "verdict": "", "clientText": "ada · t = 1 s", "limiterText": "2 tokens", "apiText": "served 0", "storeText": "0 entries", "flow_in": 0, "flow_store": 0, "flow_api": 0, "flow_reject": 0, "keys": [], "vals": [], "notes": [], "active": -1, "log": [], "logTag": [], "logOk": [], "allowed": 0, "rejected": 0, "tallyText": "0 allowed · 0 rejected", "sentText": "sent: HMGET bucket:ada tokens last", "ln_sent": 8, "userText": "user = ada", "ln_user": 1, "nowText": "now = 1", "ln_now": 1, "limitText": "limit = 3", "ln_limit": 3, "periodText": "period = 10", "ln_period": 3, "rateText": "rate = 0.3", "ln_rate": 3, "capacityText": "capacity = 3", "ln_capacity": 9, "bucketKeyText": "bucketKey = bucket:ada", "ln_bucketKey": 4, "tokensText": "tokens = 2", "ln_tokens": 11, "lastText": "last = 1", "ln_last": 8, "answerText": "answer: —", "ln_answer": 1},
-          {"line": 12, "message": "The script will answer yes.", "request": 1, "user": "ada", "now": 1, "verdict": "", "clientText": "ada · t = 1 s", "limiterText": "yes", "apiText": "served 0", "storeText": "0 entries", "flow_in": 0, "flow_store": 0, "flow_api": 0, "flow_reject": 0, "keys": [], "vals": [], "notes": [], "active": -1, "log": [], "logTag": [], "logOk": [], "allowed": 0, "rejected": 0, "tallyText": "0 allowed · 0 rejected", "sentText": "sent: HMGET bucket:ada tokens last", "ln_sent": 8, "userText": "user = ada", "ln_user": 1, "nowText": "now = 1", "ln_now": 1, "limitText": "limit = 3", "ln_limit": 3, "periodText": "period = 10", "ln_period": 3, "rateText": "rate = 0.3", "ln_rate": 3, "capacityText": "capacity = 3", "ln_capacity": 9, "bucketKeyText": "bucketKey = bucket:ada", "ln_bucketKey": 4, "tokensText": "tokens = 2", "ln_tokens": 11, "lastText": "last = 1", "ln_last": 8, "answerText": "answer = yes", "ln_answer": 12},
+          {
+            "line": 1,
+            "message": "ada sends request 1 at t = 1 s.",
+            "request": 1,
+            "user": "ada",
+            "now": 1,
+            "verdict": "",
+            "clientText": "ada · t = 1 s",
+            "limiterText": "…",
+            "apiText": "served 0",
+            "storeText": "0 entries",
+            "flow_in": 1,
+            "flow_store": 0,
+            "flow_api": 0,
+            "flow_reject": 0,
+            "keys": [],
+            "vals": [],
+            "notes": [],
+            "active": -1,
+            "log": [],
+            "logTag": [],
+            "logOk": [],
+            "allowed": 0,
+            "rejected": 0,
+            "tallyText": "0 allowed · 0 rejected",
+            "sentText": "sent: —",
+            "ln_sent": 1,
+            "userText": "user = ada",
+            "ln_user": 1,
+            "nowText": "now = 1",
+            "ln_now": 1,
+            "limitText": "limit = 3",
+            "ln_limit": 3,
+            "periodText": "period = 10",
+            "ln_period": 3,
+            "rateText": "rate: —",
+            "ln_rate": 1,
+            "capacityText": "capacity = 3",
+            "ln_capacity": 9,
+            "bucketKeyText": "bucketKey: —",
+            "ln_bucketKey": 1,
+            "tokensText": "tokens: —",
+            "ln_tokens": 1,
+            "lastText": "last: —",
+            "ln_last": 1,
+            "answerText": "answer: —",
+            "ln_answer": 1,
+            "tbTimes": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 0,
+            "tbNoCount": 0
+          },
+          {
+            "line": 3,
+            "message": "3 requests per 10 seconds is 3 ÷ 10 = 0.3 tokens a second.",
+            "request": 1,
+            "user": "ada",
+            "now": 1,
+            "verdict": "",
+            "clientText": "ada · t = 1 s",
+            "limiterText": "rate 0.3",
+            "apiText": "served 0",
+            "storeText": "0 entries",
+            "flow_in": 0,
+            "flow_store": 0,
+            "flow_api": 0,
+            "flow_reject": 0,
+            "keys": [],
+            "vals": [],
+            "notes": [],
+            "active": -1,
+            "log": [],
+            "logTag": [],
+            "logOk": [],
+            "allowed": 0,
+            "rejected": 0,
+            "tallyText": "0 allowed · 0 rejected",
+            "sentText": "sent: —",
+            "ln_sent": 3,
+            "userText": "user = ada",
+            "ln_user": 1,
+            "nowText": "now = 1",
+            "ln_now": 1,
+            "limitText": "limit = 3",
+            "ln_limit": 3,
+            "periodText": "period = 10",
+            "ln_period": 3,
+            "rateText": "rate = 0.3",
+            "ln_rate": 3,
+            "capacityText": "capacity = 3",
+            "ln_capacity": 9,
+            "bucketKeyText": "bucketKey: —",
+            "ln_bucketKey": 1,
+            "tokensText": "tokens: —",
+            "ln_tokens": 1,
+            "lastText": "last: —",
+            "ln_last": 1,
+            "answerText": "answer: —",
+            "ln_answer": 1,
+            "tbTimes": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 0,
+            "tbNoCount": 0
+          },
+          {
+            "line": 4,
+            "message": "The key “bucket:ada” names ada's bucket in Redis, a hash.",
+            "request": 1,
+            "user": "ada",
+            "now": 1,
+            "verdict": "",
+            "clientText": "ada · t = 1 s",
+            "limiterText": "bucket:ada",
+            "apiText": "served 0",
+            "storeText": "0 entries",
+            "flow_in": 0,
+            "flow_store": 0,
+            "flow_api": 0,
+            "flow_reject": 0,
+            "keys": [],
+            "vals": [],
+            "notes": [],
+            "active": -1,
+            "log": [],
+            "logTag": [],
+            "logOk": [],
+            "allowed": 0,
+            "rejected": 0,
+            "tallyText": "0 allowed · 0 rejected",
+            "sentText": "sent: —",
+            "ln_sent": 4,
+            "userText": "user = ada",
+            "ln_user": 1,
+            "nowText": "now = 1",
+            "ln_now": 1,
+            "limitText": "limit = 3",
+            "ln_limit": 3,
+            "periodText": "period = 10",
+            "ln_period": 3,
+            "rateText": "rate = 0.3",
+            "ln_rate": 3,
+            "capacityText": "capacity = 3",
+            "ln_capacity": 9,
+            "bucketKeyText": "bucketKey = bucket:ada",
+            "ln_bucketKey": 4,
+            "tokensText": "tokens: —",
+            "ln_tokens": 1,
+            "lastText": "last: —",
+            "ln_last": 1,
+            "answerText": "answer: —",
+            "ln_answer": 1,
+            "tbTimes": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 0,
+            "tbNoCount": 0
+          },
+          {
+            "line": 6,
+            "message": "Sent to Redis: EVAL script 1 bucket:ada 1 0.3 3. The limiter sends the script and the values it needs (now, rate, capacity) in one round trip. From here to the HSET, Redis runs nothing else.",
+            "request": 1,
+            "user": "ada",
+            "now": 1,
+            "verdict": "",
+            "clientText": "ada · t = 1 s",
+            "limiterText": "script running",
+            "apiText": "served 0",
+            "storeText": "0 entries",
+            "flow_in": 0,
+            "flow_store": 1,
+            "flow_api": 0,
+            "flow_reject": 0,
+            "keys": [],
+            "vals": [],
+            "notes": [],
+            "active": -1,
+            "log": [],
+            "logTag": [],
+            "logOk": [],
+            "allowed": 0,
+            "rejected": 0,
+            "tallyText": "0 allowed · 0 rejected",
+            "sentText": "sent: EVAL script 1 bucket:ada 1 0.3 3",
+            "ln_sent": 6,
+            "userText": "user = ada",
+            "ln_user": 1,
+            "nowText": "now = 1",
+            "ln_now": 1,
+            "limitText": "limit = 3",
+            "ln_limit": 3,
+            "periodText": "period = 10",
+            "ln_period": 3,
+            "rateText": "rate = 0.3",
+            "ln_rate": 3,
+            "capacityText": "capacity = 3",
+            "ln_capacity": 9,
+            "bucketKeyText": "bucketKey = bucket:ada",
+            "ln_bucketKey": 4,
+            "tokensText": "tokens: —",
+            "ln_tokens": 1,
+            "lastText": "last: —",
+            "ln_last": 1,
+            "answerText": "answer: —",
+            "ln_answer": 1,
+            "tbTimes": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 0,
+            "tbNoCount": 0
+          },
+          {
+            "line": 8,
+            "message": "The script runs: HMGET bucket:ada tokens last. No such hash yet: a new bucket is full, 3 tokens, as of now.",
+            "request": 1,
+            "user": "ada",
+            "now": 1,
+            "verdict": "",
+            "clientText": "ada · t = 1 s",
+            "limiterText": "3 tokens",
+            "apiText": "served 0",
+            "storeText": "0 entries",
+            "flow_in": 0,
+            "flow_store": 0,
+            "flow_api": 0,
+            "flow_reject": 0,
+            "keys": [],
+            "vals": [],
+            "notes": [],
+            "active": -1,
+            "log": [],
+            "logTag": [],
+            "logOk": [],
+            "allowed": 0,
+            "rejected": 0,
+            "tallyText": "0 allowed · 0 rejected",
+            "sentText": "sent: HMGET bucket:ada tokens last",
+            "ln_sent": 8,
+            "userText": "user = ada",
+            "ln_user": 1,
+            "nowText": "now = 1",
+            "ln_now": 1,
+            "limitText": "limit = 3",
+            "ln_limit": 3,
+            "periodText": "period = 10",
+            "ln_period": 3,
+            "rateText": "rate = 0.3",
+            "ln_rate": 3,
+            "capacityText": "capacity = 3",
+            "ln_capacity": 9,
+            "bucketKeyText": "bucketKey = bucket:ada",
+            "ln_bucketKey": 4,
+            "tokensText": "tokens = 3",
+            "ln_tokens": 8,
+            "lastText": "last = 1",
+            "ln_last": 8,
+            "answerText": "answer: —",
+            "ln_answer": 1,
+            "tbTimes": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 0,
+            "tbNoCount": 0
+          },
+          {
+            "line": 9,
+            "message": "0 s × 0.3 = 0 dripped in: 3 tokens, at the capacity.",
+            "request": 1,
+            "user": "ada",
+            "now": 1,
+            "verdict": "",
+            "clientText": "ada · t = 1 s",
+            "limiterText": "3 tokens",
+            "apiText": "served 0",
+            "storeText": "0 entries",
+            "flow_in": 0,
+            "flow_store": 0,
+            "flow_api": 0,
+            "flow_reject": 0,
+            "keys": [],
+            "vals": [],
+            "notes": [],
+            "active": -1,
+            "log": [],
+            "logTag": [],
+            "logOk": [],
+            "allowed": 0,
+            "rejected": 0,
+            "tallyText": "0 allowed · 0 rejected",
+            "sentText": "sent: HMGET bucket:ada tokens last",
+            "ln_sent": 8,
+            "userText": "user = ada",
+            "ln_user": 1,
+            "nowText": "now = 1",
+            "ln_now": 1,
+            "limitText": "limit = 3",
+            "ln_limit": 3,
+            "periodText": "period = 10",
+            "ln_period": 3,
+            "rateText": "rate = 0.3",
+            "ln_rate": 3,
+            "capacityText": "capacity = 3",
+            "ln_capacity": 9,
+            "bucketKeyText": "bucketKey = bucket:ada",
+            "ln_bucketKey": 4,
+            "tokensText": "tokens = 3",
+            "ln_tokens": 9,
+            "lastText": "last = 1",
+            "ln_last": 8,
+            "answerText": "answer: —",
+            "ln_answer": 1,
+            "tbTimes": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 0,
+            "tbNoCount": 0
+          },
+          {
+            "line": 10,
+            "message": "3 ≥ 1: there is a token.",
+            "request": 1,
+            "user": "ada",
+            "now": 1,
+            "verdict": "",
+            "clientText": "ada · t = 1 s",
+            "limiterText": "3 tokens",
+            "apiText": "served 0",
+            "storeText": "0 entries",
+            "flow_in": 0,
+            "flow_store": 0,
+            "flow_api": 0,
+            "flow_reject": 0,
+            "keys": [],
+            "vals": [],
+            "notes": [],
+            "active": -1,
+            "log": [],
+            "logTag": [],
+            "logOk": [],
+            "allowed": 0,
+            "rejected": 0,
+            "tallyText": "0 allowed · 0 rejected",
+            "sentText": "sent: HMGET bucket:ada tokens last",
+            "ln_sent": 8,
+            "userText": "user = ada",
+            "ln_user": 1,
+            "nowText": "now = 1",
+            "ln_now": 1,
+            "limitText": "limit = 3",
+            "ln_limit": 3,
+            "periodText": "period = 10",
+            "ln_period": 3,
+            "rateText": "rate = 0.3",
+            "ln_rate": 3,
+            "capacityText": "capacity = 3",
+            "ln_capacity": 9,
+            "bucketKeyText": "bucketKey = bucket:ada",
+            "ln_bucketKey": 4,
+            "tokensText": "tokens = 3",
+            "ln_tokens": 9,
+            "lastText": "last = 1",
+            "ln_last": 8,
+            "answerText": "answer: —",
+            "ln_answer": 1,
+            "tbTimes": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 0,
+            "tbNoCount": 0
+          },
+          {
+            "line": 11,
+            "message": "Spent: 2 left.",
+            "request": 1,
+            "user": "ada",
+            "now": 1,
+            "verdict": "",
+            "clientText": "ada · t = 1 s",
+            "limiterText": "2 tokens",
+            "apiText": "served 0",
+            "storeText": "0 entries",
+            "flow_in": 0,
+            "flow_store": 0,
+            "flow_api": 0,
+            "flow_reject": 0,
+            "keys": [],
+            "vals": [],
+            "notes": [],
+            "active": -1,
+            "log": [],
+            "logTag": [],
+            "logOk": [],
+            "allowed": 0,
+            "rejected": 0,
+            "tallyText": "0 allowed · 0 rejected",
+            "sentText": "sent: HMGET bucket:ada tokens last",
+            "ln_sent": 8,
+            "userText": "user = ada",
+            "ln_user": 1,
+            "nowText": "now = 1",
+            "ln_now": 1,
+            "limitText": "limit = 3",
+            "ln_limit": 3,
+            "periodText": "period = 10",
+            "ln_period": 3,
+            "rateText": "rate = 0.3",
+            "ln_rate": 3,
+            "capacityText": "capacity = 3",
+            "ln_capacity": 9,
+            "bucketKeyText": "bucketKey = bucket:ada",
+            "ln_bucketKey": 4,
+            "tokensText": "tokens = 2",
+            "ln_tokens": 11,
+            "lastText": "last = 1",
+            "ln_last": 8,
+            "answerText": "answer: —",
+            "ln_answer": 1,
+            "tbTimes": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 0,
+            "tbNoCount": 0
+          },
+          {
+            "line": 12,
+            "message": "The script will answer yes.",
+            "request": 1,
+            "user": "ada",
+            "now": 1,
+            "verdict": "",
+            "clientText": "ada · t = 1 s",
+            "limiterText": "yes",
+            "apiText": "served 0",
+            "storeText": "0 entries",
+            "flow_in": 0,
+            "flow_store": 0,
+            "flow_api": 0,
+            "flow_reject": 0,
+            "keys": [],
+            "vals": [],
+            "notes": [],
+            "active": -1,
+            "log": [],
+            "logTag": [],
+            "logOk": [],
+            "allowed": 0,
+            "rejected": 0,
+            "tallyText": "0 allowed · 0 rejected",
+            "sentText": "sent: HMGET bucket:ada tokens last",
+            "ln_sent": 8,
+            "userText": "user = ada",
+            "ln_user": 1,
+            "nowText": "now = 1",
+            "ln_now": 1,
+            "limitText": "limit = 3",
+            "ln_limit": 3,
+            "periodText": "period = 10",
+            "ln_period": 3,
+            "rateText": "rate = 0.3",
+            "ln_rate": 3,
+            "capacityText": "capacity = 3",
+            "ln_capacity": 9,
+            "bucketKeyText": "bucketKey = bucket:ada",
+            "ln_bucketKey": 4,
+            "tokensText": "tokens = 2",
+            "ln_tokens": 11,
+            "lastText": "last = 1",
+            "ln_last": 8,
+            "answerText": "answer = yes",
+            "ln_answer": 12,
+            "tbTimes": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 0,
+            "tbNoCount": 0
+          },
           {
             "line": 16,
             "message": "The script runs: HSET bucket:ada tokens 2 last 1. The hash now holds 2 tokens as of t = 1 s. The script ends; other commands may run again.",
@@ -25861,7 +27123,13 @@
             "lastText": "last = 1",
             "ln_last": 8,
             "answerText": "answer = yes",
-            "ln_answer": 12
+            "ln_answer": 12,
+            "tbTimes": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 0,
+            "tbNoCount": 0
           },
           {
             "line": 17,
@@ -25909,7 +27177,13 @@
             "lastText": "last = 1",
             "ln_last": 8,
             "answerText": "answer = yes",
-            "ln_answer": 12
+            "ln_answer": 12,
+            "tbTimes": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 0,
+            "tbNoCount": 0
           },
           {
             "line": 20,
@@ -25957,7 +27231,13 @@
             "lastText": "last = 1",
             "ln_last": 8,
             "answerText": "answer = yes",
-            "ln_answer": 12
+            "ln_answer": 12,
+            "tbTimes": [1.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 1,
+            "tbNoCount": 0
           },
           {
             "line": 21,
@@ -26005,7 +27285,13 @@
             "lastText": "last = 1",
             "ln_last": 8,
             "answerText": "answer = yes",
-            "ln_answer": 12
+            "ln_answer": 12,
+            "tbTimes": [1.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 1,
+            "tbNoCount": 0
           },
           {
             "line": 1,
@@ -26053,7 +27339,13 @@
             "lastText": "last: —",
             "ln_last": 1,
             "answerText": "answer: —",
-            "ln_answer": 1
+            "ln_answer": 1,
+            "tbTimes": [1.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 1,
+            "tbNoCount": 0
           },
           {
             "line": 3,
@@ -26101,7 +27393,13 @@
             "lastText": "last: —",
             "ln_last": 1,
             "answerText": "answer: —",
-            "ln_answer": 1
+            "ln_answer": 1,
+            "tbTimes": [1.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 1,
+            "tbNoCount": 0
           },
           {
             "line": 4,
@@ -26149,7 +27447,13 @@
             "lastText": "last: —",
             "ln_last": 1,
             "answerText": "answer: —",
-            "ln_answer": 1
+            "ln_answer": 1,
+            "tbTimes": [1.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 1,
+            "tbNoCount": 0
           },
           {
             "line": 6,
@@ -26197,7 +27501,13 @@
             "lastText": "last: —",
             "ln_last": 1,
             "answerText": "answer: —",
-            "ln_answer": 1
+            "ln_answer": 1,
+            "tbTimes": [1.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 1,
+            "tbNoCount": 0
           },
           {
             "line": 8,
@@ -26245,7 +27555,13 @@
             "lastText": "last = 1",
             "ln_last": 8,
             "answerText": "answer: —",
-            "ln_answer": 1
+            "ln_answer": 1,
+            "tbTimes": [1.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 1,
+            "tbNoCount": 0
           },
           {
             "line": 9,
@@ -26293,7 +27609,13 @@
             "lastText": "last = 1",
             "ln_last": 8,
             "answerText": "answer: —",
-            "ln_answer": 1
+            "ln_answer": 1,
+            "tbTimes": [1.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 1,
+            "tbNoCount": 0
           },
           {
             "line": 10,
@@ -26341,7 +27663,13 @@
             "lastText": "last = 1",
             "ln_last": 8,
             "answerText": "answer: —",
-            "ln_answer": 1
+            "ln_answer": 1,
+            "tbTimes": [1.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 1,
+            "tbNoCount": 0
           },
           {
             "line": 11,
@@ -26389,7 +27717,13 @@
             "lastText": "last = 1",
             "ln_last": 8,
             "answerText": "answer: —",
-            "ln_answer": 1
+            "ln_answer": 1,
+            "tbTimes": [1.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 1,
+            "tbNoCount": 0
           },
           {
             "line": 12,
@@ -26437,7 +27771,13 @@
             "lastText": "last = 1",
             "ln_last": 8,
             "answerText": "answer = yes",
-            "ln_answer": 12
+            "ln_answer": 12,
+            "tbTimes": [1.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 1,
+            "tbNoCount": 0
           },
           {
             "line": 16,
@@ -26485,7 +27825,13 @@
             "lastText": "last = 1",
             "ln_last": 8,
             "answerText": "answer = yes",
-            "ln_answer": 12
+            "ln_answer": 12,
+            "tbTimes": [1.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 1,
+            "tbNoCount": 0
           },
           {
             "line": 17,
@@ -26533,7 +27879,13 @@
             "lastText": "last = 1",
             "ln_last": 8,
             "answerText": "answer = yes",
-            "ln_answer": 12
+            "ln_answer": 12,
+            "tbTimes": [1.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 1,
+            "tbNoCount": 0
           },
           {
             "line": 20,
@@ -26581,7 +27933,13 @@
             "lastText": "last = 1",
             "ln_last": 8,
             "answerText": "answer = yes",
-            "ln_answer": 12
+            "ln_answer": 12,
+            "tbTimes": [1.0, 2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 2,
+            "tbNoCount": 0
           },
           {
             "line": 21,
@@ -26629,7 +27987,13 @@
             "lastText": "last = 1",
             "ln_last": 8,
             "answerText": "answer = yes",
-            "ln_answer": 12
+            "ln_answer": 12,
+            "tbTimes": [1.0, 2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 2,
+            "tbNoCount": 0
           },
           {
             "line": 1,
@@ -26677,7 +28041,13 @@
             "lastText": "last: —",
             "ln_last": 1,
             "answerText": "answer: —",
-            "ln_answer": 1
+            "ln_answer": 1,
+            "tbTimes": [1.0, 2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 2,
+            "tbNoCount": 0
           },
           {
             "line": 3,
@@ -26725,7 +28095,13 @@
             "lastText": "last: —",
             "ln_last": 1,
             "answerText": "answer: —",
-            "ln_answer": 1
+            "ln_answer": 1,
+            "tbTimes": [1.0, 2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 2,
+            "tbNoCount": 0
           },
           {
             "line": 4,
@@ -26773,7 +28149,13 @@
             "lastText": "last: —",
             "ln_last": 1,
             "answerText": "answer: —",
-            "ln_answer": 1
+            "ln_answer": 1,
+            "tbTimes": [1.0, 2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 2,
+            "tbNoCount": 0
           },
           {
             "line": 6,
@@ -26821,7 +28203,13 @@
             "lastText": "last: —",
             "ln_last": 1,
             "answerText": "answer: —",
-            "ln_answer": 1
+            "ln_answer": 1,
+            "tbTimes": [1.0, 2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 2,
+            "tbNoCount": 0
           },
           {
             "line": 8,
@@ -26869,7 +28257,13 @@
             "lastText": "last = 2",
             "ln_last": 8,
             "answerText": "answer: —",
-            "ln_answer": 1
+            "ln_answer": 1,
+            "tbTimes": [1.0, 2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 2,
+            "tbNoCount": 0
           },
           {
             "line": 9,
@@ -26917,7 +28311,13 @@
             "lastText": "last = 2",
             "ln_last": 8,
             "answerText": "answer: —",
-            "ln_answer": 1
+            "ln_answer": 1,
+            "tbTimes": [1.0, 2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 2,
+            "tbNoCount": 0
           },
           {
             "line": 10,
@@ -26965,7 +28365,13 @@
             "lastText": "last = 2",
             "ln_last": 8,
             "answerText": "answer: —",
-            "ln_answer": 1
+            "ln_answer": 1,
+            "tbTimes": [1.0, 2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 2,
+            "tbNoCount": 0
           },
           {
             "line": 11,
@@ -27013,7 +28419,13 @@
             "lastText": "last = 2",
             "ln_last": 8,
             "answerText": "answer: —",
-            "ln_answer": 1
+            "ln_answer": 1,
+            "tbTimes": [1.0, 2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 2,
+            "tbNoCount": 0
           },
           {
             "line": 12,
@@ -27061,7 +28473,13 @@
             "lastText": "last = 2",
             "ln_last": 8,
             "answerText": "answer = yes",
-            "ln_answer": 12
+            "ln_answer": 12,
+            "tbTimes": [1.0, 2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 2,
+            "tbNoCount": 0
           },
           {
             "line": 16,
@@ -27109,7 +28527,13 @@
             "lastText": "last = 2",
             "ln_last": 8,
             "answerText": "answer = yes",
-            "ln_answer": 12
+            "ln_answer": 12,
+            "tbTimes": [1.0, 2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 2,
+            "tbNoCount": 0
           },
           {
             "line": 17,
@@ -27157,7 +28581,13 @@
             "lastText": "last = 2",
             "ln_last": 8,
             "answerText": "answer = yes",
-            "ln_answer": 12
+            "ln_answer": 12,
+            "tbTimes": [1.0, 2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 2,
+            "tbNoCount": 0
           },
           {
             "line": 20,
@@ -27205,7 +28635,13 @@
             "lastText": "last = 2",
             "ln_last": 8,
             "answerText": "answer = yes",
-            "ln_answer": 12
+            "ln_answer": 12,
+            "tbTimes": [1.0, 2.0, 3.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 0.6, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 3.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 3,
+            "tbNoCount": 0
           },
           {
             "line": 21,
@@ -27253,7 +28689,13 @@
             "lastText": "last = 2",
             "ln_last": 8,
             "answerText": "answer = yes",
-            "ln_answer": 12
+            "ln_answer": 12,
+            "tbTimes": [1.0, 2.0, 3.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 0.6, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 3.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 3,
+            "tbNoCount": 0
           },
           {
             "line": 1,
@@ -27301,7 +28743,13 @@
             "lastText": "last: —",
             "ln_last": 1,
             "answerText": "answer: —",
-            "ln_answer": 1
+            "ln_answer": 1,
+            "tbTimes": [1.0, 2.0, 3.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 0.6, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 3.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 3,
+            "tbNoCount": 0
           },
           {
             "line": 3,
@@ -27349,7 +28797,13 @@
             "lastText": "last: —",
             "ln_last": 1,
             "answerText": "answer: —",
-            "ln_answer": 1
+            "ln_answer": 1,
+            "tbTimes": [1.0, 2.0, 3.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 0.6, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 3.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 3,
+            "tbNoCount": 0
           },
           {
             "line": 4,
@@ -27397,7 +28851,13 @@
             "lastText": "last: —",
             "ln_last": 1,
             "answerText": "answer: —",
-            "ln_answer": 1
+            "ln_answer": 1,
+            "tbTimes": [1.0, 2.0, 3.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 0.6, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 3.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 3,
+            "tbNoCount": 0
           },
           {
             "line": 6,
@@ -27445,7 +28905,13 @@
             "lastText": "last: —",
             "ln_last": 1,
             "answerText": "answer: —",
-            "ln_answer": 1
+            "ln_answer": 1,
+            "tbTimes": [1.0, 2.0, 3.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 0.6, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 3.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 3,
+            "tbNoCount": 0
           },
           {
             "line": 8,
@@ -27493,7 +28959,13 @@
             "lastText": "last = 3",
             "ln_last": 8,
             "answerText": "answer: —",
-            "ln_answer": 1
+            "ln_answer": 1,
+            "tbTimes": [1.0, 2.0, 3.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 0.6, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 3.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 3,
+            "tbNoCount": 0
           },
           {
             "line": 9,
@@ -27541,7 +29013,13 @@
             "lastText": "last = 3",
             "ln_last": 8,
             "answerText": "answer: —",
-            "ln_answer": 1
+            "ln_answer": 1,
+            "tbTimes": [1.0, 2.0, 3.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 0.6, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 3.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 3,
+            "tbNoCount": 0
           },
           {
             "line": 10,
@@ -27589,7 +29067,13 @@
             "lastText": "last = 3",
             "ln_last": 8,
             "answerText": "answer: —",
-            "ln_answer": 1
+            "ln_answer": 1,
+            "tbTimes": [1.0, 2.0, 3.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 0.6, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 3.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 3,
+            "tbNoCount": 0
           },
           {
             "line": 13,
@@ -27637,7 +29121,13 @@
             "lastText": "last = 3",
             "ln_last": 8,
             "answerText": "answer: —",
-            "ln_answer": 1
+            "ln_answer": 1,
+            "tbTimes": [1.0, 2.0, 3.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 0.6, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 3.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 3,
+            "tbNoCount": 0
           },
           {
             "line": 14,
@@ -27685,7 +29175,13 @@
             "lastText": "last = 3",
             "ln_last": 8,
             "answerText": "answer = no",
-            "ln_answer": 14
+            "ln_answer": 14,
+            "tbTimes": [1.0, 2.0, 3.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 0.6, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 3.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 3,
+            "tbNoCount": 0
           },
           {
             "line": 16,
@@ -27733,7 +29229,13 @@
             "lastText": "last = 3",
             "ln_last": 8,
             "answerText": "answer = no",
-            "ln_answer": 14
+            "ln_answer": 14,
+            "tbTimes": [1.0, 2.0, 3.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 0.6, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 3.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 3,
+            "tbNoCount": 0
           },
           {
             "line": 17,
@@ -27781,7 +29283,13 @@
             "lastText": "last = 3",
             "ln_last": 8,
             "answerText": "answer = no",
-            "ln_answer": 14
+            "ln_answer": 14,
+            "tbTimes": [1.0, 2.0, 3.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 0.6, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 3.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 3,
+            "tbNoCount": 0
           },
           {
             "line": 18,
@@ -27829,7 +29337,13 @@
             "lastText": "last = 3",
             "ln_last": 8,
             "answerText": "answer = no",
-            "ln_answer": 14
+            "ln_answer": 14,
+            "tbTimes": [1.0, 2.0, 3.0, 4.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 0.6, 0.9, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 3.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [4.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 3,
+            "tbNoCount": 1
           },
           {
             "line": 19,
@@ -27877,7 +29391,13 @@
             "lastText": "last = 3",
             "ln_last": 8,
             "answerText": "answer = no",
-            "ln_answer": 14
+            "ln_answer": 14,
+            "tbTimes": [1.0, 2.0, 3.0, 4.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 0.6, 0.9, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 3.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [4.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 3,
+            "tbNoCount": 1
           },
           {
             "line": 1,
@@ -27925,7 +29445,13 @@
             "lastText": "last: —",
             "ln_last": 1,
             "answerText": "answer: —",
-            "ln_answer": 1
+            "ln_answer": 1,
+            "tbTimes": [1.0, 2.0, 3.0, 4.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 0.6, 0.9, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 3.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [4.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 3,
+            "tbNoCount": 1
           },
           {
             "line": 3,
@@ -27973,7 +29499,13 @@
             "lastText": "last: —",
             "ln_last": 1,
             "answerText": "answer: —",
-            "ln_answer": 1
+            "ln_answer": 1,
+            "tbTimes": [1.0, 2.0, 3.0, 4.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 0.6, 0.9, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 3.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [4.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 3,
+            "tbNoCount": 1
           },
           {
             "line": 4,
@@ -28021,7 +29553,13 @@
             "lastText": "last: —",
             "ln_last": 1,
             "answerText": "answer: —",
-            "ln_answer": 1
+            "ln_answer": 1,
+            "tbTimes": [1.0, 2.0, 3.0, 4.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 0.6, 0.9, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 3.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [4.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 3,
+            "tbNoCount": 1
           },
           {
             "line": 6,
@@ -28069,7 +29607,13 @@
             "lastText": "last: —",
             "ln_last": 1,
             "answerText": "answer: —",
-            "ln_answer": 1
+            "ln_answer": 1,
+            "tbTimes": [1.0, 2.0, 3.0, 4.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 0.6, 0.9, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 3.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [4.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 3,
+            "tbNoCount": 1
           },
           {
             "line": 8,
@@ -28117,7 +29661,13 @@
             "lastText": "last = 4",
             "ln_last": 8,
             "answerText": "answer: —",
-            "ln_answer": 1
+            "ln_answer": 1,
+            "tbTimes": [1.0, 2.0, 3.0, 4.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 0.6, 0.9, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 3.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [4.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 3,
+            "tbNoCount": 1
           },
           {
             "line": 9,
@@ -28165,7 +29715,13 @@
             "lastText": "last = 4",
             "ln_last": 8,
             "answerText": "answer: —",
-            "ln_answer": 1
+            "ln_answer": 1,
+            "tbTimes": [1.0, 2.0, 3.0, 4.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 0.6, 0.9, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 3.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [4.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 3,
+            "tbNoCount": 1
           },
           {
             "line": 10,
@@ -28213,7 +29769,13 @@
             "lastText": "last = 4",
             "ln_last": 8,
             "answerText": "answer: —",
-            "ln_answer": 1
+            "ln_answer": 1,
+            "tbTimes": [1.0, 2.0, 3.0, 4.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 0.6, 0.9, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 3.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [4.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 3,
+            "tbNoCount": 1
           },
           {
             "line": 11,
@@ -28261,7 +29823,13 @@
             "lastText": "last = 4",
             "ln_last": 8,
             "answerText": "answer: —",
-            "ln_answer": 1
+            "ln_answer": 1,
+            "tbTimes": [1.0, 2.0, 3.0, 4.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 0.6, 0.9, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 3.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [4.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 3,
+            "tbNoCount": 1
           },
           {
             "line": 12,
@@ -28309,7 +29877,13 @@
             "lastText": "last = 4",
             "ln_last": 8,
             "answerText": "answer = yes",
-            "ln_answer": 12
+            "ln_answer": 12,
+            "tbTimes": [1.0, 2.0, 3.0, 4.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 0.6, 0.9, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 3.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [4.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 3,
+            "tbNoCount": 1
           },
           {
             "line": 16,
@@ -28357,7 +29931,13 @@
             "lastText": "last = 4",
             "ln_last": 8,
             "answerText": "answer = yes",
-            "ln_answer": 12
+            "ln_answer": 12,
+            "tbTimes": [1.0, 2.0, 3.0, 4.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 0.6, 0.9, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 3.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [4.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 3,
+            "tbNoCount": 1
           },
           {
             "line": 17,
@@ -28405,7 +29985,13 @@
             "lastText": "last = 4",
             "ln_last": 8,
             "answerText": "answer = yes",
-            "ln_answer": 12
+            "ln_answer": 12,
+            "tbTimes": [1.0, 2.0, 3.0, 4.0, 999.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 0.6, 0.9, 999.0, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 3.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [4.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 3,
+            "tbNoCount": 1
           },
           {
             "line": 20,
@@ -28453,7 +30039,13 @@
             "lastText": "last = 4",
             "ln_last": 8,
             "answerText": "answer = yes",
-            "ln_answer": 12
+            "ln_answer": 12,
+            "tbTimes": [1.0, 2.0, 3.0, 4.0, 5.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 0.6, 0.9, 0.2, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 3.0, 5.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [4.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 4,
+            "tbNoCount": 1
           },
           {
             "line": 21,
@@ -28501,7 +30093,13 @@
             "lastText": "last = 4",
             "ln_last": 8,
             "answerText": "answer = yes",
-            "ln_answer": 12
+            "ln_answer": 12,
+            "tbTimes": [1.0, 2.0, 3.0, 4.0, 5.0, 999.0, 999.0, 999.0],
+            "tbAfter": [2.0, 1.3, 0.6, 0.9, 0.2, 999.0, 999.0, 999.0],
+            "tbOkAt": [1.0, 2.0, 3.0, 5.0, 999.0, 999.0, 999.0, 999.0],
+            "tbNoAt": [4.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "tbOkCount": 4,
+            "tbNoCount": 1
           }
         ],
         "tokenPlay": [
@@ -30435,11 +32033,56 @@
               "type": "expression_label",
               "position": [4.4, -2.6, 0],
               "textExpr": "dataTable('trace', frame, 'tallyText')"
+            },
+            {
+              "id": "timeline",
+              "type": "chart",
+              "origin": [10.6, 2.0, 0],
+              "size": [5.4, 2.0],
+              "xDomain": [0, 20],
+              "yDomain": [-0.5, 1.5],
+              "axes": [
+                {"ticks": 5, "title": "time (s)"},
+                {
+                  "ticks": 3,
+                  "labels": ["to the API", "arriving"]
+                }
+              ],
+              "intervals": [
+                {"label": "a user's requests: got a token", "color": "#ffffff", "countExpr": "dataTable('trace', frame, 'tbOkCount')", "startExpr": "arrayAt(dataTable('trace', frame, 'tbOkAt'), i) - 0.1", "endExpr": "arrayAt(dataTable('trace', frame, 'tbOkAt'), i) + 0.1", "lane": 1, "legendExpr": "concat(dataTable('trace', frame, 'user'), \"'s requests: got a token\")"},
+                {"label": "refused", "color": "#e8776f", "countExpr": "dataTable('trace', frame, 'tbNoCount')", "startExpr": "arrayAt(dataTable('trace', frame, 'tbNoAt'), i) - 0.1", "endExpr": "arrayAt(dataTable('trace', frame, 'tbNoAt'), i) + 0.1", "lane": 1},
+                {"label": "reached the API", "color": "#77bfae", "countExpr": "dataTable('trace', frame, 'tbOkCount')", "startExpr": "arrayAt(dataTable('trace', frame, 'tbOkAt'), i) - 0.1", "endExpr": "arrayAt(dataTable('trace', frame, 'tbOkAt'), i) + 0.1", "lane": 0},
+                {"color": "#8fa8be", "opacity": 0.35, "thickness": 1.9, "countExpr": "1", "startExpr": "dataTable('trace', frame, 'now') - 0.04", "endExpr": "dataTable('trace', frame, 'now') + 0.04", "lane": 0.5}
+              ]
+            },
+            {
+              "id": "tokens-curve",
+              "type": "chart",
+              "origin": [10.6, -6.4, 0],
+              "size": [5.4, 6.2],
+              "xDomain": [0, 20],
+              "yDomain": [0, 4],
+              "axes": [
+                {"ticks": 5, "title": "time (s)"},
+                {"ticks": 5, "title": "tokens in the bucket"}
+              ],
+              "series": [
+                {"id": "tokens", "color": "#6fa8dc", "n": 321, "xExpr": "min(i * 20 / 320, dataTable('trace', frame, 'now'))", "yExpr": "((x < arrayAt(dataTable('trace', frame, 'tbTimes'), 0)) * 3 + (arrayAt(dataTable('trace', frame, 'tbTimes'), 0) <= x) * (x < arrayAt(dataTable('trace', frame, 'tbTimes'), 1)) * min(3, arrayAt(dataTable('trace', frame, 'tbAfter'), 0) + (x - arrayAt(dataTable('trace', frame, 'tbTimes'), 0)) * 0.3) + (arrayAt(dataTable('trace', frame, 'tbTimes'), 1) <= x) * (x < arrayAt(dataTable('trace', frame, 'tbTimes'), 2)) * min(3, arrayAt(dataTable('trace', frame, 'tbAfter'), 1) + (x - arrayAt(dataTable('trace', frame, 'tbTimes'), 1)) * 0.3) + (arrayAt(dataTable('trace', frame, 'tbTimes'), 2) <= x) * (x < arrayAt(dataTable('trace', frame, 'tbTimes'), 3)) * min(3, arrayAt(dataTable('trace', frame, 'tbAfter'), 2) + (x - arrayAt(dataTable('trace', frame, 'tbTimes'), 2)) * 0.3) + (arrayAt(dataTable('trace', frame, 'tbTimes'), 3) <= x) * (x < arrayAt(dataTable('trace', frame, 'tbTimes'), 4)) * min(3, arrayAt(dataTable('trace', frame, 'tbAfter'), 3) + (x - arrayAt(dataTable('trace', frame, 'tbTimes'), 3)) * 0.3) + (arrayAt(dataTable('trace', frame, 'tbTimes'), 4) <= x) * (x < arrayAt(dataTable('trace', frame, 'tbTimes'), 5)) * min(3, arrayAt(dataTable('trace', frame, 'tbAfter'), 4) + (x - arrayAt(dataTable('trace', frame, 'tbTimes'), 4)) * 0.3) + (arrayAt(dataTable('trace', frame, 'tbTimes'), 5) <= x) * (x < arrayAt(dataTable('trace', frame, 'tbTimes'), 6)) * min(3, arrayAt(dataTable('trace', frame, 'tbAfter'), 5) + (x - arrayAt(dataTable('trace', frame, 'tbTimes'), 5)) * 0.3) + (arrayAt(dataTable('trace', frame, 'tbTimes'), 6) <= x) * (x < arrayAt(dataTable('trace', frame, 'tbTimes'), 7)) * min(3, arrayAt(dataTable('trace', frame, 'tbAfter'), 6) + (x - arrayAt(dataTable('trace', frame, 'tbTimes'), 6)) * 0.3) + (arrayAt(dataTable('trace', frame, 'tbTimes'), 7) <= x) * min(3, arrayAt(dataTable('trace', frame, 'tbAfter'), 7) + (x - arrayAt(dataTable('trace', frame, 'tbTimes'), 7)) * 0.3))", "label": "a user's tokens", "legendExpr": "concat(dataTable('trace', frame, 'user'), \"'s tokens\")"},
+                {"id": "tokens-ahead", "label": "ahead, if no more come", "color": "#6fa8dc", "opacity": 0.35, "width": 1.5, "n": 161, "xExpr": "dataTable('trace', frame, 'now') + i * (20 - dataTable('trace', frame, 'now')) / 160", "yExpr": "((x < arrayAt(dataTable('trace', frame, 'tbTimes'), 0)) * 3 + (arrayAt(dataTable('trace', frame, 'tbTimes'), 0) <= x) * (x < arrayAt(dataTable('trace', frame, 'tbTimes'), 1)) * min(3, arrayAt(dataTable('trace', frame, 'tbAfter'), 0) + (x - arrayAt(dataTable('trace', frame, 'tbTimes'), 0)) * 0.3) + (arrayAt(dataTable('trace', frame, 'tbTimes'), 1) <= x) * (x < arrayAt(dataTable('trace', frame, 'tbTimes'), 2)) * min(3, arrayAt(dataTable('trace', frame, 'tbAfter'), 1) + (x - arrayAt(dataTable('trace', frame, 'tbTimes'), 1)) * 0.3) + (arrayAt(dataTable('trace', frame, 'tbTimes'), 2) <= x) * (x < arrayAt(dataTable('trace', frame, 'tbTimes'), 3)) * min(3, arrayAt(dataTable('trace', frame, 'tbAfter'), 2) + (x - arrayAt(dataTable('trace', frame, 'tbTimes'), 2)) * 0.3) + (arrayAt(dataTable('trace', frame, 'tbTimes'), 3) <= x) * (x < arrayAt(dataTable('trace', frame, 'tbTimes'), 4)) * min(3, arrayAt(dataTable('trace', frame, 'tbAfter'), 3) + (x - arrayAt(dataTable('trace', frame, 'tbTimes'), 3)) * 0.3) + (arrayAt(dataTable('trace', frame, 'tbTimes'), 4) <= x) * (x < arrayAt(dataTable('trace', frame, 'tbTimes'), 5)) * min(3, arrayAt(dataTable('trace', frame, 'tbAfter'), 4) + (x - arrayAt(dataTable('trace', frame, 'tbTimes'), 4)) * 0.3) + (arrayAt(dataTable('trace', frame, 'tbTimes'), 5) <= x) * (x < arrayAt(dataTable('trace', frame, 'tbTimes'), 6)) * min(3, arrayAt(dataTable('trace', frame, 'tbAfter'), 5) + (x - arrayAt(dataTable('trace', frame, 'tbTimes'), 5)) * 0.3) + (arrayAt(dataTable('trace', frame, 'tbTimes'), 6) <= x) * (x < arrayAt(dataTable('trace', frame, 'tbTimes'), 7)) * min(3, arrayAt(dataTable('trace', frame, 'tbAfter'), 6) + (x - arrayAt(dataTable('trace', frame, 'tbTimes'), 6)) * 0.3) + (arrayAt(dataTable('trace', frame, 'tbTimes'), 7) <= x) * min(3, arrayAt(dataTable('trace', frame, 'tbAfter'), 7) + (x - arrayAt(dataTable('trace', frame, 'tbTimes'), 7)) * 0.3))"},
+                {"id": "now", "label": "now", "color": "#ffffff", "kind": "points", "size": 12, "n": 2, "xExpr": "dataTable('trace', frame, 'now')", "yExpr": "(((dataTable('trace', frame, 'now')) < arrayAt(dataTable('trace', frame, 'tbTimes'), 0)) * 3 + (arrayAt(dataTable('trace', frame, 'tbTimes'), 0) <= (dataTable('trace', frame, 'now'))) * ((dataTable('trace', frame, 'now')) < arrayAt(dataTable('trace', frame, 'tbTimes'), 1)) * min(3, arrayAt(dataTable('trace', frame, 'tbAfter'), 0) + ((dataTable('trace', frame, 'now')) - arrayAt(dataTable('trace', frame, 'tbTimes'), 0)) * 0.3) + (arrayAt(dataTable('trace', frame, 'tbTimes'), 1) <= (dataTable('trace', frame, 'now'))) * ((dataTable('trace', frame, 'now')) < arrayAt(dataTable('trace', frame, 'tbTimes'), 2)) * min(3, arrayAt(dataTable('trace', frame, 'tbAfter'), 1) + ((dataTable('trace', frame, 'now')) - arrayAt(dataTable('trace', frame, 'tbTimes'), 1)) * 0.3) + (arrayAt(dataTable('trace', frame, 'tbTimes'), 2) <= (dataTable('trace', frame, 'now'))) * ((dataTable('trace', frame, 'now')) < arrayAt(dataTable('trace', frame, 'tbTimes'), 3)) * min(3, arrayAt(dataTable('trace', frame, 'tbAfter'), 2) + ((dataTable('trace', frame, 'now')) - arrayAt(dataTable('trace', frame, 'tbTimes'), 2)) * 0.3) + (arrayAt(dataTable('trace', frame, 'tbTimes'), 3) <= (dataTable('trace', frame, 'now'))) * ((dataTable('trace', frame, 'now')) < arrayAt(dataTable('trace', frame, 'tbTimes'), 4)) * min(3, arrayAt(dataTable('trace', frame, 'tbAfter'), 3) + ((dataTable('trace', frame, 'now')) - arrayAt(dataTable('trace', frame, 'tbTimes'), 3)) * 0.3) + (arrayAt(dataTable('trace', frame, 'tbTimes'), 4) <= (dataTable('trace', frame, 'now'))) * ((dataTable('trace', frame, 'now')) < arrayAt(dataTable('trace', frame, 'tbTimes'), 5)) * min(3, arrayAt(dataTable('trace', frame, 'tbAfter'), 4) + ((dataTable('trace', frame, 'now')) - arrayAt(dataTable('trace', frame, 'tbTimes'), 4)) * 0.3) + (arrayAt(dataTable('trace', frame, 'tbTimes'), 5) <= (dataTable('trace', frame, 'now'))) * ((dataTable('trace', frame, 'now')) < arrayAt(dataTable('trace', frame, 'tbTimes'), 6)) * min(3, arrayAt(dataTable('trace', frame, 'tbAfter'), 5) + ((dataTable('trace', frame, 'now')) - arrayAt(dataTable('trace', frame, 'tbTimes'), 5)) * 0.3) + (arrayAt(dataTable('trace', frame, 'tbTimes'), 6) <= (dataTable('trace', frame, 'now'))) * ((dataTable('trace', frame, 'now')) < arrayAt(dataTable('trace', frame, 'tbTimes'), 7)) * min(3, arrayAt(dataTable('trace', frame, 'tbAfter'), 6) + ((dataTable('trace', frame, 'now')) - arrayAt(dataTable('trace', frame, 'tbTimes'), 6)) * 0.3) + (arrayAt(dataTable('trace', frame, 'tbTimes'), 7) <= (dataTable('trace', frame, 'now'))) * min(3, arrayAt(dataTable('trace', frame, 'tbAfter'), 7) + ((dataTable('trace', frame, 'now')) - arrayAt(dataTable('trace', frame, 'tbTimes'), 7)) * 0.3))", "pointLabelWidth": 5, "pointLabelExpr": "i == 0 ? concat('tokens ', format((((dataTable('trace', frame, 'now')) < arrayAt(dataTable('trace', frame, 'tbTimes'), 0)) * 3 + (arrayAt(dataTable('trace', frame, 'tbTimes'), 0) <= (dataTable('trace', frame, 'now'))) * ((dataTable('trace', frame, 'now')) < arrayAt(dataTable('trace', frame, 'tbTimes'), 1)) * min(3, arrayAt(dataTable('trace', frame, 'tbAfter'), 0) + ((dataTable('trace', frame, 'now')) - arrayAt(dataTable('trace', frame, 'tbTimes'), 0)) * 0.3) + (arrayAt(dataTable('trace', frame, 'tbTimes'), 1) <= (dataTable('trace', frame, 'now'))) * ((dataTable('trace', frame, 'now')) < arrayAt(dataTable('trace', frame, 'tbTimes'), 2)) * min(3, arrayAt(dataTable('trace', frame, 'tbAfter'), 1) + ((dataTable('trace', frame, 'now')) - arrayAt(dataTable('trace', frame, 'tbTimes'), 1)) * 0.3) + (arrayAt(dataTable('trace', frame, 'tbTimes'), 2) <= (dataTable('trace', frame, 'now'))) * ((dataTable('trace', frame, 'now')) < arrayAt(dataTable('trace', frame, 'tbTimes'), 3)) * min(3, arrayAt(dataTable('trace', frame, 'tbAfter'), 2) + ((dataTable('trace', frame, 'now')) - arrayAt(dataTable('trace', frame, 'tbTimes'), 2)) * 0.3) + (arrayAt(dataTable('trace', frame, 'tbTimes'), 3) <= (dataTable('trace', frame, 'now'))) * ((dataTable('trace', frame, 'now')) < arrayAt(dataTable('trace', frame, 'tbTimes'), 4)) * min(3, arrayAt(dataTable('trace', frame, 'tbAfter'), 3) + ((dataTable('trace', frame, 'now')) - arrayAt(dataTable('trace', frame, 'tbTimes'), 3)) * 0.3) + (arrayAt(dataTable('trace', frame, 'tbTimes'), 4) <= (dataTable('trace', frame, 'now'))) * ((dataTable('trace', frame, 'now')) < arrayAt(dataTable('trace', frame, 'tbTimes'), 5)) * min(3, arrayAt(dataTable('trace', frame, 'tbAfter'), 4) + ((dataTable('trace', frame, 'now')) - arrayAt(dataTable('trace', frame, 'tbTimes'), 4)) * 0.3) + (arrayAt(dataTable('trace', frame, 'tbTimes'), 5) <= (dataTable('trace', frame, 'now'))) * ((dataTable('trace', frame, 'now')) < arrayAt(dataTable('trace', frame, 'tbTimes'), 6)) * min(3, arrayAt(dataTable('trace', frame, 'tbAfter'), 5) + ((dataTable('trace', frame, 'now')) - arrayAt(dataTable('trace', frame, 'tbTimes'), 5)) * 0.3) + (arrayAt(dataTable('trace', frame, 'tbTimes'), 6) <= (dataTable('trace', frame, 'now'))) * ((dataTable('trace', frame, 'now')) < arrayAt(dataTable('trace', frame, 'tbTimes'), 7)) * min(3, arrayAt(dataTable('trace', frame, 'tbAfter'), 6) + ((dataTable('trace', frame, 'now')) - arrayAt(dataTable('trace', frame, 'tbTimes'), 6)) * 0.3) + (arrayAt(dataTable('trace', frame, 'tbTimes'), 7) <= (dataTable('trace', frame, 'now'))) * min(3, arrayAt(dataTable('trace', frame, 'tbAfter'), 7) + ((dataTable('trace', frame, 'now')) - arrayAt(dataTable('trace', frame, 'tbTimes'), 7)) * 0.3)), {notation: 'fixed', precision: 2})) : ''"}
+              ],
+              "hlines": [
+                {"y": 3, "color": "#e0b060", "width": 2},
+                {"y": 1, "color": "#e8776f", "width": 2}
+              ],
+              "bands": [
+                {"lo": 0, "hi": 1, "color": "#e8776f", "opacity": 0.1}
+              ]
             }
           ],
           "camera": {
-            "position": [0, -1.8, 19],
-            "target": [0, -1.8, 0]
+            "position": [5.8, -1.8, 23.5],
+            "target": [5.8, -1.8, 0]
           }
         },
         {
@@ -30646,11 +32289,56 @@
               "type": "expression_label",
               "position": [4.4, -2.6, 0],
               "textExpr": "dataTable('refill', frame, 'tallyText')"
+            },
+            {
+              "id": "timeline",
+              "type": "chart",
+              "origin": [10.6, 2.0, 0],
+              "size": [5.4, 2.0],
+              "xDomain": [0, 20],
+              "yDomain": [-0.5, 1.5],
+              "axes": [
+                {"ticks": 5, "title": "time (s)"},
+                {
+                  "ticks": 3,
+                  "labels": ["to the API", "arriving"]
+                }
+              ],
+              "intervals": [
+                {"label": "a user's requests: got a token", "color": "#ffffff", "countExpr": "dataTable('refill', frame, 'tbOkCount')", "startExpr": "arrayAt(dataTable('refill', frame, 'tbOkAt'), i) - 0.1", "endExpr": "arrayAt(dataTable('refill', frame, 'tbOkAt'), i) + 0.1", "lane": 1, "legendExpr": "concat(dataTable('refill', frame, 'user'), \"'s requests: got a token\")"},
+                {"label": "refused", "color": "#e8776f", "countExpr": "dataTable('refill', frame, 'tbNoCount')", "startExpr": "arrayAt(dataTable('refill', frame, 'tbNoAt'), i) - 0.1", "endExpr": "arrayAt(dataTable('refill', frame, 'tbNoAt'), i) + 0.1", "lane": 1},
+                {"label": "reached the API", "color": "#77bfae", "countExpr": "dataTable('refill', frame, 'tbOkCount')", "startExpr": "arrayAt(dataTable('refill', frame, 'tbOkAt'), i) - 0.1", "endExpr": "arrayAt(dataTable('refill', frame, 'tbOkAt'), i) + 0.1", "lane": 0},
+                {"color": "#8fa8be", "opacity": 0.35, "thickness": 1.9, "countExpr": "1", "startExpr": "dataTable('refill', frame, 'now') - 0.04", "endExpr": "dataTable('refill', frame, 'now') + 0.04", "lane": 0.5}
+              ]
+            },
+            {
+              "id": "tokens-curve",
+              "type": "chart",
+              "origin": [10.6, -6.4, 0],
+              "size": [5.4, 6.2],
+              "xDomain": [0, 20],
+              "yDomain": [0, 4],
+              "axes": [
+                {"ticks": 5, "title": "time (s)"},
+                {"ticks": 5, "title": "tokens in the bucket"}
+              ],
+              "series": [
+                {"id": "tokens", "color": "#6fa8dc", "n": 321, "xExpr": "min(i * 20 / 320, dataTable('refill', frame, 'now'))", "yExpr": "((x < arrayAt(dataTable('refill', frame, 'tbTimes'), 0)) * 3 + (arrayAt(dataTable('refill', frame, 'tbTimes'), 0) <= x) * (x < arrayAt(dataTable('refill', frame, 'tbTimes'), 1)) * min(3, arrayAt(dataTable('refill', frame, 'tbAfter'), 0) + (x - arrayAt(dataTable('refill', frame, 'tbTimes'), 0)) * 0.3) + (arrayAt(dataTable('refill', frame, 'tbTimes'), 1) <= x) * (x < arrayAt(dataTable('refill', frame, 'tbTimes'), 2)) * min(3, arrayAt(dataTable('refill', frame, 'tbAfter'), 1) + (x - arrayAt(dataTable('refill', frame, 'tbTimes'), 1)) * 0.3) + (arrayAt(dataTable('refill', frame, 'tbTimes'), 2) <= x) * (x < arrayAt(dataTable('refill', frame, 'tbTimes'), 3)) * min(3, arrayAt(dataTable('refill', frame, 'tbAfter'), 2) + (x - arrayAt(dataTable('refill', frame, 'tbTimes'), 2)) * 0.3) + (arrayAt(dataTable('refill', frame, 'tbTimes'), 3) <= x) * (x < arrayAt(dataTable('refill', frame, 'tbTimes'), 4)) * min(3, arrayAt(dataTable('refill', frame, 'tbAfter'), 3) + (x - arrayAt(dataTable('refill', frame, 'tbTimes'), 3)) * 0.3) + (arrayAt(dataTable('refill', frame, 'tbTimes'), 4) <= x) * (x < arrayAt(dataTable('refill', frame, 'tbTimes'), 5)) * min(3, arrayAt(dataTable('refill', frame, 'tbAfter'), 4) + (x - arrayAt(dataTable('refill', frame, 'tbTimes'), 4)) * 0.3) + (arrayAt(dataTable('refill', frame, 'tbTimes'), 5) <= x) * (x < arrayAt(dataTable('refill', frame, 'tbTimes'), 6)) * min(3, arrayAt(dataTable('refill', frame, 'tbAfter'), 5) + (x - arrayAt(dataTable('refill', frame, 'tbTimes'), 5)) * 0.3) + (arrayAt(dataTable('refill', frame, 'tbTimes'), 6) <= x) * (x < arrayAt(dataTable('refill', frame, 'tbTimes'), 7)) * min(3, arrayAt(dataTable('refill', frame, 'tbAfter'), 6) + (x - arrayAt(dataTable('refill', frame, 'tbTimes'), 6)) * 0.3) + (arrayAt(dataTable('refill', frame, 'tbTimes'), 7) <= x) * min(3, arrayAt(dataTable('refill', frame, 'tbAfter'), 7) + (x - arrayAt(dataTable('refill', frame, 'tbTimes'), 7)) * 0.3))", "label": "a user's tokens", "legendExpr": "concat(dataTable('refill', frame, 'user'), \"'s tokens\")"},
+                {"id": "tokens-ahead", "label": "ahead, if no more come", "color": "#6fa8dc", "opacity": 0.35, "width": 1.5, "n": 161, "xExpr": "dataTable('refill', frame, 'now') + i * (20 - dataTable('refill', frame, 'now')) / 160", "yExpr": "((x < arrayAt(dataTable('refill', frame, 'tbTimes'), 0)) * 3 + (arrayAt(dataTable('refill', frame, 'tbTimes'), 0) <= x) * (x < arrayAt(dataTable('refill', frame, 'tbTimes'), 1)) * min(3, arrayAt(dataTable('refill', frame, 'tbAfter'), 0) + (x - arrayAt(dataTable('refill', frame, 'tbTimes'), 0)) * 0.3) + (arrayAt(dataTable('refill', frame, 'tbTimes'), 1) <= x) * (x < arrayAt(dataTable('refill', frame, 'tbTimes'), 2)) * min(3, arrayAt(dataTable('refill', frame, 'tbAfter'), 1) + (x - arrayAt(dataTable('refill', frame, 'tbTimes'), 1)) * 0.3) + (arrayAt(dataTable('refill', frame, 'tbTimes'), 2) <= x) * (x < arrayAt(dataTable('refill', frame, 'tbTimes'), 3)) * min(3, arrayAt(dataTable('refill', frame, 'tbAfter'), 2) + (x - arrayAt(dataTable('refill', frame, 'tbTimes'), 2)) * 0.3) + (arrayAt(dataTable('refill', frame, 'tbTimes'), 3) <= x) * (x < arrayAt(dataTable('refill', frame, 'tbTimes'), 4)) * min(3, arrayAt(dataTable('refill', frame, 'tbAfter'), 3) + (x - arrayAt(dataTable('refill', frame, 'tbTimes'), 3)) * 0.3) + (arrayAt(dataTable('refill', frame, 'tbTimes'), 4) <= x) * (x < arrayAt(dataTable('refill', frame, 'tbTimes'), 5)) * min(3, arrayAt(dataTable('refill', frame, 'tbAfter'), 4) + (x - arrayAt(dataTable('refill', frame, 'tbTimes'), 4)) * 0.3) + (arrayAt(dataTable('refill', frame, 'tbTimes'), 5) <= x) * (x < arrayAt(dataTable('refill', frame, 'tbTimes'), 6)) * min(3, arrayAt(dataTable('refill', frame, 'tbAfter'), 5) + (x - arrayAt(dataTable('refill', frame, 'tbTimes'), 5)) * 0.3) + (arrayAt(dataTable('refill', frame, 'tbTimes'), 6) <= x) * (x < arrayAt(dataTable('refill', frame, 'tbTimes'), 7)) * min(3, arrayAt(dataTable('refill', frame, 'tbAfter'), 6) + (x - arrayAt(dataTable('refill', frame, 'tbTimes'), 6)) * 0.3) + (arrayAt(dataTable('refill', frame, 'tbTimes'), 7) <= x) * min(3, arrayAt(dataTable('refill', frame, 'tbAfter'), 7) + (x - arrayAt(dataTable('refill', frame, 'tbTimes'), 7)) * 0.3))"},
+                {"id": "now", "label": "now", "color": "#ffffff", "kind": "points", "size": 12, "n": 2, "xExpr": "dataTable('refill', frame, 'now')", "yExpr": "(((dataTable('refill', frame, 'now')) < arrayAt(dataTable('refill', frame, 'tbTimes'), 0)) * 3 + (arrayAt(dataTable('refill', frame, 'tbTimes'), 0) <= (dataTable('refill', frame, 'now'))) * ((dataTable('refill', frame, 'now')) < arrayAt(dataTable('refill', frame, 'tbTimes'), 1)) * min(3, arrayAt(dataTable('refill', frame, 'tbAfter'), 0) + ((dataTable('refill', frame, 'now')) - arrayAt(dataTable('refill', frame, 'tbTimes'), 0)) * 0.3) + (arrayAt(dataTable('refill', frame, 'tbTimes'), 1) <= (dataTable('refill', frame, 'now'))) * ((dataTable('refill', frame, 'now')) < arrayAt(dataTable('refill', frame, 'tbTimes'), 2)) * min(3, arrayAt(dataTable('refill', frame, 'tbAfter'), 1) + ((dataTable('refill', frame, 'now')) - arrayAt(dataTable('refill', frame, 'tbTimes'), 1)) * 0.3) + (arrayAt(dataTable('refill', frame, 'tbTimes'), 2) <= (dataTable('refill', frame, 'now'))) * ((dataTable('refill', frame, 'now')) < arrayAt(dataTable('refill', frame, 'tbTimes'), 3)) * min(3, arrayAt(dataTable('refill', frame, 'tbAfter'), 2) + ((dataTable('refill', frame, 'now')) - arrayAt(dataTable('refill', frame, 'tbTimes'), 2)) * 0.3) + (arrayAt(dataTable('refill', frame, 'tbTimes'), 3) <= (dataTable('refill', frame, 'now'))) * ((dataTable('refill', frame, 'now')) < arrayAt(dataTable('refill', frame, 'tbTimes'), 4)) * min(3, arrayAt(dataTable('refill', frame, 'tbAfter'), 3) + ((dataTable('refill', frame, 'now')) - arrayAt(dataTable('refill', frame, 'tbTimes'), 3)) * 0.3) + (arrayAt(dataTable('refill', frame, 'tbTimes'), 4) <= (dataTable('refill', frame, 'now'))) * ((dataTable('refill', frame, 'now')) < arrayAt(dataTable('refill', frame, 'tbTimes'), 5)) * min(3, arrayAt(dataTable('refill', frame, 'tbAfter'), 4) + ((dataTable('refill', frame, 'now')) - arrayAt(dataTable('refill', frame, 'tbTimes'), 4)) * 0.3) + (arrayAt(dataTable('refill', frame, 'tbTimes'), 5) <= (dataTable('refill', frame, 'now'))) * ((dataTable('refill', frame, 'now')) < arrayAt(dataTable('refill', frame, 'tbTimes'), 6)) * min(3, arrayAt(dataTable('refill', frame, 'tbAfter'), 5) + ((dataTable('refill', frame, 'now')) - arrayAt(dataTable('refill', frame, 'tbTimes'), 5)) * 0.3) + (arrayAt(dataTable('refill', frame, 'tbTimes'), 6) <= (dataTable('refill', frame, 'now'))) * ((dataTable('refill', frame, 'now')) < arrayAt(dataTable('refill', frame, 'tbTimes'), 7)) * min(3, arrayAt(dataTable('refill', frame, 'tbAfter'), 6) + ((dataTable('refill', frame, 'now')) - arrayAt(dataTable('refill', frame, 'tbTimes'), 6)) * 0.3) + (arrayAt(dataTable('refill', frame, 'tbTimes'), 7) <= (dataTable('refill', frame, 'now'))) * min(3, arrayAt(dataTable('refill', frame, 'tbAfter'), 7) + ((dataTable('refill', frame, 'now')) - arrayAt(dataTable('refill', frame, 'tbTimes'), 7)) * 0.3))", "pointLabelWidth": 5, "pointLabelExpr": "i == 0 ? concat('tokens ', format((((dataTable('refill', frame, 'now')) < arrayAt(dataTable('refill', frame, 'tbTimes'), 0)) * 3 + (arrayAt(dataTable('refill', frame, 'tbTimes'), 0) <= (dataTable('refill', frame, 'now'))) * ((dataTable('refill', frame, 'now')) < arrayAt(dataTable('refill', frame, 'tbTimes'), 1)) * min(3, arrayAt(dataTable('refill', frame, 'tbAfter'), 0) + ((dataTable('refill', frame, 'now')) - arrayAt(dataTable('refill', frame, 'tbTimes'), 0)) * 0.3) + (arrayAt(dataTable('refill', frame, 'tbTimes'), 1) <= (dataTable('refill', frame, 'now'))) * ((dataTable('refill', frame, 'now')) < arrayAt(dataTable('refill', frame, 'tbTimes'), 2)) * min(3, arrayAt(dataTable('refill', frame, 'tbAfter'), 1) + ((dataTable('refill', frame, 'now')) - arrayAt(dataTable('refill', frame, 'tbTimes'), 1)) * 0.3) + (arrayAt(dataTable('refill', frame, 'tbTimes'), 2) <= (dataTable('refill', frame, 'now'))) * ((dataTable('refill', frame, 'now')) < arrayAt(dataTable('refill', frame, 'tbTimes'), 3)) * min(3, arrayAt(dataTable('refill', frame, 'tbAfter'), 2) + ((dataTable('refill', frame, 'now')) - arrayAt(dataTable('refill', frame, 'tbTimes'), 2)) * 0.3) + (arrayAt(dataTable('refill', frame, 'tbTimes'), 3) <= (dataTable('refill', frame, 'now'))) * ((dataTable('refill', frame, 'now')) < arrayAt(dataTable('refill', frame, 'tbTimes'), 4)) * min(3, arrayAt(dataTable('refill', frame, 'tbAfter'), 3) + ((dataTable('refill', frame, 'now')) - arrayAt(dataTable('refill', frame, 'tbTimes'), 3)) * 0.3) + (arrayAt(dataTable('refill', frame, 'tbTimes'), 4) <= (dataTable('refill', frame, 'now'))) * ((dataTable('refill', frame, 'now')) < arrayAt(dataTable('refill', frame, 'tbTimes'), 5)) * min(3, arrayAt(dataTable('refill', frame, 'tbAfter'), 4) + ((dataTable('refill', frame, 'now')) - arrayAt(dataTable('refill', frame, 'tbTimes'), 4)) * 0.3) + (arrayAt(dataTable('refill', frame, 'tbTimes'), 5) <= (dataTable('refill', frame, 'now'))) * ((dataTable('refill', frame, 'now')) < arrayAt(dataTable('refill', frame, 'tbTimes'), 6)) * min(3, arrayAt(dataTable('refill', frame, 'tbAfter'), 5) + ((dataTable('refill', frame, 'now')) - arrayAt(dataTable('refill', frame, 'tbTimes'), 5)) * 0.3) + (arrayAt(dataTable('refill', frame, 'tbTimes'), 6) <= (dataTable('refill', frame, 'now'))) * ((dataTable('refill', frame, 'now')) < arrayAt(dataTable('refill', frame, 'tbTimes'), 7)) * min(3, arrayAt(dataTable('refill', frame, 'tbAfter'), 6) + ((dataTable('refill', frame, 'now')) - arrayAt(dataTable('refill', frame, 'tbTimes'), 6)) * 0.3) + (arrayAt(dataTable('refill', frame, 'tbTimes'), 7) <= (dataTable('refill', frame, 'now'))) * min(3, arrayAt(dataTable('refill', frame, 'tbAfter'), 7) + ((dataTable('refill', frame, 'now')) - arrayAt(dataTable('refill', frame, 'tbTimes'), 7)) * 0.3)), {notation: 'fixed', precision: 2})) : ''"}
+              ],
+              "hlines": [
+                {"y": 3, "color": "#e0b060", "width": 2},
+                {"y": 1, "color": "#e8776f", "width": 2}
+              ],
+              "bands": [
+                {"lo": 0, "hi": 1, "color": "#e8776f", "opacity": 0.1}
+              ]
             }
           ],
           "camera": {
-            "position": [0, -1.8, 19],
-            "target": [0, -1.8, 0]
+            "position": [5.8, -1.8, 23.5],
+            "target": [5.8, -1.8, 0]
           }
         },
         {
@@ -30878,11 +32566,56 @@
               "type": "expression_label",
               "position": [4.4, -2.6, 0],
               "textExpr": "dataTable('redis', frame, 'tallyText')"
+            },
+            {
+              "id": "timeline",
+              "type": "chart",
+              "origin": [10.6, 2.0, 0],
+              "size": [5.4, 2.0],
+              "xDomain": [0, 20],
+              "yDomain": [-0.5, 1.5],
+              "axes": [
+                {"ticks": 5, "title": "time (s)"},
+                {
+                  "ticks": 3,
+                  "labels": ["to the API", "arriving"]
+                }
+              ],
+              "intervals": [
+                {"label": "a user's requests: got a token", "color": "#ffffff", "countExpr": "dataTable('redis', frame, 'tbOkCount')", "startExpr": "arrayAt(dataTable('redis', frame, 'tbOkAt'), i) - 0.1", "endExpr": "arrayAt(dataTable('redis', frame, 'tbOkAt'), i) + 0.1", "lane": 1, "legendExpr": "concat(dataTable('redis', frame, 'user'), \"'s requests: got a token\")"},
+                {"label": "refused", "color": "#e8776f", "countExpr": "dataTable('redis', frame, 'tbNoCount')", "startExpr": "arrayAt(dataTable('redis', frame, 'tbNoAt'), i) - 0.1", "endExpr": "arrayAt(dataTable('redis', frame, 'tbNoAt'), i) + 0.1", "lane": 1},
+                {"label": "reached the API", "color": "#77bfae", "countExpr": "dataTable('redis', frame, 'tbOkCount')", "startExpr": "arrayAt(dataTable('redis', frame, 'tbOkAt'), i) - 0.1", "endExpr": "arrayAt(dataTable('redis', frame, 'tbOkAt'), i) + 0.1", "lane": 0},
+                {"color": "#8fa8be", "opacity": 0.35, "thickness": 1.9, "countExpr": "1", "startExpr": "dataTable('redis', frame, 'now') - 0.04", "endExpr": "dataTable('redis', frame, 'now') + 0.04", "lane": 0.5}
+              ]
+            },
+            {
+              "id": "tokens-curve",
+              "type": "chart",
+              "origin": [10.6, -6.4, 0],
+              "size": [5.4, 6.2],
+              "xDomain": [0, 20],
+              "yDomain": [0, 4],
+              "axes": [
+                {"ticks": 5, "title": "time (s)"},
+                {"ticks": 5, "title": "tokens in the bucket"}
+              ],
+              "series": [
+                {"id": "tokens", "color": "#6fa8dc", "n": 321, "xExpr": "min(i * 20 / 320, dataTable('redis', frame, 'now'))", "yExpr": "((x < arrayAt(dataTable('redis', frame, 'tbTimes'), 0)) * 3 + (arrayAt(dataTable('redis', frame, 'tbTimes'), 0) <= x) * (x < arrayAt(dataTable('redis', frame, 'tbTimes'), 1)) * min(3, arrayAt(dataTable('redis', frame, 'tbAfter'), 0) + (x - arrayAt(dataTable('redis', frame, 'tbTimes'), 0)) * 0.3) + (arrayAt(dataTable('redis', frame, 'tbTimes'), 1) <= x) * (x < arrayAt(dataTable('redis', frame, 'tbTimes'), 2)) * min(3, arrayAt(dataTable('redis', frame, 'tbAfter'), 1) + (x - arrayAt(dataTable('redis', frame, 'tbTimes'), 1)) * 0.3) + (arrayAt(dataTable('redis', frame, 'tbTimes'), 2) <= x) * (x < arrayAt(dataTable('redis', frame, 'tbTimes'), 3)) * min(3, arrayAt(dataTable('redis', frame, 'tbAfter'), 2) + (x - arrayAt(dataTable('redis', frame, 'tbTimes'), 2)) * 0.3) + (arrayAt(dataTable('redis', frame, 'tbTimes'), 3) <= x) * (x < arrayAt(dataTable('redis', frame, 'tbTimes'), 4)) * min(3, arrayAt(dataTable('redis', frame, 'tbAfter'), 3) + (x - arrayAt(dataTable('redis', frame, 'tbTimes'), 3)) * 0.3) + (arrayAt(dataTable('redis', frame, 'tbTimes'), 4) <= x) * (x < arrayAt(dataTable('redis', frame, 'tbTimes'), 5)) * min(3, arrayAt(dataTable('redis', frame, 'tbAfter'), 4) + (x - arrayAt(dataTable('redis', frame, 'tbTimes'), 4)) * 0.3) + (arrayAt(dataTable('redis', frame, 'tbTimes'), 5) <= x) * (x < arrayAt(dataTable('redis', frame, 'tbTimes'), 6)) * min(3, arrayAt(dataTable('redis', frame, 'tbAfter'), 5) + (x - arrayAt(dataTable('redis', frame, 'tbTimes'), 5)) * 0.3) + (arrayAt(dataTable('redis', frame, 'tbTimes'), 6) <= x) * (x < arrayAt(dataTable('redis', frame, 'tbTimes'), 7)) * min(3, arrayAt(dataTable('redis', frame, 'tbAfter'), 6) + (x - arrayAt(dataTable('redis', frame, 'tbTimes'), 6)) * 0.3) + (arrayAt(dataTable('redis', frame, 'tbTimes'), 7) <= x) * min(3, arrayAt(dataTable('redis', frame, 'tbAfter'), 7) + (x - arrayAt(dataTable('redis', frame, 'tbTimes'), 7)) * 0.3))", "label": "a user's tokens", "legendExpr": "concat(dataTable('redis', frame, 'user'), \"'s tokens\")"},
+                {"id": "tokens-ahead", "label": "ahead, if no more come", "color": "#6fa8dc", "opacity": 0.35, "width": 1.5, "n": 161, "xExpr": "dataTable('redis', frame, 'now') + i * (20 - dataTable('redis', frame, 'now')) / 160", "yExpr": "((x < arrayAt(dataTable('redis', frame, 'tbTimes'), 0)) * 3 + (arrayAt(dataTable('redis', frame, 'tbTimes'), 0) <= x) * (x < arrayAt(dataTable('redis', frame, 'tbTimes'), 1)) * min(3, arrayAt(dataTable('redis', frame, 'tbAfter'), 0) + (x - arrayAt(dataTable('redis', frame, 'tbTimes'), 0)) * 0.3) + (arrayAt(dataTable('redis', frame, 'tbTimes'), 1) <= x) * (x < arrayAt(dataTable('redis', frame, 'tbTimes'), 2)) * min(3, arrayAt(dataTable('redis', frame, 'tbAfter'), 1) + (x - arrayAt(dataTable('redis', frame, 'tbTimes'), 1)) * 0.3) + (arrayAt(dataTable('redis', frame, 'tbTimes'), 2) <= x) * (x < arrayAt(dataTable('redis', frame, 'tbTimes'), 3)) * min(3, arrayAt(dataTable('redis', frame, 'tbAfter'), 2) + (x - arrayAt(dataTable('redis', frame, 'tbTimes'), 2)) * 0.3) + (arrayAt(dataTable('redis', frame, 'tbTimes'), 3) <= x) * (x < arrayAt(dataTable('redis', frame, 'tbTimes'), 4)) * min(3, arrayAt(dataTable('redis', frame, 'tbAfter'), 3) + (x - arrayAt(dataTable('redis', frame, 'tbTimes'), 3)) * 0.3) + (arrayAt(dataTable('redis', frame, 'tbTimes'), 4) <= x) * (x < arrayAt(dataTable('redis', frame, 'tbTimes'), 5)) * min(3, arrayAt(dataTable('redis', frame, 'tbAfter'), 4) + (x - arrayAt(dataTable('redis', frame, 'tbTimes'), 4)) * 0.3) + (arrayAt(dataTable('redis', frame, 'tbTimes'), 5) <= x) * (x < arrayAt(dataTable('redis', frame, 'tbTimes'), 6)) * min(3, arrayAt(dataTable('redis', frame, 'tbAfter'), 5) + (x - arrayAt(dataTable('redis', frame, 'tbTimes'), 5)) * 0.3) + (arrayAt(dataTable('redis', frame, 'tbTimes'), 6) <= x) * (x < arrayAt(dataTable('redis', frame, 'tbTimes'), 7)) * min(3, arrayAt(dataTable('redis', frame, 'tbAfter'), 6) + (x - arrayAt(dataTable('redis', frame, 'tbTimes'), 6)) * 0.3) + (arrayAt(dataTable('redis', frame, 'tbTimes'), 7) <= x) * min(3, arrayAt(dataTable('redis', frame, 'tbAfter'), 7) + (x - arrayAt(dataTable('redis', frame, 'tbTimes'), 7)) * 0.3))"},
+                {"id": "now", "label": "now", "color": "#ffffff", "kind": "points", "size": 12, "n": 2, "xExpr": "dataTable('redis', frame, 'now')", "yExpr": "(((dataTable('redis', frame, 'now')) < arrayAt(dataTable('redis', frame, 'tbTimes'), 0)) * 3 + (arrayAt(dataTable('redis', frame, 'tbTimes'), 0) <= (dataTable('redis', frame, 'now'))) * ((dataTable('redis', frame, 'now')) < arrayAt(dataTable('redis', frame, 'tbTimes'), 1)) * min(3, arrayAt(dataTable('redis', frame, 'tbAfter'), 0) + ((dataTable('redis', frame, 'now')) - arrayAt(dataTable('redis', frame, 'tbTimes'), 0)) * 0.3) + (arrayAt(dataTable('redis', frame, 'tbTimes'), 1) <= (dataTable('redis', frame, 'now'))) * ((dataTable('redis', frame, 'now')) < arrayAt(dataTable('redis', frame, 'tbTimes'), 2)) * min(3, arrayAt(dataTable('redis', frame, 'tbAfter'), 1) + ((dataTable('redis', frame, 'now')) - arrayAt(dataTable('redis', frame, 'tbTimes'), 1)) * 0.3) + (arrayAt(dataTable('redis', frame, 'tbTimes'), 2) <= (dataTable('redis', frame, 'now'))) * ((dataTable('redis', frame, 'now')) < arrayAt(dataTable('redis', frame, 'tbTimes'), 3)) * min(3, arrayAt(dataTable('redis', frame, 'tbAfter'), 2) + ((dataTable('redis', frame, 'now')) - arrayAt(dataTable('redis', frame, 'tbTimes'), 2)) * 0.3) + (arrayAt(dataTable('redis', frame, 'tbTimes'), 3) <= (dataTable('redis', frame, 'now'))) * ((dataTable('redis', frame, 'now')) < arrayAt(dataTable('redis', frame, 'tbTimes'), 4)) * min(3, arrayAt(dataTable('redis', frame, 'tbAfter'), 3) + ((dataTable('redis', frame, 'now')) - arrayAt(dataTable('redis', frame, 'tbTimes'), 3)) * 0.3) + (arrayAt(dataTable('redis', frame, 'tbTimes'), 4) <= (dataTable('redis', frame, 'now'))) * ((dataTable('redis', frame, 'now')) < arrayAt(dataTable('redis', frame, 'tbTimes'), 5)) * min(3, arrayAt(dataTable('redis', frame, 'tbAfter'), 4) + ((dataTable('redis', frame, 'now')) - arrayAt(dataTable('redis', frame, 'tbTimes'), 4)) * 0.3) + (arrayAt(dataTable('redis', frame, 'tbTimes'), 5) <= (dataTable('redis', frame, 'now'))) * ((dataTable('redis', frame, 'now')) < arrayAt(dataTable('redis', frame, 'tbTimes'), 6)) * min(3, arrayAt(dataTable('redis', frame, 'tbAfter'), 5) + ((dataTable('redis', frame, 'now')) - arrayAt(dataTable('redis', frame, 'tbTimes'), 5)) * 0.3) + (arrayAt(dataTable('redis', frame, 'tbTimes'), 6) <= (dataTable('redis', frame, 'now'))) * ((dataTable('redis', frame, 'now')) < arrayAt(dataTable('redis', frame, 'tbTimes'), 7)) * min(3, arrayAt(dataTable('redis', frame, 'tbAfter'), 6) + ((dataTable('redis', frame, 'now')) - arrayAt(dataTable('redis', frame, 'tbTimes'), 6)) * 0.3) + (arrayAt(dataTable('redis', frame, 'tbTimes'), 7) <= (dataTable('redis', frame, 'now'))) * min(3, arrayAt(dataTable('redis', frame, 'tbAfter'), 7) + ((dataTable('redis', frame, 'now')) - arrayAt(dataTable('redis', frame, 'tbTimes'), 7)) * 0.3))", "pointLabelWidth": 5, "pointLabelExpr": "i == 0 ? concat('tokens ', format((((dataTable('redis', frame, 'now')) < arrayAt(dataTable('redis', frame, 'tbTimes'), 0)) * 3 + (arrayAt(dataTable('redis', frame, 'tbTimes'), 0) <= (dataTable('redis', frame, 'now'))) * ((dataTable('redis', frame, 'now')) < arrayAt(dataTable('redis', frame, 'tbTimes'), 1)) * min(3, arrayAt(dataTable('redis', frame, 'tbAfter'), 0) + ((dataTable('redis', frame, 'now')) - arrayAt(dataTable('redis', frame, 'tbTimes'), 0)) * 0.3) + (arrayAt(dataTable('redis', frame, 'tbTimes'), 1) <= (dataTable('redis', frame, 'now'))) * ((dataTable('redis', frame, 'now')) < arrayAt(dataTable('redis', frame, 'tbTimes'), 2)) * min(3, arrayAt(dataTable('redis', frame, 'tbAfter'), 1) + ((dataTable('redis', frame, 'now')) - arrayAt(dataTable('redis', frame, 'tbTimes'), 1)) * 0.3) + (arrayAt(dataTable('redis', frame, 'tbTimes'), 2) <= (dataTable('redis', frame, 'now'))) * ((dataTable('redis', frame, 'now')) < arrayAt(dataTable('redis', frame, 'tbTimes'), 3)) * min(3, arrayAt(dataTable('redis', frame, 'tbAfter'), 2) + ((dataTable('redis', frame, 'now')) - arrayAt(dataTable('redis', frame, 'tbTimes'), 2)) * 0.3) + (arrayAt(dataTable('redis', frame, 'tbTimes'), 3) <= (dataTable('redis', frame, 'now'))) * ((dataTable('redis', frame, 'now')) < arrayAt(dataTable('redis', frame, 'tbTimes'), 4)) * min(3, arrayAt(dataTable('redis', frame, 'tbAfter'), 3) + ((dataTable('redis', frame, 'now')) - arrayAt(dataTable('redis', frame, 'tbTimes'), 3)) * 0.3) + (arrayAt(dataTable('redis', frame, 'tbTimes'), 4) <= (dataTable('redis', frame, 'now'))) * ((dataTable('redis', frame, 'now')) < arrayAt(dataTable('redis', frame, 'tbTimes'), 5)) * min(3, arrayAt(dataTable('redis', frame, 'tbAfter'), 4) + ((dataTable('redis', frame, 'now')) - arrayAt(dataTable('redis', frame, 'tbTimes'), 4)) * 0.3) + (arrayAt(dataTable('redis', frame, 'tbTimes'), 5) <= (dataTable('redis', frame, 'now'))) * ((dataTable('redis', frame, 'now')) < arrayAt(dataTable('redis', frame, 'tbTimes'), 6)) * min(3, arrayAt(dataTable('redis', frame, 'tbAfter'), 5) + ((dataTable('redis', frame, 'now')) - arrayAt(dataTable('redis', frame, 'tbTimes'), 5)) * 0.3) + (arrayAt(dataTable('redis', frame, 'tbTimes'), 6) <= (dataTable('redis', frame, 'now'))) * ((dataTable('redis', frame, 'now')) < arrayAt(dataTable('redis', frame, 'tbTimes'), 7)) * min(3, arrayAt(dataTable('redis', frame, 'tbAfter'), 6) + ((dataTable('redis', frame, 'now')) - arrayAt(dataTable('redis', frame, 'tbTimes'), 6)) * 0.3) + (arrayAt(dataTable('redis', frame, 'tbTimes'), 7) <= (dataTable('redis', frame, 'now'))) * min(3, arrayAt(dataTable('redis', frame, 'tbAfter'), 7) + ((dataTable('redis', frame, 'now')) - arrayAt(dataTable('redis', frame, 'tbTimes'), 7)) * 0.3)), {notation: 'fixed', precision: 2})) : ''"}
+              ],
+              "hlines": [
+                {"y": 3, "color": "#e0b060", "width": 2},
+                {"y": 1, "color": "#e8776f", "width": 2}
+              ],
+              "bands": [
+                {"lo": 0, "hi": 1, "color": "#e8776f", "opacity": 0.1}
+              ]
             }
           ],
           "camera": {
-            "position": [0, -1.8, 19],
-            "target": [0, -1.8, 0]
+            "position": [5.8, -1.8, 23.5],
+            "target": [5.8, -1.8, 0]
           }
         }
       ],

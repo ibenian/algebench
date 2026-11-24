@@ -210,7 +210,7 @@ def timeline(col) -> list[dict]:
     """The traced steps' charts, bound to the run: `col(name)` is the expression for a column of the step's trace."""
     at = lambda i: f"arrayAt({col('tlTimes')}, {i})"
     # A request is lit while it is inside the last ten seconds, and dims as the window slides past it.
-    dots = {"label": f"this user's requests (lit: in the last {WINDOW} s)", "color": DIM, "countExpr": col("tlShown"), "startExpr": f"{at('i')} - 0.12", "endExpr": f"{at('i')} + 0.12",
+    dots = {"label": f"a user's requests (lit: in the last {WINDOW} s)", "legendExpr": f"concat({col('user')}, \"'s requests (lit: in the last {WINDOW} s)\")", "color": DIM, "countExpr": col("tlShown"), "startExpr": f"{at('i')} - 0.12", "endExpr": f"{at('i')} + 0.12",
             "lane": 0, "highlightExpr": inside(at("i"), col("now"))}
     # A dot that is not shown waits before time 0, where neither curve counts it.
     estimate, true, _, _ = _curves(_MARKS, at)
