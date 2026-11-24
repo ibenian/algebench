@@ -274,3 +274,18 @@ test('segmentHitsBox: a drawing that runs through the legend, with or without a 
     assert.equal(segmentHitsBox(7, 2.5, 9, 2.5, box), false);    // stops short of it
     assert.equal(segmentHitsBox(NaN, 2.5, 5, 2.5, box), false);  // a gap in the data draws nothing
 });
+
+test('a chart is sampled again only when a slider moved, unless it reads the clock', async () => {
+    const { chartReadsClock, sliderInputsKey } = await import('/objects/chart.js');
+    // The clock: the name t on its own. Not a longer name, a property, a function, or text in a string.
+    assert.equal(chartReadsClock(['sin(t)']), true);
+    assert.equal(chartReadsClock(['2 * t + 1', 'x']), true);
+    assert.equal(chartReadsClock(["dataTable('trace', frame, 'tokens')", 'tnow + 1', 'max(tokens, 0)', 'i * 20 / 320']), false);
+    assert.equal(chartReadsClock(["concat(user, ' at t')", 'floor(tnow / 10)']), false);
+    assert.equal(chartReadsClock([]), false);
+    // The key changes exactly when a value does.
+    const a = sliderInputsKey({frame: {value: 3}, wq: {values: [1, 2]}});
+    assert.equal(a, sliderInputsKey({frame: {value: 3}, wq: {values: [1, 2]}}));
+    assert.notEqual(a, sliderInputsKey({frame: {value: 4}, wq: {values: [1, 2]}}));
+    assert.notEqual(a, sliderInputsKey({frame: {value: 3}, wq: {values: [1, 5]}}));
+});

@@ -19536,6 +19536,19 @@ function segmentHitsBox(ax, ay, bx, by, box) {
 	}
 	return true;
 }
+/** Whether any of a chart's expressions reads the clock `t` (as a name of its own, not inside another word or a string). */
+function chartReadsClock(sources) {
+	return sources.some((src) => /(^|[^\w.'"])t(?![\w('"])/.test(src.replace(/'[^']*'|"[^"]*"/g, "''")));
+}
+/** The sliders' values as one string: equal strings mean a chart drawn from them would come out the same. */
+function sliderInputsKey(sliders) {
+	let key = "";
+	for (const id in sliders) {
+		const s = sliders[id];
+		key += `${id}=${Array.isArray(s?.values) ? s.values.join(",") : String(s?.value)};`;
+	}
+	return key;
+}
 /** A series with more samples than this is a curve, not points to name one by one. */
 var MAX_NAMED_POINTS = 40;
 /**
@@ -20801,6 +20814,8 @@ function renderChart(el, view) {
 		xLabelFn?.fn,
 		yLabelFn?.fn
 	].filter((x) => !!x);
+	let lastInputs = null, lastSampled = -Infinity;
+	let updateInputs = () => null;
 	const entry = {
 		exprStrings,
 		animState,
@@ -20842,15 +20857,22 @@ function renderChart(el, view) {
 				}
 			});
 			paperKey = "";
+			lastInputs = null;
 			entry.compiledFns = fns();
 		}
 	};
 	chartState.activeAnimExprs.push(entry);
 	const startTime = chartState.sceneStartTime;
+	const timed = chartReadsClock([...exprStrings, ...[...series, ...intervalSets].map((o) => o.legendFn?.src ?? "")]);
+	updateInputs = () => timed ? null : sliderInputsKey(state.sceneSliders);
 	chartState.activeAnimUpdaters.push({
 		animState,
 		updateFrame(nowMs) {
 			const tSec = (nowMs - startTime) / 1e3;
+			const inputs = updateInputs();
+			if (inputs !== null && inputs === lastInputs && nowMs - lastSampled < 2e3) return;
+			lastInputs = inputs;
+			lastSampled = nowMs;
 			try {
 				sample(tSec);
 				place();

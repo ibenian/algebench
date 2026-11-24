@@ -382,6 +382,18 @@ export function segmentHitsBox(ax: number, ay: number, bx: number, by: number, b
     return true;
 }
 
+/** Whether any of a chart's expressions reads the clock `t` (as a name of its own, not inside another word or a string). */
+export function chartReadsClock(sources: readonly string[]): boolean {
+    return sources.some(src => /(^|[^\w.'"])t(?![\w('"])/.test(src.replace(/'[^']*'|"[^"]*"/g, "''")));
+}
+
+/** The sliders' values as one string: equal strings mean a chart drawn from them would come out the same. */
+export function sliderInputsKey(sliders: Record<string, { value?: unknown; values?: unknown } | undefined>): string {
+    let key = '';
+    for (const id in sliders) { const s = sliders[id];key += `${id}=${Array.isArray(s?.values) ? s!.values.join(',') : String(s?.value)};`; }
+    return key;
+}
+
 export interface IntervalBar { s: number; e: number; lane: number; hl: boolean; text: string }
 /** One thing drawn on a chart that the presenter can point at: a bar or a plotted point, with its world corners. */
 export interface ChartMark { about: string; corners: Vec3[] }
@@ -1357,6 +1369,8 @@ export function renderChart(el: Element, view: MathBoxNode) {
         ...rightAxes.flatMap(a => [a.fn?.fn, a.labelFn?.fn]),
         xLabelFn?.fn, yLabelFn?.fn,
     ].filter((x): x is CompiledExpr => !!x);
+    let lastInputs: string | null = null, lastSampled = -Infinity;
+    let updateInputs: () => string | null = () => null;
     const entry: ChartAnimExprEntry = {
         exprStrings, animState, compiledFns: fns(),
         _rebuildFn() {
@@ -1396,16 +1410,27 @@ export function renderChart(el: Element, view: MathBoxNode) {
                 if (!a.fn) { a.dom[0] = NaN; a.dom[1] = NaN; }
             });
             paperKey = '';   // tick labels may have changed with the recompile
+            lastInputs = null;   // and so may every sample
             entry.compiledFns = fns();
         },
     };
     chartState.activeAnimExprs.push(entry);
 
     const startTime = chartState.sceneStartTime;
+    // A chart is a picture of the sliders (the frame of a run among them). Sampled on every animation frame, a
+    // chart of many samples whose expressions look up lesson data costs enough to slow the whole page, so it is
+    // sampled again only when a slider has moved, unless an expression reads the clock: then every frame differs.
+    const timed = chartReadsClock([...exprStrings, ...[...series, ...intervalSets].map(o => o.legendFn?.src ?? '')]);
+    updateInputs = () => timed ? null : sliderInputsKey(state.sceneSliders as Record<string, { value?: unknown; values?: unknown } | undefined>);
     chartState.activeAnimUpdaters.push({
         animState,
         updateFrame(nowMs) {
             const tSec = (nowMs - startTime) / 1000;
+            const inputs = updateInputs();
+            // Unchanged sliders: nothing to redraw. Every two seconds it is sampled anyway, so a chart whose data
+            // changed some other way (a domain function with state of its own) still catches up.
+            if (inputs !== null && inputs === lastInputs && nowMs - lastSampled < 2000) return;
+            lastInputs = inputs;lastSampled = nowMs;
             try {
                 sample(tSec);
                 place();
