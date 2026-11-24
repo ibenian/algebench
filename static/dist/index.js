@@ -28080,6 +28080,7 @@ var JUMP_HOLD_MS = 1e3;
 //#region src/code-panel.ts
 /** The most lines of a node's code its tooltip shows. */
 var NODE_SNIPPET_LINES = 10;
+var clampCodeFont = (size) => Math.max(9, Math.min(48, Math.round(size)));
 /** Where the gutter's arrows meet the line numbers (px from the panel's left edge). */
 var GUTTER_X = 37;
 /** Section tones, in turn, and the structure modes' icons (code-sections.ts). */
@@ -28410,7 +28411,10 @@ function setupCodePanel() {
 	codeFullscreen$1(fullButton);
 	const titleTools = document.createElement("div");
 	titleTools.className = "code-file-tools";
-	titleTools.append(modes, hideCode, copyFile, ask, codePromptsMenu(), fullButton, viewSettingsMenu());
+	const viewTools = document.createElement("span");
+	viewTools.className = "code-view-tools";
+	viewTools.append(fontTools(), fullButton, viewSettingsMenu());
+	titleTools.append(modes, hideCode, copyFile, ask, codePromptsMenu(), viewTools);
 	title.append(titleText, titleTools);
 	const split = document.createElement("div");
 	split.className = "code-tree-resize";
@@ -29406,6 +29410,7 @@ function setupCodePanel() {
 				blurInactive: saved?.blurInactive ?? false,
 				annotations: saved?.annotations ?? true,
 				presentCode: PRESENT_CODE.some(([m]) => m === saved?.presentCode) ? saved.presentCode : "auto",
+				...Number.isFinite(saved?.font) ? { font: clampCodeFont(saved.font) } : {},
 				legacyWatches: Array.isArray(saved?.watches) ? saved.watches.filter((w) => w && typeof w.expr === "string" && typeof w.file === "string" && Number.isInteger(w.line)) : []
 			};
 		} catch {
@@ -29427,6 +29432,46 @@ function setupCodePanel() {
 		try {
 			localStorage.setItem("algebench-code-view", JSON.stringify(kept));
 		} catch {}
+	}
+	/**
+	* The code's font size, as Type along's editor has: A− and A+ in the title bar, the size between them back to
+	* the default. Kept with the panel's other view settings.
+	*/
+	function fontTools() {
+		const wrap = document.createElement("span");
+		wrap.className = "code-font";
+		const button = (text, title) => {
+			const b = document.createElement("button");
+			b.type = "button";
+			b.textContent = text;
+			b.title = title;
+			b.setAttribute("aria-label", title);
+			return b;
+		};
+		const down = button("A−", "Smaller code"), size = button("", "Back to the default size"), up = button("A+", "Larger code");
+		const now = () => settings.font ?? 12;
+		const paint = () => {
+			host.style.setProperty("--code-font", `${now()}px`);
+			size.textContent = String(now());
+			down.disabled = now() <= 9;
+			up.disabled = now() >= 48;
+		};
+		const set = (next) => {
+			if (next === void 0) delete settings.font;
+			else settings.font = clampCodeFont(next);
+			paint();
+			saveSettings();
+			renderInline();
+			lastScopeKey = "";
+			renderStructure();
+			floatLine(null);
+		};
+		down.addEventListener("click", () => set(now() - 1));
+		up.addEventListener("click", () => set(now() + 1));
+		size.addEventListener("click", () => set(void 0));
+		wrap.append(down, size, up);
+		paint();
+		return wrap;
 	}
 	function viewSettingsMenu() {
 		const wrap = document.createElement("span");
@@ -29688,6 +29733,7 @@ function setupCodePanel() {
 		}), ...tags.length ? ask("code-values-ask") : []);
 		float.replaceChildren(line, ...cond ? [cond] : [], ...ask("code-line-ask"), ...tags.length ? [values] : []);
 		float.classList.toggle("executing", !!row?.classList.contains("execution-line"));
+		float.style.setProperty("--code-font", host.style.getPropertyValue("--code-font") || `12px`);
 		float.hidden = false;
 		const at = code.getBoundingClientRect(), width = float.getBoundingClientRect().width;
 		float.style.left = `${Math.max(8, Math.min(at.left, window.innerWidth - 8 - width))}px`;

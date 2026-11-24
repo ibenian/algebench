@@ -5711,6 +5711,14 @@ html[data-theme*="light"] .plan-panel { --plan-done: #2f8a55; }
 [aria-pressed="true"] > .code-hide-icon .code-hide-slash { display: inline; }
 .cp-tool > .code-hide-icon { width: 13px; height: 13px; margin-right: 5px; vertical-align: -2px; }
 .code-hide-btn[aria-pressed="true"] { opacity: 1; color: var(--accent-color); background: color-mix(in srgb, var(--accent-color) 22%, transparent); }
+/* Font size, fullscreen and settings stay on one line together when the title bar's tools wrap. */
+.code-view-tools { flex: none; display: inline-flex; flex-wrap: nowrap; align-items: center; gap: 8px; }
+/* The code's font size: A−, the size, A+, as on Type along's editor. */
+.code-font { flex: none; display: inline-flex; align-items: center; gap: 2px; }
+.code-font button { min-height: 20px; padding: 0 5px; font: 600 11px/18px system-ui, sans-serif; color: var(--text-color); background: transparent;
+  border: 1px solid transparent; border-radius: 6px; cursor: pointer; opacity: .7; }
+.code-font button:hover:not(:disabled) { opacity: 1; border-color: var(--border-color); background: var(--panel-bg); }
+.code-font button:disabled { opacity: .3; cursor: default; }
 .code-view-settings-btn { padding: 2px 1px; font-size: 14px; line-height: 1.2; color: var(--text-color); background: transparent; border: 1px solid transparent; border-radius: 6px; cursor: pointer; opacity: .7; }
 .code-view-settings-btn:hover, .code-view-settings-btn[aria-expanded="true"] { opacity: 1; border-color: var(--border-color); background: var(--panel-bg); }
 .code-view-menu {
@@ -5786,7 +5794,7 @@ html[data-theme*="light"] .plan-panel { --plan-done: #2f8a55; }
 .code-inline-values { display: flex; gap: 6px; align-items: center; padding: 0 12px 0 10px; }
 .code-inline-value {
     display: inline-block; max-width: 22ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-    padding: 0 6px; font-size: 11px; line-height: 17px; color: color-mix(in srgb, var(--text-color) 80%, transparent);
+    padding: 0 6px; font-size: calc(var(--code-font, 12px) - 1px); line-height: calc(var(--code-font, 12px) + 5px); color: color-mix(in srgb, var(--text-color) 80%, transparent);
     border: 1px solid color-mix(in srgb, var(--accent-color) 35%, var(--border-color)); border-radius: 5px;
     background: color-mix(in srgb, var(--accent-color) 7%, var(--panel-bg));
 }
@@ -5799,7 +5807,7 @@ html[data-theme*="light"] .plan-panel { --plan-done: #2f8a55; }
     position: fixed; z-index: 8990; pointer-events: none; transform: translateY(-50%);
     /* The line's own flex layout and line height, so its parts sit exactly where they do in the line. */
     display: flex; padding: 0; border-radius: 7px;
-    background: var(--panel-bg); box-shadow: 0 4px 14px #0006; font: 12px/1.9 ui-monospace, monospace;
+    background: var(--panel-bg); box-shadow: 0 4px 14px #0006; font: var(--code-font, 12px)/1.9 ui-monospace, monospace;
 }
 .code-inline-float[hidden] { display: none; }
 .code-inline-float .ai-ask-btn { opacity: 1; }
@@ -5807,7 +5815,7 @@ html[data-theme*="light"] .plan-panel { --plan-done: #2f8a55; }
    its values and ✦ buttons take it, so following them past the code view's edge keeps the float up. */
 .code-inline-float .code-inline-values, .code-inline-float .ai-ask-btn { pointer-events: auto; }
 .code-inline-float .code-inline-value { max-width: none; overflow: visible; color: var(--text-color); }
-.code-inline-float-code { white-space: pre; font: 12px/1.9 ui-monospace, monospace; padding: 0 14px 0 0; color: var(--text-color); }
+.code-inline-float-code { white-space: pre; font: var(--code-font, 12px)/1.9 ui-monospace, monospace; padding: 0 14px 0 0; color: var(--text-color); }
 .code-inline-float.executing { background: color-mix(in srgb, var(--accent-color) 13%, var(--panel-bg)); }
 .code-inline-float.executing .code-inline-value { border-color: color-mix(in srgb, var(--accent-color) 70%, transparent); }
 .code-source { flex: 1; overflow: auto; min-height: 100px; padding-bottom: 20px; position: relative; }
@@ -5841,10 +5849,10 @@ html[data-theme*="light"] .plan-panel { --plan-done: #2f8a55; }
 .code-line-number { transition: color .4s, opacity .4s; }
 .code-line-number.jump-lit { color: var(--accent-color); opacity: 1; font-weight: 700; }
 .code-line-number.calling { color: #d36ba6; opacity: 1; }
-.code-line { display: flex; min-width: max-content; font: 12px/1.9 ui-monospace, monospace; border-left: 3px solid transparent; }
+.code-line { display: flex; min-width: max-content; font: var(--code-font, 12px)/1.9 ui-monospace, monospace; border-left: 3px solid transparent; }
 .code-line code { white-space: pre; padding-right: 14px; font: inherit; user-select: text; }
 /* The executing if/while line's test: ✅ true, ❌ false (code-panel.ts paintConditions). */
-.code-cond { margin: 0 6px 0 -8px; font-size: 11px; line-height: 1; align-self: center; position: relative; top: 1px; user-select: none; }
+.code-cond { margin: 0 6px 0 -8px; font-size: calc(var(--code-font, 12px) - 1px); line-height: 1; align-self: center; position: relative; top: 1px; user-select: none; }
 /* ✦ on each line: after the code (the line alone) and after its values (the line through them); shown while
    the line is hovered or selected. */
 .ai-ask-btn.code-line-ask, .ai-ask-btn.code-values-ask { width: 16px; height: 16px; align-self: center; top: 0; }

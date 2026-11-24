@@ -23,6 +23,9 @@ import type { CodeReference, CodeFunction, CodeCall, CodeUse, CodeUseKind, CodeU
 import type { CodeFile, FileTree } from '/code-panel-model.js';
 import { highlightCode, lineTokens, paintTokens, wrapColumns } from '/code-highlight.js';
 import { CODE_PROMPTS, LINE_PROMPT, LINE_VALUES_PROMPT, codePromptMessage, explainPrompt, execNodePrompt, repeatedCallsPrompt } from '/code-prompts.js';
+/** The Code panel's font size: its default and the range A− and A+ move within (Type along's editor has the same). */
+export const CODE_FONT=12,CODE_FONT_MIN=9,CODE_FONT_MAX=48;
+export const clampCodeFont=(size:number):number=>Math.max(CODE_FONT_MIN,Math.min(CODE_FONT_MAX,Math.round(size)));
 import type { CodePrompt } from '/code-prompts.js';
 import { codeSections, sectionAt, sectionsOutline, sectionPrompt, STRUCTURE_MODES } from '/code-sections.js';
 import type { CodeSection, StructureMode } from '/code-sections.js';
@@ -276,7 +279,10 @@ export function setupCodePanel(): void {
     codeFullscreen(fullButton);
     // The path on the left, its controls in a column of their own that wraps within itself when the pane is narrow.
     const titleTools=document.createElement('div');titleTools.className='code-file-tools';
-    titleTools.append(modes,hideCode,copyFile,ask,codePromptsMenu(),fullButton,viewSettingsMenu());
+    // How the panel looks (font size, fullscreen, settings) is one group: when the bar wraps, the three go together.
+    const viewTools=document.createElement('span');viewTools.className='code-view-tools';
+    viewTools.append(fontTools(),fullButton,viewSettingsMenu());
+    titleTools.append(modes,hideCode,copyFile,ask,codePromptsMenu(),viewTools);
     title.append(titleText,titleTools);
     // The edge between the file list and the code resizes them, as Type along's top edge does: the code starts at
     // its usual height; a drag gives it more or less room (kept per browser), a double-click restores it.
@@ -957,6 +963,8 @@ export function setupCodePanel(): void {
     /** View settings ("⚙", top right): inline values on or off, and which variables show them. Kept per browser. */
     // legacyWatches: watches saved here before they moved to IndexedDB, read once to move them, never written back.
     type ViewSettings={inline:boolean;onHover:boolean;hidden:string[];structureMode:StructureMode;structureRunning:boolean;blurInactive:boolean;annotations:boolean;presentCode:PresentCodeSetting;
+        /** The code's font size in px; absent means the default. */
+        font?:number;
         legacyWatches:Omit<Watch,'lesson'>[]};
     function loadSettings():ViewSettings {
         try{
@@ -965,6 +973,7 @@ export function setupCodePanel(): void {
                 structureMode:STRUCTURE_MODES.includes(saved?.structureMode as StructureMode)?saved!.structureMode!:'plain',
                 structureRunning:saved?.structureRunning??true,blurInactive:saved?.blurInactive??false,annotations:saved?.annotations??true,
                 presentCode:PRESENT_CODE.some(([m])=>m===saved?.presentCode)?saved!.presentCode!:'auto',
+                ...(Number.isFinite(saved?.font)?{font:clampCodeFont(saved!.font!)}:{}),
                 legacyWatches:Array.isArray((saved as {watches?:unknown}|null)?.watches)?((saved as {watches:Omit<Watch,'lesson'>[]}).watches)
                     .filter(w=>w&&typeof w.expr==='string'&&typeof w.file==='string'&&Number.isInteger(w.line)):[]};
         }catch{return {inline:true,onHover:true,hidden:[],structureMode:'plain',structureRunning:true,blurInactive:false,annotations:true,presentCode:'auto',legacyWatches:[]};}
@@ -973,6 +982,34 @@ export function setupCodePanel(): void {
         // Watches live in IndexedDB: the view settings stay small.
         const {legacyWatches:_moved,...kept}=settings;
         try{localStorage.setItem('algebench-code-view',JSON.stringify(kept));}catch{/* private mode: settings last the session */}
+    }
+    /**
+     * The code's font size, as Type along's editor has: A− and A+ in the title bar, the size between them back to
+     * the default. Kept with the panel's other view settings.
+     */
+    function fontTools() {
+        const wrap=document.createElement('span');wrap.className='code-font';
+        const button=(text:string,title:string)=>{const b=document.createElement('button');b.type='button';b.textContent=text;b.title=title;b.setAttribute('aria-label',title);return b;};
+        const down=button('A−','Smaller code'),size=button('','Back to the default size'),up=button('A+','Larger code');
+        const now=()=>settings.font??CODE_FONT;
+        const paint=()=>{
+            host!.style.setProperty('--code-font',`${now()}px`);
+            size.textContent=String(now());
+            down.disabled=now()<=CODE_FONT_MIN;up.disabled=now()>=CODE_FONT_MAX;
+        };
+        const set=(next:number|undefined)=>{
+            if(next===undefined)delete settings.font;else settings.font=clampCodeFont(next);
+            paint();saveSettings();
+            // What is laid out by the code's size is laid out again: the inline values and the section blocks. A line
+            // shown in full over the page is put away; it comes back at the new size when pointed at.
+            renderInline();lastScopeKey='';renderStructure();floatLine(null);
+        };
+        down.addEventListener('click',()=>set(now()-1));
+        up.addEventListener('click',()=>set(now()+1));
+        size.addEventListener('click',()=>set(undefined));
+        wrap.append(down,size,up);
+        paint();
+        return wrap;
     }
     function viewSettingsMenu() {
         const wrap=document.createElement('span');wrap.className='code-view-settings';
@@ -1132,6 +1169,8 @@ export function setupCodePanel(): void {
         values.append(...tags.map(t=>{const copy=document.createElement('span');copy.className=t.className;copy.textContent=t.textContent;return copy;}),...(tags.length?ask('code-values-ask'):[]));
         float.replaceChildren(line,...(cond?[cond]:[]),...ask('code-line-ask'),...(tags.length?[values]:[]));
         float.classList.toggle('executing',!!row?.classList.contains('execution-line'));
+        // The float lives on the page, outside the panel, so the panel's font size is handed to it.
+        float.style.setProperty('--code-font',host!.style.getPropertyValue('--code-font')||`${CODE_FONT}px`);
         float.hidden=false;
         const at=code!.getBoundingClientRect(),width=float.getBoundingClientRect().width;
         // Exactly over the line's code; moved left only as far as it takes to stay inside the window.
