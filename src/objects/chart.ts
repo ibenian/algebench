@@ -226,15 +226,42 @@ export function chooseLabelPlacement<T extends { left: number; top: number }>(
     plot: LabelBox,
     startAt: number,
     occupancy: { overlaps(b: LabelBox): boolean },
+    rotate = candidates.length,
 ): T {
-    const offset = candidates.length ? ((startAt % candidates.length) + candidates.length) % candidates.length : 0;
-    const ordered = candidates.slice(offset).concat(candidates.slice(0, offset));
+    // Only the first `rotate` (the positions touching the point) take turns; places further out stay nearest first.
+    const n = Math.min(rotate, candidates.length);
+    const offset = n ? ((startAt % n) + n) % n : 0;
+    const ordered = candidates.slice(offset, n).concat(candidates.slice(0, offset), candidates.slice(n));
     const boxOf = (c: T): LabelBox => ({ left: c.left, top: c.top, right: c.left + tw, bottom: c.top + th });
     const inPlot = (b: LabelBox) => b.left >= plot.left && b.right <= plot.right
         && b.top >= plot.top && b.bottom <= plot.bottom;
     return ordered.find(c => { const b = boxOf(c); return inPlot(b) && !occupancy.overlaps(b); })
         || ordered.find(c => inPlot(boxOf(c)))
         || candidates[0]!;
+}
+
+/** Where a point's label may stand: `left`/`top` of its box, and whether it stands off the point (drawn with a leader line). */
+export interface LabelSpot { left: number; top: number; far: boolean }
+
+/**
+ * The places tried for one point's label, nearest first: the eight positions touching the point, then rings further
+ * out (`rings` of them, each one label height or width more), so a crowded label moves to the nearest clear place
+ * instead of covering another. Boxes are `tw` x `th` paper pixels; the point is at (`px`, `py`), `gap` from its label.
+ */
+export function labelCandidates(px: number, py: number, tw: number, th: number, gap: number, rings = 6): LabelSpot[] {
+    const near = [
+        [-tw / 2, -gap - th], [-tw / 2, gap], [-gap - tw, -th / 2], [gap, -th / 2],
+        [-gap - tw, -gap - th], [gap, -gap - th], [-gap - tw, gap], [gap, gap],
+    ];
+    const out: LabelSpot[] = near.map(([dx, dy]) => ({ left: px + dx!, top: py + dy!, far: false }));
+    const stepY = th + gap, stepX = tw / 2 + gap;
+    for (let r = 1; r <= rings; r++) {
+        // Straight up and down first (a label above or below its point reads best), then the diagonals, then sideways.
+        for (const [dx, dy] of [[0, -r], [0, r], [-1, -r], [1, -r], [-1, r], [1, r], [-r, 0], [r, 0]]) {
+            out.push({ left: px - tw / 2 + dx! * stepX, top: py + (dy! < 0 ? -gap - th : dy! > 0 ? gap : -th / 2) + dy! * stepY, far: true });
+        }
+    }
+    return out;
 }
 
 export function autoDomain(values: number[], pad = 0.05): [number, number] {
@@ -1228,6 +1255,17 @@ export function renderChart(el: Element, view: MathBoxNode) {
         // Cell size is the gap-inflated label height, so a box spans a
         // couple of cells and a test reads a couple more.
         const occupancy = makeLabelOccupancy(pxPer * 0.5);
+        const plot = { left: X(0), right: X(W), top: Y(H), bottom: Y(0) };
+        // The labelled dots themselves are taken first, so no label is placed over another series' dot.
+        for (const sr of series) {
+            if (sr.kind !== 'points' || !sr.pointLabelSrc) continue;
+            sr.pointLabels.forEach((txt, i) => {
+                const x = sr.px[i]!, y = sr.py[i]!;
+                if (!txt || !Number.isFinite(x) || !Number.isFinite(y) || x < xDom[0] || x > xDom[1] || y < yDom[0] || y > yDom[1]) return;
+                const [h, v] = toPlane(x, y), r = Math.max(2, pxPer * 0.05);
+                occupancy.add({ left: X(h) - r, top: Y(v) - r, right: X(h) + r, bottom: Y(v) + r });
+            });
+        }
         for (const sr of series) {
             if (sr.kind !== 'points' || !sr.pointLabelSrc) continue;
             sr.pointLabels.forEach((txt, i) => {
@@ -1244,21 +1282,19 @@ export function renderChart(el: Element, view: MathBoxNode) {
                 const measured = measureLatex(txt);
                 const tw = measured.w * fontPx / 100, th = measured.h * fontPx / 100;
                 const px = X(h), py = Y(v), gap = Math.max(5, pxPer * 0.09);
-                const candidates = [
-                    { x: px, y: py - gap, align: 'center' as const, vAlign: 'bottom' as const, left: px - tw / 2, top: py - gap - th },
-                    { x: px, y: py + gap, align: 'center' as const, vAlign: 'top' as const, left: px - tw / 2, top: py + gap },
-                    { x: px - gap, y: py, align: 'right' as const, vAlign: 'middle' as const, left: px - gap - tw, top: py - th / 2 },
-                    { x: px + gap, y: py, align: 'left' as const, vAlign: 'middle' as const, left: px + gap, top: py - th / 2 },
-                    { x: px - gap, y: py - gap, align: 'right' as const, vAlign: 'bottom' as const, left: px - gap - tw, top: py - gap - th },
-                    { x: px + gap, y: py - gap, align: 'left' as const, vAlign: 'bottom' as const, left: px + gap, top: py - gap - th },
-                    { x: px - gap, y: py + gap, align: 'right' as const, vAlign: 'top' as const, left: px - gap - tw, top: py + gap },
-                    { x: px + gap, y: py + gap, align: 'left' as const, vAlign: 'top' as const, left: px + gap, top: py + gap },
-                ];
-                const plot = { left: X(0), right: X(W), top: Y(H), bottom: Y(0) };
-                const chosen = chooseLabelPlacement(candidates, tw, th, plot, i, occupancy);
+                // The nearest clear place, from the eight around the point out to rings further off. This runs only when
+                // the paper is repainted (a label's text or a point moved), never on a frame where nothing changed.
+                const chosen = chooseLabelPlacement(labelCandidates(px, py, tw, th, gap), tw, th, plot, i, occupancy, 8);
                 occupancy.add({ left: chosen.left, top: chosen.top, right: chosen.left + tw, bottom: chosen.top + th });
-                drawLatex(ctx, txt, chosen.x, chosen.y, {
-                    fontPx, color: css(sr.color), align: chosen.align, vAlign: chosen.vAlign,
+                if (chosen.far) {
+                    // A label moved off its point keeps a faint line back to it, from the box's nearest edge.
+                    const ex = Math.min(Math.max(px, chosen.left), chosen.left + tw), ey = Math.min(Math.max(py, chosen.top), chosen.top + th);
+                    ctx.strokeStyle = css(sr.color, 0.55);
+                    ctx.lineWidth = Math.max(1, pxPer * 0.015);
+                    ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(ex, ey); ctx.stroke();
+                }
+                drawLatex(ctx, txt, chosen.left, chosen.top, {
+                    fontPx, color: css(sr.color), align: 'left', vAlign: 'top',
                 });
             });
         }

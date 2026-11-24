@@ -80,6 +80,30 @@ test('a label outside the plot is rejected, and one that fits nowhere still gets
     assert.equal(chooseLabelPlacement(allOut, 20, 10, plot, 0, occ).tag, 'a');
 });
 
+test('crowded labels move out to the nearest clear place instead of overlapping', async () => {
+    const { makeLabelOccupancy, chooseLabelPlacement, labelCandidates } = await import('/objects/chart.js');
+    const plot = { left: 0, top: 0, right: 400, bottom: 300 };
+    const occ = makeLabelOccupancy(10);
+    const overlap = (a: {left: number; top: number}, b: {left: number; top: number}, tw: number, th: number) =>
+        a.left < b.left + tw && b.left < a.left + tw && a.top < b.top + th && b.top < a.top + th;
+    // Five labels on points a few pixels apart, more than the eight places around one point could keep apart near the
+    // plot's top edge: every one still finds a box of its own, inside the plot.
+    const placed: {left: number; top: number; far: boolean}[] = [];
+    for (let k = 0; k < 5; k++) {
+        const c = chooseLabelPlacement(labelCandidates(200 + k * 4, 12, 60, 12, 5), 60, 12, plot, k, occ, 8);
+        occ.add({ left: c.left, top: c.top, right: c.left + 60, bottom: c.top + 12 });
+        placed.push(c);
+    }
+    for (const c of placed) assert.ok(c.left >= 0 && c.left + 60 <= 400 && c.top >= 0 && c.top + 12 <= 300);
+    for (let i = 0; i < placed.length; i++) for (let j = i + 1; j < placed.length; j++)
+        assert.ok(!overlap(placed[i]!, placed[j]!, 60, 12), `labels ${i} and ${j} overlap`);
+    assert.ok(placed.some(c => c.far), 'some label had to move off its point');
+    // Rings come after the near places, nearest first.
+    const cands = labelCandidates(100, 100, 20, 10, 5, 2);
+    assert.equal(cands.length, 8 + 2 * 8);
+    assert.ok(cands.slice(0, 8).every(c => !c.far) && cands.slice(8).every(c => c.far));
+});
+
 test('startAt rotates the preference order so a row of points does not stack one way', async () => {
     const { makeLabelOccupancy, chooseLabelPlacement } = await import('/objects/chart.js');
     const plot = { left: 0, top: 0, right: 500, bottom: 500 };

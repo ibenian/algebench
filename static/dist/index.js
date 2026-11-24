@@ -19442,9 +19442,10 @@ function makeLabelOccupancy(cellPx) {
 * `startAt` rotates the preference order per sample, which stops a row of
 * points from stacking every label in the same direction.
 */
-function chooseLabelPlacement(candidates, tw, th, plot, startAt, occupancy) {
-	const offset = candidates.length ? (startAt % candidates.length + candidates.length) % candidates.length : 0;
-	const ordered = candidates.slice(offset).concat(candidates.slice(0, offset));
+function chooseLabelPlacement(candidates, tw, th, plot, startAt, occupancy, rotate = candidates.length) {
+	const n = Math.min(rotate, candidates.length);
+	const offset = n ? (startAt % n + n) % n : 0;
+	const ordered = candidates.slice(offset, n).concat(candidates.slice(0, offset), candidates.slice(n));
 	const boxOf = (c) => ({
 		left: c.left,
 		top: c.top,
@@ -19456,6 +19457,43 @@ function chooseLabelPlacement(candidates, tw, th, plot, startAt, occupancy) {
 		const b = boxOf(c);
 		return inPlot(b) && !occupancy.overlaps(b);
 	}) || ordered.find((c) => inPlot(boxOf(c))) || candidates[0];
+}
+/**
+* The places tried for one point's label, nearest first: the eight positions touching the point, then rings further
+* out (`rings` of them, each one label height or width more), so a crowded label moves to the nearest clear place
+* instead of covering another. Boxes are `tw` x `th` paper pixels; the point is at (`px`, `py`), `gap` from its label.
+*/
+function labelCandidates(px, py, tw, th, gap, rings = 6) {
+	const out = [
+		[-tw / 2, -gap - th],
+		[-tw / 2, gap],
+		[-gap - tw, -th / 2],
+		[gap, -th / 2],
+		[-gap - tw, -gap - th],
+		[gap, -gap - th],
+		[-gap - tw, gap],
+		[gap, gap]
+	].map(([dx, dy]) => ({
+		left: px + dx,
+		top: py + dy,
+		far: false
+	}));
+	const stepY = th + gap, stepX = tw / 2 + gap;
+	for (let r = 1; r <= rings; r++) for (const [dx, dy] of [
+		[0, -r],
+		[0, r],
+		[-1, -r],
+		[1, -r],
+		[-1, r],
+		[1, r],
+		[-r, 0],
+		[r, 0]
+	]) out.push({
+		left: px - tw / 2 + dx * stepX,
+		top: py + (dy < 0 ? -gap - th : dy > 0 ? gap : -th / 2) + dy * stepY,
+		far: true
+	});
+	return out;
 }
 function autoDomain(values, pad = .05) {
 	let lo = Infinity, hi = -Infinity;
@@ -20568,6 +20606,26 @@ function renderChart(el, view) {
 			rightPen += pxPer * .12;
 		});
 		const occupancy = makeLabelOccupancy(pxPer * .5);
+		const plot = {
+			left: X(0),
+			right: X(W),
+			top: Y(H),
+			bottom: Y(0)
+		};
+		for (const sr of series) {
+			if (sr.kind !== "points" || !sr.pointLabelSrc) continue;
+			sr.pointLabels.forEach((txt, i) => {
+				const x = sr.px[i], y = sr.py[i];
+				if (!txt || !Number.isFinite(x) || !Number.isFinite(y) || x < xDom[0] || x > xDom[1] || y < yDom[0] || y > yDom[1]) return;
+				const [h, v] = toPlane(x, y), r = Math.max(2, pxPer * .05);
+				occupancy.add({
+					left: X(h) - r,
+					top: Y(v) - r,
+					right: X(h) + r,
+					bottom: Y(v) + r
+				});
+			});
+		}
 		for (const sr of series) {
 			if (sr.kind !== "points" || !sr.pointLabelSrc) continue;
 			sr.pointLabels.forEach((txt, i) => {
@@ -20577,89 +20635,28 @@ function renderChart(el, view) {
 				const fontPx = Math.min(pxPer * .34, fitLatexPx(txt, pxPer * sr.pointLabelWidth, pxPer * .7));
 				const measured = measureLatex(txt);
 				const tw = measured.w * fontPx / 100, th = measured.h * fontPx / 100;
-				const px = X(h), py = Y(v), gap = Math.max(5, pxPer * .09);
-				const chosen = chooseLabelPlacement([
-					{
-						x: px,
-						y: py - gap,
-						align: "center",
-						vAlign: "bottom",
-						left: px - tw / 2,
-						top: py - gap - th
-					},
-					{
-						x: px,
-						y: py + gap,
-						align: "center",
-						vAlign: "top",
-						left: px - tw / 2,
-						top: py + gap
-					},
-					{
-						x: px - gap,
-						y: py,
-						align: "right",
-						vAlign: "middle",
-						left: px - gap - tw,
-						top: py - th / 2
-					},
-					{
-						x: px + gap,
-						y: py,
-						align: "left",
-						vAlign: "middle",
-						left: px + gap,
-						top: py - th / 2
-					},
-					{
-						x: px - gap,
-						y: py - gap,
-						align: "right",
-						vAlign: "bottom",
-						left: px - gap - tw,
-						top: py - gap - th
-					},
-					{
-						x: px + gap,
-						y: py - gap,
-						align: "left",
-						vAlign: "bottom",
-						left: px + gap,
-						top: py - gap - th
-					},
-					{
-						x: px - gap,
-						y: py + gap,
-						align: "right",
-						vAlign: "top",
-						left: px - gap - tw,
-						top: py + gap
-					},
-					{
-						x: px + gap,
-						y: py + gap,
-						align: "left",
-						vAlign: "top",
-						left: px + gap,
-						top: py + gap
-					}
-				], tw, th, {
-					left: X(0),
-					right: X(W),
-					top: Y(H),
-					bottom: Y(0)
-				}, i, occupancy);
+				const px = X(h), py = Y(v);
+				const chosen = chooseLabelPlacement(labelCandidates(px, py, tw, th, Math.max(5, pxPer * .09)), tw, th, plot, i, occupancy, 8);
 				occupancy.add({
 					left: chosen.left,
 					top: chosen.top,
 					right: chosen.left + tw,
 					bottom: chosen.top + th
 				});
-				drawLatex(ctx, txt, chosen.x, chosen.y, {
+				if (chosen.far) {
+					const ex = Math.min(Math.max(px, chosen.left), chosen.left + tw), ey = Math.min(Math.max(py, chosen.top), chosen.top + th);
+					ctx.strokeStyle = css(sr.color, .55);
+					ctx.lineWidth = Math.max(1, pxPer * .015);
+					ctx.beginPath();
+					ctx.moveTo(px, py);
+					ctx.lineTo(ex, ey);
+					ctx.stroke();
+				}
+				drawLatex(ctx, txt, chosen.left, chosen.top, {
 					fontPx,
 					color: css(sr.color),
-					align: chosen.align,
-					vAlign: chosen.vAlign
+					align: "left",
+					vAlign: "top"
 				});
 			});
 		}
