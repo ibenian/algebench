@@ -105,9 +105,33 @@ def run() -> dict:
     # A last step plays the same mechanism as it is written for Redis, on its own code and its own run.
     frames, decisions = on_redis.run_part()
     out["frames"]["redis"], out["files"], out["redis_decisions"] = frames, {"redis": on_redis.ID}, decisions
-    rc.fields(sim.frames, dues)
-    rc.fields(frames, dues)
+    for fs in (sim.frames, frames):
+        rc.fields(fs, dues)
+        due_at(fs)
     return out
+
+
+def due_at(frames: list[dict]) -> None:
+    """Adds `rcDue_<user>` to each frame: when that user's next request is due as the code stands at this line. The user
+    being decided has the value of the function's own `due` once a line has set it; everyone else, what the store holds."""
+    for f in frames:
+        stored = {key.split(":")[-1]: val for key, val in zip(f["keys"], f["vals"])}
+        for user in rc.charted(frames):
+            live = f["dueText"].split("= ")[-1] if user == f["user"] and "= " in f["dueText"] else None
+            value = live if live is not None and live.replace(".", "").replace("/", "").isdigit() else stored.get(user)
+            f[f"rcDue_{user}"] = round(float(Fraction(str(value))), 4) if value is not None else rc.FAR
+    # The interval an accepted request adds: from the line that adds it to the end of that request, `rcJumpFrom` and `rcJumpTo`
+    # are the due time before and after it (FAR before that line, and for a request that is refused).
+    jump, request, before = None, None, None
+    for f in frames:
+        if f["request"] != request:
+            jump, request, before = None, f["request"], None
+        live = f["dueText"].split("= ")[-1] if "= " in f["dueText"] else ""
+        now_due = Fraction(live) if live.replace(".", "").replace("/", "").isdigit() else None
+        if now_due is not None and before is not None and now_due - before == INTERVAL:
+            jump = (before, now_due)
+        before = now_due if now_due is not None else before
+        f["rcJumpFrom"], f["rcJumpTo"] = (round(float(jump[0]), 4), round(float(jump[1]), 4)) if jump else (rc.FAR, rc.FAR)
 
 
 # ── The playground: the scene's first step, the schedule's arithmetic as two charts under sliders ──
@@ -236,5 +260,11 @@ def timeline(col, frames: list[dict]) -> list[dict]:
     """How far ahead of `t` a user's schedule stands: the due time their latest request left, less `t`, never below 0."""
     ahead = lambda at, t: rc.pieces(lambda j: at("Times", j), t, lambda j: f"max(0, {at('After', j)} - {t})")
     top = TOLERANCE + INTERVAL + 1
-    return rc.charts(col, frames, value=ahead, title="due - now: seconds each user is ahead", top=top, digits=1, unit=" s", ok="accepted",
+    # The step `due ← due + interval` takes, as a segment from the old due time to the new one, just under the user's due label.
+    y = f"{top} * (0.86 - 0.09 * {col('rcWho')})"
+    lo, hi = col("rcJumpFrom"), col("rcJumpTo")
+    jump = [{"id": "jump", "label": "+ interval: one accepted request", "color": rc.AMBER, "width": 2.5, "n": 2, "xExpr": f"{lo} + i * ({hi} - {lo})", "yExpr": y},
+            {"id": "jump-ends", "color": rc.AMBER, "kind": "points", "size": 6, "n": 2, "xExpr": f"{lo} + i * ({hi} - {lo})", "yExpr": y,
+             "pointLabelWidth": 4, "pointLabelExpr": f"i == 0 ? '+ interval = {INTERVAL} s' : ''"}]
+    return rc.charts(col, frames, value=ahead, title="due - now: seconds each user is ahead", top=top, digits=1, unit=" s", ok="accepted", mark="Due", mark_label="due: when the next request is due", mark_tag="due", more=jump,
                      lines=[{"y": TOLERANCE, "color": rc.RED, "width": 2}], bands=[{"lo": TOLERANCE, "hi": top, "color": rc.RED, "opacity": 0.1}])

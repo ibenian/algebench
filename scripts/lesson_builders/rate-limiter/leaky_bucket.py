@@ -3,6 +3,7 @@ from fractions import Fraction
 
 import leaky_bucket_redis as on_redis
 import token_bucket
+import token_bucket_redis
 import runcharts as rc
 from common import LIMIT, REJECT, Sim, fmt, run_parts
 
@@ -182,10 +183,10 @@ REWRITES = [
 ]
 
 
-def code_derivation(start: str) -> tuple[list[dict], str]:
+def code_derivation(start: str, rewrites: list = REWRITES) -> tuple[list[dict], str]:
     """The derivation's steps, each with the code as it stands after it, and the code they end on."""
     code, steps = start, []
-    for sid, title, description, leap, edits in REWRITES:
+    for sid, title, description, leap, edits in rewrites:
         for old, new in edits:
             assert code.count(old) == 1, old
             code = code.replace(old, new)
@@ -195,6 +196,52 @@ def code_derivation(start: str) -> tuple[list[dict], str]:
 
 _CODE_STEPS, CODE_END = code_derivation(token_bucket.PSEUDOCODE)
 assert CODE_END == PSEUDOCODE, "the code derivation must end on the leaky bucket's pseudocode"
+
+# The same derivation on the Redis scripts: the token bucket's Lua, rewritten until it is the leaky bucket's. Every step leaves a
+# script that runs; the same change of variable (level = capacity - tokens) carries it, and the one new behaviour is the answer.
+LUA_REWRITES = [
+    ("lua-store-level", "Store the level instead of the tokens",
+     "Read and write the hash's level field, and turn it into tokens as soon as it is read, so the rest of the script is untouched. "
+     "A bucket that does not exist yet is empty (level 0), which is the same as full of tokens.",
+     {"insight": "The leaky bucket's level is the tokens missing from a full token bucket: level = capacity - tokens.",
+      "reasoning": "Storing either number is enough to rebuild the other, so the script can change what it keeps in Redis without changing a single decision.",
+      "expertPrompt": "Ask what the hash should hold for a brand-new bucket in each version, and why capacity tokens and level 0 are the same bucket.",
+      "verification": "The learner can say why the default changes from capacity to 0 when the field changes from tokens to level.",
+      "visualization": {"focus": "the level field of ada's hash", "scene": ID, "step": "redis"}},
+     [("-- The token bucket's script", "-- The leaky bucket's script"),
+      ("-- Read both fields of the hash. A bucket that does not exist yet is full, as of now.\nlocal fields = redis.call('HMGET', KEYS[1], 'tokens', 'last')\nlocal tokens = tonumber(fields[1]) or capacity\nlocal last = tonumber(fields[2]) or now\n",
+       "-- Read both fields of the hash. A bucket that does not exist yet is empty, as of now.\nlocal fields = redis.call('HMGET', KEYS[1], 'level', 'last')\nlocal level = tonumber(fields[1]) or 0\nlocal last = tonumber(fields[2]) or now\nlocal tokens = capacity - level\n"),
+      ("'tokens', tostring(tokens),", "'level', tostring(capacity - tokens),")]),
+    ("lua-drain", "The refill becomes the drain",
+     "Drain the level before turning it into tokens: capacity - min(capacity, x) = max(0, capacity - x), so math.min on the tokens becomes math.max on the level.",
+     None,
+     [("local tokens = capacity - level\n\n-- Add what has dripped in since the last update, up to the capacity.\ntokens = math.min(capacity, tokens + (now - last) * rate)\n",
+       "\n-- Take off what has drained since the last update.\nlevel = math.max(0, level - (now - last) * rate)\nlocal tokens = capacity - level\n")]),
+    ("lua-room", "No whole token is no room",
+     "Test the level and put the refusal first: tokens >= 1 is level + 1 <= capacity, so the script refuses when level + 1 > capacity.",
+     None,
+     [("if tokens >= 1 then\n  tokens = tokens - 1\n  answer = 'yes'\nelse\n  answer = 'no'\nend",
+       "if level + 1 > capacity then\n  answer = 'no'\nelse\n  tokens = tokens - 1\n  answer = 'yes'\nend")]),
+    ("lua-fill", "Spending a token is filling one unit",
+     "tokens - 1 is level + 1. With that the tokens are gone from the script: it keeps, tests and writes only the level, and decides exactly as before.",
+     None,
+     [("local tokens = capacity - level\n", ""),
+      ("  tokens = tokens - 1\n", "  level = level + 1\n"),
+      ("tostring(capacity - tokens)", "tostring(level)")]),
+    ("lua-answer-wait", "Answer with the wait",
+     "Instead of yes, return how long this request waits behind the ones ahead (level / rate, before it takes its place), and call a refusal full. "
+     "The limiter learns the wait in the same round trip and holds the request that long: the queue.",
+     {"insight": "The level counts the requests ahead, draining at rate a second, so the script already knows the wait; returning it costs nothing.",
+      "reasoning": "Computing the wait inside the script reads the level the request before left, so no two requests get the same place in line. It goes back as text, since Redis turns a Lua number into a whole one.",
+      "expertPrompt": "Ask what the limiter needs to know to hold an accepted request, and whether it could work that out safely after the script returned.",
+      "verification": "The learner can say why the wait is computed before level = level + 1, and why it is returned as a string.",
+      "visualization": {"focus": "the wait the script hands back for each of ada's requests", "scene": ID, "step": "redis"}},
+     [("  answer = 'no'\n", "  answer = 'full'\n"),
+      ("  level = level + 1\n  answer = 'yes'\n",
+       "  -- The seconds this request waits behind the ones ahead of it.\n  -- As text: Redis would cut a number down to a whole one on the way back.\n  answer = tostring(level / rate)\n  level = level + 1\n")]),
+]
+_LUA_STEPS, LUA_END = code_derivation(token_bucket_redis.LUA, LUA_REWRITES)
+assert LUA_END == on_redis.LUA, "the Lua derivation must end on the leaky bucket's script"
 CODE_DERIVATIONS = [{
     "id": "token-bucket-to-leaky-bucket",
     "title": "Turn the token bucket into a leaky bucket",
@@ -210,6 +257,19 @@ CODE_DERIVATIONS = [{
     "expert": {"prompt": ("Present it as a change of variable, not a rewrite from scratch: most steps keep the decisions exactly the same, and the "
                           "learner should be able to predict each rewritten line from level = capacity - tokens. Only the queue step changes behaviour; "
                           "make sure the learner sees that the two buckets accept the same requests when given the same capacity and rate.")},
+}, {
+    "id": "token-bucket-lua-to-leaky-bucket-lua",
+    "title": "Turn the token bucket's Redis script into the leaky bucket's",
+    "from": {"file": f"{token_bucket_redis.ID}-lua"},
+    "to": {"file": f"{on_redis.ID}-lua"},
+    "intent": "alternative",
+    "description": ("The same change of variable on the Lua that Redis runs: keep the level in the hash instead of the tokens, and the refill, the "
+                    "test and the spend each turn into their leaky-bucket form while every answer stays the same. The last step makes the script "
+                    "answer with the wait instead of yes, which is what lets the limiter queue the request."),
+    "steps": _LUA_STEPS,
+    "concepts": ["sysd.token-bucket", "sysd.leaky-bucket"],
+    "expert": {"prompt": ("Follow the pseudocode derivation, but in Lua: each step leaves a script that runs. Point out that the defaults for a new "
+                          "bucket (capacity tokens, level 0) are the same bucket, and that only the last step changes what the script returns.")},
 }]
 PROOFS = [PROOF]
 

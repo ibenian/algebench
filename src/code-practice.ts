@@ -20,7 +20,7 @@ import { invokeExpert } from '/expert-client.js';
 import { getLanguage, onLanguageChange } from '/language.js';
 import { presenterOn, presenting, presentQuestion, stopPresenting, pointerTrace, pointerTo, pointerDone } from '/presenter.js';
 import { suppressChatWelcome } from '/chat.js';
-import { sceneHasCode } from '/describe-problem.js';
+import { sceneHasCode, sceneRunsFile } from '/describe-problem.js';
 import { createPracticeStore } from '/practice-store.js';
 import { lessonId, formerLessonKeys } from '/lesson-id.js';
 import { renderMarkdown, sendAiPrompt } from '/labels.js';
@@ -566,8 +566,9 @@ export function setupCodePractice(): void {
     /** Follow the Code panel to the block running now; each block keeps its own attempt. */
     function retarget() {
         // The block running now; in a scene that runs no code, the file open in the Code panel. A scene that runs
-        // code types only its running block, so a moment between steps that runs nothing doesn't swap the attempt.
-        const shown = codeView(), live = shown && (shown.running || !sceneHasCode()) ? shown : null;
+        // code types only its running block, so a moment between steps that runs nothing doesn't swap the attempt;
+        // a file it never runs (a reference script) is typed whole when the Code panel opens it.
+        const shown = codeView(), live = shown && (shown.running || !sceneHasCode() || !sceneRunsFile(shown.file.id)) ? shown : null;
         if (pinned && (!live || live.file.id !== pinned.file || pinned.place !== `${state.currentSceneIndex}/${state.currentStepIndex}`)) pinned = null;
         const v = live && pinned ? {...live, from: pinned.from, to: pinned.to} : live;
         // Another file opened in the Code panel to read, the step still where it was: the block being typed stays.

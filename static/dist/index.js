@@ -5265,6 +5265,12 @@ function sceneHasCode() {
 	const at = currentScene();
 	return !!at && (at.lesson.codeFiles ?? []).some((file) => (file.locations ?? []).some((l) => l.scene === at.scene.id));
 }
+/** Whether the current scene runs any line of this file: one it never runs (a reference file, like a script shown beside its pseudocode) is only read. */
+function sceneRunsFile(fileId) {
+	const at = currentScene();
+	const file = at?.lesson.codeFiles?.find((f) => f.id === fileId);
+	return !!at && !!file && (file.locations ?? []).some((l) => l.scene === at.scene.id);
+}
 /** Send the prompt; resolves once the reply is in (false if the chat turned it away). */
 function describeProblem() {
 	return window.sendChatMessage(DESCRIBE_PROBLEM.prompt, { display: DESCRIBE_PROBLEM.label });
@@ -39726,7 +39732,7 @@ function setupCodePractice() {
 	let pinned = null;
 	/** Follow the Code panel to the block running now; each block keeps its own attempt. */
 	function retarget() {
-		const shown = codeView(), live = shown && (shown.running || !sceneHasCode()) ? shown : null;
+		const shown = codeView(), live = shown && (shown.running || !sceneHasCode() || !sceneRunsFile(shown.file.id)) ? shown : null;
 		if (pinned && (!live || live.file.id !== pinned.file || pinned.place !== `${state.currentSceneIndex}/${state.currentStepIndex}`)) pinned = null;
 		const v = live && pinned ? {
 			...live,

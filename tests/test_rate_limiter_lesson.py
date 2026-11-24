@@ -946,3 +946,29 @@ def test_the_code_derivation_runs_from_one_pseudocode_to_the_other(mods, lesson)
     assert codes[-1] == leaky.PSEUDOCODE
     assert all(a != b for a, b in zip(codes, codes[1:])), "every step changes the code"
     assert [st["id"] for st in derivation["steps"] if "leap" in st] == ["store-level", "queue"]
+
+
+def test_the_lua_derivation_runs_from_one_script_to_the_other(mods, lesson):
+    """The same derivation on the Redis scripts: from the token bucket's Lua to the leaky bucket's, a few lines at a time."""
+    token, leaky = mods["token_bucket_redis"], mods["leaky_bucket_redis"]
+    derivation = next(d for d in lesson["codeDerivations"] if d["id"] == "token-bucket-lua-to-leaky-bucket-lua")
+    files = {f["id"]: f for f in lesson["codeFiles"]}
+    assert files[derivation["from"]["file"]]["source"] == token.LUA and files[derivation["to"]["file"]]["source"] == leaky.LUA
+    assert files[derivation["from"]["file"]]["language"] == files[derivation["to"]["file"]]["language"] == "lua"
+    codes = [token.LUA, *(st["code"] for st in derivation["steps"])]
+    assert codes[-1] == leaky.LUA
+    assert all(a != b for a, b in zip(codes, codes[1:])), "every step changes the code"
+    assert [st["id"] for st in derivation["steps"] if "leap" in st] == ["lua-store-level", "lua-answer-wait"]
+
+
+def test_every_step_of_the_lua_derivation_runs_and_decides_as_the_token_bucket(mods, lesson, redis_port):
+    """Each step leaves a script that runs on Redis and accepts the same requests as the token bucket's; only the answer's form changes."""
+    token = mods["token_bucket_redis"]
+    derivation = next(d for d in lesson["codeDerivations"] if d["id"] == "token-bucket-lua-to-leaky-bucket-lua")
+    times = [1, 1, 1, 2, 3, 3, 3, 3, 6, 7, 7, 7, 7, 12]
+    def run(script, key):
+        return [_eval(redis_port, script, key, now, float(token.RATE), token.CAPACITY) not in ("no", "full") for now in times]
+    expected = run(token.LUA, "derive:base")
+    assert True in expected and False in expected
+    for k, st in enumerate(derivation["steps"]):
+        assert run(st["code"], f"derive:{k}") == expected, st["id"]

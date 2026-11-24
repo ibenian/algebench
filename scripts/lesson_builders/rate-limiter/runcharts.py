@@ -66,9 +66,11 @@ def pieces(times, t: str, value) -> str:
 
 
 def charts(col, frames: list[dict], *, value, title: str, top, unit: str = "", digits: int = 0, lines=(), bands=(), more=(), ok: str = "accepted",
-           thin=None, thin_label: str = "") -> list[dict]:
+           thin=None, thin_label: str = "", mark: str = "", mark_label: str = "", mark_tag: str = "") -> list[dict]:
     """The two charts of a traced step. `value(at, t)` is the expression for one user's quantity at time `t`, where
-    `at(name, i)` is item i of that user's list `rc<name>_<user>`; `more` are extra series drawn first (window edges)."""
+    `at(name, i)` is item i of that user's list `rc<name>_<user>`; `more` are extra series drawn first (window edges).
+    `mark` names a per-frame time of each user's (`rc<mark>_<user>`, FAR when there is none), drawn on both charts as a
+    vertical line in the user's colour."""
     users = charted(frames)
     color = dict(zip(users, USER_COLORS))
     now = col("now")
@@ -83,6 +85,8 @@ def charts(col, frames: list[dict], *, value, title: str, top, unit: str = "", d
             *[marks(f"{user}: {ok}", color[user], col(f"rcOkCount_{user}"), of(user)("OkAt", "i"), lane[user]) for user in users],
             *[marks("refused" if k == 0 else "", RED, col(f"rcNoCount_{user}"), of(user)("NoAt", "i"), lane[user]) for k, user in enumerate(users)],
             {"color": PALE, "opacity": 0.35, "thickness": len(users) - 0.1, "countExpr": "1", "startExpr": f"{now} - 0.04", "endExpr": f"{now} + 0.04", "lane": (len(users) - 1) / 2},
+            *([{**({"label": mark_label} if k == 0 else {}), "color": color[user], "opacity": 0.9, "thickness": 0.9, "countExpr": f"{col(f'rc{mark}_{user}')} < {FAR} ? 1 : 0",
+                "startExpr": f"{col(f'rc{mark}_{user}')} - 0.06", "endExpr": f"{col(f'rc{mark}_{user}')} + 0.06", "lane": lane[user]} for k, user in enumerate(users)] if mark else []),
         ],
     }
     here = "(" + " + ".join(f"({col('rcWho')} == {k}) * {value(of(user), f'({now})')}" for k, user in enumerate(users)) + ")"
@@ -100,6 +104,14 @@ def charts(col, frames: list[dict], *, value, title: str, top, unit: str = "", d
             *[{"id": f"value-{user}", "label": user, "color": color[user], "n": 161, "xExpr": solid_x, "yExpr": value(of(user), "x")} for user in users],
             *[{"id": f"ahead-{user}", **({"label": "ahead, if no more come"} if k == 0 else {}), "color": color[user], "opacity": 0.35, "width": 1.5, "n": 81,
                "xExpr": ahead_x, "yExpr": value(of(user), "x")} for k, user in enumerate(users)],
+            # The marked time of each user, a vertical line from the floor to the top (off the chart when there is none).
+            *([{"id": f"mark-{user}", **({"label": mark_label} if k == 0 else {}), "color": color[user], "opacity": 0.85, "width": 1.5, "n": 2,
+                "xExpr": col(f"rc{mark}_{user}"), "yExpr": f"i * {top}"} for k, user in enumerate(users)] if mark else []),
+            # Each line's label near its top, staggered per user so two lines close together stay readable.
+            *([{"id": f"mark-label-{user}", "color": color[user], "kind": "points", "size": 7, "n": 2, "xExpr": col(f"rc{mark}_{user}"),
+                "yExpr": f"{top} * {0.93 - 0.09 * k}", "pointLabelWidth": 5,
+                "pointLabelExpr": f"i == 0 ? concat({user!r}, ' {mark_tag} ', format({col(f'rc{mark}_{user}')}, {{notation: 'fixed', precision: {digits}}}), '{unit}') : ''"}
+               for k, user in enumerate(users)] if mark else []),
             {"id": "now", "label": "now: the request being decided", "color": WHITE, "kind": "points", "size": 12, "n": 2, "xExpr": now, "yExpr": here, "pointLabelWidth": 5,
              "pointLabelExpr": f"i == 0 ? concat({col('user')}, ' ', format({here}, {{notation: 'fixed', precision: {digits}}}){', ' + repr(unit) if unit else ''}) : ''"},
         ],

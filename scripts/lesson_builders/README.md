@@ -121,7 +121,8 @@ The scenes, in teaching order (each answers what the one before leaves open):
   builder turns them into indices. `leaky_bucket.py` derives the leaky bucket from the token bucket in symbols (level = capacity − tokens).
 - A mechanism may also add `CODE_DERIVATIONS` ([docs/code-derivations.md](../../docs/code-derivations.md)), listed in the lesson's `codeDerivations`.
   `leaky_bucket.py` has one from the token bucket's code to its own: `REWRITES` changes a few lines at a time, each step keeps the code
-  it ends on (`code`), and the builder checks that the last is the leaky bucket's pseudocode.
+  it ends on (`code`), and the builder checks that the last is the leaky bucket's pseudocode. `LUA_REWRITES` does the same on the two
+  Redis scripts (token bucket Lua → leaky bucket Lua); the tests run every step's script on a real Redis and check it accepts what the token bucket does.
 - `knowledge.py`: the lesson's `GLOSSARY` (terms the scene text uses, linked where they first appear) and its
   Knowledge Graph (`CONCEPTS`, `RELATIONS`). Concept ids are namespaced `sysd.` (system design), for other
   system-design lessons to reuse. A concept's places are written by scene id and step id and resolved to indices at

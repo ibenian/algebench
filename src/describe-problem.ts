@@ -23,6 +23,13 @@ export function sceneHasCode(): boolean {
     return !!at && (at.lesson.codeFiles ?? []).some(file => (file.locations ?? []).some(l => l.scene === at.scene.id));
 }
 
+/** Whether the current scene runs any line of this file: one it never runs (a reference file, like a script shown beside its pseudocode) is only read. */
+export function sceneRunsFile(fileId: string): boolean {
+    const at = currentScene();
+    const file = at?.lesson.codeFiles?.find(f => f.id === fileId);
+    return !!at && !!file && (file.locations ?? []).some(l => l.scene === at.scene.id);
+}
+
 /** Send the prompt; resolves once the reply is in (false if the chat turned it away). */
 export function describeProblem(): Promise<boolean> {
     return window.sendChatMessage(DESCRIBE_PROBLEM.prompt, {display: DESCRIBE_PROBLEM.label});

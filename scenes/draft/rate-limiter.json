@@ -1929,6 +1929,47 @@
       ],
       "concepts": ["sysd.token-bucket", "sysd.leaky-bucket"],
       "expert": {"prompt": "Present it as a change of variable, not a rewrite from scratch: most steps keep the decisions exactly the same, and the learner should be able to predict each rewritten line from level = capacity - tokens. Only the queue step changes behaviour; make sure the learner sees that the two buckets accept the same requests when given the same capacity and rate."}
+    },
+    {
+      "id": "token-bucket-lua-to-leaky-bucket-lua",
+      "title": "Turn the token bucket's Redis script into the leaky bucket's",
+      "from": {"file": "token-bucket-redis-lua"},
+      "to": {"file": "leaky-bucket-redis-lua"},
+      "intent": "alternative",
+      "description": "The same change of variable on the Lua that Redis runs: keep the level in the hash instead of the tokens, and the refill, the test and the spend each turn into their leaky-bucket form while every answer stays the same. The last step makes the script answer with the wait instead of yes, which is what lets the limiter queue the request.",
+      "steps": [
+        {
+          "id": "lua-store-level",
+          "title": "Store the level instead of the tokens",
+          "description": "Read and write the hash's level field, and turn it into tokens as soon as it is read, so the rest of the script is untouched. A bucket that does not exist yet is empty (level 0), which is the same as full of tokens.",
+          "code": "-- The leaky bucket's script, as sent with: EVAL script 1 bucketKey now rate capacity\n-- KEYS[1] is the bucket's key; ARGV holds now, rate and capacity, in that order.\nlocal now, rate, capacity = tonumber(ARGV[1]), tonumber(ARGV[2]), tonumber(ARGV[3])\n\n-- Read both fields of the hash. A bucket that does not exist yet is empty, as of now.\nlocal fields = redis.call('HMGET', KEYS[1], 'level', 'last')\nlocal level = tonumber(fields[1]) or 0\nlocal last = tonumber(fields[2]) or now\nlocal tokens = capacity - level\n\n-- Add what has dripped in since the last update, up to the capacity.\ntokens = math.min(capacity, tokens + (now - last) * rate)\n\nlocal answer\nif tokens >= 1 then\n  tokens = tokens - 1\n  answer = 'yes'\nelse\n  answer = 'no'\nend\n\n-- Write both fields back to the hash. The numbers go as text, in full.\nredis.call('HSET', KEYS[1], 'level', tostring(capacity - tokens), 'last', tostring(now))\nreturn answer",
+          "leap": {
+            "insight": "The leaky bucket's level is the tokens missing from a full token bucket: level = capacity - tokens.",
+            "reasoning": "Storing either number is enough to rebuild the other, so the script can change what it keeps in Redis without changing a single decision.",
+            "expertPrompt": "Ask what the hash should hold for a brand-new bucket in each version, and why capacity tokens and level 0 are the same bucket.",
+            "verification": "The learner can say why the default changes from capacity to 0 when the field changes from tokens to level.",
+            "visualization": {"focus": "the level field of ada's hash", "scene": "leaky-bucket", "step": "redis"}
+          }
+        },
+        {"id": "lua-drain", "title": "The refill becomes the drain", "description": "Drain the level before turning it into tokens: capacity - min(capacity, x) = max(0, capacity - x), so math.min on the tokens becomes math.max on the level.", "code": "-- The leaky bucket's script, as sent with: EVAL script 1 bucketKey now rate capacity\n-- KEYS[1] is the bucket's key; ARGV holds now, rate and capacity, in that order.\nlocal now, rate, capacity = tonumber(ARGV[1]), tonumber(ARGV[2]), tonumber(ARGV[3])\n\n-- Read both fields of the hash. A bucket that does not exist yet is empty, as of now.\nlocal fields = redis.call('HMGET', KEYS[1], 'level', 'last')\nlocal level = tonumber(fields[1]) or 0\nlocal last = tonumber(fields[2]) or now\n\n-- Take off what has drained since the last update.\nlevel = math.max(0, level - (now - last) * rate)\nlocal tokens = capacity - level\n\nlocal answer\nif tokens >= 1 then\n  tokens = tokens - 1\n  answer = 'yes'\nelse\n  answer = 'no'\nend\n\n-- Write both fields back to the hash. The numbers go as text, in full.\nredis.call('HSET', KEYS[1], 'level', tostring(capacity - tokens), 'last', tostring(now))\nreturn answer"},
+        {"id": "lua-room", "title": "No whole token is no room", "description": "Test the level and put the refusal first: tokens >= 1 is level + 1 <= capacity, so the script refuses when level + 1 > capacity.", "code": "-- The leaky bucket's script, as sent with: EVAL script 1 bucketKey now rate capacity\n-- KEYS[1] is the bucket's key; ARGV holds now, rate and capacity, in that order.\nlocal now, rate, capacity = tonumber(ARGV[1]), tonumber(ARGV[2]), tonumber(ARGV[3])\n\n-- Read both fields of the hash. A bucket that does not exist yet is empty, as of now.\nlocal fields = redis.call('HMGET', KEYS[1], 'level', 'last')\nlocal level = tonumber(fields[1]) or 0\nlocal last = tonumber(fields[2]) or now\n\n-- Take off what has drained since the last update.\nlevel = math.max(0, level - (now - last) * rate)\nlocal tokens = capacity - level\n\nlocal answer\nif level + 1 > capacity then\n  answer = 'no'\nelse\n  tokens = tokens - 1\n  answer = 'yes'\nend\n\n-- Write both fields back to the hash. The numbers go as text, in full.\nredis.call('HSET', KEYS[1], 'level', tostring(capacity - tokens), 'last', tostring(now))\nreturn answer"},
+        {"id": "lua-fill", "title": "Spending a token is filling one unit", "description": "tokens - 1 is level + 1. With that the tokens are gone from the script: it keeps, tests and writes only the level, and decides exactly as before.", "code": "-- The leaky bucket's script, as sent with: EVAL script 1 bucketKey now rate capacity\n-- KEYS[1] is the bucket's key; ARGV holds now, rate and capacity, in that order.\nlocal now, rate, capacity = tonumber(ARGV[1]), tonumber(ARGV[2]), tonumber(ARGV[3])\n\n-- Read both fields of the hash. A bucket that does not exist yet is empty, as of now.\nlocal fields = redis.call('HMGET', KEYS[1], 'level', 'last')\nlocal level = tonumber(fields[1]) or 0\nlocal last = tonumber(fields[2]) or now\n\n-- Take off what has drained since the last update.\nlevel = math.max(0, level - (now - last) * rate)\n\nlocal answer\nif level + 1 > capacity then\n  answer = 'no'\nelse\n  level = level + 1\n  answer = 'yes'\nend\n\n-- Write both fields back to the hash. The numbers go as text, in full.\nredis.call('HSET', KEYS[1], 'level', tostring(level), 'last', tostring(now))\nreturn answer"},
+        {
+          "id": "lua-answer-wait",
+          "title": "Answer with the wait",
+          "description": "Instead of yes, return how long this request waits behind the ones ahead (level / rate, before it takes its place), and call a refusal full. The limiter learns the wait in the same round trip and holds the request that long: the queue.",
+          "code": "-- The leaky bucket's script, as sent with: EVAL script 1 bucketKey now rate capacity\n-- KEYS[1] is the bucket's key; ARGV holds now, rate and capacity, in that order.\nlocal now, rate, capacity = tonumber(ARGV[1]), tonumber(ARGV[2]), tonumber(ARGV[3])\n\n-- Read both fields of the hash. A bucket that does not exist yet is empty, as of now.\nlocal fields = redis.call('HMGET', KEYS[1], 'level', 'last')\nlocal level = tonumber(fields[1]) or 0\nlocal last = tonumber(fields[2]) or now\n\n-- Take off what has drained since the last update.\nlevel = math.max(0, level - (now - last) * rate)\n\nlocal answer\nif level + 1 > capacity then\n  answer = 'full'\nelse\n  -- The seconds this request waits behind the ones ahead of it.\n  -- As text: Redis would cut a number down to a whole one on the way back.\n  answer = tostring(level / rate)\n  level = level + 1\nend\n\n-- Write both fields back to the hash. The numbers go as text, in full.\nredis.call('HSET', KEYS[1], 'level', tostring(level), 'last', tostring(now))\nreturn answer",
+          "leap": {
+            "insight": "The level counts the requests ahead, draining at rate a second, so the script already knows the wait; returning it costs nothing.",
+            "reasoning": "Computing the wait inside the script reads the level the request before left, so no two requests get the same place in line. It goes back as text, since Redis turns a Lua number into a whole one.",
+            "expertPrompt": "Ask what the limiter needs to know to hold an accepted request, and whether it could work that out safely after the script returned.",
+            "verification": "The learner can say why the wait is computed before level = level + 1, and why it is returned as a string.",
+            "visualization": {"focus": "the wait the script hands back for each of ada's requests", "scene": "leaky-bucket", "step": "redis"}
+          }
+        }
+      ],
+      "concepts": ["sysd.token-bucket", "sysd.leaky-bucket"],
+      "expert": {"prompt": "Follow the pseudocode derivation, but in Lua: each step leaves a script that runs. Point out that the defaults for a new bucket (capacity tokens, level 0) are the same bucket, and that only the last step changes what the script returns."}
     }
   ],
   "scenes": [
@@ -49759,7 +49800,11 @@
             "rcNoAt_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_bob": 0,
             "rcNoCount_bob": 0,
-            "rcAfter_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 999.0,
+            "rcDue_bob": 999.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 2,
@@ -49810,7 +49855,11 @@
             "rcNoAt_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_bob": 0,
             "rcNoCount_bob": 0,
-            "rcAfter_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 1.0,
+            "rcDue_bob": 999.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 3,
@@ -49861,7 +49910,11 @@
             "rcNoAt_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_bob": 0,
             "rcNoCount_bob": 0,
-            "rcAfter_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 1.0,
+            "rcDue_bob": 999.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 5,
@@ -49912,7 +49965,11 @@
             "rcNoAt_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_bob": 0,
             "rcNoCount_bob": 0,
-            "rcAfter_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 1.0,
+            "rcDue_bob": 999.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 8,
@@ -49963,7 +50020,11 @@
             "rcNoAt_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_bob": 0,
             "rcNoCount_bob": 0,
-            "rcAfter_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 4.0,
+            "rcDue_bob": 999.0,
+            "rcJumpFrom": 1.0,
+            "rcJumpTo": 4.0
           },
           {
             "line": 9,
@@ -50014,7 +50075,11 @@
             "rcNoAt_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_bob": 0,
             "rcNoCount_bob": 0,
-            "rcAfter_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 4.0,
+            "rcDue_bob": 999.0,
+            "rcJumpFrom": 1.0,
+            "rcJumpTo": 4.0
           },
           {
             "line": 10,
@@ -50065,7 +50130,11 @@
             "rcNoAt_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_bob": 0,
             "rcNoCount_bob": 0,
-            "rcAfter_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 4.0,
+            "rcDue_bob": 999.0,
+            "rcJumpFrom": 1.0,
+            "rcJumpTo": 4.0
           },
           {
             "line": 11,
@@ -50116,7 +50185,11 @@
             "rcNoAt_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_bob": 0,
             "rcNoCount_bob": 0,
-            "rcAfter_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 4.0,
+            "rcDue_bob": 999.0,
+            "rcJumpFrom": 1.0,
+            "rcJumpTo": 4.0
           },
           {
             "line": 1,
@@ -50167,7 +50240,11 @@
             "rcNoAt_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_bob": 0,
             "rcNoCount_bob": 0,
-            "rcAfter_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 4.0,
+            "rcDue_bob": 999.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 2,
@@ -50218,7 +50295,11 @@
             "rcNoAt_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_bob": 0,
             "rcNoCount_bob": 0,
-            "rcAfter_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 4.0,
+            "rcDue_bob": 999.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 3,
@@ -50269,7 +50350,11 @@
             "rcNoAt_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_bob": 0,
             "rcNoCount_bob": 0,
-            "rcAfter_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 4.0,
+            "rcDue_bob": 999.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 5,
@@ -50320,7 +50405,11 @@
             "rcNoAt_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_bob": 0,
             "rcNoCount_bob": 0,
-            "rcAfter_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 4.0,
+            "rcDue_bob": 999.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 8,
@@ -50371,7 +50460,11 @@
             "rcNoAt_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_bob": 0,
             "rcNoCount_bob": 0,
-            "rcAfter_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 7.0,
+            "rcDue_bob": 999.0,
+            "rcJumpFrom": 4.0,
+            "rcJumpTo": 7.0
           },
           {
             "line": 9,
@@ -50422,7 +50515,11 @@
             "rcNoAt_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_bob": 0,
             "rcNoCount_bob": 0,
-            "rcAfter_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 7.0,
+            "rcDue_bob": 999.0,
+            "rcJumpFrom": 4.0,
+            "rcJumpTo": 7.0
           },
           {
             "line": 10,
@@ -50473,7 +50570,11 @@
             "rcNoAt_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_bob": 0,
             "rcNoCount_bob": 0,
-            "rcAfter_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 7.0,
+            "rcDue_bob": 999.0,
+            "rcJumpFrom": 4.0,
+            "rcJumpTo": 7.0
           },
           {
             "line": 11,
@@ -50524,7 +50625,11 @@
             "rcNoAt_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_bob": 0,
             "rcNoCount_bob": 0,
-            "rcAfter_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 7.0,
+            "rcDue_bob": 999.0,
+            "rcJumpFrom": 4.0,
+            "rcJumpTo": 7.0
           },
           {
             "line": 1,
@@ -50575,7 +50680,11 @@
             "rcNoAt_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_bob": 0,
             "rcNoCount_bob": 0,
-            "rcAfter_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 7.0,
+            "rcDue_bob": 999.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 2,
@@ -50626,7 +50735,11 @@
             "rcNoAt_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_bob": 0,
             "rcNoCount_bob": 0,
-            "rcAfter_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 7.0,
+            "rcDue_bob": 999.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 3,
@@ -50677,7 +50790,11 @@
             "rcNoAt_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_bob": 0,
             "rcNoCount_bob": 0,
-            "rcAfter_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 7.0,
+            "rcDue_bob": 999.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 5,
@@ -50728,7 +50845,11 @@
             "rcNoAt_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_bob": 0,
             "rcNoCount_bob": 0,
-            "rcAfter_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 7.0,
+            "rcDue_bob": 999.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 8,
@@ -50779,7 +50900,11 @@
             "rcNoAt_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_bob": 0,
             "rcNoCount_bob": 0,
-            "rcAfter_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 10.0,
+            "rcDue_bob": 999.0,
+            "rcJumpFrom": 7.0,
+            "rcJumpTo": 10.0
           },
           {
             "line": 9,
@@ -50830,7 +50955,11 @@
             "rcNoAt_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_bob": 0,
             "rcNoCount_bob": 0,
-            "rcAfter_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 10.0,
+            "rcDue_bob": 999.0,
+            "rcJumpFrom": 7.0,
+            "rcJumpTo": 10.0
           },
           {
             "line": 10,
@@ -50881,7 +51010,11 @@
             "rcNoAt_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_bob": 0,
             "rcNoCount_bob": 0,
-            "rcAfter_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 10.0,
+            "rcDue_bob": 999.0,
+            "rcJumpFrom": 7.0,
+            "rcJumpTo": 10.0
           },
           {
             "line": 11,
@@ -50932,7 +51065,11 @@
             "rcNoAt_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_bob": 0,
             "rcNoCount_bob": 0,
-            "rcAfter_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 10.0,
+            "rcDue_bob": 999.0,
+            "rcJumpFrom": 7.0,
+            "rcJumpTo": 10.0
           },
           {
             "line": 1,
@@ -50983,7 +51120,11 @@
             "rcNoAt_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_bob": 0,
             "rcNoCount_bob": 0,
-            "rcAfter_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 10.0,
+            "rcDue_bob": 999.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 2,
@@ -51034,7 +51175,11 @@
             "rcNoAt_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_bob": 0,
             "rcNoCount_bob": 0,
-            "rcAfter_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 10.0,
+            "rcDue_bob": 3.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 3,
@@ -51085,7 +51230,11 @@
             "rcNoAt_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_bob": 0,
             "rcNoCount_bob": 0,
-            "rcAfter_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 10.0,
+            "rcDue_bob": 3.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 5,
@@ -51136,7 +51285,11 @@
             "rcNoAt_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_bob": 0,
             "rcNoCount_bob": 0,
-            "rcAfter_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 10.0,
+            "rcDue_bob": 3.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 8,
@@ -51187,7 +51340,11 @@
             "rcNoAt_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_bob": 0,
             "rcNoCount_bob": 0,
-            "rcAfter_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 10.0,
+            "rcDue_bob": 6.0,
+            "rcJumpFrom": 3.0,
+            "rcJumpTo": 6.0
           },
           {
             "line": 9,
@@ -51238,7 +51395,11 @@
             "rcNoAt_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_bob": 0,
             "rcNoCount_bob": 0,
-            "rcAfter_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 10.0,
+            "rcDue_bob": 6.0,
+            "rcJumpFrom": 3.0,
+            "rcJumpTo": 6.0
           },
           {
             "line": 10,
@@ -51289,7 +51450,11 @@
             "rcNoAt_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_bob": 1,
             "rcNoCount_bob": 0,
-            "rcAfter_bob": [6.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_bob": [6.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 10.0,
+            "rcDue_bob": 6.0,
+            "rcJumpFrom": 3.0,
+            "rcJumpTo": 6.0
           },
           {
             "line": 11,
@@ -51340,7 +51505,11 @@
             "rcNoAt_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_bob": 1,
             "rcNoCount_bob": 0,
-            "rcAfter_bob": [6.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_bob": [6.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 10.0,
+            "rcDue_bob": 6.0,
+            "rcJumpFrom": 3.0,
+            "rcJumpTo": 6.0
           }
         ],
         "ahead": [
@@ -51393,7 +51562,11 @@
             "rcNoAt_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_bob": 1,
             "rcNoCount_bob": 0,
-            "rcAfter_bob": [6.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_bob": [6.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 10.0,
+            "rcDue_bob": 6.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 2,
@@ -51444,7 +51617,11 @@
             "rcNoAt_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_bob": 1,
             "rcNoCount_bob": 0,
-            "rcAfter_bob": [6.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_bob": [6.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 10.0,
+            "rcDue_bob": 6.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 3,
@@ -51495,7 +51672,11 @@
             "rcNoAt_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_bob": 1,
             "rcNoCount_bob": 0,
-            "rcAfter_bob": [6.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_bob": [6.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 10.0,
+            "rcDue_bob": 6.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 5,
@@ -51546,7 +51727,11 @@
             "rcNoAt_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_bob": 1,
             "rcNoCount_bob": 0,
-            "rcAfter_bob": [6.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_bob": [6.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 10.0,
+            "rcDue_bob": 6.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 8,
@@ -51597,7 +51782,11 @@
             "rcNoAt_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_bob": 1,
             "rcNoCount_bob": 0,
-            "rcAfter_bob": [6.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_bob": [6.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 13.0,
+            "rcDue_bob": 6.0,
+            "rcJumpFrom": 10.0,
+            "rcJumpTo": 13.0
           },
           {
             "line": 9,
@@ -51648,7 +51837,11 @@
             "rcNoAt_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_bob": 1,
             "rcNoCount_bob": 0,
-            "rcAfter_bob": [6.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_bob": [6.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 13.0,
+            "rcDue_bob": 6.0,
+            "rcJumpFrom": 10.0,
+            "rcJumpTo": 13.0
           },
           {
             "line": 10,
@@ -51699,7 +51892,11 @@
             "rcNoAt_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_bob": 1,
             "rcNoCount_bob": 0,
-            "rcAfter_bob": [6.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_bob": [6.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 13.0,
+            "rcDue_bob": 6.0,
+            "rcJumpFrom": 10.0,
+            "rcJumpTo": 13.0
           },
           {
             "line": 11,
@@ -51750,7 +51947,11 @@
             "rcNoAt_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_bob": 1,
             "rcNoCount_bob": 0,
-            "rcAfter_bob": [6.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_bob": [6.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 13.0,
+            "rcDue_bob": 6.0,
+            "rcJumpFrom": 10.0,
+            "rcJumpTo": 13.0
           },
           {
             "line": 1,
@@ -51801,7 +52002,11 @@
             "rcNoAt_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_bob": 1,
             "rcNoCount_bob": 0,
-            "rcAfter_bob": [6.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_bob": [6.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 13.0,
+            "rcDue_bob": 6.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 2,
@@ -51852,7 +52057,11 @@
             "rcNoAt_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_bob": 1,
             "rcNoCount_bob": 0,
-            "rcAfter_bob": [6.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_bob": [6.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 13.0,
+            "rcDue_bob": 6.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 3,
@@ -51903,7 +52112,11 @@
             "rcNoAt_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_bob": 1,
             "rcNoCount_bob": 0,
-            "rcAfter_bob": [6.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_bob": [6.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 13.0,
+            "rcDue_bob": 6.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 5,
@@ -51954,7 +52167,11 @@
             "rcNoAt_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_bob": 1,
             "rcNoCount_bob": 0,
-            "rcAfter_bob": [6.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_bob": [6.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 13.0,
+            "rcDue_bob": 6.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 6,
@@ -52005,7 +52222,11 @@
             "rcNoAt_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_bob": 1,
             "rcNoCount_bob": 0,
-            "rcAfter_bob": [6.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_bob": [6.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 13.0,
+            "rcDue_bob": 6.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 7,
@@ -52056,7 +52277,11 @@
             "rcNoAt_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_bob": 1,
             "rcNoCount_bob": 0,
-            "rcAfter_bob": [6.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_bob": [6.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 13.0,
+            "rcDue_bob": 6.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 1,
@@ -52107,7 +52332,11 @@
             "rcNoAt_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_bob": 1,
             "rcNoCount_bob": 0,
-            "rcAfter_bob": [6.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_bob": [6.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 13.0,
+            "rcDue_bob": 6.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 2,
@@ -52158,7 +52387,11 @@
             "rcNoAt_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_bob": 1,
             "rcNoCount_bob": 0,
-            "rcAfter_bob": [6.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_bob": [6.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 13.0,
+            "rcDue_bob": 6.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 3,
@@ -52209,7 +52442,11 @@
             "rcNoAt_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_bob": 1,
             "rcNoCount_bob": 0,
-            "rcAfter_bob": [6.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_bob": [6.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 13.0,
+            "rcDue_bob": 6.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 5,
@@ -52260,7 +52497,11 @@
             "rcNoAt_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_bob": 1,
             "rcNoCount_bob": 0,
-            "rcAfter_bob": [6.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_bob": [6.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 13.0,
+            "rcDue_bob": 6.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 8,
@@ -52311,7 +52552,11 @@
             "rcNoAt_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_bob": 1,
             "rcNoCount_bob": 0,
-            "rcAfter_bob": [6.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_bob": [6.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 13.0,
+            "rcDue_bob": 9.0,
+            "rcJumpFrom": 6.0,
+            "rcJumpTo": 9.0
           },
           {
             "line": 9,
@@ -52362,7 +52607,11 @@
             "rcNoAt_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_bob": 1,
             "rcNoCount_bob": 0,
-            "rcAfter_bob": [6.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_bob": [6.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 13.0,
+            "rcDue_bob": 9.0,
+            "rcJumpFrom": 6.0,
+            "rcJumpTo": 9.0
           },
           {
             "line": 10,
@@ -52413,7 +52662,11 @@
             "rcNoAt_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_bob": 2,
             "rcNoCount_bob": 0,
-            "rcAfter_bob": [6.0, 9.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_bob": [6.0, 9.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 13.0,
+            "rcDue_bob": 9.0,
+            "rcJumpFrom": 6.0,
+            "rcJumpTo": 9.0
           },
           {
             "line": 11,
@@ -52464,7 +52717,11 @@
             "rcNoAt_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_bob": 2,
             "rcNoCount_bob": 0,
-            "rcAfter_bob": [6.0, 9.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_bob": [6.0, 9.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 13.0,
+            "rcDue_bob": 9.0,
+            "rcJumpFrom": 6.0,
+            "rcJumpTo": 9.0
           },
           {
             "line": 1,
@@ -52515,7 +52772,11 @@
             "rcNoAt_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_bob": 2,
             "rcNoCount_bob": 0,
-            "rcAfter_bob": [6.0, 9.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_bob": [6.0, 9.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 13.0,
+            "rcDue_bob": 9.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 2,
@@ -52566,7 +52827,11 @@
             "rcNoAt_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_bob": 2,
             "rcNoCount_bob": 0,
-            "rcAfter_bob": [6.0, 9.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_bob": [6.0, 9.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 13.0,
+            "rcDue_bob": 9.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 3,
@@ -52617,7 +52882,11 @@
             "rcNoAt_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_bob": 2,
             "rcNoCount_bob": 0,
-            "rcAfter_bob": [6.0, 9.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_bob": [6.0, 9.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 13.0,
+            "rcDue_bob": 9.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 5,
@@ -52668,7 +52937,11 @@
             "rcNoAt_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_bob": 2,
             "rcNoCount_bob": 0,
-            "rcAfter_bob": [6.0, 9.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_bob": [6.0, 9.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 13.0,
+            "rcDue_bob": 9.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 8,
@@ -52719,7 +52992,11 @@
             "rcNoAt_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_bob": 2,
             "rcNoCount_bob": 0,
-            "rcAfter_bob": [6.0, 9.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_bob": [6.0, 9.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 16.0,
+            "rcDue_bob": 9.0,
+            "rcJumpFrom": 13.0,
+            "rcJumpTo": 16.0
           },
           {
             "line": 9,
@@ -52770,7 +53047,11 @@
             "rcNoAt_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_bob": 2,
             "rcNoCount_bob": 0,
-            "rcAfter_bob": [6.0, 9.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_bob": [6.0, 9.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 16.0,
+            "rcDue_bob": 9.0,
+            "rcJumpFrom": 13.0,
+            "rcJumpTo": 16.0
           },
           {
             "line": 10,
@@ -52821,7 +53102,11 @@
             "rcNoAt_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_bob": 2,
             "rcNoCount_bob": 0,
-            "rcAfter_bob": [6.0, 9.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_bob": [6.0, 9.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 16.0,
+            "rcDue_bob": 9.0,
+            "rcJumpFrom": 13.0,
+            "rcJumpTo": 16.0
           },
           {
             "line": 11,
@@ -52872,7 +53157,11 @@
             "rcNoAt_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_bob": 2,
             "rcNoCount_bob": 0,
-            "rcAfter_bob": [6.0, 9.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_bob": [6.0, 9.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 16.0,
+            "rcDue_bob": 9.0,
+            "rcJumpFrom": 13.0,
+            "rcJumpTo": 16.0
           },
           {
             "line": 1,
@@ -52923,7 +53212,11 @@
             "rcNoAt_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_bob": 2,
             "rcNoCount_bob": 0,
-            "rcAfter_bob": [6.0, 9.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_bob": [6.0, 9.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 16.0,
+            "rcDue_bob": 9.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 2,
@@ -52974,7 +53267,11 @@
             "rcNoAt_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_bob": 2,
             "rcNoCount_bob": 0,
-            "rcAfter_bob": [6.0, 9.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_bob": [6.0, 9.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 16.0,
+            "rcDue_bob": 9.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 3,
@@ -53025,7 +53322,11 @@
             "rcNoAt_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_bob": 2,
             "rcNoCount_bob": 0,
-            "rcAfter_bob": [6.0, 9.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_bob": [6.0, 9.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 16.0,
+            "rcDue_bob": 9.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 4,
@@ -53076,7 +53377,11 @@
             "rcNoAt_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_bob": 2,
             "rcNoCount_bob": 0,
-            "rcAfter_bob": [6.0, 9.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_bob": [6.0, 9.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 20.0,
+            "rcDue_bob": 9.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 5,
@@ -53127,7 +53432,11 @@
             "rcNoAt_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_bob": 2,
             "rcNoCount_bob": 0,
-            "rcAfter_bob": [6.0, 9.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_bob": [6.0, 9.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 20.0,
+            "rcDue_bob": 9.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 8,
@@ -53178,7 +53487,11 @@
             "rcNoAt_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_bob": 2,
             "rcNoCount_bob": 0,
-            "rcAfter_bob": [6.0, 9.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_bob": [6.0, 9.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 23.0,
+            "rcDue_bob": 9.0,
+            "rcJumpFrom": 20.0,
+            "rcJumpTo": 23.0
           },
           {
             "line": 9,
@@ -53229,7 +53542,11 @@
             "rcNoAt_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_bob": 2,
             "rcNoCount_bob": 0,
-            "rcAfter_bob": [6.0, 9.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_bob": [6.0, 9.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 23.0,
+            "rcDue_bob": 9.0,
+            "rcJumpFrom": 20.0,
+            "rcJumpTo": 23.0
           },
           {
             "line": 10,
@@ -53280,7 +53597,11 @@
             "rcNoAt_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_bob": 2,
             "rcNoCount_bob": 0,
-            "rcAfter_bob": [6.0, 9.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_bob": [6.0, 9.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 23.0,
+            "rcDue_bob": 9.0,
+            "rcJumpFrom": 20.0,
+            "rcJumpTo": 23.0
           },
           {
             "line": 11,
@@ -53331,7 +53652,11 @@
             "rcNoAt_bob": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_bob": 2,
             "rcNoCount_bob": 0,
-            "rcAfter_bob": [6.0, 9.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_bob": [6.0, 9.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 23.0,
+            "rcDue_bob": 9.0,
+            "rcJumpFrom": 20.0,
+            "rcJumpTo": 23.0
           }
         ],
         "redis": [
@@ -53382,7 +53707,10 @@
             "rcNoAt_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 0,
             "rcNoCount_ada": 0,
-            "rcAfter_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 999.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 2,
@@ -53431,7 +53759,10 @@
             "rcNoAt_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 0,
             "rcNoCount_ada": 0,
-            "rcAfter_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 999.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 4,
@@ -53480,7 +53811,10 @@
             "rcNoAt_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 0,
             "rcNoCount_ada": 0,
-            "rcAfter_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 999.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 6,
@@ -53529,7 +53863,10 @@
             "rcNoAt_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 0,
             "rcNoCount_ada": 0,
-            "rcAfter_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 999.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 7,
@@ -53578,7 +53915,10 @@
             "rcNoAt_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 0,
             "rcNoCount_ada": 0,
-            "rcAfter_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 999.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 8,
@@ -53627,7 +53967,10 @@
             "rcNoAt_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 0,
             "rcNoCount_ada": 0,
-            "rcAfter_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 1.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 9,
@@ -53676,7 +54019,10 @@
             "rcNoAt_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 0,
             "rcNoCount_ada": 0,
-            "rcAfter_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 1.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 11,
@@ -53725,7 +54071,10 @@
             "rcNoAt_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 0,
             "rcNoCount_ada": 0,
-            "rcAfter_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 1.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 12,
@@ -53774,7 +54123,10 @@
             "rcNoAt_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 0,
             "rcNoCount_ada": 0,
-            "rcAfter_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 4.0,
+            "rcJumpFrom": 1.0,
+            "rcJumpTo": 4.0
           },
           {
             "line": 14,
@@ -53823,7 +54175,10 @@
             "rcNoAt_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 0,
             "rcNoCount_ada": 0,
-            "rcAfter_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 4.0,
+            "rcJumpFrom": 1.0,
+            "rcJumpTo": 4.0
           },
           {
             "line": 15,
@@ -53872,7 +54227,10 @@
             "rcNoAt_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 0,
             "rcNoCount_ada": 0,
-            "rcAfter_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 4.0,
+            "rcJumpFrom": 1.0,
+            "rcJumpTo": 4.0
           },
           {
             "line": 16,
@@ -53921,7 +54279,10 @@
             "rcNoAt_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 0,
             "rcNoCount_ada": 0,
-            "rcAfter_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 4.0,
+            "rcJumpFrom": 1.0,
+            "rcJumpTo": 4.0
           },
           {
             "line": 19,
@@ -53970,7 +54331,10 @@
             "rcNoAt_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 1,
             "rcNoCount_ada": 0,
-            "rcAfter_ada": [4.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 4.0,
+            "rcJumpFrom": 1.0,
+            "rcJumpTo": 4.0
           },
           {
             "line": 20,
@@ -54019,7 +54383,10 @@
             "rcNoAt_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 1,
             "rcNoCount_ada": 0,
-            "rcAfter_ada": [4.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 4.0,
+            "rcJumpFrom": 1.0,
+            "rcJumpTo": 4.0
           },
           {
             "line": 1,
@@ -54068,7 +54435,10 @@
             "rcNoAt_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 1,
             "rcNoCount_ada": 0,
-            "rcAfter_ada": [4.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 4.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 2,
@@ -54117,7 +54487,10 @@
             "rcNoAt_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 1,
             "rcNoCount_ada": 0,
-            "rcAfter_ada": [4.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 4.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 4,
@@ -54166,7 +54539,10 @@
             "rcNoAt_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 1,
             "rcNoCount_ada": 0,
-            "rcAfter_ada": [4.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 4.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 6,
@@ -54215,7 +54591,10 @@
             "rcNoAt_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 1,
             "rcNoCount_ada": 0,
-            "rcAfter_ada": [4.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 4.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 7,
@@ -54264,7 +54643,10 @@
             "rcNoAt_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 1,
             "rcNoCount_ada": 0,
-            "rcAfter_ada": [4.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 4.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 9,
@@ -54313,7 +54695,10 @@
             "rcNoAt_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 1,
             "rcNoCount_ada": 0,
-            "rcAfter_ada": [4.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 4.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 11,
@@ -54362,7 +54747,10 @@
             "rcNoAt_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 1,
             "rcNoCount_ada": 0,
-            "rcAfter_ada": [4.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 4.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 12,
@@ -54411,7 +54799,10 @@
             "rcNoAt_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 1,
             "rcNoCount_ada": 0,
-            "rcAfter_ada": [4.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 7.0,
+            "rcJumpFrom": 4.0,
+            "rcJumpTo": 7.0
           },
           {
             "line": 14,
@@ -54460,7 +54851,10 @@
             "rcNoAt_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 1,
             "rcNoCount_ada": 0,
-            "rcAfter_ada": [4.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 7.0,
+            "rcJumpFrom": 4.0,
+            "rcJumpTo": 7.0
           },
           {
             "line": 15,
@@ -54509,7 +54903,10 @@
             "rcNoAt_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 1,
             "rcNoCount_ada": 0,
-            "rcAfter_ada": [4.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 7.0,
+            "rcJumpFrom": 4.0,
+            "rcJumpTo": 7.0
           },
           {
             "line": 16,
@@ -54558,7 +54955,10 @@
             "rcNoAt_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 1,
             "rcNoCount_ada": 0,
-            "rcAfter_ada": [4.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 7.0,
+            "rcJumpFrom": 4.0,
+            "rcJumpTo": 7.0
           },
           {
             "line": 19,
@@ -54607,7 +55007,10 @@
             "rcNoAt_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 2,
             "rcNoCount_ada": 0,
-            "rcAfter_ada": [4.0, 7.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 7.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 7.0,
+            "rcJumpFrom": 4.0,
+            "rcJumpTo": 7.0
           },
           {
             "line": 20,
@@ -54656,7 +55059,10 @@
             "rcNoAt_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 2,
             "rcNoCount_ada": 0,
-            "rcAfter_ada": [4.0, 7.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 7.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 7.0,
+            "rcJumpFrom": 4.0,
+            "rcJumpTo": 7.0
           },
           {
             "line": 1,
@@ -54705,7 +55111,10 @@
             "rcNoAt_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 2,
             "rcNoCount_ada": 0,
-            "rcAfter_ada": [4.0, 7.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 7.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 7.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 2,
@@ -54754,7 +55163,10 @@
             "rcNoAt_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 2,
             "rcNoCount_ada": 0,
-            "rcAfter_ada": [4.0, 7.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 7.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 7.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 4,
@@ -54803,7 +55215,10 @@
             "rcNoAt_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 2,
             "rcNoCount_ada": 0,
-            "rcAfter_ada": [4.0, 7.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 7.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 7.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 6,
@@ -54852,7 +55267,10 @@
             "rcNoAt_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 2,
             "rcNoCount_ada": 0,
-            "rcAfter_ada": [4.0, 7.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 7.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 7.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 7,
@@ -54901,7 +55319,10 @@
             "rcNoAt_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 2,
             "rcNoCount_ada": 0,
-            "rcAfter_ada": [4.0, 7.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 7.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 7.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 9,
@@ -54950,7 +55371,10 @@
             "rcNoAt_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 2,
             "rcNoCount_ada": 0,
-            "rcAfter_ada": [4.0, 7.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 7.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 7.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 11,
@@ -54999,7 +55423,10 @@
             "rcNoAt_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 2,
             "rcNoCount_ada": 0,
-            "rcAfter_ada": [4.0, 7.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 7.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 7.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 12,
@@ -55048,7 +55475,10 @@
             "rcNoAt_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 2,
             "rcNoCount_ada": 0,
-            "rcAfter_ada": [4.0, 7.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 7.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 10.0,
+            "rcJumpFrom": 7.0,
+            "rcJumpTo": 10.0
           },
           {
             "line": 14,
@@ -55097,7 +55527,10 @@
             "rcNoAt_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 2,
             "rcNoCount_ada": 0,
-            "rcAfter_ada": [4.0, 7.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 7.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 10.0,
+            "rcJumpFrom": 7.0,
+            "rcJumpTo": 10.0
           },
           {
             "line": 15,
@@ -55146,7 +55579,10 @@
             "rcNoAt_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 2,
             "rcNoCount_ada": 0,
-            "rcAfter_ada": [4.0, 7.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 7.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 10.0,
+            "rcJumpFrom": 7.0,
+            "rcJumpTo": 10.0
           },
           {
             "line": 16,
@@ -55195,7 +55631,10 @@
             "rcNoAt_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 2,
             "rcNoCount_ada": 0,
-            "rcAfter_ada": [4.0, 7.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 7.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 10.0,
+            "rcJumpFrom": 7.0,
+            "rcJumpTo": 10.0
           },
           {
             "line": 19,
@@ -55244,7 +55683,10 @@
             "rcNoAt_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 3,
             "rcNoCount_ada": 0,
-            "rcAfter_ada": [4.0, 7.0, 10.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 7.0, 10.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 10.0,
+            "rcJumpFrom": 7.0,
+            "rcJumpTo": 10.0
           },
           {
             "line": 20,
@@ -55293,7 +55735,10 @@
             "rcNoAt_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 3,
             "rcNoCount_ada": 0,
-            "rcAfter_ada": [4.0, 7.0, 10.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 7.0, 10.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 10.0,
+            "rcJumpFrom": 7.0,
+            "rcJumpTo": 10.0
           },
           {
             "line": 1,
@@ -55342,7 +55787,10 @@
             "rcNoAt_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 3,
             "rcNoCount_ada": 0,
-            "rcAfter_ada": [4.0, 7.0, 10.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 7.0, 10.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 10.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 2,
@@ -55391,7 +55839,10 @@
             "rcNoAt_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 3,
             "rcNoCount_ada": 0,
-            "rcAfter_ada": [4.0, 7.0, 10.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 7.0, 10.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 10.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 4,
@@ -55440,7 +55891,10 @@
             "rcNoAt_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 3,
             "rcNoCount_ada": 0,
-            "rcAfter_ada": [4.0, 7.0, 10.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 7.0, 10.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 10.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 6,
@@ -55489,7 +55943,10 @@
             "rcNoAt_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 3,
             "rcNoCount_ada": 0,
-            "rcAfter_ada": [4.0, 7.0, 10.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 7.0, 10.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 10.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 7,
@@ -55538,7 +55995,10 @@
             "rcNoAt_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 3,
             "rcNoCount_ada": 0,
-            "rcAfter_ada": [4.0, 7.0, 10.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 7.0, 10.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 10.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 9,
@@ -55587,7 +56047,10 @@
             "rcNoAt_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 3,
             "rcNoCount_ada": 0,
-            "rcAfter_ada": [4.0, 7.0, 10.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 7.0, 10.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 10.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 11,
@@ -55636,7 +56099,10 @@
             "rcNoAt_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 3,
             "rcNoCount_ada": 0,
-            "rcAfter_ada": [4.0, 7.0, 10.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 7.0, 10.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 10.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 12,
@@ -55685,7 +56151,10 @@
             "rcNoAt_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 3,
             "rcNoCount_ada": 0,
-            "rcAfter_ada": [4.0, 7.0, 10.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 7.0, 10.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 13.0,
+            "rcJumpFrom": 10.0,
+            "rcJumpTo": 13.0
           },
           {
             "line": 14,
@@ -55734,7 +56203,10 @@
             "rcNoAt_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 3,
             "rcNoCount_ada": 0,
-            "rcAfter_ada": [4.0, 7.0, 10.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 7.0, 10.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 13.0,
+            "rcJumpFrom": 10.0,
+            "rcJumpTo": 13.0
           },
           {
             "line": 15,
@@ -55783,7 +56255,10 @@
             "rcNoAt_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 3,
             "rcNoCount_ada": 0,
-            "rcAfter_ada": [4.0, 7.0, 10.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 7.0, 10.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 13.0,
+            "rcJumpFrom": 10.0,
+            "rcJumpTo": 13.0
           },
           {
             "line": 16,
@@ -55832,7 +56307,10 @@
             "rcNoAt_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 3,
             "rcNoCount_ada": 0,
-            "rcAfter_ada": [4.0, 7.0, 10.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 7.0, 10.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 13.0,
+            "rcJumpFrom": 10.0,
+            "rcJumpTo": 13.0
           },
           {
             "line": 19,
@@ -55881,7 +56359,10 @@
             "rcNoAt_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 4,
             "rcNoCount_ada": 0,
-            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 13.0,
+            "rcJumpFrom": 10.0,
+            "rcJumpTo": 13.0
           },
           {
             "line": 20,
@@ -55930,7 +56411,10 @@
             "rcNoAt_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 4,
             "rcNoCount_ada": 0,
-            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 13.0,
+            "rcJumpFrom": 10.0,
+            "rcJumpTo": 13.0
           },
           {
             "line": 1,
@@ -55979,7 +56463,10 @@
             "rcNoAt_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 4,
             "rcNoCount_ada": 0,
-            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 13.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 2,
@@ -56028,7 +56515,10 @@
             "rcNoAt_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 4,
             "rcNoCount_ada": 0,
-            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 13.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 4,
@@ -56077,7 +56567,10 @@
             "rcNoAt_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 4,
             "rcNoCount_ada": 0,
-            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 13.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 6,
@@ -56126,7 +56619,10 @@
             "rcNoAt_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 4,
             "rcNoCount_ada": 0,
-            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 13.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 7,
@@ -56175,7 +56671,10 @@
             "rcNoAt_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 4,
             "rcNoCount_ada": 0,
-            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 13.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 9,
@@ -56224,7 +56723,10 @@
             "rcNoAt_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 4,
             "rcNoCount_ada": 0,
-            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 13.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 10,
@@ -56273,7 +56775,10 @@
             "rcNoAt_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 4,
             "rcNoCount_ada": 0,
-            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 13.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 16,
@@ -56322,7 +56827,10 @@
             "rcNoAt_ada": [999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 4,
             "rcNoCount_ada": 0,
-            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 13.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 17,
@@ -56371,7 +56879,10 @@
             "rcNoAt_ada": [5.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 4,
             "rcNoCount_ada": 1,
-            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 13.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 13.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 13.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 18,
@@ -56420,7 +56931,10 @@
             "rcNoAt_ada": [5.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 4,
             "rcNoCount_ada": 1,
-            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 13.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 13.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 13.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 1,
@@ -56469,7 +56983,10 @@
             "rcNoAt_ada": [5.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 4,
             "rcNoCount_ada": 1,
-            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 13.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 13.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 13.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 2,
@@ -56518,7 +57035,10 @@
             "rcNoAt_ada": [5.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 4,
             "rcNoCount_ada": 1,
-            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 13.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 13.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 13.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 4,
@@ -56567,7 +57087,10 @@
             "rcNoAt_ada": [5.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 4,
             "rcNoCount_ada": 1,
-            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 13.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 13.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 13.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 6,
@@ -56616,7 +57139,10 @@
             "rcNoAt_ada": [5.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 4,
             "rcNoCount_ada": 1,
-            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 13.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 13.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 13.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 7,
@@ -56665,7 +57191,10 @@
             "rcNoAt_ada": [5.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 4,
             "rcNoCount_ada": 1,
-            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 13.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 13.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 13.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 9,
@@ -56714,7 +57243,10 @@
             "rcNoAt_ada": [5.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 4,
             "rcNoCount_ada": 1,
-            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 13.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 13.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 13.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 11,
@@ -56763,7 +57295,10 @@
             "rcNoAt_ada": [5.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 4,
             "rcNoCount_ada": 1,
-            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 13.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 13.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 13.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 12,
@@ -56812,7 +57347,10 @@
             "rcNoAt_ada": [5.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 4,
             "rcNoCount_ada": 1,
-            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 13.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 13.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 16.0,
+            "rcJumpFrom": 13.0,
+            "rcJumpTo": 16.0
           },
           {
             "line": 14,
@@ -56861,7 +57399,10 @@
             "rcNoAt_ada": [5.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 4,
             "rcNoCount_ada": 1,
-            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 13.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 13.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 16.0,
+            "rcJumpFrom": 13.0,
+            "rcJumpTo": 16.0
           },
           {
             "line": 15,
@@ -56910,7 +57451,10 @@
             "rcNoAt_ada": [5.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 4,
             "rcNoCount_ada": 1,
-            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 13.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 13.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 16.0,
+            "rcJumpFrom": 13.0,
+            "rcJumpTo": 16.0
           },
           {
             "line": 16,
@@ -56959,7 +57503,10 @@
             "rcNoAt_ada": [5.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 4,
             "rcNoCount_ada": 1,
-            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 13.0, 999.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 13.0, 999.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 16.0,
+            "rcJumpFrom": 13.0,
+            "rcJumpTo": 16.0
           },
           {
             "line": 19,
@@ -57008,7 +57555,10 @@
             "rcNoAt_ada": [5.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 5,
             "rcNoCount_ada": 1,
-            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 13.0, 16.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 13.0, 16.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 16.0,
+            "rcJumpFrom": 13.0,
+            "rcJumpTo": 16.0
           },
           {
             "line": 20,
@@ -57057,7 +57607,10 @@
             "rcNoAt_ada": [5.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 5,
             "rcNoCount_ada": 1,
-            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 13.0, 16.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 13.0, 16.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 16.0,
+            "rcJumpFrom": 13.0,
+            "rcJumpTo": 16.0
           },
           {
             "line": 1,
@@ -57106,7 +57659,10 @@
             "rcNoAt_ada": [5.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 5,
             "rcNoCount_ada": 1,
-            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 13.0, 16.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 13.0, 16.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 16.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 2,
@@ -57155,7 +57711,10 @@
             "rcNoAt_ada": [5.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 5,
             "rcNoCount_ada": 1,
-            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 13.0, 16.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 13.0, 16.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 16.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 4,
@@ -57204,7 +57763,10 @@
             "rcNoAt_ada": [5.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 5,
             "rcNoCount_ada": 1,
-            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 13.0, 16.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 13.0, 16.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 16.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 6,
@@ -57253,7 +57815,10 @@
             "rcNoAt_ada": [5.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 5,
             "rcNoCount_ada": 1,
-            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 13.0, 16.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 13.0, 16.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 16.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 7,
@@ -57302,7 +57867,10 @@
             "rcNoAt_ada": [5.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 5,
             "rcNoCount_ada": 1,
-            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 13.0, 16.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 13.0, 16.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 16.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 8,
@@ -57351,7 +57919,10 @@
             "rcNoAt_ada": [5.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 5,
             "rcNoCount_ada": 1,
-            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 13.0, 16.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 13.0, 16.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 20.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 9,
@@ -57400,7 +57971,10 @@
             "rcNoAt_ada": [5.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 5,
             "rcNoCount_ada": 1,
-            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 13.0, 16.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 13.0, 16.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 20.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 11,
@@ -57449,7 +58023,10 @@
             "rcNoAt_ada": [5.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 5,
             "rcNoCount_ada": 1,
-            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 13.0, 16.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 13.0, 16.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 20.0,
+            "rcJumpFrom": 999.0,
+            "rcJumpTo": 999.0
           },
           {
             "line": 12,
@@ -57498,7 +58075,10 @@
             "rcNoAt_ada": [5.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 5,
             "rcNoCount_ada": 1,
-            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 13.0, 16.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 13.0, 16.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 23.0,
+            "rcJumpFrom": 20.0,
+            "rcJumpTo": 23.0
           },
           {
             "line": 14,
@@ -57547,7 +58127,10 @@
             "rcNoAt_ada": [5.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 5,
             "rcNoCount_ada": 1,
-            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 13.0, 16.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 13.0, 16.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 23.0,
+            "rcJumpFrom": 20.0,
+            "rcJumpTo": 23.0
           },
           {
             "line": 15,
@@ -57596,7 +58179,10 @@
             "rcNoAt_ada": [5.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 5,
             "rcNoCount_ada": 1,
-            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 13.0, 16.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 13.0, 16.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 23.0,
+            "rcJumpFrom": 20.0,
+            "rcJumpTo": 23.0
           },
           {
             "line": 16,
@@ -57645,7 +58231,10 @@
             "rcNoAt_ada": [5.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 5,
             "rcNoCount_ada": 1,
-            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 13.0, 16.0, 999.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 13.0, 16.0, 999.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 23.0,
+            "rcJumpFrom": 20.0,
+            "rcJumpTo": 23.0
           },
           {
             "line": 19,
@@ -57694,7 +58283,10 @@
             "rcNoAt_ada": [5.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 6,
             "rcNoCount_ada": 1,
-            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 13.0, 16.0, 23.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 13.0, 16.0, 23.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 23.0,
+            "rcJumpFrom": 20.0,
+            "rcJumpTo": 23.0
           },
           {
             "line": 20,
@@ -57743,7 +58335,10 @@
             "rcNoAt_ada": [5.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0, 999.0],
             "rcOkCount_ada": 6,
             "rcNoCount_ada": 1,
-            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 13.0, 16.0, 23.0, 999.0, 999.0, 999.0]
+            "rcAfter_ada": [4.0, 7.0, 10.0, 13.0, 13.0, 16.0, 23.0, 999.0, 999.0, 999.0],
+            "rcDue_ada": 23.0,
+            "rcJumpFrom": 20.0,
+            "rcJumpTo": 23.0
           }
         ],
         "gcraPlay": [
@@ -59345,7 +59940,9 @@
                 {"label": "bob: accepted", "color": "#c9a0e8", "countExpr": "dataTable('trace', frame, 'rcOkCount_bob')", "startExpr": "arrayAt(dataTable('trace', frame, 'rcOkAt_bob'), i) - 0.1", "endExpr": "arrayAt(dataTable('trace', frame, 'rcOkAt_bob'), i) + 0.1", "lane": 0},
                 {"label": "refused", "color": "#e8776f", "countExpr": "dataTable('trace', frame, 'rcNoCount_ada')", "startExpr": "arrayAt(dataTable('trace', frame, 'rcNoAt_ada'), i) - 0.1", "endExpr": "arrayAt(dataTable('trace', frame, 'rcNoAt_ada'), i) + 0.1", "lane": 1},
                 {"color": "#e8776f", "countExpr": "dataTable('trace', frame, 'rcNoCount_bob')", "startExpr": "arrayAt(dataTable('trace', frame, 'rcNoAt_bob'), i) - 0.1", "endExpr": "arrayAt(dataTable('trace', frame, 'rcNoAt_bob'), i) + 0.1", "lane": 0},
-                {"color": "#8fa8be", "opacity": 0.35, "thickness": 1.9, "countExpr": "1", "startExpr": "dataTable('trace', frame, 'now') - 0.04", "endExpr": "dataTable('trace', frame, 'now') + 0.04", "lane": 0.5}
+                {"color": "#8fa8be", "opacity": 0.35, "thickness": 1.9, "countExpr": "1", "startExpr": "dataTable('trace', frame, 'now') - 0.04", "endExpr": "dataTable('trace', frame, 'now') + 0.04", "lane": 0.5},
+                {"label": "due: when the next request is due", "color": "#6fa8dc", "opacity": 0.9, "thickness": 0.9, "countExpr": "dataTable('trace', frame, 'rcDue_ada') < 999.0 ? 1 : 0", "startExpr": "dataTable('trace', frame, 'rcDue_ada') - 0.06", "endExpr": "dataTable('trace', frame, 'rcDue_ada') + 0.06", "lane": 1},
+                {"color": "#c9a0e8", "opacity": 0.9, "thickness": 0.9, "countExpr": "dataTable('trace', frame, 'rcDue_bob') < 999.0 ? 1 : 0", "startExpr": "dataTable('trace', frame, 'rcDue_bob') - 0.06", "endExpr": "dataTable('trace', frame, 'rcDue_bob') + 0.06", "lane": 0}
               ]
             },
             {
@@ -59360,10 +59957,16 @@
                 {"ticks": 5, "title": "due - now: seconds each user is ahead"}
               ],
               "series": [
+                {"id": "jump", "label": "+ interval: one accepted request", "color": "#e0b060", "width": 2.5, "n": 2, "xExpr": "dataTable('trace', frame, 'rcJumpFrom') + i * (dataTable('trace', frame, 'rcJumpTo') - dataTable('trace', frame, 'rcJumpFrom'))", "yExpr": "10 * (0.86 - 0.09 * dataTable('trace', frame, 'rcWho'))"},
+                {"id": "jump-ends", "color": "#e0b060", "kind": "points", "size": 6, "n": 2, "xExpr": "dataTable('trace', frame, 'rcJumpFrom') + i * (dataTable('trace', frame, 'rcJumpTo') - dataTable('trace', frame, 'rcJumpFrom'))", "yExpr": "10 * (0.86 - 0.09 * dataTable('trace', frame, 'rcWho'))", "pointLabelWidth": 4, "pointLabelExpr": "i == 0 ? '+ interval = 3 s' : ''"},
                 {"id": "value-ada", "label": "ada", "color": "#6fa8dc", "n": 161, "xExpr": "min(i * 20 / 160, dataTable('trace', frame, 'now'))", "yExpr": "((arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 0) <= x) * (x < arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 1)) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_ada'), 0) - x) + (arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 1) <= x) * (x < arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 2)) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_ada'), 1) - x) + (arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 2) <= x) * (x < arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 3)) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_ada'), 2) - x) + (arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 3) <= x) * (x < arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 4)) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_ada'), 3) - x) + (arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 4) <= x) * (x < arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 5)) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_ada'), 4) - x) + (arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 5) <= x) * (x < arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 6)) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_ada'), 5) - x) + (arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 6) <= x) * (x < arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 7)) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_ada'), 6) - x) + (arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 7) <= x) * (x < arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 8)) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_ada'), 7) - x) + (arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 8) <= x) * (x < arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 9)) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_ada'), 8) - x) + (arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 9) <= x) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_ada'), 9) - x))"},
                 {"id": "value-bob", "label": "bob", "color": "#c9a0e8", "n": 161, "xExpr": "min(i * 20 / 160, dataTable('trace', frame, 'now'))", "yExpr": "((arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 0) <= x) * (x < arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 1)) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_bob'), 0) - x) + (arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 1) <= x) * (x < arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 2)) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_bob'), 1) - x) + (arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 2) <= x) * (x < arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 3)) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_bob'), 2) - x) + (arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 3) <= x) * (x < arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 4)) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_bob'), 3) - x) + (arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 4) <= x) * (x < arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 5)) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_bob'), 4) - x) + (arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 5) <= x) * (x < arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 6)) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_bob'), 5) - x) + (arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 6) <= x) * (x < arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 7)) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_bob'), 6) - x) + (arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 7) <= x) * (x < arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 8)) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_bob'), 7) - x) + (arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 8) <= x) * (x < arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 9)) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_bob'), 8) - x) + (arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 9) <= x) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_bob'), 9) - x))"},
                 {"id": "ahead-ada", "label": "ahead, if no more come", "color": "#6fa8dc", "opacity": 0.35, "width": 1.5, "n": 81, "xExpr": "dataTable('trace', frame, 'now') + i * (20 - dataTable('trace', frame, 'now')) / 80", "yExpr": "((arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 0) <= x) * (x < arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 1)) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_ada'), 0) - x) + (arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 1) <= x) * (x < arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 2)) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_ada'), 1) - x) + (arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 2) <= x) * (x < arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 3)) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_ada'), 2) - x) + (arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 3) <= x) * (x < arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 4)) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_ada'), 3) - x) + (arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 4) <= x) * (x < arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 5)) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_ada'), 4) - x) + (arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 5) <= x) * (x < arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 6)) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_ada'), 5) - x) + (arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 6) <= x) * (x < arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 7)) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_ada'), 6) - x) + (arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 7) <= x) * (x < arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 8)) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_ada'), 7) - x) + (arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 8) <= x) * (x < arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 9)) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_ada'), 8) - x) + (arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 9) <= x) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_ada'), 9) - x))"},
                 {"id": "ahead-bob", "color": "#c9a0e8", "opacity": 0.35, "width": 1.5, "n": 81, "xExpr": "dataTable('trace', frame, 'now') + i * (20 - dataTable('trace', frame, 'now')) / 80", "yExpr": "((arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 0) <= x) * (x < arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 1)) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_bob'), 0) - x) + (arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 1) <= x) * (x < arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 2)) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_bob'), 1) - x) + (arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 2) <= x) * (x < arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 3)) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_bob'), 2) - x) + (arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 3) <= x) * (x < arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 4)) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_bob'), 3) - x) + (arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 4) <= x) * (x < arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 5)) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_bob'), 4) - x) + (arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 5) <= x) * (x < arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 6)) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_bob'), 5) - x) + (arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 6) <= x) * (x < arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 7)) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_bob'), 6) - x) + (arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 7) <= x) * (x < arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 8)) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_bob'), 7) - x) + (arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 8) <= x) * (x < arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 9)) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_bob'), 8) - x) + (arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 9) <= x) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_bob'), 9) - x))"},
+                {"id": "mark-ada", "label": "due: when the next request is due", "color": "#6fa8dc", "opacity": 0.85, "width": 1.5, "n": 2, "xExpr": "dataTable('trace', frame, 'rcDue_ada')", "yExpr": "i * 10"},
+                {"id": "mark-bob", "color": "#c9a0e8", "opacity": 0.85, "width": 1.5, "n": 2, "xExpr": "dataTable('trace', frame, 'rcDue_bob')", "yExpr": "i * 10"},
+                {"id": "mark-label-ada", "color": "#6fa8dc", "kind": "points", "size": 7, "n": 2, "xExpr": "dataTable('trace', frame, 'rcDue_ada')", "yExpr": "10 * 0.93", "pointLabelWidth": 5, "pointLabelExpr": "i == 0 ? concat('ada', ' due ', format(dataTable('trace', frame, 'rcDue_ada'), {notation: 'fixed', precision: 1}), ' s') : ''"},
+                {"id": "mark-label-bob", "color": "#c9a0e8", "kind": "points", "size": 7, "n": 2, "xExpr": "dataTable('trace', frame, 'rcDue_bob')", "yExpr": "10 * 0.8400000000000001", "pointLabelWidth": 5, "pointLabelExpr": "i == 0 ? concat('bob', ' due ', format(dataTable('trace', frame, 'rcDue_bob'), {notation: 'fixed', precision: 1}), ' s') : ''"},
                 {"id": "now", "label": "now: the request being decided", "color": "#ffffff", "kind": "points", "size": 12, "n": 2, "xExpr": "dataTable('trace', frame, 'now')", "yExpr": "((dataTable('trace', frame, 'rcWho') == 0) * ((arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 0) <= (dataTable('trace', frame, 'now'))) * ((dataTable('trace', frame, 'now')) < arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 1)) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_ada'), 0) - (dataTable('trace', frame, 'now'))) + (arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 1) <= (dataTable('trace', frame, 'now'))) * ((dataTable('trace', frame, 'now')) < arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 2)) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_ada'), 1) - (dataTable('trace', frame, 'now'))) + (arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 2) <= (dataTable('trace', frame, 'now'))) * ((dataTable('trace', frame, 'now')) < arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 3)) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_ada'), 2) - (dataTable('trace', frame, 'now'))) + (arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 3) <= (dataTable('trace', frame, 'now'))) * ((dataTable('trace', frame, 'now')) < arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 4)) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_ada'), 3) - (dataTable('trace', frame, 'now'))) + (arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 4) <= (dataTable('trace', frame, 'now'))) * ((dataTable('trace', frame, 'now')) < arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 5)) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_ada'), 4) - (dataTable('trace', frame, 'now'))) + (arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 5) <= (dataTable('trace', frame, 'now'))) * ((dataTable('trace', frame, 'now')) < arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 6)) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_ada'), 5) - (dataTable('trace', frame, 'now'))) + (arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 6) <= (dataTable('trace', frame, 'now'))) * ((dataTable('trace', frame, 'now')) < arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 7)) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_ada'), 6) - (dataTable('trace', frame, 'now'))) + (arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 7) <= (dataTable('trace', frame, 'now'))) * ((dataTable('trace', frame, 'now')) < arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 8)) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_ada'), 7) - (dataTable('trace', frame, 'now'))) + (arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 8) <= (dataTable('trace', frame, 'now'))) * ((dataTable('trace', frame, 'now')) < arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 9)) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_ada'), 8) - (dataTable('trace', frame, 'now'))) + (arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 9) <= (dataTable('trace', frame, 'now'))) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_ada'), 9) - (dataTable('trace', frame, 'now')))) + (dataTable('trace', frame, 'rcWho') == 1) * ((arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 0) <= (dataTable('trace', frame, 'now'))) * ((dataTable('trace', frame, 'now')) < arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 1)) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_bob'), 0) - (dataTable('trace', frame, 'now'))) + (arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 1) <= (dataTable('trace', frame, 'now'))) * ((dataTable('trace', frame, 'now')) < arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 2)) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_bob'), 1) - (dataTable('trace', frame, 'now'))) + (arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 2) <= (dataTable('trace', frame, 'now'))) * ((dataTable('trace', frame, 'now')) < arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 3)) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_bob'), 2) - (dataTable('trace', frame, 'now'))) + (arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 3) <= (dataTable('trace', frame, 'now'))) * ((dataTable('trace', frame, 'now')) < arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 4)) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_bob'), 3) - (dataTable('trace', frame, 'now'))) + (arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 4) <= (dataTable('trace', frame, 'now'))) * ((dataTable('trace', frame, 'now')) < arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 5)) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_bob'), 4) - (dataTable('trace', frame, 'now'))) + (arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 5) <= (dataTable('trace', frame, 'now'))) * ((dataTable('trace', frame, 'now')) < arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 6)) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_bob'), 5) - (dataTable('trace', frame, 'now'))) + (arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 6) <= (dataTable('trace', frame, 'now'))) * ((dataTable('trace', frame, 'now')) < arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 7)) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_bob'), 6) - (dataTable('trace', frame, 'now'))) + (arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 7) <= (dataTable('trace', frame, 'now'))) * ((dataTable('trace', frame, 'now')) < arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 8)) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_bob'), 7) - (dataTable('trace', frame, 'now'))) + (arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 8) <= (dataTable('trace', frame, 'now'))) * ((dataTable('trace', frame, 'now')) < arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 9)) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_bob'), 8) - (dataTable('trace', frame, 'now'))) + (arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 9) <= (dataTable('trace', frame, 'now'))) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_bob'), 9) - (dataTable('trace', frame, 'now')))))", "pointLabelWidth": 5, "pointLabelExpr": "i == 0 ? concat(dataTable('trace', frame, 'user'), ' ', format(((dataTable('trace', frame, 'rcWho') == 0) * ((arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 0) <= (dataTable('trace', frame, 'now'))) * ((dataTable('trace', frame, 'now')) < arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 1)) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_ada'), 0) - (dataTable('trace', frame, 'now'))) + (arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 1) <= (dataTable('trace', frame, 'now'))) * ((dataTable('trace', frame, 'now')) < arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 2)) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_ada'), 1) - (dataTable('trace', frame, 'now'))) + (arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 2) <= (dataTable('trace', frame, 'now'))) * ((dataTable('trace', frame, 'now')) < arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 3)) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_ada'), 2) - (dataTable('trace', frame, 'now'))) + (arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 3) <= (dataTable('trace', frame, 'now'))) * ((dataTable('trace', frame, 'now')) < arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 4)) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_ada'), 3) - (dataTable('trace', frame, 'now'))) + (arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 4) <= (dataTable('trace', frame, 'now'))) * ((dataTable('trace', frame, 'now')) < arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 5)) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_ada'), 4) - (dataTable('trace', frame, 'now'))) + (arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 5) <= (dataTable('trace', frame, 'now'))) * ((dataTable('trace', frame, 'now')) < arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 6)) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_ada'), 5) - (dataTable('trace', frame, 'now'))) + (arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 6) <= (dataTable('trace', frame, 'now'))) * ((dataTable('trace', frame, 'now')) < arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 7)) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_ada'), 6) - (dataTable('trace', frame, 'now'))) + (arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 7) <= (dataTable('trace', frame, 'now'))) * ((dataTable('trace', frame, 'now')) < arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 8)) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_ada'), 7) - (dataTable('trace', frame, 'now'))) + (arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 8) <= (dataTable('trace', frame, 'now'))) * ((dataTable('trace', frame, 'now')) < arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 9)) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_ada'), 8) - (dataTable('trace', frame, 'now'))) + (arrayAt(dataTable('trace', frame, 'rcTimes_ada'), 9) <= (dataTable('trace', frame, 'now'))) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_ada'), 9) - (dataTable('trace', frame, 'now')))) + (dataTable('trace', frame, 'rcWho') == 1) * ((arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 0) <= (dataTable('trace', frame, 'now'))) * ((dataTable('trace', frame, 'now')) < arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 1)) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_bob'), 0) - (dataTable('trace', frame, 'now'))) + (arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 1) <= (dataTable('trace', frame, 'now'))) * ((dataTable('trace', frame, 'now')) < arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 2)) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_bob'), 1) - (dataTable('trace', frame, 'now'))) + (arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 2) <= (dataTable('trace', frame, 'now'))) * ((dataTable('trace', frame, 'now')) < arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 3)) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_bob'), 2) - (dataTable('trace', frame, 'now'))) + (arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 3) <= (dataTable('trace', frame, 'now'))) * ((dataTable('trace', frame, 'now')) < arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 4)) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_bob'), 3) - (dataTable('trace', frame, 'now'))) + (arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 4) <= (dataTable('trace', frame, 'now'))) * ((dataTable('trace', frame, 'now')) < arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 5)) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_bob'), 4) - (dataTable('trace', frame, 'now'))) + (arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 5) <= (dataTable('trace', frame, 'now'))) * ((dataTable('trace', frame, 'now')) < arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 6)) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_bob'), 5) - (dataTable('trace', frame, 'now'))) + (arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 6) <= (dataTable('trace', frame, 'now'))) * ((dataTable('trace', frame, 'now')) < arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 7)) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_bob'), 6) - (dataTable('trace', frame, 'now'))) + (arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 7) <= (dataTable('trace', frame, 'now'))) * ((dataTable('trace', frame, 'now')) < arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 8)) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_bob'), 7) - (dataTable('trace', frame, 'now'))) + (arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 8) <= (dataTable('trace', frame, 'now'))) * ((dataTable('trace', frame, 'now')) < arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 9)) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_bob'), 8) - (dataTable('trace', frame, 'now'))) + (arrayAt(dataTable('trace', frame, 'rcTimes_bob'), 9) <= (dataTable('trace', frame, 'now'))) * max(0, arrayAt(dataTable('trace', frame, 'rcAfter_bob'), 9) - (dataTable('trace', frame, 'now'))))), {notation: 'fixed', precision: 1}), ' s') : ''"}
               ],
               "hlines": [
@@ -59582,7 +60185,9 @@
                 {"label": "bob: accepted", "color": "#c9a0e8", "countExpr": "dataTable('ahead', frame, 'rcOkCount_bob')", "startExpr": "arrayAt(dataTable('ahead', frame, 'rcOkAt_bob'), i) - 0.1", "endExpr": "arrayAt(dataTable('ahead', frame, 'rcOkAt_bob'), i) + 0.1", "lane": 0},
                 {"label": "refused", "color": "#e8776f", "countExpr": "dataTable('ahead', frame, 'rcNoCount_ada')", "startExpr": "arrayAt(dataTable('ahead', frame, 'rcNoAt_ada'), i) - 0.1", "endExpr": "arrayAt(dataTable('ahead', frame, 'rcNoAt_ada'), i) + 0.1", "lane": 1},
                 {"color": "#e8776f", "countExpr": "dataTable('ahead', frame, 'rcNoCount_bob')", "startExpr": "arrayAt(dataTable('ahead', frame, 'rcNoAt_bob'), i) - 0.1", "endExpr": "arrayAt(dataTable('ahead', frame, 'rcNoAt_bob'), i) + 0.1", "lane": 0},
-                {"color": "#8fa8be", "opacity": 0.35, "thickness": 1.9, "countExpr": "1", "startExpr": "dataTable('ahead', frame, 'now') - 0.04", "endExpr": "dataTable('ahead', frame, 'now') + 0.04", "lane": 0.5}
+                {"color": "#8fa8be", "opacity": 0.35, "thickness": 1.9, "countExpr": "1", "startExpr": "dataTable('ahead', frame, 'now') - 0.04", "endExpr": "dataTable('ahead', frame, 'now') + 0.04", "lane": 0.5},
+                {"label": "due: when the next request is due", "color": "#6fa8dc", "opacity": 0.9, "thickness": 0.9, "countExpr": "dataTable('ahead', frame, 'rcDue_ada') < 999.0 ? 1 : 0", "startExpr": "dataTable('ahead', frame, 'rcDue_ada') - 0.06", "endExpr": "dataTable('ahead', frame, 'rcDue_ada') + 0.06", "lane": 1},
+                {"color": "#c9a0e8", "opacity": 0.9, "thickness": 0.9, "countExpr": "dataTable('ahead', frame, 'rcDue_bob') < 999.0 ? 1 : 0", "startExpr": "dataTable('ahead', frame, 'rcDue_bob') - 0.06", "endExpr": "dataTable('ahead', frame, 'rcDue_bob') + 0.06", "lane": 0}
               ]
             },
             {
@@ -59597,10 +60202,16 @@
                 {"ticks": 5, "title": "due - now: seconds each user is ahead"}
               ],
               "series": [
+                {"id": "jump", "label": "+ interval: one accepted request", "color": "#e0b060", "width": 2.5, "n": 2, "xExpr": "dataTable('ahead', frame, 'rcJumpFrom') + i * (dataTable('ahead', frame, 'rcJumpTo') - dataTable('ahead', frame, 'rcJumpFrom'))", "yExpr": "10 * (0.86 - 0.09 * dataTable('ahead', frame, 'rcWho'))"},
+                {"id": "jump-ends", "color": "#e0b060", "kind": "points", "size": 6, "n": 2, "xExpr": "dataTable('ahead', frame, 'rcJumpFrom') + i * (dataTable('ahead', frame, 'rcJumpTo') - dataTable('ahead', frame, 'rcJumpFrom'))", "yExpr": "10 * (0.86 - 0.09 * dataTable('ahead', frame, 'rcWho'))", "pointLabelWidth": 4, "pointLabelExpr": "i == 0 ? '+ interval = 3 s' : ''"},
                 {"id": "value-ada", "label": "ada", "color": "#6fa8dc", "n": 161, "xExpr": "min(i * 20 / 160, dataTable('ahead', frame, 'now'))", "yExpr": "((arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 0) <= x) * (x < arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 1)) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_ada'), 0) - x) + (arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 1) <= x) * (x < arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 2)) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_ada'), 1) - x) + (arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 2) <= x) * (x < arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 3)) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_ada'), 2) - x) + (arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 3) <= x) * (x < arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 4)) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_ada'), 3) - x) + (arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 4) <= x) * (x < arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 5)) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_ada'), 4) - x) + (arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 5) <= x) * (x < arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 6)) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_ada'), 5) - x) + (arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 6) <= x) * (x < arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 7)) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_ada'), 6) - x) + (arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 7) <= x) * (x < arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 8)) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_ada'), 7) - x) + (arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 8) <= x) * (x < arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 9)) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_ada'), 8) - x) + (arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 9) <= x) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_ada'), 9) - x))"},
                 {"id": "value-bob", "label": "bob", "color": "#c9a0e8", "n": 161, "xExpr": "min(i * 20 / 160, dataTable('ahead', frame, 'now'))", "yExpr": "((arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 0) <= x) * (x < arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 1)) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_bob'), 0) - x) + (arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 1) <= x) * (x < arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 2)) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_bob'), 1) - x) + (arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 2) <= x) * (x < arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 3)) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_bob'), 2) - x) + (arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 3) <= x) * (x < arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 4)) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_bob'), 3) - x) + (arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 4) <= x) * (x < arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 5)) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_bob'), 4) - x) + (arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 5) <= x) * (x < arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 6)) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_bob'), 5) - x) + (arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 6) <= x) * (x < arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 7)) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_bob'), 6) - x) + (arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 7) <= x) * (x < arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 8)) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_bob'), 7) - x) + (arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 8) <= x) * (x < arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 9)) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_bob'), 8) - x) + (arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 9) <= x) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_bob'), 9) - x))"},
                 {"id": "ahead-ada", "label": "ahead, if no more come", "color": "#6fa8dc", "opacity": 0.35, "width": 1.5, "n": 81, "xExpr": "dataTable('ahead', frame, 'now') + i * (20 - dataTable('ahead', frame, 'now')) / 80", "yExpr": "((arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 0) <= x) * (x < arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 1)) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_ada'), 0) - x) + (arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 1) <= x) * (x < arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 2)) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_ada'), 1) - x) + (arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 2) <= x) * (x < arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 3)) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_ada'), 2) - x) + (arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 3) <= x) * (x < arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 4)) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_ada'), 3) - x) + (arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 4) <= x) * (x < arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 5)) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_ada'), 4) - x) + (arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 5) <= x) * (x < arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 6)) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_ada'), 5) - x) + (arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 6) <= x) * (x < arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 7)) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_ada'), 6) - x) + (arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 7) <= x) * (x < arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 8)) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_ada'), 7) - x) + (arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 8) <= x) * (x < arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 9)) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_ada'), 8) - x) + (arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 9) <= x) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_ada'), 9) - x))"},
                 {"id": "ahead-bob", "color": "#c9a0e8", "opacity": 0.35, "width": 1.5, "n": 81, "xExpr": "dataTable('ahead', frame, 'now') + i * (20 - dataTable('ahead', frame, 'now')) / 80", "yExpr": "((arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 0) <= x) * (x < arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 1)) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_bob'), 0) - x) + (arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 1) <= x) * (x < arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 2)) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_bob'), 1) - x) + (arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 2) <= x) * (x < arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 3)) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_bob'), 2) - x) + (arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 3) <= x) * (x < arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 4)) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_bob'), 3) - x) + (arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 4) <= x) * (x < arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 5)) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_bob'), 4) - x) + (arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 5) <= x) * (x < arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 6)) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_bob'), 5) - x) + (arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 6) <= x) * (x < arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 7)) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_bob'), 6) - x) + (arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 7) <= x) * (x < arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 8)) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_bob'), 7) - x) + (arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 8) <= x) * (x < arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 9)) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_bob'), 8) - x) + (arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 9) <= x) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_bob'), 9) - x))"},
+                {"id": "mark-ada", "label": "due: when the next request is due", "color": "#6fa8dc", "opacity": 0.85, "width": 1.5, "n": 2, "xExpr": "dataTable('ahead', frame, 'rcDue_ada')", "yExpr": "i * 10"},
+                {"id": "mark-bob", "color": "#c9a0e8", "opacity": 0.85, "width": 1.5, "n": 2, "xExpr": "dataTable('ahead', frame, 'rcDue_bob')", "yExpr": "i * 10"},
+                {"id": "mark-label-ada", "color": "#6fa8dc", "kind": "points", "size": 7, "n": 2, "xExpr": "dataTable('ahead', frame, 'rcDue_ada')", "yExpr": "10 * 0.93", "pointLabelWidth": 5, "pointLabelExpr": "i == 0 ? concat('ada', ' due ', format(dataTable('ahead', frame, 'rcDue_ada'), {notation: 'fixed', precision: 1}), ' s') : ''"},
+                {"id": "mark-label-bob", "color": "#c9a0e8", "kind": "points", "size": 7, "n": 2, "xExpr": "dataTable('ahead', frame, 'rcDue_bob')", "yExpr": "10 * 0.8400000000000001", "pointLabelWidth": 5, "pointLabelExpr": "i == 0 ? concat('bob', ' due ', format(dataTable('ahead', frame, 'rcDue_bob'), {notation: 'fixed', precision: 1}), ' s') : ''"},
                 {"id": "now", "label": "now: the request being decided", "color": "#ffffff", "kind": "points", "size": 12, "n": 2, "xExpr": "dataTable('ahead', frame, 'now')", "yExpr": "((dataTable('ahead', frame, 'rcWho') == 0) * ((arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 0) <= (dataTable('ahead', frame, 'now'))) * ((dataTable('ahead', frame, 'now')) < arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 1)) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_ada'), 0) - (dataTable('ahead', frame, 'now'))) + (arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 1) <= (dataTable('ahead', frame, 'now'))) * ((dataTable('ahead', frame, 'now')) < arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 2)) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_ada'), 1) - (dataTable('ahead', frame, 'now'))) + (arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 2) <= (dataTable('ahead', frame, 'now'))) * ((dataTable('ahead', frame, 'now')) < arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 3)) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_ada'), 2) - (dataTable('ahead', frame, 'now'))) + (arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 3) <= (dataTable('ahead', frame, 'now'))) * ((dataTable('ahead', frame, 'now')) < arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 4)) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_ada'), 3) - (dataTable('ahead', frame, 'now'))) + (arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 4) <= (dataTable('ahead', frame, 'now'))) * ((dataTable('ahead', frame, 'now')) < arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 5)) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_ada'), 4) - (dataTable('ahead', frame, 'now'))) + (arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 5) <= (dataTable('ahead', frame, 'now'))) * ((dataTable('ahead', frame, 'now')) < arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 6)) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_ada'), 5) - (dataTable('ahead', frame, 'now'))) + (arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 6) <= (dataTable('ahead', frame, 'now'))) * ((dataTable('ahead', frame, 'now')) < arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 7)) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_ada'), 6) - (dataTable('ahead', frame, 'now'))) + (arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 7) <= (dataTable('ahead', frame, 'now'))) * ((dataTable('ahead', frame, 'now')) < arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 8)) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_ada'), 7) - (dataTable('ahead', frame, 'now'))) + (arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 8) <= (dataTable('ahead', frame, 'now'))) * ((dataTable('ahead', frame, 'now')) < arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 9)) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_ada'), 8) - (dataTable('ahead', frame, 'now'))) + (arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 9) <= (dataTable('ahead', frame, 'now'))) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_ada'), 9) - (dataTable('ahead', frame, 'now')))) + (dataTable('ahead', frame, 'rcWho') == 1) * ((arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 0) <= (dataTable('ahead', frame, 'now'))) * ((dataTable('ahead', frame, 'now')) < arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 1)) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_bob'), 0) - (dataTable('ahead', frame, 'now'))) + (arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 1) <= (dataTable('ahead', frame, 'now'))) * ((dataTable('ahead', frame, 'now')) < arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 2)) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_bob'), 1) - (dataTable('ahead', frame, 'now'))) + (arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 2) <= (dataTable('ahead', frame, 'now'))) * ((dataTable('ahead', frame, 'now')) < arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 3)) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_bob'), 2) - (dataTable('ahead', frame, 'now'))) + (arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 3) <= (dataTable('ahead', frame, 'now'))) * ((dataTable('ahead', frame, 'now')) < arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 4)) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_bob'), 3) - (dataTable('ahead', frame, 'now'))) + (arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 4) <= (dataTable('ahead', frame, 'now'))) * ((dataTable('ahead', frame, 'now')) < arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 5)) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_bob'), 4) - (dataTable('ahead', frame, 'now'))) + (arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 5) <= (dataTable('ahead', frame, 'now'))) * ((dataTable('ahead', frame, 'now')) < arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 6)) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_bob'), 5) - (dataTable('ahead', frame, 'now'))) + (arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 6) <= (dataTable('ahead', frame, 'now'))) * ((dataTable('ahead', frame, 'now')) < arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 7)) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_bob'), 6) - (dataTable('ahead', frame, 'now'))) + (arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 7) <= (dataTable('ahead', frame, 'now'))) * ((dataTable('ahead', frame, 'now')) < arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 8)) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_bob'), 7) - (dataTable('ahead', frame, 'now'))) + (arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 8) <= (dataTable('ahead', frame, 'now'))) * ((dataTable('ahead', frame, 'now')) < arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 9)) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_bob'), 8) - (dataTable('ahead', frame, 'now'))) + (arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 9) <= (dataTable('ahead', frame, 'now'))) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_bob'), 9) - (dataTable('ahead', frame, 'now')))))", "pointLabelWidth": 5, "pointLabelExpr": "i == 0 ? concat(dataTable('ahead', frame, 'user'), ' ', format(((dataTable('ahead', frame, 'rcWho') == 0) * ((arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 0) <= (dataTable('ahead', frame, 'now'))) * ((dataTable('ahead', frame, 'now')) < arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 1)) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_ada'), 0) - (dataTable('ahead', frame, 'now'))) + (arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 1) <= (dataTable('ahead', frame, 'now'))) * ((dataTable('ahead', frame, 'now')) < arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 2)) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_ada'), 1) - (dataTable('ahead', frame, 'now'))) + (arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 2) <= (dataTable('ahead', frame, 'now'))) * ((dataTable('ahead', frame, 'now')) < arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 3)) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_ada'), 2) - (dataTable('ahead', frame, 'now'))) + (arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 3) <= (dataTable('ahead', frame, 'now'))) * ((dataTable('ahead', frame, 'now')) < arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 4)) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_ada'), 3) - (dataTable('ahead', frame, 'now'))) + (arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 4) <= (dataTable('ahead', frame, 'now'))) * ((dataTable('ahead', frame, 'now')) < arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 5)) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_ada'), 4) - (dataTable('ahead', frame, 'now'))) + (arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 5) <= (dataTable('ahead', frame, 'now'))) * ((dataTable('ahead', frame, 'now')) < arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 6)) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_ada'), 5) - (dataTable('ahead', frame, 'now'))) + (arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 6) <= (dataTable('ahead', frame, 'now'))) * ((dataTable('ahead', frame, 'now')) < arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 7)) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_ada'), 6) - (dataTable('ahead', frame, 'now'))) + (arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 7) <= (dataTable('ahead', frame, 'now'))) * ((dataTable('ahead', frame, 'now')) < arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 8)) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_ada'), 7) - (dataTable('ahead', frame, 'now'))) + (arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 8) <= (dataTable('ahead', frame, 'now'))) * ((dataTable('ahead', frame, 'now')) < arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 9)) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_ada'), 8) - (dataTable('ahead', frame, 'now'))) + (arrayAt(dataTable('ahead', frame, 'rcTimes_ada'), 9) <= (dataTable('ahead', frame, 'now'))) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_ada'), 9) - (dataTable('ahead', frame, 'now')))) + (dataTable('ahead', frame, 'rcWho') == 1) * ((arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 0) <= (dataTable('ahead', frame, 'now'))) * ((dataTable('ahead', frame, 'now')) < arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 1)) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_bob'), 0) - (dataTable('ahead', frame, 'now'))) + (arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 1) <= (dataTable('ahead', frame, 'now'))) * ((dataTable('ahead', frame, 'now')) < arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 2)) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_bob'), 1) - (dataTable('ahead', frame, 'now'))) + (arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 2) <= (dataTable('ahead', frame, 'now'))) * ((dataTable('ahead', frame, 'now')) < arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 3)) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_bob'), 2) - (dataTable('ahead', frame, 'now'))) + (arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 3) <= (dataTable('ahead', frame, 'now'))) * ((dataTable('ahead', frame, 'now')) < arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 4)) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_bob'), 3) - (dataTable('ahead', frame, 'now'))) + (arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 4) <= (dataTable('ahead', frame, 'now'))) * ((dataTable('ahead', frame, 'now')) < arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 5)) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_bob'), 4) - (dataTable('ahead', frame, 'now'))) + (arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 5) <= (dataTable('ahead', frame, 'now'))) * ((dataTable('ahead', frame, 'now')) < arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 6)) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_bob'), 5) - (dataTable('ahead', frame, 'now'))) + (arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 6) <= (dataTable('ahead', frame, 'now'))) * ((dataTable('ahead', frame, 'now')) < arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 7)) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_bob'), 6) - (dataTable('ahead', frame, 'now'))) + (arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 7) <= (dataTable('ahead', frame, 'now'))) * ((dataTable('ahead', frame, 'now')) < arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 8)) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_bob'), 7) - (dataTable('ahead', frame, 'now'))) + (arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 8) <= (dataTable('ahead', frame, 'now'))) * ((dataTable('ahead', frame, 'now')) < arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 9)) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_bob'), 8) - (dataTable('ahead', frame, 'now'))) + (arrayAt(dataTable('ahead', frame, 'rcTimes_bob'), 9) <= (dataTable('ahead', frame, 'now'))) * max(0, arrayAt(dataTable('ahead', frame, 'rcAfter_bob'), 9) - (dataTable('ahead', frame, 'now'))))), {notation: 'fixed', precision: 1}), ' s') : ''"}
               ],
               "hlines": [
@@ -59838,7 +60449,8 @@
               "intervals": [
                 {"label": "ada: accepted", "color": "#6fa8dc", "countExpr": "dataTable('redis', frame, 'rcOkCount_ada')", "startExpr": "arrayAt(dataTable('redis', frame, 'rcOkAt_ada'), i) - 0.1", "endExpr": "arrayAt(dataTable('redis', frame, 'rcOkAt_ada'), i) + 0.1", "lane": 0},
                 {"label": "refused", "color": "#e8776f", "countExpr": "dataTable('redis', frame, 'rcNoCount_ada')", "startExpr": "arrayAt(dataTable('redis', frame, 'rcNoAt_ada'), i) - 0.1", "endExpr": "arrayAt(dataTable('redis', frame, 'rcNoAt_ada'), i) + 0.1", "lane": 0},
-                {"color": "#8fa8be", "opacity": 0.35, "thickness": 0.9, "countExpr": "1", "startExpr": "dataTable('redis', frame, 'now') - 0.04", "endExpr": "dataTable('redis', frame, 'now') + 0.04", "lane": 0.0}
+                {"color": "#8fa8be", "opacity": 0.35, "thickness": 0.9, "countExpr": "1", "startExpr": "dataTable('redis', frame, 'now') - 0.04", "endExpr": "dataTable('redis', frame, 'now') + 0.04", "lane": 0.0},
+                {"label": "due: when the next request is due", "color": "#6fa8dc", "opacity": 0.9, "thickness": 0.9, "countExpr": "dataTable('redis', frame, 'rcDue_ada') < 999.0 ? 1 : 0", "startExpr": "dataTable('redis', frame, 'rcDue_ada') - 0.06", "endExpr": "dataTable('redis', frame, 'rcDue_ada') + 0.06", "lane": 0}
               ]
             },
             {
@@ -59853,8 +60465,12 @@
                 {"ticks": 5, "title": "due - now: seconds each user is ahead"}
               ],
               "series": [
+                {"id": "jump", "label": "+ interval: one accepted request", "color": "#e0b060", "width": 2.5, "n": 2, "xExpr": "dataTable('redis', frame, 'rcJumpFrom') + i * (dataTable('redis', frame, 'rcJumpTo') - dataTable('redis', frame, 'rcJumpFrom'))", "yExpr": "10 * (0.86 - 0.09 * dataTable('redis', frame, 'rcWho'))"},
+                {"id": "jump-ends", "color": "#e0b060", "kind": "points", "size": 6, "n": 2, "xExpr": "dataTable('redis', frame, 'rcJumpFrom') + i * (dataTable('redis', frame, 'rcJumpTo') - dataTable('redis', frame, 'rcJumpFrom'))", "yExpr": "10 * (0.86 - 0.09 * dataTable('redis', frame, 'rcWho'))", "pointLabelWidth": 4, "pointLabelExpr": "i == 0 ? '+ interval = 3 s' : ''"},
                 {"id": "value-ada", "label": "ada", "color": "#6fa8dc", "n": 161, "xExpr": "min(i * 20 / 160, dataTable('redis', frame, 'now'))", "yExpr": "((arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 0) <= x) * (x < arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 1)) * max(0, arrayAt(dataTable('redis', frame, 'rcAfter_ada'), 0) - x) + (arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 1) <= x) * (x < arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 2)) * max(0, arrayAt(dataTable('redis', frame, 'rcAfter_ada'), 1) - x) + (arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 2) <= x) * (x < arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 3)) * max(0, arrayAt(dataTable('redis', frame, 'rcAfter_ada'), 2) - x) + (arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 3) <= x) * (x < arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 4)) * max(0, arrayAt(dataTable('redis', frame, 'rcAfter_ada'), 3) - x) + (arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 4) <= x) * (x < arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 5)) * max(0, arrayAt(dataTable('redis', frame, 'rcAfter_ada'), 4) - x) + (arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 5) <= x) * (x < arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 6)) * max(0, arrayAt(dataTable('redis', frame, 'rcAfter_ada'), 5) - x) + (arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 6) <= x) * (x < arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 7)) * max(0, arrayAt(dataTable('redis', frame, 'rcAfter_ada'), 6) - x) + (arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 7) <= x) * (x < arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 8)) * max(0, arrayAt(dataTable('redis', frame, 'rcAfter_ada'), 7) - x) + (arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 8) <= x) * (x < arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 9)) * max(0, arrayAt(dataTable('redis', frame, 'rcAfter_ada'), 8) - x) + (arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 9) <= x) * max(0, arrayAt(dataTable('redis', frame, 'rcAfter_ada'), 9) - x))"},
                 {"id": "ahead-ada", "label": "ahead, if no more come", "color": "#6fa8dc", "opacity": 0.35, "width": 1.5, "n": 81, "xExpr": "dataTable('redis', frame, 'now') + i * (20 - dataTable('redis', frame, 'now')) / 80", "yExpr": "((arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 0) <= x) * (x < arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 1)) * max(0, arrayAt(dataTable('redis', frame, 'rcAfter_ada'), 0) - x) + (arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 1) <= x) * (x < arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 2)) * max(0, arrayAt(dataTable('redis', frame, 'rcAfter_ada'), 1) - x) + (arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 2) <= x) * (x < arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 3)) * max(0, arrayAt(dataTable('redis', frame, 'rcAfter_ada'), 2) - x) + (arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 3) <= x) * (x < arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 4)) * max(0, arrayAt(dataTable('redis', frame, 'rcAfter_ada'), 3) - x) + (arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 4) <= x) * (x < arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 5)) * max(0, arrayAt(dataTable('redis', frame, 'rcAfter_ada'), 4) - x) + (arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 5) <= x) * (x < arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 6)) * max(0, arrayAt(dataTable('redis', frame, 'rcAfter_ada'), 5) - x) + (arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 6) <= x) * (x < arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 7)) * max(0, arrayAt(dataTable('redis', frame, 'rcAfter_ada'), 6) - x) + (arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 7) <= x) * (x < arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 8)) * max(0, arrayAt(dataTable('redis', frame, 'rcAfter_ada'), 7) - x) + (arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 8) <= x) * (x < arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 9)) * max(0, arrayAt(dataTable('redis', frame, 'rcAfter_ada'), 8) - x) + (arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 9) <= x) * max(0, arrayAt(dataTable('redis', frame, 'rcAfter_ada'), 9) - x))"},
+                {"id": "mark-ada", "label": "due: when the next request is due", "color": "#6fa8dc", "opacity": 0.85, "width": 1.5, "n": 2, "xExpr": "dataTable('redis', frame, 'rcDue_ada')", "yExpr": "i * 10"},
+                {"id": "mark-label-ada", "color": "#6fa8dc", "kind": "points", "size": 7, "n": 2, "xExpr": "dataTable('redis', frame, 'rcDue_ada')", "yExpr": "10 * 0.93", "pointLabelWidth": 5, "pointLabelExpr": "i == 0 ? concat('ada', ' due ', format(dataTable('redis', frame, 'rcDue_ada'), {notation: 'fixed', precision: 1}), ' s') : ''"},
                 {"id": "now", "label": "now: the request being decided", "color": "#ffffff", "kind": "points", "size": 12, "n": 2, "xExpr": "dataTable('redis', frame, 'now')", "yExpr": "((dataTable('redis', frame, 'rcWho') == 0) * ((arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 0) <= (dataTable('redis', frame, 'now'))) * ((dataTable('redis', frame, 'now')) < arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 1)) * max(0, arrayAt(dataTable('redis', frame, 'rcAfter_ada'), 0) - (dataTable('redis', frame, 'now'))) + (arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 1) <= (dataTable('redis', frame, 'now'))) * ((dataTable('redis', frame, 'now')) < arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 2)) * max(0, arrayAt(dataTable('redis', frame, 'rcAfter_ada'), 1) - (dataTable('redis', frame, 'now'))) + (arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 2) <= (dataTable('redis', frame, 'now'))) * ((dataTable('redis', frame, 'now')) < arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 3)) * max(0, arrayAt(dataTable('redis', frame, 'rcAfter_ada'), 2) - (dataTable('redis', frame, 'now'))) + (arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 3) <= (dataTable('redis', frame, 'now'))) * ((dataTable('redis', frame, 'now')) < arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 4)) * max(0, arrayAt(dataTable('redis', frame, 'rcAfter_ada'), 3) - (dataTable('redis', frame, 'now'))) + (arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 4) <= (dataTable('redis', frame, 'now'))) * ((dataTable('redis', frame, 'now')) < arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 5)) * max(0, arrayAt(dataTable('redis', frame, 'rcAfter_ada'), 4) - (dataTable('redis', frame, 'now'))) + (arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 5) <= (dataTable('redis', frame, 'now'))) * ((dataTable('redis', frame, 'now')) < arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 6)) * max(0, arrayAt(dataTable('redis', frame, 'rcAfter_ada'), 5) - (dataTable('redis', frame, 'now'))) + (arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 6) <= (dataTable('redis', frame, 'now'))) * ((dataTable('redis', frame, 'now')) < arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 7)) * max(0, arrayAt(dataTable('redis', frame, 'rcAfter_ada'), 6) - (dataTable('redis', frame, 'now'))) + (arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 7) <= (dataTable('redis', frame, 'now'))) * ((dataTable('redis', frame, 'now')) < arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 8)) * max(0, arrayAt(dataTable('redis', frame, 'rcAfter_ada'), 7) - (dataTable('redis', frame, 'now'))) + (arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 8) <= (dataTable('redis', frame, 'now'))) * ((dataTable('redis', frame, 'now')) < arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 9)) * max(0, arrayAt(dataTable('redis', frame, 'rcAfter_ada'), 8) - (dataTable('redis', frame, 'now'))) + (arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 9) <= (dataTable('redis', frame, 'now'))) * max(0, arrayAt(dataTable('redis', frame, 'rcAfter_ada'), 9) - (dataTable('redis', frame, 'now')))))", "pointLabelWidth": 5, "pointLabelExpr": "i == 0 ? concat(dataTable('redis', frame, 'user'), ' ', format(((dataTable('redis', frame, 'rcWho') == 0) * ((arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 0) <= (dataTable('redis', frame, 'now'))) * ((dataTable('redis', frame, 'now')) < arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 1)) * max(0, arrayAt(dataTable('redis', frame, 'rcAfter_ada'), 0) - (dataTable('redis', frame, 'now'))) + (arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 1) <= (dataTable('redis', frame, 'now'))) * ((dataTable('redis', frame, 'now')) < arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 2)) * max(0, arrayAt(dataTable('redis', frame, 'rcAfter_ada'), 1) - (dataTable('redis', frame, 'now'))) + (arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 2) <= (dataTable('redis', frame, 'now'))) * ((dataTable('redis', frame, 'now')) < arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 3)) * max(0, arrayAt(dataTable('redis', frame, 'rcAfter_ada'), 2) - (dataTable('redis', frame, 'now'))) + (arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 3) <= (dataTable('redis', frame, 'now'))) * ((dataTable('redis', frame, 'now')) < arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 4)) * max(0, arrayAt(dataTable('redis', frame, 'rcAfter_ada'), 3) - (dataTable('redis', frame, 'now'))) + (arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 4) <= (dataTable('redis', frame, 'now'))) * ((dataTable('redis', frame, 'now')) < arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 5)) * max(0, arrayAt(dataTable('redis', frame, 'rcAfter_ada'), 4) - (dataTable('redis', frame, 'now'))) + (arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 5) <= (dataTable('redis', frame, 'now'))) * ((dataTable('redis', frame, 'now')) < arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 6)) * max(0, arrayAt(dataTable('redis', frame, 'rcAfter_ada'), 5) - (dataTable('redis', frame, 'now'))) + (arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 6) <= (dataTable('redis', frame, 'now'))) * ((dataTable('redis', frame, 'now')) < arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 7)) * max(0, arrayAt(dataTable('redis', frame, 'rcAfter_ada'), 6) - (dataTable('redis', frame, 'now'))) + (arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 7) <= (dataTable('redis', frame, 'now'))) * ((dataTable('redis', frame, 'now')) < arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 8)) * max(0, arrayAt(dataTable('redis', frame, 'rcAfter_ada'), 7) - (dataTable('redis', frame, 'now'))) + (arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 8) <= (dataTable('redis', frame, 'now'))) * ((dataTable('redis', frame, 'now')) < arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 9)) * max(0, arrayAt(dataTable('redis', frame, 'rcAfter_ada'), 8) - (dataTable('redis', frame, 'now'))) + (arrayAt(dataTable('redis', frame, 'rcTimes_ada'), 9) <= (dataTable('redis', frame, 'now'))) * max(0, arrayAt(dataTable('redis', frame, 'rcAfter_ada'), 9) - (dataTable('redis', frame, 'now'))))), {notation: 'fixed', precision: 1}), ' s') : ''"}
               ],
               "hlines": [
