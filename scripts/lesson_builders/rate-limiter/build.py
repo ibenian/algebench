@@ -195,11 +195,10 @@ def build():
             if hasattr(mod, 'PLAY'):
                 data[f"{mod.ID.split('-')[0]}Play"] = mod.PLAY
         first = by_id[shows.get(next(iter(run['frames'])), mod.ID)]
-        # A mechanism may carry a derivation; its steps name scene steps by id.
-        proof = None
-        if hasattr(mod, 'PROOF'):
-            index = {st['id']: i for i, st in enumerate(steps)}
-            proof = {**mod.PROOF, 'steps': [{**ps, 'sceneStep': index[ps['sceneStep']]} if 'sceneStep' in ps else ps for ps in mod.PROOF['steps']]}
+        # A mechanism may carry derivations (PROOFS); their steps name scene steps by id.
+        index = {st['id']: i for i, st in enumerate(steps)}
+        proof = [{**pf, 'steps': [{**ps, 'sceneStep': index[ps['sceneStep']]} if 'sceneStep' in ps else ps for ps in pf['steps']]}
+                 for pf in getattr(mod, 'PROOFS', [])]
         scenes.append({
             'id': mod.ID, 'title': mod.TITLE, 'description': mod.DESCRIPTION, 'range': RANGE, 'camera': camera(pair), **getattr(mod, 'VIEW', {}), 'data': data, 'markdown': markdown(mod, k),
             'prompt': (f"A rate limiter ({mod.TITLE.lower()}), shown as structured English pseudocode traced by a real simulation. Help the learner see why each line is "
@@ -211,7 +210,10 @@ def build():
     # A real script is listed right after the pseudocode it stands behind.
     listed = [f for m in FILES for f in (files[m.ID], reference(m) if hasattr(m, 'LUA') else None) if f]
     return {'title': 'Rate Limiter', 'glossary': knowledge.GLOSSARY, 'knowledgeGraph': knowledge.knowledge_graph(scenes),
-            'codeFiles': listed, 'scenes': scenes}
+            'codeFiles': listed,
+            # A mechanism may say how its code is derived from another's (docs/code-derivations.md).
+            'codeDerivations': [d for m in MECHANISMS for d in getattr(m, 'CODE_DERIVATIONS', [])],
+            'scenes': scenes}
 
 
 if __name__ == '__main__':

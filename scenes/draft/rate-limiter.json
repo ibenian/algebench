@@ -1886,6 +1886,51 @@
       ]
     }
   ],
+  "codeDerivations": [
+    {
+      "id": "token-bucket-to-leaky-bucket",
+      "title": "Turn the token bucket into a leaky bucket",
+      "from": {"file": "token-bucket"},
+      "to": {"file": "leaky-bucket"},
+      "intent": "alternative",
+      "description": "Store how full the bucket is instead of the tokens left (level = capacity - tokens), and every line of the token bucket becomes a line of the leaky bucket: the refill becomes the drain, the token test becomes the overflow test, spending becomes filling. Both then accept the same requests. The one change in behaviour is the queue: an accepted request waits until the ones ahead have drained, so the API sees a steady rate instead of bursts, at the cost of latency.",
+      "steps": [
+        {
+          "id": "store-level",
+          "title": "Store the level instead of the tokens",
+          "description": "Read the level from the bucket, and for now turn it straight back into tokens, so nothing else has to change yet.",
+          "code": "Function Allow-Request(user, now):\n    // The long-run limit as tokens per second.\n    rate ← limit ÷ period\n    Read the bucket for user into level and last\n    tokens ← capacity - level\n    tokens ← tokens + (now - last) × rate, but at most capacity\n    last ← now\n    Write tokens and last back to the bucket\n    If tokens < 1:\n        Reject the request with \"429 Too Many Requests\"\n        Return rejected\n    tokens ← tokens - 1\n    Write the spent tokens back to the bucket\n    Forward the request to the API\n    Return allowed",
+          "leap": {
+            "insight": "A leaky bucket's level is the tokens missing from a full token bucket: level = capacity - tokens.",
+            "reasoning": "A full token bucket is an empty leaky bucket, a spent token is one unit of water, a refilled token is one unit drained. Both numbers carry the same information, so storing either one decides the same way.",
+            "expertPrompt": "Put the two buckets side by side: ask what a full token bucket would look like as a leaky bucket, and what spending a token does to it. Let the learner find level = capacity - tokens before naming it.",
+            "verification": "The learner can say what level 0, level capacity, and one request do in terms of tokens.",
+            "visualization": {"focus": "the store's level for each user", "scene": "leaky-bucket", "step": "smooth"}
+          }
+        },
+        {"id": "drain", "title": "The refill becomes the drain", "description": "Fold the two lines that go from level to tokens and refill them into one line on the level: the cap at capacity becomes a floor at 0, since capacity - min(capacity, x) = max(0, capacity - x). What is written back is the drained level.", "code": "Function Allow-Request(user, now):\n    // The long-run limit as tokens per second.\n    rate ← limit ÷ period\n    Read the bucket for user into level and last\n    level ← level - (now - last) × rate, but at least 0\n    last ← now\n    Write the drained level and last back to the bucket\n    If tokens < 1:\n        Reject the request with \"429 Too Many Requests\"\n        Return rejected\n    tokens ← tokens - 1\n    Write the spent tokens back to the bucket\n    Forward the request to the API\n    Return allowed"},
+        {"id": "room", "title": "No whole token is no room", "description": "Rewrite the test on the level: tokens < 1 is capacity - level < 1, which is level + 1 > capacity. The token bucket refuses when it has no whole token; the leaky bucket refuses when one more request would overflow it. It is the same test.", "code": "Function Allow-Request(user, now):\n    // The long-run limit as tokens per second.\n    rate ← limit ÷ period\n    Read the bucket for user into level and last\n    level ← level - (now - last) × rate, but at least 0\n    last ← now\n    Write the drained level and last back to the bucket\n    If level + 1 > capacity:\n        Reject the request with \"429 Too Many Requests\"\n        Return rejected\n    tokens ← tokens - 1\n    Write the spent tokens back to the bucket\n    Forward the request to the API\n    Return allowed"},
+        {"id": "fill", "title": "Spending a token is filling one unit", "description": "One token fewer is one unit more: tokens - 1 becomes level + 1. The code is now a leaky bucket used as a meter, deciding exactly as the token bucket does, and an accepted request still goes straight on.", "code": "Function Allow-Request(user, now):\n    // The long-run limit as tokens per second.\n    rate ← limit ÷ period\n    Read the bucket for user into level and last\n    level ← level - (now - last) × rate, but at least 0\n    last ← now\n    Write the drained level and last back to the bucket\n    If level + 1 > capacity:\n        Reject the request with \"429 Too Many Requests\"\n        Return rejected\n    level ← level + 1\n    Write the new level and last back to the bucket\n    Forward the request to the API\n    Return allowed"},
+        {"id": "write-once", "title": "Write once per request", "description": "Move the write of the drained level into the refusing branch: an accepted request writes its new level a few lines later anyway. The store ends the same, with one write fewer.", "code": "Function Allow-Request(user, now):\n    // The long-run limit as tokens per second.\n    rate ← limit ÷ period\n    Read the bucket for user into level and last\n    level ← level - (now - last) × rate, but at least 0\n    last ← now\n    If level + 1 > capacity:\n        Write the drained level and last back to the bucket\n        Reject the request with \"429 Too Many Requests\"\n        Return rejected\n    level ← level + 1\n    Write the new level and last back to the bucket\n    Forward the request to the API\n    Return allowed"},
+        {
+          "id": "queue",
+          "title": "Queue instead of passing it on",
+          "description": "Work out the wait, level / rate, before the request takes its place, and forward it to the API only after that wait. This is the one step that changes what the system does.",
+          "code": "Function Allow-Request(user, now):\n    // The long-run limit as tokens per second.\n    rate ← limit ÷ period\n    Read the bucket for user into level and last\n    level ← level - (now - last) × rate, but at least 0\n    last ← now\n    If level + 1 > capacity:\n        Write the drained level and last back to the bucket\n        Reject the request with \"429 Too Many Requests\"\n        Return rejected\n    wait ← level / rate\n    level ← level + 1\n    Write the new level and last back to the bucket\n    Forward the request to the API after wait seconds\n    Return allowed",
+          "leap": {
+            "insight": "Hold an accepted request until the ones ahead of it have drained: the bucket then lets requests out at a steady rate, whatever the arrivals look like.",
+            "reasoning": "The level counts the requests ahead, and they drain at rate a second, so this one can go after level / rate seconds. The decisions stay the same as the token bucket's; only when an accepted request reaches the API changes, from at once to evenly spaced.",
+            "expertPrompt": "Show a burst in the run: ask what the API sees from the token bucket (all of it at once) and what it would see if each request waited for the ones ahead. Let the learner work out the wait from the level and the rate.",
+            "verification": "The learner can compute a request's wait from the level and the rate, and say why the longest wait is (capacity - 1) / rate.",
+            "visualization": {"focus": "the wait each of ada's three requests is given", "scene": "leaky-bucket", "step": "smooth"}
+          }
+        },
+        {"id": "interval", "title": "Name the rate by its interval", "description": "A queue is easier to set by the gap between the requests it lets out: rate = limit ÷ period = 1 ÷ interval. Nothing else changes.", "code": "Function Allow-Request(user, now):\n    // One request out every interval, as requests per second.\n    rate ← 1 ÷ interval\n    Read the bucket for user into level and last\n    level ← level - (now - last) × rate, but at least 0\n    last ← now\n    If level + 1 > capacity:\n        Write the drained level and last back to the bucket\n        Reject the request with \"429 Too Many Requests\"\n        Return rejected\n    wait ← level / rate\n    level ← level + 1\n    Write the new level and last back to the bucket\n    Forward the request to the API after wait seconds\n    Return allowed"}
+      ],
+      "concepts": ["sysd.token-bucket", "sysd.leaky-bucket"],
+      "expert": {"prompt": "Present it as a change of variable, not a rewrite from scratch: most steps keep the decisions exactly the same, and the learner should be able to predict each rewritten line from level = capacity - tokens. Only the queue step changes behaviour; make sure the learner sees that the two buckets accept the same requests when given the same capacity and rate."}
+    }
+  ],
   "scenes": [
     {
       "id": "fixed-window",
@@ -49587,66 +49632,68 @@
       ],
       "stepPlayback": {"slider": "frame", "intervalMs": 1300},
       "codeRef": {"file": "leaky-bucket", "lineExpr": "dataTable('trace', frame, 'line')"},
-      "proof": {
-        "id": "token-to-leaky",
-        "title": "From the token bucket to the leaky bucket",
-        "technique": "equivalence",
-        "techniqueHint": "One change of variable turns every line of the token bucket into a line of the leaky bucket, so both make the same decisions; only what happens to an accepted request differs.",
-        "goal": "With the same capacity $C$ and rate $r$, set $\\ell = C - \\tau$: the token bucket's rule on $\\tau$ becomes the leaky bucket's rule on $\\ell$",
-        "prompt": "A derivation that the leaky bucket is the token bucket seen from the other side: its level is the tokens missing from a full token bucket. Ask the learner to predict each rewritten line before showing it, and to connect the overflow check and the drain to the lines of the pseudocode. The one real difference is the wait: the leaky bucket delays an accepted request, the token bucket forwards it at once.",
-        "steps": [
-          {"id": "token-rule", "type": "definition", "label": "The token bucket", "math": "\\tau' = \\min(C, \\tau + (t - t_0) r)", "justification": "Refill for the time since $t_0$, capped at the capacity ($\\tau'$ is the new value); allow if $\\tau' \\ge 1$, then spend one token", "explanation": "This is the previous scene's code: `tokens ← tokens + (now - last) × rate, but at most capacity`, then `If tokens < 1` refuse, else spend one."},
-          {
-            "id": "level",
-            "type": "definition",
-            "label": "Count what is missing instead",
-            "math": "\\htmlClass{hl-level}{\\ell} = C - \\tau, \\qquad \\tau = C - \\ell",
-            "highlights": {
-              "level": {"color": "cyan", "label": "The leaky bucket's level: tokens missing from a full token bucket"}
+      "proof": [
+        {
+          "id": "token-to-leaky",
+          "title": "From the token bucket to the leaky bucket",
+          "technique": "equivalence",
+          "techniqueHint": "One change of variable turns every line of the token bucket into a line of the leaky bucket, so both make the same decisions; only what happens to an accepted request differs.",
+          "goal": "With the same capacity $C$ and rate $r$, set $\\ell = C - \\tau$: the token bucket's rule on $\\tau$ becomes the leaky bucket's rule on $\\ell$",
+          "prompt": "A derivation that the leaky bucket is the token bucket seen from the other side: its level is the tokens missing from a full token bucket. Ask the learner to predict each rewritten line before showing it, and to connect the overflow check and the drain to the lines of the pseudocode. The one real difference is the wait: the leaky bucket delays an accepted request, the token bucket forwards it at once.",
+          "steps": [
+            {"id": "token-rule", "type": "definition", "label": "The token bucket", "math": "\\tau' = \\min(C, \\tau + (t - t_0) r)", "justification": "Refill for the time since $t_0$, capped at the capacity ($\\tau'$ is the new value); allow if $\\tau' \\ge 1$, then spend one token", "explanation": "This is the previous scene's code: `tokens ← tokens + (now - last) × rate, but at most capacity`, then `If tokens < 1` refuse, else spend one."},
+            {
+              "id": "level",
+              "type": "definition",
+              "label": "Count what is missing instead",
+              "math": "\\htmlClass{hl-level}{\\ell} = C - \\tau, \\qquad \\tau = C - \\ell",
+              "highlights": {
+                "level": {"color": "cyan", "label": "The leaky bucket's level: tokens missing from a full token bucket"}
+              },
+              "justification": "A full token bucket ($\\tau = C$) is an empty leaky bucket ($\\ell = 0$)",
+              "explanation": "Every token spent is one unit of water in the leaky bucket; every token refilled is one unit drained."
             },
-            "justification": "A full token bucket ($\\tau = C$) is an empty leaky bucket ($\\ell = 0$)",
-            "explanation": "Every token spent is one unit of water in the leaky bucket; every token refilled is one unit drained."
-          },
-          {
-            "id": "drain",
-            "type": "substitution",
-            "label": "The refill becomes the drain",
-            "math": "\\ell' = C - \\min(C, C - \\ell + (t - t_0) r) = \\htmlClass{hl-drain}{\\max(0, \\ell - (t - t_0) r)}",
-            "highlights": {
-              "drain": {"color": "green", "label": "level ← level - (now - last) × rate, but at least 0"}
+            {
+              "id": "drain",
+              "type": "substitution",
+              "label": "The refill becomes the drain",
+              "math": "\\ell' = C - \\min(C, C - \\ell + (t - t_0) r) = \\htmlClass{hl-drain}{\\max(0, \\ell - (t - t_0) r)}",
+              "highlights": {
+                "drain": {"color": "green", "label": "level ← level - (now - last) × rate, but at least 0"}
+              },
+              "justification": "$C - \\min(C, x) = \\max(0, C - x)$",
+              "explanation": "Taking a minimum and subtracting from the capacity turns the cap at `capacity` into a floor at 0: the bucket drains but never below empty.",
+              "sceneStep": 1
             },
-            "justification": "$C - \\min(C, x) = \\max(0, C - x)$",
-            "explanation": "Taking a minimum and subtracting from the capacity turns the cap at `capacity` into a floor at 0: the bucket drains but never below empty.",
-            "sceneStep": 1
-          },
-          {
-            "id": "overflow",
-            "type": "substitution",
-            "label": "Enough tokens is room in the bucket",
-            "math": "C - \\ell \\ge 1 \\iff \\htmlClass{hl-room}{\\ell + 1 \\le C}",
-            "highlights": {
-              "room": {"color": "yellow", "label": "Refused when level + 1 > capacity"}
+            {
+              "id": "overflow",
+              "type": "substitution",
+              "label": "Enough tokens is room in the bucket",
+              "math": "C - \\ell \\ge 1 \\iff \\htmlClass{hl-room}{\\ell + 1 \\le C}",
+              "highlights": {
+                "room": {"color": "yellow", "label": "Refused when level + 1 > capacity"}
+              },
+              "justification": "The token test $\\tau \\ge 1$ with $\\tau = C - \\ell$, rearranged",
+              "explanation": "The token bucket refuses when it has no whole token; the leaky bucket refuses when one more request would overflow it. It is the same test.",
+              "sceneStep": 2
             },
-            "justification": "The token test $\\tau \\ge 1$ with $\\tau = C - \\ell$, rearranged",
-            "explanation": "The token bucket refuses when it has no whole token; the leaky bucket refuses when one more request would overflow it. It is the same test.",
-            "sceneStep": 2
-          },
-          {"id": "spend", "type": "substitution", "label": "Spending a token is filling one unit", "math": "\\ell' = C - (\\tau - 1) = \\ell + 1", "justification": "Spending sets $\\tau' = \\tau - 1$; one token fewer is one unit more"},
-          {"id": "same", "type": "conclusion", "label": "The same decisions", "math": "\\text{allow}_{\\text{token}}(t_1, \\dots, t_n) = \\text{allow}_{\\text{leaky}}(t_1, \\dots, t_n)", "justification": "Every line maps to a line, so for any arrival times both accept the same requests", "explanation": "With the same capacity and rate, both buckets accept and refuse exactly the same requests. (This lesson gives them different settings, so their runs differ: the token bucket refills 1 token a second, the leaky bucket drains one request every 2 s.)"},
-          {
-            "id": "wait",
-            "type": "theorem",
-            "label": "What differs: when an accepted request goes",
-            "math": "w = \\htmlClass{hl-wait}{\\frac{\\ell}{r}} \\le \\frac{C - 1}{r}",
-            "highlights": {
-              "wait": {"color": "orange", "label": "wait ← level / rate"}
-            },
-            "justification": "Leaky: an accepted request has $\\ell \\le C - 1$ ahead of it, draining at $r$ a second. Token: $w = 0$",
-            "explanation": "The leaky bucket, used as a queue, holds the request until what is ahead of it has drained, so the API sees at most one request every 1/r seconds. The token bucket forwards it at once, so a burst of up to C reaches the API together. Same admissions, different output.",
-            "sceneStep": 1
-          }
-        ]
-      }
+            {"id": "spend", "type": "substitution", "label": "Spending a token is filling one unit", "math": "\\ell' = C - (\\tau - 1) = \\ell + 1", "justification": "Spending sets $\\tau' = \\tau - 1$; one token fewer is one unit more"},
+            {"id": "same", "type": "conclusion", "label": "The same decisions", "math": "\\text{allow}_{\\text{token}}(t_1, \\dots, t_n) = \\text{allow}_{\\text{leaky}}(t_1, \\dots, t_n)", "justification": "Every line maps to a line, so for any arrival times both accept the same requests", "explanation": "With the same capacity and rate, both buckets accept and refuse exactly the same requests. (This lesson gives them different settings, so their runs differ: the token bucket refills 1 token a second, the leaky bucket drains one request every 2 s.)"},
+            {
+              "id": "wait",
+              "type": "theorem",
+              "label": "What differs: when an accepted request goes",
+              "math": "w = \\htmlClass{hl-wait}{\\frac{\\ell}{r}} \\le \\frac{C - 1}{r}",
+              "highlights": {
+                "wait": {"color": "orange", "label": "wait ← level / rate"}
+              },
+              "justification": "Leaky: an accepted request has $\\ell \\le C - 1$ ahead of it, draining at $r$ a second. Token: $w = 0$",
+              "explanation": "The leaky bucket, used as a queue, holds the request until what is ahead of it has drained, so the API sees at most one request every 1/r seconds. The token bucket forwards it at once, so a burst of up to C reaches the API together. Same admissions, different output.",
+              "sceneStep": 1
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "gcra",

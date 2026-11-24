@@ -2,6 +2,7 @@
 from fractions import Fraction
 
 import leaky_bucket_redis as on_redis
+import token_bucket
 import runcharts as rc
 from common import LIMIT, REJECT, Sim, fmt, run_parts
 
@@ -125,6 +126,93 @@ PROOF = {
          "sceneStep": "smooth"},
     ],
 }
+
+# The same idea as a code derivation (docs/code-derivations.md): the token bucket's pseudocode, rewritten a few lines at a time,
+# ends as this scene's pseudocode. Each step is (id, title, description, leap or None, [(old lines, new lines)]); its `code` is
+# the pseudocode after it, which Code it follows one place at a time. The builder checks that the last one is this scene's code.
+REWRITES = [
+    ("store-level", "Store the level instead of the tokens",
+     "Read the level from the bucket, and for now turn it straight back into tokens, so nothing else has to change yet.",
+     {"insight": "A leaky bucket's level is the tokens missing from a full token bucket: level = capacity - tokens.",
+      "reasoning": "A full token bucket is an empty leaky bucket, a spent token is one unit of water, a refilled token is one unit drained. Both numbers carry the same information, so storing either one decides the same way.",
+      "expertPrompt": "Put the two buckets side by side: ask what a full token bucket would look like as a leaky bucket, and what spending a token does to it. Let the learner find level = capacity - tokens before naming it.",
+      "verification": "The learner can say what level 0, level capacity, and one request do in terms of tokens.",
+      "visualization": {"focus": "the store's level for each user", "scene": ID, "step": "smooth"}},
+     [("    Read the bucket for user into tokens and last",
+       "    Read the bucket for user into level and last\n    tokens ← capacity - level")]),
+    ("drain", "The refill becomes the drain",
+     "Fold the two lines that go from level to tokens and refill them into one line on the level: the cap at capacity becomes a floor at 0, "
+     "since capacity - min(capacity, x) = max(0, capacity - x). What is written back is the drained level.",
+     None,
+     [("    tokens ← capacity - level\n    tokens ← tokens + (now - last) × rate, but at most capacity",
+       "    level ← level - (now - last) × rate, but at least 0"),
+      ("    Write tokens and last back to the bucket", "    Write the drained level and last back to the bucket")]),
+    ("room", "No whole token is no room",
+     "Rewrite the test on the level: tokens < 1 is capacity - level < 1, which is level + 1 > capacity. The token bucket refuses when it "
+     "has no whole token; the leaky bucket refuses when one more request would overflow it. It is the same test.",
+     None,
+     [("    If tokens < 1:", "    If level + 1 > capacity:")]),
+    ("fill", "Spending a token is filling one unit",
+     "One token fewer is one unit more: tokens - 1 becomes level + 1. The code is now a leaky bucket used as a meter, deciding exactly "
+     "as the token bucket does, and an accepted request still goes straight on.",
+     None,
+     [("    tokens ← tokens - 1", "    level ← level + 1"),
+      ("    Write the spent tokens back to the bucket", "    Write the new level and last back to the bucket")]),
+    ("write-once", "Write once per request",
+     "Move the write of the drained level into the refusing branch: an accepted request writes its new level a few lines later anyway. "
+     "The store ends the same, with one write fewer.",
+     None,
+     [("    Write the drained level and last back to the bucket\n    If level + 1 > capacity:\n",
+       "    If level + 1 > capacity:\n        Write the drained level and last back to the bucket\n")]),
+    ("queue", "Queue instead of passing it on",
+     "Work out the wait, level / rate, before the request takes its place, and forward it to the API only after that wait. "
+     "This is the one step that changes what the system does.",
+     {"insight": "Hold an accepted request until the ones ahead of it have drained: the bucket then lets requests out at a steady rate, whatever the arrivals look like.",
+      "reasoning": "The level counts the requests ahead, and they drain at rate a second, so this one can go after level / rate seconds. The decisions stay the same as the token bucket's; only when an accepted request reaches the API changes, from at once to evenly spaced.",
+      "expertPrompt": "Show a burst in the run: ask what the API sees from the token bucket (all of it at once) and what it would see if each request waited for the ones ahead. Let the learner work out the wait from the level and the rate.",
+      "verification": "The learner can compute a request's wait from the level and the rate, and say why the longest wait is (capacity - 1) / rate.",
+      "visualization": {"focus": "the wait each of ada's three requests is given", "scene": ID, "step": "smooth"}},
+     [("    level ← level + 1", "    wait ← level / rate\n    level ← level + 1"),
+      ("    Forward the request to the API\n", "    Forward the request to the API after wait seconds\n")]),
+    ("interval", "Name the rate by its interval",
+     "A queue is easier to set by the gap between the requests it lets out: rate = limit ÷ period = 1 ÷ interval. Nothing else changes.",
+     None,
+     [("    // The long-run limit as tokens per second.\n    rate ← limit ÷ period",
+       "    // One request out every interval, as requests per second.\n    rate ← 1 ÷ interval")]),
+]
+
+
+def code_derivation(start: str) -> tuple[list[dict], str]:
+    """The derivation's steps, each with the code as it stands after it, and the code they end on."""
+    code, steps = start, []
+    for sid, title, description, leap, edits in REWRITES:
+        for old, new in edits:
+            assert code.count(old) == 1, old
+            code = code.replace(old, new)
+        steps.append({"id": sid, "title": title, "description": description, "code": code, **({"leap": leap} if leap else {})})
+    return steps, code
+
+
+_CODE_STEPS, CODE_END = code_derivation(token_bucket.PSEUDOCODE)
+assert CODE_END == PSEUDOCODE, "the code derivation must end on the leaky bucket's pseudocode"
+CODE_DERIVATIONS = [{
+    "id": "token-bucket-to-leaky-bucket",
+    "title": "Turn the token bucket into a leaky bucket",
+    "from": {"file": token_bucket.ID},
+    "to": {"file": ID},
+    "intent": "alternative",
+    "description": ("Store how full the bucket is instead of the tokens left (level = capacity - tokens), and every line of the token bucket "
+                    "becomes a line of the leaky bucket: the refill becomes the drain, the token test becomes the overflow test, spending becomes "
+                    "filling. Both then accept the same requests. The one change in behaviour is the queue: an accepted request waits until the "
+                    "ones ahead have drained, so the API sees a steady rate instead of bursts, at the cost of latency."),
+    "steps": _CODE_STEPS,
+    "concepts": ["sysd.token-bucket", "sysd.leaky-bucket"],
+    "expert": {"prompt": ("Present it as a change of variable, not a rewrite from scratch: most steps keep the decisions exactly the same, and the "
+                          "learner should be able to predict each rewritten line from level = capacity - tokens. Only the queue step changes behaviour; "
+                          "make sure the learner sees that the two buckets accept the same requests when given the same capacity and rate.")},
+}]
+PROOFS = [PROOF]
+
 
 def allow_request(store: dict, sim: Sim, user: str, now: int) -> bool:
     sim.begin(user, now, "Function Allow-Request")

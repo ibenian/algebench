@@ -929,8 +929,20 @@ def test_the_token_to_leaky_derivation_holds_and_is_on_the_leaky_scene(lesson):
                 assert level / rate <= Fraction(capacity - 1) / rate
                 tokens, level = tokens - 1, level + 1
     scene = next(s for s in lesson["scenes"] if s["id"] == "leaky-bucket")
-    proof = scene["proof"]
-    assert proof["id"] == "token-to-leaky"
+    proofs = {p["id"]: p for p in scene["proof"]}
     ids = [st["id"] for st in scene["steps"]]
-    linked = {p["id"]: ids[p["sceneStep"]] for p in proof["steps"] if "sceneStep" in p}
+    linked = {p["id"]: ids[p["sceneStep"]] for p in proofs["token-to-leaky"]["steps"] if "sceneStep" in p}
     assert linked == {"drain": "smooth", "overflow": "overflow", "wait": "smooth"}
+
+
+def test_the_code_derivation_runs_from_one_pseudocode_to_the_other(mods, lesson):
+    """The token bucket -> leaky bucket code derivation starts on one file's pseudocode and ends on the other's: every step's code is the
+    one before it with a few lines changed, and the last is the leaky bucket's code."""
+    leaky, token = mods["leaky_bucket"], mods["token_bucket"]
+    derivation = next(d for d in lesson["codeDerivations"] if d["id"] == "token-bucket-to-leaky-bucket")
+    files = {f["id"]: f["source"] for f in lesson["codeFiles"]}
+    assert files[derivation["from"]["file"]] == token.PSEUDOCODE and files[derivation["to"]["file"]] == leaky.PSEUDOCODE
+    codes = [token.PSEUDOCODE, *(st["code"] for st in derivation["steps"])]
+    assert codes[-1] == leaky.PSEUDOCODE
+    assert all(a != b for a, b in zip(codes, codes[1:])), "every step changes the code"
+    assert [st["id"] for st in derivation["steps"] if "leap" in st] == ["store-level", "queue"]
