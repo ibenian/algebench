@@ -54858,6 +54858,11 @@ var D3SemanticGraphRenderer = class {
 		this._zoomBehavior = d3.zoom().scaleExtent([ZOOM_MIN, ZOOM_MAX]).filter((event) => {
 			if (event.type === "wheel") return event.ctrlKey || event.deltaMode !== 0;
 			return !event.ctrlKey && (event.button == null || event.button === 0 || event.button === 2);
+		}).on("start", (event) => {
+			const type = event.sourceEvent?.type ?? "";
+			if (/^(mouse|pointer)down$|^touchstart$/.test(type)) this._svg?.classed("d3sg-panning", true);
+		}).on("end", () => {
+			this._svg?.classed("d3sg-panning", false);
 		}).on("zoom", (event) => {
 			this._currentTransform = event.transform;
 			this._viewport.attr("transform", String(event.transform));

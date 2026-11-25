@@ -15,6 +15,10 @@ svg.d3-semantic-graph {
     overflow: visible;
 }
 
+/* The background pans, as the 3D view and the knowledge graph do: an open hand, closed while dragging. */
+svg.d3-semantic-graph { cursor: grab; }
+svg.d3-semantic-graph.d3sg-panning, svg.d3-semantic-graph.d3sg-panning * { cursor: grabbing !important; }
+
 /* Nodes are clickable — show the hand cursor over the whole node (cursor is
    inherited, so the bg shapes / labels / hit target all pick it up). */
 .d3sg-node { cursor: pointer; }

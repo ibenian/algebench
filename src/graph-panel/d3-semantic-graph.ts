@@ -1001,6 +1001,12 @@ export class D3SemanticGraphRenderer {
                 // Allow touch/pointer events (button is 0 or undefined) and right-click (button 2)
                 return !event.ctrlKey && (event.button == null || event.button === 0 || event.button === 2);
             })
+            // A drag of the background closes the hand; a wheel or pinch zoom leaves it open.
+            .on('start', (event: D3.D3ZoomEvent<SVGSVGElement, unknown>) => {
+                const type = (event.sourceEvent as Event | null)?.type ?? '';
+                if (/^(mouse|pointer)down$|^touchstart$/.test(type)) this._svg?.classed('d3sg-panning', true);
+            })
+            .on('end', () => { this._svg?.classed('d3sg-panning', false); })
             .on('zoom', (event: D3.D3ZoomEvent<SVGSVGElement, unknown>) => {
                 this._currentTransform = event.transform;
                 // Non-null: _setupSvg appends the viewport before calling here.
