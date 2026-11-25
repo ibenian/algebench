@@ -38647,8 +38647,9 @@ function createDerivationView(hooks) {
 		}
 		show(fromName, list);
 	}
-	/** Under one intent: where the code in hand can go (its targets), and where it can be reached from (its sources). */
-	function showEnds(intent) {
+	/** Under one intent: where the code in hand can go (its targets), and where it can be reached from (its sources).
+	*  With a single intent there is no list of intents to go back to. */
+	function showEnds(intent, single = false) {
 		const info = intentInfo(intent), menu = el$1("div", "cp-deriv-menu");
 		const group = (label, ds, cls) => {
 			if (!ds.length) return;
@@ -38656,7 +38657,7 @@ function createDerivationView(hooks) {
 			const list = el$1("div", "cp-deriv-targets cp-deriv-choices");
 			for (const d of ds) {
 				const leaps = leapCount(d), [from, to] = hooks.ends(d);
-				const b = button$1(`cp-deriv-target cp-deriv-choice${cls}`, "", d.description ?? d.title, () => open(d, () => showEnds(intent)));
+				const b = button$1(`cp-deriv-target cp-deriv-choice${cls}`, "", d.description ?? d.title, () => open(d, () => showEnds(intent, single)));
 				const route = el$1("span", "cp-deriv-choice-route");
 				route.append(el$1("code", "cp-deriv-target-to", `${from} → ${to}`));
 				if (leaps) route.append(el$1("span", "cp-deriv-leaps", `✦ ${leaps} leap${leaps === 1 ? "" : "s"}`));
@@ -38669,7 +38670,7 @@ function createDerivationView(hooks) {
 		};
 		group(`From ${fromName}`, offered.filter((d) => d.intent === intent), "");
 		group(`To ${fromName}`, arriving.filter((d) => d.intent === intent), " cp-deriv-source");
-		show(`${info.icon} ${info.label} · ${fromName}`, menu, showIntents);
+		show(`${info.icon} ${info.label} · ${fromName}`, menu, single ? void 0 : showIntents);
 	}
 	/** One derivation: what it does, its steps, the leaps marked; `back` returns to where it was picked from. */
 	function open(d, back) {
@@ -38765,7 +38766,10 @@ function createDerivationView(hooks) {
 			offered = list;
 			arriving = incoming;
 			fromName = from;
-			showIntents();
+			const groups = groupByIntent([...list, ...incoming]);
+			const [only] = groups;
+			if (groups.length === 1 && only) showEnds(only.intent, true);
+			else showIntents();
 		},
 		open,
 		close,

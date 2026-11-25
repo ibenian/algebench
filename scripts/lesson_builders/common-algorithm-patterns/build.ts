@@ -3375,7 +3375,7 @@ ${MD_TAIL}
             data: { callsPow: callsTable(pow.parents), callsPowMemo: callsTable(powMemo.parents), callsFib: callsTable(fb.parents), callsFibMemo: callsTable(fbMemo.parents),
                 rec_pow_memo: powMemo.trace, rec_fib: fb.trace, rec_fib_memo: fbMemo.trace },
             steps: ([
-                ['pow-memo', 'Fast power with a memo', 'A memo on a chain: no n comes twice, so it never hits and saves nothing.', 'rec_pow_memo', powMemo.trace.length, 9, elements('rec_pow_memo', 'callsPowMemo', 2.35, true, 9, 14, 16)],
+                ['pow-memo', 'Counterexample: fast power with a memo', 'A memo on a chain: no n comes twice, so it never hits and saves nothing.', 'rec_pow_memo', powMemo.trace.length, 9, elements('rec_pow_memo', 'callsPowMemo', 2.35, true, 9, 14, 16)],
                 ['fib', 'Two smaller copies (Fibonacci)', 'Naive Fibonacci: two smaller copies per call, so the call tree branches and repeats work.', 'rec_fib', fb.trace.length, 21, elements('rec_fib', 'callsFib', 2.35, false, 21)],
                 ['fib-memo', 'Fibonacci with a memo', 'A memo on a branching tree: each fib(k) is solved once, and a repeat ends at the memo.', 'rec_fib_memo', fbMemo.trace.length, 26, elements('rec_fib_memo', 'callsFibMemo', 2.35, false, 26, 0, 31)],
             ] as const).map(([id, title, description, table, frames, entry, add]) => ({
@@ -3386,7 +3386,7 @@ ${MD_TAIL}
                 add,
             })),
             locations: [
-                ...powMemo.trace.map((f, snapshot) => ({ line: f.line, scene: 'recursion', step: 'pow-memo', snapshot, label: `Fast power with a memo · ${f.message}` })),
+                ...powMemo.trace.map((f, snapshot) => ({ line: f.line, scene: 'recursion', step: 'pow-memo', snapshot, label: `Counterexample: fast power with a memo · ${f.message}` })),
                 ...fb.trace.map((f, snapshot) => ({ line: f.line, scene: 'recursion', step: 'fib', snapshot, label: `Fibonacci · ${f.message}` })),
                 ...fbMemo.trace.map((f, snapshot) => ({ line: f.line, scene: 'recursion', step: 'fib-memo', snapshot, label: `Fibonacci with a memo · ${f.message}` })),
             ],
@@ -3404,7 +3404,7 @@ The scene draws every call as a node of the **call tree**, under the call that m
 
 **A memo after each.** Remembering answers (**memoization**) only helps when the same smaller copy is asked for again, and the two functions show both sides:
 
-- **Fast power with a memo:** still ${powMemo.parents.length} calls and ${powMemo.hits} hits. A chain never asks for the same \`n\` twice, so the memo saves nothing and costs space.
+- **Counterexample, fast power with a memo:** still ${powMemo.parents.length} calls and ${powMemo.hits} hits. A chain never asks for the same \`n\` twice, so the memo saves nothing and costs space.
 - **Fibonacci with a memo:** ${fbMemo.parents.length} calls instead of ${fb.parents.length} for fib(${fib}), and the gap widens quickly as n grows: each number is solved once, O(n) instead of exponential. Blue calls ended at the memo.
 
 ${MD_TAIL}
@@ -3558,6 +3558,74 @@ const CODE_DERIVATIONS: Json[] = [
         "expert": {
             "prompt": "Start from what the learner sees in fib's call tree, not from the word memoization. Keep the code changes small and tied to the step they belong to; spend the time on the two leaps. Close by comparing the cost: O(φ^n) time and O(n) stack before, O(n) time and O(n) memory after."
         }
+    },
+    {
+        "id": "power-to-memoized-power",
+        "title": "Counterexample: fast power needs no memo",
+        "from": {
+            "file": "recursion",
+            "function": "power"
+        },
+        "to": {
+            "file": "recursion",
+            "function": "power_memo"
+        },
+        "intent": "alternative",
+        "description": "A counterexample, not an optimization: fast power has no overlapping subproblems, so it needs no memo. Apply the move that rescues Fibonacci anyway: give the calls a shared memo, check it first, store each answer. The code is correct, but it never hits: power(x, n) asks for one smaller copy, n // 2, so the calls form a chain on which no n comes twice. A memo only pays where subproblems overlap; here it costs O(log n) memory and saves nothing.",
+        "steps": [
+            {
+                "id": "predict-repeats",
+                "title": "Before memoizing, ask what would repeat",
+                "description": "Read the call chain of power(2, 13): 13, 6, 3, 1, 0. Before writing any memo, predict how many of these calls a memo could ever answer.",
+                "leap": {
+                    "insight": "A memo can only answer a call whose argument was already solved, so its value depends entirely on whether the same subproblem comes up twice.",
+                    "reasoning": "power(x, n) makes one recursive call, on n // 2, which is strictly smaller than n for every n > 0. Along one chain the arguments only decrease, so each value of n appears at most once.",
+                    "expertPrompt": "Show the call chain on screen and ask the learner to predict the number of memo hits before any code changes. Contrast it with the branching Fibonacci tree only after they have committed to a prediction.",
+                    "verification": "The learner predicts zero hits and can say why: one smaller copy per call, and the argument only shrinks.",
+                    "visualization": {
+                        "focus": "the chain of calls 13, 6, 3, 1, 0",
+                        "scene": "recursion",
+                        "step": "run"
+                    }
+                }
+            },
+            {
+                "id": "add-memo",
+                "title": "Give every call one shared memo",
+                "description": "Add a memo parameter, a dictionary from n to x to the power n, and pass the same dictionary to the recursive call. The base case stays as it was.",
+                "code": "def power_memo(x, n, memo):\n    if n == 0:\n        return 1\n    half = power_memo(x, n // 2, memo)\n    if n % 2 == 0:\n        return half * half\n    return half * half * x"
+            },
+            {
+                "id": "check-memo",
+                "title": "Look in the memo before doing the work",
+                "description": "After the base case, return memo[n] if n is already there.",
+                "code": "def power_memo(x, n, memo):\n    if n == 0:\n        return 1\n    if n in memo:\n        return memo[n]\n    half = power_memo(x, n // 2, memo)\n    if n % 2 == 0:\n        return half * half\n    return half * half * x"
+            },
+            {
+                "id": "store-result",
+                "title": "Store the answer, then count the hits",
+                "description": "Save half * half (times x when n is odd) in memo[n] before returning it. Then run it: still 5 calls for power(2, 13), and 0 hits.",
+                "leap": {
+                    "insight": "Memoization pays only when subproblems overlap. On a chain, every check misses, so the memo adds a lookup per call and O(log n) memory for nothing.",
+                    "reasoning": "Each call stores its own n, but no later call in the same run asks for an n that was stored, so every lookup misses. The memo is also keyed by n alone, so it is only correct for one x: reusing it for another base would return wrong answers.",
+                    "expertPrompt": "Step through the memoized run and let the learner see every check miss. Ask what shape of call tree would make the memo hit, and point to Fibonacci as the case that has it.",
+                    "verification": "The learner can explain why the memo never hits here, why it does for Fibonacci, and what it costs to keep anyway.",
+                    "visualization": {
+                        "focus": "every memo check missing along the chain",
+                        "scene": "recursion",
+                        "step": "pow-memo"
+                    }
+                }
+            }
+        ],
+        "concepts": [
+            "dsa.recursion",
+            "dsa.subproblem",
+            "dsa.memoization"
+        ],
+        "expert": {
+            "prompt": "This is the counterexample to the Fibonacci derivation: the same steps, no payoff. Make the learner predict the hit count before the memo exists, keep the code changes brief, and close on the rule: memoize when subproblems overlap, as in a branching tree, not on a chain."
+        }
     }
 ];
 
@@ -3653,7 +3721,7 @@ const CONCEPTS: Json[] = [
     concept('dsa.recursion', 'Recursion', 'technique', { glossary: 'recursion', refs: [at(21, 0, 'One smaller copy'), at(21, 2, 'Two smaller copies')] }),
     concept('dsa.base-case', 'Base Case', 'invariant', { glossary: 'base case' }),
     concept('dsa.call-stack', 'Call Stack', 'data-structure', { glossary: 'call stack' }),
-    concept('dsa.memoization', 'Memoization', 'technique', { glossary: 'memoization', refs: [at(21, 1, 'Fast power with a memo'), at(21, 3, 'Fibonacci with a memo')] }),
+    concept('dsa.memoization', 'Memoization', 'technique', { glossary: 'memoization', refs: [at(21, 1, 'Counterexample: fast power with a memo'), at(21, 3, 'Fibonacci with a memo')] }),
     concept('dsa.backtracking', 'Backtracking', 'technique', { glossary: 'backtracking', refs: [at(22, 0, 'Try, undo, retry')] }),
     concept('dsa.pruning', 'Pruning', 'technique', { glossary: 'pruning' }),
     concept('dsa.dynamic-programming', 'Dynamic Programming', 'technique', { glossary: 'dynamic programming', refs: [at(23, 2, 'Reuse answers'), at(24, 2, 'Fill a table'), at(23, 0, 'Prep: dp is one longer than houses'), at(24, 0, 'Prep: the table\'s extra row and column')] }),

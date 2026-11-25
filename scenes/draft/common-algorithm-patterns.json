@@ -432,7 +432,7 @@
         "category": "technique",
         "glossary": "memoization",
         "refs": [
-          {"scene": 21, "step": 1, "label": "Fast power with a memo"},
+          {"scene": 21, "step": 1, "label": "Counterexample: fast power with a memo"},
           {"scene": 21, "step": 3, "label": "Fibonacci with a memo"}
         ]
       },
@@ -3510,33 +3510,33 @@
         {"line": 5, "scene": "recursion", "step": "run", "snapshot": 16, "label": "Solve smaller copies (recursion) · Back in power(2, 13) with half = 64. Is 13 even? No."},
         {"line": 7, "scene": "recursion", "step": "run", "snapshot": 17, "label": "Solve smaller copies (recursion) · 13 is odd: 64 × 64 × 2 = 8192."},
         {"line": 7, "scene": "recursion", "step": "run", "snapshot": 18, "label": "Solve smaller copies (recursion) · power(2, 13) = 8192, from 5 calls: each halves n, so O(log n) multiplications instead of 13."},
-        {"line": 10, "scene": "recursion", "step": "pow-memo", "snapshot": 0, "label": "Fast power with a memo · power_memo(2, 13): is n 0?"},
-        {"line": 12, "scene": "recursion", "step": "pow-memo", "snapshot": 1, "label": "Fast power with a memo · Is 13 in the memo? No: nothing has asked for it before."},
-        {"line": 14, "scene": "recursion", "step": "pow-memo", "snapshot": 2, "label": "Fast power with a memo · The smaller copy: n // 2 = 6."},
-        {"line": 10, "scene": "recursion", "step": "pow-memo", "snapshot": 3, "label": "Fast power with a memo · power_memo(2, 6): is n 0?"},
-        {"line": 12, "scene": "recursion", "step": "pow-memo", "snapshot": 4, "label": "Fast power with a memo · Is 6 in the memo? No: nothing has asked for it before."},
-        {"line": 14, "scene": "recursion", "step": "pow-memo", "snapshot": 5, "label": "Fast power with a memo · The smaller copy: n // 2 = 3."},
-        {"line": 10, "scene": "recursion", "step": "pow-memo", "snapshot": 6, "label": "Fast power with a memo · power_memo(2, 3): is n 0?"},
-        {"line": 12, "scene": "recursion", "step": "pow-memo", "snapshot": 7, "label": "Fast power with a memo · Is 3 in the memo? No: nothing has asked for it before."},
-        {"line": 14, "scene": "recursion", "step": "pow-memo", "snapshot": 8, "label": "Fast power with a memo · The smaller copy: n // 2 = 1."},
-        {"line": 10, "scene": "recursion", "step": "pow-memo", "snapshot": 9, "label": "Fast power with a memo · power_memo(2, 1): is n 0?"},
-        {"line": 12, "scene": "recursion", "step": "pow-memo", "snapshot": 10, "label": "Fast power with a memo · Is 1 in the memo? No: nothing has asked for it before."},
-        {"line": 14, "scene": "recursion", "step": "pow-memo", "snapshot": 11, "label": "Fast power with a memo · The smaller copy: n // 2 = 0."},
-        {"line": 10, "scene": "recursion", "step": "pow-memo", "snapshot": 12, "label": "Fast power with a memo · power_memo(2, 0): is n 0?"},
-        {"line": 11, "scene": "recursion", "step": "pow-memo", "snapshot": 13, "label": "Fast power with a memo · Base case: 2⁰ = 1."},
-        {"line": 15, "scene": "recursion", "step": "pow-memo", "snapshot": 14, "label": "Fast power with a memo · Back with half = 1. Is 1 even? No."},
-        {"line": 18, "scene": "recursion", "step": "pow-memo", "snapshot": 15, "label": "Fast power with a memo · Remember it: memo[1] = 2."},
-        {"line": 19, "scene": "recursion", "step": "pow-memo", "snapshot": 16, "label": "Fast power with a memo · power_memo(2, 1) returns 2."},
-        {"line": 15, "scene": "recursion", "step": "pow-memo", "snapshot": 17, "label": "Fast power with a memo · Back with half = 2. Is 3 even? No."},
-        {"line": 18, "scene": "recursion", "step": "pow-memo", "snapshot": 18, "label": "Fast power with a memo · Remember it: memo[3] = 8."},
-        {"line": 19, "scene": "recursion", "step": "pow-memo", "snapshot": 19, "label": "Fast power with a memo · power_memo(2, 3) returns 8."},
-        {"line": 15, "scene": "recursion", "step": "pow-memo", "snapshot": 20, "label": "Fast power with a memo · Back with half = 8. Is 6 even? Yes."},
-        {"line": 16, "scene": "recursion", "step": "pow-memo", "snapshot": 21, "label": "Fast power with a memo · Remember it: memo[6] = 64."},
-        {"line": 19, "scene": "recursion", "step": "pow-memo", "snapshot": 22, "label": "Fast power with a memo · power_memo(2, 6) returns 64."},
-        {"line": 15, "scene": "recursion", "step": "pow-memo", "snapshot": 23, "label": "Fast power with a memo · Back with half = 64. Is 13 even? No."},
-        {"line": 18, "scene": "recursion", "step": "pow-memo", "snapshot": 24, "label": "Fast power with a memo · Remember it: memo[13] = 8192."},
-        {"line": 19, "scene": "recursion", "step": "pow-memo", "snapshot": 25, "label": "Fast power with a memo · power_memo(2, 13) returns 8192."},
-        {"line": 19, "scene": "recursion", "step": "pow-memo", "snapshot": 26, "label": "Fast power with a memo · power_memo(2, 13) = 8192: still 5 calls and 0 memo hits. Each call halves n, so no n comes twice: a chain has nothing to reuse, and the memo only costs space."},
+        {"line": 10, "scene": "recursion", "step": "pow-memo", "snapshot": 0, "label": "Counterexample: fast power with a memo · power_memo(2, 13): is n 0?"},
+        {"line": 12, "scene": "recursion", "step": "pow-memo", "snapshot": 1, "label": "Counterexample: fast power with a memo · Is 13 in the memo? No: nothing has asked for it before."},
+        {"line": 14, "scene": "recursion", "step": "pow-memo", "snapshot": 2, "label": "Counterexample: fast power with a memo · The smaller copy: n // 2 = 6."},
+        {"line": 10, "scene": "recursion", "step": "pow-memo", "snapshot": 3, "label": "Counterexample: fast power with a memo · power_memo(2, 6): is n 0?"},
+        {"line": 12, "scene": "recursion", "step": "pow-memo", "snapshot": 4, "label": "Counterexample: fast power with a memo · Is 6 in the memo? No: nothing has asked for it before."},
+        {"line": 14, "scene": "recursion", "step": "pow-memo", "snapshot": 5, "label": "Counterexample: fast power with a memo · The smaller copy: n // 2 = 3."},
+        {"line": 10, "scene": "recursion", "step": "pow-memo", "snapshot": 6, "label": "Counterexample: fast power with a memo · power_memo(2, 3): is n 0?"},
+        {"line": 12, "scene": "recursion", "step": "pow-memo", "snapshot": 7, "label": "Counterexample: fast power with a memo · Is 3 in the memo? No: nothing has asked for it before."},
+        {"line": 14, "scene": "recursion", "step": "pow-memo", "snapshot": 8, "label": "Counterexample: fast power with a memo · The smaller copy: n // 2 = 1."},
+        {"line": 10, "scene": "recursion", "step": "pow-memo", "snapshot": 9, "label": "Counterexample: fast power with a memo · power_memo(2, 1): is n 0?"},
+        {"line": 12, "scene": "recursion", "step": "pow-memo", "snapshot": 10, "label": "Counterexample: fast power with a memo · Is 1 in the memo? No: nothing has asked for it before."},
+        {"line": 14, "scene": "recursion", "step": "pow-memo", "snapshot": 11, "label": "Counterexample: fast power with a memo · The smaller copy: n // 2 = 0."},
+        {"line": 10, "scene": "recursion", "step": "pow-memo", "snapshot": 12, "label": "Counterexample: fast power with a memo · power_memo(2, 0): is n 0?"},
+        {"line": 11, "scene": "recursion", "step": "pow-memo", "snapshot": 13, "label": "Counterexample: fast power with a memo · Base case: 2⁰ = 1."},
+        {"line": 15, "scene": "recursion", "step": "pow-memo", "snapshot": 14, "label": "Counterexample: fast power with a memo · Back with half = 1. Is 1 even? No."},
+        {"line": 18, "scene": "recursion", "step": "pow-memo", "snapshot": 15, "label": "Counterexample: fast power with a memo · Remember it: memo[1] = 2."},
+        {"line": 19, "scene": "recursion", "step": "pow-memo", "snapshot": 16, "label": "Counterexample: fast power with a memo · power_memo(2, 1) returns 2."},
+        {"line": 15, "scene": "recursion", "step": "pow-memo", "snapshot": 17, "label": "Counterexample: fast power with a memo · Back with half = 2. Is 3 even? No."},
+        {"line": 18, "scene": "recursion", "step": "pow-memo", "snapshot": 18, "label": "Counterexample: fast power with a memo · Remember it: memo[3] = 8."},
+        {"line": 19, "scene": "recursion", "step": "pow-memo", "snapshot": 19, "label": "Counterexample: fast power with a memo · power_memo(2, 3) returns 8."},
+        {"line": 15, "scene": "recursion", "step": "pow-memo", "snapshot": 20, "label": "Counterexample: fast power with a memo · Back with half = 8. Is 6 even? Yes."},
+        {"line": 16, "scene": "recursion", "step": "pow-memo", "snapshot": 21, "label": "Counterexample: fast power with a memo · Remember it: memo[6] = 64."},
+        {"line": 19, "scene": "recursion", "step": "pow-memo", "snapshot": 22, "label": "Counterexample: fast power with a memo · power_memo(2, 6) returns 64."},
+        {"line": 15, "scene": "recursion", "step": "pow-memo", "snapshot": 23, "label": "Counterexample: fast power with a memo · Back with half = 64. Is 13 even? No."},
+        {"line": 18, "scene": "recursion", "step": "pow-memo", "snapshot": 24, "label": "Counterexample: fast power with a memo · Remember it: memo[13] = 8192."},
+        {"line": 19, "scene": "recursion", "step": "pow-memo", "snapshot": 25, "label": "Counterexample: fast power with a memo · power_memo(2, 13) returns 8192."},
+        {"line": 19, "scene": "recursion", "step": "pow-memo", "snapshot": 26, "label": "Counterexample: fast power with a memo · power_memo(2, 13) = 8192: still 5 calls and 0 memo hits. Each call halves n, so no n comes twice: a chain has nothing to reuse, and the memo only costs space."},
         {"line": 22, "scene": "recursion", "step": "fib", "snapshot": 0, "label": "Fibonacci · fib(4): is n below 2?"},
         {"line": 24, "scene": "recursion", "step": "fib", "snapshot": 1, "label": "Fibonacci · fib(4) needs two smaller copies: fib(3) first."},
         {"line": 22, "scene": "recursion", "step": "fib", "snapshot": 2, "label": "Fibonacci · fib(3): is n below 2?"},
@@ -3859,6 +3859,44 @@
       ],
       "concepts": ["dsa.recursion", "dsa.subproblem", "dsa.memoization", "dsa.dynamic-programming"],
       "expert": {"prompt": "Start from what the learner sees in fib's call tree, not from the word memoization. Keep the code changes small and tied to the step they belong to; spend the time on the two leaps. Close by comparing the cost: O(φ^n) time and O(n) stack before, O(n) time and O(n) memory after."}
+    },
+    {
+      "id": "power-to-memoized-power",
+      "title": "Counterexample: fast power needs no memo",
+      "from": {"file": "recursion", "function": "power"},
+      "to": {"file": "recursion", "function": "power_memo"},
+      "intent": "alternative",
+      "description": "A counterexample, not an optimization: fast power has no overlapping subproblems, so it needs no memo. Apply the move that rescues Fibonacci anyway: give the calls a shared memo, check it first, store each answer. The code is correct, but it never hits: power(x, n) asks for one smaller copy, n // 2, so the calls form a chain on which no n comes twice. A memo only pays where subproblems overlap; here it costs O(log n) memory and saves nothing.",
+      "steps": [
+        {
+          "id": "predict-repeats",
+          "title": "Before memoizing, ask what would repeat",
+          "description": "Read the call chain of power(2, 13): 13, 6, 3, 1, 0. Before writing any memo, predict how many of these calls a memo could ever answer.",
+          "leap": {
+            "insight": "A memo can only answer a call whose argument was already solved, so its value depends entirely on whether the same subproblem comes up twice.",
+            "reasoning": "power(x, n) makes one recursive call, on n // 2, which is strictly smaller than n for every n > 0. Along one chain the arguments only decrease, so each value of n appears at most once.",
+            "expertPrompt": "Show the call chain on screen and ask the learner to predict the number of memo hits before any code changes. Contrast it with the branching Fibonacci tree only after they have committed to a prediction.",
+            "verification": "The learner predicts zero hits and can say why: one smaller copy per call, and the argument only shrinks.",
+            "visualization": {"focus": "the chain of calls 13, 6, 3, 1, 0", "scene": "recursion", "step": "run"}
+          }
+        },
+        {"id": "add-memo", "title": "Give every call one shared memo", "description": "Add a memo parameter, a dictionary from n to x to the power n, and pass the same dictionary to the recursive call. The base case stays as it was.", "code": "def power_memo(x, n, memo):\n    if n == 0:\n        return 1\n    half = power_memo(x, n // 2, memo)\n    if n % 2 == 0:\n        return half * half\n    return half * half * x"},
+        {"id": "check-memo", "title": "Look in the memo before doing the work", "description": "After the base case, return memo[n] if n is already there.", "code": "def power_memo(x, n, memo):\n    if n == 0:\n        return 1\n    if n in memo:\n        return memo[n]\n    half = power_memo(x, n // 2, memo)\n    if n % 2 == 0:\n        return half * half\n    return half * half * x"},
+        {
+          "id": "store-result",
+          "title": "Store the answer, then count the hits",
+          "description": "Save half * half (times x when n is odd) in memo[n] before returning it. Then run it: still 5 calls for power(2, 13), and 0 hits.",
+          "leap": {
+            "insight": "Memoization pays only when subproblems overlap. On a chain, every check misses, so the memo adds a lookup per call and O(log n) memory for nothing.",
+            "reasoning": "Each call stores its own n, but no later call in the same run asks for an n that was stored, so every lookup misses. The memo is also keyed by n alone, so it is only correct for one x: reusing it for another base would return wrong answers.",
+            "expertPrompt": "Step through the memoized run and let the learner see every check miss. Ask what shape of call tree would make the memo hit, and point to Fibonacci as the case that has it.",
+            "verification": "The learner can explain why the memo never hits here, why it does for Fibonacci, and what it costs to keep anyway.",
+            "visualization": {"focus": "every memo check missing along the chain", "scene": "recursion", "step": "pow-memo"}
+          }
+        }
+      ],
+      "concepts": ["dsa.recursion", "dsa.subproblem", "dsa.memoization"],
+      "expert": {"prompt": "This is the counterexample to the Fibonacci derivation: the same steps, no payoff. Make the learner predict the hit count before the memo exists, keep the code changes brief, and close on the rule: memoize when subproblems overlap, as in a branching tree, not on a chain."}
     }
   ],
   "scenes": [
@@ -31948,7 +31986,7 @@
           }
         ]
       },
-      "markdown": "# Solve smaller copies (recursion)\n\n**Problem:** Compute x to the power n using O(log n) multiplications.\n\n**Example:** power(2, 13) = 8192, in 5 calls.\n\n**Signal:** the problem contains smaller copies of itself: trees, nested structures, divide and conquer (merge sort, fast power).\n\nWrite the **base case** first, then **trust** the recursive call to solve the smaller copy, and combine its answer. Each call gets its own frame on the call stack until it returns, so depth costs memory.\n\nThe scene draws every call as a node of the **call tree**, under the call that made it. Gold is where the code is now, pink calls are waiting for a smaller copy to return, and teal calls have returned, showing their result.\n\n- **Fast power** (this step): `power(x, n)` needs one smaller copy, `power(x, n // 2)`, so the calls form a chain only about log₂ n long: 5 calls for n = 13, instead of 13 multiplications.\n- **Fibonacci** (next step): `fib(n)` needs **two** smaller copies, so the tree branches, and the same copy is solved again and again: fib(4) already makes 9 calls, and the count grows exponentially. Remembering each answer (memoization) is exactly dynamic programming.\n\n**A memo after each.** Remembering answers (**memoization**) only helps when the same smaller copy is asked for again, and the two functions show both sides:\n\n- **Fast power with a memo:** still 5 calls and 0 hits. A chain never asks for the same `n` twice, so the memo saves nothing and costs space.\n- **Fibonacci with a memo:** 7 calls instead of 9 for fib(4), and the gap widens quickly as n grows: each number is solved once, O(n) instead of exponential. Blue calls ended at the memo.\n\nUse the execution player to step through, or open **Code** to see the active Python line. The code is display-only; every view reads the same recorded execution snapshot.\n\n**Practice:** Pow(x, n), Merge Two Sorted Lists, Sort an Array (merge sort), Fibonacci Number, Climbing Stairs.",
+      "markdown": "# Solve smaller copies (recursion)\n\n**Problem:** Compute x to the power n using O(log n) multiplications.\n\n**Example:** power(2, 13) = 8192, in 5 calls.\n\n**Signal:** the problem contains smaller copies of itself: trees, nested structures, divide and conquer (merge sort, fast power).\n\nWrite the **base case** first, then **trust** the recursive call to solve the smaller copy, and combine its answer. Each call gets its own frame on the call stack until it returns, so depth costs memory.\n\nThe scene draws every call as a node of the **call tree**, under the call that made it. Gold is where the code is now, pink calls are waiting for a smaller copy to return, and teal calls have returned, showing their result.\n\n- **Fast power** (this step): `power(x, n)` needs one smaller copy, `power(x, n // 2)`, so the calls form a chain only about log₂ n long: 5 calls for n = 13, instead of 13 multiplications.\n- **Fibonacci** (next step): `fib(n)` needs **two** smaller copies, so the tree branches, and the same copy is solved again and again: fib(4) already makes 9 calls, and the count grows exponentially. Remembering each answer (memoization) is exactly dynamic programming.\n\n**A memo after each.** Remembering answers (**memoization**) only helps when the same smaller copy is asked for again, and the two functions show both sides:\n\n- **Counterexample, fast power with a memo:** still 5 calls and 0 hits. A chain never asks for the same `n` twice, so the memo saves nothing and costs space.\n- **Fibonacci with a memo:** 7 calls instead of 9 for fib(4), and the gap widens quickly as n grows: each number is solved once, O(n) instead of exponential. Blue calls ended at the memo.\n\nUse the execution player to step through, or open **Code** to see the active Python line. The code is display-only; every view reads the same recorded execution snapshot.\n\n**Practice:** Pow(x, n), Merge Two Sorted Lists, Sort an Array (merge sort), Fibonacci Number, Climbing Stairs.",
       "prompt": "Explain base case, trusting the recursive call, and the call stack. Ask the learner to predict what each call returns before the player reveals it, why naive Fibonacci repeats work, and why a memo helps Fibonacci but not fast power.",
       "elements": [
         {
@@ -32035,7 +32073,7 @@
         },
         {
           "id": "pow-memo",
-          "title": "Fast power with a memo",
+          "title": "Counterexample: fast power with a memo",
           "description": "A memo on a chain: no n comes twice, so it never hits and saves nothing.",
           "descriptionExpr": "dataTable('rec_pow_memo', frame, 'message')",
           "remove": [

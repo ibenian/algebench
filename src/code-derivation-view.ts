@@ -83,8 +83,9 @@ export function createDerivationView(hooks: DerivationViewHooks) {
         show(fromName, list);
     }
 
-    /** Under one intent: where the code in hand can go (its targets), and where it can be reached from (its sources). */
-    function showEnds(intent: string) {
+    /** Under one intent: where the code in hand can go (its targets), and where it can be reached from (its sources).
+     *  With a single intent there is no list of intents to go back to. */
+    function showEnds(intent: string, single = false) {
         const info = intentInfo(intent), menu = el('div', 'cp-deriv-menu');
         // One heading per direction; under it each choice is what it is, then the route in full, both ends with
         // their file.
@@ -94,7 +95,7 @@ export function createDerivationView(hooks: DerivationViewHooks) {
             const list = el('div', 'cp-deriv-targets cp-deriv-choices');
             for (const d of ds) {
                 const leaps = leapCount(d), [from, to] = hooks.ends(d);
-                const b = button(`cp-deriv-target cp-deriv-choice${cls}`, '', d.description ?? d.title, () => open(d, () => showEnds(intent)));
+                const b = button(`cp-deriv-target cp-deriv-choice${cls}`, '', d.description ?? d.title, () => open(d, () => showEnds(intent, single)));
                 const route = el('span', 'cp-deriv-choice-route');
                 route.append(el('code', 'cp-deriv-target-to', `${from} → ${to}`));
                 if (leaps) route.append(el('span', 'cp-deriv-leaps', `✦ ${leaps} leap${leaps === 1 ? '' : 's'}`));
@@ -108,7 +109,7 @@ export function createDerivationView(hooks: DerivationViewHooks) {
         };
         group(`From ${fromName}`, offered.filter(d => d.intent === intent), '');
         group(`To ${fromName}`, arriving.filter(d => d.intent === intent), ' cp-deriv-source');
-        show(`${info.icon} ${info.label} · ${fromName}`, menu, showIntents);
+        show(`${info.icon} ${info.label} · ${fromName}`, menu, single ? undefined : showIntents);
     }
 
     /** One derivation: what it does, its steps, the leaps marked; `back` returns to where it was picked from. */
@@ -184,7 +185,11 @@ export function createDerivationView(hooks: DerivationViewHooks) {
     return {
         root,
         /** The menu over what leaves the code in hand (named `from`), and what arrives at it from other code. */
-        showMenu(list: CodeDerivation[], from: string, incoming: CodeDerivation[] = []) { offered = list;arriving = incoming;fromName = from;showIntents(); },
+        showMenu(list: CodeDerivation[], from: string, incoming: CodeDerivation[] = []) { offered = list;arriving = incoming;fromName = from;
+            // One intent only: skip its one-row list and show its derivations at once.
+            const groups = groupByIntent([...list, ...incoming]);
+            const [only] = groups;if (groups.length === 1 && only) showEnds(only.intent, true);else showIntents();
+        },
         open,
         close,
         isOpen: () => !root.hidden,
