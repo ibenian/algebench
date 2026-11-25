@@ -120,3 +120,16 @@ def run_parts(sim: Sim, parts, handle) -> dict:
             decisions.append((*event, handle(event)))
         frames[part] = sim.frames[start:]
     return {"frames": frames, "decisions": decisions}
+
+
+def code_derivation(start: str, rewrites: list) -> tuple[list[dict], str]:
+    """A code derivation (docs/code-derivations.md) from `start`: each rewrite is (id, title, description, leap or None,
+    [(old text, new text)]), every old text found exactly once. Returns the steps, each with the code as it stands after
+    it, and the code they end on."""
+    code, steps = start, []
+    for sid, title, description, leap, edits in rewrites:
+        for old, new in edits:
+            assert code.count(old) == 1, old
+            code = code.replace(old, new)
+        steps.append({"id": sid, "title": title, "description": description, "code": code, **({"leap": leap} if leap else {})})
+    return steps, code

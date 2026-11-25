@@ -1,6 +1,6 @@
 """Two limiter servers, one store: the read-then-write race, and the atomic increment that removes it."""
 import fixed_window
-from common import LIMIT, REJECT, WINDOW, Sim
+from common import LIMIT, REJECT, WINDOW, Sim, code_derivation
 
 ID, TITLE = "atomic", "Two servers: an atomic increment"
 DESCRIPTION = "Two limiter servers share the store. Reading and then writing lets both pass the last request; one atomic step does not."
@@ -55,6 +55,78 @@ STEPS = {
 }
 LEAVES_OPEN = ("The atomic version counts before it decides, so refused requests push the counter up: the opposite of the first scene's “decide before you "
                "count”. When that matters, the read, the decision and the write are sent to the store together as one script that it runs without interruption.")
+
+# The fix as a code derivation (docs/code-derivations.md): the first scene's read-then-write pseudocode, rewritten a few lines at a
+# time, ends as this scene's. Each step is (id, title, description, leap or None, [(old text, new text)]).
+REWRITES = [
+    ("count-first", "Count before you decide",
+     "Move the increment above the decision and read the counter after it: the count now includes this request, so the test becomes "
+     "count > limit. A refused request is counted too. It is still two commands, so another server's increment can land between them: "
+     f"both may read {LIMIT + 1} and both refuse, one too few instead of one too many.",
+     {"insight": "Decide on the value your own increment produced, not on a value read before it: then each request's own count tells it whether it is past the limit.",
+      "reasoning": "Read, decide, write lets two servers read the same old value and both take the last place. Incrementing first means every request leaves its mark before anyone decides; what is left is to learn the value your own increment made.",
+      "expertPrompt": "Replay the race and ask what each server should have decided on. Lead the learner to counting first, then ask what can still go wrong while the increment and the read are two commands.",
+      "verification": "The learner can say why the test changes from count ≥ limit to count > limit, and what two servers can still both read.",
+      "visualization": {"focus": "the value each server decides on, in the race chart", "scene": ID, "step": "race"}},
+     [(f"""    Read the counter for key into count
+    If count ≥ limit:
+        {REJECT}
+        Return rejected
+    Increment the counter for key
+    If this is the key's first request:
+        Set the key to expire when its window ends
+""", f"""    Increment the counter for key
+    Read the counter for key into count
+    If this is the key's first request:
+        Set the key to expire when its window ends
+    If count > limit:
+        {REJECT}
+        Return rejected
+""")]),
+    ("one-step", "Let the store add and answer in one step",
+     "Replace the increment and the read with Redis INCR: it adds one and returns the new value as a single command. Redis runs one "
+     "command at a time, so two servers that send it together get two different numbers, and exactly one of them is past the limit.",
+     {"insight": "Make the increment and the read one indivisible operation in the store, which runs commands one at a time.",
+      "reasoning": "A server cannot stop another from acting between two of its commands; it does not even know the others exist. The store sees every command, so only the store can put nothing in between.",
+      "expertPrompt": "Ask who could guarantee that nothing happens between the increment and the read: a server, or the store every server talks to?",
+      "verification": "The learner can say why two simultaneous INCRs on a counter at 2 return 3 and 4, never 4 and 4.",
+      "visualization": {"focus": "INCR answering 3 and 4 in the race chart", "scene": ID, "step": "atomic"}},
+     [("    Increment the counter for key\n    Read the counter for key into count\n",
+       "    // Add one and get the new value, in one step.\n    count ← [REDIS] INCR key\n")]),
+    ("first-from-count", "The answer says whether the key is new",
+     "INCR on a key that does not exist creates it at 0 and adds one, so an answer of 1 means this request created the counter. "
+     "No separate check is needed.",
+     None,
+     [("    If this is the key's first request:", "    If count = 1:")]),
+    ("expire", "Let the store forget the counter",
+     f"Give a new counter an expiry in Redis: EXPIRE deletes the key {WINDOW} seconds after its first request, so old windows clean "
+     "themselves up. The key names its window, so a counter that outlives its window is never read again.",
+     None,
+     [("        Set the key to expire when its window ends", f"        // A new counter: delete it {WINDOW} seconds from now.\n        [REDIS] EXPIRE key {WINDOW}")]),
+    ("rename", "Name the key for what it holds",
+     "Call the key counterKey: the name of one counter in Redis, one user in one window. Nothing else changes.",
+     None,
+     [("    key ← (user, window)", "    counterKey ← (user, window)"), ("INCR key\n", "INCR counterKey\n"),
+      (f"EXPIRE key {WINDOW}", f"EXPIRE counterKey {WINDOW}")]),
+]
+_CODE_STEPS, CODE_END = code_derivation(fixed_window.PSEUDOCODE, REWRITES)
+assert CODE_END == PSEUDOCODE, "the code derivation must end on the atomic increment's pseudocode"
+CODE_DERIVATIONS = [{
+    "id": "fixed-window-to-atomic-increment",
+    "title": "Make the fixed window safe on many servers",
+    "from": {"file": fixed_window.ID},
+    "to": {"file": ID},
+    "intent": "alternative",
+    "description": ("The fixed window reads the counter, decides, and then writes: on two servers both can read the same value and both take "
+                    "the last place. Count first, so each request decides on a value that includes itself, then let the store add one and "
+                    "answer in a single command (Redis INCR), so no two servers are given the same number. The price: refused requests are "
+                    "counted too."),
+    "steps": _CODE_STEPS,
+    "concepts": ["sysd.fixed-window-counter", "sysd.race-condition", "sysd.atomic-operation"],
+    "expert": {"prompt": ("Start from the race the learner has just seen: two servers read 2 and both forward. Two steps carry the idea: counting "
+                          "before deciding (which still leaves a gap between two commands, and you should make the learner find it), and "
+                          "folding the two commands into one INCR. The rest is tidying up that follows from INCR's answer.")},
+}]
 
 #: The example: two requests to warm the counter up to 2, then two at the same moment on servers A and B.
 WARM_UP = [("ada", 1), ("ada", 2)]
@@ -201,9 +273,115 @@ def atomic() -> tuple[list, list]:
     return shared.sim.frames, decisions
 
 
+# ── The race as a chart: who does what in which order, and what the counter is while they do it ──
+
+SERVERS = ("A", "B")
+SERVER_COLORS = {"A": "#6fa8dc", "B": "#c9a0e8"}
+PALE, CYAN, AMBER, PINK, GREEN, RED, WHITE = "#8fa8be", "#5fd0e0", "#e0b060", "#e08fb0", "#77bfae", "#e8776f", "#ffffff"
+#: What a line of either function does, in the order the legend lists them: (kind, the line's opening words, colour, legend label).
+KINDS = [
+    ("read", ("Read the counter",), CYAN, "read the counter"),
+    ("write", ("Increment the counter",), PINK, "write: add one"),
+    ("incr", ("count ← [REDIS] INCR",), PINK, "INCR: add one and read, in one step"),
+    ("decide", ("If count ≥ limit", "If count > limit"), AMBER, "decide"),
+    ("allowed", ("Forward the request", "Return allowed"), GREEN, "allowed"),
+    ("refused", (REJECT, "Return rejected"), RED, "refused"),
+    ("other", (), PALE, "the rest"),
+]
+#: Where the two charts stand, right of the diagram: the lanes above, the counter below, on the same x axis.
+LANES_AT, COUNTER_AT = ([10.6, 1.4, 0], [8.0, 3.0]), ([10.6, -9.4, 0], [8.0, 8.6])
+VIEW = {"range": [[-9, 23], [-14, 8], [-2, 2]], "camera": {"position": [6.8, -3.0, 25], "target": [6.8, -3.0, 0]}}
+FAR = 999
+
+
+def kind_of(text: str) -> str:
+    return next((k for k, starts, _, _ in KINDS if any(text.startswith(s) for s in starts)), "other")
+
+
+def chart_fields(frames: list[dict], source: str) -> None:
+    """Adds what the charts draw to every frame of a step: the counter at each state (`rcStore`), the states at which
+    each server did each kind of thing (`rcOp_<kind>_<server>`, and how many of them have happened, `rcOpN_…`), and
+    each server's read and write of its second-window request: when (`rcReadAt_`, `rcWriteAt_`), the value it decides
+    on (`rcHeld_`) and the counter after its write (`rcWrote_`). On the atomic code the read and the write are the one
+    INCR, so they fall on the same state."""
+    lines = source.splitlines()
+    kinds = [kind_of(lines[f["line"] - 1].strip()) for f in frames]
+    store = [(f["vals"] or [0])[0] for f in frames]
+    ops = {(k, s): [i for i, f in enumerate(frames) if f["server"] == s and kinds[i] == k] for k, *_ in KINDS for s in SERVERS}
+    race = any(k == "read" for k in kinds)
+    held = {}
+    for s in SERVERS:
+        if race:
+            r, w = ops[("read", s)][-1], ops[("write", s)][-1]
+            held[s] = (r, w, int(frames[r]["countText"].split()[-1]), store[w])
+        else:
+            w = ops[("incr", s)][-1]
+            held[s] = (w, w, store[w], store[w])
+    for n, f in enumerate(frames):
+        f.update({"rcRace": int(race), "rcStore": store})
+        for (k, s), at in ops.items():
+            f[f"rcOp_{k}_{s}"] = at or [FAR]
+            f[f"rcOpN_{k}_{s}"] = sum(i <= n for i in at)
+        for s, (r, w, h, after) in held.items():
+            f.update({f"rcReadAt_{s}": r, f"rcWriteAt_{s}": w, f"rcHeld_{s}": h, f"rcWrote_{s}": after})
+
+
+def timeline(col, frames: list[dict]) -> list[dict]:
+    """Two charts on one axis of execution states. Above, a lane per server: what it did at each state, so the
+    interleaving shows (read, read, decide, decide, write, write). Below, the store's counter, with the value each
+    server decides on held from its read to its write: in the race both hold 2 while the counter climbs past the
+    limit; with INCR each read is its write, and the two get different numbers."""
+    f0, last = frames[0], len(frames) - 1
+    race = f0["rcRace"] == 1
+    x_dom = [-0.5, last + 0.5]
+    axis = {"ticks": 6, "title": "execution state"}
+    shown = [(k, color, label) for k, _, color, label in KINDS if any(f0[f"rcOp_{k}_{s}"] != [FAR] for s in SERVERS)]
+    lanes = {
+        "id": "race-lanes", "type": "chart", "origin": LANES_AT[0], "size": LANES_AT[1], "xDomain": x_dom, "yDomain": [-0.5, 1.5],
+        "axes": [axis, {"ticks": 3, "labels": ["server B", "server A"]}],
+        "intervals": [
+            *[{**({"label": label} if s == next(t for t in SERVERS if f0[f"rcOp_{k}_{t}"] != [FAR]) else {}), "color": color, "thickness": 0.7,
+               "countExpr": col(f"rcOpN_{k}_{s}"), "startExpr": f"arrayAt({col(f'rcOp_{k}_{s}')}, i) - 0.42",
+               "endExpr": f"arrayAt({col(f'rcOp_{k}_{s}')}, i) + 0.42", "lane": 1 if s == "A" else 0}
+              for k, color, label in shown for s in SERVERS if f0[f"rcOp_{k}_{s}"] != [FAR]],
+            {"color": WHITE, "opacity": 0.25, "thickness": 1.9, "countExpr": "1", "startExpr": "frame - 0.5", "endExpr": "frame + 0.5", "lane": 0.5},
+        ],
+    }
+    store = col("rcStore")
+    at = lambda name, s: col(f"rc{name}_{s}")
+    point = lambda id, s, x, y, text, size=9: {
+        "id": id, "color": SERVER_COLORS[s], "kind": "points", "size": size, "n": 2, "xExpr": f"frame >= {x} ? {x} : {FAR}", "yExpr": y,
+        "pointLabelWidth": 5, "pointLabelExpr": f"i == 0 and frame >= {x} ? {text} : ''"}
+    counter = {
+        "id": "race-counter", "type": "chart", "origin": COUNTER_AT[0], "size": COUNTER_AT[1], "xDomain": x_dom, "yDomain": [0, LIMIT + 2],
+        "axes": [axis, {"ticks": LIMIT + 3, "title": "the counter"}],
+        "series": [
+            # The store's counter, a step at each state, up to the one shown.
+            {"id": "store", "label": "the store's counter", "color": WHITE, "n": 161, "xExpr": f"min(i * {last} / 160, frame)",
+             "yExpr": f"arrayAt({store}, floor(x + 0.0001))"},
+            # What each server decides on: the value it read, held until it writes. A line in the race, a point with INCR.
+            # The two lines are nudged apart, so one held value does not hide the other.
+            *[{"id": f"held-{s}", **({"label": "value a server decides on, read to write"} if s == "A" else {}), "color": SERVER_COLORS[s],
+               "width": 4, "opacity": 0.9, "n": 2, "yExpr": f"{at('Held', s)} {'+' if s == 'A' else '-'} 0.07",
+               "xExpr": f"frame >= {at('ReadAt', s)} ? {at('ReadAt', s)} + i * (min(frame, {at('WriteAt', s)}) - {at('ReadAt', s)}) : {FAR}"} for s in SERVERS],
+            *([point(f"read-{s}", s, at("ReadAt", s), at("Held", s), f"concat('{s} reads ', string({at('Held', s)}))") for s in SERVERS] if race else []),
+            *[point(f"write-{s}", s, at("WriteAt", s), at("Wrote", s),
+                    f"concat('{s} writes ', string({at('Wrote', s)}))" if race else f"concat('{s}: INCR → ', string({at('Wrote', s)}))", 11) for s in SERVERS],
+            {"id": "limit-label", "color": RED, "kind": "points", "size": 5, "n": 2, "xExpr": "0", "yExpr": f"{LIMIT}", "pointLabelWidth": 5,
+             "pointLabelExpr": f"i == 0 ? 'limit {LIMIT}' : ''"},
+            {"id": "now", "color": WHITE, "kind": "points", "size": 8, "n": 2, "xExpr": "frame", "yExpr": f"arrayAt({store}, frame)"},
+        ],
+        "hlines": [{"y": LIMIT, "color": RED, "width": 2}],
+        "bands": [{"lo": LIMIT, "hi": LIMIT + 2, "color": RED, "opacity": 0.1}],
+    }
+    return [lanes, counter]
+
+
 def run() -> dict:
     race_frames, race_decisions = race()
     atomic_frames, atomic_decisions = atomic()
+    chart_fields(race_frames, fixed_window.PSEUDOCODE)
+    chart_fields(atomic_frames, PSEUDOCODE)
     return {"frames": {"race": race_frames, "atomic": atomic_frames}, "decisions": race_decisions + atomic_decisions,
             # The race plays on the first scene's code; the fix on this scene's own.
             "files": {"race": fixed_window.ID, "atomic": ID}}

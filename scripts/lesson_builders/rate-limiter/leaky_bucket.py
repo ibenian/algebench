@@ -5,7 +5,7 @@ import leaky_bucket_redis as on_redis
 import token_bucket
 import token_bucket_redis
 import runcharts as rc
-from common import LIMIT, REJECT, Sim, fmt, run_parts
+from common import LIMIT, REJECT, Sim, code_derivation, fmt, run_parts
 
 ID, TITLE = "leaky-bucket", "Leaky bucket"
 DESCRIPTION = "Queue requests in a bucket that drains at a steady rate, so the API never sees a burst."
@@ -183,18 +183,7 @@ REWRITES = [
 ]
 
 
-def code_derivation(start: str, rewrites: list = REWRITES) -> tuple[list[dict], str]:
-    """The derivation's steps, each with the code as it stands after it, and the code they end on."""
-    code, steps = start, []
-    for sid, title, description, leap, edits in rewrites:
-        for old, new in edits:
-            assert code.count(old) == 1, old
-            code = code.replace(old, new)
-        steps.append({"id": sid, "title": title, "description": description, "code": code, **({"leap": leap} if leap else {})})
-    return steps, code
-
-
-_CODE_STEPS, CODE_END = code_derivation(token_bucket.PSEUDOCODE)
+_CODE_STEPS, CODE_END = code_derivation(token_bucket.PSEUDOCODE, REWRITES)
 assert CODE_END == PSEUDOCODE, "the code derivation must end on the leaky bucket's pseudocode"
 
 # The same derivation on the Redis scripts: the token bucket's Lua, rewritten until it is the leaky bucket's. Every step leaves a

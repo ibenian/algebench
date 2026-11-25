@@ -101,6 +101,9 @@ The scenes, in teaching order (each answers what the one before leaves open):
   installed, and compare their answers with the simulation's.
 - `atomic.py` runs two servers on one store with their steps interleaved. Its first step plays the race on the first
   scene's pseudocode (the fixed window); its second plays the same requests on its own, atomic version, written with `[REDIS] INCR` and `[REDIS] EXPIRE`.
+  Its `timeline` draws the race on two charts over the run's execution states: a lane per server (read, decide, write, in
+  the order they interleave) and the store's counter, with the value each server decides on held from its read to its
+  write. In the race both hold a stale 2 while the counter passes the limit; with `INCR` each read is its write.
 - `build.py`: lays out every scene the same way (a `system_dag` of client, limiter, API and store; the store's
   entries; the log of decisions; the function's names as value rows) and writes the lesson. A scene's doc opens with
   the conceptual-leap count and the ordered list; a leap's problem and insight go to the tutor as its step's `prompt`.
@@ -116,13 +119,15 @@ The scenes, in teaching order (each answers what the one before leaves open):
   stream of requests, the pieces of a chart, the step around them); the fixed window, the sliding log, GCRA and the
   concurrency limit each add their own `simulate` and their two charts.
 - `runcharts.py`: the charts beside a run's steps, with every user of the run on them at once (a timeline lane and a curve per user,
-  drawn solid up to the run's clock). Every mechanism but the atomic one uses it through `timeline(col, frames)`.
+  drawn solid up to the run's clock). Every mechanism but the atomic one uses it through `timeline(col, frames)`; the atomic one draws charts of its own.
 - A mechanism may carry derivations (`PROOFS`), shown in the scene's proof panel; its steps name scene steps by id (`sceneStep`) and the
   builder turns them into indices. `leaky_bucket.py` derives the leaky bucket from the token bucket in symbols (level = capacity − tokens).
 - A mechanism may also add `CODE_DERIVATIONS` ([docs/code-derivations.md](../../docs/code-derivations.md)), listed in the lesson's `codeDerivations`.
   `leaky_bucket.py` has one from the token bucket's code to its own: `REWRITES` changes a few lines at a time, each step keeps the code
   it ends on (`code`), and the builder checks that the last is the leaky bucket's pseudocode. `LUA_REWRITES` does the same on the two
   Redis scripts (token bucket Lua → leaky bucket Lua); the tests run every step's script on a real Redis and check it accepts what the token bucket does.
+  `atomic.py` has one from the fixed window's read-then-write to its atomic increment: count before deciding, then one `INCR`.
+  `code_derivation` (in `common.py`) applies a module's `REWRITES`.
 - `knowledge.py`: the lesson's `GLOSSARY` (terms the scene text uses, linked where they first appear) and its
   Knowledge Graph (`CONCEPTS`, `RELATIONS`). Concept ids are namespaced `sysd.` (system design), for other
   system-design lessons to reuse. A concept's places are written by scene id and step id and resolved to indices at

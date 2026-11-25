@@ -203,6 +203,30 @@ def test_two_servers_race_and_the_atomic_increment_does_not(mods, runs):
         assert f["message"].startswith(f"Server {f['server']}: ")
 
 
+def test_the_race_chart_shows_the_stale_read(mods, runs):
+    race, fixed = runs["atomic"]["frames"]["race"], runs["atomic"]["frames"]["atomic"]
+    limit = mods["common"].LIMIT
+    for frames in (race, fixed):
+        f = frames[-1]
+        # The counter at every state is what the store's entry shows there.
+        assert f["rcStore"] == [(g["vals"] or [0])[0] for g in frames]
+        # Every state is counted once, by the server acting in it, and the counts grow with the state.
+        for n, g in enumerate(frames):
+            kinds = [k for k, *_ in mods["atomic"].KINDS]
+            assert sum(g[f"rcOpN_{k}_{s}"] for k in kinds for s in "AB") == n + 1
+            assert all(frames[i]["server"] == s for k in kinds for s in "AB" for i in g[f"rcOp_{k}_{s}"] if i != mods["atomic"].FAR)
+    # The race: A reads, B reads the same 2 before A writes, and B's write takes the counter past the limit.
+    f = race[-1]
+    assert (f["rcReadAt_A"], f["rcReadAt_B"]) < (f["rcWriteAt_A"],) * 2 and f["rcWriteAt_A"] < f["rcWriteAt_B"]
+    assert (f["rcHeld_A"], f["rcHeld_B"], f["rcWrote_A"], f["rcWrote_B"]) == (limit - 1, limit - 1, limit, limit + 1)
+    assert f["rcOp_read_A"] < f["rcOp_read_B"] < f["rcOp_decide_A"] and f["rcOp_write_B"] > f["rcOp_decide_B"]
+    # Atomic: each read is its write, and the two are given different numbers, one past the limit.
+    f = fixed[-1]
+    assert f["rcReadAt_A"] == f["rcWriteAt_A"] and f["rcReadAt_B"] == f["rcWriteAt_B"]
+    assert (f["rcHeld_A"], f["rcHeld_B"]) == (f["rcWrote_A"], f["rcWrote_B"]) == (limit, limit + 1)
+    assert f["rcOp_read_A"] == f["rcOp_write_A"] == [mods["atomic"].FAR] and f["rcOpN_refused_B"] == 2
+
+
 # ── The traces: every frame on a real line, every line reached, values faithful ───────────────────────
 
 def test_every_frame_names_a_line_and_every_line_of_every_file_is_reached(mods, runs):
@@ -554,8 +578,8 @@ def test_the_sliding_counter_charts_are_the_same_in_the_playground_and_the_run(l
     # In the playground the default sliders are that same moment: requests bunched late, true count 3, estimate 2.7.
     when = [10 * ((i + 0.5) / 3) ** (2 ** -2) for i in range(3)]
     assert sum(t > 1 for t in when) == 3 and [round(t) for t in when] == [6, 8, 10]
-    # Only the scenes with a playground have charts; the others keep the shared layout and view.
-    assert all(not any(e["type"] == "chart" for st in s["steps"] for e in st["add"]) for s in lesson["scenes"] if s["id"] == "atomic")
+    # The atomic scene has no playground: its charts are the race's own (test_the_race_chart_shows_the_stale_read).
+    assert all({e["id"] for e in st["add"] if e["type"] == "chart"} == {"race-lanes", "race-counter"} for s in lesson["scenes"] if s["id"] == "atomic" for st in s["steps"])
     # Every other scene opens with a playground of charts.
     assert all(s["steps"][0]["id"] == "play" and all(e["type"] == "chart" for e in s["steps"][0]["add"]) for s in lesson["scenes"] if s["id"] != "atomic")
 
@@ -946,6 +970,23 @@ def test_the_code_derivation_runs_from_one_pseudocode_to_the_other(mods, lesson)
     assert codes[-1] == leaky.PSEUDOCODE
     assert all(a != b for a, b in zip(codes, codes[1:])), "every step changes the code"
     assert [st["id"] for st in derivation["steps"] if "leap" in st] == ["store-level", "queue"]
+
+
+def test_the_atomic_derivation_runs_from_the_racy_code_to_the_safe_one(mods, lesson):
+    """The fixed window's read-then-write, rewritten a few lines at a time into the atomic increment."""
+    fixed, atomic = mods["fixed_window"], mods["atomic"]
+    derivation = next(d for d in lesson["codeDerivations"] if d["id"] == "fixed-window-to-atomic-increment")
+    files = {f["id"]: f["source"] for f in lesson["codeFiles"]}
+    assert files[derivation["from"]["file"]] == fixed.PSEUDOCODE and files[derivation["to"]["file"]] == atomic.PSEUDOCODE
+    codes = [fixed.PSEUDOCODE, *(st["code"] for st in derivation["steps"])]
+    assert codes[-1] == atomic.PSEUDOCODE
+    assert all(a != b for a, b in zip(codes, codes[1:])), "every step changes the code"
+    assert [st["id"] for st in derivation["steps"] if "leap" in st] == ["count-first", "one-step"]
+    # After the first step the code counts before it decides; after the second, the count and the read are one command.
+    first, second = codes[1].split("\n"), codes[2].split("\n")
+    assert first.index("    Increment the counter for key") < first.index("    If count > limit:")
+    assert not any("Read the counter" in line or "Increment the counter" in line for line in second)
+    assert sum("[REDIS] INCR" in line for line in second) == 1
 
 
 def test_the_lua_derivation_runs_from_one_script_to_the_other(mods, lesson):
