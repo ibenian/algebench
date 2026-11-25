@@ -6524,6 +6524,8 @@ body:has(.push-array) #legend { display: none; }
 .code-practice.coach-off:not(.cp-alt-comparing) :is(.cp-report-grip, .cp-report, .cp-speak), .code-practice.coach-off .cp-coach-only:not(.cp-speak) { display: none !important; }
 /* The editor's font size (code-practice.ts). */
 .cp-font { flex: none; display: inline-flex; align-items: center; gap: 2px; margin-left: 8px; }
+/* At the far right even when the summary that fills the middle is hidden (Compare alternatives hides it). */
+.cp-code-head .cp-font { margin-left: auto; }
 .cp-font .cp-tool { min-height: 20px; padding: 0 6px; border-radius: 6px; font: 600 11px/18px system-ui, sans-serif; text-transform: none; letter-spacing: 0; }
 .cp-font .cp-tool:disabled { opacity: .4; cursor: default; transform: none; }
 /* Focus mode (code-practice.ts): Type along over the whole page. What is read is twice the size, the code (its own
