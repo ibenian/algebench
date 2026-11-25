@@ -3626,6 +3626,217 @@ const CODE_DERIVATIONS: Json[] = [
         "expert": {
             "prompt": "This is the counterexample to the Fibonacci derivation: the same steps, no payoff. Make the learner predict the hit count before the memo exists, keep the code changes brief, and close on the rule: memoize when subproblems overlap, as in a branching tree, not on a chain."
         }
+    },
+    {
+        "id": "two-sum-to-subarray-sum",
+        "title": "From a pair to a range: Two Sum on running sums",
+        "from": {
+            "file": "hash-map",
+            "function": "two_sum"
+        },
+        "to": {
+            "file": "hash-map",
+            "function": "subarray_sum"
+        },
+        "intent": "generalize",
+        "description": "Two Sum looks for an earlier number that completes the current one. Subarray sum asks the same question of running sums: a range i..j sums to target exactly when an earlier running sum equals the current one minus target. Keep the dictionary and the lookup, swap the numbers for running sums, seed the sum before the array starts, and count every match instead of returning the first.",
+        "steps": [
+            {
+                "id": "same-question",
+                "title": "See the range as a difference of two running sums",
+                "description": "The sum of nums[i..j] is the running sum after j minus the running sum before i. Asking for a range that sums to target is asking for an earlier running sum equal to running_sum - target.",
+                "leap": {
+                    "insight": "A range sum is a pair problem in disguise: two running sums whose difference is target, just as Two Sum looks for two numbers whose sum is target.",
+                    "reasoning": "prefix[j + 1] - prefix[i] = sum(nums[i..j]), so sum(nums[i..j]) = target exactly when prefix[i] = prefix[j + 1] - target. The earlier prefix plays the role of Two Sum's earlier number, and running_sum - target plays the role of target - num.",
+                    "expertPrompt": "Put Two Sum's line other = target - num beside the range-sum identity, and ask the learner what has to be 'seen before' when the thing being added up is a range. Let them name the earlier running sum before you write any code.",
+                    "verification": "The learner can say which earlier value the dictionary must hold, and why running_sum - target is the key to look up.",
+                    "visualization": {
+                        "focus": "the running sum and the earlier sum it is matched against",
+                        "scene": "hash-map",
+                        "step": "subarray-sum"
+                    }
+                }
+            },
+            {
+                "id": "running-sums",
+                "title": "Look up running sums instead of numbers",
+                "description": "Keep Two Sum's shape: add each number to a running sum, look up running_sum - target, and remember each running sum by the index it ends at. A match ending at i starts just after the remembered index.",
+                "code": "def subarray_sum(nums, target):\n    seen = {}\n    running_sum = 0\n    for i, num in enumerate(nums):\n        running_sum += num\n        other = running_sum - target\n        if other in seen:\n            return [seen[other] + 1, i]\n        seen[running_sum] = i\n    return []"
+            },
+            {
+                "id": "seed-zero",
+                "title": "Seed the sum before the array starts",
+                "description": "Start the dictionary with the empty prefix, sum 0, ending just before index 0, so a range that starts at index 0 has an earlier running sum to match.",
+                "code": "def subarray_sum(nums, target):\n    seen = {0: -1}\n    running_sum = 0\n    for i, num in enumerate(nums):\n        running_sum += num\n        other = running_sum - target\n        if other in seen:\n            return [seen[other] + 1, i]\n        seen[running_sum] = i\n    return []",
+                "leap": {
+                    "insight": "A range that starts at the very first number subtracts nothing, so it needs an earlier running sum of 0 that the loop never stores on its own.",
+                    "reasoning": "For a range 0..j, prefix[0] = 0 is the running sum before the array. The loop only stores sums after adding a number, so without the seed the match running_sum - target = 0 is missed whenever the answer starts at index 0.",
+                    "expertPrompt": "Try nums = [3, 1], target = 3 on the unseeded version: the range [3] is missed. Ask the learner what earlier sum it needed and why the loop never stored it.",
+                    "verification": "The learner can explain what the seed stands for and give an input that fails without it.",
+                    "visualization": {
+                        "focus": "the count of 0 that exists before the first number",
+                        "scene": "hash-map",
+                        "step": "subarray-sum"
+                    }
+                }
+            },
+            {
+                "id": "count-all",
+                "title": "Count every match, not just the first",
+                "description": "The problem asks how many ranges sum to target. Store how many times each running sum has appeared, add that count at every step instead of returning, and seed the empty sum with a count of 1.",
+                "code": "def subarray_sum(nums, target):\n    count = {0: 1}  # Pretend we've seen sum = 0 once before starting.\n    running_sum = subarray_count = 0\n    for num in nums:\n        running_sum += num\n        subarray_count += count.get(running_sum - target, 0)\n        count[running_sum] = count.get(running_sum, 0) + 1\n    return subarray_count",
+                "leap": {
+                    "insight": "The same running sum can appear several times, and every earlier occurrence starts a different range that ends here, so the dictionary must hold how many times, not where.",
+                    "reasoning": "With zeros or negative numbers the running sum can return to a value it had before. Each earlier position with prefix = running_sum - target begins a distinct range ending at the current index, so the number of ranges ending here is the count of that value, not 0 or 1.",
+                    "expertPrompt": "Use nums = [1, -1, 1, -1], target = 0: the running sum hits 0 three times. Ask how many ranges end at the last index, and why an index-valued dictionary cannot answer it.",
+                    "verification": "The learner can say why the values became counts, and why the seed became {0: 1}.",
+                    "visualization": {
+                        "focus": "the count added for each running sum",
+                        "scene": "hash-map",
+                        "step": "subarray-sum"
+                    }
+                }
+            }
+        ],
+        "concepts": [
+            "dsa.two-sum",
+            "dsa.subarray-sum-k",
+            "dsa.prefix-sum",
+            "dsa.hash-map-lookup"
+        ],
+        "expert": {
+            "prompt": "This derivation ties prefix sums to Two Sum. Lead with the identity, a range sum is a difference of two running sums, and let the learner see the Two Sum lookup in it before any code changes. The three leaps are the substance: the reframing, the seed, and counts instead of indices. Close on the cost: still O(n) time and O(n) memory, now for every range rather than one pair."
+        }
+    },
+    {
+        "id": "two-sum-hash-to-two-pointers",
+        "title": "Two Sum without a dictionary: use the order",
+        "from": {
+            "file": "hash-map",
+            "function": "two_sum"
+        },
+        "to": {
+            "file": "two-pointers",
+            "function": "two_sum_sorted"
+        },
+        "intent": "alternative",
+        "description": "The hash-map Two Sum remembers every number it has passed. When the input is already sorted, the order does that job: start at both ends, and the sum of the pair says which end can never be part of an answer. Same O(n) time, O(1) memory instead of O(n). The price is the sorted input: sorting it yourself costs O(n log n) and loses the original indices.",
+        "steps": [
+            {
+                "id": "order-decides",
+                "title": "Let the order rule numbers out",
+                "description": "Take the smallest and the largest numbers. If their sum is below target, the smallest number is too small even with the largest partner there is, so it can be dropped; if above, the largest can be dropped.",
+                "leap": {
+                    "insight": "In a sorted array one comparison rules out a whole number for good, so there is nothing to remember: the order already holds what the dictionary held.",
+                    "reasoning": "If nums[left] + nums[right] < target, then nums[left] + nums[k] <= nums[left] + nums[right] < target for every k still in range, so nums[left] has no partner left and can be dropped. The case above target drops nums[right] by the same argument.",
+                    "expertPrompt": "Show the two ends on the sorted array and ask: the pair is too small, which number can never be in the answer, and why? Let the learner prove it with the largest remaining partner before moving a pointer.",
+                    "verification": "The learner can say which end to move in each case and why the dropped number cannot be part of any pair.",
+                    "visualization": {
+                        "focus": "the pair at the two ends and the side that moves",
+                        "scene": "two-pointers",
+                        "step": "prep-which-side"
+                    }
+                }
+            },
+            {
+                "id": "two-ends",
+                "title": "Replace the dictionary with two indices",
+                "description": "Drop seen. Start left at 0 and right at the last index, and loop while they have not met, returning the pair when it sums to target."
+            },
+            {
+                "id": "move-one-side",
+                "title": "Move the side the sum rules out",
+                "description": "Too small: move left up. Too big: move right down. Each step drops one number, so the loop ends within n steps.",
+                "code": "def two_sum_sorted(nums, target):\n    left, right = 0, len(nums) - 1\n    while left < right:\n        total = nums[left] + nums[right]\n        if total == target:\n            return [left, right]\n        if total < target:\n            left += 1\n        else:\n            right -= 1\n    return []"
+            },
+            {
+                "id": "the-price",
+                "title": "Weigh what the order costs",
+                "description": "Both versions are O(n) time; this one needs O(1) memory instead of O(n). But it needs sorted input.",
+                "leap": {
+                    "insight": "Two pointers only beat the dictionary when the input is already sorted; on unsorted input, sorting first costs O(n log n) and scrambles the indices the problem asks for.",
+                    "reasoning": "Sorting is O(n log n), more than the dictionary's O(n). And the answer is two positions in the original array, so you would have to sort (value, index) pairs and report the original indices.",
+                    "expertPrompt": "Ask the learner which version they would pick for an unsorted array that must return original indices, and which for a sorted one with tight memory. Make them say the cost in each case.",
+                    "verification": "The learner can state when each version wins, with the time and memory cost of both.",
+                    "visualization": {
+                        "focus": "the two pointers meeting on the sorted array",
+                        "scene": "two-pointers",
+                        "step": "run"
+                    }
+                }
+            }
+        ],
+        "concepts": [
+            "dsa.two-sum",
+            "dsa.two-pointers",
+            "dsa.hash-map-lookup"
+        ],
+        "expert": {
+            "prompt": "Two correct answers to one problem, and the input decides between them. Start from what the dictionary is for, remembering what was passed, and let the learner see that sorted order makes that memory unnecessary. Spend the time on the proof that the dropped number has no partner, and close on the trade: O(1) memory for sorted input, the dictionary otherwise."
+        }
+    },
+    {
+        "id": "prefix-sums-to-sliding-window",
+        "title": "Window sums: from prefix sums to a sliding window",
+        "from": {
+            "file": "prefix-sum"
+        },
+        "to": {
+            "file": "sliding-window",
+            "function": "max_window_sum"
+        },
+        "intent": "alternative",
+        "description": "Every window of k is a range, so prefix sums already give each window's sum in O(1): build the prefix array, then take the best range_sum. That is O(n) time but O(n) memory. Consecutive windows share all but two numbers, so the sum can slide instead: add the number coming in, subtract the one leaving, and the prefix array is no longer needed.",
+        "steps": [
+            {
+                "id": "window-is-range",
+                "title": "See each window as a range",
+                "description": "The window starting at i covers nums[i..i + k - 1], so its sum is range_sum(prefix, i, i + k - 1).",
+                "leap": {
+                    "insight": "A fixed-size window is just a range query with a fixed length, so the prefix-sum tool already answers it in O(1).",
+                    "reasoning": "range_sum(prefix, i, j) = prefix[j + 1] - prefix[i] is the sum of nums[i..j] for any i <= j; with j = i + k - 1 it is the window starting at i.",
+                    "expertPrompt": "Show the prefix-sum run and ask the learner to write the sum of the window starting at i using prefix. Check the k - 1 before moving on.",
+                    "verification": "The learner can write a window's sum as a range_sum call with the right end index.",
+                    "visualization": {
+                        "focus": "one range read off the prefix array",
+                        "scene": "prefix-sum",
+                        "step": "run"
+                    }
+                }
+            },
+            {
+                "id": "best-range",
+                "title": "Take the best window from the prefix array",
+                "description": "Build the prefix array once, then take the maximum range_sum over every start i from 0 to len(nums) - k. O(n) time, O(n) memory.",
+                "code": "def max_window_sum(nums, k):\n    prefix = build_prefix(nums)\n    return max(range_sum(prefix, i, i + k - 1) for i in range(len(nums) - k + 1))"
+            },
+            {
+                "id": "slide",
+                "title": "Slide the sum instead of storing every prefix",
+                "description": "Sum the first window directly. For each next window, add the number that enters on the right and subtract the one that leaves on the left, keeping the best.",
+                "code": "def max_window_sum(nums, k):\n    window = sum(nums[:k])\n    best = window\n    for right in range(k, len(nums)):\n        window += nums[right] - nums[right - k]\n        best = max(best, window)\n    return best",
+                "leap": {
+                    "insight": "Two neighbouring windows differ by one number in and one number out, so each window's sum follows from the last one, and only the current sum needs keeping.",
+                    "reasoning": "window(i + 1) = prefix[i + k + 1] - prefix[i + 1] = window(i) + nums[i + k] - nums[i]. Each step uses only the previous sum and two array values, so the O(n) prefix array can go: O(n) time, O(1) memory.",
+                    "expertPrompt": "Put two consecutive windows on screen and ask what changed between them. Let the learner derive the update from the two range_sum expressions before showing the loop.",
+                    "verification": "The learner can derive the add-one, drop-one update and say why the memory drops to O(1).",
+                    "visualization": {
+                        "focus": "the number entering and the number leaving the window",
+                        "scene": "sliding-window",
+                        "step": "run"
+                    }
+                }
+            }
+        ],
+        "concepts": [
+            "dsa.prefix-sum",
+            "dsa.range-sum-query",
+            "dsa.sliding-window",
+            "dsa.max-window-sum"
+        ],
+        "expert": {
+            "prompt": "Both versions are O(n) time; the derivation is about seeing a window as a range and then noticing that neighbouring ranges overlap. Let the learner reuse range_sum first, then derive the sliding update from the difference of two range sums. Close on the trade: prefix sums answer any range, the sliding window answers only consecutive fixed-size ones but in O(1) memory."
+        }
     }
 ];
 
