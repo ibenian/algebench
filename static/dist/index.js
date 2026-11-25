@@ -40662,6 +40662,8 @@ function setupCodePractice() {
 		const b = tool(`${info.icon} ${info.label}: ${endName(d.from)} → ${endName(d.to)}`, `Open the derivation "${d.title}"`);
 		b.classList.add("cp-alt-derive");
 		b.addEventListener("click", () => {
+			alt.setInfoOpen(true);
+			paintAltFold();
 			derivation.open(d);
 			paintNextTool();
 		});
