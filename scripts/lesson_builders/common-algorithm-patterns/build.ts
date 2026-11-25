@@ -921,6 +921,97 @@ ${MD_TAIL}
     ],
 });
 
+/**
+ * Why two_sum's one pass is right, as a proof for the Math view: a pair is a number and its complement, the earlier
+ * one is already in seen when the later one arrives, and whatever the lookup finds is a real pair of two different
+ * indices because num is recorded only after it. Worked numbers from the scene's own input. Coloured like the
+ * code: the current number gold, an earlier one pink, the target teal.
+ */
+function twoSumProof(nums: number[], T: number) {
+    // The run as the code does it: the first index whose complement is already seen.
+    const seen = new Map<number, number>();
+    let hit: [number, number] | null = null;
+    for (let i = 0; i < nums.length && !hit; i++) {
+        const other = T - nums[i]!;
+        if (seen.has(other)) hit = [seen.get(other)!, i];
+        else seen.set(nums[i]!, i);
+    }
+    const xa = String.raw`\htmlClass{hl-b}{x_a}`, xb = String.raw`\htmlClass{hl-a}{x_b}`, t = String.raw`\htmlClass{hl-c}{T}`;
+    const xk = String.raw`\htmlClass{hl-b}{x_k}`, xi = String.raw`\htmlClass{hl-a}{x_i}`;
+    const highlights = {
+        a: { color: 'gold', label: 'The later number of the pair: num, at index i' },
+        b: { color: 'pink', label: 'The earlier number of the pair: a key in seen' },
+        c: { color: 'teal', label: `T = ${T}: the target` },
+    };
+    const only = (...keys: (keyof typeof highlights)[]) => Object.fromEntries(keys.map(k => [k, highlights[k]]));
+    const [k, i] = hit ?? [-1, -1];
+    return {
+        id: 'two_sum_one_pass', title: 'Why one pass finds the pair', technique: 'direct',
+        goal: String.raw`Show that two_sum returns indices $k < i$ with $x_k + x_i = T$ whenever such a pair exists, looking at each number once.`,
+        prompt: 'Walk the argument with the numbers from this run. The key moves: the pair is a number and its complement, so the later number knows exactly which value to look for; the earlier number is already in seen when the later one arrives; and looking up before recording means a number never pairs with itself.',
+        steps: [
+            { id: 'pair', type: 'definition', label: 'A pair, earlier then later', math: String.raw`${xa} + ${xb} = ${t},\quad a < b`, highlights: only('a', 'b', 'c'), sceneStep: 1,
+                justification: String.raw`Name the numbers $x_0, x_1, \dots$; suppose some pair adds up to $T$, and call its earlier index $a$ and its later index $b$.`,
+                explanation: hit ? `Here nums = [${nums.join(', ')}] and T = ${T}: x_${k} + x_${i} = ${nums[k]} + ${nums[i]} = ${T}.` : `Here nums = [${nums.join(', ')}] and T = ${T}.` },
+            { id: 'complement', type: 'step', label: 'The later number knows its partner', math: String.raw`${xa} = ${t} - ${xb}`, highlights: only('a', 'b', 'c'), sceneStep: 1,
+                justification: String.raw`Rearrange: the partner of $x_b$ is the single value $T - x_b$. That is other = target - num, the only key worth looking up.`,
+                explanation: hit ? `At index ${i}, num = ${nums[i]} and other = ${T} − ${nums[i]} = ${T - nums[i]!}.` : 'Each number needs exactly one partner value.' },
+            { id: 'found', type: 'step', label: 'The partner is already in seen', math: String.raw`${xa} \in S_b`, highlights: only('b'), sceneStep: 1,
+                justification: String.raw`Let $S_b$ be the numbers recorded before index $b$, the keys of seen when the loop reaches $b$. Since $a < b$, $x_a$ was recorded at step $a$, so the lookup at $b$ hits, if an earlier pair has not been found already.`,
+                explanation: hit ? `Before index ${i}, seen holds ${nums.slice(0, i).join(', ')}, and ${T - nums[i]!} is among them.` : 'No lookup ever hits on this input.' },
+            { id: 'valid', type: 'conclusion', label: 'What it returns is a real pair', math: String.raw`${xk} + ${xi} = ${t},\quad k < i`, highlights: only('a', 'b', 'c'), sceneStep: 1,
+                justification: String.raw`When the lookup hits at $i$, $k$ = seen[other] is an earlier index holding $T - x_i$, so $x_k + x_i = T$. And $k < i$, never $k = i$: num is recorded only after the lookup, so a number cannot find itself. Each number is looked up once and recorded once, O(1) on average each: O(n) time, O(n) memory.`,
+                explanation: hit ? `Here it returns [${k}, ${i}]: ${nums[k]} + ${nums[i]} = ${T}.` : 'With no pair, every lookup misses and it returns [].' },
+        ],
+    };
+}
+
+/**
+ * Why subarray_sum's count is right, as a proof for the Math view: a range's sum is the difference of two prefix sums,
+ * so the ranges ending at each index are the earlier prefixes equal to the current one minus target. The worked
+ * numbers come from the scene's own input. Coloured like the code's two sums: the current prefix gold, an earlier
+ * one pink, the target teal.
+ */
+function subarraySumProof(nums: number[], T: number) {
+    const P = [0];
+    for (const x of nums) P.push(P.at(-1)! + x);
+    const ranges: [number, number][] = [];
+    for (let j = 1; j < P.length; j++) for (let i = 0; i < j; i++) if (P[j]! - P[i]! === T) ranges.push([i, j]);
+    const perEnd = P.map((pj, j) => P.slice(0, j).filter(pi => pi === pj - T).length).slice(1);
+    const pj = String.raw`\htmlClass{hl-a}{P_j}`, pi = String.raw`\htmlClass{hl-b}{P_i}`, t = String.raw`\htmlClass{hl-c}{T}`;
+    const highlights = {
+        a: { color: 'gold', label: 'P_j: the running sum after the first j numbers (running_sum)' },
+        b: { color: 'pink', label: 'P_i: an earlier running sum (a key in count)' },
+        c: { color: 'teal', label: `T = ${T}: the target` },
+    };
+    // Each step names only the colours its own math uses.
+    const only = (...keys: (keyof typeof highlights)[]) => Object.fromEntries(keys.map(k => [k, highlights[k]]));
+    const list = (xs: number[]) => xs.join(', ');
+    const show = ([i, j]: [number, number]) => `[${nums.slice(i, j).join(', ')}]`;
+    return {
+        id: 'subarray_sum_count', title: 'Why counting earlier prefix sums counts the subarrays', technique: 'direct',
+        goal: String.raw`Show that the number of subarrays summing to $T$ is $\sum_{j=1}^{n} \#\{\, i < j : P_i = P_j - T \,\}$, which is what subarray_sum adds up.`,
+        prompt: 'Walk the argument with the numbers from this run. The key move: a range sum is a difference of two prefix sums, so asking for a range that sums to T is asking for an earlier prefix equal to P_j - T. The seed {0: 1} is P_0 = 0, the empty prefix.',
+        steps: [
+            { id: 'prefix', type: 'definition', label: 'Prefix sums', math: String.raw`P_0 = 0,\quad ${pj} = \sum_{k=0}^{j-1} a_k`, highlights: only('a'), sceneStep: 3,
+                justification: String.raw`$P_j$ adds up the first $j$ numbers $a_0, \dots, a_{j-1}$; $P_0 = 0$ is the empty prefix, before the array starts.`,
+                explanation: `Here nums = [${list(nums)}], so P = ${list(P)}. running_sum is P_j after j numbers, and the seed {0: 1} in count is P_0 = 0.` },
+            { id: 'telescope', type: 'step', label: 'A range is a difference', math: String.raw`\sum_{k=i}^{j-1} a_k = ${pj} - ${pi}`, highlights: only('a', 'b'), sceneStep: 3,
+                justification: String.raw`$P_j$ sums $a_0$ to $a_{j-1}$ and $P_i$ sums $a_0$ to $a_{i-1}$; subtracting removes the shared start and leaves $a_i$ to $a_{j-1}$.`,
+                explanation: ranges.length ? `For example the range ${show(ranges[0]!)} (i = ${ranges[0]![0]}, j = ${ranges[0]![1]}) sums to P_${ranges[0]![1]} − P_${ranges[0]![0]} = ${P[ranges[0]![1]]} − ${P[ranges[0]![0]]} = ${T}.` : 'Every range sum is read off two prefix sums this way.' },
+            { id: 'match', type: 'step', label: 'Sums to T exactly when', math: String.raw`${pj} - ${pi} = ${t} \iff ${pi} = ${pj} - ${t}`, highlights: only('a', 'b', 'c'), sceneStep: 3,
+                justification: String.raw`Rearrange: the range $a_i, \dots, a_{j-1}$ sums to $T$ exactly when the earlier prefix $P_i$ equals $P_j - T$. That is the key subarray_sum looks up.`,
+                explanation: `Here T = ${T}: at each j, look for earlier prefixes equal to P_j − ${T}.` },
+            { id: 'per-end', type: 'step', label: 'The ranges ending here', math: String.raw`c_j = \sum_{i=0}^{j-1} \delta\left(${pi} - \left(${pj} - ${t}\right)\right)`, highlights: only('a', 'b', 'c'), sceneStep: 3,
+                justification: String.raw`$\delta$ is the Kronecker delta on whole numbers: $\delta(0) = 1$ and $\delta(x) = 0$ otherwise, so each term is 1 exactly when $P_i = P_j - T$, and $c_j$ counts the earlier $i$ with $P_i = P_j - T$. Each such $i$ starts a different range ending at $a_{j-1}$. When the loop reaches $a_{j-1}$, count holds exactly $P_0, \dots, P_{j-1}$, because it records $P_j$ only after the lookup, so $c_j$ is exactly count.get(running_sum - target, 0), what the loop adds to subarray_count.`,
+                explanation: `Here the counts added at each step are ${list(perEnd)}.` },
+            { id: 'total', type: 'conclusion', label: 'Add over every end', math: String.raw`\boxed{N = \sum_{j=1}^{n} c_j}`, sceneStep: 3,
+                justification: String.raw`Every subarray has exactly one end and one start, so adding the per-end counts $c_j$ counts each subarray once: the total $N$ is subarray_count.`,
+                explanation: `Here ${list(perEnd)} add up to ${ranges.length}: ${ranges.map(show).join(', ')}.` },
+        ],
+    };
+}
+
 // ── Hash map: Two Sum, then subarrays summing to target, both remembering what they have seen in a dict ──
 (() => {
     const { nums, target, sums, sumTarget } = IN.hashMap;
@@ -1095,6 +1186,7 @@ ${MD_TAIL}
                 remove: [{ id: '*' }, { type: 'slider' }],
                 sliders: [{ id: 'frame', label: 'Execution state', min: 0, max: sub.length - 1, step: 1, default: 0 }],
                 codeRef: { file: 'hash-map', lineExpr: `dataTable('hm_sub', frame, 'line')` },
+                proof: subarraySumProof(sums, sumTarget),
                 add: subElements,
             }],
             locations: sub.map((f, snapshot) => ({ line: f.line, scene: 'hash-map', step: 'subarray-sum', snapshot, label: `Subarray sum · ${f.message}` })),
@@ -1124,7 +1216,7 @@ ${MD_TAIL}
         elements: twoSumElements,
     });
     const scene = scenes.at(-1)!, first = (scene.steps as Json[]).find(step => step.id === 'run')!;
-    Object.assign(first, { title: 'Find the partner (Two Sum)', description: 'Two Sum: look up target − num among the numbers seen so far, then remember num.' });
+    Object.assign(first, { title: 'Find the partner (Two Sum)', description: 'Two Sum: look up target − num among the numbers seen so far, then remember num.', proof: twoSumProof(IN.hashMap.nums, IN.hashMap.target) });
 })();
 // ── Two pointers ──
 pattern({
