@@ -40414,6 +40414,9 @@ function setupCodePractice() {
 	const nextTool = tool("➜ Derivations", "");
 	nextTool.classList.add("cp-alt-keep");
 	tools.insertBefore(nextTool, altTool);
+	/** The block the open menu was made for: on another block it lists the wrong code's derivations. */
+	let menuBlock = "";
+	const blockKey = () => current ? `${current.file.id}:${current.from}-${current.to}` : "";
 	/** Offered only on code the lesson has derivations leaving or arriving at, with how many. */
 	function paintNextTool() {
 		const leaving = derivationsHere(), into = derivationsInto(), list = [...leaving, ...into];
@@ -40429,7 +40432,11 @@ function setupCodePractice() {
 		root.classList.toggle("cp-deriv-open", derivation.isOpen());
 		const titles = (ds) => ds.map((d) => `${intentInfo(d.intent).label}: ${d.title}`).join("; ");
 		nextTool.title = [leaving.length ? `Where this code can go next: ${titles(leaving)}` : "", into.length ? `How to arrive at this code from other code: ${titles(into)}` : ""].filter(Boolean).join(". ");
-		if (derivation.isOpen() && !list.length && !onEnd) derivation.close();
+		if (derivation.isOpen() && (d ? !onEnd : menuBlock !== blockKey())) {
+			derivation.close();
+			nextTool.setAttribute("aria-pressed", "false");
+			root.classList.remove("cp-deriv-open");
+		}
 	}
 	nextTool.addEventListener("click", () => {
 		if (derivation.isOpen()) {
@@ -40438,6 +40445,7 @@ function setupCodePractice() {
 			return;
 		}
 		if (!current) return;
+		menuBlock = blockKey();
 		derivation.showMenu(derivationsHere(), endName({
 			file: current.file.id,
 			function: blockFunction()
