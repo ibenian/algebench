@@ -1051,7 +1051,8 @@ function subarraySumProof(nums: number[], T: number) {
     const sb = (col: string) => `dataTable('hm_sub', frame, '${col}')`;
     const subElements: Json[] = [
         array('sums', 'nums', [-4.4, 2.4, 0], { from: inp('sums'), highlightExpr: `idx <= ${sb('i')}`,
-            markers: [marker('num', sb('i'), PINK, `${sb('i')} >= 0`)] }),
+            // The loop has no index variable (`for num in nums`): the marker names what it shows, the cell's index.
+            markers: [marker('index', sb('i'), PINK, `${sb('i')} >= 0`)] }),
         dict('count', sb, [-3.4, 0.6, 0], { arrayLayout: 'vertical', cellSize: 1.1, labelSide: 'left', indexFontSize: 14 }),
         { ...label('num', `${sb('i')} < 0 ? 'num: —' : concat('num = ', ${sb('num')})`, [4.6, -3.6, 0], ['sums', sb('i')]), codeRef: ref(L2('for num in nums')) },
         { ...label('sum-target', `concat('target = ', ${inp('sumTarget')})`, [4.6, -3.6, 0]), codeRef: ref(L2('subarray_count += count.get')) },

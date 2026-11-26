@@ -7752,7 +7752,7 @@
               "valueExpr": "arrayAt(dataTable('input', 0, 'sums'), idx)",
               "highlightExpr": "idx <= dataTable('hm_sub', frame, 'i')",
               "markers": [
-                {"type": "step_marker", "indexName": "num", "indexExpr": "dataTable('hm_sub', frame, 'i')", "visibleExpr": "dataTable('hm_sub', frame, 'i') >= 0", "color": "#e67db0"}
+                {"type": "step_marker", "indexName": "index", "indexExpr": "dataTable('hm_sub', frame, 'i')", "visibleExpr": "dataTable('hm_sub', frame, 'i') >= 0", "color": "#e67db0"}
               ]
             },
             {
