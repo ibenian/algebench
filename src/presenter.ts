@@ -1863,7 +1863,9 @@ function transcript(body: HTMLElement, beats: string[]): string {
  * Present `question` as a walk-through in a new chat bubble. ``onProgress`` hears the transcript after each beat, so
  * the chat's history holds what was said even while it plays (a follow-up asked mid-walk-through sees it).
  */
-export async function presentQuestion(question: string, {joinHistory = true, narrating = false, onProgress, code = 'off'}: {joinHistory?: boolean; narrating?: boolean; onProgress?: (said: string) => void; code?: CodeMode} = {}): Promise<string | null> {
+export async function presentQuestion(question: string, {joinHistory = true, narrating = false, onProgress, code = 'off', asked = ''}: {joinHistory?: boolean; narrating?: boolean; onProgress?: (said: string) => void; code?: CodeMode;
+    /** The learner's own words, when `question` is the chat agent's rewording of them (who they asked to speak). */
+    asked?: string} = {}): Promise<string | null> {
     // Narrating playback: the run moves on by itself, so the walk-through stays at the state on screen (no slider
     // moves, no pause) and starts on a clean board; the run moving on ends it.
     if (narrating) { eraseNotes(true); }
@@ -1880,9 +1882,10 @@ export async function presentQuestion(question: string, {joinHistory = true, nar
     let heard: string[] = [];
     try {
         // Stopped while the walk-through is still being fetched: the wait ends now, and its answer is left unread.
-        const asked = invokeExpert('scene_present', describeView(question, presentCodeSetting() === 'auto' ? code : presentCodeSetting() as CodeMode));
-        asked.catch(() => {});
-        const out = await Promise.race([asked, new Promise<never>((_, reject) => { stopFetch = () => reject(new Stopped()); })])
+        const view = describeView(question, presentCodeSetting() === 'auto' ? code : presentCodeSetting() as CodeMode);
+        const request = invokeExpert('scene_present', view.participants && asked.trim() ? {...view, asked: asked.slice(0, 2000)} : view);
+        request.catch(() => {});
+        const out = await Promise.race([request, new Promise<never>((_, reject) => { stopFetch = () => reject(new Stopped()); })])
             .finally(() => { stopFetch = null; }) as {result?: {steps: Beat[]}; reason?: string};
         alive(r);
         // The file its code refs point into, kept for a replay (a later walk-through may be about another).

@@ -185,7 +185,7 @@ STUDENT = {"id": "curious_student", "role": "curious_student", "name": "Curious 
 
 def test_a_walk_through_leaving_a_participant_out_is_asked_again_and_told_who(monkeypatch):
     Spoken = P.spoken(PresentStep)
-    answers = [[Spoken(say="It works."), Spoken(say="Why?", speaker="skeptic"), Spoken(say="Because.")],
+    answers = [[Spoken(say="It works."), Spoken(say="Because.")],
                [Spoken(say="It works."), Spoken(say="Why?", speaker="skeptic"), Spoken(say="Because."),
                 Spoken(say="What is seen?", speaker="curious_student"), Spoken(say="A dict.")]]
     questions = []
@@ -194,7 +194,7 @@ def test_a_walk_through_leaving_a_participant_out_is_asked_again_and_told_who(mo
         return lambda **inputs: questions.append(inputs["question"]) or SimpleNamespace(steps=answers[len(questions) - 1])
     monkeypatch.setattr(sp_intent, "_presenter", presenter)
     out = sp.scene_present(_present_req(participants=[SKEPTIC, STUDENT]))["result"]["steps"]
-    assert len(questions) == 2 and "Curious Student (`curious_student`)" in questions[1]
+    assert len(questions) == 2 and "Curious Student (`curious_student`)" in questions[1] and "Skeptic (`skeptic`)" in questions[1]
     assert [s["speaker"] for s in out] == ["", "skeptic", "", "curious_student", ""]
 
 
@@ -219,3 +219,52 @@ def test_type_along_leaving_a_participant_out_is_asked_again(monkeypatch):
     out = ca.code_assist(_assist_req(participants=[SKEPTIC]))["result"]["steps"]
     assert len(requests) == 2 and "Skeptic (`skeptic`)" in requests[1]
     assert [s["speaker"] for s in out] == ["", "skeptic", ""]
+
+
+def test_one_participant_heard_is_a_conversation_not_asked_again(monkeypatch):
+    # The learner spoke to the Curious Student: it explains, and the Skeptic, quiet, is not forced in.
+    Spoken = P.spoken(PresentStep)
+    steps = [Spoken(say="Over to you."), Spoken(say="So we look it up first.", speaker="curious_student")]
+    calls = []
+    monkeypatch.setattr(sp_intent, "_presenter", lambda shared=False: (lambda **_: calls.append(1) or SimpleNamespace(steps=steps)))
+    sp.scene_present(_present_req(participants=[SKEPTIC, STUDENT]))
+    assert len(calls) == 1
+
+
+def test_the_learners_own_words_reach_the_presenter_with_participants_only():
+    reworded = "Walk through how Two Sum uses the hash map."
+    said = "Curious Student, can you explain this?"
+    assert sp.render_inputs(_present_req(question=reworded, asked=said, participants=[STUDENT]))["question"].startswith(f"{reworded}\n\nThe learner's own words (follow them, above all on who should speak): {said}")
+    assert sp.render_inputs(_present_req(question=reworded, asked=said))["question"] == reworded
+    # Their words already in the question: nothing added.
+    assert sp.render_inputs(_present_req(question=said, asked=said, participants=[STUDENT]))["question"].startswith(f"{said}\n\n[The learner is speaking to")
+
+
+def test_a_participant_spoken_to_is_found_by_name_role_or_id():
+    ps = [P.Participant(**SKEPTIC), P.Participant(**STUDENT)]
+    assert [p.id for p in P.addressed("Curious Student, can you explain?", ps)] == ["curious_student"]
+    assert [p.id for p in P.addressed("let the skeptic answer", ps)] == ["skeptic"]
+    assert [p.id for p in P.addressed("curious_student: why?", ps)] == ["curious_student"]
+    assert P.addressed("Explain the dictionary.", ps) == []
+    assert P.addressed("I'm skeptical", ps) == []
+
+
+def test_spoken_to_and_not_given_the_floor_the_walk_through_is_asked_again(monkeypatch):
+    Spoken = P.spoken(PresentStep)
+    answers = [[Spoken(say="Sure."), Spoken(say="First, 9 - 4."), Spoken(say="Then 7.")],
+               [Spoken(say="Over to the student."), Spoken(say="First, 9 - 4.", speaker="curious_student"),
+                Spoken(say="Then 7 is waiting.", speaker="curious_student")]]
+    questions = []
+
+    def presenter(shared=False):
+        return lambda **inputs: questions.append(inputs["question"]) or SimpleNamespace(steps=answers[len(questions) - 1])
+    monkeypatch.setattr(sp_intent, "_presenter", presenter)
+    out = sp.scene_present(_present_req(question="Curious Student explains how seen finds the pair.", participants=[SKEPTIC, STUDENT]))["result"]["steps"]
+    assert "`speaker`: `curious_student`" in questions[0]
+    assert len(questions) == 2
+    assert [s["speaker"] for s in out] == ["", "curious_student", "curious_student"]
+
+
+def test_type_along_tells_the_assistant_who_was_spoken_to():
+    inputs = ca.render_inputs(_assist_req(scope="narrate", request="Skeptic, walk me through it", participants=[SKEPTIC]))
+    assert inputs["request"].startswith("Skeptic, walk me through it\n[The learner is speaking to Skeptic")

@@ -16,7 +16,7 @@ from backend.util import reply_language
 from backend.experts.handlers.code_practice.handler import _numbered
 from backend.experts.handlers.code_practice.names import undefined_names
 from backend.experts.modules.code_assist.intent import assist_code
-from backend.experts.participants import brief, known, unheard, unheard_note
+from backend.experts.participants import addressed, brief, floor_note, known, monologue, unheard, unheard_note
 from backend.experts.registry import register_handler
 
 from .models import CodeAssistRequest
@@ -68,6 +68,9 @@ def render_inputs(req: CodeAssistRequest) -> dict:
         **({"canvas_marks": "\n".join(req.canvas_marks)} if req.canvas else {}),
         # Only with someone invited: without it the assistant's prompt is the one it always was.
         **({"participants": brief(req.participants)} if shared(req) else {}),
+        # The learner speaking to a participant: it takes the floor.
+        **({"request": "\n".join(filter(None, [req.request.strip(), floor_note(to)]))}
+           if shared(req) and (to := addressed(req.request, req.participants)) else {}),
     }
 
 
@@ -441,8 +444,8 @@ def code_assist(req: CodeAssistRequest) -> dict:
     out = assist_code(req.scope, editor_text=req.typed, canvas=req.canvas, marks=bool(moves), speakers=speakers, **inputs)
     if out.error:
         return {"reason": out.error}
-    # Invited, then left out: asked once more, told who; kept if it gives more of them a line.
-    missing = unheard(out.steps, req.participants) if speakers and out.steps else []
+    # Invited, then all left out (a monologue): asked once more, told who; kept if it gives more of them a line.
+    missing = monologue(out.steps, req.participants) if speakers and out.steps else []
     if missing:
         log.info("%s %s: no line for %s; asking again", LOG_TAG, req.scope, [p.id for p in missing])
         told = {**inputs, "request": "\n".join(filter(None, [inputs["request"], unheard_note(missing)]))}

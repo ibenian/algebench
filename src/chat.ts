@@ -15,7 +15,7 @@
 
 export {};
 
-import { setSpeaking } from '/participants.js';
+import { forExpert, setSpeaking } from '/participants.js';
 import { menuPlacement } from '/menu-placement.js';
 import { playbackPosition } from '/step-player.js';
 import { speechText, extractInlineToolCalls } from '/speech-text.js';
@@ -560,7 +560,12 @@ function buildChatContext(): AlgeBenchChatContext {
     } catch {}
 
     // The presenter switch: on, the agent answers questions about the view with present_walkthrough.
-    if (presenterOn()) (runtime as Record<string, unknown>).presenter = true;
+    if (presenterOn()) {
+        (runtime as Record<string, unknown>).presenter = true;
+        // Who else is in the walk-throughs (invited, not muted): the user may speak to one of them.
+        const cast = forExpert();
+        if (cast.length) (runtime as Record<string, unknown>).participants = cast.map(p => `${p.name} (${p.role})`);
+    }
 
     ctx.runtime = runtime;
     return ctx;
@@ -1320,7 +1325,7 @@ async function _runTurn(text: string, { silent, noTools, display, typed, asked }
                     presentAfter = () => {
                         const turn: ChatHistoryEntry = { role: 'assistant', text: '' };
                         chatHistory.push(turn);
-                        return presentQuestion(question, { joinHistory: false, code: codeMode(tc.args?.code), onProgress: said => { turn.text = said; } }).then(said => {
+                        return presentQuestion(question, { joinHistory: false, asked: text, code: codeMode(tc.args?.code), onProgress: said => { turn.text = said; } }).then(said => {
                             if (said) { turn.text = said;return; }
                             // No walk-through after all: the agent's own words, held back for it, are the answer.
                             // (Stopped before a word, said === null: the turn has moved past it, nothing to show.)

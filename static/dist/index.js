@@ -33275,7 +33275,7 @@ function transcript(body, beats) {
 * Present `question` as a walk-through in a new chat bubble. ``onProgress`` hears the transcript after each beat, so
 * the chat's history holds what was said even while it plays (a follow-up asked mid-walk-through sees it).
 */
-async function presentQuestion(question, { joinHistory = true, narrating = false, onProgress, code = "off" } = {}) {
+async function presentQuestion(question, { joinHistory = true, narrating = false, onProgress, code = "off", asked = "" } = {}) {
 	if (narrating) eraseNotes(true);
 	const r = begin(!narrating);
 	narratingRun = narrating ? r : 0;
@@ -33294,9 +33294,13 @@ async function presentQuestion(question, { joinHistory = true, narrating = false
 	let steps = null;
 	let heard = [];
 	try {
-		const asked = invokeExpert("scene_present", describeView(question, presentCodeSetting() === "auto" ? code : presentCodeSetting()));
-		asked.catch(() => {});
-		const out = await Promise.race([asked, new Promise((_, reject) => {
+		const view = describeView(question, presentCodeSetting() === "auto" ? code : presentCodeSetting());
+		const request = invokeExpert("scene_present", view.participants && asked.trim() ? {
+			...view,
+			asked: asked.slice(0, 2e3)
+		} : view);
+		request.catch(() => {});
+		const out = await Promise.race([request, new Promise((_, reject) => {
 			stopFetch = () => reject(new Stopped());
 		})]).finally(() => {
 			stopFetch = null;
@@ -36880,7 +36884,11 @@ function buildChatContext() {
 		const coachEngine = window.AlgeBenchCoach && window.AlgeBenchCoach.engine;
 		if (coachEngine && typeof coachEngine.status === "function") runtime.coach = coachEngine.status();
 	} catch {}
-	if (presenterOn()) runtime.presenter = true;
+	if (presenterOn()) {
+		runtime.presenter = true;
+		const cast = forExpert();
+		if (cast.length) runtime.participants = cast.map((p) => `${p.name} (${p.role})`);
+	}
 	ctx.runtime = runtime;
 	return ctx;
 }
@@ -37454,6 +37462,7 @@ async function _runTurn(text, { silent, noTools, display, typed, asked }, shown)
 					chatHistory.push(turn);
 					return presentQuestion(question, {
 						joinHistory: false,
+						asked: text,
 						code: codeMode(tc.args?.code),
 						onProgress: (said) => {
 							turn.text = said;

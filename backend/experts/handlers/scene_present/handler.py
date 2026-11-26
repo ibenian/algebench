@@ -9,7 +9,7 @@ from __future__ import annotations
 import logging
 
 from backend.experts.modules.scene_present.intent import present
-from backend.experts.participants import brief, known, unheard, unheard_note
+from backend.experts.participants import addressed, brief, floor_note, holds_floor, known, monologue, unheard, unheard_note, with_learners_words
 from backend.experts.registry import register_handler
 
 from .models import ScenePresentRequest
@@ -27,7 +27,7 @@ def render_inputs(req: ScenePresentRequest) -> dict:
         frames = "\n".join(f"{f.n}: {f.text.strip()}" + (f"  [{f.state.strip()}]" if f.state.strip() else "") for f in req.frames)
         frames += f"\non screen now: {req.frame}" if req.frame >= 0 else ""
     return {
-        "question": req.question.strip(),
+        "question": _question(req),
         "lesson": req.lesson.strip(),
         "view": req.view.strip() or "(nothing described)",
         "frames": frames,
@@ -37,6 +37,16 @@ def render_inputs(req: ScenePresentRequest) -> dict:
         # Only with someone invited: without it the presenter's prompt is the one it always was.
         **({"participants": brief(req.participants)} if known(req.participants) else {}),
     }
+
+
+def _question(req: ScenePresentRequest) -> str:
+    """The question, with the learner's own words, and who they speak to, when participants are in the session."""
+    q = req.question.strip()
+    if not known(req.participants):
+        return q
+    q = with_learners_words(q, req.asked)
+    to = addressed(f"{req.question}\n{req.asked}", req.participants)
+    return f"{q}\n\n{floor_note(to)}" if to else q
 
 
 _CODE_MODES = {
@@ -63,8 +73,16 @@ def scene_present(req: ScenePresentRequest) -> dict:
     out = present({t.ref for t in req.targets}, len(req.frames), left=req.on_view, speakers=speakers, **inputs)
     if out.error:
         return {"reason": out.error}
-    # Invited, then left out: asked once more, told who; kept if it gives more of them a line.
-    missing = unheard(out.steps, req.participants) if speakers and out.steps else []
+    # Spoken to, then not given the floor: asked once more, told again; kept if they now hold it.
+    to = addressed(f"{req.question}\n{req.asked}", req.participants) if speakers else []
+    if to and out.steps and not holds_floor(out.steps, to):
+        log.info("%s %s spoken to but not given the floor; asking again", LOG_TAG, [p.id for p in to])
+        again = present({t.ref for t in req.targets}, len(req.frames), left=req.on_view, speakers=speakers,
+                        **{**inputs, "question": f"{inputs['question']}\n\n(Your last answer gave the explanation to the presenter. Give it to the participant spoken to: its steps carry its id as `speaker`.)"})
+        if not again.error and again.steps and holds_floor(again.steps, to):
+            out = again
+    # Invited, then all left out (a monologue): asked once more, told who; kept if it gives more of them a line.
+    missing = monologue(out.steps, req.participants) if speakers and out.steps and not to else []
     if missing:
         log.info("%s no line for %s; asking again", LOG_TAG, [p.id for p in missing])
         again = present({t.ref for t in req.targets}, len(req.frames), left=req.on_view, speakers=speakers,

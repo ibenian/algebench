@@ -72,3 +72,6 @@ class ScenePresentRequest(BaseModel):
     #: Invited participants (Critic, Skeptic, ...): the walk-through writes their lines too, each beat naming its
     #: speaker. None: the presenter alone, exactly as before.
     participants: Participants
+    #: The learner's own words, when ``question`` is a chat agent's rewording of them: with participants they say
+    #: who the learner asked to speak, which a rewording may lose.
+    asked: str = Field(default="", max_length=2000)

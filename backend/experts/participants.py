@@ -152,14 +152,58 @@ counterexample, another way to do it, as its role says), then your step answerin
 only telling it; in a longer presentation a participant may come back with a follow-up. Place each one where its role
 adds the most, about what is on screen at that point, not as a token turn at the start or the end. A participant's
 line is one or two short sentences, first person, said to you (by name or not). Keep most steps yours (participants'
-lines are about a third to a half of the steps), and end on a step of yours. Never write a speaker's name or a label
-like "Skeptic:" inside what is said."""
+lines are about a third to a half of the steps), and end on a step of yours.
+But when the learner speaks to a participant (by its name or role: "Curious Student, explain this", "let the Skeptic
+answer", "what does the Critic think?"), that participant answers: it takes the floor and says most of the steps,
+pointing, writing and stepping the run as you would, in its role's manner (a Curious Student explains as a learner
+working it out, a Critic as a reviewer); you only open, react or close briefly, and the others may stay quiet. What
+the learner asks of a participant always comes first. Never write a speaker's name or a label like "Skeptic:" inside what is said."""
+
+
+def with_learners_words(question: str, asked: str) -> str:
+    """The question to present, with what the learner said in their own words when it is more than the question (a
+    chat agent may have reworded it, losing who they asked to speak)."""
+    asked = asked.strip()
+    if not asked or asked.casefold() in question.casefold():
+        return question
+    return f"{question}\n\nThe learner's own words (follow them, above all on who should speak): {asked}"
 
 
 def unheard(steps, participants: list[Participant]) -> list[Participant]:
     """The participants none of ``steps`` gives a line to."""
     spoke = {getattr(s, "speaker", "") for s in steps}
     return [p for p in known(participants) if p.id not in spoke]
+
+
+def addressed(text: str, participants: list[Participant]) -> list[Participant]:
+    """The participants the learner speaks to in ``text``: named by their name, their role's label or their id."""
+    t = " ".join(re.sub(r"[_\-]+", " ", text or "").casefold().split())
+    out = []
+    for p in known(participants):
+        names = {p.name, ROLES[p.role].label, p.id, p.role}
+        if any(n and re.search(rf"\b{re.escape(' '.join(re.sub(r'[_-]+', ' ', n).casefold().split()))}\b", t) for n in names):
+            out.append(p)
+    return out
+
+
+def floor_note(to: list[Participant]) -> str:
+    """Told to the model when the learner speaks to participants: they take the floor, under their own ids."""
+    names = ", ".join(f"{p.name or ROLES[p.role].label} (`speaker`: `{p.id}`)" for p in to)
+    return (f"[The learner is speaking to {names}: that participant answers, so most steps, the explanation itself, are "
+            "its own and carry its id as `speaker`; you, the presenter (`speaker` empty), only open or close briefly.]")
+
+
+def holds_floor(steps, to: list[Participant]) -> bool:
+    """Whether the participants spoken to say most of the steps."""
+    ids = {p.id for p in to}
+    return sum(getattr(s, "speaker", "") in ids for s in steps) * 2 >= len(steps) > 0
+
+
+def monologue(steps, participants: list[Participant]) -> list[Participant]:
+    """All the participants, when ``steps`` give none of them a line (a presentation that left them all out, to be
+    asked again); else none. One of them heard is a conversation: the learner may have spoken to that one alone."""
+    missing = unheard(steps, participants)
+    return missing if missing and len(missing) == len(known(participants)) else []
 
 
 def unheard_note(missing: list[Participant]) -> str:
