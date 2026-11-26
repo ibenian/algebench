@@ -7180,6 +7180,13 @@ body.code-fullscreen #viewport { visibility: hidden; }
 .cp-assist-guest { border-left: 2px solid hsl(var(--speaker-hue, 200) 75% 62%); padding-left: 8px; }
 
 /* In the status bar: one compact row filling the free middle, chips side by side. */
+/* The modes on (mode-badges.ts): the chat's and Type along's, one badge each, beside CTX. */
+.mode-badges { display: inline-flex; align-items: center; gap: 4px; margin: 0 4px; flex: 0 0 auto; }
+.mode-badges[hidden] { display: none; }
+.mode-badge-end { border: 0; background: none; color: inherit; cursor: pointer; padding: 0 0 0 4px; font-size: 12px; line-height: 1; opacity: .7; }
+.mode-badge-end:hover { opacity: 1; }
+.mode-badge { display: inline-flex; align-items: center; padding: 0 7px; border-radius: 999px; line-height: 16px; font-size: 10.5px; white-space: nowrap; color: var(--accent-color);
+    border: 1px solid color-mix(in srgb, var(--accent-color) 55%, transparent); background: color-mix(in srgb, var(--accent-color) 14%, transparent); }
 #status-bar > .participants-strip { flex: 1 1 auto; min-width: 0; flex-wrap: nowrap; overflow: hidden; gap: 5px; padding: 0 8px; margin: 0;
     border: 0; background: none; font-family: var(--font-sans, inherit); font-size: 10.5px; }
 #status-bar > .participants-strip[hidden] { display: flex !important; visibility: hidden; }

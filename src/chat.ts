@@ -15,6 +15,7 @@
 
 export {};
 
+import { setModes } from '/mode-badges.js';
 import { lead, participants, presenterStyle, presenterStyleNow, setPresenterStyle, setSpeaking, speakerOf, speakerTag, voiceOf, type Participant } from '/participants.js';
 import { menuPlacement } from '/menu-placement.js';
 import { playbackPosition } from '/step-player.js';
@@ -166,7 +167,10 @@ if (typeof window !== 'undefined') {
  */
 /** takesOver: the prompt starts a conversation the reader drives (it waits for their answers), so playback stops
  *  and narration turns off first: otherwise each new state's narration would be asked and answered over it. */
-const COMMON_PROMPTS: {label: string; prompt: string; display?: string; takesOver?: boolean}[] = [
+/** A mode a prompt starts, lasting over the turns that follow (until the learner asks for something else): its badge
+ *  in the status bar. */
+interface ChatModeInfo { icon: string; name: string }
+const COMMON_PROMPTS: {label: string; prompt: string; display?: string; takesOver?: boolean; mode?: ChatModeInfo}[] = [
     // Understand the question before any answer: the solution, the pattern and the code stay out of it.
     DESCRIBE_PROBLEM,
     {label: "1-sentence gist", prompt: "In one sentence, tell me what is happening right now in this scene at its current step and state: the specific values on screen and what the algorithm or system is doing with them at this moment, not a general summary of the topic."},
@@ -175,20 +179,20 @@ const COMMON_PROMPTS: {label: string; prompt: string; display?: string; takesOve
     {label: 'Rephrase from first principles', prompt: "Take what you just explained and say it again from first principles, in the plainest words you can: what is really going on underneath, stripped of jargon, notation and caveats. Rough and loose is fine as long as the core idea lands. Don't add anything new; keep it short."},
     {label: 'Walk me through this view', prompt: 'Walk me through what is on screen right now: what each object, label and highlight shows, and how they relate.'},
     {label: 'Walk me through end to end', prompt: 'Walk me through this scene end to end, from the start of the run to its result, whichever state is on screen now: go in order through the few states where something important happens, show what happens at each one and why it matters, skip the routine states in between, and finish on the result. If this scene has no run to step through, cover its key points in order, from start to finish.'},
-    {label: 'Guide me', takesOver: true, prompt: 'Guide me through this scene from where I am: tell me the one thing to look at or try next (step forward, move a slider, read a line of code), then wait for me before going on.'},
+    {label: 'Guide me', takesOver: true, mode: {icon: '🧭', name: 'Guide me'}, prompt: 'Guide me through this scene from where I am: tell me the one thing to look at or try next (step forward, move a slider, read a line of code), then wait for me before going on.'},
     {label: 'Ask me about the current step', takesOver: true, prompt: 'Ask me one question about the current step to check my understanding. Wait for my answer before explaining.'},
     {label: 'Ask me about the current scene', takesOver: true, prompt: "Ask me one question about this scene's main idea. Wait for my answer before explaining."},
     // Quiz mode lasts beyond one reply: the request stays in the history, so the tutor keeps asking until told otherwise.
-    {label: 'Quiz mode', takesOver: true, prompt: "Switch to quiz mode: ask me one question at a time about this lesson, starting with what is on screen. After each answer, tell me briefly whether I'm right and why, then ask the next question, a little harder each time. Keep quizzing me until I ask for something else."},
+    {label: 'Quiz mode', takesOver: true, mode: {icon: '❓', name: 'Quiz'}, prompt: "Switch to quiz mode: ask me one question at a time about this lesson, starting with what is on screen. After each answer, tell me briefly whether I'm right and why, then ask the next question, a little harder each time. Keep quizzing me until I ask for something else."},
     // "Interview me" lasts like quiz mode, and steers by where the reader is: the question at the start, guiding
     // questions mid-run. Its options arrive as preset prompt chips, refreshed each turn.
-    {label: 'Interview me', display: '🎤 Interview me', takesOver: true, prompt: "Switch to interview mode: act as a friendly but rigorous technical interviewer for the problem in this scene, and stay in role until I ask for something else. Read where I am from the scene, step and execution state. At the start (the first step, or the first execution state), present the question as an interviewer would: a short, natural problem statement with a small example, then ask how I'd approach it, without hinting at the pattern. Mid-run, treat the current state as where we are in my solution: ask one guiding question at a time about the next key decision the algorithm makes (what to check, what to store, why it's correct), wait for my answer, and react like an interviewer: confirm what's right, probe what's vague, and nudge me back when I drift, without handing over the answer. You know the algorithm's key steps, so pace the interview through them, raise an edge case or ask for the complexity when it fits, and close by summarizing how I did. After every reply, call set_preset_prompts with 2 to 4 short options that fit the moment. They are things I can ask of you as the candidate, such as 'Give me a hint', 'Edge cases?', 'Check my approach', 'What's the complexity?' or 'I'm stuck', never possible answers to your question: no option may name the technique, an action the algorithm takes, or the next step."},
+    {label: 'Interview me', display: '🎤 Interview me', takesOver: true, mode: {icon: '🎤', name: 'Interview'}, prompt: "Switch to interview mode: act as a friendly but rigorous technical interviewer for the problem in this scene, and stay in role until I ask for something else. Read where I am from the scene, step and execution state. At the start (the first step, or the first execution state), present the question as an interviewer would: a short, natural problem statement with a small example, then ask how I'd approach it, without hinting at the pattern. Mid-run, treat the current state as where we are in my solution: ask one guiding question at a time about the next key decision the algorithm makes (what to check, what to store, why it's correct), wait for my answer, and react like an interviewer: confirm what's right, probe what's vague, and nudge me back when I drift, without handing over the answer. You know the algorithm's key steps, so pace the interview through them, raise an edge case or ask for the complexity when it fits, and close by summarizing how I did. After every reply, call set_preset_prompts with 2 to 4 short options that fit the moment. They are things I can ask of you as the candidate, such as 'Give me a hint', 'Edge cases?', 'Check my approach', 'What's the complexity?' or 'I'm stuck', never possible answers to your question: no option may name the technique, an action the algorithm takes, or the next step."},
     // The roles of interview mode swapped: the tutor is the candidate and models how a strong one works a problem
     // out, starting with the clarifying questions; the reader plays the interviewer.
-    {label: 'You be the candidate', display: '🧑‍💻 You be the candidate', takesOver: true, prompt: "Switch roles: put yourself in the place of the person being interviewed on the problem in this scene, and I am the interviewer. Stay in role until I ask for something else. Show me how a strong candidate thinks, out loud and in the first person, as if you had not seen the solution: never jump to the known answer. First, before any approach, ask me the probing questions a good candidate asks to pin the problem down (the input's size and range, duplicates, empty or degenerate input, what to return when there is no answer, whether the input may be modified, what matters more: time or memory), two or three at a time, and wait for my answers. If I say \"you decide\", state the assumption you will work under and go on. Then reason through it step by step, one stage per reply, stopping after each for my reaction: restate the problem in your own words with a small example worked by hand; the brute force and its cost; what it wastes, and the observation that removes the waste; the approach you settle on and why it is correct; a dry run on the example; the edge cases; the time and space complexity. Use the values on screen when a concrete case helps. When I push back or add a constraint, respond as a candidate would: reconsider aloud and adjust. Write code only when I ask for it. Stay on this scene and step throughout: when I say 'go on' or 'continue', I mean the next stage of your answer, never a move to another step or scene. After every reply, call set_preset_prompts with 2 to 4 short options an interviewer might say next, such as 'You decide', 'Go on', 'Why is that correct?', 'Can you do better?', 'What about an empty input?' or 'Write the code'."},
+    {label: 'You be the candidate', display: '🧑‍💻 You be the candidate', takesOver: true, mode: {icon: '🧑‍💻', name: 'Candidate'}, prompt: "Switch roles: put yourself in the place of the person being interviewed on the problem in this scene, and I am the interviewer. Stay in role until I ask for something else. Show me how a strong candidate thinks, out loud and in the first person, as if you had not seen the solution: never jump to the known answer. First, before any approach, ask me the probing questions a good candidate asks to pin the problem down (the input's size and range, duplicates, empty or degenerate input, what to return when there is no answer, whether the input may be modified, what matters more: time or memory), two or three at a time, and wait for my answers. If I say \"you decide\", state the assumption you will work under and go on. Then reason through it step by step, one stage per reply, stopping after each for my reaction: restate the problem in your own words with a small example worked by hand; the brute force and its cost; what it wastes, and the observation that removes the waste; the approach you settle on and why it is correct; a dry run on the example; the edge cases; the time and space complexity. Use the values on screen when a concrete case helps. When I push back or add a constraint, respond as a candidate would: reconsider aloud and adjust. Write code only when I ask for it. Stay on this scene and step throughout: when I say 'go on' or 'continue', I mean the next stage of your answer, never a move to another step or scene. After every reply, call set_preset_prompts with 2 to 4 short options an interviewer might say next, such as 'You decide', 'Go on', 'Why is that correct?', 'Can you do better?', 'What about an empty input?' or 'Write the code'."},
     // No interview and no audience: someone who knows data structures and basic computer science, but not this
     // algorithm, works the problem out aloud, wrong turns included, so the reader can reason along with them.
-    {label: 'Think it through', display: '🧠 Think it through', takesOver: true, prompt: "Think this scene's problem through out loud, from scratch, and stay in this mode until I ask for something else. Play someone who knows data structures, algorithms in general and basic computer science, but has never seen this algorithm and does not know its name or its trick: never jump to the known answer, and never say what the lesson calls it until you have worked it out yourself. This is not an interview and you are not speaking to anyone: it is your own reasoning, said aloud in the first person, so that I can reason along with you. Work like a real problem solver: ask yourself a question, then answer it; try a small example by hand before trusting an idea; propose a first solution, even a naive one; test it on the example and on edge cases (empty, one element, duplicates, the largest input); find where it is wrong, wasteful or incomplete and say exactly why; then repair or replace it, and test again. Let real wrong turns happen: follow a plausible idea that fails, notice the failure from a concrete case, and say what you learned from it. Go one stage per reply, short enough to follow, and stop after each so I can keep up: what the problem asks, in your own words, with a small example; a first idea and its cost; trying it by hand; what breaks or is wasted; the observation that fixes it; the improved idea and why it is correct; a dry run; the edge cases; the time and space cost, and whether it can be better still. Each reply ends with the question you will take up next, as your own open question, not one put to me. Use the values on screen when a concrete case helps. If I offer an idea or an objection, take it up as a thought worth testing: try it on a case and say what comes of it. Write code only once the idea is settled, or when I ask. Stay on this scene and step throughout: when I say 'Keep thinking', 'go on' or 'continue', I mean the next stage of your reasoning, never a move to another step or scene. After every reply, call set_preset_prompts with 2 to 4 short options I might say next, such as 'Keep thinking', 'Why does that fail?', 'Try another example', 'Is there a faster way?' or 'What about an empty input?'."},
+    {label: 'Think it through', display: '🧠 Think it through', takesOver: true, mode: {icon: '🧠', name: 'Think it through'}, prompt: "Think this scene's problem through out loud, from scratch, and stay in this mode until I ask for something else. Play someone who knows data structures, algorithms in general and basic computer science, but has never seen this algorithm and does not know its name or its trick: never jump to the known answer, and never say what the lesson calls it until you have worked it out yourself. This is not an interview and you are not speaking to anyone: it is your own reasoning, said aloud in the first person, so that I can reason along with you. Work like a real problem solver: ask yourself a question, then answer it; try a small example by hand before trusting an idea; propose a first solution, even a naive one; test it on the example and on edge cases (empty, one element, duplicates, the largest input); find where it is wrong, wasteful or incomplete and say exactly why; then repair or replace it, and test again. Let real wrong turns happen: follow a plausible idea that fails, notice the failure from a concrete case, and say what you learned from it. Go one stage per reply, short enough to follow, and stop after each so I can keep up: what the problem asks, in your own words, with a small example; a first idea and its cost; trying it by hand; what breaks or is wasted; the observation that fixes it; the improved idea and why it is correct; a dry run; the edge cases; the time and space cost, and whether it can be better still. Each reply ends with the question you will take up next, as your own open question, not one put to me. Use the values on screen when a concrete case helps. If I offer an idea or an objection, take it up as a thought worth testing: try it on a case and say what comes of it. Write code only once the idea is settled, or when I ask. Stay on this scene and step throughout: when I say 'Keep thinking', 'go on' or 'continue', I mean the next stage of your reasoning, never a move to another step or scene. After every reply, call set_preset_prompts with 2 to 4 short options I might say next, such as 'Keep thinking', 'Why does that fail?', 'Try another example', 'Is there a faster way?' or 'What about an empty input?'."},
     {label: 'Surprise me!', prompt: "Surprise me with an interesting fact, connection or what-if about what I'm looking at."},
 ];
 
@@ -201,8 +205,43 @@ function sendTyped(text: string): void {
     void sendChatMessage(text, { typed: true });
 }
 
+// ---- The chat's mode: a prompt that lasts over the turns after it ----
+
+/** The mode on in the chat, and the prompt that started it (it lasts while that prompt is in the history the tutor
+ *  reads). Kept with the history: a reload, which starts the chat afresh, ends it too. */
+let chatMode: (ChatModeInfo & { prompt: string }) | null = null;
+
+function paintChatMode(): void {
+    setModes('chat', chatMode ? [{icon: chatMode.icon, label: chatMode.name,
+        title: `${chatMode.name}: the chat stays in this mode until you ask for something else. × ends it.`,
+        end: () => endChatMode(true)}] : []);
+}
+
+/** Start a mode (another one on is replaced: its prompt says to switch). */
+function startChatMode(mode: ChatModeInfo, prompt: string): void {
+    chatMode = { ...mode, prompt };
+    paintChatMode();
+}
+
+/** End the chat's mode; `tell`: the tutor is told too, so it stops (the × on its badge). */
+function endChatMode(tell = false): void {
+    const was = chatMode;
+    if (!was) return;
+    chatMode = null;
+    paintChatMode();
+    if (tell) {
+        stopPresenting();
+        void sendChatMessage(`Let's stop the ${was.name.toLowerCase()} mode here. Back to normal.`);
+    }
+}
+
+/** The mode's prompt no longer in the history (trimmed off): the tutor no longer knows of it, so it is over. */
+function checkChatMode(): void {
+    if (chatMode && !chatHistory.some(h => h.role === 'user' && h.text === chatMode!.prompt)) endChatMode();
+}
+
 /** Send a prompt, or with ⌘/Ctrl held put it in the input to edit first. */
-function usePrompt(text: string, e: MouseEvent, display?: string, takesOver = false): void {
+function usePrompt(text: string, e: MouseEvent, display?: string, takesOver = false, mode?: ChatModeInfo): void {
     if (e.metaKey || e.ctrlKey) {
         const input = document.getElementById('chat-input') as HTMLTextAreaElement | null;
         if (input) {
@@ -215,6 +254,7 @@ function usePrompt(text: string, e: MouseEvent, display?: string, takesOver = fa
         window.dispatchEvent(new CustomEvent('algebench:playbackpause'));
         if (takesOver) window.dispatchEvent(new CustomEvent('algebench:narrationoff'));
         stopPresenting();
+        if (mode) startChatMode(mode, text);
         sendChatMessage(text, display ? { display } : undefined);
     }
 }
@@ -261,14 +301,19 @@ function morePromptsMenu(): HTMLElement {
     };
     const outside = (e: Event) => { if (!wrap.contains(e.target as Node)) close(); };
     const escape = (e: KeyboardEvent) => { if (e.key === 'Escape') { close(); toggle.focus(); } };
-    for (const {label, prompt, display, takesOver} of COMMON_PROMPTS) {
+    for (const {label, prompt, display, takesOver, mode} of COMMON_PROMPTS) {
         const item = document.createElement('button');
         item.type = 'button';
         item.className = 'preset-more-item';
         item.setAttribute('role', 'menuitem');
         item.textContent = label;
         item.title = prompt + '\n\nClick to send · ⌘/Ctrl-click to edit';
-        item.addEventListener('click', (e) => { close(); usePrompt(prompt, e, display, takesOver); });
+        item.addEventListener('click', (e) => {
+            close();
+            // Another of these is "something else": it ends a mode on (a mode's prompt starts its own instead).
+            if (!mode && !(e.metaKey || e.ctrlKey)) endChatMode();
+            usePrompt(prompt, e, display, takesOver, mode);
+        });
         menu.appendChild(item);
     }
     toggle.addEventListener('click', () => {
@@ -1453,6 +1498,7 @@ async function _runTurn(text: string, { silent, noTools, display, typed, asked }
         while (chatHistory.length > CHAT_HISTORY_MAX) {
             chatHistory.shift();
         }
+        checkChatMode();
 
         // Refresh memory status pill/popup if any memory tools were used
         const memToolNames = ['eval_math', 'mem_get', 'mem_set'];

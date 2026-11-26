@@ -5,6 +5,7 @@
  * could see in the Code panel score less; "Hide code" hides it there. The coach (✦) reviews the typed code by
  * meaning (the code_practice expert): while it is on, on each new line and after a pause (and at once on Cmd/Ctrl+Enter).
  */
+import { setModes } from '/mode-badges.js';
 import { state } from '/state.js';
 import { navigateTo } from '/scene-loader.js';
 import { codeView, HIDE_CODE_ICON } from '/code-panel.js';
@@ -541,7 +542,7 @@ export function setupCodePractice(): void {
     /** Leaving a block (a scene or step switch): the coach's word on it is over, spoken or still coming. */
     function hushCoach() {
         stopAssist();
-        if (hunt) { attempt = hunt.saved;hunt = null;clearTimeout(huntIdle);root.classList.remove('cp-hunting'); }
+        if (hunt) { attempt = hunt.saved;hunt = null;modesChanged();clearTimeout(huntIdle);root.classList.remove('cp-hunting'); }
         reviewSeq++;greeting = '';
         if (spoken && window.algebenchTTSActive?.()) window.algebenchStopTTS?.();
         spoken = '';
@@ -593,7 +594,7 @@ export function setupCodePractice(): void {
         showTarget(v);paintAltTool();
         if (next === key) return;
         if (key) hushCoach();
-        key = next;block = text;quiz = null;askedQuestions = [];coachShowed = false;series = null;pairing = false;pairSaid = '';turns = [];clearTimeout(pairIdle);
+        key = next;block = text;quiz = null;askedQuestions = [];coachShowed = false;series = null;pairing = false;modesChanged();pairSaid = '';turns = [];clearTimeout(pairIdle);
         // The block's sections, kept to it: the first may start above it (taking the imports).
         // (Its last line is the last with code: a section running on over the blank line after it still fits.)
         const last = v.from + text.split('\n').length - 1;
@@ -615,7 +616,7 @@ export function setupCodePractice(): void {
             // Pairing on this block when the page went away (a reload): it carries on, and says so.
             if (prefs.pairKey === wanted) {
                 prefs.pairKey = undefined;
-                pairing = true;pairNudged = -1;pairStarted.clear();pairBase = new Set((score as PracticeScore | null)?.lines.filter(l => l.similarity === 1).map(l => l.line));
+                pairing = true;modesChanged();pairNudged = -1;pairStarted.clear();pairBase = new Set((score as PracticeScore | null)?.lines.filter(l => l.similarity === 1).map(l => l.line));
                 trimPairTail();
                 offerHelp(message('assistant', Object.assign(el('div', 'cp-assist cp-assist-close'), {textContent: 'Still pairing. Finish a line and I\'ll take my turn.'})));
                 pairWait();
@@ -1004,7 +1005,7 @@ export function setupCodePractice(): void {
     function closeCompare(goOn = true) {
         if (!comparing) { pairAfterCompare = false;return; }
         comparing = false;askAbout = null;compareShown = null;compareQuestion.stop();root.classList.remove('cp-comparing');compareView.clear();paintCompareTool();
-        if (goOn && pairAfterCompare) { pairing = true;pairWait(); }
+        if (goOn && pairAfterCompare) { pairing = true;modesChanged();pairWait(); }
         pairAfterCompare = false;
         if (assisting) stopAssist();
         else {
@@ -1278,7 +1279,7 @@ export function setupCodePractice(): void {
     function closeAlternatives(goOn = true) {
         if (!alternating) return;
         alternating = false;altShown = null;altShownResult = null;altAbout = null;altTurns = [];altOverride = null;codeHead.before(derivation.root);altFold.hidden = true;head.classList.remove('cp-alt-foldable');altQuestion.stop();root.classList.remove('cp-alt-comparing');title.textContent = 'Type along';codeTitle.textContent = 'Your code';reportTitle.textContent = 'Coach review';alt.clear();paintAltTool();
-        if (goOn && pairAfterCompare) { pairing = true;pairWait(); }
+        if (goOn && pairAfterCompare) { pairing = true;modesChanged();pairWait(); }
         pairAfterCompare = false;
         if (assisting) stopAssist();
         else {
@@ -1371,6 +1372,32 @@ export function setupCodePractice(): void {
     let debugging = false;
     /** The mode in which the assistant has the editor turn after turn, if any. */
     const acting = (): 'candidate' | 'think' | 'debug' | 'hunt' | null => candidate ? 'candidate' : thinking ? 'think' : debugging ? 'debug' : hunt ? 'hunt' : null;
+
+    // ── The modes on, in the status bar: each its own badge, seen from any panel ──
+    // Each mode keeps its own flag (above); wherever one changes, modesChanged() is called, and the badges are painted
+    // once the change in hand is done (several flags change together).
+    const MODE_BADGES: {on: () => boolean; icon: string; label: () => string; title: string}[] = [
+        {on: () => candidate, icon: '🎤', label: () => 'Interview', title: 'You be the candidate: you interview the assistant as it solves it. End interview, or any other choice, ends it'},
+        {on: () => thinking, icon: '🧠', label: () => 'Think it through', title: 'The assistant works the problem out from scratch, stage by stage. Any other choice ends it'},
+        {on: () => debugging, icon: '🐞', label: () => 'Debugging', title: 'The assistant hunts for the bug you planted, as a person debugs. Any other choice ends it'},
+        {on: () => !!hunt, icon: '🔍', label: () => hunt?.found ? 'Bug found' : 'Bug hunt', title: 'Your turn: find the bug the assistant slipped into the code. Any other choice ends it'},
+        {on: () => !!series, icon: '❓', label: () => `Quiz · Q${(series?.turns.length ?? 0) + 1}`, title: 'Quiz me: question after question. Any other choice ends it'},
+        {on: () => !series && !!quiz, icon: '❔', label: () => 'Question', title: 'A question is waiting for your answer'},
+        {on: () => pairing, icon: '🤝', label: () => 'Pairing', title: 'Pair with me: you type, the assistant helps as the Hints level says. End pairing, or another choice, ends it'},
+    ];
+    function paintModes() {
+        setModes('practice', MODE_BADGES.filter(m => m.on()).map(m => ({icon: m.icon, label: m.label(), title: m.title})));
+    }
+    /** A mode's flag changed: the badges are painted after the code changing it is done (a function, so it can be
+     *  called from anywhere above, before this point is reached in setup). */
+    function modesChanged() {
+        if (modesChanged.queued) return;
+        modesChanged.queued = true;
+        queueMicrotask(() => { modesChanged.queued = false;paintModes(); });
+    }
+    modesChanged.queued = false;
+    // The first paint waits for the setup to finish: some flags are declared further down.
+    modesChanged();
     // The lines exact when pairing began, and how many characters the assistant typed of each line it started (by
     // the line's place in the editor): a started line the learner then finishes is written together.
     let pairBase = new Set<number>();
@@ -1439,7 +1466,7 @@ export function setupCodePractice(): void {
     async function startHunt() {
         if (!current || assisting) return;
         endHunt();
-        candidate = thinking = debugging = pairing = false;series = null;quiz?.card.querySelector('.cp-quiz-controls')?.remove();quiz = null;
+        candidate = thinking = debugging = pairing = false;series = null;quiz?.card.querySelector('.cp-quiz-controls')?.remove();quiz = null;modesChanged();
         clearTimeout(pairIdle);clearTimeout(idle);reviewSeq++;
         report.querySelectorAll('.cp-help').forEach(h => h.remove());
         // The learner's own code when it is whole and right; otherwise the lesson's.
@@ -1458,7 +1485,7 @@ export function setupCodePractice(): void {
             editor.classList.add('cp-hunt-dark');
             await sleep(600);
             if (assisting !== run || key !== blockKey) return;
-            hunt = {saved: attempt, before: input.value, secret: out.secret ?? '', found: false, hints: 0, seen: out.planted, nudged: 0};
+            hunt = {saved: attempt, before: input.value, secret: out.secret ?? '', found: false, hints: 0, seen: out.planted, nudged: 0};modesChanged();
             root.classList.add('cp-hunting');huntPast.push((out.secret ?? '').slice(0, 120));
             attempt = JSON.parse(JSON.stringify(attempt)) as Attempt;
             input.value = out.planted;attempt.text = input.value;cheer.hidden = true;
@@ -1482,7 +1509,7 @@ export function setupCodePractice(): void {
     function endHunt() {
         if (!hunt) return;
         clearTimeout(huntIdle);
-        const h = hunt;hunt = null;
+        const h = hunt;hunt = null;modesChanged();
         attempt = h.saved;input.value = h.before;root.classList.remove('cp-hunting');
         editor.classList.remove('cp-hunt-won');
         render(false);highlight();canvas.clear();
@@ -1490,7 +1517,7 @@ export function setupCodePractice(): void {
     /** The bug is found: a cheer and a green glow on the code (none when it was shown, not found). The talk goes on. */
     function huntWon(shown: boolean) {
         if (!hunt) return;
-        hunt.found = true;clearTimeout(huntIdle);root.classList.remove('cp-hunting');
+        hunt.found = true;modesChanged();clearTimeout(huntIdle);root.classList.remove('cp-hunting');
         // The row under the last message was drawn for a hunt still on: now it is a talk about the bug.
         if (report.lastElementChild && !quiz) offerHelp(report.lastElementChild as HTMLElement);
         if (shown) return;
@@ -1551,8 +1578,8 @@ export function setupCodePractice(): void {
     function quizTurnDone(outcome: QuizTurn['outcome'], answer = '') {
         const done = quiz;
         if (!series || !done) return;
-        series.turns.push({question: done.question, kind: done.kind, outcome, answer: answer.slice(0, 1000)});
-        series.turns = series.turns.slice(-20);
+        series.turns.push({question: done.question, kind: done.kind, outcome, answer: answer.slice(0, 1000)});modesChanged();
+        series.turns = series.turns.slice(-20);modesChanged();
     }
     function nextInSeries() {
         if (series) window.setTimeout(() => { if (series && !assisting && !quiz) void assist('quiz', series.topic); }, 900);
@@ -1644,7 +1671,7 @@ export function setupCodePractice(): void {
             const go = el('button', 'cp-help-btn');go.type = 'button';go.textContent = 'Go on';go.title = 'The candidate carries on (what you typed is said to them first)';
             go.addEventListener('click', () => void assist('candidate', words.value.trim()));
             const end = el('button', 'cp-help-btn cp-quiz-end');end.type = 'button';end.textContent = 'End interview';end.title = 'Stop the interview: the keyboard is yours';
-            end.addEventListener('click', () => { candidate = false;offerHelp(message('assistant', Object.assign(el('div', ''), {textContent: 'OK, the interview is over. The code so far is yours to carry on with.'}))); });
+            end.addEventListener('click', () => { candidate = false;modesChanged();offerHelp(message('assistant', Object.assign(el('div', ''), {textContent: 'OK, the interview is over. The code so far is yours to carry on with.'}))); });
             row.append(go, end);
             return row;
         }
@@ -1654,7 +1681,7 @@ export function setupCodePractice(): void {
             const go = el('button', 'cp-help-btn');go.type = 'button';go.textContent = 'Keep thinking';go.title = 'The next stage of the reasoning (what you typed is taken up first)';
             go.addEventListener('click', () => void assist('think', words.value.trim()));
             const end = el('button', 'cp-help-btn cp-quiz-end');end.type = 'button';end.textContent = 'Stop thinking';end.title = 'Stop here: the keyboard is yours';
-            end.addEventListener('click', () => { thinking = false;offerHelp(message('assistant', Object.assign(el('div', ''), {textContent: 'OK, I\'ll stop there. The notes and the code so far are yours to carry on with.'}))); });
+            end.addEventListener('click', () => { thinking = false;modesChanged();offerHelp(message('assistant', Object.assign(el('div', ''), {textContent: 'OK, I\'ll stop there. The notes and the code so far are yours to carry on with.'}))); });
             row.append(go, end);
             return row;
         }
@@ -1676,7 +1703,7 @@ export function setupCodePractice(): void {
             const go = el('button', 'cp-help-btn');go.type = 'button';go.textContent = 'Keep debugging';go.title = 'The next stage of the hunt (what you typed is taken up first)';
             go.addEventListener('click', () => void assist('debug', words.value.trim()));
             const end = el('button', 'cp-help-btn cp-quiz-end');end.type = 'button';end.textContent = 'Stop debugging';end.title = 'Stop here: the keyboard is yours';
-            end.addEventListener('click', () => { debugging = false;offerHelp(message('assistant', Object.assign(el('div', ''), {textContent: 'OK, I\'ll stop there. My notes and the code are yours to carry on with.'}))); });
+            end.addEventListener('click', () => { debugging = false;modesChanged();offerHelp(message('assistant', Object.assign(el('div', ''), {textContent: 'OK, I\'ll stop there. My notes and the code are yours to carry on with.'}))); });
             row.append(go, end);
             return row;
         }
@@ -1692,7 +1719,7 @@ export function setupCodePractice(): void {
             line('fix', 'Fix it', 'I fix what is wrong in your code, deleting what doesn\'t belong, and write nothing new. We keep pairing');
             if (input.value.trim()) row.append(compareChoice());
             const end = el('button', 'cp-help-btn cp-quiz-end');end.type = 'button';end.textContent = 'End pairing';end.title = 'Stop pairing';
-            end.addEventListener('click', () => { pairing = false;clearTimeout(pairIdle);offerHelp(message('assistant', Object.assign(el('div', ''), {textContent: 'OK, no more pairing. Here if you need me.'}))); });
+            end.addEventListener('click', () => { pairing = false;modesChanged();clearTimeout(pairIdle);offerHelp(message('assistant', Object.assign(el('div', ''), {textContent: 'OK, no more pairing. Here if you need me.'}))); });
             row.append(end);
             return row;
         }
@@ -2071,7 +2098,7 @@ export function setupCodePractice(): void {
     async function compareTurn(asked: string, work: (run: number, bubble: (cls: string) => HTMLElement) => Promise<void>, done = () => { askAbout = null;compareView.unpin(); }) {
         if (!current || !score) return;
         if (pairing) pairAfterCompare = true;
-        pairing = false;clearTimeout(pairIdle);series = null;quiz?.card.querySelector('.cp-quiz-controls')?.remove();quiz = null;fixProposed = '';
+        pairing = false;clearTimeout(pairIdle);series = null;quiz?.card.querySelector('.cp-quiz-controls')?.remove();quiz = null;modesChanged();fixProposed = '';
         const run = ++assistSeq, blockKey = key;assisting = run;
         clearTimeout(idle);reviewSeq++;
         if (window.algebenchTTSActive?.()) window.algebenchStopTTS?.();
@@ -2184,7 +2211,7 @@ export function setupCodePractice(): void {
     async function alternativesTurn(asked: string, work: (run: number, bubble: (cls: string) => HTMLElement) => Promise<void>, done: () => void) {
         if (!current || assisting) { done();return; }
         if (pairing) pairAfterCompare = true;
-        pairing = false;clearTimeout(pairIdle);series = null;quiz?.card.querySelector('.cp-quiz-controls')?.remove();quiz = null;fixProposed = '';
+        pairing = false;clearTimeout(pairIdle);series = null;quiz?.card.querySelector('.cp-quiz-controls')?.remove();quiz = null;modesChanged();fixProposed = '';
         const run = ++assistSeq, blockKey = key;assisting = run;
         clearTimeout(idle);reviewSeq++;
         if (window.algebenchTTSActive?.()) window.algebenchStopTTS?.();
@@ -2319,23 +2346,23 @@ export function setupCodePractice(): void {
         // Quiz me starts a series; any other choice ends one (the series' own next question and its grading go on).
         // Pair with me starts pairing; a question, a hint, a fix or finishing a line keep it; anything else ends it.
         const pairStart = scope === 'pairing', userCaret = input.selectionStart;userCaretAt = userCaret;resumeAt = -1;
-        if (pairStart) { pairing = true;pairNudged = -1;scope = 'pair';pairStarted.clear();pairBase = new Set(score.lines.filter(l => l.similarity === 1).map(l => l.line)); }
-        else if (!['pair', 'hint', 'finish', 'ask', 'fix'].includes(scope)) pairing = false;
+        if (pairStart) { pairing = true;modesChanged();pairNudged = -1;scope = 'pair';pairStarted.clear();pairBase = new Set(score.lines.filter(l => l.similarity === 1).map(l => l.line)); }
+        else if (!['pair', 'hint', 'finish', 'ask', 'fix'].includes(scope)) pairing = false;modesChanged();
         // The candidate's turns keep the interview going; any other choice ends it.
         const candidateStart = scope === 'candidate' && !candidate;
-        candidate = scope === 'candidate';
+        candidate = scope === 'candidate';modesChanged();
         const thinkStart = scope === 'think' && !thinking;
-        thinking = scope === 'think';
+        thinking = scope === 'think';modesChanged();
         // Bug hunt: its first turn slips the bug in; a question asked meanwhile is part of the hunt; anything else ends it.
         if (scope === 'hunt' && !hunt) { void startHunt();return; }
         if (hunt && scope === 'ask') scope = 'hunt';
         if (scope !== 'hunt') endHunt();
         const debugStart = scope === 'debug' && !debugging;
-        debugging = scope === 'debug';
+        debugging = scope === 'debug';modesChanged();
         clearTimeout(pairIdle);
         // Below direct no line is started: the learner is told how it will go.
         if (pairStart && hintLevel() !== 'direct') {
-            series = null;quiz?.card.querySelector('.cp-quiz-controls')?.remove();quiz = null;
+            series = null;quiz?.card.querySelector('.cp-quiz-controls')?.remove();quiz = null;modesChanged();
             const text = HINT_LEVELS.find(h => h.level === hintLevel())!.start;
             // With code typed already the learner is told and types. On an empty editor the model takes the first
             // turn after it, to say what the function is for, as far as the level allows.
@@ -2357,10 +2384,10 @@ export function setupCodePractice(): void {
         const proposedBefore = fixProposed, said = pairing && scope === 'ask' ? pairSaid : '';
         fixProposed = '';
         const starting = scope === 'series';
-        if (starting) { series = {topic: request, turns: []};scope = 'quiz'; }
+        if (starting) { series = {topic: request, turns: []};modesChanged();scope = 'quiz'; }
         else if (scope !== 'quiz' && scope !== 'grade') {
             // Another choice leaves the quiz, and the question waiting goes with it (the coach speaks again).
-            series = null;quiz?.card.querySelector('.cp-quiz-controls')?.remove();quiz = null;
+            series = null;quiz?.card.querySelector('.cp-quiz-controls')?.remove();quiz = null;modesChanged();
         }
         const pending = quiz;
         const run = ++assistSeq, blockKey = key;assisting = run;
@@ -2395,7 +2422,7 @@ export function setupCodePractice(): void {
         if (!(scope === 'quiz' && series && !starting) && !(scope === 'pair' && !pairStart && asked !== 'Give me a hint.') && !(STAGED.has(scope) && !asked))
             message('user', Object.assign(el('div', ''), {textContent: extra.display ?? (!['ask', 'quiz', 'grade', 'candidate', 'think', 'debug', 'hunt'].includes(scope) && own ? `${asked} ${own}` : asked)}));
         // A new question replaces one still waiting.
-        if (scope === 'quiz') { quiz?.card.querySelector('.cp-quiz-controls')?.remove();quiz = null; }
+        if (scope === 'quiz') { quiz?.card.querySelector('.cp-quiz-controls')?.remove();quiz = null;modesChanged(); }
         root.classList.add('cp-assisting');input.readOnly = true;takeBack.hidden = false;
         reportSummary.textContent = 'taking the keyboard…';
         const exactBefore = new Set(score.lines.filter(l => l.similarity === 1).map(l => l.line));
@@ -2454,7 +2481,7 @@ export function setupCodePractice(): void {
                     ended = true;return;
                 }
                 // Nothing left to write: pairing is done. Below direct only a finished, right block ends it.
-                if (scope === 'pair' && out.reason && (out.complete || hintLevel() === 'direct')) pairing = false;
+                if (scope === 'pair' && out.reason && (out.complete || hintLevel() === 'direct')) pairing = false;modesChanged();
                 // The code is done and right: every step of the derivation it was following is done.
                 if (scope === 'pair' && out.complete && deriving?.key === blockKey) { deriving.floor = 99;paintDerivationProgress(); }
                 if (scope === 'hunt' && out.reason) {
@@ -2466,7 +2493,7 @@ export function setupCodePractice(): void {
                 if (STAGED.has(scope) && out.reason) {
                     // A turn of talk alone: what the candidate said, and whether it waits on the interviewer.
                     candidateWaits = /\?\s*$/.test(out.reason);
-                    if (out.complete) candidate = thinking = debugging = false;
+                    if (out.complete) candidate = thinking = debugging = false;modesChanged();
                     await say(out.reason, bubble('cp-assist-close'), run);
                     ended = true;return;
                 }
@@ -2486,7 +2513,7 @@ export function setupCodePractice(): void {
                 return;
             }
             const r = out.result;
-            if (STAGED.has(scope)) { candidateWaits = /\?\s*$/.test(r.closing ?? '');if ((r as {complete?: boolean}).complete) candidate = thinking = debugging = false; }
+            if (STAGED.has(scope)) { candidateWaits = /\?\s*$/.test(r.closing ?? '');if ((r as {complete?: boolean}).complete) candidate = thinking = debugging = false;modesChanged(); }
             if (scope === 'pair' && r.needs_fix) proposal = r.steps[r.steps.length - 1]?.say ?? '';
             if (scope === 'hunt') { huntDone = !!(r as {complete?: boolean}).complete;huntShown = huntDone && !!r.needs_fix; }
             dropKept();   // the assistant takes over: its own selections from here
@@ -2587,7 +2614,7 @@ export function setupCodePractice(): void {
                 if (!asked) {
                     // Answered: its card keeps the question, not its controls.
                     pending?.card.querySelector('.cp-quiz-controls')?.remove();
-                    quizTurnDone((r.verdict ?? 'partly') as QuizTurn['outcome'], pending?.kind === 'answer' ? own : '');quiz = null;
+                    quizTurnDone((r.verdict ?? 'partly') as QuizTurn['outcome'], pending?.kind === 'answer' ? own : '');quiz = null;modesChanged();
                 }
                 await say(r.feedback ?? '', text, run);
                 // Still waiting for the answer: its box comes down under this reply, where the learner is reading.
@@ -2596,7 +2623,7 @@ export function setupCodePractice(): void {
                 nextAfter = !!series && !asked;
             }
             // Pairing hands the keyboard back without a word: the learner carries on with the line.
-            else if (scope === 'pair' || scope === 'finish') { if (r.closing && !r.steps.length) { pairing = false;await say(r.closing, bubble('cp-assist-close'), run); } }
+            else if (scope === 'pair' || scope === 'finish') { if (r.closing && !r.steps.length) { pairing = false;modesChanged();await say(r.closing, bubble('cp-assist-close'), run); } }
             else if (STAGED.has(scope) || scope === 'hunt') { if (r.closing) await say(r.closing, bubble('cp-assist-close'), run); }
             else await say(r.closing || 'Over to you.', bubble('cp-assist-close'), run);
             ended = true;if (scope === 'all' && extra.derivation) codeItAt = null;
@@ -2605,7 +2632,7 @@ export function setupCodePractice(): void {
             if (!(e instanceof Stopped) && assisting === run) message('assistant', Object.assign(el('div', 'cp-report-reason'), {textContent: (e as Error).message}));
         } finally {
             // Stopped (the keyboard taken back, a failure): the interview is over, before the help row is drawn.
-            if (!ended) candidate = thinking = debugging = false;
+            if (!ended) candidate = thinking = debugging = false;modesChanged();
             if (turnWords.length && key === blockKey) turns.push(`Learner: ${asked && own ? `${own}` : asked ?? ''}\nYou: ${turnWords.join(' ')}`);
             handBack(run, blockKey, exactBefore, assistedBefore, ended);
             endRecording();
@@ -2644,7 +2671,7 @@ export function setupCodePractice(): void {
         const text = el('div', 'cp-quiz-question');
         card.append(head, text);
         await say(q.question, text, run);
-        quiz = {question: q.question, kind: q.kind, answerKey: q.answer_key, setup: input.value, card};
+        quiz = {question: q.question, kind: q.kind, answerKey: q.answer_key, setup: input.value, card};modesChanged();
         askedQuestions.push(q.question);
         const controls = el('div', 'cp-quiz-controls');
         const button = (label: string, title: string, act: () => void, cls = 'cp-help-btn') => {
@@ -2657,7 +2684,7 @@ export function setupCodePractice(): void {
             const key = el('div', 'cp-quiz-key'), label = el('div', 'cp-assist-head'), body = el('div', '');
             label.textContent = 'Expected answer';body.innerHTML = renderMarkdown(quiz.answerKey, {untrusted: true, glossary: false});
             key.append(label, body);
-            at.append(key);quizTurnDone('shown');quiz = null;
+            at.append(key);quizTurnDone('shown');quiz = null;modesChanged();
             const spoken = (body.textContent ?? '').replace(/[`*_]/g, '');
             if (series) {
                 // In a quiz, the answer is read out, then the next question follows.
@@ -2667,13 +2694,13 @@ export function setupCodePractice(): void {
         });
         const skip = button('Skip', 'Let this question go', () => {
             if (!quiz || assisting) return;
-            const at = quiz.card;controls.remove();quizTurnDone('skipped');quiz = null;
+            const at = quiz.card;controls.remove();quizTurnDone('skipped');quiz = null;modesChanged();
             if (series) nextInSeries();else offerHelp(at);
         });
         // A quiz ends here, or with any other choice: the question goes, and Help me comes back.
         const end = button('End quiz', 'Stop the quiz here', () => {
             if (assisting) return;
-            const at = quiz?.card ?? card;controls.remove();quiz = null;series = null;offerHelp(at);
+            const at = quiz?.card ?? card;controls.remove();quiz = null;series = null;modesChanged();offerHelp(at);
         }, 'cp-help-btn cp-quiz-end');
         if (q.kind === 'answer') {
             const answer = el('textarea', 'cp-quiz-input');answer.rows = 2;answer.placeholder = 'Your answer… (Enter to send, Shift+Enter for a new line)';
@@ -2738,7 +2765,7 @@ export function setupCodePractice(): void {
     let dropped = false;
     function stopAssist(drop = false) {
         if (!assisting) return;
-        assisting = 0;dropped = drop;series = null;pairing = false;clearTimeout(pairIdle);   // taking the keyboard back ends a quiz, and pairing
+        assisting = 0;dropped = drop;series = null;pairing = false;modesChanged();clearTimeout(pairIdle);   // taking the keyboard back ends a quiz, and pairing
         root.classList.remove('cp-assisting');input.readOnly = false;takeBack.hidden = true;aiCaret.hidden = true;clearSelection();questionAnswered();
         if (!voiceTaken && window.algebenchTTSActive?.()) window.algebenchStopTTS?.();
     }
@@ -2751,7 +2778,7 @@ export function setupCodePractice(): void {
         if (!assisting) return;
         const stillPairing = pairing;
         voiceTaken = true;stopAssist();voiceTaken = false;
-        if (stillPairing) { pairing = true;pairWait(); }
+        if (stillPairing) { pairing = true;modesChanged();pairWait(); }
     });
     takeBack.addEventListener('click', () => stopAssist());
     // A toolbar button is the learner's word: whatever the AI is doing stops at once (its turn at the keyboard, a
@@ -2763,7 +2790,7 @@ export function setupCodePractice(): void {
         clearInterval(holdTimer);holdTimer = 0;held = null;coachTalking = false;
         const stillPairing = pairing && !!assisting;
         stopAssist();
-        if (stillPairing) { pairing = true;pairWait(); }
+        if (stillPairing) { pairing = true;modesChanged();pairWait(); }
         if (window.algebenchTTSActive?.()) window.algebenchStopTTS?.();
         // An answer still on its way is dropped when it lands: its waiting dots go now.
         for (const dots of report.querySelectorAll('.cp-msg > .chat-loading')) dots.parentElement!.remove();
@@ -2879,9 +2906,9 @@ export function setupCodePractice(): void {
             return;
         }
         disarmReset();
-        hunt = null;clearTimeout(huntIdle);root.classList.remove('cp-hunting');   // a bug hunt goes with the code it was in
+        hunt = null;modesChanged();clearTimeout(huntIdle);root.classList.remove('cp-hunting');   // a bug hunt goes with the code it was in
         // Starting afresh ends Help me too: the assistant stops, and its work goes with the rest (a question too).
-        stopAssist(true);quiz = null;series = null;pairing = false;clearTimeout(pairIdle);
+        stopAssist(true);quiz = null;series = null;pairing = false;modesChanged();clearTimeout(pairIdle);
         attempt = {text: '', peeked: [], reviews: {}, celebrated: []};input.value = '';notes = new Map();
         clearReport();cheer.hidden = true;lastReviewed = '';persist();render(false);canvas.clear();clearQuestion();closeAlternatives(false);closeCompare(false);turns = [];input.focus();
         if (hintsOn()) void review(false);

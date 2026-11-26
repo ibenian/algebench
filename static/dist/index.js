@@ -2086,7 +2086,7 @@ function ensureWireSvg(record, container) {
 //#region src/label-tooltip.ts
 var tip = null;
 var owner = null;
-var shown = "";
+var shown$1 = "";
 var GRACE_MS = 300;
 var hideTimer;
 var switchTimer;
@@ -2107,7 +2107,7 @@ function element() {
 			if (tip?.classList.contains("code-doc-askable")) hideCode();
 		});
 		document.body.append(tip);
-		shown = "";
+		shown$1 = "";
 	}
 	return tip;
 }
@@ -2121,11 +2121,11 @@ function renderInto(tex, el) {
 	else el.textContent = tex;
 }
 function render$1(tex) {
-	if (tex === shown) return;
+	if (tex === shown$1) return;
 	const el = element();
 	el.classList.remove("code-doc-tooltip", "code-doc-askable");
 	renderInto(tex, el);
-	shown = tex;
+	shown$1 = tex;
 }
 function hide() {
 	owner = null;
@@ -2182,7 +2182,7 @@ function showCodeSymbolTooltip(anchor, tex, docHtml = null, ask = null, title = 
 		return;
 	}
 	const key = docHtml || ask ? `${tex ?? ""}\0${docHtml ?? ""}\0${ask?.key ?? ""}\0${title ?? ""}\0${menu?.key ?? ""}` : null;
-	if (lingers && key !== shown) {
+	if (lingers && key !== shown$1) {
 		if (!overTip) switchTimer = setTimeout(() => {
 			switchTimer = void 0;
 			if (!overTip) placeCode(anchor, tex, docHtml, ask, title, menu, key);
@@ -2197,7 +2197,7 @@ function placeCode(anchor, tex, docHtml, ask, title, menu, key) {
 	owner = null;
 	const el = element();
 	if (key !== null) {
-		if (key !== shown) {
+		if (key !== shown$1) {
 			el.replaceChildren();
 			if (tex) {
 				const math = document.createElement("div");
@@ -2217,7 +2217,7 @@ function placeCode(anchor, tex, docHtml, ask, title, menu, key) {
 			el.append(doc);
 			if (ask?.footer) el.append(ask.footer());
 			if (menu) el.append(menu.make());
-			shown = key;
+			shown$1 = key;
 		}
 	} else render$1(tex);
 	const r = anchor.getBoundingClientRect();
@@ -34113,6 +34113,58 @@ function setupStepPlayer() {
 	refresh();
 }
 //#endregion
+//#region src/mode-badges.ts
+var bySource = /* @__PURE__ */ new Map();
+var shown = "";
+/** Say which modes `source` has on now (none: an empty list). Repainted only when what shows changes. */
+function setModes(source, badges) {
+	if (badges.length) bySource.set(source, badges);
+	else bySource.delete(source);
+	paint();
+}
+function paint() {
+	const bar = document.getElementById("status-bar");
+	if (!bar) return;
+	const all = [...bySource.entries()].flatMap(([source, bs]) => bs.map((b) => ({
+		source,
+		...b
+	})));
+	const now = all.map((b) => `${b.source}:${b.icon}${b.label}${b.end ? "×" : ""}`).join("|");
+	let box = document.getElementById("mode-badges");
+	if (box && now === shown) return;
+	shown = now;
+	if (!box) {
+		box = document.createElement("span");
+		box.id = "mode-badges";
+		box.className = "mode-badges";
+		box.setAttribute("role", "status");
+		box.setAttribute("aria-label", "Modes on");
+		bar.insertBefore(box, document.getElementById("context-status")?.nextSibling ?? null);
+	}
+	box.replaceChildren(...all.map((b) => {
+		const badge = document.createElement("span");
+		badge.className = "mode-badge";
+		badge.dataset.source = b.source;
+		badge.title = b.title;
+		badge.append(`${b.icon} ${b.label}`);
+		if (b.end) {
+			const x = document.createElement("button");
+			x.type = "button";
+			x.className = "mode-badge-end";
+			x.textContent = "×";
+			x.title = `End ${b.label}`;
+			x.setAttribute("aria-label", x.title);
+			x.addEventListener("click", (e) => {
+				e.stopPropagation();
+				b.end();
+			});
+			badge.append(x);
+		}
+		return badge;
+	}));
+	box.hidden = !all.length;
+}
+//#endregion
 //#region src/code-practice-core.ts
 /** The most a line seen in the Code panel can score. */
 var PEEK_FACTOR = .5;
@@ -36813,12 +36865,6 @@ if (typeof window !== "undefined") window.addEventListener("pointerdown", (e) =>
 	const surface = _classifyFocusTarget(e.target);
 	if (surface) _lastFocusedSurface = surface;
 }, true);
-/**
-* Common prompts that suit any view, behind the "More prompts" chip at the end of the preset row. The menu
-* shows the short label; the tutor gets the fuller request, since a bare "Guide me" is too vague to act on.
-*/
-/** takesOver: the prompt starts a conversation the reader drives (it waits for their answers), so playback stops
-*  and narration turns off first: otherwise each new state's narration would be asked and answered over it. */
 var COMMON_PROMPTS = [
 	DESCRIBE_PROBLEM,
 	{
@@ -36844,6 +36890,10 @@ var COMMON_PROMPTS = [
 	{
 		label: "Guide me",
 		takesOver: true,
+		mode: {
+			icon: "🧭",
+			name: "Guide me"
+		},
 		prompt: "Guide me through this scene from where I am: tell me the one thing to look at or try next (step forward, move a slider, read a line of code), then wait for me before going on."
 	},
 	{
@@ -36859,24 +36909,40 @@ var COMMON_PROMPTS = [
 	{
 		label: "Quiz mode",
 		takesOver: true,
+		mode: {
+			icon: "❓",
+			name: "Quiz"
+		},
 		prompt: "Switch to quiz mode: ask me one question at a time about this lesson, starting with what is on screen. After each answer, tell me briefly whether I'm right and why, then ask the next question, a little harder each time. Keep quizzing me until I ask for something else."
 	},
 	{
 		label: "Interview me",
 		display: "🎤 Interview me",
 		takesOver: true,
+		mode: {
+			icon: "🎤",
+			name: "Interview"
+		},
 		prompt: "Switch to interview mode: act as a friendly but rigorous technical interviewer for the problem in this scene, and stay in role until I ask for something else. Read where I am from the scene, step and execution state. At the start (the first step, or the first execution state), present the question as an interviewer would: a short, natural problem statement with a small example, then ask how I'd approach it, without hinting at the pattern. Mid-run, treat the current state as where we are in my solution: ask one guiding question at a time about the next key decision the algorithm makes (what to check, what to store, why it's correct), wait for my answer, and react like an interviewer: confirm what's right, probe what's vague, and nudge me back when I drift, without handing over the answer. You know the algorithm's key steps, so pace the interview through them, raise an edge case or ask for the complexity when it fits, and close by summarizing how I did. After every reply, call set_preset_prompts with 2 to 4 short options that fit the moment. They are things I can ask of you as the candidate, such as 'Give me a hint', 'Edge cases?', 'Check my approach', 'What's the complexity?' or 'I'm stuck', never possible answers to your question: no option may name the technique, an action the algorithm takes, or the next step."
 	},
 	{
 		label: "You be the candidate",
 		display: "🧑‍💻 You be the candidate",
 		takesOver: true,
+		mode: {
+			icon: "🧑‍💻",
+			name: "Candidate"
+		},
 		prompt: "Switch roles: put yourself in the place of the person being interviewed on the problem in this scene, and I am the interviewer. Stay in role until I ask for something else. Show me how a strong candidate thinks, out loud and in the first person, as if you had not seen the solution: never jump to the known answer. First, before any approach, ask me the probing questions a good candidate asks to pin the problem down (the input's size and range, duplicates, empty or degenerate input, what to return when there is no answer, whether the input may be modified, what matters more: time or memory), two or three at a time, and wait for my answers. If I say \"you decide\", state the assumption you will work under and go on. Then reason through it step by step, one stage per reply, stopping after each for my reaction: restate the problem in your own words with a small example worked by hand; the brute force and its cost; what it wastes, and the observation that removes the waste; the approach you settle on and why it is correct; a dry run on the example; the edge cases; the time and space complexity. Use the values on screen when a concrete case helps. When I push back or add a constraint, respond as a candidate would: reconsider aloud and adjust. Write code only when I ask for it. Stay on this scene and step throughout: when I say 'go on' or 'continue', I mean the next stage of your answer, never a move to another step or scene. After every reply, call set_preset_prompts with 2 to 4 short options an interviewer might say next, such as 'You decide', 'Go on', 'Why is that correct?', 'Can you do better?', 'What about an empty input?' or 'Write the code'."
 	},
 	{
 		label: "Think it through",
 		display: "🧠 Think it through",
 		takesOver: true,
+		mode: {
+			icon: "🧠",
+			name: "Think it through"
+		},
 		prompt: "Think this scene's problem through out loud, from scratch, and stay in this mode until I ask for something else. Play someone who knows data structures, algorithms in general and basic computer science, but has never seen this algorithm and does not know its name or its trick: never jump to the known answer, and never say what the lesson calls it until you have worked it out yourself. This is not an interview and you are not speaking to anyone: it is your own reasoning, said aloud in the first person, so that I can reason along with you. Work like a real problem solver: ask yourself a question, then answer it; try a small example by hand before trusting an idea; propose a first solution, even a naive one; test it on the example and on edge cases (empty, one element, duplicates, the largest input); find where it is wrong, wasteful or incomplete and say exactly why; then repair or replace it, and test again. Let real wrong turns happen: follow a plausible idea that fails, notice the failure from a concrete case, and say what you learned from it. Go one stage per reply, short enough to follow, and stop after each so I can keep up: what the problem asks, in your own words, with a small example; a first idea and its cost; trying it by hand; what breaks or is wasted; the observation that fixes it; the improved idea and why it is correct; a dry run; the edge cases; the time and space cost, and whether it can be better still. Each reply ends with the question you will take up next, as your own open question, not one put to me. Use the values on screen when a concrete case helps. If I offer an idea or an objection, take it up as a thought worth testing: try it on a case and say what comes of it. Write code only once the idea is settled, or when I ask. Stay on this scene and step throughout: when I say 'Keep thinking', 'go on' or 'continue', I mean the next stage of your reasoning, never a move to another step or scene. After every reply, call set_preset_prompts with 2 to 4 short options I might say next, such as 'Keep thinking', 'Why does that fail?', 'Try another example', 'Is there a faster way?' or 'What about an empty input?'."
 	},
 	{
@@ -36891,8 +36957,42 @@ function sendTyped(text) {
 	stopPresenting();
 	sendChatMessage$1(text, { typed: true });
 }
+/** The mode on in the chat, and the prompt that started it (it lasts while that prompt is in the history the tutor
+*  reads). Kept with the history: a reload, which starts the chat afresh, ends it too. */
+var chatMode = null;
+function paintChatMode() {
+	setModes("chat", chatMode ? [{
+		icon: chatMode.icon,
+		label: chatMode.name,
+		title: `${chatMode.name}: the chat stays in this mode until you ask for something else. × ends it.`,
+		end: () => endChatMode(true)
+	}] : []);
+}
+/** Start a mode (another one on is replaced: its prompt says to switch). */
+function startChatMode(mode, prompt) {
+	chatMode = {
+		...mode,
+		prompt
+	};
+	paintChatMode();
+}
+/** End the chat's mode; `tell`: the tutor is told too, so it stops (the × on its badge). */
+function endChatMode(tell = false) {
+	const was = chatMode;
+	if (!was) return;
+	chatMode = null;
+	paintChatMode();
+	if (tell) {
+		stopPresenting();
+		sendChatMessage$1(`Let's stop the ${was.name.toLowerCase()} mode here. Back to normal.`);
+	}
+}
+/** The mode's prompt no longer in the history (trimmed off): the tutor no longer knows of it, so it is over. */
+function checkChatMode() {
+	if (chatMode && !chatHistory.some((h) => h.role === "user" && h.text === chatMode.prompt)) endChatMode();
+}
 /** Send a prompt, or with ⌘/Ctrl held put it in the input to edit first. */
-function usePrompt(text, e, display, takesOver = false) {
+function usePrompt(text, e, display, takesOver = false, mode) {
 	if (e.metaKey || e.ctrlKey) {
 		const input = document.getElementById("chat-input");
 		if (input) {
@@ -36904,6 +37004,7 @@ function usePrompt(text, e, display, takesOver = false) {
 		window.dispatchEvent(new CustomEvent("algebench:playbackpause"));
 		if (takesOver) window.dispatchEvent(new CustomEvent("algebench:narrationoff"));
 		stopPresenting();
+		if (mode) startChatMode(mode, text);
 		sendChatMessage$1(text, display ? { display } : void 0);
 	}
 }
@@ -36954,7 +37055,7 @@ function morePromptsMenu() {
 			toggle.focus();
 		}
 	};
-	for (const { label, prompt, display, takesOver } of COMMON_PROMPTS) {
+	for (const { label, prompt, display, takesOver, mode } of COMMON_PROMPTS) {
 		const item = document.createElement("button");
 		item.type = "button";
 		item.className = "preset-more-item";
@@ -36963,7 +37064,8 @@ function morePromptsMenu() {
 		item.title = prompt + "\n\nClick to send · ⌘/Ctrl-click to edit";
 		item.addEventListener("click", (e) => {
 			close();
-			usePrompt(prompt, e, display, takesOver);
+			if (!mode && !(e.metaKey || e.ctrlKey)) endChatMode();
+			usePrompt(prompt, e, display, takesOver, mode);
 		});
 		menu.appendChild(item);
 	}
@@ -37890,6 +37992,7 @@ async function _runTurn(text, { silent, noTools, display, typed, asked }, shown)
 			});
 		}
 		while (chatHistory.length > CHAT_HISTORY_MAX) chatHistory.shift();
+		checkChatMode();
 		const memToolNames = [
 			"eval_math",
 			"mem_get",
@@ -40348,6 +40451,7 @@ function setupCodePractice() {
 		if (hunt) {
 			attempt = hunt.saved;
 			hunt = null;
+			modesChanged();
 			clearTimeout(huntIdle);
 			root.classList.remove("cp-hunting");
 		}
@@ -40425,6 +40529,7 @@ function setupCodePractice() {
 		coachShowed = false;
 		series = null;
 		pairing = false;
+		modesChanged();
 		pairSaid = "";
 		turns = [];
 		clearTimeout(pairIdle);
@@ -40466,6 +40571,7 @@ function setupCodePractice() {
 			if (prefs.pairKey === wanted) {
 				prefs.pairKey = void 0;
 				pairing = true;
+				modesChanged();
 				pairNudged = -1;
 				pairStarted.clear();
 				pairBase = new Set(score?.lines.filter((l) => l.similarity === 1).map((l) => l.line));
@@ -40980,6 +41086,7 @@ function setupCodePractice() {
 		paintCompareTool();
 		if (goOn && pairAfterCompare) {
 			pairing = true;
+			modesChanged();
 			pairWait();
 		}
 		pairAfterCompare = false;
@@ -41374,6 +41481,7 @@ function setupCodePractice() {
 		paintAltTool();
 		if (goOn && pairAfterCompare) {
 			pairing = true;
+			modesChanged();
 			pairWait();
 		}
 		pairAfterCompare = false;
@@ -41545,6 +41653,69 @@ function setupCodePractice() {
 	let debugging = false;
 	/** The mode in which the assistant has the editor turn after turn, if any. */
 	const acting = () => candidate ? "candidate" : thinking ? "think" : debugging ? "debug" : hunt ? "hunt" : null;
+	const MODE_BADGES = [
+		{
+			on: () => candidate,
+			icon: "🎤",
+			label: () => "Interview",
+			title: "You be the candidate: you interview the assistant as it solves it. End interview, or any other choice, ends it"
+		},
+		{
+			on: () => thinking,
+			icon: "🧠",
+			label: () => "Think it through",
+			title: "The assistant works the problem out from scratch, stage by stage. Any other choice ends it"
+		},
+		{
+			on: () => debugging,
+			icon: "🐞",
+			label: () => "Debugging",
+			title: "The assistant hunts for the bug you planted, as a person debugs. Any other choice ends it"
+		},
+		{
+			on: () => !!hunt,
+			icon: "🔍",
+			label: () => hunt?.found ? "Bug found" : "Bug hunt",
+			title: "Your turn: find the bug the assistant slipped into the code. Any other choice ends it"
+		},
+		{
+			on: () => !!series,
+			icon: "❓",
+			label: () => `Quiz · Q${(series?.turns.length ?? 0) + 1}`,
+			title: "Quiz me: question after question. Any other choice ends it"
+		},
+		{
+			on: () => !series && !!quiz,
+			icon: "❔",
+			label: () => "Question",
+			title: "A question is waiting for your answer"
+		},
+		{
+			on: () => pairing,
+			icon: "🤝",
+			label: () => "Pairing",
+			title: "Pair with me: you type, the assistant helps as the Hints level says. End pairing, or another choice, ends it"
+		}
+	];
+	function paintModes() {
+		setModes("practice", MODE_BADGES.filter((m) => m.on()).map((m) => ({
+			icon: m.icon,
+			label: m.label(),
+			title: m.title
+		})));
+	}
+	/** A mode's flag changed: the badges are painted after the code changing it is done (a function, so it can be
+	*  called from anywhere above, before this point is reached in setup). */
+	function modesChanged() {
+		if (modesChanged.queued) return;
+		modesChanged.queued = true;
+		queueMicrotask(() => {
+			modesChanged.queued = false;
+			paintModes();
+		});
+	}
+	modesChanged.queued = false;
+	modesChanged();
 	let pairBase = /* @__PURE__ */ new Set();
 	const pairStarted = /* @__PURE__ */ new Map();
 	/** The paired lines' shares, as the scoring takes them (an attempt from before shares had a list: half each). */
@@ -41640,6 +41811,7 @@ function setupCodePractice() {
 		series = null;
 		quiz?.card.querySelector(".cp-quiz-controls")?.remove();
 		quiz = null;
+		modesChanged();
 		clearTimeout(pairIdle);
 		clearTimeout(idle);
 		reviewSeq++;
@@ -41680,6 +41852,7 @@ function setupCodePractice() {
 				seen: out.planted,
 				nudged: 0
 			};
+			modesChanged();
 			root.classList.add("cp-hunting");
 			huntPast.push((out.secret ?? "").slice(0, 120));
 			attempt = JSON.parse(JSON.stringify(attempt));
@@ -41716,6 +41889,7 @@ function setupCodePractice() {
 		clearTimeout(huntIdle);
 		const h = hunt;
 		hunt = null;
+		modesChanged();
 		attempt = h.saved;
 		input.value = h.before;
 		root.classList.remove("cp-hunting");
@@ -41728,6 +41902,7 @@ function setupCodePractice() {
 	function huntWon(shown) {
 		if (!hunt) return;
 		hunt.found = true;
+		modesChanged();
 		clearTimeout(huntIdle);
 		root.classList.remove("cp-hunting");
 		if (report.lastElementChild && !quiz) offerHelp(report.lastElementChild);
@@ -41808,7 +41983,9 @@ function setupCodePractice() {
 			outcome,
 			answer: answer.slice(0, 1e3)
 		});
+		modesChanged();
 		series.turns = series.turns.slice(-20);
+		modesChanged();
 	}
 	function nextInSeries() {
 		if (series) window.setTimeout(() => {
@@ -41921,6 +42098,7 @@ function setupCodePractice() {
 			end.title = "Stop the interview: the keyboard is yours";
 			end.addEventListener("click", () => {
 				candidate = false;
+				modesChanged();
 				offerHelp(message("assistant", Object.assign(el("div", ""), { textContent: "OK, the interview is over. The code so far is yours to carry on with." })));
 			});
 			row.append(go, end);
@@ -41939,6 +42117,7 @@ function setupCodePractice() {
 			end.title = "Stop here: the keyboard is yours";
 			end.addEventListener("click", () => {
 				thinking = false;
+				modesChanged();
 				offerHelp(message("assistant", Object.assign(el("div", ""), { textContent: "OK, I'll stop there. The notes and the code so far are yours to carry on with." })));
 			});
 			row.append(go, end);
@@ -41974,6 +42153,7 @@ function setupCodePractice() {
 			end.title = "Stop here: the keyboard is yours";
 			end.addEventListener("click", () => {
 				debugging = false;
+				modesChanged();
 				offerHelp(message("assistant", Object.assign(el("div", ""), { textContent: "OK, I'll stop there. My notes and the code are yours to carry on with." })));
 			});
 			row.append(go, end);
@@ -41999,6 +42179,7 @@ function setupCodePractice() {
 			end.title = "Stop pairing";
 			end.addEventListener("click", () => {
 				pairing = false;
+				modesChanged();
 				clearTimeout(pairIdle);
 				offerHelp(message("assistant", Object.assign(el("div", ""), { textContent: "OK, no more pairing. Here if you need me." })));
 			});
@@ -42566,6 +42747,7 @@ function setupCodePractice() {
 		series = null;
 		quiz?.card.querySelector(".cp-quiz-controls")?.remove();
 		quiz = null;
+		modesChanged();
 		fixProposed = "";
 		const run = ++assistSeq, blockKey = key;
 		assisting = run;
@@ -42735,6 +42917,7 @@ function setupCodePractice() {
 		series = null;
 		quiz?.card.querySelector(".cp-quiz-controls")?.remove();
 		quiz = null;
+		modesChanged();
 		fixProposed = "";
 		const run = ++assistSeq, blockKey = key;
 		assisting = run;
@@ -42945,6 +43128,7 @@ function setupCodePractice() {
 		resumeAt = -1;
 		if (pairStart) {
 			pairing = true;
+			modesChanged();
 			pairNudged = -1;
 			scope = "pair";
 			pairStarted.clear();
@@ -42956,10 +43140,13 @@ function setupCodePractice() {
 			"ask",
 			"fix"
 		].includes(scope)) pairing = false;
+		modesChanged();
 		const candidateStart = scope === "candidate" && !candidate;
 		candidate = scope === "candidate";
+		modesChanged();
 		const thinkStart = scope === "think" && !thinking;
 		thinking = scope === "think";
+		modesChanged();
 		if (scope === "hunt" && !hunt) {
 			startHunt();
 			return;
@@ -42968,11 +43155,13 @@ function setupCodePractice() {
 		if (scope !== "hunt") endHunt();
 		const debugStart = scope === "debug" && !debugging;
 		debugging = scope === "debug";
+		modesChanged();
 		clearTimeout(pairIdle);
 		if (pairStart && hintLevel() !== "direct") {
 			series = null;
 			quiz?.card.querySelector(".cp-quiz-controls")?.remove();
 			quiz = null;
+			modesChanged();
 			const text = HINT_LEVELS.find((h) => h.level === hintLevel()).start;
 			if (input.value.trim()) {
 				offerHelp(message("assistant", Object.assign(el("div", "cp-assist cp-assist-close"), { textContent: text })));
@@ -42998,11 +43187,13 @@ function setupCodePractice() {
 				topic: request,
 				turns: []
 			};
+			modesChanged();
 			scope = "quiz";
 		} else if (scope !== "quiz" && scope !== "grade") {
 			series = null;
 			quiz?.card.querySelector(".cp-quiz-controls")?.remove();
 			quiz = null;
+			modesChanged();
 		}
 		const pending = quiz;
 		const run = ++assistSeq, blockKey = key;
@@ -43063,6 +43254,7 @@ function setupCodePractice() {
 		if (scope === "quiz") {
 			quiz?.card.querySelector(".cp-quiz-controls")?.remove();
 			quiz = null;
+			modesChanged();
 		}
 		root.classList.add("cp-assisting");
 		input.readOnly = true;
@@ -43181,6 +43373,7 @@ function setupCodePractice() {
 					return;
 				}
 				if (scope === "pair" && out.reason && (out.complete || hintLevel() === "direct")) pairing = false;
+				modesChanged();
 				if (scope === "pair" && out.complete && deriving?.key === blockKey) {
 					deriving.floor = 99;
 					paintDerivationProgress();
@@ -43195,6 +43388,7 @@ function setupCodePractice() {
 				if (STAGED.has(scope) && out.reason) {
 					candidateWaits = /\?\s*$/.test(out.reason);
 					if (out.complete) candidate = thinking = debugging = false;
+					modesChanged();
 					await say(out.reason, bubble("cp-assist-close"), run);
 					ended = true;
 					return;
@@ -43226,6 +43420,7 @@ function setupCodePractice() {
 			if (STAGED.has(scope)) {
 				candidateWaits = /\?\s*$/.test(r.closing ?? "");
 				if (r.complete) candidate = thinking = debugging = false;
+				modesChanged();
 			}
 			if (scope === "pair" && r.needs_fix) proposal = r.steps[r.steps.length - 1]?.say ?? "";
 			if (scope === "hunt") {
@@ -43354,6 +43549,7 @@ function setupCodePractice() {
 					pending?.card.querySelector(".cp-quiz-controls")?.remove();
 					quizTurnDone(r.verdict ?? "partly", pending?.kind === "answer" ? own : "");
 					quiz = null;
+					modesChanged();
 				}
 				await say(r.feedback ?? "", text, run);
 				const controls = asked && quiz ? quiz.card.querySelector(".cp-quiz-controls") : null;
@@ -43365,6 +43561,7 @@ function setupCodePractice() {
 			} else if (scope === "pair" || scope === "finish") {
 				if (r.closing && !r.steps.length) {
 					pairing = false;
+					modesChanged();
 					await say(r.closing, bubble("cp-assist-close"), run);
 				}
 			} else if (STAGED.has(scope) || scope === "hunt") {
@@ -43377,6 +43574,7 @@ function setupCodePractice() {
 			if (!(e instanceof Stopped) && assisting === run) message("assistant", Object.assign(el("div", "cp-report-reason"), { textContent: e.message }));
 		} finally {
 			if (!ended) candidate = thinking = debugging = false;
+			modesChanged();
 			if (turnWords.length && key === blockKey) turns.push(`Learner: ${asked && own ? `${own}` : asked ?? ""}\nYou: ${turnWords.join(" ")}`);
 			handBack(run, blockKey, exactBefore, assistedBefore, ended);
 			endRecording();
@@ -43434,6 +43632,7 @@ function setupCodePractice() {
 			setup: input.value,
 			card
 		};
+		modesChanged();
 		askedQuestions.push(q.question);
 		const controls = el("div", "cp-quiz-controls");
 		const button = (label, title, act, cls = "cp-help-btn") => {
@@ -43458,6 +43657,7 @@ function setupCodePractice() {
 			at.append(key);
 			quizTurnDone("shown");
 			quiz = null;
+			modesChanged();
 			const spoken = (body.textContent ?? "").replace(/[`*_]/g, "");
 			if (series) {
 				const next = () => nextInSeries();
@@ -43474,6 +43674,7 @@ function setupCodePractice() {
 			controls.remove();
 			quizTurnDone("skipped");
 			quiz = null;
+			modesChanged();
 			if (series) nextInSeries();
 			else offerHelp(at);
 		});
@@ -43483,6 +43684,7 @@ function setupCodePractice() {
 			controls.remove();
 			quiz = null;
 			series = null;
+			modesChanged();
 			offerHelp(at);
 		}, "cp-help-btn cp-quiz-end");
 		if (q.kind === "answer") {
@@ -43572,6 +43774,7 @@ function setupCodePractice() {
 		dropped = drop;
 		series = null;
 		pairing = false;
+		modesChanged();
 		clearTimeout(pairIdle);
 		root.classList.remove("cp-assisting");
 		input.readOnly = false;
@@ -43595,6 +43798,7 @@ function setupCodePractice() {
 		voiceTaken = false;
 		if (stillPairing) {
 			pairing = true;
+			modesChanged();
 			pairWait();
 		}
 	});
@@ -43611,6 +43815,7 @@ function setupCodePractice() {
 		stopAssist();
 		if (stillPairing) {
 			pairing = true;
+			modesChanged();
 			pairWait();
 		}
 		if (window.algebenchTTSActive?.()) window.algebenchStopTTS?.();
@@ -43758,12 +43963,14 @@ function setupCodePractice() {
 		}
 		disarmReset();
 		hunt = null;
+		modesChanged();
 		clearTimeout(huntIdle);
 		root.classList.remove("cp-hunting");
 		stopAssist(true);
 		quiz = null;
 		series = null;
 		pairing = false;
+		modesChanged();
 		clearTimeout(pairIdle);
 		attempt = {
 			text: "",
