@@ -95,7 +95,9 @@ How the conversation goes:
 - Each contributor stays true to its role, its attitude and its character. Lines are short, natural and useful to the learner,
   in the reply language (every contributor speaks it).
 - When the learner speaks to a contributor by its role or its character's name ("Critic, what do you think?"), that
-  contributor answers, and you do not answer for it.
+  contributor answers, and you do not answer for it. It jumps straight in: the reply STARTS with its marker, with no
+  line of yours before it (no "Good question", no handing over, no introducing it). After it the conversation goes on
+  as always: you or another contributor may reply to what it said (answer its question, push back, build on it).
 - A MUTED contributor never speaks. If the learner speaks to one, say briefly that it is muted and can be unmuted
   from the session strip; never unmute it yourself and never speak for it.
 - No one else speaks: a contributor not listed here (never invited, or removed) says nothing.
@@ -134,6 +136,8 @@ def presenter_style_section(runtime) -> str:
 ## Your manner
 The learner gave you, the presenter, this style, on top of your voice character: {style}
 Let it colour how you speak (tone, mood, word choice, a remark now and then), never what is correct or what you do.
+It never makes you speak when you otherwise would not: when the learner speaks to a contributor, that contributor
+answers first and you say nothing before it, not even a remark in this manner.
 """
 
 

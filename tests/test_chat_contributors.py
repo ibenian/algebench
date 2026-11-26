@@ -34,6 +34,13 @@ def test_the_section_lists_each_contributor_with_role_character_and_mute_state()
     assert "## Session Contributors" in build_system_prompt({"runtime": _rt(CRITIC)})
 
 
+def test_an_addressed_contributor_answers_first_without_the_main_ai_opening():
+    s = contributors_section(_rt(CRITIC))
+    assert "the reply STARTS with its marker, with no\n  line of yours before it" in s
+    from backend.chat_contributors import presenter_style_section
+    assert "you say nothing before it" in presenter_style_section({"presenterStyle": "grumpy"}), "a mood never makes it speak first"
+
+
 def test_contributors_are_checked_against_the_role_registry():
     got = contributors(_rt(CRITIC, {"id": "x", "role": "jester"}, {"id": "Bad Id", "role": "critic"}, CRITIC,
                            {"id": "main", "role": "critic"}, "nonsense"))
