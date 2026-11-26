@@ -123,10 +123,11 @@ export function saveCustomIdentity(who: Identity): void {
 
 /** Whether a custom participant can't take `name`: a role's (`roles`, their labels) or a participant's in the
  *  session already, whatever the case and spacing. */
-export function nameTaken(name: string, roles: readonly Pick<Role, 'label'>[] = []): boolean {
+export function nameTaken(name: string, roles: readonly Pick<Role, 'label'>[] = [], except = ''): boolean {
     const key = (n: string) => n.normalize('NFKC').toLocaleLowerCase().replace(/\s+/g, ' ').trim();
     const k = key(name);
-    return !!k && ([...roles.map(r => r.label), ...session.map(p => p.name), 'Presenter'].some(n => key(n) === k));
+    const others = session.filter(p => p.id !== except).map(p => p.name);
+    return !!k && ([...roles.map(r => r.label), ...others, 'Presenter'].some(n => key(n) === k));
 }
 
 /** Names that are the presenter's, never a participant's id. */
@@ -177,6 +178,21 @@ export function invite(role: Role, cfg: RoleConfig, who?: Identity): Participant
     session = [...session, p];
     changed();
     return {...p};
+}
+
+/** Change an invited participant's configuration: how it sounds, its attitude and (a custom one's) its name and
+ *  emoji. Its id, role and colour stay, so what it said keeps its attribution. Like muting, it changes what is
+ *  generated and spoken next; a replay plays as it was. Null when there is no such participant or the name is taken. */
+export function update(id: string, cfg: RoleConfig, who?: Identity, roleList: readonly Role[] = roles ?? []): Participant | null {
+    const p = session.find(x => x.id === id);
+    if (!p) return null;
+    const name = who?.name.trim().slice(0, MAX_NAME);
+    if (who && (!name || nameTaken(name, roleList, id))) return null;
+    const next: Participant = {...p, character: cfg.character, voice: cfg.voice, mode: cfg.mode, style: (cfg.style ?? '').trim().slice(0, MAX_STYLE),
+        ...(who ? {name: name!, emoji: who.emoji || p.emoji} : {})};
+    session = session.map(x => x.id === id ? next : x);
+    changed();
+    return {...next};
 }
 
 /** Remove a participant from the session; its lines already said stay as they were. */

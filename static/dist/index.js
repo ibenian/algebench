@@ -30868,12 +30868,13 @@ function saveCustomIdentity(who) {
 }
 /** Whether a custom participant can't take `name`: a role's (`roles`, their labels) or a participant's in the
 *  session already, whatever the case and spacing. */
-function nameTaken(name, roles = []) {
+function nameTaken(name, roles = [], except = "") {
 	const key = (n) => n.normalize("NFKC").toLocaleLowerCase().replace(/\s+/g, " ").trim();
 	const k = key(name);
+	const others = session.filter((p) => p.id !== except).map((p) => p.name);
 	return !!k && [
 		...roles.map((r) => r.label),
-		...session.map((p) => p.name),
+		...others,
 		"Presenter"
 	].some((n) => key(n) === k);
 }
@@ -30927,6 +30928,29 @@ function invite(role, cfg, who) {
 	session = [...session, p];
 	changed();
 	return { ...p };
+}
+/** Change an invited participant's configuration: how it sounds, its attitude and (a custom one's) its name and
+*  emoji. Its id, role and colour stay, so what it said keeps its attribution. Like muting, it changes what is
+*  generated and spoken next; a replay plays as it was. Null when there is no such participant or the name is taken. */
+function update(id, cfg, who, roleList = roles ?? []) {
+	const p = session.find((x) => x.id === id);
+	if (!p) return null;
+	const name = who?.name.trim().slice(0, 32);
+	if (who && (!name || nameTaken(name, roleList, id))) return null;
+	const next = {
+		...p,
+		character: cfg.character,
+		voice: cfg.voice,
+		mode: cfg.mode,
+		style: (cfg.style ?? "").trim().slice(0, 300),
+		...who ? {
+			name,
+			emoji: who.emoji || p.emoji
+		} : {}
+	};
+	session = session.map((x) => x.id === id ? next : x);
+	changed();
+	return { ...next };
 }
 /** Remove a participant from the session; its lines already said stay as they were. */
 function remove(id) {
@@ -44624,6 +44648,10 @@ function setupInvite() {
 	document.body.append(pop);
 	let roles = [];
 	let filled = false;
+	/** The participant being edited (its chip clicked), or null: inviting a new one. */
+	let editing = null;
+	/** What the popup opens from and is placed under: the Invite button, or the chip of the one being edited. */
+	let anchorEl = btn;
 	const role = () => roles.find((r) => r.id === roleSel.value) ?? null;
 	const config = () => ({
 		character,
@@ -44639,6 +44667,10 @@ function setupInvite() {
 	const showRole = () => {
 		const r = role();
 		if (!r) return;
+		if (editing) {
+			showParticipant(editing, r);
+			return;
+		}
 		summary.textContent = r.summary;
 		custom.hidden = !r.custom;
 		if (r.custom) {
@@ -44655,10 +44687,27 @@ function setupInvite() {
 		styleIn.placeholder = r.custom ? "How it behaves: e.g. grumbles about units, blunt but fair" : "Its attitude and manner";
 		paintReset();
 	};
-	/** A change to a field is the learner's preference for this role, remembered for the next time it is picked. */
+	/** A participant being edited, as it is: its configuration, and (a custom one) its name and emoji. */
+	const showParticipant = (p, r) => {
+		summary.textContent = r.summary;
+		custom.hidden = !r.custom;
+		if (r.custom) {
+			nameIn.value = p.name;
+			pickEmoji(p.emoji || r.emoji);
+		}
+		setCharacter(p.character);
+		voiceSel.value = p.voice;
+		modeSel.value = p.mode;
+		styleIn.value = p.style ?? "";
+		styleIn.placeholder = r.custom ? "How it behaves: e.g. grumbles about units, blunt but fair" : "Its attitude and manner";
+		paintFull();
+		paintReset();
+	};
+	/** A change to a field is the learner's preference for this role, remembered for the next time it is picked (not
+	*  while editing one participant: that one alone changes, when saved). */
 	const remember = () => {
 		const r = role();
-		if (r) saveRoleConfig(r, config());
+		if (r && !editing) saveRoleConfig(r, config());
 		paintReset();
 	};
 	roleSel.addEventListener("change", () => {
@@ -44701,14 +44750,15 @@ function setupInvite() {
 		return filled;
 	};
 	const place = () => {
-		const r = btn.getBoundingClientRect(), width = pop.offsetWidth || 280;
-		pop.style.top = `${Math.round(r.bottom + 6)}px`;
+		const r = anchorEl.getBoundingClientRect(), width = pop.offsetWidth || 280, height = pop.offsetHeight || 0;
+		const below = r.bottom + 6;
+		pop.style.top = `${Math.round(below + height > innerHeight - 8 ? Math.max(8, r.top - 6 - height) : below)}px`;
 		pop.style.left = `${Math.round(Math.max(8, Math.min(r.right - width, innerWidth - width - 8)))}px`;
 	};
 	/** Invite is off when the session is full, or a custom participant has no name yet. */
 	const paintFull = () => {
-		const isFull = participants().length >= 4;
-		const custom = !!role()?.custom, isTaken = custom && nameTaken(nameIn.value, roles);
+		const isFull = !editing && participants().length >= 4;
+		const custom = !!role()?.custom, isTaken = custom && nameTaken(nameIn.value, roles, editing?.id);
 		taken.hidden = !isTaken;
 		nameIn.setAttribute("aria-invalid", String(isTaken));
 		full.hidden = !isFull;
@@ -44721,15 +44771,25 @@ function setupInvite() {
 			go.click();
 		}
 	});
-	const open = async () => {
+	/** Open the popup: to invite someone (no `p`), or to change `p`, invited already (its role fixed). */
+	const open = async (p = null, from = btn) => {
+		editing = p;
+		anchorEl = from;
+		head.textContent = p ? `${p.emoji ? `${p.emoji} ` : ""}${p.name}: settings` : "Invite to the presentation";
+		go.textContent = p ? "Save" : "Invite";
+		pop.setAttribute("aria-label", p ? `Change ${p.name}` : "Invite a participant");
+		roleSel.disabled = !!p;
+		roleSel.title = p ? "The role stays: remove and invite again for another" : "";
+		pop.classList.toggle("editing", !!p);
 		pop.hidden = false;
-		btn.setAttribute("aria-expanded", "true");
+		btn.setAttribute("aria-expanded", String(!p));
 		paintFull();
 		place();
 		if (await fill()) {
+			if (p) roleSel.value = p.role;
 			showRole();
 			place();
-			(role()?.custom ? nameIn : roleSel).focus();
+			(role()?.custom ? nameIn : p ? styleIn : roleSel).focus();
 		}
 	};
 	const close = () => {
@@ -44737,10 +44797,11 @@ function setupInvite() {
 		picker.close();
 		charField.close();
 		pop.hidden = true;
+		editing = null;
 		btn.setAttribute("aria-expanded", "false");
 	};
 	btn.addEventListener("click", () => {
-		if (pop.hidden) open();
+		if (pop.hidden || editing) open();
 		else close();
 	});
 	go.addEventListener("click", () => {
@@ -44750,8 +44811,16 @@ function setupInvite() {
 			name: nameIn.value.trim(),
 			emoji
 		} : void 0;
-		if (r.custom && (!who?.name || nameTaken(who.name, roles))) {
+		if (r.custom && (!who?.name || nameTaken(who.name, roles, editing?.id))) {
 			nameIn.focus();
+			return;
+		}
+		if (editing) {
+			const from = anchorEl, id = editing.id;
+			if (update(id, config(), who, roles)) {
+				close();
+				(strip.querySelector(`[data-speaker="${CSS.escape(id)}"] .participant-name`) ?? from).focus();
+			} else paintFull();
 			return;
 		}
 		const joined = invite(r, config(), who);
@@ -44763,15 +44832,16 @@ function setupInvite() {
 			greet(joined);
 		} else paintFull();
 	});
-	const inside = (t) => pop.contains(t) || btn.contains(t) || charField.palette.contains(t) || charField.backdrop.contains(t);
+	const inside = (t) => pop.contains(t) || btn.contains(t) || anchorEl.contains(t) || charField.palette.contains(t) || charField.backdrop.contains(t);
 	document.addEventListener("pointerdown", (e) => {
 		if (!pop.hidden && !inside(e.target)) close();
 	}, true);
 	pop.addEventListener("keydown", (e) => {
 		if (e.key === "Escape") {
 			e.stopPropagation();
+			const from = anchorEl;
 			close();
-			btn.focus();
+			from.focus();
 		}
 	});
 	window.addEventListener("resize", () => {
@@ -44827,11 +44897,29 @@ function setupInvite() {
 				c.querySelector(".participant-name").prepend(el$1("span", "participant-lead", "🎙"));
 				c.title += " · presenting in place of the muted presenter";
 			}
+			const name = c.querySelector(".participant-name");
+			name.classList.add("editable");
+			name.tabIndex = 0;
+			name.setAttribute("role", "button");
+			name.title = `Change ${p.name}’s settings`;
+			name.setAttribute("aria-label", name.title);
+			const edit = () => {
+				if (editing?.id === p.id && !pop.hidden) close();
+				else open(p, c);
+			};
+			name.addEventListener("click", edit);
+			name.addEventListener("keydown", (e) => {
+				if (e.key === "Enter" || e.key === " ") {
+					e.preventDefault();
+					edit();
+				}
+			});
 			const x = el$1("button", "participant-remove", "×");
 			x.type = "button";
 			x.title = `Remove ${p.name} from the presentation`;
 			x.setAttribute("aria-label", x.title);
 			x.addEventListener("click", () => {
+				if (editing?.id === p.id) close();
 				remove(p.id);
 				playChime("leave");
 			});

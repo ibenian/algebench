@@ -149,3 +149,22 @@ test('a custom participant goes by the name and emoji the learner gave it, remem
     assert.deepEqual(P.customIdentity(), {name: 'Grandma', emoji: '👵'});
     for (const p of P.participants()) P.remove(p.id);
 });
+
+test('an invited participant can be reconfigured; it keeps its id, role and colour', () => {
+    for (const p of P.participants()) P.remove(p.id);
+    const custom: import('./participants.ts').Role = {id: 'custom', label: 'Custom', summary: '', character: 'curious', voice: 'Puck', mode: 'read', emoji: '✨', style: '', custom: true};
+    const a = P.invite(skeptic, P.roleConfig(skeptic))!;
+    const c = P.invite(custom, P.roleConfig(custom), {name: 'Grandma', emoji: '👵'})!;
+    const a2 = P.update(a.id, {character: 'junior', voice: 'Leda', mode: 'perform', style: ' Gentler. '})!;
+    assert.deepEqual([a2.id, a2.role, a2.hue, a2.name, a2.character, a2.voice, a2.mode, a2.style], [a.id, 'skeptic', a.hue, 'Skeptic', 'junior', 'Leda', 'perform', 'Gentler.']);
+    assert.equal(P.forExpert().find(p => p.id === a.id)?.style, 'Gentler.');
+    // A custom one may be renamed, but not to a name taken; keeping its own name is fine.
+    assert.equal(P.update(c.id, P.roleConfig(custom), {name: 'skeptic', emoji: '👵'}, [skeptic, custom]), null);
+    assert.equal(P.update(c.id, P.roleConfig(custom), {name: 'Grandma', emoji: '🦉'}, [skeptic, custom])?.emoji, '🦉');
+    assert.equal(P.update(c.id, P.roleConfig(custom), {name: 'Nana', emoji: ''}, [skeptic, custom])?.name, 'Nana');
+    assert.equal(P.participants().find(p => p.id === c.id)?.id, 'grandma', 'its id stays: what it said is still its own');
+    assert.equal(P.update('nobody', P.roleConfig(skeptic)), null);
+    // Kept in the session.
+    assert.equal(JSON.parse(sessionStorage.getItem('algebench-participants')!).find((p: {id: string}) => p.id === a.id).voice, 'Leda');
+    for (const p of P.participants()) P.remove(p.id);
+});

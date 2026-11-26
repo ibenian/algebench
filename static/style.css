@@ -7166,6 +7166,9 @@ body.code-fullscreen #viewport { visibility: hidden; }
 @keyframes participant-talk { 50% { transform: scale(1.6); } }
 .participant-remove { border: 0; background: none; color: inherit; opacity: .55; cursor: pointer; padding: 0 4px; font-size: 1.1em; line-height: 1; }
 .participant-remove:hover { opacity: 1; }
+.participant-name.editable { cursor: pointer; border-radius: 4px; }
+.participant-name.editable:hover, .participant-name.editable:focus-visible { text-decoration: underline; text-underline-offset: 2px; outline: none; }
+.invite-popover.editing .invite-role { opacity: .7; }
 
 .ai-speaker-tag { --chip: hsl(var(--speaker-hue, 200) 75% 62%); display: inline-block; margin-right: 6px; padding: 0 7px; border-radius: 999px; font-size: .78em; font-weight: 700; font-style: normal;
     letter-spacing: 0; text-transform: none; color: var(--chip); background: color-mix(in srgb, var(--chip) 14%, transparent); border: 1px solid color-mix(in srgb, var(--chip) 45%, transparent); vertical-align: 1px; }
