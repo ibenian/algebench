@@ -1,32 +1,81 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { watchExpr, formatWatch, WatchError, conditionOf, truthOf, callReturns, returnText } from '/code-watch.js';
+import * as mathjs from 'mathjs';
+import { create, all } from 'mathjs';
+import { arrayAt, arrayCount } from '/array-operations.js';
+import { keyIndex } from '/objects/dict-keys.js';
+import { watchExpr, formatWatch, WatchError, PendingCall, WATCH_SCOPE, conditionOf, truthOf, callReturns, returnText } from '/code-watch.js';
+
+const g = globalThis as unknown as { math: typeof mathjs; window: typeof globalThis };
+g.math = mathjs; g.window ??= globalThis;
+const { _normalizeSingleQuotes } = await import('/expr.js') as { _normalizeSingleQuotes: (s: string) => string };
+const raw = create(all!);
+raw.import({ arrayAt, arrayCount, keyIndex }, { override: true });
 
 const names = ['u', 'v', 'color', 'queue'];
 const col = (n: string) => `dataTable('trace', frame, '${n}')`;
 
-test('names read their column at the current frame; indexing and len translate', () => {
-    assert.equal(watchExpr('1 - color[u]', 'trace', names), `1 - arrayAt(${col('color')}, ${col('u')})`);
-    assert.equal(watchExpr('len(queue) > 0', 'trace', names), `arrayCount(${col('queue')}) > 0`);
-    assert.equal(watchExpr('color[v] == color[u] and not u == v', 'trace', names),
-        `arrayAt(${col('color')}, ${col('v')}) == arrayAt(${col('color')}, ${col('u')}) and not (${col('u')} == ${col('v')})`);
+/** A Python expression's value on one recorded frame, as the Code panel evaluates it. */
+function py(expr: string, row: Record<string, unknown>, fixed: Record<string, string> = {}, input: Record<string, unknown> = {}): unknown {
+    const data: Record<string, Record<string, unknown>[]> = { trace: [row], input: [input] };
+    const scope = { ...WATCH_SCOPE, frame: 0, dataTable: (t: string, r: number, c: string) => data[t]![r]![c] };
+    return raw.evaluate(_normalizeSingleQuotes(watchExpr(expr, 'trace', Object.keys(row), Object.keys(row), fixed)), scope);
+}
+
+test('names read their column at the current frame', () => {
+    assert.ok(watchExpr('1 - color[u]', 'trace', names).includes(col('color')));
+    assert.equal(py('1 - color[u]', { u: 1, color: [0, 1] }), 0);
+    assert.equal(py('len(queue) > 0', { queue: [3] }), true);
 });
 
 test('a name the run does not record reads from fixed, when given there', () => {
     const target = `dataTable('input', 0, 'target')`;
-    assert.equal(watchExpr('u == target', 'trace', names, names, { target }), `${col('u')} == ${target}`);
-    assert.equal(watchExpr('u', 'trace', names, names, { u: 'x' }), col('u'), 'a recorded column wins');
+    assert.equal(py('u == target', { u: 4 }, { target }, { target: 4 }), true);
+    assert.equal(watchExpr('u', 'trace', names, names, { u: 'x' }), col('u'), 'a recorded column wins over fixed');
     assert.throws(() => watchExpr('u == target', 'trace', names), WatchError);
 });
 
 test('Python operators become math.js ones', () => {
-    assert.equal(watchExpr('u // 2', 'trace', names), `floor((${col('u')}) / (2))`);
-    assert.equal(watchExpr('u % 2', 'trace', names), `${col('u')} mod 2`);
-    assert.equal(watchExpr('u ** 2', 'trace', names), `(${col('u')}) ^ (2)`);
-    assert.equal(watchExpr('True', 'trace', names), 'true');
-    assert.equal(watchExpr('u in queue', 'trace', names), `keyIndex(${col('queue')}, ${col('u')}) >= 0`);
-    assert.equal(watchExpr('u + 1 not in queue', 'trace', names), `keyIndex(${col('queue')}, ${col('u')} + 1) < 0`);
-    assert.equal(watchExpr('not u in queue', 'trace', names), `not (keyIndex(${col('queue')}, ${col('u')}) >= 0)`);
+    assert.equal(py('u // 2', { u: 7 }), 3);
+    assert.equal(py('u % 2', { u: 7 }), 1);
+    assert.equal(py('u ** 2', { u: 3 }), 9);
+    assert.equal(py('True', { u: 0 }), true);
+    assert.equal(py('u in queue', { u: 2, queue: [1, 2] }), true);
+    assert.equal(py('u + 1 not in queue', { u: 2, queue: [1, 2] }), true);
+    assert.equal(py('not u in queue', { u: 2, queue: [1, 2] }), false);
+});
+
+test('and / or stop at the operand that decides, as in Python', () => {
+    // An empty stack is never indexed: `stack and temps[stack[-1]] < t`.
+    assert.equal(truthOf(py('queue and color[queue[-1]] < u', { queue: [], color: [5], u: 3 })), false);
+    assert.equal(py('queue and color[queue[-1]] < u', { queue: [0], color: [1], u: 3 }), true);
+    assert.equal(py('u or v', { u: 0, v: 7 }), 7, 'or gives back the operand that decided');
+    assert.equal(py('not queue', { queue: [] }), true, 'an empty list is false');
+});
+
+test('comparisons chain, and == works on strings and lists', () => {
+    assert.equal(py('0 <= u < v', { u: 2, v: 3 }), true);
+    assert.equal(py('0 <= u < v', { u: 3, v: 3 }), false);
+    assert.equal(py('u != v', { u: ')', v: '(' }), true);
+    assert.equal(py('u == v', { u: [1, 2], v: [1, 2] }), true);
+    assert.equal(py('u is None', { u: null }), true);
+    assert.equal(py('u is not None', { u: 0 }), true);
+});
+
+test('indexing is Python indexing: negative, nested, strings, dicts', () => {
+    assert.equal(py('u[-1]', { u: [1, 2, 3] }), 3);
+    assert.equal(py('u[1][0]', { u: [[1, 2], [3, 4]] }), 3);
+    assert.equal(py('u[1]', { u: 'abc' }), 'b');
+    assert.equal(py('u["b"]', { u: { a: 1, b: 2 } }), 2);
+    assert.equal(py('v in u', { u: { a: 1 }, v: 'a' }), true);
+    assert.equal(py('u.get(v, float("inf"))', { u: { a: 1 }, v: 'z' }), Infinity);
+    assert.deepEqual(py('u.children', { u: { children: ['a'] } }), ['a']);
+    assert.throws(() => py('u[3]', { u: [1] }), /out of range/, 'an IndexError gives no value');
+});
+
+test("a call to the code's own function has no value, only when reached", () => {
+    assert.equal(py('u == 0 and dfs(v)', { u: 1, v: 2 }), false);
+    assert.throws(() => py('u == 0 and dfs(v)', { u: 0, v: 2 }), (e: unknown) => e instanceof PendingCall || /has not returned yet/.test(String(e)));
 });
 
 test('what cannot be watched says why', () => {
@@ -35,12 +84,15 @@ test('what cannot be watched says why', () => {
     assert.throws(() => watchExpr('', 'trace', names), /Select an expression/);
     assert.throws(() => watchExpr('u +', 'trace', names), /ends too soon/);
     assert.throws(() => watchExpr('u; v', 'trace', names), /can't be watched/);
+    assert.throws(() => watchExpr('queue.pop()', 'trace', names), /Methods/);
 });
 
 test('values print as Python would', () => {
     assert.equal(formatWatch([0, 1, -1]), '[0, 1, -1]');
     assert.equal(formatWatch(true), 'True');
     assert.equal(formatWatch(1 / 3), '0.3333');
+    assert.equal(formatWatch(null), 'None');
+    assert.equal(formatWatch({ val: 1, next: null }), "{'val': 1, 'next': None}");
 });
 
 test('an if, elif or while line gives its condition; other lines give none', () => {
@@ -58,6 +110,8 @@ test('a condition is true or false as Python tests it', () => {
     assert.equal(truthOf(3), true);
     assert.equal(truthOf([]), false, 'an empty list, as in while queue');
     assert.equal(truthOf([1]), true);
+    assert.equal(truthOf(null), false, 'None, as in while curr');
+    assert.equal(truthOf({ val: 1 }), true, 'a node, as in while curr');
     assert.equal(truthOf({toArray: () => []}), false, 'a math.js matrix');
     assert.equal(truthOf(undefined), null);
 });

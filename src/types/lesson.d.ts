@@ -2262,6 +2262,12 @@ export interface CodeRef {
    * SCENE / STEP codeRef. Expression returning the values the calls just made returned, keyed by each call's source text without spaces (e.g. {"h(start)": 6}). The Code tab shows each beside its call on the line and when the call is pointed at; a call with no entry shows nothing.
    */
   returnsExpr?: string;
+  /**
+   * SCENE / STEP codeRef. Values for names in the code that the run's table does not record as columns, each an expression over the scene's data (e.g. {"n": "5", "indegree": "dataTable('kahn', frame, 'indeg')"}). The Code tab reads them, with the scene's one-row input table, when it watches an expression or marks a condition ✅ / ❌; they win over a recorded column of the same name (for a run that records `i` as something other than the code's i).
+   */
+  codeNames?: {
+    [k: string]: string;
+  };
 }
 export interface ArrayMarker {
   /**
@@ -2409,6 +2415,12 @@ export interface CodeRef1 {
    * SCENE / STEP codeRef. Expression returning the values the calls just made returned, keyed by each call's source text without spaces (e.g. {"h(start)": 6}). The Code tab shows each beside its call on the line and when the call is pointed at; a call with no entry shows nothing.
    */
   returnsExpr?: string;
+  /**
+   * SCENE / STEP codeRef. Values for names in the code that the run's table does not record as columns, each an expression over the scene's data (e.g. {"n": "5", "indegree": "dataTable('kahn', frame, 'indeg')"}). The Code tab reads them, with the scene's one-row input table, when it watches an expression or marks a condition ✅ / ❌; they win over a recorded column of the same name (for a run that records `i` as something other than the code's i).
+   */
+  codeNames?: {
+    [k: string]: string;
+  };
 }
 export interface CodeRef2 {
   /**
@@ -2439,6 +2451,12 @@ export interface CodeRef2 {
    * SCENE / STEP codeRef. Expression returning the values the calls just made returned, keyed by each call's source text without spaces (e.g. {"h(start)": 6}). The Code tab shows each beside its call on the line and when the call is pointed at; a call with no entry shows nothing.
    */
   returnsExpr?: string;
+  /**
+   * SCENE / STEP codeRef. Values for names in the code that the run's table does not record as columns, each an expression over the scene's data (e.g. {"n": "5", "indegree": "dataTable('kahn', frame, 'indeg')"}). The Code tab reads them, with the scene's one-row input table, when it watches an expression or marks a condition ✅ / ❌; they win over a recorded column of the same name (for a run that records `i` as something other than the code's i).
+   */
+  codeNames?: {
+    [k: string]: string;
+  };
 }
 /**
  * An incremental step that adds/removes elements and configures sliders.
@@ -2664,6 +2682,12 @@ export interface CodeRef3 {
    * SCENE / STEP codeRef. Expression returning the values the calls just made returned, keyed by each call's source text without spaces (e.g. {"h(start)": 6}). The Code tab shows each beside its call on the line and when the call is pointed at; a call with no entry shows nothing.
    */
   returnsExpr?: string;
+  /**
+   * SCENE / STEP codeRef. Values for names in the code that the run's table does not record as columns, each an expression over the scene's data (e.g. {"n": "5", "indegree": "dataTable('kahn', frame, 'indeg')"}). The Code tab reads them, with the scene's one-row input table, when it watches an expression or marks a condition ✅ / ❌; they win over a recorded column of the same name (for a run that records `i` as something other than the code's i).
+   */
+  codeNames?: {
+    [k: string]: string;
+  };
 }
 /**
  * General discrete state player bound to an existing integer slider. No algorithm knowledge.
@@ -2708,6 +2732,12 @@ export interface CodeRef4 {
    * SCENE / STEP codeRef. Expression returning the values the calls just made returned, keyed by each call's source text without spaces (e.g. {"h(start)": 6}). The Code tab shows each beside its call on the line and when the call is pointed at; a call with no entry shows nothing.
    */
   returnsExpr?: string;
+  /**
+   * SCENE / STEP codeRef. Values for names in the code that the run's table does not record as columns, each an expression over the scene's data (e.g. {"n": "5", "indegree": "dataTable('kahn', frame, 'indeg')"}). The Code tab reads them, with the scene's one-row input table, when it watches an expression or marks a condition ✅ / ❌; they win over a recorded column of the same name (for a run that records `i` as something other than the code's i).
+   */
+  codeNames?: {
+    [k: string]: string;
+  };
 }
 export interface CodeFile {
   id: string;

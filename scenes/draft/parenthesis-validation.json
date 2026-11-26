@@ -3237,7 +3237,11 @@
       },
       "codeRef": {
         "file": "validator",
-        "lineExpr": "dataTable('trace', frame, 'line')"
+        "lineExpr": "dataTable('trace', frame, 'line')",
+        "codeNames": {
+          "closers": "{\")\": \"(\", \"]\": \"[\", \"}\": \"{\"}",
+          "text": "dataTable('input', 0, 'chars')"
+        }
       }
     },
     {
@@ -4002,7 +4006,11 @@
       },
       "codeRef": {
         "file": "validator",
-        "lineExpr": "dataTable('trace', frame, 'line')"
+        "lineExpr": "dataTable('trace', frame, 'line')",
+        "codeNames": {
+          "closers": "{\")\": \"(\", \"]\": \"[\", \"}\": \"{\"}",
+          "text": "dataTable('input', 0, 'chars')"
+        }
       }
     },
     {
@@ -4483,7 +4491,11 @@
       },
       "codeRef": {
         "file": "validator",
-        "lineExpr": "dataTable('trace', frame, 'line')"
+        "lineExpr": "dataTable('trace', frame, 'line')",
+        "codeNames": {
+          "closers": "{\")\": \"(\", \"]\": \"[\", \"}\": \"{\"}",
+          "text": "dataTable('input', 0, 'chars')"
+        }
       }
     },
     {
@@ -4977,7 +4989,11 @@
       },
       "codeRef": {
         "file": "validator",
-        "lineExpr": "dataTable('trace', frame, 'line')"
+        "lineExpr": "dataTable('trace', frame, 'line')",
+        "codeNames": {
+          "closers": "{\")\": \"(\", \"]\": \"[\", \"}\": \"{\"}",
+          "text": "dataTable('input', 0, 'chars')"
+        }
       }
     },
     {
@@ -5348,7 +5364,11 @@
       },
       "codeRef": {
         "file": "validator",
-        "lineExpr": "dataTable('trace', frame, 'line')"
+        "lineExpr": "dataTable('trace', frame, 'line')",
+        "codeNames": {
+          "closers": "{\")\": \"(\", \"]\": \"[\", \"}\": \"{\"}",
+          "text": "dataTable('input', 0, 'chars')"
+        }
       }
     },
     {
@@ -5676,7 +5696,11 @@
       },
       "codeRef": {
         "file": "validator",
-        "lineExpr": "dataTable('trace', frame, 'line')"
+        "lineExpr": "dataTable('trace', frame, 'line')",
+        "codeNames": {
+          "closers": "{\")\": \"(\", \"]\": \"[\", \"}\": \"{\"}",
+          "text": "dataTable('input', 0, 'chars')"
+        }
       }
     },
     {
@@ -6560,7 +6584,11 @@
       },
       "codeRef": {
         "file": "validator",
-        "lineExpr": "dataTable('trace', frame, 'line')"
+        "lineExpr": "dataTable('trace', frame, 'line')",
+        "codeNames": {
+          "closers": "{\")\": \"(\", \"]\": \"[\", \"}\": \"{\"}",
+          "text": "dataTable('input', 0, 'chars')"
+        }
       }
     },
     {
@@ -6826,7 +6854,11 @@
       },
       "codeRef": {
         "file": "validator",
-        "lineExpr": "dataTable('trace', frame, 'line')"
+        "lineExpr": "dataTable('trace', frame, 'line')",
+        "codeNames": {
+          "closers": "{\")\": \"(\", \"]\": \"[\", \"}\": \"{\"}",
+          "text": "dataTable('input', 0, 'chars')"
+        }
       }
     },
     {
@@ -7826,7 +7858,11 @@
       },
       "codeRef": {
         "file": "validator",
-        "lineExpr": "dataTable('trace', frame, 'line')"
+        "lineExpr": "dataTable('trace', frame, 'line')",
+        "codeNames": {
+          "closers": "{\")\": \"(\", \"]\": \"[\", \"}\": \"{\"}",
+          "text": "dataTable('input', 0, 'chars')"
+        }
       }
     },
     {
@@ -8328,7 +8364,11 @@
       },
       "codeRef": {
         "file": "validator",
-        "lineExpr": "dataTable('trace', frame, 'line')"
+        "lineExpr": "dataTable('trace', frame, 'line')",
+        "codeNames": {
+          "closers": "{\")\": \"(\", \"]\": \"[\", \"}\": \"{\"}",
+          "text": "dataTable('input', 0, 'chars')"
+        }
       }
     },
     {
@@ -9237,7 +9277,11 @@
       },
       "codeRef": {
         "file": "repair",
-        "lineExpr": "dataTable('trace', frame, 'line')"
+        "lineExpr": "dataTable('trace', frame, 'line')",
+        "codeNames": {
+          "pairs": "{\"(\": \")\", \"[\": \"]\", \"{\": \"}\"}",
+          "openers": "{\")\": \"(\", \"]\": \"[\", \"}\": \"{\"}"
+        }
       }
     },
     {
@@ -9927,7 +9971,11 @@
       },
       "codeRef": {
         "file": "repair",
-        "lineExpr": "dataTable('trace', frame, 'line')"
+        "lineExpr": "dataTable('trace', frame, 'line')",
+        "codeNames": {
+          "pairs": "{\"(\": \")\", \"[\": \"]\", \"{\": \"}\"}",
+          "openers": "{\")\": \"(\", \"]\": \"[\", \"}\": \"{\"}"
+        }
       }
     },
     {
@@ -10455,7 +10503,11 @@
       },
       "codeRef": {
         "file": "repair",
-        "lineExpr": "dataTable('trace', frame, 'line')"
+        "lineExpr": "dataTable('trace', frame, 'line')",
+        "codeNames": {
+          "pairs": "{\"(\": \")\", \"[\": \"]\", \"{\": \"}\"}",
+          "openers": "{\")\": \"(\", \"]\": \"[\", \"}\": \"{\"}"
+        }
       }
     },
     {
@@ -11388,7 +11440,11 @@
       },
       "codeRef": {
         "file": "repair",
-        "lineExpr": "dataTable('trace', frame, 'line')"
+        "lineExpr": "dataTable('trace', frame, 'line')",
+        "codeNames": {
+          "pairs": "{\"(\": \")\", \"[\": \"]\", \"{\": \"}\"}",
+          "openers": "{\")\": \"(\", \"]\": \"[\", \"}\": \"{\"}"
+        }
       }
     }
   ]

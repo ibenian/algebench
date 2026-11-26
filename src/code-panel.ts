@@ -30,7 +30,7 @@ import type { CodePrompt } from '/code-prompts.js';
 import { codeSections, sectionAt, sectionsOutline, sectionPrompt, STRUCTURE_MODES } from '/code-sections.js';
 import type { CodeSection, StructureMode } from '/code-sections.js';
 import { menuPlacement } from '/menu-placement.js';
-import { watchExpr, formatWatch, WatchError, conditionOf, truthOf, callReturns, returnText } from '/code-watch.js';
+import { watchExpr, formatWatch, WatchError, conditionOf, truthOf, callReturns, returnText, WATCH_SCOPE } from '/code-watch.js';
 import { createWatchStore } from '/watch-store.js';
 import { lessonId, formerLessonKeys } from '/lesson-id.js';
 import type { Watch } from '/watch-store.js';
@@ -428,8 +428,11 @@ export function setupCodePanel(): void {
         const row=Array.isArray(rows)?rows[0] as Record<string,unknown>|undefined:undefined;
         // The run's inputs (a one-row 'input' table) never change, so a run need not repeat them on every frame.
         const input=Array.isArray(data?.input)&&table!=='input'?data.input[0] as Record<string,unknown>|undefined:undefined;
-        const fixed=Object.fromEntries(Object.keys(input??{}).map(k=>[k,`dataTable('input', 0, '${k}')`]));
-        return table&&row?{table,names:Object.keys(row).filter(k=>k!=='line'&&k!=='message'),fixed}:null;
+        // And the code's names the lesson gives values for (codeRef.codeNames), a constant or another column: these
+        // win over a column of the same name (the run may record `i` as something else than the code's i).
+        const named=ref?.codeNames??{};
+        const fixed={...Object.fromEntries(Object.keys(input??{}).map(k=>[k,`dataTable('input', 0, '${k}')`])),...named};
+        return table&&row?{table,names:Object.keys(row).filter(k=>k!=='line'&&k!=='message'&&!Object.hasOwn(named,k)),fixed}:null;
     }
     /** A watch's value now, as a tag's text; throws a WatchError (or the evaluator's error) when it can't be had. */
     function watchText(expr:string):string {
@@ -587,7 +590,8 @@ export function setupCodePanel(): void {
         if(!compiled.has(expr))try{compiled.set(expr,compileExpr(expr));}catch{compiled.set(expr,null);}
         const fn=compiled.get(expr);
         if(!fn)throw new Error('Invalid code expression.');
-        return evalExpr(fn,0);
+        // Watches call the helpers that give them Python's meaning (code-watch.ts); a lesson's own expressions don't.
+        return evalExpr(fn,0,{extraScope:WATCH_SCOPE});
     }
     /**
      * A scene's codeRef names the file and line executing now: the panel follows that file when it changes

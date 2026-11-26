@@ -367,12 +367,14 @@ export function intervalLanes(input: [number, number][]): number[] {
 }
 export function mergeIntervalsTrace(input: [number, number][]) {
     const laneOf = intervalLanes(input);
+    // merged, start and end as the code holds them (its conditions read them); mStarts/mEnds/m for the drawing.
     const v = { k: -1, starts: input.map(iv => iv[0]), ends: input.map(iv => iv[1]), lanes: laneOf.slice(), mStarts: [] as number[], mEnds: [] as number[], m: 0,
+        merged: [] as number[][], start: 0, end: 0,
         // Line 5's check, kept until the next interval: cmp = 1 overlap, 0 no overlap, -1 merged empty, -2 not checked yet.
         // cmpStart/cmpEnd are the values compared, read before merged[-1] is extended.
         cmp: -2, cmpStart: 0, cmpEnd: 0, cmpIdx: -1, tip_cmp: '', tip_m: String.raw`\text{len}(${tt('merged')}) = 0` };
     const { trace, emit } = recorder(v);
-    const sync = (merged: [number, number][]) => { v.mStarts = merged.map(iv => iv[0]); v.mEnds = merged.map(iv => iv[1]); v.m = merged.length; };
+    const sync = (merged: [number, number][]) => { v.mStarts = merged.map(iv => iv[0]); v.mEnds = merged.map(iv => iv[1]); v.m = merged.length; v.merged = merged.map(iv => [...iv]); };
     emit(1, 'The input intervals, in the order given. Each column is one interval.');
     // Each interval keeps its lane through the sort: the lanes are permuted with it.
     const order = input.map((_, i) => i).sort((a, b) => input[a]![0] - input[b]![0]);
@@ -382,7 +384,7 @@ export function mergeIntervalsTrace(input: [number, number][]) {
     const merged: [number, number][] = [];
     emit(3, 'merged starts empty.');
     sorted.forEach(([start, end], k) => {
-        v.k = k; v.cmp = -2; v.tip_cmp = '';
+        v.k = k; v.start = start; v.end = end; v.cmp = -2; v.tip_cmp = '';
         emit(4, `Next interval: [${start},${end}].`);
         const last = merged.at(-1);
         const overlaps = !!last && start <= last[1];
@@ -646,10 +648,12 @@ export function trieTrace(words: string[], queries: string[]) {
     // The finished trie first, so every frame can mark nodes by their final index.
     const { nodes, children } = buildTrie(words);
     const total = nodes.length, made = new Set<number>([0]), ends = Array<number>(total).fill(0);
-    const v = { phase: 0, wi: -1, qi: -1, ci: -1, ch: '', text: [] as string[], cur: 0, count: 1, cond: -1, ends: ends.slice(), onPath: Array<number>(total).fill(0), result: '' };
+    // node: the node the code is at, as the code holds it ({children: its letters made so far, end}).
+    const nodeAt = (n: number) => ({ children: [...children[n]!].filter(([, c]) => made.has(c)).map(([ch]) => ch), end: ends[n] === 1 });
+    const v = { phase: 0, wi: -1, qi: -1, ci: -1, ch: '', text: [] as string[], cur: 0, count: 1, cond: -1, ends: ends.slice(), onPath: Array<number>(total).fill(0), result: '', node: nodeAt(0) };
     const { trace, emit } = recorder(v);
     const path: number[] = [];
-    const sync = () => { v.ends = ends.slice(); v.onPath = Array.from({ length: total }, (_, i) => path.includes(i) ? 1 : 0); v.count = made.size; };
+    const sync = () => { v.ends = ends.slice(); v.onPath = Array.from({ length: total }, (_, i) => path.includes(i) ? 1 : 0); v.count = made.size; v.node = nodeAt(v.cur); };
     sync();
     emit(7, 'Start with an empty root. Each node maps a letter to a child; a path from the root spells a prefix.');
     words.forEach((w, wi) => {
@@ -694,9 +698,10 @@ export function trieTrace(words: string[], queries: string[]) {
 export function trieSearchTrace(words: string[], searches: string[]) {
     const { nodes, children, ends } = buildTrie(words);
     const total = nodes.length, path: number[] = [0];
-    const v = { phase: 3, wi: -1, qi: -1, ci: -1, ch: '', text: [] as string[], cur: 0, count: total, cond: -1, ends: ends.slice(), onPath: Array<number>(total).fill(0), result: '' };
+    const nodeAt = (n: number) => ({ children: [...children[n]!.keys()], end: ends[n] === 1 });
+    const v = { phase: 3, wi: -1, qi: -1, ci: -1, ch: '', text: [] as string[], cur: 0, count: total, cond: -1, ends: ends.slice(), onPath: Array<number>(total).fill(0), result: '', node: nodeAt(0) };
     const { trace, emit } = recorder(v);
-    const sync = () => { v.onPath = Array.from({ length: total }, (_, i) => path.includes(i) ? 1 : 0); };
+    const sync = () => { v.onPath = Array.from({ length: total }, (_, i) => path.includes(i) ? 1 : 0); v.node = nodeAt(v.cur); };
     sync();
     emit(25, `The trie holds ${words.length} words. search asks whether a whole word is stored, not just a prefix.`);
     searches.forEach((q, qi) => {
@@ -1126,9 +1131,9 @@ export const ISLANDS_SOURCE = `def num_islands(grid):
     def dfs(r, c):
         if r < 0 or r >= rows or c < 0 or c >= cols:
             return
-        if grid[r][c] != "1":
+        if grid[r][c] != 1:
             return
-        grid[r][c] = "0"
+        grid[r][c] = 0
         dfs(r + 1, c)
         dfs(r - 1, c)
         dfs(r, c + 1)
@@ -1136,23 +1141,25 @@ export const ISLANDS_SOURCE = `def num_islands(grid):
 
     for r in range(rows):
         for c in range(cols):
-            if grid[r][c] == "1":
+            if grid[r][c] == 1:
                 count += 1
                 dfs(r, c)
     return count`;
 /**
- * Number of islands by flood fill: scan every cell; a "1" starts a new island, and dfs() visits it and every
- * land cell joined to it, recursing down, up, right, left, and marks each visited by overwriting it with "0". Cells are row-major indexes. Per
- * frame: grid (1/0 per cell, as the code holds it), island (which island sank each cell, 0 none), from (the
+ * Number of islands by flood fill: scan every cell; a 1 starts a new island, and dfs() visits it and every
+ * land cell joined to it, recursing down, up, right, left, and marks each visited by overwriting it with 0. Cells are row-major indexes. Per
+ * frame: grid (rows of 1/0, as the code holds it), cells (the same row-major, one per cell), island (which island sank each cell, 0 none), from (the
  * cell whose dfs() reached it, −1 none), stack (cells whose dfs() is running, 0/1 per cell), cur (the cell
  * dfs() is at, −1 none), scan (the outer loop's cell), r and c (the cell the code looks at), count.
  */
 export function islandsTrace(input: number[][]) {
     const rows = input.length, cols = input[0]!.length, n = rows * cols;
     const grid = input.flat(), island = Array<number>(n).fill(0), from = Array<number>(n).fill(-1), stack: number[] = [];
-    const v = { grid: grid.slice(), island: island.slice(), from: from.slice(), stack: Array<number>(n).fill(0), cur: -1, scan: -1, r: -1, c: -1, count: 0 };
+    // grid is the 2D grid the code indexes (grid[r][c]); cells the same values row-major, for the drawing.
+    const rowsOf = () => Array.from({ length: rows }, (_, r) => grid.slice(r * cols, (r + 1) * cols));
+    const v = { grid: rowsOf(), cells: grid.slice(), island: island.slice(), from: from.slice(), stack: Array<number>(n).fill(0), cur: -1, scan: -1, r: -1, c: -1, count: 0 };
     const { trace, emit } = recorder(v);
-    const sync = () => { v.grid = grid.slice(); v.island = island.slice(); v.from = from.slice(); v.stack = Array.from({ length: n }, (_, i) => stack.includes(i) ? 1 : 0); };
+    const sync = () => { v.grid = rowsOf(); v.cells = grid.slice(); v.island = island.slice(); v.from = from.slice(); v.stack = Array.from({ length: n }, (_, i) => stack.includes(i) ? 1 : 0); };
     const at = (r: number, c: number) => r * cols + c;
     emit(2, `A ${rows} × ${cols} grid: 1 is land, 0 is water. Islands are land joined up, down, left or right.`);
     emit(3, 'count = 0.');
@@ -1160,7 +1167,7 @@ export function islandsTrace(input: number[][]) {
         const i = at(r, c);
         stack.push(i); from[i] = parent; island[i] = v.count; grid[i] = 0;
         v.cur = i; v.r = r; v.c = c; sync();
-        emit(9, `dfs(${r}, ${c}): land, so mark it visited by overwriting it with "0": it is now part of island ${v.count} and will not be counted again.`);
+        emit(9, `dfs(${r}, ${c}): land, so mark it visited by overwriting it with 0: it is now part of island ${v.count} and will not be counted again.`);
         for (const [dr, dc, line] of [[1, 0, 10], [-1, 0, 11], [0, 1, 12], [0, -1, 13]] as const) {
             const nr = r + dr, nc = c + dc;
             if (nr < 0 || nr >= rows || nc < 0 || nc >= cols || grid[at(nr, nc)] !== 1) continue;
@@ -1173,9 +1180,9 @@ export function islandsTrace(input: number[][]) {
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
         const i = at(r, c);
         v.scan = i; v.r = r; v.c = c; v.cur = -1; sync();
-        if (grid[i] !== 1) { emit(16, `grid[${r}][${c}] is "0": ${island[i] ? `already visited with island ${island[i]}` : 'water'}, skip.`); continue; }
+        if (grid[i] !== 1) { emit(16, `grid[${r}][${c}] is 0: ${island[i] ? `already visited with island ${island[i]}` : 'water'}, skip.`); continue; }
         v.count++;
-        emit(17, `grid[${r}][${c}] is "1": land nothing has reached yet, a new island. count = ${v.count}.`);
+        emit(17, `grid[${r}][${c}] is 1: land nothing has reached yet, a new island. count = ${v.count}.`);
         emit(18, `Visit the whole island with a depth-first search from (${r}, ${c}).`);
         dfs(r, c, -1);
     }

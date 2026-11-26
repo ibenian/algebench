@@ -191,7 +191,8 @@ test('islands: counts the groups and labels every land cell with its group',()=>
  assert.ok(land.every(i=>isl[i]!>0)&&grid.flat().every((x,i)=>x===1||isl[i]===0));
  for(const i of land){const p=(f.from as number[])[i]!;if(p>=0){assert.equal(isl[p],isl[i]);assert.equal(Math.abs(Math.floor(p/cols)-Math.floor(i/cols))+Math.abs(p%cols-i%cols),1,'reached from a neighbour');}}
  assert.equal(new Set(land.map(i=>isl[i])).size,5);
- assert.ok((f.grid as number[]).every(x=>x===0),'dfs marks all land visited by overwriting it');
+ assert.ok((f.cells as number[]).every(x=>x===0),'dfs marks all land visited by overwriting it');
+ assert.deepEqual(f.grid,grid.map(r=>r.map(()=>0)),'grid is the 2D grid the code indexes, grid[r][c]');
  // A 1×1 island and an all-water grid.
  assert.equal(last(islandsTrace([[1]])).count,1);assert.equal(last(islandsTrace([[0,0],[0,0]])).count,0);
 });

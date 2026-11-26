@@ -53,6 +53,8 @@ function leapDoc(plan: Plan): string {
     return `**Conceptual leaps: ${plan.leaps.length}.** From the base solution (${plan.baseline.time} time, ${plan.baseline.space} space) to the final version (${plan.target.time} time, ${plan.target.space} space), one leap per step:\n\n${rows.join('\n')}`;
 }
 
+/** The code's names the run does not record but the conditions read: `n = len(nums)`, from the recorded `nums`. */
+const codeNames = (p: Part, c: Col): Json => /^\s*n = len\(nums\)$/m.test(p.source) && !('n' in (p.trace[0] ?? {})) ? { codeNames: { n: `arrayCount(${c('nums')})` } } : {};
 interface Part { id: string; title: string; description: string; source: string; file: string; trace: Frame[]; elements: (c: Col) => Json[]; sections: Json[]; annotations: Json[]; prompt: string; alternatives?: Json[] }
 /** A scene from its plan and its parts (one step each, each with its own table and code file). */
 function scene(plan: Plan, o: { title: string; description: string; markdown: string; prompt: string; parts: Part[] }): { scene: Json; files: Json[] } {
@@ -61,7 +63,7 @@ function scene(plan: Plan, o: { title: string; description: string; markdown: st
         const c = column(table(p.id));
         return { id: p.id, title: p.title, description: p.description, descriptionExpr: c('message'), prompt: p.prompt,
             sliders: [{ id: 'frame', label: 'Execution state', min: 0, max: p.trace.length - 1, step: 1, default: 0 }],
-            codeRef: { file: `${plan.id}-${p.id}`, lineExpr: c('line') }, ...(k ? { remove: CLEAR } : {}), add: p.elements(c) };
+            codeRef: { file: `${plan.id}-${p.id}`, lineExpr: c('line'), ...codeNames(p, c) }, ...(k ? { remove: CLEAR } : {}), add: p.elements(c) };
     });
     return {
         scene: { id: plan.id, title: o.title, description: o.description, range: RANGE, camera: { position: [0, 0, 16], target: [0, 0, 0] },

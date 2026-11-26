@@ -157,6 +157,8 @@ interface PatternScene {
     trace: Frame[]; input: Json; elements: Json[]; cameraX?: number;
     /** For a recursive function: the line a call lands on; the trace's `calls` column lists waiting call sites. */
     callEntryLine?: number;
+    /** Values for the code's names the trace doesn't record (codeRef.codeNames): name → expression. */
+    codeNames?: Record<string, string>;
     /** Steps after the run, each playing its own data table (`data`) with its own code locations. */
     more?: { steps: Json[]; data: Record<string, unknown[]>; locations: Json[] };
     /** The code's teaching structure (see section()) and its hover explanations (see doc(), docBlock(), docExpr()). */
@@ -250,7 +252,8 @@ function returnsRef(trace: Frame[], table = 'trace'): Json {
 function pattern(p: PatternScene) {
     const x = p.cameraX ?? 0;
     const prep = p.prep ?? [], after = p.after ?? [], CLEAR = [{ id: '*' }, { type: 'slider' }];
-    const runRef = { file: p.id, lineExpr: tr('line'), ...(p.callEntryLine ? { callsExpr: tr('calls'), callEntryLine: p.callEntryLine } : {}), ...returnsRef(p.trace) };
+    const runRef = { file: p.id, lineExpr: tr('line'), ...(p.callEntryLine ? { callsExpr: tr('calls'), callEntryLine: p.callEntryLine } : {}), ...returnsRef(p.trace),
+        ...(p.codeNames ? { codeNames: p.codeNames } : {}) };
     scenes.push({
         id: p.id, title: p.title, description: PROBLEMS[p.id]!.problem, range: RANGE,
         camera: { position: [x, 0, 16], target: [x, 0, 0] },
@@ -2419,6 +2422,9 @@ ${MD_TAIL}
 pattern({
     id: 'string-matching', title: 'Find a word fast (KMP string matching)', file: 'kmp.py', source: KMP_SOURCE,
     input: { text: [...IN.kmp.text], pattern: [...IN.kmp.pattern] }, trace: kmpTrace(IN.kmp.text, IN.kmp.pattern),
+    // The code calls the pattern p; ch is the text's letter at i (the search reads it, `for i, ch in enumerate(text)`).
+    // While the table builds, the run keeps the code's i in pi (its i is the search's).
+    codeNames: { p: inp('pattern'), ch: `arrayAt(${inp('text')}, ${tr('i')})`, i: `${tr('phase')} == 1 ? ${tr('pi')} : ${tr('i')}` },
     sections: [
         section(KMP_SOURCE, 'kmp-lps-start', 'Start the table with no borders', 'def build_lps(', 'lps, k = [0]', {
             hint: 'lps[0] is 0: one character has no proper border. k, the border being grown, starts empty.' }),
@@ -2674,6 +2680,8 @@ The **See the forest** step shows the run twice: the input graph on the left, it
     pattern({
         id: 'linked-list-reversal', title: 'Flip the links (linked list reversal)', file: 'reverse_list.py', source: LINKED_LIST_SOURCE,
         input: { values }, trace: linkedListTrace(values),
+        // The run records nodes by index, -1 for None; the code's curr is a node (truthy) or None (falsy).
+        codeNames: { curr: `${tr('curr')} < 0 ? null : {val: arrayAt(${inp('values')}, ${tr('curr')})}` },
         sections: [
             section(LINKED_LIST_SOURCE, 'll-node', 'A node: a value and a link', 'class Node:', 'self.next = next', {
                 hint: 'A node knows its value and the one node after it. Nothing points backwards, so reversing means rewriting the links.' }),
@@ -2949,7 +2957,7 @@ ${MD_TAIL}
 
 **Signal:** a 2D grid: islands, flood fill, regions, shortest moves.
 
-Treat each cell as a node whose neighbours are the cells up, down, left and right, then run DFS or BFS from it. Here: scan every cell, and when one is still land, count a new island and run a **depth-first search** from it: visit every land neighbour, recursively, marking each cell visited by overwriting it with "0" (a flood fill). Overwriting is the visited mark, so no cell is counted twice. Check bounds before you look at a neighbour.
+Treat each cell as a node whose neighbours are the cells up, down, left and right, then run DFS or BFS from it. Here: scan every cell, and when one is still land, count a new island and run a **depth-first search** from it: visit every land neighbour, recursively, marking each cell visited by overwriting it with 0 (a flood fill). Overwriting is the visited mark, so no cell is counted twice. Check bounds before you look at a neighbour.
 
 Each island gets its own colour as the search visits it, and each visited cell points back at the cell that reached it, so the search shows as a tree; pink cells are still on the recursion stack. Every cell is scanned once and visited at most once: O(rows × cols).
 
@@ -2960,11 +2968,11 @@ ${MD_TAIL}
         elements: [
             // The grid as a graph: one node per cell, laid out in rows and columns, showing the value the code holds.
             {
-                id: 'grid', type: 'graph', label: 'grid', lengthExpr: String(rows * cols), valueExpr: cell('grid'),
+                id: 'grid', type: 'graph', label: 'grid', lengthExpr: String(rows * cols), valueExpr: cell('cells'),
                 positionExpr: [`${x0} + mod(idx, ${cols}) * ${size}`, `${y0} - floor(idx / ${cols}) * ${size}`, '0'],
                 nodeShape: 'rect', nodeWidth: 0.9, nodeHeight: 0.9, nodeCornerRadius: 0.12, valueLabel: 'inside', showIndices: false,
                 // Gold where dfs() is, pink on its recursion stack, an island's colour once visited, sand for land, dark water.
-                colorExpr: `idx == ${tr('cur')} ? '${GOLD}' : (${cell('stack')} == 1 ? '${PINK}' : (${islandColor}(${cell('grid')} == 1 ? '#c8b98a' : '#2c4256')))`,
+                colorExpr: `idx == ${tr('cur')} ? '${GOLD}' : (${cell('stack')} == 1 ? '${PINK}' : (${islandColor}(${cell('cells')} == 1 ? '#c8b98a' : '#2c4256')))`,
                 // A visited cell points back at the cell whose dfs() reached it.
                 connectTo: { indexExpr: cell('from'), pinned: true, arrow: true, bendExpr: '0', color: '#e8e6da' },
                 markers: [marker('scan', tr('scan'), BLUE, `${tr('scan')} >= 0 and ${tr('cur')} < 0`)],
@@ -3325,7 +3333,8 @@ ${MD_TAIL}
                 descriptionExpr: `dataTable('topo_kahn', frame, 'message')`,
                 remove: [{ id: '*' }, { type: 'slider' }],
                 sliders: [{ id: 'frame', label: 'Execution state', min: 0, max: kahn.trace.length - 1, step: 1, default: 0 }],
-                codeRef: { file: 'topological-sort', lineExpr: `dataTable('topo_kahn', frame, 'line')` },
+                // The code's indegree is the run's indeg column.
+                codeRef: { file: 'topological-sort', lineExpr: `dataTable('topo_kahn', frame, 'line')`, codeNames: { indegree: kh('indeg') } },
                 add: kahnElements(kh),
             }],
             locations: kahn.trace.map((f, snapshot) => ({ line: f.line, scene: 'topological-sort', step: 'kahn', snapshot, label: `Kahn · ${f.message}` })),

@@ -181,16 +181,17 @@ def recorder(state):
     return trace, emit
 
 
-def code_ref(file, table, call_entry=None, trace=()):
+def code_ref(file, table, call_entry=None, trace=(), names=None):
     """A run's codeRef: its file and executing line, the waiting call sites for a recursive one (call_entry: its
     function's line), and the values calls returned when the trace records any. A frame with none gets {} so every
-    row has the column."""
+    row has the column. names (codeNames) gives a value to a name the code's conditions read that the trace does
+    not record: a constant, or an expression over the scene's data ({'target': '5'})."""
     col = lambda c: f"dataTable('{table}', frame, '{c}')"
     returns = any('returns' in f for f in trace)
     for f in trace if returns else ():
         f.setdefault('returns', {})
     return {'file': file, 'lineExpr': col('line'), **({'callsExpr': col('calls'), 'callEntryLine': call_entry} if call_entry else {}),
-            **({'returnsExpr': col('returns')} if returns else {})}
+            **({'returnsExpr': col('returns')} if returns else {}), **({'codeNames': names} if names else {})}
 
 
 def line_of(source, text, after=None):
@@ -298,13 +299,14 @@ class Ann:
 
 
 def run_scene(id, title, header, markdown, prompt, file, source, trace, elements, data=None, call_entry=None,
-              first=None, more=(), sections=(), annotations=()):
+              first=None, more=(), sections=(), annotations=(), names=None):
     """A scene that plays one recorded run: the frame slider, a caption from each frame's message, and the Code
     panel on the executing line (codeRef), with each line linked back to its frames. first retitles the run step
     ({'title', 'description'}); more adds steps that each play their own run from their own table, in the same code
     file: {'id', 'title', 'description', 'table', 'trace', 'elements'}, plus 'call_entry' (its function's line) for a
-    recursive one, for the Code panel's call arrows. sections is the code's teaching structure
-    (see section()); annotations its hover explanations (see doc(), doc_block(), doc_expr())."""
+    recursive one, for the Code panel's call arrows, and 'names' (as names). sections is the code's teaching structure
+    (see section()); annotations its hover explanations (see doc(), doc_block(), doc_expr()); names the values of names
+    the code's conditions read that the run does not record (see code_ref())."""
     sections = sections or code_sections(id)
     codeFiles.append({'id': id, 'path': f'graphs/{file}', 'language': 'python', 'source': source,
                       **({'sections': cover_lines(source, sections)} if sections else {}),
@@ -318,7 +320,7 @@ def run_scene(id, title, header, markdown, prompt, file, source, trace, elements
               'remove': [{'id': '*'}, {'type': 'slider'}],
               'sliders': [{'id': 'frame', 'label': 'Execution state', 'min': 0, 'max': len(m['trace']) - 1, 'step': 1, 'default': 0}],
               # A recursive run's step names its function's line (call_entry); its table's calls column lists the waiting call sites.
-              'codeRef': code_ref(id, m['table'], m.get('call_entry'), m['trace']),
+              'codeRef': code_ref(id, m['table'], m.get('call_entry'), m['trace'], m.get('names')),
               'add': m['elements']} for m in more]
     return {
         'id': id, 'title': title, 'description': trace[0]['message'], 'range': RANGE, 'camera': cam,
@@ -331,7 +333,7 @@ def run_scene(id, title, header, markdown, prompt, file, source, trace, elements
                    'add': elements}, *extra],
         'stepPlayback': {'slider': 'frame', 'intervalMs': 1200},
         # call_entry: a recursive run's function line; the trace's calls column lists the waiting call sites.
-        'codeRef': code_ref(id, 'trace', call_entry, trace),
+        'codeRef': code_ref(id, 'trace', call_entry, trace, names),
     }
 
 
@@ -623,6 +625,9 @@ def dfs_trace(n, edges):
                 emit(L('dfs(v)'), f'dfs({v}) has run out of neighbours and returns to dfs({u}), which '
                      + ('goes on to its next neighbour.' if vi < len(adj[u]) - 1 else 'has no neighbours left either.'))
                 st.update(u=u, v=v, vi=vi, check=1, adjU=adj[u])
+        # The loop asks for one more neighbour and finds none: the call ends here, before the caller resumes.
+        st.update(u=u, v=-1, vi=-1, check=-1, adjU=adj[u])
+        emit(L('for v in adj[u]'), f'{u} has no neighbours left to try: dfs({u}) returns.')
         st['done'] = [1 if i == u else x for i, x in enumerate(st['done'])]
         st['stack'] = st['stack'][:-1]; st['calls'] = st['calls'][:-1]
         back = st['stack'][-1] if st['stack'] else -1
@@ -680,6 +685,7 @@ def all_paths_trace(n, edges, start, target):
                 emit(L('if v not in path'), f'{v} is on the current path: going there would repeat a node. Skip it.')
                 continue
             st['check'] = 1
+            emit(L('if v not in path'), f'{v} is not on the path {arrow(st["path"])}: it is free.')
             st['path'] = st['path'] + [v]
             before = v in seen
             seen.add(v)
@@ -691,6 +697,8 @@ def all_paths_trace(n, edges, start, target):
             st.update(u=u, v=v, vi=vi, check=-1, adjU=adj[u])
             st['path'] = st['path'][:-1]
             emit(L('path.pop()'), f'Back in walk({u}): take {v} off the path again. That is the backtracking step: {v} is free for other routes.')
+        st.update(u=u, v=-1, vi=-1, check=-1, adjU=adj[u])
+        emit(line_of(DFS_SOURCE, 'for v in adj[u]', 'def walk(u)'), f'walk({u}) has tried every neighbour: it returns.')
         st['calls'] = st['calls'][:-1]
 
     seen, noted = {start}, []
@@ -850,7 +858,8 @@ The arrows show the **DFS tree**: each node points to the nodes it discovered. G
         data={'nodes': [{'x': x, 'y': y, 'adj': a} for (x, y), a in zip(DFS_POS, adj)]}, call_entry=line_of(DFS_SOURCE, 'def dfs(u)'),
         first={'title': 'Visit everything, one piece at a time', 'description': 'Deep first, with a permanent visited mark.'},
         more=[{'id': 'all-paths', 'title': 'Every path (backtracking)', 'description': f'All routes from 0 to {DFS_TARGET}: mark a node only while it is on the route.',
-               'table': 'dfs_paths', 'trace': atrace, 'elements': paths_elements, 'call_entry': line_of(DFS_SOURCE, 'def walk(u)')}])
+               'table': 'dfs_paths', 'trace': atrace, 'elements': paths_elements, 'call_entry': line_of(DFS_SOURCE, 'def walk(u)'),
+               'names': {'target': str(DFS_TARGET)}}])
 
 
 def loop_tip(values, vi):
@@ -949,14 +958,15 @@ def bfs_trace(n, edges, start=0):
 def bfs_path_trace(n, edges, start, target):
     """shortest_path from start to target. Per frame: u, v, vi, adjU, vTip, queue, state and kids0 … as in bfs_trace;
     parent (−1 none); path (the nodes collected walking back, then reversed); walk (the node the walk back is at,
-    −1 none); found (1 once the target is taken)."""
+    −1 none); found (1 once the target is taken); seen, the code's seen (state > 0)."""
     adj = adjacency(n, edges)
     L = lambda t: line_of(BFS_SOURCE, t, 'def shortest_path')
     st = {'u': -1, 'v': -1, 'vi': -1, 'parent': [-1] * n, 'queue': [], 'state': [0] * n, 'path': [], 'walk': -1, 'found': 0,
-          **{f'kids{i}': [] for i in range(n)}, 'adjU': [], 'vTip': ''}
+          **{f'kids{i}': [] for i in range(n)}, 'adjU': [], 'vTip': '', 'seen': [False] * n}
     trace, emit0 = recorder(st)
     def emit(line, message):
         st['vTip'] = loop_tip(adj[st['u']], st['vi']) if st['u'] >= 0 else ''
+        st['seen'] = [x > 0 for x in st['state']]  # the code's seen: reached (queued or processed)
         emit0(line, message)
     emit(L('parent = [-1] * n'), f'The plain BFS returns how far each node is, not how to get there. To rebuild a path, remember for each node where it was first reached from: parent, -1 for "none yet".')
     st['state'] = [1 if i == start else x for i, x in enumerate(st['state'])]
@@ -968,8 +978,9 @@ def bfs_path_trace(n, edges, start, target):
         st.update(u=u, v=-1, vi=-1, adjU=adj[u])
         emit(L('u = queue.popleft()'), f'Take {u} from the front.' + ('' if u == target else f' Not the target, {target}.'))
         if u == target:
+            emit(L('if u == target'), f'{u} is the target.')
             st['found'] = 1
-            emit(L('if u == target'), f'{u} is the target. It left the queue, so every nearer node left before it: its path is a shortest one. Stop here: '
+            emit(L('break  # taken'), f'{u} is the target. It left the queue, so every nearer node left before it: its path is a shortest one. Stop here: '
                  + (f'{" and ".join(map(str, st["queue"]))} still wait{"s" if len(st["queue"]) == 1 else ""} in the queue and never need{"s" if len(st["queue"]) == 1 else ""} processing.' if st['queue'] else 'the queue is empty anyway.'))
             break
         for vi, v in enumerate(adj[u]):
@@ -977,6 +988,7 @@ def bfs_path_trace(n, edges, start, target):
             if st['state'][v]:
                 emit(L('if not seen[v]'), f'{v} was already reached' + (f' (from {st["parent"][v]})' if st['parent'][v] >= 0 else '') + ': its parent stays as it is. The first way in is the shortest.')
                 continue
+            emit(L('if not seen[v]'), f'{v} has not been reached yet.')
             st['state'] = [1 if i == v else x for i, x in enumerate(st['state'])]
             st['parent'] = [u if i == v else x for i, x in enumerate(st['parent'])]
             st[f'kids{u}'] = st[f'kids{u}'] + [v]
@@ -1136,7 +1148,7 @@ This is the DFS scene's graph, from the same start. DFS went 0, 1, 3, 2, 5, 4, d
         data={'nodes': [{'x': x, 'y': y, 'adj': a} for (x, y), a in zip(DFS_POS, adj)]},
         first={'title': 'Distances, level by level', 'description': 'A queue hands nodes out in order of distance.'},
         more=[{'id': 'path', 'title': 'Rebuild the path', 'description': f'Record each node\'s parent, stop at the target ({BFS_TARGET}), and walk back.',
-               'table': 'bfs_path', 'trace': ptrace, 'elements': path_elements}])
+               'table': 'bfs_path', 'trace': ptrace, 'elements': path_elements, 'names': {'target': str(BFS_TARGET)}}])
 
 
 # ── 4. Count degrees: read the counts (the town judge), then peel by degree (a tree's centre) ──
@@ -1484,14 +1496,15 @@ Repeatedly remove the nodes whose degree has hit a threshold, updating their nei
               'treeNodes': [{'x': x, 'y': y, 'adj': a} for (x, y), a in zip(TREE_POS, tadj)],
               'treeNodes2': [{'x': x, 'y': y, 'adj': a} for (x, y), a in zip(TREE_POS, tadj2)]},
         first={'title': 'Read the counts (town judge)', 'description': 'Count in- and out-degrees, then find who everyone trusts.'},
+        names={'n': str(JUDGE_N)},
         more=[{'id': 'no-judge', 'title': 'Both halves matter (no judge)', 'description': 'Everyone trusts 2, but 2 trusts back: the out-degree decides.',
-               'table': 'deg_nojudge', 'trace': jt2,
+               'table': 'deg_nojudge', 'trace': jt2, 'names': {'n': str(JUDGE_N)},
                'elements': retabled(judge_elements, {'trace': 'deg_nojudge', 'people': 'people2'},
                                     {'trust': {'values': [f'({a}, {b})' for a, b in JUDGE2_TRUST]}})},
               {'id': 'peel', 'title': 'Peel by degree (tree centre)', 'description': "Peel a tree's leaves round by round to find its centre.",
-               'table': 'deg_peel', 'trace': ct, 'elements': center_elements},
+               'table': 'deg_peel', 'trace': ct, 'elements': center_elements, 'names': {'n': str(TREE_N)}},
               {'id': 'two-centres', 'title': 'A tree with two centres', 'description': 'One node fewer: the longest path has an odd number of edges.',
-               'table': 'deg_peel2', 'trace': ct2,
+               'table': 'deg_peel2', 'trace': ct2, 'names': {'n': str(TREE2_N)},
                'elements': retabled(center_elements, {'deg_peel': 'deg_peel2', 'treeNodes': 'treeNodes2'},
                                     {'tree': {'lengthExpr': str(TREE2_N)}, 'degree': {'lengthExpr': str(TREE2_N)},
                                      'tree-edges': {'values': [f'({u}, {v})' for u, v in TREE2_EDGES]}})}])
@@ -1589,6 +1602,16 @@ FILL_START, FILL_COLOR = (1, 1), 3
 DIRS = [(1, 0), (-1, 0), (0, 1), (0, -1)]
 
 
+def grid_recorder(st, name, rows, cols):
+    """recorder(st) for a grid run whose frames also record the grid as the code holds it: name (image, grid), the
+    flattened img column cut back into rows, so the code's conditions can read name[r][c]."""
+    trace, emit0 = recorder(st)
+    def emit(line, message):
+        st[name] = [st['img'][k:k + cols] for k in range(0, rows * cols, cols)]
+        emit0(line, message)
+    return trace, emit
+
+
 def grid_trace(image, start, color):
     """Flood fill by recursive DFS. Cells are numbered row by row (r * cols + c). Per frame: img, the pixel values
     flattened; r, c, the call the code is in, and cur its cell (−1 off the grid or none); d, the direction being
@@ -1601,7 +1624,7 @@ def grid_trace(image, start, color):
     old = img[sr * cols + sc]
     st = {'img': list(img), 'r': -1, 'c': -1, 'cur': -1, 'd': -1, 'from': -1, 'ok': -1, 'checkText': 'check: —',
           'stack': [], 'calls': [], 'old': old}
-    trace, emit = recorder(st)
+    trace, emit = grid_recorder(st, 'image', rows, cols)
     emit(L('rows, cols ='), f'A {rows} × {cols} image. Fill the region around ({sr}, {sc}) with colour {color}.')
     emit(L('old = image[sr][sc]'), f'old = {old}: the colour being replaced. The region is every cell of colour {old} joined to the start side by side.')
     emit(L('if old == color'), f'{old} is not {color}, so there is work to do (filling with the same colour would never stop marking).')
@@ -1613,9 +1636,10 @@ def grid_trace(image, start, color):
         why = 'off the image' if not inside else (f'colour {st["img"][r * cols + c]}, not {old}' if st['img'][r * cols + c] != old else '')
         st['ok'] = 0 if why else 1
         st['checkText'] = ('✗ ' + why) if why else f'✓ colour {old}: fill it'
-        # A call that returns at once is one frame: its check and its return together.
-        emit(L('if not (0 <= r < rows'), f'fill({r}, {c}): ' + (f'{why}, so it returns at once.' if why else f'colour {old}, part of the region.'))
-        if not why:
+        emit(L('if not (0 <= r < rows'), f'fill({r}, {c}): ' + (f'{why}.' if why else f'colour {old}, part of the region.'))
+        if why:
+            emit(line_of(GRID_SOURCE, 'return', 'def fill(r, c)'), f'fill({r}, {c}) returns at once: nothing to fill there.')
+        else:
             st['img'] = [color if i == r * cols + c else x for i, x in enumerate(st['img'])]
             emit(L('image[r][c] = color'), f'Colour ({r}, {c}) with {color}. It no longer matches {old}, so no other path can enter it again: the colour is the visited mark.')
             for d, (dr, dc) in enumerate(DIRS):
@@ -1649,7 +1673,7 @@ def grid_bfs_trace(image, start, color):
     st = {'img': list(img), 'r': -1, 'c': -1, 'cur': -1, 'd': -1, 'nr': -1, 'nc': -1, 'nbr': -1, 'ok': -1,
           'checkText': 'check: —', 'queue': [], 'old': old,
           'ring': [-1] * (rows * cols)}   # each painted cell's distance from the start, in steps: its ring
-    trace, emit = recorder(st)
+    trace, emit = grid_recorder(st, 'image', rows, cols)
     paint = lambda i: [color if j == i else x for j, x in enumerate(st['img'])]
     def set_ring(i, k): st['ring'] = [k if j == i else x for j, x in enumerate(st['ring'])]
     emit(L('rows, cols ='), f'The same image, filled level by level from ({sr}, {sc}).')
@@ -1702,7 +1726,7 @@ def islands_trace(image):
     img = [x for row in image for x in row]
     at = lambda r, c: r * cols + c
     st = {'img': list(img), 'isle': [0] * (rows * cols), 'r': -1, 'c': -1, 'cur': -1, 'count': 0, 'size': 0, 'checkText': 'check: —'}
-    trace, emit = recorder(st)
+    trace, emit = grid_recorder(st, 'grid', rows, cols)
     emit(L('rows, cols ='), 'The same shapes as a map of 1s and 0s: 1 is land, 0 is water (the cells that held the other colour are water now). How many islands (groups of land joined side by side)?')
     emit(L('count = 0'), 'No island counted yet.')
     def sink(r, c, cells, frm=None):
@@ -2019,10 +2043,11 @@ Gold is the call running now, pink cells wait on the call stack, and the edge fr
         'flood_fill.py', GRID_SOURCE, trace, elements, annotations=grid_annotations(),
         data={'cells': cells, 'orangeCells': ocells}, call_entry=line_of(GRID_SOURCE, 'def fill(r, c)'),
         first={'title': 'Flood fill by DFS (recursion)', 'description': 'Flood fill with a recursive DFS: one path deep, then back up.'},
+        names={'color': str(color), 'rows': str(rows), 'cols': str(cols)},
         more=[{'id': 'bfs', 'title': 'Flood fill by BFS (queue)', 'description': 'The same fill with a queue: the region grows in rings.',
-               'table': 'ff_bfs', 'trace': bfs_trace, 'elements': bfs_elements},
+               'table': 'ff_bfs', 'trace': bfs_trace, 'elements': bfs_elements, 'names': {'color': str(color), 'rows': str(rows), 'cols': str(cols)}},
               {'id': 'islands', 'title': 'Count the islands', 'description': 'Scan every cell; fill from each land cell not yet reached.',
-               'table': 'ff_islands', 'trace': isl_trace, 'elements': island_elements},
+               'table': 'ff_islands', 'trace': isl_trace, 'elements': island_elements, 'names': {'rows': str(rows), 'cols': str(cols)}},
               {'id': 'multi-source', 'title': 'Many starts at once (rotting oranges)', 'description': 'Every source in the queue first; one ring per minute.',
                'table': 'ff_rot', 'trace': rtrace, 'elements': rot_elements}])
 
@@ -2193,13 +2218,18 @@ def ladder_annotations():
 def lock_trace(deadends, target, digits):
     """open_lock(deadends, target, digits). Per frame: cur (the node of the state taken; −1 none), state and turns;
     mark (per node: 0 unseen, 1 queued, 2 expanded, 3 a dead end); kids0 … (per node, the nodes it discovered);
-    queue (as 'state:turns'); nxt (the candidate, or —) and nxtAt (its node; −1 none); test; result."""
+    queue (as 'state:turns'); nxt (the candidate, or —) and nxtAt (its node; −1 none); test; result; seen (the code's
+    seen set, sorted; [] before it exists)."""
     L = lambda t: line_of(WL_SOURCE, t, 'def open_lock(')
     at = {x: k for k, x in enumerate(LOCK_STATES)}
     N = len(LOCK_STATES)
     st = {'cur': -1, 'state': '—', 'turns': 0, 'mark': [0] * N, 'queue': [], 'nxt': '—', 'nxtAt': -1, 'test': '', 'result': '—',
-          **{f'kids{i}': [] for i in range(N)}}
-    trace, emit = recorder(st)
+          **{f'kids{i}': [] for i in range(N)}, 'seen': []}
+    trace, emit0 = recorder(st)
+    def emit(line, message):
+        st['seen'] = sorted(seen) if seen is not None else []   # the code's seen set, once it exists
+        emit0(line, message)
+    seen = None
     setm = lambda x, v: [v if k == at[x] else y for k, y in enumerate(st['mark'])]
     start = '0' * len(target)
     emit(L('def open_lock('), f'A lock with {len(target)} dials of {digits} digits each, showing {start}. One move turns one dial one click, either way, and it wraps round. '
@@ -2237,6 +2267,7 @@ def lock_trace(deadends, target, digits):
                 if not new:
                     emit(L('if nxt not in seen'), f'{how} gives {nxt}, ' + ('a dead end: it was put in seen at the start. Skip it.' if nxt in deadends else 'already seen. Skip it.'))
                     continue
+                emit(L('if nxt not in seen'), f'{how} gives {nxt}: not seen yet.')
                 seen.add(nxt); queue.append((nxt, turns + 1)); came[nxt] = state
                 st['mark'] = setm(nxt, 1); st[f'kids{at[state]}'] = st[f'kids{at[state]}'] + [at[nxt]]
                 st['queue'] = [f'{a}:{b}' for a, b in queue]
@@ -2244,6 +2275,13 @@ def lock_trace(deadends, target, digits):
         st['mark'] = setm(state, 2)
         st.update(nxt='—', nxtAt=-1, test='')
     return trace
+
+
+def text_literal(value):
+    """A string, or a list of strings, written as a math.js literal for a codeRef's codeNames."""
+    if isinstance(value, str):
+        return "'" + value + "'"
+    return '[' + ', '.join(text_literal(v) for v in value) + ']'
 
 
 def ladder_sections():
@@ -2372,8 +2410,11 @@ Once those are answered, the code is BFS with two changes. There is no adjacency
               # The middle column sits higher, so an arrow between the outer columns (a dial wrapping round) passes under it.
               'lockNodes': [{'name': x, 'x': -5.2 + 2.2 * (k % 3), 'y': 3.4 - 1.5 * (k // 3) + (0.6 if k % 3 == 1 else 0)} for k, x in enumerate(LOCK_STATES)]},
         first={'title': 'Word Ladder: generate the neighbours', 'description': 'BFS over words; each word appears when it is discovered.'},
+        names={'begin': text_literal(WL_BEGIN), 'end': text_literal(WL_END), 'words': text_literal(sorted(set(WL_WORDS)))},
         more=[{'id': 'lock', 'title': 'Open the Lock: states from arithmetic, dead ends in seen',
-               'description': 'Two dials of three digits; both short ways to the target are blocked.', 'table': 'lock', 'trace': ltrace, 'elements': lock_elements}])
+               'description': 'Two dials of three digits; both short ways to the target are blocked.', 'table': 'lock', 'trace': ltrace, 'elements': lock_elements,
+               'names': {'target': text_literal(LOCK_TARGET), 'start': text_literal('0' * len(LOCK_TARGET)), 'digits': str(LOCK_DIGITS),
+                         'deadends': text_literal(LOCK_DEAD)}}])
 
 
 # ── 6. Is there a cycle? DFS with three states on a directed graph, then DFS that skips its parent on an undirected one ──
@@ -2442,7 +2483,8 @@ UND_N, UND_EDGES = 6, [(0, 1), (1, 2), (3, 4), (4, 5), (5, 3)]
 def cycle_trace(n, edges, directed):
     """DFS cycle detection. Per frame: u (the call running, −1 none), v and vi (the neighbour and its place in
     adj[u], −1 none), adjU and vTip; state (directed: 0 new, 1 on the path, 2 done; undirected: 0/1 visited, with
-    on-path nodes as 1 too) and path (the nodes of the calls not yet returned); parent (undirected); checkText;
+    on-path nodes as 1 too) and path (the nodes of the calls not yet returned); parent (undirected); visited
+    (undirected: the code's visited, state == 1); checkText;
     calls (call-site lines); kids0 … (the DFS tree); cyc (the edges of the cycle found, as [u, v] pairs) and
     result."""
     fn = 'def has_cycle(' if directed else 'def has_cycle_undirected('
@@ -2458,10 +2500,12 @@ def cycle_trace(n, edges, directed):
         if not directed: adj[b].append(a)
     adj = [a if directed else sorted(a) for a in adj]
     st = {'u': -1, 'v': -1, 'vi': -1, 'adjU': [], 'vTip': '', 'state': [0] * n, 'path': [], 'parent': -1, 'checkText': 'check: —',
-          'calls': [], **{f'kids{i}': [] for i in range(n)}, 'cyc': [], 'result': '—'}
+          'calls': [], **{f'kids{i}': [] for i in range(n)}, 'cyc': [], 'result': '—', **({} if directed else {'visited': [False] * n})}
     trace, emit0 = recorder(st)
-    def emit(line, message):
-        st['vTip'] = loop_tip(adj[st['u']], st['vi']) if st['u'] >= 0 else ''
+    def emit(line, message, tip=True):
+        st['vTip'] = loop_tip(adj[st['u']], st['vi']) if st['u'] >= 0 and tip else ''
+        if not directed:
+            st['visited'] = [x == 1 for x in st['state']]   # the code's visited
         emit0(line, message)
     setstate = lambda i, k: [k if j == i else x for j, x in enumerate(st['state'])]
     emit(L('state = [0]' if directed else 'visited = [False]'), 'Every node starts new.' if directed else 'No node visited yet.')
@@ -2527,8 +2571,9 @@ def cycle_trace(n, edges, directed):
         st.update(u=-1, v=-1, vi=-1, adjU=[], checkText='check: —')
         if st['state'][s0]:
             st['checkText'] = (f'state[{s0}] = {st["state"][s0]}: not new' if directed else f'visited[{s0}] = True')
+            st['u'] = s0   # the loop's u, which the check reads
             emit(L('if state[u] == 0 and dfs(u)' if directed else 'if not visited[u] and dfs(u, -1)'),
-                 f'{s0} was reached by an earlier search, which found no cycle through it: no new search from it.')
+                 f'{s0} was reached by an earlier search, which found no cycle through it: no new search from it.', tip=False)
             continue
         emit(L('for u in range(n)'), f'Start a search from {s0}.' if s0 == 0 else
              f'{s0} is still new: the earlier search never reached it. The graph is in pieces, so start another search from {s0}.')
@@ -4239,8 +4284,9 @@ Both find the same total, **23**, here even the same tree: with distinct weights
               'mstEdges': [{'name': f'{w}:{a}–{b}', 'pair': [a, b]} for a, b, w in MST_EDGES],
               'ufPalette': [{'c': col} for col in UF_PALETTE]},
         first={'title': 'Kruskal: cheapest edge first', 'description': 'Take each edge that joins two groups.'},
+        names={'n': str(MST_N)},
         more=[{'id': 'prim', 'title': 'Prim: grow one tree', 'description': 'Always add the cheapest edge leaving the tree.',
-               'table': 'mst_prim', 'trace': ptrace, 'elements': prim}])
+               'table': 'mst_prim', 'trace': ptrace, 'elements': prim, 'names': {'n': str(MST_N)}}])
 
 
 # ── 11. Dijkstra: a min-heap pops the closest unsettled node; relaxing its edges may shorten its neighbours' distances ──
@@ -5811,8 +5857,14 @@ Watch dist[1][0]: only node 3 has an edge into 0, so the cell stays ∞ until k 
         sections=floyd_warshall_sections(), annotations=floyd_warshall_annotations(),
         data={'fwNodes': nodes},
         first={'title': 'Allow one more stop per pass', 'description': 'Start from the edges, then let each node in turn be a stop.'},
+        # The code's dist: the flattened d column as rows, with UNREACHED read as float('inf').
+        names={'dist': '[' + ', '.join('[' + ', '.join(
+            f"(arrayAt({tr('d')}, {r * FW_N + c}) >= {UNREACHED} ? Infinity : arrayAt({tr('d')}, {r * FW_N + c}))" for c in range(FW_N)) + ']'
+            for r in range(FW_N)) + ']'},
         more=[{'id': 'path', 'title': 'Which path? Follow the next hops', 'description': 'Rebuild the path from 0 to 3 out of one table.',
-               'table': 'fw_path', 'trace': ptrace, 'elements': path_elements}])
+               'table': 'fw_path', 'trace': ptrace, 'elements': path_elements,
+               # path() only reads the finished table: the code's nxt, with -1 for no path.
+               'names': {'nxt': str([[-1 if x is None else x for x in row] for row in final_nxt])}}])
     scene['proof'] = floyd_warshall_proof()
     return scene
 
@@ -6461,12 +6513,12 @@ def scc_trace(n, edges):
     """Tarjan's algorithm. Per frame: u, v (vi its place in adj[u]); disc, low (−1 unset); onStack (0/1); stack (the
     nodes not yet assigned); cstack and calls (the waiting calls and their call sites); comp (per node, its
     component's number; −1 none) and components (as text); timer; test; adjU; lowHit, w (the node just popped);
-    kids0 … (tree edges)."""
+    kids0 … (tree edges); s, the node the loop at the bottom is at (−1 before it)."""
     adj = [sorted(v for a, v in edges if a == u) for u in range(n)]
     L = lambda t: line_of(SCC_SOURCE, t)
     st = {'u': -1, 'v': -1, 'vi': -1, 'disc': [-1] * n, 'low': [-1] * n, 'onStack': [0] * n, 'stack': [], 'cstack': [], 'calls': [],
           'comp': [-1] * n, 'components': [], 'timer': 0, 'test': '', 'adjU': [], 'lowHit': -1, 'w': -1,
-          **{f'kids{i}': [] for i in range(n)}}
+          **{f'kids{i}': [] for i in range(n)}, 's': -1}   # s: the node the loop at the bottom is at (-1 before it)
     trace, emit = recorder(st)
     setl = lambda arr, i, x: [x if k == i else y for k, y in enumerate(st[arr])]
     emit(L('disc = [-1] * n'), f'disc[u]: the time DFS first reaches u, −1 until then. The edges are directed: adj = {adj}.')
@@ -6552,7 +6604,7 @@ def scc_trace(n, edges):
 
     first_skip = True
     for s0 in range(n):
-        st.update(u=-1, v=-1, vi=-1, test='', adjU=[], lowHit=-1, w=-1)
+        st.update(u=-1, v=-1, vi=-1, test='', adjU=[], lowHit=-1, w=-1, s=s0)
         if st['disc'][s0] != -1:
             if first_skip:
                 emit(L('if disc[s] == -1'), f'{s0} was reached by the search from 0, as was every other node. On a directed graph one start often does not reach everything, so the loop tries them all.')
@@ -7102,7 +7154,8 @@ It is also called the **component graph**. It cannot contain a cycle: a cycle th
         'Explain strongly connected components and Tarjan\'s algorithm: the stack of unassigned nodes, why an edge to a node on the stack lowers low[u] and an edge to a node off the stack is ignored, and why low[u] == disc[u] marks the first node of a component. Ask the learner to predict which nodes are popped, and what would go wrong with a plain visited test. In the first step (Kosaraju), ask why the node that finishes last is a safe place to start the second search, what reversing the edges changes and what it leaves alone, and why a search on the reversed graph cannot leak into a component already numbered. Then compare the two: Kosaraju is two plain passes and a reversed copy, Tarjan one pass with low-links, and they report the components in opposite orders. Compare both with bridge-finding. In the third step (the condensation), ask which edges survive and why, why a set is used, and why the result can never contain a cycle; ask what it is good for (topological order and DP on a graph that had cycles).',
         'tarjan_scc.py', SCC_SOURCE, trace, elements, sections=scc_sections(), annotations=scc_annotations(),
         data={'sccNodes': [{'x': x, 'y': y, 'adj': a} for (x, y), a in zip(SCC_POS, adj)]}, call_entry=line_of(SCC_SOURCE, 'def dfs(u)'),
-        first={'title': 'Tarjan: one DFS and a stack', 'description': 'Two cycles and a sink: which nodes reach each other?'})
+        first={'title': 'Tarjan: one DFS and a stack', 'description': 'Two cycles and a sink: which nodes reach each other?'},
+        names={'on_stack': tr('onStack')})   # recorded as onStack, 0/1
     # Kosaraju's run comes first: it needs nothing beyond a plain DFS. Tarjan's step then clears the view for its own
     # run and names its own code file, which was the scene's.
     first, kosaraju = kosaraju_step()
@@ -7152,12 +7205,16 @@ def euler_trace(n, edges):
     """Hierholzer's algorithm. Per frame: u, v (the running call's node and the edge end just taken; −1 none); eu, ev
     (the edge being added or used); diff; adjU (what is left of adj[u]); used0 … (per node, the edge ends used so
     far); ord0 … (per node, aligned with its full list: the edge's place in the final path, '' until the end);
-    stack and calls; path; start; test."""
+    stack and calls; path; start; test; scan (the node the start loop checks; u too, while it runs); adj (what is
+    left of every list)."""
     full = [[v for a, v in edges if a == u] for u in range(n)]
     L = lambda t: line_of(EUL_SOURCE, t)
     st = {'u': -1, 'v': -1, 'eu': -1, 'ev': -1, 'diff': [0] * n, 'adjU': [], 'stack': [], 'calls': [], 'path': [], 'start': -1, 'test': '',
-          'scan': -1, **{f'used{i}': [] for i in range(n)}, **{f'ord{i}': [''] * len(full[i]) for i in range(n)}}
-    trace, emit = recorder(st)
+          'scan': -1, **{f'used{i}': [] for i in range(n)}, **{f'ord{i}': [''] * len(full[i]) for i in range(n)}, 'adj': [[] for _ in range(n)]}
+    trace, emit0 = recorder(st)
+    def emit(line, message):
+        st['adj'] = [list(a) for a in adj]   # the code's adj: what is left of every list
+        emit0(line, message)
     adj = [[] for _ in range(n)]
     emit(L('adj = [[] for _ in range(n)]'), f'An Euler path uses every edge exactly once. The {len(edges)} edges are directed. First build the lists.')
     emit(L('diff = [0] * n'), 'diff[u] will be out-degree minus in-degree: how many more edges leave u than enter it.')
@@ -7171,7 +7228,7 @@ def euler_trace(n, edges):
     emit(L('start = 0'), f'diff = {st["diff"]}. A path that uses every edge enters and leaves each node equally often, except that it leaves its first node once more and enters its last once more. '
          'If every diff is 0, any node with an edge can start (and the path is a circuit).')
     for u in range(n):
-        st['scan'] = u
+        st.update(scan=u, u=u)   # the loop's u, which the check reads
         if st['diff'][u] == 1:
             st['test'] = f'diff[{u}] == 1 → True'
             emit(L('if diff[u] == 1'), f'diff[{u}] = +1: one more edge out than in. The path must start at {u}.')
@@ -7180,7 +7237,7 @@ def euler_trace(n, edges):
         elif st['diff'][u] == -1:
             st['test'] = f'diff[{u}] == 1 → False'
             emit(L('if diff[u] == 1'), f'diff[{u}] = −1: one more edge in than out. The path must end at {u}.')
-    st.update(scan=-1, test='')
+    st.update(scan=-1, u=-1, test='')
     emit(L('path = []'), f'Exactly one +1 and one −1, all others 0: a path can exist. It starts at {st["start"]}.')
 
     def walk(u, site):
@@ -7344,7 +7401,8 @@ With no exceptions the path returns to where it began: an **Euler circuit**. For
         'Explain Euler paths: the degree condition for one to exist, and Hierholzer\'s algorithm, which writes a node down only when no edge is left out of it and reverses at the end. Ask the learner where the path must start and end from the degrees, to predict which node is written first, and why appending on the way in fails here. Contrast using every edge once with visiting every node once.',
         'euler_path.py', EUL_SOURCE, trace, elements, sections=euler_sections(), annotations=euler_annotations(),
         data={'eulNodes': [{'x': x, 'y': y, 'adj': a} for (x, y), a in zip(EUL_POS, full)]}, call_entry=line_of(EUL_SOURCE, 'def walk(u)'),
-        first={'title': 'Hierholzer: walk until stuck, write backwards', 'description': 'Two triangles, a link and a dead end: use all eight edges once.'})
+        first={'title': 'Hierholzer: walk until stuck, write backwards', 'description': 'Two triangles, a link and a dead end: use all eight edges once.'},
+        names={'edges': str([list(e) for e in EUL_EDGES])})
 
 
 # ── Max flow: Edmonds-Karp on a residual capacity matrix; the second path has to undo part of the first ──
@@ -7388,7 +7446,7 @@ def max_flow_trace():
     flattened) and capOn (0/1 per cell: has room); hit (the flat cell being read or written; −1 none) and hit2 (its
     mirror, when both are written); changed (0/1 per cell, in this round's update); fl0 … (per node, the flow on each
     of its original edges, as 'flow / capacity'); mark (flat, per original edge: 0 none, 1 in the BFS tree, 2 in it
-    backwards, 3 on the path, 4 on the path backwards); test."""
+    backwards, 3 on the path, 4 on the path backwards); test; cap (the residual matrix as the code holds it)."""
     n, s, t = MF_N, MF_S, MF_T
     L = lambda text, after=None: line_of(MF_SOURCE, text, after)
     orig = {(a, b): c for a, b, c in MF_EDGES}
@@ -7402,6 +7460,7 @@ def max_flow_trace():
 
     def emit(line, message):
         st['capText'] = [str(x) for row in cap for x in row]
+        st['cap'] = [list(row) for row in cap]   # the code's cap, as rows
         st['capOn'] = [1 if x > 0 else 0 for row in cap for x in row]
         for i in range(n):
             st[f'fl{i}'] = [f'{orig[(i, b)] - cap[i][b]} / {orig[(i, b)]}' for b in out[i]]
@@ -7603,7 +7662,8 @@ The matrix on the right is `cap`, the room left, which is the only thing the cod
         'Explain max flow with Edmonds-Karp: capacities, augmenting paths found by BFS, the bottleneck, and above all why a reverse edge is needed so that a later path can take flow back. Ask the learner what the plain greedy would return here, to predict the bottleneck of each path, and to read round 2\'s backward step in words. Then connect the end state to the minimum cut and to bipartite matching.',
         'max_flow.py', MF_SOURCE, trace, elements, sections=max_flow_sections(), annotations=max_flow_annotations(),
         data={'mfNodes': [{'x': x, 'y': y, 'adj': a} for (x, y), a in zip(MF_POS, out)]},
-        first={'title': 'Edmonds-Karp: find a path, push, repeat', 'description': 'Three rounds; the second has to undo part of the first.'})
+        first={'title': 'Edmonds-Karp: find a path, push, repeat', 'description': 'Three rounds; the second has to undo part of the first.'},
+        names={'n': str(MF_N), 's': str(MF_S), 't': str(MF_T)})
 
 
 # ── Which shortest-path algorithm? A decision tree over the six, and six problems to place on it ──

@@ -7016,7 +7016,11 @@
           "sliders": [
             {"id": "frame", "label": "Execution state", "min": 0, "max": 94, "step": 1, "default": 0}
           ],
-          "codeRef": {"file": "jump-game-ii-base", "lineExpr": "dataTable('base', frame, 'line')"},
+          "codeRef": {
+            "file": "jump-game-ii-base",
+            "lineExpr": "dataTable('base', frame, 'line')",
+            "codeNames": {"n": "arrayCount(dataTable('base', frame, 'nums'))"}
+          },
           "remove": [
             {"id": "*"},
             {"type": "slider"}
@@ -7101,7 +7105,11 @@
           "sliders": [
             {"id": "frame", "label": "Execution state", "min": 0, "max": 77, "step": 1, "default": 0}
           ],
-          "codeRef": {"file": "jump-game-ii-leap-1", "lineExpr": "dataTable('leap_1', frame, 'line')"},
+          "codeRef": {
+            "file": "jump-game-ii-leap-1",
+            "lineExpr": "dataTable('leap_1', frame, 'line')",
+            "codeNames": {"n": "arrayCount(dataTable('leap_1', frame, 'nums'))"}
+          },
           "remove": [
             {"id": "*"},
             {"type": "slider"}
@@ -7196,7 +7204,11 @@
           "sliders": [
             {"id": "frame", "label": "Execution state", "min": 0, "max": 44, "step": 1, "default": 0}
           ],
-          "codeRef": {"file": "jump-game-ii-leap-2", "lineExpr": "dataTable('leap_2', frame, 'line')"},
+          "codeRef": {
+            "file": "jump-game-ii-leap-2",
+            "lineExpr": "dataTable('leap_2', frame, 'line')",
+            "codeNames": {"n": "arrayCount(dataTable('leap_2', frame, 'nums'))"}
+          },
           "remove": [
             {"id": "*"},
             {"type": "slider"}
@@ -7313,7 +7325,11 @@
           "sliders": [
             {"id": "frame", "label": "Execution state", "min": 0, "max": 24, "step": 1, "default": 0}
           ],
-          "codeRef": {"file": "jump-game-ii-leap-3", "lineExpr": "dataTable('leap_3', frame, 'line')"},
+          "codeRef": {
+            "file": "jump-game-ii-leap-3",
+            "lineExpr": "dataTable('leap_3', frame, 'line')",
+            "codeNames": {"n": "arrayCount(dataTable('leap_3', frame, 'nums'))"}
+          },
           "remove": [
             {"id": "*"},
             {"type": "slider"}
@@ -7388,7 +7404,11 @@
           "sliders": [
             {"id": "frame", "label": "Execution state", "min": 0, "max": 27, "step": 1, "default": 0}
           ],
-          "codeRef": {"file": "jump-game-ii-leap-4", "lineExpr": "dataTable('leap_4', frame, 'line')"},
+          "codeRef": {
+            "file": "jump-game-ii-leap-4",
+            "lineExpr": "dataTable('leap_4', frame, 'line')",
+            "codeNames": {"n": "arrayCount(dataTable('leap_4', frame, 'nums'))"}
+          },
           "remove": [
             {"id": "*"},
             {"type": "slider"}

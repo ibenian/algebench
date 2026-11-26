@@ -27645,10 +27645,16 @@ function menuPlacement(anchorLeft, menuWidth, boundsLeft, boundsRight, margin = 
 * Watch expressions (code-panel.ts): a piece of code the reader selects, such as `1 - color[u]` or
 * `len(queue) > 0`, evaluated against the recorded run at the current frame. The code is Python; it is
 * translated into a math.js expression over the step's trace table (each name becomes that column at the
-* current frame) and then evaluated in the sandbox like any lesson expression. Pure, so it is testable.
+* current frame) and then evaluated in the sandbox like any lesson expression, with WATCH_SCOPE: the few helpers that
+* give it Python's meaning where math.js's differs (truthiness and short-circuit `and` / `or`, `==` on strings and
+* lists, `is None`, negative and nested indexing, `dict.get`). Pure, so it is testable.
 */
 /** Why a selection can't be watched, in words for the reader. */
 var WatchError = class extends Error {};
+/** A watch that reached a call to the code's own function (`dfs(v)`): the run records no value for it, so the
+*  watch has none either (a condition gets no mark). Only when it is reached: `seen[v] or dfs(v)` has a value
+*  whenever `seen[v]` is true. */
+var PendingCall = class extends Error {};
 var OPS = [
 	"**",
 	"//",
@@ -27668,7 +27674,8 @@ var OPS = [
 	"[",
 	"]",
 	",",
-	"="
+	"=",
+	"."
 ];
 function tokenize(src) {
 	const out = [];
@@ -27707,7 +27714,6 @@ function tokenize(src) {
 			continue;
 		}
 		const op = OPS.find((o) => src.startsWith(o, i));
-		if (!op && ch === ".") throw new WatchError("Methods and attributes (\".\") can't be watched yet: select a variable or an expression of them.");
 		if (!op) throw new WatchError(`"${ch}" can't be watched.`);
 		out.push({
 			kind: "op",
@@ -27719,10 +27725,90 @@ function tokenize(src) {
 }
 /** Python functions a watch may call, and what they become. */
 var CALLS = {
-	len: (a) => `arrayCount(${a[0]})`,
+	len: (a) => `pyLen(${a[0]})`,
 	abs: (a) => `abs(${a[0]})`,
 	min: (a) => `min(${a.join(", ")})`,
-	max: (a) => `max(${a.join(", ")})`
+	max: (a) => `max(${a.join(", ")})`,
+	float: (a) => a[0] === "'inf'" ? "Infinity" : a[0] === "'-inf'" ? "-Infinity" : `number(${a[0]})`
+};
+/** A recorded value as plain data: a math.js matrix as its array. */
+var plain$1 = (v) => v && typeof v === "object" && "toArray" in v ? v.toArray() : v;
+var isDict = (v) => !!v && typeof v === "object" && !Array.isArray(v);
+/** Python's truth: False, None, 0, '' and empty lists or dicts are false. */
+function pyTruth(value) {
+	const v = plain$1(value);
+	if (v === null || v === void 0) return false;
+	if (typeof v === "boolean") return v;
+	if (typeof v === "number") return v !== 0 && !Number.isNaN(v);
+	if (typeof v === "string" || Array.isArray(v)) return v.length > 0;
+	if (isDict(v)) return Object.keys(v).length > 0;
+	return true;
+}
+/** Python's `==`: numbers, strings, None and lists alike, item by item. */
+function pyEq(a, b) {
+	const x = plain$1(a), y = plain$1(b);
+	if (Array.isArray(x) && Array.isArray(y)) return x.length === y.length && x.every((v, i) => pyEq(v, y[i]));
+	if (isDict(x) && isDict(y)) {
+		const kx = Object.keys(x), ky = Object.keys(y);
+		return kx.length === ky.length && kx.every((k) => k in y && pyEq(x[k], y[k]));
+	}
+	return (x ?? null) === (y ?? null);
+}
+/** Python's `seq[i]`: a list's or a string's item (negative from the end), a dict's value by key. Out of range, an
+*  IndexError: the condition has no value, so it gets no mark. */
+function pyAt(seq, key) {
+	const s = plain$1(seq), k = plain$1(key);
+	if (Array.isArray(s) || typeof s === "string") {
+		const i = Number(k);
+		if (!Number.isInteger(i) || i >= s.length || i < -s.length) throw new Error("index out of range");
+		return s[i < 0 ? s.length + i : i];
+	}
+	if (isDict(s) && String(k) in s) return s[String(k)];
+	throw new Error("not subscriptable");
+}
+/** Python's `x in c`: a dict's key, a list's item, a substring. A dict the run records as its list of keys is that
+*  list (keyIndex matches a key as the lesson's dicts do, tuples too). */
+function pyIn(container, x) {
+	const c = plain$1(container), v = plain$1(x);
+	if (isDict(c)) return String(v) in c;
+	if (typeof c === "string") return c.includes(String(v));
+	if (Array.isArray(c)) return keyIndex(c, v) >= 0 || c.some((item) => pyEq(item, v));
+	throw new Error("not a container");
+}
+/** Python's `len`: a list's, a string's or a dict's size. */
+function pyLen(seq) {
+	const s = plain$1(seq);
+	if (Array.isArray(s) || typeof s === "string") return s.length;
+	if (isDict(s)) return Object.keys(s).length;
+	throw new Error("has no len()");
+}
+/** Python's `d.get(k, default)`: a dict's value by key (a list recorded for the dict, by index), else the default. */
+function pyGet(d, key, fallback = null) {
+	try {
+		return pyAt(d, key);
+	} catch {
+		return fallback;
+	}
+}
+/** Python's `obj.attr`: a field of a value the run records as an object (a trie node as {children: [...]}). */
+function pyAttr(obj, name) {
+	const o = plain$1(obj);
+	if (isDict(o) && String(name) in o) return o[String(name)];
+	throw new Error(`no attribute ${String(name)}`);
+}
+/** The helpers watch expressions call: given to the evaluator with them (code-panel.ts), never to a lesson's own. */
+var WATCH_SCOPE = {
+	pyTruth,
+	pyEq,
+	pyAt,
+	pyLen,
+	pyGet,
+	pyIn,
+	pyAttr,
+	pyCall: (call) => {
+		throw new PendingCall(`${String(call)} has not returned yet`);
+	},
+	pyIsNone: (v) => plain$1(v) === null || plain$1(v) === void 0
 };
 /**
 * The math.js expression for a Python expression, each name read from `table` at the current frame. `names` are
@@ -27763,6 +27849,7 @@ function watchExpr(python, table, names, shown = names, fixed = {}) {
 		if (t.kind === "name") {
 			if (t.text === "True") return "true";
 			if (t.text === "False") return "false";
+			if (t.text === "None") return "null";
 			if (CALLS[t.text] && isOp("(")) {
 				k++;
 				const args = [];
@@ -27773,6 +27860,17 @@ function watchExpr(python, table, names, shown = names, fixed = {}) {
 				k++;
 				return CALLS[t.text](args);
 			}
+			if (!names.includes(t.text) && !Object.hasOwn(fixed, t.text) && isOp("(")) {
+				const from = k - 1;
+				let depth = 0;
+				do {
+					if (isOp("(")) depth++;
+					else if (isOp(")")) depth--;
+					if (!peek()) throw new WatchError("The expression ends too soon.");
+					k++;
+				} while (depth > 0);
+				return `pyCall('${toks.slice(from, k).map((x) => x.kind === "str" ? `"${x.text}"` : x.text).join("").replace(/,/g, ", ").replace(/'/g, "\\'")}')`;
+			}
 			if (!names.includes(t.text) && Object.hasOwn(fixed, t.text)) return fixed[t.text];
 			if (!names.includes(t.text)) throw new WatchError(`"${t.text}" isn't recorded at this step. It has: ${shown.join(", ")}.`);
 			return `dataTable('${table}', frame, '${t.text}')`;
@@ -27781,13 +27879,36 @@ function watchExpr(python, table, names, shown = names, fixed = {}) {
 	}
 	function postfix() {
 		let e = atom();
-		while (isOp("[")) {
-			k++;
-			const i = or();
-			expect("]");
-			e = `arrayAt(${e}, ${i})`;
+		for (;;) {
+			if (isOp("[")) {
+				k++;
+				const i = or();
+				expect("]");
+				e = `pyAt(${e}, ${i})`;
+				continue;
+			}
+			if (isOp(".")) {
+				const name = toks[k + 1];
+				if (name?.kind === "name" && name.text === "get" && toks[k + 2]?.kind === "op" && toks[k + 2].text === "(") {
+					k += 3;
+					const args = [];
+					while (!isOp(")")) {
+						args.push(or());
+						if (!isOp(")")) expect(",");
+					}
+					k++;
+					e = `pyGet(${e}, ${args.join(", ")})`;
+					continue;
+				}
+				if (name?.kind === "name" && !(toks[k + 2]?.kind === "op" && toks[k + 2].text === "(")) {
+					k += 2;
+					e = `pyAttr(${e}, '${name.text}')`;
+					continue;
+				}
+				throw new WatchError("Methods (\".\") can't be watched yet: select a variable or an expression of them.");
+			}
+			return e;
 		}
-		return e;
 	}
 	function power() {
 		const b = postfix();
@@ -27827,30 +27948,54 @@ function watchExpr(python, table, names, shown = names, fixed = {}) {
 		return e;
 	}
 	const isNotIn = () => isWord("not") && toks[k + 1]?.kind === "name" && toks[k + 1].text === "in";
+	const isIsNot = () => isWord("is") && toks[k + 1]?.kind === "name" && toks[k + 1].text === "not";
 	function compare() {
-		let e = sum();
-		for (;;) if ([
-			"==",
-			"!=",
-			"<",
-			">",
-			"<=",
-			">="
-		].some(isOp)) {
-			const op = next().text;
-			e = `${e} ${op} ${sum()}`;
-		} else if (isWord("in")) {
-			k++;
-			e = `keyIndex(${sum()}, ${e}) >= 0`;
-		} else if (isNotIn()) {
-			k += 2;
-			e = `keyIndex(${sum()}, ${e}) < 0`;
-		} else return e;
+		const first = sum();
+		const links = [];
+		let left = first;
+		for (;;) {
+			let link;
+			if ([
+				"==",
+				"!=",
+				"<",
+				">",
+				"<=",
+				">="
+			].some(isOp)) {
+				const op = next().text, right = sum();
+				link = op === "==" ? `pyEq(${left}, ${right})` : op === "!=" ? `not pyEq(${left}, ${right})` : `${left} ${op} ${right}`;
+				left = right;
+			} else if (isIsNot()) {
+				k += 2;
+				const right = sum();
+				link = right === "null" ? `not pyIsNone(${left})` : `not pyEq(${left}, ${right})`;
+				left = right;
+			} else if (isWord("is")) {
+				k++;
+				const right = sum();
+				link = right === "null" ? `pyIsNone(${left})` : `pyEq(${left}, ${right})`;
+				left = right;
+			} else if (isWord("in")) {
+				k++;
+				const right = sum();
+				link = `pyIn(${right}, ${left})`;
+				left = right;
+			} else if (isNotIn()) {
+				k += 2;
+				const right = sum();
+				link = `not pyIn(${right}, ${left})`;
+				left = right;
+			} else break;
+			links.push(link);
+		}
+		if (!links.length) return first;
+		return links.length === 1 ? links[0] : links.map((l) => `(${l})`).join(" and ");
 	}
 	function not() {
 		if (isWord("not")) {
 			k++;
-			return `not (${not()})`;
+			return `not pyTruth(${not()})`;
 		}
 		return compare();
 	}
@@ -27858,7 +28003,8 @@ function watchExpr(python, table, names, shown = names, fixed = {}) {
 		let e = not();
 		while (isWord("and")) {
 			k++;
-			e = `${e} and ${not()}`;
+			const r = not();
+			e = `(pyTruth(${e}) ? (${r}) : (${e}))`;
 		}
 		return e;
 	}
@@ -27866,7 +28012,8 @@ function watchExpr(python, table, names, shown = names, fixed = {}) {
 		let e = and();
 		while (isWord("or")) {
 			k++;
-			e = `${e} or ${and()}`;
+			const r = and();
+			e = `(pyTruth(${e}) ? (${e}) : (${r}))`;
 		}
 		return e;
 	}
@@ -27881,6 +28028,8 @@ function formatWatch(value) {
 	if (Array.isArray(value)) return `[${value.map(formatWatch).join(", ")}]`;
 	if (value && typeof value === "object" && "toArray" in value) return formatWatch(value.toArray());
 	if (typeof value === "string") return `'${value}'`;
+	if (value === null || value === void 0) return "None";
+	if (typeof value === "object") return `{${Object.entries(value).map(([k, v]) => `'${k}': ${formatWatch(v)}`).join(", ")}}`;
 	return String(value);
 }
 /**
@@ -27898,12 +28047,15 @@ function conditionOf(line) {
 	const m = /^\s*(?:if|elif|while)\s+(.+?)\s*:\s*(?:#.*)?$/.exec(line);
 	return m ? m[1] : null;
 }
-/** A condition's value as Python would test it: empty lists and zero are false. Null when it isn't one of those. */
+/** A condition's value as Python would test it: None, empty lists and zero are false. Null when there is no value
+*  (undefined) or it isn't one of those. */
 function truthOf(value) {
+	if (value === null) return false;
 	if (value && typeof value === "object" && "toArray" in value) return truthOf(value.toArray());
 	if (typeof value === "boolean") return value;
 	if (typeof value === "number") return Number.isNaN(value) ? null : value !== 0;
 	if (typeof value === "string" || Array.isArray(value)) return value.length > 0;
+	if (isDict(value)) return Object.keys(value).length > 0;
 	return null;
 }
 //#endregion
@@ -28696,10 +28848,14 @@ function setupCodePanel() {
 		const rows = table ? data?.[table] : null;
 		const row = Array.isArray(rows) ? rows[0] : void 0;
 		const input = Array.isArray(data?.input) && table !== "input" ? data.input[0] : void 0;
-		const fixed = Object.fromEntries(Object.keys(input ?? {}).map((k) => [k, `dataTable('input', 0, '${k}')`]));
+		const named = ref?.codeNames ?? {};
+		const fixed = {
+			...Object.fromEntries(Object.keys(input ?? {}).map((k) => [k, `dataTable('input', 0, '${k}')`])),
+			...named
+		};
 		return table && row ? {
 			table,
-			names: Object.keys(row).filter((k) => k !== "line" && k !== "message"),
+			names: Object.keys(row).filter((k) => k !== "line" && k !== "message" && !Object.hasOwn(named, k)),
 			fixed
 		} : null;
 	}
@@ -28935,7 +29091,7 @@ function setupCodePanel() {
 		}
 		const fn = compiled.get(expr);
 		if (!fn) throw new Error("Invalid code expression.");
-		return evalExpr(fn, 0);
+		return evalExpr(fn, 0, { extraScope: WATCH_SCOPE });
 	}
 	/**
 	* A scene's codeRef names the file and line executing now: the panel follows that file when it changes
