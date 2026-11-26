@@ -86,6 +86,8 @@ type AssistStep = AssistPlan['steps'][number];
 /** Ask me a question (the code_quiz expert): the question, how it is answered, and what it expects (kept until judged). */
 interface QuizAsk { plan: string; steps: AssistStep[]; question: string; kind: 'type' | 'answer'; answer_key: string }
 interface QuizGrade { verdict: 'correct' | 'partly' | 'incorrect' | 'question'; steps: AssistStep[]; feedback: string }
+/** How long a voice may stay silent (preparing, or stuck) before its words are left on screen and the turn goes on. */
+const STALL_MS = 30000;
 const QUIZ_VERDICTS: Record<string, string> = {correct: 'Correct', partly: 'Partly right', incorrect: 'Not quite', question: 'Your question'};
 interface Review { score: number; verdict: string; commentary: string; direction: string; reply?: string; reminder?: string; show?: string; line_notes: {line: number; note: string}[] }
 
@@ -1954,9 +1956,15 @@ export function setupCodePractice(): void {
                 // The speech reports its end (a failed or cut-off stream's too): the next step waits for it, however
                 // long its voice takes to prepare and say.
                 speakNow(plain, res, 'coach', voiceOf(who));
-                // A voice that stalls must not hold the turn: past the longest these words could take, it is cut
-                // and the turn goes on (the words are on screen).
-                window.setTimeout(() => { if (!spoken && assisting === run) { window.algebenchStopTTS?.();res(); } }, 10000 + words * 600);
+                // A voice that stalls must not hold the turn: silent for STALL_MS (no sound yet, or none since it
+                // last sounded) it is cut and the turn goes on (the words are on screen). Not a time for the words
+                // themselves: a performing voice can take many seconds to prepare, and says more than it was given.
+                let heard = Date.now();
+                const watch = window.setInterval(() => {
+                    if (spoken || assisting !== run) { clearInterval(watch);return; }
+                    if (window.algebenchIsTTSSpeaking?.() || window.algebenchIsTTSPaused?.()) heard = Date.now();
+                    else if (Date.now() - heard > STALL_MS) { clearInterval(watch);window.algebenchStopTTS?.();res(); }
+                }, 500);
             } else window.setTimeout(res, Math.min(6000, Math.max(1200, words * 230)));
         });
         let shown = '';

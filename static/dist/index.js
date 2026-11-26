@@ -39794,6 +39794,8 @@ var STAGED = /* @__PURE__ */ new Set([
 ]);
 /** Structured English pseudocode (docs/pseudocode-language.md): wording is the learner's own, so text is not matched. */
 var isPseudocode = (language) => /^pseudo(code)?$/i.test(language?.trim() ?? "");
+/** How long a voice may stay silent (preparing, or stuck) before its words are left on screen and the turn goes on. */
+var STALL_MS = 3e4;
 var QUIZ_VERDICTS = {
 	correct: "Correct",
 	partly: "Partly right",
@@ -42583,12 +42585,19 @@ function setupCodePractice() {
 			const speakNow = window.algebenchSpeakText;
 			if (speakOn() && speakNow) {
 				speakNow(plain, res, "coach", voiceOf(who));
-				window.setTimeout(() => {
-					if (!spoken && assisting === run) {
+				let heard = Date.now();
+				const watch = window.setInterval(() => {
+					if (spoken || assisting !== run) {
+						clearInterval(watch);
+						return;
+					}
+					if (window.algebenchIsTTSSpeaking?.() || window.algebenchIsTTSPaused?.()) heard = Date.now();
+					else if (Date.now() - heard > STALL_MS) {
+						clearInterval(watch);
 						window.algebenchStopTTS?.();
 						res();
 					}
-				}, 1e4 + words * 600);
+				}, 500);
 			} else window.setTimeout(res, Math.min(6e3, Math.max(1200, words * 230)));
 		});
 		let shown = "";
