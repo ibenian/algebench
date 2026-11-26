@@ -12,7 +12,8 @@ import { INVITE_ICON } from '/icons.js';
 import { invokeExpert } from '/expert-client.js';
 import { presenting } from '/presenter.js';
 import { playChime } from '/chime.js';
-import { MAX_PARTICIPANTS, invite, isDefault, lead, loadRoles, participants, presenterMuted, remove, roleConfig, saveRoleConfig, setMuted, setPresenterMuted, speakerTag, speakingNow, voiceOf, type DeliveryMode, type Participant, type Role } from '/participants.js';
+import { emojiPicker } from '/emoji-picker.js';
+import { MAX_NAME, MAX_PARTICIPANTS, MAX_STYLE, customIdentity, nameTaken, invite, isDefault, lead, saveCustomIdentity, loadRoles, participants, presenterMuted, remove, roleConfig, saveRoleConfig, setMuted, setPresenterMuted, speakerTag, speakingNow, voiceOf, type DeliveryMode, type Participant, type Role, type RoleConfig } from '/participants.js';
 
 const SPEAKER_ICON = '<svg viewBox="0 0 16 16" width="10" height="10" fill="currentColor" aria-hidden="true"><path d="M8 1.3L4.63 4H2.5A1.5 1.5 0 001 5.5v5A1.5 1.5 0 002.5 12h2.13L8 14.7V1.3zm3.74 2.04a4.5 4.5 0 010 9.32l-.55-.96a3.5 3.5 0 000-7.4l.55-.96z"/></svg>';
 const MUTED_ICON = '<svg viewBox="0 0 16 16" width="10" height="10" fill="currentColor" aria-hidden="true"><path d="M8 1.3L4.63 4H2.5A1.5 1.5 0 001 5.5v5A1.5 1.5 0 002.5 12h2.13L8 14.7V1.3z"/><path d="M10.5 5.5l4 5m0-5l-4 5" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round"/></svg>';
@@ -26,22 +27,40 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''):
     return e;
 };
 
-const characterLabel = (id: string) => window.GeminiVoiceCharacterSelector?.CHARACTER_OPTIONS.find(o => o.id === id)?.label ?? id;
+const characterLabel = (id: string) => String(window.GeminiVoiceCharacterSelector?.CHARACTER_OPTIONS.find(o => o.id === id)?.label ?? id);
 const modeLabel = (m: DeliveryMode) => MODES.find(([v]) => v === m)?.[1] ?? m;
 
-/** The character <select>: the selector's characters, grouped as its palette groups them. */
-function fillCharacters(select: HTMLSelectElement): void {
+/**
+ * The character field: a button opening the chat's own character palette (the shared selector's CharacterPicker:
+ * search, groups, recents), in a palette of its own so the chat's character is left alone.
+ */
+function characterField(onPick: (id: string) => void): {button: HTMLButtonElement; palette: HTMLElement; backdrop: HTMLElement; set: (id: string) => void; close: () => void} {
+    const button = el('button', 'chat-control-btn style-btn invite-character');button.type = 'button';button.id = 'invite-character';
+    const palette = el('div', 'style-palette invite-palette');palette.hidden = true;
+    const search = el('input', 'style-search');search.type = 'text';search.placeholder = 'Search characters...';
+    const list = el('div', 'style-list');
+    palette.append(search, list);
+    const backdrop = el('div', 'style-backdrop invite-palette-backdrop');backdrop.hidden = true;
+    document.body.append(backdrop, palette);
     const lib = window.GeminiVoiceCharacterSelector;
-    const options = lib?.CHARACTER_OPTIONS ?? [];
-    const groups = (lib?.CHARACTER_GROUPS ?? {}) as Record<string, string>;
-    const order = ((lib?.CHARACTER_GROUP_ORDER ?? []) as string[]).filter(g => g !== 'Recent');
-    const byGroup = new Map<string, HTMLOptGroupElement>();
-    for (const name of [...order, 'Other']) { const g = document.createElement('optgroup');g.label = name;byGroup.set(name, g); }
-    for (const o of options) {
-        const opt = el('option', '', String(o.label));opt.value = o.id;
-        (byGroup.get(groups[o.id] ?? 'Other') ?? byGroup.get('Other')!).append(opt);
+    if (!lib?.CharacterPicker) {
+        let id = '';
+        return {button, palette, backdrop, set: v => { id = v;button.textContent = characterLabel(id); }, close: () => {}};
     }
-    select.replaceChildren(...[...byGroup.values()].filter(g => g.children.length));
+    let ready = false;
+    const picker = new lib.CharacterPicker({buttonEl: button, paletteEl: palette, searchEl: search, listEl: list, backdropEl: backdrop,
+        options: lib.CHARACTER_OPTIONS, groupMap: lib.CHARACTER_GROUPS, groupOrder: lib.CHARACTER_GROUP_ORDER,
+        // Its own value, the chat's recents: what the learner picked lately is at hand here too. No hotkey of its own.
+        storageKey: 'algebenchInviteCharacter', recentsKey: 'algebenchTtsCharacterRecents', defaultId: 'joker', hotkey: '\u0000',
+        onChange: (id: string) => { if (ready) onPick(id); }});
+    picker.init();
+    ready = true;
+    // Shown as a name only: the popup is narrow.
+    const paint = () => { button.textContent = characterLabel(picker.getValue());button.title = 'Character: how it sounds (search with the palette)'; };
+    const update = picker.updateButton.bind(picker);
+    picker.updateButton = (id: string) => { update(id);paint(); };
+    paint();
+    return {button, palette, backdrop, set: id => { ready = false;picker.setValue(id, {saveRecent: false});ready = true; }, close: () => picker.close()};
 }
 
 /**
@@ -54,7 +73,7 @@ async function greet(p: Participant): Promise<void> {
     const topic = [ctx?.lessonTitle, document.querySelector('#scene-title, .scene-title')?.textContent].filter(Boolean).join(': ').slice(0, 300);
     let text = '';
     try {
-        const out = await invokeExpert('participant_greeting', {role: p.role, name: p.name, character: characterLabel(p.character), topic}) as {greeting?: string};
+        const out = await invokeExpert('participant_greeting', {role: p.role, name: p.name, character: characterLabel(p.character), style: p.style ?? '', topic}) as {greeting?: string};
         text = (out.greeting ?? '').trim();
     } catch { /* the plain hello below */ }
     text ||= `Hi, I'm the ${p.name}. Glad to join you!`;
@@ -97,49 +116,70 @@ export function setupInvite(): void {
     const field = (label: string, control: HTMLElement) => { const f = el('label', 'invite-field');f.append(el('span', 'invite-label', label), control);return f; };
     const roleSel = el('select', 'invite-role');roleSel.id = 'invite-role';
     const summary = el('div', 'invite-summary');
-    const charSel = el('select');charSel.id = 'invite-character';
+    // The character: the chat's own palette. A character brings its own voice, which can then be changed.
+    const charField = characterField(id => {
+        character = id;
+        const voice = window.GeminiVoiceCharacterSelector?.CHARACTER_OPTIONS.find(o => o.id === id)?.defaultVoice;
+        if (voice) voiceSel.value = voice;
+        remember();
+    });
+    let character = '';
+    const setCharacter = (id: string) => { character = id;charField.set(id); };
     const voiceSel = el('select');voiceSel.id = 'invite-voice';
     const modeSel = el('select');modeSel.id = 'invite-mode';modeSel.title = MODE_TITLE;
     for (const [v, t] of MODES) { const o = el('option', '', t);o.value = v;modeSel.append(o); }
+    // A custom role: the learner names it and picks its emoji.
+    const nameIn = el('input', 'invite-name');nameIn.id = 'invite-name';nameIn.type = 'text';nameIn.maxLength = MAX_NAME;
+    nameIn.placeholder = 'e.g. Devil’s Advocate';nameIn.autocomplete = 'off';
+    let emoji = '';
+    const picker = emojiPicker('✨', e => { emoji = e; });
+    const pickEmoji = (e: string) => { emoji = e;picker.set(e); };
+    const custom = el('div', 'invite-custom');
+    // Its attitude, in words: a preset role's filled in (and changeable), a custom one's the learner's own.
+    const styleIn = el('textarea', 'invite-style');styleIn.id = 'invite-style';styleIn.rows = 3;styleIn.maxLength = MAX_STYLE;
+    const taken = el('div', 'invite-taken', 'That name is taken: a role or someone in the session has it.');taken.hidden = true;
     const reset = el('button', 'invite-reset', 'Use the role’s defaults');reset.type = 'button';
     const go = el('button', 'invite-go', 'Invite');go.type = 'button';
     const full = el('div', 'invite-full', `The session is full (${MAX_PARTICIPANTS} participants).`);
     const status = el('div', 'invite-status');
     const actions = el('div', 'invite-actions');actions.append(reset, go);
     const details = el('div', 'invite-details');
-    details.append(field('Character', charSel), field('Voice', voiceSel), field('Delivery', modeSel));
-    pop.append(head, field('Role', roleSel), summary, details, actions, full, status);
+    details.append(field('Character', charField.button), field('Voice', voiceSel), field('Delivery', modeSel));
+    const emojiField = el('div', 'invite-field');emojiField.append(el('span', 'invite-label', 'Emoji'), picker.el);
+    custom.append(field('Name', nameIn), taken, emojiField);
+    const styleField = field('Style', styleIn);styleField.classList.add('invite-style-field');
+    pop.append(head, field('Role', roleSel), summary, custom, styleField, details, actions, full, status);
     document.body.append(pop);
 
     let roles: Role[] = [];
     let filled = false;
     const role = () => roles.find(r => r.id === roleSel.value) ?? null;
-    const config = (): SpeechVoice => ({character: charSel.value, voice: voiceSel.value, mode: modeSel.value as DeliveryMode});
+    const config = (): RoleConfig => ({character, voice: voiceSel.value, mode: modeSel.value as DeliveryMode, style: styleIn.value});
     const paintReset = () => { const r = role();reset.hidden = !r || isDefault(r, config()); };
     /** The role's configuration (the learner's preferences for it, else its defaults) into the fields. */
     const showRole = () => {
         const r = role();
         if (!r) return;
         summary.textContent = r.summary;
+        // Custom: the name and emoji given last time, to keep or change.
+        custom.hidden = !r.custom;
+        if (r.custom) { const who = customIdentity();nameIn.value = who.name;pickEmoji(who.emoji || r.emoji); }
+        paintFull();
         const cfg = roleConfig(r);
-        charSel.value = cfg.character;voiceSel.value = cfg.voice;modeSel.value = cfg.mode;
+        setCharacter(cfg.character);voiceSel.value = cfg.voice;modeSel.value = cfg.mode;styleIn.value = cfg.style;
+        styleIn.placeholder = r.custom ? 'How it behaves: e.g. grumbles about units, blunt but fair' : 'Its attitude and manner';
         paintReset();
     };
     /** A change to a field is the learner's preference for this role, remembered for the next time it is picked. */
     const remember = () => { const r = role();if (r) saveRoleConfig(r, config());paintReset(); };
-    roleSel.addEventListener('change', showRole);
-    charSel.addEventListener('change', () => {
-        // As in the chat: a character brings its own voice, which can then be changed.
-        const voice = window.GeminiVoiceCharacterSelector?.CHARACTER_OPTIONS.find(o => o.id === charSel.value)?.defaultVoice;
-        if (voice) voiceSel.value = voice;
-        remember();
-    });
+    roleSel.addEventListener('change', () => { showRole();if (role()?.custom) nameIn.focus(); });
     voiceSel.addEventListener('change', remember);
+    styleIn.addEventListener('change', remember);
     modeSel.addEventListener('change', remember);
     reset.addEventListener('click', () => {
         const r = role();
         if (!r) return;
-        charSel.value = r.character;voiceSel.value = r.voice;modeSel.value = r.mode;
+        setCharacter(r.character);voiceSel.value = r.voice;modeSel.value = r.mode;styleIn.value = r.style ?? '';
         remember();
     });
 
@@ -149,7 +189,6 @@ export function setupInvite(): void {
         try { roles = await loadRoles(); } catch { status.textContent = 'Couldn’t load the roles. Try again.';return false; }
         status.textContent = '';
         roleSel.replaceChildren(...roles.map(r => { const o = el('option', '', `${r.emoji ? `${r.emoji} ` : ''}${r.label}`);o.value = r.id;return o; }));
-        fillCharacters(charSel);
         const lib = window.GeminiVoiceCharacterSelector;
         if (lib) lib.setupVoiceSelect(voiceSel, {includeSystem: false, defaultValue: 'Charon'});
         filled = roles.length > 0;
@@ -161,21 +200,34 @@ export function setupInvite(): void {
         pop.style.top = `${Math.round(r.bottom + 6)}px`;
         pop.style.left = `${Math.round(Math.max(8, Math.min(r.right - width, innerWidth - width - 8)))}px`;
     };
-    const paintFull = () => { const isFull = participants().length >= MAX_PARTICIPANTS;full.hidden = !isFull;go.disabled = isFull; };
+    /** Invite is off when the session is full, or a custom participant has no name yet. */
+    const paintFull = () => {
+        const isFull = participants().length >= MAX_PARTICIPANTS;
+        const custom = !!role()?.custom, isTaken = custom && nameTaken(nameIn.value, roles);
+        taken.hidden = !isTaken;nameIn.setAttribute('aria-invalid', String(isTaken));
+        full.hidden = !isFull;go.disabled = isFull || (custom && (!nameIn.value.trim() || isTaken));
+    };
+    nameIn.addEventListener('input', paintFull);
+    nameIn.addEventListener('keydown', e => { if (e.key === 'Enter' && !go.disabled) { e.preventDefault();go.click(); } });
     const open = async () => {
         pop.hidden = false;btn.setAttribute('aria-expanded', 'true');
         paintFull();place();
-        if (await fill()) { showRole();place();roleSel.focus(); }
+        if (await fill()) { showRole();place();(role()?.custom ? nameIn : roleSel).focus(); }
     };
-    const close = () => { if (pop.hidden) return;pop.hidden = true;btn.setAttribute('aria-expanded', 'false'); };
+    const close = () => { if (pop.hidden) return;picker.close();charField.close();pop.hidden = true;btn.setAttribute('aria-expanded', 'false'); };
     btn.addEventListener('click', () => { if (pop.hidden) void open();else close(); });
     go.addEventListener('click', () => {
         const r = role();
         if (!r) return;
-        const joined = invite(r, config());
+        const who = r.custom ? {name: nameIn.value.trim(), emoji} : undefined;
+        if (r.custom && (!who?.name || nameTaken(who.name, roles))) { nameIn.focus();return; }
+        const joined = invite(r, config(), who);
+        if (joined && who) saveCustomIdentity(who);
         if (joined) { close();btn.focus();playChime('join');void greet(joined); } else paintFull();
     });
-    document.addEventListener('pointerdown', e => { if (!pop.hidden && !pop.contains(e.target as Node) && !btn.contains(e.target as Node)) close(); }, true);
+    // The character palette lives outside the popup (on the body, never clipped): a click in it is a click in the popup.
+    const inside = (t: Node) => pop.contains(t) || btn.contains(t) || charField.palette.contains(t) || charField.backdrop.contains(t);
+    document.addEventListener('pointerdown', e => { if (!pop.hidden && !inside(e.target as Node)) close(); }, true);
     pop.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation();close();btn.focus(); } });
     window.addEventListener('resize', () => { if (!pop.hidden) place(); });
 

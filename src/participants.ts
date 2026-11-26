@@ -25,7 +25,20 @@ export interface Role {
     voice: string;
     mode: DeliveryMode;
     emoji: string;
+    /** Its attitude and manner, in words: shown in the popup, where the learner may change it (a custom one's is theirs). */
+    style: string;
+    /** The learner's own: they give it a name and an emoji, and its name says what it does. */
+    custom?: boolean;
 }
+
+/** How a role is set up: how it sounds, and its attitude. */
+export type RoleConfig = SpeechVoice & {style: string};
+
+/** A custom participant as the learner made it: its name and emoji. */
+export interface Identity { name: string; emoji: string }
+
+/** The longest name a custom participant takes. */
+export const MAX_NAME = 32;
 
 /** A participant in this session: the id its lines are attributed to, its role, and how it speaks. */
 export interface Participant extends SpeechVoice {
@@ -35,6 +48,8 @@ export interface Participant extends SpeechVoice {
     emoji: string;
     /** Its colour in the chat and the session strip, a hue (0-360), fixed when it joins. */
     hue: number;
+    /** Its attitude and manner, as set when it was invited. */
+    style?: string;
     /** Muted: still in the session, but left out of what is generated from now on (a replay still has its lines). */
     muted?: boolean;
 }
@@ -44,6 +59,7 @@ export const MAX_PARTICIPANTS = 4;
 const PREFS_KEY = 'algebench-participant-prefs';
 const SESSION_KEY = 'algebench-participants';
 const PRESENTER_KEY = 'algebench-presenter-muted';
+const CUSTOM_KEY = 'algebench-custom-participant';
 /** Hues for the participants, in the order they join: apart from each other and from the presenter's accent. */
 const HUES = [28, 280, 160, 340];
 
@@ -70,27 +86,62 @@ const isMode = (m: unknown): m is DeliveryMode => m === 'read' || m === 'perform
 
 // ── Role preferences (level 2) ──
 
-type Prefs = Record<string, Partial<SpeechVoice>>;
+type Prefs = Record<string, Partial<RoleConfig>>;
+
+/** The longest attitude a participant takes (the server's limit). */
+export const MAX_STYLE = 300;
 
 /** How a role is configured: the learner's preferences for it over its defaults. */
-export function roleConfig(role: Role): SpeechVoice {
+export function roleConfig(role: Role): RoleConfig {
     const p = read<Prefs>(() => localStorage, PREFS_KEY, {})[role.id] ?? {};
-    return {character: p.character || role.character, voice: p.voice || role.voice, mode: isMode(p.mode) ? p.mode : role.mode};
+    return {character: p.character || role.character, voice: p.voice || role.voice, mode: isMode(p.mode) ? p.mode : role.mode,
+        style: typeof p.style === 'string' ? p.style.slice(0, MAX_STYLE) : role.style ?? ''};
 }
 
 /** Remember the learner's configuration for a role: only what differs from its defaults (all of it the defaults: forgotten). */
-export function saveRoleConfig(role: Role, cfg: SpeechVoice): void {
+export function saveRoleConfig(role: Role, cfg: RoleConfig): void {
     const prefs = read<Prefs>(() => localStorage, PREFS_KEY, {});
-    const diff: Partial<SpeechVoice> = {};
+    const diff: Partial<RoleConfig> = {};
     if (cfg.character !== role.character) diff.character = cfg.character;
     if (cfg.voice !== role.voice) diff.voice = cfg.voice;
     if (cfg.mode !== role.mode) diff.mode = cfg.mode;
+    if ((cfg.style ?? '').trim() !== (role.style ?? '')) diff.style = (cfg.style ?? '').trim().slice(0, MAX_STYLE);
     if (Object.keys(diff).length) prefs[role.id] = diff;else delete prefs[role.id];
     write(() => localStorage, PREFS_KEY, prefs);
 }
 
+/** The name and emoji the learner last gave a custom participant (for the next one), or none yet. */
+export function customIdentity(): Identity {
+    const v = read<Partial<Identity>>(() => localStorage, CUSTOM_KEY, {});
+    return {name: typeof v.name === 'string' ? v.name.slice(0, MAX_NAME) : '', emoji: typeof v.emoji === 'string' ? v.emoji : ''};
+}
+
+/** Remember a custom participant's name and emoji, offered again the next time Custom is picked. */
+export function saveCustomIdentity(who: Identity): void {
+    write(() => localStorage, CUSTOM_KEY, {name: who.name.trim().slice(0, MAX_NAME), emoji: who.emoji});
+}
+
+/** Whether a custom participant can't take `name`: a role's (`roles`, their labels) or a participant's in the
+ *  session already, whatever the case and spacing. */
+export function nameTaken(name: string, roles: readonly Pick<Role, 'label'>[] = []): boolean {
+    const key = (n: string) => n.normalize('NFKC').toLocaleLowerCase().replace(/\s+/g, ' ').trim();
+    const k = key(name);
+    return !!k && ([...roles.map(r => r.label), ...session.map(p => p.name), 'Presenter'].some(n => key(n) === k));
+}
+
+/** Names that are the presenter's, never a participant's id. */
+const RESERVED = new Set(['presenter', 'main', 'ai', 'main_ai', 'assistant', 'tutor']);
+
+/** A participant's id from a custom name: lower case words joined by _ ("Devil's Advocate" → devils_advocate). */
+export function idFromName(name: string): string {
+    const id = name.normalize('NFKD').replace(/[\u0300-\u036f'’]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_')
+        .replace(/^[^a-z]+|_+$/g, '').slice(0, 20).replace(/_+$/, '');
+    return id && !RESERVED.has(id) ? id : 'custom';
+}
+
 /** Whether a role is set up as its defaults say (nothing of the learner's own). */
-export const isDefault = (role: Role, cfg: SpeechVoice) => cfg.character === role.character && cfg.voice === role.voice && cfg.mode === role.mode;
+export const isDefault = (role: Role, cfg: RoleConfig) => cfg.character === role.character && cfg.voice === role.voice && cfg.mode === role.mode
+    && (cfg.style ?? '').trim() === (role.style ?? '');
 
 // ── The session (level 3) ──
 
@@ -109,15 +160,20 @@ function changed() {
 export const participants = (): Participant[] => session.map(p => ({...p}));
 
 /** Invite a participant in `role`, configured as `cfg`. Its id is the role's (with a number when the role is there
- *  already), the name its role's label. Null when the session is full. */
-export function invite(role: Role, cfg: SpeechVoice): Participant | null {
+ *  already), the name its role's label. A custom role's participant is `who`: the learner's name (its id made from
+ *  it) and emoji. Null when the session is full, or a custom one has no name. */
+export function invite(role: Role, cfg: RoleConfig, who?: Identity): Participant | null {
     if (session.length >= MAX_PARTICIPANTS) return null;
+    const own = role.custom ? (who?.name ?? '').trim().slice(0, MAX_NAME) : '';
+    if (role.custom && (!own || nameTaken(own, roles ?? []))) return null;
+    const base = own ? idFromName(own) : role.id;
     const taken = new Set(session.map(p => p.id));
-    let id = role.id, n = 2;
-    while (taken.has(id)) id = `${role.id}-${n++}`.slice(0, 24);
+    let id = base, n = 2;
+    while (taken.has(id)) id = `${base.slice(0, 20)}-${n++}`;
+    const label = own || role.label;
     const used = new Set(session.map(p => p.hue));
-    const p: Participant = {id, role: role.id, name: n > 2 ? `${role.label} ${n - 1}` : role.label, emoji: role.emoji,
-        hue: HUES.find(h => !used.has(h)) ?? HUES[session.length % HUES.length]!, ...cfg};
+    const p: Participant = {id, role: role.id, name: own || (n > 2 ? `${label} ${n - 1}` : label), emoji: own ? who?.emoji || role.emoji : role.emoji,
+        hue: HUES.find(h => !used.has(h)) ?? HUES[session.length % HUES.length]!, ...cfg, style: (cfg.style ?? '').trim().slice(0, MAX_STYLE)};
     session = [...session, p];
     changed();
     return {...p};
@@ -170,9 +226,9 @@ export function withLead<T extends {speaker?: string}>(steps: T[], cast: readonl
 
 /** The participants as an expert request names them (`participants` of scene_present and code_assist): the muted
  *  ones left out, so the next dialog is written without them, and the lead too: it says the presenter's lines. */
-export function forExpert(): {id: string; role: string; name: string}[] {
+export function forExpert(): {id: string; role: string; name: string; style?: string}[] {
     const l = lead();
-    return session.filter(p => !p.muted && p.id !== l?.id).map(({id, role, name}) => ({id, role, name}));
+    return session.filter(p => !p.muted && p.id !== l?.id).map(({id, role, name, style}) => ({id, role, name, ...(style ? {style} : {})}));
 }
 
 /** The participant who says a step (its `speaker`), or null for the presenter (an empty or unknown speaker), among

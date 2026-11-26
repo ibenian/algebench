@@ -6,8 +6,9 @@ for the primary presenter), and the client plays it in that participant's charac
 call keeps the conversation coherent (the presenter answers the question it was just asked, on the same view) and
 in sync with the code, the math and the drawing the beats act on.
 
-A **role** is why and how a participant contributes (the Skeptic brings counterexamples); a **character** is how it
-sounds (its personality and style, applied by TTS). They are independent: the role goes to the expert, the
+A **role** is why and how a participant contributes (the Skeptic brings counterexamples); its **style** is the
+attitude it takes doing it (blunt, warm, impatient), shown to the learner and editable; a **character** is how it
+sounds (its voice personality, applied by TTS). They are independent: the role goes to the expert, the
 character, voice and delivery mode stay with the client. Each role carries default ones the client can override.
 
 Roles self-register with :func:`register_role`; adding one is a call here (or anywhere imported before use), and
@@ -48,6 +49,11 @@ class Role:
     voice: str
     mode: str = "read"
     emoji: str = ""
+    #: Its attitude and manner in words (shown in the Invite popup, which the learner may change; a custom role's
+    #: is the learner's own).
+    style: str = ""
+    #: The learner names it (and picks its emoji): its name is its role (see the ``custom`` role).
+    custom: bool = False
 
 
 ROLES: dict[str, Role] = {}
@@ -71,32 +77,46 @@ for _role in (
          "You weigh the explanation as it goes: name a step that was asserted rather than shown, an assumption left "
          "unstated, a claim that is vaguer than it should be. Be specific and fair: say what is weak and why it "
          "matters, then let the presenter fix it. Acknowledge a point when it is made well.",
-         character="rigor_mind", voice="Rasalgethi", emoji="🧐"),
+         character="rigor_mind", voice="Rasalgethi", emoji="🧐",
+         style="Precise and direct, never harsh: names the exact weak spot, explains why it matters, and gives credit "
+               "when it is fixed."),
     Role("curious_student", "Curious Student", "Asks intuitive questions and why things are done this way",
          "You are learning this alongside the learner. Ask the question a beginner would be too shy to ask: why "
          "this step, why not the obvious thing, what a word means, what would happen if. Ask about what was just "
          "shown, one question at a time; you don't know the answers, and you say so when something clicks.",
-         character="giggly", voice="Leda", mode="perform", emoji="🙋"),
+         character="giggly", voice="Leda", mode="perform", emoji="🙋",
+         style="Eager and a little unsure; thinks aloud, admits confusion openly, and gets excited when it clicks."),
     Role("challenger", "Challenger", "Proposes alternative solutions and discusses their trade-offs",
          "You bring another way to do it: a different algorithm, data structure or design, or a simpler one. Put "
          "it concretely, then weigh it against the presenter's: time, space, simplicity, where each one wins. "
          "Concede when theirs is better, and say why.",
-         character="architect", voice="Algieba", emoji="⚔️"),
+         character="architect", voice="Algieba", emoji="⚔️",
+         style="Confident and competitive but fair: argues for its alternative with concrete numbers, and concedes "
+               "gracefully."),
     Role("skeptic", "Skeptic", "Brings counterexamples, edge cases and ways it could fail",
          "You look for where it breaks: an empty or one-element input, duplicates, negatives, overflow, ties, a "
          "concurrent update, a boundary off by one. Give a concrete case and ask what happens. When the presenter "
          "shows it holds, follow up on the next weak spot, or accept it.",
-         character="skeptic", voice="Orus", emoji="🤨"),
+         character="skeptic", voice="Orus", emoji="🤨",
+         style="Doubtful and persistent, dry humour: wants to see it hold on a concrete case before it believes it."),
     Role("co_explorer", "Co-Explorer", "Works the solution out together with the presenter",
          "You are working the problem out together with the presenter, as an equal. Offer the next idea, notice a "
          "pattern, try a small example aloud, build on what they just said; sometimes guess and let the presenter "
          "check it. You move the solution forward rather than test it.",
-         character="curious", voice="Autonoe", emoji="🧭"),
+         character="curious", voice="Autonoe", emoji="🧭",
+         style="Warm, collaborative and playful: says \"what if we...\", builds on ideas, happy to guess wrong."),
     Role("interviewer", "Interviewer", "Asks interview-style questions; makes the presenter justify decisions",
          "You are interviewing the presenter as a candidate. Ask them to justify a choice, state the complexity, "
          "compare with the brute force, or handle a follow-up constraint (a larger input, a stream, less memory). "
          "Probe the answer the way an interviewer would, briefly and politely.",
-         character="investigator", voice="Erinome", emoji="🎤"),
+         character="investigator", voice="Erinome", emoji="🎤",
+         style="Calm, professional and probing: short questions, follow-ups on vague answers, no hints given away."),
+    # The learner's own: they give it a name (and an emoji), and the name says what it does.
+    Role("custom", "Custom", "Your own participant: name it, and it takes part as its name suggests",
+         "The learner made you up and named you: your name (in `participants`) is your role. Take part as that name "
+         "suggests (a Devil's Advocate argues the other side, a Grumpy Physicist grumbles about units, a Grandma "
+         "asks for it in plain words), always in a way that helps the learner understand what is on screen.",
+         character="curious", voice="Puck", emoji="✨", custom=True),
 ):
     register_role(_role)
 
@@ -114,6 +134,8 @@ class Participant(BaseModel):
     id: str = Field(pattern=r"^[a-z][a-z0-9_-]{0,23}$")
     role: str = Field(min_length=1, max_length=24)
     name: str = Field(default="", max_length=40)
+    #: Its attitude and manner, as the learner set it (else its role's).
+    style: str = Field(default="", max_length=300)
 
 
 Participants = Annotated[list[Participant], Field(default_factory=list, max_length=MAX_PARTICIPANTS)]
@@ -130,10 +152,18 @@ def known(participants: list[Participant]) -> list[Participant]:
     return out
 
 
+def style_of(p: Participant) -> str:
+    """A participant's attitude and manner: the learner's words for it, else its role's."""
+    return " ".join((p.style or ROLES[p.role].style).split())
+
+
 def brief(participants: list[Participant]) -> str:
-    """The participants, for the expert: one per line as `id: name (role): what they do`."""
-    return "\n".join(f"{p.id}: {p.name or ROLES[p.role].label} ({ROLES[p.role].label}): {ROLES[p.role].purpose}"
-                     for p in known(participants))
+    """The participants, for the expert: one per line as `id: name (role): what they do`, then its attitude."""
+    def line(p: Participant) -> str:
+        style = style_of(p)
+        return (f"{p.id}: {p.name or ROLES[p.role].label} ({ROLES[p.role].label}): {ROLES[p.role].purpose}"
+                + (f" Attitude: {style}" if style else ""))
+    return "\n".join(line(p) for p in known(participants))
 
 
 def speaker(value, ids: set[str]) -> str:
@@ -151,7 +181,8 @@ counterexample, another way to do it, as its role says), then your step answerin
 only telling it; in a longer presentation a participant may come back with a follow-up. Place each one where its role
 adds the most, about what is on screen at that point, not as a token turn at the start or the end. A participant's
 line is one or two short sentences, first person, said to you (by name or not). Keep most steps yours (participants'
-lines are about a third to a half of the steps), and end on a step of yours.
+lines are about a third to a half of the steps), and end on a step of yours. Each participant speaks with the
+attitude its line gives (its `Attitude:`), in what it says and how it says it.
 But when the learner speaks to a participant (by its name or role: "Curious Student, explain this", "let the Skeptic
 answer", "what does the Critic think?"), that participant answers: it takes the floor and says most of the steps,
 pointing, writing and stepping the run as you would, in its role's manner (a Curious Student explains as a learner

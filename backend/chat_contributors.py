@@ -60,7 +60,8 @@ def contributors(runtime) -> list[dict]:
         presenting = bool(c.get("presenting")) and not muted and not lead
         lead = lead or presenting
         out.append({"id": cid, "role": role, "name": str(c.get("name") or ROLES[role].label)[:40],
-                    "character": str(c.get("character") or "")[:60], "muted": muted, "presenting": presenting})
+                    "character": str(c.get("character") or "")[:60], "muted": muted, "presenting": presenting,
+                    "style": " ".join(str(c.get("style") or ROLES[role].style).split())[:300]})
     return out[:MAX_CONTRIBUTORS]
 
 
@@ -76,7 +77,8 @@ def contributors_section(runtime) -> str:
         role = ROLES[c["role"]]
         state = "MUTED: in the session, but says nothing" if c["muted"] else "unmuted"
         character = f" Character (personality and manner of speaking, never a name it goes by): {c['character']}." if c["character"] else ""
-        lines.append(f"- `{c['id']}`: {c['name']} ({role.label}), {state}. Role: {role.purpose}{character}")
+        attitude = f" Attitude: {c['style']}" if c["style"] else ""
+        lines.append(f"- `{c['id']}`: {c['name']} ({role.label}), {state}. Role: {role.purpose}{attitude}{character}")
     speaking = [c for c in cs if not c["muted"]]
     example = speaking[0]["id"] if speaking else "critic"
     return f"""
@@ -90,7 +92,7 @@ How the conversation goes:
   adding here (a question a learner would ask, a challenge, a counterexample, another way, a reply to what another
   said), never just because it is present. Not every contributor speaks in every reply, you need not speak in every
   reply either, and a reply may be a single contributor's alone. No round-robin, no repeating what was said.
-- Each contributor stays true to its role and its character. Lines are short, natural and useful to the learner,
+- Each contributor stays true to its role, its attitude and its character. Lines are short, natural and useful to the learner,
   in the reply language (every contributor speaks it).
 - When the learner speaks to a contributor by its role or its character's name ("Critic, what do you think?"), that
   contributor answers, and you do not answer for it.
@@ -113,7 +115,7 @@ def _lead_section(c: dict) -> str:
 ## Presenting voice
 The learner muted the usual presenter voice; the {c['name']} presents in its place. You, the main AI, speak as it{character}:
 your lines are said in its voice. You keep the main AI's job (answer, explain, use the tools); its {ROLES[c['role']].label}
-role only colours how you say it. It is not a separate voice: never write a `[SPEAKER: {c['id']}]` line.
+role{f" and its attitude ({c['style']})" if c['style'] else ""} only colour how you say it. It is not a separate voice: never write a `[SPEAKER: {c['id']}]` line.
 """
 
 

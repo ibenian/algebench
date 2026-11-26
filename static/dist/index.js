@@ -30797,6 +30797,7 @@ function mathHtml(body, open, katex) {
 var PREFS_KEY = "algebench-participant-prefs";
 var SESSION_KEY = "algebench-participants";
 var PRESENTER_KEY = "algebench-presenter-muted";
+var CUSTOM_KEY = "algebench-custom-participant";
 /** Hues for the participants, in the order they join: apart from each other and from the presenter's accent. */
 var HUES = [
 	28,
@@ -30834,7 +30835,8 @@ function roleConfig(role) {
 	return {
 		character: p.character || role.character,
 		voice: p.voice || role.voice,
-		mode: isMode(p.mode) ? p.mode : role.mode
+		mode: isMode(p.mode) ? p.mode : role.mode,
+		style: typeof p.style === "string" ? p.style.slice(0, 300) : role.style ?? ""
 	};
 }
 /** Remember the learner's configuration for a role: only what differs from its defaults (all of it the defaults: forgotten). */
@@ -30844,12 +30846,53 @@ function saveRoleConfig(role, cfg) {
 	if (cfg.character !== role.character) diff.character = cfg.character;
 	if (cfg.voice !== role.voice) diff.voice = cfg.voice;
 	if (cfg.mode !== role.mode) diff.mode = cfg.mode;
+	if ((cfg.style ?? "").trim() !== (role.style ?? "")) diff.style = (cfg.style ?? "").trim().slice(0, 300);
 	if (Object.keys(diff).length) prefs[role.id] = diff;
 	else delete prefs[role.id];
 	write(() => localStorage, PREFS_KEY, prefs);
 }
+/** The name and emoji the learner last gave a custom participant (for the next one), or none yet. */
+function customIdentity() {
+	const v = read(() => localStorage, CUSTOM_KEY, {});
+	return {
+		name: typeof v.name === "string" ? v.name.slice(0, 32) : "",
+		emoji: typeof v.emoji === "string" ? v.emoji : ""
+	};
+}
+/** Remember a custom participant's name and emoji, offered again the next time Custom is picked. */
+function saveCustomIdentity(who) {
+	write(() => localStorage, CUSTOM_KEY, {
+		name: who.name.trim().slice(0, 32),
+		emoji: who.emoji
+	});
+}
+/** Whether a custom participant can't take `name`: a role's (`roles`, their labels) or a participant's in the
+*  session already, whatever the case and spacing. */
+function nameTaken(name, roles = []) {
+	const key = (n) => n.normalize("NFKC").toLocaleLowerCase().replace(/\s+/g, " ").trim();
+	const k = key(name);
+	return !!k && [
+		...roles.map((r) => r.label),
+		...session.map((p) => p.name),
+		"Presenter"
+	].some((n) => key(n) === k);
+}
+/** Names that are the presenter's, never a participant's id. */
+var RESERVED$1 = /* @__PURE__ */ new Set([
+	"presenter",
+	"main",
+	"ai",
+	"main_ai",
+	"assistant",
+	"tutor"
+]);
+/** A participant's id from a custom name: lower case words joined by _ ("Devil's Advocate" → devils_advocate). */
+function idFromName(name) {
+	const id = name.normalize("NFKD").replace(/[\u0300-\u036f'’]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^[^a-z]+|_+$/g, "").slice(0, 20).replace(/_+$/, "");
+	return id && !RESERVED$1.has(id) ? id : "custom";
+}
 /** Whether a role is set up as its defaults say (nothing of the learner's own). */
-var isDefault = (role, cfg) => cfg.character === role.character && cfg.voice === role.voice && cfg.mode === role.mode;
+var isDefault = (role, cfg) => cfg.character === role.character && cfg.voice === role.voice && cfg.mode === role.mode && (cfg.style ?? "").trim() === (role.style ?? "");
 var session = read(() => sessionStorage, SESSION_KEY, []).filter((p) => p && typeof p.id === "string" && typeof p.role === "string" && isMode(p.mode)).slice(0, 4);
 var presenterOff = read(() => sessionStorage, PRESENTER_KEY, false) === true;
 function changed() {
@@ -30860,20 +30903,26 @@ function changed() {
 /** Who is in the session, in the order they joined. */
 var participants = () => session.map((p) => ({ ...p }));
 /** Invite a participant in `role`, configured as `cfg`. Its id is the role's (with a number when the role is there
-*  already), the name its role's label. Null when the session is full. */
-function invite(role, cfg) {
+*  already), the name its role's label. A custom role's participant is `who`: the learner's name (its id made from
+*  it) and emoji. Null when the session is full, or a custom one has no name. */
+function invite(role, cfg, who) {
 	if (session.length >= 4) return null;
+	const own = role.custom ? (who?.name ?? "").trim().slice(0, 32) : "";
+	if (role.custom && (!own || nameTaken(own, roles ?? []))) return null;
+	const base = own ? idFromName(own) : role.id;
 	const taken = new Set(session.map((p) => p.id));
-	let id = role.id, n = 2;
-	while (taken.has(id)) id = `${role.id}-${n++}`.slice(0, 24);
+	let id = base, n = 2;
+	while (taken.has(id)) id = `${base.slice(0, 20)}-${n++}`;
+	const label = own || role.label;
 	const used = new Set(session.map((p) => p.hue));
 	const p = {
 		id,
 		role: role.id,
-		name: n > 2 ? `${role.label} ${n - 1}` : role.label,
-		emoji: role.emoji,
+		name: own || (n > 2 ? `${label} ${n - 1}` : label),
+		emoji: own ? who?.emoji || role.emoji : role.emoji,
 		hue: HUES.find((h) => !used.has(h)) ?? HUES[session.length % HUES.length],
-		...cfg
+		...cfg,
+		style: (cfg.style ?? "").trim().slice(0, 300)
 	};
 	session = [...session, p];
 	changed();
@@ -30926,10 +30975,11 @@ function withLead(steps, cast = session) {
 *  ones left out, so the next dialog is written without them, and the lead too: it says the presenter's lines. */
 function forExpert() {
 	const l = lead();
-	return session.filter((p) => !p.muted && p.id !== l?.id).map(({ id, role, name }) => ({
+	return session.filter((p) => !p.muted && p.id !== l?.id).map(({ id, role, name, style }) => ({
 		id,
 		role,
-		name
+		name,
+		...style ? { style } : {}
 	}));
 }
 /** The participant who says a step (its `speaker`), or null for the presenter (an empty or unknown speaker), among
@@ -35238,7 +35288,7 @@ var ORIGINAL_KIND = {
 	gap: (m) => m.verdict === "missing" ? "not in your code yet" : null,
 	askTitle: (m) => m.yours_from ? "Explain this difference" : "Help with this part"
 };
-function el$4(tag, cls) {
+function el$5(tag, cls) {
 	const e = document.createElement(tag);
 	e.className = cls;
 	return e;
@@ -35251,14 +35301,14 @@ function describePart(m, kind = ORIGINAL_KIND) {
 }
 function createCompareView(o) {
 	const kind = o.kind ?? ORIGINAL_KIND;
-	const grid = el$4("div", "cmp-grid");
-	const leftCol = el$4("div", "cmp-side"), mid = el$4("div", "cmp-mid"), rightCol = el$4("div", "cmp-side");
+	const grid = el$5("div", "cmp-grid");
+	const leftCol = el$5("div", "cmp-side"), mid = el$5("div", "cmp-mid"), rightCol = el$5("div", "cmp-side");
 	const links = document.createElementNS(SVG, "svg");
 	links.classList.add("cmp-links");
 	mid.append(links);
 	grid.append(leftCol, mid, rightCol);
 	o.host.append(grid);
-	const laser = el$4("div", "cp-ai-selection");
+	const laser = el$5("div", "cp-ai-selection");
 	let left = [], right = [], leftRows = [], rightRows = [], matches = [];
 	let pointing = null;
 	let pinned = null;
@@ -35274,7 +35324,7 @@ function createCompareView(o) {
 	const leftInk = canvasOn(() => left, () => leftRows), rightInk = canvasOn(() => right, () => rightRows);
 	grid.append(laser);
 	function askButton(m) {
-		const ai = el$4("button", "cmp-ask");
+		const ai = el$5("button", "cmp-ask");
 		ai.type = "button";
 		ai.textContent = "✦";
 		ai.title = `${kind.askTitle(m)} (${describePart(m, kind)}). ⌘-click to ask your own question`;
@@ -35287,22 +35337,22 @@ function createCompareView(o) {
 		return ai;
 	}
 	function noteOf(m) {
-		const note = el$4("div", "cmp-note"), chip = el$4("span", "cmp-chip");
+		const note = el$5("div", "cmp-note"), chip = el$5("span", "cmp-chip");
 		chip.textContent = kind.label(m.verdict);
 		note.append(chip, document.createTextNode(m.comment ? ` ${m.comment}` : ""));
 		return note;
 	}
 	/** One side: its lines in their own order, each part's lines together with its verdict and comment under them. */
 	function paintSide(col, title, lines, part, rows, noted) {
-		const head = el$4("div", "cmp-head");
+		const head = el$5("div", "cmp-head");
 		head.textContent = title;
 		const parts = matches.filter((m) => part(m)[0]).sort((a, b) => part(a)[0] - part(b)[0]);
 		col.replaceChildren(head, ...parts.map((m) => {
-			const group = el$4("div", `cmp-part cmp-${kind.tone(m.verdict)}`);
+			const group = el$5("div", `cmp-part cmp-${kind.tone(m.verdict)}`);
 			group.dataset.match = String(matches.indexOf(m));
 			const [from, to] = part(m);
 			for (let k = from; k <= to; k++) {
-				const line = el$4("div", "cmp-line"), n = el$4("span", "cmp-n"), code = el$4("span", "cmp-code");
+				const line = el$5("div", "cmp-line"), n = el$5("span", "cmp-n"), code = el$5("span", "cmp-code");
 				n.textContent = String(k);
 				code.textContent = lines[k - 1] || " ";
 				rows[k - 1] = code;
@@ -35328,7 +35378,7 @@ function createCompareView(o) {
 			}
 			const words = kind.gap(m);
 			if (words == null) continue;
-			const gap = el$4("div", `cmp-part cmp-${kind.tone(m.verdict)} cmp-gap`);
+			const gap = el$5("div", `cmp-part cmp-${kind.tone(m.verdict)} cmp-gap`);
 			gap.textContent = words;
 			gap.dataset.match = String(matches.indexOf(m));
 			gap.append(askButton(m));
@@ -35421,7 +35471,7 @@ function createCompareView(o) {
 		const span = resolveSpan(lines, pointing.line, 0, pointing.text);
 		const box = span && spanBox(span, lines, metrics);
 		if (!box) return null;
-		const mark = el$4("div", "cp-ai-sel");
+		const mark = el$5("div", "cp-ai-sel");
 		Object.assign(mark.style, {
 			left: `${box.left}px`,
 			top: `${box.top}px`,
@@ -35660,7 +35710,7 @@ function viewStep(s) {
 		} } : {}
 	};
 }
-function el$3(tag, cls) {
+function el$4(tag, cls) {
 	const e = document.createElement(tag);
 	e.className = cls;
 	return e;
@@ -35670,10 +35720,10 @@ function el$3(tag, cls) {
 * hand), with a swap between them. A change of either side is a new comparison (`choose`). The caller places `root`.
 */
 function createAlternativesView(o) {
-	const root = el$3("div", "cp-alt");
-	const bar = el$3("div", "cp-alt-bar");
+	const root = el$4("div", "cp-alt");
+	const bar = el$4("div", "cp-alt-bar");
 	const pick = (side) => {
-		const s = el$3("select", "cp-alt-pick");
+		const s = el$4("select", "cp-alt-pick");
 		s.setAttribute("aria-label", `${side} side`);
 		s.addEventListener("change", () => {
 			paintAbout();
@@ -35682,7 +35732,7 @@ function createAlternativesView(o) {
 		return s;
 	};
 	const leftPick = pick("Left"), rightPick = pick("Right");
-	const swap = el$3("button", "cp-alt-swap");
+	const swap = el$4("button", "cp-alt-swap");
 	swap.type = "button";
 	swap.textContent = "⇄";
 	swap.title = "Swap the sides";
@@ -35694,21 +35744,21 @@ function createAlternativesView(o) {
 		paintAbout();
 		o.choose();
 	});
-	const status = el$3("span", "cp-alt-status");
+	const status = el$4("span", "cp-alt-status");
 	status.setAttribute("role", "status");
-	const action = el$3("span", "cp-alt-action");
+	const action = el$4("span", "cp-alt-action");
 	bar.append(leftPick, swap, rightPick, action, status);
-	const info = el$3("div", "cp-alt-info");
+	const info = el$4("div", "cp-alt-info");
 	const INFO_KEY = "algebench-alt-info-open";
 	let infoOpen = true;
 	try {
 		infoOpen = localStorage.getItem(INFO_KEY) !== "0";
 	} catch {}
 	info.hidden = !infoOpen;
-	const title = el$3("span", "cp-alt-heading");
-	const about = el$3("div", "cp-alt-about");
+	const title = el$4("span", "cp-alt-heading");
+	const about = el$4("div", "cp-alt-about");
 	info.append(about);
-	const scroll = el$3("div", "cp-compare cp-alt-view");
+	const scroll = el$4("div", "cp-compare cp-alt-view");
 	root.append(bar, scroll);
 	let sources = [];
 	const chosen = (s) => sources.find((x) => x.id === s.value) ?? null;
@@ -35735,22 +35785,22 @@ function createAlternativesView(o) {
 		kind
 	});
 	function card(source, other) {
-		const c = el$3("div", "cp-alt-card");
+		const c = el$4("div", "cp-alt-card");
 		if (!source) return c;
-		const head = el$3("div", "cp-alt-card-head");
-		const name = el$3("code", "cp-alt-card-name");
+		const head = el$4("div", "cp-alt-card-head");
+		const name = el$4("code", "cp-alt-card-name");
 		name.textContent = source.name;
-		const label = el$3("span", "cp-alt-card-label");
+		const label = el$4("span", "cp-alt-card-label");
 		label.textContent = source.label;
 		head.append(name, label);
 		c.append(head);
 		if (source.id === "scene") {
-			const tag = el$3("span", "cp-alt-card-tag");
+			const tag = el$4("span", "cp-alt-card-tag");
 			tag.textContent = "this scene";
 			head.append(tag);
 		}
 		if (other) {
-			const ai = el$3("button", "cp-alt-card-ask");
+			const ai = el$4("button", "cp-alt-card-ask");
 			ai.type = "button";
 			ai.textContent = "✦";
 			ai.title = `Explain ${source.name}: how it works, and when to choose it over ${other.name}`;
@@ -35758,9 +35808,9 @@ function createAlternativesView(o) {
 			ai.addEventListener("click", () => o.explain(source, other));
 			head.append(ai);
 		}
-		if (source.approach) c.append(Object.assign(el$3("div", "cp-alt-card-approach"), { textContent: source.approach }));
+		if (source.approach) c.append(Object.assign(el$4("div", "cp-alt-card-approach"), { textContent: source.approach }));
 		if (source.when) {
-			const when = el$3("div", "cp-alt-card-when"), key = el$3("span", "cp-alt-card-key");
+			const when = el$4("div", "cp-alt-card-when"), key = el$4("span", "cp-alt-card-key");
 			key.textContent = "When: ";
 			when.append(key, document.createTextNode(source.when));
 			c.append(when);
@@ -35792,7 +35842,7 @@ function createAlternativesView(o) {
 			sources = list;
 			title.textContent = heading;
 			for (const s of [leftPick, rightPick]) s.replaceChildren(...list.map((x) => {
-				const opt = el$3("option", "");
+				const opt = el$4("option", "");
 				opt.value = x.id;
 				opt.textContent = `${x.id === "scene" ? "This scene: " : ""}${x.name} — ${x.label}`;
 				if (x.approach) opt.title = x.approach;
@@ -37083,6 +37133,7 @@ function buildChatContext() {
 			name: p.name,
 			character: String(label(p.character) ?? p.character),
 			muted: !!p.muted,
+			...p.style ? { style: p.style } : {},
 			...p.id === standIn?.id ? { presenting: true } : {}
 		}));
 	}
@@ -39098,14 +39149,14 @@ function createQuestionLayer(o) {
 * (Guide me, Ask): this panel only shows the structure and keeps the open derivation and step in the shared store
 * (code-derivations.ts), which the chat context carries. The caller places `root`.
 */
-function el$2(tag, cls, text) {
+function el$3(tag, cls, text) {
 	const e = document.createElement(tag);
 	e.className = cls;
 	if (text !== void 0) e.textContent = text;
 	return e;
 }
 function button$1(cls, text, title, onClick) {
-	const b = el$2("button", cls, text);
+	const b = el$3("button", cls, text);
 	b.type = "button";
 	b.title = title;
 	b.addEventListener("click", onClick);
@@ -39118,16 +39169,16 @@ function askButton(title, prompt) {
 	return b;
 }
 function createDerivationView(hooks) {
-	const root = el$2("div", "cp-deriv");
+	const root = el$3("div", "cp-deriv");
 	root.hidden = true;
 	root.setAttribute("role", "region");
 	root.setAttribute("aria-label", "Derivations");
-	const head = el$2("div", "side-section-head side-section-foldable cp-deriv-head");
+	const head = el$3("div", "side-section-head side-section-foldable cp-deriv-head");
 	head.insertAdjacentHTML("beforeend", hooks.section.icon);
 	const back = button$1("side-head-btn cp-deriv-back", "‹", "Back", () => goBack?.());
-	const headTitle = el$2("span", "side-section-title", "Derivations");
-	const summary = el$2("span", "cp-deriv-summary");
-	const progress = el$2("span", "cp-deriv-progress");
+	const headTitle = el$3("span", "side-section-title", "Derivations");
+	const summary = el$3("span", "cp-deriv-summary");
+	const progress = el$3("span", "cp-deriv-progress");
 	const fold = hooks.section.foldButton();
 	fold.addEventListener("click", (e) => {
 		e.stopPropagation();
@@ -39142,7 +39193,7 @@ function createDerivationView(hooks) {
 	head.addEventListener("click", (e) => {
 		if (!e.target.closest("button")) setFolded(!folded);
 	});
-	const body = el$2("div", "cp-deriv-body");
+	const body = el$3("div", "cp-deriv-body");
 	root.append(head, body);
 	let offered = [], arriving = [], fromName = "", goBack;
 	function show(title, content, backTo) {
@@ -39159,10 +39210,10 @@ function createDerivationView(hooks) {
 	/** The intents with a derivation leaving the code in hand, or arriving at it. */
 	function showIntents() {
 		setActiveDerivation(null);
-		const list = el$2("div", "cp-deriv-intents");
+		const list = el$3("div", "cp-deriv-intents");
 		for (const g of groupByIntent([...offered, ...arriving])) {
 			const b = button$1("cp-deriv-intent", "", g.blurb || g.label, () => showEnds(g.intent));
-			b.append(el$2("span", "cp-deriv-icon", g.icon), el$2("span", "cp-deriv-intent-label", g.label), el$2("span", "cp-deriv-count", String(g.derivations.length)));
+			b.append(el$3("span", "cp-deriv-icon", g.icon), el$3("span", "cp-deriv-intent-label", g.label), el$3("span", "cp-deriv-count", String(g.derivations.length)));
 			list.append(b);
 		}
 		show(fromName, list);
@@ -39170,19 +39221,19 @@ function createDerivationView(hooks) {
 	/** Under one intent: where the code in hand can go (its targets), and where it can be reached from (its sources).
 	*  With a single intent there is no list of intents to go back to. */
 	function showEnds(intent, single = false) {
-		const info = intentInfo(intent), menu = el$2("div", "cp-deriv-menu");
+		const info = intentInfo(intent), menu = el$3("div", "cp-deriv-menu");
 		const group = (label, ds, cls) => {
 			if (!ds.length) return;
-			menu.append(el$2("div", "cp-deriv-group-label", label));
-			const list = el$2("div", "cp-deriv-targets cp-deriv-choices");
+			menu.append(el$3("div", "cp-deriv-group-label", label));
+			const list = el$3("div", "cp-deriv-targets cp-deriv-choices");
 			for (const d of ds) {
 				const leaps = leapCount(d), [from, to] = hooks.ends(d);
 				const b = button$1(`cp-deriv-target cp-deriv-choice${cls}`, "", d.description ?? d.title, () => open(d, () => showEnds(intent, single)));
-				const route = el$2("span", "cp-deriv-choice-route");
-				route.append(el$2("code", "cp-deriv-target-to", `${from} → ${to}`));
-				if (leaps) route.append(el$2("span", "cp-deriv-leaps", `✦ ${leaps} leap${leaps === 1 ? "" : "s"}`));
-				b.append(el$2("span", "cp-deriv-target-title", d.title), route);
-				const wrap = el$2("div", "cp-deriv-choice-wrap");
+				const route = el$3("span", "cp-deriv-choice-route");
+				route.append(el$3("code", "cp-deriv-target-to", `${from} → ${to}`));
+				if (leaps) route.append(el$3("span", "cp-deriv-leaps", `✦ ${leaps} leap${leaps === 1 ? "" : "s"}`));
+				b.append(el$3("span", "cp-deriv-target-title", d.title), route);
+				const wrap = el$3("div", "cp-deriv-choice-wrap");
 				wrap.append(b, askButton("Ask AI what this derivation is about", () => `What is the derivation “${d.title}” (${from} → ${to}) about? Say in a few sentences what changes and why it is worth doing, without walking through its steps yet.${d.description ? ` Its description: “${d.description}”` : ""}`));
 				list.append(wrap);
 			}
@@ -39199,41 +39250,41 @@ function createDerivationView(hooks) {
 			step: null
 		});
 		const info = intentInfo(d.intent), [from, to] = hooks.names(d);
-		const card = el$2("div", "cp-deriv-card");
-		const route = el$2("div", "cp-deriv-route");
-		route.append(el$2("span", `cp-deriv-chip cp-deriv-intent-${d.intent}`, `${info.icon} ${info.label}`), el$2("code", "", from), el$2("span", "cp-deriv-arrow", "→"), el$2("code", "", to));
+		const card = el$3("div", "cp-deriv-card");
+		const route = el$3("div", "cp-deriv-route");
+		route.append(el$3("span", `cp-deriv-chip cp-deriv-intent-${d.intent}`, `${info.icon} ${info.label}`), el$3("code", "", from), el$3("span", "cp-deriv-arrow", "→"), el$3("code", "", to));
 		card.append(route);
 		if (d.description) {
-			const desc = el$2("div", "cp-deriv-desc", d.description);
+			const desc = el$3("div", "cp-deriv-desc", d.description);
 			desc.append(askButton("Ask AI about this description", () => `About the derivation “${d.title}” (${from} → ${to}): explain this in more detail, with a small example: “${d.description}”`));
 			card.append(desc);
 		}
 		if (d.concepts?.length) {
-			const concepts = el$2("div", "cp-deriv-concepts");
-			for (const id of d.concepts) concepts.append(el$2("span", "cp-deriv-concept", hooks.conceptLabel(id)));
+			const concepts = el$3("div", "cp-deriv-concepts");
+			for (const id of d.concepts) concepts.append(el$3("span", "cp-deriv-concept", hooks.conceptLabel(id)));
 			card.append(concepts);
 		}
-		const actions = el$2("div", "cp-deriv-actions");
+		const actions = el$3("div", "cp-deriv-actions");
 		actions.append(button$1("cp-deriv-guide", "✦ Explain", "The tutor presents the derivation in the chat, step by step, leaps included. ⌘-click to edit the request first", (e) => hooks.ask(hooks.guidePrompt(d), e)));
 		if (hooks.codeIt) actions.append(button$1("cp-deriv-code", "⌨ Code it", `Start from ${from} in Type along and watch it turned into ${to}, one step at a time`, () => hooks.codeIt(d)));
 		if (hooks.letMeCode) actions.append(button$1("cp-deriv-code cp-deriv-mine", "✎ Let me code", `Start from ${from} in Type along and turn it into ${to} yourself; Pair with me or Hint help step by step`, () => hooks.letMeCode(d)));
 		if (hooks.sideBySide) actions.append(button$1("cp-deriv-side", "⇋ Side by side", `Set ${from} and ${to} side by side and compare them`, () => hooks.sideBySide(d)));
 		card.append(actions);
-		const steps = el$2("ol", "cp-deriv-steps");
+		const steps = el$3("ol", "cp-deriv-steps");
 		d.steps.forEach((s) => {
-			const li = el$2("li", `cp-deriv-step${s.leap ? " cp-deriv-is-leap" : ""}`);
+			const li = el$3("li", `cp-deriv-step${s.leap ? " cp-deriv-is-leap" : ""}`);
 			li.dataset.step = s.id;
-			const row = el$2("div", "cp-deriv-step-row");
+			const row = el$3("div", "cp-deriv-step-row");
 			const pick = button$1("cp-deriv-step-title", s.title, "Make this the step you are on", () => select(s.id));
 			row.append(pick);
-			if (s.leap) row.append(el$2("span", "cp-deriv-leap-badge", "✦ Leap"));
+			if (s.leap) row.append(el$3("span", "cp-deriv-leap-badge", "✦ Leap"));
 			row.append(button$1("cp-deriv-step-ask", "?", `Ask the tutor about this step. ⌘-click to edit the question first`, (e) => {
 				select(s.id);
 				hooks.ask(hooks.stepPrompt(d, s.id), e);
 			}));
 			li.append(row);
 			if (s.description) {
-				const desc = el$2("div", "cp-deriv-step-desc", s.description);
+				const desc = el$3("div", "cp-deriv-step-desc", s.description);
 				desc.append(askButton("Ask AI about this step", () => {
 					select(s.id);
 					return hooks.stepPrompt(d, s.id);
@@ -39241,9 +39292,9 @@ function createDerivationView(hooks) {
 				li.append(desc);
 			}
 			if (s.leap) {
-				const insight = el$2("div", "cp-deriv-insight");
+				const insight = el$3("div", "cp-deriv-insight");
 				const reveal = button$1("cp-deriv-reveal", "Reveal the insight", "Try to say what makes this step possible first", () => {
-					insight.replaceChildren(el$2("span", "cp-deriv-insight-key", "Insight: "), document.createTextNode(s.leap.insight), askButton("Ask AI why this insight holds", () => `In the derivation “${d.title}” (${from} → ${to}), step “${s.title}” rests on this insight: “${s.leap.insight}” Why does it hold, and how would I have found it myself? Show it on a small example.`));
+					insight.replaceChildren(el$3("span", "cp-deriv-insight-key", "Insight: "), document.createTextNode(s.leap.insight), askButton("Ask AI why this insight holds", () => `In the derivation “${d.title}” (${from} → ${to}), step “${s.title}” rests on this insight: “${s.leap.insight}” Why does it hold, and how would I have found it myself? Show it on a small example.`));
 				});
 				insight.append(reveal);
 				li.append(insight);
@@ -43938,6 +43989,419 @@ function playChime(kind) {
 	} catch {}
 }
 //#endregion
+//#region src/emoji-picker.ts
+var CATEGORIES = [
+	{
+		icon: "😀",
+		name: "Faces",
+		emoji: [
+			["😀", "smile happy grin"],
+			["😄", "laugh happy joy"],
+			["😊", "blush friendly kind"],
+			["🙂", "slight smile calm"],
+			["😎", "cool sunglasses confident"],
+			["🤓", "nerd geek glasses smart"],
+			["🧐", "monocle inspect critic careful"],
+			["🤔", "thinking ponder curious"],
+			["🤨", "skeptical raised eyebrow doubt"],
+			["😏", "smirk sly smug"],
+			["😇", "angel halo innocent good"],
+			["😈", "devil mischief advocate evil"],
+			["🤠", "cowboy wild west"],
+			["🥸", "disguise incognito spy"],
+			["😤", "grumpy huff annoyed angry"],
+			["😠", "angry mad cross"],
+			["😴", "sleepy tired bored"],
+			["🥱", "yawn bored tired"],
+			["🥳", "party celebrate fun"],
+			["🤯", "mind blown shocked wow"],
+			["😬", "grimace awkward nervous"],
+			["🙃", "upside down silly ironic"],
+			["🫠", "melting overwhelmed"],
+			["🤫", "shush quiet secret"],
+			["🤭", "giggle oops shy"],
+			["😱", "scream shocked fear"],
+			["🥺", "pleading puppy eyes"],
+			["😌", "relieved calm zen"],
+			["🤗", "hug warm welcoming"],
+			["🫡", "salute respect duty"],
+			["🤐", "zipper mouth silent"],
+			["😶‍🌫️", "foggy confused lost"],
+			["🤖", "robot machine ai bot"],
+			["👽", "alien outsider space"],
+			["👻", "ghost spooky"],
+			["💀", "skull dead dark"],
+			["🤡", "clown joker funny"],
+			["👾", "space invader game retro"]
+		]
+	},
+	{
+		icon: "🧑‍🏫",
+		name: "People",
+		emoji: [
+			["🧑‍🏫", "teacher professor tutor"],
+			["🧑‍🎓", "student graduate learner"],
+			["🧑‍🔬", "scientist researcher lab"],
+			["🧑‍💻", "coder programmer developer engineer"],
+			["🧑‍⚕️", "doctor health medic"],
+			["🧑‍⚖️", "judge law fair"],
+			["🧑‍🚀", "astronaut space explorer"],
+			["🧑‍🍳", "cook chef"],
+			["🧑‍🎨", "artist painter creative"],
+			["🧑‍🔧", "mechanic fixer handy"],
+			["🧑‍🏭", "factory worker builder"],
+			["🧑‍💼", "business manager office"],
+			["🧑‍🌾", "farmer grower"],
+			["🧑‍✈️", "pilot captain"],
+			["🧑‍🚒", "firefighter rescue"],
+			["👷", "construction builder engineer"],
+			["🕵️", "detective investigator spy"],
+			["💂", "guard soldier"],
+			["🥷", "ninja stealth"],
+			["🧙", "wizard mage wise"],
+			["🧝", "elf fantasy"],
+			["🧛", "vampire night"],
+			["🧞", "genie wish magic"],
+			["🧜", "merperson sea"],
+			["🧚", "fairy magic"],
+			["🦸", "hero superhero"],
+			["🦹", "villain supervillain"],
+			["🧟", "zombie"],
+			["👵", "grandma grandmother old wise"],
+			["👴", "grandpa grandfather old wise"],
+			["👶", "baby beginner newbie"],
+			["🧒", "child kid young"],
+			["🧑", "person adult"],
+			["👩", "woman"],
+			["👨", "man"],
+			["🧔", "beard man"],
+			["🤴", "prince royal"],
+			["👸", "princess royal"],
+			["🎅", "santa"],
+			["🗣️", "speaking talker voice"],
+			["🙋", "raising hand question ask"],
+			["🤷", "shrug unsure dunno"],
+			["🤦", "facepalm"],
+			["💁", "tipping hand info"],
+			["🙆", "ok gesture"],
+			["🧏", "deaf listen"],
+			["🧘", "meditate calm zen yoga"],
+			["🏃", "runner fast"]
+		]
+	},
+	{
+		icon: "🦉",
+		name: "Animals",
+		emoji: [
+			["🦉", "owl wise night"],
+			["🦊", "fox clever sly"],
+			["🐢", "turtle slow steady"],
+			["🐱", "cat curious"],
+			["🐶", "dog loyal friend"],
+			["🐼", "panda"],
+			["🐻", "bear"],
+			["🐨", "koala"],
+			["🦁", "lion brave king"],
+			["🐯", "tiger fierce"],
+			["🐺", "wolf lone"],
+			["🦅", "eagle sharp vision"],
+			["🐧", "penguin"],
+			["🐸", "frog"],
+			["🐙", "octopus many arms"],
+			["🦑", "squid"],
+			["🦄", "unicorn magic rare"],
+			["🐉", "dragon fierce"],
+			["🦖", "dinosaur t-rex old"],
+			["🐝", "bee busy worker"],
+			["🐜", "ant worker small"],
+			["🦋", "butterfly change"],
+			["🐌", "snail slow"],
+			["🦔", "hedgehog"],
+			["🐒", "monkey playful"],
+			["🦜", "parrot repeat talk"],
+			["🐬", "dolphin smart"],
+			["🦈", "shark"],
+			["🐘", "elephant memory"],
+			["🦥", "sloth lazy slow"],
+			["🐿️", "squirrel"],
+			["🦦", "otter"],
+			["🐇", "rabbit fast"],
+			["🦝", "raccoon"],
+			["🐍", "snake python"],
+			["🦀", "crab rust"],
+			["🐳", "whale big"],
+			["🐞", "ladybug bug"],
+			["🐛", "bug caterpillar"]
+		]
+	},
+	{
+		icon: "🌱",
+		name: "Nature",
+		emoji: [
+			["🌱", "sprout seedling grow beginner"],
+			["🌳", "tree"],
+			["🌲", "evergreen tree"],
+			["🌵", "cactus prickly"],
+			["🍄", "mushroom"],
+			["🌸", "blossom flower"],
+			["🌻", "sunflower"],
+			["🍀", "clover luck"],
+			["🍁", "maple leaf autumn"],
+			["🔥", "fire hot energy"],
+			["💧", "drop water"],
+			["⚡", "lightning fast electric"],
+			["🌊", "wave sea"],
+			["❄️", "snow cold cool"],
+			["☀️", "sun bright"],
+			["🌙", "moon night"],
+			["⭐", "star"],
+			["🌟", "glowing star shine"],
+			["🌈", "rainbow"],
+			["🪐", "planet saturn space"],
+			["☄️", "comet"],
+			["🌍", "earth world globe"],
+			["🌋", "volcano"],
+			["⛰️", "mountain"],
+			["🏝️", "island"],
+			["🌪️", "tornado chaos"]
+		]
+	},
+	{
+		icon: "💡",
+		name: "Things",
+		emoji: [
+			["💡", "idea bulb insight"],
+			["📚", "books study library"],
+			["📖", "book read"],
+			["📝", "note memo write"],
+			["✏️", "pencil write"],
+			["🖋️", "pen write"],
+			["📐", "triangle ruler geometry"],
+			["📏", "ruler measure"],
+			["🧮", "abacus count math"],
+			["🔬", "microscope science"],
+			["🔭", "telescope astronomy"],
+			["🧪", "test tube experiment"],
+			["⚗️", "alembic chemistry"],
+			["🧬", "dna biology"],
+			["🧲", "magnet physics"],
+			["⚙️", "gear engine settings"],
+			["🔧", "wrench fix"],
+			["🔨", "hammer build"],
+			["🛠️", "tools build"],
+			["🔍", "magnifier search inspect"],
+			["🗝️", "key old secret"],
+			["🔒", "lock secure"],
+			["🧭", "compass explore direction"],
+			["⏳", "hourglass time"],
+			["⏱️", "stopwatch time fast"],
+			["🎩", "top hat magic gentleman"],
+			["👓", "glasses read"],
+			["🎓", "graduation cap academic"],
+			["🎤", "microphone interview speaker"],
+			["🎧", "headphones listen"],
+			["📣", "megaphone loud announce"],
+			["🔔", "bell"],
+			["🎲", "dice chance random probability"],
+			["♟️", "chess strategy"],
+			["🧩", "puzzle problem"],
+			["🎯", "target goal"],
+			["🏆", "trophy winner"],
+			["🚀", "rocket launch fast"],
+			["🛸", "ufo"],
+			["💻", "laptop computer code"],
+			["🖥️", "desktop computer"],
+			["⌨️", "keyboard type"],
+			["📊", "bar chart data"],
+			["📈", "chart up growth"],
+			["🗺️", "map"],
+			["📜", "scroll history"],
+			["🪄", "magic wand"],
+			["🔮", "crystal ball predict"],
+			["🎭", "theater drama"],
+			["🎨", "palette art"],
+			["🎸", "guitar music"],
+			["☕", "coffee"],
+			["🍵", "tea"],
+			["🍕", "pizza"],
+			["🍪", "cookie"],
+			["🍎", "apple teacher"]
+		]
+	},
+	{
+		icon: "✨",
+		name: "Symbols",
+		emoji: [
+			["✨", "sparkles magic new"],
+			["💬", "speech bubble chat"],
+			["💭", "thought bubble think"],
+			["❓", "question"],
+			["❗", "exclamation"],
+			["⁉️", "interrobang"],
+			["✅", "check correct"],
+			["❌", "cross wrong"],
+			["⚠️", "warning caution"],
+			["🚩", "red flag"],
+			["💯", "hundred perfect"],
+			["♾️", "infinity"],
+			["➕", "plus add"],
+			["➗", "divide"],
+			["✖️", "multiply"],
+			["🔢", "numbers"],
+			["🧠", "brain smart mind"],
+			["👀", "eyes look watch"],
+			["💪", "strong muscle"],
+			["👍", "thumbs up"],
+			["👎", "thumbs down"],
+			["👏", "clap applause"],
+			["🤝", "handshake deal partner"],
+			["✌️", "peace victory"],
+			["☝️", "point up one"],
+			["❤️", "heart love red"],
+			["🧡", "orange heart"],
+			["💛", "yellow heart"],
+			["💚", "green heart"],
+			["💙", "blue heart"],
+			["💜", "purple heart"],
+			["🖤", "black heart"],
+			["🎶", "music notes"],
+			["🌀", "cyclone spiral"],
+			["☯️", "yin yang balance"]
+		]
+	}
+];
+/** Every emoji whose words (or category) match `query`, in category order; all of them for an empty query. */
+function searchEmoji(query) {
+	const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+	const out = [];
+	for (const c of CATEGORIES) for (const [e, keys] of c.emoji) {
+		const hay = `${keys} ${c.name.toLowerCase()}`;
+		if (words.every((w) => hay.split(" ").some((k) => k.startsWith(w)))) out.push(e);
+	}
+	return out;
+}
+var el$2 = (tag, cls = "", text = "") => {
+	const e = document.createElement(tag);
+	if (cls) e.className = cls;
+	if (text) e.textContent = text;
+	return e;
+};
+/** A picker: a button showing `value` that opens the panel below it; picking an emoji calls `onPick` and closes it. */
+function emojiPicker(value, onPick) {
+	const root = el$2("div", "emoji-picker");
+	const btn = el$2("button", "emoji-picker-btn", value);
+	btn.type = "button";
+	btn.setAttribute("aria-haspopup", "dialog");
+	btn.setAttribute("aria-expanded", "false");
+	btn.title = "Pick an emoji";
+	const panel = el$2("div", "emoji-panel");
+	panel.hidden = true;
+	panel.setAttribute("role", "dialog");
+	panel.setAttribute("aria-label", "Emoji");
+	const search = el$2("input", "emoji-search");
+	search.type = "search";
+	search.placeholder = "Search emoji";
+	search.autocomplete = "off";
+	const tabs = el$2("div", "emoji-tabs");
+	tabs.setAttribute("role", "tablist");
+	const grid = el$2("div", "emoji-grid");
+	panel.append(search, tabs, grid);
+	root.append(btn, panel);
+	let current = value;
+	const set = (e) => {
+		current = e;
+		btn.textContent = e;
+	};
+	const cell = (e) => {
+		const b = el$2("button", "emoji-cell", e);
+		b.type = "button";
+		b.classList.toggle("on", e === current);
+		b.addEventListener("click", () => {
+			set(e);
+			onPick(e);
+			close();
+		});
+		return b;
+	};
+	/** The grid: every category under its heading, or the matches of a search. */
+	const paint = () => {
+		const q = search.value.trim();
+		if (q) {
+			const found = searchEmoji(q);
+			grid.replaceChildren(...found.length ? found.map(cell) : [el$2("div", "emoji-none", "No emoji found")]);
+			return;
+		}
+		grid.replaceChildren(...CATEGORIES.flatMap((c) => {
+			const h = el$2("div", "emoji-heading", c.name);
+			h.dataset.category = c.name;
+			return [h, ...c.emoji.map(([e]) => cell(e))];
+		}));
+	};
+	for (const c of CATEGORIES) {
+		const t = el$2("button", "emoji-tab", c.icon);
+		t.type = "button";
+		t.title = c.name;
+		t.setAttribute("role", "tab");
+		t.addEventListener("click", () => {
+			if (search.value) {
+				search.value = "";
+				paint();
+			}
+			grid.querySelector(`[data-category="${c.name}"]`)?.scrollIntoView({ block: "start" });
+		});
+		tabs.append(t);
+	}
+	search.addEventListener("input", paint);
+	search.addEventListener("keydown", (e) => {
+		if (e.key === "Enter") {
+			e.preventDefault();
+			grid.querySelector(".emoji-cell")?.click();
+		}
+		if (e.key === "Escape") {
+			e.stopPropagation();
+			close();
+			btn.focus();
+		}
+	});
+	/** Under the button, kept inside the window: shifted left at the right edge, above the button when there is no
+	*  room below. Fixed to the window, so no container clips it. */
+	const place = () => {
+		const r = btn.getBoundingClientRect(), w = panel.offsetWidth, h = panel.offsetHeight, gap = 4, edge = 8;
+		const left = Math.max(edge, Math.min(r.left, innerWidth - w - edge));
+		const below = r.bottom + gap, above = r.top - gap - h;
+		const top = below + h <= innerHeight - edge || above < edge ? Math.min(below, Math.max(edge, innerHeight - h - edge)) : above;
+		panel.style.left = `${Math.round(left)}px`;
+		panel.style.top = `${Math.round(top)}px`;
+	};
+	const open = () => {
+		search.value = "";
+		paint();
+		panel.hidden = false;
+		place();
+		btn.setAttribute("aria-expanded", "true");
+		search.focus();
+	};
+	window.addEventListener("resize", () => {
+		if (!panel.hidden) place();
+	});
+	function close() {
+		panel.hidden = true;
+		btn.setAttribute("aria-expanded", "false");
+	}
+	btn.addEventListener("click", () => {
+		if (panel.hidden) open();
+		else close();
+	});
+	document.addEventListener("pointerdown", (e) => {
+		if (!panel.hidden && !root.contains(e.target)) close();
+	}, true);
+	return {
+		el: root,
+		set,
+		close
+	};
+}
+//#endregion
 //#region src/invite-ui.ts
 /**
 * Inviting AI participants into a presentation, as one would invite someone into a call: the Invite button in the
@@ -43963,26 +44427,81 @@ var el$1 = (tag, cls = "", text = "") => {
 	if (text) e.textContent = text;
 	return e;
 };
-var characterLabel = (id) => window.GeminiVoiceCharacterSelector?.CHARACTER_OPTIONS.find((o) => o.id === id)?.label ?? id;
+var characterLabel = (id) => String(window.GeminiVoiceCharacterSelector?.CHARACTER_OPTIONS.find((o) => o.id === id)?.label ?? id);
 var modeLabel = (m) => MODES.find(([v]) => v === m)?.[1] ?? m;
-/** The character <select>: the selector's characters, grouped as its palette groups them. */
-function fillCharacters(select) {
+/**
+* The character field: a button opening the chat's own character palette (the shared selector's CharacterPicker:
+* search, groups, recents), in a palette of its own so the chat's character is left alone.
+*/
+function characterField(onPick) {
+	const button = el$1("button", "chat-control-btn style-btn invite-character");
+	button.type = "button";
+	button.id = "invite-character";
+	const palette = el$1("div", "style-palette invite-palette");
+	palette.hidden = true;
+	const search = el$1("input", "style-search");
+	search.type = "text";
+	search.placeholder = "Search characters...";
+	const list = el$1("div", "style-list");
+	palette.append(search, list);
+	const backdrop = el$1("div", "style-backdrop invite-palette-backdrop");
+	backdrop.hidden = true;
+	document.body.append(backdrop, palette);
 	const lib = window.GeminiVoiceCharacterSelector;
-	const options = lib?.CHARACTER_OPTIONS ?? [];
-	const groups = lib?.CHARACTER_GROUPS ?? {};
-	const order = (lib?.CHARACTER_GROUP_ORDER ?? []).filter((g) => g !== "Recent");
-	const byGroup = /* @__PURE__ */ new Map();
-	for (const name of [...order, "Other"]) {
-		const g = document.createElement("optgroup");
-		g.label = name;
-		byGroup.set(name, g);
+	if (!lib?.CharacterPicker) {
+		let id = "";
+		return {
+			button,
+			palette,
+			backdrop,
+			set: (v) => {
+				id = v;
+				button.textContent = characterLabel(id);
+			},
+			close: () => {}
+		};
 	}
-	for (const o of options) {
-		const opt = el$1("option", "", String(o.label));
-		opt.value = o.id;
-		(byGroup.get(groups[o.id] ?? "Other") ?? byGroup.get("Other")).append(opt);
-	}
-	select.replaceChildren(...[...byGroup.values()].filter((g) => g.children.length));
+	let ready = false;
+	const picker = new lib.CharacterPicker({
+		buttonEl: button,
+		paletteEl: palette,
+		searchEl: search,
+		listEl: list,
+		backdropEl: backdrop,
+		options: lib.CHARACTER_OPTIONS,
+		groupMap: lib.CHARACTER_GROUPS,
+		groupOrder: lib.CHARACTER_GROUP_ORDER,
+		storageKey: "algebenchInviteCharacter",
+		recentsKey: "algebenchTtsCharacterRecents",
+		defaultId: "joker",
+		hotkey: "\0",
+		onChange: (id) => {
+			if (ready) onPick(id);
+		}
+	});
+	picker.init();
+	ready = true;
+	const paint = () => {
+		button.textContent = characterLabel(picker.getValue());
+		button.title = "Character: how it sounds (search with the palette)";
+	};
+	const update = picker.updateButton.bind(picker);
+	picker.updateButton = (id) => {
+		update(id);
+		paint();
+	};
+	paint();
+	return {
+		button,
+		palette,
+		backdrop,
+		set: (id) => {
+			ready = false;
+			picker.setValue(id, { saveRecent: false });
+			ready = true;
+		},
+		close: () => picker.close()
+	};
 }
 /**
 * A participant just invited says hello, in its own voice and manner: one line, in the chat with its tag, spoken
@@ -43997,6 +44516,7 @@ async function greet(p) {
 			role: p.role,
 			name: p.name,
 			character: characterLabel(p.character),
+			style: p.style ?? "",
 			topic
 		})).greeting ?? "").trim();
 	} catch {}
@@ -44043,8 +44563,17 @@ function setupInvite() {
 	const roleSel = el$1("select", "invite-role");
 	roleSel.id = "invite-role";
 	const summary = el$1("div", "invite-summary");
-	const charSel = el$1("select");
-	charSel.id = "invite-character";
+	const charField = characterField((id) => {
+		character = id;
+		const voice = window.GeminiVoiceCharacterSelector?.CHARACTER_OPTIONS.find((o) => o.id === id)?.defaultVoice;
+		if (voice) voiceSel.value = voice;
+		remember();
+	});
+	let character = "";
+	const setCharacter = (id) => {
+		character = id;
+		charField.set(id);
+	};
 	const voiceSel = el$1("select");
 	voiceSel.id = "invite-voice";
 	const modeSel = el$1("select");
@@ -44055,6 +44584,27 @@ function setupInvite() {
 		o.value = v;
 		modeSel.append(o);
 	}
+	const nameIn = el$1("input", "invite-name");
+	nameIn.id = "invite-name";
+	nameIn.type = "text";
+	nameIn.maxLength = 32;
+	nameIn.placeholder = "e.g. Devil’s Advocate";
+	nameIn.autocomplete = "off";
+	let emoji = "";
+	const picker = emojiPicker("✨", (e) => {
+		emoji = e;
+	});
+	const pickEmoji = (e) => {
+		emoji = e;
+		picker.set(e);
+	};
+	const custom = el$1("div", "invite-custom");
+	const styleIn = el$1("textarea", "invite-style");
+	styleIn.id = "invite-style";
+	styleIn.rows = 3;
+	styleIn.maxLength = 300;
+	const taken = el$1("div", "invite-taken", "That name is taken: a role or someone in the session has it.");
+	taken.hidden = true;
 	const reset = el$1("button", "invite-reset", "Use the role’s defaults");
 	reset.type = "button";
 	const go = el$1("button", "invite-go", "Invite");
@@ -44064,16 +44614,22 @@ function setupInvite() {
 	const actions = el$1("div", "invite-actions");
 	actions.append(reset, go);
 	const details = el$1("div", "invite-details");
-	details.append(field("Character", charSel), field("Voice", voiceSel), field("Delivery", modeSel));
-	pop.append(head, field("Role", roleSel), summary, details, actions, full, status);
+	details.append(field("Character", charField.button), field("Voice", voiceSel), field("Delivery", modeSel));
+	const emojiField = el$1("div", "invite-field");
+	emojiField.append(el$1("span", "invite-label", "Emoji"), picker.el);
+	custom.append(field("Name", nameIn), taken, emojiField);
+	const styleField = field("Style", styleIn);
+	styleField.classList.add("invite-style-field");
+	pop.append(head, field("Role", roleSel), summary, custom, styleField, details, actions, full, status);
 	document.body.append(pop);
 	let roles = [];
 	let filled = false;
 	const role = () => roles.find((r) => r.id === roleSel.value) ?? null;
 	const config = () => ({
-		character: charSel.value,
+		character,
 		voice: voiceSel.value,
-		mode: modeSel.value
+		mode: modeSel.value,
+		style: styleIn.value
 	});
 	const paintReset = () => {
 		const r = role();
@@ -44084,10 +44640,19 @@ function setupInvite() {
 		const r = role();
 		if (!r) return;
 		summary.textContent = r.summary;
+		custom.hidden = !r.custom;
+		if (r.custom) {
+			const who = customIdentity();
+			nameIn.value = who.name;
+			pickEmoji(who.emoji || r.emoji);
+		}
+		paintFull();
 		const cfg = roleConfig(r);
-		charSel.value = cfg.character;
+		setCharacter(cfg.character);
 		voiceSel.value = cfg.voice;
 		modeSel.value = cfg.mode;
+		styleIn.value = cfg.style;
+		styleIn.placeholder = r.custom ? "How it behaves: e.g. grumbles about units, blunt but fair" : "Its attitude and manner";
 		paintReset();
 	};
 	/** A change to a field is the learner's preference for this role, remembered for the next time it is picked. */
@@ -44096,20 +44661,20 @@ function setupInvite() {
 		if (r) saveRoleConfig(r, config());
 		paintReset();
 	};
-	roleSel.addEventListener("change", showRole);
-	charSel.addEventListener("change", () => {
-		const voice = window.GeminiVoiceCharacterSelector?.CHARACTER_OPTIONS.find((o) => o.id === charSel.value)?.defaultVoice;
-		if (voice) voiceSel.value = voice;
-		remember();
+	roleSel.addEventListener("change", () => {
+		showRole();
+		if (role()?.custom) nameIn.focus();
 	});
 	voiceSel.addEventListener("change", remember);
+	styleIn.addEventListener("change", remember);
 	modeSel.addEventListener("change", remember);
 	reset.addEventListener("click", () => {
 		const r = role();
 		if (!r) return;
-		charSel.value = r.character;
+		setCharacter(r.character);
 		voiceSel.value = r.voice;
 		modeSel.value = r.mode;
+		styleIn.value = r.style ?? "";
 		remember();
 	});
 	const fill = async () => {
@@ -44127,7 +44692,6 @@ function setupInvite() {
 			o.value = r.id;
 			return o;
 		}));
-		fillCharacters(charSel);
 		const lib = window.GeminiVoiceCharacterSelector;
 		if (lib) lib.setupVoiceSelect(voiceSel, {
 			includeSystem: false,
@@ -44141,11 +44705,22 @@ function setupInvite() {
 		pop.style.top = `${Math.round(r.bottom + 6)}px`;
 		pop.style.left = `${Math.round(Math.max(8, Math.min(r.right - width, innerWidth - width - 8)))}px`;
 	};
+	/** Invite is off when the session is full, or a custom participant has no name yet. */
 	const paintFull = () => {
 		const isFull = participants().length >= 4;
+		const custom = !!role()?.custom, isTaken = custom && nameTaken(nameIn.value, roles);
+		taken.hidden = !isTaken;
+		nameIn.setAttribute("aria-invalid", String(isTaken));
 		full.hidden = !isFull;
-		go.disabled = isFull;
+		go.disabled = isFull || custom && (!nameIn.value.trim() || isTaken);
 	};
+	nameIn.addEventListener("input", paintFull);
+	nameIn.addEventListener("keydown", (e) => {
+		if (e.key === "Enter" && !go.disabled) {
+			e.preventDefault();
+			go.click();
+		}
+	});
 	const open = async () => {
 		pop.hidden = false;
 		btn.setAttribute("aria-expanded", "true");
@@ -44154,11 +44729,13 @@ function setupInvite() {
 		if (await fill()) {
 			showRole();
 			place();
-			roleSel.focus();
+			(role()?.custom ? nameIn : roleSel).focus();
 		}
 	};
 	const close = () => {
 		if (pop.hidden) return;
+		picker.close();
+		charField.close();
 		pop.hidden = true;
 		btn.setAttribute("aria-expanded", "false");
 	};
@@ -44169,7 +44746,16 @@ function setupInvite() {
 	go.addEventListener("click", () => {
 		const r = role();
 		if (!r) return;
-		const joined = invite(r, config());
+		const who = r.custom ? {
+			name: nameIn.value.trim(),
+			emoji
+		} : void 0;
+		if (r.custom && (!who?.name || nameTaken(who.name, roles))) {
+			nameIn.focus();
+			return;
+		}
+		const joined = invite(r, config(), who);
+		if (joined && who) saveCustomIdentity(who);
 		if (joined) {
 			close();
 			btn.focus();
@@ -44177,8 +44763,9 @@ function setupInvite() {
 			greet(joined);
 		} else paintFull();
 	});
+	const inside = (t) => pop.contains(t) || btn.contains(t) || charField.palette.contains(t) || charField.backdrop.contains(t);
 	document.addEventListener("pointerdown", (e) => {
-		if (!pop.hidden && !pop.contains(e.target) && !btn.contains(e.target)) close();
+		if (!pop.hidden && !inside(e.target)) close();
 	}, true);
 	pop.addEventListener("keydown", (e) => {
 		if (e.key === "Escape") {

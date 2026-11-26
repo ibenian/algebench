@@ -27,8 +27,9 @@ SKEPTIC = {"id": "skeptic", "role": "skeptic", "name": "Skeptic"}
 
 # ── The registry ──
 
-def test_the_six_roles_are_registered_with_distinct_voices():
-    assert list(P.ROLES) == ["critic", "curious_student", "challenger", "skeptic", "co_explorer", "interviewer"]
+def test_the_roles_are_registered_with_distinct_voices():
+    assert list(P.ROLES) == ["critic", "curious_student", "challenger", "skeptic", "co_explorer", "interviewer", "custom"]
+    assert [r.id for r in P.ROLES.values() if r.custom] == ["custom"]
     assert len({r.voice for r in P.ROLES.values()}) == len(P.ROLES)
     assert P.ROLES["curious_student"].character == "giggly"
     assert all(r.mode in P.DELIVERY_MODES for r in P.ROLES.values())
@@ -56,7 +57,22 @@ def test_roles_are_extensible_and_checked():
 def test_the_roles_endpoint_lists_them_without_their_prompts():
     roles = participant_roles(ParticipantRolesRequest())["roles"]
     assert [r["id"] for r in roles] == list(P.ROLES)
-    assert set(roles[0]) == {"id", "label", "summary", "character", "voice", "mode", "emoji"}
+    assert set(roles[0]) == {"id", "label", "summary", "character", "voice", "mode", "emoji", "custom", "style"}
+    assert all(r["style"] for r in roles if not r["custom"]), "every preset role has its attitude"
+    assert next(r for r in roles if r["custom"])["style"] == "", "a custom one's is the learner's"
+
+
+def test_a_custom_participant_is_briefed_by_the_name_the_learner_gave_it():
+    p = P.Participant(id="devils_advocate", role="custom", name="Devil's Advocate")
+    assert P.brief([p]).startswith("devils_advocate: Devil's Advocate (Custom): The learner made you up and named you")
+    assert [x.id for x in P.addressed("Devil's Advocate, what do you think?", [p])] == ["devils_advocate"]
+
+
+def test_the_brief_gives_each_participant_its_attitude_the_learners_over_the_roles():
+    assert "Attitude: Doubtful and persistent" in P.brief([P.Participant(**SKEPTIC)])
+    own = P.Participant(**SKEPTIC, style="Gentle,\n  never sarcastic.")
+    assert P.brief([own]).endswith("Attitude: Gentle, never sarcastic.")
+    assert "Attitude" not in P.brief([P.Participant(id="x", role="custom", name="X")])
 
 
 def test_the_brief_names_known_participants_once_and_the_speaker_is_one_of_them():

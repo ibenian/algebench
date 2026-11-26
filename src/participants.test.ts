@@ -20,19 +20,19 @@ g.sessionStorage = new MemoryStorage();
 
 const P = await import('./participants.ts');
 
-const skeptic: import('./participants.ts').Role = {id: 'skeptic', label: 'Skeptic', summary: '', character: 'skeptic', voice: 'Orus', mode: 'read', emoji: '🤨'};
-const student: import('./participants.ts').Role = {id: 'curious_student', label: 'Curious Student', summary: '', character: 'giggly', voice: 'Leda', mode: 'perform', emoji: '🙋'};
+const skeptic: import('./participants.ts').Role = {id: 'skeptic', label: 'Skeptic', summary: '', character: 'skeptic', voice: 'Orus', mode: 'read', emoji: '🤨', style: 'Doubtful.'};
+const student: import('./participants.ts').Role = {id: 'curious_student', label: 'Curious Student', summary: '', character: 'giggly', voice: 'Leda', mode: 'perform', emoji: '🙋', style: ''};
 
 test('a role starts from its defaults, and what the learner changes is remembered for it alone', () => {
-    assert.deepEqual(P.roleConfig(skeptic), {character: 'skeptic', voice: 'Orus', mode: 'read'});
-    P.saveRoleConfig(skeptic, {character: 'junior', voice: 'Orus', mode: 'silent'});
-    assert.deepEqual(P.roleConfig(skeptic), {character: 'junior', voice: 'Orus', mode: 'silent'});
-    assert.deepEqual(P.roleConfig(student), {character: 'giggly', voice: 'Leda', mode: 'perform'});
+    assert.deepEqual(P.roleConfig(skeptic), {character: 'skeptic', voice: 'Orus', mode: 'read', style: 'Doubtful.'});
+    P.saveRoleConfig(skeptic, {character: 'junior', voice: 'Orus', mode: 'silent', style: 'Gentle.'});
+    assert.deepEqual(P.roleConfig(skeptic), {character: 'junior', voice: 'Orus', mode: 'silent', style: 'Gentle.'});
+    assert.deepEqual(P.roleConfig(student), {character: 'giggly', voice: 'Leda', mode: 'perform', style: ''});
     // Only the difference is kept: the voice left as the default follows the default.
-    assert.deepEqual(JSON.parse(localStorage.getItem('algebench-participant-prefs')!), {skeptic: {character: 'junior', mode: 'silent'}});
+    assert.deepEqual(JSON.parse(localStorage.getItem('algebench-participant-prefs')!), {skeptic: {character: 'junior', mode: 'silent', style: 'Gentle.'}});
     assert.equal(P.isDefault(skeptic, P.roleConfig(skeptic)), false);
     // Set back to the defaults: forgotten.
-    P.saveRoleConfig(skeptic, {character: 'skeptic', voice: 'Orus', mode: 'read'});
+    P.saveRoleConfig(skeptic, {character: 'skeptic', voice: 'Orus', mode: 'read', style: ' Doubtful. '});
     assert.deepEqual(JSON.parse(localStorage.getItem('algebench-participant-prefs')!), {});
 });
 
@@ -44,7 +44,8 @@ test('participants join with their own id, name and colour, and leave', () => {
     assert.equal(b.id, 'skeptic-2');
     assert.equal(b.name, 'Skeptic 2');
     assert.notEqual(a.hue, b.hue);
-    assert.deepEqual(P.forExpert(), [{id: 'skeptic', role: 'skeptic', name: 'Skeptic'}, {id: 'skeptic-2', role: 'skeptic', name: 'Skeptic 2'}]);
+    // Each carries its attitude to the expert: the role's, unless the learner gave another.
+    assert.deepEqual(P.forExpert(), [{id: 'skeptic', role: 'skeptic', name: 'Skeptic', style: 'Doubtful.'}, {id: 'skeptic-2', role: 'skeptic', name: 'Skeptic 2'}]);
     assert.ok(events.includes('algebench:participants'));
     // Kept for the tab's session.
     assert.equal(JSON.parse(sessionStorage.getItem('algebench-participants')!).length, 2);
@@ -122,5 +123,29 @@ test('the presenter muted, the first unmuted participant presents in its place',
     P.setMuted(a.id, false);
     assert.equal(P.lead(), null);
     assert.deepEqual(P.forExpert().map(p => p.id), [a.id]);
+    for (const p of P.participants()) P.remove(p.id);
+});
+
+test('a custom participant goes by the name and emoji the learner gave it, remembered for next time', () => {
+    for (const p of P.participants()) P.remove(p.id);
+    const custom: import('./participants.ts').Role = {id: 'custom', label: 'Custom', summary: '', character: 'curious', voice: 'Puck', mode: 'read', emoji: '✨', style: '', custom: true};
+    assert.equal(P.invite(custom, P.roleConfig(custom), {name: '  ', emoji: '🦉'}), null, 'no name, no participant');
+    const a = P.invite(custom, P.roleConfig(custom), {name: 'Devil’s Advocate', emoji: '🦉'})!;
+    assert.deepEqual([a.id, a.name, a.emoji, a.role], ['devils_advocate', 'Devil’s Advocate', '🦉', 'custom']);
+    assert.equal(a.style, '', 'no attitude given: none');
+    // A name someone has already (whatever the case), or a role's, is not taken again.
+    assert.equal(P.invite(custom, P.roleConfig(custom), {name: 'devil’s  advocate', emoji: ''}), null);
+    assert.ok(P.nameTaken('skeptic', [skeptic]) && P.nameTaken(' Presenter ') && !P.nameTaken('Grandma', [skeptic]));
+    // An id made from a name clashing with another's gets a number; the name stays as given.
+    const b = P.invite(custom, {...P.roleConfig(custom), style: '  Argues the other side.  '}, {name: 'Devils Advocate', emoji: ''})!;
+    assert.deepEqual([b.id, b.name, b.emoji, b.style], ['devils_advocate-2', 'Devils Advocate', '✨', 'Argues the other side.']);
+    assert.equal(P.forExpert().find(p => p.id === b.id)?.style, 'Argues the other side.');
+    assert.equal(P.idFromName('Tutor'), 'custom', "the presenter's names are not a participant's");
+    assert.equal(P.idFromName('3 Wise Owls!'), 'wise_owls');
+    assert.equal(P.idFromName('Öğretmen'), 'ogretmen');
+    // Kept in the session like any participant.
+    assert.ok(JSON.parse(sessionStorage.getItem('algebench-participants')!).some((p: {id: string}) => p.id === 'devils_advocate'));
+    P.saveCustomIdentity({name: 'Grandma', emoji: '👵'});
+    assert.deepEqual(P.customIdentity(), {name: 'Grandma', emoji: '👵'});
     for (const p of P.participants()) P.remove(p.id);
 });

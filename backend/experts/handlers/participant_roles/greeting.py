@@ -30,6 +30,8 @@ class ParticipantGreetingRequest(BaseModel):
     name: str = Field(default="", max_length=40)
     #: The character it speaks as (its label, e.g. "Giggly"): the manner of the hello.
     character: str = Field(default="", max_length=60)
+    #: Its attitude and manner, as the learner set it (else its role's).
+    style: str = Field(default="", max_length=300)
     #: What is on screen, in a few words (the lesson and step), for a hello that fits the moment.
     topic: str = Field(default="", max_length=300)
 
@@ -43,6 +45,7 @@ class GreetSig(dspy.Signature):
 
     name: str = dspy.InputField(desc="your name in this session: the only name you call yourself")
     role: str = dspy.InputField(desc="what you do in the session")
+    attitude: str = dspy.InputField(desc="your attitude and manner: let the hello show it")
     character: str = dspy.InputField(desc="a speaking style to take on (its manner and tone); never your name")
     topic: str = dspy.InputField(desc="what the lesson is on now; may be empty")
     greeting: str = dspy.OutputField(desc="the one sentence you say as you join")
@@ -62,6 +65,7 @@ def participant_greeting(req: ParticipantGreetingRequest) -> dict:
     try:
         with _LM():
             out = dspy.Predict(GreetSig)(name=req.name or role.label, role=role.purpose,
+                                         attitude=" ".join((req.style or role.style).split()),
                                          character=req.character or role.character, topic=req.topic)
         text = re.sub(r"[*_`#\"“”]", "", _MARKER.sub("", str(out.greeting or ""))).strip().splitlines()[0:1]
         greeting = text[0].strip()[:240] if text else ""

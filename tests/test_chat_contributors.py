@@ -28,6 +28,8 @@ def test_the_section_lists_each_contributor_with_role_character_and_mute_state()
     assert "- `critic`: Critic (Critic), unmuted. Role: You weigh the explanation" in s
     assert "Rigor Mind" in s
     assert "- `skeptic`: Skeptic (Skeptic), MUTED" in s
+    assert "Attitude: Precise and direct" in s, "a role's own attitude when the learner set none"
+    assert "Attitude: Blunt." in contributors_section(_rt({**CRITIC, "style": "Blunt."}))
     assert "[SPEAKER: critic]" in s and "[SPEAKER: main]" in s
     assert "## Session Contributors" in build_system_prompt({"runtime": _rt(CRITIC)})
 

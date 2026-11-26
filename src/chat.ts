@@ -579,7 +579,7 @@ function buildChatContext(): AlgeBenchChatContext {
         // The presenter muted: the first unmuted contributor presents in its place (`presenting`), as the main AI.
         const standIn = lead(session);
         (runtime as Record<string, unknown>).sessionContributors = session.map(p => ({id: p.id, role: p.role, name: p.name,
-            character: String(label(p.character) ?? p.character), muted: !!p.muted, ...(p.id === standIn?.id ? {presenting: true} : {})}));
+            character: String(label(p.character) ?? p.character), muted: !!p.muted, ...(p.style ? {style: p.style} : {}), ...(p.id === standIn?.id ? {presenting: true} : {})}));
     }
 
     ctx.runtime = runtime;

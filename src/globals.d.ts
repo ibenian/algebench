@@ -191,6 +191,12 @@ interface GeminiCharacterOption {
 interface GeminiCharacterPicker {
   /** Wire up the DOM and return the initially-selected character id. */
   init(): string;
+  getValue(): string;
+  /** Select a character (and say so through onChange); closes the palette and adds it to the recents unless told not to. */
+  setValue(id: string, opts?: {closePalette?: boolean; saveRecent?: boolean}): void;
+  /** Show the character on the button. */
+  updateButton(id: string): void;
+  close(): void;
 }
 
 interface GeminiCharacterPickerConfig {

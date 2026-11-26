@@ -7119,6 +7119,36 @@ body.code-fullscreen #viewport { visibility: hidden; }
 .invite-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
 .invite-reset { margin-right: auto; padding: 0; border: 0; background: none; color: var(--accent-color); font-size: 0.72em; cursor: pointer; }
 .invite-reset[hidden] { display: none; }
+.invite-custom { display: flex; flex-direction: column; gap: 6px; }
+.invite-custom[hidden] { display: none; }
+/* The character field: the chat's character palette (over the popup), opened from a button that fills the field. */
+.invite-character { min-width: 0; width: 100%; justify-content: flex-start; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.style-palette.invite-palette { z-index: 10070; }
+.style-backdrop.invite-palette-backdrop { z-index: 10060; }
+.invite-style { min-width: 0; resize: vertical; padding: 4px 6px; border-radius: 7px; border: 1px solid var(--border-color); background: var(--panel-bg); color: var(--text-color); font: inherit; line-height: 1.35; }
+.invite-style-field { align-items: start; }
+.invite-style-field .invite-label { padding-top: 4px; }
+.invite-taken { font-size: 0.72em; color: #ff8a7a; padding-left: 76px; }
+.invite-taken[hidden] { display: none; }
+.invite-name[aria-invalid="true"] { border-color: #ff8a7a; }
+.invite-name { min-width: 0; padding: 4px 6px; border-radius: 7px; border: 1px solid var(--border-color); background: var(--panel-bg); color: var(--text-color); font: inherit; }
+/* The emoji picker (emoji-picker.ts): a button, and a panel with a search, category tabs and a grid. */
+.emoji-picker { position: relative; }
+.emoji-picker-btn { width: 32px; height: 28px; padding: 0; border: 1px solid var(--border-color); border-radius: 7px; background: var(--panel-bg); font-size: 17px; line-height: 1; cursor: pointer; }
+.emoji-picker-btn:hover, .emoji-picker-btn[aria-expanded="true"] { border-color: var(--accent-color); }
+.emoji-panel { position: fixed; z-index: 10070; top: 0; left: 0; width: 248px; display: flex; flex-direction: column; gap: 6px; padding: 8px;
+    border: 1px solid var(--border-color); border-radius: 10px; background: var(--panel-bg); box-shadow: 0 10px 28px rgba(0, 0, 0, .35); font-size: 12px; }
+.emoji-panel[hidden] { display: none; }
+.emoji-search { padding: 4px 6px; border-radius: 7px; border: 1px solid var(--border-color); background: var(--bg-color, var(--panel-bg)); color: var(--text-color); font: inherit; }
+.emoji-tabs { display: flex; justify-content: space-between; border-bottom: 1px solid var(--border-color); padding-bottom: 4px; }
+.emoji-tab { border: 0; background: none; font-size: 15px; padding: 2px 4px; border-radius: 6px; cursor: pointer; opacity: .75; }
+.emoji-tab:hover { opacity: 1; background: color-mix(in srgb, var(--accent-color) 12%, transparent); }
+.emoji-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 1px; max-height: 190px; overflow-y: auto; overscroll-behavior: contain; }
+.emoji-heading { grid-column: 1 / -1; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; opacity: .55; padding: 6px 2px 2px; }
+.emoji-cell { aspect-ratio: 1; padding: 0; border: 1px solid transparent; border-radius: 6px; background: none; font-size: 18px; line-height: 1; cursor: pointer; }
+.emoji-cell:hover { background: color-mix(in srgb, var(--accent-color) 14%, transparent); }
+.emoji-cell.on { border-color: var(--accent-color); background: color-mix(in srgb, var(--accent-color) 18%, transparent); }
+.emoji-none { grid-column: 1 / -1; padding: 12px; text-align: center; opacity: .6; }
 .invite-go { padding: 5px 14px; border-radius: 8px; border: 1px solid var(--accent-color); background: color-mix(in srgb, var(--accent-color) 75%, transparent); color: #fff; font-weight: 700; font-size: 0.78em; cursor: pointer; }
 .invite-go:disabled { opacity: .45; cursor: not-allowed; }
 .invite-full, .invite-status { font-size: 0.72em; opacity: .75; }
