@@ -1,7 +1,8 @@
 /**
  * The modes on, as badges in the status bar (seen from any panel): the chat's (Quiz mode, Interview me, ...) and Type
  * along's (Quiz me, Pair with me, ...). Each source keeps its own state and says what it has on; this draws them all,
- * side by side, beside CTX. A badge whose mode can be ended from here has a ×.
+ * side by side under a MODE label, right of the session strip's chips (beside CTX without one). A badge whose mode
+ * can be ended from here has a ×.
  */
 
 export interface ModeBadge {
@@ -28,17 +29,26 @@ function paint(): void {
     const all = [...bySource.entries()].flatMap(([source, bs]) => bs.map(b => ({source, ...b})));
     const now = all.map(b => `${b.source}:${b.icon}${b.label}${b.end ? '×' : ''}`).join('|');
     let box = document.getElementById('mode-badges');
-    if (box && now === shown) return;
-    shown = now;
     if (!box) {
         box = document.createElement('span');
         box.id = 'mode-badges';box.className = 'mode-badges';box.setAttribute('role', 'status');box.setAttribute('aria-label', 'Modes on');
-        bar.insertBefore(box, document.getElementById('context-status')?.nextSibling ?? null);
     }
-    box.replaceChildren(...all.map(b => {
+    // Right of the session strip (who is in the session, then what mode it is in), else beside CTX.
+    const strip = document.getElementById('participants-strip');
+    const after = strip?.parentElement === bar ? strip : document.getElementById('context-status');
+    if (box.parentElement !== bar || box.previousElementSibling !== after) bar.insertBefore(box, after?.nextSibling ?? null);
+    box.hidden = !all.length;
+    if (now === shown) return;
+    shown = now;
+    const label = document.createElement('span');
+    label.className = 'mode-badges-label';label.textContent = 'Mode';
+    box.replaceChildren(label, ...all.map(b => {
         const badge = document.createElement('span');
         badge.className = 'mode-badge';badge.dataset.source = b.source;badge.title = b.title;
-        badge.append(`${b.icon} ${b.label}`);
+        // The pill glows faintly, slowly, like the Tour's beacon: the mode is on (style.css).
+        const icon = document.createElement('span');
+        icon.className = 'mode-badge-icon';icon.textContent = b.icon;
+        badge.append(icon, ` ${b.label}`);
         if (b.end) {
             const x = document.createElement('button');
             x.type = 'button';x.className = 'mode-badge-end';x.textContent = '×';

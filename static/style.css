@@ -1325,7 +1325,6 @@ body.rotating-axis-z, body.rotating-axis-z * {
 }
 #debug-status-text { margin-left: auto; opacity: 0.8; }
 /* With the session strip in the status bar, the scene and step indicator sits at the far right (invite-ui.ts). */
-#status-bar > .participants-strip ~ #debug-status-text { margin-left: 10px; }
 
 /* About / version pill (rightmost in the status bar) */
 #about-status {
@@ -7181,13 +7180,20 @@ body.code-fullscreen #viewport { visibility: hidden; }
 
 /* In the status bar: one compact row filling the free middle, chips side by side. */
 /* The modes on (mode-badges.ts): the chat's and Type along's, one badge each, beside CTX. */
-.mode-badges { display: inline-flex; align-items: center; gap: 4px; margin: 0 4px; flex: 0 0 auto; }
+.mode-badges { display: inline-flex; align-items: center; gap: 5px; margin: 0 8px 0 4px; flex: 0 0 auto; }
+.mode-badges-label { font-weight: 700; opacity: .6; text-transform: uppercase; letter-spacing: .06em; font-size: 9.5px; font-family: var(--font-sans, inherit); margin-right: 2px; }
 .mode-badges[hidden] { display: none; }
+.mode-badge { animation: mode-badge-glow 4s ease-in-out infinite; }
+@keyframes mode-badge-glow {
+    0%, 100% { opacity: 1; box-shadow: 0 0 6px color-mix(in srgb, var(--accent-color) 55%, transparent); }
+    50%      { opacity: .55; box-shadow: 0 0 0 transparent; }
+}
+/* Kept with reduced motion too: it fades, nothing moves. */
 .mode-badge-end { border: 0; background: none; color: inherit; cursor: pointer; padding: 0 0 0 4px; font-size: 12px; line-height: 1; opacity: .7; }
 .mode-badge-end:hover { opacity: 1; }
 .mode-badge { display: inline-flex; align-items: center; padding: 0 7px; border-radius: 999px; line-height: 16px; font-size: 10.5px; white-space: nowrap; color: var(--accent-color);
     border: 1px solid color-mix(in srgb, var(--accent-color) 55%, transparent); background: color-mix(in srgb, var(--accent-color) 14%, transparent); }
-#status-bar > .participants-strip { flex: 1 1 auto; min-width: 0; flex-wrap: nowrap; overflow: hidden; gap: 5px; padding: 0 8px; margin: 0;
+#status-bar > .participants-strip { flex: 0 1 auto; min-width: 0; flex-wrap: nowrap; overflow: hidden; gap: 5px; padding: 0 8px; margin: 0;
     border: 0; background: none; font-family: var(--font-sans, inherit); font-size: 10.5px; }
 #status-bar > .participants-strip[hidden] { display: flex !important; visibility: hidden; }
 #status-bar .participants-label { font-size: 9.5px; }

@@ -34131,22 +34131,31 @@ function paint() {
 	})));
 	const now = all.map((b) => `${b.source}:${b.icon}${b.label}${b.end ? "×" : ""}`).join("|");
 	let box = document.getElementById("mode-badges");
-	if (box && now === shown) return;
-	shown = now;
 	if (!box) {
 		box = document.createElement("span");
 		box.id = "mode-badges";
 		box.className = "mode-badges";
 		box.setAttribute("role", "status");
 		box.setAttribute("aria-label", "Modes on");
-		bar.insertBefore(box, document.getElementById("context-status")?.nextSibling ?? null);
 	}
-	box.replaceChildren(...all.map((b) => {
+	const strip = document.getElementById("participants-strip");
+	const after = strip?.parentElement === bar ? strip : document.getElementById("context-status");
+	if (box.parentElement !== bar || box.previousElementSibling !== after) bar.insertBefore(box, after?.nextSibling ?? null);
+	box.hidden = !all.length;
+	if (now === shown) return;
+	shown = now;
+	const label = document.createElement("span");
+	label.className = "mode-badges-label";
+	label.textContent = "Mode";
+	box.replaceChildren(label, ...all.map((b) => {
 		const badge = document.createElement("span");
 		badge.className = "mode-badge";
 		badge.dataset.source = b.source;
 		badge.title = b.title;
-		badge.append(`${b.icon} ${b.label}`);
+		const icon = document.createElement("span");
+		icon.className = "mode-badge-icon";
+		icon.textContent = b.icon;
+		badge.append(icon, ` ${b.label}`);
 		if (b.end) {
 			const x = document.createElement("button");
 			x.type = "button";
@@ -41655,42 +41664,49 @@ function setupCodePractice() {
 	const acting = () => candidate ? "candidate" : thinking ? "think" : debugging ? "debug" : hunt ? "hunt" : null;
 	const MODE_BADGES = [
 		{
+			kind: "candidate",
 			on: () => candidate,
 			icon: "🎤",
 			label: () => "Interview",
 			title: "You be the candidate: you interview the assistant as it solves it. End interview, or any other choice, ends it"
 		},
 		{
+			kind: "think",
 			on: () => thinking,
 			icon: "🧠",
 			label: () => "Think it through",
 			title: "The assistant works the problem out from scratch, stage by stage. Any other choice ends it"
 		},
 		{
+			kind: "debug",
 			on: () => debugging,
 			icon: "🐞",
 			label: () => "Debugging",
 			title: "The assistant hunts for the bug you planted, as a person debugs. Any other choice ends it"
 		},
 		{
+			kind: "hunt",
 			on: () => !!hunt,
 			icon: "🔍",
 			label: () => hunt?.found ? "Bug found" : "Bug hunt",
 			title: "Your turn: find the bug the assistant slipped into the code. Any other choice ends it"
 		},
 		{
+			kind: "quiz",
 			on: () => !!series,
 			icon: "❓",
 			label: () => `Quiz · Q${(series?.turns.length ?? 0) + 1}`,
 			title: "Quiz me: question after question. Any other choice ends it"
 		},
 		{
+			kind: "quiz",
 			on: () => !series && !!quiz,
 			icon: "❔",
 			label: () => "Question",
 			title: "A question is waiting for your answer"
 		},
 		{
+			kind: "pair",
 			on: () => pairing,
 			icon: "🤝",
 			label: () => "Pairing",
@@ -41701,8 +41717,40 @@ function setupCodePractice() {
 		setModes("practice", MODE_BADGES.filter((m) => m.on()).map((m) => ({
 			icon: m.icon,
 			label: m.label(),
-			title: m.title
+			title: `${m.title}. × ends it now`,
+			end: () => endMode(m.kind)
 		})));
+	}
+	/** Leave a mode from its badge's ×, as its own End button does: the assistant gives the keyboard back if it has it,
+	*  the mode ends, and Help me comes back. */
+	function endMode(kind) {
+		if (assisting) stopAssist();
+		const say = (text) => offerHelp(message("assistant", Object.assign(el("div", ""), { textContent: text })));
+		if (kind === "candidate") {
+			candidate = false;
+			say("OK, the interview is over. The code so far is yours to carry on with.");
+		} else if (kind === "think") {
+			thinking = false;
+			say("OK, I'll stop there. The notes and the code so far are yours to carry on with.");
+		} else if (kind === "debug") {
+			debugging = false;
+			say("OK, I'll stop there. My notes and the code are yours to carry on with.");
+		} else if (kind === "hunt") {
+			endHunt();
+			say("OK, the hunt is over. Your code is back as you left it.");
+		} else if (kind === "quiz") {
+			const at = quiz?.card;
+			at?.querySelector(".cp-quiz-controls")?.remove();
+			quiz = null;
+			series = null;
+			if (at) offerHelp(at);
+			else say("OK, the quiz is over.");
+		} else {
+			pairing = false;
+			clearTimeout(pairIdle);
+			say("OK, no more pairing. Here if you need me.");
+		}
+		modesChanged();
 	}
 	/** A mode's flag changed: the badges are painted after the code changing it is done (a function, so it can be
 	*  called from anywhere above, before this point is reached in setup). */
