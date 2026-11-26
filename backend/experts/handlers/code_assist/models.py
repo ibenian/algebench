@@ -9,6 +9,8 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from backend.experts.participants import Participants
+
 from backend.experts.handlers.code_practice.models import MAX_CODE_CHARS, OpenNote, PracticeSection
 
 
@@ -63,3 +65,6 @@ class CodeAssistRequest(BaseModel):
     canvas_marks: list[str] = Field(default_factory=list, max_length=40)
     #: The AI presenter is on: an idea can be handed to the chat, to show on the scene or its scratchpad.
     present: bool = False
+    #: Invited participants (Critic, Skeptic, ...): in a presenting scope (see ``handler.SHARED_SCOPES``) the turn
+    #: writes their lines too, each step naming its speaker. None: the assistant alone, exactly as before.
+    participants: Participants

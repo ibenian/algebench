@@ -1,6 +1,7 @@
 """``POST /api/expert/code_assist``: the steps a pair programmer takes at Type along's keyboard.
 
-Returns ``{"result": {plan, steps: [{say, code, explain}], closing}}``, or ``{"reason": ...}`` when the assistant
+Returns ``{"result": {plan, steps: [{say, code, explain}], closing}}`` (with invited participants, each step also
+names its ``speaker``: a participant's id, or empty for the assistant), or ``{"reason": ...}`` when the assistant
 failed or has only words; pairing's last word adds ``"complete": true`` when the learner's code is done and right,
 a pairing turn with nothing to say at its hint level is ``{"quiet": true}``, and a request for a comparison is ``{"compare": true}``, for the client's Compare. Each step's ``code`` is the whole editor after it; the client types the difference, so a step may add,
 change or remove lines anywhere.
@@ -15,6 +16,7 @@ from backend.util import reply_language
 from backend.experts.handlers.code_practice.handler import _numbered
 from backend.experts.handlers.code_practice.names import undefined_names
 from backend.experts.modules.code_assist.intent import assist_code
+from backend.experts.participants import brief, known, unheard, unheard_note
 from backend.experts.registry import register_handler
 
 from .models import CodeAssistRequest
@@ -28,6 +30,16 @@ NOTHING_TO_FIX = "I don't see anything wrong in what you've typed so far. Keep g
 ASK_FIRST = "Tell me what you'd like help with, then send it."
 SHOWING = "Let me show you that on the scene."
 PLANT_FAILED = "I couldn't slip a bug in this time. Try again."
+
+
+#: The scopes that present (the assistant shows and talks a while), where invited participants take part. Pairing,
+#: fixing, the bug hunt and the fixed lines stay one-on-one: their turns are short and the learner's.
+SHARED_SCOPES = frozenset({"next", "section", "all", "narrate", "think", "debug", "ask"})
+
+
+def shared(req: CodeAssistRequest) -> bool:
+    """Invited participants take part in this turn."""
+    return req.scope in SHARED_SCOPES and bool(known(req.participants))
 
 
 def render_inputs(req: CodeAssistRequest) -> dict:
@@ -54,6 +66,8 @@ def render_inputs(req: CodeAssistRequest) -> dict:
         "problems": "\n".join(f"line {line}: {msg}" for line, msg in undefined_names(req.typed, req.expected, req.language)),
         # The code canvas's one input; without it the expert isn't told of drawing at all.
         **({"canvas_marks": "\n".join(req.canvas_marks)} if req.canvas else {}),
+        # Only with someone invited: without it the assistant's prompt is the one it always was.
+        **({"participants": brief(req.participants)} if shared(req) else {}),
     }
 
 
@@ -423,15 +437,24 @@ def code_assist(req: CodeAssistRequest) -> dict:
     if req.scope in ("candidate", "think", "debug"):
         direction = {"candidate": candidate_direction, "think": think_direction, "debug": debug_direction}[req.scope](req)
         inputs["request"] = "\n".join(filter(None, [inputs["request"], f"[Director's note, never said aloud: {direction}]"]))
-    out = assist_code(req.scope, editor_text=req.typed, canvas=req.canvas, marks=bool(moves), **inputs)
+    speakers = {p.id for p in known(req.participants)} if shared(req) else None
+    out = assist_code(req.scope, editor_text=req.typed, canvas=req.canvas, marks=bool(moves), speakers=speakers, **inputs)
     if out.error:
         return {"reason": out.error}
+    # Invited, then left out: asked once more, told who; kept if it gives more of them a line.
+    missing = unheard(out.steps, req.participants) if speakers and out.steps else []
+    if missing:
+        log.info("%s %s: no line for %s; asking again", LOG_TAG, req.scope, [p.id for p in missing])
+        told = {**inputs, "request": "\n".join(filter(None, [inputs["request"], unheard_note(missing)]))}
+        again = assist_code(req.scope, editor_text=req.typed, canvas=req.canvas, marks=bool(moves), speakers=speakers, **told)
+        if not again.error and again.steps and len(unheard(again.steps, req.participants)) < len(missing):
+            out = again
     if moves:
         # Each step types its own move, worked out here. Too few moves with a step of their own: asked once more,
         # and failing that the moves play with plain words, so Code it never ends with nothing.
         if not follow_moves(out.steps, moves):
             log.info("%s all: few steps named a move (%d moves); asking again", LOG_TAG, len(moves))
-            again = assist_code(req.scope, editor_text=req.typed, canvas=req.canvas, marks=True, **inputs)
+            again = assist_code(req.scope, editor_text=req.typed, canvas=req.canvas, marks=True, speakers=speakers, **inputs)
             if not again.error and follow_moves(again.steps, moves):
                 out = again
             elif not any(step.code for step in out.steps):

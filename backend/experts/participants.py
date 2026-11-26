@@ -1,0 +1,189 @@
+"""Invited participants: other voices in a presentation, each with a pedagogical role.
+
+A presentation (a scene walk-through, a Type along turn) is one expert call that returns one playback object. When
+the learner invites participants, the same call writes their lines too: each spoken step names its ``speaker`` (empty
+for the primary presenter), and the client plays it in that participant's character, voice and delivery mode. One
+call keeps the conversation coherent (the presenter answers the question it was just asked, on the same view) and
+in sync with the code, the math and the drawing the beats act on.
+
+A **role** is why and how a participant contributes (the Skeptic brings counterexamples); a **character** is how it
+sounds (its personality and style, applied by TTS). They are independent: the role goes to the expert, the
+character, voice and delivery mode stay with the client. Each role carries default ones the client can override.
+
+Roles self-register with :func:`register_role`; adding one is a call here (or anywhere imported before use), and
+the client picks it up from ``POST /api/expert/participant_roles``.
+
+Nothing here changes a presentation without participants: :func:`with_participants` gives the expert a variant of
+its signature (the participants input, a ``speaker`` on each step, a paragraph on how to share the floor) only when
+there is someone to speak.
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import asdict, dataclass
+from functools import cache
+from typing import Annotated
+
+import dspy
+from pydantic import BaseModel, ConfigDict, Field, create_model
+
+#: The primary presenter, as a speaker: an empty ``speaker``. The model may also write this name for it.
+PRESENTER = "presenter"
+#: The most participants one presentation takes. The client invites one today; the wire allows a few.
+MAX_PARTICIPANTS = 4
+DELIVERY_MODES = ("read", "perform", "silent")
+
+
+@dataclass(frozen=True)
+class Role:
+    """A pedagogical role: why and how a participant contributes, and the character, voice and delivery mode it
+    starts with (the learner may change them; the client remembers their choice per role)."""
+
+    id: str
+    label: str
+    #: One line for the Invite popup.
+    summary: str
+    #: For the expert: what this participant does in the conversation, and when.
+    purpose: str
+    character: str
+    voice: str
+    mode: str = "read"
+    emoji: str = ""
+
+
+ROLES: dict[str, Role] = {}
+
+
+def register_role(role: Role) -> Role:
+    if not re.fullmatch(r"[a-z][a-z0-9_]{0,23}", role.id):
+        raise ValueError(f"role id {role.id!r}: lowercase letters, digits and _, at most 24")
+    if role.mode not in DELIVERY_MODES:
+        raise ValueError(f"role {role.id!r}: mode must be one of {DELIVERY_MODES}")
+    if role.id in ROLES:
+        raise ValueError(f"role {role.id!r} already registered")
+    ROLES[role.id] = role
+    return role
+
+
+# The defaults are characters and voices of the shared TTS selector (gemini-live-tools), chosen so the role's
+# manner suits it and its voice differs from the others'. A test checks they exist there.
+for _role in (
+    Role("critic", "Critic", "Evaluates the explanation, finds its weak spots, challenges assumptions",
+         "You weigh the explanation as it goes: name a step that was asserted rather than shown, an assumption left "
+         "unstated, a claim that is vaguer than it should be. Be specific and fair: say what is weak and why it "
+         "matters, then let the presenter fix it. Acknowledge a point when it is made well.",
+         character="rigor_mind", voice="Rasalgethi", emoji="🧐"),
+    Role("curious_student", "Curious Student", "Asks intuitive questions and why things are done this way",
+         "You are learning this alongside the learner. Ask the question a beginner would be too shy to ask: why "
+         "this step, why not the obvious thing, what a word means, what would happen if. Ask about what was just "
+         "shown, one question at a time; you don't know the answers, and you say so when something clicks.",
+         character="giggly", voice="Leda", mode="perform", emoji="🙋"),
+    Role("challenger", "Challenger", "Proposes alternative solutions and discusses their trade-offs",
+         "You bring another way to do it: a different algorithm, data structure or design, or a simpler one. Put "
+         "it concretely, then weigh it against the presenter's: time, space, simplicity, where each one wins. "
+         "Concede when theirs is better, and say why.",
+         character="architect", voice="Algieba", emoji="⚔️"),
+    Role("skeptic", "Skeptic", "Brings counterexamples, edge cases and ways it could fail",
+         "You look for where it breaks: an empty or one-element input, duplicates, negatives, overflow, ties, a "
+         "concurrent update, a boundary off by one. Give a concrete case and ask what happens. When the presenter "
+         "shows it holds, follow up on the next weak spot, or accept it.",
+         character="skeptic", voice="Orus", emoji="🤨"),
+    Role("co_explorer", "Co-Explorer", "Works the solution out together with the presenter",
+         "You are working the problem out together with the presenter, as an equal. Offer the next idea, notice a "
+         "pattern, try a small example aloud, build on what they just said; sometimes guess and let the presenter "
+         "check it. You move the solution forward rather than test it.",
+         character="curious", voice="Autonoe", emoji="🧭"),
+    Role("interviewer", "Interviewer", "Asks interview-style questions; makes the presenter justify decisions",
+         "You are interviewing the presenter as a candidate. Ask them to justify a choice, state the complexity, "
+         "compare with the brute force, or handle a follow-up constraint (a larger input, a stream, less memory). "
+         "Probe the answer the way an interviewer would, briefly and politely.",
+         character="investigator", voice="Erinome", emoji="🎤"),
+):
+    register_role(_role)
+
+
+def roles_payload() -> list[dict]:
+    """The roles as the client shows them, in registration order."""
+    return [{k: v for k, v in asdict(r).items() if k != "purpose"} for r in ROLES.values()]
+
+
+class Participant(BaseModel):
+    """An invited participant, as a request names it: the id its steps are attributed to, its role and its name."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str = Field(pattern=r"^[a-z][a-z0-9_-]{0,23}$")
+    role: str = Field(min_length=1, max_length=24)
+    name: str = Field(default="", max_length=40)
+
+
+Participants = Annotated[list[Participant], Field(default_factory=list, max_length=MAX_PARTICIPANTS)]
+
+
+def known(participants: list[Participant]) -> list[Participant]:
+    """The participants the expert can cast: a registered role, an id that isn't the presenter's, each id once."""
+    seen: set[str] = set()
+    out = []
+    for p in participants:
+        if p.role in ROLES and p.id != PRESENTER and p.id not in seen:
+            seen.add(p.id)
+            out.append(p)
+    return out
+
+
+def brief(participants: list[Participant]) -> str:
+    """The participants, for the expert: one per line as `id: name (role): what they do`."""
+    return "\n".join(f"{p.id}: {p.name or ROLES[p.role].label} ({ROLES[p.role].label}): {ROLES[p.role].purpose}"
+                     for p in known(participants))
+
+
+def speaker(value, ids: set[str]) -> str:
+    """A step's speaker: a participant's id, or empty for the presenter (its name, or anything unknown)."""
+    v = str(value or "").strip().strip("`").lower()
+    return v if v in ids else ""
+
+
+SHARED_FLOOR = """
+Others are in this session with you, listed in `participants` (one per line: `id: name (role): what they do`). The
+learner invited them to hear them, so this is a conversation, not a monologue: you are the presenter and lead, each
+step is yours unless its `speaker` names a participant, and you write their lines too, in their roles. EVERY
+participant speaks at least once, in an exchange: its line (the question a learner would ask, a challenge, a
+counterexample, another way to do it, as its role says), then your step answering it, showing the answer rather than
+only telling it; in a longer presentation a participant may come back with a follow-up. Place each one where its role
+adds the most, about what is on screen at that point, not as a token turn at the start or the end. A participant's
+line is one or two short sentences, first person, said to you (by name or not). Keep most steps yours (participants'
+lines are about a third to a half of the steps), and end on a step of yours. Never write a speaker's name or a label
+like "Skeptic:" inside what is said."""
+
+
+def unheard(steps, participants: list[Participant]) -> list[Participant]:
+    """The participants none of ``steps`` gives a line to."""
+    spoke = {getattr(s, "speaker", "") for s in steps}
+    return [p for p in known(participants) if p.id not in spoke]
+
+
+def unheard_note(missing: list[Participant]) -> str:
+    """Told to the model asking again, when its answer left participants out."""
+    names = ", ".join(f"{p.name or ROLES[p.role].label} (`{p.id}`)" for p in missing)
+    return (f"(Your last answer gave no line to {names}. Every participant takes part: give each of them at least one "
+            "step of its own, set as `speaker`, where its role adds the most, and answer it in your next step.)")
+
+
+@cache
+def spoken(step_model: type[BaseModel]) -> type[BaseModel]:
+    """``step_model`` with a ``speaker``: who says the step."""
+    return create_model(
+        f"Spoken{step_model.__name__}", __base__=step_model,
+        speaker=(str, Field(default="", description="who says this step: empty for you, the presenter; or the id of "
+                                                    "one of `participants`")),
+    )
+
+
+@cache
+def with_participants(sig: type[dspy.Signature], step_model: type[BaseModel], extra: str = "") -> type[dspy.Signature]:
+    """``sig`` for a presentation with participants: their list as an input, a ``speaker`` on each of its steps
+    (``steps: list[step_model]``), and how to share the floor (plus ``extra``, what is particular to this expert)."""
+    return (sig.append("participants", dspy.InputField(desc="who else is in the session, one per line: "
+                                                             "`id: name (role): what they do`"), type_=str)
+            .with_updated_fields("steps", type_=list[spoken(step_model)])
+            .with_instructions(f"{sig.instructions}\n{SHARED_FLOOR}{extra}"))

@@ -172,3 +172,9 @@ export const KG_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColo
 /** Go to a function's definition: an arrow turning into a line (a call tooltip's button). */
 export const GOTO_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
     + '<path d="M5 4v9a3 3 0 0 0 3 3h11"/><path d="M15 12l4 4-4 4"/></svg>';
+
+/** Invite a participant into the presentation: a person with a plus. */
+export const INVITE_ICON =
+  '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" ' +
+  'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+  '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M19 8v6M16 11h6"/></svg>';

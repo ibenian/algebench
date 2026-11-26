@@ -1324,6 +1324,8 @@ body.rotating-axis-z, body.rotating-axis-z * {
     user-select: text;
 }
 #debug-status-text { margin-left: auto; opacity: 0.8; }
+/* With the session strip in the status bar, the scene and step indicator sits at the far right (invite-ui.ts). */
+#status-bar > .participants-strip ~ #debug-status-text { margin-left: 10px; }
 
 /* About / version pill (rightmost in the status bar) */
 #about-status {
@@ -7095,3 +7097,62 @@ body.code-fullscreen #viewport { visibility: hidden; }
 .code-fs-status #state-player[hidden] { display: none; }
 .code-fs-status .code-fs-norun { margin-left: auto; padding: 6px 4px; font-size: 12px; color: var(--muted-color); cursor: help; }
 .code-fs-status .code-fs-norun[hidden] { display: none; }
+
+/* Invited participants (src/invite-ui.ts, src/participants.ts): the Invite button and popup, the session strip, and
+   the tag on a participant's lines. A participant's colour is a hue (--speaker-hue) fixed when it joins. */
+#invite-btn { flex: 0 0 auto; white-space: nowrap; min-height: 28px; padding: 3px 8px; border-radius: 8px; font-size: 0.72em; display: inline-flex; align-items: center; gap: 4px; }
+#invite-btn.active { border-color: color-mix(in srgb, var(--accent-color) 70%, transparent); background: color-mix(in srgb, var(--accent-color) 16%, transparent); }
+.invite-popover {
+    position: fixed; top: 0; left: 0; width: 280px; z-index: 10050;
+    display: flex; flex-direction: column; gap: 8px; padding: 12px;
+    background: var(--panel-bg); color: var(--text-color);
+    border: 1px solid color-mix(in srgb, var(--accent-color) 50%, transparent); border-radius: 12px; box-shadow: var(--shadow-sm);
+}
+.invite-popover[hidden] { display: none !important; }
+.invite-head { font-size: 0.82em; font-weight: 700; }
+.invite-field { display: grid; grid-template-columns: 68px 1fr; align-items: center; gap: 8px; font-size: 0.78em; }
+.invite-label { font-weight: 600; opacity: .8; }
+.invite-field select { min-width: 0; padding: 4px 6px; border-radius: 7px; border: 1px solid var(--border-color); background: var(--panel-bg); color: var(--text-color); font: inherit; }
+.invite-role { font-weight: 700; }
+.invite-summary { font-size: 0.74em; opacity: .7; line-height: 1.35; margin: -2px 0 2px 76px; }
+.invite-details { display: flex; flex-direction: column; gap: 6px; padding-top: 6px; border-top: 1px solid var(--border-color); }
+.invite-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.invite-reset { margin-right: auto; padding: 0; border: 0; background: none; color: var(--accent-color); font-size: 0.72em; cursor: pointer; }
+.invite-reset[hidden] { display: none; }
+.invite-go { padding: 5px 14px; border-radius: 8px; border: 1px solid var(--accent-color); background: color-mix(in srgb, var(--accent-color) 75%, transparent); color: #fff; font-weight: 700; font-size: 0.78em; cursor: pointer; }
+.invite-go:disabled { opacity: .45; cursor: not-allowed; }
+.invite-full, .invite-status { font-size: 0.72em; opacity: .75; }
+.invite-full[hidden], .invite-status:empty { display: none; }
+
+.participants-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 14px; border-bottom: 1px solid var(--border-color); background: var(--panel-bg); font-size: 0.74em; flex-shrink: 0; }
+.participants-strip[hidden] { display: none; }
+.participants-label { font-weight: 700; opacity: .6; text-transform: uppercase; letter-spacing: .06em; font-size: .85em; margin-right: 2px; }
+.participant-chip { --chip: hsl(var(--speaker-hue, 200) 75% 62%); display: inline-flex; align-items: center; gap: 5px; padding: 2px 4px 2px 8px; border-radius: 999px;
+    border: 1px solid color-mix(in srgb, var(--chip) 55%, transparent); background: color-mix(in srgb, var(--chip) 12%, transparent); transition: box-shadow .2s, background .2s; }
+.participant-chip.presenter { --chip: #ff5a4e; padding-right: 8px; }
+.participant-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--chip); opacity: .55; }
+.participant-chip.speaking { background: color-mix(in srgb, var(--chip) 28%, transparent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--chip) 45%, transparent); }
+.participant-chip.speaking .participant-dot { opacity: 1; animation: participant-talk 0.9s ease-in-out infinite; }
+@keyframes participant-talk { 50% { transform: scale(1.6); } }
+.participant-remove { border: 0; background: none; color: inherit; opacity: .55; cursor: pointer; padding: 0 4px; font-size: 1.1em; line-height: 1; }
+.participant-remove:hover { opacity: 1; }
+
+.ai-speaker-tag { --chip: hsl(var(--speaker-hue, 200) 75% 62%); display: inline-block; margin-right: 6px; padding: 0 7px; border-radius: 999px; font-size: .78em; font-weight: 700; font-style: normal;
+    letter-spacing: 0; text-transform: none; color: var(--chip); background: color-mix(in srgb, var(--chip) 14%, transparent); border: 1px solid color-mix(in srgb, var(--chip) 45%, transparent); vertical-align: 1px; }
+.ai-present-line.ai-present-guest { padding-left: 8px; border-left: 2px solid hsl(var(--speaker-hue, 200) 75% 62%); }
+.cp-assist-guest { border-left: 2px solid hsl(var(--speaker-hue, 200) 75% 62%); padding-left: 8px; }
+
+/* In the status bar: one compact row filling the free middle, chips side by side. */
+#status-bar > .participants-strip { flex: 1 1 auto; min-width: 0; flex-wrap: nowrap; overflow: hidden; gap: 5px; padding: 0 8px; margin: 0;
+    border: 0; background: none; font-family: var(--font-sans, inherit); font-size: 10.5px; }
+#status-bar > .participants-strip[hidden] { display: flex !important; visibility: hidden; }
+#status-bar .participants-label { font-size: 9.5px; }
+#status-bar .participant-chip { flex: 0 0 auto; padding: 0 3px 0 7px; line-height: 16px; white-space: nowrap; }
+#status-bar .participant-chip.presenter { padding-right: 7px; }
+#status-bar .participant-dot { width: 6px; height: 6px; }
+#status-bar .participant-remove { font-size: 12px; padding: 0 3px; }
+.participant-mute { border: 0; background: none; color: inherit; opacity: .55; cursor: pointer; padding: 0 2px; line-height: 1; display: inline-flex; align-items: center; }
+.participant-mute:hover { opacity: 1; }
+.participant-chip.muted { opacity: .55; border-style: dashed; }
+.participant-chip.muted .participant-name { text-decoration: line-through; text-decoration-thickness: 1px; }
+.participant-chip.muted .participant-mute { opacity: 1; color: #ff8a7a; }

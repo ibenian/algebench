@@ -30,7 +30,7 @@ def test_beats_point_only_at_listed_refs_and_move_only_within_the_run(monkeypatc
     raw = [PresentStep(say="Look at `this` cell.", target="nums[2]", mark="circle", frame=1),
            PresentStep(say="And this.", target="nums[9]", mark="zap", frame=7),
            PresentStep(say="  ", target="nums[2]")]
-    monkeypatch.setattr(intent, "_presenter", lambda: (lambda **_: SimpleNamespace(steps=raw)))
+    monkeypatch.setattr(intent, "_presenter", lambda *_: (lambda **_: SimpleNamespace(steps=raw)))
     out = h.scene_present(_req())["result"]["steps"]
     blank = {"part": "", "write": "", "write_near": "", "erase": False, "arrow_to": "", "arrow_from": "", "arrow_kind": "arrow", "slider": "", "slider_to": None, "board": [], "erase_notes": [], "erase_draw": [], "together": [], "draw": None, "color": "", "spotlight": False, "write_side": ""}
     assert out == [{"say": "Look at this cell.", "target": "nums[2]", "mark": "circle", "frame": 1, **blank},
@@ -41,7 +41,7 @@ def test_spotlight_is_kept_only_on_a_beat_that_marks_something(monkeypatch):
     raw = [PresentStep(say="This one.", target="nums[2]", mark="circle", spotlight=True),
            PresentStep(say="Just look.", target="nums[2]", mark="point", spotlight=True),
            PresentStep(say="Nothing here.", target="", mark="circle", spotlight=True)]
-    monkeypatch.setattr(intent, "_presenter", lambda: (lambda **_: SimpleNamespace(steps=raw)))
+    monkeypatch.setattr(intent, "_presenter", lambda *_: (lambda **_: SimpleNamespace(steps=raw)))
     assert [s["spotlight"] for s in h.scene_present(_req())["result"]["steps"]] == [True, False, False]
 
 
@@ -50,7 +50,7 @@ def test_a_note_side_is_kept_only_when_known_and_written(monkeypatch):
            PresentStep(say="Free.", write="the run so far", write_side="free"),
            PresentStep(say="Odd.", target="nums[2]", write="y", write_side="diagonal"),
            PresentStep(say="Nothing written.", target="nums[2]", write_side="left")]
-    monkeypatch.setattr(intent, "_presenter", lambda: (lambda **_: SimpleNamespace(steps=raw)))
+    monkeypatch.setattr(intent, "_presenter", lambda *_: (lambda **_: SimpleNamespace(steps=raw)))
     assert [s["write_side"] for s in h.scene_present(_req())["result"]["steps"]] == ["below", "free", "", ""]
 
 
@@ -60,7 +60,7 @@ def test_the_first_beat_wipes_what_earlier_walk_throughs_left_unless_kept(monkey
 
     def first(keep, **kw):
         out = SimpleNamespace(steps=raw) if keep is None else SimpleNamespace(steps=raw, keep=keep)
-        monkeypatch.setattr(intent, "_presenter", lambda: (lambda **_: out))
+        monkeypatch.setattr(intent, "_presenter", lambda *_: (lambda **_: out))
         steps = h.scene_present(_req(**kw))["result"]["steps"]
         assert not steps[1]["erase"] and not steps[1]["erase_notes"]
         return {k: steps[0][k] for k in ("erase", "erase_notes", "erase_draw")}
@@ -91,7 +91,7 @@ def test_a_line_written_keeps_its_math_and_code_and_sits_only_beside_a_listed_re
     raw = [PresentStep(say="So.", write="$1 - 3 = -2$ and `x`\nmore", write_near="row:count", erase=True),
            PresentStep(say="Then.", write="note", write_near="nowhere"),
            PresentStep(say="Done.", write_near="row:count")]
-    monkeypatch.setattr(intent, "_presenter", lambda: (lambda **_: SimpleNamespace(steps=raw)))
+    monkeypatch.setattr(intent, "_presenter", lambda *_: (lambda **_: SimpleNamespace(steps=raw)))
     out = h.scene_present(_req())["result"]["steps"]
     assert [(s["write"], s["write_near"], s["erase"]) for s in out] == [
         ("$1 - 3 = -2$ and `x`", "row:count", True), ("note", "", False), ("", "", False)]
@@ -101,7 +101,7 @@ def test_an_arrow_runs_between_listed_refs_only(monkeypatch):
     raw = [PresentStep(say="This.", arrow_to="nums[2]", arrow_from="row:count"),
            PresentStep(say="That.", arrow_to="nowhere", arrow_from="nums[2]"),
            PresentStep(say="From here.", arrow_to="nums[2]", arrow_from="nowhere")]
-    monkeypatch.setattr(intent, "_presenter", lambda: (lambda **_: SimpleNamespace(steps=raw)))
+    monkeypatch.setattr(intent, "_presenter", lambda *_: (lambda **_: SimpleNamespace(steps=raw)))
     out = h.scene_present(_req())["result"]["steps"]
     assert [(s["arrow_from"], s["arrow_to"]) for s in out] == [("row:count", "nums[2]"), ("", ""), ("", "nums[2]")]
 
@@ -114,7 +114,7 @@ def test_a_slider_move_needs_a_listed_slider_and_a_number(monkeypatch):
     raw = [PresentStep(say="Raise it.", slider="slider:theta", slider_to=1.2),
            PresentStep(say="Not a slider.", slider="nums[2]", slider_to=1),
            PresentStep(say="No value.", slider="slider:theta")]
-    monkeypatch.setattr(intent, "_presenter", lambda: (lambda **_: SimpleNamespace(steps=raw)))
+    monkeypatch.setattr(intent, "_presenter", lambda *_: (lambda **_: SimpleNamespace(steps=raw)))
     targets = [{"ref": "slider:theta", "about": "angle"}, {"ref": "nums[2]", "about": "-2"}]
     out = h.scene_present(_req(targets=targets))["result"]["steps"]
     assert [(s["slider"], s["slider_to"]) for s in out] == [("slider:theta", 1.2), ("", None), ("", None)]
@@ -123,7 +123,7 @@ def test_a_slider_move_needs_a_listed_slider_and_a_number(monkeypatch):
 def test_notes_are_sent_to_the_board_or_wiped_by_their_text(monkeypatch):
     raw = [PresentStep(say="Write.", write="1 - 3 = -2"),
            PresentStep(say="Keep it.", board=["1 - 3 = -2", "  "], erase_notes=["old note"])]
-    monkeypatch.setattr(intent, "_presenter", lambda: (lambda **_: SimpleNamespace(steps=raw)))
+    monkeypatch.setattr(intent, "_presenter", lambda *_: (lambda **_: SimpleNamespace(steps=raw)))
     out = h.scene_present(_req())["result"]["steps"]
     assert (out[1]["board"], out[1]["erase_notes"]) == (["1 - 3 = -2"], ["old note"])
 
@@ -348,7 +348,7 @@ def test_a_presentation_that_loses_drawn_elements_is_asked_again(monkeypatch):
     bad = SimpleNamespace(steps=[PresentStep(say="A node.", draw=Drawing(elements=[E(type="blob", id="r", label="root")]))])
     good = SimpleNamespace(steps=[PresentStep(say="A node.", draw=Drawing(elements=[E(type="ellipse", id="r", label="root")]))])
     asked = []
-    monkeypatch.setattr(intent, "_presenter", lambda: lambda **inputs: (asked.append(inputs["question"]), bad if len(asked) == 1 else good)[1])
+    monkeypatch.setattr(intent, "_presenter", lambda *_: lambda **inputs: (asked.append(inputs["question"]), bad if len(asked) == 1 else good)[1])
     out = intent.present(set(), 0, question="draw it")
     assert len(asked) == 2 and "blob r" in asked[1]
     assert [e.type for e in out.steps[0].draw.elements] == ["ellipse"]
@@ -371,7 +371,7 @@ def test_a_beat_points_at_listed_code_lines_a_run_of_them_and_words_in_one(monke
            PresentStep(say="Backwards.", target="code:2-1"),
            PresentStep(say="Past the end.", target="code:2-9"),
            PresentStep(say="Unlisted.", target="code:7")]
-    monkeypatch.setattr(intent, "_presenter", lambda: (lambda **_: SimpleNamespace(steps=raw)))
+    monkeypatch.setattr(intent, "_presenter", lambda *_: (lambda **_: SimpleNamespace(steps=raw)))
     out = h.scene_present(_req(code_mode="with", targets=_CODE))["result"]["steps"]
     assert [(s["target"], s["part"]) for s in out] == [("code:3", "g[s]"), ("code:1-2", ""), ("code:1-2", ""), ("", ""), ("", "")]
 
@@ -380,7 +380,7 @@ def test_words_in_a_code_line_are_a_place_an_arrow_or_a_note_can_name(monkeypatc
     raw = [PresentStep(say="Set here, read there.", target="code:3", arrow_from="code:2:seen", arrow_to="code:3:g[s]",
                        write="seen = {0}", write_near="code:2"),
            PresentStep(say="Words over two lines name nothing.", target="code:1-2:seen")]
-    monkeypatch.setattr(intent, "_presenter", lambda: (lambda **_: SimpleNamespace(steps=raw)))
+    monkeypatch.setattr(intent, "_presenter", lambda *_: (lambda **_: SimpleNamespace(steps=raw)))
     out = h.scene_present(_req(code_mode="with", targets=_CODE))["result"]["steps"]
     assert (out[0]["arrow_from"], out[0]["arrow_to"], out[0]["write_near"]) == ("code:2:seen", "code:3:g[s]", "code:2")
     assert out[1]["target"] == ""

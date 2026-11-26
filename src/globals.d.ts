@@ -209,6 +209,16 @@ interface GeminiCharacterPickerConfig {
   onChange(characterId: string): void;
 }
 
+/** Who a line is spoken as: a TTS character, a Gemini voice, and how it is delivered (an invited participant's own;
+ *  without one, the chat's Character, voice and Read/Perform/Silent controls). */
+interface SpeechVoice {
+  character: string;
+  voice: string;
+  mode: 'read' | 'perform' | 'silent';
+  /** Whose voice it is (a participant's id), for the session strip to light while it sounds. */
+  speaker?: string;
+}
+
 /** `window.GeminiVoiceCharacterSelector` (voice-character-selector.js). */
 interface GeminiVoiceCharacterSelectorLib {
   CHARACTER_OPTIONS: GeminiCharacterOption[];
@@ -218,7 +228,7 @@ interface GeminiVoiceCharacterSelectorLib {
   /** Populate a <select> with voices; returns the selected voice name. */
   setupVoiceSelect(
     el: HTMLSelectElement,
-    opts: { includeSystem: boolean; storageKey: string; defaultValue: string },
+    opts: { includeSystem: boolean; storageKey?: string; defaultValue: string },
   ): string;
 }
 
@@ -509,10 +519,12 @@ interface Window {
   algebenchTTSActive?: () => boolean;
   /** Whether state narration (step player) is on. */
   algebenchNarrating?: () => boolean;
-  /** `owner` names who is speaking ('chat' by default): the others stop on 'algebench:voice'. */
-  algebenchSpeakText: (text: string, onEnd?: () => void, owner?: string) => void;
-  /** Fetch the speech for a text ahead of time; a later algebenchSpeakText of the same text starts without the wait. */
-  algebenchPrepareSpeech?: (text: string) => void;
+  /** `owner` names who is speaking ('chat' by default): the others stop on 'algebench:voice'. `voice`: spoken as
+   *  someone else than the chat's own voice (an invited participant); a silent one is not spoken, and `onEnd` comes
+   *  after about as long as reading it takes. */
+  algebenchSpeakText: (text: string, onEnd?: () => void, owner?: string, voice?: SpeechVoice | null) => void;
+  /** Fetch the speech for a text ahead of time; a later algebenchSpeakText of the same text (and voice) starts without the wait. */
+  algebenchPrepareSpeech?: (text: string, voice?: SpeechVoice | null) => void;
   /** Adds a turn answered outside the chat (the presenter's walk-through) to its history (src/chat.ts). */
   algebenchRecordChatTurn?: (question: string, answer: string) => void;
   /** Full Gemini transcript of the last turn — a debugging handle. */

@@ -85,4 +85,5 @@ def test_the_example_lesson_validates():
     import json
     data = json.loads((Path(__file__).resolve().parents[1] / 'scenes' / 'draft' / 'common-algorithm-patterns.json').read_text())
     errors, warnings, count = check_code_derivations(data)
-    assert (errors, warnings, count) == ([], [], 1)
+    # Every derivation the lesson authors is checked, and none has a problem.
+    assert (errors, warnings, count) == ([], [], len(data['codeDerivations']))

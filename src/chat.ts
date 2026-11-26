@@ -15,6 +15,7 @@
 
 export {};
 
+import { setSpeaking } from '/participants.js';
 import { menuPlacement } from '/menu-placement.js';
 import { playbackPosition } from '/step-player.js';
 import { speechText, extractInlineToolCalls } from '/speech-text.js';
@@ -1889,10 +1890,19 @@ window.algebenchStopTTS = function() {
 // ---- algebenchSpeakText with completion callback ----
 
 /** One voice at a time: whoever speaks last has the page. The others hear this and stop going on. */
-window.algebenchSpeakText = function(text, onEnd, owner = 'chat') {
+window.algebenchSpeakText = function(text, onEnd, owner = 'chat', voice = null) {
     window.dispatchEvent(new CustomEvent('algebench:voice', {detail: {owner}}));
+    // A participant who is silent: shown, not spoken. The voice before it stops, and the turn goes on after about
+    // as long as reading the words takes.
+    if (voice?.mode === 'silent') {
+        if (window.algebenchTTSActive?.()) window.algebenchStopTTS();
+        // Shown, not spoken: it still has the floor while it is read.
+        silentSpeaker = voice.speaker ?? '';silentUntil = Date.now() + readingMs(text);
+        if (typeof onEnd === 'function') window.setTimeout(onEnd, readingMs(text));
+        return;
+    }
     const expectedId = ttsRequestId + 1;
-    speakText(text, { explicit: true });
+    speakText(text, { explicit: true, voice });
 
     if (typeof onEnd !== 'function') return;
 
@@ -1926,22 +1936,43 @@ window.algebenchSpeakText = function(text, onEnd, owner = 'chat') {
 
 // ---- Core streaming speakText ----
 
-function requestSpeech(clean: string, abort: AbortController): Promise<Response> {
+// ---- Who is speaking: the session strip lights it, from what actually sounds ----
+
+/** Whose voice the speech playing now is: a participant's id, else the presenter's (any other voice in the app). */
+let soundingSpeaker = 'presenter';
+/** A silent participant's line being read: who, and until when. */
+let silentSpeaker = '', silentUntil = 0;
+window.setInterval(() => {
+    const sounding = !!ttsPlayer && ttsPlayer.isPlaying();
+    setSpeaking(sounding ? soundingSpeaker : silentSpeaker && Date.now() < silentUntil ? silentSpeaker : null);
+}, 120);
+
+/** About as long as reading `text` takes: how long a line that is shown but not spoken holds the turn. */
+const readingMs = (text: string) => Math.min(9000, Math.max(1500, text.split(/\s+/).length * 260));
+
+/** The TTS request's character, voice and mode: the given voice's (an invited participant's), else the chat's own. */
+function speechVoice(voice?: SpeechVoice | null): { character: string; voice: string; mode: string } {
+    if (voice) return { character: voice.character || 'joker', voice: voice.voice || 'Charon', mode: voice.mode === 'perform' ? 'perform' : 'read' };
+    return {
+        character: selectedTtsCharacter || 'joker',
+        voice: selectedTtsVoice || 'Charon',
+        mode: (selectedTtsMode === 'silent') ? 'perform' : (selectedTtsMode || 'read'),
+    };
+}
+
+function requestSpeech(clean: string, abort: AbortController, voice?: SpeechVoice | null): Promise<Response> {
     return fetch('/api/tts/stream', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         signal: abort.signal,
-        body: JSON.stringify({
-            text: clean,
-            character: selectedTtsCharacter || 'joker',
-            voice: selectedTtsVoice || 'Charon',
-            mode: (selectedTtsMode === 'silent') ? 'perform' : (selectedTtsMode || 'read'),
-        }),
+        body: JSON.stringify({ text: clean, ...speechVoice(voice) }),
     });
 }
 
-/** Speech requested before it is needed, by its text: a walk-through's next beat, fetched while this one plays. */
+/** Speech requested before it is needed, by who says it and its text: a walk-through's next beat, fetched while this
+ *  one plays. */
 const preparedSpeech = new Map<string, { abort: AbortController; response: Promise<Response> }>();
+const speechKey = (clean: string, voice?: SpeechVoice | null) => voice ? `${voice.character}|${voice.voice}|${voice.mode}|${clean}` : clean;
 const dropPreparedSpeech = () => { for (const p of preparedSpeech.values()) p.abort.abort(); preparedSpeech.clear(); };
 
 /** The same response, read as it arrives whether or not anyone is listening yet, so the server is never held up. */
@@ -1965,21 +1996,22 @@ function drained(res: Response): Response {
 
 /** Fetch the speech for `text` now, to be played by a later algebenchSpeakText of the same text. Two are kept at
  *  most (the beat about to speak and the one after it); an older one is dropped. */
-window.algebenchPrepareSpeech = function(text: string): void {
-    const clean = speechText(stripGlossaryMarkers(text));
-    if (!clean || preparedSpeech.has(clean) || !_ensureTTSPlayer()) return;
+window.algebenchPrepareSpeech = function(text: string, voice: SpeechVoice | null = null): void {
+    if (voice?.mode === 'silent') return;
+    const clean = speechText(stripGlossaryMarkers(text)), key = speechKey(clean, voice);
+    if (!clean || preparedSpeech.has(key) || !_ensureTTSPlayer()) return;
     while (preparedSpeech.size >= 2) {
         const [oldest, entry] = preparedSpeech.entries().next().value!;
         entry.abort.abort(); preparedSpeech.delete(oldest);
     }
     const abort = new AbortController();
-    const response = requestSpeech(clean, abort).then(drained);
+    const response = requestSpeech(clean, abort, voice).then(drained);
     // Never played (the walk-through stopped): the failure is nobody's.
     response.catch(() => {});
-    preparedSpeech.set(clean, { abort, response });
+    preparedSpeech.set(key, { abort, response });
 };
 
-async function speakText(text: string, { explicit = false }: { explicit?: boolean } = {}): Promise<void> {
+async function speakText(text: string, { explicit = false, voice = null }: { explicit?: boolean; voice?: SpeechVoice | null } = {}): Promise<void> {
     if (selectedTtsMode === 'silent' && !explicit) return;
 
     // Every spoken path lands here, so glossary markers are spoken as their
@@ -2002,14 +2034,16 @@ async function speakText(text: string, { explicit = false }: { explicit?: boolea
     // What is still sounding stops now, not when the new voice's first sound arrives a moment later.
     player.stop();
     // Speech asked for ahead of time (algebenchPrepareSpeech) is already on its way: it starts without the wait.
-    const ready = preparedSpeech.get(clean);
-    preparedSpeech.delete(clean);
+    const key = speechKey(clean, voice);
+    const ready = preparedSpeech.get(key);
+    preparedSpeech.delete(key);
     const abort = ready?.abort ?? new AbortController();
     ttsAbortController = abort;
     let response: Response;
     try {
-        response = await (ready?.response ?? requestSpeech(clean, abort));
+        response = await (ready?.response ?? requestSpeech(clean, abort, voice));
         if (!response.ok || ttsRequestId !== myId) return;
+        soundingSpeaker = voice?.speaker || 'presenter';silentUntil = 0;
 
         ttsHasOutputFile = response.headers.get('X-TTS-Has-Output-File') === '1';
 

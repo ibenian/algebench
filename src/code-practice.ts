@@ -37,6 +37,7 @@ import { createDerivationView } from '/code-derivation-view.js';
 import type { LessonFormat } from '/types/lesson.js';
 import type { CodeMark } from '/code-canvas-core.js';
 import { getCursor, getStack } from '/nav-history.js';
+import { forExpert, participants, speakerOf, speakerTag, voiceOf, type Participant } from '/participants.js';
 
 /** The coach looks again after this long without typing. */
 const IDLE_REVIEW_MS = 5000;
@@ -52,7 +53,9 @@ const LEGACY_KEY = 'algebench-code-practice', VIEW_KEY = 'algebench-code-practic
  *  each with the share of it the learner typed. */
 interface Attempt { text: string; peeked: number[]; assisted?: number[]; paired?: Record<number, number>; reviews: Record<string, number>; celebrated: string[]; reviewed?: string; issues?: {line: number; note: string}[] }
 /** Help me's reply: how it will go about it, its moves at the keyboard (each the whole editor after it), and its hand-back. */
-interface AssistPlan { plan: string; steps: {say: string; code: string; derivation_step?: number; clear?: boolean; explain: string; draft?: string; notice?: string; select?: string; select_line?: number; cursor_line?: number; draw?: CodeMark[]; erase_marks?: string[]}[]; closing: string; needs_fix?: boolean }
+interface AssistPlan { plan: string; steps: {say: string; code: string; derivation_step?: number; clear?: boolean; explain: string; draft?: string; notice?: string; select?: string; select_line?: number; cursor_line?: number; draw?: CodeMark[]; erase_marks?: string[];
+    /** Who says it: an invited participant's id (participants.ts); empty or absent, the assistant. */
+    speaker?: string}[]; closing: string; needs_fix?: boolean }
 /** Help me's choices kept behind "…": the everyday ones (fix, next step, compare, pair) show at once. */
 const MORE_CHOICES = new Set<AssistScope>(['narrate', 'dryrun', 'complexity', 'section', 'all', 'quiz', 'series', 'funfact', 'candidate', 'think', 'debug', 'hunt']);
 /** What the Fun fact preset asks of the assistant, and what the chat shows as the learner's message. */
@@ -1764,7 +1767,8 @@ export function setupCodePractice(): void {
      * words are said in the same bubbles and the same things pointed at and drawn; nothing is typed again. `prepare`
      * puts the view back as the turn had it (the comparison it was about), or says it can't (another block).
      */
-    interface Said { text: string; into: HTMLElement; act?: () => unknown }
+    /** A line said in a turn, kept for its replay: its words, where they went, what it did, and who said it. */
+    interface Said { text: string; into: HTMLElement; act?: () => unknown; who?: Participant | null }
     interface Recorded { said: Said[]; prepare: (() => boolean) | null; steps: StepRecord[] }
     let recording: Recorded | null = null, recordAct: (() => unknown) | null = null, replaying = false;
     function startRecording(prepare: (() => boolean) | null) { recording = {said: [], prepare, steps: []};recordAct = null; }
@@ -1799,7 +1803,7 @@ export function setupCodePractice(): void {
             for (const s of said) {
                 if (!s.into.isConnected) continue;
                 s.into.scrollIntoView({block: 'nearest'});
-                await Promise.all([say(s.text, s.into, run), s.act?.()]);
+                await Promise.all([say(s.text, s.into, run, s.who), s.act?.()]);
                 s.into.append(...kept.get(s)!);
             }
             compareView.endPointing();alt.view.endPointing();
@@ -1845,7 +1849,7 @@ export function setupCodePractice(): void {
         const speak = async (x: Said, act: boolean) => {
             if (!x.into.isConnected) return;
             x.into.scrollIntoView({block: 'nearest'});
-            await Promise.all([say(x.text, x.into, run), act ? x.act?.() : null]);
+            await Promise.all([say(x.text, x.into, run, x.who), act ? x.act?.() : null]);
             x.into.append(...(kept.get(x) ?? []));
         };
         try {
@@ -1887,12 +1891,13 @@ export function setupCodePractice(): void {
             reportSummary.textContent = '';
         }
     }
-    /** Said aloud (when the speaker is on) while its words appear; otherwise it waits about as long as reading it takes. */
-    async function say(text: string, into: HTMLElement, run: number) {
+    /** Said aloud (when the speaker is on) while its words appear; otherwise it waits about as long as reading it takes.
+     *  `who`: an invited participant says it, in its own character, voice and delivery mode. */
+    async function say(text: string, into: HTMLElement, run: number, who: Participant | null = null) {
         const act = recordAct;recordAct = null;
         if (!text) return;
         const turn = !replaying ? recording : null;
-        turn?.said.push({text, into, ...(act ? {act} : {})});
+        turn?.said.push({text, into, ...(act ? {act} : {}), ...(who ? {who} : {})});
         turnWords.push(text);
         into.classList.add('speaking');
         const plain = text.replace(/[`*_]/g, '');
@@ -1904,7 +1909,7 @@ export function setupCodePractice(): void {
             if (speakOn() && speakNow) {
                 // The speech reports its end (a failed or cut-off stream's too): the next step waits for it, however
                 // long its voice takes to prepare and say.
-                speakNow(plain, res, 'coach');
+                speakNow(plain, res, 'coach', voiceOf(who));
                 // A voice that stalls must not hold the turn: past the longest these words could take, it is cut
                 // and the turn goes on (the words are on screen).
                 window.setTimeout(() => { if (!spoken && assisting === run) { window.algebenchStopTTS?.();res(); } }, 10000 + words * 600);
@@ -2411,6 +2416,8 @@ export function setupCodePractice(): void {
         const hintWas = asked === 'Give me a hint.';
         turnsOpen++;
         try {
+            // Who is in the session as the turn is asked: its steps are said as they were then.
+            const cast = participants();
             const where = {language: current.file.language ?? '', expected: block, first_line: current.from,
                 section: focus ? {title: focus.title, hint: focus.hint ?? '', start: focus.from, end: focus.to} : null, typed: input.value};
             // Finishing a line needs no model: the reference has the line.
@@ -2422,7 +2429,7 @@ export function setupCodePractice(): void {
                     answer_key: pending!.answerKey, setup: pending!.setup, answer: request})
                 // While pairing, the scene is shown only when the learner asks for something: a presentation of its
                 // own pulls them away from the line they are typing.
-                : await invokeExpert('code_assist', {...where, scope, ...((extra.derivation ?? derivingBrief()) ? {derivation: extra.derivation ?? derivingBrief()} : {}), ...(extra.states?.length ? {derivation_states: extra.states} : {}), request: proposed ? `Do the fix you just proposed: ${proposed}` : request, ...(scope === 'hunt' && hunt ? {secret: `${hunt.found ? 'FOUND. ' : ''}${hunt.secret}`.slice(0, 600), hints: hunt.hints} : {}), present: presenterOn() && !canvasOn() && !STAGED.has(scope) && scope !== 'hunt' && (!pairing || scope === 'ask'), hint_level: pairing ? hintLevel() : 'direct', last_said: said.slice(0, 600), recent_turns: recentTurns(), canvas: canvasOn(), canvas_marks: canvasOn() ? canvas.describe().slice(0, 40) : [], cursor: input.value.slice(0, userCaret).split('\n').length,
+                : await invokeExpert('code_assist', {...where, scope, ...(cast.length ? {participants: forExpert()} : {}), ...((extra.derivation ?? derivingBrief()) ? {derivation: extra.derivation ?? derivingBrief()} : {}), ...(extra.states?.length ? {derivation_states: extra.states} : {}), request: proposed ? `Do the fix you just proposed: ${proposed}` : request, ...(scope === 'hunt' && hunt ? {secret: `${hunt.found ? 'FOUND. ' : ''}${hunt.secret}`.slice(0, 600), hints: hunt.hints} : {}), present: presenterOn() && !canvasOn() && !STAGED.has(scope) && scope !== 'hunt' && (!pairing || scope === 'ask'), hint_level: pairing ? hintLevel() : 'direct', last_said: said.slice(0, 600), recent_turns: recentTurns(), canvas: canvasOn(), canvas_marks: canvasOn() ? canvas.describe().slice(0, 40) : [], cursor: input.value.slice(0, userCaret).split('\n').length,
                     // The coach's remarks, while they still number the lines as they are.
                     issues: attempt.reviewed === input.value ? (attempt.issues ?? []).slice(0, 40) : []}))) as {result?: AssistPlan & Partial<QuizAsk> & Partial<QuizGrade>; reason?: string; complete?: boolean; show?: string; quiet?: boolean; answered?: boolean; compare?: boolean};
             waiting.remove();
@@ -2490,8 +2497,11 @@ export function setupCodePractice(): void {
             // Each step can be played again by itself: its words, and the change it made.
             const turn = recording;
             const closeStep = () => { const last = turn?.steps.at(-1);if (last && turn) last.to = turn.said.length; };
-            for (const [k, step] of r.steps.entries()) {
+            // Steps said by invited participants are theirs: tagged with their name, not numbered among the assistant's.
+            const ownSteps = r.steps.filter(s => !speakerOf(s.speaker, cast));
+            for (const step of r.steps) {
                 closeStep();
+                const who = speakerOf(step.speaker, cast), k = ownSteps.indexOf(step);
                 // Code it: how far it has got, should it be stopped and resumed.
                 if (scope === 'all' && codeItAt?.key === blockKey) {
                     const d = findDerivation(lessonCode(), codeItAt.id), to = d ? resolveImplementation(lessonCode()?.codeFiles ?? [], d.to) : null;
@@ -2501,7 +2511,8 @@ export function setupCodePractice(): void {
                 const noun = scope === 'fix' ? 'Fix' : scope === 'narrate' ? 'Part' : scope === 'quiz' ? 'Setting it up' : scope === 'grade' ? 'Look here'
                     : scope === 'pair' ? (hintLevel() !== 'direct' ? HINT_LEVELS.find(h => h.level === hintLevel())!.noun : step.code ? 'Next line' : 'Hint') : scope === 'finish' ? 'Finishing the line' : 'Step';
                 const head = el('div', 'cp-assist-head');
-                head.textContent = r.steps.length > 1 && scope !== 'quiz' && scope !== 'grade' ? `${noun} ${k + 1} of ${r.steps.length}` : scope === 'next' ? 'Next step' : noun;
+                head.textContent = ownSteps.length > 1 && scope !== 'quiz' && scope !== 'grade' ? `${noun} ${k + 1} of ${ownSteps.length}` : scope === 'next' ? 'Next step' : noun;
+                if (who) { head.replaceChildren(speakerTag(who));body.classList.add('cp-assist-guest');body.style.setProperty('--speaker-hue', String(who.hue)); }
                 const thought = el('div', 'cp-assist-say');
                 body.append(head, thought);
                 // A step that types nothing points first, then talks; one that types points at what it typed, after.
@@ -2525,21 +2536,21 @@ export function setupCodePractice(): void {
                     if (!step.select || !selectText(step.select, step.select_line)) placeCaret(input.value.length);
                     head.hidden = false;thought.hidden = false;
                     recordAct = () => { if (step.select) selectText(step.select, step.select_line); };
-                    await say(step.say, thought, run);
-                    if (step.explain) { const why = el('div', 'cp-assist-why');body.append(why);await say(step.explain, why, run); }
+                    await say(step.say, thought, run, who);
+                    if (step.explain) { const why = el('div', 'cp-assist-why');body.append(why);await say(step.explain, why, run, who); }
                     continue;
                 }
                 const shown = !types && !!step.select && selectText(step.select, step.select_line);
                 // Code it: the code about to change is selected while it is talked about, then changed.
                 if (types && extra.derivation && !step.clear) selectChange(step.code);
                 // "Look here" only when there is something to look at: a step pointing at nothing is talk.
-                head.hidden = scope === 'grade' && !shown;
+                head.hidden = scope === 'grade' && !shown && !who;
                 // What it draws goes with what it says, as at a board; what is about to be typed isn't there to draw on yet.
                 // Replayed, the code is already there: what it points at and draws goes with the words.
                 recordAct = () => { if (step.select) selectText(step.select, step.select_line);return drawOnCode(step); };
-                await Promise.all([say(step.say, thought, run), types ? null : drawOnCode(step)]);
+                await Promise.all([say(step.say, thought, run, who), types ? null : drawOnCode(step)]);
                 if (!types) {
-                    if (step.explain) { const why = el('div', 'cp-assist-why');body.append(why);await say(step.explain, why, run); }
+                    if (step.explain) { const why = el('div', 'cp-assist-why');body.append(why);await say(step.explain, why, run, who); }
                     continue;
                 }
                 body.classList.add('typing');

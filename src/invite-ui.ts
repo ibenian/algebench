@@ -1,0 +1,199 @@
+/**
+ * Inviting AI participants into a presentation, as one would invite someone into a call: the Invite button in the
+ * chat toolbar opens a compact popup (role first, then character, voice and delivery mode, filled from the role), and
+ * the session strip in the bottom status bar (visible whatever panel is open) shows who is in the session (the presenter and each participant), lights who
+ * is speaking, and removes a participant.
+ *
+ * Characters and voices are the chat's own (the shared voice-character selector); delivery is the chat's Read /
+ * Perform / Silent. Picking a role fills the rest with the learner's preferences for it, or its defaults; changing
+ * them is remembered for that role (participants.ts).
+ */
+import { INVITE_ICON } from '/icons.js';
+import { MAX_PARTICIPANTS, invite, isDefault, loadRoles, participants, remove, roleConfig, saveRoleConfig, setMuted, speakingNow, type DeliveryMode, type Role } from '/participants.js';
+
+const SPEAKER_ICON = '<svg viewBox="0 0 16 16" width="10" height="10" fill="currentColor" aria-hidden="true"><path d="M8 1.3L4.63 4H2.5A1.5 1.5 0 001 5.5v5A1.5 1.5 0 002.5 12h2.13L8 14.7V1.3zm3.74 2.04a4.5 4.5 0 010 9.32l-.55-.96a3.5 3.5 0 000-7.4l.55-.96z"/></svg>';
+const MUTED_ICON = '<svg viewBox="0 0 16 16" width="10" height="10" fill="currentColor" aria-hidden="true"><path d="M8 1.3L4.63 4H2.5A1.5 1.5 0 001 5.5v5A1.5 1.5 0 002.5 12h2.13L8 14.7V1.3z"/><path d="M10.5 5.5l4 5m0-5l-4 5" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round"/></svg>';
+const MODES: [DeliveryMode, string][] = [['read', 'Read'], ['perform', 'Perform'], ['silent', 'Silent']];
+const MODE_TITLE = 'Read: verbatim · Perform: the character interprets first · Silent: shown, not spoken';
+
+const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''): HTMLElementTagNameMap[K] => {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text) e.textContent = text;
+    return e;
+};
+
+const characterLabel = (id: string) => window.GeminiVoiceCharacterSelector?.CHARACTER_OPTIONS.find(o => o.id === id)?.label ?? id;
+const modeLabel = (m: DeliveryMode) => MODES.find(([v]) => v === m)?.[1] ?? m;
+
+/** The character <select>: the selector's characters, grouped as its palette groups them. */
+function fillCharacters(select: HTMLSelectElement): void {
+    const lib = window.GeminiVoiceCharacterSelector;
+    const options = lib?.CHARACTER_OPTIONS ?? [];
+    const groups = (lib?.CHARACTER_GROUPS ?? {}) as Record<string, string>;
+    const order = ((lib?.CHARACTER_GROUP_ORDER ?? []) as string[]).filter(g => g !== 'Recent');
+    const byGroup = new Map<string, HTMLOptGroupElement>();
+    for (const name of [...order, 'Other']) { const g = document.createElement('optgroup');g.label = name;byGroup.set(name, g); }
+    for (const o of options) {
+        const opt = el('option', '', String(o.label));opt.value = o.id;
+        (byGroup.get(groups[o.id] ?? 'Other') ?? byGroup.get('Other')!).append(opt);
+    }
+    select.replaceChildren(...[...byGroup.values()].filter(g => g.children.length));
+}
+
+export function setupInvite(): void {
+    const toolbar = document.getElementById('chat-tts-controls');
+    if (!toolbar || document.getElementById('invite-btn')) return;
+
+    // ── The Invite button, beside Present ──
+    const btn = el('button', 'chat-control-btn invite-btn');
+    btn.id = 'invite-btn';btn.type = 'button';
+    btn.setAttribute('aria-haspopup', 'dialog');btn.setAttribute('aria-expanded', 'false');
+    btn.innerHTML = `${INVITE_ICON}<span>Invite</span>`;
+    btn.title = 'Invite an AI participant into the presentation: a Critic, a Curious Student, a Skeptic, ...';
+    const anchor = document.getElementById('proof-toggle-btn') ?? document.getElementById('chat-settings-btn');
+    toolbar.insertBefore(btn, anchor);
+
+    // ── The popup ──
+    const pop = el('div', 'invite-popover');
+    pop.id = 'invite-popover';pop.hidden = true;pop.setAttribute('role', 'dialog');pop.setAttribute('aria-label', 'Invite a participant');
+    const head = el('div', 'invite-head', 'Invite to the presentation');
+    const field = (label: string, control: HTMLElement) => { const f = el('label', 'invite-field');f.append(el('span', 'invite-label', label), control);return f; };
+    const roleSel = el('select', 'invite-role');roleSel.id = 'invite-role';
+    const summary = el('div', 'invite-summary');
+    const charSel = el('select');charSel.id = 'invite-character';
+    const voiceSel = el('select');voiceSel.id = 'invite-voice';
+    const modeSel = el('select');modeSel.id = 'invite-mode';modeSel.title = MODE_TITLE;
+    for (const [v, t] of MODES) { const o = el('option', '', t);o.value = v;modeSel.append(o); }
+    const reset = el('button', 'invite-reset', 'Use the role’s defaults');reset.type = 'button';
+    const go = el('button', 'invite-go', 'Invite');go.type = 'button';
+    const full = el('div', 'invite-full', `The session is full (${MAX_PARTICIPANTS} participants).`);
+    const status = el('div', 'invite-status');
+    const actions = el('div', 'invite-actions');actions.append(reset, go);
+    const details = el('div', 'invite-details');
+    details.append(field('Character', charSel), field('Voice', voiceSel), field('Delivery', modeSel));
+    pop.append(head, field('Role', roleSel), summary, details, actions, full, status);
+    document.body.append(pop);
+
+    let roles: Role[] = [];
+    let filled = false;
+    const role = () => roles.find(r => r.id === roleSel.value) ?? null;
+    const config = (): SpeechVoice => ({character: charSel.value, voice: voiceSel.value, mode: modeSel.value as DeliveryMode});
+    const paintReset = () => { const r = role();reset.hidden = !r || isDefault(r, config()); };
+    /** The role's configuration (the learner's preferences for it, else its defaults) into the fields. */
+    const showRole = () => {
+        const r = role();
+        if (!r) return;
+        summary.textContent = r.summary;
+        const cfg = roleConfig(r);
+        charSel.value = cfg.character;voiceSel.value = cfg.voice;modeSel.value = cfg.mode;
+        paintReset();
+    };
+    /** A change to a field is the learner's preference for this role, remembered for the next time it is picked. */
+    const remember = () => { const r = role();if (r) saveRoleConfig(r, config());paintReset(); };
+    roleSel.addEventListener('change', showRole);
+    charSel.addEventListener('change', () => {
+        // As in the chat: a character brings its own voice, which can then be changed.
+        const voice = window.GeminiVoiceCharacterSelector?.CHARACTER_OPTIONS.find(o => o.id === charSel.value)?.defaultVoice;
+        if (voice) voiceSel.value = voice;
+        remember();
+    });
+    voiceSel.addEventListener('change', remember);
+    modeSel.addEventListener('change', remember);
+    reset.addEventListener('click', () => {
+        const r = role();
+        if (!r) return;
+        charSel.value = r.character;voiceSel.value = r.voice;modeSel.value = r.mode;
+        remember();
+    });
+
+    const fill = async () => {
+        if (filled) return true;
+        status.textContent = 'Loading roles…';
+        try { roles = await loadRoles(); } catch { status.textContent = 'Couldn’t load the roles. Try again.';return false; }
+        status.textContent = '';
+        roleSel.replaceChildren(...roles.map(r => { const o = el('option', '', `${r.emoji ? `${r.emoji} ` : ''}${r.label}`);o.value = r.id;return o; }));
+        fillCharacters(charSel);
+        const lib = window.GeminiVoiceCharacterSelector;
+        if (lib) lib.setupVoiceSelect(voiceSel, {includeSystem: false, defaultValue: 'Charon'});
+        filled = roles.length > 0;
+        return filled;
+    };
+
+    const place = () => {
+        const r = btn.getBoundingClientRect(), width = pop.offsetWidth || 280;
+        pop.style.top = `${Math.round(r.bottom + 6)}px`;
+        pop.style.left = `${Math.round(Math.max(8, Math.min(r.right - width, innerWidth - width - 8)))}px`;
+    };
+    const paintFull = () => { const isFull = participants().length >= MAX_PARTICIPANTS;full.hidden = !isFull;go.disabled = isFull; };
+    const open = async () => {
+        pop.hidden = false;btn.setAttribute('aria-expanded', 'true');
+        paintFull();place();
+        if (await fill()) { showRole();place();roleSel.focus(); }
+    };
+    const close = () => { if (pop.hidden) return;pop.hidden = true;btn.setAttribute('aria-expanded', 'false'); };
+    btn.addEventListener('click', () => { if (pop.hidden) void open();else close(); });
+    go.addEventListener('click', () => {
+        const r = role();
+        if (!r) return;
+        if (invite(r, config())) { close();btn.focus(); } else paintFull();
+    });
+    document.addEventListener('pointerdown', e => { if (!pop.hidden && !pop.contains(e.target as Node) && !btn.contains(e.target as Node)) close(); }, true);
+    pop.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation();close();btn.focus(); } });
+    window.addEventListener('resize', () => { if (!pop.hidden) place(); });
+
+    // ── The session strip: who is in the presentation, in the status bar's free middle (seen from any panel) ──
+    const strip = el('div', 'participants-strip');
+    strip.id = 'participants-strip';strip.setAttribute('aria-label', 'In this presentation');
+    const bar = document.getElementById('status-bar');
+    if (bar) {
+        // The scene and step indicator goes to the far right; the strip takes the room left between the two ends.
+        const where = document.getElementById('debug-status-text');
+        if (where) bar.append(where);
+        bar.insertBefore(strip, document.getElementById('kg-status') ?? where);
+    } else toolbar.after(strip);
+    const chip = (name: string, meta: string, id: string, hue: number | null) => {
+        const c = el('span', 'participant-chip');c.dataset.speaker = id;
+        if (hue !== null) c.style.setProperty('--speaker-hue', String(hue));else c.classList.add('presenter');
+        c.append(el('span', 'participant-dot'), el('span', 'participant-name', name));
+        c.title = meta;
+        return c;
+    };
+    const paint = () => {
+        const ps = participants();
+        // In the status bar it is always there, the presenter at least: it shows who is speaking, whatever speaks.
+        strip.hidden = !ps.length && !bar;
+        btn.classList.toggle('active', ps.length > 0);
+        btn.querySelector('span')!.textContent = ps.length ? `Invite · ${ps.length}` : 'Invite';
+        if (!ps.length && !bar) { strip.replaceChildren();return; }
+        const presenterName = characterLabel(localStorage.getItem('algebenchTtsCharacter') ?? '') || 'Presenter';
+        const items: HTMLElement[] = [el('span', 'participants-label', 'In session'),
+            chip('🎙 Presenter', `The presenter: ${presenterName}, the chat’s own character and voice`, 'presenter', null)];
+        for (const p of ps) {
+            const c = chip(`${p.emoji ? `${p.emoji} ` : ''}${p.name}`, `${p.name}: ${characterLabel(p.character)} · ${p.voice} · ${modeLabel(p.mode)}`, p.id, p.hue);
+            // Muted: kept in the session, left out of the next dialogs; what it said already still plays back.
+            const m = el('button', 'participant-mute');m.type = 'button';
+            m.setAttribute('aria-pressed', String(!!p.muted));
+            m.innerHTML = p.muted ? MUTED_ICON : SPEAKER_ICON;
+            m.title = p.muted ? `Unmute ${p.name}: it takes part in the next dialogs again` : `Mute ${p.name}: left out of the next dialogs, kept in the session`;
+            m.setAttribute('aria-label', m.title);
+            m.addEventListener('click', () => setMuted(p.id, !p.muted));
+            c.classList.toggle('muted', !!p.muted);
+            if (p.muted) c.title += ' · muted';
+            const x = el('button', 'participant-remove', '×');x.type = 'button';
+            x.title = `Remove ${p.name} from the presentation`;x.setAttribute('aria-label', x.title);
+            x.addEventListener('click', () => remove(p.id));
+            c.append(m, x);
+            items.push(c);
+        }
+        strip.replaceChildren(...items);
+        lightSpeaker(speakingNow());
+    };
+    const lightSpeaker = (id: string | null) => {
+        for (const c of strip.querySelectorAll<HTMLElement>('.participant-chip')) c.classList.toggle('speaking', !!id && c.dataset.speaker === id);
+    };
+    window.addEventListener('algebench:participants', paint);
+    window.addEventListener('algebench:speaker', e => lightSpeaker((e as CustomEvent<{id: string | null}>).detail.id));
+    paint();
+}
+

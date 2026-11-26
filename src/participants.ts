@@ -1,0 +1,179 @@
+/**
+ * Invited participants: other voices in a presentation (a walk-through, a Type along turn), each with a pedagogical
+ * role (Critic, Curious Student, Skeptic, ...). This module holds who is in the session and how each one sounds; the
+ * Invite popup (invite-ui.ts) changes it, and the presenter and Type along read it.
+ *
+ * A role is why and how a participant contributes; a character is how it sounds. They are independent: the role
+ * goes to the expert (which writes the participant's lines, each step naming its `speaker`), the character, voice
+ * and delivery mode (Read / Perform / Silent) stay here and are used when its lines are spoken.
+ *
+ * Three levels of configuration:
+ *   1. the role's defaults, from the server's registry (backend/experts/participants.py);
+ *   2. the learner's preferences per role, remembered when they change a default in the popup;
+ *   3. the participant as invited: its configuration is fixed for the session (and kept across a reload of the tab).
+ */
+import { invokeExpert } from '/expert-client.js';
+
+export type DeliveryMode = SpeechVoice['mode'];
+
+/** A role that can be invited, with its defaults. */
+export interface Role {
+    id: string;
+    label: string;
+    summary: string;
+    character: string;
+    voice: string;
+    mode: DeliveryMode;
+    emoji: string;
+}
+
+/** A participant in this session: the id its lines are attributed to, its role, and how it speaks. */
+export interface Participant extends SpeechVoice {
+    id: string;
+    role: string;
+    name: string;
+    emoji: string;
+    /** Its colour in the chat and the session strip, a hue (0-360), fixed when it joins. */
+    hue: number;
+    /** Muted: still in the session, but left out of what is generated from now on (a replay still has its lines). */
+    muted?: boolean;
+}
+
+/** The most participants a session takes (the server's MAX_PARTICIPANTS). */
+export const MAX_PARTICIPANTS = 4;
+const PREFS_KEY = 'algebench-participant-prefs';
+const SESSION_KEY = 'algebench-participants';
+/** Hues for the participants, in the order they join: apart from each other and from the presenter's accent. */
+const HUES = [28, 280, 160, 340];
+
+let roles: Role[] | null = null;
+let loading: Promise<Role[]> | null = null;
+
+/** The roles that can be invited, asked of the server once. */
+export function loadRoles(): Promise<Role[]> {
+    if (roles) return Promise.resolve(roles);
+    loading ??= (invokeExpert('participant_roles', {}) as Promise<{roles?: Role[]}>)
+        .then(out => (roles = (out.roles ?? []).filter(r => r && r.id && r.label)))
+        .finally(() => { loading = null; });
+    return loading;
+}
+
+const read = <T>(store: () => Storage, key: string, fallback: T): T => {
+    try { const raw = store().getItem(key);return raw ? JSON.parse(raw) as T : fallback; } catch { return fallback; }
+};
+const write = (store: () => Storage, key: string, value: unknown) => {
+    try { store().setItem(key, JSON.stringify(value)); } catch { /* storage off: this page only */ }
+};
+
+const isMode = (m: unknown): m is DeliveryMode => m === 'read' || m === 'perform' || m === 'silent';
+
+// ── Role preferences (level 2) ──
+
+type Prefs = Record<string, Partial<SpeechVoice>>;
+
+/** How a role is configured: the learner's preferences for it over its defaults. */
+export function roleConfig(role: Role): SpeechVoice {
+    const p = read<Prefs>(() => localStorage, PREFS_KEY, {})[role.id] ?? {};
+    return {character: p.character || role.character, voice: p.voice || role.voice, mode: isMode(p.mode) ? p.mode : role.mode};
+}
+
+/** Remember the learner's configuration for a role: only what differs from its defaults (all of it the defaults: forgotten). */
+export function saveRoleConfig(role: Role, cfg: SpeechVoice): void {
+    const prefs = read<Prefs>(() => localStorage, PREFS_KEY, {});
+    const diff: Partial<SpeechVoice> = {};
+    if (cfg.character !== role.character) diff.character = cfg.character;
+    if (cfg.voice !== role.voice) diff.voice = cfg.voice;
+    if (cfg.mode !== role.mode) diff.mode = cfg.mode;
+    if (Object.keys(diff).length) prefs[role.id] = diff;else delete prefs[role.id];
+    write(() => localStorage, PREFS_KEY, prefs);
+}
+
+/** Whether a role is set up as its defaults say (nothing of the learner's own). */
+export const isDefault = (role: Role, cfg: SpeechVoice) => cfg.character === role.character && cfg.voice === role.voice && cfg.mode === role.mode;
+
+// ── The session (level 3) ──
+
+let session: Participant[] = read<Participant[]>(() => sessionStorage, SESSION_KEY, [])
+    .filter(p => p && typeof p.id === 'string' && typeof p.role === 'string' && isMode(p.mode)).slice(0, MAX_PARTICIPANTS);
+
+function changed() {
+    write(() => sessionStorage, SESSION_KEY, session);
+    window.dispatchEvent(new CustomEvent('algebench:participants', {detail: {participants: participants()}}));
+}
+
+/** Who is in the session, in the order they joined. */
+export const participants = (): Participant[] => session.map(p => ({...p}));
+
+/** Invite a participant in `role`, configured as `cfg`. Its id is the role's (with a number when the role is there
+ *  already), the name its role's label. Null when the session is full. */
+export function invite(role: Role, cfg: SpeechVoice): Participant | null {
+    if (session.length >= MAX_PARTICIPANTS) return null;
+    const taken = new Set(session.map(p => p.id));
+    let id = role.id, n = 2;
+    while (taken.has(id)) id = `${role.id}-${n++}`.slice(0, 24);
+    const used = new Set(session.map(p => p.hue));
+    const p: Participant = {id, role: role.id, name: n > 2 ? `${role.label} ${n - 1}` : role.label, emoji: role.emoji,
+        hue: HUES.find(h => !used.has(h)) ?? HUES[session.length % HUES.length]!, ...cfg};
+    session = [...session, p];
+    changed();
+    return {...p};
+}
+
+/** Remove a participant from the session; its lines already said stay as they were. */
+export function remove(id: string): void {
+    const before = session.length;
+    session = session.filter(p => p.id !== id);
+    if (session.length !== before) changed();
+}
+
+/** Mute or unmute a participant. Muting only changes what is generated next: it stays in the session, and what it
+ *  already said plays back in its voice. */
+export function setMuted(id: string, muted: boolean): void {
+    const p = session.find(x => x.id === id);
+    if (!p || !!p.muted === muted) return;
+    session = session.map(x => x.id === id ? {...x, muted} : x);
+    changed();
+}
+
+/** The participants as an expert request names them (`participants` of scene_present and code_assist): the muted
+ *  ones left out, so the next dialog is written without them. */
+export const forExpert = (): {id: string; role: string; name: string}[] => session.filter(p => !p.muted).map(({id, role, name}) => ({id, role, name}));
+
+/** The participant who says a step (its `speaker`), or null for the presenter (an empty or unknown speaker), among
+ *  `cast`: the participants as they were when the presentation was asked for (by default, the session now). A
+ *  participant removed while it plays still says its lines, as it was configured. */
+export function speakerOf(id: string | undefined | null, cast: readonly Participant[] = session): Participant | null {
+    if (!id) return null;
+    const p = cast.find(x => x.id === id);
+    return p ? {...p} : null;
+}
+
+/** How a participant's line is spoken. */
+export const voiceOf = (p: Participant | null | undefined): SpeechVoice | null => p ? {character: p.character, voice: p.voice, mode: p.mode, speaker: p.id} : null;
+
+// ── Who is speaking ──
+
+let speaking: string | null = null;
+
+/** Say who is speaking now: a participant's id, 'presenter', or null (no one). The session strip lights it. The
+ *  speech layer (chat.ts) calls it from what is actually sounding: any voice that is not a participant's is the
+ *  presenter's (a chat reply, the coach, a document read aloud), and a silent participant's line counts while it reads. */
+export function setSpeaking(id: string | null): void {
+    if (speaking === id) return;
+    speaking = id;
+    window.dispatchEvent(new CustomEvent('algebench:speaker', {detail: {id}}));
+}
+export const speakingNow = () => speaking;
+
+/** The tag that marks a participant's line in the chat: its emoji and name, in its colour. */
+export function speakerTag(p: Participant): HTMLElement {
+    const tag = document.createElement('span');
+    tag.className = 'ai-speaker-tag';
+    tag.style.setProperty('--speaker-hue', String(p.hue));
+    tag.textContent = `${p.emoji ? `${p.emoji} ` : ''}${p.name}`;
+    tag.title = `${p.name}, invited to this session`;
+    return tag;
+}
+
+/** A line as the chat's history keeps it: a participant's prefixed with its name, so a follow-up knows who said it. */
+export const attributed = (text: string, p: Participant | null) => p ? `${p.name}: ${text}` : text;

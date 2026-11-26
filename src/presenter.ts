@@ -14,6 +14,10 @@
  *   caption       the step caption;  slider  the execution slider;
  *   code:<n>      line n of the code executing now (code:<a>-<b> lines a to b), in the Code panel, which is brought
  *                 into view and scrolled to it before the pointer goes there; `part` the words in it.
+ *
+ * With participants invited (participants.ts), the expert writes their lines too: a beat's `speaker` names the
+ * participant who says it (empty: the presenter), and it is spoken in that participant's character, voice and
+ * delivery mode, its line tagged with its name in the chat.
  */
 import { state } from '/state.js';
 import { invokeExpert } from '/expert-client.js';
@@ -34,10 +38,13 @@ export { presentCodeSetting };
 export const presenterHasCode = (): boolean => !!codeForPresenter();
 import type { MarkShape } from '/ink-marks.js';
 import { esc, mathHtml, strayMath } from '/presenter-math.js';
+import { attributed, forExpert, participants, speakerOf, speakerTag, voiceOf, type Participant } from '/participants.js';
 import type { Katex } from '/presenter-math.js';
 
 interface Beat { say: string; target: string; part?: string; mark: 'point' | 'circle' | 'underline' | 'check' | 'cross' | 'bracket'; frame: number; write?: string; write_near?: string; write_side?: NoteSide | 'free' | ''; erase?: boolean; arrow_to?: string; arrow_from?: string; arrow_kind?: 'arrow' | 'line' | 'both'; spotlight?: boolean;
-    slider?: string; slider_to?: number | null; board?: string[]; erase_notes?: string[]; erase_draw?: string[]; together?: string[]; color?: string; draw?: Drawing | null }
+    slider?: string; slider_to?: number | null; board?: string[]; erase_notes?: string[]; erase_draw?: string[]; together?: string[]; color?: string; draw?: Drawing | null;
+    /** Who says it: an invited participant's id; empty or absent, the presenter. */
+    speaker?: string }
 interface Target { ref: string; about: string }
 /** Whether a walk-through points at the code: not at all, with the view, or the code alone. */
 export type CodeMode = 'off' | 'with' | 'only';
@@ -1734,7 +1741,7 @@ async function dragParamTo(id: string, value: number, r: number) {
 
 // ── Speaking ──
 
-function speak(text: string, into: HTMLElement, r: number): Promise<void> {
+function speak(text: string, into: HTMLElement, r: number, voice: SpeechVoice | null = null): Promise<void> {
     return new Promise<void>(res => {
         let finished = false;
         const end = () => { if (!finished) { finished = true;res(); } };
@@ -1747,7 +1754,7 @@ function speak(text: string, into: HTMLElement, r: number): Promise<void> {
         const speakNow = window.algebenchSpeakText;
         // The next beat waits for the speech's own end (a failed or cut-off stream reports one too), however long
         // its voice takes to prepare and say: no guess at its length.
-        if (speakNow) speakNow(text, () => { into.textContent = text;end(); }, 'presenter');
+        if (speakNow) speakNow(text, () => { into.textContent = text;end(); }, 'presenter', voice);
         else window.setTimeout(() => { into.textContent = text;end(); }, Math.max(1500, text.split(/\s+/).length * 260));
     });
 }
@@ -1780,8 +1787,9 @@ function describeView(question: string, codeMode: CodeMode = 'off') {
         frames.push({n, text: String(rows[n]?.[m![2]!] ?? '').slice(0, 400), state: frameState(rows[n], m![2]!, code.length > 0)});
     // The code alone: the view's own things stay out, but the run's slider and caption, which say where it is.
     const viewTargets = presentTargets().filter(t => codeMode !== 'only' || !code.length || t.ref === 'slider' || t.ref === 'caption');
+    const cast = forExpert();
     return {question, lesson, view, frames, frame: s && frames.length ? s.value : -1, targets: [...code, ...viewTargets].slice(0, 400), on_view: onView(),
-        code_mode: code.length ? codeMode : 'off'};
+        code_mode: code.length ? codeMode : 'off', ...(cast.length ? {participants: cast} : {})};
 }
 
 /** The code's lines, as targets: the file executing now (round the running line, when it is long). */
@@ -1860,7 +1868,8 @@ export async function presentQuestion(question: string, {joinHistory = true, nar
     // moves, no pause) and starts on a clean board; the run moving on ends it.
     if (narrating) { eraseNotes(true); }
     const r = begin(!narrating);narratingRun = narrating ? r : 0;
-    const start = {scene: state.currentSceneIndex, step: state.currentStepIndex, frame: playbackSlider()?.value ?? -1};
+    // Who is in the session as it is asked: the beats are spoken as they were then, and a replay as the first time.
+    const start: Start = {scene: state.currentSceneIndex, step: state.currentStepIndex, frame: playbackSlider()?.value ?? -1, cast: participants()};
     const add = window.addChatMessage;
     const msg = add('assistant', '');
     markPlaying(msg);
@@ -1881,7 +1890,7 @@ export async function presentQuestion(question: string, {joinHistory = true, nar
         if (!out.result) { body.textContent = out.reason ?? 'No walk-through came back.';return ''; }
         body.replaceChildren();
         steps = narrating ? out.result.steps.map(b => ({...b, frame: -1, slider: ''})) : out.result.steps;
-        const said = transcript(body, await playBeats(steps, body, r, beats => { heard = beats;onProgress?.(transcript(body, beats)); }));
+        const said = transcript(body, await playBeats(steps, body, r, beats => { heard = beats;onProgress?.(transcript(body, beats)); }, start.cast));
         addReplay(body, steps, start);
         if (joinHistory) window.algebenchRecordChatTurn?.(question, said);
         return said;
@@ -1916,15 +1925,18 @@ function end(r: number) {
 
 /** Play the beats, each line said into `body`; resolves to what was said. */
 /** Play the beats; returns each beat's words with what it wrote, and tells ``onBeat`` the same after each beat. */
-async function playBeats(steps: Beat[], body: HTMLElement, r: number, onBeat?: (said: string[]) => void): Promise<string[]> {
+async function playBeats(steps: Beat[], body: HTMLElement, r: number, onBeat?: (said: string[]) => void, cast: readonly Participant[] = []): Promise<string[]> {
     const viewport = state.renderer?.domElement.getBoundingClientRect();
     if (viewport && pos.x < 0) { pos.x = viewport.left + viewport.width / 2;pos.y = viewport.top + viewport.height * .4;paintPointer(); }
     ensurePointer().classList.add('on');
     const said: string[] = [];
     // The first beat's voice is fetched while its slider and code are set up.
-    if (steps[0]?.say) window.algebenchPrepareSpeech?.(steps[0].say);
+    // Who says a beat, and in what voice: the presenter (null), or an invited participant as it was configured.
+    const who = (b: Beat | undefined) => speakerOf(b?.speaker, cast);
+    if (steps[0]?.say) window.algebenchPrepareSpeech?.(steps[0].say, voiceOf(who(steps[0])));
     for (const [at, beat] of steps.entries()) {
         alive(r);
+        const speaker = who(beat);
         if (beat.frame >= 0) await dragSliderTo(beat.frame, r);
         if (beat.slider?.startsWith('slider:') && typeof beat.slider_to === 'number') await dragParamTo(beat.slider.slice(7), beat.slider_to, r);
         spotlightBeat = !!beat.spotlight && !!beat.target && beat.mark !== 'point';
@@ -1944,12 +1956,18 @@ async function playBeats(steps: Beat[], body: HTMLElement, r: number, onBeat?: (
         }
         if (beat.erase_draw?.length) await eraseSketch(beat.erase_draw, r);
         const line = document.createElement('p');line.className = 'ai-present-line';body.append(line);
+        // A participant's line is tagged with its name, in its colour; its words go in a span of their own.
+        let sayInto: HTMLElement = line;
+        if (speaker) {
+            line.classList.add('ai-present-guest');line.style.setProperty('--speaker-hue', String(speaker.hue));
+            sayInto = document.createElement('span');line.append(speakerTag(speaker), sayInto);
+        }
         // Talking while writing, as at a board: the beat ends when both are done. The writing starts first and the
         // voice a moment after it (board lines included), not once it is done: its audio was fetched during the
         // beat before, and the next beat's is asked for now.
         const writes = !!beat.write || !!beat.board?.length;
-        const words = (writes ? sleep(VOICE_LAG_MS) : Promise.resolve()).then(() => r === run ? speak(beat.say, line, r) : undefined);
-        if (steps[at + 1]?.say) window.algebenchPrepareSpeech?.(steps[at + 1]!.say);
+        const words = (writes ? sleep(VOICE_LAG_MS) : Promise.resolve()).then(() => r === run ? speak(beat.say, sayInto, r, voiceOf(speaker)) : undefined);
+        if (steps[at + 1]?.say) window.algebenchPrepareSpeech?.(steps[at + 1]!.say, voiceOf(who(steps[at + 1])));
         // Kept on the board: a note written earlier slides up there; a line not written yet is written there.
         for (const t of beat.board ?? []) {
             const n = noteByText.get(noteKey(t));
@@ -1999,14 +2017,14 @@ async function playBeats(steps: Beat[], body: HTMLElement, r: number, onBeat?: (
         // What it drew, as words: the shapes by their labels, the links by their ends.
         const drew = (beat.draw?.elements ?? []).map(e => LINKS.has(e.type) && e.start ? `${e.start} ${e.type === 'line' || e.heads === 'none' ? '-' : e.heads === 'both' ? '<->' : e.heads === 'start' ? '<-' : '->'} ${e.end}` : `${e.type} "${e.label || e.id || ''}"`);
         const rubbed = beat.erase_draw?.length ? ` [erased: ${beat.erase_draw.join(', ')}]` : '';
-        said.push(beat.say + rubbed + (wrote.length ? ` [wrote: ${wrote.join(' | ')}]` : '') + (drew.length ? ` [drew: ${drew.join(', ')}]` : ''));
+        said.push(attributed(beat.say, speaker) + rubbed + (wrote.length ? ` [wrote: ${wrote.join(' | ')}]` : '') + (drew.length ? ` [drew: ${drew.join(', ')}]` : ''));
         onBeat?.([...said]);
         await sleep(250);
     }
     return said;
 }
 
-type Start = {scene: number; step: number; frame: number; code?: string};
+type Start = {scene: number; step: number; frame: number; code?: string; cast?: Participant[]};
 /**
  * A replay button under a walk-through, for a learner who missed it: the same beats again, from the state they
  * started at, without asking again. From another scene or step, it goes back to the one it was about first. The
@@ -2035,7 +2053,7 @@ function addReplay(body: HTMLElement, steps: Beat[], start: Start) {
         try {
             codePath = start.code ?? '';
             if (start.frame >= 0 && playbackSlider()?.value !== start.frame) await dragSliderTo(start.frame, r);
-            await playBeats(steps, body, r);
+            await playBeats(steps, body, r, undefined, start.cast);
             whole = true;
         } catch (e) {
             if (!(e instanceof Stopped)) throw e;

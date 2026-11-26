@@ -1,5 +1,5 @@
 import { a as getLanguage, i as LANGUAGES, n as ExpertError, o as onLanguageChange, r as invokeExpert, s as setLanguage, t as DERIVE_TIMEOUT_MS } from "./expert-client.js";
-import { A as WINDOW_DOCK_ICON, C as PLAN_ICON, D as TRASH_ICON, E as SHARE_VIEW_ICON, O as UNDOCK_ICON, S as PAUSE_ICON, T as PREV_ICON, _ as GEAR_ICON, a as wireThemeToggle, b as LAST_ICON, c as AI_ICON, d as CODE_ICON, f as DOCK_BOTTOM_ICON, g as FUNCTION_ANALYSIS_ICON, j as WINDOW_FULLSCREEN_ICON, k as USER_ICON, l as ANGLE_LOCK_ICON, m as FIRST_ICON, n as applyTheme, o as validateProofData, p as DOCK_LEFT_ICON, r as initialTheme, s as ProofAnimator, u as BRACES_ICON, v as GOTO_ICON, w as PLAY_ICON, x as NEXT_ICON, y as KG_ICON } from "./theme.js";
+import { A as USER_ICON, C as PAUSE_ICON, D as SHARE_VIEW_ICON, E as PREV_ICON, M as WINDOW_FULLSCREEN_ICON, O as TRASH_ICON, S as NEXT_ICON, T as PLAY_ICON, _ as GEAR_ICON, a as wireThemeToggle, b as KG_ICON, c as AI_ICON, d as CODE_ICON, f as DOCK_BOTTOM_ICON, g as FUNCTION_ANALYSIS_ICON, j as WINDOW_DOCK_ICON, k as UNDOCK_ICON, l as ANGLE_LOCK_ICON, m as FIRST_ICON, n as applyTheme, o as validateProofData, p as DOCK_LEFT_ICON, r as initialTheme, s as ProofAnimator, u as BRACES_ICON, v as GOTO_ICON, w as PLAN_ICON, x as LAST_ICON, y as INVITE_ICON } from "./theme.js";
 //#region \0rolldown/runtime.js
 var __defProp = Object.defineProperty;
 var __exportAll = (all, no_symbols) => {
@@ -30638,6 +30638,148 @@ function mathHtml(body, open, katex) {
 	} catch {}
 	return `<span class="ai-note-raw">${esc$1(body)}</span>`;
 }
+var PREFS_KEY = "algebench-participant-prefs";
+var SESSION_KEY = "algebench-participants";
+/** Hues for the participants, in the order they join: apart from each other and from the presenter's accent. */
+var HUES = [
+	28,
+	280,
+	160,
+	340
+];
+var roles = null;
+var loading = null;
+/** The roles that can be invited, asked of the server once. */
+function loadRoles() {
+	if (roles) return Promise.resolve(roles);
+	loading ??= invokeExpert("participant_roles", {}).then((out) => roles = (out.roles ?? []).filter((r) => r && r.id && r.label)).finally(() => {
+		loading = null;
+	});
+	return loading;
+}
+var read = (store, key, fallback) => {
+	try {
+		const raw = store().getItem(key);
+		return raw ? JSON.parse(raw) : fallback;
+	} catch {
+		return fallback;
+	}
+};
+var write = (store, key, value) => {
+	try {
+		store().setItem(key, JSON.stringify(value));
+	} catch {}
+};
+var isMode = (m) => m === "read" || m === "perform" || m === "silent";
+/** How a role is configured: the learner's preferences for it over its defaults. */
+function roleConfig(role) {
+	const p = read(() => localStorage, PREFS_KEY, {})[role.id] ?? {};
+	return {
+		character: p.character || role.character,
+		voice: p.voice || role.voice,
+		mode: isMode(p.mode) ? p.mode : role.mode
+	};
+}
+/** Remember the learner's configuration for a role: only what differs from its defaults (all of it the defaults: forgotten). */
+function saveRoleConfig(role, cfg) {
+	const prefs = read(() => localStorage, PREFS_KEY, {});
+	const diff = {};
+	if (cfg.character !== role.character) diff.character = cfg.character;
+	if (cfg.voice !== role.voice) diff.voice = cfg.voice;
+	if (cfg.mode !== role.mode) diff.mode = cfg.mode;
+	if (Object.keys(diff).length) prefs[role.id] = diff;
+	else delete prefs[role.id];
+	write(() => localStorage, PREFS_KEY, prefs);
+}
+/** Whether a role is set up as its defaults say (nothing of the learner's own). */
+var isDefault = (role, cfg) => cfg.character === role.character && cfg.voice === role.voice && cfg.mode === role.mode;
+var session = read(() => sessionStorage, SESSION_KEY, []).filter((p) => p && typeof p.id === "string" && typeof p.role === "string" && isMode(p.mode)).slice(0, 4);
+function changed() {
+	write(() => sessionStorage, SESSION_KEY, session);
+	window.dispatchEvent(new CustomEvent("algebench:participants", { detail: { participants: participants() } }));
+}
+/** Who is in the session, in the order they joined. */
+var participants = () => session.map((p) => ({ ...p }));
+/** Invite a participant in `role`, configured as `cfg`. Its id is the role's (with a number when the role is there
+*  already), the name its role's label. Null when the session is full. */
+function invite(role, cfg) {
+	if (session.length >= 4) return null;
+	const taken = new Set(session.map((p) => p.id));
+	let id = role.id, n = 2;
+	while (taken.has(id)) id = `${role.id}-${n++}`.slice(0, 24);
+	const used = new Set(session.map((p) => p.hue));
+	const p = {
+		id,
+		role: role.id,
+		name: n > 2 ? `${role.label} ${n - 1}` : role.label,
+		emoji: role.emoji,
+		hue: HUES.find((h) => !used.has(h)) ?? HUES[session.length % HUES.length],
+		...cfg
+	};
+	session = [...session, p];
+	changed();
+	return { ...p };
+}
+/** Remove a participant from the session; its lines already said stay as they were. */
+function remove(id) {
+	const before = session.length;
+	session = session.filter((p) => p.id !== id);
+	if (session.length !== before) changed();
+}
+/** Mute or unmute a participant. Muting only changes what is generated next: it stays in the session, and what it
+*  already said plays back in its voice. */
+function setMuted(id, muted) {
+	const p = session.find((x) => x.id === id);
+	if (!p || !!p.muted === muted) return;
+	session = session.map((x) => x.id === id ? {
+		...x,
+		muted
+	} : x);
+	changed();
+}
+/** The participants as an expert request names them (`participants` of scene_present and code_assist): the muted
+*  ones left out, so the next dialog is written without them. */
+var forExpert = () => session.filter((p) => !p.muted).map(({ id, role, name }) => ({
+	id,
+	role,
+	name
+}));
+/** The participant who says a step (its `speaker`), or null for the presenter (an empty or unknown speaker), among
+*  `cast`: the participants as they were when the presentation was asked for (by default, the session now). A
+*  participant removed while it plays still says its lines, as it was configured. */
+function speakerOf(id, cast = session) {
+	if (!id) return null;
+	const p = cast.find((x) => x.id === id);
+	return p ? { ...p } : null;
+}
+/** How a participant's line is spoken. */
+var voiceOf = (p) => p ? {
+	character: p.character,
+	voice: p.voice,
+	mode: p.mode,
+	speaker: p.id
+} : null;
+var speaking = null;
+/** Say who is speaking now: a participant's id, 'presenter', or null (no one). The session strip lights it. The
+*  speech layer (chat.ts) calls it from what is actually sounding: any voice that is not a participant's is the
+*  presenter's (a chat reply, the coach, a document read aloud), and a silent participant's line counts while it reads. */
+function setSpeaking(id) {
+	if (speaking === id) return;
+	speaking = id;
+	window.dispatchEvent(new CustomEvent("algebench:speaker", { detail: { id } }));
+}
+var speakingNow = () => speaking;
+/** The tag that marks a participant's line in the chat: its emoji and name, in its colour. */
+function speakerTag(p) {
+	const tag = document.createElement("span");
+	tag.className = "ai-speaker-tag";
+	tag.style.setProperty("--speaker-hue", String(p.hue));
+	tag.textContent = `${p.emoji ? `${p.emoji} ` : ""}${p.name}`;
+	tag.title = `${p.name}, invited to this session`;
+	return tag;
+}
+/** A line as the chat's history keeps it: a participant's prefixed with its name, so a follow-up knows who said it. */
+var attributed = (text, p) => p ? `${p.name}: ${text}` : text;
 //#endregion
 //#region src/presenter.ts
 /**
@@ -30656,6 +30798,10 @@ function mathHtml(body, open, katex) {
 *   caption       the step caption;  slider  the execution slider;
 *   code:<n>      line n of the code executing now (code:<a>-<b> lines a to b), in the Code panel, which is brought
 *                 into view and scrolled to it before the pointer goes there; `part` the words in it.
+*
+* With participants invited (participants.ts), the expert writes their lines too: a beat's `speaker` names the
+* participant who says it (empty: the presenter), and it is spoken in that participant's character, voice and
+* delivery mode, its line tagged with its name in the chat.
 */
 /** The Code panel has code a walk-through can point at (a file open, running or not). */
 var presenterHasCode = () => !!codeForPresenter();
@@ -32969,7 +33115,7 @@ async function dragParamTo(id, value, r) {
 	ensurePointer().classList.remove("pressed");
 	await sleep(300);
 }
-function speak$1(text, into, r) {
+function speak$1(text, into, r, voice = null) {
 	return new Promise((res) => {
 		let finished = false;
 		const end = () => {
@@ -32993,7 +33139,7 @@ function speak$1(text, into, r) {
 		if (speakNow) speakNow(text, () => {
 			into.textContent = text;
 			end();
-		}, "presenter");
+		}, "presenter", voice);
 		else window.setTimeout(() => {
 			into.textContent = text;
 			end();
@@ -33032,6 +33178,7 @@ function describeView(question, codeMode = "off") {
 		state: frameState(rows[n], m[2], code.length > 0)
 	});
 	const viewTargets = presentTargets().filter((t) => codeMode !== "only" || !code.length || t.ref === "slider" || t.ref === "caption");
+	const cast = forExpert();
 	return {
 		question,
 		lesson,
@@ -33040,7 +33187,8 @@ function describeView(question, codeMode = "off") {
 		frame: s && frames.length ? s.value : -1,
 		targets: [...code, ...viewTargets].slice(0, 400),
 		on_view: onView(),
-		code_mode: code.length ? codeMode : "off"
+		code_mode: code.length ? codeMode : "off",
+		...cast.length ? { participants: cast } : {}
 	};
 }
 /** The code's lines, as targets: the file executing now (round the running line, when it is long). */
@@ -33134,7 +33282,8 @@ async function presentQuestion(question, { joinHistory = true, narrating = false
 	const start = {
 		scene: state.currentSceneIndex,
 		step: state.currentStepIndex,
-		frame: playbackSlider()?.value ?? -1
+		frame: playbackSlider()?.value ?? -1,
+		cast: participants()
 	};
 	const add = window.addChatMessage;
 	const msg = add("assistant", "");
@@ -33167,7 +33316,7 @@ async function presentQuestion(question, { joinHistory = true, narrating = false
 		const said = transcript(body, await playBeats(steps, body, r, (beats) => {
 			heard = beats;
 			onProgress?.(transcript(body, beats));
-		}));
+		}, start.cast));
 		addReplay(body, steps, start);
 		if (joinHistory) window.algebenchRecordChatTurn?.(question, said);
 		return said;
@@ -33206,7 +33355,7 @@ function end(r) {
 }
 /** Play the beats, each line said into `body`; resolves to what was said. */
 /** Play the beats; returns each beat's words with what it wrote, and tells ``onBeat`` the same after each beat. */
-async function playBeats(steps, body, r, onBeat) {
+async function playBeats(steps, body, r, onBeat, cast = []) {
 	const viewport = state.renderer?.domElement.getBoundingClientRect();
 	if (viewport && pos.x < 0) {
 		pos.x = viewport.left + viewport.width / 2;
@@ -33215,9 +33364,11 @@ async function playBeats(steps, body, r, onBeat) {
 	}
 	ensurePointer().classList.add("on");
 	const said = [];
-	if (steps[0]?.say) window.algebenchPrepareSpeech?.(steps[0].say);
+	const who = (b) => speakerOf(b?.speaker, cast);
+	if (steps[0]?.say) window.algebenchPrepareSpeech?.(steps[0].say, voiceOf(who(steps[0])));
 	for (const [at, beat] of steps.entries()) {
 		alive(r);
+		const speaker = who(beat);
 		if (beat.frame >= 0) await dragSliderTo(beat.frame, r);
 		if (beat.slider?.startsWith("slider:") && typeof beat.slider_to === "number") await dragParamTo(beat.slider.slice(7), beat.slider_to, r);
 		spotlightBeat = !!beat.spotlight && !!beat.target && beat.mark !== "point";
@@ -33240,8 +33391,15 @@ async function playBeats(steps, body, r, onBeat) {
 		const line = document.createElement("p");
 		line.className = "ai-present-line";
 		body.append(line);
-		const words = (!!beat.write || !!beat.board?.length ? sleep(VOICE_LAG_MS) : Promise.resolve()).then(() => r === run ? speak$1(beat.say, line, r) : void 0);
-		if (steps[at + 1]?.say) window.algebenchPrepareSpeech?.(steps[at + 1].say);
+		let sayInto = line;
+		if (speaker) {
+			line.classList.add("ai-present-guest");
+			line.style.setProperty("--speaker-hue", String(speaker.hue));
+			sayInto = document.createElement("span");
+			line.append(speakerTag(speaker), sayInto);
+		}
+		const words = (!!beat.write || !!beat.board?.length ? sleep(VOICE_LAG_MS) : Promise.resolve()).then(() => r === run ? speak$1(beat.say, sayInto, r, voiceOf(speaker)) : void 0);
+		if (steps[at + 1]?.say) window.algebenchPrepareSpeech?.(steps[at + 1].say, voiceOf(who(steps[at + 1])));
 		for (const t of beat.board ?? []) {
 			const n = noteByText.get(noteKey(t));
 			if (n instanceof HTMLElement && n.isConnected && !n.classList.contains("fading")) await sendToBoard(n, r);
@@ -33288,7 +33446,7 @@ async function playBeats(steps, body, r, onBeat) {
 		const wrote = [beat.write, ...beat.board ?? []].filter(Boolean);
 		const drew = (beat.draw?.elements ?? []).map((e) => LINKS.has(e.type) && e.start ? `${e.start} ${e.type === "line" || e.heads === "none" ? "-" : e.heads === "both" ? "<->" : e.heads === "start" ? "<-" : "->"} ${e.end}` : `${e.type} "${e.label || e.id || ""}"`);
 		const rubbed = beat.erase_draw?.length ? ` [erased: ${beat.erase_draw.join(", ")}]` : "";
-		said.push(beat.say + rubbed + (wrote.length ? ` [wrote: ${wrote.join(" | ")}]` : "") + (drew.length ? ` [drew: ${drew.join(", ")}]` : ""));
+		said.push(attributed(beat.say, speaker) + rubbed + (wrote.length ? ` [wrote: ${wrote.join(" | ")}]` : "") + (drew.length ? ` [drew: ${drew.join(", ")}]` : ""));
 		onBeat?.([...said]);
 		await sleep(250);
 	}
@@ -33326,7 +33484,7 @@ function addReplay(body, steps, start) {
 		try {
 			codePath = start.code ?? "";
 			if (start.frame >= 0 && playbackSlider()?.value !== start.frame) await dragSliderTo(start.frame, r);
-			await playBeats(steps, body, r);
+			await playBeats(steps, body, r, void 0, start.cast);
 			whole = true;
 		} catch (e) {
 			if (!(e instanceof Stopped)) throw e;
@@ -34888,7 +35046,7 @@ var ORIGINAL_KIND = {
 	gap: (m) => m.verdict === "missing" ? "not in your code yet" : null,
 	askTitle: (m) => m.yours_from ? "Explain this difference" : "Help with this part"
 };
-function el$3(tag, cls) {
+function el$4(tag, cls) {
 	const e = document.createElement(tag);
 	e.className = cls;
 	return e;
@@ -34901,14 +35059,14 @@ function describePart(m, kind = ORIGINAL_KIND) {
 }
 function createCompareView(o) {
 	const kind = o.kind ?? ORIGINAL_KIND;
-	const grid = el$3("div", "cmp-grid");
-	const leftCol = el$3("div", "cmp-side"), mid = el$3("div", "cmp-mid"), rightCol = el$3("div", "cmp-side");
+	const grid = el$4("div", "cmp-grid");
+	const leftCol = el$4("div", "cmp-side"), mid = el$4("div", "cmp-mid"), rightCol = el$4("div", "cmp-side");
 	const links = document.createElementNS(SVG, "svg");
 	links.classList.add("cmp-links");
 	mid.append(links);
 	grid.append(leftCol, mid, rightCol);
 	o.host.append(grid);
-	const laser = el$3("div", "cp-ai-selection");
+	const laser = el$4("div", "cp-ai-selection");
 	let left = [], right = [], leftRows = [], rightRows = [], matches = [];
 	let pointing = null;
 	let pinned = null;
@@ -34924,7 +35082,7 @@ function createCompareView(o) {
 	const leftInk = canvasOn(() => left, () => leftRows), rightInk = canvasOn(() => right, () => rightRows);
 	grid.append(laser);
 	function askButton(m) {
-		const ai = el$3("button", "cmp-ask");
+		const ai = el$4("button", "cmp-ask");
 		ai.type = "button";
 		ai.textContent = "✦";
 		ai.title = `${kind.askTitle(m)} (${describePart(m, kind)}). ⌘-click to ask your own question`;
@@ -34937,22 +35095,22 @@ function createCompareView(o) {
 		return ai;
 	}
 	function noteOf(m) {
-		const note = el$3("div", "cmp-note"), chip = el$3("span", "cmp-chip");
+		const note = el$4("div", "cmp-note"), chip = el$4("span", "cmp-chip");
 		chip.textContent = kind.label(m.verdict);
 		note.append(chip, document.createTextNode(m.comment ? ` ${m.comment}` : ""));
 		return note;
 	}
 	/** One side: its lines in their own order, each part's lines together with its verdict and comment under them. */
 	function paintSide(col, title, lines, part, rows, noted) {
-		const head = el$3("div", "cmp-head");
+		const head = el$4("div", "cmp-head");
 		head.textContent = title;
 		const parts = matches.filter((m) => part(m)[0]).sort((a, b) => part(a)[0] - part(b)[0]);
 		col.replaceChildren(head, ...parts.map((m) => {
-			const group = el$3("div", `cmp-part cmp-${kind.tone(m.verdict)}`);
+			const group = el$4("div", `cmp-part cmp-${kind.tone(m.verdict)}`);
 			group.dataset.match = String(matches.indexOf(m));
 			const [from, to] = part(m);
 			for (let k = from; k <= to; k++) {
-				const line = el$3("div", "cmp-line"), n = el$3("span", "cmp-n"), code = el$3("span", "cmp-code");
+				const line = el$4("div", "cmp-line"), n = el$4("span", "cmp-n"), code = el$4("span", "cmp-code");
 				n.textContent = String(k);
 				code.textContent = lines[k - 1] || " ";
 				rows[k - 1] = code;
@@ -34978,7 +35136,7 @@ function createCompareView(o) {
 			}
 			const words = kind.gap(m);
 			if (words == null) continue;
-			const gap = el$3("div", `cmp-part cmp-${kind.tone(m.verdict)} cmp-gap`);
+			const gap = el$4("div", `cmp-part cmp-${kind.tone(m.verdict)} cmp-gap`);
 			gap.textContent = words;
 			gap.dataset.match = String(matches.indexOf(m));
 			gap.append(askButton(m));
@@ -35071,7 +35229,7 @@ function createCompareView(o) {
 		const span = resolveSpan(lines, pointing.line, 0, pointing.text);
 		const box = span && spanBox(span, lines, metrics);
 		if (!box) return null;
-		const mark = el$3("div", "cp-ai-sel");
+		const mark = el$4("div", "cp-ai-sel");
 		Object.assign(mark.style, {
 			left: `${box.left}px`,
 			top: `${box.top}px`,
@@ -35310,7 +35468,7 @@ function viewStep(s) {
 		} } : {}
 	};
 }
-function el$2(tag, cls) {
+function el$3(tag, cls) {
 	const e = document.createElement(tag);
 	e.className = cls;
 	return e;
@@ -35320,10 +35478,10 @@ function el$2(tag, cls) {
 * hand), with a swap between them. A change of either side is a new comparison (`choose`). The caller places `root`.
 */
 function createAlternativesView(o) {
-	const root = el$2("div", "cp-alt");
-	const bar = el$2("div", "cp-alt-bar");
+	const root = el$3("div", "cp-alt");
+	const bar = el$3("div", "cp-alt-bar");
 	const pick = (side) => {
-		const s = el$2("select", "cp-alt-pick");
+		const s = el$3("select", "cp-alt-pick");
 		s.setAttribute("aria-label", `${side} side`);
 		s.addEventListener("change", () => {
 			paintAbout();
@@ -35332,7 +35490,7 @@ function createAlternativesView(o) {
 		return s;
 	};
 	const leftPick = pick("Left"), rightPick = pick("Right");
-	const swap = el$2("button", "cp-alt-swap");
+	const swap = el$3("button", "cp-alt-swap");
 	swap.type = "button";
 	swap.textContent = "⇄";
 	swap.title = "Swap the sides";
@@ -35344,21 +35502,21 @@ function createAlternativesView(o) {
 		paintAbout();
 		o.choose();
 	});
-	const status = el$2("span", "cp-alt-status");
+	const status = el$3("span", "cp-alt-status");
 	status.setAttribute("role", "status");
-	const action = el$2("span", "cp-alt-action");
+	const action = el$3("span", "cp-alt-action");
 	bar.append(leftPick, swap, rightPick, action, status);
-	const info = el$2("div", "cp-alt-info");
+	const info = el$3("div", "cp-alt-info");
 	const INFO_KEY = "algebench-alt-info-open";
 	let infoOpen = true;
 	try {
 		infoOpen = localStorage.getItem(INFO_KEY) !== "0";
 	} catch {}
 	info.hidden = !infoOpen;
-	const title = el$2("span", "cp-alt-heading");
-	const about = el$2("div", "cp-alt-about");
+	const title = el$3("span", "cp-alt-heading");
+	const about = el$3("div", "cp-alt-about");
 	info.append(about);
-	const scroll = el$2("div", "cp-compare cp-alt-view");
+	const scroll = el$3("div", "cp-compare cp-alt-view");
 	root.append(bar, scroll);
 	let sources = [];
 	const chosen = (s) => sources.find((x) => x.id === s.value) ?? null;
@@ -35385,22 +35543,22 @@ function createAlternativesView(o) {
 		kind
 	});
 	function card(source, other) {
-		const c = el$2("div", "cp-alt-card");
+		const c = el$3("div", "cp-alt-card");
 		if (!source) return c;
-		const head = el$2("div", "cp-alt-card-head");
-		const name = el$2("code", "cp-alt-card-name");
+		const head = el$3("div", "cp-alt-card-head");
+		const name = el$3("code", "cp-alt-card-name");
 		name.textContent = source.name;
-		const label = el$2("span", "cp-alt-card-label");
+		const label = el$3("span", "cp-alt-card-label");
 		label.textContent = source.label;
 		head.append(name, label);
 		c.append(head);
 		if (source.id === "scene") {
-			const tag = el$2("span", "cp-alt-card-tag");
+			const tag = el$3("span", "cp-alt-card-tag");
 			tag.textContent = "this scene";
 			head.append(tag);
 		}
 		if (other) {
-			const ai = el$2("button", "cp-alt-card-ask");
+			const ai = el$3("button", "cp-alt-card-ask");
 			ai.type = "button";
 			ai.textContent = "✦";
 			ai.title = `Explain ${source.name}: how it works, and when to choose it over ${other.name}`;
@@ -35408,9 +35566,9 @@ function createAlternativesView(o) {
 			ai.addEventListener("click", () => o.explain(source, other));
 			head.append(ai);
 		}
-		if (source.approach) c.append(Object.assign(el$2("div", "cp-alt-card-approach"), { textContent: source.approach }));
+		if (source.approach) c.append(Object.assign(el$3("div", "cp-alt-card-approach"), { textContent: source.approach }));
 		if (source.when) {
-			const when = el$2("div", "cp-alt-card-when"), key = el$2("span", "cp-alt-card-key");
+			const when = el$3("div", "cp-alt-card-when"), key = el$3("span", "cp-alt-card-key");
 			key.textContent = "When: ";
 			when.append(key, document.createTextNode(source.when));
 			c.append(when);
@@ -35442,7 +35600,7 @@ function createAlternativesView(o) {
 			sources = list;
 			title.textContent = heading;
 			for (const s of [leftPick, rightPick]) s.replaceChildren(...list.map((x) => {
-				const opt = el$2("option", "");
+				const opt = el$3("option", "");
 				opt.value = x.id;
 				opt.textContent = `${x.id === "scene" ? "This scene: " : ""}${x.name} — ${x.label}`;
 				if (x.approach) opt.title = x.approach;
@@ -37803,10 +37961,20 @@ window.algebenchStopTTS = function() {
 	fetch("/api/tts/kill", { method: "POST" }).catch(() => {});
 };
 /** One voice at a time: whoever speaks last has the page. The others hear this and stop going on. */
-window.algebenchSpeakText = function(text, onEnd, owner = "chat") {
+window.algebenchSpeakText = function(text, onEnd, owner = "chat", voice = null) {
 	window.dispatchEvent(new CustomEvent("algebench:voice", { detail: { owner } }));
+	if (voice?.mode === "silent") {
+		if (window.algebenchTTSActive?.()) window.algebenchStopTTS();
+		silentSpeaker = voice.speaker ?? "";
+		silentUntil = Date.now() + readingMs(text);
+		if (typeof onEnd === "function") window.setTimeout(onEnd, readingMs(text));
+		return;
+	}
 	const expectedId = ttsRequestId + 1;
-	speakText(text, { explicit: true });
+	speakText(text, {
+		explicit: true,
+		voice
+	});
 	if (typeof onEnd !== "function") return;
 	let hasStarted = false;
 	let sawNonIdle = false;
@@ -37839,21 +38007,44 @@ window.algebenchSpeakText = function(text, onEnd, owner = "chat") {
 		}
 	}, 80);
 };
-function requestSpeech(clean, abort) {
+/** Whose voice the speech playing now is: a participant's id, else the presenter's (any other voice in the app). */
+var soundingSpeaker = "presenter";
+/** A silent participant's line being read: who, and until when. */
+var silentSpeaker = "";
+var silentUntil = 0;
+window.setInterval(() => {
+	setSpeaking(!!ttsPlayer && ttsPlayer.isPlaying() ? soundingSpeaker : silentSpeaker && Date.now() < silentUntil ? silentSpeaker : null);
+}, 120);
+/** About as long as reading `text` takes: how long a line that is shown but not spoken holds the turn. */
+var readingMs = (text) => Math.min(9e3, Math.max(1500, text.split(/\s+/).length * 260));
+/** The TTS request's character, voice and mode: the given voice's (an invited participant's), else the chat's own. */
+function speechVoice(voice) {
+	if (voice) return {
+		character: voice.character || "joker",
+		voice: voice.voice || "Charon",
+		mode: voice.mode === "perform" ? "perform" : "read"
+	};
+	return {
+		character: selectedTtsCharacter || "joker",
+		voice: selectedTtsVoice || "Charon",
+		mode: selectedTtsMode === "silent" ? "perform" : selectedTtsMode || "read"
+	};
+}
+function requestSpeech(clean, abort, voice) {
 	return fetch("/api/tts/stream", {
 		method: "POST",
 		headers: { "Content-Type": "application/json" },
 		signal: abort.signal,
 		body: JSON.stringify({
 			text: clean,
-			character: selectedTtsCharacter || "joker",
-			voice: selectedTtsVoice || "Charon",
-			mode: selectedTtsMode === "silent" ? "perform" : selectedTtsMode || "read"
+			...speechVoice(voice)
 		})
 	});
 }
-/** Speech requested before it is needed, by its text: a walk-through's next beat, fetched while this one plays. */
+/** Speech requested before it is needed, by who says it and its text: a walk-through's next beat, fetched while this
+*  one plays. */
 var preparedSpeech = /* @__PURE__ */ new Map();
+var speechKey = (clean, voice) => voice ? `${voice.character}|${voice.voice}|${voice.mode}|${clean}` : clean;
 var dropPreparedSpeech = () => {
 	for (const p of preparedSpeech.values()) p.abort.abort();
 	preparedSpeech.clear();
@@ -37886,23 +38077,24 @@ function drained(res) {
 }
 /** Fetch the speech for `text` now, to be played by a later algebenchSpeakText of the same text. Two are kept at
 *  most (the beat about to speak and the one after it); an older one is dropped. */
-window.algebenchPrepareSpeech = function(text) {
-	const clean = speechText(stripGlossaryMarkers(text));
-	if (!clean || preparedSpeech.has(clean) || !_ensureTTSPlayer()) return;
+window.algebenchPrepareSpeech = function(text, voice = null) {
+	if (voice?.mode === "silent") return;
+	const clean = speechText(stripGlossaryMarkers(text)), key = speechKey(clean, voice);
+	if (!clean || preparedSpeech.has(key) || !_ensureTTSPlayer()) return;
 	while (preparedSpeech.size >= 2) {
 		const [oldest, entry] = preparedSpeech.entries().next().value;
 		entry.abort.abort();
 		preparedSpeech.delete(oldest);
 	}
 	const abort = new AbortController();
-	const response = requestSpeech(clean, abort).then(drained);
+	const response = requestSpeech(clean, abort, voice).then(drained);
 	response.catch(() => {});
-	preparedSpeech.set(clean, {
+	preparedSpeech.set(key, {
 		abort,
 		response
 	});
 };
-async function speakText(text, { explicit = false } = {}) {
+async function speakText(text, { explicit = false, voice = null } = {}) {
 	if (selectedTtsMode === "silent" && !explicit) return;
 	const clean = speechText(stripGlossaryMarkers(text));
 	if (!clean) return;
@@ -37918,14 +38110,17 @@ async function speakText(text, { explicit = false } = {}) {
 		ttsAbortController = null;
 	}
 	player.stop();
-	const ready = preparedSpeech.get(clean);
-	preparedSpeech.delete(clean);
+	const key = speechKey(clean, voice);
+	const ready = preparedSpeech.get(key);
+	preparedSpeech.delete(key);
 	const abort = ready?.abort ?? new AbortController();
 	ttsAbortController = abort;
 	let response;
 	try {
-		response = await (ready?.response ?? requestSpeech(clean, abort));
+		response = await (ready?.response ?? requestSpeech(clean, abort, voice));
 		if (!response.ok || ttsRequestId !== myId) return;
+		soundingSpeaker = voice?.speaker || "presenter";
+		silentUntil = 0;
 		ttsHasOutputFile = response.headers.get("X-TTS-Has-Output-File") === "1";
 		await player.playStreamWithAbort(response, abort);
 		if (ttsRequestId === myId && ttsHasOutputFile && myDownloadBtn) myDownloadBtn.style.display = "flex";
@@ -38578,14 +38773,14 @@ function createQuestionLayer(o) {
 * (Guide me, Ask): this panel only shows the structure and keeps the open derivation and step in the shared store
 * (code-derivations.ts), which the chat context carries. The caller places `root`.
 */
-function el$1(tag, cls, text) {
+function el$2(tag, cls, text) {
 	const e = document.createElement(tag);
 	e.className = cls;
 	if (text !== void 0) e.textContent = text;
 	return e;
 }
 function button$1(cls, text, title, onClick) {
-	const b = el$1("button", cls, text);
+	const b = el$2("button", cls, text);
 	b.type = "button";
 	b.title = title;
 	b.addEventListener("click", onClick);
@@ -38598,16 +38793,16 @@ function askButton(title, prompt) {
 	return b;
 }
 function createDerivationView(hooks) {
-	const root = el$1("div", "cp-deriv");
+	const root = el$2("div", "cp-deriv");
 	root.hidden = true;
 	root.setAttribute("role", "region");
 	root.setAttribute("aria-label", "Derivations");
-	const head = el$1("div", "side-section-head side-section-foldable cp-deriv-head");
+	const head = el$2("div", "side-section-head side-section-foldable cp-deriv-head");
 	head.insertAdjacentHTML("beforeend", hooks.section.icon);
 	const back = button$1("side-head-btn cp-deriv-back", "‹", "Back", () => goBack?.());
-	const headTitle = el$1("span", "side-section-title", "Derivations");
-	const summary = el$1("span", "cp-deriv-summary");
-	const progress = el$1("span", "cp-deriv-progress");
+	const headTitle = el$2("span", "side-section-title", "Derivations");
+	const summary = el$2("span", "cp-deriv-summary");
+	const progress = el$2("span", "cp-deriv-progress");
 	const fold = hooks.section.foldButton();
 	fold.addEventListener("click", (e) => {
 		e.stopPropagation();
@@ -38622,7 +38817,7 @@ function createDerivationView(hooks) {
 	head.addEventListener("click", (e) => {
 		if (!e.target.closest("button")) setFolded(!folded);
 	});
-	const body = el$1("div", "cp-deriv-body");
+	const body = el$2("div", "cp-deriv-body");
 	root.append(head, body);
 	let offered = [], arriving = [], fromName = "", goBack;
 	function show(title, content, backTo) {
@@ -38639,10 +38834,10 @@ function createDerivationView(hooks) {
 	/** The intents with a derivation leaving the code in hand, or arriving at it. */
 	function showIntents() {
 		setActiveDerivation(null);
-		const list = el$1("div", "cp-deriv-intents");
+		const list = el$2("div", "cp-deriv-intents");
 		for (const g of groupByIntent([...offered, ...arriving])) {
 			const b = button$1("cp-deriv-intent", "", g.blurb || g.label, () => showEnds(g.intent));
-			b.append(el$1("span", "cp-deriv-icon", g.icon), el$1("span", "cp-deriv-intent-label", g.label), el$1("span", "cp-deriv-count", String(g.derivations.length)));
+			b.append(el$2("span", "cp-deriv-icon", g.icon), el$2("span", "cp-deriv-intent-label", g.label), el$2("span", "cp-deriv-count", String(g.derivations.length)));
 			list.append(b);
 		}
 		show(fromName, list);
@@ -38650,19 +38845,19 @@ function createDerivationView(hooks) {
 	/** Under one intent: where the code in hand can go (its targets), and where it can be reached from (its sources).
 	*  With a single intent there is no list of intents to go back to. */
 	function showEnds(intent, single = false) {
-		const info = intentInfo(intent), menu = el$1("div", "cp-deriv-menu");
+		const info = intentInfo(intent), menu = el$2("div", "cp-deriv-menu");
 		const group = (label, ds, cls) => {
 			if (!ds.length) return;
-			menu.append(el$1("div", "cp-deriv-group-label", label));
-			const list = el$1("div", "cp-deriv-targets cp-deriv-choices");
+			menu.append(el$2("div", "cp-deriv-group-label", label));
+			const list = el$2("div", "cp-deriv-targets cp-deriv-choices");
 			for (const d of ds) {
 				const leaps = leapCount(d), [from, to] = hooks.ends(d);
 				const b = button$1(`cp-deriv-target cp-deriv-choice${cls}`, "", d.description ?? d.title, () => open(d, () => showEnds(intent, single)));
-				const route = el$1("span", "cp-deriv-choice-route");
-				route.append(el$1("code", "cp-deriv-target-to", `${from} → ${to}`));
-				if (leaps) route.append(el$1("span", "cp-deriv-leaps", `✦ ${leaps} leap${leaps === 1 ? "" : "s"}`));
-				b.append(el$1("span", "cp-deriv-target-title", d.title), route);
-				const wrap = el$1("div", "cp-deriv-choice-wrap");
+				const route = el$2("span", "cp-deriv-choice-route");
+				route.append(el$2("code", "cp-deriv-target-to", `${from} → ${to}`));
+				if (leaps) route.append(el$2("span", "cp-deriv-leaps", `✦ ${leaps} leap${leaps === 1 ? "" : "s"}`));
+				b.append(el$2("span", "cp-deriv-target-title", d.title), route);
+				const wrap = el$2("div", "cp-deriv-choice-wrap");
 				wrap.append(b, askButton("Ask AI what this derivation is about", () => `What is the derivation “${d.title}” (${from} → ${to}) about? Say in a few sentences what changes and why it is worth doing, without walking through its steps yet.${d.description ? ` Its description: “${d.description}”` : ""}`));
 				list.append(wrap);
 			}
@@ -38679,41 +38874,41 @@ function createDerivationView(hooks) {
 			step: null
 		});
 		const info = intentInfo(d.intent), [from, to] = hooks.names(d);
-		const card = el$1("div", "cp-deriv-card");
-		const route = el$1("div", "cp-deriv-route");
-		route.append(el$1("span", `cp-deriv-chip cp-deriv-intent-${d.intent}`, `${info.icon} ${info.label}`), el$1("code", "", from), el$1("span", "cp-deriv-arrow", "→"), el$1("code", "", to));
+		const card = el$2("div", "cp-deriv-card");
+		const route = el$2("div", "cp-deriv-route");
+		route.append(el$2("span", `cp-deriv-chip cp-deriv-intent-${d.intent}`, `${info.icon} ${info.label}`), el$2("code", "", from), el$2("span", "cp-deriv-arrow", "→"), el$2("code", "", to));
 		card.append(route);
 		if (d.description) {
-			const desc = el$1("div", "cp-deriv-desc", d.description);
+			const desc = el$2("div", "cp-deriv-desc", d.description);
 			desc.append(askButton("Ask AI about this description", () => `About the derivation “${d.title}” (${from} → ${to}): explain this in more detail, with a small example: “${d.description}”`));
 			card.append(desc);
 		}
 		if (d.concepts?.length) {
-			const concepts = el$1("div", "cp-deriv-concepts");
-			for (const id of d.concepts) concepts.append(el$1("span", "cp-deriv-concept", hooks.conceptLabel(id)));
+			const concepts = el$2("div", "cp-deriv-concepts");
+			for (const id of d.concepts) concepts.append(el$2("span", "cp-deriv-concept", hooks.conceptLabel(id)));
 			card.append(concepts);
 		}
-		const actions = el$1("div", "cp-deriv-actions");
+		const actions = el$2("div", "cp-deriv-actions");
 		actions.append(button$1("cp-deriv-guide", "✦ Explain", "The tutor presents the derivation in the chat, step by step, leaps included. ⌘-click to edit the request first", (e) => hooks.ask(hooks.guidePrompt(d), e)));
 		if (hooks.codeIt) actions.append(button$1("cp-deriv-code", "⌨ Code it", `Start from ${from} in Type along and watch it turned into ${to}, one step at a time`, () => hooks.codeIt(d)));
 		if (hooks.letMeCode) actions.append(button$1("cp-deriv-code cp-deriv-mine", "✎ Let me code", `Start from ${from} in Type along and turn it into ${to} yourself; Pair with me or Hint help step by step`, () => hooks.letMeCode(d)));
 		if (hooks.sideBySide) actions.append(button$1("cp-deriv-side", "⇋ Side by side", `Set ${from} and ${to} side by side and compare them`, () => hooks.sideBySide(d)));
 		card.append(actions);
-		const steps = el$1("ol", "cp-deriv-steps");
+		const steps = el$2("ol", "cp-deriv-steps");
 		d.steps.forEach((s) => {
-			const li = el$1("li", `cp-deriv-step${s.leap ? " cp-deriv-is-leap" : ""}`);
+			const li = el$2("li", `cp-deriv-step${s.leap ? " cp-deriv-is-leap" : ""}`);
 			li.dataset.step = s.id;
-			const row = el$1("div", "cp-deriv-step-row");
+			const row = el$2("div", "cp-deriv-step-row");
 			const pick = button$1("cp-deriv-step-title", s.title, "Make this the step you are on", () => select(s.id));
 			row.append(pick);
-			if (s.leap) row.append(el$1("span", "cp-deriv-leap-badge", "✦ Leap"));
+			if (s.leap) row.append(el$2("span", "cp-deriv-leap-badge", "✦ Leap"));
 			row.append(button$1("cp-deriv-step-ask", "?", `Ask the tutor about this step. ⌘-click to edit the question first`, (e) => {
 				select(s.id);
 				hooks.ask(hooks.stepPrompt(d, s.id), e);
 			}));
 			li.append(row);
 			if (s.description) {
-				const desc = el$1("div", "cp-deriv-step-desc", s.description);
+				const desc = el$2("div", "cp-deriv-step-desc", s.description);
 				desc.append(askButton("Ask AI about this step", () => {
 					select(s.id);
 					return hooks.stepPrompt(d, s.id);
@@ -38721,9 +38916,9 @@ function createDerivationView(hooks) {
 				li.append(desc);
 			}
 			if (s.leap) {
-				const insight = el$1("div", "cp-deriv-insight");
+				const insight = el$2("div", "cp-deriv-insight");
 				const reveal = button$1("cp-deriv-reveal", "Reveal the insight", "Try to say what makes this step possible first", () => {
-					insight.replaceChildren(el$1("span", "cp-deriv-insight-key", "Insight: "), document.createTextNode(s.leap.insight), askButton("Ask AI why this insight holds", () => `In the derivation “${d.title}” (${from} → ${to}), step “${s.title}” rests on this insight: “${s.leap.insight}” Why does it hold, and how would I have found it myself? Show it on a small example.`));
+					insight.replaceChildren(el$2("span", "cp-deriv-insight-key", "Insight: "), document.createTextNode(s.leap.insight), askButton("Ask AI why this insight holds", () => `In the derivation “${d.title}” (${from} → ${to}), step “${s.title}” rests on this insight: “${s.leap.insight}” Why does it hold, and how would I have found it myself? Show it on a small example.`));
 				});
 				insight.append(reveal);
 				li.append(insight);
@@ -41543,7 +41738,7 @@ function setupCodePractice() {
 			for (const s of said) {
 				if (!s.into.isConnected) continue;
 				s.into.scrollIntoView({ block: "nearest" });
-				await Promise.all([say(s.text, s.into, run), s.act?.()]);
+				await Promise.all([say(s.text, s.into, run, s.who), s.act?.()]);
 				s.into.append(...kept.get(s));
 			}
 			compareView.endPointing();
@@ -41608,7 +41803,7 @@ function setupCodePractice() {
 		const speak = async (x, act) => {
 			if (!x.into.isConnected) return;
 			x.into.scrollIntoView({ block: "nearest" });
-			await Promise.all([say(x.text, x.into, run), act ? x.act?.() : null]);
+			await Promise.all([say(x.text, x.into, run, x.who), act ? x.act?.() : null]);
 			x.into.append(...kept.get(x) ?? []);
 		};
 		try {
@@ -41673,8 +41868,9 @@ function setupCodePractice() {
 			reportSummary.textContent = "";
 		}
 	}
-	/** Said aloud (when the speaker is on) while its words appear; otherwise it waits about as long as reading it takes. */
-	async function say(text, into, run) {
+	/** Said aloud (when the speaker is on) while its words appear; otherwise it waits about as long as reading it takes.
+	*  `who`: an invited participant says it, in its own character, voice and delivery mode. */
+	async function say(text, into, run, who = null) {
 		const act = recordAct;
 		recordAct = null;
 		if (!text) return;
@@ -41682,7 +41878,8 @@ function setupCodePractice() {
 		turn?.said.push({
 			text,
 			into,
-			...act ? { act } : {}
+			...act ? { act } : {},
+			...who ? { who } : {}
 		});
 		turnWords.push(text);
 		into.classList.add("speaking");
@@ -41696,7 +41893,7 @@ function setupCodePractice() {
 			};
 			const speakNow = window.algebenchSpeakText;
 			if (speakOn() && speakNow) {
-				speakNow(plain, res, "coach");
+				speakNow(plain, res, "coach", voiceOf(who));
 				window.setTimeout(() => {
 					if (!spoken && assisting === run) {
 						window.algebenchStopTTS?.();
@@ -42440,6 +42637,7 @@ function setupCodePractice() {
 		const hintWas = asked === "Give me a hint.";
 		turnsOpen++;
 		try {
+			const cast = participants();
 			const where = {
 				language: current.file.language ?? "",
 				expected: block,
@@ -42478,6 +42676,7 @@ function setupCodePractice() {
 			}) : await invokeExpert("code_assist", {
 				...where,
 				scope,
+				...cast.length ? { participants: forExpert() } : {},
 				...extra.derivation ?? derivingBrief() ? { derivation: extra.derivation ?? derivingBrief() } : {},
 				...extra.states?.length ? { derivation_states: extra.states } : {},
 				request: proposed ? `Do the fix you just proposed: ${proposed}` : request,
@@ -42581,8 +42780,10 @@ function setupCodePractice() {
 				const last = turn?.steps.at(-1);
 				if (last && turn) last.to = turn.said.length;
 			};
-			for (const [k, step] of r.steps.entries()) {
+			const ownSteps = r.steps.filter((s) => !speakerOf(s.speaker, cast));
+			for (const step of r.steps) {
 				closeStep();
+				const who = speakerOf(step.speaker, cast), k = ownSteps.indexOf(step);
 				if (scope === "all" && codeItAt?.key === blockKey) {
 					const d = findDerivation(lessonCode(), codeItAt.id), to = d ? resolveImplementation(lessonCode()?.codeFiles ?? [], d.to) : null;
 					if (d && to) codeItAt.done = Math.max(codeItAt.done, derivationProgress(d, to.code, input.value));
@@ -42590,7 +42791,12 @@ function setupCodePractice() {
 				const body = bubble("cp-assist-step");
 				const noun = scope === "fix" ? "Fix" : scope === "narrate" ? "Part" : scope === "quiz" ? "Setting it up" : scope === "grade" ? "Look here" : scope === "pair" ? hintLevel() !== "direct" ? HINT_LEVELS.find((h) => h.level === hintLevel()).noun : step.code ? "Next line" : "Hint" : scope === "finish" ? "Finishing the line" : "Step";
 				const head = el("div", "cp-assist-head");
-				head.textContent = r.steps.length > 1 && scope !== "quiz" && scope !== "grade" ? `${noun} ${k + 1} of ${r.steps.length}` : scope === "next" ? "Next step" : noun;
+				head.textContent = ownSteps.length > 1 && scope !== "quiz" && scope !== "grade" ? `${noun} ${k + 1} of ${ownSteps.length}` : scope === "next" ? "Next step" : noun;
+				if (who) {
+					head.replaceChildren(speakerTag(who));
+					body.classList.add("cp-assist-guest");
+					body.style.setProperty("--speaker-hue", String(who.hue));
+				}
 				const thought = el("div", "cp-assist-say");
 				body.append(head, thought);
 				const types = step.clear ? !!input.value : !!step.code && step.code !== input.value;
@@ -42620,27 +42826,27 @@ function setupCodePractice() {
 					recordAct = () => {
 						if (step.select) selectText(step.select, step.select_line);
 					};
-					await say(step.say, thought, run);
+					await say(step.say, thought, run, who);
 					if (step.explain) {
 						const why = el("div", "cp-assist-why");
 						body.append(why);
-						await say(step.explain, why, run);
+						await say(step.explain, why, run, who);
 					}
 					continue;
 				}
 				const shown = !types && !!step.select && selectText(step.select, step.select_line);
 				if (types && extra.derivation && !step.clear) selectChange(step.code);
-				head.hidden = scope === "grade" && !shown;
+				head.hidden = scope === "grade" && !shown && !who;
 				recordAct = () => {
 					if (step.select) selectText(step.select, step.select_line);
 					return drawOnCode(step);
 				};
-				await Promise.all([say(step.say, thought, run), types ? null : drawOnCode(step)]);
+				await Promise.all([say(step.say, thought, run, who), types ? null : drawOnCode(step)]);
 				if (!types) {
 					if (step.explain) {
 						const why = el("div", "cp-assist-why");
 						body.append(why);
-						await say(step.explain, why, run);
+						await say(step.explain, why, run, who);
 					}
 					continue;
 				}
@@ -43371,6 +43577,281 @@ function setupChatSettings() {
 	addEventListener("resize", () => {
 		if (!pop.hidden) place();
 	});
+}
+//#endregion
+//#region src/invite-ui.ts
+/**
+* Inviting AI participants into a presentation, as one would invite someone into a call: the Invite button in the
+* chat toolbar opens a compact popup (role first, then character, voice and delivery mode, filled from the role), and
+* the session strip in the bottom status bar (visible whatever panel is open) shows who is in the session (the presenter and each participant), lights who
+* is speaking, and removes a participant.
+*
+* Characters and voices are the chat's own (the shared voice-character selector); delivery is the chat's Read /
+* Perform / Silent. Picking a role fills the rest with the learner's preferences for it, or its defaults; changing
+* them is remembered for that role (participants.ts).
+*/
+var SPEAKER_ICON = "<svg viewBox=\"0 0 16 16\" width=\"10\" height=\"10\" fill=\"currentColor\" aria-hidden=\"true\"><path d=\"M8 1.3L4.63 4H2.5A1.5 1.5 0 001 5.5v5A1.5 1.5 0 002.5 12h2.13L8 14.7V1.3zm3.74 2.04a4.5 4.5 0 010 9.32l-.55-.96a3.5 3.5 0 000-7.4l.55-.96z\"/></svg>";
+var MUTED_ICON = "<svg viewBox=\"0 0 16 16\" width=\"10\" height=\"10\" fill=\"currentColor\" aria-hidden=\"true\"><path d=\"M8 1.3L4.63 4H2.5A1.5 1.5 0 001 5.5v5A1.5 1.5 0 002.5 12h2.13L8 14.7V1.3z\"/><path d=\"M10.5 5.5l4 5m0-5l-4 5\" stroke=\"currentColor\" stroke-width=\"1.5\" fill=\"none\" stroke-linecap=\"round\"/></svg>";
+var MODES = [
+	["read", "Read"],
+	["perform", "Perform"],
+	["silent", "Silent"]
+];
+var MODE_TITLE = "Read: verbatim · Perform: the character interprets first · Silent: shown, not spoken";
+var el$1 = (tag, cls = "", text = "") => {
+	const e = document.createElement(tag);
+	if (cls) e.className = cls;
+	if (text) e.textContent = text;
+	return e;
+};
+var characterLabel = (id) => window.GeminiVoiceCharacterSelector?.CHARACTER_OPTIONS.find((o) => o.id === id)?.label ?? id;
+var modeLabel = (m) => MODES.find(([v]) => v === m)?.[1] ?? m;
+/** The character <select>: the selector's characters, grouped as its palette groups them. */
+function fillCharacters(select) {
+	const lib = window.GeminiVoiceCharacterSelector;
+	const options = lib?.CHARACTER_OPTIONS ?? [];
+	const groups = lib?.CHARACTER_GROUPS ?? {};
+	const order = (lib?.CHARACTER_GROUP_ORDER ?? []).filter((g) => g !== "Recent");
+	const byGroup = /* @__PURE__ */ new Map();
+	for (const name of [...order, "Other"]) {
+		const g = document.createElement("optgroup");
+		g.label = name;
+		byGroup.set(name, g);
+	}
+	for (const o of options) {
+		const opt = el$1("option", "", String(o.label));
+		opt.value = o.id;
+		(byGroup.get(groups[o.id] ?? "Other") ?? byGroup.get("Other")).append(opt);
+	}
+	select.replaceChildren(...[...byGroup.values()].filter((g) => g.children.length));
+}
+function setupInvite() {
+	const toolbar = document.getElementById("chat-tts-controls");
+	if (!toolbar || document.getElementById("invite-btn")) return;
+	const btn = el$1("button", "chat-control-btn invite-btn");
+	btn.id = "invite-btn";
+	btn.type = "button";
+	btn.setAttribute("aria-haspopup", "dialog");
+	btn.setAttribute("aria-expanded", "false");
+	btn.innerHTML = `${INVITE_ICON}<span>Invite</span>`;
+	btn.title = "Invite an AI participant into the presentation: a Critic, a Curious Student, a Skeptic, ...";
+	const anchor = document.getElementById("proof-toggle-btn") ?? document.getElementById("chat-settings-btn");
+	toolbar.insertBefore(btn, anchor);
+	const pop = el$1("div", "invite-popover");
+	pop.id = "invite-popover";
+	pop.hidden = true;
+	pop.setAttribute("role", "dialog");
+	pop.setAttribute("aria-label", "Invite a participant");
+	const head = el$1("div", "invite-head", "Invite to the presentation");
+	const field = (label, control) => {
+		const f = el$1("label", "invite-field");
+		f.append(el$1("span", "invite-label", label), control);
+		return f;
+	};
+	const roleSel = el$1("select", "invite-role");
+	roleSel.id = "invite-role";
+	const summary = el$1("div", "invite-summary");
+	const charSel = el$1("select");
+	charSel.id = "invite-character";
+	const voiceSel = el$1("select");
+	voiceSel.id = "invite-voice";
+	const modeSel = el$1("select");
+	modeSel.id = "invite-mode";
+	modeSel.title = MODE_TITLE;
+	for (const [v, t] of MODES) {
+		const o = el$1("option", "", t);
+		o.value = v;
+		modeSel.append(o);
+	}
+	const reset = el$1("button", "invite-reset", "Use the role’s defaults");
+	reset.type = "button";
+	const go = el$1("button", "invite-go", "Invite");
+	go.type = "button";
+	const full = el$1("div", "invite-full", `The session is full (4 participants).`);
+	const status = el$1("div", "invite-status");
+	const actions = el$1("div", "invite-actions");
+	actions.append(reset, go);
+	const details = el$1("div", "invite-details");
+	details.append(field("Character", charSel), field("Voice", voiceSel), field("Delivery", modeSel));
+	pop.append(head, field("Role", roleSel), summary, details, actions, full, status);
+	document.body.append(pop);
+	let roles = [];
+	let filled = false;
+	const role = () => roles.find((r) => r.id === roleSel.value) ?? null;
+	const config = () => ({
+		character: charSel.value,
+		voice: voiceSel.value,
+		mode: modeSel.value
+	});
+	const paintReset = () => {
+		const r = role();
+		reset.hidden = !r || isDefault(r, config());
+	};
+	/** The role's configuration (the learner's preferences for it, else its defaults) into the fields. */
+	const showRole = () => {
+		const r = role();
+		if (!r) return;
+		summary.textContent = r.summary;
+		const cfg = roleConfig(r);
+		charSel.value = cfg.character;
+		voiceSel.value = cfg.voice;
+		modeSel.value = cfg.mode;
+		paintReset();
+	};
+	/** A change to a field is the learner's preference for this role, remembered for the next time it is picked. */
+	const remember = () => {
+		const r = role();
+		if (r) saveRoleConfig(r, config());
+		paintReset();
+	};
+	roleSel.addEventListener("change", showRole);
+	charSel.addEventListener("change", () => {
+		const voice = window.GeminiVoiceCharacterSelector?.CHARACTER_OPTIONS.find((o) => o.id === charSel.value)?.defaultVoice;
+		if (voice) voiceSel.value = voice;
+		remember();
+	});
+	voiceSel.addEventListener("change", remember);
+	modeSel.addEventListener("change", remember);
+	reset.addEventListener("click", () => {
+		const r = role();
+		if (!r) return;
+		charSel.value = r.character;
+		voiceSel.value = r.voice;
+		modeSel.value = r.mode;
+		remember();
+	});
+	const fill = async () => {
+		if (filled) return true;
+		status.textContent = "Loading roles…";
+		try {
+			roles = await loadRoles();
+		} catch {
+			status.textContent = "Couldn’t load the roles. Try again.";
+			return false;
+		}
+		status.textContent = "";
+		roleSel.replaceChildren(...roles.map((r) => {
+			const o = el$1("option", "", `${r.emoji ? `${r.emoji} ` : ""}${r.label}`);
+			o.value = r.id;
+			return o;
+		}));
+		fillCharacters(charSel);
+		const lib = window.GeminiVoiceCharacterSelector;
+		if (lib) lib.setupVoiceSelect(voiceSel, {
+			includeSystem: false,
+			defaultValue: "Charon"
+		});
+		filled = roles.length > 0;
+		return filled;
+	};
+	const place = () => {
+		const r = btn.getBoundingClientRect(), width = pop.offsetWidth || 280;
+		pop.style.top = `${Math.round(r.bottom + 6)}px`;
+		pop.style.left = `${Math.round(Math.max(8, Math.min(r.right - width, innerWidth - width - 8)))}px`;
+	};
+	const paintFull = () => {
+		const isFull = participants().length >= 4;
+		full.hidden = !isFull;
+		go.disabled = isFull;
+	};
+	const open = async () => {
+		pop.hidden = false;
+		btn.setAttribute("aria-expanded", "true");
+		paintFull();
+		place();
+		if (await fill()) {
+			showRole();
+			place();
+			roleSel.focus();
+		}
+	};
+	const close = () => {
+		if (pop.hidden) return;
+		pop.hidden = true;
+		btn.setAttribute("aria-expanded", "false");
+	};
+	btn.addEventListener("click", () => {
+		if (pop.hidden) open();
+		else close();
+	});
+	go.addEventListener("click", () => {
+		const r = role();
+		if (!r) return;
+		if (invite(r, config())) {
+			close();
+			btn.focus();
+		} else paintFull();
+	});
+	document.addEventListener("pointerdown", (e) => {
+		if (!pop.hidden && !pop.contains(e.target) && !btn.contains(e.target)) close();
+	}, true);
+	pop.addEventListener("keydown", (e) => {
+		if (e.key === "Escape") {
+			e.stopPropagation();
+			close();
+			btn.focus();
+		}
+	});
+	window.addEventListener("resize", () => {
+		if (!pop.hidden) place();
+	});
+	const strip = el$1("div", "participants-strip");
+	strip.id = "participants-strip";
+	strip.setAttribute("aria-label", "In this presentation");
+	const bar = document.getElementById("status-bar");
+	if (bar) {
+		const where = document.getElementById("debug-status-text");
+		if (where) bar.append(where);
+		bar.insertBefore(strip, document.getElementById("kg-status") ?? where);
+	} else toolbar.after(strip);
+	const chip = (name, meta, id, hue) => {
+		const c = el$1("span", "participant-chip");
+		c.dataset.speaker = id;
+		if (hue !== null) c.style.setProperty("--speaker-hue", String(hue));
+		else c.classList.add("presenter");
+		c.append(el$1("span", "participant-dot"), el$1("span", "participant-name", name));
+		c.title = meta;
+		return c;
+	};
+	const paint = () => {
+		const ps = participants();
+		strip.hidden = !ps.length && !bar;
+		btn.classList.toggle("active", ps.length > 0);
+		btn.querySelector("span").textContent = ps.length ? `Invite · ${ps.length}` : "Invite";
+		if (!ps.length && !bar) {
+			strip.replaceChildren();
+			return;
+		}
+		const presenterName = characterLabel(localStorage.getItem("algebenchTtsCharacter") ?? "") || "Presenter";
+		const items = [el$1("span", "participants-label", "In session"), chip("🎙 Presenter", `The presenter: ${presenterName}, the chat’s own character and voice`, "presenter", null)];
+		for (const p of ps) {
+			const c = chip(`${p.emoji ? `${p.emoji} ` : ""}${p.name}`, `${p.name}: ${characterLabel(p.character)} · ${p.voice} · ${modeLabel(p.mode)}`, p.id, p.hue);
+			const m = el$1("button", "participant-mute");
+			m.type = "button";
+			m.setAttribute("aria-pressed", String(!!p.muted));
+			m.innerHTML = p.muted ? MUTED_ICON : SPEAKER_ICON;
+			m.title = p.muted ? `Unmute ${p.name}: it takes part in the next dialogs again` : `Mute ${p.name}: left out of the next dialogs, kept in the session`;
+			m.setAttribute("aria-label", m.title);
+			m.addEventListener("click", () => setMuted(p.id, !p.muted));
+			c.classList.toggle("muted", !!p.muted);
+			if (p.muted) c.title += " · muted";
+			const x = el$1("button", "participant-remove", "×");
+			x.type = "button";
+			x.title = `Remove ${p.name} from the presentation`;
+			x.setAttribute("aria-label", x.title);
+			x.addEventListener("click", () => remove(p.id));
+			c.append(m, x);
+			items.push(c);
+		}
+		strip.replaceChildren(...items);
+		lightSpeaker(speakingNow());
+	};
+	const lightSpeaker = (id) => {
+		for (const c of strip.querySelectorAll(".participant-chip")) c.classList.toggle("speaking", !!id && c.dataset.speaker === id);
+	};
+	window.addEventListener("algebench:participants", paint);
+	window.addEventListener("algebench:speaker", (e) => lightSpeaker(e.detail.id));
+	paint();
 }
 //#endregion
 //#region src/lesson-picker.ts
@@ -53818,6 +54299,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 	setupCodePractice();
 	setupPresenter();
 	setupChatSettings();
+	setupInvite();
 	setupStepPlayer();
 	setupCaptionDrag();
 	setupSceneDescDrag();

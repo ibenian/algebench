@@ -53,3 +53,23 @@ own `kind` Literal). Its `__init__.py` imports those submodules so the decorator
 fire; discovery picks the package up automatically. `service.py`,
 `context_id.py`, and the registries are never touched, and there is no config
 file to edit. Add a `README.md` in the package documenting it.
+
+## Invited participants (multi-voice presentations)
+
+`participants.py` lets a learner invite AI participants (Critic, Curious Student, Challenger, Skeptic, Co-Explorer,
+Interviewer) into a presentation. It is **not** a separate expert: the presenting experts (`scene_present`, and
+`code_assist` in its presenting scopes) take an optional `participants` list and write the participants' lines in
+the same call, each step naming its `speaker` (empty = the primary presenter). One call keeps the conversation
+coherent and in sync with what the steps do on screen; the client still gets one playback object.
+
+- **Roles** (why and how a participant contributes) are registered with `register_role(Role(...))`: an id, a label,
+  a one-line summary, the `purpose` the expert is told, and default `character` / `voice` / `mode` (Read, Perform,
+  Silent). The client lists them from `POST /api/expert/participant_roles` (no LM call).
+- **Characters and voices** (how a participant sounds) stay with the client and the TTS: the role never binds one.
+- **Backward compatible:** without participants, an expert's signature and prompt are exactly as before.
+  `with_participants(sig, step_model)` builds the variant used when someone is invited: the `participants` input, a
+  `speaker` on each step, and how to share the floor (`SHARED_FLOOR`, plus the expert's own note).
+
+Client side: `src/participants.ts` (roles, per-role preferences, the session's participants, who is speaking),
+`src/invite-ui.ts` (the Invite popup and the session strip), and `algebenchSpeakText(text, onEnd, owner, voice)` in
+`src/chat.ts`, which speaks a line in a participant's character, voice and delivery mode.

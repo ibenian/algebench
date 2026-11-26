@@ -11,9 +11,10 @@ import textwrap
 from functools import cache
 
 import dspy
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, SerializeAsAny
 
 from backend.experts.llm_config import make_adapter, retry_on_parse_error, scoped_lm
+from backend.experts.participants import speaker as speaker_of, spoken, with_participants
 from backend.util.model_errors import model_error_message
 
 from .canvas import clean_marks
@@ -44,9 +45,20 @@ _LM = scoped_lm(reasoning_effort="low")
 CALL_FAILED = "I couldn't take the keyboard this time. Try Help me again."
 
 
+#: With participants: the most steps their lines add to a scope's limit.
+SHARED_EXTRA_STEPS = 4
+
+#: How the floor is shared at the keyboard, on top of what every presentation with participants is told.
+SHARED_KEYBOARD = """
+You do all the typing: a participant's step types nothing (its `code` empty, no `draft`); it may select or point at
+code it asks about. `plan` and `closing` are yours. Keep to the scope's stages: a participant's line belongs to the
+stage it is about."""
+
+
 class CodeAssist(BaseModel):
     plan: str = ""
-    steps: list[CanvasStep] = Field(default_factory=list)
+    #: Serialized as what they are: with participants, each is a spoken step (it names its speaker).
+    steps: list[SerializeAsAny[CanvasStep]] = Field(default_factory=list)
     closing: str = ""
     #: The model's word that the learner's code is complete and correct.
     complete: bool = False
@@ -73,8 +85,9 @@ class Assistant(dspy.Module):
 
 
 @cache
-def _assistant(canvas: bool = False) -> Assistant:
-    return Assistant(CodeAssistCanvasSig if canvas else CodeAssistSig)
+def _assistant(canvas: bool = False, shared: bool = False) -> Assistant:
+    sig, step = (CodeAssistCanvasSig, CanvasStep) if canvas else (CodeAssistSig, AssistStep)
+    return Assistant(with_participants(sig, step, SHARED_KEYBOARD) if shared else sig)
 
 
 def _clean(text) -> str:
@@ -151,21 +164,25 @@ def keep_unerased(code: str, before: str, erase: set[int]) -> str:
     return "\n".join(out)
 
 
-def clean_steps(raw, *, talk_only: bool = False, drafts: bool = True, editor: str = "") -> list[AssistStep]:
+def clean_steps(raw, *, talk_only: bool = False, drafts: bool = True, editor: str = "", speakers: set[str] | None = None) -> list[AssistStep]:
     """The model's steps made safe to play: code cleaned, the learner's lines kept as they typed them (``editor``,
     the editor before the first step), talk with nothing typed or pointed at joined to the step before, drafts kept
-    only as slips caught. ``talk_only``: the steps type nothing (they select and talk)."""
+    only as slips caught. ``talk_only``: the steps type nothing (they select and talk). ``speakers``: the invited
+    participants' ids; with them each step names who says it, a participant's step types nothing, and talk is joined
+    only to a step of the same speaker."""
     steps: list[AssistStep] = []
     before = editor
+    step_model = spoken(CanvasStep) if speakers else CanvasStep
     for s in raw or []:
         if not isinstance(s, AssistStep):
             continue
+        who = speaker_of(getattr(s, "speaker", ""), speakers) if speakers else ""
         code, select = clean_code(s.code), str(s.select or "").strip("\n")
-        if talk_only:
+        if talk_only or who:
             code = ""
         erase = {int(k) for k in (s.erase or []) if str(k).lstrip("-").isdigit()}
         # Emptying the editor, as the learner asked: the one step whose empty code is typed (everything deleted).
-        clear = bool(getattr(s, "clear", False)) and not talk_only and bool(before.strip())
+        clear = bool(getattr(s, "clear", False)) and not talk_only and not who and bool(before.strip())
         if clear:
             code = ""
         elif code:
@@ -174,7 +191,7 @@ def clean_steps(raw, *, talk_only: bool = False, drafts: bool = True, editor: st
         typed_nothing = not clear and (not code or (steps and not steps[-1].clear and code == steps[-1].code))
         marks = clean_marks(getattr(s, "draw", None))
         gone = [str(name).strip() for name in (getattr(s, "erase_marks", None) or []) if str(name).strip()]
-        if steps and typed_nothing and not select and not marks and not gone:
+        if steps and typed_nothing and not select and not marks and not gone and who == getattr(steps[-1], "speaker", ""):
             steps[-1].explain = " ".join(filter(None, [steps[-1].explain, _clean(s.say), _clean(s.explain)]))
             continue
         draft = keep_lines(keep_unerased(clean_code(s.draft), before, erase), before, erase) if s.draft and not clear else ""
@@ -190,7 +207,7 @@ def clean_steps(raw, *, talk_only: bool = False, drafts: bool = True, editor: st
             number = max(0, int(getattr(s, "derivation_step", 0) or 0))
         except (TypeError, ValueError):
             number = 0
-        steps.append(CanvasStep(say=_clean(s.say), code=code, clear=clear, derivation_step=number, draw=marks, erase_marks=gone, erase=sorted(erase), select=select, select_line=line, explain=_clean(s.explain),
+        steps.append(step_model(**({"speaker": who} if speakers else {}), say=_clean(s.say), code=code, clear=clear, derivation_step=number, draw=marks, erase_marks=gone, erase=sorted(erase), select=select, select_line=line, explain=_clean(s.explain),
                                 cursor_line=max(0, int(s.cursor_line or 0)), draft=draft if keep else "", notice=_clean(s.notice) if keep else ""))
     return steps
 
@@ -214,14 +231,17 @@ def partial_steps(raw, editor: str) -> list[int]:
 MOVE_MARK = re.compile(r"\bMOVE\s*(\d+)\b", re.I)
 
 
-def marked_steps(raw) -> list[AssistStep]:
+def marked_steps(raw, speakers: set[str] | None = None) -> list[AssistStep]:
     """The steps of a turn that writes no code: each keeps its words and what it points at, and its ``code`` is the
-    mark of the move it performs (``MOVE 3``) or empty. Nothing is joined or dropped: the caller pairs them with moves."""
+    mark of the move it performs (``MOVE 3``) or empty. Nothing is joined or dropped: the caller pairs them with moves.
+    ``speakers``: as :func:`clean_steps`; a participant's step performs no move."""
     steps: list[AssistStep] = []
+    step_model = spoken(CanvasStep) if speakers else CanvasStep
     for s in raw or []:
         if not isinstance(s, AssistStep) or not (_clean(s.say) or _clean(s.explain)):
             continue
-        mark = MOVE_MARK.search(str(s.code or ""))
+        who = speaker_of(getattr(s, "speaker", ""), speakers) if speakers else ""
+        mark = None if who else MOVE_MARK.search(str(s.code or ""))
         select = str(s.select or "").strip("\n")
         try:
             line = max(0, int(s.select_line or 0)) if select else 0
@@ -231,26 +251,30 @@ def marked_steps(raw) -> list[AssistStep]:
             number = max(0, int(getattr(s, "derivation_step", 0) or 0))
         except (TypeError, ValueError):
             number = 0
-        steps.append(CanvasStep(say=_clean(s.say), code=f"MOVE {int(mark.group(1))}" if mark else "", derivation_step=number, draw=clean_marks(getattr(s, "draw", None)),
+        steps.append(step_model(**({"speaker": who} if speakers else {}), say=_clean(s.say), code=f"MOVE {int(mark.group(1))}" if mark else "", derivation_step=number, draw=clean_marks(getattr(s, "draw", None)),
                                 erase_marks=[str(n).strip() for n in (getattr(s, "erase_marks", None) or []) if str(n).strip()],
                                 select=select, select_line=line, explain=_clean(s.explain)))
     return steps
 
 
-def assist_code(scope: str, editor_text: str = "", canvas: bool = False, marks: bool = False, **inputs) -> CodeAssist:
+def assist_code(scope: str, editor_text: str = "", canvas: bool = False, marks: bool = False, speakers: set[str] | None = None,
+                **inputs) -> CodeAssist:
     """Ask the model for the steps; one more ask if the answer was malformed, or sent part of the editor for the
     whole of it (the code must stay whole: lines leave only when a step erases them on purpose). ``marks``: the
     caller works out each step's code itself, so the steps only name their move (see :func:`marked_steps`): the
-    answer is short, and nothing about its code is checked or limited here."""
+    answer is short, and nothing about its code is checked or limited here. ``speakers``: the invited participants'
+    ids, when ``inputs`` brief them (``participants``): each step names who says it."""
+    shared = bool(speakers) and bool(inputs.get("participants"))
+    speakers = speakers if shared else None
     if marks:
         try:
-            out = retry_on_parse_error(lambda: _assistant(canvas)(scope=scope, **inputs), label="code_assist")
+            out = retry_on_parse_error(lambda: _assistant(canvas, shared)(scope=scope, **inputs), label="code_assist")
         except Exception as e:
             log.exception("code_assist: the model call failed")
             return CodeAssist(error=model_error_message(e) or f"{CALL_FAILED} ({type(e).__name__})")
-        return CodeAssist(plan=_clean(out.plan), steps=marked_steps(out.steps), closing=_clean(out.closing))
+        return CodeAssist(plan=_clean(out.plan), steps=marked_steps(out.steps, speakers), closing=_clean(out.closing))
     try:
-        out = retry_on_parse_error(lambda: _assistant(canvas)(scope=scope, **inputs), label="code_assist")
+        out = retry_on_parse_error(lambda: _assistant(canvas, shared)(scope=scope, **inputs), label="code_assist")
         partial = [] if scope in ("narrate", "hunt", "lines") else partial_steps(out.steps, editor_text)
         if partial:
             log.info("code_assist: step(s) %s sent part of the editor; asking again", partial)
@@ -258,11 +282,11 @@ def assist_code(scope: str, editor_text: str = "", canvas: bool = False, marks: 
                      f"(Your last answer's step(s) {', '.join(map(str, partial))} left out lines of the editor without "
                      "listing them in `erase`. Each step's `code` must be the WHOLE editor: every line, changed only "
                      "where the step types.)"]))}
-            out = retry_on_parse_error(lambda: _assistant(canvas)(scope=scope, **again), label="code_assist")
+            out = retry_on_parse_error(lambda: _assistant(canvas, shared)(scope=scope, **again), label="code_assist")
     except Exception as e:
         log.exception("code_assist: the model call failed")
         return CodeAssist(error=model_error_message(e) or f"{CALL_FAILED} ({type(e).__name__})")
     # Narrating types nothing; a fix shows the fix, not a new slip on the way to it.
-    steps = clean_steps(out.steps, talk_only=scope in ("narrate", "hunt"), drafts=scope not in ("fix", "narrate", "pair", "plant", "hunt"), editor=editor_text)
-    return CodeAssist(plan=_clean(out.plan), steps=steps[:STEP_LIMIT.get(scope, MAX_STEPS)], closing=_clean(out.closing),
+    steps = clean_steps(out.steps, talk_only=scope in ("narrate", "hunt"), drafts=scope not in ("fix", "narrate", "pair", "plant", "hunt"), editor=editor_text, speakers=speakers)
+    return CodeAssist(plan=_clean(out.plan), steps=steps[:STEP_LIMIT.get(scope, MAX_STEPS) + (SHARED_EXTRA_STEPS if speakers else 0)], closing=_clean(out.closing),
                       complete=bool(getattr(out, "complete", False)), needs_fix=bool(getattr(out, "needs_fix", False)), answered=bool(getattr(out, "answered", False)), compare=getattr(out, "compare", False) is True, show=_request(getattr(out, "show", "")))

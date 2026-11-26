@@ -10,6 +10,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from backend.experts.participants import Participants
+
 
 class Target(BaseModel):
     """Something the pointer can reach: its ref (the client resolves it to a place on screen) and what it is."""
@@ -67,3 +69,6 @@ class ScenePresentRequest(BaseModel):
     #: Whether the walk-through points at the lesson's code (the `code:<n>` targets): not at all, together with the
     #: view, or the code alone.
     code_mode: Literal["off", "with", "only"] = "off"
+    #: Invited participants (Critic, Skeptic, ...): the walk-through writes their lines too, each beat naming its
+    #: speaker. None: the presenter alone, exactly as before.
+    participants: Participants

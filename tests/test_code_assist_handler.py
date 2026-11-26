@@ -346,7 +346,7 @@ def test_without_the_canvas_the_expert_is_not_told_of_drawing():
 
 def test_each_mode_asks_its_own_signature(monkeypatch):
     used = []
-    monkeypatch.setattr(intent, "_assistant", lambda canvas=False: used.append(canvas) or (lambda **_: SimpleNamespace(plan="", steps=[], closing="")))
+    monkeypatch.setattr(intent, "_assistant", lambda canvas=False, shared=False: used.append(canvas) or (lambda **_: SimpleNamespace(plan="", steps=[], closing="")))
     intent.assist_code("next", canvas=True, **{})
     intent.assist_code("next")
     assert used == [True, False]

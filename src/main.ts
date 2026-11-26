@@ -4,6 +4,7 @@ import { setupCodePanel } from '/code-panel.js';
 import { setupCodePractice } from '/code-practice.js';
 import { setupPresenter } from '/presenter.js';
 import { setupChatSettings } from '/chat-settings.js';
+import { setupInvite } from '/invite-ui.js';
 // ============================================================
 // main.js — Application entry point (DOMContentLoaded).
 // Wires all modules together and exposes globals for chat.js
@@ -83,6 +84,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     setupCodePractice();
     setupPresenter();
     setupChatSettings();
+    setupInvite();
     setupStepPlayer();
     setupCaptionDrag();
     setupSceneDescDrag();

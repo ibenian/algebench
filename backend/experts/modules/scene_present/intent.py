@@ -9,9 +9,10 @@ import re
 from functools import cache
 
 import dspy
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, SerializeAsAny
 
 from backend.experts.llm_config import make_adapter, retry_on_parse_error, scoped_lm
+from backend.experts.participants import speaker as speaker_of, spoken, with_participants
 from backend.util.model_errors import model_error_message
 
 from .signature import DrawElement, Drawing, PresentStep, ScenePresentSig
@@ -20,6 +21,8 @@ log = logging.getLogger(__name__)
 
 _DSPY_MARKER = re.compile(r"\[\[\s*##.*?##\s*\]\]")
 MAX_STEPS = 10
+#: With participants: their lines are beats too.
+MAX_STEPS_SHARED = 14
 MARKS = ("point", "circle", "underline", "check", "cross", "bracket")
 NOTE_SIDES = ("right", "left", "above", "below", "free")
 ARROW_KINDS = ("arrow", "line", "both")
@@ -35,14 +38,21 @@ CALL_FAILED = "I couldn't put a walk-through together this time. Try asking agai
 
 
 class Presentation(BaseModel):
-    steps: list[PresentStep] = Field(default_factory=list)
+    #: Serialized as what they are: with participants, each is a spoken step (it names its speaker).
+    steps: list[SerializeAsAny[PresentStep]] = Field(default_factory=list)
     error: str = ""
 
 
+#: How the floor is shared on a walk-through, on top of what every presentation with participants is told.
+SHARED_VIEW = """
+A participant's beat may point, mark, write and draw like yours (its pen is the same scratchpad), and may move the
+run to a state it asks about; leave the board tidy for your next beat."""
+
+
 class Presenter(dspy.Module):
-    def __init__(self):
+    def __init__(self, shared: bool = False):
         super().__init__()
-        self.predict = dspy.Predict(ScenePresentSig)
+        self.predict = dspy.Predict(with_participants(ScenePresentSig, PresentStep, SHARED_VIEW) if shared else ScenePresentSig)
 
     def forward(self, **inputs):
         with _LM(), dspy.context(adapter=make_adapter(restore_first_header=True)):
@@ -50,8 +60,8 @@ class Presenter(dspy.Module):
 
 
 @cache
-def _presenter() -> Presenter:
-    return Presenter()
+def _presenter(shared: bool = False) -> Presenter:
+    return Presenter(shared)
 
 
 def _clean(text) -> str:
@@ -272,11 +282,15 @@ def _slider_move(s: PresentStep, refs: set[str]) -> dict:
     return {"slider": ref, "slider_to": value}
 
 
-def clean_steps(raw, refs: set[str], frames: int, left=None, problems: list[str] | None = None) -> list[PresentStep]:
+def clean_steps(raw, refs: set[str], frames: int, left=None, problems: list[str] | None = None,
+                speakers: set[str] | None = None) -> list[PresentStep]:
     """Beats safe to play: a ref not on the list points at nothing, a frame outside the run stays put, a beat with
     nothing to say is dropped. ``left`` is what earlier walk-throughs left on the view (notes, board lines, drawn
     shapes): the beats may point at it, build on it or wipe it. ``problems`` collects the drawn elements that could
-    not be drawn, for the model to be told."""
+    not be drawn, for the model to be told. ``speakers``: the invited participants' ids; with them, each beat is a
+    spoken step naming who says it (empty: the presenter)."""
+    step = spoken(PresentStep) if speakers else PresentStep
+    by = (lambda s: {"speaker": speaker_of(getattr(s, "speaker", ""), speakers)}) if speakers else (lambda s: {})
     out = []
     written: set[str] = set()       # the notes on the view so far, by text: a beat may point at them
     drawn: dict[str, str] = {}      # what was drawn so far, id -> label: a beat may link to it or point at it
@@ -324,7 +338,7 @@ def clean_steps(raw, refs: set[str], frames: int, left=None, problems: list[str]
                 links[e.id] = (e.start, e.end) if e.start else (e.near,) if e.near else tuple(e.around) or (e.group,)
         target = _target_ref(s.target, refs, written, drawn)
         together = [t for t in dict.fromkeys(_target_ref(v, refs, written, drawn) for v in (s.together or [])[:12]) if t and t != target] if target else []
-        out.append(PresentStep(say=_clean(s.say), target=target, part=_part(s.part, target, drawn),
+        out.append(step(**by(s), say=_clean(s.say), target=target, part=_part(s.part, target, drawn),
                                mark=s.mark if s.mark in MARKS else "point",
                                spotlight=bool(s.spotlight) and bool(target) and s.mark in MARKS and s.mark != "point",
                                frame=frame if 0 <= frame < frames else -1,
@@ -336,16 +350,19 @@ def clean_steps(raw, refs: set[str], frames: int, left=None, problems: list[str]
                                arrow_kind=s.arrow_kind if s.arrow_kind in ARROW_KINDS else "arrow",
                                board=board, erase_notes=_notes(s.erase_notes), erase_draw=rubbed, together=together,
                                color=_ink(s.color), **_slider_move(s, refs)))
-    return out[:MAX_STEPS]
+    return out[:MAX_STEPS_SHARED if speakers else MAX_STEPS]
 
 
-def present(target_refs: set[str], frame_count: int, left=None, **inputs) -> Presentation:
+def present(target_refs: set[str], frame_count: int, left=None, speakers: set[str] | None = None, **inputs) -> Presentation:
     """Ask the model for the beats; one more ask if the answer was malformed, or drew things that can't be drawn
-    (told what they were, so a drawing isn't silently lost)."""
+    (told what they were, so a drawing isn't silently lost). ``speakers``: the invited participants' ids, when
+    ``inputs`` brief them (``participants``)."""
+    shared = bool(speakers) and bool(inputs.get("participants"))
+    speakers = speakers if shared else None
     try:
-        out = retry_on_parse_error(lambda: _presenter()(**inputs), label="scene_present")
+        out = retry_on_parse_error(lambda: _presenter(shared)(**inputs), label="scene_present")
         problems: list[str] = []
-        steps = clean_steps(out.steps, target_refs, frame_count, left, problems)
+        steps = clean_steps(out.steps, target_refs, frame_count, left, problems, speakers)
         keep = getattr(out, "keep", None)
         if problems:
             log.info("scene_present: elements that can't be drawn (%s); asking again", "; ".join(problems))
@@ -353,9 +370,9 @@ def present(target_refs: set[str], frame_count: int, left=None, **inputs) -> Pre
                     + "; ".join(problems) + ". Element types are exactly rectangle, ellipse (a circle), diamond, text, arrow, "
                     "line, path, outline, array and group; a link's start and end are ids drawn before it, or refs from "
                     "the list. Draw it again so that every element is drawn.)")
-            again = retry_on_parse_error(lambda: _presenter()(**{**inputs, "question": f"{inputs.get('question', '')}\n\n{note}"}), label="scene_present")
+            again = retry_on_parse_error(lambda: _presenter(shared)(**{**inputs, "question": f"{inputs.get('question', '')}\n\n{note}"}), label="scene_present")
             retried: list[str] = []
-            second = clean_steps(again.steps, target_refs, frame_count, left, retried)
+            second = clean_steps(again.steps, target_refs, frame_count, left, retried, speakers)
             if second and len(retried) < len(problems):
                 steps = second
                 keep = getattr(again, "keep", None)
