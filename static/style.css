@@ -7121,6 +7121,7 @@ body.code-fullscreen #viewport { visibility: hidden; }
 .invite-reset[hidden] { display: none; }
 .invite-custom { display: flex; flex-direction: column; gap: 6px; }
 .invite-custom[hidden] { display: none; }
+.invite-field[hidden], .invite-summary[hidden] { display: none; }
 /* The character field: the chat's character palette (over the popup), opened from a button that fills the field. */
 .invite-character { min-width: 0; width: 100%; justify-content: flex-start; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .style-palette.invite-palette { z-index: 10070; }

@@ -799,6 +799,7 @@ function initChatTtsControls(): void {
                 selectedTtsVoice = opt.defaultVoice;
                 localStorage.setItem('algebenchTtsVoice', opt.defaultVoice);
             }
+            window.dispatchEvent(new CustomEvent('algebench:presenter'));
         }
     });
     selectedTtsCharacter = ttsCharacterPicker.init();
@@ -816,6 +817,22 @@ function initChatTtsControls(): void {
             localStorage.setItem('algebenchTtsMode', selectedTtsMode);
         });
     }
+
+    // The presenter's voice, for the session strip's Presenter settings: the same controls, set as if changed by hand.
+    const presenterChanged = () => window.dispatchEvent(new CustomEvent('algebench:presenter'));
+    voiceSelect.addEventListener('change', presenterChanged);
+    ttsModeSelect?.addEventListener('change', presenterChanged);
+    window.algebenchPresenterVoice = {
+        get: () => ({ character: selectedTtsCharacter || 'joker', voice: selectedTtsVoice || 'Charon',
+            mode: (['read', 'perform', 'silent'].includes(selectedTtsMode) ? selectedTtsMode : 'read') as SpeechVoice['mode'] }),
+        set: (v: SpeechVoice) => {
+            // The character first: it brings its own voice, which the given one then replaces.
+            if (v.character && v.character !== selectedTtsCharacter) ttsCharacterPicker?.setValue(v.character);
+            if (v.voice) { voiceSelect.value = v.voice; voiceSelect.dispatchEvent(new Event('change')); }
+            if (ttsModeSelect && v.mode) { ttsModeSelect.value = v.mode; ttsModeSelect.dispatchEvent(new Event('change')); }
+            presenterChanged();
+        },
+    };
 }
 
 // ----- Message Sending -----

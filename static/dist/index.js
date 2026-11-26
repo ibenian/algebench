@@ -37346,6 +37346,7 @@ function initChatTtsControls() {
 				selectedTtsVoice = opt.defaultVoice;
 				localStorage.setItem("algebenchTtsVoice", opt.defaultVoice);
 			}
+			window.dispatchEvent(new CustomEvent("algebench:presenter"));
 		}
 	});
 	selectedTtsCharacter = ttsCharacterPicker.init();
@@ -37361,6 +37362,32 @@ function initChatTtsControls() {
 			localStorage.setItem("algebenchTtsMode", selectedTtsMode);
 		});
 	}
+	const presenterChanged = () => window.dispatchEvent(new CustomEvent("algebench:presenter"));
+	voiceSelect.addEventListener("change", presenterChanged);
+	ttsModeSelect?.addEventListener("change", presenterChanged);
+	window.algebenchPresenterVoice = {
+		get: () => ({
+			character: selectedTtsCharacter || "joker",
+			voice: selectedTtsVoice || "Charon",
+			mode: [
+				"read",
+				"perform",
+				"silent"
+			].includes(selectedTtsMode) ? selectedTtsMode : "read"
+		}),
+		set: (v) => {
+			if (v.character && v.character !== selectedTtsCharacter) ttsCharacterPicker?.setValue(v.character);
+			if (v.voice) {
+				voiceSelect.value = v.voice;
+				voiceSelect.dispatchEvent(new Event("change"));
+			}
+			if (ttsModeSelect && v.mode) {
+				ttsModeSelect.value = v.mode;
+				ttsModeSelect.dispatchEvent(new Event("change"));
+			}
+			presenterChanged();
+		}
+	};
 }
 /**
 * Run one `build_scene` tool call: assemble, ask the expert, apply, navigate.
@@ -44644,12 +44671,15 @@ function setupInvite() {
 	custom.append(field("Name", nameIn), taken, emojiField);
 	const styleField = field("Style", styleIn);
 	styleField.classList.add("invite-style-field");
-	pop.append(head, field("Role", roleSel), summary, custom, styleField, details, actions, full, status);
+	const roleField = field("Role", roleSel);
+	pop.append(head, roleField, summary, custom, styleField, details, actions, full, status);
 	document.body.append(pop);
 	let roles = [];
 	let filled = false;
 	/** The participant being edited (its chip clicked), or null: inviting a new one. */
 	let editing = null;
+	/** The presenter's settings are open: its character, voice and delivery only (its manner is its character's). */
+	let presenterEdit = false;
 	/** What the popup opens from and is placed under: the Invite button, or the chip of the one being edited. */
 	let anchorEl = btn;
 	const role = () => roles.find((r) => r.id === roleSel.value) ?? null;
@@ -44661,7 +44691,7 @@ function setupInvite() {
 	});
 	const paintReset = () => {
 		const r = role();
-		reset.hidden = !r || isDefault(r, config());
+		reset.hidden = presenterEdit || !r || isDefault(r, config());
 	};
 	/** The role's configuration (the learner's preferences for it, else its defaults) into the fields. */
 	const showRole = () => {
@@ -44707,7 +44737,7 @@ function setupInvite() {
 	*  while editing one participant: that one alone changes, when saved). */
 	const remember = () => {
 		const r = role();
-		if (r && !editing) saveRoleConfig(r, config());
+		if (r && !editing && !presenterEdit) saveRoleConfig(r, config());
 		paintReset();
 	};
 	roleSel.addEventListener("change", () => {
@@ -44757,8 +44787,8 @@ function setupInvite() {
 	};
 	/** Invite is off when the session is full, or a custom participant has no name yet. */
 	const paintFull = () => {
-		const isFull = !editing && participants().length >= 4;
-		const custom = !!role()?.custom, isTaken = custom && nameTaken(nameIn.value, roles, editing?.id);
+		const isFull = !editing && !presenterEdit && participants().length >= 4;
+		const custom = !presenterEdit && !!role()?.custom, isTaken = custom && nameTaken(nameIn.value, roles, editing?.id);
 		taken.hidden = !isTaken;
 		nameIn.setAttribute("aria-invalid", String(isTaken));
 		full.hidden = !isFull;
@@ -44775,6 +44805,12 @@ function setupInvite() {
 	const open = async (p = null, from = btn) => {
 		editing = p;
 		anchorEl = from;
+		presenterEdit = false;
+		for (const f of [
+			roleField,
+			summary,
+			styleField
+		]) f.hidden = false;
 		head.textContent = p ? `${p.emoji ? `${p.emoji} ` : ""}${p.name}: settings` : "Invite to the presentation";
 		go.textContent = p ? "Save" : "Invite";
 		pop.setAttribute("aria-label", p ? `Change ${p.name}` : "Invite a participant");
@@ -44792,19 +44828,56 @@ function setupInvite() {
 			(role()?.custom ? nameIn : p ? styleIn : roleSel).focus();
 		}
 	};
+	/** Open the presenter's settings: the chat's own character, voice and delivery, set from here too. */
+	const openPresenter = async (from) => {
+		editing = null;
+		presenterEdit = true;
+		anchorEl = from;
+		head.textContent = "🎙 Presenter: settings";
+		go.textContent = "Save";
+		pop.setAttribute("aria-label", "Change the presenter");
+		pop.classList.add("editing");
+		for (const f of [
+			roleField,
+			summary,
+			custom,
+			styleField
+		]) f.hidden = true;
+		pop.hidden = false;
+		btn.setAttribute("aria-expanded", "false");
+		if (!await fill()) return;
+		const v = window.algebenchPresenterVoice?.get();
+		if (v) {
+			setCharacter(v.character);
+			voiceSel.value = v.voice;
+			modeSel.value = v.mode;
+		}
+		paintFull();
+		paintReset();
+		place();
+		charField.button.focus();
+	};
 	const close = () => {
 		if (pop.hidden) return;
 		picker.close();
 		charField.close();
 		pop.hidden = true;
 		editing = null;
+		presenterEdit = false;
 		btn.setAttribute("aria-expanded", "false");
 	};
 	btn.addEventListener("click", () => {
-		if (pop.hidden || editing) open();
+		if (pop.hidden || editing || presenterEdit) open();
 		else close();
 	});
 	go.addEventListener("click", () => {
+		if (presenterEdit) {
+			const from = anchorEl, { style: _, ...v } = config();
+			window.algebenchPresenterVoice?.set(v);
+			close();
+			from.focus();
+			return;
+		}
 		const r = role();
 		if (!r) return;
 		const who = r.custom ? {
@@ -44885,6 +44958,23 @@ function setupInvite() {
 		const presenter = chip("🎙 Presenter", `The presenter: ${presenterName}, the chat’s own character and voice`, "presenter", null);
 		presenter.append(muteButton("the presenter", off, off ? "it presents again from the next dialog" : "the first unmuted participant presents in its place from the next dialog", () => setPresenterMuted(!off)));
 		presenter.classList.toggle("muted", off);
+		const pName = presenter.querySelector(".participant-name");
+		pName.classList.add("editable");
+		pName.tabIndex = 0;
+		pName.setAttribute("role", "button");
+		pName.title = "Change the presenter’s character, voice and delivery";
+		pName.setAttribute("aria-label", pName.title);
+		const editPresenter = () => {
+			if (presenterEdit && !pop.hidden) close();
+			else openPresenter(presenter);
+		};
+		pName.addEventListener("click", editPresenter);
+		pName.addEventListener("keydown", (e) => {
+			if (e.key === "Enter" || e.key === " ") {
+				e.preventDefault();
+				editPresenter();
+			}
+		});
 		if (off) presenter.title += standIn ? ` · muted: ${standIn.name} presents` : " · muted, but no one unmuted can present: it still does";
 		const items = [el$1("span", "participants-label", "In session"), presenter];
 		for (const p of ps) {
@@ -44952,6 +45042,7 @@ function setupInvite() {
 		}
 	};
 	window.addEventListener("algebench:participants", paint);
+	window.addEventListener("algebench:presenter", paint);
 	window.addEventListener("algebench:speaker", (e) => lightSpeaker(e.detail.id));
 	paint();
 }

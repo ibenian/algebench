@@ -533,6 +533,9 @@ interface Window {
   algebenchSpeechVolume?: () => number;
   /** Stop whatever is speaking now (a walk-through, a Type along turn, a reply read aloud), as the learner's word. */
   algebenchStopSpeech?: () => void;
+  /** The presenter's voice: the chat's own Character, voice and Read / Perform / Silent controls. Setting it sets those
+   *  controls (remembered as they are) and fires `algebench:presenter`. */
+  algebenchPresenterVoice?: {get(): SpeechVoice; set(v: SpeechVoice): void};
   /** Fetch the speech for a text ahead of time; a later algebenchSpeakText of the same text (and voice) starts without the wait. */
   algebenchPrepareSpeech?: (text: string, voice?: SpeechVoice | null) => void;
   /** Adds a turn answered outside the chat (the presenter's walk-through) to its history (src/chat.ts). */
