@@ -268,3 +268,20 @@ def test_spoken_to_and_not_given_the_floor_the_walk_through_is_asked_again(monke
 def test_type_along_tells_the_assistant_who_was_spoken_to():
     inputs = ca.render_inputs(_assist_req(scope="narrate", request="Skeptic, walk me through it", participants=[SKEPTIC]))
     assert inputs["request"].startswith("Skeptic, walk me through it\n[The learner is speaking to Skeptic")
+
+
+# ── Joining ──
+
+def test_a_participant_greets_in_one_plain_line_and_always_says_hello(monkeypatch):
+    from backend.experts.handlers.participant_roles import greeting as g
+    seen = {}
+    monkeypatch.setattr(g.dspy, "Predict", lambda sig: (lambda **kw: seen.update(kw) or SimpleNamespace(greeting='**Hi!** I am here to poke holes.\nSecond line.')))
+    out = g.participant_greeting(g.ParticipantGreetingRequest(role="skeptic", name="Skeptic", character="Skeptic", topic="Two Sum"))
+    assert out == {"greeting": "Hi! I am here to poke holes."}
+    assert seen["name"] == "Skeptic" and seen["role"].startswith("You look for where it breaks") and seen["topic"] == "Two Sum"
+
+    def boom(sig):
+        raise RuntimeError("down")
+    monkeypatch.setattr(g.dspy, "Predict", boom)
+    assert g.participant_greeting(g.ParticipantGreetingRequest(role="critic", name="Critic"))["greeting"] == "Hi, I'm the Critic. Glad to join you!"
+    assert "Glad to join" in g.participant_greeting(g.ParticipantGreetingRequest(role="jester"))["greeting"]

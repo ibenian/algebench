@@ -43656,6 +43656,39 @@ function fillCharacters(select) {
 	}
 	select.replaceChildren(...[...byGroup.values()].filter((g) => g.children.length));
 }
+/**
+* A participant just invited says hello, in its own voice and manner: one line, in the chat with its tag, spoken
+* as it speaks (silent: shown, and read). Something already talking (a walk-through, a reply) is not cut off: the
+* hello waits for it to finish.
+*/
+async function greet(p) {
+	const topic = [(window.algebenchBuildChatContext?.())?.lessonTitle, document.querySelector("#scene-title, .scene-title")?.textContent].filter(Boolean).join(": ").slice(0, 300);
+	let text = "";
+	try {
+		text = ((await invokeExpert("participant_greeting", {
+			role: p.role,
+			name: p.name,
+			character: characterLabel(p.character),
+			topic
+		})).greeting ?? "").trim();
+	} catch {}
+	text ||= `Hi, I'm the ${p.name}. Glad to join you!`;
+	const msg = window.addChatMessage?.("assistant", "");
+	if (msg) {
+		const body = msg.querySelector(".msg-body") ?? msg;
+		body.classList.add("ai-present-msg");
+		const line = el$1("p", "ai-present-line ai-present-guest ai-greeting");
+		line.style.setProperty("--speaker-hue", String(p.hue));
+		line.append(speakerTag(p), el$1("span", "", text));
+		body.replaceChildren(line);
+		line.scrollIntoView({ block: "nearest" });
+	}
+	for (const until = Date.now() + 2e4; speakingNow() || presenting();) {
+		if (Date.now() > until) return;
+		await new Promise((res) => window.setTimeout(res, 300));
+	}
+	window.algebenchSpeakText?.(text, void 0, "participant", voiceOf(p));
+}
 function setupInvite() {
 	const toolbar = document.getElementById("chat-tts-controls");
 	if (!toolbar || document.getElementById("invite-btn")) return;
@@ -43808,9 +43841,11 @@ function setupInvite() {
 	go.addEventListener("click", () => {
 		const r = role();
 		if (!r) return;
-		if (invite(r, config())) {
+		const joined = invite(r, config());
+		if (joined) {
 			close();
 			btn.focus();
+			greet(joined);
 		} else paintFull();
 	});
 	document.addEventListener("pointerdown", (e) => {

@@ -9,7 +9,9 @@
  * them is remembered for that role (participants.ts).
  */
 import { INVITE_ICON } from '/icons.js';
-import { MAX_PARTICIPANTS, invite, isDefault, loadRoles, participants, remove, roleConfig, saveRoleConfig, setMuted, speakingNow, type DeliveryMode, type Role } from '/participants.js';
+import { invokeExpert } from '/expert-client.js';
+import { presenting } from '/presenter.js';
+import { MAX_PARTICIPANTS, invite, isDefault, loadRoles, participants, remove, roleConfig, saveRoleConfig, setMuted, speakerTag, speakingNow, voiceOf, type DeliveryMode, type Participant, type Role } from '/participants.js';
 
 const SPEAKER_ICON = '<svg viewBox="0 0 16 16" width="10" height="10" fill="currentColor" aria-hidden="true"><path d="M8 1.3L4.63 4H2.5A1.5 1.5 0 001 5.5v5A1.5 1.5 0 002.5 12h2.13L8 14.7V1.3zm3.74 2.04a4.5 4.5 0 010 9.32l-.55-.96a3.5 3.5 0 000-7.4l.55-.96z"/></svg>';
 const MUTED_ICON = '<svg viewBox="0 0 16 16" width="10" height="10" fill="currentColor" aria-hidden="true"><path d="M8 1.3L4.63 4H2.5A1.5 1.5 0 001 5.5v5A1.5 1.5 0 002.5 12h2.13L8 14.7V1.3z"/><path d="M10.5 5.5l4 5m0-5l-4 5" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round"/></svg>';
@@ -39,6 +41,39 @@ function fillCharacters(select: HTMLSelectElement): void {
         (byGroup.get(groups[o.id] ?? 'Other') ?? byGroup.get('Other')!).append(opt);
     }
     select.replaceChildren(...[...byGroup.values()].filter(g => g.children.length));
+}
+
+/**
+ * A participant just invited says hello, in its own voice and manner: one line, in the chat with its tag, spoken
+ * as it speaks (silent: shown, and read). Something already talking (a walk-through, a reply) is not cut off: the
+ * hello waits for it to finish.
+ */
+async function greet(p: Participant): Promise<void> {
+    const ctx = window.algebenchBuildChatContext?.();
+    const topic = [ctx?.lessonTitle, document.querySelector('#scene-title, .scene-title')?.textContent].filter(Boolean).join(': ').slice(0, 300);
+    let text = '';
+    try {
+        const out = await invokeExpert('participant_greeting', {role: p.role, name: p.name, character: characterLabel(p.character), topic}) as {greeting?: string};
+        text = (out.greeting ?? '').trim();
+    } catch { /* the plain hello below */ }
+    text ||= `Hi, I'm the ${p.name}. Glad to join you!`;
+    const msg = window.addChatMessage?.('assistant', '');
+    if (msg) {
+        const body = (msg.querySelector('.msg-body') ?? msg) as HTMLElement;
+        body.classList.add('ai-present-msg');
+        const line = el('p', 'ai-present-line ai-present-guest ai-greeting');
+        line.style.setProperty('--speaker-hue', String(p.hue));
+        line.append(speakerTag(p), el('span', '', text));
+        body.replaceChildren(line);
+        line.scrollIntoView({block: 'nearest'});
+    }
+    // Its turn comes when whatever is talking is done (a walk-through, a reply read aloud), not by cutting it off; if
+    // that takes too long, the hello stays written only.
+    for (const until = Date.now() + 20000;speakingNow() || presenting();) {
+        if (Date.now() > until) return;
+        await new Promise(res => window.setTimeout(res, 300));
+    }
+    window.algebenchSpeakText?.(text, undefined, 'participant', voiceOf(p));
 }
 
 export function setupInvite(): void {
@@ -136,7 +171,8 @@ export function setupInvite(): void {
     go.addEventListener('click', () => {
         const r = role();
         if (!r) return;
-        if (invite(r, config())) { close();btn.focus(); } else paintFull();
+        const joined = invite(r, config());
+        if (joined) { close();btn.focus();void greet(joined); } else paintFull();
     });
     document.addEventListener('pointerdown', e => { if (!pop.hidden && !pop.contains(e.target as Node) && !btn.contains(e.target as Node)) close(); }, true);
     pop.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation();close();btn.focus(); } });

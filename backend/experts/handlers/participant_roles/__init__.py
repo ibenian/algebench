@@ -5,3 +5,4 @@ Self-registers ``participant_roles`` on import (``discover_handlers()`` imports 
 from __future__ import annotations
 
 from . import handler  # noqa: F401  (import for the @register_handler side effect)
+from . import greeting  # noqa: F401  (the participant_greeting handler)
