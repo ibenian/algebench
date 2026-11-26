@@ -155,7 +155,13 @@ export function setupInvite(): void {
     const chip = (name: string, meta: string, id: string, hue: number | null) => {
         const c = el('span', 'participant-chip');c.dataset.speaker = id;
         if (hue !== null) c.style.setProperty('--speaker-hue', String(hue));else c.classList.add('presenter');
-        c.append(el('span', 'participant-dot'), el('span', 'participant-name', name));
+        // The dot is the stop button while its speaker talks: clicked, the speech (and what it is part of) ends.
+        const dot = el('span', 'participant-dot');
+        dot.addEventListener('click', e => {
+            if (!c.classList.contains('speaking')) return;
+            e.stopPropagation();window.algebenchStopSpeech?.();
+        });
+        c.append(dot, el('span', 'participant-name', name));
         c.title = meta;
         return c;
     };
@@ -190,7 +196,15 @@ export function setupInvite(): void {
         lightSpeaker(speakingNow());
     };
     const lightSpeaker = (id: string | null) => {
-        for (const c of strip.querySelectorAll<HTMLElement>('.participant-chip')) c.classList.toggle('speaking', !!id && c.dataset.speaker === id);
+        for (const c of strip.querySelectorAll<HTMLElement>('.participant-chip')) {
+            const on = !!id && c.dataset.speaker === id;
+            c.classList.toggle('speaking', on);
+            const dot = c.querySelector<HTMLElement>('.participant-dot');
+            if (!dot) continue;
+            dot.title = on ? 'Stop speaking' : '';
+            dot.setAttribute('role', on ? 'button' : 'presentation');
+            dot.setAttribute('aria-label', on ? 'Stop speaking' : '');
+        }
     };
     window.addEventListener('algebench:participants', paint);
     window.addEventListener('algebench:speaker', e => lightSpeaker((e as CustomEvent<{id: string | null}>).detail.id));

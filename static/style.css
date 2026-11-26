@@ -7156,3 +7156,7 @@ body.code-fullscreen #viewport { visibility: hidden; }
 .participant-chip.muted { opacity: .55; border-style: dashed; }
 .participant-chip.muted .participant-name { text-decoration: line-through; text-decoration-thickness: 1px; }
 .participant-chip.muted .participant-mute { opacity: 1; color: #ff8a7a; }
+/* The lit dot is a stop button (invite-ui.ts): a bigger target, and a square while hovered, as a stop sign. */
+.participant-chip.speaking .participant-dot { cursor: pointer; position: relative; }
+.participant-chip.speaking .participant-dot::before { content: ''; position: absolute; inset: -5px; }
+.participant-chip.speaking .participant-dot:hover { animation: none; border-radius: 1.5px; transform: scale(1.5); opacity: 1; }

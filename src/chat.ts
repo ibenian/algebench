@@ -1418,6 +1418,23 @@ function stopReplyAndVoice(): boolean {
     return waiting || speaking;
 }
 
+/** Stop whatever is speaking, as the learner's word (the session strip's lit dot): a walk-through or a Type along
+ *  turn ends (they stop on 'algebench:voice' from another owner), a reply being read aloud stops and its button
+ *  resets, a silent participant's line stops holding the floor. A reply still being written is left to arrive. */
+window.algebenchStopSpeech = function(): void {
+    window.dispatchEvent(new CustomEvent('algebench:voice', {detail: {owner: 'learner'}}));
+    if (activeSpeakBtn) {
+        const btn = activeSpeakBtn;
+        if (btn._ttsLoadPoll) { clearInterval(btn._ttsLoadPoll); btn._ttsLoadPoll = null; }
+        if (btn._ttsStatePoll) { clearInterval(btn._ttsStatePoll); btn._ttsStatePoll = null; }
+        btn._setBtnState?.(null);
+        activeSpeakBtn = null;
+    }
+    silentUntil = 0;
+    window.algebenchStopTTS?.();
+    setSpeaking(null);
+};
+
 // ----- Message Rendering -----
 function addChatMessage(role: string, content: string, toolCalls?: AlgeBenchChatToolCall[]): ChatMessageElement {
     const messagesEl = document.getElementById('chat-messages')!;

@@ -37555,6 +37555,28 @@ function stopReplyAndVoice() {
 	if (speaking) window.algebenchStopTTS?.();
 	return waiting || speaking;
 }
+/** Stop whatever is speaking, as the learner's word (the session strip's lit dot): a walk-through or a Type along
+*  turn ends (they stop on 'algebench:voice' from another owner), a reply being read aloud stops and its button
+*  resets, a silent participant's line stops holding the floor. A reply still being written is left to arrive. */
+window.algebenchStopSpeech = function() {
+	window.dispatchEvent(new CustomEvent("algebench:voice", { detail: { owner: "learner" } }));
+	if (activeSpeakBtn) {
+		const btn = activeSpeakBtn;
+		if (btn._ttsLoadPoll) {
+			clearInterval(btn._ttsLoadPoll);
+			btn._ttsLoadPoll = null;
+		}
+		if (btn._ttsStatePoll) {
+			clearInterval(btn._ttsStatePoll);
+			btn._ttsStatePoll = null;
+		}
+		btn._setBtnState?.(null);
+		activeSpeakBtn = null;
+	}
+	silentUntil = 0;
+	window.algebenchStopTTS?.();
+	setSpeaking(null);
+};
 function addChatMessage(role, content, toolCalls) {
 	const messagesEl = document.getElementById("chat-messages");
 	const msgDiv = document.createElement("div");
@@ -43818,7 +43840,13 @@ function setupInvite() {
 		c.dataset.speaker = id;
 		if (hue !== null) c.style.setProperty("--speaker-hue", String(hue));
 		else c.classList.add("presenter");
-		c.append(el$1("span", "participant-dot"), el$1("span", "participant-name", name));
+		const dot = el$1("span", "participant-dot");
+		dot.addEventListener("click", (e) => {
+			if (!c.classList.contains("speaking")) return;
+			e.stopPropagation();
+			window.algebenchStopSpeech?.();
+		});
+		c.append(dot, el$1("span", "participant-name", name));
 		c.title = meta;
 		return c;
 	};
@@ -43856,7 +43884,15 @@ function setupInvite() {
 		lightSpeaker(speakingNow());
 	};
 	const lightSpeaker = (id) => {
-		for (const c of strip.querySelectorAll(".participant-chip")) c.classList.toggle("speaking", !!id && c.dataset.speaker === id);
+		for (const c of strip.querySelectorAll(".participant-chip")) {
+			const on = !!id && c.dataset.speaker === id;
+			c.classList.toggle("speaking", on);
+			const dot = c.querySelector(".participant-dot");
+			if (!dot) continue;
+			dot.title = on ? "Stop speaking" : "";
+			dot.setAttribute("role", on ? "button" : "presentation");
+			dot.setAttribute("aria-label", on ? "Stop speaking" : "");
+		}
 	};
 	window.addEventListener("algebench:participants", paint);
 	window.addEventListener("algebench:speaker", (e) => lightSpeaker(e.detail.id));
