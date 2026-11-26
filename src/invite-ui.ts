@@ -11,6 +11,7 @@
 import { INVITE_ICON } from '/icons.js';
 import { invokeExpert } from '/expert-client.js';
 import { presenting } from '/presenter.js';
+import { playChime } from '/chime.js';
 import { MAX_PARTICIPANTS, invite, isDefault, loadRoles, participants, remove, roleConfig, saveRoleConfig, setMuted, speakerTag, speakingNow, voiceOf, type DeliveryMode, type Participant, type Role } from '/participants.js';
 
 const SPEAKER_ICON = '<svg viewBox="0 0 16 16" width="10" height="10" fill="currentColor" aria-hidden="true"><path d="M8 1.3L4.63 4H2.5A1.5 1.5 0 001 5.5v5A1.5 1.5 0 002.5 12h2.13L8 14.7V1.3zm3.74 2.04a4.5 4.5 0 010 9.32l-.55-.96a3.5 3.5 0 000-7.4l.55-.96z"/></svg>';
@@ -172,7 +173,7 @@ export function setupInvite(): void {
         const r = role();
         if (!r) return;
         const joined = invite(r, config());
-        if (joined) { close();btn.focus();void greet(joined); } else paintFull();
+        if (joined) { close();btn.focus();playChime('join');void greet(joined); } else paintFull();
     });
     document.addEventListener('pointerdown', e => { if (!pop.hidden && !pop.contains(e.target as Node) && !btn.contains(e.target as Node)) close(); }, true);
     pop.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation();close();btn.focus(); } });
@@ -224,7 +225,7 @@ export function setupInvite(): void {
             if (p.muted) c.title += ' · muted';
             const x = el('button', 'participant-remove', '×');x.type = 'button';
             x.title = `Remove ${p.name} from the presentation`;x.setAttribute('aria-label', x.title);
-            x.addEventListener('click', () => remove(p.id));
+            x.addEventListener('click', () => { remove(p.id);playChime('leave'); });
             c.append(m, x);
             items.push(c);
         }

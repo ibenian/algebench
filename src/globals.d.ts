@@ -523,6 +523,8 @@ interface Window {
    *  someone else than the chat's own voice (an invited participant); a silent one is not spoken, and `onEnd` comes
    *  after about as long as reading it takes. */
   algebenchSpeakText: (text: string, onEnd?: () => void, owner?: string, voice?: SpeechVoice | null) => void;
+  /** The speech volume (0 to 1), 0 while muted: for the app's other sounds (the join chime). */
+  algebenchSpeechVolume?: () => number;
   /** Stop whatever is speaking now (a walk-through, a Type along turn, a reply read aloud), as the learner's word. */
   algebenchStopSpeech?: () => void;
   /** Fetch the speech for a text ahead of time; a later algebenchSpeakText of the same text (and voice) starts without the wait. */

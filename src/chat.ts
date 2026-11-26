@@ -1418,6 +1418,11 @@ function stopReplyAndVoice(): boolean {
     return waiting || speaking;
 }
 
+window.algebenchSpeechVolume = (): number => {
+    const p = _ensureTTSPlayer();
+    return !p ? 0.5 : p.isMuted() ? 0 : p.getVolume();
+};
+
 /** Stop whatever is speaking, as the learner's word (the session strip's lit dot): a walk-through or a Type along
  *  turn ends (they stop on 'algebench:voice' from another owner), a reply being read aloud stops and its button
  *  resets, a silent participant's line stops holding the floor. A reply still being written is left to arrive. */
