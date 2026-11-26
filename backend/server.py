@@ -2726,7 +2726,13 @@ def create_app(initial_scene_path=None, debug=False, skip_tour=None,
             )
             if DEBUG_MODE:
                 print(f"   💬 Response ({len(response_text)} chars): {response_text}")
+            # Several voices in one reply (invited contributors): the presentation's shape, ``steps: [{say, speaker}]``,
+            # with only invited, unmuted contributors kept; the markers never reach the text shown or spoken.
+            from backend.chat_contributors import split_reply
+            steps, response_text = split_reply(response_text, (req.context or {}).get('runtime'))
             result = {"response": response_text, "toolCalls": tool_calls}
+            if steps:
+                result["steps"] = steps
             if DEBUG_MODE:
                 result["debug"] = debug_info
             return JSONResponse(result)

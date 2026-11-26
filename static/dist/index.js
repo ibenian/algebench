@@ -36884,15 +36884,65 @@ function buildChatContext() {
 		const coachEngine = window.AlgeBenchCoach && window.AlgeBenchCoach.engine;
 		if (coachEngine && typeof coachEngine.status === "function") runtime.coach = coachEngine.status();
 	} catch {}
-	if (presenterOn()) {
-		runtime.presenter = true;
-		const cast = forExpert();
-		if (cast.length) runtime.participants = cast.map((p) => `${p.name} (${p.role})`);
+	if (presenterOn()) runtime.presenter = true;
+	const session = participants();
+	if (session.length) {
+		const label = (id) => window.GeminiVoiceCharacterSelector?.CHARACTER_OPTIONS.find((o) => o.id === id)?.label;
+		runtime.sessionContributors = session.map((p) => ({
+			id: p.id,
+			role: p.role,
+			name: p.name,
+			character: String(label(p.character) ?? p.character),
+			muted: !!p.muted
+		}));
 	}
 	ctx.runtime = runtime;
 	return ctx;
 }
 window.algebenchBuildChatContext = buildChatContext;
+window.addEventListener("algebench:participants", () => window.algebenchRefreshPromptContext?.("participants"));
+/** The reply's steps (`[{say, speaker}]`, as the server split its speaker markers), as lines with who says them:
+*  only contributors in the session and unmuted (the server checked too; one may have left meanwhile). Null when no
+*  contributor speaks: the reply is the main AI's alone, as before. */
+function replySegments(steps) {
+	if (!Array.isArray(steps)) return null;
+	const cast = participants(), out = [];
+	for (const s of steps) {
+		const say = typeof s?.say === "string" ? extractInlineToolCalls(s.say).text.trim() : "";
+		if (!say) continue;
+		const id = typeof s.speaker === "string" ? s.speaker : "";
+		const who = id ? speakerOf(id, cast) : null;
+		if (id && (!who || who.muted)) continue;
+		out.push({
+			say,
+			who
+		});
+	}
+	return out.some((s) => s.who) ? out : null;
+}
+/** A reply in several voices as the history keeps it: with its speaker markers, so the next turns know who said
+*  what (the format the model writes them in). */
+function markedText(segs) {
+	return segs.map((s, i) => s.who ? `[SPEAKER: ${s.who.id}]\n${s.say}` : i ? `[SPEAKER: main]\n${s.say}` : s.say).join("\n\n");
+}
+/** The reply's lines in its bubble: the main AI's as any reply, a contributor's tagged with its name, in its colour. */
+function renderSegments(body, segs) {
+	body.replaceChildren(...segs.map((s) => {
+		const line = document.createElement("div");
+		line.className = "chat-seg";
+		if (s.who) {
+			line.classList.add("chat-seg-guest");
+			line.style.setProperty("--speaker-hue", String(s.who.hue));
+			line.append(speakerTag(s.who));
+		}
+		const text = document.createElement("div");
+		text.className = "chat-seg-text";
+		text.innerHTML = renderMarkdown(s.say, { untrusted: true });
+		line.append(text);
+		return line;
+	}));
+	body.dataset.markdown = stripGlossaryMarkers(segs.map((s) => s.say).join("\n\n"));
+}
 function switchPanelTab$1(tabName) {
 	document.querySelectorAll(".panel-tab").forEach((btn) => {
 		btn.classList.toggle("active", btn.dataset.tab === tabName);
@@ -37339,7 +37389,12 @@ async function _runTurn(text, { silent, noTools, display, typed, asked }, shown)
 		const reply = extractInlineToolCalls(data.response ?? "");
 		for (const call of reply.calls) if (call.name === "set_preset_prompts" && Array.isArray(call.args.prompts)) setPresetPrompts$1(call.args.prompts.filter((p) => typeof p === "string"));
 		const presenting = (data.toolCalls ?? []).some((tc) => tc.name === "present_walkthrough");
+		const segments = presenting ? null : replySegments(data.steps);
 		if (reply.text && !presenting) assistantMsg = addChatMessage("assistant", reply.text);
+		if (assistantMsg && segments) {
+			renderSegments(assistantMsg.querySelector(".msg-body") ?? assistantMsg, segments);
+			assistantMsg._segments = segments;
+		}
 		const builderTurns = [];
 		if (data.toolCalls && data.toolCalls.length > 0) {
 			for (const tc of data.toolCalls) if (tc.name === "navigate_to") {
@@ -37491,7 +37546,7 @@ async function _runTurn(text, { silent, noTools, display, typed, asked }, shown)
 		}
 		if (!presentAfter) chatHistory.push({
 			role: "assistant",
-			text: reply.text
+			text: segments ? markedText(segments) : reply.text
 		});
 		for (const said of builderTurns) chatHistory.push({
 			role: "assistant",
@@ -37511,7 +37566,7 @@ async function _runTurn(text, { silent, noTools, display, typed, asked }, shown)
 			"mem_set"
 		];
 		if ((data.toolCalls || []).some((tc) => memToolNames.includes(tc.name))) updateMemoryStatus();
-		if (assistantMsg && typeof assistantMsg._startSpeak === "function" && data.response && selectedTtsMode !== "silent" && !abort?.signal.aborted && !dropped?.signal.aborted) assistantMsg._startSpeak();
+		if (assistantMsg && typeof assistantMsg._startSpeak === "function" && data.response && (selectedTtsMode !== "silent" || assistantMsg._segments) && !abort?.signal.aborted && !dropped?.signal.aborted) assistantMsg._startSpeak({ auto: true });
 		if (typeof window.algebenchRefreshPromptContext === "function") window.algebenchRefreshPromptContext("chat-turn");
 	} catch (err) {
 		loadingEl.remove();
@@ -37645,7 +37700,7 @@ function addChatMessage(role, content, toolCalls) {
 			setBtnState(null);
 			if (activeSpeakBtn === speakBtn) activeSpeakBtn = null;
 		};
-		const startPlay = () => {
+		const startPlay = ({ auto = false } = {}) => {
 			stopOtherBtn();
 			if (typeof window.algebenchSpeakText !== "function") return;
 			if (speakBtn._ttsStatePoll) {
@@ -37654,14 +37709,17 @@ function addChatMessage(role, content, toolCalls) {
 			}
 			setBtnState("loading");
 			activeSpeakBtn = speakBtn;
-			window.algebenchSpeakText(body.dataset.markdown || content, () => {
+			const done = () => {
 				if (speakBtn._ttsStatePoll) {
 					clearInterval(speakBtn._ttsStatePoll);
 					speakBtn._ttsStatePoll = null;
 				}
 				setBtnState(null);
 				if (activeSpeakBtn === speakBtn) activeSpeakBtn = null;
-			});
+			};
+			const segs = msgDiv._segments;
+			if (segs?.length) playSegments(segs, auto, done);
+			else window.algebenchSpeakText(body.dataset.markdown || content, done);
 			speakBtn._ttsStatePoll = setInterval(() => {
 				if (activeSpeakBtn !== speakBtn) {
 					clearInterval(speakBtn._ttsStatePoll);
@@ -37677,6 +37735,33 @@ function addChatMessage(role, content, toolCalls) {
 					if (!speakBtn.classList.contains("active")) setBtnState("active");
 				}
 			}, 80);
+		};
+		/** A reply in several voices, line after line, each in its speaker's voice and delivery (the presenter's
+		*  speech path, algebenchSpeakText): the next line's voice is fetched while one plays, and stopping the button
+		*  (or another voice taking over) ends the sequence. */
+		const playSegments = (segs, auto, done) => {
+			const voiceAt = (i) => segs[i].who ? voiceOf(segs[i].who) : auto && selectedTtsMode === "silent" ? {
+				character: "",
+				voice: "",
+				mode: "silent",
+				speaker: "presenter"
+			} : null;
+			const mark = (i) => body.querySelectorAll(".chat-seg").forEach((l, j) => l.classList.toggle("chat-seg-speaking", j === i));
+			const at = (i) => {
+				if (activeSpeakBtn !== speakBtn) {
+					mark(-1);
+					return;
+				}
+				if (i >= segs.length) {
+					mark(-1);
+					done();
+					return;
+				}
+				mark(i);
+				if (segs[i + 1]) window.algebenchPrepareSpeech?.(segs[i + 1].say, voiceAt(i + 1));
+				window.algebenchSpeakText(segs[i].say, () => at(i + 1), "chat", voiceAt(i));
+			};
+			at(0);
 		};
 		speakBtn._setBtnState = setBtnState;
 		msgDiv._startSpeak = startPlay;

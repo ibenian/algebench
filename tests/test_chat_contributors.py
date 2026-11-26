@@ -1,0 +1,80 @@
+"""Session contributors in the normal chat: the prompt section and the speaker-marked reply split into steps."""
+from __future__ import annotations
+
+from backend.agent_tools import build_system_prompt
+from backend.chat_contributors import contributors, contributors_section, split_reply, strip_markers
+
+CRITIC = {"id": "critic", "role": "critic", "name": "Critic", "character": "Rigor Mind", "muted": False}
+EXPLORER = {"id": "co_explorer", "role": "co_explorer", "name": "Co-Explorer", "character": "Curious", "muted": False}
+SKEPTIC_MUTED = {"id": "skeptic", "role": "skeptic", "name": "Skeptic", "character": "Skeptic", "muted": True}
+
+
+def _rt(*cs):
+    return {"sessionContributors": list(cs)}
+
+
+# ── The context ──
+
+def test_no_contributors_no_section_and_the_prompt_is_unchanged():
+    assert contributors_section({}) == ""
+    assert contributors_section(_rt()) == ""
+    ctx = {"runtime": {}}
+    assert "Session Contributors" not in build_system_prompt(ctx)
+
+
+def test_the_section_lists_each_contributor_with_role_character_and_mute_state():
+    s = contributors_section(_rt(CRITIC, SKEPTIC_MUTED))
+    assert s.lstrip().startswith("## Session Contributors")
+    assert "- `critic`: Critic (Critic), unmuted. Role: You weigh the explanation" in s
+    assert "Rigor Mind" in s
+    assert "- `skeptic`: Skeptic (Skeptic), MUTED" in s
+    assert "[SPEAKER: critic]" in s and "[SPEAKER: main]" in s
+    assert "## Session Contributors" in build_system_prompt({"runtime": _rt(CRITIC)})
+
+
+def test_contributors_are_checked_against_the_role_registry():
+    got = contributors(_rt(CRITIC, {"id": "x", "role": "jester"}, {"id": "Bad Id", "role": "critic"}, CRITIC,
+                           {"id": "main", "role": "critic"}, "nonsense"))
+    assert [c["id"] for c in got] == ["critic"]
+    assert contributors({"sessionContributors": "nope"}) == []
+
+
+# ── The reply ──
+
+def test_a_reply_without_markers_is_one_voice_as_before():
+    assert split_reply("Just the answer.", _rt(CRITIC)) == (None, "Just the answer.")
+    assert split_reply("", _rt(CRITIC)) == (None, "")
+
+
+def test_speaker_switching_main_a_b_main():
+    text = ("We can solve Two Sum with a hash map.\n\n[SPEAKER: co_explorer]\nBut which number do we look for?\n\n"
+            "[SPEAKER: critic]\nCheck the map before inserting.\n\n[SPEAKER: main]\nExactly.")
+    steps, plain = split_reply(text, _rt(CRITIC, EXPLORER))
+    assert steps == [{"say": "We can solve Two Sum with a hash map.", "speaker": ""},
+                     {"say": "But which number do we look for?", "speaker": "co_explorer"},
+                     {"say": "Check the map before inserting.", "speaker": "critic"},
+                     {"say": "Exactly.", "speaker": ""}]
+    assert "[SPEAKER" not in plain and plain.endswith("Exactly.")
+
+
+def test_a_reply_may_be_one_contributors_alone_named_loosely():
+    steps, _ = split_reply("[SPEAKER: Co-Explorer]\nLet me try a small example.", _rt(EXPLORER))
+    assert steps == [{"say": "Let me try a small example.", "speaker": "co_explorer"}]
+    steps, _ = split_reply("[speaker: rigor mind] Too vague.", _rt(CRITIC))
+    assert steps == [{"say": "Too vague.", "speaker": "critic"}]
+
+
+def test_muted_removed_and_unknown_speakers_are_dropped_never_shown():
+    text = "Main first.\n[SPEAKER: skeptic]\nMuted words.\n[SPEAKER: interviewer]\nNot invited.\n[SPEAKER: critic]\nFair point."
+    steps, plain = split_reply(text, _rt(CRITIC, SKEPTIC_MUTED))
+    assert steps == [{"say": "Main first.", "speaker": ""}, {"say": "Fair point.", "speaker": "critic"}]
+    assert "Muted" not in plain and "Not invited" not in plain
+    # Only dropped speakers besides the main AI: one voice, without their lines.
+    assert split_reply("Hi.\n[SPEAKER: skeptic]\nShh.", _rt(SKEPTIC_MUTED)) == (None, "Hi.")
+
+
+def test_malformed_markers_do_not_break_the_reply():
+    steps, plain = split_reply("A.\n[SPEAKER: ]\nB.\n[SPEAKER critic]\n[SPEAKER: critic]\n\n[SPEAKER: critic] C.", _rt(CRITIC))
+    assert steps == [{"say": "A.\n\nB.", "speaker": ""}, {"say": "C.", "speaker": "critic"}]
+    assert split_reply("One voice [SPEAKER critic] still.", _rt(CRITIC)) == (None, "One voice  still.")
+    assert strip_markers("x [SPEAKER: main] y") == "x  y"

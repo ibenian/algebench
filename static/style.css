@@ -7160,3 +7160,12 @@ body.code-fullscreen #viewport { visibility: hidden; }
 .participant-chip.speaking .participant-dot { cursor: pointer; position: relative; }
 .participant-chip.speaking .participant-dot::before { content: ''; position: absolute; inset: -5px; }
 .participant-chip.speaking .participant-dot:hover { animation: none; border-radius: 1.5px; transform: scale(1.5); opacity: 1; }
+
+/* A chat reply in several voices (src/chat.ts renderSegments): each contributor's line tagged and edged in its colour. */
+.chat-seg + .chat-seg { margin-top: 8px; }
+.chat-seg-guest { padding-left: 9px; border-left: 2px solid hsl(var(--speaker-hue, 200) 75% 62%); }
+.chat-seg-guest .ai-speaker-tag { margin-bottom: 3px; }
+.chat-seg-text > :first-child { margin-top: 0; }
+.chat-seg-text > :last-child { margin-bottom: 0; }
+.chat-seg { border-radius: 6px; transition: background-color .2s; }
+.chat-seg.chat-seg-speaking { background: color-mix(in srgb, hsl(var(--speaker-hue, 4) 85% 60%) 9%, transparent); }

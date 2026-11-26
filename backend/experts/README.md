@@ -73,3 +73,14 @@ coherent and in sync with what the steps do on screen; the client still gets one
 Client side: `src/participants.ts` (roles, per-role preferences, the session's participants, who is speaking),
 `src/invite-ui.ts` (the Invite popup and the session strip), and `algebenchSpeakText(text, onEnd, owner, voice)` in
 `src/chat.ts`, which speaks a line in a participant's character, voice and delivery mode.
+
+### In the normal chat
+
+Ordinary chat replies take part too, with no expert call: `backend/chat_contributors.py`. The client's live chat
+context carries `runtime.sessionContributors` (id, role, name, character, muted); the server adds a
+`## Session Contributors` section to the chat system prompt (visible in the CTX inspector) with each role's
+instructions from the same `ROLES` registry. The model marks contributors' lines with `[SPEAKER: <id>]` and its own
+with `[SPEAKER: main]`; `split_reply` turns a marked reply into the presentation shape, `steps: [{say, speaker}]`,
+keeping only invited, unmuted contributors (muted, removed and unknown speakers are dropped, markers never shown or
+spoken). A reply without markers is unchanged. The client plays the steps through the same per-speaker voice path,
+and keeps the marked text in the chat history so later turns know who said what.

@@ -24,7 +24,6 @@ from dataclasses import asdict, dataclass
 from functools import cache
 from typing import Annotated
 
-import dspy
 from pydantic import BaseModel, ConfigDict, Field, create_model
 
 #: The primary presenter, as a speaker: an empty ``speaker``. The model may also write this name for it.
@@ -224,9 +223,10 @@ def spoken(step_model: type[BaseModel]) -> type[BaseModel]:
 
 
 @cache
-def with_participants(sig: type[dspy.Signature], step_model: type[BaseModel], extra: str = "") -> type[dspy.Signature]:
+def with_participants(sig: type["dspy.Signature"], step_model: type[BaseModel], extra: str = "") -> type["dspy.Signature"]:
     """``sig`` for a presentation with participants: their list as an input, a ``speaker`` on each of its steps
     (``steps: list[step_model]``), and how to share the floor (plus ``extra``, what is particular to this expert)."""
+    import dspy   # here, not at the top: the chat imports this module for its roles, and DSPy is slow to load
     return (sig.append("participants", dspy.InputField(desc="who else is in the session, one per line: "
                                                              "`id: name (role): what they do`"), type_=str)
             .with_updated_fields("steps", type_=list[spoken(step_model)])

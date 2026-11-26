@@ -15,7 +15,7 @@
 
 export {};
 
-import { forExpert, setSpeaking } from '/participants.js';
+import { participants, setSpeaking, speakerOf, speakerTag, voiceOf, type Participant } from '/participants.js';
 import { menuPlacement } from '/menu-placement.js';
 import { playbackPosition } from '/step-player.js';
 import { speechText, extractInlineToolCalls } from '/speech-text.js';
@@ -63,6 +63,9 @@ interface ChatApiResponse {
     response: string;
     toolCalls?: AlgeBenchChatToolCall[];
     debug?: { systemPrompt?: string; contents?: unknown[] };
+    /** A reply in several voices (invited contributors spoke): its lines in order, `speaker` empty for the main AI
+     *  (the presentation's shape; backend/chat_contributors.py). Absent for a one-voice reply. */
+    steps?: { say: string; speaker?: string }[];
 }
 
 /** Visual state of a message's speaker button. */
@@ -82,9 +85,15 @@ interface SpeakButton extends HTMLButtonElement {
 
 /** A rendered chat message; assistant messages carry their own speak starter. */
 interface ChatMessageElement extends HTMLDivElement {
-    _startSpeak?: () => void;
+    /** `auto`: the reply's own playback as it arrives (a silent chat voice keeps the main AI's lines unspoken). */
+    _startSpeak?: (opts?: { auto?: boolean }) => void;
     _replay?: () => void;   // a presenter walk-through: plays it again (presenter.ts)
+    /** A reply in several voices (invited contributors): its lines in order, each with who says it. */
+    _segments?: ReplySegment[];
 }
+
+/** A line of a reply in several voices: what is said, and by whom (null: the main AI). */
+interface ReplySegment { say: string; who: Participant | null }
 
 // ----- Chat State -----
 let chatHistory: ChatHistoryEntry[] = [];       // [{role: 'user'|'assistant', text: string}]
@@ -560,11 +569,14 @@ function buildChatContext(): AlgeBenchChatContext {
     } catch {}
 
     // The presenter switch: on, the agent answers questions about the view with present_walkthrough.
-    if (presenterOn()) {
-        (runtime as Record<string, unknown>).presenter = true;
-        // Who else is in the walk-throughs (invited, not muted): the user may speak to one of them.
-        const cast = forExpert();
-        if (cast.length) (runtime as Record<string, unknown>).participants = cast.map(p => `${p.name} (${p.role})`);
+    if (presenterOn()) (runtime as Record<string, unknown>).presenter = true;
+    // The AI contributors invited into the session, muted ones included (they are there, silent): the server builds the
+    // prompt's Session Contributors section from them, with their roles' instructions (backend/chat_contributors.py).
+    const session = participants();
+    if (session.length) {
+        const label = (id: string) => window.GeminiVoiceCharacterSelector?.CHARACTER_OPTIONS.find(o => o.id === id)?.label;
+        (runtime as Record<string, unknown>).sessionContributors = session.map(p => ({id: p.id, role: p.role, name: p.name,
+            character: String(label(p.character) ?? p.character), muted: !!p.muted}));
     }
 
     ctx.runtime = runtime;
@@ -572,6 +584,52 @@ function buildChatContext(): AlgeBenchChatContext {
 }
 
 window.algebenchBuildChatContext = buildChatContext;
+// Inviting, removing, muting: the next prompt says so, and the CTX inspector shows it now.
+window.addEventListener('algebench:participants', () => window.algebenchRefreshPromptContext?.('participants'));
+
+// ---- A reply in several voices ----
+
+/** The reply's steps (`[{say, speaker}]`, as the server split its speaker markers), as lines with who says them:
+ *  only contributors in the session and unmuted (the server checked too; one may have left meanwhile). Null when no
+ *  contributor speaks: the reply is the main AI's alone, as before. */
+function replySegments(steps: unknown): ReplySegment[] | null {
+    if (!Array.isArray(steps)) return null;
+    const cast = participants(), out: ReplySegment[] = [];
+    for (const s of steps as { say?: unknown; speaker?: unknown }[]) {
+        const say = typeof s?.say === 'string' ? extractInlineToolCalls(s.say).text.trim() : '';
+        if (!say) continue;
+        const id = typeof s.speaker === 'string' ? s.speaker : '';
+        const who = id ? speakerOf(id, cast) : null;
+        if (id && (!who || who.muted)) continue;
+        out.push({ say, who });
+    }
+    return out.some(s => s.who) ? out : null;
+}
+
+/** A reply in several voices as the history keeps it: with its speaker markers, so the next turns know who said
+ *  what (the format the model writes them in). */
+function markedText(segs: ReplySegment[]): string {
+    return segs.map((s, i) => s.who ? `[SPEAKER: ${s.who.id}]\n${s.say}` : i ? `[SPEAKER: main]\n${s.say}` : s.say).join('\n\n');
+}
+
+/** The reply's lines in its bubble: the main AI's as any reply, a contributor's tagged with its name, in its colour. */
+function renderSegments(body: HTMLElement, segs: ReplySegment[]): void {
+    body.replaceChildren(...segs.map(s => {
+        const line = document.createElement('div');
+        line.className = 'chat-seg';
+        if (s.who) {
+            line.classList.add('chat-seg-guest');
+            line.style.setProperty('--speaker-hue', String(s.who.hue));
+            line.append(speakerTag(s.who));
+        }
+        const text = document.createElement('div');
+        text.className = 'chat-seg-text';
+        text.innerHTML = renderMarkdown(s.say, { untrusted: true });
+        line.append(text);
+        return line;
+    }));
+    body.dataset.markdown = stripGlossaryMarkers(segs.map(s => s.say).join('\n\n'));
+}
 
 // ----- Tab Switching -----
 function switchPanelTab(tabName: string): void {
@@ -1175,7 +1233,13 @@ async function _runTurn(text: string, { silent, noTools, display, typed, asked }
         // Answered by a walk-through (present_walkthrough): the walk-through is the answer, so the agent's own
         // words aren't shown or spoken before it (they would say the same thing twice).
         const presenting = (data.toolCalls ?? []).some(tc => tc.name === 'present_walkthrough');
+        // Invited contributors spoke too: the reply's lines, each in its speaker's name and voice.
+        const segments = presenting ? null : replySegments(data.steps);
         if (reply.text && !presenting) assistantMsg = addChatMessage('assistant', reply.text);
+        if (assistantMsg && segments) {
+            renderSegments((assistantMsg.querySelector('.msg-body') ?? assistantMsg) as HTMLElement, segments);
+            assistantMsg._segments = segments;
+        }
 
         // What a client-executed builder SAID, to be filed after the agent's own
         // reply so the thread reads in the order the user saw it.
@@ -1351,7 +1415,7 @@ async function _runTurn(text: string, { silent, noTools, display, typed, asked }
         }
 
         // A walk-through files what it said as the reply (presentAfter), in place of the unshown text.
-        if (!presentAfter) chatHistory.push({ role: 'assistant', text: reply.text });
+        if (!presentAfter) chatHistory.push({ role: 'assistant', text: segments ? markedText(segments) : reply.text });
         for (const said of builderTurns) chatHistory.push({ role: 'assistant', text: said });
         if (presentAfter) {
             const playing = presentAfter().catch(() => undefined);
@@ -1371,8 +1435,10 @@ async function _runTurn(text: string, { silent, noTools, display, typed, asked }
 
         // Speak via the message's own speaker controller so UI state stays in sync.
         // Silent mode: skip auto-speak; user can still click the speaker button (uses Read).
-        if (assistantMsg && typeof assistantMsg._startSpeak === 'function' && data.response && selectedTtsMode !== 'silent' && !abort?.signal.aborted && !dropped?.signal.aborted) {
-            assistantMsg._startSpeak();
+        // A reply in several voices plays its lines in order whatever the chat's mode: each contributor in its own delivery,
+        // the main AI's lines unspoken while the chat is silent.
+        if (assistantMsg && typeof assistantMsg._startSpeak === 'function' && data.response && (selectedTtsMode !== 'silent' || assistantMsg._segments) && !abort?.signal.aborted && !dropped?.signal.aborted) {
+            assistantMsg._startSpeak({ auto: true });
         }
         if (typeof window.algebenchRefreshPromptContext === 'function') {
             window.algebenchRefreshPromptContext('chat-turn');
@@ -1515,17 +1581,20 @@ function addChatMessage(role: string, content: string, toolCalls?: AlgeBenchChat
             if (activeSpeakBtn === speakBtn) activeSpeakBtn = null;
         };
 
-        const startPlay = () => {
+        const startPlay = ({ auto = false }: { auto?: boolean } = {}) => {
             stopOtherBtn();
             if (typeof window.algebenchSpeakText !== 'function') return;
             if (speakBtn._ttsStatePoll) { clearInterval(speakBtn._ttsStatePoll); speakBtn._ttsStatePoll = null; }
             setBtnState('loading');
             activeSpeakBtn = speakBtn;
-            window.algebenchSpeakText(body.dataset.markdown || content, () => {
+            const done = () => {
                 if (speakBtn._ttsStatePoll) { clearInterval(speakBtn._ttsStatePoll); speakBtn._ttsStatePoll = null; }
                 setBtnState(null);
                 if (activeSpeakBtn === speakBtn) activeSpeakBtn = null;
-            });
+            };
+            const segs = msgDiv._segments;
+            if (segs?.length) playSegments(segs, auto, done);
+            else window.algebenchSpeakText(body.dataset.markdown || content, done);
             // Poll to keep button state synced with player state
             speakBtn._ttsStatePoll = setInterval(() => {
                 if (activeSpeakBtn !== speakBtn) {
@@ -1540,6 +1609,22 @@ function addChatMessage(role: string, content: string, toolCalls?: AlgeBenchChat
                     if (!speakBtn.classList.contains('active')) setBtnState('active');
                 }
             }, 80);
+        };
+        /** A reply in several voices, line after line, each in its speaker's voice and delivery (the presenter's
+         *  speech path, algebenchSpeakText): the next line's voice is fetched while one plays, and stopping the button
+         *  (or another voice taking over) ends the sequence. */
+        const playSegments = (segs: ReplySegment[], auto: boolean, done: () => void) => {
+            const voiceAt = (i: number): SpeechVoice | null => segs[i]!.who ? voiceOf(segs[i]!.who)
+                : auto && selectedTtsMode === 'silent' ? { character: '', voice: '', mode: 'silent', speaker: 'presenter' } : null;
+            const mark = (i: number) => body.querySelectorAll<HTMLElement>('.chat-seg').forEach((l, j) => l.classList.toggle('chat-seg-speaking', j === i));
+            const at = (i: number) => {
+                if (activeSpeakBtn !== speakBtn) { mark(-1); return; }
+                if (i >= segs.length) { mark(-1); done(); return; }
+                mark(i);
+                if (segs[i + 1]) window.algebenchPrepareSpeech?.(segs[i + 1]!.say, voiceAt(i + 1));
+                window.algebenchSpeakText(segs[i]!.say, () => at(i + 1), 'chat', voiceAt(i));
+            };
+            at(0);
         };
         speakBtn._setBtnState = setBtnState;
         msgDiv._startSpeak = startPlay;

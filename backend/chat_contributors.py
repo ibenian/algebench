@@ -1,0 +1,142 @@
+"""Session contributors in the normal chat: one Gemini reply that may speak in several voices.
+
+The learner can invite AI contributors (Critic, Curious Student, ...) into the session; walk-throughs already give
+them lines (``backend/experts/participants.py``). Here the ordinary chat reply does too, the same way: ONE model
+call role-plays the main AI and the invited contributors, using the shared conversation.
+
+* **Context.** The client's live chat context carries ``runtime.sessionContributors`` (who is invited, their role,
+  character and whether muted). :func:`contributors_section` turns it, with each role's instructions from the shared
+  role registry, into the ``## Session Contributors`` section of the system prompt (so the CTX inspector shows it).
+* **Format.** The model marks a contributor's line with ``[SPEAKER: <id>]`` on its own line, and the main AI's with
+  ``[SPEAKER: main]``; text before the first marker is the main AI's. Without markers a reply is the main AI's alone,
+  exactly as before.
+* **Parsing.** :func:`split_reply` turns a reply into the presentation's own shape, ``steps: [{say, speaker}]``
+  (``speaker`` empty for the main AI), keeping only invited, unmuted contributors: a muted, removed or unknown
+  speaker's lines are dropped, never shown or voiced. The markers never reach the text shown or spoken.
+"""
+from __future__ import annotations
+
+import logging
+import re
+
+from backend.experts.participants import PRESENTER, ROLES
+
+log = logging.getLogger(__name__)
+
+#: The main AI, as a speaker marker. ``presenter`` and an empty marker are read as it too.
+MAIN = "main"
+_MAIN_NAMES = {MAIN, PRESENTER, "ai", "main_ai", "assistant", "tutor", ""}
+#: The most contributors a context may list (the client's session holds at most four).
+MAX_CONTRIBUTORS = 8
+_ID = re.compile(r"^[a-z][a-z0-9_-]{0,23}$")
+#: A speaker marker: ``[SPEAKER: critic]``, anywhere in a line (it ends the line's text before it).
+MARKER = re.compile(r"\[\s*SPEAKER\s*:\s*([^\]\n]{0,60})\]", re.I)
+#: What is left of a malformed marker (``[SPEAKER critic]``): never shown or spoken.
+_LOOSE = re.compile(r"\[\s*SPEAKER\b[^\]\n]{0,60}\]", re.I)
+
+
+def _key(text) -> str:
+    """A name as a key: lower case, spaces, dashes and underscores alike."""
+    return re.sub(r"[\s_-]+", "_", str(text or "").strip().strip("`*").casefold()).strip("_")
+
+
+def contributors(runtime) -> list[dict]:
+    """The invited contributors the client sent (``runtime.sessionContributors``), checked: a known role, a safe id,
+    each id once. Each is ``{id, role, name, character, muted}``."""
+    raw = (runtime or {}).get("sessionContributors") if isinstance(runtime, dict) else None
+    out, seen = [], set()
+    for c in raw if isinstance(raw, list) else []:
+        if not isinstance(c, dict):
+            continue
+        cid, role = str(c.get("id") or ""), str(c.get("role") or "")
+        if not _ID.match(cid) or role not in ROLES or cid in seen or _key(cid) in _MAIN_NAMES:
+            continue
+        seen.add(cid)
+        out.append({"id": cid, "role": role, "name": str(c.get("name") or ROLES[role].label)[:40],
+                    "character": str(c.get("character") or "")[:60], "muted": bool(c.get("muted"))})
+    return out[:MAX_CONTRIBUTORS]
+
+
+def contributors_section(runtime) -> str:
+    """The ``## Session Contributors`` section of the chat's system prompt; empty when no one is invited."""
+    cs = contributors(runtime)
+    if not cs:
+        return ""
+    lines = []
+    for c in cs:
+        role = ROLES[c["role"]]
+        state = "MUTED: in the session, but says nothing" if c["muted"] else "unmuted"
+        character = f" Character (personality and manner of speaking, never a name it goes by): {c['character']}." if c["character"] else ""
+        lines.append(f"- `{c['id']}`: {c['name']} ({role.label}), {state}. Role: {role.purpose}{character}")
+    speaking = [c for c in cs if not c["muted"]]
+    example = speaking[0]["id"] if speaking else "critic"
+    return f"""
+## Session Contributors
+Besides you and the learner, the learner has invited these AI contributors into the conversation. You are one model
+playing every voice: you write their lines too, in the same reply.
+{chr(10).join(lines)}
+
+How the conversation goes:
+- You, the main AI, remain the primary participant. An unmuted contributor speaks when its role has something worth
+  adding here (a question a learner would ask, a challenge, a counterexample, another way, a reply to what another
+  said), never just because it is present. Not every contributor speaks in every reply, you need not speak in every
+  reply either, and a reply may be a single contributor's alone. No round-robin, no repeating what was said.
+- Each contributor stays true to its role and its character. Lines are short, natural and useful to the learner,
+  in the reply language (every contributor speaks it).
+- When the learner speaks to a contributor by its role or its character's name ("Critic, what do you think?"), that
+  contributor answers, and you do not answer for it.
+- A MUTED contributor never speaks. If the learner speaks to one, say briefly that it is muted and can be unmuted
+  from the session strip; never unmute it yourself and never speak for it.
+- No one else speaks: a contributor not listed here (never invited, or removed) says nothing.
+
+Format: put a contributor's line after a marker on a line of its own, `[SPEAKER: {example}]`; `[SPEAKER: main]`
+switches back to you. Text before the first marker is yours, and a reply may start with a contributor's marker.
+Use only the ids listed above, unmuted, and only for spoken lines; never write labels like "Critic:" in the text.
+A reply with no markers is all yours. Earlier replies in the conversation use the same markers: they say who said
+what, so a contributor can follow up on its own words or answer another's.
+"""
+
+
+def _speaker(raw: str, cs: list[dict]) -> str | None:
+    """Who a marker names: "" for the main AI, a contributor's id, or None when it names no one who may speak."""
+    k = _key(raw)
+    if k in _MAIN_NAMES:
+        return ""
+    for c in cs:
+        if k in {_key(c["id"]), _key(c["role"]), _key(c["name"]), _key(ROLES[c["role"]].label), _key(c["character"])}:
+            return None if c["muted"] else c["id"]
+    return None
+
+
+def strip_markers(text: str) -> str:
+    """``text`` without speaker markers (a reply shown as one voice)."""
+    return re.sub(r"\n{3,}", "\n\n", _LOOSE.sub("", MARKER.sub("", text or ""))).strip()
+
+
+def split_reply(text: str, runtime) -> tuple[list[dict] | None, str]:
+    """A reply, split by its speaker markers: ``(steps, plain)``. ``steps`` is ``[{say, speaker}]`` in order (a
+    speaker's consecutive lines joined), or None when no contributor speaks in it (a one-voice reply, as before);
+    ``plain`` is the reply's text without markers, with only the lines that may be shown."""
+    if not text or not MARKER.search(text):
+        return None, re.sub(r"\n{3,}", "\n\n", _LOOSE.sub("", text or "")).strip()
+    cs = contributors(runtime)
+    parts = MARKER.split(text)
+    steps: list[dict] = []
+    segments = [("", parts[0])] + [(parts[i], parts[i + 1]) for i in range(1, len(parts) - 1, 2)]
+    for k, (raw, say) in enumerate(segments):
+        say = re.sub(r"\n{3,}", "\n\n", _LOOSE.sub("", say)).strip()
+        who = "" if k == 0 else _speaker(raw, cs)
+        if who is None:
+            if say:
+                log.info("chat: dropped a line by %r (not an invited, unmuted contributor)", raw)
+            continue
+        if not say:
+            continue
+        if steps and steps[-1]["speaker"] == who:
+            steps[-1]["say"] += "\n\n" + say
+        else:
+            steps.append({"say": say, "speaker": who})
+    plain = "\n\n".join(s["say"] for s in steps)
+    if not any(s["speaker"] for s in steps):
+        return None, plain
+    return steps, plain

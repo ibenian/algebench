@@ -450,7 +450,7 @@ PRESENT_WALKTHROUGH_TOOL_DECL = types.FunctionDeclaration(
     parameters=types.Schema(
         type="OBJECT",
         properties={
-            "question": types.Schema(type="STRING", description="What to present: the user's question, made self-contained if it refers back to earlier turns. Keep how the user asked for it to be shown: asked to draw, it says to draw it on the scratchpad; asked for the scene, on the scene. Without that the walk-through may only point and step through the run. When `participants` in the runtime context lists AI participants invited into the walk-through and the user speaks to one of them (asks the Curious Student to explain, lets the Skeptic answer), keep that in the question: who is to explain or answer."),
+            "question": types.Schema(type="STRING", description="What to present: the user's question, made self-contained if it refers back to earlier turns. Keep how the user asked for it to be shown: asked to draw, it says to draw it on the scratchpad; asked for the scene, on the scene. Without that the walk-through may only point and step through the run. When the Session Contributors section lists AI contributors (unmuted ones take part in walk-throughs too) and the user speaks to one of them (asks the Curious Student to explain, lets the Skeptic answer), keep that in the question: who is to explain or answer."),
             "code": types.Schema(type="STRING", enum=["off", "with", "only"], description=(
                 "Whether the walk-through also points at the lesson's code (the Code panel on the left: it is brought "
                 "into view and scrolled to each line pointed at). Only when the lesson has code (Active Code in the "
@@ -771,6 +771,11 @@ def build_system_prompt(context, agent_memory=None):
   - **math.js expression syntax** (used in info overlay `{{expr}}` placeholders): trig `sin cos tan asin acos atan atan2` · power `pow(x,n)` or `x^n` · roots `sqrt cbrt` · exp/log `exp log log2 log10` · rounding `floor ceil round fix` · misc `abs sign min max hypot` · constants `pi e` · ternary `cond ? a : b` · formatting `toFixed(val, n)`. Do NOT use `Math.sin`, `Math.PI`, `x.toFixed()`, or JS keywords (`let`, `return`, `=>`).
 """
     parts.append(instructions_text)
+    # Invited AI contributors: who they are, and how to give them lines in a reply (backend/chat_contributors.py).
+    from backend.chat_contributors import contributors_section
+    section = contributors_section((context or {}).get('runtime'))
+    if section:
+        parts.append(section)
 
     # Current scene definition — the full JSON the client is rendering
     scene = context.get('currentScene', {})
