@@ -22,7 +22,7 @@ from __future__ import annotations
 import logging
 import re
 
-from backend.experts.participants import PRESENTER, ROLES
+from backend.experts.participants import MAX_STYLE, PRESENTER, ROLES
 
 log = logging.getLogger(__name__)
 
@@ -61,7 +61,7 @@ def contributors(runtime) -> list[dict]:
         lead = lead or presenting
         out.append({"id": cid, "role": role, "name": str(c.get("name") or ROLES[role].label)[:40],
                     "character": str(c.get("character") or "")[:60], "muted": muted, "presenting": presenting,
-                    "style": " ".join(str(c.get("style") or ROLES[role].style).split())[:300]})
+                    "style": " ".join(str(c.get("style") or ROLES[role].style).split())[:MAX_STYLE]})
     return out[:MAX_CONTRIBUTORS]
 
 
@@ -116,6 +116,24 @@ def _lead_section(c: dict) -> str:
 The learner muted the usual presenter voice; the {c['name']} presents in its place. You, the main AI, speak as it{character}:
 your lines are said in its voice. You keep the main AI's job (answer, explain, use the tools); its {ROLES[c['role']].label}
 role{f" and its attitude ({c['style']})" if c['style'] else ""} only colour how you say it. It is not a separate voice: never write a `[SPEAKER: {c['id']}]` line.
+"""
+
+
+def presenter_style(runtime) -> str:
+    """The presenter's style as the learner wrote it (``runtime.presenterStyle``), one line; empty when none."""
+    raw = (runtime or {}).get("presenterStyle") if isinstance(runtime, dict) else None
+    return " ".join(str(raw or "").split())[:MAX_STYLE]
+
+
+def presenter_style_section(runtime) -> str:
+    """The ``## Your manner`` section: the learner's style for the presenter, on top of its character. Empty when none."""
+    style = presenter_style(runtime)
+    if not style:
+        return ""
+    return f"""
+## Your manner
+The learner gave you, the presenter, this style, on top of your voice character: {style}
+Let it colour how you speak (tone, mood, word choice, a remark now and then), never what is correct or what you do.
 """
 
 

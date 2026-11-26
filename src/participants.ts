@@ -88,8 +88,8 @@ const isMode = (m: unknown): m is DeliveryMode => m === 'read' || m === 'perform
 
 type Prefs = Record<string, Partial<RoleConfig>>;
 
-/** The longest attitude a participant takes (the server's limit). */
-export const MAX_STYLE = 300;
+/** The longest style, a participant's or the presenter's: a sentence or two (the server's MAX_STYLE). */
+export const MAX_STYLE = 160;
 
 /** How a role is configured: the learner's preferences for it over its defaults. */
 export function roleConfig(role: Role): RoleConfig {
@@ -257,7 +257,18 @@ export function speakerOf(id: string | undefined | null, cast: readonly Particip
 }
 
 /** How a participant's line is spoken. */
-export const voiceOf = (p: Participant | null | undefined): SpeechVoice | null => p ? {character: p.character, voice: p.voice, mode: p.mode, speaker: p.id} : null;
+export const voiceOf = (p: Participant | null | undefined): SpeechVoice | null => p ? {character: p.character, voice: p.voice, mode: p.mode, speaker: p.id, ...(p.style ? {style: p.style} : {})} : null;
+
+const PRESENTER_STYLE_KEY = 'algebenchPresenterStyle';
+/** The presenter's style, as the learner wrote it (optional: without it, its character alone sets its manner). */
+export const presenterStyle = (): string => { try { return (localStorage.getItem(PRESENTER_STYLE_KEY) ?? '').slice(0, MAX_STYLE); } catch { return ''; } };
+/** Set the presenter's style; empty clears it. Remembered, as the chat's character is. */
+export function setPresenterStyle(style: string): void {
+    const s = style.trim().slice(0, MAX_STYLE);
+    try { if (s) localStorage.setItem(PRESENTER_STYLE_KEY, s);else localStorage.removeItem(PRESENTER_STYLE_KEY); } catch { /* storage off */ }
+}
+/** The presenter's style for what is generated now: none while a participant stands in for it (its own applies). */
+export const presenterStyleNow = (): string => lead() ? '' : presenterStyle();
 
 // ── Who is speaking ──
 

@@ -137,6 +137,10 @@ export function setupInvite(): void {
     const custom = el('div', 'invite-custom');
     // Its attitude, in words: a preset role's filled in (and changeable), a custom one's the learner's own.
     const styleIn = el('textarea', 'invite-style');styleIn.id = 'invite-style';styleIn.rows = 3;styleIn.maxLength = MAX_STYLE;
+    // How much of its limit the style uses: the box stops at the limit, the count says so before.
+    const styleCount = el('div', 'invite-count');
+    const paintCount = () => { const n = styleIn.value.length;styleCount.textContent = `${n}/${MAX_STYLE}`;styleCount.classList.toggle('near', n > MAX_STYLE * .85); };
+    styleIn.addEventListener('input', paintCount);
     const taken = el('div', 'invite-taken', 'That name is taken: a role or someone in the session has it.');taken.hidden = true;
     const reset = el('button', 'invite-reset', 'Use the role’s defaults');reset.type = 'button';
     const go = el('button', 'invite-go', 'Invite');go.type = 'button';
@@ -147,7 +151,8 @@ export function setupInvite(): void {
     details.append(field('Character', charField.button), field('Voice', voiceSel), field('Delivery', modeSel));
     const emojiField = el('div', 'invite-field');emojiField.append(el('span', 'invite-label', 'Emoji'), picker.el);
     custom.append(field('Name', nameIn), taken, emojiField);
-    const styleField = field('Style', styleIn);styleField.classList.add('invite-style-field');
+    const styleWrap = el('div', 'invite-style-wrap');styleWrap.append(styleIn, styleCount);
+    const styleField = field('Style', styleWrap);styleField.classList.add('invite-style-field');
     const roleField = field('Role', roleSel);
     pop.append(head, roleField, summary, custom, styleField, details, actions, full, status);
     document.body.append(pop);
@@ -174,7 +179,7 @@ export function setupInvite(): void {
         if (r.custom) { const who = customIdentity();nameIn.value = who.name;pickEmoji(who.emoji || r.emoji); }
         paintFull();
         const cfg = roleConfig(r);
-        setCharacter(cfg.character);voiceSel.value = cfg.voice;modeSel.value = cfg.mode;styleIn.value = cfg.style;
+        setCharacter(cfg.character);voiceSel.value = cfg.voice;modeSel.value = cfg.mode;styleIn.value = cfg.style;paintCount();
         styleIn.placeholder = r.custom ? 'How it behaves: e.g. grumbles about units, blunt but fair' : 'Its attitude and manner';
         paintReset();
     };
@@ -183,7 +188,7 @@ export function setupInvite(): void {
         summary.textContent = r.summary;
         custom.hidden = !r.custom;
         if (r.custom) { nameIn.value = p.name;pickEmoji(p.emoji || r.emoji); }
-        setCharacter(p.character);voiceSel.value = p.voice;modeSel.value = p.mode;styleIn.value = p.style ?? '';
+        setCharacter(p.character);voiceSel.value = p.voice;modeSel.value = p.mode;styleIn.value = p.style ?? '';paintCount();
         styleIn.placeholder = r.custom ? 'How it behaves: e.g. grumbles about units, blunt but fair' : 'Its attitude and manner';
         paintFull();paintReset();
     };
@@ -197,7 +202,7 @@ export function setupInvite(): void {
     reset.addEventListener('click', () => {
         const r = role();
         if (!r) return;
-        setCharacter(r.character);voiceSel.value = r.voice;modeSel.value = r.mode;styleIn.value = r.style ?? '';
+        setCharacter(r.character);voiceSel.value = r.voice;modeSel.value = r.mode;styleIn.value = r.style ?? '';paintCount();
         remember();
     });
 
@@ -245,24 +250,28 @@ export function setupInvite(): void {
             showRole();place();(role()?.custom ? nameIn : p ? styleIn : roleSel).focus();
         }
     };
-    /** Open the presenter's settings: the chat's own character, voice and delivery, set from here too. */
+    /** Open the presenter's settings: the chat's own character, voice and delivery, set from here too, and an
+     *  optional style on top of its character. */
     const openPresenter = async (from: HTMLElement) => {
         editing = null;presenterEdit = true;anchorEl = from;
         head.textContent = '🎙 Presenter: settings';go.textContent = 'Save';
         pop.setAttribute('aria-label', 'Change the presenter');pop.classList.add('editing');
-        for (const f of [roleField, summary, custom, styleField]) f.hidden = true;
+        for (const f of [roleField, summary, custom]) f.hidden = true;
+        styleField.hidden = false;
         pop.hidden = false;btn.setAttribute('aria-expanded', 'false');
         if (!await fill()) return;
         const v = window.algebenchPresenterVoice?.get();
-        if (v) { setCharacter(v.character);voiceSel.value = v.voice;modeSel.value = v.mode; }
+        if (v) { setCharacter(v.character);voiceSel.value = v.voice;modeSel.value = v.mode;styleIn.value = v.style ?? '';paintCount(); }
+        // Optional: without it, its character alone sets its manner.
+        styleIn.placeholder = 'Optional, on top of its character: e.g. feels a bit grumpy today';
         paintFull();paintReset();place();charField.button.focus();
     };
     const close = () => { if (pop.hidden) return;picker.close();charField.close();pop.hidden = true;editing = null;presenterEdit = false;btn.setAttribute('aria-expanded', 'false'); };
     btn.addEventListener('click', () => { if (pop.hidden || editing || presenterEdit) void open();else close(); });
     go.addEventListener('click', () => {
         if (presenterEdit) {
-            const from = anchorEl, {style: _, ...v} = config();
-            window.algebenchPresenterVoice?.set(v);
+            const from = anchorEl;
+            window.algebenchPresenterVoice?.set(config());
             close();from.focus();
             return;
         }
@@ -326,7 +335,7 @@ export function setupInvite(): void {
         // Its name opens its settings: the chat's character, voice and delivery (its manner is its character's).
         const pName = presenter.querySelector<HTMLElement>('.participant-name')!;
         pName.classList.add('editable');pName.tabIndex = 0;pName.setAttribute('role', 'button');
-        pName.title = 'Change the presenter’s character, voice and delivery';pName.setAttribute('aria-label', pName.title);
+        pName.title = 'Change the presenter’s character, voice, delivery and style';pName.setAttribute('aria-label', pName.title);
         const editPresenter = () => { if (presenterEdit && !pop.hidden) close();else void openPresenter(presenter); };
         pName.addEventListener('click', editPresenter);
         pName.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault();editPresenter(); } });

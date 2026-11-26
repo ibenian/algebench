@@ -37,7 +37,7 @@ import { createDerivationView } from '/code-derivation-view.js';
 import type { LessonFormat } from '/types/lesson.js';
 import type { CodeMark } from '/code-canvas-core.js';
 import { getCursor, getStack } from '/nav-history.js';
-import { forExpert, lead, participants, speakerOf, speakerTag, voiceOf, type Participant } from '/participants.js';
+import { forExpert, lead, participants, presenterStyleNow, speakerOf, speakerTag, voiceOf, type Participant } from '/participants.js';
 
 /** The coach looks again after this long without typing. */
 const IDLE_REVIEW_MS = 5000;
@@ -2429,7 +2429,7 @@ export function setupCodePractice(): void {
                     answer_key: pending!.answerKey, setup: pending!.setup, answer: request})
                 // While pairing, the scene is shown only when the learner asks for something: a presentation of its
                 // own pulls them away from the line they are typing.
-                : await invokeExpert('code_assist', {...where, scope, ...(cast.length ? {participants: forExpert()} : {}), ...((extra.derivation ?? derivingBrief()) ? {derivation: extra.derivation ?? derivingBrief()} : {}), ...(extra.states?.length ? {derivation_states: extra.states} : {}), request: proposed ? `Do the fix you just proposed: ${proposed}` : request, ...(scope === 'hunt' && hunt ? {secret: `${hunt.found ? 'FOUND. ' : ''}${hunt.secret}`.slice(0, 600), hints: hunt.hints} : {}), present: presenterOn() && !canvasOn() && !STAGED.has(scope) && scope !== 'hunt' && (!pairing || scope === 'ask'), hint_level: pairing ? hintLevel() : 'direct', last_said: said.slice(0, 600), recent_turns: recentTurns(), canvas: canvasOn(), canvas_marks: canvasOn() ? canvas.describe().slice(0, 40) : [], cursor: input.value.slice(0, userCaret).split('\n').length,
+                : await invokeExpert('code_assist', {...where, scope, ...(cast.length ? {participants: forExpert()} : {}), ...(presenterStyleNow() ? {presenter_style: presenterStyleNow()} : {}), ...((extra.derivation ?? derivingBrief()) ? {derivation: extra.derivation ?? derivingBrief()} : {}), ...(extra.states?.length ? {derivation_states: extra.states} : {}), request: proposed ? `Do the fix you just proposed: ${proposed}` : request, ...(scope === 'hunt' && hunt ? {secret: `${hunt.found ? 'FOUND. ' : ''}${hunt.secret}`.slice(0, 600), hints: hunt.hints} : {}), present: presenterOn() && !canvasOn() && !STAGED.has(scope) && scope !== 'hunt' && (!pairing || scope === 'ask'), hint_level: pairing ? hintLevel() : 'direct', last_said: said.slice(0, 600), recent_turns: recentTurns(), canvas: canvasOn(), canvas_marks: canvasOn() ? canvas.describe().slice(0, 40) : [], cursor: input.value.slice(0, userCaret).split('\n').length,
                     // The coach's remarks, while they still number the lines as they are.
                     issues: attempt.reviewed === input.value ? (attempt.issues ?? []).slice(0, 40) : []}))) as {result?: AssistPlan & Partial<QuizAsk> & Partial<QuizGrade>; reason?: string; complete?: boolean; show?: string; quiet?: boolean; answered?: boolean; compare?: boolean};
             waiting.remove();

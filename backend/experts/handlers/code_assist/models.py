@@ -9,7 +9,7 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from backend.experts.participants import Participants
+from backend.experts.participants import MAX_STYLE, Participants
 
 from backend.experts.handlers.code_practice.models import MAX_CODE_CHARS, OpenNote, PracticeSection
 
@@ -68,3 +68,5 @@ class CodeAssistRequest(BaseModel):
     #: Invited participants (Critic, Skeptic, ...): in a presenting scope (see ``handler.SHARED_SCOPES``) the turn
     #: writes their lines too, each step naming its speaker. None: the assistant alone, exactly as before.
     participants: Participants
+    #: The presenter's style as the learner wrote it ("feels a bit grumpy today"), on top of its voice character.
+    presenter_style: str = Field(default="", max_length=MAX_STYLE)

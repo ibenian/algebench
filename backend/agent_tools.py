@@ -772,10 +772,10 @@ def build_system_prompt(context, agent_memory=None):
 """
     parts.append(instructions_text)
     # Invited AI contributors: who they are, and how to give them lines in a reply (backend/chat_contributors.py).
-    from backend.chat_contributors import contributors_section
-    section = contributors_section((context or {}).get('runtime'))
-    if section:
-        parts.append(section)
+    from backend.chat_contributors import contributors_section, presenter_style_section
+    for section in (contributors_section((context or {}).get('runtime')), presenter_style_section((context or {}).get('runtime'))):
+        if section:
+            parts.append(section)
 
     # Current scene definition — the full JSON the client is rendering
     scene = context.get('currentScene', {})

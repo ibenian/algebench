@@ -15,7 +15,7 @@
 
 export {};
 
-import { lead, participants, setSpeaking, speakerOf, speakerTag, voiceOf, type Participant } from '/participants.js';
+import { lead, participants, presenterStyle, presenterStyleNow, setPresenterStyle, setSpeaking, speakerOf, speakerTag, voiceOf, type Participant } from '/participants.js';
 import { menuPlacement } from '/menu-placement.js';
 import { playbackPosition } from '/step-player.js';
 import { speechText, extractInlineToolCalls } from '/speech-text.js';
@@ -571,6 +571,9 @@ function buildChatContext(): AlgeBenchChatContext {
 
     // The presenter switch: on, the agent answers questions about the view with present_walkthrough.
     if (presenterOn()) (runtime as Record<string, unknown>).presenter = true;
+    // The presenter's style, the learner's words on top of its character (not while a contributor stands in for it).
+    const manner = presenterStyleNow();
+    if (manner) (runtime as Record<string, unknown>).presenterStyle = manner;
     // The AI contributors invited into the session, muted ones included (they are there, silent): the server builds the
     // prompt's Session Contributors section from them, with their roles' instructions (backend/chat_contributors.py).
     const session = participants();
@@ -824,12 +827,14 @@ function initChatTtsControls(): void {
     ttsModeSelect?.addEventListener('change', presenterChanged);
     window.algebenchPresenterVoice = {
         get: () => ({ character: selectedTtsCharacter || 'joker', voice: selectedTtsVoice || 'Charon',
-            mode: (['read', 'perform', 'silent'].includes(selectedTtsMode) ? selectedTtsMode : 'read') as SpeechVoice['mode'] }),
+            mode: (['read', 'perform', 'silent'].includes(selectedTtsMode) ? selectedTtsMode : 'read') as SpeechVoice['mode'],
+            style: presenterStyle() }),
         set: (v: SpeechVoice) => {
             // The character first: it brings its own voice, which the given one then replaces.
             if (v.character && v.character !== selectedTtsCharacter) ttsCharacterPicker?.setValue(v.character);
             if (v.voice) { voiceSelect.value = v.voice; voiceSelect.dispatchEvent(new Event('change')); }
             if (ttsModeSelect && v.mode) { ttsModeSelect.value = v.mode; ttsModeSelect.dispatchEvent(new Event('change')); }
+            if (v.style !== undefined) { setPresenterStyle(v.style); window.algebenchRefreshPromptContext?.('presenter'); }
             presenterChanged();
         },
     };
@@ -2091,12 +2096,14 @@ const leadVoice = (): SpeechVoice | null => voiceOf(lead());
 const readingMs = (text: string) => Math.min(9000, Math.max(1500, text.split(/\s+/).length * 260));
 
 /** The TTS request's character, voice and mode: the given voice's (an invited participant's), else the chat's own. */
-function speechVoice(voice?: SpeechVoice | null): { character: string; voice: string; mode: string } {
-    if (voice) return { character: voice.character || 'joker', voice: voice.voice || 'Charon', mode: voice.mode === 'perform' ? 'perform' : 'read' };
+function speechVoice(voice?: SpeechVoice | null): { character: string; voice: string; mode: string; style: string } {
+    if (voice) return { character: voice.character || 'joker', voice: voice.voice || 'Charon', mode: voice.mode === 'perform' ? 'perform' : 'read', style: voice.style ?? '' };
     return {
         character: selectedTtsCharacter || 'joker',
         voice: selectedTtsVoice || 'Charon',
         mode: (selectedTtsMode === 'silent') ? 'perform' : (selectedTtsMode || 'read'),
+        // The learner's style for the presenter, on top of its character.
+        style: presenterStyle(),
     };
 }
 
@@ -2112,7 +2119,7 @@ function requestSpeech(clean: string, abort: AbortController, voice?: SpeechVoic
 /** Speech requested before it is needed, by who says it and its text: a walk-through's next beat, fetched while this
  *  one plays. */
 const preparedSpeech = new Map<string, { abort: AbortController; response: Promise<Response> }>();
-const speechKey = (clean: string, voice?: SpeechVoice | null) => voice ? `${voice.character}|${voice.voice}|${voice.mode}|${clean}` : clean;
+const speechKey = (clean: string, voice?: SpeechVoice | null) => { const v = speechVoice(voice); return `${v.character}|${v.voice}|${v.mode}|${v.style}|${clean}`; };
 const dropPreparedSpeech = () => { for (const p of preparedSpeech.values()) p.abort.abort(); preparedSpeech.clear(); };
 
 /** The same response, read as it arrives whether or not anyone is listening yet, so the server is never held up. */

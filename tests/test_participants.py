@@ -301,3 +301,21 @@ def test_a_participant_greets_in_one_plain_line_and_always_says_hello(monkeypatc
     monkeypatch.setattr(g.dspy, "Predict", boom)
     assert g.participant_greeting(g.ParticipantGreetingRequest(role="critic", name="Critic"))["greeting"] == "Hi, I'm the Critic. Glad to join you!"
     assert "Glad to join" in g.participant_greeting(g.ParticipantGreetingRequest(role="jester"))["greeting"]
+
+
+# ── The presenter's style ──
+
+def test_the_presenters_style_reaches_the_walk_through_and_type_along_only_when_given():
+    assert "manner" not in sp.render_inputs(_present_req())["question"]
+    q = sp.render_inputs(_present_req(presenter_style="feels a bit grumpy today"))["question"]
+    assert q.startswith("Why does it work?") and "Your manner as the presenter" in q and "feels a bit grumpy today" in q
+    assert "grumpy" in ca.render_inputs(_assist_req(request="Explain.", presenter_style="grumpy"))["request"]
+    assert "manner" not in ca.render_inputs(_assist_req(request="Explain."))["request"]
+
+
+def test_styles_have_a_meaningful_limit():
+    assert all(len(r.style) <= P.MAX_STYLE for r in P.ROLES.values())
+    with pytest.raises(ValueError):
+        _present_req(presenter_style="x" * (P.MAX_STYLE + 1))
+    with pytest.raises(ValueError):
+        P.Participant(id="a", role="critic", style="x" * (P.MAX_STYLE + 1))

@@ -168,3 +168,21 @@ test('an invited participant can be reconfigured; it keeps its id, role and colo
     assert.equal(JSON.parse(sessionStorage.getItem('algebench-participants')!).find((p: {id: string}) => p.id === a.id).voice, 'Leda');
     for (const p of P.participants()) P.remove(p.id);
 });
+
+test("the presenter's style is optional, and set aside while someone stands in for it", () => {
+    for (const p of P.participants()) P.remove(p.id);
+    assert.equal(P.presenterStyle(), '');
+    P.setPresenterStyle('  feels a bit grumpy today ');
+    assert.equal(P.presenterStyle(), 'feels a bit grumpy today');
+    assert.equal(P.presenterStyleNow(), 'feels a bit grumpy today');
+    const a = P.invite(skeptic, P.roleConfig(skeptic))!;
+    P.setPresenterMuted(true);
+    assert.equal(P.presenterStyleNow(), '', 'the lead speaks in its own style');
+    assert.equal(P.voiceOf(P.lead())?.style, 'Doubtful.', "the lead's voice carries its style to TTS");
+    P.setPresenterMuted(false);
+    P.setPresenterStyle('x'.repeat(500));
+    assert.equal(P.presenterStyle().length, P.MAX_STYLE);
+    P.setPresenterStyle('');
+    assert.equal(P.presenterStyle(), '');
+    P.remove(a.id);
+});

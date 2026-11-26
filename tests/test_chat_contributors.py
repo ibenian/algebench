@@ -100,3 +100,12 @@ def test_a_contributor_presenting_for_the_muted_presenter_is_the_main_ai():
 def test_only_one_unmuted_contributor_may_present():
     got = contributors(_rt({**SKEPTIC_MUTED, "presenting": True}, {**CRITIC, "presenting": True}, {**EXPLORER, "presenting": True}))
     assert [c["presenting"] for c in got] == [False, True, False]
+
+
+def test_the_presenters_style_is_a_section_of_its_own_only_when_given():
+    from backend.chat_contributors import presenter_style_section
+    assert presenter_style_section({}) == "" and presenter_style_section({"presenterStyle": "  "}) == ""
+    s = presenter_style_section({"presenterStyle": "feels a bit\n grumpy today"})
+    assert "## Your manner" in s and "feels a bit grumpy today" in s
+    assert "## Your manner" in build_system_prompt({"runtime": {"presenterStyle": "grumpy"}})
+    assert "## Your manner" not in build_system_prompt({"runtime": {}})

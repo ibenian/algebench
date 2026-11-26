@@ -7128,6 +7128,9 @@ body.code-fullscreen #viewport { visibility: hidden; }
 .style-backdrop.invite-palette-backdrop { z-index: 10060; }
 .invite-style { min-width: 0; resize: vertical; padding: 4px 6px; border-radius: 7px; border: 1px solid var(--border-color); background: var(--panel-bg); color: var(--text-color); font: inherit; line-height: 1.35; }
 .invite-style-field { align-items: start; }
+.invite-style-wrap { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.invite-count { align-self: flex-end; font-size: .85em; opacity: .5; font-variant-numeric: tabular-nums; }
+.invite-count.near { opacity: 1; color: #ffb86b; }
 .invite-style-field .invite-label { padding-top: 4px; }
 .invite-taken { font-size: 0.72em; color: #ff8a7a; padding-left: 76px; }
 .invite-taken[hidden] { display: none; }

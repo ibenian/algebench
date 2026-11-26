@@ -107,7 +107,7 @@ export function emojiPicker(value: string, onPick: (emoji: string) => void): {el
     const btn = el('button', 'emoji-picker-btn', value);btn.type = 'button';
     btn.setAttribute('aria-haspopup', 'dialog');btn.setAttribute('aria-expanded', 'false');btn.title = 'Pick an emoji';
     const panel = el('div', 'emoji-panel');panel.hidden = true;panel.setAttribute('role', 'dialog');panel.setAttribute('aria-label', 'Emoji');
-    const search = el('input', 'emoji-search');search.type = 'search';search.placeholder = 'Search emoji';search.autocomplete = 'off';
+    const search = el('input', 'emoji-search');search.type = 'search';search.placeholder = 'Search emoji';search.maxLength = 32;search.autocomplete = 'off';
     const tabs = el('div', 'emoji-tabs');tabs.setAttribute('role', 'tablist');
     const grid = el('div', 'emoji-grid');
     panel.append(search, tabs, grid);

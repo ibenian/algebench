@@ -32,6 +32,8 @@ PRESENTER = "presenter"
 #: The most participants one presentation takes. The client invites one today; the wire allows a few.
 MAX_PARTICIPANTS = 4
 DELIVERY_MODES = ("read", "perform", "silent")
+#: The longest style (a participant's or the presenter's): a sentence or two, as "feels a bit grumpy today".
+MAX_STYLE = 160
 
 
 @dataclass(frozen=True)
@@ -135,7 +137,7 @@ class Participant(BaseModel):
     role: str = Field(min_length=1, max_length=24)
     name: str = Field(default="", max_length=40)
     #: Its attitude and manner, as the learner set it (else its role's).
-    style: str = Field(default="", max_length=300)
+    style: str = Field(default="", max_length=MAX_STYLE)
 
 
 Participants = Annotated[list[Participant], Field(default_factory=list, max_length=MAX_PARTICIPANTS)]
@@ -188,6 +190,13 @@ answer", "what does the Critic think?"), that participant answers: it takes the 
 pointing, writing and stepping the run as you would, in its role's manner (a Curious Student explains as a learner
 working it out, a Critic as a reviewer); you only open, react or close briefly, and the others may stay quiet. What
 the learner asks of a participant always comes first. Never write a speaker's name or a label like "Skeptic:" inside what is said."""
+
+
+def presenter_manner(style: str) -> str:
+    """Told to the presenter when the learner gave it a style (on top of its voice character); empty when none."""
+    style = " ".join((style or "").split())
+    return (f"[Your manner as the presenter, as the learner set it: {style}. Let it colour how you say things, never "
+            "what is correct.]") if style else ""
 
 
 def with_learners_words(question: str, asked: str) -> str:

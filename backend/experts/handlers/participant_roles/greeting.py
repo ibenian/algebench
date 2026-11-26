@@ -13,7 +13,7 @@ import dspy
 from pydantic import BaseModel, ConfigDict, Field
 
 from backend.experts.llm_config import scoped_lm
-from backend.experts.participants import ROLES
+from backend.experts.participants import MAX_STYLE, ROLES
 from backend.experts.registry import register_handler
 
 log = logging.getLogger(__name__)
@@ -31,7 +31,7 @@ class ParticipantGreetingRequest(BaseModel):
     #: The character it speaks as (its label, e.g. "Giggly"): the manner of the hello.
     character: str = Field(default="", max_length=60)
     #: Its attitude and manner, as the learner set it (else its role's).
-    style: str = Field(default="", max_length=300)
+    style: str = Field(default="", max_length=MAX_STYLE)
     #: What is on screen, in a few words (the lesson and step), for a hello that fits the moment.
     topic: str = Field(default="", max_length=300)
 

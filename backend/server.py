@@ -32,7 +32,7 @@ from urllib.parse import quote
 from fastapi import Depends, FastAPI, Request
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import StreamingResponse, Response, JSONResponse, HTMLResponse, FileResponse, RedirectResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 import uvicorn
 from google import genai
 from google.genai import types
@@ -1902,6 +1902,8 @@ def create_app(initial_scene_path=None, debug=False, skip_tour=None,
         character: str = 'joker'
         voice: str = 'Charon'
         mode: str = 'read'
+        #: A style on top of the character ("feels a bit grumpy today"): the speaker's own, as the learner wrote it.
+        style: str = Field(default='', max_length=160)   # participants.MAX_STYLE
 
     # ---- FastAPI app ----
 
@@ -2820,7 +2822,9 @@ def create_app(initial_scene_path=None, debug=False, skip_tour=None,
 
         api = GeminiLiveAPI(api_key=GEMINI_API_KEY, client=get_gemini_client())
         # The request's language as pronunciation guidance; read here, while the request's context is current.
-        tts_style = reply_language.tts_style(tts_stream_kwargs.get('style'))
+        # The speaker's own style (the learner's words, on top of its character) joins the server's.
+        own_style = " ".join(req.style.split())
+        tts_style = reply_language.tts_style(" ".join(filter(None, [tts_stream_kwargs.get('style'), own_style])) or None)
         wav_kwargs = {**tts_stream_kwargs, **({'style': tts_style} if tts_style else {})}
 
         if req.mode == 'perform':

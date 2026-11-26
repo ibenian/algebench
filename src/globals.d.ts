@@ -223,6 +223,8 @@ interface SpeechVoice {
   mode: 'read' | 'perform' | 'silent';
   /** Whose voice it is (a participant's id), for the session strip to light while it sounds. */
   speaker?: string;
+  /** A style on top of the character, in the learner's words ("feels a bit grumpy today"): sent to TTS with it. */
+  style?: string;
 }
 
 /** `window.GeminiVoiceCharacterSelector` (voice-character-selector.js). */

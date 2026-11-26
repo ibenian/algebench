@@ -10,7 +10,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from backend.experts.participants import Participants
+from backend.experts.participants import MAX_STYLE, Participants
 
 
 class Target(BaseModel):
@@ -72,6 +72,8 @@ class ScenePresentRequest(BaseModel):
     #: Invited participants (Critic, Skeptic, ...): the walk-through writes their lines too, each beat naming its
     #: speaker. None: the presenter alone, exactly as before.
     participants: Participants
+    #: The presenter's style as the learner wrote it ("feels a bit grumpy today"), on top of its voice character.
+    presenter_style: str = Field(default="", max_length=MAX_STYLE)
     #: The learner's own words, when ``question`` is a chat agent's rewording of them: with participants they say
     #: who the learner asked to speak, which a rewording may lose.
     asked: str = Field(default="", max_length=2000)

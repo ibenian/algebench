@@ -9,7 +9,7 @@ from __future__ import annotations
 import logging
 
 from backend.experts.modules.scene_present.intent import present
-from backend.experts.participants import addressed, brief, floor_note, holds_floor, known, monologue, unheard, unheard_note, with_learners_words
+from backend.experts.participants import addressed, brief, presenter_manner, floor_note, holds_floor, known, monologue, unheard, unheard_note, with_learners_words
 from backend.experts.registry import register_handler
 
 from .models import ScenePresentRequest
@@ -42,6 +42,8 @@ def render_inputs(req: ScenePresentRequest) -> dict:
 def _question(req: ScenePresentRequest) -> str:
     """The question, with the learner's own words, and who they speak to, when participants are in the session."""
     q = req.question.strip()
+    if manner := presenter_manner(req.presenter_style):
+        q = f"{q}\n\n{manner}"
     if not known(req.participants):
         return q
     q = with_learners_words(q, req.asked)

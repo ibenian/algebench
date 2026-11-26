@@ -30836,7 +30836,7 @@ function roleConfig(role) {
 		character: p.character || role.character,
 		voice: p.voice || role.voice,
 		mode: isMode(p.mode) ? p.mode : role.mode,
-		style: typeof p.style === "string" ? p.style.slice(0, 300) : role.style ?? ""
+		style: typeof p.style === "string" ? p.style.slice(0, 160) : role.style ?? ""
 	};
 }
 /** Remember the learner's configuration for a role: only what differs from its defaults (all of it the defaults: forgotten). */
@@ -30846,7 +30846,7 @@ function saveRoleConfig(role, cfg) {
 	if (cfg.character !== role.character) diff.character = cfg.character;
 	if (cfg.voice !== role.voice) diff.voice = cfg.voice;
 	if (cfg.mode !== role.mode) diff.mode = cfg.mode;
-	if ((cfg.style ?? "").trim() !== (role.style ?? "")) diff.style = (cfg.style ?? "").trim().slice(0, 300);
+	if ((cfg.style ?? "").trim() !== (role.style ?? "")) diff.style = (cfg.style ?? "").trim().slice(0, 160);
 	if (Object.keys(diff).length) prefs[role.id] = diff;
 	else delete prefs[role.id];
 	write(() => localStorage, PREFS_KEY, prefs);
@@ -30923,7 +30923,7 @@ function invite(role, cfg, who) {
 		emoji: own ? who?.emoji || role.emoji : role.emoji,
 		hue: HUES.find((h) => !used.has(h)) ?? HUES[session.length % HUES.length],
 		...cfg,
-		style: (cfg.style ?? "").trim().slice(0, 300)
+		style: (cfg.style ?? "").trim().slice(0, 160)
 	};
 	session = [...session, p];
 	changed();
@@ -30942,7 +30942,7 @@ function update(id, cfg, who, roleList = roles ?? []) {
 		character: cfg.character,
 		voice: cfg.voice,
 		mode: cfg.mode,
-		style: (cfg.style ?? "").trim().slice(0, 300),
+		style: (cfg.style ?? "").trim().slice(0, 160),
 		...who ? {
 			name,
 			emoji: who.emoji || p.emoji
@@ -31019,8 +31019,28 @@ var voiceOf = (p) => p ? {
 	character: p.character,
 	voice: p.voice,
 	mode: p.mode,
-	speaker: p.id
+	speaker: p.id,
+	...p.style ? { style: p.style } : {}
 } : null;
+var PRESENTER_STYLE_KEY = "algebenchPresenterStyle";
+/** The presenter's style, as the learner wrote it (optional: without it, its character alone sets its manner). */
+var presenterStyle = () => {
+	try {
+		return (localStorage.getItem(PRESENTER_STYLE_KEY) ?? "").slice(0, 160);
+	} catch {
+		return "";
+	}
+};
+/** Set the presenter's style; empty clears it. Remembered, as the chat's character is. */
+function setPresenterStyle(style) {
+	const s = style.trim().slice(0, 160);
+	try {
+		if (s) localStorage.setItem(PRESENTER_STYLE_KEY, s);
+		else localStorage.removeItem(PRESENTER_STYLE_KEY);
+	} catch {}
+}
+/** The presenter's style for what is generated now: none while a participant stands in for it (its own applies). */
+var presenterStyleNow = () => lead() ? "" : presenterStyle();
 var speaking = null;
 /** Say who is speaking now: a participant's id, 'presenter', or null (no one). The session strip lights it. The
 *  speech layer (chat.ts) calls it from what is actually sounding: any voice that is not a participant's is the
@@ -33450,7 +33470,8 @@ function describeView(question, codeMode = "off") {
 		targets: [...code, ...viewTargets].slice(0, 400),
 		on_view: onView(),
 		code_mode: code.length ? codeMode : "off",
-		...cast.length ? { participants: cast } : {}
+		...cast.length ? { participants: cast } : {},
+		...presenterStyleNow() ? { presenter_style: presenterStyleNow() } : {}
 	};
 }
 /** The code's lines, as targets: the file executing now (round the running line, when it is long). */
@@ -37147,6 +37168,8 @@ function buildChatContext() {
 		if (coachEngine && typeof coachEngine.status === "function") runtime.coach = coachEngine.status();
 	} catch {}
 	if (presenterOn()) runtime.presenter = true;
+	const manner = presenterStyleNow();
+	if (manner) runtime.presenterStyle = manner;
 	const session = participants();
 	if (session.length) {
 		const label = (id) => window.GeminiVoiceCharacterSelector?.CHARACTER_OPTIONS.find((o) => o.id === id)?.label;
@@ -37373,7 +37396,8 @@ function initChatTtsControls() {
 				"read",
 				"perform",
 				"silent"
-			].includes(selectedTtsMode) ? selectedTtsMode : "read"
+			].includes(selectedTtsMode) ? selectedTtsMode : "read",
+			style: presenterStyle()
 		}),
 		set: (v) => {
 			if (v.character && v.character !== selectedTtsCharacter) ttsCharacterPicker?.setValue(v.character);
@@ -37384,6 +37408,10 @@ function initChatTtsControls() {
 			if (ttsModeSelect && v.mode) {
 				ttsModeSelect.value = v.mode;
 				ttsModeSelect.dispatchEvent(new Event("change"));
+			}
+			if (v.style !== void 0) {
+				setPresenterStyle(v.style);
+				window.algebenchRefreshPromptContext?.("presenter");
 			}
 			presenterChanged();
 		}
@@ -38448,12 +38476,14 @@ function speechVoice(voice) {
 	if (voice) return {
 		character: voice.character || "joker",
 		voice: voice.voice || "Charon",
-		mode: voice.mode === "perform" ? "perform" : "read"
+		mode: voice.mode === "perform" ? "perform" : "read",
+		style: voice.style ?? ""
 	};
 	return {
 		character: selectedTtsCharacter || "joker",
 		voice: selectedTtsVoice || "Charon",
-		mode: selectedTtsMode === "silent" ? "perform" : selectedTtsMode || "read"
+		mode: selectedTtsMode === "silent" ? "perform" : selectedTtsMode || "read",
+		style: presenterStyle()
 	};
 }
 function requestSpeech(clean, abort, voice) {
@@ -38470,7 +38500,10 @@ function requestSpeech(clean, abort, voice) {
 /** Speech requested before it is needed, by who says it and its text: a walk-through's next beat, fetched while this
 *  one plays. */
 var preparedSpeech = /* @__PURE__ */ new Map();
-var speechKey = (clean, voice) => voice ? `${voice.character}|${voice.voice}|${voice.mode}|${clean}` : clean;
+var speechKey = (clean, voice) => {
+	const v = speechVoice(voice);
+	return `${v.character}|${v.voice}|${v.mode}|${v.style}|${clean}`;
+};
 var dropPreparedSpeech = () => {
 	for (const p of preparedSpeech.values()) p.abort.abort();
 	preparedSpeech.clear();
@@ -43104,6 +43137,7 @@ function setupCodePractice() {
 				...where,
 				scope,
 				...cast.length ? { participants: forExpert() } : {},
+				...presenterStyleNow() ? { presenter_style: presenterStyleNow() } : {},
 				...extra.derivation ?? derivingBrief() ? { derivation: extra.derivation ?? derivingBrief() } : {},
 				...extra.states?.length ? { derivation_states: extra.states } : {},
 				request: proposed ? `Do the fix you just proposed: ${proposed}` : request,
@@ -44352,6 +44386,7 @@ function emojiPicker(value, onPick) {
 	const search = el$2("input", "emoji-search");
 	search.type = "search";
 	search.placeholder = "Search emoji";
+	search.maxLength = 32;
 	search.autocomplete = "off";
 	const tabs = el$2("div", "emoji-tabs");
 	tabs.setAttribute("role", "tablist");
@@ -44653,7 +44688,14 @@ function setupInvite() {
 	const styleIn = el$1("textarea", "invite-style");
 	styleIn.id = "invite-style";
 	styleIn.rows = 3;
-	styleIn.maxLength = 300;
+	styleIn.maxLength = 160;
+	const styleCount = el$1("div", "invite-count");
+	const paintCount = () => {
+		const n = styleIn.value.length;
+		styleCount.textContent = `${n}/160`;
+		styleCount.classList.toggle("near", n > 136);
+	};
+	styleIn.addEventListener("input", paintCount);
 	const taken = el$1("div", "invite-taken", "That name is taken: a role or someone in the session has it.");
 	taken.hidden = true;
 	const reset = el$1("button", "invite-reset", "Use the role’s defaults");
@@ -44669,7 +44711,9 @@ function setupInvite() {
 	const emojiField = el$1("div", "invite-field");
 	emojiField.append(el$1("span", "invite-label", "Emoji"), picker.el);
 	custom.append(field("Name", nameIn), taken, emojiField);
-	const styleField = field("Style", styleIn);
+	const styleWrap = el$1("div", "invite-style-wrap");
+	styleWrap.append(styleIn, styleCount);
+	const styleField = field("Style", styleWrap);
 	styleField.classList.add("invite-style-field");
 	const roleField = field("Role", roleSel);
 	pop.append(head, roleField, summary, custom, styleField, details, actions, full, status);
@@ -44714,6 +44758,7 @@ function setupInvite() {
 		voiceSel.value = cfg.voice;
 		modeSel.value = cfg.mode;
 		styleIn.value = cfg.style;
+		paintCount();
 		styleIn.placeholder = r.custom ? "How it behaves: e.g. grumbles about units, blunt but fair" : "Its attitude and manner";
 		paintReset();
 	};
@@ -44729,6 +44774,7 @@ function setupInvite() {
 		voiceSel.value = p.voice;
 		modeSel.value = p.mode;
 		styleIn.value = p.style ?? "";
+		paintCount();
 		styleIn.placeholder = r.custom ? "How it behaves: e.g. grumbles about units, blunt but fair" : "Its attitude and manner";
 		paintFull();
 		paintReset();
@@ -44754,6 +44800,7 @@ function setupInvite() {
 		voiceSel.value = r.voice;
 		modeSel.value = r.mode;
 		styleIn.value = r.style ?? "";
+		paintCount();
 		remember();
 	});
 	const fill = async () => {
@@ -44828,7 +44875,8 @@ function setupInvite() {
 			(role()?.custom ? nameIn : p ? styleIn : roleSel).focus();
 		}
 	};
-	/** Open the presenter's settings: the chat's own character, voice and delivery, set from here too. */
+	/** Open the presenter's settings: the chat's own character, voice and delivery, set from here too, and an
+	*  optional style on top of its character. */
 	const openPresenter = async (from) => {
 		editing = null;
 		presenterEdit = true;
@@ -44840,9 +44888,9 @@ function setupInvite() {
 		for (const f of [
 			roleField,
 			summary,
-			custom,
-			styleField
+			custom
 		]) f.hidden = true;
+		styleField.hidden = false;
 		pop.hidden = false;
 		btn.setAttribute("aria-expanded", "false");
 		if (!await fill()) return;
@@ -44851,7 +44899,10 @@ function setupInvite() {
 			setCharacter(v.character);
 			voiceSel.value = v.voice;
 			modeSel.value = v.mode;
+			styleIn.value = v.style ?? "";
+			paintCount();
 		}
+		styleIn.placeholder = "Optional, on top of its character: e.g. feels a bit grumpy today";
 		paintFull();
 		paintReset();
 		place();
@@ -44872,8 +44923,8 @@ function setupInvite() {
 	});
 	go.addEventListener("click", () => {
 		if (presenterEdit) {
-			const from = anchorEl, { style: _, ...v } = config();
-			window.algebenchPresenterVoice?.set(v);
+			const from = anchorEl;
+			window.algebenchPresenterVoice?.set(config());
 			close();
 			from.focus();
 			return;
@@ -44962,7 +45013,7 @@ function setupInvite() {
 		pName.classList.add("editable");
 		pName.tabIndex = 0;
 		pName.setAttribute("role", "button");
-		pName.title = "Change the presenter’s character, voice and delivery";
+		pName.title = "Change the presenter’s character, voice, delivery and style";
 		pName.setAttribute("aria-label", pName.title);
 		const editPresenter = () => {
 			if (presenterEdit && !pop.hidden) close();
