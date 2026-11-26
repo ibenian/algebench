@@ -37,7 +37,7 @@ import { createDerivationView } from '/code-derivation-view.js';
 import type { LessonFormat } from '/types/lesson.js';
 import type { CodeMark } from '/code-canvas-core.js';
 import { getCursor, getStack } from '/nav-history.js';
-import { forExpert, participants, speakerOf, speakerTag, voiceOf, type Participant } from '/participants.js';
+import { forExpert, lead, participants, speakerOf, speakerTag, voiceOf, type Participant } from '/participants.js';
 
 /** The coach looks again after this long without typing. */
 const IDLE_REVIEW_MS = 5000;
@@ -2501,7 +2501,8 @@ export function setupCodePractice(): void {
             const ownSteps = r.steps.filter(s => !speakerOf(s.speaker, cast));
             for (const step of r.steps) {
                 closeStep();
-                const who = speakerOf(step.speaker, cast), k = ownSteps.indexOf(step);
+                // The presenter muted: its steps are the lead's, said in its voice and tagged with its name, still numbered.
+                const guest = speakerOf(step.speaker, cast), who = guest ?? lead(cast), k = ownSteps.indexOf(step);
                 // Code it: how far it has got, should it be stopped and resumed.
                 if (scope === 'all' && codeItAt?.key === blockKey) {
                     const d = findDerivation(lessonCode(), codeItAt.id), to = d ? resolveImplementation(lessonCode()?.codeFiles ?? [], d.to) : null;
@@ -2512,7 +2513,7 @@ export function setupCodePractice(): void {
                     : scope === 'pair' ? (hintLevel() !== 'direct' ? HINT_LEVELS.find(h => h.level === hintLevel())!.noun : step.code ? 'Next line' : 'Hint') : scope === 'finish' ? 'Finishing the line' : 'Step';
                 const head = el('div', 'cp-assist-head');
                 head.textContent = ownSteps.length > 1 && scope !== 'quiz' && scope !== 'grade' ? `${noun} ${k + 1} of ${ownSteps.length}` : scope === 'next' ? 'Next step' : noun;
-                if (who) { head.replaceChildren(speakerTag(who));body.classList.add('cp-assist-guest');body.style.setProperty('--speaker-hue', String(who.hue)); }
+                if (who) { if (guest) head.replaceChildren(speakerTag(who));else head.prepend(speakerTag(who), ' ');body.classList.add('cp-assist-guest');body.style.setProperty('--speaker-hue', String(who.hue)); }
                 const thought = el('div', 'cp-assist-say');
                 body.append(head, thought);
                 // A step that types nothing points first, then talks; one that types points at what it typed, after.
@@ -2544,7 +2545,7 @@ export function setupCodePractice(): void {
                 // Code it: the code about to change is selected while it is talked about, then changed.
                 if (types && extra.derivation && !step.clear) selectChange(step.code);
                 // "Look here" only when there is something to look at: a step pointing at nothing is talk.
-                head.hidden = scope === 'grade' && !shown && !who;
+                head.hidden = scope === 'grade' && !shown && !guest;
                 // What it draws goes with what it says, as at a board; what is about to be typed isn't there to draw on yet.
                 // Replayed, the code is already there: what it points at and draws goes with the words.
                 recordAct = () => { if (step.select) selectText(step.select, step.select_line);return drawOnCode(step); };

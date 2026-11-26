@@ -43,6 +43,7 @@ export interface Participant extends SpeechVoice {
 export const MAX_PARTICIPANTS = 4;
 const PREFS_KEY = 'algebench-participant-prefs';
 const SESSION_KEY = 'algebench-participants';
+const PRESENTER_KEY = 'algebench-presenter-muted';
 /** Hues for the participants, in the order they join: apart from each other and from the presenter's accent. */
 const HUES = [28, 280, 160, 340];
 
@@ -96,8 +97,11 @@ export const isDefault = (role: Role, cfg: SpeechVoice) => cfg.character === rol
 let session: Participant[] = read<Participant[]>(() => sessionStorage, SESSION_KEY, [])
     .filter(p => p && typeof p.id === 'string' && typeof p.role === 'string' && isMode(p.mode)).slice(0, MAX_PARTICIPANTS);
 
+let presenterOff = read<boolean>(() => sessionStorage, PRESENTER_KEY, false) === true;
+
 function changed() {
     write(() => sessionStorage, SESSION_KEY, session);
+    write(() => sessionStorage, PRESENTER_KEY, presenterOff);
     window.dispatchEvent(new CustomEvent('algebench:participants', {detail: {participants: participants()}}));
 }
 
@@ -135,9 +139,41 @@ export function setMuted(id: string, muted: boolean): void {
     changed();
 }
 
+// ── The presenter, and who stands in for it ──
+
+/** Whether the learner muted the presenter (the chat's own voice). Like a participant's mute, it changes only what
+ *  is generated next. */
+export const presenterMuted = () => presenterOff;
+
+/** Mute or unmute the presenter. Muted, the first unmuted participant presents in its place (see `lead`). */
+export function setPresenterMuted(muted: boolean): void {
+    if (presenterOff === muted) return;
+    presenterOff = muted;
+    changed();
+}
+
+/** Who presents among `cast` (by default, the session now): null for the presenter itself, or, the presenter muted,
+ *  the first unmuted participant, who then says the presenter's lines in its own character and voice (it is no
+ *  longer a separate voice beside it). With no one unmuted, the presenter presents, muted or not: someone must. */
+export function lead(cast: readonly Participant[] = session): Participant | null {
+    if (!presenterOff) return null;
+    const p = cast.find(x => !x.muted);
+    return p ? {...p} : null;
+}
+
+/** A generated dialog's steps with the presenter's lines (an empty or unknown `speaker`) given to the lead, when one
+ *  stands in: who said them is fixed with the dialog, so a replay says them in the same voice. */
+export function withLead<T extends {speaker?: string}>(steps: T[], cast: readonly Participant[] = session): T[] {
+    const l = lead(cast);
+    return l ? steps.map(s => speakerOf(s.speaker, cast) ? s : {...s, speaker: l.id}) : steps;
+}
+
 /** The participants as an expert request names them (`participants` of scene_present and code_assist): the muted
- *  ones left out, so the next dialog is written without them. */
-export const forExpert = (): {id: string; role: string; name: string}[] => session.filter(p => !p.muted).map(({id, role, name}) => ({id, role, name}));
+ *  ones left out, so the next dialog is written without them, and the lead too: it says the presenter's lines. */
+export function forExpert(): {id: string; role: string; name: string}[] {
+    const l = lead();
+    return session.filter(p => !p.muted && p.id !== l?.id).map(({id, role, name}) => ({id, role, name}));
+}
 
 /** The participant who says a step (its `speaker`), or null for the presenter (an empty or unknown speaker), among
  *  `cast`: the participants as they were when the presentation was asked for (by default, the session now). A

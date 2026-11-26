@@ -38,7 +38,7 @@ export { presentCodeSetting };
 export const presenterHasCode = (): boolean => !!codeForPresenter();
 import type { MarkShape } from '/ink-marks.js';
 import { esc, mathHtml, strayMath } from '/presenter-math.js';
-import { attributed, forExpert, participants, speakerOf, speakerTag, voiceOf, type Participant } from '/participants.js';
+import { attributed, forExpert, participants, speakerOf, speakerTag, voiceOf, withLead, type Participant } from '/participants.js';
 import type { Katex } from '/presenter-math.js';
 
 interface Beat { say: string; target: string; part?: string; mark: 'point' | 'circle' | 'underline' | 'check' | 'cross' | 'bracket'; frame: number; write?: string; write_near?: string; write_side?: NoteSide | 'free' | ''; erase?: boolean; arrow_to?: string; arrow_from?: string; arrow_kind?: 'arrow' | 'line' | 'both'; spotlight?: boolean;
@@ -1892,7 +1892,8 @@ export async function presentQuestion(question: string, {joinHistory = true, nar
         (start as Start).code = codePath;
         if (!out.result) { body.textContent = out.reason ?? 'No walk-through came back.';return ''; }
         body.replaceChildren();
-        steps = narrating ? out.result.steps.map(b => ({...b, frame: -1, slider: ''})) : out.result.steps;
+        // The presenter muted: its beats are the lead's, who stands in for it (and so in a replay).
+        steps = withLead(narrating ? out.result.steps.map(b => ({...b, frame: -1, slider: ''})) : out.result.steps, start.cast);
         const said = transcript(body, await playBeats(steps, body, r, beats => { heard = beats;onProgress?.(transcript(body, beats)); }, start.cast));
         addReplay(body, steps, start);
         if (joinHistory) window.algebenchRecordChatTurn?.(question, said);

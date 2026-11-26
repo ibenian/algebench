@@ -30796,6 +30796,7 @@ function mathHtml(body, open, katex) {
 }
 var PREFS_KEY = "algebench-participant-prefs";
 var SESSION_KEY = "algebench-participants";
+var PRESENTER_KEY = "algebench-presenter-muted";
 /** Hues for the participants, in the order they join: apart from each other and from the presenter's accent. */
 var HUES = [
 	28,
@@ -30850,8 +30851,10 @@ function saveRoleConfig(role, cfg) {
 /** Whether a role is set up as its defaults say (nothing of the learner's own). */
 var isDefault = (role, cfg) => cfg.character === role.character && cfg.voice === role.voice && cfg.mode === role.mode;
 var session = read(() => sessionStorage, SESSION_KEY, []).filter((p) => p && typeof p.id === "string" && typeof p.role === "string" && isMode(p.mode)).slice(0, 4);
+var presenterOff = read(() => sessionStorage, PRESENTER_KEY, false) === true;
 function changed() {
 	write(() => sessionStorage, SESSION_KEY, session);
+	write(() => sessionStorage, PRESENTER_KEY, presenterOff);
 	window.dispatchEvent(new CustomEvent("algebench:participants", { detail: { participants: participants() } }));
 }
 /** Who is in the session, in the order they joined. */
@@ -30893,13 +30896,42 @@ function setMuted(id, muted) {
 	} : x);
 	changed();
 }
+/** Whether the learner muted the presenter (the chat's own voice). Like a participant's mute, it changes only what
+*  is generated next. */
+var presenterMuted = () => presenterOff;
+/** Mute or unmute the presenter. Muted, the first unmuted participant presents in its place (see `lead`). */
+function setPresenterMuted(muted) {
+	if (presenterOff === muted) return;
+	presenterOff = muted;
+	changed();
+}
+/** Who presents among `cast` (by default, the session now): null for the presenter itself, or, the presenter muted,
+*  the first unmuted participant, who then says the presenter's lines in its own character and voice (it is no
+*  longer a separate voice beside it). With no one unmuted, the presenter presents, muted or not: someone must. */
+function lead(cast = session) {
+	if (!presenterOff) return null;
+	const p = cast.find((x) => !x.muted);
+	return p ? { ...p } : null;
+}
+/** A generated dialog's steps with the presenter's lines (an empty or unknown `speaker`) given to the lead, when one
+*  stands in: who said them is fixed with the dialog, so a replay says them in the same voice. */
+function withLead(steps, cast = session) {
+	const l = lead(cast);
+	return l ? steps.map((s) => speakerOf(s.speaker, cast) ? s : {
+		...s,
+		speaker: l.id
+	}) : steps;
+}
 /** The participants as an expert request names them (`participants` of scene_present and code_assist): the muted
-*  ones left out, so the next dialog is written without them. */
-var forExpert = () => session.filter((p) => !p.muted).map(({ id, role, name }) => ({
-	id,
-	role,
-	name
-}));
+*  ones left out, so the next dialog is written without them, and the lead too: it says the presenter's lines. */
+function forExpert() {
+	const l = lead();
+	return session.filter((p) => !p.muted && p.id !== l?.id).map(({ id, role, name }) => ({
+		id,
+		role,
+		name
+	}));
+}
 /** The participant who says a step (its `speaker`), or null for the presenter (an empty or unknown speaker), among
 *  `cast`: the participants as they were when the presentation was asked for (by default, the session now). A
 *  participant removed while it plays still says its lines, as it was configured. */
@@ -33468,11 +33500,11 @@ async function presentQuestion(question, { joinHistory = true, narrating = false
 			return "";
 		}
 		body.replaceChildren();
-		steps = narrating ? out.result.steps.map((b) => ({
+		steps = withLead(narrating ? out.result.steps.map((b) => ({
 			...b,
 			frame: -1,
 			slider: ""
-		})) : out.result.steps;
+		})) : out.result.steps, start.cast);
 		const said = transcript(body, await playBeats(steps, body, r, (beats) => {
 			heard = beats;
 			onProgress?.(transcript(body, beats));
@@ -37044,12 +37076,14 @@ function buildChatContext() {
 	const session = participants();
 	if (session.length) {
 		const label = (id) => window.GeminiVoiceCharacterSelector?.CHARACTER_OPTIONS.find((o) => o.id === id)?.label;
+		const standIn = lead(session);
 		runtime.sessionContributors = session.map((p) => ({
 			id: p.id,
 			role: p.role,
 			name: p.name,
 			character: String(label(p.character) ?? p.character),
-			muted: !!p.muted
+			muted: !!p.muted,
+			...p.id === standIn?.id ? { presenting: true } : {}
 		}));
 	}
 	ctx.runtime = runtime;
@@ -37058,20 +37092,30 @@ function buildChatContext() {
 window.algebenchBuildChatContext = buildChatContext;
 window.addEventListener("algebench:participants", () => window.algebenchRefreshPromptContext?.("participants"));
 /** The reply's steps (`[{say, speaker}]`, as the server split its speaker markers), as lines with who says them:
-*  only contributors in the session and unmuted (the server checked too; one may have left meanwhile). Null when no
+*  only contributors in the session and unmuted (the server checked too; one may have left meanwhile). The presenter
+*  muted, the main AI's lines (a reply without markers is one) are the lead's, who stands in for it. Null when no
 *  contributor speaks: the reply is the main AI's alone, as before. */
-function replySegments(steps) {
-	if (!Array.isArray(steps)) return null;
-	const cast = participants(), out = [];
+function replySegments(steps, text) {
+	const cast = participants(), standIn = lead(cast);
+	if (!Array.isArray(steps)) return standIn && text.trim() ? [{
+		say: text.trim(),
+		who: standIn,
+		lead: true
+	}] : null;
+	const out = [];
 	for (const s of steps) {
 		const say = typeof s?.say === "string" ? extractInlineToolCalls(s.say).text.trim() : "";
 		if (!say) continue;
 		const id = typeof s.speaker === "string" ? s.speaker : "";
 		const who = id ? speakerOf(id, cast) : null;
 		if (id && (!who || who.muted)) continue;
-		out.push({
+		out.push(who || !standIn ? {
 			say,
 			who
+		} : {
+			say,
+			who: standIn,
+			lead: true
 		});
 	}
 	return out.some((s) => s.who) ? out : null;
@@ -37079,7 +37123,7 @@ function replySegments(steps) {
 /** A reply in several voices as the history keeps it: with its speaker markers, so the next turns know who said
 *  what (the format the model writes them in). */
 function markedText(segs) {
-	return segs.map((s, i) => s.who ? `[SPEAKER: ${s.who.id}]\n${s.say}` : i ? `[SPEAKER: main]\n${s.say}` : s.say).join("\n\n");
+	return segs.map((s, i) => s.who && !s.lead ? `[SPEAKER: ${s.who.id}]\n${s.say}` : i ? `[SPEAKER: main]\n${s.say}` : s.say).join("\n\n");
 }
 /** The reply's lines in its bubble: the main AI's as any reply, a contributor's tagged with its name, in its colour. */
 function renderSegments(body, segs) {
@@ -37545,7 +37589,7 @@ async function _runTurn(text, { silent, noTools, display, typed, asked }, shown)
 		const reply = extractInlineToolCalls(data.response ?? "");
 		for (const call of reply.calls) if (call.name === "set_preset_prompts" && Array.isArray(call.args.prompts)) setPresetPrompts$1(call.args.prompts.filter((p) => typeof p === "string"));
 		const presenting = (data.toolCalls ?? []).some((tc) => tc.name === "present_walkthrough");
-		const segments = presenting ? null : replySegments(data.steps);
+		const segments = presenting ? null : replySegments(data.steps, reply.text);
 		if (reply.text && !presenting) assistantMsg = addChatMessage("assistant", reply.text);
 		if (assistantMsg && segments) {
 			renderSegments(assistantMsg.querySelector(".msg-body") ?? assistantMsg, segments);
@@ -38238,6 +38282,7 @@ window.algebenchStopTTS = function() {
 };
 /** One voice at a time: whoever speaks last has the page. The others hear this and stop going on. */
 window.algebenchSpeakText = function(text, onEnd, owner = "chat", voice = null) {
+	voice ??= leadVoice();
 	window.dispatchEvent(new CustomEvent("algebench:voice", { detail: { owner } }));
 	if (voice?.mode === "silent") {
 		if (window.algebenchTTSActive?.()) window.algebenchStopTTS();
@@ -38291,6 +38336,9 @@ var silentUntil = 0;
 window.setInterval(() => {
 	setSpeaking(!!ttsPlayer && ttsPlayer.isPlaying() ? soundingSpeaker : silentSpeaker && Date.now() < silentUntil ? silentSpeaker : null);
 }, 120);
+/** The presenter muted: the voice of the participant standing in for it (its character, voice and delivery), for any
+*  speech that is the presenter's (a reply, the coach, a document read aloud). Null: the chat's own voice. */
+var leadVoice = () => voiceOf(lead());
 /** About as long as reading `text` takes: how long a line that is shown but not spoken holds the turn. */
 var readingMs = (text) => Math.min(9e3, Math.max(1500, text.split(/\s+/).length * 260));
 /** The TTS request's character, voice and mode: the given voice's (an invited participant's), else the chat's own. */
@@ -38354,6 +38402,7 @@ function drained(res) {
 /** Fetch the speech for `text` now, to be played by a later algebenchSpeakText of the same text. Two are kept at
 *  most (the beat about to speak and the one after it); an older one is dropped. */
 window.algebenchPrepareSpeech = function(text, voice = null) {
+	voice ??= leadVoice();
 	if (voice?.mode === "silent") return;
 	const clean = speechText(stripGlossaryMarkers(text)), key = speechKey(clean, voice);
 	if (!clean || preparedSpeech.has(key) || !_ensureTTSPlayer()) return;
@@ -43059,7 +43108,7 @@ function setupCodePractice() {
 			const ownSteps = r.steps.filter((s) => !speakerOf(s.speaker, cast));
 			for (const step of r.steps) {
 				closeStep();
-				const who = speakerOf(step.speaker, cast), k = ownSteps.indexOf(step);
+				const guest = speakerOf(step.speaker, cast), who = guest ?? lead(cast), k = ownSteps.indexOf(step);
 				if (scope === "all" && codeItAt?.key === blockKey) {
 					const d = findDerivation(lessonCode(), codeItAt.id), to = d ? resolveImplementation(lessonCode()?.codeFiles ?? [], d.to) : null;
 					if (d && to) codeItAt.done = Math.max(codeItAt.done, derivationProgress(d, to.code, input.value));
@@ -43069,7 +43118,8 @@ function setupCodePractice() {
 				const head = el("div", "cp-assist-head");
 				head.textContent = ownSteps.length > 1 && scope !== "quiz" && scope !== "grade" ? `${noun} ${k + 1} of ${ownSteps.length}` : scope === "next" ? "Next step" : noun;
 				if (who) {
-					head.replaceChildren(speakerTag(who));
+					if (guest) head.replaceChildren(speakerTag(who));
+					else head.prepend(speakerTag(who), " ");
 					body.classList.add("cp-assist-guest");
 					body.style.setProperty("--speaker-hue", String(who.hue));
 				}
@@ -43112,7 +43162,7 @@ function setupCodePractice() {
 				}
 				const shown = !types && !!step.select && selectText(step.select, step.select_line);
 				if (types && extra.derivation && !step.clear) selectChange(step.code);
-				head.hidden = scope === "grade" && !shown && !who;
+				head.hidden = scope === "grade" && !shown && !guest;
 				recordAct = () => {
 					if (step.select) selectText(step.select, step.select_line);
 					return drawOnCode(step);
@@ -44174,18 +44224,22 @@ function setupInvite() {
 			return;
 		}
 		const presenterName = characterLabel(localStorage.getItem("algebenchTtsCharacter") ?? "") || "Presenter";
-		const items = [el$1("span", "participants-label", "In session"), chip("🎙 Presenter", `The presenter: ${presenterName}, the chat’s own character and voice`, "presenter", null)];
+		const off = presenterMuted(), standIn = lead();
+		const presenter = chip("🎙 Presenter", `The presenter: ${presenterName}, the chat’s own character and voice`, "presenter", null);
+		presenter.append(muteButton("the presenter", off, off ? "it presents again from the next dialog" : "the first unmuted participant presents in its place from the next dialog", () => setPresenterMuted(!off)));
+		presenter.classList.toggle("muted", off);
+		if (off) presenter.title += standIn ? ` · muted: ${standIn.name} presents` : " · muted, but no one unmuted can present: it still does";
+		const items = [el$1("span", "participants-label", "In session"), presenter];
 		for (const p of ps) {
 			const c = chip(`${p.emoji ? `${p.emoji} ` : ""}${p.name}`, `${p.name}: ${characterLabel(p.character)} · ${p.voice} · ${modeLabel(p.mode)}`, p.id, p.hue);
-			const m = el$1("button", "participant-mute");
-			m.type = "button";
-			m.setAttribute("aria-pressed", String(!!p.muted));
-			m.innerHTML = p.muted ? MUTED_ICON : SPEAKER_ICON;
-			m.title = p.muted ? `Unmute ${p.name}: it takes part in the next dialogs again` : `Mute ${p.name}: left out of the next dialogs, kept in the session`;
-			m.setAttribute("aria-label", m.title);
-			m.addEventListener("click", () => setMuted(p.id, !p.muted));
+			const m = muteButton(p.name, !!p.muted, p.muted ? "it takes part in the next dialogs again" : "left out of the next dialogs, kept in the session", () => setMuted(p.id, !p.muted));
 			c.classList.toggle("muted", !!p.muted);
 			if (p.muted) c.title += " · muted";
+			if (p.id === standIn?.id) {
+				c.classList.add("leading");
+				c.querySelector(".participant-name").prepend(el$1("span", "participant-lead", "🎙"));
+				c.title += " · presenting in place of the muted presenter";
+			}
 			const x = el$1("button", "participant-remove", "×");
 			x.type = "button";
 			x.title = `Remove ${p.name} from the presentation`;
@@ -44199,6 +44253,17 @@ function setupInvite() {
 		}
 		strip.replaceChildren(...items);
 		lightSpeaker(speakingNow());
+	};
+	/** A chip's mute button: muting only changes what is generated next; what was said plays back as it was. */
+	const muteButton = (who, muted, then, toggle) => {
+		const m = el$1("button", "participant-mute");
+		m.type = "button";
+		m.setAttribute("aria-pressed", String(muted));
+		m.innerHTML = muted ? MUTED_ICON : SPEAKER_ICON;
+		m.title = `${muted ? "Unmute" : "Mute"} ${who}: ${then}`;
+		m.setAttribute("aria-label", m.title);
+		m.addEventListener("click", toggle);
+		return m;
 	};
 	const lightSpeaker = (id) => {
 		for (const c of strip.querySelectorAll(".participant-chip")) {

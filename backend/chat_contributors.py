@@ -10,6 +10,9 @@ call role-plays the main AI and the invited contributors, using the shared conve
 * **Format.** The model marks a contributor's line with ``[SPEAKER: <id>]`` on its own line, and the main AI's with
   ``[SPEAKER: main]``; text before the first marker is the main AI's. Without markers a reply is the main AI's alone,
   exactly as before.
+* **The presenter muted.** The learner may mute the main AI's own voice: the first unmuted contributor then stands in
+  for it (the client marks it ``presenting``). It is not listed as a separate voice; the main AI speaks as it, in its
+  character, and the client gives the main AI's lines to it. A marker naming it is read as the main AI's.
 * **Parsing.** :func:`split_reply` turns a reply into the presentation's own shape, ``steps: [{say, speaker}]``
   (``speaker`` empty for the main AI), keeping only invited, unmuted contributors: a muted, removed or unknown
   speaker's lines are dropped, never shown or voiced. The markers never reach the text shown or spoken.
@@ -44,7 +47,7 @@ def contributors(runtime) -> list[dict]:
     """The invited contributors the client sent (``runtime.sessionContributors``), checked: a known role, a safe id,
     each id once. Each is ``{id, role, name, character, muted}``."""
     raw = (runtime or {}).get("sessionContributors") if isinstance(runtime, dict) else None
-    out, seen = [], set()
+    out, seen, lead = [], set(), False
     for c in raw if isinstance(raw, list) else []:
         if not isinstance(c, dict):
             continue
@@ -52,16 +55,22 @@ def contributors(runtime) -> list[dict]:
         if not _ID.match(cid) or role not in ROLES or cid in seen or _key(cid) in _MAIN_NAMES:
             continue
         seen.add(cid)
+        muted = bool(c.get("muted"))
+        # One stands in for the muted presenter at most, and never a muted one.
+        presenting = bool(c.get("presenting")) and not muted and not lead
+        lead = lead or presenting
         out.append({"id": cid, "role": role, "name": str(c.get("name") or ROLES[role].label)[:40],
-                    "character": str(c.get("character") or "")[:60], "muted": bool(c.get("muted"))})
+                    "character": str(c.get("character") or "")[:60], "muted": muted, "presenting": presenting})
     return out[:MAX_CONTRIBUTORS]
 
 
 def contributors_section(runtime) -> str:
     """The ``## Session Contributors`` section of the chat's system prompt; empty when no one is invited."""
-    cs = contributors(runtime)
+    every = contributors(runtime)
+    lead = next((c for c in every if c["presenting"]), None)
+    cs = [c for c in every if not c["presenting"]]
     if not cs:
-        return ""
+        return _lead_section(lead) if lead else ""
     lines = []
     for c in cs:
         role = ROLES[c["role"]]
@@ -94,6 +103,17 @@ switches back to you. Text before the first marker is yours, and a reply may sta
 Use only the ids listed above, unmuted, and only for spoken lines; never write labels like "Critic:" in the text.
 A reply with no markers is all yours. Earlier replies in the conversation use the same markers: they say who said
 what, so a contributor can follow up on its own words or answer another's.
+""" + (_lead_section(lead) if lead else "")
+
+
+def _lead_section(c: dict) -> str:
+    """What the prompt says when the learner muted the main AI's usual voice and a contributor stands in for it."""
+    character = f", in its character ({c['character']}: personality and manner of speaking, never a name you go by)" if c["character"] else ""
+    return f"""
+## Presenting voice
+The learner muted the usual presenter voice; the {c['name']} presents in its place. You, the main AI, speak as it{character}:
+your lines are said in its voice. You keep the main AI's job (answer, explain, use the tools); its {ROLES[c['role']].label}
+role only colours how you say it. It is not a separate voice: never write a `[SPEAKER: {c['id']}]` line.
 """
 
 
@@ -104,7 +124,8 @@ def _speaker(raw: str, cs: list[dict]) -> str | None:
         return ""
     for c in cs:
         if k in {_key(c["id"]), _key(c["role"]), _key(c["name"]), _key(ROLES[c["role"]].label), _key(c["character"])}:
-            return None if c["muted"] else c["id"]
+            # The stand-in for the muted presenter is the main AI: its lines are the main AI's.
+            return None if c["muted"] else "" if c["presenting"] else c["id"]
     return None
 
 

@@ -7129,7 +7129,7 @@ body.code-fullscreen #viewport { visibility: hidden; }
 .participants-label { font-weight: 700; opacity: .6; text-transform: uppercase; letter-spacing: .06em; font-size: .85em; margin-right: 2px; }
 .participant-chip { --chip: hsl(var(--speaker-hue, 200) 75% 62%); display: inline-flex; align-items: center; gap: 5px; padding: 2px 4px 2px 8px; border-radius: 999px;
     border: 1px solid color-mix(in srgb, var(--chip) 55%, transparent); background: color-mix(in srgb, var(--chip) 12%, transparent); transition: box-shadow .2s, background .2s; }
-.participant-chip.presenter { --chip: #ff5a4e; padding-right: 8px; }
+.participant-chip.presenter { --chip: #ff5a4e; }
 .participant-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--chip); opacity: .55; }
 .participant-chip.speaking { background: color-mix(in srgb, var(--chip) 28%, transparent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--chip) 45%, transparent); }
 .participant-chip.speaking .participant-dot { opacity: 1; animation: participant-talk 0.9s ease-in-out infinite; }
@@ -7148,7 +7148,6 @@ body.code-fullscreen #viewport { visibility: hidden; }
 #status-bar > .participants-strip[hidden] { display: flex !important; visibility: hidden; }
 #status-bar .participants-label { font-size: 9.5px; }
 #status-bar .participant-chip { flex: 0 0 auto; padding: 0 3px 0 7px; line-height: 16px; white-space: nowrap; }
-#status-bar .participant-chip.presenter { padding-right: 7px; }
 #status-bar .participant-dot { width: 6px; height: 6px; }
 #status-bar .participant-remove { font-size: 12px; padding: 0 3px; }
 .participant-mute { border: 0; background: none; color: inherit; opacity: .55; cursor: pointer; padding: 0 2px; line-height: 1; display: inline-flex; align-items: center; }
@@ -7156,6 +7155,9 @@ body.code-fullscreen #viewport { visibility: hidden; }
 .participant-chip.muted { opacity: .55; border-style: dashed; }
 .participant-chip.muted .participant-name { text-decoration: line-through; text-decoration-thickness: 1px; }
 .participant-chip.muted .participant-mute { opacity: 1; color: #ff8a7a; }
+/* Standing in for the muted presenter: it presents, so it is marked with the presenter's mic. */
+.participant-chip.leading { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--chip) 60%, transparent); font-weight: 600; }
+.participant-lead { margin-right: 3px; }
 /* The lit dot is a stop button (invite-ui.ts): a bigger target, and a square while hovered, as a stop sign. */
 .participant-chip.speaking .participant-dot { cursor: pointer; position: relative; }
 .participant-chip.speaking .participant-dot::before { content: ''; position: absolute; inset: -5px; }

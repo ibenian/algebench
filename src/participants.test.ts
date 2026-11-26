@@ -95,3 +95,32 @@ test('a muted participant stays in the session but is left out of what is genera
     assert.deepEqual(P.forExpert().map(p => p.id), [a.id, b.id]);
     for (const p of P.participants()) P.remove(p.id);
 });
+
+test('the presenter muted, the first unmuted participant presents in its place', () => {
+    for (const p of P.participants()) P.remove(p.id);
+    assert.equal(P.lead(), null, 'nobody muted: the presenter presents');
+    const a = P.invite(skeptic, P.roleConfig(skeptic))!;
+    const b = P.invite(student, P.roleConfig(student))!;
+    P.setPresenterMuted(true);
+    assert.equal(P.presenterMuted(), true);
+    assert.equal(sessionStorage.getItem('algebench-presenter-muted'), 'true');
+    assert.equal(P.lead()?.id, a.id);
+    // The lead says the presenter's lines, so the expert writes no separate lines for it.
+    assert.deepEqual(P.forExpert().map(p => p.id), [b.id]);
+    // A dialog's presenter lines become the lead's; a participant's stay its own.
+    const cast = P.participants();
+    assert.deepEqual(P.withLead([{say: 'x', speaker: ''}, {say: 'y', speaker: b.id}, {say: 'z'}], cast).map(s => s.speaker), [a.id, b.id, a.id]);
+    // The first one muted: the next unmuted one leads.
+    P.setMuted(a.id, true);
+    assert.equal(P.lead()?.id, b.id);
+    assert.deepEqual(P.forExpert(), []);
+    // No one unmuted: the presenter presents anyway.
+    P.setMuted(b.id, true);
+    assert.equal(P.lead(), null);
+    assert.deepEqual(P.withLead([{say: 'x', speaker: ''}]).map(s => s.speaker), ['']);
+    P.setPresenterMuted(false);
+    P.setMuted(a.id, false);
+    assert.equal(P.lead(), null);
+    assert.deepEqual(P.forExpert().map(p => p.id), [a.id]);
+    for (const p of P.participants()) P.remove(p.id);
+});

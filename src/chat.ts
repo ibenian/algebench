@@ -15,7 +15,7 @@
 
 export {};
 
-import { participants, setSpeaking, speakerOf, speakerTag, voiceOf, type Participant } from '/participants.js';
+import { lead, participants, setSpeaking, speakerOf, speakerTag, voiceOf, type Participant } from '/participants.js';
 import { menuPlacement } from '/menu-placement.js';
 import { playbackPosition } from '/step-player.js';
 import { speechText, extractInlineToolCalls } from '/speech-text.js';
@@ -93,7 +93,8 @@ interface ChatMessageElement extends HTMLDivElement {
 }
 
 /** A line of a reply in several voices: what is said, and by whom (null: the main AI). */
-interface ReplySegment { say: string; who: Participant | null }
+/** A line of a reply and who says it; `lead`: the presenter's line, said by the participant standing in for it. */
+interface ReplySegment { say: string; who: Participant | null; lead?: boolean }
 
 // ----- Chat State -----
 let chatHistory: ChatHistoryEntry[] = [];       // [{role: 'user'|'assistant', text: string}]
@@ -575,8 +576,10 @@ function buildChatContext(): AlgeBenchChatContext {
     const session = participants();
     if (session.length) {
         const label = (id: string) => window.GeminiVoiceCharacterSelector?.CHARACTER_OPTIONS.find(o => o.id === id)?.label;
+        // The presenter muted: the first unmuted contributor presents in its place (`presenting`), as the main AI.
+        const standIn = lead(session);
         (runtime as Record<string, unknown>).sessionContributors = session.map(p => ({id: p.id, role: p.role, name: p.name,
-            character: String(label(p.character) ?? p.character), muted: !!p.muted}));
+            character: String(label(p.character) ?? p.character), muted: !!p.muted, ...(p.id === standIn?.id ? {presenting: true} : {})}));
     }
 
     ctx.runtime = runtime;
@@ -590,18 +593,20 @@ window.addEventListener('algebench:participants', () => window.algebenchRefreshP
 // ---- A reply in several voices ----
 
 /** The reply's steps (`[{say, speaker}]`, as the server split its speaker markers), as lines with who says them:
- *  only contributors in the session and unmuted (the server checked too; one may have left meanwhile). Null when no
+ *  only contributors in the session and unmuted (the server checked too; one may have left meanwhile). The presenter
+ *  muted, the main AI's lines (a reply without markers is one) are the lead's, who stands in for it. Null when no
  *  contributor speaks: the reply is the main AI's alone, as before. */
-function replySegments(steps: unknown): ReplySegment[] | null {
-    if (!Array.isArray(steps)) return null;
-    const cast = participants(), out: ReplySegment[] = [];
+function replySegments(steps: unknown, text: string): ReplySegment[] | null {
+    const cast = participants(), standIn = lead(cast);
+    if (!Array.isArray(steps)) return standIn && text.trim() ? [{ say: text.trim(), who: standIn, lead: true }] : null;
+    const out: ReplySegment[] = [];
     for (const s of steps as { say?: unknown; speaker?: unknown }[]) {
         const say = typeof s?.say === 'string' ? extractInlineToolCalls(s.say).text.trim() : '';
         if (!say) continue;
         const id = typeof s.speaker === 'string' ? s.speaker : '';
         const who = id ? speakerOf(id, cast) : null;
         if (id && (!who || who.muted)) continue;
-        out.push({ say, who });
+        out.push(who || !standIn ? { say, who } : { say, who: standIn, lead: true });
     }
     return out.some(s => s.who) ? out : null;
 }
@@ -609,7 +614,7 @@ function replySegments(steps: unknown): ReplySegment[] | null {
 /** A reply in several voices as the history keeps it: with its speaker markers, so the next turns know who said
  *  what (the format the model writes them in). */
 function markedText(segs: ReplySegment[]): string {
-    return segs.map((s, i) => s.who ? `[SPEAKER: ${s.who.id}]\n${s.say}` : i ? `[SPEAKER: main]\n${s.say}` : s.say).join('\n\n');
+    return segs.map((s, i) => s.who && !s.lead ? `[SPEAKER: ${s.who.id}]\n${s.say}` : i ? `[SPEAKER: main]\n${s.say}` : s.say).join('\n\n');
 }
 
 /** The reply's lines in its bubble: the main AI's as any reply, a contributor's tagged with its name, in its colour. */
@@ -1234,7 +1239,7 @@ async function _runTurn(text: string, { silent, noTools, display, typed, asked }
         // words aren't shown or spoken before it (they would say the same thing twice).
         const presenting = (data.toolCalls ?? []).some(tc => tc.name === 'present_walkthrough');
         // Invited contributors spoke too: the reply's lines, each in its speaker's name and voice.
-        const segments = presenting ? null : replySegments(data.steps);
+        const segments = presenting ? null : replySegments(data.steps, reply.text);
         if (reply.text && !presenting) assistantMsg = addChatMessage('assistant', reply.text);
         if (assistantMsg && segments) {
             renderSegments((assistantMsg.querySelector('.msg-body') ?? assistantMsg) as HTMLElement, segments);
@@ -2003,6 +2008,8 @@ window.algebenchStopTTS = function() {
 
 /** One voice at a time: whoever speaks last has the page. The others hear this and stop going on. */
 window.algebenchSpeakText = function(text, onEnd, owner = 'chat', voice = null) {
+    // The presenter's speech (no voice given), the presenter muted: the participant standing in for it says it.
+    voice ??= leadVoice();
     window.dispatchEvent(new CustomEvent('algebench:voice', {detail: {owner}}));
     // A participant who is silent: shown, not spoken. The voice before it stops, and the turn goes on after about
     // as long as reading the words takes.
@@ -2059,6 +2066,10 @@ window.setInterval(() => {
     setSpeaking(sounding ? soundingSpeaker : silentSpeaker && Date.now() < silentUntil ? silentSpeaker : null);
 }, 120);
 
+/** The presenter muted: the voice of the participant standing in for it (its character, voice and delivery), for any
+ *  speech that is the presenter's (a reply, the coach, a document read aloud). Null: the chat's own voice. */
+const leadVoice = (): SpeechVoice | null => voiceOf(lead());
+
 /** About as long as reading `text` takes: how long a line that is shown but not spoken holds the turn. */
 const readingMs = (text: string) => Math.min(9000, Math.max(1500, text.split(/\s+/).length * 260));
 
@@ -2109,6 +2120,7 @@ function drained(res: Response): Response {
 /** Fetch the speech for `text` now, to be played by a later algebenchSpeakText of the same text. Two are kept at
  *  most (the beat about to speak and the one after it); an older one is dropped. */
 window.algebenchPrepareSpeech = function(text: string, voice: SpeechVoice | null = null): void {
+    voice ??= leadVoice();
     if (voice?.mode === 'silent') return;
     const clean = speechText(stripGlossaryMarkers(text)), key = speechKey(clean, voice);
     if (!clean || preparedSpeech.has(key) || !_ensureTTSPlayer()) return;

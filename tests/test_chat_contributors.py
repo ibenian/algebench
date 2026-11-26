@@ -78,3 +78,23 @@ def test_malformed_markers_do_not_break_the_reply():
     assert steps == [{"say": "A.\n\nB.", "speaker": ""}, {"say": "C.", "speaker": "critic"}]
     assert split_reply("One voice [SPEAKER critic] still.", _rt(CRITIC)) == (None, "One voice  still.")
     assert strip_markers("x [SPEAKER: main] y") == "x  y"
+
+
+# ── The presenter muted ──
+
+def test_a_contributor_presenting_for_the_muted_presenter_is_the_main_ai():
+    lead = {**CRITIC, "presenting": True}
+    s = contributors_section(_rt(lead, EXPLORER))
+    assert "## Presenting voice" in s and "the Critic presents in its place" in s and "Rigor Mind" in s
+    assert "- `critic`" not in s and "- `co_explorer`" in s
+    # Its marker is the main AI's: its lines go to the main AI (the client gives them to it).
+    steps, _ = split_reply("Hi.\n[SPEAKER: critic]\nMore.\n[SPEAKER: co_explorer]\nWhy?", _rt(lead, EXPLORER))
+    assert steps == [{"say": "Hi.\n\nMore.", "speaker": ""}, {"say": "Why?", "speaker": "co_explorer"}]
+    # Alone, it is just the presenting voice: no contributors to list.
+    alone = contributors_section(_rt(lead))
+    assert "## Presenting voice" in alone and "## Session Contributors" not in alone
+
+
+def test_only_one_unmuted_contributor_may_present():
+    got = contributors(_rt({**SKEPTIC_MUTED, "presenting": True}, {**CRITIC, "presenting": True}, {**EXPLORER, "presenting": True}))
+    assert [c["presenting"] for c in got] == [False, True, False]

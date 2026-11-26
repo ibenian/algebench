@@ -12,7 +12,7 @@ import { INVITE_ICON } from '/icons.js';
 import { invokeExpert } from '/expert-client.js';
 import { presenting } from '/presenter.js';
 import { playChime } from '/chime.js';
-import { MAX_PARTICIPANTS, invite, isDefault, loadRoles, participants, remove, roleConfig, saveRoleConfig, setMuted, speakerTag, speakingNow, voiceOf, type DeliveryMode, type Participant, type Role } from '/participants.js';
+import { MAX_PARTICIPANTS, invite, isDefault, lead, loadRoles, participants, presenterMuted, remove, roleConfig, saveRoleConfig, setMuted, setPresenterMuted, speakerTag, speakingNow, voiceOf, type DeliveryMode, type Participant, type Role } from '/participants.js';
 
 const SPEAKER_ICON = '<svg viewBox="0 0 16 16" width="10" height="10" fill="currentColor" aria-hidden="true"><path d="M8 1.3L4.63 4H2.5A1.5 1.5 0 001 5.5v5A1.5 1.5 0 002.5 12h2.13L8 14.7V1.3zm3.74 2.04a4.5 4.5 0 010 9.32l-.55-.96a3.5 3.5 0 000-7.4l.55-.96z"/></svg>';
 const MUTED_ICON = '<svg viewBox="0 0 16 16" width="10" height="10" fill="currentColor" aria-hidden="true"><path d="M8 1.3L4.63 4H2.5A1.5 1.5 0 001 5.5v5A1.5 1.5 0 002.5 12h2.13L8 14.7V1.3z"/><path d="M10.5 5.5l4 5m0-5l-4 5" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round"/></svg>';
@@ -210,19 +210,26 @@ export function setupInvite(): void {
         btn.querySelector('span')!.textContent = ps.length ? `Invite · ${ps.length}` : 'Invite';
         if (!ps.length && !bar) { strip.replaceChildren();return; }
         const presenterName = characterLabel(localStorage.getItem('algebenchTtsCharacter') ?? '') || 'Presenter';
-        const items: HTMLElement[] = [el('span', 'participants-label', 'In session'),
-            chip('🎙 Presenter', `The presenter: ${presenterName}, the chat’s own character and voice`, 'presenter', null)];
+        // The presenter muted: the first unmuted participant presents in its place (with no one to, it still does).
+        const off = presenterMuted(), standIn = lead();
+        const presenter = chip('🎙 Presenter', `The presenter: ${presenterName}, the chat’s own character and voice`, 'presenter', null);
+        presenter.append(muteButton('the presenter', off, off ? 'it presents again from the next dialog'
+            : 'the first unmuted participant presents in its place from the next dialog', () => setPresenterMuted(!off)));
+        presenter.classList.toggle('muted', off);
+        if (off) presenter.title += standIn ? ` · muted: ${standIn.name} presents` : ' · muted, but no one unmuted can present: it still does';
+        const items: HTMLElement[] = [el('span', 'participants-label', 'In session'), presenter];
         for (const p of ps) {
             const c = chip(`${p.emoji ? `${p.emoji} ` : ''}${p.name}`, `${p.name}: ${characterLabel(p.character)} · ${p.voice} · ${modeLabel(p.mode)}`, p.id, p.hue);
             // Muted: kept in the session, left out of the next dialogs; what it said already still plays back.
-            const m = el('button', 'participant-mute');m.type = 'button';
-            m.setAttribute('aria-pressed', String(!!p.muted));
-            m.innerHTML = p.muted ? MUTED_ICON : SPEAKER_ICON;
-            m.title = p.muted ? `Unmute ${p.name}: it takes part in the next dialogs again` : `Mute ${p.name}: left out of the next dialogs, kept in the session`;
-            m.setAttribute('aria-label', m.title);
-            m.addEventListener('click', () => setMuted(p.id, !p.muted));
+            const m = muteButton(p.name, !!p.muted, p.muted ? 'it takes part in the next dialogs again' : 'left out of the next dialogs, kept in the session', () => setMuted(p.id, !p.muted));
             c.classList.toggle('muted', !!p.muted);
             if (p.muted) c.title += ' · muted';
+            // Standing in for the muted presenter: it says the presenter's lines, in its own voice.
+            if (p.id === standIn?.id) {
+                c.classList.add('leading');
+                c.querySelector('.participant-name')!.prepend(el('span', 'participant-lead', '🎙'));
+                c.title += ' · presenting in place of the muted presenter';
+            }
             const x = el('button', 'participant-remove', '×');x.type = 'button';
             x.title = `Remove ${p.name} from the presentation`;x.setAttribute('aria-label', x.title);
             x.addEventListener('click', () => { remove(p.id);playChime('leave'); });
@@ -231,6 +238,16 @@ export function setupInvite(): void {
         }
         strip.replaceChildren(...items);
         lightSpeaker(speakingNow());
+    };
+    /** A chip's mute button: muting only changes what is generated next; what was said plays back as it was. */
+    const muteButton = (who: string, muted: boolean, then: string, toggle: () => void) => {
+        const m = el('button', 'participant-mute');m.type = 'button';
+        m.setAttribute('aria-pressed', String(muted));
+        m.innerHTML = muted ? MUTED_ICON : SPEAKER_ICON;
+        m.title = `${muted ? 'Unmute' : 'Mute'} ${who}: ${then}`;
+        m.setAttribute('aria-label', m.title);
+        m.addEventListener('click', toggle);
+        return m;
     };
     const lightSpeaker = (id: string | null) => {
         for (const c of strip.querySelectorAll<HTMLElement>('.participant-chip')) {
