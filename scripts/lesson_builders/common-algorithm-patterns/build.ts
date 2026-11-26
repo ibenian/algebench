@@ -155,6 +155,8 @@ const withTip = (sceneId: string) => (el: Json): Json => {
 interface PatternScene {
     id: string; title: string; markdown: string; prompt: string; file: string; source: string;
     trace: Frame[]; input: Json; elements: Json[]; cameraX?: number;
+    /** The run step's title, naming the problem the code solves; "Run the algorithm" without one. */
+    runTitle?: string;
     /** For a recursive function: the line a call lands on; the trace's `calls` column lists waiting call sites. */
     callEntryLine?: number;
     /** Values for the code's names the trace doesn't record (codeRef.codeNames): name → expression. */
@@ -262,7 +264,7 @@ function pattern(p: PatternScene) {
         steps: [...prep.map((x, i) => (i ? { ...x.step, remove: CLEAR } : x.step)), {
             ...(prep.length ? { remove: CLEAR, codeRef: runRef } : {}),
             // The caption narrates the current step, as in the database lab; description is the fallback.
-            id: 'run', title: 'Run the algorithm', description: 'Follow the highlighted code line with the execution player.', descriptionExpr: tr('message'),
+            id: 'run', title: p.runTitle ?? 'Run the algorithm', description: 'Follow the highlighted code line with the execution player.', descriptionExpr: tr('message'),
             sliders: [{ id: 'frame', label: 'Execution state', min: 0, max: p.trace.length - 1, step: 1, default: 0 }],
             add: p.elements.map(withTip(p.id)),
         }, ...after.map(x => ({ ...x.step, remove: CLEAR })), ...(p.more?.steps ?? [])],
@@ -1295,6 +1297,7 @@ ${MD_TAIL}
 // ── Sliding window ──
 pattern({
     id: 'sliding-window', title: 'Slide a window (sliding window)', file: 'sliding_window.py', source: SLIDING_WINDOW_SOURCE,
+    runTitle: 'Largest sum of k in a row (max_window_sum)',
     input: { nums: IN.slidingWindow.nums, k: IN.slidingWindow.k }, trace: slidingWindowTrace(IN.slidingWindow.nums, IN.slidingWindow.k),
     sections: [
         section(SLIDING_WINDOW_SOURCE, 'sw-first', 'Sum the first window', 'def max_window_sum(', 'best = window', {

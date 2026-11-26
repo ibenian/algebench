@@ -8406,7 +8406,7 @@
           ],
           "codeRef": {"file": "sliding-window", "lineExpr": "dataTable('trace', frame, 'line')"},
           "id": "run",
-          "title": "Run the algorithm",
+          "title": "Largest sum of k in a row (max_window_sum)",
           "description": "Follow the highlighted code line with the execution player.",
           "descriptionExpr": "dataTable('trace', frame, 'message')",
           "sliders": [
