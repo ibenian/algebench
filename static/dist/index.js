@@ -37436,26 +37436,22 @@ function setupChat() {
 		}
 		if (e.key === "Enter" && !e.shiftKey) {
 			e.preventDefault();
-			const text = input.value.trim();
-			if (text && !chatSending) {
-				input.value = "";
-				input.style.height = "auto";
-				sendTyped(text);
-			}
+			sendNow();
 		}
 	});
+	const sendNow = () => {
+		const text = input.value.trim();
+		if (!text) return;
+		input.value = "";
+		input.style.height = "auto";
+		stopReplyAndVoice();
+		sendTyped(text);
+	};
 	input.addEventListener("input", () => {
 		input.style.height = "auto";
 		input.style.height = Math.min(input.scrollHeight, 120) + "px";
 	});
-	sendBtn.addEventListener("click", () => {
-		const text = input.value.trim();
-		if (text && !chatSending) {
-			input.value = "";
-			input.style.height = "auto";
-			sendTyped(text);
-		}
-	});
+	sendBtn.addEventListener("click", sendNow);
 }
 function initChatTtsControls() {
 	const lib = window.GeminiVoiceCharacterSelector;
@@ -40858,30 +40854,34 @@ function setupCodePractice() {
 	total.addEventListener("focus", showScoreTip);
 	total.addEventListener("blur", hideScoreTip);
 	total.addEventListener("click", (e) => e.stopPropagation());
+	/** A cheer over the editor, once per `id` for this attempt; a section's fades, the whole block's stays until the block changes. */
+	function showCheer(id, text, big = false) {
+		if (attempt.celebrated.includes(id)) return;
+		attempt.celebrated.push(id);
+		persist();
+		cheer.textContent = text;
+		cheer.classList.toggle("big", big);
+		cheer.hidden = false;
+		cheer.classList.remove("pop", "fading");
+		cheer.offsetWidth;
+		cheer.classList.add("pop");
+		clearTimeout(cheerTimer);
+		if (!big) cheerTimer = window.setTimeout(() => {
+			cheer.classList.add("fading");
+			cheerTimer = window.setTimeout(() => {
+				cheer.hidden = true;
+			}, 600);
+		}, 4e3);
+	}
+	/** The parts of each block the coach found fully correct by meaning (a section's id; '*' the whole block). */
+	const meaningOk = /* @__PURE__ */ new Map();
 	/** Lines just typed exactly flash; a section or the block reaching 100% is congratulated, once. */
 	function cheerFor(before, after) {
 		after.typed.forEach((t, j) => {
 			if (t.exact && !before.typed[j]?.exact) gutter.children[j]?.classList.add("cp-flash");
 		});
 		const was = new Map(before.sections.map((s) => [s.id, s.score]));
-		const say = (id, text, big = false) => {
-			if (attempt.celebrated.includes(id)) return;
-			attempt.celebrated.push(id);
-			persist();
-			cheer.textContent = text;
-			cheer.classList.toggle("big", big);
-			cheer.hidden = false;
-			cheer.classList.remove("pop", "fading");
-			cheer.offsetWidth;
-			cheer.classList.add("pop");
-			clearTimeout(cheerTimer);
-			if (!big) cheerTimer = window.setTimeout(() => {
-				cheer.classList.add("fading");
-				cheerTimer = window.setTimeout(() => {
-					cheer.hidden = true;
-				}, 600);
-			}, 4e3);
-		};
+		const say = showCheer;
 		for (const s of after.sections) if (s.score === 100 && was.get(s.id) !== 100) say(`section:${s.id}`, `🎉 “${s.title}” — 100%, from memory!`);
 		const names = after.renamed ? ", with names of your own" : "";
 		if (after.total === 100 && before.total !== 100) say("block", `🏆 The whole block, typed from memory${names}: 100%! Brilliant.`, true);
@@ -41026,6 +41026,11 @@ function setupCodePractice() {
 		reportGrip.classList.toggle("fresh", report.hidden === true);
 		const perfect = r.verdict === "correct" && r.score === 100;
 		if (perfect) canvas.clearCrosses();
+		const ok = meaningOk.get(key) ?? /* @__PURE__ */ new Set();
+		meaningOk.set(key, ok);
+		if (perfect) ok.add(focus?.id ?? "*");
+		else ok.delete(focus?.id ?? "*");
+		if (!attempt.celebrated.includes("block") && (ok.has("*") || sections.length > 0 && sections.every((sec) => ok.has(sec.id)))) showCheer("meaning", "🏆 Correct: the whole block works, written your own way. Well done!", true);
 		reportGrip.classList.toggle("perfect", perfect);
 		const about = el("span", "cp-report-about");
 		about.textContent = focus ? focus.title : "The whole block";
@@ -41748,7 +41753,7 @@ function setupCodePractice() {
 			on: () => pairing,
 			icon: "🤝",
 			label: () => "Pairing",
-			title: "Pair with me: you type, the assistant helps as the Hints level says. End pairing, or another choice, ends it"
+			title: "Pair with me: you type, the assistant helps as the Hints level says. × or another choice ends it"
 		}
 	];
 	function paintModes() {
@@ -42304,17 +42309,6 @@ function setupCodePractice() {
 			line("finish", "Finish this line", "I finish the line you are on (it counts as AI-typed), then start the next");
 			line("fix", "Fix it", "I fix what is wrong in your code, deleting what doesn't belong, and write nothing new. We keep pairing");
 			if (input.value.trim()) row.append(compareChoice());
-			const end = el("button", "cp-help-btn cp-quiz-end");
-			end.type = "button";
-			end.textContent = "End pairing";
-			end.title = "Stop pairing";
-			end.addEventListener("click", () => {
-				pairing = false;
-				modesChanged();
-				clearTimeout(pairIdle);
-				offerHelp(message("assistant", Object.assign(el("div", ""), { textContent: "OK, no more pairing. Here if you need me." })));
-			});
-			row.append(end);
 			return row;
 		}
 		const focus = focusNow();
@@ -43611,6 +43605,7 @@ function setupCodePractice() {
 				if (step?.say && speakOn()) window.algebenchPrepareSpeech?.(step.say.replace(/[`*_]/g, ""), voiceOf(speakerOf(step.speaker, cast) ?? lead(cast)));
 			};
 			for (const [at, step] of r.steps.entries()) {
+				if (!step.say?.trim() && !step.explain?.trim() && !step.code && !step.clear && !step.select) continue;
 				prepare(r.steps[at + 1]);
 				closeStep();
 				const guest = speakerOf(step.speaker, cast), who = guest ?? lead(cast), k = ownSteps.indexOf(step);
@@ -43732,6 +43727,21 @@ function setupCodePractice() {
 					quiz.card = body;
 				}
 				nextAfter = !!series && !asked;
+			} else if (scope === "pair" && r.complete) {
+				pairing = false;
+				modesChanged();
+				if (deriving?.key === blockKey) {
+					deriving.floor = 99;
+					paintDerivationProgress();
+				}
+				canvas.clearCrosses();
+				const body = bubble("cp-assist-close");
+				body.closest(".chat-msg")?.classList.add("cp-msg-perfect");
+				const badge = el("span", "cp-verdict cp-verdict-correct");
+				badge.textContent = "✓ Correct";
+				const text = el("div", "");
+				body.append(badge, text);
+				if (r.closing) await say(r.closing, text, run);
 			} else if (scope === "pair" || scope === "finish") {
 				if (r.closing && !r.steps.length) {
 					pairing = false;

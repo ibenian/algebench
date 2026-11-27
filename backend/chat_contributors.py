@@ -22,7 +22,7 @@ from __future__ import annotations
 import logging
 import re
 
-from backend.experts.participants import MAX_STYLE, PRESENTER, ROLES
+from backend.experts.participants import ENSEMBLE, MAX_STYLE, PRESENTER, ROLES
 
 log = logging.getLogger(__name__)
 
@@ -107,6 +107,7 @@ How the conversation goes:
 - A MUTED contributor never speaks. If the learner speaks to one, say briefly that it is muted and can be unmuted
   from the session strip; never unmute it yourself and never speak for it.
 - No one else speaks: a contributor not listed here (never invited, or removed) says nothing.
+{ENSEMBLE.replace("`recent_turns` or the conversation", "the conversation")}
 
 Format: put a contributor's line after a marker on a line of its own, `[SPEAKER: {example}]`; `[SPEAKER: main]`
 switches back to you. Text before the first marker is yours, and a reply may start with a contributor's marker.

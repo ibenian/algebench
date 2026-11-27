@@ -17,7 +17,7 @@ from backend.util import reply_language
 from backend.experts.handlers.code_practice.handler import _numbered
 from backend.experts.handlers.code_practice.names import undefined_names
 from backend.experts.modules.code_assist.intent import assist_code
-from backend.experts.participants import chip_in_cue, addressed, brief, presenter_manner, floor_note, floor_first, known, monologue, unheard, unheard_note
+from backend.experts.participants import PAIRED, chip_in_cue, addressed, brief, presenter_manner, floor_note, floor_first, known, monologue, unheard, unheard_note
 from backend.experts.registry import register_handler
 
 from .models import CodeAssistRequest
@@ -45,7 +45,10 @@ PAIR_FLOOR = ("[Director's note, never said aloud: pairing turns are short and t
               "in its role and attitude, giving no more away than your hint level does; several may. Each is heard "
               "now and then across the pairing, not saved for a perfect moment: a turn often has one (the Challenger "
               "on another way to write this line or what it costs, the Skeptic on an input it could break on), "
-              "and a turn without any is fine too.]")
+              "and a turn without any is fine too. " + PAIRED + " Your step points ahead (the next line, or what to fix); a "
+              "participant never does too, or the two say the same thing twice: it takes another angle, on the line just "
+              "written or the idea behind it (why it works, an input it may break on, what it costs, another way), and "
+              "not the angle it took in `recent_turns`: a fresh one each time, or it stays quiet.]")
 
 
 def pair_cue(participants, rnd: random.Random | None = None) -> str:
@@ -529,6 +532,8 @@ def code_assist(req: CodeAssistRequest) -> dict:
     if hinting:
         for step in out.steps:
             within_hint_level(step, req.hint_level, req.typed)
+        # What only pointed or typed, and says nothing, is left with nothing to show once the level takes those away.
+        out.steps = [s for s in out.steps if s.say or s.explain or s.code]
     elif req.scope == "pair":
         for step in out.steps:
             if step.code:

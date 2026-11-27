@@ -770,16 +770,18 @@ function setupChat(): void {
     input.addEventListener('keydown', (e) => {
         // Esc stops the reply being waited for and the voice. (A walk-through ends on Esc by itself: presenter.ts.)
         if (e.key === 'Escape' && !e.isComposing) { if (stopReplyAndVoice()) e.preventDefault(); return; }
-        if (e.key === 'Enter' && !e.shiftKey) {
-            e.preventDefault();
-            const text = input.value.trim();
-            if (text && !chatSending) {
-                input.value = '';
-                input.style.height = 'auto';
-                sendTyped(text);
-            }
-        }
+        if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault();sendNow(); }
     });
+    // Sending cuts in, as Esc would: the reply still coming and the voice stop, and the new question goes once the
+    // stopped turn has wound down (the sender queues it behind it).
+    const sendNow = () => {
+        const text = input.value.trim();
+        if (!text) return;
+        input.value = '';
+        input.style.height = 'auto';
+        stopReplyAndVoice();
+        sendTyped(text);
+    };
 
     // Auto-resize textarea
     input.addEventListener('input', () => {
@@ -787,14 +789,7 @@ function setupChat(): void {
         input.style.height = Math.min(input.scrollHeight, 120) + 'px';
     });
 
-    sendBtn.addEventListener('click', () => {
-        const text = input.value.trim();
-        if (text && !chatSending) {
-            input.value = '';
-            input.style.height = 'auto';
-            sendTyped(text);
-        }
-    });
+    sendBtn.addEventListener('click', sendNow);
 }
 
 function initChatTtsControls(): void {

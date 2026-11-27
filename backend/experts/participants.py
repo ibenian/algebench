@@ -175,6 +175,13 @@ def speaker(value, ids: set[str]) -> str:
     return v if v in ids else ""
 
 
+#: What makes the session feel real, for every voice the one model writes (presentations, pairing, quizzes, the chat).
+ENSEMBLE = """A real session, not a script: each voice stays the same person throughout (its role, attitude and
+manner; what it said before, in `recent_turns` or the conversation, still holds, and it builds on it rather than
+starting over). Lines follow from each other: each answers, takes up or reacts to what was just said, never talks past
+it. Each line teaches: it adds something the learner did not have a moment ago (a reason, a case, a doubt worth
+settling, another way), and no idea is said twice, by the same voice or another."""
+
 SHARED_FLOOR = """
 Others are in this session with you, listed in `participants` (one per line: `id: name (role): what they do`). The
 learner invited them to hear them, so this is a conversation, not a monologue: you are the presenter and lead, each
@@ -195,7 +202,8 @@ But when the learner speaks to a participant (by its name or role: "Curious Stud
 answer", "what does the Critic think?"), that participant answers: it takes the floor and says most of the steps,
 pointing, writing and stepping the run as you would, in its role's manner (a Curious Student explains as a learner
 working it out, a Critic as a reviewer); it speaks FIRST, with no opening line of yours before it (no `plan` said
-by you, no handing over, no introducing it), and you only react or close briefly, and the others may stay quiet. Never write a speaker's name or a label like "Skeptic:" inside what is said."""
+by you, no handing over, no introducing it), and you only react or close briefly, and the others may stay quiet. Never write a speaker's name or a label like "Skeptic:" inside what is said.
+""" + ENSEMBLE
 
 
 _JUMPS_IN = re.compile(r"\s*\bJumps in:.*$", re.I | re.S)
@@ -301,6 +309,11 @@ def with_participants(sig: type["dspy.Signature"], step_model: type[BaseModel], 
             .with_updated_fields("steps", type_=list[spoken(step_model)])
             .with_instructions(f"{sig.instructions}\n{SHARED_FLOOR}{extra}"))
 
+
+#: A participant chipping in on a short turn (pairing, a quiz): its line and the presenter's must fit together.
+PAIRED = ("Its line and yours make one exchange: it adds something of its own (never your question again in other "
+          "words, never the answer to what you ask the learner), and the two follow from each other: when it comes "
+          "first, your step takes it up; when it comes after, it reacts to what you said.")
 
 #: How often a short turn (pairing, a quiz question) invites one participant, picked at random, to chip in: left to
 #: itself the model keeps short turns its own, and a participant whose tendency rarely fits one is never heard.

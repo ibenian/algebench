@@ -180,6 +180,9 @@ def clean_steps(raw, *, talk_only: bool = False, drafts: bool = True, editor: st
         code, select = clean_code(s.code), str(s.select or "").strip("\n")
         if talk_only or who:
             code = ""
+        # A participant's step that says nothing is nothing: it would show as an empty bubble with its name.
+        if who and not _clean(s.say) and not _clean(s.explain):
+            continue
         erase = {int(k) for k in (s.erase or []) if str(k).lstrip("-").isdigit()}
         # Emptying the editor, as the learner asked: the one step whose empty code is typed (everything deleted).
         clear = bool(getattr(s, "clear", False)) and not talk_only and not who and bool(before.strip())

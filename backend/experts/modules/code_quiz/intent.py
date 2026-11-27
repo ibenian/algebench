@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field, SerializeAsAny
 from backend.experts.llm_config import make_adapter, retry_on_parse_error, scoped_lm
 from backend.experts.modules.code_assist.intent import _clean, clean_steps
 from backend.experts.modules.code_assist.signature import AssistStep
-from backend.experts.participants import with_participants
+from backend.experts.participants import PAIRED, with_participants
 from backend.util.model_errors import model_error_message
 
 from .signature import QuizAskSig, QuizGradeSig
@@ -65,7 +65,8 @@ class _Predict(dspy.Module):
 QUIZ_FLOOR = """
 Here the steps set the question up (or explain the verdict); a participant may chip in a step of its own there, by its
 tendency and as the moment fits (a doubt about the code, another way to see it, a follow-up on the learner's answer),
-typing nothing. `plan`, `question` and `feedback` are yours, and a participant never gives the answer away."""
+typing nothing. `plan`, `question` and `feedback` are yours, and a participant never gives the answer away, nor
+asks your question for you or in other words. """ + PAIRED
 #: With participants: the most steps their lines add.
 SHARED_EXTRA_STEPS = 3
 

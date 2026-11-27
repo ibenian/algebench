@@ -46,3 +46,12 @@ def test_the_voice_hears_the_style_without_its_jumps_in():
     assert voice_style("Dry humour. Jumps in: often.") == "Dry humour."
     assert "Jumps in" not in voice_style(ROLES["challenger"].style)
     assert voice_style("Just calm.") == "Just calm."
+
+
+def test_a_participant_step_that_says_nothing_is_dropped():
+    from backend.experts.modules.code_assist.intent import clean_steps
+    from backend.experts.modules.code_assist.signature import AssistStep
+    from backend.experts.participants import spoken
+    Step = spoken(AssistStep)
+    steps = clean_steps([Step(speaker="curious_student", say=""), Step(speaker="", say="Done.")], speakers={"curious_student"})
+    assert [(s.speaker, s.say) for s in steps] == [("", "Done.")]
