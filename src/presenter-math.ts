@@ -32,6 +32,9 @@ export function strayMath(plain: string, katex?: Katex): string {
  */
 export function mathHtml(body: string, open: boolean, katex?: Katex): string {
     if (!katex) return esc(body);
+    // A quote escaped as in a string (`\text{\'a\'}`): a plain quote. To KaTeX \' is an accent, and one with no
+    // letter to sit on fails the whole formula.
+    body = body.replace(/\\(['"])/g, '$1');
     const tries = [body];
     if (open) {
         let cut = body;

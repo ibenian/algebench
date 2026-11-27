@@ -314,6 +314,8 @@ def clean_steps(raw, refs: set[str], frames: int, left=None, problems: list[str]
         except (TypeError, ValueError):
             frame = -1
         write = _DSPY_MARKER.sub("", str(s.write or "")).strip().splitlines()[0][:MAX_WRITE] if str(s.write or "").strip() else ""
+        # A quote escaped as in a string literal (\text{\'a\'}): KaTeX reads \' as an accent and fails the formula.
+        write = re.sub(r"\\(['\"])", r"\1", write)
         board = _notes(s.board)
         written |= {_note_key(t) for t in [write, *board] if t}
         if s.erase:

@@ -26,3 +26,8 @@ test('words inside open braces stay in the formula; words outside stay text', ()
     assert.equal(strayMath('so \\text{rate} = \\frac{limit}{period} tokens a second', katex), 'so «\\text{rate} = \\frac{limit}{period}» tokens «a» second');
     assert.equal(strayMath('the rate-limit is \\le 3 per user', katex), 'the rate-limit is «\\le 3» per user');
 });
+
+test("a quote escaped as in a string is set as a plain quote, not KaTeX's accent", async () => {
+    const { mathHtml } = await import('/presenter-math.js');
+    assert.equal(mathHtml("i = 0, \\text{text}[0] = \\text{\\'a\\'}", false, katex), "«i = 0, \\text{text}[0] = \\text{'a'}»");
+});

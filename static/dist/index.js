@@ -30788,6 +30788,7 @@ function strayMath(plain, katex) {
 */
 function mathHtml(body, open, katex) {
 	if (!katex) return esc$1(body);
+	body = body.replace(/\\(['"])/g, "$1");
 	const tries = [body];
 	if (open) {
 		let cut = body;
