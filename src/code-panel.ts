@@ -17,7 +17,7 @@ const NODE_SNIPPET_LINES=10;
 import { analyzeCode, codeLanguage, lineReferences, setSymbolHover, hoveredSymbols, hoveredCodeLine, codeLineKey, symbolValues, rowSymbolKeys, usesAt, useSentence, definitionAt } from '/code-symbols.js';
 import { labelsForSymbol, labelsForCodeLine } from '/labels.js';
 import { showCodeSymbolTooltip, hideCodeTooltip } from '/label-tooltip.js';
-import { KG_ICON, GOTO_ICON } from '/icons.js';
+import { KG_ICON, GOTO_ICON, WINDOW_FULLSCREEN_ICON } from '/icons.js';
 import type { CodeTooltipAsk } from '/label-tooltip.js';
 import type { CodeReference, CodeFunction, CodeCall, CodeUse, CodeUseKind, CodeUseNote } from '/code-symbols.js';
 import type { CodeFile, FileTree } from '/code-panel-model.js';
@@ -274,6 +274,13 @@ export function setupCodePanel(): void {
     hideCode.setAttribute('aria-label','Hide code');hideCode.setAttribute('aria-pressed','false');
     hideCode.innerHTML=HIDE_CODE_ICON;
     hideCode.addEventListener('click',()=>{if(selected)setHidden(!veiled);});
+    // Type along in focus mode, from the read-only code: one click to type the running block (Type along's own focus
+    // switch). Shown only while Type along has a block to practise here.
+    const typeAlong=document.createElement('button');typeAlong.type='button';typeAlong.className='code-hide-btn code-typealong-btn';
+    typeAlong.title='Type along: type this code from memory, in focus mode';typeAlong.setAttribute('aria-label',typeAlong.title);
+    typeAlong.innerHTML=WINDOW_FULLSCREEN_ICON;typeAlong.hidden=true;
+    typeAlong.addEventListener('click',()=>window.dispatchEvent(new CustomEvent('algebench:practicefocus')));
+    window.addEventListener('algebench:practiceavailable',e=>{typeAlong.hidden=!(e as CustomEvent<{available:boolean}>).detail.available;});
     const copyFile=copyButton('code-copy-file','Copy the whole file',()=>selected?.source??'');
     const fullButton=document.createElement('button');fullButton.type='button';fullButton.className='code-full-btn';
     codeFullscreen(fullButton);
@@ -282,7 +289,7 @@ export function setupCodePanel(): void {
     // How the panel looks (font size, fullscreen, settings) is one group: when the bar wraps, the three go together.
     const viewTools=document.createElement('span');viewTools.className='code-view-tools';
     viewTools.append(fontTools(),fullButton,viewSettingsMenu());
-    titleTools.append(modes,hideCode,copyFile,ask,codePromptsMenu(),viewTools);
+    titleTools.append(modes,hideCode,typeAlong,copyFile,ask,codePromptsMenu(),viewTools);
     title.append(titleText,titleTools);
     // The edge between the file list and the code resizes them, as Type along's top edge does: the code starts at
     // its usual height; a drag gives it more or less room (kept per browser), a double-click restores it.

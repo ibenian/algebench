@@ -28601,6 +28601,17 @@ function setupCodePanel() {
 	hideCode.addEventListener("click", () => {
 		if (selected) setHidden(!veiled);
 	});
+	const typeAlong = document.createElement("button");
+	typeAlong.type = "button";
+	typeAlong.className = "code-hide-btn code-typealong-btn";
+	typeAlong.title = "Type along: type this code from memory, in focus mode";
+	typeAlong.setAttribute("aria-label", typeAlong.title);
+	typeAlong.innerHTML = WINDOW_FULLSCREEN_ICON;
+	typeAlong.hidden = true;
+	typeAlong.addEventListener("click", () => window.dispatchEvent(new CustomEvent("algebench:practicefocus")));
+	window.addEventListener("algebench:practiceavailable", (e) => {
+		typeAlong.hidden = !e.detail.available;
+	});
 	const copyFile = copyButton("code-copy-file", "Copy the whole file", () => selected?.source ?? "");
 	const fullButton = document.createElement("button");
 	fullButton.type = "button";
@@ -28611,7 +28622,7 @@ function setupCodePanel() {
 	const viewTools = document.createElement("span");
 	viewTools.className = "code-view-tools";
 	viewTools.append(fontTools(), fullButton, viewSettingsMenu());
-	titleTools.append(modes, hideCode, copyFile, ask, codePromptsMenu(), viewTools);
+	titleTools.append(modes, hideCode, typeAlong, copyFile, ask, codePromptsMenu(), viewTools);
 	title.append(titleText, titleTools);
 	const split = document.createElement("div");
 	split.className = "code-tree-resize";
@@ -40185,6 +40196,7 @@ function setupCodePractice() {
 	/** The derivation this block is being worked through (Code it / Let me code), while Type along stays on it. */
 	let deriving = null;
 	let focused = false, setFocus = () => {};
+	let wasHidden = true;
 	let clearQuestion = () => {}, questionAnswered = () => {};
 	const focusReportDefault = () => Math.round(window.innerHeight * .34);
 	let attempt = {
@@ -40523,6 +40535,10 @@ function setupCodePractice() {
 		if (v) shownPlace = place;
 		if (!v && focused && state.currentSceneIndex !== shownScene) setFocus(false);
 		root.hidden = !v && !focused;
+		if (root.hidden !== wasHidden) {
+			wasHidden = root.hidden;
+			window.dispatchEvent(new CustomEvent("algebench:practiceavailable", { detail: { available: !root.hidden } }));
+		}
 		docToggle.hidden = false;
 		docHead.classList.add("side-section-foldable");
 		foldDoc(!!prefs.docFolded);
@@ -44163,6 +44179,9 @@ function setupCodePractice() {
 	focusBtn.addEventListener("click", (e) => {
 		e.stopPropagation();
 		setFocus(!focused);
+	});
+	window.addEventListener("algebench:practicefocus", () => {
+		if (!root.hidden) setFocus(true);
 	});
 	window.addEventListener("algebench:chatopen", () => setFocus(false));
 	const presenterSwitch = document.getElementById("presenter-toggle-btn");

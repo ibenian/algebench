@@ -5712,6 +5712,7 @@ html[data-theme*="light"] .plan-panel { --plan-done: #2f8a55; }
 [aria-pressed="true"] > .code-hide-icon .code-hide-slash { display: inline; }
 .cp-tool > .code-hide-icon { width: 13px; height: 13px; margin-right: 5px; vertical-align: -2px; }
 .code-hide-btn[aria-pressed="true"] { opacity: 1; color: var(--accent-color); background: color-mix(in srgb, var(--accent-color) 22%, transparent); }
+.code-typealong-btn[hidden] { display: none; }
 /* Font size, fullscreen and settings stay on one line together when the title bar's tools wrap. */
 .code-view-tools { flex: none; display: inline-flex; flex-wrap: nowrap; align-items: center; gap: 8px; }
 /* The code's font size: A−, the size, A+, as on Type along's editor. */

@@ -188,8 +188,8 @@ attitude its line gives (its `Attitude:`), in what it says and how it says it.
 But when the learner speaks to a participant (by its name or role: "Curious Student, explain this", "let the Skeptic
 answer", "what does the Critic think?"), that participant answers: it takes the floor and says most of the steps,
 pointing, writing and stepping the run as you would, in its role's manner (a Curious Student explains as a learner
-working it out, a Critic as a reviewer); you only open, react or close briefly, and the others may stay quiet. What
-the learner asks of a participant always comes first. Never write a speaker's name or a label like "Skeptic:" inside what is said."""
+working it out, a Critic as a reviewer); it speaks FIRST, with no opening line of yours before it (no `plan` said
+by you, no handing over, no introducing it), and you only react or close briefly, and the others may stay quiet. Never write a speaker's name or a label like "Skeptic:" inside what is said."""
 
 
 def presenter_manner(style: str) -> str:
@@ -230,7 +230,20 @@ def floor_note(to: list[Participant]) -> str:
     """Told to the model when the learner speaks to participants: they take the floor, under their own ids."""
     names = ", ".join(f"{p.name or ROLES[p.role].label} (`speaker`: `{p.id}`)" for p in to)
     return (f"[The learner is speaking to {names}: that participant answers, so most steps, the explanation itself, are "
-            "its own and carry its id as `speaker`; you, the presenter (`speaker` empty), only open or close briefly.]")
+            "its own and carry its id as `speaker`. It speaks first: your `plan` (if you have one) stays empty and the "
+            "first step is its own, with no line of yours before it (no handing over, no introducing it); you, the "
+            "presenter (`speaker` empty), only react or close briefly.]")
+
+
+def floor_first(steps, to: list[Participant], talk_only) -> list:
+    """``steps`` with the presenter's opening lines dropped when the learner spoke to a participant: the steps before
+    that participant's first one that only talk (``talk_only(step)``) go, so it speaks first. A step that does
+    something (types, draws) stays; so do all of them when none is the participant's."""
+    ids = {p.id for p in to}
+    first = next((k for k, s in enumerate(steps) if getattr(s, "speaker", "") in ids), None)
+    if not first:
+        return list(steps)
+    return [s for k, s in enumerate(steps) if k >= first or not talk_only(s)]
 
 
 def holds_floor(steps, to: list[Participant]) -> bool:

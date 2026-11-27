@@ -353,6 +353,7 @@ export function setupCodePractice(): void {
     /** The derivation this block is being worked through (Code it / Let me code), while Type along stays on it. */
     let deriving: {id: string; key: string; floor?: number} | null = null;   // floor: steps Code it has moved past
     let focused = false, setFocus: (on: boolean) => void = () => {};
+    let wasHidden = true;   // root.hidden as last told to the Code panel
     // The Question tool put down (another block, Reset): set once it exists.
     let clearQuestion = () => {}, questionAnswered = () => {};
     const focusReportDefault = () => Math.round(window.innerHeight * .34);
@@ -587,6 +588,8 @@ export function setupCodePractice(): void {
         // Focus mode stays through a moment between steps that runs nothing; another scene without a block ends it.
         if (!v && focused && state.currentSceneIndex !== shownScene) setFocus(false);
         root.hidden = !v && !focused;
+        // The Code panel's Type along button shows while there is a block to type.
+        if (root.hidden !== wasHidden) { wasHidden = root.hidden;window.dispatchEvent(new CustomEvent('algebench:practiceavailable', {detail: {available: !root.hidden}})); }
         // The Doc folds whether or not Type along is shown: the Knowledge Graph and a docked plan share the panel too.
         docToggle.hidden = false;docHead.classList.add('side-section-foldable');
         foldDoc(!!prefs.docFolded);
@@ -3018,6 +3021,8 @@ export function setupCodePractice(): void {
         if (focused) { try { window.history.pushState({...(window.history.state ?? {}), cpFocus: true}, '', window.location.href); } catch { /* as above */ } }
     }, true);
     focusBtn.addEventListener('click', e => { e.stopPropagation();setFocus(!focused); });
+    // The Code panel's Type along button: straight into focus mode on the block shown.
+    window.addEventListener('algebench:practicefocus', () => { if (!root.hidden) setFocus(true); });
     // Anything that opens the chat (an Ask AI anywhere, Cmd-click filling its box) needs it on screen: focus mode
     // covers it, so it ends.
     window.addEventListener('algebench:chatopen', () => setFocus(false));

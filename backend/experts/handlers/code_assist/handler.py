@@ -16,7 +16,7 @@ from backend.util import reply_language
 from backend.experts.handlers.code_practice.handler import _numbered
 from backend.experts.handlers.code_practice.names import undefined_names
 from backend.experts.modules.code_assist.intent import assist_code
-from backend.experts.participants import addressed, brief, presenter_manner, floor_note, known, monologue, unheard, unheard_note
+from backend.experts.participants import addressed, brief, presenter_manner, floor_note, floor_first, known, monologue, unheard, unheard_note
 from backend.experts.registry import register_handler
 
 from .models import CodeAssistRequest
@@ -452,6 +452,12 @@ def code_assist(req: CodeAssistRequest) -> dict:
         again = assist_code(req.scope, editor_text=req.typed, canvas=req.canvas, marks=bool(moves), speakers=speakers, **told)
         if not again.error and again.steps and len(unheard(again.steps, req.participants)) < len(missing):
             out = again
+    # Spoken to, a participant speaks first: the presenter's plan and talk before its first line are not said.
+    to = addressed(req.request, req.participants) if speakers else []
+    if to and any(getattr(s, "speaker", "") in {p.id for p in to} for s in out.steps):
+        out.plan = ""
+        out.steps = floor_first(out.steps, to, lambda s: not getattr(s, "draft", "") and not getattr(s, "draw", None)
+                                and (s.code or "").strip() in ("", req.typed.strip()))
     if moves:
         # Each step types its own move, worked out here. Too few moves with a step of their own: asked once more,
         # and failing that the moves play with plain words, so Code it never ends with nothing.
