@@ -561,7 +561,13 @@ export function setupCodePractice(): void {
     function showTarget(v: CodeView) {
         const name = v.file.path.split('/').pop(), blocks = v.running ? v.blocks() : [];
         const label = (from: number, to: number) => `${name} · lines ${from}–${to}`;
-        if (blocks.length < 2) { picker.hidden = true;targetText.hidden = false;targetText.textContent = label(v.from, v.to);return; }
+        if (blocks.length < 2) {
+            // The function being typed, named first: a file name and line numbers say nothing of what the code is.
+            const fn = (blocks.length ? blocks : v.blocks()).find(b => b.from <= v.from && v.to <= b.to)?.name;
+            picker.hidden = true;targetText.hidden = false;
+            const fnEl = el('span', 'cp-target-fn');fnEl.textContent = fn ?? '';
+            targetText.replaceChildren(...(fn ? [fnEl, ` · ${label(v.from, v.to)}`] : [label(v.from, v.to)]));return;
+        }
         const options = blocks.map(b => `${b.from}:${b.to}:${b.name}`).join('|');
         if (picker.dataset.options !== options) {
             picker.dataset.options = options;

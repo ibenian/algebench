@@ -40500,9 +40500,12 @@ function setupCodePractice() {
 		const name = v.file.path.split("/").pop(), blocks = v.running ? v.blocks() : [];
 		const label = (from, to) => `${name} · lines ${from}–${to}`;
 		if (blocks.length < 2) {
+			const fn = (blocks.length ? blocks : v.blocks()).find((b) => b.from <= v.from && v.to <= b.to)?.name;
 			picker.hidden = true;
 			targetText.hidden = false;
-			targetText.textContent = label(v.from, v.to);
+			const fnEl = el("span", "cp-target-fn");
+			fnEl.textContent = fn ?? "";
+			targetText.replaceChildren(...fn ? [fnEl, ` · ${label(v.from, v.to)}`] : [label(v.from, v.to)]);
 			return;
 		}
 		const options = blocks.map((b) => `${b.from}:${b.to}:${b.name}`).join("|");
