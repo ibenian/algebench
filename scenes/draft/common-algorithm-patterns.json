@@ -6214,7 +6214,7 @@
           ],
           "codeRef": {"file": "prefix-sum", "lineExpr": "dataTable('trace', frame, 'line')"},
           "id": "run",
-          "title": "Run the algorithm",
+          "title": "Range sums from running totals (build_prefix, range_sum)",
           "description": "Follow the highlighted code line with the execution player.",
           "descriptionExpr": "dataTable('trace', frame, 'message')",
           "sliders": [
@@ -8106,7 +8106,7 @@
           ],
           "codeRef": {"file": "two-pointers", "lineExpr": "dataTable('trace', frame, 'line')"},
           "id": "run",
-          "title": "Run the algorithm",
+          "title": "A pair with the target sum in a sorted array (two_sum_sorted)",
           "description": "Follow the highlighted code line with the execution player.",
           "descriptionExpr": "dataTable('trace', frame, 'message')",
           "sliders": [
@@ -8943,7 +8943,7 @@
           ],
           "codeRef": {"file": "kadane", "lineExpr": "dataTable('trace', frame, 'line')"},
           "id": "run",
-          "title": "Run the algorithm",
+          "title": "Largest sum of a subarray (max_subarray)",
           "description": "Follow the highlighted code line with the execution player.",
           "descriptionExpr": "dataTable('trace', frame, 'message')",
           "sliders": [
@@ -11473,7 +11473,7 @@
           ],
           "codeRef": {"file": "merge-intervals", "lineExpr": "dataTable('trace', frame, 'line')"},
           "id": "run",
-          "title": "Run the algorithm",
+          "title": "Merge overlapping intervals (merge)",
           "description": "Follow the highlighted code line with the execution player.",
           "descriptionExpr": "dataTable('trace', frame, 'message')",
           "sliders": [
@@ -12755,7 +12755,7 @@
       "steps": [
         {
           "id": "run",
-          "title": "Run the algorithm",
+          "title": "The number that appears once (single_number)",
           "description": "Follow the highlighted code line with the execution player.",
           "descriptionExpr": "dataTable('trace', frame, 'message')",
           "sliders": [
@@ -15557,7 +15557,7 @@
       "steps": [
         {
           "id": "run",
-          "title": "Run the algorithm",
+          "title": "Find a pattern in a text (build_lps, kmp_search)",
           "description": "Follow the highlighted code line with the execution player.",
           "descriptionExpr": "dataTable('trace', frame, 'message')",
           "sliders": [
@@ -19156,7 +19156,7 @@
       "steps": [
         {
           "id": "run",
-          "title": "Run the algorithm",
+          "title": "Days until a warmer day (daily_temperatures)",
           "description": "Follow the highlighted code line with the execution player.",
           "descriptionExpr": "dataTable('trace', frame, 'message')",
           "sliders": [
@@ -20382,7 +20382,7 @@
       "steps": [
         {
           "id": "run",
-          "title": "Run the algorithm",
+          "title": "Max of every window of k (max_sliding_window)",
           "description": "Follow the highlighted code line with the execution player.",
           "descriptionExpr": "dataTable('trace', frame, 'message')",
           "sliders": [
@@ -21510,7 +21510,7 @@
       "steps": [
         {
           "id": "run",
-          "title": "Run the algorithm",
+          "title": "The kth largest number (kth_largest)",
           "description": "Follow the highlighted code line with the execution player.",
           "descriptionExpr": "dataTable('trace', frame, 'message')",
           "sliders": [
@@ -21718,7 +21718,7 @@
       "steps": [
         {
           "id": "run",
-          "title": "Run the algorithm",
+          "title": "Find the duplicate number (find_duplicate)",
           "description": "Follow the highlighted code line with the execution player.",
           "descriptionExpr": "dataTable('trace', frame, 'message')",
           "sliders": [
@@ -22423,7 +22423,7 @@
       "steps": [
         {
           "id": "run",
-          "title": "Run the algorithm",
+          "title": "Reverse a linked list (reverse)",
           "description": "Follow the highlighted code line with the execution player.",
           "descriptionExpr": "dataTable('trace', frame, 'message')",
           "sliders": [
@@ -26187,7 +26187,7 @@
       "steps": [
         {
           "id": "run",
-          "title": "Run the algorithm",
+          "title": "Count the islands (num_islands)",
           "description": "Follow the highlighted code line with the execution player.",
           "descriptionExpr": "dataTable('trace', frame, 'message')",
           "sliders": [
@@ -31224,7 +31224,7 @@
       "steps": [
         {
           "id": "run",
-          "title": "Run the algorithm",
+          "title": "Count connected components (count_components)",
           "description": "Follow the highlighted code line with the execution player.",
           "descriptionExpr": "dataTable('trace', frame, 'message')",
           "sliders": [
@@ -34404,7 +34404,7 @@
       "steps": [
         {
           "id": "run",
-          "title": "Run the algorithm",
+          "title": "All subsets (subsets)",
           "description": "Follow the highlighted code line with the execution player.",
           "descriptionExpr": "dataTable('trace', frame, 'message')",
           "sliders": [
@@ -36186,7 +36186,7 @@
           ],
           "codeRef": {"file": "dynamic-programming", "lineExpr": "dataTable('trace', frame, 'line')"},
           "id": "run",
-          "title": "Run the algorithm",
+          "title": "Most money without robbing two neighbours (rob)",
           "description": "Follow the highlighted code line with the execution player.",
           "descriptionExpr": "dataTable('trace', frame, 'message')",
           "sliders": [
@@ -38544,7 +38544,7 @@
           ],
           "codeRef": {"file": "dp-2d", "lineExpr": "dataTable('trace', frame, 'line')"},
           "id": "run",
-          "title": "Run the algorithm",
+          "title": "Longest common subsequence (lcs)",
           "description": "Follow the highlighted code line with the execution player.",
           "descriptionExpr": "dataTable('trace', frame, 'message')",
           "sliders": [

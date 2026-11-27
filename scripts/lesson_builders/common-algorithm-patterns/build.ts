@@ -865,6 +865,7 @@ PREP['two-pointers'] = (() => {
 pattern({
     prep: PREP['prefix-sum'],
     id: 'prefix-sum', title: 'Running totals (prefix sum)', file: 'prefix_sum.py', source: PREFIX_SOURCE,
+    runTitle: 'Range sums from running totals (build_prefix, range_sum)',
     input: { nums: IN.prefix.nums }, trace: prefixSumTrace(IN.prefix.nums, IN.prefix.queries),
     sections: [
         section(PREFIX_SOURCE, 'p-start', 'Start from the empty sum', 'def build_prefix(', 'prefix = [0]', {
@@ -1228,6 +1229,7 @@ ${MD_TAIL}
 pattern({
     prep: PREP['two-pointers'],
     id: 'two-pointers', title: 'Squeeze from both ends (two pointers)', file: 'two_pointers.py', source: TWO_POINTERS_SOURCE,
+    runTitle: 'A pair with the target sum in a sorted array (two_sum_sorted)',
     input: { nums: IN.twoPointers.nums, target: IN.twoPointers.target }, trace: twoPointersTrace(IN.twoPointers.nums, IN.twoPointers.target),
     sections: [
         section(TWO_POINTERS_SOURCE, 'tp-ends', 'Start at both ends', 'def two_sum_sorted(', 'left, right = 0', {
@@ -1516,6 +1518,7 @@ const KADANE_STEPS = (() => {
 pattern({
     prep: KADANE_STEPS.before, after: KADANE_STEPS.after,
     id: 'kadane', title: 'Keep the best running sum (Kadane)', file: 'kadane.py', source: KADANE_SOURCE,
+    runTitle: 'Largest sum of a subarray (max_subarray)',
     input: { nums: IN.kadane.nums }, trace: kadaneTrace(IN.kadane.nums),
     sections: [
         section(KADANE_SOURCE, 'kd-start', 'Start from the first number', 'def max_subarray(', 'cur = best = nums[0]', {
@@ -1682,6 +1685,7 @@ function fastSlowProofStep(nums: number[]) {
 }
 pattern({
     id: 'fast-slow', title: 'Tortoise and hare (fast & slow pointers)', file: 'fast_slow.py', source: FAST_SLOW_SOURCE,
+    runTitle: 'Find the duplicate number (find_duplicate)',
     input: { nums: fsNums }, trace: fastSlowTrace(fsNums), more: fastSlowProofStep(fsNums),
     sections: [
         section(FAST_SLOW_SOURCE, 'fs-setup', 'Both pointers start at index 0', 'def find_duplicate(', 'slow = fast = 0', {
@@ -1745,6 +1749,7 @@ ${MD_TAIL}
 // ── Monotonic stack ──
 pattern({
     id: 'monotonic-stack', title: 'Next bigger value (monotonic stack)', file: 'monotonic_stack.py', source: MONOTONIC_STACK_SOURCE,
+    runTitle: 'Days until a warmer day (daily_temperatures)',
     input: { temps: IN.monotonic.temps }, trace: monotonicStackTrace(IN.monotonic.temps), cameraX: 1,
     sections: [
         section(MONOTONIC_STACK_SOURCE, 'mono-setup', 'Every day waits; the stack starts empty', 'def daily_temperatures(', 'stack = []', {
@@ -1936,6 +1941,7 @@ const INTERVAL_STEPS = (() => {
 pattern({
     prep: INTERVAL_STEPS,
     id: 'merge-intervals', title: 'Merge overlapping ranges (intervals)', file: 'merge_intervals.py', source: MERGE_INTERVALS_SOURCE,
+    runTitle: 'Merge overlapping intervals (merge)',
     input: { intervals: ivs.map(([s, e]) => `[${s},${e}]`) }, trace: mergeIntervalsTrace(ivs), cameraX: -1,
     sections: [
         section(MERGE_INTERVALS_SOURCE, 'mi-sort', 'Sort by start', 'def merge(', 'intervals.sort(', {
@@ -2000,6 +2006,7 @@ ${MD_TAIL}
 pattern({
     prep: PREP['dynamic-programming'],
     id: 'dynamic-programming', title: 'Reuse answers (dynamic programming)', file: 'house_robber.py', source: HOUSE_ROBBER_SOURCE,
+    runTitle: 'Most money without robbing two neighbours (rob)',
     input: { houses: IN.dp.houses }, trace: houseRobberTrace(IN.dp.houses),
     sections: [
         section(HOUSE_ROBBER_SOURCE, 'dp-base', 'Start from the answers you already know', 'def rob(', 'dp[1] = houses[0]', {
@@ -2089,6 +2096,7 @@ ${MD_TAIL}
     pattern({
         prep: PREP['dp-2d'],
         id: 'dp-2d', title: 'Fill a table (2D dynamic programming)', file: 'lcs.py', source: LCS_SOURCE,
+        runTitle: 'Longest common subsequence (lcs)',
         input: { a: [...a], b: [...b] }, trace: lcsTrace(a, b),
         sections: [
             section(LCS_SOURCE, 'lcs-table', 'Make a table of every pair of prefixes', 'def lcs(', 'dp = [[0] * (len(a) + 1)', {
@@ -2177,6 +2185,7 @@ ${MD_TAIL}
 // ── Monotonic queue ──
 pattern({
     id: 'monotonic-queue', title: 'Max of every window (monotonic queue)', file: 'monotonic_queue.py', source: MONOTONIC_QUEUE_SOURCE,
+    runTitle: 'Max of every window of k (max_sliding_window)',
     input: { nums: IN.monoQueue.nums, k: IN.monoQueue.k }, trace: monotonicQueueTrace(IN.monoQueue.nums, IN.monoQueue.k),
     sections: [
         section(MONOTONIC_QUEUE_SOURCE, 'mq-setup', 'An empty deque of indices', 'def max_sliding_window(', 'dq, out = deque(), []', {
@@ -2380,6 +2389,7 @@ Object.assign((scenes.at(-1)!.steps as Json[]).find(step => step.id === 'run')!,
 // ── Bit manipulation ──
 pattern({
     id: 'bit-manipulation', title: 'Flip bits (bit manipulation)', file: 'single_number.py', source: BITS_SOURCE,
+    runTitle: 'The number that appears once (single_number)',
     input: { nums: IN.bits.nums }, trace: bitsTrace(IN.bits.nums),
     sections: [
         section(BITS_SOURCE, 'bt-start', 'Start from 0', 'def single_number(', 'result = 0', {
@@ -2424,6 +2434,7 @@ ${MD_TAIL}
 // ── String matching ──
 pattern({
     id: 'string-matching', title: 'Find a word fast (KMP string matching)', file: 'kmp.py', source: KMP_SOURCE,
+    runTitle: 'Find a pattern in a text (build_lps, kmp_search)',
     input: { text: [...IN.kmp.text], pattern: [...IN.kmp.pattern] }, trace: kmpTrace(IN.kmp.text, IN.kmp.pattern),
     // The code calls the pattern p; ch is the text's letter at i (the search reads it, `for i, ch in enumerate(text)`).
     // While the table builds, the run keeps the code's i in pi (its i is the search's).
@@ -2607,6 +2618,7 @@ function unionFindForestStep(n: number, run: ReturnType<typeof unionFindTrace>) 
 }
 pattern({
     id: 'union-find', title: 'Group connected items (union-find)', file: 'union_find.py', source: UNION_FIND_SOURCE,
+    runTitle: 'Count connected components (count_components)',
     input: { from: IN.unionFind.edges.map(e => e[0]), to: IN.unionFind.edges.map(e => e[1]) }, trace: ufRun, callEntryLine: lineOf(UNION_FIND_SOURCE, 'def find('),
     sections: [
         section(UNION_FIND_SOURCE, 'uf-start', 'Every node starts as its own root', 'def count_components(', 'parent = list(range(n))', {
@@ -2682,6 +2694,7 @@ The **See the forest** step shows the run twice: the input graph on the left, it
     const node = (col: string) => `${tr(col)} < 0 ? '${col}: None' : concat('${col} = ', arrayAt(${inp('values')}, ${tr(col)}))`;
     pattern({
         id: 'linked-list-reversal', title: 'Flip the links (linked list reversal)', file: 'reverse_list.py', source: LINKED_LIST_SOURCE,
+        runTitle: 'Reverse a linked list (reverse)',
         input: { values }, trace: linkedListTrace(values),
         // The run records nodes by index, -1 for None; the code's curr is a node (truthy) or None (falsy).
         codeNames: { curr: `${tr('curr')} < 0 ? null : {val: arrayAt(${inp('values')}, ${tr('curr')})}` },
@@ -2761,6 +2774,7 @@ ${MD_TAIL}
     const trace = topKTrace(nums, k);
     pattern({
         id: 'top-k', title: 'Keep the best k (heap)', file: 'top_k.py', source: TOP_K_SOURCE,
+        runTitle: 'The kth largest number (kth_largest)',
         input: { nums, k }, trace,
         sections: [
             section(TOP_K_SOURCE, 'heap-setup', 'An empty min-heap', 'def kth_largest(', 'heap = []', {
@@ -2955,6 +2969,7 @@ ${MD_TAIL}
     const x0 = -4.2, y0 = 2.7, size = 1.05;
     pattern({
         id: 'matrix-traversal', title: 'Explore a grid (matrix traversal)', file: 'num_islands.py', source: ISLANDS_SOURCE,
+        runTitle: 'Count the islands (num_islands)',
         input: { grid }, trace,
         markdown: `# Explore a grid (matrix traversal)
 
@@ -2997,6 +3012,7 @@ ${MD_TAIL}
     const on = (col: string, i: string) => `arrayAt(${tr(col)}, ${i}) == 1`;
     pattern({
         id: 'backtracking', title: 'Try, undo, retry (backtracking)', file: 'subsets.py', source: SUBSETS_SOURCE,
+        runTitle: 'All subsets (subsets)',
         callEntryLine: 4,
         input: { nums }, trace, more: { data: { subsetCalls: parents.map(p => ({ p })) }, steps: [], locations: [] },
         sections: [
