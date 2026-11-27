@@ -196,7 +196,8 @@ def presenter_manner(style: str) -> str:
     """Told to the presenter when the learner gave it a style (on top of its voice character); empty when none."""
     style = " ".join((style or "").split())
     return (f"[Your manner as the presenter, as the learner set it: {style}. Let it colour how you say things, never "
-            "what is correct.]") if style else ""
+            "what is correct. It is the presenter's alone: a participant's lines keep that participant's own character and "
+            "attitude, with none of this manner (no accent, mood or habit of it).]") if style else ""
 
 
 def with_learners_words(question: str, asked: str) -> str:

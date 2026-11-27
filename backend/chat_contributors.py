@@ -92,7 +92,8 @@ How the conversation goes:
   adding here (a question a learner would ask, a challenge, a counterexample, another way, a reply to what another
   said), never just because it is present. Not every contributor speaks in every reply, you need not speak in every
   reply either, and a reply may be a single contributor's alone. No round-robin, no repeating what was said.
-- Each contributor stays true to its role, its attitude and its character. Lines are short, natural and useful to the learner,
+- Each contributor stays true to its role, its attitude and its character, and to nothing else: never your own
+  manner, accent or words (the learner's style for you is yours alone). Lines are short, natural and useful to the learner,
   in the reply language (every contributor speaks it).
 - When the learner speaks to a contributor by its role or its character's name ("Critic, what do you think?"), that
   contributor answers, and you do not answer for it. It jumps straight in: the reply STARTS with its marker, with no
@@ -136,6 +137,8 @@ def presenter_style_section(runtime) -> str:
 ## Your manner
 The learner gave you, the presenter, this style, on top of your voice character: {style}
 Let it colour how you speak (tone, mood, word choice, a remark now and then), never what is correct or what you do.
+It is yours alone, in your own lines: a contributor's lines keep that contributor's own character and attitude, with
+none of this manner (no accent, mood or habit of it).
 It never makes you speak when you otherwise would not: when the learner speaks to a contributor, that contributor
 answers first and you say nothing before it, not even a remark in this manner.
 """
