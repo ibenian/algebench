@@ -130,3 +130,9 @@ test('walk me through it end to end: a whole-code preset, offered right after th
     assert.ok(message.startsWith(walk.prompt) && message.includes('Return allowed'));
     assert.match(walk.prompt, /in the order the lines run/);
 });
+
+test('mnemonic: a whole-code preset asking for one memorable sentence, for any code, not only an algorithm', () => {
+    const m = preset('Mnemonic');
+    assert.ok(!m.line, 'about the active code, no selection needed');
+    assert.match(m.prompt, /one-sentence mnemonic for this code/);
+});

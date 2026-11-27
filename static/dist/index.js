@@ -27442,6 +27442,10 @@ var CODE_PROMPTS = [
 		prompt: "Walk me through this code end to end: follow one input (one request, one call) from the first line that runs to the last, in the order the lines run, not the order they are written. At each step say what the line does and why it is there, with the values on screen where there are any. Where the path branches, say which way this input goes and what would send it the other way. Where the code hands work to another system or function, say what goes over and what comes back. Close with the whole path in one sentence. If the code is pseudocode, talk about what the system does, not about syntax."
 	},
 	{
+		label: "Mnemonic",
+		prompt: "If I asked you to give me a one-sentence mnemonic for this code, what would you say? One sentence that is easy to remember and holds its key idea, the part that makes it work, not its name or a summary of every line. Then say in a sentence or two how it maps onto the code, by line number."
+	},
+	{
 		label: "Analyze code structure",
 		prompt: "Analyze the structure of this code: its functions and how they call each other, its loops and branches, and the data structures it keeps. Say where the selected lines fit in."
 	},
@@ -39743,6 +39747,7 @@ var MORE_CHOICES = /* @__PURE__ */ new Set([
 	"quiz",
 	"series",
 	"funfact",
+	"mnemonic",
 	"candidate",
 	"think",
 	"debug",
@@ -39751,6 +39756,9 @@ var MORE_CHOICES = /* @__PURE__ */ new Set([
 /** What the Fun fact preset asks of the assistant, and what the chat shows as the learner's message. */
 var FUN_FACT_ASKED = "Tell me a fun fact about this algorithm.";
 var FUN_FACT_REQUEST = `${FUN_FACT_ASKED} One fact: where it came from, a surprising place it is used, or a quirk of how it works. Only what you are sure is true: no dates, names or numbers you are unsure of, and don't overstate (the idea behind something is not its exact code). Explain it on the code where it fits, and type nothing in my editor.`;
+/** What the Mnemonic preset asks of the assistant, and what the chat shows as the learner's message. */
+var MNEMONIC_ASKED = "If I asked you to give me a one-sentence mnemonic for this algorithm, what would you say?";
+var MNEMONIC_REQUEST = `${MNEMONIC_ASKED} One sentence that is easy to remember and holds the algorithm's key idea, the part that makes it work, not its name or a summary of every line. Then say in a sentence or two how it maps onto the code, pointing at the lines it stands for, and type nothing in my editor.`;
 /** What the Reason through complexity preset asks of the assistant. */
 var COMPLEXITY_REQUEST = "Reason through the runtime and space complexity, and explain it on the code.";
 /** What the Dry run preset asks: executing the code by hand, as a coder debugging it in their head. */
@@ -42291,6 +42299,11 @@ function setupCodePractice() {
 				"A fun fact about this algorithm: where it came from, a surprising use, or a quirk. I type nothing"
 			],
 			[
+				"mnemonic",
+				"Mnemonic",
+				"A one-sentence mnemonic for this algorithm: its key idea, easy to remember, and how it maps onto the code. I type nothing"
+			],
+			[
 				"think",
 				"Think it through",
 				"I work the problem out from scratch in the editor as a person would: notes and a small example, a first idea and what is wrong with it, a plan, a question for you, then the code step by step, with a wrong turn caught on the way"
@@ -42320,7 +42333,7 @@ function setupCodePractice() {
 		const more = el("button", "cp-help-btn cp-help-more");
 		more.type = "button";
 		more.textContent = "…";
-		more.title = "More: walk through, dry run, complexity, finish or write it all, questions, quiz, fun fact, think it through, a bug for you to find, a bug of yours for me to debug, you be the candidate";
+		more.title = "More: walk through, dry run, complexity, finish or write it all, questions, quiz, fun fact, mnemonic, think it through, a bug for you to find, a bug of yours for me to debug, you be the candidate";
 		more.addEventListener("click", () => {
 			extra.forEach((b) => {
 				b.hidden = false;
@@ -43180,6 +43193,11 @@ function setupCodePractice() {
 			scope = "ask";
 			request = [FUN_FACT_REQUEST, request].filter(Boolean).join("\n");
 		}
+		const mnemonic = scope === "mnemonic";
+		if (mnemonic) {
+			scope = "ask";
+			request = [MNEMONIC_REQUEST, request].filter(Boolean).join("\n");
+		}
 		const pairStart = scope === "pairing", userCaret = input.selectionStart;
 		userCaretAt = userCaret;
 		resumeAt = -1;
@@ -43275,7 +43293,7 @@ function setupCodePractice() {
 				request
 			].filter(Boolean).join("\n");
 		}
-		const asked = funFact ? FUN_FACT_ASKED : {
+		const asked = funFact ? FUN_FACT_ASKED : mnemonic ? MNEMONIC_ASKED : {
 			fix: "Fix the errors in what I typed, without writing ahead.",
 			narrate: complexity ? picked ? `${COMPLEXITY_REQUEST} Only the selected ${span}.` : COMPLEXITY_REQUEST : dryRun ? picked ? `${DRY_RUN_ASKED} Only the selected ${span}.` : DRY_RUN_ASKED : picked ? `Walk me through the selected ${span}.` : "Walk me through my code.",
 			next: "Help me with the next step.",
@@ -43286,6 +43304,7 @@ function setupCodePractice() {
 			complexity: "",
 			dryrun: "",
 			funfact: "",
+			mnemonic: "",
 			series: "",
 			grade: pending?.kind === "answer" ? own : "Check my answer.",
 			pairing: "",

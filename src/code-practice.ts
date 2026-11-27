@@ -58,10 +58,13 @@ interface AssistPlan { plan: string; steps: {say: string; code: string; derivati
     /** Who says it: an invited participant's id (participants.ts); empty or absent, the assistant. */
     speaker?: string}[]; closing: string; needs_fix?: boolean }
 /** Help me's choices kept behind "…": the everyday ones (fix, next step, compare, pair) show at once. */
-const MORE_CHOICES = new Set<AssistScope>(['narrate', 'dryrun', 'complexity', 'section', 'all', 'quiz', 'series', 'funfact', 'candidate', 'think', 'debug', 'hunt']);
+const MORE_CHOICES = new Set<AssistScope>(['narrate', 'dryrun', 'complexity', 'section', 'all', 'quiz', 'series', 'funfact', 'mnemonic', 'candidate', 'think', 'debug', 'hunt']);
 /** What the Fun fact preset asks of the assistant, and what the chat shows as the learner's message. */
 const FUN_FACT_ASKED = 'Tell me a fun fact about this algorithm.';
 const FUN_FACT_REQUEST = `${FUN_FACT_ASKED} One fact: where it came from, a surprising place it is used, or a quirk of how it works. Only what you are sure is true: no dates, names or numbers you are unsure of, and don't overstate (the idea behind something is not its exact code). Explain it on the code where it fits, and type nothing in my editor.`;
+/** What the Mnemonic preset asks of the assistant, and what the chat shows as the learner's message. */
+const MNEMONIC_ASKED = 'If I asked you to give me a one-sentence mnemonic for this algorithm, what would you say?';
+const MNEMONIC_REQUEST = `${MNEMONIC_ASKED} One sentence that is easy to remember and holds the algorithm's key idea, the part that makes it work, not its name or a summary of every line. Then say in a sentence or two how it maps onto the code, pointing at the lines it stands for, and type nothing in my editor.`;
 /** What the Reason through complexity preset asks of the assistant. */
 const COMPLEXITY_REQUEST = 'Reason through the runtime and space complexity, and explain it on the code.';
 /** What the Dry run preset asks: executing the code by hand, as a coder debugging it in their head. */
@@ -79,7 +82,7 @@ const HINT_LEVELS: {level: HintLevel; label: string; title: string; start: strin
 const STAGED = new Set<string>(['candidate', 'think', 'debug']);
 /** Structured English pseudocode (docs/pseudocode-language.md): wording is the learner's own, so text is not matched. */
 const isPseudocode = (language?: string): boolean => /^pseudo(code)?$/i.test(language?.trim() ?? '');
-type AssistScope = 'next' | 'section' | 'all' | 'fix' | 'narrate' | 'complexity' | 'dryrun' | 'funfact' | 'ask' | 'quiz' | 'series' | 'grade' | 'pairing' | 'pair' | 'hint' | 'finish' | 'candidate' | 'think' | 'debug' | 'hunt';
+type AssistScope = 'next' | 'section' | 'all' | 'fix' | 'narrate' | 'complexity' | 'dryrun' | 'funfact' | 'mnemonic' | 'ask' | 'quiz' | 'series' | 'grade' | 'pairing' | 'pair' | 'hint' | 'finish' | 'candidate' | 'think' | 'debug' | 'hunt';
 /** One question of a quiz (Quiz me), and how it went: sent with the next ask, so the questions build on each other. */
 interface QuizTurn { question: string; kind: 'type' | 'answer'; outcome: 'correct' | 'partly' | 'incorrect' | 'shown' | 'skipped'; answer: string }
 type AssistStep = AssistPlan['steps'][number];
@@ -1755,6 +1758,7 @@ export function setupCodePractice(): void {
             ['quiz', 'Ask me a question', 'I ask you a question about the algorithm, setting it up in your code as an interviewer would'],
             ['series', 'Quiz me', 'A quiz: question after question, each building on the last, in a teaching order. Any other choice ends it'],
             ['funfact', 'Fun fact', 'A fun fact about this algorithm: where it came from, a surprising use, or a quirk. I type nothing'],
+            ['mnemonic', 'Mnemonic', 'A one-sentence mnemonic for this algorithm: its key idea, easy to remember, and how it maps onto the code. I type nothing'],
             ['think', 'Think it through', 'I work the problem out from scratch in the editor as a person would: notes and a small example, a first idea and what is wrong with it, a plan, a question for you, then the code step by step, with a wrong turn caught on the way'],
             ['hunt', 'Give me a bug to find', 'Your turn: I slip one bug into the code without saying where, and you hunt for it: think aloud, reason in comments, test it by hand. I nudge you along and cheer when you find it'],
             ['debug', 'Debug my bug', 'You watch: change the code to plant a bug, then I hunt for it as a person debugs: a look over the code, tests run by hand until one fails, the trace that pins the bug down, and only then the fix'],
@@ -1764,7 +1768,7 @@ export function setupCodePractice(): void {
         // The everyday choices show; the rest wait behind "…", which opens them in place.
         const extra: HTMLButtonElement[] = [];
         const more = el('button', 'cp-help-btn cp-help-more');more.type = 'button';more.textContent = '…';
-        more.title = 'More: walk through, dry run, complexity, finish or write it all, questions, quiz, fun fact, think it through, a bug for you to find, a bug of yours for me to debug, you be the candidate';
+        more.title = 'More: walk through, dry run, complexity, finish or write it all, questions, quiz, fun fact, mnemonic, think it through, a bug for you to find, a bug of yours for me to debug, you be the candidate';
         more.addEventListener('click', () => { extra.forEach(b => { b.hidden = false; });more.remove(); });
         // Code it stopped partway on this block: carrying it on is the first choice.
         const paused = codeItAt && codeItAt.key === key ? findDerivation(lessonCode(), codeItAt.id) : null;
@@ -2368,6 +2372,9 @@ export function setupCodePractice(): void {
         // A fun fact is a question for the assistant, with nothing typed.
         const funFact = scope === 'funfact';
         if (funFact) { scope = 'ask';request = [FUN_FACT_REQUEST, request].filter(Boolean).join('\n'); }
+        // So is a mnemonic.
+        const mnemonic = scope === 'mnemonic';
+        if (mnemonic) { scope = 'ask';request = [MNEMONIC_REQUEST, request].filter(Boolean).join('\n'); }
         // Quiz me starts a series; any other choice ends one (the series' own next question and its grading go on).
         // Pair with me starts pairing; a question, a hint, a fix or finishing a line keep it; anything else ends it.
         const pairStart = scope === 'pairing', userCaret = input.selectionStart;userCaretAt = userCaret;resumeAt = -1;
@@ -2432,10 +2439,10 @@ export function setupCodePractice(): void {
             span = first === last ? `line ${first}` : `lines ${first}–${last}`;
             request = [`Only the part I selected, ${span} (nothing outside it):`, input.value.slice(a, b), request].filter(Boolean).join('\n');
         }
-        const asked = funFact ? FUN_FACT_ASKED : {fix: 'Fix the errors in what I typed, without writing ahead.', narrate: complexity ? (picked ? `${COMPLEXITY_REQUEST} Only the selected ${span}.` : COMPLEXITY_REQUEST) : dryRun ? (picked ? `${DRY_RUN_ASKED} Only the selected ${span}.` : DRY_RUN_ASKED) : picked ? `Walk me through the selected ${span}.` : 'Walk me through my code.', next: 'Help me with the next step.',
+        const asked = funFact ? FUN_FACT_ASKED : mnemonic ? MNEMONIC_ASKED : {fix: 'Fix the errors in what I typed, without writing ahead.', narrate: complexity ? (picked ? `${COMPLEXITY_REQUEST} Only the selected ${span}.` : COMPLEXITY_REQUEST) : dryRun ? (picked ? `${DRY_RUN_ASKED} Only the selected ${span}.` : DRY_RUN_ASKED) : picked ? `Walk me through the selected ${span}.` : 'Walk me through my code.', next: 'Help me with the next step.',
             section: `Help me finish “${focus?.title ?? 'this section'}”.`, all: 'Write it all for me, and talk me through it.', ask: request,
             quiz: starting ? (own ? `Quiz me on this: ${own}` : 'Quiz me.') : own ? `Ask me a question about this: ${own}` : 'Ask me a question.',
-            complexity: '', dryrun: '', funfact: '', series: '', grade: pending?.kind === 'answer' ? own : 'Check my answer.',
+            complexity: '', dryrun: '', funfact: '', mnemonic: '', series: '', grade: pending?.kind === 'answer' ? own : 'Check my answer.',
             pairing: '', pair: 'Let\'s pair: you type, and I\'ll help when you need it.', hint: 'Give me a hint.', finish: 'Finish this line for me.',
             candidate: candidateStart ? 'You be the candidate: solve this as you would in an interview, and I\'ll interview you.' : own,
             think: thinkStart ? 'Think it through: work this out from scratch, and I\'ll follow your reasoning.' : own,
