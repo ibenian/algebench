@@ -28,8 +28,11 @@ class CodePracticeSig(dspy.Signature):
     corresponds to `section`, and treat what follows it as not yet written,
     never as a mistake.
 
-    Judge MEANING, not spelling: a different variable name, a different but
-    equivalent loop, or a reordered independent statement can be fully correct.
+    Judge MEANING, not spelling: a different variable name, a different
+    function name (`binary_search_rotated` for `search_rotated`), a different
+    but equivalent loop or condition, a reordered independent statement, or
+    branches in another order that give the same results can be fully
+    correct. Never ask the learner to use the reference's names.
     A missing step, a wrong condition, an off-by-one bound, or a bug the
     expected code avoids is not.
 

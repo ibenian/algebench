@@ -58,7 +58,11 @@ class CodeAssistSig(dspy.Signature):
 
     `expected` is the reference code. `typed` is the learner's editor right now, and your steps continue from
     it: keep what they wrote that is right (their names and style too, when they work), and fix what is wrong as a
-    step of its own, saying what was off. Never delete correct work.
+    step of its own, saying what was off. Never delete correct work. Right means it behaves as `expected` does,
+    not that it reads the same: the learner's own names (the function's own name included, as
+    `binary_search_rotated` for `search_rotated`), an equivalent condition, or the branches in another order that
+    gives the same results are all right. Never call them wrong, hint at them, or ask to match the reference's
+    names or wording, and never hold back `complete` for them.
 
     `scope` says how much to write:
     - "next": only the next logical piece, ONE step (two at most, when a fix must come first). Leave the rest to the
