@@ -9,7 +9,7 @@ import { setModes } from '/mode-badges.js';
 import { state } from '/state.js';
 import { navigateTo } from '/scene-loader.js';
 import { codeView, HIDE_CODE_ICON } from '/code-panel.js';
-import { WINDOW_DOCK_ICON, WINDOW_FULLSCREEN_ICON } from '/icons.js';
+import { WINDOW_EXIT_FULLSCREEN_ICON, WINDOW_FULLSCREEN_ICON } from '/icons.js';
 import type { CodeView } from '/code-panel.js';
 import { codeSections } from '/code-sections.js';
 import type { CodeSection } from '/code-sections.js';
@@ -122,8 +122,8 @@ const ICON_PAIR = '<svg class="cp-pair-mark" viewBox="0 0 34 24" width="14" heig
 const ICON_SEEN = '<svg class="cp-eye" viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-label="seen"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
 const ICON_DOC = svg('<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>');
 const ICON_CODE = svg('<path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/>');
-/** Focus mode fills the window and comes back to the panel: the same icons as the Knowledge Graph's window buttons. */
-const ICON_FOCUS = WINDOW_FULLSCREEN_ICON, ICON_FOCUS_EXIT = WINDOW_DOCK_ICON;
+/** Focus mode fills the window and comes back to the panel: arrows out to the corners, then back in. */
+const ICON_FOCUS = WINDOW_FULLSCREEN_ICON, ICON_FOCUS_EXIT = WINDOW_EXIT_FULLSCREEN_ICON;
 const ICON_NEXT = svg('<path d="M4 12h14M13 6l6 6-6 6"/>');
 const ICON_COACH = svg('<path d="M12 3l1.9 5.6L19.5 10l-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.4z"/>');
 
@@ -501,7 +501,13 @@ export function setupCodePractice(): void {
     function standby() {
         if (!current || !coachOn() || !root.classList.contains('open') || report.querySelector('.chat-msg')) return;
         if (!input.value.trim()) { welcome();return; }
-        offerHelp(message('assistant', Object.assign(el('div', 'cp-assist cp-assist-close'), {textContent: 'Your code is as you left it. Carry on, or ask me for a hand.'})));
+        const at = key;
+        void aiLine('the learner is back at code they typed earlier, as they left it, and you reviewed it already. Welcome them back to it and say they can carry on, or ask you for a hand.',
+            'Your code is as you left it. Carry on, or ask me for a hand.').then(text => {
+            if (key !== at || assisting || report.querySelector('.chat-msg')) return;
+            offerHelp(message('assistant', Object.assign(el('div', 'cp-assist cp-assist-close'), {textContent: text})));
+            if (speakOn()) window.algebenchSpeakText?.(text, undefined, 'coach');
+        });
     }
     /**
      * The attempt for a block: this session's, else the stored one, else one stored under a former key of the lesson
@@ -1407,16 +1413,21 @@ export function setupCodePractice(): void {
      *  the mode ends, and Help me comes back. */
     function endMode(kind: ModeKind) {
         if (assisting) stopAssist();
-        const say = (text: string) => offerHelp(message('assistant', Object.assign(el('div', ''), {textContent: text})));
-        if (kind === 'candidate') { candidate = false;say('OK, the interview is over. The code so far is yours to carry on with.'); }
-        else if (kind === 'think') { thinking = false;say('OK, I\'ll stop there. The notes and the code so far are yours to carry on with.'); }
-        else if (kind === 'debug') { debugging = false;say('OK, I\'ll stop there. My notes and the code are yours to carry on with.'); }
-        else if (kind === 'hunt') { endHunt();say('OK, the hunt is over. Your code is back as you left it.'); }
+        // What it says on ending a mode: its own words for the moment (the fixed line if none come).
+        const say = (situation: string, fallback: string) => void aiLine(`${situation} Close it in your own words.`, fallback).then(text => {
+            if (assisting) return;
+            offerHelp(message('assistant', Object.assign(el('div', ''), {textContent: text})));
+            if (speakOn()) window.algebenchSpeakText?.(text, undefined, 'coach');
+        });
+        if (kind === 'candidate') { candidate = false;say('The learner ended the interview where you were the interviewer; the code so far is theirs to carry on with.', 'OK, the interview is over. The code so far is yours to carry on with.'); }
+        else if (kind === 'think') { thinking = false;say('The learner stopped you thinking it through aloud; the notes and code so far are theirs to carry on with.', 'OK, I\'ll stop there. The notes and the code so far are yours to carry on with.'); }
+        else if (kind === 'debug') { debugging = false;say('The learner stopped you debugging; your notes and the code are theirs to carry on with.', 'OK, I\'ll stop there. My notes and the code are yours to carry on with.'); }
+        else if (kind === 'hunt') { endHunt();say('The learner ended the bug hunt; their own code is back as they left it.', 'OK, the hunt is over. Your code is back as you left it.'); }
         else if (kind === 'quiz') {
             const at = quiz?.card;
             at?.querySelector('.cp-quiz-controls')?.remove();quiz = null;series = null;
-            if (at) offerHelp(at);else say('OK, the quiz is over.');
-        } else { pairing = false;clearTimeout(pairIdle);say('OK, no more pairing. Here if you need me.'); }
+            if (at) offerHelp(at);else say('The learner ended the quiz.', 'OK, the quiz is over.');
+        } else { pairing = false;clearTimeout(pairIdle);say('The learner ended pair programming with you; you are still here if they need you.', 'OK, no more pairing. Here if you need me.'); }
         modesChanged();
     }
     /** A mode's flag changed: the badges are painted after the code changing it is done (a function, so it can be
@@ -1488,10 +1499,16 @@ export function setupCodePractice(): void {
             || [...report.querySelectorAll<HTMLInputElement>('.cp-help-input')].some(box => box.value.trim());
         if (answering) { huntWait();return; }
         if (hunt.nudged >= 2) return;
-        const text = ownLine(hunt.nudged++ ? 'huntHint' : 'huntStuck');
-        offerHelp(message('assistant', Object.assign(el('div', 'cp-assist cp-assist-close'), {textContent: text})));
-        if (speakOn()) window.algebenchSpeakText?.(text, undefined, 'coach');
-        huntWait();
+        const second = hunt.nudged++ > 0, h = hunt;
+        void aiLine(second
+            ? 'the learner is still hunting the bug you planted, after a long pause. Offer a hint that narrows down where to look, without giving it.'
+            : 'the learner has been hunting the bug you planted for a while in silence. Ask what they have checked so far, or offer a hint, never giving the bug away.',
+        second ? 'huntHint' : 'huntStuck', {scope: 'hunt', secret: h.secret.slice(0, 600), hints: h.hints}).then(text => {
+            if (hunt !== h || h.found || assisting) return;
+            offerHelp(message('assistant', Object.assign(el('div', 'cp-assist cp-assist-close'), {textContent: text})));
+            if (speakOn()) window.algebenchSpeakText?.(text, undefined, 'coach');
+            huntWait();
+        });
     }
     /** Bug hunt, its start: the assistant picks a bug unseen, the editor goes dark for a moment, and the code comes back with it in. */
     async function startHunt() {
@@ -1567,6 +1584,28 @@ export function setupCodePractice(): void {
         if (said.length) void assist('hunt', said.join('\n').slice(0, 580));
         else if (code(hunt.seen) !== code(input.value)) void assist('hunt', 'I changed the code: have a look.');
     }
+    /**
+     * A word the assistant says on its own (an offer of help after a pause): written by the model for this moment, in
+     * the learner's language and the presenter's manner, from `situation` (what is going on and what it is for, no
+     * set phrase). The fixed line `fallback` is said when no answer comes.
+     */
+    async function aiLine(situation: string, fallback: SaidKey | string, extra: Record<string, unknown> = {}): Promise<string> {
+        const fixed = () => (saidKeys as string[]).includes(fallback) ? ownLine(fallback as SaidKey) : fallback;
+        if (!current) return fixed();
+        try {
+            const out = await Promise.race([
+                invokeExpert('code_assist', {language: current.file.language ?? '', expected: block, first_line: current.from, typed: input.value,
+                    scope: 'ask', cursor: caretLine() + 1, hint_level: pairing ? hintLevel() : 'direct', recent_turns: recentTurns(),
+                    ...(presenterStyleNow() ? {presenter_style: presenterStyleNow()} : {}),
+                    request: `[Never typed or shown as asked: ${situation} Say it in one short sentence of your own that suits this moment, `
+                        + 'with no set phrase. Type nothing, select nothing, give no hint yet.]', ...extra}),
+                sleep(12000).then(() => null),
+            ]) as {result?: {plan?: string; steps?: {say?: string}[]; closing?: string}; reason?: string} | null;
+            const r = out?.result;
+            const said = out?.reason ?? [r?.plan, ...(r?.steps ?? []).map(st => st.say), r?.closing].filter(Boolean).join(' ');
+            return said?.trim() || fixed();
+        } catch { return fixed(); }
+    }
     function pairWait() {
         clearTimeout(pairIdle);
         if (pairing) pairIdle = window.setTimeout(pairNudge, PAIR_IDLE_MS);
@@ -1583,9 +1622,12 @@ export function setupCodePractice(): void {
         const line = caretLine();
         if (pairNudged === line) return;
         pairNudged = line;
-        const text = ownLine('pairNudge');
-        offerHelp(message('assistant', Object.assign(el('div', 'cp-assist cp-assist-close'), {textContent: text})));
-        if (speakOn()) window.algebenchSpeakText?.(text, undefined, 'coach');
+        void aiLine(`the learner has paused a while on line ${line + 1} while we pair. Offer a hand with it (a hint, or finishing the line), without pressing.`, 'pairNudge').then(text => {
+            // Something started meanwhile (they typed on, asked, or pairing ended): the offer is late, so it is dropped.
+            if (!pairing || assisting || caretLine() !== line) return;
+            offerHelp(message('assistant', Object.assign(el('div', 'cp-assist cp-assist-close'), {textContent: text})));
+            if (speakOn()) window.algebenchSpeakText?.(text, undefined, 'coach');
+        });
     }
     /**
      * A line finished (Enter): the assistant looks at it, then hints or starts the next. Enter on an empty line is a
@@ -2401,24 +2443,21 @@ export function setupCodePractice(): void {
         const debugStart = scope === 'debug' && !debugging;
         debugging = scope === 'debug';modesChanged();
         clearTimeout(pairIdle);
-        // Below direct no line is started: the learner is told how it will go.
+        // Below direct no line is started: the assistant opens by saying, in its own words, how it will go. With code
+        // typed already it hands the keyboard straight back; on an empty editor it goes on to its first turn, to say
+        // what the function is for, as far as the level allows.
+        let pairOpening = '';   // told to the model, never shown as the learner's words
         if (pairStart && hintLevel() !== 'direct') {
             series = null;quiz?.card.querySelector('.cp-quiz-controls')?.remove();quiz = null;modesChanged();
-            const text = HINT_LEVELS.find(h => h.level === hintLevel())!.start;
-            // With code typed already the learner is told and types. On an empty editor the model takes the first
-            // turn after it, to say what the function is for, as far as the level allows.
-            if (input.value.trim()) {
-                offerHelp(message('assistant', Object.assign(el('div', 'cp-assist cp-assist-close'), {textContent: text})));
-                if (speakOn()) window.algebenchSpeakText?.(text, undefined, 'coach');
-                input.focus();input.setSelectionRange(userCaret, userCaret);
-                pairWait();
-                return;
-            }
-            message('assistant', Object.assign(el('div', 'cp-assist cp-assist-close'), {textContent: text}));
+            const level = HINT_LEVELS.find(h => h.level === hintLevel())!.title;
+            const then = input.value.trim() ? 'then hand the keyboard back: no hint or question yet, I carry on from my code' : 'then take your first turn as usual';
+            pairOpening = `[Pairing starts now: I type, and you help at hint level "${hintLevel()}" (${level}). Open it however suits this moment, `
+                + `in a sentence or two of your own: nothing you must say, no set phrase or image; draw on the code, the step or what we just did if it helps. ${then}.]`;
         }
         if (scope === 'hint') {
             const j = caretLine();
-            request = `I'm stuck on line ${j + 1}: \`${(input.value.split('\n')[j] ?? '').trim()}\`. Give me a hint, not the code.`;
+            const text = (input.value.split('\n')[j] ?? '').trim();
+            request = `I'm stuck on line ${j + 1}${text ? `: \`${text}\`` : ' (still empty)'}. Give me a hint, not the code.`;
         }
         const proposed = scope === 'finish' ? fixProposed : '';
         if (proposed) scope = 'fix';
@@ -2441,6 +2480,7 @@ export function setupCodePractice(): void {
         const a = input.selectionStart, b = input.selectionEnd, picked = scope === 'narrate' && b > a && input.value.slice(a, b).trim();
         let span = '';
         const own = request;
+        if (pairOpening) request = [pairOpening, request].filter(Boolean).join('\n');
         if (complexity) request = [COMPLEXITY_REQUEST, request].filter(Boolean).join('\n');
         if (dryRun) request = [DRY_RUN_REQUEST, request].filter(Boolean).join('\n');
         if (picked) {
@@ -2461,7 +2501,7 @@ export function setupCodePractice(): void {
         if (scope === 'hint') scope = 'pair';
         // Nor for the candidate carrying on by themself: only what the interviewer says is theirs.
         if (!(scope === 'quiz' && series && !starting) && !(scope === 'pair' && !pairStart && asked !== 'Give me a hint.') && !(STAGED.has(scope) && !asked))
-            message('user', Object.assign(el('div', ''), {textContent: extra.display ?? (!['ask', 'quiz', 'grade', 'candidate', 'think', 'debug', 'hunt'].includes(scope) && own ? `${asked} ${own}` : asked)}));
+            message('user', Object.assign(el('div', ''), {textContent: extra.display ?? (!['ask', 'quiz', 'grade', 'candidate', 'think', 'debug', 'hunt'].includes(scope) && own && asked !== 'Give me a hint.' ? `${asked} ${own}` : asked)}));
         // A new question replaces one still waiting.
         if (scope === 'quiz') { quiz?.card.querySelector('.cp-quiz-controls')?.remove();quiz = null;modesChanged(); }
         root.classList.add('cp-assisting');input.readOnly = true;takeBack.hidden = false;
@@ -2486,14 +2526,16 @@ export function setupCodePractice(): void {
         try {
             // Who is in the session as the turn is asked: its steps are said as they were then.
             const cast = participants();
+            // The session's participants, who may chip in while a question is set up or an answer explained.
+            const quizCast = () => ({...(cast.length ? {participants: forExpert()} : {}), ...(presenterStyleNow() ? {presenter_style: presenterStyleNow()} : {})});
             const where = {language: current.file.language ?? '', expected: block, first_line: current.from,
                 section: focus ? {title: focus.title, hint: focus.hint ?? '', start: focus.from, end: focus.to} : null, typed: input.value};
             // Finishing a line needs no model: the reference has the line.
             const finishTo = finishing ? finishLine(block, current.from, input.value, input.value.slice(0, userCaret).split('\n').length - 1, score) : null;
             const out = (finishing ? (finishTo != null ? {result: {plan: '', steps: [{say: 'Here is how I would finish it.', code: finishTo, explain: ''}], closing: ''}}
                     : {reason: 'I am not sure which line you mean: put the cursor on it and ask again.'})
-                : (scope === 'quiz' ? await invokeExpert('code_quiz', {...where, mode: 'ask', request, asked: askedQuestions.slice(-20), history: series?.turns ?? []})
-                : scope === 'grade' ? await invokeExpert('code_quiz', {...where, mode: 'grade', question: pending!.question, kind: pending!.kind,
+                : (scope === 'quiz' ? await invokeExpert('code_quiz', {...where, ...quizCast(), mode: 'ask', request, asked: askedQuestions.slice(-20), history: series?.turns ?? []})
+                : scope === 'grade' ? await invokeExpert('code_quiz', {...where, ...quizCast(), mode: 'grade', question: pending!.question, kind: pending!.kind,
                     answer_key: pending!.answerKey, setup: pending!.setup, answer: request})
                 // While pairing, the scene is shown only when the learner asks for something: a presentation of its
                 // own pulls them away from the line they are typing.

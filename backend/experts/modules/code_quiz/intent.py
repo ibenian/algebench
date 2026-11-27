@@ -8,11 +8,12 @@ import logging
 from functools import cache
 
 import dspy
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, SerializeAsAny
 
 from backend.experts.llm_config import make_adapter, retry_on_parse_error, scoped_lm
 from backend.experts.modules.code_assist.intent import _clean, clean_steps
 from backend.experts.modules.code_assist.signature import AssistStep
+from backend.experts.participants import with_participants
 from backend.util.model_errors import model_error_message
 
 from .signature import QuizAskSig, QuizGradeSig
@@ -34,7 +35,8 @@ GRADE_FAILED = "I couldn't judge that answer this time. Try again."
 
 class QuizQuestion(BaseModel):
     plan: str = ""
-    steps: list[AssistStep] = Field(default_factory=list)
+    #: Serialized as what they are: with participants, each is a spoken step (it names its speaker).
+    steps: list[SerializeAsAny[AssistStep]] = Field(default_factory=list)
     question: str = ""
     kind: str = "answer"
     answer_key: str = ""
@@ -43,7 +45,8 @@ class QuizQuestion(BaseModel):
 
 class QuizVerdict(BaseModel):
     verdict: str = "incorrect"
-    steps: list[AssistStep] = Field(default_factory=list)
+    #: Serialized as what they are: with participants, each is a spoken step (it names its speaker).
+    steps: list[SerializeAsAny[AssistStep]] = Field(default_factory=list)
     feedback: str = ""
     error: str = ""
 
@@ -58,39 +61,52 @@ class _Predict(dspy.Module):
             return self.predict(**inputs)
 
 
-@cache
-def _asker() -> _Predict:
-    return _Predict(QuizAskSig)
+#: With participants: how the floor is shared in a quiz, on top of what every presentation with them is told.
+QUIZ_FLOOR = """
+Here the steps set the question up (or explain the verdict); a participant may chip in a step of its own there, by its
+tendency and as the moment fits (a doubt about the code, another way to see it, a follow-up on the learner's answer),
+typing nothing. `plan`, `question` and `feedback` are yours, and a participant never gives the answer away."""
+#: With participants: the most steps their lines add.
+SHARED_EXTRA_STEPS = 3
 
 
 @cache
-def _grader() -> _Predict:
-    return _Predict(QuizGradeSig)
+def _asker(shared: bool = False) -> _Predict:
+    return _Predict(with_participants(QuizAskSig, AssistStep, QUIZ_FLOOR) if shared else QuizAskSig)
 
 
-def ask_question(editor_text: str = "", **inputs) -> QuizQuestion:
-    """A question and the moves that set it up; one more ask if the answer was malformed."""
+@cache
+def _grader(shared: bool = False) -> _Predict:
+    return _Predict(with_participants(QuizGradeSig, AssistStep, QUIZ_FLOOR) if shared else QuizGradeSig)
+
+
+def ask_question(editor_text: str = "", speakers: set[str] | None = None, **inputs) -> QuizQuestion:
+    """A question and the moves that set it up; one more ask if the answer was malformed. ``speakers``: the invited
+    participants' ids, when ``inputs`` brief them (``participants``): each step names who says it."""
+    shared = bool(speakers) and bool(inputs.get("participants"))
     try:
-        out = retry_on_parse_error(lambda: _asker()(**inputs), label="code_quiz")
+        out = retry_on_parse_error(lambda: _asker(shared)(**inputs), label="code_quiz")
     except Exception as e:
         log.exception("code_quiz: the model call failed")
         return QuizQuestion(error=model_error_message(e) or f"{CALL_FAILED} ({type(e).__name__})")
     kind = _clean(out.kind).lower().strip('"')
-    return QuizQuestion(plan=_clean(out.plan), steps=clean_steps(out.steps, drafts=False, editor=editor_text)[:MAX_SETUP],
+    return QuizQuestion(plan=_clean(out.plan), steps=clean_steps(out.steps, drafts=False, editor=editor_text, speakers=speakers if shared else None)[:MAX_SETUP + (SHARED_EXTRA_STEPS if shared else 0)],
                         question=_clean(out.question)[:MAX_TEXT], kind=kind if kind in KINDS else "answer",
                         answer_key=_clean(out.answer_key)[:MAX_TEXT])
 
 
-def grade_answer(editor_text: str = "", **inputs) -> QuizVerdict:
-    """The verdict on an answer, and what to point at (and comment or type) while explaining it."""
+def grade_answer(editor_text: str = "", speakers: set[str] | None = None, **inputs) -> QuizVerdict:
+    """The verdict on an answer, and what to point at (and comment or type) while explaining it. ``speakers``: as
+    :func:`ask_question`."""
+    shared = bool(speakers) and bool(inputs.get("participants"))
     try:
-        out = retry_on_parse_error(lambda: _grader()(**inputs), label="code_quiz")
+        out = retry_on_parse_error(lambda: _grader(shared)(**inputs), label="code_quiz")
     except Exception as e:
         log.exception("code_quiz: the grading call failed")
         return QuizVerdict(error=model_error_message(e) or f"{GRADE_FAILED} ({type(e).__name__})")
     verdict = _clean(out.verdict).lower().strip('"')
     verdict = verdict if verdict in VERDICTS else "partly"
-    steps = clean_steps(out.steps, drafts=False, editor=editor_text)[:MAX_POINTS]
+    steps = clean_steps(out.steps, drafts=False, editor=editor_text, speakers=speakers if shared else None)[:MAX_POINTS + (SHARED_EXTRA_STEPS if shared else 0)]
     # A question back leaves the question open: its answer may point, but nothing is typed into their editor.
     if verdict == "question":
         steps = [s.model_copy(update={"code": ""}) for s in steps]

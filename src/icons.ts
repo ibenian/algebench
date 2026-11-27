@@ -37,6 +37,11 @@ export const WINDOW_FULLSCREEN_ICON =
   '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">' +
   '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><path d="M9 9l-5-5M15 9l5-5M9 15l-5 5M15 15l5 5"/></svg>';
 
+/** Out of a pane filling the window (Type along's focus mode), the reverse of WINDOW_FULLSCREEN_ICON: arrows in to corners. */
+export const WINDOW_EXIT_FULLSCREEN_ICON =
+  '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">' +
+  '<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/><path d="M9 9L4 4M15 9l5-5M9 15l-5 5M15 15l5 5"/></svg>';
+
 /** Back into the lesson panel (dock a pane again): a panel with its lower section. */
 export const WINDOW_DOCK_ICON =
   '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">' +

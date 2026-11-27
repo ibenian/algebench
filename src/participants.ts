@@ -89,7 +89,7 @@ const isMode = (m: unknown): m is DeliveryMode => m === 'read' || m === 'perform
 type Prefs = Record<string, Partial<RoleConfig>>;
 
 /** The longest style, a participant's or the presenter's: a sentence or two (the server's MAX_STYLE). */
-export const MAX_STYLE = 160;
+export const MAX_STYLE = 300;
 
 /** How a role is configured: the learner's preferences for it over its defaults. */
 export function roleConfig(role: Role): RoleConfig {

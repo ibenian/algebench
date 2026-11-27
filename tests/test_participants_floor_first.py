@@ -29,3 +29,20 @@ def test_nothing_changes_when_the_participant_never_speaks():
 
 def test_the_note_says_it_speaks_first():
     assert "speaks first" in floor_note([_p()])
+
+
+def test_a_pairing_turn_now_and_then_nudges_one_participant():
+    import random
+    from backend.experts.handlers.code_assist.handler import pair_cue
+    ps = [_p("challenger", "challenger"), _p("skeptic", "skeptic")]
+    cues = [pair_cue(ps, random.Random(n)) for n in range(40)]
+    assert any(cues) and not all(cues)
+    assert {("challenger" if "`challenger`" in c else "skeptic") for c in cues if c} == {"challenger", "skeptic"}
+    assert pair_cue([], random.Random(1)) == ""
+
+
+def test_the_voice_hears_the_style_without_its_jumps_in():
+    from backend.experts.participants import ROLES, voice_style
+    assert voice_style("Dry humour. Jumps in: often.") == "Dry humour."
+    assert "Jumps in" not in voice_style(ROLES["challenger"].style)
+    assert voice_style("Just calm.") == "Just calm."

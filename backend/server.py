@@ -54,6 +54,7 @@ from backend.model.semantic_graph import SemanticGraph, SemanticGraphNode
 from backend.semantic_graph import SemanticGraphService
 from backend.util.model_errors import model_error_message
 from backend.util import reply_language
+from backend.experts.participants import voice_style
 from backend.semantic_graph.preprocessor import LaTeXPreprocessor, ends_with_command
 from backend.semantic_graph.constants import _DOT_ACCENT_ORDERS
 from backend.gemini_sampling import (CHAT_MAX_OUTPUT_TOKENS, gemini_temperature,
@@ -1903,7 +1904,7 @@ def create_app(initial_scene_path=None, debug=False, skip_tour=None,
         voice: str = 'Charon'
         mode: str = 'read'
         #: A style on top of the character ("feels a bit grumpy today"): the speaker's own, as the learner wrote it.
-        style: str = Field(default='', max_length=160)   # participants.MAX_STYLE
+        style: str = Field(default='', max_length=300)   # participants.MAX_STYLE
 
     # ---- FastAPI app ----
 
@@ -2823,7 +2824,7 @@ def create_app(initial_scene_path=None, debug=False, skip_tour=None,
         api = GeminiLiveAPI(api_key=GEMINI_API_KEY, client=get_gemini_client())
         # The request's language as pronunciation guidance; read here, while the request's context is current.
         # The speaker's own style (the learner's words, on top of its character) joins the server's.
-        own_style = " ".join(req.style.split())
+        own_style = voice_style(req.style)   # how it sounds: its turn-taking ("Jumps in") is not the voice's
         tts_style = reply_language.tts_style(" ".join(filter(None, [tts_stream_kwargs.get('style'), own_style])) or None)
         wav_kwargs = {**tts_stream_kwargs, **({'style': tts_style} if tts_style else {})}
 

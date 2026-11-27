@@ -82,7 +82,8 @@ class CodeAssistSig(dspy.Signature):
       `select`, and `say` (plus `explain` when there is more) on what it does and why it is needed there. A piece is
       a line or a few lines, or an expression inside one when that is the point. Say plainly what is wrong if a
       piece is wrong, but don't fix it.
-    - "pair": pair programming, the learner at the keyboard. You only start lines; they finish them. ONE step:
+    - "pair": pair programming, the learner at the keyboard. You only start lines; they finish them. ONE step of yours (with
+      `participants`, a participant may add a short line of its own beside it, as an extra step):
       - first read ALL of `typed`, not only the line they are on: if any line is wrong or out of place (a name
         never defined, see `problems`; a statement outside the loop or block it belongs in; lines in the wrong
         order; a name clash), type nothing: `select` it and `say` what is off and that it needs fixing before the

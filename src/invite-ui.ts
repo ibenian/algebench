@@ -180,7 +180,7 @@ export function setupInvite(): void {
         paintFull();
         const cfg = roleConfig(r);
         setCharacter(cfg.character);voiceSel.value = cfg.voice;modeSel.value = cfg.mode;styleIn.value = cfg.style;paintCount();
-        styleIn.placeholder = r.custom ? 'How it behaves: e.g. grumbles about units, blunt but fair' : 'Its attitude and manner';
+        styleIn.placeholder = r.custom ? 'How it behaves and when it jumps in: e.g. grumbles about units, blunt but fair; jumps in when a unit is skipped' : 'Its attitude, its manner, and when it jumps in';
         paintReset();
     };
     /** A participant being edited, as it is: its configuration, and (a custom one) its name and emoji. */
@@ -189,7 +189,7 @@ export function setupInvite(): void {
         custom.hidden = !r.custom;
         if (r.custom) { nameIn.value = p.name;pickEmoji(p.emoji || r.emoji); }
         setCharacter(p.character);voiceSel.value = p.voice;modeSel.value = p.mode;styleIn.value = p.style ?? '';paintCount();
-        styleIn.placeholder = r.custom ? 'How it behaves: e.g. grumbles about units, blunt but fair' : 'Its attitude and manner';
+        styleIn.placeholder = r.custom ? 'How it behaves and when it jumps in: e.g. grumbles about units, blunt but fair; jumps in when a unit is skipped' : 'Its attitude, its manner, and when it jumps in';
         paintFull();paintReset();
     };
     /** A change to a field is the learner's preference for this role, remembered for the next time it is picked (not
@@ -401,6 +401,9 @@ export function setupInvite(): void {
     // The presenter's character changed (here or in the chat's controls): its chip says so.
     window.addEventListener('algebench:presenter', paint);
     window.addEventListener('algebench:speaker', e => lightSpeaker((e as CustomEvent<{id: string | null}>).detail.id));
+    // And kept in step with it: a chip repainted or missed between two changes is lit again within a moment, so the
+    // strip shows whoever is sounding wherever the speech comes from (the chat, Type along, a walk-through).
+    window.setInterval(() => lightSpeaker(speakingNow()), 300);
     paint();
 }
 

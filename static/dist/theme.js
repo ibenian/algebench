@@ -7,6 +7,8 @@ var CODE_ICON = "<svg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"no
 var FULLSCREEN_ICON = "<svg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3\"/></svg>";
 /** Expand a docked pane to fill the window (Knowledge Graph fullscreen, Type along focus): corners with arrows out. */
 var WINDOW_FULLSCREEN_ICON = "<svg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" aria-hidden=\"true\"><path d=\"M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5\"/><path d=\"M9 9l-5-5M15 9l5-5M9 15l-5 5M15 15l5 5\"/></svg>";
+/** Out of a pane filling the window (Type along's focus mode), the reverse of WINDOW_FULLSCREEN_ICON: arrows in to corners. */
+var WINDOW_EXIT_FULLSCREEN_ICON = "<svg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" aria-hidden=\"true\"><path d=\"M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5\"/><path d=\"M9 9L4 4M15 9l5-5M9 15l-5 5M15 15l5 5\"/></svg>";
 /** Back into the lesson panel (dock a pane again): a panel with its lower section. */
 var WINDOW_DOCK_ICON = "<svg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"4\" width=\"18\" height=\"16\" rx=\"2\"/><path d=\"M3 14h18\"/></svg>";
 /** AI — a bot/assistant head, for marking AI (chat) messages. Stroke outline in
@@ -3047,6 +3049,6 @@ function wireThemeToggle(btn, { key = THEME_KEY, onChange } = {}) {
 	return paint;
 }
 //#endregion
-export { USER_ICON as A, PAUSE_ICON as C, SHARE_VIEW_ICON as D, PREV_ICON as E, WINDOW_FULLSCREEN_ICON as M, TRASH_ICON as O, NEXT_ICON as S, PLAY_ICON as T, GEAR_ICON as _, wireThemeToggle as a, KG_ICON as b, AI_ICON as c, CODE_ICON as d, DOCK_BOTTOM_ICON as f, FUNCTION_ANALYSIS_ICON as g, FULLSCREEN_ICON as h, persistTheme as i, WINDOW_DOCK_ICON as j, UNDOCK_ICON as k, ANGLE_LOCK_ICON as l, FIRST_ICON as m, applyTheme as n, validateProofData as o, DOCK_LEFT_ICON as p, initialTheme as r, ProofAnimator as s, THEMES as t, BRACES_ICON as u, GOTO_ICON as v, PLAN_ICON as w, LAST_ICON as x, INVITE_ICON as y };
+export { USER_ICON as A, PAUSE_ICON as C, SHARE_VIEW_ICON as D, PREV_ICON as E, WINDOW_EXIT_FULLSCREEN_ICON as M, WINDOW_FULLSCREEN_ICON as N, TRASH_ICON as O, NEXT_ICON as S, PLAY_ICON as T, GEAR_ICON as _, wireThemeToggle as a, KG_ICON as b, AI_ICON as c, CODE_ICON as d, DOCK_BOTTOM_ICON as f, FUNCTION_ANALYSIS_ICON as g, FULLSCREEN_ICON as h, persistTheme as i, WINDOW_DOCK_ICON as j, UNDOCK_ICON as k, ANGLE_LOCK_ICON as l, FIRST_ICON as m, applyTheme as n, validateProofData as o, DOCK_LEFT_ICON as p, initialTheme as r, ProofAnimator as s, THEMES as t, BRACES_ICON as u, GOTO_ICON as v, PLAN_ICON as w, LAST_ICON as x, INVITE_ICON as y };
 
 //# sourceMappingURL=theme.js.map

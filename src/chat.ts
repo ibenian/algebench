@@ -2130,7 +2130,9 @@ let soundingSpeaker = 'presenter';
 /** A silent participant's line being read: who, and until when. */
 let silentSpeaker = '', silentUntil = 0;
 window.setInterval(() => {
-    const sounding = !!ttsPlayer && ttsPlayer.isPlaying();
+    // From the one player every voice in the app goes through: whatever speaks, the strip follows.
+    let sounding = false;
+    try { sounding = !!ttsPlayer && ttsPlayer.isPlaying(); } catch { /* a player in a bad state: nothing sounding */ }
     setSpeaking(sounding ? soundingSpeaker : silentSpeaker && Date.now() < silentUntil ? silentSpeaker : null);
 }, 120);
 

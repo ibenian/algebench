@@ -29,7 +29,7 @@ def test_a_question_is_cleaned_and_an_unknown_kind_is_answered_in_words(monkeypa
     out = SimpleNamespace(plan="Let's test the sum.", question="What is total after [1, 2]?", kind="Essay",
                           answer_key="3", steps=[AssistStep(say="Look here.", select="total += x", select_line=4,
                                                             code="", draft="x", notice="y")] * 6)
-    monkeypatch.setattr(intent, "_asker", lambda: (lambda **_: out))
+    monkeypatch.setattr(intent, "_asker", lambda shared=False: (lambda **_: out))
     q = intent.ask_question(language="", expected="", section="", typed="", request="", asked="")
     assert q.kind == "answer" and q.question.endswith("?")
     assert len(q.steps) == intent.MAX_SETUP and not q.steps[0].draft
@@ -38,7 +38,7 @@ def test_a_question_is_cleaned_and_an_unknown_kind_is_answered_in_words(monkeypa
 def test_grading_may_type_comments_without_drafts_and_needs_an_answer(monkeypatch):
     out = SimpleNamespace(verdict="Correct", feedback="Yes.",
                           steps=[AssistStep(say="See.", code="x = 1  # one", select="x", draft="x = 2", notice="oops")])
-    monkeypatch.setattr(intent, "_grader", lambda: (lambda **_: out))
+    monkeypatch.setattr(intent, "_grader", lambda shared=False: (lambda **_: out))
     v = intent.grade_answer(**{f: "" for f in GRADE_FIELDS})
     assert v.verdict == "correct" and v.steps[0].code == "x = 1  # one" and not v.steps[0].draft
     assert h.code_quiz(_req(mode="grade", kind="answer", answer="  ")) == {"reason": h.NO_ANSWER}
@@ -51,7 +51,7 @@ def test_no_question_is_a_reason(monkeypatch):
 
 def test_a_long_answer_key_comes_back_capped_and_is_accepted_when_sent_back(monkeypatch):
     out = SimpleNamespace(plan="", question="Why?", kind="answer", answer_key="x" * 9000, steps=[])
-    monkeypatch.setattr(intent, "_asker", lambda: (lambda **_: out))
+    monkeypatch.setattr(intent, "_asker", lambda shared=False: (lambda **_: out))
     q = intent.ask_question(language="", expected="", section="", typed="", request="", asked="")
     assert len(q.answer_key) == intent.MAX_TEXT
     _req(mode="grade", question=q.question, answer_key=q.answer_key, answer="2")   # no validation error
@@ -70,18 +70,18 @@ def test_the_handler_reaches_the_model_and_keeps_the_learners_lines(monkeypatch)
     # Through the handler, not around it: its arguments must not collide with the signature's inputs (`editor`).
     reindented = "\n".join(" " + line for line in EXPECTED.split("\n")) + "\n# done"
     out = SimpleNamespace(verdict="correct", feedback="Yes.", steps=[AssistStep(say="See.", code=reindented)])
-    monkeypatch.setattr(intent, "_grader", lambda: (lambda **_: out))
+    monkeypatch.setattr(intent, "_grader", lambda shared=False: (lambda **_: out))
     got = h.code_quiz(_req(mode="grade", answer="it sums them"))["result"]
     assert got["steps"][0]["code"] == EXPECTED + "\n# done", "the learner's lines as they typed them, the addition after"
     q = SimpleNamespace(plan="", question="Why?", kind="answer", answer_key="k", steps=[])
-    monkeypatch.setattr(intent, "_asker", lambda: (lambda **_: q))
+    monkeypatch.setattr(intent, "_asker", lambda shared=False: (lambda **_: q))
     assert h.code_quiz(_req())["result"]["question"] == "Why?"
 
 
 def test_a_question_back_is_answered_not_judged_and_types_nothing(monkeypatch):
     out = SimpleNamespace(verdict="Question", feedback="It means the running total. What is it after [1, 2]?",
                           steps=[AssistStep(say="This one.", code="total = 0  # running", select="total")])
-    monkeypatch.setattr(intent, "_grader", lambda: (lambda **_: out))
+    monkeypatch.setattr(intent, "_grader", lambda shared=False: (lambda **_: out))
     v = intent.grade_answer(**{f: "" for f in GRADE_FIELDS})
     assert v.verdict == "question" and v.steps[0].code == "" and v.steps[0].select == "total"
     grade = h.grade_inputs(_req(mode="grade", kind="type", answer=" which line? "))

@@ -188,10 +188,20 @@ def test_talk_by_the_same_speaker_still_joins_the_step_before(monkeypatch):
 def test_participants_stay_out_of_one_on_one_scopes(monkeypatch):
     asked = []
     monkeypatch.setattr(ca_intent, "_assistant", _assistant([AssistStep(say="Next line.", code="def f(xs):\n    return")], asked))
-    req = _assist_req(scope="pair", participants=[SKEPTIC])
+    req = _assist_req(scope="fix", participants=[SKEPTIC])
     assert "participants" not in ca.render_inputs(req)
     ca.code_assist(req)
     assert asked == [False]
+
+
+def test_pairing_lets_participants_chip_in_by_their_tendency_without_forcing_them(monkeypatch):
+    asked = []
+    monkeypatch.setattr(ca_intent, "_assistant", _assistant([AssistStep(say="Next line.", code="def f(xs):\n    return")], asked))
+    req = _assist_req(scope="pair", participants=[SKEPTIC])
+    inputs = ca.render_inputs(req)
+    assert "participants" in inputs
+    ca.code_assist(req)
+    assert len(asked) == 1   # none of them spoke, and pairing does not ask again for them
 
 
 # ── Everyone invited is heard ──

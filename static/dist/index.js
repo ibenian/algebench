@@ -1,5 +1,5 @@
 import { a as getLanguage, i as LANGUAGES, n as ExpertError, o as onLanguageChange, r as invokeExpert, s as setLanguage, t as DERIVE_TIMEOUT_MS } from "./expert-client.js";
-import { A as USER_ICON, C as PAUSE_ICON, D as SHARE_VIEW_ICON, E as PREV_ICON, M as WINDOW_FULLSCREEN_ICON, O as TRASH_ICON, S as NEXT_ICON, T as PLAY_ICON, _ as GEAR_ICON, a as wireThemeToggle, b as KG_ICON, c as AI_ICON, d as CODE_ICON, f as DOCK_BOTTOM_ICON, g as FUNCTION_ANALYSIS_ICON, j as WINDOW_DOCK_ICON, k as UNDOCK_ICON, l as ANGLE_LOCK_ICON, m as FIRST_ICON, n as applyTheme, o as validateProofData, p as DOCK_LEFT_ICON, r as initialTheme, s as ProofAnimator, u as BRACES_ICON, v as GOTO_ICON, w as PLAN_ICON, x as LAST_ICON, y as INVITE_ICON } from "./theme.js";
+import { A as USER_ICON, C as PAUSE_ICON, D as SHARE_VIEW_ICON, E as PREV_ICON, M as WINDOW_EXIT_FULLSCREEN_ICON, N as WINDOW_FULLSCREEN_ICON, O as TRASH_ICON, S as NEXT_ICON, T as PLAY_ICON, _ as GEAR_ICON, a as wireThemeToggle, b as KG_ICON, c as AI_ICON, d as CODE_ICON, f as DOCK_BOTTOM_ICON, g as FUNCTION_ANALYSIS_ICON, j as WINDOW_DOCK_ICON, k as UNDOCK_ICON, l as ANGLE_LOCK_ICON, m as FIRST_ICON, n as applyTheme, o as validateProofData, p as DOCK_LEFT_ICON, r as initialTheme, s as ProofAnimator, u as BRACES_ICON, v as GOTO_ICON, w as PLAN_ICON, x as LAST_ICON, y as INVITE_ICON } from "./theme.js";
 //#region \0rolldown/runtime.js
 var __defProp = Object.defineProperty;
 var __exportAll = (all, no_symbols) => {
@@ -30851,7 +30851,7 @@ function roleConfig(role) {
 		character: p.character || role.character,
 		voice: p.voice || role.voice,
 		mode: isMode(p.mode) ? p.mode : role.mode,
-		style: typeof p.style === "string" ? p.style.slice(0, 160) : role.style ?? ""
+		style: typeof p.style === "string" ? p.style.slice(0, 300) : role.style ?? ""
 	};
 }
 /** Remember the learner's configuration for a role: only what differs from its defaults (all of it the defaults: forgotten). */
@@ -30861,7 +30861,7 @@ function saveRoleConfig(role, cfg) {
 	if (cfg.character !== role.character) diff.character = cfg.character;
 	if (cfg.voice !== role.voice) diff.voice = cfg.voice;
 	if (cfg.mode !== role.mode) diff.mode = cfg.mode;
-	if ((cfg.style ?? "").trim() !== (role.style ?? "")) diff.style = (cfg.style ?? "").trim().slice(0, 160);
+	if ((cfg.style ?? "").trim() !== (role.style ?? "")) diff.style = (cfg.style ?? "").trim().slice(0, 300);
 	if (Object.keys(diff).length) prefs[role.id] = diff;
 	else delete prefs[role.id];
 	write(() => localStorage, PREFS_KEY, prefs);
@@ -30938,7 +30938,7 @@ function invite(role, cfg, who) {
 		emoji: own ? who?.emoji || role.emoji : role.emoji,
 		hue: HUES.find((h) => !used.has(h)) ?? HUES[session.length % HUES.length],
 		...cfg,
-		style: (cfg.style ?? "").trim().slice(0, 160)
+		style: (cfg.style ?? "").trim().slice(0, 300)
 	};
 	session = [...session, p];
 	changed();
@@ -30957,7 +30957,7 @@ function update(id, cfg, who, roleList = roles ?? []) {
 		character: cfg.character,
 		voice: cfg.voice,
 		mode: cfg.mode,
-		style: (cfg.style ?? "").trim().slice(0, 160),
+		style: (cfg.style ?? "").trim().slice(0, 300),
 		...who ? {
 			name,
 			emoji: who.emoji || p.emoji
@@ -31041,14 +31041,14 @@ var PRESENTER_STYLE_KEY = "algebenchPresenterStyle";
 /** The presenter's style, as the learner wrote it (optional: without it, its character alone sets its manner). */
 var presenterStyle = () => {
 	try {
-		return (localStorage.getItem(PRESENTER_STYLE_KEY) ?? "").slice(0, 160);
+		return (localStorage.getItem(PRESENTER_STYLE_KEY) ?? "").slice(0, 300);
 	} catch {
 		return "";
 	}
 };
 /** Set the presenter's style; empty clears it. Remembered, as the chat's character is. */
 function setPresenterStyle(style) {
-	const s = style.trim().slice(0, 160);
+	const s = style.trim().slice(0, 300);
 	try {
 		if (s) localStorage.setItem(PRESENTER_STYLE_KEY, s);
 		else localStorage.removeItem(PRESENTER_STYLE_KEY);
@@ -38591,7 +38591,11 @@ var soundingSpeaker = "presenter";
 var silentSpeaker = "";
 var silentUntil = 0;
 window.setInterval(() => {
-	setSpeaking(!!ttsPlayer && ttsPlayer.isPlaying() ? soundingSpeaker : silentSpeaker && Date.now() < silentUntil ? silentSpeaker : null);
+	let sounding = false;
+	try {
+		sounding = !!ttsPlayer && ttsPlayer.isPlaying();
+	} catch {}
+	setSpeaking(sounding ? soundingSpeaker : silentSpeaker && Date.now() < silentUntil ? silentSpeaker : null);
 }, 120);
 /** The presenter muted: the voice of the participant standing in for it (its character, voice and delivery), for any
 *  speech that is the presenter's (a reply, the coach, a document read aloud). Null: the chat's own voice. */
@@ -39858,9 +39862,9 @@ var ICON_PAIR = "<svg class=\"cp-pair-mark\" viewBox=\"0 0 34 24\" width=\"14\" 
 var ICON_SEEN = "<svg class=\"cp-eye\" viewBox=\"0 0 24 24\" width=\"10\" height=\"10\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-label=\"seen\"><path d=\"M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/></svg>";
 var ICON_DOC = svg$1("<path d=\"M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z\"/><path d=\"M14 3v5h5M9 13h6M9 17h6\"/>");
 var ICON_CODE = svg$1("<path d=\"M8 7l-5 5 5 5M16 7l5 5-5 5\"/>");
-/** Focus mode fills the window and comes back to the panel: the same icons as the Knowledge Graph's window buttons. */
+/** Focus mode fills the window and comes back to the panel: arrows out to the corners, then back in. */
 var ICON_FOCUS = WINDOW_FULLSCREEN_ICON;
-var ICON_FOCUS_EXIT = WINDOW_DOCK_ICON;
+var ICON_FOCUS_EXIT = WINDOW_EXIT_FULLSCREEN_ICON;
 var ICON_NEXT = svg$1("<path d=\"M4 12h14M13 6l6 6-6 6\"/>");
 var ICON_COACH = svg$1("<path d=\"M12 3l1.9 5.6L19.5 10l-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.4z\"/>");
 function foldButton() {
@@ -40405,7 +40409,12 @@ function setupCodePractice() {
 			welcome();
 			return;
 		}
-		offerHelp(message("assistant", Object.assign(el("div", "cp-assist cp-assist-close"), { textContent: "Your code is as you left it. Carry on, or ask me for a hand." })));
+		const at = key;
+		aiLine("the learner is back at code they typed earlier, as they left it, and you reviewed it already. Welcome them back to it and say they can carry on, or ask you for a hand.", "Your code is as you left it. Carry on, or ask me for a hand.").then((text) => {
+			if (key !== at || assisting || report.querySelector(".chat-msg")) return;
+			offerHelp(message("assistant", Object.assign(el("div", "cp-assist cp-assist-close"), { textContent: text })));
+			if (speakOn()) window.algebenchSpeakText?.(text, void 0, "coach");
+		});
 	}
 	/**
 	* The attempt for a block: this session's, else the stored one, else one stored under a former key of the lesson
@@ -41754,30 +41763,34 @@ function setupCodePractice() {
 	*  the mode ends, and Help me comes back. */
 	function endMode(kind) {
 		if (assisting) stopAssist();
-		const say = (text) => offerHelp(message("assistant", Object.assign(el("div", ""), { textContent: text })));
+		const say = (situation, fallback) => void aiLine(`${situation} Close it in your own words.`, fallback).then((text) => {
+			if (assisting) return;
+			offerHelp(message("assistant", Object.assign(el("div", ""), { textContent: text })));
+			if (speakOn()) window.algebenchSpeakText?.(text, void 0, "coach");
+		});
 		if (kind === "candidate") {
 			candidate = false;
-			say("OK, the interview is over. The code so far is yours to carry on with.");
+			say("The learner ended the interview where you were the interviewer; the code so far is theirs to carry on with.", "OK, the interview is over. The code so far is yours to carry on with.");
 		} else if (kind === "think") {
 			thinking = false;
-			say("OK, I'll stop there. The notes and the code so far are yours to carry on with.");
+			say("The learner stopped you thinking it through aloud; the notes and code so far are theirs to carry on with.", "OK, I'll stop there. The notes and the code so far are yours to carry on with.");
 		} else if (kind === "debug") {
 			debugging = false;
-			say("OK, I'll stop there. My notes and the code are yours to carry on with.");
+			say("The learner stopped you debugging; your notes and the code are theirs to carry on with.", "OK, I'll stop there. My notes and the code are yours to carry on with.");
 		} else if (kind === "hunt") {
 			endHunt();
-			say("OK, the hunt is over. Your code is back as you left it.");
+			say("The learner ended the bug hunt; their own code is back as they left it.", "OK, the hunt is over. Your code is back as you left it.");
 		} else if (kind === "quiz") {
 			const at = quiz?.card;
 			at?.querySelector(".cp-quiz-controls")?.remove();
 			quiz = null;
 			series = null;
 			if (at) offerHelp(at);
-			else say("OK, the quiz is over.");
+			else say("The learner ended the quiz.", "OK, the quiz is over.");
 		} else {
 			pairing = false;
 			clearTimeout(pairIdle);
-			say("OK, no more pairing. Here if you need me.");
+			say("The learner ended pair programming with you; you are still here if they need you.", "OK, no more pairing. Here if you need me.");
 		}
 		modesChanged();
 	}
@@ -41875,10 +41888,17 @@ function setupCodePractice() {
 			return;
 		}
 		if (hunt.nudged >= 2) return;
-		const text = ownLine(hunt.nudged++ ? "huntHint" : "huntStuck");
-		offerHelp(message("assistant", Object.assign(el("div", "cp-assist cp-assist-close"), { textContent: text })));
-		if (speakOn()) window.algebenchSpeakText?.(text, void 0, "coach");
-		huntWait();
+		const second = hunt.nudged++ > 0, h = hunt;
+		aiLine(second ? "the learner is still hunting the bug you planted, after a long pause. Offer a hint that narrows down where to look, without giving it." : "the learner has been hunting the bug you planted for a while in silence. Ask what they have checked so far, or offer a hint, never giving the bug away.", second ? "huntHint" : "huntStuck", {
+			scope: "hunt",
+			secret: h.secret.slice(0, 600),
+			hints: h.hints
+		}).then((text) => {
+			if (hunt !== h || h.found || assisting) return;
+			offerHelp(message("assistant", Object.assign(el("div", "cp-assist cp-assist-close"), { textContent: text })));
+			if (speakOn()) window.algebenchSpeakText?.(text, void 0, "coach");
+			huntWait();
+		});
 	}
 	/** Bug hunt, its start: the assistant picks a bug unseen, the editor goes dark for a moment, and the code comes back with it in. */
 	async function startHunt() {
@@ -42010,6 +42030,38 @@ function setupCodePractice() {
 		if (said.length) assist("hunt", said.join("\n").slice(0, 580));
 		else if (code(hunt.seen) !== code(input.value)) assist("hunt", "I changed the code: have a look.");
 	}
+	/**
+	* A word the assistant says on its own (an offer of help after a pause): written by the model for this moment, in
+	* the learner's language and the presenter's manner, from `situation` (what is going on and what it is for, no
+	* set phrase). The fixed line `fallback` is said when no answer comes.
+	*/
+	async function aiLine(situation, fallback, extra = {}) {
+		const fixed = () => saidKeys.includes(fallback) ? ownLine(fallback) : fallback;
+		if (!current) return fixed();
+		try {
+			const out = await Promise.race([invokeExpert("code_assist", {
+				language: current.file.language ?? "",
+				expected: block,
+				first_line: current.from,
+				typed: input.value,
+				scope: "ask",
+				cursor: caretLine() + 1,
+				hint_level: pairing ? hintLevel() : "direct",
+				recent_turns: recentTurns(),
+				...presenterStyleNow() ? { presenter_style: presenterStyleNow() } : {},
+				request: `[Never typed or shown as asked: ${situation} Say it in one short sentence of your own that suits this moment, with no set phrase. Type nothing, select nothing, give no hint yet.]`,
+				...extra
+			}), sleep(12e3).then(() => null)]);
+			const r = out?.result;
+			return (out?.reason ?? [
+				r?.plan,
+				...(r?.steps ?? []).map((st) => st.say),
+				r?.closing
+			].filter(Boolean).join(" "))?.trim() || fixed();
+		} catch {
+			return fixed();
+		}
+	}
 	function pairWait() {
 		clearTimeout(pairIdle);
 		if (pairing) pairIdle = window.setTimeout(pairNudge, PAIR_IDLE_MS);
@@ -42029,9 +42081,11 @@ function setupCodePractice() {
 		const line = caretLine();
 		if (pairNudged === line) return;
 		pairNudged = line;
-		const text = ownLine("pairNudge");
-		offerHelp(message("assistant", Object.assign(el("div", "cp-assist cp-assist-close"), { textContent: text })));
-		if (speakOn()) window.algebenchSpeakText?.(text, void 0, "coach");
+		aiLine(`the learner has paused a while on line ${line + 1} while we pair. Offer a hand with it (a hint, or finishing the line), without pressing.`, "pairNudge").then((text) => {
+			if (!pairing || assisting || caretLine() !== line) return;
+			offerHelp(message("assistant", Object.assign(el("div", "cp-assist cp-assist-close"), { textContent: text })));
+			if (speakOn()) window.algebenchSpeakText?.(text, void 0, "coach");
+		});
 	}
 	/**
 	* A line finished (Enter): the assistant looks at it, then hints or starts the next. Enter on an empty line is a
@@ -43251,25 +43305,20 @@ function setupCodePractice() {
 		debugging = scope === "debug";
 		modesChanged();
 		clearTimeout(pairIdle);
+		let pairOpening = "";
 		if (pairStart && hintLevel() !== "direct") {
 			series = null;
 			quiz?.card.querySelector(".cp-quiz-controls")?.remove();
 			quiz = null;
 			modesChanged();
-			const text = HINT_LEVELS.find((h) => h.level === hintLevel()).start;
-			if (input.value.trim()) {
-				offerHelp(message("assistant", Object.assign(el("div", "cp-assist cp-assist-close"), { textContent: text })));
-				if (speakOn()) window.algebenchSpeakText?.(text, void 0, "coach");
-				input.focus();
-				input.setSelectionRange(userCaret, userCaret);
-				pairWait();
-				return;
-			}
-			message("assistant", Object.assign(el("div", "cp-assist cp-assist-close"), { textContent: text }));
+			const level = HINT_LEVELS.find((h) => h.level === hintLevel()).title;
+			const then = input.value.trim() ? "then hand the keyboard back: no hint or question yet, I carry on from my code" : "then take your first turn as usual";
+			pairOpening = `[Pairing starts now: I type, and you help at hint level "${hintLevel()}" (${level}). Open it however suits this moment, in a sentence or two of your own: nothing you must say, no set phrase or image; draw on the code, the step or what we just did if it helps. ${then}.]`;
 		}
 		if (scope === "hint") {
 			const j = caretLine();
-			request = `I'm stuck on line ${j + 1}: \`${(input.value.split("\n")[j] ?? "").trim()}\`. Give me a hint, not the code.`;
+			const text = (input.value.split("\n")[j] ?? "").trim();
+			request = `I'm stuck on line ${j + 1}${text ? `: \`${text}\`` : " (still empty)"}. Give me a hint, not the code.`;
 		}
 		const proposed = scope === "finish" ? fixProposed : "";
 		if (proposed) scope = "fix";
@@ -43301,6 +43350,7 @@ function setupCodePractice() {
 		const a = input.selectionStart, b = input.selectionEnd, picked = scope === "narrate" && b > a && input.value.slice(a, b).trim();
 		let span = "";
 		const own = request;
+		if (pairOpening) request = [pairOpening, request].filter(Boolean).join("\n");
 		if (complexity) request = [COMPLEXITY_REQUEST, request].filter(Boolean).join("\n");
 		if (dryRun) request = [DRY_RUN_REQUEST, request].filter(Boolean).join("\n");
 		if (picked) {
@@ -43345,7 +43395,7 @@ function setupCodePractice() {
 			"think",
 			"debug",
 			"hunt"
-		].includes(scope) && own ? `${asked} ${own}` : asked) }));
+		].includes(scope) && own && asked !== "Give me a hint." ? `${asked} ${own}` : asked) }));
 		if (scope === "quiz") {
 			quiz?.card.querySelector(".cp-quiz-controls")?.remove();
 			quiz = null;
@@ -43385,6 +43435,10 @@ function setupCodePractice() {
 		turnsOpen++;
 		try {
 			const cast = participants();
+			const quizCast = () => ({
+				...cast.length ? { participants: forExpert() } : {},
+				...presenterStyleNow() ? { presenter_style: presenterStyleNow() } : {}
+			});
 			const where = {
 				language: current.file.language ?? "",
 				expected: block,
@@ -43408,12 +43462,14 @@ function setupCodePractice() {
 				closing: ""
 			} } : { reason: "I am not sure which line you mean: put the cursor on it and ask again." } : scope === "quiz" ? await invokeExpert("code_quiz", {
 				...where,
+				...quizCast(),
 				mode: "ask",
 				request,
 				asked: askedQuestions.slice(-20),
 				history: series?.turns ?? []
 			}) : scope === "grade" ? await invokeExpert("code_quiz", {
 				...where,
+				...quizCast(),
 				mode: "grade",
 				question: pending.question,
 				kind: pending.kind,
@@ -44993,12 +45049,12 @@ function setupInvite() {
 	const styleIn = el$1("textarea", "invite-style");
 	styleIn.id = "invite-style";
 	styleIn.rows = 3;
-	styleIn.maxLength = 160;
+	styleIn.maxLength = 300;
 	const styleCount = el$1("div", "invite-count");
 	const paintCount = () => {
 		const n = styleIn.value.length;
-		styleCount.textContent = `${n}/160`;
-		styleCount.classList.toggle("near", n > 136);
+		styleCount.textContent = `${n}/300`;
+		styleCount.classList.toggle("near", n > 255);
 	};
 	styleIn.addEventListener("input", paintCount);
 	const taken = el$1("div", "invite-taken", "That name is taken: a role or someone in the session has it.");
@@ -45064,7 +45120,7 @@ function setupInvite() {
 		modeSel.value = cfg.mode;
 		styleIn.value = cfg.style;
 		paintCount();
-		styleIn.placeholder = r.custom ? "How it behaves: e.g. grumbles about units, blunt but fair" : "Its attitude and manner";
+		styleIn.placeholder = r.custom ? "How it behaves and when it jumps in: e.g. grumbles about units, blunt but fair; jumps in when a unit is skipped" : "Its attitude, its manner, and when it jumps in";
 		paintReset();
 	};
 	/** A participant being edited, as it is: its configuration, and (a custom one) its name and emoji. */
@@ -45080,7 +45136,7 @@ function setupInvite() {
 		modeSel.value = p.mode;
 		styleIn.value = p.style ?? "";
 		paintCount();
-		styleIn.placeholder = r.custom ? "How it behaves: e.g. grumbles about units, blunt but fair" : "Its attitude and manner";
+		styleIn.placeholder = r.custom ? "How it behaves and when it jumps in: e.g. grumbles about units, blunt but fair; jumps in when a unit is skipped" : "Its attitude, its manner, and when it jumps in";
 		paintFull();
 		paintReset();
 	};
@@ -45400,6 +45456,7 @@ function setupInvite() {
 	window.addEventListener("algebench:participants", paint);
 	window.addEventListener("algebench:presenter", paint);
 	window.addEventListener("algebench:speaker", (e) => lightSpeaker(e.detail.id));
+	window.setInterval(() => lightSpeaker(speakingNow()), 300);
 	paint();
 }
 //#endregion

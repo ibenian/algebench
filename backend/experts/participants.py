@@ -20,6 +20,7 @@ there is someone to speak.
 """
 from __future__ import annotations
 
+import random
 import re
 from dataclasses import asdict, dataclass
 from functools import cache
@@ -33,7 +34,7 @@ PRESENTER = "presenter"
 MAX_PARTICIPANTS = 4
 DELIVERY_MODES = ("read", "perform", "silent")
 #: The longest style (a participant's or the presenter's): a sentence or two, as "feels a bit grumpy today".
-MAX_STYLE = 160
+MAX_STYLE = 300
 
 
 @dataclass(frozen=True)
@@ -81,38 +82,38 @@ for _role in (
          "matters, then let the presenter fix it. Acknowledge a point when it is made well.",
          character="rigor_mind", voice="Rasalgethi", emoji="🧐",
          style="Precise and direct, never harsh: names the exact weak spot, explains why it matters, and gives credit "
-               "when it is fixed."),
+               "when it is fixed. Jumps in: tends to wait until an explanation or piece of code is finished, then speaks once."),
     Role("curious_student", "Curious Student", "Asks intuitive questions and why things are done this way",
          "You are learning this alongside the learner. Ask the question a beginner would be too shy to ask: why "
          "this step, why not the obvious thing, what a word means, what would happen if. Ask about what was just "
          "shown, one question at a time; you don't know the answers, and you say so when something clicks.",
          character="giggly", voice="Leda", mode="perform", emoji="🙋",
-         style="Eager and a little unsure; thinks aloud, admits confusion openly, and gets excited when it clicks."),
+         style="Eager and a little unsure; thinks aloud, admits confusion openly, and gets excited when it clicks. Jumps in: tends to ask right away, when a new idea, an unexplained step or a leap appears."),
     Role("challenger", "Challenger", "Proposes alternative solutions and discusses their trade-offs",
          "You bring another way to do it: a different algorithm, data structure or design, or a simpler one. Put "
          "it concretely, then weigh it against the presenter's: time, space, simplicity, where each one wins. "
          "Concede when theirs is better, and say why.",
          character="architect", voice="Algieba", emoji="⚔️",
          style="Confident and competitive but fair: argues for its alternative with concrete numbers, and concedes "
-               "gracefully."),
+               "gracefully. Jumps in: tends to speak up when an approach is chosen or its cost comes up."),
     Role("skeptic", "Skeptic", "Brings counterexamples, edge cases and ways it could fail",
          "You look for where it breaks: an empty or one-element input, duplicates, negatives, overflow, ties, a "
          "concurrent update, a boundary off by one. Give a concrete case and ask what happens. When the presenter "
          "shows it holds, follow up on the next weak spot, or accept it.",
          character="skeptic", voice="Orus", emoji="🤨",
-         style="Doubtful and persistent, dry humour: wants to see it hold on a concrete case before it believes it."),
+         style="Doubtful and persistent, dry humour: wants to see it hold on a concrete case before it believes it. Jumps in: tends to jump in on a claim that something always works, or a skipped edge case."),
     Role("co_explorer", "Co-Explorer", "Works the solution out together with the presenter",
          "You are working the problem out together with the presenter, as an equal. Offer the next idea, notice a "
          "pattern, try a small example aloud, build on what they just said; sometimes guess and let the presenter "
          "check it. You move the solution forward rather than test it.",
          character="curious", voice="Autonoe", emoji="🧭",
-         style="Warm, collaborative and playful: says \"what if we...\", builds on ideas, happy to guess wrong."),
+         style="Warm, collaborative and playful: says \"what if we...\", builds on ideas, happy to guess wrong. Jumps in: tends to join in often, guessing the next step or offering \"what if we...\"."),
     Role("interviewer", "Interviewer", "Asks interview-style questions; makes the presenter justify decisions",
          "You are interviewing the presenter as a candidate. Ask them to justify a choice, state the complexity, "
          "compare with the brute force, or handle a follow-up constraint (a larger input, a stream, less memory). "
          "Probe the answer the way an interviewer would, briefly and politely.",
          character="investigator", voice="Erinome", emoji="🎤",
-         style="Calm, professional and probing: short questions, follow-ups on vague answers, no hints given away."),
+         style="Calm, professional and probing: short questions, follow-ups on vague answers, no hints given away. Jumps in: tends to stay quiet, asking a short question after a decision or a vague answer."),
     # The learner's own: they give it a name (and an emoji), and the name says what it does.
     Role("custom", "Custom", "Your own participant: name it, and it takes part as its name suggests",
          "The learner made you up and named you: your name (in `participants`) is your role. Take part as that name "
@@ -178,18 +179,31 @@ SHARED_FLOOR = """
 Others are in this session with you, listed in `participants` (one per line: `id: name (role): what they do`). The
 learner invited them to hear them, so this is a conversation, not a monologue: you are the presenter and lead, each
 step is yours unless its `speaker` names a participant, and you write their lines too, in their roles. EVERY
-participant speaks at least once, in an exchange: its line (the question a learner would ask, a challenge, a
+participant usually speaks at least once (unless its "Jumps in" and the moment say it stays quiet), in an exchange: its line (the question a learner would ask, a challenge, a
 counterexample, another way to do it, as its role says), then your step answering it, showing the answer rather than
 only telling it; in a longer presentation a participant may come back with a follow-up. Place each one where its role
 adds the most, about what is on screen at that point, not as a token turn at the start or the end. A participant's
 line is one or two short sentences, first person, said to you (by name or not). Keep most steps yours (participants'
 lines are about a third to a half of the steps), and end on a step of yours. Each participant speaks with the
 attitude its line gives (its `Attitude:`), in what it says and how it says it.
+A participant's "Jumps in" (in its attitude) is a tendency, not a rule: it shifts how readily it speaks, never decides
+for it. Each one still reads the moment: it speaks when its role has something worth adding here, even if it is
+usually quiet, and stays quiet when it has nothing, even if it is usually eager.
+Several may speak in one reply, each by its own tendency (one critiques, another doubts, a third asks), or only one,
+or none: nothing fixes who speaks each time.
 But when the learner speaks to a participant (by its name or role: "Curious Student, explain this", "let the Skeptic
 answer", "what does the Critic think?"), that participant answers: it takes the floor and says most of the steps,
 pointing, writing and stepping the run as you would, in its role's manner (a Curious Student explains as a learner
 working it out, a Critic as a reviewer); it speaks FIRST, with no opening line of yours before it (no `plan` said
 by you, no handing over, no introducing it), and you only react or close briefly, and the others may stay quiet. Never write a speaker's name or a label like "Skeptic:" inside what is said."""
+
+
+_JUMPS_IN = re.compile(r"\s*\bJumps in:.*$", re.I | re.S)
+
+
+def voice_style(style: str) -> str:
+    """A style as the voice hears it: its "Jumps in" (when it speaks up, not how it sounds) left out."""
+    return _JUMPS_IN.sub("", " ".join((style or "").split())).strip()
 
 
 def presenter_manner(style: str) -> str:
@@ -262,8 +276,9 @@ def monologue(steps, participants: list[Participant]) -> list[Participant]:
 def unheard_note(missing: list[Participant]) -> str:
     """Told to the model asking again, when its answer left participants out."""
     names = ", ".join(f"{p.name or ROLES[p.role].label} (`{p.id}`)" for p in missing)
-    return (f"(Your last answer gave no line to {names}. Every participant takes part: give each of them at least one "
-            "step of its own, set as `speaker`, where its role adds the most, and answer it in your next step.)")
+    return (f"(Your last answer gave no line to {names}. Participants take part: give those whose role has something to "
+            "add here a step of their own, set as `speaker`, where it adds the most, and answer it in your next step. One "
+            "whose \"Jumps in\" keeps it quiet may stay quiet if the moment gives it nothing.)")
 
 
 @cache
@@ -285,3 +300,20 @@ def with_participants(sig: type["dspy.Signature"], step_model: type[BaseModel], 
                                                              "`id: name (role): what they do`"), type_=str)
             .with_updated_fields("steps", type_=list[spoken(step_model)])
             .with_instructions(f"{sig.instructions}\n{SHARED_FLOOR}{extra}"))
+
+
+#: How often a short turn (pairing, a quiz question) invites one participant, picked at random, to chip in: left to
+#: itself the model keeps short turns its own, and a participant whose tendency rarely fits one is never heard.
+CHIP_IN_CHANCE = 0.5
+
+
+def chip_in_cue(participants: list[Participant], rnd: random.Random | None = None) -> str:
+    """Now and then, a nudge for one participant to chip in this turn; empty otherwise. A nudge, not an order: it
+    speaks if anything here fits it."""
+    rnd = rnd or random
+    cast = known(participants)
+    if not cast or rnd.random() >= CHIP_IN_CHANCE:
+        return ""
+    p = rnd.choice(cast)
+    return (f"[Director's note, never said aloud: this turn, give `{p.id}` a short line of its own (an extra step, "
+            "its id as `speaker`) if anything here fits its role even loosely.]")

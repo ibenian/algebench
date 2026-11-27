@@ -9,6 +9,7 @@ change or remove lines anywhere.
 from __future__ import annotations
 
 import difflib
+import random
 import logging
 import re
 
@@ -16,7 +17,7 @@ from backend.util import reply_language
 from backend.experts.handlers.code_practice.handler import _numbered
 from backend.experts.handlers.code_practice.names import undefined_names
 from backend.experts.modules.code_assist.intent import assist_code
-from backend.experts.participants import addressed, brief, presenter_manner, floor_note, floor_first, known, monologue, unheard, unheard_note
+from backend.experts.participants import chip_in_cue, addressed, brief, presenter_manner, floor_note, floor_first, known, monologue, unheard, unheard_note
 from backend.experts.registry import register_handler
 
 from .models import CodeAssistRequest
@@ -32,9 +33,24 @@ SHOWING = "Let me show you that on the scene."
 PLANT_FAILED = "I couldn't slip a bug in this time. Try again."
 
 
-#: The scopes that present (the assistant shows and talks a while), where invited participants take part. Pairing,
-#: fixing, the bug hunt and the fixed lines stay one-on-one: their turns are short and the learner's.
-SHARED_SCOPES = frozenset({"next", "section", "all", "narrate", "think", "debug", "ask"})
+#: The scopes where invited participants take part: those that present (the assistant shows and talks a while), and
+#: pairing, where one may chip in now and then (see PAIR_FLOOR). Fixing, the bug hunt and the fixed lines stay
+#: one-on-one.
+SHARED_SCOPES = frozenset({"next", "section", "all", "narrate", "think", "debug", "ask", "pair"})
+#: Pairing with participants: the turns are short and the learner's, so they chip in only by their tendency.
+PAIR_FLOOR = ("[Director's note, never said aloud: pairing turns are short and the learner's, but the participants are "
+              "pairing too. When this moment fits a participant's \"Jumps in\" (a slip it would catch, an edge case it "
+              "would raise, a choice it would question), it chips in with a short line of its own: an extra step (its id as `speaker`) "
+              "before or after your ONE step, which it does not count against, "
+              "in its role and attitude, giving no more away than your hint level does; several may. Each is heard "
+              "now and then across the pairing, not saved for a perfect moment: a turn often has one (the Challenger "
+              "on another way to write this line or what it costs, the Skeptic on an input it could break on), "
+              "and a turn without any is fine too.]")
+
+
+def pair_cue(participants, rnd: random.Random | None = None) -> str:
+    """Now and then, a nudge for one participant to chip in this pairing turn (participants.chip_in_cue)."""
+    return chip_in_cue(participants, rnd)
 
 
 def shared(req: CodeAssistRequest) -> bool:
@@ -441,11 +457,13 @@ def code_assist(req: CodeAssistRequest) -> dict:
         direction = {"candidate": candidate_direction, "think": think_direction, "debug": debug_direction}[req.scope](req)
         inputs["request"] = "\n".join(filter(None, [inputs["request"], f"[Director's note, never said aloud: {direction}]"]))
     speakers = {p.id for p in known(req.participants)} if shared(req) else None
+    if speakers and req.scope == "pair":
+        inputs["request"] = "\n".join(filter(None, [inputs["request"], PAIR_FLOOR, pair_cue(req.participants)]))
     out = assist_code(req.scope, editor_text=req.typed, canvas=req.canvas, marks=bool(moves), speakers=speakers, **inputs)
     if out.error:
         return {"reason": out.error}
     # Invited, then all left out (a monologue): asked once more, told who; kept if it gives more of them a line.
-    missing = monologue(out.steps, req.participants) if speakers and out.steps else []
+    missing = monologue(out.steps, req.participants) if speakers and out.steps and req.scope != "pair" else []
     if missing:
         log.info("%s %s: no line for %s; asking again", LOG_TAG, req.scope, [p.id for p in missing])
         told = {**inputs, "request": "\n".join(filter(None, [inputs["request"], unheard_note(missing)]))}

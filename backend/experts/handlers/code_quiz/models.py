@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from backend.experts.handlers.code_practice.models import MAX_CODE_CHARS, PracticeSection
 from backend.experts.modules.code_quiz.intent import MAX_TEXT
+from backend.experts.participants import MAX_STYLE, Participant
 
 
 class QuizTurn(BaseModel):
@@ -48,3 +49,7 @@ class CodeQuizRequest(BaseModel):
     setup: str = Field(default="", max_length=MAX_CODE_CHARS)
     #: Grade: the learner's words ("answer"); for "type", their editor is ``typed``.
     answer: str = Field(default="", max_length=3000)
+    #: Who else is in the session (participants.py): they may chip in while it is set up or explained.
+    participants: list[Participant] = Field(default_factory=list, max_length=8)
+    #: The learner's style for the presenter, on top of its voice character.
+    presenter_style: str = Field(default="", max_length=MAX_STYLE)
