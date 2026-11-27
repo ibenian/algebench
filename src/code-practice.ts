@@ -505,7 +505,7 @@ export function setupCodePractice(): void {
         void aiLine('the learner is back at code they typed earlier, as they left it, and you reviewed it already. Welcome them back to it and say they can carry on, or ask you for a hand.',
             'Your code is as you left it. Carry on, or ask me for a hand.').then(text => {
             if (key !== at || assisting || report.querySelector('.chat-msg')) return;
-            offerHelp(message('assistant', Object.assign(el('div', 'cp-assist cp-assist-close'), {textContent: text})));
+            offerHelp(message('assistant', voiced(Object.assign(el('div', 'cp-assist cp-assist-close'), {textContent: text}))));
             if (speakOn()) window.algebenchSpeakText?.(text, undefined, 'coach');
         });
     }
@@ -1231,7 +1231,7 @@ export function setupCodePractice(): void {
             // The code there is kept: the learner carries on from it, with the same help along the derivation.
             const names = derivationEndNames(lessonCode()?.codeFiles ?? [], d);
             const text = `Your turn: carry on from the code that is there, toward ${names[1]}. Ask in a # comment, or use Help me or Pair with me when you want a hand.`;
-            offerHelp(message('assistant', Object.assign(el('div', 'cp-assist cp-assist-close'), {textContent: text})));
+            offerHelp(message('assistant', voiced(Object.assign(el('div', 'cp-assist cp-assist-close'), {textContent: text}))));
             if (speakOn()) window.algebenchSpeakText?.(text, undefined, 'coach');
             derivation.fold(true);input.focus();
         });
@@ -1240,7 +1240,7 @@ export function setupCodePractice(): void {
         message('user', Object.assign(el('div', ''), {textContent: `Let me code it: ${d.title}, from ${from.name} to ${to.name}.`}));
         const text = `Your turn: edit ${from.name} into ${to.name}, step by step. There are ${d.steps.length} steps`
             + (leaps ? `, ${leaps} of them leaps` : '') + `; the first is “${d.steps[0]!.title}”. Ask in a # comment, or use Help me or Pair with me when you want a hand.`;
-        offerHelp(message('assistant', Object.assign(el('div', 'cp-assist cp-assist-close'), {textContent: text})));
+        offerHelp(message('assistant', voiced(Object.assign(el('div', 'cp-assist cp-assist-close'), {textContent: text}))));
         if (speakOn()) window.algebenchSpeakText?.(text, undefined, 'coach');
         // The editor takes the room: Derivations folds to its header, which keeps the progress (2/4 ✓).
         derivation.fold(true);
@@ -1416,7 +1416,7 @@ export function setupCodePractice(): void {
         // What it says on ending a mode: its own words for the moment (the fixed line if none come).
         const say = (situation: string, fallback: string) => void aiLine(`${situation} Close it in your own words.`, fallback).then(text => {
             if (assisting) return;
-            offerHelp(message('assistant', Object.assign(el('div', ''), {textContent: text})));
+            offerHelp(message('assistant', voiced(Object.assign(el('div', ''), {textContent: text}))));
             if (speakOn()) window.algebenchSpeakText?.(text, undefined, 'coach');
         });
         if (kind === 'candidate') { candidate = false;say('The learner ended the interview where you were the interviewer; the code so far is theirs to carry on with.', 'OK, the interview is over. The code so far is yours to carry on with.'); }
@@ -1505,7 +1505,7 @@ export function setupCodePractice(): void {
             : 'the learner has been hunting the bug you planted for a while in silence. Ask what they have checked so far, or offer a hint, never giving the bug away.',
         second ? 'huntHint' : 'huntStuck', {scope: 'hunt', secret: h.secret.slice(0, 600), hints: h.hints}).then(text => {
             if (hunt !== h || h.found || assisting) return;
-            offerHelp(message('assistant', Object.assign(el('div', 'cp-assist cp-assist-close'), {textContent: text})));
+            offerHelp(message('assistant', voiced(Object.assign(el('div', 'cp-assist cp-assist-close'), {textContent: text}))));
             if (speakOn()) window.algebenchSpeakText?.(text, undefined, 'coach');
             huntWait();
         });
@@ -1548,7 +1548,7 @@ export function setupCodePractice(): void {
             if (key === blockKey) {
                 const text = hunt ? ownLine('huntStart')
                     : failed || 'OK, no bug hunt.';
-                offerHelp(message('assistant', Object.assign(el('div', hunt ? 'cp-assist cp-assist-close' : 'cp-report-reason'), {textContent: text})));
+                offerHelp(message('assistant', voiced(Object.assign(el('div', hunt ? 'cp-assist cp-assist-close' : 'cp-report-reason'), {textContent: text}))));
                 if (hunt) { if (speakOn()) window.algebenchSpeakText?.(text, undefined, 'coach');if (!focusAnswer()) input.focus();huntWait(); }
             }
         }
@@ -1625,7 +1625,7 @@ export function setupCodePractice(): void {
         void aiLine(`the learner has paused a while on line ${line + 1} while we pair. Offer a hand with it (a hint, or finishing the line), without pressing.`, 'pairNudge').then(text => {
             // Something started meanwhile (they typed on, asked, or pairing ended): the offer is late, so it is dropped.
             if (!pairing || assisting || caretLine() !== line) return;
-            offerHelp(message('assistant', Object.assign(el('div', 'cp-assist cp-assist-close'), {textContent: text})));
+            offerHelp(message('assistant', voiced(Object.assign(el('div', 'cp-assist cp-assist-close'), {textContent: text}))));
             if (speakOn()) window.algebenchSpeakText?.(text, undefined, 'coach');
         });
     }
@@ -1994,9 +1994,21 @@ export function setupCodePractice(): void {
     }
     /** Said aloud (when the speaker is on) while its words appear; otherwise it waits about as long as reading it takes.
      *  `who`: an invited participant says it, in its own character, voice and delivery mode. */
+    /**
+     * A line in the presenter's voice, marked as the lead's when the presenter is muted and a participant stands in for
+     * it (it is said in that participant's voice): its name and colour, as its steps have.
+     */
+    function voiced<T extends HTMLElement>(node: T): T {
+        const who = lead(), bubbleEl = node.closest<HTMLElement>('.cp-assist, .msg-body') ?? node;
+        if (!who || bubbleEl.querySelector('.ai-speaker-tag')) return node;
+        const head = el('div', 'cp-assist-head');head.append(speakerTag(who));
+        bubbleEl.prepend(head);bubbleEl.classList.add('cp-assist-guest');bubbleEl.style.setProperty('--speaker-hue', String(who.hue));
+        return node;
+    }
     async function say(text: string, into: HTMLElement, run: number, who: Participant | null = null) {
         const act = recordAct;recordAct = null;
         if (!text) return;
+        if (!who && !replaying) voiced(into);
         const turn = !replaying ? recording : null;
         turn?.said.push({text, into, ...(act ? {act} : {}), ...(who ? {who} : {})});
         turnWords.push(text);
@@ -2022,6 +2034,11 @@ export function setupCodePractice(): void {
                 }, 500);
             } else window.setTimeout(res, Math.min(6000, Math.max(1200, words * 230)));
         });
+        // The words come with the voice, not ahead of it: they wait for its first sound (a performing voice can take
+        // a few seconds to prepare), and come anyway after a while.
+        if (speakOn() && voiceOf(who ?? lead())?.mode !== 'silent') {
+            for (const until = Date.now() + 6000;!spoken && assisting === run && Date.now() < until && !window.algebenchIsTTSSpeaking?.();) await sleep(100);
+        }
         let shown = '';
         for (const part of text.split(/(\s+)/)) {
             if (assisting !== run) break;
@@ -2602,14 +2619,22 @@ export function setupCodePractice(): void {
             dropKept();   // the assistant takes over: its own selections from here
             reportSummary.textContent = scope === 'quiz' ? '✦ setting a question' : scope === 'grade' ? '✦ checking your answer' : '✦ AI at the keyboard';
             // Pairing says what each line is for in that line's step: no plan before it.
-            if (r.plan && scope !== 'pair' && scope !== 'finish') await say(r.plan, bubble('cp-assist-plan'), run);
+            if (r.plan && scope !== 'pair' && scope !== 'finish') {
+                if (r.steps[0]?.say && speakOn()) window.algebenchPrepareSpeech?.(r.steps[0].say.replace(/[`*_]/g, ''), voiceOf(speakerOf(r.steps[0].speaker, cast) ?? lead(cast)));
+                await say(r.plan, bubble('cp-assist-plan'), run);
+            }
             selectedTo = 0;
             // Each step can be played again by itself: its words, and the change it made.
             const turn = recording;
             const closeStep = () => { const last = turn?.steps.at(-1);if (last && turn) last.to = turn.said.length; };
             // Steps said by invited participants are theirs: tagged with their name, not numbered among the assistant's.
             const ownSteps = r.steps.filter(s => !speakerOf(s.speaker, cast));
-            for (const step of r.steps) {
+            // Each step's speech is fetched while the one before it plays, so the next starts without the wait.
+            const prepare = (step: AssistStep | undefined) => {
+                if (step?.say && speakOn()) window.algebenchPrepareSpeech?.(step.say.replace(/[`*_]/g, ''), voiceOf(speakerOf(step.speaker, cast) ?? lead(cast)));
+            };
+            for (const [at, step] of r.steps.entries()) {
+                prepare(r.steps[at + 1]);
                 closeStep();
                 // The presenter muted: its steps are the lead's, said in its voice and tagged with its name, still numbered.
                 const guest = speakerOf(step.speaker, cast), who = guest ?? lead(cast), k = ownSteps.indexOf(step);
