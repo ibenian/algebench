@@ -4024,6 +4024,55 @@
       ],
       "concepts": ["dsa.prefix-sum", "dsa.range-sum-query", "dsa.sliding-window", "dsa.max-window-sum"],
       "expert": {"prompt": "Both versions are O(n) time; the derivation is about seeing a window as a range and then noticing that neighbouring ranges overlap. Let the learner reuse range_sum first, then derive the sliding update from the difference of two range sums. Close on the trade: prefix sums answer any range, the sliding window answers only consecutive fixed-size ones but in O(1) memory."}
+    },
+    {
+      "id": "binary-search-to-rotated-search",
+      "title": "Search a rotated array",
+      "from": {"file": "rotated-search-binary-search", "function": "binary_search"},
+      "to": {"file": "rotated-search", "function": "search_rotated"},
+      "intent": "generalize",
+      "description": "Binary search compares the target with nums[mid] to pick a side, and that only works while the whole range is sorted. Rotate the array and the order breaks at one drop, so the comparison can point the wrong way. The drop sits in at most one half, though: the other half is sorted, its two ends say whether the target is inside it, and each step still throws away half. Still O(log n) time and O(1) memory.",
+      "steps": [
+        {
+          "id": "comparison-breaks",
+          "title": "See where the plain comparison goes wrong",
+          "description": "Run binary_search on a rotated array such as [4, 5, 6, 7, 0, 1, 2] looking for 0: nums[mid] = 7 is bigger, so it searches left of mid, but 0 is on the right.",
+          "leap": {
+            "insight": "nums[mid] < target says which side the target is on only when everything left of mid is smaller and everything right of it bigger, and a rotation breaks that.",
+            "reasoning": "The rule \"bigger values are to the right\" holds in a sorted range. In a rotated one the values climb, drop once to the smallest, then climb again, so the right side can hold smaller values than nums[mid].",
+            "expertPrompt": "Have the learner trace binary_search by hand on a rotated array and predict where it looks for a value past the drop. Let them find the wrong turn and say what assumption it made.",
+            "verification": "The learner can show a rotated input where binary_search misses the target and name the assumption that failed.",
+            "visualization": {"focus": "lo, mid and hi on the sorted array, and which half each comparison keeps", "scene": "rotated-search", "step": "binary-search"}
+          }
+        },
+        {
+          "id": "one-half-sorted",
+          "title": "Find the half that is still sorted",
+          "description": "Split lo..hi at mid. The drop is in one half at most, so lo..mid or mid..hi is sorted, and nums[lo] <= nums[mid] says it is the left one.",
+          "leap": {
+            "insight": "Whatever the rotation, at least one of the two halves around mid is sorted, and comparing its ends tells which.",
+            "reasoning": "A rotated sorted array has a single place where a value is bigger than the next one. That place is either left of mid or right of it, not both. With no drop between lo and mid, nums[lo] <= nums[mid] and the left half is sorted; otherwise the drop is there and the right half is sorted.",
+            "expertPrompt": "Ask how many times the values go down in a rotated sorted array, then where that one drop can be relative to mid. Let the learner conclude that one half is clean before showing the test.",
+            "verification": "The learner can say why one half must be sorted and which comparison finds it.",
+            "visualization": {"focus": "the sorted half lit between lo and hi", "scene": "rotated-search", "step": "prep-which-half"}
+          }
+        },
+        {
+          "id": "decide-in-sorted-half",
+          "title": "Decide by the sorted half's ends",
+          "description": "If the left half is sorted, the target is in it exactly when nums[lo] <= target < nums[mid]: search there, else on the right. If the right half is sorted, the test is nums[mid] < target <= nums[hi]. Either way half the range goes.",
+          "code": "def search_rotated(nums, target):\n    lo, hi = 0, len(nums) - 1\n    while lo <= hi:\n        mid = (lo + hi) // 2\n        if nums[mid] == target:\n            return mid\n        if nums[lo] <= nums[mid]:\n            if nums[lo] <= target < nums[mid]:\n                hi = mid - 1\n            else:\n                lo = mid + 1\n        else:\n            if nums[mid] < target <= nums[hi]:\n                lo = mid + 1\n            else:\n                hi = mid - 1\n    return -1",
+          "leap": {
+            "insight": "Membership can be read off a sorted range from its two ends, so the sorted half answers \"is the target here?\" and the other half gets every other case.",
+            "reasoning": "In a sorted range every value lies between its first and last element, and every value between them that is present lies inside. So the test on the sorted half is exact; when it fails, the target can only be in the other half, even though that half is not sorted. The range still halves each step: O(log n).",
+            "expertPrompt": "Ask the learner to write the test for the sorted left half, then for the sorted right half, checking the strict and non-strict ends against mid. Make them say why the unsorted half needs no test of its own.",
+            "verification": "The learner can write both range tests with the right ends and explain why the search stays O(log n).",
+            "visualization": {"focus": "the sorted half, the target's range test, and the half that is dropped", "scene": "rotated-search", "step": "run"}
+          }
+        }
+      ],
+      "concepts": ["dsa.binary-search", "dsa.rotated-array-search"],
+      "expert": {"prompt": "Start from the binary search the learner trusts and break it with a rotated input, so the need for a new rule is felt, not told. The heart is the one-drop argument: one half is always sorted. Then the range test on that half, with the ends against mid exact. Close on the cost: still O(log n) and O(1) memory, the same as plain binary search."}
     }
   ],
   "scenes": [
