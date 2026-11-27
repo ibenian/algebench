@@ -45243,14 +45243,14 @@ function setupInvite() {
 	document.addEventListener("pointerdown", (e) => {
 		if (!pop.hidden && !inside(e.target)) close();
 	}, true);
-	pop.addEventListener("keydown", (e) => {
-		if (e.key === "Escape") {
-			e.stopPropagation();
-			const from = anchorEl;
-			close();
-			from.focus();
-		}
-	});
+	document.addEventListener("keydown", (e) => {
+		if (e.key !== "Escape" || pop.hidden || e.defaultPrevented) return;
+		if (!charField.palette.hidden || pop.querySelector(".emoji-panel:not([hidden])")) return;
+		e.stopPropagation();
+		const from = anchorEl;
+		close();
+		from.focus();
+	}, true);
 	window.addEventListener("resize", () => {
 		if (!pop.hidden) place();
 	});

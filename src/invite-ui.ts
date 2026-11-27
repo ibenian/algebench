@@ -292,7 +292,13 @@ export function setupInvite(): void {
     // The character palette lives outside the popup (on the body, never clipped): a click in it is a click in the popup.
     const inside = (t: Node) => pop.contains(t) || btn.contains(t) || anchorEl.contains(t) || charField.palette.contains(t) || charField.backdrop.contains(t);
     document.addEventListener('pointerdown', e => { if (!pop.hidden && !inside(e.target as Node)) close(); }, true);
-    pop.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation();const from = anchorEl;close();from.focus(); } });
+    // Escape closes it wherever the focus is (it may have stayed on the chip that opened it, or on the page). The
+    // character palette or the emoji panel, open over it, takes Escape first and closes alone.
+    document.addEventListener('keydown', e => {
+        if (e.key !== 'Escape' || pop.hidden || e.defaultPrevented) return;
+        if (!charField.palette.hidden || pop.querySelector('.emoji-panel:not([hidden])')) return;
+        e.stopPropagation();const from = anchorEl;close();from.focus();
+    }, true);
     window.addEventListener('resize', () => { if (!pop.hidden) place(); });
 
     // ── The session strip: who is in the presentation, in the status bar's free middle (seen from any panel) ──
