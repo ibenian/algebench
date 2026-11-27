@@ -1324,7 +1324,7 @@ body.rotating-axis-z, body.rotating-axis-z * {
     user-select: text;
 }
 #debug-status-text { margin-left: auto; opacity: 0.8; }
-/* With the session strip in the status bar, the scene and step indicator sits at the far right (invite-ui.ts). */
+/* The scene and step indicator starts the right end, before the Knowledge Graph and the version (invite-ui.ts). */
 
 /* About / version pill (rightmost in the status bar) */
 #about-status {
@@ -6179,7 +6179,7 @@ body:has(.push-array) #legend { display: none; }
    ============================================================ */
 #kg-status {
     display: inline-flex; align-items: center; gap: 4px;
-    margin-left: auto; padding: 1px 8px; border-radius: 10px; cursor: pointer; user-select: none;
+    margin-left: 8px; padding: 1px 8px; border-radius: 10px; cursor: pointer; user-select: none;
     border: 1px solid var(--border-color); color: var(--text-color);
 }
 #kg-status svg { color: var(--accent-color); }

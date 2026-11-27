@@ -306,10 +306,11 @@ export function setupInvite(): void {
     strip.id = 'participants-strip';strip.setAttribute('aria-label', 'In this presentation');
     const bar = document.getElementById('status-bar');
     if (bar) {
-        // The scene and step indicator goes to the far right; the strip takes the room left between the two ends.
-        const where = document.getElementById('debug-status-text');
-        if (where) bar.append(where);
-        bar.insertBefore(strip, document.getElementById('kg-status') ?? where);
+        // At the right end: the scene and step indicator, then the Knowledge Graph and the version. The strip takes the
+        // room left of them.
+        const where = document.getElementById('debug-status-text'), kg = document.getElementById('kg-status');
+        if (where && kg) bar.insertBefore(where, kg);
+        bar.insertBefore(strip, where ?? kg);
     } else toolbar.after(strip);
     const chip = (name: string, meta: string, id: string, hue: number | null) => {
         const c = el('span', 'participant-chip');c.dataset.speaker = id;

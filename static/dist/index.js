@@ -45259,9 +45259,9 @@ function setupInvite() {
 	strip.setAttribute("aria-label", "In this presentation");
 	const bar = document.getElementById("status-bar");
 	if (bar) {
-		const where = document.getElementById("debug-status-text");
-		if (where) bar.append(where);
-		bar.insertBefore(strip, document.getElementById("kg-status") ?? where);
+		const where = document.getElementById("debug-status-text"), kg = document.getElementById("kg-status");
+		if (where && kg) bar.insertBefore(where, kg);
+		bar.insertBefore(strip, where ?? kg);
 	} else toolbar.after(strip);
 	const chip = (name, meta, id, hue) => {
 		const c = el$1("span", "participant-chip");
