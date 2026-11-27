@@ -40873,6 +40873,53 @@ function setupCodePractice() {
 			}, 600);
 		}, 4e3);
 	}
+	/** Blocks whose next function was already offered after a success: once each. */
+	const offeredNext = /* @__PURE__ */ new Set();
+	/**
+	* After a success, when the step has more functions to type (Type along's picker above offers them): the
+	* assistant says so in its own words and offers to go on to the next one. Yes switches to it, as picking it in
+	* the picker does; the picker stays there for any other.
+	*/
+	function offerNextBlock() {
+		if (!current || picker.hidden || offeredNext.has(key)) return;
+		const blocks = current.blocks();
+		if (blocks.length < 2) return;
+		const at = blocks.findIndex((b) => b.from === current.from), next = blocks[(at + 1) % blocks.length];
+		if (!next || next.from === current.from) return;
+		offeredNext.add(key);
+		const done = blocks[at]?.name ?? "this function", from = key;
+		const go = () => {
+			if (key !== from || !current) return;
+			picker.value = String(next.from);
+			picker.dispatchEvent(new Event("change"));
+		};
+		const ask = () => void aiLine(`the learner just finished \`${done}\` correctly. This step has more functions to type: next is \`${next.name}\`${next.run === false ? " (the run never enters it)" : ""}. Say so, and ask whether to go on to it now; they can also pick any of them in the list above the code.`, `Nicely done! This step has more to type: want to go on to \`${next.name}\`? You can also pick one in the list above.`).then((text) => {
+			if (key !== from || assisting) return;
+			const body = voiced(Object.assign(el("div", "cp-assist cp-assist-close"), { textContent: text }));
+			const row = el("div", "cp-help-row");
+			const b = (label, run) => {
+				const x = el("button", "cp-help-btn");
+				x.type = "button";
+				x.textContent = label;
+				x.addEventListener("click", () => {
+					row.remove();
+					run();
+				});
+				return x;
+			};
+			row.append(b(`Yes, go to ${next.name}`, go), b("Not now", () => {}));
+			body.append(row);
+			message("assistant", body);
+			report.scrollTop = report.scrollHeight;
+			if (speakOn()) window.algebenchSpeakText?.(text, void 0, "coach");
+		});
+		const wait = () => {
+			if (key !== from) return;
+			if (assisting || window.algebenchTTSActive?.()) window.setTimeout(wait, 500);
+			else ask();
+		};
+		window.setTimeout(wait, 800);
+	}
 	/** The parts of each block the coach found fully correct by meaning (a section's id; '*' the whole block). */
 	const meaningOk = /* @__PURE__ */ new Map();
 	/** Lines just typed exactly flash; a section or the block reaching 100% is congratulated, once. */
@@ -40884,10 +40931,13 @@ function setupCodePractice() {
 		const say = showCheer;
 		for (const s of after.sections) if (s.score === 100 && was.get(s.id) !== 100) say(`section:${s.id}`, `🎉 “${s.title}” — 100%, from memory!`);
 		const names = after.renamed ? ", with names of your own" : "";
-		if (after.total === 100 && before.total !== 100) say("block", `🏆 The whole block, typed from memory${names}: 100%! Brilliant.`, true);
-		else if (after.typedAll && !before.typedAll && after.total < 100) {
+		if (after.total === 100 && before.total !== 100) {
+			say("block", `🏆 The whole block, typed from memory${names}: 100%! Brilliant.`, true);
+			offerNextBlock();
+		} else if (after.typedAll && !before.typedAll && after.total < 100) {
 			const seen = after.lines.some((l) => l.peeked), helped = after.lines.some((l) => l.assisted || l.paired);
 			say("typed", `✓ Every line right${names}.${seen ? " Hide the code and type it from memory for full marks." : helped ? " Part of it was written with the AI: type it all yourself for full marks." : ""}`);
+			offerNextBlock();
 		}
 	}
 	/** Since when each line has been on screen without a break: a glimpse (opening Type along before hiding the code, a redraw) isn't a read. */
@@ -41030,7 +41080,10 @@ function setupCodePractice() {
 		meaningOk.set(key, ok);
 		if (perfect) ok.add(focus?.id ?? "*");
 		else ok.delete(focus?.id ?? "*");
-		if (!attempt.celebrated.includes("block") && (ok.has("*") || sections.length > 0 && sections.every((sec) => ok.has(sec.id)))) showCheer("meaning", "🏆 Correct: the whole block works, written your own way. Well done!", true);
+		if (!attempt.celebrated.includes("block") && (ok.has("*") || sections.length > 0 && sections.every((sec) => ok.has(sec.id)))) {
+			showCheer("meaning", "🏆 Correct: the whole block works, written your own way. Well done!", true);
+			offerNextBlock();
+		}
 		reportGrip.classList.toggle("perfect", perfect);
 		const about = el("span", "cp-report-about");
 		about.textContent = focus ? focus.title : "The whole block";
@@ -43570,6 +43623,7 @@ function setupCodePractice() {
 						const text = el("div", "");
 						body.append(badge, text);
 						await say(out.reason, text, run);
+						offerNextBlock();
 					} else await say(out.reason, body, run);
 					ended = true;
 					return;
@@ -43742,6 +43796,7 @@ function setupCodePractice() {
 				const text = el("div", "");
 				body.append(badge, text);
 				if (r.closing) await say(r.closing, text, run);
+				offerNextBlock();
 			} else if (scope === "pair" || scope === "finish") {
 				if (r.closing && !r.steps.length) {
 					pairing = false;
