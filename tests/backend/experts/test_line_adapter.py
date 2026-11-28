@@ -673,3 +673,26 @@ def test_the_prompt_shows_a_single_objects_parts():
     assert "[[ ## plan.code ## ]]" in structure and "[[ ## plan.draw[0] ## ]]" in structure and "plan[0]" not in structure
     reminder = adapter.user_message_output_requirements(_PlanSig)
     assert "valid Python" not in reminder and "its parts under `[[ ## plan.part ## ]]` markers" in reminder
+
+
+@pytest.mark.parametrize("empty", ["", "[]", "  []  "])
+def test_a_list_with_no_items_parses_empty(empty):
+    """No items is nothing under the marker (as the prompt says), or the bare "[]" a model writes from habit: both
+    mean the empty list, for a list of models and of values alike. Anything else under it still has to parse."""
+    completion = f"""[[ ## steps ## ]]
+{empty}
+
+[[ ## tags ## ]]
+{empty}
+
+[[ ## title ## ]]
+Nothing yet
+
+[[ ## completed ## ]]
+"""
+    fields = LineAdapter().parse(Sig, completion)
+    assert fields["steps"] == [] and fields["tags"] == []
+
+
+def test_the_prompt_says_how_to_write_no_items():
+    assert LineAdapter().format_field_structure(Sig).count("with no items, write nothing under it") >= 2

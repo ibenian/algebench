@@ -14,7 +14,9 @@ from pydantic import BaseModel, ConfigDict, Field
 from backend.experts.llm_config import make_adapter, retry_on_parse_error, scoped_lm
 from backend.util.model_errors import model_error_message
 
-from .signature import Achievement, CodePracticeSig, LineNote, Remark
+from backend.experts.microfeedback import Achievement
+
+from .signature import CodePracticeSig, LineNote, Remark
 
 log = logging.getLogger(__name__)
 

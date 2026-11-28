@@ -970,15 +970,10 @@ export function setupCodePractice(): void {
             // What was open before, so a carried issue is hinted at rather than spelled out again.
             const before = new Set((attempt.issues ?? []).map(n => n.note));
             if (out.result) { attempt.reviewed = sent;attempt.issues = out.result.line_notes; }
-            // Microfeedback first: each new achievement on the code, one at a time, then the review as always.
-            // The coach's raw achievements, for whoever looks (DevTools console).
-            if (out.result) console.info('[microfeedback]', JSON.stringify(out.result.achievements ?? [], null, 2));
-            const wins = planMicrofeedback(out.result?.achievements, new Set((attempt.achieved ?? []).map(a => a.concept)));
-            if (wins.length) attempt.achieved = [...attempt.achieved ?? [], ...wins.map(w => ({concept: w.achievement.concept, message: w.achievement.message}))].slice(-MAX_ACHIEVED);
             persist();
-            if (out.result) out.result.achievements = wins.map(w => w.achievement);
+            // Microfeedback first: each new achievement on the code, one at a time, then the review as always.
             const playedOn = key;
-            await micro.play(wins);
+            if (out.result) out.result.achievements = await celebrate(out.result.achievements, 'review');
             if (key !== playedOn) return;   // another block was opened meanwhile: this review was about the last one
             showReview(out, focus, before, cast);
         } catch (e) {
@@ -1065,6 +1060,21 @@ export function setupCodePractice(): void {
     }
     /** What the participants said on each block's reviews (`speaker: line`, the last few): told back, so no idea is said twice. */
     const heardOn = new Map<string, string[]>();
+    /**
+     * Microfeedback (code-microfeedback.ts): the achievements an expert found in the learner's code (the coach's
+     * review, a pairing turn), those not celebrated before played on the code one at a time and recorded on the
+     * attempt, so they are never celebrated again. Resolves with those played, when their turn is done.
+     */
+    async function celebrate(found: Achievement[] | undefined, from: string): Promise<Achievement[]> {
+        // The expert's raw achievements, for whoever looks (DevTools console).
+        console.info(`[microfeedback] ${from}`, JSON.stringify(found ?? [], null, 2));
+        const wins = planMicrofeedback(found, new Set((attempt.achieved ?? []).map(a => a.concept)));
+        if (!wins.length) return [];
+        attempt.achieved = [...attempt.achieved ?? [], ...wins.map(w => ({concept: w.achievement.concept, message: w.achievement.message}))].slice(-MAX_ACHIEVED);
+        persist();
+        await micro.play(wins);
+        return wins.map(w => w.achievement);
+    }
     /** Invited participants' remarks on a review, one after another: each its own message, shown as it is said (in its
      *  voice, when the speaker is on), then `then`. */
     function sayRemarks(remarks: {say: string; who: Participant}[], then?: () => void) {
@@ -1072,10 +1082,9 @@ export function setupCodePractice(): void {
             const item = remarks.shift();
             if (!item) { then?.();return; }
             heardOn.set(key, [...heardOn.get(key) ?? [], `${item.who.id}: ${item.say}`].slice(-HEARD_KEPT));
-            const body = el('div', 'cp-report-remark cp-assist-guest');
-            const head = el('div', 'cp-assist-head');head.append(speakerTag(item.who));
+            const body = asGuest(el('div', 'cp-report-remark'), item.who);
             const words = el('div', '');words.innerHTML = renderMarkdown(item.say, {untrusted: true, glossary: false});
-            body.append(head, words);body.style.setProperty('--speaker-hue', String(item.who.hue));
+            body.append(speakerHead(item.who), words);
             message('assistant', body);
             const voice = voiceOf(item.who);
             if (speakOn() && window.algebenchSpeakText && voice?.mode !== 'silent') window.algebenchSpeakText(item.say.replace(/[`*_]/g, ''), next, 'coach', voice);
@@ -2107,9 +2116,18 @@ export function setupCodePractice(): void {
     function voiced<T extends HTMLElement>(node: T): T {
         const who = lead(), bubbleEl = node.closest<HTMLElement>('.cp-assist, .msg-body') ?? node;
         if (!who || bubbleEl.querySelector('.ai-speaker-tag')) return node;
-        const head = el('div', 'cp-assist-head');head.append(speakerTag(who));
-        bubbleEl.prepend(head);bubbleEl.classList.add('cp-assist-guest');bubbleEl.style.setProperty('--speaker-hue', String(who.hue));
+        asGuest(bubbleEl, who).prepend(speakerHead(who));
         return node;
+    }
+    /** A message said by a participant: in its colour (its name goes in a `speakerHead`, or in the head it has). */
+    function asGuest<T extends HTMLElement>(body: T, who: Participant): T {
+        body.classList.add('cp-assist-guest');body.style.setProperty('--speaker-hue', String(who.hue));
+        return body;
+    }
+    /** A participant's message head: its name tag. */
+    function speakerHead(who: Participant): HTMLElement {
+        const head = el('div', 'cp-assist-head');head.append(speakerTag(who));
+        return head;
     }
     async function say(text: string, into: HTMLElement, run: number, who: Participant | null = null) {
         const act = recordAct;recordAct = null;
@@ -2664,12 +2682,19 @@ export function setupCodePractice(): void {
                 // own pulls them away from the line they are typing.
                 : await invokeExpert('code_assist', {...where, scope, ...(cast.length ? {participants: forExpert()} : {}), ...(presenterStyleNow() ? {presenter_style: presenterStyleNow()} : {}), ...((extra.derivation ?? derivingBrief()) ? {derivation: extra.derivation ?? derivingBrief()} : {}), ...(extra.states?.length ? {derivation_states: extra.states} : {}), request: proposed ? `Do the fix you just proposed: ${proposed}` : request, ...(scope === 'hunt' && hunt ? {secret: `${hunt.found ? 'FOUND. ' : ''}${hunt.secret}`.slice(0, 600), hints: hunt.hints} : {}), present: presenterOn() && !canvasOn() && !STAGED.has(scope) && scope !== 'hunt' && (!pairing || scope === 'ask'), hint_level: pairing ? hintLevel() : 'direct', last_said: said.slice(0, 600), recent_turns: recentTurns(), canvas: canvasOn(), canvas_marks: canvasOn() ? canvas.describe().slice(0, 40) : [], cursor: input.value.slice(0, userCaret).split('\n').length,
                     // The coach's remarks, while they still number the lines as they are.
-                    issues: attempt.reviewed === input.value ? (attempt.issues ?? []).slice(0, 40) : []}))) as {result?: AssistPlan & Partial<QuizAsk> & Partial<QuizGrade>; reason?: string; complete?: boolean; show?: string; quiet?: boolean; answered?: boolean; compare?: boolean};
+                    issues: attempt.reviewed === input.value ? (attempt.issues ?? []).slice(0, 40) : [],
+                    // Pairing: what was celebrated already, so the turn names only new achievements.
+                    ...(scope === 'pair' ? {achieved: (attempt.achieved ?? []).slice(-MAX_ACHIEVED)} : {})}))) as {result?: AssistPlan & Partial<QuizAsk> & Partial<QuizGrade>; reason?: string; complete?: boolean; show?: string; quiet?: boolean; answered?: boolean; compare?: boolean; achievements?: Achievement[]};
             waiting.remove();
             if (assisting !== run) throw new Stopped();
             // They asked for a comparison: Compare does that, once this turn is handed back.
             if (out.compare) { compareNext = true;ended = true;return; }
             if (out.answered) proposal = proposedBefore;   // a fix it proposed still stands
+            // Pairing: what the learner just achieved is celebrated on their code first, then the partner speaks.
+            if (scope === 'pair') {
+                await celebrate(out.achievements, 'pair');
+                if (assisting !== run) throw new Stopped();
+            }
             if (pairing && (scope === 'pair' || scope === 'ask')) pairSaid = out.reason ?? out.result?.steps.at(-1)?.say ?? '';
             if (out.quiet) {
                 // Nothing to say at this level. Asked for a hint, it still answers.
@@ -2757,7 +2782,7 @@ export function setupCodePractice(): void {
                     : scope === 'pair' ? (hintLevel() !== 'direct' ? HINT_LEVELS.find(h => h.level === hintLevel())!.noun : step.code ? 'Next line' : 'Hint') : scope === 'finish' ? 'Finishing the line' : 'Step';
                 const head = el('div', 'cp-assist-head');
                 head.textContent = ownSteps.length > 1 && scope !== 'quiz' && scope !== 'grade' ? `${noun} ${k + 1} of ${ownSteps.length}` : scope === 'next' ? 'Next step' : noun;
-                if (who) { if (guest) head.replaceChildren(speakerTag(who));else head.prepend(speakerTag(who), ' ');body.classList.add('cp-assist-guest');body.style.setProperty('--speaker-hue', String(who.hue)); }
+                if (who) { if (guest) head.replaceChildren(speakerTag(who));else head.prepend(speakerTag(who), ' ');asGuest(body, who); }
                 const thought = el('div', 'cp-assist-say');
                 body.append(head, thought);
                 // A step that types nothing points first, then talks; one that types points at what it typed, after.

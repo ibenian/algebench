@@ -18,6 +18,7 @@ from backend.experts.handlers.code_practice.handler import _numbered
 from backend.experts.handlers.code_practice.names import undefined_names
 from backend.experts.modules.code_assist.intent import assist_code
 from backend.experts.participants import PAIRED, chip_in_cue, addressed, brief, presenter_manner, floor_note, floor_first, known, monologue, unheard, unheard_note
+from backend.experts.microfeedback import achieved_input, select_achievements
 from backend.experts.registry import register_handler
 
 from .models import CodeAssistRequest
@@ -423,6 +424,20 @@ def debug_direction(req: CodeAssistRequest) -> str:
 
 @register_handler("code_assist", request_model=CodeAssistRequest, speaks=True)
 def code_assist(req: CodeAssistRequest) -> dict:
+    """A turn; while pairing, with the conceptual achievements in the learner's code (microfeedback) beside it."""
+    found: list = []
+    reply = _code_assist(req, found)
+    if req.scope != "pair" or not found or "compare" in reply:
+        return reply
+    # The lines the coach still has a note on are wrong, as is the one this turn proposes fixing.
+    kept = select_achievements(found, req.typed, req.achieved, {n.line for n in req.issues})
+    for a in kept:
+        log.info("%s   ✦ [%d] %s (line %d): %s", LOG_TAG, a.importance, a.concept, a.line, a.message)
+    return {**reply, "achievements": [a.model_dump() for a in kept]} if kept else reply
+
+
+def _code_assist(req: CodeAssistRequest, found: list) -> dict:
+    """The turn itself; a pairing turn's achievements, as the model gave them, are left in ``found``."""
     if req.scope == "ask" and not req.request.strip():
         return {"reason": ASK_FIRST}
     if req.scope == "lines":
@@ -462,9 +477,12 @@ def code_assist(req: CodeAssistRequest) -> dict:
     speakers = {p.id for p in known(req.participants)} if shared(req) else None
     if speakers and req.scope == "pair":
         inputs["request"] = "\n".join(filter(None, [inputs["request"], PAIR_FLOOR, pair_cue(req.participants)]))
+    if req.scope == "pair":
+        inputs["achieved"] = achieved_input(req.achieved)
     out = assist_code(req.scope, editor_text=req.typed, canvas=req.canvas, marks=bool(moves), speakers=speakers, **inputs)
     if out.error:
         return {"reason": out.error}
+    found[:] = out.achievements
     # Invited, then all left out (a monologue): asked once more, told who; kept if it gives more of them a line.
     missing = monologue(out.steps, req.participants) if speakers and out.steps and req.scope != "pair" else []
     if missing:

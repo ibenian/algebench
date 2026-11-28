@@ -9,7 +9,8 @@ from __future__ import annotations
 from backend.experts.handlers.code_practice import handler as h
 from backend.experts.handlers.code_practice.models import CodePracticeRequest
 from backend.experts.modules.code_practice.intent import CodeReview
-from backend.experts.modules.code_practice.signature import INPUT_FIELDS, Achievement, LineNote
+from backend.experts.microfeedback import Achievement
+from backend.experts.modules.code_practice.signature import INPUT_FIELDS, LineNote
 
 EXPECTED = ("def two_sum(nums, target):\n    seen = {}\n    for i, x in enumerate(nums):\n"
             "        if target - x in seen:\n            return [seen[target - x], i]\n        seen[x] = i")

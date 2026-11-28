@@ -182,6 +182,12 @@ starting over). Lines follow from each other: each answers, takes up or reacts t
 it. Each line teaches: it adds something the learner did not have a moment ago (a reason, a case, a doubt worth
 settling, another way), and no idea is said twice, by the same voice or another."""
 
+#: How a participant's "Jumps in" (its tendency to speak) is read: by every expert whose answers they share.
+JUMPS_IN = """A participant's "Jumps in" (in its attitude) is a tendency, not a rule: it shifts how readily it speaks, never decides
+for it. Each one still reads the moment: it speaks when its role has something worth adding here, even if it is
+usually quiet, and stays quiet when it has nothing, even if it is usually eager.
+"""
+
 SHARED_FLOOR = """
 Others are in this session with you, listed in `participants` (one per line: `id: name (role): what they do`). The
 learner invited them to hear them, so this is a conversation, not a monologue: you are the presenter and lead, each
@@ -193,10 +199,7 @@ adds the most, about what is on screen at that point, not as a token turn at the
 line is one or two short sentences, first person, said to you (by name or not). Keep most steps yours (participants'
 lines are about a third to a half of the steps), and end on a step of yours. Each participant speaks with the
 attitude its line gives (its `Attitude:`), in what it says and how it says it.
-A participant's "Jumps in" (in its attitude) is a tendency, not a rule: it shifts how readily it speaks, never decides
-for it. Each one still reads the moment: it speaks when its role has something worth adding here, even if it is
-usually quiet, and stays quiet when it has nothing, even if it is usually eager.
-Several may speak in one reply, each by its own tendency (one critiques, another doubts, a third asks), or only one,
+""" + JUMPS_IN + """Several may speak in one reply, each by its own tendency (one critiques, another doubts, a third asks), or only one,
 or none: nothing fixes who speaks each time.
 But when the learner speaks to a participant (by its name or role: "Curious Student, explain this", "let the Skeptic
 answer", "what does the Critic think?"), that participant answers: it takes the floor and says most of the steps,

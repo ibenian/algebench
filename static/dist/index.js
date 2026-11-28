@@ -35264,18 +35264,15 @@ var INKS = /* @__PURE__ */ new Set([
 	"pink"
 ]);
 var SVG$1 = "http://www.w3.org/2000/svg";
-function createCodeCanvas(o) {
-	const layer = document.createElement("div");
-	layer.className = "cp-canvas";
-	layer.setAttribute("aria-hidden", "true");
-	o.stack.append(layer);
-	let marks = [], lines = [], shown = 0, run = 0, named = 0;
-	const metrics = {
+/** The editor's measures, read live: one character's width, and each line's row (from 0) where it is now. Shared by
+*  every layer painted over the code (this canvas, microfeedback). */
+function editorMetrics(rowAt, charWidth) {
+	return {
 		get charWidth() {
-			return o.charWidth();
+			return charWidth();
 		},
 		row(k) {
-			const row = o.rowAt(k);
+			const row = rowAt(k);
 			return row ? {
 				left: row.offsetLeft,
 				top: row.offsetTop,
@@ -35283,6 +35280,14 @@ function createCodeCanvas(o) {
 			} : null;
 		}
 	};
+}
+function createCodeCanvas(o) {
+	const layer = document.createElement("div");
+	layer.className = "cp-canvas";
+	layer.setAttribute("aria-hidden", "true");
+	o.stack.append(layer);
+	let marks = [], lines = [], shown = 0, run = 0, named = 0;
+	const metrics = editorMetrics(o.rowAt, o.charWidth);
 	const inkOf = (color) => INKS.has(color) ? `ai-ink-${color}` : "";
 	function paintMark(mark, svg, animate, strokes) {
 		const ink = inkOf(mark.color);
@@ -39192,19 +39197,7 @@ function createMicrofeedback(o) {
 	live.className = "cp-micro-live";
 	live.setAttribute("role", "status");
 	o.stack.append(layer, live);
-	const metrics = {
-		get charWidth() {
-			return o.charWidth();
-		},
-		row(k) {
-			const row = o.rowAt(k);
-			return row ? {
-				left: row.offsetLeft,
-				top: row.offsetTop,
-				height: row.offsetHeight
-			} : null;
-		}
-	};
+	const metrics = editorMetrics(o.rowAt, o.charWidth);
 	let run = 0, wake = null, shown = [];
 	const wait = (ms, mine) => new Promise((done) => {
 		const t = window.setTimeout(() => {
@@ -41335,16 +41328,9 @@ function setupCodePractice() {
 				attempt.reviewed = sent;
 				attempt.issues = out.result.line_notes;
 			}
-			if (out.result) console.info("[microfeedback]", JSON.stringify(out.result.achievements ?? [], null, 2));
-			const wins = planMicrofeedback(out.result?.achievements, new Set((attempt.achieved ?? []).map((a) => a.concept)));
-			if (wins.length) attempt.achieved = [...attempt.achieved ?? [], ...wins.map((w) => ({
-				concept: w.achievement.concept,
-				message: w.achievement.message
-			}))].slice(-60);
 			persist();
-			if (out.result) out.result.achievements = wins.map((w) => w.achievement);
 			const playedOn = key;
-			await micro.play(wins);
+			if (out.result) out.result.achievements = await celebrate(out.result.achievements, "review");
 			if (key !== playedOn) return;
 			showReview(out, focus, before, cast);
 		} catch (e) {
@@ -41459,6 +41445,23 @@ function setupCodePractice() {
 	}
 	/** What the participants said on each block's reviews (`speaker: line`, the last few): told back, so no idea is said twice. */
 	const heardOn = /* @__PURE__ */ new Map();
+	/**
+	* Microfeedback (code-microfeedback.ts): the achievements an expert found in the learner's code (the coach's
+	* review, a pairing turn), those not celebrated before played on the code one at a time and recorded on the
+	* attempt, so they are never celebrated again. Resolves with those played, when their turn is done.
+	*/
+	async function celebrate(found, from) {
+		console.info(`[microfeedback] ${from}`, JSON.stringify(found ?? [], null, 2));
+		const wins = planMicrofeedback(found, new Set((attempt.achieved ?? []).map((a) => a.concept)));
+		if (!wins.length) return [];
+		attempt.achieved = [...attempt.achieved ?? [], ...wins.map((w) => ({
+			concept: w.achievement.concept,
+			message: w.achievement.message
+		}))].slice(-60);
+		persist();
+		await micro.play(wins);
+		return wins.map((w) => w.achievement);
+	}
 	/** Invited participants' remarks on a review, one after another: each its own message, shown as it is said (in its
 	*  voice, when the speaker is on), then `then`. */
 	function sayRemarks(remarks, then) {
@@ -41469,16 +41472,13 @@ function setupCodePractice() {
 				return;
 			}
 			heardOn.set(key, [...heardOn.get(key) ?? [], `${item.who.id}: ${item.say}`].slice(-8));
-			const body = el("div", "cp-report-remark cp-assist-guest");
-			const head = el("div", "cp-assist-head");
-			head.append(speakerTag(item.who));
+			const body = asGuest(el("div", "cp-report-remark"), item.who);
 			const words = el("div", "");
 			words.innerHTML = renderMarkdown$1(item.say, {
 				untrusted: true,
 				glossary: false
 			});
-			body.append(head, words);
-			body.style.setProperty("--speaker-hue", String(item.who.hue));
+			body.append(speakerHead(item.who), words);
 			message("assistant", body);
 			const voice = voiceOf(item.who);
 			if (speakOn() && window.algebenchSpeakText && voice?.mode !== "silent") window.algebenchSpeakText(item.say.replace(/[`*_]/g, ""), next, "coach", voice);
@@ -43079,12 +43079,20 @@ function setupCodePractice() {
 	function voiced(node) {
 		const who = lead(), bubbleEl = node.closest(".cp-assist, .msg-body") ?? node;
 		if (!who || bubbleEl.querySelector(".ai-speaker-tag")) return node;
+		asGuest(bubbleEl, who).prepend(speakerHead(who));
+		return node;
+	}
+	/** A message said by a participant: in its colour (its name goes in a `speakerHead`, or in the head it has). */
+	function asGuest(body, who) {
+		body.classList.add("cp-assist-guest");
+		body.style.setProperty("--speaker-hue", String(who.hue));
+		return body;
+	}
+	/** A participant's message head: its name tag. */
+	function speakerHead(who) {
 		const head = el("div", "cp-assist-head");
 		head.append(speakerTag(who));
-		bubbleEl.prepend(head);
-		bubbleEl.classList.add("cp-assist-guest");
-		bubbleEl.style.setProperty("--speaker-hue", String(who.hue));
-		return node;
+		return head;
 	}
 	async function say(text, into, run, who = null) {
 		const act = recordAct;
@@ -43937,7 +43945,8 @@ function setupCodePractice() {
 				canvas: canvasOn(),
 				canvas_marks: canvasOn() ? canvas.describe().slice(0, 40) : [],
 				cursor: input.value.slice(0, userCaret).split("\n").length,
-				issues: attempt.reviewed === input.value ? (attempt.issues ?? []).slice(0, 40) : []
+				issues: attempt.reviewed === input.value ? (attempt.issues ?? []).slice(0, 40) : [],
+				...scope === "pair" ? { achieved: (attempt.achieved ?? []).slice(-60) } : {}
 			});
 			waiting.remove();
 			if (assisting !== run) throw new Stopped();
@@ -43947,6 +43956,10 @@ function setupCodePractice() {
 				return;
 			}
 			if (out.answered) proposal = proposedBefore;
+			if (scope === "pair") {
+				await celebrate(out.achievements, "pair");
+				if (assisting !== run) throw new Stopped();
+			}
 			if (pairing && (scope === "pair" || scope === "ask")) pairSaid = out.reason ?? out.result?.steps.at(-1)?.say ?? "";
 			if (out.quiet) {
 				if (hintWas) await say("Nothing looks off so far: keep going.", message("assistant", el("div", "cp-assist cp-assist-close")).querySelector(".msg-body"), run);
@@ -44053,8 +44066,7 @@ function setupCodePractice() {
 				if (who) {
 					if (guest) head.replaceChildren(speakerTag(who));
 					else head.prepend(speakerTag(who), " ");
-					body.classList.add("cp-assist-guest");
-					body.style.setProperty("--speaker-hue", String(who.hue));
+					asGuest(body, who);
 				}
 				const thought = el("div", "cp-assist-say");
 				body.append(head, thought);

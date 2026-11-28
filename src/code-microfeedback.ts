@@ -9,7 +9,7 @@
  * `createMicrofeedback` paints it.
  */
 import { resolveSpan, spanBox } from '/code-canvas-core.js';
-import type { CanvasMetrics } from '/code-canvas-core.js';
+import { editorMetrics } from '/code-canvas.js';
 import { playChime } from '/chime.js';
 
 /** One achievement, as the coach returns it: its concept (a stable name), what to say, and where in the typed code. */
@@ -77,10 +77,7 @@ export function createMicrofeedback(o: {stack: HTMLElement; editor: HTMLElement;
     // Read to a screen reader as it plays: the words, not the mark.
     const live = document.createElement('div');live.className = 'cp-micro-live';live.setAttribute('role', 'status');
     o.stack.append(layer, live);
-    const metrics: CanvasMetrics = {get charWidth() { return o.charWidth(); }, row(k: number) {
-        const row = o.rowAt(k);
-        return row ? {left: row.offsetLeft, top: row.offsetTop, height: row.offsetHeight} : null;
-    }};
+    const metrics = editorMetrics(o.rowAt, o.charWidth);
     let run = 0, wake: (() => void) | null = null, shown: Shown[] = [];
     const wait = (ms: number, mine: number) => new Promise<void>(done => {
         const t = window.setTimeout(() => { wake = null;done(); }, ms);

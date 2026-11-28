@@ -93,14 +93,26 @@ participant to speak. The handler keeps only invited speakers, one remark each, 
 The client shows each remark as that participant's message and speaks it in their voice after the coach's review.
 A concept handed to the chat comes after them. Reset forgets what was heard.
 
+## Pair mode
+
+Pairing celebrates too, in the turn it already makes: when the learner finishes a line, the `code_assist` pair turn
+is sent `achieved` and returns `achievements` beside its steps. They play on the code before the partner speaks.
+`backend/experts/microfeedback.py` holds what both experts share: the `Achievement` shape, the rules the model is
+told (`ACHIEVEMENT_RULES`, appended to each expert's instructions with a line on what "just wrote" means there) and
+`select_achievements`. The client's `celebrate()` in `code-practice.ts` plays both experts' achievements and records
+them on the same attempt, so one celebrated in a review is never celebrated again while pairing, and the other way
+round. Only the pair scope is asked: Help me, Fix, Next step and the rest are the assistant's own typing, nothing
+the learner achieved.
+
 ## Scope
 
-Microfeedback rides on the coach's review only. Pair programming, quizzes and the bug hunt keep their own turns
-(the coach review does not run while they are on). Out of scope: rule-based correctness, per-keystroke evaluation,
-and visual dry runs or execution traces.
+Microfeedback rides on the coach's review and on pairing. Quizzes and the bug hunt keep their own turns. Out of
+scope: rule-based correctness, per-keystroke evaluation, and visual dry runs or execution traces.
 
 ## Tests
 
 - `tests/test_code_practice_microfeedback.py` covers the server rules: the inputs, new concepts only, the exact piece
   of code, the cap and ordering, flagged lines, changed lines on a follow-up, and empty reviews.
+- `tests/test_code_assist_microfeedback.py` covers pairing: the turn is told what was celebrated, returns only new
+  achievements, skips flagged lines, and other scopes are never asked.
 - `src/code-microfeedback.test.ts` covers the playback plan: ordering, the cap, the time budget and deduplication.

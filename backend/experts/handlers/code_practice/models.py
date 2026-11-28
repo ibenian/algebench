@@ -10,6 +10,7 @@ from typing import Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from backend.experts.microfeedback import MAX_ACHIEVED, Achieved
 from backend.experts.participants import Participants
 
 MAX_CODE_CHARS = 12_000
@@ -43,19 +44,6 @@ class OpenNote(BaseModel):
 
     line: int = Field(ge=1)
     note: str = Field(max_length=400)
-
-
-class Achieved(BaseModel):
-    """A conceptual achievement already celebrated on this code (microfeedback): its concept, and what was said."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    concept: str = Field(min_length=1, max_length=80)
-    message: str = Field(default="", max_length=200)
-
-
-#: How many celebrated achievements the client sends back: the most recent.
-MAX_ACHIEVED = 60
 
 
 class CodePracticeRequest(BaseModel):

@@ -9,6 +9,7 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from backend.experts.microfeedback import MAX_ACHIEVED, Achieved
 from backend.experts.participants import MAX_STYLE, Participants
 
 from backend.experts.handlers.code_practice.models import MAX_CODE_CHARS, OpenNote, PracticeSection
@@ -70,3 +71,5 @@ class CodeAssistRequest(BaseModel):
     participants: Participants
     #: The presenter's style as the learner wrote it ("feels a bit grumpy today"), on top of its voice character.
     presenter_style: str = Field(default="", max_length=MAX_STYLE)
+    #: Pairing: the conceptual achievements already celebrated on this code (microfeedback), never celebrated again.
+    achieved: list[Achieved] = Field(default_factory=list, max_length=MAX_ACHIEVED)
