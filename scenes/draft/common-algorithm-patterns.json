@@ -2015,6 +2015,7 @@
           {
             "kind": "group",
             "id": "two_sum",
+            "function": "two_sum",
             "frame": true,
             "title": "two_sum(nums, 9)",
             "layout": "grid",
@@ -2062,6 +2063,7 @@
           {
             "kind": "group",
             "id": "subarray_sum",
+            "function": "subarray_sum",
             "frame": true,
             "title": "subarray_sum(nums, 3)",
             "layout": "grid",

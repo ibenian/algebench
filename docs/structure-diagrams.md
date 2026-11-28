@@ -55,6 +55,9 @@ Every shape has a `kind` and an `id`. Optional fields on any shape:
 - `label`: shown above the shape; a `value` shows it to its left. `labelAt: "left"` puts any label to the
   left, level with the first row, which keeps the space above free for links arriving from there.
 - `note`: shown small, below the shape.
+- `function`: the function in the code this part draws (`"two_sum"`), for a file whose diagram draws several. Type
+  along's Visual Cue draws only the parts for the function being typed, plus those that name none (`src/structure/scope.ts`).
+  The Structure tab draws them all.
 - `tone`: see Emphasis.
 - `at: [col, row]` and `span: [cols, rows]`: its place inside a grid.
 

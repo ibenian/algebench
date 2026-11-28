@@ -36,6 +36,7 @@ import type { Achievement, FeedbackEvent } from '/code-microfeedback.js';
 import { discloseStructure, renderStructure } from '/structure/view.js';
 import type { Rendered } from '/structure/view.js';
 import { elementIds, normalizeDiagram } from '/structure/model.js';
+import { scopeDiagram } from '/structure/scope.js';
 import { enableStructureAsk } from '/structure/ask.js';
 import { registerStructureSurface } from '/structure/ask-message.js';
 import { createCompareView, describePart } from '/code-compare.js';
@@ -1164,15 +1165,21 @@ export function setupCodePractice(): void {
      * is kept, sent back, and drawn. Whether it is on screen changes nothing but the drawing: the expert is told of
      * the diagram, and cues are kept, with the code alone in view too.
      */
-    let vis: {json: unknown; ids: Set<string>; given: string[]; rendered: Rendered | null} | null = null;
+    let vis: {source: unknown; fn: string | null; json: unknown; ids: Set<string>; given: string[]; rendered: Rendered | null} | null = null;
     /** A hint is on screen (Visual Hint): its button waits for it to fade out. */
     let hinting = false;
     /** Cues kept on the attempt but not played yet: the view shows them in their turn. */
     const pendingCues = new Set<string>();
     function visualOf() {
-        const json = current?.file.structure;
-        if (!json) return vis = null;
-        if (vis?.json !== json) { const n = normalizeDiagram(json);vis = {json, ids: new Set(elementIds(n)), given: n.diagram?.given ?? [], rendered: null}; }
+        const source = current?.file.structure;
+        if (!source || !current) return vis = null;
+        // A diagram of several functions: only the parts for the one being typed (and those that name none).
+        const fn = blockFunction() || null;
+        if (vis?.source !== source || vis.fn !== fn) {
+            const json = scopeDiagram(source, fn), n = normalizeDiagram(json);
+            vis = {source, fn, json, ids: new Set(elementIds(n)), given: n.diagram?.given ?? [], rendered: null};
+            visualHost.replaceChildren();
+        }
         return vis;
     }
     /** What the expert is told: the diagram as authored, the ids a cue may name, and those revealed already. */

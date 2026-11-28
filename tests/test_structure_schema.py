@@ -34,6 +34,8 @@ def test_the_showcase_lesson_is_valid():
     {"items": [{"kind": "tree", "id": "t", "binary": True, "root": {"value": 1, "left": None, "right": 2}}]},
     {"items": [{"kind": "graph", "id": "g", "directed": True, "nodes": ["A", {"id": "B", "at": [1, 0]}], "edges": [["A", "B", 3]]}]},
     {"items": [{"kind": "text", "tex": "O(n)"}], "pointers": [{"to": "x", "label": "i"}]},
+    # A diagram of several functions: each part names the one it draws.
+    {"items": [{"kind": "group", "id": "two_sum", "function": "two_sum", "items": [{"kind": "array", "id": "nums", "items": [1], "function": "two_sum"}]}]},
     # Visual Cue: connections named on their own; what shows from the start.
     {"items": [{"kind": "array", "id": "nums", "items": [2, 7]}, {"kind": "map", "id": "seen", "entries": []}], "given": ["nums"],
      "links": [{"id": "lookup", "from": "nums.0", "to": "seen"}], "pointers": [{"id": "i", "to": "nums.1", "label": "i"}],

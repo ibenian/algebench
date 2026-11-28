@@ -4585,6 +4585,12 @@
               "type": "string",
               "description": "A small note below the shape."
             },
+            "function": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "description": "The function in the code this part of the diagram draws (two_sum). Type along's Visual Cue shows only the parts for the function being typed, with those that name no function; the Structure tab shows them all."
+            },
             "tone": {
               "$ref": "#/$defs/structureTone"
             },
@@ -4647,6 +4653,12 @@
             "note": {
               "type": "string",
               "description": "A small note below the shape."
+            },
+            "function": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "description": "The function in the code this part of the diagram draws (two_sum). Type along's Visual Cue shows only the parts for the function being typed, with those that name no function; the Structure tab shows them all."
             },
             "tone": {
               "$ref": "#/$defs/structureTone"
@@ -4722,6 +4734,12 @@
             "note": {
               "type": "string",
               "description": "A small note below the shape."
+            },
+            "function": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "description": "The function in the code this part of the diagram draws (two_sum). Type along's Visual Cue shows only the parts for the function being typed, with those that name no function; the Structure tab shows them all."
             },
             "tone": {
               "$ref": "#/$defs/structureTone"
@@ -4805,6 +4823,12 @@
             "note": {
               "type": "string",
               "description": "A small note below the shape."
+            },
+            "function": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "description": "The function in the code this part of the diagram draws (two_sum). Type along's Visual Cue shows only the parts for the function being typed, with those that name no function; the Structure tab shows them all."
             },
             "tone": {
               "$ref": "#/$defs/structureTone"
@@ -4901,6 +4925,12 @@
               "type": "string",
               "description": "A small note below the shape."
             },
+            "function": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "description": "The function in the code this part of the diagram draws (two_sum). Type along's Visual Cue shows only the parts for the function being typed, with those that name no function; the Structure tab shows them all."
+            },
             "tone": {
               "$ref": "#/$defs/structureTone"
             },
@@ -4977,6 +5007,12 @@
               "type": "string",
               "description": "A small note below the shape."
             },
+            "function": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "description": "The function in the code this part of the diagram draws (two_sum). Type along's Visual Cue shows only the parts for the function being typed, with those that name no function; the Structure tab shows them all."
+            },
             "tone": {
               "$ref": "#/$defs/structureTone"
             },
@@ -5050,6 +5086,12 @@
               "type": "string",
               "description": "A small note below the shape."
             },
+            "function": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "description": "The function in the code this part of the diagram draws (two_sum). Type along's Visual Cue shows only the parts for the function being typed, with those that name no function; the Structure tab shows them all."
+            },
             "tone": {
               "$ref": "#/$defs/structureTone"
             },
@@ -5112,6 +5154,12 @@
             "note": {
               "type": "string",
               "description": "A small note below the shape."
+            },
+            "function": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "description": "The function in the code this part of the diagram draws (two_sum). Type along's Visual Cue shows only the parts for the function being typed, with those that name no function; the Structure tab shows them all."
             },
             "tone": {
               "$ref": "#/$defs/structureTone"
@@ -5176,6 +5224,12 @@
               "type": "string",
               "description": "A small note below the shape."
             },
+            "function": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "description": "The function in the code this part of the diagram draws (two_sum). Type along's Visual Cue shows only the parts for the function being typed, with those that name no function; the Structure tab shows them all."
+            },
             "tone": {
               "$ref": "#/$defs/structureTone"
             },
@@ -5239,6 +5293,12 @@
               "type": "string",
               "description": "A small note below the shape."
             },
+            "function": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "description": "The function in the code this part of the diagram draws (two_sum). Type along's Visual Cue shows only the parts for the function being typed, with those that name no function; the Structure tab shows them all."
+            },
             "tone": {
               "$ref": "#/$defs/structureTone"
             },
@@ -5301,6 +5361,12 @@
             "note": {
               "type": "string",
               "description": "A small note below the shape."
+            },
+            "function": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "description": "The function in the code this part of the diagram draws (two_sum). Type along's Visual Cue shows only the parts for the function being typed, with those that name no function; the Structure tab shows them all."
             },
             "tone": {
               "$ref": "#/$defs/structureTone"
@@ -5383,6 +5449,12 @@
             "note": {
               "type": "string",
               "description": "A small note below the shape."
+            },
+            "function": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "description": "The function in the code this part of the diagram draws (two_sum). Type along's Visual Cue shows only the parts for the function being typed, with those that name no function; the Structure tab shows them all."
             },
             "tone": {
               "$ref": "#/$defs/structureTone"
@@ -5489,6 +5561,12 @@
               "type": "string",
               "description": "A small note below the shape."
             },
+            "function": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "description": "The function in the code this part of the diagram draws (two_sum). Type along's Visual Cue shows only the parts for the function being typed, with those that name no function; the Structure tab shows them all."
+            },
             "tone": {
               "$ref": "#/$defs/structureTone"
             },
@@ -5570,6 +5648,12 @@
               "type": "string",
               "description": "A small note below the shape."
             },
+            "function": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "description": "The function in the code this part of the diagram draws (two_sum). Type along's Visual Cue shows only the parts for the function being typed, with those that name no function; the Structure tab shows them all."
+            },
             "tone": {
               "$ref": "#/$defs/structureTone"
             },
@@ -5633,6 +5717,12 @@
               "type": "string",
               "description": "A small note below the shape."
             },
+            "function": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "description": "The function in the code this part of the diagram draws (two_sum). Type along's Visual Cue shows only the parts for the function being typed, with those that name no function; the Structure tab shows them all."
+            },
             "tone": {
               "$ref": "#/$defs/structureTone"
             },
@@ -5695,6 +5785,12 @@
             "note": {
               "type": "string",
               "description": "A small note below the shape."
+            },
+            "function": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "description": "The function in the code this part of the diagram draws (two_sum). Type along's Visual Cue shows only the parts for the function being typed, with those that name no function; the Structure tab shows them all."
             },
             "tone": {
               "$ref": "#/$defs/structureTone"
@@ -5761,6 +5857,12 @@
             "note": {
               "type": "string",
               "description": "A small note below the shape."
+            },
+            "function": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "description": "The function in the code this part of the diagram draws (two_sum). Type along's Visual Cue shows only the parts for the function being typed, with those that name no function; the Structure tab shows them all."
             },
             "tone": {
               "$ref": "#/$defs/structureTone"

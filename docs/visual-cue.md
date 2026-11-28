@@ -135,7 +135,11 @@ None of the three changes what is revealed.
 
 ## Authoring
 
-Any diagram works as it is. Two optional fields help Visual Cue:
+Any diagram works as it is. Three optional fields help Visual Cue:
+
+- **`function`** on a shape or group names the function it draws. In a file whose diagram draws several functions,
+  Visual Cue (and the expert) get only the parts for the function being typed, plus those that name none. The rest,
+  with their links, pointers and highlights, is left out.
 
 - **`given`** on the diagram lists the elements shown from the start: `["nums", "target"]`.
 - **`id`** on a link, pointer or range gives the connection a readable name (`"lookup"`). Without one it is

@@ -3025,6 +3025,10 @@ export interface StructureValue {
    * A small note below the shape.
    */
   note?: string;
+  /**
+   * The function in the code this part of the diagram draws (two_sum). Type along's Visual Cue shows only the parts for the function being typed, with those that name no function; the Structure tab shows them all.
+   */
+  function?: string;
   tone?: StructureTone;
   /**
    * In a grid group: [column, row].
@@ -3064,6 +3068,10 @@ export interface StructureText {
    * A small note below the shape.
    */
   note?: string;
+  /**
+   * The function in the code this part of the diagram draws (two_sum). Type along's Visual Cue shows only the parts for the function being typed, with those that name no function; the Structure tab shows them all.
+   */
+  function?: string;
   tone?: StructureTone;
   /**
    * In a grid group: [column, row].
@@ -3104,6 +3112,10 @@ export interface StructureBox {
    * A small note below the shape.
    */
   note?: string;
+  /**
+   * The function in the code this part of the diagram draws (two_sum). Type along's Visual Cue shows only the parts for the function being typed, with those that name no function; the Structure tab shows them all.
+   */
+  function?: string;
   tone?: StructureTone;
   /**
    * In a grid group: [column, row].
@@ -3158,6 +3170,10 @@ export interface StructureGroup {
    * A small note below the shape.
    */
   note?: string;
+  /**
+   * The function in the code this part of the diagram draws (two_sum). Type along's Visual Cue shows only the parts for the function being typed, with those that name no function; the Structure tab shows them all.
+   */
+  function?: string;
   tone?: StructureTone;
   /**
    * In a grid group: [column, row].
@@ -3202,6 +3218,10 @@ export interface StructureArray {
    * A small note below the shape.
    */
   note?: string;
+  /**
+   * The function in the code this part of the diagram draws (two_sum). Type along's Visual Cue shows only the parts for the function being typed, with those that name no function; the Structure tab shows them all.
+   */
+  function?: string;
   tone?: StructureTone;
   /**
    * In a grid group: [column, row].
@@ -3245,6 +3265,10 @@ export interface StructureString {
    * A small note below the shape.
    */
   note?: string;
+  /**
+   * The function in the code this part of the diagram draws (two_sum). Type along's Visual Cue shows only the parts for the function being typed, with those that name no function; the Structure tab shows them all.
+   */
+  function?: string;
   tone?: StructureTone;
   /**
    * In a grid group: [column, row].
@@ -3288,6 +3312,10 @@ export interface StructureSet {
    * A small note below the shape.
    */
   note?: string;
+  /**
+   * The function in the code this part of the diagram draws (two_sum). Type along's Visual Cue shows only the parts for the function being typed, with those that name no function; the Structure tab shows them all.
+   */
+  function?: string;
   tone?: StructureTone;
   /**
    * In a grid group: [column, row].
@@ -3326,6 +3354,10 @@ export interface StructureStack {
    * A small note below the shape.
    */
   note?: string;
+  /**
+   * The function in the code this part of the diagram draws (two_sum). Type along's Visual Cue shows only the parts for the function being typed, with those that name no function; the Structure tab shows them all.
+   */
+  function?: string;
   tone?: StructureTone;
   /**
    * In a grid group: [column, row].
@@ -3364,6 +3396,10 @@ export interface StructureQueue {
    * A small note below the shape.
    */
   note?: string;
+  /**
+   * The function in the code this part of the diagram draws (two_sum). Type along's Visual Cue shows only the parts for the function being typed, with those that name no function; the Structure tab shows them all.
+   */
+  function?: string;
   tone?: StructureTone;
   /**
    * In a grid group: [column, row].
@@ -3402,6 +3438,10 @@ export interface StructureDeque {
    * A small note below the shape.
    */
   note?: string;
+  /**
+   * The function in the code this part of the diagram draws (two_sum). Type along's Visual Cue shows only the parts for the function being typed, with those that name no function; the Structure tab shows them all.
+   */
+  function?: string;
   tone?: StructureTone;
   /**
    * In a grid group: [column, row].
@@ -3440,6 +3480,10 @@ export interface StructureMatrix {
    * A small note below the shape.
    */
   note?: string;
+  /**
+   * The function in the code this part of the diagram draws (two_sum). Type along's Visual Cue shows only the parts for the function being typed, with those that name no function; the Structure tab shows them all.
+   */
+  function?: string;
   tone?: StructureTone;
   /**
    * In a grid group: [column, row].
@@ -3481,6 +3525,10 @@ export interface StructureMap {
    * A small note below the shape.
    */
   note?: string;
+  /**
+   * The function in the code this part of the diagram draws (two_sum). Type along's Visual Cue shows only the parts for the function being typed, with those that name no function; the Structure tab shows them all.
+   */
+  function?: string;
   tone?: StructureTone;
   /**
    * In a grid group: [column, row].
@@ -3532,6 +3580,10 @@ export interface StructureList {
    * A small note below the shape.
    */
   note?: string;
+  /**
+   * The function in the code this part of the diagram draws (two_sum). Type along's Visual Cue shows only the parts for the function being typed, with those that name no function; the Structure tab shows them all.
+   */
+  function?: string;
   tone?: StructureTone;
   /**
    * In a grid group: [column, row].
@@ -3574,6 +3626,10 @@ export interface StructureTree {
    * A small note below the shape.
    */
   note?: string;
+  /**
+   * The function in the code this part of the diagram draws (two_sum). Type along's Visual Cue shows only the parts for the function being typed, with those that name no function; the Structure tab shows them all.
+   */
+  function?: string;
   tone?: StructureTone;
   /**
    * In a grid group: [column, row].
@@ -3613,6 +3669,10 @@ export interface StructureHeap {
    * A small note below the shape.
    */
   note?: string;
+  /**
+   * The function in the code this part of the diagram draws (two_sum). Type along's Visual Cue shows only the parts for the function being typed, with those that name no function; the Structure tab shows them all.
+   */
+  function?: string;
   tone?: StructureTone;
   /**
    * In a grid group: [column, row].
@@ -3651,6 +3711,10 @@ export interface StructureTrie {
    * A small note below the shape.
    */
   note?: string;
+  /**
+   * The function in the code this part of the diagram draws (two_sum). Type along's Visual Cue shows only the parts for the function being typed, with those that name no function; the Structure tab shows them all.
+   */
+  function?: string;
   tone?: StructureTone;
   /**
    * In a grid group: [column, row].
@@ -3690,6 +3754,10 @@ export interface StructureGraph {
    * A small note below the shape.
    */
   note?: string;
+  /**
+   * The function in the code this part of the diagram draws (two_sum). Type along's Visual Cue shows only the parts for the function being typed, with those that name no function; the Structure tab shows them all.
+   */
+  function?: string;
   tone?: StructureTone;
   /**
    * In a grid group: [column, row].

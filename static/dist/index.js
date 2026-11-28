@@ -27451,7 +27451,7 @@ var LIMITS = {
 	items: 120
 };
 var ID = /^[A-Za-z0-9_][\w-]*$/;
-var isObj$1 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+var isObj$2 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
 var pick = (v, allowed, fallback) => allowed.includes(v) ? v : fallback;
 var optPick = (v, allowed) => allowed.includes(v) ? v : void 0;
 /** A name made from a value: what an element without an id is called when its value is a usable name. */
@@ -27501,7 +27501,7 @@ var Builder = class {
 		return fallback;
 	}
 	content(v, path, depth, where) {
-		if (isObj$1(v)) {
+		if (isObj$2(v)) {
 			if (typeof v.kind === "string") {
 				const shape = this.shape(v, path, depth + 1, where, true);
 				return shape ? { shape } : { text: "" };
@@ -27523,7 +27523,7 @@ var Builder = class {
 		raw.slice(0, LIMITS.items).forEach((r, i) => {
 			const w = `${where}[${i}]`;
 			if (!this.spend(w)) return;
-			const o = isObj$1(r) && typeof r.kind !== "string" ? r : null;
+			const o = isObj$2(r) && typeof r.kind !== "string" ? r : null;
 			let id = this.id(o?.id, String(i), w);
 			if (used.has(id)) {
 				this.problems.push(`${w}: "${id}" is used twice`);
@@ -27554,7 +27554,7 @@ var Builder = class {
 		return raw.slice(0, 12).flatMap((r, i) => {
 			const w = `${where}.fields[${i}]`;
 			if (!this.spend(w)) return [];
-			const o = isObj$1(r) ? r : { value: r };
+			const o = isObj$2(r) ? r : { value: r };
 			const name = this.optText(o.name, w);
 			const id = this.id(o.id, name && ID.test(name) ? name : String(i), w);
 			const path = `${base}.${id}`;
@@ -27574,7 +27574,7 @@ var Builder = class {
 		const used = /* @__PURE__ */ new Set(), values = /* @__PURE__ */ new Map();
 		const countValues = (raw, d) => {
 			if (raw === null || raw === void 0 || d > 64) return;
-			const n = isObj$1(raw) ? raw : { value: raw };
+			const n = isObj$2(raw) ? raw : { value: raw };
 			const v = slug$1(typeof n.value === "string" || typeof n.value === "number" ? String(n.value) : "");
 			if (v) values.set(v, (values.get(v) ?? 0) + 1);
 			const kids = binary && !Array.isArray(n.children) ? [n.left, n.right] : n.children;
@@ -27589,7 +27589,7 @@ var Builder = class {
 				return null;
 			}
 			if (!this.spend(w)) return null;
-			const o = isObj$1(n) ? n : { value: n };
+			const o = isObj$2(n) ? n : { value: n };
 			const v = slug$1(typeof o.value === "string" || typeof o.value === "number" ? String(o.value) : "");
 			let id = this.id(o.id, v && values.get(v) === 1 && ID.test(v) ? v : `n${order}`, w);
 			order++;
@@ -27677,7 +27677,7 @@ var Builder = class {
 		(Array.isArray(raw.nodes) ? raw.nodes.slice(0, LIMITS.items) : []).forEach((r, i) => {
 			const w = `${where}.nodes[${i}]`;
 			if (!this.spend(w)) return;
-			const o = isObj$1(r) ? r : { id: r };
+			const o = isObj$2(r) ? r : { id: r };
 			const id = this.id(o.id, String(i), w);
 			if (ids.has(id)) {
 				this.problems.push(`${w}: "${id}" is used twice`);
@@ -27702,7 +27702,7 @@ var Builder = class {
 				from: r[0],
 				to: r[1],
 				weight: r[2]
-			} : isObj$1(r) ? r : {};
+			} : isObj$2(r) ? r : {};
 			const from = String(o.from ?? ""), to = String(o.to ?? "");
 			if (!ids.has(from) || !ids.has(to)) {
 				this.problems.push(`${w}: ${!ids.has(from) ? from : to} is not a node of the graph`);
@@ -27742,7 +27742,7 @@ var Builder = class {
 	* One shape. `path` is its address: its own id at the top or in a group, the cell's address when nested in one.
 	*/
 	shape(raw, path, depth, where, nested = false) {
-		if (!isObj$1(raw)) {
+		if (!isObj$2(raw)) {
 			this.problems.push(`${where}: expected a shape object`);
 			return null;
 		}
@@ -27802,7 +27802,7 @@ var Builder = class {
 					fields: this.fields(raw.fields, path, depth, w),
 					dir: pick(raw.dir, ["row", "column"], "row")
 				};
-				if (raw.title !== void 0) box.title = this.content(isObj$1(raw.title) ? raw.title : { text: raw.title }, path, depth, w);
+				if (raw.title !== void 0) box.title = this.content(isObj$2(raw.title) ? raw.title : { text: raw.title }, path, depth, w);
 				const text = this.optText(raw.text, w);
 				if (text !== void 0) box.text = text;
 				return box;
@@ -27821,7 +27821,7 @@ var Builder = class {
 						"row",
 						"column",
 						"grid"
-					], items.some((r) => isObj$1(r) && Array.isArray(r.at)) ? "grid" : "column"),
+					], items.some((r) => isObj$2(r) && Array.isArray(r.at)) ? "grid" : "column"),
 					gap: pick(raw.gap, [
 						"sm",
 						"md",
@@ -27871,7 +27871,7 @@ var Builder = class {
 							const cp = `${path}.${r}.${c}`;
 							this.address(cp, w);
 							this.spend(w);
-							const o = isObj$1(cell) && typeof cell.kind !== "string" ? cell : null;
+							const o = isObj$2(cell) && typeof cell.kind !== "string" ? cell : null;
 							const it = {
 								id: String(c),
 								content: this.content(o ? o.value ?? "" : cell, cp, depth, `${w}.rows[${r}][${c}]`)
@@ -27888,7 +27888,7 @@ var Builder = class {
 			}
 			case "map": {
 				const used = /* @__PURE__ */ new Set();
-				const list = Array.isArray(raw.entries) ? raw.entries : isObj$1(raw.entries) ? Object.entries(raw.entries).map(([key, value]) => ({
+				const list = Array.isArray(raw.entries) ? raw.entries : isObj$2(raw.entries) ? Object.entries(raw.entries).map(([key, value]) => ({
 					key,
 					value
 				})) : [];
@@ -27899,7 +27899,7 @@ var Builder = class {
 					entries: list.slice(0, LIMITS.items).flatMap((r, i) => {
 						const ew = `${w}.entries[${i}]`;
 						if (!this.spend(ew)) return [];
-						const o = isObj$1(r) ? r : { key: r };
+						const o = isObj$2(r) ? r : { key: r };
 						const keyText = typeof o.key === "string" || typeof o.key === "number" ? slug$1(String(o.key)) : "";
 						let id = this.id(o.id, keyText && ID.test(keyText) && !used.has(keyText) ? keyText : String(i), ew);
 						if (used.has(id)) {
@@ -27981,7 +27981,7 @@ var Builder = class {
 /** Check and normalize authored structure JSON. Never throws: what is unsound is dropped and listed in `problems`. */
 function normalizeDiagram(raw) {
 	const b = new Builder();
-	if (!isObj$1(raw)) return {
+	if (!isObj$2(raw)) return {
 		diagram: null,
 		addresses: b.addresses,
 		problems: ["the structure is not an object"],
@@ -28029,7 +28029,7 @@ function normalizeDiagram(raw) {
 			return [];
 		}
 		if (v.length > 200) b.problems.push(`${k}: only the first 200 are drawn`);
-		return v.slice(0, 200).filter((x, i) => isObj$1(x) || (b.problems.push(`${k}[${i}]: expected an object`), false));
+		return v.slice(0, 200).filter((x, i) => isObj$2(x) || (b.problems.push(`${k}[${i}]: expected an object`), false));
 	};
 	list("links").forEach((o, i) => {
 		const w = `links[${i}]`;
@@ -42853,6 +42853,59 @@ function nextCueOf(found, cues) {
 	return null;
 }
 //#endregion
+//#region src/structure/scope.ts
+var isObj$1 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+/** Whether any part of the diagram names the function it draws. */
+function scoped(raw) {
+	const any = (items) => Array.isArray(items) && items.some((i) => isObj$1(i) && (typeof i.function === "string" || any(i.items)));
+	return isObj$1(raw) && any(raw.items);
+}
+/** `raw` with only the parts for function `fn` and those that name none; `raw` itself when no part names one. */
+function scopeDiagram(raw, fn) {
+	if (!isObj$1(raw) || !scoped(raw)) return raw;
+	const gone = /* @__PURE__ */ new Set();
+	/** The ids of a part and of the shapes inside it, all left out with it. */
+	const drop = (item) => {
+		if (typeof item.id === "string") gone.add(item.id);
+		if (Array.isArray(item.items)) {
+			for (const k of item.items) if (isObj$1(k)) drop(k);
+		}
+	};
+	const keep = (items) => !Array.isArray(items) ? [] : items.flatMap((i) => {
+		if (!isObj$1(i)) return [i];
+		if (typeof i.function === "string" && i.function !== fn) {
+			drop(i);
+			return [];
+		}
+		return [Array.isArray(i.items) && i.kind === "group" ? {
+			...i,
+			items: keep(i.items)
+		} : i];
+	});
+	const items = keep(raw.items);
+	const lost = (a) => typeof a === "string" && gone.has(a.split(".")[0]);
+	const ends = (v) => (Array.isArray(v) ? v : [v]).some(lost);
+	const list = (k, test) => Array.isArray(raw[k]) ? { [k]: raw[k].filter((o) => !isObj$1(o) || !test(o)) } : {};
+	const out = {
+		...raw,
+		items,
+		...list("links", (o) => ends(o.from) || ends(o.to)),
+		...list("pointers", (o) => lost(o.to)),
+		...list("ranges", (o) => lost(o.from) || lost(o.to)),
+		...Array.isArray(raw.highlights) ? { highlights: raw.highlights.flatMap((o) => {
+			if (!isObj$1(o)) return [o];
+			const t = (Array.isArray(o.targets) ? o.targets : [o.targets ?? o.target]).filter((x) => !lost(x));
+			return t.length ? [{
+				...o,
+				targets: t
+			}] : [];
+		}) } : {},
+		...Array.isArray(raw.given) ? { given: raw.given.filter((g) => !lost(g)) } : {}
+	};
+	delete out.caption;
+	return out;
+}
+//#endregion
 //#region src/code-question.ts
 var DRAG_PX = 5;
 var BOX_W = 300;
@@ -45124,16 +45177,20 @@ function setupCodePractice() {
 	/** Cues kept on the attempt but not played yet: the view shows them in their turn. */
 	const pendingCues = /* @__PURE__ */ new Set();
 	function visualOf() {
-		const json = current?.file.structure;
-		if (!json) return vis = null;
-		if (vis?.json !== json) {
-			const n = normalizeDiagram(json);
+		const source = current?.file.structure;
+		if (!source || !current) return vis = null;
+		const fn = blockFunction() || null;
+		if (vis?.source !== source || vis.fn !== fn) {
+			const json = scopeDiagram(source, fn), n = normalizeDiagram(json);
 			vis = {
+				source,
+				fn,
 				json,
 				ids: new Set(elementIds(n)),
 				given: n.diagram?.given ?? [],
 				rendered: null
 			};
+			visualHost.replaceChildren();
 		}
 		return vis;
 	}
