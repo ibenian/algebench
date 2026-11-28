@@ -31,7 +31,7 @@ import { lessonId, formerLessonKeys } from '/lesson-id.js';
 import { renderMarkdown, sendAiPrompt } from '/labels.js';
 import { editsBetween, keystrokes, backspaces, keyDelay, findSelection } from '/code-assist-play.js';
 import { createCodeCanvas } from '/code-canvas.js';
-import { createMicrofeedback, planFeedback, isCue } from '/code-microfeedback.js';
+import { createMicrofeedback, planFeedback, isCue, nextCueOf } from '/code-microfeedback.js';
 import type { Achievement, FeedbackEvent } from '/code-microfeedback.js';
 import { discloseStructure, renderStructure } from '/structure/view.js';
 import type { Rendered } from '/structure/view.js';
@@ -70,7 +70,9 @@ interface Attempt { text: string; peeked: number[]; assisted?: number[]; paired?
     achieved?: {concept: string; message: string}[];
     /** Visual Cue: the elements of the code's structure diagram revealed in this attempt, in the order they were
      *  (accumulated progress: editing the code hides nothing again; Reset starts afresh). */
-    revealed?: string[] }
+    revealed?: string[];
+    /** Visual Hint: the element the coach last named as next (its `next_cue`), shown for a moment on request; never revealed by it. */
+    hint?: string }
 /** Help me's reply: how it will go about it, its moves at the keyboard (each the whole editor after it), and its hand-back. */
 interface AssistPlan { plan: string; steps: {say: string; code: string; derivation_step?: number; clear?: boolean; explain: string; draft?: string; notice?: string; select?: string; select_line?: number; cursor_line?: number; draw?: CodeMark[]; erase_marks?: string[];
     /** Who says it: an invited participant's id (participants.ts); empty or absent, the assistant. */
@@ -142,6 +144,8 @@ const ICON_PAIR = '<svg class="cp-pair-mark" viewBox="0 0 34 24" width="14" heig
 const ICON_SEEN = '<svg class="cp-eye" viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-label="seen"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
 const ICON_DOC = svg('<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>');
 const ICON_CODE = svg('<path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/>');
+/** Visual Hint: a light bulb. */
+const ICON_HINT = svg('<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2V16h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/>');
 /** Visual Cue: dock it to the right of the code, or back to its tab. */
 const ICON_DOCK = svg('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M14 4v16"/><path d="M16.5 9.5l2 2.5-2 2.5"/>');
 const ICON_UNDOCK = svg('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M14 4v16"/><path d="M18.5 9.5l-2 2.5 2 2.5"/>');
@@ -291,7 +295,9 @@ export function setupCodePractice(): void {
     modeButton('partial', 'Partial', 'What your code has established, and the silhouettes of what is still to come (no text)');
     modeButton('full', 'Full', 'The whole diagram, for a look ahead (what you have revealed is kept)');
     const dockBtn = el('button', 'cp-visual-dock');dockBtn.type = 'button';
-    visualBar.append(visualTitle, visualModes, dockBtn);
+    // Visual Hint: what comes next, faded in for a moment and out again; it reveals nothing.
+    const hintBtn = el('button', 'cp-visual-hint');hintBtn.type = 'button';hintBtn.innerHTML = `${ICON_HINT}<span>Hint</span>`;
+    visualBar.append(visualTitle, hintBtn, visualModes, dockBtn);
     const visualHost = el('div', 'cp-visual-host');
     const visualEmpty = el('div', 'cp-visual-empty');visualEmpty.hidden = true;
     visualEmpty.textContent = 'The structure appears here, a piece at a time, as your code builds it.';
@@ -1124,13 +1130,20 @@ export function setupCodePractice(): void {
         // The expert's raw answer, for whoever looks (DevTools console).
         console.info(`[microfeedback] ${from}`, JSON.stringify(found ?? [], null, 2));
         const v = visualOf();
-        const plan = planFeedback(found, new Set((attempt.achieved ?? []).map(a => a.concept)), v ? {ids: v.ids, revealed: new Set(attempt.revealed ?? [])} : undefined);
+        const ctx = v ? {ids: v.ids, revealed: new Set([...v.given, ...attempt.revealed ?? []])} : undefined;
+        const plan = planFeedback(found, new Set((attempt.achieved ?? []).map(a => a.concept)), ctx);
+        // The element named as next, kept for the Hint button until another is named or it is revealed.
+        const next = nextCueOf(found, ctx);
+        if (next && next !== attempt.hint) { attempt.hint = next;persist();paintHint(); }
         if (!plan.length) return [];
         const wins = plan.flatMap(e => isCue(e) ? [] : [e.achievement]), cues = plan.flatMap(e => isCue(e) ? [e.cue] : []);
         if (wins.length) attempt.achieved = [...attempt.achieved ?? [], ...wins.map(w => ({concept: w.concept, message: w.message}))].slice(-MAX_ACHIEVED);
         // What is revealed is the attempt's at once (it lasts, whatever becomes of the playback); the view catches up
         // with it cue by cue, in its turn in the sequence.
-        if (cues.length) { attempt.revealed = [...attempt.revealed ?? [], ...cues];for (const c of cues) pendingCues.add(c); }
+        if (cues.length) {
+            attempt.revealed = [...attempt.revealed ?? [], ...cues];for (const c of cues) pendingCues.add(c);
+            if (attempt.hint && cues.includes(attempt.hint)) attempt.hint = undefined;
+        }
         persist();
         const mine = attempt;
         await micro.play(plan, id => {
@@ -1149,19 +1162,22 @@ export function setupCodePractice(): void {
      * is kept, sent back, and drawn. Whether it is on screen changes nothing but the drawing: the expert is told of
      * the diagram, and cues are kept, with the code alone in view too.
      */
-    let vis: {json: unknown; ids: Set<string>; rendered: Rendered | null} | null = null;
+    let vis: {json: unknown; ids: Set<string>; given: string[]; rendered: Rendered | null} | null = null;
+    /** A hint is on screen (Visual Hint): its button waits for it to fade out. */
+    let hinting = false;
     /** Cues kept on the attempt but not played yet: the view shows them in their turn. */
     const pendingCues = new Set<string>();
     function visualOf() {
         const json = current?.file.structure;
         if (!json) return vis = null;
-        if (vis?.json !== json) vis = {json, ids: new Set(elementIds(normalizeDiagram(json))), rendered: null};
+        if (vis?.json !== json) { const n = normalizeDiagram(json);vis = {json, ids: new Set(elementIds(n)), given: n.diagram?.given ?? [], rendered: null}; }
         return vis;
     }
     /** What the expert is told: the diagram as authored, the ids a cue may name, and those revealed already. */
     function visualContext() {
         const v = visualOf();
-        return v ? {diagram: v.json as Record<string, unknown>, ids: [...v.ids].slice(0, 1000), revealed: (attempt.revealed ?? []).filter(id => v.ids.has(id))} : null;
+        // The diagram's given elements show from the start: to the expert they are revealed already.
+        return v ? {diagram: v.json as Record<string, unknown>, ids: [...v.ids].slice(0, 1000), revealed: [...new Set([...v.given, ...attempt.revealed ?? []])].filter(id => v.ids.has(id))} : null;
     }
     const visualMode = (): VisualMode => prefs.visualMode === 'full' || prefs.visualMode === 'partial' ? prefs.visualMode : 'hidden';
     const visualDocked = () => !!prefs.visualDocked;
@@ -1186,7 +1202,35 @@ export function setupCodePractice(): void {
         if (!v.rendered) v.rendered = renderStructure(visualHost, v.json, {reveal: shown, silhouettes, showProblems: false});
         else discloseStructure(v.rendered, shown, silhouettes);
         visualEmpty.hidden = shown === 'all' || silhouettes || !v.rendered.drawn.every(e => e.classList.contains('sv-concealed'));
+        paintHint();
     }
+    /** The element a hint would show: the coach's last named next, when it is still to be revealed. */
+    const hintTarget = () => {
+        const v = visualOf(), h = attempt.hint;
+        return v && h && v.ids.has(h) && !v.given.includes(h) && !(attempt.revealed ?? []).includes(h) ? h : null;
+    };
+    function paintHint() {
+        const target = hintTarget(), full = visualMode() === 'full';
+        hintBtn.disabled = !target || full || hinting;
+        hintBtn.title = full ? 'The whole diagram is showing' : target ? 'Show what comes next, for a moment (it stays yours to build)'
+            : 'No hint yet: the coach names what comes next as it reviews your code';
+    }
+    /** Fades the next element in, holds it a moment, and fades it out: drawn only, revealed by nothing. */
+    const HINT_MS = 1800;
+    hintBtn.addEventListener('click', () => {
+        const v = visualOf(), target = hintTarget();
+        if (!v?.rendered?.svg || !target || hinting || visualMode() === 'full') return;
+        hinting = true;paintHint();
+        const svg = v.rendered.svg, silhouettes = visualMode() === 'partial';
+        const base = () => (attempt.revealed ?? []).filter(id => !pendingCues.has(id));
+        svg.classList.add('sv-hinting');
+        discloseStructure(v.rendered, [...base(), target], silhouettes);
+        window.setTimeout(() => {
+            if (vis === v && v.rendered) discloseStructure(v.rendered, visualMode() === 'full' ? 'all' : base(), visualMode() === 'partial');
+            // The slow fade out runs under sv-hinting; then the usual transitions again.
+            window.setTimeout(() => { svg.classList.remove('sv-hinting');hinting = false;paintHint(); }, 900);
+        }, HINT_MS);
+    });
     const pickTab = (t: 'code' | 'visual') => { prefs.visualTab = t;savePrefs();paintVisual();if (t === 'code') input.focus(); };
     codeTabBtn.addEventListener('click', e => { e.stopPropagation();pickTab('code'); });
     visualTabBtn.addEventListener('click', e => { e.stopPropagation();pickTab('visual'); });

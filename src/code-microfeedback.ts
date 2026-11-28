@@ -32,8 +32,10 @@ export interface Achievement {
 export interface PlannedCelebration { achievement: Achievement; ms: number }
 /** Visual Cue: reveal one element of the code's structure diagram, by its id. */
 export interface VisualCue { visual_cue: string }
-/** One event of an expert's answer, in its order: an achievement or a Visual Cue. */
-export type FeedbackEvent = Achievement | VisualCue;
+/** Visual Hint: the element the learner's code should establish next, for a hint they may ask for (reveals nothing). */
+export interface NextCue { next_cue: string }
+/** One event of an expert's answer, in its order: an achievement, a Visual Cue, or the next element's hint. */
+export type FeedbackEvent = Achievement | VisualCue | NextCue;
 /** What plays: a celebration, or a cue (`ms`: how long it is given when its reveal can be seen). */
 export type PlannedEvent = PlannedCelebration | { cue: string; ms: number };
 export const isCue = (e: PlannedEvent): e is {cue: string; ms: number} => 'cue' in e;
@@ -59,6 +61,7 @@ export function planFeedback(found: readonly FeedbackEvent[] | undefined, celebr
     const seen = new Set(celebrated), revealed = new Set(cues?.revealed ?? []), kept: (Achievement | VisualCue)[] = [];
     for (const e of found ?? []) {
         if (!e || typeof e !== 'object') continue;
+        if ('next_cue' in e) continue;   // a hint plays nothing (nextCueOf)
         if ('visual_cue' in e && typeof e.visual_cue === 'string' && e.visual_cue) {
             if (cues?.ids.has(e.visual_cue) && !revealed.has(e.visual_cue)) {revealed.add(e.visual_cue);kept.push({visual_cue: e.visual_cue});}
             continue;
@@ -185,4 +188,19 @@ export function createMicrofeedback(o: {stack: HTMLElement; editor: HTMLElement;
         relayout() { for (const s of [...shown]) if (!place(s)) drop(s, false); },
         clear() { run++;wake?.();for (const s of [...shown]) drop(s, false); },
     };
+}
+
+/**
+ * Visual Hint: the element an answer expects next (its `next_cue`), when it is one of the diagram's, not revealed, and
+ * not revealed by the answer itself; null otherwise.
+ */
+export function nextCueOf(found: readonly FeedbackEvent[] | undefined, cues: CueContext | undefined): string | null {
+    if (!cues) return null;
+    const revealing = new Set((found ?? []).flatMap(e => e && 'visual_cue' in e && typeof e.visual_cue === 'string' ? [e.visual_cue] : []));
+    for (const e of found ?? []) {
+        if (!e || !('next_cue' in e) || typeof e.next_cue !== 'string') continue;
+        const id = e.next_cue;
+        return cues.ids.has(id) && !cues.revealed.has(id) && !revealing.has(id) ? id : null;
+    }
+    return null;
 }

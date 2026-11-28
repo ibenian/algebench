@@ -1,7 +1,7 @@
 /** Microfeedback's playback plan: which achievements (and Visual Cue reveals) play, in what order, and for how long. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { planFeedback, planMicrofeedback, isCue, MAX_CELEBRATIONS, TOTAL_MS, GAP_MS, CUE_MS } from '/code-microfeedback.js';
+import { planFeedback, planMicrofeedback, isCue, nextCueOf, MAX_CELEBRATIONS, TOTAL_MS, GAP_MS, CUE_MS } from '/code-microfeedback.js';
 import type { Achievement, FeedbackEvent, PlannedEvent } from '/code-microfeedback.js';
 
 const a = (concept: string, importance = 1, line = 2): Achievement => ({concept, message: `You got ${concept}.`, line, importance});
@@ -61,4 +61,15 @@ test('cues don\'t take from the achievements\' share of the time', () => {
     const plain = planFeedback([a('x'), a('y')], new Set());
     const mixed = planFeedback([a('x'), cue('seen'), a('y')], new Set(), {ids, revealed: new Set()});
     assert.deepEqual(mixed.filter(p => !isCue(p)).map(p => p.ms), plain.map(p => p.ms));
+});
+
+test('the hint names the element expected next; it plays nothing, and never one revealed', () => {
+    const ctx = {ids, revealed: new Set(['seen'])};
+    const found: FeedbackEvent[] = [a('x'), cue('complement'), {next_cue: 'lookup'}];
+    assert.equal(nextCueOf(found, ctx), 'lookup');
+    assert.deepEqual(names(planFeedback(found, new Set(), ctx)), ['x', '@complement']);
+    assert.equal(nextCueOf([{next_cue: 'seen'}], ctx), null);
+    assert.equal(nextCueOf([cue('lookup'), {next_cue: 'lookup'}], ctx), null);
+    assert.equal(nextCueOf([{next_cue: 'nope'}], ctx), null);
+    assert.equal(nextCueOf([{next_cue: 'lookup'}], undefined), null);
 });

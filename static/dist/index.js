@@ -42472,6 +42472,7 @@ function planFeedback(found, celebrated, cues) {
 	const seen = new Set(celebrated), revealed = new Set(cues?.revealed ?? []), kept = [];
 	for (const e of found ?? []) {
 		if (!e || typeof e !== "object") continue;
+		if ("next_cue" in e) continue;
 		if ("visual_cue" in e && typeof e.visual_cue === "string" && e.visual_cue) {
 			if (cues?.ids.has(e.visual_cue) && !revealed.has(e.visual_cue)) {
 				revealed.add(e.visual_cue);
@@ -42627,6 +42628,20 @@ function createMicrofeedback(o) {
 			for (const s of [...shown]) drop(s, false);
 		}
 	};
+}
+/**
+* Visual Hint: the element an answer expects next (its `next_cue`), when it is one of the diagram's, not revealed, and
+* not revealed by the answer itself; null otherwise.
+*/
+function nextCueOf(found, cues) {
+	if (!cues) return null;
+	const revealing = new Set((found ?? []).flatMap((e) => e && "visual_cue" in e && typeof e.visual_cue === "string" ? [e.visual_cue] : []));
+	for (const e of found ?? []) {
+		if (!e || !("next_cue" in e) || typeof e.next_cue !== "string") continue;
+		const id = e.next_cue;
+		return cues.ids.has(id) && !cues.revealed.has(id) && !revealing.has(id) ? id : null;
+	}
+	return null;
 }
 //#endregion
 //#region src/code-question.ts
@@ -43477,6 +43492,8 @@ var ICON_PAIR = "<svg class=\"cp-pair-mark\" viewBox=\"0 0 34 24\" width=\"14\" 
 var ICON_SEEN = "<svg class=\"cp-eye\" viewBox=\"0 0 24 24\" width=\"10\" height=\"10\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-label=\"seen\"><path d=\"M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/></svg>";
 var ICON_DOC = svg$1("<path d=\"M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z\"/><path d=\"M14 3v5h5M9 13h6M9 17h6\"/>");
 var ICON_CODE = svg$1("<path d=\"M8 7l-5 5 5 5M16 7l5 5-5 5\"/>");
+/** Visual Hint: a light bulb. */
+var ICON_HINT = svg$1("<path d=\"M9 18h6M10 21h4\"/><path d=\"M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2V16h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z\"/>");
 /** Visual Cue: dock it to the right of the code, or back to its tab. */
 var ICON_DOCK = svg$1("<rect x=\"3\" y=\"4\" width=\"18\" height=\"16\" rx=\"2\"/><path d=\"M14 4v16\"/><path d=\"M16.5 9.5l2 2.5-2 2.5\"/>");
 var ICON_UNDOCK = svg$1("<rect x=\"3\" y=\"4\" width=\"18\" height=\"16\" rx=\"2\"/><path d=\"M14 4v16\"/><path d=\"M18.5 9.5l-2 2.5 2 2.5\"/>");
@@ -43674,7 +43691,10 @@ function setupCodePractice() {
 	modeButton("full", "Full", "The whole diagram, for a look ahead (what you have revealed is kept)");
 	const dockBtn = el("button", "cp-visual-dock");
 	dockBtn.type = "button";
-	visualBar.append(visualTitle, visualModes, dockBtn);
+	const hintBtn = el("button", "cp-visual-hint");
+	hintBtn.type = "button";
+	hintBtn.innerHTML = `${ICON_HINT}<span>Hint</span>`;
+	visualBar.append(visualTitle, hintBtn, visualModes, dockBtn);
 	const visualHost = el("div", "cp-visual-host");
 	const visualEmpty = el("div", "cp-visual-empty");
 	visualEmpty.hidden = true;
@@ -44847,10 +44867,17 @@ function setupCodePractice() {
 	async function celebrate(found, from) {
 		console.info(`[microfeedback] ${from}`, JSON.stringify(found ?? [], null, 2));
 		const v = visualOf();
-		const plan = planFeedback(found, new Set((attempt.achieved ?? []).map((a) => a.concept)), v ? {
+		const ctx = v ? {
 			ids: v.ids,
-			revealed: new Set(attempt.revealed ?? [])
-		} : void 0);
+			revealed: /* @__PURE__ */ new Set([...v.given, ...attempt.revealed ?? []])
+		} : void 0;
+		const plan = planFeedback(found, new Set((attempt.achieved ?? []).map((a) => a.concept)), ctx);
+		const next = nextCueOf(found, ctx);
+		if (next && next !== attempt.hint) {
+			attempt.hint = next;
+			persist();
+			paintHint();
+		}
 		if (!plan.length) return [];
 		const wins = plan.flatMap((e) => isCue(e) ? [] : [e.achievement]), cues = plan.flatMap((e) => isCue(e) ? [e.cue] : []);
 		if (wins.length) attempt.achieved = [...attempt.achieved ?? [], ...wins.map((w) => ({
@@ -44860,6 +44887,7 @@ function setupCodePractice() {
 		if (cues.length) {
 			attempt.revealed = [...attempt.revealed ?? [], ...cues];
 			for (const c of cues) pendingCues.add(c);
+			if (attempt.hint && cues.includes(attempt.hint)) attempt.hint = void 0;
 		}
 		persist();
 		const mine = attempt;
@@ -44882,16 +44910,22 @@ function setupCodePractice() {
 	* the diagram, and cues are kept, with the code alone in view too.
 	*/
 	let vis = null;
+	/** A hint is on screen (Visual Hint): its button waits for it to fade out. */
+	let hinting = false;
 	/** Cues kept on the attempt but not played yet: the view shows them in their turn. */
 	const pendingCues = /* @__PURE__ */ new Set();
 	function visualOf() {
 		const json = current?.file.structure;
 		if (!json) return vis = null;
-		if (vis?.json !== json) vis = {
-			json,
-			ids: new Set(elementIds(normalizeDiagram(json))),
-			rendered: null
-		};
+		if (vis?.json !== json) {
+			const n = normalizeDiagram(json);
+			vis = {
+				json,
+				ids: new Set(elementIds(n)),
+				given: n.diagram?.given ?? [],
+				rendered: null
+			};
+		}
 		return vis;
 	}
 	/** What the expert is told: the diagram as authored, the ids a cue may name, and those revealed already. */
@@ -44900,7 +44934,7 @@ function setupCodePractice() {
 		return v ? {
 			diagram: v.json,
 			ids: [...v.ids].slice(0, 1e3),
-			revealed: (attempt.revealed ?? []).filter((id) => v.ids.has(id))
+			revealed: [.../* @__PURE__ */ new Set([...v.given, ...attempt.revealed ?? []])].filter((id) => v.ids.has(id))
 		} : null;
 	}
 	const visualMode = () => prefs.visualMode === "full" || prefs.visualMode === "partial" ? prefs.visualMode : "hidden";
@@ -44936,7 +44970,38 @@ function setupCodePractice() {
 		});
 		else discloseStructure(v.rendered, shown, silhouettes);
 		visualEmpty.hidden = shown === "all" || silhouettes || !v.rendered.drawn.every((e) => e.classList.contains("sv-concealed"));
+		paintHint();
 	}
+	/** The element a hint would show: the coach's last named next, when it is still to be revealed. */
+	const hintTarget = () => {
+		const v = visualOf(), h = attempt.hint;
+		return v && h && v.ids.has(h) && !v.given.includes(h) && !(attempt.revealed ?? []).includes(h) ? h : null;
+	};
+	function paintHint() {
+		const target = hintTarget(), full = visualMode() === "full";
+		hintBtn.disabled = !target || full || hinting;
+		hintBtn.title = full ? "The whole diagram is showing" : target ? "Show what comes next, for a moment (it stays yours to build)" : "No hint yet: the coach names what comes next as it reviews your code";
+	}
+	/** Fades the next element in, holds it a moment, and fades it out: drawn only, revealed by nothing. */
+	const HINT_MS = 1800;
+	hintBtn.addEventListener("click", () => {
+		const v = visualOf(), target = hintTarget();
+		if (!v?.rendered?.svg || !target || hinting || visualMode() === "full") return;
+		hinting = true;
+		paintHint();
+		const svg = v.rendered.svg, silhouettes = visualMode() === "partial";
+		const base = () => (attempt.revealed ?? []).filter((id) => !pendingCues.has(id));
+		svg.classList.add("sv-hinting");
+		discloseStructure(v.rendered, [...base(), target], silhouettes);
+		window.setTimeout(() => {
+			if (vis === v && v.rendered) discloseStructure(v.rendered, visualMode() === "full" ? "all" : base(), visualMode() === "partial");
+			window.setTimeout(() => {
+				svg.classList.remove("sv-hinting");
+				hinting = false;
+				paintHint();
+			}, 900);
+		}, HINT_MS);
+	});
 	const pickTab = (t) => {
 		prefs.visualTab = t;
 		savePrefs();

@@ -6587,6 +6587,11 @@ body.cp-focus-mode #kg-layer { z-index: 9550; }   /* a graph opened from the sta
 .cp-visual-dock { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 22px; padding: 0; border: 1px solid transparent; border-radius: 5px;
     background: none; color: var(--muted-color); cursor: pointer; }
 .cp-visual-dock:hover { color: var(--text-color); border-color: var(--border-color); }
+.cp-visual-hint { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; font: inherit; font-size: 11px; padding: 2px 8px; border: 1px solid var(--border-color);
+    border-radius: 6px; background: none; color: var(--text-color); cursor: pointer; }
+.cp-visual-hint:hover:not(:disabled) { border-color: var(--accent-color); color: var(--accent-color); }
+.cp-visual-hint:disabled { opacity: .4; cursor: default; }
+.cp-visual-hint + .cp-visual-modes { margin-left: 0; }
 .cp-visual-host { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 14px 12px; }
 .cp-visual-empty { position: absolute; inset: 50% 16px auto; transform: translateY(-50%); text-align: center; font-size: 13px; color: var(--muted-color); pointer-events: none; }
 .cp-visual { position: relative; }
@@ -7318,6 +7323,9 @@ body.code-fullscreen #viewport { visibility: hidden; }
 .sv-svg.sv-disclosing .hl:not([class*="tone-"]) { stroke: var(--sv-line); fill: var(--sv-fill); }
 .sv-svg.sv-disclosing .sv-tcell.hl:not([class*="tone-"]) { fill: transparent; }
 .sv-caption[hidden] { display: none; }
+/* Visual Hint: the next element fades in, holds, and fades slowly out (code-practice.ts). */
+.sv-svg.sv-hinting > * { transition: opacity .6s ease; }
+.sv-svg.sv-hinting > .sv-concealed { transition: opacity .8s ease, visibility 0s linear .8s; }
 /* Partial (Visual Cue): what isn't revealed yet is a silhouette, its outline alone, faint, dashed and empty. */
 .sv-svg > .sv-silhouette { opacity: .55; fill: none !important; stroke: var(--sv-line) !important; stroke-width: 1.1 !important; stroke-dasharray: 4 3; }
 .sv-svg > path.sv-silhouette[class*="sv-head"] { stroke-dasharray: none; }

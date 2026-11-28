@@ -249,8 +249,8 @@ def code_practice(req: CodePracticeRequest) -> dict:
     log.info("%s %s: %d%% (%s), %d note(s), %d achievement(s), %d remark(s)", LOG_TAG, req.section.title if req.section else "whole block",
              review.score, review.verdict, len(review.line_notes), len(review.achievements), len(review.remarks))
     for a in review.achievements:
-        if a.visual_cue:
-            log.info("%s   👁 %s", LOG_TAG, a.visual_cue)
+        if a.visual_cue or a.next_cue:
+            log.info("%s   %s %s", LOG_TAG, "👁" if a.visual_cue else "💡 next:", a.visual_cue or a.next_cue)
             continue
         log.info("%s   ✦ [%d] %s (line %d%s%s): %s", LOG_TAG, a.importance, a.concept, a.line,
                  f"-{a.end_line}" if a.end_line else "", f", {a.text!r}" if a.text else "", a.message)

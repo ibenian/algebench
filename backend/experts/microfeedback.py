@@ -49,14 +49,20 @@ class Achievement(BaseModel):
     importance: int = Field(default=1, description="1 a solid step, 2 an important one, 3 the key insight")
     visual_cue: str = Field(default="", description="Visual Cue: the id of ONE element of `visual` to reveal now, "
                                                     "exactly as listed there; such an event has no other field")
+    next_cue: str = Field(default="", description="Visual Hint: the id of the ONE element of `visual` their code should "
+                                                  "establish next, not revealed; one such event at most, last, with no "
+                                                  "other field")
 
     @model_serializer(mode="wrap")
     def _compact(self, handler: SerializerFunctionWrapHandler, info: SerializationInfo) -> dict[str, Any]:
         # A cue goes on the wire as itself alone; an achievement as it always did.
         if self.visual_cue:
             return {"visual_cue": self.visual_cue}
+        if self.next_cue:
+            return {"next_cue": self.next_cue}
         out = handler(self)
         out.pop("visual_cue", None)
+        out.pop("next_cue", None)
         return out
 
 
@@ -115,7 +121,10 @@ named or ordered it: the map once they create it, the formula once they compute 
 makes that relationship (a lookup, an assignment, a pointer), never because both its ends are visible. Reveal the
 smallest element that is true now, not a whole structure when only part of it is established. Never reveal an id under
 `revealed`, never an id not listed, never what isn't written yet; never invent an element or describe the diagram.
-With no diagram in `visual`, never return a visual_cue."""
+Then, for a hint the learner may ask for, end the list with ONE event `next_cue: <id>`: the element their code should
+establish next, the smallest one, in the order the algorithm builds it (never one revealed, nor one this answer
+reveals). It reveals nothing; leave it out when everything is revealed. With no diagram in `visual`, never return a
+visual_cue or a next_cue."""
 
 ACHIEVED_DESC = ("conceptual achievements already celebrated on this code, one per line as `concept: what was "
                  "recognized`; never celebrate these again, however they are now written; may be empty")
@@ -167,7 +176,8 @@ def select_achievements(found: list[Achievement], typed: str, achieved: list[Ach
     ``typed`` (``text`` kept only when it is really there), never on a ``flagged`` line, only where something
     ``changed`` when that is known; at most ``MAX_ACHIEVEMENTS``, the most important kept.
 
-    A Visual Cue: an id of ``visual`` not revealed already, each once; at most ``MAX_CUES``. Whether the code shows it
+    A Visual Cue: an id of ``visual`` not revealed already, each once; at most ``MAX_CUES``. A Visual Hint
+    (``next_cue``): the first valid one, kept last, only when that element isn't revealed (nor by this answer). Whether the code shows it
     is the model's to judge; the cue is independent of any achievement dropped here (a concept celebrated before may
     still reveal what it stands for)."""
     lines = typed.split("\n")
@@ -175,7 +185,12 @@ def select_achievements(found: list[Achievement], typed: str, achieved: list[Ach
     ids = set(visual.ids) if visual else set()
     shown = set(visual.revealed) if visual else set()
     kept: list[Achievement] = []
+    upcoming = ""
     for a in found:
+        nxt = (a.next_cue or "").strip()
+        if nxt:
+            upcoming = upcoming or (nxt if nxt in ids else "")
+            continue
         cue = (a.visual_cue or "").strip()
         if cue:
             if cue in ids and cue not in shown and sum(1 for k in kept if k.visual_cue) < MAX_CUES:
@@ -205,4 +220,8 @@ def select_achievements(found: list[Achievement], typed: str, achieved: list[Ach
     # Past the cap, the least important achievements go (the latest first among equals); the order stays the model's.
     concepts = [k for k in kept if not k.visual_cue]
     dropped = {id(k) for k in sorted(concepts, key=lambda k: -k.importance)[MAX_ACHIEVEMENTS:]}
-    return [k for k in kept if id(k) not in dropped]
+    out = [k for k in kept if id(k) not in dropped]
+    # Visual Hint: the one element expected next, last, when it isn't shown already (nor revealed by this answer).
+    if upcoming and upcoming not in shown:
+        out.append(Achievement(next_cue=upcoming))
+    return out

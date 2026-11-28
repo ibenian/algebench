@@ -432,8 +432,8 @@ def code_assist(req: CodeAssistRequest) -> dict:
     # The lines the coach still has a note on are wrong, as is the one this turn proposes fixing.
     kept = select_achievements(found, req.typed, req.achieved, {n.line for n in req.issues}, visual=req.visual)
     for a in kept:
-        if a.visual_cue:
-            log.info("%s   👁 %s", LOG_TAG, a.visual_cue)
+        if a.visual_cue or a.next_cue:
+            log.info("%s   %s %s", LOG_TAG, "👁" if a.visual_cue else "💡 next:", a.visual_cue or a.next_cue)
         else:
             log.info("%s   ✦ [%d] %s (line %d): %s", LOG_TAG, a.importance, a.concept, a.line, a.message)
     return {**reply, "achievements": [a.model_dump() for a in kept]} if kept else reply

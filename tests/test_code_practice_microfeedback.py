@@ -142,3 +142,14 @@ def test_a_line_just_finished_is_celebrated_though_the_focused_section_is_empty(
 def test_a_span_is_kept_within_the_typed_code(monkeypatch):
     out, _ = _run(monkeypatch, [_ach("scan", 3, end_line=99)])
     assert out[0]["end_line"] == len(TYPED.split("\n"))
+
+
+def test_the_hint_names_one_element_expected_next_last_and_never_one_shown(monkeypatch):
+    found = [Achievement(next_cue="lookup"), _ach("map", 2, 2), _cue("seen"), Achievement(next_cue="need")]
+    out, _ = _run(monkeypatch, found, visual=VISUAL)
+    assert out == [{"concept": "map", "message": "You got map.", "line": 2, "end_line": 0, "text": "", "importance": 2},
+                   {"visual_cue": "seen"}, {"next_cue": "lookup"}]
+    # One this answer reveals, one revealed already, or one not in the diagram: no hint.
+    for nxt, revealed in (("seen", []), ("need", ["need"]), ("nope", [])):
+        out, _ = _run(monkeypatch, [_cue("seen"), Achievement(next_cue=nxt)], visual={**VISUAL, "revealed": revealed})
+        assert all("next_cue" not in a for a in out), nxt

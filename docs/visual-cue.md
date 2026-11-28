@@ -141,16 +141,24 @@ Any diagram works as it is. Two optional fields help Visual Cue:
 - **`id`** on a link, pointer or range gives the connection a readable name (`"lookup"`). Without one it is
   `link-0`, `pointer-0`, `range-0`.
 
-## Not yet: Ghost and Visual Hint
+## Visual Hint
 
-Both need to know which element should come next. The expert's answer only names what to reveal **now**. Guessing
-the next element would need an extra AI call, an arbitrary order, or a predefined milestone sequence, and the design
-rules out all three. So these modes are deferred:
+The **Hint** button on the Visual Cue bar fades in the next element for a moment (about two seconds), then fades it
+out again.
 
-- **Ghost:** a faint outline of what comes next.
-- **Visual Hint:** a one-second preview.
+- **Named by the expert.** The same answer may end with one `{"next_cue": "<id>"}` event: the element the learner's
+  code should establish next, the smallest one, in the order the algorithm builds it. It comes from the review that
+  already runs, so there is no extra AI call, no fixed order and no milestone list.
+- **Checked.** The server keeps it only when it names an element of the diagram that isn't revealed, isn't given, and
+  isn't revealed by this same answer. The client checks this again (`nextCueOf`).
+- **Kept on the attempt** (`Attempt.hint`) until another is named or the element is revealed.
+- **Reveals nothing.** It never marks the element as revealed or achieved.
+- **When disabled.** The button is disabled with no hint, in Full mode, and while a hint is still fading out.
 
-If the expert's answer later names an upcoming element, both can be built on the same disclosure state.
+## Not yet: Ghost
+
+A faint outline of the single next element could reuse the same `next_cue`. Partial mode already shows the
+silhouettes of everything still to come.
 
 ## Tests
 
@@ -159,8 +167,9 @@ If the expert's answer later names an upcoming element, both can be built on the
   - the expert's order kept;
   - compact cues;
   - a cue standing alone, or after a concept celebrated before;
-  - unknown, revealed or repeated ids dropped.
-- `src/code-microfeedback.test.ts` covers the plan:
+  - unknown, revealed or repeated ids dropped;
+  - one hint, last, never on an element that is shown.
+- `src/code-microfeedback.test.ts` covers the plan and the hint (`nextCueOf`):
   - order;
   - validation and idempotence;
   - no cues without a diagram;
