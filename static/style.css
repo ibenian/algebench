@@ -5627,14 +5627,14 @@ html[data-theme*="light"] .plan-panel { --plan-done: #2f8a55; }
 
 /* Display-only lesson source: browsing does not navigate the lesson. */
 #dock-tab-code { overflow: hidden; }
-/* Over the code: the files or the execution tree, switched by tabs; its height is what the edge below resizes. */
-.code-top-pane { flex: 0 1 30%; min-height: 90px; display: flex; flex-direction: column; border-bottom: 1px solid var(--border-color); overflow: hidden; }
+/* Over the code: the files, the execution tree or the structure, switched by tabs; a quarter of the height by default (the code gets the rest), resized by the edge below. */
+.code-top-pane { flex: 0 1 25%; min-height: 90px; display: flex; flex-direction: column; border-bottom: 1px solid var(--border-color); overflow: hidden; }
 .code-top-switch { display: flex; gap: 2px; padding: 6px 10px 0; flex: 0 0 auto; }
 .code-top-switch button { padding: 3px 9px; font: 11px var(--font-body); color: var(--text-color); background: transparent; border: 1px solid transparent; border-radius: 6px; cursor: pointer; opacity: .6; }
 .code-top-switch button:hover { opacity: .9; }
 .code-top-switch button[aria-selected="true"] { opacity: 1; background: color-mix(in srgb, var(--accent-color) 20%, transparent); color: var(--accent-color); }
 .code-file-tree { flex: 1; min-height: 0; overflow: auto; padding: 8px 12px 12px; }
-.code-file-tree[hidden], .code-exec-tree[hidden] { display: none; }
+.code-file-tree[hidden], .code-exec-tree[hidden], .code-structure[hidden] { display: none; }
 /* The execution tree: calls as boxes, loops as pills with their iteration count, the running node lit. */
 .code-exec-tree { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .exec-tree-summary { display: flex; align-items: center; gap: 8px; padding: 4px 12px; font: 11px ui-monospace, monospace; }
@@ -7258,3 +7258,69 @@ body.code-fullscreen #viewport { visibility: hidden; }
   .cp-micro-mark, .cp-micro-tag { animation: none; }
 }
 .cp-report-achieved { list-style: none; margin: 6px 0 0; padding: 0; font-size: .85em; color: color-mix(in srgb, #4fb39a 70%, var(--text-color)); }
+
+/* Structure diagrams (src/structure/): thin, quiet lines from the theme's text color, tone only where it means something. */
+.code-structure { flex: 1; min-height: 0; overflow: auto; padding: 8px 12px 12px; }
+.code-structure-empty { color: var(--muted-color); font: 12px var(--font-body); padding: 6px 2px; }
+.sv-host {
+  --sv-ink: var(--text-color);
+  --sv-line: color-mix(in srgb, var(--text-color) 46%, transparent);
+  --sv-faint: color-mix(in srgb, var(--text-color) 22%, transparent);
+  --sv-fill: color-mix(in srgb, var(--text-color) 4%, var(--panel-bg));
+  --sv-key-fill: color-mix(in srgb, var(--text-color) 9%, var(--panel-bg));
+  --sv-bg: var(--panel-bg);
+  --tone-accent: var(--accent-color);
+  --tone-good: #45b072; --tone-warn: #d6a33a; --tone-bad: #dc5d55; --tone-info: #5296e0; --tone-muted: var(--muted-color);
+  font-family: var(--font-body); color: var(--text-color);
+}
+.sv-figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.sv-title { align-self: flex-start; font: 600 11px var(--font-body); letter-spacing: .06em; text-transform: uppercase; color: var(--muted-color); }
+.sv-caption { font: 12px var(--font-body); color: var(--muted-color); align-self: flex-start; }
+.sv-svg { max-width: 100%; height: auto; overflow: visible; font-family: var(--font-body); }
+.sv-svg text { fill: var(--sv-ink); font-variant-numeric: tabular-nums; }
+.sv-svg .sv-label, .sv-svg .sv-name { fill: var(--sv-ink); opacity: .9; }
+.sv-svg .sv-note, .sv-svg .sv-index, .sv-svg .sv-box-text, .sv-svg .sv-field-name, .sv-svg .sv-cell-label, .sv-svg .sv-frame-title, .sv-svg .sv-empty { fill: var(--muted-color); }
+.sv-svg .sv-index { font-size: 10px; }
+.sv-svg .sv-nil { fill: var(--muted-color); }
+.sv-svg .sv-cell, .sv-svg .sv-box, .sv-svg .sv-field, .sv-svg .sv-node, .sv-svg .sv-node-box { fill: var(--sv-fill); stroke: var(--sv-line); stroke-width: 1.25; }
+.sv-svg .sv-field { fill: none; stroke: var(--sv-faint); stroke-width: 1; }
+.sv-svg .sv-node-box .sv-field { stroke: var(--sv-faint); }
+.sv-svg .sv-key { fill: var(--sv-key-fill); }
+.sv-svg .sv-placeholder { fill: none; stroke-dasharray: 3 3; stroke: var(--sv-faint); }
+.sv-svg .sv-root { fill: var(--sv-key-fill); }
+.sv-svg .sv-node-end { fill: none; stroke: var(--sv-line); stroke-width: 1; }
+.sv-svg .sv-frame { fill: none; stroke: var(--sv-faint); stroke-width: 1; stroke-dasharray: 4 3; }
+.sv-svg .sv-set { fill: none; stroke: var(--sv-line); stroke-width: 1.25; }
+.sv-svg .sv-container { fill: none; stroke: var(--sv-line); stroke-width: 1.5; }
+.sv-svg .sv-edge, .sv-svg .sv-link, .sv-svg .sv-flow, .sv-svg .sv-pointer, .sv-svg .sv-range { fill: none; stroke: var(--sv-line); stroke-width: 1.25; stroke-linecap: round; stroke-linejoin: round; }
+.sv-svg .sv-link { stroke-width: 1.35; }
+.sv-svg .sv-flow { stroke: var(--sv-faint); }
+.sv-svg .sv-head { fill: var(--sv-line); stroke: none; }
+.sv-svg .line-dashed { stroke-dasharray: 5 4; }
+.sv-svg .line-dotted { stroke-dasharray: 1.2 3.5; }
+.sv-svg .sv-head.line-dashed, .sv-svg .sv-head.line-dotted { stroke-dasharray: none; }
+.sv-svg .sv-label-bg { fill: var(--sv-bg); stroke: none; }
+.sv-svg .sv-weight, .sv-svg .sv-link-label { fill: var(--muted-color); }
+.sv-svg .sv-pointer-label { fill: var(--sv-ink); font-style: italic; }
+.sv-svg .sv-range-box { fill: none; stroke-width: 1.25; stroke-dasharray: 4 3; }
+.sv-svg .sv-shade { stroke: none; opacity: .16; }
+.sv-svg .sv-outline { fill: none; stroke-width: 1.5; }
+.sv-svg foreignObject { overflow: visible; }
+.sv-svg .sv-math { color: var(--sv-ink); line-height: 1.2; white-space: nowrap; display: flex; align-items: center; justify-content: center; height: 100%; }
+.sv-math-probe { position: absolute; left: -9999px; top: 0; visibility: hidden; white-space: nowrap; line-height: 1.2; }
+/* Tones: a cell, node or box takes the tone's outline and a wash of it; lines, heads and labels take its color. */
+.sv-svg .tone-accent { --sv-tone: var(--tone-accent); } .sv-svg .tone-good { --sv-tone: var(--tone-good); }
+.sv-svg .tone-warn { --sv-tone: var(--tone-warn); } .sv-svg .tone-bad { --sv-tone: var(--tone-bad); }
+.sv-svg .tone-info { --sv-tone: var(--tone-info); } .sv-svg .tone-muted { --sv-tone: var(--tone-muted); }
+.sv-svg :is(.sv-cell, .sv-box, .sv-node, .sv-node-box, .sv-field, .sv-set, .sv-frame)[class*="tone-"] { stroke: var(--sv-tone); fill: color-mix(in srgb, var(--sv-tone) 13%, var(--panel-bg)); }
+.sv-svg .sv-frame[class*="tone-"] { fill: none; }
+.sv-svg .sv-cell.tone-muted, .sv-svg .sv-node.tone-muted { fill: none; stroke-dasharray: 3 3; }
+.sv-svg :is(.sv-edge, .sv-link, .sv-pointer, .sv-range, .sv-range-box, .sv-outline, .sv-container)[class*="tone-"] { stroke: var(--sv-tone); }
+.sv-svg .sv-head[class*="tone-"], .sv-svg .sv-shade { fill: var(--sv-tone); }
+.sv-svg :is(.sv-pointer-label, .sv-range-label, .sv-link-label, .sv-text)[class*="tone-"] { fill: var(--sv-tone); }
+.sv-svg .hl { stroke: var(--sv-tone, var(--tone-accent)); fill: color-mix(in srgb, var(--sv-tone, var(--tone-accent)) 18%, var(--panel-bg)); }
+.sv-svg .hl-accent { --sv-tone: var(--tone-accent); } .sv-svg .hl-good { --sv-tone: var(--tone-good); } .sv-svg .hl-warn { --sv-tone: var(--tone-warn); }
+.sv-svg .hl-bad { --sv-tone: var(--tone-bad); } .sv-svg .hl-info { --sv-tone: var(--tone-info); } .sv-svg .hl-muted { --sv-tone: var(--tone-muted); }
+.sv-svg [data-id]:hover { stroke-width: 1.75; }
+.sv-problems { margin-top: 8px; font: 11px var(--font-body); color: var(--err-fg, #d66); }
+.sv-problems pre { white-space: pre-wrap; margin: 4px 0 0; }

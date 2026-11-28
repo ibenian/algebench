@@ -89,4 +89,6 @@ Exactly one of `file` and `fileExpr` is required. `lineExpr` is the one-based li
 
 The Code panel opens the active file when a scene is entered and whenever the active file changes. A reader may open another file in between; it stays open, unmarked, until execution moves to a different file. The line marker appears only in the active file.
 
+A code file may also carry a `structure`: a declarative diagram of the data structures it works on, shown in the Code panel's **Structure** tab. See [structure-diagrams.md](structure-diagrams.md).
+
 A code file's `locations` serve only the reverse lookup: selecting a line offers the scenes, steps and snapshots where it executes. They never decide which file a scene shows.

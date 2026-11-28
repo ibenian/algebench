@@ -62,6 +62,13 @@ Add `annotations: [...]` after `sections`:
 Write in the lesson's voice: short, present tense, values in backticks, no "this line…". About 10–15
 annotations a scene; don't document every token.
 
+## Optional: a structure diagram
+
+A file can also carry `structure`, a diagram of its data structures for the Code panel's **Structure** tab. It is
+written as JSON shapes and links, never as SVG. Follow [docs/structure-diagrams.md](../../../docs/structure-diagrams.md),
+and copy from the examples in `scripts/lesson_builders/structure-showcase/build.py`. Give an `id` to anything that
+moves. Use tones sparingly.
+
 ## 4. Build and check
 
 1. Regenerate the scene JSON:

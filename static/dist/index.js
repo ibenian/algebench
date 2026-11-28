@@ -21968,7 +21968,7 @@ var PLAN_TIMEOUT_MS = 9e4;
 var MAX_TARGET = 500;
 var MAX_TEXT = 600;
 var MAX_STEPS = 8;
-var KINDS = /* @__PURE__ */ new Set([
+var KINDS$1 = /* @__PURE__ */ new Set([
 	"scene",
 	"step",
 	"proof",
@@ -22041,7 +22041,7 @@ function readPlanReply(raw) {
 		for (const s of Array.isArray(res.steps) ? res.steps : []) {
 			if (!s || typeof s !== "object") continue;
 			const o = s;
-			if (typeof o.kind !== "string" || !KINDS.has(o.kind)) continue;
+			if (typeof o.kind !== "string" || !KINDS$1.has(o.kind)) continue;
 			const kind = o.kind;
 			const ref = readRef(o.ref, kind);
 			const title = text$1(o.title, 200);
@@ -25949,7 +25949,7 @@ var LAYOUTS = /* @__PURE__ */ new Set([
 	"free"
 ]);
 var placed$1 = (e) => typeof e.x === "number" && typeof e.y === "number";
-var GAP = 28;
+var GAP$1 = 28;
 var guess = {
 	box: {
 		w: 600,
@@ -26095,7 +26095,7 @@ function cellsPx(items, size) {
 			x: x + s.w / 2,
 			y: ch / 2
 		});
-		x += s.w + GAP * .5;
+		x += s.w + GAP$1 * .5;
 	}
 	return {
 		at,
@@ -26119,15 +26119,15 @@ function linePx(items, kind, size, align) {
 	if (kind === "grid") {
 		const cols = Math.ceil(Math.sqrt(items.length)), cw = Math.max(...items.map((e) => size(e).w)), ch = Math.max(...items.map((e) => size(e).h));
 		items.forEach((e, i) => at.set(e, {
-			x: i % cols * (cw + GAP) + cw / 2,
-			y: Math.floor(i / cols) * (ch + GAP) + ch / 2
+			x: i % cols * (cw + GAP$1) + cw / 2,
+			y: Math.floor(i / cols) * (ch + GAP$1) + ch / 2
 		}));
 		const rows = Math.ceil(items.length / cols);
 		return {
 			at,
 			span: {
-				w: cols * cw + (cols - 1) * GAP,
-				h: rows * ch + (rows - 1) * GAP
+				w: cols * cw + (cols - 1) * GAP$1,
+				h: rows * ch + (rows - 1) * GAP$1
 			}
 		};
 	}
@@ -26145,9 +26145,9 @@ function linePx(items, kind, size, align) {
 			x: p,
 			y: c
 		});
-		run += along(s) + GAP;
+		run += along(s) + GAP$1;
 	}
-	run -= GAP;
+	run -= GAP$1;
 	return {
 		at,
 		span: across ? {
@@ -26182,10 +26182,10 @@ function treePx(items, links, size) {
 		if (ks.length) {
 			const xs = ks.map((k) => visit(k, d + 1, seen));
 			at = (Math.min(...xs) + Math.max(...xs)) / 2;
-			cursor = Math.max(cursor, at + size(e).w / 2 + GAP);
+			cursor = Math.max(cursor, at + size(e).w / 2 + GAP$1);
 		} else {
 			at = cursor + size(e).w / 2;
-			cursor += size(e).w + GAP;
+			cursor += size(e).w + GAP$1;
 		}
 		cx.set(e, at);
 		return at;
@@ -26193,7 +26193,7 @@ function treePx(items, links, size) {
 	const seen = /* @__PURE__ */ new Set();
 	for (const e of items) if (!parent.has(e)) visit(e, 0, seen);
 	for (const e of items) if (!seen.has(e)) visit(e, 0, seen);
-	const rowY = [], vgap = GAP * 1.6;
+	const rowY = [], vgap = GAP$1 * 1.6;
 	let y = 0;
 	for (const h of rowH) {
 		rowY.push(y + h / 2);
@@ -26207,7 +26207,7 @@ function treePx(items, links, size) {
 	return {
 		at,
 		span: {
-			w: Math.max(0, cursor - GAP),
+			w: Math.max(0, cursor - GAP$1),
 			h: Math.max(0, y - vgap)
 		}
 	};
@@ -26227,7 +26227,7 @@ function graphPx(items, links, size) {
 		}
 	};
 	const sz = items.map(size), idx = new Map(items.map((e, i) => [e, i]));
-	const rest = sz.reduce((a, s) => a + Math.max(s.w, s.h), 0) / n + GAP * 2.2;
+	const rest = sz.reduce((a, s) => a + Math.max(s.w, s.h), 0) / n + GAP$1 * 2.2;
 	const r0 = Math.max(rest, rest * n / (2 * Math.PI));
 	const p = items.map((_, i) => ({
 		x: r0 * Math.cos(2 * Math.PI * i / n - Math.PI / 2),
@@ -26267,8 +26267,8 @@ function graphPx(items, links, size) {
 	for (let pass = 0; pass < 60; pass++) {
 		let moved = false;
 		for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
-			const ox = (sz[i].w + sz[j].w) / 2 + GAP * .8 - Math.abs(p[i].x - p[j].x);
-			const oy = (sz[i].h + sz[j].h) / 2 + GAP * .8 - Math.abs(p[i].y - p[j].y);
+			const ox = (sz[i].w + sz[j].w) / 2 + GAP$1 * .8 - Math.abs(p[i].x - p[j].x);
+			const oy = (sz[i].h + sz[j].h) / 2 + GAP$1 * .8 - Math.abs(p[i].y - p[j].y);
 			if (ox <= 0 || oy <= 0) continue;
 			moved = true;
 			if (ox < oy) {
@@ -26325,8 +26325,8 @@ function flowPx(items, links, size) {
 		col.forEach((e, i) => order.set(e, i));
 	}
 	const full = cols.filter(Boolean);
-	const heights = full.map((col) => col.reduce((a, e) => a + size(e).h, 0) + GAP * (col.length - 1));
-	const tall = Math.max(0, ...heights), hgap = GAP * 1.4;
+	const heights = full.map((col) => col.reduce((a, e) => a + size(e).h, 0) + GAP$1 * (col.length - 1));
+	const tall = Math.max(0, ...heights), hgap = GAP$1 * 1.4;
 	const at = /* @__PURE__ */ new Map();
 	let x = 0;
 	full.forEach((col, c) => {
@@ -26338,7 +26338,7 @@ function flowPx(items, links, size) {
 				x: x + w / 2,
 				y: y + s.h / 2
 			});
-			y += s.h + GAP;
+			y += s.h + GAP$1;
 		}
 		x += w + hgap;
 	});
@@ -27383,6 +27383,2884 @@ function drawExecTree(host, build, last, frame, pick, ask, askRepeats, hover) {
 			top: Math.max(0, ny - scroller.clientHeight / 2)
 		});
 	}
+}
+//#endregion
+//#region src/structure/model.ts
+/**
+* Structural diagrams, the model: the authored JSON (untrusted, often AI-written) checked and normalized into shapes
+* whose every element has a stable address. Layout (layout.ts) and drawing (view.ts) only ever see this model, so
+* nothing authored reaches the page except as text.
+*
+* Addresses: a top-level or grouped shape is its `id`; an element inside it is `id.element`, a field of an element
+* `id.element.field` (a map entry's `key`/`value`, a list node's or box's fields, a matrix cell `m.row.col`). A shape
+* nested in a cell takes that cell's address, so the cell's elements read on from there: `buckets.2.n1`. Elements
+* are named by their own `id`; an array-like element without one is named by its position, and is always reachable
+* by position too (`arr.0`), so a moved element can keep its name while its slot changes.
+*/
+var TONES$1 = [
+	"accent",
+	"good",
+	"warn",
+	"bad",
+	"muted",
+	"info"
+];
+var LINES = [
+	"solid",
+	"dashed",
+	"dotted"
+];
+var ARROWS = [
+	"end",
+	"start",
+	"both",
+	"none"
+];
+var SIDES$1 = [
+	"top",
+	"bottom",
+	"left",
+	"right"
+];
+var KINDS = [
+	"value",
+	"text",
+	"box",
+	"group",
+	"array",
+	"string",
+	"set",
+	"stack",
+	"queue",
+	"deque",
+	"matrix",
+	"map",
+	"list",
+	"tree",
+	"heap",
+	"trie",
+	"graph"
+];
+var LIMITS = {
+	depth: 8,
+	elements: 900,
+	text: 160,
+	items: 120
+};
+var ID = /^[A-Za-z0-9_][\w-]*$/;
+var isObj$1 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+var pick = (v, allowed, fallback) => allowed.includes(v) ? v : fallback;
+var optPick = (v, allowed) => allowed.includes(v) ? v : void 0;
+/** A name made from a value: what an element without an id is called when its value is a usable name. */
+var slug$1 = (s) => s.trim().replace(/[^\w-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
+var Builder = class {
+	constructor() {
+		this.problems = [];
+		this.addresses = /* @__PURE__ */ new Map();
+		this.count = 0;
+	}
+	text(v, where) {
+		let s = v === null ? "∅" : typeof v === "boolean" ? v ? "true" : "false" : typeof v === "number" ? Number.isFinite(v) ? String(v) : "" : typeof v === "string" ? v : "";
+		if (v !== null && v !== void 0 && typeof v === "object") this.problems.push(`${where}: expected text, got an object`);
+		if (s.length > LIMITS.text) {
+			this.problems.push(`${where}: text cut to ${LIMITS.text} characters`);
+			s = s.slice(0, LIMITS.text - 1) + "…";
+		}
+		return s;
+	}
+	optText(v, where) {
+		return v === void 0 || v === null ? void 0 : this.text(v, where);
+	}
+	tone(v, where) {
+		if (v === void 0) return void 0;
+		const t = optPick(v, TONES$1);
+		if (!t) this.problems.push(`${where}: unknown tone ${JSON.stringify(v)}`);
+		return t;
+	}
+	/** One more element; false once the diagram is too big to draw. */
+	spend(where) {
+		if (++this.count <= LIMITS.elements) return true;
+		if (this.count === LIMITS.elements + 1) this.problems.push(`${where}: more than ${LIMITS.elements} elements; the rest are left out`);
+		return false;
+	}
+	address(path, where) {
+		if (this.addresses.has(path) && this.addresses.get(path) === path) this.problems.push(`${where}: "${path}" is used twice`);
+		this.addresses.set(path, path);
+	}
+	alias(alias, path) {
+		if (!this.addresses.has(alias)) this.addresses.set(alias, path);
+	}
+	id(v, fallback, where) {
+		if (v === void 0) return fallback;
+		const s = typeof v === "number" ? String(v) : v;
+		if (typeof s === "string" && ID.test(s)) return s;
+		this.problems.push(`${where}: id ${JSON.stringify(v)} is not a name (letters, digits, _ and -)`);
+		return fallback;
+	}
+	content(v, path, depth, where) {
+		if (isObj$1(v)) {
+			if (typeof v.kind === "string") {
+				const shape = this.shape(v, path, depth + 1, where, true);
+				return shape ? { shape } : { text: "" };
+			}
+			if (typeof v.tex === "string") return { tex: this.text(v.tex, where) };
+			if ("text" in v) return { text: this.text(v.text, where) };
+		}
+		return { text: this.text(v, where) };
+	}
+	/** The elements of an array-like shape: scalars, or `{id, value, tone, label}`, or shapes nested in their cells. */
+	items(raw, base, depth, where, withFields = false) {
+		if (raw === void 0) return [];
+		if (!Array.isArray(raw)) {
+			this.problems.push(`${where}: expected a list`);
+			return [];
+		}
+		if (raw.length > LIMITS.items) this.problems.push(`${where}: ${raw.length} elements; only ${LIMITS.items} are drawn`);
+		const out = [], used = /* @__PURE__ */ new Set();
+		raw.slice(0, LIMITS.items).forEach((r, i) => {
+			const w = `${where}[${i}]`;
+			if (!this.spend(w)) return;
+			const o = isObj$1(r) && typeof r.kind !== "string" ? r : null;
+			let id = this.id(o?.id, String(i), w);
+			if (used.has(id)) {
+				this.problems.push(`${w}: "${id}" is used twice`);
+				id = String(i);
+			}
+			used.add(id);
+			const path = `${base}.${id}`;
+			this.address(path, w);
+			this.alias(`${base}.${i}`, path);
+			const item = {
+				id,
+				content: o ? "tex" in o ? this.content({ tex: o.tex }, path, depth, w) : this.content(o.value ?? "", path, depth, w) : this.content(r, path, depth, w)
+			};
+			const tone = this.tone(o?.tone, w), label = this.optText(o?.label, w);
+			if (tone) item.tone = tone;
+			if (label !== void 0) item.label = label;
+			if (withFields && o?.fields !== void 0) item.fields = this.fields(o.fields, path, depth, w);
+			out.push(item);
+		});
+		return out;
+	}
+	fields(raw, base, depth, where) {
+		if (raw === void 0) return [];
+		if (!Array.isArray(raw)) {
+			this.problems.push(`${where}.fields: expected a list`);
+			return [];
+		}
+		return raw.slice(0, 12).flatMap((r, i) => {
+			const w = `${where}.fields[${i}]`;
+			if (!this.spend(w)) return [];
+			const o = isObj$1(r) ? r : { value: r };
+			const name = this.optText(o.name, w);
+			const id = this.id(o.id, name && ID.test(name) ? name : String(i), w);
+			const path = `${base}.${id}`;
+			this.address(path, w);
+			this.alias(`${base}.${i}`, path);
+			const f = {
+				id,
+				content: this.content(o.value ?? "", path, depth, w)
+			};
+			if (name !== void 0) f.name = name;
+			const tone = this.tone(o.tone, w);
+			if (tone) f.tone = tone;
+			return [f];
+		});
+	}
+	tree(raw, base, depth, where, binary) {
+		const used = /* @__PURE__ */ new Set(), values = /* @__PURE__ */ new Map();
+		const countValues = (raw, d) => {
+			if (raw === null || raw === void 0 || d > 64) return;
+			const n = isObj$1(raw) ? raw : { value: raw };
+			const v = slug$1(typeof n.value === "string" || typeof n.value === "number" ? String(n.value) : "");
+			if (v) values.set(v, (values.get(v) ?? 0) + 1);
+			const kids = binary && !Array.isArray(n.children) ? [n.left, n.right] : n.children;
+			if (Array.isArray(kids)) kids.forEach((k) => countValues(k, d + 1));
+		};
+		countValues(raw, 0);
+		let order = 0;
+		const walk = (n, d, w) => {
+			if (n === null || n === void 0) return null;
+			if (d > 24) {
+				this.problems.push(`${w}: the tree is deeper than 24 levels; the rest is left out`);
+				return null;
+			}
+			if (!this.spend(w)) return null;
+			const o = isObj$1(n) ? n : { value: n };
+			const v = slug$1(typeof o.value === "string" || typeof o.value === "number" ? String(o.value) : "");
+			let id = this.id(o.id, v && values.get(v) === 1 && ID.test(v) ? v : `n${order}`, w);
+			order++;
+			if (used.has(id)) {
+				this.problems.push(`${w}: "${id}" is used twice`);
+				id = `n${order - 1}_`;
+			}
+			used.add(id);
+			const path = `${base}.${id}`;
+			this.address(path, w);
+			const node = {
+				id,
+				content: this.content(o.value ?? "", path, depth, w),
+				children: []
+			};
+			const tone = this.tone(o.tone, w), edge = this.optText(o.edge, w);
+			if (tone) node.tone = tone;
+			if (edge !== void 0) node.edge = edge;
+			if (o.end === true) node.end = true;
+			const kids = binary && !Array.isArray(o.children) ? [o.left ?? null, o.right ?? null] : o.children;
+			if (Array.isArray(kids)) {
+				if (binary && kids.length > 2) this.problems.push(`${w}: a binary node has at most two children`);
+				node.children = kids.slice(0, binary ? 2 : 24).map((k, i) => walk(k, d + 1, `${w}.children[${i}]`));
+				if (binary) while (node.children.length < 2) node.children.push(null);
+				if (!binary) node.children = node.children.filter((k) => k !== null);
+			}
+			return node;
+		};
+		return walk(raw, 0, where);
+	}
+	/** A heap is a complete binary tree read off its array: element i has children 2i+1 and 2i+2. */
+	heap(raw, base, depth, where) {
+		const items = this.items(raw, base, depth, where);
+		const node = (i) => {
+			const it = items[i];
+			if (!it) return null;
+			const n = {
+				id: it.id,
+				content: it.content,
+				children: [node(2 * i + 1), node(2 * i + 2)]
+			};
+			if (it.tone) n.tone = it.tone;
+			if (n.children.every((c) => c === null)) n.children = [];
+			return n;
+		};
+		return node(0);
+	}
+	/** A trie from its words: one node per prefix, named by it (`trie.ca`), the root `trie.root`. */
+	trie(raw, base, where) {
+		if (raw.root !== void 0) return this.tree(raw.root, base, 0, `${where}.root`, false);
+		const words = Array.isArray(raw.words) ? raw.words.slice(0, 40).map((w, i) => this.text(w, `${where}.words[${i}]`)) : [];
+		if (!Array.isArray(raw.words)) this.problems.push(`${where}: a trie needs words or a root`);
+		const root = {
+			id: "root",
+			content: { text: "" },
+			children: []
+		};
+		this.address(`${base}.root`, where);
+		for (const word of words) {
+			let at = root, prefix = "";
+			for (const ch of [...word].slice(0, 16)) {
+				prefix += ch;
+				let next = at.children.find((c) => c?.edge === ch);
+				if (!next) {
+					if (!this.spend(where)) return root;
+					const id = slug$1(prefix) || `p${this.addresses.size}`;
+					next = {
+						id,
+						content: { text: ch },
+						edge: ch,
+						children: []
+					};
+					this.address(`${base}.${id}`, where);
+					at.children.push(next);
+				}
+				at = next;
+			}
+			at.end = true;
+		}
+		return root;
+	}
+	graph(raw, base, depth, where) {
+		const directed = raw.directed === true;
+		const nodes = [], ids = /* @__PURE__ */ new Set();
+		(Array.isArray(raw.nodes) ? raw.nodes.slice(0, LIMITS.items) : []).forEach((r, i) => {
+			const w = `${where}.nodes[${i}]`;
+			if (!this.spend(w)) return;
+			const o = isObj$1(r) ? r : { id: r };
+			const id = this.id(o.id, String(i), w);
+			if (ids.has(id)) {
+				this.problems.push(`${w}: "${id}" is used twice`);
+				return;
+			}
+			ids.add(id);
+			const path = `${base}.${id}`;
+			this.address(path, w);
+			const n = {
+				id,
+				content: this.content(o.label ?? o.value ?? id, path, depth, w)
+			};
+			const tone = this.tone(o.tone, w);
+			if (tone) n.tone = tone;
+			if (Array.isArray(o.at) && o.at.length === 2 && o.at.every((x) => typeof x === "number" && Number.isFinite(x))) n.at = [o.at[0], o.at[1]];
+			nodes.push(n);
+		});
+		const edges = [];
+		(Array.isArray(raw.edges) ? raw.edges.slice(0, LIMITS.items * 2) : []).forEach((r, i) => {
+			const w = `${where}.edges[${i}]`;
+			const o = Array.isArray(r) ? {
+				from: r[0],
+				to: r[1],
+				weight: r[2]
+			} : isObj$1(r) ? r : {};
+			const from = String(o.from ?? ""), to = String(o.to ?? "");
+			if (!ids.has(from) || !ids.has(to)) {
+				this.problems.push(`${w}: ${!ids.has(from) ? from : to} is not a node of the graph`);
+				return;
+			}
+			let id = `${from}-${to}`;
+			while (edges.some((e) => e.id === id)) id += "_";
+			this.address(`${base}.${id}`, w);
+			const e = {
+				id,
+				from,
+				to,
+				line: pick(o.line, LINES, "solid"),
+				directed: typeof o.directed === "boolean" ? o.directed : directed
+			};
+			const label = this.optText(o.weight ?? o.label, w), tone = this.tone(o.tone, w);
+			if (label !== void 0) e.label = label;
+			if (tone) e.tone = tone;
+			edges.push(e);
+		});
+		return {
+			id: "",
+			kind: "graph",
+			nodes,
+			edges,
+			directed,
+			layout: pick(raw.layout, [
+				"layered",
+				"circle",
+				"grid",
+				"row"
+			], nodes.some((n) => n.at) ? "grid" : "layered"),
+			dir: pick(raw.dir, ["down", "right"], "down")
+		};
+	}
+	/**
+	* One shape. `path` is its address: its own id at the top or in a group, the cell's address when nested in one.
+	*/
+	shape(raw, path, depth, where, nested = false) {
+		if (!isObj$1(raw)) {
+			this.problems.push(`${where}: expected a shape object`);
+			return null;
+		}
+		if (depth > LIMITS.depth) {
+			this.problems.push(`${where}: nested deeper than ${LIMITS.depth}; left out`);
+			return null;
+		}
+		const kind = raw.kind;
+		if (!KINDS.includes(kind)) {
+			this.problems.push(`${where}: unknown kind ${JSON.stringify(raw.kind)}`);
+			return null;
+		}
+		if (!this.spend(where)) return null;
+		if (!nested) {
+			if (raw.id === void 0 && kind !== "group" && kind !== "text") this.problems.push(`${where}: a ${kind} needs an id`);
+			path = this.id(raw.id, path, where);
+			this.address(path, where);
+		}
+		const w = `${where}(${path})`;
+		const common = { id: path };
+		const label = this.optText(raw.label, w), note = this.optText(raw.note, w), tone = this.tone(raw.tone, w);
+		if (label !== void 0) common.label = label;
+		if (note !== void 0) common.note = note;
+		if (tone) common.tone = tone;
+		for (const k of ["at", "span"]) {
+			const v = raw[k];
+			if (Array.isArray(v) && v.length === 2 && v.every((x) => Number.isInteger(x) && x >= 0 && x < 64)) common[k] = [v[0], v[1]];
+		}
+		const indices = (v, dflt) => v === true ? 0 : typeof v === "number" && Number.isInteger(v) ? v : v === false ? null : dflt;
+		switch (kind) {
+			case "value": return {
+				...common,
+				kind,
+				...raw.value !== void 0 || raw.tex !== void 0 ? { content: this.content(raw.tex !== void 0 ? { tex: raw.tex } : raw.value, path, depth, w) } : {}
+			};
+			case "text": return {
+				...common,
+				kind,
+				content: this.content(raw.tex !== void 0 ? { tex: raw.tex } : { text: raw.text ?? "" }, path, depth, w),
+				size: pick(raw.size, [
+					"sm",
+					"md",
+					"lg"
+				], "md")
+			};
+			case "box": {
+				const box = {
+					...common,
+					kind,
+					shape: pick(raw.shape, [
+						"rect",
+						"round",
+						"pill",
+						"circle"
+					], "round"),
+					fields: this.fields(raw.fields, path, depth, w),
+					dir: pick(raw.dir, ["row", "column"], "row")
+				};
+				if (raw.title !== void 0) box.title = this.content(isObj$1(raw.title) ? raw.title : { text: raw.title }, path, depth, w);
+				const text = this.optText(raw.text, w);
+				if (text !== void 0) box.text = text;
+				return box;
+			}
+			case "group": {
+				const items = Array.isArray(raw.items) ? raw.items : [];
+				if (!Array.isArray(raw.items)) this.problems.push(`${w}: a group needs items`);
+				const g = {
+					...common,
+					kind,
+					items: items.flatMap((r, i) => {
+						const s = this.shape(r, `${path || "item"}${i}`, depth + 1, `${w}.items[${i}]`);
+						return s ? [s] : [];
+					}),
+					layout: pick(raw.layout, [
+						"row",
+						"column",
+						"grid"
+					], items.some((r) => isObj$1(r) && Array.isArray(r.at)) ? "grid" : "column"),
+					gap: pick(raw.gap, [
+						"sm",
+						"md",
+						"lg"
+					], "md") === "sm" ? 12 : raw.gap === "lg" ? 44 : 26,
+					align: pick(raw.align, [
+						"start",
+						"center",
+						"end"
+					], "center"),
+					frame: raw.frame === true
+				};
+				const title = this.optText(raw.title, w);
+				if (title !== void 0) g.title = title;
+				if (typeof raw.columns === "number" && Number.isInteger(raw.columns) && raw.columns > 0) g.columns = Math.min(raw.columns, 12);
+				return g;
+			}
+			case "string": {
+				const chars = typeof raw.text === "string" ? [...raw.text].slice(0, LIMITS.items) : null;
+				return {
+					...common,
+					kind,
+					items: this.items(chars ?? raw.items, path, depth, w),
+					indices: indices(raw.indices, 0),
+					dir: "row"
+				};
+			}
+			case "array":
+			case "set":
+			case "stack":
+			case "queue":
+			case "deque": return {
+				...common,
+				kind,
+				items: this.items(raw.items, path, depth, w),
+				indices: indices(raw.indices, kind === "array" ? 0 : null),
+				dir: pick(raw.dir, ["row", "column"], kind === "stack" ? "column" : "row")
+			};
+			case "matrix": {
+				const rows = Array.isArray(raw.rows) ? raw.rows.slice(0, 24) : [];
+				const m = {
+					...common,
+					kind,
+					rows: rows.map((row, r) => {
+						this.address(`${path}.${r}`, w);
+						return (Array.isArray(row) ? row.slice(0, 24) : []).map((cell, c) => {
+							const cp = `${path}.${r}.${c}`;
+							this.address(cp, w);
+							this.spend(w);
+							const o = isObj$1(cell) && typeof cell.kind !== "string" ? cell : null;
+							const it = {
+								id: String(c),
+								content: this.content(o ? o.value ?? "" : cell, cp, depth, `${w}.rows[${r}][${c}]`)
+							};
+							const t = this.tone(o?.tone, w);
+							if (t) it.tone = t;
+							return it;
+						});
+					}),
+					indices: raw.indices !== false
+				};
+				for (const k of ["rowLabels", "colLabels"]) if (Array.isArray(raw[k])) m[k] = raw[k].slice(0, 24).map((x, i) => this.text(x, `${w}.${k}[${i}]`));
+				return m;
+			}
+			case "map": {
+				const used = /* @__PURE__ */ new Set();
+				const list = Array.isArray(raw.entries) ? raw.entries : isObj$1(raw.entries) ? Object.entries(raw.entries).map(([key, value]) => ({
+					key,
+					value
+				})) : [];
+				if (raw.entries !== void 0 && !list.length && !Array.isArray(raw.entries)) this.problems.push(`${w}: entries should be a list of {key, value}`);
+				return {
+					...common,
+					kind,
+					entries: list.slice(0, LIMITS.items).flatMap((r, i) => {
+						const ew = `${w}.entries[${i}]`;
+						if (!this.spend(ew)) return [];
+						const o = isObj$1(r) ? r : { key: r };
+						const keyText = typeof o.key === "string" || typeof o.key === "number" ? slug$1(String(o.key)) : "";
+						let id = this.id(o.id, keyText && ID.test(keyText) && !used.has(keyText) ? keyText : String(i), ew);
+						if (used.has(id)) {
+							this.problems.push(`${ew}: "${id}" is used twice`);
+							id = `${i}`;
+						}
+						used.add(id);
+						const ep = `${path}.${id}`;
+						this.address(ep, ew);
+						this.alias(`${path}.${i}`, ep);
+						this.address(`${ep}.key`, ew);
+						this.address(`${ep}.value`, ew);
+						const e = {
+							id,
+							key: this.content(o.key ?? "", `${ep}.key`, depth, ew),
+							value: this.content(o.value ?? "", `${ep}.value`, depth, ew)
+						};
+						const t = this.tone(o.tone, ew);
+						if (t) e.tone = t;
+						return [e];
+					}),
+					dir: pick(raw.dir, ["row", "column"], "column")
+				};
+			}
+			case "list": {
+				const l = {
+					...common,
+					kind,
+					items: this.items(raw.items ?? raw.nodes, path, depth, w, true),
+					doubly: raw.doubly === true,
+					nil: raw.null !== false
+				};
+				for (const k of ["head", "tail"]) {
+					const v = raw[k];
+					if (v === true || v === void 0 && raw.doubly === true) l[k] = k;
+					else if (typeof v === "string") l[k] = this.text(v, w);
+				}
+				return l;
+			}
+			case "tree": return {
+				...common,
+				kind,
+				root: this.tree(raw.root, path, depth, `${w}.root`, raw.binary === true),
+				binary: raw.binary === true
+			};
+			case "heap": return {
+				...common,
+				kind,
+				root: this.heap(raw.items, path, depth, w),
+				binary: true
+			};
+			case "trie": return {
+				...common,
+				kind,
+				root: this.trie(raw, path, w),
+				binary: false
+			};
+			case "graph": {
+				const g = this.graph(raw, path, depth, w);
+				return g ? {
+					...g,
+					...common
+				} : null;
+			}
+		}
+	}
+	ends(v, where) {
+		const list = Array.isArray(v) ? v : [v];
+		const out = [];
+		for (const x of list.slice(0, 24)) {
+			const p = typeof x === "string" ? this.addresses.get(x) : void 0;
+			if (p) out.push(p);
+			else this.problems.push(`${where}: ${JSON.stringify(x)} is not an address in this diagram`);
+		}
+		return out;
+	}
+};
+/** Check and normalize authored structure JSON. Never throws: what is unsound is dropped and listed in `problems`. */
+function normalizeDiagram(raw) {
+	const b = new Builder();
+	if (!isObj$1(raw)) return {
+		diagram: null,
+		addresses: b.addresses,
+		problems: ["the structure is not an object"]
+	};
+	const items = Array.isArray(raw.items) ? raw.items : [];
+	if (!items.length) b.problems.push("the structure has no items");
+	const diagram = {
+		root: b.shape({
+			kind: "group",
+			items,
+			layout: raw.layout,
+			gap: raw.gap ?? "lg",
+			align: raw.align,
+			columns: raw.columns
+		}, "", 0, "items", true),
+		links: [],
+		pointers: [],
+		ranges: [],
+		highlights: []
+	};
+	const title = b.optText(raw.title, "title"), caption = b.optText(raw.caption, "caption");
+	if (title !== void 0) diagram.title = title;
+	if (caption !== void 0) diagram.caption = caption;
+	const list = (k) => {
+		const v = raw[k];
+		if (v === void 0) return [];
+		if (!Array.isArray(v)) {
+			b.problems.push(`${k}: expected a list`);
+			return [];
+		}
+		if (v.length > 200) b.problems.push(`${k}: only the first 200 are drawn`);
+		return v.slice(0, 200).filter((x, i) => isObj$1(x) || (b.problems.push(`${k}[${i}]: expected an object`), false));
+	};
+	list("links").forEach((o, i) => {
+		const w = `links[${i}]`;
+		const from = b.ends(o.from, `${w}.from`), to = b.ends(o.to, `${w}.to`);
+		if (!from.length || !to.length) return;
+		const link = {
+			from,
+			to,
+			line: pick(o.line, LINES, "solid"),
+			arrow: pick(o.arrow, ARROWS, "end"),
+			route: pick(o.route, [
+				"auto",
+				"straight",
+				"curved",
+				"orthogonal"
+			], "auto")
+		};
+		const label = b.optText(o.label, w), tone = b.tone(o.tone, w), fs = optPick(o.fromSide, SIDES$1), ts = optPick(o.toSide, SIDES$1);
+		if (label !== void 0) link.label = label;
+		if (tone) link.tone = tone;
+		if (fs) link.fromSide = fs;
+		if (ts) link.toSide = ts;
+		diagram.links.push(link);
+	});
+	list("pointers").forEach((o, i) => {
+		const w = `pointers[${i}]`, [to] = b.ends(o.to, `${w}.to`);
+		if (!to) return;
+		const p = {
+			to,
+			label: b.text(o.label ?? "", w),
+			side: pick(o.side, SIDES$1, "top")
+		};
+		const tone = b.tone(o.tone, w);
+		if (tone) p.tone = tone;
+		diagram.pointers.push(p);
+	});
+	list("ranges").forEach((o, i) => {
+		const w = `ranges[${i}]`, [from] = b.ends(o.from, `${w}.from`), [to] = b.ends(o.to ?? o.from, `${w}.to`);
+		if (!from || !to) return;
+		const r = {
+			from,
+			to,
+			side: pick(o.side, SIDES$1, "bottom"),
+			style: pick(o.style, [
+				"bracket",
+				"box",
+				"shade"
+			], "bracket")
+		};
+		const label = b.optText(o.label, w), tone = b.tone(o.tone, w);
+		if (label !== void 0) r.label = label;
+		if (tone) r.tone = tone;
+		diagram.ranges.push(r);
+	});
+	list("highlights").forEach((o, i) => {
+		const w = `highlights[${i}]`, targets = b.ends(o.targets ?? o.target, `${w}.targets`);
+		if (targets.length) diagram.highlights.push({
+			targets,
+			tone: pick(o.tone, TONES$1, "accent"),
+			style: pick(o.style, ["fill", "outline"], "fill")
+		});
+	});
+	return {
+		diagram,
+		addresses: b.addresses,
+		problems: b.problems
+	};
+}
+//#endregion
+//#region src/structure/geometry.ts
+var union = (a, b) => {
+	if (!a) return { ...b };
+	const x = Math.min(a.x, b.x), y = Math.min(a.y, b.y);
+	return {
+		x,
+		y,
+		w: Math.max(a.x + a.w, b.x + b.w) - x,
+		h: Math.max(a.y + a.h, b.y + b.h) - y
+	};
+};
+var inflate = (r, d) => ({
+	x: r.x - d,
+	y: r.y - d,
+	w: r.w + 2 * d,
+	h: r.h + 2 * d
+});
+var center = (r) => ({
+	x: r.x + r.w / 2,
+	y: r.y + r.h / 2
+});
+var overlaps$1 = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+var contains = (a, b) => b.x >= a.x - .5 && b.y >= a.y - .5 && b.x + b.w <= a.x + a.w + .5 && b.y + b.h <= a.y + a.h + .5;
+var dist = (a, b) => Math.hypot(b.x - a.x, b.y - a.y);
+/** Does the segment a→b pass through the rect (Liang–Barsky)? */
+function segmentHits(a, b, r) {
+	let t0 = 0, t1 = 1;
+	const dx = b.x - a.x, dy = b.y - a.y;
+	const p = [
+		-dx,
+		dx,
+		-dy,
+		dy
+	], q = [
+		a.x - r.x,
+		r.x + r.w - a.x,
+		a.y - r.y,
+		r.y + r.h - a.y
+	];
+	for (let i = 0; i < 4; i++) {
+		if (p[i] === 0) {
+			if (q[i] < 0) return false;
+			continue;
+		}
+		const t = q[i] / p[i];
+		if (p[i] < 0) {
+			if (t > t1) return false;
+			if (t > t0) t0 = t;
+		} else {
+			if (t < t0) return false;
+			if (t < t1) t1 = t;
+		}
+	}
+	return t1 - t0 > 1e-6;
+}
+/** Do two segments cross (properly, not merely touch at an end)? */
+function segmentsCross(a, b, c, d) {
+	const o = (p, q, r) => Math.sign((q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x));
+	return o(a, b, c) * o(a, b, d) < 0 && o(c, d, a) * o(c, d, b) < 0;
+}
+/** Where the ray from inside `r` toward `toward` leaves its outline (the circle, for a round anchor). */
+function boundaryPoint(r, toward) {
+	const c = center(r), dx = toward.x - c.x, dy = toward.y - c.y;
+	if (!dx && !dy) return c;
+	if (r.round) {
+		const k = Math.min(r.w, r.h) / 2 / Math.hypot(dx, dy);
+		return {
+			x: c.x + dx * k,
+			y: c.y + dy * k
+		};
+	}
+	const k = Math.min(dx ? r.w / 2 / Math.abs(dx) : Infinity, dy ? r.h / 2 / Math.abs(dy) : Infinity);
+	return {
+		x: c.x + dx * k,
+		y: c.y + dy * k
+	};
+}
+/** A polyline drawn with its corners rounded. */
+function roundedPath(pts, radius = 8) {
+	if (pts.length < 2) return "";
+	const f = (n) => Math.round(n * 10) / 10;
+	let d = `M${f(pts[0].x)},${f(pts[0].y)}`;
+	for (let i = 1; i < pts.length - 1; i++) {
+		const p = pts[i - 1], q = pts[i], n = pts[i + 1];
+		const r = Math.min(radius, dist(p, q) / 2, dist(q, n) / 2);
+		const a = {
+			x: q.x + (p.x - q.x) * r / (dist(p, q) || 1),
+			y: q.y + (p.y - q.y) * r / (dist(p, q) || 1)
+		};
+		const b = {
+			x: q.x + (n.x - q.x) * r / (dist(q, n) || 1),
+			y: q.y + (n.y - q.y) * r / (dist(q, n) || 1)
+		};
+		d += ` L${f(a.x)},${f(a.y)} Q${f(q.x)},${f(q.y)} ${f(b.x)},${f(b.y)}`;
+	}
+	const last = pts[pts.length - 1];
+	return d + ` L${f(last.x)},${f(last.y)}`;
+}
+/** A cubic Bézier, sampled into a polyline (for hit tests and for where its label goes). */
+function sampleCubic(p0, c0, c1, p1, n = 24) {
+	const out = [];
+	for (let i = 0; i <= n; i++) {
+		const t = i / n, u = 1 - t;
+		out.push({
+			x: u * u * u * p0.x + 3 * u * u * t * c0.x + 3 * u * t * t * c1.x + t * t * t * p1.x,
+			y: u * u * u * p0.y + 3 * u * u * t * c0.y + 3 * u * t * t * c1.y + t * t * t * p1.y
+		});
+	}
+	return out;
+}
+/** The point halfway along a polyline, and the direction there. */
+function midway(pts) {
+	let left = pts.slice(1).reduce((s, p, i) => s + dist(pts[i], p), 0) / 2;
+	for (let i = 1; i < pts.length; i++) {
+		const a = pts[i - 1], b = pts[i], d = dist(a, b);
+		if (d >= left && d > 0) return {
+			at: {
+				x: a.x + (b.x - a.x) * left / d,
+				y: a.y + (b.y - a.y) * left / d
+			},
+			dx: (b.x - a.x) / d,
+			dy: (b.y - a.y) / d
+		};
+		left -= d;
+	}
+	return {
+		at: pts[0] ?? {
+			x: 0,
+			y: 0
+		},
+		dx: 1,
+		dy: 0
+	};
+}
+//#endregion
+//#region src/structure/route.ts
+var NORMAL = {
+	top: {
+		x: 0,
+		y: -1
+	},
+	bottom: {
+		x: 0,
+		y: 1
+	},
+	left: {
+		x: -1,
+		y: 0
+	},
+	right: {
+		x: 1,
+		y: 0
+	}
+};
+var SIDES = [
+	"top",
+	"bottom",
+	"left",
+	"right"
+];
+var STUB = 14;
+/** A point on a side of an anchor, `offset` along it from the middle. */
+function port(a, side, offset = 0) {
+	const c = center(a);
+	if (a.round) {
+		const n = NORMAL[side], r = a.w / 2;
+		return {
+			x: c.x + n.x * r + (n.y ? offset : 0),
+			y: c.y + n.y * r + (n.x ? offset : 0)
+		};
+	}
+	switch (side) {
+		case "top": return {
+			x: c.x + offset,
+			y: a.y
+		};
+		case "bottom": return {
+			x: c.x + offset,
+			y: a.y + a.h
+		};
+		case "left": return {
+			x: a.x,
+			y: c.y + offset
+		};
+		case "right": return {
+			x: a.x + a.w,
+			y: c.y + offset
+		};
+	}
+}
+/** Do two axis-parallel segments run side by side, closer than a link's width apart? */
+function alongside(a, b, c, d) {
+	const near = 9, overlap = 12;
+	if (a.x === b.x && c.x === d.x && Math.abs(a.x - c.x) < near) return Math.min(Math.max(a.y, b.y), Math.max(c.y, d.y)) - Math.max(Math.min(a.y, b.y), Math.min(c.y, d.y)) > overlap;
+	if (a.y === b.y && c.y === d.y && Math.abs(a.y - c.y) < near) return Math.min(Math.max(a.x, b.x), Math.max(c.x, d.x)) - Math.max(Math.min(a.x, b.x), Math.min(c.x, d.x)) > overlap;
+	return false;
+}
+/** An end's own small marks: its index, its pointer label. */
+var own = (owner, end) => owner.startsWith(end + "#");
+var related = (owner, end) => owner === end || owner.startsWith(end + ".") || end.startsWith(owner + ".");
+/** Drop points that lie on a straight line between their neighbors. */
+function simplify(pts) {
+	const out = [];
+	for (const p of pts) {
+		if (out.length && dist(out[out.length - 1], p) < .5) continue;
+		if (out.length >= 2) {
+			const a = out[out.length - 2], b = out[out.length - 1];
+			if (Math.abs((b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x)) < .5) {
+				out[out.length - 1] = p;
+				continue;
+			}
+		}
+		out.push(p);
+	}
+	return out;
+}
+function routeLinks(links, anchors, obstacles, measure) {
+	const pairs = links.flatMap((l) => l.from.flatMap((f) => l.to.map((t) => ({
+		link: l,
+		from: f,
+		to: t
+	})))).filter((p) => anchors.has(p.from) && anchors.has(p.to) && p.from !== p.to);
+	const drawn = [];
+	const labels = [];
+	const cost = (pts, from, to) => {
+		let c = 0, bends = 0;
+		for (let i = 1; i < pts.length; i++) c += dist(pts[i - 1], pts[i]);
+		bends = Math.max(0, pts.length - 2);
+		const a = anchors.get(from), b = anchors.get(to);
+		for (let i = 1; i < pts.length; i++) {
+			const p = pts[i - 1], q = pts[i];
+			for (const o of obstacles) {
+				if (related(o.owner, from) || related(o.owner, to) || !segmentHits(p, q, inflate(o, 3))) continue;
+				c += own(o.owner, from) || own(o.owner, to) ? 120 : 900;
+			}
+			if (i > 1 && segmentHits(p, q, inflate(a, -1))) c += 900;
+			if (i < pts.length - 1 && segmentHits(p, q, inflate(b, -1))) c += 900;
+			for (const other of drawn) for (let j = 1; j < other.length; j++) {
+				const r = other[j - 1], t = other[j];
+				if (segmentsCross(p, q, r, t)) c += 30;
+				else if (alongside(p, q, r, t)) c += 80;
+			}
+			for (const r of labels) if (segmentHits(p, q, r)) c += 200;
+		}
+		return c + bends * 16;
+	};
+	const straight = (a, b) => [boundaryPoint(a, center(b)), boundaryPoint(b, center(a))];
+	const curved = (a, b, sa, sb, oa, ob) => {
+		const p0 = port(a, sa, oa), p1 = port(b, sb, ob), d = Math.max(30, dist(p0, p1) * .4);
+		return [
+			p0,
+			{
+				x: p0.x + NORMAL[sa].x * d,
+				y: p0.y + NORMAL[sa].y * d
+			},
+			{
+				x: p1.x + NORMAL[sb].x * d,
+				y: p1.y + NORMAL[sb].y * d
+			},
+			p1
+		];
+	};
+	/** Right-angled routes from side `sa` of a to side `sb` of b: L-shapes, Z-shapes, and detours around. */
+	const orthogonal = (a, b, sa, sb, oa, ob) => {
+		const p0 = port(a, sa, oa), p1 = port(b, sb, ob);
+		const q0 = {
+			x: p0.x + NORMAL[sa].x * STUB,
+			y: p0.y + NORMAL[sa].y * STUB
+		}, q1 = {
+			x: p1.x + NORMAL[sb].x * STUB,
+			y: p1.y + NORMAL[sb].y * STUB
+		};
+		const ys = [
+			q0.y,
+			q1.y,
+			(q0.y + q1.y) / 2
+		], xs = [
+			q0.x,
+			q1.x,
+			(q0.x + q1.x) / 2
+		];
+		const box = [
+			a,
+			b,
+			...obstacles
+		].reduce((r, o) => ({
+			x0: Math.min(r.x0, o.x),
+			y0: Math.min(r.y0, o.y),
+			x1: Math.max(r.x1, o.x + o.w),
+			y1: Math.max(r.y1, o.y + o.h)
+		}), {
+			x0: Infinity,
+			y0: Infinity,
+			x1: -Infinity,
+			y1: -Infinity
+		});
+		ys.push(Math.min(a.y, b.y) - STUB - 6, Math.max(a.y + a.h, b.y + b.h) + STUB + 6, box.y0 - 12, box.y1 + 12);
+		xs.push(Math.min(a.x, b.x) - STUB - 6, Math.max(a.x + a.w, b.x + b.w) + STUB + 6, box.x0 - 12, box.x1 + 12);
+		const routes = [[
+			p0,
+			q0,
+			{
+				x: q1.x,
+				y: q0.y
+			},
+			q1,
+			p1
+		], [
+			p0,
+			q0,
+			{
+				x: q0.x,
+				y: q1.y
+			},
+			q1,
+			p1
+		]];
+		for (const y of ys) routes.push([
+			p0,
+			q0,
+			{
+				x: q0.x,
+				y
+			},
+			{
+				x: q1.x,
+				y
+			},
+			q1,
+			p1
+		]);
+		for (const x of xs) routes.push([
+			p0,
+			q0,
+			{
+				x,
+				y: q0.y
+			},
+			{
+				x,
+				y: q1.y
+			},
+			q1,
+			p1
+		]);
+		return routes.map(simplify).filter((r) => r.length >= 2);
+	};
+	const choose = (from, to, link, fixed) => {
+		const a = anchors.get(from), b = anchors.get(to);
+		const cands = [];
+		if (!fixed && (link.route === "auto" || link.route === "straight") && !link.fromSide && !link.toSide) {
+			const s = straight(a, b);
+			cands.push({
+				pts: s,
+				kind: "line",
+				cost: cost(s, from, to) - (link.route === "straight" ? 1e6 : 6)
+			});
+		}
+		const sideList = (forced, fx) => fx ? [fx] : forced ? [forced] : SIDES;
+		for (const sa of sideList(link.fromSide, fixed?.sa)) for (const sb of sideList(link.toSide, fixed?.sb)) {
+			const oa = fixed?.oa ?? 0, ob = fixed?.ob ?? 0;
+			const ca = center(a), cb = center(b);
+			const facing = (s, from, to) => NORMAL[s].x * (to.x - from.x) + NORMAL[s].y * (to.y - from.y) > -10;
+			if (!link.fromSide && !fixed && !facing(sa, ca, cb)) continue;
+			if (!link.toSide && !fixed && !facing(sb, cb, ca)) continue;
+			if (link.route === "auto" || link.route === "curved") {
+				const c = curved(a, b, sa, sb, oa, ob), sampled = sampleCubic(c[0], c[1], c[2], c[3], 20);
+				cands.push({
+					pts: c,
+					kind: "cubic",
+					cost: cost(sampled, from, to) + 10 - (link.route === "curved" ? 1e6 : 0),
+					sides: [sa, sb]
+				});
+			}
+			if (link.route === "auto" || link.route === "orthogonal") for (const r of orthogonal(a, b, sa, sb, oa, ob)) cands.push({
+				pts: r,
+				kind: "round",
+				cost: cost(r, from, to) - (link.route === "orthogonal" ? 1e6 : 0),
+				sides: [sa, sb]
+			});
+		}
+		if (!cands.length) return {
+			pts: straight(a, b),
+			kind: "line",
+			cost: 0
+		};
+		return cands.reduce((best, c) => c.cost < best.cost ? c : best);
+	};
+	const first = pairs.map((p) => ({
+		...p,
+		c: choose(p.from, p.to, p.link)
+	}));
+	const users = /* @__PURE__ */ new Map();
+	first.forEach((f, i) => {
+		if (!f.c.sides) return;
+		for (const [end, side] of [[f.from, f.c.sides[0]], [f.to, f.c.sides[1]]]) {
+			const k = `${end}|${side}`;
+			users.set(k, [...users.get(k) ?? [], i]);
+		}
+	});
+	const offsetFor = (i, end, side) => {
+		const list = users.get(`${end}|${side}`) ?? [];
+		if (list.length < 2) return 0;
+		const a = anchors.get(end), room = (side === "top" || side === "bottom" ? a.w : a.h) * .6;
+		const other = (j) => {
+			const f = first[j], o = center(anchors.get(f.from === end ? f.to : f.from));
+			return side === "top" || side === "bottom" ? o.x : o.y;
+		};
+		const sorted = [...list].sort((x, y) => other(x) - other(y));
+		const step = Math.min(12, room / (list.length - 1));
+		return (sorted.indexOf(i) - (list.length - 1) / 2) * step;
+	};
+	const prims = [];
+	const labelled = /* @__PURE__ */ new Set();
+	first.forEach((f, i) => {
+		let c = f.c;
+		if (c.sides) {
+			const oa = offsetFor(i, f.from, c.sides[0]), ob = offsetFor(i, f.to, c.sides[1]);
+			if (oa || ob) c = choose(f.from, f.to, f.link, {
+				sa: c.sides[0],
+				sb: c.sides[1],
+				oa,
+				ob
+			});
+		}
+		const pts = c.kind === "cubic" ? sampleCubic(c.pts[0], c.pts[1], c.pts[2], c.pts[3], 20) : c.pts;
+		drawn.push(pts);
+		const cls = `sv-link line-${f.link.line}${f.link.tone ? ` tone-${f.link.tone}` : ""}`;
+		const kind = c.kind === "cubic" ? "cubic" : c.kind;
+		const withEnd = (path, k) => f.link.arrow === "end" || f.link.arrow === "both" ? arrowPrims(path, cls, 7, k) : [{
+			t: "path",
+			pts: path,
+			kind: k,
+			cls
+		}];
+		let out = withEnd(c.pts, kind);
+		if (f.link.arrow === "start" || f.link.arrow === "both") {
+			const head = arrowPrims([...out[0].t === "path" ? out[0].pts : c.pts].reverse(), cls, 7, kind);
+			out = [
+				{
+					...head[0],
+					pts: [...head[0].pts].reverse()
+				},
+				...out.slice(1),
+				head[1]
+			];
+		}
+		prims.push(...out);
+		if (f.link.label !== void 0 && !labelled.has(f.link)) {
+			labelled.add(f.link);
+			const { at } = midway(pts), size = 11, w = measure.text(f.link.label, size) + 8, h = size * 1.4;
+			let r = {
+				x: at.x - w / 2,
+				y: at.y - h / 2,
+				w,
+				h
+			};
+			for (const dy of [
+				0,
+				-15.399999999999999,
+				h,
+				-2 * h,
+				2 * h
+			]) {
+				const t = {
+					...r,
+					y: at.y - h / 2 + dy
+				};
+				if (!obstacles.some((o) => segmentHits({
+					x: t.x,
+					y: t.y + h / 2
+				}, {
+					x: t.x + w,
+					y: t.y + h / 2
+				}, o)) && !labels.some((l) => segmentHits({
+					x: t.x,
+					y: t.y + h / 2
+				}, {
+					x: t.x + w,
+					y: t.y + h / 2
+				}, l))) {
+					r = t;
+					break;
+				}
+			}
+			labels.push(r);
+			prims.push({
+				t: "rect",
+				...r,
+				r: 3,
+				cls: "sv-label-bg"
+			}, {
+				t: "text",
+				x: r.x + w / 2,
+				y: r.y + h / 2,
+				text: f.link.label,
+				size,
+				cls: `sv-link-label${f.link.tone ? ` tone-${f.link.tone}` : ""}`,
+				anchor: "middle"
+			});
+		}
+	});
+	return prims;
+}
+//#endregion
+//#region src/structure/layout.ts
+/** A measure for where there is no font to ask (tests, a server): an average glyph width. */
+var estimateMeasure = { text: (s, size) => [...s].length * size * .56 };
+var CELL = 34;
+var GAP = 5;
+var FONT = 13;
+var SMALL = 11;
+var LABEL_GAP = 6;
+var toneCls = (t) => t ? ` tone-${t}` : "";
+/** A laid-out piece in its own coordinates, origin top-left; `add` places one piece inside another. */
+var Laid = class {
+	constructor() {
+		this.w = 0;
+		this.h = 0;
+		this.prims = [];
+		this.anchors = /* @__PURE__ */ new Map();
+		this.obstacles = [];
+	}
+	add(o, dx, dy) {
+		for (const p of o.prims) this.prims.push(shiftPrim(p, dx, dy));
+		for (const [k, a] of o.anchors) this.anchors.set(k, {
+			...a,
+			x: a.x + dx,
+			y: a.y + dy
+		});
+		for (const b of o.obstacles) this.obstacles.push({
+			...b,
+			x: b.x + dx,
+			y: b.y + dy
+		});
+		this.w = Math.max(this.w, dx + o.w);
+		this.h = Math.max(this.h, dy + o.h);
+		return this;
+	}
+	/** Grow to hold everything drawn, including what reaches past the origin. */
+	fit() {
+		const b = primBounds(this.prims);
+		if (b) {
+			this.w = Math.max(this.w, b.x + b.w);
+			this.h = Math.max(this.h, b.y + b.h);
+		}
+		return this;
+	}
+};
+function shiftPrim(p, dx, dy) {
+	switch (p.t) {
+		case "circle": return {
+			...p,
+			cx: p.cx + dx,
+			cy: p.cy + dy
+		};
+		case "path": return {
+			...p,
+			pts: p.pts.map((q) => ({
+				x: q.x + dx,
+				y: q.y + dy
+			}))
+		};
+		default: return {
+			...p,
+			x: p.x + dx,
+			y: p.y + dy
+		};
+	}
+}
+function primBounds(prims, measure = estimateMeasure) {
+	let b = null;
+	for (const p of prims) if (p.t === "circle") b = union(b, {
+		x: p.cx - p.r,
+		y: p.cy - p.r,
+		w: 2 * p.r,
+		h: 2 * p.r
+	});
+	else if (p.t === "path") for (const q of p.pts) b = union(b, {
+		x: q.x,
+		y: q.y,
+		w: 0,
+		h: 0
+	});
+	else if (p.t === "text") {
+		const w = measure.text(p.text, p.size), x = p.anchor === "middle" ? p.x - w / 2 : p.anchor === "end" ? p.x - w : p.x;
+		b = union(b, {
+			x,
+			y: p.y - p.size * .65,
+			w,
+			h: p.size * 1.3
+		});
+	} else b = union(b, p);
+	return b;
+}
+var Engine = class {
+	constructor(m) {
+		this.m = m;
+	}
+	textBox(text, size, cls, owner, anchor = "middle") {
+		const l = new Laid();
+		l.w = this.m.text(text, size);
+		l.h = Math.round(size * 1.35);
+		if (!text) return l;
+		l.prims.push({
+			t: "text",
+			x: anchor === "middle" ? l.w / 2 : anchor === "end" ? l.w : 0,
+			y: l.h / 2,
+			text,
+			size,
+			cls,
+			anchor
+		});
+		l.obstacles.push({
+			x: 0,
+			y: 0,
+			w: l.w,
+			h: l.h,
+			owner
+		});
+		return l;
+	}
+	/** What a cell shows, centered on its own box: text, typeset TeX, or a nested shape. */
+	content(c, path, size = FONT, cls = "sv-value") {
+		if ("shape" in c) return this.shape(c.shape);
+		if ("tex" in c) {
+			const { w, h } = this.m.tex?.(c.tex, size) ?? {
+				w: this.m.text(c.tex, size),
+				h: size * 1.35
+			};
+			const l = new Laid();
+			l.w = w;
+			l.h = h;
+			l.prims.push({
+				t: "math",
+				x: 0,
+				y: 0,
+				w,
+				h,
+				tex: c.tex,
+				size,
+				cls
+			});
+			l.obstacles.push({
+				x: 0,
+				y: 0,
+				w,
+				h,
+				owner: path
+			});
+			return l;
+		}
+		return this.textBox(c.text, size, cls, path);
+	}
+	/** A cell: a rect named `path` with its content centered in it. */
+	cell(inner, w, h, path, cls, tone, r = 5) {
+		const l = new Laid();
+		l.w = w;
+		l.h = h;
+		l.prims.push({
+			t: "rect",
+			x: 0,
+			y: 0,
+			w,
+			h,
+			r,
+			cls: cls + toneCls(tone),
+			id: path
+		});
+		l.anchors.set(path, {
+			x: 0,
+			y: 0,
+			w,
+			h
+		});
+		l.obstacles.push({
+			x: 0,
+			y: 0,
+			w,
+			h,
+			owner: path
+		});
+		return l.add(inner, (w - inner.w) / 2, (h - inner.h) / 2);
+	}
+	/** A shape with its label above it and its note below; its address names the body alone. */
+	shape(s) {
+		const body = this.body(s);
+		if (!body.anchors.has(s.id) && s.id) body.anchors.set(s.id, {
+			x: 0,
+			y: 0,
+			w: body.w,
+			h: body.h
+		});
+		if (s.label === void 0 && s.note === void 0 || s.kind === "value") return body;
+		const l = new Laid();
+		const label = s.label !== void 0 ? this.textBox(s.label, 12, "sv-label", `${s.id}#label`) : null;
+		const note = s.note !== void 0 ? this.textBox(s.note, SMALL, "sv-note", `${s.id}#note`) : null;
+		const w = Math.max(body.w, label?.w ?? 0, note?.w ?? 0);
+		let y = 0;
+		if (label) {
+			l.add(label, (w - label.w) / 2, 0);
+			y = label.h + LABEL_GAP;
+		}
+		l.add(body, (w - body.w) / 2, y);
+		y += body.h;
+		if (note) l.add(note, (w - note.w) / 2, y + LABEL_GAP);
+		l.w = w;
+		return l.fit();
+	}
+	body(s) {
+		switch (s.kind) {
+			case "value": return this.value(s);
+			case "text": return this.content(s.content, s.id, s.size === "sm" ? SMALL : s.size === "lg" ? 16 : FONT, `sv-text sv-text-${s.size}${toneCls(s.tone)}`);
+			case "box": return this.box(s);
+			case "group": return this.group(s);
+			case "array":
+			case "string": return this.cells(s.items, s.id, s.dir, s.indices, s.kind === "string" ? "sv-cell sv-char" : "sv-cell", s.tone);
+			case "set": return this.set(s.items, s.id, s.tone);
+			case "stack": return this.stack(s.items, s.id, s.tone);
+			case "queue":
+			case "deque": return this.queue(s.items, s.id, s.kind === "deque", s.tone);
+			case "matrix": return this.matrix(s);
+			case "map": return this.map(s.entries, s.id, s.dir, s.tone);
+			case "list": return this.list(s);
+			case "tree":
+			case "heap":
+			case "trie": return this.tree(s.root, s.id, s.binary, s.kind === "trie");
+			case "graph": return this.graph(s.nodes, s.edges, s.id, s.layout, s.dir);
+		}
+	}
+	value(s) {
+		const l = new Laid();
+		const inner = s.content ? this.content(s.content, s.id) : new Laid();
+		const cell = this.cell(inner, Math.max(CELL, inner.w + 18), Math.max(CELL, inner.h + 14), s.id, "sv-cell", s.tone);
+		let x = 0;
+		if (s.label !== void 0) {
+			const name = this.textBox(s.label, FONT, "sv-name", `${s.id}#label`);
+			l.add(name, 0, (cell.h - name.h) / 2);
+			x = name.w + 8;
+		}
+		l.add(cell, x, 0);
+		if (s.note !== void 0) {
+			const note = this.textBox(s.note, SMALL, "sv-note", `${s.id}#note`);
+			l.add(note, x + (cell.w - note.w) / 2, cell.h + LABEL_GAP);
+		}
+		return l;
+	}
+	/** Compartments side by side (or stacked), each a field named by its address with its name small above it. */
+	fields(fields, base, dir, names = true) {
+		const l = new Laid();
+		const inner = fields.map((f) => this.content(f.content, `${base}.${f.id}`));
+		const nameBoxes = fields.map((f) => f.name !== void 0 && names ? this.textBox(f.name, 9.5, "sv-field-name", `${base}.${f.id}`) : null);
+		const hasNames = nameBoxes.some(Boolean);
+		const h = Math.max(CELL, ...inner.map((i) => i.h + 14)) + (hasNames ? 10 : 0);
+		const cw = inner.map((i, k) => Math.max(32, i.w + 18, (nameBoxes[k]?.w ?? 0) + 12));
+		const uniform = dir === "column" ? Math.max(0, ...cw) : 0;
+		let at = 0;
+		fields.forEach((f, k) => {
+			const w = uniform || cw[k], path = `${base}.${f.id}`;
+			const c = new Laid();
+			c.w = w;
+			c.h = h;
+			c.prims.push({
+				t: "rect",
+				x: 0,
+				y: 0,
+				w,
+				h,
+				r: 3,
+				cls: "sv-field" + toneCls(f.tone),
+				id: path
+			});
+			c.anchors.set(path, {
+				x: 0,
+				y: 0,
+				w,
+				h
+			});
+			c.obstacles.push({
+				x: 0,
+				y: 0,
+				w,
+				h,
+				owner: path
+			});
+			const nb = nameBoxes[k];
+			if (nb) c.add(nb, (w - nb.w) / 2, 3);
+			c.add(inner[k], (w - inner[k].w) / 2, (hasNames ? 8 : 0) + (h - (hasNames ? 8 : 0) - inner[k].h) / 2);
+			if (dir === "row") {
+				l.add(c, at, 0);
+				at += w;
+			} else {
+				l.add(c, 0, at);
+				at += h;
+			}
+		});
+		return l;
+	}
+	box(s) {
+		const l = new Laid();
+		const title = s.title ? this.content(s.title, s.id, FONT, "sv-box-title") : null;
+		const text = s.text !== void 0 ? this.textBox(s.text, 11.5, "sv-box-text", s.id) : null;
+		const fields = s.fields.length ? this.fields(s.fields, s.id, s.dir) : null;
+		const pad = 14;
+		const w0 = Math.max(title?.w ?? 0, text?.w ?? 0, fields?.w ?? 0) + 28;
+		const h0 = 10 + (title?.h ?? 0) + (text ? text.h + 2 : 0) + (fields ? fields.h + (title || text ? 8 : 0) : 0) + 10;
+		let w = Math.max(56, w0), h = Math.max(40, h0);
+		if (s.shape === "circle") w = h = Math.max(w, h) - pad;
+		const r = s.shape === "circle" ? w / 2 : s.shape === "pill" ? h / 2 : s.shape === "rect" ? 2 : 8;
+		l.w = w;
+		l.h = h;
+		if (s.shape === "circle") l.prims.push({
+			t: "circle",
+			cx: w / 2,
+			cy: h / 2,
+			r: w / 2,
+			cls: "sv-box" + toneCls(s.tone),
+			id: s.id
+		});
+		else l.prims.push({
+			t: "rect",
+			x: 0,
+			y: 0,
+			w,
+			h,
+			r,
+			cls: "sv-box" + toneCls(s.tone),
+			id: s.id
+		});
+		l.anchors.set(s.id, {
+			x: 0,
+			y: 0,
+			w,
+			h,
+			round: s.shape === "circle"
+		});
+		l.obstacles.push({
+			x: 0,
+			y: 0,
+			w,
+			h,
+			owner: s.id
+		});
+		let y = (h - (h0 - 20)) / 2;
+		if (title) {
+			l.add(title, (w - title.w) / 2, y);
+			y += title.h;
+		}
+		if (text) {
+			l.add(text, (w - text.w) / 2, y + 2);
+			y += text.h + 2;
+		}
+		if (fields) l.add(fields, (w - fields.w) / 2, y + (title || text ? 8 : 0));
+		return l;
+	}
+	group(s) {
+		const kids = s.items.map((k) => this.shape(k));
+		const inner = new Laid();
+		const offset = (size, room) => s.align === "start" ? 0 : s.align === "end" ? room - size : (room - size) / 2;
+		if (s.layout === "grid") {
+			const cols = s.columns ?? Math.max(1, ...s.items.map((k) => (k.at?.[0] ?? 0) + 1));
+			const places = [];
+			const taken = /* @__PURE__ */ new Set();
+			let flow = 0;
+			s.items.forEach((k) => {
+				let at = k.at;
+				if (!at) {
+					while (taken.has(`${flow % cols},${Math.floor(flow / cols)}`)) flow++;
+					at = [flow % cols, Math.floor(flow / cols)];
+				}
+				taken.add(`${at[0]},${at[1]}`);
+				places.push(at);
+			});
+			const nc = Math.max(1, ...places.map(([c], i) => c + (s.items[i].span?.[0] ?? 1)));
+			const nr = Math.max(1, ...places.map(([, r], i) => r + (s.items[i].span?.[1] ?? 1)));
+			const cw = new Array(nc).fill(0), rh = new Array(nr).fill(0);
+			kids.forEach((k, i) => {
+				const [c, r] = places[i], [sc, sr] = s.items[i].span ?? [1, 1];
+				if (sc === 1) cw[c] = Math.max(cw[c], k.w);
+				if (sr === 1) rh[r] = Math.max(rh[r], k.h);
+			});
+			const xs = cw.map((_, i) => cw.slice(0, i).reduce((a, b) => a + b + s.gap, 0));
+			const ys = rh.map((_, i) => rh.slice(0, i).reduce((a, b) => a + b + s.gap * 1.3, 0));
+			kids.forEach((k, i) => {
+				const [c, r] = places[i], [sc, sr] = s.items[i].span ?? [1, 1];
+				const roomW = xs[Math.min(nc - 1, c + sc - 1)] + cw[Math.min(nc - 1, c + sc - 1)] - xs[c];
+				const roomH = ys[Math.min(nr - 1, r + sr - 1)] + rh[Math.min(nr - 1, r + sr - 1)] - ys[r];
+				inner.add(k, xs[c] + (roomW - k.w) / 2, ys[r] + offset(k.h, roomH));
+			});
+		} else if (s.layout === "row") {
+			const h = Math.max(0, ...kids.map((k) => k.h));
+			let x = 0;
+			for (const k of kids) {
+				inner.add(k, x, offset(k.h, h));
+				x += k.w + s.gap;
+			}
+		} else {
+			const w = Math.max(0, ...kids.map((k) => k.w));
+			let y = 0;
+			for (const k of kids) {
+				inner.add(k, offset(k.w, w), y);
+				y += k.h + s.gap;
+			}
+		}
+		inner.fit();
+		if (!s.frame) return inner;
+		const l = new Laid(), pad = 14;
+		const title = s.title !== void 0 ? this.textBox(s.title, 11.5, "sv-frame-title", `${s.id}#title`) : null;
+		const top = title ? title.h + 10 : pad;
+		l.w = Math.max(inner.w, title?.w ?? 0) + 28;
+		l.h = inner.h + top + pad;
+		l.prims.push({
+			t: "rect",
+			x: 0,
+			y: 0,
+			w: l.w,
+			h: l.h,
+			r: 10,
+			cls: "sv-frame" + toneCls(s.tone),
+			id: s.id
+		});
+		l.anchors.set(s.id, {
+			x: 0,
+			y: 0,
+			w: l.w,
+			h: l.h
+		});
+		if (title) l.add(title, 12, 6);
+		return l.add(inner, (l.w - inner.w) / 2, top);
+	}
+	/** Uniform cells in a row or column, positions under (or beside) them. */
+	cells(items, base, dir, indices, cls, tone, gap = GAP) {
+		const l = new Laid();
+		if (!items.length) {
+			const empty = this.cell(this.textBox("empty", SMALL, "sv-empty", base), 64, CELL, `${base}#empty`, "sv-cell sv-placeholder");
+			return l.add(empty, 0, 0);
+		}
+		const inner = items.map((it) => this.content(it.content, `${base}.${it.id}`));
+		const nested = items.some((it) => "shape" in it.content);
+		const W = Math.max(CELL, ...inner.map((i) => i.w + 18)), H = Math.max(CELL, ...inner.map((i) => i.h + 14));
+		const labels = items.map((it) => it.label !== void 0 ? this.textBox(it.label, 10.5, "sv-cell-label", `${base}.${it.id}#label`) : null);
+		const top = dir === "row" && labels.some(Boolean) ? 16 : 0;
+		let at = 0;
+		items.forEach((it, i) => {
+			const w = dir === "row" && nested ? Math.max(CELL, inner[i].w + 18) : W;
+			const h = dir === "column" && nested ? Math.max(CELL, inner[i].h + 14) : H;
+			const c = this.cell(inner[i], w, h, `${base}.${it.id}`, cls, it.tone ?? tone);
+			const x = dir === "row" ? at : 0, y = dir === "row" ? top : at;
+			l.add(c, x, y);
+			const lb = labels[i];
+			if (lb) dir === "row" ? l.add(lb, x + (w - lb.w) / 2, 0) : l.add(lb, x + w + 6, y + (h - lb.h) / 2);
+			if (indices !== null) {
+				const ix = this.textBox(String(indices + i), 10, "sv-index", `${base}.${it.id}#index`);
+				if (dir === "row") l.add(ix, x + (w - ix.w) / 2, y + h + 3);
+				else l.add(ix, -ix.w - 7, y + (h - ix.h) / 2);
+			}
+			at += (dir === "row" ? w : h) + gap;
+		});
+		return normalize(l);
+	}
+	set(items, base, tone) {
+		const l = new Laid(), per = 6;
+		const chips = items.map((it) => {
+			const inner = this.content(it.content, `${base}.${it.id}`);
+			return this.cell(inner, Math.max(CELL, inner.w + 20), 30, `${base}.${it.id}`, "sv-cell sv-chip", it.tone, 15);
+		});
+		const rows = [];
+		chips.forEach((c, i) => (rows[Math.floor(i / per)] ??= []).push(c));
+		const inner = new Laid();
+		let y = 0;
+		for (const row of rows) {
+			let x = 0;
+			for (const c of row) {
+				inner.add(c, x, y);
+				x += c.w + 6;
+			}
+			y += 36;
+		}
+		if (!items.length) inner.add(this.textBox("∅", FONT, "sv-empty", base), 0, 6);
+		l.w = Math.max(56, inner.w + 18);
+		l.h = Math.max(42, inner.h + 18);
+		l.prims.push({
+			t: "rect",
+			x: 0,
+			y: 0,
+			w: l.w,
+			h: l.h,
+			r: 16,
+			cls: "sv-set" + toneCls(tone),
+			id: base
+		});
+		l.anchors.set(base, {
+			x: 0,
+			y: 0,
+			w: l.w,
+			h: l.h
+		});
+		return l.add(inner, (l.w - inner.w) / 2, (l.h - inner.h) / 2);
+	}
+	/** A stack, open at the top: items listed bottom first, the last one on top, "top" pointing at it. */
+	stack(items, base, tone) {
+		const l = new Laid(), pad = 5;
+		const col = items.length ? this.cells([...items].reverse(), base, "column", null, "sv-cell", tone, 4) : new Laid();
+		if (!items.length) {
+			col.w = 56;
+			col.h = CELL;
+		}
+		l.add(col, pad, 11);
+		const w = col.w + 10, h = col.h + 10 + 6;
+		l.prims.push({
+			t: "path",
+			pts: [
+				{
+					x: 0,
+					y: 0
+				},
+				{
+					x: 0,
+					y: h
+				},
+				{
+					x: w,
+					y: h
+				},
+				{
+					x: w,
+					y: 0
+				}
+			],
+			kind: "round",
+			cls: "sv-container" + toneCls(tone),
+			id: base
+		});
+		l.anchors.set(base, {
+			x: 0,
+			y: 0,
+			w,
+			h
+		});
+		if (items.length) this.mark(l, `${base}.${items[items.length - 1].id}`, "top", "right");
+		l.w = w;
+		l.h = h;
+		return l.fit();
+	}
+	/** A queue as a tube: items listed front first; a deque says both ends take and give. */
+	queue(items, base, deque, tone) {
+		const l = new Laid(), pad = 5;
+		const row = items.length ? this.cells(items, base, "row", null, "sv-cell", tone, 4) : new Laid();
+		if (!items.length) {
+			row.w = 72;
+			row.h = CELL;
+		}
+		l.add(row, 19, pad);
+		const x0 = 14, x1 = 14 + row.w + 10, h = row.h + 10;
+		l.prims.push({
+			t: "path",
+			pts: [{
+				x: x0,
+				y: 0
+			}, {
+				x: x1,
+				y: 0
+			}],
+			kind: "line",
+			cls: "sv-container" + toneCls(tone),
+			id: base
+		});
+		l.prims.push({
+			t: "path",
+			pts: [{
+				x: x0,
+				y: h
+			}, {
+				x: x1,
+				y: h
+			}],
+			kind: "line",
+			cls: "sv-container" + toneCls(tone)
+		});
+		l.anchors.set(base, {
+			x: x0,
+			y: 0,
+			w: x1 - x0,
+			h
+		});
+		const arrow = (from, to) => l.prims.push(...arrowPrims([{
+			x: from,
+			y: h / 2
+		}, {
+			x: to,
+			y: h / 2
+		}], "sv-flow", 5));
+		arrow(16, 2);
+		arrow(x1 + 14, x1 + 2);
+		if (deque) {
+			arrow(2, 16);
+			arrow(x1 + 2, x1 + 14);
+		}
+		if (items.length) {
+			this.mark(l, `${base}.${items[0].id}`, "front", "bottom");
+			if (items.length > 1) this.mark(l, `${base}.${items[items.length - 1].id}`, "back", "bottom");
+		}
+		l.w = x1 + 14;
+		l.h = h;
+		return l.fit();
+	}
+	/** A small built-in label beside an element ("top", "front", "head"), with an arrow to it. */
+	mark(l, path, text, side) {
+		const a = l.anchors.get(path);
+		if (!a) return;
+		placePointer(this.m, l.prims, l.obstacles, a, path, text, side, void 0, true);
+	}
+	matrix(s) {
+		const l = new Laid(), gap = 3;
+		const inner = s.rows.map((row, r) => row.map((c) => this.content(c.content, `${s.id}.${r}.${c.id}`)));
+		const W = Math.max(CELL, ...inner.flat().map((i) => i.w + 16)), H = Math.max(CELL, ...inner.flat().map((i) => i.h + 12));
+		const ncols = Math.max(0, ...s.rows.map((r) => r.length));
+		const colLabels = s.colLabels ?? (s.indices ? Array.from({ length: ncols }, (_, i) => String(i)) : null);
+		const rowLabels = s.rowLabels ?? (s.indices ? s.rows.map((_, i) => String(i)) : null);
+		const left = rowLabels ? Math.max(...rowLabels.map((t) => this.m.text(t, 10))) + 8 : 0, top = colLabels ? 16 : 0;
+		colLabels?.forEach((t, c) => {
+			const b = this.textBox(t, 10, "sv-index", `${s.id}#col${c}`);
+			l.add(b, left + c * (W + gap) + (W - b.w) / 2, 0);
+		});
+		s.rows.forEach((row, r) => {
+			const y = top + r * (H + gap);
+			const rl = rowLabels?.[r];
+			if (rl !== void 0) {
+				const b = this.textBox(rl, 10, "sv-index", `${s.id}#row${r}`);
+				l.add(b, left - 8 - b.w, y + (H - b.h) / 2);
+			}
+			row.forEach((c, k) => l.add(this.cell(inner[r][k], W, H, `${s.id}.${r}.${c.id}`, "sv-cell", c.tone ?? s.tone, 3), left + k * (W + gap), y));
+			if (row.length) l.anchors.set(`${s.id}.${r}`, {
+				x: left,
+				y,
+				w: row.length * (W + gap) - gap,
+				h: H
+			});
+		});
+		if (!s.rows.length) l.add(this.cell(this.textBox("empty", SMALL, "sv-empty", s.id), 64, CELL, `${s.id}#empty`, "sv-cell sv-placeholder"), 0, 0);
+		return normalize(l);
+	}
+	/**
+	* Entries as rows of key → value (dir column, the default), or as columns of key over value (dir row): a value
+	* may hold a whole shape.
+	*/
+	map(entries, base, dir, tone) {
+		const l = new Laid();
+		if (!entries.length) return l.add(this.cell(this.textBox("{ }", FONT, "sv-empty", base), 72, CELL, `${base}#empty`, "sv-cell sv-placeholder"), 0, 0);
+		const keys = entries.map((e) => this.content(e.key, `${base}.${e.id}.key`));
+		const vals = entries.map((e) => this.content(e.value, `${base}.${e.id}.value`));
+		if (dir === "row") {
+			const W = Math.max(40, ...keys.map((k) => k.w + 18), ...vals.map((v) => v.w + 18));
+			const KH = Math.max(30, ...keys.map((k) => k.h + 12)), VH = Math.max(CELL, ...vals.map((v) => v.h + 14));
+			entries.forEach((e, i) => {
+				const path = `${base}.${e.id}`, x = i * (W + 5);
+				l.add(this.cell(keys[i], W, KH, `${path}.key`, "sv-cell sv-key", e.tone ?? tone, 4), x, 0);
+				l.add(this.cell(vals[i], W, VH, `${path}.value`, "sv-cell", e.tone ?? tone, 4), x, KH + 3);
+				l.anchors.set(path, {
+					x,
+					y: 0,
+					w: W,
+					h: KH + 3 + VH
+				});
+			});
+			return l.fit();
+		}
+		const KW = Math.max(CELL, ...keys.map((k) => k.w + 18)), VW = Math.max(40, ...vals.map((v) => v.w + 18));
+		let y = 0;
+		entries.forEach((e, i) => {
+			const h = Math.max(CELL, keys[i].h + 14, vals[i].h + 14), path = `${base}.${e.id}`;
+			l.add(this.cell(keys[i], KW, h, `${path}.key`, "sv-cell sv-key", e.tone ?? tone, 4), 0, y);
+			l.add(this.cell(vals[i], VW, h, `${path}.value`, "sv-cell", e.tone ?? tone, 4), KW + 3, y);
+			l.anchors.set(path, {
+				x: 0,
+				y,
+				w: KW + 3 + VW,
+				h
+			});
+			y += h + 4;
+		});
+		return l.fit();
+	}
+	/** Nodes left to right with their next (and prev) arrows; head and tail named above the ends. */
+	list(s) {
+		const l = new Laid(), gap = s.doubly ? 38 : 30;
+		const nodes = s.items.map((it) => {
+			const path = `${s.id}.${it.id}`;
+			if (it.fields?.length) {
+				const f = this.fields(it.fields, path, "row", false);
+				const n = new Laid();
+				n.w = f.w;
+				n.h = f.h;
+				n.prims.push({
+					t: "rect",
+					x: 0,
+					y: 0,
+					w: f.w,
+					h: f.h,
+					r: 5,
+					cls: "sv-node-box" + toneCls(it.tone ?? s.tone),
+					id: path
+				});
+				n.anchors.set(path, {
+					x: 0,
+					y: 0,
+					w: f.w,
+					h: f.h
+				});
+				n.obstacles.push({
+					x: 0,
+					y: 0,
+					w: f.w,
+					h: f.h,
+					owner: path
+				});
+				return n.add(f, 0, 0);
+			}
+			const inner = this.content(it.content, path);
+			return this.cell(inner, Math.max(40, inner.w + 20), Math.max(CELL, inner.h + 14), path, "sv-cell sv-node-box", it.tone ?? s.tone);
+		});
+		const H = Math.max(CELL, ...nodes.map((n) => n.h));
+		const first = s.items[0];
+		const legend = first?.fields?.some((f) => f.name) ? 14 : 0;
+		const nil = (x) => {
+			const t = this.textBox("∅", 14, "sv-nil", `${s.id}#nil`);
+			l.add(t, x, legend + (H - t.h) / 2);
+			return t.w;
+		};
+		let x = 0;
+		if (s.nil && s.doubly && nodes.length) {
+			x += nil(0) + 4;
+			l.prims.push(...arrowPrims([{
+				x: x + gap - 6,
+				y: legend + H / 2 + 5
+			}, {
+				x: x - 2,
+				y: legend + H / 2 + 5
+			}], "sv-edge", 6));
+			x += gap - 4;
+		}
+		nodes.forEach((n, i) => {
+			l.add(n, x, legend + (H - n.h) / 2);
+			if (i === 0 && legend) first.fields.forEach((f) => {
+				const a = l.anchors.get(`${s.id}.${first.id}.${f.id}`);
+				if (a && f.name) l.add(this.textBox(f.name, 9.5, "sv-field-name", `${s.id}.${first.id}#legend`), a.x + (a.w - this.m.text(f.name, 9.5)) / 2, 0);
+			});
+			x += n.w;
+			if (i < nodes.length - 1 || s.nil) {
+				this.links(l, x, x + gap, legend + H / 2, s.doubly, s.doubly && i < nodes.length - 1);
+				x += gap;
+			}
+		});
+		if (s.nil) x += nil(x + 2) + 2;
+		if (!nodes.length) {
+			x += this.textBox("∅", 14, "sv-nil", s.id).w;
+			nil(0);
+		}
+		l.w = x;
+		l.h = legend + H;
+		l.anchors.set(s.id, {
+			x: 0,
+			y: legend,
+			w: x,
+			h: H
+		});
+		if (s.head && s.items.length) this.mark(l, `${s.id}.${s.items[0].id}`, s.head, "bottom");
+		if (s.tail && s.items.length) this.mark(l, `${s.id}.${s.items[s.items.length - 1].id}`, s.tail, "bottom");
+		return normalize(l);
+	}
+	/** The arrows between two list nodes: next along the middle, or next above and prev below when doubly linked. */
+	links(l, x0, x1, y, doubly, back) {
+		const off = doubly ? 5 : 0;
+		l.obstacles.push({
+			x: x0 + 2,
+			y: y - off - 4,
+			w: x1 - x0 - 4,
+			h: 2 * off + 8,
+			owner: "#list-link"
+		});
+		l.prims.push(...arrowPrims([{
+			x: x0 + 2,
+			y: y - off
+		}, {
+			x: x1 - 2,
+			y: y - off
+		}], "sv-edge", 6));
+		if (back) l.prims.push(...arrowPrims([{
+			x: x1 - 2,
+			y: y + off
+		}, {
+			x: x0 + 2,
+			y: y + off
+		}], "sv-edge", 6));
+	}
+	/**
+	* A tree, top down. A binary tree places nodes in in-order (so a missing child keeps its side and a search tree
+	* reads sorted left to right); any other tree centers each parent over its children.
+	*/
+	tree(root, base, binary, trie) {
+		const l = new Laid();
+		if (!root) return l.add(this.textBox("∅ (empty)", FONT, "sv-empty", base), 0, 0);
+		const nodes = [];
+		const inner = /* @__PURE__ */ new Map();
+		const visit = (n, d, p) => {
+			inner.set(n, this.content(n.content, `${base}.${n.id}`));
+			nodes.push({
+				n,
+				depth: d,
+				parent: p,
+				x: 0
+			});
+			n.children.forEach((c) => c && visit(c, d + 1, n));
+		};
+		visit(root, 0, null);
+		const R = Math.max(trie ? 13 : 17, ...[...inner.values()].map((i) => Math.max(i.w, i.h) / 2 + 8));
+		const step = 2 * R + (trie ? 16 : 14), levelH = 2 * R + 34;
+		const pos = /* @__PURE__ */ new Map();
+		if (binary) {
+			let i = 0;
+			const inorder = (n, d) => {
+				if (!n) return;
+				inorder(n.children[0] ?? null, d + 1);
+				pos.set(n, {
+					x: i++ * step,
+					y: d * levelH
+				});
+				inorder(n.children[1] ?? null, d + 1);
+			};
+			inorder(root, 0);
+		} else {
+			let next = 0;
+			const place = (n, d) => {
+				const kids = n.children.filter((c) => !!c);
+				const x = kids.length ? (() => {
+					const xs = kids.map((c) => place(c, d + 1));
+					return (xs[0] + xs[xs.length - 1]) / 2;
+				})() : next++ * step;
+				pos.set(n, {
+					x,
+					y: d * levelH
+				});
+				return x;
+			};
+			place(root, 0);
+		}
+		for (const { n, parent } of nodes) if (parent) {
+			const a = pos.get(parent), b = pos.get(n);
+			const pa = {
+				x: a.x + R,
+				y: a.y + R
+			}, pb = {
+				x: b.x + R,
+				y: b.y + R
+			};
+			const d = dist(pa, pb), ux = (pb.x - pa.x) / d, uy = (pb.y - pa.y) / d;
+			l.prims.push({
+				t: "path",
+				pts: [{
+					x: pa.x + ux * R,
+					y: pa.y + uy * R
+				}, {
+					x: pb.x - ux * R,
+					y: pb.y - uy * R
+				}],
+				kind: "line",
+				cls: "sv-edge",
+				id: `${base}.${n.id}#edge`
+			});
+		}
+		for (const { n } of nodes) {
+			const p = pos.get(n), path = `${base}.${n.id}`;
+			const c = new Laid();
+			c.w = c.h = 2 * R;
+			c.prims.push({
+				t: "circle",
+				cx: R,
+				cy: R,
+				r: R,
+				cls: "sv-node" + toneCls(n.tone) + (trie && n === root ? " sv-root" : ""),
+				id: path
+			});
+			if (n.end) c.prims.push({
+				t: "circle",
+				cx: R,
+				cy: R,
+				r: R - 3.5,
+				cls: "sv-node-end"
+			});
+			c.anchors.set(path, {
+				x: 0,
+				y: 0,
+				w: 2 * R,
+				h: 2 * R,
+				round: true
+			});
+			c.obstacles.push({
+				x: 0,
+				y: 0,
+				w: 2 * R,
+				h: 2 * R,
+				owner: path
+			});
+			const i = inner.get(n);
+			c.add(i, R - i.w / 2, R - i.h / 2);
+			l.add(c, p.x, p.y);
+		}
+		return normalize(l);
+	}
+	graph(nodes, edges, base, layout, dir) {
+		const l = new Laid();
+		if (!nodes.length) return l.add(this.textBox("∅ (no vertices)", FONT, "sv-empty", base), 0, 0);
+		const inner = new Map(nodes.map((n) => [n.id, this.content(n.content, `${base}.${n.id}`)]));
+		const R = Math.max(17, ...[...inner.values()].map((i) => Math.max(i.w, i.h) / 2 + 8));
+		const pos = graphPositions(nodes, edges, layout, dir, R);
+		const centerOf = (id) => ({
+			x: pos.get(id).x + R,
+			y: pos.get(id).y + R
+		});
+		const pairs = new Set(edges.map((e) => `${e.from}>${e.to}`));
+		for (const e of edges) {
+			const a = centerOf(e.from), b = centerOf(e.to);
+			if (e.from === e.to) {
+				const pts = [
+					{
+						x: a.x + R * .5,
+						y: a.y - R * .87
+					},
+					{
+						x: a.x + R * .9,
+						y: a.y - 2.6 * R
+					},
+					{
+						x: a.x - R * .9,
+						y: a.y - 2.6 * R
+					},
+					{
+						x: a.x - R * .5,
+						y: a.y - R * .87
+					}
+				];
+				l.prims.push({
+					t: "path",
+					pts,
+					kind: "cubic",
+					cls: `sv-edge line-${e.line}${toneCls(e.tone)}`,
+					id: `${base}.${e.id}`
+				});
+				continue;
+			}
+			let bow = e.directed && pairs.has(`${e.to}>${e.from}`) ? 14 : 0;
+			const others = nodes.filter((n) => n.id !== e.from && n.id !== e.to).map((n) => centerOf(n.id));
+			const blocked = (k) => {
+				const c = control(a, b, k);
+				for (let t = .1; t < .95; t += .05) {
+					const p = {
+						x: (1 - t) * (1 - t) * a.x + 2 * (1 - t) * t * c.x + t * t * b.x,
+						y: (1 - t) * (1 - t) * a.y + 2 * (1 - t) * t * c.y + t * t * b.y
+					};
+					if (others.some((o) => dist(o, p) < R + 5)) return true;
+				}
+				return false;
+			};
+			if (blocked(bow)) bow = [
+				R + 12,
+				-(R + 12),
+				2 * R + 20,
+				-(2 * R + 20),
+				3 * R + 30
+			].find((k) => !blocked(k)) ?? bow;
+			const c = control(a, b, bow);
+			const pa = boundaryPoint({
+				x: a.x - R,
+				y: a.y - R,
+				w: 2 * R,
+				h: 2 * R,
+				round: true
+			}, bow ? c : b);
+			const pb = boundaryPoint({
+				x: b.x - R,
+				y: b.y - R,
+				w: 2 * R,
+				h: 2 * R,
+				round: true
+			}, bow ? c : a);
+			const cls = `sv-edge line-${e.line}${toneCls(e.tone)}`;
+			const pts = bow ? [
+				pa,
+				control(pa, pb, bow * .9),
+				pb
+			] : [pa, pb];
+			if (e.directed) l.prims.push(...arrowPrims(pts, cls, 7, bow ? "quad" : "line", `${base}.${e.id}`));
+			else l.prims.push({
+				t: "path",
+				pts,
+				kind: bow ? "quad" : "line",
+				cls,
+				id: `${base}.${e.id}`
+			});
+			if (e.label !== void 0) {
+				const m = bow ? {
+					x: .25 * pa.x + .5 * pts[1].x + .25 * pb.x,
+					y: .25 * pa.y + .5 * pts[1].y + .25 * pb.y
+				} : {
+					x: (pa.x + pb.x) / 2,
+					y: (pa.y + pb.y) / 2
+				};
+				const t = this.textBox(e.label, 11, "sv-weight", `${base}.${e.id}`);
+				l.prims.push({
+					t: "rect",
+					x: m.x - t.w / 2 - 3,
+					y: m.y - t.h / 2,
+					w: t.w + 6,
+					h: t.h,
+					r: 3,
+					cls: "sv-label-bg"
+				});
+				l.add(t, m.x - t.w / 2, m.y - t.h / 2);
+			}
+		}
+		for (const n of nodes) {
+			const p = pos.get(n.id), path = `${base}.${n.id}`, i = inner.get(n.id);
+			const c = new Laid();
+			c.w = c.h = 2 * R;
+			c.prims.push({
+				t: "circle",
+				cx: R,
+				cy: R,
+				r: R,
+				cls: "sv-node" + toneCls(n.tone),
+				id: path
+			});
+			c.anchors.set(path, {
+				x: 0,
+				y: 0,
+				w: 2 * R,
+				h: 2 * R,
+				round: true
+			});
+			c.obstacles.push({
+				x: 0,
+				y: 0,
+				w: 2 * R,
+				h: 2 * R,
+				owner: path
+			});
+			c.add(i, R - i.w / 2, R - i.h / 2);
+			l.add(c, p.x, p.y);
+		}
+		return normalize(l);
+	}
+};
+/** The control point bowing the segment a→b sideways by `k` (to its left for positive k). */
+var control = (a, b, k) => {
+	const d = dist(a, b) || 1;
+	return {
+		x: (a.x + b.x) / 2 - (b.y - a.y) / d * k * 2,
+		y: (a.y + b.y) / 2 + (b.x - a.x) / d * k * 2
+	};
+};
+/**
+* Where a graph's vertices go (top-left of each, R its radius). Layered: ranks by breadth-first distance from the
+* sources, then each rank ordered by its neighbors' mean position over a few sweeps, which keeps crossings down.
+*/
+function graphPositions(nodes, edges, layout, dir, R) {
+	const pos = /* @__PURE__ */ new Map(), D = 2 * R;
+	if (layout === "grid") {
+		let auto = 0;
+		for (const n of nodes) {
+			const [c, r] = n.at ?? [auto++, -1];
+			pos.set(n.id, {
+				x: c * (D + 44),
+				y: (r < 0 ? 0 : r) * (D + 44)
+			});
+		}
+		return pos;
+	}
+	if (layout === "row") {
+		nodes.forEach((n, i) => pos.set(n.id, {
+			x: i * (D + 40),
+			y: 0
+		}));
+		return pos;
+	}
+	if (layout === "circle") {
+		const radius = Math.max(D + 10, nodes.length * (D + 26) / (2 * Math.PI));
+		nodes.forEach((n, i) => {
+			const t = -Math.PI / 2 + 2 * Math.PI * i / nodes.length;
+			pos.set(n.id, {
+				x: radius + radius * Math.cos(t),
+				y: radius + radius * Math.sin(t)
+			});
+		});
+		return pos;
+	}
+	const ids = nodes.map((n) => n.id), out = new Map(ids.map((id) => [id, []])), into = new Map(ids.map((id) => [id, []]));
+	const directed = edges.some((e) => e.directed);
+	for (const e of edges) if (e.from !== e.to) {
+		out.get(e.from).push(e.to);
+		into.get(e.to).push(e.from);
+	}
+	const rank = /* @__PURE__ */ new Map();
+	const next = (v) => directed ? out.get(v) : [...out.get(v), ...into.get(v)];
+	const sources = directed ? ids.filter((v) => !into.get(v).length) : [];
+	for (const start of [...sources, ...ids]) {
+		if (rank.has(start)) continue;
+		rank.set(start, 0);
+		const queue = [start];
+		while (queue.length) {
+			const v = queue.shift();
+			for (const w of next(v)) if (!rank.has(w)) {
+				rank.set(w, rank.get(v) + 1);
+				queue.push(w);
+			}
+		}
+	}
+	const layers = [];
+	for (const v of ids) (layers[rank.get(v)] ??= []).push(v);
+	const order = /* @__PURE__ */ new Map();
+	const setOrder = () => layers.forEach((layer) => layer?.forEach((v, i) => order.set(v, i)));
+	setOrder();
+	const nbrs = (v) => [...out.get(v), ...into.get(v)];
+	for (let sweep = 0; sweep < 6; sweep++) {
+		const range = sweep % 2 === 0 ? layers.keys() : [...layers.keys()].reverse();
+		for (const r of range) {
+			const layer = layers[r];
+			if (!layer) continue;
+			const near = sweep % 2 === 0 ? r - 1 : r + 1;
+			const bary = new Map(layer.map((v) => {
+				const ns = nbrs(v).filter((w) => rank.get(w) === near);
+				return [v, ns.length ? ns.reduce((s, w) => s + order.get(w), 0) / ns.length : order.get(v)];
+			}));
+			layer.sort((a, b) => bary.get(a) - bary.get(b) || order.get(a) - order.get(b));
+			layer.forEach((v, i) => order.set(v, i));
+		}
+	}
+	const widest = Math.max(...layers.map((l) => l?.length ?? 0));
+	const across = D + 34, along = D + 46;
+	layers.forEach((layer, r) => layer?.forEach((v, i) => {
+		const a = (i + (widest - layer.length) / 2) * across, b = r * along;
+		pos.set(v, dir === "down" ? {
+			x: a,
+			y: b
+		} : {
+			x: b,
+			y: a
+		});
+	}));
+	return pos;
+}
+/** A path ending in an arrowhead at its last point; the line stops at the head's base so it doesn't poke through. */
+function arrowPrims(pts, cls, size = 7, kind = "line", id) {
+	const tip = pts[pts.length - 1], from = pts[pts.length - 2];
+	const d = dist(from, tip) || 1, ux = (tip.x - from.x) / d, uy = (tip.y - from.y) / d;
+	const base = {
+		x: tip.x - ux * size,
+		y: tip.y - uy * size
+	}, half = size * .5;
+	const p = {
+		t: "path",
+		pts: [...pts.slice(0, -1), {
+			x: tip.x - ux * (size - 1),
+			y: tip.y - uy * (size - 1)
+		}],
+		kind,
+		cls
+	};
+	if (id) p.id = id;
+	return [p, {
+		t: "path",
+		pts: [
+			tip,
+			{
+				x: base.x - uy * half,
+				y: base.y + ux * half
+			},
+			{
+				x: base.x + uy * half,
+				y: base.y - ux * half
+			}
+		],
+		kind: "closed",
+		cls: cls.replace(/\bsv-(edge|link|flow|pointer)\b/, "sv-head")
+	}];
+}
+/** Shift a piece so nothing it draws (row indices left of a column, say) lies above or left of its origin. */
+function normalize(l) {
+	const b = primBounds(l.prims);
+	if (!b || b.x >= 0 && b.y >= 0) return l.fit();
+	const out = new Laid();
+	out.add(l, -Math.min(0, b.x), -Math.min(0, b.y));
+	return out.fit();
+}
+var SIDE_DIR = {
+	top: {
+		x: 0,
+		y: -1
+	},
+	bottom: {
+		x: 0,
+		y: 1
+	},
+	left: {
+		x: -1,
+		y: 0
+	},
+	right: {
+		x: 1,
+		y: 0
+	}
+};
+/**
+* A label pointing at an element from one side: the arrow starts past whatever already sits right next to the
+* element on that side (its index, another pointer), so it points at the element without crossing anything.
+*/
+function placePointer(m, prims, obstacles, a, owner, text, side, tone, small = false) {
+	const d = SIDE_DIR[side], size = small ? 10.5 : 11.5;
+	const tw = m.text(text, size), th = size * 1.35;
+	const c = center(a);
+	const edge = {
+		x: c.x + d.x * a.w / 2,
+		y: c.y + d.y * a.h / 2
+	};
+	const strip = (from, to) => d.y ? {
+		x: c.x - 3,
+		y: d.y > 0 ? edge.y + from : edge.y - to,
+		w: 6,
+		h: to - from
+	} : {
+		x: d.x > 0 ? edge.x + from : edge.x - to,
+		y: c.y - 3,
+		w: to - from,
+		h: 6
+	};
+	let start = 2;
+	for (let guard = 0; guard < 20; guard++) {
+		const hit = obstacles.find((o) => o.owner !== owner && overlaps$1(strip(start, start + 3), o));
+		if (!hit) break;
+		start = d.y > 0 ? hit.y + hit.h - edge.y + 2 : d.y < 0 ? edge.y - hit.y + 2 : d.x > 0 ? hit.x + hit.w - edge.x + 2 : edge.x - hit.x + 2;
+	}
+	let out = start + (small ? 12 : 16);
+	const labelRect = (o) => d.y ? {
+		x: c.x - tw / 2,
+		y: d.y > 0 ? edge.y + o + 2 : edge.y - o - 2 - th,
+		w: tw,
+		h: th
+	} : {
+		x: d.x > 0 ? edge.x + o + 3 : edge.x - o - 3 - tw,
+		y: c.y - th / 2,
+		w: tw,
+		h: th
+	};
+	for (let guard = 0; guard < 12 && obstacles.some((o) => overlaps$1(inflate(labelRect(out), 1), o)); guard++) out += th;
+	const tail = {
+		x: edge.x + d.x * out,
+		y: edge.y + d.y * out
+	}, tip = {
+		x: edge.x + d.x * start,
+		y: edge.y + d.y * start
+	};
+	const cls = `sv-pointer${toneCls(tone)}`;
+	prims.push(...arrowPrims([tail, tip], cls, small ? 5 : 6));
+	const r = labelRect(out);
+	prims.push({
+		t: "text",
+		x: r.x + r.w / 2,
+		y: r.y + r.h / 2,
+		text,
+		size,
+		cls: `sv-pointer-label${toneCls(tone)}`,
+		anchor: "middle"
+	});
+	obstacles.push({
+		...r,
+		owner: `${owner}#pointer`
+	}, {
+		...union(null, {
+			x: Math.min(tail.x, tip.x) - 2,
+			y: Math.min(tail.y, tip.y) - 2,
+			w: Math.abs(tail.x - tip.x) + 4,
+			h: Math.abs(tail.y - tip.y) + 4
+		}),
+		owner: `${owner}#pointer`
+	});
+}
+/** The span of elements from one to another (a range in an array, a block of a matrix). */
+function spanOf(anchors, from, to) {
+	const a = anchors.get(from), b = anchors.get(to);
+	return a && b ? union(a, b) : null;
+}
+/** Lay out a whole diagram: shapes, then ranges and pointers beside them, highlights on them, links between them. */
+function layoutDiagram(d, measure = estimateMeasure) {
+	const e = new Engine(measure);
+	const l = e.shape(d.root);
+	const under = [];
+	for (const h of d.highlights) for (const t of h.targets) {
+		const marked = l.prims.filter((p) => "id" in p && p.id === t && p.t !== "text");
+		if (marked.length && h.style === "fill") for (const p of marked) p.cls += ` hl hl-${h.tone}`;
+		else {
+			const a = l.anchors.get(t);
+			if (!a) continue;
+			const r = inflate(a, 4);
+			if (h.style === "fill") under.push({
+				t: "rect",
+				...r,
+				r: 7,
+				cls: `sv-shade tone-${h.tone}`
+			});
+			else l.prims.push(a.round ? {
+				t: "circle",
+				cx: a.x + a.w / 2,
+				cy: a.y + a.h / 2,
+				r: a.w / 2 + 4,
+				cls: `sv-outline tone-${h.tone}`
+			} : {
+				t: "rect",
+				...r,
+				r: 7,
+				cls: `sv-outline tone-${h.tone}`
+			});
+		}
+	}
+	for (const r of d.ranges) {
+		const span = spanOf(l.anchors, r.from, r.to);
+		if (!span) continue;
+		const tone = r.tone ?? "accent";
+		if (r.style === "shade") under.push({
+			t: "rect",
+			...inflate(span, 3),
+			r: 7,
+			cls: `sv-shade tone-${tone}`
+		});
+		else if (r.style === "box") l.prims.push({
+			t: "rect",
+			...inflate(span, 4),
+			r: 7,
+			cls: `sv-range-box tone-${tone}`
+		});
+		if (r.style !== "bracket" && r.label === void 0) continue;
+		const d0 = SIDE_DIR[r.side], horizontal = d0.y !== 0;
+		let off = 4;
+		const band = (o) => horizontal ? {
+			x: span.x + 2,
+			y: d0.y > 0 ? span.y + span.h + o : span.y - o - 8,
+			w: span.w - 4,
+			h: 8
+		} : {
+			x: d0.x > 0 ? span.x + span.w + o : span.x - o - 8,
+			y: span.y + 2,
+			w: 8,
+			h: span.h - 4
+		};
+		for (let guard = 0; guard < 20; guard++) {
+			const hit = l.obstacles.find((o) => overlaps$1(band(off), o) && !contains(span, o));
+			if (!hit) break;
+			off = horizontal ? d0.y > 0 ? hit.y + hit.h - span.y - span.h + 3 : span.y - hit.y + 3 : d0.x > 0 ? hit.x + hit.w - span.x - span.w + 3 : span.x - hit.x + 3;
+		}
+		const b = band(off), cls = `sv-range tone-${tone}`;
+		if (r.style === "bracket") {
+			const pts = horizontal ? d0.y > 0 ? [
+				{
+					x: b.x,
+					y: b.y
+				},
+				{
+					x: b.x,
+					y: b.y + 6
+				},
+				{
+					x: b.x + b.w,
+					y: b.y + 6
+				},
+				{
+					x: b.x + b.w,
+					y: b.y
+				}
+			] : [
+				{
+					x: b.x,
+					y: b.y + 8
+				},
+				{
+					x: b.x,
+					y: b.y + 2
+				},
+				{
+					x: b.x + b.w,
+					y: b.y + 2
+				},
+				{
+					x: b.x + b.w,
+					y: b.y + 8
+				}
+			] : d0.x > 0 ? [
+				{
+					x: b.x,
+					y: b.y
+				},
+				{
+					x: b.x + 6,
+					y: b.y
+				},
+				{
+					x: b.x + 6,
+					y: b.y + b.h
+				},
+				{
+					x: b.x,
+					y: b.y + b.h
+				}
+			] : [
+				{
+					x: b.x + 8,
+					y: b.y
+				},
+				{
+					x: b.x + 2,
+					y: b.y
+				},
+				{
+					x: b.x + 2,
+					y: b.y + b.h
+				},
+				{
+					x: b.x + 8,
+					y: b.y + b.h
+				}
+			];
+			l.prims.push({
+				t: "path",
+				pts,
+				kind: "round",
+				cls
+			});
+		}
+		l.obstacles.push({
+			...b,
+			owner: "#range"
+		});
+		if (r.label !== void 0) {
+			const t = e.textBox(r.label, 11.5, `sv-range-label tone-${tone}`, "#range");
+			const x = horizontal ? b.x + (b.w - t.w) / 2 : d0.x > 0 ? b.x + b.w + 4 : b.x - t.w - 4;
+			const y = horizontal ? d0.y > 0 ? b.y + b.h + 1 : b.y - t.h - 1 : b.y + (b.h - t.h) / 2;
+			l.add(t, x, y);
+		}
+	}
+	const grouped = /* @__PURE__ */ new Map();
+	for (const p of d.pointers) {
+		const k = `${p.to}|${p.side}`, g = grouped.get(k);
+		if (g) g.labels.push(p.label);
+		else grouped.set(k, {
+			to: p.to,
+			side: p.side,
+			labels: [p.label],
+			...p.tone ? { tone: p.tone } : {}
+		});
+	}
+	for (const g of grouped.values()) {
+		const a = l.anchors.get(g.to);
+		if (a) placePointer(measure, l.prims, l.obstacles, a, g.to, g.labels.join(", "), g.side, g.tone);
+	}
+	const linkPrims = routeLinks(d.links, l.anchors, l.obstacles, measure);
+	const prims = [
+		...under,
+		...l.prims,
+		...linkPrims
+	];
+	const b = primBounds(prims, measure) ?? {
+		x: 0,
+		y: 0,
+		w: 0,
+		h: 0
+	};
+	const pad = 10, dx = pad - b.x, dy = pad - b.y;
+	const anchors = new Map([...l.anchors].map(([k, a]) => [k, {
+		...a,
+		x: a.x + dx,
+		y: a.y + dy
+	}]));
+	return {
+		w: Math.ceil(b.w + 20),
+		h: Math.ceil(b.h + 20),
+		prims: prims.map((p) => shiftPrim(p, dx, dy)),
+		anchors
+	};
+}
+//#endregion
+//#region src/structure/view.ts
+/**
+* Structural diagrams, the view: a laid-out diagram drawn as SVG by this code alone. Authored text only ever
+* becomes text nodes (TeX goes through KaTeX, which builds its own markup), and every class comes from the
+* engine's fixed set, so a diagram can't bring script, markup or styles of its own. Colors are the theme's
+* variables (style.css `.sv-*`), so switching theme or palette restyles a drawn diagram without redrawing it.
+*
+* Usable anywhere: `renderStructure(host, json)` fills `host` and returns what it drew.
+*/
+var NS = "http://www.w3.org/2000/svg";
+/** The smallest a diagram is scaled to fit its host. */
+var MIN_SCALE$1 = .8;
+var f = (n) => String(Math.round(n * 10) / 10);
+/** Text measured in the font the diagram is drawn in (read off the page), TeX by typesetting it off screen. */
+function pageMeasure(host) {
+	const ctx = document.createElement("canvas").getContext("2d");
+	const family = getComputedStyle(host).fontFamily || "system-ui, sans-serif";
+	const cache = /* @__PURE__ */ new Map();
+	let probe = null;
+	const katex = window.katex;
+	return {
+		text(s, size) {
+			const k = `${size}|${s}`;
+			let w = cache.get(k);
+			if (w === void 0) {
+				if (ctx) {
+					ctx.font = `${size}px ${family}`;
+					w = ctx.measureText(s).width;
+				} else w = [...s].length * size * .56;
+				cache.set(k, w);
+			}
+			return w;
+		},
+		...katex ? { tex(tex, size) {
+			probe ??= Object.assign(document.createElement("div"), { className: "sv-math-probe" });
+			if (!probe.isConnected) document.body.append(probe);
+			probe.style.fontSize = `${size}px`;
+			try {
+				katex.render(tex, probe, {
+					throwOnError: false,
+					displayMode: false
+				});
+			} catch {
+				probe.textContent = tex;
+			}
+			let r = probe.getBoundingClientRect();
+			for (const part of probe.querySelectorAll(".katex-html, .base")) {
+				const b = part.getBoundingClientRect();
+				r = new DOMRect(Math.min(r.x, b.x), Math.min(r.y, b.y), Math.max(r.right, b.right) - Math.min(r.x, b.x), Math.max(r.bottom, b.bottom) - Math.min(r.y, b.y));
+			}
+			return {
+				w: Math.ceil(r.width) + 6,
+				h: Math.ceil(r.height) + 6
+			};
+		} } : {}
+	};
+}
+function el$6(tag, attrs) {
+	const e = document.createElementNS(NS, tag);
+	for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+	return e;
+}
+function pathData(p) {
+	const q = p.pts;
+	switch (p.kind) {
+		case "round": return roundedPath(q, 8);
+		case "cubic": return `M${f(q[0].x)},${f(q[0].y)} C${q.slice(1).map((r) => `${f(r.x)},${f(r.y)}`).join(" ")}`;
+		case "quad": return `M${f(q[0].x)},${f(q[0].y)} Q${q.slice(1).map((r) => `${f(r.x)},${f(r.y)}`).join(" ")}`;
+		case "closed": return `M${q.map((r) => `${f(r.x)},${f(r.y)}`).join(" L")} Z`;
+		default: return `M${q.map((r) => `${f(r.x)},${f(r.y)}`).join(" L")}`;
+	}
+}
+/** One primitive as an SVG element; elements carry their address as `data-id` (for hover now, transitions later). */
+function draw(p) {
+	let e;
+	switch (p.t) {
+		case "rect":
+			e = el$6("rect", {
+				x: f(p.x),
+				y: f(p.y),
+				width: f(p.w),
+				height: f(p.h),
+				rx: f(p.r)
+			});
+			break;
+		case "circle":
+			e = el$6("circle", {
+				cx: f(p.cx),
+				cy: f(p.cy),
+				r: f(p.r)
+			});
+			break;
+		case "path":
+			e = el$6("path", { d: pathData(p) });
+			break;
+		case "text":
+			e = el$6("text", {
+				x: f(p.x),
+				y: f(p.y),
+				"text-anchor": p.anchor,
+				"dominant-baseline": "central",
+				"font-size": f(p.size)
+			});
+			e.textContent = p.text;
+			break;
+		case "math": {
+			e = el$6("foreignObject", {
+				x: f(p.x),
+				y: f(p.y),
+				width: f(p.w),
+				height: f(p.h)
+			});
+			const div = document.createElement("div");
+			div.className = "sv-math";
+			div.style.fontSize = `${p.size}px`;
+			const katex = window.katex;
+			try {
+				if (katex) katex.render(p.tex, div, {
+					throwOnError: false,
+					displayMode: false
+				});
+				else div.textContent = p.tex;
+			} catch {
+				div.textContent = p.tex;
+			}
+			e.append(div);
+			break;
+		}
+	}
+	e.setAttribute("class", p.cls);
+	if ("id" in p && p.id) e.dataset.id = p.id;
+	return e;
+}
+/**
+* Draw `json` (a structure, as authored) into `host`, replacing what was there. Problems found in it are listed
+* under the diagram, which still draws whatever was sound.
+*/
+function renderStructure(host, json, opts = {}) {
+	const { diagram, problems } = normalizeDiagram(json);
+	host.replaceChildren();
+	host.classList.add("sv-host");
+	if (!diagram) {
+		const p = document.createElement("div");
+		p.className = "sv-problems";
+		p.textContent = problems.join("\n");
+		host.append(p);
+		return {
+			layout: null,
+			diagram,
+			problems,
+			svg: null
+		};
+	}
+	const figure = document.createElement("figure");
+	figure.className = "sv-figure";
+	if (diagram.title) {
+		const t = document.createElement("figcaption");
+		t.className = "sv-title";
+		t.textContent = diagram.title;
+		figure.append(t);
+	}
+	host.append(figure);
+	const layout = layoutDiagram(diagram, opts.measure ?? pageMeasure(host));
+	const svg = el$6("svg", {
+		viewBox: `0 0 ${layout.w} ${layout.h}`,
+		width: String(layout.w),
+		height: String(layout.h),
+		role: "img",
+		class: "sv-svg"
+	});
+	svg.setAttribute("aria-label", diagram.title ?? "Structure diagram");
+	svg.style.minWidth = `${Math.round(Math.min(layout.w, Math.max(240, layout.w * MIN_SCALE$1)))}px`;
+	for (const p of layout.prims) svg.append(draw(p));
+	figure.append(svg);
+	if (diagram.caption) {
+		const c = document.createElement("figcaption");
+		c.className = "sv-caption";
+		c.textContent = diagram.caption;
+		figure.append(c);
+	}
+	if (problems.length && opts.showProblems !== false) {
+		const d = document.createElement("details");
+		d.className = "sv-problems";
+		const s = document.createElement("summary");
+		s.textContent = `${problems.length} problem${problems.length > 1 ? "s" : ""} in this diagram`;
+		const pre = document.createElement("pre");
+		pre.textContent = problems.join("\n");
+		d.append(s, pre);
+		host.append(d);
+	}
+	return {
+		layout,
+		diagram,
+		problems,
+		svg
+	};
 }
 //#endregion
 //#region src/code-highlight.ts
@@ -28532,18 +31410,30 @@ function setupCodePanel() {
 	const execPane = document.createElement("div");
 	execPane.className = "code-exec-tree";
 	execPane.setAttribute("aria-label", "Execution tree");
+	const structPane = document.createElement("div");
+	structPane.className = "code-structure";
+	structPane.setAttribute("aria-label", "Structure");
 	const TOP_KEY = "algebench-code-top-view";
 	let topView = "files";
 	try {
-		if (localStorage.getItem(TOP_KEY) === "tree") topView = "tree";
+		const saved = localStorage.getItem(TOP_KEY);
+		if (saved === "tree" || saved === "structure") topView = saved;
 	} catch {}
-	const topTabs = ["files", "tree"].map((view) => {
+	const TOP_TABS = {
+		files: ["Files", "The lesson's code files"],
+		tree: ["Execution tree", "The run as a tree: each call under its caller, each loop with its iterations, growing with the code"],
+		structure: ["Structure", "The data structures this code works on, and how they relate"]
+	};
+	const topTabs = [
+		"files",
+		"tree",
+		"structure"
+	].map((view) => {
 		const b = document.createElement("button");
 		b.type = "button";
 		b.setAttribute("role", "tab");
 		b.dataset.view = view;
-		b.textContent = view === "files" ? "Files" : "Execution tree";
-		b.title = view === "files" ? "The lesson's code files" : "The run as a tree: each call under its caller, each loop with its iterations, growing with the code";
+		[b.textContent, b.title] = TOP_TABS[view];
 		b.addEventListener("click", () => {
 			topView = view;
 			try {
@@ -28554,12 +31444,29 @@ function setupCodePanel() {
 		return b;
 	});
 	topSwitch.append(...topTabs);
-	top.append(topSwitch, tree, execPane);
+	top.append(topSwitch, tree, execPane, structPane);
 	function paintTop() {
 		for (const b of topTabs) b.setAttribute("aria-selected", String(b.dataset.view === topView));
 		tree.hidden = topView !== "files";
 		execPane.hidden = topView !== "tree";
+		structPane.hidden = topView !== "structure";
 		if (topView === "tree") renderExecTree();
+		if (topView === "structure") renderStructurePane();
+	}
+	let drawnStructure = null;
+	/** The open file's diagram; redrawn only when the file (or its diagram) changes, so scrolling stays put. */
+	function renderStructurePane() {
+		const diagram = selected?.structure;
+		if (diagram === drawnStructure && structPane.childElementCount) return;
+		drawnStructure = diagram;
+		if (!diagram) {
+			const empty = document.createElement("div");
+			empty.className = "code-structure-empty";
+			empty.textContent = selected ? `No structure diagram for ${selected.path}.` : "Open a code file to see its structure.";
+			structPane.replaceChildren(empty);
+			return;
+		}
+		renderStructure(structPane, diagram);
 	}
 	const title = document.createElement("div");
 	title.className = "code-file-title";
@@ -28671,13 +31578,13 @@ function setupCodePanel() {
 	split.setAttribute("aria-orientation", "horizontal");
 	split.setAttribute("aria-label", "Resize the code");
 	split.title = "Drag to resize the code · double-click to reset";
-	const TREE_KEY = "algebench-code-tree-height";
+	const TREE_KEY = "algebench-code-tree-height-v2";
 	function setTreeHeight(px) {
 		if (px == null) {
 			top.style.removeProperty("flex");
 			return;
 		}
-		const max = Math.max(60, host.clientHeight - 160);
+		const max = host.clientHeight ? Math.max(60, host.clientHeight - 160) : Infinity;
 		top.style.flex = `0 0 ${Math.round(Math.max(60, Math.min(max, px)))}px`;
 	}
 	try {
@@ -29200,7 +32107,7 @@ function setupCodePanel() {
 		const scope = structureScope(lines), scopeKey = scope ? `${scope.from}-${scope.to}` : "all";
 		if (scopeKey !== lastScopeKey) {
 			lastScopeKey = scopeKey;
-			renderStructure(lines);
+			renderStructure$1(lines);
 		}
 		execution.textContent = bound ? signature ? "Active lines: " + signature : "No active lines at this position" : "";
 		let firstActive;
@@ -29264,7 +32171,7 @@ function setupCodePanel() {
 				settings.structureMode = "outline";
 			} else if (!on && hidingCode()) settings.structureMode = modeBeforeHiding === "blocks" || modeBeforeHiding === "outline" ? "plain" : modeBeforeHiding;
 			saveSettings();
-			renderStructure();
+			renderStructure$1();
 		}
 		veiled = on;
 		hideCode.setAttribute("aria-pressed", String(on));
@@ -29524,7 +32431,7 @@ function setupCodePanel() {
 			button.addEventListener("click", () => {
 				settings.structureMode = mode;
 				saveSettings();
-				renderStructure();
+				renderStructure$1();
 				refreshBinding();
 			});
 			wrap.append(button);
@@ -29555,7 +32462,7 @@ function setupCodePanel() {
 	function structureScope(lines) {
 		return settings.structureRunning && selected ? inlineScope(selected.source, lines) : null;
 	}
-	function renderStructure(lines = lastLines) {
+	function renderStructure$1(lines = lastLines) {
 		body.querySelectorAll(".code-section-head").forEach((n) => n.remove());
 		const all = selected ? codeSections(selected) : [];
 		const scope = structureScope(lines);
@@ -29723,7 +32630,7 @@ function setupCodePanel() {
 			saveSettings();
 			renderInline();
 			lastScopeKey = "";
-			renderStructure();
+			renderStructure$1();
 			floatLine(null);
 		};
 		down.addEventListener("click", () => set(now() - 1));
@@ -29774,7 +32681,7 @@ function setupCodePanel() {
 				saveSettings();
 				renderInline();
 				lastScopeKey = "";
-				renderStructure();
+				renderStructure$1();
 				fill();
 			});
 			const name = document.createElement("span");
@@ -30124,6 +33031,7 @@ function setupCodePanel() {
 		setCodeFocus(null);
 		titleText.textContent = file.path + " · read only";
 		body.replaceChildren();
+		if (topView === "structure") renderStructurePane();
 		if (file.activeLineExpr) try {
 			active = compileExpr(file.activeLineExpr);
 		} catch {}
@@ -30162,7 +33070,7 @@ function setupCodePanel() {
 			body.querySelectorAll(".code-line code").forEach((code) => paintTokens(code, lineTokens(tokens, Number(code.dataset.line))));
 		});
 		tree.querySelectorAll("[data-file]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.file === file.id)));
-		renderStructure();
+		renderStructure$1();
 		refreshBinding();
 		analyzeCode(file).then((analysis) => {
 			if (analysis && selected === file) {

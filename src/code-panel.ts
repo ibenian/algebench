@@ -11,6 +11,7 @@ import { fileTree, markedSegments, relatedLocations, activeCodeLines, lineAction
 import { setCodeFocus } from '/code-focus.js';
 import { execTree, nodeLines, nodePath, treeSize } from '/exec-tree.js';
 import { drawExecTree } from '/exec-tree-view.js';
+import { renderStructure as drawDiagram } from '/structure/view.js';
 import type { NodeHover } from '/exec-tree-view.js';
 /** The most lines of a node's code its tooltip shows. */
 const NODE_SNIPPET_LINES=10;
@@ -211,21 +212,42 @@ export function setupCodePanel(): void {
     const top=document.createElement('div');top.className='code-top-pane';
     const topSwitch=document.createElement('div');topSwitch.className='code-top-switch';topSwitch.setAttribute('role','tablist');
     const execPane=document.createElement('div');execPane.className='code-exec-tree';execPane.setAttribute('aria-label','Execution tree');
+    // The open file's structure diagram, as the lesson authored it (structure/, docs/structure-diagrams.md).
+    const structPane=document.createElement('div');structPane.className='code-structure';structPane.setAttribute('aria-label','Structure');
     const TOP_KEY='algebench-code-top-view';
-    let topView:'files'|'tree'='files';
-    try{if(localStorage.getItem(TOP_KEY)==='tree')topView='tree';}catch{/* storage off: files */}
-    const topTabs=(['files','tree'] as const).map(view=>{
+    type TopView='files'|'tree'|'structure';
+    let topView:TopView='files';
+    try{const saved=localStorage.getItem(TOP_KEY);if(saved==='tree'||saved==='structure')topView=saved;}catch{/* storage off: files */}
+    const TOP_TABS:Record<TopView,[string,string]>={
+        files:['Files','The lesson\'s code files'],
+        tree:['Execution tree','The run as a tree: each call under its caller, each loop with its iterations, growing with the code'],
+        structure:['Structure','The data structures this code works on, and how they relate'],
+    };
+    const topTabs=(['files','tree','structure'] as const).map(view=>{
         const b=document.createElement('button');b.type='button';b.setAttribute('role','tab');b.dataset.view=view;
-        b.textContent=view==='files'?'Files':'Execution tree';
-        b.title=view==='files'?'The lesson\'s code files':'The run as a tree: each call under its caller, each loop with its iterations, growing with the code';
+        [b.textContent,b.title]=TOP_TABS[view];
         b.addEventListener('click',()=>{topView=view;try{localStorage.setItem(TOP_KEY,view);}catch{/* not kept */}paintTop();});
         return b;
     });
-    topSwitch.append(...topTabs);top.append(topSwitch,tree,execPane);
+    topSwitch.append(...topTabs);top.append(topSwitch,tree,execPane,structPane);
     function paintTop() {
         for(const b of topTabs)b.setAttribute('aria-selected',String(b.dataset.view===topView));
-        tree.hidden=topView!=='files';execPane.hidden=topView!=='tree';
+        tree.hidden=topView!=='files';execPane.hidden=topView!=='tree';structPane.hidden=topView!=='structure';
         if(topView==='tree')renderExecTree();
+        if(topView==='structure')renderStructurePane();
+    }
+    let drawnStructure:unknown=null;
+    /** The open file's diagram; redrawn only when the file (or its diagram) changes, so scrolling stays put. */
+    function renderStructurePane() {
+        const diagram=selected?.structure;
+        if(diagram===drawnStructure&&structPane.childElementCount)return;
+        drawnStructure=diagram;
+        if(!diagram){
+            const empty=document.createElement('div');empty.className='code-structure-empty';
+            empty.textContent=selected?`No structure diagram for ${selected.path}.`:'Open a code file to see its structure.';
+            structPane.replaceChildren(empty);return;
+        }
+        drawDiagram(structPane,diagram);
     }
     const title=document.createElement('div');title.className='code-file-title';
     const titleText=document.createElement('span');titleText.className='code-file-path';
@@ -296,10 +318,12 @@ export function setupCodePanel(): void {
     // its usual height; a drag gives it more or less room (kept per browser), a double-click restores it.
     const split=document.createElement('div');split.className='code-tree-resize';split.setAttribute('role','separator');
     split.setAttribute('aria-orientation','horizontal');split.setAttribute('aria-label','Resize the code');split.title='Drag to resize the code · double-click to reset';
-    const TREE_KEY='algebench-code-tree-height';
+    // v2: the default became a quarter of the height; heights dragged before that are left behind.
+    const TREE_KEY='algebench-code-tree-height-v2';
     function setTreeHeight(px:number|null) {
         if(px==null){top.style.removeProperty('flex');return;}
-        const max=Math.max(60,host!.clientHeight-160);
+        // Restored while the Code tab is hidden, the host has no height yet: nothing to clamp against.
+        const max=host!.clientHeight?Math.max(60,host!.clientHeight-160):Infinity;
         top.style.flex=`0 0 ${Math.round(Math.max(60,Math.min(max,px)))}px`;
     }
     try{const saved=Number(localStorage.getItem(TREE_KEY));if(saved>0)setTreeHeight(saved);}catch{/* storage off: the default height */}
@@ -1282,6 +1306,7 @@ export function setupCodePanel(): void {
     function open(file: CodeFile) {
         selected=file;references=[];codeCalls=[];codeUses=[];finding=null;lastScopeKey='';lastExecution='';lastLines=new Set();first=last=0;excerpt='';actions.hidden=targets.hidden=true;active=null;setCodeFocus(null);
         titleText.textContent=file.path+' · read only';body.replaceChildren();
+        if(topView==='structure')renderStructurePane();
         if(file.activeLineExpr)try{active=compileExpr(file.activeLineExpr);}catch{/* invalid expressions leave source readable */}
         file.source.split('\n').forEach((text,i)=>{
             const row=document.createElement('div');row.className='code-line';row.dataset.line=String(i+1);

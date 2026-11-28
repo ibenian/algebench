@@ -1490,6 +1490,80 @@ export type Vec3Number11 = [number, number, number];
  */
 export type Range3D2 = [[number, number], [number, number], [number, number]];
 /**
+ * One shape of a structure diagram, by kind.
+ */
+export type StructureShape =
+  | StructureValue
+  | StructureText
+  | StructureBox
+  | StructureGroup
+  | StructureArray
+  | StructureString
+  | StructureSet
+  | StructureStack
+  | StructureQueue
+  | StructureDeque
+  | StructureMatrix
+  | StructureMap
+  | StructureList
+  | StructureTree
+  | StructureHeap
+  | StructureTrie
+  | StructureGraph;
+/**
+ * A semantic emphasis: accent (the focus), good (found, done), warn (being examined), bad (rejected, conflict), info, muted (discarded, out of range).
+ */
+export type StructureTone = 'accent' | 'good' | 'warn' | 'bad' | 'muted' | 'info';
+/**
+ * What a cell, node or field shows: a scalar (shown as text; null shows as ∅), {"tex": "..."} for a typeset expression, {"text": "..."}, or a whole shape nested in it.
+ */
+export type StructureContent =
+  | (string | number | boolean | null)
+  | {
+      tex: string;
+    }
+  | {
+      text: string | number | boolean | null;
+    }
+  | StructureShape;
+/**
+ * An element of an array-like shape: a bare value, an object naming it, or a whole shape nested in its cell. Name elements that move or change (id) so a later state can follow them; unnamed ones are named by position (arr.0).
+ */
+export type StructureItem =
+  | (string | number | boolean | null)
+  | {
+      id?: string;
+      value?: StructureContent;
+      tex?: string;
+      tone?: StructureTone;
+      /**
+       * A small caption over the cell.
+       */
+      label?: string;
+      /**
+       * List nodes only: compartments (key, val, next…) instead of one value.
+       */
+      fields?: StructureField[];
+    }
+  | StructureShape;
+/**
+ * A tree node: a bare value, or {value, children} (binary trees may use left/right; null keeps an empty side).
+ */
+export type StructureTreeNode =
+  | (string | number | boolean | null)
+  | {
+      id?: string;
+      value?: StructureContent;
+      tone?: StructureTone;
+      children?: (StructureTreeNode | null)[];
+      left?: StructureTreeNode | null;
+      right?: StructureTreeNode | null;
+      /**
+       * Trie: a word ends here (drawn with a double ring).
+       */
+      end?: boolean;
+    };
+/**
  * 3D axis ranges as [[xMin,xMax],[yMin,yMax],[zMin,zMax]].
  *
  * @minItems 3
@@ -2886,10 +2960,743 @@ export interface CodeFile {
       }[]
     ];
   }[];
+  structure?: StructureDiagram;
   /**
    * Hyper-comments the Code tab shows on hover, under a symbol's value as documentation. An entry with a name documents that variable, function, class or expression key (as the code writes it, without spaces) wherever it appears; with line/endLine too it documents it only on those lines, overriding the file-wide entry (a local name hiding an outer one). An entry without a name documents a region: lines line–endLine (a block), or columns col–endCol of that line (an expression); pointing at it shows a faint dotted underline and the text. The reader can turn them off in the Code tab's view settings.
    */
   annotations?: CodeAnnotation[];
+}
+/**
+ * A diagram of the data structures this file works on, shown in the Code tab's Structure view.
+ */
+export interface StructureDiagram {
+  title?: string;
+  caption?: string;
+  /**
+   * How the top-level items are arranged (default column).
+   */
+  layout?: 'row' | 'column' | 'grid';
+  gap?: 'sm' | 'md' | 'lg';
+  align?: 'start' | 'center' | 'end';
+  columns?: number;
+  /**
+   * @minItems 1
+   */
+  items: [StructureShape, ...StructureShape[]];
+  /**
+   * Relationships drawn as routed arrows between any two addressed elements; from/to may list several (one-to-many).
+   */
+  links?: StructureLink[];
+  /**
+   * Named pointers (i, lo, mid, head) pointing at an element from a side.
+   */
+  pointers?: StructurePointer[];
+  /**
+   * A span of elements from one to another: a bracket under it (default), a dashed box around it, or a shade behind it.
+   */
+  ranges?: StructureRange[];
+  /**
+   * Emphasis on elements: fill (tint the element) or outline (a ring around it).
+   */
+  highlights?: StructureHighlight[];
+}
+/**
+ * A named scalar: label = [value]. A variable, a target, a running total.
+ */
+export interface StructureValue {
+  kind: 'value';
+  /**
+   * The shape's address. Unique in the diagram; elements inside are addressed under it (cache.a.value).
+   */
+  id?: string;
+  /**
+   * A caption above the shape (a value's name, to its left).
+   */
+  label?: string;
+  /**
+   * A small note below the shape.
+   */
+  note?: string;
+  tone?: StructureTone;
+  /**
+   * In a grid group: [column, row].
+   *
+   * @minItems 2
+   * @maxItems 2
+   */
+  at?: [number, number];
+  /**
+   * In a grid group: [columns, rows] it spans.
+   *
+   * @minItems 2
+   * @maxItems 2
+   */
+  span?: [number, number];
+  value?: StructureContent;
+  tex?: string;
+}
+/**
+ * Free text or a typeset expression, unframed.
+ */
+export interface StructureText {
+  kind: 'text';
+  /**
+   * The shape's address. Unique in the diagram; elements inside are addressed under it (cache.a.value).
+   */
+  id?: string;
+  /**
+   * A caption above the shape (a value's name, to its left).
+   */
+  label?: string;
+  /**
+   * A small note below the shape.
+   */
+  note?: string;
+  tone?: StructureTone;
+  /**
+   * In a grid group: [column, row].
+   *
+   * @minItems 2
+   * @maxItems 2
+   */
+  at?: [number, number];
+  /**
+   * In a grid group: [columns, rows] it spans.
+   *
+   * @minItems 2
+   * @maxItems 2
+   */
+  span?: [number, number];
+  text?: string | number | boolean | null;
+  tex?: string;
+  size?: 'sm' | 'md' | 'lg';
+}
+/**
+ * A block: a title, an optional second line, optional field compartments. shape: rect, round (default), pill, circle.
+ */
+export interface StructureBox {
+  kind: 'box';
+  /**
+   * The shape's address. Unique in the diagram; elements inside are addressed under it (cache.a.value).
+   */
+  id?: string;
+  /**
+   * A caption above the shape (a value's name, to its left).
+   */
+  label?: string;
+  /**
+   * A small note below the shape.
+   */
+  note?: string;
+  tone?: StructureTone;
+  /**
+   * In a grid group: [column, row].
+   *
+   * @minItems 2
+   * @maxItems 2
+   */
+  at?: [number, number];
+  /**
+   * In a grid group: [columns, rows] it spans.
+   *
+   * @minItems 2
+   * @maxItems 2
+   */
+  span?: [number, number];
+  title?: StructureContent;
+  text?: string;
+  shape?: 'rect' | 'round' | 'pill' | 'circle';
+  fields?: StructureField[];
+  dir?: 'row' | 'column';
+}
+/**
+ * A compartment of a box or list node, addressed as owner.field (its id, else its name).
+ */
+export interface StructureField {
+  id?: string;
+  /**
+   * Shown small above the value (once, as a legend, on a list).
+   */
+  name?: string;
+  value?: StructureContent;
+  tone?: StructureTone;
+}
+/**
+ * Arranges shapes: a row, a column, or a grid (items placed by at: [col, row]). frame draws a dashed container with its title. Shapes in a group keep their own top-level addresses.
+ */
+export interface StructureGroup {
+  kind: 'group';
+  /**
+   * The shape's address. Unique in the diagram; elements inside are addressed under it (cache.a.value).
+   */
+  id?: string;
+  /**
+   * A caption above the shape (a value's name, to its left).
+   */
+  label?: string;
+  /**
+   * A small note below the shape.
+   */
+  note?: string;
+  tone?: StructureTone;
+  /**
+   * In a grid group: [column, row].
+   *
+   * @minItems 2
+   * @maxItems 2
+   */
+  at?: [number, number];
+  /**
+   * In a grid group: [columns, rows] it spans.
+   *
+   * @minItems 2
+   * @maxItems 2
+   */
+  span?: [number, number];
+  items: StructureShape[];
+  layout?: 'row' | 'column' | 'grid';
+  gap?: 'sm' | 'md' | 'lg';
+  align?: 'start' | 'center' | 'end';
+  frame?: boolean;
+  title?: string;
+  columns?: number;
+}
+/**
+ * Cells in a row (dir: column to stack them), sized to the widest value; positions underneath.
+ */
+export interface StructureArray {
+  kind: 'array';
+  /**
+   * The shape's address. Unique in the diagram; elements inside are addressed under it (cache.a.value).
+   */
+  id?: string;
+  /**
+   * A caption above the shape (a value's name, to its left).
+   */
+  label?: string;
+  /**
+   * A small note below the shape.
+   */
+  note?: string;
+  tone?: StructureTone;
+  /**
+   * In a grid group: [column, row].
+   *
+   * @minItems 2
+   * @maxItems 2
+   */
+  at?: [number, number];
+  /**
+   * In a grid group: [columns, rows] it spans.
+   *
+   * @minItems 2
+   * @maxItems 2
+   */
+  span?: [number, number];
+  items?: StructureItem[];
+  /**
+   * Show positions under the cells: true from 0, a number to start from it, false for none.
+   */
+  indices?: boolean | number;
+  dir?: 'row' | 'column';
+}
+/**
+ * A string as character cells: text, or items.
+ */
+export interface StructureString {
+  kind: 'string';
+  /**
+   * The shape's address. Unique in the diagram; elements inside are addressed under it (cache.a.value).
+   */
+  id?: string;
+  /**
+   * A caption above the shape (a value's name, to its left).
+   */
+  label?: string;
+  /**
+   * A small note below the shape.
+   */
+  note?: string;
+  tone?: StructureTone;
+  /**
+   * In a grid group: [column, row].
+   *
+   * @minItems 2
+   * @maxItems 2
+   */
+  at?: [number, number];
+  /**
+   * In a grid group: [columns, rows] it spans.
+   *
+   * @minItems 2
+   * @maxItems 2
+   */
+  span?: [number, number];
+  text?: string;
+  items?: StructureItem[];
+  /**
+   * Show positions under the cells: true from 0, a number to start from it, false for none.
+   */
+  indices?: boolean | number;
+}
+/**
+ * Unordered members as chips in an outline.
+ */
+export interface StructureSet {
+  kind: 'set';
+  /**
+   * The shape's address. Unique in the diagram; elements inside are addressed under it (cache.a.value).
+   */
+  id?: string;
+  /**
+   * A caption above the shape (a value's name, to its left).
+   */
+  label?: string;
+  /**
+   * A small note below the shape.
+   */
+  note?: string;
+  tone?: StructureTone;
+  /**
+   * In a grid group: [column, row].
+   *
+   * @minItems 2
+   * @maxItems 2
+   */
+  at?: [number, number];
+  /**
+   * In a grid group: [columns, rows] it spans.
+   *
+   * @minItems 2
+   * @maxItems 2
+   */
+  span?: [number, number];
+  items?: StructureItem[];
+}
+/**
+ * Items bottom first; drawn open at the top with 'top' at the last.
+ */
+export interface StructureStack {
+  kind: 'stack';
+  /**
+   * The shape's address. Unique in the diagram; elements inside are addressed under it (cache.a.value).
+   */
+  id?: string;
+  /**
+   * A caption above the shape (a value's name, to its left).
+   */
+  label?: string;
+  /**
+   * A small note below the shape.
+   */
+  note?: string;
+  tone?: StructureTone;
+  /**
+   * In a grid group: [column, row].
+   *
+   * @minItems 2
+   * @maxItems 2
+   */
+  at?: [number, number];
+  /**
+   * In a grid group: [columns, rows] it spans.
+   *
+   * @minItems 2
+   * @maxItems 2
+   */
+  span?: [number, number];
+  items?: StructureItem[];
+}
+/**
+ * Items front first, in a tube: out at the front, in at the back.
+ */
+export interface StructureQueue {
+  kind: 'queue';
+  /**
+   * The shape's address. Unique in the diagram; elements inside are addressed under it (cache.a.value).
+   */
+  id?: string;
+  /**
+   * A caption above the shape (a value's name, to its left).
+   */
+  label?: string;
+  /**
+   * A small note below the shape.
+   */
+  note?: string;
+  tone?: StructureTone;
+  /**
+   * In a grid group: [column, row].
+   *
+   * @minItems 2
+   * @maxItems 2
+   */
+  at?: [number, number];
+  /**
+   * In a grid group: [columns, rows] it spans.
+   *
+   * @minItems 2
+   * @maxItems 2
+   */
+  span?: [number, number];
+  items?: StructureItem[];
+}
+/**
+ * Like a queue, open both ways at both ends.
+ */
+export interface StructureDeque {
+  kind: 'deque';
+  /**
+   * The shape's address. Unique in the diagram; elements inside are addressed under it (cache.a.value).
+   */
+  id?: string;
+  /**
+   * A caption above the shape (a value's name, to its left).
+   */
+  label?: string;
+  /**
+   * A small note below the shape.
+   */
+  note?: string;
+  tone?: StructureTone;
+  /**
+   * In a grid group: [column, row].
+   *
+   * @minItems 2
+   * @maxItems 2
+   */
+  at?: [number, number];
+  /**
+   * In a grid group: [columns, rows] it spans.
+   *
+   * @minItems 2
+   * @maxItems 2
+   */
+  span?: [number, number];
+  items?: StructureItem[];
+}
+/**
+ * A grid of cells, addressed m.row.col (and m.row for a row).
+ */
+export interface StructureMatrix {
+  kind: 'matrix';
+  /**
+   * The shape's address. Unique in the diagram; elements inside are addressed under it (cache.a.value).
+   */
+  id?: string;
+  /**
+   * A caption above the shape (a value's name, to its left).
+   */
+  label?: string;
+  /**
+   * A small note below the shape.
+   */
+  note?: string;
+  tone?: StructureTone;
+  /**
+   * In a grid group: [column, row].
+   *
+   * @minItems 2
+   * @maxItems 2
+   */
+  at?: [number, number];
+  /**
+   * In a grid group: [columns, rows] it spans.
+   *
+   * @minItems 2
+   * @maxItems 2
+   */
+  span?: [number, number];
+  rows: StructureItem[][];
+  rowLabels?: string[];
+  colLabels?: string[];
+  indices?: boolean;
+}
+/**
+ * A hash map / dictionary: rows of key → value, addressed m.<key> (m.<key>.key, m.<key>.value). A value may be a nested shape.
+ */
+export interface StructureMap {
+  kind: 'map';
+  /**
+   * The shape's address. Unique in the diagram; elements inside are addressed under it (cache.a.value).
+   */
+  id?: string;
+  /**
+   * A caption above the shape (a value's name, to its left).
+   */
+  label?: string;
+  /**
+   * A small note below the shape.
+   */
+  note?: string;
+  tone?: StructureTone;
+  /**
+   * In a grid group: [column, row].
+   *
+   * @minItems 2
+   * @maxItems 2
+   */
+  at?: [number, number];
+  /**
+   * In a grid group: [columns, rows] it spans.
+   *
+   * @minItems 2
+   * @maxItems 2
+   */
+  span?: [number, number];
+  entries?: {
+    id?: string;
+    key: StructureContent;
+    value?: StructureContent;
+    tone?: StructureTone;
+  }[];
+  /**
+   * column (default): rows of key → value; row: entries side by side, key over value.
+   */
+  dir?: 'row' | 'column';
+}
+/**
+ * A linked list, nodes left to right; doubly adds prev arrows (and head/tail labels by default). null: false drops the ∅ terminator.
+ */
+export interface StructureList {
+  kind: 'list';
+  /**
+   * The shape's address. Unique in the diagram; elements inside are addressed under it (cache.a.value).
+   */
+  id?: string;
+  /**
+   * A caption above the shape (a value's name, to its left).
+   */
+  label?: string;
+  /**
+   * A small note below the shape.
+   */
+  note?: string;
+  tone?: StructureTone;
+  /**
+   * In a grid group: [column, row].
+   *
+   * @minItems 2
+   * @maxItems 2
+   */
+  at?: [number, number];
+  /**
+   * In a grid group: [columns, rows] it spans.
+   *
+   * @minItems 2
+   * @maxItems 2
+   */
+  span?: [number, number];
+  items?: StructureItem[];
+  doubly?: boolean;
+  head?: boolean | string;
+  tail?: boolean | string;
+  null?: boolean;
+}
+/**
+ * A rooted tree from its root node; binary keeps left and right apart (a search tree reads sorted).
+ */
+export interface StructureTree {
+  kind: 'tree';
+  /**
+   * The shape's address. Unique in the diagram; elements inside are addressed under it (cache.a.value).
+   */
+  id?: string;
+  /**
+   * A caption above the shape (a value's name, to its left).
+   */
+  label?: string;
+  /**
+   * A small note below the shape.
+   */
+  note?: string;
+  tone?: StructureTone;
+  /**
+   * In a grid group: [column, row].
+   *
+   * @minItems 2
+   * @maxItems 2
+   */
+  at?: [number, number];
+  /**
+   * In a grid group: [columns, rows] it spans.
+   *
+   * @minItems 2
+   * @maxItems 2
+   */
+  span?: [number, number];
+  root?: StructureTreeNode;
+  binary?: boolean;
+}
+/**
+ * A binary heap drawn as its tree from the array order (children of i at 2i+1, 2i+2); elements addressed by index.
+ */
+export interface StructureHeap {
+  kind: 'heap';
+  /**
+   * The shape's address. Unique in the diagram; elements inside are addressed under it (cache.a.value).
+   */
+  id?: string;
+  /**
+   * A caption above the shape (a value's name, to its left).
+   */
+  label?: string;
+  /**
+   * A small note below the shape.
+   */
+  note?: string;
+  tone?: StructureTone;
+  /**
+   * In a grid group: [column, row].
+   *
+   * @minItems 2
+   * @maxItems 2
+   */
+  at?: [number, number];
+  /**
+   * In a grid group: [columns, rows] it spans.
+   *
+   * @minItems 2
+   * @maxItems 2
+   */
+  span?: [number, number];
+  items?: StructureItem[];
+}
+/**
+ * A trie from its words (nodes addressed by prefix: t.ca; the root t.root), or from an explicit root.
+ */
+export interface StructureTrie {
+  kind: 'trie';
+  /**
+   * The shape's address. Unique in the diagram; elements inside are addressed under it (cache.a.value).
+   */
+  id?: string;
+  /**
+   * A caption above the shape (a value's name, to its left).
+   */
+  label?: string;
+  /**
+   * A small note below the shape.
+   */
+  note?: string;
+  tone?: StructureTone;
+  /**
+   * In a grid group: [column, row].
+   *
+   * @minItems 2
+   * @maxItems 2
+   */
+  at?: [number, number];
+  /**
+   * In a grid group: [columns, rows] it spans.
+   *
+   * @minItems 2
+   * @maxItems 2
+   */
+  span?: [number, number];
+  words?: string[];
+  root?: StructureTreeNode;
+}
+/**
+ * Vertices and edges. layout: layered (default), circle, grid (vertices placed by at), row. Edges as {from, to, weight} or [from, to, weight].
+ */
+export interface StructureGraph {
+  kind: 'graph';
+  /**
+   * The shape's address. Unique in the diagram; elements inside are addressed under it (cache.a.value).
+   */
+  id?: string;
+  /**
+   * A caption above the shape (a value's name, to its left).
+   */
+  label?: string;
+  /**
+   * A small note below the shape.
+   */
+  note?: string;
+  tone?: StructureTone;
+  /**
+   * In a grid group: [column, row].
+   *
+   * @minItems 2
+   * @maxItems 2
+   */
+  at?: [number, number];
+  /**
+   * In a grid group: [columns, rows] it spans.
+   *
+   * @minItems 2
+   * @maxItems 2
+   */
+  span?: [number, number];
+  nodes: (
+    | (string | number)
+    | {
+        id: string;
+        label?: StructureContent;
+        tone?: StructureTone;
+        /**
+         * @minItems 2
+         * @maxItems 2
+         */
+        at?: [number, number];
+      }
+  )[];
+  edges?: (
+    | [string | number, string | number]
+    | [string | number, string | number, string | number]
+    | {
+        from: string | number;
+        to: string | number;
+        weight?: string | number | boolean | null;
+        label?: string;
+        tone?: StructureTone;
+        line?: 'solid' | 'dashed' | 'dotted';
+        directed?: boolean;
+      }
+  )[];
+  directed?: boolean;
+  layout?: 'layered' | 'circle' | 'grid' | 'row';
+  dir?: 'down' | 'right';
+}
+export interface StructureLink {
+  from: string | [string, ...string[]];
+  to: string | [string, ...string[]];
+  label?: string;
+  tone?: StructureTone;
+  line?: 'solid' | 'dashed' | 'dotted';
+  arrow?: 'end' | 'start' | 'both' | 'none';
+  route?: 'auto' | 'straight' | 'curved' | 'orthogonal';
+  fromSide?: 'top' | 'bottom' | 'left' | 'right';
+  toSide?: 'top' | 'bottom' | 'left' | 'right';
+}
+export interface StructurePointer {
+  /**
+   * An address: a shape id, then its elements (cache.a.value, list.n2, m.1.2, arr.0).
+   */
+  to: string;
+  label: string;
+  side?: 'top' | 'bottom' | 'left' | 'right';
+  tone?: StructureTone;
+}
+export interface StructureRange {
+  /**
+   * An address: a shape id, then its elements (cache.a.value, list.n2, m.1.2, arr.0).
+   */
+  from: string;
+  /**
+   * An address: a shape id, then its elements (cache.a.value, list.n2, m.1.2, arr.0).
+   */
+  to?: string;
+  label?: string;
+  tone?: StructureTone;
+  side?: 'top' | 'bottom' | 'left' | 'right';
+  style?: 'bracket' | 'box' | 'shade';
+}
+export interface StructureHighlight {
+  targets: string | [string, ...string[]];
+  tone?: StructureTone;
+  style?: 'fill' | 'outline';
 }
 export interface CodeAnnotation {
   /**
