@@ -988,6 +988,7 @@
       "structure": {
         "title": "seen: number → index",
         "gap": "lg",
+        "given": ["nums"],
         "items": [
           {
             "kind": "map",
@@ -1070,6 +1071,7 @@
       "structure": {
         "title": "two_sum_too_early(nums, 22): recorded before the lookup",
         "gap": "lg",
+        "given": ["nums"],
         "items": [
           {
             "kind": "map",
@@ -2008,6 +2010,7 @@
       "structure": {
         "title": "Remember what you have seen",
         "gap": "lg",
+        "given": ["nums", "sums"],
         "items": [
           {
             "kind": "group",
@@ -2121,9 +2124,9 @@
           {"targets": "nums.2", "tone": "good"}
         ],
         "links": [
-          {"from": "other", "to": "seen.7.key", "label": "other in seen?", "tone": "accent"},
-          {"from": "seen.7.value", "to": "nums.2", "line": "dotted", "tone": "good"},
-          {"from": "want", "to": "count.1.key", "tone": "accent"}
+          {"id": "lookup", "from": "other", "to": "seen.7.key", "label": "other in seen?", "tone": "accent"},
+          {"id": "partner", "from": "seen.7.value", "to": "nums.2", "line": "dotted", "tone": "good"},
+          {"id": "count_lookup", "from": "want", "to": "count.1.key", "tone": "accent"}
         ],
         "caption": "2 needs 7, seen at index 2: one lookup instead of a second loop. subarray_sum counts earlier running sums the same way."
       },

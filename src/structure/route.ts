@@ -196,6 +196,7 @@ export function routeLinks(links: Link[], anchors: Map<string, Anchor>, obstacle
             const head = arrowPrims(rev, cls, 7, kind);
             out = [{...head[0]!, pts: [...(head[0] as {pts: Pt[]}).pts].reverse()} as Prim, ...out.slice(1), head[1]!];
         }
+        for (const p of out) p.own = f.link.id;
         prims.push(...out);
         // A link to several elements says its label once.
         if (f.link.label !== undefined && !labelled.has(f.link)) {
@@ -214,7 +215,7 @@ export function routeLinks(links: Link[], anchors: Map<string, Anchor>, obstacle
                 }
             }
             labels.push(r);
-            prims.push({t: 'rect', ...r, r: 3, cls: 'sv-label-bg'}, {t: 'text', x: r.x + w / 2, y: r.y + h / 2, text: f.link.label, size, cls: `sv-link-label${f.link.tone ? ` tone-${f.link.tone}` : ''}`, anchor: 'middle'});
+            prims.push({t: 'rect', ...r, r: 3, cls: 'sv-label-bg', own: f.link.id}, {t: 'text', x: r.x + w / 2, y: r.y + h / 2, text: f.link.label, size, cls: `sv-link-label${f.link.tone ? ` tone-${f.link.tone}` : ''}`, anchor: 'middle', own: f.link.id});
         }
     });
     return prims;

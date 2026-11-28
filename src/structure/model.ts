@@ -8,6 +8,9 @@
  * nested in a cell takes that cell's address, so the cell's elements read on from there: `buckets.2.n1`. Elements
  * are named by their own `id`; an array-like element without one is named by its position, and is always reachable
  * by position too (`arr.0`), so a moved element can keep its name while its slot changes.
+ *
+ * Connections (links, pointers, ranges) have ids of their own, authored or `link-0`, `pointer-0`, `range-0` by
+ * position, so each can be referred to (and revealed, in Visual Cue) apart from what it connects.
  */
 
 export const TONES = ['accent', 'good', 'warn', 'bad', 'muted', 'info'] as const;
@@ -45,15 +48,17 @@ export type Kind = Shape['kind'];
 export const KINDS: readonly Kind[] = ['value', 'text', 'box', 'group', 'array', 'string', 'set', 'stack', 'queue', 'deque', 'matrix', 'map', 'list', 'tree', 'heap', 'trie', 'graph'];
 
 /** A link's end: one address, or several (one-to-many, many-to-one). */
-export interface Link { from: string[]; to: string[]; line: Line; arrow: Arrow; label?: string; tone?: Tone; route: 'auto' | 'straight' | 'curved' | 'orthogonal'; fromSide?: Side; toSide?: Side; }
-export interface Pointer { to: string; label: string; side: Side; tone?: Tone; }
-export interface Range { from: string; to: string; label?: string; tone?: Tone; side: Side; style: 'bracket' | 'box' | 'shade'; }
+export interface Link { id: string; from: string[]; to: string[]; line: Line; arrow: Arrow; label?: string; tone?: Tone; route: 'auto' | 'straight' | 'curved' | 'orthogonal'; fromSide?: Side; toSide?: Side; }
+export interface Pointer { id: string; to: string; label: string; side: Side; tone?: Tone; }
+export interface Range { id: string; from: string; to: string; label?: string; tone?: Tone; side: Side; style: 'bracket' | 'box' | 'shade'; }
 export interface Highlight { targets: string[]; tone: Tone; style: 'fill' | 'outline'; }
 
 export interface Diagram {
     title?: string; caption?: string;
     root: Shape & {kind: 'group'};
     links: Link[]; pointers: Pointer[]; ranges: Range[]; highlights: Highlight[];
+    /** Visual Cue: what is shown from the start, before anything is revealed (the inputs a problem gives). */
+    given: string[];
 }
 
 export interface Normalized {
@@ -62,6 +67,8 @@ export interface Normalized {
     addresses: Map<string, string>;
     /** What was wrong and dropped or clamped; the diagram still draws what was sound. */
     problems: string[];
+    /** Each connection's id (a link's, a pointer's, a range's) and the addresses it joins. */
+    connections: Map<string, string[]>;
 }
 
 export const LIMITS = {depth: 8, elements: 900, text: 160, items: 120};
@@ -411,11 +418,19 @@ class Builder {
 /** Check and normalize authored structure JSON. Never throws: what is unsound is dropped and listed in `problems`. */
 export function normalizeDiagram(raw: unknown): Normalized {
     const b = new Builder();
-    if (!isObj(raw)) return {diagram: null, addresses: b.addresses, problems: ['the structure is not an object']};
+    if (!isObj(raw)) return {diagram: null, addresses: b.addresses, problems: ['the structure is not an object'], connections: new Map()};
     const items = Array.isArray(raw.items) ? raw.items : [];
     if (!items.length) b.problems.push('the structure has no items');
     const root = b.shape({kind: 'group', items, layout: raw.layout, gap: raw.gap ?? 'lg', align: raw.align, columns: raw.columns}, '', 0, 'items', true) as Shape & {kind: 'group'};
-    const diagram: Diagram = {root, links: [], pointers: [], ranges: [], highlights: []};
+    const diagram: Diagram = {root, links: [], pointers: [], ranges: [], highlights: [], given: []};
+    const connections = new Map<string, string[]>();
+    /** A connection's id: its own when it names something new, else its kind and position. */
+    const connectionId = (v: unknown, kind: string, i: number, where: string): string => {
+        let id = v === undefined ? '' : b.id(v, '', where);
+        if (id && (b.addresses.has(id) || connections.has(id))) {b.problems.push(`${where}: "${id}" is used twice`); id = '';}
+        if (!id) {id = `${kind}-${i}`; for (let k = 1; b.addresses.has(id) || connections.has(id); k++) id = `${kind}-${i}-${k}`;}
+        return id;
+    };
     const title = b.optText(raw.title, 'title'), caption = b.optText(raw.caption, 'caption');
     if (title !== undefined) diagram.title = title;
     if (caption !== undefined) diagram.caption = caption;
@@ -430,37 +445,50 @@ export function normalizeDiagram(raw: unknown): Normalized {
         const w = `links[${i}]`;
         const from = b.ends(o.from, `${w}.from`), to = b.ends(o.to, `${w}.to`);
         if (!from.length || !to.length) return;
-        const link: Link = {from, to, line: pick(o.line, LINES, 'solid'), arrow: pick(o.arrow, ARROWS, 'end'), route: pick(o.route, ['auto', 'straight', 'curved', 'orthogonal'] as const, 'auto')};
+        const link: Link = {id: connectionId(o.id, 'link', i, w), from, to, line: pick(o.line, LINES, 'solid'), arrow: pick(o.arrow, ARROWS, 'end'), route: pick(o.route, ['auto', 'straight', 'curved', 'orthogonal'] as const, 'auto')};
         const label = b.optText(o.label, w), tone = b.tone(o.tone, w), fs = optPick(o.fromSide, SIDES), ts = optPick(o.toSide, SIDES);
         if (label !== undefined) link.label = label;
         if (tone) link.tone = tone;
         if (fs) link.fromSide = fs;
         if (ts) link.toSide = ts;
+        connections.set(link.id, [...from, ...to]);
         diagram.links.push(link);
     });
     list('pointers').forEach((o, i) => {
         const w = `pointers[${i}]`, [to] = b.ends(o.to, `${w}.to`);
         if (!to) return;
-        const p: Pointer = {to, label: b.text(o.label ?? '', w), side: pick(o.side, SIDES, 'top')};
+        const p: Pointer = {id: connectionId(o.id, 'pointer', i, w), to, label: b.text(o.label ?? '', w), side: pick(o.side, SIDES, 'top')};
         const tone = b.tone(o.tone, w);
         if (tone) p.tone = tone;
+        connections.set(p.id, [to]);
         diagram.pointers.push(p);
     });
     list('ranges').forEach((o, i) => {
         const w = `ranges[${i}]`, [from] = b.ends(o.from, `${w}.from`), [to] = b.ends(o.to ?? o.from, `${w}.to`);
         if (!from || !to) return;
-        const r: Range = {from, to, side: pick(o.side, SIDES, 'bottom'), style: pick(o.style, ['bracket', 'box', 'shade'] as const, 'bracket')};
+        const r: Range = {id: connectionId(o.id, 'range', i, w), from, to, side: pick(o.side, SIDES, 'bottom'), style: pick(o.style, ['bracket', 'box', 'shade'] as const, 'bracket')};
         const label = b.optText(o.label, w), tone = b.tone(o.tone, w);
         if (label !== undefined) r.label = label;
         if (tone) r.tone = tone;
+        connections.set(r.id, [from, to]);
         diagram.ranges.push(r);
     });
     list('highlights').forEach((o, i) => {
         const w = `highlights[${i}]`, targets = b.ends(o.targets ?? o.target, `${w}.targets`);
         if (targets.length) diagram.highlights.push({targets, tone: pick(o.tone, TONES, 'accent'), style: pick(o.style, ['fill', 'outline'] as const, 'fill')});
     });
-    return {diagram, addresses: b.addresses, problems: b.problems};
+    if (raw.given !== undefined) {
+        const given = Array.isArray(raw.given) ? raw.given : [raw.given];
+        for (const g of given.slice(0, 200)) {
+            const id = typeof g === 'string' ? b.addresses.get(g) ?? (connections.has(g) ? g : undefined) : undefined;
+            if (id) diagram.given.push(id);
+            else b.problems.push(`given: ${JSON.stringify(g)} is not an element of this diagram`);
+        }
+    }
+    return {diagram, addresses: b.addresses, problems: b.problems, connections};
 }
 
 /** Every address in the diagram (aliases left out). */
 export const addressesOf = (n: Normalized): string[] => [...n.addresses].filter(([k, v]) => k === v).map(([k]) => k);
+/** What can be referred to on its own, and so revealed (Visual Cue): every address, and every connection. */
+export const elementIds = (n: Normalized): string[] => [...addressesOf(n), ...n.connections.keys()];

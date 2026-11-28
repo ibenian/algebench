@@ -38,6 +38,14 @@ def test_a_pairing_turn_is_told_what_was_celebrated_and_returns_new_achievements
     assert out["result"]["steps"]   # the turn itself is unchanged
 
 
+def test_a_pairing_turn_reveals_visual_cue_elements_in_order(monkeypatch):
+    visual = {"diagram": {"items": [{"kind": "set", "id": "met", "items": []}]}, "ids": ["met"], "revealed": []}
+    out, seen = _run(monkeypatch, [_ach("seen-set", 2, 2), Achievement(visual_cue="met"), Achievement(visual_cue="ghost")],
+                     visual=visual)
+    assert seen["visual"].startswith('{"items"')
+    assert [a.get("visual_cue") or a["concept"] for a in out["achievements"]] == ["seen-set", "met"]
+
+
 def test_nothing_new_leaves_the_turn_as_it_was(monkeypatch):
     out, _ = _run(monkeypatch, [])
     assert "achievements" not in out

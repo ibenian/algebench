@@ -10,7 +10,7 @@ from typing import Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from backend.experts.microfeedback import MAX_ACHIEVED, Achieved
+from backend.experts.microfeedback import MAX_ACHIEVED, Achieved, VisualContext
 from backend.experts.participants import Participants
 
 MAX_CODE_CHARS = 12_000
@@ -70,6 +70,8 @@ class CodePracticeRequest(BaseModel):
     derivation: str = Field(default="", max_length=8000)
     #: Microfeedback: the conceptual achievements already celebrated on this code in this session, never celebrated again.
     achieved: list[Achieved] = Field(default_factory=list, max_length=MAX_ACHIEVED)
+    #: Visual Cue: the code's structure diagram, its element ids and those revealed already; absent without one.
+    visual: Optional[VisualContext] = None
     #: Others the learner invited into the session: they may add a remark after the review, in their roles.
     participants: Participants
     #: What the participants already said on this code (the most recent last, ``speaker: line``): never said again.

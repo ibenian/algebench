@@ -4,10 +4,12 @@
  * engine's fixed set, so a diagram can't bring script, markup or styles of its own. Colors are the theme's
  * variables (style.css `.sv-*`), so switching theme or palette restyles a drawn diagram without redrawing it.
  *
- * Usable anywhere: `renderStructure(host, json)` fills `host` and returns what it drew.
+ * Usable anywhere: `renderStructure(host, json)` fills `host` and returns what it drew. With `reveal`, only the
+ * elements revealed so far show (disclosure.ts); `discloseStructure` shows more, or all, over the same drawing.
  */
-import {type Diagram, normalizeDiagram} from './model.js';
-import {type Layout, type Measure, type Prim, layoutDiagram} from './layout.js';
+import {type Diagram, type Normalized, normalizeDiagram} from './model.js';
+import {type Layout, type Measure, type Prim, layoutDiagram, ownerOf} from './layout.js';
+import {type Reveal, looks} from './disclosure.js';
 import {roundedPath} from './geometry.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -91,24 +93,30 @@ function draw(p: Prim): SVGElement {
         }
     }
     e.setAttribute('class', p.cls);
-    if ('id' in p && p.id) e.dataset.id = p.id;
+    if (p.id) e.dataset.id = p.id;
     return e;
 }
 
-export interface Rendered { layout: Layout | null; diagram: Diagram | null; problems: string[]; svg: SVGSVGElement | null; }
+export interface Rendered {
+    layout: Layout | null; diagram: Diagram | null; problems: string[]; svg: SVGSVGElement | null;
+    normalized: Normalized;
+    /** The drawn element of each primitive, in the layout's order (for disclosure). */
+    drawn: SVGElement[];
+}
 
 /**
  * Draw `json` (a structure, as authored) into `host`, replacing what was there. Problems found in it are listed
  * under the diagram, which still draws whatever was sound.
  */
-export function renderStructure(host: HTMLElement, json: unknown, opts: {measure?: Measure; showProblems?: boolean} = {}): Rendered {
-    const {diagram, problems} = normalizeDiagram(json);
+export function renderStructure(host: HTMLElement, json: unknown, opts: {measure?: Measure; showProblems?: boolean; reveal?: Reveal; silhouettes?: boolean} = {}): Rendered {
+    const normalized = normalizeDiagram(json);
+    const {diagram, problems} = normalized;
     host.replaceChildren();
     host.classList.add('sv-host');
     if (!diagram) {
         const p = document.createElement('div');p.className = 'sv-problems';p.textContent = problems.join('\n');
         host.append(p);
-        return {layout: null, diagram, problems, svg: null};
+        return {layout: null, diagram, problems, svg: null, normalized, drawn: []};
     }
     const figure = document.createElement('figure');figure.className = 'sv-figure';
     if (diagram.title) {const t = document.createElement('figcaption');t.className = 'sv-title';t.textContent = diagram.title;figure.append(t);}
@@ -118,7 +126,8 @@ export function renderStructure(host: HTMLElement, json: unknown, opts: {measure
     svg.setAttribute('aria-label', diagram.title ?? 'Structure diagram');
     // Fits the width it's given, but never shrinks text past readable: below that the host scrolls instead.
     svg.style.minWidth = `${Math.round(Math.min(layout.w, Math.max(240, layout.w * MIN_SCALE)))}px`;
-    for (const p of layout.prims) svg.append(draw(p));
+    const drawn = layout.prims.map(draw);
+    svg.append(...drawn);
     figure.append(svg);
     if (diagram.caption) {const c = document.createElement('figcaption');c.className = 'sv-caption';c.textContent = diagram.caption;figure.append(c);}
     if (problems.length && opts.showProblems !== false) {
@@ -127,5 +136,31 @@ export function renderStructure(host: HTMLElement, json: unknown, opts: {measure
         const pre = document.createElement('pre');pre.textContent = problems.join('\n');
         d.append(s, pre);host.append(d);
     }
-    return {layout, diagram, problems, svg};
+    const out: Rendered = {layout, diagram, problems, svg, normalized, drawn};
+    if (opts.reveal !== undefined) discloseStructure(out, opts.reveal, opts.silhouettes);
+    return out;
 }
+
+/**
+ * Show what `reveal` reveals of a drawn diagram, and hide the rest, or (`silhouettes`) draw the rest as faint wordless
+ * outlines (`'all'` shows everything). Nothing is laid out
+ * again: a part appears where it always was, fading in (style.css `.sv-concealed`). A hidden part is invisible to
+ * the eye, to find-in-page and to assistive technology, so it gives nothing away before it is revealed.
+ */
+export function discloseStructure(r: Rendered, reveal: Reveal, silhouettes = false): void {
+    if (!r.layout || !r.svg) return;
+    // With silhouettes, what isn't revealed keeps its outline, faint and wordless (disclosure.ts `looks`).
+    looks(r.normalized, r.layout, reveal, silhouettes).forEach((look, i) => {
+        const e = r.drawn[i]!, hide = look === 'hidden', ghost = look === 'silhouette';
+        if (e.classList.contains('sv-concealed') !== hide) e.classList.toggle('sv-concealed', hide);
+        if (e.classList.contains('sv-silhouette') !== ghost) e.classList.toggle('sv-silhouette', ghost);
+        if (look !== 'shown') e.setAttribute('aria-hidden', 'true');else e.removeAttribute('aria-hidden');
+    });
+    r.svg.classList.toggle('sv-disclosing', reveal !== 'all');
+    // The caption tells the story of the whole: it waits for the full view, as highlights do (style.css).
+    const caption = r.svg.parentElement?.querySelector<HTMLElement>('.sv-caption');
+    if (caption) caption.hidden = reveal !== 'all';
+}
+
+/** Whose each drawn part is (`Prim.own`), as disclosure reads it: for tests and debugging. */
+export const ownersOf = (r: Rendered): string[] => r.layout?.prims.map(ownerOf) ?? [];

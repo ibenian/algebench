@@ -46,6 +46,7 @@ Open that lesson, then **Code → Structure**, and pick a file.
 | `ranges` | a span of elements: a bracket, a dashed box or a shade |
 | `highlights` | emphasis on elements: `fill` (tint) or `outline` (a ring) |
 | `title`, `caption` | text over and under the drawing |
+| `given` | Visual Cue: the elements shown from the start, before the learner's code reveals any (the problem's inputs) |
 
 ## Shapes
 
@@ -105,16 +106,19 @@ state to the next.
 
 ## Relationships
 
-- **Links:** `{from, to, label, line, arrow, tone, route, fromSide, toSide}`.
+- **Connection ids:** a link, pointer or range may have an `id` (`"lookup"`), so it can be referred to apart from what
+  it joins (Visual Cue reveals it on its own). Without one it is `link-0`, `pointer-0`, `range-0` by position. It must
+  not name a shape or an element.
+- **Links:** `{id, from, to, label, line, arrow, tone, route, fromSide, toSide}`.
   - `from` and `to` take one address or several: `{"from": "x", "to": ["fresh", "extend"]}` draws one arrow per
     pair and labels it once.
   - `line`: `solid`, `dashed` or `dotted`.
   - `arrow`: `end`, `start`, `both`, or `none` (undirected).
   - `route`: `auto` (default), `straight`, `curved` or `orthogonal`.
   - `fromSide`/`toSide` fix where the arrow leaves and enters, when that matters.
-- **Pointers:** `{to, label, side, tone}`. Pointers at the same element from the same side share one label
+- **Pointers:** `{id, to, label, side, tone}`. Pointers at the same element from the same side share one label
   (`lo, mid`).
-- **Ranges:** `{from, to, label, side, style, tone}`. `style` is `bracket` (default), `box` or `shade`. A matrix
+- **Ranges:** `{id, from, to, label, side, style, tone}`. `style` is `bracket` (default), `box` or `shade`. A matrix
   range from `m.0.1` to `m.1.2` boxes that block.
 - **Highlights:** `{targets, tone, style}`.
 
@@ -170,7 +174,12 @@ All of this is in `src/structure/`, reusable outside the Code panel:
 | `layout.ts` | `layoutDiagram(diagram, measure)`: pure layout into positioned primitives (`rect`, `circle`, `text`, `math`, `path`), each carrying its address |
 | `route.ts` | link routing over the laid-out outlines and obstacles |
 | `geometry.ts` | rects, segment tests, boundary points, rounded paths |
-| `view.ts` | `renderStructure(host, json)`: SVG drawing and a measure taken from the page font |
+| `disclosure.ts` | `disclosure(normalized, layout, reveal)`: which drawn parts show when only some elements are revealed (Visual Cue) |
+| `view.ts` | `renderStructure(host, json)`: SVG drawing and a measure taken from the page font; `discloseStructure` shows more, or all |
+
+**Progressive disclosure.** Every primitive also carries its owner (`Prim.own`): the element, connection or join it is
+drawn for. `disclosure.ts` decides from it what shows for a set of revealed ids, over the same layout, so a revealed
+element appears where it always was. Type along uses this for [Visual Cue](visual-cue.md).
 
 **Ready for animation.** Definitions, relationships, layout and drawing are separate stages, and every drawn
 primitive carries its element's stable address (`data-id` in the SVG). A future transition can lay out two states
@@ -191,6 +200,10 @@ playback.
   - content-driven sizing, and binary search trees reading sorted left to right;
   - only engine classes are drawn, and authored text stays text;
   - pointers and ranges.
+- `src/structure/disclosure.test.ts`:
+  - connection ids;
+  - what one revealed element, connection or join shows;
+  - `given`.
 - `tests/test_structure_schema.py`:
   - the showcase lesson validates;
   - well-formed diagrams pass;

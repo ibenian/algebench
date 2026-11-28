@@ -112,7 +112,7 @@ def _ask(scope: str, canvas: bool, shared: bool, celebrate: bool, inputs: dict):
         if not celebrate:
             raise
         log.warning("code_assist: unreadable with achievements; asking again without them")
-        plain = {k: v for k, v in inputs.items() if k != "achieved"}
+        plain = {k: v for k, v in inputs.items() if k not in ("achieved", "visual")}
         return retry_on_parse_error(lambda: _assistant(canvas, shared, False)(scope=scope, **plain), label="code_assist")
 
 

@@ -2984,6 +2984,10 @@ export interface StructureDiagram {
    */
   items: [StructureShape, ...StructureShape[]];
   /**
+   * Visual Cue: the elements shown from the start, before the learner's code reveals any (the inputs the problem gives). Everything else appears as the coach reveals it.
+   */
+  given?: string[];
+  /**
    * Relationships drawn as routed arrows between any two addressed elements; from/to may list several (one-to-many).
    */
   links?: StructureLink[];
@@ -3732,6 +3736,10 @@ export interface StructureGraph {
   dir?: 'down' | 'right';
 }
 export interface StructureLink {
+  /**
+   * This connection's own id, so it can be referred to (and revealed in Visual Cue) apart from what it joins; default its kind and position (link-0, pointer-0, range-0). Must not name a shape or element.
+   */
+  id?: string;
   from: string | [string, ...string[]];
   to: string | [string, ...string[]];
   label?: string;
@@ -3744,6 +3752,10 @@ export interface StructureLink {
 }
 export interface StructurePointer {
   /**
+   * This connection's own id, so it can be referred to (and revealed in Visual Cue) apart from what it joins; default its kind and position (link-0, pointer-0, range-0). Must not name a shape or element.
+   */
+  id?: string;
+  /**
    * An address: a shape id, then its elements (cache.a.value, list.n2, m.1.2, arr.0).
    */
   to: string;
@@ -3752,6 +3764,10 @@ export interface StructurePointer {
   tone?: StructureTone;
 }
 export interface StructureRange {
+  /**
+   * This connection's own id, so it can be referred to (and revealed in Visual Cue) apart from what it joins; default its kind and position (link-0, pointer-0, range-0). Must not name a shape or element.
+   */
+  id?: string;
   /**
    * An address: a shape id, then its elements (cache.a.value, list.n2, m.1.2, arr.0).
    */

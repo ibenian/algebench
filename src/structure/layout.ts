@@ -5,18 +5,38 @@
  * and, later, two states of one diagram can be matched element by element (every primitive carries its address).
  *
  * Geometry is the engine's: authors say what is next to what, never where. Sizes follow content.
+ *
+ * Every primitive also says whose it is (`own`, else the element it outlines, `id`): the element, connection or
+ * shape it is drawn for. That is what disclosure (disclosure.ts, Visual Cue) shows and hides, piece by piece, over
+ * one fixed layout: nothing moves when an element appears.
  */
 import type {Content, Diagram, Field, GEdge, GNode, Item, Shape, Side, TNode, Tone} from './model.js';
 import {type Anchor, type Pt, type Rect, boundaryPoint, center, contains, dist, inflate, overlaps, union} from './geometry.js';
 import {routeLinks} from './route.js';
 
 export type PathKind = 'line' | 'round' | 'cubic' | 'quad' | 'closed';
-export type Prim =
+export type Prim = (
     | {t: 'rect'; x: number; y: number; w: number; h: number; r: number; cls: string; id?: string}
     | {t: 'circle'; cx: number; cy: number; r: number; cls: string; id?: string}
     | {t: 'text'; x: number; y: number; text: string; size: number; cls: string; anchor: 'start' | 'middle' | 'end'; id?: string}
-    | {t: 'math'; x: number; y: number; w: number; h: number; tex: string; size: number; cls: string}
-    | {t: 'path'; pts: Pt[]; kind: PathKind; cls: string; id?: string};
+    | {t: 'math'; x: number; y: number; w: number; h: number; tex: string; size: number; cls: string; id?: undefined}
+    | {t: 'path'; pts: Pt[]; kind: PathKind; cls: string; id?: string}
+) & {
+    /** Whose it is, for disclosure: an element's address, possibly with a `#part` (`seen#label`, `a.0#index`), a
+     *  connection's id, or a structural join (`t.5#edge`, see `Layout.joins`). Unset: the element it outlines. */
+    own?: string;
+};
+
+/** Whose a primitive is (see `Prim.own`); '' is the diagram's own, always shown. */
+export const ownerOf = (p: Prim): string => p.own ?? p.id ?? '';
+/** Claims what isn't claimed yet, from `from` on: the primitives just drawn for `own`. */
+function stamp(prims: Prim[], own: string, from = 0): void {
+    for (let i = from; i < prims.length; i++) {const p = prims[i]!; if (p.own === undefined && !p.id) p.own = own;}
+}
+/** Claims them all, from `from` on, whatever claimed them before. */
+function claim(prims: Prim[], own: string, from = 0): void {
+    for (let i = from; i < prims.length; i++) prims[i]!.own = own;
+}
 
 /** Something a link or label must not pass through, and whose it is (links never avoid their own ends). */
 export interface Obstacle extends Rect { owner: string; }
@@ -30,7 +50,12 @@ export interface Measure {
 /** A measure for where there is no font to ask (tests, a server): an average glyph width. */
 export const estimateMeasure: Measure = {text: (s, size) => [...s].length * size * 0.56};
 
-export interface Layout { w: number; h: number; prims: Prim[]; anchors: Map<string, Anchor>; }
+export interface Layout {
+    w: number; h: number; prims: Prim[]; anchors: Map<string, Anchor>;
+    /** The structural joins drawn between two elements (a tree's edge, a list's next arrow), by their `own`: shown
+     *  only with both ends. */
+    joins: Map<string, [string, string]>;
+}
 
 const CELL = 34, GAP = 5, FONT = 13, SMALL = 11, LABEL_GAP = 6;
 const toneCls = (t?: Tone) => t ? ` tone-${t}` : '';
@@ -79,13 +104,14 @@ export function primBounds(prims: Prim[], measure: Measure = estimateMeasure): R
 
 class Engine {
     readonly m: Measure;
+    readonly joins = new Map<string, [string, string]>();
     constructor(m: Measure) {this.m = m;}
 
     textBox(text: string, size: number, cls: string, owner: string, anchor: 'start' | 'middle' | 'end' = 'middle'): Laid {
         const l = new Laid();
         l.w = this.m.text(text, size);l.h = Math.round(size * 1.35);
         if (!text) return l;
-        l.prims.push({t: 'text', x: anchor === 'middle' ? l.w / 2 : anchor === 'end' ? l.w : 0, y: l.h / 2, text, size, cls, anchor});
+        l.prims.push({t: 'text', x: anchor === 'middle' ? l.w / 2 : anchor === 'end' ? l.w : 0, y: l.h / 2, text, size, cls, anchor, own: owner});
         l.obstacles.push({x: 0, y: 0, w: l.w, h: l.h, owner});
         return l;
     }
@@ -97,7 +123,7 @@ class Engine {
             const {w, h} = this.m.tex?.(c.tex, size) ?? {w: this.m.text(c.tex, size), h: size * 1.35};
             const l = new Laid();
             l.w = w;l.h = h;
-            l.prims.push({t: 'math', x: 0, y: 0, w, h, tex: c.tex, size, cls});
+            l.prims.push({t: 'math', x: 0, y: 0, w, h, tex: c.tex, size, cls, own: path});
             l.obstacles.push({x: 0, y: 0, w, h, owner: path});
             return l;
         }
@@ -114,8 +140,15 @@ class Engine {
         return l.add(inner, (w - inner.w) / 2, (h - inner.h) / 2);
     }
 
-    /** A shape with its label above it and its note below; its address names the body alone. */
+    /** A shape with its label above it and its note below; its address names the body alone. Whatever it draws that
+     *  no element of it claimed is the shape's own (its frame, its dividers, its marks). */
     shape(s: Shape): Laid {
+        const l = this.labelled(s);
+        stamp(l.prims, s.id);
+        return l;
+    }
+
+    labelled(s: Shape): Laid {
         const body = this.body(s);
         if (!body.anchors.has(s.id) && s.id) body.anchors.set(s.id, {x: 0, y: 0, w: body.w, h: body.h});
         // A value names itself to its left; a map carries its name as its table's title.
@@ -368,7 +401,9 @@ class Engine {
     mark(l: Laid, path: string, text: string, side: Side): void {
         const a = l.anchors.get(path);
         if (!a) return;
+        const from = l.prims.length;
         placePointer(this.m, l.prims, l.obstacles, a, path, text, side, undefined, true);
+        claim(l.prims, `${path}#mark`, from);
     }
 
     matrix(s: Shape & {kind: 'matrix'}): Laid {
@@ -493,11 +528,15 @@ class Engine {
         const first = s.items[0];
         const legend = first?.fields?.some(f => f.name) ? 14 : 0;
         const nil = (x: number) => {const t = this.textBox('∅', 14, 'sv-nil', `${s.id}#nil`); l.add(t, x, legend + (H - t.h) / 2); return t.w;};
+        // Whose each arrow is: one between two nodes is a join of the two; one to ∅ is the node's own.
+        const node = (i: number) => `${s.id}.${s.items[i]!.id}`;
         let x = 0;
         if (s.nil && s.doubly && nodes.length) {
+            const from = l.prims.length;
             x += nil(0) + 4;
             // The head's prev is null: one arrow, back to ∅.
             l.prims.push(...arrowPrims([{x: x + gap - 6, y: legend + H / 2 + 5}, {x: x - 2, y: legend + H / 2 + 5}], 'sv-edge', 6));
+            claim(l.prims, `${node(0)}#prev`, from);
             x += gap - 4;
         }
         nodes.forEach((n, i) => {
@@ -508,11 +547,14 @@ class Engine {
             });
             x += n.w;
             if (i < nodes.length - 1 || s.nil) {
+                const from = l.prims.length;
                 this.links(l, x, x + gap, legend + H / 2, s.doubly, s.doubly && i < nodes.length - 1);
+                if (i < nodes.length - 1) {const own = `${node(i + 1)}#link`; claim(l.prims, own, from);this.joins.set(own, [node(i), node(i + 1)]);}
+                else claim(l.prims, `${node(i)}#next`, from);
                 x += gap;
             }
         });
-        if (s.nil) x += nil(x + 2) + 2;
+        if (s.nil) {const from = l.prims.length; x += nil(x + 2) + 2; if (nodes.length) claim(l.prims, `${node(nodes.length - 1)}#next`, from);}
         if (!nodes.length) {x += this.textBox('∅', 14, 'sv-nil', s.id).w;nil(0);}
         l.w = x;l.h = legend + H;
         l.anchors.set(s.id, {x: 0, y: legend, w: x, h: H});
@@ -568,14 +610,16 @@ class Engine {
             const a = pos.get(parent)!, b = pos.get(n)!;
             const pa = {x: a.x + R, y: a.y + R}, pb = {x: b.x + R, y: b.y + R};
             const d = dist(pa, pb), ux = (pb.x - pa.x) / d, uy = (pb.y - pa.y) / d;
-            l.prims.push({t: 'path', pts: [{x: pa.x + ux * R, y: pa.y + uy * R}, {x: pb.x - ux * R, y: pb.y - uy * R}], kind: 'line', cls: 'sv-edge', id: `${base}.${n.id}#edge`});
+            const own = `${base}.${n.id}#edge`;
+            l.prims.push({t: 'path', pts: [{x: pa.x + ux * R, y: pa.y + uy * R}, {x: pb.x - ux * R, y: pb.y - uy * R}], kind: 'line', cls: 'sv-edge', id: own, own});
+            this.joins.set(own, [`${base}.${parent.id}`, `${base}.${n.id}`]);
         }
         for (const {n} of nodes) {
             const p = pos.get(n)!, path = `${base}.${n.id}`;
             const c = new Laid();
             c.w = c.h = 2 * R;
             c.prims.push({t: 'circle', cx: R, cy: R, r: R, cls: 'sv-node' + toneCls(n.tone) + (trie && n === root ? ' sv-root' : ''), id: path});
-            if (n.end) c.prims.push({t: 'circle', cx: R, cy: R, r: R - 3.5, cls: 'sv-node-end'});
+            if (n.end) c.prims.push({t: 'circle', cx: R, cy: R, r: R - 3.5, cls: 'sv-node-end', own: path});
             c.anchors.set(path, {x: 0, y: 0, w: 2 * R, h: 2 * R, round: true});
             c.obstacles.push({x: 0, y: 0, w: 2 * R, h: 2 * R, owner: path});
             const i = inner.get(n)!;
@@ -594,11 +638,31 @@ class Engine {
         const centerOf = (id: string): Pt => ({x: pos.get(id)!.x + R, y: pos.get(id)!.y + R});
         const pairs = new Set(edges.map(e => `${e.from}>${e.to}`));
         for (const e of edges) {
+            const from = l.prims.length;
+            this.edge(l, e, base, R, centerOf, pairs, nodes);
+            claim(l.prims, `${base}.${e.id}`, from);
+        }
+        for (const n of nodes) {
+            const p = pos.get(n.id)!, path = `${base}.${n.id}`, i = inner.get(n.id)!;
+            const c = new Laid();
+            c.w = c.h = 2 * R;
+            c.prims.push({t: 'circle', cx: R, cy: R, r: R, cls: 'sv-node' + toneCls(n.tone), id: path});
+            c.anchors.set(path, {x: 0, y: 0, w: 2 * R, h: 2 * R, round: true});
+            c.obstacles.push({x: 0, y: 0, w: 2 * R, h: 2 * R, owner: path});
+            c.add(i, R - i.w / 2, R - i.h / 2);
+            l.add(c, p.x, p.y);
+        }
+        return normalize(l);
+    }
+
+    /** One edge of a graph: straight, or bowed past the vertices it would cross; its weight on it. */
+    edge(l: Laid, e: GEdge, base: string, R: number, centerOf: (id: string) => Pt, pairs: Set<string>, nodes: GNode[]): void {
+        {
             const a = centerOf(e.from), b = centerOf(e.to);
             if (e.from === e.to) {
                 const pts = [{x: a.x + R * 0.5, y: a.y - R * 0.87}, {x: a.x + R * 0.9, y: a.y - 2.6 * R}, {x: a.x - R * 0.9, y: a.y - 2.6 * R}, {x: a.x - R * 0.5, y: a.y - R * 0.87}];
                 l.prims.push({t: 'path', pts, kind: 'cubic', cls: `sv-edge line-${e.line}${toneCls(e.tone)}`, id: `${base}.${e.id}`});
-                continue;
+                return;
             }
             // Bow an edge when its way back is drawn too, or when going straight would cross another vertex.
             let bow = e.directed && pairs.has(`${e.to}>${e.from}`) ? 14 : 0;
@@ -626,17 +690,6 @@ class Engine {
                 l.add(t, m.x - t.w / 2, m.y - t.h / 2);
             }
         }
-        for (const n of nodes) {
-            const p = pos.get(n.id)!, path = `${base}.${n.id}`, i = inner.get(n.id)!;
-            const c = new Laid();
-            c.w = c.h = 2 * R;
-            c.prims.push({t: 'circle', cx: R, cy: R, r: R, cls: 'sv-node' + toneCls(n.tone), id: path});
-            c.anchors.set(path, {x: 0, y: 0, w: 2 * R, h: 2 * R, round: true});
-            c.obstacles.push({x: 0, y: 0, w: 2 * R, h: 2 * R, owner: path});
-            c.add(i, R - i.w / 2, R - i.h / 2);
-            l.add(c, p.x, p.y);
-        }
-        return normalize(l);
     }
 }
 
@@ -776,16 +829,18 @@ export function layoutDiagram(d: Diagram, measure: Measure = estimateMeasure): L
             const a = l.anchors.get(t);
             if (!a) continue;
             const r = inflate(a, 4);
-            if (h.style === 'fill') under.push({t: 'rect', ...r, r: 7, cls: `sv-shade tone-${h.tone}`});
-            else l.prims.push(a.round ? {t: 'circle', cx: a.x + a.w / 2, cy: a.y + a.h / 2, r: a.w / 2 + 4, cls: `sv-outline tone-${h.tone}`} : {t: 'rect', ...r, r: 7, cls: `sv-outline tone-${h.tone}`});
+            // A highlight marks a moment of the algorithm, not an element: disclosure keeps it for the full view.
+            const own = `${t}#highlight`;
+            if (h.style === 'fill') under.push({t: 'rect', ...r, r: 7, cls: `sv-shade tone-${h.tone}`, own});
+            else l.prims.push(a.round ? {t: 'circle', cx: a.x + a.w / 2, cy: a.y + a.h / 2, r: a.w / 2 + 4, cls: `sv-outline tone-${h.tone}`, own} : {t: 'rect', ...r, r: 7, cls: `sv-outline tone-${h.tone}`, own});
         }
     }
     for (const r of d.ranges) {
         const span = spanOf(l.anchors, r.from, r.to);
         if (!span) continue;
-        const tone = r.tone ?? 'accent';
-        if (r.style === 'shade') {under.push({t: 'rect', ...inflate(span, 3), r: 7, cls: `sv-shade tone-${tone}`});}
-        else if (r.style === 'box') l.prims.push({t: 'rect', ...inflate(span, 4), r: 7, cls: `sv-range-box tone-${tone}`});
+        const tone = r.tone ?? 'accent', from = l.prims.length;
+        if (r.style === 'shade') {under.push({t: 'rect', ...inflate(span, 3), r: 7, cls: `sv-shade tone-${tone}`, own: r.id});}
+        else if (r.style === 'box') l.prims.push({t: 'rect', ...inflate(span, 4), r: 7, cls: `sv-range-box tone-${tone}`, own: r.id});
         if (r.style !== 'bracket' && r.label === undefined) continue;
         // A bracket (or the label of a box) past what already sits on that side of the span.
         const d0 = SIDE_DIR[r.side], horizontal = d0.y !== 0;
@@ -812,22 +867,24 @@ export function layoutDiagram(d: Diagram, measure: Measure = estimateMeasure): L
             const y = horizontal ? (d0.y > 0 ? b.y + b.h + 1 : b.y - t.h - 1) : b.y + (b.h - t.h) / 2;
             l.add(t, x, y);
         }
+        claim(l.prims, r.id, from);
     }
     // Pointers at the same element from the same side share one label.
-    const grouped = new Map<string, {to: string; side: Side; labels: string[]; tone?: Tone}>();
+    const grouped = new Map<string, {to: string; side: Side; labels: string[]; ids: string[]; tone?: Tone}>();
     for (const p of d.pointers) {
         const k = `${p.to}|${p.side}`, g = grouped.get(k);
-        if (g) g.labels.push(p.label);
-        else grouped.set(k, {to: p.to, side: p.side, labels: [p.label], ...(p.tone ? {tone: p.tone} : {})});
+        if (g) {g.labels.push(p.label);g.ids.push(p.id);}
+        else grouped.set(k, {to: p.to, side: p.side, labels: [p.label], ids: [p.id], ...(p.tone ? {tone: p.tone} : {})});
     }
     for (const g of grouped.values()) {
-        const a = l.anchors.get(g.to);
-        if (a) placePointer(measure, l.prims, l.obstacles, a, g.to, g.labels.join(', '), g.side, g.tone);
+        const a = l.anchors.get(g.to), from = l.prims.length;
+        // A shared label is each of its pointers' (`a|b`): shown once any of them is.
+        if (a) {placePointer(measure, l.prims, l.obstacles, a, g.to, g.labels.join(', '), g.side, g.tone); claim(l.prims, g.ids.join('|'), from);}
     }
     const linkPrims = routeLinks(d.links, l.anchors, l.obstacles, measure);
     const prims = [...under, ...l.prims, ...linkPrims];
     const b = primBounds(prims, measure) ?? {x: 0, y: 0, w: 0, h: 0};
     const pad = 10, dx = pad - b.x, dy = pad - b.y;
     const anchors = new Map([...l.anchors].map(([k, a]) => [k, {...a, x: a.x + dx, y: a.y + dy}]));
-    return {w: Math.ceil(b.w + 2 * pad), h: Math.ceil(b.h + 2 * pad), prims: prims.map(p => shiftPrim(p, dx, dy)), anchors};
+    return {w: Math.ceil(b.w + 2 * pad), h: Math.ceil(b.h + 2 * pad), prims: prims.map(p => shiftPrim(p, dx, dy)), anchors, joins: e.joins};
 }

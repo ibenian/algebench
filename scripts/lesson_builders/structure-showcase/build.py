@@ -70,6 +70,8 @@ def two_sum(nums, target):
 """, {
     "title": "Two Sum — one pass with a hash map",
     "layout": "grid", "gap": "lg",
+    # Visual Cue (Type along): the problem's inputs show from the start; the rest as the learner's code builds it.
+    "given": ["nums", "target"],
     # The map sits over nums so a stored index points straight down at its number; labels go left to keep that clear.
     "items": [
         {"kind": "map", "id": "seen", "label": "seen", "header": ["value", "index"], "dir": "row", "at": [0, 0],
@@ -79,11 +81,11 @@ def two_sum(nums, target):
         {"kind": "value", "id": "target", "label": "target", "value": 9, "at": [1, 1]},
         {"kind": "value", "id": "answer", "label": "return", "value": "[0, 1]", "tone": "good", "at": [1, 2]},
     ],
-    "pointers": [{"to": "nums.1", "label": "i", "side": "bottom", "tone": "accent"}],
+    "pointers": [{"id": "i", "to": "nums.1", "label": "i", "side": "bottom", "tone": "accent"}],
     "highlights": [{"targets": "nums.1", "tone": "accent"}, {"targets": "nums.0", "tone": "good"}],
     "links": [
-        {"from": "need", "to": "seen.2.key", "label": "lookup", "tone": "accent"},
-        {"from": "seen.2.value", "to": "nums.0", "line": "dotted", "tone": "good"},
+        {"id": "lookup", "from": "need", "to": "seen.2.key", "label": "lookup", "tone": "accent"},
+        {"id": "partner", "from": "seen.2.value", "to": "nums.0", "line": "dotted", "tone": "good"},
     ],
     "caption": "Each number asks the map for its complement before adding itself.",
 })
@@ -117,9 +119,9 @@ class LRUCache:
          ]},
     ],
     "links": [
-        {"from": "cache.a.value", "to": "list.a", "line": "dashed"},
-        {"from": "cache.b.value", "to": "list.b", "line": "dashed"},
-        {"from": "cache.c.value", "to": "list.c", "line": "dashed", "tone": "warn"},
+        {"id": "a_node", "from": "cache.a.value", "to": "list.a", "line": "dashed"},
+        {"id": "b_node", "from": "cache.b.value", "to": "list.b", "line": "dashed"},
+        {"id": "c_node", "from": "cache.c.value", "to": "list.c", "line": "dashed", "tone": "warn"},
     ],
     "caption": "get(a) finds the node in O(1) and moves it to the front; the tail is evicted when full.",
 })

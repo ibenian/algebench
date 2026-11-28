@@ -5959,6 +5959,15 @@
           },
           "minItems": 1
         },
+        "given": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "description": "An address: a shape id, then its elements (cache.a.value, list.n2, m.1.2, arr.0)."
+          },
+          "description": "Visual Cue: the elements shown from the start, before the learner's code reveals any (the inputs the problem gives). Everything else appears as the coach reveals it."
+        },
         "links": {
           "type": "array",
           "description": "Relationships drawn as routed arrows between any two addressed elements; from/to may list several (one-to-many).",
@@ -5966,6 +5975,11 @@
             "title": "StructureLink",
             "type": "object",
             "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_][\\w-]*$",
+                "description": "This connection's own id, so it can be referred to (and revealed in Visual Cue) apart from what it joins; default its kind and position (link-0, pointer-0, range-0). Must not name a shape or element."
+              },
               "from": {
                 "anyOf": [
                   {
@@ -6062,6 +6076,11 @@
             "title": "StructurePointer",
             "type": "object",
             "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_][\\w-]*$",
+                "description": "This connection's own id, so it can be referred to (and revealed in Visual Cue) apart from what it joins; default its kind and position (link-0, pointer-0, range-0). Must not name a shape or element."
+              },
               "to": {
                 "type": "string",
                 "minLength": 1,
@@ -6096,6 +6115,11 @@
             "title": "StructureRange",
             "type": "object",
             "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_][\\w-]*$",
+                "description": "This connection's own id, so it can be referred to (and revealed in Visual Cue) apart from what it joins; default its kind and position (link-0, pointer-0, range-0). Must not name a shape or element."
+              },
               "from": {
                 "type": "string",
                 "minLength": 1,

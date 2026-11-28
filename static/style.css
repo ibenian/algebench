@@ -6564,6 +6564,37 @@ body.cp-focus-mode #kg-layer { z-index: 9550; }   /* a graph opened from the sta
 .cp-alt { display: none; flex: 1 1 80px; min-height: 80px; flex-direction: column; gap: 4px; }
 .code-practice.cp-alt-comparing .cp-alt { display: flex; }
 .code-practice.cp-alt-comparing .cp-editor, .code-practice.cp-alt-comparing .cp-sections { display: none; }
+/* Visual Cue (code-practice.ts, docs/visual-cue.md): the code's structure diagram, a tab in the editor's place or
+   docked to its right with a splitter between. The editor and what takes its place (Compare, Alternatives) sit in
+   .cp-work, a row. */
+.cp-work { flex: 1 1 80px; min-height: 80px; display: flex; min-width: 0; }
+.cp-work > :is(.cp-editor, .cp-compare, .cp-alt) { min-width: 0; }
+.code-practice.cp-code-folded .cp-work { display: none; }
+.code-practice.cp-visual-tab .cp-work > :not(.cp-visual) { display: none !important; }
+.cp-visual[hidden], .cp-visual-split[hidden], .cp-tabs[hidden], .cp-visual-empty[hidden], .cp-visual-title[hidden] { display: none !important; }
+.cp-visual { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; border: 1px solid var(--border-color); border-radius: 6px; overflow: hidden;
+    background: color-mix(in srgb, var(--page-bg) 60%, var(--panel-bg)); }
+.code-practice.cp-visual-docked .cp-visual { flex: 0 0 var(--cp-visual-w, 40%); max-width: calc(100% - 240px); }
+.cp-visual-split { flex: 0 0 9px; cursor: col-resize; position: relative; touch-action: none; }
+.cp-visual-split::after { content: ''; position: absolute; inset: 20% 3px; border-radius: 2px; background: var(--border-color); transition: background .15s; }
+.cp-visual-split:hover::after, .cp-visual-split.dragging::after { background: var(--accent-color); }
+.cp-visual-bar { display: flex; align-items: center; gap: 8px; padding: 4px 6px 4px 10px; border-bottom: 1px solid var(--border-color); font-size: 12px; }
+.cp-visual-title { font-weight: 600; letter-spacing: .02em; }
+.cp-visual-modes { display: inline-flex; margin-left: auto; border: 1px solid var(--border-color); border-radius: 6px; overflow: hidden; }
+.cp-visual-mode { font: inherit; font-size: 11px; padding: 2px 9px; border: 0; background: none; color: var(--muted-color); cursor: pointer; }
+.cp-visual-mode + .cp-visual-mode { border-left: 1px solid var(--border-color); }
+.cp-visual-mode[aria-pressed="true"] { background: color-mix(in srgb, var(--accent-color) 22%, transparent); color: var(--text-color); }
+.cp-visual-dock { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 22px; padding: 0; border: 1px solid transparent; border-radius: 5px;
+    background: none; color: var(--muted-color); cursor: pointer; }
+.cp-visual-dock:hover { color: var(--text-color); border-color: var(--border-color); }
+.cp-visual-host { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 14px 12px; }
+.cp-visual-empty { position: absolute; inset: 50% 16px auto; transform: translateY(-50%); text-align: center; font-size: 13px; color: var(--muted-color); pointer-events: none; }
+.cp-visual { position: relative; }
+.cp-tabs { display: inline-flex; gap: 2px; flex: none; }
+.cp-tab { font: inherit; font-size: inherit; font-weight: 600; text-transform: inherit; letter-spacing: inherit; padding: 1px 8px; border: 0; border-radius: 5px;
+    background: none; color: var(--muted-color); cursor: pointer; }
+.cp-tab[aria-selected="true"] { color: var(--text-color); background: color-mix(in srgb, var(--accent-color) 16%, transparent); }
+.cp-tab:hover { color: var(--text-color); }
 .cp-alt .cp-compare { display: block; flex: 1 1 60px; }
 .cp-alt-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font: 12px/1.6 var(--ui-font, system-ui, sans-serif); }
 .cp-alt-pick { flex: 1 1 160px; min-width: 0; max-width: calc(50% - 22px); padding: 2px 4px; border: 1px solid var(--border-color); border-radius: 6px;
@@ -7278,6 +7309,18 @@ body.code-fullscreen #viewport { visibility: hidden; }
 .sv-title { align-self: flex-start; font: 600 11px var(--font-body); letter-spacing: .06em; text-transform: uppercase; color: var(--muted-color); }
 .sv-caption { font: 12px var(--font-body); color: var(--muted-color); align-self: flex-start; }
 .sv-svg { max-width: 100%; height: auto; overflow: visible; font-family: var(--font-body); }
+/* Disclosure (Visual Cue): what isn't revealed yet takes its place unseen, so nothing moves when it appears; it fades
+   in. Hidden, it is out of sight, out of find-in-page and out of the accessibility tree. */
+.sv-svg.sv-disclosing > * { transition: opacity .5s ease; }
+.sv-svg > .sv-concealed { opacity: 0; visibility: hidden; transition: opacity .2s ease, visibility 0s linear .2s; }
+@media (prefers-reduced-motion: reduce) { .sv-svg.sv-disclosing > * { transition: none; } }
+/* While disclosing, a highlight's tint waits for the full view: it marks a moment of the solution (the partner's index). */
+.sv-svg.sv-disclosing .hl:not([class*="tone-"]) { stroke: var(--sv-line); fill: var(--sv-fill); }
+.sv-svg.sv-disclosing .sv-tcell.hl:not([class*="tone-"]) { fill: transparent; }
+.sv-caption[hidden] { display: none; }
+/* Partial (Visual Cue): what isn't revealed yet is a silhouette, its outline alone, faint, dashed and empty. */
+.sv-svg > .sv-silhouette { opacity: .55; fill: none !important; stroke: var(--sv-line) !important; stroke-width: 1.1 !important; stroke-dasharray: 4 3; }
+.sv-svg > path.sv-silhouette[class*="sv-head"] { stroke-dasharray: none; }
 .sv-svg text { fill: var(--sv-ink); font-variant-numeric: tabular-nums; }
 .sv-svg .sv-label, .sv-svg .sv-name { fill: var(--sv-ink); opacity: .9; }
 .sv-svg .sv-note, .sv-svg .sv-index, .sv-svg .sv-box-text, .sv-svg .sv-field-name, .sv-svg .sv-cell-label, .sv-svg .sv-frame-title, .sv-svg .sv-empty { fill: var(--muted-color); }

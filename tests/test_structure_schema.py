@@ -34,6 +34,10 @@ def test_the_showcase_lesson_is_valid():
     {"items": [{"kind": "tree", "id": "t", "binary": True, "root": {"value": 1, "left": None, "right": 2}}]},
     {"items": [{"kind": "graph", "id": "g", "directed": True, "nodes": ["A", {"id": "B", "at": [1, 0]}], "edges": [["A", "B", 3]]}]},
     {"items": [{"kind": "text", "tex": "O(n)"}], "pointers": [{"to": "x", "label": "i"}]},
+    # Visual Cue: connections named on their own; what shows from the start.
+    {"items": [{"kind": "array", "id": "nums", "items": [2, 7]}, {"kind": "map", "id": "seen", "entries": []}], "given": ["nums"],
+     "links": [{"id": "lookup", "from": "nums.0", "to": "seen"}], "pointers": [{"id": "i", "to": "nums.1", "label": "i"}],
+     "ranges": [{"id": "window", "from": "nums.0", "to": "nums.1"}]},
 ])
 def test_well_formed_structures_validate(structure):
     assert not list(_validator("structureDiagram").iter_errors(structure))
@@ -46,6 +50,7 @@ def test_well_formed_structures_validate(structure):
     {"items": [{"kind": "array", "id": "has space", "items": [1]}]},
     {"items": [{"kind": "value", "id": "v", "tone": "neon"}]},
     {"items": [{"kind": "box", "id": "b"}], "links": [{"from": "b", "to": "b", "color": "#f00"}]},
+    {"items": [{"kind": "box", "id": "b"}], "links": [{"id": "not a name", "from": "b", "to": "b"}]},
 ])
 def test_structures_outside_the_language_are_rejected(structure):
     assert list(_validator("structureDiagram").iter_errors(structure))

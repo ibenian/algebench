@@ -1112,6 +1112,8 @@ function hashMapDiagrams(nums: number[], target: number, sums: number[], sumTarg
         main: {
             title: 'Remember what you have seen',
             gap: 'lg',
+            // Visual Cue: the inputs show from the start; the rest appears as the learner's code builds it.
+            given: ['nums', 'sums'],
             items: [
                 // seen sits over nums, so each stored index points straight down at its number; labels go
                 // left to keep that way clear.
@@ -1134,15 +1136,16 @@ function hashMapDiagrams(nums: number[], target: number, sums: number[], sumTarg
             // No pointer under nums: it would land outside the two_sum frame; the highlight marks i.
             highlights: [{ targets: [`nums.${hit}`, `runs.${last}`], tone: 'accent' }, { targets: `nums.${partner}`, tone: 'good' }],
             links: [
-                { from: 'other', to: `seen.${other}.key`, label: 'other in seen?', tone: 'accent' },
-                { from: `seen.${other}.value`, to: `nums.${partner}`, line: 'dotted', tone: 'good' },
-                ...(more ? [{ from: 'want', to: `count.${want}.key`, tone: 'accent' }] : []),
+                { id: 'lookup', from: 'other', to: `seen.${other}.key`, label: 'other in seen?', tone: 'accent' },
+                { id: 'partner', from: `seen.${other}.value`, to: `nums.${partner}`, line: 'dotted', tone: 'good' },
+                ...(more ? [{ id: 'count_lookup', from: 'want', to: `count.${want}.key`, tone: 'accent' }] : []),
             ],
             caption: `${x} needs ${other}, seen at index ${partner}: one lookup instead of a second loop. subarray_sum counts earlier running sums the same way.`,
         },
         lookup: {
             title: 'seen: number → index',
             gap: 'lg',
+            given: ['nums'],
             // seen over nums: each stored index points down at its number without crossing a key.
             items: [
                 { kind: 'map', id: 'seen', label: 'seen', header: ['number', 'index'], dir: 'row',
@@ -1160,6 +1163,7 @@ function hashMapDiagrams(nums: number[], target: number, sums: number[], sumTarg
         early: {
             title: `two_sum_too_early(nums, ${twice}): recorded before the lookup`,
             gap: 'lg',
+            given: ['nums'],
             items: [
                 { kind: 'map', id: 'seen', label: 'seen', header: ['number', 'index'], dir: 'row', entries: [{ key: nums[0], value: 0 }, { key: nums[1], value: 1, tone: 'bad' }] },
                 { kind: 'array', id: 'nums', label: 'nums', labelAt: 'left', items: nums },

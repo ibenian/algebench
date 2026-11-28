@@ -27396,6 +27396,9 @@ function drawExecTree(host, build, last, frame, pick, ask, askRepeats, hover) {
 * nested in a cell takes that cell's address, so the cell's elements read on from there: `buckets.2.n1`. Elements
 * are named by their own `id`; an array-like element without one is named by its position, and is always reachable
 * by position too (`arr.0`), so a moved element can keep its name while its slot changes.
+*
+* Connections (links, pointers, ranges) have ids of their own, authored or `link-0`, `pointer-0`, `range-0` by
+* position, so each can be referred to (and revealed, in Visual Cue) apart from what it connects.
 */
 var TONES$1 = [
 	"accent",
@@ -27981,7 +27984,8 @@ function normalizeDiagram(raw) {
 	if (!isObj$1(raw)) return {
 		diagram: null,
 		addresses: b.addresses,
-		problems: ["the structure is not an object"]
+		problems: ["the structure is not an object"],
+		connections: /* @__PURE__ */ new Map()
 	};
 	const items = Array.isArray(raw.items) ? raw.items : [];
 	if (!items.length) b.problems.push("the structure has no items");
@@ -27997,7 +28001,22 @@ function normalizeDiagram(raw) {
 		links: [],
 		pointers: [],
 		ranges: [],
-		highlights: []
+		highlights: [],
+		given: []
+	};
+	const connections = /* @__PURE__ */ new Map();
+	/** A connection's id: its own when it names something new, else its kind and position. */
+	const connectionId = (v, kind, i, where) => {
+		let id = v === void 0 ? "" : b.id(v, "", where);
+		if (id && (b.addresses.has(id) || connections.has(id))) {
+			b.problems.push(`${where}: "${id}" is used twice`);
+			id = "";
+		}
+		if (!id) {
+			id = `${kind}-${i}`;
+			for (let k = 1; b.addresses.has(id) || connections.has(id); k++) id = `${kind}-${i}-${k}`;
+		}
+		return id;
 	};
 	const title = b.optText(raw.title, "title"), caption = b.optText(raw.caption, "caption");
 	if (title !== void 0) diagram.title = title;
@@ -28017,6 +28036,7 @@ function normalizeDiagram(raw) {
 		const from = b.ends(o.from, `${w}.from`), to = b.ends(o.to, `${w}.to`);
 		if (!from.length || !to.length) return;
 		const link = {
+			id: connectionId(o.id, "link", i, w),
 			from,
 			to,
 			line: pick(o.line, LINES, "solid"),
@@ -28033,24 +28053,28 @@ function normalizeDiagram(raw) {
 		if (tone) link.tone = tone;
 		if (fs) link.fromSide = fs;
 		if (ts) link.toSide = ts;
+		connections.set(link.id, [...from, ...to]);
 		diagram.links.push(link);
 	});
 	list("pointers").forEach((o, i) => {
 		const w = `pointers[${i}]`, [to] = b.ends(o.to, `${w}.to`);
 		if (!to) return;
 		const p = {
+			id: connectionId(o.id, "pointer", i, w),
 			to,
 			label: b.text(o.label ?? "", w),
 			side: pick(o.side, SIDES$1, "top")
 		};
 		const tone = b.tone(o.tone, w);
 		if (tone) p.tone = tone;
+		connections.set(p.id, [to]);
 		diagram.pointers.push(p);
 	});
 	list("ranges").forEach((o, i) => {
 		const w = `ranges[${i}]`, [from] = b.ends(o.from, `${w}.from`), [to] = b.ends(o.to ?? o.from, `${w}.to`);
 		if (!from || !to) return;
 		const r = {
+			id: connectionId(o.id, "range", i, w),
 			from,
 			to,
 			side: pick(o.side, SIDES$1, "bottom"),
@@ -28063,6 +28087,7 @@ function normalizeDiagram(raw) {
 		const label = b.optText(o.label, w), tone = b.tone(o.tone, w);
 		if (label !== void 0) r.label = label;
 		if (tone) r.tone = tone;
+		connections.set(r.id, [from, to]);
 		diagram.ranges.push(r);
 	});
 	list("highlights").forEach((o, i) => {
@@ -28073,12 +28098,25 @@ function normalizeDiagram(raw) {
 			style: pick(o.style, ["fill", "outline"], "fill")
 		});
 	});
+	if (raw.given !== void 0) {
+		const given = Array.isArray(raw.given) ? raw.given : [raw.given];
+		for (const g of given.slice(0, 200)) {
+			const id = typeof g === "string" ? b.addresses.get(g) ?? (connections.has(g) ? g : void 0) : void 0;
+			if (id) diagram.given.push(id);
+			else b.problems.push(`given: ${JSON.stringify(g)} is not an element of this diagram`);
+		}
+	}
 	return {
 		diagram,
 		addresses: b.addresses,
-		problems: b.problems
+		problems: b.problems,
+		connections
 	};
 }
+/** Every address in the diagram (aliases left out). */
+var addressesOf = (n) => [...n.addresses].filter(([k, v]) => k === v).map(([k]) => k);
+/** What can be referred to on its own, and so revealed (Visual Cue): every address, and every connection. */
+var elementIds = (n) => [...addressesOf(n), ...n.connections.keys()];
 //#endregion
 //#region src/structure/geometry.ts
 var union = (a, b) => {
@@ -28586,6 +28624,7 @@ function routeLinks(links, anchors, obstacles, measure) {
 				head[1]
 			];
 		}
+		for (const p of out) p.own = f.link.id;
 		prims.push(...out);
 		if (f.link.label !== void 0 && !labelled.has(f.link)) {
 			labelled.add(f.link);
@@ -28625,7 +28664,8 @@ function routeLinks(links, anchors, obstacles, measure) {
 				t: "rect",
 				...r,
 				r: 3,
-				cls: "sv-label-bg"
+				cls: "sv-label-bg",
+				own: f.link.id
 			}, {
 				t: "text",
 				x: r.x + w / 2,
@@ -28633,7 +28673,8 @@ function routeLinks(links, anchors, obstacles, measure) {
 				text: f.link.label,
 				size,
 				cls: `sv-link-label${f.link.tone ? ` tone-${f.link.tone}` : ""}`,
-				anchor: "middle"
+				anchor: "middle",
+				own: f.link.id
 			});
 		}
 	});
@@ -28641,6 +28682,19 @@ function routeLinks(links, anchors, obstacles, measure) {
 }
 //#endregion
 //#region src/structure/layout.ts
+/** Whose a primitive is (see `Prim.own`); '' is the diagram's own, always shown. */
+var ownerOf = (p) => p.own ?? p.id ?? "";
+/** Claims what isn't claimed yet, from `from` on: the primitives just drawn for `own`. */
+function stamp(prims, own, from = 0) {
+	for (let i = from; i < prims.length; i++) {
+		const p = prims[i];
+		if (p.own === void 0 && !p.id) p.own = own;
+	}
+}
+/** Claims them all, from `from` on, whatever claimed them before. */
+function claim(prims, own, from = 0) {
+	for (let i = from; i < prims.length; i++) prims[i].own = own;
+}
 /** A measure for where there is no font to ask (tests, a server): an average glyph width. */
 var estimateMeasure = { text: (s, size) => [...s].length * size * .56 };
 var CELL = 34;
@@ -28732,6 +28786,7 @@ function primBounds(prims, measure = estimateMeasure) {
 }
 var Engine = class {
 	constructor(m) {
+		this.joins = /* @__PURE__ */ new Map();
 		this.m = m;
 	}
 	textBox(text, size, cls, owner, anchor = "middle") {
@@ -28746,7 +28801,8 @@ var Engine = class {
 			text,
 			size,
 			cls,
-			anchor
+			anchor,
+			own: owner
 		});
 		l.obstacles.push({
 			x: 0,
@@ -28776,7 +28832,8 @@ var Engine = class {
 				h,
 				tex: c.tex,
 				size,
-				cls
+				cls,
+				own: path
 			});
 			l.obstacles.push({
 				x: 0,
@@ -28819,8 +28876,14 @@ var Engine = class {
 		});
 		return l.add(inner, (w - inner.w) / 2, (h - inner.h) / 2);
 	}
-	/** A shape with its label above it and its note below; its address names the body alone. */
+	/** A shape with its label above it and its note below; its address names the body alone. Whatever it draws that
+	*  no element of it claimed is the shape's own (its frame, its dividers, its marks). */
 	shape(s) {
+		const l = this.labelled(s);
+		stamp(l.prims, s.id);
+		return l;
+	}
+	labelled(s) {
 		const body = this.body(s);
 		if (!body.anchors.has(s.id) && s.id) body.anchors.set(s.id, {
 			x: 0,
@@ -29264,7 +29327,9 @@ var Engine = class {
 	mark(l, path, text, side) {
 		const a = l.anchors.get(path);
 		if (!a) return;
+		const from = l.prims.length;
 		placePointer(this.m, l.prims, l.obstacles, a, path, text, side, void 0, true);
+		claim(l.prims, `${path}#mark`, from);
 	}
 	matrix(s) {
 		const l = new Laid(), gap = 3;
@@ -29484,8 +29549,10 @@ var Engine = class {
 			l.add(t, x, legend + (H - t.h) / 2);
 			return t.w;
 		};
+		const node = (i) => `${s.id}.${s.items[i].id}`;
 		let x = 0;
 		if (s.nil && s.doubly && nodes.length) {
+			const from = l.prims.length;
 			x += nil(0) + 4;
 			l.prims.push(...arrowPrims([{
 				x: x + gap - 6,
@@ -29494,6 +29561,7 @@ var Engine = class {
 				x: x - 2,
 				y: legend + H / 2 + 5
 			}], "sv-edge", 6));
+			claim(l.prims, `${node(0)}#prev`, from);
 			x += gap - 4;
 		}
 		nodes.forEach((n, i) => {
@@ -29504,11 +29572,21 @@ var Engine = class {
 			});
 			x += n.w;
 			if (i < nodes.length - 1 || s.nil) {
+				const from = l.prims.length;
 				this.links(l, x, x + gap, legend + H / 2, s.doubly, s.doubly && i < nodes.length - 1);
+				if (i < nodes.length - 1) {
+					const own = `${node(i + 1)}#link`;
+					claim(l.prims, own, from);
+					this.joins.set(own, [node(i), node(i + 1)]);
+				} else claim(l.prims, `${node(i)}#next`, from);
 				x += gap;
 			}
 		});
-		if (s.nil) x += nil(x + 2) + 2;
+		if (s.nil) {
+			const from = l.prims.length;
+			x += nil(x + 2) + 2;
+			if (nodes.length) claim(l.prims, `${node(nodes.length - 1)}#next`, from);
+		}
 		if (!nodes.length) {
 			x += this.textBox("∅", 14, "sv-nil", s.id).w;
 			nil(0);
@@ -29611,6 +29689,7 @@ var Engine = class {
 				y: b.y + R
 			};
 			const d = dist(pa, pb), ux = (pb.x - pa.x) / d, uy = (pb.y - pa.y) / d;
+			const own = `${base}.${n.id}#edge`;
 			l.prims.push({
 				t: "path",
 				pts: [{
@@ -29622,8 +29701,10 @@ var Engine = class {
 				}],
 				kind: "line",
 				cls: "sv-edge",
-				id: `${base}.${n.id}#edge`
+				id: own,
+				own
 			});
+			this.joins.set(own, [`${base}.${parent.id}`, `${base}.${n.id}`]);
 		}
 		for (const { n } of nodes) {
 			const p = pos.get(n), path = `${base}.${n.id}`;
@@ -29642,7 +29723,8 @@ var Engine = class {
 				cx: R,
 				cy: R,
 				r: R - 3.5,
-				cls: "sv-node-end"
+				cls: "sv-node-end",
+				own: path
 			});
 			c.anchors.set(path, {
 				x: 0,
@@ -29676,6 +29758,44 @@ var Engine = class {
 		});
 		const pairs = new Set(edges.map((e) => `${e.from}>${e.to}`));
 		for (const e of edges) {
+			const from = l.prims.length;
+			this.edge(l, e, base, R, centerOf, pairs, nodes);
+			claim(l.prims, `${base}.${e.id}`, from);
+		}
+		for (const n of nodes) {
+			const p = pos.get(n.id), path = `${base}.${n.id}`, i = inner.get(n.id);
+			const c = new Laid();
+			c.w = c.h = 2 * R;
+			c.prims.push({
+				t: "circle",
+				cx: R,
+				cy: R,
+				r: R,
+				cls: "sv-node" + toneCls(n.tone),
+				id: path
+			});
+			c.anchors.set(path, {
+				x: 0,
+				y: 0,
+				w: 2 * R,
+				h: 2 * R,
+				round: true
+			});
+			c.obstacles.push({
+				x: 0,
+				y: 0,
+				w: 2 * R,
+				h: 2 * R,
+				owner: path
+			});
+			c.add(i, R - i.w / 2, R - i.h / 2);
+			l.add(c, p.x, p.y);
+		}
+		return normalize(l);
+	}
+	/** One edge of a graph: straight, or bowed past the vertices it would cross; its weight on it. */
+	edge(l, e, base, R, centerOf, pairs, nodes) {
+		{
 			const a = centerOf(e.from), b = centerOf(e.to);
 			if (e.from === e.to) {
 				const pts = [
@@ -29703,7 +29823,7 @@ var Engine = class {
 					cls: `sv-edge line-${e.line}${toneCls(e.tone)}`,
 					id: `${base}.${e.id}`
 				});
-				continue;
+				return;
 			}
 			let bow = e.directed && pairs.has(`${e.to}>${e.from}`) ? 14 : 0;
 			const others = nodes.filter((n) => n.id !== e.from && n.id !== e.to).map((n) => centerOf(n.id));
@@ -29775,36 +29895,6 @@ var Engine = class {
 				l.add(t, m.x - t.w / 2, m.y - t.h / 2);
 			}
 		}
-		for (const n of nodes) {
-			const p = pos.get(n.id), path = `${base}.${n.id}`, i = inner.get(n.id);
-			const c = new Laid();
-			c.w = c.h = 2 * R;
-			c.prims.push({
-				t: "circle",
-				cx: R,
-				cy: R,
-				r: R,
-				cls: "sv-node" + toneCls(n.tone),
-				id: path
-			});
-			c.anchors.set(path, {
-				x: 0,
-				y: 0,
-				w: 2 * R,
-				h: 2 * R,
-				round: true
-			});
-			c.obstacles.push({
-				x: 0,
-				y: 0,
-				w: 2 * R,
-				h: 2 * R,
-				owner: path
-			});
-			c.add(i, R - i.w / 2, R - i.h / 2);
-			l.add(c, p.x, p.y);
-		}
-		return normalize(l);
 	}
 };
 /** The control point bowing the segment a→b sideways by `k` (to its left for positive k). */
@@ -30057,41 +30147,47 @@ function layoutDiagram(d, measure = estimateMeasure) {
 			const a = l.anchors.get(t);
 			if (!a) continue;
 			const r = inflate(a, 4);
+			const own = `${t}#highlight`;
 			if (h.style === "fill") under.push({
 				t: "rect",
 				...r,
 				r: 7,
-				cls: `sv-shade tone-${h.tone}`
+				cls: `sv-shade tone-${h.tone}`,
+				own
 			});
 			else l.prims.push(a.round ? {
 				t: "circle",
 				cx: a.x + a.w / 2,
 				cy: a.y + a.h / 2,
 				r: a.w / 2 + 4,
-				cls: `sv-outline tone-${h.tone}`
+				cls: `sv-outline tone-${h.tone}`,
+				own
 			} : {
 				t: "rect",
 				...r,
 				r: 7,
-				cls: `sv-outline tone-${h.tone}`
+				cls: `sv-outline tone-${h.tone}`,
+				own
 			});
 		}
 	}
 	for (const r of d.ranges) {
 		const span = spanOf(l.anchors, r.from, r.to);
 		if (!span) continue;
-		const tone = r.tone ?? "accent";
+		const tone = r.tone ?? "accent", from = l.prims.length;
 		if (r.style === "shade") under.push({
 			t: "rect",
 			...inflate(span, 3),
 			r: 7,
-			cls: `sv-shade tone-${tone}`
+			cls: `sv-shade tone-${tone}`,
+			own: r.id
 		});
 		else if (r.style === "box") l.prims.push({
 			t: "rect",
 			...inflate(span, 4),
 			r: 7,
-			cls: `sv-range-box tone-${tone}`
+			cls: `sv-range-box tone-${tone}`,
+			own: r.id
 		});
 		if (r.style !== "bracket" && r.label === void 0) continue;
 		const d0 = SIDE_DIR[r.side], horizontal = d0.y !== 0;
@@ -30200,21 +30296,28 @@ function layoutDiagram(d, measure = estimateMeasure) {
 			const y = horizontal ? d0.y > 0 ? b.y + b.h + 1 : b.y - t.h - 1 : b.y + (b.h - t.h) / 2;
 			l.add(t, x, y);
 		}
+		claim(l.prims, r.id, from);
 	}
 	const grouped = /* @__PURE__ */ new Map();
 	for (const p of d.pointers) {
 		const k = `${p.to}|${p.side}`, g = grouped.get(k);
-		if (g) g.labels.push(p.label);
-		else grouped.set(k, {
+		if (g) {
+			g.labels.push(p.label);
+			g.ids.push(p.id);
+		} else grouped.set(k, {
 			to: p.to,
 			side: p.side,
 			labels: [p.label],
+			ids: [p.id],
 			...p.tone ? { tone: p.tone } : {}
 		});
 	}
 	for (const g of grouped.values()) {
-		const a = l.anchors.get(g.to);
-		if (a) placePointer(measure, l.prims, l.obstacles, a, g.to, g.labels.join(", "), g.side, g.tone);
+		const a = l.anchors.get(g.to), from = l.prims.length;
+		if (a) {
+			placePointer(measure, l.prims, l.obstacles, a, g.to, g.labels.join(", "), g.side, g.tone);
+			claim(l.prims, g.ids.join("|"), from);
+		}
 	}
 	const linkPrims = routeLinks(d.links, l.anchors, l.obstacles, measure);
 	const prims = [
@@ -30238,8 +30341,67 @@ function layoutDiagram(d, measure = estimateMeasure) {
 		w: Math.ceil(b.w + 20),
 		h: Math.ceil(b.h + 20),
 		prims: prims.map((p) => shiftPrim(p, dx, dy)),
-		anchors
+		anchors,
+		joins: e.joins
 	};
+}
+//#endregion
+//#region src/structure/disclosure.ts
+/** Whether a primitive is shown, given what is revealed. */
+function disclosure(n, layout, reveal) {
+	if (reveal === "all" || !n.diagram) return () => true;
+	const d = n.diagram;
+	/** Each top-level shape's group, and each graph edge's ends, from the diagram itself. */
+	const parent = /* @__PURE__ */ new Map(), edges = /* @__PURE__ */ new Map();
+	const walk = (s, up) => {
+		if (up) parent.set(s.id, up);
+		if (s.kind === "group") for (const k of s.items) walk(k, s.id);
+		if (s.kind === "graph") for (const e of s.edges) edges.set(`${s.id}.${e.id}`, [`${s.id}.${e.from}`, `${s.id}.${e.to}`]);
+	};
+	walk(d.root, "");
+	/** An id as revealed: an address (a position resolved to its element's name) or a connection's id. */
+	const resolve = (id) => n.addresses.get(id) ?? (n.connections.has(id) ? id : void 0);
+	const revealed = /* @__PURE__ */ new Set();
+	for (const id of [...d.given, ...reveal]) {
+		const r = typeof id === "string" ? resolve(id) : void 0;
+		if (r) revealed.add(r);
+	}
+	/** An element and what holds it: its address cut back a part at a time, then the groups around its shape. */
+	const chain = (u) => {
+		const out = [u];
+		for (let i = u.lastIndexOf("."); i > 0; i = u.lastIndexOf(".", i - 1)) out.push(u.slice(0, i));
+		for (let top = out[out.length - 1], up = parent.get(top); up; top = up, up = parent.get(top)) out.push(up);
+		return out;
+	};
+	const full = /* @__PURE__ */ new Set();
+	for (const r of revealed) {
+		const ends = n.connections.get(r) ?? edges.get(r);
+		if (ends) for (const e of ends) full.add(e);
+		if (!n.connections.has(r)) full.add(r);
+	}
+	const holders = /* @__PURE__ */ new Set();
+	for (const f of full) for (const a of chain(f)) holders.add(a);
+	const element = (u) => holders.has(u) || chain(u).some((a) => full.has(a));
+	const shown = (own) => {
+		if (!own) return true;
+		if (own.includes("|")) return own.split("|").some(shown);
+		if (n.connections.has(own)) return revealed.has(own);
+		if (own.endsWith("#highlight")) return false;
+		const join = layout.joins.get(own);
+		if (join) return element(join[0]) && element(join[1]);
+		if (edges.has(own)) return chain(own).some((a) => full.has(a));
+		return element(own.split("#")[0]);
+	};
+	return (p) => shown(ownerOf(p));
+}
+/**
+* Each primitive's look. With `silhouettes`, what isn't revealed yet keeps its shape, faint and empty: outlines and
+* lines without a word, a value, a formula or a label, so the learner sees how much there is to build but not what it
+* says. Highlights and a link label's backing stay out of it (they would give away where the solution's moment is).
+*/
+function looks(n, layout, reveal, silhouettes = false) {
+	const shown = disclosure(n, layout, reveal);
+	return layout.prims.map((p) => shown(p) ? "shown" : !silhouettes || p.t === "text" || p.t === "math" || /\bsv-label-bg\b/.test(p.cls) || ownerOf(p).endsWith("#highlight") ? "hidden" : "silhouette");
 }
 //#endregion
 //#region src/structure/view.ts
@@ -30249,7 +30411,8 @@ function layoutDiagram(d, measure = estimateMeasure) {
 * engine's fixed set, so a diagram can't bring script, markup or styles of its own. Colors are the theme's
 * variables (style.css `.sv-*`), so switching theme or palette restyles a drawn diagram without redrawing it.
 *
-* Usable anywhere: `renderStructure(host, json)` fills `host` and returns what it drew.
+* Usable anywhere: `renderStructure(host, json)` fills `host` and returns what it drew. With `reveal`, only the
+* elements revealed so far show (disclosure.ts); `discloseStructure` shows more, or all, over the same drawing.
 */
 var NS = "http://www.w3.org/2000/svg";
 /** The smallest a diagram is scaled to fit its host. */
@@ -30372,7 +30535,7 @@ function draw(p) {
 		}
 	}
 	e.setAttribute("class", p.cls);
-	if ("id" in p && p.id) e.dataset.id = p.id;
+	if (p.id) e.dataset.id = p.id;
 	return e;
 }
 /**
@@ -30380,7 +30543,8 @@ function draw(p) {
 * under the diagram, which still draws whatever was sound.
 */
 function renderStructure(host, json, opts = {}) {
-	const { diagram, problems } = normalizeDiagram(json);
+	const normalized = normalizeDiagram(json);
+	const { diagram, problems } = normalized;
 	host.replaceChildren();
 	host.classList.add("sv-host");
 	if (!diagram) {
@@ -30392,7 +30556,9 @@ function renderStructure(host, json, opts = {}) {
 			layout: null,
 			diagram,
 			problems,
-			svg: null
+			svg: null,
+			normalized,
+			drawn: []
 		};
 	}
 	const figure = document.createElement("figure");
@@ -30414,7 +30580,8 @@ function renderStructure(host, json, opts = {}) {
 	});
 	svg.setAttribute("aria-label", diagram.title ?? "Structure diagram");
 	svg.style.minWidth = `${Math.round(Math.min(layout.w, Math.max(240, layout.w * MIN_SCALE$1)))}px`;
-	for (const p of layout.prims) svg.append(draw(p));
+	const drawn = layout.prims.map(draw);
+	svg.append(...drawn);
 	figure.append(svg);
 	if (diagram.caption) {
 		const c = document.createElement("figcaption");
@@ -30432,12 +30599,35 @@ function renderStructure(host, json, opts = {}) {
 		d.append(s, pre);
 		host.append(d);
 	}
-	return {
+	const out = {
 		layout,
 		diagram,
 		problems,
-		svg
+		svg,
+		normalized,
+		drawn
 	};
+	if (opts.reveal !== void 0) discloseStructure(out, opts.reveal, opts.silhouettes);
+	return out;
+}
+/**
+* Show what `reveal` reveals of a drawn diagram, and hide the rest, or (`silhouettes`) draw the rest as faint wordless
+* outlines (`'all'` shows everything). Nothing is laid out
+* again: a part appears where it always was, fading in (style.css `.sv-concealed`). A hidden part is invisible to
+* the eye, to find-in-page and to assistive technology, so it gives nothing away before it is revealed.
+*/
+function discloseStructure(r, reveal, silhouettes = false) {
+	if (!r.layout || !r.svg) return;
+	looks(r.normalized, r.layout, reveal, silhouettes).forEach((look, i) => {
+		const e = r.drawn[i], hide = look === "hidden", ghost = look === "silhouette";
+		if (e.classList.contains("sv-concealed") !== hide) e.classList.toggle("sv-concealed", hide);
+		if (e.classList.contains("sv-silhouette") !== ghost) e.classList.toggle("sv-silhouette", ghost);
+		if (look !== "shown") e.setAttribute("aria-hidden", "true");
+		else e.removeAttribute("aria-hidden");
+	});
+	r.svg.classList.toggle("sv-disclosing", reveal !== "all");
+	const caption = r.svg.parentElement?.querySelector(".sv-caption");
+	if (caption) caption.hidden = reveal !== "all";
 }
 //#endregion
 //#region src/code-highlight.ts
@@ -42252,31 +42442,62 @@ function playChime(kind) {
 		});
 	} catch {}
 }
+//#endregion
+//#region src/code-microfeedback.ts
+/**
+* Microfeedback: small, immediate celebrations of a conceptual achievement in the learner's code, played on the code
+* itself (Type along's editor) before the coach's review is shown and read.
+*
+* The coach's one review (the code_practice expert) recognizes the achievements by meaning and says where they are in
+* the learner's own code (`achievements`); the server already holds them to the rules (new concepts only, at most
+* three, never on a flagged line). Here the client decides, deterministically, how they play: in the coach's order,
+* one at a time, about two to three seconds in all, then the review. `planFeedback` is pure (tested);
+* `createMicrofeedback` paints it.
+*
+* Visual Cue: when the code has a structure diagram, the same list also carries `{visual_cue: id}` events, each
+* revealing one element of it, played in their place in the sequence (docs/visual-cue.md). A cue changes what the
+* learner has been shown, which lasts; an achievement is a moment, which passes.
+*/
+var isCue = (e) => "cue" in e;
 var TOTAL_MS = 2700;
 var MIN_MS = 850;
 var MAX_MS = 1400;
 /**
-* What plays, in order: the achievements not celebrated before (by concept; the server checks this too, this keeps
-* a stale reply from repeating one), each concept once, the most important first (ties keep the coach's order), at
-* most `MAX_CELEBRATIONS`, sharing `TOTAL_MS` between them.
+* What plays, in the coach's order: the achievements not celebrated before (by concept; the server checks this too,
+* this keeps a stale reply from repeating one), each concept once, at most `MAX_CELEBRATIONS` (past that the least
+* important go), sharing `TOTAL_MS` between them; and, with `cues`, each Visual Cue naming an element of the diagram
+* not revealed yet, once. Without `cues` (no diagram), a cue plays nothing.
 */
-function planMicrofeedback(found, celebrated) {
-	const seen = new Set(celebrated), kept = [];
-	for (const a of found ?? []) {
-		if (!a || !a.concept || !a.message?.trim() || !(a.line >= 1) || seen.has(a.concept)) continue;
+function planFeedback(found, celebrated, cues) {
+	const seen = new Set(celebrated), revealed = new Set(cues?.revealed ?? []), kept = [];
+	for (const e of found ?? []) {
+		if (!e || typeof e !== "object") continue;
+		if ("visual_cue" in e && typeof e.visual_cue === "string" && e.visual_cue) {
+			if (cues?.ids.has(e.visual_cue) && !revealed.has(e.visual_cue)) {
+				revealed.add(e.visual_cue);
+				kept.push({ visual_cue: e.visual_cue });
+			}
+			continue;
+		}
+		const a = e;
+		if (!a.concept || !a.message?.trim() || !(a.line >= 1) || seen.has(a.concept)) continue;
 		seen.add(a.concept);
 		kept.push(a);
 	}
-	const order = kept.map((a, i) => ({
+	const wins = kept.filter((e) => !("visual_cue" in e));
+	const dropped = new Set(wins.map((a, i) => ({
 		a,
 		i
-	})).sort((x, y) => (y.a.importance ?? 1) - (x.a.importance ?? 1) || x.i - y.i).slice(0, 3).map((x) => x.a);
-	if (!order.length) return [];
-	const each = Math.max(MIN_MS, Math.min(MAX_MS, Math.round((TOTAL_MS - 120 * (order.length - 1)) / order.length)));
-	return order.map((achievement) => ({
-		achievement,
+	})).sort((x, y) => (y.a.importance ?? 1) - (x.a.importance ?? 1) || x.i - y.i).slice(3).map((x) => x.a));
+	const played = wins.filter((a) => !dropped.has(a));
+	const each = played.length ? Math.max(MIN_MS, Math.min(MAX_MS, Math.round((TOTAL_MS - 120 * (played.length - 1)) / played.length))) : 0;
+	return kept.filter((e) => !dropped.has(e)).map((e) => "visual_cue" in e ? {
+		cue: e.visual_cue,
+		ms: 650
+	} : {
+		achievement: e,
 		ms: each
-	}));
+	});
 }
 /** How long a celebration stays on the code after its turn (its mark and its words), before it fades. */
 var LINGER_MS = 7e3;
@@ -42377,12 +42598,19 @@ function createMicrofeedback(o) {
 		get playing() {
 			return !!wake;
 		},
-		async play(plan) {
+		async play(plan, reveal) {
 			const mine = ++run;
-			for (const [i, { achievement, ms }] of plan.entries()) {
-				if (mine !== run) break;
-				if (!show(achievement, ms)) continue;
-				await wait(ms, mine);
+			for (const [i, e] of plan.entries()) {
+				if (mine !== run) {
+					for (const rest of plan.slice(i)) if (isCue(rest)) reveal?.(rest.cue);
+					break;
+				}
+				if (isCue(e)) {
+					if (reveal?.(e.cue)) await wait(e.ms, mine);
+					continue;
+				}
+				if (!show(e.achievement, e.ms)) continue;
+				await wait(e.ms, mine);
 				if (i < plan.length - 1) await wait(120, mine);
 			}
 		},
@@ -43123,7 +43351,9 @@ function getCursor() {
 * could see in the Code panel score less; "Hide code" hides it there. The coach (✦) reviews the typed code by
 * meaning (the code_practice expert): while it is on, on each new line and after a pause (and at once on Cmd/Ctrl+Enter).
 * The same review names any new conceptual achievement in the code, celebrated on the code before the review plays
-* (microfeedback, code-microfeedback.ts).
+* (microfeedback, code-microfeedback.ts). When the code has a structure diagram, the same review reveals its elements
+* one by one as the learner writes what each stands for (Visual Cue, docs/visual-cue.md): in focus mode, a tab beside
+* the code or a panel docked to its right.
 */
 /** The coach looks again after this long without typing. */
 var IDLE_REVIEW_MS = 5e3;
@@ -43247,6 +43477,9 @@ var ICON_PAIR = "<svg class=\"cp-pair-mark\" viewBox=\"0 0 34 24\" width=\"14\" 
 var ICON_SEEN = "<svg class=\"cp-eye\" viewBox=\"0 0 24 24\" width=\"10\" height=\"10\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-label=\"seen\"><path d=\"M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/></svg>";
 var ICON_DOC = svg$1("<path d=\"M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z\"/><path d=\"M14 3v5h5M9 13h6M9 17h6\"/>");
 var ICON_CODE = svg$1("<path d=\"M8 7l-5 5 5 5M16 7l5 5-5 5\"/>");
+/** Visual Cue: dock it to the right of the code, or back to its tab. */
+var ICON_DOCK = svg$1("<rect x=\"3\" y=\"4\" width=\"18\" height=\"16\" rx=\"2\"/><path d=\"M14 4v16\"/><path d=\"M16.5 9.5l2 2.5-2 2.5\"/>");
+var ICON_UNDOCK = svg$1("<rect x=\"3\" y=\"4\" width=\"18\" height=\"16\" rx=\"2\"/><path d=\"M14 4v16\"/><path d=\"M18.5 9.5l-2 2.5 2 2.5\"/>");
 /** Focus mode fills the window and comes back to the panel: arrows out to the corners, then back in. */
 var ICON_FOCUS = WINDOW_FULLSCREEN_ICON;
 var ICON_FOCUS_EXIT = WINDOW_EXIT_FULLSCREEN_ICON;
@@ -43416,7 +43649,58 @@ function setupCodePractice() {
 	const codeToggle = foldButton();
 	codeHead.insertAdjacentHTML("beforeend", ICON_CODE);
 	codeHead.append(codeTitle, codeSummary, total, codeToggle);
-	bodyEl.append(codeHead, chips, editor, cheer, reportGrip, report);
+	const work = el("div", "cp-work");
+	const visual = el("div", "cp-visual");
+	visual.hidden = true;
+	visual.setAttribute("role", "region");
+	visual.setAttribute("aria-label", "Visual Cue");
+	const visualBar = el("div", "cp-visual-bar");
+	const visualTitle = el("span", "cp-visual-title");
+	visualTitle.textContent = "Visual Cue";
+	const visualModes = el("span", "cp-visual-modes");
+	visualModes.setAttribute("role", "group");
+	visualModes.setAttribute("aria-label", "How much of the diagram shows");
+	const modeButton = (mode, text, title) => {
+		const b = el("button", "cp-visual-mode");
+		b.type = "button";
+		b.textContent = text;
+		b.title = title;
+		b.dataset.mode = mode;
+		visualModes.append(b);
+		return b;
+	};
+	modeButton("hidden", "Hidden", "Only what your code has established so far");
+	modeButton("partial", "Partial", "What your code has established, and the silhouettes of what is still to come (no text)");
+	modeButton("full", "Full", "The whole diagram, for a look ahead (what you have revealed is kept)");
+	const dockBtn = el("button", "cp-visual-dock");
+	dockBtn.type = "button";
+	visualBar.append(visualTitle, visualModes, dockBtn);
+	const visualHost = el("div", "cp-visual-host");
+	const visualEmpty = el("div", "cp-visual-empty");
+	visualEmpty.hidden = true;
+	visualEmpty.textContent = "The structure appears here, a piece at a time, as your code builds it.";
+	visual.append(visualBar, visualHost, visualEmpty);
+	const visualSplit = el("div", "cp-visual-split");
+	visualSplit.hidden = true;
+	visualSplit.setAttribute("role", "separator");
+	visualSplit.setAttribute("aria-orientation", "vertical");
+	visualSplit.setAttribute("aria-label", "Resize Visual Cue");
+	visualSplit.title = "Drag to resize · double-click to reset";
+	work.append(editor, visualSplit, visual);
+	const tabs = el("span", "cp-tabs");
+	tabs.hidden = true;
+	tabs.setAttribute("role", "tablist");
+	const tabButton = (text) => {
+		const b = el("button", "cp-tab");
+		b.type = "button";
+		b.setAttribute("role", "tab");
+		b.textContent = text;
+		tabs.append(b);
+		return b;
+	};
+	const codeTabBtn = tabButton("Your code"), visualTabBtn = tabButton("Visual Cue");
+	codeTitle.after(tabs);
+	bodyEl.append(codeHead, chips, work, cheer, reportGrip, report);
 	const grip = el("div", "cp-resize");
 	grip.setAttribute("role", "separator");
 	grip.setAttribute("aria-orientation", "horizontal");
@@ -43686,7 +43970,11 @@ function setupCodePractice() {
 		font: prefs.font,
 		focusFont: prefs.focusFont,
 		hintLevel: prefs.hintLevel,
-		pairKey: pairing ? key : void 0
+		pairKey: pairing ? key : void 0,
+		visualTab: prefs.visualTab,
+		visualDocked: prefs.visualDocked,
+		visualWidth: prefs.visualWidth,
+		visualMode: prefs.visualMode
 	});
 	function paintSpeak(on) {
 		speak.setAttribute("aria-pressed", String(on));
@@ -43950,6 +44238,7 @@ function setupCodePractice() {
 			if (current && left) hushCoach();
 			current = null;
 			paintAltTool();
+			paintVisual();
 			return;
 		}
 		const text = v.file.source.split("\n").slice(v.from - 1, v.to).join("\n").replace(/\s+$/, "");
@@ -43957,6 +44246,7 @@ function setupCodePractice() {
 		current = v;
 		showTarget(v);
 		paintAltTool();
+		paintVisual();
 		if (next === key) return;
 		if (key) hushCoach();
 		key = next;
@@ -43996,6 +44286,8 @@ function setupCodePractice() {
 		clearQuestion();
 		closeAlternatives(false);
 		closeCompare(false);
+		pendingCues.clear();
+		paintVisual();
 		const wanted = key;
 		loadAttempt(lessonId(), v.file.path, wanted).then((found) => {
 			if (key !== wanted) return;
@@ -44003,6 +44295,7 @@ function setupCodePractice() {
 			input.disabled = false;
 			input.value = attempt.text;
 			score = null;
+			paintVisual();
 			lastReviewed = attempt.reviewed != null ? reviewKey(attempt.reviewed) : "";
 			render(false);
 			highlight();
@@ -44407,6 +44700,7 @@ function setupCodePractice() {
 				present: presenterOn(),
 				...derivingBrief() ? { derivation: derivingBrief() } : {},
 				...attempt.achieved?.length ? { achieved: attempt.achieved.slice(-60) } : {},
+				...visualContext() ? { visual: visualContext() } : {},
 				...invited.length ? {
 					participants: invited,
 					...heardOn.get(key)?.length ? { heard: heardOn.get(key) } : {}
@@ -44552,16 +44846,152 @@ function setupCodePractice() {
 	*/
 	async function celebrate(found, from) {
 		console.info(`[microfeedback] ${from}`, JSON.stringify(found ?? [], null, 2));
-		const wins = planMicrofeedback(found, new Set((attempt.achieved ?? []).map((a) => a.concept)));
-		if (!wins.length) return [];
-		attempt.achieved = [...attempt.achieved ?? [], ...wins.map((w) => ({
-			concept: w.achievement.concept,
-			message: w.achievement.message
+		const v = visualOf();
+		const plan = planFeedback(found, new Set((attempt.achieved ?? []).map((a) => a.concept)), v ? {
+			ids: v.ids,
+			revealed: new Set(attempt.revealed ?? [])
+		} : void 0);
+		if (!plan.length) return [];
+		const wins = plan.flatMap((e) => isCue(e) ? [] : [e.achievement]), cues = plan.flatMap((e) => isCue(e) ? [e.cue] : []);
+		if (wins.length) attempt.achieved = [...attempt.achieved ?? [], ...wins.map((w) => ({
+			concept: w.concept,
+			message: w.message
 		}))].slice(-60);
+		if (cues.length) {
+			attempt.revealed = [...attempt.revealed ?? [], ...cues];
+			for (const c of cues) pendingCues.add(c);
+		}
 		persist();
-		await micro.play(wins);
-		return wins.map((w) => w.achievement);
+		const mine = attempt;
+		await micro.play(plan, (id) => {
+			if (attempt !== mine || !pendingCues.delete(id)) return false;
+			const seen = visualSeen() && visualMode() !== "full";
+			paintVisual();
+			return seen;
+		});
+		if (attempt === mine && cues.some((c) => pendingCues.has(c))) {
+			for (const c of cues) pendingCues.delete(c);
+			paintVisual();
+		}
+		return wins;
 	}
+	/**
+	* Visual Cue (docs/visual-cue.md): the structure diagram of the code being typed (its Code panel file's), shown
+	* as the attempt has revealed it. What to reveal is the expert's alone, named in its answer (`celebrate`); here it
+	* is kept, sent back, and drawn. Whether it is on screen changes nothing but the drawing: the expert is told of
+	* the diagram, and cues are kept, with the code alone in view too.
+	*/
+	let vis = null;
+	/** Cues kept on the attempt but not played yet: the view shows them in their turn. */
+	const pendingCues = /* @__PURE__ */ new Set();
+	function visualOf() {
+		const json = current?.file.structure;
+		if (!json) return vis = null;
+		if (vis?.json !== json) vis = {
+			json,
+			ids: new Set(elementIds(normalizeDiagram(json))),
+			rendered: null
+		};
+		return vis;
+	}
+	/** What the expert is told: the diagram as authored, the ids a cue may name, and those revealed already. */
+	function visualContext() {
+		const v = visualOf();
+		return v ? {
+			diagram: v.json,
+			ids: [...v.ids].slice(0, 1e3),
+			revealed: (attempt.revealed ?? []).filter((id) => v.ids.has(id))
+		} : null;
+	}
+	const visualMode = () => prefs.visualMode === "full" || prefs.visualMode === "partial" ? prefs.visualMode : "hidden";
+	const visualDocked = () => !!prefs.visualDocked;
+	/** On screen now: focus mode, with its tab chosen or docked. */
+	const visualSeen = () => !visual.hidden && !root.hidden && root.classList.contains("open") && !root.classList.contains("cp-code-folded");
+	/** Lays out the tabs, the docked panel and the editor for the code now, and draws what is revealed (or all of it). */
+	function paintVisual() {
+		const v = visualOf(), on = !!v && focused;
+		const docked = on && visualDocked(), tab = on && !docked && prefs.visualTab === "visual";
+		root.classList.toggle("cp-has-visual", on);
+		root.classList.toggle("cp-visual-docked", docked);
+		root.classList.toggle("cp-visual-tab", tab);
+		tabs.hidden = !on || docked;
+		codeTitle.hidden = on && !docked;
+		codeTabBtn.setAttribute("aria-selected", String(!tab));
+		visualTabBtn.setAttribute("aria-selected", String(tab));
+		visual.hidden = !(docked || tab);
+		visualSplit.hidden = !docked;
+		visualTitle.hidden = !docked;
+		for (const b of visualModes.querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset.mode === visualMode()));
+		dockBtn.innerHTML = docked ? ICON_UNDOCK : ICON_DOCK;
+		dockBtn.title = docked ? "Undock: Visual Cue goes back to its tab beside your code" : "Dock Visual Cue to the right of your code, both in view";
+		dockBtn.setAttribute("aria-label", dockBtn.title);
+		if (docked) work.style.setProperty("--cp-visual-w", prefs.visualWidth ? `${prefs.visualWidth}px` : "40%");
+		if (visual.hidden || !v) return;
+		const shown = visualMode() === "full" ? "all" : (attempt.revealed ?? []).filter((id) => !pendingCues.has(id));
+		const silhouettes = visualMode() === "partial";
+		if (!v.rendered) v.rendered = renderStructure(visualHost, v.json, {
+			reveal: shown,
+			silhouettes,
+			showProblems: false
+		});
+		else discloseStructure(v.rendered, shown, silhouettes);
+		visualEmpty.hidden = shown === "all" || silhouettes || !v.rendered.drawn.every((e) => e.classList.contains("sv-concealed"));
+	}
+	const pickTab = (t) => {
+		prefs.visualTab = t;
+		savePrefs();
+		paintVisual();
+		if (t === "code") input.focus();
+	};
+	codeTabBtn.addEventListener("click", (e) => {
+		e.stopPropagation();
+		pickTab("code");
+	});
+	visualTabBtn.addEventListener("click", (e) => {
+		e.stopPropagation();
+		pickTab("visual");
+	});
+	dockBtn.addEventListener("click", () => {
+		prefs.visualDocked = !visualDocked();
+		savePrefs();
+		paintVisual();
+	});
+	visualModes.addEventListener("click", (e) => {
+		const mode = e.target.closest("button")?.dataset.mode;
+		if (mode) {
+			prefs.visualMode = mode;
+			savePrefs();
+			paintVisual();
+		}
+	});
+	visualSplit.addEventListener("pointerdown", (e) => {
+		e.preventDefault();
+		visualSplit.setPointerCapture(e.pointerId);
+		visualSplit.classList.add("dragging");
+		const startX = e.clientX, startW = visual.offsetWidth;
+		document.body.style.cursor = "col-resize";
+		document.body.style.userSelect = "none";
+		const move = (ev) => {
+			const w = Math.round(Math.max(200, Math.min(work.clientWidth - 240, startW + startX - ev.clientX)));
+			prefs.visualWidth = w;
+			work.style.setProperty("--cp-visual-w", `${w}px`);
+		};
+		const up = () => {
+			visualSplit.removeEventListener("pointermove", move);
+			visualSplit.classList.remove("dragging");
+			document.body.style.cursor = "";
+			document.body.style.userSelect = "";
+			savePrefs();
+		};
+		visualSplit.addEventListener("pointermove", move);
+		visualSplit.addEventListener("pointerup", up, { once: true });
+		visualSplit.addEventListener("pointercancel", up, { once: true });
+	});
+	visualSplit.addEventListener("dblclick", () => {
+		prefs.visualWidth = void 0;
+		savePrefs();
+		paintVisual();
+	});
 	/** The first time the coach judges a section fully correct, its lines on the code are marked done (a green mark,
 	*  "✓ Correct: …" beside them), once per attempt: what the learner wrote there works, whether or not it held an
 	*  achievement of its own. */
@@ -47069,7 +47499,10 @@ function setupCodePractice() {
 				canvas_marks: canvasOn() ? canvas.describe().slice(0, 40) : [],
 				cursor: input.value.slice(0, userCaret).split("\n").length,
 				issues: attempt.reviewed === input.value ? (attempt.issues ?? []).slice(0, 40) : [],
-				...scope === "pair" ? { achieved: (attempt.achieved ?? []).slice(-60) } : {}
+				...scope === "pair" ? {
+					achieved: (attempt.achieved ?? []).slice(-60),
+					...visualContext() ? { visual: visualContext() } : {}
+				} : {}
 			});
 			waiting.remove();
 			if (assisting !== run) throw new Stopped();
@@ -47740,6 +48173,8 @@ function setupCodePractice() {
 		input.value = "";
 		notes = /* @__PURE__ */ new Map();
 		micro.clear();
+		pendingCues.clear();
+		paintVisual();
 		meaningOk.delete(key);
 		heardOn.delete(key);
 		clearReport();
@@ -47807,6 +48242,7 @@ function setupCodePractice() {
 		paintFocus();
 		paintFont();
 		canvas.setVisible(canvasOn());
+		paintVisual();
 		setReportHeight(on ? prefs.focusReportHeight ?? focusReportDefault() : prefs.reportHeight ?? REPORT_HEIGHT);
 		if (!root.hidden) input.focus();
 		retarget();

@@ -5,7 +5,9 @@
  * could see in the Code panel score less; "Hide code" hides it there. The coach (✦) reviews the typed code by
  * meaning (the code_practice expert): while it is on, on each new line and after a pause (and at once on Cmd/Ctrl+Enter).
  * The same review names any new conceptual achievement in the code, celebrated on the code before the review plays
- * (microfeedback, code-microfeedback.ts).
+ * (microfeedback, code-microfeedback.ts). When the code has a structure diagram, the same review reveals its elements
+ * one by one as the learner writes what each stands for (Visual Cue, docs/visual-cue.md): in focus mode, a tab beside
+ * the code or a panel docked to its right.
  */
 import { setModes } from '/mode-badges.js';
 import { state } from '/state.js';
@@ -29,8 +31,11 @@ import { lessonId, formerLessonKeys } from '/lesson-id.js';
 import { renderMarkdown, sendAiPrompt } from '/labels.js';
 import { editsBetween, keystrokes, backspaces, keyDelay, findSelection } from '/code-assist-play.js';
 import { createCodeCanvas } from '/code-canvas.js';
-import { createMicrofeedback, planMicrofeedback } from '/code-microfeedback.js';
-import type { Achievement } from '/code-microfeedback.js';
+import { createMicrofeedback, planFeedback, isCue } from '/code-microfeedback.js';
+import type { Achievement, FeedbackEvent } from '/code-microfeedback.js';
+import { discloseStructure, renderStructure } from '/structure/view.js';
+import type { Rendered } from '/structure/view.js';
+import { elementIds, normalizeDiagram } from '/structure/model.js';
 import { createCompareView, describePart } from '/code-compare.js';
 import type { CompareMatch, CompareResult } from '/code-compare.js';
 import { createQuestionLayer, questionRequest } from '/code-question.js';
@@ -62,7 +67,10 @@ const LEGACY_KEY = 'algebench-code-practice', VIEW_KEY = 'algebench-code-practic
  *  each with the share of it the learner typed. */
 interface Attempt { text: string; peeked: number[]; assisted?: number[]; paired?: Record<number, number>; reviews: Record<string, number>; celebrated: string[]; reviewed?: string; issues?: {line: number; note: string}[];
     /** Microfeedback: the conceptual achievements celebrated in this attempt, by concept, never celebrated again in it (Reset starts afresh). */
-    achieved?: {concept: string; message: string}[] }
+    achieved?: {concept: string; message: string}[];
+    /** Visual Cue: the elements of the code's structure diagram revealed in this attempt, in the order they were
+     *  (accumulated progress: editing the code hides nothing again; Reset starts afresh). */
+    revealed?: string[] }
 /** Help me's reply: how it will go about it, its moves at the keyboard (each the whole editor after it), and its hand-back. */
 interface AssistPlan { plan: string; steps: {say: string; code: string; derivation_step?: number; clear?: boolean; explain: string; draft?: string; notice?: string; select?: string; select_line?: number; cursor_line?: number; draw?: CodeMark[]; erase_marks?: string[];
     /** Who says it: an invited participant's id (participants.ts); empty or absent, the assistant. */
@@ -134,6 +142,12 @@ const ICON_PAIR = '<svg class="cp-pair-mark" viewBox="0 0 34 24" width="14" heig
 const ICON_SEEN = '<svg class="cp-eye" viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-label="seen"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
 const ICON_DOC = svg('<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>');
 const ICON_CODE = svg('<path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/>');
+/** Visual Cue: dock it to the right of the code, or back to its tab. */
+const ICON_DOCK = svg('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M14 4v16"/><path d="M16.5 9.5l2 2.5-2 2.5"/>');
+const ICON_UNDOCK = svg('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M14 4v16"/><path d="M18.5 9.5l-2 2.5 2 2.5"/>');
+/** How much of the structure diagram Visual Cue shows: what is revealed, that and the silhouettes of the rest, or all of it
+ *  (revealing nothing by it). */
+type VisualMode = 'hidden' | 'partial' | 'full';
 /** Focus mode fills the window and comes back to the panel: arrows out to the corners, then back in. */
 const ICON_FOCUS = WINDOW_FULLSCREEN_ICON, ICON_FOCUS_EXIT = WINDOW_EXIT_FULLSCREEN_ICON;
 const ICON_NEXT = svg('<path d="M4 12h14M13 6l6 6-6 6"/>');
@@ -150,7 +164,9 @@ function paintFold(b: HTMLButtonElement, folded: boolean, title: string) {
 export function setupCodePractice(): void {
     const doc = document.getElementById('tab-doc');
     if (!doc) return;
-    const prefs = loadJson<{open?: boolean; coach?: boolean; hints?: boolean; speak?: boolean; height?: number; reportHeight?: number; reportFolded?: boolean; codeFolded?: boolean; docFolded?: boolean; focusReportHeight?: number; font?: number; focusFont?: number; hintLevel?: HintLevel; pairKey?: string}>(VIEW_KEY, {});
+    const prefs = loadJson<{open?: boolean; coach?: boolean; hints?: boolean; speak?: boolean; height?: number; reportHeight?: number; reportFolded?: boolean; codeFolded?: boolean; docFolded?: boolean; focusReportHeight?: number; font?: number; focusFont?: number; hintLevel?: HintLevel; pairKey?: string;
+        /** Visual Cue's presentation (never what is revealed): its tab, docked or not and how wide, and how much it shows. */
+        visualTab?: 'code' | 'visual'; visualDocked?: boolean; visualWidth?: number; visualMode?: VisualMode}>(VIEW_KEY, {});
     // Attempts live in IndexedDB (practice-store.ts), one per lesson and block; this session's are cached here.
     const store = createPracticeStore<Attempt>();
     const cache = new Map<string, Attempt>();
@@ -261,7 +277,34 @@ export function setupCodePractice(): void {
     codeHead.insertAdjacentHTML('beforeend', ICON_CODE);
     // The score ring sits with the code it scores.
     codeHead.append(codeTitle, codeSummary, total, codeToggle);
-    bodyEl.append(codeHead, chips, editor, cheer, reportGrip, report);
+    // Visual Cue: the code's structure diagram, beside the editor (docked) or in its place (its tab). Built here;
+    // what it shows is decided further down (paintVisual), once the attempt it belongs to exists.
+    const work = el('div', 'cp-work');
+    const visual = el('div', 'cp-visual');visual.hidden = true;visual.setAttribute('role', 'region');visual.setAttribute('aria-label', 'Visual Cue');
+    const visualBar = el('div', 'cp-visual-bar');
+    const visualTitle = el('span', 'cp-visual-title');visualTitle.textContent = 'Visual Cue';
+    const visualModes = el('span', 'cp-visual-modes');visualModes.setAttribute('role', 'group');visualModes.setAttribute('aria-label', 'How much of the diagram shows');
+    const modeButton = (mode: VisualMode, text: string, title: string) => {
+        const b = el('button', 'cp-visual-mode');b.type = 'button';b.textContent = text;b.title = title;b.dataset.mode = mode;visualModes.append(b);return b;
+    };
+    modeButton('hidden', 'Hidden', 'Only what your code has established so far');
+    modeButton('partial', 'Partial', 'What your code has established, and the silhouettes of what is still to come (no text)');
+    modeButton('full', 'Full', 'The whole diagram, for a look ahead (what you have revealed is kept)');
+    const dockBtn = el('button', 'cp-visual-dock');dockBtn.type = 'button';
+    visualBar.append(visualTitle, visualModes, dockBtn);
+    const visualHost = el('div', 'cp-visual-host');
+    const visualEmpty = el('div', 'cp-visual-empty');visualEmpty.hidden = true;
+    visualEmpty.textContent = 'The structure appears here, a piece at a time, as your code builds it.';
+    visual.append(visualBar, visualHost, visualEmpty);
+    const visualSplit = el('div', 'cp-visual-split');visualSplit.hidden = true;visualSplit.setAttribute('role', 'separator');visualSplit.setAttribute('aria-orientation', 'vertical');
+    visualSplit.setAttribute('aria-label', 'Resize Visual Cue');visualSplit.title = 'Drag to resize · double-click to reset';
+    work.append(editor, visualSplit, visual);
+    // Its tab beside "Your code" on the editor's header (not docked); the header still folds the code on a click elsewhere.
+    const tabs = el('span', 'cp-tabs');tabs.hidden = true;tabs.setAttribute('role', 'tablist');
+    const tabButton = (text: string) => { const b = el('button', 'cp-tab');b.type = 'button';b.setAttribute('role', 'tab');b.textContent = text;tabs.append(b);return b; };
+    const codeTabBtn = tabButton('Your code'), visualTabBtn = tabButton('Visual Cue');
+    codeTitle.after(tabs);
+    bodyEl.append(codeHead, chips, work, cheer, reportGrip, report);
     // The top edge resizes the panel, as the side panel's edge does; double-click returns to the default height.
     const grip = el('div', 'cp-resize');grip.setAttribute('role', 'separator');grip.setAttribute('aria-orientation', 'horizontal');
     grip.setAttribute('aria-label', 'Resize the Type along panel');grip.title = 'Drag to resize · double-click to reset';
@@ -428,7 +471,8 @@ export function setupCodePractice(): void {
     const speakOn = () => speak.getAttribute('aria-pressed') === 'true';
     const hintsOn = () => hint.getAttribute('aria-pressed') === 'true';
     const savePrefs = () => saveJson(VIEW_KEY, {open: root.classList.contains('open'), coach: coachOn(), hints: hintsOn(), speak: speakOn(), height: prefs.height, reportHeight: prefs.reportHeight,
-        reportFolded: prefs.reportFolded, codeFolded: prefs.codeFolded, docFolded: prefs.docFolded, focusReportHeight: prefs.focusReportHeight, font: prefs.font, focusFont: prefs.focusFont, hintLevel: prefs.hintLevel, pairKey: pairing ? key : undefined});
+        reportFolded: prefs.reportFolded, codeFolded: prefs.codeFolded, docFolded: prefs.docFolded, focusReportHeight: prefs.focusReportHeight, font: prefs.font, focusFont: prefs.focusFont, hintLevel: prefs.hintLevel, pairKey: pairing ? key : undefined,
+        visualTab: prefs.visualTab, visualDocked: prefs.visualDocked, visualWidth: prefs.visualWidth, visualMode: prefs.visualMode});
     function paintSpeak(on: boolean) {
         speak.setAttribute('aria-pressed', String(on));
         speak.title = on ? 'Reading the coach aloud · click to stop' : 'Read the coach\'s commentary aloud';
@@ -625,11 +669,12 @@ export function setupCodePractice(): void {
         foldDoc(!!prefs.docFolded);
         // Another scene ends the coach's word; the view between steps can briefly run nothing, which must not.
         const scene = state.currentSceneIndex, left = scene !== shownScene;shownScene = scene;
-        if (!v) { if (current && left) hushCoach();current = null;paintAltTool();return; }
+        if (!v) { if (current && left) hushCoach();current = null;paintAltTool();paintVisual();return; }
         const text = v.file.source.split('\n').slice(v.from - 1, v.to).join('\n').replace(/\s+$/, '');
         const next = `${v.file.id}:${v.from}:${hash(text)}`;
         current = v;
         showTarget(v);paintAltTool();
+        paintVisual();
         if (next === key) return;
         if (key) hushCoach();
         key = next;block = text;quiz = null;askedQuestions = [];coachShowed = false;series = null;pairing = false;modesChanged();pairSaid = '';turns = [];clearTimeout(pairIdle);
@@ -643,11 +688,13 @@ export function setupCodePractice(): void {
         // Empty until the stored attempt arrives; a move to another block meanwhile leaves it unused.
         attempt = {text: '', peeked: [], reviews: {}, celebrated: []};input.value = '';input.disabled = true;
         notes = new Map();clearReport();cheer.hidden = true;score = null;render(false);canvas.clear();micro.clear();clearQuestion();closeAlternatives(false);closeCompare(false);
+        pendingCues.clear();paintVisual();
         const wanted = key;
         void loadAttempt(lessonId(), v.file.path, wanted).then(found => {
             if (key !== wanted) return;
             attempt = found;input.disabled = false;
             input.value = attempt.text;score = null;   // another block: nothing to compare with
+            paintVisual();
             lastReviewed = attempt.reviewed != null ? reviewKey(attempt.reviewed) : '';
             render(false);
             highlight();
@@ -966,6 +1013,7 @@ export function setupCodePractice(): void {
                 attempts: attempt.reviews[id] ?? 0, hints: hintsOn(), present: presenterOn(),
                 ...(derivingBrief() ? {derivation: derivingBrief()} : {}),
                 ...(attempt.achieved?.length ? {achieved: attempt.achieved.slice(-MAX_ACHIEVED)} : {}),
+                ...(visualContext() ? {visual: visualContext()} : {}),
                 ...(invited.length ? {participants: invited, ...(heardOn.get(key)?.length ? {heard: heardOn.get(key)} : {})} : {}),
             }) as {result?: Review; reason?: string; compare?: boolean};
             waiting.remove();
@@ -1072,16 +1120,100 @@ export function setupCodePractice(): void {
      * review, a pairing turn), those not celebrated before played on the code one at a time and recorded on the
      * attempt, so they are never celebrated again. Resolves with those played, when their turn is done.
      */
-    async function celebrate(found: Achievement[] | undefined, from: string): Promise<Achievement[]> {
-        // The expert's raw achievements, for whoever looks (DevTools console).
+    async function celebrate(found: readonly FeedbackEvent[] | undefined, from: string): Promise<Achievement[]> {
+        // The expert's raw answer, for whoever looks (DevTools console).
         console.info(`[microfeedback] ${from}`, JSON.stringify(found ?? [], null, 2));
-        const wins = planMicrofeedback(found, new Set((attempt.achieved ?? []).map(a => a.concept)));
-        if (!wins.length) return [];
-        attempt.achieved = [...attempt.achieved ?? [], ...wins.map(w => ({concept: w.achievement.concept, message: w.achievement.message}))].slice(-MAX_ACHIEVED);
+        const v = visualOf();
+        const plan = planFeedback(found, new Set((attempt.achieved ?? []).map(a => a.concept)), v ? {ids: v.ids, revealed: new Set(attempt.revealed ?? [])} : undefined);
+        if (!plan.length) return [];
+        const wins = plan.flatMap(e => isCue(e) ? [] : [e.achievement]), cues = plan.flatMap(e => isCue(e) ? [e.cue] : []);
+        if (wins.length) attempt.achieved = [...attempt.achieved ?? [], ...wins.map(w => ({concept: w.concept, message: w.message}))].slice(-MAX_ACHIEVED);
+        // What is revealed is the attempt's at once (it lasts, whatever becomes of the playback); the view catches up
+        // with it cue by cue, in its turn in the sequence.
+        if (cues.length) { attempt.revealed = [...attempt.revealed ?? [], ...cues];for (const c of cues) pendingCues.add(c); }
         persist();
-        await micro.play(wins);
-        return wins.map(w => w.achievement);
+        const mine = attempt;
+        await micro.play(plan, id => {
+            if (attempt !== mine || !pendingCues.delete(id)) return false;
+            const seen = visualSeen() && visualMode() !== 'full';
+            paintVisual();
+            return seen;   // given its moment only when it can be seen appearing
+        });
+        if (attempt === mine && cues.some(c => pendingCues.has(c))) { for (const c of cues) pendingCues.delete(c);paintVisual(); }
+        return wins;
     }
+
+    /**
+     * Visual Cue (docs/visual-cue.md): the structure diagram of the code being typed (its Code panel file's), shown
+     * as the attempt has revealed it. What to reveal is the expert's alone, named in its answer (`celebrate`); here it
+     * is kept, sent back, and drawn. Whether it is on screen changes nothing but the drawing: the expert is told of
+     * the diagram, and cues are kept, with the code alone in view too.
+     */
+    let vis: {json: unknown; ids: Set<string>; rendered: Rendered | null} | null = null;
+    /** Cues kept on the attempt but not played yet: the view shows them in their turn. */
+    const pendingCues = new Set<string>();
+    function visualOf() {
+        const json = current?.file.structure;
+        if (!json) return vis = null;
+        if (vis?.json !== json) vis = {json, ids: new Set(elementIds(normalizeDiagram(json))), rendered: null};
+        return vis;
+    }
+    /** What the expert is told: the diagram as authored, the ids a cue may name, and those revealed already. */
+    function visualContext() {
+        const v = visualOf();
+        return v ? {diagram: v.json as Record<string, unknown>, ids: [...v.ids].slice(0, 1000), revealed: (attempt.revealed ?? []).filter(id => v.ids.has(id))} : null;
+    }
+    const visualMode = (): VisualMode => prefs.visualMode === 'full' || prefs.visualMode === 'partial' ? prefs.visualMode : 'hidden';
+    const visualDocked = () => !!prefs.visualDocked;
+    /** On screen now: focus mode, with its tab chosen or docked. */
+    const visualSeen = () => !visual.hidden && !root.hidden && root.classList.contains('open') && !root.classList.contains('cp-code-folded');
+    /** Lays out the tabs, the docked panel and the editor for the code now, and draws what is revealed (or all of it). */
+    function paintVisual() {
+        const v = visualOf(), on = !!v && focused;
+        const docked = on && visualDocked(), tab = on && !docked && prefs.visualTab === 'visual';
+        root.classList.toggle('cp-has-visual', on);root.classList.toggle('cp-visual-docked', docked);root.classList.toggle('cp-visual-tab', tab);
+        tabs.hidden = !on || docked;codeTitle.hidden = on && !docked;
+        codeTabBtn.setAttribute('aria-selected', String(!tab));visualTabBtn.setAttribute('aria-selected', String(tab));
+        visual.hidden = !(docked || tab);visualSplit.hidden = !docked;visualTitle.hidden = !docked;
+        for (const b of visualModes.querySelectorAll<HTMLButtonElement>('button')) b.setAttribute('aria-pressed', String(b.dataset.mode === visualMode()));
+        dockBtn.innerHTML = docked ? ICON_UNDOCK : ICON_DOCK;
+        dockBtn.title = docked ? 'Undock: Visual Cue goes back to its tab beside your code' : 'Dock Visual Cue to the right of your code, both in view';
+        dockBtn.setAttribute('aria-label', dockBtn.title);
+        if (docked) work.style.setProperty('--cp-visual-w', prefs.visualWidth ? `${prefs.visualWidth}px` : '40%');
+        if (visual.hidden || !v) return;
+        const shown = visualMode() === 'full' ? 'all' as const : (attempt.revealed ?? []).filter(id => !pendingCues.has(id));
+        const silhouettes = visualMode() === 'partial';
+        if (!v.rendered) v.rendered = renderStructure(visualHost, v.json, {reveal: shown, silhouettes, showProblems: false});
+        else discloseStructure(v.rendered, shown, silhouettes);
+        visualEmpty.hidden = shown === 'all' || silhouettes || !v.rendered.drawn.every(e => e.classList.contains('sv-concealed'));
+    }
+    const pickTab = (t: 'code' | 'visual') => { prefs.visualTab = t;savePrefs();paintVisual();if (t === 'code') input.focus(); };
+    codeTabBtn.addEventListener('click', e => { e.stopPropagation();pickTab('code'); });
+    visualTabBtn.addEventListener('click', e => { e.stopPropagation();pickTab('visual'); });
+    dockBtn.addEventListener('click', () => { prefs.visualDocked = !visualDocked();savePrefs();paintVisual(); });
+    visualModes.addEventListener('click', e => {
+        const mode = (e.target as HTMLElement).closest<HTMLButtonElement>('button')?.dataset.mode as VisualMode | undefined;
+        if (mode) { prefs.visualMode = mode;savePrefs();paintVisual(); }
+    });
+    // The splitter: drag to give the diagram more or less of the width; double-click for the default.
+    visualSplit.addEventListener('pointerdown', e => {
+        e.preventDefault();visualSplit.setPointerCapture(e.pointerId);visualSplit.classList.add('dragging');
+        const startX = e.clientX, startW = visual.offsetWidth;
+        document.body.style.cursor = 'col-resize';document.body.style.userSelect = 'none';
+        const move = (ev: PointerEvent) => {
+            const w = Math.round(Math.max(200, Math.min(work.clientWidth - 240, startW + startX - ev.clientX)));
+            prefs.visualWidth = w;work.style.setProperty('--cp-visual-w', `${w}px`);
+        };
+        const up = () => {
+            visualSplit.removeEventListener('pointermove', move);visualSplit.classList.remove('dragging');
+            document.body.style.cursor = '';document.body.style.userSelect = '';savePrefs();
+        };
+        visualSplit.addEventListener('pointermove', move);
+        visualSplit.addEventListener('pointerup', up, {once: true});
+        visualSplit.addEventListener('pointercancel', up, {once: true});
+    });
+    visualSplit.addEventListener('dblclick', () => { prefs.visualWidth = undefined;savePrefs();paintVisual(); });
+
     /** The first time the coach judges a section fully correct, its lines on the code are marked done (a green mark,
      *  "✓ Correct: …" beside them), once per attempt: what the learner wrote there works, whether or not it held an
      *  achievement of its own. */
@@ -2704,7 +2836,7 @@ export function setupCodePractice(): void {
                     // The coach's remarks, while they still number the lines as they are.
                     issues: attempt.reviewed === input.value ? (attempt.issues ?? []).slice(0, 40) : [],
                     // Pairing: what was celebrated already, so the turn names only new achievements.
-                    ...(scope === 'pair' ? {achieved: (attempt.achieved ?? []).slice(-MAX_ACHIEVED)} : {})}))) as {result?: AssistPlan & Partial<QuizAsk> & Partial<QuizGrade>; reason?: string; complete?: boolean; show?: string; quiet?: boolean; answered?: boolean; compare?: boolean; achievements?: Achievement[]};
+                    ...(scope === 'pair' ? {achieved: (attempt.achieved ?? []).slice(-MAX_ACHIEVED), ...(visualContext() ? {visual: visualContext()} : {})} : {})}))) as {result?: AssistPlan & Partial<QuizAsk> & Partial<QuizGrade>; reason?: string; complete?: boolean; show?: string; quiet?: boolean; answered?: boolean; compare?: boolean; achievements?: Achievement[]};
             waiting.remove();
             if (assisting !== run) throw new Stopped();
             // They asked for a comparison: Compare does that, once this turn is handed back.
@@ -3187,7 +3319,7 @@ export function setupCodePractice(): void {
         // Starting afresh ends Help me too: the assistant stops, and its work goes with the rest (a question too).
         stopAssist(true);quiz = null;series = null;pairing = false;modesChanged();clearTimeout(pairIdle);
         attempt = {text: '', peeked: [], reviews: {}, celebrated: []};input.value = '';notes = new Map();
-        micro.clear();meaningOk.delete(key);heardOn.delete(key);clearReport();cheer.hidden = true;lastReviewed = '';persist();render(false);canvas.clear();clearQuestion();closeAlternatives(false);closeCompare(false);turns = [];input.focus();
+        micro.clear();pendingCues.clear();paintVisual();meaningOk.delete(key);heardOn.delete(key);clearReport();cheer.hidden = true;lastReviewed = '';persist();render(false);canvas.clear();clearQuestion();closeAlternatives(false);closeCompare(false);turns = [];input.focus();
         if (hintsOn()) void review(false);
     });
     // The editor's font size, one for each mode: A− and A+ on its header, the size between them back to the default.
@@ -3236,7 +3368,7 @@ export function setupCodePractice(): void {
         head.classList.toggle('side-section-foldable', !on);toggle.hidden = on;
         // It doesn't fold here, so its header has the room: the toolbar moves up onto it.
         if (on) head.insertBefore(tools, focusBtn);else bodyEl.prepend(tools);
-        paintFocus();paintFont();canvas.setVisible(canvasOn());
+        paintFocus();paintFont();canvas.setVisible(canvasOn());paintVisual();
         setReportHeight(on ? prefs.focusReportHeight ?? focusReportDefault() : prefs.reportHeight ?? REPORT_HEIGHT);
         if (!root.hidden) input.focus();
         retarget();
