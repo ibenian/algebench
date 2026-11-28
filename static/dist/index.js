@@ -40796,11 +40796,16 @@ function setupCodePractice() {
 	* them to pick from; picking one moves the run to where it first runs, and Type along follows it there. The
 	* file's functions the run never enters are offered too: picking one types it, the run left where it is.
 	*/
+	/** The one top-level function in the lines shown, when nothing runs yet (no run, no blocks): its name, or none. */
+	function onlyFunction(v) {
+		const names = v.file.source.split("\n").slice(v.from - 1, v.to).flatMap((line) => /^(?:async\s+)?(?:def|function|class)\s+([A-Za-z_]\w*)/.exec(line)?.[1] ?? []);
+		return names.length === 1 ? names[0] : void 0;
+	}
 	function showTarget(v) {
 		const name = v.file.path.split("/").pop(), blocks = v.running ? v.blocks() : [];
 		const label = (from, to) => `${name} · lines ${from}–${to}`;
 		if (blocks.length < 2) {
-			const fn = (blocks.length ? blocks : v.blocks()).find((b) => b.from <= v.from && v.to <= b.to)?.name;
+			const fn = (blocks.length ? blocks : v.blocks()).find((b) => b.from <= v.from && v.to <= b.to)?.name ?? onlyFunction(v);
 			picker.hidden = true;
 			targetText.hidden = false;
 			const fnEl = el("span", "cp-target-fn");
