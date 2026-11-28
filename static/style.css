@@ -7229,3 +7229,30 @@ body.code-fullscreen #viewport { visibility: hidden; }
 .chat-seg-text > :last-child { margin-bottom: 0; }
 .chat-seg { border-radius: 6px; transition: background-color .2s; }
 .chat-seg.chat-seg-speaking { background: color-mix(in srgb, hsl(var(--speaker-hue, 4) 85% 60%) 9%, transparent); }
+
+/* Microfeedback (code-microfeedback.ts): each achievement marks its piece of the learner's code (a pulse, then a soft
+   highlighter mark) with its words beside the line, to the right of the code. Both stay a few seconds, then fade. */
+.cp-micro { position: absolute; left: 0; top: 0; z-index: 3; pointer-events: none; }
+.cp-micro-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.cp-micro-1, .cp-micro-2 { --cp-micro-tone: #4fb39a; }
+.cp-micro-3 { --cp-micro-tone: #e0b44f; }
+.cp-micro-mark { position: absolute; border-radius: 4px; transition: opacity .6s;
+  background: color-mix(in srgb, var(--cp-micro-tone) 14%, transparent);
+  box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--cp-micro-tone) 70%, transparent);
+  animation: cp-micro-mark var(--cp-micro-ms, 1200ms) ease-out both; }
+@keyframes cp-micro-mark {
+  0% { opacity: 0; transform: scale(.96); }
+  25% { opacity: 1; transform: scale(1.03); background: color-mix(in srgb, var(--cp-micro-tone) 30%, transparent);
+        box-shadow: inset 0 -2px 0 var(--cp-micro-tone), 0 0 14px color-mix(in srgb, var(--cp-micro-tone) 55%, transparent); }
+  50%, 100% { opacity: 1; transform: none; }
+}
+.cp-micro-tag { position: absolute; transform: translateY(-50%); white-space: nowrap; font-size: max(.75em, 11px); line-height: 1.3;
+  color: color-mix(in srgb, var(--cp-micro-tone) 75%, var(--text-color)); font-style: italic;
+  transition: opacity .6s; animation: cp-micro-tag .35s ease-out both; }
+.cp-micro-tag.past { opacity: .7; }
+.cp-micro-mark.fading, .cp-micro-tag.fading { opacity: 0; }
+@keyframes cp-micro-tag { from { opacity: 0; transform: translate(-6px, -50%); } to { opacity: 1; transform: translateY(-50%); } }
+@media (prefers-reduced-motion: reduce) {
+  .cp-micro-mark, .cp-micro-tag { animation: none; }
+}
+.cp-report-achieved { list-style: none; margin: 6px 0 0; padding: 0; font-size: .85em; color: color-mix(in srgb, #4fb39a 70%, var(--text-color)); }

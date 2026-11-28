@@ -14,7 +14,8 @@ import re
 from backend.experts.modules.code_practice.intent import review_code
 from backend.experts.registry import register_handler
 
-from backend.experts.modules.code_practice.signature import LineNote
+from backend.experts.modules.code_practice.signature import Achievement, LineNote, Remark
+from backend.experts.participants import brief, chip_in_cue, known, speaker
 
 from .models import CodePracticeRequest
 from .names import undefined_names
@@ -134,6 +135,81 @@ def missing_lines(req: CodePracticeRequest) -> list[tuple[int, str]]:
             and not lines[n - req.first_line].lstrip().startswith(("#", "//"))]
 
 
+#: Microfeedback's hard limits: at most this many celebrations a review, each message this long.
+MAX_ACHIEVEMENTS = 3
+MAX_ACHIEVEMENT_CHARS = 140
+
+
+def concept_key(concept: str) -> str:
+    """A concept's stable name, as compared for deduplication: lower-case words joined by '-'."""
+    return re.sub(r"[^a-z0-9]+", "-", concept.casefold()).strip("-")[:60]
+
+
+def select_achievements(found: list[Achievement], req: CodePracticeRequest, notes: list[LineNote],
+                        focus: set[int] | None) -> list[Achievement]:
+    """The model's achievements held to microfeedback's rules: a new concept (by name, against those already
+    celebrated and each other), on a written line of the learner's code (``text`` kept only when it is really
+    there), never on a line the review has a note on, on a follow-up only where something changed, and at most
+    ``MAX_ACHIEVEMENTS``, the most important first. Recognizing the concept is the model's; this only checks it.
+    The verdict is not a gate: it judges the focused section, and an achievement may be on a line just written
+    before it (the caret moves on to the next section as the learner finishes a line)."""
+    typed = req.typed.split("\n")
+    seen = {concept_key(a.concept) for a in req.achieved}
+    noted = {n.line for n in notes}
+    kept: list[Achievement] = []
+    for a in found:
+        key, message = concept_key(a.concept), re.sub(r"\s+", " ", a.message).strip()
+        if not key or key in seen or not message:
+            continue
+        try:
+            line, end = int(a.line), int(a.end_line or 0)
+        except (TypeError, ValueError):
+            continue
+        if not 1 <= line <= len(typed) or not typed[line - 1].strip():
+            continue
+        end = min(max(end, line), len(typed))
+        span = set(range(line, end + 1))
+        if span & noted or (focus is not None and not span & focus):
+            continue
+        text = a.text.strip()
+        if text and text not in "\n".join(typed[line - 1:end]):
+            text = ""
+        seen.add(key)
+        kept.append(Achievement(concept=key, message=message[:MAX_ACHIEVEMENT_CHARS], line=line,
+                                end_line=end if end > line else 0, text=text,
+                                importance=max(1, min(3, int(a.importance or 1)))))
+    kept.sort(key=lambda a: -a.importance)
+    return kept[:MAX_ACHIEVEMENTS]
+
+
+#: At most this many participants' remarks after a review, each this long.
+MAX_REMARKS = 2
+MAX_REMARK_CHARS = 300
+
+
+def cast_inputs(req: CodePracticeRequest) -> str:
+    """The invited participants for the coach, and now and then a nudge for one to add a remark; empty when none."""
+    if not known(req.participants):
+        return ""
+    heard = [" ".join(h.split())[:400] for h in req.heard if h.strip()]
+    said = ("Already said by them on this code (never again, by the same voice or another, nor the same idea in other "
+            "words; build on it or say something new):\n" + "\n".join(heard)) if heard else ""
+    return "\n".join(filter(None, [brief(req.participants), said,
+                                   chip_in_cue(req.participants, as_what="a remark, its id as `speaker`")]))
+
+
+def select_remarks(found: list[Remark], req: CodePracticeRequest) -> list[Remark]:
+    """The participants' remarks kept: by an invited participant (each one once), something said, at most ``MAX_REMARKS``."""
+    ids, kept, spoke = {p.id for p in known(req.participants)}, [], set()
+    for r in found:
+        who, say = speaker(r.speaker, ids), " ".join(r.say.split())
+        if not who or who in spoke or not say:
+            continue
+        spoke.add(who)
+        kept.append(Remark(speaker=who, say=say[:MAX_REMARK_CHARS]))
+    return kept[:MAX_REMARKS]
+
+
 def render_inputs(req: CodePracticeRequest) -> dict:
     """The coach's inputs, all ``str``, in the reference file's own line numbers."""
     lines = req.expected.split("\n")
@@ -170,6 +246,8 @@ def render_inputs(req: CodePracticeRequest) -> dict:
         "name_issues": "\n".join(f"line {line}: {msg}" for line, msg in undefined_names(req.typed, req.expected, req.language)),
         "missing": "\n".join(f"line {n}: {text}" for n, text in missing_lines(req)),
         "open_issues": "\n".join(f"line {n.line}: {n.note}" for n in carried_notes(req.previous, req.typed, req.open_notes)),
+        "participants": cast_inputs(req),
+        "achieved": "\n".join(f"{a.concept}: {a.message}" if a.message else a.concept for a in req.achieved),
     }
 
 
@@ -202,12 +280,19 @@ def code_practice(req: CodePracticeRequest) -> dict:
         review.score = min(review.score, 90)
         if review.verdict == "correct":
             review.verdict = "close"
+    review.remarks = select_remarks(review.remarks, req)
+    review.achievements = select_achievements(review.achievements, req, review.line_notes, focus)
     if not req.present:
         # No presenter to show it: the coach explains in words.
         review.show = ""
     if not req.hints:
         # Asked for no guidance: what to write next is never shown, whatever the model said.
         review.direction = ""
-    log.info("%s %s: %d%% (%s), %d note(s)", LOG_TAG, req.section.title if req.section else "whole block",
-             review.score, review.verdict, len(review.line_notes))
+    log.info("%s %s: %d%% (%s), %d note(s), %d achievement(s), %d remark(s)", LOG_TAG, req.section.title if req.section else "whole block",
+             review.score, review.verdict, len(review.line_notes), len(review.achievements), len(review.remarks))
+    for a in review.achievements:
+        log.info("%s   ✦ [%d] %s (line %d%s%s): %s", LOG_TAG, a.importance, a.concept, a.line,
+                 f"-{a.end_line}" if a.end_line else "", f", {a.text!r}" if a.text else "", a.message)
+    for r in review.remarks:
+        log.info("%s   💬 %s: %s", LOG_TAG, r.speaker, r.say)
     return {"result": review.model_dump(exclude={"error", "compare"})}

@@ -2297,7 +2297,7 @@ function placeCallouts() {
 //#endregion
 //#region src/objects/link-exit.ts
 /** How long a fade takes when the lesson doesn't say. */
-var FADE_MS = 300;
+var FADE_MS$1 = 300;
 /**
 * A failing lamp's flicker, never twice the same: it drops and catches at random moments, each catch weaker on the
 * whole, and snaps between them rather than fading. The offsets and strengths are random; the end is always dark.
@@ -2339,7 +2339,7 @@ function linkExitAnimation(exit = "none", exitMs) {
 	if (exit === "none" || exitMs === 0) return null;
 	if (exit === "fade") return {
 		frames: [{ opacity: 1 }, { opacity: 0 }],
-		ms: exitMs ?? FADE_MS
+		ms: exitMs ?? FADE_MS$1
 	};
 	const flicker = randomFlicker();
 	return {
@@ -39092,6 +39092,228 @@ function createPracticeStore(factory = globalThis.indexedDB) {
 	};
 }
 //#endregion
+//#region src/chime.ts
+/**
+* Short synthesized cues (no audio files), at the speech volume and silent while speech is muted.
+*
+* - join / leave: as in a conference call, two soft notes a fifth apart, rising as a participant joins and falling
+*   as one leaves.
+* - achieve: microfeedback's (code-microfeedback.ts), unlike those on purpose: a quick, quieter sparkle of three
+*   bell-like notes rising up a major chord, so a celebration is never heard as someone joining.
+*/
+var ctx = null;
+var CUES = {
+	/** G5 and C6: bright enough to notice over speech, soft enough not to startle. */
+	join: {
+		notes: [784, 1046.5],
+		step: .13,
+		ring: .42,
+		wave: "sine",
+		peak: .18
+	},
+	leave: {
+		notes: [1046.5, 784],
+		step: .13,
+		ring: .42,
+		wave: "sine",
+		peak: .18
+	},
+	/** E6, G♯6, B6: a fast major arpeggio, a triangle wave's bell, short and soft: a small moment. */
+	achieve: {
+		notes: [
+			1318.5,
+			1661.2,
+			1975.5
+		],
+		step: .065,
+		ring: .3,
+		wave: "triangle",
+		peak: .09
+	}
+};
+function playChime(kind) {
+	const volume = window.algebenchSpeechVolume?.() ?? .5;
+	if (volume <= 0) return;
+	const cue = CUES[kind];
+	try {
+		ctx ??= new AudioContext();
+		if (ctx.state === "suspended") ctx.resume();
+		const t0 = ctx.currentTime + .02, peak = cue.peak * volume;
+		cue.notes.forEach((freq, i) => {
+			const osc = ctx.createOscillator(), gain = ctx.createGain();
+			osc.type = cue.wave;
+			osc.frequency.value = freq;
+			const at = t0 + i * cue.step;
+			gain.gain.setValueAtTime(0, at);
+			gain.gain.linearRampToValueAtTime(peak, at + .012);
+			gain.gain.exponentialRampToValueAtTime(1e-4, at + cue.ring);
+			osc.connect(gain).connect(ctx.destination);
+			osc.start(at);
+			osc.stop(at + cue.ring + .03);
+		});
+	} catch {}
+}
+var TOTAL_MS = 2700;
+var MIN_MS = 850;
+var MAX_MS = 1400;
+/**
+* What plays, in order: the achievements not celebrated before (by concept; the server checks this too, this keeps
+* a stale reply from repeating one), each concept once, the most important first (ties keep the coach's order), at
+* most `MAX_CELEBRATIONS`, sharing `TOTAL_MS` between them.
+*/
+function planMicrofeedback(found, celebrated) {
+	const seen = new Set(celebrated), kept = [];
+	for (const a of found ?? []) {
+		if (!a || !a.concept || !a.message?.trim() || !(a.line >= 1) || seen.has(a.concept)) continue;
+		seen.add(a.concept);
+		kept.push(a);
+	}
+	const order = kept.map((a, i) => ({
+		a,
+		i
+	})).sort((x, y) => (y.a.importance ?? 1) - (x.a.importance ?? 1) || x.i - y.i).slice(0, 3).map((x) => x.a);
+	if (!order.length) return [];
+	const each = Math.max(MIN_MS, Math.min(MAX_MS, Math.round((TOTAL_MS - 120 * (order.length - 1)) / order.length)));
+	return order.map((achievement) => ({
+		achievement,
+		ms: each
+	}));
+}
+/** How long a celebration stays on the code after its turn (its mark and its words), before it fades. */
+var LINGER_MS = 7e3;
+var FADE_MS = 600;
+/** Space between the end of the code and the words beside it, in characters. */
+var BESIDE_COLS = 3;
+function createMicrofeedback(o) {
+	const layer = document.createElement("div");
+	layer.className = "cp-micro";
+	layer.setAttribute("aria-hidden", "true");
+	const live = document.createElement("div");
+	live.className = "cp-micro-live";
+	live.setAttribute("role", "status");
+	o.stack.append(layer, live);
+	const metrics = {
+		get charWidth() {
+			return o.charWidth();
+		},
+		row(k) {
+			const row = o.rowAt(k);
+			return row ? {
+				left: row.offsetLeft,
+				top: row.offsetTop,
+				height: row.offsetHeight
+			} : null;
+		}
+	};
+	let run = 0, wake = null, shown = [];
+	const wait = (ms, mine) => new Promise((done) => {
+		const t = window.setTimeout(() => {
+			wake = null;
+			done();
+		}, ms);
+		wake = () => {
+			clearTimeout(t);
+			wake = null;
+			done();
+		};
+		if (mine !== run) wake();
+	});
+	/** Brings the line into the editor's view, when it is scrolled out. */
+	function reveal(line) {
+		const row = o.rowAt(line - 1);
+		if (!row) return;
+		const r = row.getBoundingClientRect(), e = o.editor.getBoundingClientRect();
+		if (r.top < e.top || r.bottom > e.bottom) o.editor.scrollTop += r.top - e.top - e.height / 3;
+	}
+	/** Marks the piece of code and sets the words beside its line, to the right of the code; false when it can't be found. */
+	function place(s) {
+		const lines = o.text().split("\n");
+		const span = resolveSpan(lines, s.a.line, s.a.end_line ?? 0, s.a.text ?? "");
+		const box = span && spanBox(span, lines, metrics);
+		const row = span && metrics.row(span.fromLine);
+		if (!span || !box || !row) return false;
+		Object.assign(s.mark.style, {
+			left: `${box.left - 2}px`,
+			top: `${box.top}px`,
+			width: `${box.width + 4}px`,
+			height: `${box.height}px`
+		});
+		let end = 0;
+		for (let k = span.fromLine; k <= span.toLine; k++) end = Math.max(end, (lines[k] ?? "").trimEnd().length);
+		Object.assign(s.tag.style, {
+			left: `${row.left + (end + BESIDE_COLS) * metrics.charWidth}px`,
+			top: `${row.top + row.height / 2}px`
+		});
+		return true;
+	}
+	function drop(s, fade) {
+		clearTimeout(s.timer);
+		shown = shown.filter((x) => x !== s);
+		if (!fade) {
+			s.mark.remove();
+			s.tag.remove();
+			return;
+		}
+		s.mark.classList.add("fading");
+		s.tag.classList.add("fading");
+		window.setTimeout(() => {
+			s.mark.remove();
+			s.tag.remove();
+		}, FADE_MS);
+	}
+	function show(a, ms) {
+		const tone = `cp-micro-${Math.max(1, Math.min(3, a.importance ?? 1))}`;
+		const mark = document.createElement("div");
+		mark.className = `cp-micro-mark ${tone}`;
+		const tag = document.createElement("div");
+		tag.className = `cp-micro-tag ${tone}`;
+		tag.textContent = `✦ ${a.message}`;
+		const s = {
+			a,
+			mark,
+			tag,
+			timer: 0
+		};
+		if (!place(s)) return false;
+		reveal(a.line);
+		for (const old of shown.filter((x) => x.a.line === a.line)) drop(old, false);
+		for (const old of shown) old.tag.classList.add("past");
+		mark.style.setProperty("--cp-micro-ms", `${ms}ms`);
+		layer.append(mark, tag);
+		shown.push(s);
+		s.timer = window.setTimeout(() => drop(s, true), ms + LINGER_MS);
+		live.textContent = a.message;
+		if (o.sound()) playChime("achieve");
+		return true;
+	}
+	return {
+		get playing() {
+			return !!wake;
+		},
+		async play(plan) {
+			const mine = ++run;
+			for (const [i, { achievement, ms }] of plan.entries()) {
+				if (mine !== run) break;
+				if (!show(achievement, ms)) continue;
+				await wait(ms, mine);
+				if (i < plan.length - 1) await wait(120, mine);
+			}
+		},
+		stop() {
+			run++;
+			wake?.();
+		},
+		relayout() {
+			for (const s of [...shown]) if (!place(s)) drop(s, false);
+		},
+		clear() {
+			run++;
+			wake?.();
+			for (const s of [...shown]) drop(s, false);
+		}
+	};
+}
+//#endregion
 //#region src/code-question.ts
 var DRAG_PX = 5;
 var BOX_W = 300;
@@ -39813,6 +40035,8 @@ function getCursor() {
 * as they type, how each line, each section and the whole block matches it (code-practice-core.ts). Lines they
 * could see in the Code panel score less; "Hide code" hides it there. The coach (✦) reviews the typed code by
 * meaning (the code_practice expert): while it is on, on each new line and after a pause (and at once on Cmd/Ctrl+Enter).
+* The same review names any new conceptual achievement in the code, celebrated on the code before the review plays
+* (microfeedback, code-microfeedback.ts).
 */
 /** The coach looks again after this long without typing. */
 var IDLE_REVIEW_MS = 5e3;
@@ -40676,6 +40900,7 @@ function setupCodePractice() {
 		score = null;
 		render(false);
 		canvas.clear();
+		micro.clear();
 		clearQuestion();
 		closeAlternatives(false);
 		closeCompare(false);
@@ -41058,6 +41283,7 @@ function setupCodePractice() {
 		if (!force && signature === lastReviewed) return;
 		lastReviewed = signature;
 		const id = focus?.id ?? "*", seq = ++reviewSeq, sent = input.value;
+		const cast = participants(), invited = forExpert();
 		const asked = newComments(attempt.reviewed ?? "", sent);
 		if (asked.length) message("user", Object.assign(el("div", ""), { textContent: asked.join("\n") }));
 		const waiting = message("assistant", el("div", "chat-loading"));
@@ -41087,7 +41313,12 @@ function setupCodePractice() {
 				attempts: attempt.reviews[id] ?? 0,
 				hints: hintsOn(),
 				present: presenterOn(),
-				...derivingBrief() ? { derivation: derivingBrief() } : {}
+				...derivingBrief() ? { derivation: derivingBrief() } : {},
+				...attempt.achieved?.length ? { achieved: attempt.achieved.slice(-60) } : {},
+				...invited.length ? {
+					participants: invited,
+					...heardOn.get(key)?.length ? { heard: heardOn.get(key) } : {}
+				} : {}
 			});
 			waiting.remove();
 			if (seq !== reviewSeq) return;
@@ -41104,8 +41335,18 @@ function setupCodePractice() {
 				attempt.reviewed = sent;
 				attempt.issues = out.result.line_notes;
 			}
+			if (out.result) console.info("[microfeedback]", JSON.stringify(out.result.achievements ?? [], null, 2));
+			const wins = planMicrofeedback(out.result?.achievements, new Set((attempt.achieved ?? []).map((a) => a.concept)));
+			if (wins.length) attempt.achieved = [...attempt.achieved ?? [], ...wins.map((w) => ({
+				concept: w.achievement.concept,
+				message: w.achievement.message
+			}))].slice(-60);
 			persist();
-			showReview(out, focus, before);
+			if (out.result) out.result.achievements = wins.map((w) => w.achievement);
+			const playedOn = key;
+			await micro.play(wins);
+			if (key !== playedOn) return;
+			showReview(out, focus, before, cast);
 		} catch (e) {
 			waiting.remove();
 			if (seq !== reviewSeq) return;
@@ -41133,7 +41374,7 @@ function setupCodePractice() {
 		report.scrollTop = report.scrollHeight;
 		return msg;
 	}
-	function showReview(out, focus, carried = /* @__PURE__ */ new Set()) {
+	function showReview(out, focus, carried = /* @__PURE__ */ new Set(), cast = participants()) {
 		const r = out.result;
 		if (!r) {
 			spoken = "";
@@ -41189,18 +41430,61 @@ function setupCodePractice() {
 			body.append(list);
 		}
 		if (r.direction) md("cp-report-next", `**Next:** ${r.direction}`);
+		if (r.achievements?.length) {
+			const list = el("ul", "cp-report-achieved");
+			for (const a of r.achievements) {
+				const li = el("li", "");
+				li.textContent = `✦ ${a.message}`;
+				li.title = `Line ${a.line}`;
+				list.append(li);
+			}
+			body.append(list);
+		}
 		const show = showInChat(r.show ?? "", body);
 		const msg = message("assistant", body);
 		msg.classList.toggle("cp-msg-perfect", perfect);
 		offerHelp(msg);
 		render(false);
+		const remarks = (r.remarks ?? []).map((x) => ({
+			say: x.say,
+			who: speakerOf(x.speaker, cast)
+		})).filter((x) => !!x.who && !!x.say);
 		speakReview([
 			r.reply,
 			r.commentary,
 			r.reminder,
 			...fresh.map((n) => `Line ${n.line}: ${n.note}`),
 			r.direction && `Next: ${r.direction}`
-		].filter(Boolean).join(" ").replace(/[`*]/g, ""), show ?? void 0);
+		].filter(Boolean).join(" ").replace(/[`*]/g, ""), remarks.length ? () => sayRemarks(remarks, show ?? void 0) : show ?? void 0);
+	}
+	/** What the participants said on each block's reviews (`speaker: line`, the last few): told back, so no idea is said twice. */
+	const heardOn = /* @__PURE__ */ new Map();
+	/** Invited participants' remarks on a review, one after another: each its own message, shown as it is said (in its
+	*  voice, when the speaker is on), then `then`. */
+	function sayRemarks(remarks, then) {
+		const next = () => {
+			const item = remarks.shift();
+			if (!item) {
+				then?.();
+				return;
+			}
+			heardOn.set(key, [...heardOn.get(key) ?? [], `${item.who.id}: ${item.say}`].slice(-8));
+			const body = el("div", "cp-report-remark cp-assist-guest");
+			const head = el("div", "cp-assist-head");
+			head.append(speakerTag(item.who));
+			const words = el("div", "");
+			words.innerHTML = renderMarkdown$1(item.say, {
+				untrusted: true,
+				glossary: false
+			});
+			body.append(head, words);
+			body.style.setProperty("--speaker-hue", String(item.who.hue));
+			message("assistant", body);
+			const voice = voiceOf(item.who);
+			if (speakOn() && window.algebenchSpeakText && voice?.mode !== "silent") window.algebenchSpeakText(item.say.replace(/[`*_]/g, ""), next, "coach", voice);
+			else next();
+		};
+		next();
 	}
 	const takeBack = tool("■ Take back", "Stop the assistant and type yourself again (Esc)");
 	takeBack.classList.add("cp-take-back");
@@ -41214,6 +41498,17 @@ function setupCodePractice() {
 	const aiSelection = el("div", "cp-ai-selection");
 	const keptSelection = el("div", "cp-ai-selection cp-kept-selection");
 	stack.append(keptSelection, aiSelection, aiCaret);
+	const micro = createMicrofeedback({
+		stack,
+		editor,
+		rowAt: (k) => paint.children[k],
+		charWidth: () => {
+			measure();
+			return charWidth;
+		},
+		text: () => input.value,
+		sound: () => speakOn()
+	});
 	const canvas = createCodeCanvas({
 		stack,
 		rowAt: (k) => paint.children[k],
@@ -44199,6 +44494,8 @@ function setupCodePractice() {
 	});
 	input.addEventListener("input", () => {
 		fixProposed = "";
+		if (micro.playing) micro.stop();
+		micro.relayout();
 		attempt.text = input.value;
 		persist();
 		render();
@@ -44307,6 +44604,9 @@ function setupCodePractice() {
 		};
 		input.value = "";
 		notes = /* @__PURE__ */ new Map();
+		micro.clear();
+		meaningOk.delete(key);
+		heardOn.delete(key);
 		clearReport();
 		cheer.hidden = true;
 		lastReviewed = "";
@@ -44577,39 +44877,6 @@ function setupChatSettings() {
 	addEventListener("resize", () => {
 		if (!pop.hidden) place();
 	});
-}
-//#endregion
-//#region src/chime.ts
-/**
-* Join and leave signals, as in a conference call: two soft notes, rising as a participant joins and falling as one
-* leaves. Synthesized (no audio files), at the speech volume, and silent while speech is muted.
-*/
-var ctx = null;
-/** C6 and G5 (a fifth apart): bright enough to notice over speech, soft enough not to startle. */
-var NOTES = {
-	join: [784, 1046.5],
-	leave: [1046.5, 784]
-};
-function playChime(kind) {
-	const volume = window.algebenchSpeechVolume?.() ?? .5;
-	if (volume <= 0) return;
-	try {
-		ctx ??= new AudioContext();
-		if (ctx.state === "suspended") ctx.resume();
-		const t0 = ctx.currentTime + .02, peak = .18 * volume;
-		NOTES[kind].forEach((freq, i) => {
-			const osc = ctx.createOscillator(), gain = ctx.createGain();
-			osc.type = "sine";
-			osc.frequency.value = freq;
-			const at = t0 + i * .13;
-			gain.gain.setValueAtTime(0, at);
-			gain.gain.linearRampToValueAtTime(peak, at + .015);
-			gain.gain.exponentialRampToValueAtTime(1e-4, at + .42);
-			osc.connect(gain).connect(ctx.destination);
-			osc.start(at);
-			osc.stop(at + .45);
-		});
-	} catch {}
 }
 //#endregion
 //#region src/emoji-picker.ts

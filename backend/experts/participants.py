@@ -320,13 +320,14 @@ PAIRED = ("Its line and yours make one exchange: it adds something of its own (n
 CHIP_IN_CHANCE = 0.5
 
 
-def chip_in_cue(participants: list[Participant], rnd: random.Random | None = None) -> str:
+def chip_in_cue(participants: list[Participant], rnd: random.Random | None = None,
+                as_what: str = "an extra step, its id as `speaker`") -> str:
     """Now and then, a nudge for one participant to chip in this turn; empty otherwise. A nudge, not an order: it
-    speaks if anything here fits it."""
+    speaks if anything here fits it. ``as_what``: how the expert gives it a line."""
     rnd = rnd or random
     cast = known(participants)
     if not cast or rnd.random() >= CHIP_IN_CHANCE:
         return ""
     p = rnd.choice(cast)
-    return (f"[Director's note, never said aloud: this turn, give `{p.id}` a short line of its own (an extra step, "
-            "its id as `speaker`) if anything here fits its role even loosely.]")
+    return (f"[Director's note, never said aloud: this turn, give `{p.id}` a short line of its own ({as_what}) "
+            "if anything here fits its role even loosely.]")

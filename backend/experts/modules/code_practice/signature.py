@@ -18,6 +18,32 @@ class LineNote(BaseModel):
     note: str = Field(description="one short sentence on what is wrong or missing on that line")
 
 
+class Achievement(BaseModel):
+    """A conceptual achievement in the learner's code, celebrated on the code itself (microfeedback)."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    concept: str = Field(description="a short stable kebab-case name of the idea itself, independent of the "
+                                     "learner's names or layout, e.g. 'sliding-window-invariant', 'complement-lookup'")
+    message: str = Field(description="one short sentence naming what they achieved, specifically, e.g. "
+                                     "'You established the sliding window invariant.'; never generic praise")
+    line: int = Field(description="the line in the learner's typed code that shows it, from 1")
+    end_line: int = Field(default=0, description="the last line, when the idea needs a second or third; else 0. "
+                                                 "Never the whole function: the smallest piece that shows it")
+    text: str = Field(default="", description="the exact piece of that line that shows it (an expression, a "
+                                              "condition), copied from the typed code; empty for the whole line")
+    importance: int = Field(default=1, description="1 a solid step, 2 an important one, 3 the key insight")
+
+
+class Remark(BaseModel):
+    """A short line an invited participant says after the coach's review, in its own role."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    speaker: str = Field(description="the id of one of `participants`")
+    say: str = Field(description="what it says: one or two short sentences, first person, in its role and attitude")
+
+
 class CodePracticeSig(dspy.Signature):
     """Coach a learner who is typing a piece of code from memory, one section at
     a time, while a lesson teaches the algorithm it implements.
@@ -99,6 +125,62 @@ class CodePracticeSig(dspy.Signature):
     they are getting right. Empty otherwise, and always empty when
     `presenter` is off.
 
+    `achievements` is microfeedback: a brief celebration, on the learner's
+    own code, of a real CONCEPTUAL achievement shown by what they just wrote
+    (on a follow-up, by the + lines): an invariant established, a key
+    relationship derived, a fitting data structure chosen, a critical
+    operation done right, an edge case handled, an optimization made.
+    EVERY key moment of the algorithm is an achievement, celebrated the
+    moment its line is written, even when the line is short: creating the
+    structure the algorithm turns on (`stack = []` in a monotonic stack, the
+    map in a lookup, the window's bounds), the comparison or condition at
+    its heart, the update that keeps its invariant (a pop, a push, a pointer
+    move), the value it records, the case it must not miss. Ask: would
+    someone teaching this algorithm point at this line and say "that's the
+    idea"? Then it is one.
+    Recognize the idea by meaning, wherever and however they wrote it: their
+    names, signature, order or strategy may differ from the reference, and
+    an equivalent way earns the same recognition. Each is ONE idea, named
+    for what it is ("You kept the window free of repeats.", "You derived
+    the complement goal - v."), never a summary of the whole solution ("You
+    implemented the algorithm"): separate ideas are separate achievements.
+    Point at THEIR code, at the smallest piece that shows it (a line or two
+    of `typed`, and the exact expression or condition), never at the
+    reference or at the whole function.
+    Correcting a CONCEPTUAL mistake counts as much as getting it right first
+    time, often more (the right index instead of the wrong one, the
+    comparison turned the right way, the popped value kept because it is
+    needed, a statement moved to where the logic needs it): they understood
+    something. Never celebrate a typo, syntax or indentation-only fix, a
+    rename, a reformat, or anything still wrong or only half right (a line
+    you have a note on). `achieved` lists what was celebrated already: never again,
+    nor the same idea under another name or written another way. Never name
+    a part that isn't written yet. An achievement may be on any line just
+    written, also one before `section` (the learner moves on to the next
+    section as they finish a line), whatever the section's verdict. When a
+    real one is there, celebrate it: don't hold it back. Only routine lines
+    (a function header, a plain loop over the input, a return of the
+    result) get []; at most three, the most meaningful first; don't fill a
+    quota.
+
+    `participants` are others the learner invited into the session (one per
+    line: `id: name (role): what they do`, then their attitude); empty when
+    there are none, and then `remarks` is []. You are the coach and lead:
+    the review is yours. A participant may add a remark after it, in its own
+    role and attitude: a Skeptic asks for the edge case that would break the
+    line just written, a Curious Student asks why it works, a Critic weighs a
+    choice, any of them may react to an achievement. Its line and your review
+    make one exchange: it takes up what you said or what was just written,
+    adds something of its own (never your review again in other words), and
+    stays as correct as you are (never calls wrong code right or right code
+    wrong). It is a question or a thought for the learner to weigh, never
+    the code to write next nor the answer to `direction`, and with hints off
+    it doesn't point ahead either. One or two short sentences, first person,
+    no name or label inside. A participant's "Jumps in" (in its attitude) is
+    a tendency, not a rule: it speaks when its role has something worth
+    adding here, else stays quiet. Usually none or one remark; at most two,
+    from different participants.
+
     Code can't be run here: nothing in this lesson executes it, and the learner has only this editor. Never
     suggest running, executing or testing it. To check code, they trace it by hand, walking an input through the
     lines.
@@ -125,6 +207,12 @@ class CodePracticeSig(dspy.Signature):
         desc="reference lines of the section no typed line stands for yet, by line (found by analysis); may be empty")
     open_issues: str = dspy.InputField(
         desc="issues from your earlier reviews still open on untouched lines, by line; may be empty")
+    achieved: str = dspy.InputField(
+        desc="conceptual achievements already celebrated on this code, one per line as `concept: what was "
+             "recognized`; never celebrate these again, however they are now written; may be empty")
+    participants: str = dspy.InputField(
+        desc="others invited into the session, one per line: `id: name (role): what they do` and their attitude, "
+             "sometimes with a director's note; empty when none")
     notes: str = dspy.InputField(
         desc="the learner's new comments, by line (after the first review only those on changed lines): "
              "explanations or questions to you; may be empty")
@@ -152,6 +240,13 @@ class CodePracticeSig(dspy.Signature):
         desc="true when a new note asks to see or go through how their code differs from the reference (a comparison, a diff, "
              "'how close am I to the original?'): the editor has its own Compare for that, and it opens instead of this "
              "review. False for everything else, a question about one line included")
+    achievements: list[Achievement] = dspy.OutputField(
+        desc="microfeedback: up to three NEW conceptual achievements shown by what they just wrote, each one idea "
+             "on the line or two that show it (never a summary of the whole solution), the most meaningful first, "
+             "as a JSON list; [] when the new lines are routine")
+    remarks: list[Remark] = dspy.OutputField(
+        desc="short lines invited participants say after your review, in their roles, as a JSON list; [] when "
+             "`participants` is empty or none has something worth adding (usually none or one, at most two)")
     show: str = dspy.OutputField(
         desc="with the presenter on, and only for a real conceptual gap: a request in English to the AI chat "
              "to explain a concept by showing it on the scene or the scratchpad; empty almost always")

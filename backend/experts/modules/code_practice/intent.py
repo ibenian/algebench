@@ -14,7 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from backend.experts.llm_config import make_adapter, retry_on_parse_error, scoped_lm
 from backend.util.model_errors import model_error_message
 
-from .signature import CodePracticeSig, LineNote
+from .signature import Achievement, CodePracticeSig, LineNote, Remark
 
 log = logging.getLogger(__name__)
 
@@ -42,6 +42,10 @@ class CodeReview(BaseModel):
     #: A new note asks for a comparison with the reference: the editor's Compare does that, not this review.
     compare: bool = False
     line_notes: list[LineNote] = Field(default_factory=list)
+    #: Microfeedback: conceptual achievements to celebrate on the learner's code (checked by the handler).
+    achievements: list[Achievement] = Field(default_factory=list)
+    #: What invited participants say after the review, in their roles (checked by the handler).
+    remarks: list[Remark] = Field(default_factory=list)
     #: Set when the CALL failed, so a crash isn't shown as a review.
     error: str = ""
 
@@ -93,4 +97,6 @@ def review_code(**inputs) -> CodeReview:
         show=_request(getattr(out, "show", "")),
         compare=getattr(out, "compare", False) is True,
         line_notes=[n for n in (out.line_notes or []) if isinstance(n, LineNote)][:MAX_NOTES],
+        achievements=[a for a in (getattr(out, "achievements", None) or []) if isinstance(a, Achievement)],
+        remarks=[r for r in (getattr(out, "remarks", None) or []) if isinstance(r, Remark)],
     )

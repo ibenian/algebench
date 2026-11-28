@@ -10,6 +10,8 @@ from typing import Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from backend.experts.participants import Participants
+
 MAX_CODE_CHARS = 12_000
 
 
@@ -43,6 +45,19 @@ class OpenNote(BaseModel):
     note: str = Field(max_length=400)
 
 
+class Achieved(BaseModel):
+    """A conceptual achievement already celebrated on this code (microfeedback): its concept, and what was said."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    concept: str = Field(min_length=1, max_length=80)
+    message: str = Field(default="", max_length=200)
+
+
+#: How many celebrated achievements the client sends back: the most recent.
+MAX_ACHIEVED = 60
+
+
 class CodePracticeRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -65,3 +80,9 @@ class CodePracticeRequest(BaseModel):
     #: Let me code: the authored derivation the learner is working through (src/code-derivations.ts
     #: derivationBrief). The typed code started from its source; ``expected`` is its target.
     derivation: str = Field(default="", max_length=8000)
+    #: Microfeedback: the conceptual achievements already celebrated on this code in this session, never celebrated again.
+    achieved: list[Achieved] = Field(default_factory=list, max_length=MAX_ACHIEVED)
+    #: Others the learner invited into the session: they may add a remark after the review, in their roles.
+    participants: Participants
+    #: What the participants already said on this code (the most recent last, ``speaker: line``): never said again.
+    heard: list[str] = Field(default_factory=list, max_length=12)

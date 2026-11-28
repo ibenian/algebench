@@ -4,6 +4,8 @@
  * as they type, how each line, each section and the whole block matches it (code-practice-core.ts). Lines they
  * could see in the Code panel score less; "Hide code" hides it there. The coach (✦) reviews the typed code by
  * meaning (the code_practice expert): while it is on, on each new line and after a pause (and at once on Cmd/Ctrl+Enter).
+ * The same review names any new conceptual achievement in the code, celebrated on the code before the review plays
+ * (microfeedback, code-microfeedback.ts).
  */
 import { setModes } from '/mode-badges.js';
 import { state } from '/state.js';
@@ -27,6 +29,8 @@ import { lessonId, formerLessonKeys } from '/lesson-id.js';
 import { renderMarkdown, sendAiPrompt } from '/labels.js';
 import { editsBetween, keystrokes, backspaces, keyDelay, findSelection } from '/code-assist-play.js';
 import { createCodeCanvas } from '/code-canvas.js';
+import { createMicrofeedback, planMicrofeedback } from '/code-microfeedback.js';
+import type { Achievement } from '/code-microfeedback.js';
 import { createCompareView, describePart } from '/code-compare.js';
 import type { CompareMatch, CompareResult } from '/code-compare.js';
 import { createQuestionLayer, questionRequest } from '/code-question.js';
@@ -42,6 +46,10 @@ import { forExpert, lead, participants, presenterStyleNow, speakerOf, speakerTag
 
 /** The coach looks again after this long without typing. */
 const IDLE_REVIEW_MS = 5000;
+/** How many celebrated achievements a review sends back (the server's MAX_ACHIEVED). */
+const MAX_ACHIEVED = 60;
+/** How many of the participants' past remarks on a block a review sends back (the server's limit is 12). */
+const HEARD_KEPT = 8;
 const INDENT = '    ';
 /** The editor's font size in px: by default, and in focus mode (twice it); the range the learner can choose from. */
 const BASE_FONT = 12, FOCUS_FONT = 24, MIN_FONT = 9, MAX_FONT = 48;
@@ -52,7 +60,9 @@ const LEGACY_KEY = 'algebench-code-practice', VIEW_KEY = 'algebench-code-practic
 /** One block's practice. `reviewed` is the text the coach last saw, so the next review knows what just changed;
  *  `assisted`, the reference lines the AI assistant typed (Help me); `paired`, those written in pair programming,
  *  each with the share of it the learner typed. */
-interface Attempt { text: string; peeked: number[]; assisted?: number[]; paired?: Record<number, number>; reviews: Record<string, number>; celebrated: string[]; reviewed?: string; issues?: {line: number; note: string}[] }
+interface Attempt { text: string; peeked: number[]; assisted?: number[]; paired?: Record<number, number>; reviews: Record<string, number>; celebrated: string[]; reviewed?: string; issues?: {line: number; note: string}[];
+    /** Microfeedback: the conceptual achievements celebrated in this attempt, by concept, never celebrated again in it (Reset starts afresh). */
+    achieved?: {concept: string; message: string}[] }
 /** Help me's reply: how it will go about it, its moves at the keyboard (each the whole editor after it), and its hand-back. */
 interface AssistPlan { plan: string; steps: {say: string; code: string; derivation_step?: number; clear?: boolean; explain: string; draft?: string; notice?: string; select?: string; select_line?: number; cursor_line?: number; draw?: CodeMark[]; erase_marks?: string[];
     /** Who says it: an invited participant's id (participants.ts); empty or absent, the assistant. */
@@ -92,7 +102,9 @@ interface QuizGrade { verdict: 'correct' | 'partly' | 'incorrect' | 'question'; 
 /** How long a voice may stay silent (preparing, or stuck) before its words are left on screen and the turn goes on. */
 const STALL_MS = 30000;
 const QUIZ_VERDICTS: Record<string, string> = {correct: 'Correct', partly: 'Partly right', incorrect: 'Not quite', question: 'Your question'};
-interface Review { score: number; verdict: string; commentary: string; direction: string; reply?: string; reminder?: string; show?: string; line_notes: {line: number; note: string}[] }
+interface Review { score: number; verdict: string; commentary: string; direction: string; reply?: string; reminder?: string; show?: string; line_notes: {line: number; note: string}[]; achievements?: Achievement[];
+    /** What invited participants say after the review, in their roles. */
+    remarks?: {speaker: string; say: string}[] }
 
 const VERDICTS: Record<string, string> = {correct: 'Correct', close: 'Close', partial: 'Partly there', off_track: 'Off track', empty: 'Nothing yet'};
 
@@ -624,7 +636,7 @@ export function setupCodePractice(): void {
         target.title = `${count} lines${sections.length ? `, ${sections.length} sections` : ''}`;
         // Empty until the stored attempt arrives; a move to another block meanwhile leaves it unused.
         attempt = {text: '', peeked: [], reviews: {}, celebrated: []};input.value = '';input.disabled = true;
-        notes = new Map();clearReport();cheer.hidden = true;score = null;render(false);canvas.clear();clearQuestion();closeAlternatives(false);closeCompare(false);
+        notes = new Map();clearReport();cheer.hidden = true;score = null;render(false);canvas.clear();micro.clear();clearQuestion();closeAlternatives(false);closeCompare(false);
         const wanted = key;
         void loadAttempt(lessonId(), v.file.path, wanted).then(found => {
             if (key !== wanted) return;
@@ -930,6 +942,8 @@ export function setupCodePractice(): void {
         if (!force && signature === lastReviewed) return;
         lastReviewed = signature;
         const id = focus?.id ?? '*', seq = ++reviewSeq, sent = input.value;
+        // Who is in the session as it is asked: their remarks are said by them, even if one leaves meanwhile.
+        const cast = participants(), invited = forExpert();
         // As in the chat: the learner's new comments are their message, the coach's review the reply.
         const asked = newComments(attempt.reviewed ?? '', sent);
         if (asked.length) message('user', Object.assign(el('div', ''), {textContent: asked.join('\n')}));
@@ -945,6 +959,8 @@ export function setupCodePractice(): void {
                     .filter((_, j) => !score!.typed[j]!.neutral).slice(0, 400),
                 attempts: attempt.reviews[id] ?? 0, hints: hintsOn(), present: presenterOn(),
                 ...(derivingBrief() ? {derivation: derivingBrief()} : {}),
+                ...(attempt.achieved?.length ? {achieved: attempt.achieved.slice(-MAX_ACHIEVED)} : {}),
+                ...(invited.length ? {participants: invited, ...(heardOn.get(key)?.length ? {heard: heardOn.get(key)} : {})} : {}),
             }) as {result?: Review; reason?: string; compare?: boolean};
             waiting.remove();
             if (seq !== reviewSeq) return;
@@ -954,8 +970,17 @@ export function setupCodePractice(): void {
             // What was open before, so a carried issue is hinted at rather than spelled out again.
             const before = new Set((attempt.issues ?? []).map(n => n.note));
             if (out.result) { attempt.reviewed = sent;attempt.issues = out.result.line_notes; }
+            // Microfeedback first: each new achievement on the code, one at a time, then the review as always.
+            // The coach's raw achievements, for whoever looks (DevTools console).
+            if (out.result) console.info('[microfeedback]', JSON.stringify(out.result.achievements ?? [], null, 2));
+            const wins = planMicrofeedback(out.result?.achievements, new Set((attempt.achieved ?? []).map(a => a.concept)));
+            if (wins.length) attempt.achieved = [...attempt.achieved ?? [], ...wins.map(w => ({concept: w.achievement.concept, message: w.achievement.message}))].slice(-MAX_ACHIEVED);
             persist();
-            showReview(out, focus, before);
+            if (out.result) out.result.achievements = wins.map(w => w.achievement);
+            const playedOn = key;
+            await micro.play(wins);
+            if (key !== playedOn) return;   // another block was opened meanwhile: this review was about the last one
+            showReview(out, focus, before, cast);
         } catch (e) {
             waiting.remove();
             if (seq !== reviewSeq) return;
@@ -982,7 +1007,7 @@ export function setupCodePractice(): void {
         report.scrollTop = report.scrollHeight;
         return msg;
     }
-    function showReview(out: {result?: Review; reason?: string}, focus: CodeSection | null, carried = new Set<string>()) {
+    function showReview(out: {result?: Review; reason?: string}, focus: CodeSection | null, carried = new Set<string>(), cast: readonly Participant[] = participants()) {
         const r = out.result;
         if (!r) {
             spoken = '';reportSummary.textContent = '';reportGrip.classList.remove('perfect');notes = new Map();
@@ -1022,13 +1047,41 @@ export function setupCodePractice(): void {
             body.append(list);
         }
         if (r.direction) md('cp-report-next', `**Next:** ${r.direction}`);
+        // What microfeedback just celebrated stays on record in the review (not read again: it was just shown).
+        if (r.achievements?.length) {
+            const list = el('ul', 'cp-report-achieved');
+            for (const a of r.achievements) { const li = el('li', '');li.textContent = `✦ ${a.message}`;li.title = `Line ${a.line}`;list.append(li); }
+            body.append(list);
+        }
         const show = showInChat(r.show ?? '', body);
         const msg = message('assistant', body);msg.classList.toggle('cp-msg-perfect', perfect);
         offerHelp(msg);
         render(false);
         // Read as shown: the answer, the comment, the reminder, each new line issue, then what to do next.
+        // The participants' remarks follow the coach's words, each in its own voice; a concept handed to the chat after them.
+        const remarks = (r.remarks ?? []).map(x => ({say: x.say, who: speakerOf(x.speaker, cast)})).filter((x): x is {say: string; who: Participant} => !!x.who && !!x.say);
         speakReview([r.reply, r.commentary, r.reminder, ...fresh.map(n => `Line ${n.line}: ${n.note}`), r.direction && `Next: ${r.direction}`]
-            .filter(Boolean).join(' ').replace(/[`*]/g, ''), show ?? undefined);
+            .filter(Boolean).join(' ').replace(/[`*]/g, ''), remarks.length ? () => sayRemarks(remarks, show ?? undefined) : show ?? undefined);
+    }
+    /** What the participants said on each block's reviews (`speaker: line`, the last few): told back, so no idea is said twice. */
+    const heardOn = new Map<string, string[]>();
+    /** Invited participants' remarks on a review, one after another: each its own message, shown as it is said (in its
+     *  voice, when the speaker is on), then `then`. */
+    function sayRemarks(remarks: {say: string; who: Participant}[], then?: () => void) {
+        const next = () => {
+            const item = remarks.shift();
+            if (!item) { then?.();return; }
+            heardOn.set(key, [...heardOn.get(key) ?? [], `${item.who.id}: ${item.say}`].slice(-HEARD_KEPT));
+            const body = el('div', 'cp-report-remark cp-assist-guest');
+            const head = el('div', 'cp-assist-head');head.append(speakerTag(item.who));
+            const words = el('div', '');words.innerHTML = renderMarkdown(item.say, {untrusted: true, glossary: false});
+            body.append(head, words);body.style.setProperty('--speaker-hue', String(item.who.hue));
+            message('assistant', body);
+            const voice = voiceOf(item.who);
+            if (speakOn() && window.algebenchSpeakText && voice?.mode !== 'silent') window.algebenchSpeakText(item.say.replace(/[`*_]/g, ''), next, 'coach', voice);
+            else next();
+        };
+        next();
     }
 
     // ── The assistant takes the keyboard (the code_assist expert), asked from the choices under the coach's messages ──
@@ -1048,6 +1101,8 @@ export function setupCodePractice(): void {
     const keptSelection = el('div', 'cp-ai-selection cp-kept-selection');
     stack.append(keptSelection, aiSelection, aiCaret);
     // The agent's whiteboard over the code: in focus mode with the presenter on, on its turn (code-canvas.ts).
+    const micro = createMicrofeedback({stack, editor, rowAt: k => paint.children[k] as HTMLElement | undefined, charWidth: () => { measure();return charWidth; },
+        text: () => input.value, sound: () => speakOn()});
     const canvas = createCodeCanvas({stack, rowAt: k => paint.children[k] as HTMLElement | undefined, editor, charWidth: () => { measure();return charWidth; }, text: () => input.value,
         hand: {trace: pointerTrace, moveTo: pointerTo, done: pointerDone}});
     // Compare: the original beside their code, in the editor's place, while the agent walks through the difference.
@@ -3014,6 +3069,9 @@ export function setupCodePractice(): void {
     });
     input.addEventListener('input', () => {
         fixProposed = '';
+        // Typing on ends the celebrations' turn (the review follows at once); those shown stay, following the code.
+        if (micro.playing) micro.stop();
+        micro.relayout();
         attempt.text = input.value;persist();
         render();highlight();markPaired();canvas.edited();
         clearTimeout(idle);
@@ -3084,7 +3142,7 @@ export function setupCodePractice(): void {
         // Starting afresh ends Help me too: the assistant stops, and its work goes with the rest (a question too).
         stopAssist(true);quiz = null;series = null;pairing = false;modesChanged();clearTimeout(pairIdle);
         attempt = {text: '', peeked: [], reviews: {}, celebrated: []};input.value = '';notes = new Map();
-        clearReport();cheer.hidden = true;lastReviewed = '';persist();render(false);canvas.clear();clearQuestion();closeAlternatives(false);closeCompare(false);turns = [];input.focus();
+        micro.clear();meaningOk.delete(key);heardOn.delete(key);clearReport();cheer.hidden = true;lastReviewed = '';persist();render(false);canvas.clear();clearQuestion();closeAlternatives(false);closeCompare(false);turns = [];input.focus();
         if (hintsOn()) void review(false);
     });
     // The editor's font size, one for each mode: A− and A+ on its header, the size between them back to the default.

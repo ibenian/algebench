@@ -1,0 +1,100 @@
+"""Microfeedback: the coach's one review also names conceptual achievements, held here to the feature's rules.
+
+Recognizing an achievement is the model's (stubbed here); the handler only checks what it returned: new concepts
+only, on the learner's own written lines, never on a flagged line, on a follow-up only where something changed, at
+most three, the most important first.
+"""
+from __future__ import annotations
+
+from backend.experts.handlers.code_practice import handler as h
+from backend.experts.handlers.code_practice.models import CodePracticeRequest
+from backend.experts.modules.code_practice.intent import CodeReview
+from backend.experts.modules.code_practice.signature import INPUT_FIELDS, Achievement, LineNote
+
+EXPECTED = ("def two_sum(nums, target):\n    seen = {}\n    for i, x in enumerate(nums):\n"
+            "        if target - x in seen:\n            return [seen[target - x], i]\n        seen[x] = i")
+# The learner's own way: other names, a different signature, the same idea.
+TYPED = ("def pair_sum(values, goal):\n    index_of = {}\n    for j, v in enumerate(values):\n"
+         "        need = goal - v\n        if need in index_of:\n            return index_of[need], j\n        index_of[v] = j")
+
+
+def _req(**kw) -> CodePracticeRequest:
+    return CodePracticeRequest(**{**dict(language="python", expected=EXPECTED, typed=TYPED), **kw})
+
+
+def _ach(concept, line, importance=1, text="", message=None, end_line=0):
+    return Achievement(concept=concept, message=message or f"You got {concept}.", line=line, end_line=end_line,
+                       text=text, importance=importance)
+
+
+def _run(monkeypatch, achievements, notes=(), verdict="partial", **kw):
+    seen = {}
+    monkeypatch.setattr(h, "review_code", lambda **inputs: seen.update(inputs) or CodeReview(
+        score=70, verdict=verdict, commentary="c", line_notes=list(notes), achievements=list(achievements)))
+    return h.code_practice(_req(**kw))["result"]["achievements"], seen
+
+
+def test_the_model_is_told_what_was_celebrated_already(monkeypatch):
+    _, seen = _run(monkeypatch, [], achieved=[{"concept": "complement-lookup", "message": "You derived the complement."}])
+    assert set(seen) == set(INPUT_FIELDS)
+    assert seen["achieved"] == "complement-lookup: You derived the complement."
+
+
+def test_an_achievement_on_the_learners_own_code_is_kept_with_its_exact_piece(monkeypatch):
+    out, _ = _run(monkeypatch, [_ach("Complement Lookup", 4, 3, text="goal - v")])
+    assert out == [{"concept": "complement-lookup", "message": "You got Complement Lookup.", "line": 4,
+                    "end_line": 0, "text": "goal - v", "importance": 3}]
+
+
+def test_a_piece_not_on_that_line_falls_back_to_the_whole_line(monkeypatch):
+    # The reference's expression, not the learner's: they never wrote `target - x`.
+    out, _ = _run(monkeypatch, [_ach("complement", 4, text="target - x")])
+    assert out[0]["text"] == ""
+
+
+def test_at_most_three_the_most_important_first(monkeypatch):
+    found = [_ach("a", 2, 1), _ach("b", 3, 2), _ach("c", 4, 3), _ach("d", 5, 2), _ach("e", 7, 1)]
+    out, _ = _run(monkeypatch, found)
+    assert [a["concept"] for a in out] == ["c", "b", "d"]
+
+
+def test_a_concept_celebrated_before_is_not_celebrated_again(monkeypatch):
+    # Celebrated once; the learner renamed a variable since, and the model names the same idea again.
+    out, _ = _run(monkeypatch, [_ach("complement_lookup", 4), _ach("hash-map-index", 2)],
+                  achieved=[{"concept": "complement-lookup"}])
+    assert [a["concept"] for a in out] == ["hash-map-index"]
+
+
+def test_the_same_concept_twice_in_one_review_is_one(monkeypatch):
+    out, _ = _run(monkeypatch, [_ach("early-return", 6, 2), _ach("Early return", 5, 1)])
+    assert [a["line"] for a in out] == [6]
+
+
+def test_nothing_is_celebrated_on_a_line_the_review_flags(monkeypatch):
+    out, _ = _run(monkeypatch, [_ach("seen-map", 2, end_line=3), _ach("complement", 4)],
+                  notes=[LineNote(line=3, note="j is off by one")])
+    assert [a["concept"] for a in out] == ["complement"]
+
+
+def test_a_follow_up_celebrates_only_what_changed(monkeypatch):
+    previous = TYPED.replace("        need = goal - v\n", "")
+    out, _ = _run(monkeypatch, [_ach("seen-map", 2), _ach("complement", 4)], previous=previous)
+    assert [a["concept"] for a in out] == ["complement"]
+
+
+def test_blank_or_unwritten_lines_and_empty_messages_are_dropped(monkeypatch):
+    out, _ = _run(monkeypatch, [_ach("beyond", 40), _ach("blank", 0), Achievement(concept="quiet", message="  ", line=2),
+                                Achievement(concept="  ", message="x", line=2)])
+    assert out == []
+
+
+def test_a_line_just_finished_is_celebrated_though_the_focused_section_is_empty(monkeypatch):
+    # The caret moved on to the next section, still empty: the line just written before it still counts.
+    previous = TYPED.replace("    index_of = {}\n", "")
+    assert [a["concept"] for a in _run(monkeypatch, [_ach("hash-map-index", 2)], verdict="empty", previous=previous)[0]] == ["hash-map-index"]
+    assert _run(monkeypatch, [])[0] == []
+
+
+def test_a_span_is_kept_within_the_typed_code(monkeypatch):
+    out, _ = _run(monkeypatch, [_ach("scan", 3, end_line=99)])
+    assert out[0]["end_line"] == len(TYPED.split("\n"))
