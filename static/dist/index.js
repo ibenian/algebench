@@ -30630,6 +30630,188 @@ function discloseStructure(r, reveal, silhouettes = false) {
 	if (caption) caption.hidden = reveal !== "all";
 }
 //#endregion
+//#region src/structure/ask-message.ts
+/** The element a drawn part belongs to, as an address or a connection id ('' for the diagram's own chrome). */
+var elementOf = (own) => own.split("|")[0].split("#")[0];
+/** Every top-level shape (groups opened up) by id. */
+function shapes(d) {
+	const out = /* @__PURE__ */ new Map();
+	const walk = (s) => {
+		if (s.id) out.set(s.id, s);
+		if (s.kind === "group") s.items.forEach(walk);
+	};
+	d.root.items.forEach(walk);
+	return out;
+}
+/** The kind of thing an address names, in words. */
+function describe(n, address) {
+	const d = n.diagram;
+	if (!d) return null;
+	const link = d.links.find((l) => l.id === address);
+	if (link) return {
+		name: link.label ? `the link "${link.label}"` : `the link ${address}`,
+		what: `a link from ${link.from.map((x) => `\`${x}\``).join(", ")} to ${link.to.map((x) => `\`${x}\``).join(", ")}${link.label ? `, labeled "${link.label}"` : ""}`
+	};
+	const pointer = d.pointers.find((p) => p.id === address);
+	if (pointer) return {
+		name: `the pointer "${pointer.label}"`,
+		what: `a pointer "${pointer.label}" at \`${pointer.to}\``
+	};
+	const range = d.ranges.find((r) => r.id === address);
+	if (range) return {
+		name: range.label ? `the range "${range.label}"` : `the range ${address}`,
+		what: `a range from \`${range.from}\` to \`${range.to}\`${range.label ? `, labeled "${range.label}"` : ""}`
+	};
+	if (!n.addresses.has(address)) return null;
+	const top = address.split(".")[0], shape = shapes(d).get(top);
+	const kind = shape?.kind === "map" ? "hash map" : shape?.kind ?? "shape";
+	const label = shape?.label ?? (shape?.kind === "group" ? shape.title : void 0);
+	if (address === top) return {
+		name: `${label ?? top} (${kind})`,
+		what: `the ${kind} \`${top}\`${label ? ` "${label}"` : ""}`
+	};
+	return {
+		name: `\`${address}\` in ${label ?? top}`,
+		what: `the element \`${address}\` of the ${kind} \`${top}\`${label ? ` "${label}"` : ""}`
+	};
+}
+/**
+* The question about a hovered element: `display` is the learner's short question in the chat, `context` what goes
+* with it to the tutor (the diagram, the file, the element and the text it shows). Null for the diagram's chrome.
+*/
+function structureAsk(n, own, shows, place) {
+	const address = elementOf(own);
+	const about = address ? describe(n, address) : null;
+	if (!about) return null;
+	const title = place.title ?? n.diagram?.title;
+	const seen = [...new Set(shows.map((s) => s.trim()).filter(Boolean))].slice(0, 24);
+	const context = [
+		`In the structure diagram${title ? ` "${title}"` : ""} of \`${place.path}\` (${place.where}), the learner points at ${about.what}.`,
+		...seen.length ? [`It shows: ${seen.join(" · ")}`] : [],
+		"Explain what it stands for in the code and the part it plays in the algorithm, briefly, in terms of what is visible."
+	].join("\n");
+	const display = `What is ${about.name} in this structure diagram?`;
+	return {
+		display,
+		context,
+		text: `${display}\n\n${context}`
+	};
+}
+var surfaces = /* @__PURE__ */ new Map();
+/** A place that draws diagrams says, when asked, what it has and whether it is on screen. */
+function registerStructureSurface(name, get) {
+	surfaces.set(name, get);
+}
+/** What the chat's context carries (`runtime.structure`): diagrams on screen in full; others only by where they are. */
+function structureContext() {
+	const visible = [], available = [];
+	for (const get of surfaces.values()) {
+		let s = null;
+		try {
+			s = get();
+		} catch {
+			s = null;
+		}
+		if (!s) continue;
+		if (s.visible) visible.push(s);
+		else available.push({
+			where: s.where,
+			path: s.path,
+			...s.title ? { title: s.title } : {}
+		});
+	}
+	return visible.length || available.length ? {
+		visible,
+		available
+	} : null;
+}
+//#endregion
+//#region src/structure/ask.ts
+/**
+* Structural diagrams, the Ask-AI button: hovering an element of a drawn diagram shows the sparkle button beside it,
+* the same button as everywhere else (labels.ts): a click asks the tutor about that element, ⌘/Ctrl-click puts the
+* question and its context in the chat to edit first. Only what shows can be asked about: a part Visual Cue keeps
+* hidden (or draws as a silhouette) gets no button.
+*/
+var HIDE_MS = 220;
+/** Show the button on hover over `host`'s diagram; `current` says what is drawn there now and where it is. */
+function enableStructureAsk(host, current) {
+	let hovered = null, hideTimer = 0;
+	const btn = makeAiAskButton("ai-ask-btn sv-ask-btn", "Ask AI about this element", () => {
+		const now = current();
+		if (!now?.rendered || !hovered) return null;
+		return structureAsk(now.rendered.normalized, hovered, textsOf(now.rendered, hovered), now.place);
+	});
+	Object.assign(btn.style, {
+		position: "fixed",
+		margin: "0",
+		opacity: "0",
+		pointerEvents: "none",
+		zIndex: "9600"
+	});
+	btn.addEventListener("mouseenter", () => clearTimeout(hideTimer));
+	btn.addEventListener("mouseleave", () => hide());
+	btn.addEventListener("click", () => hide(true));
+	document.body.append(btn);
+	function hide(now = false) {
+		clearTimeout(hideTimer);
+		const go = () => {
+			btn.style.opacity = "0";
+			btn.style.pointerEvents = "none";
+			hovered = null;
+			host.querySelector(".sv-asking")?.classList.remove("sv-asking");
+		};
+		if (now) go();
+		else hideTimer = window.setTimeout(go, HIDE_MS);
+	}
+	function show(el, own, r) {
+		clearTimeout(hideTimer);
+		hovered = own;
+		const address = elementOf(own);
+		const i = r.layout.prims.findIndex((p) => p.id === address);
+		const outline = i >= 0 && !r.drawn[i].classList.contains("sv-concealed") ? r.drawn[i] : el;
+		host.querySelector(".sv-asking")?.classList.remove("sv-asking");
+		outline.classList.add("sv-asking");
+		const box = outline.getBoundingClientRect(), b = btn.getBoundingClientRect();
+		const w = b.width || 20, h = b.height || 20;
+		btn.style.left = `${Math.min(window.innerWidth - w - 2, box.right - w / 2)}px`;
+		btn.style.top = `${Math.max(2, box.top - h / 2)}px`;
+		btn.style.opacity = "1";
+		btn.style.pointerEvents = "auto";
+	}
+	host.addEventListener("pointermove", (e) => {
+		const now = current(), r = now?.rendered;
+		if (!r?.layout) return;
+		const el = e.target.closest?.("svg > *");
+		const i = el ? r.drawn.indexOf(el) : -1;
+		if (i < 0 || el.classList.contains("sv-concealed") || el.classList.contains("sv-silhouette")) {
+			if (hovered) hide();
+			return;
+		}
+		const own = ownerOf(r.layout.prims[i]);
+		if (!elementOf(own) || !structureAsk(r.normalized, own, [], now.place)) {
+			if (hovered) hide();
+			return;
+		}
+		if (own !== hovered) show(el, own, r);
+		else clearTimeout(hideTimer);
+	});
+	host.addEventListener("pointerleave", () => hide());
+	host.addEventListener("scroll", () => hide(true), true);
+}
+/** The text shown for an element now: its own and its parts' visible text (never a hidden part's). */
+function textsOf(r, own) {
+	const address = elementOf(own), out = [];
+	r.layout?.prims.forEach((p, i) => {
+		const o = elementOf(ownerOf(p)), e = r.drawn[i];
+		if ((o === address || o.startsWith(`${address}.`)) && !e.classList.contains("sv-concealed") && !e.classList.contains("sv-silhouette")) {
+			if (p.t === "text") out.push(p.text);
+			else if (p.t === "math") out.push(p.tex);
+		}
+	});
+	return out;
+}
+//#endregion
 //#region src/code-highlight.ts
 var cache = /* @__PURE__ */ new Map();
 /** The file's coloured ranges, fetched once per language and source; none when unavailable (offline, unknown language). */
@@ -31820,7 +32002,27 @@ function setupCodePanel() {
 		if (topView === "tree") renderExecTree();
 		if (topView === "structure") renderStructurePane();
 	}
-	let drawnStructure = null;
+	let drawnStructure = null, drawnDiagram = null;
+	const STRUCTURE_PLACE = "the Code panel's Structure tab";
+	enableStructureAsk(structPane, () => selected && drawnDiagram ? {
+		rendered: drawnDiagram,
+		place: {
+			where: STRUCTURE_PLACE,
+			path: selected.path
+		}
+	} : null);
+	registerStructureSurface("code-panel", () => {
+		const diagram = selected?.structure;
+		if (!selected || !diagram) return null;
+		const box = structPane.getBoundingClientRect();
+		const visible = topView === "structure" && !structPane.hidden && box.width > 0 && box.height > 0 && structPane.checkVisibility?.() !== false;
+		return {
+			where: STRUCTURE_PLACE,
+			path: selected.path,
+			visible,
+			diagram
+		};
+	});
 	/** The open file's diagram; redrawn only when the file (or its diagram) changes, so scrolling stays put. */
 	function renderStructurePane() {
 		const diagram = selected?.structure;
@@ -31831,9 +32033,10 @@ function setupCodePanel() {
 			empty.className = "code-structure-empty";
 			empty.textContent = selected ? `No structure diagram for ${selected.path}.` : "Open a code file to see its structure.";
 			structPane.replaceChildren(empty);
+			drawnDiagram = null;
 			return;
 		}
-		renderStructure(structPane, diagram);
+		drawnDiagram = renderStructure(structPane, diagram);
 	}
 	const title = document.createElement("div");
 	title.className = "code-file-title";
@@ -40636,6 +40839,12 @@ function buildChatContext() {
 	} catch (e) {
 		console.warn("[chat] failed to read code derivations:", e);
 	}
+	try {
+		const st = structureContext();
+		if (st) runtime.structure = st;
+	} catch (e) {
+		console.warn("[chat] failed to read the structure diagrams:", e);
+	}
 	if (_lastFocusedSurface) runtime.lastFocusedSurface = _lastFocusedSurface;
 	const viewing = [];
 	const graphActive = runtime.graphPanel && runtime.graphPanel.open;
@@ -45001,6 +45210,27 @@ function setupCodePractice() {
 				paintHint();
 			}, 900);
 		}, HINT_MS);
+	});
+	const VISUAL_PLACE = "Visual Cue, in Type along's focus mode";
+	enableStructureAsk(visualHost, () => vis && current ? {
+		rendered: vis.rendered,
+		place: {
+			where: VISUAL_PLACE,
+			path: current.file.path
+		}
+	} : null);
+	registerStructureSurface("type-along", () => {
+		const v = visualOf();
+		if (!v || !current || root.hidden) return null;
+		const revealed = [.../* @__PURE__ */ new Set([...v.given, ...(attempt.revealed ?? []).filter((id) => !pendingCues.has(id))])];
+		return {
+			where: VISUAL_PLACE,
+			path: current.file.path,
+			visible: focused && visualSeen(),
+			diagram: v.json,
+			revealed,
+			mode: visualMode()
+		};
 	});
 	const pickTab = (t) => {
 		prefs.visualTab = t;

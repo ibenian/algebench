@@ -36,6 +36,8 @@ import type { Achievement, FeedbackEvent } from '/code-microfeedback.js';
 import { discloseStructure, renderStructure } from '/structure/view.js';
 import type { Rendered } from '/structure/view.js';
 import { elementIds, normalizeDiagram } from '/structure/model.js';
+import { enableStructureAsk } from '/structure/ask.js';
+import { registerStructureSurface } from '/structure/ask-message.js';
 import { createCompareView, describePart } from '/code-compare.js';
 import type { CompareMatch, CompareResult } from '/code-compare.js';
 import { createQuestionLayer, questionRequest } from '/code-question.js';
@@ -1230,6 +1232,16 @@ export function setupCodePractice(): void {
             // The slow fade out runs under sv-hinting; then the usual transitions again.
             window.setTimeout(() => { svg.classList.remove('sv-hinting');hinting = false;paintHint(); }, 900);
         }, HINT_MS);
+    });
+    // Ask AI about a hovered element of what shows; and the chat's context: the diagram (as revealed) while Visual
+    // Cue is on screen, else only that there is one for the code being typed.
+    const VISUAL_PLACE = 'Visual Cue, in Type along\'s focus mode';
+    enableStructureAsk(visualHost, () => vis && current ? {rendered: vis.rendered, place: {where: VISUAL_PLACE, path: current.file.path}} : null);
+    registerStructureSurface('type-along', () => {
+        const v = visualOf();
+        if (!v || !current || root.hidden) return null;
+        const revealed = [...new Set([...v.given, ...(attempt.revealed ?? []).filter(id => !pendingCues.has(id))])];
+        return {where: VISUAL_PLACE, path: current.file.path, visible: focused && visualSeen(), diagram: v.json, revealed, mode: visualMode()};
     });
     const pickTab = (t: 'code' | 'visual') => { prefs.visualTab = t;savePrefs();paintVisual();if (t === 'code') input.focus(); };
     codeTabBtn.addEventListener('click', e => { e.stopPropagation();pickTab('code'); });

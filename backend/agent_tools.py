@@ -735,6 +735,49 @@ def active_code_section(code):
     return state_line, block
 
 
+STRUCTURE_MAX_CHARS = 12_000
+
+
+def structure_section(structure):
+    """Structure diagrams (runtime.structure, from structure/ask-message.ts): ``(state_lines, block)``, or None.
+
+    A diagram on screen (the Code panel's Structure tab, or Visual Cue in Type along) goes in whole, so the tutor can
+    answer about it; in Visual Cue, only what the learner has revealed is theirs to see, and the tutor is told so. A
+    diagram that is not on screen is only named, with where to open it: the tutor never describes what the learner
+    can't see, and asks them to open it first."""
+    if not isinstance(structure, dict):
+        return None
+    state, blocks = [], []
+    for s in [x for x in (structure.get('visible') or []) if isinstance(x, dict)][:2]:
+        path, where = str(s.get('path') or '')[:200], str(s.get('where') or 'the Code panel')[:120]
+        diagram = json.dumps(s.get('diagram'), ensure_ascii=False, separators=(',', ':'))[:STRUCTURE_MAX_CHARS]
+        state.append(f"- **Structure diagram on screen:** `{path}`, in {where}. It is under Structure Diagram below.")
+        note = ''
+        mode = s.get('mode')
+        if mode in ('hidden', 'partial'):
+            revealed = [str(r)[:80] for r in (s.get('revealed') or [])[:200] if isinstance(r, str)]
+            note = ("\nThis is Visual Cue: the learner reveals the diagram element by element as their code builds it. "
+                    f"They see ONLY these elements now (and what each contains): {', '.join(revealed) or 'none yet'}"
+                    + ("; the rest shows only as silhouettes, outlines without any text" if mode == 'partial' else
+                       "; the rest is hidden") + ". Answer about what they see. Never describe, name or quote a part "
+                    "they can't see yet: it is theirs to build. If they ask what comes next, point them to the Hint "
+                    "button or the Full view rather than telling them.")
+        blocks.append(f"\n## Structure Diagram\n`{path}` as drawn in {where} (the lesson's diagram JSON: shapes, their "
+                      f"element addresses, links, pointers, ranges).{note}\n```json\n{diagram}\n```")
+    shown = {str(x.get('path')) for x in (structure.get('visible') or []) if isinstance(x, dict)}
+    for a in [x for x in (structure.get('available') or []) if isinstance(x, dict)][:4]:
+        path = str(a.get('path') or '')[:200]
+        if not path or path in shown:
+            continue
+        shown.add(path)
+        where = str(a.get('where') or "the Code panel's Structure tab")[:120]
+        state.append(f"- A structure diagram of `{path}` exists but is NOT on screen (open it in {where}). Don't describe "
+                     "it; if the user asks about it, tell them to open it first.")
+    if not state:
+        return None
+    return state, '\n'.join(blocks)
+
+
 def build_system_prompt(context, agent_memory=None):
     """Build system prompt with full visualization context."""
     parts = ["You are an AI math tutor embedded in an interactive 3D linear algebra visualization.\n",
@@ -873,6 +916,9 @@ def build_system_prompt(context, agent_memory=None):
     active_code = active_code_section(runtime.get('activeCode'))
     if active_code:
         parts.append(active_code[0])
+    structure = structure_section(runtime.get('structure'))
+    if structure:
+        parts.extend(structure[0])
 
     # >>> USER VIEWING — emphasized last so it's the freshest line in
     # the agent's context window. Composite of main viewport (scene /
@@ -888,6 +934,8 @@ def build_system_prompt(context, agent_memory=None):
 
     if active_code:
         parts.append(active_code[1])
+    if structure and structure[1]:
+        parts.append(structure[1])
 
     # Scene tree for navigation
     if context.get('sceneTree'):

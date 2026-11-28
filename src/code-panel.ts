@@ -12,6 +12,9 @@ import { setCodeFocus } from '/code-focus.js';
 import { execTree, nodeLines, nodePath, treeSize } from '/exec-tree.js';
 import { drawExecTree } from '/exec-tree-view.js';
 import { renderStructure as drawDiagram } from '/structure/view.js';
+import type { Rendered as DrawnDiagram } from '/structure/view.js';
+import { enableStructureAsk } from '/structure/ask.js';
+import { registerStructureSurface } from '/structure/ask-message.js';
 import type { NodeHover } from '/exec-tree-view.js';
 /** The most lines of a node's code its tooltip shows. */
 const NODE_SNIPPET_LINES=10;
@@ -236,7 +239,18 @@ export function setupCodePanel(): void {
         if(topView==='tree')renderExecTree();
         if(topView==='structure')renderStructurePane();
     }
-    let drawnStructure:unknown=null;
+    let drawnStructure:unknown=null,drawnDiagram:DrawnDiagram|null=null;
+    // Ask AI about a hovered element; and the chat's context: the diagram itself while this tab shows it, else only
+    // that there is one for the open file.
+    const STRUCTURE_PLACE='the Code panel\'s Structure tab';
+    enableStructureAsk(structPane,()=>selected&&drawnDiagram?{rendered:drawnDiagram,place:{where:STRUCTURE_PLACE,path:selected.path}}:null);
+    registerStructureSurface('code-panel',()=>{
+        const diagram=selected?.structure;
+        if(!selected||!diagram)return null;
+        const box=structPane.getBoundingClientRect();
+        const visible=topView==='structure'&&!structPane.hidden&&box.width>0&&box.height>0&&structPane.checkVisibility?.()!==false;
+        return {where:STRUCTURE_PLACE,path:selected.path,visible,diagram};
+    });
     /** The open file's diagram; redrawn only when the file (or its diagram) changes, so scrolling stays put. */
     function renderStructurePane() {
         const diagram=selected?.structure;
@@ -245,9 +259,9 @@ export function setupCodePanel(): void {
         if(!diagram){
             const empty=document.createElement('div');empty.className='code-structure-empty';
             empty.textContent=selected?`No structure diagram for ${selected.path}.`:'Open a code file to see its structure.';
-            structPane.replaceChildren(empty);return;
+            structPane.replaceChildren(empty);drawnDiagram=null;return;
         }
-        drawDiagram(structPane,diagram);
+        drawnDiagram=drawDiagram(structPane,diagram);
     }
     const title=document.createElement('div');title.className='code-file-title';
     const titleText=document.createElement('span');titleText.className='code-file-path';

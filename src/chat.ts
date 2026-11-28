@@ -33,6 +33,7 @@ import { stripGlossaryMarkers } from '/glossary-core.js';
 import { singleFlightSender } from '/chat-flight.js';
 import { activeDerivation, derivationContext } from '/code-derivations.js';
 import { codeView } from '/code-panel.js';
+import { structureContext } from '/structure/ask-message.js';
 import type { LessonFormat } from '/types/lesson.js';
 import { DESCRIBE_PROBLEM } from '/describe-problem.js';
 import {
@@ -580,6 +581,15 @@ function buildChatContext(): AlgeBenchChatContext {
         if (cd) runtime.codeDerivations = cd;
     } catch (e) {
         console.warn('[chat] failed to read code derivations:', e);
+    }
+
+    // Structure diagrams: one on screen goes in whole, so the tutor can answer about it; one that isn't is only
+    // named, so the tutor can say where to open it rather than describe what the learner can't see.
+    try {
+        const st = structureContext();
+        if (st) runtime.structure = st;
+    } catch (e) {
+        console.warn('[chat] failed to read the structure diagrams:', e);
     }
 
     // Which surface did the user last touch? Disambiguates dock visibility

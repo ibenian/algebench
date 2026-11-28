@@ -7323,6 +7323,8 @@ body.code-fullscreen #viewport { visibility: hidden; }
 .sv-svg.sv-disclosing .hl:not([class*="tone-"]) { stroke: var(--sv-line); fill: var(--sv-fill); }
 .sv-svg.sv-disclosing .sv-tcell.hl:not([class*="tone-"]) { fill: transparent; }
 .sv-caption[hidden] { display: none; }
+/* Ask AI (structure/ask.ts): the element hovered is outlined while its sparkle button shows. */
+.sv-svg > .sv-asking { stroke: var(--accent-color) !important; stroke-width: 2 !important; }
 /* Visual Hint: the next element fades in, holds, and fades slowly out (code-practice.ts). */
 .sv-svg.sv-hinting > * { transition: opacity .6s ease; }
 .sv-svg.sv-hinting > .sv-concealed { transition: opacity .8s ease, visibility 0s linear .8s; }

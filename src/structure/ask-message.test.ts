@@ -1,0 +1,44 @@
+/** Asking about a structure diagram: the question for a hovered element, and the chat's context of diagrams. */
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {normalizeDiagram} from '/structure/model.js';
+import {registerStructureSurface, structureAsk, structureContext} from '/structure/ask-message.js';
+
+const n = normalizeDiagram({
+    title: 'Two Sum',
+    items: [{kind: 'map', id: 'seen', label: 'seen', entries: [{key: 2, value: 0}]}, {kind: 'text', id: 'need', tex: 'goal - v'}],
+    links: [{id: 'lookup', from: 'need', to: 'seen.2.key', label: 'in seen?'}],
+});
+const place = {where: 'the Code panel\'s Structure tab', path: 'two_sum.py'};
+
+test('a hovered element asks a short question, its details behind it', () => {
+    const ask = structureAsk(n, 'seen.2.key', ['2'], place)!;
+    assert.equal(ask.display, 'What is `seen.2.key` in seen in this structure diagram?');
+    assert.match(ask.context, /"Two Sum" of `two_sum.py` \(the Code panel's Structure tab\)/);
+    assert.match(ask.context, /the element `seen.2.key` of the hash map `seen`/);
+    assert.match(ask.context, /It shows: 2/);
+    assert.ok(ask.text.startsWith(ask.display));
+});
+
+test('a whole shape, a link and a label each ask about what they are', () => {
+    assert.equal(structureAsk(n, 'seen', [], place)!.display, 'What is seen (hash map) in this structure diagram?');
+    assert.equal(structureAsk(n, 'seen#label', [], place)!.display, 'What is seen (hash map) in this structure diagram?');
+    const link = structureAsk(n, 'lookup', [], place)!;
+    assert.equal(link.display, 'What is the link "in seen?" in this structure diagram?');
+    assert.match(link.context, /a link from `need` to `seen.2.key`, labeled "in seen\?"/);
+});
+
+test('the diagram\'s own chrome asks nothing', () => {
+    assert.equal(structureAsk(n, '', [], place), null);
+    assert.equal(structureAsk(n, 'nowhere', [], place), null);
+});
+
+test('the chat\'s context: a diagram on screen whole, one off screen only by where it is', () => {
+    let visible = true;
+    registerStructureSurface('test', () => ({...place, visible, diagram: {items: []}}));
+    assert.deepEqual(structureContext()?.visible.map(s => s.path), ['two_sum.py']);
+    visible = false;
+    assert.deepEqual(structureContext(), {visible: [], available: [place]});
+    registerStructureSurface('test', () => null);
+    assert.equal(structureContext(), null);
+});

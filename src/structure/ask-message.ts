@@ -1,0 +1,91 @@
+/**
+ * Structural diagrams, asking about them: what the Ask-AI button on a hovered element sends (ask.ts draws the
+ * button), and where a drawn diagram is on screen, for the chat's context (CTX). Pure here: no DOM.
+ *
+ * Only what the learner can see goes into a question: the element's own visible text, never a hidden part's
+ * (Visual Cue keeps what isn't revealed yet from the tutor's question too).
+ */
+import type {Diagram, Normalized, Shape} from './model.js';
+
+/** A question about one element: the short question shown in the chat, and the details sent behind it. */
+export interface StructureAsk { text: string; display: string; context: string }
+
+/** Where a diagram is drawn, for the question and for the chat's context. */
+export interface StructurePlace { where: string; path: string; title?: string }
+
+/** The element a drawn part belongs to, as an address or a connection id ('' for the diagram's own chrome). */
+export const elementOf = (own: string): string => own.split('|')[0]!.split('#')[0]!;
+
+/** Every top-level shape (groups opened up) by id. */
+function shapes(d: Diagram): Map<string, Shape> {
+    const out = new Map<string, Shape>();
+    const walk = (s: Shape) => {if (s.id) out.set(s.id, s); if (s.kind === 'group') s.items.forEach(walk);};
+    d.root.items.forEach(walk);
+    return out;
+}
+
+/** The kind of thing an address names, in words. */
+function describe(n: Normalized, address: string): {name: string; what: string} | null {
+    const d = n.diagram;
+    if (!d) return null;
+    const link = d.links.find(l => l.id === address);
+    if (link) return {name: link.label ? `the link "${link.label}"` : `the link ${address}`,
+        what: `a link from ${link.from.map(x => `\`${x}\``).join(', ')} to ${link.to.map(x => `\`${x}\``).join(', ')}${link.label ? `, labeled "${link.label}"` : ''}`};
+    const pointer = d.pointers.find(p => p.id === address);
+    if (pointer) return {name: `the pointer "${pointer.label}"`, what: `a pointer "${pointer.label}" at \`${pointer.to}\``};
+    const range = d.ranges.find(r => r.id === address);
+    if (range) return {name: range.label ? `the range "${range.label}"` : `the range ${address}`,
+        what: `a range from \`${range.from}\` to \`${range.to}\`${range.label ? `, labeled "${range.label}"` : ''}`};
+    if (!n.addresses.has(address)) return null;
+    const top = address.split('.')[0]!, shape = shapes(d).get(top);
+    const kind = shape?.kind === 'map' ? 'hash map' : shape?.kind ?? 'shape';
+    const label = shape?.label ?? (shape?.kind === 'group' ? shape.title : undefined);
+    if (address === top) return {name: `${label ?? top} (${kind})`, what: `the ${kind} \`${top}\`${label ? ` "${label}"` : ''}`};
+    return {name: `\`${address}\` in ${label ?? top}`, what: `the element \`${address}\` of the ${kind} \`${top}\`${label ? ` "${label}"` : ''}`};
+}
+
+/**
+ * The question about a hovered element: `display` is the learner's short question in the chat, `context` what goes
+ * with it to the tutor (the diagram, the file, the element and the text it shows). Null for the diagram's chrome.
+ */
+export function structureAsk(n: Normalized, own: string, shows: readonly string[], place: StructurePlace): StructureAsk | null {
+    const address = elementOf(own);
+    const about = address ? describe(n, address) : null;
+    if (!about) return null;
+    const title = place.title ?? n.diagram?.title;
+    const seen = [...new Set(shows.map(s => s.trim()).filter(Boolean))].slice(0, 24);
+    const context = [
+        `In the structure diagram${title ? ` "${title}"` : ''} of \`${place.path}\` (${place.where}), the learner points at ${about.what}.`,
+        ...(seen.length ? [`It shows: ${seen.join(' · ')}`] : []),
+        'Explain what it stands for in the code and the part it plays in the algorithm, briefly, in terms of what is visible.',
+    ].join('\n');
+    const display = `What is ${about.name} in this structure diagram?`;
+    return {display, context, text: `${display}\n\n${context}`};
+}
+
+/** One drawn diagram, as the chat's context sees it. */
+export interface StructureSurface extends StructurePlace {
+    /** On screen now: the chat is told the diagram itself only then. */
+    visible: boolean;
+    diagram: unknown;
+    /** Visual Cue: what is revealed so far and how much shows (`full` shows all). */
+    revealed?: string[];
+    mode?: string;
+}
+
+const surfaces = new Map<string, () => StructureSurface | null>();
+/** A place that draws diagrams says, when asked, what it has and whether it is on screen. */
+export function registerStructureSurface(name: string, get: () => StructureSurface | null): void { surfaces.set(name, get); }
+
+/** What the chat's context carries (`runtime.structure`): diagrams on screen in full; others only by where they are. */
+export function structureContext(): {visible: StructureSurface[]; available: StructurePlace[]} | null {
+    const visible: StructureSurface[] = [], available: StructurePlace[] = [];
+    for (const get of surfaces.values()) {
+        let s: StructureSurface | null = null;
+        try {s = get();} catch {s = null;}
+        if (!s) continue;
+        if (s.visible) visible.push(s);
+        else available.push({where: s.where, path: s.path, ...(s.title ? {title: s.title} : {})});
+    }
+    return visible.length || available.length ? {visible, available} : null;
+}

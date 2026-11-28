@@ -151,6 +151,25 @@ list that lives elsewhere in the diagram.
   scrolls instead of shrinking the text.
 - **Deterministic.** The same JSON and the same font give the same picture.
 
+## Asking about it
+
+- **Ask AI on hover.** Hovering an element of a drawn diagram outlines it and shows the sparkle Ask-AI button
+  beside it. This is the same button as everywhere else (`makeAiAskButton`), and it appears in both the Code panel's
+  Structure tab and Visual Cue.
+  - A click asks a short question ("What is `seen.2.key` in seen in this structure diagram?"). The details go to the
+    tutor with it: the diagram, the file, what the element is and the text it shows.
+  - ⌘/Ctrl-click puts the question and its context in the chat input to edit first.
+  - Only what shows can be asked about: a part Visual Cue keeps hidden, or draws as a silhouette, gets no button, and
+    its text is never put into a question (`src/structure/ask.ts`, `ask-message.ts`).
+- **The chat's context.** It depends on whether the diagram is on screen
+  (`runtime.structure`, `structure_section` in `backend/agent_tools.py`):
+  - **On screen** (the Structure tab is open, or Visual Cue is showing): the diagram goes in whole, under
+    "Structure Diagram", and the CTX inspector shows it.
+    - In Visual Cue's Hidden and Partial modes, the tutor is also told what the learner can see. It answers about that,
+      and never describes a part not yet revealed; it points to Hint or Full instead.
+  - **Not on screen:** the tutor is only told that a diagram of the file exists and where to open it. Asked about it,
+    it tells the learner to open it first.
+
 ## Safety
 
 Structure JSON is untrusted input, often AI-written.
