@@ -261,7 +261,7 @@ const tagged = (r: DOMRect, onView: boolean): MarkRect => Object.assign(r, {onVi
 const codeFullscreen = () => document.body.classList.contains('code-fullscreen');
 /** A line (or lines) of the Code panel as shown: the text's own box, or the words `part` (or the ref's own) within a
  *  single line. None while the panel shows another file, or is hidden: the line isn't on screen. */
-function codeRect(spec: string, part: string): DOMRect | null {
+function codeRect(spec: string, part: string, atEdge = false): DOMRect | null {
     if (!codePath || shownCodePath() !== codePath) return null;
     const lines = codeLines(spec);
     part = codeWords(spec) || part;
@@ -277,8 +277,13 @@ function codeRect(spec: string, part: string): DOMRect | null {
     if (!rs.length) return null;
     // Within the panel's own scroll box: a line scrolled out of it is not on screen.
     const box = body.getBoundingClientRect();
-    const y0 = Math.max(box.top, Math.min(...rs.map(r => r.top))), y1 = Math.min(box.bottom, Math.max(...rs.map(r => r.bottom)));
-    if (y1 <= y0) return null;
+    let y0 = Math.max(box.top, Math.min(...rs.map(r => r.top))), y1 = Math.min(box.bottom, Math.max(...rs.map(r => r.bottom)));
+    if (y1 <= y0) {
+        // Scrolled out: none, unless the edge it went past is wanted (an arrow's end points off that edge, toward it).
+        if (!atEdge) return null;
+        const above = Math.max(...rs.map(r => r.bottom)) <= box.top;
+        y0 = above ? box.top : box.bottom - 2;y1 = y0 + 2;
+    }
     // A long line runs on under the panel's edge: the part of it in view is what a mark or an arrow meets, so an
     // arrow ends where the line is cut off, not out past the panel where its hidden end would be.
     const left = box.left + body.clientLeft, right = left + body.clientWidth;
@@ -315,6 +320,11 @@ async function revealCodeFor(beat: Beat) {
     const from = Math.min(...spans.map(x => x[0])), to = Math.max(...spans.map(x => x[1]));
     if (!codePath) return;
     await (to - from <= 18 ? revealCodeLines(codePath, from, to) : revealCodeLines(codePath, spans[0]![0], spans[0]![1]));
+}
+/** A ref as an arrow's end: as resolveTarget, but a line of code scrolled out of the panel is the edge it went past,
+ *  so the arrow keeps pointing that way while its other end follows its own line. */
+function arrowEnd(ref: string): DOMRect | null {
+    return ref.startsWith('code:') ? codeRect(ref.slice(5), '', true) : resolveTarget(ref);
 }
 export function resolveTarget(ref: string, part = ''): DOMRect | null {
     // Several marked as one (a beat's target with what it's `together` with, a line each): the box round all shown.
@@ -1997,14 +2007,14 @@ async function playBeats(steps: Beat[], body: HTMLElement, r: number, onBeat?: (
             const to = resolveTarget(beat.arrow_to);
             const from = beat.arrow_from ? resolveTarget(beat.arrow_from) : note ? note.getBoundingClientRect() : beat.target ? resolveTarget(beat.target) : null;
             // Read again on each redraw: a note the learner moves takes its arrow with it.
-            const fromNow = () => beat.arrow_from ? resolveTarget(beat.arrow_from) : note ? note.getBoundingClientRect() : beat.target ? resolveTarget(beat.target) : null;
+            const fromNow = () => beat.arrow_from ? arrowEnd(beat.arrow_from) : note ? note.getBoundingClientRect() : beat.target ? arrowEnd(beat.target) : null;
             // Named by what it joins, as a note is by its text: `on_view` lists it, and it can be kept or wiped by that name.
             const name = `arrow: ${beat.arrow_from || (note ? noteKey(beat.write ?? '') : beat.target)} -> ${beat.arrow_to}`;
             // Within the code: line to line through the margin, else (words in a line) bowed toward the right.
             const fromRef2 = beat.arrow_from || (note ? '' : beat.target), inCode = isCode(fromRef2) && isCode(beat.arrow_to) ? (isCode(fromRef2, true) && isCode(beat.arrow_to, true) ? 'lines' : 'words') : '';
             // To or from the view (a note counts as where it was written): hidden while the code is fullscreen.
             const fromView = beat.arrow_from ? onViewRef(beat.arrow_from) : note ? note.classList.contains('ai-on-view') : !beat.target || onViewRef(beat.target);
-            if (from && to) await drawArrow(fromNow, () => resolveTarget(beat.arrow_to!), r, beat.arrow_from ? null : note, beat.color, beat.arrow_kind, name, inCode,
+            if (from && to) await drawArrow(fromNow, () => arrowEnd(beat.arrow_to!), r, beat.arrow_from ? null : note, beat.color, beat.arrow_kind, name, inCode,
                 isCode(fromRef2) || isCode(beat.arrow_to) || (!!note && isCode(beat.write_near || beat.target)), fromView || onViewRef(beat.arrow_to));
         };
         const both = Promise.all([words, writing]).then(() => undefined);

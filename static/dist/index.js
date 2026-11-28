@@ -31392,7 +31392,7 @@ var tagged = (r, onView) => Object.assign(r, { onView });
 var codeFullscreen = () => document.body.classList.contains("code-fullscreen");
 /** A line (or lines) of the Code panel as shown: the text's own box, or the words `part` (or the ref's own) within a
 *  single line. None while the panel shows another file, or is hidden: the line isn't on screen. */
-function codeRect(spec, part) {
+function codeRect(spec, part, atEdge = false) {
 	if (!codePath || shownCodePath() !== codePath) return null;
 	const lines = codeLines(spec);
 	part = codeWords(spec) || part;
@@ -31407,8 +31407,12 @@ function codeRect(spec, part) {
 	}
 	if (!rs.length) return null;
 	const box = body.getBoundingClientRect();
-	const y0 = Math.max(box.top, Math.min(...rs.map((r) => r.top))), y1 = Math.min(box.bottom, Math.max(...rs.map((r) => r.bottom)));
-	if (y1 <= y0) return null;
+	let y0 = Math.max(box.top, Math.min(...rs.map((r) => r.top))), y1 = Math.min(box.bottom, Math.max(...rs.map((r) => r.bottom)));
+	if (y1 <= y0) {
+		if (!atEdge) return null;
+		y0 = Math.max(...rs.map((r) => r.bottom)) <= box.top ? box.top : box.bottom - 2;
+		y1 = y0 + 2;
+	}
 	const left = box.left + body.clientLeft, right = left + body.clientWidth;
 	const x0 = Math.min(Math.max(Math.min(...rs.map((r) => r.left)), left), right - 1);
 	const x1 = Math.max(Math.min(Math.max(...rs.map((r) => r.right)), right), x0 + 1);
@@ -31448,6 +31452,11 @@ async function revealCodeFor(beat) {
 	const from = Math.min(...spans.map((x) => x[0])), to = Math.max(...spans.map((x) => x[1]));
 	if (!codePath) return;
 	await (to - from <= 18 ? revealCodeLines(codePath, from, to) : revealCodeLines(codePath, spans[0][0], spans[0][1]));
+}
+/** A ref as an arrow's end: as resolveTarget, but a line of code scrolled out of the panel is the edge it went past,
+*  so the arrow keeps pointing that way while its other end follows its own line. */
+function arrowEnd(ref) {
+	return ref.startsWith("code:") ? codeRect(ref.slice(5), "", true) : resolveTarget$1(ref);
 }
 function resolveTarget$1(ref, part = "") {
 	if (ref.includes("\n")) {
@@ -33778,11 +33787,11 @@ async function playBeats(steps, body, r, onBeat, cast = []) {
 			}
 			const to = resolveTarget$1(beat.arrow_to);
 			const from = beat.arrow_from ? resolveTarget$1(beat.arrow_from) : note ? note.getBoundingClientRect() : beat.target ? resolveTarget$1(beat.target) : null;
-			const fromNow = () => beat.arrow_from ? resolveTarget$1(beat.arrow_from) : note ? note.getBoundingClientRect() : beat.target ? resolveTarget$1(beat.target) : null;
+			const fromNow = () => beat.arrow_from ? arrowEnd(beat.arrow_from) : note ? note.getBoundingClientRect() : beat.target ? arrowEnd(beat.target) : null;
 			const name = `arrow: ${beat.arrow_from || (note ? noteKey(beat.write ?? "") : beat.target)} -> ${beat.arrow_to}`;
 			const fromRef2 = beat.arrow_from || (note ? "" : beat.target), inCode = isCode(fromRef2) && isCode(beat.arrow_to) ? isCode(fromRef2, true) && isCode(beat.arrow_to, true) ? "lines" : "words" : "";
 			const fromView = beat.arrow_from ? onViewRef(beat.arrow_from) : note ? note.classList.contains("ai-on-view") : !beat.target || onViewRef(beat.target);
-			if (from && to) await drawArrow(fromNow, () => resolveTarget$1(beat.arrow_to), r, beat.arrow_from ? null : note, beat.color, beat.arrow_kind, name, inCode, isCode(fromRef2) || isCode(beat.arrow_to) || !!note && isCode(beat.write_near || beat.target), fromView || onViewRef(beat.arrow_to));
+			if (from && to) await drawArrow(fromNow, () => arrowEnd(beat.arrow_to), r, beat.arrow_from ? null : note, beat.color, beat.arrow_kind, name, inCode, isCode(fromRef2) || isCode(beat.arrow_to) || !!note && isCode(beat.write_near || beat.target), fromView || onViewRef(beat.arrow_to));
 		};
 		const both = Promise.all([words, writing]).then(() => void 0);
 		both.catch(() => void 0);
