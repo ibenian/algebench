@@ -974,6 +974,7 @@ export function setupCodePractice(): void {
             // Microfeedback first: each new achievement on the code, one at a time, then the review as always.
             const playedOn = key;
             if (out.result) out.result.achievements = await celebrate(out.result.achievements, 'review');
+            if (out.result && key === playedOn) await markDone(out.result, focus);
             if (key !== playedOn) return;   // another block was opened meanwhile: this review was about the last one
             showReview(out, focus, before, cast);
         } catch (e) {
@@ -1074,6 +1075,19 @@ export function setupCodePractice(): void {
         persist();
         await micro.play(wins);
         return wins.map(w => w.achievement);
+    }
+    /** The first time the coach judges a section fully correct, its lines on the code are marked done (a green mark,
+     *  "✓ Correct: …" beside them), once per attempt: what the learner wrote there works, whether or not it held an
+     *  achievement of its own. */
+    async function markDone(r: Review, focus: CodeSection | null) {
+        if (!focus || r.verdict !== 'correct' || r.score !== 100 || !score) return;
+        const id = `done:${focus.id}`;
+        if (attempt.celebrated.includes(id)) return;
+        const lines = score.typed.flatMap((t, j) => t.reference != null && t.reference >= focus.from && t.reference <= focus.to ? [j + 1] : []);
+        if (!lines.length) return;
+        attempt.celebrated.push(id);persist();
+        const line = Math.min(...lines), end = Math.max(...lines);
+        await micro.play([{ms: 1100, achievement: {concept: id, kind: 'section', message: `Correct: ${focus.title}`, line, ...(end > line ? {end_line: end} : {})}}]);
     }
     /** Invited participants' remarks on a review, one after another: each its own message, shown as it is said (in its
      *  voice, when the speaker is on), then `then`. */

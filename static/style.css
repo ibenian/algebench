@@ -7236,6 +7236,8 @@ body.code-fullscreen #viewport { visibility: hidden; }
 .cp-micro-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .cp-micro-1, .cp-micro-2 { --cp-micro-tone: #4fb39a; }
 .cp-micro-3 { --cp-micro-tone: #e0b44f; }
+/* A section the coach judged correct, marked done. */
+.cp-micro-done { --cp-micro-tone: #6cc46a; }
 .cp-micro-mark { position: absolute; border-radius: 4px; transition: opacity .6s;
   background: color-mix(in srgb, var(--cp-micro-tone) 14%, transparent);
   box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--cp-micro-tone) 70%, transparent);

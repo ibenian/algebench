@@ -22,6 +22,8 @@ export interface Achievement {
     text?: string;
     /** 1 a solid step, 2 an important one, 3 the key insight. */
     importance?: number;
+    /** 'section': not an achievement the expert named but a section the coach just judged correct, marked as done. */
+    kind?: 'section';
 }
 export interface PlannedCelebration { achievement: Achievement; ms: number }
 
@@ -114,9 +116,9 @@ export function createMicrofeedback(o: {stack: HTMLElement; editor: HTMLElement;
         window.setTimeout(() => { s.mark.remove();s.tag.remove(); }, FADE_MS);
     }
     function show(a: Achievement, ms: number): boolean {
-        const tone = `cp-micro-${Math.max(1, Math.min(3, a.importance ?? 1))}`;
+        const tone = a.kind === 'section' ? 'cp-micro-done' : `cp-micro-${Math.max(1, Math.min(3, a.importance ?? 1))}`;
         const mark = document.createElement('div');mark.className = `cp-micro-mark ${tone}`;
-        const tag = document.createElement('div');tag.className = `cp-micro-tag ${tone}`;tag.textContent = `✦ ${a.message}`;
+        const tag = document.createElement('div');tag.className = `cp-micro-tag ${tone}`;tag.textContent = `${a.kind === 'section' ? '✓' : '✦'} ${a.message}`;
         const s: Shown = {a, mark, tag, timer: 0};
         if (!place(s)) return false;
         reveal(a.line);

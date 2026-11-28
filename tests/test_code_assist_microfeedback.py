@@ -51,3 +51,24 @@ def test_a_line_the_coach_flags_is_not_celebrated(monkeypatch):
 def test_other_scopes_are_not_asked_to_celebrate(monkeypatch):
     out, seen = _run(monkeypatch, [_ach("membership-check", 4)], scope="next")
     assert "achieved" not in seen and "achievements" not in out
+
+
+def test_an_unreadable_answer_with_achievements_is_asked_again_without_them(monkeypatch):
+    """Microfeedback never costs the turn: a response that can't be read with achievements is asked for without."""
+    from dspy.utils.exceptions import AdapterParseError
+
+    from backend.experts.modules.code_assist import intent
+    calls = []
+
+    def assistant(canvas=False, shared=False, celebrate=False):
+        def call(**inputs):
+            calls.append((celebrate, "achieved" in inputs))
+            if celebrate:
+                raise AdapterParseError(adapter_name="LineAdapter", signature=intent.CodeAssistSig, lm_response="",
+                                        message="achievements: a value must not span lines")
+            return type("Out", (), {"plan": "", "steps": [], "closing": "Go on."})()
+        return call
+    monkeypatch.setattr(intent, "_assistant", assistant)
+    out = intent.assist_code("pair", editor_text=TYPED, achieved="seen-set: You chose a set.")
+    assert out.error == "" and out.closing == "Go on." and out.achievements == []
+    assert calls[-1] == (False, False) and (True, True) in calls

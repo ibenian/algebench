@@ -70,6 +70,13 @@ typed code ──► code_practice (one LM call) ──► review + achievements
   Typing during playback ends the sequence at once (the review follows); what is shown stays. Reset or another block clears it. The review also keeps a quiet `✦` list of what was just celebrated, which
   is not read aloud.
 
+### A section judged correct
+
+The first time the coach judges a section fully correct (Correct · 100%), its lines on the code get the same kind of
+mark in green, with "✓ Correct: section title" beside them (`markDone` in `code-practice.ts`, once per attempt, kept in
+`Attempt.celebrated`). It plays after any achievements and before the review. It is not an achievement: the
+section may hold none that is new (the idea in it was celebrated already), and it is still worth marking done.
+
 ## Deduplication
 
 Deduplication happens at the level of the concept, in two layers:
@@ -101,7 +108,7 @@ is sent `achieved` and returns `achievements` beside its steps. They play on the
 told (`ACHIEVEMENT_RULES`, appended to each expert's instructions with a line on what "just wrote" means there) and
 `select_achievements`. The client's `celebrate()` in `code-practice.ts` plays both experts' achievements and records
 them on the same attempt, so one celebrated in a review is never celebrated again while pairing, and the other way
-round. Only the pair scope is asked: Help me, Fix, Next step and the rest are the assistant's own typing, nothing
+round. Microfeedback never costs the turn: when the model's answer can't be read with achievements (after the usual re-ask), the turn is asked once more without them. Only the pair scope is asked: Help me, Fix, Next step and the rest are the assistant's own typing, nothing
 the learner achieved.
 
 ## Scope

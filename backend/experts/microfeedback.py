@@ -28,8 +28,10 @@ class Achievement(BaseModel):
     line: int = Field(description="the line in the learner's typed code that shows it, from 1")
     end_line: int = Field(default=0, description="the last line, when the idea needs a second or third; else 0. "
                                                  "Never the whole function: the smallest piece that shows it")
-    text: str = Field(default="", description="the exact piece of that line that shows it (an expression, a "
-                                              "condition), copied from the typed code; empty for the whole line")
+    text: str = Field(default="", description="the exact piece of `line` that shows it (an expression, a "
+                                              "condition), copied from that ONE line and written on one line, never "
+                                              "with a line break; empty for the whole line, or when the piece spans "
+                                              "lines (`end_line` says how far)")
     importance: int = Field(default=1, description="1 a solid step, 2 an important one, 3 the key insight")
 
 

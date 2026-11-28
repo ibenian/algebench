@@ -11,6 +11,7 @@ import textwrap
 from functools import cache
 
 import dspy
+from dspy.utils.exceptions import AdapterParseError
 from pydantic import BaseModel, Field, SerializeAsAny
 
 from backend.experts.llm_config import make_adapter, retry_on_parse_error, scoped_lm
@@ -100,6 +101,19 @@ def _assistant(canvas: bool = False, shared: bool = False, celebrate: bool = Fal
     sig, step = (CodeAssistCanvasSig, CanvasStep) if canvas else (CodeAssistSig, AssistStep)
     sig = with_participants(sig, step, SHARED_KEYBOARD) if shared else sig
     return Assistant(with_achievements(sig, PAIR_ACHIEVEMENTS) if celebrate else sig)
+
+
+def _ask(scope: str, canvas: bool, shared: bool, celebrate: bool, inputs: dict):
+    """One turn from the model, re-asked on a response that can't be read. Microfeedback is a bonus, never worth the
+    turn: when the answer still can't be read with achievements, it is asked once more without them."""
+    try:
+        return retry_on_parse_error(lambda: _assistant(canvas, shared, celebrate)(scope=scope, **inputs), label="code_assist")
+    except AdapterParseError:
+        if not celebrate:
+            raise
+        log.warning("code_assist: unreadable with achievements; asking again without them")
+        plain = {k: v for k, v in inputs.items() if k != "achieved"}
+        return retry_on_parse_error(lambda: _assistant(canvas, shared, False)(scope=scope, **plain), label="code_assist")
 
 
 def _clean(text) -> str:
@@ -285,13 +299,13 @@ def assist_code(scope: str, editor_text: str = "", canvas: bool = False, marks: 
     celebrate = "achieved" in inputs
     if marks:
         try:
-            out = retry_on_parse_error(lambda: _assistant(canvas, shared, celebrate)(scope=scope, **inputs), label="code_assist")
+            out = _ask(scope, canvas, shared, celebrate, inputs)
         except Exception as e:
             log.exception("code_assist: the model call failed")
             return CodeAssist(error=model_error_message(e) or f"{CALL_FAILED} ({type(e).__name__})")
         return CodeAssist(plan=_clean(out.plan), steps=marked_steps(out.steps, speakers), closing=_clean(out.closing))
     try:
-        out = retry_on_parse_error(lambda: _assistant(canvas, shared, celebrate)(scope=scope, **inputs), label="code_assist")
+        out = _ask(scope, canvas, shared, celebrate, inputs)
         partial = [] if scope in ("narrate", "hunt", "lines") else partial_steps(out.steps, editor_text)
         if partial:
             log.info("code_assist: step(s) %s sent part of the editor; asking again", partial)
@@ -299,7 +313,7 @@ def assist_code(scope: str, editor_text: str = "", canvas: bool = False, marks: 
                      f"(Your last answer's step(s) {', '.join(map(str, partial))} left out lines of the editor without "
                      "listing them in `erase`. Each step's `code` must be the WHOLE editor: every line, changed only "
                      "where the step types.)"]))}
-            out = retry_on_parse_error(lambda: _assistant(canvas, shared, celebrate)(scope=scope, **again), label="code_assist")
+            out = _ask(scope, canvas, shared, celebrate, again)
     except Exception as e:
         log.exception("code_assist: the model call failed")
         return CodeAssist(error=model_error_message(e) or f"{CALL_FAILED} ({type(e).__name__})")
