@@ -28,7 +28,7 @@ export interface TNode { id: string; content: Content; tone?: Tone; edge?: strin
 export interface GNode { id: string; content: Content; tone?: Tone; at?: [number, number]; }
 export interface GEdge { id: string; from: string; to: string; label?: string; tone?: Tone; line: Line; directed: boolean; }
 
-interface Common { id: string; label?: string; note?: string; tone?: Tone; at?: [number, number]; span?: [number, number]; }
+interface Common { id: string; label?: string; labelAt?: 'top' | 'left'; note?: string; tone?: Tone; at?: [number, number]; span?: [number, number]; }
 export type Shape = Common & (
     | {kind: 'value'; content?: Content}
     | {kind: 'text'; content: Content; size: 'sm' | 'md' | 'lg'}
@@ -36,7 +36,7 @@ export type Shape = Common & (
     | {kind: 'group'; items: Shape[]; layout: 'row' | 'column' | 'grid'; gap: number; align: 'start' | 'center' | 'end'; frame: boolean; title?: string; columns?: number}
     | {kind: 'array' | 'string' | 'set' | 'stack' | 'queue' | 'deque'; items: Item[]; indices: number | null; dir: 'row' | 'column'}
     | {kind: 'matrix'; rows: Item[][]; rowLabels?: string[]; colLabels?: string[]; indices: boolean}
-    | {kind: 'map'; entries: {id: string; key: Content; value: Content; tone?: Tone}[]; dir: 'row' | 'column'}
+    | {kind: 'map'; entries: {id: string; key: Content; value: Content; tone?: Tone}[]; dir: 'row' | 'column'; header: [string, string] | null}
     | {kind: 'list'; items: Item[]; doubly: boolean; head?: string; tail?: string; nil: boolean}
     | {kind: 'tree' | 'heap' | 'trie'; root: TNode | null; binary: boolean}
     | {kind: 'graph'; nodes: GNode[]; edges: GEdge[]; directed: boolean; layout: 'layered' | 'circle' | 'grid' | 'row'; dir: 'down' | 'right'}
@@ -303,6 +303,7 @@ class Builder {
         const common: Common = {id: path};
         const label = this.optText(raw.label, w), note = this.optText(raw.note, w), tone = this.tone(raw.tone, w);
         if (label !== undefined) common.label = label;
+        if (raw.labelAt === 'left') common.labelAt = 'left';
         if (note !== undefined) common.note = note;
         if (tone) common.tone = tone;
         for (const k of ['at', 'span'] as const) {
@@ -373,7 +374,8 @@ class Builder {
                     const t = this.tone(o.tone, ew);
                     if (t) e.tone = t;
                     return [e];
-                }), dir: pick(raw.dir, ['row', 'column'] as const, 'column')};
+                }), dir: pick(raw.dir, ['row', 'column'] as const, 'column'),
+                    header: raw.header === false ? null : Array.isArray(raw.header) && raw.header.length === 2 ? [this.text(raw.header[0], w), this.text(raw.header[1], w)] : ['key', 'value']};
             }
             case 'list': {
                 const l: Shape = {...common, kind, items: this.items(raw.items ?? raw.nodes, path, depth, w, true), doubly: raw.doubly === true, nil: raw.null !== false};

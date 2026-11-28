@@ -985,6 +985,49 @@
         {"line": 6, "col": 13, "endCol": 24, "text": "`in` on a dict tests its KEYS, in O(1) on average. It never looks at the values."},
         {"line": 7, "col": 12, "endCol": 21, "text": "The value under the key: an index. A key that is not there raises `KeyError`, which is why the main code asks `in` first."}
       ],
+      "structure": {
+        "title": "seen: number → index",
+        "gap": "lg",
+        "items": [
+          {
+            "kind": "map",
+            "id": "seen",
+            "label": "seen",
+            "header": ["number", "index"],
+            "dir": "row",
+            "entries": [
+              {"key": 4, "value": 0},
+              {"key": 11, "value": 1, "tone": "accent"},
+              {"key": 7, "value": 2},
+              {"key": 2, "value": 3},
+              {"key": 15, "value": 4},
+              {"key": 5, "value": 5}
+            ]
+          },
+          {
+            "kind": "array",
+            "id": "nums",
+            "label": "nums",
+            "labelAt": "left",
+            "items": [4, 11, 7, 2, 15, 5]
+          },
+          {
+            "kind": "group",
+            "id": "asks",
+            "layout": "row",
+            "gap": "lg",
+            "items": [
+              {"kind": "value", "id": "stored", "label": "11 in seen", "value": "True", "tone": "good"},
+              {"kind": "value", "id": "index", "label": "seen[11]", "value": 1, "tone": "accent"},
+              {"kind": "value", "id": "wrong", "label": "1 in seen", "value": "False", "tone": "bad"}
+            ]
+          }
+        ],
+        "links": [
+          {"from": "seen.11.value", "to": "nums.1", "line": "dotted", "tone": "accent", "label": "the value is where it sits"}
+        ],
+        "caption": "\"in\" asks about keys: numbers. An index is not a key."
+      },
       "locations": [
         {"line": 2, "scene": "hash-map", "step": "prep-dict-lookup", "snapshot": 0, "label": "Prep: what a dict remembers · seen starts empty. A dict stores pairs: a KEY you look things up by, and the VALUE kept under it."},
         {"line": 3, "scene": "hash-map", "step": "prep-dict-lookup", "snapshot": 1, "label": "Prep: what a dict remembers · enumerate gives the index and the number together: i = 0, num = 4."},
@@ -1024,6 +1067,50 @@
         {"name": "other", "text": "The partner `num` needs: `target - num`."},
         {"line": 4, "endLine": 6, "text": "The mistake: `num` is recorded, then looked for. When `other == num`, the lookup finds the number just stored."}
       ],
+      "structure": {
+        "title": "two_sum_too_early(nums, 22): recorded before the lookup",
+        "gap": "lg",
+        "items": [
+          {
+            "kind": "map",
+            "id": "seen",
+            "label": "seen",
+            "header": ["number", "index"],
+            "dir": "row",
+            "entries": [
+              {"key": 4, "value": 0},
+              {"key": 11, "value": 1, "tone": "bad"}
+            ]
+          },
+          {
+            "kind": "array",
+            "id": "nums",
+            "label": "nums",
+            "labelAt": "left",
+            "items": [4, 11, 7, 2, 15, 5]
+          },
+          {
+            "kind": "group",
+            "id": "asks",
+            "layout": "row",
+            "gap": "lg",
+            "items": [
+              {"kind": "value", "id": "other", "label": "other", "tex": "22 - 11 = 11", "tone": "accent"},
+              {"kind": "value", "id": "answer", "label": "return", "value": "[1, 1]", "tone": "bad"}
+            ]
+          }
+        ],
+        "pointers": [
+          {"to": "nums.1", "label": "i", "side": "bottom", "tone": "accent"}
+        ],
+        "highlights": [
+          {"targets": "nums.1", "tone": "bad"}
+        ],
+        "links": [
+          {"from": "seen.11.value", "to": "nums.1", "line": "dotted", "tone": "bad", "label": "itself"}
+        ],
+        "caption": "11 finds its own entry: the same index twice. Look the partner up before recording the number."
+      },
       "locations": [
         {"line": 2, "scene": "hash-map", "step": "pitfall-two-sum-too-early", "snapshot": 0, "label": "Pitfall: recording before the lookup · The code you just ran, with one line moved: the number is recorded BEFORE its partner is looked up. target = 22."},
         {"line": 3, "scene": "hash-map", "step": "pitfall-two-sum-too-early", "snapshot": 1, "label": "Pitfall: recording before the lookup · i = 0, num = 4."},
@@ -1918,6 +2005,128 @@
         {"line": 5, "endLine": 7, "text": "Look up first, then record. Checking before recording means a number never pairs with itself, and every pair is found when its second number arrives."},
         {"line": 14, "endLine": 16, "text": "Extend the running sum, count the subarrays ending here, then record the new prefix sum for the numbers still to come."}
       ],
+      "structure": {
+        "title": "Remember what you have seen",
+        "gap": "lg",
+        "items": [
+          {
+            "kind": "group",
+            "id": "two_sum",
+            "frame": true,
+            "title": "two_sum(nums, 9)",
+            "layout": "grid",
+            "gap": "md",
+            "items": [
+              {
+                "kind": "map",
+                "id": "seen",
+                "label": "seen",
+                "header": ["number", "index"],
+                "dir": "row",
+                "at": [0, 0],
+                "entries": [
+                  {"key": 4, "value": 0},
+                  {"key": 11, "value": 1},
+                  {"key": 7, "value": 2, "tone": "good"}
+                ]
+              },
+              {
+                "kind": "value",
+                "id": "other",
+                "label": "other",
+                "tex": "9 - 2 = 7",
+                "tone": "accent",
+                "at": [1, 0]
+              },
+              {
+                "kind": "array",
+                "id": "nums",
+                "label": "nums",
+                "labelAt": "left",
+                "items": [4, 11, 7, 2, 15, 5],
+                "at": [0, 1]
+              },
+              {
+                "kind": "value",
+                "id": "answer",
+                "label": "return",
+                "value": "[2, 3]",
+                "tone": "good",
+                "at": [1, 1]
+              }
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "subarray_sum",
+            "frame": true,
+            "title": "subarray_sum(nums, 3)",
+            "layout": "grid",
+            "gap": "md",
+            "items": [
+              {
+                "kind": "array",
+                "id": "sums",
+                "label": "nums",
+                "labelAt": "left",
+                "items": [1, 2, -2, 2, 1],
+                "at": [0, 0]
+              },
+              {
+                "kind": "array",
+                "id": "runs",
+                "label": "running_sum",
+                "labelAt": "left",
+                "items": [1, 3, 1, 3, 4],
+                "indices": false,
+                "at": [0, 1]
+              },
+              {
+                "kind": "value",
+                "id": "want",
+                "label": "look up",
+                "tex": "4 - 3 = 1",
+                "tone": "accent",
+                "at": [1, 1]
+              },
+              {
+                "kind": "map",
+                "id": "count",
+                "label": "count",
+                "header": ["running sum", "times seen"],
+                "dir": "row",
+                "at": [0, 2],
+                "entries": [
+                  {"key": 0, "value": 1},
+                  {"key": 1, "value": 2, "tone": "good"},
+                  {"key": 3, "value": 2}
+                ]
+              },
+              {
+                "kind": "value",
+                "id": "found",
+                "label": "subarray_count",
+                "tex": "2 + 2 = 4",
+                "tone": "good",
+                "at": [1, 2]
+              }
+            ]
+          }
+        ],
+        "highlights": [
+          {
+            "targets": ["nums.3", "runs.4"],
+            "tone": "accent"
+          },
+          {"targets": "nums.2", "tone": "good"}
+        ],
+        "links": [
+          {"from": "other", "to": "seen.7.key", "label": "other in seen?", "tone": "accent"},
+          {"from": "seen.7.value", "to": "nums.2", "line": "dotted", "tone": "good"},
+          {"from": "want", "to": "count.1.key", "tone": "accent"}
+        ],
+        "caption": "2 needs 7, seen at index 2: one lookup instead of a second loop. subarray_sum counts earlier running sums the same way."
+      },
       "locations": [
         {"line": 2, "scene": "hash-map", "step": "run", "snapshot": 0, "label": "Remember what you've seen (hash map) · seen starts empty: it will map each number to its index."},
         {"line": 3, "scene": "hash-map", "step": "run", "snapshot": 1, "label": "Remember what you've seen (hash map) · i = 0, num = 4."},

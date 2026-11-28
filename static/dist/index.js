@@ -27762,6 +27762,7 @@ var Builder = class {
 		const common = { id: path };
 		const label = this.optText(raw.label, w), note = this.optText(raw.note, w), tone = this.tone(raw.tone, w);
 		if (label !== void 0) common.label = label;
+		if (raw.labelAt === "left") common.labelAt = "left";
 		if (note !== void 0) common.note = note;
 		if (tone) common.tone = tone;
 		for (const k of ["at", "span"]) {
@@ -27917,7 +27918,8 @@ var Builder = class {
 						if (t) e.tone = t;
 						return [e];
 					}),
-					dir: pick(raw.dir, ["row", "column"], "column")
+					dir: pick(raw.dir, ["row", "column"], "column"),
+					header: raw.header === false ? null : Array.isArray(raw.header) && raw.header.length === 2 ? [this.text(raw.header[0], w), this.text(raw.header[1], w)] : ["key", "value"]
 				};
 			}
 			case "list": {
@@ -28188,9 +28190,9 @@ function sampleCubic(p0, c0, c1, p1, n = 24) {
 	}
 	return out;
 }
-/** The point halfway along a polyline, and the direction there. */
-function midway(pts) {
-	let left = pts.slice(1).reduce((s, p, i) => s + dist(pts[i], p), 0) / 2;
+/** The point a fraction of the way along a polyline (halfway by default), and the direction there. */
+function midway(pts, fraction = .5) {
+	let left = pts.slice(1).reduce((s, p, i) => s + dist(pts[i], p), 0) * fraction;
 	for (let i = 1; i < pts.length; i++) {
 		const a = pts[i - 1], b = pts[i], d = dist(a, b);
 		if (d >= left && d > 0) return {
@@ -28341,14 +28343,36 @@ function routeLinks(links, anchors, obstacles, measure) {
 		];
 	};
 	/** Right-angled routes from side `sa` of a to side `sb` of b: L-shapes, Z-shapes, and detours around. */
-	const orthogonal = (a, b, sa, sb, oa, ob) => {
-		const p0 = port(a, sa, oa), p1 = port(b, sb, ob);
+	/** How far a link runs straight out of a side before turning: past the end's own marks there (its index). */
+	const stubFor = (a, side, p, end) => {
+		const n = NORMAL[side];
+		let len = STUB;
+		for (const o of obstacles) {
+			if (!o.owner.startsWith(end + "#")) continue;
+			if (!overlaps$1(n.y ? {
+				x: p.x - 3,
+				y: n.y > 0 ? p.y : p.y - 40,
+				w: 6,
+				h: 40
+			} : {
+				x: n.x > 0 ? p.x : p.x - 40,
+				y: p.y - 3,
+				w: 40,
+				h: 6
+			}, o)) continue;
+			const far = n.y > 0 ? o.y + o.h - p.y : n.y < 0 ? p.y - o.y : n.x > 0 ? o.x + o.w - p.x : p.x - o.x;
+			len = Math.max(len, far + 8);
+		}
+		return len;
+	};
+	const orthogonal = (a, b, sa, sb, oa, ob, from, to) => {
+		const p0 = port(a, sa, oa), p1 = port(b, sb, ob), s0 = stubFor(a, sa, p0, from), s1 = stubFor(b, sb, p1, to);
 		const q0 = {
-			x: p0.x + NORMAL[sa].x * STUB,
-			y: p0.y + NORMAL[sa].y * STUB
+			x: p0.x + NORMAL[sa].x * s0,
+			y: p0.y + NORMAL[sa].y * s0
 		}, q1 = {
-			x: p1.x + NORMAL[sb].x * STUB,
-			y: p1.y + NORMAL[sb].y * STUB
+			x: p1.x + NORMAL[sb].x * s1,
+			y: p1.y + NORMAL[sb].y * s1
 		};
 		const ys = [
 			q0.y,
@@ -28423,7 +28447,44 @@ function routeLinks(links, anchors, obstacles, measure) {
 			q1,
 			p1
 		]);
-		return routes.map(simplify).filter((r) => r.length >= 2);
+		for (const x of xs) for (const y of ys) if (NORMAL[sa].x) routes.push([
+			p0,
+			q0,
+			{
+				x,
+				y: q0.y
+			},
+			{
+				x,
+				y
+			},
+			{
+				x: q1.x,
+				y
+			},
+			q1,
+			p1
+		]);
+		else routes.push([
+			p0,
+			q0,
+			{
+				x: q0.x,
+				y
+			},
+			{
+				x,
+				y
+			},
+			{
+				x,
+				y: q1.y
+			},
+			q1,
+			p1
+		]);
+		const dot = (p, q, n) => (q.x - p.x) * n.x + (q.y - p.y) * n.y;
+		return routes.filter((r) => dot(r[1], r[2], NORMAL[sa]) >= -.5 && dot(r[r.length - 3], r[r.length - 2], NORMAL[sb]) <= .5).map(simplify).filter((r) => r.length >= 2);
 	};
 	const choose = (from, to, link, fixed) => {
 		const a = anchors.get(from), b = anchors.get(to);
@@ -28452,7 +28513,7 @@ function routeLinks(links, anchors, obstacles, measure) {
 					sides: [sa, sb]
 				});
 			}
-			if (link.route === "auto" || link.route === "orthogonal") for (const r of orthogonal(a, b, sa, sb, oa, ob)) cands.push({
+			if (link.route === "auto" || link.route === "orthogonal") for (const r of orthogonal(a, b, sa, sb, oa, ob, from, to)) cands.push({
 				pts: r,
 				kind: "round",
 				cost: cost(r, from, to) - (link.route === "orthogonal" ? 1e6 : 0),
@@ -28528,39 +28589,35 @@ function routeLinks(links, anchors, obstacles, measure) {
 		prims.push(...out);
 		if (f.link.label !== void 0 && !labelled.has(f.link)) {
 			labelled.add(f.link);
-			const { at } = midway(pts), size = 11, w = measure.text(f.link.label, size) + 8, h = size * 1.4;
-			let r = {
-				x: at.x - w / 2,
-				y: at.y - h / 2,
+			const size = 11, w = measure.text(f.link.label, size) + 8, h = size * 1.4;
+			const box = (at, dx, dy) => ({
+				x: at.x - w / 2 + dx,
+				y: at.y - h / 2 + dy,
 				w,
 				h
-			};
-			for (const dy of [
-				0,
-				-15.399999999999999,
-				h,
-				-2 * h,
-				2 * h
+			});
+			const clear = (r) => !obstacles.some((o) => overlaps$1(r, inflate(o, 2))) && !labels.some((l) => overlaps$1(r, inflate(l, 2)));
+			let r = box(midway(pts).at, 0, 0);
+			search: for (const t of [
+				.5,
+				.35,
+				.65,
+				.2,
+				.8
 			]) {
-				const t = {
-					...r,
-					y: at.y - h / 2 + dy
-				};
-				if (!obstacles.some((o) => segmentHits({
-					x: t.x,
-					y: t.y + h / 2
-				}, {
-					x: t.x + w,
-					y: t.y + h / 2
-				}, o)) && !labels.some((l) => segmentHits({
-					x: t.x,
-					y: t.y + h / 2
-				}, {
-					x: t.x + w,
-					y: t.y + h / 2
-				}, l))) {
-					r = t;
-					break;
+				const at = midway(pts, t).at;
+				for (const [dx, dy] of [
+					[0, 0],
+					[0, -12.32],
+					[0, h * .8],
+					[w / 2 + 6, 0],
+					[-w / 2 - 6, 0]
+				]) {
+					const c = box(at, dx, dy);
+					if (clear(c)) {
+						r = c;
+						break search;
+					}
 				}
 			}
 			labels.push(r);
@@ -28771,8 +28828,27 @@ var Engine = class {
 			w: body.w,
 			h: body.h
 		});
+		if (s.kind === "map" && s.label !== void 0) s = {
+			...s,
+			label: void 0
+		};
 		if (s.label === void 0 && s.note === void 0 || s.kind === "value") return body;
 		const l = new Laid();
+		if (s.labelAt === "left" && s.label !== void 0) {
+			const label = this.textBox(s.label, 12, "sv-label", `${s.id}#label`);
+			const first = [...body.anchors].find(([k]) => k.startsWith(`${s.id}.`))?.[1] ?? {
+				y: 0,
+				h: body.h
+			};
+			const dy = first.y + first.h / 2 - label.h / 2;
+			l.add(label, 0, Math.max(0, dy));
+			l.add(body, label.w + 10, Math.max(0, -dy));
+			if (s.note !== void 0) {
+				const note = this.textBox(s.note, SMALL, "sv-note", `${s.id}#note`);
+				l.add(note, label.w + 10 + (body.w - note.w) / 2, Math.max(0, -dy) + body.h + LABEL_GAP);
+			}
+			return l.fit();
+		}
 		const label = s.label !== void 0 ? this.textBox(s.label, 12, "sv-label", `${s.id}#label`) : null;
 		const note = s.note !== void 0 ? this.textBox(s.note, SMALL, "sv-note", `${s.id}#note`) : null;
 		const w = Math.max(body.w, label?.w ?? 0, note?.w ?? 0);
@@ -28800,7 +28876,7 @@ var Engine = class {
 			case "queue":
 			case "deque": return this.queue(s.items, s.id, s.kind === "deque", s.tone);
 			case "matrix": return this.matrix(s);
-			case "map": return this.map(s.entries, s.id, s.dir, s.tone);
+			case "map": return this.map(s);
 			case "list": return this.list(s);
 			case "tree":
 			case "heap":
@@ -29221,45 +29297,146 @@ var Engine = class {
 		return normalize(l);
 	}
 	/**
-	* Entries as rows of key → value (dir column, the default), or as columns of key over value (dir row): a value
-	* may hold a whole shape.
+	* A map as a table in a titled box: its name and "hash map" on top, a header naming the two columns, then one
+	* row per entry, key | value (dir column, the default). With dir row the table lies on its side: the title and
+	* the header to the left, one column per entry, keys over values. Cells have no outlines of their own; a tone or
+	* highlight tints them. A value may hold a whole shape.
 	*/
-	map(entries, base, dir, tone) {
-		const l = new Laid();
-		if (!entries.length) return l.add(this.cell(this.textBox("{ }", FONT, "sv-empty", base), 72, CELL, `${base}#empty`, "sv-cell sv-placeholder"), 0, 0);
+	map(s) {
+		const { entries, id: base, dir, header, tone } = s;
+		const l = new Laid(), pad = 12, rowH = 30, divider = "sv-table-line";
 		const keys = entries.map((e) => this.content(e.key, `${base}.${e.id}.key`));
 		const vals = entries.map((e) => this.content(e.value, `${base}.${e.id}.value`));
-		if (dir === "row") {
-			const W = Math.max(40, ...keys.map((k) => k.w + 18), ...vals.map((v) => v.w + 18));
-			const KH = Math.max(30, ...keys.map((k) => k.h + 12)), VH = Math.max(CELL, ...vals.map((v) => v.h + 14));
-			entries.forEach((e, i) => {
-				const path = `${base}.${e.id}`, x = i * (W + 5);
-				l.add(this.cell(keys[i], W, KH, `${path}.key`, "sv-cell sv-key", e.tone ?? tone, 4), x, 0);
-				l.add(this.cell(vals[i], W, VH, `${path}.value`, "sv-cell", e.tone ?? tone, 4), x, KH + 3);
-				l.anchors.set(path, {
-					x,
-					y: 0,
-					w: W,
-					h: KH + 3 + VH
-				});
+		const title = s.label !== void 0 ? this.textBox(s.label, 13.5, "sv-table-title", `${base}#label`) : null;
+		const kindName = this.textBox("hash map", 10.5, "sv-table-kind", `${base}#kind`);
+		const heads = header ? header.map((h) => this.textBox(h, 11.5, "sv-table-head", `${base}#head`)) : null;
+		const tcell = (inner, w, h, path, t) => {
+			const c = new Laid();
+			c.w = w;
+			c.h = h;
+			c.prims.push({
+				t: "rect",
+				x: 1,
+				y: 1,
+				w: w - 2,
+				h: h - 2,
+				r: 3,
+				cls: "sv-tcell" + toneCls(t),
+				id: path
 			});
-			return l.fit();
-		}
-		const KW = Math.max(CELL, ...keys.map((k) => k.w + 18)), VW = Math.max(40, ...vals.map((v) => v.w + 18));
-		let y = 0;
-		entries.forEach((e, i) => {
-			const h = Math.max(CELL, keys[i].h + 14, vals[i].h + 14), path = `${base}.${e.id}`;
-			l.add(this.cell(keys[i], KW, h, `${path}.key`, "sv-cell sv-key", e.tone ?? tone, 4), 0, y);
-			l.add(this.cell(vals[i], VW, h, `${path}.value`, "sv-cell", e.tone ?? tone, 4), KW + 3, y);
-			l.anchors.set(path, {
+			c.anchors.set(path, {
 				x: 0,
-				y,
-				w: KW + 3 + VW,
+				y: 0,
+				w,
 				h
 			});
-			y += h + 4;
+			c.obstacles.push({
+				x: 0,
+				y: 0,
+				w,
+				h,
+				owner: path
+			});
+			return c.add(inner, (w - inner.w) / 2, (h - inner.h) / 2);
+		};
+		const line = (x0, y0, x1, y1, cls = divider) => l.prims.push({
+			t: "path",
+			pts: [{
+				x: x0,
+				y: y0
+			}, {
+				x: x1,
+				y: y1
+			}],
+			kind: "line",
+			cls
 		});
-		return l.fit();
+		if (dir === "column") {
+			const KW = Math.max(44, ...keys.map((k) => k.w + 20), (heads?.[0]?.w ?? 0) + 20);
+			const VW = Math.max(52, ...vals.map((v) => v.w + 20), (heads?.[1]?.w ?? 0) + 20);
+			const W = Math.max(KW + VW, (title?.w ?? 0) + 24, kindName.w + 24);
+			const kw = W * KW / (KW + VW), vw = W - kw;
+			let y = pad;
+			if (title) {
+				l.add(title, (W + 24 - title.w) / 2, y);
+				y += title.h;
+			}
+			l.add(kindName, (W + 24 - kindName.w) / 2, y);
+			y += kindName.h + 8;
+			const top = y;
+			if (heads) {
+				line(pad, y, pad + W, y);
+				l.add(heads[0], pad + (kw - heads[0].w) / 2, y + (rowH - heads[0].h) / 2);
+				l.add(heads[1], pad + kw + (vw - heads[1].w) / 2, y + (rowH - heads[1].h) / 2);
+				y += rowH;
+				line(pad, y, pad + W, y);
+			}
+			entries.forEach((e, i) => {
+				const h = Math.max(rowH, keys[i].h + 10, vals[i].h + 10), path = `${base}.${e.id}`;
+				if (i) line(pad, y, pad + W, y, "sv-table-line sv-faint");
+				l.add(tcell(keys[i], kw, h, `${path}.key`, e.tone), pad, y);
+				l.add(tcell(vals[i], vw, h, `${path}.value`, e.tone), pad + kw, y);
+				l.anchors.set(path, {
+					x: pad,
+					y,
+					w: W,
+					h
+				});
+				y += h;
+			});
+			if (!entries.length) y += rowH * 1.6;
+			line(pad + kw, top, pad + kw, y);
+			l.w = W + 24;
+			l.h = y + pad;
+		} else {
+			const colW = entries.map((e, i) => Math.max(36, keys[i].w + 18, vals[i].w + 18));
+			const KH = Math.max(rowH, ...keys.map((k) => k.h + 10)), VH = Math.max(rowH, ...vals.map((v) => v.h + 10));
+			const headW = heads ? Math.max(...heads.map((h) => h.w)) + 16 : 0;
+			const titleW = Math.max(title?.w ?? 0, kindName.w);
+			const x0 = pad + titleW + (titleW ? 14 : 0), top = pad, mid = top + KH, bottom = mid + VH;
+			const titleH = (title?.h ?? 0) + kindName.h;
+			if (title) l.add(title, pad + (titleW - title.w) / 2, top + (KH + VH - titleH) / 2);
+			l.add(kindName, pad + (titleW - kindName.w) / 2, top + (KH + VH - titleH) / 2 + (title?.h ?? 0));
+			if (heads) {
+				l.add(heads[0], x0 + (headW - heads[0].w) / 2, top + (KH - heads[0].h) / 2);
+				l.add(heads[1], x0 + (headW - heads[1].w) / 2, mid + (VH - heads[1].h) / 2);
+			}
+			let x = x0 + headW;
+			entries.forEach((e, i) => {
+				const w = colW[i], path = `${base}.${e.id}`;
+				line(x, top, x, bottom, i || heads ? "sv-table-line" + (i ? " sv-faint" : "") : "sv-table-line sv-faint");
+				l.add(tcell(keys[i], w, KH, `${path}.key`, e.tone), x, top);
+				l.add(tcell(vals[i], w, VH, `${path}.value`, e.tone), x, mid);
+				l.anchors.set(path, {
+					x,
+					y: top,
+					w,
+					h: KH + VH
+				});
+				x += w;
+			});
+			if (!entries.length) x += 60;
+			line(x0, mid, x, mid);
+			l.w = x + pad;
+			l.h = bottom + pad;
+		}
+		l.prims.unshift({
+			t: "rect",
+			x: 0,
+			y: 0,
+			w: l.w,
+			h: l.h,
+			r: 10,
+			cls: "sv-table" + toneCls(tone),
+			id: base
+		});
+		l.anchors.set(base, {
+			x: 0,
+			y: 0,
+			w: l.w,
+			h: l.h
+		});
+		return l;
 	}
 	/** Nodes left to right with their next (and prev) arrows; head and tail named above the ends. */
 	list(s) {

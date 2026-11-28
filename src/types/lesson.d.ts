@@ -3014,6 +3014,10 @@ export interface StructureValue {
    */
   label?: string;
   /**
+   * Where the label goes: above (default) or to the left, level with the first row; left keeps the space above free for links.
+   */
+  labelAt?: 'top' | 'left';
+  /**
    * A small note below the shape.
    */
   note?: string;
@@ -3048,6 +3052,10 @@ export interface StructureText {
    * A caption above the shape (a value's name, to its left).
    */
   label?: string;
+  /**
+   * Where the label goes: above (default) or to the left, level with the first row; left keeps the space above free for links.
+   */
+  labelAt?: 'top' | 'left';
   /**
    * A small note below the shape.
    */
@@ -3084,6 +3092,10 @@ export interface StructureBox {
    * A caption above the shape (a value's name, to its left).
    */
   label?: string;
+  /**
+   * Where the label goes: above (default) or to the left, level with the first row; left keeps the space above free for links.
+   */
+  labelAt?: 'top' | 'left';
   /**
    * A small note below the shape.
    */
@@ -3135,6 +3147,10 @@ export interface StructureGroup {
    */
   label?: string;
   /**
+   * Where the label goes: above (default) or to the left, level with the first row; left keeps the space above free for links.
+   */
+  labelAt?: 'top' | 'left';
+  /**
    * A small note below the shape.
    */
   note?: string;
@@ -3175,6 +3191,10 @@ export interface StructureArray {
    */
   label?: string;
   /**
+   * Where the label goes: above (default) or to the left, level with the first row; left keeps the space above free for links.
+   */
+  labelAt?: 'top' | 'left';
+  /**
    * A small note below the shape.
    */
   note?: string;
@@ -3213,6 +3233,10 @@ export interface StructureString {
    * A caption above the shape (a value's name, to its left).
    */
   label?: string;
+  /**
+   * Where the label goes: above (default) or to the left, level with the first row; left keeps the space above free for links.
+   */
+  labelAt?: 'top' | 'left';
   /**
    * A small note below the shape.
    */
@@ -3253,6 +3277,10 @@ export interface StructureSet {
    */
   label?: string;
   /**
+   * Where the label goes: above (default) or to the left, level with the first row; left keeps the space above free for links.
+   */
+  labelAt?: 'top' | 'left';
+  /**
    * A small note below the shape.
    */
   note?: string;
@@ -3286,6 +3314,10 @@ export interface StructureStack {
    * A caption above the shape (a value's name, to its left).
    */
   label?: string;
+  /**
+   * Where the label goes: above (default) or to the left, level with the first row; left keeps the space above free for links.
+   */
+  labelAt?: 'top' | 'left';
   /**
    * A small note below the shape.
    */
@@ -3321,6 +3353,10 @@ export interface StructureQueue {
    */
   label?: string;
   /**
+   * Where the label goes: above (default) or to the left, level with the first row; left keeps the space above free for links.
+   */
+  labelAt?: 'top' | 'left';
+  /**
    * A small note below the shape.
    */
   note?: string;
@@ -3354,6 +3390,10 @@ export interface StructureDeque {
    * A caption above the shape (a value's name, to its left).
    */
   label?: string;
+  /**
+   * Where the label goes: above (default) or to the left, level with the first row; left keeps the space above free for links.
+   */
+  labelAt?: 'top' | 'left';
   /**
    * A small note below the shape.
    */
@@ -3389,6 +3429,10 @@ export interface StructureMatrix {
    */
   label?: string;
   /**
+   * Where the label goes: above (default) or to the left, level with the first row; left keeps the space above free for links.
+   */
+  labelAt?: 'top' | 'left';
+  /**
    * A small note below the shape.
    */
   note?: string;
@@ -3413,7 +3457,7 @@ export interface StructureMatrix {
   indices?: boolean;
 }
 /**
- * A hash map / dictionary: rows of key → value, addressed m.<key> (m.<key>.key, m.<key>.value). A value may be a nested shape.
+ * A hash map / dictionary, drawn as a titled table (its label is the title): rows of key → value, addressed m.<key> (m.<key>.key, m.<key>.value). A value may be a nested shape.
  */
 export interface StructureMap {
   kind: 'map';
@@ -3425,6 +3469,10 @@ export interface StructureMap {
    * A caption above the shape (a value's name, to its left).
    */
   label?: string;
+  /**
+   * Where the label goes: above (default) or to the left, level with the first row; left keeps the space above free for links.
+   */
+  labelAt?: 'top' | 'left';
   /**
    * A small note below the shape.
    */
@@ -3454,6 +3502,10 @@ export interface StructureMap {
    * column (default): rows of key → value; row: entries side by side, key over value.
    */
   dir?: 'row' | 'column';
+  /**
+   * The two column names (default key, value), or false for none.
+   */
+  header?: [string, string] | false;
 }
 /**
  * A linked list, nodes left to right; doubly adds prev arrows (and head/tail labels by default). null: false drops the ∅ terminator.
@@ -3468,6 +3520,10 @@ export interface StructureList {
    * A caption above the shape (a value's name, to its left).
    */
   label?: string;
+  /**
+   * Where the label goes: above (default) or to the left, level with the first row; left keeps the space above free for links.
+   */
+  labelAt?: 'top' | 'left';
   /**
    * A small note below the shape.
    */
@@ -3507,6 +3563,10 @@ export interface StructureTree {
    */
   label?: string;
   /**
+   * Where the label goes: above (default) or to the left, level with the first row; left keeps the space above free for links.
+   */
+  labelAt?: 'top' | 'left';
+  /**
    * A small note below the shape.
    */
   note?: string;
@@ -3542,6 +3602,10 @@ export interface StructureHeap {
    */
   label?: string;
   /**
+   * Where the label goes: above (default) or to the left, level with the first row; left keeps the space above free for links.
+   */
+  labelAt?: 'top' | 'left';
+  /**
    * A small note below the shape.
    */
   note?: string;
@@ -3575,6 +3639,10 @@ export interface StructureTrie {
    * A caption above the shape (a value's name, to its left).
    */
   label?: string;
+  /**
+   * Where the label goes: above (default) or to the left, level with the first row; left keeps the space above free for links.
+   */
+  labelAt?: 'top' | 'left';
   /**
    * A small note below the shape.
    */
@@ -3610,6 +3678,10 @@ export interface StructureGraph {
    * A caption above the shape (a value's name, to its left).
    */
   label?: string;
+  /**
+   * Where the label goes: above (default) or to the left, level with the first row; left keeps the space above free for links.
+   */
+  labelAt?: 'top' | 'left';
   /**
    * A small note below the shape.
    */

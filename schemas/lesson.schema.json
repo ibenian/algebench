@@ -4574,6 +4574,13 @@
               "type": "string",
               "description": "A caption above the shape (a value's name, to its left)."
             },
+            "labelAt": {
+              "enum": [
+                "top",
+                "left"
+              ],
+              "description": "Where the label goes: above (default) or to the left, level with the first row; left keeps the space above free for links."
+            },
             "note": {
               "type": "string",
               "description": "A small note below the shape."
@@ -4629,6 +4636,13 @@
             "label": {
               "type": "string",
               "description": "A caption above the shape (a value's name, to its left)."
+            },
+            "labelAt": {
+              "enum": [
+                "top",
+                "left"
+              ],
+              "description": "Where the label goes: above (default) or to the left, level with the first row; left keeps the space above free for links."
             },
             "note": {
               "type": "string",
@@ -4697,6 +4711,13 @@
             "label": {
               "type": "string",
               "description": "A caption above the shape (a value's name, to its left)."
+            },
+            "labelAt": {
+              "enum": [
+                "top",
+                "left"
+              ],
+              "description": "Where the label goes: above (default) or to the left, level with the first row; left keeps the space above free for links."
             },
             "note": {
               "type": "string",
@@ -4773,6 +4794,13 @@
             "label": {
               "type": "string",
               "description": "A caption above the shape (a value's name, to its left)."
+            },
+            "labelAt": {
+              "enum": [
+                "top",
+                "left"
+              ],
+              "description": "Where the label goes: above (default) or to the left, level with the first row; left keeps the space above free for links."
             },
             "note": {
               "type": "string",
@@ -4862,6 +4890,13 @@
               "type": "string",
               "description": "A caption above the shape (a value's name, to its left)."
             },
+            "labelAt": {
+              "enum": [
+                "top",
+                "left"
+              ],
+              "description": "Where the label goes: above (default) or to the left, level with the first row; left keeps the space above free for links."
+            },
             "note": {
               "type": "string",
               "description": "A small note below the shape."
@@ -4931,6 +4966,13 @@
               "type": "string",
               "description": "A caption above the shape (a value's name, to its left)."
             },
+            "labelAt": {
+              "enum": [
+                "top",
+                "left"
+              ],
+              "description": "Where the label goes: above (default) or to the left, level with the first row; left keeps the space above free for links."
+            },
             "note": {
               "type": "string",
               "description": "A small note below the shape."
@@ -4997,6 +5039,13 @@
               "type": "string",
               "description": "A caption above the shape (a value's name, to its left)."
             },
+            "labelAt": {
+              "enum": [
+                "top",
+                "left"
+              ],
+              "description": "Where the label goes: above (default) or to the left, level with the first row; left keeps the space above free for links."
+            },
             "note": {
               "type": "string",
               "description": "A small note below the shape."
@@ -5052,6 +5101,13 @@
             "label": {
               "type": "string",
               "description": "A caption above the shape (a value's name, to its left)."
+            },
+            "labelAt": {
+              "enum": [
+                "top",
+                "left"
+              ],
+              "description": "Where the label goes: above (default) or to the left, level with the first row; left keeps the space above free for links."
             },
             "note": {
               "type": "string",
@@ -5109,6 +5165,13 @@
               "type": "string",
               "description": "A caption above the shape (a value's name, to its left)."
             },
+            "labelAt": {
+              "enum": [
+                "top",
+                "left"
+              ],
+              "description": "Where the label goes: above (default) or to the left, level with the first row; left keeps the space above free for links."
+            },
             "note": {
               "type": "string",
               "description": "A small note below the shape."
@@ -5165,6 +5228,13 @@
               "type": "string",
               "description": "A caption above the shape (a value's name, to its left)."
             },
+            "labelAt": {
+              "enum": [
+                "top",
+                "left"
+              ],
+              "description": "Where the label goes: above (default) or to the left, level with the first row; left keeps the space above free for links."
+            },
             "note": {
               "type": "string",
               "description": "A small note below the shape."
@@ -5220,6 +5290,13 @@
             "label": {
               "type": "string",
               "description": "A caption above the shape (a value's name, to its left)."
+            },
+            "labelAt": {
+              "enum": [
+                "top",
+                "left"
+              ],
+              "description": "Where the label goes: above (default) or to the left, level with the first row; left keeps the space above free for links."
             },
             "note": {
               "type": "string",
@@ -5282,7 +5359,7 @@
         {
           "title": "StructureMap",
           "type": "object",
-          "description": "A hash map / dictionary: rows of key → value, addressed m.<key> (m.<key>.key, m.<key>.value). A value may be a nested shape.",
+          "description": "A hash map / dictionary, drawn as a titled table (its label is the title): rows of key → value, addressed m.<key> (m.<key>.key, m.<key>.value). A value may be a nested shape.",
           "properties": {
             "kind": {
               "const": "map"
@@ -5295,6 +5372,13 @@
             "label": {
               "type": "string",
               "description": "A caption above the shape (a value's name, to its left)."
+            },
+            "labelAt": {
+              "enum": [
+                "top",
+                "left"
+              ],
+              "description": "Where the label goes: above (default) or to the left, level with the first row; left keeps the space above free for links."
             },
             "note": {
               "type": "string",
@@ -5354,6 +5438,22 @@
                 "column"
               ],
               "description": "column (default): rows of key → value; row: entries side by side, key over value."
+            },
+            "header": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                },
+                {
+                  "const": false
+                }
+              ],
+              "description": "The two column names (default key, value), or false for none."
             }
           },
           "required": [
@@ -5377,6 +5477,13 @@
             "label": {
               "type": "string",
               "description": "A caption above the shape (a value's name, to its left)."
+            },
+            "labelAt": {
+              "enum": [
+                "top",
+                "left"
+              ],
+              "description": "Where the label goes: above (default) or to the left, level with the first row; left keeps the space above free for links."
             },
             "note": {
               "type": "string",
@@ -5452,6 +5559,13 @@
               "type": "string",
               "description": "A caption above the shape (a value's name, to its left)."
             },
+            "labelAt": {
+              "enum": [
+                "top",
+                "left"
+              ],
+              "description": "Where the label goes: above (default) or to the left, level with the first row; left keeps the space above free for links."
+            },
             "note": {
               "type": "string",
               "description": "A small note below the shape."
@@ -5508,6 +5622,13 @@
               "type": "string",
               "description": "A caption above the shape (a value's name, to its left)."
             },
+            "labelAt": {
+              "enum": [
+                "top",
+                "left"
+              ],
+              "description": "Where the label goes: above (default) or to the left, level with the first row; left keeps the space above free for links."
+            },
             "note": {
               "type": "string",
               "description": "A small note below the shape."
@@ -5563,6 +5684,13 @@
             "label": {
               "type": "string",
               "description": "A caption above the shape (a value's name, to its left)."
+            },
+            "labelAt": {
+              "enum": [
+                "top",
+                "left"
+              ],
+              "description": "Where the label goes: above (default) or to the left, level with the first row; left keeps the space above free for links."
             },
             "note": {
               "type": "string",
@@ -5622,6 +5750,13 @@
             "label": {
               "type": "string",
               "description": "A caption above the shape (a value's name, to its left)."
+            },
+            "labelAt": {
+              "enum": [
+                "top",
+                "left"
+              ],
+              "description": "Where the label goes: above (default) or to the left, level with the first row; left keeps the space above free for links."
             },
             "note": {
               "type": "string",

@@ -71,10 +71,10 @@ export function sampleCubic(p0: Pt, c0: Pt, c1: Pt, p1: Pt, n = 24): Pt[] {
     return out;
 }
 
-/** The point halfway along a polyline, and the direction there. */
-export function midway(pts: Pt[]): {at: Pt; dx: number; dy: number} {
+/** The point a fraction of the way along a polyline (halfway by default), and the direction there. */
+export function midway(pts: Pt[], fraction = 0.5): {at: Pt; dx: number; dy: number} {
     const total = pts.slice(1).reduce((s, p, i) => s + dist(pts[i]!, p), 0);
-    let left = total / 2;
+    let left = total * fraction;
     for (let i = 1; i < pts.length; i++) {
         const a = pts[i - 1]!, b = pts[i]!, d = dist(a, b);
         if (d >= left && d > 0) return {at: {x: a.x + (b.x - a.x) * left / d, y: a.y + (b.y - a.y) * left / d}, dx: (b.x - a.x) / d, dy: (b.y - a.y) / d};

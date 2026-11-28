@@ -118,8 +118,20 @@ class Engine {
     shape(s: Shape): Laid {
         const body = this.body(s);
         if (!body.anchors.has(s.id) && s.id) body.anchors.set(s.id, {x: 0, y: 0, w: body.w, h: body.h});
+        // A value names itself to its left; a map carries its name as its table's title.
+        if (s.kind === 'map' && s.label !== undefined) s = {...s, label: undefined} as Shape;
         if (s.label === undefined && s.note === undefined || s.kind === 'value') return body;
         const l = new Laid();
+        if (s.labelAt === 'left' && s.label !== undefined) {
+            // Beside the shape, level with its first row of elements (not with indices or marks under it).
+            const label = this.textBox(s.label, 12, 'sv-label', `${s.id}#label`);
+            const first = [...body.anchors].find(([k]) => k.startsWith(`${s.id}.`))?.[1] ?? {y: 0, h: body.h};
+            const dy = first.y + first.h / 2 - label.h / 2;
+            l.add(label, 0, Math.max(0, dy));
+            l.add(body, label.w + 10, Math.max(0, -dy));
+            if (s.note !== undefined) {const note = this.textBox(s.note, SMALL, 'sv-note', `${s.id}#note`); l.add(note, label.w + 10 + (body.w - note.w) / 2, Math.max(0, -dy) + body.h + LABEL_GAP);}
+            return l.fit();
+        }
         const label = s.label !== undefined ? this.textBox(s.label, 12, 'sv-label', `${s.id}#label`) : null;
         const note = s.note !== undefined ? this.textBox(s.note, SMALL, 'sv-note', `${s.id}#note`) : null;
         const w = Math.max(body.w, label?.w ?? 0, note?.w ?? 0);
@@ -142,7 +154,7 @@ class Engine {
             case 'stack': return this.stack(s.items, s.id, s.tone);
             case 'queue': case 'deque': return this.queue(s.items, s.id, s.kind === 'deque', s.tone);
             case 'matrix': return this.matrix(s);
-            case 'map': return this.map(s.entries, s.id, s.dir, s.tone);
+            case 'map': return this.map(s);
             case 'list': return this.list(s);
             case 'tree': case 'heap': case 'trie': return this.tree(s.root, s.id, s.binary, s.kind === 'trie');
             case 'graph': return this.graph(s.nodes, s.edges, s.id, s.layout, s.dir);
@@ -380,35 +392,83 @@ class Engine {
     }
 
     /**
-     * Entries as rows of key → value (dir column, the default), or as columns of key over value (dir row): a value
-     * may hold a whole shape.
+     * A map as a table in a titled box: its name and "hash map" on top, a header naming the two columns, then one
+     * row per entry, key | value (dir column, the default). With dir row the table lies on its side: the title and
+     * the header to the left, one column per entry, keys over values. Cells have no outlines of their own; a tone or
+     * highlight tints them. A value may hold a whole shape.
      */
-    map(entries: {id: string; key: Content; value: Content; tone?: Tone}[], base: string, dir: 'row' | 'column', tone?: Tone): Laid {
-        const l = new Laid();
-        if (!entries.length) return l.add(this.cell(this.textBox('{ }', FONT, 'sv-empty', base), 72, CELL, `${base}#empty`, 'sv-cell sv-placeholder'), 0, 0);
+    map(s: Shape & {kind: 'map'}): Laid {
+        const {entries, id: base, dir, header, tone} = s;
+        const l = new Laid(), pad = 12, rowH = 30, divider = 'sv-table-line';
         const keys = entries.map(e => this.content(e.key, `${base}.${e.id}.key`));
         const vals = entries.map(e => this.content(e.value, `${base}.${e.id}.value`));
-        if (dir === 'row') {
-            const W = Math.max(CELL + 6, ...keys.map(k => k.w + 18), ...vals.map(v => v.w + 18));
-            const KH = Math.max(CELL - 4, ...keys.map(k => k.h + 12)), VH = Math.max(CELL, ...vals.map(v => v.h + 14));
+        const title = s.label !== undefined ? this.textBox(s.label, 13.5, 'sv-table-title', `${base}#label`) : null;
+        const kindName = this.textBox('hash map', 10.5, 'sv-table-kind', `${base}#kind`);
+        const heads = header ? header.map(h => this.textBox(h, 11.5, 'sv-table-head', `${base}#head`)) : null;
+        const tcell = (inner: Laid, w: number, h: number, path: string, t?: Tone) => {
+            const c = new Laid();
+            c.w = w;c.h = h;
+            c.prims.push({t: 'rect', x: 1, y: 1, w: w - 2, h: h - 2, r: 3, cls: 'sv-tcell' + toneCls(t), id: path});
+            c.anchors.set(path, {x: 0, y: 0, w, h});
+            c.obstacles.push({x: 0, y: 0, w, h, owner: path});
+            return c.add(inner, (w - inner.w) / 2, (h - inner.h) / 2);
+        };
+        const line = (x0: number, y0: number, x1: number, y1: number, cls = divider) => l.prims.push({t: 'path', pts: [{x: x0, y: y0}, {x: x1, y: y1}], kind: 'line', cls});
+        if (dir === 'column') {
+            const KW = Math.max(44, ...keys.map(k => k.w + 20), (heads?.[0]?.w ?? 0) + 20);
+            const VW = Math.max(52, ...vals.map(v => v.w + 20), (heads?.[1]?.w ?? 0) + 20);
+            const W = Math.max(KW + VW, (title?.w ?? 0) + 2 * pad, kindName.w + 2 * pad);
+            const kw = W * KW / (KW + VW), vw = W - kw;
+            let y = pad;
+            if (title) {l.add(title, (W + 2 * pad - title.w) / 2, y);y += title.h;}
+            l.add(kindName, (W + 2 * pad - kindName.w) / 2, y);y += kindName.h + 8;
+            const top = y;
+            if (heads) {
+                line(pad, y, pad + W, y);
+                l.add(heads[0]!, pad + (kw - heads[0]!.w) / 2, y + (rowH - heads[0]!.h) / 2);
+                l.add(heads[1]!, pad + kw + (vw - heads[1]!.w) / 2, y + (rowH - heads[1]!.h) / 2);
+                y += rowH;line(pad, y, pad + W, y);
+            }
             entries.forEach((e, i) => {
-                const path = `${base}.${e.id}`, x = i * (W + 5);
-                l.add(this.cell(keys[i]!, W, KH, `${path}.key`, 'sv-cell sv-key', e.tone ?? tone, 4), x, 0);
-                l.add(this.cell(vals[i]!, W, VH, `${path}.value`, 'sv-cell', e.tone ?? tone, 4), x, KH + 3);
-                l.anchors.set(path, {x, y: 0, w: W, h: KH + 3 + VH});
+                const h = Math.max(rowH, keys[i]!.h + 10, vals[i]!.h + 10), path = `${base}.${e.id}`;
+                if (i) line(pad, y, pad + W, y, 'sv-table-line sv-faint');
+                l.add(tcell(keys[i]!, kw, h, `${path}.key`, e.tone), pad, y);
+                l.add(tcell(vals[i]!, vw, h, `${path}.value`, e.tone), pad + kw, y);
+                l.anchors.set(path, {x: pad, y, w: W, h});
+                y += h;
             });
-            return l.fit();
+            if (!entries.length) y += rowH * 1.6;
+            line(pad + kw, top, pad + kw, y);
+            l.w = W + 2 * pad;l.h = y + pad;
+        } else {
+            const colW = entries.map((e, i) => Math.max(36, keys[i]!.w + 18, vals[i]!.w + 18));
+            const KH = Math.max(rowH, ...keys.map(k => k.h + 10)), VH = Math.max(rowH, ...vals.map(v => v.h + 10));
+            const headW = heads ? Math.max(...heads.map(h => h.w)) + 16 : 0;
+            const titleW = Math.max(title?.w ?? 0, kindName.w);
+            const x0 = pad + titleW + (titleW ? 14 : 0), top = pad, mid = top + KH, bottom = mid + VH;
+            const titleH = (title?.h ?? 0) + kindName.h;
+            if (title) l.add(title, pad + (titleW - title.w) / 2, top + (KH + VH - titleH) / 2);
+            l.add(kindName, pad + (titleW - kindName.w) / 2, top + (KH + VH - titleH) / 2 + (title?.h ?? 0));
+            if (heads) {
+                l.add(heads[0]!, x0 + (headW - heads[0]!.w) / 2, top + (KH - heads[0]!.h) / 2);
+                l.add(heads[1]!, x0 + (headW - heads[1]!.w) / 2, mid + (VH - heads[1]!.h) / 2);
+            }
+            let x = x0 + headW;
+            entries.forEach((e, i) => {
+                const w = colW[i]!, path = `${base}.${e.id}`;
+                line(x, top, x, bottom, i || heads ? 'sv-table-line' + (i ? ' sv-faint' : '') : 'sv-table-line sv-faint');
+                l.add(tcell(keys[i]!, w, KH, `${path}.key`, e.tone), x, top);
+                l.add(tcell(vals[i]!, w, VH, `${path}.value`, e.tone), x, mid);
+                l.anchors.set(path, {x, y: top, w, h: KH + VH});
+                x += w;
+            });
+            if (!entries.length) x += 60;
+            line(x0, mid, x, mid);
+            l.w = x + pad;l.h = bottom + pad;
         }
-        const KW = Math.max(CELL, ...keys.map(k => k.w + 18)), VW = Math.max(CELL + 6, ...vals.map(v => v.w + 18));
-        let y = 0;
-        entries.forEach((e, i) => {
-            const h = Math.max(CELL, keys[i]!.h + 14, vals[i]!.h + 14), path = `${base}.${e.id}`;
-            l.add(this.cell(keys[i]!, KW, h, `${path}.key`, 'sv-cell sv-key', e.tone ?? tone, 4), 0, y);
-            l.add(this.cell(vals[i]!, VW, h, `${path}.value`, 'sv-cell', e.tone ?? tone, 4), KW + 3, y);
-            l.anchors.set(path, {x: 0, y, w: KW + 3 + VW, h});
-            y += h + 4;
-        });
-        return l.fit();
+        l.prims.unshift({t: 'rect', x: 0, y: 0, w: l.w, h: l.h, r: 10, cls: 'sv-table' + toneCls(tone), id: base});
+        l.anchors.set(base, {x: 0, y: 0, w: l.w, h: l.h});
+        return l;
     }
 
     /** Nodes left to right with their next (and prev) arrows; head and tail named above the ends. */

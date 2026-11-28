@@ -7286,6 +7286,13 @@ body.code-fullscreen #viewport { visibility: hidden; }
 .sv-svg .sv-field { fill: none; stroke: var(--sv-faint); stroke-width: 1; }
 .sv-svg .sv-node-box .sv-field { stroke: var(--sv-faint); }
 .sv-svg .sv-key { fill: var(--sv-key-fill); }
+/* A map: a titled table in a rounded box; its cells show only when toned or highlighted. */
+.sv-svg .sv-table { fill: var(--sv-fill); stroke: var(--sv-line); stroke-width: 1.25; }
+.sv-svg .sv-table-line { fill: none; stroke: var(--sv-line); stroke-width: 1; }
+.sv-svg .sv-table-line.sv-faint { stroke: var(--sv-faint); }
+.sv-svg .sv-table-title { font-weight: 600; }
+.sv-svg .sv-table-kind, .sv-svg .sv-table-head { fill: var(--muted-color); }
+.sv-svg .sv-tcell { fill: transparent; stroke: none; }
 .sv-svg .sv-placeholder { fill: none; stroke-dasharray: 3 3; stroke: var(--sv-faint); }
 .sv-svg .sv-root { fill: var(--sv-key-fill); }
 .sv-svg .sv-node-end { fill: none; stroke: var(--sv-line); stroke-width: 1; }
@@ -7321,6 +7328,8 @@ body.code-fullscreen #viewport { visibility: hidden; }
 .sv-svg .hl { stroke: var(--sv-tone, var(--tone-accent)); fill: color-mix(in srgb, var(--sv-tone, var(--tone-accent)) 18%, var(--panel-bg)); }
 .sv-svg .hl-accent { --sv-tone: var(--tone-accent); } .sv-svg .hl-good { --sv-tone: var(--tone-good); } .sv-svg .hl-warn { --sv-tone: var(--tone-warn); }
 .sv-svg .hl-bad { --sv-tone: var(--tone-bad); } .sv-svg .hl-info { --sv-tone: var(--tone-info); } .sv-svg .hl-muted { --sv-tone: var(--tone-muted); }
+.sv-svg .sv-tcell[class*="tone-"], .sv-svg .sv-tcell.hl { stroke: none; fill: color-mix(in srgb, var(--sv-tone, var(--tone-accent)) 22%, transparent); }
+.sv-svg .sv-table[class*="tone-"] { fill: var(--sv-fill); }
 .sv-svg [data-id]:hover { stroke-width: 1.75; }
 .sv-problems { margin-top: 8px; font: 11px var(--font-body); color: var(--err-fg, #d66); }
 .sv-problems pre { white-space: pre-wrap; margin: 4px 0 0; }

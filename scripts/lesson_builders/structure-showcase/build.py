@@ -70,21 +70,20 @@ def two_sum(nums, target):
 """, {
     "title": "Two Sum — one pass with a hash map",
     "layout": "grid", "gap": "lg",
+    # The map sits over nums so a stored index points straight down at its number; labels go left to keep that clear.
     "items": [
-        {"kind": "array", "id": "nums", "label": "nums", "items": [2, 7, 11, 15], "at": [0, 0]},
-        {"kind": "value", "id": "target", "label": "target", "value": 9, "at": [1, 0]},
-        {"kind": "value", "id": "need", "label": "need", "tex": "9 - 7 = 2", "tone": "accent", "at": [1, 1]},
-        {"kind": "map", "id": "seen", "label": "seen  (value → index)", "at": [0, 1],
+        {"kind": "map", "id": "seen", "label": "seen", "header": ["value", "index"], "dir": "row", "at": [0, 0],
          "entries": [{"key": 2, "value": 0, "tone": "good"}]},
+        {"kind": "value", "id": "need", "label": "need", "tex": "9 - 7 = 2", "tone": "accent", "at": [1, 0]},
+        {"kind": "array", "id": "nums", "label": "nums", "labelAt": "left", "items": [2, 7, 11, 15], "at": [0, 1]},
+        {"kind": "value", "id": "target", "label": "target", "value": 9, "at": [1, 1]},
         {"kind": "value", "id": "answer", "label": "return", "value": "[0, 1]", "tone": "good", "at": [1, 2]},
     ],
     "pointers": [{"to": "nums.1", "label": "i", "side": "bottom", "tone": "accent"}],
     "highlights": [{"targets": "nums.1", "tone": "accent"}, {"targets": "nums.0", "tone": "good"}],
     "links": [
-        {"from": "nums.1", "to": "need", "label": "target − x", "line": "dashed"},
         {"from": "need", "to": "seen.2.key", "label": "lookup", "tone": "accent"},
-        {"from": "seen.2.value", "to": "nums.0", "line": "dotted", "label": "index 0", "tone": "good"},
-        {"from": "seen.2.value", "to": "answer", "line": "dashed"},
+        {"from": "seen.2.value", "to": "nums.0", "line": "dotted", "tone": "good"},
     ],
     "caption": "Each number asks the map for its complement before adding itself.",
 })
@@ -108,7 +107,7 @@ class LRUCache:
     "title": "LRU cache — hash map + doubly linked list",
     "gap": "lg",
     "items": [
-        {"kind": "map", "id": "cache", "label": "map  (key → node)", "dir": "row", "entries": [
+        {"kind": "map", "id": "cache", "label": "map", "header": ["key", "node"], "dir": "row", "entries": [
             {"key": "a", "value": {"text": "•"}}, {"key": "b", "value": {"text": "•"}}, {"key": "c", "value": {"text": "•"}}]},
         {"kind": "list", "id": "list", "note": "recency list, most recent first", "doubly": True, "head": "head · most recent", "tail": "tail · least recent",
          "items": [
@@ -230,7 +229,7 @@ code("showcase/linear.py", """
         {"kind": "deque", "id": "deque", "label": "deque", "items": [7, 2, 9]},
         {"kind": "set", "id": "set", "label": "set", "items": ["x", "y", "z"]},
         {"kind": "map", "id": "map", "label": "hash map", "entries": [{"key": "apple", "value": 3}, {"key": "pear", "value": 5}]},
-        {"kind": "map", "id": "groups", "label": "map of arrays", "entries": [
+        {"kind": "map", "id": "groups", "label": "map of arrays", "header": ["parity", "numbers"], "entries": [
             {"key": "even", "value": {"kind": "array", "items": [2, 4], "indices": False}},
             {"key": "odd", "value": {"kind": "array", "items": [1, 3, 5], "indices": False}}]},
         {"kind": "matrix", "id": "grid", "label": "matrix", "rows": [[1, 0, 1], [0, 1, 1], [1, 1, 0]]},

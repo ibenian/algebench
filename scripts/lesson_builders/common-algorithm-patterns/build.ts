@@ -1086,10 +1086,101 @@ function subarraySumProof(nums: number[], T: number) {
     };
 }
 
+/**
+ * Structure diagrams for the hash-map files, each at its telling moment: Two Sum the moment the partner is found
+ * (and subarray_sum at its last number), the dict read both ways, and the pitfall finding the number itself.
+ */
+function hashMapDiagrams(nums: number[], target: number, sums: number[], sumTarget: number) {
+    // Two Sum up to the hit: what seen holds then, and who the partner is.
+    const seen = new Map<number, number>();
+    let hit = -1;
+    for (const [i, x] of nums.entries()) { if (seen.has(target - x)) { hit = i; break; } seen.set(x, i); }
+    const x = nums[hit]!, other = target - x, partner = seen.get(other)!;
+    const entries = (m: Map<number, number>, tone?: (k: number) => string | undefined) =>
+        [...m].map(([key, value]) => ({ key, value, ...(tone?.(key) ? { tone: tone(key) } : {}) }));
+    // subarray_sum at its last number: the counts of running sums before it, and the one it looks up.
+    const count = new Map<number, number>([[0, 1]]);
+    let run = 0, found = 0;
+    const runs: number[] = [];
+    sums.forEach((v, k) => {
+        run += v;runs.push(run);
+        if (k < sums.length - 1) { found += count.get(run - sumTarget) ?? 0; count.set(run, (count.get(run) ?? 0) + 1); }
+    });
+    const want = run - sumTarget, more = count.get(want) ?? 0, last = sums.length - 1;
+    const twice = nums[1]! * 2;
+    return {
+        main: {
+            title: 'Remember what you have seen',
+            gap: 'lg',
+            items: [
+                // seen sits over nums, so each stored index points straight down at its number; labels go
+                // left to keep that way clear.
+                { kind: 'group', id: 'two_sum', frame: true, title: `two_sum(nums, ${target})`, layout: 'grid', gap: 'md', items: [
+                    { kind: 'map', id: 'seen', label: 'seen', header: ['number', 'index'], dir: 'row', at: [0, 0],
+                        entries: entries(seen, k => (k === other ? 'good' : undefined)) },
+                    { kind: 'value', id: 'other', label: 'other', tex: `${target} - ${x} = ${other}`, tone: 'accent', at: [1, 0] },
+                    { kind: 'array', id: 'nums', label: 'nums', labelAt: 'left', items: nums, at: [0, 1] },
+                    { kind: 'value', id: 'answer', label: 'return', value: `[${partner}, ${hit}]`, tone: 'good', at: [1, 1] },
+                ] },
+                { kind: 'group', id: 'subarray_sum', frame: true, title: `subarray_sum(nums, ${sumTarget})`, layout: 'grid', gap: 'md', items: [
+                    { kind: 'array', id: 'sums', label: 'nums', labelAt: 'left', items: sums, at: [0, 0] },
+                    { kind: 'array', id: 'runs', label: 'running_sum', labelAt: 'left', items: runs, indices: false, at: [0, 1] },
+                    { kind: 'value', id: 'want', label: 'look up', tex: `${run} - ${sumTarget} = ${want}`, tone: 'accent', at: [1, 1] },
+                    { kind: 'map', id: 'count', label: 'count', header: ['running sum', 'times seen'], dir: 'row', at: [0, 2],
+                        entries: entries(count, k => (k === want ? 'good' : undefined)) },
+                    { kind: 'value', id: 'found', label: 'subarray_count', tex: `${found} + ${more} = ${found + more}`, tone: 'good', at: [1, 2] },
+                ] },
+            ],
+            // No pointer under nums: it would land outside the two_sum frame; the highlight marks i.
+            highlights: [{ targets: [`nums.${hit}`, `runs.${last}`], tone: 'accent' }, { targets: `nums.${partner}`, tone: 'good' }],
+            links: [
+                { from: 'other', to: `seen.${other}.key`, label: 'other in seen?', tone: 'accent' },
+                { from: `seen.${other}.value`, to: `nums.${partner}`, line: 'dotted', tone: 'good' },
+                ...(more ? [{ from: 'want', to: `count.${want}.key`, tone: 'accent' }] : []),
+            ],
+            caption: `${x} needs ${other}, seen at index ${partner}: one lookup instead of a second loop. subarray_sum counts earlier running sums the same way.`,
+        },
+        lookup: {
+            title: 'seen: number → index',
+            gap: 'lg',
+            // seen over nums: each stored index points down at its number without crossing a key.
+            items: [
+                { kind: 'map', id: 'seen', label: 'seen', header: ['number', 'index'], dir: 'row',
+                    entries: [...nums.entries()].map(([i, v]) => ({ key: v, value: i, ...(i === 1 ? { tone: 'accent' } : {}) })) },
+                { kind: 'array', id: 'nums', label: 'nums', labelAt: 'left', items: nums },
+                { kind: 'group', id: 'asks', layout: 'row', gap: 'lg', items: [
+                    { kind: 'value', id: 'stored', label: `${nums[1]} in seen`, value: 'True', tone: 'good' },
+                    { kind: 'value', id: 'index', label: `seen[${nums[1]}]`, value: 1, tone: 'accent' },
+                    { kind: 'value', id: 'wrong', label: '1 in seen', value: String(nums.includes(1) ? 'True' : 'False'), tone: 'bad' },
+                ] },
+            ],
+            links: [{ from: `seen.${nums[1]}.value`, to: 'nums.1', line: 'dotted', tone: 'accent', label: 'the value is where it sits' }],
+            caption: '"in" asks about keys: numbers. An index is not a key.',
+        },
+        early: {
+            title: `two_sum_too_early(nums, ${twice}): recorded before the lookup`,
+            gap: 'lg',
+            items: [
+                { kind: 'map', id: 'seen', label: 'seen', header: ['number', 'index'], dir: 'row', entries: [{ key: nums[0], value: 0 }, { key: nums[1], value: 1, tone: 'bad' }] },
+                { kind: 'array', id: 'nums', label: 'nums', labelAt: 'left', items: nums },
+                { kind: 'group', id: 'asks', layout: 'row', gap: 'lg', items: [
+                    { kind: 'value', id: 'other', label: 'other', tex: `${twice} - ${nums[1]} = ${nums[1]}`, tone: 'accent' },
+                    { kind: 'value', id: 'answer', label: 'return', value: '[1, 1]', tone: 'bad' },
+                ] },
+            ],
+            pointers: [{ to: 'nums.1', label: 'i', side: 'bottom', tone: 'accent' }],
+            highlights: [{ targets: 'nums.1', tone: 'bad' }],
+            links: [{ from: `seen.${nums[1]}.value`, to: 'nums.1', line: 'dotted', tone: 'bad', label: 'itself' }],
+            caption: `${nums[1]} finds its own entry: the same index twice. Look the partner up before recording the number.`,
+        },
+    };
+}
+
 // ── Hash map: Two Sum, then subarrays summing to target, both remembering what they have seen in a dict ──
 (() => {
     const { nums, target, sums, sumTarget } = IN.hashMap;
     const twoSum = twoSumTrace(nums, target), sub = subarraySumTrace(sums, sumTarget);
+    const DIAGRAMS = hashMapDiagrams(nums, target, sums, sumTarget);
     const L1 = (t: string) => hashLine('two_sum', t), L2 = (t: string) => hashLine('subarray_sum', t);
     const ref = (line: number) => ({ file: 'hash-map', line });
     const S = (id: string, title: string, start: string, end: string | null, extra: { hint?: string; prompt?: string }) =>
@@ -1144,7 +1235,7 @@ function subarraySumProof(nums: number[], T: number) {
             const P = PREP_DICT_SOURCE, pr = prepColumn('dict-lookup'), text = (id: string, at: number[], hl?: string) => label(id, pr(`${id}Text`), at, undefined, hl);
             return prepStep('hash-map', {
                 id: 'dict-lookup', title: 'what a dict remembers', description: 'seen maps each number to its index: the number is the key, and "in" asks about keys.',
-                file: 'dict_lookup.py', source: P, trace: prepDictTrace(nums),
+                file: 'dict_lookup.py', source: P, trace: prepDictTrace(nums), structure: DIAGRAMS.lookup,
                 sections: [
                     section(P, 'pd-fill', 'Store each number with its index', 'def dict_lookup(', 'seen[num] = i', { hint: 'An empty dict, then for each index and number: the number is the key, the index the value.' }),
                     section(P, 'pd-ask', 'Ask it by number', 'num = nums[1]', 'return index', { hint: 'Take a number, ask whether it is stored, read where; then ask with an index instead, to see it miss.' }),
@@ -1175,7 +1266,7 @@ function subarraySumProof(nums: number[], T: number) {
             const hit = `${pr('cond')} == 1`;
             return prepStep('hash-map', {
                 kind: 'pitfall', id: 'two-sum-too-early', title: 'recording before the lookup', description: 'Two Sum with the number recorded before its partner is looked up: it can find itself.',
-                file: 'two_sum_too_early.py', source: P, trace: pitfallTwoSumTrace(nums, twice),
+                file: 'two_sum_too_early.py', source: P, trace: pitfallTwoSumTrace(nums, twice), structure: DIAGRAMS.early,
                 sections: [
                     section(P, 'pe-wrong', 'Record first, then look up', 'def two_sum_too_early(', 'return []', { hint: 'For each number: store it, work out its partner, then look the partner up.' }),
                 ],
@@ -1205,7 +1296,7 @@ function subarraySumProof(nums: number[], T: number) {
     })();
     pattern({
         prep: prep.before, after: prep.after,
-        id: 'hash-map', title: "Remember what you've seen (hash map)", file: 'hash_map.py', source: HASH_MAP_SOURCE,
+        id: 'hash-map', title: "Remember what you've seen (hash map)", file: 'hash_map.py', source: HASH_MAP_SOURCE, structure: DIAGRAMS.main,
         input: { nums, target, sums, sumTarget }, trace: twoSum,
         sections: [
             S('ts-init', 'Nothing seen yet', 'def two_sum(', 'seen = {}', {

@@ -104,18 +104,15 @@
         "gap": "lg",
         "items": [
           {
-            "kind": "array",
-            "id": "nums",
-            "label": "nums",
-            "items": [2, 7, 11, 15],
-            "at": [0, 0]
-          },
-          {
-            "kind": "value",
-            "id": "target",
-            "label": "target",
-            "value": 9,
-            "at": [1, 0]
+            "kind": "map",
+            "id": "seen",
+            "label": "seen",
+            "header": ["value", "index"],
+            "dir": "row",
+            "at": [0, 0],
+            "entries": [
+              {"key": 2, "value": 0, "tone": "good"}
+            ]
           },
           {
             "kind": "value",
@@ -123,16 +120,22 @@
             "label": "need",
             "tex": "9 - 7 = 2",
             "tone": "accent",
-            "at": [1, 1]
+            "at": [1, 0]
           },
           {
-            "kind": "map",
-            "id": "seen",
-            "label": "seen  (value → index)",
-            "at": [0, 1],
-            "entries": [
-              {"key": 2, "value": 0, "tone": "good"}
-            ]
+            "kind": "array",
+            "id": "nums",
+            "label": "nums",
+            "labelAt": "left",
+            "items": [2, 7, 11, 15],
+            "at": [0, 1]
+          },
+          {
+            "kind": "value",
+            "id": "target",
+            "label": "target",
+            "value": 9,
+            "at": [1, 1]
           },
           {
             "kind": "value",
@@ -151,10 +154,8 @@
           {"targets": "nums.0", "tone": "good"}
         ],
         "links": [
-          {"from": "nums.1", "to": "need", "label": "target − x", "line": "dashed"},
           {"from": "need", "to": "seen.2.key", "label": "lookup", "tone": "accent"},
-          {"from": "seen.2.value", "to": "nums.0", "line": "dotted", "label": "index 0", "tone": "good"},
-          {"from": "seen.2.value", "to": "answer", "line": "dashed"}
+          {"from": "seen.2.value", "to": "nums.0", "line": "dotted", "tone": "good"}
         ],
         "caption": "Each number asks the map for its complement before adding itself."
       }
@@ -171,7 +172,8 @@
           {
             "kind": "map",
             "id": "cache",
-            "label": "map  (key → node)",
+            "label": "map",
+            "header": ["key", "node"],
             "dir": "row",
             "entries": [
               {
@@ -458,6 +460,7 @@
             "kind": "map",
             "id": "groups",
             "label": "map of arrays",
+            "header": ["parity", "numbers"],
             "entries": [
               {
                 "key": "even",

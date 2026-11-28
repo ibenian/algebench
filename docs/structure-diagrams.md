@@ -51,7 +51,8 @@ Open that lesson, then **Code → Structure**, and pick a file.
 
 Every shape has a `kind` and an `id`. Optional fields on any shape:
 
-- `label`: shown above the shape; a `value` shows it to its left.
+- `label`: shown above the shape; a `value` shows it to its left. `labelAt: "left"` puts any label to the
+  left, level with the first row, which keeps the space above free for links arriving from there.
 - `note`: shown small, below the shape.
 - `tone`: see Emphasis.
 - `at: [col, row]` and `span: [cols, rows]`: its place inside a grid.
@@ -68,7 +69,7 @@ Every shape has a `kind` and an `id`. Optional fields on any shape:
 | `stack` | `items`, bottom first; open at the top, with "top" marked | `s.<item>` |
 | `queue`, `deque` | `items`, front first, in a tube | `q.<item>` |
 | `matrix` | `rows` (a list of lists), `rowLabels`, `colLabels`, `indices` | `m.<row>`, `m.<row>.<col>` |
-| `map` | `entries: [{key, value}]`; `dir: row` puts the entries side by side | `m.<key>`, `m.<key>.key`, `m.<key>.value` |
+| `map` | `entries: [{key, value}]`, drawn as a titled table (the `label` is its title); `header: ["number", "index"]` names the columns (`false` for none); `dir: row` lays it on its side | `m.<key>`, `m.<key>.key`, `m.<key>.value` |
 | `list` | `items` (with `fields` for nodes like `[key ∣ val]`), `doubly`, `head`/`tail` (`true` or a label), `null: false` drops ∅ | `l.<node>`, `l.<node>.<field>` |
 | `tree` | `root: {value, children}`; with `binary: true`, `left`/`right` and `null` keeps an empty side | `t.<node>` |
 | `heap` | `items` in array order, drawn as the complete tree | `h.<position>` |

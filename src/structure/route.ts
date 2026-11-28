@@ -5,7 +5,7 @@
  * nodes, labels, earlier links). Ends sit on the elements' outlines; several links on one side share it out.
  */
 import type {Link, Side} from './model.js';
-import {type Anchor, type Pt, type Rect, boundaryPoint, center, dist, inflate, midway, sampleCubic, segmentHits, segmentsCross} from './geometry.js';
+import {type Anchor, type Pt, type Rect, boundaryPoint, center, dist, inflate, midway, overlaps, sampleCubic, segmentHits, segmentsCross} from './geometry.js';
 import {type Measure, type Obstacle, type Prim, arrowPrims} from './layout.js';
 
 const NORMAL: Record<Side, Pt> = {top: {x: 0, y: -1}, bottom: {x: 0, y: 1}, left: {x: -1, y: 0}, right: {x: 1, y: 0}};
@@ -93,9 +93,22 @@ export function routeLinks(links: Link[], anchors: Map<string, Anchor>, obstacle
         return [p0, {x: p0.x + NORMAL[sa].x * d, y: p0.y + NORMAL[sa].y * d}, {x: p1.x + NORMAL[sb].x * d, y: p1.y + NORMAL[sb].y * d}, p1];
     };
     /** Right-angled routes from side `sa` of a to side `sb` of b: L-shapes, Z-shapes, and detours around. */
-    const orthogonal = (a: Anchor, b: Anchor, sa: Side, sb: Side, oa: number, ob: number): Pt[][] => {
-        const p0 = port(a, sa, oa), p1 = port(b, sb, ob);
-        const q0 = {x: p0.x + NORMAL[sa].x * STUB, y: p0.y + NORMAL[sa].y * STUB}, q1 = {x: p1.x + NORMAL[sb].x * STUB, y: p1.y + NORMAL[sb].y * STUB};
+    /** How far a link runs straight out of a side before turning: past the end's own marks there (its index). */
+    const stubFor = (a: Anchor, side: Side, p: Pt, end: string): number => {
+        const n = NORMAL[side];
+        let len = STUB;
+        for (const o of obstacles) {
+            if (!o.owner.startsWith(end + '#')) continue;
+            const strip = n.y ? {x: p.x - 3, y: n.y > 0 ? p.y : p.y - 40, w: 6, h: 40} : {x: n.x > 0 ? p.x : p.x - 40, y: p.y - 3, w: 40, h: 6};
+            if (!overlaps(strip, o)) continue;
+            const far = n.y > 0 ? o.y + o.h - p.y : n.y < 0 ? p.y - o.y : n.x > 0 ? o.x + o.w - p.x : p.x - o.x;
+            len = Math.max(len, far + 8);
+        }
+        return len;
+    };
+    const orthogonal = (a: Anchor, b: Anchor, sa: Side, sb: Side, oa: number, ob: number, from: string, to: string): Pt[][] => {
+        const p0 = port(a, sa, oa), p1 = port(b, sb, ob), s0 = stubFor(a, sa, p0, from), s1 = stubFor(b, sb, p1, to);
+        const q0 = {x: p0.x + NORMAL[sa].x * s0, y: p0.y + NORMAL[sa].y * s0}, q1 = {x: p1.x + NORMAL[sb].x * s1, y: p1.y + NORMAL[sb].y * s1};
         const ys = [q0.y, q1.y, (q0.y + q1.y) / 2], xs = [q0.x, q1.x, (q0.x + q1.x) / 2];
         // Channels just outside everything in the way, above, below, left and right of it.
         const box = [a, b, ...obstacles].reduce((r, o) => ({x0: Math.min(r.x0, o.x), y0: Math.min(r.y0, o.y), x1: Math.max(r.x1, o.x + o.w), y1: Math.max(r.y1, o.y + o.h)}), {x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity});
@@ -104,8 +117,15 @@ export function routeLinks(links: Link[], anchors: Map<string, Anchor>, obstacle
         const routes: Pt[][] = [[p0, q0, {x: q1.x, y: q0.y}, q1, p1], [p0, q0, {x: q0.x, y: q1.y}, q1, p1]];
         for (const y of ys) routes.push([p0, q0, {x: q0.x, y}, {x: q1.x, y}, q1, p1]);
         for (const x of xs) routes.push([p0, q0, {x, y: q0.y}, {x, y: q1.y}, q1, p1]);
-        // A route must leave a and enter b outward from their sides, never doubling back over its stub.
-        return routes.map(simplify).filter(r => r.length >= 2);
+        // Detours around both ways: out to a side channel, along another, then in.
+        for (const x of xs) for (const y of ys) {
+            if (NORMAL[sa].x) routes.push([p0, q0, {x, y: q0.y}, {x, y}, {x: q1.x, y}, q1, p1]);
+            else routes.push([p0, q0, {x: q0.x, y}, {x, y}, {x, y: q1.y}, q1, p1]);
+        }
+        // A route leaves a and enters b outward from their sides, never doubling back over a stub.
+        const dot = (p: Pt, q: Pt, n: Pt) => (q.x - p.x) * n.x + (q.y - p.y) * n.y;
+        return routes.filter(r => dot(r[1]!, r[2]!, NORMAL[sa]) >= -0.5 && dot(r[r.length - 3]!, r[r.length - 2]!, NORMAL[sb]) <= 0.5)
+            .map(simplify).filter(r => r.length >= 2);
     };
 
     const choose = (from: string, to: string, link: Link, fixed?: {sa: Side; sb: Side; oa: number; ob: number}): Candidate => {
@@ -127,7 +147,7 @@ export function routeLinks(links: Link[], anchors: Map<string, Anchor>, obstacle
                 const c = curved(a, b, sa, sb, oa, ob), sampled = sampleCubic(c[0]!, c[1]!, c[2]!, c[3]!, 20);
                 cands.push({pts: c, kind: 'cubic', cost: cost(sampled, from, to) + 10 - (link.route === 'curved' ? 1e6 : 0), sides: [sa, sb]});
             }
-            if (link.route === 'auto' || link.route === 'orthogonal') for (const r of orthogonal(a, b, sa, sb, oa, ob))
+            if (link.route === 'auto' || link.route === 'orthogonal') for (const r of orthogonal(a, b, sa, sb, oa, ob, from, to))
                 cands.push({pts: r, kind: 'round', cost: cost(r, from, to) - (link.route === 'orthogonal' ? 1e6 : 0), sides: [sa, sb]});
         }
         if (!cands.length) {const s = straight(a, b); return {pts: s, kind: 'line', cost: 0};}
@@ -180,12 +200,18 @@ export function routeLinks(links: Link[], anchors: Map<string, Anchor>, obstacle
         // A link to several elements says its label once.
         if (f.link.label !== undefined && !labelled.has(f.link)) {
             labelled.add(f.link);
-            const {at} = midway(pts), size = 11, w = measure.text(f.link.label, size) + 8, h = size * 1.4;
-            let r = {x: at.x - w / 2, y: at.y - h / 2, w, h};
-            // Off the line's midpoint if that sits on something.
-            for (const dy of [0, -h, h, -2 * h, 2 * h]) {
-                const t = {...r, y: at.y - h / 2 + dy};
-                if (!obstacles.some(o => segmentHits({x: t.x, y: t.y + h / 2}, {x: t.x + w, y: t.y + h / 2}, o)) && !labels.some(l => segmentHits({x: t.x, y: t.y + h / 2}, {x: t.x + w, y: t.y + h / 2}, l))) {r = t;break;}
+            // On the line where it is clear of every outline and earlier label: the middle first, then along the
+            // line and to either side of it.
+            const size = 11, w = measure.text(f.link.label, size) + 8, h = size * 1.4;
+            const box = (at: Pt, dx: number, dy: number): Rect => ({x: at.x - w / 2 + dx, y: at.y - h / 2 + dy, w, h});
+            const clear = (r: Rect) => !obstacles.some(o => overlaps(r, inflate(o, 2))) && !labels.some(l => overlaps(r, inflate(l, 2)));
+            let r = box(midway(pts).at, 0, 0);
+            search: for (const t of [0.5, 0.35, 0.65, 0.2, 0.8]) {
+                const at = midway(pts, t).at;
+                for (const [dx, dy] of [[0, 0], [0, -h * 0.8], [0, h * 0.8], [w / 2 + 6, 0], [-w / 2 - 6, 0]] as const) {
+                    const c = box(at, dx, dy);
+                    if (clear(c)) {r = c;break search;}
+                }
             }
             labels.push(r);
             prims.push({t: 'rect', ...r, r: 3, cls: 'sv-label-bg'}, {t: 'text', x: r.x + w / 2, y: r.y + h / 2, text: f.link.label, size, cls: `sv-link-label${f.link.tone ? ` tone-${f.link.tone}` : ''}`, anchor: 'middle'});
