@@ -11,9 +11,11 @@ import textwrap
 from functools import cache
 
 import dspy
+from dspy.utils.exceptions import AdapterParseError
 from pydantic import BaseModel, Field, SerializeAsAny
 
 from backend.experts.llm_config import make_adapter, retry_on_parse_error, scoped_lm
+from backend.experts.microfeedback import Achievement, with_achievements
 from backend.experts.participants import speaker as speaker_of, spoken, with_participants
 from backend.util.model_errors import model_error_message
 
@@ -70,6 +72,8 @@ class CodeAssist(BaseModel):
     compare: bool = False
     #: A request to the lesson's AI chat to show the idea on the scene or its scratchpad, instead of steps here.
     show: str = ""
+    #: Pairing: conceptual achievements in the learner's code, to celebrate on it (checked by the handler).
+    achievements: list[Achievement] = Field(default_factory=list)
     #: Set when the CALL failed, so a crash isn't played as help.
     error: str = ""
 
@@ -84,10 +88,32 @@ class Assistant(dspy.Module):
             return self.predict(**inputs)
 
 
+#: Pairing's own context for microfeedback, after the rules every expert that celebrates shares.
+PAIR_ACHIEVEMENTS = ("While pairing, \"what they just wrote\" is the line they just finished (the one before `cursor`) "
+                     "and any other line they changed since `recent_turns`; your own steps are not theirs to be "
+                     "celebrated for. Celebrate it whatever your step says next, but never a line your step points at "
+                     "as wrong.")
+
+
 @cache
-def _assistant(canvas: bool = False, shared: bool = False) -> Assistant:
+def _assistant(canvas: bool = False, shared: bool = False, celebrate: bool = False) -> Assistant:
+    """The assistant's signature: with the code canvas, with invited participants, and (pairing) with microfeedback."""
     sig, step = (CodeAssistCanvasSig, CanvasStep) if canvas else (CodeAssistSig, AssistStep)
-    return Assistant(with_participants(sig, step, SHARED_KEYBOARD) if shared else sig)
+    sig = with_participants(sig, step, SHARED_KEYBOARD) if shared else sig
+    return Assistant(with_achievements(sig, PAIR_ACHIEVEMENTS) if celebrate else sig)
+
+
+def _ask(scope: str, canvas: bool, shared: bool, celebrate: bool, inputs: dict):
+    """One turn from the model, re-asked on a response that can't be read. Microfeedback is a bonus, never worth the
+    turn: when the answer still can't be read with achievements, it is asked once more without them."""
+    try:
+        return retry_on_parse_error(lambda: _assistant(canvas, shared, celebrate)(scope=scope, **inputs), label="code_assist")
+    except AdapterParseError:
+        if not celebrate:
+            raise
+        log.warning("code_assist: unreadable with achievements; asking again without them")
+        plain = {k: v for k, v in inputs.items() if k != "achieved"}
+        return retry_on_parse_error(lambda: _assistant(canvas, shared, False)(scope=scope, **plain), label="code_assist")
 
 
 def _clean(text) -> str:
@@ -269,15 +295,17 @@ def assist_code(scope: str, editor_text: str = "", canvas: bool = False, marks: 
     ids, when ``inputs`` brief them (``participants``): each step names who says it."""
     shared = bool(speakers) and bool(inputs.get("participants"))
     speakers = speakers if shared else None
+    # Microfeedback rides on a turn that is told what was celebrated already (pairing).
+    celebrate = "achieved" in inputs
     if marks:
         try:
-            out = retry_on_parse_error(lambda: _assistant(canvas, shared)(scope=scope, **inputs), label="code_assist")
+            out = _ask(scope, canvas, shared, celebrate, inputs)
         except Exception as e:
             log.exception("code_assist: the model call failed")
             return CodeAssist(error=model_error_message(e) or f"{CALL_FAILED} ({type(e).__name__})")
         return CodeAssist(plan=_clean(out.plan), steps=marked_steps(out.steps, speakers), closing=_clean(out.closing))
     try:
-        out = retry_on_parse_error(lambda: _assistant(canvas, shared)(scope=scope, **inputs), label="code_assist")
+        out = _ask(scope, canvas, shared, celebrate, inputs)
         partial = [] if scope in ("narrate", "hunt", "lines") else partial_steps(out.steps, editor_text)
         if partial:
             log.info("code_assist: step(s) %s sent part of the editor; asking again", partial)
@@ -285,11 +313,12 @@ def assist_code(scope: str, editor_text: str = "", canvas: bool = False, marks: 
                      f"(Your last answer's step(s) {', '.join(map(str, partial))} left out lines of the editor without "
                      "listing them in `erase`. Each step's `code` must be the WHOLE editor: every line, changed only "
                      "where the step types.)"]))}
-            out = retry_on_parse_error(lambda: _assistant(canvas, shared)(scope=scope, **again), label="code_assist")
+            out = _ask(scope, canvas, shared, celebrate, again)
     except Exception as e:
         log.exception("code_assist: the model call failed")
         return CodeAssist(error=model_error_message(e) or f"{CALL_FAILED} ({type(e).__name__})")
     # Narrating types nothing; a fix shows the fix, not a new slip on the way to it.
     steps = clean_steps(out.steps, talk_only=scope in ("narrate", "hunt"), drafts=scope not in ("fix", "narrate", "pair", "plant", "hunt"), editor=editor_text, speakers=speakers)
     return CodeAssist(plan=_clean(out.plan), steps=steps[:STEP_LIMIT.get(scope, MAX_STEPS) + (SHARED_EXTRA_STEPS if speakers else 0)], closing=_clean(out.closing),
-                      complete=bool(getattr(out, "complete", False)), needs_fix=bool(getattr(out, "needs_fix", False)), answered=bool(getattr(out, "answered", False)), compare=getattr(out, "compare", False) is True, show=_request(getattr(out, "show", "")))
+                      complete=bool(getattr(out, "complete", False)), needs_fix=bool(getattr(out, "needs_fix", False)), answered=bool(getattr(out, "answered", False)), compare=getattr(out, "compare", False) is True, show=_request(getattr(out, "show", "")),
+                      achievements=[a for a in (getattr(out, "achievements", None) or []) if isinstance(a, Achievement)] if celebrate else [])

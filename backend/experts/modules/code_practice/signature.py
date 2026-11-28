@@ -8,6 +8,9 @@ from __future__ import annotations
 import dspy
 from pydantic import BaseModel, ConfigDict, Field
 
+from backend.experts.microfeedback import with_achievements
+from backend.experts.participants import ENSEMBLE, JUMPS_IN
+
 
 class LineNote(BaseModel):
     """A remark on one line of what the learner typed."""
@@ -16,6 +19,15 @@ class LineNote(BaseModel):
 
     line: int = Field(description="the line number in the learner's code, from 1")
     note: str = Field(description="one short sentence on what is wrong or missing on that line")
+
+
+class Remark(BaseModel):
+    """A short line an invited participant says after the coach's review, in its own role."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    speaker: str = Field(description="the id of one of `participants`")
+    say: str = Field(description="what it says: one or two short sentences, first person, in its role and attitude")
 
 
 class CodePracticeSig(dspy.Signature):
@@ -99,6 +111,22 @@ class CodePracticeSig(dspy.Signature):
     they are getting right. Empty otherwise, and always empty when
     `presenter` is off.
 
+    `participants` are others the learner invited into the session (one per
+    line: `id: name (role): what they do`, then their attitude); empty when
+    there are none, and then `remarks` is []. You are the coach and lead:
+    the review is yours. A participant may add a remark after it, in its own
+    role and attitude: a Skeptic asks for the edge case that would break the
+    line just written, a Curious Student asks why it works, a Critic weighs a
+    choice, any of them may react to an achievement. Its line and your review
+    make one exchange: it takes up what you said or what was just written,
+    adds something of its own (never your review again in other words), and
+    stays as correct as you are (never calls wrong code right or right code
+    wrong). It is a question or a thought for the learner to weigh, never
+    the code to write next nor the answer to `direction`, and with hints off
+    it doesn't point ahead either. One or two short sentences, first person,
+    no name or label inside. Usually none or one remark; at most two, from
+    different participants.
+
     Code can't be run here: nothing in this lesson executes it, and the learner has only this editor. Never
     suggest running, executing or testing it. To check code, they trace it by hand, walking an input through the
     lines.
@@ -125,6 +153,9 @@ class CodePracticeSig(dspy.Signature):
         desc="reference lines of the section no typed line stands for yet, by line (found by analysis); may be empty")
     open_issues: str = dspy.InputField(
         desc="issues from your earlier reviews still open on untouched lines, by line; may be empty")
+    participants: str = dspy.InputField(
+        desc="others invited into the session, one per line: `id: name (role): what they do` and their attitude, "
+             "sometimes with a director's note; empty when none")
     notes: str = dspy.InputField(
         desc="the learner's new comments, by line (after the first review only those on changed lines): "
              "explanations or questions to you; may be empty")
@@ -152,9 +183,23 @@ class CodePracticeSig(dspy.Signature):
         desc="true when a new note asks to see or go through how their code differs from the reference (a comparison, a diff, "
              "'how close am I to the original?'): the editor has its own Compare for that, and it opens instead of this "
              "review. False for everything else, a question about one line included")
+    remarks: list[Remark] = dspy.OutputField(
+        desc="short lines invited participants say after your review, in their roles, as a JSON list; [] when "
+             "`participants` is empty or none has something worth adding (usually none or one, at most two)")
     show: str = dspy.OutputField(
         desc="with the presenter on, and only for a real conceptual gap: a request in English to the AI chat "
              "to explain a concept by showing it on the scene or the scratchpad; empty almost always")
 
+
+#: The participants' remarks follow what every shared session does (the remarks they made are in `participants`).
+CodePracticeSig = CodePracticeSig.with_instructions(
+    f"{CodePracticeSig.instructions}\n"
+    + ENSEMBLE.replace("in `recent_turns` or the conversation", "in what `participants` says they already said")
+    + "\n" + JUMPS_IN)
+#: Microfeedback: the rules every expert that celebrates shares, with what "what they just wrote" means in a review.
+CodePracticeSig = with_achievements(CodePracticeSig, (
+    "In a review, \"what they just wrote\" is the + lines on a follow-up (everything on a first review), and an "
+    "achievement may be on a line just before `section` (the learner moves on to the next section as they finish a "
+    "line), whatever the section's verdict. A line you have a note on is still wrong."))
 
 INPUT_FIELDS = tuple(CodePracticeSig.input_fields)

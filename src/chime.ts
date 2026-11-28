@@ -1,29 +1,48 @@
 /**
- * Join and leave signals, as in a conference call: two soft notes, rising as a participant joins and falling as one
- * leaves. Synthesized (no audio files), at the speech volume, and silent while speech is muted.
+ * Short synthesized cues (no audio files), at the speech volume and silent while speech is muted.
+ *
+ * - join / leave: as in a conference call, two soft notes a fifth apart, rising as a participant joins and falling
+ *   as one leaves.
+ * - achieve: microfeedback's (code-microfeedback.ts), unlike those on purpose: a quick, quieter sparkle of three
+ *   bell-like notes rising up a major chord, so a celebration is never heard as someone joining.
  */
 
 let ctx: AudioContext | null = null;
 
-/** C6 and G5 (a fifth apart): bright enough to notice over speech, soft enough not to startle. */
-const NOTES = {join: [784, 1046.5], leave: [1046.5, 784]} as const;
+interface Cue {
+    notes: readonly number[];
+    /** Seconds between two notes, and how long each rings. */
+    step: number; ring: number;
+    wave: OscillatorType;
+    /** How loud, at full speech volume. */
+    peak: number;
+}
 
-export function playChime(kind: keyof typeof NOTES): void {
+const CUES = {
+    /** G5 and C6: bright enough to notice over speech, soft enough not to startle. */
+    join: {notes: [784, 1046.5], step: 0.13, ring: 0.42, wave: 'sine', peak: 0.18},
+    leave: {notes: [1046.5, 784], step: 0.13, ring: 0.42, wave: 'sine', peak: 0.18},
+    /** E6, G♯6, B6: a fast major arpeggio, a triangle wave's bell, short and soft: a small moment. */
+    achieve: {notes: [1318.5, 1661.2, 1975.5], step: 0.065, ring: 0.3, wave: 'triangle', peak: 0.09},
+} as const satisfies Record<string, Cue>;
+
+export function playChime(kind: keyof typeof CUES): void {
     const volume = window.algebenchSpeechVolume?.() ?? 0.5;
     if (volume <= 0) return;
+    const cue: Cue = CUES[kind];
     try {
         ctx ??= new AudioContext();
         if (ctx.state === 'suspended') void ctx.resume();
-        const t0 = ctx.currentTime + 0.02, peak = 0.18 * volume;
-        NOTES[kind].forEach((freq, i) => {
+        const t0 = ctx.currentTime + 0.02, peak = cue.peak * volume;
+        cue.notes.forEach((freq, i) => {
             const osc = ctx!.createOscillator(), gain = ctx!.createGain();
-            osc.type = 'sine';osc.frequency.value = freq;
-            const at = t0 + i * 0.13;
+            osc.type = cue.wave;osc.frequency.value = freq;
+            const at = t0 + i * cue.step;
             gain.gain.setValueAtTime(0, at);
-            gain.gain.linearRampToValueAtTime(peak, at + 0.015);
-            gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.42);
+            gain.gain.linearRampToValueAtTime(peak, at + 0.012);
+            gain.gain.exponentialRampToValueAtTime(0.0001, at + cue.ring);
             osc.connect(gain).connect(ctx!.destination);
-            osc.start(at);osc.stop(at + 0.45);
+            osc.start(at);osc.stop(at + cue.ring + 0.03);
         });
-    } catch { /* no audio here: the strip still shows who joined */ }
+    } catch { /* no audio here: what it marks is still shown */ }
 }

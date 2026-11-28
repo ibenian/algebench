@@ -14,7 +14,9 @@ import re
 from backend.experts.modules.code_practice.intent import review_code
 from backend.experts.registry import register_handler
 
-from backend.experts.modules.code_practice.signature import LineNote
+from backend.experts.microfeedback import achieved_input, select_achievements
+from backend.experts.modules.code_practice.signature import LineNote, Remark
+from backend.experts.participants import brief, chip_in_cue, known, speaker
 
 from .models import CodePracticeRequest
 from .names import undefined_names
@@ -134,6 +136,34 @@ def missing_lines(req: CodePracticeRequest) -> list[tuple[int, str]]:
             and not lines[n - req.first_line].lstrip().startswith(("#", "//"))]
 
 
+#: At most this many participants' remarks after a review, each this long.
+MAX_REMARKS = 2
+MAX_REMARK_CHARS = 300
+
+
+def cast_inputs(req: CodePracticeRequest) -> str:
+    """The invited participants for the coach, and now and then a nudge for one to add a remark; empty when none."""
+    if not known(req.participants):
+        return ""
+    heard = [" ".join(h.split())[:400] for h in req.heard if h.strip()]
+    said = ("Already said by them on this code (never again, by the same voice or another, nor the same idea in other "
+            "words; build on it or say something new):\n" + "\n".join(heard)) if heard else ""
+    return "\n".join(filter(None, [brief(req.participants), said,
+                                   chip_in_cue(req.participants, as_what="a remark, its id as `speaker`")]))
+
+
+def select_remarks(found: list[Remark], req: CodePracticeRequest) -> list[Remark]:
+    """The participants' remarks kept: by an invited participant (each one once), something said, at most ``MAX_REMARKS``."""
+    ids, kept, spoke = {p.id for p in known(req.participants)}, [], set()
+    for r in found:
+        who, say = speaker(r.speaker, ids), " ".join(r.say.split())
+        if not who or who in spoke or not say:
+            continue
+        spoke.add(who)
+        kept.append(Remark(speaker=who, say=say[:MAX_REMARK_CHARS]))
+    return kept[:MAX_REMARKS]
+
+
 def render_inputs(req: CodePracticeRequest) -> dict:
     """The coach's inputs, all ``str``, in the reference file's own line numbers."""
     lines = req.expected.split("\n")
@@ -170,6 +200,8 @@ def render_inputs(req: CodePracticeRequest) -> dict:
         "name_issues": "\n".join(f"line {line}: {msg}" for line, msg in undefined_names(req.typed, req.expected, req.language)),
         "missing": "\n".join(f"line {n}: {text}" for n, text in missing_lines(req)),
         "open_issues": "\n".join(f"line {n.line}: {n.note}" for n in carried_notes(req.previous, req.typed, req.open_notes)),
+        "participants": cast_inputs(req),
+        "achieved": achieved_input(req.achieved),
     }
 
 
@@ -202,12 +234,22 @@ def code_practice(req: CodePracticeRequest) -> dict:
         review.score = min(review.score, 90)
         if review.verdict == "correct":
             review.verdict = "close"
+    review.remarks = select_remarks(review.remarks, req)
+    # A line the review has a note on is still wrong; a follow-up celebrates only what changed. The verdict is not a
+    # gate: it judges the focused section, and the line just finished may be in the one before it.
+    review.achievements = select_achievements(review.achievements, req.typed, req.achieved,
+                                              {n.line for n in review.line_notes}, focus)
     if not req.present:
         # No presenter to show it: the coach explains in words.
         review.show = ""
     if not req.hints:
         # Asked for no guidance: what to write next is never shown, whatever the model said.
         review.direction = ""
-    log.info("%s %s: %d%% (%s), %d note(s)", LOG_TAG, req.section.title if req.section else "whole block",
-             review.score, review.verdict, len(review.line_notes))
+    log.info("%s %s: %d%% (%s), %d note(s), %d achievement(s), %d remark(s)", LOG_TAG, req.section.title if req.section else "whole block",
+             review.score, review.verdict, len(review.line_notes), len(review.achievements), len(review.remarks))
+    for a in review.achievements:
+        log.info("%s   ✦ [%d] %s (line %d%s%s): %s", LOG_TAG, a.importance, a.concept, a.line,
+                 f"-{a.end_line}" if a.end_line else "", f", {a.text!r}" if a.text else "", a.message)
+    for r in review.remarks:
+        log.info("%s   💬 %s: %s", LOG_TAG, r.speaker, r.say)
     return {"result": review.model_dump(exclude={"error", "compare"})}

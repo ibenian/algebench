@@ -153,7 +153,7 @@ def _assist_req(**kw) -> CodeAssistRequest:
 
 
 def _assistant(steps, asked):
-    return lambda canvas=False, shared=False: asked.append(shared) or (lambda **_: SimpleNamespace(plan="Plan.", steps=steps, closing="Over to you."))
+    return lambda canvas=False, shared=False, celebrate=False: asked.append(shared) or (lambda **_: SimpleNamespace(plan="Plan.", steps=steps, closing="Over to you."))
 
 
 def test_type_along_without_participants_is_unchanged(monkeypatch):
@@ -239,7 +239,7 @@ def test_type_along_leaving_a_participant_out_is_asked_again(monkeypatch):
                [Spoken(say="Sum it.", code="def f(xs):\n    return sum(xs)"), Spoken(say="And empty?", speaker="skeptic"), Spoken(say="Zero.")]]
     requests = []
 
-    def assistant(canvas=False, shared=False):
+    def assistant(canvas=False, shared=False, celebrate=False):
         return lambda **inputs: requests.append(inputs["request"]) or SimpleNamespace(plan="Plan.", steps=answers[len(requests) - 1], closing="Done.")
     monkeypatch.setattr(ca_intent, "_assistant", assistant)
     out = ca.code_assist(_assist_req(participants=[SKEPTIC]))["result"]["steps"]

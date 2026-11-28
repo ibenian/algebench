@@ -630,6 +630,10 @@ class LineAdapter(ChatAdapter):
         self.check_annotation(field, annotation)
         item = _list_item_type(annotation)
         if item is not None:
+            # No items: nothing under the marker, as told; or the bare "[]" a model writes from habit, which can
+            # only mean the empty list (an item is never written as brackets in this format).
+            if text.strip() in ("", "[]"):
+                return []
             if _has_parts(item):
                 return self.parse_items(field, text, item)
             if _is_model(item):
@@ -689,10 +693,10 @@ class LineAdapter(ChatAdapter):
             return self.describe_items(name, item)
         if item is not None and _is_model(item):
             return (f"[[ ## {name} ## ]]\n"
-                    f"  # one block per item, blank line between blocks:\n"
+                    f"  # one block per item, blank line between blocks; with no items, write nothing under it:\n"
                     f"{keys_of(item)}")
         if item is not None:
-            return f"[[ ## {name} ## ]]\n  # one item per line"
+            return f"[[ ## {name} ## ]]\n  # one item per line; with no items, write nothing under it"
         inner = _unwrap_optional(annotation)
         if _has_parts(inner):
             return self.describe_items(name, inner, single=True)
