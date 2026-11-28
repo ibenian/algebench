@@ -42609,6 +42609,7 @@ function setupCodePractice() {
 		if (recording) recording.prepare = prepare;
 	}
 	function endRecording() {
+		if (recording?.steps.length) recording.replay?.remove();
 		recording = null;
 		recordAct = null;
 	}
@@ -42625,6 +42626,7 @@ function setupCodePractice() {
 		btn.innerHTML = "<svg viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" aria-hidden=\"true\"><path d=\"M3 12a9 9 0 1 0 3-6.7\"/><path d=\"M3 4v5h5\"/></svg><span>Replay</span>";
 		btn.addEventListener("click", () => void (turn.steps.some((r) => r.after !== null && r.after !== r.before) ? replayFrom(turn, 0) : replayTurn(turn.said, turn.prepare)));
 		body.append(btn);
+		turn.replay = btn;
 	}
 	async function replayTurn(said, prepare) {
 		if (!current || assisting) return;
@@ -42684,6 +42686,7 @@ function setupCodePractice() {
 		if (turn.prepare && !turn.prepare()) return;
 		const steps = turn.steps.slice(first), end = (r) => r.to < 0 ? turn.said.length : r.to;
 		const typed = (r) => r.after !== null && r.after !== r.before;
+		if (!steps.some(typed)) return replayTurn(turn.said.slice(first ? steps[0].from : 0), turn.prepare);
 		if (window.algebenchTTSActive?.()) window.algebenchStopTTS?.();
 		const run = ++assistSeq;
 		assisting = run;

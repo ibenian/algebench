@@ -1914,12 +1914,17 @@ export function setupCodePractice(): void {
      */
     /** A line said in a turn, kept for its replay: its words, where they went, what it did, and who said it. */
     interface Said { text: string; into: HTMLElement; act?: () => unknown; who?: Participant | null }
-    interface Recorded { said: Said[]; prepare: (() => boolean) | null; steps: StepRecord[] }
+    interface Recorded { said: Said[]; prepare: (() => boolean) | null; steps: StepRecord[]; replay?: HTMLElement }
     let recording: Recorded | null = null, recordAct: (() => unknown) | null = null, replaying = false;
     function startRecording(prepare: (() => boolean) | null) { recording = {said: [], prepare, steps: []};recordAct = null; }
     /** What puts the view back for this turn's replay, once it is known (a comparison, after it is shown). */
     function setRecordPrepare(prepare: () => boolean) { if (recording) recording.prepare = prepare; }
-    function endRecording() { recording = null;recordAct = null; }
+    function endRecording() {
+        // A turn with steps has a replay on each: the first step's plays the whole turn, opening words included, so the
+        // turn's own Replay would say the same thing twice. It stays on a turn without steps (a quiz, a reply alone).
+        if (recording?.steps.length) recording.replay?.remove();
+        recording = null;recordAct = null;
+    }
     /**
      * The turn's Replay button, on its first message as soon as its first words are there: stopped partway, the turn
      * still has it, and it plays the turn from the start (as far as it got).
@@ -1932,7 +1937,7 @@ export function setupCodePractice(): void {
         btn.innerHTML = '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg><span>Replay</span>';
         // A turn that changed the code plays again with its code changes, from where it started.
         btn.addEventListener('click', () => void (turn.steps.some(r => r.after !== null && r.after !== r.before) ? replayFrom(turn, 0) : replayTurn(turn.said, turn.prepare)));
-        body.append(btn);
+        body.append(btn);turn.replay = btn;
     }
     async function replayTurn(said: Said[], prepare: (() => boolean) | null) {
         if (!current || assisting) return;
@@ -1983,6 +1988,8 @@ export function setupCodePractice(): void {
         if (turn.prepare && !turn.prepare()) return;
         const steps = turn.steps.slice(first), end = (r: StepRecord) => r.to < 0 ? turn.said.length : r.to;
         const typed = (r: StepRecord) => r.after !== null && r.after !== r.before;
+        // Nothing typed from here on: words and pointing alone, and the learner's code is left as it is now.
+        if (!steps.some(typed)) return replayTurn(turn.said.slice(first ? steps[0]!.from : 0), turn.prepare);
         if (window.algebenchTTSActive?.()) window.algebenchStopTTS?.();
         const run = ++assistSeq;assisting = run;replaying = true;
         clearTimeout(idle);reviewSeq++;
