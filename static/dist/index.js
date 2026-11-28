@@ -32252,12 +32252,21 @@ function setupCodePanel() {
 		returns = /* @__PURE__ */ new Map();
 		if (ref) {
 			const target = resolveCodeRef(files, ref, evaluate);
+			const named = target ? null : files.find((f) => f.id === ref.file);
+			if (named) {
+				if ((entering || named !== followed) && named !== selected) {
+					followed = named;
+					open(named);
+					return;
+				}
+				followed = named;
+			}
 			if (target && (entering || target.file !== followed) && target.file !== selected) {
 				followed = target.file;
 				open(target.file);
 				return;
 			}
-			followed = target?.file;
+			if (!named) followed = target?.file;
 			if (target && target.file === selected) {
 				lines = /* @__PURE__ */ new Set([target.line]);
 				runMoves(scene, ref);

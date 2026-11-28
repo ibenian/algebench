@@ -641,8 +641,15 @@ export function setupCodePanel(): void {
         returns=new Map();
         if(ref){
             const target=resolveCodeRef(files,ref,evaluate);
+            // A codeRef naming a file with no running line (line 0) still opens that file, unmarked: a step
+            // about a file rather than a run through it.
+            const named=target?null:files.find(f=>f.id===ref.file);
+            if(named){
+                if((entering||named!==followed)&&named!==selected){followed=named;open(named);return;}
+                followed=named;
+            }
             if(target&&(entering||target.file!==followed)&&target.file!==selected){followed=target.file;open(target.file);return;}
-            followed=target?.file;
+            if(!named)followed=target?.file;
             if(target&&target.file===selected){
                 lines=new Set([target.line]);
                 runMoves(scene!,ref);

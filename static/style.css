@@ -7273,7 +7273,8 @@ body.code-fullscreen #viewport { visibility: hidden; }
   --tone-good: #45b072; --tone-warn: #d6a33a; --tone-bad: #dc5d55; --tone-info: #5296e0; --tone-muted: var(--muted-color);
   font-family: var(--font-body); color: var(--text-color);
 }
-.sv-figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+/* Centered while it fits; wider than its pane (it never shrinks below 80%), it starts at the left edge and the pane scrolls. */
+.sv-figure { margin: 0; display: flex; flex-direction: column; align-items: safe center; gap: 6px; }
 .sv-title { align-self: flex-start; font: 600 11px var(--font-body); letter-spacing: .06em; text-transform: uppercase; color: var(--muted-color); }
 .sv-caption { font: 12px var(--font-body); color: var(--muted-color); align-self: flex-start; }
 .sv-svg { max-width: 100%; height: auto; overflow: visible; font-family: var(--font-body); }

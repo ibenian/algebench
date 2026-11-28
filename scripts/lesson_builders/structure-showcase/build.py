@@ -1,4 +1,4 @@
-"""Build scenes/draft/structure-showcase.json: code files whose Structure tab shows each kind of diagram.
+"""Build scenes/draft/structure-showcase.json: code files whose Structure tab shows each kind of diagram, one step each.
 
 The diagrams are the reference examples for structure diagrams (docs/structure-diagrams.md): a component showcase
 and algorithm sketches (Two Sum, LRU cache, binary search, BFS, heap, Kadane). Run with
@@ -299,20 +299,41 @@ code("showcase/primitives.py", """
     ],
 })
 
-LESSON = {
-    "title": "Structure diagrams",
-    "codeFiles": FILES,
-    "scenes": [{
-        "id": "structures",
-        "title": "Structure diagrams",
-        "description": "Open the Code tab, then Structure, and pick a file.",
-        "markdown": "# Structure diagrams\n\nEach file in the **Code** tab carries a structure diagram, authored as JSON in the lesson "
-                    "(`codeFiles[].structure`). Open **Code → Structure** and pick a file: `sketches/` holds algorithm "
-                    "sketches, `showcase/` every component and connection style.",
+# The diagrams authored in other lessons, carried over as they are (that lesson's builder stays their source).
+PATTERNS = ROOT / "scenes" / "draft" / "common-algorithm-patterns.json"
+BORROWED = [{**f, "id": f"patterns-{f['id']}", "path": f"from-patterns/{f['path']}"}
+            for f in json.loads(PATTERNS.read_text())["codeFiles"] if f.get("structure")]
+BORROWED = [{k: v for k, v in f.items() if k in ("id", "path", "language", "source", "structure")} for f in BORROWED]
+FILES += BORROWED
+
+
+def scene(scene_id: str, title: str, intro: str, files: list[dict]) -> dict:
+    """One step per diagram; each step names its file, so the Code panel opens it as the step is entered."""
+    return {
+        "id": scene_id, "title": title, "description": intro,
+        "markdown": f"# {title}\n\n{intro}\n\nOpen **Code → Structure**: each step opens its file there.",
         "range": [[-4, 4], [-3, 3], [-2, 2]],
         "camera": {"position": [0, 0, 10], "target": [0, 0, 0]},
         "elements": [],
-    }],
+        # lineExpr 0 names the file without marking a line as running: these files are only read.
+        "codeRef": {"file": files[0]["id"], "lineExpr": "0"},
+        "steps": [{"id": f["id"], "title": f["structure"].get("title", f["path"]), "description": f["path"],
+                   "codeRef": {"file": f["id"], "lineExpr": "0"}} for f in files],
+    }
+
+
+by_dir = lambda d: [f for f in FILES if f["path"].startswith(d)]
+LESSON = {
+    "title": "Structure diagrams",
+    "codeFiles": FILES,
+    "scenes": [
+        scene("sketches", "Algorithm sketches", "Algorithms drawn as cheat-sheet sketches: Kadane, Two Sum, LRU cache, "
+              "binary search, BFS, and a heap read both as a tree and as an array.", by_dir("sketches/")),
+        scene("components", "Component showcase", "Every kind of structure, the free-form primitives, and each "
+              "connection style.", by_dir("showcase/")),
+        scene("patterns", "From the patterns lesson", "The diagrams of the Common algorithm patterns lesson "
+              "(prefix sum, hash map), as that lesson shows them.", BORROWED),
+    ],
 }
 
 text = dumps_compact_leaves(LESSON) + "\n"
