@@ -832,6 +832,36 @@
         {"line": 4, "col": 13, "endCol": 28, "text": "`1`, `2`, …, `n`: the end of a range is left out, so `n + 1` is what makes `m` reach `n`."},
         {"line": 5, "col": 15, "endCol": 20, "text": "The first `m` numbers sit at indices `0` to `m - 1`. A count is always one more than the last index it covers."}
       ],
+      "structure": {
+        "title": "nums, and prefix below it: what prefix[3] covers",
+        "gap": "lg",
+        "items": [
+          {
+            "kind": "array",
+            "id": "nums",
+            "label": "nums",
+            "items": [3, 1, 4, 1, 5, 9, 2, 6]
+          },
+          {
+            "kind": "array",
+            "id": "prefix",
+            "items": [0, 3, 4, 8, 9, 14, 23, 25, 31]
+          }
+        ],
+        "ranges": [
+          {"from": "nums.0", "to": "nums.2", "label": "the first 3 numbers", "side": "top", "tone": "accent"}
+        ],
+        "pointers": [
+          {"to": "prefix.3", "label": "m = 3", "side": "bottom", "tone": "accent"}
+        ],
+        "highlights": [
+          {"targets": "prefix.3", "tone": "accent"}
+        ],
+        "links": [
+          {"from": "nums.2", "to": "prefix.3", "line": "dotted", "tone": "accent", "label": "last index m − 1"}
+        ],
+        "caption": "prefix[3] = 3 + 1 + 4 = 8. It stops at index 2, one before 3."
+      },
       "locations": [
         {"line": 2, "scene": "prefix-sum", "step": "prep-prefix-indices", "snapshot": 0, "label": "Prep: what prefix[m] covers · n = 8 numbers, at indices 0 to 7."},
         {"line": 3, "scene": "prefix-sum", "step": "prep-prefix-indices", "snapshot": 1, "label": "Prep: what prefix[m] covers · prefix has n + 1 = 9 entries, at indices 0 to 8: one more than nums. prefix[0] stays 0, the sum of no numbers."},
@@ -880,6 +910,47 @@
         {"line": 2, "col": 11, "endCol": 20, "text": "The off-by-one: `prefix[j]` is the sum of `nums[0..j-1]`, so it stops before index `j`."},
         {"line": 6, "col": 11, "endCol": 24, "text": "The sum of `nums[0..j]`: through index `j`, which the range includes."}
       ],
+      "structure": {
+        "title": "range_sum(prefix, 2, 5): one index off, then fixed",
+        "gap": "lg",
+        "items": [
+          {
+            "kind": "array",
+            "id": "nums",
+            "label": "nums",
+            "items": [3, 1, 4, 1, 5, 9, 2, 6]
+          },
+          {
+            "kind": "array",
+            "id": "prefix",
+            "items": [0, 3, 4, 8, 9, 14, 23, 25, 31],
+            "label": "prefix"
+          },
+          {
+            "kind": "group",
+            "id": "results",
+            "layout": "column",
+            "align": "start",
+            "gap": "sm",
+            "items": [
+              {"kind": "value", "id": "wrong", "label": "prefix[j] − prefix[i]", "tex": "\\text{prefix}[5] - \\text{prefix}[2] = 14 - 4 = 10", "tone": "bad"},
+              {"kind": "value", "id": "fixed", "label": "prefix[j + 1] − prefix[i]", "tex": "\\text{prefix}[6] - \\text{prefix}[2] = 23 - 4 = 19", "tone": "good"}
+            ]
+          }
+        ],
+        "ranges": [
+          {"from": "nums.2", "to": "nums.5", "label": "nums[2..5] = 19", "side": "top", "tone": "accent"}
+        ],
+        "pointers": [
+          {"to": "prefix.2", "label": "i", "side": "bottom"},
+          {"to": "prefix.5", "label": "j", "side": "bottom", "tone": "bad"},
+          {"to": "prefix.6", "label": "j + 1", "side": "bottom", "tone": "good"}
+        ],
+        "highlights": [
+          {"targets": "nums.5", "tone": "bad", "style": "outline"}
+        ],
+        "caption": "prefix[5] stops before nums[5], so the wrong sum misses 9."
+      },
       "locations": [
         {"line": 1, "scene": "prefix-sum", "step": "prep-range-off-by-one", "snapshot": 0, "label": "Prep: one index off, then fixed · Asked for the sum of nums[2..5], both ends included: 4 + 1 + 5 + 9 = 19."},
         {"line": 2, "scene": "prefix-sum", "step": "prep-range-off-by-one", "snapshot": 1, "label": "Prep: one index off, then fixed · prefix[j] = prefix[5] is the sum of nums[0..4]: it stops BEFORE index 5. So this returns 10, the sum of nums[2..4], and nums[5] = 9 is lost. No error, and index 5 is a valid entry of prefix."},
@@ -1749,6 +1820,39 @@
         {"line": 8, "col": 27, "endCol": 36, "text": "The sum of `nums[0..i-1]`: everything before the range, which the subtraction removes."},
         {"line": 3, "endLine": 4, "text": "One pass over `nums`, each step appending the previous total plus the next number. After it, `prefix` holds every running total."}
       ],
+      "structure": {
+        "title": "Running totals: range_sum(prefix, 2, 5)",
+        "gap": "lg",
+        "items": [
+          {
+            "kind": "array",
+            "id": "nums",
+            "label": "nums",
+            "items": [3, 1, 4, 1, 5, 9, 2, 6]
+          },
+          {
+            "kind": "array",
+            "id": "prefix",
+            "items": [0, 3, 4, 8, 9, 14, 23, 25, 31],
+            "note": "prefix: n + 1 running totals, prefix[0] = 0"
+          },
+          {"kind": "value", "id": "answer", "label": "range_sum(prefix, 2, 5)", "tex": "\\text{prefix}[6] - \\text{prefix}[2] = 23 - 4 = 19", "tone": "good"}
+        ],
+        "ranges": [
+          {"from": "nums.0", "to": "nums.5", "label": "prefix[6] = sum of nums[0..5]", "side": "top", "tone": "good"},
+          {"from": "nums.0", "to": "nums.1", "label": "prefix[2]", "side": "top", "tone": "warn"},
+          {"from": "nums.2", "to": "nums.5", "style": "shade", "tone": "accent"}
+        ],
+        "highlights": [
+          {"targets": "prefix.6", "tone": "good"},
+          {"targets": "prefix.2", "tone": "warn"}
+        ],
+        "links": [
+          {"from": "nums.5", "to": "prefix.6", "line": "dotted", "tone": "good"},
+          {"from": "nums.1", "to": "prefix.2", "line": "dotted", "tone": "warn"}
+        ],
+        "caption": "The total through nums[5] minus the total before nums[2] leaves nums[2..5] = 19."
+      },
       "locations": [
         {"line": 2, "scene": "prefix-sum", "step": "run", "snapshot": 0, "label": "Running totals (prefix sum) · Start the prefix array with 0, the sum of no elements."},
         {"line": 3, "scene": "prefix-sum", "step": "run", "snapshot": 1, "label": "Running totals (prefix sum) · Read nums[0] = 3."},

@@ -165,6 +165,8 @@ interface PatternScene {
     more?: { steps: Json[]; data: Record<string, unknown[]>; locations: Json[] };
     /** The code's teaching structure (see section()) and its hover explanations (see doc(), docBlock(), docExpr()). */
     sections?: Json[]; annotations?: Json[];
+    /** The Code panel's Structure diagram for the scene's file (docs/structure-diagrams.md). */
+    structure?: Json;
     /** The prep steps that open the scene, before the run (see prepStep()). */
     prep?: Prep[];
     /** Pitfall steps right after the run (prepStep() with kind 'pitfall'): the code just seen, with its usual mistake. */
@@ -177,7 +179,7 @@ interface Prep { step: Json; data: Record<string, unknown[]>; file: Json }
  * main code depends on; another runs the usual off-by-one. `id` is the step's id without its `prep-` prefix; the
  * trace plays from the step's own table (prepColumn(id) reads it).
  */
-function prepStep(scene: string, o: { id: string; title: string; description: string; file: string; source: string; trace: Frame[]; elements: Json[]; sections: Json[]; annotations: Json[]; kind?: 'prep' | 'pitfall' | 'step' }): Prep {
+function prepStep(scene: string, o: { id: string; title: string; description: string; file: string; source: string; trace: Frame[]; elements: Json[]; sections: Json[]; annotations: Json[]; kind?: 'prep' | 'pitfall' | 'step'; structure?: Json }): Prep {
     // A pitfall is the same kind of step placed AFTER the run: the code just seen, with its usual mistake.
     // A 'step' is a whole algorithm in its own right (plain binary search before the rotated one): no prefix on its
     // id or title, and its file sits beside the scene's main one, under patterns/.
@@ -190,6 +192,7 @@ function prepStep(scene: string, o: { id: string; title: string; description: st
             codeRef: { file: fileId, lineExpr: pr('line') }, add: o.elements },
         data: { [prepTable(o.id)]: o.trace },
         file: { id: fileId, path: `${plain ? 'patterns' : kind === 'prep' ? 'prep' : 'pitfalls'}/${o.file}`, language: 'python', source: o.source, sections: coverLines(o.source, o.sections), annotations: o.annotations,
+            ...(o.structure ? { structure: o.structure } : {}),
             locations: o.trace.map((f, snapshot) => ({ line: f.line, scene, step: id, snapshot, label: `${title} · ${f.message}` })) },
     };
 }
@@ -275,6 +278,7 @@ function pattern(p: PatternScene) {
     codeFiles.push({
         id: p.id, path: `patterns/${p.file}`, language: 'python', source: p.source,
         ...(p.sections?.length ? { sections: coverLines(p.source, p.sections) } : {}), ...(p.annotations?.length ? { annotations: p.annotations } : {}),
+        ...(p.structure ? { structure: p.structure } : {}),
         locations: [...p.trace.map((f, snapshot) => ({ line: f.line, scene: p.id, step: 'run', snapshot, label: `${p.title} · ${f.message}` })), ...(p.more?.locations ?? [])],
     });
 }
@@ -437,13 +441,77 @@ const PREP_RED = '#e06c75', PURPLE = '#b69bea';
 const prepText = (pr: (col: string) => string) => (id: string, at: number[], highlightExpr?: string) => label(id, pr(`${id}Text`), at, undefined, highlightExpr);
 const PREP: Record<string, Prep[]> = {};
 
+/**
+ * Structure diagrams for the prefix-sum files: nums over its running totals, with a range query read off them.
+ * prefix[m] sums the first m numbers, so the total through nums[j] sits one place to the right, at prefix[j + 1].
+ */
+const PREFIX_DIAGRAMS = (() => {
+    const { nums, queries } = IN.prefix, [i, j] = queries[0]!;
+    const prefix = nums.reduce((t, x) => [...t, t[t.length - 1]! + x], [0]);
+    const sum = prefix[j + 1]! - prefix[i]!;
+    // The prefix array's caption goes below it, or above when pointers will be below.
+    const arrays = (caption: string, above = false): Json[] => [
+        { kind: 'array', id: 'nums', label: 'nums', items: nums },
+        { kind: 'array', id: 'prefix', items: prefix, ...(caption ? { [above ? 'label' : 'note']: caption } : {}) },
+    ];
+    const tex = (a: number, b: number) => String.raw`\text{prefix}[${a}] - \text{prefix}[${b}] = ${prefix[a]} - ${prefix[b]} = ${prefix[a]! - prefix[b]!}`;
+    const m = 3;
+    return {
+        main: {
+            title: `Running totals: range_sum(prefix, ${i}, ${j})`,
+            gap: 'lg',
+            items: [...arrays('prefix: n + 1 running totals, prefix[0] = 0'),
+                { kind: 'value', id: 'answer', label: `range_sum(prefix, ${i}, ${j})`, tex: tex(j + 1, i), tone: 'good' }],
+            ranges: [
+                { from: 'nums.0', to: `nums.${j}`, label: `prefix[${j + 1}] = sum of nums[0..${j}]`, side: 'top', tone: 'good' },
+                { from: 'nums.0', to: `nums.${i - 1}`, label: `prefix[${i}]`, side: 'top', tone: 'warn' },
+                { from: `nums.${i}`, to: `nums.${j}`, style: 'shade', tone: 'accent' },
+            ],
+            highlights: [{ targets: `prefix.${j + 1}`, tone: 'good' }, { targets: `prefix.${i}`, tone: 'warn' }],
+            links: [
+                { from: `nums.${j}`, to: `prefix.${j + 1}`, line: 'dotted', tone: 'good' },
+                { from: `nums.${i - 1}`, to: `prefix.${i}`, line: 'dotted', tone: 'warn' },
+            ],
+            caption: `The total through nums[${j}] minus the total before nums[${i}] leaves nums[${i}..${j}] = ${sum}.`,
+        },
+        covers: {
+            // The link enters prefix[m] from above, so a caption there would sit in its way: the title says it.
+            title: `nums, and prefix below it: what prefix[${m}] covers`,
+            gap: 'lg',
+            items: arrays(''),
+            ranges: [{ from: 'nums.0', to: `nums.${m - 1}`, label: `the first ${m} numbers`, side: 'top', tone: 'accent' }],
+            pointers: [{ to: `prefix.${m}`, label: `m = ${m}`, side: 'bottom', tone: 'accent' }],
+            highlights: [{ targets: `prefix.${m}`, tone: 'accent' }],
+            links: [{ from: `nums.${m - 1}`, to: `prefix.${m}`, line: 'dotted', tone: 'accent', label: 'last index m − 1' }],
+            caption: `prefix[${m}] = ${nums.slice(0, m).join(' + ')} = ${prefix[m]}. It stops at index ${m - 1}, one before ${m}.`,
+        },
+        off: {
+            title: `range_sum(prefix, ${i}, ${j}): one index off, then fixed`,
+            gap: 'lg',
+            items: [...arrays('prefix', true),
+                { kind: 'group', id: 'results', layout: 'column', align: 'start', gap: 'sm', items: [
+                    { kind: 'value', id: 'wrong', label: 'prefix[j] − prefix[i]', tex: tex(j, i), tone: 'bad' },
+                    { kind: 'value', id: 'fixed', label: 'prefix[j + 1] − prefix[i]', tex: tex(j + 1, i), tone: 'good' },
+                ] }],
+            ranges: [{ from: `nums.${i}`, to: `nums.${j}`, label: `nums[${i}..${j}] = ${sum}`, side: 'top', tone: 'accent' }],
+            pointers: [
+                { to: `prefix.${i}`, label: 'i', side: 'bottom' },
+                { to: `prefix.${j}`, label: 'j', side: 'bottom', tone: 'bad' },
+                { to: `prefix.${j + 1}`, label: 'j + 1', side: 'bottom', tone: 'good' },
+            ],
+            highlights: [{ targets: `nums.${j}`, tone: 'bad', style: 'outline' }],
+            caption: `prefix[${j}] stops before nums[${j}], so the wrong sum misses ${nums[j]}.`,
+        },
+    };
+})();
+
 PREP['prefix-sum'] = (() => {
     const { nums, queries } = IN.prefix;
     const covers = (() => {
         const S = PREP_PREFIX_SOURCE, pr = prepColumn('prefix-indices'), text = prepText(pr);
         return prepStep('prefix-sum', {
             id: 'prefix-indices', title: 'what prefix[m] covers', description: 'prefix is one longer than nums: entry m is the sum of the first m numbers, nums[0..m − 1].',
-            file: 'prefix_indices.py', source: S, trace: prepPrefixTrace(nums),
+            file: 'prefix_indices.py', source: S, trace: prepPrefixTrace(nums), structure: PREFIX_DIAGRAMS.covers,
             sections: [
                 section(S, 'pp-size', 'One entry more than nums', 'def prefix_indices(', 'prefix = [0] * (n + 1)', { hint: 'The length, then a list of n + 1 zeros: entry 0 is the sum of no numbers.' }),
                 section(S, 'pp-fill', 'Entry m sums the first m numbers', 'for m in range(1, n + 1)', 'return prefix', { hint: 'For m from 1 to n: the last index covered is m − 1, and the entry is the one before plus that number.' }),
@@ -474,7 +542,7 @@ PREP['prefix-sum'] = (() => {
         const S = PREP_RANGE_SUM_SOURCE, pr = prepColumn('range-off-by-one'), text = prepText(pr);
         return prepStep('prefix-sum', {
             id: 'range-off-by-one', title: 'one index off, then fixed', description: 'The range sum with prefix[j] in place of prefix[j + 1]: what an off-by-one does. Then the same query fixed.',
-            file: 'range_sum_off_by_one.py', source: S, trace: prepRangeSumTrace(nums, queries),
+            file: 'range_sum_off_by_one.py', source: S, trace: prepRangeSumTrace(nums, queries), structure: PREFIX_DIAGRAMS.off,
             sections: [
                 section(S, 'pr-wrong', 'A range sum that stops one short', 'def range_sum_wrong(', 'return prefix[j] - prefix[i]', { hint: 'The total at j minus the total at i: one entry too early for a range that includes index j.' }),
                 section(S, 'pr-fixed', 'The same sum, through index j', 'def range_sum_fixed(', 'return prefix[j + 1] - prefix[i]', { hint: 'The total through index j is one entry further on.' }),
@@ -865,7 +933,7 @@ PREP['two-pointers'] = (() => {
 pattern({
     prep: PREP['prefix-sum'],
     id: 'prefix-sum', title: 'Running totals (prefix sum)', file: 'prefix_sum.py', source: PREFIX_SOURCE,
-    runTitle: 'Range sums from running totals (build_prefix, range_sum)',
+    runTitle: 'Range sums from running totals (build_prefix, range_sum)', structure: PREFIX_DIAGRAMS.main,
     input: { nums: IN.prefix.nums }, trace: prefixSumTrace(IN.prefix.nums, IN.prefix.queries),
     sections: [
         section(PREFIX_SOURCE, 'p-start', 'Start from the empty sum', 'def build_prefix(', 'prefix = [0]', {
