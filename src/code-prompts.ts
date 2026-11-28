@@ -84,8 +84,6 @@ export interface CodeContext {
     /** The selection: lines first–last of the file and their text, or first 0 when nothing is selected. */
     path: string; source: string; first: number; last: number; excerpt: string;
     waitingCalls: number[];
-    /** The file's teaching structure (code-sections.ts sectionsOutline), when it has one. */
-    sections?: string;
     /** The section holding the selection (one sectionsOutline line), when it has one. */
     section?: string;
     /** The active code (the top-level block running now, else the one holding the selection): the answer is about it only. */
@@ -100,6 +98,18 @@ export interface CodeContext {
 }
 
 /** The message for one prompt: the request, then the code and the state it is about. */
+/**
+ * The learner's question as the chat shows it: the prompt's name and where it points (the function, the line), in
+ * one short line. The instructions behind it (`codePromptMessage`) go to the tutor only.
+ */
+export function codePromptQuestion(prompt: CodePrompt, c: Pick<CodeContext, 'source' | 'first' | 'last' | 'active'>): string {
+    const at = c.first || c.active?.from || 0;
+    const fn = at ? enclosingFunction(c.source, at) : null;
+    const lines = !c.first ? '' : c.first === c.last ? `line ${c.first}` : `lines ${c.first}–${c.last}`;
+    const where = [fn ? `\`${fn.name}()\`` : '', lines].filter(Boolean).join(', ');
+    return where ? `${prompt.label} · ${where}` : prompt.label;
+}
+
 export function codePromptMessage(prompt: CodePrompt, c: CodeContext): string {
     const lines = c.source.split('\n');
     const number = (text: string, i: number) => `${String(i + 1).padStart(3)}  ${text}`;
@@ -119,9 +129,15 @@ export function codePromptMessage(prompt: CodePrompt, c: CodeContext): string {
         ...(c.section ? [`Its section: ${c.section}`] : []),
         ...(c.waitingCalls.length ? [`Calls waiting to return (call-site lines, outermost first): ${c.waitingCalls.join(', ')}`] : []),
     ].join('\n');
+    // A selection outside the active code is what the learner asks about: it wins over the active code, which is
+    // then only what runs now.
+    const outside = !!active && !!c.first && (c.last < active.from || c.first > active.to);
     return [
         prompt.prompt,
-        ...(active ? [
+        ...(active && outside ? [
+            `The selection (${which}${fn ? `, ${fn.name}()` : ''}) is outside the active code (lines ${active.from}–${active.to}${owner ? `, ${owner.name}()` : ''}, what runs now): answer about the selection, not the active code. The selection is not running at this step, so the values on screen belong to the active code: speak of the selection by what it does, and use them only where they bear on it (as a call to it, or what it would be given).`,
+        ] : []),
+        ...(active && !outside ? [
             `Answer only for the active code: lines ${active.from}–${active.to}${owner ? `, ${owner.name}()` : ''}. The rest of the file is context; do not analyze, count or include it in the answer.`,
             activeInContext ? 'The active code is the Active Code in the context (the scene, step, sliders and executing line are there too).'
                 : `Active code:\n${lines.slice(active.from - 1, active.to).map((text, i) => number(text, active.from - 1 + i)).join('\n')}`,
@@ -132,8 +148,11 @@ export function codePromptMessage(prompt: CodePrompt, c: CodeContext): string {
             `Selected: ${which}${fn ? `, inside ${fn.name}() (line ${fn.line})` : ''}`,
             `Selected text:\n${c.excerpt}`,
         ] : ['Nothing is selected: the question is about the active code as a whole.']),
-        ...(c.sections ? [`The code's sections (its teaching structure; explain in these terms):\n${c.sections}`] : []),
-        `Calls waiting to return (call-site lines, outermost first): ${c.waitingCalls.length ? c.waitingCalls.join(', ') : 'none'}`,
+        // Only the section the selection is in: the running one is in the context's Active Code already, and the
+        // whole outline is more than one question needs.
+        ...(c.first && c.section ? [`Its section: ${c.section}`] : []),
+        // Said only when there are some: an empty line is noise in every prompt.
+        ...(c.waitingCalls.length ? [`Calls waiting to return (call-site lines, outermost first): ${c.waitingCalls.join(', ')}`] : []),
         // Nothing runs, so the context has no code: the file comes with the question.
         ...(ctx ? [] : [`${active ? 'Full source (context only)' : 'Full source'}:\n${numbered}`]),
     ].join('\n');

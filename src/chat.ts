@@ -198,10 +198,16 @@ const COMMON_PROMPTS: {label: string; prompt: string; display?: string; takesOve
 
 /** A question the learner typed is about what is on screen now: playback stops at once (even while the turn waits
  *  for a narration in flight), so the next state and its narration don't move on and talk over the answer. */
+/** An Ask-AI question put in the chat box to edit (⌘-click): the details behind it, sent with what is typed. */
+let stagedAsk: { details: string } | null = null;
+
 function sendTyped(text: string): void {
     window.dispatchEvent(new CustomEvent('algebench:playbackpause'));
     // A walk-through still playing gives way to the new question.
     stopPresenting();
+    // A question staged from an Ask-AI button: the chat shows what was typed; the tutor gets the details too.
+    const staged = stagedAsk;stagedAsk = null;
+    if (staged) { void sendChatMessage(`${text}\n\n(What the question above is about, for context; answer the question as written:)\n${staged.details}`, { typed: true, display: text });return; }
     void sendChatMessage(text, { typed: true });
 }
 
@@ -782,6 +788,14 @@ function setupChat(): void {
         stopReplyAndVoice();
         sendTyped(text);
     };
+
+    // An Ask-AI ⌘-click: the short question goes in the box, to edit; its details wait to go with it. Emptying the
+    // box drops them.
+    window.algebenchStageAsk = (display: string, details: string) => {
+        stagedAsk = { details };
+        input.value = display;input.focus();input.dispatchEvent(new Event('input'));
+    };
+    input.addEventListener('input', () => { if (!input.value.trim()) stagedAsk = null; });
 
     // Auto-resize textarea
     input.addEventListener('input', () => {

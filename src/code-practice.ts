@@ -1434,6 +1434,8 @@ export function setupCodePractice(): void {
     // Find the bug: the learner planted a bug; the assistant hunts for it as a person debugs (a look, tests traced by
     // hand until one fails, the trace that pins it down, the fix), stage by stage. It runs as thinking it through does.
     let debugging = false;
+    /** A question being set up (Ask me a question, before it is posed): its badge shows from the start. */
+    let quizAsking = false;
     /** The mode in which the assistant has the editor turn after turn, if any. */
     const acting = (): 'candidate' | 'think' | 'debug' | 'hunt' | null => candidate ? 'candidate' : thinking ? 'think' : debugging ? 'debug' : hunt ? 'hunt' : null;
 
@@ -1447,7 +1449,7 @@ export function setupCodePractice(): void {
         {kind: 'debug', on: () => debugging, icon: '🐞', label: () => 'Debugging', title: 'The assistant hunts for the bug you planted, as a person debugs. Any other choice ends it'},
         {kind: 'hunt', on: () => !!hunt, icon: '🔍', label: () => hunt?.found ? 'Bug found' : 'Bug hunt', title: 'Your turn: find the bug the assistant slipped into the code. Any other choice ends it'},
         {kind: 'quiz', on: () => !!series, icon: '❓', label: () => `Quiz · Q${(series?.turns.length ?? 0) + 1}`, title: 'Quiz me: question after question. Any other choice ends it'},
-        {kind: 'quiz', on: () => !series && !!quiz, icon: '❔', label: () => 'Question', title: 'A question is waiting for your answer'},
+        {kind: 'quiz', on: () => !series && (!!quiz || quizAsking), icon: '❔', label: () => 'Question', title: 'A question for you: being set up, or waiting for your answer'},
         {kind: 'pair', on: () => pairing, icon: '🤝', label: () => 'Pairing', title: 'Pair with me: you type, the assistant helps as the Hints level says. × or another choice ends it'},
     ];
     function paintModes() {
@@ -2562,7 +2564,7 @@ export function setupCodePractice(): void {
         if (!(scope === 'quiz' && series && !starting) && !(scope === 'pair' && !pairStart && asked !== 'Give me a hint.') && !(STAGED.has(scope) && !asked))
             message('user', Object.assign(el('div', ''), {textContent: extra.display ?? (!['ask', 'quiz', 'grade', 'candidate', 'think', 'debug', 'hunt'].includes(scope) && own && asked !== 'Give me a hint.' ? `${asked} ${own}` : asked)}));
         // A new question replaces one still waiting.
-        if (scope === 'quiz') { quiz?.card.querySelector('.cp-quiz-controls')?.remove();quiz = null;modesChanged(); }
+        if (scope === 'quiz') { quiz?.card.querySelector('.cp-quiz-controls')?.remove();quiz = null;quizAsking = true;modesChanged(); }
         root.classList.add('cp-assisting');input.readOnly = true;takeBack.hidden = false;
         reportSummary.textContent = 'taking the keyboard…';
         const exactBefore = new Set(score.lines.filter(l => l.similarity === 1).map(l => l.line));
@@ -2801,6 +2803,7 @@ export function setupCodePractice(): void {
             handBack(run, blockKey, exactBefore, assistedBefore, ended);
             endRecording();
             turnsOpen--;
+            if (scope === 'quiz' && quizAsking) { quizAsking = false;modesChanged(); }
             // The question that paused Code it is answered: the derivation carries on from the step it was on.
             if (scope === 'ask' && resumeAfter) { if (ended && key === blockKey) window.setTimeout(resumeCodeIt, 900);else resumeAfter = null; }
             // Any other turn started meanwhile leaves the paused one behind.
@@ -3085,6 +3088,9 @@ export function setupCodePractice(): void {
     codeHead.insertBefore(fontTools, total);
     function paintFont() {
         root.style.setProperty('--cp-font', `${fontSize()}px`);
+        // In focus mode the coach's words grow and shrink with the code: at its default size (twice the panel's)
+        // they are at twice theirs too.
+        root.style.setProperty('--cp-zoom', String(Math.round(fontSize() / BASE_FONT * 100) / 100));
         fontSizeBtn.textContent = String(fontSize());
         fontDown.disabled = fontSize() <= MIN_FONT;fontUp.disabled = fontSize() >= MAX_FONT;
         charWidth = 0;   // measured again for what is drawn over the code

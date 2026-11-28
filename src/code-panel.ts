@@ -22,7 +22,7 @@ import type { CodeTooltipAsk } from '/label-tooltip.js';
 import type { CodeReference, CodeFunction, CodeCall, CodeUse, CodeUseKind, CodeUseNote } from '/code-symbols.js';
 import type { CodeFile, FileTree } from '/code-panel-model.js';
 import { highlightCode, lineTokens, paintTokens, wrapColumns } from '/code-highlight.js';
-import { CODE_PROMPTS, LINE_PROMPT, LINE_VALUES_PROMPT, codePromptMessage, explainPrompt, execNodePrompt, repeatedCallsPrompt } from '/code-prompts.js';
+import { CODE_PROMPTS, LINE_PROMPT, LINE_VALUES_PROMPT, codePromptMessage, codePromptQuestion, explainPrompt, execNodePrompt, repeatedCallsPrompt } from '/code-prompts.js';
 /** The Code panel's font size: its default and the range A− and A+ move within (Type along's editor has the same). */
 export const CODE_FONT=12,CODE_FONT_MIN=9,CODE_FONT_MAX=48;
 export const clampCodeFont=(size:number):number=>Math.max(CODE_FONT_MIN,Math.min(CODE_FONT_MAX,Math.round(size)));
@@ -258,9 +258,10 @@ export function setupCodePanel(): void {
         const text=first?excerpt:selected.source.split('\n').slice(scope.from-1,scope.to).join('\n');
         // The scene, step, sliders and the running function are in the chat's context already: only what it lacks is sent.
         const ctx=contextScope();
+        const display=codePromptQuestion({label:'Explain this code',prompt:''},{source:selected.source,first:scope.from,last:scope.to});
         if(!first&&ctx&&ctx.from===scope.from&&ctx.to===scope.to)
-            return `Explain the active code (the Active Code in the context: ${selected.path}, lines ${scope.from}–${scope.to}) in the context of the current lesson. This source is displayed, not executed.`;
-        return `Explain this ${first?'selected':'active'} code in the context of the current lesson. This source is displayed, not executed.\nFile: ${selected.path}\nLines: ${scope.from}–${scope.to}\n${first?'Selected':'Active'} text:\n${text}`;
+            return {display,text:`Explain the active code (the Active Code in the context: ${selected.path}, lines ${scope.from}–${scope.to}) in the context of the current lesson. This source is displayed, not executed.`};
+        return {display,text:`Explain this ${first?'selected':'active'} code in the context of the current lesson. This source is displayed, not executed.\nFile: ${selected.path}\nLines: ${scope.from}–${scope.to}\n${first?'Selected':'Active'} text:\n${text}`};
     });
     const jump=document.createElement('button');jump.type='button';jump.textContent='↗ Go to step';
     const what=document.createElement('span');what.className='code-line-actions';
@@ -366,8 +367,11 @@ export function setupCodePanel(): void {
     function codeMessageFor(prompt: CodePrompt,from:number,to:number,text:string,active?:{from:number;to:number}|null) {
         const file=selected!;
         const sections=codeSections(file),own=sectionAt(sections,from);
-        return codePromptMessage(prompt,{path:file.path,source:file.source,first:from,last:to,excerpt:text,waitingCalls:shownCalls,
-            inContext:contextScope(),...(sections.length?{sections:sectionsOutline(sections)}:{}),...(own?{section:sectionsOutline([own])}:{}),...(active?{active}:{})});
+        const c={path:file.path,source:file.source,first:from,last:to,excerpt:text,waitingCalls:shownCalls,
+            inContext:contextScope(),...(own?{section:sectionsOutline([own])}:{}),...(active?{active}:{})};
+        // The chat shows a short question; the details behind it go to the tutor only.
+        // Rewritten by the learner (⌘-click), only the context goes with their words: not this prompt's own ask.
+        return {text:codePromptMessage(prompt,c),display:codePromptQuestion(prompt,c),context:codePromptMessage({...prompt,prompt:''},c).replace(/^\n+/,'')};
     }
     /** The lines of the open file the chat context carries as its Active Code (runtime.activeCode), or null. */
     function contextScope():{from:number;to:number}|null {

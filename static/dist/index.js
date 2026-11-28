@@ -4045,10 +4045,10 @@ function openChatPanel() {
 	}
 	if (typeof switchPanelTab === "function") switchPanelTab("chat");
 }
-/** Build an AI ask-button. `getMessage` may return null/'' when there is nothing
-*  to ask about (e.g. the proof step-ask chip before it is anchored to a step);
-*  the click is then a complete no-op — no chat panel, no input text, no send —
-*  matching the proof engine's own routed ask button. */
+var askText = (m) => typeof m === "string" ? m : m.text;
+var askDisplay = (m) => typeof m === "string" ? void 0 : m.display;
+/** What goes with the question when the learner rewrites it (⌘-click): the context alone, not the button's own ask. */
+var askContext = (m) => typeof m === "string" ? m : m.context ?? m.text;
 function makeAiAskButton(className, title, getMessage) {
 	return _makeAiAskButton(className, title, getMessage, false);
 }
@@ -4078,10 +4078,15 @@ function makeSilentAiAskButton(className, title, getMessage) {
 function holdStateForAsk() {
 	window.dispatchEvent(new CustomEvent("algebench:playbackpause"));
 }
-function sendAiPrompt(message, e, opts = {}) {
+function sendAiPrompt(ask, e, opts = {}) {
+	const message = askText(ask), display = askDisplay(ask);
 	holdStateForAsk();
 	openChatPanel();
 	if (e.metaKey || e.ctrlKey) {
+		if (display && window.algebenchStageAsk) {
+			window.algebenchStageAsk(display, askContext(ask));
+			return;
+		}
 		const input = document.getElementById("chat-input");
 		if (input) {
 			input.value = message;
@@ -4090,7 +4095,10 @@ function sendAiPrompt(message, e, opts = {}) {
 		}
 		return;
 	}
-	if (typeof sendChatMessage === "function" && !_chatBusy()) sendChatMessage(message, {
+	if (typeof sendChatMessage === "function" && !_chatBusy()) sendChatMessage(message, display ? {
+		display,
+		asked: true
+	} : {
 		silent: opts.silent,
 		asked: true
 	});
@@ -4115,7 +4123,7 @@ function _followChatBusy() {
 		});
 	});
 }
-function _makeAiAskButton(className, title, getMessage, silent) {
+function _makeAiAskButton(className, title, getMessage, silentAsk) {
 	const btn = document.createElement("button");
 	btn.type = "button";
 	btn.className = className;
@@ -4127,12 +4135,17 @@ function _makeAiAskButton(className, title, getMessage, silent) {
 	_followChatBusy();
 	btn.addEventListener("click", (e) => {
 		e.stopPropagation();
-		const raw = getMessage();
-		const message = raw ? stripGlossaryMarkers(raw) : raw;
+		const ask = getMessage();
+		const message = ask ? stripGlossaryMarkers(askText(ask)) : null, display = ask ? askDisplay(ask) : void 0;
 		if (!message) return;
+		const silent = silentAsk && !display;
 		holdStateForAsk();
 		openChatPanel();
 		if (e.metaKey || e.ctrlKey) {
+			if (display && ask && window.algebenchStageAsk) {
+				window.algebenchStageAsk(display, stripGlossaryMarkers(askContext(ask)));
+				return;
+			}
 			const input = document.getElementById("chat-input");
 			if (input) {
 				input.value = message;
@@ -4145,7 +4158,8 @@ function _makeAiAskButton(className, title, getMessage, silent) {
 		if (_chatBusy()) return;
 		const sending = sendChatMessage(message, {
 			silent,
-			asked: true
+			asked: true,
+			...display ? { display } : {}
 		});
 		if (!silent) return;
 		const pending = (on) => {
@@ -27558,6 +27572,17 @@ function enclosingFunction(source, line) {
 	return null;
 }
 /** The message for one prompt: the request, then the code and the state it is about. */
+/**
+* The learner's question as the chat shows it: the prompt's name and where it points (the function, the line), in
+* one short line. The instructions behind it (`codePromptMessage`) go to the tutor only.
+*/
+function codePromptQuestion(prompt, c) {
+	const at = c.first || c.active?.from || 0;
+	const fn = at ? enclosingFunction(c.source, at) : null;
+	const lines = !c.first ? "" : c.first === c.last ? `line ${c.first}` : `lines ${c.first}–${c.last}`;
+	const where = [fn ? `\`${fn.name}()\`` : "", lines].filter(Boolean).join(", ");
+	return where ? `${prompt.label} · ${where}` : prompt.label;
+}
 function codePromptMessage(prompt, c) {
 	const lines = c.source.split("\n");
 	const number = (text, i) => `${String(i + 1).padStart(3)}  ${text}`;
@@ -27575,14 +27600,16 @@ function codePromptMessage(prompt, c) {
 		...c.section ? [`Its section: ${c.section}`] : [],
 		...c.waitingCalls.length ? [`Calls waiting to return (call-site lines, outermost first): ${c.waitingCalls.join(", ")}`] : []
 	].join("\n");
+	const outside = !!active && !!c.first && (c.last < active.from || c.first > active.to);
 	return [
 		prompt.prompt,
-		...active ? [`Answer only for the active code: lines ${active.from}–${active.to}${owner ? `, ${owner.name}()` : ""}. The rest of the file is context; do not analyze, count or include it in the answer.`, activeInContext ? "The active code is the Active Code in the context (the scene, step, sliders and executing line are there too)." : `Active code:\n${lines.slice(active.from - 1, active.to).map((text, i) => number(text, active.from - 1 + i)).join("\n")}`] : [],
+		...active && outside ? [`The selection (${which}${fn ? `, ${fn.name}()` : ""}) is outside the active code (lines ${active.from}–${active.to}${owner ? `, ${owner.name}()` : ""}, what runs now): answer about the selection, not the active code. The selection is not running at this step, so the values on screen belong to the active code: speak of the selection by what it does, and use them only where they bear on it (as a call to it, or what it would be given).`] : [],
+		...active && !outside ? [`Answer only for the active code: lines ${active.from}–${active.to}${owner ? `, ${owner.name}()` : ""}. The rest of the file is context; do not analyze, count or include it in the answer.`, activeInContext ? "The active code is the Active Code in the context (the scene, step, sliders and executing line are there too)." : `Active code:\n${lines.slice(active.from - 1, active.to).map((text, i) => number(text, active.from - 1 + i)).join("\n")}`] : [],
 		"",
 		`File: ${c.path} (shown, not executed)`,
 		...c.first ? [`Selected: ${which}${fn ? `, inside ${fn.name}() (line ${fn.line})` : ""}`, `Selected text:\n${c.excerpt}`] : ["Nothing is selected: the question is about the active code as a whole."],
-		...c.sections ? [`The code's sections (its teaching structure; explain in these terms):\n${c.sections}`] : [],
-		`Calls waiting to return (call-site lines, outermost first): ${c.waitingCalls.length ? c.waitingCalls.join(", ") : "none"}`,
+		...c.first && c.section ? [`Its section: ${c.section}`] : [],
+		...c.waitingCalls.length ? [`Calls waiting to return (call-site lines, outermost first): ${c.waitingCalls.join(", ")}`] : [],
 		...ctx ? [] : [`${active ? "Full source (context only)" : "Full source"}:\n${numbered}`]
 	].join("\n");
 }
@@ -28574,8 +28601,22 @@ function setupCodePanel() {
 		};
 		const text = first ? excerpt : selected.source.split("\n").slice(scope.from - 1, scope.to).join("\n");
 		const ctx = contextScope();
-		if (!first && ctx && ctx.from === scope.from && ctx.to === scope.to) return `Explain the active code (the Active Code in the context: ${selected.path}, lines ${scope.from}–${scope.to}) in the context of the current lesson. This source is displayed, not executed.`;
-		return `Explain this ${first ? "selected" : "active"} code in the context of the current lesson. This source is displayed, not executed.\nFile: ${selected.path}\nLines: ${scope.from}–${scope.to}\n${first ? "Selected" : "Active"} text:\n${text}`;
+		const display = codePromptQuestion({
+			label: "Explain this code",
+			prompt: ""
+		}, {
+			source: selected.source,
+			first: scope.from,
+			last: scope.to
+		});
+		if (!first && ctx && ctx.from === scope.from && ctx.to === scope.to) return {
+			display,
+			text: `Explain the active code (the Active Code in the context: ${selected.path}, lines ${scope.from}–${scope.to}) in the context of the current lesson. This source is displayed, not executed.`
+		};
+		return {
+			display,
+			text: `Explain this ${first ? "selected" : "active"} code in the context of the current lesson. This source is displayed, not executed.\nFile: ${selected.path}\nLines: ${scope.from}–${scope.to}\n${first ? "Selected" : "Active"} text:\n${text}`
+		};
 	});
 	const jump = document.createElement("button");
 	jump.type = "button";
@@ -28757,8 +28798,8 @@ function setupCodePanel() {
 	/** A prompt about lines from–to of the open file, with the state and the file's structure. */
 	function codeMessageFor(prompt, from, to, text, active) {
 		const file = selected;
-		const sections = codeSections(file), own = sectionAt(sections, from);
-		return codePromptMessage(prompt, {
+		const own = sectionAt(codeSections(file), from);
+		const c = {
 			path: file.path,
 			source: file.source,
 			first: from,
@@ -28766,10 +28807,17 @@ function setupCodePanel() {
 			excerpt: text,
 			waitingCalls: shownCalls,
 			inContext: contextScope(),
-			...sections.length ? { sections: sectionsOutline(sections) } : {},
 			...own ? { section: sectionsOutline([own]) } : {},
 			...active ? { active } : {}
-		});
+		};
+		return {
+			text: codePromptMessage(prompt, c),
+			display: codePromptQuestion(prompt, c),
+			context: codePromptMessage({
+				...prompt,
+				prompt: ""
+			}, c).replace(/^\n+/, "")
+		};
 	}
 	/** The lines of the open file the chat context carries as its Active Code (runtime.activeCode), or null. */
 	function contextScope() {
@@ -36977,9 +37025,20 @@ var COMMON_PROMPTS = [
 ];
 /** A question the learner typed is about what is on screen now: playback stops at once (even while the turn waits
 *  for a narration in flight), so the next state and its narration don't move on and talk over the answer. */
+/** An Ask-AI question put in the chat box to edit (⌘-click): the details behind it, sent with what is typed. */
+var stagedAsk = null;
 function sendTyped(text) {
 	window.dispatchEvent(new CustomEvent("algebench:playbackpause"));
 	stopPresenting();
+	const staged = stagedAsk;
+	stagedAsk = null;
+	if (staged) {
+		sendChatMessage$1(`${text}\n\n(What the question above is about, for context; answer the question as written:)\n${staged.details}`, {
+			typed: true,
+			display: text
+		});
+		return;
+	}
 	sendChatMessage$1(text, { typed: true });
 }
 /** The mode on in the chat, and the prompt that started it (it lasts while that prompt is in the history the tutor
@@ -37448,6 +37507,15 @@ function setupChat() {
 		stopReplyAndVoice();
 		sendTyped(text);
 	};
+	window.algebenchStageAsk = (display, details) => {
+		stagedAsk = { details };
+		input.value = display;
+		input.focus();
+		input.dispatchEvent(new Event("input"));
+	};
+	input.addEventListener("input", () => {
+		if (!input.value.trim()) stagedAsk = null;
+	});
 	input.addEventListener("input", () => {
 		input.style.height = "auto";
 		input.style.height = Math.min(input.scrollHeight, 120) + "px";
@@ -41757,6 +41825,8 @@ function setupCodePractice() {
 	let candidate = false;
 	let thinking = false;
 	let debugging = false;
+	/** A question being set up (Ask me a question, before it is posed): its badge shows from the start. */
+	let quizAsking = false;
 	/** The mode in which the assistant has the editor turn after turn, if any. */
 	const acting = () => candidate ? "candidate" : thinking ? "think" : debugging ? "debug" : hunt ? "hunt" : null;
 	const MODE_BADGES = [
@@ -41797,10 +41867,10 @@ function setupCodePractice() {
 		},
 		{
 			kind: "quiz",
-			on: () => !series && !!quiz,
+			on: () => !series && (!!quiz || quizAsking),
 			icon: "❔",
 			label: () => "Question",
-			title: "A question is waiting for your answer"
+			title: "A question for you: being set up, or waiting for your answer"
 		},
 		{
 			kind: "pair",
@@ -43463,6 +43533,7 @@ function setupCodePractice() {
 		if (scope === "quiz") {
 			quiz?.card.querySelector(".cp-quiz-controls")?.remove();
 			quiz = null;
+			quizAsking = true;
 			modesChanged();
 		}
 		root.classList.add("cp-assisting");
@@ -43819,6 +43890,10 @@ function setupCodePractice() {
 			handBack(run, blockKey, exactBefore, assistedBefore, ended);
 			endRecording();
 			turnsOpen--;
+			if (scope === "quiz" && quizAsking) {
+				quizAsking = false;
+				modesChanged();
+			}
 			if (scope === "ask" && resumeAfter) {
 				if (ended && key === blockKey) window.setTimeout(resumeCodeIt, 900);
 				else resumeAfter = null;
@@ -44240,6 +44315,7 @@ function setupCodePractice() {
 	codeHead.insertBefore(fontTools, total);
 	function paintFont() {
 		root.style.setProperty("--cp-font", `${fontSize()}px`);
+		root.style.setProperty("--cp-zoom", String(Math.round(fontSize() / BASE_FONT * 100) / 100));
 		fontSizeBtn.textContent = String(fontSize());
 		fontDown.disabled = fontSize() <= MIN_FONT;
 		fontUp.disabled = fontSize() >= MAX_FONT;

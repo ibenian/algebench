@@ -136,3 +136,19 @@ test('mnemonic: a whole-code preset asking for one memorable sentence, for any c
     assert.ok(!m.line, 'about the active code, no selection needed');
     assert.match(m.prompt, /one-sentence mnemonic for this code/);
 });
+
+test('a selection outside the active code is what is asked about: it wins over the active code', () => {
+    const source = `def bfs(g):\n    return 1\n\ndef dfs(g):\n    return 2`;
+    const message = codePromptMessage(SHARE, {path: 'g.py', source, first: 1, last: 1, excerpt: 'def bfs(g):',
+        waitingCalls: [], active: {from: 4, to: 5}, inContext: {from: 4, to: 5}});
+    assert.doesNotMatch(message, /Answer only for the active code/);
+    assert.match(message, /The selection \(line 1, bfs\(\)\) is outside the active code \(lines 4–5, dfs\(\), what runs now\): answer about the selection/);
+    assert.match(message, /Selected text:\ndef bfs\(g\):/);
+});
+
+test('the question the chat shows is short: the prompt and where it points', async () => {
+    const { codePromptQuestion } = await import('/code-prompts.js');
+    const source = `def bfs(g):\n    return 1\n\ndef dfs(g):\n    return 2`;
+    assert.equal(codePromptQuestion(SHARE, {source, first: 5, last: 5}), `${SHARE.label} · \`dfs()\`, line 5`);
+    assert.equal(codePromptQuestion(SHARE, {source, first: 0, last: 0, active: {from: 4, to: 5}}), `${SHARE.label} · \`dfs()\``);
+});

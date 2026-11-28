@@ -6547,7 +6547,11 @@ body.cp-focus-mode #kg-layer { z-index: 9550; }   /* a graph opened from the sta
 .cp-tool.cp-present-tool.active { color: #fff; background: color-mix(in srgb, #ff5a4e 70%, transparent); border-color: #ff5a4e; }
 .cp-focus .cp-head .cp-tools { flex: none; flex-wrap: nowrap; }
 .cp-focus .cp-head .cp-tool { font-size: 12px; font-weight: 600; text-transform: none; letter-spacing: 0; }
-.cp-focus .cp-cheer, .cp-focus .cp-report > *, .cp-focus .cp-ai-tag { zoom: 2; }
+/* The coach's words scale with the code's font (code-practice.ts sets --cp-zoom: the font over the panel's default). */
+.cp-focus .cp-cheer, .cp-focus .cp-report > *, .cp-focus .cp-ai-tag { zoom: var(--cp-zoom, 2); }
+/* Its controls never shrink below their focus-mode size (twice the panel's): text can get small, a button to press can't. */
+.cp-focus .cp-report :is(.cp-help-btn, .cp-help-label, .cp-hint-pick, .cp-help-row .cp-help-btn) { font-size: max(11px, calc(22px / var(--cp-zoom, 2))); }
+.cp-focus .cp-report :is(.cp-help-input, .cp-help-send, .cp-quiz-input, select) { font-size: max(12px, calc(24px / var(--cp-zoom, 2))); }
 .cp-focus .cp-help, .cp-focus .cp-quiz-controls { zoom: .5; }   /* a message's buttons: back to their own size */
 /* The code canvas (code-canvas.ts): the agent's marks over the code, in focus mode. It scrolls with the code and takes
    no clicks, so the editor under it stays the learner's. */

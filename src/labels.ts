@@ -1092,10 +1092,18 @@ export function openChatPanel() {
  *  to ask about (e.g. the proof step-ask chip before it is anchored to a step);
  *  the click is then a complete no-op — no chat panel, no input text, no send —
  *  matching the proof engine's own routed ask button. */
+/** An Ask-AI message: the text sent, and optionally what the chat shows as the learner's question (`display`): a
+ *  short question in the bubble, the details behind it sent to the tutor only. */
+export type AiAsk = string | { text: string; display: string; context?: string };
+const askText = (m: AiAsk): string => typeof m === 'string' ? m : m.text;
+const askDisplay = (m: AiAsk): string | undefined => typeof m === 'string' ? undefined : m.display;
+/** What goes with the question when the learner rewrites it (⌘-click): the context alone, not the button's own ask. */
+const askContext = (m: AiAsk): string => typeof m === 'string' ? m : m.context ?? m.text;
+
 export function makeAiAskButton(
     className: string,
     title: string,
-    getMessage: () => string | null,
+    getMessage: () => AiAsk | null,
 ): HTMLButtonElement {
     return _makeAiAskButton(className, title, getMessage, false);
 }
@@ -1115,7 +1123,7 @@ export function makeAiAskButton(
 export function makeSilentAiAskButton(
     className: string,
     title: string,
-    getMessage: () => string | null,
+    getMessage: () => AiAsk | null,
 ): HTMLButtonElement {
     return _makeAiAskButton(className, title, getMessage, true);
 }
@@ -1132,15 +1140,19 @@ function holdStateForAsk(): void {
     window.dispatchEvent(new CustomEvent('algebench:playbackpause'));
 }
 
-export function sendAiPrompt(message: string, e: MouseEvent, opts: { silent?: boolean } = {}): void {
+export function sendAiPrompt(ask: AiAsk, e: MouseEvent, opts: { silent?: boolean } = {}): void {
+    const message = askText(ask), display = askDisplay(ask);
     holdStateForAsk();
     openChatPanel();
     if (e.metaKey || e.ctrlKey) {
+        // To edit: the short question, its details kept to go with it.
+        if (display && window.algebenchStageAsk) { window.algebenchStageAsk(display, askContext(ask));return; }
         const input = document.getElementById('chat-input') as HTMLTextAreaElement | null;
         if (input) { input.value = message; input.focus(); input.dispatchEvent(new Event('input')); }
         return;
     }
-    if (typeof sendChatMessage === 'function' && !_chatBusy()) void sendChatMessage(message, { silent: opts.silent, asked: true });
+    // With a short question to show, it is the learner's question in the chat: the details go to the tutor only.
+    if (typeof sendChatMessage === 'function' && !_chatBusy()) void sendChatMessage(message, display ? { display, asked: true } : { silent: opts.silent, asked: true });
 }
 
 /** True while a chat turn is in flight (chat.ts owns the state). */
@@ -1166,8 +1178,8 @@ function _followChatBusy(): void {
 function _makeAiAskButton(
     className: string,
     title: string,
-    getMessage: () => string | null,
-    silent: boolean,
+    getMessage: () => AiAsk | null,
+    silentAsk: boolean,
 ): HTMLButtonElement {
     const btn = document.createElement('button');
     btn.type = 'button';   // never submit an enclosing form
@@ -1182,12 +1194,15 @@ function _makeAiAskButton(
         e.stopPropagation();
         // Messages are built from source text (labels, descriptions), so
         // glossary markers are stripped here once for every Ask AI button.
-        const raw = getMessage();
-        const message = raw ? stripGlossaryMarkers(raw) : raw;
+        const ask = getMessage();
+        const message = ask ? stripGlossaryMarkers(askText(ask)) : null, display = ask ? askDisplay(ask) : undefined;
         if (!message) return;
+        // A short question shown in its place makes it the learner's own question, posted as such.
+        const silent = silentAsk && !display;
         holdStateForAsk();
         openChatPanel();
         if (e.metaKey || e.ctrlKey) {
+            if (display && ask && window.algebenchStageAsk) { window.algebenchStageAsk(display, stripGlossaryMarkers(askContext(ask)));return; }
             const input = document.getElementById('chat-input') as HTMLTextAreaElement | null;
             if (input) {
                 input.value = message;
@@ -1201,7 +1216,7 @@ function _makeAiAskButton(
         // one away — so don't send, and don't report a pending ask that
         // isn't happening (the quiz advances its hint ladder on that event).
         if (_chatBusy()) return;
-        const sending = sendChatMessage(message, { silent, asked: true });
+        const sending = sendChatMessage(message, { silent, asked: true, ...(display ? { display } : {}) });
         if (!silent) return;
         const pending = (on: boolean) => {
             btn.setAttribute('aria-busy', on ? 'true' : 'false');
