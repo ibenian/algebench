@@ -32252,6 +32252,23 @@ function createAnimationStage(host, plan, measure = pageMeasure(host)) {
 			{ filter: `drop-shadow(0 0 0px ${c})` }
 		], ms);
 	};
+	/** A soft glow in the accent colour on what changed: up quickly, held a moment, faded out. */
+	const shine = (e, ms) => {
+		const c = getComputedStyle(host).getPropertyValue("--accent-color").trim() || "#f5b942";
+		const off = `drop-shadow(0 0 0px ${c}) drop-shadow(0 0 0px ${c})`, on = `drop-shadow(0 0 4px ${c}) drop-shadow(0 0 9px ${c})`;
+		return anim(e, [
+			{ filter: off },
+			{
+				filter: on,
+				offset: .25
+			},
+			{
+				filter: on,
+				offset: .55
+			},
+			{ filter: off }
+		], Math.max(600, ms));
+	};
 	/** From the frame shown to frame k, as its plan says (moved, faded, or set at once). */
 	async function to(k, mine) {
 		settled = false;
@@ -32299,12 +32316,15 @@ function createAnimationStage(host, plan, measure = pageMeasure(host)) {
 			}
 		};
 		const misses = (f.fx ?? []).filter((e) => e.kind === "miss").flatMap((e) => e.targets);
+		const changed = /* @__PURE__ */ new Set();
+		for (const e of f.fx ?? []) if (e.kind !== "pulse" && e.kind !== "leave" && e.kind !== "miss") e.targets.forEach((t) => changed.add(t));
 		const moves = [];
 		const ringed = /* @__PURE__ */ new Set();
 		b.keys.forEach((key, i) => {
 			const j = key ? at.get(key) : void 0, e = next.els[i], prim = b.layout.prims[i], own = ownerOf(prim), my = fxOf(own);
 			const outline = OUTLINE.test(prim.cls) && (prim.t === "rect" || prim.t === "circle");
 			if (j === void 0 || a.shape[j] !== b.shape[i]) {
+				if (prim.t !== "path" && !isGap(own) && !isPadding(own) && bodyOf(own)) changed.add(bodyOf(own));
 				if (isGap(own)) moves.push(anim(e, [{
 					transform: "scaleX(0)",
 					opacity: 0
@@ -32365,6 +32385,7 @@ function createAnimationStage(host, plan, measure = pageMeasure(host)) {
 				kf0.stroke = was.stroke;
 				kf1.stroke = now.stroke;
 			}
+			if ((moved || Object.keys(kf0).length) && prim.t !== "path" && bodyOf(own) && !isPadding(own)) changed.add(bodyOf(own));
 			if (moved && (my?.kind === "hop" || my?.kind === "arc")) {
 				const first = my.kind === "arc" && my.targets[0] === bodyOf(own);
 				const lift = my.kind === "hop" ? -12 : first ? -26 : 26;
@@ -32417,6 +32438,17 @@ function createAnimationStage(host, plan, measure = pageMeasure(host)) {
 				0
 			].map((x) => ({ transform: `translate(${x}px, 0px)` })), f.ms * 1.1));
 		});
+		const lit = /* @__PURE__ */ new Set();
+		b.layout.prims.forEach((prim, i) => {
+			const body = bodyOf(ownerOf(prim));
+			if (!body || !changed.has(body)) return;
+			const e = next.els[i];
+			if (e.classList.contains("sv-concealed") || e.classList.contains("sv-anim-pad")) return;
+			const outline = OUTLINE.test(prim.cls) && (prim.t === "rect" || prim.t === "circle");
+			const hasOutline = b.layout.prims.some((q, k) => bodyOf(ownerOf(q)) === body && OUTLINE.test(q.cls) && (q.t === "rect" || q.t === "circle") && !next.els[k].classList.contains("sv-concealed"));
+			if (outline || !hasOutline && (prim.t === "text" || prim.t === "math")) lit.add(e);
+		});
+		for (const e of lit) moves.push(shine(e, f.ms));
 		const ghosts = document.createElementNS(NS, "g");
 		ghosts.setAttribute("transform", `translate(${a.off.x},${a.off.y})`);
 		const leaving = /* @__PURE__ */ new Map();

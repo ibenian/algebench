@@ -183,6 +183,14 @@ export function createAnimationStage(host: HTMLElement, plan: Plan, measure: Mea
         return anim(e, [{filter: `drop-shadow(0 0 0px ${c})`}, {filter: `drop-shadow(0 0 7px ${c})`, offset: .35}, {filter: `drop-shadow(0 0 0px ${c})`}], ms);
     };
 
+    /** A soft glow in the accent colour on what changed: up quickly, held a moment, faded out. */
+    const shine = (e: Element, ms: number) => {
+        const c = getComputedStyle(host).getPropertyValue('--accent-color').trim() || '#f5b942';
+        // As many shadows at rest as lit, so the browser interpolates them (a list of another length jumps).
+        const off = `drop-shadow(0 0 0px ${c}) drop-shadow(0 0 0px ${c})`, on = `drop-shadow(0 0 4px ${c}) drop-shadow(0 0 9px ${c})`;
+        return anim(e, [{filter: off}, {filter: on, offset: .25}, {filter: on, offset: .55}, {filter: off}], Math.max(600, ms));
+    };
+
     /** From the frame shown to frame k, as its plan says (moved, faded, or set at once). */
     async function to(k: number, mine: number): Promise<void> {
         settled = false;
@@ -214,12 +222,17 @@ export function createAnimationStage(host: HTMLElement, plan: Plan, measure: Mea
             return undefined;
         };
         const misses = (f.fx ?? []).filter(e => e.kind === 'miss').flatMap(e => e.targets);
+        // What this frame changed (new, a new value, moved, recoloured, acted on): each lit up with a soft glow, so the
+        // eye finds the change.
+        const changed = new Set<string>();
+        for (const e of f.fx ?? []) if (e.kind !== 'pulse' && e.kind !== 'leave' && e.kind !== 'miss') e.targets.forEach(t => changed.add(t));
         const moves: Promise<unknown>[] = [];
         const ringed = new Set<string>();
         b.keys.forEach((key, i) => {
             const j = key ? at.get(key) : undefined, e = next.els[i]!, prim = b.layout.prims[i]!, own = ownerOf(prim), my = fxOf(own);
             const outline = OUTLINE.test(prim.cls) && (prim.t === 'rect' || prim.t === 'circle');
             if (j === undefined || a.shape[j] !== b.shape[i]) {
+                if (prim.t !== 'path' && !isGap(own) && !isPadding(own) && bodyOf(own)) changed.add(bodyOf(own));
                 // Something new: a gap opens (grows from nothing), a link draws itself, an element lands; else it fades in.
                 if (isGap(own)) moves.push(anim(e, [{transform: 'scaleX(0)', opacity: 0}, {transform: 'scaleX(1)', opacity: 1}], f.ms));
                 else if (prim.t === 'path' && !e.classList.contains('sv-head') && 'getTotalLength' in e) {
@@ -239,6 +252,7 @@ export function createAnimationStage(host: HTMLElement, plan: Plan, measure: Mea
             if (moved) { kf0.transform = `translate(${dx}px, ${dy}px)`;kf1.transform = 'translate(0px, 0px)'; }
             if (was.fill !== now.fill) { kf0.fill = was.fill;kf1.fill = now.fill; }
             if (was.stroke !== now.stroke) { kf0.stroke = was.stroke;kf1.stroke = now.stroke; }
+            if ((moved || Object.keys(kf0).length) && prim.t !== 'path' && bodyOf(own) && !isPadding(own)) changed.add(bodyOf(own));
             if (moved && (my?.kind === 'hop' || my?.kind === 'arc')) {
                 // Lifted over, not slid: a shift is a piece of work done to one element; a swap's two pass each other.
                 const first = my.kind === 'arc' && my.targets[0] === bodyOf(own);
@@ -263,6 +277,18 @@ export function createAnimationStage(host: HTMLElement, plan: Plan, measure: Mea
             if (misses.includes(shapeId) || misses.includes(elementOf(own)))
                 moves.push(anim(e, [0, -5, 5, -4, 4, -2, 0].map(x => ({transform: `translate(${x}px, 0px)`})), f.ms * 1.1));
         });
+        // The glow: on each changed element's outline (its cell, box or node), else on its text, rising and fading.
+        const lit = new Set<Element>();
+        b.layout.prims.forEach((prim, i) => {
+            const body = bodyOf(ownerOf(prim));
+            if (!body || !changed.has(body)) return;
+            const e = next.els[i]!;
+            if (e.classList.contains('sv-concealed') || e.classList.contains('sv-anim-pad')) return;
+            const outline = OUTLINE.test(prim.cls) && (prim.t === 'rect' || prim.t === 'circle');
+            const hasOutline = b.layout.prims.some((q, k) => bodyOf(ownerOf(q)) === body && OUTLINE.test(q.cls) && (q.t === 'rect' || q.t === 'circle') && !next.els[k]!.classList.contains('sv-concealed'));
+            if (outline || (!hasOutline && (prim.t === 'text' || prim.t === 'math'))) lit.add(e);
+        });
+        for (const e of lit) moves.push(shine(e, f.ms));
         // What is gone leaves where it was (copies, in the old frame's place): towards where it goes, else fading.
         const ghosts = document.createElementNS(NS, 'g');ghosts.setAttribute('transform', `translate(${a.off.x},${a.off.y})`);
         const leaving = new Map<string, Element[]>();
