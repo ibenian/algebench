@@ -130,8 +130,10 @@ None of the three changes what is revealed.
 
 - **One renderer.** Both layouts share one renderer and one disclosure state.
 - **Saved preferences.** The tab, docking, width and mode are view preferences, saved like the editor's own.
-- **The full diagram stays.** The Code panel's **Structure** tab always shows the complete diagram, whatever Type
-  along has revealed.
+- **The Structure tab follows Hide code.** The Code panel's **Structure** tab shows the complete diagram, unless
+  the code is hidden (**Hide code**). Then it hides the solution too: it draws as Visual Cue's Partial mode does: what
+  Type along has revealed and the given inputs, with everything else as wordless silhouettes. A note says so, and the
+  tutor is told only that much.
 
 ## Authoring
 

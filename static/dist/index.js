@@ -31922,6 +31922,11 @@ var MODE_INFO = {
 		icon: "<path d=\"M3 3.5h12M6 8l-2 2.5L6 13M12 8l2 2.5-2 2.5M9.8 7.5 8.2 13.5\"/>"
 	}
 };
+/** What Type along has revealed of a file's diagram (Visual Cue), for the Structure tab while the code is hidden. */
+var structureRevealed = () => null;
+function setStructureReveal(fn) {
+	structureRevealed = fn;
+}
 var view = null;
 var codeView = () => view;
 var PRESENT_CODE = [
@@ -32020,9 +32025,25 @@ function setupCodePanel() {
 			where: STRUCTURE_PLACE,
 			path: selected.path,
 			visible,
-			diagram
+			diagram,
+			...veiled ? {
+				revealed: structureRevealed(selected.path) ?? [],
+				mode: "partial"
+			} : {}
 		};
 	});
+	/** Hide code hides the solution's structure too, as Visual Cue's Partial mode draws it: what Type along has
+	*  revealed (and the diagram's given inputs), the rest as wordless silhouettes; all of it once the code shows. */
+	const veilNote = document.createElement("div");
+	veilNote.className = "code-structure-veil";
+	veilNote.textContent = "Hidden with the code: what you have revealed in Type along shows here, the rest as outlines.";
+	function paintStructureVeil() {
+		if (!drawnDiagram || !selected) return;
+		discloseStructure(drawnDiagram, veiled ? structureRevealed(selected.path) ?? [] : "all", veiled);
+		if (veiled) structPane.prepend(veilNote);
+		else veilNote.remove();
+	}
+	window.addEventListener("algebench:structurereveal", () => paintStructureVeil());
 	/** The open file's diagram; redrawn only when the file (or its diagram) changes, so scrolling stays put. */
 	function renderStructurePane() {
 		const diagram = selected?.structure;
@@ -32037,6 +32058,7 @@ function setupCodePanel() {
 			return;
 		}
 		drawnDiagram = renderStructure(structPane, diagram);
+		paintStructureVeil();
 	}
 	const title = document.createElement("div");
 	title.className = "code-file-title";
@@ -32753,6 +32775,7 @@ function setupCodePanel() {
 			renderStructure$1();
 		}
 		veiled = on;
+		paintStructureVeil();
 		hideCode.setAttribute("aria-pressed", String(on));
 		window.dispatchEvent(new CustomEvent("algebench:codehidden", { detail: { hidden: on } }));
 		refreshBinding();
@@ -45209,6 +45232,7 @@ function setupCodePractice() {
 	const visualSeen = () => !visual.hidden && !root.hidden && root.classList.contains("open") && !root.classList.contains("cp-code-folded");
 	/** Lays out the tabs, the docked panel and the editor for the code now, and draws what is revealed (or all of it). */
 	function paintVisual() {
+		window.dispatchEvent(new CustomEvent("algebench:structurereveal"));
 		const v = visualOf(), on = !!v && focused;
 		const docked = on && visualDocked(), tab = on && !docked && prefs.visualTab === "visual";
 		root.classList.toggle("cp-has-visual", on);
@@ -45289,6 +45313,7 @@ function setupCodePractice() {
 			mode: visualMode()
 		};
 	});
+	setStructureReveal((path) => current && current.file.path === path ? (attempt.revealed ?? []).filter((id) => !pendingCues.has(id)) : null);
 	const pickTab = (t) => {
 		prefs.visualTab = t;
 		savePrefs();

@@ -12,7 +12,7 @@
 import { setModes } from '/mode-badges.js';
 import { state } from '/state.js';
 import { navigateTo } from '/scene-loader.js';
-import { codeView, HIDE_CODE_ICON } from '/code-panel.js';
+import { codeView, HIDE_CODE_ICON, setStructureReveal } from '/code-panel.js';
 import { WINDOW_EXIT_FULLSCREEN_ICON, WINDOW_FULLSCREEN_ICON } from '/icons.js';
 import type { CodeView } from '/code-panel.js';
 import { codeSections } from '/code-sections.js';
@@ -1194,6 +1194,8 @@ export function setupCodePractice(): void {
     const visualSeen = () => !visual.hidden && !root.hidden && root.classList.contains('open') && !root.classList.contains('cp-code-folded');
     /** Lays out the tabs, the docked panel and the editor for the code now, and draws what is revealed (or all of it). */
     function paintVisual() {
+        // Whatever shows here, the Code panel's Structure tab follows what is revealed while the code is hidden.
+        window.dispatchEvent(new CustomEvent('algebench:structurereveal'));
         const v = visualOf(), on = !!v && focused;
         const docked = on && visualDocked(), tab = on && !docked && prefs.visualTab === 'visual';
         root.classList.toggle('cp-has-visual', on);root.classList.toggle('cp-visual-docked', docked);root.classList.toggle('cp-visual-tab', tab);
@@ -1250,6 +1252,8 @@ export function setupCodePractice(): void {
         const revealed = [...new Set([...v.given, ...(attempt.revealed ?? []).filter(id => !pendingCues.has(id))])];
         return {where: VISUAL_PLACE, path: current.file.path, visible: focused && visualSeen(), diagram: v.json, revealed, mode: visualMode()};
     });
+    // The Code panel's Structure tab, while the code is hidden, shows what this attempt has revealed (no more).
+    setStructureReveal(path => current && current.file.path === path ? (attempt.revealed ?? []).filter(id => !pendingCues.has(id)) : null);
     const pickTab = (t: 'code' | 'visual') => { prefs.visualTab = t;savePrefs();paintVisual();if (t === 'code') input.focus(); };
     codeTabBtn.addEventListener('click', e => { e.stopPropagation();pickTab('code'); });
     visualTabBtn.addEventListener('click', e => { e.stopPropagation();pickTab('visual'); });
