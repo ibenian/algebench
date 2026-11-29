@@ -7433,6 +7433,8 @@ body.code-fullscreen #viewport { visibility: hidden; }
 .sv-svg > .sv-silhouette { opacity: .55; fill: none !important; stroke: var(--sv-line) !important; stroke-width: 1.1 !important; stroke-dasharray: 4 3; }
 .sv-svg > path.sv-silhouette[class*="sv-head"] { stroke-dasharray: none; }
 .sv-svg text { fill: var(--sv-ink); font-variant-numeric: tabular-nums; }
+/* A diagram's text is part of the drawing (hovered to ask about it), not text to select: a hand, not an I-beam. */
+.sv-svg text { cursor: pointer; user-select: none; -webkit-user-select: none; }
 .sv-svg .sv-label, .sv-svg .sv-name { fill: var(--sv-ink); opacity: .9; }
 .sv-svg .sv-note, .sv-svg .sv-index, .sv-svg .sv-box-text, .sv-svg .sv-field-name, .sv-svg .sv-cell-label, .sv-svg .sv-frame-title, .sv-svg .sv-empty { fill: var(--muted-color); }
 .sv-svg .sv-index { font-size: 10px; }
