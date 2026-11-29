@@ -33164,6 +33164,42 @@ async function requestAnimation(ask) {
 		};
 	}
 }
+var dockHost = null;
+var docked = null;
+var DOCK_EVENT = "algebench:animationdock";
+function registerAnimationDock(host) {
+	dockHost = host;
+	window.dispatchEvent(new CustomEvent(DOCK_EVENT));
+}
+var dockedAnimation = () => docked && !docked.closed ? docked : null;
+/** Dock `o` in the Code panel's Animation tab, in place of the one docked there. */
+function dockAnimation(o) {
+	if (!dockHost || o.closed) return;
+	const was = dockedAnimation();
+	if (was && was !== o) {
+		docked = null;
+		was.close(true);
+	}
+	docked = o;
+	o.move(dockHost.pane, (el) => Object.assign(el.style, {
+		left: "",
+		top: "",
+		maxWidth: "",
+		maxHeight: ""
+	}));
+	o.el.classList.add("docked");
+	dockHost.show();
+	window.dispatchEvent(new CustomEvent(DOCK_EVENT));
+}
+/** Back over the main view, floating as before; the Animation tab goes. */
+function undockAnimation(o) {
+	const host = document.getElementById("viewport");
+	if (docked === o) docked = null;
+	o.el.classList.remove("docked");
+	if (host) o.move(host, placeInView(host));
+	dockHost?.hide();
+	window.dispatchEvent(new CustomEvent(DOCK_EVENT));
+}
 /** The cards on screen, for the chat's context (animationsContext). */
 var openCards = /* @__PURE__ */ new Set();
 /** What the chat's context carries (`runtime.animations`): each animation card on screen, in words, where it is now. */
@@ -33298,7 +33334,8 @@ function openAnimationOverlay(container, plan, place, opts = {}) {
 	}));
 	const prevBtn = barButton("sv-anim-prev", PREV_ICON, "One step back");
 	const nextBtn = barButton("sv-anim-next", NEXT_ICON, "One step on");
-	tools.append(prevBtn, playBtn, nextBtn, seekWrap, voice, copy, json, pin, x);
+	const dockBtn = barButton("sv-anim-dock", DOCK_LEFT_ICON, "");
+	tools.append(prevBtn, playBtn, nextBtn, seekWrap, voice, copy, json, pin, dockBtn, x);
 	bar.append(title, tag, tools);
 	const body = document.createElement("div");
 	body.className = "sv-anim-body";
@@ -33391,14 +33428,14 @@ function openAnimationOverlay(container, plan, place, opts = {}) {
 		}
 		paintPin();
 	});
-	let moved = false;
+	let moved = false, room = container;
 	const watch = new ResizeObserver(() => {
 		if (!closed && !moved) place(el);
 	});
 	watch.observe(container);
 	bar.title = "Drag to move";
 	bar.addEventListener("pointerdown", (e) => {
-		if (e.target.closest("button") || e.button !== 0) return;
+		if (e.target.closest("button") || e.button !== 0 || el.classList.contains("docked")) return;
 		e.preventDefault();
 		bar.setPointerCapture(e.pointerId);
 		el.classList.add("dragging");
@@ -33422,12 +33459,17 @@ function openAnimationOverlay(container, plan, place, opts = {}) {
 	});
 	let closed = false;
 	const close = (force = false) => {
-		if (closed || !force && el.classList.contains("pinned")) return;
+		if (closed || !force && (el.classList.contains("pinned") || el.classList.contains("docked"))) return;
 		closed = true;
 		watch.disconnect();
 		stage.stop();
 		unask();
 		openCards.delete(shownCard);
+		window.removeEventListener(DOCK_EVENT, paintDock);
+		if (docked === card) {
+			docked = null;
+			dockHost?.hide();
+		}
 		el.classList.add("closing");
 		window.setTimeout(() => el.remove(), 250);
 		opts.onClose?.();
@@ -33559,6 +33601,28 @@ function openAnimationOverlay(container, plan, place, opts = {}) {
 	});
 	paintPlay();
 	paintVoice();
+	const paintDock = () => {
+		const isDocked = el.classList.contains("docked");
+		dockBtn.hidden = !dockHost;
+		dockBtn.innerHTML = isDocked ? UNDOCK_ICON : DOCK_LEFT_ICON;
+		dockBtn.title = isDocked ? "Undock: back over the main view" : "Dock in the Code panel, beside Structure";
+		dockBtn.setAttribute("aria-label", dockBtn.title);
+	};
+	dockBtn.addEventListener("click", () => {
+		if (el.classList.contains("docked")) undockAnimation(card);
+		else dockAnimation(card);
+	});
+	window.addEventListener(DOCK_EVENT, paintDock);
+	const move = (to, at) => {
+		watch.unobserve(room);
+		room = to;
+		place = at;
+		moved = false;
+		to.append(el);
+		place(el);
+		watch.observe(to);
+		paintDock();
+	};
 	const card = {
 		el,
 		stage,
@@ -33569,8 +33633,10 @@ function openAnimationOverlay(container, plan, place, opts = {}) {
 		get pinned() {
 			return el.classList.contains("pinned");
 		},
-		player
+		player,
+		move
 	};
+	paintDock();
 	return card;
 }
 /** Where the learner is now (the lesson, its scene and step): what a pin is saved for and the lists show. */
@@ -34944,20 +35010,25 @@ function setupCodePanel() {
 	structPane.className = "code-structure";
 	structPane.setAttribute("aria-label", "Structure");
 	const TOP_KEY = "algebench-code-top-view";
+	const animPane = document.createElement("div");
+	animPane.className = "code-animation";
+	animPane.setAttribute("aria-label", "Animation");
 	let topView = "files";
 	try {
 		const saved = localStorage.getItem(TOP_KEY);
-		if (saved === "tree" || saved === "structure") topView = saved;
+		if (saved === "tree" || saved === "structure" || saved === "animation") topView = saved;
 	} catch {}
 	const TOP_TABS = {
 		files: ["Files", "The lesson's code files"],
 		tree: ["Execution tree", "The run as a tree: each call under its caller, each loop with its iterations, growing with the code"],
-		structure: ["Structure", "The data structures this code works on, and how they relate"]
+		structure: ["Structure", "The data structures this code works on, and how they relate"],
+		animation: ["Animation", "Animations: the one docked here, and those pinned for this step (⋯)"]
 	};
 	const topTabs = [
 		"files",
 		"tree",
-		"structure"
+		"structure",
+		"animation"
 	].map((view) => {
 		const b = document.createElement("button");
 		b.type = "button";
@@ -34974,12 +35045,22 @@ function setupCodePanel() {
 		return b;
 	});
 	topSwitch.append(...topTabs);
-	top.append(topSwitch, tree, execPane, structPane);
+	top.append(topSwitch, tree, execPane, structPane, animPane);
+	const animTools = document.createElement("span");
+	animTools.className = "code-animation-tools";
+	topSwitch.append(animTools);
+	const animEmpty = document.createElement("div");
+	animEmpty.className = "code-structure-empty code-animation-empty";
+	animEmpty.textContent = "No animation docked. Dock one from its card, or bring back one pinned for this step from ⋯.";
 	function paintTop() {
+		animTools.hidden = topView !== "animation";
+		if (dockedAnimation()) animEmpty.remove();
+		else if (!animEmpty.isConnected) animPane.append(animEmpty);
 		for (const b of topTabs) b.setAttribute("aria-selected", String(b.dataset.view === topView));
 		tree.hidden = topView !== "files";
 		execPane.hidden = topView !== "tree";
 		structPane.hidden = topView !== "structure";
+		animPane.hidden = topView !== "animation";
 		if (topView === "tree") renderExecTree();
 		if (topView === "structure") renderStructurePane();
 	}
@@ -35025,9 +35106,21 @@ function setupCodePanel() {
 	const pinnedList = pinnedAnimationsButton(animationPlaceNow, (rec) => {
 		const host = document.getElementById("viewport");
 		if (!host) return;
-		bringBackAnimation(rec, host, placeInView(host));
+		dockAnimation(bringBackAnimation(rec, host, placeInView(host)));
 	});
-	pinnedList.el.classList.add("code-structure-pinned");
+	animTools.append(pinnedList.el);
+	registerAnimationDock({
+		pane: animPane,
+		show() {
+			topView = "animation";
+			paintTop();
+			const tab = document.querySelector("[data-dock-tab=\"code\"]");
+			if (tab && !tab.classList.contains("active")) tab.click();
+		},
+		hide() {
+			paintTop();
+		}
+	});
 	/** The open file's diagram; redrawn only when the file (or its diagram) changes, so scrolling stays put. */
 	function renderStructurePane() {
 		const diagram = selected?.structure;
@@ -35037,12 +35130,11 @@ function setupCodePanel() {
 			const empty = document.createElement("div");
 			empty.className = "code-structure-empty";
 			empty.textContent = selected ? `No structure diagram for ${selected.path}.` : "Open a code file to see its structure.";
-			structPane.replaceChildren(empty, pinnedList.el);
+			structPane.replaceChildren(empty);
 			drawnDiagram = null;
 			return;
 		}
 		drawnDiagram = renderStructure(structPane, diagram);
-		structPane.prepend(pinnedList.el);
 		paintStructureVeil();
 	}
 	const title = document.createElement("div");
@@ -50436,8 +50528,11 @@ function setupCodePractice() {
 	}
 	/** A pinned animation brought back from Visual Cue's list: where a step's would play, at the cursor's line. */
 	function bringBack(rec) {
+		const docking = !!dockedAnimation();
 		const [host, place] = animationSpot(input.value.slice(0, input.selectionStart).split("\n").length);
-		animationsShown.push(bringBackAnimation(rec, host, place));
+		const o = bringBackAnimation(rec, host, place);
+		if (docking) dockAnimation(o);
+		else animationsShown.push(o);
 	}
 	/** An animation's box in the code: right of the code from `line` on when it fits there, else under that line. */
 	function placeInCode(el, line) {

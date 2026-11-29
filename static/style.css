@@ -5634,7 +5634,21 @@ html[data-theme*="light"] .plan-panel { --plan-done: #2f8a55; }
 .code-top-switch button:hover { opacity: .9; }
 .code-top-switch button[aria-selected="true"] { opacity: 1; background: color-mix(in srgb, var(--accent-color) 20%, transparent); color: var(--accent-color); }
 .code-file-tree { flex: 1; min-height: 0; overflow: auto; padding: 8px 12px 12px; }
-.code-file-tree[hidden], .code-exec-tree[hidden], .code-structure[hidden] { display: none; }
+.code-file-tree[hidden], .code-exec-tree[hidden], .code-structure[hidden], .code-animation[hidden] { display: none; }
+/* The animation card docked in the Code panel's Animation tab: in the flow, as wide as the tab, no float shadow. */
+.code-animation { flex: 1 1 auto; min-height: 0; overflow: hidden; padding: 6px; display: flex; flex-direction: column; }
+.code-top-switch [role="tab"][hidden] { display: none; }
+.code-animation > .sv-anim-overlay.docked { position: relative; left: auto; top: auto; width: auto; max-width: none; max-height: none; box-shadow: none; animation: none; }
+.code-animation > .sv-anim-overlay.docked { min-width: 0; flex: 1 1 auto; min-height: 0; }
+/* It fills the tab: the drawing scaled to the room left by the bar, the counter and the caption. */
+.code-animation > .sv-anim-overlay.docked .sv-anim-body { display: flex; overflow: hidden; padding: 6px 8px; }
+.code-animation > .sv-anim-overlay.docked .sv-figure.sv-anim { flex: 1 1 auto; min-height: 0; width: 100%; }
+.code-animation > .sv-anim-overlay.docked .sv-anim-frame { flex: 1 1 auto; min-height: 0; width: 100%; }
+.code-animation > .sv-anim-overlay.docked .sv-anim-frame > .sv-svg { width: 100% !important; height: 100%; max-width: none; }
+/* A narrow tab: the title on its own line, the buttons wrapping under it. */
+.code-animation > .sv-anim-overlay.docked .sv-anim-bar { cursor: default; flex-wrap: wrap; row-gap: 4px; padding-left: 10px; }
+.code-animation > .sv-anim-overlay.docked .sv-anim-title { flex: 1 1 100%; }
+.code-animation > .sv-anim-overlay.docked .sv-anim-tools { flex-wrap: wrap; margin-left: 0; }
 /* The execution tree: calls as boxes, loops as pills with their iteration count, the running node lit. */
 .code-exec-tree { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .exec-tree-summary { display: flex; align-items: center; gap: 8px; padding: 4px 12px; font: 11px ui-monospace, monospace; }
@@ -7350,6 +7364,10 @@ body.code-fullscreen #viewport { visibility: hidden; }
 .sv-anim-btn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .sv-anim-btn.sv-anim-filled svg { fill: currentColor; stroke: none; }
 .sv-anim-btn:disabled { opacity: .35; cursor: default; background: none; }
+/* Dock and undock, as the slider panel's: its icons, in the accent colour. */
+.sv-anim-btn.sv-anim-dock { color: color-mix(in srgb, var(--accent-color) 55%, transparent); }
+.sv-anim-btn.sv-anim-dock:hover { color: var(--accent-color); background: color-mix(in srgb, var(--accent-color) 15%, transparent); }
+.sv-anim-btn.sv-anim-dock svg { width: 14px; height: 12px; stroke-width: 1.4; }
 .sv-anim-btn:hover { color: var(--text-color); background: color-mix(in srgb, var(--text-color) 10%, transparent); }
 .sv-anim-btn[aria-pressed="true"], .sv-anim-btn.copied { color: var(--accent-color); background: color-mix(in srgb, var(--accent-color) 16%, transparent); }
 .sv-anim-overlay.pinned { border-color: color-mix(in srgb, var(--accent-color) 55%, var(--border-color)); }
@@ -7379,8 +7397,9 @@ body.code-fullscreen #viewport { visibility: hidden; }
 .sv-pinned-item:hover { background: color-mix(in srgb, var(--accent-color) 14%, transparent); }
 .sv-pinned-del { flex: none; width: 22px; height: 22px; border: 0; border-radius: 5px; background: none; color: var(--muted-color); cursor: pointer; font-size: 14px; }
 .sv-pinned-del:hover { color: var(--text-color); background: color-mix(in srgb, var(--text-color) 10%, transparent); }
-.code-structure-pinned { position: absolute; top: 6px; right: 8px; z-index: 3; }
-.code-structure-pinned .sv-pinned-menu { left: auto; right: 0; }
+.code-animation-tools { margin-left: auto; display: flex; align-items: center; }
+.code-animation-tools[hidden] { display: none; }
+.code-animation-tools .sv-pinned-menu { left: auto; right: 0; }
 .sv-anim-body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 10px 14px 12px; }
 .sv-anim-frame { position: relative; }
 .sv-figure.sv-anim { position: relative; }

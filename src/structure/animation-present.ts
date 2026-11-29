@@ -13,7 +13,7 @@ import {type AnimationPlace, type PinnedAnimation, animationStore, PINNED_EVENT,
 import {state} from '/state.js';
 import {lessonId} from '/lesson-id.js';
 import {enableStructureAsk} from './ask.js';
-import {BRACES_ICON, COPY_ICON, COPIED_ICON, PIN_ICON, MORE_ICON, PLAY_ICON, PAUSE_ICON, SPEAKER_ICON, PLAN_ICON, PREV_ICON, NEXT_ICON} from '/icons.js';
+import {BRACES_ICON, COPY_ICON, COPIED_ICON, PIN_ICON, MORE_ICON, PLAY_ICON, PAUSE_ICON, SPEAKER_ICON, PLAN_ICON, PREV_ICON, NEXT_ICON, DOCK_LEFT_ICON, UNDOCK_ICON} from '/icons.js';
 
 export interface AnimationAsk {
     /** What to explain (the beat's `animate`). */
@@ -44,7 +44,40 @@ export async function requestAnimation(ask: AnimationAsk): Promise<{plan: Plan |
 
 /** An overlay holding one animation over a surface (the view, the code), and its stage. `close()` leaves a pinned one
  *  on screen (the presentation ending, Reset); `close(true)` (its ×) closes it whatever. */
-export interface AnimationOverlay { el: HTMLElement; stage: AnimationStage; close(force?: boolean): void; readonly closed: boolean; readonly pinned: boolean; readonly player: CardPlayer }
+export interface AnimationOverlay { el: HTMLElement; stage: AnimationStage; close(force?: boolean): void; readonly closed: boolean; readonly pinned: boolean; readonly player: CardPlayer;
+    /** Moved into another container, placed there by `place` (docked, undocked). */
+    move(container: HTMLElement, place: (el: HTMLElement) => void): void }
+
+/**
+ * Where a card docks: the Code panel's Animation tab, beside Structure (code-panel.ts registers it). One card is
+ * docked at a time: docking another, or bringing one back from a list while one is docked, takes its place. Undocked,
+ * a card goes back over the main view.
+ */
+export interface AnimationDock { pane: HTMLElement; show(): void; hide(): void }
+let dockHost: AnimationDock | null = null, docked: AnimationOverlay | null = null;
+const DOCK_EVENT = 'algebench:animationdock';
+export function registerAnimationDock(host: AnimationDock): void { dockHost = host;window.dispatchEvent(new CustomEvent(DOCK_EVENT)); }
+export const dockedAnimation = (): AnimationOverlay | null => docked && !docked.closed ? docked : null;
+/** Dock `o` in the Code panel's Animation tab, in place of the one docked there. */
+export function dockAnimation(o: AnimationOverlay): void {
+    if (!dockHost || o.closed) return;
+    const was = dockedAnimation();
+    if (was && was !== o) { docked = null;was.close(true); }
+    docked = o;
+    o.move(dockHost.pane, el => Object.assign(el.style, {left: '', top: '', maxWidth: '', maxHeight: ''}));
+    o.el.classList.add('docked');
+    dockHost.show();
+    window.dispatchEvent(new CustomEvent(DOCK_EVENT));
+}
+/** Back over the main view, floating as before; the Animation tab goes. */
+export function undockAnimation(o: AnimationOverlay): void {
+    const host = document.getElementById('viewport');
+    if (docked === o) docked = null;
+    o.el.classList.remove('docked');
+    if (host) o.move(host, placeInView(host));
+    dockHost?.hide();
+    window.dispatchEvent(new CustomEvent(DOCK_EVENT));
+}
 
 /**
  * Who is playing a card, and where it is: a presentation playing it (playAnimation) or the card's own ▶
@@ -157,7 +190,9 @@ export function openAnimationOverlay(container: HTMLElement, plan: Plan, place: 
     // One step back or on, while it isn't playing: from one of its steps to the next, as a frame player steps.
     const prevBtn = barButton('sv-anim-prev', PREV_ICON, 'One step back');
     const nextBtn = barButton('sv-anim-next', NEXT_ICON, 'One step on');
-    tools.append(prevBtn, playBtn, nextBtn, seekWrap, voice, copy, json, pin, x);
+    // Docked in the Code panel's Animation tab, or back over the main view.
+    const dockBtn = barButton('sv-anim-dock', DOCK_LEFT_ICON, '');
+    tools.append(prevBtn, playBtn, nextBtn, seekWrap, voice, copy, json, pin, dockBtn, x);
     bar.append(title, tag, tools);
     const body = document.createElement('div');body.className = 'sv-anim-body';
     const code = document.createElement('pre');code.className = 'sv-anim-json-view';code.hidden = true;
@@ -215,13 +250,13 @@ export function openAnimationOverlay(container: HTMLElement, plan: Plan, place: 
 
     // Its room changes (a panel resized, the window): placed again, as wide as there is room for; once the learner
     // has moved it, it stays where they put it.
-    let moved = false;
+    let moved = false, room = container;
     const watch = new ResizeObserver(() => { if (!closed && !moved) place(el); });
     watch.observe(container);
     // Dragged by its title bar, anywhere in its container (it scrolls with it, as before).
     bar.title = 'Drag to move';
     bar.addEventListener('pointerdown', e => {
-        if ((e.target as HTMLElement).closest('button') || e.button !== 0) return;
+        if ((e.target as HTMLElement).closest('button') || e.button !== 0 || el.classList.contains('docked')) return;
         e.preventDefault();bar.setPointerCapture(e.pointerId);el.classList.add('dragging');
         const x0 = e.clientX, y0 = e.clientY, left0 = el.offsetLeft, top0 = el.offsetTop;
         const move = (ev: PointerEvent) => {
@@ -237,8 +272,10 @@ export function openAnimationOverlay(container: HTMLElement, plan: Plan, place: 
     });
     let closed = false;
     const close = (force = false) => {
-        if (closed || (!force && el.classList.contains('pinned'))) return;
-        closed = true;watch.disconnect();stage.stop();unask();openCards.delete(shownCard);el.classList.add('closing');window.setTimeout(() => el.remove(), 250);opts.onClose?.();
+        // Pinned or docked: kept by the learner, so only its × closes it.
+        if (closed || (!force && (el.classList.contains('pinned') || el.classList.contains('docked')))) return;
+        closed = true;watch.disconnect();stage.stop();unask();openCards.delete(shownCard);window.removeEventListener(DOCK_EVENT, paintDock);
+        if (docked === card) { docked = null;dockHost?.hide(); }el.classList.add('closing');window.setTimeout(() => el.remove(), 250);opts.onClose?.();
     };
     x.addEventListener('click', () => close(true));
 
@@ -310,7 +347,21 @@ export function openAnimationOverlay(container: HTMLElement, plan: Plan, place: 
     window.addEventListener(VOICE_EVENT, onVoice);
     x.addEventListener('click', () => { run++;hush();window.removeEventListener(VOICE_EVENT, onVoice); });
     paintPlay();paintVoice();
-    const card: AnimationOverlay = {el, stage, close, get closed() { return closed; }, get pinned() { return el.classList.contains('pinned'); }, player};
+    const paintDock = () => {
+        const isDocked = el.classList.contains('docked');
+        dockBtn.hidden = !dockHost;
+        dockBtn.innerHTML = isDocked ? UNDOCK_ICON : DOCK_LEFT_ICON;
+        dockBtn.title = isDocked ? 'Undock: back over the main view' : 'Dock in the Code panel, beside Structure';dockBtn.setAttribute('aria-label', dockBtn.title);
+    };
+    dockBtn.addEventListener('click', () => { if (el.classList.contains('docked')) undockAnimation(card);else dockAnimation(card); });
+    window.addEventListener(DOCK_EVENT, paintDock);
+    const move = (to: HTMLElement, at: (el: HTMLElement) => void) => {
+        watch.unobserve(room);room = to;place = at;moved = false;
+        to.append(el);place(el);watch.observe(to);
+        paintDock();
+    };
+    const card: AnimationOverlay = {el, stage, close, get closed() { return closed; }, get pinned() { return el.classList.contains('pinned'); }, player, move};
+    paintDock();
     return card;
 }
 

@@ -15,7 +15,7 @@ import { discloseStructure, renderStructure as drawDiagram } from '/structure/vi
 import type { Rendered as DrawnDiagram } from '/structure/view.js';
 import { enableStructureAsk } from '/structure/ask.js';
 import { registerStructureSurface } from '/structure/ask-message.js';
-import { animationPlaceNow, bringBackAnimation, pinnedAnimationsButton, placeInView } from '/structure/animation-present.js';
+import { animationPlaceNow, bringBackAnimation, dockAnimation, dockedAnimation, pinnedAnimationsButton, placeInView, registerAnimationDock } from '/structure/animation-present.js';
 import type { NodeHover } from '/exec-tree-view.js';
 /** The most lines of a node's code its tooltip shows. */
 const NODE_SNIPPET_LINES=10;
@@ -221,24 +221,35 @@ export function setupCodePanel(): void {
     // The open file's structure diagram, as the lesson authored it (structure/, docs/structure-diagrams.md).
     const structPane=document.createElement('div');structPane.className='code-structure';structPane.setAttribute('aria-label','Structure');
     const TOP_KEY='algebench-code-top-view';
-    type TopView='files'|'tree'|'structure';
+    // The animation card docked here (structure/animation-present.ts): its own tab, beside Structure, while one is.
+    const animPane=document.createElement('div');animPane.className='code-animation';animPane.setAttribute('aria-label','Animation');
+    type TopView='files'|'tree'|'structure'|'animation';
     let topView:TopView='files';
-    try{const saved=localStorage.getItem(TOP_KEY);if(saved==='tree'||saved==='structure')topView=saved;}catch{/* storage off: files */}
+    try{const saved=localStorage.getItem(TOP_KEY);if(saved==='tree'||saved==='structure'||saved==='animation')topView=saved;}catch{/* storage off: files */}
     const TOP_TABS:Record<TopView,[string,string]>={
         files:['Files','The lesson\'s code files'],
         tree:['Execution tree','The run as a tree: each call under its caller, each loop with its iterations, growing with the code'],
         structure:['Structure','The data structures this code works on, and how they relate'],
+        animation:['Animation','Animations: the one docked here, and those pinned for this step (⋯)'],
     };
-    const topTabs=(['files','tree','structure'] as const).map(view=>{
+    const topTabs=(['files','tree','structure','animation'] as const).map(view=>{
         const b=document.createElement('button');b.type='button';b.setAttribute('role','tab');b.dataset.view=view;
         [b.textContent,b.title]=TOP_TABS[view];
         b.addEventListener('click',()=>{topView=view;try{localStorage.setItem(TOP_KEY,view);}catch{/* not kept */}paintTop();});
         return b;
     });
-    topSwitch.append(...topTabs);top.append(topSwitch,tree,execPane,structPane);
+    topSwitch.append(...topTabs);top.append(topSwitch,tree,execPane,structPane,animPane);
+    // The Animation tab's ⋯ (the animations pinned for this step) sits at the end of the tab row while it is open.
+    const animTools=document.createElement('span');animTools.className='code-animation-tools';
+    topSwitch.append(animTools);
+    const animEmpty=document.createElement('div');animEmpty.className='code-structure-empty code-animation-empty';
+    animEmpty.textContent='No animation docked. Dock one from its card, or bring back one pinned for this step from ⋯.';
     function paintTop() {
+        // The Animation tab: the docked card, or what to do without one; its ⋯ shown with it.
+        animTools.hidden=topView!=='animation';
+        if(dockedAnimation())animEmpty.remove();else if(!animEmpty.isConnected)animPane.append(animEmpty);
         for(const b of topTabs)b.setAttribute('aria-selected',String(b.dataset.view===topView));
-        tree.hidden=topView!=='files';execPane.hidden=topView!=='tree';structPane.hidden=topView!=='structure';
+        tree.hidden=topView!=='files';execPane.hidden=topView!=='tree';structPane.hidden=topView!=='structure';animPane.hidden=topView!=='animation';
         if(topView==='tree')renderExecTree();
         if(topView==='structure')renderStructurePane();
     }
@@ -267,13 +278,17 @@ export function setupCodePanel(): void {
         if(shown!=='all')structPane.prepend(veilNote);else veilNote.remove();
     }
     window.addEventListener('algebench:structurereveal',()=>paintStructureVeil());
-    // The animations pinned for this step (structure/animation-store.ts): listed under ⋯ at the tab's corner, and
-    // brought back over the view, where the walk-through plays them.
+    // The animations pinned for this step (structure/animation-store.ts): listed under the Animation tab's ⋯; one
+    // picked is brought back docked in this tab, in place of the one docked here.
     const pinnedList=pinnedAnimationsButton(animationPlaceNow,rec=>{
         const host=document.getElementById('viewport');if(!host)return;
-        bringBackAnimation(rec,host,placeInView(host));
+        dockAnimation(bringBackAnimation(rec,host,placeInView(host)));
     });
-    pinnedList.el.classList.add('code-structure-pinned');
+    animTools.append(pinnedList.el);
+    registerAnimationDock({pane:animPane,
+        // Docked, it is shown: the side panel's Code tab opened if another is, and this tab.
+        show(){topView='animation';paintTop();const tab=document.querySelector<HTMLElement>('[data-dock-tab="code"]');if(tab&&!tab.classList.contains('active'))tab.click();},
+        hide(){paintTop();}});
     /** The open file's diagram; redrawn only when the file (or its diagram) changes, so scrolling stays put. */
     function renderStructurePane() {
         const diagram=selected?.structure;
@@ -282,10 +297,9 @@ export function setupCodePanel(): void {
         if(!diagram){
             const empty=document.createElement('div');empty.className='code-structure-empty';
             empty.textContent=selected?`No structure diagram for ${selected.path}.`:'Open a code file to see its structure.';
-            structPane.replaceChildren(empty,pinnedList.el);drawnDiagram=null;return;
+            structPane.replaceChildren(empty);drawnDiagram=null;return;
         }
         drawnDiagram=drawDiagram(structPane,diagram);
-        structPane.prepend(pinnedList.el);
         paintStructureVeil();
     }
     const title=document.createElement('div');title.className='code-file-title';

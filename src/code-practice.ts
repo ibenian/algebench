@@ -37,7 +37,7 @@ import { discloseStructure, renderStructure } from '/structure/view.js';
 import type { Rendered } from '/structure/view.js';
 import { elementIds, normalizeDiagram } from '/structure/model.js';
 import { scopeDiagram } from '/structure/scope.js';
-import { animationPlaceNow, bringBackAnimation, openAnimationOverlay, pinnedAnimationsButton, placeInView, playAnimation, requestAnimation, structureSummary, type AnimationOverlay } from '/structure/animation-present.js';
+import { animationPlaceNow, bringBackAnimation, dockAnimation, dockedAnimation, openAnimationOverlay, pinnedAnimationsButton, placeInView, playAnimation, requestAnimation, structureSummary, type AnimationOverlay } from '/structure/animation-present.js';
 import type { Plan } from '/structure/animation.js';
 import { enableStructureAsk } from '/structure/ask.js';
 import { registerStructureSurface } from '/structure/ask-message.js';
@@ -2602,8 +2602,11 @@ export function setupCodePractice(): void {
     }
     /** A pinned animation brought back from Visual Cue's list: where a step's would play, at the cursor's line. */
     function bringBack(rec: Parameters<typeof bringBackAnimation>[0]) {
+        // With one docked in the Code panel, it takes that one's place there.
+        const docking = !!dockedAnimation();
         const [host, place] = animationSpot(input.value.slice(0, input.selectionStart).split('\n').length);
-        animationsShown.push(bringBackAnimation(rec, host, place));
+        const o = bringBackAnimation(rec, host, place);
+        if (docking) dockAnimation(o);else animationsShown.push(o);
     }
     /** An animation's box in the code: right of the code from `line` on when it fits there, else under that line. */
     function placeInCode(el: HTMLElement, line: number) {
