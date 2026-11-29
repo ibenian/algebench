@@ -117,6 +117,30 @@ frames. Every operation is generic to its structure, never to an algorithm.
 - **Removed parts** fade out where they were.
 - **Jumps.** A `jump` cross-fades the whole picture.
 
+**What a change means** (`Frame.fx`, chosen by the engine for each operation, drawn by the view):
+
+| effect | drawn as | used for |
+|---|---|---|
+| land | drops in from its side (above; a queue's from the right, a deque's front from the left), overshoots a little, glows, and a ring ripples out | append, push, enqueue, insert's value, a new map entry, a set's new value |
+| leave | travels off towards its side and fades (a stack's top up, a queue's front left, a removed cell down) | pop, dequeue, remove |
+| hop | lifted over to its new place, not slid: a piece of work done to one element | each shift of an insert or remove |
+| arc | the two pass each other on opposite arcs | swap, a heap's sift swaps |
+| flash | a glow and a ripple, in place | update, a replaced map value, a value set, a graph node visited |
+| probe | a ring closes in on it from outside: reached directly, no path | access, peek, get, has, a set's value found |
+| miss | the shape shakes | get or has of what isn't there |
+| pulse | a small bump | highlight, compare, each node walked |
+
+Also: a gap opens from nothing; a new link or edge draws itself along its length; what an operation is working on is
+drawn with a heavier outline.
+
+**The work meter** (`Frame.work`) under the drawing counts the operation's work as it is done, and says what it
+costs: "insert · 3 shifts · O(n)", "append · 1 step · amortized O(1)", "push · 2 swaps · O(log n)", "get · 1 step ·
+O(1) average". It ticks with each unit, stays until another operation starts (so the steps that point at the result
+still show it), and a jump back clears it. Constant costs are green, the rest amber.
+
+**Motion is the content.** The card plays its motion even with the system's reduced-motion setting on: it is shown
+because the learner, or their presenter, asked for it.
+
 Playback is per step: `play(step)` plays its frames, and `show(step)` restores its end state at once.
 
 **Size.** The box is as small as its scene (the drawing at 1.35×, laid out compactly), never larger than its room.
@@ -125,11 +149,19 @@ they put it.
 
 ## The card
 
-Its title bar holds the title, an "illustration" tag, and four buttons:
+Its title bar holds the title, an "illustration" tag, and its buttons:
+- **▶ / ⏸** plays it by itself, or pauses it where it is. ▶ goes on from the step a pause left it at; at the end
+  it is ▶ again, and plays from the start. Pausing a presentation's playing takes the card from the presentation,
+  which goes on without it. Paused part way through a change, the drawing settles on the frame it had reached.
+- **Go to** (the route icon) lists where it can play on from (`keyPositions`): the start, each step, and the ones
+  that matter in a fork, marked: the fork point right after a state was saved (◆), and each branch going back to one
+  (↩). A pick plays on from there.
+- **🔊** says its words (lit, on by default; one setting for every card). Off, the words are only shown under the
+  drawing, for about as long as reading them takes; turned off mid-step, the words stop and the step goes on.
 - **Copy** puts the animation's JSON on the clipboard: the scene and steps it was planned from (`plan.source`).
 - **{}** shows that JSON in the card in place of the drawing; again, the drawing.
-- **Pin** keeps the card on screen: the presentation ending, Reset or another animation no longer closes it, only
-  its ×. It also saves the animation for where it was shown (`animation-store.ts`, IndexedDB `algebench-animations`):
+- **Pin** keeps the card on screen: the presenter erasing it, a wipe, Reset or another animation no longer closes
+  it, only its ×. It also saves the animation for where it was shown (`animation-store.ts`, IndexedDB `algebench-animations`):
   the lesson, the scene and the step. Unpinning removes it.
 - **×** closes it, pinned or not.
 
@@ -146,8 +178,16 @@ frames: it is planned again when it comes back.
 - **Voice.** The surface's own speech is used: the presenter's `speak` in the chat, Type along's `say`. The next
   line's audio is prepared ahead.
 - **Stopping.** Stopping the presentation stops the animation.
-- **Closing.** The overlay closes a moment after the presentation ends, or with its ×, unless it is pinned. Its
-  "illustration" tag says it is an example, not the learner's code running.
+- **Staying.** Like what the presenter draws, the card stays after it plays, until the presenter takes it off. It
+  is listed with what is on screen by the name `animation` (`on_view` in the chat, `canvas_marks` on the code
+  canvas), and erasing that name (`erase_draw`, `erase_marks`, or "all") closes it. It also goes when:
+  - another animation takes its place;
+  - the view is wiped: another scene or step, the presenter off, Esc, Type along's Reset or another block;
+  - the learner closes it with its ×.
+
+  A pinned card goes only with its ×. Type along outside focus mode has no code canvas, so there the assistant
+  can't take it off; one of the others does. Its "illustration" tag says it is an example, not the learner's code
+  running.
 - **Nothing else changes.** The lesson's diagram, Visual Cue, the code and the run are untouched.
 
 ## Safety
@@ -180,6 +220,8 @@ The expert's answer is untrusted data:
   - expect mismatches; refused actions;
   - sound frames with reserved room;
   - the expert's answer to a scene, with a reused shape copied and the source untouched.
+  - the work counted as it is done, kept while the result is pointed at, with its cost (shifts, a heap's swaps);
+  - each change marked with what it means (hop, land, probe, miss, flash, leave, arc).
 - `src/structure/animation-store.test.ts`: pins listed by where they were shown, newest first; unreadable records
   skipped; deleting; no IndexedDB rejecting.
 - `tests/test_structure_animation.py`:

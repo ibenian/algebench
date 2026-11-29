@@ -30,7 +30,24 @@ const isObj = (v: unknown): v is Raw => typeof v === 'object' && v !== null && !
 /** How a frame is entered: a piece of sequential work, a change at once, or a state set directly. */
 export type Via = 'seq' | 'together' | 'jump';
 /** One logical state of the scene, and how it is reached. */
-export interface Frame { diagram: Raw; hidden: string[]; via: Via; ms: number }
+export interface Frame { diagram: Raw; hidden: string[]; via: Via; ms: number; fx?: Fx[]; work?: Work | null }
+
+/**
+ * What a frame's change looks like, beyond moving and fading: drawn by the view, chosen here by what the operation
+ * means. `targets` are element addresses (`nums.v3`) or, for `miss`, a shape's id.
+ * - land: a new element arrives (from `dir`: above by default), and glows as it settles;
+ * - leave: a removed element goes (towards `dir`), not just fades;
+ * - flash: a value changed in place: a glow and a ripple;
+ * - probe: reached directly (by index, by key): a ring closes in on it, no path to it;
+ * - miss: looked for and not there: the shape shakes;
+ * - hop: moved one place as a piece of work (an insert's shift): lifted over, not slid;
+ * - arc: two exchanged (a swap): they pass each other on arcs;
+ * - pulse: attention, nothing changed.
+ */
+export type FxKind = 'land' | 'leave' | 'flash' | 'probe' | 'miss' | 'hop' | 'arc' | 'pulse';
+export interface Fx { kind: FxKind; targets: string[]; dir?: 'up' | 'down' | 'left' | 'right' }
+/** The work of the operation under way, counted as it is done: `count` `unit`s so far, and what that costs. */
+export interface Work { op: string; unit: string; count: number; cost: string }
 
 export interface Action {
     op: string;
@@ -54,7 +71,7 @@ export interface Plan {
     title?: string;
     frames: Frame[];
     /** Step i shows frames `from`+1 .. `to` (`from` is where it starts; equal when it changes nothing). */
-    steps: {say: string; speaker?: string; from: number; to: number}[];
+    steps: {say: string; speaker?: string; from: number; to: number; save?: string; go?: string}[];
     problems: string[];
     /** What it was planned from: the scene and steps (shown as JSON, copied, kept when pinned). */
     source?: Animation;
@@ -95,6 +112,9 @@ class Player {
     private ids = 0;
     /** Element counts reached by each sequence, for room reserved up front (nothing moves when one grows). */
     reach = new Map<string, number>();
+    /** Effects for the next frame, and the work of the operation under way (kept until another begins). */
+    pending: Fx[] = [];
+    work: Work | null = null;
 
     constructor(scene: Raw) {
         this.diagram = structuredClone(scene);
@@ -145,7 +165,8 @@ class Player {
         const d = structuredClone(this.diagram);
         const marks = this.passing.map(p => ({targets: p.targets, tone: p.tone}));
         d.highlights = [...(Array.isArray(d.highlights) ? d.highlights : []), ...marks];
-        this.frames.push({diagram: d, hidden: [...this.hidden], via, ms});
+        this.frames.push({diagram: d, hidden: [...this.hidden], via, ms, ...(this.pending.length ? {fx: this.pending} : {}), work: this.work ? {...this.work} : null});
+        this.pending = [];
         this.walk(this.diagram.items, s => { if (SEQUENCES.has(String(s.kind)) || s.kind === 'map') this.grew(s); });
     }
     /** Mark something for the operation under way (shown in the frames until `settle`). */
@@ -159,6 +180,12 @@ class Player {
         });
     }
     settle(): void { this.passing = []; }
+    /** An effect on the next frame. */
+    fx(kind: FxKind, targets: string[], dir?: Fx['dir']): void { this.pending.push({kind, targets, ...(dir ? {dir} : {})}); }
+    /** An operation starts: its work counted from nought, in `unit`s, at `cost`. */
+    begin(op: string, unit: string, cost: string): void { this.work = {op, unit, count: 0, cost}; }
+    /** One unit of its work done. */
+    tick(): void { if (this.work) this.work.count++; }
 
     snapshot(): {diagram: Raw; hidden: string[]} { return {diagram: structuredClone(this.diagram), hidden: [...this.hidden]}; }
     restore(s: {diagram: Raw; hidden: string[]}): void { this.diagram = structuredClone(s.diagram);this.hidden = new Set(s.hidden); }
@@ -189,7 +216,7 @@ function act(p: Player, a: Action, where: string): boolean {
             case 'none': return true;
             case 'highlight':
                 if (!targets.length) return fail('nothing to highlight');
-                hl.push({targets: p.expand(targets), tone: tone ?? 'accent'});p.frame('together', MS.mark);return true;
+                hl.push({targets: p.expand(targets), tone: tone ?? 'accent'});p.fx('pulse', p.expand(targets));p.frame('together', MS.mark);return true;
             case 'unhighlight':
                 {
                     const off = new Set(p.expand(targets));
@@ -198,7 +225,7 @@ function act(p: Player, a: Action, where: string): boolean {
                 p.frame('together', MS.mark);return true;
             case 'compare':
                 if (targets.length < 2) return fail('needs two targets to compare');
-                p.pass(targets, tone ?? 'warn');p.frame('together', MS.mark);return true;
+                p.pass(targets, tone ?? 'warn');p.fx('pulse', p.expand(targets));p.frame('together', MS.mark);return true;
             case 'show': case 'hide':
                 if (!targets.length) return fail('nothing to show or hide');
                 for (const t of targets) if (a.op === 'hide') p.hidden.add(t);else p.hidden.delete(t);
@@ -228,15 +255,15 @@ function act(p: Player, a: Action, where: string): boolean {
 
     if (kind === 'value' || kind === 'text') {
         if (kind === 'value') s.value = a.value;else s.text = a.value;
-        p.pass([id], tone ?? 'accent');p.frame('together');p.settle();return true;
+        p.pass([id], tone ?? 'accent');p.fx('flash', [id]);p.frame('together');p.settle();return true;
     }
     if (kind === 'graph' || kind === 'tree') {
         const edges = (s.edges = Array.isArray(s.edges) ? s.edges : []) as unknown[];
-        if (a.op === 'visit') { p.pass([`${id}.${a.value || a.key}`], tone ?? 'accent');p.frame('together', MS.mark);return true; }
+        if (a.op === 'visit') { const n = `${id}.${a.value || a.key}`;p.pass([n], tone ?? 'accent');p.fx('flash', [n]);p.frame('together', MS.mark);return true; }
         if (a.op === 'traverse') {
             const path = a.targets.length ? a.targets : a.value.split(',').map(x => x.trim()).filter(Boolean);
             if (!path.length) return fail('no nodes to traverse');
-            for (const n of path) { p.pass([`${id}.${n}`], tone ?? 'accent');p.frame('seq');}
+            for (const n of path) { p.pass([`${id}.${n}`], tone ?? 'accent');p.fx('flash', [`${id}.${n}`]);p.frame('seq'); }
             return true;
         }
         const [from, to] = [a.key, a.value];
@@ -254,18 +281,23 @@ function act(p: Player, a: Action, where: string): boolean {
             case 'put': {
                 // An entry added or its value replaced, at once: no other entry does any work (a layout adjusting
                 // to room is not work, so it isn't shown in steps).
-                if (k >= 0) { items[k]!.value = a.value;p.pass([at(k)], tone ?? 'accent'); }
-                else { items.push({id: p.fresh('k'), key, value: a.value});p.pass([at(items.length - 1)], tone ?? 'good'); }
+                p.begin('put', 'step', 'O(1) average');p.tick();
+                if (k >= 0) { items[k]!.value = a.value;p.pass([at(k)], tone ?? 'accent');p.fx('flash', [at(k)]); }
+                else { items.push({id: p.fresh('k'), key, value: a.value});p.pass([at(items.length - 1)], tone ?? 'good');p.fx('land', [at(items.length - 1)]); }
                 p.frame('together');return true;
             }
             case 'get':
                 // Found by its key directly (no scan): the entry lights, or the map says it isn't there.
-                if (k >= 0) p.pass([at(k)], tone ?? 'good');else p.pass([id], 'bad');
+                p.begin('get', 'step', 'O(1) average');p.tick();
+                if (k >= 0) { p.pass([at(k)], tone ?? 'good');p.fx('probe', [at(k)]); } else { p.pass([id], 'bad');p.fx('miss', [id]); }
                 p.frame('together', MS.mark);return true;
-            case 'remove':
+            case 'remove': {
                 if (k < 0) return fail(`no key "${key}"`);
-                p.pass([at(k)], 'bad');p.frame('together', MS.mark);p.settle();
-                items.splice(k, 1);p.frame('together');return true;
+                p.begin('remove', 'step', 'O(1) average');p.tick();
+                const gone = at(k);
+                p.pass([gone], 'bad');p.fx('probe', [gone]);p.frame('together', MS.mark);p.settle();
+                items.splice(k, 1);p.fx('leave', [gone], 'up');p.frame('together');return true;
+            }
         }
     }
     // A sequence.
@@ -275,35 +307,42 @@ function act(p: Player, a: Action, where: string): boolean {
     const openGap = (i: number) => {
         items.push(slot(p));p.frame('together');
         for (let k = items.length - 2; k >= i; k--) {
-            p.pass([at(k)], 'warn');
+            const mv = at(k);
+            p.pass([mv], 'warn');
             [items[k], items[k + 1]] = [items[k + 1]!, items[k]!];
-            p.frame('seq');p.settle();
+            p.tick();p.fx('hop', [mv]);p.frame('seq');p.settle();
         }
     };
     /** The gap at position i closed by shifting each element after it one place left, first first. */
-    const closeGap = (i: number) => {
-        items[i] = slot(p);p.frame('together');
+    const closeGap = (i: number, gone: string) => {
+        items[i] = slot(p);p.fx('leave', [gone], 'down');p.frame('together');
         for (let k = i + 1; k < items.length; k++) {
-            p.pass([at(k)], 'warn');
+            const mv = at(k);
+            p.pass([mv], 'warn');
             [items[k - 1], items[k]] = [items[k]!, items[k - 1]!];
-            p.frame('seq');p.settle();
+            p.tick();p.fx('hop', [mv]);p.frame('seq');p.settle();
         }
         items.pop();p.frame('together');
     };
+    /** A new element placed at i, arriving from `dir`. */
+    const land = (i: number, dir?: Fx['dir']) => { p.pass([at(i)], tone ?? 'good');p.fx('land', [at(i)], dir);p.frame('together'); };
     switch (a.op) {
         case 'append': case 'push_back': case 'enqueue': {
-            // At the end, where there is room: nothing else moves.
-            items.push(newItem());p.pass([at(items.length - 1)], tone ?? 'good');p.frame('together');return true;
+            // At the end, where there is room: nothing else moves (a dynamic array's append: amortized O(1)).
+            p.begin(a.op, 'step', kind === 'array' ? 'amortized O(1)' : 'O(1)');p.tick();
+            items.push(newItem());land(items.length - 1, kind === 'queue' || kind === 'deque' ? 'right' : undefined);return true;
         }
         case 'push': {
-            if (kind !== 'heap') { items.push(newItem());p.pass([at(items.length - 1)], tone ?? 'good');p.frame('together');return true; }
+            if (kind !== 'heap') { p.begin('push', 'step', 'O(1)');p.tick();items.push(newItem());land(items.length - 1);return true; }
             // A heap: added last, then swapped up while it beats its parent (each swap a step: O(log n)).
-            items.push(newItem());let k = items.length - 1;p.pass([at(k)], tone ?? 'good');p.frame('together');p.settle();
+            p.begin('push', 'swap', 'O(log n)');
+            items.push(newItem());let k = items.length - 1;land(k);p.settle();
             while (k > 0) {
                 const up = Math.floor((k - 1) / 2);
-                p.pass([at(k), at(up)], 'warn');p.frame('together', MS.mark);
+                p.pass([at(k), at(up)], 'warn');p.fx('pulse', [at(k), at(up)]);p.frame('together', MS.mark);
                 if (!before(valueOf(items[k]), valueOf(items[up]), s.order === 'max')) { p.settle();break; }
-                [items[k], items[up]] = [items[up]!, items[k]!];p.settle();p.frame('seq');k = up;
+                const pair = [at(k), at(up)];
+                [items[k], items[up]] = [items[up]!, items[k]!];p.settle();p.tick();p.fx('arc', pair);p.frame('seq');k = up;
             }
             return true;
         }
@@ -312,103 +351,127 @@ function act(p: Player, a: Action, where: string): boolean {
             if (i === null) return fail(`index ${a.index} is outside 0..${n}`);
             if (kind === 'list') {
                 // A linked list walks to the place (each node one step), then links the new node in at once.
-                for (let k = 0; k < i; k++) { p.pass([at(k)], 'accent');p.frame('seq');p.settle(); }
-                items.splice(i, 0, newItem());p.pass([at(i)], tone ?? 'good');p.frame('together');return true;
+                p.begin('insert', 'step', 'O(n) to walk there, O(1) to link');
+                for (let k = 0; k < i; k++) { p.pass([at(k)], 'accent');p.tick();p.fx('pulse', [at(k)]);p.frame('seq');p.settle(); }
+                items.splice(i, 0, newItem());land(i);return true;
             }
-            if (i === n) { items.push(newItem());p.pass([at(n)], tone ?? 'good');p.frame('together');return true; }
+            // Shifting is the work: none at the end, one per element after the index anywhere else.
+            p.begin('insert', 'shift', i === n ? 'O(1) at the end' : 'O(n)');
+            if (i === n) { items.push(newItem());land(n);return true; }
             openGap(i);
-            items[i] = newItem();p.pass([at(i)], tone ?? 'good');p.frame('together');return true;
+            items[i] = newItem();land(i);return true;
         }
         case 'push_front': {
             // A deque takes it at the front at once; the others make room as the drawing adjusts (not work).
-            items.unshift(newItem());p.pass([at(0)], tone ?? 'good');p.frame('together');return true;
+            p.begin('push_front', 'step', 'O(1)');p.tick();
+            items.unshift(newItem());land(0, 'left');return true;
         }
         case 'remove': {
             if (kind === 'set') {
                 const k = items.findIndex(it => valueOf(it) === a.value);
                 if (k < 0) return fail(`no "${a.value}" in the set`);
-                p.pass([at(k)], 'bad');p.frame('together', MS.mark);p.settle();items.splice(k, 1);p.frame('together');return true;
+                p.begin('remove', 'step', 'O(1) average');p.tick();
+                const gone = at(k);
+                p.pass([gone], 'bad');p.fx('probe', [gone]);p.frame('together', MS.mark);p.settle();items.splice(k, 1);p.fx('leave', [gone], 'up');p.frame('together');return true;
             }
             const i = idx(a.index, n - 1);
             if (i === null) return fail(`index ${a.index} is outside 0..${n - 1}`);
+            const gone = at(i);
             if (kind === 'list') {
-                for (let k = 0; k < i; k++) { p.pass([at(k)], 'accent');p.frame('seq');p.settle(); }
-                p.pass([at(i)], 'bad');p.frame('together', MS.mark);p.settle();items.splice(i, 1);p.frame('together');return true;
+                p.begin('remove', 'step', 'O(n) to walk there, O(1) to unlink');
+                for (let k = 0; k < i; k++) { p.pass([at(k)], 'accent');p.tick();p.fx('pulse', [at(k)]);p.frame('seq');p.settle(); }
+                p.pass([gone], 'bad');p.frame('together', MS.mark);p.settle();items.splice(i, 1);p.fx('leave', [gone], 'down');p.frame('together');return true;
             }
-            p.pass([at(i)], 'bad');p.frame('together', MS.mark);p.settle();
-            if (i === n - 1) { items.pop();p.frame('together');return true; }
-            closeGap(i);return true;
+            p.begin('remove', 'shift', i === n - 1 ? 'O(1) at the end' : 'O(n)');
+            p.pass([gone], 'bad');p.frame('together', MS.mark);p.settle();
+            if (i === n - 1) { items.pop();p.fx('leave', [gone], 'down');p.frame('together');return true; }
+            closeGap(i, gone);return true;
         }
         case 'pop': case 'pop_back': {
             if (!n) return fail('it is empty');
             if (kind === 'heap') {
                 // The root goes: the last element takes its place, then sinks while a child beats it.
-                p.pass([at(0)], 'bad');p.frame('together', MS.mark);p.settle();
+                p.begin('pop', 'swap', 'O(log n)');
+                const root = at(0);
+                p.pass([root], 'bad');p.fx('pulse', [root]);p.frame('together', MS.mark);p.settle();
                 const last = items.length - 1;
-                if (last > 0) { p.pass([at(0), at(last)], 'warn');[items[0], items[last]] = [items[last]!, items[0]!];p.frame('seq');p.settle(); }
-                items.pop();p.frame('together');
+                if (last > 0) { const pair = [at(0), at(last)];p.pass(pair, 'warn');[items[0], items[last]] = [items[last]!, items[0]!];p.fx('arc', pair);p.frame('seq');p.settle(); }
+                items.pop();p.fx('leave', [root], 'up');p.frame('together');
                 let k = 0;
                 for (;;) {
                     const l = 2 * k + 1, r = l + 1;
                     let best = k;
                     for (const c of [l, r]) if (c < items.length && before(valueOf(items[c]), valueOf(items[best]), s.order === 'max')) best = c;
                     if (best === k) break;
-                    p.pass([at(k), at(best)], 'warn');p.frame('together', MS.mark);
-                    [items[k], items[best]] = [items[best]!, items[k]!];p.settle();p.frame('seq');k = best;
+                    p.pass([at(k), at(best)], 'warn');p.fx('pulse', [at(k), at(best)]);p.frame('together', MS.mark);
+                    const pair = [at(k), at(best)];
+                    [items[k], items[best]] = [items[best]!, items[k]!];p.settle();p.tick();p.fx('arc', pair);p.frame('seq');k = best;
                 }
                 return true;
             }
             // A stack's top, a deque's back: the last element goes, nothing else moves.
-            p.pass([at(n - 1)], 'bad');p.frame('together', MS.mark);p.settle();items.pop();p.frame('together');return true;
+            p.begin(a.op, 'step', 'O(1)');p.tick();
+            const top = at(n - 1);
+            p.pass([top], 'bad');p.frame('together', MS.mark);p.settle();items.pop();p.fx('leave', [top], kind === 'stack' ? 'up' : 'right');p.frame('together');return true;
         }
         case 'dequeue': case 'pop_front': {
             if (!n) return fail('it is empty');
             // The front goes; the rest take up the room as the drawing adjusts, all at once (not work).
-            p.pass([at(0)], 'bad');p.frame('together', MS.mark);p.settle();items.shift();p.frame('together');return true;
+            p.begin(a.op, 'step', 'O(1)');p.tick();
+            const front = at(0);
+            p.pass([front], 'bad');p.frame('together', MS.mark);p.settle();items.shift();p.fx('leave', [front], 'left');p.frame('together');return true;
         }
         case 'peek': {
             if (!n) return fail('it is empty');
             const k = kind === 'stack' || kind === 'deque' && a.value === 'back' ? n - 1 : 0;
-            p.pass([at(k)], tone ?? 'accent');p.frame('together', MS.mark);return true;
+            p.begin('peek', 'step', 'O(1)');p.tick();
+            p.pass([at(k)], tone ?? 'accent');p.fx('probe', [at(k)]);p.frame('together', MS.mark);return true;
         }
         case 'update': {
             const i = idx(a.index, n - 1);
             if (i === null) return fail(`index ${a.index} is outside 0..${n - 1}`);
-            items[i] = {...items[i], value: a.value};p.pass([at(i)], tone ?? 'accent');p.frame('together');return true;
+            p.begin('update', 'step', 'O(1)');p.tick();
+            items[i] = {...items[i], value: a.value};p.pass([at(i)], tone ?? 'accent');p.fx('flash', [at(i)]);p.frame('together');return true;
         }
         case 'access': {
             const i = idx(a.index, n - 1);
             if (i === null) return fail(`index ${a.index} is outside 0..${n - 1}`);
             // Straight to it by its index: one step, whatever its position.
-            p.pass([at(i)], tone ?? 'accent');p.frame('together', MS.mark);return true;
+            p.begin('access', 'step', 'O(1)');p.tick();
+            p.pass([at(i)], tone ?? 'accent');p.fx('probe', [at(i)]);p.frame('together', MS.mark);return true;
         }
         case 'swap': {
             const i = idx(a.index, n - 1), j = idx(a.index2, n - 1);
             if (i === null || j === null) return fail(`indices ${a.index}, ${a.index2} must be within 0..${n - 1}`);
-            p.pass([at(i), at(j)], 'warn');p.frame('together', MS.mark);
-            [items[i], items[j]] = [items[j]!, items[i]!];p.frame('seq');p.settle();return true;
+            p.begin('swap', 'step', 'O(1)');p.tick();
+            const pair = [at(i), at(j)];
+            p.pass(pair, 'warn');p.fx('pulse', pair);p.frame('together', MS.mark);
+            [items[i], items[j]] = [items[j]!, items[i]!];p.fx('arc', pair);p.frame('seq');p.settle();return true;
         }
         case 'copy': {
             // One element's value written over another's: what an overwrite looks like (a wrong shift, say).
             const i = idx(a.index, n - 1), j = idx(a.index2, n - 1);
             if (i === null || j === null) return fail(`indices ${a.index}, ${a.index2} must be within 0..${n - 1}`);
             p.pass([at(i)], 'warn');p.frame('together', MS.mark);
-            items[j] = {...items[j], value: valueOf(items[i])};p.pass([at(j)], tone ?? 'bad');p.frame('seq');p.settle();return true;
+            items[j] = {...items[j], value: valueOf(items[i])};p.pass([at(j)], tone ?? 'bad');p.fx('flash', [at(j)]);p.frame('seq');p.settle();return true;
         }
         case 'add': {
             const k = items.findIndex(it => valueOf(it) === a.value);
             // Already there: found, nothing added. Else it joins the set, at once.
-            if (k >= 0) { p.pass([at(k)], 'good');p.frame('together', MS.mark);return true; }
-            items.push(newItem());p.pass([at(items.length - 1)], tone ?? 'good');p.frame('together');return true;
+            p.begin('add', 'step', 'O(1) average');p.tick();
+            if (k >= 0) { p.pass([at(k)], 'good');p.fx('probe', [at(k)]);p.frame('together', MS.mark);return true; }
+            items.push(newItem());land(items.length - 1);return true;
         }
         case 'has': {
             const k = items.findIndex(it => valueOf(it) === a.value);
-            if (k >= 0) p.pass([at(k)], 'good');else p.pass([id], 'bad');
+            p.begin('has', 'step', 'O(1) average');p.tick();
+            if (k >= 0) { p.pass([at(k)], 'good');p.fx('probe', [at(k)]); } else { p.pass([id], 'bad');p.fx('miss', [id]); }
             p.frame('together', MS.mark);return true;
         }
         case 'traverse': {
             const last = idx(a.index, n - 1) ?? n - 1;
-            for (let k = 0; k <= last; k++) { p.pass([at(k)], tone ?? 'accent');p.frame('seq');p.settle(); }
+            p.begin('traverse', 'step', 'O(n)');
+            for (let k = 0; k <= last; k++) { p.pass([at(k)], tone ?? 'accent');p.tick();p.fx('pulse', [at(k)]);p.frame('seq');p.settle(); }
             return true;
         }
     }
@@ -473,10 +536,11 @@ export function planAnimation(anim: Animation): Plan {
     anim.steps.slice(0, ANIM_LIMITS.steps).forEach((step, i) => {
         const where = `step ${i + 1}`;
         const from = p.frames.length - 1;
+        let went = '';
         p.settle();
         if (step.go) {
             const st = states.get(step.go);
-            if (st) { p.restore(st);p.frame('jump'); }
+            if (st) { p.restore(st);p.work = null;p.frame('jump');went = step.go; }
             else p.problems.push(`${where}: no saved state "${step.go}"`);
         }
         for (const a of step.actions.slice(0, ANIM_LIMITS.actions)) {
@@ -502,14 +566,36 @@ export function planAnimation(anim: Animation): Plan {
         }
         p.settle();
         // A step that only marked passing things ends on its marks; the next step starts without them.
+        let saved = '';
         if (step.save) {
             if (states.size >= ANIM_LIMITS.states && !states.has(step.save)) p.problems.push(`${where}: more than ${ANIM_LIMITS.states} saved states`);
-            else states.set(step.save, p.snapshot());
+            else { states.set(step.save, p.snapshot());saved = step.save; }
         }
-        steps.push({say: step.say, ...(step.speaker ? {speaker: step.speaker} : {}), from, to: p.frames.length - 1});
+        steps.push({say: step.say, ...(step.speaker ? {speaker: step.speaker} : {}), from, to: p.frames.length - 1, ...(saved ? {save: saved} : {}), ...(went ? {go: went} : {})});
     });
     for (const f of p.frames) reserve(f.diagram, p.reach);
     return {...(anim.title ? {title: anim.title} : {}), frames: p.frames, steps, problems: p.problems, source: anim};
+}
+
+/** A place in an animation to play on from (the card's positions menu): the step it starts at, and why it is one. */
+export interface KeyPosition { step: number; kind: 'start' | 'saved' | 'branch' | 'step'; label: string }
+
+/**
+ * Where an animation can be played on from: its start, each step, and among them the ones that matter in a fork:
+ * right after a state was saved (the fork point), and each branch going back to one.
+ */
+export function keyPositions(plan: Plan): KeyPosition[] {
+    const out: KeyPosition[] = [];
+    const saved = new Map<number, string>();
+    plan.steps.forEach((s, i) => { if (s.save && i + 1 < plan.steps.length) saved.set(i + 1, s.save); });
+    plan.steps.forEach((s, i) => {
+        const say = s.say.length > 60 ? `${s.say.slice(0, 57)}…` : s.say;
+        if (i === 0) out.push({step: 0, kind: 'start', label: say ? `Start · ${say}` : 'Start'});
+        else if (s.go) out.push({step: i, kind: 'branch', label: `Back to "${s.go}"${say ? ` · ${say}` : ''}`});
+        else if (saved.has(i)) out.push({step: i, kind: 'saved', label: `"${saved.get(i)}" saved${say ? ` · ${say}` : ''}`});
+        else out.push({step: i, kind: 'step', label: say || `Step ${i + 1}`});
+    });
+    return out;
 }
 
 // ── From the expert's flat answer ──

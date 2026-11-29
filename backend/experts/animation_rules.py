@@ -18,4 +18,8 @@ or what it costs (why inserting is O(n)), a short dry run on a small example, an
 ways compared (the right one, then a wrong one), what happens if a step is skipped. Not for what is already on
 screen; at most one or two in a presentation, and none when words or a mark are enough. When the learner asks for
 an animation, a visual dry run, or to see an operation happen, use it. When the code has a structure diagram (its
-shapes are listed for you), name the shapes the animation should reuse in `animate`."""
+shapes are listed for you), name the shapes the animation should reuse in `animate`. Once played, the animation stays
+on screen as your drawings do, until you take it off: where what you have drawn is listed for you, it is there by the
+name `animation`, and erasing that name as you erase a drawing takes it off, as does wiping
+everything. A new animation takes its place. Take it off when the talk has moved past it; leave it while you
+still point at it."""

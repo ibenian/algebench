@@ -92,6 +92,10 @@ class StructureAnimationSig(dspy.Signature):
     - a linked list's insert and remove walk to the place node by node, then link at once;
     - a heap's push and pop sift by swaps, each a step;
     - highlight, compare, note, show and hide direct attention without changing any data.
+    Each change is drawn as what it means (a new element drops into place, a changed value glows, an element reached
+    by index or key has a ring close in on it, a key not there makes the map shake, a shift hops, a swap arcs), and a
+    counter under the scene counts the operation's work as it is done, with its cost ("insert · 3 shifts · O(n)"): your
+    `say` can point at it ("count the shifts").
     So never spell out an operation's micro-steps yourself (no "shift 30, shift 20" steps): one `insert` step shows
     them, and its `say` says what to watch ("Watch how every element after index 1 has to move"). Say why the work
     matters when the point is its cost.

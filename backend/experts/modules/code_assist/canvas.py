@@ -18,7 +18,8 @@ cross on what is right or wrong, a short note beside a line (a value at that poi
 of the code a small sketch of shapes (the call chain, a list's contents) that arrows can point to. A few marks that
 say one thing; they are over the code and never change it. Refer to the code only as the editor holds it. What you
 draw stays until you remove it: `canvas_marks` lists what is there now, by name, and a step's `erase_marks` takes
-off what no longer helps, or "all" when the talk moves on. Don't draw again what is already there. A check or a cross leaves by itself when the code it judged changes. With `hint_level`
+off what no longer helps, or "all" when the talk moves on (an animation still on screen is listed there as
+`animation`, and goes the same way). Don't draw again what is already there. A check or a cross leaves by itself when the code it judged changes. With `hint_level`
 "question" or "vague", words alone: `draw` and `erase_marks` stay empty."""
 
 KINDS = {"circle", "underline", "box", "check", "cross", "arrow", "note", "shape"}

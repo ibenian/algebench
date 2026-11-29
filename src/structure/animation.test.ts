@@ -1,7 +1,7 @@
 /** Animated structure diagrams: what each operation's frames show, saved states and jumps, and what is refused. */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {type Action, type Animation, type Plan, animationFromExpert, isGap, planAnimation} from '/structure/animation.js';
+import {type Action, type Animation, type Plan, animationFromExpert, isGap, keyPositions, planAnimation} from '/structure/animation.js';
 import {normalizeDiagram} from '/structure/model.js';
 import {layoutDiagram} from '/structure/layout.js';
 
@@ -96,6 +96,17 @@ test('a fork: the right way, back to the start by a jump, then the wrong way', (
     assert.deepEqual(values(plan, plan.steps[3]!.to), ['10', '99', '20']);
 });
 
+test('key positions: the start, the fork point right after a save, and the branch going back to it', () => {
+    const plan = planAnimation(anim([ARRAY([10, 20, 30])], [
+        {say: 'Insert 99.', actions: [], save: 'A'},
+        {say: 'The right way.', actions: [act('insert', 'a', {index: 1, value: '99'})]},
+        {say: 'Now the wrong way.', actions: [], go: 'A'},
+        {say: 'Overwritten.', actions: [act('copy', 'a', {index: 1, index2: 2})]},
+    ]));
+    assert.deepEqual(keyPositions(plan).map(k => [k.step, k.kind]), [[0, 'start'], [1, 'saved'], [2, 'branch'], [3, 'step']]);
+    assert.match(keyPositions(plan)[2]!.label, /^Back to "A" · Now the wrong way/);
+});
+
 test('an expected result the action does not give is shown as a state change, never as that action\'s work', () => {
     const plan = planAnimation(anim([ARRAY([10, 20, 30])], [{actions: [act('insert', 'a', {index: 0, value: '5', expect: ['10', '5', '20', '30']})]}]));
     assert.match(plan.problems.join('\n'), /not the expected 10, 5, 20, 30/);
@@ -148,4 +159,36 @@ test('a state set on any kind of shape works, and an action that trips over some
     assert.deepEqual(plan.problems, []);
     assert.equal((plan.frames[plan.steps[0]!.to]!.diagram.items as Raw[])[0]!.value, '7');
     assert.deepEqual(values(plan, plan.frames.length - 1), ['1', '2', '3']);
+});
+
+test('the work an operation does is counted as it is done, with what it costs', () => {
+    const plan = planAnimation(anim([ARRAY([1, 2, 3, 4])], [
+        {actions: [act('insert', 'a', {index: 1, value: '9'})]},
+        {actions: [act('highlight', 'a', {targets: ['a']})]},
+        {actions: [act('append', 'a', {value: '7'})]},
+    ]));
+    const counts = stepFrames(plan, 0).map(f => f.work?.count);
+    assert.deepEqual(counts, [0, 1, 2, 3, 3]);
+    assert.deepEqual({...stepFrames(plan, 0).at(-1)!.work}, {op: 'insert', unit: 'shift', count: 3, cost: 'O(n)'});
+    // Pointing at the result keeps the count on screen; the next operation starts its own.
+    assert.equal(stepFrames(plan, 1)[0]!.work?.count, 3);
+    assert.deepEqual({...stepFrames(plan, 2).at(-1)!.work}, {op: 'append', unit: 'step', count: 1, cost: 'amortized O(1)'});
+    // A heap counts its swaps (log n), a hash map one step.
+    const heap = planAnimation(anim([{kind: 'heap', id: 'h', items: [1, 5, 8, 9]}], [{actions: [act('push', 'h', {value: '0'})]}]));
+    assert.deepEqual({...heap.frames.at(-1)!.work}, {op: 'push', unit: 'swap', count: 2, cost: 'O(log n)'});
+});
+
+test('each change is drawn as what it means: shifts hop, the new value lands, a found key is probed, a miss shakes', () => {
+    const kinds = (plan: Plan, step: number) => stepFrames(plan, step).map(f => (f.fx ?? []).map(e => e.kind).join('+'));
+    const ins = planAnimation(anim([ARRAY([1, 2, 3])], [{actions: [act('insert', 'a', {index: 1, value: '9'})]}]));
+    assert.deepEqual(kinds(ins, 0), ['', 'hop', 'hop', 'land']);
+    const map = planAnimation(anim([{kind: 'map', id: 'm', entries: [{key: 2, value: 0}]}], [
+        {actions: [act('get', 'm', {key: '2'})]}, {actions: [act('get', 'm', {key: '5'})]}, {actions: [act('put', 'm', {key: '2', value: '4'})]},
+    ]));
+    assert.deepEqual([kinds(map, 0), kinds(map, 1), kinds(map, 2)], [['probe'], ['miss'], ['flash']]);
+    const stack = planAnimation(anim([{kind: 'stack', id: 's', items: [1, 2]}], [{actions: [act('pop', 's')]}]));
+    const leave = stepFrames(stack, 0).flatMap(f => f.fx ?? []).find(e => e.kind === 'leave')!;
+    assert.equal(leave.dir, 'up');
+    const swap = planAnimation(anim([ARRAY([1, 2, 3])], [{actions: [act('swap', 'a', {index: 0, index2: 2})]}]));
+    assert.deepEqual(kinds(swap, 0), ['pulse', 'arc']);
 });

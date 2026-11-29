@@ -7348,6 +7348,7 @@ body.code-fullscreen #viewport { visibility: hidden; }
 .sv-anim-tools { display: flex; align-items: center; gap: 2px; margin-left: auto; }
 .sv-anim-btn { display: grid; place-items: center; width: 24px; height: 22px; padding: 0; border: 0; border-radius: 5px; background: none; color: var(--muted-color); cursor: pointer; }
 .sv-anim-btn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.sv-anim-btn.sv-anim-filled svg { fill: currentColor; stroke: none; }
 .sv-anim-btn:hover { color: var(--text-color); background: color-mix(in srgb, var(--text-color) 10%, transparent); }
 .sv-anim-btn[aria-pressed="true"], .sv-anim-btn.copied { color: var(--accent-color); background: color-mix(in srgb, var(--accent-color) 16%, transparent); }
 .sv-anim-overlay.pinned { border-color: color-mix(in srgb, var(--accent-color) 55%, var(--border-color)); }
@@ -7362,6 +7363,12 @@ body.code-fullscreen #viewport { visibility: hidden; }
 .sv-pinned-count { font-size: 10.5px; font-weight: 600; }
 .sv-pinned-menu { position: absolute; z-index: 60; top: calc(100% + 4px); left: 0; min-width: 220px; max-width: 320px; max-height: 280px; overflow: auto; padding: 4px; border: 1px solid var(--border-color); border-radius: 8px; background: var(--page-bg); box-shadow: 0 10px 30px rgba(0, 0, 0, .35); }
 .sv-pinned-menu[hidden] { display: none; }
+.sv-pinned-menu.sv-anim-seek-menu { position: fixed; min-width: 260px; max-width: 360px; }
+.sv-pinned-menu.sv-anim-seek-menu::before { content: 'Go to'; }
+.sv-pinned-item.sv-anim-seek-item { flex-direction: row; align-items: baseline; gap: 8px; width: 100%; }
+.sv-anim-seek-item b { flex: none; min-width: 14px; font-size: 11px; font-weight: 600; color: var(--muted-color); text-align: center; }
+.sv-anim-seek-saved b, .sv-anim-seek-branch b { color: var(--accent-color); }
+.sv-anim-seek-saved span, .sv-anim-seek-branch span { font-weight: 600; }
 .sv-pinned-menu::before { content: 'Pinned animations'; display: block; padding: 4px 8px 6px; font-size: 10.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted-color); }
 .sv-pinned-row { display: flex; align-items: center; gap: 2px; }
 .sv-pinned-item { flex: 1 1 auto; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 5px 8px; border: 0; border-radius: 6px; background: none; color: var(--text-color); text-align: left; font-size: 12.5px; cursor: pointer; }
@@ -7376,6 +7383,18 @@ body.code-fullscreen #viewport { visibility: hidden; }
 .sv-anim-frame > .sv-svg { display: block; max-width: 100%; height: auto; }
 .sv-anim-frame > .sv-anim-over { position: absolute; left: 0; top: 0; }
 .sv-svg .sv-anim-pad { visibility: hidden; }
+/* Effects (animation-view.ts): scaled about each part's own centre; a ring over an outline; a heavier line on what
+   the operation is working on; the work meter under the drawing. */
+.sv-anim-frame .sv-svg * { transform-box: fill-box; transform-origin: center; }
+.sv-anim-frame .sv-svg .sv-fx-ring { fill: none !important; stroke-width: 2px; pointer-events: none; }
+.sv-anim-frame .sv-svg .sv-fx-probe { stroke-width: 2.5px; }
+.sv-anim-frame .sv-svg .hl:is(.sv-cell, .sv-box, .sv-node, .sv-node-box, .sv-field, .sv-set, .sv-entry) { stroke-width: 2.6px; }
+.sv-anim-work { display: flex; align-items: baseline; gap: 8px; margin-top: 8px; font-size: 12px; color: var(--muted-color); }
+.sv-anim-work[hidden] { display: none; }
+.sv-anim-work-op { text-transform: lowercase; }
+.sv-anim-work-count { display: inline-block; color: var(--text-color); font-weight: 600; font-variant-numeric: tabular-nums; }
+.sv-anim-work-cost { margin-left: auto; padding: 1px 7px; border-radius: 999px; font: 600 11px/1.5 var(--font-mono); color: var(--tone-warn); background: color-mix(in srgb, var(--tone-warn) 14%, transparent); }
+.sv-anim-work.sv-anim-work-o1 .sv-anim-work-cost { color: var(--tone-good); background: color-mix(in srgb, var(--tone-good) 14%, transparent); }
 .sv-svg .sv-anim-gap { fill: none !important; stroke: var(--sv-faint) !important; stroke-dasharray: 4 3; }
 .code-practice .cp-work { position: relative; }
 .cp-assist-anim { opacity: .92; }

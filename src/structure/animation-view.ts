@@ -12,7 +12,7 @@ import {normalizeDiagram} from './model.js';
 import {type Layout, type Prim, layoutDiagram, ownerOf, type Measure} from './layout.js';
 import {draw, pageMeasure} from './view.js';
 import {elementOf} from './ask-message.js';
-import {type Plan, isGap, isPadding} from './animation.js';
+import {type Fx, type Plan, type Work, isGap, isPadding} from './animation.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 
@@ -49,6 +49,20 @@ function shapeOf(p: Prim): string {
     }
 }
 
+/** The parts an effect acts on: an element's own drawing (its box, its value), not its index label or a join. */
+const bodyOf = (own: string): string => own.includes('#') ? '' : elementOf(own);
+/** A box or a node: what a ring or a glow follows. */
+const OUTLINE = /\bsv-(cell|box|node|node-box|field|set|entry|key|value)\b/;
+
+/** A short travel towards `dir`: where a leaving element goes, and where a landing one comes from (from above, it
+ *  falls into place). Never across the scene. */
+const AWAY: Record<NonNullable<Fx['dir']>, string> = {up: 'translate(0px, -26px)', down: 'translate(0px, 22px)', left: 'translate(-30px, 0px)', right: 'translate(30px, 0px)'};
+
+/** The work counter's words: "insert · 3 shifts · O(n)". */
+function workText(w: Work): {op: string; count: string; cost: string} {
+    return {op: w.op.replace(/_/g, ' '), count: `${w.count} ${w.unit}${w.count === 1 ? '' : 's'}`, cost: w.cost};
+}
+
 const median = (xs: number[]) => { const s = [...xs].sort((a, b) => a - b);return s.length ? s[Math.floor(s.length / 2)]! : 0; };
 
 export interface AnimationStage {
@@ -64,7 +78,8 @@ export interface AnimationStage {
 /** Draw `plan` into `host`, at its first frame. */
 export function createAnimationStage(host: HTMLElement, plan: Plan, measure: Measure = pageMeasure(host)): AnimationStage {
     host.classList.add('sv-host', 'sv-anim-host');
-    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    // Motion is what this shows (an operation's work, seen), played because the learner or their presenter asked for
+    // it: a system's reduced-motion setting does not turn it into jump cuts.
     // Every frame laid out first: one scale for all, and each shifted so what persists stays put.
     const laid: Laid[] = [];
     for (const f of plan.frames) {
@@ -88,7 +103,13 @@ export function createAnimationStage(host: HTMLElement, plan: Plan, measure: Mea
     const figure = document.createElement('figure');figure.className = 'sv-figure sv-anim';
     if (plan.title) { const t = document.createElement('figcaption');t.className = 'sv-title';t.textContent = plan.title;figure.append(t); }
     const frameBox = document.createElement('div');frameBox.className = 'sv-anim-frame';
-    figure.append(frameBox);
+    // The work the operation under way has done, counted as it is done, and what that costs: the complexity seen.
+    const meter = document.createElement('div');meter.className = 'sv-anim-work';meter.hidden = true;meter.setAttribute('aria-live', 'polite');
+    const mOp = document.createElement('span');mOp.className = 'sv-anim-work-op';
+    const mCount = document.createElement('span');mCount.className = 'sv-anim-work-count';
+    const mCost = document.createElement('span');mCost.className = 'sv-anim-work-cost';
+    meter.append(mOp, mCount, mCost);
+    figure.append(frameBox, meter);
     host.replaceChildren(figure);
 
     let shown = -1, svg: SVGSVGElement | null = null, els: SVGElement[] = [], run = 0;
@@ -113,19 +134,54 @@ export function createAnimationStage(host: HTMLElement, plan: Plan, measure: Mea
         g.append(...drawn);s.append(g);
         return {svg: s, els: drawn};
     }
-    function stopAll() { run++;for (const a of live.splice(0)) a.cancel(); }
+    function stopAll() { run++;for (const a of live.splice(0)) a.cancel();frameBox.querySelectorAll('.sv-fx-ring').forEach(r => r.remove()); }
+    let lastWork: Work | null = null;
+    /** The meter as frame k has it: ticking up (a little bump) as each unit of work is done. */
+    function paintWork(k: number, animate: boolean) {
+        const w = plan.frames[k]?.work ?? null;
+        meter.hidden = !w;
+        if (!w) { lastWork = null;return; }
+        const t = workText(w);
+        mOp.textContent = t.op;mCount.textContent = t.count;mCost.textContent = t.cost;
+        meter.classList.toggle('sv-anim-work-o1', /^O\(1\)|amortized O\(1\)/.test(w.cost) && w.count <= 1);
+        if (animate && lastWork && lastWork.op === w.op && w.count > lastWork.count)
+            mCount.animate([{transform: 'scale(1)'}, {transform: 'scale(1.35)', offset: .3}, {transform: 'scale(1)'}], {duration: 320, easing: 'ease-out'});
+        lastWork = w;
+    }
+    // Whether what is drawn is one frame, whole (no change under way, or one cut off part way).
+    let settled = true;
     function put(k: number) {
+        settled = true;
         const r = render(k);
-        frameBox.replaceChildren(r.svg);svg = r.svg;els = r.els;shown = k;
+        frameBox.replaceChildren(r.svg);svg = r.svg;els = r.els;shown = k;paintWork(k, false);
     }
     const anim = (e: Element, kf: Keyframe[], ms: number, delay = 0) => {
-        const a = e.animate(kf, {duration: reduced ? 0 : ms, delay: reduced ? 0 : delay, easing: 'ease-in-out', fill: 'backwards'});
+        const a = e.animate(kf, {duration: ms, delay, easing: 'ease-in-out', fill: 'backwards'});
         live.push(a);
         return a.finished.catch(() => undefined);
+    };
+    /** A ring drawn over an outline (a box, a node) that grows out of it (a ripple) or closes in on it (a probe). */
+    const ring = (host: SVGSVGElement, e: SVGElement, kind: 'out' | 'in', ms: number): Promise<unknown> => {
+        const r = e.cloneNode(false) as SVGElement;
+        r.removeAttribute('id');r.setAttribute('class', `sv-fx-ring ${kind === 'in' ? 'sv-fx-probe' : ''}`);
+        const color = getComputedStyle(e).stroke;
+        if (color && color !== 'none') r.style.stroke = color;
+        (e.parentNode ?? host).append(r);
+        const kf = kind === 'out'
+            ? [{transform: 'scale(1)', opacity: .9}, {transform: 'scale(1.5)', opacity: 0}]
+            : [{transform: 'scale(2.1)', opacity: 0}, {transform: 'scale(1)', opacity: 1, offset: .65}, {transform: 'scale(1)', opacity: 0}];
+        return anim(r, kf, ms).then(() => r.remove());
+    };
+    /** A glow that rises and falls on an outline, in its own colour. */
+    const glow = (e: SVGElement, ms: number) => {
+        const c = getComputedStyle(e).stroke;
+        if (!c || c === 'none') return null;
+        return anim(e, [{filter: `drop-shadow(0 0 0px ${c})`}, {filter: `drop-shadow(0 0 7px ${c})`, offset: .35}, {filter: `drop-shadow(0 0 0px ${c})`}], ms);
     };
 
     /** From the frame shown to frame k, as its plan says (moved, faded, or set at once). */
     async function to(k: number, mine: number): Promise<void> {
+        settled = false;
         const from = shown, f = plan.frames[k]!, a = laid[from], b = laid[k]!;
         const old = {svg, els};
         const next = render(k);
@@ -135,7 +191,8 @@ export function createAnimationStage(host: HTMLElement, plan: Plan, measure: Mea
             frameBox.append(next.svg);
             await Promise.all([anim(next.svg, [{opacity: 0}, {opacity: 1}], f.ms), old.svg ? anim(old.svg, [{opacity: 1}, {opacity: 0}], f.ms) : null]);
             if (mine !== run) return;
-            next.svg.classList.remove('sv-anim-over');frameBox.replaceChildren(next.svg);svg = next.svg;els = next.els;shown = k;
+            next.svg.classList.remove('sv-anim-over');frameBox.replaceChildren(next.svg);svg = next.svg;els = next.els;shown = k;paintWork(k, false);
+            settled = true;
             return;
         }
         // Colours before the old drawing goes: what a moved part looked like, to change from.
@@ -143,27 +200,83 @@ export function createAnimationStage(host: HTMLElement, plan: Plan, measure: Mea
         const at = new Map(a.keys.map((key, i) => [key, i] as const));
         const kept = new Set<number>();
         frameBox.replaceChildren(next.svg);svg = next.svg;els = next.els;shown = k;
+        paintWork(k, true);
+        // What this frame's change means (animation.ts `Fx`), by element: how each part of it is drawn changing.
+        const fx = new Map<string, Fx>();
+        for (const e of f.fx ?? []) for (const t of e.targets) fx.set(t, e);
+        // An element's parts may be addressed below it (a map entry's `m.k1.key` cell): the nearest addressed whole.
+        const fxOf = (own: string): Fx | undefined => {
+            for (let el = bodyOf(own); el.includes('.'); el = el.slice(0, el.lastIndexOf('.'))) { const e = fx.get(el);if (e) return e; }
+            return undefined;
+        };
+        const misses = (f.fx ?? []).filter(e => e.kind === 'miss').flatMap(e => e.targets);
         const moves: Promise<unknown>[] = [];
+        const ringed = new Set<string>();
         b.keys.forEach((key, i) => {
-            const j = key ? at.get(key) : undefined, e = next.els[i]!;
-            if (j === undefined || a.shape[j] !== b.shape[i]) { moves.push(anim(e, [{opacity: 0}, {opacity: 1}], f.ms));return; }
+            const j = key ? at.get(key) : undefined, e = next.els[i]!, prim = b.layout.prims[i]!, own = ownerOf(prim), my = fxOf(own);
+            const outline = OUTLINE.test(prim.cls) && (prim.t === 'rect' || prim.t === 'circle');
+            if (j === undefined || a.shape[j] !== b.shape[i]) {
+                // Something new: a gap opens (grows from nothing), a link draws itself, an element lands; else it fades in.
+                if (isGap(own)) moves.push(anim(e, [{transform: 'scaleX(0)', opacity: 0}, {transform: 'scaleX(1)', opacity: 1}], f.ms));
+                else if (prim.t === 'path' && !e.classList.contains('sv-head') && 'getTotalLength' in e) {
+                    const len = Math.max(1, (e as unknown as SVGGeometryElement).getTotalLength());
+                    moves.push(anim(e, [{strokeDasharray: `${len}`, strokeDashoffset: `${len}`}, {strokeDasharray: `${len}`, strokeDashoffset: '0'}], f.ms * 1.1));
+                } else if (my?.kind === 'land') {
+                    moves.push(anim(e, [{transform: `${AWAY[my.dir ?? 'up']} scale(.92)`, opacity: 0}, {transform: 'translate(0px, 2px) scale(1.04)', opacity: 1, offset: .7}, {transform: 'none', opacity: 1}], f.ms * 1.15));
+                    if (outline) { moves.push(glow(e, f.ms * 1.6) ?? Promise.resolve());const el = bodyOf(own);if (!ringed.has(el)) { ringed.add(el);void ring(next.svg, e, 'out', f.ms * 1.4); } }
+                } else moves.push(anim(e, [{opacity: 0}, {opacity: 1}], f.ms));
+                return;
+            }
             kept.add(j);
             const dx = a.pos[j]!.x + a.off.x - b.pos[i]!.x - b.off.x, dy = a.pos[j]!.y + a.off.y - b.pos[i]!.y - b.off.y;
             const now = getComputedStyle(e), was = before[j]!;
             const kf0: Keyframe = {}, kf1: Keyframe = {};
-            if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) { kf0.transform = `translate(${dx}px, ${dy}px)`;kf1.transform = 'translate(0px, 0px)'; }
+            const moved = Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5;
+            if (moved) { kf0.transform = `translate(${dx}px, ${dy}px)`;kf1.transform = 'translate(0px, 0px)'; }
             if (was.fill !== now.fill) { kf0.fill = was.fill;kf1.fill = now.fill; }
             if (was.stroke !== now.stroke) { kf0.stroke = was.stroke;kf1.stroke = now.stroke; }
-            if (Object.keys(kf0).length) moves.push(anim(e, [kf0, kf1], f.ms));
+            if (moved && (my?.kind === 'hop' || my?.kind === 'arc')) {
+                // Lifted over, not slid: a shift is a piece of work done to one element; a swap's two pass each other.
+                const first = my.kind === 'arc' && my.targets[0] === bodyOf(own);
+                const lift = my.kind === 'hop' ? -12 : first ? -26 : 26;
+                const mid: Keyframe = {transform: `translate(${dx / 2}px, ${dy / 2 + lift}px)`, offset: .5};
+                moves.push(anim(e, [kf0, mid, kf1], f.ms * (my.kind === 'arc' ? 1.2 : 1)));
+            } else if (Object.keys(kf0).length) moves.push(anim(e, [kf0, kf1], f.ms));
+            // A value changed in place, or an element reached directly: a glow, and a ring out of it or onto it.
+            if (my && outline && (my.kind === 'flash' || my.kind === 'probe' || my.kind === 'pulse')) {
+                const el = bodyOf(own);
+                if (!ringed.has(el)) {
+                    ringed.add(el);
+                    if (my.kind === 'flash') { moves.push(glow(e, f.ms * 1.6) ?? Promise.resolve());void ring(next.svg, e, 'out', f.ms * 1.3); }
+                    else if (my.kind === 'probe') { moves.push(ring(next.svg, e, 'in', f.ms * 1.3));moves.push(glow(e, f.ms * 1.6) ?? Promise.resolve()); }
+                    else moves.push(anim(e, [{transform: 'scale(1)'}, {transform: 'scale(1.07)', offset: .4}, {transform: 'scale(1)'}], f.ms));
+                }
+            }
+            // What has no outline to ring (a value, a table's cell) bumps instead.
+            if (my && !outline && prim.t !== 'path' && (my.kind === 'pulse' || my.kind === 'flash' || my.kind === 'probe')) moves.push(anim(e, [{transform: 'scale(1)'}, {transform: 'scale(1.07)', offset: .4}, {transform: 'scale(1)'}], f.ms));
+            // Looked for and not there: the shape shakes its head.
+            const shapeId = elementOf(own).split('.')[0]!;
+            if (misses.includes(shapeId) || misses.includes(elementOf(own)))
+                moves.push(anim(e, [0, -5, 5, -4, 4, -2, 0].map(x => ({transform: `translate(${x}px, 0px)`})), f.ms * 1.1));
         });
-        // What is gone fades where it was (copies, in the old frame's place).
+        // What is gone leaves where it was (copies, in the old frame's place): towards where it goes, else fading.
         const ghosts = document.createElementNS(NS, 'g');ghosts.setAttribute('transform', `translate(${a.off.x},${a.off.y})`);
-        old.els.forEach((e, j) => { if (!kept.has(j) && !e.classList.contains('sv-anim-pad') && !e.classList.contains('sv-concealed')) ghosts.append(e.cloneNode(true)); });
+        const leaving = new Map<string, Element[]>();
+        old.els.forEach((e, j) => {
+            if (kept.has(j) || e.classList.contains('sv-anim-pad') || e.classList.contains('sv-concealed')) return;
+            const c = e.cloneNode(true) as Element;ghosts.append(c);
+            const my = fxOf(ownerOf(a.layout.prims[j]!));
+            if (my?.kind === 'leave') leaving.set(my.dir ?? 'up', [...(leaving.get(my.dir ?? 'up') ?? []), c]);
+        });
         if (ghosts.childElementCount) {
             next.svg.prepend(ghosts);
-            moves.push(anim(ghosts, [{opacity: 1}, {opacity: 0}], f.ms * 0.8).then(() => ghosts.remove()));
+            for (const [dir, cs] of leaving) for (const c of cs) moves.push(anim(c, [{transform: 'none', opacity: 1}, {transform: `${AWAY[dir as NonNullable<Fx['dir']>]} scale(.9)`, opacity: 0}], f.ms * 1.1));
+            const rest = [...ghosts.children].filter(c => ![...leaving.values()].some(cs => cs.includes(c)));
+            for (const c of rest) moves.push(anim(c, [{opacity: 1}, {opacity: 0}], f.ms * 0.8));
         }
         await Promise.all(moves);
+        ghosts.remove();
+        if (mine === run) settled = true;
     }
 
     put(0);
@@ -174,13 +287,14 @@ export function createAnimationStage(host: HTMLElement, plan: Plan, measure: Mea
             if (!s) return;
             stopAll();
             const mine = run;
-            if (shown !== s.from) put(s.from);
+            if (shown !== s.from || !settled) put(s.from);
             for (let k = s.from + 1; k <= s.to; k++) {
                 if (mine !== run) return;
                 await to(k, mine);
             }
         },
         show(step) { stopAll();put(step < 0 ? 0 : plan.steps[step]?.to ?? 0); },
-        stop() { stopAll(); },
+        // Stopped mid-change (a pause): the frame it had reached, drawn whole, not two pictures half faded or ghosts.
+        stop() { stopAll();if (!settled) put(shown); },
     };
 }

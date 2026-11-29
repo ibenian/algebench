@@ -1698,7 +1698,7 @@ function makeMovable(note: HTMLElement) {
 function eraseNotes(all = false) {
     const going = all ? [...notes, ...board] : notes;
     if (sketch && going.includes(sketch.el)) sketch = null;
-    notes = [];if (all) { board = [];noteByText.clear(); }
+    notes = [];if (all) { board = [];noteByText.clear();closeAnimations(); }
     for (const n of going) { n.classList.add('fading');window.setTimeout(() => n.remove(), 700); }
 }
 /**
@@ -1837,6 +1837,9 @@ function onView() {
         id: spec.id!.slice(0, 40), type: spec.type, label: (spec.label ?? '').slice(0, 120),
         joins: (spec.start && spec.end ? [spec.start, spec.end] : spec.near ? [spec.near] : spec.group ? [spec.group] : []).map(j => j.slice(0, 120)),
     })) : [];
+    // The animation left on the view is listed with the shapes, by its one name, and rubbed out by it.
+    const anim = animations.find(o => !o.closed && !o.pinned);
+    if (anim) drawn.push({id: ANIMATION_ID, type: 'animation', label: (anim.el.querySelector('.sv-anim-title')?.textContent ?? '').slice(0, 120), joins: []});
     return {notes: texts(notes), board: texts(board), drawn};
 }
 
@@ -1945,12 +1948,9 @@ function begin(pause = true): number {
 }
 function end(r: number) {
     if (r !== run) return;
-    // An animation stays a moment to look at, then the view is the learner's again.
-    const shown = animations.splice(0);
-    if (shown.length) window.setTimeout(() => { for (const o of shown) o.close(); }, ANIMATION_HOLD_MS);
     markPlaying(null);
     playing = false;unhover();document.body.classList.remove('ai-presenting');spotlightBeat = false;drawRing(null);pointer?.classList.remove('on', 'pressed');
-    // What was written and drawn stays: the presenter wipes it on a later walk-through when it's done with it.
+    // What was written and drawn stays, its animation too: the presenter wipes it on a later walk-through when it's done with it.
 }
 
 /** Play the beats, each line said into `body`; resolves to what was said. */
@@ -1984,6 +1984,7 @@ async function playBeats(steps: Beat[], body: HTMLElement, r: number, onBeat?: (
             notes = notes.filter(x => !going.includes(x as never));board = board.filter(x => x !== n);
             for (const el of going) { el.classList.add('fading');window.setTimeout(() => el.remove(), 700); }
         }
+        if (beat.erase_draw?.includes(ANIMATION_ID)) closeAnimations();
         if (beat.erase_draw?.length) await eraseSketch(beat.erase_draw, r);
         const line = document.createElement('p');line.className = 'ai-present-line';body.append(line);
         // A participant's line is tagged with its name, in its colour; its words go in a span of their own.
@@ -2105,7 +2106,7 @@ function addReplay(body: HTMLElement, steps: Beat[], start: Start) {
 /** Stop a walk-through now: the pointer goes, and so does the voice; what it wrote and drew stays. */
 export function stopPresenting(voiceTaken = false) {
     if (!playing) return;
-    run++;stopFetch?.();markPlaying(null);playing = false;for (const o of animations.splice(0)) o.close();unhover();document.body.classList.remove('ai-presenting');spotlightBeat = false;drawRing(null);pointer?.classList.remove('on', 'pressed');
+    run++;stopFetch?.();markPlaying(null);playing = false;unhover();document.body.classList.remove('ai-presenting');spotlightBeat = false;drawRing(null);pointer?.classList.remove('on', 'pressed');
     // Another voice taking over silences this one itself; stopping speech here would stop that voice's stream too.
     if (!voiceTaken && window.algebenchTTSActive?.()) window.algebenchStopTTS?.();
 }
@@ -2149,7 +2150,7 @@ export function setupPresenter(): void {
     // playing wipes it. A scene or step change ends it and wipes it: it was about the view that's gone.
     document.addEventListener('keydown', e => {
         if (e.key !== 'Escape') return;
-        if (playing) { e.preventDefault();stopPresenting(); } else if (notes.length || board.length) eraseNotes(true);
+        if (playing) { e.preventDefault();stopPresenting(); } else if (notes.length || board.length || animations.some(o => !o.closed && !o.pinned)) eraseNotes(true);
     });
     window.addEventListener('algebench:navchange', () => { stopPresenting();eraseNotes(true); });
     watchCodeFile();
@@ -2162,9 +2163,14 @@ export function setupPresenter(): void {
 // ── Animation Presentation (structure/animation-present.ts) ──
 
 /** The animations on the view now, closed when their walk-through ends. */
+/**
+ * The animations on the view. Like what the presenter draws, one stays after it plays, until the presenter rubs it
+ * out (`erase_draw: ["animation"]`), the view is wiped (another scene or step, the presenter off, Esc), another
+ * animation takes its place, or the learner closes it. A pinned one only goes with its ×.
+ */
 const animations: AnimationOverlay[] = [];
-/** How long a finished animation stays on the view. */
-const ANIMATION_HOLD_MS = 2500;
+const ANIMATION_ID = 'animation';
+function closeAnimations() { for (const o of animations.splice(0)) o.close(); }
 
 /** What the animation expert is told about where it plays: the lesson, the question and the beat around it. */
 function animationContext(question: string, said: string): string {
@@ -2181,6 +2187,8 @@ async function animateBeat(beat: Beat, body: HTMLElement, r: number, speaker: Pa
     if (!got.plan || !host) { if (got.reason) console.info('[animation]', got.reason);return; }
     // In the view's top-left corner (under its toolbar), as small as its scene, never larger than the view.
     const overlay = openAnimationOverlay(host, got.plan, placeInView(host), {at: animationPlaceNow()});
+    // It takes the place of the one before (openAnimationOverlay replaced it on the view).
+    for (const o of animations.splice(0)) if (o !== overlay && !o.closed) o.close();
     animations.push(overlay);
     await playAnimation(overlay, async (text, _who, next) => {
         const line = document.createElement('p');line.className = 'ai-present-line ai-present-anim';body.append(line);

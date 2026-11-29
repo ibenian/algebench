@@ -2552,14 +2552,22 @@ export function setupCodePractice(): void {
     // What is on it stays until the agent takes it off, whatever is switched: only hidden meanwhile.
     const drawOnCode = (step: AssistStep) => {
         if (!canvasOn()) return Promise.resolve();
+        // The animation goes as the marks do: named, or with "all".
+        if (step.erase_marks?.some(n => n === ANIMATION_MARK || n === 'all')) closeAnimations();
         canvas.erase(step.erase_marks ?? []);
         return canvas.play(step.draw ?? []);
     };
-    // Animation Presentation (structure/animation-present.ts): a step's animation, played over the code after its
-    // words, each of its steps said in the same voice; gone a moment after, or at once with Reset or another block.
+    // Animation Presentation (structure/animation-present.ts): a step's animation, played after its words, each of its
+    // steps said in the same voice. Like the marks, it stays after it plays: until the assistant takes it off
+    // (`erase_marks`: "animation" or "all", listed in `canvas_marks` by that name), another takes its place, Reset or
+    // another block, or the learner closes it. A pinned one only goes with its ×.
     const animationsShown: AnimationOverlay[] = [];
     const closeAnimations = () => { for (const o of animationsShown.splice(0)) o.close(); };
-    const ANIMATION_HOLD_MS = 2000;
+    const ANIMATION_MARK = 'animation';
+    const animationMark = () => {
+        const o = animationsShown.find(a => !a.closed && !a.pinned);
+        return o ? [`${ANIMATION_MARK}: the animation "${(o.el.querySelector('.sv-anim-title')?.textContent ?? '').slice(0, 80)}", still on screen`] : [];
+    };
     /** What the animation expert is told about where it plays: the block, what the learner asked, the step around it. */
     const animationContext = (said: string, asked: string) => [`Type along: the learner types ${current?.file.path ?? 'code'} from memory.`,
         asked ? `The learner asked: ${asked}` : '', `Just said: ${said}`, `The code (reference):\n${block.slice(0, 3000)}`,
@@ -2569,16 +2577,13 @@ export function setupCodePractice(): void {
         if (assisting !== run) throw new Stopped();
         if (!got.plan) { if (got.reason) console.info('[animation]', got.reason);return; }
         const [host, place] = animationSpot(step.select_line || input.value.slice(0, input.selectionStart).split('\n').length);
+        closeAnimations();   // it takes the place of the one before
         const overlay = openAnimationOverlay(host, got.plan, place, {at: animationPlaceNow()});
         animationsShown.push(overlay);
-        try {
-            await playAnimation(overlay, async text => {
-                const line = el('div', 'cp-assist-say cp-assist-anim');body.append(line);
-                await say(text, line, run, who);
-            }, () => assisting === run);
-        } finally {
-            window.setTimeout(() => { overlay.close();const i = animationsShown.indexOf(overlay);if (i >= 0) animationsShown.splice(i, 1); }, assisting === run ? ANIMATION_HOLD_MS : 0);
-        }
+        await playAnimation(overlay, async text => {
+            const line = el('div', 'cp-assist-say cp-assist-anim');body.append(line);
+            await say(text, line, run, who);
+        }, () => assisting === run);
         if (assisting !== run) throw new Stopped();
     }
     const placeAtTop = (el: HTMLElement) => Object.assign(el.style, {left: '12px', top: `${bodyEl.scrollTop + 8}px`, maxWidth: `${Math.max(200, bodyEl.clientWidth - 24)}px`});
@@ -2979,7 +2984,7 @@ export function setupCodePractice(): void {
                     answer_key: pending!.answerKey, setup: pending!.setup, answer: request})
                 // While pairing, the scene is shown only when the learner asks for something: a presentation of its
                 // own pulls them away from the line they are typing.
-                : await invokeExpert('code_assist', {...where, scope, ...(cast.length ? {participants: forExpert()} : {}), ...(presenterStyleNow() ? {presenter_style: presenterStyleNow()} : {}), ...((extra.derivation ?? derivingBrief()) ? {derivation: extra.derivation ?? derivingBrief()} : {}), ...(extra.states?.length ? {derivation_states: extra.states} : {}), request: proposed ? `Do the fix you just proposed: ${proposed}` : request, ...(scope === 'hunt' && hunt ? {secret: `${hunt.found ? 'FOUND. ' : ''}${hunt.secret}`.slice(0, 600), hints: hunt.hints} : {}), present: presenterOn() && !canvasOn() && !STAGED.has(scope) && scope !== 'hunt' && (!pairing || scope === 'ask'), hint_level: pairing ? hintLevel() : 'direct', last_said: said.slice(0, 600), recent_turns: recentTurns(), canvas: canvasOn(), canvas_marks: canvasOn() ? canvas.describe().slice(0, 40) : [], ...(visualOf() ? {structure: structureSummary(visualOf()!.json).slice(0, 4000)} : {}), cursor: input.value.slice(0, userCaret).split('\n').length,
+                : await invokeExpert('code_assist', {...where, scope, ...(cast.length ? {participants: forExpert()} : {}), ...(presenterStyleNow() ? {presenter_style: presenterStyleNow()} : {}), ...((extra.derivation ?? derivingBrief()) ? {derivation: extra.derivation ?? derivingBrief()} : {}), ...(extra.states?.length ? {derivation_states: extra.states} : {}), request: proposed ? `Do the fix you just proposed: ${proposed}` : request, ...(scope === 'hunt' && hunt ? {secret: `${hunt.found ? 'FOUND. ' : ''}${hunt.secret}`.slice(0, 600), hints: hunt.hints} : {}), present: presenterOn() && !canvasOn() && !STAGED.has(scope) && scope !== 'hunt' && (!pairing || scope === 'ask'), hint_level: pairing ? hintLevel() : 'direct', last_said: said.slice(0, 600), recent_turns: recentTurns(), canvas: canvasOn(), canvas_marks: canvasOn() ? [...animationMark(), ...canvas.describe()].slice(0, 40) : [], ...(visualOf() ? {structure: structureSummary(visualOf()!.json).slice(0, 4000)} : {}), cursor: input.value.slice(0, userCaret).split('\n').length,
                     // The coach's remarks, while they still number the lines as they are.
                     issues: attempt.reviewed === input.value ? (attempt.issues ?? []).slice(0, 40) : [],
                     // Pairing: what was celebrated already, so the turn names only new achievements.

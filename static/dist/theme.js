@@ -44,6 +44,8 @@ var PREV_ICON = "<svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"no
 var NEXT_ICON = "<svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M9.5 5l7 7-7 7\"/></svg>";
 /** ▶ Play (a filled triangle). */
 var PLAY_ICON = "<svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"currentColor\" aria-hidden=\"true\"><path d=\"M7 5l12 7-12 7z\"/></svg>";
+/** 🔊 Speaker with sound waves (filled): the state player's Narrate toggle, an animation card's voice. */
+var SPEAKER_ICON = "<svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"currentColor\" aria-hidden=\"true\"><path d=\"M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z\"/></svg>";
 /** ⏸ Pause (two filled bars). */
 var PAUSE_ICON = "<svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"currentColor\" aria-hidden=\"true\"><rect x=\"6.5\" y=\"5\" width=\"3.5\" height=\"14\" rx=\"1\"/><rect x=\"14\" y=\"5\" width=\"3.5\" height=\"14\" rx=\"1\"/></svg>";
 /** |‹ First (skip to start) — a bar + a left triangle. */
@@ -3056,6 +3058,6 @@ function wireThemeToggle(btn, { key = THEME_KEY, onChange } = {}) {
 	return paint;
 }
 //#endregion
-export { PREV_ICON as A, LAST_ICON as C, PIN_ICON as D, PAUSE_ICON as E, WINDOW_DOCK_ICON as F, WINDOW_EXIT_FULLSCREEN_ICON as I, WINDOW_FULLSCREEN_ICON as L, TRASH_ICON as M, UNDOCK_ICON as N, PLAN_ICON as O, USER_ICON as P, KG_ICON as S, NEXT_ICON as T, FULLSCREEN_ICON as _, wireThemeToggle as a, GOTO_ICON as b, AI_ICON as c, CODE_ICON as d, COPIED_ICON as f, FIRST_ICON as g, DOCK_LEFT_ICON as h, persistTheme as i, SHARE_VIEW_ICON as j, PLAY_ICON as k, ANGLE_LOCK_ICON as l, DOCK_BOTTOM_ICON as m, applyTheme as n, validateProofData as o, COPY_ICON as p, initialTheme as r, ProofAnimator as s, THEMES as t, BRACES_ICON as u, FUNCTION_ANALYSIS_ICON as v, MORE_ICON as w, INVITE_ICON as x, GEAR_ICON as y };
+export { PREV_ICON as A, LAST_ICON as C, PIN_ICON as D, PAUSE_ICON as E, USER_ICON as F, WINDOW_DOCK_ICON as I, WINDOW_EXIT_FULLSCREEN_ICON as L, SPEAKER_ICON as M, TRASH_ICON as N, PLAN_ICON as O, UNDOCK_ICON as P, WINDOW_FULLSCREEN_ICON as R, KG_ICON as S, NEXT_ICON as T, FULLSCREEN_ICON as _, wireThemeToggle as a, GOTO_ICON as b, AI_ICON as c, CODE_ICON as d, COPIED_ICON as f, FIRST_ICON as g, DOCK_LEFT_ICON as h, persistTheme as i, SHARE_VIEW_ICON as j, PLAY_ICON as k, ANGLE_LOCK_ICON as l, DOCK_BOTTOM_ICON as m, applyTheme as n, validateProofData as o, COPY_ICON as p, initialTheme as r, ProofAnimator as s, THEMES as t, BRACES_ICON as u, FUNCTION_ANALYSIS_ICON as v, MORE_ICON as w, INVITE_ICON as x, GEAR_ICON as y };
 
 //# sourceMappingURL=theme.js.map

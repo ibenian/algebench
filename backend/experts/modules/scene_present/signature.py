@@ -132,7 +132,8 @@ class PresentStep(BaseModel):
                                                                      "(each exactly as written earlier)")
     erase_draw: list[str] = Field(default_factory=list, description="at the start of this beat, rub out these drawn "
                                                                     "shapes, by id (the links and text joined to "
-                                                                    "them go with them)")
+                                                                    "them go with them), or `animation` for the "
+                                                                    "animation still on the view")
     arrow_to: str = Field(default="", description="optional: draw a hand-drawn arrow to this ref (from `targets`) "
                                                   "while you say this; empty for none")
     arrow_from: str = Field(default="", description="with `arrow_to`: the ref the arrow starts at; empty to start "
