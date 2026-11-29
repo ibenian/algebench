@@ -2308,6 +2308,42 @@
         {"line": 2, "col": 13, "endCol": 26, "text": "The first window, summed once in full."},
         {"line": 5, "col": 18, "endCol": 47, "text": "In comes `nums[right]`, out goes `nums[right − k]`, the number that just left the window."}
       ],
+      "structure": {
+        "title": "max_window_sum(nums, 3): one in, one out",
+        "gap": "lg",
+        "given": ["nums", "k"],
+        "items": [
+          {
+            "kind": "array",
+            "id": "nums",
+            "label": "nums",
+            "items": [2, 1, 5, 1, 3, 2, 6, 1]
+          },
+          {
+            "kind": "group",
+            "id": "slide",
+            "layout": "row",
+            "gap": "lg",
+            "items": [
+              {"kind": "value", "id": "k", "label": "k", "value": 3},
+              {"kind": "value", "id": "window", "label": "window", "tex": "7 + \\text{nums}[4] - \\text{nums}[1] = 7 + 3 - 1 = 9", "tone": "accent"},
+              {"kind": "value", "id": "best", "label": "best", "tex": "\\max(8, 9) = 9", "tone": "good"}
+            ]
+          }
+        ],
+        "pointers": [
+          {"id": "right", "to": "nums.4", "label": "right: enters", "side": "bottom", "tone": "good"},
+          {"id": "out", "to": "nums.1", "label": "right − k: leaves", "side": "bottom", "tone": "bad"}
+        ],
+        "ranges": [
+          {"id": "win", "from": "nums.2", "to": "nums.4", "label": "window: nums[2..4], k = 3", "side": "top", "style": "box", "tone": "accent"}
+        ],
+        "highlights": [
+          {"targets": "nums.4", "tone": "good"},
+          {"targets": "nums.1", "tone": "bad"}
+        ],
+        "caption": "Slide right: 3 enters, 1 leaves. O(1) per step, not k additions: O(n) in all."
+      },
       "locations": [
         {"line": 2, "scene": "sliding-window", "step": "run", "snapshot": 0, "label": "Slide a window (sliding window) · Sum the first window, nums[0..2]: 8."},
         {"line": 3, "scene": "sliding-window", "step": "run", "snapshot": 1, "label": "Slide a window (sliding window) · best = 8."},

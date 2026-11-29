@@ -1504,8 +1504,46 @@ ${MD_TAIL}
 });
 
 // ── Sliding window ──
+/**
+ * The Code panel's Structure diagram for sliding_window.py: the first slide that beats best. The new window boxed
+ * over nums, the number entering and the one leaving marked under it, and the O(1) update that gives the window's sum
+ * from the last one, then best.
+ */
+const SLIDING_WINDOW_DIAGRAM = (() => {
+    const { nums, k } = IN.slidingWindow;
+    let window = nums.slice(0, k).reduce((a, b) => a + b, 0), best = window, right = k;
+    // The first slide that beats best (the last slide when none does).
+    for (; right < nums.length; right++) {
+        const next = window + nums[right]! - nums[right - k]!;
+        if (next > best || right === nums.length - 1) break;
+        window = next;best = Math.max(best, next);
+    }
+    const out = right - k, now = window + nums[right]! - nums[out]!;
+    return {
+        title: `max_window_sum(nums, ${k}): one in, one out`,
+        gap: 'lg',
+        // Visual Cue: the inputs show from the start; the window and its sums appear as the code builds them.
+        given: ['nums', 'k'],
+        items: [
+            { kind: 'array', id: 'nums', label: 'nums', items: nums },
+            { kind: 'group', id: 'slide', layout: 'row', gap: 'lg', items: [
+                { kind: 'value', id: 'k', label: 'k', value: k },
+                { kind: 'value', id: 'window', label: 'window', tex: String.raw`${window} + \text{nums}[${right}] - \text{nums}[${out}] = ${window} + ${nums[right]} - ${nums[out]} = ${now}`, tone: 'accent' },
+                { kind: 'value', id: 'best', label: 'best', tex: String.raw`\max(${best}, ${now}) = ${Math.max(best, now)}`, tone: 'good' },
+            ] },
+        ],
+        pointers: [
+            { id: 'right', to: `nums.${right}`, label: 'right: enters', side: 'bottom', tone: 'good' },
+            { id: 'out', to: `nums.${out}`, label: 'right − k: leaves', side: 'bottom', tone: 'bad' },
+        ],
+        ranges: [{ id: 'win', from: `nums.${out + 1}`, to: `nums.${right}`, label: `window: nums[${out + 1}..${right}], k = ${k}`, side: 'top', style: 'box', tone: 'accent' }],
+        highlights: [{ targets: `nums.${right}`, tone: 'good' }, { targets: `nums.${out}`, tone: 'bad' }],
+        // (A caption holds at most 160 characters.)
+        caption: `Slide right: ${nums[right]} enters, ${nums[out]} leaves. O(1) per step, not k additions: O(n) in all.`,
+    };
+})();
 pattern({
-    id: 'sliding-window', title: 'Slide a window (sliding window)', file: 'sliding_window.py', source: SLIDING_WINDOW_SOURCE,
+    id: 'sliding-window', title: 'Slide a window (sliding window)', file: 'sliding_window.py', source: SLIDING_WINDOW_SOURCE, structure: SLIDING_WINDOW_DIAGRAM,
     runTitle: 'Largest sum of k in a row (max_window_sum)',
     input: { nums: IN.slidingWindow.nums, k: IN.slidingWindow.k }, trace: slidingWindowTrace(IN.slidingWindow.nums, IN.slidingWindow.k),
     sections: [
