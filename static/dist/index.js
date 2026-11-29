@@ -27437,6 +27437,7 @@ var KINDS$1 = [
 	"queue",
 	"deque",
 	"matrix",
+	"table",
 	"map",
 	"list",
 	"tree",
@@ -27444,6 +27445,17 @@ var KINDS$1 = [
 	"trie",
 	"graph"
 ];
+/** A database table's column: its name, the key it is (if any), or `more`: a "…" standing for columns not drawn. */
+var COL_KEYS = [
+	"pk",
+	"fk",
+	"unique",
+	"index",
+	"partition",
+	"sort"
+];
+/** "…" (or "...") in a table: rows or columns not drawn, only enough of the table to make the point. */
+var isEllipsis = (v) => v === "…" || v === "..." || v === "⋮" || typeof v === "object" && v !== null && v.more === true;
 var LIMITS = {
 	depth: 8,
 	elements: 900,
@@ -27499,6 +27511,87 @@ var Builder = class {
 		if (typeof s === "string" && ID$1.test(s)) return s;
 		this.problems.push(`${where}: id ${JSON.stringify(v)} is not a name (letters, digits, _ and -)`);
 		return fallback;
+	}
+	/**
+	* A database table: `columns` (names, or `{name, key}` with key pk, fk, unique, index, partition or sort; "…" for
+	* columns not drawn), `rows` (a list of cells, or `{id, cells, tone}`; "…" for rows not drawn), and optionally
+	* `partitionBy`, the column whose values group the rows (else a column keyed `partition`). Rows are `t.row`
+	* (their id, else their position), cells `t.row.column` (the column's name when it is one, else its position).
+	*/
+	table(raw, path, depth, w, common) {
+		const cols = [], usedCol = /* @__PURE__ */ new Set();
+		(Array.isArray(raw.columns) ? raw.columns.slice(0, 16) : []).forEach((c, i) => {
+			const cw = `${w}.columns[${i}]`;
+			if (isEllipsis(c)) {
+				cols.push({
+					id: `more${i}`,
+					name: "…",
+					more: true
+				});
+				return;
+			}
+			const o = isObj$3(c) ? c : { name: c };
+			const name = this.text(o.name ?? "", cw);
+			let id = ID$1.test(name) && !usedCol.has(name) ? name : String(i);
+			if (usedCol.has(id)) id = `c${i}`;
+			usedCol.add(id);
+			const col = {
+				id,
+				name
+			};
+			const key = optPick(o.key, COL_KEYS);
+			if (o.key !== void 0 && !key) this.problems.push(`${cw}: key is one of ${COL_KEYS.join(", ")}`);
+			if (key) col.key = key;
+			cols.push(col);
+		});
+		const usedRow = /* @__PURE__ */ new Set();
+		const rows = (Array.isArray(raw.rows) ? raw.rows.slice(0, 40) : []).flatMap((r, i) => {
+			const rw = `${w}.rows[${i}]`;
+			if (!this.spend(rw)) return [];
+			if (isEllipsis(r)) return [{
+				id: isObj$3(r) && typeof r.id === "string" && ID$1.test(r.id) ? r.id : `more${i}`,
+				cells: [],
+				more: true
+			}];
+			const o = isObj$3(r) ? r : null;
+			let id = this.id(o?.id, String(i), rw);
+			if (usedRow.has(id)) {
+				this.problems.push(`${rw}: "${id}" is used twice`);
+				id = String(i);
+			}
+			usedRow.add(id);
+			const rp = `${path}.${id}`;
+			this.address(rp, rw);
+			this.alias(`${path}.${i}`, rp);
+			const vals = Array.isArray(o ? o.cells : r) ? o ? o.cells : r : [];
+			let k = 0;
+			const cells = cols.map((c, j) => {
+				const cp = `${rp}.${c.id}`;
+				this.address(cp, rw);
+				if (c.id !== String(j)) this.alias(`${rp}.${j}`, cp);
+				return {
+					id: c.id,
+					content: c.more ? { text: "…" } : this.content(vals[k++] ?? "", cp, depth, `${rw}[${k - 1}]`)
+				};
+			});
+			const row = {
+				id,
+				cells
+			};
+			const tone = this.tone(o?.tone, rw);
+			if (tone) row.tone = tone;
+			return [row];
+		});
+		const byName = typeof raw.partitionBy === "string" ? cols.findIndex((c) => c.name === raw.partitionBy) : -1;
+		if (typeof raw.partitionBy === "string" && byName < 0) this.problems.push(`${w}: partitionBy "${raw.partitionBy}" is not a column`);
+		const keyed = cols.findIndex((c) => c.key === "partition");
+		return {
+			...common,
+			kind: "table",
+			columns: cols,
+			rows,
+			partition: byName >= 0 ? byName : keyed >= 0 ? keyed : null
+		};
 	}
 	content(v, path, depth, where) {
 		if (isObj$3(v)) {
@@ -27886,6 +27979,7 @@ var Builder = class {
 				for (const k of ["rowLabels", "colLabels"]) if (Array.isArray(raw[k])) m[k] = raw[k].slice(0, 24).map((x, i) => this.text(x, `${w}.${k}[${i}]`));
 				return m;
 			}
+			case "table": return this.table(raw, path, depth, w, common);
 			case "map": {
 				const used = /* @__PURE__ */ new Set();
 				const list = Array.isArray(raw.entries) ? raw.entries : isObj$3(raw.entries) ? Object.entries(raw.entries).map(([key, value]) => ({
@@ -28891,7 +28985,7 @@ var Engine = class {
 			w: body.w,
 			h: body.h
 		});
-		if (s.kind === "map" && s.label !== void 0) s = {
+		if ((s.kind === "map" || s.kind === "table") && s.label !== void 0) s = {
 			...s,
 			label: void 0
 		};
@@ -28940,6 +29034,7 @@ var Engine = class {
 			case "deque": return this.queue(s.items, s.id, s.kind === "deque", s.tone);
 			case "matrix": return this.matrix(s);
 			case "map": return this.map(s);
+			case "table": return this.table(s);
 			case "list": return this.list(s);
 			case "tree":
 			case "heap":
@@ -29493,6 +29588,164 @@ var Engine = class {
 			h: l.h,
 			r: 10,
 			cls: "sv-table" + toneCls(tone),
+			id: base
+		});
+		l.anchors.set(base, {
+			x: 0,
+			y: 0,
+			w: l.w,
+			h: l.h
+		});
+		return l;
+	}
+	/**
+	* A database table, as a map's table is drawn: its name and "table" on top, a header of column names, each key
+	* column marked under its name (PK, FK, UNIQUE, INDEX, PARTITION, SORT), then a row per row. Rows of a partitioned
+	* table are grouped: a heavier line between partitions and each partition's value in a gutter to the left. "…"
+	* stands for what isn't drawn: a muted column of "…", or a "⋮" row. Each row is outlined faintly (what a
+	* highlight tints, what an animation glows); cells are `t.row.column`.
+	*/
+	table(s) {
+		const { columns, rows, id: base, tone, partition } = s;
+		const l = new Laid(), pad = 12, rowH = 28, moreW = 26;
+		const BADGE = {
+			pk: "PK",
+			fk: "FK",
+			unique: "UNIQUE",
+			index: "INDEX",
+			partition: "PARTITION",
+			sort: "SORT"
+		};
+		const title = s.label !== void 0 ? this.textBox(s.label, 13.5, "sv-table-title", `${base}#label`) : null;
+		const kindName = this.textBox("table", 10.5, "sv-table-kind", `${base}#kind`);
+		const heads = columns.map((c, j) => this.textBox(c.name, 11.5, `sv-table-head${c.more ? " sv-table-more" : ""}${c.key ? " sv-table-keyed" : ""}`, `${base}#col${j}`));
+		const badges = columns.map((c, j) => c.key ? this.textBox(BADGE[c.key], 8.5, `sv-table-badge sv-table-badge-${c.key}`, `${base}#key${j}`) : null);
+		const inner = rows.map((r) => r.more ? null : r.cells.map((c, j) => this.content(c.content, `${base}.${r.id}.${columns[j].id}`, FONT, columns[j].more ? "sv-value sv-table-more" : "sv-value")));
+		const colW = columns.map((c, j) => c.more ? moreW : Math.max(40, heads[j].w + 18, (badges[j]?.w ?? 0) + 14, ...inner.map((r) => (r?.[j]?.w ?? 0) + 18)));
+		const partOf = (r) => {
+			if (partition === null || r.more) return null;
+			const c = r.cells[partition]?.content;
+			return c && "text" in c ? c.text : c && "tex" in c ? c.tex : "";
+		};
+		const partLabels = /* @__PURE__ */ new Map();
+		let prev;
+		rows.forEach((r, i) => {
+			const p = partOf(r);
+			if (partition !== null && p !== null && p !== prev) partLabels.set(i, this.textBox(p, 9.5, "sv-table-part", `${base}#part${i}`));
+			if (p !== null) prev = p;
+		});
+		const gutter = partLabels.size ? Math.max(...[...partLabels.values()].map((b) => b.w)) + 12 : 0;
+		const W = colW.reduce((a, b) => a + b, 0);
+		const width = Math.max(gutter + W, title?.w ?? 0, kindName.w);
+		const x0 = pad + gutter;
+		const line = (xa, ya, xb, yb, cls = "sv-table-line") => l.prims.push({
+			t: "path",
+			pts: [{
+				x: xa,
+				y: ya
+			}, {
+				x: xb,
+				y: yb
+			}],
+			kind: "line",
+			cls
+		});
+		let y = pad;
+		if (title) {
+			l.add(title, (width + 24 - title.w) / 2, y);
+			y += title.h;
+		}
+		l.add(kindName, (width + 24 - kindName.w) / 2, y);
+		y += kindName.h + 8;
+		const top = y;
+		line(x0, y, x0 + W, y);
+		const headH = rowH + (badges.some(Boolean) ? 11 : 0);
+		let x = x0;
+		columns.forEach((c, j) => {
+			const h = heads[j], b = badges[j];
+			const hy = y + (rowH - h.h) / 2 + (b ? -1 : 0);
+			l.add(h, x + (colW[j] - h.w) / 2, hy);
+			if (b) l.add(b, x + (colW[j] - b.w) / 2, hy + h.h);
+			x += colW[j];
+		});
+		y += headH;
+		line(x0, y, x0 + W, y);
+		rows.forEach((r, i) => {
+			const path = `${base}.${r.id}`;
+			if (i && partLabels.has(i)) line(x0 - gutter + 4, y, x0 + W, y, "sv-table-line sv-table-split");
+			else if (i) line(x0, y, x0 + W, y, "sv-table-line sv-faint");
+			const pl = partLabels.get(i);
+			if (r.more) {
+				const h = 22, dots = this.textBox("⋮", 12, "sv-table-more", `${path}#more`);
+				l.add(dots, x0 + (W - dots.w) / 2, y + (h - dots.h) / 2);
+				y += h;
+				return;
+			}
+			const h = Math.max(rowH, ...inner[i].map((c) => c.h + 10));
+			if (pl) l.add(pl, pad, y + (h - pl.h) / 2);
+			l.prims.push({
+				t: "rect",
+				x: x0 + 1,
+				y: y + 1,
+				w: W - 2,
+				h: h - 2,
+				r: 3,
+				cls: "sv-trow" + toneCls(r.tone),
+				id: path
+			});
+			l.anchors.set(path, {
+				x: x0,
+				y,
+				w: W,
+				h
+			});
+			l.obstacles.push({
+				x: x0,
+				y,
+				w: W,
+				h,
+				owner: path
+			});
+			let cx = x0;
+			r.cells.forEach((c, j) => {
+				const cell = inner[i][j], cp = `${path}.${columns[j].id}`;
+				l.prims.push({
+					t: "rect",
+					x: cx + 1,
+					y: y + 1,
+					w: colW[j] - 2,
+					h: h - 2,
+					r: 3,
+					cls: "sv-tcell" + toneCls(c.tone),
+					id: cp
+				});
+				l.anchors.set(cp, {
+					x: cx,
+					y,
+					w: colW[j],
+					h
+				});
+				l.add(cell, cx + (colW[j] - cell.w) / 2, y + (h - cell.h) / 2);
+				cx += colW[j];
+			});
+			y += h;
+		});
+		if (!rows.length) y += rowH * 1.2;
+		x = x0;
+		colW.slice(0, -1).forEach((w) => {
+			x += w;
+			line(x, top, x, y, "sv-table-line sv-faint");
+		});
+		l.w = width + 24;
+		l.h = y + pad;
+		l.prims.unshift({
+			t: "rect",
+			x: 0,
+			y: 0,
+			w: l.w,
+			h: l.h,
+			r: 10,
+			cls: "sv-table sv-dbtable" + toneCls(tone),
 			id: base
 		});
 		l.anchors.set(base, {
@@ -30924,6 +31177,12 @@ var OPERATIONS = {
 		"get",
 		"set_values"
 	],
+	table: [
+		"insert",
+		"select",
+		"update",
+		"delete"
+	],
 	list: [
 		"insert",
 		"append",
@@ -31001,6 +31260,19 @@ var Player = class {
 			s.items = (Array.isArray(s.items) ? s.items : []).slice(0, ANIM_LIMITS.items).map((it) => this.item(it));
 			this.grew(s);
 		}
+		if (s.kind === "table") s.rows = (Array.isArray(s.rows) ? s.rows : []).slice(0, ANIM_LIMITS.items).map((r) => {
+			if (isEllipsis(r)) return {
+				id: this.fresh("m"),
+				cells: [],
+				more: true
+			};
+			const o = isObj$2(r) ? r : { cells: r };
+			return {
+				id: typeof o.id === "string" ? o.id : this.fresh("r"),
+				cells: Array.isArray(o.cells) ? o.cells.map((c) => isObj$2(c) ? c.value ?? "" : c) : [],
+				...o.tone ? { tone: o.tone } : {}
+			};
+		});
 		if (s.kind === "map") {
 			s.entries = (Array.isArray(s.entries) ? s.entries : []).slice(0, ANIM_LIMITS.items).map((e) => {
 				const o = isObj$2(e) ? { ...e } : { key: e };
@@ -31181,6 +31453,10 @@ function act(p, a, where) {
 		p.frame("together");
 		return true;
 	}
+	if ((kind === "value" || kind === "text") && (a.op === "update" || a.op === "put")) a = {
+		...a,
+		op: "set"
+	};
 	if (!(OPERATIONS[kind] ?? []).includes(a.op)) return fail(`a ${kind} can't ${a.op} (it can ${(OPERATIONS[kind] ?? []).join(", ") || "nothing"})`);
 	const id = String(s.id);
 	const items = s.items ?? s.entries;
@@ -31232,6 +31508,7 @@ function act(p, a, where) {
 		p.frame("together");
 		return true;
 	}
+	if (kind === "table") return tableAct(p, s, a, tone, fail);
 	if (kind === "map") {
 		const key = a.key || a.value;
 		const k = items.findIndex((e) => String(e.key) === key);
@@ -31719,7 +31996,7 @@ function planAnimation(anim) {
 				p.settle();
 			}
 			if (!done) continue;
-			const s = a.expect && a.op !== "set_values" ? p.shape(a.target) : null;
+			const s = a.expect && a.op !== "set_values" && p.shape(a.target)?.kind !== "table" ? p.shape(a.target) : null;
 			if (s && valuesOf(s).join("\0") !== a.expect.join("\0")) {
 				p.problems.push(`${where}: ${a.op} on "${a.target}" gives ${valuesOf(s).join(", ")}, not the expected ${a.expect.join(", ")}; shown as a state change`);
 				p.frames.length = mark;
@@ -31757,6 +32034,175 @@ function planAnimation(anim) {
 		source: anim
 	};
 }
+/**
+* A database table's CRUD, each with the work it really does. `key` says which rows (WHERE): a value of its primary
+* key (found through the index, at once), or `column=value` (an indexed or key column: at once; the partition column:
+* only that partition's rows are scanned; any other: every row is scanned, one at a time). `value` says what is
+* written: an insert's cells (comma-separated, in column order), an update's `column=value`. `index` instead of a
+* key: the row at that position.
+*/
+function tableAct(p, s, a, tone, fail) {
+	const id = String(s.id);
+	const data = (Array.isArray(s.columns) ? s.columns : []).map((c, i) => {
+		if (isEllipsis(c)) return {
+			name: "…",
+			key: "",
+			more: true,
+			i
+		};
+		const o = isObj$2(c) ? c : { name: c };
+		return {
+			name: String(o.name ?? ""),
+			key: String(o.key ?? ""),
+			more: false,
+			i
+		};
+	}).filter((c) => !c.more);
+	const rows = s.rows;
+	const real = (r) => !r.more;
+	const at = (r) => `${id}.${r.id}`;
+	const cell = (r, c) => {
+		const k = data.findIndex((d) => d.i === c.i);
+		return k < 0 ? "…" : String(r.cells[k] ?? "");
+	};
+	const pk = data.find((c) => c.key === "pk") ?? null;
+	const part = typeof s.partitionBy === "string" ? data.find((c) => c.name === s.partitionBy) ?? null : data.find((c) => c.key === "partition") ?? null;
+	const where = () => {
+		if (a.index !== null && !a.key) return {
+			how: "position",
+			value: String(a.index),
+			label: `row ${a.index}`
+		};
+		const w = a.key.trim();
+		if (!w) return null;
+		const m = /^([^=]+)=(.*)$/.exec(w);
+		const col = m ? data.find((c) => c.name === m[1].trim()) : pk ?? data[0];
+		if (!col) return null;
+		const value = (m ? m[2] : w).trim();
+		return {
+			how: [
+				"pk",
+				"unique",
+				"index"
+			].includes(col.key) ? "index" : part && col === part ? "partition" : "scan",
+			col,
+			value,
+			label: `${col.name} = ${value}`
+		};
+	};
+	const COST = {
+		index: "O(log n) · index",
+		partition: "one partition scanned",
+		scan: "O(n) · full scan",
+		position: "O(1) · by position"
+	};
+	/** Find the rows WHERE says, doing the work it takes: a scan visits each row in turn (each a step). */
+	const find = (w, op) => {
+		const live = rows.filter(real);
+		if (w.how === "position") {
+			p.begin(op, "step", COST.position);
+			p.tick();
+			const r = live[Number(w.value)];
+			return r ? [r] : [];
+		}
+		if (w.how === "index") {
+			p.begin(op, "step", COST.index);
+			p.tick();
+			return live.filter((r) => cell(r, w.col) === w.value);
+		}
+		const scope = w.how === "partition" ? live.filter((r) => cell(r, part) === w.value) : live;
+		p.begin(op, "row", w.how === "partition" ? `${COST.partition} (${part.name} = ${w.value})` : COST.scan);
+		const hits = [];
+		for (const r of scope) {
+			p.tick();
+			const hit = cell(r, w.col) === w.value;
+			p.pass([at(r)], hit ? "good" : "muted");
+			p.fx("pulse", [at(r)]);
+			p.frame("seq", MS.mark);
+			p.settle();
+			if (hit) hits.push(r);
+		}
+		return hits;
+	};
+	switch (a.op) {
+		case "insert": {
+			const vals = a.value.split(",").map((v) => v.trim());
+			if (!a.value.trim()) return fail("no cells given for the row");
+			const row = {
+				id: p.fresh("r"),
+				cells: data.map((_, k) => vals[k] ?? "")
+			};
+			let k = a.index !== null ? Math.min(a.index, rows.length) : -1;
+			if (k < 0 && part) {
+				const pv = String(row.cells && row.cells[data.indexOf(part)]);
+				const last = rows.map((r, j) => [r, j]).filter(([r]) => real(r) && cell(r, part) === pv).pop();
+				if (last) k = last[1] + 1;
+			}
+			if (k < 0) {
+				k = rows.length;
+				while (k > 0 && rows[k - 1].more) k--;
+			}
+			if (pk && rows.some((r) => real(r) && cell(r, pk) === String(row.cells[data.indexOf(pk)]))) {
+				p.begin("insert", "step", COST.index);
+				p.tick();
+				const dup = rows.find((r) => real(r) && cell(r, pk) === String(row.cells[data.indexOf(pk)]));
+				p.pass([at(dup)], "bad");
+				p.fx("miss", [id]);
+				p.frame("together", MS.mark);
+				p.settle();
+				return true;
+			}
+			p.begin("insert", "step", pk ? COST.index : "O(1) · appended");
+			p.tick();
+			rows.splice(k, 0, row);
+			p.pass([at(row)], tone ?? "good");
+			p.fx("land", [at(row)], "right");
+			p.frame("together");
+			return true;
+		}
+		case "select":
+		case "update":
+		case "delete": {
+			const w = where();
+			if (!w) return fail("no row given: a key value, column=value, or an index");
+			const hits = find(w, a.op);
+			if (!hits.length) {
+				p.pass([id], "bad");
+				p.fx("miss", [id]);
+				p.frame("together", MS.mark);
+				p.settle();
+				return true;
+			}
+			if (a.op === "select") {
+				p.pass(hits.map(at), tone ?? "good");
+				p.fx("probe", hits.map(at));
+				p.frame("together", MS.mark);
+				return true;
+			}
+			if (a.op === "update") {
+				const m = /^([^=]+)=(.*)$/.exec(a.value.trim());
+				const col = m ? data.find((c) => c.name === m[1].trim()) : [...data].reverse().find((c) => !c.key) ?? null;
+				if (!col) return fail("an update sets column=value");
+				const k = data.indexOf(col);
+				for (const r of hits) r.cells[k] = (m ? m[2] : a.value).trim();
+				const cells = hits.map((r) => `${at(r)}.${/^[A-Za-z0-9_][\w-]*$/.test(col.name) ? col.name : String(col.i)}`);
+				p.pass(cells, tone ?? "accent");
+				p.fx("flash", cells);
+				p.frame("together");
+				return true;
+			}
+			p.pass(hits.map(at), "bad");
+			p.fx("probe", hits.map(at));
+			p.frame("together", MS.mark);
+			p.settle();
+			for (const r of hits) rows.splice(rows.indexOf(r), 1);
+			p.fx("leave", hits.map(at), "right");
+			p.frame("together");
+			return true;
+		}
+	}
+	return fail(`a table can't ${a.op}`);
+}
 /** What a frame shows, a shape a line: `nums "nums" (array): 10, _, 20` (`_` an open gap; hidden parts and reserved
 *  room left out). */
 function frameState$1(f) {
@@ -31773,8 +32219,9 @@ function frameState$1(f) {
 			}
 			const id = String(sh.id ?? "");
 			if (!id || hidden.has(id)) continue;
-			const vals = sh.kind === "map" ? (Array.isArray(sh.entries) ? sh.entries : []).filter((e) => !pad(e)).map((e) => `${e.key}=${e.value}`) : sh.kind === "value" || sh.kind === "text" ? [String(sh.value ?? sh.text ?? sh.tex ?? "")] : Array.isArray(sh.items) ? sh.items.filter((it) => !pad(it)).map((it) => isSlot(it) ? "_" : valueOf(it)) : Array.isArray(sh.nodes) ? sh.nodes.map((n) => isObj$2(n) ? String(n.label ?? n.id ?? "") : String(n)) : [];
-			out.push(`${id}${sh.label ? ` "${String(sh.label)}"` : ""} (${String(sh.kind ?? "shape")}): ${vals.join(", ") || "(empty)"}`);
+			const vals = sh.kind === "table" ? (Array.isArray(sh.rows) ? sh.rows : []).map((r) => r.more ? "…" : `(${(r.cells ?? []).join(", ")})`) : sh.kind === "map" ? (Array.isArray(sh.entries) ? sh.entries : []).filter((e) => !pad(e)).map((e) => `${e.key}=${e.value}`) : sh.kind === "value" || sh.kind === "text" ? [String(sh.value ?? sh.text ?? sh.tex ?? "")] : Array.isArray(sh.items) ? sh.items.filter((it) => !pad(it)).map((it) => isSlot(it) ? "_" : valueOf(it)) : Array.isArray(sh.nodes) ? sh.nodes.map((n) => isObj$2(n) ? String(n.label ?? n.id ?? "") : String(n)) : [];
+			const cols = sh.kind === "table" && Array.isArray(sh.columns) ? ` [${sh.columns.map((c) => isObj$2(c) ? `${c.name}${c.key ? `:${c.key}` : ""}` : String(c)).join(", ")}]` : "";
+			out.push(`${id}${sh.label ? ` "${String(sh.label)}"` : ""} (${String(sh.kind ?? "shape")})${cols}: ${vals.join(", ") || "(empty)"}`);
 		}
 	};
 	walk(f.diagram.items);
@@ -31859,6 +32306,7 @@ var KINDS = /* @__PURE__ */ new Set([
 	"deque",
 	"set",
 	"map",
+	"table",
 	"list",
 	"heap",
 	"graph",
@@ -31916,7 +32364,17 @@ function animationFromExpert(out, source) {
 		if (sh.label) s.label = text(sh.label);
 		if (sh.note) s.note = text(sh.note, 80);
 		const values = list(sh.values);
-		if (kind === "map") {
+		if (kind === "table") {
+			if (sh.keys || !base) s.columns = list(sh.keys).slice(0, 12).map((c) => {
+				if (isEllipsis(c)) return "…";
+				const [name, key] = c.split(":").map((x) => x.trim());
+				return key ? {
+					name,
+					key: key.toLowerCase()
+				} : name;
+			});
+			if (sh.values || !base) s.rows = (typeof sh.values === "string" ? sh.values.split(";") : []).map((r) => r.trim()).filter(Boolean).slice(0, ANIM_LIMITS.items).map((r) => isEllipsis(r) ? "…" : { cells: r.split(",").map((x) => x.trim().slice(0, ANIM_LIMITS.text)) });
+		} else if (kind === "map") {
 			const keys = list(sh.keys);
 			if (keys.length || !base) s.entries = keys.map((k, j) => ({
 				key: k,
@@ -32040,7 +32498,7 @@ function shapeOf(p) {
 /** The parts an effect acts on: an element's own drawing (its box, its value), not its index label or a join. */
 var bodyOf = (own) => own.includes("#") ? "" : elementOf(own);
 /** A box or a node: what a ring or a glow follows. */
-var OUTLINE = /\bsv-(cell|box|node|node-box|field|set|entry|key|value)\b/;
+var OUTLINE = /\bsv-(cell|box|node|node-box|field|set|entry|key|value|trow)\b/;
 /** A short travel towards `dir`: where a leaving element goes, and where a landing one comes from (from above, it
 *  falls into place). Never across the scene. */
 var AWAY = {
@@ -32779,10 +33237,27 @@ function openAnimationOverlay(container, plan, place, opts = {}) {
 	seekMenu.setAttribute("role", "menu");
 	seekMenu.hidden = true;
 	seekWrap.append(seekBtn, seekMenu);
+	let hereTimer = 0;
+	const paintHere = () => {
+		if (closed) {
+			clearInterval(hereTimer);
+			return;
+		}
+		const f = stage.frame(), cur = f === 0 ? 0 : Math.max(0, plan.steps.findIndex((st) => f > st.from && f <= st.to));
+		seekMenu.querySelectorAll(".sv-anim-seek-item").forEach((it) => {
+			const here = Number(it.dataset.step) === cur;
+			it.classList.toggle("sv-anim-seek-here", here);
+			if (here) it.setAttribute("aria-current", "step");
+			else it.removeAttribute("aria-current");
+		});
+	};
 	const showSeek = (on) => {
 		seekMenu.hidden = !on;
 		seekBtn.setAttribute("aria-expanded", String(on));
+		clearInterval(hereTimer);
 		if (!on) return;
+		paintHere();
+		hereTimer = window.setInterval(paintHere, 250);
 		const r = seekBtn.getBoundingClientRect();
 		const top = r.bottom + 4, left = Math.max(8, Math.min(r.right - seekMenu.offsetWidth, innerWidth - seekMenu.offsetWidth - 8));
 		Object.assign(seekMenu.style, {
@@ -32813,6 +33288,7 @@ function openAnimationOverlay(container, plan, place, opts = {}) {
 		name.textContent = m.label;
 		item.append(glyph, name);
 		item.title = m.label;
+		item.dataset.step = String(m.step);
 		item.addEventListener("click", (e) => {
 			e.stopPropagation();
 			showSeek(false);
@@ -32820,7 +33296,9 @@ function openAnimationOverlay(container, plan, place, opts = {}) {
 		});
 		return item;
 	}));
-	tools.append(playBtn, seekWrap, voice, copy, json, pin, x);
+	const prevBtn = barButton("sv-anim-prev", PREV_ICON, "One step back");
+	const nextBtn = barButton("sv-anim-next", NEXT_ICON, "One step on");
+	tools.append(prevBtn, playBtn, nextBtn, seekWrap, voice, copy, json, pin, x);
 	bar.append(title, tag, tools);
 	const body = document.createElement("div");
 	body.className = "sv-anim-body";
@@ -32960,7 +33438,53 @@ function openAnimationOverlay(container, plan, place, opts = {}) {
 		playBtn.innerHTML = playing ? PAUSE_ICON : PLAY_ICON;
 		playBtn.title = playing ? "Pause" : at > 0 ? "Play on from here" : "Play from the start";
 		playBtn.setAttribute("aria-label", playBtn.title);
+		const d = doneNow();
+		prevBtn.disabled = playing || stepping || d < 0;
+		nextBtn.disabled = playing || stepping || d >= plan.steps.length - 1;
 	};
+	/** The last step whose end is drawn now (-1: the start). */
+	const doneNow = () => {
+		const f = stage.frame();
+		if (f === 0) return -1;
+		let d = -1;
+		plan.steps.forEach((st, i) => {
+			if (st.to <= f) d = i;
+		});
+		return d;
+	};
+	const showCaption = (say) => {
+		caption.hidden = !say;
+		caption.textContent = say;
+	};
+	let stepping = false;
+	nextBtn.addEventListener("click", () => {
+		const i = doneNow() + 1, st = plan.steps[i];
+		if (playing || stepping || !st) return;
+		stepping = true;
+		at = i + 1 < plan.steps.length ? i + 1 : 0;
+		paintPlay();
+		showCaption(st.say);
+		hush();
+		if (voiceOn && st.say && window.algebenchSpeakText) {
+			player.speaking = true;
+			window.algebenchSpeakText(st.say, () => {
+				player.speaking = false;
+			}, OWNER);
+		}
+		stage.play(i).finally(() => {
+			stepping = false;
+			paintPlay();
+		});
+	});
+	prevBtn.addEventListener("click", () => {
+		const d = doneNow();
+		if (playing || stepping || d < 0) return;
+		hush();
+		stage.show(d - 1);
+		at = d;
+		showCaption(plan.steps[d - 1]?.say ?? "");
+		paintPlay();
+	});
 	const paintVoice = () => {
 		voice.setAttribute("aria-pressed", String(voiceOn));
 		voice.title = voiceOn ? "Its words are said · click to only show them" : "Its words are only shown · click to have them said";
@@ -33010,6 +33534,8 @@ function openAnimationOverlay(container, plan, place, opts = {}) {
 	};
 	playBtn.addEventListener("click", () => {
 		if (!playing) {
+			stage.stop();
+			stepping = false;
 			replayAnimation(card);
 			return;
 		}
@@ -42935,6 +43461,8 @@ function showBuildPill(text = "Building scene…") {
 */
 var BUILD_SCENE_TIMEOUT_MS = 9e4;
 var chatHistory = [];
+/** The lesson the last turn was sent in (chat history spans lessons). */
+var turnLesson = "";
 var chatAvailable$1 = false;
 /** Whether AI chat works here (a key is configured). Others — the learning
 *  plan's guide — read it, and hear 'algebench:chatavailability' when known. */
@@ -43903,6 +44431,10 @@ async function _runTurn(text, { silent, noTools, display, typed, asked }, shown)
 	let presentAfter = null;
 	const context = buildChatContext();
 	if (silent && !asked && context.runtime) delete context.runtime.presenter;
+	const lessonNow = (typeof lessonSpec !== "undefined" ? lessonSpec?.title : "") ?? "";
+	const earlier = (silent ? chatHistory : chatHistory.slice(0, -1)).some((h) => h.text);
+	if (context.runtime && earlier && turnLesson && lessonNow && turnLesson !== lessonNow) context.runtime.movedFromLesson = turnLesson;
+	turnLesson = lessonNow;
 	console.log("%c🤖 Chat send: %c" + text.substring(0, 60), "color: #8888ff; font-weight: bold", "color: #ccc");
 	const payload = {
 		message: text,

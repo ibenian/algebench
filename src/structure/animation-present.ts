@@ -13,7 +13,7 @@ import {type AnimationPlace, type PinnedAnimation, animationStore, PINNED_EVENT,
 import {state} from '/state.js';
 import {lessonId} from '/lesson-id.js';
 import {enableStructureAsk} from './ask.js';
-import {BRACES_ICON, COPY_ICON, COPIED_ICON, PIN_ICON, MORE_ICON, PLAY_ICON, PAUSE_ICON, SPEAKER_ICON, PLAN_ICON} from '/icons.js';
+import {BRACES_ICON, COPY_ICON, COPIED_ICON, PIN_ICON, MORE_ICON, PLAY_ICON, PAUSE_ICON, SPEAKER_ICON, PLAN_ICON, PREV_ICON, NEXT_ICON} from '/icons.js';
 
 export interface AnimationAsk {
     /** What to explain (the beat's `animate`). */
@@ -119,10 +119,24 @@ export function openAnimationOverlay(container: HTMLElement, plan: Plan, place: 
     const seekBtn = barButton('sv-anim-seek-btn', PLAN_ICON, 'Go to a point in it: the start, a fork, a branch');seekBtn.setAttribute('aria-haspopup', 'menu');seekBtn.setAttribute('aria-expanded', 'false');
     const seekMenu = document.createElement('div');seekMenu.className = 'sv-pinned-menu sv-anim-seek-menu';seekMenu.setAttribute('role', 'menu');seekMenu.hidden = true;
     seekWrap.append(seekBtn, seekMenu);
+    // The step it is at, marked in the list: the one whose frames hold the frame drawn now (playing or not; at the end,
+    // the last).
+    let hereTimer = 0;
+    const paintHere = () => {
+        if (closed) { clearInterval(hereTimer);return; }
+        const f = stage.frame(), cur = f === 0 ? 0 : Math.max(0, plan.steps.findIndex(st => f > st.from && f <= st.to));
+        seekMenu.querySelectorAll<HTMLElement>('.sv-anim-seek-item').forEach(it => {
+            const here = Number(it.dataset.step) === cur;
+            it.classList.toggle('sv-anim-seek-here', here);
+            if (here) it.setAttribute('aria-current', 'step');else it.removeAttribute('aria-current');
+        });
+    };
     // Fixed under its button: the card clips what overflows it, and the menu may be taller than the card.
     const showSeek = (on: boolean) => {
         seekMenu.hidden = !on;seekBtn.setAttribute('aria-expanded', String(on));
+        clearInterval(hereTimer);
         if (!on) return;
+        paintHere();hereTimer = window.setInterval(paintHere, 250);   // it moves on while open, playing
         const r = seekBtn.getBoundingClientRect();
         const top = r.bottom + 4, left = Math.max(8, Math.min(r.right - seekMenu.offsetWidth, innerWidth - seekMenu.offsetWidth - 8));
         Object.assign(seekMenu.style, {top: `${top}px`, left: `${left}px`});
@@ -136,11 +150,14 @@ export function openAnimationOverlay(container: HTMLElement, plan: Plan, place: 
         const item = document.createElement('button');item.type = 'button';item.className = `sv-pinned-item sv-anim-seek-item sv-anim-seek-${m.kind}`;item.setAttribute('role', 'menuitem');
         const glyph = document.createElement('b');glyph.textContent = m.kind === 'start' ? '⏮' : m.kind === 'saved' ? '◆' : m.kind === 'branch' ? '↩' : String(m.step + 1);
         const name = document.createElement('span');name.textContent = m.label;
-        item.append(glyph, name);item.title = m.label;
+        item.append(glyph, name);item.title = m.label;item.dataset.step = String(m.step);
         item.addEventListener('click', e => { e.stopPropagation();showSeek(false);seek(m.step); });
         return item;
     }));
-    tools.append(playBtn, seekWrap, voice, copy, json, pin, x);
+    // One step back or on, while it isn't playing: from one of its steps to the next, as a frame player steps.
+    const prevBtn = barButton('sv-anim-prev', PREV_ICON, 'One step back');
+    const nextBtn = barButton('sv-anim-next', NEXT_ICON, 'One step on');
+    tools.append(prevBtn, playBtn, nextBtn, seekWrap, voice, copy, json, pin, x);
     bar.append(title, tag, tools);
     const body = document.createElement('div');body.className = 'sv-anim-body';
     const code = document.createElement('pre');code.className = 'sv-anim-json-view';code.hidden = true;
@@ -229,7 +246,36 @@ export function openAnimationOverlay(container: HTMLElement, plan: Plan, place: 
     const paintPlay = () => {
         playBtn.innerHTML = playing ? PAUSE_ICON : PLAY_ICON;
         playBtn.title = playing ? 'Pause' : at > 0 ? 'Play on from here' : 'Play from the start';playBtn.setAttribute('aria-label', playBtn.title);
+        const d = doneNow();
+        prevBtn.disabled = playing || stepping || d < 0;nextBtn.disabled = playing || stepping || d >= plan.steps.length - 1;
     };
+    /** The last step whose end is drawn now (-1: the start). */
+    const doneNow = () => {
+        const f = stage.frame();
+        if (f === 0) return -1;
+        let d = -1;
+        plan.steps.forEach((st, i) => { if (st.to <= f) d = i; });
+        return d;
+    };
+    const showCaption = (say: string) => { caption.hidden = !say;caption.textContent = say; };
+    // Stepping: the next step played (its words said, with the 🔊 on), or the one before restored at once.
+    let stepping = false;
+    nextBtn.addEventListener('click', () => {
+        const i = doneNow() + 1, st = plan.steps[i];
+        if (playing || stepping || !st) return;
+        stepping = true;at = i + 1 < plan.steps.length ? i + 1 : 0;paintPlay();
+        showCaption(st.say);
+        hush();
+        if (voiceOn && st.say && window.algebenchSpeakText) { player.speaking = true;window.algebenchSpeakText(st.say, () => { player.speaking = false; }, OWNER); }
+        void stage.play(i).finally(() => { stepping = false;paintPlay(); });
+    });
+    prevBtn.addEventListener('click', () => {
+        const d = doneNow();
+        if (playing || stepping || d < 0) return;
+        hush();stage.show(d - 1);at = d;
+        showCaption(plan.steps[d - 1]?.say ?? '');
+        paintPlay();
+    });
     const paintVoice = () => {
         voice.setAttribute('aria-pressed', String(voiceOn));
         voice.title = voiceOn ? 'Its words are said · click to only show them' : 'Its words are only shown · click to have them said';voice.setAttribute('aria-label', voice.title);
@@ -252,7 +298,7 @@ export function openAnimationOverlay(container: HTMLElement, plan: Plan, place: 
         void replayAnimation(card);
     };
     playBtn.addEventListener('click', () => {
-        if (!playing) { void replayAnimation(card);return; }
+        if (!playing) { stage.stop();stepping = false;void replayAnimation(card);return; }
         run++;playing = false;stage.stop();hush();paintPlay();
     });
     voice.addEventListener('click', () => {

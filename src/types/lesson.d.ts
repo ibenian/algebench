@@ -1504,6 +1504,7 @@ export type StructureShape =
   | StructureQueue
   | StructureDeque
   | StructureMatrix
+  | StructureTable
   | StructureMap
   | StructureList
   | StructureTree
@@ -3503,6 +3504,77 @@ export interface StructureMatrix {
   rowLabels?: string[];
   colLabels?: string[];
   indices?: boolean;
+}
+/**
+ * A database table: columns (with keys and partitions marked), rows, and "…" for rows or columns not drawn — only as much of the table as the point needs. Rows are t.row (their id, else position), cells t.row.column (the column's name).
+ */
+export interface StructureTable {
+  kind: 'table';
+  /**
+   * The shape's address. Unique in the diagram; elements inside are addressed under it (cache.a.value).
+   */
+  id?: string;
+  /**
+   * A caption above the shape (a value's name, to its left).
+   */
+  label?: string;
+  /**
+   * Where the label goes: above (default) or to the left, level with the first row; left keeps the space above free for links.
+   */
+  labelAt?: 'top' | 'left';
+  /**
+   * A small note below the shape.
+   */
+  note?: string;
+  /**
+   * The function in the code this part of the diagram draws (two_sum). Type along's Visual Cue shows only the parts for the function being typed, with those that name no function; the Structure tab shows them all.
+   */
+  function?: string;
+  tone?: StructureTone;
+  /**
+   * In a grid group: [column, row].
+   *
+   * @minItems 2
+   * @maxItems 2
+   */
+  at?: [number, number];
+  /**
+   * In a grid group: [columns, rows] it spans.
+   *
+   * @minItems 2
+   * @maxItems 2
+   */
+  span?: [number, number];
+  /**
+   * The columns, left to right: a name, or {name, key}; "…" for columns not drawn.
+   */
+  columns?: (
+    | string
+    | {
+        name: string;
+        /**
+         * The key it is: pk (primary key), fk (foreign key), unique, index, partition (partition key) or sort (sort/clustering key).
+         */
+        key?: 'pk' | 'fk' | 'unique' | 'index' | 'partition' | 'sort';
+      }
+  )[];
+  /**
+   * The rows: a list of cells in column order (none for a "…" column), or {id, cells, tone}; "…" for rows not drawn.
+   */
+  rows: (
+    | ('…' | '...')
+    | (string | number | boolean | null)[]
+    | {
+        id?: string;
+        cells?: (string | number | boolean | null)[];
+        tone?: StructureTone;
+        more?: true;
+      }
+  )[];
+  /**
+   * The column whose values group the rows into partitions (default: a column keyed partition).
+   */
+  partitionBy?: string;
 }
 /**
  * A hash map / dictionary, drawn as a titled table (its label is the title): rows of key → value, addressed m.<key> (m.<key>.key, m.<key>.value). A value may be a nested shape.

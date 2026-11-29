@@ -52,7 +52,7 @@ function shapeOf(p: Prim): string {
 /** The parts an effect acts on: an element's own drawing (its box, its value), not its index label or a join. */
 const bodyOf = (own: string): string => own.includes('#') ? '' : elementOf(own);
 /** A box or a node: what a ring or a glow follows. */
-const OUTLINE = /\bsv-(cell|box|node|node-box|field|set|entry|key|value)\b/;
+const OUTLINE = /\bsv-(cell|box|node|node-box|field|set|entry|key|value|trow)\b/;
 
 /** A short travel towards `dir`: where a leaving element goes, and where a landing one comes from (from above, it
  *  falls into place). Never across the scene. */

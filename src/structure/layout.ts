@@ -10,7 +10,7 @@
  * shape it is drawn for. That is what disclosure (disclosure.ts, Visual Cue) shows and hides, piece by piece, over
  * one fixed layout: nothing moves when an element appears.
  */
-import type {Content, Diagram, Field, GEdge, GNode, Item, Shape, Side, TNode, Tone} from './model.js';
+import type {Content, Diagram, Field, GEdge, GNode, Item, Shape, Side, TNode, Tone, TRow} from './model.js';
 import {type Anchor, type Pt, type Rect, boundaryPoint, center, contains, dist, inflate, overlaps, union} from './geometry.js';
 import {routeLinks} from './route.js';
 
@@ -152,7 +152,7 @@ class Engine {
         const body = this.body(s);
         if (!body.anchors.has(s.id) && s.id) body.anchors.set(s.id, {x: 0, y: 0, w: body.w, h: body.h});
         // A value names itself to its left; a map carries its name as its table's title.
-        if (s.kind === 'map' && s.label !== undefined) s = {...s, label: undefined} as Shape;
+        if ((s.kind === 'map' || s.kind === 'table') && s.label !== undefined) s = {...s, label: undefined} as Shape;
         if (s.label === undefined && s.note === undefined || s.kind === 'value') return body;
         const l = new Laid();
         if (s.labelAt === 'left' && s.label !== undefined) {
@@ -188,6 +188,7 @@ class Engine {
             case 'queue': case 'deque': return this.queue(s.items, s.id, s.kind === 'deque', s.tone);
             case 'matrix': return this.matrix(s);
             case 'map': return this.map(s);
+            case 'table': return this.table(s);
             case 'list': return this.list(s);
             case 'tree': case 'heap': case 'trie': return this.tree(s.root, s.id, s.binary, s.kind === 'trie');
             case 'graph': return this.graph(s.nodes, s.edges, s.id, s.layout, s.dir);
@@ -502,6 +503,93 @@ class Engine {
             l.w = x + pad;l.h = bottom + pad;
         }
         l.prims.unshift({t: 'rect', x: 0, y: 0, w: l.w, h: l.h, r: 10, cls: 'sv-table' + toneCls(tone), id: base});
+        l.anchors.set(base, {x: 0, y: 0, w: l.w, h: l.h});
+        return l;
+    }
+
+    /**
+     * A database table, as a map's table is drawn: its name and "table" on top, a header of column names, each key
+     * column marked under its name (PK, FK, UNIQUE, INDEX, PARTITION, SORT), then a row per row. Rows of a partitioned
+     * table are grouped: a heavier line between partitions and each partition's value in a gutter to the left. "…"
+     * stands for what isn't drawn: a muted column of "…", or a "⋮" row. Each row is outlined faintly (what a
+     * highlight tints, what an animation glows); cells are `t.row.column`.
+     */
+    table(s: Shape & {kind: 'table'}): Laid {
+        const {columns, rows, id: base, tone, partition} = s;
+        const l = new Laid(), pad = 12, rowH = 28, moreW = 26;
+        const BADGE: Record<string, string> = {pk: 'PK', fk: 'FK', unique: 'UNIQUE', index: 'INDEX', partition: 'PARTITION', sort: 'SORT'};
+        const title = s.label !== undefined ? this.textBox(s.label, 13.5, 'sv-table-title', `${base}#label`) : null;
+        const kindName = this.textBox('table', 10.5, 'sv-table-kind', `${base}#kind`);
+        const heads = columns.map((c, j) => this.textBox(c.name, 11.5, `sv-table-head${c.more ? ' sv-table-more' : ''}${c.key ? ' sv-table-keyed' : ''}`, `${base}#col${j}`));
+        const badges = columns.map((c, j) => c.key ? this.textBox(BADGE[c.key]!, 8.5, `sv-table-badge sv-table-badge-${c.key}`, `${base}#key${j}`) : null);
+        const inner = rows.map(r => r.more ? null : r.cells.map((c, j) => this.content(c.content, `${base}.${r.id}.${columns[j]!.id}`, FONT, columns[j]!.more ? 'sv-value sv-table-more' : 'sv-value')));
+        const colW = columns.map((c, j) => c.more ? moreW : Math.max(40, heads[j]!.w + 18, (badges[j]?.w ?? 0) + 14, ...inner.map(r => (r?.[j]?.w ?? 0) + 18)));
+        // The partition each row is in (its partition column's text), and the gutter its value is written in.
+        const partOf = (r: TRow) => {
+            if (partition === null || r.more) return null;
+            const c = r.cells[partition]?.content;
+            return c && 'text' in c ? c.text : c && 'tex' in c ? c.tex : '';
+        };
+        const partLabels = new Map<number, Laid>();
+        let prev: string | null | undefined;
+        rows.forEach((r, i) => {
+            const p = partOf(r);
+            if (partition !== null && p !== null && p !== prev) partLabels.set(i, this.textBox(p, 9.5, 'sv-table-part', `${base}#part${i}`));
+            if (p !== null) prev = p;
+        });
+        const gutter = partLabels.size ? Math.max(...[...partLabels.values()].map(b => b.w)) + 12 : 0;
+        const W = colW.reduce((a, b) => a + b, 0);
+        const width = Math.max(gutter + W, (title?.w ?? 0), kindName.w);
+        const x0 = pad + gutter;
+        const line = (xa: number, ya: number, xb: number, yb: number, cls = 'sv-table-line') => l.prims.push({t: 'path', pts: [{x: xa, y: ya}, {x: xb, y: yb}], kind: 'line', cls});
+        let y = pad;
+        if (title) { l.add(title, (width + 2 * pad - title.w) / 2, y);y += title.h; }
+        l.add(kindName, (width + 2 * pad - kindName.w) / 2, y);y += kindName.h + 8;
+        const top = y;
+        line(x0, y, x0 + W, y);
+        const headH = rowH + (badges.some(Boolean) ? 11 : 0);
+        let x = x0;
+        columns.forEach((c, j) => {
+            const h = heads[j]!, b = badges[j];
+            const hy = y + (rowH - h.h) / 2 + (b ? -1 : 0);
+            l.add(h, x + (colW[j]! - h.w) / 2, hy);
+            if (b) l.add(b, x + (colW[j]! - b.w) / 2, hy + h.h);
+            x += colW[j]!;
+        });
+        y += headH;line(x0, y, x0 + W, y);
+        rows.forEach((r, i) => {
+            const path = `${base}.${r.id}`;
+            if (i && partLabels.has(i)) line(x0 - gutter + 4, y, x0 + W, y, 'sv-table-line sv-table-split');
+            else if (i) line(x0, y, x0 + W, y, 'sv-table-line sv-faint');
+            const pl = partLabels.get(i);
+            if (r.more) {
+                const h = rowH - 6, dots = this.textBox('⋮', 12, 'sv-table-more', `${path}#more`);
+                l.add(dots, x0 + (W - dots.w) / 2, y + (h - dots.h) / 2);
+                y += h;
+                return;
+            }
+            const h = Math.max(rowH, ...inner[i]!.map(c => c.h + 10));
+            if (pl) l.add(pl, pad, y + (h - pl.h) / 2);
+            // The row's outline: drawn faint, tinted by a highlight or a tone.
+            l.prims.push({t: 'rect', x: x0 + 1, y: y + 1, w: W - 2, h: h - 2, r: 3, cls: 'sv-trow' + toneCls(r.tone), id: path});
+            l.anchors.set(path, {x: x0, y, w: W, h});
+            l.obstacles.push({x: x0, y, w: W, h, owner: path});
+            let cx = x0;
+            r.cells.forEach((c, j) => {
+                const cell = inner[i]![j]!, cp = `${path}.${columns[j]!.id}`;
+                l.prims.push({t: 'rect', x: cx + 1, y: y + 1, w: colW[j]! - 2, h: h - 2, r: 3, cls: 'sv-tcell' + toneCls(c.tone), id: cp});
+                l.anchors.set(cp, {x: cx, y, w: colW[j]!, h});
+                l.add(cell, cx + (colW[j]! - cell.w) / 2, y + (h - cell.h) / 2);
+                cx += colW[j]!;
+            });
+            y += h;
+        });
+        if (!rows.length) y += rowH * 1.2;
+        // Column dividers, faint, from the header down.
+        x = x0;
+        colW.slice(0, -1).forEach(w => { x += w;line(x, top, x, y, 'sv-table-line sv-faint'); });
+        l.w = width + 2 * pad;l.h = y + pad;
+        l.prims.unshift({t: 'rect', x: 0, y: 0, w: l.w, h: l.h, r: 10, cls: 'sv-table sv-dbtable' + toneCls(tone), id: base});
         l.anchors.set(base, {x: 0, y: 0, w: l.w, h: l.h});
         return l;
     }

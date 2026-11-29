@@ -82,6 +82,7 @@ What each operation shows:
 | stack | push, pop, peek | at the top, at once |
 | queue, deque | enqueue, dequeue, push/pop front/back, peek | at their end, at once; the others closing up is one `together` frame (layout, not work) |
 | hash map | put, get, remove | at once, by key: no buckets, hashing or scan |
+| table (database) | insert, select, update, delete | by its key (pk, unique, index): through the index, at once (O(log n)); by the partition key: that partition's rows scanned one by one; by any other column: every row scanned, one `seq` frame each (O(n), a full scan). Insert lands in its partition, a duplicate key is refused (the table shakes). WHERE is `key`: a key value or `column=value`; an update's `value` is `column=value` |
 | set | add, has, remove | at once, by value |
 | linked list | insert, append, remove, traverse | walks to the place node by node, then links at once |
 | heap (min or max) | push, pop, peek | sift up / down, one swap per `seq` frame (O(log n)) |

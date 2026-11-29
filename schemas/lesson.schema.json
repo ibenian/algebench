@@ -5423,6 +5423,161 @@
           "additionalProperties": false
         },
         {
+          "title": "StructureTable",
+          "type": "object",
+          "description": "A database table: columns (with keys and partitions marked), rows, and \"…\" for rows or columns not drawn — only as much of the table as the point needs. Rows are t.row (their id, else position), cells t.row.column (the column's name).",
+          "properties": {
+            "kind": {
+              "const": "table"
+            },
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_][\\w-]*$",
+              "description": "The shape's address. Unique in the diagram; elements inside are addressed under it (cache.a.value)."
+            },
+            "label": {
+              "type": "string",
+              "description": "A caption above the shape (a value's name, to its left)."
+            },
+            "labelAt": {
+              "enum": [
+                "top",
+                "left"
+              ],
+              "description": "Where the label goes: above (default) or to the left, level with the first row; left keeps the space above free for links."
+            },
+            "note": {
+              "type": "string",
+              "description": "A small note below the shape."
+            },
+            "function": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "description": "The function in the code this part of the diagram draws (two_sum). Type along's Visual Cue shows only the parts for the function being typed, with those that name no function; the Structure tab shows them all."
+            },
+            "tone": {
+              "$ref": "#/$defs/structureTone"
+            },
+            "at": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "minItems": 2,
+              "maxItems": 2,
+              "description": "In a grid group: [column, row]."
+            },
+            "span": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "minItems": 2,
+              "maxItems": 2,
+              "description": "In a grid group: [columns, rows] it spans."
+            },
+            "columns": {
+              "type": "array",
+                            "description": "The columns, left to right: a name, or {name, key}; \"…\" for columns not drawn.",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "key": {
+                        "enum": [
+                          "pk",
+                          "fk",
+                          "unique",
+                          "index",
+                          "partition",
+                          "sort"
+                        ],
+                        "description": "The key it is: pk (primary key), fk (foreign key), unique, index, partition (partition key) or sort (sort/clustering key)."
+                      }
+                    },
+                    "required": [
+                      "name"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            },
+            "rows": {
+              "type": "array",
+                            "description": "The rows: a list of cells in column order (none for a \"…\" column), or {id, cells, tone}; \"…\" for rows not drawn.",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "…",
+                      "..."
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": [
+                        "string",
+                        "number",
+                        "boolean",
+                        "null"
+                      ]
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9_][\\w-]*$"
+                      },
+                      "cells": {
+                        "type": "array",
+                        "items": {
+                          "type": [
+                            "string",
+                            "number",
+                            "boolean",
+                            "null"
+                          ]
+                        }
+                      },
+                      "tone": {
+                        "$ref": "#/$defs/structureTone"
+                      },
+                      "more": {
+                        "const": true
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            },
+            "partitionBy": {
+              "type": "string",
+              "description": "The column whose values group the rows into partitions (default: a column keyed partition)."
+            }
+          },
+          "required": [
+            "kind",
+            "rows"
+          ],
+          "additionalProperties": false
+        },
+        {
           "title": "StructureMap",
           "type": "object",
           "description": "A hash map / dictionary, drawn as a titled table (its label is the title): rows of key → value, addressed m.<key> (m.<key>.key, m.<key>.value). A value may be a nested shape.",

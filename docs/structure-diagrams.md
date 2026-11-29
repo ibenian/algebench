@@ -73,6 +73,7 @@ Every shape has a `kind` and an `id`. Optional fields on any shape:
 | `stack` | `items`, bottom first; open at the top, with "top" marked | `s.<item>` |
 | `queue`, `deque` | `items`, front first, in a tube | `q.<item>` |
 | `matrix` | `rows` (a list of lists), `rowLabels`, `colLabels`, `indices` | `m.<row>`, `m.<row>.<col>` |
+| `table` | a database table: `columns` (a name, or `{name, key}` with key `pk`, `fk`, `unique`, `index`, `partition` or `sort`, marked under the name), `rows` (a list of cells in column order, or `{id, cells, tone}`), `partitionBy` (the column grouping rows into partitions; default a column keyed `partition`). `"…"` as a column or a row stands for what isn't drawn: draw only what the point needs | `t.<row>`, `t.<row>.<column>` |
 | `map` | `entries: [{key, value}]`, drawn as a titled table (the `label` is its title); `header: ["number", "index"]` names the columns (`false` for none); `dir: row` lays it on its side | `m.<key>`, `m.<key>.key`, `m.<key>.value` |
 | `list` | `items` (with `fields` for nodes like `[key ∣ val]`), `doubly`, `head`/`tail` (`true` or a label), `null: false` drops ∅ | `l.<node>`, `l.<node>.<field>` |
 | `tree` | `root: {value, children}`; with `binary: true`, `left`/`right` and `null` keeps an empty side | `t.<node>` |

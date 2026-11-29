@@ -100,7 +100,9 @@ interface ChatMessageElement extends HTMLDivElement {
 interface ReplySegment { say: string; who: Participant | null; lead?: boolean }
 
 // ----- Chat State -----
-let chatHistory: ChatHistoryEntry[] = [];       // [{role: 'user'|'assistant', text: string}]
+let chatHistory: ChatHistoryEntry[] = [];
+/** The lesson the last turn was sent in (chat history spans lessons). */
+let turnLesson = '';       // [{role: 'user'|'assistant', text: string}]
 let chatAvailable = false;  // set true if GEMINI_API_KEY is configured
 /** Whether AI chat works here (a key is configured). Others — the learning
  *  plan's guide — read it, and hear 'algebench:chatavailability' when known. */
@@ -1228,6 +1230,13 @@ async function _runTurn(text: string, { silent, noTools, display, typed, asked }
     // The presenter answers the learner's own questions: an automatic turn (a welcome, a narration) is never
     // turned into a walk-through. A silent Ask-AI the learner clicked (the code panel's prompts) is their own question.
     if (silent && !asked && context.runtime) delete (context.runtime as Record<string, unknown>).presenter;
+
+    // The lesson the conversation's earlier turns were in, when the learner has opened another since: a request that
+    // doesn't name its topic ("explain it", "animate this") is about the lesson on screen now, not the earlier one.
+    const lessonNow = (typeof lessonSpec !== 'undefined' ? lessonSpec?.title : '') ?? '';
+    const earlier = (silent ? chatHistory : chatHistory.slice(0, -1)).some(h => h.text);
+    if (context.runtime && earlier && turnLesson && lessonNow && turnLesson !== lessonNow) context.runtime.movedFromLesson = turnLesson;
+    turnLesson = lessonNow;
 
     // Log on send
     console.log('%c🤖 Chat send: %c' + text.substring(0, 60),

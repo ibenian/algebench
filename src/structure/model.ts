@@ -39,13 +39,23 @@ export type Shape = Common & (
     | {kind: 'group'; items: Shape[]; layout: 'row' | 'column' | 'grid'; gap: number; align: 'start' | 'center' | 'end'; frame: boolean; title?: string; columns?: number}
     | {kind: 'array' | 'string' | 'set' | 'stack' | 'queue' | 'deque'; items: Item[]; indices: number | null; dir: 'row' | 'column'}
     | {kind: 'matrix'; rows: Item[][]; rowLabels?: string[]; colLabels?: string[]; indices: boolean}
+    | {kind: 'table'; columns: TCol[]; rows: TRow[]; partition: number | null}
     | {kind: 'map'; entries: {id: string; key: Content; value: Content; tone?: Tone}[]; dir: 'row' | 'column'; header: [string, string] | null}
     | {kind: 'list'; items: Item[]; doubly: boolean; head?: string; tail?: string; nil: boolean}
     | {kind: 'tree' | 'heap' | 'trie'; root: TNode | null; binary: boolean}
     | {kind: 'graph'; nodes: GNode[]; edges: GEdge[]; directed: boolean; layout: 'layered' | 'circle' | 'grid' | 'row'; dir: 'down' | 'right'}
 );
 export type Kind = Shape['kind'];
-export const KINDS: readonly Kind[] = ['value', 'text', 'box', 'group', 'array', 'string', 'set', 'stack', 'queue', 'deque', 'matrix', 'map', 'list', 'tree', 'heap', 'trie', 'graph'];
+export const KINDS: readonly Kind[] = ['value', 'text', 'box', 'group', 'array', 'string', 'set', 'stack', 'queue', 'deque', 'matrix', 'table', 'map', 'list', 'tree', 'heap', 'trie', 'graph'];
+
+/** A database table's column: its name, the key it is (if any), or `more`: a "…" standing for columns not drawn. */
+export const COL_KEYS = ['pk', 'fk', 'unique', 'index', 'partition', 'sort'] as const;
+export type ColKey = typeof COL_KEYS[number];
+export interface TCol { id: string; name: string; key?: ColKey; more?: boolean }
+/** A table's row: its cells, one per column (a `more` column's is "…"), or `more`: a "…" row for rows not drawn. */
+export interface TRow { id: string; cells: Item[]; tone?: Tone; more?: boolean }
+/** "…" (or "...") in a table: rows or columns not drawn, only enough of the table to make the point. */
+export const isEllipsis = (v: unknown): boolean => v === '…' || v === '...' || v === '⋮' || (typeof v === 'object' && v !== null && (v as {more?: unknown}).more === true);
 
 /** A link's end: one address, or several (one-to-many, many-to-one). */
 export interface Link { id: string; from: string[]; to: string[]; line: Line; arrow: Arrow; label?: string; tone?: Tone; route: 'auto' | 'straight' | 'curved' | 'orthogonal'; fromSide?: Side; toSide?: Side; }
@@ -116,6 +126,60 @@ class Builder {
         if (typeof s === 'string' && ID.test(s)) return s;
         this.problems.push(`${where}: id ${JSON.stringify(v)} is not a name (letters, digits, _ and -)`);
         return fallback;
+    }
+
+    /**
+     * A database table: `columns` (names, or `{name, key}` with key pk, fk, unique, index, partition or sort; "…" for
+     * columns not drawn), `rows` (a list of cells, or `{id, cells, tone}`; "…" for rows not drawn), and optionally
+     * `partitionBy`, the column whose values group the rows (else a column keyed `partition`). Rows are `t.row`
+     * (their id, else their position), cells `t.row.column` (the column's name when it is one, else its position).
+     */
+    table(raw: Raw, path: string, depth: number, w: string, common: Common): Shape {
+        const cols: TCol[] = [], usedCol = new Set<string>();
+        (Array.isArray(raw.columns) ? raw.columns.slice(0, 16) : []).forEach((c, i) => {
+            const cw = `${w}.columns[${i}]`;
+            if (isEllipsis(c)) { cols.push({id: `more${i}`, name: '…', more: true});return; }
+            const o: Raw = isObj(c) ? c : {name: c};
+            const name = this.text(o.name ?? '', cw);
+            let id = ID.test(name) && !usedCol.has(name) ? name : String(i);
+            if (usedCol.has(id)) id = `c${i}`;
+            usedCol.add(id);
+            const col: TCol = {id, name};
+            const key = optPick(o.key, COL_KEYS);
+            if (o.key !== undefined && !key) this.problems.push(`${cw}: key is one of ${COL_KEYS.join(', ')}`);
+            if (key) col.key = key;
+            cols.push(col);
+        });
+        const usedRow = new Set<string>();
+        const rows: TRow[] = (Array.isArray(raw.rows) ? raw.rows.slice(0, 40) : []).flatMap((r, i) => {
+            const rw = `${w}.rows[${i}]`;
+            if (!this.spend(rw)) return [];
+            if (isEllipsis(r)) {
+                const id = isObj(r) && typeof r.id === 'string' && ID.test(r.id) ? r.id : `more${i}`;
+                return [{id, cells: [], more: true}];
+            }
+            const o: Raw | null = isObj(r) ? r : null;
+            let id = this.id(o?.id, String(i), rw);
+            if (usedRow.has(id)) { this.problems.push(`${rw}: "${id}" is used twice`);id = String(i); }
+            usedRow.add(id);
+            const rp = `${path}.${id}`;
+            this.address(rp, rw);this.alias(`${path}.${i}`, rp);
+            const vals = Array.isArray(o ? o.cells : r) ? (o ? o.cells : r) as unknown[] : [];
+            let k = 0;
+            const cells = cols.map((c, j) => {
+                const cp = `${rp}.${c.id}`;
+                this.address(cp, rw);if (c.id !== String(j)) this.alias(`${rp}.${j}`, cp);
+                return {id: c.id, content: c.more ? {text: '…'} : this.content(vals[k++] ?? '', cp, depth, `${rw}[${k - 1}]`)};
+            });
+            const row: TRow = {id, cells};
+            const tone = this.tone(o?.tone, rw);
+            if (tone) row.tone = tone;
+            return [row];
+        });
+        const byName = typeof raw.partitionBy === 'string' ? cols.findIndex(c => c.name === raw.partitionBy) : -1;
+        if (typeof raw.partitionBy === 'string' && byName < 0) this.problems.push(`${w}: partitionBy "${raw.partitionBy}" is not a column`);
+        const keyed = cols.findIndex(c => c.key === 'partition');
+        return {...common, kind: 'table', columns: cols, rows, partition: byName >= 0 ? byName : keyed >= 0 ? keyed : null};
     }
 
     content(v: unknown, path: string, depth: number, where: string): Content {
@@ -363,6 +427,7 @@ class Builder {
                 for (const k of ['rowLabels', 'colLabels'] as const) if (Array.isArray(raw[k])) m[k] = (raw[k] as unknown[]).slice(0, 24).map((x, i) => this.text(x, `${w}.${k}[${i}]`));
                 return m;
             }
+            case 'table': return this.table(raw, path, depth, w, common);
             case 'map': {
                 const used = new Set<string>();
                 const list = Array.isArray(raw.entries) ? raw.entries : isObj(raw.entries) ? Object.entries(raw.entries).map(([key, value]) => ({key, value})) : [];

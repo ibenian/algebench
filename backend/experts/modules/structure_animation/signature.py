@@ -15,15 +15,20 @@ class AnimShape(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     id: str = Field(description="a short name for it (letters, digits, _): what the steps act on, e.g. `nums`, `stack`")
-    kind: str = Field(default="", description="array, stack, queue, deque, set, map (a hash map), list (a linked "
-                                              "list), heap, graph, tree, value (a named scalar) or text (a caption); "
-                                              "empty with `reuse`")
+    kind: str = Field(default="", description="array, stack, queue, deque, set, map (a hash map), table (a database "
+                                              "table), list (a linked list), heap, graph, tree, value (a named scalar) "
+                                              "or text (a caption); empty with `reuse`")
     label: str = Field(default="", description="its name as shown, e.g. `nums`, `seen`; empty for none")
     values: str = Field(default="", description="its elements, comma-separated, in order (an array's cells, a "
                                                 "stack's from bottom to top, a queue's from the front, a heap's in "
                                                 "array order, a map's values, a graph's nodes, a value's value); "
-                                                "a few, at most a dozen: 10, 20, 30")
-    keys: str = Field(default="", description="a map's keys, comma-separated, matching `values` one for one")
+                                                "a few, at most a dozen: 10, 20, 30. A table's rows: separated by ; "
+                                                "each row's cells by , in column order, and … for rows not drawn: "
+                                                "1, Ann, EU; 2, Bob, US; …")
+    keys: str = Field(default="", description="a map's keys, comma-separated, matching `values` one for one. A "
+                                              "table's columns, comma-separated, each name or name:key (key pk, fk, "
+                                              "unique, index, partition or sort), … for columns not drawn: "
+                                              "id:pk, name, region:partition, …")
     edges: str = Field(default="", description="a graph's edges, comma-separated as from-to: A-B, B-C")
     order: str = Field(default="", description="a heap's order: min (default) or max")
     reuse: str = Field(default="", description="the id of a shape in `structure` to reuse as it is drawn there (its "
@@ -44,6 +49,7 @@ class AnimStep(BaseModel):
                                                 "deque: push_front, push_back, pop_front, pop_back, peek; "
                                                 "set: add, remove, has; map: put, get, remove; "
                                                 "list: insert, append, remove, traverse; heap: push, pop, peek; "
+                                                "table: insert, select, update, delete; "
                                                 "graph: visit, traverse, add_edge, remove_edge; tree: visit; "
                                                 "value, text: set; any shape: set_values (its contents set directly, "
                                                 "a state change with no work shown). On anything: highlight, "
@@ -59,12 +65,14 @@ class AnimStep(BaseModel):
     value: str = Field(default="", description="the value inserted, pushed, put, added, set or looked for; a graph "
                                                "edge's end, a node to visit; for set_values, the new contents, "
                                                "comma-separated (a map's as key=value)")
-    key: str = Field(default="", description="a map's key (put, get, remove); a graph edge's start")
+    key: str = Field(default="", description="a map's key (put, get, remove); a graph edge's start; a table's "
+                                             "WHERE for select, update, delete: a primary key value (2), or "
+                                             "column=value (name=Bob)")
     tone: str = Field(default="", description="for highlight: accent, good, warn, bad, info or muted; empty for "
                                               "the default")
     expect: str = Field(default="", description="optional: the target's contents after this step, comma-separated "
                                                 "(a map's as key=value), to check the action gives exactly that; "
-                                                "empty for no check")
+                                                "empty for no check; never for a table")
     save: str = Field(default="", description="a name for the state this step ends in, to come back to later; empty "
                                               "for none")
     go: str = Field(default="", description="the name of a state saved earlier (or `start`) to jump back to BEFORE "
@@ -94,6 +102,11 @@ class StructureAnimationSig(dspy.Signature):
     - a hash map's `put`, `get` and `remove`, a set's `add`, `has` and `remove`: at once, by key or value, with no
       buckets, hashing or scanning shown (the abstraction the learner thinks in), unless `topic` is about those;
     - a linked list's insert and remove walk to the place node by node, then link at once;
+    - a table's select, update and delete find their rows as a database does: by the primary key (or another key or
+      index column) through the index, at once (O(log n)); by the partition key, scanning only that partition; by
+      any other column, scanning every row one at a time (O(n), a full scan). `insert` (value: the cells) places the
+      row in its partition and refuses a duplicate primary key; `update`'s value is column=value. Draw only the
+      columns and rows the point needs, with … for the rest (a few rows, the key, the column in question);
     - a heap's push and pop sift by swaps, each a step;
     - highlight, compare, note, show and hide direct attention without changing any data.
     Each change is drawn as what it means (a new element drops into place, a changed value glows, an element reached

@@ -20,7 +20,7 @@
  * shapes of the scene, numbers are bounded, text is capped, and what is unsound is skipped and listed, never thrown.
  * The scene is a copy: the lesson's own diagram is never touched.
  */
-import {TONES, type Tone} from './model.js';
+import {TONES, type Tone, isEllipsis} from './model.js';
 
 export const ANIM_LIMITS = {steps: 30, actions: 8, frames: 260, items: 24, text: 40, say: 500, states: 12};
 
@@ -89,6 +89,7 @@ export const OPERATIONS: Record<string, readonly string[]> = {
     deque: ['push_front', 'push_back', 'pop_front', 'pop_back', 'peek', 'set_values'],
     set: ['add', 'remove', 'has', 'set_values'],
     map: ['put', 'remove', 'get', 'set_values'],
+    table: ['insert', 'select', 'update', 'delete'],
     list: ['insert', 'append', 'remove', 'traverse', 'set_values'],
     heap: ['push', 'pop', 'peek', 'set_values'],
     graph: ['visit', 'add_edge', 'remove_edge', 'traverse'],
@@ -138,6 +139,14 @@ class Player {
         if (SEQUENCES.has(String(s.kind))) {
             s.items = (Array.isArray(s.items) ? s.items : []).slice(0, ANIM_LIMITS.items).map(it => this.item(it));
             this.grew(s);
+        }
+        if (s.kind === 'table') {
+            // Rows named for good (a "…" row too, so it moves with the rows around it), cells as plain values.
+            s.rows = (Array.isArray(s.rows) ? s.rows : []).slice(0, ANIM_LIMITS.items).map(r => {
+                if (isEllipsis(r)) return {id: this.fresh('m'), cells: [], more: true};
+                const o: Raw = isObj(r) ? r : {cells: r};
+                return {id: typeof o.id === 'string' ? o.id : this.fresh('r'), cells: Array.isArray(o.cells) ? o.cells.map(c => isObj(c) ? c.value ?? '' : c) : [], ...(o.tone ? {tone: o.tone} : {})};
+            });
         }
         if (s.kind === 'map') {
             s.entries = (Array.isArray(s.entries) ? s.entries : []).slice(0, ANIM_LIMITS.items).map(e => {
@@ -247,6 +256,8 @@ function act(p: Player, a: Action, where: string): boolean {
         if (!vals) return fail('no values given');
         setValues(p, s, vals);p.frame('together');return true;
     }
+    // A value's `update` (what the model reaches for, as on an array cell) is its `set`.
+    if ((kind === 'value' || kind === 'text') && (a.op === 'update' || a.op === 'put')) a = {...a, op: 'set'};
     if (!(OPERATIONS[kind] ?? []).includes(a.op)) return fail(`a ${kind} can't ${a.op} (it can ${(OPERATIONS[kind] ?? []).join(', ') || 'nothing'})`);
     const id = String(s.id);
     const items = (s.items ?? s.entries) as Raw[];
@@ -274,6 +285,7 @@ function act(p: Player, a: Action, where: string): boolean {
         p.pass([`${id}.${from}-${to}`], 'bad');p.frame('together', MS.mark);p.settle();
         edges.splice(k, 1);p.frame('together');return true;
     }
+    if (kind === 'table') return tableAct(p, s, a, tone, fail);
     if (kind === 'map') {
         const key = a.key || a.value;
         const k = items.findIndex(e => String(e.key) === key);
@@ -555,7 +567,8 @@ export function planAnimation(anim: Animation): Plan {
             if (!done) continue;
             // An expected result that the action didn't give: the expected state is shown instead, as a state set
             // directly (never the action's wrong work as if it were right).
-            const s = a.expect && a.op !== 'set_values' ? p.shape(a.target) : null;
+            // (Not a table's: its contents are rows, which `expect`'s comma-separated values can't say.)
+            const s = a.expect && a.op !== 'set_values' && p.shape(a.target)?.kind !== 'table' ? p.shape(a.target) : null;
             if (s && valuesOf(s).join('\u0000') !== a.expect!.join('\u0000')) {
                 p.problems.push(`${where}: ${a.op} on "${a.target}" gives ${valuesOf(s).join(', ')}, not the expected ${a.expect!.join(', ')}; shown as a state change`);
                 p.frames.length = mark;
@@ -577,6 +590,118 @@ export function planAnimation(anim: Animation): Plan {
     return {...(anim.title ? {title: anim.title} : {}), frames: p.frames, steps, problems: p.problems, source: anim};
 }
 
+/**
+ * A database table's CRUD, each with the work it really does. `key` says which rows (WHERE): a value of its primary
+ * key (found through the index, at once), or `column=value` (an indexed or key column: at once; the partition column:
+ * only that partition's rows are scanned; any other: every row is scanned, one at a time). `value` says what is
+ * written: an insert's cells (comma-separated, in column order), an update's `column=value`. `index` instead of a
+ * key: the row at that position.
+ */
+function tableAct(p: Player, s: Raw, a: Action, tone: Tone | undefined, fail: (why: string) => boolean): boolean {
+    const id = String(s.id);
+    const cols = (Array.isArray(s.columns) ? s.columns : []).map((c, i) => {
+        if (isEllipsis(c)) return {name: '…', key: '', more: true, i};
+        const o: Raw = isObj(c) ? c : {name: c};
+        return {name: String(o.name ?? ''), key: String(o.key ?? ''), more: false, i};
+    });
+    const data = cols.filter(c => !c.more);
+    const rows = s.rows as Raw[];
+    const real = (r: Raw) => !r.more;
+    const at = (r: Raw) => `${id}.${r.id}`;
+    const cell = (r: Raw, c: {i: number}) => {
+        // The row's cells are its data columns' values in order ("…" columns hold none).
+        const k = data.findIndex(d => d.i === c.i);
+        return k < 0 ? '…' : String((r.cells as unknown[])[k] ?? '');
+    };
+    const pk = data.find(c => c.key === 'pk') ?? null;
+    const part = typeof s.partitionBy === 'string' ? data.find(c => c.name === s.partitionBy) ?? null : data.find(c => c.key === 'partition') ?? null;
+    // WHERE: which rows, and how they are found.
+    type Where = {how: 'index' | 'partition' | 'scan' | 'position'; col?: typeof data[number]; value: string; label: string};
+    const where = (): Where | null => {
+        if (a.index !== null && !a.key) return {how: 'position', value: String(a.index), label: `row ${a.index}`};
+        const w = a.key.trim();
+        if (!w) return null;
+        const m = /^([^=]+)=(.*)$/.exec(w);
+        // A bare value is the primary key's; with none marked, the first column's (found by a scan, as it has no index).
+        const col = m ? data.find(c => c.name === m[1]!.trim()) : pk ?? data[0];
+        if (!col) return null;
+        const value = (m ? m[2]! : w).trim();
+        const how = ['pk', 'unique', 'index'].includes(col.key) ? 'index' : part && col === part ? 'partition' : 'scan';
+        return {how, col, value, label: `${col.name} = ${value}`};
+    };
+    const COST = {index: 'O(log n) · index', partition: 'one partition scanned', scan: 'O(n) · full scan', position: 'O(1) · by position'} as const;
+    /** Find the rows WHERE says, doing the work it takes: a scan visits each row in turn (each a step). */
+    const find = (w: Where, op: string): Raw[] => {
+        const live = rows.filter(real);
+        if (w.how === 'position') {
+            p.begin(op, 'step', COST.position);p.tick();
+            const r = live[Number(w.value)];
+            return r ? [r] : [];
+        }
+        if (w.how === 'index') {
+            p.begin(op, 'step', COST.index);p.tick();
+            return live.filter(r => cell(r, w.col!) === w.value);
+        }
+        // Scanned: each row looked at in turn; in a partition, only its rows.
+        const scope = w.how === 'partition' ? live.filter(r => cell(r, part!) === w.value) : live;
+        p.begin(op, 'row', w.how === 'partition' ? `${COST.partition} (${part!.name} = ${w.value})` : COST.scan);
+        const hits: Raw[] = [];
+        for (const r of scope) {
+            p.tick();
+            const hit = cell(r, w.col!) === w.value;
+            p.pass([at(r)], hit ? 'good' : 'muted');p.fx('pulse', [at(r)]);p.frame('seq', MS.mark);p.settle();
+            if (hit) hits.push(r);
+        }
+        return hits;
+    };
+    switch (a.op) {
+        case 'insert': {
+            const vals = a.value.split(',').map(v => v.trim());
+            if (!a.value.trim()) return fail('no cells given for the row');
+            const row: Raw = {id: p.fresh('r'), cells: data.map((_, k) => vals[k] ?? '')};
+            // Where it goes: at `index`, else after the last row of its partition, else at the end (before a
+            // trailing "…" row).
+            let k = a.index !== null ? Math.min(a.index, rows.length) : -1;
+            if (k < 0 && part) {
+                const pv = String(row.cells && (row.cells as string[])[data.indexOf(part)]);
+                const last = rows.map((r, j) => [r, j] as const).filter(([r]) => real(r) && cell(r, part) === pv).pop();
+                if (last) k = last[1] + 1;
+            }
+            if (k < 0) { k = rows.length;while (k > 0 && rows[k - 1]!.more) k--; }
+            if (pk && rows.some(r => real(r) && cell(r, pk) === String((row.cells as string[])[data.indexOf(pk)]))) {
+                p.begin('insert', 'step', COST.index);p.tick();
+                const dup = rows.find(r => real(r) && cell(r, pk) === String((row.cells as string[])[data.indexOf(pk)]))!;
+                p.pass([at(dup)], 'bad');p.fx('miss', [id]);p.frame('together', MS.mark);p.settle();
+                return true;   // a duplicate primary key: refused, shown
+            }
+            p.begin('insert', 'step', pk ? COST.index : 'O(1) · appended');p.tick();
+            rows.splice(k, 0, row);
+            p.pass([at(row)], tone ?? 'good');p.fx('land', [at(row)], 'right');p.frame('together');return true;
+        }
+        case 'select': case 'update': case 'delete': {
+            const w = where();
+            if (!w) return fail('no row given: a key value, column=value, or an index');
+            const hits = find(w, a.op);
+            if (!hits.length) { p.pass([id], 'bad');p.fx('miss', [id]);p.frame('together', MS.mark);p.settle();return true; }
+            if (a.op === 'select') { p.pass(hits.map(at), tone ?? 'good');p.fx('probe', hits.map(at));p.frame('together', MS.mark);return true; }
+            if (a.op === 'update') {
+                // column=value; a bare value sets the table's one value column (its last that is no key).
+                const m = /^([^=]+)=(.*)$/.exec(a.value.trim());
+                const col = m ? data.find(c => c.name === m[1]!.trim()) : [...data].reverse().find(c => !c.key) ?? null;
+                if (!col) return fail('an update sets column=value');
+                const k = data.indexOf(col);
+                for (const r of hits) (r.cells as string[])[k] = (m ? m[2]! : a.value).trim();
+                const cells = hits.map(r => `${at(r)}.${/^[A-Za-z0-9_][\w-]*$/.test(col.name) ? col.name : String(col.i)}`);
+                p.pass(cells, tone ?? 'accent');p.fx('flash', cells);p.frame('together');return true;
+            }
+            p.pass(hits.map(at), 'bad');p.fx('probe', hits.map(at));p.frame('together', MS.mark);p.settle();
+            for (const r of hits) rows.splice(rows.indexOf(r), 1);
+            p.fx('leave', hits.map(at), 'right');p.frame('together');return true;
+        }
+    }
+    return fail(`a table can't ${a.op}`);
+}
+
 /** What a frame shows, a shape a line: `nums "nums" (array): 10, _, 20` (`_` an open gap; hidden parts and reserved
  *  room left out). */
 export function frameState(f: Frame): string[] {
@@ -590,11 +715,13 @@ export function frameState(f: Frame): string[] {
             if (sh.kind === 'group') { walk(sh.items);continue; }
             const id = String(sh.id ?? '');
             if (!id || hidden.has(id)) continue;
-            const vals = sh.kind === 'map' ? ((Array.isArray(sh.entries) ? sh.entries : []) as Raw[]).filter(e => !pad(e)).map(e => `${e.key}=${e.value}`)
+            const vals = sh.kind === 'table' ? ((Array.isArray(sh.rows) ? sh.rows : []) as Raw[]).map(r => r.more ? '…' : `(${((r.cells as unknown[]) ?? []).join(', ')})`)
+                : sh.kind === 'map' ? ((Array.isArray(sh.entries) ? sh.entries : []) as Raw[]).filter(e => !pad(e)).map(e => `${e.key}=${e.value}`)
                 : sh.kind === 'value' || sh.kind === 'text' ? [String(sh.value ?? sh.text ?? sh.tex ?? '')]
                 : Array.isArray(sh.items) ? (sh.items as unknown[]).filter(it => !pad(it)).map(it => isSlot(it) ? '_' : valueOf(it))
                 : Array.isArray(sh.nodes) ? (sh.nodes as unknown[]).map(n => isObj(n) ? String(n.label ?? n.id ?? '') : String(n)) : [];
-            out.push(`${id}${sh.label ? ` "${String(sh.label)}"` : ''} (${String(sh.kind ?? 'shape')}): ${vals.join(', ') || '(empty)'}`);
+            const cols = sh.kind === 'table' && Array.isArray(sh.columns) ? ` [${(sh.columns as unknown[]).map(c => isObj(c) ? `${c.name}${c.key ? `:${c.key}` : ''}` : String(c)).join(', ')}]` : '';
+            out.push(`${id}${sh.label ? ` "${String(sh.label)}"` : ''} (${String(sh.kind ?? 'shape')})${cols}: ${vals.join(', ') || '(empty)'}`);
         }
     };
     walk(f.diagram.items);
@@ -657,7 +784,7 @@ export interface ExpertShape { id: string; kind: string; label?: string; values?
 export interface ExpertStep { say: string; speaker?: string; action?: string; target?: string; targets?: string; index?: number | null; index2?: number | null; value?: string; key?: string; tone?: string; expect?: string; save?: string; go?: string }
 
 const ID = /^[A-Za-z_][\w-]{0,39}$/;
-const KINDS = new Set(['array', 'stack', 'queue', 'deque', 'set', 'map', 'list', 'heap', 'graph', 'tree', 'value', 'text']);
+const KINDS = new Set(['array', 'stack', 'queue', 'deque', 'set', 'map', 'table', 'list', 'heap', 'graph', 'tree', 'value', 'text']);
 const text = (v: unknown, cap = ANIM_LIMITS.text) => typeof v === 'string' || typeof v === 'number' ? String(v).trim().slice(0, cap) : '';
 const list = (v: unknown) => typeof v === 'string' ? v.split(',').map(x => x.trim().slice(0, ANIM_LIMITS.text)).filter(x => x !== '').slice(0, ANIM_LIMITS.items) : [];
 const int = (v: unknown) => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v < 1000 ? v : null;
@@ -689,7 +816,17 @@ export function animationFromExpert(out: {title?: string; layout?: string; shape
         if (sh.label) s.label = text(sh.label);
         if (sh.note) s.note = text(sh.note, 80);
         const values = list(sh.values);
-        if (kind === 'map') {
+        if (kind === 'table') {
+            // Columns as `name` or `name:key` ("…" for columns not drawn); rows separated by `;`, cells by `,` ("…" a
+            // row for rows not drawn).
+            if (sh.keys || !base) s.columns = list(sh.keys).slice(0, 12).map(c => {
+                if (isEllipsis(c)) return '…';
+                const [name, key] = c.split(':').map(x => x.trim());
+                return key ? {name, key: key.toLowerCase()} : name;
+            });
+            if (sh.values || !base) s.rows = (typeof sh.values === 'string' ? sh.values.split(';') : []).map(r => r.trim()).filter(Boolean).slice(0, ANIM_LIMITS.items)
+                .map(r => isEllipsis(r) ? '…' : {cells: r.split(',').map(x => x.trim().slice(0, ANIM_LIMITS.text))});
+        } else if (kind === 'map') {
             const keys = list(sh.keys);
             if (keys.length || !base) s.entries = keys.map((k, j) => ({key: k, value: values[j] ?? ''}));
         } else if (kind === 'graph') {

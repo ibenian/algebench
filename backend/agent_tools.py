@@ -855,6 +855,12 @@ def build_system_prompt(context, agent_memory=None):
     parts.append("## Current State\n*This entire system prompt is rebuilt fresh on every user message. Always trust it over chat history for scene, step, camera, sliders, and all UI state. If chat history contradicts STATE, ignore history and follow STATE.*")
     if context.get('lessonTitle'):
         parts.append(f"- Lesson: {context['lessonTitle']}")
+    moved = str(runtime.get('movedFromLesson') or '')[:200]
+    if moved and moved != context.get('lessonTitle'):
+        parts.append(f"- **The learner has moved to this lesson since the earlier turns:** those were in the lesson "
+                     f"\"{moved}\". A request that doesn't name its topic (\"explain\", \"explain it\", \"animate it\", "
+                     "\"this\") is about this lesson and what is on screen now, not the earlier topic. Go back to the "
+                     "earlier topic only when the user names it.")
     scene_num = context.get('sceneNumber', 1)  # 1-based
     total_scenes = context.get('totalScenes', '?')
     if scene.get('title'):

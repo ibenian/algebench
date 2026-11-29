@@ -7349,6 +7349,7 @@ body.code-fullscreen #viewport { visibility: hidden; }
 .sv-anim-btn { display: grid; place-items: center; width: 24px; height: 22px; padding: 0; border: 0; border-radius: 5px; background: none; color: var(--muted-color); cursor: pointer; }
 .sv-anim-btn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .sv-anim-btn.sv-anim-filled svg { fill: currentColor; stroke: none; }
+.sv-anim-btn:disabled { opacity: .35; cursor: default; background: none; }
 .sv-anim-btn:hover { color: var(--text-color); background: color-mix(in srgb, var(--text-color) 10%, transparent); }
 .sv-anim-btn[aria-pressed="true"], .sv-anim-btn.copied { color: var(--accent-color); background: color-mix(in srgb, var(--accent-color) 16%, transparent); }
 .sv-anim-overlay.pinned { border-color: color-mix(in srgb, var(--accent-color) 55%, var(--border-color)); }
@@ -7369,6 +7370,8 @@ body.code-fullscreen #viewport { visibility: hidden; }
 .sv-anim-seek-item b { flex: none; min-width: 14px; font-size: 11px; font-weight: 600; color: var(--muted-color); text-align: center; }
 .sv-anim-seek-saved b, .sv-anim-seek-branch b { color: var(--accent-color); }
 .sv-anim-seek-saved span, .sv-anim-seek-branch span { font-weight: 600; }
+.sv-anim-seek-item.sv-anim-seek-here { background: color-mix(in srgb, var(--accent-color) 16%, transparent); box-shadow: inset 3px 0 0 var(--accent-color); }
+.sv-anim-seek-item.sv-anim-seek-here::after { content: '◀ here'; flex: none; margin-left: auto; font-size: 10.5px; font-weight: 600; color: var(--accent-color); }
 .sv-pinned-menu::before { content: 'Pinned animations'; display: block; padding: 4px 8px 6px; font-size: 10.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted-color); }
 .sv-pinned-row { display: flex; align-items: center; gap: 2px; }
 .sv-pinned-item { flex: 1 1 auto; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 5px 8px; border: 0; border-radius: 6px; background: none; color: var(--text-color); text-align: left; font-size: 12.5px; cursor: pointer; }
@@ -7426,6 +7429,17 @@ body.code-fullscreen #viewport { visibility: hidden; }
 .sv-svg .sv-table-title { font-weight: 600; }
 .sv-svg .sv-table-kind, .sv-svg .sv-table-head { fill: var(--muted-color); }
 .sv-svg .sv-tcell { fill: transparent; stroke: none; }
+/* A database table (structure kind `table`): key badges under column names, partitions grouped with their value in a
+   gutter, "…" for what isn't drawn, and each row's faint outline (what a highlight tints and an animation glows). */
+.sv-svg .sv-trow { fill: transparent; stroke: transparent; stroke-width: 1.25; }
+.sv-svg .sv-trow.hl, .sv-svg .sv-trow[class*="tone-"] { stroke: var(--sv-tone, var(--tone-accent)); fill: color-mix(in srgb, var(--sv-tone, var(--tone-accent)) 16%, transparent); }
+.sv-svg .sv-table-head.sv-table-keyed { font-weight: 600; }
+.sv-svg .sv-table-badge { fill: var(--tone-accent, var(--accent-color)); font-weight: 700; letter-spacing: .06em; }
+.sv-svg .sv-table-badge-fk, .sv-svg .sv-table-badge-index, .sv-svg .sv-table-badge-unique { fill: var(--tone-info, var(--muted-color)); }
+.sv-svg .sv-table-badge-partition, .sv-svg .sv-table-badge-sort { fill: var(--tone-warn, var(--accent-color)); }
+.sv-svg .sv-table-part { fill: var(--tone-warn, var(--muted-color)); font-weight: 600; }
+.sv-svg .sv-table-line.sv-table-split { stroke-width: 2; stroke: var(--sv-line); }
+.sv-svg .sv-table-more { fill: var(--muted-color); }
 .sv-svg .sv-placeholder { fill: none; stroke-dasharray: 3 3; stroke: var(--sv-faint); }
 .sv-svg .sv-root { fill: var(--sv-key-fill); }
 .sv-svg .sv-node-end { fill: none; stroke: var(--sv-line); stroke-width: 1; }

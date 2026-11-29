@@ -52,3 +52,10 @@ def test_an_animation_on_screen_goes_in_as_words():
     assert 'Animation on screen:** "Insert"' in p
     assert "## Animation" in p and "Drawn now:" in p and "not their code" in p
     assert "## Animation" not in build_system_prompt({"runtime": {"animations": [{"title": "x", "brief": ""}]}})
+
+
+def test_after_a_lesson_change_an_unnamed_request_is_about_the_lesson_now():
+    p = build_system_prompt({"lessonTitle": "Database Systems Laboratory", "runtime": {"movedFromLesson": "Algorithm sketches"}})
+    assert 'moved to this lesson since the earlier turns:** those were in the lesson "Algorithm sketches"' in p
+    assert "not the earlier topic" in p
+    assert "moved to this lesson" not in build_system_prompt({"lessonTitle": "X", "runtime": {"movedFromLesson": "X"}})
