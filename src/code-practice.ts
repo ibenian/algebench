@@ -760,6 +760,10 @@ export function setupCodePractice(): void {
                 score = scorePractice(block, current.from, input.value, new Set(attempt.peeked), sections, new Set(attempt.assisted), pairedShares());
             }
         }
+        // Complete however it got there (typed, the AI's part in it, an attempt finished before this was kept): every
+        // line right is the code complete, so Visual Cue and the Structure tab show the whole diagram.
+        // (After this turn: render runs while Type along is still being set up.)
+        if (score.typedAll && !attempt.visualDone) queueMicrotask(() => completeVisual());
         const cursor = input.value.slice(0, input.selectionStart).split('\n').length - 1;
         const focus = focusSection(score, cursor, sections);
         const scoreOfTyped = new Map(score.lines.filter(l => l.typed != null).map(l => [l.typed!, l]));
@@ -1267,7 +1271,7 @@ export function setupCodePractice(): void {
     // The Code panel's Structure tab, while the code is hidden, shows what this attempt has revealed (no more).
     setStructureReveal(path => current && current.file.path === path ? visualDone() ? 'all' : (attempt.revealed ?? []).filter(id => !pendingCues.has(id)) : null);
     /** Complete: marked so by a success, or (an attempt from before) by the success cheers it already had. */
-    const visualDone = () => !!attempt.visualDone || attempt.celebrated.some(id => id === 'block' || id === 'meaning' || id === 'typed');
+    const visualDone = () => !!attempt.visualDone || !!score?.typedAll || attempt.celebrated.some(id => id === 'block' || id === 'meaning' || id === 'typed');
     /** The code is complete (a success): Visual Cue shows the whole diagram from now on, as Full does; Reset hides it again. */
     function completeVisual() {
         if (!visualOf()) return;

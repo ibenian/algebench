@@ -6590,7 +6590,8 @@ body.cp-focus-mode #kg-layer { z-index: 9550; }   /* a graph opened from the sta
     background: color-mix(in srgb, var(--page-bg) 60%, var(--panel-bg)); }
 .code-practice.cp-visual-docked .cp-visual { flex: 0 0 var(--cp-visual-w, 40%); max-width: calc(100% - 240px); }
 .cp-visual-split { flex: 0 0 9px; cursor: col-resize; position: relative; touch-action: none; }
-.cp-visual-split::after { content: ''; position: absolute; inset: 20% 3px; border-radius: 2px; background: var(--border-color); transition: background .15s; }
+/* A short grip, as the coach review's (28px, centred), not a bar down most of the height. */
+.cp-visual-split::after { content: ''; position: absolute; left: 3px; right: 3px; top: 50%; height: 28px; margin-top: -14px; border-radius: 2px; background: var(--border-color); transition: background .15s; }
 .cp-visual-split:hover::after, .cp-visual-split.dragging::after { background: var(--accent-color); }
 .cp-visual-bar { display: flex; align-items: center; gap: 8px; padding: 4px 6px 4px 10px; border-bottom: 1px solid var(--border-color); font-size: 12px; }
 .cp-visual-title { font-weight: 600; letter-spacing: .02em; }
