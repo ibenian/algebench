@@ -1760,9 +1760,53 @@ const KADANE_STEPS = (() => {
     })();
     return { before: [decide], after: [zero] };
 })();
+/**
+ * The Code panel's Structure diagram for kadane.py: the decision Kadane repeats, at the round where it starts over.
+ * The run so far is shaded (its sum drags the next number down), i points at the number the new run starts from,
+ * and cur and best are worked out beside; the best run found in the end is boxed.
+ */
+const KADANE_DIAGRAM = (() => {
+    const { nums } = IN.kadane;
+    // The run, to the first round that starts over after a run of more than one number.
+    let cur = nums[0]!, best = nums[0]!, start = 0, i = 1;
+    for (; i < nums.length; i++) {
+        if (nums[i]! > cur + nums[i]! && i - start > 1) break;
+        if (nums[i]! > cur + nums[i]!) start = i;
+        cur = Math.max(nums[i]!, cur + nums[i]!);best = Math.max(best, cur);
+    }
+    const x = nums[i]!, now = Math.max(x, cur + x);
+    const f = end(kadaneTrace(nums)) as {best: number; bs: number; be: number};
+    /** nums[a..b) as a sum written out, negatives in parentheses: 4 + (-1) + 2. */
+    const sumText = (a: number, b: number) => nums.slice(a, b).map((v, j) => (j && v < 0 ? `(${v})` : String(v))).join(' + ');
+    return {
+        title: 'max_subarray(nums): extend the run, or start over',
+        gap: 'lg',
+        // Visual Cue: the input shows from the start; cur, best and the runs appear as the code builds them.
+        given: ['nums'],
+        items: [
+            // Named to its left: the space above is the runs' labels.
+            { kind: 'array', id: 'nums', label: 'nums', labelAt: 'left', items: nums },
+            { kind: 'group', id: 'round', layout: 'row', gap: 'lg', items: [
+                { kind: 'value', id: 'cur', label: 'cur', tex: String.raw`\max(${x},\ ${cur} + ${x}) = ${now}`, tone: 'accent' },
+                { kind: 'value', id: 'best', label: 'best', tex: String.raw`\max(${best},\ ${now}) = ${Math.max(best, now)}`, tone: 'good' },
+                { kind: 'value', id: 'answer', label: `return best: nums[${f.bs}..${f.be}]`, value: `${sumText(f.bs, f.be + 1)} = ${f.best}`, tone: 'good' },
+            ] },
+        ],
+        pointers: [{ id: 'i', to: `nums.${i}`, label: 'i: start over here', side: 'bottom', tone: 'accent' }],
+        ranges: [
+            // Bracketed, so where the run begins and ends shows; its sum worked out in its label.
+            { id: 'run', from: `nums.${start}`, to: `nums.${i - 1}`, label: `run so far: nums[${start}..${i - 1}] = ${sumText(start, i)} = ${cur}`, side: 'top', style: 'bracket', tone: 'bad' },
+            // Boxed without words: its sum is written out under return best (two labels above would collide).
+            { id: 'best_run', from: `nums.${f.bs}`, to: `nums.${f.be}`, style: 'box', tone: 'good' },
+        ],
+        highlights: [{ targets: `nums.${i}`, tone: 'accent' }],
+        // (A caption holds at most 160 characters.)
+        caption: `${cur} + ${x} = ${cur + x} is less than ${x} alone: a run summing below 0 only drags the next number down, so start over at ${x}.`,
+    };
+})();
 pattern({
     prep: KADANE_STEPS.before, after: KADANE_STEPS.after,
-    id: 'kadane', title: 'Keep the best running sum (Kadane)', file: 'kadane.py', source: KADANE_SOURCE,
+    id: 'kadane', title: 'Keep the best running sum (Kadane)', file: 'kadane.py', source: KADANE_SOURCE, structure: KADANE_DIAGRAM,
     runTitle: 'Largest sum of a subarray (max_subarray)',
     input: { nums: IN.kadane.nums }, trace: kadaneTrace(IN.kadane.nums),
     sections: [

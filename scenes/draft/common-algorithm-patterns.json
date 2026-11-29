@@ -2384,6 +2384,42 @@
         {"line": 4, "col": 27, "endCol": 40, "text": "Extend the best run ending at i − 1 by `nums[i]`."},
         {"line": 4, "col": 18, "endCol": 25, "text": "Or start a new run here, when the old run's sum is negative."}
       ],
+      "structure": {
+        "title": "max_subarray(nums): extend the run, or start over",
+        "gap": "lg",
+        "given": ["nums"],
+        "items": [
+          {
+            "kind": "array",
+            "id": "nums",
+            "label": "nums",
+            "labelAt": "left",
+            "items": [-2, 1, -3, 4, -1, 2, 1, -5, 4]
+          },
+          {
+            "kind": "group",
+            "id": "round",
+            "layout": "row",
+            "gap": "lg",
+            "items": [
+              {"kind": "value", "id": "cur", "label": "cur", "tex": "\\max(4,\\ -2 + 4) = 4", "tone": "accent"},
+              {"kind": "value", "id": "best", "label": "best", "tex": "\\max(1,\\ 4) = 4", "tone": "good"},
+              {"kind": "value", "id": "answer", "label": "return best: nums[3..6]", "value": "4 + (-1) + 2 + 1 = 6", "tone": "good"}
+            ]
+          }
+        ],
+        "pointers": [
+          {"id": "i", "to": "nums.3", "label": "i: start over here", "side": "bottom", "tone": "accent"}
+        ],
+        "ranges": [
+          {"id": "run", "from": "nums.1", "to": "nums.2", "label": "run so far: nums[1..2] = 1 + (-3) = -2", "side": "top", "style": "bracket", "tone": "bad"},
+          {"id": "best_run", "from": "nums.3", "to": "nums.6", "style": "box", "tone": "good"}
+        ],
+        "highlights": [
+          {"targets": "nums.3", "tone": "accent"}
+        ],
+        "caption": "-2 + 4 = 2 is less than 4 alone: a run summing below 0 only drags the next number down, so start over at 4."
+      },
       "locations": [
         {"line": 2, "scene": "kadane", "step": "run", "snapshot": 0, "label": "Keep the best running sum (Kadane) · Start with the first number: the best subarray ending at index 0 is just [-2]."},
         {"line": 3, "scene": "kadane", "step": "run", "snapshot": 1, "label": "Keep the best running sum (Kadane) · Index 1 (value 1): end a subarray here, either fresh or by extending the run."},
