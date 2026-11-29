@@ -1,5 +1,5 @@
 import { a as getLanguage, i as LANGUAGES, n as ExpertError, o as onLanguageChange, r as invokeExpert, s as setLanguage, t as DERIVE_TIMEOUT_MS } from "./expert-client.js";
-import { A as USER_ICON, C as PAUSE_ICON, D as SHARE_VIEW_ICON, E as PREV_ICON, M as WINDOW_EXIT_FULLSCREEN_ICON, N as WINDOW_FULLSCREEN_ICON, O as TRASH_ICON, S as NEXT_ICON, T as PLAY_ICON, _ as GEAR_ICON, a as wireThemeToggle, b as KG_ICON, c as AI_ICON, d as CODE_ICON, f as DOCK_BOTTOM_ICON, g as FUNCTION_ANALYSIS_ICON, j as WINDOW_DOCK_ICON, k as UNDOCK_ICON, l as ANGLE_LOCK_ICON, m as FIRST_ICON, n as applyTheme, o as validateProofData, p as DOCK_LEFT_ICON, r as initialTheme, s as ProofAnimator, u as BRACES_ICON, v as GOTO_ICON, w as PLAN_ICON, x as LAST_ICON, y as INVITE_ICON } from "./theme.js";
+import { A as PREV_ICON, C as LAST_ICON, D as PIN_ICON, E as PAUSE_ICON, F as WINDOW_DOCK_ICON, I as WINDOW_EXIT_FULLSCREEN_ICON, L as WINDOW_FULLSCREEN_ICON, M as TRASH_ICON, N as UNDOCK_ICON, O as PLAN_ICON, P as USER_ICON, S as KG_ICON, T as NEXT_ICON, a as wireThemeToggle, b as GOTO_ICON, c as AI_ICON, d as CODE_ICON, f as COPIED_ICON, g as FIRST_ICON, h as DOCK_LEFT_ICON, j as SHARE_VIEW_ICON, k as PLAY_ICON, l as ANGLE_LOCK_ICON, m as DOCK_BOTTOM_ICON, n as applyTheme, o as validateProofData, p as COPY_ICON, r as initialTheme, s as ProofAnimator, u as BRACES_ICON, v as FUNCTION_ANALYSIS_ICON, w as MORE_ICON, x as INVITE_ICON, y as GEAR_ICON } from "./theme.js";
 //#region \0rolldown/runtime.js
 var __defProp = Object.defineProperty;
 var __exportAll = (all, no_symbols) => {
@@ -21968,7 +21968,7 @@ var PLAN_TIMEOUT_MS = 9e4;
 var MAX_TARGET = 500;
 var MAX_TEXT = 600;
 var MAX_STEPS = 8;
-var KINDS$1 = /* @__PURE__ */ new Set([
+var KINDS$2 = /* @__PURE__ */ new Set([
 	"scene",
 	"step",
 	"proof",
@@ -22002,7 +22002,7 @@ function planRequest(target, vs, clarifications = []) {
 	}));
 	return body;
 }
-var text$1 = (v, max = MAX_TEXT) => typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "";
+var text$2 = (v, max = MAX_TEXT) => typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "";
 function readRef(raw, kind) {
 	if (!raw || typeof raw !== "object") return null;
 	const r = raw;
@@ -22020,7 +22020,7 @@ function readRef(raw, kind) {
 		ref[k] = v;
 	}
 	if (kind === "glossary") {
-		const g = text$1(r.glossary, 200);
+		const g = text$2(r.glossary, 200);
 		if (!g) return null;
 		ref.glossary = g;
 	}
@@ -22041,38 +22041,38 @@ function readPlanReply(raw) {
 		for (const s of Array.isArray(res.steps) ? res.steps : []) {
 			if (!s || typeof s !== "object") continue;
 			const o = s;
-			if (typeof o.kind !== "string" || !KINDS$1.has(o.kind)) continue;
+			if (typeof o.kind !== "string" || !KINDS$2.has(o.kind)) continue;
 			const kind = o.kind;
 			const ref = readRef(o.ref, kind);
-			const title = text$1(o.title, 200);
+			const title = text$2(o.title, 200);
 			if (!ref || !title) continue;
 			steps.push({
 				kind,
 				title,
-				why: text$1(o.why),
+				why: text$2(o.why),
 				ref
 			});
 			if (steps.length === MAX_STEPS) break;
 		}
 		if (steps.length) return {
 			kind: "result",
-			title: text$1(res.title, 200),
+			title: text$2(res.title, 200),
 			steps,
-			caveat: text$1(r.caveat)
+			caveat: text$2(r.caveat)
 		};
 		return {
 			kind: "reason",
 			reason: "The plan that came back had no steps that could be used."
 		};
 	}
-	if (typeof r.question === "string" && text$1(r.question)) return {
+	if (typeof r.question === "string" && text$2(r.question)) return {
 		kind: "question",
-		question: text$1(r.question)
+		question: text$2(r.question)
 	};
 	if (r.fallback_to_chat === true) return { kind: "chat" };
 	return {
 		kind: "reason",
-		reason: text$1(r.reason) || "No plan came back."
+		reason: text$2(r.reason) || "No plan came back."
 	};
 }
 /** A new plan from the expert's steps. Throws if the result isn't a valid plan. */
@@ -27014,7 +27014,7 @@ function repeatedCalls(tree) {
 */
 var ROW = 46;
 var H = 22;
-var PAD = 10;
+var PAD$1 = 10;
 var CHAR = 6.4;
 /** Rows left empty between separate functions' trees. */
 var ROOT_GAP = .4;
@@ -27061,7 +27061,7 @@ function loopName(header) {
 	const cond = /^while\s+(.+)$/.exec(header)?.[1] ?? "";
 	return cond && cond.length <= 10 ? `while ${cond}` : "while";
 }
-function text(n) {
+function text$1(n) {
 	return n.kind === "call" ? short$1(n.label, 22) : `↻ ${loopName(n.label)} ×${n.iterations}`;
 }
 /**
@@ -27219,12 +27219,12 @@ function drawExecTree(host, build, last, frame, pick, ask, askRepeats, hover) {
 		return;
 	}
 	const label = (n) => {
-		if (n.kind === "call" || !whole) return text(state(n));
+		if (n.kind === "call" || !whole) return text$1(state(n));
 		return `↻ ${loopName(n.label)} ×${ran(n) ? `${state(n).iterations}/` : ""}${n.iterations}`;
 	};
 	const { x, row } = layout(tree);
 	const COL = Math.max(64, Math.max(...tree.nodes.map((n) => label(n).length)) * CHAR + 18 + (ask ? ASK_W : 0));
-	const width = (Math.max(...x.values()) + 1) * COL + 20, height = (Math.max(...row.values()) + 1) * ROW + PAD;
+	const width = (Math.max(...x.values()) + 1) * COL + 20, height = (Math.max(...row.values()) + 1) * ROW + PAD$1;
 	const root = svg$2("svg", {
 		width,
 		height,
@@ -27233,7 +27233,7 @@ function drawExecTree(host, build, last, frame, pick, ask, askRepeats, hover) {
 		role: "img",
 		"aria-label": summary.textContent
 	});
-	const cx = (id) => PAD + x.get(id) * COL + COL / 2, cy = (n) => PAD + row.get(n.id) * ROW + H / 2;
+	const cx = (id) => PAD$1 + x.get(id) * COL + COL / 2, cy = (n) => PAD$1 + row.get(n.id) * ROW + H / 2;
 	for (const n of tree.nodes) if (n.parent != null) {
 		const p = tree.nodes[n.parent];
 		root.append(svg$2("path", {
@@ -27425,7 +27425,7 @@ var SIDES$1 = [
 	"left",
 	"right"
 ];
-var KINDS = [
+var KINDS$1 = [
 	"value",
 	"text",
 	"box",
@@ -27450,8 +27450,8 @@ var LIMITS = {
 	text: 160,
 	items: 120
 };
-var ID = /^[A-Za-z0-9_][\w-]*$/;
-var isObj$2 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+var ID$1 = /^[A-Za-z0-9_][\w-]*$/;
+var isObj$3 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
 var pick = (v, allowed, fallback) => allowed.includes(v) ? v : fallback;
 var optPick = (v, allowed) => allowed.includes(v) ? v : void 0;
 /** A name made from a value: what an element without an id is called when its value is a usable name. */
@@ -27496,12 +27496,12 @@ var Builder = class {
 	id(v, fallback, where) {
 		if (v === void 0) return fallback;
 		const s = typeof v === "number" ? String(v) : v;
-		if (typeof s === "string" && ID.test(s)) return s;
+		if (typeof s === "string" && ID$1.test(s)) return s;
 		this.problems.push(`${where}: id ${JSON.stringify(v)} is not a name (letters, digits, _ and -)`);
 		return fallback;
 	}
 	content(v, path, depth, where) {
-		if (isObj$2(v)) {
+		if (isObj$3(v)) {
 			if (typeof v.kind === "string") {
 				const shape = this.shape(v, path, depth + 1, where, true);
 				return shape ? { shape } : { text: "" };
@@ -27523,7 +27523,7 @@ var Builder = class {
 		raw.slice(0, LIMITS.items).forEach((r, i) => {
 			const w = `${where}[${i}]`;
 			if (!this.spend(w)) return;
-			const o = isObj$2(r) && typeof r.kind !== "string" ? r : null;
+			const o = isObj$3(r) && typeof r.kind !== "string" ? r : null;
 			let id = this.id(o?.id, String(i), w);
 			if (used.has(id)) {
 				this.problems.push(`${w}: "${id}" is used twice`);
@@ -27554,9 +27554,9 @@ var Builder = class {
 		return raw.slice(0, 12).flatMap((r, i) => {
 			const w = `${where}.fields[${i}]`;
 			if (!this.spend(w)) return [];
-			const o = isObj$2(r) ? r : { value: r };
+			const o = isObj$3(r) ? r : { value: r };
 			const name = this.optText(o.name, w);
-			const id = this.id(o.id, name && ID.test(name) ? name : String(i), w);
+			const id = this.id(o.id, name && ID$1.test(name) ? name : String(i), w);
 			const path = `${base}.${id}`;
 			this.address(path, w);
 			this.alias(`${base}.${i}`, path);
@@ -27574,7 +27574,7 @@ var Builder = class {
 		const used = /* @__PURE__ */ new Set(), values = /* @__PURE__ */ new Map();
 		const countValues = (raw, d) => {
 			if (raw === null || raw === void 0 || d > 64) return;
-			const n = isObj$2(raw) ? raw : { value: raw };
+			const n = isObj$3(raw) ? raw : { value: raw };
 			const v = slug$1(typeof n.value === "string" || typeof n.value === "number" ? String(n.value) : "");
 			if (v) values.set(v, (values.get(v) ?? 0) + 1);
 			const kids = binary && !Array.isArray(n.children) ? [n.left, n.right] : n.children;
@@ -27589,9 +27589,9 @@ var Builder = class {
 				return null;
 			}
 			if (!this.spend(w)) return null;
-			const o = isObj$2(n) ? n : { value: n };
+			const o = isObj$3(n) ? n : { value: n };
 			const v = slug$1(typeof o.value === "string" || typeof o.value === "number" ? String(o.value) : "");
-			let id = this.id(o.id, v && values.get(v) === 1 && ID.test(v) ? v : `n${order}`, w);
+			let id = this.id(o.id, v && values.get(v) === 1 && ID$1.test(v) ? v : `n${order}`, w);
 			order++;
 			if (used.has(id)) {
 				this.problems.push(`${w}: "${id}" is used twice`);
@@ -27677,7 +27677,7 @@ var Builder = class {
 		(Array.isArray(raw.nodes) ? raw.nodes.slice(0, LIMITS.items) : []).forEach((r, i) => {
 			const w = `${where}.nodes[${i}]`;
 			if (!this.spend(w)) return;
-			const o = isObj$2(r) ? r : { id: r };
+			const o = isObj$3(r) ? r : { id: r };
 			const id = this.id(o.id, String(i), w);
 			if (ids.has(id)) {
 				this.problems.push(`${w}: "${id}" is used twice`);
@@ -27702,7 +27702,7 @@ var Builder = class {
 				from: r[0],
 				to: r[1],
 				weight: r[2]
-			} : isObj$2(r) ? r : {};
+			} : isObj$3(r) ? r : {};
 			const from = String(o.from ?? ""), to = String(o.to ?? "");
 			if (!ids.has(from) || !ids.has(to)) {
 				this.problems.push(`${w}: ${!ids.has(from) ? from : to} is not a node of the graph`);
@@ -27742,7 +27742,7 @@ var Builder = class {
 	* One shape. `path` is its address: its own id at the top or in a group, the cell's address when nested in one.
 	*/
 	shape(raw, path, depth, where, nested = false) {
-		if (!isObj$2(raw)) {
+		if (!isObj$3(raw)) {
 			this.problems.push(`${where}: expected a shape object`);
 			return null;
 		}
@@ -27751,7 +27751,7 @@ var Builder = class {
 			return null;
 		}
 		const kind = raw.kind;
-		if (!KINDS.includes(kind)) {
+		if (!KINDS$1.includes(kind)) {
 			this.problems.push(`${where}: unknown kind ${JSON.stringify(raw.kind)}`);
 			return null;
 		}
@@ -27802,7 +27802,7 @@ var Builder = class {
 					fields: this.fields(raw.fields, path, depth, w),
 					dir: pick(raw.dir, ["row", "column"], "row")
 				};
-				if (raw.title !== void 0) box.title = this.content(isObj$2(raw.title) ? raw.title : { text: raw.title }, path, depth, w);
+				if (raw.title !== void 0) box.title = this.content(isObj$3(raw.title) ? raw.title : { text: raw.title }, path, depth, w);
 				const text = this.optText(raw.text, w);
 				if (text !== void 0) box.text = text;
 				return box;
@@ -27821,7 +27821,7 @@ var Builder = class {
 						"row",
 						"column",
 						"grid"
-					], items.some((r) => isObj$2(r) && Array.isArray(r.at)) ? "grid" : "column"),
+					], items.some((r) => isObj$3(r) && Array.isArray(r.at)) ? "grid" : "column"),
 					gap: pick(raw.gap, [
 						"sm",
 						"md",
@@ -27871,7 +27871,7 @@ var Builder = class {
 							const cp = `${path}.${r}.${c}`;
 							this.address(cp, w);
 							this.spend(w);
-							const o = isObj$2(cell) && typeof cell.kind !== "string" ? cell : null;
+							const o = isObj$3(cell) && typeof cell.kind !== "string" ? cell : null;
 							const it = {
 								id: String(c),
 								content: this.content(o ? o.value ?? "" : cell, cp, depth, `${w}.rows[${r}][${c}]`)
@@ -27888,7 +27888,7 @@ var Builder = class {
 			}
 			case "map": {
 				const used = /* @__PURE__ */ new Set();
-				const list = Array.isArray(raw.entries) ? raw.entries : isObj$2(raw.entries) ? Object.entries(raw.entries).map(([key, value]) => ({
+				const list = Array.isArray(raw.entries) ? raw.entries : isObj$3(raw.entries) ? Object.entries(raw.entries).map(([key, value]) => ({
 					key,
 					value
 				})) : [];
@@ -27899,9 +27899,9 @@ var Builder = class {
 					entries: list.slice(0, LIMITS.items).flatMap((r, i) => {
 						const ew = `${w}.entries[${i}]`;
 						if (!this.spend(ew)) return [];
-						const o = isObj$2(r) ? r : { key: r };
+						const o = isObj$3(r) ? r : { key: r };
 						const keyText = typeof o.key === "string" || typeof o.key === "number" ? slug$1(String(o.key)) : "";
-						let id = this.id(o.id, keyText && ID.test(keyText) && !used.has(keyText) ? keyText : String(i), ew);
+						let id = this.id(o.id, keyText && ID$1.test(keyText) && !used.has(keyText) ? keyText : String(i), ew);
 						if (used.has(id)) {
 							this.problems.push(`${ew}: "${id}" is used twice`);
 							id = `${i}`;
@@ -27981,7 +27981,7 @@ var Builder = class {
 /** Check and normalize authored structure JSON. Never throws: what is unsound is dropped and listed in `problems`. */
 function normalizeDiagram(raw) {
 	const b = new Builder();
-	if (!isObj$2(raw)) return {
+	if (!isObj$3(raw)) return {
 		diagram: null,
 		addresses: b.addresses,
 		problems: ["the structure is not an object"],
@@ -28029,7 +28029,7 @@ function normalizeDiagram(raw) {
 			return [];
 		}
 		if (v.length > 200) b.problems.push(`${k}: only the first 200 are drawn`);
-		return v.slice(0, 200).filter((x, i) => isObj$2(x) || (b.problems.push(`${k}[${i}]: expected an object`), false));
+		return v.slice(0, 200).filter((x, i) => isObj$3(x) || (b.problems.push(`${k}[${i}]: expected an object`), false));
 	};
 	list("links").forEach((o, i) => {
 		const w = `links[${i}]`;
@@ -30414,7 +30414,7 @@ function looks(n, layout, reveal, silhouettes = false) {
 * Usable anywhere: `renderStructure(host, json)` fills `host` and returns what it drew. With `reveal`, only the
 * elements revealed so far show (disclosure.ts); `discloseStructure` shows more, or all, over the same drawing.
 */
-var NS = "http://www.w3.org/2000/svg";
+var NS$1 = "http://www.w3.org/2000/svg";
 /** The smallest a diagram is scaled to fit its host. */
 var MIN_SCALE$1 = .8;
 var f = (n) => String(Math.round(n * 10) / 10);
@@ -30463,7 +30463,7 @@ function pageMeasure(host) {
 	};
 }
 function el$6(tag, attrs) {
-	const e = document.createElementNS(NS, tag);
+	const e = document.createElementNS(NS$1, tag);
 	for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
 	return e;
 }
@@ -30810,6 +30810,1695 @@ function textsOf(r, own) {
 		}
 	});
 	return out;
+}
+//#endregion
+//#region src/structure/animation.ts
+/**
+* Structural diagrams, animated: a short explanation played over a small scene of data structures (Animation
+* Presentation, docs/structure-animation.md). Pure: no DOM. The view (animation-view.ts) draws what this plans.
+*
+* An animation is a scene (a structure diagram, as authored: model.ts) and narrated steps. Each step may jump to a
+* state saved earlier (`go`), then performs semantic actions on the scene's data structures (`insert` into an array,
+* `push` on a stack, `put` in a map, `highlight` something), then may save the state it reaches (`save`). The AI says
+* WHAT happens; this module decides HOW it looks, as a sequence of logical states (frames), each entered:
+*
+* - `seq`: one piece of the operation's work, in its turn (an array element shifted right to make room);
+* - `together`: a change of no particular order (a highlight, a layout adjusting to an entry added to a hash map);
+* - `jump`: a state restored or set directly (back to a fork point): nothing evolved into it.
+*
+* Complexity-aware: an operation's frames show the work it does. Inserting into an array shifts each element after
+* the insertion point, one at a time, last first; appending (with room) only places the new element; a hash map's
+* put adds its entry at once. Abstraction-aware: a hash map has no buckets here, a set no hashing; only the
+* operation's meaning at the level the explanation is about.
+*
+* Everything an animation is given is untrusted (AI-written): actions come from a fixed set, targets must name
+* shapes of the scene, numbers are bounded, text is capped, and what is unsound is skipped and listed, never thrown.
+* The scene is a copy: the lesson's own diagram is never touched.
+*/
+var ANIM_LIMITS = {
+	steps: 30,
+	actions: 8,
+	frames: 260,
+	items: 24,
+	text: 40,
+	say: 500,
+	states: 12
+};
+var isObj$2 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+/** Shape kinds whose elements are a list of items. */
+var SEQUENCES = /* @__PURE__ */ new Set([
+	"array",
+	"stack",
+	"queue",
+	"deque",
+	"set",
+	"list",
+	"heap"
+]);
+/** What each kind can do (beyond the generic actions every scene has). */
+var OPERATIONS = {
+	array: [
+		"insert",
+		"append",
+		"remove",
+		"update",
+		"swap",
+		"access",
+		"copy",
+		"set_values"
+	],
+	stack: [
+		"push",
+		"pop",
+		"peek",
+		"set_values"
+	],
+	queue: [
+		"enqueue",
+		"dequeue",
+		"peek",
+		"set_values"
+	],
+	deque: [
+		"push_front",
+		"push_back",
+		"pop_front",
+		"pop_back",
+		"peek",
+		"set_values"
+	],
+	set: [
+		"add",
+		"remove",
+		"has",
+		"set_values"
+	],
+	map: [
+		"put",
+		"remove",
+		"get",
+		"set_values"
+	],
+	list: [
+		"insert",
+		"append",
+		"remove",
+		"traverse",
+		"set_values"
+	],
+	heap: [
+		"push",
+		"pop",
+		"peek",
+		"set_values"
+	],
+	graph: [
+		"visit",
+		"add_edge",
+		"remove_edge",
+		"traverse"
+	],
+	tree: ["visit"],
+	value: ["set"],
+	text: ["set"]
+};
+/** Actions on any element of the scene: attention, not data. */
+var GENERIC = [
+	"highlight",
+	"unhighlight",
+	"compare",
+	"show",
+	"hide",
+	"note",
+	"none"
+];
+var MS = {
+	seq: 520,
+	together: 420,
+	jump: 380,
+	mark: 380
+};
+/** The working state: the scene (a copy, mutated as it plays), what is hidden, and the frames so far. */
+var Player = class {
+	constructor(scene) {
+		this.hidden = /* @__PURE__ */ new Set();
+		this.frames = [];
+		this.problems = [];
+		this.passing = [];
+		this.ids = 0;
+		this.reach = /* @__PURE__ */ new Map();
+		this.diagram = structuredClone(scene);
+		if (this.diagram.align === void 0) this.diagram.align = "start";
+		this.walk(this.diagram.items, (s) => this.prepare(s));
+	}
+	fresh(prefix = "v") {
+		return `${prefix}${++this.ids}`;
+	}
+	walk(items, f) {
+		if (!Array.isArray(items)) return;
+		for (const s of items) if (isObj$2(s)) {
+			f(s);
+			if (s.kind === "group") this.walk(s.items, f);
+		}
+	}
+	shape(id) {
+		let found = null;
+		this.walk(this.diagram.items, (s) => {
+			if (!found && s.id === id) found = s;
+		});
+		return found;
+	}
+	/** Every element named for good: an item keeps its id as it moves, so the view follows it. */
+	prepare(s) {
+		if (SEQUENCES.has(String(s.kind))) {
+			s.items = (Array.isArray(s.items) ? s.items : []).slice(0, ANIM_LIMITS.items).map((it) => this.item(it));
+			this.grew(s);
+		}
+		if (s.kind === "map") {
+			s.entries = (Array.isArray(s.entries) ? s.entries : []).slice(0, ANIM_LIMITS.items).map((e) => {
+				const o = isObj$2(e) ? { ...e } : { key: e };
+				return {
+					id: typeof o.id === "string" ? o.id : this.fresh("k"),
+					key: o.key ?? "",
+					value: o.value ?? ""
+				};
+			});
+			this.grew(s);
+		}
+	}
+	item(v) {
+		if (isObj$2(v) && typeof v.kind !== "string") return {
+			...v,
+			id: typeof v.id === "string" ? v.id : this.fresh()
+		};
+		return {
+			id: this.fresh(),
+			value: v
+		};
+	}
+	grew(s) {
+		const n = (Array.isArray(s.items) ? s.items : Array.isArray(s.entries) ? s.entries : []).length;
+		this.reach.set(String(s.id), Math.max(this.reach.get(String(s.id)) ?? 0, n));
+	}
+	/** The scene as it is now, as a frame entered `via`. */
+	frame(via, ms = MS[via]) {
+		if (this.frames.length >= ANIM_LIMITS.frames) {
+			if (this.frames.length === ANIM_LIMITS.frames) this.problems.push(`more than ${ANIM_LIMITS.frames} frames; the rest are left out`);
+			return;
+		}
+		const d = structuredClone(this.diagram);
+		const marks = this.passing.map((p) => ({
+			targets: p.targets,
+			tone: p.tone
+		}));
+		d.highlights = [...Array.isArray(d.highlights) ? d.highlights : [], ...marks];
+		this.frames.push({
+			diagram: d,
+			hidden: [...this.hidden],
+			via,
+			ms
+		});
+		this.walk(this.diagram.items, (s) => {
+			if (SEQUENCES.has(String(s.kind)) || s.kind === "map") this.grew(s);
+		});
+	}
+	/** Mark something for the operation under way (shown in the frames until `settle`). */
+	pass(targets, tone) {
+		this.passing.push({
+			targets: this.expand(targets),
+			tone
+		});
+	}
+	/** A whole sequence or map marked is each of its elements marked (not the room reserved for it to grow). */
+	expand(targets) {
+		return targets.flatMap((t) => {
+			const s = this.shape(t);
+			const list = s && (SEQUENCES.has(String(s.kind)) || s.kind === "map") ? s.items ?? s.entries : null;
+			return list?.length ? list.filter((it) => !isSlot(it)).map((it) => `${t}.${it.id}`) : [t];
+		});
+	}
+	settle() {
+		this.passing = [];
+	}
+	snapshot() {
+		return {
+			diagram: structuredClone(this.diagram),
+			hidden: [...this.hidden]
+		};
+	}
+	restore(s) {
+		this.diagram = structuredClone(s.diagram);
+		this.hidden = new Set(s.hidden);
+	}
+};
+var SLOT = "__slot";
+/** An empty cell: room made for an element (an array's gap while it shifts). */
+var slot = (p) => ({
+	id: `${SLOT}${p.fresh("")}`,
+	value: ""
+});
+var isSlot = (it) => isObj$2(it) && typeof it.id === "string" && it.id.startsWith(SLOT);
+var valueOf = (it) => isObj$2(it) ? String(it.value ?? "") : String(it ?? "");
+var num = (v) => v.trim() !== "" && Number.isFinite(Number(v)) ? Number(v) : null;
+/** a before b in the heap's order (numbers as numbers, else as text). */
+var before = (a, b, max) => {
+	const x = num(a), y = num(b);
+	const lt = x !== null && y !== null ? x < y : a < b;
+	return max ? !lt && a !== b : lt;
+};
+/** Run one action on the scene, adding its frames. False (and a problem) when it can't be done. */
+function act(p, a, where) {
+	const fail = (why) => {
+		p.problems.push(`${where}: ${a.op}${a.target ? ` on "${a.target}"` : ""}: ${why}`);
+		return false;
+	};
+	const tone = a.tone;
+	if (GENERIC.includes(a.op)) {
+		const targets = [...a.target ? [a.target] : [], ...a.targets];
+		const hl = p.diagram.highlights = Array.isArray(p.diagram.highlights) ? p.diagram.highlights : [];
+		switch (a.op) {
+			case "none": return true;
+			case "highlight":
+				if (!targets.length) return fail("nothing to highlight");
+				hl.push({
+					targets: p.expand(targets),
+					tone: tone ?? "accent"
+				});
+				p.frame("together", MS.mark);
+				return true;
+			case "unhighlight":
+				{
+					const off = new Set(p.expand(targets));
+					p.diagram.highlights = targets.length ? hl.map((h) => ({
+						...h,
+						targets: h.targets.filter((t) => !off.has(t))
+					})).filter((h) => h.targets.length) : [];
+				}
+				p.frame("together", MS.mark);
+				return true;
+			case "compare":
+				if (targets.length < 2) return fail("needs two targets to compare");
+				p.pass(targets, tone ?? "warn");
+				p.frame("together", MS.mark);
+				return true;
+			case "show":
+			case "hide":
+				if (!targets.length) return fail("nothing to show or hide");
+				for (const t of targets) if (a.op === "hide") p.hidden.add(t);
+				else p.hidden.delete(t);
+				p.frame("together");
+				return true;
+			case "note": {
+				const s = p.shape(a.target);
+				if (!s) return fail("no such shape");
+				if (a.value) s.note = a.value;
+				else delete s.note;
+				p.frame("together", MS.mark);
+				return true;
+			}
+		}
+	}
+	const s = p.shape(a.target);
+	if (!s) return fail("no such shape in the scene");
+	const kind = String(s.kind);
+	if (a.op === "set_values") {
+		const vals = a.expect ?? (a.value ? a.value.split(",").map((v) => v.trim()).filter((v) => v !== "") : null);
+		if (!vals) return fail("no values given");
+		setValues(p, s, vals);
+		p.frame("together");
+		return true;
+	}
+	if (!(OPERATIONS[kind] ?? []).includes(a.op)) return fail(`a ${kind} can't ${a.op} (it can ${(OPERATIONS[kind] ?? []).join(", ") || "nothing"})`);
+	const id = String(s.id);
+	const items = s.items ?? s.entries;
+	const at = (k) => `${id}.${items[k].id}`;
+	const idx = (v, max) => v !== null && Number.isInteger(v) && v >= 0 && v <= max ? v : null;
+	if (kind === "value" || kind === "text") {
+		if (kind === "value") s.value = a.value;
+		else s.text = a.value;
+		p.pass([id], tone ?? "accent");
+		p.frame("together");
+		p.settle();
+		return true;
+	}
+	if (kind === "graph" || kind === "tree") {
+		const edges = s.edges = Array.isArray(s.edges) ? s.edges : [];
+		if (a.op === "visit") {
+			p.pass([`${id}.${a.value || a.key}`], tone ?? "accent");
+			p.frame("together", MS.mark);
+			return true;
+		}
+		if (a.op === "traverse") {
+			const path = a.targets.length ? a.targets : a.value.split(",").map((x) => x.trim()).filter(Boolean);
+			if (!path.length) return fail("no nodes to traverse");
+			for (const n of path) {
+				p.pass([`${id}.${n}`], tone ?? "accent");
+				p.frame("seq");
+			}
+			return true;
+		}
+		const [from, to] = [a.key, a.value];
+		if (!from || !to) return fail("needs `key` (from) and `value` (to)");
+		if (a.op === "add_edge") {
+			edges.push([from, to]);
+			p.pass([`${id}.${from}-${to}`], tone ?? "accent");
+			p.frame("together");
+			p.settle();
+			return true;
+		}
+		const k = edges.findIndex((e) => Array.isArray(e) ? e[0] === from && e[1] === to : isObj$2(e) && e.from === from && e.to === to);
+		if (k < 0) return fail(`no edge ${from}-${to}`);
+		p.pass([`${id}.${from}-${to}`], "bad");
+		p.frame("together", MS.mark);
+		p.settle();
+		edges.splice(k, 1);
+		p.frame("together");
+		return true;
+	}
+	if (kind === "map") {
+		const key = a.key || a.value;
+		const k = items.findIndex((e) => String(e.key) === key);
+		switch (a.op) {
+			case "put":
+				if (k >= 0) {
+					items[k].value = a.value;
+					p.pass([at(k)], tone ?? "accent");
+				} else {
+					items.push({
+						id: p.fresh("k"),
+						key,
+						value: a.value
+					});
+					p.pass([at(items.length - 1)], tone ?? "good");
+				}
+				p.frame("together");
+				return true;
+			case "get":
+				if (k >= 0) p.pass([at(k)], tone ?? "good");
+				else p.pass([id], "bad");
+				p.frame("together", MS.mark);
+				return true;
+			case "remove":
+				if (k < 0) return fail(`no key "${key}"`);
+				p.pass([at(k)], "bad");
+				p.frame("together", MS.mark);
+				p.settle();
+				items.splice(k, 1);
+				p.frame("together");
+				return true;
+		}
+	}
+	const n = items.filter((it) => !isSlot(it)).length;
+	const newItem = () => ({
+		id: p.fresh(),
+		value: a.value
+	});
+	/** Room made at position i by shifting each element after it one place right, last first: the work an insert does. */
+	const openGap = (i) => {
+		items.push(slot(p));
+		p.frame("together");
+		for (let k = items.length - 2; k >= i; k--) {
+			p.pass([at(k)], "warn");
+			[items[k], items[k + 1]] = [items[k + 1], items[k]];
+			p.frame("seq");
+			p.settle();
+		}
+	};
+	/** The gap at position i closed by shifting each element after it one place left, first first. */
+	const closeGap = (i) => {
+		items[i] = slot(p);
+		p.frame("together");
+		for (let k = i + 1; k < items.length; k++) {
+			p.pass([at(k)], "warn");
+			[items[k - 1], items[k]] = [items[k], items[k - 1]];
+			p.frame("seq");
+			p.settle();
+		}
+		items.pop();
+		p.frame("together");
+	};
+	switch (a.op) {
+		case "append":
+		case "push_back":
+		case "enqueue":
+			items.push(newItem());
+			p.pass([at(items.length - 1)], tone ?? "good");
+			p.frame("together");
+			return true;
+		case "push": {
+			if (kind !== "heap") {
+				items.push(newItem());
+				p.pass([at(items.length - 1)], tone ?? "good");
+				p.frame("together");
+				return true;
+			}
+			items.push(newItem());
+			let k = items.length - 1;
+			p.pass([at(k)], tone ?? "good");
+			p.frame("together");
+			p.settle();
+			while (k > 0) {
+				const up = Math.floor((k - 1) / 2);
+				p.pass([at(k), at(up)], "warn");
+				p.frame("together", MS.mark);
+				if (!before(valueOf(items[k]), valueOf(items[up]), s.order === "max")) {
+					p.settle();
+					break;
+				}
+				[items[k], items[up]] = [items[up], items[k]];
+				p.settle();
+				p.frame("seq");
+				k = up;
+			}
+			return true;
+		}
+		case "insert": {
+			const i = idx(a.index, n);
+			if (i === null) return fail(`index ${a.index} is outside 0..${n}`);
+			if (kind === "list") {
+				for (let k = 0; k < i; k++) {
+					p.pass([at(k)], "accent");
+					p.frame("seq");
+					p.settle();
+				}
+				items.splice(i, 0, newItem());
+				p.pass([at(i)], tone ?? "good");
+				p.frame("together");
+				return true;
+			}
+			if (i === n) {
+				items.push(newItem());
+				p.pass([at(n)], tone ?? "good");
+				p.frame("together");
+				return true;
+			}
+			openGap(i);
+			items[i] = newItem();
+			p.pass([at(i)], tone ?? "good");
+			p.frame("together");
+			return true;
+		}
+		case "push_front":
+			items.unshift(newItem());
+			p.pass([at(0)], tone ?? "good");
+			p.frame("together");
+			return true;
+		case "remove": {
+			if (kind === "set") {
+				const k = items.findIndex((it) => valueOf(it) === a.value);
+				if (k < 0) return fail(`no "${a.value}" in the set`);
+				p.pass([at(k)], "bad");
+				p.frame("together", MS.mark);
+				p.settle();
+				items.splice(k, 1);
+				p.frame("together");
+				return true;
+			}
+			const i = idx(a.index, n - 1);
+			if (i === null) return fail(`index ${a.index} is outside 0..${n - 1}`);
+			if (kind === "list") {
+				for (let k = 0; k < i; k++) {
+					p.pass([at(k)], "accent");
+					p.frame("seq");
+					p.settle();
+				}
+				p.pass([at(i)], "bad");
+				p.frame("together", MS.mark);
+				p.settle();
+				items.splice(i, 1);
+				p.frame("together");
+				return true;
+			}
+			p.pass([at(i)], "bad");
+			p.frame("together", MS.mark);
+			p.settle();
+			if (i === n - 1) {
+				items.pop();
+				p.frame("together");
+				return true;
+			}
+			closeGap(i);
+			return true;
+		}
+		case "pop":
+		case "pop_back":
+			if (!n) return fail("it is empty");
+			if (kind === "heap") {
+				p.pass([at(0)], "bad");
+				p.frame("together", MS.mark);
+				p.settle();
+				const last = items.length - 1;
+				if (last > 0) {
+					p.pass([at(0), at(last)], "warn");
+					[items[0], items[last]] = [items[last], items[0]];
+					p.frame("seq");
+					p.settle();
+				}
+				items.pop();
+				p.frame("together");
+				let k = 0;
+				for (;;) {
+					const l = 2 * k + 1, r = l + 1;
+					let best = k;
+					for (const c of [l, r]) if (c < items.length && before(valueOf(items[c]), valueOf(items[best]), s.order === "max")) best = c;
+					if (best === k) break;
+					p.pass([at(k), at(best)], "warn");
+					p.frame("together", MS.mark);
+					[items[k], items[best]] = [items[best], items[k]];
+					p.settle();
+					p.frame("seq");
+					k = best;
+				}
+				return true;
+			}
+			p.pass([at(n - 1)], "bad");
+			p.frame("together", MS.mark);
+			p.settle();
+			items.pop();
+			p.frame("together");
+			return true;
+		case "dequeue":
+		case "pop_front":
+			if (!n) return fail("it is empty");
+			p.pass([at(0)], "bad");
+			p.frame("together", MS.mark);
+			p.settle();
+			items.shift();
+			p.frame("together");
+			return true;
+		case "peek": {
+			if (!n) return fail("it is empty");
+			const k = kind === "stack" || kind === "deque" && a.value === "back" ? n - 1 : 0;
+			p.pass([at(k)], tone ?? "accent");
+			p.frame("together", MS.mark);
+			return true;
+		}
+		case "update": {
+			const i = idx(a.index, n - 1);
+			if (i === null) return fail(`index ${a.index} is outside 0..${n - 1}`);
+			items[i] = {
+				...items[i],
+				value: a.value
+			};
+			p.pass([at(i)], tone ?? "accent");
+			p.frame("together");
+			return true;
+		}
+		case "access": {
+			const i = idx(a.index, n - 1);
+			if (i === null) return fail(`index ${a.index} is outside 0..${n - 1}`);
+			p.pass([at(i)], tone ?? "accent");
+			p.frame("together", MS.mark);
+			return true;
+		}
+		case "swap": {
+			const i = idx(a.index, n - 1), j = idx(a.index2, n - 1);
+			if (i === null || j === null) return fail(`indices ${a.index}, ${a.index2} must be within 0..${n - 1}`);
+			p.pass([at(i), at(j)], "warn");
+			p.frame("together", MS.mark);
+			[items[i], items[j]] = [items[j], items[i]];
+			p.frame("seq");
+			p.settle();
+			return true;
+		}
+		case "copy": {
+			const i = idx(a.index, n - 1), j = idx(a.index2, n - 1);
+			if (i === null || j === null) return fail(`indices ${a.index}, ${a.index2} must be within 0..${n - 1}`);
+			p.pass([at(i)], "warn");
+			p.frame("together", MS.mark);
+			items[j] = {
+				...items[j],
+				value: valueOf(items[i])
+			};
+			p.pass([at(j)], tone ?? "bad");
+			p.frame("seq");
+			p.settle();
+			return true;
+		}
+		case "add": {
+			const k = items.findIndex((it) => valueOf(it) === a.value);
+			if (k >= 0) {
+				p.pass([at(k)], "good");
+				p.frame("together", MS.mark);
+				return true;
+			}
+			items.push(newItem());
+			p.pass([at(items.length - 1)], tone ?? "good");
+			p.frame("together");
+			return true;
+		}
+		case "has": {
+			const k = items.findIndex((it) => valueOf(it) === a.value);
+			if (k >= 0) p.pass([at(k)], "good");
+			else p.pass([id], "bad");
+			p.frame("together", MS.mark);
+			return true;
+		}
+		case "traverse": {
+			const last = idx(a.index, n - 1) ?? n - 1;
+			for (let k = 0; k <= last; k++) {
+				p.pass([at(k)], tone ?? "accent");
+				p.frame("seq");
+				p.settle();
+			}
+			return true;
+		}
+	}
+	return fail("not supported");
+}
+/** Set a sequence's (or map's) values directly, keeping each element's name where its value is unchanged. */
+function setValues(p, s, values) {
+	if (s.kind === "value") {
+		s.value = values.join(", ");
+		return;
+	}
+	if (s.kind === "text") {
+		s.text = values.join(", ");
+		return;
+	}
+	if (s.kind === "graph") {
+		s.nodes = values.slice(0, ANIM_LIMITS.items);
+		return;
+	}
+	if (s.kind === "map") {
+		s.entries = values.slice(0, ANIM_LIMITS.items).map((v) => {
+			const [key, ...rest] = v.split("=");
+			return {
+				id: s.entries.find((e) => String(e.key) === key.trim())?.id ?? p.fresh("k"),
+				key: key.trim(),
+				value: rest.join("=").trim()
+			};
+		});
+		return;
+	}
+	const pool = [...Array.isArray(s.items) ? s.items : []];
+	s.items = values.slice(0, ANIM_LIMITS.items).map((v) => {
+		const k = pool.findIndex((it) => valueOf(it) === v);
+		return k >= 0 ? pool.splice(k, 1)[0] : {
+			id: p.fresh(),
+			value: v
+		};
+	});
+}
+/** The values of a sequence (or `key=value` of a map), as shown. */
+function valuesOf(s) {
+	if (s.kind === "map") return (Array.isArray(s.entries) ? s.entries : []).map((e) => `${e.key}=${e.value}`);
+	if (s.kind === "value") return [String(s.value ?? "")];
+	return (s.items ?? []).filter((it) => !isSlot(it)).map(valueOf);
+}
+/** Room reserved in every frame for what each sequence or map grows to: hidden padding, so nothing moves to make it. */
+var PAD = "__pad";
+function reserve(d, reach) {
+	const walk = (items) => {
+		if (!Array.isArray(items)) return;
+		for (const s of items) {
+			if (!isObj$2(s)) continue;
+			if (s.kind === "group") walk(s.items);
+			const want = reach.get(String(s.id));
+			if (!want) continue;
+			const list = s.kind === "map" ? s.entries : s.items;
+			if (!Array.isArray(list) || s.kind === "heap" || s.kind === "list") continue;
+			for (let k = list.length; k < want; k++) list.push(s.kind === "map" ? {
+				id: `${PAD}${k}`,
+				key: "",
+				value: ""
+			} : {
+				id: `${PAD}${k}`,
+				value: ""
+			});
+		}
+	};
+	walk(d.items);
+}
+/** Whether a drawn part belongs to reserved room (hidden) or an open gap (drawn as one). */
+var isPadding = (own) => own.includes(`.${PAD}`) || own === PAD;
+var isGap = (own) => own.includes(`.${SLOT}`);
+/** Plan an animation: every frame of every step, in order, from the scene as it starts. */
+function planAnimation(anim) {
+	const p = new Player(anim.scene);
+	p.frame("jump");
+	const states = /* @__PURE__ */ new Map([["start", p.snapshot()]]);
+	const steps = [];
+	anim.steps.slice(0, ANIM_LIMITS.steps).forEach((step, i) => {
+		const where = `step ${i + 1}`;
+		const from = p.frames.length - 1;
+		p.settle();
+		if (step.go) {
+			const st = states.get(step.go);
+			if (st) {
+				p.restore(st);
+				p.frame("jump");
+			} else p.problems.push(`${where}: no saved state "${step.go}"`);
+		}
+		for (const a of step.actions.slice(0, ANIM_LIMITS.actions)) {
+			const before = p.snapshot(), mark = p.frames.length;
+			let done = false;
+			try {
+				done = act(p, a, where);
+			} catch (e) {
+				p.problems.push(`${where}: ${a.op} on "${a.target}" failed (${e.message})`);
+				p.frames.length = mark;
+				p.restore(before);
+				p.settle();
+			}
+			if (!done) continue;
+			const s = a.expect && a.op !== "set_values" ? p.shape(a.target) : null;
+			if (s && valuesOf(s).join("\0") !== a.expect.join("\0")) {
+				p.problems.push(`${where}: ${a.op} on "${a.target}" gives ${valuesOf(s).join(", ")}, not the expected ${a.expect.join(", ")}; shown as a state change`);
+				p.frames.length = mark;
+				p.restore(before);
+				p.settle();
+				const t = p.shape(a.target);
+				setValues(p, t, a.expect);
+				p.frame("together");
+			}
+		}
+		p.settle();
+		if (step.save) {
+			if (states.size >= ANIM_LIMITS.states && !states.has(step.save)) p.problems.push(`${where}: more than ${ANIM_LIMITS.states} saved states`);
+			else states.set(step.save, p.snapshot());
+		}
+		steps.push({
+			say: step.say,
+			...step.speaker ? { speaker: step.speaker } : {},
+			from,
+			to: p.frames.length - 1
+		});
+	});
+	for (const f of p.frames) reserve(f.diagram, p.reach);
+	return {
+		...anim.title ? { title: anim.title } : {},
+		frames: p.frames,
+		steps,
+		problems: p.problems,
+		source: anim
+	};
+}
+var ID = /^[A-Za-z_][\w-]{0,39}$/;
+var KINDS = /* @__PURE__ */ new Set([
+	"array",
+	"stack",
+	"queue",
+	"deque",
+	"set",
+	"map",
+	"list",
+	"heap",
+	"graph",
+	"tree",
+	"value",
+	"text"
+]);
+var text = (v, cap = ANIM_LIMITS.text) => typeof v === "string" || typeof v === "number" ? String(v).trim().slice(0, cap) : "";
+var list = (v) => typeof v === "string" ? v.split(",").map((x) => x.trim().slice(0, ANIM_LIMITS.text)).filter((x) => x !== "").slice(0, ANIM_LIMITS.items) : [];
+var int = (v) => typeof v === "number" && Number.isInteger(v) && v >= 0 && v < 1e3 ? v : null;
+/** A shape of the lesson's own diagram, by id, copied (never shared): the source is never touched. */
+function sourceShape(source, id) {
+	let found = null;
+	const walk = (items) => {
+		if (Array.isArray(items)) {
+			for (const s of items) if (isObj$2(s) && !found) {
+				if (s.id === id && s.kind !== "group") found = s;
+				else if (s.kind === "group") walk(s.items);
+			}
+		}
+	};
+	if (isObj$2(source)) walk(source.items);
+	return found ? structuredClone(found) : null;
+}
+/**
+* The animation from the expert's answer: shapes built (or copied from the lesson's diagram, `copy`, and adapted:
+* new values, label), steps validated. What is unsound is left out and listed.
+*/
+function animationFromExpert(out, source) {
+	const problems = [];
+	const items = [];
+	for (const [i, sh] of (out.shapes ?? []).slice(0, 8).entries()) {
+		const where = `shape ${i + 1}`;
+		if (!isObj$2(sh) || typeof sh.id !== "string" || !ID.test(sh.id)) {
+			problems.push(`${where}: an id is letters, digits and _`);
+			continue;
+		}
+		const base = sh.reuse ? sourceShape(source, sh.reuse) : null;
+		if (sh.reuse && !base) problems.push(`${where}: no shape "${sh.reuse}" in the lesson's diagram to reuse`);
+		const kind = base ? String(base.kind) : sh.kind;
+		if (!KINDS.has(kind)) {
+			problems.push(`${where}: unknown kind "${sh.kind}"`);
+			continue;
+		}
+		const s = base ? {
+			...base,
+			id: sh.id
+		} : {
+			kind,
+			id: sh.id
+		};
+		delete s.at;
+		delete s.span;
+		delete s.function;
+		if (sh.label) s.label = text(sh.label);
+		if (sh.note) s.note = text(sh.note, 80);
+		const values = list(sh.values);
+		if (kind === "map") {
+			const keys = list(sh.keys);
+			if (keys.length || !base) s.entries = keys.map((k, j) => ({
+				key: k,
+				value: values[j] ?? ""
+			}));
+		} else if (kind === "graph") {
+			if (values.length || !base) s.nodes = values;
+			if (sh.edges || !base) s.edges = list(sh.edges).map((e) => e.split("-").map((x) => x.trim())).filter((e) => e.length === 2);
+			s.directed = s.directed ?? false;
+		} else if (kind === "value" || kind === "text") {
+			if (sh.values !== void 0 || !base) {
+				if (kind === "value") s.value = text(sh.values ?? "");
+				else s.text = text(sh.values ?? "", 80);
+			}
+		} else if (kind !== "tree" && (values.length || !base)) s.items = values;
+		if (kind === "heap" && (sh.order === "max" || sh.order === "min")) s.order = sh.order;
+		items.push(s);
+	}
+	const ids = new Set(items.map((s) => String(s.id)));
+	const steps = [];
+	for (const [i, st] of (out.steps ?? []).slice(0, ANIM_LIMITS.steps).entries()) {
+		if (!isObj$2(st)) continue;
+		const say = text(st.say, ANIM_LIMITS.say);
+		const op = text(st.action).toLowerCase();
+		const actions = [];
+		if (op && op !== "none") {
+			const target = text(st.target);
+			if (!(GENERIC.includes(op) || Object.values(OPERATIONS).some((ops) => ops.includes(op)))) problems.push(`step ${i + 1}: unknown action "${op}"`);
+			else if (!GENERIC.includes(op) && !ids.has(target)) problems.push(`step ${i + 1}: "${target}" is not a shape of the scene`);
+			else actions.push({
+				op,
+				target,
+				targets: list(st.targets),
+				index: int(st.index),
+				index2: int(st.index2),
+				value: text(st.value),
+				key: text(st.key),
+				...TONES$1.includes(st.tone) ? { tone: st.tone } : {},
+				expect: st.expect ? list(st.expect) : null
+			});
+		}
+		if (!say && !actions.length && !st.go) continue;
+		steps.push({
+			say,
+			actions,
+			...st.speaker ? { speaker: text(st.speaker) } : {},
+			...st.save && ID.test(st.save) ? { save: st.save } : {},
+			...st.go && ID.test(st.go) ? { go: st.go } : {}
+		});
+	}
+	const layout = out.layout === "row" ? "row" : "column";
+	return {
+		animation: {
+			...out.title ? { title: text(out.title, 80) } : {},
+			scene: {
+				layout,
+				gap: "md",
+				align: "start",
+				items
+			},
+			steps
+		},
+		problems
+	};
+}
+//#endregion
+//#region src/structure/animation-view.ts
+/**
+* Structural diagrams, animated on screen: a planned animation (animation.ts) drawn with the same renderer as every
+* diagram (layout.ts, view.ts `draw`), each frame laid out in full, and the change from one frame to the next shown
+* by identity: an element in both moves from where it was to where it is (and changes colour), one that appears
+* fades in, one that goes fades out. The browser interpolates (Web Animations API); nothing is computed per frame.
+*
+* Every frame of the animation is laid out up front, so the drawing keeps one scale throughout (the union of all
+* frames) and one place: a frame whose layout moved as a whole (a pointer added above it, a wider label) is shifted
+* back so what stays, stays.
+*/
+var NS = "http://www.w3.org/2000/svg";
+/** What makes two drawn parts "the same thing" across frames: whose, what, and which of its kind. */
+function keysOf(prims) {
+	const seen = /* @__PURE__ */ new Map();
+	return prims.map((p) => {
+		const own = ownerOf(p);
+		if (isGap(own)) return "";
+		const cls = p.cls.split(/\s+/).filter((c) => c && !/^(tone-|hl)/.test(c)).join(".");
+		const base = `${own}|${p.t}|${cls}`;
+		const n = seen.get(base) ?? 0;
+		seen.set(base, n + 1);
+		return `${base}|${n}`;
+	});
+}
+/** Where a part is, for the move, and what it is apart from where (its size, its text): moved only when equal. */
+function placeOf(p) {
+	switch (p.t) {
+		case "circle": return {
+			x: p.cx,
+			y: p.cy
+		};
+		case "path": return p.pts[0] ?? {
+			x: 0,
+			y: 0
+		};
+		default: return {
+			x: p.x,
+			y: p.y
+		};
+	}
+}
+function shapeOf(p) {
+	switch (p.t) {
+		case "rect": return `r${Math.round(p.w)}x${Math.round(p.h)}`;
+		case "circle": return `c${Math.round(p.r)}`;
+		case "text": return `t${p.text}`;
+		case "math": return `m${p.tex}`;
+		case "path": {
+			const o = p.pts[0];
+			return `p${p.kind}:${p.pts.map((q) => `${Math.round(q.x - o.x)},${Math.round(q.y - o.y)}`).join(" ")}`;
+		}
+	}
+}
+var median = (xs) => {
+	const s = [...xs].sort((a, b) => a - b);
+	return s.length ? s[Math.floor(s.length / 2)] : 0;
+};
+/** Draw `plan` into `host`, at its first frame. */
+function createAnimationStage(host, plan, measure = pageMeasure(host)) {
+	host.classList.add("sv-host", "sv-anim-host");
+	const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+	const laid = [];
+	for (const f of plan.frames) {
+		const n = normalizeDiagram(f.diagram);
+		const layout = n.diagram ? layoutDiagram(n.diagram, measure) : {
+			w: 0,
+			h: 0,
+			prims: [],
+			anchors: /* @__PURE__ */ new Map(),
+			joins: /* @__PURE__ */ new Map()
+		};
+		const keys = keysOf(layout.prims), pos = layout.prims.map(placeOf), shape = layout.prims.map(shapeOf);
+		const prev = laid[laid.length - 1];
+		let off = {
+			x: 0,
+			y: 0
+		};
+		if (prev) {
+			const at = new Map(prev.keys.map((k, i) => [k, i]));
+			const dx = [], dy = [];
+			keys.forEach((k, i) => {
+				const j = k ? at.get(k) : void 0;
+				if (j !== void 0 && prev.shape[j] === shape[i]) {
+					dx.push(prev.pos[j].x + prev.off.x - pos[i].x);
+					dy.push(prev.pos[j].y + prev.off.y - pos[i].y);
+				}
+			});
+			off = dx.length ? {
+				x: median(dx),
+				y: median(dy)
+			} : prev.off;
+		}
+		laid.push({
+			layout,
+			keys,
+			pos,
+			shape,
+			off
+		});
+	}
+	const x0 = Math.min(0, ...laid.map((l) => l.off.x)), y0 = Math.min(0, ...laid.map((l) => l.off.y));
+	const x1 = Math.max(1, ...laid.map((l) => l.off.x + l.layout.w)), y1 = Math.max(1, ...laid.map((l) => l.off.y + l.layout.h));
+	const box = `${x0} ${y0} ${x1 - x0} ${y1 - y0}`;
+	const figure = document.createElement("figure");
+	figure.className = "sv-figure sv-anim";
+	if (plan.title) {
+		const t = document.createElement("figcaption");
+		t.className = "sv-title";
+		t.textContent = plan.title;
+		figure.append(t);
+	}
+	const frameBox = document.createElement("div");
+	frameBox.className = "sv-anim-frame";
+	figure.append(frameBox);
+	host.replaceChildren(figure);
+	let shown = -1, svg = null, els = [], run = 0;
+	const live = [];
+	/** Frame k as an SVG: its parts, each classed for what it is (a gap, reserved room, hidden). */
+	function render(k) {
+		const l = laid[k], hidden = plan.frames[k].hidden;
+		const s = document.createElementNS(NS, "svg");
+		s.setAttribute("viewBox", box);
+		s.setAttribute("class", "sv-svg");
+		s.setAttribute("role", "img");
+		s.setAttribute("aria-label", plan.title ?? "Animated structure diagram");
+		s.style.width = `${Math.round((x1 - x0) * 1.35)}px`;
+		const g = document.createElementNS(NS, "g");
+		g.setAttribute("transform", `translate(${l.off.x},${l.off.y})`);
+		const drawn = l.layout.prims.map((p) => {
+			const e = draw(p), own = ownerOf(p), el = elementOf(own);
+			if (isPadding(own)) e.classList.add("sv-anim-pad");
+			if (isGap(own)) e.classList.add("sv-anim-gap");
+			if (hidden.some((h) => el === h || el.startsWith(`${h}.`))) e.classList.add("sv-concealed");
+			return e;
+		});
+		g.append(...drawn);
+		s.append(g);
+		return {
+			svg: s,
+			els: drawn
+		};
+	}
+	function stopAll() {
+		run++;
+		for (const a of live.splice(0)) a.cancel();
+	}
+	function put(k) {
+		const r = render(k);
+		frameBox.replaceChildren(r.svg);
+		svg = r.svg;
+		els = r.els;
+		shown = k;
+	}
+	const anim = (e, kf, ms, delay = 0) => {
+		const a = e.animate(kf, {
+			duration: reduced ? 0 : ms,
+			delay: reduced ? 0 : delay,
+			easing: "ease-in-out",
+			fill: "backwards"
+		});
+		live.push(a);
+		return a.finished.catch(() => void 0);
+	};
+	/** From the frame shown to frame k, as its plan says (moved, faded, or set at once). */
+	async function to(k, mine) {
+		const from = shown, f = plan.frames[k], a = laid[from], b = laid[k];
+		const old = {
+			svg,
+			els
+		};
+		const next = render(k);
+		if (!a || !old.svg || f.via === "jump") {
+			next.svg.classList.add("sv-anim-over");
+			frameBox.append(next.svg);
+			await Promise.all([anim(next.svg, [{ opacity: 0 }, { opacity: 1 }], f.ms), old.svg ? anim(old.svg, [{ opacity: 1 }, { opacity: 0 }], f.ms) : null]);
+			if (mine !== run) return;
+			next.svg.classList.remove("sv-anim-over");
+			frameBox.replaceChildren(next.svg);
+			svg = next.svg;
+			els = next.els;
+			shown = k;
+			return;
+		}
+		const before = old.els.map((e) => {
+			const cs = getComputedStyle(e);
+			return {
+				fill: cs.fill,
+				stroke: cs.stroke,
+				opacity: cs.opacity
+			};
+		});
+		const at = new Map(a.keys.map((key, i) => [key, i]));
+		const kept = /* @__PURE__ */ new Set();
+		frameBox.replaceChildren(next.svg);
+		svg = next.svg;
+		els = next.els;
+		shown = k;
+		const moves = [];
+		b.keys.forEach((key, i) => {
+			const j = key ? at.get(key) : void 0, e = next.els[i];
+			if (j === void 0 || a.shape[j] !== b.shape[i]) {
+				moves.push(anim(e, [{ opacity: 0 }, { opacity: 1 }], f.ms));
+				return;
+			}
+			kept.add(j);
+			const dx = a.pos[j].x + a.off.x - b.pos[i].x - b.off.x, dy = a.pos[j].y + a.off.y - b.pos[i].y - b.off.y;
+			const now = getComputedStyle(e), was = before[j];
+			const kf0 = {}, kf1 = {};
+			if (Math.abs(dx) > .5 || Math.abs(dy) > .5) {
+				kf0.transform = `translate(${dx}px, ${dy}px)`;
+				kf1.transform = "translate(0px, 0px)";
+			}
+			if (was.fill !== now.fill) {
+				kf0.fill = was.fill;
+				kf1.fill = now.fill;
+			}
+			if (was.stroke !== now.stroke) {
+				kf0.stroke = was.stroke;
+				kf1.stroke = now.stroke;
+			}
+			if (Object.keys(kf0).length) moves.push(anim(e, [kf0, kf1], f.ms));
+		});
+		const ghosts = document.createElementNS(NS, "g");
+		ghosts.setAttribute("transform", `translate(${a.off.x},${a.off.y})`);
+		old.els.forEach((e, j) => {
+			if (!kept.has(j) && !e.classList.contains("sv-anim-pad") && !e.classList.contains("sv-concealed")) ghosts.append(e.cloneNode(true));
+		});
+		if (ghosts.childElementCount) {
+			next.svg.prepend(ghosts);
+			moves.push(anim(ghosts, [{ opacity: 1 }, { opacity: 0 }], f.ms * .8).then(() => ghosts.remove()));
+		}
+		await Promise.all(moves);
+	}
+	put(0);
+	return {
+		plan,
+		async play(step) {
+			const s = plan.steps[step];
+			if (!s) return;
+			stopAll();
+			const mine = run;
+			if (shown !== s.from) put(s.from);
+			for (let k = s.from + 1; k <= s.to; k++) {
+				if (mine !== run) return;
+				await to(k, mine);
+			}
+		},
+		show(step) {
+			stopAll();
+			put(step < 0 ? 0 : plan.steps[step]?.to ?? 0);
+		},
+		stop() {
+			stopAll();
+		}
+	};
+}
+//#endregion
+//#region src/structure/animation-store.ts
+var DB_NAME$3 = "algebench-animations";
+var DB_VERSION$3 = 1;
+var STORE$3 = "pinned";
+var whereOf = (at) => `${at.lesson}|${at.place}`;
+function promised$3(req) {
+	return new Promise((resolve, reject) => {
+		req.onsuccess = () => resolve(req.result);
+		req.onerror = () => reject(req.error);
+	});
+}
+function done$3(tx) {
+	return new Promise((resolve, reject) => {
+		tx.oncomplete = () => resolve();
+		tx.onerror = () => reject(tx.error);
+		tx.onabort = () => reject(tx.error ?? /* @__PURE__ */ new Error("transaction aborted"));
+	});
+}
+var usable = (r) => {
+	const o = r;
+	return !!o && typeof o.id === "string" && typeof o.where === "string" && !!o.animation && Array.isArray(o.animation.steps);
+};
+function createAnimationStore(factory = globalThis.indexedDB) {
+	let db = null;
+	const conn = () => {
+		if (!factory) return Promise.reject(/* @__PURE__ */ new Error("IndexedDB is not available in this browser"));
+		db ??= (() => {
+			const req = factory.open(DB_NAME$3, DB_VERSION$3);
+			req.onupgradeneeded = () => {
+				const d = req.result;
+				if (!d.objectStoreNames.contains(STORE$3)) d.createObjectStore(STORE$3, { keyPath: "id" }).createIndex("where", "where");
+			};
+			return promised$3(req);
+		})().then((d) => {
+			d.onversionchange = () => {
+				d.close();
+				db = null;
+			};
+			d.onclose = () => {
+				db = null;
+			};
+			return d;
+		}, (e) => {
+			db = null;
+			throw e;
+		});
+		return db;
+	};
+	return {
+		async list(at) {
+			return (await promised$3((await conn()).transaction(STORE$3, "readonly").objectStore(STORE$3).index("where").getAll(whereOf(at)))).filter(usable).sort((a, b) => b.savedAt - a.savedAt);
+		},
+		async save(rec) {
+			const tx = (await conn()).transaction(STORE$3, "readwrite");
+			tx.objectStore(STORE$3).put(rec);
+			await done$3(tx);
+		},
+		async delete(id) {
+			const tx = (await conn()).transaction(STORE$3, "readwrite");
+			tx.objectStore(STORE$3).delete(id);
+			await done$3(tx);
+		}
+	};
+}
+/** The one store the app uses. */
+var animationStore = createAnimationStore();
+/** Dispatched on window when a pin is saved or removed, so the lists show it. */
+var PINNED_EVENT = "algebench:pinnedanimations";
+//#endregion
+//#region src/lesson-id.ts
+/**
+* A stable id for the lesson open now, for what the reader keeps per lesson (watches, Type along attempts): the
+* lesson file's path under scenes/ without `.json` (`draft/graph-algorithms`, `conditional-probability`), else its
+* title (an uploaded lesson with no path). The title is shown to people; the id survives a retitle.
+*/
+function lessonIdFrom(path, title) {
+	return path.replace(/\\/g, "/").replace(/^(.*\/)?scenes\//, "").replace(/^\/+/, "").replace(/\.json$/i, "") || title;
+}
+function lessonId() {
+	return lessonIdFrom(state.currentSceneSourcePath || "", lessonTitle());
+}
+/** Keys the lesson's records may still be under, oldest schemes first: its title, and its path before `scenes/` was
+*  stripped from relative paths. Read to move them to lessonId(). */
+function formerLessonKeys() {
+	const id = lessonId();
+	return [lessonTitle(), `scenes/${id}`].filter((k) => k && k !== id);
+}
+/** The lesson's title: how records were keyed before they had ids. */
+function lessonTitle() {
+	return String(state.lessonSpec?.title ?? "");
+}
+//#endregion
+//#region src/structure/animation-present.ts
+/**
+* Animation Presentation, as both presentation surfaces play it: the chat's walk-through (presenter.ts, over the
+* view) and Type along's (code-practice.ts, over the code). A beat or step that asks for an animation (`animate`:
+* what to show) has it planned by the one shared expert (`structure_animation`), validated and planned here
+* (animation.ts), and played in an overlay over the surface (animation-view.ts), each of its steps said in the
+* surface's own voice while its frames play. The overlay goes when the presentation ends or is closed; nothing it
+* shows touches the lesson's diagram, Visual Cue, the code or the run.
+*/
+/** Ask for an animation and plan it: the plan, or why there is none. Asked once per ask (a replay reuses it). */
+async function requestAnimation(ask) {
+	try {
+		const out = await invokeExpert("structure_animation", {
+			topic: ask.topic.slice(0, 1e3),
+			context: (ask.context ?? "").slice(0, 8e3),
+			...ask.structure && typeof ask.structure === "object" ? { structure: ask.structure } : {}
+		});
+		if (!out.result) return {
+			plan: null,
+			reason: out.reason ?? "No animation came back."
+		};
+		const { animation, problems } = animationFromExpert(out.result, ask.structure);
+		const plan = planAnimation(animation);
+		plan.problems.unshift(...problems);
+		if (plan.problems.length) console.info("[animation] problems", plan.problems);
+		return plan.steps.length ? { plan } : {
+			plan: null,
+			reason: "The animation had nothing to show."
+		};
+	} catch (e) {
+		return {
+			plan: null,
+			reason: e.message
+		};
+	}
+}
+var barButton = (cls, icon, label) => {
+	const b = document.createElement("button");
+	b.type = "button";
+	b.className = `sv-anim-btn ${cls}`;
+	b.innerHTML = icon;
+	b.title = label;
+	b.setAttribute("aria-label", label);
+	return b;
+};
+var sourceJson = (plan) => JSON.stringify(plan.source ?? {
+	title: plan.title,
+	steps: plan.steps
+}, null, 2);
+/**
+* Open `plan` in a box inside `container`, as small as its scene: `place` puts it (and is called again when the
+* container resizes), so it sits where the surface wants it (beside the code it explains, scrolling with it; a
+* corner of the view) and never wider than the room there. Its title bar: copy its JSON, show its JSON ({}), pin it
+* (it stays, and is saved for where it was shown), close it.
+*/
+function openAnimationOverlay(container, plan, place, opts = {}) {
+	container.querySelectorAll(":scope > .sv-anim-overlay:not(.pinned)").forEach((o) => o.remove());
+	const el = document.createElement("div");
+	el.className = "sv-anim-overlay";
+	el.setAttribute("role", "region");
+	el.setAttribute("aria-label", plan.title ? `Animation: ${plan.title}` : "Animation");
+	const bar = document.createElement("div");
+	bar.className = "sv-anim-bar";
+	const title = document.createElement("span");
+	title.className = "sv-anim-title";
+	title.textContent = plan.title ?? "Animation";
+	const tag = document.createElement("span");
+	tag.className = "sv-anim-tag";
+	tag.textContent = "illustration";
+	tag.title = "An example to explain the idea, not your code running";
+	const tools = document.createElement("span");
+	tools.className = "sv-anim-tools";
+	const copy = barButton("sv-anim-copy", COPY_ICON, "Copy the animation as JSON");
+	const json = barButton("sv-anim-json", BRACES_ICON, "Show the animation as JSON");
+	json.setAttribute("aria-pressed", "false");
+	const pin = barButton("sv-anim-pin", PIN_ICON, "");
+	const x = document.createElement("button");
+	x.type = "button";
+	x.className = "sv-anim-close";
+	x.textContent = "×";
+	x.title = "Close the animation";
+	x.setAttribute("aria-label", x.title);
+	tools.append(copy, json, pin, x);
+	bar.append(title, tag, tools);
+	const body = document.createElement("div");
+	body.className = "sv-anim-body";
+	const code = document.createElement("pre");
+	code.className = "sv-anim-json-view";
+	code.hidden = true;
+	const caption = document.createElement("div");
+	caption.className = "sv-anim-caption";
+	caption.hidden = true;
+	el.append(bar, body, code, caption);
+	container.append(el);
+	const stage = createAnimationStage(body, plan);
+	place(el);
+	let copyReset;
+	copy.addEventListener("click", () => {
+		navigator.clipboard.writeText(sourceJson(plan)).then(() => {
+			copy.innerHTML = COPIED_ICON;
+			copy.classList.add("copied");
+			clearTimeout(copyReset);
+			copyReset = window.setTimeout(() => {
+				copy.innerHTML = COPY_ICON;
+				copy.classList.remove("copied");
+			}, 1200);
+		}, () => {
+			copy.title = "Copy failed: the browser blocked the clipboard";
+		});
+	});
+	json.addEventListener("click", () => {
+		const on = !el.classList.contains("sv-anim-showing-json");
+		if (on) code.textContent = sourceJson(plan);
+		code.hidden = !on;
+		body.hidden = on;
+		json.setAttribute("aria-pressed", String(on));
+		el.classList.toggle("sv-anim-showing-json", on);
+		json.title = on ? "Show the animation" : "Show the animation as JSON";
+	});
+	let record = opts.pinned ?? null;
+	const paintPin = () => {
+		const on = !!record || el.classList.contains("pinned");
+		el.classList.toggle("pinned", on);
+		pin.setAttribute("aria-pressed", String(on));
+		if (record) el.dataset.pin = record.id;
+		else delete el.dataset.pin;
+		pin.title = on ? "Unpin: it closes with the presentation, and is no longer kept here" : opts.at ? "Pin: keep it on screen, and saved for this step" : "Pin: keep it on screen";
+	};
+	if (record) el.classList.add("pinned");
+	paintPin();
+	pin.addEventListener("click", () => {
+		const on = !el.classList.contains("pinned");
+		el.classList.toggle("pinned", on);
+		if (on && opts.at && plan.source) {
+			const at = opts.at;
+			record = {
+				id: `anim-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
+				lesson: at.lesson,
+				place: at.place,
+				where: whereOf(at),
+				title: plan.title ?? "Animation",
+				animation: plan.source,
+				savedAt: Date.now()
+			};
+			animationStore.save(record).then(() => window.dispatchEvent(new CustomEvent(PINNED_EVENT)), (e) => console.info("[animation] not saved", e));
+		} else if (!on && record) {
+			const id = record.id;
+			record = null;
+			animationStore.delete(id).then(() => window.dispatchEvent(new CustomEvent(PINNED_EVENT)), (e) => console.info("[animation] not removed", e));
+		}
+		paintPin();
+	});
+	let moved = false;
+	const watch = new ResizeObserver(() => {
+		if (!closed && !moved) place(el);
+	});
+	watch.observe(container);
+	bar.title = "Drag to move";
+	bar.addEventListener("pointerdown", (e) => {
+		if (e.target.closest("button") || e.button !== 0) return;
+		e.preventDefault();
+		bar.setPointerCapture(e.pointerId);
+		el.classList.add("dragging");
+		const x0 = e.clientX, y0 = e.clientY, left0 = el.offsetLeft, top0 = el.offsetTop;
+		const move = (ev) => {
+			moved = true;
+			const left = Math.max(0, Math.min(container.scrollWidth - 40, left0 + ev.clientX - x0));
+			const top = Math.max(0, Math.min(container.scrollHeight - 24, top0 + ev.clientY - y0));
+			Object.assign(el.style, {
+				left: `${left}px`,
+				top: `${top}px`
+			});
+		};
+		const up = () => {
+			bar.removeEventListener("pointermove", move);
+			el.classList.remove("dragging");
+		};
+		bar.addEventListener("pointermove", move);
+		bar.addEventListener("pointerup", up, { once: true });
+		bar.addEventListener("pointercancel", up, { once: true });
+	});
+	let closed = false;
+	const close = (force = false) => {
+		if (closed || !force && el.classList.contains("pinned")) return;
+		closed = true;
+		watch.disconnect();
+		stage.stop();
+		el.classList.add("closing");
+		window.setTimeout(() => el.remove(), 250);
+		opts.onClose?.();
+	};
+	x.addEventListener("click", () => close(true));
+	return {
+		el,
+		stage,
+		close,
+		get closed() {
+			return closed;
+		},
+		get pinned() {
+			return el.classList.contains("pinned");
+		}
+	};
+}
+/** Where the learner is now (the lesson, its scene and step): what a pin is saved for and the lists show. */
+function animationPlaceNow() {
+	if (!state.lessonSpec) return null;
+	return {
+		lesson: lessonId(),
+		place: `${state.currentSceneIndex}/${state.currentStepIndex}`
+	};
+}
+/** Where an animation sits over the 3D view: its top-left corner, under the view's own toolbar, never larger than the view. */
+function placeInView(host) {
+	return (el) => Object.assign(el.style, {
+		left: "12px",
+		top: "60px",
+		maxWidth: `${Math.max(200, host.clientWidth - 24)}px`,
+		maxHeight: `${Math.max(160, host.clientHeight - 72)}px`
+	});
+}
+/** A pinned animation brought back: planned again from what was kept. */
+function planPinned(rec) {
+	return planAnimation(rec.animation);
+}
+/** Bring a pinned animation back into `container`, pinned, and play it once (words as captions). */
+function bringBackAnimation(rec, container, place) {
+	document.querySelectorAll(`.sv-anim-overlay[data-pin="${CSS.escape(rec.id)}"]`).forEach((o) => o.remove());
+	const o = openAnimationOverlay(container, planPinned(rec), place, {
+		pinned: rec,
+		at: {
+			lesson: rec.lesson,
+			place: rec.place
+		}
+	});
+	replayAnimation(o);
+	return o;
+}
+/**
+* Play a brought-back animation: each step's frames while its words are said in the chat's voice (as its own
+* speaker, `animation`) and shown under the drawing, the next step starting when both are done. Closing the card stops
+* its voice; anyone else starting to speak (the chat, Type along, a walk-through) stops the replay where it is.
+*/
+async function replayAnimation(o) {
+	const cap = o.el.querySelector(".sv-anim-caption");
+	let cut = false, speaking = false;
+	const other = (e) => {
+		if (e.detail?.owner !== OWNER) {
+			cut = true;
+			o.stage.stop();
+		}
+	};
+	window.addEventListener("algebench:voice", other);
+	const stopVoice = () => {
+		if (speaking) {
+			speaking = false;
+			window.algebenchStopSpeech?.();
+		}
+	};
+	o.el.querySelector(".sv-anim-close")?.addEventListener("click", stopVoice, { once: true });
+	const steps = o.stage.plan.steps;
+	try {
+		for (const [i, s] of steps.entries()) {
+			if (o.closed || cut) return;
+			if (cap) {
+				cap.hidden = !s.say;
+				cap.textContent = s.say;
+			}
+			const next = steps[i + 1]?.say;
+			if (next) window.algebenchPrepareSpeech?.(next);
+			const said = !s.say ? new Promise((res) => window.setTimeout(res, 400)) : window.algebenchSpeakText ? new Promise((res) => {
+				speaking = true;
+				window.algebenchSpeakText(s.say, () => {
+					speaking = false;
+					res();
+				}, OWNER);
+			}) : new Promise((res) => window.setTimeout(res, Math.min(6e3, 900 + s.say.split(/\s+/).length * 280)));
+			await Promise.all([o.stage.play(i), said]);
+		}
+	} finally {
+		window.removeEventListener("algebench:voice", other);
+		if (o.closed) stopVoice();
+	}
+}
+var OWNER = "animation";
+/**
+* A ⋯ button listing the animations pinned where `at()` says (none: it hides), each brought back by `open`, or
+* removed. Lists again when a pin changes and on `refresh()` (the step changed).
+*/
+function pinnedAnimationsButton(at, open) {
+	const wrap = document.createElement("span");
+	wrap.className = "sv-pinned";
+	wrap.hidden = true;
+	const btn = barButton("sv-pinned-btn", MORE_ICON, "Pinned animations for this step");
+	btn.setAttribute("aria-haspopup", "menu");
+	btn.setAttribute("aria-expanded", "false");
+	const count = document.createElement("span");
+	count.className = "sv-pinned-count";
+	btn.append(count);
+	const menu = document.createElement("div");
+	menu.className = "sv-pinned-menu";
+	menu.setAttribute("role", "menu");
+	menu.hidden = true;
+	wrap.append(btn, menu);
+	let recs = [], seq = 0;
+	const show = (on) => {
+		menu.hidden = !on;
+		btn.setAttribute("aria-expanded", String(on));
+	};
+	function paint() {
+		wrap.hidden = !recs.length;
+		count.textContent = recs.length ? String(recs.length) : "";
+		if (!recs.length) show(false);
+		menu.replaceChildren(...recs.map((r) => {
+			const row = document.createElement("div");
+			row.className = "sv-pinned-row";
+			const item = document.createElement("button");
+			item.type = "button";
+			item.className = "sv-pinned-item";
+			item.setAttribute("role", "menuitem");
+			const name = document.createElement("span");
+			name.textContent = r.title;
+			const when = document.createElement("small");
+			when.textContent = new Date(r.savedAt).toLocaleString(void 0, {
+				month: "short",
+				day: "numeric",
+				hour: "2-digit",
+				minute: "2-digit"
+			});
+			item.append(name, when);
+			item.title = "Bring it back";
+			item.addEventListener("click", (e) => {
+				e.stopPropagation();
+				show(false);
+				open(r);
+			});
+			const del = document.createElement("button");
+			del.type = "button";
+			del.className = "sv-pinned-del";
+			del.textContent = "×";
+			del.title = "Remove this pin";
+			del.setAttribute("aria-label", del.title);
+			del.addEventListener("click", (e) => {
+				e.stopPropagation();
+				animationStore.delete(r.id).then(() => {
+					document.querySelectorAll(".sv-anim-overlay.pinned").forEach((o) => o.dataset.pin === r.id && o.querySelector(".sv-anim-pin")?.click());
+					window.dispatchEvent(new CustomEvent(PINNED_EVENT));
+				});
+			});
+			row.append(item, del);
+			return row;
+		}));
+	}
+	function refresh() {
+		const where = at(), mine = ++seq;
+		if (!where) {
+			recs = [];
+			paint();
+			return;
+		}
+		animationStore.list(where).then((r) => {
+			if (mine === seq) {
+				recs = r;
+				paint();
+			}
+		}, () => {
+			if (mine === seq) {
+				recs = [];
+				paint();
+			}
+		});
+	}
+	btn.addEventListener("click", (e) => {
+		e.stopPropagation();
+		show(menu.hidden !== false);
+	});
+	document.addEventListener("click", (e) => {
+		if (!wrap.contains(e.target)) show(false);
+	});
+	for (const ev of [
+		PINNED_EVENT,
+		"algebench:stepchange",
+		"algebench:navchange",
+		"algebench:lessonload"
+	]) window.addEventListener(ev, refresh);
+	refresh();
+	return {
+		el: wrap,
+		refresh
+	};
+}
+/**
+* Play every step: its frames and its words together, the next starting when both are done (the surface's `say`
+* resolves when the words are said). `alive` throws or returns false once the presentation is stopped.
+*/
+async function playAnimation(o, say, alive) {
+	const steps = o.stage.plan.steps;
+	for (const [i, s] of steps.entries()) {
+		if (o.closed || !alive()) return;
+		await Promise.all([o.stage.play(i), s.say ? say(s.say, s.speaker, steps[i + 1]?.say) : null]);
+	}
+}
+/** A diagram's shapes in a line each (id, kind, label, first values): enough for a presenter to ask for an animation
+*  that reuses them, without the whole diagram (that goes to the animation expert itself). */
+function structureSummary(json) {
+	const out = [];
+	const walk = (items) => {
+		if (!Array.isArray(items)) return;
+		for (const s of items) {
+			if (typeof s !== "object" || s === null) continue;
+			const o = s;
+			if (o.kind === "group") {
+				walk(o.items);
+				continue;
+			}
+			if (!o.id || out.length >= 24) continue;
+			const vals = Array.isArray(o.items) ? o.items : Array.isArray(o.entries) ? o.entries.map((e) => e.key) : Array.isArray(o.nodes) ? o.nodes : [];
+			const shown = vals.slice(0, 6).map((v) => typeof v === "object" && v !== null ? v.value ?? "…" : v).join(", ");
+			out.push(`${String(o.id)}: ${String(o.kind)}${o.label ? ` "${String(o.label)}"` : ""}${shown ? ` [${shown}${vals.length > 6 ? ", …" : ""}]` : ""}`);
+		}
+	};
+	if (typeof json === "object" && json !== null) walk(json.items);
+	return out.join("\n");
 }
 //#endregion
 //#region src/code-highlight.ts
@@ -31622,29 +33311,6 @@ function createWatchStore(factory = globalThis.indexedDB) {
 	};
 }
 //#endregion
-//#region src/lesson-id.ts
-/**
-* A stable id for the lesson open now, for what the reader keeps per lesson (watches, Type along attempts): the
-* lesson file's path under scenes/ without `.json` (`draft/graph-algorithms`, `conditional-probability`), else its
-* title (an uploaded lesson with no path). The title is shown to people; the id survives a retitle.
-*/
-function lessonIdFrom(path, title) {
-	return path.replace(/\\/g, "/").replace(/^(.*\/)?scenes\//, "").replace(/^\/+/, "").replace(/\.json$/i, "") || title;
-}
-function lessonId() {
-	return lessonIdFrom(state.currentSceneSourcePath || "", lessonTitle());
-}
-/** Keys the lesson's records may still be under, oldest schemes first: its title, and its path before `scenes/` was
-*  stripped from relative paths. Read to move them to lessonId(). */
-function formerLessonKeys() {
-	const id = lessonId();
-	return [lessonTitle(), `scenes/${id}`].filter((k) => k && k !== id);
-}
-/** The lesson's title: how records were keyed before they had ids. */
-function lessonTitle() {
-	return String(state.lessonSpec?.title ?? "");
-}
-//#endregion
 //#region src/code-jump.ts
 /**
 * The executing line's move, drawn in the code panel's gutter: when one marked line gives way to another in the
@@ -31869,8 +33535,6 @@ function codeFullscreen$1(button) {
 	paint();
 	return set;
 }
-var COPY_ICON = "<svg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" aria-hidden=\"true\"><rect x=\"9\" y=\"9\" width=\"11\" height=\"11\" rx=\"2\"/><path d=\"M5 15V6a2 2 0 0 1 2-2h8\"/></svg>";
-var COPIED_ICON = "<svg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" aria-hidden=\"true\"><path d=\"M5 12.5l4.5 4.5L19 7.5\"/></svg>";
 /** A button that puts text() on the clipboard, its icon a ✓ for a moment after. */
 function copyButton(className, label, text) {
 	const button = document.createElement("button");
@@ -32046,6 +33710,12 @@ function setupCodePanel() {
 		else veilNote.remove();
 	}
 	window.addEventListener("algebench:structurereveal", () => paintStructureVeil());
+	const pinnedList = pinnedAnimationsButton(animationPlaceNow, (rec) => {
+		const host = document.getElementById("viewport");
+		if (!host) return;
+		bringBackAnimation(rec, host, placeInView(host));
+	});
+	pinnedList.el.classList.add("code-structure-pinned");
 	/** The open file's diagram; redrawn only when the file (or its diagram) changes, so scrolling stays put. */
 	function renderStructurePane() {
 		const diagram = selected?.structure;
@@ -32055,11 +33725,12 @@ function setupCodePanel() {
 			const empty = document.createElement("div");
 			empty.className = "code-structure-empty";
 			empty.textContent = selected ? `No structure diagram for ${selected.path}.` : "Open a code file to see its structure.";
-			structPane.replaceChildren(empty);
+			structPane.replaceChildren(empty, pinnedList.el);
 			drawnDiagram = null;
 			return;
 		}
 		drawnDiagram = renderStructure(structPane, diagram);
+		structPane.prepend(pinnedList.el);
 		paintStructureVeil();
 	}
 	const title = document.createElement("div");
@@ -37029,10 +38700,12 @@ function describeView(question, codeMode = "off") {
 		(scene?.markdown ?? "").slice(0, 3500)
 	].filter(Boolean).join("\n");
 	const rt = ctx?.runtime;
+	const shapes = structureSummary(codeView()?.file.structure);
 	const view = [
 		rt?.currentCaption ? `Caption: ${rt.currentCaption}` : "",
 		rt?.screenValues?.length ? `Values on screen:\n${rt.screenValues.join("\n")}` : "",
-		rt?.simulationState ? `State:\n${rt.simulationState.slice(0, 2500)}` : ""
+		rt?.simulationState ? `State:\n${rt.simulationState.slice(0, 2500)}` : "",
+		shapes ? `The code's structure diagram (an animation may reuse these shapes):\n${shapes}` : ""
 	].filter(Boolean).join("\n");
 	const frames = [];
 	const s = playbackSlider(), m = /dataTable\(\s*'([^']+)'\s*,\s*frame\s*,\s*'([^']+)'\s*\)/.exec(step?.descriptionExpr ?? "");
@@ -37185,6 +38858,11 @@ async function presentQuestion(question, { joinHistory = true, narrating = false
 			frame: -1,
 			slider: ""
 		})) : out.result.steps, start.cast);
+		for (const b of steps) if (b.animate?.trim()) b._anim = requestAnimation({
+			topic: b.animate,
+			context: animationContext(question, b.say),
+			structure: codeView()?.file.structure
+		});
 		const said = transcript(body, await playBeats(steps, body, r, (beats) => {
 			heard = beats;
 			onProgress?.(transcript(body, beats));
@@ -37217,6 +38895,10 @@ function begin(pause = true) {
 }
 function end(r) {
 	if (r !== run) return;
+	const shown = animations.splice(0);
+	if (shown.length) window.setTimeout(() => {
+		for (const o of shown) o.close();
+	}, ANIMATION_HOLD_MS);
 	markPlaying(null);
 	playing = false;
 	unhover();
@@ -37315,6 +38997,7 @@ async function playBeats(steps, body, r, onBeat, cast = []) {
 		if (beat.target) await holdOn(marked, markFor(beat), r, both, beat.color, beat.together?.length ? "" : beat.part);
 		else await both;
 		alive(r);
+		if (beat.animate?.trim()) await animateBeat(beat, body, r, speaker);
 		const wrote = [beat.write, ...beat.board ?? []].filter(Boolean);
 		const drew = (beat.draw?.elements ?? []).map((e) => LINKS.has(e.type) && e.start ? `${e.start} ${e.type === "line" || e.heads === "none" ? "-" : e.heads === "both" ? "<->" : e.heads === "start" ? "<-" : "->"} ${e.end}` : `${e.type} "${e.label || e.id || ""}"`);
 		const rubbed = beat.erase_draw?.length ? ` [erased: ${beat.erase_draw.join(", ")}]` : "";
@@ -37377,6 +39060,7 @@ function stopPresenting(voiceTaken = false) {
 	stopFetch?.();
 	markPlaying(null);
 	playing = false;
+	for (const o of animations.splice(0)) o.close();
 	unhover();
 	document.body.classList.remove("ai-presenting");
 	spotlightBeat = false;
@@ -37445,6 +39129,45 @@ function setupPresenter() {
 	window.addEventListener("algebench:voice", (e) => {
 		if (e.detail.owner !== "presenter") stopPresenting(true);
 	});
+}
+/** The animations on the view now, closed when their walk-through ends. */
+var animations = [];
+/** How long a finished animation stays on the view. */
+var ANIMATION_HOLD_MS = 2500;
+/** What the animation expert is told about where it plays: the lesson, the question and the beat around it. */
+function animationContext(question, said) {
+	const scene = sceneNow(), code = codeView();
+	return [
+		`Lesson: ${state.lessonSpec?.title ?? ""}`,
+		`Scene: ${scene?.title ?? ""}`,
+		`The learner asked: ${question}`,
+		`Just said: ${said}`,
+		code ? `Code (${code.file.path}):\n${code.file.source.split("\n").slice(code.from - 1, code.to).join("\n").slice(0, 3e3)}` : ""
+	].filter(Boolean).join("\n");
+}
+/** Play a beat's animation over the view, each of its steps said into the walk-through's message in the beat's voice. */
+async function animateBeat(beat, body, r, speaker) {
+	const got = await (beat._anim ??= requestAnimation({
+		topic: beat.animate,
+		context: animationContext("", beat.say),
+		structure: codeView()?.file.structure
+	}));
+	alive(r);
+	const host = document.getElementById("viewport");
+	if (!got.plan || !host) {
+		if (got.reason) console.info("[animation]", got.reason);
+		return;
+	}
+	const overlay = openAnimationOverlay(host, got.plan, placeInView(host), { at: animationPlaceNow() });
+	animations.push(overlay);
+	await playAnimation(overlay, async (text, _who, next) => {
+		const line = document.createElement("p");
+		line.className = "ai-present-line ai-present-anim";
+		body.append(line);
+		if (next) window.algebenchPrepareSpeech?.(next, voiceOf(speaker));
+		await speak$1(text, line, r, voiceOf(speaker));
+	}, () => r === run);
+	alive(r);
 }
 //#endregion
 //#region src/step-player.ts
@@ -43725,7 +45448,7 @@ var MNEMONIC_REQUEST = `${MNEMONIC_ASKED} One sentence that is easy to remember 
 var COMPLEXITY_REQUEST = "Reason through the runtime and space complexity, and explain it on the code.";
 /** What the Dry run preset asks: executing the code by hand, as a coder debugging it in their head. */
 var DRY_RUN_ASKED = "Dry-run my code: execute it step by step.";
-var DRY_RUN_REQUEST = `Dry-run my code in your head, typing nothing. Pick one small input that reaches every branch and first note the call with it beside the function header (\`bfs(3, adj, 0)\`). Then run the code in execution order, a step per line or decision, noting the values it changes beside the line (\`i = 2\`), replacing stale ones. Evaluate each condition on the real values. In a loop trace the first passes, skip the repeats, trace the last pass and the exit. Sketch the stack or data structure beside the code. Stop at a bug without fixing it. End with the result, checked.`;
+var DRY_RUN_REQUEST = `Dry-run my code in your head, typing nothing. Pick one small input that reaches every branch and first note the call with it beside the function header (\`bfs(3, adj, 0)\`). Then run the code in execution order, a step per line or decision, noting the values it changes beside the line (\`i = 2\`), replacing stale ones. Evaluate each condition on the real values. In a loop trace the first passes, skip the repeats, trace the last pass and the exit. Animate its data structure on that input (\`animate\`). Stop at a bug without fixing it. End with the result, checked.`;
 var HINT_LEVELS = [
 	{
 		level: "direct",
@@ -44011,7 +45734,8 @@ function setupCodePractice() {
 	const hintBtn = el("button", "cp-visual-hint");
 	hintBtn.type = "button";
 	hintBtn.innerHTML = `${ICON_HINT}<span>Hint</span>`;
-	visualBar.append(visualTitle, hintBtn, visualModes, dockBtn);
+	const pinnedList = pinnedAnimationsButton(animationPlaceNow, (rec) => bringBack(rec));
+	visualBar.append(visualTitle, pinnedList.el, hintBtn, visualModes, dockBtn);
 	const visualHost = el("div", "cp-visual-host");
 	const visualEmpty = el("div", "cp-visual-empty");
 	visualEmpty.hidden = true;
@@ -44620,6 +46344,7 @@ function setupCodePractice() {
 		render(false);
 		canvas.clear();
 		micro.clear();
+		closeAnimations();
 		clearQuestion();
 		closeAlternatives(false);
 		closeCompare(false);
@@ -45269,6 +46994,7 @@ function setupCodePractice() {
 	const visualSeen = () => !visual.hidden && !root.hidden && root.classList.contains("open") && !root.classList.contains("cp-code-folded");
 	/** Lays out the tabs, the docked panel and the editor for the code now, and draws what is revealed (or all of it). */
 	function paintVisual() {
+		pinnedList.refresh();
 		window.dispatchEvent(new CustomEvent("algebench:structurereveal"));
 		const v = visualOf(), on = !!v && focused;
 		const docked = on && visualDocked(), tab = on && !docked && prefs.visualTab === "visual";
@@ -47307,6 +49033,92 @@ function setupCodePractice() {
 		canvas.erase(step.erase_marks ?? []);
 		return canvas.play(step.draw ?? []);
 	};
+	const animationsShown = [];
+	const closeAnimations = () => {
+		for (const o of animationsShown.splice(0)) o.close();
+	};
+	const ANIMATION_HOLD_MS = 2e3;
+	/** What the animation expert is told about where it plays: the block, what the learner asked, the step around it. */
+	const animationContext = (said, asked) => [
+		`Type along: the learner types ${current?.file.path ?? "code"} from memory.`,
+		asked ? `The learner asked: ${asked}` : "",
+		`Just said: ${said}`,
+		`The code (reference):\n${block.slice(0, 3e3)}`,
+		input.value.trim() ? `What the learner has typed:\n${input.value.slice(0, 2e3)}` : ""
+	].filter(Boolean).join("\n");
+	async function animateStep(step, body, run, who) {
+		const got = await (step._anim ??= requestAnimation({
+			topic: step.animate,
+			context: animationContext(step.say, ""),
+			structure: visualOf()?.json
+		}));
+		if (assisting !== run) throw new Stopped();
+		if (!got.plan) {
+			if (got.reason) console.info("[animation]", got.reason);
+			return;
+		}
+		const [host, place] = animationSpot(step.select_line || input.value.slice(0, input.selectionStart).split("\n").length);
+		const overlay = openAnimationOverlay(host, got.plan, place, { at: animationPlaceNow() });
+		animationsShown.push(overlay);
+		try {
+			await playAnimation(overlay, async (text) => {
+				const line = el("div", "cp-assist-say cp-assist-anim");
+				body.append(line);
+				await say(text, line, run, who);
+			}, () => assisting === run);
+		} finally {
+			window.setTimeout(() => {
+				overlay.close();
+				const i = animationsShown.indexOf(overlay);
+				if (i >= 0) animationsShown.splice(i, 1);
+			}, assisting === run ? ANIMATION_HOLD_MS : 0);
+		}
+		if (assisting !== run) throw new Stopped();
+	}
+	const placeAtTop = (el) => Object.assign(el.style, {
+		left: "12px",
+		top: `${bodyEl.scrollTop + 8}px`,
+		maxWidth: `${Math.max(200, bodyEl.clientWidth - 24)}px`
+	});
+	/**
+	* Where an animation plays. Outside focus mode, over the main view (its top-left corner), as the chat's
+	* walk-through plays them: there is room there. In focus mode, where the code is all there is to see, in the code,
+	* as the presentation's other drawings are: beside the line it is about (below it when there is no room to its
+	* right), scrolling with the code. With the code folded away, at the top of Type along's body. Never in Visual Cue
+	* or the Structure tab.
+	*/
+	function animationSpot(line) {
+		const view = document.getElementById("viewport");
+		if (!focused && view && view.offsetWidth > 200 && view.offsetHeight > 160) return [view, placeInView(view)];
+		if (editor.offsetHeight > 80 && editor.offsetWidth > 120) return [stack, (el) => placeInCode(el, line)];
+		return [bodyEl, placeAtTop];
+	}
+	/** A pinned animation brought back from Visual Cue's list: where a step's would play, at the cursor's line. */
+	function bringBack(rec) {
+		const [host, place] = animationSpot(input.value.slice(0, input.selectionStart).split("\n").length);
+		animationsShown.push(bringBackAnimation(rec, host, place));
+	}
+	/** An animation's box in the code: right of the code from `line` on when it fits there, else under that line. */
+	function placeInCode(el, line) {
+		measure();
+		const rows = paint.children, row = rows[Math.max(0, Math.min(line, rows.length) - 1)];
+		const left = row?.offsetLeft ?? 0, top = row?.offsetTop ?? 4, h = row?.offsetHeight ?? 20;
+		const cols = Math.max(20, ...input.value.split("\n").map((l) => l.length));
+		const inset = stack.getBoundingClientRect().left - editor.getBoundingClientRect().left + editor.scrollLeft;
+		const right = left + cols * charWidth + 36, visible = editor.scrollLeft + editor.clientWidth - inset - 12;
+		el.style.maxWidth = "none";
+		const w = el.offsetWidth;
+		if (visible - right >= Math.min(w, 280)) Object.assign(el.style, {
+			left: `${right}px`,
+			top: `${top}px`,
+			maxWidth: `${visible - right}px`
+		});
+		else Object.assign(el.style, {
+			left: `${left + 8}px`,
+			top: `${top + h + 4}px`,
+			maxWidth: `${Math.max(200, editor.clientWidth - inset - left - 24)}px`
+		});
+	}
 	/** A turn in Compare: the keyboard held read only while `work` talks; whatever comes of it, handed back after. */
 	async function compareTurn(asked, work, done = () => {
 		askAbout = null;
@@ -47924,6 +49736,7 @@ function setupCodePractice() {
 				recent_turns: recentTurns(),
 				canvas: canvasOn(),
 				canvas_marks: canvasOn() ? canvas.describe().slice(0, 40) : [],
+				...visualOf() ? { structure: structureSummary(visualOf().json).slice(0, 4e3) } : {},
 				cursor: input.value.slice(0, userCaret).split("\n").length,
 				issues: attempt.reviewed === input.value ? (attempt.issues ?? []).slice(0, 40) : [],
 				...scope === "pair" ? {
@@ -48033,6 +49846,11 @@ function setupCodePractice() {
 			const prepare = (step) => {
 				if (step?.say && speakOn()) window.algebenchPrepareSpeech?.(step.say.replace(/[`*_]/g, ""), voiceOf(speakerOf(step.speaker, cast) ?? lead(cast)));
 			};
+			for (const s of r.steps) if (s.animate?.trim()) s._anim = requestAnimation({
+				topic: s.animate,
+				context: animationContext(s.say, request),
+				structure: visualOf()?.json
+			});
 			for (const [at, step] of r.steps.entries()) {
 				if (!step.say?.trim() && !step.explain?.trim() && !step.code && !step.clear && !step.select) continue;
 				prepare(r.steps[at + 1]);
@@ -48102,6 +49920,7 @@ function setupCodePractice() {
 						body.append(why);
 						await say(step.explain, why, run, who);
 					}
+					if (step.animate?.trim()) await animateStep(step, body, run, who);
 					continue;
 				}
 				body.classList.add("typing");
@@ -48127,6 +49946,7 @@ function setupCodePractice() {
 					await say(step.explain, why, run);
 				}
 				await drawn;
+				if (step.animate?.trim()) await animateStep(step, body, run, who);
 			}
 			closeStep();
 			if (scope === "pair" && hintLevel() === "point") {
@@ -48600,6 +50420,7 @@ function setupCodePractice() {
 		input.value = "";
 		notes = /* @__PURE__ */ new Map();
 		micro.clear();
+		closeAnimations();
 		pendingCues.clear();
 		paintVisual();
 		meaningOk.delete(key);

@@ -86,6 +86,8 @@ def render_inputs(req: CodeAssistRequest) -> dict:
         "problems": "\n".join(f"line {line}: {msg}" for line, msg in undefined_names(req.typed, req.expected, req.language)),
         # The code canvas's one input; without it the expert isn't told of drawing at all.
         **({"canvas_marks": "\n".join(req.canvas_marks)} if req.canvas else {}),
+        # Animation Presentation: the code's diagram by its shapes, for an animation to reuse (may be empty).
+        "structure": req.structure.strip(),
         # Only with someone invited: without it the assistant's prompt is the one it always was.
         **({"participants": brief(req.participants)} if shared(req) else {}),
         # The learner speaking to a participant: it takes the floor.

@@ -37,6 +37,8 @@ import { discloseStructure, renderStructure } from '/structure/view.js';
 import type { Rendered } from '/structure/view.js';
 import { elementIds, normalizeDiagram } from '/structure/model.js';
 import { scopeDiagram } from '/structure/scope.js';
+import { animationPlaceNow, bringBackAnimation, openAnimationOverlay, pinnedAnimationsButton, placeInView, playAnimation, requestAnimation, structureSummary, type AnimationOverlay } from '/structure/animation-present.js';
+import type { Plan } from '/structure/animation.js';
 import { enableStructureAsk } from '/structure/ask.js';
 import { registerStructureSurface } from '/structure/ask-message.js';
 import { createCompareView, describePart } from '/code-compare.js';
@@ -80,6 +82,8 @@ interface Attempt { text: string; peeked: number[]; assisted?: number[]; paired?
     visualDone?: boolean }
 /** Help me's reply: how it will go about it, its moves at the keyboard (each the whole editor after it), and its hand-back. */
 interface AssistPlan { plan: string; steps: {say: string; code: string; derivation_step?: number; clear?: boolean; explain: string; draft?: string; notice?: string; select?: string; select_line?: number; cursor_line?: number; draw?: CodeMark[]; erase_marks?: string[];
+    /** Animation Presentation: what an animation plays after this step's words (over the code); asked for as the turn arrives. */
+    animate?: string; _anim?: Promise<{plan: Plan | null; reason?: string}>;
     /** Who says it: an invited participant's id (participants.ts); empty or absent, the assistant. */
     speaker?: string}[]; closing: string; needs_fix?: boolean }
 /** Help me's choices kept behind "…": the everyday ones (fix, next step, compare, pair) show at once. */
@@ -94,7 +98,7 @@ const MNEMONIC_REQUEST = `${MNEMONIC_ASKED} One sentence that is easy to remembe
 const COMPLEXITY_REQUEST = 'Reason through the runtime and space complexity, and explain it on the code.';
 /** What the Dry run preset asks: executing the code by hand, as a coder debugging it in their head. */
 const DRY_RUN_ASKED = 'Dry-run my code: execute it step by step.';
-const DRY_RUN_REQUEST = `Dry-run my code in your head, typing nothing. Pick one small input that reaches every branch and first note the call with it beside the function header (\`bfs(3, adj, 0)\`). Then run the code in execution order, a step per line or decision, noting the values it changes beside the line (\`i = 2\`), replacing stale ones. Evaluate each condition on the real values. In a loop trace the first passes, skip the repeats, trace the last pass and the exit. Sketch the stack or data structure beside the code. Stop at a bug without fixing it. End with the result, checked.`;
+const DRY_RUN_REQUEST = `Dry-run my code in your head, typing nothing. Pick one small input that reaches every branch and first note the call with it beside the function header (\`bfs(3, adj, 0)\`). Then run the code in execution order, a step per line or decision, noting the values it changes beside the line (\`i = 2\`), replacing stale ones. Evaluate each condition on the real values. In a loop trace the first passes, skip the repeats, trace the last pass and the exit. Animate its data structure on that input (\`animate\`). Stop at a bug without fixing it. End with the result, checked.`;
 /** How much a pairing turn helps (Pair with me), most first: the choice stays until changed. */
 type HintLevel = 'direct' | 'point' | 'question' | 'vague';
 const HINT_LEVELS: {level: HintLevel; label: string; title: string; start: string; noun: string}[] = [
@@ -302,7 +306,9 @@ export function setupCodePractice(): void {
     const dockBtn = el('button', 'cp-visual-dock');dockBtn.type = 'button';
     // Visual Hint: what comes next, faded in for a moment and out again; it reveals nothing.
     const hintBtn = el('button', 'cp-visual-hint');hintBtn.type = 'button';hintBtn.innerHTML = `${ICON_HINT}<span>Hint</span>`;
-    visualBar.append(visualTitle, hintBtn, visualModes, dockBtn);
+    // The animations pinned for this step (structure/animation-store.ts), listed under ⋯ and brought back by a click.
+    const pinnedList = pinnedAnimationsButton(animationPlaceNow, rec => bringBack(rec));
+    visualBar.append(visualTitle, pinnedList.el, hintBtn, visualModes, dockBtn);
     const visualHost = el('div', 'cp-visual-host');
     const visualEmpty = el('div', 'cp-visual-empty');visualEmpty.hidden = true;
     visualEmpty.textContent = 'The structure appears here, a piece at a time, as your code builds it.';
@@ -698,7 +704,7 @@ export function setupCodePractice(): void {
         target.title = `${count} lines${sections.length ? `, ${sections.length} sections` : ''}`;
         // Empty until the stored attempt arrives; a move to another block meanwhile leaves it unused.
         attempt = {text: '', peeked: [], reviews: {}, celebrated: []};input.value = '';input.disabled = true;
-        notes = new Map();clearReport();cheer.hidden = true;score = null;render(false);canvas.clear();micro.clear();clearQuestion();closeAlternatives(false);closeCompare(false);
+        notes = new Map();clearReport();cheer.hidden = true;score = null;render(false);canvas.clear();micro.clear();closeAnimations();clearQuestion();closeAlternatives(false);closeCompare(false);
         pendingCues.clear();paintVisual();
         const wanted = key;
         void loadAttempt(lessonId(), v.file.path, wanted).then(found => {
@@ -1199,6 +1205,7 @@ export function setupCodePractice(): void {
     const visualSeen = () => !visual.hidden && !root.hidden && root.classList.contains('open') && !root.classList.contains('cp-code-folded');
     /** Lays out the tabs, the docked panel and the editor for the code now, and draws what is revealed (or all of it). */
     function paintVisual() {
+        pinnedList.refresh();
         // Whatever shows here, the Code panel's Structure tab follows what is revealed while the code is hidden.
         window.dispatchEvent(new CustomEvent('algebench:structurereveal'));
         const v = visualOf(), on = !!v && focused;
@@ -2548,6 +2555,65 @@ export function setupCodePractice(): void {
         canvas.erase(step.erase_marks ?? []);
         return canvas.play(step.draw ?? []);
     };
+    // Animation Presentation (structure/animation-present.ts): a step's animation, played over the code after its
+    // words, each of its steps said in the same voice; gone a moment after, or at once with Reset or another block.
+    const animationsShown: AnimationOverlay[] = [];
+    const closeAnimations = () => { for (const o of animationsShown.splice(0)) o.close(); };
+    const ANIMATION_HOLD_MS = 2000;
+    /** What the animation expert is told about where it plays: the block, what the learner asked, the step around it. */
+    const animationContext = (said: string, asked: string) => [`Type along: the learner types ${current?.file.path ?? 'code'} from memory.`,
+        asked ? `The learner asked: ${asked}` : '', `Just said: ${said}`, `The code (reference):\n${block.slice(0, 3000)}`,
+        input.value.trim() ? `What the learner has typed:\n${input.value.slice(0, 2000)}` : ''].filter(Boolean).join('\n');
+    async function animateStep(step: AssistStep, body: HTMLElement, run: number, who: Participant | null) {
+        const got = await (step._anim ??= requestAnimation({topic: step.animate!, context: animationContext(step.say, ''), structure: visualOf()?.json}));
+        if (assisting !== run) throw new Stopped();
+        if (!got.plan) { if (got.reason) console.info('[animation]', got.reason);return; }
+        const [host, place] = animationSpot(step.select_line || input.value.slice(0, input.selectionStart).split('\n').length);
+        const overlay = openAnimationOverlay(host, got.plan, place, {at: animationPlaceNow()});
+        animationsShown.push(overlay);
+        try {
+            await playAnimation(overlay, async text => {
+                const line = el('div', 'cp-assist-say cp-assist-anim');body.append(line);
+                await say(text, line, run, who);
+            }, () => assisting === run);
+        } finally {
+            window.setTimeout(() => { overlay.close();const i = animationsShown.indexOf(overlay);if (i >= 0) animationsShown.splice(i, 1); }, assisting === run ? ANIMATION_HOLD_MS : 0);
+        }
+        if (assisting !== run) throw new Stopped();
+    }
+    const placeAtTop = (el: HTMLElement) => Object.assign(el.style, {left: '12px', top: `${bodyEl.scrollTop + 8}px`, maxWidth: `${Math.max(200, bodyEl.clientWidth - 24)}px`});
+    /**
+     * Where an animation plays. Outside focus mode, over the main view (its top-left corner), as the chat's
+     * walk-through plays them: there is room there. In focus mode, where the code is all there is to see, in the code,
+     * as the presentation's other drawings are: beside the line it is about (below it when there is no room to its
+     * right), scrolling with the code. With the code folded away, at the top of Type along's body. Never in Visual Cue
+     * or the Structure tab.
+     */
+    function animationSpot(line: number): [HTMLElement, (el: HTMLElement) => void] {
+        const view = document.getElementById('viewport');
+        if (!focused && view && view.offsetWidth > 200 && view.offsetHeight > 160) return [view, placeInView(view)];
+        if (editor.offsetHeight > 80 && editor.offsetWidth > 120) return [stack, el => placeInCode(el, line)];
+        return [bodyEl, placeAtTop];
+    }
+    /** A pinned animation brought back from Visual Cue's list: where a step's would play, at the cursor's line. */
+    function bringBack(rec: Parameters<typeof bringBackAnimation>[0]) {
+        const [host, place] = animationSpot(input.value.slice(0, input.selectionStart).split('\n').length);
+        animationsShown.push(bringBackAnimation(rec, host, place));
+    }
+    /** An animation's box in the code: right of the code from `line` on when it fits there, else under that line. */
+    function placeInCode(el: HTMLElement, line: number) {
+        measure();
+        const rows = paint.children, row = rows[Math.max(0, Math.min(line, rows.length) - 1)] as HTMLElement | undefined;
+        const left = row?.offsetLeft ?? 0, top = row?.offsetTop ?? 4, h = row?.offsetHeight ?? 20;
+        const cols = Math.max(20, ...input.value.split('\n').map(l => l.length));
+        // The stack starts right of the gutter: what shows of it is the editor's width less that.
+        const inset = stack.getBoundingClientRect().left - editor.getBoundingClientRect().left + editor.scrollLeft;
+        const right = left + cols * charWidth + 36, visible = editor.scrollLeft + editor.clientWidth - inset - 12;
+        el.style.maxWidth = 'none';
+        const w = el.offsetWidth;
+        if (visible - right >= Math.min(w, 280)) Object.assign(el.style, {left: `${right}px`, top: `${top}px`, maxWidth: `${visible - right}px`});
+        else Object.assign(el.style, {left: `${left + 8}px`, top: `${top + h + 4}px`, maxWidth: `${Math.max(200, editor.clientWidth - inset - left - 24)}px`});
+    }
     /** A turn in Compare: the keyboard held read only while `work` talks; whatever comes of it, handed back after. */
     async function compareTurn(asked: string, work: (run: number, bubble: (cls: string) => HTMLElement) => Promise<void>, done = () => { askAbout = null;compareView.unpin(); }) {
         if (!current || !score) return;
@@ -2913,7 +2979,7 @@ export function setupCodePractice(): void {
                     answer_key: pending!.answerKey, setup: pending!.setup, answer: request})
                 // While pairing, the scene is shown only when the learner asks for something: a presentation of its
                 // own pulls them away from the line they are typing.
-                : await invokeExpert('code_assist', {...where, scope, ...(cast.length ? {participants: forExpert()} : {}), ...(presenterStyleNow() ? {presenter_style: presenterStyleNow()} : {}), ...((extra.derivation ?? derivingBrief()) ? {derivation: extra.derivation ?? derivingBrief()} : {}), ...(extra.states?.length ? {derivation_states: extra.states} : {}), request: proposed ? `Do the fix you just proposed: ${proposed}` : request, ...(scope === 'hunt' && hunt ? {secret: `${hunt.found ? 'FOUND. ' : ''}${hunt.secret}`.slice(0, 600), hints: hunt.hints} : {}), present: presenterOn() && !canvasOn() && !STAGED.has(scope) && scope !== 'hunt' && (!pairing || scope === 'ask'), hint_level: pairing ? hintLevel() : 'direct', last_said: said.slice(0, 600), recent_turns: recentTurns(), canvas: canvasOn(), canvas_marks: canvasOn() ? canvas.describe().slice(0, 40) : [], cursor: input.value.slice(0, userCaret).split('\n').length,
+                : await invokeExpert('code_assist', {...where, scope, ...(cast.length ? {participants: forExpert()} : {}), ...(presenterStyleNow() ? {presenter_style: presenterStyleNow()} : {}), ...((extra.derivation ?? derivingBrief()) ? {derivation: extra.derivation ?? derivingBrief()} : {}), ...(extra.states?.length ? {derivation_states: extra.states} : {}), request: proposed ? `Do the fix you just proposed: ${proposed}` : request, ...(scope === 'hunt' && hunt ? {secret: `${hunt.found ? 'FOUND. ' : ''}${hunt.secret}`.slice(0, 600), hints: hunt.hints} : {}), present: presenterOn() && !canvasOn() && !STAGED.has(scope) && scope !== 'hunt' && (!pairing || scope === 'ask'), hint_level: pairing ? hintLevel() : 'direct', last_said: said.slice(0, 600), recent_turns: recentTurns(), canvas: canvasOn(), canvas_marks: canvasOn() ? canvas.describe().slice(0, 40) : [], ...(visualOf() ? {structure: structureSummary(visualOf()!.json).slice(0, 4000)} : {}), cursor: input.value.slice(0, userCaret).split('\n').length,
                     // The coach's remarks, while they still number the lines as they are.
                     issues: attempt.reviewed === input.value ? (attempt.issues ?? []).slice(0, 40) : [],
                     // Pairing: what was celebrated already, so the turn names only new achievements.
@@ -2998,6 +3064,8 @@ export function setupCodePractice(): void {
             const prepare = (step: AssistStep | undefined) => {
                 if (step?.say && speakOn()) window.algebenchPrepareSpeech?.(step.say.replace(/[`*_]/g, ''), voiceOf(speakerOf(step.speaker, cast) ?? lead(cast)));
             };
+            // Animations asked for now, while the first steps play, so each is ready by its step.
+            for (const s of r.steps) if (s.animate?.trim()) s._anim = requestAnimation({topic: s.animate, context: animationContext(s.say, request), structure: visualOf()?.json});
             for (const [at, step] of r.steps.entries()) {
                 // A step with nothing to say, type or point at shows nothing: no empty bubble under a name.
                 if (!step.say?.trim() && !step.explain?.trim() && !step.code && !step.clear && !step.select) continue;
@@ -3054,6 +3122,7 @@ export function setupCodePractice(): void {
                 await Promise.all([say(step.say, thought, run, who), types ? null : drawOnCode(step)]);
                 if (!types) {
                     if (step.explain) { const why = el('div', 'cp-assist-why');body.append(why);await say(step.explain, why, run, who); }
+                    if (step.animate?.trim()) await animateStep(step, body, run, who);
                     continue;
                 }
                 body.classList.add('typing');
@@ -3074,6 +3143,7 @@ export function setupCodePractice(): void {
                 const drawn = drawOnCode(step);
                 if (step.explain) { const why = el('div', 'cp-assist-why');body.append(why);await say(step.explain, why, run); }
                 await drawn;
+                if (step.animate?.trim()) await animateStep(step, body, run, who);
             }
             closeStep();
             // Pointing: what it asked about stays lit after the hand-back, and the cursor waits where to work.
@@ -3400,7 +3470,7 @@ export function setupCodePractice(): void {
         // Starting afresh ends Help me too: the assistant stops, and its work goes with the rest (a question too).
         stopAssist(true);quiz = null;series = null;pairing = false;modesChanged();clearTimeout(pairIdle);
         attempt = {text: '', peeked: [], reviews: {}, celebrated: []};input.value = '';notes = new Map();
-        micro.clear();pendingCues.clear();paintVisual();meaningOk.delete(key);heardOn.delete(key);clearReport();cheer.hidden = true;lastReviewed = '';persist();render(false);canvas.clear();clearQuestion();closeAlternatives(false);closeCompare(false);turns = [];input.focus();
+        micro.clear();closeAnimations();pendingCues.clear();paintVisual();meaningOk.delete(key);heardOn.delete(key);clearReport();cheer.hidden = true;lastReviewed = '';persist();render(false);canvas.clear();clearQuestion();closeAlternatives(false);closeCompare(false);turns = [];input.focus();
         if (hintsOn()) void review(false);
     });
     // The editor's font size, one for each mode: A− and A+ on its header, the size between them back to the default.

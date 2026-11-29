@@ -1,0 +1,151 @@
+/** Animated structure diagrams: what each operation's frames show, saved states and jumps, and what is refused. */
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {type Action, type Animation, type Plan, animationFromExpert, isGap, planAnimation} from '/structure/animation.js';
+import {normalizeDiagram} from '/structure/model.js';
+import {layoutDiagram} from '/structure/layout.js';
+
+type Raw = Record<string, unknown>;
+const act = (op: string, target: string, more: Partial<Action> = {}): Action =>
+    ({op, target, targets: [], index: null, index2: null, value: '', key: '', expect: null, ...more});
+const anim = (items: Raw[], steps: {actions: Action[]; say?: string; save?: string; go?: string}[]): Animation =>
+    ({scene: {items}, steps: steps.map(s => ({say: s.say ?? '', ...s}))});
+const ARRAY = (values: unknown[]) => ({kind: 'array', id: 'a', items: values});
+
+/** A sequence's values in a frame, a gap shown as `_` (reserved room left out). */
+function values(plan: Plan, frame: number, id = 'a'): string[] {
+    const shape = (plan.frames[frame]!.diagram.items as Raw[]).find(s => s.id === id)!;
+    return ((shape.items ?? shape.entries) as Raw[]).filter(it => !String(it.id).startsWith('__pad'))
+        .map(it => String(it.id).startsWith('__slot') ? '_' : shape.kind === 'map' ? `${it.key}=${it.value}` : String(it.value));
+}
+const stepFrames = (plan: Plan, i: number) => plan.frames.slice(plan.steps[i]!.from + 1, plan.steps[i]!.to + 1);
+
+test('inserting into an array shifts each later element right, one at a time, last first', () => {
+    const plan = planAnimation(anim([ARRAY([10, 20, 30])], [{actions: [act('insert', 'a', {index: 1, value: '99'})]}]));
+    assert.deepEqual(plan.problems, []);
+    const seen = stepFrames(plan, 0).map((_, k) => values(plan, plan.steps[0]!.from + 1 + k).join(' '));
+    assert.deepEqual(seen, ['10 20 30 _', '10 20 _ 30', '10 _ 20 30', '10 99 20 30']);
+    // The two shifts are each their own step of work, in turn.
+    assert.deepEqual(stepFrames(plan, 0).map(f => f.via), ['together', 'seq', 'seq', 'together']);
+});
+
+test('appending with room places the new element and moves nothing', () => {
+    const plan = planAnimation(anim([ARRAY([10, 20, 30])], [{actions: [act('append', 'a', {value: '40'})]}]));
+    const frames = stepFrames(plan, 0);
+    assert.equal(frames.length, 1);
+    assert.equal(frames[0]!.via, 'together');
+    assert.deepEqual(values(plan, plan.frames.length - 1), ['10', '20', '30', '40']);
+});
+
+test('the more an insert has to shift, the more steps of work it shows', () => {
+    const work = (index: number) => stepFrames(planAnimation(anim([ARRAY([1, 2, 3, 4, 5])], [{actions: [act('insert', 'a', {index, value: '9'})]}])), 0)
+        .filter(f => f.via === 'seq').length;
+    assert.deepEqual([work(0), work(2), work(4), work(5)], [5, 3, 1, 0]);
+});
+
+test('every element keeps its name as it moves, so the drawing can follow it', () => {
+    const plan = planAnimation(anim([ARRAY([10, 20, 30])], [{actions: [act('insert', 'a', {index: 0, value: '5'})]}]));
+    const idOf = (frame: number, v: string) => ((plan.frames[frame]!.diagram.items as Raw[])[0]!.items as Raw[]).find(it => String(it.value) === v)?.id;
+    assert.equal(idOf(0, '30'), idOf(plan.frames.length - 1, '30'));
+});
+
+test('a hash map adds, finds and replaces at once: no entry shifts', () => {
+    const plan = planAnimation(anim([{kind: 'map', id: 'm', entries: [{key: 2, value: 0}]}], [
+        {actions: [act('put', 'm', {key: '7', value: '1'})]},
+        {actions: [act('get', 'm', {key: '7'})]},
+        {actions: [act('put', 'm', {key: '7', value: '5'})]},
+    ]));
+    assert.deepEqual(plan.problems, []);
+    for (let i = 0; i < 3; i++) assert.ok(stepFrames(plan, i).every(f => f.via === 'together'), `step ${i}`);
+    assert.deepEqual(values(plan, plan.frames.length - 1, 'm'), ['2=0', '7=5']);
+});
+
+test('a monotonic stack: push, push, then pop the smaller ones before pushing the larger', () => {
+    const plan = planAnimation(anim([{kind: 'stack', id: 's', items: []}], [
+        {actions: [act('push', 's', {value: '5'})]},
+        {actions: [act('push', 's', {value: '3'})]},
+        {actions: [act('peek', 's')]},
+        {actions: [act('pop', 's')]},
+        {actions: [act('pop', 's')]},
+        {actions: [act('push', 's', {value: '7'})]},
+    ]));
+    assert.deepEqual(plan.problems, []);
+    const after = (i: number) => values(plan, plan.steps[i]!.to, 's').join(' ');
+    assert.deepEqual([0, 1, 3, 4, 5].map(after), ['5', '5 3', '5', '', '7']);
+});
+
+test('a heap push sifts up by swaps, each its own step', () => {
+    const plan = planAnimation(anim([{kind: 'heap', id: 'h', items: [1, 5, 3, 8]}], [{actions: [act('push', 'h', {value: '0'})]}]));
+    assert.deepEqual(values(plan, plan.frames.length - 1, 'h'), ['0', '1', '3', '8', '5']);
+    assert.equal(stepFrames(plan, 0).filter(f => f.via === 'seq').length, 2);
+});
+
+test('a fork: the right way, back to the start by a jump, then the wrong way', () => {
+    const plan = planAnimation(anim([ARRAY([10, 20, 30])], [
+        {actions: [], save: 'A'},
+        {actions: [act('insert', 'a', {index: 1, value: '99'})]},
+        {actions: [], go: 'A'},
+        {actions: [act('copy', 'a', {index: 1, index2: 2}), act('update', 'a', {index: 1, value: '99'})]},
+    ]));
+    assert.deepEqual(plan.problems, []);
+    assert.deepEqual(values(plan, plan.steps[1]!.to), ['10', '99', '20', '30']);
+    const back = stepFrames(plan, 2);
+    assert.deepEqual(back.map(f => f.via), ['jump']);
+    assert.deepEqual(values(plan, plan.steps[2]!.to), ['10', '20', '30']);
+    // Shifted the wrong way: 30 is overwritten, never moved.
+    assert.deepEqual(values(plan, plan.steps[3]!.to), ['10', '99', '20']);
+});
+
+test('an expected result the action does not give is shown as a state change, never as that action\'s work', () => {
+    const plan = planAnimation(anim([ARRAY([10, 20, 30])], [{actions: [act('insert', 'a', {index: 0, value: '5', expect: ['10', '5', '20', '30']})]}]));
+    assert.match(plan.problems.join('\n'), /not the expected 10, 5, 20, 30/);
+    assert.deepEqual(stepFrames(plan, 0).map(f => f.via), ['together']);
+    assert.deepEqual(values(plan, plan.frames.length - 1), ['10', '5', '20', '30']);
+});
+
+test('what can\'t be done is skipped and listed, never thrown', () => {
+    const plan = planAnimation(anim([ARRAY([1]), {kind: 'map', id: 'm', entries: []}], [
+        {actions: [act('insert', 'a', {index: 9, value: 'x'})]},
+        {actions: [act('push', 'm', {value: '1'})]},
+        {actions: [act('pop', 'nowhere')]},
+        {actions: [], go: 'never-saved'},
+    ]));
+    assert.equal(plan.problems.length, 4);
+    assert.equal(plan.steps.length, 4);
+});
+
+test('every frame is a sound diagram, its room reserved so growing moves nothing beside it', () => {
+    const plan = planAnimation(anim([ARRAY([10, 20, 30]), {kind: 'stack', id: 's', items: [1]}], [
+        {actions: [act('insert', 'a', {index: 1, value: '99'})]}, {actions: [act('push', 's', {value: '2'})]}]));
+    for (const f of plan.frames) assert.deepEqual(normalizeDiagram(f.diagram).problems, []);
+    const stackAt = (k: number) => layoutDiagram(normalizeDiagram(plan.frames[k]!.diagram).diagram!).anchors.get('s')!;
+    assert.deepEqual(stackAt(0), stackAt(plan.frames.length - 1));
+    assert.ok(layoutDiagram(normalizeDiagram(plan.frames[1]!.diagram).diagram!).prims.some(p => isGap(p.own ?? p.id ?? '')));
+});
+
+test('the expert\'s flat answer becomes a scene; a shape copied from the lesson is a copy, adapted', () => {
+    const source = {items: [{kind: 'group', id: 'g', items: [{kind: 'map', id: 'seen', label: 'seen', header: ['number', 'index'], entries: [{key: 2, value: 0}]}]}]};
+    const before = JSON.stringify(source);
+    const {animation, problems} = animationFromExpert({
+        shapes: [{id: 'seen', kind: '', reuse: 'seen', keys: '4, 11', values: '0, 1'}, {id: 'nums', kind: 'array', values: '4, 11, 7'}, {id: 'bad id', kind: 'array'}, {id: 'x', kind: 'svg'}],
+        steps: [{say: 'Put 7.', action: 'put', target: 'seen', key: '7', value: '2'}, {say: 'Run code', action: 'eval', target: 'nums'}, {say: 'Hm', action: 'push', target: 'nowhere'}],
+    }, source);
+    assert.equal(JSON.stringify(source), before);
+    assert.equal(problems.length, 4);
+    const seen = (animation.scene.items as Raw[])[0]!;
+    assert.deepEqual([seen.kind, seen.label, seen.header], ['map', 'seen', ['number', 'index']]);
+    assert.deepEqual((seen.entries as Raw[]).map(e => `${e.key}=${e.value}`), ['4=0', '11=1']);
+    assert.equal(animation.steps.length, 3);
+    assert.deepEqual(animation.steps[1]!.actions, []);
+    assert.deepEqual(planAnimation(animation).problems, []);
+});
+
+test('a state set on any kind of shape works, and an action that trips over something is skipped, the rest played', () => {
+    const plan = planAnimation(anim([{kind: 'value', id: 'other', value: 1}, ARRAY([1, 2])], [
+        {actions: [act('set_values', 'other', {expect: ['7']})]},
+        {actions: [act('append', 'a', {value: '3'})]},
+    ]));
+    assert.deepEqual(plan.problems, []);
+    assert.equal((plan.frames[plan.steps[0]!.to]!.diagram.items as Raw[])[0]!.value, '7');
+    assert.deepEqual(values(plan, plan.frames.length - 1), ['1', '2', '3']);
+});

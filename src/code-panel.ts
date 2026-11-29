@@ -15,13 +15,14 @@ import { discloseStructure, renderStructure as drawDiagram } from '/structure/vi
 import type { Rendered as DrawnDiagram } from '/structure/view.js';
 import { enableStructureAsk } from '/structure/ask.js';
 import { registerStructureSurface } from '/structure/ask-message.js';
+import { animationPlaceNow, bringBackAnimation, pinnedAnimationsButton, placeInView } from '/structure/animation-present.js';
 import type { NodeHover } from '/exec-tree-view.js';
 /** The most lines of a node's code its tooltip shows. */
 const NODE_SNIPPET_LINES=10;
 import { analyzeCode, codeLanguage, lineReferences, setSymbolHover, hoveredSymbols, hoveredCodeLine, codeLineKey, symbolValues, rowSymbolKeys, usesAt, useSentence, definitionAt } from '/code-symbols.js';
 import { labelsForSymbol, labelsForCodeLine } from '/labels.js';
 import { showCodeSymbolTooltip, hideCodeTooltip } from '/label-tooltip.js';
-import { KG_ICON, GOTO_ICON, WINDOW_FULLSCREEN_ICON } from '/icons.js';
+import { KG_ICON, GOTO_ICON, WINDOW_FULLSCREEN_ICON, COPY_ICON, COPIED_ICON } from '/icons.js';
 import type { CodeTooltipAsk } from '/label-tooltip.js';
 import type { CodeReference, CodeFunction, CodeCall, CodeUse, CodeUseKind, CodeUseNote } from '/code-symbols.js';
 import type { CodeFile, FileTree } from '/code-panel-model.js';
@@ -152,8 +153,6 @@ function codeFullscreen(button: HTMLButtonElement) {
     return set;
 }
 
-const COPY_ICON='<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></svg>';
-const COPIED_ICON='<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 /** A button that puts text() on the clipboard, its icon a ✓ for a moment after. */
 function copyButton(className:string,label:string,text:()=>string):HTMLButtonElement {
     const button=document.createElement('button');button.type='button';button.className=`code-copy-btn ${className}`;
@@ -268,6 +267,13 @@ export function setupCodePanel(): void {
         if(shown!=='all')structPane.prepend(veilNote);else veilNote.remove();
     }
     window.addEventListener('algebench:structurereveal',()=>paintStructureVeil());
+    // The animations pinned for this step (structure/animation-store.ts): listed under ⋯ at the tab's corner, and
+    // brought back over the view, where the walk-through plays them.
+    const pinnedList=pinnedAnimationsButton(animationPlaceNow,rec=>{
+        const host=document.getElementById('viewport');if(!host)return;
+        bringBackAnimation(rec,host,placeInView(host));
+    });
+    pinnedList.el.classList.add('code-structure-pinned');
     /** The open file's diagram; redrawn only when the file (or its diagram) changes, so scrolling stays put. */
     function renderStructurePane() {
         const diagram=selected?.structure;
@@ -276,9 +282,10 @@ export function setupCodePanel(): void {
         if(!diagram){
             const empty=document.createElement('div');empty.className='code-structure-empty';
             empty.textContent=selected?`No structure diagram for ${selected.path}.`:'Open a code file to see its structure.';
-            structPane.replaceChildren(empty);drawnDiagram=null;return;
+            structPane.replaceChildren(empty,pinnedList.el);drawnDiagram=null;return;
         }
         drawnDiagram=drawDiagram(structPane,diagram);
+        structPane.prepend(pinnedList.el);
         paintStructureVeil();
     }
     const title=document.createElement('div');title.className='code-file-title';

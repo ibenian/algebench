@@ -196,6 +196,7 @@ All of this is in `src/structure/`, reusable outside the Code panel:
 | `layout.ts` | `layoutDiagram(diagram, measure)`: pure layout into positioned primitives (`rect`, `circle`, `text`, `math`, `path`), each carrying its address |
 | `route.ts` | link routing over the laid-out outlines and obstacles |
 | `geometry.ts` | rects, segment tests, boundary points, rounded paths |
+| `animation.ts`, `animation-view.ts`, `animation-present.ts` | Animation Presentation: semantic operations planned into frames and played over a presentation ([structure-animation.md](structure-animation.md)) |
 | `disclosure.ts` | `disclosure(normalized, layout, reveal)`: which drawn parts show when only some elements are revealed (Visual Cue) |
 | `view.ts` | `renderStructure(host, json)`: SVG drawing and a measure taken from the page font; `discloseStructure` shows more, or all |
 

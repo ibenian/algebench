@@ -70,7 +70,7 @@ function pathData(p: Prim & {t: 'path'}): string {
 }
 
 /** One primitive as an SVG element; elements carry their address as `data-id` (for hover now, transitions later). */
-function draw(p: Prim): SVGElement {
+export function draw(p: Prim): SVGElement {
     let e: SVGElement;
     switch (p.t) {
         case 'rect': e = el('rect', {x: f(p.x), y: f(p.y), width: f(p.w), height: f(p.h), rx: f(p.r)}); break;

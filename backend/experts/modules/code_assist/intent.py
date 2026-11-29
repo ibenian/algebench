@@ -237,7 +237,8 @@ def clean_steps(raw, *, talk_only: bool = False, drafts: bool = True, editor: st
         except (TypeError, ValueError):
             number = 0
         steps.append(step_model(**({"speaker": who} if speakers else {}), say=_clean(s.say), code=code, clear=clear, derivation_step=number, draw=marks, erase_marks=gone, erase=sorted(erase), select=select, select_line=line, explain=_clean(s.explain),
-                                cursor_line=max(0, int(s.cursor_line or 0)), draft=draft if keep else "", notice=_clean(s.notice) if keep else ""))
+                                cursor_line=max(0, int(s.cursor_line or 0)), draft=draft if keep else "", notice=_clean(s.notice) if keep else "",
+                                animate=_clean(getattr(s, "animate", ""))[:400]))
     return steps
 
 
@@ -282,7 +283,7 @@ def marked_steps(raw, speakers: set[str] | None = None) -> list[AssistStep]:
             number = 0
         steps.append(step_model(**({"speaker": who} if speakers else {}), say=_clean(s.say), code=f"MOVE {int(mark.group(1))}" if mark else "", derivation_step=number, draw=clean_marks(getattr(s, "draw", None)),
                                 erase_marks=[str(n).strip() for n in (getattr(s, "erase_marks", None) or []) if str(n).strip()],
-                                select=select, select_line=line, explain=_clean(s.explain)))
+                                select=select, select_line=line, explain=_clean(s.explain), animate=_clean(getattr(s, "animate", ""))[:400]))
     return steps
 
 

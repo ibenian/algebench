@@ -8,6 +8,8 @@ from __future__ import annotations
 import dspy
 from pydantic import BaseModel, ConfigDict, Field
 
+from backend.experts.animation_rules import ANIMATE_DESC, ANIMATION_RULES
+
 from .canvas import CANVAS_RULES, CanvasMark
 
 
@@ -49,6 +51,7 @@ class AssistStep(BaseModel):
                                                     "should work next; 0 to leave it where it is")
     explain: str = Field(default="", description="after typing: one or two sentences on what you typed and why it works; "
                                                  "may be empty for a trivial step")
+    animate: str = Field(default="", description=ANIMATE_DESC)
 
 
 class CodeAssistSig(dspy.Signature):
@@ -428,6 +431,11 @@ class CanvasStep(AssistStep):
     erase_marks: list[str] = Field(default_factory=list, description="the names in `canvas_marks` to take off the code as this step "
                                                                     "starts, or \"all\"; empty to leave them")
 
+
+#: Animation Presentation: every Type along turn may play one (presenter on or not, focus mode or not), told as the
+#: chat's walk-through is told (animation_rules.py), with the code's diagram by its shapes to reuse.
+CodeAssistSig = (CodeAssistSig.with_instructions(f"{CodeAssistSig.instructions}\n\n{ANIMATION_RULES}")
+                 .append("structure", dspy.InputField(desc="the code's structure diagram, by its shapes (id: kind \"label\" [values]), for an animation to reuse; may be empty"), type_=str))
 
 #: The same assistant with the code canvas: only this one hears of it. The presenter being off, or no focus mode, is the
 #: plain signature above, so nothing about drawing reaches the model.

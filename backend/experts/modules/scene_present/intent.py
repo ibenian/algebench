@@ -351,7 +351,7 @@ def clean_steps(raw, refs: set[str], frames: int, left=None, problems: list[str]
                                draw=drawing,
                                arrow_kind=s.arrow_kind if s.arrow_kind in ARROW_KINDS else "arrow",
                                board=board, erase_notes=_notes(s.erase_notes), erase_draw=rubbed, together=together,
-                               color=_ink(s.color), **_slider_move(s, refs)))
+                               color=_ink(s.color), animate=_clean(getattr(s, "animate", ""))[:400], **_slider_move(s, refs)))
     return out[:MAX_STEPS_SHARED if speakers else MAX_STEPS]
 
 

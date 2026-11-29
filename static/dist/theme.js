@@ -58,6 +58,13 @@ var KG_ICON = "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" 
 var GOTO_ICON = "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 4v9a3 3 0 0 0 3 3h11\"/><path d=\"M15 12l4 4-4 4\"/></svg>";
 /** Invite a participant into the presentation: a person with a plus. */
 var INVITE_ICON = "<svg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"9\" cy=\"8\" r=\"3.5\"/><path d=\"M2.5 20a6.5 6.5 0 0 1 13 0\"/><path d=\"M19 8v6M16 11h6\"/></svg>";
+/** Copy to the clipboard, and the ✓ shown for a moment after. */
+var COPY_ICON = "<svg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" aria-hidden=\"true\"><rect x=\"9\" y=\"9\" width=\"11\" height=\"11\" rx=\"2\"/><path d=\"M5 15V6a2 2 0 0 1 2-2h8\"/></svg>";
+var COPIED_ICON = "<svg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" aria-hidden=\"true\"><path d=\"M5 12.5l4.5 4.5L19 7.5\"/></svg>";
+/** A push pin: keep this on screen (and saved). */
+var PIN_ICON = "<svg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 17v5\"/><path d=\"M9 10.76V6h-.5a1.5 1.5 0 0 1 0-3h7a1.5 1.5 0 0 1 0 3H15v4.76a2 2 0 0 0 1.11 1.79l1.78.9A2 2 0 0 1 19 15.24V17H5v-1.76a2 2 0 0 1 1.11-1.79l1.78-.9A2 2 0 0 0 9 10.76z\"/></svg>";
+/** ⋯ More: what was kept before. */
+var MORE_ICON = "<svg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"currentColor\" aria-hidden=\"true\"><circle cx=\"5\" cy=\"12\" r=\"2\"/><circle cx=\"12\" cy=\"12\" r=\"2\"/><circle cx=\"19\" cy=\"12\" r=\"2\"/></svg>";
 //#endregion
 //#region src/proof-animation/proof-animation.ts
 var EASE = "cubic-bezier(0.42, 0, 0.58, 1)";
@@ -3049,6 +3056,6 @@ function wireThemeToggle(btn, { key = THEME_KEY, onChange } = {}) {
 	return paint;
 }
 //#endregion
-export { USER_ICON as A, PAUSE_ICON as C, SHARE_VIEW_ICON as D, PREV_ICON as E, WINDOW_EXIT_FULLSCREEN_ICON as M, WINDOW_FULLSCREEN_ICON as N, TRASH_ICON as O, NEXT_ICON as S, PLAY_ICON as T, GEAR_ICON as _, wireThemeToggle as a, KG_ICON as b, AI_ICON as c, CODE_ICON as d, DOCK_BOTTOM_ICON as f, FUNCTION_ANALYSIS_ICON as g, FULLSCREEN_ICON as h, persistTheme as i, WINDOW_DOCK_ICON as j, UNDOCK_ICON as k, ANGLE_LOCK_ICON as l, FIRST_ICON as m, applyTheme as n, validateProofData as o, DOCK_LEFT_ICON as p, initialTheme as r, ProofAnimator as s, THEMES as t, BRACES_ICON as u, GOTO_ICON as v, PLAN_ICON as w, LAST_ICON as x, INVITE_ICON as y };
+export { PREV_ICON as A, LAST_ICON as C, PIN_ICON as D, PAUSE_ICON as E, WINDOW_DOCK_ICON as F, WINDOW_EXIT_FULLSCREEN_ICON as I, WINDOW_FULLSCREEN_ICON as L, TRASH_ICON as M, UNDOCK_ICON as N, PLAN_ICON as O, USER_ICON as P, KG_ICON as S, NEXT_ICON as T, FULLSCREEN_ICON as _, wireThemeToggle as a, GOTO_ICON as b, AI_ICON as c, CODE_ICON as d, COPIED_ICON as f, FIRST_ICON as g, DOCK_LEFT_ICON as h, persistTheme as i, SHARE_VIEW_ICON as j, PLAY_ICON as k, ANGLE_LOCK_ICON as l, DOCK_BOTTOM_ICON as m, applyTheme as n, validateProofData as o, COPY_ICON as p, initialTheme as r, ProofAnimator as s, THEMES as t, BRACES_ICON as u, FUNCTION_ANALYSIS_ICON as v, MORE_ICON as w, INVITE_ICON as x, GEAR_ICON as y };
 
 //# sourceMappingURL=theme.js.map

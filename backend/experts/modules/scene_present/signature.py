@@ -8,6 +8,8 @@ from __future__ import annotations
 import dspy
 from pydantic import BaseModel, ConfigDict, Field
 
+from backend.experts.animation_rules import ANIMATE_DESC, ANIMATION_RULES
+
 
 class DrawElement(BaseModel):
     """One element of a drawing, Excalidraw-like: drawn by the pointer in list order."""
@@ -148,6 +150,7 @@ class PresentStep(BaseModel):
     color: str = Field(default="", description="optional: the ink for what you write and draw this beat (`write`, "
                                                "new `board` lines, the arrow, the circle): green (the default), yellow, red, "
                                                "blue, purple, orange or pink; empty for green")
+    animate: str = Field(default="", description=ANIMATE_DESC)
 
 
 class ScenePresentSig(dspy.Signature):
@@ -356,5 +359,8 @@ class ScenePresentSig(dspy.Signature):
                                        "learner needs in view; empty for a clean view")
     steps: list[PresentStep] = dspy.OutputField(desc="the beats of the walk-through, in order")
 
+
+#: Animations, as every presentation is told them.
+ScenePresentSig = ScenePresentSig.with_instructions(f"{ScenePresentSig.instructions}\n\n{ANIMATION_RULES}")
 
 INPUT_FIELDS = tuple(ScenePresentSig.input_fields)

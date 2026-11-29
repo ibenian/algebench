@@ -1,0 +1,21 @@
+"""Animation Presentation, as every presentation is told it: the chat's walk-through (``scene_present``) and Type
+along's (``code_assist`` with the code canvas). A step may ask for a short animation (``animate``: what it shows);
+the one shared ``structure_animation`` expert plans it and the client plays it over the surface after the step's
+words (src/structure/animation-present.ts). One description, one set of rules, for both."""
+from __future__ import annotations
+
+ANIMATE_DESC = ("optional: an ANIMATION to play after this step's words, said in one or two sentences: what it shows, "
+                "on what small example (\"insert 99 at index 1 of [10, 20, 30], showing each shift; then append 40 to "
+                "compare\"; \"a monotonic stack over [5, 3, 7]: push 5, push 3, then 7 pops both\"; \"seen as a hash "
+                "map: put 2, 7, then look up 7\"); empty for none")
+
+ANIMATION_RULES = """You can also play an ANIMATION on a step (`animate`: what it shows, on what small example): a short animated
+scene of data structures (arrays, stacks, queues, hash maps, sets, linked lists, heaps, graphs, trees), each
+operation moving as it really works (an insert shifting each element one by one, a push at the top, a hash map
+adding an entry at once), narrated in steps of its own. It is made for you from your words and played after the
+step's own words, then you go on. Use it when movement explains what a still picture can't: how an operation works
+or what it costs (why inserting is O(n)), a short dry run on a small example, an invariant kept step by step, two
+ways compared (the right one, then a wrong one), what happens if a step is skipped. Not for what is already on
+screen; at most one or two in a presentation, and none when words or a mark are enough. When the learner asks for
+an animation, a visual dry run, or to see an operation happen, use it. When the code has a structure diagram (its
+shapes are listed for you), name the shapes the animation should reuse in `animate`."""

@@ -1,0 +1,48 @@
+// createAnimationStore against a small in-memory IndexedDB: pins listed by where they were shown, newest first,
+// unreadable records skipped, deleted ones gone, and no IndexedDB at all rejecting rather than throwing.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createAnimationStore, whereOf, type PinnedAnimation } from './animation-store.js';
+
+function fakeFactory() {
+    const rows = new Map<string, Record<string, unknown>>();
+    const req = <T>(result: T) => { const r: Record<string, unknown> = {result};setImmediate(() => (r.onsuccess as () => void)?.());return r; };
+    const tx = () => {
+        const t: Record<string, unknown> = {};
+        setImmediate(() => (t.oncomplete as () => void)?.());
+        t.objectStore = () => ({
+            put: (v: Record<string, unknown>) => { rows.set(String(v.id), structuredClone(v)); },
+            delete: (id: string) => { rows.delete(id); },
+            index: () => ({getAll: (w: string) => req([...rows.values()].filter(v => v.where === w).map(v => structuredClone(v)))}),
+        });
+        return t;
+    };
+    const db = {objectStoreNames: {contains: () => false}, createObjectStore: () => ({createIndex() {}}), transaction: tx, close() {}};
+    const factory = {open() { const r = req(db);setImmediate(() => (r.onupgradeneeded as () => void)?.());return r; }};
+    return {factory: factory as unknown as IDBFactory, rows};
+}
+
+const rec = (id: string, place: string, savedAt: number): PinnedAnimation => ({
+    id, lesson: 'algos', place, where: whereOf({lesson: 'algos', place}), title: id, savedAt,
+    animation: {title: id, scene: {items: []}, steps: [{say: 'hi', actions: []}]},
+});
+
+test('pins are listed where they were shown, newest first, and deleted ones are gone', async () => {
+    const {factory, rows} = fakeFactory();
+    const store = createAnimationStore(factory);
+    await store.save(rec('a', '1/2', 10));
+    await store.save(rec('b', '1/2', 30));
+    await store.save(rec('c', '1/3', 20));
+    rows.set('junk', {id: 'junk', where: 'algos|1/2'});
+    assert.deepEqual((await store.list({lesson: 'algos', place: '1/2'})).map(r => r.id), ['b', 'a']);
+    assert.deepEqual((await store.list({lesson: 'algos', place: '1/3'})).map(r => r.id), ['c']);
+    await store.delete('b');
+    assert.deepEqual((await store.list({lesson: 'algos', place: '1/2'})).map(r => r.id), ['a']);
+    assert.deepEqual((await store.list({lesson: 'other', place: '1/2'})), []);
+});
+
+test('without IndexedDB every call rejects', async () => {
+    const store = createAnimationStore(undefined);
+    await assert.rejects(store.list({lesson: 'x', place: '0/0'}));
+    await assert.rejects(store.save(rec('a', '0/0', 1)));
+});

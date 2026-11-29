@@ -64,6 +64,9 @@ class CodeAssistRequest(BaseModel):
     canvas: bool = False
     #: What is on the code canvas now, each by its name, one line each.
     canvas_marks: list[str] = Field(default_factory=list, max_length=40)
+    #: The code's structure diagram by its shapes (structure/animation-present.ts structureSummary),
+    #: for an animation to reuse; the animation expert gets the diagram itself.
+    structure: str = Field(default="", max_length=4000)
     #: The AI presenter is on: an idea can be handed to the chat, to show on the scene or its scratchpad.
     present: bool = False
     #: Invited participants (Critic, Skeptic, ...): in a presenting scope (see ``handler.SHARED_SCOPES``) the turn
