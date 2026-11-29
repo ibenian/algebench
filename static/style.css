@@ -7284,8 +7284,14 @@ body.code-fullscreen #viewport { visibility: hidden; }
         box-shadow: inset 0 -2px 0 var(--cp-micro-tone), 0 0 14px color-mix(in srgb, var(--cp-micro-tone) 55%, transparent); }
   50%, 100% { opacity: 1; transform: none; }
 }
-.cp-micro-tag { position: absolute; transform: translateY(-50%); white-space: nowrap; font-size: max(.75em, 11px); line-height: 1.3;
+/* The words beside the code: over the page (code-microfeedback.ts), so a long one runs past the editor's edge. */
+.cp-micro-tags { position: fixed; left: 0; top: 0; z-index: 9560; pointer-events: none; }
+.cp-micro-tag { position: absolute; transform: translateY(-50%); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: max(.75em, 11px); line-height: 1.3;
   color: color-mix(in srgb, var(--cp-micro-tone) 75%, var(--text-color)); font-style: italic;
+  /* As the mark on the code: the tone's tint and its line under it, opaque over whatever it runs across. */
+  padding: .15em .6em; margin-left: -.3em; border-radius: 4px;
+  background: color-mix(in srgb, var(--cp-micro-tone) 16%, var(--page-bg));
+  box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--cp-micro-tone) 70%, transparent);
   transition: opacity .6s; animation: cp-micro-tag .35s ease-out both; }
 .cp-micro-tag.past { opacity: .7; }
 .cp-micro-mark.fading, .cp-micro-tag.fading { opacity: 0; }

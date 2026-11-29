@@ -84,12 +84,16 @@ never interrupts the rest of the sequence.
   progress within the attempt.
 - **Recorded at once.** A cue is recorded the moment the answer arrives, so it lasts whatever happens to playback.
 - **Shown in its turn.** The view shows each cue when its turn comes, after the achievement before it.
-  - **On screen:** each reveal fades in and gets a short moment (`CUE_MS`).
+  - **On screen:** each reveal fades in, gets a short moment (`CUE_MS`) and plays its own soft chime
+    (`playChime('reveal')`) when speech is on. The chime is two notes, lower and gentler than an achievement's
+    sparkle, so the two are heard apart.
   - **Off screen:** it costs no time, and the playback runs at its usual pace.
   - **Interrupted:** if the learner types on, what is left is revealed at once.
 - **Idempotent.** Revealing an element twice does nothing.
-- **Complete code shows it all.** Once the code is complete (the success that cheers the whole block: 100% from
-  memory, every line right, or the coach's "whole block works"), the attempt is marked done (`Attempt.visualDone`).
+- **Complete code shows it all.** The code is complete when the coach's review says so: its `complete` field is true
+  when the WHOLE block is written and correct by meaning, whatever section the review focused on, and never while a
+  note is open on any line. The success cheers for the whole block (100% from memory, every line right) count too.
+  The attempt is then marked done (`Attempt.visualDone`).
   From then on, Hidden and Partial show the whole diagram as Full does, caption and highlights included. So does the
   Structure tab with the code hidden. The hint is cleared, the coach is told everything is revealed, and Reset hides
   it again.

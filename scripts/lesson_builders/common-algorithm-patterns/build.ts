@@ -1113,7 +1113,7 @@ function hashMapDiagrams(nums: number[], target: number, sums: number[], sumTarg
             title: 'Remember what you have seen',
             gap: 'lg',
             // Visual Cue: the inputs show from the start; the rest appears as the learner's code builds it.
-            given: ['nums', 'sums'],
+            given: ['nums', 'target', 'sums', 'sum_target'],
             items: [
                 // seen sits over nums, so each stored index points straight down at its number; labels go
                 // left to keep that way clear.
@@ -1122,10 +1122,12 @@ function hashMapDiagrams(nums: number[], target: number, sums: number[], sumTarg
                         entries: entries(seen, k => (k === other ? 'good' : undefined)) },
                     { kind: 'value', id: 'other', label: 'other', tex: `${target} - ${x} = ${other}`, tone: 'accent', at: [1, 0] },
                     { kind: 'array', id: 'nums', label: 'nums', labelAt: 'left', items: nums, at: [0, 1] },
-                    { kind: 'value', id: 'answer', label: 'return', value: `[${partner}, ${hit}]`, tone: 'good', at: [1, 1] },
+                    { kind: 'value', id: 'target', label: 'target', value: target, at: [1, 1] },
+                    { kind: 'value', id: 'answer', label: 'return', value: `[${partner}, ${hit}]`, tone: 'good', at: [1, 2] },
                 ] },
                 { kind: 'group', id: 'subarray_sum', function: 'subarray_sum', frame: true, title: `subarray_sum(nums, ${sumTarget})`, layout: 'grid', gap: 'md', items: [
                     { kind: 'array', id: 'sums', label: 'nums', labelAt: 'left', items: sums, at: [0, 0] },
+                    { kind: 'value', id: 'sum_target', label: 'target', value: sumTarget, at: [1, 0] },
                     { kind: 'array', id: 'runs', label: 'running_sum', labelAt: 'left', items: runs, indices: false, at: [0, 1] },
                     { kind: 'value', id: 'want', label: 'look up', tex: `${run} - ${sumTarget} = ${want}`, tone: 'accent', at: [1, 1] },
                     { kind: 'map', id: 'count', label: 'count', header: ['running sum', 'times seen'], dir: 'row', at: [0, 2],

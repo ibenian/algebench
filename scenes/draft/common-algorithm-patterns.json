@@ -2010,7 +2010,7 @@
       "structure": {
         "title": "Remember what you have seen",
         "gap": "lg",
-        "given": ["nums", "sums"],
+        "given": ["nums", "target", "sums", "sum_target"],
         "items": [
           {
             "kind": "group",
@@ -2052,11 +2052,18 @@
               },
               {
                 "kind": "value",
+                "id": "target",
+                "label": "target",
+                "value": 9,
+                "at": [1, 1]
+              },
+              {
+                "kind": "value",
                 "id": "answer",
                 "label": "return",
                 "value": "[2, 3]",
                 "tone": "good",
-                "at": [1, 1]
+                "at": [1, 2]
               }
             ]
           },
@@ -2076,6 +2083,13 @@
                 "labelAt": "left",
                 "items": [1, 2, -2, 2, 1],
                 "at": [0, 0]
+              },
+              {
+                "kind": "value",
+                "id": "sum_target",
+                "label": "target",
+                "value": 3,
+                "at": [1, 0]
               },
               {
                 "kind": "array",

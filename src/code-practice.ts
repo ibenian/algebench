@@ -117,7 +117,7 @@ interface QuizGrade { verdict: 'correct' | 'partly' | 'incorrect' | 'question'; 
 /** How long a voice may stay silent (preparing, or stuck) before its words are left on screen and the turn goes on. */
 const STALL_MS = 30000;
 const QUIZ_VERDICTS: Record<string, string> = {correct: 'Correct', partly: 'Partly right', incorrect: 'Not quite', question: 'Your question'};
-interface Review { score: number; verdict: string; commentary: string; direction: string; reply?: string; reminder?: string; show?: string; line_notes: {line: number; note: string}[]; achievements?: Achievement[];
+interface Review { complete?: boolean; score: number; verdict: string; commentary: string; direction: string; reply?: string; reminder?: string; show?: string; line_notes: {line: number; note: string}[]; achievements?: Achievement[];
     /** What invited participants say after the review, in their roles. */
     remarks?: {speaker: string; say: string}[] }
 
@@ -1040,6 +1040,8 @@ export function setupCodePractice(): void {
             const playedOn = key;
             if (out.result) out.result.achievements = await celebrate(out.result.achievements, 'review');
             if (out.result && key === playedOn) await markDone(out.result, focus);
+            // The coach found the whole block written and correct: the code is complete (Visual Cue shows it all).
+            if (out.result?.complete && key === playedOn) completeVisual();
             if (key !== playedOn) return;   // another block was opened meanwhile: this review was about the last one
             showReview(out, focus, before, cast);
         } catch (e) {
@@ -1188,7 +1190,7 @@ export function setupCodePractice(): void {
     function visualContext() {
         const v = visualOf();
         // The diagram's given elements show from the start: to the expert they are revealed already.
-        const revealed = attempt.visualDone ? [...v?.ids ?? []] : [...new Set([...v?.given ?? [], ...attempt.revealed ?? []])];
+        const revealed = visualDone() ? [...v?.ids ?? []] : [...new Set([...v?.given ?? [], ...attempt.revealed ?? []])];
         return v ? {diagram: v.json as Record<string, unknown>, ids: [...v.ids].slice(0, 1000), revealed: revealed.filter(id => v.ids.has(id)).slice(0, 1000)} : null;
     }
     const visualMode = (): VisualMode => prefs.visualMode === 'full' || prefs.visualMode === 'partial' ? prefs.visualMode : 'hidden';
@@ -1211,7 +1213,7 @@ export function setupCodePractice(): void {
         dockBtn.setAttribute('aria-label', dockBtn.title);
         if (docked) work.style.setProperty('--cp-visual-w', prefs.visualWidth ? `${prefs.visualWidth}px` : '40%');
         if (visual.hidden || !v) return;
-        const shown = visualMode() === 'full' || attempt.visualDone ? 'all' as const : (attempt.revealed ?? []).filter(id => !pendingCues.has(id));
+        const shown = visualMode() === 'full' || visualDone() ? 'all' as const : (attempt.revealed ?? []).filter(id => !pendingCues.has(id));
         const silhouettes = visualMode() === 'partial';
         if (!v.rendered) v.rendered = renderStructure(visualHost, v.json, {reveal: shown, silhouettes, showProblems: false});
         else discloseStructure(v.rendered, shown, silhouettes);
@@ -1221,7 +1223,7 @@ export function setupCodePractice(): void {
     /** The element a hint would show: the coach's last named next, when it is still to be revealed. */
     const hintTarget = () => {
         const v = visualOf(), h = attempt.hint;
-        return v && h && !attempt.visualDone && v.ids.has(h) && !v.given.includes(h) && !(attempt.revealed ?? []).includes(h) ? h : null;
+        return v && h && !visualDone() && v.ids.has(h) && !v.given.includes(h) && !(attempt.revealed ?? []).includes(h) ? h : null;
     };
     function paintHint() {
         const target = hintTarget(), full = visualMode() === 'full';
@@ -1253,14 +1255,18 @@ export function setupCodePractice(): void {
         const v = visualOf();
         if (!v || !current || root.hidden) return null;
         const revealed = [...new Set([...v.given, ...(attempt.revealed ?? []).filter(id => !pendingCues.has(id))])];
-        return {where: VISUAL_PLACE, path: current.file.path, visible: focused && visualSeen(), diagram: v.json, revealed, mode: attempt.visualDone ? 'full' : visualMode()};
+        return {where: VISUAL_PLACE, path: current.file.path, visible: focused && visualSeen(), diagram: v.json, revealed, mode: visualDone() ? 'full' : visualMode()};
     });
     // The Code panel's Structure tab, while the code is hidden, shows what this attempt has revealed (no more).
-    setStructureReveal(path => current && current.file.path === path ? attempt.visualDone ? 'all' : (attempt.revealed ?? []).filter(id => !pendingCues.has(id)) : null);
+    setStructureReveal(path => current && current.file.path === path ? visualDone() ? 'all' : (attempt.revealed ?? []).filter(id => !pendingCues.has(id)) : null);
+    /** Complete: marked so by a success, or (an attempt from before) by the success cheers it already had. */
+    const visualDone = () => !!attempt.visualDone || attempt.celebrated.some(id => id === 'block' || id === 'meaning' || id === 'typed');
     /** The code is complete (a success): Visual Cue shows the whole diagram from now on, as Full does; Reset hides it again. */
     function completeVisual() {
-        if (!visualOf() || attempt.visualDone) return;
-        attempt.visualDone = true;attempt.hint = undefined;pendingCues.clear();persist();paintVisual();
+        if (!visualOf()) return;
+        // Marked once; drawn every time (a success cheer may have marked it done a moment before this runs).
+        if (!attempt.visualDone) { attempt.visualDone = true;attempt.hint = undefined;persist(); }
+        pendingCues.clear();paintVisual();
     }
     const pickTab = (t: 'code' | 'visual') => { prefs.visualTab = t;savePrefs();paintVisual();if (t === 'code') input.focus(); };
     codeTabBtn.addEventListener('click', e => { e.stopPropagation();pickTab('code'); });

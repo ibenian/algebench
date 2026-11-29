@@ -44,7 +44,7 @@ def test_a_review_is_returned_without_its_error_field(monkeypatch):
     monkeypatch.setattr(h, "review_code", stub)
     out = h.code_practice(_req(hints=True))
     assert out == {"result": {"score": 40, "verdict": "partial", "commentary": "Good start.",
-                              "direction": "Add the loop.", "reply": "", "reminder": "", "show": "",
+                              "direction": "Add the loop.", "reply": "", "reminder": "", "show": "", "complete": False,
                               "line_notes": [{"line": 2, "note": "fine"}], "achievements": [], "remarks": []}}
     assert set(seen) == set(INPUT_FIELDS)
 

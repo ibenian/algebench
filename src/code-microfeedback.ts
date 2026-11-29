@@ -111,6 +111,10 @@ export function createMicrofeedback(o: {stack: HTMLElement; editor: HTMLElement;
     // Read to a screen reader as it plays: the words, not the mark.
     const live = document.createElement('div');live.className = 'cp-micro-live';live.setAttribute('role', 'status');
     o.stack.append(layer, live);
+    // The words go over the page, not in the editor: placed beside their line, they run on past the editor's edge
+    // (over a panel docked beside it) instead of being cut off by it. Only the mark stays in the code.
+    const tags = document.createElement('div');tags.className = 'cp-micro-tags';tags.setAttribute('aria-hidden', 'true');
+    document.body.append(tags);
     const metrics = editorMetrics(o.rowAt, o.charWidth);
     let run = 0, wake: (() => void) | null = null, shown: Shown[] = [];
     const wait = (ms: number, mine: number) => new Promise<void>(done => {
@@ -137,7 +141,13 @@ export function createMicrofeedback(o: {stack: HTMLElement; editor: HTMLElement;
         // Beside the first line of the piece, past the end of the code on it (and on the lines the piece spans).
         let end = 0;
         for (let k = span.fromLine; k <= span.toLine; k++) end = Math.max(end, (lines[k] ?? '').trimEnd().length);
-        Object.assign(s.tag.style, {left: `${row.left + (end + BESIDE_COLS) * metrics.charWidth}px`, top: `${row.top + row.height / 2}px`});
+        // On the page: the stack's own place on screen (it scrolls with the code), hidden while its line is scrolled
+        // out of the editor or the editor isn't on screen.
+        const at = o.stack.getBoundingClientRect(), ed = o.editor.getBoundingClientRect();
+        const x = at.left + row.left + (end + BESIDE_COLS) * metrics.charWidth, y = at.top + row.top + row.height / 2;
+        const off = !ed.width || !ed.height || y < ed.top || y > ed.bottom || x > window.innerWidth;
+        tags.style.fontSize = getComputedStyle(o.editor).fontSize;
+        Object.assign(s.tag.style, {left: `${x}px`, top: `${y}px`, maxWidth: `${Math.max(120, window.innerWidth - x - 12)}px`, visibility: off ? 'hidden' : ''});
         return true;
     }
     function drop(s: Shown, fade: boolean) {
@@ -158,12 +168,17 @@ export function createMicrofeedback(o: {stack: HTMLElement; editor: HTMLElement;
         for (const old of shown.filter(x => x.a.line === a.line)) drop(old, false);
         for (const old of shown) old.tag.classList.add('past');
         mark.style.setProperty('--cp-micro-ms', `${ms}ms`);
-        layer.append(mark, tag);shown.push(s);
+        layer.append(mark);tags.append(tag);shown.push(s);
         s.timer = window.setTimeout(() => drop(s, true), ms + LINGER_MS);
         live.textContent = a.message;
         if (o.sound()) playChime('achieve');
         return true;
     }
+    // Words over the page follow their line as the code scrolls, the editor moves or resizes (a splitter, focus mode).
+    const follow = () => { for (const s of shown) place(s); };
+    o.editor.addEventListener('scroll', follow, {passive: true});
+    window.addEventListener('resize', follow);
+    new ResizeObserver(follow).observe(o.editor);
     return {
         get playing() { return !!wake; },
         async play(plan, reveal) {
@@ -176,7 +191,8 @@ export function createMicrofeedback(o: {stack: HTMLElement; editor: HTMLElement;
                     break;
                 }
                 if (isCue(e)) {
-                    if (reveal?.(e.cue)) await wait(e.ms, mine);
+                    // Seen appearing: its own soft chime (when speech is on), and its moment.
+                    if (reveal?.(e.cue)) { if (o.sound()) playChime('reveal');await wait(e.ms, mine); }
                     continue;
                 }
                 if (!show(e.achievement, e.ms)) continue;

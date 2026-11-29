@@ -42623,6 +42623,8 @@ function createPracticeStore(factory = globalThis.indexedDB) {
 *   as one leaves.
 * - achieve: microfeedback's (code-microfeedback.ts), unlike those on purpose: a quick, quieter sparkle of three
 *   bell-like notes rising up a major chord, so a celebration is never heard as someone joining.
+* - reveal: Visual Cue's, an element of the structure diagram appearing: two soft rounded notes a fourth apart, lower
+*   and gentler than achieve's sparkle, so a reveal after a celebration is heard as its own small step.
 */
 var ctx = null;
 var CUES = {
@@ -42652,6 +42654,14 @@ var CUES = {
 		ring: .3,
 		wave: "triangle",
 		peak: .09
+	},
+	/** D6, G6: a rounded "here it is", sine, soft. */
+	reveal: {
+		notes: [1174.7, 1568],
+		step: .08,
+		ring: .38,
+		wave: "sine",
+		peak: .08
 	}
 };
 function playChime(kind) {
@@ -42747,6 +42757,10 @@ function createMicrofeedback(o) {
 	live.className = "cp-micro-live";
 	live.setAttribute("role", "status");
 	o.stack.append(layer, live);
+	const tags = document.createElement("div");
+	tags.className = "cp-micro-tags";
+	tags.setAttribute("aria-hidden", "true");
+	document.body.append(tags);
 	const metrics = editorMetrics(o.rowAt, o.charWidth);
 	let run = 0, wake = null, shown = [];
 	const wait = (ms, mine) => new Promise((done) => {
@@ -42783,9 +42797,15 @@ function createMicrofeedback(o) {
 		});
 		let end = 0;
 		for (let k = span.fromLine; k <= span.toLine; k++) end = Math.max(end, (lines[k] ?? "").trimEnd().length);
+		const at = o.stack.getBoundingClientRect(), ed = o.editor.getBoundingClientRect();
+		const x = at.left + row.left + (end + BESIDE_COLS) * metrics.charWidth, y = at.top + row.top + row.height / 2;
+		const off = !ed.width || !ed.height || y < ed.top || y > ed.bottom || x > window.innerWidth;
+		tags.style.fontSize = getComputedStyle(o.editor).fontSize;
 		Object.assign(s.tag.style, {
-			left: `${row.left + (end + BESIDE_COLS) * metrics.charWidth}px`,
-			top: `${row.top + row.height / 2}px`
+			left: `${x}px`,
+			top: `${y}px`,
+			maxWidth: `${Math.max(120, window.innerWidth - x - 12)}px`,
+			visibility: off ? "hidden" : ""
 		});
 		return true;
 	}
@@ -42822,13 +42842,20 @@ function createMicrofeedback(o) {
 		for (const old of shown.filter((x) => x.a.line === a.line)) drop(old, false);
 		for (const old of shown) old.tag.classList.add("past");
 		mark.style.setProperty("--cp-micro-ms", `${ms}ms`);
-		layer.append(mark, tag);
+		layer.append(mark);
+		tags.append(tag);
 		shown.push(s);
 		s.timer = window.setTimeout(() => drop(s, true), ms + LINGER_MS);
 		live.textContent = a.message;
 		if (o.sound()) playChime("achieve");
 		return true;
 	}
+	const follow = () => {
+		for (const s of shown) place(s);
+	};
+	o.editor.addEventListener("scroll", follow, { passive: true });
+	window.addEventListener("resize", follow);
+	new ResizeObserver(follow).observe(o.editor);
 	return {
 		get playing() {
 			return !!wake;
@@ -42841,7 +42868,10 @@ function createMicrofeedback(o) {
 					break;
 				}
 				if (isCue(e)) {
-					if (reveal?.(e.cue)) await wait(e.ms, mine);
+					if (reveal?.(e.cue)) {
+						if (o.sound()) playChime("reveal");
+						await wait(e.ms, mine);
+					}
 					continue;
 				}
 				if (!show(e.achievement, e.ms)) continue;
@@ -45034,6 +45064,7 @@ function setupCodePractice() {
 			const playedOn = key;
 			if (out.result) out.result.achievements = await celebrate(out.result.achievements, "review");
 			if (out.result && key === playedOn) await markDone(out.result, focus);
+			if (out.result?.complete && key === playedOn) completeVisual();
 			if (key !== playedOn) return;
 			showReview(out, focus, before, cast);
 		} catch (e) {
@@ -45225,7 +45256,7 @@ function setupCodePractice() {
 	/** What the expert is told: the diagram as authored, the ids a cue may name, and those revealed already. */
 	function visualContext() {
 		const v = visualOf();
-		const revealed = attempt.visualDone ? [...v?.ids ?? []] : [.../* @__PURE__ */ new Set([...v?.given ?? [], ...attempt.revealed ?? []])];
+		const revealed = visualDone() ? [...v?.ids ?? []] : [.../* @__PURE__ */ new Set([...v?.given ?? [], ...attempt.revealed ?? []])];
 		return v ? {
 			diagram: v.json,
 			ids: [...v.ids].slice(0, 1e3),
@@ -45257,7 +45288,7 @@ function setupCodePractice() {
 		dockBtn.setAttribute("aria-label", dockBtn.title);
 		if (docked) work.style.setProperty("--cp-visual-w", prefs.visualWidth ? `${prefs.visualWidth}px` : "40%");
 		if (visual.hidden || !v) return;
-		const shown = visualMode() === "full" || attempt.visualDone ? "all" : (attempt.revealed ?? []).filter((id) => !pendingCues.has(id));
+		const shown = visualMode() === "full" || visualDone() ? "all" : (attempt.revealed ?? []).filter((id) => !pendingCues.has(id));
 		const silhouettes = visualMode() === "partial";
 		if (!v.rendered) v.rendered = renderStructure(visualHost, v.json, {
 			reveal: shown,
@@ -45271,7 +45302,7 @@ function setupCodePractice() {
 	/** The element a hint would show: the coach's last named next, when it is still to be revealed. */
 	const hintTarget = () => {
 		const v = visualOf(), h = attempt.hint;
-		return v && h && !attempt.visualDone && v.ids.has(h) && !v.given.includes(h) && !(attempt.revealed ?? []).includes(h) ? h : null;
+		return v && h && !visualDone() && v.ids.has(h) && !v.given.includes(h) && !(attempt.revealed ?? []).includes(h) ? h : null;
 	};
 	function paintHint() {
 		const target = hintTarget(), full = visualMode() === "full";
@@ -45316,17 +45347,21 @@ function setupCodePractice() {
 			visible: focused && visualSeen(),
 			diagram: v.json,
 			revealed,
-			mode: attempt.visualDone ? "full" : visualMode()
+			mode: visualDone() ? "full" : visualMode()
 		};
 	});
-	setStructureReveal((path) => current && current.file.path === path ? attempt.visualDone ? "all" : (attempt.revealed ?? []).filter((id) => !pendingCues.has(id)) : null);
+	setStructureReveal((path) => current && current.file.path === path ? visualDone() ? "all" : (attempt.revealed ?? []).filter((id) => !pendingCues.has(id)) : null);
+	/** Complete: marked so by a success, or (an attempt from before) by the success cheers it already had. */
+	const visualDone = () => !!attempt.visualDone || attempt.celebrated.some((id) => id === "block" || id === "meaning" || id === "typed");
 	/** The code is complete (a success): Visual Cue shows the whole diagram from now on, as Full does; Reset hides it again. */
 	function completeVisual() {
-		if (!visualOf() || attempt.visualDone) return;
-		attempt.visualDone = true;
-		attempt.hint = void 0;
+		if (!visualOf()) return;
+		if (!attempt.visualDone) {
+			attempt.visualDone = true;
+			attempt.hint = void 0;
+			persist();
+		}
 		pendingCues.clear();
-		persist();
 		paintVisual();
 	}
 	const pickTab = (t) => {

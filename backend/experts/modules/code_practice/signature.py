@@ -183,6 +183,10 @@ class CodePracticeSig(dspy.Signature):
         desc="true when a new note asks to see or go through how their code differs from the reference (a comparison, a diff, "
              "'how close am I to the original?'): the editor has its own Compare for that, and it opens instead of this "
              "review. False for everything else, a question about one line included")
+    complete: bool = dspy.OutputField(
+        desc="true only when the WHOLE block in `expected` is written and correct by meaning, whatever `section` is "
+             "focused: every part of it there and right, in the learner's own way or the reference's, nothing missing "
+             "or wrong anywhere. False while anything is still to write or to fix")
     remarks: list[Remark] = dspy.OutputField(
         desc="short lines invited participants say after your review, in their roles, as a JSON list; [] when "
              "`participants` is empty or none has something worth adding (usually none or one, at most two)")

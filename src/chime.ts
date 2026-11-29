@@ -5,6 +5,8 @@
  *   as one leaves.
  * - achieve: microfeedback's (code-microfeedback.ts), unlike those on purpose: a quick, quieter sparkle of three
  *   bell-like notes rising up a major chord, so a celebration is never heard as someone joining.
+ * - reveal: Visual Cue's, an element of the structure diagram appearing: two soft rounded notes a fourth apart, lower
+ *   and gentler than achieve's sparkle, so a reveal after a celebration is heard as its own small step.
  */
 
 let ctx: AudioContext | null = null;
@@ -24,6 +26,8 @@ const CUES = {
     leave: {notes: [1046.5, 784], step: 0.13, ring: 0.42, wave: 'sine', peak: 0.18},
     /** E6, G♯6, B6: a fast major arpeggio, a triangle wave's bell, short and soft: a small moment. */
     achieve: {notes: [1318.5, 1661.2, 1975.5], step: 0.065, ring: 0.3, wave: 'triangle', peak: 0.09},
+    /** D6, G6: a rounded "here it is", sine, soft. */
+    reveal: {notes: [1174.7, 1568], step: 0.08, ring: 0.38, wave: 'sine', peak: 0.08},
 } as const satisfies Record<string, Cue>;
 
 export function playChime(kind: keyof typeof CUES): void {

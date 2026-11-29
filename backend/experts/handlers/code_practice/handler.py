@@ -236,6 +236,8 @@ def code_practice(req: CodePracticeRequest) -> dict:
         if review.verdict == "correct":
             review.verdict = "close"
     review.remarks = select_remarks(review.remarks, req)
+    # Complete means nothing is wrong anywhere: a review with a note open on any line isn't.
+    review.complete = review.complete and not review.line_notes
     # A line the review has a note on is still wrong; a follow-up celebrates only what changed. The verdict is not a
     # gate: it judges the focused section, and the line just finished may be in the one before it.
     review.achievements = select_achievements(review.achievements, req.typed, req.achieved,

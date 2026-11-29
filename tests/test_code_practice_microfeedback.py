@@ -153,3 +153,13 @@ def test_the_hint_names_one_element_expected_next_last_and_never_one_shown(monke
     for nxt, revealed in (("seen", []), ("need", ["need"]), ("nope", [])):
         out, _ = _run(monkeypatch, [_cue("seen"), Achievement(next_cue=nxt)], visual={**VISUAL, "revealed": revealed})
         assert all("next_cue" not in a for a in out), nxt
+
+
+def test_the_coach_says_when_the_whole_block_is_complete_and_never_with_a_note_open(monkeypatch):
+    def run(complete, notes=()):
+        monkeypatch.setattr(h, "review_code", lambda **inputs: CodeReview(score=100, verdict="correct", commentary="c",
+                                                                           line_notes=list(notes), complete=complete))
+        return h.code_practice(_req())["result"]["complete"]
+    assert run(True) is True
+    assert run(False) is False
+    assert run(True, [LineNote(line=4, note="off by one")]) is False
