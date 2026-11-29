@@ -1957,6 +1957,62 @@
         {"line": 2, "col": 14, "endCol": 31, "text": "Start of the next against end of the last. `<=`, not `<`: `[8, 10]` and `[10, 12]` touch at 10 and merge."},
         {"line": 4, "col": 25, "endCol": 45, "text": "The later end. When `nxt` lies inside `last`, its end is the smaller one and must not replace it."}
       ],
+      "structure": {
+        "title": "merge_or_new(last, nxt): one interval or two",
+        "gap": "lg",
+        "items": [
+          {
+            "kind": "group",
+            "id": "calls",
+            "layout": "grid",
+            "columns": 2,
+            "gap": "md",
+            "align": "start",
+            "items": [
+              {
+                "kind": "group",
+                "id": "call0",
+                "frame": true,
+                "title": "merge_or_new([1, 3], [2, 6])",
+                "layout": "column",
+                "align": "start",
+                "gap": "sm",
+                "items": [
+                  {"kind": "value", "id": "overlap0", "label": "overlap", "tex": "2 \\le 3: \\text{True}", "tone": "good"},
+                  {"kind": "value", "id": "out0", "label": "out", "value": "[[1, 6]]", "tone": "accent"}
+                ]
+              },
+              {
+                "kind": "group",
+                "id": "call1",
+                "frame": true,
+                "title": "merge_or_new([1, 6], [8, 10])",
+                "layout": "column",
+                "align": "start",
+                "gap": "sm",
+                "items": [
+                  {"kind": "value", "id": "overlap1", "label": "overlap", "tex": "8 \\le 6: \\text{False}", "tone": "bad"},
+                  {"kind": "value", "id": "out1", "label": "out", "value": "[[1, 6], [8, 10]]", "tone": "accent"}
+                ]
+              },
+              {
+                "kind": "group",
+                "id": "call2",
+                "frame": true,
+                "title": "merge_or_new([8, 10], [10, 12])",
+                "layout": "column",
+                "align": "start",
+                "gap": "sm",
+                "items": [
+                  {"kind": "value", "id": "overlap2", "label": "overlap", "tex": "10 \\le 10: \\text{True}", "tone": "good"},
+                  {"kind": "value", "id": "out2", "label": "out", "value": "[[8, 12]]", "tone": "accent"}
+                ]
+              }
+            ]
+          }
+        ],
+        "caption": "nxt starts at or before last ends: one interval, with the later end. Touching counts ([8, 10] and [10, 12]). After it: two."
+      },
       "locations": [
         {"line": 1, "scene": "merge-intervals", "step": "prep-merge-or-new", "snapshot": 0, "label": "Prep: merge or start new · There is no loop here: the function makes ONE decision, and it is called 4 times, on 4 separate pairs. In every pair nxt starts no earlier than last, as it does once intervals are sorted by start. First pair: [1, 3] and [2, 6]."},
         {"line": 2, "scene": "merge-intervals", "step": "prep-merge-or-new", "snapshot": 1, "label": "Prep: merge or start new · nxt starts at 2, before last ends at 3: they overlap. Only these two numbers are compared: the start of one, the end of the other."},
@@ -2927,6 +2983,53 @@
         {"line": 5, "col": 22, "endCol": 44, "text": "It begins before (or where) the last merged interval ends: they overlap."},
         {"line": 6, "col": 28, "endCol": 51, "text": "The later end: an interval inside the last one must not shrink it."}
       ],
+      "structure": {
+        "title": "merge(intervals): sorted by start, one pass",
+        "gap": "lg",
+        "given": ["intervals"],
+        "items": [
+          {
+            "kind": "array",
+            "id": "intervals",
+            "label": "intervals (sorted)",
+            "labelAt": "left",
+            "items": ["[1, 3]", "[2, 6]", "[8, 10]", "[9, 12]", "[15, 18]"]
+          },
+          {
+            "kind": "array",
+            "id": "merged",
+            "label": "merged",
+            "labelAt": "left",
+            "items": ["[1, 6]", "[8, 12]", "[15, 18]"]
+          },
+          {
+            "kind": "group",
+            "id": "step",
+            "layout": "grid",
+            "columns": 2,
+            "gap": "md",
+            "items": [
+              {"kind": "value", "id": "test", "label": "start <= merged[-1][1]", "tex": "9 \\le 10: \\text{True}", "tone": "good"},
+              {"kind": "value", "id": "end", "label": "merged[-1][1]", "tex": "\\max(10, 12) = 12", "tone": "accent"}
+            ]
+          }
+        ],
+        "ranges": [
+          {"id": "from0", "from": "intervals.0", "to": "intervals.1", "label": "→ [1, 6]", "side": "top", "style": "bracket", "tone": "accent"},
+          {"id": "from1", "from": "intervals.2", "to": "intervals.3", "label": "→ [8, 12]", "side": "top", "style": "bracket", "tone": "good"},
+          {"id": "from2", "from": "intervals.4", "to": "intervals.4", "label": "→ [15, 18]", "side": "top", "style": "bracket", "tone": "accent"}
+        ],
+        "links": [
+          {"id": "into0", "from": "intervals.1", "to": "merged.0", "line": "dotted", "tone": "accent"},
+          {"id": "into1", "from": "intervals.3", "to": "merged.1", "line": "dotted", "tone": "good"},
+          {"id": "into2", "from": "intervals.4", "to": "merged.2", "line": "dotted", "tone": "accent"}
+        ],
+        "highlights": [
+          {"targets": "intervals.3", "tone": "accent"},
+          {"targets": "merged.1", "tone": "good"}
+        ],
+        "caption": "Sorted by start, an interval can only overlap the last merged one: [9, 12] starts by 10, so [8, 10] becomes [8, 12]."
+      },
       "locations": [
         {"line": 1, "scene": "merge-intervals", "step": "run", "snapshot": 0, "label": "Merge overlapping ranges (intervals) · The input intervals, in the order given. Each column is one interval."},
         {"line": 2, "scene": "merge-intervals", "step": "run", "snapshot": 1, "label": "Merge overlapping ranges (intervals) · Sort by start. Now any interval that overlaps the current group must come right after it."},

@@ -2450,12 +2450,66 @@ const intervalChart = {
 };
 // Before the run, its one decision: does the next interval merge into the last one, or start a new one.
 const INTERVAL_PAIRS: [[number, number], [number, number]][] = [[[1, 3], [2, 6]], [[1, 6], [8, 10]], [[8, 10], [10, 12]], [[1, 10], [3, 5]]];
+/**
+ * Structure diagrams for the merge-intervals scene. merge_or_new: three of its calls side by side (they overlap, a gap,
+ * they only touch), each with the test and the result. merge: the sorted intervals and merged as it is built, at the
+ * first interval that overlaps the last merged one and pushes its end out.
+ */
+const MERGE_DIAGRAMS = (() => {
+    const iv = ([s, e]: [number, number]) => `[${s}, ${e}]`;
+    const call = ([last, nxt]: [[number, number], [number, number]], i: number) => {
+        const overlap = nxt[0] <= last[1], out = overlap ? [[last[0], Math.max(last[1], nxt[1])] as [number, number]] : [last, nxt];
+        return { kind: 'group', id: `call${i}`, frame: true, title: `merge_or_new(${iv(last)}, ${iv(nxt)})`, layout: 'column', align: 'start', gap: 'sm', items: [
+            { kind: 'value', id: `overlap${i}`, label: 'overlap', tex: String.raw`${nxt[0]} \le ${last[1]}: \text{${overlap ? 'True' : 'False'}}`, tone: overlap ? 'good' : 'bad' },
+            { kind: 'value', id: `out${i}`, label: 'out', value: `[${out.map(iv).join(', ')}]`, tone: 'accent' },
+        ] };
+    };
+    const mergeOrNew = {
+        title: 'merge_or_new(last, nxt): one interval or two',
+        gap: 'lg',
+        items: [{ kind: 'group', id: 'calls', layout: 'grid', columns: 2, gap: 'md', align: 'start', items: INTERVAL_PAIRS.slice(0, 3).map(call) }],
+        caption: 'nxt starts at or before last ends: one interval, with the later end. Touching counts ([8, 10] and [10, 12]). After it: two.',
+    };
+    // merge: the whole run on the sorted input. Each merged interval with the inputs it was made from (a bracket over
+    // them, the result as its label), and the first overlap that pushed an end out worked out beside.
+    const sorted = [...IN.intervals.input].sort((a, b) => a[0] - b[0]);
+    const merged: [number, number][] = [], from: number[] = [];
+    let at = -1, before: [number, number] = [0, 0];
+    for (const [i, [st, en]] of sorted.entries()) {
+        const last = merged.at(-1);
+        if (last && st <= last[1]) {
+            if (at < 0 && en > last[1] && merged.length > 1) { at = i;before = [...last] as [number, number]; }
+            last[1] = Math.max(last[1], en);
+        } else { merged.push([st, en]);from.push(i); }
+    }
+    const groups = merged.map((m, k) => ({ m, a: from[k]!, b: (from[k + 1] ?? sorted.length) - 1 }));
+    const [st, en] = sorted[at]!, k = groups.findIndex(g => g.a <= at && at <= g.b);
+    const main = {
+        title: 'merge(intervals): sorted by start, one pass',
+        gap: 'lg',
+        given: ['intervals'],
+        items: [
+            { kind: 'array', id: 'intervals', label: 'intervals (sorted)', labelAt: 'left', items: sorted.map(iv) },
+            { kind: 'array', id: 'merged', label: 'merged', labelAt: 'left', items: merged.map(iv) },
+            { kind: 'group', id: 'step', layout: 'grid', columns: 2, gap: 'md', items: [
+                { kind: 'value', id: 'test', label: 'start <= merged[-1][1]', tex: String.raw`${st} \le ${before[1]}: \text{True}`, tone: 'good' },
+                { kind: 'value', id: 'end', label: 'merged[-1][1]', tex: String.raw`\max(${before[1]}, ${en}) = ${Math.max(before[1], en)}`, tone: 'accent' },
+            ] },
+        ],
+        // Each merged interval over the inputs it came from, and a dotted line from them to it.
+        ranges: groups.map((g, q) => ({ id: `from${q}`, from: `intervals.${g.a}`, to: `intervals.${g.b}`, label: `→ ${iv(g.m)}`, side: 'top', style: 'bracket', tone: q % 2 ? 'good' : 'accent' })),
+        links: groups.map((g, q) => ({ id: `into${q}`, from: `intervals.${g.b}`, to: `merged.${q}`, line: 'dotted', tone: q % 2 ? 'good' : 'accent' })),
+        highlights: [{ targets: `intervals.${at}`, tone: 'accent' }, { targets: `merged.${k}`, tone: 'good' }],
+        caption: `Sorted by start, an interval can only overlap the last merged one: ${iv([st, en])} starts by ${before[1]}, so ${iv(before)} becomes ${iv([before[0], Math.max(before[1], en)])}.`,
+    };
+    return { mergeOrNew, main };
+})();
 const INTERVAL_STEPS = (() => {
     const S = PREP_MERGE_OR_NEW_SOURCE, pr = prepColumn('merge-or-new'), text = prepText(pr);
     const span = (starts: string, ends: string) => `concat(arrayAt(${pr(starts)}, i), '–', arrayAt(${pr(ends)}, i))`;
     return [prepStep('merge-intervals', {
         id: 'merge-or-new', title: 'merge or start new', description: 'Two intervals, the second starting no earlier than the first: compare its start with the first one\'s end. At or before it, they merge and keep the later end; after it, they stay apart.',
-        file: 'merge_or_new.py', source: S, trace: prepMergeOrNewTrace(INTERVAL_PAIRS),
+        file: 'merge_or_new.py', source: S, trace: prepMergeOrNewTrace(INTERVAL_PAIRS), structure: MERGE_DIAGRAMS.mergeOrNew,
         sections: [
             section(S, 'pm-overlap', 'Do they overlap?', 'def merge_or_new(', 'overlap = nxt[0] <= last[1]', { hint: 'The next start against the last end.' }),
             section(S, 'pm-merge', 'Overlap: one interval, the later end', 'if overlap', 'out = [[last[0], max(last[1], nxt[1])]]', { hint: 'Keep the first start; the end is the later of the two.' }),
@@ -2487,7 +2541,7 @@ const INTERVAL_STEPS = (() => {
 })();
 pattern({
     prep: INTERVAL_STEPS,
-    id: 'merge-intervals', title: 'Merge overlapping ranges (intervals)', file: 'merge_intervals.py', source: MERGE_INTERVALS_SOURCE,
+    id: 'merge-intervals', title: 'Merge overlapping ranges (intervals)', file: 'merge_intervals.py', source: MERGE_INTERVALS_SOURCE, structure: MERGE_DIAGRAMS.main,
     runTitle: 'Merge overlapping intervals (merge)',
     input: { intervals: ivs.map(([s, e]) => `[${s},${e}]`) }, trace: mergeIntervalsTrace(ivs), cameraX: -1,
     sections: [
