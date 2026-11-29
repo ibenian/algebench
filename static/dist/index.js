@@ -43536,6 +43536,12 @@ var COMMON_PROMPTS = [
 		prompt: "Walk me through this scene end to end, from the start of the run to its result, whichever state is on screen now: go in order through the few states where something important happens, show what happens at each one and why it matters, skip the routine states in between, and finish on the result. If this scene has no run to step through, cover its key points in order, from start to finish."
 	},
 	{
+		label: "Explain with an animation",
+		display: "🎬 Explain with an animation",
+		presents: true,
+		prompt: "Animate it: explain what is on screen right now with an animation. Pick the one idea here that movement explains best (how its operation works, what it costs, or a short dry run on a small example) and animate it step by step, with the names and values on screen."
+	},
+	{
 		label: "Guide me",
 		takesOver: true,
 		mode: {
@@ -43714,7 +43720,7 @@ function morePromptsMenu() {
 			toggle.focus();
 		}
 	};
-	for (const { label, prompt, display, takesOver, mode } of COMMON_PROMPTS) {
+	for (const { label, prompt, display, takesOver, mode, presents } of COMMON_PROMPTS) {
 		const item = document.createElement("button");
 		item.type = "button";
 		item.className = "preset-more-item";
@@ -43724,6 +43730,7 @@ function morePromptsMenu() {
 		item.addEventListener("click", (e) => {
 			close();
 			if (!mode && !(e.metaKey || e.ctrlKey)) endChatMode();
+			if (presents && !presenterOn() && !(e.metaKey || e.ctrlKey)) document.getElementById("presenter-toggle-btn")?.click();
 			usePrompt(prompt, e, display, takesOver, mode);
 		});
 		menu.appendChild(item);

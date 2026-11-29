@@ -174,7 +174,7 @@ if (typeof window !== 'undefined') {
 /** A mode a prompt starts, lasting over the turns that follow (until the learner asks for something else): its badge
  *  in the status bar. */
 interface ChatModeInfo { icon: string; name: string }
-const COMMON_PROMPTS: {label: string; prompt: string; display?: string; takesOver?: boolean; mode?: ChatModeInfo}[] = [
+const COMMON_PROMPTS: {label: string; prompt: string; display?: string; takesOver?: boolean; mode?: ChatModeInfo; presents?: boolean}[] = [
     // Understand the question before any answer: the solution, the pattern and the code stay out of it.
     DESCRIBE_PROBLEM,
     {label: "1-sentence gist", prompt: "In one sentence, tell me what is happening right now in this scene at its current step and state: the specific values on screen and what the algorithm or system is doing with them at this moment, not a general summary of the topic."},
@@ -183,6 +183,8 @@ const COMMON_PROMPTS: {label: string; prompt: string; display?: string; takesOve
     {label: 'Rephrase from first principles', prompt: "Take what you just explained and say it again from first principles, in the plainest words you can: what is really going on underneath, stripped of jargon, notation and caveats. Rough and loose is fine as long as the core idea lands. Don't add anything new; keep it short."},
     {label: 'Walk me through this view', prompt: 'Walk me through what is on screen right now: what each object, label and highlight shows, and how they relate.'},
     {label: 'Walk me through end to end', prompt: 'Walk me through this scene end to end, from the start of the run to its result, whichever state is on screen now: go in order through the few states where something important happens, show what happens at each one and why it matters, skip the routine states in between, and finish on the result. If this scene has no run to step through, cover its key points in order, from start to finish.'},
+    // An animation plays in a walk-through, so it needs the presenter: the chip turns it on.
+    {label: 'Explain with an animation', display: '🎬 Explain with an animation', presents: true, prompt: "Animate it: explain what is on screen right now with an animation. Pick the one idea here that movement explains best (how its operation works, what it costs, or a short dry run on a small example) and animate it step by step, with the names and values on screen."},
     {label: 'Guide me', takesOver: true, mode: {icon: '🧭', name: 'Guide me'}, prompt: 'Guide me through this scene from where I am: tell me the one thing to look at or try next (step forward, move a slider, read a line of code), then wait for me before going on.'},
     {label: 'Ask me about the current step', takesOver: true, prompt: 'Ask me one question about the current step to check my understanding. Wait for my answer before explaining.'},
     {label: 'Ask me about the current scene', takesOver: true, prompt: "Ask me one question about this scene's main idea. Wait for my answer before explaining."},
@@ -311,7 +313,7 @@ function morePromptsMenu(): HTMLElement {
     };
     const outside = (e: Event) => { if (!wrap.contains(e.target as Node)) close(); };
     const escape = (e: KeyboardEvent) => { if (e.key === 'Escape') { close(); toggle.focus(); } };
-    for (const {label, prompt, display, takesOver, mode} of COMMON_PROMPTS) {
+    for (const {label, prompt, display, takesOver, mode, presents} of COMMON_PROMPTS) {
         const item = document.createElement('button');
         item.type = 'button';
         item.className = 'preset-more-item';
@@ -322,6 +324,7 @@ function morePromptsMenu(): HTMLElement {
             close();
             // Another of these is "something else": it ends a mode on (a mode's prompt starts its own instead).
             if (!mode && !(e.metaKey || e.ctrlKey)) endChatMode();
+            if (presents && !presenterOn() && !(e.metaKey || e.ctrlKey)) document.getElementById('presenter-toggle-btn')?.click();
             usePrompt(prompt, e, display, takesOver, mode);
         });
         menu.appendChild(item);
