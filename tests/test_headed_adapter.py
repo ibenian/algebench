@@ -53,3 +53,13 @@ def test_a_json_field_is_left_alone():
     text = '[[ ## steps ## ]]\n[{"code": "a[0] = \'x\'", "done": true}]\n\n[[ ## closing ## ]]\nDone.\n\n[[ ## completed ## ]]'
     out = make_adapter(restore_first_header=True).parse(StepsSig, text)
     assert out["steps"][0].code == "a[0] = 'x'" and out["steps"][0].done is True
+
+
+def test_python_quotes_with_json_words_are_read():
+    """Single quotes with JSON's true / null mixed in, and brackets inside a string (an animation's example)."""
+    text = ("[[ ## steps ## ]]\n[{'code': 'window [2, 1, 5] sum 8', 'draw': [], 'done': true},\n"
+            " {'code': \"it's true [1, 3]\", 'draw': [{'kind': null}], 'done': false}]\n\n"
+            "[[ ## closing ## ]]\nDone.\n\n[[ ## completed ## ]]")
+    out = make_adapter(restore_first_header=True).parse(StepsSig, text)
+    assert [s.code for s in out["steps"]] == ["window [2, 1, 5] sum 8", "it's true [1, 3]"]
+    assert [s.done for s in out["steps"]] == [True, False] and out["steps"][1].draw == [{"kind": None}]

@@ -82,6 +82,18 @@ export function structureAsk(n: Normalized, own: string, shows: readonly string[
     return {display, context, text: `${display}\n\n${context}`};
 }
 
+/** The question about a diagram's caption: what it says, asked about in terms of what the diagram draws. */
+export function structureCaptionAsk(n: Normalized, caption: string, place: StructurePlace): StructureAsk | null {
+    const said = caption.trim().slice(0, 400);
+    if (!said) return null;
+    const title = place.title ?? n.diagram?.title;
+    const where = place.animation ? `the animation${title ? ` "${title}"` : ''} (${place.where})` : `the structure diagram${title ? ` "${title}"` : ''} of \`${place.path}\` (${place.where})`;
+    const display = 'What does this caption mean?';
+    const context = [`Under ${where}, the caption says: "${said}"`,
+        'Explain what it means, briefly, pointing at the parts of the diagram it is about, in terms of what is visible.'].join('\n');
+    return {display, context, text: `${display}\n\n${context}`};
+}
+
 /** One drawn diagram, as the chat's context sees it. */
 export interface StructureSurface extends StructurePlace {
     /** On screen now: the chat is told the diagram itself only then. */

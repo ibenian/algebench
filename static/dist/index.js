@@ -30968,6 +30968,20 @@ function structureAsk(n, own, shows, place) {
 		text: `${display}\n\n${context}`
 	};
 }
+/** The question about a diagram's caption: what it says, asked about in terms of what the diagram draws. */
+function structureCaptionAsk(n, caption, place) {
+	const said = caption.trim().slice(0, 400);
+	if (!said) return null;
+	const title = place.title ?? n.diagram?.title;
+	const where = place.animation ? `the animation${title ? ` "${title}"` : ""} (${place.where})` : `the structure diagram${title ? ` "${title}"` : ""} of \`${place.path}\` (${place.where})`;
+	const display = "What does this caption mean?";
+	const context = [`Under ${where}, the caption says: "${said}"`, "Explain what it means, briefly, pointing at the parts of the diagram it is about, in terms of what is visible."].join("\n");
+	return {
+		display,
+		context,
+		text: `${display}\n\n${context}`
+	};
+}
 var surfaces = /* @__PURE__ */ new Map();
 /** A place that draws diagrams says, when asked, what it has and whether it is on screen. */
 function registerStructureSurface(name, get) {
@@ -31005,6 +31019,8 @@ function structureContext() {
 * hidden (or draws as a silhouette) gets no button.
 */
 var HIDE_MS = 220;
+/** What `hovered` is while the pointer is on the diagram's caption. */
+var CAPTION = "#caption";
 /** Show the button on hover over `host`'s diagram; `current` says what is drawn there now and where it is. Returns
 *  what takes the button away again (a surface that goes, as an animation card does). */
 function enableStructureAsk(host, current) {
@@ -31012,6 +31028,7 @@ function enableStructureAsk(host, current) {
 	const btn = makeAiAskButton("ai-ask-btn sv-ask-btn", "Ask AI about this element", () => {
 		const now = current();
 		if (!now?.rendered || !hovered) return null;
+		if (hovered === CAPTION) return structureCaptionAsk(now.rendered.normalized, host.querySelector(".sv-caption")?.textContent ?? "", now.place);
 		return structureAsk(now.rendered.normalized, hovered, textsOf(now.rendered, hovered), now.place);
 	});
 	Object.assign(btn.style, {
@@ -31036,6 +31053,19 @@ function enableStructureAsk(host, current) {
 		if (now) go();
 		else hideTimer = window.setTimeout(go, HIDE_MS);
 	}
+	/** The button at the top right of `box`'s element, `what` being hovered (marked as asked about). */
+	function showOn(box, what) {
+		clearTimeout(hideTimer);
+		hovered = what;
+		host.querySelector(".sv-asking")?.classList.remove("sv-asking");
+		box.classList.add("sv-asking");
+		const r = box.getBoundingClientRect(), b = btn.getBoundingClientRect();
+		const w = b.width || 20, h = b.height || 20;
+		btn.style.left = `${Math.min(window.innerWidth - w - 2, r.right - w / 2)}px`;
+		btn.style.top = `${Math.max(2, r.top - h / 2)}px`;
+		btn.style.opacity = "1";
+		btn.style.pointerEvents = "auto";
+	}
 	function show(el, own, r) {
 		clearTimeout(hideTimer);
 		hovered = own;
@@ -31054,6 +31084,12 @@ function enableStructureAsk(host, current) {
 	host.addEventListener("pointermove", (e) => {
 		const now = current(), r = now?.rendered;
 		if (!r?.layout) return;
+		const cap = e.target.closest?.(".sv-caption");
+		if (cap && host.contains(cap) && !cap.hidden) {
+			if (hovered !== CAPTION) showOn(cap, CAPTION);
+			else clearTimeout(hideTimer);
+			return;
+		}
 		let el = e.target.closest?.("svg *"), i = -1;
 		for (; el && !(el instanceof SVGSVGElement); el = el.parentElement) if ((i = r.drawn.indexOf(el)) >= 0) break;
 		if (i < 0 || [

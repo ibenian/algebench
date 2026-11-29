@@ -7429,6 +7429,9 @@ body.code-fullscreen #viewport { visibility: hidden; }
 .sv-svg > .sv-asking { stroke: var(--accent-color) !important; stroke-width: 2 !important; }
 /* Text asked about (a label, a range's or pointer's words) is coloured, not outlined: a stroke smears letters. */
 .sv-svg text.sv-asking { stroke: none !important; fill: var(--accent-color) !important; }
+/* The caption under a diagram can be asked about too: a hand over it, the accent while asked about. */
+.sv-caption { cursor: pointer; }
+.sv-caption.sv-asking { color: var(--accent-color); }
 /* Visual Hint: the next element fades in, holds, and fades slowly out (code-practice.ts). */
 .sv-svg.sv-hinting > * { transition: opacity .6s ease; }
 .sv-svg.sv-hinting > .sv-concealed { transition: opacity .8s ease, visibility 0s linear .8s; }

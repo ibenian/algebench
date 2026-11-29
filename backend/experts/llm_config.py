@@ -101,6 +101,32 @@ def make_lm(temperature: float = 0.7, max_tokens: int = 32768) -> dspy.LM:
 _FIELD_HEADER = re.compile(r"^(\[\[ ## \w+ ## \]\])[ \t]*$", re.M)
 
 
+_JSON_WORDS = {"true": "True", "false": "False", "null": "None"}
+
+
+def _json_words_as_python(body: str) -> str:
+    """``body`` with each bare ``true``, ``false`` and ``null`` (outside its quoted strings) written as Python's
+    ``True``, ``False`` and ``None``: a literal that mixes Python quotes with JSON's words can then be read."""
+    out, i, n = [], 0, len(body)
+    while i < n:
+        ch = body[i]
+        if ch in "'\"":
+            j = i + 1
+            while j < n and body[j] != ch:
+                j += 2 if body[j] == "\\" else 1
+            out.append(body[i:j + 1])
+            i = j + 1
+            continue
+        m = re.match(r"(true|false|null)\b", body[i:]) if ch in "tfn" and (i == 0 or not (body[i - 1].isalnum() or body[i - 1] == "_")) else None
+        if m:
+            out.append(_JSON_WORDS[m.group(1)])
+            i += len(m.group(1))
+            continue
+        out.append(ch)
+        i += 1
+    return "".join(out)
+
+
 def _python_literals_as_json(completion: str) -> str:
     """The response with each field written as a Python literal (``[{'code': '...'}]``: single quotes, ``True``)
     rewritten as JSON. DSPy hands such a value to ``json_repair``, which does not fail on it but cuts it up at the
@@ -119,7 +145,11 @@ def _python_literals_as_json(completion: str) -> str:
         try:
             value = ast.literal_eval(body)
         except (ValueError, SyntaxError, MemoryError, RecursionError):
-            continue
+            # Python quotes with JSON's true / false / null mixed in: those words, outside the strings, as Python's.
+            try:
+                value = ast.literal_eval(_json_words_as_python(body))
+            except (ValueError, SyntaxError, MemoryError, RecursionError):
+                continue
         if isinstance(value, (list, dict)):
             try:
                 parts[i] = f"\n{json.dumps(value)}\n\n"

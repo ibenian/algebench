@@ -6,13 +6,15 @@
  */
 import {makeAiAskButton} from '/labels.js';
 import {ownerOf} from './layout.js';
-import {elementOf, structureAsk, type StructurePlace} from './ask-message.js';
+import {elementOf, structureAsk, structureCaptionAsk, type StructurePlace} from './ask-message.js';
 import type {Rendered} from './view.js';
 
 /** What a surface has drawn: a static diagram's view (view.ts `Rendered`), or an animation's frame now. */
 type Drawn = Pick<Rendered, 'normalized' | 'drawn'> & {layout: Rendered['layout']};
 
 const HIDE_MS = 220;
+/** What `hovered` is while the pointer is on the diagram's caption. */
+const CAPTION = '#caption';
 
 /** Show the button on hover over `host`'s diagram; `current` says what is drawn there now and where it is. Returns
  *  what takes the button away again (a surface that goes, as an animation card does). */
@@ -21,6 +23,8 @@ export function enableStructureAsk(host: HTMLElement, current: () => {rendered: 
     const btn = makeAiAskButton('ai-ask-btn sv-ask-btn', 'Ask AI about this element', () => {
         const now = current();
         if (!now?.rendered || !hovered) return null;
+        // The caption under the diagram: asked about as a whole.
+        if (hovered === CAPTION) return structureCaptionAsk(now.rendered.normalized, host.querySelector('.sv-caption')?.textContent ?? '', now.place);
         return structureAsk(now.rendered.normalized, hovered, textsOf(now.rendered, hovered), now.place);
     });
     Object.assign(btn.style, {position: 'fixed', margin: '0', opacity: '0', pointerEvents: 'none', zIndex: '9600'});
@@ -33,6 +37,18 @@ export function enableStructureAsk(host: HTMLElement, current: () => {rendered: 
         clearTimeout(hideTimer);
         const go = () => { btn.style.opacity = '0';btn.style.pointerEvents = 'none';hovered = null;host.querySelector('.sv-asking')?.classList.remove('sv-asking'); };
         if (now) go();else hideTimer = window.setTimeout(go, HIDE_MS);
+    }
+    /** The button at the top right of `box`'s element, `what` being hovered (marked as asked about). */
+    function showOn(box: Element, what: string) {
+        clearTimeout(hideTimer);
+        hovered = what;
+        host.querySelector('.sv-asking')?.classList.remove('sv-asking');
+        box.classList.add('sv-asking');
+        const r = box.getBoundingClientRect(), b = btn.getBoundingClientRect();
+        const w = b.width || 20, h = b.height || 20;
+        btn.style.left = `${Math.min(window.innerWidth - w - 2, r.right - w / 2)}px`;
+        btn.style.top = `${Math.max(2, r.top - h / 2)}px`;
+        btn.style.opacity = '1';btn.style.pointerEvents = 'auto';
     }
     function show(el: SVGElement, own: string, r: Drawn) {
         clearTimeout(hideTimer);
@@ -52,6 +68,9 @@ export function enableStructureAsk(host: HTMLElement, current: () => {rendered: 
     host.addEventListener('pointermove', e => {
         const now = current(), r = now?.rendered;
         if (!r?.layout) return;
+        // The caption (HTML under the drawing, shown once the whole diagram is): the button beside it, as beside an element.
+        const cap = (e.target as Element).closest?.('.sv-caption') as HTMLElement | null;
+        if (cap && host.contains(cap) && !cap.hidden) { if (hovered !== CAPTION) showOn(cap, CAPTION);else clearTimeout(hideTimer);return; }
         // The drawn part under the pointer (a diagram's parts are the svg's children; an animation's sit in a group).
         let el: SVGElement | null = (e.target as Element).closest?.('svg *') as SVGElement | null, i = -1;
         for (; el && !(el instanceof SVGSVGElement); el = el.parentElement as SVGElement | null) if ((i = r.drawn.indexOf(el)) >= 0) break;

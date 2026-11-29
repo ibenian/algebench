@@ -2,7 +2,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {normalizeDiagram} from '/structure/model.js';
-import {registerStructureSurface, structureAsk, structureContext} from '/structure/ask-message.js';
+import {registerStructureSurface, structureAsk, structureCaptionAsk, structureContext} from '/structure/ask-message.js';
 
 const n = normalizeDiagram({
     title: 'Two Sum',
@@ -56,4 +56,11 @@ test('an element of an animation is named by what it shows, not by the id the an
     assert.equal(ask.display, 'What is "2" in seen in this animation?');
     assert.match(ask.context, /the element showing "2" of the hash map `seen`/);
     assert.doesNotMatch(ask.text, /seen\.2\.key/);
+});
+
+test('the caption is asked about as a whole, with where it is', () => {
+    const ask = structureCaptionAsk(n, '  One lookup instead of a second loop. ', place)!;
+    assert.equal(ask.display, 'What does this caption mean?');
+    assert.match(ask.context, /Under the structure diagram "Two Sum" of `two_sum.py` \(the Code panel's Structure tab\), the caption says: "One lookup instead of a second loop\."/);
+    assert.equal(structureCaptionAsk(n, '  ', place), null);
 });
