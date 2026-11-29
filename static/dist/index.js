@@ -32128,7 +32128,13 @@ function createAnimationStage(host, plan, measure = pageMeasure(host)) {
 	const mCost = document.createElement("span");
 	mCost.className = "sv-anim-work-cost";
 	meter.append(mOp, mCount, mCost);
-	figure.append(frameBox, meter);
+	const laser = document.createElement("span");
+	laser.className = "sv-anim-laser";
+	laser.setAttribute("aria-hidden", "true");
+	const laserDot = document.createElement("span");
+	laserDot.className = "ai-pointer-dot";
+	laser.append(laserDot);
+	figure.append(frameBox, meter, laser);
 	host.replaceChildren(figure);
 	let shown = -1, svg = null, els = [], run = 0;
 	const live = [];
@@ -32251,6 +32257,67 @@ function createAnimationStage(host, plan, measure = pageMeasure(host)) {
 			},
 			{ filter: `drop-shadow(0 0 0px ${c})` }
 		], ms);
+	};
+	let laserAt = null, laserAnim = null;
+	/** The laser to the middle of `els` (where they end up, not where a move starts them), then gone. */
+	const point = (targets, ms) => {
+		if (!targets.length) return;
+		const fig = figure.getBoundingClientRect();
+		let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+		for (const e of targets) {
+			const g = e, m = g.parentNode?.getScreenCTM?.();
+			if (!m || !g.getBBox) continue;
+			const b = g.getBBox();
+			for (const [px, py] of [[b.x, b.y], [b.x + b.width, b.y + b.height]]) {
+				const sx = m.a * px + m.c * py + m.e - fig.left, sy = m.b * px + m.d * py + m.f - fig.top;
+				x0 = Math.min(x0, sx);
+				y0 = Math.min(y0, sy);
+				x1 = Math.max(x1, sx);
+				y1 = Math.max(y1, sy);
+			}
+		}
+		if (!Number.isFinite(x0)) return;
+		const to = {
+			x: (x0 + x1) / 2 + Math.min(10, (x1 - x0) / 4),
+			y: (y0 + y1) / 2 + Math.min(10, (y1 - y0) / 4)
+		};
+		const from = laserAt ?? {
+			x: to.x - 40,
+			y: to.y + 30
+		};
+		laserAt = to;
+		const showing = laserAnim?.playState === "running" ? Number(getComputedStyle(laser).opacity) : 0;
+		laserAnim?.cancel();
+		const at = (p) => `translate(${p.x}px, ${p.y}px)`;
+		laserAnim = laser.animate([
+			{
+				transform: at(from),
+				opacity: showing
+			},
+			{
+				transform: at(from),
+				opacity: 1,
+				offset: showing > .5 ? .01 : .08,
+				easing: "cubic-bezier(.3, .7, .3, 1)"
+			},
+			{
+				transform: at(to),
+				opacity: 1,
+				offset: .4
+			},
+			{
+				transform: at(to),
+				opacity: 1,
+				offset: .75
+			},
+			{
+				transform: at(to),
+				opacity: 0
+			}
+		], {
+			duration: Math.max(1100, ms * 1.6),
+			easing: "ease-in-out"
+		});
 	};
 	/** A soft glow in the accent colour on what changed: up quickly, held a moment, faded out. */
 	const shine = (e, ms) => {
@@ -32449,6 +32516,7 @@ function createAnimationStage(host, plan, measure = pageMeasure(host)) {
 			if (outline || !hasOutline && (prim.t === "text" || prim.t === "math")) lit.add(e);
 		});
 		for (const e of lit) moves.push(shine(e, f.ms));
+		point([...lit], f.ms);
 		const ghosts = document.createElementNS(NS, "g");
 		ghosts.setAttribute("transform", `translate(${a.off.x},${a.off.y})`);
 		const leaving = /* @__PURE__ */ new Map();
@@ -32495,6 +32563,7 @@ function createAnimationStage(host, plan, measure = pageMeasure(host)) {
 		},
 		stop() {
 			stopAll();
+			laserAnim?.cancel();
 			if (!settled) put(shown);
 		},
 		frame: () => Math.max(0, shown),

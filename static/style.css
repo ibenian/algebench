@@ -7380,6 +7380,9 @@ body.code-fullscreen #viewport { visibility: hidden; }
 .code-structure-pinned .sv-pinned-menu { left: auto; right: 0; }
 .sv-anim-body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 10px 14px 12px; }
 .sv-anim-frame { position: relative; }
+.sv-figure.sv-anim { position: relative; }
+/* The presenter's laser dot (.ai-pointer-dot) over the card's drawing, to point at what changed. */
+.sv-anim-laser { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; opacity: 0; z-index: 2; }
 .sv-anim-frame > .sv-svg { display: block; max-width: 100%; height: auto; }
 .sv-anim-frame > .sv-anim-over { position: absolute; left: 0; top: 0; }
 .sv-svg .sv-anim-pad { visibility: hidden; }

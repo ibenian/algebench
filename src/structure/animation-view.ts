@@ -113,7 +113,11 @@ export function createAnimationStage(host: HTMLElement, plan: Plan, measure: Mea
     const mCount = document.createElement('span');mCount.className = 'sv-anim-work-count';
     const mCost = document.createElement('span');mCost.className = 'sv-anim-work-cost';
     meter.append(mOp, mCount, mCost);
-    figure.append(frameBox, meter);
+    // The presenter's laser (its dot, as presenter.ts draws it): on each change it shows where it last pointed, goes to
+    // what changed, rests there a moment and fades, as a speaker's pointer draws the eye to it.
+    const laser = document.createElement('span');laser.className = 'sv-anim-laser';laser.setAttribute('aria-hidden', 'true');
+    const laserDot = document.createElement('span');laserDot.className = 'ai-pointer-dot';laser.append(laserDot);
+    figure.append(frameBox, meter, laser);
     host.replaceChildren(figure);
 
     let shown = -1, svg: SVGSVGElement | null = null, els: SVGElement[] = [], run = 0;
@@ -183,6 +187,39 @@ export function createAnimationStage(host: HTMLElement, plan: Plan, measure: Mea
         return anim(e, [{filter: `drop-shadow(0 0 0px ${c})`}, {filter: `drop-shadow(0 0 7px ${c})`, offset: .35}, {filter: `drop-shadow(0 0 0px ${c})`}], ms);
     };
 
+    let laserAt: {x: number; y: number} | null = null, laserAnim: Animation | null = null;
+    /** The laser to the middle of `els` (where they end up, not where a move starts them), then gone. */
+    const point = (targets: Element[], ms: number) => {
+        if (!targets.length) return;
+        const fig = figure.getBoundingClientRect();
+        let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+        for (const e of targets) {
+            const g = e as SVGGraphicsElement, m = (g.parentNode as SVGGraphicsElement | null)?.getScreenCTM?.();
+            if (!m || !g.getBBox) continue;
+            const b = g.getBBox();
+            for (const [px, py] of [[b.x, b.y], [b.x + b.width, b.y + b.height]] as const) {
+                const sx = m.a * px + m.c * py + m.e - fig.left, sy = m.b * px + m.d * py + m.f - fig.top;
+                x0 = Math.min(x0, sx);y0 = Math.min(y0, sy);x1 = Math.max(x1, sx);y1 = Math.max(y1, sy);
+            }
+        }
+        if (!Number.isFinite(x0)) return;
+        // At the bottom right of what changed, as a hand holds a pointer: the change itself stays in view.
+        const to = {x: (x0 + x1) / 2 + Math.min(10, (x1 - x0) / 4), y: (y0 + y1) / 2 + Math.min(10, (y1 - y0) / 4)};
+        const from = laserAt ?? {x: to.x - 40, y: to.y + 30};
+        laserAt = to;
+        // Still showing from the change before (the shifts of one insert, one after another): it goes on from there,
+        // without fading out and in between.
+        const showing = laserAnim?.playState === 'running' ? Number(getComputedStyle(laser).opacity) : 0;
+        laserAnim?.cancel();
+        const at = (p: {x: number; y: number}) => `translate(${p.x}px, ${p.y}px)`;
+        laserAnim = laser.animate([
+            {transform: at(from), opacity: showing},
+            {transform: at(from), opacity: 1, offset: showing > .5 ? .01 : .08, easing: 'cubic-bezier(.3, .7, .3, 1)'},
+            {transform: at(to), opacity: 1, offset: .4},
+            {transform: at(to), opacity: 1, offset: .75},
+            {transform: at(to), opacity: 0},
+        ], {duration: Math.max(1100, ms * 1.6), easing: 'ease-in-out'});
+    };
     /** A soft glow in the accent colour on what changed: up quickly, held a moment, faded out. */
     const shine = (e: Element, ms: number) => {
         const c = getComputedStyle(host).getPropertyValue('--accent-color').trim() || '#f5b942';
@@ -289,6 +326,7 @@ export function createAnimationStage(host: HTMLElement, plan: Plan, measure: Mea
             if (outline || (!hasOutline && (prim.t === 'text' || prim.t === 'math'))) lit.add(e);
         });
         for (const e of lit) moves.push(shine(e, f.ms));
+        point([...lit], f.ms);
         // What is gone leaves where it was (copies, in the old frame's place): towards where it goes, else fading.
         const ghosts = document.createElementNS(NS, 'g');ghosts.setAttribute('transform', `translate(${a.off.x},${a.off.y})`);
         const leaving = new Map<string, Element[]>();
@@ -325,7 +363,7 @@ export function createAnimationStage(host: HTMLElement, plan: Plan, measure: Mea
         },
         show(step) { stopAll();put(step < 0 ? 0 : plan.steps[step]?.to ?? 0); },
         // Stopped mid-change (a pause): the frame it had reached, drawn whole, not two pictures half faded or ghosts.
-        stop() { stopAll();if (!settled) put(shown); },
+        stop() { stopAll();laserAnim?.cancel();if (!settled) put(shown); },
         frame: () => Math.max(0, shown),
         rendered() { const l = laid[shown];return l && svg ? {normalized: l.normalized, layout: l.layout, drawn: els} : null; },
     };
