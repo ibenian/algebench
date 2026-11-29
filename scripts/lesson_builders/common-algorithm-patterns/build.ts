@@ -2504,6 +2504,95 @@ const MERGE_DIAGRAMS = (() => {
     };
     return { mergeOrNew, main };
 })();
+
+/**
+ * Structure diagrams for the greedy scene (Jump Game). new_reach: its three calls, the reach pushed, kept, and stuck.
+ * can_jump: where each index lands (i + nums[i]) under nums, the reachable range boxed, and the index past it.
+ * min_jumps: the ranges of indices each number of jumps reaches, as brackets over nums (breadth-first levels).
+ */
+const GREEDY_DIAGRAMS = (() => {
+    const g = IN.greedy.nums, n = g.length;
+    // new_reach: the step's own calls, [reach, i].
+    const calls: [number, number][] = [[0, 0], [3, 2], [3, 4]];
+    const call = ([reach, i]: [number, number], q: number) => {
+        const stuck = i > reach, land = i + g[i]!, now = Math.max(reach, land);
+        return { kind: 'group', id: `call${q}`, frame: true, title: `new_reach(nums, ${reach}, ${i})`, layout: 'column', align: 'start', gap: 'sm', items: stuck ? [
+            { kind: 'value', id: `past${q}`, label: 'i > reach', tex: String.raw`${i} > ${reach}: \text{True}`, tone: 'bad' },
+            { kind: 'value', id: `ret${q}`, label: 'return', value: 'None (stuck)', tone: 'bad' },
+        ] : [
+            { kind: 'value', id: `land${q}`, label: 'land', tex: `${i} + ${g[i]} = ${land}`, tone: 'accent' },
+            { kind: 'value', id: `ret${q}`, label: 'return', tex: String.raw`\max(${reach}, ${land}) = ${now}`, tone: now > reach ? 'good' : 'muted' },
+        ] };
+    };
+    const newReach = {
+        title: 'new_reach(nums, reach, i): stuck, or a farther reach',
+        gap: 'lg',
+        given: ['nums'],
+        items: [
+            { kind: 'array', id: 'nums', label: 'nums', labelAt: 'left', items: g },
+            { kind: 'group', id: 'calls', layout: 'grid', columns: 2, gap: 'md', align: 'start', items: calls.map(call) },
+        ],
+        caption: 'Standing on i, a jump lands as far as i + nums[i]: reach only grows. An i past reach is one no jump so far lands on: stuck.',
+    };
+    // can_jump: run to the end, or to the index past reach.
+    let reach = 0, stuckAt = -1;
+    for (let i = 0; i < n; i++) { if (i > reach) { stuckAt = i;break; }reach = Math.max(reach, i + g[i]!); }
+    const lands = g.map((x, i) => (stuckAt >= 0 && i >= stuckAt ? '—' : i + x));
+    const canJump = {
+        title: 'can_jump(nums): how far can we get?',
+        gap: 'lg',
+        given: ['nums'],
+        items: [
+            { kind: 'array', id: 'nums', label: 'nums', labelAt: 'left', items: g },
+            { kind: 'array', id: 'land', label: 'i + nums[i]', labelAt: 'left', items: lands, indices: false },
+            { kind: 'group', id: 'result', layout: 'row', gap: 'lg', items: [
+                { kind: 'value', id: 'reach', label: 'reach', value: reach, tone: 'accent' },
+                { kind: 'value', id: 'answer', label: 'return', value: stuckAt >= 0 ? 'False' : 'True', tone: stuckAt >= 0 ? 'bad' : 'good' },
+            ] },
+        ],
+        ranges: [{ id: 'reachable', from: 'nums.0', to: `nums.${Math.min(reach, n - 1)}`, label: `reachable: 0 .. reach = ${reach}`, side: 'top', style: 'box', tone: 'accent' }],
+        ...(stuckAt >= 0 ? { pointers: [{ id: 'stuck', to: `nums.${stuckAt}`, label: `i = ${stuckAt} > reach: stuck`, side: 'top', tone: 'bad' }],
+            highlights: [{ targets: `nums.${stuckAt}`, tone: 'bad' }] } : {}),
+        caption: stuckAt >= 0
+            ? `Every jump from 0 .. ${reach} lands at ${reach} at most (the 0 at index ${g.indexOf(0)} is a wall): index ${stuckAt} can't be reached.`
+            : `reach passes the last index: every index on the way was reachable.`,
+    };
+    // min_jumps: the walk, closing a range each time i reaches its end; drawn at the second such moment, with i, end
+    // and reach under nums as the code has them just then.
+    const r = IN.greedy.reachable, levels: [number, number][] = [[0, 0]];
+    let end = 0, far = 0, moment: {i: number; before: number; reach: number; jumps: number} | null = null;
+    for (let i = 0; i < r.length - 1; i++) {
+        const before = far;
+        far = Math.max(far, i + r[i]!);
+        if (i === end) {
+            levels.push([end + 1, Math.min(far, r.length - 1)]);
+            if (levels.length === 3) moment = { i, before, reach: far, jumps: levels.length - 1 };
+            end = far;
+        }
+    }
+    const mo = moment!;
+    const minJumps = {
+        title: 'min_jumps(nums): the indices each number of jumps reaches',
+        gap: 'lg',
+        given: ['nums'],
+        items: [
+            { kind: 'array', id: 'nums', label: 'nums', labelAt: 'left', items: r },
+            { kind: 'group', id: 'vars', layout: 'grid', columns: 2, gap: 'md', items: [
+                { kind: 'value', id: 'reach', label: 'reach', tex: String.raw`\max(${mo.before}, ${mo.i} + ${r[mo.i]}) = ${mo.reach}`, tone: 'accent' },
+                { kind: 'value', id: 'hit', label: 'i == end: range used up', tex: `${mo.i} = ${mo.i}`, tone: 'warn' },
+                { kind: 'value', id: 'jumps', label: 'jumps += 1', value: mo.jumps, tone: 'good' },
+                { kind: 'value', id: 'end', label: 'end = reach', value: mo.reach, tone: 'good' },
+            ] },
+        ],
+        pointers: [
+            { id: 'i_end', to: `nums.${mo.i}`, label: 'i = end', side: 'bottom', tone: 'warn' },
+            { id: 'reach_at', to: `nums.${mo.reach}`, label: 'reach', side: 'bottom', tone: 'accent' },
+        ],
+        ranges: levels.map(([a, b], q) => ({ id: `level${q}`, from: `nums.${a}`, to: `nums.${b}`, label: q ? `jump ${q}` : 'start', side: 'top', style: 'bracket', tone: q % 2 ? 'accent' : 'good' })),
+        caption: `end closes the range the jumps so far land in; reach is the farthest one more jump lands. At i == end a jump is counted. ${levels.length - 1} jumps in all.`,
+    };
+    return { newReach, canJump, minJumps };
+})();
 const INTERVAL_STEPS = (() => {
     const S = PREP_MERGE_OR_NEW_SOURCE, pr = prepColumn('merge-or-new'), text = prepText(pr);
     const span = (starts: string, ends: string) => `concat(arrayAt(${pr(starts)}, i), '–', arrayAt(${pr(ends)}, i))`;
@@ -2869,7 +2958,7 @@ const GREEDY_STEPS = (() => {
     const calls: [number, number][] = [[0, 0], [3, 2], [3, 4]];
     return [prepStep('greedy', {
         id: 'new-reach', title: 'stuck, or a farther reach', description: 'Standing on index i with the reach so far: past reach is stuck. Otherwise a jump from i lands at i + nums[i], and reach becomes the farther of the two.',
-        file: 'new_reach.py', source: S, trace: prepNewReachTrace(IN.greedy.nums, calls),
+        file: 'new_reach.py', source: S, trace: prepNewReachTrace(IN.greedy.nums, calls), structure: GREEDY_DIAGRAMS.newReach,
         sections: [
             section(S, 'pg-stuck', 'Past reach: stuck', 'def new_reach(', 'return None', { hint: 'If i is beyond reach, no jump so far lands on it.' }),
             section(S, 'pg-land', 'Where a jump from i lands', 'land = i + nums[i]', null, { hint: 'The index plus its longest jump.' }),
@@ -2903,7 +2992,7 @@ const MIN_JUMPS_STEP = (() => {
     const S = MIN_JUMPS_SOURCE, pr = prepColumn('min-jumps'), text = prepText(pr);
     return prepStep('greedy', {
         kind: 'step', id: 'min-jumps', title: 'Fewest jumps (Jump Game II)', description: 'The same reach, on an array where the end can be reached: count a jump each time the walk uses up the range the jumps so far can land in.',
-        file: 'min_jumps.py', source: S, trace: minJumpsTrace(IN.greedy.reachable),
+        file: 'min_jumps.py', source: S, trace: minJumpsTrace(IN.greedy.reachable), structure: GREEDY_DIAGRAMS.minJumps,
         sections: [
             section(S, 'mj-start', 'Start: no jumps, the range is index 0', 'def min_jumps(', 'reach = 0', { hint: 'jumps counts; end closes the range the jumps so far land in; reach is where one more jump could land.' }),
             section(S, 'mj-reach', 'Walk, pushing the reach', 'for i in range(', 'reach = max(reach, i + nums[i])', { hint: 'Every index but the last; reach is pushed as in can_jump.' }),
@@ -2937,7 +3026,7 @@ const MIN_JUMPS_STEP = (() => {
 })();
 pattern({
     prep: GREEDY_STEPS, after: [MIN_JUMPS_STEP],
-    id: 'greedy', title: 'Take the best step now (greedy)', file: 'greedy.py', source: GREEDY_SOURCE,
+    id: 'greedy', title: 'Take the best step now (greedy)', file: 'greedy.py', source: GREEDY_SOURCE, structure: GREEDY_DIAGRAMS.canJump,
     input: { nums: IN.greedy.nums }, trace: greedyTrace(IN.greedy.nums),
     sections: [
         section(GREEDY_SOURCE, 'gr-start', 'Start: only index 0 is reachable', 'def can_jump(', 'reach = 0', {

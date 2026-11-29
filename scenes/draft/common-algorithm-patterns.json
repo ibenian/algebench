@@ -2250,6 +2250,70 @@
         {"line": 2, "col": 7, "endCol": 16, "text": "No jump so far lands on `i`: there is a gap before it."},
         {"line": 5, "col": 11, "endCol": 27, "text": "The farther of the two. `max`, not `land` alone: a short jump must not pull the reach back."}
       ],
+      "structure": {
+        "title": "new_reach(nums, reach, i): stuck, or a farther reach",
+        "gap": "lg",
+        "given": ["nums"],
+        "items": [
+          {
+            "kind": "array",
+            "id": "nums",
+            "label": "nums",
+            "labelAt": "left",
+            "items": [3, 2, 1, 0, 4]
+          },
+          {
+            "kind": "group",
+            "id": "calls",
+            "layout": "grid",
+            "columns": 2,
+            "gap": "md",
+            "align": "start",
+            "items": [
+              {
+                "kind": "group",
+                "id": "call0",
+                "frame": true,
+                "title": "new_reach(nums, 0, 0)",
+                "layout": "column",
+                "align": "start",
+                "gap": "sm",
+                "items": [
+                  {"kind": "value", "id": "land0", "label": "land", "tex": "0 + 3 = 3", "tone": "accent"},
+                  {"kind": "value", "id": "ret0", "label": "return", "tex": "\\max(0, 3) = 3", "tone": "good"}
+                ]
+              },
+              {
+                "kind": "group",
+                "id": "call1",
+                "frame": true,
+                "title": "new_reach(nums, 3, 2)",
+                "layout": "column",
+                "align": "start",
+                "gap": "sm",
+                "items": [
+                  {"kind": "value", "id": "land1", "label": "land", "tex": "2 + 1 = 3", "tone": "accent"},
+                  {"kind": "value", "id": "ret1", "label": "return", "tex": "\\max(3, 3) = 3", "tone": "muted"}
+                ]
+              },
+              {
+                "kind": "group",
+                "id": "call2",
+                "frame": true,
+                "title": "new_reach(nums, 3, 4)",
+                "layout": "column",
+                "align": "start",
+                "gap": "sm",
+                "items": [
+                  {"kind": "value", "id": "past2", "label": "i > reach", "tex": "4 > 3: \\text{True}", "tone": "bad"},
+                  {"kind": "value", "id": "ret2", "label": "return", "value": "None (stuck)", "tone": "bad"}
+                ]
+              }
+            ]
+          }
+        ],
+        "caption": "Standing on i, a jump lands as far as i + nums[i]: reach only grows. An i past reach is one no jump so far lands on: stuck."
+      },
       "locations": [
         {"line": 1, "scene": "greedy", "step": "prep-new-reach", "snapshot": 0, "label": "Prep: stuck, or a farther reach · There is no loop here: the function makes ONE decision, and it is called 3 times, on 3 separate moments. reach is the farthest index known to be reachable (lit cells). First call: reach = 0, standing on index 0."},
         {"line": 2, "scene": "greedy", "step": "prep-new-reach", "snapshot": 1, "label": "Prep: stuck, or a farther reach · 0 > 0 is False: index 0 is within reach, so we can stand on it."},
@@ -2285,6 +2349,44 @@
         {"line": 5, "col": 19, "endCol": 32, "text": "The last index is left out: standing on it needs no further jump. Including it would count one jump too many when `end` is the last index."},
         {"line": 7, "col": 11, "endCol": 19, "text": "The walk is at the last index the jumps so far can land on. Going on needs one more jump."}
       ],
+      "structure": {
+        "title": "min_jumps(nums): the indices each number of jumps reaches",
+        "gap": "lg",
+        "given": ["nums"],
+        "items": [
+          {
+            "kind": "array",
+            "id": "nums",
+            "label": "nums",
+            "labelAt": "left",
+            "items": [2, 3, 1, 1, 2, 1, 4]
+          },
+          {
+            "kind": "group",
+            "id": "vars",
+            "layout": "grid",
+            "columns": 2,
+            "gap": "md",
+            "items": [
+              {"kind": "value", "id": "reach", "label": "reach", "tex": "\\max(4, 2 + 1) = 4", "tone": "accent"},
+              {"kind": "value", "id": "hit", "label": "i == end: range used up", "tex": "2 = 2", "tone": "warn"},
+              {"kind": "value", "id": "jumps", "label": "jumps += 1", "value": 2, "tone": "good"},
+              {"kind": "value", "id": "end", "label": "end = reach", "value": 4, "tone": "good"}
+            ]
+          }
+        ],
+        "pointers": [
+          {"id": "i_end", "to": "nums.2", "label": "i = end", "side": "bottom", "tone": "warn"},
+          {"id": "reach_at", "to": "nums.4", "label": "reach", "side": "bottom", "tone": "accent"}
+        ],
+        "ranges": [
+          {"id": "level0", "from": "nums.0", "to": "nums.0", "label": "start", "side": "top", "style": "bracket", "tone": "good"},
+          {"id": "level1", "from": "nums.1", "to": "nums.2", "label": "jump 1", "side": "top", "style": "bracket", "tone": "accent"},
+          {"id": "level2", "from": "nums.3", "to": "nums.4", "label": "jump 2", "side": "top", "style": "bracket", "tone": "good"},
+          {"id": "level3", "from": "nums.5", "to": "nums.6", "label": "jump 3", "side": "top", "style": "bracket", "tone": "accent"}
+        ],
+        "caption": "end closes the range the jumps so far land in; reach is the farthest one more jump lands. At i == end a jump is counted. 3 jumps in all."
+      },
       "locations": [
         {"line": 2, "scene": "greedy", "step": "min-jumps", "snapshot": 0, "label": "Fewest jumps (Jump Game II) · The same array game, a new question: not whether the last index can be reached (here it can), but the FEWEST jumps that get there."},
         {"line": 3, "scene": "greedy", "step": "min-jumps", "snapshot": 1, "label": "Fewest jumps (Jump Game II) · end closes the range that the jumps taken so far can land in. With no jumps, that range is index 0 alone."},
@@ -3071,6 +3173,48 @@
         {"line": 4, "col": 11, "endCol": 20, "text": "No jump so far lands on i: there is a gap."},
         {"line": 6, "col": 27, "endCol": 35, "text": "The farthest index a jump from i can land on."}
       ],
+      "structure": {
+        "title": "can_jump(nums): how far can we get?",
+        "gap": "lg",
+        "given": ["nums"],
+        "items": [
+          {
+            "kind": "array",
+            "id": "nums",
+            "label": "nums",
+            "labelAt": "left",
+            "items": [3, 2, 1, 0, 4]
+          },
+          {
+            "kind": "array",
+            "id": "land",
+            "label": "i + nums[i]",
+            "labelAt": "left",
+            "items": [3, 3, 3, 3, "—"],
+            "indices": false
+          },
+          {
+            "kind": "group",
+            "id": "result",
+            "layout": "row",
+            "gap": "lg",
+            "items": [
+              {"kind": "value", "id": "reach", "label": "reach", "value": 3, "tone": "accent"},
+              {"kind": "value", "id": "answer", "label": "return", "value": "False", "tone": "bad"}
+            ]
+          }
+        ],
+        "ranges": [
+          {"id": "reachable", "from": "nums.0", "to": "nums.3", "label": "reachable: 0 .. reach = 3", "side": "top", "style": "box", "tone": "accent"}
+        ],
+        "pointers": [
+          {"id": "stuck", "to": "nums.4", "label": "i = 4 > reach: stuck", "side": "top", "tone": "bad"}
+        ],
+        "highlights": [
+          {"targets": "nums.4", "tone": "bad"}
+        ],
+        "caption": "Every jump from 0 .. 3 lands at 3 at most (the 0 at index 3 is a wall): index 4 can't be reached."
+      },
       "locations": [
         {"line": 2, "scene": "greedy", "step": "run", "snapshot": 0, "label": "Take the best step now (greedy) · reach is the farthest index we know we can get to. At first, only index 0."},
         {"line": 3, "scene": "greedy", "step": "run", "snapshot": 1, "label": "Take the best step now (greedy) · Stand on index 0; it allows a jump of up to 3."},
