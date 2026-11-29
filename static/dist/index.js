@@ -40603,8 +40603,15 @@ async function animateBeat(beat, body, r, speaker) {
 		const line = document.createElement("p");
 		line.className = "ai-present-line ai-present-anim";
 		body.append(line);
+		let sayInto = line;
+		if (speaker) {
+			line.classList.add("ai-present-guest");
+			line.style.setProperty("--speaker-hue", String(speaker.hue));
+			sayInto = document.createElement("span");
+			line.append(speakerTag(speaker), sayInto);
+		}
 		if (next) window.algebenchPrepareSpeech?.(next, voiceOf(speaker));
-		await speak$1(text, line, r, voiceOf(speaker));
+		await speak$1(text, sayInto, r, voiceOf(speaker));
 	}, () => r === run);
 	alive(r);
 }

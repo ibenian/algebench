@@ -2192,8 +2192,14 @@ async function animateBeat(beat: Beat, body: HTMLElement, r: number, speaker: Pa
     animations.push(overlay);
     await playAnimation(overlay, async (text, _who, next) => {
         const line = document.createElement('p');line.className = 'ai-present-line ai-present-anim';body.append(line);
+        // Said in the beat's voice, so shown as the beat's lines are: a participant's tagged with its name, in its colour.
+        let sayInto: HTMLElement = line;
+        if (speaker) {
+            line.classList.add('ai-present-guest');line.style.setProperty('--speaker-hue', String(speaker.hue));
+            sayInto = document.createElement('span');line.append(speakerTag(speaker), sayInto);
+        }
         if (next) window.algebenchPrepareSpeech?.(next, voiceOf(speaker));
-        await speak(text, line, r, voiceOf(speaker));
+        await speak(text, sayInto, r, voiceOf(speaker));
     }, () => r === run);
     alive(r);
 }
