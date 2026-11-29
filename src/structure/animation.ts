@@ -204,6 +204,24 @@ const SLOT = '__slot';
 /** An empty cell: room made for an element (an array's gap while it shifts). */
 const slot = (p: Player): Raw => ({id: `${SLOT}${p.fresh('')}`, value: ''});
 const isSlot = (it: unknown) => isObj(it) && typeof it.id === 'string' && it.id.startsWith(SLOT);
+/**
+ * Split at `sep` only where it isn't inside brackets, parentheses, braces or quotes: an element may be a tuple or a
+ * pair, "[1, 3]" or "(a, 2)", kept whole (its own commas tidied to ", ").
+ */
+export function splitTop(text: string, sep = ','): string[] {
+    const out: string[] = [];
+    let depth = 0, quote = '', cur = '';
+    for (const ch of text) {
+        if (quote) { if (ch === quote) quote = ''; }
+        else if (ch === '"' || ch === "'") quote = ch;
+        else if ('[({'.includes(ch)) depth++;
+        else if (')]}'.includes(ch)) depth = Math.max(0, depth - 1);
+        else if (ch === sep && depth === 0) { out.push(cur);cur = '';continue; }
+        cur += ch;
+    }
+    out.push(cur);
+    return out.map(x => x.trim().replace(/^([[(][^\])]*[\])])$/, t => t.replace(/\s*,\s*/g, ', ')));
+}
 const valueOf = (it: unknown): string => isObj(it) ? String(it.value ?? '') : String(it ?? '');
 const num = (v: string): number | null => v.trim() !== '' && Number.isFinite(Number(v)) ? Number(v) : null;
 /** a before b in the heap's order (numbers as numbers, else as text). */
@@ -252,7 +270,7 @@ function act(p: Player, a: Action, where: string): boolean {
     const kind = String(s.kind);
     if (a.op === 'set_values') {
         // A state set directly, on any shape: the values become these, each element keeping its name where its value stays.
-        const vals = a.expect ?? (a.value ? a.value.split(',').map(v => v.trim()).filter(v => v !== '') : null);
+        const vals = a.expect ?? (a.value ? splitTop(a.value).filter(v => v !== '') : null);
         if (!vals) return fail('no values given');
         setValues(p, s, vals);p.frame('together');return true;
     }
@@ -656,7 +674,7 @@ function tableAct(p: Player, s: Raw, a: Action, tone: Tone | undefined, fail: (w
     };
     switch (a.op) {
         case 'insert': {
-            const vals = a.value.split(',').map(v => v.trim());
+            const vals = splitTop(a.value);
             if (!a.value.trim()) return fail('no cells given for the row');
             const row: Raw = {id: p.fresh('r'), cells: data.map((_, k) => vals[k] ?? '')};
             // Where it goes: at `index`, else after the last row of its partition, else at the end (before a
@@ -786,7 +804,7 @@ export interface ExpertStep { say: string; speaker?: string; action?: string; ta
 const ID = /^[A-Za-z_][\w-]{0,39}$/;
 const KINDS = new Set(['array', 'stack', 'queue', 'deque', 'set', 'map', 'table', 'list', 'heap', 'graph', 'tree', 'value', 'text']);
 const text = (v: unknown, cap = ANIM_LIMITS.text) => typeof v === 'string' || typeof v === 'number' ? String(v).trim().slice(0, cap) : '';
-const list = (v: unknown) => typeof v === 'string' ? v.split(',').map(x => x.trim().slice(0, ANIM_LIMITS.text)).filter(x => x !== '').slice(0, ANIM_LIMITS.items) : [];
+const list = (v: unknown) => typeof v === 'string' ? splitTop(v).map(x => x.slice(0, ANIM_LIMITS.text)).filter(x => x !== '').slice(0, ANIM_LIMITS.items) : [];
 const int = (v: unknown) => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v < 1000 ? v : null;
 
 /** A shape of the lesson's own diagram, by id, copied (never shared): the source is never touched. */
@@ -824,8 +842,8 @@ export function animationFromExpert(out: {title?: string; layout?: string; shape
                 const [name, key] = c.split(':').map(x => x.trim());
                 return key ? {name, key: key.toLowerCase()} : name;
             });
-            if (sh.values || !base) s.rows = (typeof sh.values === 'string' ? sh.values.split(';') : []).map(r => r.trim()).filter(Boolean).slice(0, ANIM_LIMITS.items)
-                .map(r => isEllipsis(r) ? '…' : {cells: r.split(',').map(x => x.trim().slice(0, ANIM_LIMITS.text))});
+            if (sh.values || !base) s.rows = (typeof sh.values === 'string' ? splitTop(sh.values, ';') : []).map(r => r.trim()).filter(Boolean).slice(0, ANIM_LIMITS.items)
+                .map(r => isEllipsis(r) ? '…' : {cells: splitTop(r).map(x => x.slice(0, ANIM_LIMITS.text))});
         } else if (kind === 'map') {
             const keys = list(sh.keys);
             if (keys.length || !base) s.entries = keys.map((k, j) => ({key: k, value: values[j] ?? ''}));

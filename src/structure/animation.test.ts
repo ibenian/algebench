@@ -1,7 +1,7 @@
 /** Animated structure diagrams: what each operation's frames show, saved states and jumps, and what is refused. */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {type Action, type Animation, type Plan, animationFromExpert, describeAnimation, isGap, keyPositions, planAnimation} from '/structure/animation.js';
+import {type Action, type Animation, type Plan, animationFromExpert, describeAnimation, splitTop, isGap, keyPositions, planAnimation} from '/structure/animation.js';
 import {normalizeDiagram} from '/structure/model.js';
 import {layoutDiagram} from '/structure/layout.js';
 
@@ -207,4 +207,14 @@ test('the animation in words for the tutor: its start, every step with where it 
     assert.match(text, /Drawn now:\n  a .*: 10, 99, 20, 30\n/);
     assert.match(text, /Work counted now: insert · 2 shifts · O\(n\)/);
     assert.doesNotMatch(text, /__pad|__slot/);
+});
+
+test('tuples and pairs stay whole: commas inside brackets or parentheses do not split an element', () => {
+    assert.deepEqual(splitTop('[1, 3], [2,6], (8, 10), x'), ['[1, 3]', '[2, 6]', '(8, 10)', 'x']);
+    const {animation, problems} = animationFromExpert({shapes: [{id: 'intervals', kind: 'array', values: '[1, 3], [2, 6], [8, 10], [15, 18]'}],
+        steps: [{say: 'Add one.', action: 'append', target: 'intervals', value: '[9, 12]'}]});
+    assert.deepEqual(problems, []);
+    assert.deepEqual((animation.scene.items[0] as {items: string[]}).items, ['[1, 3]', '[2, 6]', '[8, 10]', '[15, 18]']);
+    const plan = planAnimation(animation);
+    assert.deepEqual(values(plan, plan.frames.length - 1, 'intervals'), ['[1, 3]', '[2, 6]', '[8, 10]', '[15, 18]', '[9, 12]']);
 });

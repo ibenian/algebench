@@ -31381,6 +31381,29 @@ var slot = (p) => ({
 	value: ""
 });
 var isSlot = (it) => isObj$2(it) && typeof it.id === "string" && it.id.startsWith(SLOT);
+/**
+* Split at `sep` only where it isn't inside brackets, parentheses, braces or quotes: an element may be a tuple or a
+* pair, "[1, 3]" or "(a, 2)", kept whole (its own commas tidied to ", ").
+*/
+function splitTop(text, sep = ",") {
+	const out = [];
+	let depth = 0, quote = "", cur = "";
+	for (const ch of text) {
+		if (quote) {
+			if (ch === quote) quote = "";
+		} else if (ch === "\"" || ch === "'") quote = ch;
+		else if ("[({".includes(ch)) depth++;
+		else if (")]}".includes(ch)) depth = Math.max(0, depth - 1);
+		else if (ch === sep && depth === 0) {
+			out.push(cur);
+			cur = "";
+			continue;
+		}
+		cur += ch;
+	}
+	out.push(cur);
+	return out.map((x) => x.trim().replace(/^([[(][^\])]*[\])])$/, (t) => t.replace(/\s*,\s*/g, ", ")));
+}
 var valueOf = (it) => isObj$2(it) ? String(it.value ?? "") : String(it ?? "");
 var num = (v) => v.trim() !== "" && Number.isFinite(Number(v)) ? Number(v) : null;
 /** a before b in the heap's order (numbers as numbers, else as text). */
@@ -31447,7 +31470,7 @@ function act(p, a, where) {
 	if (!s) return fail("no such shape in the scene");
 	const kind = String(s.kind);
 	if (a.op === "set_values") {
-		const vals = a.expect ?? (a.value ? a.value.split(",").map((v) => v.trim()).filter((v) => v !== "") : null);
+		const vals = a.expect ?? (a.value ? splitTop(a.value).filter((v) => v !== "") : null);
 		if (!vals) return fail("no values given");
 		setValues(p, s, vals);
 		p.frame("together");
@@ -32126,7 +32149,7 @@ function tableAct(p, s, a, tone, fail) {
 	};
 	switch (a.op) {
 		case "insert": {
-			const vals = a.value.split(",").map((v) => v.trim());
+			const vals = splitTop(a.value);
 			if (!a.value.trim()) return fail("no cells given for the row");
 			const row = {
 				id: p.fresh("r"),
@@ -32315,7 +32338,7 @@ var KINDS = /* @__PURE__ */ new Set([
 	"text"
 ]);
 var text = (v, cap = ANIM_LIMITS.text) => typeof v === "string" || typeof v === "number" ? String(v).trim().slice(0, cap) : "";
-var list = (v) => typeof v === "string" ? v.split(",").map((x) => x.trim().slice(0, ANIM_LIMITS.text)).filter((x) => x !== "").slice(0, ANIM_LIMITS.items) : [];
+var list = (v) => typeof v === "string" ? splitTop(v).map((x) => x.slice(0, ANIM_LIMITS.text)).filter((x) => x !== "").slice(0, ANIM_LIMITS.items) : [];
 var int = (v) => typeof v === "number" && Number.isInteger(v) && v >= 0 && v < 1e3 ? v : null;
 /** A shape of the lesson's own diagram, by id, copied (never shared): the source is never touched. */
 function sourceShape(source, id) {
@@ -32373,7 +32396,7 @@ function animationFromExpert(out, source) {
 					key: key.toLowerCase()
 				} : name;
 			});
-			if (sh.values || !base) s.rows = (typeof sh.values === "string" ? sh.values.split(";") : []).map((r) => r.trim()).filter(Boolean).slice(0, ANIM_LIMITS.items).map((r) => isEllipsis(r) ? "…" : { cells: r.split(",").map((x) => x.trim().slice(0, ANIM_LIMITS.text)) });
+			if (sh.values || !base) s.rows = (typeof sh.values === "string" ? splitTop(sh.values, ";") : []).map((r) => r.trim()).filter(Boolean).slice(0, ANIM_LIMITS.items).map((r) => isEllipsis(r) ? "…" : { cells: splitTop(r).map((x) => x.slice(0, ANIM_LIMITS.text)) });
 		} else if (kind === "map") {
 			const keys = list(sh.keys);
 			if (keys.length || !base) s.entries = keys.map((k, j) => ({

@@ -22,7 +22,8 @@ class AnimShape(BaseModel):
     values: str = Field(default="", description="its elements, comma-separated, in order (an array's cells, a "
                                                 "stack's from bottom to top, a queue's from the front, a heap's in "
                                                 "array order, a map's values, a graph's nodes, a value's value); "
-                                                "a few, at most a dozen: 10, 20, 30. A table's rows: separated by ; "
+                                                "a few, at most a dozen: 10, 20, 30; an element that is a pair or tuple in brackets, kept whole: "
+                                                "[1, 3], [2, 6], [8, 10]. A table's rows: separated by ; "
                                                 "each row's cells by , in column order, and … for rows not drawn: "
                                                 "1, Ann, EU; 2, Bob, US; …")
     keys: str = Field(default="", description="a map's keys, comma-separated, matching `values` one for one. A "
