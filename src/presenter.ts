@@ -32,7 +32,9 @@ import { labelAskMessage } from '/annotation-layout.js';
 import { LINKS, SHAPES, edgePoint, hullAround, layoutDrawing, shapeStroke, smoothPath, type DrawSpec, type Drawing, type Laid, type Point, type Rect } from '/drawing-layout.js';
 import type { Element as LessonElement, Scene } from '/types/lesson.js';
 import { markGeometry, ringRadii } from '/ink-marks.js';
-import { codeForPresenter, revealCodeLines, shownCodePath, presentCodeSetting } from '/code-panel.js';
+import { codeForPresenter, codeView, revealCodeLines, shownCodePath, presentCodeSetting } from '/code-panel.js';
+import { animationPlaceNow, openAnimationOverlay, placeInView, playAnimation, requestAnimation, structureSummary, type AnimationOverlay } from '/structure/animation-present.js';
+import type { Plan } from '/structure/animation.js';
 export { presentCodeSetting };
 /** The Code panel has code a walk-through can point at (a file open, running or not). */
 export const presenterHasCode = (): boolean => !!codeForPresenter();
@@ -43,6 +45,10 @@ import type { Katex } from '/presenter-math.js';
 
 interface Beat { say: string; target: string; part?: string; mark: 'point' | 'circle' | 'underline' | 'check' | 'cross' | 'bracket'; frame: number; write?: string; write_near?: string; write_side?: NoteSide | 'free' | ''; erase?: boolean; arrow_to?: string; arrow_from?: string; arrow_kind?: 'arrow' | 'line' | 'both'; spotlight?: boolean;
     slider?: string; slider_to?: number | null; board?: string[]; erase_notes?: string[]; erase_draw?: string[]; together?: string[]; color?: string; draw?: Drawing | null;
+    /** Animation Presentation: what an animation plays at this beat (structure/animation-present.ts); empty for none. */
+    animate?: string;
+    /** That animation, asked for as the beats arrive (so it is ready by its beat) and kept for a replay. */
+    _anim?: Promise<{plan: Plan | null; reason?: string}>;
     /** Who says it: an invited participant's id; empty or absent, the presenter. */
     speaker?: string }
 interface Target { ref: string; about: string }
@@ -1692,7 +1698,7 @@ function makeMovable(note: HTMLElement) {
 function eraseNotes(all = false) {
     const going = all ? [...notes, ...board] : notes;
     if (sketch && going.includes(sketch.el)) sketch = null;
-    notes = [];if (all) { board = [];noteByText.clear(); }
+    notes = [];if (all) { board = [];noteByText.clear();closeAnimations(); }
     for (const n of going) { n.classList.add('fading');window.setTimeout(() => n.remove(), 700); }
 }
 /**
@@ -1784,8 +1790,11 @@ function describeView(question: string, codeMode: CodeMode = 'off') {
     const lesson = [`Lesson: ${ctx?.lessonTitle ?? ''}`, `Scene: ${scene?.title ?? ''}`, step ? `Step: ${step.title ?? ''}${step.description ? ` (${step.description})` : ''}` : '',
         told ? `Author's instructions for the tutor (follow them):\n${told}` : '', (scene?.markdown ?? '').slice(0, 3500)].filter(Boolean).join('\n');
     const rt = ctx?.runtime as {currentCaption?: string; screenValues?: string[]; simulationState?: string} | undefined;
+    // The code's Structure diagram, by its shapes: what an animation can reuse (the expert making it gets it whole).
+    const shapes = structureSummary(codeView()?.file.structure);
     const view = [rt?.currentCaption ? `Caption: ${rt.currentCaption}` : '', rt?.screenValues?.length ? `Values on screen:\n${rt.screenValues.join('\n')}` : '',
-        rt?.simulationState ? `State:\n${rt.simulationState.slice(0, 2500)}` : ''].filter(Boolean).join('\n');
+        rt?.simulationState ? `State:\n${rt.simulationState.slice(0, 2500)}` : '',
+        shapes ? `The code's structure diagram (an animation may reuse these shapes):\n${shapes}` : ''].filter(Boolean).join('\n');
     // The run's states, read off the table the step caption comes from (dataTable('t', frame, 'col')).
     const frames: {n: number; text: string; state: string}[] = [];
     const s = playbackSlider(), m = /dataTable\(\s*'([^']+)'\s*,\s*frame\s*,\s*'([^']+)'\s*\)/.exec(step?.descriptionExpr ?? '');
@@ -1828,6 +1837,9 @@ function onView() {
         id: spec.id!.slice(0, 40), type: spec.type, label: (spec.label ?? '').slice(0, 120),
         joins: (spec.start && spec.end ? [spec.start, spec.end] : spec.near ? [spec.near] : spec.group ? [spec.group] : []).map(j => j.slice(0, 120)),
     })) : [];
+    // The animation left on the view is listed with the shapes, by its one name, and rubbed out by it.
+    const anim = animations.find(o => !o.closed && !o.pinned);
+    if (anim) drawn.push({id: ANIMATION_ID, type: 'animation', label: (anim.el.querySelector('.sv-anim-title')?.textContent ?? '').slice(0, 120), joins: []});
     return {notes: texts(notes), board: texts(board), drawn};
 }
 
@@ -1906,6 +1918,8 @@ export async function presentQuestion(question: string, {joinHistory = true, nar
         body.replaceChildren();
         // The presenter muted: its beats are the lead's, who stands in for it (and so in a replay).
         steps = withLead(narrating ? out.result.steps.map(b => ({...b, frame: -1, slider: ''})) : out.result.steps, start.cast);
+        // Animations asked for now, while the first beats play, so each is ready by its beat.
+        for (const b of steps) if (b.animate?.trim()) b._anim = requestAnimation({topic: b.animate, context: animationContext(question, b.say), structure: codeView()?.file.structure});
         const said = transcript(body, await playBeats(steps, body, r, beats => { heard = beats;onProgress?.(transcript(body, beats)); }, start.cast));
         addReplay(body, steps, start);
         if (joinHistory) window.algebenchRecordChatTurn?.(question, said);
@@ -1936,7 +1950,7 @@ function end(r: number) {
     if (r !== run) return;
     markPlaying(null);
     playing = false;unhover();document.body.classList.remove('ai-presenting');spotlightBeat = false;drawRing(null);pointer?.classList.remove('on', 'pressed');
-    // What was written and drawn stays: the presenter wipes it on a later walk-through when it's done with it.
+    // What was written and drawn stays, its animation too: the presenter wipes it on a later walk-through when it's done with it.
 }
 
 /** Play the beats, each line said into `body`; resolves to what was said. */
@@ -1970,6 +1984,7 @@ async function playBeats(steps: Beat[], body: HTMLElement, r: number, onBeat?: (
             notes = notes.filter(x => !going.includes(x as never));board = board.filter(x => x !== n);
             for (const el of going) { el.classList.add('fading');window.setTimeout(() => el.remove(), 700); }
         }
+        if (beat.erase_draw?.includes(ANIMATION_ID)) closeAnimations();
         if (beat.erase_draw?.length) await eraseSketch(beat.erase_draw, r);
         const line = document.createElement('p');line.className = 'ai-present-line';body.append(line);
         // A participant's line is tagged with its name, in its colour; its words go in a span of their own.
@@ -2029,6 +2044,8 @@ async function playBeats(steps: Beat[], body: HTMLElement, r: number, onBeat?: (
         if (beat.target) await holdOn(marked, markFor(beat), r, both, beat.color, beat.together?.length ? '' : beat.part);
         else await both;
         alive(r);
+        // An animation at this beat: played over the view, its steps said here as beats are, once the beat's own words are.
+        if (beat.animate?.trim()) await animateBeat(beat, body, r, speaker);
         const wrote = [beat.write, ...(beat.board ?? [])].filter(Boolean);
         // What it drew, as words: the shapes by their labels, the links by their ends.
         const drew = (beat.draw?.elements ?? []).map(e => LINKS.has(e.type) && e.start ? `${e.start} ${e.type === 'line' || e.heads === 'none' ? '-' : e.heads === 'both' ? '<->' : e.heads === 'start' ? '<-' : '->'} ${e.end}` : `${e.type} "${e.label || e.id || ''}"`);
@@ -2133,7 +2150,7 @@ export function setupPresenter(): void {
     // playing wipes it. A scene or step change ends it and wipes it: it was about the view that's gone.
     document.addEventListener('keydown', e => {
         if (e.key !== 'Escape') return;
-        if (playing) { e.preventDefault();stopPresenting(); } else if (notes.length || board.length) eraseNotes(true);
+        if (playing) { e.preventDefault();stopPresenting(); } else if (notes.length || board.length || animations.some(o => !o.closed && !o.pinned)) eraseNotes(true);
     });
     window.addEventListener('algebench:navchange', () => { stopPresenting();eraseNotes(true); });
     watchCodeFile();
@@ -2141,4 +2158,42 @@ export function setupPresenter(): void {
     new MutationObserver(() => { if (spot?.classList.contains('on')) fitSpotlight(spotRects); })
         .observe(document.body, {attributes: true, attributeFilter: ['class']});
     window.addEventListener('algebench:voice', e => { if ((e as CustomEvent<{owner: string}>).detail.owner !== 'presenter') stopPresenting(true); });
+}
+
+// ── Animation Presentation (structure/animation-present.ts) ──
+
+/** The animations on the view now, closed when their walk-through ends. */
+/**
+ * The animations on the view. Like what the presenter draws, one stays after it plays, until the presenter rubs it
+ * out (`erase_draw: ["animation"]`), the view is wiped (another scene or step, the presenter off, Esc), another
+ * animation takes its place, or the learner closes it. A pinned one only goes with its ×.
+ */
+const animations: AnimationOverlay[] = [];
+const ANIMATION_ID = 'animation';
+function closeAnimations() { for (const o of animations.splice(0)) o.close(); }
+
+/** What the animation expert is told about where it plays: the lesson, the question and the beat around it. */
+function animationContext(question: string, said: string): string {
+    const scene = sceneNow() as (Scene & {title?: string}) | undefined, code = codeView();
+    return [`Lesson: ${state.lessonSpec?.title ?? ''}`, `Scene: ${scene?.title ?? ''}`, `The learner asked: ${question}`, `Just said: ${said}`,
+        code ? `Code (${code.file.path}):\n${code.file.source.split('\n').slice(code.from - 1, code.to).join('\n').slice(0, 3000)}` : ''].filter(Boolean).join('\n');
+}
+
+/** Play a beat's animation over the view, each of its steps said into the walk-through's message in the beat's voice. */
+async function animateBeat(beat: Beat, body: HTMLElement, r: number, speaker: Participant | null | undefined): Promise<void> {
+    const got = await (beat._anim ??= requestAnimation({topic: beat.animate!, context: animationContext('', beat.say), structure: codeView()?.file.structure}));
+    alive(r);
+    const host = document.getElementById('viewport');
+    if (!got.plan || !host) { if (got.reason) console.info('[animation]', got.reason);return; }
+    // In the view's top-left corner (under its toolbar), as small as its scene, never larger than the view.
+    const overlay = openAnimationOverlay(host, got.plan, placeInView(host), {at: animationPlaceNow()});
+    // It takes the place of the one before (openAnimationOverlay replaced it on the view).
+    for (const o of animations.splice(0)) if (o !== overlay && !o.closed) o.close();
+    animations.push(overlay);
+    await playAnimation(overlay, async (text, _who, next) => {
+        const line = document.createElement('p');line.className = 'ai-present-line ai-present-anim';body.append(line);
+        if (next) window.algebenchPrepareSpeech?.(next, voiceOf(speaker));
+        await speak(text, line, r, voiceOf(speaker));
+    }, () => r === run);
+    alive(r);
 }

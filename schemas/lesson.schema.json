@@ -3690,6 +3690,10 @@
             "additionalProperties": false
           }
         },
+        "structure": {
+          "$ref": "#/$defs/structureDiagram",
+          "description": "A diagram of the data structures this file works on, shown in the Code tab's Structure view."
+        },
         "annotations": {
           "type": "array",
           "description": "Hyper-comments the Code tab shows on hover, under a symbol's value as documentation. An entry with a name documents that variable, function, class or expression key (as the code writes it, without spaces) wherever it appears; with line/endLine too it documents it only on those lines, overriding the file-wide entry (a local name hiding an outer one). An entry without a name documents a region: lines line–endLine (a block), or columns col–endCol of that line (an expression); pointing at it shows a faint dotted underline and the text. The reader can turn them off in the Code tab's view settings.",
@@ -4352,6 +4356,2110 @@
           "description": "Short label for the navigation button."
         }
       },
+      "additionalProperties": false
+    },
+    "structureTone": {
+      "title": "StructureTone",
+      "type": "string",
+      "enum": [
+        "accent",
+        "good",
+        "warn",
+        "bad",
+        "muted",
+        "info"
+      ],
+      "description": "A semantic emphasis: accent (the focus), good (found, done), warn (being examined), bad (rejected, conflict), info, muted (discarded, out of range)."
+    },
+    "structureContent": {
+      "title": "StructureContent",
+      "description": "What a cell, node or field shows: a scalar (shown as text; null shows as ∅), {\"tex\": \"...\"} for a typeset expression, {\"text\": \"...\"}, or a whole shape nested in it.",
+      "anyOf": [
+        {
+          "type": [
+            "string",
+            "number",
+            "boolean",
+            "null"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "tex": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "tex"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": [
+                "string",
+                "number",
+                "boolean",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "$ref": "#/$defs/structureShape"
+        }
+      ]
+    },
+    "structureItem": {
+      "title": "StructureItem",
+      "description": "An element of an array-like shape: a bare value, an object naming it, or a whole shape nested in its cell. Name elements that move or change (id) so a later state can follow them; unnamed ones are named by position (arr.0).",
+      "anyOf": [
+        {
+          "type": [
+            "string",
+            "number",
+            "boolean",
+            "null"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_][\\w-]*$"
+            },
+            "value": {
+              "$ref": "#/$defs/structureContent"
+            },
+            "tex": {
+              "type": "string"
+            },
+            "tone": {
+              "$ref": "#/$defs/structureTone"
+            },
+            "label": {
+              "type": "string",
+              "description": "A small caption over the cell."
+            },
+            "fields": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/structureField"
+              },
+              "description": "List nodes only: compartments (key, val, next…) instead of one value."
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "$ref": "#/$defs/structureShape"
+        }
+      ]
+    },
+    "structureField": {
+      "title": "StructureField",
+      "type": "object",
+      "description": "A compartment of a box or list node, addressed as owner.field (its id, else its name).",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_][\\w-]*$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Shown small above the value (once, as a legend, on a list)."
+        },
+        "value": {
+          "$ref": "#/$defs/structureContent"
+        },
+        "tone": {
+          "$ref": "#/$defs/structureTone"
+        }
+      },
+      "additionalProperties": false
+    },
+    "structureTreeNode": {
+      "title": "StructureTreeNode",
+      "description": "A tree node: a bare value, or {value, children} (binary trees may use left/right; null keeps an empty side).",
+      "anyOf": [
+        {
+          "type": [
+            "string",
+            "number",
+            "boolean",
+            "null"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_][\\w-]*$"
+            },
+            "value": {
+              "$ref": "#/$defs/structureContent"
+            },
+            "tone": {
+              "$ref": "#/$defs/structureTone"
+            },
+            "children": {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/structureTreeNode"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "left": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/structureTreeNode"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "right": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/structureTreeNode"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "end": {
+              "type": "boolean",
+              "description": "Trie: a word ends here (drawn with a double ring)."
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "structureShape": {
+      "title": "StructureShape",
+      "description": "One shape of a structure diagram, by kind.",
+      "oneOf": [
+        {
+          "title": "StructureValue",
+          "type": "object",
+          "description": "A named scalar: label = [value]. A variable, a target, a running total.",
+          "properties": {
+            "kind": {
+              "const": "value"
+            },
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_][\\w-]*$",
+              "description": "The shape's address. Unique in the diagram; elements inside are addressed under it (cache.a.value)."
+            },
+            "label": {
+              "type": "string",
+              "description": "A caption above the shape (a value's name, to its left)."
+            },
+            "labelAt": {
+              "enum": [
+                "top",
+                "left"
+              ],
+              "description": "Where the label goes: above (default) or to the left, level with the first row; left keeps the space above free for links."
+            },
+            "note": {
+              "type": "string",
+              "description": "A small note below the shape."
+            },
+            "function": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "description": "The function in the code this part of the diagram draws (two_sum). Type along's Visual Cue shows only the parts for the function being typed, with those that name no function; the Structure tab shows them all."
+            },
+            "tone": {
+              "$ref": "#/$defs/structureTone"
+            },
+            "at": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "minItems": 2,
+              "maxItems": 2,
+              "description": "In a grid group: [column, row]."
+            },
+            "span": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "minItems": 2,
+              "maxItems": 2,
+              "description": "In a grid group: [columns, rows] it spans."
+            },
+            "value": {
+              "$ref": "#/$defs/structureContent"
+            },
+            "tex": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "StructureText",
+          "type": "object",
+          "description": "Free text or a typeset expression, unframed.",
+          "properties": {
+            "kind": {
+              "const": "text"
+            },
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_][\\w-]*$",
+              "description": "The shape's address. Unique in the diagram; elements inside are addressed under it (cache.a.value)."
+            },
+            "label": {
+              "type": "string",
+              "description": "A caption above the shape (a value's name, to its left)."
+            },
+            "labelAt": {
+              "enum": [
+                "top",
+                "left"
+              ],
+              "description": "Where the label goes: above (default) or to the left, level with the first row; left keeps the space above free for links."
+            },
+            "note": {
+              "type": "string",
+              "description": "A small note below the shape."
+            },
+            "function": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "description": "The function in the code this part of the diagram draws (two_sum). Type along's Visual Cue shows only the parts for the function being typed, with those that name no function; the Structure tab shows them all."
+            },
+            "tone": {
+              "$ref": "#/$defs/structureTone"
+            },
+            "at": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "minItems": 2,
+              "maxItems": 2,
+              "description": "In a grid group: [column, row]."
+            },
+            "span": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "minItems": 2,
+              "maxItems": 2,
+              "description": "In a grid group: [columns, rows] it spans."
+            },
+            "text": {
+              "type": [
+                "string",
+                "number",
+                "boolean",
+                "null"
+              ]
+            },
+            "tex": {
+              "type": "string"
+            },
+            "size": {
+              "enum": [
+                "sm",
+                "md",
+                "lg"
+              ]
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "StructureBox",
+          "type": "object",
+          "description": "A block: a title, an optional second line, optional field compartments. shape: rect, round (default), pill, circle.",
+          "properties": {
+            "kind": {
+              "const": "box"
+            },
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_][\\w-]*$",
+              "description": "The shape's address. Unique in the diagram; elements inside are addressed under it (cache.a.value)."
+            },
+            "label": {
+              "type": "string",
+              "description": "A caption above the shape (a value's name, to its left)."
+            },
+            "labelAt": {
+              "enum": [
+                "top",
+                "left"
+              ],
+              "description": "Where the label goes: above (default) or to the left, level with the first row; left keeps the space above free for links."
+            },
+            "note": {
+              "type": "string",
+              "description": "A small note below the shape."
+            },
+            "function": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "description": "The function in the code this part of the diagram draws (two_sum). Type along's Visual Cue shows only the parts for the function being typed, with those that name no function; the Structure tab shows them all."
+            },
+            "tone": {
+              "$ref": "#/$defs/structureTone"
+            },
+            "at": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "minItems": 2,
+              "maxItems": 2,
+              "description": "In a grid group: [column, row]."
+            },
+            "span": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "minItems": 2,
+              "maxItems": 2,
+              "description": "In a grid group: [columns, rows] it spans."
+            },
+            "title": {
+              "$ref": "#/$defs/structureContent"
+            },
+            "text": {
+              "type": "string"
+            },
+            "shape": {
+              "enum": [
+                "rect",
+                "round",
+                "pill",
+                "circle"
+              ]
+            },
+            "fields": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/structureField"
+              }
+            },
+            "dir": {
+              "enum": [
+                "row",
+                "column"
+              ]
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "StructureGroup",
+          "type": "object",
+          "description": "Arranges shapes: a row, a column, or a grid (items placed by at: [col, row]). frame draws a dashed container with its title. Shapes in a group keep their own top-level addresses.",
+          "properties": {
+            "kind": {
+              "const": "group"
+            },
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_][\\w-]*$",
+              "description": "The shape's address. Unique in the diagram; elements inside are addressed under it (cache.a.value)."
+            },
+            "label": {
+              "type": "string",
+              "description": "A caption above the shape (a value's name, to its left)."
+            },
+            "labelAt": {
+              "enum": [
+                "top",
+                "left"
+              ],
+              "description": "Where the label goes: above (default) or to the left, level with the first row; left keeps the space above free for links."
+            },
+            "note": {
+              "type": "string",
+              "description": "A small note below the shape."
+            },
+            "function": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "description": "The function in the code this part of the diagram draws (two_sum). Type along's Visual Cue shows only the parts for the function being typed, with those that name no function; the Structure tab shows them all."
+            },
+            "tone": {
+              "$ref": "#/$defs/structureTone"
+            },
+            "at": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "minItems": 2,
+              "maxItems": 2,
+              "description": "In a grid group: [column, row]."
+            },
+            "span": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "minItems": 2,
+              "maxItems": 2,
+              "description": "In a grid group: [columns, rows] it spans."
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/structureShape"
+              }
+            },
+            "layout": {
+              "enum": [
+                "row",
+                "column",
+                "grid"
+              ]
+            },
+            "gap": {
+              "enum": [
+                "sm",
+                "md",
+                "lg"
+              ]
+            },
+            "align": {
+              "enum": [
+                "start",
+                "center",
+                "end"
+              ]
+            },
+            "frame": {
+              "type": "boolean"
+            },
+            "title": {
+              "type": "string"
+            },
+            "columns": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "required": [
+            "kind",
+            "items"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "StructureArray",
+          "type": "object",
+          "description": "Cells in a row (dir: column to stack them), sized to the widest value; positions underneath.",
+          "properties": {
+            "kind": {
+              "const": "array"
+            },
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_][\\w-]*$",
+              "description": "The shape's address. Unique in the diagram; elements inside are addressed under it (cache.a.value)."
+            },
+            "label": {
+              "type": "string",
+              "description": "A caption above the shape (a value's name, to its left)."
+            },
+            "labelAt": {
+              "enum": [
+                "top",
+                "left"
+              ],
+              "description": "Where the label goes: above (default) or to the left, level with the first row; left keeps the space above free for links."
+            },
+            "note": {
+              "type": "string",
+              "description": "A small note below the shape."
+            },
+            "function": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "description": "The function in the code this part of the diagram draws (two_sum). Type along's Visual Cue shows only the parts for the function being typed, with those that name no function; the Structure tab shows them all."
+            },
+            "tone": {
+              "$ref": "#/$defs/structureTone"
+            },
+            "at": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "minItems": 2,
+              "maxItems": 2,
+              "description": "In a grid group: [column, row]."
+            },
+            "span": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "minItems": 2,
+              "maxItems": 2,
+              "description": "In a grid group: [columns, rows] it spans."
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/structureItem"
+              }
+            },
+            "indices": {
+              "type": [
+                "boolean",
+                "integer"
+              ],
+              "description": "Show positions under the cells: true from 0, a number to start from it, false for none."
+            },
+            "dir": {
+              "enum": [
+                "row",
+                "column"
+              ]
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "StructureString",
+          "type": "object",
+          "description": "A string as character cells: text, or items.",
+          "properties": {
+            "kind": {
+              "const": "string"
+            },
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_][\\w-]*$",
+              "description": "The shape's address. Unique in the diagram; elements inside are addressed under it (cache.a.value)."
+            },
+            "label": {
+              "type": "string",
+              "description": "A caption above the shape (a value's name, to its left)."
+            },
+            "labelAt": {
+              "enum": [
+                "top",
+                "left"
+              ],
+              "description": "Where the label goes: above (default) or to the left, level with the first row; left keeps the space above free for links."
+            },
+            "note": {
+              "type": "string",
+              "description": "A small note below the shape."
+            },
+            "function": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "description": "The function in the code this part of the diagram draws (two_sum). Type along's Visual Cue shows only the parts for the function being typed, with those that name no function; the Structure tab shows them all."
+            },
+            "tone": {
+              "$ref": "#/$defs/structureTone"
+            },
+            "at": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "minItems": 2,
+              "maxItems": 2,
+              "description": "In a grid group: [column, row]."
+            },
+            "span": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "minItems": 2,
+              "maxItems": 2,
+              "description": "In a grid group: [columns, rows] it spans."
+            },
+            "text": {
+              "type": "string"
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/structureItem"
+              }
+            },
+            "indices": {
+              "type": [
+                "boolean",
+                "integer"
+              ],
+              "description": "Show positions under the cells: true from 0, a number to start from it, false for none."
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "StructureSet",
+          "type": "object",
+          "description": "Unordered members as chips in an outline.",
+          "properties": {
+            "kind": {
+              "const": "set"
+            },
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_][\\w-]*$",
+              "description": "The shape's address. Unique in the diagram; elements inside are addressed under it (cache.a.value)."
+            },
+            "label": {
+              "type": "string",
+              "description": "A caption above the shape (a value's name, to its left)."
+            },
+            "labelAt": {
+              "enum": [
+                "top",
+                "left"
+              ],
+              "description": "Where the label goes: above (default) or to the left, level with the first row; left keeps the space above free for links."
+            },
+            "note": {
+              "type": "string",
+              "description": "A small note below the shape."
+            },
+            "function": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "description": "The function in the code this part of the diagram draws (two_sum). Type along's Visual Cue shows only the parts for the function being typed, with those that name no function; the Structure tab shows them all."
+            },
+            "tone": {
+              "$ref": "#/$defs/structureTone"
+            },
+            "at": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "minItems": 2,
+              "maxItems": 2,
+              "description": "In a grid group: [column, row]."
+            },
+            "span": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "minItems": 2,
+              "maxItems": 2,
+              "description": "In a grid group: [columns, rows] it spans."
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/structureItem"
+              }
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "StructureStack",
+          "type": "object",
+          "description": "Items bottom first; drawn open at the top with 'top' at the last.",
+          "properties": {
+            "kind": {
+              "const": "stack"
+            },
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_][\\w-]*$",
+              "description": "The shape's address. Unique in the diagram; elements inside are addressed under it (cache.a.value)."
+            },
+            "label": {
+              "type": "string",
+              "description": "A caption above the shape (a value's name, to its left)."
+            },
+            "labelAt": {
+              "enum": [
+                "top",
+                "left"
+              ],
+              "description": "Where the label goes: above (default) or to the left, level with the first row; left keeps the space above free for links."
+            },
+            "note": {
+              "type": "string",
+              "description": "A small note below the shape."
+            },
+            "function": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "description": "The function in the code this part of the diagram draws (two_sum). Type along's Visual Cue shows only the parts for the function being typed, with those that name no function; the Structure tab shows them all."
+            },
+            "tone": {
+              "$ref": "#/$defs/structureTone"
+            },
+            "at": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "minItems": 2,
+              "maxItems": 2,
+              "description": "In a grid group: [column, row]."
+            },
+            "span": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "minItems": 2,
+              "maxItems": 2,
+              "description": "In a grid group: [columns, rows] it spans."
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/structureItem"
+              }
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "StructureQueue",
+          "type": "object",
+          "description": "Items front first, in a tube: out at the front, in at the back.",
+          "properties": {
+            "kind": {
+              "const": "queue"
+            },
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_][\\w-]*$",
+              "description": "The shape's address. Unique in the diagram; elements inside are addressed under it (cache.a.value)."
+            },
+            "label": {
+              "type": "string",
+              "description": "A caption above the shape (a value's name, to its left)."
+            },
+            "labelAt": {
+              "enum": [
+                "top",
+                "left"
+              ],
+              "description": "Where the label goes: above (default) or to the left, level with the first row; left keeps the space above free for links."
+            },
+            "note": {
+              "type": "string",
+              "description": "A small note below the shape."
+            },
+            "function": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "description": "The function in the code this part of the diagram draws (two_sum). Type along's Visual Cue shows only the parts for the function being typed, with those that name no function; the Structure tab shows them all."
+            },
+            "tone": {
+              "$ref": "#/$defs/structureTone"
+            },
+            "at": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "minItems": 2,
+              "maxItems": 2,
+              "description": "In a grid group: [column, row]."
+            },
+            "span": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "minItems": 2,
+              "maxItems": 2,
+              "description": "In a grid group: [columns, rows] it spans."
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/structureItem"
+              }
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "StructureDeque",
+          "type": "object",
+          "description": "Like a queue, open both ways at both ends.",
+          "properties": {
+            "kind": {
+              "const": "deque"
+            },
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_][\\w-]*$",
+              "description": "The shape's address. Unique in the diagram; elements inside are addressed under it (cache.a.value)."
+            },
+            "label": {
+              "type": "string",
+              "description": "A caption above the shape (a value's name, to its left)."
+            },
+            "labelAt": {
+              "enum": [
+                "top",
+                "left"
+              ],
+              "description": "Where the label goes: above (default) or to the left, level with the first row; left keeps the space above free for links."
+            },
+            "note": {
+              "type": "string",
+              "description": "A small note below the shape."
+            },
+            "function": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "description": "The function in the code this part of the diagram draws (two_sum). Type along's Visual Cue shows only the parts for the function being typed, with those that name no function; the Structure tab shows them all."
+            },
+            "tone": {
+              "$ref": "#/$defs/structureTone"
+            },
+            "at": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "minItems": 2,
+              "maxItems": 2,
+              "description": "In a grid group: [column, row]."
+            },
+            "span": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "minItems": 2,
+              "maxItems": 2,
+              "description": "In a grid group: [columns, rows] it spans."
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/structureItem"
+              }
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "StructureMatrix",
+          "type": "object",
+          "description": "A grid of cells, addressed m.row.col (and m.row for a row).",
+          "properties": {
+            "kind": {
+              "const": "matrix"
+            },
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_][\\w-]*$",
+              "description": "The shape's address. Unique in the diagram; elements inside are addressed under it (cache.a.value)."
+            },
+            "label": {
+              "type": "string",
+              "description": "A caption above the shape (a value's name, to its left)."
+            },
+            "labelAt": {
+              "enum": [
+                "top",
+                "left"
+              ],
+              "description": "Where the label goes: above (default) or to the left, level with the first row; left keeps the space above free for links."
+            },
+            "note": {
+              "type": "string",
+              "description": "A small note below the shape."
+            },
+            "function": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "description": "The function in the code this part of the diagram draws (two_sum). Type along's Visual Cue shows only the parts for the function being typed, with those that name no function; the Structure tab shows them all."
+            },
+            "tone": {
+              "$ref": "#/$defs/structureTone"
+            },
+            "at": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "minItems": 2,
+              "maxItems": 2,
+              "description": "In a grid group: [column, row]."
+            },
+            "span": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "minItems": 2,
+              "maxItems": 2,
+              "description": "In a grid group: [columns, rows] it spans."
+            },
+            "rows": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/structureItem"
+                }
+              }
+            },
+            "rowLabels": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "colLabels": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "indices": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "kind",
+            "rows"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "StructureTable",
+          "type": "object",
+          "description": "A database table: columns (with keys and partitions marked), rows, and \"…\" for rows or columns not drawn — only as much of the table as the point needs. Rows are t.row (their id, else position), cells t.row.column (the column's name).",
+          "properties": {
+            "kind": {
+              "const": "table"
+            },
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_][\\w-]*$",
+              "description": "The shape's address. Unique in the diagram; elements inside are addressed under it (cache.a.value)."
+            },
+            "label": {
+              "type": "string",
+              "description": "A caption above the shape (a value's name, to its left)."
+            },
+            "labelAt": {
+              "enum": [
+                "top",
+                "left"
+              ],
+              "description": "Where the label goes: above (default) or to the left, level with the first row; left keeps the space above free for links."
+            },
+            "note": {
+              "type": "string",
+              "description": "A small note below the shape."
+            },
+            "function": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "description": "The function in the code this part of the diagram draws (two_sum). Type along's Visual Cue shows only the parts for the function being typed, with those that name no function; the Structure tab shows them all."
+            },
+            "tone": {
+              "$ref": "#/$defs/structureTone"
+            },
+            "at": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "minItems": 2,
+              "maxItems": 2,
+              "description": "In a grid group: [column, row]."
+            },
+            "span": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "minItems": 2,
+              "maxItems": 2,
+              "description": "In a grid group: [columns, rows] it spans."
+            },
+            "columns": {
+              "type": "array",
+                            "description": "The columns, left to right: a name, or {name, key}; \"…\" for columns not drawn.",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "key": {
+                        "enum": [
+                          "pk",
+                          "fk",
+                          "unique",
+                          "index",
+                          "partition",
+                          "sort"
+                        ],
+                        "description": "The key it is: pk (primary key), fk (foreign key), unique, index, partition (partition key) or sort (sort/clustering key)."
+                      }
+                    },
+                    "required": [
+                      "name"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            },
+            "rows": {
+              "type": "array",
+                            "description": "The rows: a list of cells in column order (none for a \"…\" column), or {id, cells, tone}; \"…\" for rows not drawn.",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "…",
+                      "..."
+                    ]
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": [
+                        "string",
+                        "number",
+                        "boolean",
+                        "null"
+                      ]
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9_][\\w-]*$"
+                      },
+                      "cells": {
+                        "type": "array",
+                        "items": {
+                          "type": [
+                            "string",
+                            "number",
+                            "boolean",
+                            "null"
+                          ]
+                        }
+                      },
+                      "tone": {
+                        "$ref": "#/$defs/structureTone"
+                      },
+                      "more": {
+                        "const": true
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            },
+            "partitionBy": {
+              "type": "string",
+              "description": "The column whose values group the rows into partitions (default: a column keyed partition)."
+            }
+          },
+          "required": [
+            "kind",
+            "rows"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "StructureMap",
+          "type": "object",
+          "description": "A hash map / dictionary, drawn as a titled table (its label is the title): rows of key → value, addressed m.<key> (m.<key>.key, m.<key>.value). A value may be a nested shape.",
+          "properties": {
+            "kind": {
+              "const": "map"
+            },
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_][\\w-]*$",
+              "description": "The shape's address. Unique in the diagram; elements inside are addressed under it (cache.a.value)."
+            },
+            "label": {
+              "type": "string",
+              "description": "A caption above the shape (a value's name, to its left)."
+            },
+            "labelAt": {
+              "enum": [
+                "top",
+                "left"
+              ],
+              "description": "Where the label goes: above (default) or to the left, level with the first row; left keeps the space above free for links."
+            },
+            "note": {
+              "type": "string",
+              "description": "A small note below the shape."
+            },
+            "function": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "description": "The function in the code this part of the diagram draws (two_sum). Type along's Visual Cue shows only the parts for the function being typed, with those that name no function; the Structure tab shows them all."
+            },
+            "tone": {
+              "$ref": "#/$defs/structureTone"
+            },
+            "at": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "minItems": 2,
+              "maxItems": 2,
+              "description": "In a grid group: [column, row]."
+            },
+            "span": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "minItems": 2,
+              "maxItems": 2,
+              "description": "In a grid group: [columns, rows] it spans."
+            },
+            "entries": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_][\\w-]*$"
+                  },
+                  "key": {
+                    "$ref": "#/$defs/structureContent"
+                  },
+                  "value": {
+                    "$ref": "#/$defs/structureContent"
+                  },
+                  "tone": {
+                    "$ref": "#/$defs/structureTone"
+                  }
+                },
+                "required": [
+                  "key"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "dir": {
+              "enum": [
+                "row",
+                "column"
+              ],
+              "description": "column (default): rows of key → value; row: entries side by side, key over value."
+            },
+            "header": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                },
+                {
+                  "const": false
+                }
+              ],
+              "description": "The two column names (default key, value), or false for none."
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "StructureList",
+          "type": "object",
+          "description": "A linked list, nodes left to right; doubly adds prev arrows (and head/tail labels by default). null: false drops the ∅ terminator.",
+          "properties": {
+            "kind": {
+              "const": "list"
+            },
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_][\\w-]*$",
+              "description": "The shape's address. Unique in the diagram; elements inside are addressed under it (cache.a.value)."
+            },
+            "label": {
+              "type": "string",
+              "description": "A caption above the shape (a value's name, to its left)."
+            },
+            "labelAt": {
+              "enum": [
+                "top",
+                "left"
+              ],
+              "description": "Where the label goes: above (default) or to the left, level with the first row; left keeps the space above free for links."
+            },
+            "note": {
+              "type": "string",
+              "description": "A small note below the shape."
+            },
+            "function": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "description": "The function in the code this part of the diagram draws (two_sum). Type along's Visual Cue shows only the parts for the function being typed, with those that name no function; the Structure tab shows them all."
+            },
+            "tone": {
+              "$ref": "#/$defs/structureTone"
+            },
+            "at": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "minItems": 2,
+              "maxItems": 2,
+              "description": "In a grid group: [column, row]."
+            },
+            "span": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "minItems": 2,
+              "maxItems": 2,
+              "description": "In a grid group: [columns, rows] it spans."
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/structureItem"
+              }
+            },
+            "doubly": {
+              "type": "boolean"
+            },
+            "head": {
+              "type": [
+                "boolean",
+                "string"
+              ]
+            },
+            "tail": {
+              "type": [
+                "boolean",
+                "string"
+              ]
+            },
+            "null": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "StructureTree",
+          "type": "object",
+          "description": "A rooted tree from its root node; binary keeps left and right apart (a search tree reads sorted).",
+          "properties": {
+            "kind": {
+              "const": "tree"
+            },
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_][\\w-]*$",
+              "description": "The shape's address. Unique in the diagram; elements inside are addressed under it (cache.a.value)."
+            },
+            "label": {
+              "type": "string",
+              "description": "A caption above the shape (a value's name, to its left)."
+            },
+            "labelAt": {
+              "enum": [
+                "top",
+                "left"
+              ],
+              "description": "Where the label goes: above (default) or to the left, level with the first row; left keeps the space above free for links."
+            },
+            "note": {
+              "type": "string",
+              "description": "A small note below the shape."
+            },
+            "function": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "description": "The function in the code this part of the diagram draws (two_sum). Type along's Visual Cue shows only the parts for the function being typed, with those that name no function; the Structure tab shows them all."
+            },
+            "tone": {
+              "$ref": "#/$defs/structureTone"
+            },
+            "at": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "minItems": 2,
+              "maxItems": 2,
+              "description": "In a grid group: [column, row]."
+            },
+            "span": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "minItems": 2,
+              "maxItems": 2,
+              "description": "In a grid group: [columns, rows] it spans."
+            },
+            "root": {
+              "$ref": "#/$defs/structureTreeNode"
+            },
+            "binary": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "StructureHeap",
+          "type": "object",
+          "description": "A binary heap drawn as its tree from the array order (children of i at 2i+1, 2i+2); elements addressed by index.",
+          "properties": {
+            "kind": {
+              "const": "heap"
+            },
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_][\\w-]*$",
+              "description": "The shape's address. Unique in the diagram; elements inside are addressed under it (cache.a.value)."
+            },
+            "label": {
+              "type": "string",
+              "description": "A caption above the shape (a value's name, to its left)."
+            },
+            "labelAt": {
+              "enum": [
+                "top",
+                "left"
+              ],
+              "description": "Where the label goes: above (default) or to the left, level with the first row; left keeps the space above free for links."
+            },
+            "note": {
+              "type": "string",
+              "description": "A small note below the shape."
+            },
+            "function": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "description": "The function in the code this part of the diagram draws (two_sum). Type along's Visual Cue shows only the parts for the function being typed, with those that name no function; the Structure tab shows them all."
+            },
+            "tone": {
+              "$ref": "#/$defs/structureTone"
+            },
+            "at": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "minItems": 2,
+              "maxItems": 2,
+              "description": "In a grid group: [column, row]."
+            },
+            "span": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "minItems": 2,
+              "maxItems": 2,
+              "description": "In a grid group: [columns, rows] it spans."
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/structureItem"
+              }
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "StructureTrie",
+          "type": "object",
+          "description": "A trie from its words (nodes addressed by prefix: t.ca; the root t.root), or from an explicit root.",
+          "properties": {
+            "kind": {
+              "const": "trie"
+            },
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_][\\w-]*$",
+              "description": "The shape's address. Unique in the diagram; elements inside are addressed under it (cache.a.value)."
+            },
+            "label": {
+              "type": "string",
+              "description": "A caption above the shape (a value's name, to its left)."
+            },
+            "labelAt": {
+              "enum": [
+                "top",
+                "left"
+              ],
+              "description": "Where the label goes: above (default) or to the left, level with the first row; left keeps the space above free for links."
+            },
+            "note": {
+              "type": "string",
+              "description": "A small note below the shape."
+            },
+            "function": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "description": "The function in the code this part of the diagram draws (two_sum). Type along's Visual Cue shows only the parts for the function being typed, with those that name no function; the Structure tab shows them all."
+            },
+            "tone": {
+              "$ref": "#/$defs/structureTone"
+            },
+            "at": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "minItems": 2,
+              "maxItems": 2,
+              "description": "In a grid group: [column, row]."
+            },
+            "span": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "minItems": 2,
+              "maxItems": 2,
+              "description": "In a grid group: [columns, rows] it spans."
+            },
+            "words": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "root": {
+              "$ref": "#/$defs/structureTreeNode"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "title": "StructureGraph",
+          "type": "object",
+          "description": "Vertices and edges. layout: layered (default), circle, grid (vertices placed by at), row. Edges as {from, to, weight} or [from, to, weight].",
+          "properties": {
+            "kind": {
+              "const": "graph"
+            },
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_][\\w-]*$",
+              "description": "The shape's address. Unique in the diagram; elements inside are addressed under it (cache.a.value)."
+            },
+            "label": {
+              "type": "string",
+              "description": "A caption above the shape (a value's name, to its left)."
+            },
+            "labelAt": {
+              "enum": [
+                "top",
+                "left"
+              ],
+              "description": "Where the label goes: above (default) or to the left, level with the first row; left keeps the space above free for links."
+            },
+            "note": {
+              "type": "string",
+              "description": "A small note below the shape."
+            },
+            "function": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "description": "The function in the code this part of the diagram draws (two_sum). Type along's Visual Cue shows only the parts for the function being typed, with those that name no function; the Structure tab shows them all."
+            },
+            "tone": {
+              "$ref": "#/$defs/structureTone"
+            },
+            "at": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "minItems": 2,
+              "maxItems": 2,
+              "description": "In a grid group: [column, row]."
+            },
+            "span": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "minItems": 2,
+              "maxItems": 2,
+              "description": "In a grid group: [columns, rows] it spans."
+            },
+            "nodes": {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": [
+                      "string",
+                      "number"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9_][\\w-]*$"
+                      },
+                      "label": {
+                        "$ref": "#/$defs/structureContent"
+                      },
+                      "tone": {
+                        "$ref": "#/$defs/structureTone"
+                      },
+                      "at": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      }
+                    },
+                    "required": [
+                      "id"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            },
+            "edges": {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": [
+                        "string",
+                        "number"
+                      ]
+                    },
+                    "minItems": 2,
+                    "maxItems": 3
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "from": {
+                        "type": [
+                          "string",
+                          "number"
+                        ]
+                      },
+                      "to": {
+                        "type": [
+                          "string",
+                          "number"
+                        ]
+                      },
+                      "weight": {
+                        "type": [
+                          "string",
+                          "number",
+                          "boolean",
+                          "null"
+                        ]
+                      },
+                      "label": {
+                        "type": "string"
+                      },
+                      "tone": {
+                        "$ref": "#/$defs/structureTone"
+                      },
+                      "line": {
+                        "enum": [
+                          "solid",
+                          "dashed",
+                          "dotted"
+                        ]
+                      },
+                      "directed": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "from",
+                      "to"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            },
+            "directed": {
+              "type": "boolean"
+            },
+            "layout": {
+              "enum": [
+                "layered",
+                "circle",
+                "grid",
+                "row"
+              ]
+            },
+            "dir": {
+              "enum": [
+                "down",
+                "right"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "nodes"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "structureDiagram": {
+      "title": "StructureDiagram",
+      "type": "object",
+      "description": "A declarative diagram of the data structures a piece of code works on (docs/structure-diagrams.md). Authors say what to draw and how it relates; the engine decides geometry, routing and styling.",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "caption": {
+          "type": "string"
+        },
+        "layout": {
+          "enum": [
+            "row",
+            "column",
+            "grid"
+          ],
+          "description": "How the top-level items are arranged (default column)."
+        },
+        "gap": {
+          "enum": [
+            "sm",
+            "md",
+            "lg"
+          ]
+        },
+        "align": {
+          "enum": [
+            "start",
+            "center",
+            "end"
+          ]
+        },
+        "columns": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/structureShape"
+          },
+          "minItems": 1
+        },
+        "given": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "description": "An address: a shape id, then its elements (cache.a.value, list.n2, m.1.2, arr.0)."
+          },
+          "description": "Visual Cue: the elements shown from the start, before the learner's code reveals any (the inputs the problem gives). Everything else appears as the coach reveals it."
+        },
+        "links": {
+          "type": "array",
+          "description": "Relationships drawn as routed arrows between any two addressed elements; from/to may list several (one-to-many).",
+          "items": {
+            "title": "StructureLink",
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_][\\w-]*$",
+                "description": "This connection's own id, so it can be referred to (and revealed in Visual Cue) apart from what it joins; default its kind and position (link-0, pointer-0, range-0). Must not name a shape or element."
+              },
+              "from": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "An address: a shape id, then its elements (cache.a.value, list.n2, m.1.2, arr.0)."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "An address: a shape id, then its elements (cache.a.value, list.n2, m.1.2, arr.0)."
+                    },
+                    "minItems": 1
+                  }
+                ]
+              },
+              "to": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "An address: a shape id, then its elements (cache.a.value, list.n2, m.1.2, arr.0)."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "An address: a shape id, then its elements (cache.a.value, list.n2, m.1.2, arr.0)."
+                    },
+                    "minItems": 1
+                  }
+                ]
+              },
+              "label": {
+                "type": "string"
+              },
+              "tone": {
+                "$ref": "#/$defs/structureTone"
+              },
+              "line": {
+                "enum": [
+                  "solid",
+                  "dashed",
+                  "dotted"
+                ]
+              },
+              "arrow": {
+                "enum": [
+                  "end",
+                  "start",
+                  "both",
+                  "none"
+                ]
+              },
+              "route": {
+                "enum": [
+                  "auto",
+                  "straight",
+                  "curved",
+                  "orthogonal"
+                ]
+              },
+              "fromSide": {
+                "enum": [
+                  "top",
+                  "bottom",
+                  "left",
+                  "right"
+                ]
+              },
+              "toSide": {
+                "enum": [
+                  "top",
+                  "bottom",
+                  "left",
+                  "right"
+                ]
+              }
+            },
+            "required": [
+              "from",
+              "to"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "pointers": {
+          "type": "array",
+          "description": "Named pointers (i, lo, mid, head) pointing at an element from a side.",
+          "items": {
+            "title": "StructurePointer",
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_][\\w-]*$",
+                "description": "This connection's own id, so it can be referred to (and revealed in Visual Cue) apart from what it joins; default its kind and position (link-0, pointer-0, range-0). Must not name a shape or element."
+              },
+              "to": {
+                "type": "string",
+                "minLength": 1,
+                "description": "An address: a shape id, then its elements (cache.a.value, list.n2, m.1.2, arr.0)."
+              },
+              "label": {
+                "type": "string"
+              },
+              "side": {
+                "enum": [
+                  "top",
+                  "bottom",
+                  "left",
+                  "right"
+                ]
+              },
+              "tone": {
+                "$ref": "#/$defs/structureTone"
+              }
+            },
+            "required": [
+              "to",
+              "label"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "ranges": {
+          "type": "array",
+          "description": "A span of elements from one to another: a bracket under it (default), a dashed box around it, or a shade behind it.",
+          "items": {
+            "title": "StructureRange",
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_][\\w-]*$",
+                "description": "This connection's own id, so it can be referred to (and revealed in Visual Cue) apart from what it joins; default its kind and position (link-0, pointer-0, range-0). Must not name a shape or element."
+              },
+              "from": {
+                "type": "string",
+                "minLength": 1,
+                "description": "An address: a shape id, then its elements (cache.a.value, list.n2, m.1.2, arr.0)."
+              },
+              "to": {
+                "type": "string",
+                "minLength": 1,
+                "description": "An address: a shape id, then its elements (cache.a.value, list.n2, m.1.2, arr.0)."
+              },
+              "label": {
+                "type": "string"
+              },
+              "tone": {
+                "$ref": "#/$defs/structureTone"
+              },
+              "side": {
+                "enum": [
+                  "top",
+                  "bottom",
+                  "left",
+                  "right"
+                ]
+              },
+              "style": {
+                "enum": [
+                  "bracket",
+                  "box",
+                  "shade"
+                ]
+              }
+            },
+            "required": [
+              "from"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "highlights": {
+          "type": "array",
+          "description": "Emphasis on elements: fill (tint the element) or outline (a ring around it).",
+          "items": {
+            "title": "StructureHighlight",
+            "type": "object",
+            "properties": {
+              "targets": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "An address: a shape id, then its elements (cache.a.value, list.n2, m.1.2, arr.0)."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "An address: a shape id, then its elements (cache.a.value, list.n2, m.1.2, arr.0)."
+                    },
+                    "minItems": 1
+                  }
+                ]
+              },
+              "tone": {
+                "$ref": "#/$defs/structureTone"
+              },
+              "style": {
+                "enum": [
+                  "fill",
+                  "outline"
+                ]
+              }
+            },
+            "required": [
+              "targets"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "items"
+      ],
       "additionalProperties": false
     }
   }

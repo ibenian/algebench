@@ -18,7 +18,7 @@ from backend.experts.handlers.code_practice.handler import _numbered
 from backend.experts.handlers.code_practice.names import undefined_names
 from backend.experts.modules.code_assist.intent import assist_code
 from backend.experts.participants import PAIRED, chip_in_cue, addressed, brief, presenter_manner, floor_note, floor_first, known, monologue, unheard, unheard_note
-from backend.experts.microfeedback import achieved_input, select_achievements
+from backend.experts.microfeedback import achieved_input, select_achievements, visual_input
 from backend.experts.registry import register_handler
 
 from .models import CodeAssistRequest
@@ -86,6 +86,8 @@ def render_inputs(req: CodeAssistRequest) -> dict:
         "problems": "\n".join(f"line {line}: {msg}" for line, msg in undefined_names(req.typed, req.expected, req.language)),
         # The code canvas's one input; without it the expert isn't told of drawing at all.
         **({"canvas_marks": "\n".join(req.canvas_marks)} if req.canvas else {}),
+        # Animation Presentation: the code's diagram by its shapes, for an animation to reuse (may be empty).
+        "structure": req.structure.strip(),
         # Only with someone invited: without it the assistant's prompt is the one it always was.
         **({"participants": brief(req.participants)} if shared(req) else {}),
         # The learner speaking to a participant: it takes the floor.
@@ -430,9 +432,12 @@ def code_assist(req: CodeAssistRequest) -> dict:
     if req.scope != "pair" or not found or "compare" in reply:
         return reply
     # The lines the coach still has a note on are wrong, as is the one this turn proposes fixing.
-    kept = select_achievements(found, req.typed, req.achieved, {n.line for n in req.issues})
+    kept = select_achievements(found, req.typed, req.achieved, {n.line for n in req.issues}, visual=req.visual)
     for a in kept:
-        log.info("%s   ✦ [%d] %s (line %d): %s", LOG_TAG, a.importance, a.concept, a.line, a.message)
+        if a.visual_cue or a.next_cue:
+            log.info("%s   %s %s", LOG_TAG, "👁" if a.visual_cue else "💡 next:", a.visual_cue or a.next_cue)
+        else:
+            log.info("%s   ✦ [%d] %s (line %d): %s", LOG_TAG, a.importance, a.concept, a.line, a.message)
     return {**reply, "achievements": [a.model_dump() for a in kept]} if kept else reply
 
 
@@ -479,6 +484,7 @@ def _code_assist(req: CodeAssistRequest, found: list) -> dict:
         inputs["request"] = "\n".join(filter(None, [inputs["request"], PAIR_FLOOR, pair_cue(req.participants)]))
     if req.scope == "pair":
         inputs["achieved"] = achieved_input(req.achieved)
+        inputs["visual"] = visual_input(req.visual)
     out = assist_code(req.scope, editor_text=req.typed, canvas=req.canvas, marks=bool(moves), speakers=speakers, **inputs)
     if out.error:
         return {"reason": out.error}

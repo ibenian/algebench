@@ -111,6 +111,13 @@ them on the same attempt, so one celebrated in a review is never celebrated agai
 round. Microfeedback never costs the turn: when the model's answer can't be read with achievements (after the usual re-ask), the turn is asked once more without them. Only the pair scope is asked: Help me, Fix, Next step and the rest are the assistant's own typing, nothing
 the learner achieved.
 
+## Visual Cue
+
+When the code being typed has a structure diagram, the same `achievements` list also carries Visual Cue events,
+`{"visual_cue": "<element id>"}`. Each reveals one element of the diagram in its place in the sequence. The events play
+in the expert's order, which is also why past three achievements the least important are dropped without reordering.
+See [visual-cue.md](visual-cue.md).
+
 ## Scope
 
 Microfeedback rides on the coach's review and on pairing. Quizzes and the bug hunt keep their own turns. Out of
@@ -119,7 +126,7 @@ scope: rule-based correctness, per-keystroke evaluation, and visual dry runs or 
 ## Tests
 
 - `tests/test_code_practice_microfeedback.py` covers the server rules: the inputs, new concepts only, the exact piece
-  of code, the cap and ordering, flagged lines, changed lines on a follow-up, and empty reviews.
+  of code, the cap and the expert's order, flagged lines, changed lines on a follow-up, and empty reviews.
 - `tests/test_code_assist_microfeedback.py` covers pairing: the turn is told what was celebrated, returns only new
   achievements, skips flagged lines, and other scopes are never asked.
 - `src/code-microfeedback.test.ts` covers the playback plan: ordering, the cap, the time budget and deduplication.

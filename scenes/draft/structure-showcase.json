@@ -1,0 +1,1245 @@
+{
+  "title": "Structure diagrams",
+  "codeFiles": [
+    {
+      "id": "kadane",
+      "path": "sketches/kadane.py",
+      "language": "python",
+      "source": "def kadane(nums):\n    current = nums[0]\n    best = nums[0]\n    for x in nums[1:]:\n        current = max(x, current + x)\n        best = max(best, current)\n    return best",
+      "structure": {
+        "title": "Maximum subarray (Kadane)",
+        "layout": "grid",
+        "gap": "md",
+        "items": [
+          {
+            "kind": "array",
+            "id": "nums",
+            "label": "nums",
+            "items": [-2, 3, -1, 4, -5, 2, 1],
+            "indices": false,
+            "note": "Illustrative input",
+            "at": [0, 0],
+            "span": [2, 1]
+          },
+          {
+            "kind": "box",
+            "id": "x",
+            "title": "Each element x",
+            "at": [0, 1],
+            "span": [2, 1]
+          },
+          {
+            "kind": "box",
+            "id": "fresh",
+            "title": "Start new",
+            "text": "x",
+            "at": [0, 2]
+          },
+          {
+            "kind": "box",
+            "id": "extend",
+            "title": "Extend",
+            "text": "current + x",
+            "at": [1, 2]
+          },
+          {
+            "kind": "box",
+            "id": "max",
+            "title": "max",
+            "shape": "pill",
+            "tone": "info",
+            "at": [0, 3],
+            "span": [2, 1]
+          },
+          {
+            "kind": "box",
+            "id": "current",
+            "title": "current",
+            "text": "best ending here",
+            "tone": "info",
+            "at": [0, 4]
+          },
+          {
+            "kind": "box",
+            "id": "best",
+            "title": "best",
+            "text": "global maximum",
+            "tone": "good",
+            "at": [1, 4]
+          },
+          {
+            "kind": "box",
+            "id": "ret",
+            "title": "return best",
+            "shape": "rect",
+            "tone": "good",
+            "at": [1, 5]
+          }
+        ],
+        "links": [
+          {"from": "nums", "to": "x"},
+          {
+            "from": "x",
+            "to": ["fresh", "extend"]
+          },
+          {
+            "from": ["fresh", "extend"],
+            "to": "max"
+          },
+          {"from": "max", "to": "current"},
+          {"from": "current", "to": "best"},
+          {"from": "best", "to": "ret"}
+        ],
+        "caption": "The result is connected to the global maximum."
+      }
+    },
+    {
+      "id": "two-sum",
+      "path": "sketches/two_sum.py",
+      "language": "python",
+      "source": "def two_sum(nums, target):\n    seen = {}\n    for i, x in enumerate(nums):\n        need = target - x\n        if need in seen:\n            return [seen[need], i]\n        seen[x] = i",
+      "structure": {
+        "title": "Two Sum — one pass with a hash map",
+        "layout": "grid",
+        "gap": "lg",
+        "given": ["nums", "target"],
+        "items": [
+          {
+            "kind": "map",
+            "id": "seen",
+            "label": "seen",
+            "header": ["value", "index"],
+            "dir": "row",
+            "at": [0, 0],
+            "entries": [
+              {"key": 2, "value": 0, "tone": "good"}
+            ]
+          },
+          {
+            "kind": "value",
+            "id": "need",
+            "label": "need",
+            "tex": "9 - 7 = 2",
+            "tone": "accent",
+            "at": [1, 0]
+          },
+          {
+            "kind": "array",
+            "id": "nums",
+            "label": "nums",
+            "labelAt": "left",
+            "items": [2, 7, 11, 15],
+            "at": [0, 1]
+          },
+          {
+            "kind": "value",
+            "id": "target",
+            "label": "target",
+            "value": 9,
+            "at": [1, 1]
+          },
+          {
+            "kind": "value",
+            "id": "answer",
+            "label": "return",
+            "value": "[0, 1]",
+            "tone": "good",
+            "at": [1, 2]
+          }
+        ],
+        "pointers": [
+          {"id": "i", "to": "nums.1", "label": "i", "side": "bottom", "tone": "accent"}
+        ],
+        "highlights": [
+          {"targets": "nums.1", "tone": "accent"},
+          {"targets": "nums.0", "tone": "good"}
+        ],
+        "links": [
+          {"id": "lookup", "from": "need", "to": "seen.2.key", "label": "lookup", "tone": "accent"},
+          {"id": "partner", "from": "seen.2.value", "to": "nums.0", "line": "dotted", "tone": "good"}
+        ],
+        "caption": "Each number asks the map for its complement before adding itself."
+      }
+    },
+    {
+      "id": "lru-cache",
+      "path": "sketches/lru_cache.py",
+      "language": "python",
+      "source": "class LRUCache:\n    def __init__(self, capacity):\n        self.capacity = capacity\n        self.map = {}             # key -> node\n        self.head = Node()        # most recent after head\n        self.tail = Node()        # least recent before tail\n        self.head.next, self.tail.prev = self.tail, self.head\n\n    def get(self, key):\n        node = self.map.get(key)\n        if node is None:\n            return -1\n        self._move_to_front(node)\n        return node.val",
+      "structure": {
+        "title": "LRU cache — hash map + doubly linked list",
+        "gap": "lg",
+        "items": [
+          {
+            "kind": "map",
+            "id": "cache",
+            "label": "map",
+            "header": ["key", "node"],
+            "dir": "row",
+            "entries": [
+              {
+                "key": "a",
+                "value": {"text": "•"}
+              },
+              {
+                "key": "b",
+                "value": {"text": "•"}
+              },
+              {
+                "key": "c",
+                "value": {"text": "•"}
+              }
+            ]
+          },
+          {
+            "kind": "list",
+            "id": "list",
+            "note": "recency list, most recent first",
+            "doubly": true,
+            "head": "head · most recent",
+            "tail": "tail · least recent",
+            "items": [
+              {
+                "id": "b",
+                "fields": [
+                  {"name": "key", "value": "b"},
+                  {"name": "val", "value": 20}
+                ]
+              },
+              {
+                "id": "a",
+                "fields": [
+                  {"name": "key", "value": "a"},
+                  {"name": "val", "value": 10}
+                ]
+              },
+              {
+                "id": "c",
+                "fields": [
+                  {"name": "key", "value": "c"},
+                  {"name": "val", "value": 30}
+                ],
+                "tone": "warn"
+              }
+            ]
+          }
+        ],
+        "links": [
+          {"id": "a_node", "from": "cache.a.value", "to": "list.a", "line": "dashed"},
+          {"id": "b_node", "from": "cache.b.value", "to": "list.b", "line": "dashed"},
+          {"id": "c_node", "from": "cache.c.value", "to": "list.c", "line": "dashed", "tone": "warn"}
+        ],
+        "caption": "get(a) finds the node in O(1) and moves it to the front; the tail is evicted when full."
+      }
+    },
+    {
+      "id": "binary-search",
+      "path": "sketches/binary_search.py",
+      "language": "python",
+      "source": "def binary_search(nums, target):\n    lo, hi = 0, len(nums) - 1\n    while lo <= hi:\n        mid = (lo + hi) // 2\n        if nums[mid] == target:\n            return mid\n        if nums[mid] < target:\n            lo = mid + 1\n        else:\n            hi = mid - 1\n    return -1",
+      "structure": {
+        "title": "Binary search — halving the candidates",
+        "layout": "row",
+        "gap": "lg",
+        "items": [
+          {
+            "kind": "array",
+            "id": "nums",
+            "label": "nums (sorted)",
+            "items": [
+              1,
+              3,
+              4,
+              6,
+              8,
+              9,
+              11,
+              14,
+              17,
+              {"value": 21, "tone": "muted"},
+              {"value": 25, "tone": "muted"}
+            ]
+          },
+          {"kind": "value", "id": "target", "label": "target", "value": 11}
+        ],
+        "pointers": [
+          {"to": "nums.0", "label": "lo", "side": "bottom"},
+          {"to": "nums.4", "label": "mid", "side": "bottom", "tone": "accent"},
+          {"to": "nums.8", "label": "hi", "side": "bottom"}
+        ],
+        "highlights": [
+          {"targets": "nums.4", "tone": "accent"}
+        ],
+        "ranges": [
+          {"from": "nums.0", "to": "nums.8", "label": "still possible", "side": "top", "tone": "info"},
+          {"from": "nums.0", "to": "nums.4", "style": "shade", "tone": "muted"}
+        ],
+        "caption": "nums[mid] = 8 < 11, so everything up to mid is ruled out: lo = mid + 1."
+      }
+    },
+    {
+      "id": "bfs",
+      "path": "sketches/bfs.py",
+      "language": "python",
+      "source": "from collections import deque\n\ndef bfs(graph, start):\n    visited = {start}\n    queue = deque([start])\n    order = []\n    while queue:\n        v = queue.popleft()\n        order.append(v)\n        for w in graph[v]:\n            if w not in visited:\n                visited.add(w)\n                queue.append(w)\n    return order",
+      "structure": {
+        "title": "Breadth-first search",
+        "layout": "row",
+        "gap": "lg",
+        "align": "start",
+        "items": [
+          {
+            "kind": "graph",
+            "id": "g",
+            "label": "graph",
+            "nodes": [
+              {"id": "A", "tone": "good"},
+              {"id": "B", "tone": "good"},
+              {"id": "C", "tone": "accent"},
+              "D",
+              "E",
+              "F"
+            ],
+            "edges": [
+              ["A", "B"],
+              ["A", "C"],
+              ["B", "D"],
+              ["C", "D"],
+              ["C", "E"],
+              ["D", "F"],
+              ["E", "F"]
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "state",
+            "layout": "column",
+            "align": "start",
+            "gap": "md",
+            "items": [
+              {
+                "kind": "queue",
+                "id": "queue",
+                "label": "queue",
+                "items": ["C", "D"]
+              },
+              {
+                "kind": "set",
+                "id": "visited",
+                "label": "visited",
+                "items": ["A", "B", "C", "D"]
+              },
+              {
+                "kind": "array",
+                "id": "order",
+                "label": "order",
+                "items": ["A", "B"],
+                "indices": false
+              }
+            ]
+          }
+        ],
+        "links": [
+          {"from": "queue.0", "to": "g.C", "line": "dotted", "label": "next", "tone": "accent"}
+        ],
+        "caption": "Vertices leave the queue in order of distance from A."
+      }
+    },
+    {
+      "id": "heap",
+      "path": "sketches/heap.py",
+      "language": "python",
+      "source": "import heapq\n\nh = []\nfor x in [5, 9, 7, 12, 10, 8]:\n    heapq.heappush(h, x)\nsmallest = h[0]          # the root\n# children of h[i] are h[2*i + 1] and h[2*i + 2]",
+      "structure": {
+        "title": "A min-heap is an array read as a tree",
+        "gap": "lg",
+        "items": [
+          {
+            "kind": "heap",
+            "id": "tree",
+            "label": "as a tree",
+            "items": [5, 9, 7, 12, 10, 8]
+          },
+          {
+            "kind": "array",
+            "id": "arr",
+            "label": "as an array",
+            "items": [5, 9, 7, 12, 10, 8]
+          }
+        ],
+        "highlights": [
+          {
+            "targets": ["tree.1", "arr.1"],
+            "tone": "accent"
+          },
+          {
+            "targets": ["tree.3", "tree.4", "arr.3", "arr.4"],
+            "tone": "info"
+          }
+        ],
+        "links": [
+          {"from": "tree.1", "to": "arr.1", "line": "dotted", "tone": "accent", "arrow": "none"},
+          {
+            "from": "arr.1",
+            "to": ["arr.3", "arr.4"],
+            "line": "dashed",
+            "tone": "info",
+            "label": "2i+1, 2i+2",
+            "fromSide": "bottom",
+            "toSide": "bottom"
+          }
+        ],
+        "caption": "Node i's children sit at 2i+1 and 2i+2 — no pointers needed."
+      }
+    },
+    {
+      "id": "linear",
+      "path": "showcase/linear.py",
+      "language": "python",
+      "source": "# Linear structures: arrays, strings, stacks, queues, deques, sets, maps, matrices.",
+      "structure": {
+        "title": "Linear structures",
+        "layout": "grid",
+        "columns": 2,
+        "gap": "lg",
+        "align": "start",
+        "items": [
+          {
+            "kind": "array",
+            "id": "arr",
+            "label": "array",
+            "items": [4, 8, 15, 16, 23, 42]
+          },
+          {
+            "kind": "array",
+            "id": "sym",
+            "label": "symbolic array",
+            "items": [
+              "a₀",
+              "a₁",
+              "…",
+              {"tex": "a_{n-1}"}
+            ],
+            "indices": false
+          },
+          {"kind": "string", "id": "s", "label": "string", "text": "abcab"},
+          {"kind": "array", "id": "empty", "label": "empty array", "items": []},
+          {
+            "kind": "stack",
+            "id": "stack",
+            "label": "stack",
+            "items": ["(", "[", "{"]
+          },
+          {
+            "kind": "queue",
+            "id": "queue",
+            "label": "queue",
+            "items": [3, 1, 4]
+          },
+          {
+            "kind": "deque",
+            "id": "deque",
+            "label": "deque",
+            "items": [7, 2, 9]
+          },
+          {
+            "kind": "set",
+            "id": "set",
+            "label": "set",
+            "items": ["x", "y", "z"]
+          },
+          {
+            "kind": "map",
+            "id": "map",
+            "label": "hash map",
+            "entries": [
+              {"key": "apple", "value": 3},
+              {"key": "pear", "value": 5}
+            ]
+          },
+          {
+            "kind": "map",
+            "id": "groups",
+            "label": "map of arrays",
+            "header": ["parity", "numbers"],
+            "entries": [
+              {
+                "key": "even",
+                "value": {
+                  "kind": "array",
+                  "items": [2, 4],
+                  "indices": false
+                }
+              },
+              {
+                "key": "odd",
+                "value": {
+                  "kind": "array",
+                  "items": [1, 3, 5],
+                  "indices": false
+                }
+              }
+            ]
+          },
+          {
+            "kind": "matrix",
+            "id": "grid",
+            "label": "matrix",
+            "rows": [
+              [1, 0, 1],
+              [0, 1, 1],
+              [1, 1, 0]
+            ]
+          },
+          {
+            "kind": "array",
+            "id": "buckets",
+            "label": "array of linked lists",
+            "dir": "column",
+            "items": [
+              {
+                "kind": "list",
+                "items": [12, 22],
+                "null": true
+              },
+              {"kind": "list", "items": [], "null": true},
+              {
+                "kind": "list",
+                "items": [7],
+                "null": true
+              }
+            ]
+          }
+        ],
+        "ranges": [
+          {"from": "grid.0.1", "to": "grid.1.2", "style": "box", "tone": "accent", "label": "block", "side": "right"}
+        ],
+        "highlights": [
+          {"targets": "s.3", "tone": "warn"}
+        ]
+      }
+    },
+    {
+      "id": "linked",
+      "path": "showcase/linked.py",
+      "language": "python",
+      "source": "# Linked and hierarchical structures: linked lists, trees, tries, heaps, graphs.",
+      "structure": {
+        "title": "Linked and hierarchical structures",
+        "layout": "grid",
+        "columns": 2,
+        "gap": "lg",
+        "align": "start",
+        "items": [
+          {
+            "kind": "list",
+            "id": "sll",
+            "label": "singly linked list",
+            "items": ["a", "b", "c"],
+            "head": true
+          },
+          {
+            "kind": "list",
+            "id": "dll",
+            "label": "doubly linked list",
+            "doubly": true,
+            "items": [1, 2, 3]
+          },
+          {
+            "kind": "tree",
+            "id": "bst",
+            "label": "binary search tree",
+            "binary": true,
+            "root": {
+              "value": 8,
+              "left": {
+                "value": 3,
+                "left": 1,
+                "right": {"value": 6, "left": 4, "right": 7}
+              },
+              "right": {
+                "value": 10,
+                "right": {"value": 14, "left": 13}
+              }
+            }
+          },
+          {
+            "kind": "tree",
+            "id": "tree",
+            "label": "tree",
+            "root": {
+              "value": "root",
+              "children": [
+                {
+                  "value": "a",
+                  "children": ["a1", "a2"]
+                },
+                {"value": "b"},
+                {
+                  "value": "c",
+                  "children": ["c1", "c2", "c3"]
+                }
+              ]
+            }
+          },
+          {
+            "kind": "trie",
+            "id": "trie",
+            "label": "trie",
+            "words": ["car", "cat", "do", "dog"]
+          },
+          {
+            "kind": "heap",
+            "id": "heap",
+            "label": "max-heap",
+            "items": [42, 23, 16, 15, 8, 4]
+          },
+          {
+            "kind": "graph",
+            "id": "wg",
+            "label": "weighted directed graph",
+            "directed": true,
+            "nodes": ["s", "a", "b", "t"],
+            "edges": [
+              ["s", "a", 4],
+              ["s", "b", 2],
+              ["b", "a", 1],
+              ["a", "t", 3],
+              ["b", "t", 7]
+            ]
+          },
+          {
+            "kind": "graph",
+            "id": "ug",
+            "label": "undirected graph (circle layout)",
+            "layout": "circle",
+            "nodes": ["1", "2", "3", "4", "5"],
+            "edges": [
+              ["1", "2"],
+              ["2", "3"],
+              ["3", "4"],
+              ["4", "5"],
+              ["5", "1"],
+              ["1", "3"]
+            ]
+          }
+        ],
+        "highlights": [
+          {
+            "targets": ["bst.8", "bst.3", "bst.6"],
+            "tone": "accent",
+            "style": "outline"
+          }
+        ]
+      }
+    },
+    {
+      "id": "primitives",
+      "path": "showcase/primitives.py",
+      "language": "python",
+      "source": "# Free-form primitives: boxes, records, text and expressions, groups, and every connection style.",
+      "structure": {
+        "title": "Primitives and connections",
+        "gap": "lg",
+        "items": [
+          {
+            "kind": "group",
+            "id": "shapes",
+            "layout": "row",
+            "gap": "md",
+            "items": [
+              {"kind": "box", "id": "b1", "title": "round"},
+              {"kind": "box", "id": "b2", "title": "rect", "shape": "rect"},
+              {"kind": "box", "id": "b3", "title": "pill", "shape": "pill"},
+              {"kind": "box", "id": "b4", "title": "node", "shape": "circle"},
+              {
+                "kind": "box",
+                "id": "rec",
+                "title": "Node",
+                "fields": [
+                  {"name": "key", "value": "k"},
+                  {"name": "val", "value": 7},
+                  {"name": "next", "value": "•"}
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "math",
+            "layout": "row",
+            "gap": "lg",
+            "items": [
+              {"kind": "text", "id": "t1", "text": "plain text, small", "size": "sm"},
+              {"kind": "text", "id": "t2", "tex": "\\sum_{i=0}^{n-1} a_i"},
+              {"kind": "value", "id": "v", "label": "total", "tex": "O(n \\log n)", "tone": "info"}
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "conn",
+            "frame": true,
+            "title": "connection styles",
+            "layout": "grid",
+            "gap": "md",
+            "items": [
+              {
+                "kind": "box",
+                "id": "p1",
+                "title": "A",
+                "at": [0, 0]
+              },
+              {
+                "kind": "box",
+                "id": "q1",
+                "title": "B",
+                "at": [5, 0]
+              },
+              {
+                "kind": "box",
+                "id": "p2",
+                "title": "A",
+                "at": [0, 1]
+              },
+              {
+                "kind": "box",
+                "id": "q2",
+                "title": "B",
+                "at": [5, 1]
+              },
+              {
+                "kind": "box",
+                "id": "p3",
+                "title": "A",
+                "at": [0, 2]
+              },
+              {
+                "kind": "box",
+                "id": "q3",
+                "title": "B",
+                "at": [5, 2]
+              },
+              {
+                "kind": "box",
+                "id": "p4",
+                "title": "A",
+                "at": [0, 3]
+              },
+              {
+                "kind": "box",
+                "id": "q4",
+                "title": "B",
+                "at": [5, 3]
+              }
+            ]
+          }
+        ],
+        "links": [
+          {"from": "p1", "to": "q1", "label": "solid, directed"},
+          {"from": "p2", "to": "q2", "label": "dashed, both ways", "line": "dashed", "arrow": "both"},
+          {"from": "p3", "to": "q3", "label": "dotted, undirected", "line": "dotted", "arrow": "none"},
+          {"from": "p4", "to": "q4", "label": "toned", "tone": "good"},
+          {"from": "rec.next", "to": "b4", "route": "curved", "line": "dashed"}
+        ]
+      }
+    },
+    {
+      "id": "patterns-prefix-sum-prep-prefix-indices",
+      "path": "from-patterns/prep/prefix_indices.py",
+      "language": "python",
+      "source": "def prefix_indices(nums):\n    n = len(nums)\n    prefix = [0] * (n + 1)  # one more entry than nums\n    for m in range(1, n + 1):  # m: how many numbers are summed\n        last = m - 1  # the last index that prefix[m] covers\n        prefix[m] = prefix[m - 1] + nums[last]\n    return prefix",
+      "structure": {
+        "title": "nums, and prefix below it: what prefix[3] covers",
+        "gap": "lg",
+        "items": [
+          {
+            "kind": "array",
+            "id": "nums",
+            "label": "nums",
+            "items": [3, 1, 4, 1, 5, 9, 2, 6]
+          },
+          {
+            "kind": "array",
+            "id": "prefix",
+            "items": [0, 3, 4, 8, 9, 14, 23, 25, 31]
+          }
+        ],
+        "ranges": [
+          {"from": "nums.0", "to": "nums.2", "label": "the first 3 numbers", "side": "top", "tone": "accent"}
+        ],
+        "pointers": [
+          {"to": "prefix.3", "label": "m = 3", "side": "bottom", "tone": "accent"}
+        ],
+        "highlights": [
+          {"targets": "prefix.3", "tone": "accent"}
+        ],
+        "links": [
+          {"from": "nums.2", "to": "prefix.3", "line": "dotted", "tone": "accent", "label": "last index m − 1"}
+        ],
+        "caption": "prefix[3] = 3 + 1 + 4 = 8. It stops at index 2, one before 3."
+      }
+    },
+    {
+      "id": "patterns-prefix-sum-prep-range-off-by-one",
+      "path": "from-patterns/prep/range_sum_off_by_one.py",
+      "language": "python",
+      "source": "def range_sum_wrong(prefix, i, j):\n    return prefix[j] - prefix[i]  # wrong: stops before nums[j]\n\n\ndef range_sum_fixed(prefix, i, j):\n    return prefix[j + 1] - prefix[i]  # fixed: through nums[j]",
+      "structure": {
+        "title": "range_sum(prefix, 2, 5): one index off, then fixed",
+        "gap": "lg",
+        "items": [
+          {
+            "kind": "array",
+            "id": "nums",
+            "label": "nums",
+            "items": [3, 1, 4, 1, 5, 9, 2, 6]
+          },
+          {
+            "kind": "array",
+            "id": "prefix",
+            "items": [0, 3, 4, 8, 9, 14, 23, 25, 31],
+            "label": "prefix"
+          },
+          {
+            "kind": "group",
+            "id": "results",
+            "layout": "column",
+            "align": "start",
+            "gap": "sm",
+            "items": [
+              {"kind": "value", "id": "wrong", "label": "prefix[j] − prefix[i]", "tex": "\\text{prefix}[5] - \\text{prefix}[2] = 14 - 4 = 10", "tone": "bad"},
+              {"kind": "value", "id": "fixed", "label": "prefix[j + 1] − prefix[i]", "tex": "\\text{prefix}[6] - \\text{prefix}[2] = 23 - 4 = 19", "tone": "good"}
+            ]
+          }
+        ],
+        "ranges": [
+          {"from": "nums.2", "to": "nums.5", "label": "nums[2..5] = 19", "side": "top", "tone": "accent"}
+        ],
+        "pointers": [
+          {"to": "prefix.2", "label": "i", "side": "bottom"},
+          {"to": "prefix.5", "label": "j", "side": "bottom", "tone": "bad"},
+          {"to": "prefix.6", "label": "j + 1", "side": "bottom", "tone": "good"}
+        ],
+        "highlights": [
+          {"targets": "nums.5", "tone": "bad", "style": "outline"}
+        ],
+        "caption": "prefix[5] stops before nums[5], so the wrong sum misses 9."
+      }
+    },
+    {
+      "id": "patterns-hash-map-prep-dict-lookup",
+      "path": "from-patterns/prep/dict_lookup.py",
+      "language": "python",
+      "source": "def dict_lookup(nums):\n    seen = {}\n    for i, num in enumerate(nums):\n        seen[num] = i  # key: the number; value: its index\n    num = nums[1]\n    stored = num in seen  # \"in\" asks about keys: was this number stored?\n    index = seen[num]  # the value under that key: where the number sits\n    wrong_way = index in seen  # an index is not a key: False here\n    return index",
+      "structure": {
+        "title": "seen: number → index",
+        "gap": "lg",
+        "items": [
+          {
+            "kind": "map",
+            "id": "seen",
+            "label": "seen",
+            "header": ["number", "index"],
+            "dir": "row",
+            "entries": [
+              {"key": 4, "value": 0},
+              {"key": 11, "value": 1, "tone": "accent"},
+              {"key": 7, "value": 2},
+              {"key": 2, "value": 3},
+              {"key": 15, "value": 4},
+              {"key": 5, "value": 5}
+            ]
+          },
+          {
+            "kind": "array",
+            "id": "nums",
+            "label": "nums",
+            "labelAt": "left",
+            "items": [4, 11, 7, 2, 15, 5]
+          },
+          {
+            "kind": "group",
+            "id": "asks",
+            "layout": "row",
+            "gap": "lg",
+            "items": [
+              {"kind": "value", "id": "stored", "label": "11 in seen", "value": "True", "tone": "good"},
+              {"kind": "value", "id": "index", "label": "seen[11]", "value": 1, "tone": "accent"},
+              {"kind": "value", "id": "wrong", "label": "1 in seen", "value": "False", "tone": "bad"}
+            ]
+          }
+        ],
+        "links": [
+          {"from": "seen.11.value", "to": "nums.1", "line": "dotted", "tone": "accent", "label": "the value is where it sits"}
+        ],
+        "caption": "\"in\" asks about keys: numbers. An index is not a key."
+      }
+    },
+    {
+      "id": "patterns-hash-map-pitfall-two-sum-too-early",
+      "path": "from-patterns/pitfalls/two_sum_too_early.py",
+      "language": "python",
+      "source": "def two_sum_too_early(nums, target):\n    seen = {}\n    for i, num in enumerate(nums):\n        seen[num] = i  # wrong: recorded before the lookup\n        other = target - num\n        if other in seen:\n            return [seen[other], i]\n    return []",
+      "structure": {
+        "title": "two_sum_too_early(nums, 22): recorded before the lookup",
+        "gap": "lg",
+        "items": [
+          {
+            "kind": "map",
+            "id": "seen",
+            "label": "seen",
+            "header": ["number", "index"],
+            "dir": "row",
+            "entries": [
+              {"key": 4, "value": 0},
+              {"key": 11, "value": 1, "tone": "bad"}
+            ]
+          },
+          {
+            "kind": "array",
+            "id": "nums",
+            "label": "nums",
+            "labelAt": "left",
+            "items": [4, 11, 7, 2, 15, 5]
+          },
+          {
+            "kind": "group",
+            "id": "asks",
+            "layout": "row",
+            "gap": "lg",
+            "items": [
+              {"kind": "value", "id": "other", "label": "other", "tex": "22 - 11 = 11", "tone": "accent"},
+              {"kind": "value", "id": "answer", "label": "return", "value": "[1, 1]", "tone": "bad"}
+            ]
+          }
+        ],
+        "pointers": [
+          {"to": "nums.1", "label": "i", "side": "bottom", "tone": "accent"}
+        ],
+        "highlights": [
+          {"targets": "nums.1", "tone": "bad"}
+        ],
+        "links": [
+          {"from": "seen.11.value", "to": "nums.1", "line": "dotted", "tone": "bad", "label": "itself"}
+        ],
+        "caption": "11 finds its own entry: the same index twice. Look the partner up before recording the number."
+      }
+    },
+    {
+      "id": "patterns-prefix-sum",
+      "path": "from-patterns/patterns/prefix_sum.py",
+      "language": "python",
+      "source": "def build_prefix(nums):\n    prefix = [0]\n    for k, x in enumerate(nums):\n        prefix.append(prefix[-1] + x)\n    return prefix\n\ndef range_sum(prefix, i, j):\n    return prefix[j + 1] - prefix[i]",
+      "structure": {
+        "title": "Running totals: range_sum(prefix, 2, 5)",
+        "gap": "lg",
+        "items": [
+          {
+            "kind": "array",
+            "id": "nums",
+            "label": "nums",
+            "items": [3, 1, 4, 1, 5, 9, 2, 6]
+          },
+          {
+            "kind": "array",
+            "id": "prefix",
+            "items": [0, 3, 4, 8, 9, 14, 23, 25, 31],
+            "note": "prefix: n + 1 running totals, prefix[0] = 0"
+          },
+          {"kind": "value", "id": "answer", "label": "range_sum(prefix, 2, 5)", "tex": "\\text{prefix}[6] - \\text{prefix}[2] = 23 - 4 = 19", "tone": "good"}
+        ],
+        "ranges": [
+          {"from": "nums.0", "to": "nums.5", "label": "prefix[6] = sum of nums[0..5]", "side": "top", "tone": "good"},
+          {"from": "nums.0", "to": "nums.1", "label": "prefix[2]", "side": "top", "tone": "warn"},
+          {"from": "nums.2", "to": "nums.5", "style": "shade", "tone": "accent"}
+        ],
+        "highlights": [
+          {"targets": "prefix.6", "tone": "good"},
+          {"targets": "prefix.2", "tone": "warn"}
+        ],
+        "links": [
+          {"from": "nums.5", "to": "prefix.6", "line": "dotted", "tone": "good"},
+          {"from": "nums.1", "to": "prefix.2", "line": "dotted", "tone": "warn"}
+        ],
+        "caption": "The total through nums[5] minus the total before nums[2] leaves nums[2..5] = 19."
+      }
+    },
+    {
+      "id": "patterns-hash-map",
+      "path": "from-patterns/patterns/hash_map.py",
+      "language": "python",
+      "source": "def two_sum(nums, target):\n    seen = {}\n    for i, num in enumerate(nums):\n        other = target - num\n        if other in seen:\n            return [seen[other], i]\n        seen[num] = i\n    return []\n\ndef subarray_sum(nums, target):\n    count = {0: 1}  # Pretend we've seen sum = 0 once before starting.\n    running_sum = subarray_count = 0\n    for num in nums:\n        running_sum += num\n        subarray_count += count.get(running_sum - target, 0)\n        count[running_sum] = count.get(running_sum, 0) + 1\n    return subarray_count",
+      "structure": {
+        "title": "Remember what you have seen",
+        "gap": "lg",
+        "items": [
+          {
+            "kind": "group",
+            "id": "two_sum",
+            "frame": true,
+            "title": "two_sum(nums, 9)",
+            "layout": "grid",
+            "gap": "md",
+            "items": [
+              {
+                "kind": "map",
+                "id": "seen",
+                "label": "seen",
+                "header": ["number", "index"],
+                "dir": "row",
+                "at": [0, 0],
+                "entries": [
+                  {"key": 4, "value": 0},
+                  {"key": 11, "value": 1},
+                  {"key": 7, "value": 2, "tone": "good"}
+                ]
+              },
+              {
+                "kind": "value",
+                "id": "other",
+                "label": "other",
+                "tex": "9 - 2 = 7",
+                "tone": "accent",
+                "at": [1, 0]
+              },
+              {
+                "kind": "array",
+                "id": "nums",
+                "label": "nums",
+                "labelAt": "left",
+                "items": [4, 11, 7, 2, 15, 5],
+                "at": [0, 1]
+              },
+              {
+                "kind": "value",
+                "id": "answer",
+                "label": "return",
+                "value": "[2, 3]",
+                "tone": "good",
+                "at": [1, 1]
+              }
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "subarray_sum",
+            "frame": true,
+            "title": "subarray_sum(nums, 3)",
+            "layout": "grid",
+            "gap": "md",
+            "items": [
+              {
+                "kind": "array",
+                "id": "sums",
+                "label": "nums",
+                "labelAt": "left",
+                "items": [1, 2, -2, 2, 1],
+                "at": [0, 0]
+              },
+              {
+                "kind": "array",
+                "id": "runs",
+                "label": "running_sum",
+                "labelAt": "left",
+                "items": [1, 3, 1, 3, 4],
+                "indices": false,
+                "at": [0, 1]
+              },
+              {
+                "kind": "value",
+                "id": "want",
+                "label": "look up",
+                "tex": "4 - 3 = 1",
+                "tone": "accent",
+                "at": [1, 1]
+              },
+              {
+                "kind": "map",
+                "id": "count",
+                "label": "count",
+                "header": ["running sum", "times seen"],
+                "dir": "row",
+                "at": [0, 2],
+                "entries": [
+                  {"key": 0, "value": 1},
+                  {"key": 1, "value": 2, "tone": "good"},
+                  {"key": 3, "value": 2}
+                ]
+              },
+              {
+                "kind": "value",
+                "id": "found",
+                "label": "subarray_count",
+                "tex": "2 + 2 = 4",
+                "tone": "good",
+                "at": [1, 2]
+              }
+            ]
+          }
+        ],
+        "highlights": [
+          {
+            "targets": ["nums.3", "runs.4"],
+            "tone": "accent"
+          },
+          {"targets": "nums.2", "tone": "good"}
+        ],
+        "links": [
+          {"from": "other", "to": "seen.7.key", "label": "other in seen?", "tone": "accent"},
+          {"from": "seen.7.value", "to": "nums.2", "line": "dotted", "tone": "good"},
+          {"from": "want", "to": "count.1.key", "tone": "accent"}
+        ],
+        "caption": "2 needs 7, seen at index 2: one lookup instead of a second loop. subarray_sum counts earlier running sums the same way."
+      }
+    }
+  ],
+  "scenes": [
+    {
+      "id": "sketches",
+      "title": "Algorithm sketches",
+      "description": "Algorithms drawn as cheat-sheet sketches: Kadane, Two Sum, LRU cache, binary search, BFS, and a heap read both as a tree and as an array.",
+      "markdown": "# Algorithm sketches\n\nAlgorithms drawn as cheat-sheet sketches: Kadane, Two Sum, LRU cache, binary search, BFS, and a heap read both as a tree and as an array.\n\nOpen **Code → Structure**: each step opens its file there.",
+      "range": [
+        [-4, 4],
+        [-3, 3],
+        [-2, 2]
+      ],
+      "camera": {
+        "position": [0, 0, 10],
+        "target": [0, 0, 0]
+      },
+      "elements": [],
+      "codeRef": {"file": "kadane", "lineExpr": "0"},
+      "steps": [
+        {
+          "id": "kadane",
+          "title": "Maximum subarray (Kadane)",
+          "description": "sketches/kadane.py",
+          "codeRef": {"file": "kadane", "lineExpr": "0"}
+        },
+        {
+          "id": "two-sum",
+          "title": "Two Sum — one pass with a hash map",
+          "description": "sketches/two_sum.py",
+          "codeRef": {"file": "two-sum", "lineExpr": "0"}
+        },
+        {
+          "id": "lru-cache",
+          "title": "LRU cache — hash map + doubly linked list",
+          "description": "sketches/lru_cache.py",
+          "codeRef": {"file": "lru-cache", "lineExpr": "0"}
+        },
+        {
+          "id": "binary-search",
+          "title": "Binary search — halving the candidates",
+          "description": "sketches/binary_search.py",
+          "codeRef": {"file": "binary-search", "lineExpr": "0"}
+        },
+        {
+          "id": "bfs",
+          "title": "Breadth-first search",
+          "description": "sketches/bfs.py",
+          "codeRef": {"file": "bfs", "lineExpr": "0"}
+        },
+        {
+          "id": "heap",
+          "title": "A min-heap is an array read as a tree",
+          "description": "sketches/heap.py",
+          "codeRef": {"file": "heap", "lineExpr": "0"}
+        }
+      ]
+    },
+    {
+      "id": "components",
+      "title": "Component showcase",
+      "description": "Every kind of structure, the free-form primitives, and each connection style.",
+      "markdown": "# Component showcase\n\nEvery kind of structure, the free-form primitives, and each connection style.\n\nOpen **Code → Structure**: each step opens its file there.",
+      "range": [
+        [-4, 4],
+        [-3, 3],
+        [-2, 2]
+      ],
+      "camera": {
+        "position": [0, 0, 10],
+        "target": [0, 0, 0]
+      },
+      "elements": [],
+      "codeRef": {"file": "linear", "lineExpr": "0"},
+      "steps": [
+        {
+          "id": "linear",
+          "title": "Linear structures",
+          "description": "showcase/linear.py",
+          "codeRef": {"file": "linear", "lineExpr": "0"}
+        },
+        {
+          "id": "linked",
+          "title": "Linked and hierarchical structures",
+          "description": "showcase/linked.py",
+          "codeRef": {"file": "linked", "lineExpr": "0"}
+        },
+        {
+          "id": "primitives",
+          "title": "Primitives and connections",
+          "description": "showcase/primitives.py",
+          "codeRef": {"file": "primitives", "lineExpr": "0"}
+        }
+      ]
+    },
+    {
+      "id": "patterns",
+      "title": "From the patterns lesson",
+      "description": "The diagrams of the Common algorithm patterns lesson (prefix sum, hash map), as that lesson shows them.",
+      "markdown": "# From the patterns lesson\n\nThe diagrams of the Common algorithm patterns lesson (prefix sum, hash map), as that lesson shows them.\n\nOpen **Code → Structure**: each step opens its file there.",
+      "range": [
+        [-4, 4],
+        [-3, 3],
+        [-2, 2]
+      ],
+      "camera": {
+        "position": [0, 0, 10],
+        "target": [0, 0, 0]
+      },
+      "elements": [],
+      "codeRef": {"file": "patterns-prefix-sum-prep-prefix-indices", "lineExpr": "0"},
+      "steps": [
+        {
+          "id": "patterns-prefix-sum-prep-prefix-indices",
+          "title": "nums, and prefix below it: what prefix[3] covers",
+          "description": "from-patterns/prep/prefix_indices.py",
+          "codeRef": {"file": "patterns-prefix-sum-prep-prefix-indices", "lineExpr": "0"}
+        },
+        {
+          "id": "patterns-prefix-sum-prep-range-off-by-one",
+          "title": "range_sum(prefix, 2, 5): one index off, then fixed",
+          "description": "from-patterns/prep/range_sum_off_by_one.py",
+          "codeRef": {"file": "patterns-prefix-sum-prep-range-off-by-one", "lineExpr": "0"}
+        },
+        {
+          "id": "patterns-hash-map-prep-dict-lookup",
+          "title": "seen: number → index",
+          "description": "from-patterns/prep/dict_lookup.py",
+          "codeRef": {"file": "patterns-hash-map-prep-dict-lookup", "lineExpr": "0"}
+        },
+        {
+          "id": "patterns-hash-map-pitfall-two-sum-too-early",
+          "title": "two_sum_too_early(nums, 22): recorded before the lookup",
+          "description": "from-patterns/pitfalls/two_sum_too_early.py",
+          "codeRef": {"file": "patterns-hash-map-pitfall-two-sum-too-early", "lineExpr": "0"}
+        },
+        {
+          "id": "patterns-prefix-sum",
+          "title": "Running totals: range_sum(prefix, 2, 5)",
+          "description": "from-patterns/patterns/prefix_sum.py",
+          "codeRef": {"file": "patterns-prefix-sum", "lineExpr": "0"}
+        },
+        {
+          "id": "patterns-hash-map",
+          "title": "Remember what you have seen",
+          "description": "from-patterns/patterns/hash_map.py",
+          "codeRef": {"file": "patterns-hash-map", "lineExpr": "0"}
+        }
+      ]
+    }
+  ]
+}

@@ -8,6 +8,8 @@ from __future__ import annotations
 import dspy
 from pydantic import BaseModel, ConfigDict, Field
 
+from backend.experts.animation_rules import ANIMATE_DESC, ANIMATION_RULES
+
 
 class DrawElement(BaseModel):
     """One element of a drawing, Excalidraw-like: drawn by the pointer in list order."""
@@ -130,7 +132,8 @@ class PresentStep(BaseModel):
                                                                      "(each exactly as written earlier)")
     erase_draw: list[str] = Field(default_factory=list, description="at the start of this beat, rub out these drawn "
                                                                     "shapes, by id (the links and text joined to "
-                                                                    "them go with them)")
+                                                                    "them go with them), or `animation` for the "
+                                                                    "animation still on the view")
     arrow_to: str = Field(default="", description="optional: draw a hand-drawn arrow to this ref (from `targets`) "
                                                   "while you say this; empty for none")
     arrow_from: str = Field(default="", description="with `arrow_to`: the ref the arrow starts at; empty to start "
@@ -148,6 +151,7 @@ class PresentStep(BaseModel):
     color: str = Field(default="", description="optional: the ink for what you write and draw this beat (`write`, "
                                                "new `board` lines, the arrow, the circle): green (the default), yellow, red, "
                                                "blue, purple, orange or pink; empty for green")
+    animate: str = Field(default="", description=ANIMATE_DESC)
 
 
 class ScenePresentSig(dspy.Signature):
@@ -356,5 +360,8 @@ class ScenePresentSig(dspy.Signature):
                                        "learner needs in view; empty for a clean view")
     steps: list[PresentStep] = dspy.OutputField(desc="the beats of the walk-through, in order")
 
+
+#: Animations, as every presentation is told them.
+ScenePresentSig = ScenePresentSig.with_instructions(f"{ScenePresentSig.instructions}\n\n{ANIMATION_RULES}")
 
 INPUT_FIELDS = tuple(ScenePresentSig.input_fields)

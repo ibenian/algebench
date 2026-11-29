@@ -14,7 +14,7 @@ import re
 from backend.experts.modules.code_practice.intent import review_code
 from backend.experts.registry import register_handler
 
-from backend.experts.microfeedback import achieved_input, select_achievements
+from backend.experts.microfeedback import achieved_input, select_achievements, visual_input
 from backend.experts.modules.code_practice.signature import LineNote, Remark
 from backend.experts.participants import brief, chip_in_cue, known, speaker
 
@@ -202,6 +202,7 @@ def render_inputs(req: CodePracticeRequest) -> dict:
         "open_issues": "\n".join(f"line {n.line}: {n.note}" for n in carried_notes(req.previous, req.typed, req.open_notes)),
         "participants": cast_inputs(req),
         "achieved": achieved_input(req.achieved),
+        "visual": visual_input(req.visual),
     }
 
 
@@ -235,10 +236,12 @@ def code_practice(req: CodePracticeRequest) -> dict:
         if review.verdict == "correct":
             review.verdict = "close"
     review.remarks = select_remarks(review.remarks, req)
+    # Complete means nothing is wrong anywhere: a review with a note open on any line isn't.
+    review.complete = review.complete and not review.line_notes
     # A line the review has a note on is still wrong; a follow-up celebrates only what changed. The verdict is not a
     # gate: it judges the focused section, and the line just finished may be in the one before it.
     review.achievements = select_achievements(review.achievements, req.typed, req.achieved,
-                                              {n.line for n in review.line_notes}, focus)
+                                              {n.line for n in review.line_notes}, focus, req.visual)
     if not req.present:
         # No presenter to show it: the coach explains in words.
         review.show = ""
@@ -248,6 +251,9 @@ def code_practice(req: CodePracticeRequest) -> dict:
     log.info("%s %s: %d%% (%s), %d note(s), %d achievement(s), %d remark(s)", LOG_TAG, req.section.title if req.section else "whole block",
              review.score, review.verdict, len(review.line_notes), len(review.achievements), len(review.remarks))
     for a in review.achievements:
+        if a.visual_cue or a.next_cue:
+            log.info("%s   %s %s", LOG_TAG, "👁" if a.visual_cue else "💡 next:", a.visual_cue or a.next_cue)
+            continue
         log.info("%s   ✦ [%d] %s (line %d%s%s): %s", LOG_TAG, a.importance, a.concept, a.line,
                  f"-{a.end_line}" if a.end_line else "", f", {a.text!r}" if a.text else "", a.message)
     for r in review.remarks:

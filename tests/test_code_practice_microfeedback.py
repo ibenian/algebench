@@ -2,7 +2,7 @@
 
 Recognizing an achievement is the model's (stubbed here); the handler only checks what it returned: new concepts
 only, on the learner's own written lines, never on a flagged line, on a follow-up only where something changed, at
-most three, the most important first.
+most three, the most important kept, in the coach's order. Visual Cue events ride in the same list.
 """
 from __future__ import annotations
 
@@ -53,10 +53,53 @@ def test_a_piece_not_on_that_line_falls_back_to_the_whole_line(monkeypatch):
     assert out[0]["text"] == ""
 
 
-def test_at_most_three_the_most_important_first(monkeypatch):
+def test_at_most_three_the_most_important_kept_in_the_coachs_order(monkeypatch):
     found = [_ach("a", 2, 1), _ach("b", 3, 2), _ach("c", 4, 3), _ach("d", 5, 2), _ach("e", 7, 1)]
     out, _ = _run(monkeypatch, found)
-    assert [a["concept"] for a in out] == ["c", "b", "d"]
+    assert [a["concept"] for a in out] == ["b", "c", "d"]
+
+
+# Visual Cue: the code's structure diagram, and the events that reveal its elements.
+VISUAL = {"diagram": {"items": [{"kind": "map", "id": "seen", "entries": []}, {"kind": "text", "id": "need", "tex": "goal - v"}],
+                      "links": [{"id": "lookup", "from": "need", "to": "seen"}]},
+          "ids": ["seen", "need", "lookup"], "revealed": []}
+
+
+def _cue(id_):
+    return Achievement(visual_cue=id_)
+
+
+def test_without_a_diagram_the_model_is_told_none_and_no_cue_survives(monkeypatch):
+    out, seen = _run(monkeypatch, [_ach("value-to-index-map", 2, 2), _cue("seen")])
+    assert seen["visual"] == ""
+    assert out == [{"concept": "value-to-index-map", "message": "You got value-to-index-map.", "line": 2,
+                    "end_line": 0, "text": "", "importance": 2}]
+
+
+def test_the_model_is_shown_the_diagram_its_ids_and_what_is_revealed(monkeypatch):
+    _, seen = _run(monkeypatch, [], visual={**VISUAL, "revealed": ["seen"]})
+    diagram, ids, revealed = seen["visual"].split("\n")
+    assert '"id":"lookup"' in diagram
+    assert ids == "ids: seen, need, lookup" and revealed == "revealed: seen"
+
+
+def test_cues_and_achievements_keep_the_experts_order_and_a_cue_is_compact(monkeypatch):
+    found = [_ach("value-to-index-map", 2, 2), _cue("seen"), _ach("complement", 4, 3, text="goal - v"), _cue("need"), _cue("lookup")]
+    out, _ = _run(monkeypatch, found, visual=VISUAL)
+    assert [a.get("concept") or a["visual_cue"] for a in out] == ["value-to-index-map", "seen", "complement", "need", "lookup"]
+    assert out[1] == {"visual_cue": "seen"}
+
+
+def test_a_cue_stands_alone_or_follows_a_concept_dropped_as_celebrated_before(monkeypatch):
+    out, _ = _run(monkeypatch, [_ach("complement", 4), _cue("need")], visual=VISUAL,
+                  achieved=[{"concept": "complement", "message": "m"}])
+    assert out == [{"visual_cue": "need"}]
+
+
+def test_unknown_revealed_and_repeated_cues_are_dropped(monkeypatch):
+    out, _ = _run(monkeypatch, [_cue("nope"), _cue("seen"), _cue("need"), _cue("need"), _cue("")],
+                  visual={**VISUAL, "revealed": ["seen"]})
+    assert out == [{"visual_cue": "need"}]
 
 
 def test_a_concept_celebrated_before_is_not_celebrated_again(monkeypatch):
@@ -99,3 +142,24 @@ def test_a_line_just_finished_is_celebrated_though_the_focused_section_is_empty(
 def test_a_span_is_kept_within_the_typed_code(monkeypatch):
     out, _ = _run(monkeypatch, [_ach("scan", 3, end_line=99)])
     assert out[0]["end_line"] == len(TYPED.split("\n"))
+
+
+def test_the_hint_names_one_element_expected_next_last_and_never_one_shown(monkeypatch):
+    found = [Achievement(next_cue="lookup"), _ach("map", 2, 2), _cue("seen"), Achievement(next_cue="need")]
+    out, _ = _run(monkeypatch, found, visual=VISUAL)
+    assert out == [{"concept": "map", "message": "You got map.", "line": 2, "end_line": 0, "text": "", "importance": 2},
+                   {"visual_cue": "seen"}, {"next_cue": "lookup"}]
+    # One this answer reveals, one revealed already, or one not in the diagram: no hint.
+    for nxt, revealed in (("seen", []), ("need", ["need"]), ("nope", [])):
+        out, _ = _run(monkeypatch, [_cue("seen"), Achievement(next_cue=nxt)], visual={**VISUAL, "revealed": revealed})
+        assert all("next_cue" not in a for a in out), nxt
+
+
+def test_the_coach_says_when_the_whole_block_is_complete_and_never_with_a_note_open(monkeypatch):
+    def run(complete, notes=()):
+        monkeypatch.setattr(h, "review_code", lambda **inputs: CodeReview(score=100, verdict="correct", commentary="c",
+                                                                           line_notes=list(notes), complete=complete))
+        return h.code_practice(_req())["result"]["complete"]
+    assert run(True) is True
+    assert run(False) is False
+    assert run(True, [LineNote(line=4, note="off by one")]) is False

@@ -33,6 +33,8 @@ import { stripGlossaryMarkers } from '/glossary-core.js';
 import { singleFlightSender } from '/chat-flight.js';
 import { activeDerivation, derivationContext } from '/code-derivations.js';
 import { codeView } from '/code-panel.js';
+import { structureContext } from '/structure/ask-message.js';
+import { animationsContext } from '/structure/animation-present.js';
 import type { LessonFormat } from '/types/lesson.js';
 import { DESCRIBE_PROBLEM } from '/describe-problem.js';
 import {
@@ -98,7 +100,9 @@ interface ChatMessageElement extends HTMLDivElement {
 interface ReplySegment { say: string; who: Participant | null; lead?: boolean }
 
 // ----- Chat State -----
-let chatHistory: ChatHistoryEntry[] = [];       // [{role: 'user'|'assistant', text: string}]
+let chatHistory: ChatHistoryEntry[] = [];
+/** The lesson the last turn was sent in (chat history spans lessons). */
+let turnLesson = '';       // [{role: 'user'|'assistant', text: string}]
 let chatAvailable = false;  // set true if GEMINI_API_KEY is configured
 /** Whether AI chat works here (a key is configured). Others — the learning
  *  plan's guide — read it, and hear 'algebench:chatavailability' when known. */
@@ -170,7 +174,7 @@ if (typeof window !== 'undefined') {
 /** A mode a prompt starts, lasting over the turns that follow (until the learner asks for something else): its badge
  *  in the status bar. */
 interface ChatModeInfo { icon: string; name: string }
-const COMMON_PROMPTS: {label: string; prompt: string; display?: string; takesOver?: boolean; mode?: ChatModeInfo}[] = [
+const COMMON_PROMPTS: {label: string; prompt: string; display?: string; takesOver?: boolean; mode?: ChatModeInfo; presents?: boolean}[] = [
     // Understand the question before any answer: the solution, the pattern and the code stay out of it.
     DESCRIBE_PROBLEM,
     {label: "1-sentence gist", prompt: "In one sentence, tell me what is happening right now in this scene at its current step and state: the specific values on screen and what the algorithm or system is doing with them at this moment, not a general summary of the topic."},
@@ -179,6 +183,8 @@ const COMMON_PROMPTS: {label: string; prompt: string; display?: string; takesOve
     {label: 'Rephrase from first principles', prompt: "Take what you just explained and say it again from first principles, in the plainest words you can: what is really going on underneath, stripped of jargon, notation and caveats. Rough and loose is fine as long as the core idea lands. Don't add anything new; keep it short."},
     {label: 'Walk me through this view', prompt: 'Walk me through what is on screen right now: what each object, label and highlight shows, and how they relate.'},
     {label: 'Walk me through end to end', prompt: 'Walk me through this scene end to end, from the start of the run to its result, whichever state is on screen now: go in order through the few states where something important happens, show what happens at each one and why it matters, skip the routine states in between, and finish on the result. If this scene has no run to step through, cover its key points in order, from start to finish.'},
+    // An animation plays in a walk-through, so it needs the presenter: the chip turns it on.
+    {label: 'Explain with an animation', display: '🎬 Explain with an animation', presents: true, prompt: "Animate it: explain what is on screen right now with an animation. Pick the one idea here that movement explains best (how its operation works, what it costs, or a short dry run on a small example) and animate it step by step, with the names and values on screen."},
     {label: 'Guide me', takesOver: true, mode: {icon: '🧭', name: 'Guide me'}, prompt: 'Guide me through this scene from where I am: tell me the one thing to look at or try next (step forward, move a slider, read a line of code), then wait for me before going on.'},
     {label: 'Ask me about the current step', takesOver: true, prompt: 'Ask me one question about the current step to check my understanding. Wait for my answer before explaining.'},
     {label: 'Ask me about the current scene', takesOver: true, prompt: "Ask me one question about this scene's main idea. Wait for my answer before explaining."},
@@ -307,7 +313,7 @@ function morePromptsMenu(): HTMLElement {
     };
     const outside = (e: Event) => { if (!wrap.contains(e.target as Node)) close(); };
     const escape = (e: KeyboardEvent) => { if (e.key === 'Escape') { close(); toggle.focus(); } };
-    for (const {label, prompt, display, takesOver, mode} of COMMON_PROMPTS) {
+    for (const {label, prompt, display, takesOver, mode, presents} of COMMON_PROMPTS) {
         const item = document.createElement('button');
         item.type = 'button';
         item.className = 'preset-more-item';
@@ -318,6 +324,7 @@ function morePromptsMenu(): HTMLElement {
             close();
             // Another of these is "something else": it ends a mode on (a mode's prompt starts its own instead).
             if (!mode && !(e.metaKey || e.ctrlKey)) endChatMode();
+            if (presents && !presenterOn() && !(e.metaKey || e.ctrlKey)) document.getElementById('presenter-toggle-btn')?.click();
             usePrompt(prompt, e, display, takesOver, mode);
         });
         menu.appendChild(item);
@@ -580,6 +587,24 @@ function buildChatContext(): AlgeBenchChatContext {
         if (cd) runtime.codeDerivations = cd;
     } catch (e) {
         console.warn('[chat] failed to read code derivations:', e);
+    }
+
+    // Structure diagrams: one on screen goes in whole, so the tutor can answer about it; one that isn't is only
+    // named, so the tutor can say where to open it rather than describe what the learner can't see.
+    try {
+        const st = structureContext();
+        if (st) runtime.structure = st;
+    } catch (e) {
+        console.warn('[chat] failed to read the structure diagrams:', e);
+    }
+
+    // Animation cards on screen: each in words (its steps, where it is, what it draws now), so the tutor can talk
+    // about what the learner is watching.
+    try {
+        const an = animationsContext();
+        if (an.length) runtime.animations = an;
+    } catch (e) {
+        console.warn('[chat] failed to read the animations:', e);
     }
 
     // Which surface did the user last touch? Disambiguates dock visibility
@@ -1208,6 +1233,13 @@ async function _runTurn(text: string, { silent, noTools, display, typed, asked }
     // The presenter answers the learner's own questions: an automatic turn (a welcome, a narration) is never
     // turned into a walk-through. A silent Ask-AI the learner clicked (the code panel's prompts) is their own question.
     if (silent && !asked && context.runtime) delete (context.runtime as Record<string, unknown>).presenter;
+
+    // The lesson the conversation's earlier turns were in, when the learner has opened another since: a request that
+    // doesn't name its topic ("explain it", "animate this") is about the lesson on screen now, not the earlier one.
+    const lessonNow = (typeof lessonSpec !== 'undefined' ? lessonSpec?.title : '') ?? '';
+    const earlier = (silent ? chatHistory : chatHistory.slice(0, -1)).some(h => h.text);
+    if (context.runtime && earlier && turnLesson && lessonNow && turnLesson !== lessonNow) context.runtime.movedFromLesson = turnLesson;
+    turnLesson = lessonNow;
 
     // Log on send
     console.log('%c🤖 Chat send: %c' + text.substring(0, 60),

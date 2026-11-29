@@ -321,6 +321,12 @@ interface AlgeBenchChatRuntimeContext {
   projection?: string;
   proof?: unknown;
   graphPanel?: AlgeBenchGraphPanelState;
+  /** Structure diagrams: those on screen in full, the others only by where they are (structure/ask-message.ts). */
+  structure?: ReturnType<typeof import('/structure/ask-message.js').structureContext>;
+  /** Animation cards on screen, each in words (structure/animation-present.ts). */
+  animations?: {title: string; brief: string}[];
+  /** The lesson the conversation's earlier turns were in, when another is open now. */
+  movedFromLesson?: string;
   /** The Knowledge Graph view the learner last looked at (kept after it closes). */
   knowledgeGraph?: import('/graph-explorer/agent-context.js').KnowledgeGraphContext;
   /** Code derivations from the code in hand, the lesson's derivation graph, and the one open (code-derivations.ts). */

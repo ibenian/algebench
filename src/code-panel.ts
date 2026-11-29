@@ -11,13 +11,18 @@ import { fileTree, markedSegments, relatedLocations, activeCodeLines, lineAction
 import { setCodeFocus } from '/code-focus.js';
 import { execTree, nodeLines, nodePath, treeSize } from '/exec-tree.js';
 import { drawExecTree } from '/exec-tree-view.js';
+import { discloseStructure, renderStructure as drawDiagram } from '/structure/view.js';
+import type { Rendered as DrawnDiagram } from '/structure/view.js';
+import { enableStructureAsk } from '/structure/ask.js';
+import { registerStructureSurface } from '/structure/ask-message.js';
+import { animationPlaceNow, bringBackAnimation, dockAnimation, dockedAnimation, pinnedAnimationsButton, placeInView, registerAnimationDock } from '/structure/animation-present.js';
 import type { NodeHover } from '/exec-tree-view.js';
 /** The most lines of a node's code its tooltip shows. */
 const NODE_SNIPPET_LINES=10;
 import { analyzeCode, codeLanguage, lineReferences, setSymbolHover, hoveredSymbols, hoveredCodeLine, codeLineKey, symbolValues, rowSymbolKeys, usesAt, useSentence, definitionAt } from '/code-symbols.js';
 import { labelsForSymbol, labelsForCodeLine } from '/labels.js';
 import { showCodeSymbolTooltip, hideCodeTooltip } from '/label-tooltip.js';
-import { KG_ICON, GOTO_ICON, WINDOW_FULLSCREEN_ICON } from '/icons.js';
+import { KG_ICON, GOTO_ICON, WINDOW_FULLSCREEN_ICON, COPY_ICON, COPIED_ICON } from '/icons.js';
 import type { CodeTooltipAsk } from '/label-tooltip.js';
 import type { CodeReference, CodeFunction, CodeCall, CodeUse, CodeUseKind, CodeUseNote } from '/code-symbols.js';
 import type { CodeFile, FileTree } from '/code-panel-model.js';
@@ -148,8 +153,6 @@ function codeFullscreen(button: HTMLButtonElement) {
     return set;
 }
 
-const COPY_ICON='<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></svg>';
-const COPIED_ICON='<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 /** A button that puts text() on the clipboard, its icon a ✓ for a moment after. */
 function copyButton(className:string,label:string,text:()=>string):HTMLButtonElement {
     const button=document.createElement('button');button.type='button';button.className=`code-copy-btn ${className}`;
@@ -178,6 +181,10 @@ const MODE_INFO:Record<StructureMode,{title:string;icon:string}>={
  */
 /** A top-level block of the code (a function, or code outside any), named by its `def` when it has one. */
 export interface CodeBlock { name: string; from: number; to: number; /** False for a function the step's run never enters: it can be typed, not jumped to. */ run?: boolean }
+/** What Type along has revealed of a file's diagram (Visual Cue), for the Structure tab while the code is hidden. */
+let structureRevealed: (path: string) => string[] | 'all' | null = () => null;
+export function setStructureReveal(fn: (path: string) => string[] | 'all' | null): void { structureRevealed = fn; }
+
 export interface CodeView { file: CodeFile; from: number; to: number; running: boolean; blocks(): CodeBlock[]; jumpTo(block: CodeBlock): void; tone(sectionId: string): string | undefined; shown(): Set<number>; hidden(): boolean; setHidden(on: boolean): void }
 let view: CodeView | null = null;
 export const codeView = (): CodeView | null => view;
@@ -211,21 +218,89 @@ export function setupCodePanel(): void {
     const top=document.createElement('div');top.className='code-top-pane';
     const topSwitch=document.createElement('div');topSwitch.className='code-top-switch';topSwitch.setAttribute('role','tablist');
     const execPane=document.createElement('div');execPane.className='code-exec-tree';execPane.setAttribute('aria-label','Execution tree');
+    // The open file's structure diagram, as the lesson authored it (structure/, docs/structure-diagrams.md).
+    const structPane=document.createElement('div');structPane.className='code-structure';structPane.setAttribute('aria-label','Structure');
     const TOP_KEY='algebench-code-top-view';
-    let topView:'files'|'tree'='files';
-    try{if(localStorage.getItem(TOP_KEY)==='tree')topView='tree';}catch{/* storage off: files */}
-    const topTabs=(['files','tree'] as const).map(view=>{
+    // The animation card docked here (structure/animation-present.ts): its own tab, beside Structure, while one is.
+    const animPane=document.createElement('div');animPane.className='code-animation';animPane.setAttribute('aria-label','Animation');
+    type TopView='files'|'tree'|'structure'|'animation';
+    let topView:TopView='files';
+    try{const saved=localStorage.getItem(TOP_KEY);if(saved==='tree'||saved==='structure'||saved==='animation')topView=saved;}catch{/* storage off: files */}
+    const TOP_TABS:Record<TopView,[string,string]>={
+        files:['Files','The lesson\'s code files'],
+        tree:['Execution tree','The run as a tree: each call under its caller, each loop with its iterations, growing with the code'],
+        structure:['Structure','The data structures this code works on, and how they relate'],
+        animation:['Animation','Animations: the one docked here, and those pinned for this step (⋯)'],
+    };
+    const topTabs=(['files','tree','structure','animation'] as const).map(view=>{
         const b=document.createElement('button');b.type='button';b.setAttribute('role','tab');b.dataset.view=view;
-        b.textContent=view==='files'?'Files':'Execution tree';
-        b.title=view==='files'?'The lesson\'s code files':'The run as a tree: each call under its caller, each loop with its iterations, growing with the code';
+        [b.textContent,b.title]=TOP_TABS[view];
         b.addEventListener('click',()=>{topView=view;try{localStorage.setItem(TOP_KEY,view);}catch{/* not kept */}paintTop();});
         return b;
     });
-    topSwitch.append(...topTabs);top.append(topSwitch,tree,execPane);
+    topSwitch.append(...topTabs);top.append(topSwitch,tree,execPane,structPane,animPane);
+    // The Animation tab's ⋯ (the animations pinned for this step) sits at the end of the tab row while it is open.
+    const animTools=document.createElement('span');animTools.className='code-animation-tools';
+    topSwitch.append(animTools);
+    const animEmpty=document.createElement('div');animEmpty.className='code-structure-empty code-animation-empty';
+    animEmpty.textContent='No animation docked. Dock one from its card, or bring back one pinned for this step from ⋯.';
     function paintTop() {
+        // The Animation tab: the docked card, or what to do without one; its ⋯ shown with it.
+        animTools.hidden=topView!=='animation';
+        if(dockedAnimation())animEmpty.remove();else if(!animEmpty.isConnected)animPane.append(animEmpty);
         for(const b of topTabs)b.setAttribute('aria-selected',String(b.dataset.view===topView));
-        tree.hidden=topView!=='files';execPane.hidden=topView!=='tree';
+        tree.hidden=topView!=='files';execPane.hidden=topView!=='tree';structPane.hidden=topView!=='structure';animPane.hidden=topView!=='animation';
         if(topView==='tree')renderExecTree();
+        if(topView==='structure')renderStructurePane();
+    }
+    let drawnStructure:unknown=null,drawnDiagram:DrawnDiagram|null=null;
+    // Ask AI about a hovered element; and the chat's context: the diagram itself while this tab shows it, else only
+    // that there is one for the open file.
+    const STRUCTURE_PLACE='the Code panel\'s Structure tab';
+    enableStructureAsk(structPane,()=>selected&&drawnDiagram?{rendered:drawnDiagram,place:{where:STRUCTURE_PLACE,path:selected.path}}:null);
+    registerStructureSurface('code-panel',()=>{
+        const diagram=selected?.structure;
+        if(!selected||!diagram)return null;
+        const box=structPane.getBoundingClientRect();
+        const visible=topView==='structure'&&!structPane.hidden&&box.width>0&&box.height>0&&structPane.checkVisibility?.()!==false;
+        // Hidden with the code: the tutor sees what the learner does, no more.
+        const shown=veiled?structureRevealed(selected.path)??[]:'all';
+        return {where:STRUCTURE_PLACE,path:selected.path,visible,diagram,...(shown!=='all'?{revealed:shown,mode:'partial'}:{})};
+    });
+    /** Hide code hides the solution's structure too, as Visual Cue's Partial mode draws it: what Type along has
+     *  revealed (and the diagram's given inputs), the rest as wordless silhouettes; all of it once the code shows. */
+    const veilNote=document.createElement('div');veilNote.className='code-structure-veil';
+    veilNote.textContent='Hidden with the code: what you have revealed in Type along shows here, the rest as outlines.';
+    function paintStructureVeil(){
+        if(!drawnDiagram||!selected)return;
+        const shown=veiled?structureRevealed(selected.path)??[]:'all';
+        discloseStructure(drawnDiagram,shown,shown!=='all');
+        if(shown!=='all')structPane.prepend(veilNote);else veilNote.remove();
+    }
+    window.addEventListener('algebench:structurereveal',()=>paintStructureVeil());
+    // The animations pinned for this step (structure/animation-store.ts): listed under the Animation tab's ⋯; one
+    // picked is brought back docked in this tab, in place of the one docked here.
+    const pinnedList=pinnedAnimationsButton(animationPlaceNow,rec=>{
+        const host=document.getElementById('viewport');if(!host)return;
+        dockAnimation(bringBackAnimation(rec,host,placeInView(host)));
+    });
+    animTools.append(pinnedList.el);
+    registerAnimationDock({pane:animPane,
+        // Docked, it is shown: the side panel's Code tab opened if another is, and this tab.
+        show(){topView='animation';paintTop();const tab=document.querySelector<HTMLElement>('[data-dock-tab="code"]');if(tab&&!tab.classList.contains('active'))tab.click();},
+        hide(){paintTop();}});
+    /** The open file's diagram; redrawn only when the file (or its diagram) changes, so scrolling stays put. */
+    function renderStructurePane() {
+        const diagram=selected?.structure;
+        if(diagram===drawnStructure&&structPane.childElementCount)return;
+        drawnStructure=diagram;
+        if(!diagram){
+            const empty=document.createElement('div');empty.className='code-structure-empty';
+            empty.textContent=selected?`No structure diagram for ${selected.path}.`:'Open a code file to see its structure.';
+            structPane.replaceChildren(empty);drawnDiagram=null;return;
+        }
+        drawnDiagram=drawDiagram(structPane,diagram);
+        paintStructureVeil();
     }
     const title=document.createElement('div');title.className='code-file-title';
     const titleText=document.createElement('span');titleText.className='code-file-path';
@@ -296,10 +371,12 @@ export function setupCodePanel(): void {
     // its usual height; a drag gives it more or less room (kept per browser), a double-click restores it.
     const split=document.createElement('div');split.className='code-tree-resize';split.setAttribute('role','separator');
     split.setAttribute('aria-orientation','horizontal');split.setAttribute('aria-label','Resize the code');split.title='Drag to resize the code · double-click to reset';
-    const TREE_KEY='algebench-code-tree-height';
+    // v2: the default became a quarter of the height; heights dragged before that are left behind.
+    const TREE_KEY='algebench-code-tree-height-v2';
     function setTreeHeight(px:number|null) {
         if(px==null){top.style.removeProperty('flex');return;}
-        const max=Math.max(60,host!.clientHeight-160);
+        // Restored while the Code tab is hidden, the host has no height yet: nothing to clamp against.
+        const max=host!.clientHeight?Math.max(60,host!.clientHeight-160):Infinity;
         top.style.flex=`0 0 ${Math.round(Math.max(60,Math.min(max,px)))}px`;
     }
     try{const saved=Number(localStorage.getItem(TREE_KEY));if(saved>0)setTreeHeight(saved);}catch{/* storage off: the default height */}
@@ -617,8 +694,15 @@ export function setupCodePanel(): void {
         returns=new Map();
         if(ref){
             const target=resolveCodeRef(files,ref,evaluate);
+            // A codeRef naming a file with no running line (line 0) still opens that file, unmarked: a step
+            // about a file rather than a run through it.
+            const named=target?null:files.find(f=>f.id===ref.file);
+            if(named){
+                if((entering||named!==followed)&&named!==selected){followed=named;open(named);return;}
+                followed=named;
+            }
             if(target&&(entering||target.file!==followed)&&target.file!==selected){followed=target.file;open(target.file);return;}
-            followed=target?.file;
+            if(!named)followed=target?.file;
             if(target&&target.file===selected){
                 lines=new Set([target.line]);
                 runMoves(scene!,ref);
@@ -701,6 +785,7 @@ export function setupCodePanel(): void {
             saveSettings();renderStructure();
         }
         veiled=on;
+        paintStructureVeil();
         hideCode.setAttribute('aria-pressed',String(on));
         window.dispatchEvent(new CustomEvent('algebench:codehidden',{detail:{hidden:on}}));
         refreshBinding();
@@ -1282,6 +1367,7 @@ export function setupCodePanel(): void {
     function open(file: CodeFile) {
         selected=file;references=[];codeCalls=[];codeUses=[];finding=null;lastScopeKey='';lastExecution='';lastLines=new Set();first=last=0;excerpt='';actions.hidden=targets.hidden=true;active=null;setCodeFocus(null);
         titleText.textContent=file.path+' · read only';body.replaceChildren();
+        if(topView==='structure')renderStructurePane();
         if(file.activeLineExpr)try{active=compileExpr(file.activeLineExpr);}catch{/* invalid expressions leave source readable */}
         file.source.split('\n').forEach((text,i)=>{
             const row=document.createElement('div');row.className='code-line';row.dataset.line=String(i+1);

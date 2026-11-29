@@ -1,5 +1,5 @@
 import { a as getLanguage, i as LANGUAGES, n as ExpertError, o as onLanguageChange, r as invokeExpert, s as setLanguage, t as DERIVE_TIMEOUT_MS } from "./expert-client.js";
-import { A as USER_ICON, C as PAUSE_ICON, D as SHARE_VIEW_ICON, E as PREV_ICON, M as WINDOW_EXIT_FULLSCREEN_ICON, N as WINDOW_FULLSCREEN_ICON, O as TRASH_ICON, S as NEXT_ICON, T as PLAY_ICON, _ as GEAR_ICON, a as wireThemeToggle, b as KG_ICON, c as AI_ICON, d as CODE_ICON, f as DOCK_BOTTOM_ICON, g as FUNCTION_ANALYSIS_ICON, j as WINDOW_DOCK_ICON, k as UNDOCK_ICON, l as ANGLE_LOCK_ICON, m as FIRST_ICON, n as applyTheme, o as validateProofData, p as DOCK_LEFT_ICON, r as initialTheme, s as ProofAnimator, u as BRACES_ICON, v as GOTO_ICON, w as PLAN_ICON, x as LAST_ICON, y as INVITE_ICON } from "./theme.js";
+import { A as PREV_ICON, C as LAST_ICON, D as PIN_ICON, E as PAUSE_ICON, F as USER_ICON, I as WINDOW_DOCK_ICON, L as WINDOW_EXIT_FULLSCREEN_ICON, M as SPEAKER_ICON$1, N as TRASH_ICON, O as PLAN_ICON, P as UNDOCK_ICON, R as WINDOW_FULLSCREEN_ICON, S as KG_ICON, T as NEXT_ICON, a as wireThemeToggle, b as GOTO_ICON, c as AI_ICON, d as CODE_ICON, f as COPIED_ICON, g as FIRST_ICON, h as DOCK_LEFT_ICON, j as SHARE_VIEW_ICON, k as PLAY_ICON, l as ANGLE_LOCK_ICON, m as DOCK_BOTTOM_ICON, n as applyTheme, o as validateProofData, p as COPY_ICON, r as initialTheme, s as ProofAnimator, u as BRACES_ICON, v as FUNCTION_ANALYSIS_ICON, w as MORE_ICON, x as INVITE_ICON, y as GEAR_ICON } from "./theme.js";
 //#region \0rolldown/runtime.js
 var __defProp = Object.defineProperty;
 var __exportAll = (all, no_symbols) => {
@@ -21968,7 +21968,7 @@ var PLAN_TIMEOUT_MS = 9e4;
 var MAX_TARGET = 500;
 var MAX_TEXT = 600;
 var MAX_STEPS = 8;
-var KINDS = /* @__PURE__ */ new Set([
+var KINDS$2 = /* @__PURE__ */ new Set([
 	"scene",
 	"step",
 	"proof",
@@ -22002,7 +22002,7 @@ function planRequest(target, vs, clarifications = []) {
 	}));
 	return body;
 }
-var text$1 = (v, max = MAX_TEXT) => typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "";
+var text$2 = (v, max = MAX_TEXT) => typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "";
 function readRef(raw, kind) {
 	if (!raw || typeof raw !== "object") return null;
 	const r = raw;
@@ -22020,7 +22020,7 @@ function readRef(raw, kind) {
 		ref[k] = v;
 	}
 	if (kind === "glossary") {
-		const g = text$1(r.glossary, 200);
+		const g = text$2(r.glossary, 200);
 		if (!g) return null;
 		ref.glossary = g;
 	}
@@ -22041,38 +22041,38 @@ function readPlanReply(raw) {
 		for (const s of Array.isArray(res.steps) ? res.steps : []) {
 			if (!s || typeof s !== "object") continue;
 			const o = s;
-			if (typeof o.kind !== "string" || !KINDS.has(o.kind)) continue;
+			if (typeof o.kind !== "string" || !KINDS$2.has(o.kind)) continue;
 			const kind = o.kind;
 			const ref = readRef(o.ref, kind);
-			const title = text$1(o.title, 200);
+			const title = text$2(o.title, 200);
 			if (!ref || !title) continue;
 			steps.push({
 				kind,
 				title,
-				why: text$1(o.why),
+				why: text$2(o.why),
 				ref
 			});
 			if (steps.length === MAX_STEPS) break;
 		}
 		if (steps.length) return {
 			kind: "result",
-			title: text$1(res.title, 200),
+			title: text$2(res.title, 200),
 			steps,
-			caveat: text$1(r.caveat)
+			caveat: text$2(r.caveat)
 		};
 		return {
 			kind: "reason",
 			reason: "The plan that came back had no steps that could be used."
 		};
 	}
-	if (typeof r.question === "string" && text$1(r.question)) return {
+	if (typeof r.question === "string" && text$2(r.question)) return {
 		kind: "question",
-		question: text$1(r.question)
+		question: text$2(r.question)
 	};
 	if (r.fallback_to_chat === true) return { kind: "chat" };
 	return {
 		kind: "reason",
-		reason: text$1(r.reason) || "No plan came back."
+		reason: text$2(r.reason) || "No plan came back."
 	};
 }
 /** A new plan from the expert's steps. Throws if the result isn't a valid plan. */
@@ -25949,7 +25949,7 @@ var LAYOUTS = /* @__PURE__ */ new Set([
 	"free"
 ]);
 var placed$1 = (e) => typeof e.x === "number" && typeof e.y === "number";
-var GAP = 28;
+var GAP$1 = 28;
 var guess = {
 	box: {
 		w: 600,
@@ -26095,7 +26095,7 @@ function cellsPx(items, size) {
 			x: x + s.w / 2,
 			y: ch / 2
 		});
-		x += s.w + GAP * .5;
+		x += s.w + GAP$1 * .5;
 	}
 	return {
 		at,
@@ -26119,15 +26119,15 @@ function linePx(items, kind, size, align) {
 	if (kind === "grid") {
 		const cols = Math.ceil(Math.sqrt(items.length)), cw = Math.max(...items.map((e) => size(e).w)), ch = Math.max(...items.map((e) => size(e).h));
 		items.forEach((e, i) => at.set(e, {
-			x: i % cols * (cw + GAP) + cw / 2,
-			y: Math.floor(i / cols) * (ch + GAP) + ch / 2
+			x: i % cols * (cw + GAP$1) + cw / 2,
+			y: Math.floor(i / cols) * (ch + GAP$1) + ch / 2
 		}));
 		const rows = Math.ceil(items.length / cols);
 		return {
 			at,
 			span: {
-				w: cols * cw + (cols - 1) * GAP,
-				h: rows * ch + (rows - 1) * GAP
+				w: cols * cw + (cols - 1) * GAP$1,
+				h: rows * ch + (rows - 1) * GAP$1
 			}
 		};
 	}
@@ -26145,9 +26145,9 @@ function linePx(items, kind, size, align) {
 			x: p,
 			y: c
 		});
-		run += along(s) + GAP;
+		run += along(s) + GAP$1;
 	}
-	run -= GAP;
+	run -= GAP$1;
 	return {
 		at,
 		span: across ? {
@@ -26182,10 +26182,10 @@ function treePx(items, links, size) {
 		if (ks.length) {
 			const xs = ks.map((k) => visit(k, d + 1, seen));
 			at = (Math.min(...xs) + Math.max(...xs)) / 2;
-			cursor = Math.max(cursor, at + size(e).w / 2 + GAP);
+			cursor = Math.max(cursor, at + size(e).w / 2 + GAP$1);
 		} else {
 			at = cursor + size(e).w / 2;
-			cursor += size(e).w + GAP;
+			cursor += size(e).w + GAP$1;
 		}
 		cx.set(e, at);
 		return at;
@@ -26193,7 +26193,7 @@ function treePx(items, links, size) {
 	const seen = /* @__PURE__ */ new Set();
 	for (const e of items) if (!parent.has(e)) visit(e, 0, seen);
 	for (const e of items) if (!seen.has(e)) visit(e, 0, seen);
-	const rowY = [], vgap = GAP * 1.6;
+	const rowY = [], vgap = GAP$1 * 1.6;
 	let y = 0;
 	for (const h of rowH) {
 		rowY.push(y + h / 2);
@@ -26207,7 +26207,7 @@ function treePx(items, links, size) {
 	return {
 		at,
 		span: {
-			w: Math.max(0, cursor - GAP),
+			w: Math.max(0, cursor - GAP$1),
 			h: Math.max(0, y - vgap)
 		}
 	};
@@ -26227,7 +26227,7 @@ function graphPx(items, links, size) {
 		}
 	};
 	const sz = items.map(size), idx = new Map(items.map((e, i) => [e, i]));
-	const rest = sz.reduce((a, s) => a + Math.max(s.w, s.h), 0) / n + GAP * 2.2;
+	const rest = sz.reduce((a, s) => a + Math.max(s.w, s.h), 0) / n + GAP$1 * 2.2;
 	const r0 = Math.max(rest, rest * n / (2 * Math.PI));
 	const p = items.map((_, i) => ({
 		x: r0 * Math.cos(2 * Math.PI * i / n - Math.PI / 2),
@@ -26267,8 +26267,8 @@ function graphPx(items, links, size) {
 	for (let pass = 0; pass < 60; pass++) {
 		let moved = false;
 		for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
-			const ox = (sz[i].w + sz[j].w) / 2 + GAP * .8 - Math.abs(p[i].x - p[j].x);
-			const oy = (sz[i].h + sz[j].h) / 2 + GAP * .8 - Math.abs(p[i].y - p[j].y);
+			const ox = (sz[i].w + sz[j].w) / 2 + GAP$1 * .8 - Math.abs(p[i].x - p[j].x);
+			const oy = (sz[i].h + sz[j].h) / 2 + GAP$1 * .8 - Math.abs(p[i].y - p[j].y);
 			if (ox <= 0 || oy <= 0) continue;
 			moved = true;
 			if (ox < oy) {
@@ -26325,8 +26325,8 @@ function flowPx(items, links, size) {
 		col.forEach((e, i) => order.set(e, i));
 	}
 	const full = cols.filter(Boolean);
-	const heights = full.map((col) => col.reduce((a, e) => a + size(e).h, 0) + GAP * (col.length - 1));
-	const tall = Math.max(0, ...heights), hgap = GAP * 1.4;
+	const heights = full.map((col) => col.reduce((a, e) => a + size(e).h, 0) + GAP$1 * (col.length - 1));
+	const tall = Math.max(0, ...heights), hgap = GAP$1 * 1.4;
 	const at = /* @__PURE__ */ new Map();
 	let x = 0;
 	full.forEach((col, c) => {
@@ -26338,7 +26338,7 @@ function flowPx(items, links, size) {
 				x: x + w / 2,
 				y: y + s.h / 2
 			});
-			y += s.h + GAP;
+			y += s.h + GAP$1;
 		}
 		x += w + hgap;
 	});
@@ -27014,7 +27014,7 @@ function repeatedCalls(tree) {
 */
 var ROW = 46;
 var H = 22;
-var PAD = 10;
+var PAD$1 = 10;
 var CHAR = 6.4;
 /** Rows left empty between separate functions' trees. */
 var ROOT_GAP = .4;
@@ -27061,7 +27061,7 @@ function loopName(header) {
 	const cond = /^while\s+(.+)$/.exec(header)?.[1] ?? "";
 	return cond && cond.length <= 10 ? `while ${cond}` : "while";
 }
-function text(n) {
+function text$1(n) {
 	return n.kind === "call" ? short$1(n.label, 22) : `↻ ${loopName(n.label)} ×${n.iterations}`;
 }
 /**
@@ -27219,12 +27219,12 @@ function drawExecTree(host, build, last, frame, pick, ask, askRepeats, hover) {
 		return;
 	}
 	const label = (n) => {
-		if (n.kind === "call" || !whole) return text(state(n));
+		if (n.kind === "call" || !whole) return text$1(state(n));
 		return `↻ ${loopName(n.label)} ×${ran(n) ? `${state(n).iterations}/` : ""}${n.iterations}`;
 	};
 	const { x, row } = layout(tree);
 	const COL = Math.max(64, Math.max(...tree.nodes.map((n) => label(n).length)) * CHAR + 18 + (ask ? ASK_W : 0));
-	const width = (Math.max(...x.values()) + 1) * COL + 20, height = (Math.max(...row.values()) + 1) * ROW + PAD;
+	const width = (Math.max(...x.values()) + 1) * COL + 20, height = (Math.max(...row.values()) + 1) * ROW + PAD$1;
 	const root = svg$2("svg", {
 		width,
 		height,
@@ -27233,7 +27233,7 @@ function drawExecTree(host, build, last, frame, pick, ask, askRepeats, hover) {
 		role: "img",
 		"aria-label": summary.textContent
 	});
-	const cx = (id) => PAD + x.get(id) * COL + COL / 2, cy = (n) => PAD + row.get(n.id) * ROW + H / 2;
+	const cx = (id) => PAD$1 + x.get(id) * COL + COL / 2, cy = (n) => PAD$1 + row.get(n.id) * ROW + H / 2;
 	for (const n of tree.nodes) if (n.parent != null) {
 		const p = tree.nodes[n.parent];
 		root.append(svg$2("path", {
@@ -27383,6 +27383,6500 @@ function drawExecTree(host, build, last, frame, pick, ask, askRepeats, hover) {
 			top: Math.max(0, ny - scroller.clientHeight / 2)
 		});
 	}
+}
+//#endregion
+//#region src/structure/model.ts
+/**
+* Structural diagrams, the model: the authored JSON (untrusted, often AI-written) checked and normalized into shapes
+* whose every element has a stable address. Layout (layout.ts) and drawing (view.ts) only ever see this model, so
+* nothing authored reaches the page except as text.
+*
+* Addresses: a top-level or grouped shape is its `id`; an element inside it is `id.element`, a field of an element
+* `id.element.field` (a map entry's `key`/`value`, a list node's or box's fields, a matrix cell `m.row.col`). A shape
+* nested in a cell takes that cell's address, so the cell's elements read on from there: `buckets.2.n1`. Elements
+* are named by their own `id`; an array-like element without one is named by its position, and is always reachable
+* by position too (`arr.0`), so a moved element can keep its name while its slot changes.
+*
+* Connections (links, pointers, ranges) have ids of their own, authored or `link-0`, `pointer-0`, `range-0` by
+* position, so each can be referred to (and revealed, in Visual Cue) apart from what it connects.
+*/
+var TONES$1 = [
+	"accent",
+	"good",
+	"warn",
+	"bad",
+	"muted",
+	"info"
+];
+var LINES = [
+	"solid",
+	"dashed",
+	"dotted"
+];
+var ARROWS = [
+	"end",
+	"start",
+	"both",
+	"none"
+];
+var SIDES$1 = [
+	"top",
+	"bottom",
+	"left",
+	"right"
+];
+var KINDS$1 = [
+	"value",
+	"text",
+	"box",
+	"group",
+	"array",
+	"string",
+	"set",
+	"stack",
+	"queue",
+	"deque",
+	"matrix",
+	"table",
+	"map",
+	"list",
+	"tree",
+	"heap",
+	"trie",
+	"graph"
+];
+/** A database table's column: its name, the key it is (if any), or `more`: a "…" standing for columns not drawn. */
+var COL_KEYS = [
+	"pk",
+	"fk",
+	"unique",
+	"index",
+	"partition",
+	"sort"
+];
+/** "…" (or "...") in a table: rows or columns not drawn, only enough of the table to make the point. */
+var isEllipsis = (v) => v === "…" || v === "..." || v === "⋮" || typeof v === "object" && v !== null && v.more === true;
+var LIMITS = {
+	depth: 8,
+	elements: 900,
+	text: 160,
+	items: 120
+};
+var ID$1 = /^[A-Za-z0-9_][\w-]*$/;
+var isObj$3 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+var pick = (v, allowed, fallback) => allowed.includes(v) ? v : fallback;
+var optPick = (v, allowed) => allowed.includes(v) ? v : void 0;
+/** A name made from a value: what an element without an id is called when its value is a usable name. */
+var slug$1 = (s) => s.trim().replace(/[^\w-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
+var Builder = class {
+	constructor() {
+		this.problems = [];
+		this.addresses = /* @__PURE__ */ new Map();
+		this.count = 0;
+	}
+	text(v, where) {
+		let s = v === null ? "∅" : typeof v === "boolean" ? v ? "true" : "false" : typeof v === "number" ? Number.isFinite(v) ? String(v) : "" : typeof v === "string" ? v : "";
+		if (v !== null && v !== void 0 && typeof v === "object") this.problems.push(`${where}: expected text, got an object`);
+		if (s.length > LIMITS.text) {
+			this.problems.push(`${where}: text cut to ${LIMITS.text} characters`);
+			s = s.slice(0, LIMITS.text - 1) + "…";
+		}
+		return s;
+	}
+	optText(v, where) {
+		return v === void 0 || v === null ? void 0 : this.text(v, where);
+	}
+	tone(v, where) {
+		if (v === void 0) return void 0;
+		const t = optPick(v, TONES$1);
+		if (!t) this.problems.push(`${where}: unknown tone ${JSON.stringify(v)}`);
+		return t;
+	}
+	/** One more element; false once the diagram is too big to draw. */
+	spend(where) {
+		if (++this.count <= LIMITS.elements) return true;
+		if (this.count === LIMITS.elements + 1) this.problems.push(`${where}: more than ${LIMITS.elements} elements; the rest are left out`);
+		return false;
+	}
+	address(path, where) {
+		if (this.addresses.has(path) && this.addresses.get(path) === path) this.problems.push(`${where}: "${path}" is used twice`);
+		this.addresses.set(path, path);
+	}
+	alias(alias, path) {
+		if (!this.addresses.has(alias)) this.addresses.set(alias, path);
+	}
+	id(v, fallback, where) {
+		if (v === void 0) return fallback;
+		const s = typeof v === "number" ? String(v) : v;
+		if (typeof s === "string" && ID$1.test(s)) return s;
+		this.problems.push(`${where}: id ${JSON.stringify(v)} is not a name (letters, digits, _ and -)`);
+		return fallback;
+	}
+	/**
+	* A database table: `columns` (names, or `{name, key}` with key pk, fk, unique, index, partition or sort; "…" for
+	* columns not drawn), `rows` (a list of cells, or `{id, cells, tone}`; "…" for rows not drawn), and optionally
+	* `partitionBy`, the column whose values group the rows (else a column keyed `partition`). Rows are `t.row`
+	* (their id, else their position), cells `t.row.column` (the column's name when it is one, else its position).
+	*/
+	table(raw, path, depth, w, common) {
+		const cols = [], usedCol = /* @__PURE__ */ new Set();
+		(Array.isArray(raw.columns) ? raw.columns.slice(0, 16) : []).forEach((c, i) => {
+			const cw = `${w}.columns[${i}]`;
+			if (isEllipsis(c)) {
+				cols.push({
+					id: `more${i}`,
+					name: "…",
+					more: true
+				});
+				return;
+			}
+			const o = isObj$3(c) ? c : { name: c };
+			const name = this.text(o.name ?? "", cw);
+			let id = ID$1.test(name) && !usedCol.has(name) ? name : String(i);
+			if (usedCol.has(id)) id = `c${i}`;
+			usedCol.add(id);
+			const col = {
+				id,
+				name
+			};
+			const key = optPick(o.key, COL_KEYS);
+			if (o.key !== void 0 && !key) this.problems.push(`${cw}: key is one of ${COL_KEYS.join(", ")}`);
+			if (key) col.key = key;
+			cols.push(col);
+		});
+		const usedRow = /* @__PURE__ */ new Set();
+		const rows = (Array.isArray(raw.rows) ? raw.rows.slice(0, 40) : []).flatMap((r, i) => {
+			const rw = `${w}.rows[${i}]`;
+			if (!this.spend(rw)) return [];
+			if (isEllipsis(r)) return [{
+				id: isObj$3(r) && typeof r.id === "string" && ID$1.test(r.id) ? r.id : `more${i}`,
+				cells: [],
+				more: true
+			}];
+			const o = isObj$3(r) ? r : null;
+			let id = this.id(o?.id, String(i), rw);
+			if (usedRow.has(id)) {
+				this.problems.push(`${rw}: "${id}" is used twice`);
+				id = String(i);
+			}
+			usedRow.add(id);
+			const rp = `${path}.${id}`;
+			this.address(rp, rw);
+			this.alias(`${path}.${i}`, rp);
+			const vals = Array.isArray(o ? o.cells : r) ? o ? o.cells : r : [];
+			let k = 0;
+			const cells = cols.map((c, j) => {
+				const cp = `${rp}.${c.id}`;
+				this.address(cp, rw);
+				if (c.id !== String(j)) this.alias(`${rp}.${j}`, cp);
+				return {
+					id: c.id,
+					content: c.more ? { text: "…" } : this.content(vals[k++] ?? "", cp, depth, `${rw}[${k - 1}]`)
+				};
+			});
+			const row = {
+				id,
+				cells
+			};
+			const tone = this.tone(o?.tone, rw);
+			if (tone) row.tone = tone;
+			return [row];
+		});
+		const byName = typeof raw.partitionBy === "string" ? cols.findIndex((c) => c.name === raw.partitionBy) : -1;
+		if (typeof raw.partitionBy === "string" && byName < 0) this.problems.push(`${w}: partitionBy "${raw.partitionBy}" is not a column`);
+		const keyed = cols.findIndex((c) => c.key === "partition");
+		return {
+			...common,
+			kind: "table",
+			columns: cols,
+			rows,
+			partition: byName >= 0 ? byName : keyed >= 0 ? keyed : null
+		};
+	}
+	content(v, path, depth, where) {
+		if (isObj$3(v)) {
+			if (typeof v.kind === "string") {
+				const shape = this.shape(v, path, depth + 1, where, true);
+				return shape ? { shape } : { text: "" };
+			}
+			if (typeof v.tex === "string") return { tex: this.text(v.tex, where) };
+			if ("text" in v) return { text: this.text(v.text, where) };
+		}
+		return { text: this.text(v, where) };
+	}
+	/** The elements of an array-like shape: scalars, or `{id, value, tone, label}`, or shapes nested in their cells. */
+	items(raw, base, depth, where, withFields = false) {
+		if (raw === void 0) return [];
+		if (!Array.isArray(raw)) {
+			this.problems.push(`${where}: expected a list`);
+			return [];
+		}
+		if (raw.length > LIMITS.items) this.problems.push(`${where}: ${raw.length} elements; only ${LIMITS.items} are drawn`);
+		const out = [], used = /* @__PURE__ */ new Set();
+		raw.slice(0, LIMITS.items).forEach((r, i) => {
+			const w = `${where}[${i}]`;
+			if (!this.spend(w)) return;
+			const o = isObj$3(r) && typeof r.kind !== "string" ? r : null;
+			let id = this.id(o?.id, String(i), w);
+			if (used.has(id)) {
+				this.problems.push(`${w}: "${id}" is used twice`);
+				id = String(i);
+			}
+			used.add(id);
+			const path = `${base}.${id}`;
+			this.address(path, w);
+			this.alias(`${base}.${i}`, path);
+			const item = {
+				id,
+				content: o ? "tex" in o ? this.content({ tex: o.tex }, path, depth, w) : this.content(o.value ?? "", path, depth, w) : this.content(r, path, depth, w)
+			};
+			const tone = this.tone(o?.tone, w), label = this.optText(o?.label, w);
+			if (tone) item.tone = tone;
+			if (label !== void 0) item.label = label;
+			if (withFields && o?.fields !== void 0) item.fields = this.fields(o.fields, path, depth, w);
+			out.push(item);
+		});
+		return out;
+	}
+	fields(raw, base, depth, where) {
+		if (raw === void 0) return [];
+		if (!Array.isArray(raw)) {
+			this.problems.push(`${where}.fields: expected a list`);
+			return [];
+		}
+		return raw.slice(0, 12).flatMap((r, i) => {
+			const w = `${where}.fields[${i}]`;
+			if (!this.spend(w)) return [];
+			const o = isObj$3(r) ? r : { value: r };
+			const name = this.optText(o.name, w);
+			const id = this.id(o.id, name && ID$1.test(name) ? name : String(i), w);
+			const path = `${base}.${id}`;
+			this.address(path, w);
+			this.alias(`${base}.${i}`, path);
+			const f = {
+				id,
+				content: this.content(o.value ?? "", path, depth, w)
+			};
+			if (name !== void 0) f.name = name;
+			const tone = this.tone(o.tone, w);
+			if (tone) f.tone = tone;
+			return [f];
+		});
+	}
+	tree(raw, base, depth, where, binary) {
+		const used = /* @__PURE__ */ new Set(), values = /* @__PURE__ */ new Map();
+		const countValues = (raw, d) => {
+			if (raw === null || raw === void 0 || d > 64) return;
+			const n = isObj$3(raw) ? raw : { value: raw };
+			const v = slug$1(typeof n.value === "string" || typeof n.value === "number" ? String(n.value) : "");
+			if (v) values.set(v, (values.get(v) ?? 0) + 1);
+			const kids = binary && !Array.isArray(n.children) ? [n.left, n.right] : n.children;
+			if (Array.isArray(kids)) kids.forEach((k) => countValues(k, d + 1));
+		};
+		countValues(raw, 0);
+		let order = 0;
+		const walk = (n, d, w) => {
+			if (n === null || n === void 0) return null;
+			if (d > 24) {
+				this.problems.push(`${w}: the tree is deeper than 24 levels; the rest is left out`);
+				return null;
+			}
+			if (!this.spend(w)) return null;
+			const o = isObj$3(n) ? n : { value: n };
+			const v = slug$1(typeof o.value === "string" || typeof o.value === "number" ? String(o.value) : "");
+			let id = this.id(o.id, v && values.get(v) === 1 && ID$1.test(v) ? v : `n${order}`, w);
+			order++;
+			if (used.has(id)) {
+				this.problems.push(`${w}: "${id}" is used twice`);
+				id = `n${order - 1}_`;
+			}
+			used.add(id);
+			const path = `${base}.${id}`;
+			this.address(path, w);
+			const node = {
+				id,
+				content: this.content(o.value ?? "", path, depth, w),
+				children: []
+			};
+			const tone = this.tone(o.tone, w), edge = this.optText(o.edge, w);
+			if (tone) node.tone = tone;
+			if (edge !== void 0) node.edge = edge;
+			if (o.end === true) node.end = true;
+			const kids = binary && !Array.isArray(o.children) ? [o.left ?? null, o.right ?? null] : o.children;
+			if (Array.isArray(kids)) {
+				if (binary && kids.length > 2) this.problems.push(`${w}: a binary node has at most two children`);
+				node.children = kids.slice(0, binary ? 2 : 24).map((k, i) => walk(k, d + 1, `${w}.children[${i}]`));
+				if (binary) while (node.children.length < 2) node.children.push(null);
+				if (!binary) node.children = node.children.filter((k) => k !== null);
+			}
+			return node;
+		};
+		return walk(raw, 0, where);
+	}
+	/** A heap is a complete binary tree read off its array: element i has children 2i+1 and 2i+2. */
+	heap(raw, base, depth, where) {
+		const items = this.items(raw, base, depth, where);
+		const node = (i) => {
+			const it = items[i];
+			if (!it) return null;
+			const n = {
+				id: it.id,
+				content: it.content,
+				children: [node(2 * i + 1), node(2 * i + 2)]
+			};
+			if (it.tone) n.tone = it.tone;
+			if (n.children.every((c) => c === null)) n.children = [];
+			return n;
+		};
+		return node(0);
+	}
+	/** A trie from its words: one node per prefix, named by it (`trie.ca`), the root `trie.root`. */
+	trie(raw, base, where) {
+		if (raw.root !== void 0) return this.tree(raw.root, base, 0, `${where}.root`, false);
+		const words = Array.isArray(raw.words) ? raw.words.slice(0, 40).map((w, i) => this.text(w, `${where}.words[${i}]`)) : [];
+		if (!Array.isArray(raw.words)) this.problems.push(`${where}: a trie needs words or a root`);
+		const root = {
+			id: "root",
+			content: { text: "" },
+			children: []
+		};
+		this.address(`${base}.root`, where);
+		for (const word of words) {
+			let at = root, prefix = "";
+			for (const ch of [...word].slice(0, 16)) {
+				prefix += ch;
+				let next = at.children.find((c) => c?.edge === ch);
+				if (!next) {
+					if (!this.spend(where)) return root;
+					const id = slug$1(prefix) || `p${this.addresses.size}`;
+					next = {
+						id,
+						content: { text: ch },
+						edge: ch,
+						children: []
+					};
+					this.address(`${base}.${id}`, where);
+					at.children.push(next);
+				}
+				at = next;
+			}
+			at.end = true;
+		}
+		return root;
+	}
+	graph(raw, base, depth, where) {
+		const directed = raw.directed === true;
+		const nodes = [], ids = /* @__PURE__ */ new Set();
+		(Array.isArray(raw.nodes) ? raw.nodes.slice(0, LIMITS.items) : []).forEach((r, i) => {
+			const w = `${where}.nodes[${i}]`;
+			if (!this.spend(w)) return;
+			const o = isObj$3(r) ? r : { id: r };
+			const id = this.id(o.id, String(i), w);
+			if (ids.has(id)) {
+				this.problems.push(`${w}: "${id}" is used twice`);
+				return;
+			}
+			ids.add(id);
+			const path = `${base}.${id}`;
+			this.address(path, w);
+			const n = {
+				id,
+				content: this.content(o.label ?? o.value ?? id, path, depth, w)
+			};
+			const tone = this.tone(o.tone, w);
+			if (tone) n.tone = tone;
+			if (Array.isArray(o.at) && o.at.length === 2 && o.at.every((x) => typeof x === "number" && Number.isFinite(x))) n.at = [o.at[0], o.at[1]];
+			nodes.push(n);
+		});
+		const edges = [];
+		(Array.isArray(raw.edges) ? raw.edges.slice(0, LIMITS.items * 2) : []).forEach((r, i) => {
+			const w = `${where}.edges[${i}]`;
+			const o = Array.isArray(r) ? {
+				from: r[0],
+				to: r[1],
+				weight: r[2]
+			} : isObj$3(r) ? r : {};
+			const from = String(o.from ?? ""), to = String(o.to ?? "");
+			if (!ids.has(from) || !ids.has(to)) {
+				this.problems.push(`${w}: ${!ids.has(from) ? from : to} is not a node of the graph`);
+				return;
+			}
+			let id = `${from}-${to}`;
+			while (edges.some((e) => e.id === id)) id += "_";
+			this.address(`${base}.${id}`, w);
+			const e = {
+				id,
+				from,
+				to,
+				line: pick(o.line, LINES, "solid"),
+				directed: typeof o.directed === "boolean" ? o.directed : directed
+			};
+			const label = this.optText(o.weight ?? o.label, w), tone = this.tone(o.tone, w);
+			if (label !== void 0) e.label = label;
+			if (tone) e.tone = tone;
+			edges.push(e);
+		});
+		return {
+			id: "",
+			kind: "graph",
+			nodes,
+			edges,
+			directed,
+			layout: pick(raw.layout, [
+				"layered",
+				"circle",
+				"grid",
+				"row"
+			], nodes.some((n) => n.at) ? "grid" : "layered"),
+			dir: pick(raw.dir, ["down", "right"], "down")
+		};
+	}
+	/**
+	* One shape. `path` is its address: its own id at the top or in a group, the cell's address when nested in one.
+	*/
+	shape(raw, path, depth, where, nested = false) {
+		if (!isObj$3(raw)) {
+			this.problems.push(`${where}: expected a shape object`);
+			return null;
+		}
+		if (depth > LIMITS.depth) {
+			this.problems.push(`${where}: nested deeper than ${LIMITS.depth}; left out`);
+			return null;
+		}
+		const kind = raw.kind;
+		if (!KINDS$1.includes(kind)) {
+			this.problems.push(`${where}: unknown kind ${JSON.stringify(raw.kind)}`);
+			return null;
+		}
+		if (!this.spend(where)) return null;
+		if (!nested) {
+			if (raw.id === void 0 && kind !== "group" && kind !== "text") this.problems.push(`${where}: a ${kind} needs an id`);
+			path = this.id(raw.id, path, where);
+			this.address(path, where);
+		}
+		const w = `${where}(${path})`;
+		const common = { id: path };
+		const label = this.optText(raw.label, w), note = this.optText(raw.note, w), tone = this.tone(raw.tone, w);
+		if (label !== void 0) common.label = label;
+		if (raw.labelAt === "left") common.labelAt = "left";
+		if (note !== void 0) common.note = note;
+		if (tone) common.tone = tone;
+		for (const k of ["at", "span"]) {
+			const v = raw[k];
+			if (Array.isArray(v) && v.length === 2 && v.every((x) => Number.isInteger(x) && x >= 0 && x < 64)) common[k] = [v[0], v[1]];
+		}
+		const indices = (v, dflt) => v === true ? 0 : typeof v === "number" && Number.isInteger(v) ? v : v === false ? null : dflt;
+		switch (kind) {
+			case "value": return {
+				...common,
+				kind,
+				...raw.value !== void 0 || raw.tex !== void 0 ? { content: this.content(raw.tex !== void 0 ? { tex: raw.tex } : raw.value, path, depth, w) } : {}
+			};
+			case "text": return {
+				...common,
+				kind,
+				content: this.content(raw.tex !== void 0 ? { tex: raw.tex } : { text: raw.text ?? "" }, path, depth, w),
+				size: pick(raw.size, [
+					"sm",
+					"md",
+					"lg"
+				], "md")
+			};
+			case "box": {
+				const box = {
+					...common,
+					kind,
+					shape: pick(raw.shape, [
+						"rect",
+						"round",
+						"pill",
+						"circle"
+					], "round"),
+					fields: this.fields(raw.fields, path, depth, w),
+					dir: pick(raw.dir, ["row", "column"], "row")
+				};
+				if (raw.title !== void 0) box.title = this.content(isObj$3(raw.title) ? raw.title : { text: raw.title }, path, depth, w);
+				const text = this.optText(raw.text, w);
+				if (text !== void 0) box.text = text;
+				return box;
+			}
+			case "group": {
+				const items = Array.isArray(raw.items) ? raw.items : [];
+				if (!Array.isArray(raw.items)) this.problems.push(`${w}: a group needs items`);
+				const g = {
+					...common,
+					kind,
+					items: items.flatMap((r, i) => {
+						const s = this.shape(r, `${path || "item"}${i}`, depth + 1, `${w}.items[${i}]`);
+						return s ? [s] : [];
+					}),
+					layout: pick(raw.layout, [
+						"row",
+						"column",
+						"grid"
+					], items.some((r) => isObj$3(r) && Array.isArray(r.at)) ? "grid" : "column"),
+					gap: pick(raw.gap, [
+						"sm",
+						"md",
+						"lg"
+					], "md") === "sm" ? 12 : raw.gap === "lg" ? 44 : 26,
+					align: pick(raw.align, [
+						"start",
+						"center",
+						"end"
+					], "center"),
+					frame: raw.frame === true
+				};
+				const title = this.optText(raw.title, w);
+				if (title !== void 0) g.title = title;
+				if (typeof raw.columns === "number" && Number.isInteger(raw.columns) && raw.columns > 0) g.columns = Math.min(raw.columns, 12);
+				return g;
+			}
+			case "string": {
+				const chars = typeof raw.text === "string" ? [...raw.text].slice(0, LIMITS.items) : null;
+				return {
+					...common,
+					kind,
+					items: this.items(chars ?? raw.items, path, depth, w),
+					indices: indices(raw.indices, 0),
+					dir: "row"
+				};
+			}
+			case "array":
+			case "set":
+			case "stack":
+			case "queue":
+			case "deque": return {
+				...common,
+				kind,
+				items: this.items(raw.items, path, depth, w),
+				indices: indices(raw.indices, kind === "array" ? 0 : null),
+				dir: pick(raw.dir, ["row", "column"], kind === "stack" ? "column" : "row")
+			};
+			case "matrix": {
+				const rows = Array.isArray(raw.rows) ? raw.rows.slice(0, 24) : [];
+				const m = {
+					...common,
+					kind,
+					rows: rows.map((row, r) => {
+						this.address(`${path}.${r}`, w);
+						return (Array.isArray(row) ? row.slice(0, 24) : []).map((cell, c) => {
+							const cp = `${path}.${r}.${c}`;
+							this.address(cp, w);
+							this.spend(w);
+							const o = isObj$3(cell) && typeof cell.kind !== "string" ? cell : null;
+							const it = {
+								id: String(c),
+								content: this.content(o ? o.value ?? "" : cell, cp, depth, `${w}.rows[${r}][${c}]`)
+							};
+							const t = this.tone(o?.tone, w);
+							if (t) it.tone = t;
+							return it;
+						});
+					}),
+					indices: raw.indices !== false
+				};
+				for (const k of ["rowLabels", "colLabels"]) if (Array.isArray(raw[k])) m[k] = raw[k].slice(0, 24).map((x, i) => this.text(x, `${w}.${k}[${i}]`));
+				return m;
+			}
+			case "table": return this.table(raw, path, depth, w, common);
+			case "map": {
+				const used = /* @__PURE__ */ new Set();
+				const list = Array.isArray(raw.entries) ? raw.entries : isObj$3(raw.entries) ? Object.entries(raw.entries).map(([key, value]) => ({
+					key,
+					value
+				})) : [];
+				if (raw.entries !== void 0 && !list.length && !Array.isArray(raw.entries)) this.problems.push(`${w}: entries should be a list of {key, value}`);
+				return {
+					...common,
+					kind,
+					entries: list.slice(0, LIMITS.items).flatMap((r, i) => {
+						const ew = `${w}.entries[${i}]`;
+						if (!this.spend(ew)) return [];
+						const o = isObj$3(r) ? r : { key: r };
+						const keyText = typeof o.key === "string" || typeof o.key === "number" ? slug$1(String(o.key)) : "";
+						let id = this.id(o.id, keyText && ID$1.test(keyText) && !used.has(keyText) ? keyText : String(i), ew);
+						if (used.has(id)) {
+							this.problems.push(`${ew}: "${id}" is used twice`);
+							id = `${i}`;
+						}
+						used.add(id);
+						const ep = `${path}.${id}`;
+						this.address(ep, ew);
+						this.alias(`${path}.${i}`, ep);
+						this.address(`${ep}.key`, ew);
+						this.address(`${ep}.value`, ew);
+						const e = {
+							id,
+							key: this.content(o.key ?? "", `${ep}.key`, depth, ew),
+							value: this.content(o.value ?? "", `${ep}.value`, depth, ew)
+						};
+						const t = this.tone(o.tone, ew);
+						if (t) e.tone = t;
+						return [e];
+					}),
+					dir: pick(raw.dir, ["row", "column"], "column"),
+					header: raw.header === false ? null : Array.isArray(raw.header) && raw.header.length === 2 ? [this.text(raw.header[0], w), this.text(raw.header[1], w)] : ["key", "value"]
+				};
+			}
+			case "list": {
+				const l = {
+					...common,
+					kind,
+					items: this.items(raw.items ?? raw.nodes, path, depth, w, true),
+					doubly: raw.doubly === true,
+					nil: raw.null !== false
+				};
+				for (const k of ["head", "tail"]) {
+					const v = raw[k];
+					if (v === true || v === void 0 && raw.doubly === true) l[k] = k;
+					else if (typeof v === "string") l[k] = this.text(v, w);
+				}
+				return l;
+			}
+			case "tree": return {
+				...common,
+				kind,
+				root: this.tree(raw.root, path, depth, `${w}.root`, raw.binary === true),
+				binary: raw.binary === true
+			};
+			case "heap": return {
+				...common,
+				kind,
+				root: this.heap(raw.items, path, depth, w),
+				binary: true
+			};
+			case "trie": return {
+				...common,
+				kind,
+				root: this.trie(raw, path, w),
+				binary: false
+			};
+			case "graph": {
+				const g = this.graph(raw, path, depth, w);
+				return g ? {
+					...g,
+					...common
+				} : null;
+			}
+		}
+	}
+	ends(v, where) {
+		const list = Array.isArray(v) ? v : [v];
+		const out = [];
+		for (const x of list.slice(0, 24)) {
+			const p = typeof x === "string" ? this.addresses.get(x) : void 0;
+			if (p) out.push(p);
+			else this.problems.push(`${where}: ${JSON.stringify(x)} is not an address in this diagram`);
+		}
+		return out;
+	}
+};
+/** Check and normalize authored structure JSON. Never throws: what is unsound is dropped and listed in `problems`. */
+function normalizeDiagram(raw) {
+	const b = new Builder();
+	if (!isObj$3(raw)) return {
+		diagram: null,
+		addresses: b.addresses,
+		problems: ["the structure is not an object"],
+		connections: /* @__PURE__ */ new Map()
+	};
+	const items = Array.isArray(raw.items) ? raw.items : [];
+	if (!items.length) b.problems.push("the structure has no items");
+	const diagram = {
+		root: b.shape({
+			kind: "group",
+			items,
+			layout: raw.layout,
+			gap: raw.gap ?? "lg",
+			align: raw.align,
+			columns: raw.columns
+		}, "", 0, "items", true),
+		links: [],
+		pointers: [],
+		ranges: [],
+		highlights: [],
+		given: []
+	};
+	const connections = /* @__PURE__ */ new Map();
+	/** A connection's id: its own when it names something new, else its kind and position. */
+	const connectionId = (v, kind, i, where) => {
+		let id = v === void 0 ? "" : b.id(v, "", where);
+		if (id && (b.addresses.has(id) || connections.has(id))) {
+			b.problems.push(`${where}: "${id}" is used twice`);
+			id = "";
+		}
+		if (!id) {
+			id = `${kind}-${i}`;
+			for (let k = 1; b.addresses.has(id) || connections.has(id); k++) id = `${kind}-${i}-${k}`;
+		}
+		return id;
+	};
+	const title = b.optText(raw.title, "title"), caption = b.optText(raw.caption, "caption");
+	if (title !== void 0) diagram.title = title;
+	if (caption !== void 0) diagram.caption = caption;
+	const list = (k) => {
+		const v = raw[k];
+		if (v === void 0) return [];
+		if (!Array.isArray(v)) {
+			b.problems.push(`${k}: expected a list`);
+			return [];
+		}
+		if (v.length > 200) b.problems.push(`${k}: only the first 200 are drawn`);
+		return v.slice(0, 200).filter((x, i) => isObj$3(x) || (b.problems.push(`${k}[${i}]: expected an object`), false));
+	};
+	list("links").forEach((o, i) => {
+		const w = `links[${i}]`;
+		const from = b.ends(o.from, `${w}.from`), to = b.ends(o.to, `${w}.to`);
+		if (!from.length || !to.length) return;
+		const link = {
+			id: connectionId(o.id, "link", i, w),
+			from,
+			to,
+			line: pick(o.line, LINES, "solid"),
+			arrow: pick(o.arrow, ARROWS, "end"),
+			route: pick(o.route, [
+				"auto",
+				"straight",
+				"curved",
+				"orthogonal"
+			], "auto")
+		};
+		const label = b.optText(o.label, w), tone = b.tone(o.tone, w), fs = optPick(o.fromSide, SIDES$1), ts = optPick(o.toSide, SIDES$1);
+		if (label !== void 0) link.label = label;
+		if (tone) link.tone = tone;
+		if (fs) link.fromSide = fs;
+		if (ts) link.toSide = ts;
+		connections.set(link.id, [...from, ...to]);
+		diagram.links.push(link);
+	});
+	list("pointers").forEach((o, i) => {
+		const w = `pointers[${i}]`, [to] = b.ends(o.to, `${w}.to`);
+		if (!to) return;
+		const p = {
+			id: connectionId(o.id, "pointer", i, w),
+			to,
+			label: b.text(o.label ?? "", w),
+			side: pick(o.side, SIDES$1, "top")
+		};
+		const tone = b.tone(o.tone, w);
+		if (tone) p.tone = tone;
+		connections.set(p.id, [to]);
+		diagram.pointers.push(p);
+	});
+	list("ranges").forEach((o, i) => {
+		const w = `ranges[${i}]`, [from] = b.ends(o.from, `${w}.from`), [to] = b.ends(o.to ?? o.from, `${w}.to`);
+		if (!from || !to) return;
+		const r = {
+			id: connectionId(o.id, "range", i, w),
+			from,
+			to,
+			side: pick(o.side, SIDES$1, "bottom"),
+			style: pick(o.style, [
+				"bracket",
+				"box",
+				"shade"
+			], "bracket")
+		};
+		const label = b.optText(o.label, w), tone = b.tone(o.tone, w);
+		if (label !== void 0) r.label = label;
+		if (tone) r.tone = tone;
+		connections.set(r.id, [from, to]);
+		diagram.ranges.push(r);
+	});
+	list("highlights").forEach((o, i) => {
+		const w = `highlights[${i}]`, targets = b.ends(o.targets ?? o.target, `${w}.targets`);
+		if (targets.length) diagram.highlights.push({
+			targets,
+			tone: pick(o.tone, TONES$1, "accent"),
+			style: pick(o.style, ["fill", "outline"], "fill")
+		});
+	});
+	if (raw.given !== void 0) {
+		const given = Array.isArray(raw.given) ? raw.given : [raw.given];
+		for (const g of given.slice(0, 200)) {
+			const id = typeof g === "string" ? b.addresses.get(g) ?? (connections.has(g) ? g : void 0) : void 0;
+			if (id) diagram.given.push(id);
+			else b.problems.push(`given: ${JSON.stringify(g)} is not an element of this diagram`);
+		}
+	}
+	return {
+		diagram,
+		addresses: b.addresses,
+		problems: b.problems,
+		connections
+	};
+}
+/** Every address in the diagram (aliases left out). */
+var addressesOf = (n) => [...n.addresses].filter(([k, v]) => k === v).map(([k]) => k);
+/** What can be referred to on its own, and so revealed (Visual Cue): every address, and every connection. */
+var elementIds = (n) => [...addressesOf(n), ...n.connections.keys()];
+//#endregion
+//#region src/structure/geometry.ts
+var union = (a, b) => {
+	if (!a) return { ...b };
+	const x = Math.min(a.x, b.x), y = Math.min(a.y, b.y);
+	return {
+		x,
+		y,
+		w: Math.max(a.x + a.w, b.x + b.w) - x,
+		h: Math.max(a.y + a.h, b.y + b.h) - y
+	};
+};
+var inflate = (r, d) => ({
+	x: r.x - d,
+	y: r.y - d,
+	w: r.w + 2 * d,
+	h: r.h + 2 * d
+});
+var center = (r) => ({
+	x: r.x + r.w / 2,
+	y: r.y + r.h / 2
+});
+var overlaps$1 = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+var contains = (a, b) => b.x >= a.x - .5 && b.y >= a.y - .5 && b.x + b.w <= a.x + a.w + .5 && b.y + b.h <= a.y + a.h + .5;
+var dist = (a, b) => Math.hypot(b.x - a.x, b.y - a.y);
+/** Does the segment a→b pass through the rect (Liang–Barsky)? */
+function segmentHits(a, b, r) {
+	let t0 = 0, t1 = 1;
+	const dx = b.x - a.x, dy = b.y - a.y;
+	const p = [
+		-dx,
+		dx,
+		-dy,
+		dy
+	], q = [
+		a.x - r.x,
+		r.x + r.w - a.x,
+		a.y - r.y,
+		r.y + r.h - a.y
+	];
+	for (let i = 0; i < 4; i++) {
+		if (p[i] === 0) {
+			if (q[i] < 0) return false;
+			continue;
+		}
+		const t = q[i] / p[i];
+		if (p[i] < 0) {
+			if (t > t1) return false;
+			if (t > t0) t0 = t;
+		} else {
+			if (t < t0) return false;
+			if (t < t1) t1 = t;
+		}
+	}
+	return t1 - t0 > 1e-6;
+}
+/** Do two segments cross (properly, not merely touch at an end)? */
+function segmentsCross(a, b, c, d) {
+	const o = (p, q, r) => Math.sign((q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x));
+	return o(a, b, c) * o(a, b, d) < 0 && o(c, d, a) * o(c, d, b) < 0;
+}
+/** Where the ray from inside `r` toward `toward` leaves its outline (the circle, for a round anchor). */
+function boundaryPoint(r, toward) {
+	const c = center(r), dx = toward.x - c.x, dy = toward.y - c.y;
+	if (!dx && !dy) return c;
+	if (r.round) {
+		const k = Math.min(r.w, r.h) / 2 / Math.hypot(dx, dy);
+		return {
+			x: c.x + dx * k,
+			y: c.y + dy * k
+		};
+	}
+	const k = Math.min(dx ? r.w / 2 / Math.abs(dx) : Infinity, dy ? r.h / 2 / Math.abs(dy) : Infinity);
+	return {
+		x: c.x + dx * k,
+		y: c.y + dy * k
+	};
+}
+/** A polyline drawn with its corners rounded. */
+function roundedPath(pts, radius = 8) {
+	if (pts.length < 2) return "";
+	const f = (n) => Math.round(n * 10) / 10;
+	let d = `M${f(pts[0].x)},${f(pts[0].y)}`;
+	for (let i = 1; i < pts.length - 1; i++) {
+		const p = pts[i - 1], q = pts[i], n = pts[i + 1];
+		const r = Math.min(radius, dist(p, q) / 2, dist(q, n) / 2);
+		const a = {
+			x: q.x + (p.x - q.x) * r / (dist(p, q) || 1),
+			y: q.y + (p.y - q.y) * r / (dist(p, q) || 1)
+		};
+		const b = {
+			x: q.x + (n.x - q.x) * r / (dist(q, n) || 1),
+			y: q.y + (n.y - q.y) * r / (dist(q, n) || 1)
+		};
+		d += ` L${f(a.x)},${f(a.y)} Q${f(q.x)},${f(q.y)} ${f(b.x)},${f(b.y)}`;
+	}
+	const last = pts[pts.length - 1];
+	return d + ` L${f(last.x)},${f(last.y)}`;
+}
+/** A cubic Bézier, sampled into a polyline (for hit tests and for where its label goes). */
+function sampleCubic(p0, c0, c1, p1, n = 24) {
+	const out = [];
+	for (let i = 0; i <= n; i++) {
+		const t = i / n, u = 1 - t;
+		out.push({
+			x: u * u * u * p0.x + 3 * u * u * t * c0.x + 3 * u * t * t * c1.x + t * t * t * p1.x,
+			y: u * u * u * p0.y + 3 * u * u * t * c0.y + 3 * u * t * t * c1.y + t * t * t * p1.y
+		});
+	}
+	return out;
+}
+/** The point a fraction of the way along a polyline (halfway by default), and the direction there. */
+function midway(pts, fraction = .5) {
+	let left = pts.slice(1).reduce((s, p, i) => s + dist(pts[i], p), 0) * fraction;
+	for (let i = 1; i < pts.length; i++) {
+		const a = pts[i - 1], b = pts[i], d = dist(a, b);
+		if (d >= left && d > 0) return {
+			at: {
+				x: a.x + (b.x - a.x) * left / d,
+				y: a.y + (b.y - a.y) * left / d
+			},
+			dx: (b.x - a.x) / d,
+			dy: (b.y - a.y) / d
+		};
+		left -= d;
+	}
+	return {
+		at: pts[0] ?? {
+			x: 0,
+			y: 0
+		},
+		dx: 1,
+		dy: 0
+	};
+}
+//#endregion
+//#region src/structure/route.ts
+var NORMAL = {
+	top: {
+		x: 0,
+		y: -1
+	},
+	bottom: {
+		x: 0,
+		y: 1
+	},
+	left: {
+		x: -1,
+		y: 0
+	},
+	right: {
+		x: 1,
+		y: 0
+	}
+};
+var SIDES = [
+	"top",
+	"bottom",
+	"left",
+	"right"
+];
+var STUB = 14;
+/** A point on a side of an anchor, `offset` along it from the middle. */
+function port(a, side, offset = 0) {
+	const c = center(a);
+	if (a.round) {
+		const n = NORMAL[side], r = a.w / 2;
+		return {
+			x: c.x + n.x * r + (n.y ? offset : 0),
+			y: c.y + n.y * r + (n.x ? offset : 0)
+		};
+	}
+	switch (side) {
+		case "top": return {
+			x: c.x + offset,
+			y: a.y
+		};
+		case "bottom": return {
+			x: c.x + offset,
+			y: a.y + a.h
+		};
+		case "left": return {
+			x: a.x,
+			y: c.y + offset
+		};
+		case "right": return {
+			x: a.x + a.w,
+			y: c.y + offset
+		};
+	}
+}
+/** Do two axis-parallel segments run side by side, closer than a link's width apart? */
+function alongside(a, b, c, d) {
+	const near = 9, overlap = 12;
+	if (a.x === b.x && c.x === d.x && Math.abs(a.x - c.x) < near) return Math.min(Math.max(a.y, b.y), Math.max(c.y, d.y)) - Math.max(Math.min(a.y, b.y), Math.min(c.y, d.y)) > overlap;
+	if (a.y === b.y && c.y === d.y && Math.abs(a.y - c.y) < near) return Math.min(Math.max(a.x, b.x), Math.max(c.x, d.x)) - Math.max(Math.min(a.x, b.x), Math.min(c.x, d.x)) > overlap;
+	return false;
+}
+/** An end's own small marks: its index, its pointer label. */
+var own = (owner, end) => owner.startsWith(end + "#");
+var related = (owner, end) => owner === end || owner.startsWith(end + ".") || end.startsWith(owner + ".");
+/** Drop points that lie on a straight line between their neighbors. */
+function simplify(pts) {
+	const out = [];
+	for (const p of pts) {
+		if (out.length && dist(out[out.length - 1], p) < .5) continue;
+		if (out.length >= 2) {
+			const a = out[out.length - 2], b = out[out.length - 1];
+			if (Math.abs((b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x)) < .5) {
+				out[out.length - 1] = p;
+				continue;
+			}
+		}
+		out.push(p);
+	}
+	return out;
+}
+function routeLinks(links, anchors, obstacles, measure) {
+	const pairs = links.flatMap((l) => l.from.flatMap((f) => l.to.map((t) => ({
+		link: l,
+		from: f,
+		to: t
+	})))).filter((p) => anchors.has(p.from) && anchors.has(p.to) && p.from !== p.to);
+	const drawn = [];
+	const labels = [];
+	const cost = (pts, from, to) => {
+		let c = 0, bends = 0;
+		for (let i = 1; i < pts.length; i++) c += dist(pts[i - 1], pts[i]);
+		bends = Math.max(0, pts.length - 2);
+		const a = anchors.get(from), b = anchors.get(to);
+		for (let i = 1; i < pts.length; i++) {
+			const p = pts[i - 1], q = pts[i];
+			for (const o of obstacles) {
+				if (related(o.owner, from) || related(o.owner, to) || !segmentHits(p, q, inflate(o, 3))) continue;
+				c += own(o.owner, from) || own(o.owner, to) ? 120 : 900;
+			}
+			if (i > 1 && segmentHits(p, q, inflate(a, -1))) c += 900;
+			if (i < pts.length - 1 && segmentHits(p, q, inflate(b, -1))) c += 900;
+			for (const other of drawn) for (let j = 1; j < other.length; j++) {
+				const r = other[j - 1], t = other[j];
+				if (segmentsCross(p, q, r, t)) c += 30;
+				else if (alongside(p, q, r, t)) c += 80;
+			}
+			for (const r of labels) if (segmentHits(p, q, r)) c += 200;
+		}
+		return c + bends * 16;
+	};
+	const straight = (a, b) => [boundaryPoint(a, center(b)), boundaryPoint(b, center(a))];
+	const curved = (a, b, sa, sb, oa, ob) => {
+		const p0 = port(a, sa, oa), p1 = port(b, sb, ob), d = Math.max(30, dist(p0, p1) * .4);
+		return [
+			p0,
+			{
+				x: p0.x + NORMAL[sa].x * d,
+				y: p0.y + NORMAL[sa].y * d
+			},
+			{
+				x: p1.x + NORMAL[sb].x * d,
+				y: p1.y + NORMAL[sb].y * d
+			},
+			p1
+		];
+	};
+	/** Right-angled routes from side `sa` of a to side `sb` of b: L-shapes, Z-shapes, and detours around. */
+	/** How far a link runs straight out of a side before turning: past the end's own marks there (its index). */
+	const stubFor = (a, side, p, end) => {
+		const n = NORMAL[side];
+		let len = STUB;
+		for (const o of obstacles) {
+			if (!o.owner.startsWith(end + "#")) continue;
+			if (!overlaps$1(n.y ? {
+				x: p.x - 3,
+				y: n.y > 0 ? p.y : p.y - 40,
+				w: 6,
+				h: 40
+			} : {
+				x: n.x > 0 ? p.x : p.x - 40,
+				y: p.y - 3,
+				w: 40,
+				h: 6
+			}, o)) continue;
+			const far = n.y > 0 ? o.y + o.h - p.y : n.y < 0 ? p.y - o.y : n.x > 0 ? o.x + o.w - p.x : p.x - o.x;
+			len = Math.max(len, far + 8);
+		}
+		return len;
+	};
+	const orthogonal = (a, b, sa, sb, oa, ob, from, to) => {
+		const p0 = port(a, sa, oa), p1 = port(b, sb, ob), s0 = stubFor(a, sa, p0, from), s1 = stubFor(b, sb, p1, to);
+		const q0 = {
+			x: p0.x + NORMAL[sa].x * s0,
+			y: p0.y + NORMAL[sa].y * s0
+		}, q1 = {
+			x: p1.x + NORMAL[sb].x * s1,
+			y: p1.y + NORMAL[sb].y * s1
+		};
+		const ys = [
+			q0.y,
+			q1.y,
+			(q0.y + q1.y) / 2
+		], xs = [
+			q0.x,
+			q1.x,
+			(q0.x + q1.x) / 2
+		];
+		const box = [
+			a,
+			b,
+			...obstacles
+		].reduce((r, o) => ({
+			x0: Math.min(r.x0, o.x),
+			y0: Math.min(r.y0, o.y),
+			x1: Math.max(r.x1, o.x + o.w),
+			y1: Math.max(r.y1, o.y + o.h)
+		}), {
+			x0: Infinity,
+			y0: Infinity,
+			x1: -Infinity,
+			y1: -Infinity
+		});
+		ys.push(Math.min(a.y, b.y) - STUB - 6, Math.max(a.y + a.h, b.y + b.h) + STUB + 6, box.y0 - 12, box.y1 + 12);
+		xs.push(Math.min(a.x, b.x) - STUB - 6, Math.max(a.x + a.w, b.x + b.w) + STUB + 6, box.x0 - 12, box.x1 + 12);
+		const routes = [[
+			p0,
+			q0,
+			{
+				x: q1.x,
+				y: q0.y
+			},
+			q1,
+			p1
+		], [
+			p0,
+			q0,
+			{
+				x: q0.x,
+				y: q1.y
+			},
+			q1,
+			p1
+		]];
+		for (const y of ys) routes.push([
+			p0,
+			q0,
+			{
+				x: q0.x,
+				y
+			},
+			{
+				x: q1.x,
+				y
+			},
+			q1,
+			p1
+		]);
+		for (const x of xs) routes.push([
+			p0,
+			q0,
+			{
+				x,
+				y: q0.y
+			},
+			{
+				x,
+				y: q1.y
+			},
+			q1,
+			p1
+		]);
+		for (const x of xs) for (const y of ys) if (NORMAL[sa].x) routes.push([
+			p0,
+			q0,
+			{
+				x,
+				y: q0.y
+			},
+			{
+				x,
+				y
+			},
+			{
+				x: q1.x,
+				y
+			},
+			q1,
+			p1
+		]);
+		else routes.push([
+			p0,
+			q0,
+			{
+				x: q0.x,
+				y
+			},
+			{
+				x,
+				y
+			},
+			{
+				x,
+				y: q1.y
+			},
+			q1,
+			p1
+		]);
+		const dot = (p, q, n) => (q.x - p.x) * n.x + (q.y - p.y) * n.y;
+		return routes.filter((r) => dot(r[1], r[2], NORMAL[sa]) >= -.5 && dot(r[r.length - 3], r[r.length - 2], NORMAL[sb]) <= .5).map(simplify).filter((r) => r.length >= 2);
+	};
+	const choose = (from, to, link, fixed) => {
+		const a = anchors.get(from), b = anchors.get(to);
+		const cands = [];
+		if (!fixed && (link.route === "auto" || link.route === "straight") && !link.fromSide && !link.toSide) {
+			const s = straight(a, b);
+			cands.push({
+				pts: s,
+				kind: "line",
+				cost: cost(s, from, to) - (link.route === "straight" ? 1e6 : 6)
+			});
+		}
+		const sideList = (forced, fx) => fx ? [fx] : forced ? [forced] : SIDES;
+		for (const sa of sideList(link.fromSide, fixed?.sa)) for (const sb of sideList(link.toSide, fixed?.sb)) {
+			const oa = fixed?.oa ?? 0, ob = fixed?.ob ?? 0;
+			const ca = center(a), cb = center(b);
+			const facing = (s, from, to) => NORMAL[s].x * (to.x - from.x) + NORMAL[s].y * (to.y - from.y) > -10;
+			if (!link.fromSide && !fixed && !facing(sa, ca, cb)) continue;
+			if (!link.toSide && !fixed && !facing(sb, cb, ca)) continue;
+			if (link.route === "auto" || link.route === "curved") {
+				const c = curved(a, b, sa, sb, oa, ob), sampled = sampleCubic(c[0], c[1], c[2], c[3], 20);
+				cands.push({
+					pts: c,
+					kind: "cubic",
+					cost: cost(sampled, from, to) + 10 - (link.route === "curved" ? 1e6 : 0),
+					sides: [sa, sb]
+				});
+			}
+			if (link.route === "auto" || link.route === "orthogonal") for (const r of orthogonal(a, b, sa, sb, oa, ob, from, to)) cands.push({
+				pts: r,
+				kind: "round",
+				cost: cost(r, from, to) - (link.route === "orthogonal" ? 1e6 : 0),
+				sides: [sa, sb]
+			});
+		}
+		if (!cands.length) return {
+			pts: straight(a, b),
+			kind: "line",
+			cost: 0
+		};
+		return cands.reduce((best, c) => c.cost < best.cost ? c : best);
+	};
+	const first = pairs.map((p) => ({
+		...p,
+		c: choose(p.from, p.to, p.link)
+	}));
+	const users = /* @__PURE__ */ new Map();
+	first.forEach((f, i) => {
+		if (!f.c.sides) return;
+		for (const [end, side] of [[f.from, f.c.sides[0]], [f.to, f.c.sides[1]]]) {
+			const k = `${end}|${side}`;
+			users.set(k, [...users.get(k) ?? [], i]);
+		}
+	});
+	const offsetFor = (i, end, side) => {
+		const list = users.get(`${end}|${side}`) ?? [];
+		if (list.length < 2) return 0;
+		const a = anchors.get(end), room = (side === "top" || side === "bottom" ? a.w : a.h) * .6;
+		const other = (j) => {
+			const f = first[j], o = center(anchors.get(f.from === end ? f.to : f.from));
+			return side === "top" || side === "bottom" ? o.x : o.y;
+		};
+		const sorted = [...list].sort((x, y) => other(x) - other(y));
+		const step = Math.min(12, room / (list.length - 1));
+		return (sorted.indexOf(i) - (list.length - 1) / 2) * step;
+	};
+	const prims = [];
+	const labelled = /* @__PURE__ */ new Set();
+	first.forEach((f, i) => {
+		let c = f.c;
+		if (c.sides) {
+			const oa = offsetFor(i, f.from, c.sides[0]), ob = offsetFor(i, f.to, c.sides[1]);
+			if (oa || ob) c = choose(f.from, f.to, f.link, {
+				sa: c.sides[0],
+				sb: c.sides[1],
+				oa,
+				ob
+			});
+		}
+		const pts = c.kind === "cubic" ? sampleCubic(c.pts[0], c.pts[1], c.pts[2], c.pts[3], 20) : c.pts;
+		drawn.push(pts);
+		const cls = `sv-link line-${f.link.line}${f.link.tone ? ` tone-${f.link.tone}` : ""}`;
+		const kind = c.kind === "cubic" ? "cubic" : c.kind;
+		const withEnd = (path, k) => f.link.arrow === "end" || f.link.arrow === "both" ? arrowPrims(path, cls, 7, k) : [{
+			t: "path",
+			pts: path,
+			kind: k,
+			cls
+		}];
+		let out = withEnd(c.pts, kind);
+		if (f.link.arrow === "start" || f.link.arrow === "both") {
+			const head = arrowPrims([...out[0].t === "path" ? out[0].pts : c.pts].reverse(), cls, 7, kind);
+			out = [
+				{
+					...head[0],
+					pts: [...head[0].pts].reverse()
+				},
+				...out.slice(1),
+				head[1]
+			];
+		}
+		for (const p of out) p.own = f.link.id;
+		prims.push(...out);
+		if (f.link.label !== void 0 && !labelled.has(f.link)) {
+			labelled.add(f.link);
+			const size = 11, w = measure.text(f.link.label, size) + 8, h = size * 1.4;
+			const box = (at, dx, dy) => ({
+				x: at.x - w / 2 + dx,
+				y: at.y - h / 2 + dy,
+				w,
+				h
+			});
+			const clear = (r) => !obstacles.some((o) => overlaps$1(r, inflate(o, 2))) && !labels.some((l) => overlaps$1(r, inflate(l, 2)));
+			let r = box(midway(pts).at, 0, 0);
+			search: for (const t of [
+				.5,
+				.35,
+				.65,
+				.2,
+				.8
+			]) {
+				const at = midway(pts, t).at;
+				for (const [dx, dy] of [
+					[0, 0],
+					[0, -12.32],
+					[0, h * .8],
+					[w / 2 + 6, 0],
+					[-w / 2 - 6, 0]
+				]) {
+					const c = box(at, dx, dy);
+					if (clear(c)) {
+						r = c;
+						break search;
+					}
+				}
+			}
+			labels.push(r);
+			prims.push({
+				t: "rect",
+				...r,
+				r: 3,
+				cls: "sv-label-bg",
+				own: f.link.id
+			}, {
+				t: "text",
+				x: r.x + w / 2,
+				y: r.y + h / 2,
+				text: f.link.label,
+				size,
+				cls: `sv-link-label${f.link.tone ? ` tone-${f.link.tone}` : ""}`,
+				anchor: "middle",
+				own: f.link.id
+			});
+		}
+	});
+	return prims;
+}
+//#endregion
+//#region src/structure/layout.ts
+/** Whose a primitive is (see `Prim.own`); '' is the diagram's own, always shown. */
+var ownerOf = (p) => p.own ?? p.id ?? "";
+/** Claims what isn't claimed yet, from `from` on: the primitives just drawn for `own`. */
+function stamp(prims, own, from = 0) {
+	for (let i = from; i < prims.length; i++) {
+		const p = prims[i];
+		if (p.own === void 0 && !p.id) p.own = own;
+	}
+}
+/** Claims them all, from `from` on, whatever claimed them before. */
+function claim(prims, own, from = 0) {
+	for (let i = from; i < prims.length; i++) prims[i].own = own;
+}
+/** A measure for where there is no font to ask (tests, a server): an average glyph width. */
+var estimateMeasure = { text: (s, size) => [...s].length * size * .56 };
+var CELL = 34;
+var GAP = 5;
+var FONT = 13;
+var SMALL = 11;
+var LABEL_GAP = 6;
+var toneCls = (t) => t ? ` tone-${t}` : "";
+/** A laid-out piece in its own coordinates, origin top-left; `add` places one piece inside another. */
+var Laid = class {
+	constructor() {
+		this.w = 0;
+		this.h = 0;
+		this.prims = [];
+		this.anchors = /* @__PURE__ */ new Map();
+		this.obstacles = [];
+	}
+	add(o, dx, dy) {
+		for (const p of o.prims) this.prims.push(shiftPrim(p, dx, dy));
+		for (const [k, a] of o.anchors) this.anchors.set(k, {
+			...a,
+			x: a.x + dx,
+			y: a.y + dy
+		});
+		for (const b of o.obstacles) this.obstacles.push({
+			...b,
+			x: b.x + dx,
+			y: b.y + dy
+		});
+		this.w = Math.max(this.w, dx + o.w);
+		this.h = Math.max(this.h, dy + o.h);
+		return this;
+	}
+	/** Grow to hold everything drawn, including what reaches past the origin. */
+	fit() {
+		const b = primBounds(this.prims);
+		if (b) {
+			this.w = Math.max(this.w, b.x + b.w);
+			this.h = Math.max(this.h, b.y + b.h);
+		}
+		return this;
+	}
+};
+function shiftPrim(p, dx, dy) {
+	switch (p.t) {
+		case "circle": return {
+			...p,
+			cx: p.cx + dx,
+			cy: p.cy + dy
+		};
+		case "path": return {
+			...p,
+			pts: p.pts.map((q) => ({
+				x: q.x + dx,
+				y: q.y + dy
+			}))
+		};
+		default: return {
+			...p,
+			x: p.x + dx,
+			y: p.y + dy
+		};
+	}
+}
+function primBounds(prims, measure = estimateMeasure) {
+	let b = null;
+	for (const p of prims) if (p.t === "circle") b = union(b, {
+		x: p.cx - p.r,
+		y: p.cy - p.r,
+		w: 2 * p.r,
+		h: 2 * p.r
+	});
+	else if (p.t === "path") for (const q of p.pts) b = union(b, {
+		x: q.x,
+		y: q.y,
+		w: 0,
+		h: 0
+	});
+	else if (p.t === "text") {
+		const w = measure.text(p.text, p.size), x = p.anchor === "middle" ? p.x - w / 2 : p.anchor === "end" ? p.x - w : p.x;
+		b = union(b, {
+			x,
+			y: p.y - p.size * .65,
+			w,
+			h: p.size * 1.3
+		});
+	} else b = union(b, p);
+	return b;
+}
+var Engine = class {
+	constructor(m) {
+		this.joins = /* @__PURE__ */ new Map();
+		this.m = m;
+	}
+	textBox(text, size, cls, owner, anchor = "middle") {
+		const l = new Laid();
+		l.w = this.m.text(text, size);
+		l.h = Math.round(size * 1.35);
+		if (!text) return l;
+		l.prims.push({
+			t: "text",
+			x: anchor === "middle" ? l.w / 2 : anchor === "end" ? l.w : 0,
+			y: l.h / 2,
+			text,
+			size,
+			cls,
+			anchor,
+			own: owner
+		});
+		l.obstacles.push({
+			x: 0,
+			y: 0,
+			w: l.w,
+			h: l.h,
+			owner
+		});
+		return l;
+	}
+	/** What a cell shows, centered on its own box: text, typeset TeX, or a nested shape. */
+	content(c, path, size = FONT, cls = "sv-value") {
+		if ("shape" in c) return this.shape(c.shape);
+		if ("tex" in c) {
+			const { w, h } = this.m.tex?.(c.tex, size) ?? {
+				w: this.m.text(c.tex, size),
+				h: size * 1.35
+			};
+			const l = new Laid();
+			l.w = w;
+			l.h = h;
+			l.prims.push({
+				t: "math",
+				x: 0,
+				y: 0,
+				w,
+				h,
+				tex: c.tex,
+				size,
+				cls,
+				own: path
+			});
+			l.obstacles.push({
+				x: 0,
+				y: 0,
+				w,
+				h,
+				owner: path
+			});
+			return l;
+		}
+		return this.textBox(c.text, size, cls, path);
+	}
+	/** A cell: a rect named `path` with its content centered in it. */
+	cell(inner, w, h, path, cls, tone, r = 5) {
+		const l = new Laid();
+		l.w = w;
+		l.h = h;
+		l.prims.push({
+			t: "rect",
+			x: 0,
+			y: 0,
+			w,
+			h,
+			r,
+			cls: cls + toneCls(tone),
+			id: path
+		});
+		l.anchors.set(path, {
+			x: 0,
+			y: 0,
+			w,
+			h
+		});
+		l.obstacles.push({
+			x: 0,
+			y: 0,
+			w,
+			h,
+			owner: path
+		});
+		return l.add(inner, (w - inner.w) / 2, (h - inner.h) / 2);
+	}
+	/** A shape with its label above it and its note below; its address names the body alone. Whatever it draws that
+	*  no element of it claimed is the shape's own (its frame, its dividers, its marks). */
+	shape(s) {
+		const l = this.labelled(s);
+		stamp(l.prims, s.id);
+		return l;
+	}
+	labelled(s) {
+		const body = this.body(s);
+		if (!body.anchors.has(s.id) && s.id) body.anchors.set(s.id, {
+			x: 0,
+			y: 0,
+			w: body.w,
+			h: body.h
+		});
+		if ((s.kind === "map" || s.kind === "table") && s.label !== void 0) s = {
+			...s,
+			label: void 0
+		};
+		if (s.label === void 0 && s.note === void 0 || s.kind === "value") return body;
+		const l = new Laid();
+		if (s.labelAt === "left" && s.label !== void 0) {
+			const label = this.textBox(s.label, 12, "sv-label", `${s.id}#label`);
+			const first = [...body.anchors].find(([k]) => k.startsWith(`${s.id}.`))?.[1] ?? {
+				y: 0,
+				h: body.h
+			};
+			const dy = first.y + first.h / 2 - label.h / 2;
+			l.add(label, 0, Math.max(0, dy));
+			l.add(body, label.w + 10, Math.max(0, -dy));
+			if (s.note !== void 0) {
+				const note = this.textBox(s.note, SMALL, "sv-note", `${s.id}#note`);
+				l.add(note, label.w + 10 + (body.w - note.w) / 2, Math.max(0, -dy) + body.h + LABEL_GAP);
+			}
+			return l.fit();
+		}
+		const label = s.label !== void 0 ? this.textBox(s.label, 12, "sv-label", `${s.id}#label`) : null;
+		const note = s.note !== void 0 ? this.textBox(s.note, SMALL, "sv-note", `${s.id}#note`) : null;
+		const w = Math.max(body.w, label?.w ?? 0, note?.w ?? 0);
+		let y = 0;
+		if (label) {
+			l.add(label, (w - label.w) / 2, 0);
+			y = label.h + LABEL_GAP;
+		}
+		l.add(body, (w - body.w) / 2, y);
+		y += body.h;
+		if (note) l.add(note, (w - note.w) / 2, y + LABEL_GAP);
+		l.w = w;
+		return l.fit();
+	}
+	body(s) {
+		switch (s.kind) {
+			case "value": return this.value(s);
+			case "text": return this.content(s.content, s.id, s.size === "sm" ? SMALL : s.size === "lg" ? 16 : FONT, `sv-text sv-text-${s.size}${toneCls(s.tone)}`);
+			case "box": return this.box(s);
+			case "group": return this.group(s);
+			case "array":
+			case "string": return this.cells(s.items, s.id, s.dir, s.indices, s.kind === "string" ? "sv-cell sv-char" : "sv-cell", s.tone);
+			case "set": return this.set(s.items, s.id, s.tone);
+			case "stack": return this.stack(s.items, s.id, s.tone);
+			case "queue":
+			case "deque": return this.queue(s.items, s.id, s.kind === "deque", s.tone);
+			case "matrix": return this.matrix(s);
+			case "map": return this.map(s);
+			case "table": return this.table(s);
+			case "list": return this.list(s);
+			case "tree":
+			case "heap":
+			case "trie": return this.tree(s.root, s.id, s.binary, s.kind === "trie");
+			case "graph": return this.graph(s.nodes, s.edges, s.id, s.layout, s.dir);
+		}
+	}
+	value(s) {
+		const l = new Laid();
+		const inner = s.content ? this.content(s.content, s.id) : new Laid();
+		const cell = this.cell(inner, Math.max(CELL, inner.w + 18), Math.max(CELL, inner.h + 14), s.id, "sv-cell", s.tone);
+		let x = 0;
+		if (s.label !== void 0) {
+			const name = this.textBox(s.label, FONT, "sv-name", `${s.id}#label`);
+			l.add(name, 0, (cell.h - name.h) / 2);
+			x = name.w + 8;
+		}
+		l.add(cell, x, 0);
+		if (s.note !== void 0) {
+			const note = this.textBox(s.note, SMALL, "sv-note", `${s.id}#note`);
+			l.add(note, x + (cell.w - note.w) / 2, cell.h + LABEL_GAP);
+		}
+		return l;
+	}
+	/** Compartments side by side (or stacked), each a field named by its address with its name small above it. */
+	fields(fields, base, dir, names = true) {
+		const l = new Laid();
+		const inner = fields.map((f) => this.content(f.content, `${base}.${f.id}`));
+		const nameBoxes = fields.map((f) => f.name !== void 0 && names ? this.textBox(f.name, 9.5, "sv-field-name", `${base}.${f.id}`) : null);
+		const hasNames = nameBoxes.some(Boolean);
+		const h = Math.max(CELL, ...inner.map((i) => i.h + 14)) + (hasNames ? 10 : 0);
+		const cw = inner.map((i, k) => Math.max(32, i.w + 18, (nameBoxes[k]?.w ?? 0) + 12));
+		const uniform = dir === "column" ? Math.max(0, ...cw) : 0;
+		let at = 0;
+		fields.forEach((f, k) => {
+			const w = uniform || cw[k], path = `${base}.${f.id}`;
+			const c = new Laid();
+			c.w = w;
+			c.h = h;
+			c.prims.push({
+				t: "rect",
+				x: 0,
+				y: 0,
+				w,
+				h,
+				r: 3,
+				cls: "sv-field" + toneCls(f.tone),
+				id: path
+			});
+			c.anchors.set(path, {
+				x: 0,
+				y: 0,
+				w,
+				h
+			});
+			c.obstacles.push({
+				x: 0,
+				y: 0,
+				w,
+				h,
+				owner: path
+			});
+			const nb = nameBoxes[k];
+			if (nb) c.add(nb, (w - nb.w) / 2, 3);
+			c.add(inner[k], (w - inner[k].w) / 2, (hasNames ? 8 : 0) + (h - (hasNames ? 8 : 0) - inner[k].h) / 2);
+			if (dir === "row") {
+				l.add(c, at, 0);
+				at += w;
+			} else {
+				l.add(c, 0, at);
+				at += h;
+			}
+		});
+		return l;
+	}
+	box(s) {
+		const l = new Laid();
+		const title = s.title ? this.content(s.title, s.id, FONT, "sv-box-title") : null;
+		const text = s.text !== void 0 ? this.textBox(s.text, 11.5, "sv-box-text", s.id) : null;
+		const fields = s.fields.length ? this.fields(s.fields, s.id, s.dir) : null;
+		const pad = 14;
+		const w0 = Math.max(title?.w ?? 0, text?.w ?? 0, fields?.w ?? 0) + 28;
+		const h0 = 10 + (title?.h ?? 0) + (text ? text.h + 2 : 0) + (fields ? fields.h + (title || text ? 8 : 0) : 0) + 10;
+		let w = Math.max(56, w0), h = Math.max(40, h0);
+		if (s.shape === "circle") w = h = Math.max(w, h) - pad;
+		const r = s.shape === "circle" ? w / 2 : s.shape === "pill" ? h / 2 : s.shape === "rect" ? 2 : 8;
+		l.w = w;
+		l.h = h;
+		if (s.shape === "circle") l.prims.push({
+			t: "circle",
+			cx: w / 2,
+			cy: h / 2,
+			r: w / 2,
+			cls: "sv-box" + toneCls(s.tone),
+			id: s.id
+		});
+		else l.prims.push({
+			t: "rect",
+			x: 0,
+			y: 0,
+			w,
+			h,
+			r,
+			cls: "sv-box" + toneCls(s.tone),
+			id: s.id
+		});
+		l.anchors.set(s.id, {
+			x: 0,
+			y: 0,
+			w,
+			h,
+			round: s.shape === "circle"
+		});
+		l.obstacles.push({
+			x: 0,
+			y: 0,
+			w,
+			h,
+			owner: s.id
+		});
+		let y = (h - (h0 - 20)) / 2;
+		if (title) {
+			l.add(title, (w - title.w) / 2, y);
+			y += title.h;
+		}
+		if (text) {
+			l.add(text, (w - text.w) / 2, y + 2);
+			y += text.h + 2;
+		}
+		if (fields) l.add(fields, (w - fields.w) / 2, y + (title || text ? 8 : 0));
+		return l;
+	}
+	group(s) {
+		const kids = s.items.map((k) => this.shape(k));
+		const inner = new Laid();
+		const offset = (size, room) => s.align === "start" ? 0 : s.align === "end" ? room - size : (room - size) / 2;
+		if (s.layout === "grid") {
+			const cols = s.columns ?? Math.max(1, ...s.items.map((k) => (k.at?.[0] ?? 0) + 1));
+			const places = [];
+			const taken = /* @__PURE__ */ new Set();
+			let flow = 0;
+			s.items.forEach((k) => {
+				let at = k.at;
+				if (!at) {
+					while (taken.has(`${flow % cols},${Math.floor(flow / cols)}`)) flow++;
+					at = [flow % cols, Math.floor(flow / cols)];
+				}
+				taken.add(`${at[0]},${at[1]}`);
+				places.push(at);
+			});
+			const nc = Math.max(1, ...places.map(([c], i) => c + (s.items[i].span?.[0] ?? 1)));
+			const nr = Math.max(1, ...places.map(([, r], i) => r + (s.items[i].span?.[1] ?? 1)));
+			const cw = new Array(nc).fill(0), rh = new Array(nr).fill(0);
+			kids.forEach((k, i) => {
+				const [c, r] = places[i], [sc, sr] = s.items[i].span ?? [1, 1];
+				if (sc === 1) cw[c] = Math.max(cw[c], k.w);
+				if (sr === 1) rh[r] = Math.max(rh[r], k.h);
+			});
+			const xs = cw.map((_, i) => cw.slice(0, i).reduce((a, b) => a + b + s.gap, 0));
+			const ys = rh.map((_, i) => rh.slice(0, i).reduce((a, b) => a + b + s.gap * 1.3, 0));
+			kids.forEach((k, i) => {
+				const [c, r] = places[i], [sc, sr] = s.items[i].span ?? [1, 1];
+				const roomW = xs[Math.min(nc - 1, c + sc - 1)] + cw[Math.min(nc - 1, c + sc - 1)] - xs[c];
+				const roomH = ys[Math.min(nr - 1, r + sr - 1)] + rh[Math.min(nr - 1, r + sr - 1)] - ys[r];
+				inner.add(k, xs[c] + (roomW - k.w) / 2, ys[r] + offset(k.h, roomH));
+			});
+		} else if (s.layout === "row") {
+			const h = Math.max(0, ...kids.map((k) => k.h));
+			let x = 0;
+			for (const k of kids) {
+				inner.add(k, x, offset(k.h, h));
+				x += k.w + s.gap;
+			}
+		} else {
+			const w = Math.max(0, ...kids.map((k) => k.w));
+			let y = 0;
+			for (const k of kids) {
+				inner.add(k, offset(k.w, w), y);
+				y += k.h + s.gap;
+			}
+		}
+		inner.fit();
+		if (!s.frame) return inner;
+		const l = new Laid(), pad = 14;
+		const title = s.title !== void 0 ? this.textBox(s.title, 11.5, "sv-frame-title", `${s.id}#title`) : null;
+		const top = title ? title.h + 10 : pad;
+		l.w = Math.max(inner.w, title?.w ?? 0) + 28;
+		l.h = inner.h + top + pad;
+		l.prims.push({
+			t: "rect",
+			x: 0,
+			y: 0,
+			w: l.w,
+			h: l.h,
+			r: 10,
+			cls: "sv-frame" + toneCls(s.tone),
+			id: s.id
+		});
+		l.anchors.set(s.id, {
+			x: 0,
+			y: 0,
+			w: l.w,
+			h: l.h
+		});
+		if (title) l.add(title, 12, 6);
+		return l.add(inner, (l.w - inner.w) / 2, top);
+	}
+	/** Uniform cells in a row or column, positions under (or beside) them. */
+	cells(items, base, dir, indices, cls, tone, gap = GAP) {
+		const l = new Laid();
+		if (!items.length) {
+			const empty = this.cell(this.textBox("empty", SMALL, "sv-empty", base), 64, CELL, `${base}#empty`, "sv-cell sv-placeholder");
+			return l.add(empty, 0, 0);
+		}
+		const inner = items.map((it) => this.content(it.content, `${base}.${it.id}`));
+		const nested = items.some((it) => "shape" in it.content);
+		const W = Math.max(CELL, ...inner.map((i) => i.w + 18)), H = Math.max(CELL, ...inner.map((i) => i.h + 14));
+		const labels = items.map((it) => it.label !== void 0 ? this.textBox(it.label, 10.5, "sv-cell-label", `${base}.${it.id}#label`) : null);
+		const top = dir === "row" && labels.some(Boolean) ? 16 : 0;
+		let at = 0;
+		items.forEach((it, i) => {
+			const w = dir === "row" && nested ? Math.max(CELL, inner[i].w + 18) : W;
+			const h = dir === "column" && nested ? Math.max(CELL, inner[i].h + 14) : H;
+			const c = this.cell(inner[i], w, h, `${base}.${it.id}`, cls, it.tone ?? tone);
+			const x = dir === "row" ? at : 0, y = dir === "row" ? top : at;
+			l.add(c, x, y);
+			const lb = labels[i];
+			if (lb) dir === "row" ? l.add(lb, x + (w - lb.w) / 2, 0) : l.add(lb, x + w + 6, y + (h - lb.h) / 2);
+			if (indices !== null) {
+				const ix = this.textBox(String(indices + i), 10, "sv-index", `${base}.${it.id}#index`);
+				if (dir === "row") l.add(ix, x + (w - ix.w) / 2, y + h + 3);
+				else l.add(ix, -ix.w - 7, y + (h - ix.h) / 2);
+			}
+			at += (dir === "row" ? w : h) + gap;
+		});
+		return normalize(l);
+	}
+	set(items, base, tone) {
+		const l = new Laid(), per = 6;
+		const chips = items.map((it) => {
+			const inner = this.content(it.content, `${base}.${it.id}`);
+			return this.cell(inner, Math.max(CELL, inner.w + 20), 30, `${base}.${it.id}`, "sv-cell sv-chip", it.tone, 15);
+		});
+		const rows = [];
+		chips.forEach((c, i) => (rows[Math.floor(i / per)] ??= []).push(c));
+		const inner = new Laid();
+		let y = 0;
+		for (const row of rows) {
+			let x = 0;
+			for (const c of row) {
+				inner.add(c, x, y);
+				x += c.w + 6;
+			}
+			y += 36;
+		}
+		if (!items.length) inner.add(this.textBox("∅", FONT, "sv-empty", base), 0, 6);
+		l.w = Math.max(56, inner.w + 18);
+		l.h = Math.max(42, inner.h + 18);
+		l.prims.push({
+			t: "rect",
+			x: 0,
+			y: 0,
+			w: l.w,
+			h: l.h,
+			r: 16,
+			cls: "sv-set" + toneCls(tone),
+			id: base
+		});
+		l.anchors.set(base, {
+			x: 0,
+			y: 0,
+			w: l.w,
+			h: l.h
+		});
+		return l.add(inner, (l.w - inner.w) / 2, (l.h - inner.h) / 2);
+	}
+	/** A stack, open at the top: items listed bottom first, the last one on top, "top" pointing at it. */
+	stack(items, base, tone) {
+		const l = new Laid(), pad = 5;
+		const col = items.length ? this.cells([...items].reverse(), base, "column", null, "sv-cell", tone, 4) : new Laid();
+		if (!items.length) {
+			col.w = 56;
+			col.h = CELL;
+		}
+		l.add(col, pad, 11);
+		const w = col.w + 10, h = col.h + 10 + 6;
+		l.prims.push({
+			t: "path",
+			pts: [
+				{
+					x: 0,
+					y: 0
+				},
+				{
+					x: 0,
+					y: h
+				},
+				{
+					x: w,
+					y: h
+				},
+				{
+					x: w,
+					y: 0
+				}
+			],
+			kind: "round",
+			cls: "sv-container" + toneCls(tone),
+			id: base
+		});
+		l.anchors.set(base, {
+			x: 0,
+			y: 0,
+			w,
+			h
+		});
+		if (items.length) this.mark(l, `${base}.${items[items.length - 1].id}`, "top", "right");
+		l.w = w;
+		l.h = h;
+		return l.fit();
+	}
+	/** A queue as a tube: items listed front first; a deque says both ends take and give. */
+	queue(items, base, deque, tone) {
+		const l = new Laid(), pad = 5;
+		const row = items.length ? this.cells(items, base, "row", null, "sv-cell", tone, 4) : new Laid();
+		if (!items.length) {
+			row.w = 72;
+			row.h = CELL;
+		}
+		l.add(row, 19, pad);
+		const x0 = 14, x1 = 14 + row.w + 10, h = row.h + 10;
+		l.prims.push({
+			t: "path",
+			pts: [{
+				x: x0,
+				y: 0
+			}, {
+				x: x1,
+				y: 0
+			}],
+			kind: "line",
+			cls: "sv-container" + toneCls(tone),
+			id: base
+		});
+		l.prims.push({
+			t: "path",
+			pts: [{
+				x: x0,
+				y: h
+			}, {
+				x: x1,
+				y: h
+			}],
+			kind: "line",
+			cls: "sv-container" + toneCls(tone)
+		});
+		l.anchors.set(base, {
+			x: x0,
+			y: 0,
+			w: x1 - x0,
+			h
+		});
+		const arrow = (from, to) => l.prims.push(...arrowPrims([{
+			x: from,
+			y: h / 2
+		}, {
+			x: to,
+			y: h / 2
+		}], "sv-flow", 5));
+		arrow(16, 2);
+		arrow(x1 + 14, x1 + 2);
+		if (deque) {
+			arrow(2, 16);
+			arrow(x1 + 2, x1 + 14);
+		}
+		if (items.length) {
+			this.mark(l, `${base}.${items[0].id}`, "front", "bottom");
+			if (items.length > 1) this.mark(l, `${base}.${items[items.length - 1].id}`, "back", "bottom");
+		}
+		l.w = x1 + 14;
+		l.h = h;
+		return l.fit();
+	}
+	/** A small built-in label beside an element ("top", "front", "head"), with an arrow to it. */
+	mark(l, path, text, side) {
+		const a = l.anchors.get(path);
+		if (!a) return;
+		const from = l.prims.length;
+		placePointer(this.m, l.prims, l.obstacles, a, path, text, side, void 0, true);
+		claim(l.prims, `${path}#mark`, from);
+	}
+	matrix(s) {
+		const l = new Laid(), gap = 3;
+		const inner = s.rows.map((row, r) => row.map((c) => this.content(c.content, `${s.id}.${r}.${c.id}`)));
+		const W = Math.max(CELL, ...inner.flat().map((i) => i.w + 16)), H = Math.max(CELL, ...inner.flat().map((i) => i.h + 12));
+		const ncols = Math.max(0, ...s.rows.map((r) => r.length));
+		const colLabels = s.colLabels ?? (s.indices ? Array.from({ length: ncols }, (_, i) => String(i)) : null);
+		const rowLabels = s.rowLabels ?? (s.indices ? s.rows.map((_, i) => String(i)) : null);
+		const left = rowLabels ? Math.max(...rowLabels.map((t) => this.m.text(t, 10))) + 8 : 0, top = colLabels ? 16 : 0;
+		colLabels?.forEach((t, c) => {
+			const b = this.textBox(t, 10, "sv-index", `${s.id}#col${c}`);
+			l.add(b, left + c * (W + gap) + (W - b.w) / 2, 0);
+		});
+		s.rows.forEach((row, r) => {
+			const y = top + r * (H + gap);
+			const rl = rowLabels?.[r];
+			if (rl !== void 0) {
+				const b = this.textBox(rl, 10, "sv-index", `${s.id}#row${r}`);
+				l.add(b, left - 8 - b.w, y + (H - b.h) / 2);
+			}
+			row.forEach((c, k) => l.add(this.cell(inner[r][k], W, H, `${s.id}.${r}.${c.id}`, "sv-cell", c.tone ?? s.tone, 3), left + k * (W + gap), y));
+			if (row.length) l.anchors.set(`${s.id}.${r}`, {
+				x: left,
+				y,
+				w: row.length * (W + gap) - gap,
+				h: H
+			});
+		});
+		if (!s.rows.length) l.add(this.cell(this.textBox("empty", SMALL, "sv-empty", s.id), 64, CELL, `${s.id}#empty`, "sv-cell sv-placeholder"), 0, 0);
+		return normalize(l);
+	}
+	/**
+	* A map as a table in a titled box: its name and "hash map" on top, a header naming the two columns, then one
+	* row per entry, key | value (dir column, the default). With dir row the table lies on its side: the title and
+	* the header to the left, one column per entry, keys over values. Cells have no outlines of their own; a tone or
+	* highlight tints them. A value may hold a whole shape.
+	*/
+	map(s) {
+		const { entries, id: base, dir, header, tone } = s;
+		const l = new Laid(), pad = 12, rowH = 30, divider = "sv-table-line";
+		const keys = entries.map((e) => this.content(e.key, `${base}.${e.id}.key`));
+		const vals = entries.map((e) => this.content(e.value, `${base}.${e.id}.value`));
+		const title = s.label !== void 0 ? this.textBox(s.label, 13.5, "sv-table-title", `${base}#label`) : null;
+		const kindName = this.textBox("hash map", 10.5, "sv-table-kind", `${base}#kind`);
+		const heads = header ? header.map((h) => this.textBox(h, 11.5, "sv-table-head", `${base}#head`)) : null;
+		const tcell = (inner, w, h, path, t) => {
+			const c = new Laid();
+			c.w = w;
+			c.h = h;
+			c.prims.push({
+				t: "rect",
+				x: 1,
+				y: 1,
+				w: w - 2,
+				h: h - 2,
+				r: 3,
+				cls: "sv-tcell" + toneCls(t),
+				id: path
+			});
+			c.anchors.set(path, {
+				x: 0,
+				y: 0,
+				w,
+				h
+			});
+			c.obstacles.push({
+				x: 0,
+				y: 0,
+				w,
+				h,
+				owner: path
+			});
+			return c.add(inner, (w - inner.w) / 2, (h - inner.h) / 2);
+		};
+		const line = (x0, y0, x1, y1, cls = divider) => l.prims.push({
+			t: "path",
+			pts: [{
+				x: x0,
+				y: y0
+			}, {
+				x: x1,
+				y: y1
+			}],
+			kind: "line",
+			cls
+		});
+		if (dir === "column") {
+			const KW = Math.max(44, ...keys.map((k) => k.w + 20), (heads?.[0]?.w ?? 0) + 20);
+			const VW = Math.max(52, ...vals.map((v) => v.w + 20), (heads?.[1]?.w ?? 0) + 20);
+			const W = Math.max(KW + VW, (title?.w ?? 0) + 24, kindName.w + 24);
+			const kw = W * KW / (KW + VW), vw = W - kw;
+			let y = pad;
+			if (title) {
+				l.add(title, (W + 24 - title.w) / 2, y);
+				y += title.h;
+			}
+			l.add(kindName, (W + 24 - kindName.w) / 2, y);
+			y += kindName.h + 8;
+			const top = y;
+			if (heads) {
+				line(pad, y, pad + W, y);
+				l.add(heads[0], pad + (kw - heads[0].w) / 2, y + (rowH - heads[0].h) / 2);
+				l.add(heads[1], pad + kw + (vw - heads[1].w) / 2, y + (rowH - heads[1].h) / 2);
+				y += rowH;
+				line(pad, y, pad + W, y);
+			}
+			entries.forEach((e, i) => {
+				const h = Math.max(rowH, keys[i].h + 10, vals[i].h + 10), path = `${base}.${e.id}`;
+				if (i) line(pad, y, pad + W, y, "sv-table-line sv-faint");
+				l.add(tcell(keys[i], kw, h, `${path}.key`, e.tone), pad, y);
+				l.add(tcell(vals[i], vw, h, `${path}.value`, e.tone), pad + kw, y);
+				l.anchors.set(path, {
+					x: pad,
+					y,
+					w: W,
+					h
+				});
+				y += h;
+			});
+			if (!entries.length) y += rowH * 1.6;
+			line(pad + kw, top, pad + kw, y);
+			l.w = W + 24;
+			l.h = y + pad;
+		} else {
+			const colW = entries.map((e, i) => Math.max(36, keys[i].w + 18, vals[i].w + 18));
+			const KH = Math.max(rowH, ...keys.map((k) => k.h + 10)), VH = Math.max(rowH, ...vals.map((v) => v.h + 10));
+			const headW = heads ? Math.max(...heads.map((h) => h.w)) + 16 : 0;
+			const titleW = Math.max(title?.w ?? 0, kindName.w);
+			const x0 = pad + titleW + (titleW ? 14 : 0), top = pad, mid = top + KH, bottom = mid + VH;
+			const titleH = (title?.h ?? 0) + kindName.h;
+			if (title) l.add(title, pad + (titleW - title.w) / 2, top + (KH + VH - titleH) / 2);
+			l.add(kindName, pad + (titleW - kindName.w) / 2, top + (KH + VH - titleH) / 2 + (title?.h ?? 0));
+			if (heads) {
+				l.add(heads[0], x0 + (headW - heads[0].w) / 2, top + (KH - heads[0].h) / 2);
+				l.add(heads[1], x0 + (headW - heads[1].w) / 2, mid + (VH - heads[1].h) / 2);
+			}
+			let x = x0 + headW;
+			entries.forEach((e, i) => {
+				const w = colW[i], path = `${base}.${e.id}`;
+				line(x, top, x, bottom, i || heads ? "sv-table-line" + (i ? " sv-faint" : "") : "sv-table-line sv-faint");
+				l.add(tcell(keys[i], w, KH, `${path}.key`, e.tone), x, top);
+				l.add(tcell(vals[i], w, VH, `${path}.value`, e.tone), x, mid);
+				l.anchors.set(path, {
+					x,
+					y: top,
+					w,
+					h: KH + VH
+				});
+				x += w;
+			});
+			if (!entries.length) x += 60;
+			line(x0, mid, x, mid);
+			l.w = x + pad;
+			l.h = bottom + pad;
+		}
+		l.prims.unshift({
+			t: "rect",
+			x: 0,
+			y: 0,
+			w: l.w,
+			h: l.h,
+			r: 10,
+			cls: "sv-table" + toneCls(tone),
+			id: base
+		});
+		l.anchors.set(base, {
+			x: 0,
+			y: 0,
+			w: l.w,
+			h: l.h
+		});
+		return l;
+	}
+	/**
+	* A database table, as a map's table is drawn: its name and "table" on top, a header of column names, each key
+	* column marked under its name (PK, FK, UNIQUE, INDEX, PARTITION, SORT), then a row per row. Rows of a partitioned
+	* table are grouped: a heavier line between partitions and each partition's value in a gutter to the left. "…"
+	* stands for what isn't drawn: a muted column of "…", or a "⋮" row. Each row is outlined faintly (what a
+	* highlight tints, what an animation glows); cells are `t.row.column`.
+	*/
+	table(s) {
+		const { columns, rows, id: base, tone, partition } = s;
+		const l = new Laid(), pad = 12, rowH = 28, moreW = 26;
+		const BADGE = {
+			pk: "PK",
+			fk: "FK",
+			unique: "UNIQUE",
+			index: "INDEX",
+			partition: "PARTITION",
+			sort: "SORT"
+		};
+		const title = s.label !== void 0 ? this.textBox(s.label, 13.5, "sv-table-title", `${base}#label`) : null;
+		const kindName = this.textBox("table", 10.5, "sv-table-kind", `${base}#kind`);
+		const heads = columns.map((c, j) => this.textBox(c.name, 11.5, `sv-table-head${c.more ? " sv-table-more" : ""}${c.key ? " sv-table-keyed" : ""}`, `${base}#col${j}`));
+		const badges = columns.map((c, j) => c.key ? this.textBox(BADGE[c.key], 8.5, `sv-table-badge sv-table-badge-${c.key}`, `${base}#key${j}`) : null);
+		const inner = rows.map((r) => r.more ? null : r.cells.map((c, j) => this.content(c.content, `${base}.${r.id}.${columns[j].id}`, FONT, columns[j].more ? "sv-value sv-table-more" : "sv-value")));
+		const colW = columns.map((c, j) => c.more ? moreW : Math.max(40, heads[j].w + 18, (badges[j]?.w ?? 0) + 14, ...inner.map((r) => (r?.[j]?.w ?? 0) + 18)));
+		const partOf = (r) => {
+			if (partition === null || r.more) return null;
+			const c = r.cells[partition]?.content;
+			return c && "text" in c ? c.text : c && "tex" in c ? c.tex : "";
+		};
+		const partLabels = /* @__PURE__ */ new Map();
+		let prev;
+		rows.forEach((r, i) => {
+			const p = partOf(r);
+			if (partition !== null && p !== null && p !== prev) partLabels.set(i, this.textBox(p, 9.5, "sv-table-part", `${base}#part${i}`));
+			if (p !== null) prev = p;
+		});
+		const gutter = partLabels.size ? Math.max(...[...partLabels.values()].map((b) => b.w)) + 12 : 0;
+		const W = colW.reduce((a, b) => a + b, 0);
+		const width = Math.max(gutter + W, title?.w ?? 0, kindName.w);
+		const x0 = pad + gutter;
+		const line = (xa, ya, xb, yb, cls = "sv-table-line") => l.prims.push({
+			t: "path",
+			pts: [{
+				x: xa,
+				y: ya
+			}, {
+				x: xb,
+				y: yb
+			}],
+			kind: "line",
+			cls
+		});
+		let y = pad;
+		if (title) {
+			l.add(title, (width + 24 - title.w) / 2, y);
+			y += title.h;
+		}
+		l.add(kindName, (width + 24 - kindName.w) / 2, y);
+		y += kindName.h + 8;
+		const top = y;
+		line(x0, y, x0 + W, y);
+		const headH = rowH + (badges.some(Boolean) ? 11 : 0);
+		let x = x0;
+		columns.forEach((c, j) => {
+			const h = heads[j], b = badges[j];
+			const hy = y + (rowH - h.h) / 2 + (b ? -1 : 0);
+			l.add(h, x + (colW[j] - h.w) / 2, hy);
+			if (b) l.add(b, x + (colW[j] - b.w) / 2, hy + h.h);
+			x += colW[j];
+		});
+		y += headH;
+		line(x0, y, x0 + W, y);
+		rows.forEach((r, i) => {
+			const path = `${base}.${r.id}`;
+			if (i && partLabels.has(i)) line(x0 - gutter + 4, y, x0 + W, y, "sv-table-line sv-table-split");
+			else if (i) line(x0, y, x0 + W, y, "sv-table-line sv-faint");
+			const pl = partLabels.get(i);
+			if (r.more) {
+				const h = 22, dots = this.textBox("⋮", 12, "sv-table-more", `${path}#more`);
+				l.add(dots, x0 + (W - dots.w) / 2, y + (h - dots.h) / 2);
+				y += h;
+				return;
+			}
+			const h = Math.max(rowH, ...inner[i].map((c) => c.h + 10));
+			if (pl) l.add(pl, pad, y + (h - pl.h) / 2);
+			l.prims.push({
+				t: "rect",
+				x: x0 + 1,
+				y: y + 1,
+				w: W - 2,
+				h: h - 2,
+				r: 3,
+				cls: "sv-trow" + toneCls(r.tone),
+				id: path
+			});
+			l.anchors.set(path, {
+				x: x0,
+				y,
+				w: W,
+				h
+			});
+			l.obstacles.push({
+				x: x0,
+				y,
+				w: W,
+				h,
+				owner: path
+			});
+			let cx = x0;
+			r.cells.forEach((c, j) => {
+				const cell = inner[i][j], cp = `${path}.${columns[j].id}`;
+				l.prims.push({
+					t: "rect",
+					x: cx + 1,
+					y: y + 1,
+					w: colW[j] - 2,
+					h: h - 2,
+					r: 3,
+					cls: "sv-tcell" + toneCls(c.tone),
+					id: cp
+				});
+				l.anchors.set(cp, {
+					x: cx,
+					y,
+					w: colW[j],
+					h
+				});
+				l.add(cell, cx + (colW[j] - cell.w) / 2, y + (h - cell.h) / 2);
+				cx += colW[j];
+			});
+			y += h;
+		});
+		if (!rows.length) y += rowH * 1.2;
+		x = x0;
+		colW.slice(0, -1).forEach((w) => {
+			x += w;
+			line(x, top, x, y, "sv-table-line sv-faint");
+		});
+		l.w = width + 24;
+		l.h = y + pad;
+		l.prims.unshift({
+			t: "rect",
+			x: 0,
+			y: 0,
+			w: l.w,
+			h: l.h,
+			r: 10,
+			cls: "sv-table sv-dbtable" + toneCls(tone),
+			id: base
+		});
+		l.anchors.set(base, {
+			x: 0,
+			y: 0,
+			w: l.w,
+			h: l.h
+		});
+		return l;
+	}
+	/** Nodes left to right with their next (and prev) arrows; head and tail named above the ends. */
+	list(s) {
+		const l = new Laid(), gap = s.doubly ? 38 : 30;
+		const nodes = s.items.map((it) => {
+			const path = `${s.id}.${it.id}`;
+			if (it.fields?.length) {
+				const f = this.fields(it.fields, path, "row", false);
+				const n = new Laid();
+				n.w = f.w;
+				n.h = f.h;
+				n.prims.push({
+					t: "rect",
+					x: 0,
+					y: 0,
+					w: f.w,
+					h: f.h,
+					r: 5,
+					cls: "sv-node-box" + toneCls(it.tone ?? s.tone),
+					id: path
+				});
+				n.anchors.set(path, {
+					x: 0,
+					y: 0,
+					w: f.w,
+					h: f.h
+				});
+				n.obstacles.push({
+					x: 0,
+					y: 0,
+					w: f.w,
+					h: f.h,
+					owner: path
+				});
+				return n.add(f, 0, 0);
+			}
+			const inner = this.content(it.content, path);
+			return this.cell(inner, Math.max(40, inner.w + 20), Math.max(CELL, inner.h + 14), path, "sv-cell sv-node-box", it.tone ?? s.tone);
+		});
+		const H = Math.max(CELL, ...nodes.map((n) => n.h));
+		const first = s.items[0];
+		const legend = first?.fields?.some((f) => f.name) ? 14 : 0;
+		const nil = (x) => {
+			const t = this.textBox("∅", 14, "sv-nil", `${s.id}#nil`);
+			l.add(t, x, legend + (H - t.h) / 2);
+			return t.w;
+		};
+		const node = (i) => `${s.id}.${s.items[i].id}`;
+		let x = 0;
+		if (s.nil && s.doubly && nodes.length) {
+			const from = l.prims.length;
+			x += nil(0) + 4;
+			l.prims.push(...arrowPrims([{
+				x: x + gap - 6,
+				y: legend + H / 2 + 5
+			}, {
+				x: x - 2,
+				y: legend + H / 2 + 5
+			}], "sv-edge", 6));
+			claim(l.prims, `${node(0)}#prev`, from);
+			x += gap - 4;
+		}
+		nodes.forEach((n, i) => {
+			l.add(n, x, legend + (H - n.h) / 2);
+			if (i === 0 && legend) first.fields.forEach((f) => {
+				const a = l.anchors.get(`${s.id}.${first.id}.${f.id}`);
+				if (a && f.name) l.add(this.textBox(f.name, 9.5, "sv-field-name", `${s.id}.${first.id}#legend`), a.x + (a.w - this.m.text(f.name, 9.5)) / 2, 0);
+			});
+			x += n.w;
+			if (i < nodes.length - 1 || s.nil) {
+				const from = l.prims.length;
+				this.links(l, x, x + gap, legend + H / 2, s.doubly, s.doubly && i < nodes.length - 1);
+				if (i < nodes.length - 1) {
+					const own = `${node(i + 1)}#link`;
+					claim(l.prims, own, from);
+					this.joins.set(own, [node(i), node(i + 1)]);
+				} else claim(l.prims, `${node(i)}#next`, from);
+				x += gap;
+			}
+		});
+		if (s.nil) {
+			const from = l.prims.length;
+			x += nil(x + 2) + 2;
+			if (nodes.length) claim(l.prims, `${node(nodes.length - 1)}#next`, from);
+		}
+		if (!nodes.length) {
+			x += this.textBox("∅", 14, "sv-nil", s.id).w;
+			nil(0);
+		}
+		l.w = x;
+		l.h = legend + H;
+		l.anchors.set(s.id, {
+			x: 0,
+			y: legend,
+			w: x,
+			h: H
+		});
+		if (s.head && s.items.length) this.mark(l, `${s.id}.${s.items[0].id}`, s.head, "bottom");
+		if (s.tail && s.items.length) this.mark(l, `${s.id}.${s.items[s.items.length - 1].id}`, s.tail, "bottom");
+		return normalize(l);
+	}
+	/** The arrows between two list nodes: next along the middle, or next above and prev below when doubly linked. */
+	links(l, x0, x1, y, doubly, back) {
+		const off = doubly ? 5 : 0;
+		l.obstacles.push({
+			x: x0 + 2,
+			y: y - off - 4,
+			w: x1 - x0 - 4,
+			h: 2 * off + 8,
+			owner: "#list-link"
+		});
+		l.prims.push(...arrowPrims([{
+			x: x0 + 2,
+			y: y - off
+		}, {
+			x: x1 - 2,
+			y: y - off
+		}], "sv-edge", 6));
+		if (back) l.prims.push(...arrowPrims([{
+			x: x1 - 2,
+			y: y + off
+		}, {
+			x: x0 + 2,
+			y: y + off
+		}], "sv-edge", 6));
+	}
+	/**
+	* A tree, top down. A binary tree places nodes in in-order (so a missing child keeps its side and a search tree
+	* reads sorted left to right); any other tree centers each parent over its children.
+	*/
+	tree(root, base, binary, trie) {
+		const l = new Laid();
+		if (!root) return l.add(this.textBox("∅ (empty)", FONT, "sv-empty", base), 0, 0);
+		const nodes = [];
+		const inner = /* @__PURE__ */ new Map();
+		const visit = (n, d, p) => {
+			inner.set(n, this.content(n.content, `${base}.${n.id}`));
+			nodes.push({
+				n,
+				depth: d,
+				parent: p,
+				x: 0
+			});
+			n.children.forEach((c) => c && visit(c, d + 1, n));
+		};
+		visit(root, 0, null);
+		const R = Math.max(trie ? 13 : 17, ...[...inner.values()].map((i) => Math.max(i.w, i.h) / 2 + 8));
+		const step = 2 * R + (trie ? 16 : 14), levelH = 2 * R + 34;
+		const pos = /* @__PURE__ */ new Map();
+		if (binary) {
+			let i = 0;
+			const inorder = (n, d) => {
+				if (!n) return;
+				inorder(n.children[0] ?? null, d + 1);
+				pos.set(n, {
+					x: i++ * step,
+					y: d * levelH
+				});
+				inorder(n.children[1] ?? null, d + 1);
+			};
+			inorder(root, 0);
+		} else {
+			let next = 0;
+			const place = (n, d) => {
+				const kids = n.children.filter((c) => !!c);
+				const x = kids.length ? (() => {
+					const xs = kids.map((c) => place(c, d + 1));
+					return (xs[0] + xs[xs.length - 1]) / 2;
+				})() : next++ * step;
+				pos.set(n, {
+					x,
+					y: d * levelH
+				});
+				return x;
+			};
+			place(root, 0);
+		}
+		for (const { n, parent } of nodes) if (parent) {
+			const a = pos.get(parent), b = pos.get(n);
+			const pa = {
+				x: a.x + R,
+				y: a.y + R
+			}, pb = {
+				x: b.x + R,
+				y: b.y + R
+			};
+			const d = dist(pa, pb), ux = (pb.x - pa.x) / d, uy = (pb.y - pa.y) / d;
+			const own = `${base}.${n.id}#edge`;
+			l.prims.push({
+				t: "path",
+				pts: [{
+					x: pa.x + ux * R,
+					y: pa.y + uy * R
+				}, {
+					x: pb.x - ux * R,
+					y: pb.y - uy * R
+				}],
+				kind: "line",
+				cls: "sv-edge",
+				id: own,
+				own
+			});
+			this.joins.set(own, [`${base}.${parent.id}`, `${base}.${n.id}`]);
+		}
+		for (const { n } of nodes) {
+			const p = pos.get(n), path = `${base}.${n.id}`;
+			const c = new Laid();
+			c.w = c.h = 2 * R;
+			c.prims.push({
+				t: "circle",
+				cx: R,
+				cy: R,
+				r: R,
+				cls: "sv-node" + toneCls(n.tone) + (trie && n === root ? " sv-root" : ""),
+				id: path
+			});
+			if (n.end) c.prims.push({
+				t: "circle",
+				cx: R,
+				cy: R,
+				r: R - 3.5,
+				cls: "sv-node-end",
+				own: path
+			});
+			c.anchors.set(path, {
+				x: 0,
+				y: 0,
+				w: 2 * R,
+				h: 2 * R,
+				round: true
+			});
+			c.obstacles.push({
+				x: 0,
+				y: 0,
+				w: 2 * R,
+				h: 2 * R,
+				owner: path
+			});
+			const i = inner.get(n);
+			c.add(i, R - i.w / 2, R - i.h / 2);
+			l.add(c, p.x, p.y);
+		}
+		return normalize(l);
+	}
+	graph(nodes, edges, base, layout, dir) {
+		const l = new Laid();
+		if (!nodes.length) return l.add(this.textBox("∅ (no vertices)", FONT, "sv-empty", base), 0, 0);
+		const inner = new Map(nodes.map((n) => [n.id, this.content(n.content, `${base}.${n.id}`)]));
+		const R = Math.max(17, ...[...inner.values()].map((i) => Math.max(i.w, i.h) / 2 + 8));
+		const pos = graphPositions(nodes, edges, layout, dir, R);
+		const centerOf = (id) => ({
+			x: pos.get(id).x + R,
+			y: pos.get(id).y + R
+		});
+		const pairs = new Set(edges.map((e) => `${e.from}>${e.to}`));
+		for (const e of edges) {
+			const from = l.prims.length;
+			this.edge(l, e, base, R, centerOf, pairs, nodes);
+			claim(l.prims, `${base}.${e.id}`, from);
+		}
+		for (const n of nodes) {
+			const p = pos.get(n.id), path = `${base}.${n.id}`, i = inner.get(n.id);
+			const c = new Laid();
+			c.w = c.h = 2 * R;
+			c.prims.push({
+				t: "circle",
+				cx: R,
+				cy: R,
+				r: R,
+				cls: "sv-node" + toneCls(n.tone),
+				id: path
+			});
+			c.anchors.set(path, {
+				x: 0,
+				y: 0,
+				w: 2 * R,
+				h: 2 * R,
+				round: true
+			});
+			c.obstacles.push({
+				x: 0,
+				y: 0,
+				w: 2 * R,
+				h: 2 * R,
+				owner: path
+			});
+			c.add(i, R - i.w / 2, R - i.h / 2);
+			l.add(c, p.x, p.y);
+		}
+		return normalize(l);
+	}
+	/** One edge of a graph: straight, or bowed past the vertices it would cross; its weight on it. */
+	edge(l, e, base, R, centerOf, pairs, nodes) {
+		{
+			const a = centerOf(e.from), b = centerOf(e.to);
+			if (e.from === e.to) {
+				const pts = [
+					{
+						x: a.x + R * .5,
+						y: a.y - R * .87
+					},
+					{
+						x: a.x + R * .9,
+						y: a.y - 2.6 * R
+					},
+					{
+						x: a.x - R * .9,
+						y: a.y - 2.6 * R
+					},
+					{
+						x: a.x - R * .5,
+						y: a.y - R * .87
+					}
+				];
+				l.prims.push({
+					t: "path",
+					pts,
+					kind: "cubic",
+					cls: `sv-edge line-${e.line}${toneCls(e.tone)}`,
+					id: `${base}.${e.id}`
+				});
+				return;
+			}
+			let bow = e.directed && pairs.has(`${e.to}>${e.from}`) ? 14 : 0;
+			const others = nodes.filter((n) => n.id !== e.from && n.id !== e.to).map((n) => centerOf(n.id));
+			const blocked = (k) => {
+				const c = control(a, b, k);
+				for (let t = .1; t < .95; t += .05) {
+					const p = {
+						x: (1 - t) * (1 - t) * a.x + 2 * (1 - t) * t * c.x + t * t * b.x,
+						y: (1 - t) * (1 - t) * a.y + 2 * (1 - t) * t * c.y + t * t * b.y
+					};
+					if (others.some((o) => dist(o, p) < R + 5)) return true;
+				}
+				return false;
+			};
+			if (blocked(bow)) bow = [
+				R + 12,
+				-(R + 12),
+				2 * R + 20,
+				-(2 * R + 20),
+				3 * R + 30
+			].find((k) => !blocked(k)) ?? bow;
+			const c = control(a, b, bow);
+			const pa = boundaryPoint({
+				x: a.x - R,
+				y: a.y - R,
+				w: 2 * R,
+				h: 2 * R,
+				round: true
+			}, bow ? c : b);
+			const pb = boundaryPoint({
+				x: b.x - R,
+				y: b.y - R,
+				w: 2 * R,
+				h: 2 * R,
+				round: true
+			}, bow ? c : a);
+			const cls = `sv-edge line-${e.line}${toneCls(e.tone)}`;
+			const pts = bow ? [
+				pa,
+				control(pa, pb, bow * .9),
+				pb
+			] : [pa, pb];
+			if (e.directed) l.prims.push(...arrowPrims(pts, cls, 7, bow ? "quad" : "line", `${base}.${e.id}`));
+			else l.prims.push({
+				t: "path",
+				pts,
+				kind: bow ? "quad" : "line",
+				cls,
+				id: `${base}.${e.id}`
+			});
+			if (e.label !== void 0) {
+				const m = bow ? {
+					x: .25 * pa.x + .5 * pts[1].x + .25 * pb.x,
+					y: .25 * pa.y + .5 * pts[1].y + .25 * pb.y
+				} : {
+					x: (pa.x + pb.x) / 2,
+					y: (pa.y + pb.y) / 2
+				};
+				const t = this.textBox(e.label, 11, "sv-weight", `${base}.${e.id}`);
+				l.prims.push({
+					t: "rect",
+					x: m.x - t.w / 2 - 3,
+					y: m.y - t.h / 2,
+					w: t.w + 6,
+					h: t.h,
+					r: 3,
+					cls: "sv-label-bg"
+				});
+				l.add(t, m.x - t.w / 2, m.y - t.h / 2);
+			}
+		}
+	}
+};
+/** The control point bowing the segment a→b sideways by `k` (to its left for positive k). */
+var control = (a, b, k) => {
+	const d = dist(a, b) || 1;
+	return {
+		x: (a.x + b.x) / 2 - (b.y - a.y) / d * k * 2,
+		y: (a.y + b.y) / 2 + (b.x - a.x) / d * k * 2
+	};
+};
+/**
+* Where a graph's vertices go (top-left of each, R its radius). Layered: ranks by breadth-first distance from the
+* sources, then each rank ordered by its neighbors' mean position over a few sweeps, which keeps crossings down.
+*/
+function graphPositions(nodes, edges, layout, dir, R) {
+	const pos = /* @__PURE__ */ new Map(), D = 2 * R;
+	if (layout === "grid") {
+		let auto = 0;
+		for (const n of nodes) {
+			const [c, r] = n.at ?? [auto++, -1];
+			pos.set(n.id, {
+				x: c * (D + 44),
+				y: (r < 0 ? 0 : r) * (D + 44)
+			});
+		}
+		return pos;
+	}
+	if (layout === "row") {
+		nodes.forEach((n, i) => pos.set(n.id, {
+			x: i * (D + 40),
+			y: 0
+		}));
+		return pos;
+	}
+	if (layout === "circle") {
+		const radius = Math.max(D + 10, nodes.length * (D + 26) / (2 * Math.PI));
+		nodes.forEach((n, i) => {
+			const t = -Math.PI / 2 + 2 * Math.PI * i / nodes.length;
+			pos.set(n.id, {
+				x: radius + radius * Math.cos(t),
+				y: radius + radius * Math.sin(t)
+			});
+		});
+		return pos;
+	}
+	const ids = nodes.map((n) => n.id), out = new Map(ids.map((id) => [id, []])), into = new Map(ids.map((id) => [id, []]));
+	const directed = edges.some((e) => e.directed);
+	for (const e of edges) if (e.from !== e.to) {
+		out.get(e.from).push(e.to);
+		into.get(e.to).push(e.from);
+	}
+	const rank = /* @__PURE__ */ new Map();
+	const next = (v) => directed ? out.get(v) : [...out.get(v), ...into.get(v)];
+	const sources = directed ? ids.filter((v) => !into.get(v).length) : [];
+	for (const start of [...sources, ...ids]) {
+		if (rank.has(start)) continue;
+		rank.set(start, 0);
+		const queue = [start];
+		while (queue.length) {
+			const v = queue.shift();
+			for (const w of next(v)) if (!rank.has(w)) {
+				rank.set(w, rank.get(v) + 1);
+				queue.push(w);
+			}
+		}
+	}
+	const layers = [];
+	for (const v of ids) (layers[rank.get(v)] ??= []).push(v);
+	const order = /* @__PURE__ */ new Map();
+	const setOrder = () => layers.forEach((layer) => layer?.forEach((v, i) => order.set(v, i)));
+	setOrder();
+	const nbrs = (v) => [...out.get(v), ...into.get(v)];
+	for (let sweep = 0; sweep < 6; sweep++) {
+		const range = sweep % 2 === 0 ? layers.keys() : [...layers.keys()].reverse();
+		for (const r of range) {
+			const layer = layers[r];
+			if (!layer) continue;
+			const near = sweep % 2 === 0 ? r - 1 : r + 1;
+			const bary = new Map(layer.map((v) => {
+				const ns = nbrs(v).filter((w) => rank.get(w) === near);
+				return [v, ns.length ? ns.reduce((s, w) => s + order.get(w), 0) / ns.length : order.get(v)];
+			}));
+			layer.sort((a, b) => bary.get(a) - bary.get(b) || order.get(a) - order.get(b));
+			layer.forEach((v, i) => order.set(v, i));
+		}
+	}
+	const widest = Math.max(...layers.map((l) => l?.length ?? 0));
+	const across = D + 34, along = D + 46;
+	layers.forEach((layer, r) => layer?.forEach((v, i) => {
+		const a = (i + (widest - layer.length) / 2) * across, b = r * along;
+		pos.set(v, dir === "down" ? {
+			x: a,
+			y: b
+		} : {
+			x: b,
+			y: a
+		});
+	}));
+	return pos;
+}
+/** A path ending in an arrowhead at its last point; the line stops at the head's base so it doesn't poke through. */
+function arrowPrims(pts, cls, size = 7, kind = "line", id) {
+	const tip = pts[pts.length - 1], from = pts[pts.length - 2];
+	const d = dist(from, tip) || 1, ux = (tip.x - from.x) / d, uy = (tip.y - from.y) / d;
+	const base = {
+		x: tip.x - ux * size,
+		y: tip.y - uy * size
+	}, half = size * .5;
+	const p = {
+		t: "path",
+		pts: [...pts.slice(0, -1), {
+			x: tip.x - ux * (size - 1),
+			y: tip.y - uy * (size - 1)
+		}],
+		kind,
+		cls
+	};
+	if (id) p.id = id;
+	return [p, {
+		t: "path",
+		pts: [
+			tip,
+			{
+				x: base.x - uy * half,
+				y: base.y + ux * half
+			},
+			{
+				x: base.x + uy * half,
+				y: base.y - ux * half
+			}
+		],
+		kind: "closed",
+		cls: cls.replace(/\bsv-(edge|link|flow|pointer)\b/, "sv-head")
+	}];
+}
+/** Shift a piece so nothing it draws (row indices left of a column, say) lies above or left of its origin. */
+function normalize(l) {
+	const b = primBounds(l.prims);
+	if (!b || b.x >= 0 && b.y >= 0) return l.fit();
+	const out = new Laid();
+	out.add(l, -Math.min(0, b.x), -Math.min(0, b.y));
+	return out.fit();
+}
+var SIDE_DIR = {
+	top: {
+		x: 0,
+		y: -1
+	},
+	bottom: {
+		x: 0,
+		y: 1
+	},
+	left: {
+		x: -1,
+		y: 0
+	},
+	right: {
+		x: 1,
+		y: 0
+	}
+};
+/**
+* A label pointing at an element from one side: the arrow starts past whatever already sits right next to the
+* element on that side (its index, another pointer), so it points at the element without crossing anything.
+*/
+function placePointer(m, prims, obstacles, a, owner, text, side, tone, small = false) {
+	const d = SIDE_DIR[side], size = small ? 10.5 : 11.5;
+	const tw = m.text(text, size), th = size * 1.35;
+	const c = center(a);
+	const edge = {
+		x: c.x + d.x * a.w / 2,
+		y: c.y + d.y * a.h / 2
+	};
+	const strip = (from, to) => d.y ? {
+		x: c.x - 3,
+		y: d.y > 0 ? edge.y + from : edge.y - to,
+		w: 6,
+		h: to - from
+	} : {
+		x: d.x > 0 ? edge.x + from : edge.x - to,
+		y: c.y - 3,
+		w: to - from,
+		h: 6
+	};
+	let start = 2;
+	for (let guard = 0; guard < 20; guard++) {
+		const hit = obstacles.find((o) => o.owner !== owner && overlaps$1(strip(start, start + 3), o));
+		if (!hit) break;
+		start = d.y > 0 ? hit.y + hit.h - edge.y + 2 : d.y < 0 ? edge.y - hit.y + 2 : d.x > 0 ? hit.x + hit.w - edge.x + 2 : edge.x - hit.x + 2;
+	}
+	let out = start + (small ? 12 : 16);
+	const labelRect = (o) => d.y ? {
+		x: c.x - tw / 2,
+		y: d.y > 0 ? edge.y + o + 2 : edge.y - o - 2 - th,
+		w: tw,
+		h: th
+	} : {
+		x: d.x > 0 ? edge.x + o + 3 : edge.x - o - 3 - tw,
+		y: c.y - th / 2,
+		w: tw,
+		h: th
+	};
+	for (let guard = 0; guard < 12 && obstacles.some((o) => overlaps$1(inflate(labelRect(out), 1), o)); guard++) out += th;
+	const tail = {
+		x: edge.x + d.x * out,
+		y: edge.y + d.y * out
+	}, tip = {
+		x: edge.x + d.x * start,
+		y: edge.y + d.y * start
+	};
+	const cls = `sv-pointer${toneCls(tone)}`;
+	prims.push(...arrowPrims([tail, tip], cls, small ? 5 : 6));
+	const r = labelRect(out);
+	prims.push({
+		t: "text",
+		x: r.x + r.w / 2,
+		y: r.y + r.h / 2,
+		text,
+		size,
+		cls: `sv-pointer-label${toneCls(tone)}`,
+		anchor: "middle"
+	});
+	obstacles.push({
+		...r,
+		owner: `${owner}#pointer`
+	}, {
+		...union(null, {
+			x: Math.min(tail.x, tip.x) - 2,
+			y: Math.min(tail.y, tip.y) - 2,
+			w: Math.abs(tail.x - tip.x) + 4,
+			h: Math.abs(tail.y - tip.y) + 4
+		}),
+		owner: `${owner}#pointer`
+	});
+}
+/** The span of elements from one to another (a range in an array, a block of a matrix). */
+function spanOf(anchors, from, to) {
+	const a = anchors.get(from), b = anchors.get(to);
+	return a && b ? union(a, b) : null;
+}
+/** Lay out a whole diagram: shapes, then ranges and pointers beside them, highlights on them, links between them. */
+function layoutDiagram(d, measure = estimateMeasure) {
+	const e = new Engine(measure);
+	const l = e.shape(d.root);
+	const under = [];
+	for (const h of d.highlights) for (const t of h.targets) {
+		const marked = l.prims.filter((p) => "id" in p && p.id === t && p.t !== "text");
+		if (marked.length && h.style === "fill") for (const p of marked) p.cls += ` hl hl-${h.tone}`;
+		else {
+			const a = l.anchors.get(t);
+			if (!a) continue;
+			const r = inflate(a, 4);
+			const own = `${t}#highlight`;
+			if (h.style === "fill") under.push({
+				t: "rect",
+				...r,
+				r: 7,
+				cls: `sv-shade tone-${h.tone}`,
+				own
+			});
+			else l.prims.push(a.round ? {
+				t: "circle",
+				cx: a.x + a.w / 2,
+				cy: a.y + a.h / 2,
+				r: a.w / 2 + 4,
+				cls: `sv-outline tone-${h.tone}`,
+				own
+			} : {
+				t: "rect",
+				...r,
+				r: 7,
+				cls: `sv-outline tone-${h.tone}`,
+				own
+			});
+		}
+	}
+	for (const r of d.ranges) {
+		const span = spanOf(l.anchors, r.from, r.to);
+		if (!span) continue;
+		const tone = r.tone ?? "accent", from = l.prims.length;
+		if (r.style === "shade") under.push({
+			t: "rect",
+			...inflate(span, 3),
+			r: 7,
+			cls: `sv-shade tone-${tone}`,
+			own: r.id
+		});
+		else if (r.style === "box") l.prims.push({
+			t: "rect",
+			...inflate(span, 4),
+			r: 7,
+			cls: `sv-range-box tone-${tone}`,
+			own: r.id
+		});
+		if (r.style !== "bracket" && r.label === void 0) continue;
+		const d0 = SIDE_DIR[r.side], horizontal = d0.y !== 0;
+		let off = 4;
+		const band = (o) => horizontal ? {
+			x: span.x + 2,
+			y: d0.y > 0 ? span.y + span.h + o : span.y - o - 8,
+			w: span.w - 4,
+			h: 8
+		} : {
+			x: d0.x > 0 ? span.x + span.w + o : span.x - o - 8,
+			y: span.y + 2,
+			w: 8,
+			h: span.h - 4
+		};
+		for (let guard = 0; guard < 20; guard++) {
+			const hit = l.obstacles.find((o) => overlaps$1(band(off), o) && !contains(span, o));
+			if (!hit) break;
+			off = horizontal ? d0.y > 0 ? hit.y + hit.h - span.y - span.h + 3 : span.y - hit.y + 3 : d0.x > 0 ? hit.x + hit.w - span.x - span.w + 3 : span.x - hit.x + 3;
+		}
+		const b = band(off), cls = `sv-range tone-${tone}`;
+		if (r.style === "bracket") {
+			const pts = horizontal ? d0.y > 0 ? [
+				{
+					x: b.x,
+					y: b.y
+				},
+				{
+					x: b.x,
+					y: b.y + 6
+				},
+				{
+					x: b.x + b.w,
+					y: b.y + 6
+				},
+				{
+					x: b.x + b.w,
+					y: b.y
+				}
+			] : [
+				{
+					x: b.x,
+					y: b.y + 8
+				},
+				{
+					x: b.x,
+					y: b.y + 2
+				},
+				{
+					x: b.x + b.w,
+					y: b.y + 2
+				},
+				{
+					x: b.x + b.w,
+					y: b.y + 8
+				}
+			] : d0.x > 0 ? [
+				{
+					x: b.x,
+					y: b.y
+				},
+				{
+					x: b.x + 6,
+					y: b.y
+				},
+				{
+					x: b.x + 6,
+					y: b.y + b.h
+				},
+				{
+					x: b.x,
+					y: b.y + b.h
+				}
+			] : [
+				{
+					x: b.x + 8,
+					y: b.y
+				},
+				{
+					x: b.x + 2,
+					y: b.y
+				},
+				{
+					x: b.x + 2,
+					y: b.y + b.h
+				},
+				{
+					x: b.x + 8,
+					y: b.y + b.h
+				}
+			];
+			l.prims.push({
+				t: "path",
+				pts,
+				kind: "round",
+				cls
+			});
+		}
+		l.obstacles.push({
+			...b,
+			owner: "#range"
+		});
+		if (r.label !== void 0) {
+			const t = e.textBox(r.label, 11.5, `sv-range-label tone-${tone}`, "#range");
+			const x = horizontal ? b.x + (b.w - t.w) / 2 : d0.x > 0 ? b.x + b.w + 4 : b.x - t.w - 4;
+			const y = horizontal ? d0.y > 0 ? b.y + b.h + 1 : b.y - t.h - 1 : b.y + (b.h - t.h) / 2;
+			l.add(t, x, y);
+		}
+		claim(l.prims, r.id, from);
+	}
+	const grouped = /* @__PURE__ */ new Map();
+	for (const p of d.pointers) {
+		const k = `${p.to}|${p.side}`, g = grouped.get(k);
+		if (g) {
+			g.labels.push(p.label);
+			g.ids.push(p.id);
+		} else grouped.set(k, {
+			to: p.to,
+			side: p.side,
+			labels: [p.label],
+			ids: [p.id],
+			...p.tone ? { tone: p.tone } : {}
+		});
+	}
+	for (const g of grouped.values()) {
+		const a = l.anchors.get(g.to), from = l.prims.length;
+		if (a) {
+			placePointer(measure, l.prims, l.obstacles, a, g.to, g.labels.join(", "), g.side, g.tone);
+			claim(l.prims, g.ids.join("|"), from);
+		}
+	}
+	const linkPrims = routeLinks(d.links, l.anchors, l.obstacles, measure);
+	const prims = [
+		...under,
+		...l.prims,
+		...linkPrims
+	];
+	const b = primBounds(prims, measure) ?? {
+		x: 0,
+		y: 0,
+		w: 0,
+		h: 0
+	};
+	const pad = 10, dx = pad - b.x, dy = pad - b.y;
+	const anchors = new Map([...l.anchors].map(([k, a]) => [k, {
+		...a,
+		x: a.x + dx,
+		y: a.y + dy
+	}]));
+	return {
+		w: Math.ceil(b.w + 20),
+		h: Math.ceil(b.h + 20),
+		prims: prims.map((p) => shiftPrim(p, dx, dy)),
+		anchors,
+		joins: e.joins
+	};
+}
+//#endregion
+//#region src/structure/disclosure.ts
+/** Whether a primitive is shown, given what is revealed. */
+function disclosure(n, layout, reveal) {
+	if (reveal === "all" || !n.diagram) return () => true;
+	const d = n.diagram;
+	/** Each top-level shape's group, and each graph edge's ends, from the diagram itself. */
+	const parent = /* @__PURE__ */ new Map(), edges = /* @__PURE__ */ new Map();
+	const walk = (s, up) => {
+		if (up) parent.set(s.id, up);
+		if (s.kind === "group") for (const k of s.items) walk(k, s.id);
+		if (s.kind === "graph") for (const e of s.edges) edges.set(`${s.id}.${e.id}`, [`${s.id}.${e.from}`, `${s.id}.${e.to}`]);
+	};
+	walk(d.root, "");
+	/** An id as revealed: an address (a position resolved to its element's name) or a connection's id. */
+	const resolve = (id) => n.addresses.get(id) ?? (n.connections.has(id) ? id : void 0);
+	const revealed = /* @__PURE__ */ new Set();
+	for (const id of [...d.given, ...reveal]) {
+		const r = typeof id === "string" ? resolve(id) : void 0;
+		if (r) revealed.add(r);
+	}
+	/** An element and what holds it: its address cut back a part at a time, then the groups around its shape. */
+	const chain = (u) => {
+		const out = [u];
+		for (let i = u.lastIndexOf("."); i > 0; i = u.lastIndexOf(".", i - 1)) out.push(u.slice(0, i));
+		for (let top = out[out.length - 1], up = parent.get(top); up; top = up, up = parent.get(top)) out.push(up);
+		return out;
+	};
+	const full = /* @__PURE__ */ new Set();
+	for (const r of revealed) {
+		const ends = n.connections.get(r) ?? edges.get(r);
+		if (ends) for (const e of ends) full.add(e);
+		if (!n.connections.has(r)) full.add(r);
+	}
+	const holders = /* @__PURE__ */ new Set();
+	for (const f of full) for (const a of chain(f)) holders.add(a);
+	const element = (u) => holders.has(u) || chain(u).some((a) => full.has(a));
+	const shown = (own) => {
+		if (!own) return true;
+		if (own.includes("|")) return own.split("|").some(shown);
+		if (n.connections.has(own)) return revealed.has(own);
+		if (own.endsWith("#highlight")) return false;
+		const join = layout.joins.get(own);
+		if (join) return element(join[0]) && element(join[1]);
+		if (edges.has(own)) return chain(own).some((a) => full.has(a));
+		return element(own.split("#")[0]);
+	};
+	return (p) => shown(ownerOf(p));
+}
+/**
+* Each primitive's look. With `silhouettes`, what isn't revealed yet keeps its shape, faint and empty: outlines and
+* lines without a word, a value, a formula or a label, so the learner sees how much there is to build but not what it
+* says. Highlights and a link label's backing stay out of it (they would give away where the solution's moment is).
+*/
+function looks(n, layout, reveal, silhouettes = false) {
+	const shown = disclosure(n, layout, reveal);
+	return layout.prims.map((p) => shown(p) ? "shown" : !silhouettes || p.t === "text" || p.t === "math" || /\bsv-label-bg\b/.test(p.cls) || ownerOf(p).endsWith("#highlight") ? "hidden" : "silhouette");
+}
+//#endregion
+//#region src/structure/view.ts
+/**
+* Structural diagrams, the view: a laid-out diagram drawn as SVG by this code alone. Authored text only ever
+* becomes text nodes (TeX goes through KaTeX, which builds its own markup), and every class comes from the
+* engine's fixed set, so a diagram can't bring script, markup or styles of its own. Colors are the theme's
+* variables (style.css `.sv-*`), so switching theme or palette restyles a drawn diagram without redrawing it.
+*
+* Usable anywhere: `renderStructure(host, json)` fills `host` and returns what it drew. With `reveal`, only the
+* elements revealed so far show (disclosure.ts); `discloseStructure` shows more, or all, over the same drawing.
+*/
+var NS$1 = "http://www.w3.org/2000/svg";
+/** The smallest a diagram is scaled to fit its host. */
+var MIN_SCALE$1 = .8;
+var f = (n) => String(Math.round(n * 10) / 10);
+/** Text measured in the font the diagram is drawn in (read off the page), TeX by typesetting it off screen. */
+function pageMeasure(host) {
+	const ctx = document.createElement("canvas").getContext("2d");
+	const family = getComputedStyle(host).fontFamily || "system-ui, sans-serif";
+	const cache = /* @__PURE__ */ new Map();
+	let probe = null;
+	const katex = window.katex;
+	return {
+		text(s, size) {
+			const k = `${size}|${s}`;
+			let w = cache.get(k);
+			if (w === void 0) {
+				if (ctx) {
+					ctx.font = `${size}px ${family}`;
+					w = ctx.measureText(s).width;
+				} else w = [...s].length * size * .56;
+				cache.set(k, w);
+			}
+			return w;
+		},
+		...katex ? { tex(tex, size) {
+			probe ??= Object.assign(document.createElement("div"), { className: "sv-math-probe" });
+			if (!probe.isConnected) document.body.append(probe);
+			probe.style.fontSize = `${size}px`;
+			try {
+				katex.render(tex, probe, {
+					throwOnError: false,
+					displayMode: false
+				});
+			} catch {
+				probe.textContent = tex;
+			}
+			let r = probe.getBoundingClientRect();
+			for (const part of probe.querySelectorAll(".katex-html, .base")) {
+				const b = part.getBoundingClientRect();
+				r = new DOMRect(Math.min(r.x, b.x), Math.min(r.y, b.y), Math.max(r.right, b.right) - Math.min(r.x, b.x), Math.max(r.bottom, b.bottom) - Math.min(r.y, b.y));
+			}
+			return {
+				w: Math.ceil(r.width) + 6,
+				h: Math.ceil(r.height) + 6
+			};
+		} } : {}
+	};
+}
+function el$6(tag, attrs) {
+	const e = document.createElementNS(NS$1, tag);
+	for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+	return e;
+}
+function pathData(p) {
+	const q = p.pts;
+	switch (p.kind) {
+		case "round": return roundedPath(q, 8);
+		case "cubic": return `M${f(q[0].x)},${f(q[0].y)} C${q.slice(1).map((r) => `${f(r.x)},${f(r.y)}`).join(" ")}`;
+		case "quad": return `M${f(q[0].x)},${f(q[0].y)} Q${q.slice(1).map((r) => `${f(r.x)},${f(r.y)}`).join(" ")}`;
+		case "closed": return `M${q.map((r) => `${f(r.x)},${f(r.y)}`).join(" L")} Z`;
+		default: return `M${q.map((r) => `${f(r.x)},${f(r.y)}`).join(" L")}`;
+	}
+}
+/** One primitive as an SVG element; elements carry their address as `data-id` (for hover now, transitions later). */
+function draw(p) {
+	let e;
+	switch (p.t) {
+		case "rect":
+			e = el$6("rect", {
+				x: f(p.x),
+				y: f(p.y),
+				width: f(p.w),
+				height: f(p.h),
+				rx: f(p.r)
+			});
+			break;
+		case "circle":
+			e = el$6("circle", {
+				cx: f(p.cx),
+				cy: f(p.cy),
+				r: f(p.r)
+			});
+			break;
+		case "path":
+			e = el$6("path", { d: pathData(p) });
+			break;
+		case "text":
+			e = el$6("text", {
+				x: f(p.x),
+				y: f(p.y),
+				"text-anchor": p.anchor,
+				"dominant-baseline": "central",
+				"font-size": f(p.size)
+			});
+			e.textContent = p.text;
+			break;
+		case "math": {
+			e = el$6("foreignObject", {
+				x: f(p.x),
+				y: f(p.y),
+				width: f(p.w),
+				height: f(p.h)
+			});
+			const div = document.createElement("div");
+			div.className = "sv-math";
+			div.style.fontSize = `${p.size}px`;
+			const katex = window.katex;
+			try {
+				if (katex) katex.render(p.tex, div, {
+					throwOnError: false,
+					displayMode: false
+				});
+				else div.textContent = p.tex;
+			} catch {
+				div.textContent = p.tex;
+			}
+			e.append(div);
+			break;
+		}
+	}
+	e.setAttribute("class", p.cls);
+	if (p.id) e.dataset.id = p.id;
+	return e;
+}
+/**
+* Draw `json` (a structure, as authored) into `host`, replacing what was there. Problems found in it are listed
+* under the diagram, which still draws whatever was sound.
+*/
+function renderStructure(host, json, opts = {}) {
+	const normalized = normalizeDiagram(json);
+	const { diagram, problems } = normalized;
+	host.replaceChildren();
+	host.classList.add("sv-host");
+	if (!diagram) {
+		const p = document.createElement("div");
+		p.className = "sv-problems";
+		p.textContent = problems.join("\n");
+		host.append(p);
+		return {
+			layout: null,
+			diagram,
+			problems,
+			svg: null,
+			normalized,
+			drawn: []
+		};
+	}
+	const figure = document.createElement("figure");
+	figure.className = "sv-figure";
+	if (diagram.title) {
+		const t = document.createElement("figcaption");
+		t.className = "sv-title";
+		t.textContent = diagram.title;
+		figure.append(t);
+	}
+	host.append(figure);
+	const layout = layoutDiagram(diagram, opts.measure ?? pageMeasure(host));
+	const svg = el$6("svg", {
+		viewBox: `0 0 ${layout.w} ${layout.h}`,
+		width: String(layout.w),
+		height: String(layout.h),
+		role: "img",
+		class: "sv-svg"
+	});
+	svg.setAttribute("aria-label", diagram.title ?? "Structure diagram");
+	svg.style.minWidth = `${Math.round(Math.min(layout.w, Math.max(240, layout.w * MIN_SCALE$1)))}px`;
+	const drawn = layout.prims.map(draw);
+	svg.append(...drawn);
+	figure.append(svg);
+	if (diagram.caption) {
+		const c = document.createElement("figcaption");
+		c.className = "sv-caption";
+		c.textContent = diagram.caption;
+		figure.append(c);
+	}
+	if (problems.length && opts.showProblems !== false) {
+		const d = document.createElement("details");
+		d.className = "sv-problems";
+		const s = document.createElement("summary");
+		s.textContent = `${problems.length} problem${problems.length > 1 ? "s" : ""} in this diagram`;
+		const pre = document.createElement("pre");
+		pre.textContent = problems.join("\n");
+		d.append(s, pre);
+		host.append(d);
+	}
+	const out = {
+		layout,
+		diagram,
+		problems,
+		svg,
+		normalized,
+		drawn
+	};
+	if (opts.reveal !== void 0) discloseStructure(out, opts.reveal, opts.silhouettes);
+	return out;
+}
+/**
+* Show what `reveal` reveals of a drawn diagram, and hide the rest, or (`silhouettes`) draw the rest as faint wordless
+* outlines (`'all'` shows everything). Nothing is laid out
+* again: a part appears where it always was, fading in (style.css `.sv-concealed`). A hidden part is invisible to
+* the eye, to find-in-page and to assistive technology, so it gives nothing away before it is revealed.
+*/
+function discloseStructure(r, reveal, silhouettes = false) {
+	if (!r.layout || !r.svg) return;
+	looks(r.normalized, r.layout, reveal, silhouettes).forEach((look, i) => {
+		const e = r.drawn[i], hide = look === "hidden", ghost = look === "silhouette";
+		if (e.classList.contains("sv-concealed") !== hide) e.classList.toggle("sv-concealed", hide);
+		if (e.classList.contains("sv-silhouette") !== ghost) e.classList.toggle("sv-silhouette", ghost);
+		if (look !== "shown") e.setAttribute("aria-hidden", "true");
+		else e.removeAttribute("aria-hidden");
+	});
+	r.svg.classList.toggle("sv-disclosing", reveal !== "all");
+	const caption = r.svg.parentElement?.querySelector(".sv-caption");
+	if (caption) caption.hidden = reveal !== "all";
+}
+//#endregion
+//#region src/structure/ask-message.ts
+/** The element a drawn part belongs to, as an address or a connection id ('' for the diagram's own chrome). */
+var elementOf = (own) => own.split("|")[0].split("#")[0];
+/** Every top-level shape (groups opened up) by id. */
+function shapes(d) {
+	const out = /* @__PURE__ */ new Map();
+	const walk = (s) => {
+		if (s.id) out.set(s.id, s);
+		if (s.kind === "group") s.items.forEach(walk);
+	};
+	d.root.items.forEach(walk);
+	return out;
+}
+/** The kind of thing an address names, in words. */
+function describe(n, address) {
+	const d = n.diagram;
+	if (!d) return null;
+	const link = d.links.find((l) => l.id === address);
+	if (link) return {
+		name: link.label ? `the link "${link.label}"` : `the link ${address}`,
+		what: `a link from ${link.from.map((x) => `\`${x}\``).join(", ")} to ${link.to.map((x) => `\`${x}\``).join(", ")}${link.label ? `, labeled "${link.label}"` : ""}`
+	};
+	const pointer = d.pointers.find((p) => p.id === address);
+	if (pointer) return {
+		name: `the pointer "${pointer.label}"`,
+		what: `a pointer "${pointer.label}" at \`${pointer.to}\``
+	};
+	const range = d.ranges.find((r) => r.id === address);
+	if (range) return {
+		name: range.label ? `the range "${range.label}"` : `the range ${address}`,
+		what: `a range from \`${range.from}\` to \`${range.to}\`${range.label ? `, labeled "${range.label}"` : ""}`
+	};
+	if (!n.addresses.has(address)) return null;
+	const top = address.split(".")[0], shape = shapes(d).get(top);
+	const kind = shape?.kind === "map" ? "hash map" : shape?.kind ?? "shape";
+	const label = shape?.label ?? (shape?.kind === "group" ? shape.title : void 0);
+	if (address === top) return {
+		name: `${label ?? top} (${kind})`,
+		what: `the ${kind} \`${top}\`${label ? ` "${label}"` : ""}`
+	};
+	return {
+		name: `\`${address}\` in ${label ?? top}`,
+		what: `the element \`${address}\` of the ${kind} \`${top}\`${label ? ` "${label}"` : ""}`
+	};
+}
+/**
+* The question about a hovered element: `display` is the learner's short question in the chat, `context` what goes
+* with it to the tutor (the diagram, the file, the element and the text it shows). Null for the diagram's chrome.
+*/
+function structureAsk(n, own, shows, place) {
+	const address = elementOf(own);
+	const about = address ? describe(n, address) : null;
+	if (!about) return null;
+	const title = place.title ?? n.diagram?.title;
+	const seen = [...new Set(shows.map((s) => s.trim()).filter(Boolean))].slice(0, 24);
+	const anim = place.animation;
+	const top = address.split(".")[0];
+	if (anim && address !== top && n.addresses.has(address) && seen.length) {
+		const of = about.what.replace(/^the element `[^`]*` of /, "");
+		about.what = `the element showing "${seen[0].slice(0, 60)}" of ${of}`;
+		about.name = `"${seen[0].slice(0, 30)}" in ${about.name.replace(/^`[^`]*` in /, "")}`;
+	}
+	const context = (anim ? [
+		`In the animation${title ? ` "${title}"` : ""} (${place.where}; an illustration on a small example, not the learner's code running), the learner points at ${about.what}.`,
+		...anim.say ? [`Its step says: ${anim.say.slice(0, 300)}`] : [],
+		...seen.length ? [`It shows: ${seen.join(" · ")}`] : [],
+		...anim.brief ? [
+			"",
+			"The whole animation, for you (the learner sees it on the card):",
+			anim.brief,
+			""
+		] : [],
+		"Explain what it is and what is happening to it at this point of the animation, briefly, in terms of what is visible."
+	] : [
+		`In the structure diagram${title ? ` "${title}"` : ""} of \`${place.path}\` (${place.where}), the learner points at ${about.what}.`,
+		...seen.length ? [`It shows: ${seen.join(" · ")}`] : [],
+		"Explain what it stands for in the code and the part it plays in the algorithm, briefly, in terms of what is visible."
+	]).join("\n");
+	const display = `What is ${about.name} in this ${anim ? "animation" : "structure diagram"}?`;
+	return {
+		display,
+		context,
+		text: `${display}\n\n${context}`
+	};
+}
+var surfaces = /* @__PURE__ */ new Map();
+/** A place that draws diagrams says, when asked, what it has and whether it is on screen. */
+function registerStructureSurface(name, get) {
+	surfaces.set(name, get);
+}
+/** What the chat's context carries (`runtime.structure`): diagrams on screen in full; others only by where they are. */
+function structureContext() {
+	const visible = [], available = [];
+	for (const get of surfaces.values()) {
+		let s = null;
+		try {
+			s = get();
+		} catch {
+			s = null;
+		}
+		if (!s) continue;
+		if (s.visible) visible.push(s);
+		else available.push({
+			where: s.where,
+			path: s.path,
+			...s.title ? { title: s.title } : {}
+		});
+	}
+	return visible.length || available.length ? {
+		visible,
+		available
+	} : null;
+}
+//#endregion
+//#region src/structure/ask.ts
+/**
+* Structural diagrams, the Ask-AI button: hovering an element of a drawn diagram shows the sparkle button beside it,
+* the same button as everywhere else (labels.ts): a click asks the tutor about that element, ⌘/Ctrl-click puts the
+* question and its context in the chat to edit first. Only what shows can be asked about: a part Visual Cue keeps
+* hidden (or draws as a silhouette) gets no button.
+*/
+var HIDE_MS = 220;
+/** Show the button on hover over `host`'s diagram; `current` says what is drawn there now and where it is. Returns
+*  what takes the button away again (a surface that goes, as an animation card does). */
+function enableStructureAsk(host, current) {
+	let hovered = null, hideTimer = 0;
+	const btn = makeAiAskButton("ai-ask-btn sv-ask-btn", "Ask AI about this element", () => {
+		const now = current();
+		if (!now?.rendered || !hovered) return null;
+		return structureAsk(now.rendered.normalized, hovered, textsOf(now.rendered, hovered), now.place);
+	});
+	Object.assign(btn.style, {
+		position: "fixed",
+		margin: "0",
+		opacity: "0",
+		pointerEvents: "none",
+		zIndex: "9600"
+	});
+	btn.addEventListener("mouseenter", () => clearTimeout(hideTimer));
+	btn.addEventListener("mouseleave", () => hide());
+	btn.addEventListener("click", () => hide(true));
+	document.body.append(btn);
+	function hide(now = false) {
+		clearTimeout(hideTimer);
+		const go = () => {
+			btn.style.opacity = "0";
+			btn.style.pointerEvents = "none";
+			hovered = null;
+			host.querySelector(".sv-asking")?.classList.remove("sv-asking");
+		};
+		if (now) go();
+		else hideTimer = window.setTimeout(go, HIDE_MS);
+	}
+	function show(el, own, r) {
+		clearTimeout(hideTimer);
+		hovered = own;
+		const address = elementOf(own);
+		const i = r.layout.prims.findIndex((p) => p.id === address);
+		const outline = i >= 0 && !r.drawn[i].classList.contains("sv-concealed") ? r.drawn[i] : el;
+		host.querySelector(".sv-asking")?.classList.remove("sv-asking");
+		outline.classList.add("sv-asking");
+		const box = outline.getBoundingClientRect(), b = btn.getBoundingClientRect();
+		const w = b.width || 20, h = b.height || 20;
+		btn.style.left = `${Math.min(window.innerWidth - w - 2, box.right - w / 2)}px`;
+		btn.style.top = `${Math.max(2, box.top - h / 2)}px`;
+		btn.style.opacity = "1";
+		btn.style.pointerEvents = "auto";
+	}
+	host.addEventListener("pointermove", (e) => {
+		const now = current(), r = now?.rendered;
+		if (!r?.layout) return;
+		let el = e.target.closest?.("svg *"), i = -1;
+		for (; el && !(el instanceof SVGSVGElement); el = el.parentElement) if ((i = r.drawn.indexOf(el)) >= 0) break;
+		if (i < 0 || [
+			"sv-concealed",
+			"sv-silhouette",
+			"sv-anim-pad",
+			"sv-anim-gap"
+		].some((c) => el.classList.contains(c))) {
+			if (hovered) hide();
+			return;
+		}
+		const own = ownerOf(r.layout.prims[i]);
+		if (!elementOf(own) || !structureAsk(r.normalized, own, [], now.place)) {
+			if (hovered) hide();
+			return;
+		}
+		if (own !== hovered) show(el, own, r);
+		else clearTimeout(hideTimer);
+	});
+	host.addEventListener("pointerleave", () => hide());
+	host.addEventListener("scroll", () => hide(true), true);
+	return () => btn.remove();
+}
+/** The text shown for an element now: its own and its parts' visible text (never a hidden part's). */
+function textsOf(r, own) {
+	const address = elementOf(own), out = [];
+	r.layout?.prims.forEach((p, i) => {
+		const o = elementOf(ownerOf(p)), e = r.drawn[i];
+		if ((o === address || o.startsWith(`${address}.`)) && !e.classList.contains("sv-concealed") && !e.classList.contains("sv-silhouette")) {
+			if (p.t === "text") out.push(p.text);
+			else if (p.t === "math") out.push(p.tex);
+		}
+	});
+	return out;
+}
+//#endregion
+//#region src/structure/animation.ts
+/**
+* Structural diagrams, animated: a short explanation played over a small scene of data structures (Animation
+* Presentation, docs/structure-animation.md). Pure: no DOM. The view (animation-view.ts) draws what this plans.
+*
+* An animation is a scene (a structure diagram, as authored: model.ts) and narrated steps. Each step may jump to a
+* state saved earlier (`go`), then performs semantic actions on the scene's data structures (`insert` into an array,
+* `push` on a stack, `put` in a map, `highlight` something), then may save the state it reaches (`save`). The AI says
+* WHAT happens; this module decides HOW it looks, as a sequence of logical states (frames), each entered:
+*
+* - `seq`: one piece of the operation's work, in its turn (an array element shifted right to make room);
+* - `together`: a change of no particular order (a highlight, a layout adjusting to an entry added to a hash map);
+* - `jump`: a state restored or set directly (back to a fork point): nothing evolved into it.
+*
+* Complexity-aware: an operation's frames show the work it does. Inserting into an array shifts each element after
+* the insertion point, one at a time, last first; appending (with room) only places the new element; a hash map's
+* put adds its entry at once. Abstraction-aware: a hash map has no buckets here, a set no hashing; only the
+* operation's meaning at the level the explanation is about.
+*
+* Everything an animation is given is untrusted (AI-written): actions come from a fixed set, targets must name
+* shapes of the scene, numbers are bounded, text is capped, and what is unsound is skipped and listed, never thrown.
+* The scene is a copy: the lesson's own diagram is never touched.
+*/
+var ANIM_LIMITS = {
+	steps: 30,
+	actions: 8,
+	frames: 260,
+	items: 24,
+	text: 40,
+	say: 500,
+	states: 12
+};
+var isObj$2 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+/** Shape kinds whose elements are a list of items. */
+var SEQUENCES = /* @__PURE__ */ new Set([
+	"array",
+	"stack",
+	"queue",
+	"deque",
+	"set",
+	"list",
+	"heap"
+]);
+/** What each kind can do (beyond the generic actions every scene has). */
+var OPERATIONS = {
+	array: [
+		"insert",
+		"append",
+		"remove",
+		"update",
+		"swap",
+		"access",
+		"copy",
+		"set_values"
+	],
+	stack: [
+		"push",
+		"pop",
+		"peek",
+		"set_values"
+	],
+	queue: [
+		"enqueue",
+		"dequeue",
+		"peek",
+		"set_values"
+	],
+	deque: [
+		"push_front",
+		"push_back",
+		"pop_front",
+		"pop_back",
+		"peek",
+		"set_values"
+	],
+	set: [
+		"add",
+		"remove",
+		"has",
+		"set_values"
+	],
+	map: [
+		"put",
+		"remove",
+		"get",
+		"set_values"
+	],
+	table: [
+		"insert",
+		"select",
+		"update",
+		"delete"
+	],
+	list: [
+		"insert",
+		"append",
+		"remove",
+		"traverse",
+		"set_values"
+	],
+	heap: [
+		"push",
+		"pop",
+		"peek",
+		"set_values"
+	],
+	graph: [
+		"visit",
+		"add_edge",
+		"remove_edge",
+		"traverse"
+	],
+	tree: ["visit"],
+	value: ["set"],
+	text: ["set"]
+};
+/** Actions on any element of the scene: attention, not data. */
+var GENERIC = [
+	"highlight",
+	"unhighlight",
+	"compare",
+	"show",
+	"hide",
+	"note",
+	"none"
+];
+var MS = {
+	seq: 520,
+	together: 420,
+	jump: 380,
+	mark: 380
+};
+/** The working state: the scene (a copy, mutated as it plays), what is hidden, and the frames so far. */
+var Player = class {
+	constructor(scene) {
+		this.hidden = /* @__PURE__ */ new Set();
+		this.frames = [];
+		this.problems = [];
+		this.passing = [];
+		this.ids = 0;
+		this.reach = /* @__PURE__ */ new Map();
+		this.pending = [];
+		this.work = null;
+		this.diagram = structuredClone(scene);
+		if (this.diagram.align === void 0) this.diagram.align = "start";
+		this.walk(this.diagram.items, (s) => this.prepare(s));
+	}
+	fresh(prefix = "v") {
+		return `${prefix}${++this.ids}`;
+	}
+	walk(items, f) {
+		if (!Array.isArray(items)) return;
+		for (const s of items) if (isObj$2(s)) {
+			f(s);
+			if (s.kind === "group") this.walk(s.items, f);
+		}
+	}
+	shape(id) {
+		let found = null;
+		this.walk(this.diagram.items, (s) => {
+			if (!found && s.id === id) found = s;
+		});
+		return found;
+	}
+	/** Every element named for good: an item keeps its id as it moves, so the view follows it. */
+	prepare(s) {
+		if (SEQUENCES.has(String(s.kind))) {
+			s.items = (Array.isArray(s.items) ? s.items : []).slice(0, ANIM_LIMITS.items).map((it) => this.item(it));
+			this.grew(s);
+		}
+		if (s.kind === "table") s.rows = (Array.isArray(s.rows) ? s.rows : []).slice(0, ANIM_LIMITS.items).map((r) => {
+			if (isEllipsis(r)) return {
+				id: this.fresh("m"),
+				cells: [],
+				more: true
+			};
+			const o = isObj$2(r) ? r : { cells: r };
+			return {
+				id: typeof o.id === "string" ? o.id : this.fresh("r"),
+				cells: Array.isArray(o.cells) ? o.cells.map((c) => isObj$2(c) ? c.value ?? "" : c) : [],
+				...o.tone ? { tone: o.tone } : {}
+			};
+		});
+		if (s.kind === "map") {
+			s.entries = (Array.isArray(s.entries) ? s.entries : []).slice(0, ANIM_LIMITS.items).map((e) => {
+				const o = isObj$2(e) ? { ...e } : { key: e };
+				return {
+					id: typeof o.id === "string" ? o.id : this.fresh("k"),
+					key: o.key ?? "",
+					value: o.value ?? ""
+				};
+			});
+			this.grew(s);
+		}
+	}
+	item(v) {
+		if (isObj$2(v) && typeof v.kind !== "string") return {
+			...v,
+			id: typeof v.id === "string" ? v.id : this.fresh()
+		};
+		return {
+			id: this.fresh(),
+			value: v
+		};
+	}
+	grew(s) {
+		const n = (Array.isArray(s.items) ? s.items : Array.isArray(s.entries) ? s.entries : []).length;
+		this.reach.set(String(s.id), Math.max(this.reach.get(String(s.id)) ?? 0, n));
+	}
+	/** The scene as it is now, as a frame entered `via`. */
+	frame(via, ms = MS[via]) {
+		if (this.frames.length >= ANIM_LIMITS.frames) {
+			if (this.frames.length === ANIM_LIMITS.frames) this.problems.push(`more than ${ANIM_LIMITS.frames} frames; the rest are left out`);
+			return;
+		}
+		const d = structuredClone(this.diagram);
+		const marks = this.passing.map((p) => ({
+			targets: p.targets,
+			tone: p.tone
+		}));
+		d.highlights = [...Array.isArray(d.highlights) ? d.highlights : [], ...marks];
+		this.frames.push({
+			diagram: d,
+			hidden: [...this.hidden],
+			via,
+			ms,
+			...this.pending.length ? { fx: this.pending } : {},
+			work: this.work ? { ...this.work } : null
+		});
+		this.pending = [];
+		this.walk(this.diagram.items, (s) => {
+			if (SEQUENCES.has(String(s.kind)) || s.kind === "map") this.grew(s);
+		});
+	}
+	/** Mark something for the operation under way (shown in the frames until `settle`). */
+	pass(targets, tone) {
+		this.passing.push({
+			targets: this.expand(targets),
+			tone
+		});
+	}
+	/** A whole sequence or map marked is each of its elements marked (not the room reserved for it to grow). */
+	expand(targets) {
+		return targets.flatMap((t) => {
+			const s = this.shape(t);
+			const list = s && (SEQUENCES.has(String(s.kind)) || s.kind === "map") ? s.items ?? s.entries : null;
+			return list?.length ? list.filter((it) => !isSlot(it)).map((it) => `${t}.${it.id}`) : [t];
+		});
+	}
+	settle() {
+		this.passing = [];
+	}
+	/** An effect on the next frame. */
+	fx(kind, targets, dir) {
+		this.pending.push({
+			kind,
+			targets,
+			...dir ? { dir } : {}
+		});
+	}
+	/** An operation starts: its work counted from nought, in `unit`s, at `cost`. */
+	begin(op, unit, cost) {
+		this.work = {
+			op,
+			unit,
+			count: 0,
+			cost
+		};
+	}
+	/** One unit of its work done. */
+	tick() {
+		if (this.work) this.work.count++;
+	}
+	snapshot() {
+		return {
+			diagram: structuredClone(this.diagram),
+			hidden: [...this.hidden]
+		};
+	}
+	restore(s) {
+		this.diagram = structuredClone(s.diagram);
+		this.hidden = new Set(s.hidden);
+	}
+};
+var SLOT = "__slot";
+/** An empty cell: room made for an element (an array's gap while it shifts). */
+var slot = (p) => ({
+	id: `${SLOT}${p.fresh("")}`,
+	value: ""
+});
+var isSlot = (it) => isObj$2(it) && typeof it.id === "string" && it.id.startsWith(SLOT);
+var valueOf = (it) => isObj$2(it) ? String(it.value ?? "") : String(it ?? "");
+var num = (v) => v.trim() !== "" && Number.isFinite(Number(v)) ? Number(v) : null;
+/** a before b in the heap's order (numbers as numbers, else as text). */
+var before = (a, b, max) => {
+	const x = num(a), y = num(b);
+	const lt = x !== null && y !== null ? x < y : a < b;
+	return max ? !lt && a !== b : lt;
+};
+/** Run one action on the scene, adding its frames. False (and a problem) when it can't be done. */
+function act(p, a, where) {
+	const fail = (why) => {
+		p.problems.push(`${where}: ${a.op}${a.target ? ` on "${a.target}"` : ""}: ${why}`);
+		return false;
+	};
+	const tone = a.tone;
+	if (GENERIC.includes(a.op)) {
+		const targets = [...a.target ? [a.target] : [], ...a.targets];
+		const hl = p.diagram.highlights = Array.isArray(p.diagram.highlights) ? p.diagram.highlights : [];
+		switch (a.op) {
+			case "none": return true;
+			case "highlight":
+				if (!targets.length) return fail("nothing to highlight");
+				hl.push({
+					targets: p.expand(targets),
+					tone: tone ?? "accent"
+				});
+				p.fx("pulse", p.expand(targets));
+				p.frame("together", MS.mark);
+				return true;
+			case "unhighlight":
+				{
+					const off = new Set(p.expand(targets));
+					p.diagram.highlights = targets.length ? hl.map((h) => ({
+						...h,
+						targets: h.targets.filter((t) => !off.has(t))
+					})).filter((h) => h.targets.length) : [];
+				}
+				p.frame("together", MS.mark);
+				return true;
+			case "compare":
+				if (targets.length < 2) return fail("needs two targets to compare");
+				p.pass(targets, tone ?? "warn");
+				p.fx("pulse", p.expand(targets));
+				p.frame("together", MS.mark);
+				return true;
+			case "show":
+			case "hide":
+				if (!targets.length) return fail("nothing to show or hide");
+				for (const t of targets) if (a.op === "hide") p.hidden.add(t);
+				else p.hidden.delete(t);
+				p.frame("together");
+				return true;
+			case "note": {
+				const s = p.shape(a.target);
+				if (!s) return fail("no such shape");
+				if (a.value) s.note = a.value;
+				else delete s.note;
+				p.frame("together", MS.mark);
+				return true;
+			}
+		}
+	}
+	const s = p.shape(a.target);
+	if (!s) return fail("no such shape in the scene");
+	const kind = String(s.kind);
+	if (a.op === "set_values") {
+		const vals = a.expect ?? (a.value ? a.value.split(",").map((v) => v.trim()).filter((v) => v !== "") : null);
+		if (!vals) return fail("no values given");
+		setValues(p, s, vals);
+		p.frame("together");
+		return true;
+	}
+	if ((kind === "value" || kind === "text") && (a.op === "update" || a.op === "put")) a = {
+		...a,
+		op: "set"
+	};
+	if (!(OPERATIONS[kind] ?? []).includes(a.op)) return fail(`a ${kind} can't ${a.op} (it can ${(OPERATIONS[kind] ?? []).join(", ") || "nothing"})`);
+	const id = String(s.id);
+	const items = s.items ?? s.entries;
+	const at = (k) => `${id}.${items[k].id}`;
+	const idx = (v, max) => v !== null && Number.isInteger(v) && v >= 0 && v <= max ? v : null;
+	if (kind === "value" || kind === "text") {
+		if (kind === "value") s.value = a.value;
+		else s.text = a.value;
+		p.pass([id], tone ?? "accent");
+		p.fx("flash", [id]);
+		p.frame("together");
+		p.settle();
+		return true;
+	}
+	if (kind === "graph" || kind === "tree") {
+		const edges = s.edges = Array.isArray(s.edges) ? s.edges : [];
+		if (a.op === "visit") {
+			const n = `${id}.${a.value || a.key}`;
+			p.pass([n], tone ?? "accent");
+			p.fx("flash", [n]);
+			p.frame("together", MS.mark);
+			return true;
+		}
+		if (a.op === "traverse") {
+			const path = a.targets.length ? a.targets : a.value.split(",").map((x) => x.trim()).filter(Boolean);
+			if (!path.length) return fail("no nodes to traverse");
+			for (const n of path) {
+				p.pass([`${id}.${n}`], tone ?? "accent");
+				p.fx("flash", [`${id}.${n}`]);
+				p.frame("seq");
+			}
+			return true;
+		}
+		const [from, to] = [a.key, a.value];
+		if (!from || !to) return fail("needs `key` (from) and `value` (to)");
+		if (a.op === "add_edge") {
+			edges.push([from, to]);
+			p.pass([`${id}.${from}-${to}`], tone ?? "accent");
+			p.frame("together");
+			p.settle();
+			return true;
+		}
+		const k = edges.findIndex((e) => Array.isArray(e) ? e[0] === from && e[1] === to : isObj$2(e) && e.from === from && e.to === to);
+		if (k < 0) return fail(`no edge ${from}-${to}`);
+		p.pass([`${id}.${from}-${to}`], "bad");
+		p.frame("together", MS.mark);
+		p.settle();
+		edges.splice(k, 1);
+		p.frame("together");
+		return true;
+	}
+	if (kind === "table") return tableAct(p, s, a, tone, fail);
+	if (kind === "map") {
+		const key = a.key || a.value;
+		const k = items.findIndex((e) => String(e.key) === key);
+		switch (a.op) {
+			case "put":
+				p.begin("put", "step", "O(1) average");
+				p.tick();
+				if (k >= 0) {
+					items[k].value = a.value;
+					p.pass([at(k)], tone ?? "accent");
+					p.fx("flash", [at(k)]);
+				} else {
+					items.push({
+						id: p.fresh("k"),
+						key,
+						value: a.value
+					});
+					p.pass([at(items.length - 1)], tone ?? "good");
+					p.fx("land", [at(items.length - 1)]);
+				}
+				p.frame("together");
+				return true;
+			case "get":
+				p.begin("get", "step", "O(1) average");
+				p.tick();
+				if (k >= 0) {
+					p.pass([at(k)], tone ?? "good");
+					p.fx("probe", [at(k)]);
+				} else {
+					p.pass([id], "bad");
+					p.fx("miss", [id]);
+				}
+				p.frame("together", MS.mark);
+				return true;
+			case "remove": {
+				if (k < 0) return fail(`no key "${key}"`);
+				p.begin("remove", "step", "O(1) average");
+				p.tick();
+				const gone = at(k);
+				p.pass([gone], "bad");
+				p.fx("probe", [gone]);
+				p.frame("together", MS.mark);
+				p.settle();
+				items.splice(k, 1);
+				p.fx("leave", [gone], "up");
+				p.frame("together");
+				return true;
+			}
+		}
+	}
+	const n = items.filter((it) => !isSlot(it)).length;
+	const newItem = () => ({
+		id: p.fresh(),
+		value: a.value
+	});
+	/** Room made at position i by shifting each element after it one place right, last first: the work an insert does. */
+	const openGap = (i) => {
+		items.push(slot(p));
+		p.frame("together");
+		for (let k = items.length - 2; k >= i; k--) {
+			const mv = at(k);
+			p.pass([mv], "warn");
+			[items[k], items[k + 1]] = [items[k + 1], items[k]];
+			p.tick();
+			p.fx("hop", [mv]);
+			p.frame("seq");
+			p.settle();
+		}
+	};
+	/** The gap at position i closed by shifting each element after it one place left, first first. */
+	const closeGap = (i, gone) => {
+		items[i] = slot(p);
+		p.fx("leave", [gone], "down");
+		p.frame("together");
+		for (let k = i + 1; k < items.length; k++) {
+			const mv = at(k);
+			p.pass([mv], "warn");
+			[items[k - 1], items[k]] = [items[k], items[k - 1]];
+			p.tick();
+			p.fx("hop", [mv]);
+			p.frame("seq");
+			p.settle();
+		}
+		items.pop();
+		p.frame("together");
+	};
+	/** A new element placed at i, arriving from `dir`. */
+	const land = (i, dir) => {
+		p.pass([at(i)], tone ?? "good");
+		p.fx("land", [at(i)], dir);
+		p.frame("together");
+	};
+	switch (a.op) {
+		case "append":
+		case "push_back":
+		case "enqueue":
+			p.begin(a.op, "step", kind === "array" ? "amortized O(1)" : "O(1)");
+			p.tick();
+			items.push(newItem());
+			land(items.length - 1, kind === "queue" || kind === "deque" ? "right" : void 0);
+			return true;
+		case "push": {
+			if (kind !== "heap") {
+				p.begin("push", "step", "O(1)");
+				p.tick();
+				items.push(newItem());
+				land(items.length - 1);
+				return true;
+			}
+			p.begin("push", "swap", "O(log n)");
+			items.push(newItem());
+			let k = items.length - 1;
+			land(k);
+			p.settle();
+			while (k > 0) {
+				const up = Math.floor((k - 1) / 2);
+				p.pass([at(k), at(up)], "warn");
+				p.fx("pulse", [at(k), at(up)]);
+				p.frame("together", MS.mark);
+				if (!before(valueOf(items[k]), valueOf(items[up]), s.order === "max")) {
+					p.settle();
+					break;
+				}
+				const pair = [at(k), at(up)];
+				[items[k], items[up]] = [items[up], items[k]];
+				p.settle();
+				p.tick();
+				p.fx("arc", pair);
+				p.frame("seq");
+				k = up;
+			}
+			return true;
+		}
+		case "insert": {
+			const i = idx(a.index, n);
+			if (i === null) return fail(`index ${a.index} is outside 0..${n}`);
+			if (kind === "list") {
+				p.begin("insert", "step", "O(n) to walk there, O(1) to link");
+				for (let k = 0; k < i; k++) {
+					p.pass([at(k)], "accent");
+					p.tick();
+					p.fx("pulse", [at(k)]);
+					p.frame("seq");
+					p.settle();
+				}
+				items.splice(i, 0, newItem());
+				land(i);
+				return true;
+			}
+			p.begin("insert", "shift", i === n ? "O(1) at the end" : "O(n)");
+			if (i === n) {
+				items.push(newItem());
+				land(n);
+				return true;
+			}
+			openGap(i);
+			items[i] = newItem();
+			land(i);
+			return true;
+		}
+		case "push_front":
+			p.begin("push_front", "step", "O(1)");
+			p.tick();
+			items.unshift(newItem());
+			land(0, "left");
+			return true;
+		case "remove": {
+			if (kind === "set") {
+				const k = items.findIndex((it) => valueOf(it) === a.value);
+				if (k < 0) return fail(`no "${a.value}" in the set`);
+				p.begin("remove", "step", "O(1) average");
+				p.tick();
+				const gone = at(k);
+				p.pass([gone], "bad");
+				p.fx("probe", [gone]);
+				p.frame("together", MS.mark);
+				p.settle();
+				items.splice(k, 1);
+				p.fx("leave", [gone], "up");
+				p.frame("together");
+				return true;
+			}
+			const i = idx(a.index, n - 1);
+			if (i === null) return fail(`index ${a.index} is outside 0..${n - 1}`);
+			const gone = at(i);
+			if (kind === "list") {
+				p.begin("remove", "step", "O(n) to walk there, O(1) to unlink");
+				for (let k = 0; k < i; k++) {
+					p.pass([at(k)], "accent");
+					p.tick();
+					p.fx("pulse", [at(k)]);
+					p.frame("seq");
+					p.settle();
+				}
+				p.pass([gone], "bad");
+				p.frame("together", MS.mark);
+				p.settle();
+				items.splice(i, 1);
+				p.fx("leave", [gone], "down");
+				p.frame("together");
+				return true;
+			}
+			p.begin("remove", "shift", i === n - 1 ? "O(1) at the end" : "O(n)");
+			p.pass([gone], "bad");
+			p.frame("together", MS.mark);
+			p.settle();
+			if (i === n - 1) {
+				items.pop();
+				p.fx("leave", [gone], "down");
+				p.frame("together");
+				return true;
+			}
+			closeGap(i, gone);
+			return true;
+		}
+		case "pop":
+		case "pop_back": {
+			if (!n) return fail("it is empty");
+			if (kind === "heap") {
+				p.begin("pop", "swap", "O(log n)");
+				const root = at(0);
+				p.pass([root], "bad");
+				p.fx("pulse", [root]);
+				p.frame("together", MS.mark);
+				p.settle();
+				const last = items.length - 1;
+				if (last > 0) {
+					const pair = [at(0), at(last)];
+					p.pass(pair, "warn");
+					[items[0], items[last]] = [items[last], items[0]];
+					p.fx("arc", pair);
+					p.frame("seq");
+					p.settle();
+				}
+				items.pop();
+				p.fx("leave", [root], "up");
+				p.frame("together");
+				let k = 0;
+				for (;;) {
+					const l = 2 * k + 1, r = l + 1;
+					let best = k;
+					for (const c of [l, r]) if (c < items.length && before(valueOf(items[c]), valueOf(items[best]), s.order === "max")) best = c;
+					if (best === k) break;
+					p.pass([at(k), at(best)], "warn");
+					p.fx("pulse", [at(k), at(best)]);
+					p.frame("together", MS.mark);
+					const pair = [at(k), at(best)];
+					[items[k], items[best]] = [items[best], items[k]];
+					p.settle();
+					p.tick();
+					p.fx("arc", pair);
+					p.frame("seq");
+					k = best;
+				}
+				return true;
+			}
+			p.begin(a.op, "step", "O(1)");
+			p.tick();
+			const top = at(n - 1);
+			p.pass([top], "bad");
+			p.frame("together", MS.mark);
+			p.settle();
+			items.pop();
+			p.fx("leave", [top], kind === "stack" ? "up" : "right");
+			p.frame("together");
+			return true;
+		}
+		case "dequeue":
+		case "pop_front": {
+			if (!n) return fail("it is empty");
+			p.begin(a.op, "step", "O(1)");
+			p.tick();
+			const front = at(0);
+			p.pass([front], "bad");
+			p.frame("together", MS.mark);
+			p.settle();
+			items.shift();
+			p.fx("leave", [front], "left");
+			p.frame("together");
+			return true;
+		}
+		case "peek": {
+			if (!n) return fail("it is empty");
+			const k = kind === "stack" || kind === "deque" && a.value === "back" ? n - 1 : 0;
+			p.begin("peek", "step", "O(1)");
+			p.tick();
+			p.pass([at(k)], tone ?? "accent");
+			p.fx("probe", [at(k)]);
+			p.frame("together", MS.mark);
+			return true;
+		}
+		case "update": {
+			const i = idx(a.index, n - 1);
+			if (i === null) return fail(`index ${a.index} is outside 0..${n - 1}`);
+			p.begin("update", "step", "O(1)");
+			p.tick();
+			items[i] = {
+				...items[i],
+				value: a.value
+			};
+			p.pass([at(i)], tone ?? "accent");
+			p.fx("flash", [at(i)]);
+			p.frame("together");
+			return true;
+		}
+		case "access": {
+			const i = idx(a.index, n - 1);
+			if (i === null) return fail(`index ${a.index} is outside 0..${n - 1}`);
+			p.begin("access", "step", "O(1)");
+			p.tick();
+			p.pass([at(i)], tone ?? "accent");
+			p.fx("probe", [at(i)]);
+			p.frame("together", MS.mark);
+			return true;
+		}
+		case "swap": {
+			const i = idx(a.index, n - 1), j = idx(a.index2, n - 1);
+			if (i === null || j === null) return fail(`indices ${a.index}, ${a.index2} must be within 0..${n - 1}`);
+			p.begin("swap", "step", "O(1)");
+			p.tick();
+			const pair = [at(i), at(j)];
+			p.pass(pair, "warn");
+			p.fx("pulse", pair);
+			p.frame("together", MS.mark);
+			[items[i], items[j]] = [items[j], items[i]];
+			p.fx("arc", pair);
+			p.frame("seq");
+			p.settle();
+			return true;
+		}
+		case "copy": {
+			const i = idx(a.index, n - 1), j = idx(a.index2, n - 1);
+			if (i === null || j === null) return fail(`indices ${a.index}, ${a.index2} must be within 0..${n - 1}`);
+			p.pass([at(i)], "warn");
+			p.frame("together", MS.mark);
+			items[j] = {
+				...items[j],
+				value: valueOf(items[i])
+			};
+			p.pass([at(j)], tone ?? "bad");
+			p.fx("flash", [at(j)]);
+			p.frame("seq");
+			p.settle();
+			return true;
+		}
+		case "add": {
+			const k = items.findIndex((it) => valueOf(it) === a.value);
+			p.begin("add", "step", "O(1) average");
+			p.tick();
+			if (k >= 0) {
+				p.pass([at(k)], "good");
+				p.fx("probe", [at(k)]);
+				p.frame("together", MS.mark);
+				return true;
+			}
+			items.push(newItem());
+			land(items.length - 1);
+			return true;
+		}
+		case "has": {
+			const k = items.findIndex((it) => valueOf(it) === a.value);
+			p.begin("has", "step", "O(1) average");
+			p.tick();
+			if (k >= 0) {
+				p.pass([at(k)], "good");
+				p.fx("probe", [at(k)]);
+			} else {
+				p.pass([id], "bad");
+				p.fx("miss", [id]);
+			}
+			p.frame("together", MS.mark);
+			return true;
+		}
+		case "traverse": {
+			const last = idx(a.index, n - 1) ?? n - 1;
+			p.begin("traverse", "step", "O(n)");
+			for (let k = 0; k <= last; k++) {
+				p.pass([at(k)], tone ?? "accent");
+				p.tick();
+				p.fx("pulse", [at(k)]);
+				p.frame("seq");
+				p.settle();
+			}
+			return true;
+		}
+	}
+	return fail("not supported");
+}
+/** Set a sequence's (or map's) values directly, keeping each element's name where its value is unchanged. */
+function setValues(p, s, values) {
+	if (s.kind === "value") {
+		s.value = values.join(", ");
+		return;
+	}
+	if (s.kind === "text") {
+		s.text = values.join(", ");
+		return;
+	}
+	if (s.kind === "graph") {
+		s.nodes = values.slice(0, ANIM_LIMITS.items);
+		return;
+	}
+	if (s.kind === "map") {
+		s.entries = values.slice(0, ANIM_LIMITS.items).map((v) => {
+			const [key, ...rest] = v.split("=");
+			return {
+				id: s.entries.find((e) => String(e.key) === key.trim())?.id ?? p.fresh("k"),
+				key: key.trim(),
+				value: rest.join("=").trim()
+			};
+		});
+		return;
+	}
+	const pool = [...Array.isArray(s.items) ? s.items : []];
+	s.items = values.slice(0, ANIM_LIMITS.items).map((v) => {
+		const k = pool.findIndex((it) => valueOf(it) === v);
+		return k >= 0 ? pool.splice(k, 1)[0] : {
+			id: p.fresh(),
+			value: v
+		};
+	});
+}
+/** The values of a sequence (or `key=value` of a map), as shown. */
+function valuesOf(s) {
+	if (s.kind === "map") return (Array.isArray(s.entries) ? s.entries : []).map((e) => `${e.key}=${e.value}`);
+	if (s.kind === "value") return [String(s.value ?? "")];
+	return (s.items ?? []).filter((it) => !isSlot(it)).map(valueOf);
+}
+/** Room reserved in every frame for what each sequence or map grows to: hidden padding, so nothing moves to make it. */
+var PAD = "__pad";
+function reserve(d, reach) {
+	const walk = (items) => {
+		if (!Array.isArray(items)) return;
+		for (const s of items) {
+			if (!isObj$2(s)) continue;
+			if (s.kind === "group") walk(s.items);
+			const want = reach.get(String(s.id));
+			if (!want) continue;
+			const list = s.kind === "map" ? s.entries : s.items;
+			if (!Array.isArray(list) || s.kind === "heap" || s.kind === "list") continue;
+			for (let k = list.length; k < want; k++) list.push(s.kind === "map" ? {
+				id: `${PAD}${k}`,
+				key: "",
+				value: ""
+			} : {
+				id: `${PAD}${k}`,
+				value: ""
+			});
+		}
+	};
+	walk(d.items);
+}
+/** Whether a drawn part belongs to reserved room (hidden) or an open gap (drawn as one). */
+var isPadding = (own) => own.includes(`.${PAD}`) || own === PAD;
+var isGap = (own) => own.includes(`.${SLOT}`);
+/** Plan an animation: every frame of every step, in order, from the scene as it starts. */
+function planAnimation(anim) {
+	const p = new Player(anim.scene);
+	p.frame("jump");
+	const states = /* @__PURE__ */ new Map([["start", p.snapshot()]]);
+	const steps = [];
+	anim.steps.slice(0, ANIM_LIMITS.steps).forEach((step, i) => {
+		const where = `step ${i + 1}`;
+		const from = p.frames.length - 1;
+		let went = "";
+		p.settle();
+		if (step.go) {
+			const st = states.get(step.go);
+			if (st) {
+				p.restore(st);
+				p.work = null;
+				p.frame("jump");
+				went = step.go;
+			} else p.problems.push(`${where}: no saved state "${step.go}"`);
+		}
+		for (const a of step.actions.slice(0, ANIM_LIMITS.actions)) {
+			const before = p.snapshot(), mark = p.frames.length;
+			let done = false;
+			try {
+				done = act(p, a, where);
+			} catch (e) {
+				p.problems.push(`${where}: ${a.op} on "${a.target}" failed (${e.message})`);
+				p.frames.length = mark;
+				p.restore(before);
+				p.settle();
+			}
+			if (!done) continue;
+			const s = a.expect && a.op !== "set_values" && p.shape(a.target)?.kind !== "table" ? p.shape(a.target) : null;
+			if (s && valuesOf(s).join("\0") !== a.expect.join("\0")) {
+				p.problems.push(`${where}: ${a.op} on "${a.target}" gives ${valuesOf(s).join(", ")}, not the expected ${a.expect.join(", ")}; shown as a state change`);
+				p.frames.length = mark;
+				p.restore(before);
+				p.settle();
+				const t = p.shape(a.target);
+				setValues(p, t, a.expect);
+				p.frame("together");
+			}
+		}
+		p.settle();
+		let saved = "";
+		if (step.save) {
+			if (states.size >= ANIM_LIMITS.states && !states.has(step.save)) p.problems.push(`${where}: more than ${ANIM_LIMITS.states} saved states`);
+			else {
+				states.set(step.save, p.snapshot());
+				saved = step.save;
+			}
+		}
+		steps.push({
+			say: step.say,
+			...step.speaker ? { speaker: step.speaker } : {},
+			from,
+			to: p.frames.length - 1,
+			...saved ? { save: saved } : {},
+			...went ? { go: went } : {}
+		});
+	});
+	for (const f of p.frames) reserve(f.diagram, p.reach);
+	return {
+		...anim.title ? { title: anim.title } : {},
+		frames: p.frames,
+		steps,
+		problems: p.problems,
+		source: anim
+	};
+}
+/**
+* A database table's CRUD, each with the work it really does. `key` says which rows (WHERE): a value of its primary
+* key (found through the index, at once), or `column=value` (an indexed or key column: at once; the partition column:
+* only that partition's rows are scanned; any other: every row is scanned, one at a time). `value` says what is
+* written: an insert's cells (comma-separated, in column order), an update's `column=value`. `index` instead of a
+* key: the row at that position.
+*/
+function tableAct(p, s, a, tone, fail) {
+	const id = String(s.id);
+	const data = (Array.isArray(s.columns) ? s.columns : []).map((c, i) => {
+		if (isEllipsis(c)) return {
+			name: "…",
+			key: "",
+			more: true,
+			i
+		};
+		const o = isObj$2(c) ? c : { name: c };
+		return {
+			name: String(o.name ?? ""),
+			key: String(o.key ?? ""),
+			more: false,
+			i
+		};
+	}).filter((c) => !c.more);
+	const rows = s.rows;
+	const real = (r) => !r.more;
+	const at = (r) => `${id}.${r.id}`;
+	const cell = (r, c) => {
+		const k = data.findIndex((d) => d.i === c.i);
+		return k < 0 ? "…" : String(r.cells[k] ?? "");
+	};
+	const pk = data.find((c) => c.key === "pk") ?? null;
+	const part = typeof s.partitionBy === "string" ? data.find((c) => c.name === s.partitionBy) ?? null : data.find((c) => c.key === "partition") ?? null;
+	const where = () => {
+		if (a.index !== null && !a.key) return {
+			how: "position",
+			value: String(a.index),
+			label: `row ${a.index}`
+		};
+		const w = a.key.trim();
+		if (!w) return null;
+		const m = /^([^=]+)=(.*)$/.exec(w);
+		const col = m ? data.find((c) => c.name === m[1].trim()) : pk ?? data[0];
+		if (!col) return null;
+		const value = (m ? m[2] : w).trim();
+		return {
+			how: [
+				"pk",
+				"unique",
+				"index"
+			].includes(col.key) ? "index" : part && col === part ? "partition" : "scan",
+			col,
+			value,
+			label: `${col.name} = ${value}`
+		};
+	};
+	const COST = {
+		index: "O(log n) · index",
+		partition: "one partition scanned",
+		scan: "O(n) · full scan",
+		position: "O(1) · by position"
+	};
+	/** Find the rows WHERE says, doing the work it takes: a scan visits each row in turn (each a step). */
+	const find = (w, op) => {
+		const live = rows.filter(real);
+		if (w.how === "position") {
+			p.begin(op, "step", COST.position);
+			p.tick();
+			const r = live[Number(w.value)];
+			return r ? [r] : [];
+		}
+		if (w.how === "index") {
+			p.begin(op, "step", COST.index);
+			p.tick();
+			return live.filter((r) => cell(r, w.col) === w.value);
+		}
+		const scope = w.how === "partition" ? live.filter((r) => cell(r, part) === w.value) : live;
+		p.begin(op, "row", w.how === "partition" ? `${COST.partition} (${part.name} = ${w.value})` : COST.scan);
+		const hits = [];
+		for (const r of scope) {
+			p.tick();
+			const hit = cell(r, w.col) === w.value;
+			p.pass([at(r)], hit ? "good" : "muted");
+			p.fx("pulse", [at(r)]);
+			p.frame("seq", MS.mark);
+			p.settle();
+			if (hit) hits.push(r);
+		}
+		return hits;
+	};
+	switch (a.op) {
+		case "insert": {
+			const vals = a.value.split(",").map((v) => v.trim());
+			if (!a.value.trim()) return fail("no cells given for the row");
+			const row = {
+				id: p.fresh("r"),
+				cells: data.map((_, k) => vals[k] ?? "")
+			};
+			let k = a.index !== null ? Math.min(a.index, rows.length) : -1;
+			if (k < 0 && part) {
+				const pv = String(row.cells && row.cells[data.indexOf(part)]);
+				const last = rows.map((r, j) => [r, j]).filter(([r]) => real(r) && cell(r, part) === pv).pop();
+				if (last) k = last[1] + 1;
+			}
+			if (k < 0) {
+				k = rows.length;
+				while (k > 0 && rows[k - 1].more) k--;
+			}
+			if (pk && rows.some((r) => real(r) && cell(r, pk) === String(row.cells[data.indexOf(pk)]))) {
+				p.begin("insert", "step", COST.index);
+				p.tick();
+				const dup = rows.find((r) => real(r) && cell(r, pk) === String(row.cells[data.indexOf(pk)]));
+				p.pass([at(dup)], "bad");
+				p.fx("miss", [id]);
+				p.frame("together", MS.mark);
+				p.settle();
+				return true;
+			}
+			p.begin("insert", "step", pk ? COST.index : "O(1) · appended");
+			p.tick();
+			rows.splice(k, 0, row);
+			p.pass([at(row)], tone ?? "good");
+			p.fx("land", [at(row)], "right");
+			p.frame("together");
+			return true;
+		}
+		case "select":
+		case "update":
+		case "delete": {
+			const w = where();
+			if (!w) return fail("no row given: a key value, column=value, or an index");
+			const hits = find(w, a.op);
+			if (!hits.length) {
+				p.pass([id], "bad");
+				p.fx("miss", [id]);
+				p.frame("together", MS.mark);
+				p.settle();
+				return true;
+			}
+			if (a.op === "select") {
+				p.pass(hits.map(at), tone ?? "good");
+				p.fx("probe", hits.map(at));
+				p.frame("together", MS.mark);
+				return true;
+			}
+			if (a.op === "update") {
+				const m = /^([^=]+)=(.*)$/.exec(a.value.trim());
+				const col = m ? data.find((c) => c.name === m[1].trim()) : [...data].reverse().find((c) => !c.key) ?? null;
+				if (!col) return fail("an update sets column=value");
+				const k = data.indexOf(col);
+				for (const r of hits) r.cells[k] = (m ? m[2] : a.value).trim();
+				const cells = hits.map((r) => `${at(r)}.${/^[A-Za-z0-9_][\w-]*$/.test(col.name) ? col.name : String(col.i)}`);
+				p.pass(cells, tone ?? "accent");
+				p.fx("flash", cells);
+				p.frame("together");
+				return true;
+			}
+			p.pass(hits.map(at), "bad");
+			p.fx("probe", hits.map(at));
+			p.frame("together", MS.mark);
+			p.settle();
+			for (const r of hits) rows.splice(rows.indexOf(r), 1);
+			p.fx("leave", hits.map(at), "right");
+			p.frame("together");
+			return true;
+		}
+	}
+	return fail(`a table can't ${a.op}`);
+}
+/** What a frame shows, a shape a line: `nums "nums" (array): 10, _, 20` (`_` an open gap; hidden parts and reserved
+*  room left out). */
+function frameState$1(f) {
+	const out = [];
+	const hidden = new Set(f.hidden);
+	const pad = (it) => isObj$2(it) && typeof it.id === "string" && it.id.startsWith(PAD);
+	const walk = (items) => {
+		if (!Array.isArray(items)) return;
+		for (const sh of items) {
+			if (!isObj$2(sh)) continue;
+			if (sh.kind === "group") {
+				walk(sh.items);
+				continue;
+			}
+			const id = String(sh.id ?? "");
+			if (!id || hidden.has(id)) continue;
+			const vals = sh.kind === "table" ? (Array.isArray(sh.rows) ? sh.rows : []).map((r) => r.more ? "…" : `(${(r.cells ?? []).join(", ")})`) : sh.kind === "map" ? (Array.isArray(sh.entries) ? sh.entries : []).filter((e) => !pad(e)).map((e) => `${e.key}=${e.value}`) : sh.kind === "value" || sh.kind === "text" ? [String(sh.value ?? sh.text ?? sh.tex ?? "")] : Array.isArray(sh.items) ? sh.items.filter((it) => !pad(it)).map((it) => isSlot(it) ? "_" : valueOf(it)) : Array.isArray(sh.nodes) ? sh.nodes.map((n) => isObj$2(n) ? String(n.label ?? n.id ?? "") : String(n)) : [];
+			const cols = sh.kind === "table" && Array.isArray(sh.columns) ? ` [${sh.columns.map((c) => isObj$2(c) ? `${c.name}${c.key ? `:${c.key}` : ""}` : String(c)).join(", ")}]` : "";
+			out.push(`${id}${sh.label ? ` "${String(sh.label)}"` : ""} (${String(sh.kind ?? "shape")})${cols}: ${vals.join(", ") || "(empty)"}`);
+		}
+	};
+	walk(f.diagram.items);
+	return out;
+}
+var actionText = (a) => [
+	a.op,
+	a.target,
+	...a.targets.map((t) => `+${t}`),
+	a.index !== null ? `index=${a.index}` : "",
+	a.index2 !== null ? `index2=${a.index2}` : "",
+	a.key ? `key=${a.key}` : "",
+	a.value ? `value=${a.value}` : "",
+	a.expect ? `expect=[${a.expect.join(", ")}]` : ""
+].filter(Boolean).join(" ");
+/**
+* The whole animation in words, for the tutor (a question about it, the chat's context): what it starts with, every
+* step (its words, what it does, the states it saves and goes back to) with where it is now marked, what is drawn
+* now, and the work counted so far.
+*/
+function describeAnimation(plan, now) {
+	const src = plan.source;
+	const lines = [`Animation${plan.title ? ` "${plan.title}"` : ""}: an illustration on a small example (not the learner's code running), played step by step, each step's words said as it plays.`];
+	if (plan.frames[0]) lines.push("It starts with:", ...frameState$1(plan.frames[0]).map((l) => `  ${l}`));
+	lines.push(`Its steps (▶ marks the one ${now.playing ? "playing" : "it is at"} now):`);
+	plan.steps.forEach((st, i) => {
+		const acts = (src?.steps[i]?.actions ?? []).map(actionText);
+		const notes = [
+			st.go ? `back to saved "${st.go}"` : "",
+			...acts,
+			st.save ? `then saves "${st.save}"` : ""
+		].filter(Boolean);
+		lines.push(`${i === now.step ? "▶" : " "} ${i + 1}. ${st.say || "(no words)"}${notes.length ? ` [${notes.join("; ")}]` : ""}`);
+	});
+	const f = plan.frames[now.frame];
+	if (f) {
+		lines.push("Drawn now:", ...frameState$1(f).map((l) => `  ${l}`));
+		if (f.work) lines.push(`Work counted now: ${f.work.op} · ${f.work.count} ${f.work.unit}${f.work.count === 1 ? "" : "s"} · ${f.work.cost}`);
+	}
+	return lines.join("\n").slice(0, 6e3);
+}
+/**
+* Where an animation can be played on from: its start, each step, and among them the ones that matter in a fork:
+* right after a state was saved (the fork point), and each branch going back to one.
+*/
+function keyPositions(plan) {
+	const out = [];
+	const saved = /* @__PURE__ */ new Map();
+	plan.steps.forEach((s, i) => {
+		if (s.save && i + 1 < plan.steps.length) saved.set(i + 1, s.save);
+	});
+	plan.steps.forEach((s, i) => {
+		const say = s.say.length > 60 ? `${s.say.slice(0, 57)}…` : s.say;
+		if (i === 0) out.push({
+			step: 0,
+			kind: "start",
+			label: say ? `Start · ${say}` : "Start"
+		});
+		else if (s.go) out.push({
+			step: i,
+			kind: "branch",
+			label: `Back to "${s.go}"${say ? ` · ${say}` : ""}`
+		});
+		else if (saved.has(i)) out.push({
+			step: i,
+			kind: "saved",
+			label: `"${saved.get(i)}" saved${say ? ` · ${say}` : ""}`
+		});
+		else out.push({
+			step: i,
+			kind: "step",
+			label: say || `Step ${i + 1}`
+		});
+	});
+	return out;
+}
+var ID = /^[A-Za-z_][\w-]{0,39}$/;
+var KINDS = /* @__PURE__ */ new Set([
+	"array",
+	"stack",
+	"queue",
+	"deque",
+	"set",
+	"map",
+	"table",
+	"list",
+	"heap",
+	"graph",
+	"tree",
+	"value",
+	"text"
+]);
+var text = (v, cap = ANIM_LIMITS.text) => typeof v === "string" || typeof v === "number" ? String(v).trim().slice(0, cap) : "";
+var list = (v) => typeof v === "string" ? v.split(",").map((x) => x.trim().slice(0, ANIM_LIMITS.text)).filter((x) => x !== "").slice(0, ANIM_LIMITS.items) : [];
+var int = (v) => typeof v === "number" && Number.isInteger(v) && v >= 0 && v < 1e3 ? v : null;
+/** A shape of the lesson's own diagram, by id, copied (never shared): the source is never touched. */
+function sourceShape(source, id) {
+	let found = null;
+	const walk = (items) => {
+		if (Array.isArray(items)) {
+			for (const s of items) if (isObj$2(s) && !found) {
+				if (s.id === id && s.kind !== "group") found = s;
+				else if (s.kind === "group") walk(s.items);
+			}
+		}
+	};
+	if (isObj$2(source)) walk(source.items);
+	return found ? structuredClone(found) : null;
+}
+/**
+* The animation from the expert's answer: shapes built (or copied from the lesson's diagram, `copy`, and adapted:
+* new values, label), steps validated. What is unsound is left out and listed.
+*/
+function animationFromExpert(out, source) {
+	const problems = [];
+	const items = [];
+	for (const [i, sh] of (out.shapes ?? []).slice(0, 8).entries()) {
+		const where = `shape ${i + 1}`;
+		if (!isObj$2(sh) || typeof sh.id !== "string" || !ID.test(sh.id)) {
+			problems.push(`${where}: an id is letters, digits and _`);
+			continue;
+		}
+		const base = sh.reuse ? sourceShape(source, sh.reuse) : null;
+		if (sh.reuse && !base) problems.push(`${where}: no shape "${sh.reuse}" in the lesson's diagram to reuse`);
+		const kind = base ? String(base.kind) : sh.kind;
+		if (!KINDS.has(kind)) {
+			problems.push(`${where}: unknown kind "${sh.kind}"`);
+			continue;
+		}
+		const s = base ? {
+			...base,
+			id: sh.id
+		} : {
+			kind,
+			id: sh.id
+		};
+		delete s.at;
+		delete s.span;
+		delete s.function;
+		if (sh.label) s.label = text(sh.label);
+		if (sh.note) s.note = text(sh.note, 80);
+		const values = list(sh.values);
+		if (kind === "table") {
+			if (sh.keys || !base) s.columns = list(sh.keys).slice(0, 12).map((c) => {
+				if (isEllipsis(c)) return "…";
+				const [name, key] = c.split(":").map((x) => x.trim());
+				return key ? {
+					name,
+					key: key.toLowerCase()
+				} : name;
+			});
+			if (sh.values || !base) s.rows = (typeof sh.values === "string" ? sh.values.split(";") : []).map((r) => r.trim()).filter(Boolean).slice(0, ANIM_LIMITS.items).map((r) => isEllipsis(r) ? "…" : { cells: r.split(",").map((x) => x.trim().slice(0, ANIM_LIMITS.text)) });
+		} else if (kind === "map") {
+			const keys = list(sh.keys);
+			if (keys.length || !base) s.entries = keys.map((k, j) => ({
+				key: k,
+				value: values[j] ?? ""
+			}));
+		} else if (kind === "graph") {
+			if (values.length || !base) s.nodes = values;
+			if (sh.edges || !base) s.edges = list(sh.edges).map((e) => e.split("-").map((x) => x.trim())).filter((e) => e.length === 2);
+			s.directed = s.directed ?? false;
+		} else if (kind === "value" || kind === "text") {
+			if (sh.values !== void 0 || !base) {
+				if (kind === "value") s.value = text(sh.values ?? "");
+				else s.text = text(sh.values ?? "", 80);
+			}
+		} else if (kind !== "tree" && (values.length || !base)) s.items = values;
+		if (kind === "heap" && (sh.order === "max" || sh.order === "min")) s.order = sh.order;
+		items.push(s);
+	}
+	const ids = new Set(items.map((s) => String(s.id)));
+	const steps = [];
+	for (const [i, st] of (out.steps ?? []).slice(0, ANIM_LIMITS.steps).entries()) {
+		if (!isObj$2(st)) continue;
+		const say = text(st.say, ANIM_LIMITS.say);
+		const op = text(st.action).toLowerCase();
+		const actions = [];
+		if (op && op !== "none") {
+			const target = text(st.target);
+			if (!(GENERIC.includes(op) || Object.values(OPERATIONS).some((ops) => ops.includes(op)))) problems.push(`step ${i + 1}: unknown action "${op}"`);
+			else if (!GENERIC.includes(op) && !ids.has(target)) problems.push(`step ${i + 1}: "${target}" is not a shape of the scene`);
+			else actions.push({
+				op,
+				target,
+				targets: list(st.targets),
+				index: int(st.index),
+				index2: int(st.index2),
+				value: text(st.value),
+				key: text(st.key),
+				...TONES$1.includes(st.tone) ? { tone: st.tone } : {},
+				expect: st.expect ? list(st.expect) : null
+			});
+		}
+		if (!say && !actions.length && !st.go) continue;
+		steps.push({
+			say,
+			actions,
+			...st.speaker ? { speaker: text(st.speaker) } : {},
+			...st.save && ID.test(st.save) ? { save: st.save } : {},
+			...st.go && ID.test(st.go) ? { go: st.go } : {}
+		});
+	}
+	const layout = out.layout === "row" ? "row" : "column";
+	return {
+		animation: {
+			...out.title ? { title: text(out.title, 80) } : {},
+			scene: {
+				layout,
+				gap: "md",
+				align: "start",
+				items
+			},
+			steps
+		},
+		problems
+	};
+}
+//#endregion
+//#region src/structure/animation-view.ts
+/**
+* Structural diagrams, animated on screen: a planned animation (animation.ts) drawn with the same renderer as every
+* diagram (layout.ts, view.ts `draw`), each frame laid out in full, and the change from one frame to the next shown
+* by identity: an element in both moves from where it was to where it is (and changes colour), one that appears
+* fades in, one that goes fades out. The browser interpolates (Web Animations API); nothing is computed per frame.
+*
+* Every frame of the animation is laid out up front, so the drawing keeps one scale throughout (the union of all
+* frames) and one place: a frame whose layout moved as a whole (a pointer added above it, a wider label) is shifted
+* back so what stays, stays.
+*/
+var NS = "http://www.w3.org/2000/svg";
+/** What makes two drawn parts "the same thing" across frames: whose, what, and which of its kind. */
+function keysOf(prims) {
+	const seen = /* @__PURE__ */ new Map();
+	return prims.map((p) => {
+		const own = ownerOf(p);
+		if (isGap(own)) return "";
+		const cls = p.cls.split(/\s+/).filter((c) => c && !/^(tone-|hl)/.test(c)).join(".");
+		const base = `${own}|${p.t}|${cls}`;
+		const n = seen.get(base) ?? 0;
+		seen.set(base, n + 1);
+		return `${base}|${n}`;
+	});
+}
+/** Where a part is, for the move, and what it is apart from where (its size, its text): moved only when equal. */
+function placeOf(p) {
+	switch (p.t) {
+		case "circle": return {
+			x: p.cx,
+			y: p.cy
+		};
+		case "path": return p.pts[0] ?? {
+			x: 0,
+			y: 0
+		};
+		default: return {
+			x: p.x,
+			y: p.y
+		};
+	}
+}
+function shapeOf(p) {
+	switch (p.t) {
+		case "rect": return `r${Math.round(p.w)}x${Math.round(p.h)}`;
+		case "circle": return `c${Math.round(p.r)}`;
+		case "text": return `t${p.text}`;
+		case "math": return `m${p.tex}`;
+		case "path": {
+			const o = p.pts[0];
+			return `p${p.kind}:${p.pts.map((q) => `${Math.round(q.x - o.x)},${Math.round(q.y - o.y)}`).join(" ")}`;
+		}
+	}
+}
+/** The parts an effect acts on: an element's own drawing (its box, its value), not its index label or a join. */
+var bodyOf = (own) => own.includes("#") ? "" : elementOf(own);
+/** A box or a node: what a ring or a glow follows. */
+var OUTLINE = /\bsv-(cell|box|node|node-box|field|set|entry|key|value|trow)\b/;
+/** A short travel towards `dir`: where a leaving element goes, and where a landing one comes from (from above, it
+*  falls into place). Never across the scene. */
+var AWAY = {
+	up: "translate(0px, -26px)",
+	down: "translate(0px, 22px)",
+	left: "translate(-30px, 0px)",
+	right: "translate(30px, 0px)"
+};
+/** The work counter's words: "insert · 3 shifts · O(n)". */
+function workText(w) {
+	return {
+		op: w.op.replace(/_/g, " "),
+		count: `${w.count} ${w.unit}${w.count === 1 ? "" : "s"}`,
+		cost: w.cost
+	};
+}
+var median = (xs) => {
+	const s = [...xs].sort((a, b) => a - b);
+	return s.length ? s[Math.floor(s.length / 2)] : 0;
+};
+/** Draw `plan` into `host`, at its first frame. */
+function createAnimationStage(host, plan, measure = pageMeasure(host)) {
+	host.classList.add("sv-host", "sv-anim-host");
+	const laid = [];
+	for (const f of plan.frames) {
+		const n = normalizeDiagram(f.diagram);
+		const layout = n.diagram ? layoutDiagram(n.diagram, measure) : {
+			w: 0,
+			h: 0,
+			prims: [],
+			anchors: /* @__PURE__ */ new Map(),
+			joins: /* @__PURE__ */ new Map()
+		};
+		const keys = keysOf(layout.prims), pos = layout.prims.map(placeOf), shape = layout.prims.map(shapeOf);
+		const prev = laid[laid.length - 1];
+		let off = {
+			x: 0,
+			y: 0
+		};
+		if (prev) {
+			const at = new Map(prev.keys.map((k, i) => [k, i]));
+			const dx = [], dy = [];
+			keys.forEach((k, i) => {
+				const j = k ? at.get(k) : void 0;
+				if (j !== void 0 && prev.shape[j] === shape[i]) {
+					dx.push(prev.pos[j].x + prev.off.x - pos[i].x);
+					dy.push(prev.pos[j].y + prev.off.y - pos[i].y);
+				}
+			});
+			off = dx.length ? {
+				x: median(dx),
+				y: median(dy)
+			} : prev.off;
+		}
+		laid.push({
+			normalized: n,
+			layout,
+			keys,
+			pos,
+			shape,
+			off
+		});
+	}
+	const x0 = Math.min(0, ...laid.map((l) => l.off.x)), y0 = Math.min(0, ...laid.map((l) => l.off.y));
+	const x1 = Math.max(1, ...laid.map((l) => l.off.x + l.layout.w)), y1 = Math.max(1, ...laid.map((l) => l.off.y + l.layout.h));
+	const box = `${x0} ${y0} ${x1 - x0} ${y1 - y0}`;
+	const figure = document.createElement("figure");
+	figure.className = "sv-figure sv-anim";
+	if (plan.title) {
+		const t = document.createElement("figcaption");
+		t.className = "sv-title";
+		t.textContent = plan.title;
+		figure.append(t);
+	}
+	const frameBox = document.createElement("div");
+	frameBox.className = "sv-anim-frame";
+	const meter = document.createElement("div");
+	meter.className = "sv-anim-work";
+	meter.hidden = true;
+	meter.setAttribute("aria-live", "polite");
+	const mOp = document.createElement("span");
+	mOp.className = "sv-anim-work-op";
+	const mCount = document.createElement("span");
+	mCount.className = "sv-anim-work-count";
+	const mCost = document.createElement("span");
+	mCost.className = "sv-anim-work-cost";
+	meter.append(mOp, mCount, mCost);
+	const laser = document.createElement("span");
+	laser.className = "sv-anim-laser";
+	laser.setAttribute("aria-hidden", "true");
+	const laserDot = document.createElement("span");
+	laserDot.className = "ai-pointer-dot";
+	laser.append(laserDot);
+	figure.append(frameBox, meter, laser);
+	host.replaceChildren(figure);
+	let shown = -1, svg = null, els = [], run = 0;
+	const live = [];
+	/** Frame k as an SVG: its parts, each classed for what it is (a gap, reserved room, hidden). */
+	function render(k) {
+		const l = laid[k], hidden = plan.frames[k].hidden;
+		const s = document.createElementNS(NS, "svg");
+		s.setAttribute("viewBox", box);
+		s.setAttribute("class", "sv-svg");
+		s.setAttribute("role", "img");
+		s.setAttribute("aria-label", plan.title ?? "Animated structure diagram");
+		s.style.width = `${Math.round((x1 - x0) * 1.35)}px`;
+		const g = document.createElementNS(NS, "g");
+		g.setAttribute("transform", `translate(${l.off.x},${l.off.y})`);
+		const drawn = l.layout.prims.map((p) => {
+			const e = draw(p), own = ownerOf(p), el = elementOf(own);
+			if (isPadding(own)) e.classList.add("sv-anim-pad");
+			if (isGap(own)) e.classList.add("sv-anim-gap");
+			if (hidden.some((h) => el === h || el.startsWith(`${h}.`))) e.classList.add("sv-concealed");
+			return e;
+		});
+		g.append(...drawn);
+		s.append(g);
+		return {
+			svg: s,
+			els: drawn
+		};
+	}
+	function stopAll() {
+		run++;
+		for (const a of live.splice(0)) a.cancel();
+		frameBox.querySelectorAll(".sv-fx-ring").forEach((r) => r.remove());
+	}
+	let lastWork = null;
+	/** The meter as frame k has it: ticking up (a little bump) as each unit of work is done. */
+	function paintWork(k, animate) {
+		const w = plan.frames[k]?.work ?? null;
+		meter.hidden = !w;
+		if (!w) {
+			lastWork = null;
+			return;
+		}
+		const t = workText(w);
+		mOp.textContent = t.op;
+		mCount.textContent = t.count;
+		mCost.textContent = t.cost;
+		meter.classList.toggle("sv-anim-work-o1", /^O\(1\)|amortized O\(1\)/.test(w.cost) && w.count <= 1);
+		if (animate && lastWork && lastWork.op === w.op && w.count > lastWork.count) mCount.animate([
+			{ transform: "scale(1)" },
+			{
+				transform: "scale(1.35)",
+				offset: .3
+			},
+			{ transform: "scale(1)" }
+		], {
+			duration: 320,
+			easing: "ease-out"
+		});
+		lastWork = w;
+	}
+	let settled = true;
+	function put(k) {
+		settled = true;
+		const r = render(k);
+		frameBox.replaceChildren(r.svg);
+		svg = r.svg;
+		els = r.els;
+		shown = k;
+		paintWork(k, false);
+	}
+	const anim = (e, kf, ms, delay = 0) => {
+		const a = e.animate(kf, {
+			duration: ms,
+			delay,
+			easing: "ease-in-out",
+			fill: "backwards"
+		});
+		live.push(a);
+		return a.finished.catch(() => void 0);
+	};
+	/** A ring drawn over an outline (a box, a node) that grows out of it (a ripple) or closes in on it (a probe). */
+	const ring = (host, e, kind, ms) => {
+		const r = e.cloneNode(false);
+		r.removeAttribute("id");
+		r.setAttribute("class", `sv-fx-ring ${kind === "in" ? "sv-fx-probe" : ""}`);
+		const color = getComputedStyle(e).stroke;
+		if (color && color !== "none") r.style.stroke = color;
+		(e.parentNode ?? host).append(r);
+		return anim(r, kind === "out" ? [{
+			transform: "scale(1)",
+			opacity: .9
+		}, {
+			transform: "scale(1.5)",
+			opacity: 0
+		}] : [
+			{
+				transform: "scale(2.1)",
+				opacity: 0
+			},
+			{
+				transform: "scale(1)",
+				opacity: 1,
+				offset: .65
+			},
+			{
+				transform: "scale(1)",
+				opacity: 0
+			}
+		], ms).then(() => r.remove());
+	};
+	/** A glow that rises and falls on an outline, in its own colour. */
+	const glow = (e, ms) => {
+		const c = getComputedStyle(e).stroke;
+		if (!c || c === "none") return null;
+		return anim(e, [
+			{ filter: `drop-shadow(0 0 0px ${c})` },
+			{
+				filter: `drop-shadow(0 0 7px ${c})`,
+				offset: .35
+			},
+			{ filter: `drop-shadow(0 0 0px ${c})` }
+		], ms);
+	};
+	let laserAt = null, laserAnim = null;
+	/** The laser to the middle of `els` (where they end up, not where a move starts them), then gone. */
+	const point = (targets, ms) => {
+		if (!targets.length) return;
+		const fig = figure.getBoundingClientRect();
+		let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+		for (const e of targets) {
+			const g = e, m = g.parentNode?.getScreenCTM?.();
+			if (!m || !g.getBBox) continue;
+			const b = g.getBBox();
+			for (const [px, py] of [[b.x, b.y], [b.x + b.width, b.y + b.height]]) {
+				const sx = m.a * px + m.c * py + m.e - fig.left, sy = m.b * px + m.d * py + m.f - fig.top;
+				x0 = Math.min(x0, sx);
+				y0 = Math.min(y0, sy);
+				x1 = Math.max(x1, sx);
+				y1 = Math.max(y1, sy);
+			}
+		}
+		if (!Number.isFinite(x0)) return;
+		const to = {
+			x: (x0 + x1) / 2 + Math.min(10, (x1 - x0) / 4),
+			y: (y0 + y1) / 2 + Math.min(10, (y1 - y0) / 4)
+		};
+		const from = laserAt ?? {
+			x: to.x - 40,
+			y: to.y + 30
+		};
+		laserAt = to;
+		const showing = laserAnim?.playState === "running" ? Number(getComputedStyle(laser).opacity) : 0;
+		laserAnim?.cancel();
+		const at = (p) => `translate(${p.x}px, ${p.y}px)`;
+		laserAnim = laser.animate([
+			{
+				transform: at(from),
+				opacity: showing
+			},
+			{
+				transform: at(from),
+				opacity: 1,
+				offset: showing > .5 ? .01 : .08,
+				easing: "cubic-bezier(.3, .7, .3, 1)"
+			},
+			{
+				transform: at(to),
+				opacity: 1,
+				offset: .4
+			},
+			{
+				transform: at(to),
+				opacity: 1,
+				offset: .75
+			},
+			{
+				transform: at(to),
+				opacity: 0
+			}
+		], {
+			duration: Math.max(1100, ms * 1.6),
+			easing: "ease-in-out"
+		});
+	};
+	/** A soft glow in the accent colour on what changed: up quickly, held a moment, faded out. */
+	const shine = (e, ms) => {
+		const c = getComputedStyle(host).getPropertyValue("--accent-color").trim() || "#f5b942";
+		const off = `drop-shadow(0 0 0px ${c}) drop-shadow(0 0 0px ${c})`, on = `drop-shadow(0 0 4px ${c}) drop-shadow(0 0 9px ${c})`;
+		return anim(e, [
+			{ filter: off },
+			{
+				filter: on,
+				offset: .25
+			},
+			{
+				filter: on,
+				offset: .55
+			},
+			{ filter: off }
+		], Math.max(600, ms));
+	};
+	/** From the frame shown to frame k, as its plan says (moved, faded, or set at once). */
+	async function to(k, mine) {
+		settled = false;
+		const from = shown, f = plan.frames[k], a = laid[from], b = laid[k];
+		const old = {
+			svg,
+			els
+		};
+		const next = render(k);
+		if (!a || !old.svg || f.via === "jump") {
+			next.svg.classList.add("sv-anim-over");
+			frameBox.append(next.svg);
+			await Promise.all([anim(next.svg, [{ opacity: 0 }, { opacity: 1 }], f.ms), old.svg ? anim(old.svg, [{ opacity: 1 }, { opacity: 0 }], f.ms) : null]);
+			if (mine !== run) return;
+			next.svg.classList.remove("sv-anim-over");
+			frameBox.replaceChildren(next.svg);
+			svg = next.svg;
+			els = next.els;
+			shown = k;
+			paintWork(k, false);
+			settled = true;
+			return;
+		}
+		const before = old.els.map((e) => {
+			const cs = getComputedStyle(e);
+			return {
+				fill: cs.fill,
+				stroke: cs.stroke,
+				opacity: cs.opacity
+			};
+		});
+		const at = new Map(a.keys.map((key, i) => [key, i]));
+		const kept = /* @__PURE__ */ new Set();
+		frameBox.replaceChildren(next.svg);
+		svg = next.svg;
+		els = next.els;
+		shown = k;
+		paintWork(k, true);
+		const fx = /* @__PURE__ */ new Map();
+		for (const e of f.fx ?? []) for (const t of e.targets) fx.set(t, e);
+		const fxOf = (own) => {
+			for (let el = bodyOf(own); el.includes("."); el = el.slice(0, el.lastIndexOf("."))) {
+				const e = fx.get(el);
+				if (e) return e;
+			}
+		};
+		const misses = (f.fx ?? []).filter((e) => e.kind === "miss").flatMap((e) => e.targets);
+		const changed = /* @__PURE__ */ new Set();
+		for (const e of f.fx ?? []) if (e.kind !== "pulse" && e.kind !== "leave" && e.kind !== "miss") e.targets.forEach((t) => changed.add(t));
+		const moves = [];
+		const ringed = /* @__PURE__ */ new Set();
+		b.keys.forEach((key, i) => {
+			const j = key ? at.get(key) : void 0, e = next.els[i], prim = b.layout.prims[i], own = ownerOf(prim), my = fxOf(own);
+			const outline = OUTLINE.test(prim.cls) && (prim.t === "rect" || prim.t === "circle");
+			if (j === void 0 || a.shape[j] !== b.shape[i]) {
+				if (prim.t !== "path" && !isGap(own) && !isPadding(own) && bodyOf(own)) changed.add(bodyOf(own));
+				if (isGap(own)) moves.push(anim(e, [{
+					transform: "scaleX(0)",
+					opacity: 0
+				}, {
+					transform: "scaleX(1)",
+					opacity: 1
+				}], f.ms));
+				else if (prim.t === "path" && !e.classList.contains("sv-head") && "getTotalLength" in e) {
+					const len = Math.max(1, e.getTotalLength());
+					moves.push(anim(e, [{
+						strokeDasharray: `${len}`,
+						strokeDashoffset: `${len}`
+					}, {
+						strokeDasharray: `${len}`,
+						strokeDashoffset: "0"
+					}], f.ms * 1.1));
+				} else if (my?.kind === "land") {
+					moves.push(anim(e, [
+						{
+							transform: `${AWAY[my.dir ?? "up"]} scale(.92)`,
+							opacity: 0
+						},
+						{
+							transform: "translate(0px, 2px) scale(1.04)",
+							opacity: 1,
+							offset: .7
+						},
+						{
+							transform: "none",
+							opacity: 1
+						}
+					], f.ms * 1.15));
+					if (outline) {
+						moves.push(glow(e, f.ms * 1.6) ?? Promise.resolve());
+						const el = bodyOf(own);
+						if (!ringed.has(el)) {
+							ringed.add(el);
+							ring(next.svg, e, "out", f.ms * 1.4);
+						}
+					}
+				} else moves.push(anim(e, [{ opacity: 0 }, { opacity: 1 }], f.ms));
+				return;
+			}
+			kept.add(j);
+			const dx = a.pos[j].x + a.off.x - b.pos[i].x - b.off.x, dy = a.pos[j].y + a.off.y - b.pos[i].y - b.off.y;
+			const now = getComputedStyle(e), was = before[j];
+			const kf0 = {}, kf1 = {};
+			const moved = Math.abs(dx) > .5 || Math.abs(dy) > .5;
+			if (moved) {
+				kf0.transform = `translate(${dx}px, ${dy}px)`;
+				kf1.transform = "translate(0px, 0px)";
+			}
+			if (was.fill !== now.fill) {
+				kf0.fill = was.fill;
+				kf1.fill = now.fill;
+			}
+			if (was.stroke !== now.stroke) {
+				kf0.stroke = was.stroke;
+				kf1.stroke = now.stroke;
+			}
+			if ((moved || Object.keys(kf0).length) && prim.t !== "path" && bodyOf(own) && !isPadding(own)) changed.add(bodyOf(own));
+			if (moved && (my?.kind === "hop" || my?.kind === "arc")) {
+				const first = my.kind === "arc" && my.targets[0] === bodyOf(own);
+				const lift = my.kind === "hop" ? -12 : first ? -26 : 26;
+				const mid = {
+					transform: `translate(${dx / 2}px, ${dy / 2 + lift}px)`,
+					offset: .5
+				};
+				moves.push(anim(e, [
+					kf0,
+					mid,
+					kf1
+				], f.ms * (my.kind === "arc" ? 1.2 : 1)));
+			} else if (Object.keys(kf0).length) moves.push(anim(e, [kf0, kf1], f.ms));
+			if (my && outline && (my.kind === "flash" || my.kind === "probe" || my.kind === "pulse")) {
+				const el = bodyOf(own);
+				if (!ringed.has(el)) {
+					ringed.add(el);
+					if (my.kind === "flash") {
+						moves.push(glow(e, f.ms * 1.6) ?? Promise.resolve());
+						ring(next.svg, e, "out", f.ms * 1.3);
+					} else if (my.kind === "probe") {
+						moves.push(ring(next.svg, e, "in", f.ms * 1.3));
+						moves.push(glow(e, f.ms * 1.6) ?? Promise.resolve());
+					} else moves.push(anim(e, [
+						{ transform: "scale(1)" },
+						{
+							transform: "scale(1.07)",
+							offset: .4
+						},
+						{ transform: "scale(1)" }
+					], f.ms));
+				}
+			}
+			if (my && !outline && prim.t !== "path" && (my.kind === "pulse" || my.kind === "flash" || my.kind === "probe")) moves.push(anim(e, [
+				{ transform: "scale(1)" },
+				{
+					transform: "scale(1.07)",
+					offset: .4
+				},
+				{ transform: "scale(1)" }
+			], f.ms));
+			const shapeId = elementOf(own).split(".")[0];
+			if (misses.includes(shapeId) || misses.includes(elementOf(own))) moves.push(anim(e, [
+				0,
+				-5,
+				5,
+				-4,
+				4,
+				-2,
+				0
+			].map((x) => ({ transform: `translate(${x}px, 0px)` })), f.ms * 1.1));
+		});
+		const lit = /* @__PURE__ */ new Set();
+		b.layout.prims.forEach((prim, i) => {
+			const body = bodyOf(ownerOf(prim));
+			if (!body || !changed.has(body)) return;
+			const e = next.els[i];
+			if (e.classList.contains("sv-concealed") || e.classList.contains("sv-anim-pad")) return;
+			const outline = OUTLINE.test(prim.cls) && (prim.t === "rect" || prim.t === "circle");
+			const hasOutline = b.layout.prims.some((q, k) => bodyOf(ownerOf(q)) === body && OUTLINE.test(q.cls) && (q.t === "rect" || q.t === "circle") && !next.els[k].classList.contains("sv-concealed"));
+			if (outline || !hasOutline && (prim.t === "text" || prim.t === "math")) lit.add(e);
+		});
+		for (const e of lit) moves.push(shine(e, f.ms));
+		point([...lit], f.ms);
+		const ghosts = document.createElementNS(NS, "g");
+		ghosts.setAttribute("transform", `translate(${a.off.x},${a.off.y})`);
+		const leaving = /* @__PURE__ */ new Map();
+		old.els.forEach((e, j) => {
+			if (kept.has(j) || e.classList.contains("sv-anim-pad") || e.classList.contains("sv-concealed")) return;
+			const c = e.cloneNode(true);
+			ghosts.append(c);
+			const my = fxOf(ownerOf(a.layout.prims[j]));
+			if (my?.kind === "leave") leaving.set(my.dir ?? "up", [...leaving.get(my.dir ?? "up") ?? [], c]);
+		});
+		if (ghosts.childElementCount) {
+			next.svg.prepend(ghosts);
+			for (const [dir, cs] of leaving) for (const c of cs) moves.push(anim(c, [{
+				transform: "none",
+				opacity: 1
+			}, {
+				transform: `${AWAY[dir]} scale(.9)`,
+				opacity: 0
+			}], f.ms * 1.1));
+			const rest = [...ghosts.children].filter((c) => ![...leaving.values()].some((cs) => cs.includes(c)));
+			for (const c of rest) moves.push(anim(c, [{ opacity: 1 }, { opacity: 0 }], f.ms * .8));
+		}
+		await Promise.all(moves);
+		ghosts.remove();
+		if (mine === run) settled = true;
+	}
+	put(0);
+	return {
+		plan,
+		async play(step) {
+			const s = plan.steps[step];
+			if (!s) return;
+			stopAll();
+			const mine = run;
+			if (shown !== s.from || !settled) put(s.from);
+			for (let k = s.from + 1; k <= s.to; k++) {
+				if (mine !== run) return;
+				await to(k, mine);
+			}
+		},
+		show(step) {
+			stopAll();
+			put(step < 0 ? 0 : plan.steps[step]?.to ?? 0);
+		},
+		stop() {
+			stopAll();
+			laserAnim?.cancel();
+			if (!settled) put(shown);
+		},
+		frame: () => Math.max(0, shown),
+		rendered() {
+			const l = laid[shown];
+			return l && svg ? {
+				normalized: l.normalized,
+				layout: l.layout,
+				drawn: els
+			} : null;
+		}
+	};
+}
+//#endregion
+//#region src/structure/animation-store.ts
+var DB_NAME$3 = "algebench-animations";
+var DB_VERSION$3 = 1;
+var STORE$3 = "pinned";
+var whereOf = (at) => `${at.lesson}|${at.place}`;
+function promised$3(req) {
+	return new Promise((resolve, reject) => {
+		req.onsuccess = () => resolve(req.result);
+		req.onerror = () => reject(req.error);
+	});
+}
+function done$3(tx) {
+	return new Promise((resolve, reject) => {
+		tx.oncomplete = () => resolve();
+		tx.onerror = () => reject(tx.error);
+		tx.onabort = () => reject(tx.error ?? /* @__PURE__ */ new Error("transaction aborted"));
+	});
+}
+var usable = (r) => {
+	const o = r;
+	return !!o && typeof o.id === "string" && typeof o.where === "string" && !!o.animation && Array.isArray(o.animation.steps);
+};
+function createAnimationStore(factory = globalThis.indexedDB) {
+	let db = null;
+	const conn = () => {
+		if (!factory) return Promise.reject(/* @__PURE__ */ new Error("IndexedDB is not available in this browser"));
+		db ??= (() => {
+			const req = factory.open(DB_NAME$3, DB_VERSION$3);
+			req.onupgradeneeded = () => {
+				const d = req.result;
+				if (!d.objectStoreNames.contains(STORE$3)) d.createObjectStore(STORE$3, { keyPath: "id" }).createIndex("where", "where");
+			};
+			return promised$3(req);
+		})().then((d) => {
+			d.onversionchange = () => {
+				d.close();
+				db = null;
+			};
+			d.onclose = () => {
+				db = null;
+			};
+			return d;
+		}, (e) => {
+			db = null;
+			throw e;
+		});
+		return db;
+	};
+	return {
+		async list(at) {
+			return (await promised$3((await conn()).transaction(STORE$3, "readonly").objectStore(STORE$3).index("where").getAll(whereOf(at)))).filter(usable).sort((a, b) => b.savedAt - a.savedAt);
+		},
+		async save(rec) {
+			const tx = (await conn()).transaction(STORE$3, "readwrite");
+			tx.objectStore(STORE$3).put(rec);
+			await done$3(tx);
+		},
+		async delete(id) {
+			const tx = (await conn()).transaction(STORE$3, "readwrite");
+			tx.objectStore(STORE$3).delete(id);
+			await done$3(tx);
+		}
+	};
+}
+/** The one store the app uses. */
+var animationStore = createAnimationStore();
+/** Dispatched on window when a pin is saved or removed, so the lists show it. */
+var PINNED_EVENT = "algebench:pinnedanimations";
+//#endregion
+//#region src/lesson-id.ts
+/**
+* A stable id for the lesson open now, for what the reader keeps per lesson (watches, Type along attempts): the
+* lesson file's path under scenes/ without `.json` (`draft/graph-algorithms`, `conditional-probability`), else its
+* title (an uploaded lesson with no path). The title is shown to people; the id survives a retitle.
+*/
+function lessonIdFrom(path, title) {
+	return path.replace(/\\/g, "/").replace(/^(.*\/)?scenes\//, "").replace(/^\/+/, "").replace(/\.json$/i, "") || title;
+}
+function lessonId() {
+	return lessonIdFrom(state.currentSceneSourcePath || "", lessonTitle());
+}
+/** Keys the lesson's records may still be under, oldest schemes first: its title, and its path before `scenes/` was
+*  stripped from relative paths. Read to move them to lessonId(). */
+function formerLessonKeys() {
+	const id = lessonId();
+	return [lessonTitle(), `scenes/${id}`].filter((k) => k && k !== id);
+}
+/** The lesson's title: how records were keyed before they had ids. */
+function lessonTitle() {
+	return String(state.lessonSpec?.title ?? "");
+}
+//#endregion
+//#region src/structure/animation-present.ts
+/**
+* Animation Presentation, as both presentation surfaces play it: the chat's walk-through (presenter.ts, over the
+* view) and Type along's (code-practice.ts, over the code). A beat or step that asks for an animation (`animate`:
+* what to show) has it planned by the one shared expert (`structure_animation`), validated and planned here
+* (animation.ts), and played in an overlay over the surface (animation-view.ts), each of its steps said in the
+* surface's own voice while its frames play. The overlay goes when the presentation ends or is closed; nothing it
+* shows touches the lesson's diagram, Visual Cue, the code or the run.
+*/
+/** Ask for an animation and plan it: the plan, or why there is none. Asked once per ask (a replay reuses it). */
+async function requestAnimation(ask) {
+	try {
+		const out = await invokeExpert("structure_animation", {
+			topic: ask.topic.slice(0, 1e3),
+			context: (ask.context ?? "").slice(0, 8e3),
+			...ask.structure && typeof ask.structure === "object" ? { structure: ask.structure } : {}
+		});
+		if (!out.result) return {
+			plan: null,
+			reason: out.reason ?? "No animation came back."
+		};
+		const { animation, problems } = animationFromExpert(out.result, ask.structure);
+		const plan = planAnimation(animation);
+		plan.problems.unshift(...problems);
+		if (plan.problems.length) console.info("[animation] problems", plan.problems);
+		return plan.steps.length ? { plan } : {
+			plan: null,
+			reason: "The animation had nothing to show."
+		};
+	} catch (e) {
+		return {
+			plan: null,
+			reason: e.message
+		};
+	}
+}
+var dockHost = null;
+var docked = null;
+var DOCK_EVENT = "algebench:animationdock";
+function registerAnimationDock(host) {
+	dockHost = host;
+	window.dispatchEvent(new CustomEvent(DOCK_EVENT));
+}
+var dockedAnimation = () => docked && !docked.closed ? docked : null;
+/** Dock `o` in the Code panel's Animation tab, in place of the one docked there. */
+function dockAnimation(o) {
+	if (!dockHost || o.closed) return;
+	const was = dockedAnimation();
+	if (was && was !== o) {
+		docked = null;
+		was.close(true);
+	}
+	docked = o;
+	o.move(dockHost.pane, (el) => Object.assign(el.style, {
+		left: "",
+		top: "",
+		maxWidth: "",
+		maxHeight: ""
+	}));
+	o.el.classList.add("docked");
+	dockHost.show();
+	window.dispatchEvent(new CustomEvent(DOCK_EVENT));
+}
+/** Back over the main view, floating as before; the Animation tab goes. */
+function undockAnimation(o) {
+	const host = document.getElementById("viewport");
+	if (docked === o) docked = null;
+	o.el.classList.remove("docked");
+	if (host) o.move(host, placeInView(host));
+	dockHost?.hide();
+	window.dispatchEvent(new CustomEvent(DOCK_EVENT));
+}
+/** The cards on screen, for the chat's context (animationsContext). */
+var openCards = /* @__PURE__ */ new Set();
+/** What the chat's context carries (`runtime.animations`): each animation card on screen, in words, where it is now. */
+function animationsContext() {
+	for (const c of openCards) if (!c.el.isConnected) openCards.delete(c);
+	return [...openCards].filter((c) => c.el.isConnected && c.el.checkVisibility?.() !== false).slice(0, 2).map((c) => ({
+		title: c.title,
+		brief: c.brief()
+	}));
+}
+/** The 🔊 on every card: one setting for them all, on until the learner turns it off. */
+var voiceOn = true;
+var VOICE_EVENT = "algebench:animationvoice";
+var barButton = (cls, icon, label) => {
+	const b = document.createElement("button");
+	b.type = "button";
+	b.className = `sv-anim-btn ${cls}`;
+	b.innerHTML = icon;
+	b.title = label;
+	b.setAttribute("aria-label", label);
+	return b;
+};
+var sourceJson = (plan) => JSON.stringify(plan.source ?? {
+	title: plan.title,
+	steps: plan.steps
+}, null, 2);
+/**
+* Open `plan` in a box inside `container`, as small as its scene: `place` puts it (and is called again when the
+* container resizes), so it sits where the surface wants it (beside the code it explains, scrolling with it; a
+* corner of the view) and never wider than the room there. Its title bar: copy its JSON, show its JSON ({}), pin it
+* (it stays, and is saved for where it was shown), close it.
+*/
+function openAnimationOverlay(container, plan, place, opts = {}) {
+	container.querySelectorAll(":scope > .sv-anim-overlay:not(.pinned)").forEach((o) => o.remove());
+	const el = document.createElement("div");
+	el.className = "sv-anim-overlay";
+	el.setAttribute("role", "region");
+	el.setAttribute("aria-label", plan.title ? `Animation: ${plan.title}` : "Animation");
+	const bar = document.createElement("div");
+	bar.className = "sv-anim-bar";
+	const title = document.createElement("span");
+	title.className = "sv-anim-title";
+	title.textContent = plan.title ?? "Animation";
+	const tag = document.createElement("span");
+	tag.className = "sv-anim-tag";
+	tag.textContent = "illustration";
+	tag.title = "An example to explain the idea, not your code running";
+	const tools = document.createElement("span");
+	tools.className = "sv-anim-tools";
+	const copy = barButton("sv-anim-copy", COPY_ICON, "Copy the animation as JSON");
+	const json = barButton("sv-anim-json", BRACES_ICON, "Show the animation as JSON");
+	json.setAttribute("aria-pressed", "false");
+	const pin = barButton("sv-anim-pin", PIN_ICON, "");
+	const x = document.createElement("button");
+	x.type = "button";
+	x.className = "sv-anim-close";
+	x.textContent = "×";
+	x.title = "Close the animation";
+	x.setAttribute("aria-label", x.title);
+	const playBtn = barButton("sv-anim-play sv-anim-filled", PLAY_ICON, "Play");
+	const voice = barButton("sv-anim-voice sv-anim-filled", SPEAKER_ICON$1, "");
+	const marks = keyPositions(plan);
+	const seekWrap = document.createElement("span");
+	seekWrap.className = "sv-pinned sv-anim-seek";
+	seekWrap.hidden = marks.length < 2;
+	const seekBtn = barButton("sv-anim-seek-btn", PLAN_ICON, "Go to a point in it: the start, a fork, a branch");
+	seekBtn.setAttribute("aria-haspopup", "menu");
+	seekBtn.setAttribute("aria-expanded", "false");
+	const seekMenu = document.createElement("div");
+	seekMenu.className = "sv-pinned-menu sv-anim-seek-menu";
+	seekMenu.setAttribute("role", "menu");
+	seekMenu.hidden = true;
+	seekWrap.append(seekBtn, seekMenu);
+	let hereTimer = 0;
+	const paintHere = () => {
+		if (closed) {
+			clearInterval(hereTimer);
+			return;
+		}
+		const f = stage.frame(), cur = f === 0 ? 0 : Math.max(0, plan.steps.findIndex((st) => f > st.from && f <= st.to));
+		seekMenu.querySelectorAll(".sv-anim-seek-item").forEach((it) => {
+			const here = Number(it.dataset.step) === cur;
+			it.classList.toggle("sv-anim-seek-here", here);
+			if (here) it.setAttribute("aria-current", "step");
+			else it.removeAttribute("aria-current");
+		});
+	};
+	const showSeek = (on) => {
+		seekMenu.hidden = !on;
+		seekBtn.setAttribute("aria-expanded", String(on));
+		clearInterval(hereTimer);
+		if (!on) return;
+		paintHere();
+		hereTimer = window.setInterval(paintHere, 250);
+		const r = seekBtn.getBoundingClientRect();
+		const top = r.bottom + 4, left = Math.max(8, Math.min(r.right - seekMenu.offsetWidth, innerWidth - seekMenu.offsetWidth - 8));
+		Object.assign(seekMenu.style, {
+			top: `${top}px`,
+			left: `${left}px`
+		});
+		const got = seekMenu.getBoundingClientRect();
+		Object.assign(seekMenu.style, {
+			top: `${2 * top - got.top}px`,
+			left: `${2 * left - got.left}px`
+		});
+	};
+	seekBtn.addEventListener("click", (e) => {
+		e.stopPropagation();
+		showSeek(seekMenu.hidden !== false);
+	});
+	document.addEventListener("click", (e) => {
+		if (!seekWrap.contains(e.target)) showSeek(false);
+	});
+	seekMenu.append(...marks.map((m) => {
+		const item = document.createElement("button");
+		item.type = "button";
+		item.className = `sv-pinned-item sv-anim-seek-item sv-anim-seek-${m.kind}`;
+		item.setAttribute("role", "menuitem");
+		const glyph = document.createElement("b");
+		glyph.textContent = m.kind === "start" ? "⏮" : m.kind === "saved" ? "◆" : m.kind === "branch" ? "↩" : String(m.step + 1);
+		const name = document.createElement("span");
+		name.textContent = m.label;
+		item.append(glyph, name);
+		item.title = m.label;
+		item.dataset.step = String(m.step);
+		item.addEventListener("click", (e) => {
+			e.stopPropagation();
+			showSeek(false);
+			seek(m.step);
+		});
+		return item;
+	}));
+	const prevBtn = barButton("sv-anim-prev", PREV_ICON, "One step back");
+	const nextBtn = barButton("sv-anim-next", NEXT_ICON, "One step on");
+	const dockBtn = barButton("sv-anim-dock", DOCK_LEFT_ICON, "");
+	tools.append(prevBtn, playBtn, nextBtn, seekWrap, voice, copy, json, pin, dockBtn, x);
+	bar.append(title, tag, tools);
+	const body = document.createElement("div");
+	body.className = "sv-anim-body";
+	const code = document.createElement("pre");
+	code.className = "sv-anim-json-view";
+	code.hidden = true;
+	const caption = document.createElement("div");
+	caption.className = "sv-anim-caption";
+	caption.hidden = true;
+	el.append(bar, body, code, caption);
+	container.append(el);
+	const stage = createAnimationStage(body, plan);
+	place(el);
+	const brief = () => describeAnimation(plan, {
+		step: at,
+		frame: stage.frame(),
+		playing
+	});
+	const unask = enableStructureAsk(body, () => ({
+		rendered: stage.rendered(),
+		place: {
+			where: "an animation card",
+			path: "",
+			title: plan.title,
+			animation: {
+				say: plan.steps[at]?.say ?? "",
+				brief: brief()
+			}
+		}
+	}));
+	const shownCard = {
+		title: plan.title ?? "Animation",
+		el,
+		brief: () => brief()
+	};
+	openCards.add(shownCard);
+	let copyReset;
+	copy.addEventListener("click", () => {
+		navigator.clipboard.writeText(sourceJson(plan)).then(() => {
+			copy.innerHTML = COPIED_ICON;
+			copy.classList.add("copied");
+			clearTimeout(copyReset);
+			copyReset = window.setTimeout(() => {
+				copy.innerHTML = COPY_ICON;
+				copy.classList.remove("copied");
+			}, 1200);
+		}, () => {
+			copy.title = "Copy failed: the browser blocked the clipboard";
+		});
+	});
+	json.addEventListener("click", () => {
+		const on = !el.classList.contains("sv-anim-showing-json");
+		if (on) code.textContent = sourceJson(plan);
+		code.hidden = !on;
+		body.hidden = on;
+		json.setAttribute("aria-pressed", String(on));
+		el.classList.toggle("sv-anim-showing-json", on);
+		json.title = on ? "Show the animation" : "Show the animation as JSON";
+	});
+	let record = opts.pinned ?? null;
+	const paintPin = () => {
+		const on = !!record || el.classList.contains("pinned");
+		el.classList.toggle("pinned", on);
+		pin.setAttribute("aria-pressed", String(on));
+		if (record) el.dataset.pin = record.id;
+		else delete el.dataset.pin;
+		pin.title = on ? "Unpin: it closes with the presentation, and is no longer kept here" : opts.at ? "Pin: keep it on screen, and saved for this step" : "Pin: keep it on screen";
+	};
+	if (record) el.classList.add("pinned");
+	paintPin();
+	pin.addEventListener("click", () => {
+		const on = !el.classList.contains("pinned");
+		el.classList.toggle("pinned", on);
+		if (on && opts.at && plan.source) {
+			const at = opts.at;
+			record = {
+				id: `anim-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
+				lesson: at.lesson,
+				place: at.place,
+				where: whereOf(at),
+				title: plan.title ?? "Animation",
+				animation: plan.source,
+				savedAt: Date.now()
+			};
+			animationStore.save(record).then(() => window.dispatchEvent(new CustomEvent(PINNED_EVENT)), (e) => console.info("[animation] not saved", e));
+		} else if (!on && record) {
+			const id = record.id;
+			record = null;
+			animationStore.delete(id).then(() => window.dispatchEvent(new CustomEvent(PINNED_EVENT)), (e) => console.info("[animation] not removed", e));
+		}
+		paintPin();
+	});
+	let moved = false, room = container;
+	const watch = new ResizeObserver(() => {
+		if (!closed && !moved) place(el);
+	});
+	watch.observe(container);
+	bar.title = "Drag to move";
+	bar.addEventListener("pointerdown", (e) => {
+		if (e.target.closest("button") || e.button !== 0 || el.classList.contains("docked")) return;
+		e.preventDefault();
+		bar.setPointerCapture(e.pointerId);
+		el.classList.add("dragging");
+		const x0 = e.clientX, y0 = e.clientY, left0 = el.offsetLeft, top0 = el.offsetTop;
+		const move = (ev) => {
+			moved = true;
+			const left = Math.max(0, Math.min(container.scrollWidth - 40, left0 + ev.clientX - x0));
+			const top = Math.max(0, Math.min(container.scrollHeight - 24, top0 + ev.clientY - y0));
+			Object.assign(el.style, {
+				left: `${left}px`,
+				top: `${top}px`
+			});
+		};
+		const up = () => {
+			bar.removeEventListener("pointermove", move);
+			el.classList.remove("dragging");
+		};
+		bar.addEventListener("pointermove", move);
+		bar.addEventListener("pointerup", up, { once: true });
+		bar.addEventListener("pointercancel", up, { once: true });
+	});
+	let closed = false;
+	const close = (force = false) => {
+		if (closed || !force && (el.classList.contains("pinned") || el.classList.contains("docked"))) return;
+		closed = true;
+		watch.disconnect();
+		stage.stop();
+		unask();
+		openCards.delete(shownCard);
+		window.removeEventListener(DOCK_EVENT, paintDock);
+		if (docked === card) {
+			docked = null;
+			dockHost?.hide();
+		}
+		el.classList.add("closing");
+		window.setTimeout(() => el.remove(), 250);
+		opts.onClose?.();
+	};
+	x.addEventListener("click", () => close(true));
+	let run = 0, at = 0, playing = false;
+	const paintPlay = () => {
+		playBtn.innerHTML = playing ? PAUSE_ICON : PLAY_ICON;
+		playBtn.title = playing ? "Pause" : at > 0 ? "Play on from here" : "Play from the start";
+		playBtn.setAttribute("aria-label", playBtn.title);
+		const d = doneNow();
+		prevBtn.disabled = playing || stepping || d < 0;
+		nextBtn.disabled = playing || stepping || d >= plan.steps.length - 1;
+	};
+	/** The last step whose end is drawn now (-1: the start). */
+	const doneNow = () => {
+		const f = stage.frame();
+		if (f === 0) return -1;
+		let d = -1;
+		plan.steps.forEach((st, i) => {
+			if (st.to <= f) d = i;
+		});
+		return d;
+	};
+	const showCaption = (say) => {
+		caption.hidden = !say;
+		caption.textContent = say;
+	};
+	let stepping = false;
+	nextBtn.addEventListener("click", () => {
+		const i = doneNow() + 1, st = plan.steps[i];
+		if (playing || stepping || !st) return;
+		stepping = true;
+		at = i + 1 < plan.steps.length ? i + 1 : 0;
+		paintPlay();
+		showCaption(st.say);
+		hush();
+		if (voiceOn && st.say && window.algebenchSpeakText) {
+			player.speaking = true;
+			window.algebenchSpeakText(st.say, () => {
+				player.speaking = false;
+			}, OWNER);
+		}
+		stage.play(i).finally(() => {
+			stepping = false;
+			paintPlay();
+		});
+	});
+	prevBtn.addEventListener("click", () => {
+		const d = doneNow();
+		if (playing || stepping || d < 0) return;
+		hush();
+		stage.show(d - 1);
+		at = d;
+		showCaption(plan.steps[d - 1]?.say ?? "");
+		paintPlay();
+	});
+	const paintVoice = () => {
+		voice.setAttribute("aria-pressed", String(voiceOn));
+		voice.title = voiceOn ? "Its words are said · click to only show them" : "Its words are only shown · click to have them said";
+		voice.setAttribute("aria-label", voice.title);
+	};
+	const player = {
+		get voice() {
+			return voiceOn;
+		},
+		get at() {
+			return at;
+		},
+		start() {
+			playing = true;
+			paintPlay();
+			return ++run;
+		},
+		live: (r) => r === run && !closed,
+		reached(r, i) {
+			if (r === run) at = i;
+		},
+		finish(r) {
+			if (r === run) {
+				playing = false;
+				at = 0;
+				paintPlay();
+			}
+		},
+		speaking: false
+	};
+	const hush = () => {
+		if (player.speaking) {
+			player.speaking = false;
+			window.algebenchStopTTS?.();
+		}
+	};
+	const seek = (i) => {
+		if (playing) {
+			run++;
+			playing = false;
+			stage.stop();
+			hush();
+		}
+		at = i;
+		stage.show(i - 1);
+		replayAnimation(card);
+	};
+	playBtn.addEventListener("click", () => {
+		if (!playing) {
+			stage.stop();
+			stepping = false;
+			replayAnimation(card);
+			return;
+		}
+		run++;
+		playing = false;
+		stage.stop();
+		hush();
+		paintPlay();
+	});
+	voice.addEventListener("click", () => {
+		voiceOn = !voiceOn;
+		if (!voiceOn) hush();
+		window.dispatchEvent(new CustomEvent(VOICE_EVENT));
+	});
+	const onVoice = () => paintVoice();
+	window.addEventListener(VOICE_EVENT, onVoice);
+	x.addEventListener("click", () => {
+		run++;
+		hush();
+		window.removeEventListener(VOICE_EVENT, onVoice);
+	});
+	paintPlay();
+	paintVoice();
+	const paintDock = () => {
+		const isDocked = el.classList.contains("docked");
+		dockBtn.hidden = !dockHost;
+		dockBtn.innerHTML = isDocked ? UNDOCK_ICON : DOCK_LEFT_ICON;
+		dockBtn.title = isDocked ? "Undock: back over the main view" : "Dock in the Code panel, beside Structure";
+		dockBtn.setAttribute("aria-label", dockBtn.title);
+	};
+	dockBtn.addEventListener("click", () => {
+		if (el.classList.contains("docked")) undockAnimation(card);
+		else dockAnimation(card);
+	});
+	window.addEventListener(DOCK_EVENT, paintDock);
+	const move = (to, at) => {
+		watch.unobserve(room);
+		room = to;
+		place = at;
+		moved = false;
+		to.append(el);
+		place(el);
+		watch.observe(to);
+		paintDock();
+	};
+	const card = {
+		el,
+		stage,
+		close,
+		get closed() {
+			return closed;
+		},
+		get pinned() {
+			return el.classList.contains("pinned");
+		},
+		player,
+		move
+	};
+	paintDock();
+	return card;
+}
+/** Where the learner is now (the lesson, its scene and step): what a pin is saved for and the lists show. */
+function animationPlaceNow() {
+	if (!state.lessonSpec) return null;
+	return {
+		lesson: lessonId(),
+		place: `${state.currentSceneIndex}/${state.currentStepIndex}`
+	};
+}
+/** Where an animation sits over the 3D view: its top-left corner, under the view's own toolbar, never larger than the view. */
+function placeInView(host) {
+	return (el) => Object.assign(el.style, {
+		left: "12px",
+		top: "60px",
+		maxWidth: `${Math.max(200, host.clientWidth - 24)}px`,
+		maxHeight: `${Math.max(160, host.clientHeight - 72)}px`
+	});
+}
+/** A pinned animation brought back: planned again from what was kept. */
+function planPinned(rec) {
+	return planAnimation(rec.animation);
+}
+/** Bring a pinned animation back into `container`, pinned, and play it once (words as captions). */
+function bringBackAnimation(rec, container, place) {
+	document.querySelectorAll(`.sv-anim-overlay[data-pin="${CSS.escape(rec.id)}"]`).forEach((o) => o.remove());
+	const o = openAnimationOverlay(container, planPinned(rec), place, {
+		pinned: rec,
+		at: {
+			lesson: rec.lesson,
+			place: rec.place
+		}
+	});
+	replayAnimation(o);
+	return o;
+}
+/**
+* Play a card by itself (brought back, or its ▶): from where a pause left it, else from the start, each step's frames
+* while its words are said in the chat's voice (as its own speaker, `animation`) and shown under the drawing, the next
+* step starting when both are done. With its 🔊 off, the words are only shown, for about as long as reading them takes.
+* ⏸, ×, or anyone else starting to speak (the chat, Type along, a walk-through) stops it where it is.
+*/
+async function replayAnimation(o) {
+	const cap = o.el.querySelector(".sv-anim-caption");
+	const c = o.player, steps = o.stage.plan.steps;
+	const from = c.at > 0 && c.at < steps.length ? c.at : 0;
+	const r = c.start();
+	const other = (e) => {
+		if (e.detail?.owner !== OWNER && c.live(r)) o.el.querySelector(".sv-anim-play")?.click();
+	};
+	window.addEventListener("algebench:voice", other);
+	let muted = null;
+	const onVoice = () => {
+		if (!c.voice) muted?.();
+	};
+	window.addEventListener(VOICE_EVENT, onVoice);
+	o.stage.show(from - 1);
+	try {
+		for (let i = from; i < steps.length; i++) {
+			if (!c.live(r)) return;
+			c.reached(r, i);
+			const s = steps[i];
+			if (cap) {
+				cap.hidden = !s.say;
+				cap.textContent = s.say;
+			}
+			const next = steps[i + 1]?.say;
+			if (next && c.voice) window.algebenchPrepareSpeech?.(next);
+			const read = () => new Promise((res) => window.setTimeout(res, !s.say ? 400 : Math.min(6e3, 900 + s.say.split(/\s+/).length * 280)));
+			const said = !s.say || !c.voice || !window.algebenchSpeakText ? read() : new Promise((res) => {
+				c.speaking = true;
+				muted = () => {
+					muted = null;
+					c.speaking = false;
+					read().then(res);
+				};
+				window.algebenchSpeakText(s.say, () => {
+					if (muted) {
+						muted = null;
+						c.speaking = false;
+						res();
+					}
+				}, OWNER);
+			});
+			await Promise.all([o.stage.play(i), said]);
+			muted = null;
+		}
+		c.finish(r);
+	} finally {
+		window.removeEventListener("algebench:voice", other);
+		window.removeEventListener(VOICE_EVENT, onVoice);
+	}
+}
+var OWNER = "animation";
+/**
+* A ⋯ button listing the animations pinned where `at()` says (none: it hides), each brought back by `open`, or
+* removed. Lists again when a pin changes and on `refresh()` (the step changed).
+*/
+function pinnedAnimationsButton(at, open) {
+	const wrap = document.createElement("span");
+	wrap.className = "sv-pinned";
+	wrap.hidden = true;
+	const btn = barButton("sv-pinned-btn", MORE_ICON, "Pinned animations for this step");
+	btn.setAttribute("aria-haspopup", "menu");
+	btn.setAttribute("aria-expanded", "false");
+	const count = document.createElement("span");
+	count.className = "sv-pinned-count";
+	btn.append(count);
+	const menu = document.createElement("div");
+	menu.className = "sv-pinned-menu";
+	menu.setAttribute("role", "menu");
+	menu.hidden = true;
+	wrap.append(btn, menu);
+	let recs = [], seq = 0;
+	const show = (on) => {
+		menu.hidden = !on;
+		btn.setAttribute("aria-expanded", String(on));
+	};
+	function paint() {
+		wrap.hidden = !recs.length;
+		count.textContent = recs.length ? String(recs.length) : "";
+		if (!recs.length) show(false);
+		menu.replaceChildren(...recs.map((r) => {
+			const row = document.createElement("div");
+			row.className = "sv-pinned-row";
+			const item = document.createElement("button");
+			item.type = "button";
+			item.className = "sv-pinned-item";
+			item.setAttribute("role", "menuitem");
+			const name = document.createElement("span");
+			name.textContent = r.title;
+			const when = document.createElement("small");
+			when.textContent = new Date(r.savedAt).toLocaleString(void 0, {
+				month: "short",
+				day: "numeric",
+				hour: "2-digit",
+				minute: "2-digit"
+			});
+			item.append(name, when);
+			item.title = "Bring it back";
+			item.addEventListener("click", (e) => {
+				e.stopPropagation();
+				show(false);
+				open(r);
+			});
+			const del = document.createElement("button");
+			del.type = "button";
+			del.className = "sv-pinned-del";
+			del.textContent = "×";
+			del.title = "Remove this pin";
+			del.setAttribute("aria-label", del.title);
+			del.addEventListener("click", (e) => {
+				e.stopPropagation();
+				animationStore.delete(r.id).then(() => {
+					document.querySelectorAll(".sv-anim-overlay.pinned").forEach((o) => o.dataset.pin === r.id && o.querySelector(".sv-anim-pin")?.click());
+					window.dispatchEvent(new CustomEvent(PINNED_EVENT));
+				});
+			});
+			row.append(item, del);
+			return row;
+		}));
+	}
+	function refresh() {
+		const where = at(), mine = ++seq;
+		if (!where) {
+			recs = [];
+			paint();
+			return;
+		}
+		animationStore.list(where).then((r) => {
+			if (mine === seq) {
+				recs = r;
+				paint();
+			}
+		}, () => {
+			if (mine === seq) {
+				recs = [];
+				paint();
+			}
+		});
+	}
+	btn.addEventListener("click", (e) => {
+		e.stopPropagation();
+		show(menu.hidden !== false);
+	});
+	document.addEventListener("click", (e) => {
+		if (!wrap.contains(e.target)) show(false);
+	});
+	for (const ev of [
+		PINNED_EVENT,
+		"algebench:stepchange",
+		"algebench:navchange",
+		"algebench:lessonload"
+	]) window.addEventListener(ev, refresh);
+	refresh();
+	return {
+		el: wrap,
+		refresh
+	};
+}
+/**
+* Play every step: its frames and its words together, the next starting when both are done (the surface's `say`
+* resolves when the words are said). `alive` throws or returns false once the presentation is stopped.
+*/
+async function playAnimation(o, say, alive) {
+	const c = o.player, steps = o.stage.plan.steps, r = c.start();
+	const cap = o.el.querySelector(".sv-anim-caption");
+	for (const [i, s] of steps.entries()) {
+		if (!c.live(r) || !alive()) return;
+		c.reached(r, i);
+		if (cap && !c.voice) {
+			cap.hidden = !s.say;
+			cap.textContent = s.say;
+		}
+		const words = !s.say ? null : c.voice ? say(s.say, s.speaker, steps[i + 1]?.say) : new Promise((res) => window.setTimeout(res, Math.min(6e3, 900 + s.say.split(/\s+/).length * 280)));
+		await Promise.all([o.stage.play(i), words]);
+	}
+	c.finish(r);
+}
+/** A diagram's shapes in a line each (id, kind, label, first values): enough for a presenter to ask for an animation
+*  that reuses them, without the whole diagram (that goes to the animation expert itself). */
+function structureSummary(json) {
+	const out = [];
+	const walk = (items) => {
+		if (!Array.isArray(items)) return;
+		for (const s of items) {
+			if (typeof s !== "object" || s === null) continue;
+			const o = s;
+			if (o.kind === "group") {
+				walk(o.items);
+				continue;
+			}
+			if (!o.id || out.length >= 24) continue;
+			const vals = Array.isArray(o.items) ? o.items : Array.isArray(o.entries) ? o.entries.map((e) => e.key) : Array.isArray(o.nodes) ? o.nodes : [];
+			const shown = vals.slice(0, 6).map((v) => typeof v === "object" && v !== null ? v.value ?? "…" : v).join(", ");
+			out.push(`${String(o.id)}: ${String(o.kind)}${o.label ? ` "${String(o.label)}"` : ""}${shown ? ` [${shown}${vals.length > 6 ? ", …" : ""}]` : ""}`);
+		}
+	};
+	if (typeof json === "object" && json !== null) walk(json.items);
+	return out.join("\n");
 }
 //#endregion
 //#region src/code-highlight.ts
@@ -28195,29 +34689,6 @@ function createWatchStore(factory = globalThis.indexedDB) {
 	};
 }
 //#endregion
-//#region src/lesson-id.ts
-/**
-* A stable id for the lesson open now, for what the reader keeps per lesson (watches, Type along attempts): the
-* lesson file's path under scenes/ without `.json` (`draft/graph-algorithms`, `conditional-probability`), else its
-* title (an uploaded lesson with no path). The title is shown to people; the id survives a retitle.
-*/
-function lessonIdFrom(path, title) {
-	return path.replace(/\\/g, "/").replace(/^(.*\/)?scenes\//, "").replace(/^\/+/, "").replace(/\.json$/i, "") || title;
-}
-function lessonId() {
-	return lessonIdFrom(state.currentSceneSourcePath || "", lessonTitle());
-}
-/** Keys the lesson's records may still be under, oldest schemes first: its title, and its path before `scenes/` was
-*  stripped from relative paths. Read to move them to lessonId(). */
-function formerLessonKeys() {
-	const id = lessonId();
-	return [lessonTitle(), `scenes/${id}`].filter((k) => k && k !== id);
-}
-/** The lesson's title: how records were keyed before they had ids. */
-function lessonTitle() {
-	return String(state.lessonSpec?.title ?? "");
-}
-//#endregion
 //#region src/code-jump.ts
 /**
 * The executing line's move, drawn in the code panel's gutter: when one marked line gives way to another in the
@@ -28442,8 +34913,6 @@ function codeFullscreen$1(button) {
 	paint();
 	return set;
 }
-var COPY_ICON = "<svg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" aria-hidden=\"true\"><rect x=\"9\" y=\"9\" width=\"11\" height=\"11\" rx=\"2\"/><path d=\"M5 15V6a2 2 0 0 1 2-2h8\"/></svg>";
-var COPIED_ICON = "<svg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" aria-hidden=\"true\"><path d=\"M5 12.5l4.5 4.5L19 7.5\"/></svg>";
 /** A button that puts text() on the clipboard, its icon a ✓ for a moment after. */
 function copyButton(className, label, text) {
 	const button = document.createElement("button");
@@ -28495,6 +34964,11 @@ var MODE_INFO = {
 		icon: "<path d=\"M3 3.5h12M6 8l-2 2.5L6 13M12 8l2 2.5-2 2.5M9.8 7.5 8.2 13.5\"/>"
 	}
 };
+/** What Type along has revealed of a file's diagram (Visual Cue), for the Structure tab while the code is hidden. */
+var structureRevealed = () => null;
+function setStructureReveal(fn) {
+	structureRevealed = fn;
+}
 var view = null;
 var codeView = () => view;
 var PRESENT_CODE = [
@@ -28532,18 +35006,35 @@ function setupCodePanel() {
 	const execPane = document.createElement("div");
 	execPane.className = "code-exec-tree";
 	execPane.setAttribute("aria-label", "Execution tree");
+	const structPane = document.createElement("div");
+	structPane.className = "code-structure";
+	structPane.setAttribute("aria-label", "Structure");
 	const TOP_KEY = "algebench-code-top-view";
+	const animPane = document.createElement("div");
+	animPane.className = "code-animation";
+	animPane.setAttribute("aria-label", "Animation");
 	let topView = "files";
 	try {
-		if (localStorage.getItem(TOP_KEY) === "tree") topView = "tree";
+		const saved = localStorage.getItem(TOP_KEY);
+		if (saved === "tree" || saved === "structure" || saved === "animation") topView = saved;
 	} catch {}
-	const topTabs = ["files", "tree"].map((view) => {
+	const TOP_TABS = {
+		files: ["Files", "The lesson's code files"],
+		tree: ["Execution tree", "The run as a tree: each call under its caller, each loop with its iterations, growing with the code"],
+		structure: ["Structure", "The data structures this code works on, and how they relate"],
+		animation: ["Animation", "Animations: the one docked here, and those pinned for this step (⋯)"]
+	};
+	const topTabs = [
+		"files",
+		"tree",
+		"structure",
+		"animation"
+	].map((view) => {
 		const b = document.createElement("button");
 		b.type = "button";
 		b.setAttribute("role", "tab");
 		b.dataset.view = view;
-		b.textContent = view === "files" ? "Files" : "Execution tree";
-		b.title = view === "files" ? "The lesson's code files" : "The run as a tree: each call under its caller, each loop with its iterations, growing with the code";
+		[b.textContent, b.title] = TOP_TABS[view];
 		b.addEventListener("click", () => {
 			topView = view;
 			try {
@@ -28554,12 +35045,97 @@ function setupCodePanel() {
 		return b;
 	});
 	topSwitch.append(...topTabs);
-	top.append(topSwitch, tree, execPane);
+	top.append(topSwitch, tree, execPane, structPane, animPane);
+	const animTools = document.createElement("span");
+	animTools.className = "code-animation-tools";
+	topSwitch.append(animTools);
+	const animEmpty = document.createElement("div");
+	animEmpty.className = "code-structure-empty code-animation-empty";
+	animEmpty.textContent = "No animation docked. Dock one from its card, or bring back one pinned for this step from ⋯.";
 	function paintTop() {
+		animTools.hidden = topView !== "animation";
+		if (dockedAnimation()) animEmpty.remove();
+		else if (!animEmpty.isConnected) animPane.append(animEmpty);
 		for (const b of topTabs) b.setAttribute("aria-selected", String(b.dataset.view === topView));
 		tree.hidden = topView !== "files";
 		execPane.hidden = topView !== "tree";
+		structPane.hidden = topView !== "structure";
+		animPane.hidden = topView !== "animation";
 		if (topView === "tree") renderExecTree();
+		if (topView === "structure") renderStructurePane();
+	}
+	let drawnStructure = null, drawnDiagram = null;
+	const STRUCTURE_PLACE = "the Code panel's Structure tab";
+	enableStructureAsk(structPane, () => selected && drawnDiagram ? {
+		rendered: drawnDiagram,
+		place: {
+			where: STRUCTURE_PLACE,
+			path: selected.path
+		}
+	} : null);
+	registerStructureSurface("code-panel", () => {
+		const diagram = selected?.structure;
+		if (!selected || !diagram) return null;
+		const box = structPane.getBoundingClientRect();
+		const visible = topView === "structure" && !structPane.hidden && box.width > 0 && box.height > 0 && structPane.checkVisibility?.() !== false;
+		const shown = veiled ? structureRevealed(selected.path) ?? [] : "all";
+		return {
+			where: STRUCTURE_PLACE,
+			path: selected.path,
+			visible,
+			diagram,
+			...shown !== "all" ? {
+				revealed: shown,
+				mode: "partial"
+			} : {}
+		};
+	});
+	/** Hide code hides the solution's structure too, as Visual Cue's Partial mode draws it: what Type along has
+	*  revealed (and the diagram's given inputs), the rest as wordless silhouettes; all of it once the code shows. */
+	const veilNote = document.createElement("div");
+	veilNote.className = "code-structure-veil";
+	veilNote.textContent = "Hidden with the code: what you have revealed in Type along shows here, the rest as outlines.";
+	function paintStructureVeil() {
+		if (!drawnDiagram || !selected) return;
+		const shown = veiled ? structureRevealed(selected.path) ?? [] : "all";
+		discloseStructure(drawnDiagram, shown, shown !== "all");
+		if (shown !== "all") structPane.prepend(veilNote);
+		else veilNote.remove();
+	}
+	window.addEventListener("algebench:structurereveal", () => paintStructureVeil());
+	const pinnedList = pinnedAnimationsButton(animationPlaceNow, (rec) => {
+		const host = document.getElementById("viewport");
+		if (!host) return;
+		dockAnimation(bringBackAnimation(rec, host, placeInView(host)));
+	});
+	animTools.append(pinnedList.el);
+	registerAnimationDock({
+		pane: animPane,
+		show() {
+			topView = "animation";
+			paintTop();
+			const tab = document.querySelector("[data-dock-tab=\"code\"]");
+			if (tab && !tab.classList.contains("active")) tab.click();
+		},
+		hide() {
+			paintTop();
+		}
+	});
+	/** The open file's diagram; redrawn only when the file (or its diagram) changes, so scrolling stays put. */
+	function renderStructurePane() {
+		const diagram = selected?.structure;
+		if (diagram === drawnStructure && structPane.childElementCount) return;
+		drawnStructure = diagram;
+		if (!diagram) {
+			const empty = document.createElement("div");
+			empty.className = "code-structure-empty";
+			empty.textContent = selected ? `No structure diagram for ${selected.path}.` : "Open a code file to see its structure.";
+			structPane.replaceChildren(empty);
+			drawnDiagram = null;
+			return;
+		}
+		drawnDiagram = renderStructure(structPane, diagram);
+		paintStructureVeil();
 	}
 	const title = document.createElement("div");
 	title.className = "code-file-title";
@@ -28671,13 +35247,13 @@ function setupCodePanel() {
 	split.setAttribute("aria-orientation", "horizontal");
 	split.setAttribute("aria-label", "Resize the code");
 	split.title = "Drag to resize the code · double-click to reset";
-	const TREE_KEY = "algebench-code-tree-height";
+	const TREE_KEY = "algebench-code-tree-height-v2";
 	function setTreeHeight(px) {
 		if (px == null) {
 			top.style.removeProperty("flex");
 			return;
 		}
-		const max = Math.max(60, host.clientHeight - 160);
+		const max = host.clientHeight ? Math.max(60, host.clientHeight - 160) : Infinity;
 		top.style.flex = `0 0 ${Math.round(Math.max(60, Math.min(max, px)))}px`;
 	}
 	try {
@@ -29168,12 +35744,21 @@ function setupCodePanel() {
 		returns = /* @__PURE__ */ new Map();
 		if (ref) {
 			const target = resolveCodeRef(files, ref, evaluate);
+			const named = target ? null : files.find((f) => f.id === ref.file);
+			if (named) {
+				if ((entering || named !== followed) && named !== selected) {
+					followed = named;
+					open(named);
+					return;
+				}
+				followed = named;
+			}
 			if (target && (entering || target.file !== followed) && target.file !== selected) {
 				followed = target.file;
 				open(target.file);
 				return;
 			}
-			followed = target?.file;
+			if (!named) followed = target?.file;
 			if (target && target.file === selected) {
 				lines = /* @__PURE__ */ new Set([target.line]);
 				runMoves(scene, ref);
@@ -29200,7 +35785,7 @@ function setupCodePanel() {
 		const scope = structureScope(lines), scopeKey = scope ? `${scope.from}-${scope.to}` : "all";
 		if (scopeKey !== lastScopeKey) {
 			lastScopeKey = scopeKey;
-			renderStructure(lines);
+			renderStructure$1(lines);
 		}
 		execution.textContent = bound ? signature ? "Active lines: " + signature : "No active lines at this position" : "";
 		let firstActive;
@@ -29264,9 +35849,10 @@ function setupCodePanel() {
 				settings.structureMode = "outline";
 			} else if (!on && hidingCode()) settings.structureMode = modeBeforeHiding === "blocks" || modeBeforeHiding === "outline" ? "plain" : modeBeforeHiding;
 			saveSettings();
-			renderStructure();
+			renderStructure$1();
 		}
 		veiled = on;
+		paintStructureVeil();
 		hideCode.setAttribute("aria-pressed", String(on));
 		window.dispatchEvent(new CustomEvent("algebench:codehidden", { detail: { hidden: on } }));
 		refreshBinding();
@@ -29524,7 +36110,7 @@ function setupCodePanel() {
 			button.addEventListener("click", () => {
 				settings.structureMode = mode;
 				saveSettings();
-				renderStructure();
+				renderStructure$1();
 				refreshBinding();
 			});
 			wrap.append(button);
@@ -29555,7 +36141,7 @@ function setupCodePanel() {
 	function structureScope(lines) {
 		return settings.structureRunning && selected ? inlineScope(selected.source, lines) : null;
 	}
-	function renderStructure(lines = lastLines) {
+	function renderStructure$1(lines = lastLines) {
 		body.querySelectorAll(".code-section-head").forEach((n) => n.remove());
 		const all = selected ? codeSections(selected) : [];
 		const scope = structureScope(lines);
@@ -29723,7 +36309,7 @@ function setupCodePanel() {
 			saveSettings();
 			renderInline();
 			lastScopeKey = "";
-			renderStructure();
+			renderStructure$1();
 			floatLine(null);
 		};
 		down.addEventListener("click", () => set(now() - 1));
@@ -29774,7 +36360,7 @@ function setupCodePanel() {
 				saveSettings();
 				renderInline();
 				lastScopeKey = "";
-				renderStructure();
+				renderStructure$1();
 				fill();
 			});
 			const name = document.createElement("span");
@@ -30124,6 +36710,7 @@ function setupCodePanel() {
 		setCodeFocus(null);
 		titleText.textContent = file.path + " · read only";
 		body.replaceChildren();
+		if (topView === "structure") renderStructurePane();
 		if (file.activeLineExpr) try {
 			active = compileExpr(file.activeLineExpr);
 		} catch {}
@@ -30162,7 +36749,7 @@ function setupCodePanel() {
 			body.querySelectorAll(".code-line code").forEach((code) => paintTokens(code, lineTokens(tokens, Number(code.dataset.line))));
 		});
 		tree.querySelectorAll("[data-file]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.file === file.id)));
-		renderStructure();
+		renderStructure$1();
 		refreshBinding();
 		analyzeCode(file).then((analysis) => {
 			if (analysis && selected === file) {
@@ -33393,6 +39980,7 @@ function eraseNotes(all = false) {
 	if (all) {
 		board = [];
 		noteByText.clear();
+		closeAnimations();
 	}
 	for (const n of going) {
 		n.classList.add("fading");
@@ -33517,10 +40105,12 @@ function describeView(question, codeMode = "off") {
 		(scene?.markdown ?? "").slice(0, 3500)
 	].filter(Boolean).join("\n");
 	const rt = ctx?.runtime;
+	const shapes = structureSummary(codeView()?.file.structure);
 	const view = [
 		rt?.currentCaption ? `Caption: ${rt.currentCaption}` : "",
 		rt?.screenValues?.length ? `Values on screen:\n${rt.screenValues.join("\n")}` : "",
-		rt?.simulationState ? `State:\n${rt.simulationState.slice(0, 2500)}` : ""
+		rt?.simulationState ? `State:\n${rt.simulationState.slice(0, 2500)}` : "",
+		shapes ? `The code's structure diagram (an animation may reuse these shapes):\n${shapes}` : ""
 	].filter(Boolean).join("\n");
 	const frames = [];
 	const s = playbackSlider(), m = /dataTable\(\s*'([^']+)'\s*,\s*frame\s*,\s*'([^']+)'\s*\)/.exec(step?.descriptionExpr ?? "");
@@ -33575,6 +40165,13 @@ function onView() {
 		label: (spec.label ?? "").slice(0, 120),
 		joins: (spec.start && spec.end ? [spec.start, spec.end] : spec.near ? [spec.near] : spec.group ? [spec.group] : []).map((j) => j.slice(0, 120))
 	})) : [];
+	const anim = animations.find((o) => !o.closed && !o.pinned);
+	if (anim) drawn.push({
+		id: ANIMATION_ID,
+		type: "animation",
+		label: (anim.el.querySelector(".sv-anim-title")?.textContent ?? "").slice(0, 120),
+		joins: []
+	});
 	return {
 		notes: texts(notes),
 		board: texts(board),
@@ -33673,6 +40270,11 @@ async function presentQuestion(question, { joinHistory = true, narrating = false
 			frame: -1,
 			slider: ""
 		})) : out.result.steps, start.cast);
+		for (const b of steps) if (b.animate?.trim()) b._anim = requestAnimation({
+			topic: b.animate,
+			context: animationContext(question, b.say),
+			structure: codeView()?.file.structure
+		});
 		const said = transcript(body, await playBeats(steps, body, r, (beats) => {
 			heard = beats;
 			onProgress?.(transcript(body, beats));
@@ -33747,6 +40349,7 @@ async function playBeats(steps, body, r, onBeat, cast = []) {
 				window.setTimeout(() => el.remove(), 700);
 			}
 		}
+		if (beat.erase_draw?.includes(ANIMATION_ID)) closeAnimations();
 		if (beat.erase_draw?.length) await eraseSketch(beat.erase_draw, r);
 		const line = document.createElement("p");
 		line.className = "ai-present-line";
@@ -33803,6 +40406,7 @@ async function playBeats(steps, body, r, onBeat, cast = []) {
 		if (beat.target) await holdOn(marked, markFor(beat), r, both, beat.color, beat.together?.length ? "" : beat.part);
 		else await both;
 		alive(r);
+		if (beat.animate?.trim()) await animateBeat(beat, body, r, speaker);
 		const wrote = [beat.write, ...beat.board ?? []].filter(Boolean);
 		const drew = (beat.draw?.elements ?? []).map((e) => LINKS.has(e.type) && e.start ? `${e.start} ${e.type === "line" || e.heads === "none" ? "-" : e.heads === "both" ? "<->" : e.heads === "start" ? "<-" : "->"} ${e.end}` : `${e.type} "${e.label || e.id || ""}"`);
 		const rubbed = beat.erase_draw?.length ? ` [erased: ${beat.erase_draw.join(", ")}]` : "";
@@ -33917,7 +40521,7 @@ function setupPresenter() {
 		if (playing) {
 			e.preventDefault();
 			stopPresenting();
-		} else if (notes.length || board.length) eraseNotes(true);
+		} else if (notes.length || board.length || animations.some((o) => !o.closed && !o.pinned)) eraseNotes(true);
 	});
 	window.addEventListener("algebench:navchange", () => {
 		stopPresenting();
@@ -33933,6 +40537,53 @@ function setupPresenter() {
 	window.addEventListener("algebench:voice", (e) => {
 		if (e.detail.owner !== "presenter") stopPresenting(true);
 	});
+}
+/** The animations on the view now, closed when their walk-through ends. */
+/**
+* The animations on the view. Like what the presenter draws, one stays after it plays, until the presenter rubs it
+* out (`erase_draw: ["animation"]`), the view is wiped (another scene or step, the presenter off, Esc), another
+* animation takes its place, or the learner closes it. A pinned one only goes with its ×.
+*/
+var animations = [];
+var ANIMATION_ID = "animation";
+function closeAnimations() {
+	for (const o of animations.splice(0)) o.close();
+}
+/** What the animation expert is told about where it plays: the lesson, the question and the beat around it. */
+function animationContext(question, said) {
+	const scene = sceneNow(), code = codeView();
+	return [
+		`Lesson: ${state.lessonSpec?.title ?? ""}`,
+		`Scene: ${scene?.title ?? ""}`,
+		`The learner asked: ${question}`,
+		`Just said: ${said}`,
+		code ? `Code (${code.file.path}):\n${code.file.source.split("\n").slice(code.from - 1, code.to).join("\n").slice(0, 3e3)}` : ""
+	].filter(Boolean).join("\n");
+}
+/** Play a beat's animation over the view, each of its steps said into the walk-through's message in the beat's voice. */
+async function animateBeat(beat, body, r, speaker) {
+	const got = await (beat._anim ??= requestAnimation({
+		topic: beat.animate,
+		context: animationContext("", beat.say),
+		structure: codeView()?.file.structure
+	}));
+	alive(r);
+	const host = document.getElementById("viewport");
+	if (!got.plan || !host) {
+		if (got.reason) console.info("[animation]", got.reason);
+		return;
+	}
+	const overlay = openAnimationOverlay(host, got.plan, placeInView(host), { at: animationPlaceNow() });
+	for (const o of animations.splice(0)) if (o !== overlay && !o.closed) o.close();
+	animations.push(overlay);
+	await playAnimation(overlay, async (text, _who, next) => {
+		const line = document.createElement("p");
+		line.className = "ai-present-line ai-present-anim";
+		body.append(line);
+		if (next) window.algebenchPrepareSpeech?.(next, voiceOf(speaker));
+		await speak$1(text, line, r, voiceOf(speaker));
+	}, () => r === run);
+	alive(r);
 }
 //#endregion
 //#region src/step-player.ts
@@ -36902,6 +43553,8 @@ function showBuildPill(text = "Building scene…") {
 */
 var BUILD_SCENE_TIMEOUT_MS = 9e4;
 var chatHistory = [];
+/** The lesson the last turn was sent in (chat history spans lessons). */
+var turnLesson = "";
 var chatAvailable$1 = false;
 /** Whether AI chat works here (a key is configured). Others — the learning
 *  plan's guide — read it, and hear 'algebench:chatavailability' when known. */
@@ -36973,6 +43626,12 @@ var COMMON_PROMPTS = [
 	{
 		label: "Walk me through end to end",
 		prompt: "Walk me through this scene end to end, from the start of the run to its result, whichever state is on screen now: go in order through the few states where something important happens, show what happens at each one and why it matters, skip the routine states in between, and finish on the result. If this scene has no run to step through, cover its key points in order, from start to finish."
+	},
+	{
+		label: "Explain with an animation",
+		display: "🎬 Explain with an animation",
+		presents: true,
+		prompt: "Animate it: explain what is on screen right now with an animation. Pick the one idea here that movement explains best (how its operation works, what it costs, or a short dry run on a small example) and animate it step by step, with the names and values on screen."
 	},
 	{
 		label: "Guide me",
@@ -37153,7 +43812,7 @@ function morePromptsMenu() {
 			toggle.focus();
 		}
 	};
-	for (const { label, prompt, display, takesOver, mode } of COMMON_PROMPTS) {
+	for (const { label, prompt, display, takesOver, mode, presents } of COMMON_PROMPTS) {
 		const item = document.createElement("button");
 		item.type = "button";
 		item.className = "preset-more-item";
@@ -37163,6 +43822,7 @@ function morePromptsMenu() {
 		item.addEventListener("click", (e) => {
 			close();
 			if (!mode && !(e.metaKey || e.ctrlKey)) endChatMode();
+			if (presents && !presenterOn() && !(e.metaKey || e.ctrlKey)) document.getElementById("presenter-toggle-btn")?.click();
 			usePrompt(prompt, e, display, takesOver, mode);
 		});
 		menu.appendChild(item);
@@ -37351,6 +44011,18 @@ function buildChatContext() {
 		if (cd) runtime.codeDerivations = cd;
 	} catch (e) {
 		console.warn("[chat] failed to read code derivations:", e);
+	}
+	try {
+		const st = structureContext();
+		if (st) runtime.structure = st;
+	} catch (e) {
+		console.warn("[chat] failed to read the structure diagrams:", e);
+	}
+	try {
+		const an = animationsContext();
+		if (an.length) runtime.animations = an;
+	} catch (e) {
+		console.warn("[chat] failed to read the animations:", e);
 	}
 	if (_lastFocusedSurface) runtime.lastFocusedSurface = _lastFocusedSurface;
 	const viewing = [];
@@ -37858,6 +44530,10 @@ async function _runTurn(text, { silent, noTools, display, typed, asked }, shown)
 	let presentAfter = null;
 	const context = buildChatContext();
 	if (silent && !asked && context.runtime) delete context.runtime.presenter;
+	const lessonNow = (typeof lessonSpec !== "undefined" ? lessonSpec?.title : "") ?? "";
+	const earlier = (silent ? chatHistory : chatHistory.slice(0, -1)).some((h) => h.text);
+	if (context.runtime && earlier && turnLesson && lessonNow && turnLesson !== lessonNow) context.runtime.movedFromLesson = turnLesson;
+	turnLesson = lessonNow;
 	console.log("%c🤖 Chat send: %c" + text.substring(0, 60), "color: #8888ff; font-weight: bold", "color: #ccc");
 	const payload = {
 		message: text,
@@ -39105,6 +45781,8 @@ function createPracticeStore(factory = globalThis.indexedDB) {
 *   as one leaves.
 * - achieve: microfeedback's (code-microfeedback.ts), unlike those on purpose: a quick, quieter sparkle of three
 *   bell-like notes rising up a major chord, so a celebration is never heard as someone joining.
+* - reveal: Visual Cue's, an element of the structure diagram appearing: two soft rounded notes a fourth apart, lower
+*   and gentler than achieve's sparkle, so a reveal after a celebration is heard as its own small step.
 */
 var ctx = null;
 var CUES = {
@@ -39134,6 +45812,14 @@ var CUES = {
 		ring: .3,
 		wave: "triangle",
 		peak: .09
+	},
+	/** D6, G6: a rounded "here it is", sine, soft. */
+	reveal: {
+		notes: [1174.7, 1568],
+		step: .08,
+		ring: .38,
+		wave: "sine",
+		peak: .08
 	}
 };
 function playChime(kind) {
@@ -39158,31 +45844,63 @@ function playChime(kind) {
 		});
 	} catch {}
 }
+//#endregion
+//#region src/code-microfeedback.ts
+/**
+* Microfeedback: small, immediate celebrations of a conceptual achievement in the learner's code, played on the code
+* itself (Type along's editor) before the coach's review is shown and read.
+*
+* The coach's one review (the code_practice expert) recognizes the achievements by meaning and says where they are in
+* the learner's own code (`achievements`); the server already holds them to the rules (new concepts only, at most
+* three, never on a flagged line). Here the client decides, deterministically, how they play: in the coach's order,
+* one at a time, about two to three seconds in all, then the review. `planFeedback` is pure (tested);
+* `createMicrofeedback` paints it.
+*
+* Visual Cue: when the code has a structure diagram, the same list also carries `{visual_cue: id}` events, each
+* revealing one element of it, played in their place in the sequence (docs/visual-cue.md). A cue changes what the
+* learner has been shown, which lasts; an achievement is a moment, which passes.
+*/
+var isCue = (e) => "cue" in e;
 var TOTAL_MS = 2700;
 var MIN_MS = 850;
 var MAX_MS = 1400;
 /**
-* What plays, in order: the achievements not celebrated before (by concept; the server checks this too, this keeps
-* a stale reply from repeating one), each concept once, the most important first (ties keep the coach's order), at
-* most `MAX_CELEBRATIONS`, sharing `TOTAL_MS` between them.
+* What plays, in the coach's order: the achievements not celebrated before (by concept; the server checks this too,
+* this keeps a stale reply from repeating one), each concept once, at most `MAX_CELEBRATIONS` (past that the least
+* important go), sharing `TOTAL_MS` between them; and, with `cues`, each Visual Cue naming an element of the diagram
+* not revealed yet, once. Without `cues` (no diagram), a cue plays nothing.
 */
-function planMicrofeedback(found, celebrated) {
-	const seen = new Set(celebrated), kept = [];
-	for (const a of found ?? []) {
-		if (!a || !a.concept || !a.message?.trim() || !(a.line >= 1) || seen.has(a.concept)) continue;
+function planFeedback(found, celebrated, cues) {
+	const seen = new Set(celebrated), revealed = new Set(cues?.revealed ?? []), kept = [];
+	for (const e of found ?? []) {
+		if (!e || typeof e !== "object") continue;
+		if ("next_cue" in e) continue;
+		if ("visual_cue" in e && typeof e.visual_cue === "string" && e.visual_cue) {
+			if (cues?.ids.has(e.visual_cue) && !revealed.has(e.visual_cue)) {
+				revealed.add(e.visual_cue);
+				kept.push({ visual_cue: e.visual_cue });
+			}
+			continue;
+		}
+		const a = e;
+		if (!a.concept || !a.message?.trim() || !(a.line >= 1) || seen.has(a.concept)) continue;
 		seen.add(a.concept);
 		kept.push(a);
 	}
-	const order = kept.map((a, i) => ({
+	const wins = kept.filter((e) => !("visual_cue" in e));
+	const dropped = new Set(wins.map((a, i) => ({
 		a,
 		i
-	})).sort((x, y) => (y.a.importance ?? 1) - (x.a.importance ?? 1) || x.i - y.i).slice(0, 3).map((x) => x.a);
-	if (!order.length) return [];
-	const each = Math.max(MIN_MS, Math.min(MAX_MS, Math.round((TOTAL_MS - 120 * (order.length - 1)) / order.length)));
-	return order.map((achievement) => ({
-		achievement,
+	})).sort((x, y) => (y.a.importance ?? 1) - (x.a.importance ?? 1) || x.i - y.i).slice(3).map((x) => x.a));
+	const played = wins.filter((a) => !dropped.has(a));
+	const each = played.length ? Math.max(MIN_MS, Math.min(MAX_MS, Math.round((TOTAL_MS - 120 * (played.length - 1)) / played.length))) : 0;
+	return kept.filter((e) => !dropped.has(e)).map((e) => "visual_cue" in e ? {
+		cue: e.visual_cue,
+		ms: 650
+	} : {
+		achievement: e,
 		ms: each
-	}));
+	});
 }
 /** How long a celebration stays on the code after its turn (its mark and its words), before it fades. */
 var LINGER_MS = 7e3;
@@ -39197,6 +45915,10 @@ function createMicrofeedback(o) {
 	live.className = "cp-micro-live";
 	live.setAttribute("role", "status");
 	o.stack.append(layer, live);
+	const tags = document.createElement("div");
+	tags.className = "cp-micro-tags";
+	tags.setAttribute("aria-hidden", "true");
+	document.body.append(tags);
 	const metrics = editorMetrics(o.rowAt, o.charWidth);
 	let run = 0, wake = null, shown = [];
 	const wait = (ms, mine) => new Promise((done) => {
@@ -39233,9 +45955,15 @@ function createMicrofeedback(o) {
 		});
 		let end = 0;
 		for (let k = span.fromLine; k <= span.toLine; k++) end = Math.max(end, (lines[k] ?? "").trimEnd().length);
+		const at = o.stack.getBoundingClientRect(), ed = o.editor.getBoundingClientRect();
+		const x = at.left + row.left + (end + BESIDE_COLS) * metrics.charWidth, y = at.top + row.top + row.height / 2;
+		const off = !ed.width || !ed.height || y < ed.top || y > ed.bottom || x > window.innerWidth;
+		tags.style.fontSize = getComputedStyle(o.editor).fontSize;
 		Object.assign(s.tag.style, {
-			left: `${row.left + (end + BESIDE_COLS) * metrics.charWidth}px`,
-			top: `${row.top + row.height / 2}px`
+			left: `${x}px`,
+			top: `${y}px`,
+			maxWidth: `${Math.max(120, window.innerWidth - x - 12)}px`,
+			visibility: off ? "hidden" : ""
 		});
 		return true;
 	}
@@ -39272,23 +46000,40 @@ function createMicrofeedback(o) {
 		for (const old of shown.filter((x) => x.a.line === a.line)) drop(old, false);
 		for (const old of shown) old.tag.classList.add("past");
 		mark.style.setProperty("--cp-micro-ms", `${ms}ms`);
-		layer.append(mark, tag);
+		layer.append(mark);
+		tags.append(tag);
 		shown.push(s);
 		s.timer = window.setTimeout(() => drop(s, true), ms + LINGER_MS);
 		live.textContent = a.message;
 		if (o.sound()) playChime("achieve");
 		return true;
 	}
+	const follow = () => {
+		for (const s of shown) place(s);
+	};
+	o.editor.addEventListener("scroll", follow, { passive: true });
+	window.addEventListener("resize", follow);
+	new ResizeObserver(follow).observe(o.editor);
 	return {
 		get playing() {
 			return !!wake;
 		},
-		async play(plan) {
+		async play(plan, reveal) {
 			const mine = ++run;
-			for (const [i, { achievement, ms }] of plan.entries()) {
-				if (mine !== run) break;
-				if (!show(achievement, ms)) continue;
-				await wait(ms, mine);
+			for (const [i, e] of plan.entries()) {
+				if (mine !== run) {
+					for (const rest of plan.slice(i)) if (isCue(rest)) reveal?.(rest.cue);
+					break;
+				}
+				if (isCue(e)) {
+					if (reveal?.(e.cue)) {
+						if (o.sound()) playChime("reveal");
+						await wait(e.ms, mine);
+					}
+					continue;
+				}
+				if (!show(e.achievement, e.ms)) continue;
+				await wait(e.ms, mine);
 				if (i < plan.length - 1) await wait(120, mine);
 			}
 		},
@@ -39305,6 +46050,73 @@ function createMicrofeedback(o) {
 			for (const s of [...shown]) drop(s, false);
 		}
 	};
+}
+/**
+* Visual Hint: the element an answer expects next (its `next_cue`), when it is one of the diagram's, not revealed, and
+* not revealed by the answer itself; null otherwise.
+*/
+function nextCueOf(found, cues) {
+	if (!cues) return null;
+	const revealing = new Set((found ?? []).flatMap((e) => e && "visual_cue" in e && typeof e.visual_cue === "string" ? [e.visual_cue] : []));
+	for (const e of found ?? []) {
+		if (!e || !("next_cue" in e) || typeof e.next_cue !== "string") continue;
+		const id = e.next_cue;
+		return cues.ids.has(id) && !cues.revealed.has(id) && !revealing.has(id) ? id : null;
+	}
+	return null;
+}
+//#endregion
+//#region src/structure/scope.ts
+var isObj$1 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+/** Whether any part of the diagram names the function it draws. */
+function scoped(raw) {
+	const any = (items) => Array.isArray(items) && items.some((i) => isObj$1(i) && (typeof i.function === "string" || any(i.items)));
+	return isObj$1(raw) && any(raw.items);
+}
+/** `raw` with only the parts for function `fn` and those that name none; `raw` itself when no part names one. */
+function scopeDiagram(raw, fn) {
+	if (!isObj$1(raw) || !scoped(raw)) return raw;
+	const gone = /* @__PURE__ */ new Set();
+	/** The ids of a part and of the shapes inside it, all left out with it. */
+	const drop = (item) => {
+		if (typeof item.id === "string") gone.add(item.id);
+		if (Array.isArray(item.items)) {
+			for (const k of item.items) if (isObj$1(k)) drop(k);
+		}
+	};
+	const keep = (items) => !Array.isArray(items) ? [] : items.flatMap((i) => {
+		if (!isObj$1(i)) return [i];
+		if (typeof i.function === "string" && i.function !== fn) {
+			drop(i);
+			return [];
+		}
+		return [Array.isArray(i.items) && i.kind === "group" ? {
+			...i,
+			items: keep(i.items)
+		} : i];
+	});
+	const items = keep(raw.items);
+	const lost = (a) => typeof a === "string" && gone.has(a.split(".")[0]);
+	const ends = (v) => (Array.isArray(v) ? v : [v]).some(lost);
+	const list = (k, test) => Array.isArray(raw[k]) ? { [k]: raw[k].filter((o) => !isObj$1(o) || !test(o)) } : {};
+	const out = {
+		...raw,
+		items,
+		...list("links", (o) => ends(o.from) || ends(o.to)),
+		...list("pointers", (o) => lost(o.to)),
+		...list("ranges", (o) => lost(o.from) || lost(o.to)),
+		...Array.isArray(raw.highlights) ? { highlights: raw.highlights.flatMap((o) => {
+			if (!isObj$1(o)) return [o];
+			const t = (Array.isArray(o.targets) ? o.targets : [o.targets ?? o.target]).filter((x) => !lost(x));
+			return t.length ? [{
+				...o,
+				targets: t
+			}] : [];
+		}) } : {},
+		...Array.isArray(raw.given) ? { given: raw.given.filter((g) => !lost(g)) } : {}
+	};
+	delete out.caption;
+	return out;
 }
 //#endregion
 //#region src/code-question.ts
@@ -40029,7 +46841,9 @@ function getCursor() {
 * could see in the Code panel score less; "Hide code" hides it there. The coach (✦) reviews the typed code by
 * meaning (the code_practice expert): while it is on, on each new line and after a pause (and at once on Cmd/Ctrl+Enter).
 * The same review names any new conceptual achievement in the code, celebrated on the code before the review plays
-* (microfeedback, code-microfeedback.ts).
+* (microfeedback, code-microfeedback.ts). When the code has a structure diagram, the same review reveals its elements
+* one by one as the learner writes what each stands for (Visual Cue, docs/visual-cue.md): in focus mode, a tab beside
+* the code or a panel docked to its right.
 */
 /** The coach looks again after this long without typing. */
 var IDLE_REVIEW_MS = 5e3;
@@ -40069,7 +46883,7 @@ var MNEMONIC_REQUEST = `${MNEMONIC_ASKED} One sentence that is easy to remember 
 var COMPLEXITY_REQUEST = "Reason through the runtime and space complexity, and explain it on the code.";
 /** What the Dry run preset asks: executing the code by hand, as a coder debugging it in their head. */
 var DRY_RUN_ASKED = "Dry-run my code: execute it step by step.";
-var DRY_RUN_REQUEST = `Dry-run my code in your head, typing nothing. Pick one small input that reaches every branch and first note the call with it beside the function header (\`bfs(3, adj, 0)\`). Then run the code in execution order, a step per line or decision, noting the values it changes beside the line (\`i = 2\`), replacing stale ones. Evaluate each condition on the real values. In a loop trace the first passes, skip the repeats, trace the last pass and the exit. Sketch the stack or data structure beside the code. Stop at a bug without fixing it. End with the result, checked.`;
+var DRY_RUN_REQUEST = `Dry-run my code in your head, typing nothing. Pick one small input that reaches every branch and first note the call with it beside the function header (\`bfs(3, adj, 0)\`). Then run the code in execution order, a step per line or decision, noting the values it changes beside the line (\`i = 2\`), replacing stale ones. Evaluate each condition on the real values. In a loop trace the first passes, skip the repeats, trace the last pass and the exit. Animate its data structure on that input (\`animate\`). Stop at a bug without fixing it. End with the result, checked.`;
 var HINT_LEVELS = [
 	{
 		level: "direct",
@@ -40153,6 +46967,11 @@ var ICON_PAIR = "<svg class=\"cp-pair-mark\" viewBox=\"0 0 34 24\" width=\"14\" 
 var ICON_SEEN = "<svg class=\"cp-eye\" viewBox=\"0 0 24 24\" width=\"10\" height=\"10\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-label=\"seen\"><path d=\"M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/></svg>";
 var ICON_DOC = svg$1("<path d=\"M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z\"/><path d=\"M14 3v5h5M9 13h6M9 17h6\"/>");
 var ICON_CODE = svg$1("<path d=\"M8 7l-5 5 5 5M16 7l5 5-5 5\"/>");
+/** Visual Hint: a light bulb. */
+var ICON_HINT = svg$1("<path d=\"M9 18h6M10 21h4\"/><path d=\"M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2V16h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z\"/>");
+/** Visual Cue: dock it to the right of the code, or back to its tab. */
+var ICON_DOCK = svg$1("<rect x=\"3\" y=\"4\" width=\"18\" height=\"16\" rx=\"2\"/><path d=\"M14 4v16\"/><path d=\"M16.5 9.5l2 2.5-2 2.5\"/>");
+var ICON_UNDOCK = svg$1("<rect x=\"3\" y=\"4\" width=\"18\" height=\"16\" rx=\"2\"/><path d=\"M14 4v16\"/><path d=\"M18.5 9.5l-2 2.5 2 2.5\"/>");
 /** Focus mode fills the window and comes back to the panel: arrows out to the corners, then back in. */
 var ICON_FOCUS = WINDOW_FULLSCREEN_ICON;
 var ICON_FOCUS_EXIT = WINDOW_EXIT_FULLSCREEN_ICON;
@@ -40322,7 +47141,62 @@ function setupCodePractice() {
 	const codeToggle = foldButton();
 	codeHead.insertAdjacentHTML("beforeend", ICON_CODE);
 	codeHead.append(codeTitle, codeSummary, total, codeToggle);
-	bodyEl.append(codeHead, chips, editor, cheer, reportGrip, report);
+	const work = el("div", "cp-work");
+	const visual = el("div", "cp-visual");
+	visual.hidden = true;
+	visual.setAttribute("role", "region");
+	visual.setAttribute("aria-label", "Visual Cue");
+	const visualBar = el("div", "cp-visual-bar");
+	const visualTitle = el("span", "cp-visual-title");
+	visualTitle.textContent = "Visual Cue";
+	const visualModes = el("span", "cp-visual-modes");
+	visualModes.setAttribute("role", "group");
+	visualModes.setAttribute("aria-label", "How much of the diagram shows");
+	const modeButton = (mode, text, title) => {
+		const b = el("button", "cp-visual-mode");
+		b.type = "button";
+		b.textContent = text;
+		b.title = title;
+		b.dataset.mode = mode;
+		visualModes.append(b);
+		return b;
+	};
+	modeButton("hidden", "Hidden", "Only what your code has established so far");
+	modeButton("partial", "Partial", "What your code has established, and the silhouettes of what is still to come (no text)");
+	modeButton("full", "Full", "The whole diagram, for a look ahead (what you have revealed is kept)");
+	const dockBtn = el("button", "cp-visual-dock");
+	dockBtn.type = "button";
+	const hintBtn = el("button", "cp-visual-hint");
+	hintBtn.type = "button";
+	hintBtn.innerHTML = `${ICON_HINT}<span>Hint</span>`;
+	const pinnedList = pinnedAnimationsButton(animationPlaceNow, (rec) => bringBack(rec));
+	visualBar.append(visualTitle, pinnedList.el, hintBtn, visualModes, dockBtn);
+	const visualHost = el("div", "cp-visual-host");
+	const visualEmpty = el("div", "cp-visual-empty");
+	visualEmpty.hidden = true;
+	visualEmpty.textContent = "The structure appears here, a piece at a time, as your code builds it.";
+	visual.append(visualBar, visualHost, visualEmpty);
+	const visualSplit = el("div", "cp-visual-split");
+	visualSplit.hidden = true;
+	visualSplit.setAttribute("role", "separator");
+	visualSplit.setAttribute("aria-orientation", "vertical");
+	visualSplit.setAttribute("aria-label", "Resize Visual Cue");
+	visualSplit.title = "Drag to resize · double-click to reset";
+	work.append(editor, visualSplit, visual);
+	const tabs = el("span", "cp-tabs");
+	tabs.hidden = true;
+	tabs.setAttribute("role", "tablist");
+	const tabButton = (text) => {
+		const b = el("button", "cp-tab");
+		b.type = "button";
+		b.setAttribute("role", "tab");
+		b.textContent = text;
+		tabs.append(b);
+		return b;
+	};
+	const codeTabBtn = tabButton("Your code"), visualTabBtn = tabButton("Visual Cue");
+	codeTitle.after(tabs);
+	bodyEl.append(codeHead, chips, work, cheer, reportGrip, report);
 	const grip = el("div", "cp-resize");
 	grip.setAttribute("role", "separator");
 	grip.setAttribute("aria-orientation", "horizontal");
@@ -40592,7 +47466,11 @@ function setupCodePractice() {
 		font: prefs.font,
 		focusFont: prefs.focusFont,
 		hintLevel: prefs.hintLevel,
-		pairKey: pairing ? key : void 0
+		pairKey: pairing ? key : void 0,
+		visualTab: prefs.visualTab,
+		visualDocked: prefs.visualDocked,
+		visualWidth: prefs.visualWidth,
+		visualMode: prefs.visualMode
 	});
 	function paintSpeak(on) {
 		speak.setAttribute("aria-pressed", String(on));
@@ -40856,6 +47734,7 @@ function setupCodePractice() {
 			if (current && left) hushCoach();
 			current = null;
 			paintAltTool();
+			paintVisual();
 			return;
 		}
 		const text = v.file.source.split("\n").slice(v.from - 1, v.to).join("\n").replace(/\s+$/, "");
@@ -40863,6 +47742,7 @@ function setupCodePractice() {
 		current = v;
 		showTarget(v);
 		paintAltTool();
+		paintVisual();
 		if (next === key) return;
 		if (key) hushCoach();
 		key = next;
@@ -40899,9 +47779,12 @@ function setupCodePractice() {
 		render(false);
 		canvas.clear();
 		micro.clear();
+		closeAnimations();
 		clearQuestion();
 		closeAlternatives(false);
 		closeCompare(false);
+		pendingCues.clear();
+		paintVisual();
 		const wanted = key;
 		loadAttempt(lessonId(), v.file.path, wanted).then((found) => {
 			if (key !== wanted) return;
@@ -40909,6 +47792,7 @@ function setupCodePractice() {
 			input.disabled = false;
 			input.value = attempt.text;
 			score = null;
+			paintVisual();
 			lastReviewed = attempt.reviewed != null ? reviewKey(attempt.reviewed) : "";
 			render(false);
 			highlight();
@@ -41234,10 +48118,12 @@ function setupCodePractice() {
 		const names = after.renamed ? ", with names of your own" : "";
 		if (after.total === 100 && before.total !== 100) {
 			say("block", `🏆 The whole block, typed from memory${names}: 100%! Brilliant.`, true);
+			completeVisual();
 			offerNextBlock();
 		} else if (after.typedAll && !before.typedAll && after.total < 100) {
 			const seen = after.lines.some((l) => l.peeked), helped = after.lines.some((l) => l.assisted || l.paired);
 			say("typed", `✓ Every line right${names}.${seen ? " Hide the code and type it from memory for full marks." : helped ? " Part of it was written with the AI: type it all yourself for full marks." : ""}`);
+			completeVisual();
 			offerNextBlock();
 		}
 	}
@@ -41313,6 +48199,7 @@ function setupCodePractice() {
 				present: presenterOn(),
 				...derivingBrief() ? { derivation: derivingBrief() } : {},
 				...attempt.achieved?.length ? { achieved: attempt.achieved.slice(-60) } : {},
+				...visualContext() ? { visual: visualContext() } : {},
 				...invited.length ? {
 					participants: invited,
 					...heardOn.get(key)?.length ? { heard: heardOn.get(key) } : {}
@@ -41337,6 +48224,7 @@ function setupCodePractice() {
 			const playedOn = key;
 			if (out.result) out.result.achievements = await celebrate(out.result.achievements, "review");
 			if (out.result && key === playedOn) await markDone(out.result, focus);
+			if (out.result?.complete && key === playedOn) completeVisual();
 			if (key !== playedOn) return;
 			showReview(out, focus, before, cast);
 		} catch (e) {
@@ -41393,6 +48281,7 @@ function setupCodePractice() {
 		else ok.delete(focus?.id ?? "*");
 		if (!attempt.celebrated.includes("block") && (ok.has("*") || sections.length > 0 && sections.every((sec) => ok.has(sec.id)))) {
 			showCheer("meaning", "🏆 Correct: the whole block works, written your own way. Well done!", true);
+			completeVisual();
 			offerNextBlock();
 		}
 		reportGrip.classList.toggle("perfect", perfect);
@@ -41458,16 +48347,239 @@ function setupCodePractice() {
 	*/
 	async function celebrate(found, from) {
 		console.info(`[microfeedback] ${from}`, JSON.stringify(found ?? [], null, 2));
-		const wins = planMicrofeedback(found, new Set((attempt.achieved ?? []).map((a) => a.concept)));
-		if (!wins.length) return [];
-		attempt.achieved = [...attempt.achieved ?? [], ...wins.map((w) => ({
-			concept: w.achievement.concept,
-			message: w.achievement.message
+		const v = visualOf();
+		const ctx = v ? {
+			ids: v.ids,
+			revealed: /* @__PURE__ */ new Set([...v.given, ...attempt.revealed ?? []])
+		} : void 0;
+		const plan = planFeedback(found, new Set((attempt.achieved ?? []).map((a) => a.concept)), ctx);
+		const next = nextCueOf(found, ctx);
+		if (next && next !== attempt.hint) {
+			attempt.hint = next;
+			persist();
+			paintHint();
+		}
+		if (!plan.length) return [];
+		const wins = plan.flatMap((e) => isCue(e) ? [] : [e.achievement]), cues = plan.flatMap((e) => isCue(e) ? [e.cue] : []);
+		if (wins.length) attempt.achieved = [...attempt.achieved ?? [], ...wins.map((w) => ({
+			concept: w.concept,
+			message: w.message
 		}))].slice(-60);
+		if (cues.length) {
+			attempt.revealed = [...attempt.revealed ?? [], ...cues];
+			for (const c of cues) pendingCues.add(c);
+			if (attempt.hint && cues.includes(attempt.hint)) attempt.hint = void 0;
+		}
 		persist();
-		await micro.play(wins);
-		return wins.map((w) => w.achievement);
+		const mine = attempt;
+		await micro.play(plan, (id) => {
+			if (attempt !== mine || !pendingCues.delete(id)) return false;
+			const seen = visualSeen() && visualMode() !== "full";
+			paintVisual();
+			return seen;
+		});
+		if (attempt === mine && cues.some((c) => pendingCues.has(c))) {
+			for (const c of cues) pendingCues.delete(c);
+			paintVisual();
+		}
+		return wins;
 	}
+	/**
+	* Visual Cue (docs/visual-cue.md): the structure diagram of the code being typed (its Code panel file's), shown
+	* as the attempt has revealed it. What to reveal is the expert's alone, named in its answer (`celebrate`); here it
+	* is kept, sent back, and drawn. Whether it is on screen changes nothing but the drawing: the expert is told of
+	* the diagram, and cues are kept, with the code alone in view too.
+	*/
+	let vis = null;
+	/** A hint is on screen (Visual Hint): its button waits for it to fade out. */
+	let hinting = false;
+	/** Cues kept on the attempt but not played yet: the view shows them in their turn. */
+	const pendingCues = /* @__PURE__ */ new Set();
+	function visualOf() {
+		const source = current?.file.structure;
+		if (!source || !current) return vis = null;
+		const fn = blockFunction() || null;
+		if (vis?.source !== source || vis.fn !== fn) {
+			const json = scopeDiagram(source, fn), n = normalizeDiagram(json);
+			vis = {
+				source,
+				fn,
+				json,
+				ids: new Set(elementIds(n)),
+				given: n.diagram?.given ?? [],
+				rendered: null
+			};
+			visualHost.replaceChildren();
+		}
+		return vis;
+	}
+	/** What the expert is told: the diagram as authored, the ids a cue may name, and those revealed already. */
+	function visualContext() {
+		const v = visualOf();
+		const revealed = visualDone() ? [...v?.ids ?? []] : [.../* @__PURE__ */ new Set([...v?.given ?? [], ...attempt.revealed ?? []])];
+		return v ? {
+			diagram: v.json,
+			ids: [...v.ids].slice(0, 1e3),
+			revealed: revealed.filter((id) => v.ids.has(id)).slice(0, 1e3)
+		} : null;
+	}
+	const visualMode = () => prefs.visualMode === "full" || prefs.visualMode === "partial" ? prefs.visualMode : "hidden";
+	const visualDocked = () => !!prefs.visualDocked;
+	/** On screen now: focus mode, with its tab chosen or docked. */
+	const visualSeen = () => !visual.hidden && !root.hidden && root.classList.contains("open") && !root.classList.contains("cp-code-folded");
+	/** Lays out the tabs, the docked panel and the editor for the code now, and draws what is revealed (or all of it). */
+	function paintVisual() {
+		pinnedList.refresh();
+		window.dispatchEvent(new CustomEvent("algebench:structurereveal"));
+		const v = visualOf(), on = !!v && focused;
+		const docked = on && visualDocked(), tab = on && !docked && prefs.visualTab === "visual";
+		root.classList.toggle("cp-has-visual", on);
+		root.classList.toggle("cp-visual-docked", docked);
+		root.classList.toggle("cp-visual-tab", tab);
+		tabs.hidden = !on || docked;
+		codeTitle.hidden = on && !docked;
+		codeTabBtn.setAttribute("aria-selected", String(!tab));
+		visualTabBtn.setAttribute("aria-selected", String(tab));
+		visual.hidden = !(docked || tab);
+		visualSplit.hidden = !docked;
+		visualTitle.hidden = !docked;
+		for (const b of visualModes.querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset.mode === visualMode()));
+		dockBtn.innerHTML = docked ? ICON_UNDOCK : ICON_DOCK;
+		dockBtn.title = docked ? "Undock: Visual Cue goes back to its tab beside your code" : "Dock Visual Cue to the right of your code, both in view";
+		dockBtn.setAttribute("aria-label", dockBtn.title);
+		if (docked) work.style.setProperty("--cp-visual-w", prefs.visualWidth ? `${prefs.visualWidth}px` : "40%");
+		if (visual.hidden || !v) return;
+		const shown = visualMode() === "full" || visualDone() ? "all" : (attempt.revealed ?? []).filter((id) => !pendingCues.has(id));
+		const silhouettes = visualMode() === "partial";
+		if (!v.rendered) v.rendered = renderStructure(visualHost, v.json, {
+			reveal: shown,
+			silhouettes,
+			showProblems: false
+		});
+		else discloseStructure(v.rendered, shown, silhouettes);
+		visualEmpty.hidden = shown === "all" || silhouettes || !v.rendered.drawn.every((e) => e.classList.contains("sv-concealed"));
+		paintHint();
+	}
+	/** The element a hint would show: the coach's last named next, when it is still to be revealed. */
+	const hintTarget = () => {
+		const v = visualOf(), h = attempt.hint;
+		return v && h && !visualDone() && v.ids.has(h) && !v.given.includes(h) && !(attempt.revealed ?? []).includes(h) ? h : null;
+	};
+	function paintHint() {
+		const target = hintTarget(), full = visualMode() === "full";
+		hintBtn.disabled = !target || full || hinting;
+		hintBtn.title = full ? "The whole diagram is showing" : target ? "Show what comes next, for a moment (it stays yours to build)" : "No hint yet: the coach names what comes next as it reviews your code";
+	}
+	/** Fades the next element in, holds it a moment, and fades it out: drawn only, revealed by nothing. */
+	const HINT_MS = 1800;
+	hintBtn.addEventListener("click", () => {
+		const v = visualOf(), target = hintTarget();
+		if (!v?.rendered?.svg || !target || hinting || visualMode() === "full") return;
+		hinting = true;
+		paintHint();
+		const svg = v.rendered.svg, silhouettes = visualMode() === "partial";
+		const base = () => (attempt.revealed ?? []).filter((id) => !pendingCues.has(id));
+		svg.classList.add("sv-hinting");
+		discloseStructure(v.rendered, [...base(), target], silhouettes);
+		window.setTimeout(() => {
+			if (vis === v && v.rendered) discloseStructure(v.rendered, visualMode() === "full" ? "all" : base(), visualMode() === "partial");
+			window.setTimeout(() => {
+				svg.classList.remove("sv-hinting");
+				hinting = false;
+				paintHint();
+			}, 900);
+		}, HINT_MS);
+	});
+	const VISUAL_PLACE = "Visual Cue, in Type along's focus mode";
+	enableStructureAsk(visualHost, () => vis && current ? {
+		rendered: vis.rendered,
+		place: {
+			where: VISUAL_PLACE,
+			path: current.file.path
+		}
+	} : null);
+	registerStructureSurface("type-along", () => {
+		const v = visualOf();
+		if (!v || !current || root.hidden) return null;
+		const revealed = [.../* @__PURE__ */ new Set([...v.given, ...(attempt.revealed ?? []).filter((id) => !pendingCues.has(id))])];
+		return {
+			where: VISUAL_PLACE,
+			path: current.file.path,
+			visible: focused && visualSeen(),
+			diagram: v.json,
+			revealed,
+			mode: visualDone() ? "full" : visualMode()
+		};
+	});
+	setStructureReveal((path) => current && current.file.path === path ? visualDone() ? "all" : (attempt.revealed ?? []).filter((id) => !pendingCues.has(id)) : null);
+	/** Complete: marked so by a success, or (an attempt from before) by the success cheers it already had. */
+	const visualDone = () => !!attempt.visualDone || attempt.celebrated.some((id) => id === "block" || id === "meaning" || id === "typed");
+	/** The code is complete (a success): Visual Cue shows the whole diagram from now on, as Full does; Reset hides it again. */
+	function completeVisual() {
+		if (!visualOf()) return;
+		if (!attempt.visualDone) {
+			attempt.visualDone = true;
+			attempt.hint = void 0;
+			persist();
+		}
+		pendingCues.clear();
+		paintVisual();
+	}
+	const pickTab = (t) => {
+		prefs.visualTab = t;
+		savePrefs();
+		paintVisual();
+		if (t === "code") input.focus();
+	};
+	codeTabBtn.addEventListener("click", (e) => {
+		e.stopPropagation();
+		pickTab("code");
+	});
+	visualTabBtn.addEventListener("click", (e) => {
+		e.stopPropagation();
+		pickTab("visual");
+	});
+	dockBtn.addEventListener("click", () => {
+		prefs.visualDocked = !visualDocked();
+		savePrefs();
+		paintVisual();
+	});
+	visualModes.addEventListener("click", (e) => {
+		const mode = e.target.closest("button")?.dataset.mode;
+		if (mode) {
+			prefs.visualMode = mode;
+			savePrefs();
+			paintVisual();
+		}
+	});
+	visualSplit.addEventListener("pointerdown", (e) => {
+		e.preventDefault();
+		visualSplit.setPointerCapture(e.pointerId);
+		visualSplit.classList.add("dragging");
+		const startX = e.clientX, startW = visual.offsetWidth;
+		document.body.style.cursor = "col-resize";
+		document.body.style.userSelect = "none";
+		const move = (ev) => {
+			const w = Math.round(Math.max(200, Math.min(work.clientWidth - 240, startW + startX - ev.clientX)));
+			prefs.visualWidth = w;
+			work.style.setProperty("--cp-visual-w", `${w}px`);
+		};
+		const up = () => {
+			visualSplit.removeEventListener("pointermove", move);
+			visualSplit.classList.remove("dragging");
+			document.body.style.cursor = "";
+			document.body.style.userSelect = "";
+			savePrefs();
+		};
+		visualSplit.addEventListener("pointermove", move);
+		visualSplit.addEventListener("pointerup", up, { once: true });
+		visualSplit.addEventListener("pointercancel", up, { once: true });
+	});
+	visualSplit.addEventListener("dblclick", () => {
+		prefs.visualWidth = void 0;
+		savePrefs();
+		paintVisual();
+	});
 	/** The first time the coach judges a section fully correct, its lines on the code are marked done (a green mark,
 	*  "✓ Correct: …" beside them), once per attempt: what the learner wrote there works, whether or not it held an
 	*  achievement of its own. */
@@ -43353,9 +50465,96 @@ function setupCodePractice() {
 	const canvasOn = () => focused && presenterOn();
 	const drawOnCode = (step) => {
 		if (!canvasOn()) return Promise.resolve();
+		if (step.erase_marks?.some((n) => n === ANIMATION_MARK || n === "all")) closeAnimations();
 		canvas.erase(step.erase_marks ?? []);
 		return canvas.play(step.draw ?? []);
 	};
+	const animationsShown = [];
+	const closeAnimations = () => {
+		for (const o of animationsShown.splice(0)) o.close();
+	};
+	const ANIMATION_MARK = "animation";
+	const animationMark = () => {
+		const o = animationsShown.find((a) => !a.closed && !a.pinned);
+		return o ? [`${ANIMATION_MARK}: the animation "${(o.el.querySelector(".sv-anim-title")?.textContent ?? "").slice(0, 80)}", still on screen`] : [];
+	};
+	/** What the animation expert is told about where it plays: the block, what the learner asked, the step around it. */
+	const animationContext = (said, asked) => [
+		`Type along: the learner types ${current?.file.path ?? "code"} from memory.`,
+		asked ? `The learner asked: ${asked}` : "",
+		`Just said: ${said}`,
+		`The code (reference):\n${block.slice(0, 3e3)}`,
+		input.value.trim() ? `What the learner has typed:\n${input.value.slice(0, 2e3)}` : ""
+	].filter(Boolean).join("\n");
+	async function animateStep(step, body, run, who) {
+		const got = await (step._anim ??= requestAnimation({
+			topic: step.animate,
+			context: animationContext(step.say, ""),
+			structure: visualOf()?.json
+		}));
+		if (assisting !== run) throw new Stopped();
+		if (!got.plan) {
+			if (got.reason) console.info("[animation]", got.reason);
+			return;
+		}
+		const [host, place] = animationSpot(step.select_line || input.value.slice(0, input.selectionStart).split("\n").length);
+		closeAnimations();
+		const overlay = openAnimationOverlay(host, got.plan, place, { at: animationPlaceNow() });
+		animationsShown.push(overlay);
+		await playAnimation(overlay, async (text) => {
+			const line = el("div", "cp-assist-say cp-assist-anim");
+			body.append(line);
+			await say(text, line, run, who);
+		}, () => assisting === run);
+		if (assisting !== run) throw new Stopped();
+	}
+	const placeAtTop = (el) => Object.assign(el.style, {
+		left: "12px",
+		top: `${bodyEl.scrollTop + 8}px`,
+		maxWidth: `${Math.max(200, bodyEl.clientWidth - 24)}px`
+	});
+	/**
+	* Where an animation plays. Outside focus mode, over the main view (its top-left corner), as the chat's
+	* walk-through plays them: there is room there. In focus mode, where the code is all there is to see, in the code,
+	* as the presentation's other drawings are: beside the line it is about (below it when there is no room to its
+	* right), scrolling with the code. With the code folded away, at the top of Type along's body. Never in Visual Cue
+	* or the Structure tab.
+	*/
+	function animationSpot(line) {
+		const view = document.getElementById("viewport");
+		if (!focused && view && view.offsetWidth > 200 && view.offsetHeight > 160) return [view, placeInView(view)];
+		if (editor.offsetHeight > 80 && editor.offsetWidth > 120) return [stack, (el) => placeInCode(el, line)];
+		return [bodyEl, placeAtTop];
+	}
+	/** A pinned animation brought back from Visual Cue's list: where a step's would play, at the cursor's line. */
+	function bringBack(rec) {
+		const docking = !!dockedAnimation();
+		const [host, place] = animationSpot(input.value.slice(0, input.selectionStart).split("\n").length);
+		const o = bringBackAnimation(rec, host, place);
+		if (docking) dockAnimation(o);
+		else animationsShown.push(o);
+	}
+	/** An animation's box in the code: right of the code from `line` on when it fits there, else under that line. */
+	function placeInCode(el, line) {
+		measure();
+		const rows = paint.children, row = rows[Math.max(0, Math.min(line, rows.length) - 1)];
+		const left = row?.offsetLeft ?? 0, top = row?.offsetTop ?? 4, h = row?.offsetHeight ?? 20;
+		const cols = Math.max(20, ...input.value.split("\n").map((l) => l.length));
+		const inset = stack.getBoundingClientRect().left - editor.getBoundingClientRect().left + editor.scrollLeft;
+		const right = left + cols * charWidth + 36, visible = editor.scrollLeft + editor.clientWidth - inset - 12;
+		el.style.maxWidth = "none";
+		const w = el.offsetWidth;
+		if (visible - right >= Math.min(w, 280)) Object.assign(el.style, {
+			left: `${right}px`,
+			top: `${top}px`,
+			maxWidth: `${visible - right}px`
+		});
+		else Object.assign(el.style, {
+			left: `${left + 8}px`,
+			top: `${top + h + 4}px`,
+			maxWidth: `${Math.max(200, editor.clientWidth - inset - left - 24)}px`
+		});
+	}
 	/** A turn in Compare: the keyboard held read only while `work` talks; whatever comes of it, handed back after. */
 	async function compareTurn(asked, work, done = () => {
 		askAbout = null;
@@ -43972,10 +51171,14 @@ function setupCodePractice() {
 				last_said: said.slice(0, 600),
 				recent_turns: recentTurns(),
 				canvas: canvasOn(),
-				canvas_marks: canvasOn() ? canvas.describe().slice(0, 40) : [],
+				canvas_marks: canvasOn() ? [...animationMark(), ...canvas.describe()].slice(0, 40) : [],
+				...visualOf() ? { structure: structureSummary(visualOf().json).slice(0, 4e3) } : {},
 				cursor: input.value.slice(0, userCaret).split("\n").length,
 				issues: attempt.reviewed === input.value ? (attempt.issues ?? []).slice(0, 40) : [],
-				...scope === "pair" ? { achieved: (attempt.achieved ?? []).slice(-60) } : {}
+				...scope === "pair" ? {
+					achieved: (attempt.achieved ?? []).slice(-60),
+					...visualContext() ? { visual: visualContext() } : {}
+				} : {}
 			});
 			waiting.remove();
 			if (assisting !== run) throw new Stopped();
@@ -44079,6 +51282,11 @@ function setupCodePractice() {
 			const prepare = (step) => {
 				if (step?.say && speakOn()) window.algebenchPrepareSpeech?.(step.say.replace(/[`*_]/g, ""), voiceOf(speakerOf(step.speaker, cast) ?? lead(cast)));
 			};
+			for (const s of r.steps) if (s.animate?.trim()) s._anim = requestAnimation({
+				topic: s.animate,
+				context: animationContext(s.say, request),
+				structure: visualOf()?.json
+			});
 			for (const [at, step] of r.steps.entries()) {
 				if (!step.say?.trim() && !step.explain?.trim() && !step.code && !step.clear && !step.select) continue;
 				prepare(r.steps[at + 1]);
@@ -44148,6 +51356,7 @@ function setupCodePractice() {
 						body.append(why);
 						await say(step.explain, why, run, who);
 					}
+					if (step.animate?.trim()) await animateStep(step, body, run, who);
 					continue;
 				}
 				body.classList.add("typing");
@@ -44173,6 +51382,7 @@ function setupCodePractice() {
 					await say(step.explain, why, run);
 				}
 				await drawn;
+				if (step.animate?.trim()) await animateStep(step, body, run, who);
 			}
 			closeStep();
 			if (scope === "pair" && hintLevel() === "point") {
@@ -44646,6 +51856,9 @@ function setupCodePractice() {
 		input.value = "";
 		notes = /* @__PURE__ */ new Map();
 		micro.clear();
+		closeAnimations();
+		pendingCues.clear();
+		paintVisual();
 		meaningOk.delete(key);
 		heardOn.delete(key);
 		clearReport();
@@ -44713,6 +51926,7 @@ function setupCodePractice() {
 		paintFocus();
 		paintFont();
 		canvas.setVisible(canvasOn());
+		paintVisual();
 		setReportHeight(on ? prefs.focusReportHeight ?? focusReportDefault() : prefs.reportHeight ?? REPORT_HEIGHT);
 		if (!root.hidden) input.focus();
 		retarget();
@@ -45520,7 +52734,7 @@ function setupInvite() {
 	nameIn.id = "invite-name";
 	nameIn.type = "text";
 	nameIn.maxLength = 32;
-	nameIn.placeholder = "e.g. Devil’s Advocate";
+	nameIn.placeholder = "e.g. Cat on the Keyboard";
 	nameIn.autocomplete = "off";
 	let emoji = "";
 	const picker = emojiPicker("✨", (e) => {

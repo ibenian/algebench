@@ -5627,14 +5627,28 @@ html[data-theme*="light"] .plan-panel { --plan-done: #2f8a55; }
 
 /* Display-only lesson source: browsing does not navigate the lesson. */
 #dock-tab-code { overflow: hidden; }
-/* Over the code: the files or the execution tree, switched by tabs; its height is what the edge below resizes. */
-.code-top-pane { flex: 0 1 30%; min-height: 90px; display: flex; flex-direction: column; border-bottom: 1px solid var(--border-color); overflow: hidden; }
+/* Over the code: the files, the execution tree or the structure, switched by tabs; a quarter of the height by default (the code gets the rest), resized by the edge below. */
+.code-top-pane { flex: 0 1 25%; min-height: 90px; display: flex; flex-direction: column; border-bottom: 1px solid var(--border-color); overflow: hidden; }
 .code-top-switch { display: flex; gap: 2px; padding: 6px 10px 0; flex: 0 0 auto; }
 .code-top-switch button { padding: 3px 9px; font: 11px var(--font-body); color: var(--text-color); background: transparent; border: 1px solid transparent; border-radius: 6px; cursor: pointer; opacity: .6; }
 .code-top-switch button:hover { opacity: .9; }
 .code-top-switch button[aria-selected="true"] { opacity: 1; background: color-mix(in srgb, var(--accent-color) 20%, transparent); color: var(--accent-color); }
 .code-file-tree { flex: 1; min-height: 0; overflow: auto; padding: 8px 12px 12px; }
-.code-file-tree[hidden], .code-exec-tree[hidden] { display: none; }
+.code-file-tree[hidden], .code-exec-tree[hidden], .code-structure[hidden], .code-animation[hidden] { display: none; }
+/* The animation card docked in the Code panel's Animation tab: in the flow, as wide as the tab, no float shadow. */
+.code-animation { flex: 1 1 auto; min-height: 0; overflow: hidden; padding: 6px; display: flex; flex-direction: column; }
+.code-top-switch [role="tab"][hidden] { display: none; }
+.code-animation > .sv-anim-overlay.docked { position: relative; left: auto; top: auto; width: auto; max-width: none; max-height: none; box-shadow: none; animation: none; }
+.code-animation > .sv-anim-overlay.docked { min-width: 0; flex: 1 1 auto; min-height: 0; }
+/* It fills the tab: the drawing scaled to the room left by the bar, the counter and the caption. */
+.code-animation > .sv-anim-overlay.docked .sv-anim-body { display: flex; overflow: hidden; padding: 6px 8px; }
+.code-animation > .sv-anim-overlay.docked .sv-figure.sv-anim { flex: 1 1 auto; min-height: 0; width: 100%; }
+.code-animation > .sv-anim-overlay.docked .sv-anim-frame { flex: 1 1 auto; min-height: 0; width: 100%; }
+.code-animation > .sv-anim-overlay.docked .sv-anim-frame > .sv-svg { width: 100% !important; height: 100%; max-width: none; }
+/* A narrow tab: the title on its own line, the buttons wrapping under it. */
+.code-animation > .sv-anim-overlay.docked .sv-anim-bar { cursor: default; flex-wrap: wrap; row-gap: 4px; padding-left: 10px; }
+.code-animation > .sv-anim-overlay.docked .sv-anim-title { flex: 1 1 100%; }
+.code-animation > .sv-anim-overlay.docked .sv-anim-tools { flex-wrap: wrap; margin-left: 0; }
 /* The execution tree: calls as boxes, loops as pills with their iteration count, the running node lit. */
 .code-exec-tree { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .exec-tree-summary { display: flex; align-items: center; gap: 8px; padding: 4px 12px; font: 11px ui-monospace, monospace; }
@@ -6564,6 +6578,42 @@ body.cp-focus-mode #kg-layer { z-index: 9550; }   /* a graph opened from the sta
 .cp-alt { display: none; flex: 1 1 80px; min-height: 80px; flex-direction: column; gap: 4px; }
 .code-practice.cp-alt-comparing .cp-alt { display: flex; }
 .code-practice.cp-alt-comparing .cp-editor, .code-practice.cp-alt-comparing .cp-sections { display: none; }
+/* Visual Cue (code-practice.ts, docs/visual-cue.md): the code's structure diagram, a tab in the editor's place or
+   docked to its right with a splitter between. The editor and what takes its place (Compare, Alternatives) sit in
+   .cp-work, a row. */
+.cp-work { flex: 1 1 80px; min-height: 80px; display: flex; min-width: 0; }
+.cp-work > :is(.cp-editor, .cp-compare, .cp-alt) { min-width: 0; }
+.code-practice.cp-code-folded .cp-work { display: none; }
+.code-practice.cp-visual-tab .cp-work > :not(.cp-visual) { display: none !important; }
+.cp-visual[hidden], .cp-visual-split[hidden], .cp-tabs[hidden], .cp-visual-empty[hidden], .cp-visual-title[hidden] { display: none !important; }
+.cp-visual { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; border: 1px solid var(--border-color); border-radius: 6px; overflow: hidden;
+    background: color-mix(in srgb, var(--page-bg) 60%, var(--panel-bg)); }
+.code-practice.cp-visual-docked .cp-visual { flex: 0 0 var(--cp-visual-w, 40%); max-width: calc(100% - 240px); }
+.cp-visual-split { flex: 0 0 9px; cursor: col-resize; position: relative; touch-action: none; }
+.cp-visual-split::after { content: ''; position: absolute; inset: 20% 3px; border-radius: 2px; background: var(--border-color); transition: background .15s; }
+.cp-visual-split:hover::after, .cp-visual-split.dragging::after { background: var(--accent-color); }
+.cp-visual-bar { display: flex; align-items: center; gap: 8px; padding: 4px 6px 4px 10px; border-bottom: 1px solid var(--border-color); font-size: 12px; }
+.cp-visual-title { font-weight: 600; letter-spacing: .02em; }
+.cp-visual-modes { display: inline-flex; margin-left: auto; border: 1px solid var(--border-color); border-radius: 6px; overflow: hidden; }
+.cp-visual-mode { font: inherit; font-size: 11px; padding: 2px 9px; border: 0; background: none; color: var(--muted-color); cursor: pointer; }
+.cp-visual-mode + .cp-visual-mode { border-left: 1px solid var(--border-color); }
+.cp-visual-mode[aria-pressed="true"] { background: color-mix(in srgb, var(--accent-color) 22%, transparent); color: var(--text-color); }
+.cp-visual-dock { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 22px; padding: 0; border: 1px solid transparent; border-radius: 5px;
+    background: none; color: var(--muted-color); cursor: pointer; }
+.cp-visual-dock:hover { color: var(--text-color); border-color: var(--border-color); }
+.cp-visual-hint { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; font: inherit; font-size: 11px; padding: 2px 8px; border: 1px solid var(--border-color);
+    border-radius: 6px; background: none; color: var(--text-color); cursor: pointer; }
+.cp-visual-hint:hover:not(:disabled) { border-color: var(--accent-color); color: var(--accent-color); }
+.cp-visual-hint:disabled { opacity: .4; cursor: default; }
+.cp-visual-hint + .cp-visual-modes { margin-left: 0; }
+.cp-visual-host { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 14px 12px; }
+.cp-visual-empty { position: absolute; inset: 50% 16px auto; transform: translateY(-50%); text-align: center; font-size: 13px; color: var(--muted-color); pointer-events: none; }
+.cp-visual { position: relative; }
+.cp-tabs { display: inline-flex; gap: 2px; flex: none; }
+.cp-tab { font: inherit; font-size: inherit; font-weight: 600; text-transform: inherit; letter-spacing: inherit; padding: 1px 8px; border: 0; border-radius: 5px;
+    background: none; color: var(--muted-color); cursor: pointer; }
+.cp-tab[aria-selected="true"] { color: var(--text-color); background: color-mix(in srgb, var(--accent-color) 16%, transparent); }
+.cp-tab:hover { color: var(--text-color); }
 .cp-alt .cp-compare { display: block; flex: 1 1 60px; }
 .cp-alt-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font: 12px/1.6 var(--ui-font, system-ui, sans-serif); }
 .cp-alt-pick { flex: 1 1 160px; min-width: 0; max-width: calc(50% - 22px); padding: 2px 4px; border: 1px solid var(--border-color); border-radius: 6px;
@@ -7248,8 +7298,14 @@ body.code-fullscreen #viewport { visibility: hidden; }
         box-shadow: inset 0 -2px 0 var(--cp-micro-tone), 0 0 14px color-mix(in srgb, var(--cp-micro-tone) 55%, transparent); }
   50%, 100% { opacity: 1; transform: none; }
 }
-.cp-micro-tag { position: absolute; transform: translateY(-50%); white-space: nowrap; font-size: max(.75em, 11px); line-height: 1.3;
+/* The words beside the code: over the page (code-microfeedback.ts), so a long one runs past the editor's edge. */
+.cp-micro-tags { position: fixed; left: 0; top: 0; z-index: 9560; pointer-events: none; }
+.cp-micro-tag { position: absolute; transform: translateY(-50%); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: max(.75em, 11px); line-height: 1.3;
   color: color-mix(in srgb, var(--cp-micro-tone) 75%, var(--text-color)); font-style: italic;
+  /* As the mark on the code: the tone's tint and its line under it, opaque over whatever it runs across. */
+  padding: .15em .6em; margin-left: -.3em; border-radius: 4px;
+  background: color-mix(in srgb, var(--cp-micro-tone) 16%, var(--page-bg));
+  box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--cp-micro-tone) 70%, transparent);
   transition: opacity .6s; animation: cp-micro-tag .35s ease-out both; }
 .cp-micro-tag.past { opacity: .7; }
 .cp-micro-mark.fading, .cp-micro-tag.fading { opacity: 0; }
@@ -7258,3 +7314,188 @@ body.code-fullscreen #viewport { visibility: hidden; }
   .cp-micro-mark, .cp-micro-tag { animation: none; }
 }
 .cp-report-achieved { list-style: none; margin: 6px 0 0; padding: 0; font-size: .85em; color: color-mix(in srgb, #4fb39a 70%, var(--text-color)); }
+
+/* Structure diagrams (src/structure/): thin, quiet lines from the theme's text color, tone only where it means something. */
+.code-structure { position: relative; flex: 1; min-height: 0; overflow: auto; padding: 8px 12px 12px; }
+.code-structure-empty { color: var(--muted-color); font: 12px var(--font-body); padding: 6px 2px; }
+.sv-host {
+  --sv-ink: var(--text-color);
+  --sv-line: color-mix(in srgb, var(--text-color) 46%, transparent);
+  --sv-faint: color-mix(in srgb, var(--text-color) 22%, transparent);
+  --sv-fill: color-mix(in srgb, var(--text-color) 4%, var(--panel-bg));
+  --sv-key-fill: color-mix(in srgb, var(--text-color) 9%, var(--panel-bg));
+  --sv-bg: var(--panel-bg);
+  --tone-accent: var(--accent-color);
+  --tone-good: #45b072; --tone-warn: #d6a33a; --tone-bad: #dc5d55; --tone-info: #5296e0; --tone-muted: var(--muted-color);
+  font-family: var(--font-body); color: var(--text-color);
+}
+/* Centered while it fits; wider than its pane (it never shrinks below 80%), it starts at the left edge and the pane scrolls. */
+.sv-figure { margin: 0; display: flex; flex-direction: column; align-items: safe center; gap: 6px; }
+.sv-title { align-self: flex-start; font: 600 11px var(--font-body); letter-spacing: .06em; text-transform: uppercase; color: var(--muted-color); }
+.sv-caption { font: 12px var(--font-body); color: var(--muted-color); align-self: flex-start; }
+.sv-svg { max-width: 100%; height: auto; overflow: visible; font-family: var(--font-body); }
+/* Disclosure (Visual Cue): what isn't revealed yet takes its place unseen, so nothing moves when it appears; it fades
+   in. Hidden, it is out of sight, out of find-in-page and out of the accessibility tree. */
+.sv-svg.sv-disclosing > * { transition: opacity .5s ease; }
+.sv-svg > .sv-concealed { opacity: 0; visibility: hidden; transition: opacity .2s ease, visibility 0s linear .2s; }
+@media (prefers-reduced-motion: reduce) { .sv-svg.sv-disclosing > * { transition: none; } }
+/* While disclosing, a highlight's tint waits for the full view: it marks a moment of the solution (the partner's index). */
+.sv-svg.sv-disclosing .hl:not([class*="tone-"]) { stroke: var(--sv-line); fill: var(--sv-fill); }
+.sv-svg.sv-disclosing .sv-tcell.hl:not([class*="tone-"]) { fill: transparent; }
+.sv-caption[hidden] { display: none; }
+/* Animation Presentation (structure/animation-present.ts, animation-view.ts): a short animated scene in an overlay
+   over the surface presenting it (the view, or Type along's code), played with its narration, gone after. */
+.sv-anim-overlay { position: absolute; z-index: 40; font-family: var(--font-body); display: flex; flex-direction: column; width: max-content; min-width: 280px; overflow: hidden;
+    border: 1px solid var(--border-color); border-radius: 10px; background: var(--page-bg);
+    box-shadow: 0 10px 34px rgba(0, 0, 0, .35); animation: sv-anim-in .25s ease-out both; }
+.cp-stack > .sv-anim-overlay { z-index: 5; }
+.sv-anim-overlay.closing { opacity: 0; transition: opacity .25s; }
+@keyframes sv-anim-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.sv-anim-bar { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 14px; border-bottom: 1px solid var(--border-color); font-size: 12px; cursor: grab; user-select: none; touch-action: none; }
+.sv-anim-overlay.dragging { box-shadow: 0 14px 40px rgba(0, 0, 0, .45); }
+.sv-anim-overlay.dragging .sv-anim-bar { cursor: grabbing; }
+.sv-anim-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.sv-anim-tag, .sv-anim-tools { flex: none; }
+.sv-anim-tag { font-size: 10px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted-color); border: 1px solid var(--border-color); border-radius: 4px; padding: 0 5px; }
+.sv-anim-close { width: 24px; height: 22px; border: 0; border-radius: 5px; background: none; color: var(--muted-color); font-size: 16px; line-height: 1; cursor: pointer; }
+.sv-anim-close:hover { color: var(--text-color); background: color-mix(in srgb, var(--text-color) 10%, transparent); }
+.sv-anim-tools { display: flex; align-items: center; gap: 2px; margin-left: auto; }
+.sv-anim-btn { display: grid; place-items: center; width: 24px; height: 22px; padding: 0; border: 0; border-radius: 5px; background: none; color: var(--muted-color); cursor: pointer; }
+.sv-anim-btn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.sv-anim-btn.sv-anim-filled svg { fill: currentColor; stroke: none; }
+.sv-anim-btn:disabled { opacity: .35; cursor: default; background: none; }
+/* Dock and undock, as the slider panel's: its icons, in the accent colour. */
+.sv-anim-btn.sv-anim-dock { color: color-mix(in srgb, var(--accent-color) 55%, transparent); }
+.sv-anim-btn.sv-anim-dock:hover { color: var(--accent-color); background: color-mix(in srgb, var(--accent-color) 15%, transparent); }
+.sv-anim-btn.sv-anim-dock svg { width: 14px; height: 12px; stroke-width: 1.4; }
+.sv-anim-btn:hover { color: var(--text-color); background: color-mix(in srgb, var(--text-color) 10%, transparent); }
+.sv-anim-btn[aria-pressed="true"], .sv-anim-btn.copied { color: var(--accent-color); background: color-mix(in srgb, var(--accent-color) 16%, transparent); }
+.sv-anim-overlay.pinned { border-color: color-mix(in srgb, var(--accent-color) 55%, var(--border-color)); }
+.sv-anim-overlay.pinned .sv-anim-pin svg { fill: currentColor; }
+.sv-anim-json-view { flex: 1 1 auto; min-height: 0; max-height: 420px; min-width: 280px; max-width: 520px; overflow: auto; margin: 0; padding: 10px 14px; font: 11px/1.45 var(--mono-font, ui-monospace, monospace); white-space: pre; }
+.sv-anim-json-view[hidden], .sv-anim-body[hidden], .sv-anim-caption[hidden] { display: none; }
+.sv-anim-caption { padding: 0 14px 10px; max-width: 460px; font-size: 12.5px; line-height: 1.45; color: var(--text-color); }
+.sv-pinned { position: relative; display: inline-flex; }
+.sv-pinned[hidden] { display: none; }
+.sv-pinned-btn { width: auto; min-width: 24px; gap: 3px; grid-auto-flow: column; padding: 0 5px; }
+.sv-pinned-btn svg { fill: currentColor; stroke: none; }
+.sv-pinned-count { font-size: 10.5px; font-weight: 600; }
+.sv-pinned-menu { position: absolute; z-index: 60; top: calc(100% + 4px); left: 0; min-width: 220px; max-width: 320px; max-height: 280px; overflow: auto; padding: 4px; border: 1px solid var(--border-color); border-radius: 8px; background: var(--page-bg); box-shadow: 0 10px 30px rgba(0, 0, 0, .35); }
+.sv-pinned-menu[hidden] { display: none; }
+.sv-pinned-menu.sv-anim-seek-menu { position: fixed; min-width: 260px; max-width: 360px; }
+.sv-pinned-menu.sv-anim-seek-menu::before { content: 'Go to'; }
+.sv-pinned-item.sv-anim-seek-item { flex-direction: row; align-items: baseline; gap: 8px; width: 100%; }
+.sv-anim-seek-item b { flex: none; min-width: 14px; font-size: 11px; font-weight: 600; color: var(--muted-color); text-align: center; }
+.sv-anim-seek-saved b, .sv-anim-seek-branch b { color: var(--accent-color); }
+.sv-anim-seek-saved span, .sv-anim-seek-branch span { font-weight: 600; }
+.sv-anim-seek-item.sv-anim-seek-here { background: color-mix(in srgb, var(--accent-color) 16%, transparent); box-shadow: inset 3px 0 0 var(--accent-color); }
+.sv-anim-seek-item.sv-anim-seek-here::after { content: '◀ here'; flex: none; margin-left: auto; font-size: 10.5px; font-weight: 600; color: var(--accent-color); }
+.sv-pinned-menu::before { content: 'Pinned animations'; display: block; padding: 4px 8px 6px; font-size: 10.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted-color); }
+.sv-pinned-row { display: flex; align-items: center; gap: 2px; }
+.sv-pinned-item { flex: 1 1 auto; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 5px 8px; border: 0; border-radius: 6px; background: none; color: var(--text-color); text-align: left; font-size: 12.5px; cursor: pointer; }
+.sv-pinned-item small { color: var(--muted-color); font-size: 10.5px; }
+.sv-pinned-item:hover { background: color-mix(in srgb, var(--accent-color) 14%, transparent); }
+.sv-pinned-del { flex: none; width: 22px; height: 22px; border: 0; border-radius: 5px; background: none; color: var(--muted-color); cursor: pointer; font-size: 14px; }
+.sv-pinned-del:hover { color: var(--text-color); background: color-mix(in srgb, var(--text-color) 10%, transparent); }
+.code-animation-tools { margin-left: auto; display: flex; align-items: center; }
+.code-animation-tools[hidden] { display: none; }
+.code-animation-tools .sv-pinned-menu { left: auto; right: 0; }
+.sv-anim-body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 10px 14px 12px; }
+.sv-anim-frame { position: relative; }
+.sv-figure.sv-anim { position: relative; }
+/* The presenter's laser dot (.ai-pointer-dot) over the card's drawing, to point at what changed. */
+.sv-anim-laser { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; opacity: 0; z-index: 2; }
+.sv-anim-frame > .sv-svg { display: block; max-width: 100%; height: auto; }
+.sv-anim-frame > .sv-anim-over { position: absolute; left: 0; top: 0; }
+.sv-svg .sv-anim-pad { visibility: hidden; }
+/* Effects (animation-view.ts): scaled about each part's own centre; a ring over an outline; a heavier line on what
+   the operation is working on; the work meter under the drawing. */
+.sv-anim-frame .sv-svg * { transform-box: fill-box; transform-origin: center; }
+.sv-anim-frame .sv-svg .sv-fx-ring { fill: none !important; stroke-width: 2px; pointer-events: none; }
+.sv-anim-frame .sv-svg .sv-fx-probe { stroke-width: 2.5px; }
+.sv-anim-frame .sv-svg .hl:is(.sv-cell, .sv-box, .sv-node, .sv-node-box, .sv-field, .sv-set, .sv-entry) { stroke-width: 2.6px; }
+.sv-anim-work { display: flex; align-items: baseline; gap: 8px; margin-top: 8px; font-size: 12px; color: var(--muted-color); }
+.sv-anim-work[hidden] { display: none; }
+.sv-anim-work-op { text-transform: lowercase; }
+.sv-anim-work-count { display: inline-block; color: var(--text-color); font-weight: 600; font-variant-numeric: tabular-nums; }
+.sv-anim-work-cost { margin-left: auto; padding: 1px 7px; border-radius: 999px; font: 600 11px/1.5 var(--font-mono); color: var(--tone-warn); background: color-mix(in srgb, var(--tone-warn) 14%, transparent); }
+.sv-anim-work.sv-anim-work-o1 .sv-anim-work-cost { color: var(--tone-good); background: color-mix(in srgb, var(--tone-good) 14%, transparent); }
+.sv-svg .sv-anim-gap { fill: none !important; stroke: var(--sv-faint) !important; stroke-dasharray: 4 3; }
+.code-practice .cp-work { position: relative; }
+.cp-assist-anim { opacity: .92; }
+.code-structure-veil { font-size: 11px; color: var(--muted-color); margin: 2px 0 6px; }
+/* Ask AI (structure/ask.ts): the element hovered is outlined while its sparkle button shows. */
+.sv-svg > .sv-asking { stroke: var(--accent-color) !important; stroke-width: 2 !important; }
+/* Visual Hint: the next element fades in, holds, and fades slowly out (code-practice.ts). */
+.sv-svg.sv-hinting > * { transition: opacity .6s ease; }
+.sv-svg.sv-hinting > .sv-concealed { transition: opacity .8s ease, visibility 0s linear .8s; }
+/* Partial (Visual Cue): what isn't revealed yet is a silhouette, its outline alone, faint, dashed and empty. */
+.sv-svg > .sv-silhouette { opacity: .55; fill: none !important; stroke: var(--sv-line) !important; stroke-width: 1.1 !important; stroke-dasharray: 4 3; }
+.sv-svg > path.sv-silhouette[class*="sv-head"] { stroke-dasharray: none; }
+.sv-svg text { fill: var(--sv-ink); font-variant-numeric: tabular-nums; }
+.sv-svg .sv-label, .sv-svg .sv-name { fill: var(--sv-ink); opacity: .9; }
+.sv-svg .sv-note, .sv-svg .sv-index, .sv-svg .sv-box-text, .sv-svg .sv-field-name, .sv-svg .sv-cell-label, .sv-svg .sv-frame-title, .sv-svg .sv-empty { fill: var(--muted-color); }
+.sv-svg .sv-index { font-size: 10px; }
+.sv-svg .sv-nil { fill: var(--muted-color); }
+.sv-svg .sv-cell, .sv-svg .sv-box, .sv-svg .sv-field, .sv-svg .sv-node, .sv-svg .sv-node-box { fill: var(--sv-fill); stroke: var(--sv-line); stroke-width: 1.25; }
+.sv-svg .sv-field { fill: none; stroke: var(--sv-faint); stroke-width: 1; }
+.sv-svg .sv-node-box .sv-field { stroke: var(--sv-faint); }
+.sv-svg .sv-key { fill: var(--sv-key-fill); }
+/* A map: a titled table in a rounded box; its cells show only when toned or highlighted. */
+.sv-svg .sv-table { fill: var(--sv-fill); stroke: var(--sv-line); stroke-width: 1.25; }
+.sv-svg .sv-table-line { fill: none; stroke: var(--sv-line); stroke-width: 1; }
+.sv-svg .sv-table-line.sv-faint { stroke: var(--sv-faint); }
+.sv-svg .sv-table-title { font-weight: 600; }
+.sv-svg .sv-table-kind, .sv-svg .sv-table-head { fill: var(--muted-color); }
+.sv-svg .sv-tcell { fill: transparent; stroke: none; }
+/* A database table (structure kind `table`): key badges under column names, partitions grouped with their value in a
+   gutter, "…" for what isn't drawn, and each row's faint outline (what a highlight tints and an animation glows). */
+.sv-svg .sv-trow { fill: transparent; stroke: transparent; stroke-width: 1.25; }
+.sv-svg .sv-trow.hl, .sv-svg .sv-trow[class*="tone-"] { stroke: var(--sv-tone, var(--tone-accent)); fill: color-mix(in srgb, var(--sv-tone, var(--tone-accent)) 16%, transparent); }
+.sv-svg .sv-table-head.sv-table-keyed { font-weight: 600; }
+.sv-svg .sv-table-badge { fill: var(--tone-accent, var(--accent-color)); font-weight: 700; letter-spacing: .06em; }
+.sv-svg .sv-table-badge-fk, .sv-svg .sv-table-badge-index, .sv-svg .sv-table-badge-unique { fill: var(--tone-info, var(--muted-color)); }
+.sv-svg .sv-table-badge-partition, .sv-svg .sv-table-badge-sort { fill: var(--tone-warn, var(--accent-color)); }
+.sv-svg .sv-table-part { fill: var(--tone-warn, var(--muted-color)); font-weight: 600; }
+.sv-svg .sv-table-line.sv-table-split { stroke-width: 2; stroke: var(--sv-line); }
+.sv-svg .sv-table-more { fill: var(--muted-color); }
+.sv-svg .sv-placeholder { fill: none; stroke-dasharray: 3 3; stroke: var(--sv-faint); }
+.sv-svg .sv-root { fill: var(--sv-key-fill); }
+.sv-svg .sv-node-end { fill: none; stroke: var(--sv-line); stroke-width: 1; }
+.sv-svg .sv-frame { fill: none; stroke: var(--sv-faint); stroke-width: 1; stroke-dasharray: 4 3; }
+.sv-svg .sv-set { fill: none; stroke: var(--sv-line); stroke-width: 1.25; }
+.sv-svg .sv-container { fill: none; stroke: var(--sv-line); stroke-width: 1.5; }
+.sv-svg .sv-edge, .sv-svg .sv-link, .sv-svg .sv-flow, .sv-svg .sv-pointer, .sv-svg .sv-range { fill: none; stroke: var(--sv-line); stroke-width: 1.25; stroke-linecap: round; stroke-linejoin: round; }
+.sv-svg .sv-link { stroke-width: 1.35; }
+.sv-svg .sv-flow { stroke: var(--sv-faint); }
+.sv-svg .sv-head { fill: var(--sv-line); stroke: none; }
+.sv-svg .line-dashed { stroke-dasharray: 5 4; }
+.sv-svg .line-dotted { stroke-dasharray: 1.2 3.5; }
+.sv-svg .sv-head.line-dashed, .sv-svg .sv-head.line-dotted { stroke-dasharray: none; }
+.sv-svg .sv-label-bg { fill: var(--sv-bg); stroke: none; }
+.sv-svg .sv-weight, .sv-svg .sv-link-label { fill: var(--muted-color); }
+.sv-svg .sv-pointer-label { fill: var(--sv-ink); font-style: italic; }
+.sv-svg .sv-range-box { fill: none; stroke-width: 1.25; stroke-dasharray: 4 3; }
+.sv-svg .sv-shade { stroke: none; opacity: .16; }
+.sv-svg .sv-outline { fill: none; stroke-width: 1.5; }
+.sv-svg foreignObject { overflow: visible; }
+.sv-svg .sv-math { color: var(--sv-ink); line-height: 1.2; white-space: nowrap; display: flex; align-items: center; justify-content: center; height: 100%; }
+.sv-math-probe { position: absolute; left: -9999px; top: 0; visibility: hidden; white-space: nowrap; line-height: 1.2; }
+/* Tones: a cell, node or box takes the tone's outline and a wash of it; lines, heads and labels take its color. */
+.sv-svg .tone-accent { --sv-tone: var(--tone-accent); } .sv-svg .tone-good { --sv-tone: var(--tone-good); }
+.sv-svg .tone-warn { --sv-tone: var(--tone-warn); } .sv-svg .tone-bad { --sv-tone: var(--tone-bad); }
+.sv-svg .tone-info { --sv-tone: var(--tone-info); } .sv-svg .tone-muted { --sv-tone: var(--tone-muted); }
+.sv-svg :is(.sv-cell, .sv-box, .sv-node, .sv-node-box, .sv-field, .sv-set, .sv-frame)[class*="tone-"] { stroke: var(--sv-tone); fill: color-mix(in srgb, var(--sv-tone) 13%, var(--panel-bg)); }
+.sv-svg .sv-frame[class*="tone-"] { fill: none; }
+.sv-svg .sv-cell.tone-muted, .sv-svg .sv-node.tone-muted { fill: none; stroke-dasharray: 3 3; }
+.sv-svg :is(.sv-edge, .sv-link, .sv-pointer, .sv-range, .sv-range-box, .sv-outline, .sv-container)[class*="tone-"] { stroke: var(--sv-tone); }
+.sv-svg .sv-head[class*="tone-"], .sv-svg .sv-shade { fill: var(--sv-tone); }
+.sv-svg :is(.sv-pointer-label, .sv-range-label, .sv-link-label, .sv-text)[class*="tone-"] { fill: var(--sv-tone); }
+.sv-svg .hl { stroke: var(--sv-tone, var(--tone-accent)); fill: color-mix(in srgb, var(--sv-tone, var(--tone-accent)) 18%, var(--panel-bg)); }
+.sv-svg .hl-accent { --sv-tone: var(--tone-accent); } .sv-svg .hl-good { --sv-tone: var(--tone-good); } .sv-svg .hl-warn { --sv-tone: var(--tone-warn); }
+.sv-svg .hl-bad { --sv-tone: var(--tone-bad); } .sv-svg .hl-info { --sv-tone: var(--tone-info); } .sv-svg .hl-muted { --sv-tone: var(--tone-muted); }
+.sv-svg .sv-tcell[class*="tone-"], .sv-svg .sv-tcell.hl { stroke: none; fill: color-mix(in srgb, var(--sv-tone, var(--tone-accent)) 22%, transparent); }
+.sv-svg .sv-table[class*="tone-"] { fill: var(--sv-fill); }
+.sv-svg [data-id]:hover { stroke-width: 1.75; }
+.sv-problems { margin-top: 8px; font: 11px var(--font-body); color: var(--err-fg, #d66); }
+.sv-problems pre { white-space: pre-wrap; margin: 4px 0 0; }

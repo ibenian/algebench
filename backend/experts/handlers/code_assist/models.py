@@ -9,7 +9,7 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from backend.experts.microfeedback import MAX_ACHIEVED, Achieved
+from backend.experts.microfeedback import MAX_ACHIEVED, Achieved, VisualContext
 from backend.experts.participants import MAX_STYLE, Participants
 
 from backend.experts.handlers.code_practice.models import MAX_CODE_CHARS, OpenNote, PracticeSection
@@ -64,6 +64,9 @@ class CodeAssistRequest(BaseModel):
     canvas: bool = False
     #: What is on the code canvas now, each by its name, one line each.
     canvas_marks: list[str] = Field(default_factory=list, max_length=40)
+    #: The code's structure diagram by its shapes (structure/animation-present.ts structureSummary),
+    #: for an animation to reuse; the animation expert gets the diagram itself.
+    structure: str = Field(default="", max_length=4000)
     #: The AI presenter is on: an idea can be handed to the chat, to show on the scene or its scratchpad.
     present: bool = False
     #: Invited participants (Critic, Skeptic, ...): in a presenting scope (see ``handler.SHARED_SCOPES``) the turn
@@ -73,3 +76,5 @@ class CodeAssistRequest(BaseModel):
     presenter_style: str = Field(default="", max_length=MAX_STYLE)
     #: Pairing: the conceptual achievements already celebrated on this code (microfeedback), never celebrated again.
     achieved: list[Achieved] = Field(default_factory=list, max_length=MAX_ACHIEVED)
+    #: Pairing, Visual Cue: the code's structure diagram, its element ids and those revealed already; absent without one.
+    visual: Optional[VisualContext] = None

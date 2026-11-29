@@ -43,6 +43,8 @@ class CodeReview(BaseModel):
     show: str = ""
     #: A new note asks for a comparison with the reference: the editor's Compare does that, not this review.
     compare: bool = False
+    #: The whole block is written and correct (not just the focused section): the client's complete signal.
+    complete: bool = False
     line_notes: list[LineNote] = Field(default_factory=list)
     #: Microfeedback: conceptual achievements to celebrate on the learner's code (checked by the handler).
     achievements: list[Achievement] = Field(default_factory=list)
@@ -98,6 +100,7 @@ def review_code(**inputs) -> CodeReview:
         reminder=_clean(out.reminder),
         show=_request(getattr(out, "show", "")),
         compare=getattr(out, "compare", False) is True,
+        complete=getattr(out, "complete", False) is True,
         line_notes=[n for n in (out.line_notes or []) if isinstance(n, LineNote)][:MAX_NOTES],
         achievements=[a for a in (getattr(out, "achievements", None) or []) if isinstance(a, Achievement)],
         remarks=[r for r in (getattr(out, "remarks", None) or []) if isinstance(r, Remark)],

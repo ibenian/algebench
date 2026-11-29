@@ -165,6 +165,8 @@ interface PatternScene {
     more?: { steps: Json[]; data: Record<string, unknown[]>; locations: Json[] };
     /** The code's teaching structure (see section()) and its hover explanations (see doc(), docBlock(), docExpr()). */
     sections?: Json[]; annotations?: Json[];
+    /** The Code panel's Structure diagram for the scene's file (docs/structure-diagrams.md). */
+    structure?: Json;
     /** The prep steps that open the scene, before the run (see prepStep()). */
     prep?: Prep[];
     /** Pitfall steps right after the run (prepStep() with kind 'pitfall'): the code just seen, with its usual mistake. */
@@ -177,7 +179,7 @@ interface Prep { step: Json; data: Record<string, unknown[]>; file: Json }
  * main code depends on; another runs the usual off-by-one. `id` is the step's id without its `prep-` prefix; the
  * trace plays from the step's own table (prepColumn(id) reads it).
  */
-function prepStep(scene: string, o: { id: string; title: string; description: string; file: string; source: string; trace: Frame[]; elements: Json[]; sections: Json[]; annotations: Json[]; kind?: 'prep' | 'pitfall' | 'step' }): Prep {
+function prepStep(scene: string, o: { id: string; title: string; description: string; file: string; source: string; trace: Frame[]; elements: Json[]; sections: Json[]; annotations: Json[]; kind?: 'prep' | 'pitfall' | 'step'; structure?: Json }): Prep {
     // A pitfall is the same kind of step placed AFTER the run: the code just seen, with its usual mistake.
     // A 'step' is a whole algorithm in its own right (plain binary search before the rotated one): no prefix on its
     // id or title, and its file sits beside the scene's main one, under patterns/.
@@ -190,6 +192,7 @@ function prepStep(scene: string, o: { id: string; title: string; description: st
             codeRef: { file: fileId, lineExpr: pr('line') }, add: o.elements },
         data: { [prepTable(o.id)]: o.trace },
         file: { id: fileId, path: `${plain ? 'patterns' : kind === 'prep' ? 'prep' : 'pitfalls'}/${o.file}`, language: 'python', source: o.source, sections: coverLines(o.source, o.sections), annotations: o.annotations,
+            ...(o.structure ? { structure: o.structure } : {}),
             locations: o.trace.map((f, snapshot) => ({ line: f.line, scene, step: id, snapshot, label: `${title} · ${f.message}` })) },
     };
 }
@@ -275,6 +278,7 @@ function pattern(p: PatternScene) {
     codeFiles.push({
         id: p.id, path: `patterns/${p.file}`, language: 'python', source: p.source,
         ...(p.sections?.length ? { sections: coverLines(p.source, p.sections) } : {}), ...(p.annotations?.length ? { annotations: p.annotations } : {}),
+        ...(p.structure ? { structure: p.structure } : {}),
         locations: [...p.trace.map((f, snapshot) => ({ line: f.line, scene: p.id, step: 'run', snapshot, label: `${p.title} · ${f.message}` })), ...(p.more?.locations ?? [])],
     });
 }
@@ -437,13 +441,77 @@ const PREP_RED = '#e06c75', PURPLE = '#b69bea';
 const prepText = (pr: (col: string) => string) => (id: string, at: number[], highlightExpr?: string) => label(id, pr(`${id}Text`), at, undefined, highlightExpr);
 const PREP: Record<string, Prep[]> = {};
 
+/**
+ * Structure diagrams for the prefix-sum files: nums over its running totals, with a range query read off them.
+ * prefix[m] sums the first m numbers, so the total through nums[j] sits one place to the right, at prefix[j + 1].
+ */
+const PREFIX_DIAGRAMS = (() => {
+    const { nums, queries } = IN.prefix, [i, j] = queries[0]!;
+    const prefix = nums.reduce((t, x) => [...t, t[t.length - 1]! + x], [0]);
+    const sum = prefix[j + 1]! - prefix[i]!;
+    // The prefix array's caption goes below it, or above when pointers will be below.
+    const arrays = (caption: string, above = false): Json[] => [
+        { kind: 'array', id: 'nums', label: 'nums', items: nums },
+        { kind: 'array', id: 'prefix', items: prefix, ...(caption ? { [above ? 'label' : 'note']: caption } : {}) },
+    ];
+    const tex = (a: number, b: number) => String.raw`\text{prefix}[${a}] - \text{prefix}[${b}] = ${prefix[a]} - ${prefix[b]} = ${prefix[a]! - prefix[b]!}`;
+    const m = 3;
+    return {
+        main: {
+            title: `Running totals: range_sum(prefix, ${i}, ${j})`,
+            gap: 'lg',
+            items: [...arrays('prefix: n + 1 running totals, prefix[0] = 0'),
+                { kind: 'value', id: 'answer', label: `range_sum(prefix, ${i}, ${j})`, tex: tex(j + 1, i), tone: 'good' }],
+            ranges: [
+                { from: 'nums.0', to: `nums.${j}`, label: `prefix[${j + 1}] = sum of nums[0..${j}]`, side: 'top', tone: 'good' },
+                { from: 'nums.0', to: `nums.${i - 1}`, label: `prefix[${i}]`, side: 'top', tone: 'warn' },
+                { from: `nums.${i}`, to: `nums.${j}`, style: 'shade', tone: 'accent' },
+            ],
+            highlights: [{ targets: `prefix.${j + 1}`, tone: 'good' }, { targets: `prefix.${i}`, tone: 'warn' }],
+            links: [
+                { from: `nums.${j}`, to: `prefix.${j + 1}`, line: 'dotted', tone: 'good' },
+                { from: `nums.${i - 1}`, to: `prefix.${i}`, line: 'dotted', tone: 'warn' },
+            ],
+            caption: `The total through nums[${j}] minus the total before nums[${i}] leaves nums[${i}..${j}] = ${sum}.`,
+        },
+        covers: {
+            // The link enters prefix[m] from above, so a caption there would sit in its way: the title says it.
+            title: `nums, and prefix below it: what prefix[${m}] covers`,
+            gap: 'lg',
+            items: arrays(''),
+            ranges: [{ from: 'nums.0', to: `nums.${m - 1}`, label: `the first ${m} numbers`, side: 'top', tone: 'accent' }],
+            pointers: [{ to: `prefix.${m}`, label: `m = ${m}`, side: 'bottom', tone: 'accent' }],
+            highlights: [{ targets: `prefix.${m}`, tone: 'accent' }],
+            links: [{ from: `nums.${m - 1}`, to: `prefix.${m}`, line: 'dotted', tone: 'accent', label: 'last index m − 1' }],
+            caption: `prefix[${m}] = ${nums.slice(0, m).join(' + ')} = ${prefix[m]}. It stops at index ${m - 1}, one before ${m}.`,
+        },
+        off: {
+            title: `range_sum(prefix, ${i}, ${j}): one index off, then fixed`,
+            gap: 'lg',
+            items: [...arrays('prefix', true),
+                { kind: 'group', id: 'results', layout: 'column', align: 'start', gap: 'sm', items: [
+                    { kind: 'value', id: 'wrong', label: 'prefix[j] − prefix[i]', tex: tex(j, i), tone: 'bad' },
+                    { kind: 'value', id: 'fixed', label: 'prefix[j + 1] − prefix[i]', tex: tex(j + 1, i), tone: 'good' },
+                ] }],
+            ranges: [{ from: `nums.${i}`, to: `nums.${j}`, label: `nums[${i}..${j}] = ${sum}`, side: 'top', tone: 'accent' }],
+            pointers: [
+                { to: `prefix.${i}`, label: 'i', side: 'bottom' },
+                { to: `prefix.${j}`, label: 'j', side: 'bottom', tone: 'bad' },
+                { to: `prefix.${j + 1}`, label: 'j + 1', side: 'bottom', tone: 'good' },
+            ],
+            highlights: [{ targets: `nums.${j}`, tone: 'bad', style: 'outline' }],
+            caption: `prefix[${j}] stops before nums[${j}], so the wrong sum misses ${nums[j]}.`,
+        },
+    };
+})();
+
 PREP['prefix-sum'] = (() => {
     const { nums, queries } = IN.prefix;
     const covers = (() => {
         const S = PREP_PREFIX_SOURCE, pr = prepColumn('prefix-indices'), text = prepText(pr);
         return prepStep('prefix-sum', {
             id: 'prefix-indices', title: 'what prefix[m] covers', description: 'prefix is one longer than nums: entry m is the sum of the first m numbers, nums[0..m − 1].',
-            file: 'prefix_indices.py', source: S, trace: prepPrefixTrace(nums),
+            file: 'prefix_indices.py', source: S, trace: prepPrefixTrace(nums), structure: PREFIX_DIAGRAMS.covers,
             sections: [
                 section(S, 'pp-size', 'One entry more than nums', 'def prefix_indices(', 'prefix = [0] * (n + 1)', { hint: 'The length, then a list of n + 1 zeros: entry 0 is the sum of no numbers.' }),
                 section(S, 'pp-fill', 'Entry m sums the first m numbers', 'for m in range(1, n + 1)', 'return prefix', { hint: 'For m from 1 to n: the last index covered is m − 1, and the entry is the one before plus that number.' }),
@@ -474,7 +542,7 @@ PREP['prefix-sum'] = (() => {
         const S = PREP_RANGE_SUM_SOURCE, pr = prepColumn('range-off-by-one'), text = prepText(pr);
         return prepStep('prefix-sum', {
             id: 'range-off-by-one', title: 'one index off, then fixed', description: 'The range sum with prefix[j] in place of prefix[j + 1]: what an off-by-one does. Then the same query fixed.',
-            file: 'range_sum_off_by_one.py', source: S, trace: prepRangeSumTrace(nums, queries),
+            file: 'range_sum_off_by_one.py', source: S, trace: prepRangeSumTrace(nums, queries), structure: PREFIX_DIAGRAMS.off,
             sections: [
                 section(S, 'pr-wrong', 'A range sum that stops one short', 'def range_sum_wrong(', 'return prefix[j] - prefix[i]', { hint: 'The total at j minus the total at i: one entry too early for a range that includes index j.' }),
                 section(S, 'pr-fixed', 'The same sum, through index j', 'def range_sum_fixed(', 'return prefix[j + 1] - prefix[i]', { hint: 'The total through index j is one entry further on.' }),
@@ -865,7 +933,7 @@ PREP['two-pointers'] = (() => {
 pattern({
     prep: PREP['prefix-sum'],
     id: 'prefix-sum', title: 'Running totals (prefix sum)', file: 'prefix_sum.py', source: PREFIX_SOURCE,
-    runTitle: 'Range sums from running totals (build_prefix, range_sum)',
+    runTitle: 'Range sums from running totals (build_prefix, range_sum)', structure: PREFIX_DIAGRAMS.main,
     input: { nums: IN.prefix.nums }, trace: prefixSumTrace(IN.prefix.nums, IN.prefix.queries),
     sections: [
         section(PREFIX_SOURCE, 'p-start', 'Start from the empty sum', 'def build_prefix(', 'prefix = [0]', {
@@ -1018,10 +1086,107 @@ function subarraySumProof(nums: number[], T: number) {
     };
 }
 
+/**
+ * Structure diagrams for the hash-map files, each at its telling moment: Two Sum the moment the partner is found
+ * (and subarray_sum at its last number), the dict read both ways, and the pitfall finding the number itself.
+ */
+function hashMapDiagrams(nums: number[], target: number, sums: number[], sumTarget: number) {
+    // Two Sum up to the hit: what seen holds then, and who the partner is.
+    const seen = new Map<number, number>();
+    let hit = -1;
+    for (const [i, x] of nums.entries()) { if (seen.has(target - x)) { hit = i; break; } seen.set(x, i); }
+    const x = nums[hit]!, other = target - x, partner = seen.get(other)!;
+    const entries = (m: Map<number, number>, tone?: (k: number) => string | undefined) =>
+        [...m].map(([key, value]) => ({ key, value, ...(tone?.(key) ? { tone: tone(key) } : {}) }));
+    // subarray_sum at its last number: the counts of running sums before it, and the one it looks up.
+    const count = new Map<number, number>([[0, 1]]);
+    let run = 0, found = 0;
+    const runs: number[] = [];
+    sums.forEach((v, k) => {
+        run += v;runs.push(run);
+        if (k < sums.length - 1) { found += count.get(run - sumTarget) ?? 0; count.set(run, (count.get(run) ?? 0) + 1); }
+    });
+    const want = run - sumTarget, more = count.get(want) ?? 0, last = sums.length - 1;
+    const twice = nums[1]! * 2;
+    return {
+        main: {
+            title: 'Remember what you have seen',
+            gap: 'lg',
+            // Visual Cue: the inputs show from the start; the rest appears as the learner's code builds it.
+            given: ['nums', 'target', 'sums', 'sum_target'],
+            items: [
+                // seen sits over nums, so each stored index points straight down at its number; labels go
+                // left to keep that way clear.
+                { kind: 'group', id: 'two_sum', function: 'two_sum', frame: true, title: `two_sum(nums, ${target})`, layout: 'grid', gap: 'md', items: [
+                    { kind: 'map', id: 'seen', label: 'seen', header: ['number', 'index'], dir: 'row', at: [0, 0],
+                        entries: entries(seen, k => (k === other ? 'good' : undefined)) },
+                    { kind: 'value', id: 'other', label: 'other', tex: `${target} - ${x} = ${other}`, tone: 'accent', at: [1, 0] },
+                    { kind: 'array', id: 'nums', label: 'nums', labelAt: 'left', items: nums, at: [0, 1] },
+                    { kind: 'value', id: 'target', label: 'target', value: target, at: [1, 1] },
+                    { kind: 'value', id: 'answer', label: 'return', value: `[${partner}, ${hit}]`, tone: 'good', at: [1, 2] },
+                ] },
+                { kind: 'group', id: 'subarray_sum', function: 'subarray_sum', frame: true, title: `subarray_sum(nums, ${sumTarget})`, layout: 'grid', gap: 'md', items: [
+                    { kind: 'array', id: 'sums', label: 'nums', labelAt: 'left', items: sums, at: [0, 0] },
+                    { kind: 'value', id: 'sum_target', label: 'target', value: sumTarget, at: [1, 0] },
+                    { kind: 'array', id: 'runs', label: 'running_sum', labelAt: 'left', items: runs, indices: false, at: [0, 1] },
+                    { kind: 'value', id: 'want', label: 'look up', tex: `${run} - ${sumTarget} = ${want}`, tone: 'accent', at: [1, 1] },
+                    { kind: 'map', id: 'count', label: 'count', header: ['running sum', 'times seen'], dir: 'row', at: [0, 2],
+                        entries: entries(count, k => (k === want ? 'good' : undefined)) },
+                    { kind: 'value', id: 'found', label: 'subarray_count', tex: `${found} + ${more} = ${found + more}`, tone: 'good', at: [1, 2] },
+                ] },
+            ],
+            // No pointer under nums: it would land outside the two_sum frame; the highlight marks i.
+            highlights: [{ targets: [`nums.${hit}`, `runs.${last}`], tone: 'accent' }, { targets: `nums.${partner}`, tone: 'good' }],
+            links: [
+                { id: 'lookup', from: 'other', to: `seen.${other}.key`, label: 'other in seen?', tone: 'accent' },
+                { id: 'partner', from: `seen.${other}.value`, to: `nums.${partner}`, line: 'dotted', tone: 'good' },
+                ...(more ? [{ id: 'count_lookup', from: 'want', to: `count.${want}.key`, tone: 'accent' }] : []),
+            ],
+            caption: `${x} needs ${other}, seen at index ${partner}: one lookup instead of a second loop. subarray_sum counts earlier running sums the same way.`,
+        },
+        lookup: {
+            title: 'seen: number → index',
+            gap: 'lg',
+            given: ['nums'],
+            // seen over nums: each stored index points down at its number without crossing a key.
+            items: [
+                { kind: 'map', id: 'seen', label: 'seen', header: ['number', 'index'], dir: 'row',
+                    entries: [...nums.entries()].map(([i, v]) => ({ key: v, value: i, ...(i === 1 ? { tone: 'accent' } : {}) })) },
+                { kind: 'array', id: 'nums', label: 'nums', labelAt: 'left', items: nums },
+                { kind: 'group', id: 'asks', layout: 'row', gap: 'lg', items: [
+                    { kind: 'value', id: 'stored', label: `${nums[1]} in seen`, value: 'True', tone: 'good' },
+                    { kind: 'value', id: 'index', label: `seen[${nums[1]}]`, value: 1, tone: 'accent' },
+                    { kind: 'value', id: 'wrong', label: '1 in seen', value: String(nums.includes(1) ? 'True' : 'False'), tone: 'bad' },
+                ] },
+            ],
+            links: [{ from: `seen.${nums[1]}.value`, to: 'nums.1', line: 'dotted', tone: 'accent', label: 'the value is where it sits' }],
+            caption: '"in" asks about keys: numbers. An index is not a key.',
+        },
+        early: {
+            title: `two_sum_too_early(nums, ${twice}): recorded before the lookup`,
+            gap: 'lg',
+            given: ['nums'],
+            items: [
+                { kind: 'map', id: 'seen', label: 'seen', header: ['number', 'index'], dir: 'row', entries: [{ key: nums[0], value: 0 }, { key: nums[1], value: 1, tone: 'bad' }] },
+                { kind: 'array', id: 'nums', label: 'nums', labelAt: 'left', items: nums },
+                { kind: 'group', id: 'asks', layout: 'row', gap: 'lg', items: [
+                    { kind: 'value', id: 'other', label: 'other', tex: `${twice} - ${nums[1]} = ${nums[1]}`, tone: 'accent' },
+                    { kind: 'value', id: 'answer', label: 'return', value: '[1, 1]', tone: 'bad' },
+                ] },
+            ],
+            pointers: [{ to: 'nums.1', label: 'i', side: 'bottom', tone: 'accent' }],
+            highlights: [{ targets: 'nums.1', tone: 'bad' }],
+            links: [{ from: `seen.${nums[1]}.value`, to: 'nums.1', line: 'dotted', tone: 'bad', label: 'itself' }],
+            caption: `${nums[1]} finds its own entry: the same index twice. Look the partner up before recording the number.`,
+        },
+    };
+}
+
 // ── Hash map: Two Sum, then subarrays summing to target, both remembering what they have seen in a dict ──
 (() => {
     const { nums, target, sums, sumTarget } = IN.hashMap;
     const twoSum = twoSumTrace(nums, target), sub = subarraySumTrace(sums, sumTarget);
+    const DIAGRAMS = hashMapDiagrams(nums, target, sums, sumTarget);
     const L1 = (t: string) => hashLine('two_sum', t), L2 = (t: string) => hashLine('subarray_sum', t);
     const ref = (line: number) => ({ file: 'hash-map', line });
     const S = (id: string, title: string, start: string, end: string | null, extra: { hint?: string; prompt?: string }) =>
@@ -1076,7 +1241,7 @@ function subarraySumProof(nums: number[], T: number) {
             const P = PREP_DICT_SOURCE, pr = prepColumn('dict-lookup'), text = (id: string, at: number[], hl?: string) => label(id, pr(`${id}Text`), at, undefined, hl);
             return prepStep('hash-map', {
                 id: 'dict-lookup', title: 'what a dict remembers', description: 'seen maps each number to its index: the number is the key, and "in" asks about keys.',
-                file: 'dict_lookup.py', source: P, trace: prepDictTrace(nums),
+                file: 'dict_lookup.py', source: P, trace: prepDictTrace(nums), structure: DIAGRAMS.lookup,
                 sections: [
                     section(P, 'pd-fill', 'Store each number with its index', 'def dict_lookup(', 'seen[num] = i', { hint: 'An empty dict, then for each index and number: the number is the key, the index the value.' }),
                     section(P, 'pd-ask', 'Ask it by number', 'num = nums[1]', 'return index', { hint: 'Take a number, ask whether it is stored, read where; then ask with an index instead, to see it miss.' }),
@@ -1107,7 +1272,7 @@ function subarraySumProof(nums: number[], T: number) {
             const hit = `${pr('cond')} == 1`;
             return prepStep('hash-map', {
                 kind: 'pitfall', id: 'two-sum-too-early', title: 'recording before the lookup', description: 'Two Sum with the number recorded before its partner is looked up: it can find itself.',
-                file: 'two_sum_too_early.py', source: P, trace: pitfallTwoSumTrace(nums, twice),
+                file: 'two_sum_too_early.py', source: P, trace: pitfallTwoSumTrace(nums, twice), structure: DIAGRAMS.early,
                 sections: [
                     section(P, 'pe-wrong', 'Record first, then look up', 'def two_sum_too_early(', 'return []', { hint: 'For each number: store it, work out its partner, then look the partner up.' }),
                 ],
@@ -1137,7 +1302,7 @@ function subarraySumProof(nums: number[], T: number) {
     })();
     pattern({
         prep: prep.before, after: prep.after,
-        id: 'hash-map', title: "Remember what you've seen (hash map)", file: 'hash_map.py', source: HASH_MAP_SOURCE,
+        id: 'hash-map', title: "Remember what you've seen (hash map)", file: 'hash_map.py', source: HASH_MAP_SOURCE, structure: DIAGRAMS.main,
         input: { nums, target, sums, sumTarget }, trace: twoSum,
         sections: [
             S('ts-init', 'Nothing seen yet', 'def two_sum(', 'seen = {}', {

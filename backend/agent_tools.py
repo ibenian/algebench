@@ -445,12 +445,18 @@ PRESENT_WALKTHROUGH_TOOL_DECL = types.FunctionDeclaration(
         "somewhere); answer in text only what the view can't show (a general concept, small talk, a request for code "
         "or a definition). It is also how to WRITE or DRAW over the view while the presenter is on: a request to "
         "write something on the scratchpad, show a calculation, or draw an arrow goes here (say what to write and "
-        "where in `question`), not to set_info_overlay. The walk-through speaks the whole answer, so when you call "
-        "it, write at most one short sentence yourself, never the explanation."),
+        "where in `question`), not to set_info_overlay. It can also play a short ANIMATION of data structures (an "
+        "array insert shifting each element, a stack's pushes and pops, a hash map's puts and lookups, a heap "
+        "sifting, two alternatives compared), each operation moving as it really works and narrated: when the user "
+        "asks to animate, to see an operation happen, or for a visual dry run, ask for an animation in `question` (in "
+        "those words, \"animate ...\"), never for drawings or arrows instead. Animations are not only for code or for "
+        "what is on screen: any idea where data changes (a lock table, a waiting queue, a conflict graph, a cache) "
+        "can be animated on its own small example, in any lesson, about any topic the user asks for. The walk-through speaks the whole "
+        "answer, so when you call it, write at most one short sentence yourself, never the explanation."),
     parameters=types.Schema(
         type="OBJECT",
         properties={
-            "question": types.Schema(type="STRING", description="What to present: the user's question, made self-contained if it refers back to earlier turns. Keep how the user asked for it to be shown: asked to draw, it says to draw it on the scratchpad; asked for the scene, on the scene. Without that the walk-through may only point and step through the run. When the Session Contributors section lists AI contributors (unmuted ones take part in walk-throughs too) and the user speaks to one of them (asks the Curious Student to explain, lets the Skeptic answer), keep that in the question: who is to explain or answer."),
+            "question": types.Schema(type="STRING", description="What to present: the user's question, made self-contained if it refers back to earlier turns. Keep how the user asked for it to be shown: asked to draw, it says to draw it on the scratchpad; asked for the scene, on the scene; asked to animate (or to see it happen, a visual dry run), it says to animate it. Without that the walk-through may only point and step through the run. When the Session Contributors section lists AI contributors (unmuted ones take part in walk-throughs too) and the user speaks to one of them (asks the Curious Student to explain, lets the Skeptic answer), keep that in the question: who is to explain or answer."),
             "code": types.Schema(type="STRING", enum=["off", "with", "only"], description=(
                 "Whether the walk-through also points at the lesson's code (the Code panel on the left: it is brought "
                 "into view and scrolled to each line pointed at). Only when the lesson has code (Active Code in the "
@@ -735,6 +741,71 @@ def active_code_section(code):
     return state_line, block
 
 
+STRUCTURE_MAX_CHARS = 12_000
+
+
+def structure_section(structure):
+    """Structure diagrams (runtime.structure, from structure/ask-message.ts): ``(state_lines, block)``, or None.
+
+    A diagram on screen (the Code panel's Structure tab, or Visual Cue in Type along) goes in whole, so the tutor can
+    answer about it; in Visual Cue, only what the learner has revealed is theirs to see, and the tutor is told so. A
+    diagram that is not on screen is only named, with where to open it: the tutor never describes what the learner
+    can't see, and asks them to open it first."""
+    if not isinstance(structure, dict):
+        return None
+    state, blocks = [], []
+    for s in [x for x in (structure.get('visible') or []) if isinstance(x, dict)][:2]:
+        path, where = str(s.get('path') or '')[:200], str(s.get('where') or 'the Code panel')[:120]
+        diagram = json.dumps(s.get('diagram'), ensure_ascii=False, separators=(',', ':'))[:STRUCTURE_MAX_CHARS]
+        state.append(f"- **Structure diagram on screen:** `{path}`, in {where}. It is under Structure Diagram below.")
+        note = ''
+        mode = s.get('mode')
+        if mode in ('hidden', 'partial'):
+            revealed = [str(r)[:80] for r in (s.get('revealed') or [])[:200] if isinstance(r, str)]
+            note = ("\nThis is Visual Cue: the learner reveals the diagram element by element as their code builds it. "
+                    f"They see ONLY these elements now (and what each contains): {', '.join(revealed) or 'none yet'}"
+                    + ("; the rest shows only as silhouettes, outlines without any text" if mode == 'partial' else
+                       "; the rest is hidden") + ". Answer about what they see. Never describe, name or quote a part "
+                    "they can't see yet: it is theirs to build. If they ask what comes next, point them to the Hint "
+                    "button or the Full view rather than telling them.")
+        blocks.append(f"\n## Structure Diagram\n`{path}` as drawn in {where} (the lesson's diagram JSON: shapes, their "
+                      f"element addresses, links, pointers, ranges).{note}\n```json\n{diagram}\n```")
+    shown = {str(x.get('path')) for x in (structure.get('visible') or []) if isinstance(x, dict)}
+    for a in [x for x in (structure.get('available') or []) if isinstance(x, dict)][:4]:
+        path = str(a.get('path') or '')[:200]
+        if not path or path in shown:
+            continue
+        shown.add(path)
+        where = str(a.get('where') or "the Code panel's Structure tab")[:120]
+        state.append(f"- A structure diagram of `{path}` exists but is NOT on screen (open it in {where}). Don't describe "
+                     "it; if the user asks about it, tell them to open it first.")
+    if not state:
+        return None
+    return state, '\n'.join(blocks)
+
+
+ANIMATION_MAX_CHARS = 6_000
+
+
+def animation_section(animations):
+    """Animation cards on screen (runtime.animations, from structure/animation-present.ts): ``(state_lines, block)``,
+    or None. Each is an illustration on a small example, told in words: its steps with where it is now, and what it
+    draws now, so the tutor can talk about what the learner is watching."""
+    if not isinstance(animations, list):
+        return None
+    state, blocks = [], []
+    for a in [x for x in animations if isinstance(x, dict)][:2]:
+        title, brief = str(a.get('title') or 'Animation')[:200], str(a.get('brief') or '')[:ANIMATION_MAX_CHARS]
+        if not brief:
+            continue
+        state.append(f"- **Animation on screen:** \"{title}\". It is under Animation below.")
+        blocks.append(f"\n## Animation\nAn animation card the learner has on screen (an illustration, not their code "
+                      f"running).\n```text\n{brief}\n```")
+    if not state:
+        return None
+    return state, '\n'.join(blocks)
+
+
 def build_system_prompt(context, agent_memory=None):
     """Build system prompt with full visualization context."""
     parts = ["You are an AI math tutor embedded in an interactive 3D linear algebra visualization.\n",
@@ -784,6 +855,12 @@ def build_system_prompt(context, agent_memory=None):
     parts.append("## Current State\n*This entire system prompt is rebuilt fresh on every user message. Always trust it over chat history for scene, step, camera, sliders, and all UI state. If chat history contradicts STATE, ignore history and follow STATE.*")
     if context.get('lessonTitle'):
         parts.append(f"- Lesson: {context['lessonTitle']}")
+    moved = str(runtime.get('movedFromLesson') or '')[:200]
+    if moved and moved != context.get('lessonTitle'):
+        parts.append(f"- **The learner has moved to this lesson since the earlier turns:** those were in the lesson "
+                     f"\"{moved}\". A request that doesn't name its topic (\"explain\", \"explain it\", \"animate it\", "
+                     "\"this\") is about this lesson and what is on screen now, not the earlier topic. Go back to the "
+                     "earlier topic only when the user names it.")
     scene_num = context.get('sceneNumber', 1)  # 1-based
     total_scenes = context.get('totalScenes', '?')
     if scene.get('title'):
@@ -873,6 +950,12 @@ def build_system_prompt(context, agent_memory=None):
     active_code = active_code_section(runtime.get('activeCode'))
     if active_code:
         parts.append(active_code[0])
+    structure = structure_section(runtime.get('structure'))
+    if structure:
+        parts.extend(structure[0])
+    animation = animation_section(runtime.get('animations'))
+    if animation:
+        parts.extend(animation[0])
 
     # >>> USER VIEWING — emphasized last so it's the freshest line in
     # the agent's context window. Composite of main viewport (scene /
@@ -888,6 +971,10 @@ def build_system_prompt(context, agent_memory=None):
 
     if active_code:
         parts.append(active_code[1])
+    if structure and structure[1]:
+        parts.append(structure[1])
+    if animation and animation[1]:
+        parts.append(animation[1])
 
     # Scene tree for navigation
     if context.get('sceneTree'):

@@ -1,0 +1,864 @@
+/**
+ * Structural diagrams, animated: a short explanation played over a small scene of data structures (Animation
+ * Presentation, docs/structure-animation.md). Pure: no DOM. The view (animation-view.ts) draws what this plans.
+ *
+ * An animation is a scene (a structure diagram, as authored: model.ts) and narrated steps. Each step may jump to a
+ * state saved earlier (`go`), then performs semantic actions on the scene's data structures (`insert` into an array,
+ * `push` on a stack, `put` in a map, `highlight` something), then may save the state it reaches (`save`). The AI says
+ * WHAT happens; this module decides HOW it looks, as a sequence of logical states (frames), each entered:
+ *
+ * - `seq`: one piece of the operation's work, in its turn (an array element shifted right to make room);
+ * - `together`: a change of no particular order (a highlight, a layout adjusting to an entry added to a hash map);
+ * - `jump`: a state restored or set directly (back to a fork point): nothing evolved into it.
+ *
+ * Complexity-aware: an operation's frames show the work it does. Inserting into an array shifts each element after
+ * the insertion point, one at a time, last first; appending (with room) only places the new element; a hash map's
+ * put adds its entry at once. Abstraction-aware: a hash map has no buckets here, a set no hashing; only the
+ * operation's meaning at the level the explanation is about.
+ *
+ * Everything an animation is given is untrusted (AI-written): actions come from a fixed set, targets must name
+ * shapes of the scene, numbers are bounded, text is capped, and what is unsound is skipped and listed, never thrown.
+ * The scene is a copy: the lesson's own diagram is never touched.
+ */
+import {TONES, type Tone, isEllipsis} from './model.js';
+
+export const ANIM_LIMITS = {steps: 30, actions: 8, frames: 260, items: 24, text: 40, say: 500, states: 12};
+
+type Raw = Record<string, unknown>;
+const isObj = (v: unknown): v is Raw => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/** How a frame is entered: a piece of sequential work, a change at once, or a state set directly. */
+export type Via = 'seq' | 'together' | 'jump';
+/** One logical state of the scene, and how it is reached. */
+export interface Frame { diagram: Raw; hidden: string[]; via: Via; ms: number; fx?: Fx[]; work?: Work | null }
+
+/**
+ * What a frame's change looks like, beyond moving and fading: drawn by the view, chosen here by what the operation
+ * means. `targets` are element addresses (`nums.v3`) or, for `miss`, a shape's id.
+ * - land: a new element arrives (from `dir`: above by default), and glows as it settles;
+ * - leave: a removed element goes (towards `dir`), not just fades;
+ * - flash: a value changed in place: a glow and a ripple;
+ * - probe: reached directly (by index, by key): a ring closes in on it, no path to it;
+ * - miss: looked for and not there: the shape shakes;
+ * - hop: moved one place as a piece of work (an insert's shift): lifted over, not slid;
+ * - arc: two exchanged (a swap): they pass each other on arcs;
+ * - pulse: attention, nothing changed.
+ */
+export type FxKind = 'land' | 'leave' | 'flash' | 'probe' | 'miss' | 'hop' | 'arc' | 'pulse';
+export interface Fx { kind: FxKind; targets: string[]; dir?: 'up' | 'down' | 'left' | 'right' }
+/** The work of the operation under way, counted as it is done: `count` `unit`s so far, and what that costs. */
+export interface Work { op: string; unit: string; count: number; cost: string }
+
+export interface Action {
+    op: string;
+    /** The shape (or element, for highlight and friends) acted on. */
+    target: string;
+    /** More targets, for highlight, compare, show, hide. */
+    targets: string[];
+    index: number | null;
+    index2: number | null;
+    value: string;
+    key: string;
+    tone?: Tone;
+    /** The target's values expected after the step (an array's cells): checked, and authoritative when they differ. */
+    expect: string[] | null;
+}
+export interface AnimStep { say: string; speaker?: string; actions: Action[]; save?: string; go?: string }
+export interface Animation { title?: string; scene: Raw; steps: AnimStep[] }
+
+/** A planned animation: its frames (the first is the scene as it starts), and each step's span of them. */
+export interface Plan {
+    title?: string;
+    frames: Frame[];
+    /** Step i shows frames `from`+1 .. `to` (`from` is where it starts; equal when it changes nothing). */
+    steps: {say: string; speaker?: string; from: number; to: number; save?: string; go?: string}[];
+    problems: string[];
+    /** What it was planned from: the scene and steps (shown as JSON, copied, kept when pinned). */
+    source?: Animation;
+}
+
+// ── The operations, by kind of structure ──
+
+/** Shape kinds whose elements are a list of items. */
+const SEQUENCES = new Set(['array', 'stack', 'queue', 'deque', 'set', 'list', 'heap']);
+/** What each kind can do (beyond the generic actions every scene has). */
+export const OPERATIONS: Record<string, readonly string[]> = {
+    array: ['insert', 'append', 'remove', 'update', 'swap', 'access', 'copy', 'set_values'],
+    stack: ['push', 'pop', 'peek', 'set_values'],
+    queue: ['enqueue', 'dequeue', 'peek', 'set_values'],
+    deque: ['push_front', 'push_back', 'pop_front', 'pop_back', 'peek', 'set_values'],
+    set: ['add', 'remove', 'has', 'set_values'],
+    map: ['put', 'remove', 'get', 'set_values'],
+    table: ['insert', 'select', 'update', 'delete'],
+    list: ['insert', 'append', 'remove', 'traverse', 'set_values'],
+    heap: ['push', 'pop', 'peek', 'set_values'],
+    graph: ['visit', 'add_edge', 'remove_edge', 'traverse'],
+    tree: ['visit'],
+    value: ['set'],
+    text: ['set'],
+};
+/** Actions on any element of the scene: attention, not data. */
+export const GENERIC = ['highlight', 'unhighlight', 'compare', 'show', 'hide', 'note', 'none'] as const;
+
+const MS = {seq: 520, together: 420, jump: 380, mark: 380};
+
+/** The working state: the scene (a copy, mutated as it plays), what is hidden, and the frames so far. */
+class Player {
+    diagram: Raw;
+    hidden = new Set<string>();
+    frames: Frame[] = [];
+    problems: string[] = [];
+    /** Marks of the operation under way (the element being moved, the entry found), cleared once it is done. */
+    passing: {targets: string[]; tone: Tone}[] = [];
+    private ids = 0;
+    /** Element counts reached by each sequence, for room reserved up front (nothing moves when one grows). */
+    reach = new Map<string, number>();
+    /** Effects for the next frame, and the work of the operation under way (kept until another begins). */
+    pending: Fx[] = [];
+    work: Work | null = null;
+
+    constructor(scene: Raw) {
+        this.diagram = structuredClone(scene);
+        // Room grows to the right and down: a structure growing never moves what is beside it.
+        if (this.diagram.align === undefined) this.diagram.align = 'start';
+        this.walk(this.diagram.items, s => this.prepare(s));
+    }
+    fresh(prefix = 'v'): string { return `${prefix}${++this.ids}`; }
+
+    walk(items: unknown, f: (s: Raw) => void): void {
+        if (!Array.isArray(items)) return;
+        for (const s of items) if (isObj(s)) { f(s);if (s.kind === 'group') this.walk(s.items, f); }
+    }
+    shape(id: string): Raw | null {
+        let found: Raw | null = null;
+        this.walk(this.diagram.items, s => { if (!found && s.id === id) found = s; });
+        return found;
+    }
+    /** Every element named for good: an item keeps its id as it moves, so the view follows it. */
+    prepare(s: Raw): void {
+        if (SEQUENCES.has(String(s.kind))) {
+            s.items = (Array.isArray(s.items) ? s.items : []).slice(0, ANIM_LIMITS.items).map(it => this.item(it));
+            this.grew(s);
+        }
+        if (s.kind === 'table') {
+            // Rows named for good (a "…" row too, so it moves with the rows around it), cells as plain values.
+            s.rows = (Array.isArray(s.rows) ? s.rows : []).slice(0, ANIM_LIMITS.items).map(r => {
+                if (isEllipsis(r)) return {id: this.fresh('m'), cells: [], more: true};
+                const o: Raw = isObj(r) ? r : {cells: r};
+                return {id: typeof o.id === 'string' ? o.id : this.fresh('r'), cells: Array.isArray(o.cells) ? o.cells.map(c => isObj(c) ? c.value ?? '' : c) : [], ...(o.tone ? {tone: o.tone} : {})};
+            });
+        }
+        if (s.kind === 'map') {
+            s.entries = (Array.isArray(s.entries) ? s.entries : []).slice(0, ANIM_LIMITS.items).map(e => {
+                const o: Raw = isObj(e) ? {...e} : {key: e};
+                return {id: typeof o.id === 'string' ? o.id : this.fresh('k'), key: o.key ?? '', value: o.value ?? ''};
+            });
+            this.grew(s);
+        }
+    }
+    item(v: unknown): Raw {
+        if (isObj(v) && typeof v.kind !== 'string') return {...v, id: typeof v.id === 'string' ? v.id : this.fresh()};
+        return {id: this.fresh(), value: v};
+    }
+    grew(s: Raw): void {
+        const n = (Array.isArray(s.items) ? s.items : Array.isArray(s.entries) ? s.entries : []).length;
+        this.reach.set(String(s.id), Math.max(this.reach.get(String(s.id)) ?? 0, n));
+    }
+
+    /** The scene as it is now, as a frame entered `via`. */
+    frame(via: Via, ms = MS[via]): void {
+        if (this.frames.length >= ANIM_LIMITS.frames) {
+            if (this.frames.length === ANIM_LIMITS.frames) this.problems.push(`more than ${ANIM_LIMITS.frames} frames; the rest are left out`);
+            return;
+        }
+        const d = structuredClone(this.diagram);
+        const marks = this.passing.map(p => ({targets: p.targets, tone: p.tone}));
+        d.highlights = [...(Array.isArray(d.highlights) ? d.highlights : []), ...marks];
+        this.frames.push({diagram: d, hidden: [...this.hidden], via, ms, ...(this.pending.length ? {fx: this.pending} : {}), work: this.work ? {...this.work} : null});
+        this.pending = [];
+        this.walk(this.diagram.items, s => { if (SEQUENCES.has(String(s.kind)) || s.kind === 'map') this.grew(s); });
+    }
+    /** Mark something for the operation under way (shown in the frames until `settle`). */
+    pass(targets: string[], tone: Tone): void { this.passing.push({targets: this.expand(targets), tone}); }
+    /** A whole sequence or map marked is each of its elements marked (not the room reserved for it to grow). */
+    expand(targets: string[]): string[] {
+        return targets.flatMap(t => {
+            const s = this.shape(t);
+            const list = s && (SEQUENCES.has(String(s.kind)) || s.kind === 'map') ? (s.items ?? s.entries) as Raw[] : null;
+            return list?.length ? list.filter(it => !isSlot(it)).map(it => `${t}.${it.id}`) : [t];
+        });
+    }
+    settle(): void { this.passing = []; }
+    /** An effect on the next frame. */
+    fx(kind: FxKind, targets: string[], dir?: Fx['dir']): void { this.pending.push({kind, targets, ...(dir ? {dir} : {})}); }
+    /** An operation starts: its work counted from nought, in `unit`s, at `cost`. */
+    begin(op: string, unit: string, cost: string): void { this.work = {op, unit, count: 0, cost}; }
+    /** One unit of its work done. */
+    tick(): void { if (this.work) this.work.count++; }
+
+    snapshot(): {diagram: Raw; hidden: string[]} { return {diagram: structuredClone(this.diagram), hidden: [...this.hidden]}; }
+    restore(s: {diagram: Raw; hidden: string[]}): void { this.diagram = structuredClone(s.diagram);this.hidden = new Set(s.hidden); }
+}
+
+const SLOT = '__slot';
+/** An empty cell: room made for an element (an array's gap while it shifts). */
+const slot = (p: Player): Raw => ({id: `${SLOT}${p.fresh('')}`, value: ''});
+const isSlot = (it: unknown) => isObj(it) && typeof it.id === 'string' && it.id.startsWith(SLOT);
+const valueOf = (it: unknown): string => isObj(it) ? String(it.value ?? '') : String(it ?? '');
+const num = (v: string): number | null => v.trim() !== '' && Number.isFinite(Number(v)) ? Number(v) : null;
+/** a before b in the heap's order (numbers as numbers, else as text). */
+const before = (a: string, b: string, max: boolean): boolean => {
+    const x = num(a), y = num(b);
+    const lt = x !== null && y !== null ? x < y : a < b;
+    return max ? !lt && a !== b : lt;
+};
+
+/** Run one action on the scene, adding its frames. False (and a problem) when it can't be done. */
+function act(p: Player, a: Action, where: string): boolean {
+    const fail = (why: string) => { p.problems.push(`${where}: ${a.op}${a.target ? ` on "${a.target}"` : ''}: ${why}`);return false; };
+    const tone = a.tone;
+    // Generic: attention on any element, no data changed.
+    if ((GENERIC as readonly string[]).includes(a.op)) {
+        const targets = [...(a.target ? [a.target] : []), ...a.targets];
+        const hl = (p.diagram.highlights = Array.isArray(p.diagram.highlights) ? p.diagram.highlights : []) as Raw[];
+        switch (a.op) {
+            case 'none': return true;
+            case 'highlight':
+                if (!targets.length) return fail('nothing to highlight');
+                hl.push({targets: p.expand(targets), tone: tone ?? 'accent'});p.fx('pulse', p.expand(targets));p.frame('together', MS.mark);return true;
+            case 'unhighlight':
+                {
+                    const off = new Set(p.expand(targets));
+                    p.diagram.highlights = targets.length ? hl.map(h => ({...h, targets: (h.targets as string[]).filter(t => !off.has(t))})).filter(h => (h.targets as string[]).length) : [];
+                }
+                p.frame('together', MS.mark);return true;
+            case 'compare':
+                if (targets.length < 2) return fail('needs two targets to compare');
+                p.pass(targets, tone ?? 'warn');p.fx('pulse', p.expand(targets));p.frame('together', MS.mark);return true;
+            case 'show': case 'hide':
+                if (!targets.length) return fail('nothing to show or hide');
+                for (const t of targets) if (a.op === 'hide') p.hidden.add(t);else p.hidden.delete(t);
+                p.frame('together');return true;
+            case 'note': {
+                const s = p.shape(a.target);
+                if (!s) return fail('no such shape');
+                if (a.value) s.note = a.value;else delete s.note;
+                p.frame('together', MS.mark);return true;
+            }
+        }
+    }
+    const s = p.shape(a.target);
+    if (!s) return fail('no such shape in the scene');
+    const kind = String(s.kind);
+    if (a.op === 'set_values') {
+        // A state set directly, on any shape: the values become these, each element keeping its name where its value stays.
+        const vals = a.expect ?? (a.value ? a.value.split(',').map(v => v.trim()).filter(v => v !== '') : null);
+        if (!vals) return fail('no values given');
+        setValues(p, s, vals);p.frame('together');return true;
+    }
+    // A value's `update` (what the model reaches for, as on an array cell) is its `set`.
+    if ((kind === 'value' || kind === 'text') && (a.op === 'update' || a.op === 'put')) a = {...a, op: 'set'};
+    if (!(OPERATIONS[kind] ?? []).includes(a.op)) return fail(`a ${kind} can't ${a.op} (it can ${(OPERATIONS[kind] ?? []).join(', ') || 'nothing'})`);
+    const id = String(s.id);
+    const items = (s.items ?? s.entries) as Raw[];
+    const at = (k: number) => `${id}.${(items[k] as Raw).id}`;
+    const idx = (v: number | null, max: number) => v !== null && Number.isInteger(v) && v >= 0 && v <= max ? v : null;
+
+    if (kind === 'value' || kind === 'text') {
+        if (kind === 'value') s.value = a.value;else s.text = a.value;
+        p.pass([id], tone ?? 'accent');p.fx('flash', [id]);p.frame('together');p.settle();return true;
+    }
+    if (kind === 'graph' || kind === 'tree') {
+        const edges = (s.edges = Array.isArray(s.edges) ? s.edges : []) as unknown[];
+        if (a.op === 'visit') { const n = `${id}.${a.value || a.key}`;p.pass([n], tone ?? 'accent');p.fx('flash', [n]);p.frame('together', MS.mark);return true; }
+        if (a.op === 'traverse') {
+            const path = a.targets.length ? a.targets : a.value.split(',').map(x => x.trim()).filter(Boolean);
+            if (!path.length) return fail('no nodes to traverse');
+            for (const n of path) { p.pass([`${id}.${n}`], tone ?? 'accent');p.fx('flash', [`${id}.${n}`]);p.frame('seq'); }
+            return true;
+        }
+        const [from, to] = [a.key, a.value];
+        if (!from || !to) return fail('needs `key` (from) and `value` (to)');
+        if (a.op === 'add_edge') { edges.push([from, to]);p.pass([`${id}.${from}-${to}`], tone ?? 'accent');p.frame('together');p.settle();return true; }
+        const k = edges.findIndex(e => Array.isArray(e) ? e[0] === from && e[1] === to : isObj(e) && e.from === from && e.to === to);
+        if (k < 0) return fail(`no edge ${from}-${to}`);
+        p.pass([`${id}.${from}-${to}`], 'bad');p.frame('together', MS.mark);p.settle();
+        edges.splice(k, 1);p.frame('together');return true;
+    }
+    if (kind === 'table') return tableAct(p, s, a, tone, fail);
+    if (kind === 'map') {
+        const key = a.key || a.value;
+        const k = items.findIndex(e => String(e.key) === key);
+        switch (a.op) {
+            case 'put': {
+                // An entry added or its value replaced, at once: no other entry does any work (a layout adjusting
+                // to room is not work, so it isn't shown in steps).
+                p.begin('put', 'step', 'O(1) average');p.tick();
+                if (k >= 0) { items[k]!.value = a.value;p.pass([at(k)], tone ?? 'accent');p.fx('flash', [at(k)]); }
+                else { items.push({id: p.fresh('k'), key, value: a.value});p.pass([at(items.length - 1)], tone ?? 'good');p.fx('land', [at(items.length - 1)]); }
+                p.frame('together');return true;
+            }
+            case 'get':
+                // Found by its key directly (no scan): the entry lights, or the map says it isn't there.
+                p.begin('get', 'step', 'O(1) average');p.tick();
+                if (k >= 0) { p.pass([at(k)], tone ?? 'good');p.fx('probe', [at(k)]); } else { p.pass([id], 'bad');p.fx('miss', [id]); }
+                p.frame('together', MS.mark);return true;
+            case 'remove': {
+                if (k < 0) return fail(`no key "${key}"`);
+                p.begin('remove', 'step', 'O(1) average');p.tick();
+                const gone = at(k);
+                p.pass([gone], 'bad');p.fx('probe', [gone]);p.frame('together', MS.mark);p.settle();
+                items.splice(k, 1);p.fx('leave', [gone], 'up');p.frame('together');return true;
+            }
+        }
+    }
+    // A sequence.
+    const n = items.filter(it => !isSlot(it)).length;
+    const newItem = () => ({id: p.fresh(), value: a.value});
+    /** Room made at position i by shifting each element after it one place right, last first: the work an insert does. */
+    const openGap = (i: number) => {
+        items.push(slot(p));p.frame('together');
+        for (let k = items.length - 2; k >= i; k--) {
+            const mv = at(k);
+            p.pass([mv], 'warn');
+            [items[k], items[k + 1]] = [items[k + 1]!, items[k]!];
+            p.tick();p.fx('hop', [mv]);p.frame('seq');p.settle();
+        }
+    };
+    /** The gap at position i closed by shifting each element after it one place left, first first. */
+    const closeGap = (i: number, gone: string) => {
+        items[i] = slot(p);p.fx('leave', [gone], 'down');p.frame('together');
+        for (let k = i + 1; k < items.length; k++) {
+            const mv = at(k);
+            p.pass([mv], 'warn');
+            [items[k - 1], items[k]] = [items[k]!, items[k - 1]!];
+            p.tick();p.fx('hop', [mv]);p.frame('seq');p.settle();
+        }
+        items.pop();p.frame('together');
+    };
+    /** A new element placed at i, arriving from `dir`. */
+    const land = (i: number, dir?: Fx['dir']) => { p.pass([at(i)], tone ?? 'good');p.fx('land', [at(i)], dir);p.frame('together'); };
+    switch (a.op) {
+        case 'append': case 'push_back': case 'enqueue': {
+            // At the end, where there is room: nothing else moves (a dynamic array's append: amortized O(1)).
+            p.begin(a.op, 'step', kind === 'array' ? 'amortized O(1)' : 'O(1)');p.tick();
+            items.push(newItem());land(items.length - 1, kind === 'queue' || kind === 'deque' ? 'right' : undefined);return true;
+        }
+        case 'push': {
+            if (kind !== 'heap') { p.begin('push', 'step', 'O(1)');p.tick();items.push(newItem());land(items.length - 1);return true; }
+            // A heap: added last, then swapped up while it beats its parent (each swap a step: O(log n)).
+            p.begin('push', 'swap', 'O(log n)');
+            items.push(newItem());let k = items.length - 1;land(k);p.settle();
+            while (k > 0) {
+                const up = Math.floor((k - 1) / 2);
+                p.pass([at(k), at(up)], 'warn');p.fx('pulse', [at(k), at(up)]);p.frame('together', MS.mark);
+                if (!before(valueOf(items[k]), valueOf(items[up]), s.order === 'max')) { p.settle();break; }
+                const pair = [at(k), at(up)];
+                [items[k], items[up]] = [items[up]!, items[k]!];p.settle();p.tick();p.fx('arc', pair);p.frame('seq');k = up;
+            }
+            return true;
+        }
+        case 'insert': {
+            const i = idx(a.index, n);
+            if (i === null) return fail(`index ${a.index} is outside 0..${n}`);
+            if (kind === 'list') {
+                // A linked list walks to the place (each node one step), then links the new node in at once.
+                p.begin('insert', 'step', 'O(n) to walk there, O(1) to link');
+                for (let k = 0; k < i; k++) { p.pass([at(k)], 'accent');p.tick();p.fx('pulse', [at(k)]);p.frame('seq');p.settle(); }
+                items.splice(i, 0, newItem());land(i);return true;
+            }
+            // Shifting is the work: none at the end, one per element after the index anywhere else.
+            p.begin('insert', 'shift', i === n ? 'O(1) at the end' : 'O(n)');
+            if (i === n) { items.push(newItem());land(n);return true; }
+            openGap(i);
+            items[i] = newItem();land(i);return true;
+        }
+        case 'push_front': {
+            // A deque takes it at the front at once; the others make room as the drawing adjusts (not work).
+            p.begin('push_front', 'step', 'O(1)');p.tick();
+            items.unshift(newItem());land(0, 'left');return true;
+        }
+        case 'remove': {
+            if (kind === 'set') {
+                const k = items.findIndex(it => valueOf(it) === a.value);
+                if (k < 0) return fail(`no "${a.value}" in the set`);
+                p.begin('remove', 'step', 'O(1) average');p.tick();
+                const gone = at(k);
+                p.pass([gone], 'bad');p.fx('probe', [gone]);p.frame('together', MS.mark);p.settle();items.splice(k, 1);p.fx('leave', [gone], 'up');p.frame('together');return true;
+            }
+            const i = idx(a.index, n - 1);
+            if (i === null) return fail(`index ${a.index} is outside 0..${n - 1}`);
+            const gone = at(i);
+            if (kind === 'list') {
+                p.begin('remove', 'step', 'O(n) to walk there, O(1) to unlink');
+                for (let k = 0; k < i; k++) { p.pass([at(k)], 'accent');p.tick();p.fx('pulse', [at(k)]);p.frame('seq');p.settle(); }
+                p.pass([gone], 'bad');p.frame('together', MS.mark);p.settle();items.splice(i, 1);p.fx('leave', [gone], 'down');p.frame('together');return true;
+            }
+            p.begin('remove', 'shift', i === n - 1 ? 'O(1) at the end' : 'O(n)');
+            p.pass([gone], 'bad');p.frame('together', MS.mark);p.settle();
+            if (i === n - 1) { items.pop();p.fx('leave', [gone], 'down');p.frame('together');return true; }
+            closeGap(i, gone);return true;
+        }
+        case 'pop': case 'pop_back': {
+            if (!n) return fail('it is empty');
+            if (kind === 'heap') {
+                // The root goes: the last element takes its place, then sinks while a child beats it.
+                p.begin('pop', 'swap', 'O(log n)');
+                const root = at(0);
+                p.pass([root], 'bad');p.fx('pulse', [root]);p.frame('together', MS.mark);p.settle();
+                const last = items.length - 1;
+                if (last > 0) { const pair = [at(0), at(last)];p.pass(pair, 'warn');[items[0], items[last]] = [items[last]!, items[0]!];p.fx('arc', pair);p.frame('seq');p.settle(); }
+                items.pop();p.fx('leave', [root], 'up');p.frame('together');
+                let k = 0;
+                for (;;) {
+                    const l = 2 * k + 1, r = l + 1;
+                    let best = k;
+                    for (const c of [l, r]) if (c < items.length && before(valueOf(items[c]), valueOf(items[best]), s.order === 'max')) best = c;
+                    if (best === k) break;
+                    p.pass([at(k), at(best)], 'warn');p.fx('pulse', [at(k), at(best)]);p.frame('together', MS.mark);
+                    const pair = [at(k), at(best)];
+                    [items[k], items[best]] = [items[best]!, items[k]!];p.settle();p.tick();p.fx('arc', pair);p.frame('seq');k = best;
+                }
+                return true;
+            }
+            // A stack's top, a deque's back: the last element goes, nothing else moves.
+            p.begin(a.op, 'step', 'O(1)');p.tick();
+            const top = at(n - 1);
+            p.pass([top], 'bad');p.frame('together', MS.mark);p.settle();items.pop();p.fx('leave', [top], kind === 'stack' ? 'up' : 'right');p.frame('together');return true;
+        }
+        case 'dequeue': case 'pop_front': {
+            if (!n) return fail('it is empty');
+            // The front goes; the rest take up the room as the drawing adjusts, all at once (not work).
+            p.begin(a.op, 'step', 'O(1)');p.tick();
+            const front = at(0);
+            p.pass([front], 'bad');p.frame('together', MS.mark);p.settle();items.shift();p.fx('leave', [front], 'left');p.frame('together');return true;
+        }
+        case 'peek': {
+            if (!n) return fail('it is empty');
+            const k = kind === 'stack' || kind === 'deque' && a.value === 'back' ? n - 1 : 0;
+            p.begin('peek', 'step', 'O(1)');p.tick();
+            p.pass([at(k)], tone ?? 'accent');p.fx('probe', [at(k)]);p.frame('together', MS.mark);return true;
+        }
+        case 'update': {
+            const i = idx(a.index, n - 1);
+            if (i === null) return fail(`index ${a.index} is outside 0..${n - 1}`);
+            p.begin('update', 'step', 'O(1)');p.tick();
+            items[i] = {...items[i], value: a.value};p.pass([at(i)], tone ?? 'accent');p.fx('flash', [at(i)]);p.frame('together');return true;
+        }
+        case 'access': {
+            const i = idx(a.index, n - 1);
+            if (i === null) return fail(`index ${a.index} is outside 0..${n - 1}`);
+            // Straight to it by its index: one step, whatever its position.
+            p.begin('access', 'step', 'O(1)');p.tick();
+            p.pass([at(i)], tone ?? 'accent');p.fx('probe', [at(i)]);p.frame('together', MS.mark);return true;
+        }
+        case 'swap': {
+            const i = idx(a.index, n - 1), j = idx(a.index2, n - 1);
+            if (i === null || j === null) return fail(`indices ${a.index}, ${a.index2} must be within 0..${n - 1}`);
+            p.begin('swap', 'step', 'O(1)');p.tick();
+            const pair = [at(i), at(j)];
+            p.pass(pair, 'warn');p.fx('pulse', pair);p.frame('together', MS.mark);
+            [items[i], items[j]] = [items[j]!, items[i]!];p.fx('arc', pair);p.frame('seq');p.settle();return true;
+        }
+        case 'copy': {
+            // One element's value written over another's: what an overwrite looks like (a wrong shift, say).
+            const i = idx(a.index, n - 1), j = idx(a.index2, n - 1);
+            if (i === null || j === null) return fail(`indices ${a.index}, ${a.index2} must be within 0..${n - 1}`);
+            p.pass([at(i)], 'warn');p.frame('together', MS.mark);
+            items[j] = {...items[j], value: valueOf(items[i])};p.pass([at(j)], tone ?? 'bad');p.fx('flash', [at(j)]);p.frame('seq');p.settle();return true;
+        }
+        case 'add': {
+            const k = items.findIndex(it => valueOf(it) === a.value);
+            // Already there: found, nothing added. Else it joins the set, at once.
+            p.begin('add', 'step', 'O(1) average');p.tick();
+            if (k >= 0) { p.pass([at(k)], 'good');p.fx('probe', [at(k)]);p.frame('together', MS.mark);return true; }
+            items.push(newItem());land(items.length - 1);return true;
+        }
+        case 'has': {
+            const k = items.findIndex(it => valueOf(it) === a.value);
+            p.begin('has', 'step', 'O(1) average');p.tick();
+            if (k >= 0) { p.pass([at(k)], 'good');p.fx('probe', [at(k)]); } else { p.pass([id], 'bad');p.fx('miss', [id]); }
+            p.frame('together', MS.mark);return true;
+        }
+        case 'traverse': {
+            const last = idx(a.index, n - 1) ?? n - 1;
+            p.begin('traverse', 'step', 'O(n)');
+            for (let k = 0; k <= last; k++) { p.pass([at(k)], tone ?? 'accent');p.tick();p.fx('pulse', [at(k)]);p.frame('seq');p.settle(); }
+            return true;
+        }
+    }
+    return fail('not supported');
+}
+
+/** Set a sequence's (or map's) values directly, keeping each element's name where its value is unchanged. */
+function setValues(p: Player, s: Raw, values: string[]): void {
+    if (s.kind === 'value') { s.value = values.join(', ');return; }
+    if (s.kind === 'text') { s.text = values.join(', ');return; }
+    if (s.kind === 'graph') { s.nodes = values.slice(0, ANIM_LIMITS.items);return; }
+    if (s.kind === 'map') {
+        // key=value pairs
+        s.entries = values.slice(0, ANIM_LIMITS.items).map(v => {
+            const [key, ...rest] = v.split('=');
+            const old = (s.entries as Raw[]).find(e => String(e.key) === key!.trim());
+            return {id: old?.id ?? p.fresh('k'), key: key!.trim(), value: rest.join('=').trim()};
+        });
+        return;
+    }
+    const pool = [...(Array.isArray(s.items) ? s.items as Raw[] : [])];
+    s.items = values.slice(0, ANIM_LIMITS.items).map(v => {
+        const k = pool.findIndex(it => valueOf(it) === v);
+        return k >= 0 ? pool.splice(k, 1)[0]! : {id: p.fresh(), value: v};
+    });
+}
+
+/** The values of a sequence (or `key=value` of a map), as shown. */
+function valuesOf(s: Raw): string[] {
+    if (s.kind === 'map') return (Array.isArray(s.entries) ? s.entries as Raw[] : []).map(e => `${e.key}=${e.value}`);
+    if (s.kind === 'value') return [String(s.value ?? '')];
+    return ((s.items ?? []) as Raw[]).filter(it => !isSlot(it)).map(valueOf);
+}
+
+/** Room reserved in every frame for what each sequence or map grows to: hidden padding, so nothing moves to make it. */
+const PAD = '__pad';
+function reserve(d: Raw, reach: Map<string, number>): void {
+    const walk = (items: unknown) => {
+        if (!Array.isArray(items)) return;
+        for (const s of items) {
+            if (!isObj(s)) continue;
+            if (s.kind === 'group') walk(s.items);
+            const want = reach.get(String(s.id));
+            if (!want) continue;
+            const list = (s.kind === 'map' ? s.entries : s.items) as Raw[] | undefined;
+            if (!Array.isArray(list) || s.kind === 'heap' || s.kind === 'list') continue;
+            for (let k = list.length; k < want; k++) list.push(s.kind === 'map' ? {id: `${PAD}${k}`, key: '', value: ''} : {id: `${PAD}${k}`, value: ''});
+        }
+    };
+    walk(d.items);
+}
+/** Whether a drawn part belongs to reserved room (hidden) or an open gap (drawn as one). */
+export const isPadding = (own: string): boolean => own.includes(`.${PAD}`) || own === PAD;
+export const isGap = (own: string): boolean => own.includes(`.${SLOT}`);
+
+/** Plan an animation: every frame of every step, in order, from the scene as it starts. */
+export function planAnimation(anim: Animation): Plan {
+    const p = new Player(anim.scene);
+    p.frame('jump');
+    const states = new Map<string, {diagram: Raw; hidden: string[]}>([['start', p.snapshot()]]);
+    const steps: Plan['steps'] = [];
+    anim.steps.slice(0, ANIM_LIMITS.steps).forEach((step, i) => {
+        const where = `step ${i + 1}`;
+        const from = p.frames.length - 1;
+        let went = '';
+        p.settle();
+        if (step.go) {
+            const st = states.get(step.go);
+            if (st) { p.restore(st);p.work = null;p.frame('jump');went = step.go; }
+            else p.problems.push(`${where}: no saved state "${step.go}"`);
+        }
+        for (const a of step.actions.slice(0, ANIM_LIMITS.actions)) {
+            const before = p.snapshot(), mark = p.frames.length;
+            let done = false;
+            try { done = act(p, a, where); }
+            catch (e) {
+                // Whatever an action trips over, the rest still plays: it is undone and listed.
+                p.problems.push(`${where}: ${a.op} on "${a.target}" failed (${(e as Error).message})`);
+                p.frames.length = mark;p.restore(before);p.settle();
+            }
+            if (!done) continue;
+            // An expected result that the action didn't give: the expected state is shown instead, as a state set
+            // directly (never the action's wrong work as if it were right).
+            // (Not a table's: its contents are rows, which `expect`'s comma-separated values can't say.)
+            const s = a.expect && a.op !== 'set_values' && p.shape(a.target)?.kind !== 'table' ? p.shape(a.target) : null;
+            if (s && valuesOf(s).join('\u0000') !== a.expect!.join('\u0000')) {
+                p.problems.push(`${where}: ${a.op} on "${a.target}" gives ${valuesOf(s).join(', ')}, not the expected ${a.expect!.join(', ')}; shown as a state change`);
+                p.frames.length = mark;
+                p.restore(before);p.settle();
+                const t = p.shape(a.target)!;
+                setValues(p, t, a.expect!);p.frame('together');
+            }
+        }
+        p.settle();
+        // A step that only marked passing things ends on its marks; the next step starts without them.
+        let saved = '';
+        if (step.save) {
+            if (states.size >= ANIM_LIMITS.states && !states.has(step.save)) p.problems.push(`${where}: more than ${ANIM_LIMITS.states} saved states`);
+            else { states.set(step.save, p.snapshot());saved = step.save; }
+        }
+        steps.push({say: step.say, ...(step.speaker ? {speaker: step.speaker} : {}), from, to: p.frames.length - 1, ...(saved ? {save: saved} : {}), ...(went ? {go: went} : {})});
+    });
+    for (const f of p.frames) reserve(f.diagram, p.reach);
+    return {...(anim.title ? {title: anim.title} : {}), frames: p.frames, steps, problems: p.problems, source: anim};
+}
+
+/**
+ * A database table's CRUD, each with the work it really does. `key` says which rows (WHERE): a value of its primary
+ * key (found through the index, at once), or `column=value` (an indexed or key column: at once; the partition column:
+ * only that partition's rows are scanned; any other: every row is scanned, one at a time). `value` says what is
+ * written: an insert's cells (comma-separated, in column order), an update's `column=value`. `index` instead of a
+ * key: the row at that position.
+ */
+function tableAct(p: Player, s: Raw, a: Action, tone: Tone | undefined, fail: (why: string) => boolean): boolean {
+    const id = String(s.id);
+    const cols = (Array.isArray(s.columns) ? s.columns : []).map((c, i) => {
+        if (isEllipsis(c)) return {name: '…', key: '', more: true, i};
+        const o: Raw = isObj(c) ? c : {name: c};
+        return {name: String(o.name ?? ''), key: String(o.key ?? ''), more: false, i};
+    });
+    const data = cols.filter(c => !c.more);
+    const rows = s.rows as Raw[];
+    const real = (r: Raw) => !r.more;
+    const at = (r: Raw) => `${id}.${r.id}`;
+    const cell = (r: Raw, c: {i: number}) => {
+        // The row's cells are its data columns' values in order ("…" columns hold none).
+        const k = data.findIndex(d => d.i === c.i);
+        return k < 0 ? '…' : String((r.cells as unknown[])[k] ?? '');
+    };
+    const pk = data.find(c => c.key === 'pk') ?? null;
+    const part = typeof s.partitionBy === 'string' ? data.find(c => c.name === s.partitionBy) ?? null : data.find(c => c.key === 'partition') ?? null;
+    // WHERE: which rows, and how they are found.
+    type Where = {how: 'index' | 'partition' | 'scan' | 'position'; col?: typeof data[number]; value: string; label: string};
+    const where = (): Where | null => {
+        if (a.index !== null && !a.key) return {how: 'position', value: String(a.index), label: `row ${a.index}`};
+        const w = a.key.trim();
+        if (!w) return null;
+        const m = /^([^=]+)=(.*)$/.exec(w);
+        // A bare value is the primary key's; with none marked, the first column's (found by a scan, as it has no index).
+        const col = m ? data.find(c => c.name === m[1]!.trim()) : pk ?? data[0];
+        if (!col) return null;
+        const value = (m ? m[2]! : w).trim();
+        const how = ['pk', 'unique', 'index'].includes(col.key) ? 'index' : part && col === part ? 'partition' : 'scan';
+        return {how, col, value, label: `${col.name} = ${value}`};
+    };
+    const COST = {index: 'O(log n) · index', partition: 'one partition scanned', scan: 'O(n) · full scan', position: 'O(1) · by position'} as const;
+    /** Find the rows WHERE says, doing the work it takes: a scan visits each row in turn (each a step). */
+    const find = (w: Where, op: string): Raw[] => {
+        const live = rows.filter(real);
+        if (w.how === 'position') {
+            p.begin(op, 'step', COST.position);p.tick();
+            const r = live[Number(w.value)];
+            return r ? [r] : [];
+        }
+        if (w.how === 'index') {
+            p.begin(op, 'step', COST.index);p.tick();
+            return live.filter(r => cell(r, w.col!) === w.value);
+        }
+        // Scanned: each row looked at in turn; in a partition, only its rows.
+        const scope = w.how === 'partition' ? live.filter(r => cell(r, part!) === w.value) : live;
+        p.begin(op, 'row', w.how === 'partition' ? `${COST.partition} (${part!.name} = ${w.value})` : COST.scan);
+        const hits: Raw[] = [];
+        for (const r of scope) {
+            p.tick();
+            const hit = cell(r, w.col!) === w.value;
+            p.pass([at(r)], hit ? 'good' : 'muted');p.fx('pulse', [at(r)]);p.frame('seq', MS.mark);p.settle();
+            if (hit) hits.push(r);
+        }
+        return hits;
+    };
+    switch (a.op) {
+        case 'insert': {
+            const vals = a.value.split(',').map(v => v.trim());
+            if (!a.value.trim()) return fail('no cells given for the row');
+            const row: Raw = {id: p.fresh('r'), cells: data.map((_, k) => vals[k] ?? '')};
+            // Where it goes: at `index`, else after the last row of its partition, else at the end (before a
+            // trailing "…" row).
+            let k = a.index !== null ? Math.min(a.index, rows.length) : -1;
+            if (k < 0 && part) {
+                const pv = String(row.cells && (row.cells as string[])[data.indexOf(part)]);
+                const last = rows.map((r, j) => [r, j] as const).filter(([r]) => real(r) && cell(r, part) === pv).pop();
+                if (last) k = last[1] + 1;
+            }
+            if (k < 0) { k = rows.length;while (k > 0 && rows[k - 1]!.more) k--; }
+            if (pk && rows.some(r => real(r) && cell(r, pk) === String((row.cells as string[])[data.indexOf(pk)]))) {
+                p.begin('insert', 'step', COST.index);p.tick();
+                const dup = rows.find(r => real(r) && cell(r, pk) === String((row.cells as string[])[data.indexOf(pk)]))!;
+                p.pass([at(dup)], 'bad');p.fx('miss', [id]);p.frame('together', MS.mark);p.settle();
+                return true;   // a duplicate primary key: refused, shown
+            }
+            p.begin('insert', 'step', pk ? COST.index : 'O(1) · appended');p.tick();
+            rows.splice(k, 0, row);
+            p.pass([at(row)], tone ?? 'good');p.fx('land', [at(row)], 'right');p.frame('together');return true;
+        }
+        case 'select': case 'update': case 'delete': {
+            const w = where();
+            if (!w) return fail('no row given: a key value, column=value, or an index');
+            const hits = find(w, a.op);
+            if (!hits.length) { p.pass([id], 'bad');p.fx('miss', [id]);p.frame('together', MS.mark);p.settle();return true; }
+            if (a.op === 'select') { p.pass(hits.map(at), tone ?? 'good');p.fx('probe', hits.map(at));p.frame('together', MS.mark);return true; }
+            if (a.op === 'update') {
+                // column=value; a bare value sets the table's one value column (its last that is no key).
+                const m = /^([^=]+)=(.*)$/.exec(a.value.trim());
+                const col = m ? data.find(c => c.name === m[1]!.trim()) : [...data].reverse().find(c => !c.key) ?? null;
+                if (!col) return fail('an update sets column=value');
+                const k = data.indexOf(col);
+                for (const r of hits) (r.cells as string[])[k] = (m ? m[2]! : a.value).trim();
+                const cells = hits.map(r => `${at(r)}.${/^[A-Za-z0-9_][\w-]*$/.test(col.name) ? col.name : String(col.i)}`);
+                p.pass(cells, tone ?? 'accent');p.fx('flash', cells);p.frame('together');return true;
+            }
+            p.pass(hits.map(at), 'bad');p.fx('probe', hits.map(at));p.frame('together', MS.mark);p.settle();
+            for (const r of hits) rows.splice(rows.indexOf(r), 1);
+            p.fx('leave', hits.map(at), 'right');p.frame('together');return true;
+        }
+    }
+    return fail(`a table can't ${a.op}`);
+}
+
+/** What a frame shows, a shape a line: `nums "nums" (array): 10, _, 20` (`_` an open gap; hidden parts and reserved
+ *  room left out). */
+export function frameState(f: Frame): string[] {
+    const out: string[] = [];
+    const hidden = new Set(f.hidden);
+    const pad = (it: unknown) => isObj(it) && typeof it.id === 'string' && it.id.startsWith(PAD);
+    const walk = (items: unknown) => {
+        if (!Array.isArray(items)) return;
+        for (const sh of items) {
+            if (!isObj(sh)) continue;
+            if (sh.kind === 'group') { walk(sh.items);continue; }
+            const id = String(sh.id ?? '');
+            if (!id || hidden.has(id)) continue;
+            const vals = sh.kind === 'table' ? ((Array.isArray(sh.rows) ? sh.rows : []) as Raw[]).map(r => r.more ? '…' : `(${((r.cells as unknown[]) ?? []).join(', ')})`)
+                : sh.kind === 'map' ? ((Array.isArray(sh.entries) ? sh.entries : []) as Raw[]).filter(e => !pad(e)).map(e => `${e.key}=${e.value}`)
+                : sh.kind === 'value' || sh.kind === 'text' ? [String(sh.value ?? sh.text ?? sh.tex ?? '')]
+                : Array.isArray(sh.items) ? (sh.items as unknown[]).filter(it => !pad(it)).map(it => isSlot(it) ? '_' : valueOf(it))
+                : Array.isArray(sh.nodes) ? (sh.nodes as unknown[]).map(n => isObj(n) ? String(n.label ?? n.id ?? '') : String(n)) : [];
+            const cols = sh.kind === 'table' && Array.isArray(sh.columns) ? ` [${(sh.columns as unknown[]).map(c => isObj(c) ? `${c.name}${c.key ? `:${c.key}` : ''}` : String(c)).join(', ')}]` : '';
+            out.push(`${id}${sh.label ? ` "${String(sh.label)}"` : ''} (${String(sh.kind ?? 'shape')})${cols}: ${vals.join(', ') || '(empty)'}`);
+        }
+    };
+    walk(f.diagram.items);
+    return out;
+}
+
+const actionText = (a: Action): string => [a.op, a.target, ...a.targets.map(t => `+${t}`),
+    a.index !== null ? `index=${a.index}` : '', a.index2 !== null ? `index2=${a.index2}` : '',
+    a.key ? `key=${a.key}` : '', a.value ? `value=${a.value}` : '', a.expect ? `expect=[${a.expect.join(', ')}]` : ''].filter(Boolean).join(' ');
+
+/**
+ * The whole animation in words, for the tutor (a question about it, the chat's context): what it starts with, every
+ * step (its words, what it does, the states it saves and goes back to) with where it is now marked, what is drawn
+ * now, and the work counted so far.
+ */
+export function describeAnimation(plan: Plan, now: {step: number; frame: number; playing: boolean}): string {
+    const src = plan.source;
+    const lines = [`Animation${plan.title ? ` "${plan.title}"` : ''}: an illustration on a small example (not the learner's code running), played step by step, each step's words said as it plays.`];
+    if (plan.frames[0]) lines.push('It starts with:', ...frameState(plan.frames[0]).map(l => `  ${l}`));
+    lines.push(`Its steps (▶ marks the one ${now.playing ? 'playing' : 'it is at'} now):`);
+    plan.steps.forEach((st, i) => {
+        const acts = (src?.steps[i]?.actions ?? []).map(actionText);
+        const notes = [st.go ? `back to saved "${st.go}"` : '', ...acts, st.save ? `then saves "${st.save}"` : ''].filter(Boolean);
+        lines.push(`${i === now.step ? '▶' : ' '} ${i + 1}. ${st.say || '(no words)'}${notes.length ? ` [${notes.join('; ')}]` : ''}`);
+    });
+    const f = plan.frames[now.frame];
+    if (f) {
+        lines.push('Drawn now:', ...frameState(f).map(l => `  ${l}`));
+        if (f.work) lines.push(`Work counted now: ${f.work.op} · ${f.work.count} ${f.work.unit}${f.work.count === 1 ? '' : 's'} · ${f.work.cost}`);
+    }
+    return lines.join('\n').slice(0, 6000);
+}
+
+/** A place in an animation to play on from (the card's positions menu): the step it starts at, and why it is one. */
+export interface KeyPosition { step: number; kind: 'start' | 'saved' | 'branch' | 'step'; label: string }
+
+/**
+ * Where an animation can be played on from: its start, each step, and among them the ones that matter in a fork:
+ * right after a state was saved (the fork point), and each branch going back to one.
+ */
+export function keyPositions(plan: Plan): KeyPosition[] {
+    const out: KeyPosition[] = [];
+    const saved = new Map<number, string>();
+    plan.steps.forEach((s, i) => { if (s.save && i + 1 < plan.steps.length) saved.set(i + 1, s.save); });
+    plan.steps.forEach((s, i) => {
+        const say = s.say.length > 60 ? `${s.say.slice(0, 57)}…` : s.say;
+        if (i === 0) out.push({step: 0, kind: 'start', label: say ? `Start · ${say}` : 'Start'});
+        else if (s.go) out.push({step: i, kind: 'branch', label: `Back to "${s.go}"${say ? ` · ${say}` : ''}`});
+        else if (saved.has(i)) out.push({step: i, kind: 'saved', label: `"${saved.get(i)}" saved${say ? ` · ${say}` : ''}`});
+        else out.push({step: i, kind: 'step', label: say || `Step ${i + 1}`});
+    });
+    return out;
+}
+
+// ── From the expert's flat answer ──
+
+/** A shape as the expert writes it: flat, one line per field (the line adapter's format). */
+export interface ExpertShape { id: string; kind: string; label?: string; values?: string; keys?: string; reuse?: string; edges?: string; order?: string; note?: string }
+/** A step as the expert writes it: what is said, and at most one action, its parameters flat. */
+export interface ExpertStep { say: string; speaker?: string; action?: string; target?: string; targets?: string; index?: number | null; index2?: number | null; value?: string; key?: string; tone?: string; expect?: string; save?: string; go?: string }
+
+const ID = /^[A-Za-z_][\w-]{0,39}$/;
+const KINDS = new Set(['array', 'stack', 'queue', 'deque', 'set', 'map', 'table', 'list', 'heap', 'graph', 'tree', 'value', 'text']);
+const text = (v: unknown, cap = ANIM_LIMITS.text) => typeof v === 'string' || typeof v === 'number' ? String(v).trim().slice(0, cap) : '';
+const list = (v: unknown) => typeof v === 'string' ? v.split(',').map(x => x.trim().slice(0, ANIM_LIMITS.text)).filter(x => x !== '').slice(0, ANIM_LIMITS.items) : [];
+const int = (v: unknown) => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v < 1000 ? v : null;
+
+/** A shape of the lesson's own diagram, by id, copied (never shared): the source is never touched. */
+function sourceShape(source: unknown, id: string): Raw | null {
+    let found: Raw | null = null;
+    const walk = (items: unknown) => { if (Array.isArray(items)) for (const s of items) if (isObj(s) && !found) { if (s.id === id && s.kind !== 'group') found = s;else if (s.kind === 'group') walk(s.items); } };
+    if (isObj(source)) walk(source.items);
+    return found ? structuredClone(found) : null;
+}
+
+/**
+ * The animation from the expert's answer: shapes built (or copied from the lesson's diagram, `copy`, and adapted:
+ * new values, label), steps validated. What is unsound is left out and listed.
+ */
+export function animationFromExpert(out: {title?: string; layout?: string; shapes?: ExpertShape[]; steps?: ExpertStep[]}, source?: unknown): {animation: Animation; problems: string[]} {
+    const problems: string[] = [];
+    const items: Raw[] = [];
+    for (const [i, sh] of (out.shapes ?? []).slice(0, 8).entries()) {
+        const where = `shape ${i + 1}`;
+        if (!isObj(sh) || typeof sh.id !== 'string' || !ID.test(sh.id)) { problems.push(`${where}: an id is letters, digits and _`);continue; }
+        const base = sh.reuse ? sourceShape(source, sh.reuse) : null;
+        if (sh.reuse && !base) problems.push(`${where}: no shape "${sh.reuse}" in the lesson's diagram to reuse`);
+        const kind = base ? String(base.kind) : sh.kind;
+        if (!KINDS.has(kind)) { problems.push(`${where}: unknown kind "${sh.kind}"`);continue; }
+        const s: Raw = base ? {...base, id: sh.id} : {kind, id: sh.id};
+        delete s.at;delete s.span;delete s.function;
+        if (sh.label) s.label = text(sh.label);
+        if (sh.note) s.note = text(sh.note, 80);
+        const values = list(sh.values);
+        if (kind === 'table') {
+            // Columns as `name` or `name:key` ("…" for columns not drawn); rows separated by `;`, cells by `,` ("…" a
+            // row for rows not drawn).
+            if (sh.keys || !base) s.columns = list(sh.keys).slice(0, 12).map(c => {
+                if (isEllipsis(c)) return '…';
+                const [name, key] = c.split(':').map(x => x.trim());
+                return key ? {name, key: key.toLowerCase()} : name;
+            });
+            if (sh.values || !base) s.rows = (typeof sh.values === 'string' ? sh.values.split(';') : []).map(r => r.trim()).filter(Boolean).slice(0, ANIM_LIMITS.items)
+                .map(r => isEllipsis(r) ? '…' : {cells: r.split(',').map(x => x.trim().slice(0, ANIM_LIMITS.text))});
+        } else if (kind === 'map') {
+            const keys = list(sh.keys);
+            if (keys.length || !base) s.entries = keys.map((k, j) => ({key: k, value: values[j] ?? ''}));
+        } else if (kind === 'graph') {
+            if (values.length || !base) s.nodes = values;
+            if (sh.edges || !base) s.edges = list(sh.edges).map(e => e.split('-').map(x => x.trim())).filter(e => e.length === 2);
+            s.directed = s.directed ?? false;
+        } else if (kind === 'value' || kind === 'text') {
+            if (sh.values !== undefined || !base) { if (kind === 'value') s.value = text(sh.values ?? '');else s.text = text(sh.values ?? '', 80); }
+        } else if (kind !== 'tree' && (values.length || !base)) s.items = values;
+        if (kind === 'heap' && (sh.order === 'max' || sh.order === 'min')) s.order = sh.order;
+        items.push(s);
+    }
+    const ids = new Set(items.map(s => String(s.id)));
+    const steps: AnimStep[] = [];
+    for (const [i, st] of (out.steps ?? []).slice(0, ANIM_LIMITS.steps).entries()) {
+        if (!isObj(st)) continue;
+        const say = text(st.say, ANIM_LIMITS.say);
+        const op = text(st.action).toLowerCase();
+        const actions: Action[] = [];
+        if (op && op !== 'none') {
+            const target = text(st.target);
+            const known = (GENERIC as readonly string[]).includes(op) || Object.values(OPERATIONS).some(ops => ops.includes(op));
+            if (!known) problems.push(`step ${i + 1}: unknown action "${op}"`);
+            else if (!(GENERIC as readonly string[]).includes(op) && !ids.has(target)) problems.push(`step ${i + 1}: "${target}" is not a shape of the scene`);
+            else actions.push({op, target, targets: list(st.targets), index: int(st.index), index2: int(st.index2), value: text(st.value), key: text(st.key),
+                ...(TONES.includes(st.tone as Tone) ? {tone: st.tone as Tone} : {}), expect: st.expect ? list(st.expect) : null});
+        }
+        if (!say && !actions.length && !st.go) continue;
+        steps.push({say, actions, ...(st.speaker ? {speaker: text(st.speaker)} : {}),
+            ...(st.save && ID.test(st.save) ? {save: st.save} : {}), ...(st.go && ID.test(st.go) ? {go: st.go} : {})});
+    }
+    const layout = out.layout === 'row' ? 'row' : 'column';
+    // Compact: it shares the screen with the code or the view it explains.
+    return {animation: {...(out.title ? {title: text(out.title, 80)} : {}), scene: {layout, gap: 'md', align: 'start', items}, steps}, problems};
+}

@@ -1,0 +1,127 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync, readdirSync, statSync} from 'node:fs';
+import {join} from 'node:path';
+import {addressesOf, normalizeDiagram} from '/structure/model.js';
+import {layoutDiagram, type Prim} from '/structure/layout.js';
+import {type Anchor, type Pt, inflate, segmentHits} from '/structure/geometry.js';
+
+const lay = (raw: unknown) => {
+    const n = normalizeDiagram(raw);
+    assert.deepEqual(n.problems, []);
+    return {n, l: layoutDiagram(n.diagram!)};
+};
+
+/** Every diagram authored in a lesson. */
+function lessonStructures(): {where: string; structure: unknown}[] {
+    const out: {where: string; structure: unknown}[] = [];
+    const walk = (dir: string) => {
+        for (const name of readdirSync(dir)) {
+            const p = join(dir, name);
+            if (statSync(p).isDirectory()) walk(p);
+            else if (name.endsWith('.json')) {
+                const json = JSON.parse(readFileSync(p, 'utf8')) as {codeFiles?: {path: string; structure?: unknown}[]};
+                for (const f of json.codeFiles ?? []) if (f.structure) out.push({where: `${p} ${f.path}`, structure: f.structure});
+            }
+        }
+    };
+    walk('scenes');
+    return out;
+}
+
+const LRU = {
+    items: [
+        {kind: 'map', id: 'cache', dir: 'row', entries: [{key: 'a', value: '•'}, {key: 'b', value: '•'}]},
+        {kind: 'list', id: 'list', doubly: true, items: [{id: 'b', fields: [{name: 'key', value: 'b'}]}, {id: 'a', fields: [{name: 'key', value: 'a'}]}]},
+    ],
+    links: [{from: 'cache.a.value', to: 'list.a'}, {from: 'cache.b.value', to: 'list.b'}],
+};
+
+const near = (p: Pt, a: Anchor, tol = 1.5) => a.round
+    ? Math.abs(Math.hypot(p.x - (a.x + a.w / 2), p.y - (a.y + a.h / 2)) - a.w / 2) < tol
+    : (p.x >= a.x - tol && p.x <= a.x + a.w + tol && p.y >= a.y - tol && p.y <= a.y + a.h + tol)
+        && (Math.abs(p.x - a.x) < tol || Math.abs(p.x - a.x - a.w) < tol || Math.abs(p.y - a.y) < tol || Math.abs(p.y - a.y - a.h) < tol);
+
+/** The links' line paths and their arrowheads, in drawing order. */
+const linkPaths = (prims: Prim[]) => prims.filter((p): p is Prim & {t: 'path'} => p.t === 'path' && /\bsv-link\b/.test(p.cls));
+const heads = (prims: Prim[]) => prims.filter((p): p is Prim & {t: 'path'} => p.t === 'path' && p.kind === 'closed');
+
+test('the same diagram lays out the same way every time', () => {
+    assert.deepEqual(lay(LRU).l, lay(LRU).l);
+});
+
+test('every address has an outline to link to', () => {
+    for (const {where, structure} of lessonStructures()) {
+        const n = normalizeDiagram(structure);
+        assert.deepEqual(n.problems, [], where);
+        const l = layoutDiagram(n.diagram!);
+        for (const a of addressesOf(n)) assert.ok(l.anchors.has(a) || /-.+$/.test(a), `${where}: ${a} has no anchor`);
+    }
+});
+
+test('a link starts on its source\'s outline and its arrowhead touches the target\'s', () => {
+    const {l} = lay(LRU);
+    const paths = linkPaths(l.prims), tips = heads(l.prims).filter(h => /sv-head/.test(h.cls));
+    assert.equal(paths.length, 2);
+    LRU.links.forEach((link, i) => {
+        assert.ok(near(paths[i]!.pts[0]!, l.anchors.get(link.from)!), `link ${i} starts on ${link.from}`);
+        assert.ok(near(tips[tips.length - 2 + i]!.pts[0]!, l.anchors.get(link.to)!), `link ${i} ends on ${link.to}`);
+    });
+});
+
+test('links go around the cells and nodes they don\'t connect', () => {
+    const {l} = lay({
+        layout: 'row',
+        items: [{kind: 'array', id: 'a', items: [1, 2, 3, 4, 5]}],
+        links: [{from: 'a.0', to: 'a.4', route: 'orthogonal'}],
+    });
+    const [path] = linkPaths(l.prims);
+    for (const k of ['a.1', 'a.2', 'a.3']) {
+        const cell = inflate(l.anchors.get(k)!, -1);
+        for (let i = 1; i < path!.pts.length; i++) assert.ok(!segmentHits(path!.pts[i - 1]!, path!.pts[i]!, cell), `crosses ${k}`);
+    }
+});
+
+test('cells of an array sit side by side without overlapping, sized to the widest value', () => {
+    const {l} = lay({items: [{kind: 'array', id: 'a', items: [1, 'a longer value', 3]}]});
+    const cells = [0, 1, 2].map(i => l.anchors.get(`a.${i}`)!);
+    assert.ok(cells[0]!.x + cells[0]!.w <= cells[1]!.x && cells[1]!.x + cells[1]!.w <= cells[2]!.x);
+    assert.equal(new Set(cells.map(c => c.w)).size, 1);
+    assert.equal(new Set(cells.map(c => c.y)).size, 1);
+});
+
+test('structures grow with their content', () => {
+    const w = (n: number) => lay({items: [{kind: 'array', id: 'a', items: Array.from({length: n}, (_, i) => i)}]}).l.w;
+    assert.ok(w(8) > w(4));
+    const tree = (depth: number) => {
+        let node: unknown = 1;
+        for (let i = 0; i < depth; i++) node = {value: i, children: [node, {value: `x${i}`}]};
+        return lay({items: [{kind: 'tree', id: 't', root: node}]}).l.h;
+    };
+    assert.ok(tree(4) > tree(2));
+});
+
+test('a binary search tree reads sorted left to right', () => {
+    const {l} = lay({items: [{kind: 'tree', id: 't', binary: true, root: {value: 8, left: {value: 3, right: 6}, right: {value: 10, right: 14}}}]});
+    const xs = ['3', '6', '8', '10', '14'].map(k => l.anchors.get(`t.${k}`)!.x);
+    assert.deepEqual([...xs].sort((a, b) => a - b), xs);
+});
+
+test('only the engine\'s own classes are drawn; authored text stays text', () => {
+    const {l} = lay({items: [{kind: 'value', id: 'v', label: '<script>alert(1)</script>', value: '"><img onerror=x>'}]});
+    for (const p of l.prims) assert.match(p.cls, /^[a-z0-9 -]+$/, p.cls);
+    const texts = l.prims.filter(p => p.t === 'text').map(p => (p as {text: string}).text);
+    assert.ok(texts.includes('<script>alert(1)</script>'));
+});
+
+test('pointers on one element from one side share a label; a range brackets its span', () => {
+    const {l} = lay({
+        items: [{kind: 'array', id: 'a', items: [1, 2, 3, 4]}],
+        pointers: [{to: 'a.1', label: 'lo', side: 'bottom'}, {to: 'a.1', label: 'mid', side: 'bottom'}],
+        ranges: [{from: 'a.0', to: 'a.2', label: 'window', side: 'top'}],
+    });
+    const texts = l.prims.filter(p => p.t === 'text').map(p => (p as {text: string}).text);
+    assert.ok(texts.includes('lo, mid') && texts.includes('window'));
+    const bracket = l.prims.find(p => p.t === 'path' && /sv-range/.test(p.cls)) as {pts: Pt[]};
+    assert.ok(bracket.pts.every(p => p.y < l.anchors.get('a.0')!.y));
+});
