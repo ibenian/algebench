@@ -1,7 +1,7 @@
 /** Animated structure diagrams: what each operation's frames show, saved states and jumps, and what is refused. */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {type Action, type Animation, type Plan, animationFromExpert, isGap, keyPositions, planAnimation} from '/structure/animation.js';
+import {type Action, type Animation, type Plan, animationFromExpert, describeAnimation, isGap, keyPositions, planAnimation} from '/structure/animation.js';
 import {normalizeDiagram} from '/structure/model.js';
 import {layoutDiagram} from '/structure/layout.js';
 
@@ -191,4 +191,20 @@ test('each change is drawn as what it means: shifts hop, the new value lands, a 
     assert.equal(leave.dir, 'up');
     const swap = planAnimation(anim([ARRAY([1, 2, 3])], [{actions: [act('swap', 'a', {index: 0, index2: 2})]}]));
     assert.deepEqual(kinds(swap, 0), ['pulse', 'arc']);
+});
+
+test('the animation in words for the tutor: its start, every step with where it is now, what is drawn and the work', () => {
+    const plan = planAnimation(anim([ARRAY([10, 20, 30])], [
+        {say: 'Insert 99.', actions: [], save: 'A'},
+        {say: 'Shift from the end.', actions: [act('insert', 'a', {index: 1, value: '99'})]},
+        {say: 'The wrong way.', actions: [], go: 'A'},
+    ]));
+    const text = describeAnimation(plan, {step: 1, frame: plan.steps[1]!.to, playing: false});
+    assert.match(text, /It starts with:\n  a .*\(array\): 10, 20, 30/);
+    assert.match(text, /  1\. Insert 99\. \[then saves "A"\]/);
+    assert.match(text, /▶ 2\. Shift from the end\. \[insert a index=1 value=99\]/);
+    assert.match(text, /  3\. The wrong way\. \[back to saved "A"\]/);
+    assert.match(text, /Drawn now:\n  a .*: 10, 99, 20, 30\n/);
+    assert.match(text, /Work counted now: insert · 2 shifts · O\(n\)/);
+    assert.doesNotMatch(text, /__pad|__slot/);
 });

@@ -34,6 +34,7 @@ import { singleFlightSender } from '/chat-flight.js';
 import { activeDerivation, derivationContext } from '/code-derivations.js';
 import { codeView } from '/code-panel.js';
 import { structureContext } from '/structure/ask-message.js';
+import { animationsContext } from '/structure/animation-present.js';
 import type { LessonFormat } from '/types/lesson.js';
 import { DESCRIBE_PROBLEM } from '/describe-problem.js';
 import {
@@ -590,6 +591,15 @@ function buildChatContext(): AlgeBenchChatContext {
         if (st) runtime.structure = st;
     } catch (e) {
         console.warn('[chat] failed to read the structure diagrams:', e);
+    }
+
+    // Animation cards on screen: each in words (its steps, where it is, what it draws now), so the tutor can talk
+    // about what the learner is watching.
+    try {
+        const an = animationsContext();
+        if (an.length) runtime.animations = an;
+    } catch (e) {
+        console.warn('[chat] failed to read the animations:', e);
     }
 
     // Which surface did the user last touch? Disambiguates dock visibility

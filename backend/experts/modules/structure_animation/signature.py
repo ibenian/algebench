@@ -81,6 +81,10 @@ class StructureAnimationSig(dspy.Signature):
     tree) or a named value. `structure` is the lesson's own diagram of this code when there is one: reuse what fits
     (`reuse` a shape by its id, giving new `values` for the example), never all of it, and make new shapes for anything
     else. Keep it small: the shapes the point needs, usually one to three.
+    The topic need not be code: any idea where data changes is drawn with these shapes, labeled in its own terms. A
+    database's lock table is a hash map (row: holder), transactions waiting for a lock a queue, a conflict graph a
+    graph (an edge closing a cycle), a row's versions a list; a cache, a scheduler's ready queue, a set of visited
+    states likewise.
 
     The steps say WHAT happens; how it moves is drawn for you, faithfully to the operation's cost:
     - an array `insert` shifts every later element one place right, one at a time (the O(n) work), then places the

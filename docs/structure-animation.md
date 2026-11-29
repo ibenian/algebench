@@ -9,6 +9,10 @@ concept is explained, with each step narrated as presentation beats are. For exa
 
 It is a new content type in the existing presentations, not a presentation system of its own.
 
+It is not only for code: any idea where data changes is drawn with the same structures, in any lesson (a database's
+lock table as a hash map, transactions waiting as a queue, a conflict graph closing a cycle). An animation is its own
+small example, so when the learner asks for one it plays whatever the scene is about.
+
 ## Where it plays
 
 - **The chat's walk-through** (`presenter.ts`, `scene_present`).

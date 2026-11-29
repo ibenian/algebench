@@ -577,6 +577,57 @@ export function planAnimation(anim: Animation): Plan {
     return {...(anim.title ? {title: anim.title} : {}), frames: p.frames, steps, problems: p.problems, source: anim};
 }
 
+/** What a frame shows, a shape a line: `nums "nums" (array): 10, _, 20` (`_` an open gap; hidden parts and reserved
+ *  room left out). */
+export function frameState(f: Frame): string[] {
+    const out: string[] = [];
+    const hidden = new Set(f.hidden);
+    const pad = (it: unknown) => isObj(it) && typeof it.id === 'string' && it.id.startsWith(PAD);
+    const walk = (items: unknown) => {
+        if (!Array.isArray(items)) return;
+        for (const sh of items) {
+            if (!isObj(sh)) continue;
+            if (sh.kind === 'group') { walk(sh.items);continue; }
+            const id = String(sh.id ?? '');
+            if (!id || hidden.has(id)) continue;
+            const vals = sh.kind === 'map' ? ((Array.isArray(sh.entries) ? sh.entries : []) as Raw[]).filter(e => !pad(e)).map(e => `${e.key}=${e.value}`)
+                : sh.kind === 'value' || sh.kind === 'text' ? [String(sh.value ?? sh.text ?? sh.tex ?? '')]
+                : Array.isArray(sh.items) ? (sh.items as unknown[]).filter(it => !pad(it)).map(it => isSlot(it) ? '_' : valueOf(it))
+                : Array.isArray(sh.nodes) ? (sh.nodes as unknown[]).map(n => isObj(n) ? String(n.label ?? n.id ?? '') : String(n)) : [];
+            out.push(`${id}${sh.label ? ` "${String(sh.label)}"` : ''} (${String(sh.kind ?? 'shape')}): ${vals.join(', ') || '(empty)'}`);
+        }
+    };
+    walk(f.diagram.items);
+    return out;
+}
+
+const actionText = (a: Action): string => [a.op, a.target, ...a.targets.map(t => `+${t}`),
+    a.index !== null ? `index=${a.index}` : '', a.index2 !== null ? `index2=${a.index2}` : '',
+    a.key ? `key=${a.key}` : '', a.value ? `value=${a.value}` : '', a.expect ? `expect=[${a.expect.join(', ')}]` : ''].filter(Boolean).join(' ');
+
+/**
+ * The whole animation in words, for the tutor (a question about it, the chat's context): what it starts with, every
+ * step (its words, what it does, the states it saves and goes back to) with where it is now marked, what is drawn
+ * now, and the work counted so far.
+ */
+export function describeAnimation(plan: Plan, now: {step: number; frame: number; playing: boolean}): string {
+    const src = plan.source;
+    const lines = [`Animation${plan.title ? ` "${plan.title}"` : ''}: an illustration on a small example (not the learner's code running), played step by step, each step's words said as it plays.`];
+    if (plan.frames[0]) lines.push('It starts with:', ...frameState(plan.frames[0]).map(l => `  ${l}`));
+    lines.push(`Its steps (▶ marks the one ${now.playing ? 'playing' : 'it is at'} now):`);
+    plan.steps.forEach((st, i) => {
+        const acts = (src?.steps[i]?.actions ?? []).map(actionText);
+        const notes = [st.go ? `back to saved "${st.go}"` : '', ...acts, st.save ? `then saves "${st.save}"` : ''].filter(Boolean);
+        lines.push(`${i === now.step ? '▶' : ' '} ${i + 1}. ${st.say || '(no words)'}${notes.length ? ` [${notes.join('; ')}]` : ''}`);
+    });
+    const f = plan.frames[now.frame];
+    if (f) {
+        lines.push('Drawn now:', ...frameState(f).map(l => `  ${l}`));
+        if (f.work) lines.push(`Work counted now: ${f.work.op} · ${f.work.count} ${f.work.unit}${f.work.count === 1 ? '' : 's'} · ${f.work.cost}`);
+    }
+    return lines.join('\n').slice(0, 6000);
+}
+
 /** A place in an animation to play on from (the card's positions menu): the step it starts at, and why it is one. */
 export interface KeyPosition { step: number; kind: 'start' | 'saved' | 'branch' | 'step'; label: string }
 

@@ -42,3 +42,18 @@ test('the chat\'s context: a diagram on screen whole, one off screen only by whe
     registerStructureSurface('test', () => null);
     assert.equal(structureContext(), null);
 });
+
+test('an element of an animation is asked about as an illustration, at the step it is at', () => {
+    const ask = structureAsk(n, 'seen', ['seen', '2'], {where: 'an animation card', path: '', title: 'Insert', animation: {say: 'Put 2 in the map.'}})!;
+    assert.equal(ask.display, 'What is seen (hash map) in this animation?');
+    assert.match(ask.context, /In the animation "Insert" \(an animation card; an illustration on a small example, not the learner's code running\)/);
+    assert.match(ask.context, /Its step says: Put 2 in the map\./);
+    assert.doesNotMatch(ask.context, /in the code/);
+});
+
+test('an element of an animation is named by what it shows, not by the id the animation follows it by', () => {
+    const ask = structureAsk(n, 'seen.2.key', ['2'], {where: 'an animation card', path: '', animation: {say: ''}})!;
+    assert.equal(ask.display, 'What is "2" in seen in this animation?');
+    assert.match(ask.context, /the element showing "2" of the hash map `seen`/);
+    assert.doesNotMatch(ask.text, /seen\.2\.key/);
+});

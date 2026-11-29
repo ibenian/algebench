@@ -11,7 +11,11 @@ import type {Diagram, Normalized, Shape} from './model.js';
 export interface StructureAsk { text: string; display: string; context: string }
 
 /** Where a diagram is drawn, for the question and for the chat's context. */
-export interface StructurePlace { where: string; path: string; title?: string }
+export interface StructurePlace {
+    where: string; path: string; title?: string;
+    /** Drawn by an animation (an illustration, not the code's own diagram): what its step is saying now. */
+    animation?: {say: string; brief?: string};
+}
 
 /** The element a drawn part belongs to, as an address or a connection id ('' for the diagram's own chrome). */
 export const elementOf = (own: string): string => own.split('|')[0]!.split('#')[0]!;
@@ -54,12 +58,27 @@ export function structureAsk(n: Normalized, own: string, shows: readonly string[
     if (!about) return null;
     const title = place.title ?? n.diagram?.title;
     const seen = [...new Set(shows.map(s => s.trim()).filter(Boolean))].slice(0, 24);
-    const context = [
+    const anim = place.animation;
+    // An animation's elements are addressed by ids it made up to follow them as they move (`nums.v3`): named by what
+    // they show instead.
+    const top = address.split('.')[0]!;
+    if (anim && address !== top && n.addresses.has(address) && seen.length) {
+        const of = about.what.replace(/^the element `[^`]*` of /, '');
+        about.what = `the element showing "${seen[0]!.slice(0, 60)}" of ${of}`;
+        about.name = `"${seen[0]!.slice(0, 30)}" in ${about.name.replace(/^`[^`]*` in /, '')}`;
+    }
+    const context = (anim ? [
+        `In the animation${title ? ` "${title}"` : ''} (${place.where}; an illustration on a small example, not the learner's code running), the learner points at ${about.what}.`,
+        ...(anim.say ? [`Its step says: ${anim.say.slice(0, 300)}`] : []),
+        ...(seen.length ? [`It shows: ${seen.join(' · ')}`] : []),
+        ...(anim.brief ? ['', 'The whole animation, for you (the learner sees it on the card):', anim.brief, ''] : []),
+        'Explain what it is and what is happening to it at this point of the animation, briefly, in terms of what is visible.',
+    ] : [
         `In the structure diagram${title ? ` "${title}"` : ''} of \`${place.path}\` (${place.where}), the learner points at ${about.what}.`,
         ...(seen.length ? [`It shows: ${seen.join(' · ')}`] : []),
         'Explain what it stands for in the code and the part it plays in the algorithm, briefly, in terms of what is visible.',
-    ].join('\n');
-    const display = `What is ${about.name} in this structure diagram?`;
+    ]).join('\n');
+    const display = `What is ${about.name} in this ${anim ? 'animation' : 'structure diagram'}?`;
     return {display, context, text: `${display}\n\n${context}`};
 }
 

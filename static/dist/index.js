@@ -30685,12 +30685,30 @@ function structureAsk(n, own, shows, place) {
 	if (!about) return null;
 	const title = place.title ?? n.diagram?.title;
 	const seen = [...new Set(shows.map((s) => s.trim()).filter(Boolean))].slice(0, 24);
-	const context = [
+	const anim = place.animation;
+	const top = address.split(".")[0];
+	if (anim && address !== top && n.addresses.has(address) && seen.length) {
+		const of = about.what.replace(/^the element `[^`]*` of /, "");
+		about.what = `the element showing "${seen[0].slice(0, 60)}" of ${of}`;
+		about.name = `"${seen[0].slice(0, 30)}" in ${about.name.replace(/^`[^`]*` in /, "")}`;
+	}
+	const context = (anim ? [
+		`In the animation${title ? ` "${title}"` : ""} (${place.where}; an illustration on a small example, not the learner's code running), the learner points at ${about.what}.`,
+		...anim.say ? [`Its step says: ${anim.say.slice(0, 300)}`] : [],
+		...seen.length ? [`It shows: ${seen.join(" · ")}`] : [],
+		...anim.brief ? [
+			"",
+			"The whole animation, for you (the learner sees it on the card):",
+			anim.brief,
+			""
+		] : [],
+		"Explain what it is and what is happening to it at this point of the animation, briefly, in terms of what is visible."
+	] : [
 		`In the structure diagram${title ? ` "${title}"` : ""} of \`${place.path}\` (${place.where}), the learner points at ${about.what}.`,
 		...seen.length ? [`It shows: ${seen.join(" · ")}`] : [],
 		"Explain what it stands for in the code and the part it plays in the algorithm, briefly, in terms of what is visible."
-	].join("\n");
-	const display = `What is ${about.name} in this structure diagram?`;
+	]).join("\n");
+	const display = `What is ${about.name} in this ${anim ? "animation" : "structure diagram"}?`;
 	return {
 		display,
 		context,
@@ -30734,7 +30752,8 @@ function structureContext() {
 * hidden (or draws as a silhouette) gets no button.
 */
 var HIDE_MS = 220;
-/** Show the button on hover over `host`'s diagram; `current` says what is drawn there now and where it is. */
+/** Show the button on hover over `host`'s diagram; `current` says what is drawn there now and where it is. Returns
+*  what takes the button away again (a surface that goes, as an animation card does). */
 function enableStructureAsk(host, current) {
 	let hovered = null, hideTimer = 0;
 	const btn = makeAiAskButton("ai-ask-btn sv-ask-btn", "Ask AI about this element", () => {
@@ -30782,9 +30801,14 @@ function enableStructureAsk(host, current) {
 	host.addEventListener("pointermove", (e) => {
 		const now = current(), r = now?.rendered;
 		if (!r?.layout) return;
-		const el = e.target.closest?.("svg > *");
-		const i = el ? r.drawn.indexOf(el) : -1;
-		if (i < 0 || el.classList.contains("sv-concealed") || el.classList.contains("sv-silhouette")) {
+		let el = e.target.closest?.("svg *"), i = -1;
+		for (; el && !(el instanceof SVGSVGElement); el = el.parentElement) if ((i = r.drawn.indexOf(el)) >= 0) break;
+		if (i < 0 || [
+			"sv-concealed",
+			"sv-silhouette",
+			"sv-anim-pad",
+			"sv-anim-gap"
+		].some((c) => el.classList.contains(c))) {
 			if (hovered) hide();
 			return;
 		}
@@ -30798,6 +30822,7 @@ function enableStructureAsk(host, current) {
 	});
 	host.addEventListener("pointerleave", () => hide());
 	host.addEventListener("scroll", () => hide(true), true);
+	return () => btn.remove();
 }
 /** The text shown for an element now: its own and its parts' visible text (never a hidden part's). */
 function textsOf(r, own) {
@@ -31732,6 +31757,65 @@ function planAnimation(anim) {
 		source: anim
 	};
 }
+/** What a frame shows, a shape a line: `nums "nums" (array): 10, _, 20` (`_` an open gap; hidden parts and reserved
+*  room left out). */
+function frameState$1(f) {
+	const out = [];
+	const hidden = new Set(f.hidden);
+	const pad = (it) => isObj$2(it) && typeof it.id === "string" && it.id.startsWith(PAD);
+	const walk = (items) => {
+		if (!Array.isArray(items)) return;
+		for (const sh of items) {
+			if (!isObj$2(sh)) continue;
+			if (sh.kind === "group") {
+				walk(sh.items);
+				continue;
+			}
+			const id = String(sh.id ?? "");
+			if (!id || hidden.has(id)) continue;
+			const vals = sh.kind === "map" ? (Array.isArray(sh.entries) ? sh.entries : []).filter((e) => !pad(e)).map((e) => `${e.key}=${e.value}`) : sh.kind === "value" || sh.kind === "text" ? [String(sh.value ?? sh.text ?? sh.tex ?? "")] : Array.isArray(sh.items) ? sh.items.filter((it) => !pad(it)).map((it) => isSlot(it) ? "_" : valueOf(it)) : Array.isArray(sh.nodes) ? sh.nodes.map((n) => isObj$2(n) ? String(n.label ?? n.id ?? "") : String(n)) : [];
+			out.push(`${id}${sh.label ? ` "${String(sh.label)}"` : ""} (${String(sh.kind ?? "shape")}): ${vals.join(", ") || "(empty)"}`);
+		}
+	};
+	walk(f.diagram.items);
+	return out;
+}
+var actionText = (a) => [
+	a.op,
+	a.target,
+	...a.targets.map((t) => `+${t}`),
+	a.index !== null ? `index=${a.index}` : "",
+	a.index2 !== null ? `index2=${a.index2}` : "",
+	a.key ? `key=${a.key}` : "",
+	a.value ? `value=${a.value}` : "",
+	a.expect ? `expect=[${a.expect.join(", ")}]` : ""
+].filter(Boolean).join(" ");
+/**
+* The whole animation in words, for the tutor (a question about it, the chat's context): what it starts with, every
+* step (its words, what it does, the states it saves and goes back to) with where it is now marked, what is drawn
+* now, and the work counted so far.
+*/
+function describeAnimation(plan, now) {
+	const src = plan.source;
+	const lines = [`Animation${plan.title ? ` "${plan.title}"` : ""}: an illustration on a small example (not the learner's code running), played step by step, each step's words said as it plays.`];
+	if (plan.frames[0]) lines.push("It starts with:", ...frameState$1(plan.frames[0]).map((l) => `  ${l}`));
+	lines.push(`Its steps (▶ marks the one ${now.playing ? "playing" : "it is at"} now):`);
+	plan.steps.forEach((st, i) => {
+		const acts = (src?.steps[i]?.actions ?? []).map(actionText);
+		const notes = [
+			st.go ? `back to saved "${st.go}"` : "",
+			...acts,
+			st.save ? `then saves "${st.save}"` : ""
+		].filter(Boolean);
+		lines.push(`${i === now.step ? "▶" : " "} ${i + 1}. ${st.say || "(no words)"}${notes.length ? ` [${notes.join("; ")}]` : ""}`);
+	});
+	const f = plan.frames[now.frame];
+	if (f) {
+		lines.push("Drawn now:", ...frameState$1(f).map((l) => `  ${l}`));
+		if (f.work) lines.push(`Work counted now: ${f.work.op} · ${f.work.count} ${f.work.unit}${f.work.count === 1 ? "" : "s"} · ${f.work.cost}`);
+	}
+	return lines.join("\n").slice(0, 6e3);
+}
 /**
 * Where an animation can be played on from: its start, each step, and among them the ones that matter in a fork:
 * right after a state was saved (the fork point), and each branch going back to one.
@@ -32012,6 +32096,7 @@ function createAnimationStage(host, plan, measure = pageMeasure(host)) {
 			} : prev.off;
 		}
 		laid.push({
+			normalized: n,
 			layout,
 			keys,
 			pos,
@@ -32379,6 +32464,15 @@ function createAnimationStage(host, plan, measure = pageMeasure(host)) {
 		stop() {
 			stopAll();
 			if (!settled) put(shown);
+		},
+		frame: () => Math.max(0, shown),
+		rendered() {
+			const l = laid[shown];
+			return l && svg ? {
+				normalized: l.normalized,
+				layout: l.layout,
+				drawn: els
+			} : null;
 		}
 	};
 }
@@ -32511,6 +32605,16 @@ async function requestAnimation(ask) {
 		};
 	}
 }
+/** The cards on screen, for the chat's context (animationsContext). */
+var openCards = /* @__PURE__ */ new Set();
+/** What the chat's context carries (`runtime.animations`): each animation card on screen, in words, where it is now. */
+function animationsContext() {
+	for (const c of openCards) if (!c.el.isConnected) openCards.delete(c);
+	return [...openCards].filter((c) => c.el.isConnected && c.el.checkVisibility?.() !== false).slice(0, 2).map((c) => ({
+		title: c.title,
+		brief: c.brief()
+	}));
+}
 /** The 🔊 on every card: one setting for them all, on until the learner turns it off. */
 var voiceOn = true;
 var VOICE_EVENT = "algebench:animationvoice";
@@ -32629,6 +32733,29 @@ function openAnimationOverlay(container, plan, place, opts = {}) {
 	container.append(el);
 	const stage = createAnimationStage(body, plan);
 	place(el);
+	const brief = () => describeAnimation(plan, {
+		step: at,
+		frame: stage.frame(),
+		playing
+	});
+	const unask = enableStructureAsk(body, () => ({
+		rendered: stage.rendered(),
+		place: {
+			where: "an animation card",
+			path: "",
+			title: plan.title,
+			animation: {
+				say: plan.steps[at]?.say ?? "",
+				brief: brief()
+			}
+		}
+	}));
+	const shownCard = {
+		title: plan.title ?? "Animation",
+		el,
+		brief: () => brief()
+	};
+	openCards.add(shownCard);
 	let copyReset;
 	copy.addEventListener("click", () => {
 		navigator.clipboard.writeText(sourceJson(plan)).then(() => {
@@ -32720,6 +32847,8 @@ function openAnimationOverlay(container, plan, place, opts = {}) {
 		closed = true;
 		watch.disconnect();
 		stage.stop();
+		unask();
+		openCards.delete(shownCard);
 		el.classList.add("closing");
 		window.setTimeout(() => el.remove(), 250);
 		opts.onClose?.();
@@ -43160,6 +43289,12 @@ function buildChatContext() {
 		if (st) runtime.structure = st;
 	} catch (e) {
 		console.warn("[chat] failed to read the structure diagrams:", e);
+	}
+	try {
+		const an = animationsContext();
+		if (an.length) runtime.animations = an;
+	} catch (e) {
+		console.warn("[chat] failed to read the animations:", e);
 	}
 	if (_lastFocusedSurface) runtime.lastFocusedSurface = _lastFocusedSurface;
 	const viewing = [];

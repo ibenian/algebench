@@ -44,3 +44,11 @@ def test_nothing_without_diagrams_and_one_on_screen_is_not_also_named_as_closed(
     assert structure_section(None) is None and structure_section({"visible": [], "available": []}) is None
     both = structure_section({"visible": [{"where": "w", "path": "a.py", "diagram": DIAGRAM}], "available": [{"where": "v", "path": "a.py"}]})
     assert len(both[0]) == 1
+
+
+def test_an_animation_on_screen_goes_in_as_words():
+    brief = 'Animation "Insert": ...\n▶ 2. Shift from the end. [insert a index=1 value=99]\nDrawn now:\n  a (array): 10, 99, 20'
+    p = build_system_prompt({"runtime": {"animations": [{"title": "Insert", "brief": brief}]}})
+    assert 'Animation on screen:** "Insert"' in p
+    assert "## Animation" in p and "Drawn now:" in p and "not their code" in p
+    assert "## Animation" not in build_system_prompt({"runtime": {"animations": [{"title": "x", "brief": ""}]}})

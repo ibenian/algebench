@@ -8,7 +8,7 @@
  * frames) and one place: a frame whose layout moved as a whole (a pointer added above it, a wider label) is shifted
  * back so what stays, stays.
  */
-import {normalizeDiagram} from './model.js';
+import {type Normalized, normalizeDiagram} from './model.js';
 import {type Layout, type Prim, layoutDiagram, ownerOf, type Measure} from './layout.js';
 import {draw, pageMeasure} from './view.js';
 import {elementOf} from './ask-message.js';
@@ -16,7 +16,7 @@ import {type Fx, type Plan, type Work, isGap, isPadding} from './animation.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 
-interface Laid { layout: Layout; keys: string[]; pos: {x: number; y: number}[]; shape: string[]; off: {x: number; y: number} }
+interface Laid { normalized: Normalized; layout: Layout; keys: string[]; pos: {x: number; y: number}[]; shape: string[]; off: {x: number; y: number} }
 
 /** What makes two drawn parts "the same thing" across frames: whose, what, and which of its kind. */
 function keysOf(prims: Prim[]): string[] {
@@ -73,6 +73,10 @@ export interface AnimationStage {
     show(step: number): void;
     /** End any animation under way. */
     stop(): void;
+    /** What is drawn now, as a static diagram's view gives it (structure/ask.ts): its diagram, layout and parts. */
+    rendered(): {normalized: Normalized; layout: Layout; drawn: SVGElement[]} | null;
+    /** The frame drawn now (the one a change under way is going to). */
+    frame(): number;
 }
 
 /** Draw `plan` into `host`, at its first frame. */
@@ -94,7 +98,7 @@ export function createAnimationStage(host: HTMLElement, plan: Plan, measure: Mea
             keys.forEach((k, i) => { const j = k ? at.get(k) : undefined; if (j !== undefined && prev.shape[j] === shape[i]) { dx.push(prev.pos[j]!.x + prev.off.x - pos[i]!.x);dy.push(prev.pos[j]!.y + prev.off.y - pos[i]!.y); } });
             off = dx.length ? {x: median(dx), y: median(dy)} : prev.off;
         }
-        laid.push({layout, keys, pos, shape, off});
+        laid.push({normalized: n, layout, keys, pos, shape, off});
     }
     const x0 = Math.min(0, ...laid.map(l => l.off.x)), y0 = Math.min(0, ...laid.map(l => l.off.y));
     const x1 = Math.max(1, ...laid.map(l => l.off.x + l.layout.w)), y1 = Math.max(1, ...laid.map(l => l.off.y + l.layout.h));
@@ -296,5 +300,7 @@ export function createAnimationStage(host: HTMLElement, plan: Plan, measure: Mea
         show(step) { stopAll();put(step < 0 ? 0 : plan.steps[step]?.to ?? 0); },
         // Stopped mid-change (a pause): the frame it had reached, drawn whole, not two pictures half faded or ghosts.
         stop() { stopAll();if (!settled) put(shown); },
+        frame: () => Math.max(0, shown),
+        rendered() { const l = laid[shown];return l && svg ? {normalized: l.normalized, layout: l.layout, drawn: els} : null; },
     };
 }

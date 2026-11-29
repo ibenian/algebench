@@ -9,10 +9,14 @@ import {ownerOf} from './layout.js';
 import {elementOf, structureAsk, type StructurePlace} from './ask-message.js';
 import type {Rendered} from './view.js';
 
+/** What a surface has drawn: a static diagram's view (view.ts `Rendered`), or an animation's frame now. */
+type Drawn = Pick<Rendered, 'normalized' | 'drawn'> & {layout: Rendered['layout']};
+
 const HIDE_MS = 220;
 
-/** Show the button on hover over `host`'s diagram; `current` says what is drawn there now and where it is. */
-export function enableStructureAsk(host: HTMLElement, current: () => {rendered: Rendered | null; place: StructurePlace} | null): void {
+/** Show the button on hover over `host`'s diagram; `current` says what is drawn there now and where it is. Returns
+ *  what takes the button away again (a surface that goes, as an animation card does). */
+export function enableStructureAsk(host: HTMLElement, current: () => {rendered: Drawn | null; place: StructurePlace} | null): () => void {
     let hovered: string | null = null, hideTimer = 0;
     const btn = makeAiAskButton('ai-ask-btn sv-ask-btn', 'Ask AI about this element', () => {
         const now = current();
@@ -30,7 +34,7 @@ export function enableStructureAsk(host: HTMLElement, current: () => {rendered: 
         const go = () => { btn.style.opacity = '0';btn.style.pointerEvents = 'none';hovered = null;host.querySelector('.sv-asking')?.classList.remove('sv-asking'); };
         if (now) go();else hideTimer = window.setTimeout(go, HIDE_MS);
     }
-    function show(el: SVGElement, own: string, r: Rendered) {
+    function show(el: SVGElement, own: string, r: Drawn) {
         clearTimeout(hideTimer);
         hovered = own;
         // Beside the element's outline (its cell, node or box) when it has one, else beside what is hovered.
@@ -48,20 +52,22 @@ export function enableStructureAsk(host: HTMLElement, current: () => {rendered: 
     host.addEventListener('pointermove', e => {
         const now = current(), r = now?.rendered;
         if (!r?.layout) return;
-        const el = (e.target as Element).closest?.('svg > *') as SVGElement | null;
-        const i = el ? r.drawn.indexOf(el) : -1;
-        // Only what shows: not a hidden part nor a silhouette, and not the diagram's own chrome.
-        if (i < 0 || el!.classList.contains('sv-concealed') || el!.classList.contains('sv-silhouette')) { if (hovered) hide();return; }
+        // The drawn part under the pointer (a diagram's parts are the svg's children; an animation's sit in a group).
+        let el: SVGElement | null = (e.target as Element).closest?.('svg *') as SVGElement | null, i = -1;
+        for (; el && !(el instanceof SVGSVGElement); el = el.parentElement as SVGElement | null) if ((i = r.drawn.indexOf(el)) >= 0) break;
+        // Only what shows: not a hidden part nor a silhouette, nor an animation's room or gap, nor the diagram's chrome.
+        if (i < 0 || ['sv-concealed', 'sv-silhouette', 'sv-anim-pad', 'sv-anim-gap'].some(c => el!.classList.contains(c))) { if (hovered) hide();return; }
         const own = ownerOf(r.layout.prims[i]!);
         if (!elementOf(own) || !structureAsk(r.normalized, own, [], now!.place)) { if (hovered) hide();return; }
         if (own !== hovered) show(el!, own, r);else clearTimeout(hideTimer);
     });
     host.addEventListener('pointerleave', () => hide());
     host.addEventListener('scroll', () => hide(true), true);
+    return () => btn.remove();
 }
 
 /** The text shown for an element now: its own and its parts' visible text (never a hidden part's). */
-function textsOf(r: Rendered, own: string): string[] {
+function textsOf(r: Drawn, own: string): string[] {
     const address = elementOf(own), out: string[] = [];
     r.layout?.prims.forEach((p, i) => {
         const o = elementOf(ownerOf(p)), e = r.drawn[i]!;

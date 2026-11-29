@@ -7,11 +7,12 @@
  * shows touches the lesson's diagram, Visual Cue, the code or the run.
  */
 import {invokeExpert} from '/expert-client.js';
-import {type Plan, animationFromExpert, keyPositions, planAnimation} from './animation.js';
+import {type Plan, animationFromExpert, describeAnimation, keyPositions, planAnimation} from './animation.js';
 import {type AnimationStage, createAnimationStage} from './animation-view.js';
 import {type AnimationPlace, type PinnedAnimation, animationStore, PINNED_EVENT, whereOf} from './animation-store.js';
 import {state} from '/state.js';
 import {lessonId} from '/lesson-id.js';
+import {enableStructureAsk} from './ask.js';
 import {BRACES_ICON, COPY_ICON, COPIED_ICON, PIN_ICON, MORE_ICON, PLAY_ICON, PAUSE_ICON, SPEAKER_ICON, PLAN_ICON} from '/icons.js';
 
 export interface AnimationAsk {
@@ -60,6 +61,15 @@ export interface CardPlayer {
     finish(run: number): void;
     /** The card's own words being said now (so ⏸ and 🔊 off stop them). */
     speaking: boolean;
+}
+
+/** The cards on screen, for the chat's context (animationsContext). */
+const openCards = new Set<{title: string; el: HTMLElement; brief(): string}>();
+
+/** What the chat's context carries (`runtime.animations`): each animation card on screen, in words, where it is now. */
+export function animationsContext(): {title: string; brief: string}[] {
+    for (const c of openCards) if (!c.el.isConnected) openCards.delete(c);   // replaced by another, without closing
+    return [...openCards].filter(c => c.el.isConnected && c.el.checkVisibility?.() !== false).slice(0, 2).map(c => ({title: c.title, brief: c.brief()}));
 }
 
 /** The 🔊 on every card: one setting for them all, on until the learner turns it off. */
@@ -139,6 +149,13 @@ export function openAnimationOverlay(container: HTMLElement, plan: Plan, place: 
     container.append(el);
     const stage = createAnimationStage(body, plan);
     place(el);
+    // Its elements can be asked about as a diagram's are: the sparkle button beside the one hovered.
+    // The whole animation in words, where it is now: what a question about it, and the chat, are told.
+    const brief = () => describeAnimation(plan, {step: at, frame: stage.frame(), playing});
+    const unask = enableStructureAsk(body, () => ({rendered: stage.rendered(), place: {where: 'an animation card', path: '', title: plan.title,
+        animation: {say: plan.steps[at]?.say ?? '', brief: brief()}}}));
+    const shownCard = {title: plan.title ?? 'Animation', el, brief: () => brief()};
+    openCards.add(shownCard);
 
     let copyReset: number | undefined;
     copy.addEventListener('click', () => {
@@ -204,7 +221,7 @@ export function openAnimationOverlay(container: HTMLElement, plan: Plan, place: 
     let closed = false;
     const close = (force = false) => {
         if (closed || (!force && el.classList.contains('pinned'))) return;
-        closed = true;watch.disconnect();stage.stop();el.classList.add('closing');window.setTimeout(() => el.remove(), 250);opts.onClose?.();
+        closed = true;watch.disconnect();stage.stop();unask();openCards.delete(shownCard);el.classList.add('closing');window.setTimeout(() => el.remove(), 250);opts.onClose?.();
     };
     x.addEventListener('click', () => close(true));
 

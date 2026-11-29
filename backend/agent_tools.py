@@ -449,7 +449,9 @@ PRESENT_WALKTHROUGH_TOOL_DECL = types.FunctionDeclaration(
         "array insert shifting each element, a stack's pushes and pops, a hash map's puts and lookups, a heap "
         "sifting, two alternatives compared), each operation moving as it really works and narrated: when the user "
         "asks to animate, to see an operation happen, or for a visual dry run, ask for an animation in `question` (in "
-        "those words, \"animate ...\"), never for drawings or arrows instead. The walk-through speaks the whole "
+        "those words, \"animate ...\"), never for drawings or arrows instead. Animations are not only for code or for "
+        "what is on screen: any idea where data changes (a lock table, a waiting queue, a conflict graph, a cache) "
+        "can be animated on its own small example, in any lesson, about any topic the user asks for. The walk-through speaks the whole "
         "answer, so when you call it, write at most one short sentence yourself, never the explanation."),
     parameters=types.Schema(
         type="OBJECT",
@@ -782,6 +784,28 @@ def structure_section(structure):
     return state, '\n'.join(blocks)
 
 
+ANIMATION_MAX_CHARS = 6_000
+
+
+def animation_section(animations):
+    """Animation cards on screen (runtime.animations, from structure/animation-present.ts): ``(state_lines, block)``,
+    or None. Each is an illustration on a small example, told in words: its steps with where it is now, and what it
+    draws now, so the tutor can talk about what the learner is watching."""
+    if not isinstance(animations, list):
+        return None
+    state, blocks = [], []
+    for a in [x for x in animations if isinstance(x, dict)][:2]:
+        title, brief = str(a.get('title') or 'Animation')[:200], str(a.get('brief') or '')[:ANIMATION_MAX_CHARS]
+        if not brief:
+            continue
+        state.append(f"- **Animation on screen:** \"{title}\". It is under Animation below.")
+        blocks.append(f"\n## Animation\nAn animation card the learner has on screen (an illustration, not their code "
+                      f"running).\n```text\n{brief}\n```")
+    if not state:
+        return None
+    return state, '\n'.join(blocks)
+
+
 def build_system_prompt(context, agent_memory=None):
     """Build system prompt with full visualization context."""
     parts = ["You are an AI math tutor embedded in an interactive 3D linear algebra visualization.\n",
@@ -923,6 +947,9 @@ def build_system_prompt(context, agent_memory=None):
     structure = structure_section(runtime.get('structure'))
     if structure:
         parts.extend(structure[0])
+    animation = animation_section(runtime.get('animations'))
+    if animation:
+        parts.extend(animation[0])
 
     # >>> USER VIEWING — emphasized last so it's the freshest line in
     # the agent's context window. Composite of main viewport (scene /
@@ -940,6 +967,8 @@ def build_system_prompt(context, agent_memory=None):
         parts.append(active_code[1])
     if structure and structure[1]:
         parts.append(structure[1])
+    if animation and animation[1]:
+        parts.append(animation[1])
 
     # Scene tree for navigation
     if context.get('sceneTree'):
