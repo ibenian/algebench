@@ -130,7 +130,7 @@ export function setupInvite(): void {
     for (const [v, t] of MODES) { const o = el('option', '', t);o.value = v;modeSel.append(o); }
     // A custom role: the learner names it and picks its emoji.
     const nameIn = el('input', 'invite-name');nameIn.id = 'invite-name';nameIn.type = 'text';nameIn.maxLength = MAX_NAME;
-    nameIn.placeholder = 'e.g. Devil’s Advocate';nameIn.autocomplete = 'off';
+    nameIn.placeholder = 'e.g. Cat on the Keyboard';nameIn.autocomplete = 'off';
     let emoji = '';
     const picker = emojiPicker('✨', e => { emoji = e; });
     const pickEmoji = (e: string) => { emoji = e;picker.set(e); };

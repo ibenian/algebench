@@ -49427,7 +49427,7 @@ function setupInvite() {
 	nameIn.id = "invite-name";
 	nameIn.type = "text";
 	nameIn.maxLength = 32;
-	nameIn.placeholder = "e.g. Devil’s Advocate";
+	nameIn.placeholder = "e.g. Cat on the Keyboard";
 	nameIn.autocomplete = "off";
 	let emoji = "";
 	const picker = emojiPicker("✨", (e) => {
