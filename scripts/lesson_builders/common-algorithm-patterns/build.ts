@@ -653,6 +653,116 @@ const STEP_DIAGRAMS = (() => {
     return { closeIn, whichSide, windowEdges, offByOne, extendOrRestart, bestFromZero };
 })();
 
+/**
+ * Structure diagrams for the binary search scene (rotated-search): its prep steps on a sorted array (which_way,
+ * binary_search), on the rotated one (which_half), the run and its pitfall. Each shows lo .. hi as the range still
+ * searched, mid under it, what was ruled out shaded, and the comparison that decides, computed from the inputs.
+ */
+const SEARCH_DIAGRAMS = (() => {
+    const rot = IN.rotated.nums, target = IN.rotated.target, sorted = [...rot].sort((x, y) => x - y), n = sorted.length;
+    const mid = (lo: number, hi: number) => Math.floor((lo + hi) / 2);
+    const marks = (lo: number, m: number, hi: number) => [
+        { id: 'lo', to: `nums.${lo}`, label: 'lo', side: 'bottom', tone: 'accent' },
+        { id: 'mid', to: `nums.${m}`, label: 'mid', side: 'bottom', tone: 'warn' },
+        { id: 'hi', to: `nums.${hi}`, label: 'hi', side: 'bottom', tone: 'accent' },
+    ];
+    const shade = (id: string, a: number, b: number) => (a <= b ? [{ id, from: `nums.${a}`, to: `nums.${b}`, style: 'shade', tone: 'muted' }] : []);
+    // which_way: its first call, [0, n − 1, sorted[7]]: mid's number is too small, so go right.
+    const wt = sorted[7]!, wm = mid(0, n - 1);
+    const whichWay = {
+        title: `which_way(nums, 0, ${n - 1}, ${wt}): go left or right`,
+        gap: 'lg',
+        given: ['nums', 'target'],
+        items: [
+            { kind: 'array', id: 'nums', label: 'nums (sorted)', labelAt: 'left', items: sorted },
+            { kind: 'group', id: 'decide', layout: 'grid', columns: 2, gap: 'md', items: [
+                { kind: 'value', id: 'target', label: 'target', value: wt },
+                { kind: 'value', id: 'mid_v', label: 'mid', tex: String.raw`(0 + ${n - 1}) \mathbin{//} 2 = ${wm}`, tone: 'warn' },
+                { kind: 'value', id: 'cmp', label: 'nums[mid] < target', tex: `${sorted[wm]} < ${wt}`, tone: 'accent' },
+                { kind: 'value', id: 'go', label: 'go', value: "'right'", tone: 'good' },
+            ] },
+        ],
+        pointers: marks(0, wm, n - 1),
+        ranges: [{ id: 'small', from: 'nums.0', to: `nums.${wm}`, label: `≤ ${sorted[wm]}: all too small`, side: 'top', style: 'shade', tone: 'muted' }],
+        caption: `Sorted, so nums[mid] = ${sorted[wm]} and everything before it are below ${wt}: the target can only be right of mid.`,
+    };
+    // binary_search: its run for the target, at the second round (lo moved past mid once).
+    let lo = 0, hi = n - 1;
+    { const m = mid(lo, hi);if (sorted[m]! < target) lo = m + 1;else hi = m - 1; }
+    const bm = mid(lo, hi), bigger = sorted[bm]! > target;
+    const binarySearch = {
+        title: `binary_search(nums, ${target}): lo .. hi, both ends included`,
+        gap: 'lg',
+        given: ['nums', 'target'],
+        items: [
+            { kind: 'array', id: 'nums', label: 'nums', labelAt: 'left', items: sorted },
+            { kind: 'group', id: 'round', layout: 'grid', columns: 2, gap: 'md', items: [
+                { kind: 'value', id: 'target', label: 'target', value: target },
+                { kind: 'value', id: 'mid_v', label: 'mid', tex: String.raw`(${lo} + ${hi}) \mathbin{//} 2 = ${bm}`, tone: 'warn' },
+                { kind: 'value', id: 'cmp', label: 'nums[mid]', tex: `${sorted[bm]} ${bigger ? '>' : '<'} ${target}`, tone: 'accent' },
+                { kind: 'value', id: 'move', label: 'next', value: bigger ? `hi = mid − 1 = ${bm - 1}` : `lo = mid + 1 = ${bm + 1}`, tone: 'good' },
+            ] },
+        ],
+        pointers: marks(lo, bm, hi),
+        ranges: [{ id: 'range', from: `nums.${lo}`, to: `nums.${hi}`, label: `lo .. hi: ${hi} − ${lo} + 1 = ${hi - lo + 1} indices`, side: 'top', style: 'box', tone: 'accent' }, ...shade('out', 0, lo - 1)],
+        caption: `mid is ruled out too, so the next range steps past it. Each round halves lo .. hi: O(log n).`,
+    };
+    // The rotated search, round by round: [lo, hi, mid, left half sorted, target inside the sorted half].
+    const rounds: {lo: number; hi: number; m: number; leftSorted: boolean; inside: boolean}[] = [];
+    for (let a = 0, b = n - 1; a <= b;) {
+        const m = mid(a, b);
+        if (rot[m] === target) break;
+        const leftSorted = rot[a]! <= rot[m]!, inside = leftSorted ? rot[a]! <= target && target < rot[m]! : rot[m]! < target && target <= rot[b]!;
+        rounds.push({ lo: a, hi: b, m, leftSorted, inside });
+        if (leftSorted === inside) b = m - 1;else a = m + 1;
+    }
+    const half = (r: typeof rounds[number], title: string, extra: Json = {}) => {
+        const [sa, sb] = r.leftSorted ? [r.lo, r.m] : [r.m, r.hi], go = r.leftSorted === r.inside ? 'left' : 'right';
+        const test = r.leftSorted ? `${rot[r.lo]} \\le ${target} < ${rot[r.m]}` : `${rot[r.m]} < ${target} \\le ${rot[r.hi]}`;
+        return {
+            title,
+            gap: 'lg',
+            given: ['nums', 'target'],
+            items: [
+                { kind: 'array', id: 'nums', label: 'nums (rotated)', labelAt: 'left', items: rot },
+                { kind: 'group', id: 'decide', layout: 'grid', columns: 2, gap: 'md', items: [
+                    { kind: 'value', id: 'target', label: 'target', value: target },
+                    { kind: 'value', id: 'left_sorted', label: 'left_sorted', tex: `${rot[r.lo]} \\le ${rot[r.m]}: \\text{${r.leftSorted ? 'True' : 'False'}}`, tone: 'accent' },
+                    { kind: 'value', id: 'inside', label: 'inside', tex: `${test}: \\text{${r.inside ? 'True' : 'False'}}`, tone: r.inside ? 'good' : 'bad' },
+                    { kind: 'value', id: 'go', label: 'go', value: `'${go}'`, tone: 'good' },
+                ] },
+            ],
+            pointers: marks(r.lo, r.m, r.hi),
+            ranges: [{ id: 'sorted', from: `nums.${sa}`, to: `nums.${sb}`, label: `sorted half: ${rot[sa]} .. ${rot[sb]}`, side: 'top', style: 'box', tone: 'good' }, ...shade('out_l', 0, r.lo - 1), ...shade('out_r', r.hi + 1, n - 1)],
+            caption: `One half is always sorted; its ends say whether ${target} is in it. ${r.inside ? 'It is: search there' : 'It is not: search the other half'}, ${go} of mid.`,
+            ...extra,
+        };
+    };
+    const whichHalf = half(rounds[0]!, `which_half(nums, 0, ${n - 1}, ${target}): the sorted half`);
+    const main = half(rounds[1] ?? rounds[0]!, `search_rotated(nums, ${target}): halve it, rotated`);
+    // search_stops_early: lo < hi for a target at the edge: it stops with lo == hi on the target.
+    const edge = sorted[6]!;
+    let a = 0, b = n - 1;
+    while (a < b) { const m = mid(a, b);if (sorted[m] === edge) break;if (sorted[m]! < edge) a = m + 1;else b = m - 1; }
+    const stopsEarly = {
+        title: `search_stops_early(nums, ${edge}): one comparison off`,
+        gap: 'lg',
+        given: ['nums'],
+        items: [
+            { kind: 'array', id: 'nums', label: 'nums', labelAt: 'left', items: sorted },
+            { kind: 'group', id: 'results', layout: 'column', align: 'start', gap: 'sm', items: [
+                { kind: 'value', id: 'wrong', label: 'while lo < hi', tex: String.raw`${a} < ${b}: \text{False} \Rightarrow \text{return } -1`, tone: 'bad' },
+                { kind: 'value', id: 'fixed', label: 'while lo <= hi', tex: String.raw`${a} \le ${b}: \text{True} \Rightarrow \text{return } ${a}`, tone: 'good' },
+            ] },
+        ],
+        pointers: [{ id: 'lohi', to: `nums.${a}`, label: `lo = hi = ${a}`, side: 'bottom', tone: 'accent' }],
+        ranges: [...shade('out_l', 0, a - 1), ...shade('out_r', b + 1, n - 1)],
+        highlights: [{ targets: `nums.${a}`, tone: 'good' }],
+        caption: `lo == hi: one index, ${edge} itself, is still in the range. lo < hi stops before looking at it, and ${edge} is reported missing.`,
+    };
+    return { whichWay, binarySearch, whichHalf, main, stopsEarly };
+})();
+
 PREP['prefix-sum'] = (() => {
     const { nums, queries } = IN.prefix;
     const covers = (() => {
@@ -746,7 +856,7 @@ const SEARCH_STEPS = (() => {
         const S = PREP_SEARCH_SOURCE, pr = prepColumn('binary-search');
         return prepStep('rotated-search', {
             kind: 'step', id: 'binary-search', title: 'Binary search on a sorted array', description: 'Regular binary search, with no rotation: which indices lo..hi covers, where mid falls, and why each move steps past mid.',
-            file: 'binary_search.py', source: S, trace: prepSearchTrace(sorted, found),
+            file: 'binary_search.py', source: S, trace: prepSearchTrace(sorted, found), structure: SEARCH_DIAGRAMS.binarySearch,
             sections: [
                 section(S, 'ps-range', 'A range with both ends included', 'def binary_search(', 'lo, hi = 0', { hint: 'lo is the first index and hi the last one: n − 1, not n.' }),
                 section(S, 'ps-mid', 'While it holds an index, look at the middle', 'while lo <= hi', 'return mid', { hint: 'Loop while lo has not passed hi; the middle is their sum halved, rounded down.' }),
@@ -772,7 +882,7 @@ const SEARCH_STEPS = (() => {
         const calls: [number, number, number][] = [[0, n - 1, sorted[7]!], [0, n - 1, sorted[1]!], [5, n - 1, sorted[7]!]];
         return prepStep('rotated-search', {
             id: 'which-way', title: 'go left or go right', description: 'On a sorted array: compare nums[mid] with the target. Too small goes right, too big goes left, equal is found.',
-            file: 'which_way.py', source: S, trace: prepWhichWayTrace(sorted, calls),
+            file: 'which_way.py', source: S, trace: prepWhichWayTrace(sorted, calls), structure: SEARCH_DIAGRAMS.whichWay,
             sections: [
                 section(S, 'pw-mid', 'Look at the middle', 'def which_way(', 'mid = (lo + hi) // 2', { hint: 'The middle index of the range.' }),
                 section(S, 'pw-compare', 'Equal, too small, or too big', 'if nums[mid] == target', "go = 'left'", { hint: 'Equal: found. Too small: go right. Otherwise: go left.' }),
@@ -808,7 +918,7 @@ const SEARCH_STEPS = (() => {
         const calls: [number, number, number][] = [[0, n - 1, IN.rotated.target], [0, n - 1, nums[1]!], [0, 4, nums[1]!], [0, 4, nums[3]!]];
         return prepStep('rotated-search', {
             id: 'which-half', title: 'go left or go right on a rotated array', description: 'On a rotated array: find which half is sorted, check whether the target is inside it, and go there or to the other half.',
-            file: 'which_half.py', source: S, trace: prepWhichHalfTrace(nums, calls),
+            file: 'which_half.py', source: S, trace: prepWhichHalfTrace(nums, calls), structure: SEARCH_DIAGRAMS.whichHalf,
             sections: [
                 section(S, 'ph-sorted', 'Which half is sorted', 'def which_half(', 'left_sorted = nums[lo] <= nums[mid]', { hint: 'The middle index, then whether the values rise from lo to mid.' }),
                 section(S, 'ph-left', 'Left half sorted: is the target in it?', 'if left_sorted', "go = 'left' if inside else 'right'", { hint: 'Check the target against the left half\'s two ends: inside means left, otherwise right.' }),
@@ -847,7 +957,7 @@ const SEARCH_STEPS = (() => {
         const S = PITFALL_SEARCH_SOURCE, pr = prepColumn('search-stops-early');
         return prepStep('rotated-search', {
             kind: 'pitfall', id: 'search-stops-early', title: 'one comparison off', description: 'A plain binary search with lo < hi in place of lo <= hi: it stops with one index left and reports a target that is there as missing.',
-            file: 'search_stops_early.py', source: S, trace: pitfallSearchTrace(sorted, edge),
+            file: 'search_stops_early.py', source: S, trace: pitfallSearchTrace(sorted, edge), structure: SEARCH_DIAGRAMS.stopsEarly,
             sections: [
                 section(S, 'po-wrong', 'A search that stops one index early', 'def search_stops_early(', 'return -1', { hint: 'The plain search, looping only while lo is below hi.' }),
             ],
@@ -2252,7 +2362,7 @@ ${MD_TAIL}
 const MID_HIT = `${tr('comparing')} == 1 and arrayAt(${inp('nums')}, ${tr('mid')}) == ${inp('target')}`;
 pattern({
     prep: SEARCH_STEPS.before, after: SEARCH_STEPS.after,
-    id: 'rotated-search', title: 'Halve the search (binary search)', file: 'rotated_search.py', source: ROTATED_SEARCH_SOURCE,
+    id: 'rotated-search', title: 'Halve the search (binary search)', file: 'rotated_search.py', source: ROTATED_SEARCH_SOURCE, structure: SEARCH_DIAGRAMS.main,
     input: { nums: IN.rotated.nums, target: IN.rotated.target }, trace: rotatedSearchTrace(IN.rotated.nums, IN.rotated.target),
     sections: [
         section(ROTATED_SEARCH_SOURCE, 'rs-range', 'Search the whole array', 'def search_rotated(', 'lo, hi = 0', {

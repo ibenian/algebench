@@ -1636,6 +1636,42 @@
         {"name": "go", "text": "The side to keep, or `found`."},
         {"line": 5, "col": 9, "endCol": 27, "text": "Too small. Because the array is sorted, every value before `mid` is too small as well, so the whole left side is ruled out by this one comparison."}
       ],
+      "structure": {
+        "title": "which_way(nums, 0, 9, 22): go left or right",
+        "gap": "lg",
+        "given": ["nums", "target"],
+        "items": [
+          {
+            "kind": "array",
+            "id": "nums",
+            "label": "nums (sorted)",
+            "labelAt": "left",
+            "items": [2, 5, 8, 11, 13, 15, 18, 22, 27, 31]
+          },
+          {
+            "kind": "group",
+            "id": "decide",
+            "layout": "grid",
+            "columns": 2,
+            "gap": "md",
+            "items": [
+              {"kind": "value", "id": "target", "label": "target", "value": 22},
+              {"kind": "value", "id": "mid_v", "label": "mid", "tex": "(0 + 9) \\mathbin{//} 2 = 4", "tone": "warn"},
+              {"kind": "value", "id": "cmp", "label": "nums[mid] < target", "tex": "13 < 22", "tone": "accent"},
+              {"kind": "value", "id": "go", "label": "go", "value": "'right'", "tone": "good"}
+            ]
+          }
+        ],
+        "pointers": [
+          {"id": "lo", "to": "nums.0", "label": "lo", "side": "bottom", "tone": "accent"},
+          {"id": "mid", "to": "nums.4", "label": "mid", "side": "bottom", "tone": "warn"},
+          {"id": "hi", "to": "nums.9", "label": "hi", "side": "bottom", "tone": "accent"}
+        ],
+        "ranges": [
+          {"id": "small", "from": "nums.0", "to": "nums.4", "label": "≤ 13: all too small", "side": "top", "style": "shade", "tone": "muted"}
+        ],
+        "caption": "Sorted, so nums[mid] = 13 and everything before it are below 22: the target can only be right of mid."
+      },
       "locations": [
         {"line": 1, "scene": "rotated-search", "step": "prep-which-way", "snapshot": 0, "label": "Prep: go left or go right · There is no loop here: the function makes ONE decision, and it is called 3 times, on 3 separate moments. The array is sorted. First call: the range 0..9, looking for 22."},
         {"line": 2, "scene": "rotated-search", "step": "prep-which-way", "snapshot": 1, "label": "Prep: go left or go right · mid = 4, nums[mid] = 13. One look at this value decides everything, because the array is sorted: all values before it are smaller, all values after it are bigger."},
@@ -1680,6 +1716,43 @@
         {"line": 8, "col": 17, "endCol": 24, "text": "`nums[mid]` was just checked and is not the target, so the range starts after it. `lo = mid` could loop for ever on a range of two."},
         {"line": 10, "col": 17, "endCol": 24, "text": "`nums[mid]` is ruled out, so the range ends before it."}
       ],
+      "structure": {
+        "title": "binary_search(nums, 15): lo .. hi, both ends included",
+        "gap": "lg",
+        "given": ["nums", "target"],
+        "items": [
+          {
+            "kind": "array",
+            "id": "nums",
+            "label": "nums",
+            "labelAt": "left",
+            "items": [2, 5, 8, 11, 13, 15, 18, 22, 27, 31]
+          },
+          {
+            "kind": "group",
+            "id": "round",
+            "layout": "grid",
+            "columns": 2,
+            "gap": "md",
+            "items": [
+              {"kind": "value", "id": "target", "label": "target", "value": 15},
+              {"kind": "value", "id": "mid_v", "label": "mid", "tex": "(5 + 9) \\mathbin{//} 2 = 7", "tone": "warn"},
+              {"kind": "value", "id": "cmp", "label": "nums[mid]", "tex": "22 > 15", "tone": "accent"},
+              {"kind": "value", "id": "move", "label": "next", "value": "hi = mid − 1 = 6", "tone": "good"}
+            ]
+          }
+        ],
+        "pointers": [
+          {"id": "lo", "to": "nums.5", "label": "lo", "side": "bottom", "tone": "accent"},
+          {"id": "mid", "to": "nums.7", "label": "mid", "side": "bottom", "tone": "warn"},
+          {"id": "hi", "to": "nums.9", "label": "hi", "side": "bottom", "tone": "accent"}
+        ],
+        "ranges": [
+          {"id": "range", "from": "nums.5", "to": "nums.9", "label": "lo .. hi: 9 − 5 + 1 = 5 indices", "side": "top", "style": "box", "tone": "accent"},
+          {"id": "out", "from": "nums.0", "to": "nums.4", "style": "shade", "tone": "muted"}
+        ],
+        "caption": "mid is ruled out too, so the next range steps past it. Each round halves lo .. hi: O(log n)."
+      },
       "locations": [
         {"line": 2, "scene": "rotated-search", "step": "binary-search", "snapshot": 0, "label": "Binary search on a sorted array · A plain sorted array, no rotation. lo = 0 and hi = n − 1 = 9 are both indices the target may be at, so the range lo..hi holds hi − lo + 1 = 10 items."},
         {"line": 3, "scene": "rotated-search", "step": "binary-search", "snapshot": 1, "label": "Binary search on a sorted array · lo = 0, hi = 9: 10 items left, so look again."},
@@ -1723,6 +1796,42 @@
         {"line": 5, "col": 17, "endCol": 47, "text": "A sorted half holds exactly the values between its two ends, so two comparisons say whether the target is in it. `nums[mid]` itself is left out: the main code checks it separately."},
         {"line": 8, "col": 17, "endCol": 47, "text": "The same check on the right half: above `nums[mid]`, up to and including `nums[hi]`."}
       ],
+      "structure": {
+        "title": "which_half(nums, 0, 9, 15): the sorted half",
+        "gap": "lg",
+        "given": ["nums", "target"],
+        "items": [
+          {
+            "kind": "array",
+            "id": "nums",
+            "label": "nums (rotated)",
+            "labelAt": "left",
+            "items": [22, 27, 31, 2, 5, 8, 11, 13, 15, 18]
+          },
+          {
+            "kind": "group",
+            "id": "decide",
+            "layout": "grid",
+            "columns": 2,
+            "gap": "md",
+            "items": [
+              {"kind": "value", "id": "target", "label": "target", "value": 15},
+              {"kind": "value", "id": "left_sorted", "label": "left_sorted", "tex": "22 \\le 5: \\text{False}", "tone": "accent"},
+              {"kind": "value", "id": "inside", "label": "inside", "tex": "5 < 15 \\le 18: \\text{True}", "tone": "good"},
+              {"kind": "value", "id": "go", "label": "go", "value": "'right'", "tone": "good"}
+            ]
+          }
+        ],
+        "pointers": [
+          {"id": "lo", "to": "nums.0", "label": "lo", "side": "bottom", "tone": "accent"},
+          {"id": "mid", "to": "nums.4", "label": "mid", "side": "bottom", "tone": "warn"},
+          {"id": "hi", "to": "nums.9", "label": "hi", "side": "bottom", "tone": "accent"}
+        ],
+        "ranges": [
+          {"id": "sorted", "from": "nums.4", "to": "nums.9", "label": "sorted half: 5 .. 18", "side": "top", "style": "box", "tone": "good"}
+        ],
+        "caption": "One half is always sorted; its ends say whether 15 is in it. It is: search there, right of mid."
+      },
       "locations": [
         {"line": 1, "scene": "rotated-search", "step": "prep-which-half", "snapshot": 0, "label": "Prep: go left or go right on a rotated array · There is no loop here: the function makes ONE decision, and it is called 4 times, on 4 separate moments. The array is ROTATED: it rises, drops once, then rises again. First call: the range 0..9, looking for 15."},
         {"line": 2, "scene": "rotated-search", "step": "prep-which-half", "snapshot": 1, "label": "Prep: go left or go right on a rotated array · mid = 4, nums[mid] = 5. On a plain sorted array, comparing 5 with the target would be enough. Here it is not: the drop may be on either side of mid."},
@@ -1771,6 +1880,42 @@
         {"name": "mid", "text": "The middle index of `lo .. hi`, rounded down."},
         {"line": 3, "col": 10, "endCol": 17, "text": "The off-by-one: when `lo == hi` one index is still in the range, and this stops before looking at it."}
       ],
+      "structure": {
+        "title": "search_stops_early(nums, 18): one comparison off",
+        "gap": "lg",
+        "given": ["nums"],
+        "items": [
+          {
+            "kind": "array",
+            "id": "nums",
+            "label": "nums",
+            "labelAt": "left",
+            "items": [2, 5, 8, 11, 13, 15, 18, 22, 27, 31]
+          },
+          {
+            "kind": "group",
+            "id": "results",
+            "layout": "column",
+            "align": "start",
+            "gap": "sm",
+            "items": [
+              {"kind": "value", "id": "wrong", "label": "while lo < hi", "tex": "6 < 6: \\text{False} \\Rightarrow \\text{return } -1", "tone": "bad"},
+              {"kind": "value", "id": "fixed", "label": "while lo <= hi", "tex": "6 \\le 6: \\text{True} \\Rightarrow \\text{return } 6", "tone": "good"}
+            ]
+          }
+        ],
+        "pointers": [
+          {"id": "lohi", "to": "nums.6", "label": "lo = hi = 6", "side": "bottom", "tone": "accent"}
+        ],
+        "ranges": [
+          {"id": "out_l", "from": "nums.0", "to": "nums.5", "style": "shade", "tone": "muted"},
+          {"id": "out_r", "from": "nums.7", "to": "nums.9", "style": "shade", "tone": "muted"}
+        ],
+        "highlights": [
+          {"targets": "nums.6", "tone": "good"}
+        ],
+        "caption": "lo == hi: one index, 18 itself, is still in the range. lo < hi stops before looking at it, and 18 is reported missing."
+      },
       "locations": [
         {"line": 2, "scene": "rotated-search", "step": "pitfall-search-stops-early", "snapshot": 0, "label": "Pitfall: one comparison off · A plain binary search with one comparison changed: while lo < hi. The array is sorted and the target 18 is in it."},
         {"line": 3, "scene": "rotated-search", "step": "pitfall-search-stops-early", "snapshot": 1, "label": "Pitfall: one comparison off · lo = 0, hi = 9: 10 items left, so look again."},
@@ -2703,6 +2848,43 @@
         {"line": 8, "col": 15, "endCol": 45, "text": "The target falls inside the sorted left half: search there."},
         {"line": 13, "col": 15, "endCol": 45, "text": "The target falls inside the sorted right half: search there."}
       ],
+      "structure": {
+        "title": "search_rotated(nums, 15): halve it, rotated",
+        "gap": "lg",
+        "given": ["nums", "target"],
+        "items": [
+          {
+            "kind": "array",
+            "id": "nums",
+            "label": "nums (rotated)",
+            "labelAt": "left",
+            "items": [22, 27, 31, 2, 5, 8, 11, 13, 15, 18]
+          },
+          {
+            "kind": "group",
+            "id": "decide",
+            "layout": "grid",
+            "columns": 2,
+            "gap": "md",
+            "items": [
+              {"kind": "value", "id": "target", "label": "target", "value": 15},
+              {"kind": "value", "id": "left_sorted", "label": "left_sorted", "tex": "8 \\le 13: \\text{True}", "tone": "accent"},
+              {"kind": "value", "id": "inside", "label": "inside", "tex": "8 \\le 15 < 13: \\text{False}", "tone": "bad"},
+              {"kind": "value", "id": "go", "label": "go", "value": "'right'", "tone": "good"}
+            ]
+          }
+        ],
+        "pointers": [
+          {"id": "lo", "to": "nums.5", "label": "lo", "side": "bottom", "tone": "accent"},
+          {"id": "mid", "to": "nums.7", "label": "mid", "side": "bottom", "tone": "warn"},
+          {"id": "hi", "to": "nums.9", "label": "hi", "side": "bottom", "tone": "accent"}
+        ],
+        "ranges": [
+          {"id": "sorted", "from": "nums.5", "to": "nums.7", "label": "sorted half: 8 .. 13", "side": "top", "style": "box", "tone": "good"},
+          {"id": "out_l", "from": "nums.0", "to": "nums.4", "style": "shade", "tone": "muted"}
+        ],
+        "caption": "One half is always sorted; its ends say whether 15 is in it. It is not: search the other half, right of mid."
+      },
       "locations": [
         {"line": 2, "scene": "rotated-search", "step": "run", "snapshot": 0, "label": "Halve the search (binary search) · Search all of nums: lo = 0, hi = 9."},
         {"line": 3, "scene": "rotated-search", "step": "run", "snapshot": 1, "label": "Halve the search (binary search) · lo ≤ hi, so 10 candidates remain."},
