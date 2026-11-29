@@ -32021,13 +32021,14 @@ function setupCodePanel() {
 		if (!selected || !diagram) return null;
 		const box = structPane.getBoundingClientRect();
 		const visible = topView === "structure" && !structPane.hidden && box.width > 0 && box.height > 0 && structPane.checkVisibility?.() !== false;
+		const shown = veiled ? structureRevealed(selected.path) ?? [] : "all";
 		return {
 			where: STRUCTURE_PLACE,
 			path: selected.path,
 			visible,
 			diagram,
-			...veiled ? {
-				revealed: structureRevealed(selected.path) ?? [],
+			...shown !== "all" ? {
+				revealed: shown,
 				mode: "partial"
 			} : {}
 		};
@@ -32039,8 +32040,9 @@ function setupCodePanel() {
 	veilNote.textContent = "Hidden with the code: what you have revealed in Type along shows here, the rest as outlines.";
 	function paintStructureVeil() {
 		if (!drawnDiagram || !selected) return;
-		discloseStructure(drawnDiagram, veiled ? structureRevealed(selected.path) ?? [] : "all", veiled);
-		if (veiled) structPane.prepend(veilNote);
+		const shown = veiled ? structureRevealed(selected.path) ?? [] : "all";
+		discloseStructure(drawnDiagram, shown, shown !== "all");
+		if (shown !== "all") structPane.prepend(veilNote);
 		else veilNote.remove();
 	}
 	window.addEventListener("algebench:structurereveal", () => paintStructureVeil());
@@ -44926,10 +44928,12 @@ function setupCodePractice() {
 		const names = after.renamed ? ", with names of your own" : "";
 		if (after.total === 100 && before.total !== 100) {
 			say("block", `🏆 The whole block, typed from memory${names}: 100%! Brilliant.`, true);
+			completeVisual();
 			offerNextBlock();
 		} else if (after.typedAll && !before.typedAll && after.total < 100) {
 			const seen = after.lines.some((l) => l.peeked), helped = after.lines.some((l) => l.assisted || l.paired);
 			say("typed", `✓ Every line right${names}.${seen ? " Hide the code and type it from memory for full marks." : helped ? " Part of it was written with the AI: type it all yourself for full marks." : ""}`);
+			completeVisual();
 			offerNextBlock();
 		}
 	}
@@ -45086,6 +45090,7 @@ function setupCodePractice() {
 		else ok.delete(focus?.id ?? "*");
 		if (!attempt.celebrated.includes("block") && (ok.has("*") || sections.length > 0 && sections.every((sec) => ok.has(sec.id)))) {
 			showCheer("meaning", "🏆 Correct: the whole block works, written your own way. Well done!", true);
+			completeVisual();
 			offerNextBlock();
 		}
 		reportGrip.classList.toggle("perfect", perfect);
@@ -45220,10 +45225,11 @@ function setupCodePractice() {
 	/** What the expert is told: the diagram as authored, the ids a cue may name, and those revealed already. */
 	function visualContext() {
 		const v = visualOf();
+		const revealed = attempt.visualDone ? [...v?.ids ?? []] : [.../* @__PURE__ */ new Set([...v?.given ?? [], ...attempt.revealed ?? []])];
 		return v ? {
 			diagram: v.json,
 			ids: [...v.ids].slice(0, 1e3),
-			revealed: [.../* @__PURE__ */ new Set([...v.given, ...attempt.revealed ?? []])].filter((id) => v.ids.has(id))
+			revealed: revealed.filter((id) => v.ids.has(id)).slice(0, 1e3)
 		} : null;
 	}
 	const visualMode = () => prefs.visualMode === "full" || prefs.visualMode === "partial" ? prefs.visualMode : "hidden";
@@ -45251,7 +45257,7 @@ function setupCodePractice() {
 		dockBtn.setAttribute("aria-label", dockBtn.title);
 		if (docked) work.style.setProperty("--cp-visual-w", prefs.visualWidth ? `${prefs.visualWidth}px` : "40%");
 		if (visual.hidden || !v) return;
-		const shown = visualMode() === "full" ? "all" : (attempt.revealed ?? []).filter((id) => !pendingCues.has(id));
+		const shown = visualMode() === "full" || attempt.visualDone ? "all" : (attempt.revealed ?? []).filter((id) => !pendingCues.has(id));
 		const silhouettes = visualMode() === "partial";
 		if (!v.rendered) v.rendered = renderStructure(visualHost, v.json, {
 			reveal: shown,
@@ -45265,7 +45271,7 @@ function setupCodePractice() {
 	/** The element a hint would show: the coach's last named next, when it is still to be revealed. */
 	const hintTarget = () => {
 		const v = visualOf(), h = attempt.hint;
-		return v && h && v.ids.has(h) && !v.given.includes(h) && !(attempt.revealed ?? []).includes(h) ? h : null;
+		return v && h && !attempt.visualDone && v.ids.has(h) && !v.given.includes(h) && !(attempt.revealed ?? []).includes(h) ? h : null;
 	};
 	function paintHint() {
 		const target = hintTarget(), full = visualMode() === "full";
@@ -45310,10 +45316,19 @@ function setupCodePractice() {
 			visible: focused && visualSeen(),
 			diagram: v.json,
 			revealed,
-			mode: visualMode()
+			mode: attempt.visualDone ? "full" : visualMode()
 		};
 	});
-	setStructureReveal((path) => current && current.file.path === path ? (attempt.revealed ?? []).filter((id) => !pendingCues.has(id)) : null);
+	setStructureReveal((path) => current && current.file.path === path ? attempt.visualDone ? "all" : (attempt.revealed ?? []).filter((id) => !pendingCues.has(id)) : null);
+	/** The code is complete (a success): Visual Cue shows the whole diagram from now on, as Full does; Reset hides it again. */
+	function completeVisual() {
+		if (!visualOf() || attempt.visualDone) return;
+		attempt.visualDone = true;
+		attempt.hint = void 0;
+		pendingCues.clear();
+		persist();
+		paintVisual();
+	}
 	const pickTab = (t) => {
 		prefs.visualTab = t;
 		savePrefs();

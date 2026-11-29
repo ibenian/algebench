@@ -88,6 +88,11 @@ never interrupts the rest of the sequence.
   - **Off screen:** it costs no time, and the playback runs at its usual pace.
   - **Interrupted:** if the learner types on, what is left is revealed at once.
 - **Idempotent.** Revealing an element twice does nothing.
+- **Complete code shows it all.** Once the code is complete (the success that cheers the whole block: 100% from
+  memory, every line right, or the coach's "whole block works"), the attempt is marked done (`Attempt.visualDone`).
+  From then on, Hidden and Partial show the whole diagram as Full does, caption and highlights included. So does the
+  Structure tab with the code hidden. The hint is cleared, the coach is told everything is revealed, and Reset hides
+  it again.
 - **Independent of presentation.** The state does not depend on the tab, docking, panel size, or Hidden/Full mode.
 
 ## What a reveal shows

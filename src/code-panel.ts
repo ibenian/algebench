@@ -183,8 +183,8 @@ const MODE_INFO:Record<StructureMode,{title:string;icon:string}>={
 /** A top-level block of the code (a function, or code outside any), named by its `def` when it has one. */
 export interface CodeBlock { name: string; from: number; to: number; /** False for a function the step's run never enters: it can be typed, not jumped to. */ run?: boolean }
 /** What Type along has revealed of a file's diagram (Visual Cue), for the Structure tab while the code is hidden. */
-let structureRevealed: (path: string) => string[] | null = () => null;
-export function setStructureReveal(fn: (path: string) => string[] | null): void { structureRevealed = fn; }
+let structureRevealed: (path: string) => string[] | 'all' | null = () => null;
+export function setStructureReveal(fn: (path: string) => string[] | 'all' | null): void { structureRevealed = fn; }
 
 export interface CodeView { file: CodeFile; from: number; to: number; running: boolean; blocks(): CodeBlock[]; jumpTo(block: CodeBlock): void; tone(sectionId: string): string | undefined; shown(): Set<number>; hidden(): boolean; setHidden(on: boolean): void }
 let view: CodeView | null = null;
@@ -254,7 +254,8 @@ export function setupCodePanel(): void {
         const box=structPane.getBoundingClientRect();
         const visible=topView==='structure'&&!structPane.hidden&&box.width>0&&box.height>0&&structPane.checkVisibility?.()!==false;
         // Hidden with the code: the tutor sees what the learner does, no more.
-        return {where:STRUCTURE_PLACE,path:selected.path,visible,diagram,...(veiled?{revealed:structureRevealed(selected.path)??[],mode:'partial'}:{})};
+        const shown=veiled?structureRevealed(selected.path)??[]:'all';
+        return {where:STRUCTURE_PLACE,path:selected.path,visible,diagram,...(shown!=='all'?{revealed:shown,mode:'partial'}:{})};
     });
     /** Hide code hides the solution's structure too, as Visual Cue's Partial mode draws it: what Type along has
      *  revealed (and the diagram's given inputs), the rest as wordless silhouettes; all of it once the code shows. */
@@ -262,8 +263,9 @@ export function setupCodePanel(): void {
     veilNote.textContent='Hidden with the code: what you have revealed in Type along shows here, the rest as outlines.';
     function paintStructureVeil(){
         if(!drawnDiagram||!selected)return;
-        discloseStructure(drawnDiagram,veiled?structureRevealed(selected.path)??[]:'all',veiled);
-        if(veiled)structPane.prepend(veilNote);else veilNote.remove();
+        const shown=veiled?structureRevealed(selected.path)??[]:'all';
+        discloseStructure(drawnDiagram,shown,shown!=='all');
+        if(shown!=='all')structPane.prepend(veilNote);else veilNote.remove();
     }
     window.addEventListener('algebench:structurereveal',()=>paintStructureVeil());
     /** The open file's diagram; redrawn only when the file (or its diagram) changes, so scrolling stays put. */
