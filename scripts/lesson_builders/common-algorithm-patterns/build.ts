@@ -505,6 +505,154 @@ const PREFIX_DIAGRAMS = (() => {
     };
 })();
 
+/**
+ * Structure diagrams for the prep and pitfall steps of two pointers, sliding window and Kadane (docs/structure-
+ * diagrams.md): each draws the one idea its step practises, at a moment of its run, computed from the inputs. Labels
+ * are kept from colliding: at most one labelled range above an array (the array named to its left), pointers below.
+ */
+/** nums[a..b) as a sum written out, negatives in parentheses: 4 + (-1) + 2. */
+const sumText = (xs: number[], a: number, b: number) => xs.slice(a, b).map((v, j) => (j && v < 0 ? `(${v})` : String(v))).join(' + ');
+const STEP_DIAGRAMS = (() => {
+    const tp = IN.twoPointers.nums, n = tp.length;
+    // close_in: after three moves (left twice, right once), the cells still in play.
+    const moves = 3, cl = Math.ceil(moves / 2), cr = n - 1 - Math.floor(moves / 2);
+    const closeIn = {
+        title: 'close_in(nums): two indices closing in',
+        gap: 'lg',
+        given: ['nums'],
+        items: [
+            { kind: 'array', id: 'nums', label: 'nums', labelAt: 'left', items: tp },
+            { kind: 'group', id: 'count', layout: 'row', gap: 'lg', items: [
+                { kind: 'value', id: 'moves', label: 'moves', value: moves },
+                { kind: 'value', id: 'in_play', label: 'in_play', tex: String.raw`\text{right} - \text{left} + 1 = ${cr} - ${cl} + 1 = ${cr - cl + 1}`, tone: 'accent' },
+            ] },
+        ],
+        pointers: [
+            { id: 'left', to: `nums.${cl}`, label: 'left', side: 'bottom', tone: 'accent' },
+            { id: 'right', to: `nums.${cr}`, label: 'right', side: 'bottom', tone: 'accent' },
+        ],
+        ranges: [
+            { id: 'play', from: `nums.${cl}`, to: `nums.${cr}`, label: `in play: ${cr - cl + 1} cells`, side: 'top', style: 'box', tone: 'accent' },
+            { id: 'gone_left', from: 'nums.0', to: `nums.${cl - 1}`, style: 'shade', tone: 'muted' },
+            { id: 'gone_right', from: `nums.${cr + 1}`, to: `nums.${n - 1}`, style: 'shade', tone: 'muted' },
+        ],
+        caption: `Each move drops one cell (shaded). After n − 1 = ${n - 1} moves, left == right: one cell left, no pair, the loop stops.`,
+    };
+    // which_side: the two ends' sum against a goal above it, and what each move would do.
+    const total = tp[0]! + tp[n - 1]!, goal = total + 5, up = tp[1]! + tp[n - 1]!, down = tp[0]! + tp[n - 2]!;
+    const whichSide = {
+        title: `which_side(nums, ${goal}): which index to move`,
+        gap: 'lg',
+        given: ['nums', 'goal'],
+        items: [
+            { kind: 'array', id: 'nums', label: 'nums (sorted)', labelAt: 'left', items: tp },
+            { kind: 'group', id: 'sums', layout: 'grid', columns: 2, gap: 'md', items: [
+                { kind: 'value', id: 'goal', label: 'goal', value: goal },
+                { kind: 'value', id: 'total', label: 'total', tex: `${tp[0]} + ${tp[n - 1]} = ${total}`, tone: 'accent' },
+                { kind: 'value', id: 'if_left_moves', label: 'if_left_moves', tex: `${tp[1]} + ${tp[n - 1]} = ${up}`, tone: 'good' },
+                { kind: 'value', id: 'if_right_moves', label: 'if_right_moves', tex: `${tp[0]} + ${tp[n - 2]} = ${down}`, tone: 'bad' },
+                { kind: 'value', id: 'side', label: 'side', value: "'left'", tone: 'good' },
+            ] },
+        ],
+        pointers: [
+            { id: 'left', to: 'nums.0', label: 'left', side: 'bottom', tone: 'accent' },
+            { id: 'right', to: `nums.${n - 1}`, label: 'right', side: 'bottom', tone: 'accent' },
+        ],
+        highlights: [{ targets: 'nums.1', tone: 'good' }, { targets: `nums.${n - 2}`, tone: 'bad' }],
+        caption: `${total} < ${goal}: the sum must grow. Sorted, so only moving left brings in a bigger number (${tp[1]}); moving right brings in ${tp[n - 2]}.`,
+    };
+    const { nums: sw, k } = IN.slidingWindow, m = sw.length;
+    // window_edges: the window when right = k + 1, the index that enters and the one that just left.
+    const r = k + 1, l = r - k + 1, gone = r - k;
+    const windowEdges = {
+        title: `window_edges(nums, ${k}): the edges of a window`,
+        gap: 'lg',
+        given: ['nums', 'k'],
+        items: [
+            { kind: 'array', id: 'nums', label: 'nums', labelAt: 'left', items: sw },
+            { kind: 'group', id: 'sizes', layout: 'grid', columns: 2, gap: 'md', items: [
+                { kind: 'value', id: 'k', label: 'k', value: k },
+                { kind: 'value', id: 'left', label: 'left', tex: String.raw`\text{right} - k + 1 = ${r} - ${k} + 1 = ${l}`, tone: 'accent' },
+                { kind: 'value', id: 'leaves', label: 'leaves', tex: String.raw`\text{right} - k = ${r} - ${k} = ${gone}`, tone: 'bad' },
+                { kind: 'value', id: 'windows', label: 'windows', tex: `n - k + 1 = ${m} - ${k} + 1 = ${m - k + 1}`, tone: 'muted' },
+            ] },
+        ],
+        pointers: [
+            { id: 'right', to: `nums.${r}`, label: 'right: enters', side: 'bottom', tone: 'good' },
+            { id: 'gone', to: `nums.${gone}`, label: 'leaves', side: 'bottom', tone: 'bad' },
+        ],
+        ranges: [{ id: 'win', from: `nums.${l}`, to: `nums.${r}`, label: `left .. right = ${l} .. ${r}: k = ${k} cells`, side: 'top', style: 'box', tone: 'accent' }],
+        caption: `Both ends included: ${l} .. ${r} is ${r} − ${l} + 1 = ${k} cells. The one that left is one before left, right − k.`,
+    };
+    // off_by_one: the first slide, subtracting the wrong index and then the right one.
+    const w0 = sw.slice(0, k).reduce((a, b) => a + b, 0), rr = k;
+    const bad = w0 + sw[rr]! - sw[rr - k + 1]!, good = w0 + sw[rr]! - sw[rr - k]!;
+    const offByOne = {
+        title: `off_by_one(nums, ${k}): one index off, then fixed`,
+        gap: 'lg',
+        given: ['nums'],
+        items: [
+            { kind: 'array', id: 'nums', label: 'nums', labelAt: 'left', items: sw },
+            { kind: 'group', id: 'results', layout: 'column', align: 'start', gap: 'sm', items: [
+                { kind: 'value', id: 'wrong', label: `− nums[right − k + 1] = nums[${rr - k + 1}]`, tex: `${w0} + ${sw[rr]} - ${sw[rr - k + 1]} = ${bad}`, tone: 'bad' },
+                { kind: 'value', id: 'fixed', label: `− nums[right − k] = nums[${rr - k}]`, tex: `${w0} + ${sw[rr]} - ${sw[rr - k]} = ${good}`, tone: 'good' },
+            ] },
+        ],
+        // Two pointers on neighbouring cells would stack into the values below: the cells are coloured, and the values
+        // say which cell each subtracts.
+        pointers: [{ id: 'right', to: `nums.${rr}`, label: 'right', side: 'bottom', tone: 'accent' }],
+        highlights: [{ targets: `nums.${rr - k}`, tone: 'good' }, { targets: `nums.${rr - k + 1}`, tone: 'bad' }],
+        ranges: [{ id: 'win', from: `nums.${rr - k + 1}`, to: `nums.${rr}`, label: `the window after the slide: ${rr - k + 1} .. ${rr}`, side: 'top', style: 'box', tone: 'accent' }],
+        caption: `right − k + 1 is still inside the window: subtracting it keeps ${sw[rr - k]} (which left) and drops a number that stays. ${bad} ≠ ${good}.`,
+    };
+    // extend_or_restart: two calls, one that starts over and one that extends, with the run Kadane has at each.
+    const kd = IN.kadane.nums;
+    const runBefore = (i: number) => { let cur = kd[0]!;for (let j = 1; j < i; j++) cur = Math.max(kd[j]!, cur + kd[j]!);return cur; };
+    // The step's own calls (its trace: prepExtendTrace(nums, [1, 4, 5])): the first that starts over, the first that extends.
+    const calls = [1, 4, 5];
+    const restartAt = calls.find(i => kd[i]! > runBefore(i) + kd[i]!)!, extendAt = calls.find(i => runBefore(i) + kd[i]! > kd[i]!)!;
+    const call = (i: number) => {
+        const run = runBefore(i), x = kd[i]!, ext = run + x, extend = ext > x;
+        return { kind: 'group', id: `call${i}`, frame: true, title: `extend_or_restart(nums, ${i}, ${run})`, layout: 'column', align: 'start', gap: 'sm', items: [
+            { kind: 'value', id: `extend${i}`, label: 'extend', tex: `${run} + ${x} = ${ext}`, tone: extend ? 'good' : 'bad' },
+            { kind: 'value', id: `restart${i}`, label: 'restart', value: x, tone: extend ? 'bad' : 'good' },
+            { kind: 'value', id: `choice${i}`, label: 'choice', value: extend ? "'extend'" : "'restart'", tone: 'accent' },
+        ] };
+    };
+    const extendOrRestart = {
+        title: 'extend_or_restart: keep the run, or start over',
+        gap: 'lg',
+        given: ['nums'],
+        items: [
+            { kind: 'array', id: 'nums', label: 'nums', labelAt: 'left', items: kd },
+            { kind: 'group', id: 'calls', layout: 'row', gap: 'lg', align: 'start', items: [call(restartAt), call(extendAt)] },
+        ],
+        pointers: [
+            { id: 'i_restart', to: `nums.${restartAt}`, label: `i = ${restartAt}`, side: 'bottom', tone: 'bad' },
+            { id: 'i_extend', to: `nums.${extendAt}`, label: `i = ${extendAt}`, side: 'bottom', tone: 'good' },
+        ],
+        caption: `A run below 0 only drags x down: start over. A run above 0 helps: extend. Kadane makes this choice at every index.`,
+    };
+    // best_from_zero: only negative numbers, so starting at 0 returns a sum no subarray has.
+    const neg = [-3, -1, -4, -2], top = Math.max(...neg), at = neg.indexOf(top);
+    const bestFromZero = {
+        title: 'max_subarray_from_zero: starting best at 0',
+        gap: 'lg',
+        given: ['nums'],
+        items: [
+            { kind: 'array', id: 'nums', label: 'nums', labelAt: 'left', items: neg },
+            { kind: 'group', id: 'results', layout: 'column', align: 'start', gap: 'sm', items: [
+                { kind: 'value', id: 'wrong', label: 'cur = best = 0', tex: String.raw`\text{return } 0`, tone: 'bad' },
+                { kind: 'value', id: 'fixed', label: 'cur = best = nums[0]', tex: String.raw`\text{return } ${top}`, tone: 'good' },
+            ] },
+        ],
+        pointers: [{ id: 'best', to: `nums.${at}`, label: `best subarray: [${top}]`, side: 'bottom', tone: 'good' }],
+        highlights: [{ targets: `nums.${at}`, tone: 'good' }],
+        caption: `Every subarray here sums below 0, so 0 is no subarray's sum: best never beats the 0 it started at. Start from nums[0].`,
+    };
+    return { closeIn, whichSide, windowEdges, offByOne, extendOrRestart, bestFromZero };
+})();
+
 PREP['prefix-sum'] = (() => {
     const { nums, queries } = IN.prefix;
     const covers = (() => {
@@ -867,7 +1015,7 @@ PREP['two-pointers'] = (() => {
         const ends = nums[0]! + nums[nums.length - 1]!;
         return prepStep('two-pointers', {
             id: 'which-side', title: 'which index to move', description: 'On a sorted array, moving left can only raise the sum and moving right can only lower it.',
-            file: 'which_side.py', source: W, trace: prepWhichSideTrace(nums, [ends + 5, ends - 7]),
+            file: 'which_side.py', source: W, trace: prepWhichSideTrace(nums, [ends + 5, ends - 7]), structure: STEP_DIAGRAMS.whichSide,
             sections: [
                 section(W, 'pw-sum', 'The sum at the two ends', 'def which_side(', 'total = nums[left] + nums[right]', { hint: 'left on the first index, right on the last, and the sum of the two numbers.' }),
                 section(W, 'pw-try', 'What each move would do to the sum', 'if_left_moves =', 'if_right_moves =', { hint: 'The sum with left one step in, and the sum with right one step in.' }),
@@ -902,7 +1050,7 @@ PREP['two-pointers'] = (() => {
     })();
     return [prepStep('two-pointers', {
         id: 'two-ends', title: 'two indices closing in', description: 'left starts at the first index and right at the last; each pass drops one cell until they meet.',
-        file: 'close_in.py', source: S, trace: prepTwoEndsTrace(IN.twoPointers.nums),
+        file: 'close_in.py', source: S, trace: prepTwoEndsTrace(IN.twoPointers.nums), structure: STEP_DIAGRAMS.closeIn,
         sections: [
             section(S, 'pe-ends', 'Start on the first and the last index', 'def close_in(', 'moves = 0', { hint: 'left is 0, right is the last index, and a counter starts at 0.' }),
             section(S, 'pe-loop', 'While two cells remain, drop one', 'while left < right', 'moves += 1', { hint: 'Loop while the indices are on different cells; count the cells in play, then move one index inward, taking turns.' }),
@@ -1578,7 +1726,7 @@ pattern({
             const S = PREP_WINDOW_SOURCE, pr = prepColumn('window-edges'), text = vars(pr);
             return prepStep('sliding-window', {
                 id: 'window-edges', title: 'the edges of a window of k', description: 'Which indices a window of k covers, which one enters and which one leaves.',
-                file: 'window_edges.py', source: S, trace: prepWindowTrace(nums, k),
+                file: 'window_edges.py', source: S, trace: prepWindowTrace(nums, k), structure: STEP_DIAGRAMS.windowEdges,
                 sections: [
                     section(S, 'pw-first', 'The first window and how many fit', 'def window_edges(', 'windows = n - k + 1', {
                         hint: 'The length, the first k items as a slice, and how many windows of size k an array of n holds.' }),
@@ -1620,7 +1768,7 @@ pattern({
             const S = PREP_OFF_BY_ONE_SOURCE, pr = prepColumn('off-by-one'), text = vars(pr);
             return prepStep('sliding-window', {
                 id: 'off-by-one', title: 'one index off, then fixed', description: 'The main code\'s loop with right − k + 1 in place of right − k: what an off-by-one does. Then the same loop fixed.',
-                file: 'off_by_one.py', source: S, trace: prepOffByOneTrace(nums, k),
+                file: 'off_by_one.py', source: S, trace: prepOffByOneTrace(nums, k), structure: STEP_DIAGRAMS.offByOne,
                 sections: [
                     section(S, 'po-wrong', 'A running sum that drops the wrong item', 'def off_by_one(', 'return window', {
                         hint: 'Sum the first k items, then for each index that enters add it and subtract the window\'s own first item: one index too far right.' }),
@@ -1705,7 +1853,7 @@ const KADANE_STEPS = (() => {
         const S = PREP_EXTEND_SOURCE, pr = prepColumn('extend-or-restart'), text = prepText(pr);
         return prepStep('kadane', {
             id: 'extend-or-restart', title: 'extend or start over', description: 'The one decision Kadane repeats, made in three separate calls: keep the run going through the next number, or drop it and start there.',
-            file: 'extend_or_restart.py', source: S, trace: prepExtendTrace(nums, [1, 4, 5]),
+            file: 'extend_or_restart.py', source: S, trace: prepExtendTrace(nums, [1, 4, 5]), structure: STEP_DIAGRAMS.extendOrRestart,
             sections: [
                 section(S, 'pk-two', 'The two options', 'def extend_or_restart(', 'restart = x', { hint: 'The next number, then the sum if the run goes on through it, and the sum if it starts over there.' }),
                 section(S, 'pk-pick', 'Take the larger', 'if extend > restart', 'return max(extend, restart)', { hint: 'Compare the two, name the choice, and return the larger.' }),
@@ -1738,7 +1886,7 @@ const KADANE_STEPS = (() => {
         const S = PITFALL_KADANE_SOURCE, pr = prepColumn('best-from-zero'), text = prepText(pr);
         return prepStep('kadane', {
             kind: 'pitfall', id: 'best-from-zero', title: 'starting best at 0', description: 'The same code starting cur and best at 0: on only negative numbers it returns 0, a sum no subarray has.',
-            file: 'best_from_zero.py', source: S, trace: pitfallKadaneTrace(negatives),
+            file: 'best_from_zero.py', source: S, trace: pitfallKadaneTrace(negatives), structure: STEP_DIAGRAMS.bestFromZero,
             sections: [
                 section(S, 'pz-all', 'Kadane, started from 0', 'def max_subarray_from_zero(', 'return best', { hint: 'cur and best start at 0, then every index: the better of starting over or extending, and the best seen.' }),
             ],
@@ -1786,7 +1934,7 @@ const KADANE_DIAGRAM = (() => {
         items: [
             // Named to its left: the space above is the runs' labels.
             { kind: 'array', id: 'nums', label: 'nums', labelAt: 'left', items: nums },
-            { kind: 'group', id: 'round', layout: 'row', gap: 'lg', items: [
+            { kind: 'group', id: 'round', layout: 'grid', columns: 2, gap: 'md', items: [
                 { kind: 'value', id: 'cur', label: 'cur', tex: String.raw`\max(${x},\ ${cur} + ${x}) = ${now}`, tone: 'accent' },
                 { kind: 'value', id: 'best', label: 'best', tex: String.raw`\max(${best},\ ${now}) = ${Math.max(best, now)}`, tone: 'good' },
                 { kind: 'value', id: 'answer', label: `return best: nums[${f.bs}..${f.be}]`, value: `${sumText(f.bs, f.be + 1)} = ${f.best}`, tone: 'good' },

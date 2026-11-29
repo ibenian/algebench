@@ -1148,6 +1148,40 @@
         {"line": 5, "col": 18, "endCol": 34, "text": "An inclusive range `left .. right` holds `right - left + 1` cells."},
         {"line": 6, "col": 11, "endCol": 25, "text": "Only a way to take turns here. The main code decides which side to move from the sum of the two values."}
       ],
+      "structure": {
+        "title": "close_in(nums): two indices closing in",
+        "gap": "lg",
+        "given": ["nums"],
+        "items": [
+          {
+            "kind": "array",
+            "id": "nums",
+            "label": "nums",
+            "labelAt": "left",
+            "items": [2, 3, 5, 7, 8, 11, 13, 17]
+          },
+          {
+            "kind": "group",
+            "id": "count",
+            "layout": "row",
+            "gap": "lg",
+            "items": [
+              {"kind": "value", "id": "moves", "label": "moves", "value": 3},
+              {"kind": "value", "id": "in_play", "label": "in_play", "tex": "\\text{right} - \\text{left} + 1 = 6 - 2 + 1 = 5", "tone": "accent"}
+            ]
+          }
+        ],
+        "pointers": [
+          {"id": "left", "to": "nums.2", "label": "left", "side": "bottom", "tone": "accent"},
+          {"id": "right", "to": "nums.6", "label": "right", "side": "bottom", "tone": "accent"}
+        ],
+        "ranges": [
+          {"id": "play", "from": "nums.2", "to": "nums.6", "label": "in play: 5 cells", "side": "top", "style": "box", "tone": "accent"},
+          {"id": "gone_left", "from": "nums.0", "to": "nums.1", "style": "shade", "tone": "muted"},
+          {"id": "gone_right", "from": "nums.7", "to": "nums.7", "style": "shade", "tone": "muted"}
+        ],
+        "caption": "Each move drops one cell (shaded). After n − 1 = 7 moves, left == right: one cell left, no pair, the loop stops."
+      },
       "locations": [
         {"line": 2, "scene": "two-pointers", "step": "prep-two-ends", "snapshot": 0, "label": "Prep: two indices closing in · left = 0 is the first index and right = len(nums) − 1 = 7 the last. Not len(nums): nums[8] does not exist. Every cell from left to right is still in play."},
         {"line": 4, "scene": "two-pointers", "step": "prep-two-ends", "snapshot": 1, "label": "Prep: two indices closing in · left < right: the two indices are on different cells, so they can be a pair. The loop needs TWO cells, which is why it is <, not <=."},
@@ -1199,6 +1233,43 @@
         {"line": 5, "col": 34, "endCol": 49, "text": "The next number to the left. Sorted order means `nums[right - 1] <= nums[right]`, so swapping it in cannot raise the sum."},
         {"line": 6, "col": 7, "endCol": 19, "text": "Too small: the sum has to grow, and only moving `left` can do that."}
       ],
+      "structure": {
+        "title": "which_side(nums, 24): which index to move",
+        "gap": "lg",
+        "given": ["nums", "goal"],
+        "items": [
+          {
+            "kind": "array",
+            "id": "nums",
+            "label": "nums (sorted)",
+            "labelAt": "left",
+            "items": [2, 3, 5, 7, 8, 11, 13, 17]
+          },
+          {
+            "kind": "group",
+            "id": "sums",
+            "layout": "grid",
+            "columns": 2,
+            "gap": "md",
+            "items": [
+              {"kind": "value", "id": "goal", "label": "goal", "value": 24},
+              {"kind": "value", "id": "total", "label": "total", "tex": "2 + 17 = 19", "tone": "accent"},
+              {"kind": "value", "id": "if_left_moves", "label": "if_left_moves", "tex": "3 + 17 = 20", "tone": "good"},
+              {"kind": "value", "id": "if_right_moves", "label": "if_right_moves", "tex": "2 + 13 = 15", "tone": "bad"},
+              {"kind": "value", "id": "side", "label": "side", "value": "'left'", "tone": "good"}
+            ]
+          }
+        ],
+        "pointers": [
+          {"id": "left", "to": "nums.0", "label": "left", "side": "bottom", "tone": "accent"},
+          {"id": "right", "to": "nums.7", "label": "right", "side": "bottom", "tone": "accent"}
+        ],
+        "highlights": [
+          {"targets": "nums.1", "tone": "good"},
+          {"targets": "nums.6", "tone": "bad"}
+        ],
+        "caption": "19 < 24: the sum must grow. Sorted, so only moving left brings in a bigger number (3); moving right brings in 13."
+      },
       "locations": [
         {"line": 2, "scene": "two-pointers", "step": "prep-which-side", "snapshot": 0, "label": "Prep: which index to move · nums is SORTED, smallest to largest. left is on the smallest number, 2, and right on the largest, 17. The goal is a sum of 24."},
         {"line": 3, "scene": "two-pointers", "step": "prep-which-side", "snapshot": 1, "label": "Prep: which index to move · total = nums[left] + nums[right] = 2 + 17 = 19. The goal is 24: too small."},
@@ -1241,6 +1312,41 @@
         {"line": 6, "col": 15, "endCol": 28, "text": "An inclusive range `left .. right` holds `right - left + 1` items. Setting that to `k` gives `left = right - k + 1`."},
         {"line": 7, "col": 17, "endCol": 26, "text": "One less than `left`: the first index outside the window on the left. This is the index the main code subtracts."}
       ],
+      "structure": {
+        "title": "window_edges(nums, 3): the edges of a window",
+        "gap": "lg",
+        "given": ["nums", "k"],
+        "items": [
+          {
+            "kind": "array",
+            "id": "nums",
+            "label": "nums",
+            "labelAt": "left",
+            "items": [2, 1, 5, 1, 3, 2, 6, 1]
+          },
+          {
+            "kind": "group",
+            "id": "sizes",
+            "layout": "grid",
+            "columns": 2,
+            "gap": "md",
+            "items": [
+              {"kind": "value", "id": "k", "label": "k", "value": 3},
+              {"kind": "value", "id": "left", "label": "left", "tex": "\\text{right} - k + 1 = 4 - 3 + 1 = 2", "tone": "accent"},
+              {"kind": "value", "id": "leaves", "label": "leaves", "tex": "\\text{right} - k = 4 - 3 = 1", "tone": "bad"},
+              {"kind": "value", "id": "windows", "label": "windows", "tex": "n - k + 1 = 8 - 3 + 1 = 6", "tone": "muted"}
+            ]
+          }
+        ],
+        "pointers": [
+          {"id": "right", "to": "nums.4", "label": "right: enters", "side": "bottom", "tone": "good"},
+          {"id": "gone", "to": "nums.1", "label": "leaves", "side": "bottom", "tone": "bad"}
+        ],
+        "ranges": [
+          {"id": "win", "from": "nums.2", "to": "nums.4", "label": "left .. right = 2 .. 4: k = 3 cells", "side": "top", "style": "box", "tone": "accent"}
+        ],
+        "caption": "Both ends included: 2 .. 4 is 4 − 2 + 1 = 3 cells. The one that left is one before left, right − k."
+      },
       "locations": [
         {"line": 2, "scene": "sliding-window", "step": "prep-window-edges", "snapshot": 0, "label": "Prep: the edges of a window of k · n = 8 items, at indices 0 to 7. The last index is n − 1; nums[8] does not exist."},
         {"line": 3, "scene": "sliding-window", "step": "prep-window-edges", "snapshot": 1, "label": "Prep: the edges of a window of k · nums[:3] is indices 0 to 2: a slice leaves its end out, so it holds exactly k = 3 items. The first window ends at index k − 1 = 2, not at k."},
@@ -1282,6 +1388,42 @@
         {"name": "off_by_one_fixed", "text": "The loop above with the index put right: it subtracts the item that left, so the sum stays true."},
         {"line": 11, "col": 32, "endCol": 47, "text": "The item that left: `right - k` is one before the window's first index, `right - k + 1`."}
       ],
+      "structure": {
+        "title": "off_by_one(nums, 3): one index off, then fixed",
+        "gap": "lg",
+        "given": ["nums"],
+        "items": [
+          {
+            "kind": "array",
+            "id": "nums",
+            "label": "nums",
+            "labelAt": "left",
+            "items": [2, 1, 5, 1, 3, 2, 6, 1]
+          },
+          {
+            "kind": "group",
+            "id": "results",
+            "layout": "column",
+            "align": "start",
+            "gap": "sm",
+            "items": [
+              {"kind": "value", "id": "wrong", "label": "− nums[right − k + 1] = nums[1]", "tex": "8 + 1 - 1 = 8", "tone": "bad"},
+              {"kind": "value", "id": "fixed", "label": "− nums[right − k] = nums[0]", "tex": "8 + 1 - 2 = 7", "tone": "good"}
+            ]
+          }
+        ],
+        "pointers": [
+          {"id": "right", "to": "nums.3", "label": "right", "side": "bottom", "tone": "accent"}
+        ],
+        "highlights": [
+          {"targets": "nums.0", "tone": "good"},
+          {"targets": "nums.1", "tone": "bad"}
+        ],
+        "ranges": [
+          {"id": "win", "from": "nums.1", "to": "nums.3", "label": "the window after the slide: 1 .. 3", "side": "top", "style": "box", "tone": "accent"}
+        ],
+        "caption": "right − k + 1 is still inside the window: subtracting it keeps 2 (which left) and drops a number that stays. 8 ≠ 7."
+      },
       "locations": [
         {"line": 2, "scene": "sliding-window", "step": "prep-off-by-one", "snapshot": 0, "label": "Prep: one index off, then fixed · The main code's loop, with one index changed. It keeps a running sum of the window. The first window, nums[0..2], sums to 8: correct so far."},
         {"line": 3, "scene": "sliding-window", "step": "prep-off-by-one", "snapshot": 1, "label": "Prep: one index off, then fixed · right = 3: nums[3] = 1 enters and nums[0] = 2 should leave."},
@@ -1330,6 +1472,62 @@
         {"line": 5, "col": 7, "endCol": 23, "text": "`run + x > x` is the same as `run > 0`: the choice depends only on the sign of the run so far, never on `x`."},
         {"line": 9, "col": 11, "endCol": 31, "text": "The best sum of a run ending at `i`. In the main code this is `max(nums[i], cur + nums[i])`."}
       ],
+      "structure": {
+        "title": "extend_or_restart: keep the run, or start over",
+        "gap": "lg",
+        "given": ["nums"],
+        "items": [
+          {
+            "kind": "array",
+            "id": "nums",
+            "label": "nums",
+            "labelAt": "left",
+            "items": [-2, 1, -3, 4, -1, 2, 1, -5, 4]
+          },
+          {
+            "kind": "group",
+            "id": "calls",
+            "layout": "row",
+            "gap": "lg",
+            "align": "start",
+            "items": [
+              {
+                "kind": "group",
+                "id": "call1",
+                "frame": true,
+                "title": "extend_or_restart(nums, 1, -2)",
+                "layout": "column",
+                "align": "start",
+                "gap": "sm",
+                "items": [
+                  {"kind": "value", "id": "extend1", "label": "extend", "tex": "-2 + 1 = -1", "tone": "bad"},
+                  {"kind": "value", "id": "restart1", "label": "restart", "value": 1, "tone": "good"},
+                  {"kind": "value", "id": "choice1", "label": "choice", "value": "'restart'", "tone": "accent"}
+                ]
+              },
+              {
+                "kind": "group",
+                "id": "call4",
+                "frame": true,
+                "title": "extend_or_restart(nums, 4, 4)",
+                "layout": "column",
+                "align": "start",
+                "gap": "sm",
+                "items": [
+                  {"kind": "value", "id": "extend4", "label": "extend", "tex": "4 + -1 = 3", "tone": "good"},
+                  {"kind": "value", "id": "restart4", "label": "restart", "value": -1, "tone": "bad"},
+                  {"kind": "value", "id": "choice4", "label": "choice", "value": "'extend'", "tone": "accent"}
+                ]
+              }
+            ]
+          }
+        ],
+        "pointers": [
+          {"id": "i_restart", "to": "nums.1", "label": "i = 1", "side": "bottom", "tone": "bad"},
+          {"id": "i_extend", "to": "nums.4", "label": "i = 4", "side": "bottom", "tone": "good"}
+        ],
+        "caption": "A run below 0 only drags x down: start over. A run above 0 helps: extend. Kadane makes this choice at every index."
+      },
       "locations": [
         {"line": 1, "scene": "kadane", "step": "prep-extend-or-restart", "snapshot": 0, "label": "Prep: extend or start over · There is no loop here: the function makes ONE decision, and it is called 3 times, on 3 separate moments picked from the array. First call: i = 1, with the run before it worth -2."},
         {"line": 2, "scene": "kadane", "step": "prep-extend-or-restart", "snapshot": 1, "label": "Prep: extend or start over · The best run ending just before index 1 is nums[0..0], worth run = -2. The next number is x = nums[1] = 1."},
@@ -1369,6 +1567,38 @@
         {"name": "best", "text": "The largest value seen. Here it never drops below its starting 0."},
         {"line": 2, "col": 17, "endCol": 18, "text": "The mistake: 0 is the sum of an EMPTY subarray, which the problem does not allow. `nums[0]` is a sum that really exists."}
       ],
+      "structure": {
+        "title": "max_subarray_from_zero: starting best at 0",
+        "gap": "lg",
+        "given": ["nums"],
+        "items": [
+          {
+            "kind": "array",
+            "id": "nums",
+            "label": "nums",
+            "labelAt": "left",
+            "items": [-3, -1, -4, -2]
+          },
+          {
+            "kind": "group",
+            "id": "results",
+            "layout": "column",
+            "align": "start",
+            "gap": "sm",
+            "items": [
+              {"kind": "value", "id": "wrong", "label": "cur = best = 0", "tex": "\\text{return } 0", "tone": "bad"},
+              {"kind": "value", "id": "fixed", "label": "cur = best = nums[0]", "tex": "\\text{return } -1", "tone": "good"}
+            ]
+          }
+        ],
+        "pointers": [
+          {"id": "best", "to": "nums.1", "label": "best subarray: [-1]", "side": "bottom", "tone": "good"}
+        ],
+        "highlights": [
+          {"targets": "nums.1", "tone": "good"}
+        ],
+        "caption": "Every subarray here sums below 0, so 0 is no subarray's sum: best never beats the 0 it started at. Start from nums[0]."
+      },
       "locations": [
         {"line": 2, "scene": "kadane", "step": "pitfall-best-from-zero", "snapshot": 0, "label": "Pitfall: starting best at 0 · The code you just ran, starting from 0 instead of nums[0]. Every number here is negative: nums = [-3, -1, -4, -2]."},
         {"line": 3, "scene": "kadane", "step": "pitfall-best-from-zero", "snapshot": 1, "label": "Pitfall: starting best at 0 · i = 0, nums[0] = -3."},
@@ -2399,8 +2629,9 @@
           {
             "kind": "group",
             "id": "round",
-            "layout": "row",
-            "gap": "lg",
+            "layout": "grid",
+            "columns": 2,
+            "gap": "md",
             "items": [
               {"kind": "value", "id": "cur", "label": "cur", "tex": "\\max(4,\\ -2 + 4) = 4", "tone": "accent"},
               {"kind": "value", "id": "best", "label": "best", "tex": "\\max(1,\\ 4) = 4", "tone": "good"},
