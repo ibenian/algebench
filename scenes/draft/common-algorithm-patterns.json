@@ -2226,6 +2226,45 @@
         {"line": 7, "col": 11, "endCol": 25, "text": "Too small. `nums[left]` with any value left of `right` is smaller still, so `nums[left]` can be in no pair: move `left` on."},
         {"line": 7, "endLine": 10, "text": "Each round drops one value for good: the smaller one when the sum is too small, the larger one when it is too big. So the loop runs at most n − 1 times."}
       ],
+      "structure": {
+        "title": "two_sum_sorted(nums, 18): squeeze from both ends",
+        "gap": "lg",
+        "given": ["nums", "target"],
+        "items": [
+          {
+            "kind": "array",
+            "id": "nums",
+            "label": "nums (sorted)",
+            "items": [2, 3, 5, 7, 8, 11, 13, 17]
+          },
+          {
+            "kind": "group",
+            "id": "round",
+            "layout": "row",
+            "gap": "lg",
+            "items": [
+              {"kind": "value", "id": "target", "label": "target", "value": 18},
+              {"kind": "value", "id": "total", "label": "total", "tex": "\\text{nums}[1] + \\text{nums}[6] = 3 + 13 = 16", "tone": "accent"},
+              {"kind": "value", "id": "move", "label": "too small", "value": "left += 1", "tone": "warn"}
+            ]
+          }
+        ],
+        "pointers": [
+          {"id": "left", "to": "nums.1", "label": "left", "side": "bottom", "tone": "accent"},
+          {"id": "right", "to": "nums.6", "label": "right", "side": "bottom", "tone": "accent"}
+        ],
+        "ranges": [
+          {"id": "small", "from": "nums.0", "to": "nums.0", "label": "too small with anything left", "side": "top", "style": "shade", "tone": "muted"},
+          {"id": "big", "from": "nums.7", "to": "nums.7", "label": "too big with anything left", "side": "top", "style": "shade", "tone": "muted"}
+        ],
+        "highlights": [
+          {
+            "targets": ["nums.1", "nums.6"],
+            "tone": "accent"
+          }
+        ],
+        "caption": "16 < 18: even the largest value left can't lift 3 to 18, so left moves on. Each round rules out one value for good: O(n)."
+      },
       "locations": [
         {"line": 2, "scene": "two-pointers", "step": "run", "snapshot": 0, "label": "Squeeze from both ends (two pointers) · Start at both ends: left = 0, right = 7."},
         {"line": 3, "scene": "two-pointers", "step": "run", "snapshot": 1, "label": "Squeeze from both ends (two pointers) · left < right, so candidate pairs remain."},

@@ -1391,9 +1391,51 @@ ${MD_TAIL}
     Object.assign(first, { title: 'Find the partner (Two Sum)', description: 'Two Sum: look up target − num among the numbers seen so far, then remember num.', proof: twoSumProof(IN.hashMap.nums, IN.hashMap.target) });
 })();
 // ── Two pointers ──
+/**
+ * The Code panel's Structure diagram for two_pointers.py: the sorted nums with left and right under it, at the round
+ * where the sum is too small, so left moves on. Both ends already ruled out are shaded with why: what is gone for good
+ * is what makes the squeeze one pass.
+ */
+const TWO_POINTERS_DIAGRAM = (() => {
+    const { nums, target } = IN.twoPointers;
+    // The run, round by round, to the first round where the sum is too small after right has moved once.
+    let l = 0, r = nums.length - 1, movedRight = false;
+    for (; l < r; ) {
+        const t = nums[l]! + nums[r]!;
+        if (t === target) break;
+        if (t < target && movedRight && l > 0) break;
+        if (t < target) l++;else { r--;movedRight = true; }
+    }
+    const total = nums[l]! + nums[r]!, n = nums.length;
+    return {
+        title: `two_sum_sorted(nums, ${target}): squeeze from both ends`,
+        gap: 'lg',
+        // Visual Cue: the inputs show from the start; the pointers and the sum appear as the code builds them.
+        given: ['nums', 'target'],
+        items: [
+            { kind: 'array', id: 'nums', label: 'nums (sorted)', items: nums },
+            { kind: 'group', id: 'round', layout: 'row', gap: 'lg', items: [
+                { kind: 'value', id: 'target', label: 'target', value: target },
+                { kind: 'value', id: 'total', label: 'total', tex: String.raw`\text{nums}[${l}] + \text{nums}[${r}] = ${nums[l]} + ${nums[r]} = ${total}`, tone: 'accent' },
+                { kind: 'value', id: 'move', label: total < target ? 'too small' : 'too big', value: total < target ? 'left += 1' : 'right -= 1', tone: 'warn' },
+            ] },
+        ],
+        pointers: [
+            { id: 'left', to: `nums.${l}`, label: 'left', side: 'bottom', tone: 'accent' },
+            { id: 'right', to: `nums.${r}`, label: 'right', side: 'bottom', tone: 'accent' },
+        ],
+        ranges: [
+            ...(l > 0 ? [{ id: 'small', from: 'nums.0', to: `nums.${l - 1}`, label: 'too small with anything left', side: 'top', style: 'shade', tone: 'muted' }] : []),
+            ...(r < n - 1 ? [{ id: 'big', from: `nums.${r + 1}`, to: `nums.${n - 1}`, label: 'too big with anything left', side: 'top', style: 'shade', tone: 'muted' }] : []),
+        ],
+        highlights: [{ targets: [`nums.${l}`, `nums.${r}`], tone: 'accent' }],
+        // (A caption holds at most 160 characters.)
+        caption: `${total} < ${target}: even the largest value left can't lift ${nums[l]} to ${target}, so left moves on. Each round rules out one value for good: O(n).`,
+    };
+})();
 pattern({
     prep: PREP['two-pointers'],
-    id: 'two-pointers', title: 'Squeeze from both ends (two pointers)', file: 'two_pointers.py', source: TWO_POINTERS_SOURCE,
+    id: 'two-pointers', title: 'Squeeze from both ends (two pointers)', file: 'two_pointers.py', source: TWO_POINTERS_SOURCE, structure: TWO_POINTERS_DIAGRAM,
     runTitle: 'A pair with the target sum in a sorted array (two_sum_sorted)',
     input: { nums: IN.twoPointers.nums, target: IN.twoPointers.target }, trace: twoPointersTrace(IN.twoPointers.nums, IN.twoPointers.target),
     sections: [

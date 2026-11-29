@@ -7426,6 +7426,8 @@ body.code-fullscreen #viewport { visibility: hidden; }
 .code-structure-veil { font-size: 11px; color: var(--muted-color); margin: 2px 0 6px; }
 /* Ask AI (structure/ask.ts): the element hovered is outlined while its sparkle button shows. */
 .sv-svg > .sv-asking { stroke: var(--accent-color) !important; stroke-width: 2 !important; }
+/* Text asked about (a label, a range's or pointer's words) is coloured, not outlined: a stroke smears letters. */
+.sv-svg text.sv-asking { stroke: none !important; fill: var(--accent-color) !important; }
 /* Visual Hint: the next element fades in, holds, and fades slowly out (code-practice.ts). */
 .sv-svg.sv-hinting > * { transition: opacity .6s ease; }
 .sv-svg.sv-hinting > .sv-concealed { transition: opacity .8s ease, visibility 0s linear .8s; }
