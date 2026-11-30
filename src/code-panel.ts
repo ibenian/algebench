@@ -210,6 +210,29 @@ export const shownCodePath = (): string => shownPath();
  */
 export const revealCodeLines = (path: string, from: number, to: number): Promise<boolean> => revealLines(path, from, to);
 
+/** The Code tab's views, set up by setupCodePanel: open one (the deeplink's ?code=), and say which is shown. */
+let codeViewHooks: { show(view: string): boolean; current(): string } | null = null;
+
+/**
+ * Open the side dock on its Code tab, on `view` (files, tree, structure or animation; another or none: the one it
+ * is on). For deeplinks (?code=, view-state.ts) and debugging: the panel and its tab straight from the URL.
+ */
+export function openCodePanel(view?: string): void {
+    const panel = document.getElementById('scene-dock-panel');
+    if (panel && !panel.classList.contains('open')) document.getElementById('scene-dock-toggle')?.click();
+    const tab = document.querySelector<HTMLButtonElement>('.dock-tab[data-dock-tab="code"]');
+    if (tab && !tab.classList.contains('active')) tab.click();
+    if (view) codeViewHooks?.show(view);
+}
+
+/** The Code tab's view when the side dock is open on it, else null: what a captured deeplink keeps (?code=). */
+export function codePanelView(): string | null {
+    const panel = document.getElementById('scene-dock-panel');
+    const tab = document.querySelector<HTMLElement>('.dock-tab[data-dock-tab="code"]');
+    if (!panel?.classList.contains('open') || !tab?.classList.contains('active')) return null;
+    return codeViewHooks?.current() ?? 'files';
+}
+
 export function setupCodePanel(): void {
     const host=document.getElementById('dock-tab-code');
     if(!host)return;
@@ -285,6 +308,13 @@ export function setupCodePanel(): void {
         dockAnimation(bringBackAnimation(rec,host,placeInView(host)));
     });
     animTools.append(pinnedList.el);
+    codeViewHooks={
+        show(view){
+            if(!(['files','tree','structure','animation'] as string[]).includes(view))return false;
+            topView=view as TopView;paintTop();return true;
+        },
+        current:()=>topView,
+    };
     registerAnimationDock({pane:animPane,
         // Docked, it is shown: the side panel's Code tab opened if another is, and this tab.
         show(){topView='animation';paintTop();const tab=document.querySelector<HTMLElement>('[data-dock-tab="code"]');if(tab&&!tab.classList.contains('active'))tab.click();},

@@ -28,6 +28,7 @@ import { animateCamera, switchProjection } from '/camera.js';
 import { findCamButton } from '/cam-buttons.js';
 import { dataCameraToWorld, worldCameraToData } from '/coords.js';
 import { openChatPanel } from '/labels.js';
+import { codePanelView, openCodePanel } from '/code-panel.js';
 import type { ViewState } from '/view-state.js';
 import type { ApplyViewStateOpts } from '/nav-history.js';
 import type { ProofEntry, Proof } from '/proof.js';
@@ -189,6 +190,10 @@ export function captureViewState({ includeCamera = false }: { includeCamera?: bo
         && window.__algebenchGraph.isDocked()) {
         vs.dock = true;
     }
+
+    // The side dock open on its Code tab, and which view of it (Files, Execution tree, Structure, Animation).
+    const code = codePanelView();
+    if (code) vs.code = code;
 
     // Right panel tab (Doc/Chat) and proof-panel open state.
     const tab = document.querySelector<HTMLElement>('.panel-tab.active');
@@ -399,6 +404,9 @@ export async function applyViewState(vs: ViewState | null | undefined, opts: App
                 try { g.closeFunctionAnalysis(); } catch (_) { /* ignore */ }
             }
         }
+
+        // 5b'. The side dock's Code tab, on the view named (?code=). Absent, the dock is left as it is.
+        if (vs.code) { try { openCodePanel(vs.code); } catch (_e) { /* code panel optional */ } }
 
         // 5c. Right panel tab (Doc/Chat) and proof panel open/closed.
         if (typeof window.switchPanelTab === 'function') {

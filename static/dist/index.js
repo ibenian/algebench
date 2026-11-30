@@ -35051,6 +35051,26 @@ var shownCodePath = () => shownPath();
 * view. Resolves once they have settled there; false when there is no code to show.
 */
 var revealCodeLines = (path, from, to) => revealLines(path, from, to);
+/** The Code tab's views, set up by setupCodePanel: open one (the deeplink's ?code=), and say which is shown. */
+var codeViewHooks = null;
+/**
+* Open the side dock on its Code tab, on `view` (files, tree, structure or animation; another or none: the one it
+* is on). For deeplinks (?code=, view-state.ts) and debugging: the panel and its tab straight from the URL.
+*/
+function openCodePanel(view) {
+	const panel = document.getElementById("scene-dock-panel");
+	if (panel && !panel.classList.contains("open")) document.getElementById("scene-dock-toggle")?.click();
+	const tab = document.querySelector(".dock-tab[data-dock-tab=\"code\"]");
+	if (tab && !tab.classList.contains("active")) tab.click();
+	if (view) codeViewHooks?.show(view);
+}
+/** The Code tab's view when the side dock is open on it, else null: what a captured deeplink keeps (?code=). */
+function codePanelView() {
+	const panel = document.getElementById("scene-dock-panel");
+	const tab = document.querySelector(".dock-tab[data-dock-tab=\"code\"]");
+	if (!panel?.classList.contains("open") || !tab?.classList.contains("active")) return null;
+	return codeViewHooks?.current() ?? "files";
+}
 function setupCodePanel() {
 	const host = document.getElementById("dock-tab-code");
 	if (!host) return;
@@ -35168,6 +35188,20 @@ function setupCodePanel() {
 		dockAnimation(bringBackAnimation(rec, host, placeInView(host)));
 	});
 	animTools.append(pinnedList.el);
+	codeViewHooks = {
+		show(view) {
+			if (![
+				"files",
+				"tree",
+				"structure",
+				"animation"
+			].includes(view)) return false;
+			topView = view;
+			paintTop();
+			return true;
+		},
+		current: () => topView
+	};
 	registerAnimationDock({
 		pane: animPane,
 		show() {
@@ -43094,6 +43128,13 @@ var DEFAULT_UP = [
 	0
 ];
 var CV_MAX_LEN = 64;
+/** The Code tab's views (code-panel.ts), as `?code=` names them. */
+var CODE_VIEWS = [
+	"files",
+	"tree",
+	"structure",
+	"animation"
+];
 /** Round to `dp` decimals and stringify, dropping trailing zeros. */
 function fmtNum(n, dp = CAM_DECIMALS) {
 	if (!Number.isFinite(n)) return "0";
@@ -43180,6 +43221,7 @@ function serializeViewState(vs) {
 	else if (vs.scene) pairs.push(["scene", vs.scene]);
 	if (vs.view && vs.view !== "scene") pairs.push(["view", vs.view]);
 	if (vs.panel && vs.panel !== "doc") pairs.push(["panel", vs.panel]);
+	if (vs.code && CODE_VIEWS.includes(vs.code)) pairs.push(["code", vs.code]);
 	if (vs.pp) pairs.push(["pp", "1"]);
 	if (vs.dock === true) pairs.push(["dock", "1"]);
 	if (vs.sc != null && vs.sc !== "") pairs.push(["sc", vs.sc]);
@@ -43218,6 +43260,8 @@ function parseViewState(search) {
 	if (view) vs.view = view;
 	const panel = params.get("panel");
 	if (panel) vs.panel = panel;
+	const code = params.get("code");
+	if (code) vs.code = CODE_VIEWS.includes(code) ? code : "files";
 	const aa = params.get("aa");
 	if (aa) vs.aa = String(aa).slice(0, 2e3);
 	const pa = params.get("pa");
@@ -55695,6 +55739,8 @@ function captureViewState({ includeCamera = false } = {}) {
 	const view = window.__algebenchGraph && window.__algebenchGraph.getCurrentView ? window.__algebenchGraph.getCurrentView() : "scene";
 	if (view === "math") vs.view = "math";
 	if (view === "math" && window.__algebenchGraph && typeof window.__algebenchGraph.isDocked === "function" && window.__algebenchGraph.isDocked()) vs.dock = true;
+	const code = codePanelView();
+	if (code) vs.code = code;
 	const tab = document.querySelector(".panel-tab.active");
 	if (tab && tab.dataset.tab === "chat") vs.panel = "chat";
 	if (bridgeState.proofExpanded) vs.pp = true;
@@ -55822,6 +55868,9 @@ async function applyViewState(vs, opts = {}) {
 				g.closeFunctionAnalysis();
 			} catch (_) {}
 		}
+		if (vs.code) try {
+			openCodePanel(vs.code);
+		} catch (_e) {}
 		if (typeof window.switchPanelTab === "function") window.switchPanelTab(vs.panel === "chat" ? "chat" : "doc");
 		setProofPanelOpen(!!vs.pp);
 		if (paLesson || vs.pf != null && vs.pp && vs.panel === "chat") showProofSection();

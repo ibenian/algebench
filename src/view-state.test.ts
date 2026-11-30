@@ -234,3 +234,13 @@ test('cv longer than the cap is dropped', () => {
     assert.deepEqual(parseViewState('cv=' + 'a'.repeat(64)), { cv: 'a'.repeat(64) });
     assert.deepEqual(parseViewState('cv=' + 'a'.repeat(65)), {});
 });
+
+test('the Code tab and its view round-trip; any other value opens it on files', () => {
+    assert.equal(parseViewState('?code=structure').code, 'structure');
+    assert.equal(parseViewState('?code=1').code, 'files');
+    assert.equal(parseViewState('?sc=x').code, undefined);
+    const q = serializeViewState({ sc: 'kadane', code: 'animation' });
+    assert.match(q, /code=animation/);
+    assert.equal(parseViewState(q).code, 'animation');
+    assert.doesNotMatch(serializeViewState({ code: 'nonsense' }), /code=/);
+});

@@ -18,6 +18,7 @@
 //     scene,              // custom scene file path         -> ?scene=
 //     view,               // 'math' (Math tab); scene=default  -> ?view=
 //     panel,              // 'chat' (right panel); doc=default -> ?panel=
+//     code,               // the side dock's Code tab open, on this view of it -> ?code=files|tree|structure|animation
 //     pp,                 // true => proof panel open           -> ?pp=1
 //     dock,               // true => graph docked (split) view -> ?dock=1 (only true serializes; false/absent omitted)
 //     sc,                 // scene id (resolved)            -> ?sc=
@@ -67,6 +68,8 @@ export interface ViewState {
     scene?: string;
     view?: string;
     panel?: string;
+    /** The side dock open on its Code tab, on this view: files, tree (execution tree), structure or animation. */
+    code?: string;
     pp?: boolean;
     dock?: boolean;
     sc?: string;
@@ -90,6 +93,8 @@ const CAM_DECIMALS = 4;
 const DEFAULT_UP = [0, 1, 0];
 // Longest accepted `cv`. Real camera-view keys are well under 30 chars.
 const CV_MAX_LEN = 64;
+/** The Code tab's views (code-panel.ts), as `?code=` names them. */
+export const CODE_VIEWS = ['files', 'tree', 'structure', 'animation'] as const;
 
 // ----- Number / string helpers -----
 
@@ -202,6 +207,7 @@ export function serializeViewState(vs: ViewState | null | undefined): string {
 
     if (vs.view && vs.view !== 'scene') pairs.push(['view', vs.view]);
     if (vs.panel && vs.panel !== 'doc') pairs.push(['panel', vs.panel]);
+    if (vs.code && (CODE_VIEWS as readonly string[]).includes(vs.code)) pairs.push(['code', vs.code]);
     if (vs.pp) pairs.push(['pp', '1']);
     // Dock (split) layout: only the docked state is shareable — an absent param
     // leaves the recipient's own dock preference untouched (see parseViewState).
@@ -266,6 +272,10 @@ export function parseViewState(search: string | URLSearchParams | null | undefin
 
     const panel = params.get('panel');
     if (panel) vs.panel = panel;
+
+    // The side dock's Code tab and its view: any other value (code=1, code=open) opens it on Files.
+    const code = params.get('code');
+    if (code) vs.code = (CODE_VIEWS as readonly string[]).includes(code) ? code : 'files';
 
     // Auto-ask: a chat message to fire once on boot (see header note). Capped to
     // bound the chat payload; not serialized, so it never round-trips into a URL.

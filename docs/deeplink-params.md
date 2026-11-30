@@ -23,6 +23,7 @@ AlgeBench has **two** URL surfaces that take query parameters:
 | `scene` | `scene=scenes/foo.json` | — | Custom scene file path (alternative to `builtin`). | ✅ |
 | `view` | `view=math` | `scene` | `math` → the semantic-graph (Math) tab; otherwise the 3D scene. | ✅ |
 | `panel` | `panel=chat` | `doc` | Right panel tab: `chat` → AI chat; otherwise the doc. | ✅ |
+| `code` | `code=structure` | closed | The side dock open on its Code tab, on this view of it: `files`, `tree` (execution tree), `structure` or `animation`. Any other value opens it on `files`. Absent leaves the dock as it is. | ✅ |
 | `pp` | `pp=1` | off | Proof panel open. | ✅ |
 | `dock` | `dock=1` | (user pref) | Graph **docked** (split) view — the semantic graph shown alongside the 3D viewport. `dock=1` forces split (and implies the Math view); `dock=0` forces full. **Absent leaves the user's own persisted dock preference untouched.** | ✅ (only when on) |
 | `sc` | `sc=intro` | — | Scene id (resolved hybrid: id → slug(title) → index). | ✅ |
