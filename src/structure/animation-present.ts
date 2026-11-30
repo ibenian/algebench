@@ -197,6 +197,14 @@ export function openAnimationOverlay(container: HTMLElement, plan: Plan, place: 
     const body = document.createElement('div');body.className = 'sv-anim-body';
     const code = document.createElement('pre');code.className = 'sv-anim-json-view';code.hidden = true;
     const caption = document.createElement('div');caption.className = 'sv-anim-caption';caption.hidden = true;
+    // Room for the longest words: every step's words laid unseen in the caption's one cell, so it is as tall as the
+    // tallest of them and the drawing above keeps its size (no rescale, no flicker) as the words change.
+    for (const st of plan.steps) {
+        if (!st.say) continue;
+        const sizer = document.createElement('div');sizer.className = 'sv-anim-caption-sizer';sizer.setAttribute('aria-hidden', 'true');
+        sizer.textContent = st.say;caption.append(sizer);
+    }
+    const captionText = document.createElement('div');captionText.className = 'sv-anim-caption-text';caption.append(captionText);
     el.append(bar, body, code, caption);
     container.append(el);
     const stage = createAnimationStage(body, plan);
@@ -294,7 +302,7 @@ export function openAnimationOverlay(container: HTMLElement, plan: Plan, place: 
         plan.steps.forEach((st, i) => { if (st.to <= f) d = i; });
         return d;
     };
-    const showCaption = (say: string) => { caption.hidden = !say;caption.textContent = say; };
+    const showCaption = (say: string) => setCaption(caption, say);
     // Stepping: the next step played (its words said, with the 🔊 on), or the one before restored at once.
     let stepping = false;
     nextBtn.addEventListener('click', () => {
@@ -381,6 +389,16 @@ export function planPinned(rec: PinnedAnimation): Plan {
     return planAnimation(rec.animation);
 }
 
+/**
+ * A step's words under the drawing. Once shown the caption stays (empty between words), keeping the room reserved for
+ * the longest words, so the drawing is not resized as words come and go.
+ */
+function setCaption(cap: HTMLElement | null, say: string): void {
+    if (!cap) return;
+    if (say) cap.hidden = false;
+    (cap.querySelector<HTMLElement>('.sv-anim-caption-text') ?? cap).textContent = say;
+}
+
 /** Bring a pinned animation back into `container`, pinned, and play it once (words as captions). */
 export function bringBackAnimation(rec: PinnedAnimation, container: HTMLElement, place: (el: HTMLElement) => void): AnimationOverlay {
     // Already on screen: brought back afresh, not twice.
@@ -413,7 +431,7 @@ export async function replayAnimation(o: AnimationOverlay): Promise<void> {
             if (!c.live(r)) return;
             c.reached(r, i);
             const s = steps[i]!;
-            if (cap) { cap.hidden = !s.say;cap.textContent = s.say; }
+            setCaption(cap, s.say);
             const next = steps[i + 1]?.say;
             if (next && c.voice) window.algebenchPrepareSpeech?.(next);
             const read = () => new Promise<void>(res => window.setTimeout(res, !s.say ? 400 : Math.min(6000, 900 + s.say.split(/\s+/).length * 280)));
@@ -493,7 +511,7 @@ export async function playAnimation(o: AnimationOverlay, say: (text: string, spe
         if (!c.live(r) || !alive()) return;
         c.reached(r, i);
         // With the card's 🔊 off, its words are shown on it instead of said.
-        if (cap && !c.voice) { cap.hidden = !s.say;cap.textContent = s.say; }
+        if (!c.voice) setCaption(cap, s.say);
         const words = !s.say ? null : c.voice ? say(s.say, s.speaker, steps[i + 1]?.say)
             : new Promise(res => window.setTimeout(res, Math.min(6000, 900 + s.say.split(/\s+/).length * 280)));
         await Promise.all([o.stage.play(i), words]);

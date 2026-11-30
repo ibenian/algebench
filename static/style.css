@@ -7376,6 +7376,10 @@ body.code-fullscreen #viewport { visibility: hidden; }
 .sv-anim-json-view { flex: 1 1 auto; min-height: 0; max-height: 420px; min-width: 280px; max-width: 520px; overflow: auto; margin: 0; padding: 10px 14px; font: 11px/1.45 var(--mono-font, ui-monospace, monospace); white-space: pre; }
 .sv-anim-json-view[hidden], .sv-anim-body[hidden], .sv-anim-caption[hidden] { display: none; }
 .sv-anim-caption { padding: 0 14px 10px; max-width: 460px; font-size: 12.5px; line-height: 1.45; color: var(--text-color); }
+/* Every step's words share one cell: the unseen ones size it to the longest, the shown one is drawn over them. */
+.sv-anim-caption { display: grid; }
+.sv-anim-caption > * { grid-area: 1 / 1; min-width: 0; }
+.sv-anim-caption-sizer { visibility: hidden; pointer-events: none; }
 .sv-pinned { position: relative; display: inline-flex; }
 .sv-pinned[hidden] { display: none; }
 .sv-pinned-btn { width: auto; min-width: 24px; gap: 3px; grid-auto-flow: column; padding: 0 5px; }
