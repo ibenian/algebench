@@ -20,7 +20,10 @@ it carries the point (the array a question is about, the state each option claim
 never as decoration. Keep each tiny: three to eight elements, one to three shapes an owner. Give shapes of the same
 owner distinct ids. `animate`, when motion explains it better than a still state (a process, an algorithm's run, why a
 wrong step fails), says in one or two sentences what the animation shows on what small example; empty otherwise
-(most of the time)."""
+(most of the time).
+
+Code: always in a fenced block labelled with its language (```python), the lesson's language unless the student asks
+for another; short (a few lines), only the lines the point needs."""
 
 
 class VisualShape(AnimShape):

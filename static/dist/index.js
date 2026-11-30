@@ -49510,7 +49510,27 @@ function cellMenu(c, nb) {
 function markdown(md) {
 	const d = h("div", "nb-md");
 	d.innerHTML = renderMarkdown$1(md, { untrusted: true });
+	d.querySelectorAll("pre > code").forEach(colourCode);
 	return d;
+}
+/**
+* A code block in markdown (a question, an explanation, feedback), coloured as the Code panel colours a file: its
+* language from the fence (```python), else the lesson's (the file in the Code panel); uncoloured when neither says.
+*/
+function colourCode(el) {
+	const language = /\blanguage-([\w+#.-]+)/.exec(el.className)?.[1] ?? codeView()?.file.language ?? "";
+	if (!language) return;
+	const source = (el.textContent ?? "").replace(/\n$/, "");
+	el.textContent = "";
+	const lines = source.split("\n").map((t) => {
+		const l = h("span", "nb-code-line", t);
+		el.append(l, "\n");
+		return l;
+	});
+	highlightCode({
+		language,
+		source
+	}).then((tokens) => lines.forEach((l, i) => paintTokens(l, lineTokens(tokens, i + 1))), () => void 0);
 }
 /** A diagram, drawn as the lesson's are; an animation, as its card with its own player. A snapshot: never tied to the
 *  lesson's state. */

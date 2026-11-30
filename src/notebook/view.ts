@@ -10,6 +10,7 @@ import { renderStructure } from '/structure/view.js';
 import { planAnimation } from '/structure/animation.js';
 import { openAnimationOverlay, replayAnimation, type AnimationOverlay } from '/structure/animation-present.js';
 import { highlightCode, lineTokens, paintTokens } from '/code-highlight.js';
+import { codeView } from '/code-panel.js';
 import { searchNotebooks, sourceSummary, type Cell, type Notebook, type Visual } from './model.js';
 import { cellSpeech, type SpeechPart } from './speech.js';
 import type { ConceptProgress } from './progress.js';
@@ -543,7 +544,21 @@ function cellMenu(c: Cell, nb: Notebook): HTMLElement {
 function markdown(md: string): HTMLElement {
     const d = h('div', 'nb-md');
     d.innerHTML = renderMarkdown(md, {untrusted: true});
+    d.querySelectorAll<HTMLElement>('pre > code').forEach(colourCode);
     return d;
+}
+
+/**
+ * A code block in markdown (a question, an explanation, feedback), coloured as the Code panel colours a file: its
+ * language from the fence (```python), else the lesson's (the file in the Code panel); uncoloured when neither says.
+ */
+function colourCode(el: HTMLElement): void {
+    const language = /\blanguage-([\w+#.-]+)/.exec(el.className)?.[1] ?? codeView()?.file.language ?? '';
+    if (!language) return;
+    const source = (el.textContent ?? '').replace(/\n$/, '');
+    el.textContent = '';
+    const lines = source.split('\n').map(t => { const l = h('span', 'nb-code-line', t);el.append(l, '\n');return l; });
+    void highlightCode({language, source}).then(tokens => lines.forEach((l, i) => paintTokens(l, lineTokens(tokens, i + 1))), () => undefined);
 }
 
 /** A diagram, drawn as the lesson's are; an animation, as its card with its own player. A snapshot: never tied to the
