@@ -187,6 +187,22 @@ it. Then reply in the new language. Tool arguments, code and LaTeX stay in Engli
 
 ---
 
+### `notebook` — Work in the student's Notebook
+
+```
+notebook(action="explain", text="Why does sliding window fail with negative numbers?")
+notebook(action="next_question", text="prefix sums", kind="single")
+notebook(action="card", text="Sliding window")
+```
+
+The student's exploration notebook (side dock, Notebook tab; `## Notebook` shows its working context when one is
+open). Experts write the question, evaluate answers, explain, and draw diagrams and animations; the result lands in
+the notebook. Call it when the student explores there: a question to explore while a notebook is open, "quiz me" /
+"next question", a cheat-sheet card. Then reply in one short sentence at most; never write the notebook's question,
+options or answer key in chat.
+
+---
+
 ### math.js Expression Reference
 
 Used in `{{expr}}` overlay placeholders (`set_info_overlay`).

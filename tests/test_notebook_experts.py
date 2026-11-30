@@ -1,0 +1,110 @@
+"""The Notebook's operations (docs/notebook.md §6), with the model stubbed: what each program is given, what the
+handler keeps of its answer (concepts only from the scope, option ids, scores in [0, 1]), and that one request runs the
+structure-animation program too when the notebook program asks for motion."""
+from __future__ import annotations
+
+from types import SimpleNamespace
+
+import pytest
+
+from backend.experts.handlers.notebook import handler as h
+from backend.experts.handlers.notebook.models import NotebookEvaluateRequest, NotebookExplainRequest, NotebookQuestionRequest
+from backend.experts.modules.notebook.signature import EVALUATE_FIELDS, EXPLAIN_FIELDS, QUESTION_FIELDS, ConceptScore, QOption, VisualShape
+from backend.experts.modules.structure_animation.intent import StructureAnimation
+from backend.experts.modules.structure_animation.signature import AnimShape, AnimStep
+
+
+@pytest.fixture
+def stub(monkeypatch):
+    seen = {"animate": []}
+
+    def program(name, out):
+        def run(**inputs):
+            seen[name] = inputs
+            return out, ""
+        monkeypatch.setattr(h.intent, name, run)
+
+    anim = StructureAnimation(title="Why", shapes=[AnimShape(id="nums", kind="array", values="2, -1, 3")],
+                              steps=[AnimStep(say="Watch the sum.", action="highlight", target="nums")])
+    monkeypatch.setattr(h, "run_animation", lambda **kw: seen["animate"].append(kw) or anim)
+    return SimpleNamespace(program=program, seen=seen)
+
+
+def test_a_question_keeps_only_scope_concepts_known_options_and_their_shapes(stub):
+    stub.program("next_question", SimpleNamespace(
+        question_kind="single", prompt="Which window sum comes next?", options=[QOption(id="A", text="7"), QOption(id="B", text="9")],
+        correct="B, Z", reasoning="optional", answer="9", criteria="drop left, add right", concepts="dsa.sliding-window, made.up",
+        difficulty="Medium", shapes=[VisualShape(id="nums", kind="array", values="1, 3, 5", owner="question"),
+                                     VisualShape(id="w", kind="array", values="3, 5", owner="B"),
+                                     VisualShape(id="x", kind="array", values="1", owner="Q")]))
+    res = h.notebook_question(NotebookQuestionRequest(scope="dsa.sliding-window: Sliding window", scope_ids=["dsa.sliding-window"],
+                                                      history="1. question ... evaluation: incorrect", progress="dsa.sliding-window: mastery 0.40",
+                                                      direction="negatives", kind="single"))
+    assert set(stub.seen["next_question"]) == set(QUESTION_FIELDS)
+    assert stub.seen["next_question"]["working_context"] == "none"
+    q = res["result"]["question"]
+    assert (q["kind"], q["correct"], q["concepts"], q["difficulty"]) == ("single", ["B"], ["dsa.sliding-window"], "medium")
+    assert [s["owner"] for s in res["result"]["shapes"]] == ["question", "B"]
+    assert stub.seen["animate"] == []
+
+
+def test_a_choice_question_without_options_becomes_free_form_with_required_reasoning(stub):
+    stub.program("next_question", SimpleNamespace(question_kind="single", prompt="Why?", options=[], correct="A", reasoning="none",
+                                                  answer="", criteria="", concepts="", difficulty="", shapes=[]))
+    q = h.notebook_question(NotebookQuestionRequest())["result"]["question"]
+    assert (q["kind"], q["options"], q["correct"], q["reasoning"]) == ("free", [], [], "required")
+
+
+def test_an_evaluation_scores_each_concept_and_runs_the_animation_it_asks_for_in_the_same_request(stub):
+    stub.program("evaluate", SimpleNamespace(verdict="Incorrect", score=1.7, feedback="The window can grow.",
+                                             concept_scores=[ConceptScore(concept="a", score=0.0), ConceptScore(concept="b", score=0.8),
+                                                             ConceptScore(concept="other", score=1)],
+                                             shapes=[VisualShape(id="n", kind="array", values="1", owner="feedback")],
+                                             animate="the window shrinking past a negative number"))
+    res = h.notebook_evaluate(NotebookEvaluateRequest(question="Which is next?", answer_key="B", concepts="a: A\nb: B", concept_ids=["a", "b"],
+                                                      response="chose A", structure={"items": [{"kind": "array", "id": "nums", "items": [1]}]}))
+    assert set(stub.seen["evaluate"]) == set(EVALUATE_FIELDS)
+    r = res["result"]
+    assert (r["verdict"], r["score"]) == ("incorrect", 1.0)
+    assert r["concepts"] == [{"id": "a", "score": 0.0}, {"id": "b", "score": 0.8}]
+    assert r["animation"]["steps"][0]["say"] == "Watch the sum."
+    call = stub.seen["animate"][0]
+    assert call["topic"].startswith("the window shrinking")
+    assert "chose A" in call["context"] and call["structure"].startswith('{"items"')
+
+
+def test_an_explanation_or_card_without_motion_makes_no_animation_call(stub):
+    stub.program("explain", SimpleNamespace(title="Prefix sums", markdown="Use **prefix sums**.", concepts="p, q",
+                                            shapes=[VisualShape(id="pre", kind="array", values="0, 2, 1", owner="question")], animate=""))
+    res = h.notebook_explain(NotebookExplainRequest(question="How does prefix sum solve it?", form="card", scope_ids=["p"]))
+    assert set(stub.seen["explain"]) == set(EXPLAIN_FIELDS)
+    assert stub.seen["explain"]["form"] == "card"
+    r = res["result"]
+    assert (r["title"], r["concepts"], "animation" in r) == ("Prefix sums", ["p"], False)
+    assert r["shapes"][0]["owner"] == "explanation"
+    assert stub.seen["animate"] == []
+
+
+def test_a_failed_call_is_a_reason(stub, monkeypatch):
+    monkeypatch.setattr(h.intent, "evaluate", lambda **_: (None, "boom"))
+    assert h.notebook_evaluate(NotebookEvaluateRequest(question="q", response="r")) == {"reason": "boom"}
+
+
+def test_the_handlers_are_registered():
+    from backend.experts.registry import HANDLER_REGISTRY
+    assert {"notebook_question", "notebook_evaluate", "notebook_explain"} <= set(HANDLER_REGISTRY)
+
+
+def test_the_chat_gets_the_notebooks_working_context_as_a_compact_section_of_its_prompt():
+    from backend.agent_tools import NOTEBOOK_MAX_LINES, NOTEBOOK_TOOL_DECL, build_system_prompt, notebook_section
+    nb = {"id": "nb-1", "name": "Algorithm Patterns", "workingCellId": "c0", "total": 30, "omitted": 4,
+          "cells": [{"id": f"c{i}", "type": "question", "working": i == 0, "line": "x" * 5000} for i in range(20)]}
+    block = notebook_section(nb)
+    assert block.startswith('\n## Notebook') and '"Algorithm Patterns"' in block
+    assert block.count('\n- question') == NOTEBOOK_MAX_LINES and '[working]' in block and '… 4 more cell(s)' in block
+    assert max(len(line) for line in block.split('\n')) < 1300
+    assert notebook_section(None) is None and notebook_section({}) is None
+    shown = '\n## Notebook\nThe student has the notebook'
+    assert shown in build_system_prompt({"lessonTitle": "L", "runtime": {"notebook": nb}})
+    assert shown not in build_system_prompt({"lessonTitle": "L", "runtime": {}})
+    assert set(NOTEBOOK_TOOL_DECL.parameters.properties["action"].enum) == {"explain", "next_question", "card", "record_question"}

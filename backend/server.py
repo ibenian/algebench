@@ -1687,6 +1687,14 @@ def _call_gemini_chat(message, history, context, no_tools, typed=False):
                     }
                     if DEBUG_MODE:
                         print(f"   🎯 present_walkthrough: {(tc_args.get('question') or '')[:80]!r}")
+                elif tc_name == 'notebook':
+                    # Client-executed: the browser runs the notebook's own operation (src/notebook/ops.ts).
+                    action = tc_args.get('action', '')
+                    tc_result = {"status": "started", "action": action,
+                                 "message": ("The notebook is doing it now; its result appears in the notebook. Reply in "
+                                             "one short sentence at most, or nothing; don't write it yourself.")}
+                    if DEBUG_MODE:
+                        print(f"   📓 notebook: {action} {(tc_args.get('text') or '')[:60]!r}")
                 elif tc_name == 'set_language':
                     # Client-executed: the browser saves the setting and sends it on every request after this one.
                     lang = reply_language.set_current(tc_args.get('language'))

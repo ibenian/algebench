@@ -1,0 +1,346 @@
+/**
+ * The Notebook's operations (docs/notebook.md §2): the one implementation both the Notebook tab's buttons and the
+ * chat's `notebook` tool call. Holds the active notebook; every change is serialized, saved (store.ts) and announced
+ * (NOTEBOOK_EVENT). Each AI operation is one request to its backend handler, which runs every program it needs.
+ */
+import { invokeExpert } from '/expert-client.js';
+import { animationFromExpert, type Animation, type ExpertShape, type ExpertStep } from '/structure/animation.js';
+import { state } from '/state.js';
+import { lessonId, lessonTitle } from '/lesson-id.js';
+import { captureViewState, applyViewState } from '/view-state-bridge.js';
+import { pushView } from '/nav-history.js';
+import type { ViewState } from '/view-state.js';
+import { getKnowledgeGraphContext, knowledgeStore, openConcept } from '/graph-explorer/knowledge-app.js';
+import { revealCodeLines } from '/code-panel.js';
+import {
+    appendCell, deleteCell, newId, newNotebook, notebookChatContext, questionHistory, renameNotebook, setWorkingCell, shapesByOwner,
+    updateCell, visualFromShapes, visualSummary, workingContextText,
+    type Cell, type Evaluation, type NewCell, type Notebook, type NotebookChatContext, type Question, type SourceRef, type Visual,
+} from './model.js';
+import { applyEvaluation, applyExposure, conceptScores, emptyProgress, progressLines, type ConceptProgress } from './progress.js';
+import { notebookStore, type NotebookStore } from './store.js';
+import { NOTEBOOK_CAPTURE_EVENT } from './contribute.js';
+
+/** Fired after any change: the active notebook, a busy operation, an error. */
+export const NOTEBOOK_EVENT = 'algebench:notebook';
+/** Asks the Notebook tab to show itself. */
+export const NOTEBOOK_SHOW_EVENT = 'algebench:notebookshow';
+const ACTIVE_KEY = 'algebench.activeNotebook';
+const TIMEOUT_MS = 180_000;
+
+let store: NotebookStore = notebookStore;
+let active: Notebook | null = null;
+let queue: Promise<unknown> = Promise.resolve();
+/** Operations under way, by key (`question`, `explain`, `eval:<cellId>`, `anim:<cellId>`), with what they do. */
+const busy = new Map<string, string>();
+let lastError = '';
+
+const emit = () => window.dispatchEvent(new CustomEvent(NOTEBOOK_EVENT));
+export const activeNotebook = (): Notebook | null => active;
+export const busyOps = (): ReadonlyMap<string, string> => busy;
+export const notebookError = (): string => lastError;
+export function clearNotebookError(): void { lastError = '';emit(); }
+/** For tests: another store. */
+export function useNotebookStore(s: NotebookStore): void { store = s;active = null; }
+
+const remember = (id: string | null) => { try { if (id) localStorage.setItem(ACTIVE_KEY, id);else localStorage.removeItem(ACTIVE_KEY); } catch { /* not kept */ } };
+
+/** Reopen the notebook that was active last. */
+export async function initNotebooks(): Promise<void> {
+    let id: string | null = null;
+    try { id = localStorage.getItem(ACTIVE_KEY); } catch { /* none */ }
+    if (id) active = await store.get(id).catch(() => null);
+    window.addEventListener(NOTEBOOK_CAPTURE_EVENT, e => {
+        const cell = (e as CustomEvent<{cell: NewCell}>).detail?.cell;
+        // Where it came from: here, plus what the activity says (its code lines, its concept).
+        if (cell) void addCell({...cell, source: currentSource(cell.source ?? {})} as NewCell).then(() => showNotebook());
+    });
+    emit();
+}
+
+export const listNotebooks = (): Promise<Notebook[]> => store.list();
+
+export async function createNotebook(name: string): Promise<Notebook> {
+    const nb = newNotebook(name);
+    await store.save(nb);
+    active = nb;remember(nb.id);emit();
+    return nb;
+}
+
+export async function openNotebook(id: string): Promise<void> {
+    const nb = await store.get(id);
+    if (!nb) return;
+    active = nb;remember(nb.id);emit();
+}
+
+export async function closeNotebook(): Promise<void> { active = null;remember(null);emit(); }
+
+export async function deleteNotebook(id: string): Promise<void> {
+    await store.delete(id);
+    if (active?.id === id) { active = null;remember(null); }
+    emit();
+}
+
+/** Change notebook `id` through `f`, in turn with every other change, wherever it is (the student may have switched
+ *  notebooks while an answer was being evaluated: the result still lands in its own). */
+function mutate(id: string, f: (nb: Notebook) => Notebook): Promise<Notebook | null> {
+    const run = queue.then(async () => {
+        const cur = active?.id === id ? active : await store.get(id);
+        if (!cur) return null;
+        const next = f(cur);
+        if (next === cur) return cur;
+        if (active?.id === id) active = next;
+        await store.save(next);
+        emit();
+        return next;
+    });
+    queue = run.catch(() => undefined);
+    return run;
+}
+
+export const renameActive = (name: string): Promise<Notebook | null> => active ? mutate(active.id, nb => renameNotebook(nb, name)) : Promise.resolve(null);
+export const setWorking = (cellId: string | null): Promise<Notebook | null> => active ? mutate(active.id, nb => setWorkingCell(nb, cellId)) : Promise.resolve(null);
+/** Answer a question again: the current attempt moves to its record (kept as evidence), the question opens again. */
+export const resetAnswer = (cellId: string): Promise<Notebook | null> => active ? mutate(active.id, nb => updateCell(nb, cellId, c =>
+    c.type === 'question' && c.response && c.evaluation ? {...c, attempts: [...(c.attempts ?? []), {response: c.response, evaluation: c.evaluation}], response: undefined, evaluation: undefined} : c)) : Promise.resolve(null);
+export const removeCell = (cellId: string): Promise<Notebook | null> => active ? mutate(active.id, nb => deleteCell(nb, cellId)) : Promise.resolve(null);
+
+async function ensureNotebook(): Promise<Notebook> {
+    if (active) return active;
+    const when = new Date().toLocaleDateString(undefined, {month: 'short', day: 'numeric'});
+    return createNotebook(state.lessonSpec?.title ? `${String(state.lessonSpec.title)} · ${when}` : `Notebook · ${when}`);
+}
+
+/** Append `cell` to the active notebook (made when there is none). Returns the cell as added. */
+export async function addCell(cell: NewCell, opts: {working?: boolean} = {}): Promise<Cell | null> {
+    const nb = await ensureNotebook();
+    let added: Cell | null = null;
+    await mutate(nb.id, cur => { const r = appendCell(cur, cell, opts);added = r.cell;return r.notebook; });
+    if (added) await exposeConcepts(added);
+    return added;
+}
+
+/** Where the student is now, for a cell made here: the lesson, scene, step and the view to come back to. */
+export function currentSource(extra: Partial<SourceRef> = {}): SourceRef | undefined {
+    if (!state.lessonSpec) return Object.keys(extra).length ? extra : undefined;
+    let view: Record<string, unknown> | undefined;
+    try { const v = captureViewState() as ViewState;view = {...v, cam: undefined, cv: undefined, proj: undefined, oz: undefined}; } catch { /* no view */ }
+    return {lesson: lessonId(), lessonTitle: lessonTitle() || undefined, scene: state.currentSceneIndex >= 0 ? state.currentSceneIndex : undefined,
+        step: state.currentSceneIndex >= 0 ? state.currentStepIndex : undefined, ...(view ? {view} : {}), ...extra};
+}
+
+/** Back to where a cell came from, with the app's own navigation: the view (lesson, scene, step), then the code lines,
+ *  or the concept in the Knowledge Graph. */
+export async function goToSource(s: SourceRef): Promise<void> {
+    if (s.view) {
+        const v = s.view as ViewState;
+        pushView({...v, cam: undefined});
+        await applyViewState(v);
+    }
+    if (s.code) await revealCodeLines(s.code.path, s.code.from ?? 1, s.code.to ?? s.code.from ?? 1);
+    else if (s.concept) await openConcept(s.concept, 'popup');
+}
+
+// ── Scope and progress ──
+
+/** The subject area: the Knowledge Graph's visible concepts when it is open, else the lesson's concepts. */
+export function explorationScope(max = 40): {ids: string[]; text: string} {
+    let ids: string[] = [];
+    try { ids = (getKnowledgeGraphContext()?.visibleConcepts ?? []).map(c => c.id); } catch { /* no graph */ }
+    if (!ids.length) ids = ((state.lessonSpec as {knowledgeGraph?: {concepts?: {id?: unknown}[]}} | null)?.knowledgeGraph?.concepts ?? []).map(c => String(c.id ?? '')).filter(Boolean);
+    ids = [...new Set(ids)].slice(0, max);
+    const text = ids.map(id => {
+        const d = knowledgeStore.getNode(id)?.data;
+        return `${id}: ${d?.label ?? id}${d?.definition ? ` - ${String(d.definition).replace(/\s+/g, ' ').slice(0, 160)}` : ''}`;
+    }).join('\n');
+    return {ids, text};
+}
+
+let progressQueue: Promise<unknown> = Promise.resolve();
+/** Apply `f` to the records of `concepts`, in turn with every other update. */
+function updateProgress(concepts: string[], f: (p: ConceptProgress) => ConceptProgress): Promise<void> {
+    if (!concepts.length) return Promise.resolve();
+    const run = progressQueue.then(async () => {
+        const idx = await store.progress(concepts);
+        await store.saveProgress(concepts.map(id => f(idx.get(id) ?? emptyProgress(id))));
+    });
+    progressQueue = run.catch(e => console.info('[notebook] progress not saved', e));
+    return progressQueue as Promise<void>;
+}
+
+const cellConcepts = (c: Cell): string[] => c.type === 'question' ? c.question.concepts : c.concepts ?? [];
+async function exposeConcepts(c: Cell): Promise<void> { await updateProgress(cellConcepts(c), p => applyExposure(p, c.id)); }
+
+/** The progress records the next question is written from. */
+export const conceptProgress = (concepts?: string[]): Promise<Map<string, ConceptProgress>> => store.progress(concepts);
+
+// ── AI operations ──
+
+async function run<T>(key: string, label: string, f: () => Promise<T>): Promise<T | null> {
+    if (busy.has(key)) return null;
+    busy.set(key, label);lastError = '';emit();
+    try {
+        return await f();
+    } catch (e) {
+        lastError = (e as Error).message || 'Something went wrong.';
+        return null;
+    } finally {
+        busy.delete(key);emit();
+    }
+}
+
+interface ExpertReply<R> { result?: R; reason?: string }
+async function call<R>(name: string, body: unknown): Promise<R> {
+    const out = await invokeExpert(name, body, {timeoutMs: TIMEOUT_MS}) as ExpertReply<R>;
+    if (!out?.result) throw new Error(out?.reason || 'No answer came back.');
+    return out.result;
+}
+
+type OwnedShape = ExpertShape & {owner?: string};
+interface AnimReply { title?: string; layout?: string; shapes?: ExpertShape[]; steps?: ExpertStep[] }
+const animationOf = (a: AnimReply | undefined, source?: unknown): Animation | undefined => {
+    if (!a?.steps?.length) return undefined;
+    const {animation} = animationFromExpert(a, source);
+    return animation.steps.length ? animation : undefined;
+};
+const visualOf = (shapes: OwnedShape[] | undefined, owner: string, animation?: Animation): Visual | undefined => {
+    const diagram = visualFromShapes(shapesByOwner(shapes ?? []).get(owner) ?? []).diagram;
+    return diagram || animation ? {...(diagram ? {diagram} : {}), ...(animation ? {animation} : {})} : undefined;
+};
+
+interface QuestionReply { question: {kind: Question['kind']; prompt: string; options: {id: string; text: string}[]; correct: string[]; reasoning: Question['reasoning']; answer: string; criteria: string; concepts: string[]; difficulty?: string}; shapes?: OwnedShape[] }
+
+/** Generate Next Question: one request; the question is appended and becomes the working cell. */
+export function nextQuestion(opts: {direction?: string; kind?: 'any' | Question['kind']} = {}): Promise<Cell | null> {
+    return run('question', 'Writing the next question…', async () => {
+        const nb = await ensureNotebook();
+        const scope = explorationScope();
+        const asked = [...new Set(nb.cells.flatMap(c => c.type === 'question' ? c.question.concepts : []))];
+        const ids = scope.ids.length ? scope.ids : asked;
+        const idx = await store.progress(ids).catch(() => new Map<string, ConceptProgress>());
+        const r = await call<QuestionReply>('notebook_question', {
+            scope: scope.text, scope_ids: scope.ids, working_context: workingContextText(nb),
+            history: questionHistory(nb).map((l, i) => `${i + 1}. ${l}`).join('\n'), progress: progressLines(ids, idx).join('\n'),
+            direction: (opts.direction ?? '').slice(0, 1000), kind: opts.kind ?? 'any',
+        });
+        const q = r.question;
+        const question: Question = {kind: q.kind, prompt: q.prompt, visual: visualOf(r.shapes, 'question'), reasoning: q.reasoning,
+            options: q.options.map(o => ({id: o.id, text: o.text, ...(visualOf(r.shapes, o.id) ? {visual: visualOf(r.shapes, o.id)} : {})})),
+            concepts: q.concepts, ...(q.difficulty ? {difficulty: q.difficulty} : {}), key: {correct: q.correct, answer: q.answer, criteria: q.criteria}};
+        if (!question.visual) delete question.visual;
+        return addCell({type: 'question', question, source: currentSource()}, {working: true});
+    });
+}
+
+interface ExplainReply { title: string; markdown: string; concepts: string[]; shapes?: OwnedShape[]; animation?: AnimReply }
+
+/**
+ * The student's question answered in the notebook: their question (a new working context, when `record`), then the
+ * explanation and, as supporting cells, its diagram and animation. `form: 'card'` makes a cheat-sheet card instead.
+ */
+export function explain(text: string, opts: {form?: 'explanation' | 'card'; record?: boolean} = {}): Promise<Cell | null> {
+    const form = opts.form ?? 'explanation';
+    return run('explain', form === 'card' ? 'Making the card…' : 'Explaining…', async () => {
+        if (form === 'explanation' && opts.record !== false) await addCell({type: 'student', text: text.slice(0, 2000), source: currentSource()});
+        const nb = await ensureNotebook();
+        const scope = explorationScope();
+        const r = await call<ExplainReply>('notebook_explain', {question: text.slice(0, 2000), form, working_context: workingContextText(nb), scope: scope.text, scope_ids: scope.ids});
+        const diagram = visualFromShapes(shapesByOwner(r.shapes ?? []).get('explanation') ?? []).diagram;
+        const source = currentSource();
+        const main = form === 'card'
+            ? await addCell({type: 'card', title: r.title || text.slice(0, 60), markdown: r.markdown, ...(diagram ? {diagram} : {}), concepts: r.concepts, source})
+            : await addCell({type: 'text', title: r.title, markdown: r.markdown, concepts: r.concepts, source});
+        if (form !== 'card' && diagram) await addCell({type: 'diagram', title: r.title, diagram, source});
+        const animation = animationOf(r.animation);
+        if (animation) await addCell({type: 'animation', title: animation.title, animation, source});
+        return main;
+    });
+}
+
+/** The question as the evaluator reads it: the prompt, its diagram, the options with theirs. */
+function questionText(q: Question): string {
+    return [q.prompt, q.visual ? `(The question shows: ${visualSummary(q.visual)})` : '',
+        ...q.options.map(o => `${o.id}) ${o.text}${o.visual ? ` [shows: ${visualSummary(o.visual)}]` : ''}`),
+        q.kind === 'multiple' ? '(Select all that apply.)' : ''].filter(Boolean).join('\n');
+}
+
+interface EvaluateReply { verdict: Evaluation['verdict']; score: number; concepts: {id: string; score: number}[]; feedback: string; shapes?: OwnedShape[]; animation?: AnimReply }
+
+/** Submit Answer: the response is saved, then evaluated in one request; the evaluation is kept in the cell and the
+ *  assessed concepts' progress is updated (once per evaluation). */
+export function submitAnswer(cellId: string, choices: string[], text: string): Promise<Evaluation | null> {
+    const nbId = active?.id;
+    if (!nbId) return Promise.resolve(null);
+    return run(`eval:${cellId}`, 'Evaluating your answer…', async () => {
+        let cell: Cell | undefined;
+        await mutate(nbId, nb => updateCell(nb, cellId, c => { cell = c;return c.type === 'question' ? {...c, response: {choices, text: text.slice(0, 4000), at: Date.now()}, evaluation: undefined} : c; }));
+        if (cell?.type !== 'question') return null;
+        const q = cell.question;
+        const labels = q.concepts.map(id => `${id}: ${knowledgeStore.getNode(id)?.data.label ?? id}`).join('\n');
+        const r = await call<EvaluateReply>('notebook_evaluate', {
+            question: questionText(q), answer_key: `Correct: ${q.key.correct.join(', ') || '(written answer)'}\nAnswer: ${q.key.answer}\nCriteria: ${q.key.criteria}`,
+            concepts: labels, concept_ids: q.concepts,
+            response: `${choices.length ? `Chose: ${choices.join(', ')}` : 'Chose nothing'}${text.trim() ? `\nReasoning: ${text.trim()}` : ''}`,
+            ...(q.visual?.diagram ? {structure: q.visual.diagram} : {}),
+        });
+        const animation = animationOf(r.animation, q.visual?.diagram);
+        const evaluation: Evaluation = {id: newId('ev'), score: r.score, verdict: r.verdict, feedback: r.feedback, concepts: r.concepts, at: Date.now(),
+            ...(visualOf(r.shapes, 'feedback', animation) ? {visual: visualOf(r.shapes, 'feedback', animation)} : {})};
+        await mutate(nbId, nb => updateCell(nb, cellId, c => c.type === 'question' ? {...c, evaluation} : c));
+        for (const s of conceptScores(q.concepts, evaluation.concepts, evaluation.score)) await updateProgress([s.id], p => applyEvaluation(p, evaluation.id, s.score, evaluation.at));
+        return evaluation;
+    });
+}
+
+/**
+ * Animate Explanation: the existing structure-animation expert, one request. On an evaluated question the animation
+ * goes into its evaluation; on an explanation or card it is appended after it.
+ */
+export function animateCell(cellId: string): Promise<Animation | null> {
+    const nbId = active?.id, cell = active?.cells.find(c => c.id === cellId);
+    if (!nbId || !cell) return Promise.resolve(null);
+    return run(`anim:${cellId}`, 'Animating…', async () => {
+        let topic: string, context: string, structure: unknown;
+        if (cell.type === 'question') {
+            const q = cell.question, ev = cell.evaluation;
+            topic = ev ? `Show why the right answer is right${ev.verdict === 'correct' ? '' : ' and where the student\'s answer goes wrong'}: ${ev.feedback}` : `Illustrate the question: ${q.prompt}`;
+            context = `${questionText(q)}\nKey: ${q.key.correct.join(', ')} ${q.key.answer}\n${cell.response ? `Student chose: ${cell.response.choices.join(', ')} ${cell.response.text}` : ''}`;
+            structure = q.visual?.diagram;
+        } else if (cell.type === 'text' || cell.type === 'card') {
+            topic = `Animate this explanation: ${cell.title ?? ''} ${cell.markdown}`;context = cell.markdown;structure = cell.type === 'card' ? cell.diagram : undefined;
+        } else if (cell.type === 'diagram') {
+            topic = `Animate how this diagram's data structures work: ${cell.title ?? ''}`;context = '';structure = cell.diagram;
+        } else return null;
+        const r = await call<AnimReply>('structure_animation', {topic: topic.slice(0, 1000), context: context.slice(0, 8000), ...(structure ? {structure} : {})});
+        const animation = animationOf(r, structure);
+        if (!animation) throw new Error('No animation came back.');
+        if (cell.type === 'question' && cell.evaluation) {
+            await mutate(nbId, nb => updateCell(nb, cellId, c => c.type === 'question' && c.evaluation ? {...c, evaluation: {...c.evaluation, visual: {...c.evaluation.visual, animation}}} : c));
+        } else {
+            await mutate(nbId, nb => appendCell(nb, {type: 'animation', title: animation.title, animation, source: cell.source}).notebook);
+        }
+        return animation;
+    });
+}
+
+// ── The chat ──
+
+/** `runtime.notebook`: the active notebook's working context, compact, for this chat request only. */
+export function notebookContext(): NotebookChatContext | null {
+    return active ? notebookChatContext(active) : null;
+}
+
+export function showNotebook(): void { window.dispatchEvent(new CustomEvent(NOTEBOOK_SHOW_EVENT)); }
+
+/** The chat agent's `notebook` tool: the same operations the tab's buttons run. */
+export async function runNotebookTool(args: {action?: unknown; text?: unknown; kind?: unknown}): Promise<void> {
+    const text = String(args.text ?? '').trim();
+    const kind = ['single', 'multiple', 'free'].includes(String(args.kind)) ? args.kind as Question['kind'] : 'any';
+    showNotebook();
+    switch (String(args.action ?? '')) {
+        case 'next_question': await nextQuestion({direction: text, kind});break;
+        case 'card': if (text) await explain(text, {form: 'card'});break;
+        case 'explain': if (text) await explain(text);break;
+        case 'record_question': if (text) await addCell({type: 'student', text, source: currentSource()});break;
+    }
+}

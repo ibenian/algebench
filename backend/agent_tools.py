@@ -489,6 +489,35 @@ SET_LANGUAGE_TOOL_DECL = types.FunctionDeclaration(
 )
 ALL_TOOL_DECLS.append(SET_LANGUAGE_TOOL_DECL)
 
+NOTEBOOK_TOOL_DECL = types.FunctionDeclaration(
+    name="notebook",
+    description=(
+        "Work in the student's Notebook (their exploration notebook in the side dock; see `## Notebook` when one is "
+        "open). Dedicated experts write questions, evaluate answers and explain, with diagrams and animations; the "
+        "results land in the notebook, not in your reply. Use it when the student explores in the notebook: they ask "
+        "a question to explore ('why does sliding window fail with negative numbers?') while a notebook is open, ask "
+        "you to quiz them or for the next question, or ask for a cheat sheet / summary card. Don't use it for quick "
+        "chat questions with no notebook open unless they ask for the notebook. After calling it, reply in one short "
+        "sentence at most (the notebook shows the result); never write the question or explanation yourself."),
+    parameters=types.Schema(
+        type="OBJECT",
+        properties={
+            "action": types.Schema(type="STRING", enum=["explain", "next_question", "card", "record_question"],
+                                   description="explain: the student's question, answered in the notebook (their question "
+                                               "starts a new working context); next_question: generate the next "
+                                               "question (adaptive, from the scope and their record); card: a "
+                                               "cheat-sheet card on a topic; record_question: only note their question."),
+            "text": types.Schema(type="STRING", description="explain/record_question: the student's question, in their "
+                                                            "words. card: the topic. next_question: the student's "
+                                                            "direction if any (a topic, a concept), else empty."),
+            "kind": types.Schema(type="STRING", enum=["any", "single", "multiple", "free"],
+                                 description="next_question only: a kind of question the student asked for."),
+        },
+        required=["action"],
+    ),
+)
+ALL_TOOL_DECLS.append(NOTEBOOK_TOOL_DECL)
+
 
 def _make_tools(*exclude_names):
     decls = [d for d in ALL_TOOL_DECLS if d.name not in exclude_names]
@@ -804,6 +833,32 @@ def animation_section(animations):
     if not state:
         return None
     return state, '\n'.join(blocks)
+
+
+NOTEBOOK_MAX_LINES = 12
+NOTEBOOK_LINE_MAX = 1200
+
+
+def notebook_section(nb):
+    """The active notebook's working context (runtime.notebook, from src/notebook/model.ts notebookChatContext):
+    ``block`` or None. Compact by construction, re-capped here: a line a cell, from the working cell on."""
+    if not isinstance(nb, dict) or not nb.get('id'):
+        return None
+    name = str(nb.get('name') or 'Notebook')[:80]
+    cells = [c for c in (nb.get('cells') or []) if isinstance(c, dict)][:NOTEBOOK_MAX_LINES]
+    lines = [f"\n## Notebook\nThe student has the notebook \"{name}\" open (id {str(nb.get('id'))[:40]}, "
+             f"{int(nb.get('total') or 0)} cells). Its working context (what they are exploring now: the working cell, "
+             "then the cells after it):"]
+    if not cells:
+        lines.append("- (no working cell yet)")
+    for c in cells:
+        mark = " [working]" if c.get('working') else ""
+        lines.append(f"- {str(c.get('type') or 'cell')[:20]}{mark}: {str(c.get('line') or '')[:NOTEBOOK_LINE_MAX]}")
+    if int(nb.get('omitted') or 0) > 0:
+        lines.append(f"- … {int(nb['omitted'])} more cell(s)")
+    lines.append("Talk about these freely. To add to the notebook (an explanation, the next question, a cheat-sheet "
+                 "card) call the `notebook` tool; never write a notebook question or its answer key in chat.")
+    return '\n'.join(lines)
 
 
 def build_system_prompt(context, agent_memory=None):
@@ -1196,6 +1251,11 @@ def build_system_prompt(context, agent_memory=None):
     kg_section = knowledge_graph_section(runtime.get('knowledgeGraph'))
     if kg_section:
         parts.append(kg_section)
+
+    # Notebook — the student's exploration notebook, its working context (compact, rebuilt per request).
+    nb_section = notebook_section(runtime.get('notebook'))
+    if nb_section:
+        parts.append(nb_section)
 
     # Code derivations — authored transformations between implementations, and the one being guided through.
     cd_section = code_derivations_section(runtime.get('codeDerivations'))

@@ -35,6 +35,7 @@ import { activeDerivation, derivationContext } from '/code-derivations.js';
 import { codeView } from '/code-panel.js';
 import { structureContext } from '/structure/ask-message.js';
 import { animationsContext } from '/structure/animation-present.js';
+import { notebookContext, runNotebookTool } from '/notebook/ops.js';
 import type { LessonFormat } from '/types/lesson.js';
 import { DESCRIBE_PROBLEM } from '/describe-problem.js';
 import {
@@ -605,6 +606,15 @@ function buildChatContext(): AlgeBenchChatContext {
         if (an.length) runtime.animations = an;
     } catch (e) {
         console.warn('[chat] failed to read the animations:', e);
+    }
+
+    // The active notebook's working context, compact (no diagrams, no frames): rebuilt for every request from the
+    // notebook itself, never kept in the chat's history.
+    try {
+        const nb = notebookContext();
+        if (nb) runtime.notebook = nb;
+    } catch (e) {
+        console.warn('[chat] failed to read the notebook:', e);
     }
 
     // Which surface did the user last touch? Disambiguates dock visibility
@@ -1511,6 +1521,10 @@ async function _runTurn(text: string, { silent, noTools, display, typed, asked }
                             if (at >= 0) chatHistory.splice(at, 1);
                         });
                     };
+                } else if (tc.name === 'notebook') {
+                    // The notebook's own operation, the one its buttons run (notebook/ops.ts): its result lands in the
+                    // notebook, not in this reply.
+                    void runNotebookTool(tc.args ?? {});
                 } else if (tc.name === 'set_language') {
                     // The user asked to talk in another language: the setting changes, and every request after
                     // this one (this reply's speech included) carries it.
@@ -1914,6 +1928,9 @@ function renderToolCallChip(tc: AlgeBenchChatToolCall): HTMLDivElement {
             : '📐 Proof: step ' + step + (reason ? ' — ' + e(reason) : '');
     } else if (tc.name === 'set_language') {
         friendlyText = '🌐 Language: ' + e(String(tc.args.language || ''));
+    } else if (tc.name === 'notebook') {
+        const what = ({explain: 'explaining', next_question: 'next question', card: 'cheat-sheet card', record_question: 'your question'} as Record<string, string>)[String(tc.args.action)] ?? String(tc.args.action || '');
+        friendlyText = '📓 Notebook: ' + e(what) + (tc.args.text ? ' — ' + e(String(tc.args.text).slice(0, 80)) : '');
     } else if (tc.name === 'control_coach') {
         const action = tc.args.action || 'status';
         const step = tc.args.step ? ' → ' + e(String(tc.args.step)) : '';

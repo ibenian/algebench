@@ -1,0 +1,456 @@
+/**
+ * The Notebook tab (docs/notebook.md §8), in the left dock beside Scenes · Math · Code: the notebook picker (search,
+ * open, new, rename, delete), Next question, and the cells. Every cell is drawn with the app's own renderers: markdown
+ * (renderMarkdown), structure diagrams (renderStructure), animations (the animation card, embedded, with its player),
+ * code (highlightCode). One ⋯ menu a cell. Cells are redrawn only when they change, so a playing animation or a
+ * half-written answer survives other changes.
+ */
+import { renderMarkdown, makeAiAskButton } from '/labels.js';
+import { renderStructure } from '/structure/view.js';
+import { planAnimation } from '/structure/animation.js';
+import { openAnimationOverlay } from '/structure/animation-present.js';
+import { highlightCode, lineTokens, paintTokens } from '/code-highlight.js';
+import { searchNotebooks, sourceSummary, type Cell, type Notebook, type Visual } from './model.js';
+import { cellSpeech, type SpeechPart } from './speech.js';
+import {
+    NOTEBOOK_EVENT, NOTEBOOK_SHOW_EVENT, activeNotebook, animateCell, busyOps, clearNotebookError, createNotebook, deleteNotebook, goToSource,
+    initNotebooks, listNotebooks, nextQuestion, notebookError, openNotebook, removeCell, renameActive, resetAnswer, setWorking, submitAnswer,
+} from './ops.js';
+
+const TYPE_LABEL: Record<Cell['type'], string> = {
+    student: 'You asked', question: 'Question', text: 'Explanation', diagram: 'Diagram', animation: 'Animation', code: 'Code', card: 'Cheat sheet',
+};
+
+/** What the student is writing or choosing in an unanswered question, kept across redraws. */
+const drafts = new Map<string, {choices: string[]; text: string}>();
+
+let root: HTMLElement;
+let list: HTMLElement;
+let status: HTMLElement;
+let title: HTMLButtonElement;
+let nextBtn: HTMLButtonElement;
+let kindSel: HTMLSelectElement;
+let empty: HTMLElement;
+const drawn = new Map<string, {el: HTMLElement; sig: string}>();
+let drawnFor: string | null = null;
+let speakAll: HTMLButtonElement;
+
+// ── Speech ──
+// The chat's speech path (algebenchSpeakText), as its own speaker `notebook`: one voice at a time, whoever speaks last
+// has the page. A run reads cells one after another; another voice taking over, or a stop, ends it.
+
+const SPEAKER_SVG = '<svg viewBox="0 0 24 24" fill="currentColor" width="13" height="13" aria-hidden="true"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z"/></svg>';
+const READ_KEY = 'algebench.notebookRead';
+/** Auto-speak: the header's toggle; on, each new cell (and a question's evaluation, when it arrives) is spoken as it
+ *  is added. Turning it on reads nothing already there; turning it off stops what it is saying. */
+let readAloud = false;
+try { readAloud = localStorage.getItem(READ_KEY) === '1'; } catch { /* off */ }
+let run = 0;
+let speakingId: string | null = null;
+let queue: {id: string; part: SpeechPart}[] = [];
+let queueAt = 0;
+/** The evaluation each question cell had when last drawn: a new one is read when it arrives. */
+const evaluated = new Map<string, string | undefined>();
+
+function markSpeaking(id: string | null): void {
+    speakingId = id;
+    for (const [cid, d] of drawn) {
+        d.el.classList.toggle('nb-speaking', cid === id);
+        d.el.querySelector('.nb-cell-speak')?.classList.toggle('active', cid === id);
+    }
+    if (id) { const el = drawn.get(id)?.el;if (el) revealCell(el); }
+}
+
+/** Read `items` in turn: a new run, which ends the one before it (the last speech started wins). */
+function speak(items: {id: string; part: SpeechPart}[]): void {
+    // Nothing to say (a diagram, code): what is speaking goes on.
+    const cells = activeNotebook()?.cells ?? [];
+    if (!items.some(it => { const c = cells.find(x => x.id === it.id);return !!c && !!cellSpeech(c, it.part); })) return;
+    const mine = ++run;
+    queue = items;queueAt = 0;
+    const next = () => {
+        if (mine !== run) return;
+        const nb = activeNotebook();
+        while (queueAt < queue.length) {
+            const item = queue[queueAt++]!;
+            const cell = nb?.cells.find(c => c.id === item.id);
+            const text = cell ? cellSpeech(cell, item.part) : '';
+            if (!text) continue;
+            markSpeaking(item.id);
+            window.algebenchSpeakText?.(text, next, 'notebook');
+            return;
+        }
+        markSpeaking(null);
+    };
+    next();
+}
+
+function stopSpeaking(): void {
+    const was = speakingId;
+    run++;queue = [];markSpeaking(null);
+    if (was) window.algebenchStopTTS?.();
+}
+
+function setReadAloud(on: boolean): void {
+    readAloud = on;
+    try { localStorage.setItem(READ_KEY, on ? '1' : '0'); } catch { /* not kept */ }
+    paintSpeakAll();
+    if (!on) stopSpeaking();
+}
+
+function paintSpeakAll(): void {
+    speakAll.classList.toggle('active', readAloud);speakAll.setAttribute('aria-pressed', String(readAloud));
+    speakAll.title = readAloud ? 'Auto-speak is on: each new cell is spoken as it is added (click to turn off)' : 'Auto-speak: speak each new cell as it is added';
+}
+
+const h = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''): HTMLElementTagNameMap[K] => {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text) e.textContent = text;
+    return e;
+};
+const button = (cls: string, text: string, title2: string, onClick: (e: MouseEvent) => void): HTMLButtonElement => {
+    const b = h('button', cls, text);b.type = 'button';b.title = title2;b.setAttribute('aria-label', title2);
+    b.addEventListener('click', e => { e.stopPropagation();onClick(e); });
+    return b;
+};
+
+export function setupNotebook(): void {
+    const host = document.getElementById('dock-tab-notebook');
+    if (!host) return;
+    root = host;
+    root.classList.add('nb-root');
+    // Only the cells scroll: something brought into view (a focus, scrollIntoView) must never scroll the tab itself,
+    // which would push the header (the notebook, its speaker, Next question) out of sight.
+    root.addEventListener('scroll', () => { if (root.scrollTop) root.scrollTop = 0; });
+    // Header: the notebook's name (the picker), Next question with its kind.
+    const head = h('div', 'nb-head');
+    title = button('nb-title', 'Notebook', 'Your notebooks: open, search, new, rename, delete', () => togglePicker());
+    title.setAttribute('aria-haspopup', 'menu');
+    kindSel = h('select', 'nb-kind');kindSel.title = 'The kind of question';kindSel.setAttribute('aria-label', kindSel.title);
+    for (const [v, t] of [['any', 'Any'], ['single', 'One answer'], ['multiple', 'Select all'], ['free', 'Written']] as const) { const o = h('option', '', t);o.value = v;kindSel.append(o); }
+    nextBtn = button('nb-next', '✨ Next question', 'Generate the next question: chosen from your scope, what you are exploring and how your answers went', () => {
+        void nextQuestion({kind: kindSel.value as 'any'});
+    });
+    speakAll = button('nb-speak-all', '', '', () => setReadAloud(!readAloud));
+    speakAll.innerHTML = SPEAKER_SVG;
+    paintSpeakAll();
+    // The notebook and its speaker on top; making the next question below.
+    const actions = h('div', 'nb-head-actions');
+    actions.append(nextBtn, kindSel);
+    head.append(title, speakAll, actions);
+    status = h('div', 'nb-status');status.setAttribute('role', 'status');
+    list = h('div', 'nb-cells');
+    empty = h('div', 'nb-empty');
+    root.append(head, status, list);
+    window.addEventListener(NOTEBOOK_EVENT, paint);
+    window.addEventListener(NOTEBOOK_SHOW_EVENT, show);
+    // Another voice took the page (the chat, a walk-through, an animation): this run is over.
+    window.addEventListener('algebench:voice', e => {
+        if ((e as CustomEvent<{owner?: string}>).detail?.owner !== 'notebook' && speakingId) { run++;queue = [];markSpeaking(null); }
+    });
+    void initNotebooks();
+    paint();
+}
+
+/** Open the side dock on the Notebook tab. */
+function show(): void {
+    const panel = document.getElementById('scene-dock-panel');
+    if (panel && !panel.classList.contains('open')) document.getElementById('scene-dock-toggle')?.click();
+    const tab = document.querySelector<HTMLButtonElement>('.dock-tab[data-dock-tab="notebook"]');
+    if (tab && !tab.classList.contains('active')) tab.click();
+}
+
+function paint(): void {
+    const nb = activeNotebook();
+    const ops = busyOps();
+    title.textContent = nb ? `📓 ${nb.name} ▾` : '📓 No notebook ▾';
+    nextBtn.disabled = ops.has('question');
+    const err = notebookError();
+    status.replaceChildren();
+    for (const label of ops.values()) status.append(h('div', 'nb-busy', label));
+    if (err) {
+        const e = h('div', 'nb-error', err);
+        e.append(button('nb-link', '×', 'Dismiss', () => clearNotebookError()));
+        status.append(e);
+    }
+    // A notebook just opened: its cells were there already (not scrolled to, not spoken).
+    const switched = drawnFor !== (nb?.id ?? null);
+    if (switched) { if (speakingId) stopSpeaking();drawn.clear();evaluated.clear();list.replaceChildren();drawnFor = nb?.id ?? null; }
+    if (!nb || !nb.cells.length) {
+        empty.innerHTML = nb
+            ? 'Empty so far. Ask a question in the chat ("why does sliding window fail with negative numbers?"), press <b>Next question</b>, or add a diagram or animation with its 📓 button.'
+            : 'A notebook keeps what you explore: your questions, the AI\'s questions and your answers, explanations, diagrams and animations. Press <b>Next question</b> or ask in the chat to start one, or open one from the menu above.';
+        list.replaceChildren(empty);drawn.clear();
+        return;
+    }
+    empty.remove();
+    const keep = new Set(nb.cells.map(c => c.id));
+    for (const [id, d] of drawn) if (!keep.has(id)) { d.el.remove();drawn.delete(id); }
+    let prev: HTMLElement | null = null;
+    // A cell added since the last paint is scrolled into view, whole; not the cells there when the notebook opened.
+    const opening = switched;
+    const toRead: {id: string; part: SpeechPart}[] = [];
+    let added: HTMLElement | null = null;
+    for (const c of nb.cells) {
+        const sig = JSON.stringify(c) + (ops.has(`eval:${c.id}`) ? '|e' : '') + (ops.has(`anim:${c.id}`) ? '|a' : '');
+        let d = drawn.get(c.id);
+        if (!d || d.sig !== sig) {
+            const el = drawCell(c, nb);
+            if (d) d.el.replaceWith(el);else if (!opening) added = el;
+            if (readAloud && !opening) {
+                // Reading aloud: a new cell is read when it comes; a question's evaluation, when it arrives.
+                const ev = c.type === 'question' ? c.evaluation?.id : undefined;
+                if (!d) toRead.push({id: c.id, part: 'all'});
+                else if (ev && evaluated.get(c.id) !== ev) toRead.push({id: c.id, part: 'evaluation'});
+            }
+            d = {el, sig};drawn.set(c.id, d);
+        }
+        if (c.type === 'question') evaluated.set(c.id, c.evaluation?.id);
+        d.el.classList.toggle('nb-speaking', c.id === speakingId);
+        d.el.querySelector('.nb-cell-speak')?.classList.toggle('active', c.id === speakingId);
+        d.el.classList.toggle('working', c.id === nb.workingCellId);
+        const tag = d.el.querySelector<HTMLButtonElement>('.nb-working-tag');
+        if (tag) paintWorkingTag(tag, c.id === nb.workingCellId);
+        if (prev ? prev.nextElementSibling !== d.el : list.firstElementChild !== d.el) (prev ? prev.after(d.el) : list.prepend(d.el));
+        prev = d.el;
+    }
+    if (added) revealCell(added);
+    if (toRead.length) speak(toRead);
+}
+
+/** Scroll the cell list so `el` shows whole (its top, when it is taller than the list), once it has its size. */
+function revealCell(el: HTMLElement): void {
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+        if (!el.isConnected) return;
+        const box = list.getBoundingClientRect(), r = el.getBoundingClientRect();
+        const pad = 8;
+        const top = r.top - box.top + list.scrollTop - pad;
+        const fits = r.height + 2 * pad <= list.clientHeight;
+        const target = fits ? Math.max(list.scrollTop, top + r.height + 2 * pad - list.clientHeight) : top;
+        if (Math.abs(target - list.scrollTop) > 1) list.scrollTo({top: Math.min(target, top), behavior: 'smooth'});
+    }));
+}
+
+// ── The picker ──
+
+let picker: HTMLElement | null = null;
+function togglePicker(): void {
+    if (picker) { picker.remove();picker = null;return; }
+    picker = h('div', 'nb-picker');picker.setAttribute('role', 'menu');
+    const search = h('input', 'nb-search');search.type = 'search';search.placeholder = 'Search notebooks';search.setAttribute('aria-label', 'Search notebooks');
+    const items = h('div', 'nb-picker-list');
+    const nb = activeNotebook();
+    const actions = h('div', 'nb-picker-actions');
+    actions.append(button('nb-link', '+ New', 'A new notebook', () => {
+        const name = prompt('Name the new notebook', '');
+        if (name !== null) void createNotebook(name);
+        close();
+    }));
+    if (nb) {
+        actions.append(button('nb-link', 'Rename', 'Rename this notebook', () => {
+            const name = prompt('Rename the notebook', nb.name);
+            if (name) void renameActive(name);
+            close();
+        }), button('nb-link nb-danger', 'Delete', 'Delete this notebook', () => {
+            if (confirm(`Delete the notebook "${nb.name}" and its ${nb.cells.length} cells? This cannot be undone.`)) void deleteNotebook(nb.id);
+            close();
+        }));
+    }
+    let all: Notebook[] = [];
+    const fill = () => {
+        items.replaceChildren(...searchNotebooks(all, search.value).map(n => {
+            const it = button(`nb-picker-item${n.id === nb?.id ? ' current' : ''}`, '', `Open "${n.name}"`, () => { void openNotebook(n.id);close(); });
+            it.append(h('span', 'nb-picker-name', n.name), h('span', 'nb-picker-meta', `${n.cells.length} · ${new Date(n.updatedAt).toLocaleDateString()}`));
+            return it;
+        }));
+        if (!items.childElementCount) items.append(h('div', 'nb-picker-none', all.length ? 'No notebook by that name.' : 'No notebooks yet.'));
+    };
+    search.addEventListener('input', fill);
+    picker.append(search, items, actions);
+    title.after(picker);
+    search.focus();
+    void listNotebooks().then(r => { all = r;fill(); }, () => { all = [];fill(); });
+    const close = () => { picker?.remove();picker = null;document.removeEventListener('click', outside); };
+    const outside = (e: MouseEvent) => { if (picker && !picker.contains(e.target as Node) && e.target !== title) close(); };
+    setTimeout(() => document.addEventListener('click', outside));
+}
+
+// ── Cells ──
+
+function drawCell(c: Cell, nb: Notebook): HTMLElement {
+    const el = h('section', `nb-cell nb-${c.type}`);el.dataset.cell = c.id;
+    const bar = h('div', 'nb-cell-bar');
+    bar.append(h('span', 'nb-cell-type', TYPE_LABEL[c.type]));
+    // On every cell: the working cell's mark, or (on the others) the button that makes it the working cell.
+    const working = button('nb-working-tag', '', '', () => { if (activeNotebook()?.workingCellId !== c.id) void setWorking(c.id); });
+    paintWorkingTag(working, c.id === nb.workingCellId);
+    bar.append(working);
+    if (c.source && (c.source.view || c.source.code || c.source.concept)) {
+        bar.append(button('nb-source', `↗ ${sourceSummary(c.source).replace(/^from /, '')}`, 'Go to where this came from', () => void goToSource(c.source!)));
+    }
+    if (cellSpeech(c)) {
+        // Its own speaker, as a chat message's: read it aloud, or stop it.
+        const sp = button('nb-cell-speak', '', 'Read aloud (click again to stop)', () => {
+            if (speakingId === c.id) stopSpeaking();else speak([{id: c.id, part: 'all'}]);
+        });
+        sp.innerHTML = SPEAKER_SVG;
+        bar.append(sp);
+    }
+    bar.append(cellMenu(c, nb));
+    const body = h('div', 'nb-cell-body');
+    el.append(bar, body);
+    switch (c.type) {
+        case 'student': body.append(h('p', 'nb-student-text', c.text));break;
+        case 'text': {
+            if (c.title) body.append(h('h4', 'nb-cell-title', c.title));
+            body.append(markdown(c.markdown));break;
+        }
+        case 'card': {
+            body.append(h('h4', 'nb-cell-title', c.title), markdown(c.markdown));
+            if (c.diagram) body.append(visual({diagram: c.diagram}));
+            break;
+        }
+        case 'diagram': body.append(visual({diagram: c.diagram}));break;
+        case 'animation': body.append(visual({animation: c.animation}));break;
+        case 'code': body.append(code(c.code, c.language, c.path));break;
+        case 'question': drawQuestion(body, c);break;
+    }
+    return el;
+}
+
+function paintWorkingTag(tag: HTMLButtonElement, on: boolean): void {
+    tag.classList.toggle('on', on);
+    tag.textContent = on ? '● working' : '○';
+    tag.title = on ? 'The working cell: what you are exploring now starts here (the chat and the next question read from it)'
+        : 'Make this the working cell: explore from here (the chat and the next question read from this cell on)';
+    tag.setAttribute('aria-label', tag.title);tag.setAttribute('aria-pressed', String(on));
+}
+
+function cellMenu(c: Cell, nb: Notebook): HTMLElement {
+    const wrap = h('span', 'nb-menu');
+    const items = h('div', 'nb-menu-items');items.hidden = true;items.setAttribute('role', 'menu');
+    const btn = button('nb-menu-btn', '⋯', 'More', () => { items.hidden = !items.hidden; });
+    const item = (text: string, tip: string, f: () => void) => button('nb-menu-item', text, tip, () => { items.hidden = true;f(); });
+    if (c.id !== nb.workingCellId) items.append(item('Set as working cell', 'Explore from here: the chat and the next question read from this cell on', () => void setWorking(c.id)));
+    const animatable = (c.type === 'question' && c.evaluation && !c.evaluation.visual?.animation) || c.type === 'text' || c.type === 'card' || c.type === 'diagram';
+    if (animatable) items.append(item('Animate', 'An animated explanation of this', () => void animateCell(c.id)));
+    if (c.source) items.append(item('Go to source', 'Back to where this came from', () => void goToSource(c.source!)));
+    items.append(item('Delete', 'Delete this cell', () => void removeCell(c.id)));
+    document.addEventListener('click', e => { if (!wrap.contains(e.target as Node)) items.hidden = true; });
+    wrap.append(btn, items);
+    return wrap;
+}
+
+function markdown(md: string): HTMLElement {
+    const d = h('div', 'nb-md');
+    d.innerHTML = renderMarkdown(md, {untrusted: true});
+    return d;
+}
+
+/** A diagram, drawn as the lesson's are; an animation, as its card with its own player. A snapshot: never tied to the
+ *  lesson's state. */
+function visual(v: Visual): HTMLElement {
+    const box = h('div', 'nb-visual');
+    if (v.diagram) {
+        const d = h('div', 'nb-diagram');
+        try { renderStructure(d, v.diagram); } catch (e) { d.textContent = `The diagram could not be drawn (${(e as Error).message}).`; }
+        box.append(d);
+    }
+    if (v.animation) {
+        const a = h('div', 'nb-animation');
+        box.append(a);
+        try { openAnimationOverlay(a, planAnimation(v.animation), () => undefined, {embedded: true}); } catch (e) { a.textContent = `The animation could not be played (${(e as Error).message}).`; }
+    }
+    return box;
+}
+
+function code(source: string, language: string, path?: string): HTMLElement {
+    const pre = h('pre', 'nb-code');
+    if (path) pre.dataset.path = path;
+    const lines = source.split('\n').map(t => { const l = h('code', 'nb-code-line', t);pre.append(l, '\n');return l; });
+    void highlightCode({language, source}).then(tokens => lines.forEach((l, i) => paintTokens(l, lineTokens(tokens, i + 1))), () => undefined);
+    return pre;
+}
+
+function drawQuestion(body: HTMLElement, c: Cell & {type: 'question'}): void {
+    const q = c.question;
+    const answered = !!c.evaluation, evaluating = busyOps().has(`eval:${c.id}`);
+    const locked = answered || evaluating;
+    const draft = drafts.get(c.id) ?? {choices: c.response?.choices ?? [], text: c.response?.text ?? ''};
+    const meta = [q.kind === 'single' ? 'One answer' : q.kind === 'multiple' ? 'Select all that apply' : 'Written answer', q.difficulty].filter(Boolean).join(' · ');
+    body.append(h('div', 'nb-q-meta', meta), markdown(q.prompt));
+    if (q.visual) body.append(visual(q.visual));
+    const submit = button('nb-submit', evaluating ? 'Evaluating…' : 'Submit answer', 'Submit your answer to be evaluated', () => {
+        drafts.delete(c.id);
+        void submitAnswer(c.id, draft.choices, draft.text);
+    });
+    const ready = () => { submit.disabled = locked || (q.kind === 'free' ? !draft.text.trim() : !draft.choices.length) || (q.reasoning === 'required' && !draft.text.trim()); };
+    if (q.options.length) {
+        const opts = h('div', `nb-options${q.options.some(o => o.visual) ? ' visual' : ''}`);
+        opts.setAttribute('role', q.kind === 'multiple' ? 'group' : 'radiogroup');
+        for (const o of q.options) {
+            const lab = h('label', 'nb-option');
+            const input = h('input');input.type = q.kind === 'multiple' ? 'checkbox' : 'radio';input.name = `nb-${c.id}`;input.value = o.id;
+            input.checked = draft.choices.includes(o.id);input.disabled = locked;
+            if (answered) {
+                const right = q.key.correct.includes(o.id), chose = draft.choices.includes(o.id);
+                lab.classList.toggle('right', right);lab.classList.toggle('wrong', chose && !right);
+            }
+            // Enter on a choice submits the answer (as the button does, when it can).
+            input.addEventListener('keydown', e => {
+                if (e.key !== 'Enter') return;
+                e.preventDefault();
+                if (q.kind !== 'multiple' && !input.checked) { input.checked = true;input.dispatchEvent(new Event('change')); }
+                if (!submit.disabled) submit.click();
+            });
+            input.addEventListener('change', () => {
+                draft.choices = q.kind === 'multiple' ? [...opts.querySelectorAll<HTMLInputElement>('input:checked')].map(i => i.value) : [o.id];
+                drafts.set(c.id, draft);ready();
+            });
+            const text = h('span', 'nb-option-text');
+            text.append(h('b', 'nb-option-id', o.id));
+            if (o.text) text.append(' ', ...[...markdown(o.text).childNodes].flatMap(n => n.nodeName === 'P' ? [...n.childNodes] : [n]));
+            lab.append(input, text);
+            if (o.visual) lab.append(visual(o.visual));
+            opts.append(lab);
+        }
+        body.append(opts);
+    }
+    if (q.kind === 'free' || q.reasoning !== 'none') {
+        const ta = h('textarea', 'nb-reasoning');
+        ta.placeholder = q.kind === 'free' ? 'Your answer' : q.reasoning === 'required' ? 'Your reasoning (needed)' : 'Your reasoning (optional)';
+        ta.value = draft.text;ta.disabled = locked;ta.rows = q.kind === 'free' ? 3 : 2;
+        ta.addEventListener('input', () => { draft.text = ta.value;drafts.set(c.id, draft);ready(); });
+        body.append(ta);
+    }
+    if (!answered) { ready();body.append(submit);return; }
+    const ev = c.evaluation!;
+    const box = h('div', `nb-eval ${ev.verdict}`);
+    const head = h('div', 'nb-eval-head');
+    head.append(h('span', 'nb-verdict', ev.verdict === 'correct' ? '✓ Correct' : ev.verdict === 'partial' ? '◐ Partly right' : '✗ Not quite'), h('span', 'nb-score', `${Math.round(ev.score * 100)}%`));
+    box.append(head, markdown(ev.feedback));
+    if (q.key.answer) {
+        const key = h('details', 'nb-key');
+        key.append(h('summary', '', 'The reference answer'), markdown(`${q.key.correct.length ? `**${q.key.correct.join(', ')}**: ` : ''}${q.key.answer}`));
+        box.append(key);
+    }
+    if (ev.visual) box.append(visual(ev.visual));
+    const acts = h('div', 'nb-eval-actions');
+    if (!ev.visual?.animation) {
+        const anim = button('nb-link', busyOps().has(`anim:${c.id}`) ? '🎬 Animating…' : '🎬 Animate explanation', 'An animated explanation of this answer', () => void animateCell(c.id));
+        anim.disabled = busyOps().has(`anim:${c.id}`);
+        acts.append(anim);
+    }
+    acts.append(makeAiAskButton('nb-link nb-ask', 'Discuss this answer in the chat', () => ({
+        text: `About my answer to the notebook question "${q.prompt.slice(0, 200)}": explain it further.`,
+        display: 'Explain my answer further',
+    })));
+    acts.append(button('nb-link', '↻ Try again', 'Answer it again (this attempt stays in the record)', () => {
+        drafts.set(c.id, {choices: [], text: ''});
+        void resetAnswer(c.id);
+    }));
+    box.append(acts);
+    body.append(box);
+}
+

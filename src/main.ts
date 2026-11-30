@@ -1,6 +1,7 @@
 import '/language.js';   // first, so every API request carries the AI's language
 import { setupStepPlayer } from '/step-player.js';
 import { setupCodePanel } from '/code-panel.js';
+import { setupNotebook } from '/notebook/view.js';
 import { setupCodePractice } from '/code-practice.js';
 import { setupPresenter } from '/presenter.js';
 import { setupChatSettings } from '/chat-settings.js';
@@ -81,6 +82,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     setupProofPanel();
     setupSceneDock();
     setupCodePanel();
+    setupNotebook();
     setupCodePractice();
     setupPresenter();
     setupChatSettings();

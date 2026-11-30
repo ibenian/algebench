@@ -26,6 +26,7 @@ import { KG_ICON, GOTO_ICON, WINDOW_FULLSCREEN_ICON, COPY_ICON, COPIED_ICON, BRA
 import type { CodeTooltipAsk } from '/label-tooltip.js';
 import type { CodeReference, CodeFunction, CodeCall, CodeUse, CodeUseKind, CodeUseNote } from '/code-symbols.js';
 import type { CodeFile, FileTree } from '/code-panel-model.js';
+import { contributeToNotebook, NOTEBOOK_ICON } from '/notebook/contribute.js';
 import { highlightCode, lineTokens, paintTokens, wrapColumns } from '/code-highlight.js';
 import { CODE_PROMPTS, LINE_PROMPT, LINE_VALUES_PROMPT, codePromptMessage, codePromptQuestion, explainPrompt, execNodePrompt, repeatedCallsPrompt } from '/code-prompts.js';
 /** The Code panel's font size: its default and the range A− and A+ move within (Type along's editor has the same). */
@@ -329,7 +330,13 @@ export function setupCodePanel(): void {
     const paintJsonBtn=()=>{const t=showingJson?'Show the diagram':'Show the diagram as JSON';structJsonBtn.title=t;structJsonBtn.setAttribute('aria-label',t);structJsonBtn.setAttribute('aria-pressed',String(showingJson));};
     paintJsonBtn();
     structJsonBtn.addEventListener('click',()=>{showingJson=!showingJson;paintJsonBtn();paintTop();});
-    structTools.append(structCopy,structJsonBtn,animateBtn);topSwitch.append(structTools);
+    // Kept in the notebook: the diagram as it is now (a snapshot), with the file it belongs to.
+    const structKeep=document.createElement('button');structKeep.type='button';structKeep.className='code-copy-btn code-structure-notebook';
+    structKeep.innerHTML=NOTEBOOK_ICON;structKeep.title='Add the diagram to your notebook';structKeep.setAttribute('aria-label',structKeep.title);
+    structKeep.addEventListener('click',()=>{
+        if(selected?.structure)contributeToNotebook({type:'diagram',title:selected.path,diagram:structuredClone(selected.structure) as unknown as Record<string,unknown>,source:{code:{path:selected.path}}});
+    });
+    structTools.append(structCopy,structJsonBtn,structKeep,animateBtn);topSwitch.append(structTools);
     let animating=false;
     animateBtn.addEventListener('click',()=>void (async()=>{
         const file=selected,diagram=file?.structure,host=document.getElementById('viewport');
@@ -466,7 +473,15 @@ export function setupCodePanel(): void {
         split.addEventListener('pointerup',up,{once:true});split.addEventListener('pointercancel',up,{once:true});
     });
     split.addEventListener('dblclick',()=>{setTreeHeight(null);try{localStorage.removeItem(TREE_KEY);}catch{/* not kept */}});
-    actions.append(selectionLabel,jump,watch,what,watchError);host.append(top,split,title,execution,body,actions,targets);
+    // The selected lines, kept in the notebook as a code cell that links back here.
+    const keepLines=document.createElement('button');keepLines.type='button';keepLines.className='code-copy-btn code-selection-notebook';
+    keepLines.innerHTML=NOTEBOOK_ICON;keepLines.title='Add these lines to your notebook';keepLines.setAttribute('aria-label',keepLines.title);
+    keepLines.addEventListener('click',()=>{
+        if(!selected||!first)return;
+        const source=selected.source.split('\n').slice(first-1,last).join('\n');
+        contributeToNotebook({type:'code',path:selected.path,language:(selected as {language?:string}).language??'python',code:source,source:{code:{path:selected.path,from:first,to:last}}});
+    });
+    actions.append(selectionLabel,jump,watch,what,keepLines,watchError);host.append(top,split,title,execution,body,actions,targets);
     paintTop();
     /**
      * "⋯" in the header: prompts about the active code (code-prompts.ts), so no selection is needed; those about a

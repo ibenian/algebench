@@ -12,6 +12,7 @@ import {type AnimationStage, createAnimationStage} from './animation-view.js';
 import {type AnimationPlace, type PinnedAnimation, animationStore, PINNED_EVENT, whereOf} from './animation-store.js';
 import {state} from '/state.js';
 import {lessonId} from '/lesson-id.js';
+import {contributeToNotebook, NOTEBOOK_ICON} from '/notebook/contribute.js';
 import {enableStructureAsk} from './ask.js';
 import {BRACES_ICON, COPY_ICON, COPIED_ICON, PIN_ICON, MORE_ICON, PLAY_ICON, PAUSE_ICON, SPEAKER_ICON, PLAN_ICON, PREV_ICON, NEXT_ICON, DOCK_LEFT_ICON, UNDOCK_ICON} from '/icons.js';
 
@@ -115,6 +116,9 @@ export interface OverlayOptions {
     at?: AnimationPlace | null;
     /** Brought back from a pin: opens pinned, as that record. */
     pinned?: PinnedAnimation;
+    /** Part of a page (a notebook cell): in the flow, with its own player, no pin, dock, close or dragging; its
+     *  container owns it. */
+    embedded?: boolean;
 }
 
 const barButton = (cls: string, icon: string, label: string) => {
@@ -132,7 +136,7 @@ const sourceJson = (plan: Plan) => JSON.stringify(plan.source ?? {title: plan.ti
 export function openAnimationOverlay(container: HTMLElement, plan: Plan, place: (el: HTMLElement) => void, opts: OverlayOptions = {}): AnimationOverlay {
     // Another animation replaces one shown here, unless that one is pinned.
     container.querySelectorAll<HTMLElement>(':scope > .sv-anim-overlay:not(.pinned)').forEach(o => o.remove());
-    const el = document.createElement('div');el.className = 'sv-anim-overlay';el.setAttribute('role', 'region');
+    const el = document.createElement('div');el.className = opts.embedded ? 'sv-anim-overlay embedded' : 'sv-anim-overlay';el.setAttribute('role', 'region');
     el.setAttribute('aria-label', plan.title ? `Animation: ${plan.title}` : 'Animation');
     const bar = document.createElement('div');bar.className = 'sv-anim-bar';
     const title = document.createElement('span');title.className = 'sv-anim-title';title.textContent = plan.title ?? 'Animation';
@@ -192,7 +196,12 @@ export function openAnimationOverlay(container: HTMLElement, plan: Plan, place: 
     const nextBtn = barButton('sv-anim-next', NEXT_ICON, 'One step on');
     // Docked in the Code panel's Animation tab, or back over the main view.
     const dockBtn = barButton('sv-anim-dock', DOCK_LEFT_ICON, '');
-    tools.append(prevBtn, playBtn, nextBtn, seekWrap, voice, copy, json, pin, dockBtn, x);
+    // Kept in the learner's notebook: its scene and steps, as a cell that plays as this card does.
+    const keep = barButton('sv-anim-notebook', NOTEBOOK_ICON, 'Add to notebook');
+    keep.hidden = !!opts.embedded || !plan.source;
+    keep.addEventListener('click', () => { if (plan.source) contributeToNotebook({type: 'animation', title: plan.title, animation: plan.source}); });
+    if (opts.embedded) pin.hidden = x.hidden = true;
+    tools.append(prevBtn, playBtn, nextBtn, seekWrap, voice, copy, json, keep, pin, dockBtn, x);
     bar.append(title, tag, tools);
     const body = document.createElement('div');body.className = 'sv-anim-body';
     const code = document.createElement('pre');code.className = 'sv-anim-json-view';code.hidden = true;
@@ -262,9 +271,9 @@ export function openAnimationOverlay(container: HTMLElement, plan: Plan, place: 
     const watch = new ResizeObserver(() => { if (!closed && !moved) place(el); });
     watch.observe(container);
     // Dragged by its title bar, anywhere in its container (it scrolls with it, as before).
-    bar.title = 'Drag to move';
+    if (!opts.embedded) bar.title = 'Drag to move';
     bar.addEventListener('pointerdown', e => {
-        if ((e.target as HTMLElement).closest('button') || e.button !== 0 || el.classList.contains('docked')) return;
+        if ((e.target as HTMLElement).closest('button') || e.button !== 0 || el.classList.contains('docked') || opts.embedded) return;
         e.preventDefault();bar.setPointerCapture(e.pointerId);el.classList.add('dragging');
         const x0 = e.clientX, y0 = e.clientY, left0 = el.offsetLeft, top0 = el.offsetTop;
         const move = (ev: PointerEvent) => {
@@ -357,7 +366,7 @@ export function openAnimationOverlay(container: HTMLElement, plan: Plan, place: 
     paintPlay();paintVoice();
     const paintDock = () => {
         const isDocked = el.classList.contains('docked');
-        dockBtn.hidden = !dockHost;
+        dockBtn.hidden = !dockHost || !!opts.embedded;
         dockBtn.innerHTML = isDocked ? UNDOCK_ICON : DOCK_LEFT_ICON;
         dockBtn.title = isDocked ? 'Undock: back over the main view' : 'Dock in the Code panel, beside Structure';dockBtn.setAttribute('aria-label', dockBtn.title);
     };

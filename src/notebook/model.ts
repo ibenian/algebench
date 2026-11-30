@@ -1,0 +1,244 @@
+/**
+ * The Notebook's model (docs/notebook.md): notebooks of cells, the working-cell rules, and the compact views of a
+ * notebook that the chat and the experts are given. Pure: no DOM, no storage, no network.
+ *
+ * A cell is a snapshot: it keeps its content (a diagram's JSON, an animation's scene and steps), never a reference to
+ * lesson state, so later edits to a lesson don't change it.
+ */
+import type { Animation, ExpertShape } from '/structure/animation.js';
+import { animationFromExpert } from '/structure/animation.js';
+
+/** Where a cell came from, to go back to it (and, later, to present from it). */
+export interface SourceRef {
+    /** The lesson (lesson-id.ts) and its title; `scene`/`step` 0-based (step -1: the scene's base view). */
+    lesson?: string;
+    lessonTitle?: string;
+    scene?: number;
+    step?: number;
+    code?: {path: string; from?: number; to?: number};
+    /** A Knowledge Graph concept id. */
+    concept?: string;
+    /** The view it was made in (view-state.ts, no camera): applied to go back there, as the Learning Plan does. */
+    view?: Record<string, unknown>;
+}
+
+/** A diagram (structure-diagram JSON, model.ts) or an animation (its scene and steps): what questions, options and
+ *  evaluations carry. */
+export interface Visual { diagram?: Record<string, unknown>; animation?: Animation }
+
+export type QuestionKind = 'single' | 'multiple' | 'free';
+export interface QuestionOption { id: string; text: string; visual?: Visual }
+export interface Question {
+    kind: QuestionKind;
+    /** Markdown (math allowed). */
+    prompt: string;
+    visual?: Visual;
+    options: QuestionOption[];
+    /** Whether the student writes their reasoning: never, if they like, or always (a free question: always). */
+    reasoning: 'none' | 'optional' | 'required';
+    concepts: string[];
+    difficulty?: string;
+    /** The answer key: never drawn before the question is evaluated, sent only to the evaluator. */
+    key: {correct: string[]; answer: string; criteria: string};
+}
+export interface Response { choices: string[]; text: string; at: number }
+export type Verdict = 'correct' | 'partial' | 'incorrect';
+export interface Evaluation {
+    id: string;
+    /** 0..1 */
+    score: number;
+    verdict: Verdict;
+    feedback: string;
+    /** Each assessed concept's own score, 0..1. */
+    concepts: {id: string; score: number}[];
+    visual?: Visual;
+    at: number;
+}
+
+interface CellBase { id: string; createdAt: number; source?: SourceRef; concepts?: string[] }
+export type Cell = CellBase & (
+    | {type: 'text'; title?: string; markdown: string}
+    | {type: 'student'; text: string}
+    | {type: 'question'; question: Question; response?: Response; evaluation?: Evaluation; attempts?: {response: Response; evaluation: Evaluation}[]}
+    | {type: 'diagram'; title?: string; diagram: Record<string, unknown>}
+    | {type: 'animation'; title?: string; animation: Animation}
+    | {type: 'code'; path?: string; language: string; code: string}
+    | {type: 'card'; title: string; markdown: string; diagram?: Record<string, unknown>}
+);
+export type CellType = Cell['type'];
+/** A cell before it is added: no id or time yet. */
+export type NewCell = Cell extends infer C ? C extends Cell ? Omit<C, 'id' | 'createdAt'> & {id?: string; createdAt?: number} : never : never;
+
+export interface Notebook { id: string; name: string; createdAt: number; updatedAt: number; workingCellId: string | null; cells: Cell[] }
+
+export const CELL_LIMIT = 400;
+
+export const newId = (prefix: string, now = Date.now()): string => `${prefix}-${now.toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+
+export function newNotebook(name: string, now = Date.now()): Notebook {
+    return {id: newId('nb', now), name: name.trim().slice(0, 80) || 'Notebook', createdAt: now, updatedAt: now, workingCellId: null, cells: []};
+}
+
+/** Cells that begin an exploration context: added, they become the working cell. */
+export const startsContext = (c: {type: CellType}): boolean => c.type === 'student' || c.type === 'question';
+
+/**
+ * Add `cell` at the end. A cell that starts a context (a student's question, a generated question) becomes the working
+ * cell, unless `working` says otherwise; supporting content never moves it.
+ */
+export function appendCell(nb: Notebook, cell: NewCell, opts: {working?: boolean; now?: number} = {}): {notebook: Notebook; cell: Cell} {
+    const now = opts.now ?? Date.now();
+    const full = {...cell, id: cell.id ?? newId('c', now), createdAt: cell.createdAt ?? now} as Cell;
+    const cells = [...nb.cells, full].slice(-CELL_LIMIT);
+    const working = opts.working ?? startsContext(full);
+    const workingCellId = working ? full.id : cells.some(c => c.id === nb.workingCellId) ? nb.workingCellId : null;
+    return {notebook: {...nb, cells, workingCellId, updatedAt: now}, cell: full};
+}
+
+/** The student makes `id` the working cell; nothing else does that to an existing cell. */
+export function setWorkingCell(nb: Notebook, id: string | null, now = Date.now()): Notebook {
+    if (id !== null && !nb.cells.some(c => c.id === id)) return nb;
+    return {...nb, workingCellId: id, updatedAt: now};
+}
+
+/** Replace a cell (an answer, an evaluation added) in place; the working cell stays. */
+export function updateCell(nb: Notebook, id: string, f: (c: Cell) => Cell, now = Date.now()): Notebook {
+    return {...nb, cells: nb.cells.map(c => c.id === id ? f(c) : c), updatedAt: now};
+}
+
+/** Delete a cell. Deleting the working cell moves the working context to the nearest earlier cell that starts one. */
+export function deleteCell(nb: Notebook, id: string, now = Date.now()): Notebook {
+    const k = nb.cells.findIndex(c => c.id === id);
+    if (k < 0) return nb;
+    const cells = nb.cells.filter(c => c.id !== id);
+    let workingCellId = nb.workingCellId;
+    if (workingCellId === id) workingCellId = [...nb.cells.slice(0, k)].reverse().find(startsContext)?.id ?? null;
+    return {...nb, cells, workingCellId, updatedAt: now};
+}
+
+export function renameNotebook(nb: Notebook, name: string, now = Date.now()): Notebook {
+    const n = name.trim().slice(0, 80);
+    return n ? {...nb, name: n, updatedAt: now} : nb;
+}
+
+/** The working context: the working cell and every cell after it (none without a working cell). */
+export function workingContext(nb: Notebook): Cell[] {
+    const k = nb.cells.findIndex(c => c.id === nb.workingCellId);
+    return k < 0 ? [] : nb.cells.slice(k);
+}
+
+/** Notebooks whose name holds `query` (any case), most recently changed first. */
+export function searchNotebooks<T extends {name: string; updatedAt: number}>(all: T[], query: string): T[] {
+    const q = query.trim().toLowerCase();
+    return all.filter(n => !q || n.name.toLowerCase().includes(q)).sort((a, b) => b.updatedAt - a.updatedAt);
+}
+
+// ── Compact views ──
+
+const clip = (s: unknown, n: number): string => {
+    const t = String(s ?? '').replace(/\s+/g, ' ').trim();
+    return t.length > n ? `${t.slice(0, n - 1)}…` : t;
+};
+
+/** A diagram or animation in a few words: its title and its shapes (kind, label, a few values). */
+export function visualSummary(v: Visual | undefined): string {
+    if (!v) return '';
+    const scene = (v.animation?.scene ?? v.diagram) as {title?: unknown; items?: unknown} | undefined;
+    const shapes: string[] = [];
+    const walk = (items: unknown) => {
+        if (!Array.isArray(items)) return;
+        for (const s of items as Record<string, unknown>[]) {
+            if (!s || typeof s !== 'object') continue;
+            if (s.kind === 'group') { walk(s.items);continue; }
+            const vals = Array.isArray(s.items) ? s.items : Array.isArray(s.words) ? s.words : Array.isArray(s.nodes) ? s.nodes : null;
+            const shown = vals ? `: ${clip(vals.slice(0, 8).map(x => typeof x === 'object' && x ? (x as {value?: unknown}).value ?? '' : x).join(', '), 60)}` : s.value !== undefined ? ` = ${clip(s.value, 30)}` : '';
+            shapes.push(`${String(s.kind ?? 'shape')}${s.label ? ` "${clip(s.label, 30)}"` : ''}${shown}`);
+        }
+    };
+    walk(scene?.items);
+    const title = v.animation?.title ?? scene?.title;
+    const kind = v.animation ? `animation (${v.animation.steps.length} steps)` : 'diagram';
+    return clip(`${kind}${title ? ` "${clip(title, 60)}"` : ''}${shapes.length ? `: ${shapes.slice(0, 4).join('; ')}` : ''}`, 240);
+}
+
+export function sourceSummary(s: SourceRef | undefined): string {
+    if (!s) return '';
+    const parts = [s.lessonTitle ?? s.lesson, s.scene !== undefined ? `scene ${s.scene + 1}` : '', s.step !== undefined && s.step >= 0 ? `step ${s.step + 1}` : '',
+        s.code ? `${s.code.path}${s.code.from ? `:${s.code.from}${s.code.to && s.code.to !== s.code.from ? `-${s.code.to}` : ''}` : ''}` : '', s.concept ? `concept ${s.concept}` : ''].filter(Boolean);
+    return parts.length ? `from ${parts.join(', ')}` : '';
+}
+
+/** One line for a cell: what it is and says, compact and deterministic (no diagram JSON, no frames). */
+export function cellLine(c: Cell, opts: {key?: boolean} = {}): string {
+    const src = sourceSummary(c.source);
+    const tail = src ? ` (${src})` : '';
+    switch (c.type) {
+        case 'student': return `student question: ${clip(c.text, 300)}${tail}`;
+        case 'text': return `explanation${c.title ? ` "${clip(c.title, 60)}"` : ''}: ${clip(c.markdown, 300)}${tail}`;
+        case 'card': return `cheat-sheet card "${clip(c.title, 60)}": ${clip(c.markdown, 200)}${c.diagram ? `; ${visualSummary({diagram: c.diagram})}` : ''}${tail}`;
+        case 'diagram': return `${visualSummary({diagram: c.diagram})}${tail}`;
+        case 'animation': return `${visualSummary({animation: c.animation})}${tail}`;
+        case 'code': return `code${c.path ? ` ${c.path}` : ''} (${c.language}): ${clip(c.code, 200)}${tail}`;
+        case 'question': {
+            const q = c.question;
+            // What was asked, what the student did and how it went first; then the options and the rest.
+            const opts2 = q.options.map(o => `${o.id}) ${clip(o.text, opts.key ? 120 : 60)}${o.visual ? ` [${visualSummary(o.visual)}]` : ''}`).join(' | ');
+            const parts = [`${q.kind === 'free' ? 'free-form' : q.kind === 'multiple' ? 'multiple-choice (select all)' : 'single-choice'} question: ${clip(q.prompt, opts.key ? 400 : 220)}`];
+            if (c.response) parts.push(`student answered: ${c.response.choices.join(', ') || '-'}${c.response.text ? `, reasoning: ${clip(c.response.text, 160)}` : ''}`);
+            else parts.push('not answered yet');
+            if (c.evaluation) parts.push(`evaluation: ${c.evaluation.verdict} (${c.evaluation.score.toFixed(2)}): ${clip(c.evaluation.feedback, 200)}`);
+            if (c.attempts?.length) parts.push(`earlier attempts: ${c.attempts.map(a => `${a.response.choices.join(', ') || '-'} ${a.evaluation.verdict}`).join('; ')}`);
+            if (opts2) parts.push(`options: ${opts2}`);
+            if (q.visual) parts.push(`shows ${visualSummary(q.visual)}`);
+            if (q.concepts.length) parts.push(`concepts: ${q.concepts.join(', ')}`);
+            if (opts.key) parts.push(`answer key: correct ${q.key.correct.join(', ') || '-'}; ${clip(q.key.answer, 200)}; criteria: ${clip(q.key.criteria, 200)}`);
+            return parts.join('; ') + tail;
+        }
+    }
+}
+
+export const CHAT_CONTEXT_CELLS = 12;
+
+/** What the chat agent is told (`runtime.notebook`), rebuilt for each request: the notebook, its working cell, and the
+ *  working context, a line a cell. */
+export interface NotebookChatContext { id: string; name: string; workingCellId: string | null; cells: {id: string; type: CellType; working: boolean; line: string}[]; total: number; omitted: number }
+export function notebookChatContext(nb: Notebook): NotebookChatContext {
+    const ctx = workingContext(nb);
+    const shown = ctx.slice(0, CHAT_CONTEXT_CELLS);
+    return {id: nb.id, name: nb.name, workingCellId: nb.workingCellId, total: nb.cells.length, omitted: ctx.length - shown.length,
+        cells: shown.map(c => ({id: c.id, type: c.type, working: c.id === nb.workingCellId, line: cellLine(c)}))};
+}
+
+/** The question history an expert writes the next question from: every question in the notebook (also outside the
+ *  working context) with the response and evaluation, oldest first, the last `max`. */
+export function questionHistory(nb: Notebook, max = 20): string[] {
+    return nb.cells.filter(c => c.type === 'question').slice(-max).map(c => cellLine(c));
+}
+
+/** The working context as an expert sees it: full lines, answer keys of evaluated questions included. */
+export function workingContextText(nb: Notebook, max = 16): string {
+    return workingContext(nb).slice(0, max).map((c, i) => `${i + 1}. ${c.id === nb.workingCellId ? '[working] ' : ''}${cellLine(c, {key: c.type === 'question' && !!c.evaluation})}`).join('\n');
+}
+
+// ── Visuals from an expert ──
+
+/** The shapes an expert returns for one owner (the question, an option, the feedback), drawn as one structure diagram:
+ *  validated by the animation pipeline's own reading of shapes (animationFromExpert). */
+export function visualFromShapes(shapes: ExpertShape[], source?: unknown): {diagram?: Record<string, unknown>; problems: string[]} {
+    if (!shapes.length) return {problems: []};
+    const {animation, problems} = animationFromExpert({shapes, steps: []}, source);
+    const items = (animation.scene as {items?: unknown[]}).items ?? [];
+    return items.length ? {diagram: animation.scene as Record<string, unknown>, problems} : {problems};
+}
+
+/** Group an expert's owned shapes by owner. */
+export function shapesByOwner(shapes: (ExpertShape & {owner?: string})[]): Map<string, ExpertShape[]> {
+    const out = new Map<string, ExpertShape[]>();
+    for (const s of shapes) {
+        const owner = String(s.owner ?? '').trim() || 'question';
+        const {owner: _o, ...shape} = s;
+        void _o;
+        out.set(owner, [...(out.get(owner) ?? []), shape]);
+    }
+    return out;
+}

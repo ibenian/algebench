@@ -1,0 +1,45 @@
+"""The wire shapes of the Notebook's three operations (docs/notebook.md §6). Nothing here is stored: the notebook lives
+in the browser, which sends each operation only the context it needs, already in words."""
+from __future__ import annotations
+
+from typing import Any, Literal, Optional
+
+from pydantic import BaseModel, ConfigDict, Field
+
+#: A diagram sent for an animation to reuse, at most this large.
+MAX_STRUCTURE_CHARS = 16_000
+
+
+class _Request(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class NotebookQuestionRequest(_Request):
+    #: The concepts to explore, one per line (`id: label - definition`).
+    scope: str = Field(default="", max_length=8000)
+    #: The concept ids the scope names: concepts the answer may assess (others are dropped).
+    scope_ids: list[str] = Field(default_factory=list, max_length=200)
+    working_context: str = Field(default="", max_length=10000)
+    history: str = Field(default="", max_length=10000)
+    progress: str = Field(default="", max_length=6000)
+    direction: str = Field(default="", max_length=1000)
+    kind: Literal["any", "single", "multiple", "free"] = "any"
+
+
+class NotebookEvaluateRequest(_Request):
+    question: str = Field(min_length=1, max_length=8000)
+    answer_key: str = Field(default="", max_length=4000)
+    #: The assessed concepts, one per line (`id: label`).
+    concepts: str = Field(default="", max_length=4000)
+    concept_ids: list[str] = Field(default_factory=list, max_length=20)
+    response: str = Field(min_length=1, max_length=4000)
+    #: The question's diagram, for an animation of the mistake to reuse.
+    structure: Optional[dict[str, Any]] = None
+
+
+class NotebookExplainRequest(_Request):
+    question: str = Field(min_length=1, max_length=2000)
+    form: Literal["explanation", "card"] = "explanation"
+    working_context: str = Field(default="", max_length=10000)
+    scope: str = Field(default="", max_length=8000)
+    scope_ids: list[str] = Field(default_factory=list, max_length=200)

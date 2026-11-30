@@ -1,0 +1,231 @@
+# Notebook and adaptive exploration
+
+The Notebook is the student's own learning surface: named notebooks of **cells** that keep what an exploration
+produced — questions (the student's and the AI's), answers, expert evaluations, explanations, structure diagrams,
+animations, code snippets and cheat-sheet cards — with references back to where each came from. It is global (not
+part of a lesson), persists in the browser (IndexedDB), and works with the existing Chat as its conversational side.
+A separate, global **Concept Progress Index** records, per Knowledge Graph concept, how much the student has met and
+demonstrated it; the expert that writes the next question reads it.
+
+This document is the design (§1–§8), the first-iteration plan (§9), and the planned next iteration (§10).
+
+## 1. What already exists, and what is reused
+
+| Need | Reused as is | Where |
+|---|---|---|
+| Static visualizations | Structure diagram schema and renderer (`renderStructure`, `normalizeDiagram`) | `src/structure/model.ts`, `view.ts` |
+| A diagram *from an LM* | The animation expert's shape vocabulary (`AnimShape`: id, kind, label, values, keys, edges…) and its client-side validation (`animationFromExpert`), which turns shapes into a structure diagram | `backend/experts/modules/structure_animation/signature.py`, `src/structure/animation.ts` |
+| Animations | The `structure_animation` expert (`animate()`), the planner (`planAnimation`) and the animation card (`openAnimationOverlay`) with its own player, steps, seek, voice | `modules/structure_animation/intent.py`, `src/structure/animation-present.ts` |
+| Markdown + math | `renderMarkdown(md, {untrusted: true})` | `src/labels.ts` |
+| Code snippets | `highlightCode` / `paintTokens` | `src/code-highlight.ts` |
+| Expert framework | `@register_handler`, `POST /api/expert/{name}`, `scoped_lm`, `make_adapter(line_oriented=True)`, `retry_on_parse_error`, `speaks=True` | `backend/experts/` |
+| Client expert call | `invokeExpert(name, body)` | `src/expert-client.ts` |
+| Chat context per turn | `buildChatContext()` → `runtime.*` → `build_system_prompt` sections (fresh every request, never in history) | `src/chat.ts`, `backend/agent_tools.py` |
+| CTX inspector | The status bar's CTX popup lists the system prompt's `## ` sections; a `## Notebook` section shows up there by itself | `src/json-browser.ts` |
+| Chat tools | `FunctionDeclaration` + server ack + client branch (as `set_language`) | `backend/agent_tools.py`, `server.py`, `src/chat.ts` |
+| KG scope | `getKnowledgeGraphContext()` (visible concepts, focus, scope) and `knowledgeStore` (concept labels, definitions, lessons) | `src/graph-explorer/knowledge-app.ts` |
+| Navigation | `applyViewState` + `pushView` (lesson/scene/step), `revealCodeLines` (code), `openConcept` (KG) — as the Learning Plan does | `src/view-state-bridge.ts`, `src/code-panel.ts`, `knowledge-app.ts`, `src/plan-ui.ts` |
+| IndexedDB | The stores' pattern (lazy connection, injectable factory for tests, reject when unavailable) | `src/structure/animation-store.ts`, `src/plan-store.ts` |
+| A global panel | The left dock's tabs (`data-dock-tab`, `#dock-tab-<name>`, `setDockTab`) | `static/index.html`, `src/graph-view.ts` |
+
+**Not found, so made new (small):** no generic "structured question" schema, no expert that writes a static
+diagram, no cheat-sheet card component. Questions and evaluations are new expert programs; their diagrams use the
+animation expert's shape vocabulary (so there is still one visual language); a cheat-sheet card is a cell of
+markdown plus an optional diagram, drawn by the existing renderers.
+
+## 2. Architecture and data flow
+
+```
+ Notebook tab (left dock) ──ops──▶ notebook/ops.ts ──invokeExpert──▶ POST /api/expert/notebook_question
+        ▲                              │   ▲                         POST /api/expert/notebook_evaluate
+        │ render (existing renderers)  │   │                         POST /api/expert/notebook_explain
+        │                              ▼   │                         POST /api/expert/structure_animation (Animate)
+  notebook/store.ts (IndexedDB: notebooks, progress)
+        ▲
+ Chat agent ── tool `notebook` ──▶ chat.ts dispatch ──▶ the same notebook/ops.ts functions
+ buildChatContext() ── runtime.notebook (compact, per turn) ──▶ agent_tools.notebook_section → "## Notebook"
+ Animation cards, Structure tab ── contributeToNotebook(cell) ──▶ appended to the active notebook
+```
+
+- **One request per logical operation.** Generating a question, evaluating an answer, and explaining each go to one
+  backend handler, which runs every DSPy program the operation needs (the question/evaluation/explanation program,
+  then `structure_animation.animate()` when it asked for an animation) and returns a complete result.
+- **Manual and conversational entry points converge** on `notebook/ops.ts`: the tab's buttons and the chat tool call
+  the same functions.
+
+## 3. Notebook and cell model
+
+```ts
+Notebook { id, name, createdAt, updatedAt, workingCellId: string | null, cells: Cell[] }
+
+Cell = { id, createdAt, source?: SourceRef, concepts?: string[] } & one of
+  {type: 'text',     title?, markdown}                         // explanation / note
+  {type: 'student',  text}                                     // the student's question
+  {type: 'question', question: Question, response?, evaluation?}  // an AI question, answered and evaluated in place
+  {type: 'diagram',  title?, diagram}                          // structure diagram JSON (model.ts), as authored
+  {type: 'animation', title?, animation}                       // Animation (scene + steps), re-planned to play
+  {type: 'code',     path?, language, code}
+  {type: 'card',     title, markdown, diagram?}                // cheat-sheet card
+
+Visual   = { diagram?: StructureDiagram; animation?: Animation }   // what questions, options and evaluations carry
+Question = { kind: 'single' | 'multiple' | 'free', prompt: string (markdown), visual?: Visual,
+             options: {id, text, visual?}[], reasoning: 'none' | 'optional' | 'required',
+             concepts: string[], difficulty?, key: {correct: string[], answer: string, criteria: string} }
+Response   = { choices: string[], text: string, at }
+Evaluation = { id, score: 0..1, verdict: 'correct' | 'partial' | 'incorrect', feedback (markdown),
+               concepts: {id, score}[], visual?: Visual, at }
+SourceRef  = { lesson?, lessonTitle?, scene?, step?, code?: {path, from?, to?}, concept? }
+```
+
+- **Snapshots.** A cell keeps the *content* (diagram JSON, the animation's scene and steps), never a reference to
+  lesson state; later edits to a scene don't change it. An animation is re-planned from its source when drawn
+  (`planAnimation`), exactly as a pinned animation is brought back, so it keeps the card's interactive player.
+- **The answer key** (`question.key`) is stored with the question but never drawn until the question is evaluated,
+  and is only sent back to the evaluator.
+- No `learningContext` field: what to do next is decided each time from the notebook, the index and the student.
+
+## 4. Persistence
+
+IndexedDB database `algebench-notebook` (v1), in `src/notebook/store.ts`, following the existing stores' pattern
+(lazy connection, injectable factory, reject when unavailable):
+
+| store | key | holds |
+|---|---|---|
+| `notebooks` | `id` (index `updatedAt`) | one record per notebook, cells inline (a notebook is a few hundred KB at most) |
+| `progress` | `concept` | the Concept Progress Index (§7) |
+
+The active notebook id is a UI preference in `localStorage` (`algebench.activeNotebook`), as the active plan is.
+Each change to a notebook saves the whole record (one put); searching is by name over the listed records.
+
+## 5. Working cell and context lifecycle
+
+- `workingCellId` is part of the notebook record, so reopening restores it.
+- **Rules** (pure functions in `notebook/model.ts`, unit-tested):
+  - appending a cell that *starts a context* — a student question, a generated question — sets it as the working cell;
+  - appending supporting content (explanation, diagram, animation, code, card, a captured item) never changes it;
+  - the student can set any cell as working (cell menu ▸ *Set as working cell*); clicking, reading, playing don't;
+  - deleting the working cell moves it to the nearest earlier context-starting cell (or none).
+- **Working context** = the working cell and the cells after it, in order.
+- **Chat context** (`runtime.notebook`, rebuilt for every chat request by `notebookChatContext()`, deterministic,
+  never stored in chat history): the notebook's name and id, the working cell id, and one short line per cell of the
+  working context (at most 12): a question's prompt and option texts, the student's choices and reasoning, the
+  verdict, score and feedback; a diagram's or animation's title and shapes; source references. No diagram JSON, no
+  frames. `notebook_section()` re-caps it server-side and renders `## Notebook` — which is also what the CTX popup
+  shows.
+
+## 6. Expert orchestration
+
+Three handlers in `backend/experts/handlers/notebook/` (one per operation, each one request), with their programs in
+`backend/experts/modules/notebook/`:
+
+| handler | programs run | returns |
+|---|---|---|
+| `notebook_question` | `NextQuestionSig` (question, options, key, concepts, shapes for the question and each option); `animate()` if it asks for an animation in the prompt | `{question}` |
+| `notebook_evaluate` | `EvaluateSig` (verdict, score, per-concept scores, feedback, shapes); `animate()` when it decides an animation explains the mistake | `{evaluation}` |
+| `notebook_explain` | `ExplainSig` (markdown, shapes, concepts, `form`: explanation or card); `animate()` when it asks for one | `{cells: [...]}` |
+
+The *Animate explanation* action needs no new endpoint: it is one call to the existing `structure_animation`.
+
+- **Visuals.** A program returns `shapes: list[VisualShape]` — the animation expert's `AnimShape` plus `owner`
+  (`question`, an option id, `feedback`). The client groups them by owner and turns each group into a structure
+  diagram with `animationFromExpert` (the validation the animation pipeline already runs), so a diagram from these
+  experts is checked and drawn exactly as an animation's scene is. When a program wants motion, it says so in one
+  field (`animate`: what to show); the handler then calls `structure_animation.intent.animate` with that topic and
+  the operation's context, and returns the animation's shapes and steps.
+- **Expert context** is task-specific, never the chat history or the whole notebook:
+  - question: the scope's concepts (id, label, definition), the working context in full (questions with options,
+    responses, evaluations), a compact history of earlier questions with their responses and evaluations (also
+    outside the working context), the scope's Concept Progress records, the student's direction, a requested kind;
+  - evaluation: the question, options, answer key and criteria, the response, the concepts;
+  - explanation: the student's question or topic, the working context, the scope.
+- Concept ids an expert returns are kept only when they are in the scope it was given.
+
+## 7. Concept Progress Index
+
+Global (not per notebook), keyed by KG concept id, never written into the Knowledge Graph:
+
+```ts
+ConceptProgress { concept, exposures, evaluated, mastery: number | null, lastEvaluatedAt: number | null, applied: string[] }
+```
+
+- **Exposure** counts cells that presented the concept (a question asked about it, an explanation of it); one per
+  cell (key `x:<cellId>`).
+- **Mastery** is an EMA of evaluation scores in [0, 1]: `m' = (1 − α)·m + α·score`, α = 0.4 (`MASTERY_ALPHA`).
+  A concept never evaluated has `mastery: null` (distinct from low mastery); its first update starts from 0, so one
+  correct answer gives 0.4, then 0.64, 0.784, 0.870.
+- **Per-concept scores.** The evaluator scores each assessed concept separately (`concepts: [{id, score}]`); a
+  concept it did not score falls back to the overall score.
+- **Idempotent.** Each update is keyed (`e:<evaluationId>`) and recorded in `applied`; applying the same key again
+  changes nothing.
+- **Derived.** `rebuildProgress(notebooks)` recomputes the whole index from the notebooks' questions and evaluations
+  (kept as evidence), so the scoring can change later.
+- **Used by** *Generate next question*: the records of the scope's concepts go to the expert, which reads them with
+  the actual questions, responses and evaluations, not alone.
+
+## 8. Exploration scope, UI and capture
+
+- **Scope** = the Knowledge Graph's visible concepts when the explorer is open (`getKnowledgeGraphContext()`), else
+  the current lesson's concepts (`knowledgeStore`), else none (the expert works from the direction and the notebook).
+- **Notebook tab** (left dock, beside Scenes · Math · Code): a header with the notebook picker (search, open, new,
+  rename, delete) and *Next question*; the cells below. Each cell has one ⋯ menu (*Set as working cell*, *Go to
+  source*, *Delete*); the working cell has an accent edge and a small "working" tag.
+- **Question cell:** prompt (markdown, diagram), options (radio or checkbox, each with its own diagram when it has
+  one), reasoning box when allowed, *Submit*; after evaluation: verdict and score, feedback, the evaluation's diagram
+  or animation, and *Animate explanation* when there is no animation yet.
+- **Capture** (`contributeToNotebook(cell)`, `src/notebook/contribute.ts`): one mechanism for every activity. It
+  appends to the active notebook (creating one when there is none). Wired in this iteration: the animation card's
+  title bar (📓) and the Code panel's Structure tab (📓, the diagram with its source). Other activities call the same
+  function.
+- **Chat tool** `notebook` (`action`: `explain` | `next_question` | `card`, `text`, `kind`): the agent calls it when
+  the student explores in the notebook ("why does sliding window fail with negatives?", "ask me a question", "make a
+  cheat sheet for this"). The client runs the same op as the buttons; the agent's own reply stays one short line.
+
+## 9. First iteration: plan
+
+1. `src/notebook/model.ts` — types, cell ids, append/working-cell rules, delete, compact chat context, expert
+   history, visuals from shapes; `progress.ts` — EMA, idempotent apply, rebuild. Unit tests.
+2. `src/notebook/store.ts` — IndexedDB (notebooks, progress). Unit test with an in-memory factory.
+3. Backend: `modules/notebook/` signatures + intents, `handlers/notebook/` three handlers; tests with the intent
+   monkeypatched (as `test_structure_animation.py`).
+4. `src/notebook/ops.ts` — create/open/rename/delete, append, set working, next question, explain, submit/evaluate
+   (+ progress update), animate explanation, capture.
+5. `src/notebook/view.ts` — the tab: picker, cells, question cell, renderers reused. `static/style.css`.
+6. Chat: `runtime.notebook` + `notebook_section`; `notebook` tool (declaration, ack, client dispatch, chip).
+7. Capture buttons on animation cards and the Structure tab; `embedded` option on the animation card (no dock, pin
+   or ×, in the flow) for cells.
+8. Validation: JS tests, backend tests, build, browser check of the acceptance list.
+
+## 10. Next iteration (designed, not built)
+
+- **Presentation from a cell.** Every cell keeps a `SourceRef` (lesson, scene, step, code, concept) and its content;
+  the existing presenter (`presentQuestion` → `scene_present`) can take a cell's question/evaluation and its source as
+  the topic and place, navigate there, and present with the notebook's working context. No new presentation system.
+- **KG mastery overlay.** The explorer colors nodes from the Concept Progress Index (unexplored: no record; low /
+  developing / high mastery by bands; exposure vs. evaluated coverage). An overlay only; the graph is unchanged.
+- **Knowledge tracing.** The notebooks keep every question, response, evaluation and concept score with timestamps,
+  and the index is rebuildable (`rebuildProgress`), so EMA can be replaced (e.g. BKT) without losing history.
+
+## 11. First iteration: status
+
+**Built** as designed in §2–§8: `src/notebook/` (`model.ts`, `progress.ts`, `store.ts`, `ops.ts`, `contribute.ts`,
+`view.ts`), `backend/experts/{modules,handlers}/notebook/`, the chat's `runtime.notebook` / `## Notebook` section and
+`notebook` tool, the 📓 capture buttons (animation cards, the Structure tab, selected code lines), and the animation
+card's `embedded` mode for cells.
+
+**Deviations from the design, and why**
+
+- *Questions carry static diagrams only* (the question and each option); evaluations and explanations may carry
+  animations. A still state is what a question needs to show; motion belongs to explaining.
+- *Try again* keeps the earlier attempt in the cell (`attempts`), so the evidence the index is built from is never
+  lost, and the chat and the next question see earlier attempts.
+- Each question's context line puts the student's answer and the evaluation right after the prompt (before the
+  options), so capping a long line never drops them.
+- Naming a notebook uses the browser's prompt/confirm dialogs (the existing pattern for a one-field ask).
+
+**Limits**
+
+- The scope is the Knowledge Graph's visible concepts (at most 40), else the lesson's concepts; with neither, the
+  expert works from the direction and the notebook alone.
+- `rebuildProgress` exists and is tested but has no UI yet (it is for a scoring change).
+- The four IndexedDB stores still each carry their own copy of the small IDB helpers; a shared helper is a refactor
+  for later, not part of this feature.

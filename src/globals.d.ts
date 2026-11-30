@@ -325,6 +325,8 @@ interface AlgeBenchChatRuntimeContext {
   structure?: ReturnType<typeof import('/structure/ask-message.js').structureContext>;
   /** Animation cards on screen, each in words (structure/animation-present.ts). */
   animations?: {title: string; brief: string}[];
+  /** The active notebook's working context, compact (notebook/model.ts notebookChatContext): built for each request. */
+  notebook?: import('/notebook/model.js').NotebookChatContext;
   /** The lesson the conversation's earlier turns were in, when another is open now. */
   movedFromLesson?: string;
   /** The Knowledge Graph view the learner last looked at (kept after it closes). */

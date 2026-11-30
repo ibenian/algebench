@@ -1,0 +1,155 @@
+"""The Notebook's expert programs (docs/notebook.md §6): write the next question, evaluate an answer, explain.
+
+Visuals use the structure-animation expert's shape vocabulary (``AnimShape``), owned by what they illustrate, so the
+client validates and draws them as it draws an animation's scene: one visual language. Motion is asked for in one
+field (``animate``); the handler then runs the structure-animation program for it.
+
+Every input is ``str``; outputs are flat for the line adapter (a top-level text may span lines; a field inside a
+block may not). The ``desc``s are the prompt surface.
+"""
+from __future__ import annotations
+
+import dspy
+from pydantic import ConfigDict, Field, BaseModel
+
+from backend.experts.modules.structure_animation.signature import AnimShape
+
+VISUAL_RULES = """Visuals: `shapes` draws small data-structure diagrams (arrays, stacks, queues, hash maps, sets, linked
+lists, heaps, graphs, trees, tries, tables, named values), each shape owned by what it illustrates. Draw one only when
+it carries the point (the array a question is about, the state each option claims, the state that shows a mistake);
+never as decoration. Keep each tiny: three to eight elements, one to three shapes an owner. Give shapes of the same
+owner distinct ids. `animate`, when motion explains it better than a still state (a process, an algorithm's run, why a
+wrong step fails), says in one or two sentences what the animation shows on what small example; empty otherwise
+(most of the time)."""
+
+
+class VisualShape(AnimShape):
+    """A shape, owned by what it illustrates."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    owner: str = Field(default="question", description="what it illustrates: `question` (the question's own "
+                                                       "diagram), an option's id (A, B, ...) for that option's "
+                                                       "diagram, `feedback` (an evaluation's), or `explanation`")
+
+
+class QOption(BaseModel):
+    """One answer option."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    id: str = Field(description="A, B, C, D ...")
+    text: str = Field(default="", description="the option in a few words (may be empty when its diagram is the "
+                                              "option, e.g. a data structure's state)")
+
+
+class ConceptScore(BaseModel):
+    """How well the answer shows one concept."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    concept: str = Field(description="a concept id from `concepts`")
+    score: float = Field(description="0 to 1: how well the answer shows THIS concept")
+
+
+class NextQuestionSig(dspy.Signature):
+    """You write the next question in a student's exploration notebook: one question that moves their understanding
+    forward within the scope, chosen from what they have done, not a fixed syllabus.
+
+    Read the history (every earlier question, the student's answer, the evaluation) and the concept progress (how
+    often each concept was seen and evaluated, and the mastery, an average of recent scores; `unknown` = never
+    evaluated). Then:
+    - never repeat an earlier question; revisit a concept only for a reason (a mistake to fix, a new angle on it);
+    - where the student made a mistake, probe that misconception directly, with a new example;
+    - where they have shown mastery, move on: a harder variant, a related concept, a concept not explored yet;
+    - follow the student's `direction` when given, and the `working_context` (what they are exploring now);
+    - pick the difficulty from their record: easier after a failure, harder after success.
+
+    Kinds: `single` (one correct option), `multiple` (select all that apply), `free` (a short written answer). Choose
+    the kind that tests the idea best unless `kind` asks for one. Options: three to five, plausible, each wrong one
+    built on a real misconception. When options are states of a data structure, give each option its own diagram
+    (`shapes` owned by the option's id) and keep its text short.
+
+    The answer key (`correct`, `answer`, `criteria`) is hidden from the student until they answer; write it for the
+    evaluator. `concepts`: the ids from `scope` the question assesses (one to three), most central first.
+    """ + VISUAL_RULES
+
+    scope: str = dspy.InputField(desc="the concepts to explore: one per line, `id: label - definition`; may be `none` "
+                                      "(then the topic comes from the direction and the notebook)")
+    working_context: str = dspy.InputField(desc="what the student is exploring now: the notebook's working cells, "
+                                                "in order; may be `none`")
+    history: str = dspy.InputField(desc="earlier questions in this notebook, one per line, with the student's answer "
+                                        "and the evaluation; may be `none`")
+    progress: str = dspy.InputField(desc="concept progress for the scope, one per line; may be `none`")
+    direction: str = dspy.InputField(desc="what the student asked for (a topic, a kind of question); may be empty")
+    kind: str = dspy.InputField(desc="the kind asked for: single, multiple, free, or any")
+
+    question_kind: str = dspy.OutputField(desc="single, multiple or free")
+    prompt: str = dspy.OutputField(desc="the question, in markdown (inline math in $...$); refer to its diagram when "
+                                        "it has one")
+    options: list[QOption] = dspy.OutputField(desc="the options (none for a free question)")
+    correct: str = dspy.OutputField(desc="the correct option ids, comma-separated (empty for a free question)")
+    reasoning: str = dspy.OutputField(desc="whether the student writes their reasoning: none, optional or required "
+                                           "(a free question: required)")
+    answer: str = dspy.OutputField(desc="the reference answer, in one to three sentences")
+    criteria: str = dspy.OutputField(desc="what a full answer must show, and what partial credit looks like")
+    concepts: str = dspy.OutputField(desc="the assessed concept ids from `scope`, comma-separated")
+    difficulty: str = dspy.OutputField(desc="easy, medium or hard")
+    shapes: list[VisualShape] = dspy.OutputField(desc="the question's and options' diagrams; none when words suffice")
+
+
+class EvaluateSig(dspy.Signature):
+    """You evaluate a student's answer to a question in their exploration notebook, against the answer key and its
+    criteria, by meaning (not wording). Give partial credit where the criteria allow it.
+
+    `score` is 0 to 1 overall. `concept_scores`: one per assessed concept, scored on what the answer shows about THAT
+    concept (a student can get one concept right and another wrong; don't give every concept the same score unless
+    the answer supports it). `feedback` speaks to the student: what is right, the misconception if any (name it
+    plainly), and the key idea, in two to five sentences of markdown. Don't just restate the key.
+
+    Choose how to explain: words alone when they suffice; a diagram (`shapes` owned by `feedback`) when a particular
+    state shows the point (the state the student's choice leads to, beside the right one); `animate` when the mistake
+    is about a process (what the algorithm actually does step by step, where the student's step goes wrong).
+    """ + VISUAL_RULES
+
+    question: str = dspy.InputField(desc="the question, its options (with what each option's diagram shows) and the "
+                                         "question's diagram")
+    answer_key: str = dspy.InputField(desc="the correct options, the reference answer, the criteria")
+    concepts: str = dspy.InputField(desc="the assessed concepts, one per line: `id: label`")
+    response: str = dspy.InputField(desc="the student's chosen options and written reasoning")
+
+    verdict: str = dspy.OutputField(desc="correct, partial or incorrect")
+    score: float = dspy.OutputField(desc="0 to 1")
+    concept_scores: list[ConceptScore] = dspy.OutputField(desc="one per assessed concept")
+    feedback: str = dspy.OutputField(desc="markdown, two to five sentences, to the student")
+    shapes: list[VisualShape] = dspy.OutputField(desc="the feedback's diagram (owner `feedback`); none when words "
+                                                      "suffice")
+    animate: str = dspy.OutputField(desc="what an animation should show, or empty")
+
+
+class ExplainSig(dspy.Signature):
+    """You answer a student's question in their exploration notebook (or make a cheat-sheet card on a topic): a
+    concise explanation that stays in the notebook as a reference.
+
+    `form` explanation: answer the question directly in a few short paragraphs of markdown (inline math in $...$),
+    the key idea first, then why, with one small concrete example. `form` card: a cheat-sheet card: a title and a
+    dense summary (bullets: when to use it, the core idea, the steps or formula, the cost, the classic pitfall).
+    Use the working context: what the student is exploring and has already been told; don't repeat it.
+    `concepts`: the ids from `scope` it is about.
+    """ + VISUAL_RULES
+
+    question: str = dspy.InputField(desc="the student's question, or the card's topic")
+    form: str = dspy.InputField(desc="explanation or card")
+    working_context: str = dspy.InputField(desc="the notebook's working cells, in order; may be `none`")
+    scope: str = dspy.InputField(desc="concepts in scope, one per line `id: label - definition`; may be `none`")
+
+    title: str = dspy.OutputField(desc="a short title, a few words")
+    markdown: str = dspy.OutputField(desc="the explanation or the card's body, markdown")
+    concepts: str = dspy.OutputField(desc="concept ids from `scope`, comma-separated; empty when none fit")
+    shapes: list[VisualShape] = dspy.OutputField(desc="its diagram (owner `explanation`); none when words suffice")
+    animate: str = dspy.OutputField(desc="what an animation should show, or empty")
+
+
+QUESTION_FIELDS = tuple(NextQuestionSig.input_fields)
+EVALUATE_FIELDS = tuple(EvaluateSig.input_fields)
+EXPLAIN_FIELDS = tuple(ExplainSig.input_fields)
