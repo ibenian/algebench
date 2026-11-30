@@ -42,6 +42,7 @@ def test_a_question_keeps_only_scope_concepts_known_options_and_their_shapes(stu
                                                       direction="negatives", kind="single"))
     assert set(stub.seen["next_question"]) == set(QUESTION_FIELDS)
     assert stub.seen["next_question"]["working_context"] == "none"
+    assert stub.seen["next_question"]["focus"] == "none"
     q = res["result"]["question"]
     assert (q["kind"], q["correct"], q["concepts"], q["difficulty"]) == ("single", ["B"], ["dsa.sliding-window"], "medium")
     assert [s["owner"] for s in res["result"]["shapes"]] == ["question", "B"]
@@ -76,9 +77,12 @@ def test_an_evaluation_scores_each_concept_and_runs_the_animation_it_asks_for_in
 def test_an_explanation_or_card_without_motion_makes_no_animation_call(stub):
     stub.program("explain", SimpleNamespace(title="Prefix sums", markdown="Use **prefix sums**.", concepts="p, q",
                                             shapes=[VisualShape(id="pre", kind="array", values="0, 2, 1", owner="question")], animate=""))
-    res = h.notebook_explain(NotebookExplainRequest(question="How does prefix sum solve it?", form="card", scope_ids=["p"]))
+    res = h.notebook_explain(NotebookExplainRequest(question="How does prefix sum solve it?", form="card", scope_ids=["p"],
+                                                    focus="The step at line 3, prefix so far [0, 3, 4]"))
     assert set(stub.seen["explain"]) == set(EXPLAIN_FIELDS)
     assert stub.seen["explain"]["form"] == "card"
+    # The chat's prompt (what the student is looking at) reaches the expert.
+    assert stub.seen["explain"]["focus"] == "The step at line 3, prefix so far [0, 3, 4]"
     r = res["result"]
     assert (r["title"], r["concepts"], "animation" in r) == ("Prefix sums", ["p"], False)
     assert r["shapes"][0]["owner"] == "explanation"

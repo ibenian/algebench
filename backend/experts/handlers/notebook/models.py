@@ -23,6 +23,8 @@ class NotebookQuestionRequest(_Request):
     history: str = Field(default="", max_length=10000)
     progress: str = Field(default="", max_length=6000)
     direction: str = Field(default="", max_length=1000)
+    #: The chat's instructions, with the specifics it sees on screen (the lesson step, the code line, the values).
+    focus: str = Field(default="", max_length=4000)
     kind: Literal["any", "single", "multiple", "free"] = "any"
 
 
@@ -40,6 +42,8 @@ class NotebookEvaluateRequest(_Request):
 class NotebookExplainRequest(_Request):
     question: str = Field(min_length=1, max_length=2000)
     form: Literal["explanation", "card"] = "explanation"
+    #: The chat's instructions, with the specifics it sees on screen (the lesson step, the code line, the values).
+    focus: str = Field(default="", max_length=4000)
     working_context: str = Field(default="", max_length=10000)
     scope: str = Field(default="", max_length=8000)
     scope_ids: list[str] = Field(default_factory=list, max_length=200)

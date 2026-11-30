@@ -55,7 +55,10 @@ markdown plus an optional diagram, drawn by the existing renderers.
 - **The chat can add anything** with its `notebook` tool (`runNotebookTool`): the student's question, answered
   (`explain`) or only noted (`record_question`); its own words (`note`, a text cell); a question it asked in the chat
   (`ask`: options lettered A, B, C…, its key by letter, a question cell the student answers here); the animation or
-  diagram on screen as it is (`keep`); a new animation of a topic (`animate`); a card; the next question.
+  diagram on screen as it is (`keep`); a new animation of a topic (`animate`); a card; the next question. The experts
+  can't see the screen, so for what the student is looking at ("add this step", "quiz me on this") the chat passes a
+  `prompt` with its specifics (the lesson step and caption, the code line, the values), which reaches the question,
+  explanation/card and animation experts as their `focus`; "add this step" is a card on that step.
 
 ## 3. Notebook and cell model
 

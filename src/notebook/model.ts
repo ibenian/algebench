@@ -271,7 +271,7 @@ export function shapesByOwner(shapes: (ExpertShape & {owner?: string})[]): Map<s
 
 /** What the chat's `notebook` tool passes (backend/agent_tools.py NOTEBOOK_TOOL_DECL); runNotebookTool (ops.ts) runs it. */
 export interface NotebookToolArgs {
-    action?: unknown; text?: unknown; title?: unknown; kind?: unknown;
+    action?: unknown; text?: unknown; title?: unknown; kind?: unknown; prompt?: unknown;
     options?: unknown; correct?: unknown; answer?: unknown; concepts?: unknown; what?: unknown;
 }
 

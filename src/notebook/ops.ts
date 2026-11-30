@@ -267,7 +267,7 @@ const visualOf = (shapes: OwnedShape[] | undefined, owner: string, animation?: A
 interface QuestionReply { question: {kind: Question['kind']; prompt: string; options: {id: string; text: string}[]; correct: string[]; reasoning: Question['reasoning']; answer: string; criteria: string; concepts: string[]; difficulty?: string}; shapes?: OwnedShape[] }
 
 /** Generate Next Question: one request; the question is appended and becomes the working cell. */
-export function nextQuestion(opts: {direction?: string; kind?: 'any' | Question['kind']} = {}): Promise<Cell | null> {
+export function nextQuestion(opts: {direction?: string; kind?: 'any' | Question['kind']; focus?: string} = {}): Promise<Cell | null> {
     return run('question', 'Writing the next question…', async () => {
         const nb = await ensureNotebook();
         const scope = explorationScope();
@@ -277,7 +277,7 @@ export function nextQuestion(opts: {direction?: string; kind?: 'any' | Question[
         const r = await call<QuestionReply>('notebook_question', {
             scope: scope.text, scope_ids: scope.ids, working_context: workingContextText(nb),
             history: questionHistoryText(nb), progress: fitLines(progressLines(ids, idx), 5500, 'first', 200),
-            direction: (opts.direction ?? '').slice(0, 1000), kind: opts.kind ?? 'any',
+            direction: (opts.direction ?? '').slice(0, 1000), focus: (opts.focus ?? '').slice(0, 4000), kind: opts.kind ?? 'any',
         });
         const q = r.question;
         const question: Question = {kind: q.kind, prompt: q.prompt, visual: visualOf(r.shapes, 'question'), reasoning: q.reasoning,
@@ -294,13 +294,13 @@ interface ExplainReply { title: string; markdown: string; concepts: string[]; sh
  * The student's question answered in the notebook: their question (a new working context, when `record`), then the
  * explanation and, as supporting cells, its diagram and animation. `form: 'card'` makes a cheat-sheet card instead.
  */
-export function explain(text: string, opts: {form?: 'explanation' | 'card'; record?: boolean} = {}): Promise<Cell | null> {
+export function explain(text: string, opts: {form?: 'explanation' | 'card'; record?: boolean; focus?: string} = {}): Promise<Cell | null> {
     const form = opts.form ?? 'explanation';
     return run('explain', form === 'card' ? 'Making the card…' : 'Explaining…', async () => {
         if (form === 'explanation' && opts.record !== false) await addCell({type: 'student', text: text.slice(0, 2000), source: currentSource()});
         const nb = await ensureNotebook();
         const scope = explorationScope();
-        const r = await call<ExplainReply>('notebook_explain', {question: text.slice(0, 2000), form, working_context: workingContextText(nb), scope: scope.text, scope_ids: scope.ids});
+        const r = await call<ExplainReply>('notebook_explain', {question: text.slice(0, 2000), form, focus: (opts.focus ?? '').slice(0, 4000), working_context: workingContextText(nb), scope: scope.text, scope_ids: scope.ids});
         const diagram = visualFromShapes(shapesByOwner(r.shapes ?? []).get('explanation') ?? []).diagram;
         const source = currentSource();
         const main = form === 'card'
@@ -391,13 +391,13 @@ export function showNotebook(): void { window.dispatchEvent(new CustomEvent(NOTE
 /** The chat agent's `notebook` tool: the same operations the tab's buttons run. */
 
 /** An animation made now on `topic` (the structure-animation expert), over the diagram on screen if there is one. */
-export function animateTopic(topic: string): Promise<Cell | null> {
+export function animateTopic(topic: string, focus = ''): Promise<Cell | null> {
     return run('animate', 'Animating…', async () => {
         await ensureNotebook();
         const shown = shownDiagram();
         const structure = shown?.diagram;
         const r = await call<AnimReply>('structure_animation', {topic: topic.slice(0, 1000),
-            context: shown?.path ? `The diagram on screen is of ${shown.path}.` : '',
+            context: [focus ? `What the student is looking at: ${focus}` : '', shown?.path ? `The diagram on screen is of ${shown.path}.` : ''].filter(Boolean).join('\n').slice(0, 8000),
             ...(structure ? {structure} : {})});
         const animation = animationOf(r, structure);
         if (!animation) throw new Error('No animation came back.');
@@ -431,15 +431,17 @@ export async function runNotebookTool(args: NotebookToolArgs): Promise<void> {
     const text = String(args.text ?? '').trim();
     const title = String(args.title ?? '').trim().slice(0, 120);
     const kind = ['single', 'multiple', 'free'].includes(String(args.kind)) ? args.kind as Question['kind'] : 'any';
+    // The chat's instructions to the expert: what the student is looking at, which the expert can't see.
+    const focus = String(args.prompt ?? '').trim().slice(0, 4000);
     showNotebook();
     switch (String(args.action ?? '')) {
-        case 'next_question': await nextQuestion({direction: text, kind});break;
-        case 'card': if (text) await explain(text, {form: 'card'});break;
-        case 'explain': if (text) await explain(text);break;
+        case 'next_question': await nextQuestion({direction: text, kind, focus});break;
+        case 'card': if (text) await explain(text, {form: 'card', focus});break;
+        case 'explain': if (text) await explain(text, {focus});break;
         case 'record_question': if (text) await addCell({type: 'student', text: text.slice(0, 2000), source: currentSource()});break;
         case 'note': if (text) await addCell({type: 'text', ...(title ? {title} : {}), markdown: text.slice(0, 20000), source: currentSource()});break;
         case 'ask': { const cell = chatQuestion(args, id => !!knowledgeStore.getNode(id));if (cell) await addCell({...cell, source: currentSource()}, {working: true});break; }
-        case 'animate': if (text) await animateTopic(text);break;
+        case 'animate': if (text) await animateTopic(text, focus);break;
         case 'keep': await keepShown(String(args.what ?? ''), title);break;
     }
 }

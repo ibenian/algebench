@@ -63,6 +63,7 @@ class NextQuestionSig(dspy.Signature):
     - where the student made a mistake, probe that misconception directly, with a new example;
     - where they have shown mastery, move on: a harder variant, a related concept, a concept not explored yet;
     - follow the student's `direction` when given, and the `working_context` (what they are exploring now);
+    - when `focus` is given (the tutor saw what the student is looking at), ask about exactly that, with its values;
     - pick the difficulty from their record: easier after a failure, harder after success.
 
     Kinds: `single` (one correct option), `multiple` (select all that apply), `free` (a short written answer). Choose
@@ -82,6 +83,7 @@ class NextQuestionSig(dspy.Signature):
                                         "and the evaluation; may be `none`")
     progress: str = dspy.InputField(desc="concept progress for the scope, one per line; may be `none`")
     direction: str = dspy.InputField(desc="what the student asked for (a topic, a kind of question); may be empty")
+    focus: str = dspy.InputField(desc="the tutor's instructions for this one, with what the student is looking at that you can't see (the lesson step and its caption, the code line running, the values on screen); follow it closely and use its specifics; may be `none`")
     kind: str = dspy.InputField(desc="the kind asked for: single, multiple, free, or any")
 
     question_kind: str = dspy.OutputField(desc="single, multiple or free")
@@ -134,12 +136,15 @@ class ExplainSig(dspy.Signature):
     `form` explanation: answer the question directly in a few short paragraphs of markdown (inline math in $...$),
     the key idea first, then why, with one small concrete example. `form` card: a cheat-sheet card: a title and a
     dense summary (bullets: when to use it, the core idea, the steps or formula, the cost, the classic pitfall).
-    Use the working context: what the student is exploring and has already been told; don't repeat it.
+    Use the working context: what the student is exploring and has already been told; don't repeat it. When `focus`
+    is given (the tutor saw what the student is looking at: a lesson step, a line of code, values), explain exactly
+    that, with its own values, not the topic in general.
     `concepts`: the ids from `scope` it is about.
     """ + VISUAL_RULES
 
     question: str = dspy.InputField(desc="the student's question, or the card's topic")
     form: str = dspy.InputField(desc="explanation or card")
+    focus: str = dspy.InputField(desc="the tutor's instructions for this one, with what the student is looking at that you can't see (the lesson step and its caption, the code line running, the values on screen); follow it closely and use its specifics; may be `none`")
     working_context: str = dspy.InputField(desc="the notebook's working cells, in order; may be `none`")
     scope: str = dspy.InputField(desc="concepts in scope, one per line `id: label - definition`; may be `none`")
 

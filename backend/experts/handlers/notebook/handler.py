@@ -83,7 +83,7 @@ def _animation(topic: str, context: str, structure: dict | None) -> dict | None:
 def notebook_question(req: NotebookQuestionRequest) -> dict:
     out, err = intent.next_question(scope=req.scope.strip() or "none", working_context=req.working_context.strip() or "none",
                                     history=req.history.strip() or "none", progress=req.progress.strip() or "none",
-                                    direction=req.direction.strip(), kind=req.kind)
+                                    direction=req.direction.strip(), focus=req.focus.strip() or "none", kind=req.kind)
     if out is None:
         return {"reason": err}
     kind = str(getattr(out, "question_kind", "") or "").strip().lower()
@@ -140,7 +140,8 @@ def notebook_evaluate(req: NotebookEvaluateRequest) -> dict:
 
 @register_handler("notebook_explain", request_model=NotebookExplainRequest, speaks=True)
 def notebook_explain(req: NotebookExplainRequest) -> dict:
-    out, err = intent.explain(question=req.question.strip(), form=req.form, working_context=req.working_context.strip() or "none",
+    out, err = intent.explain(question=req.question.strip(), form=req.form, focus=req.focus.strip() or "none",
+                              working_context=req.working_context.strip() or "none",
                               scope=req.scope.strip() or "none")
     if out is None:
         return {"reason": err}

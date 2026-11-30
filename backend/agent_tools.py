@@ -499,6 +499,10 @@ NOTEBOOK_TOOL_DECL = types.FunctionDeclaration(
         "an open notebook (a question to explore, 'quiz me'). Dedicated experts write questions, explanations and "
         "animations; for those, never write them yourself. Don't use it for quick chat questions with no notebook "
         "open unless they ask for the notebook. Call it once per thing to add (several calls for several things). "
+        "The experts can't see the screen: when the student means what they are looking at ('add this step', 'quiz "
+        "me on this', 'explain this'), write `prompt` with its specifics from your context (the lesson step and its "
+        "caption, the code line running, the values on screen). 'Add this step' is a card on that step: `card`, "
+        "`text` the step's title, `prompt` its specifics. "
         "After calling it, reply in one short sentence at most: the notebook shows the result."),
     parameters=types.Schema(
         type="OBJECT",
@@ -524,6 +528,13 @@ NOTEBOOK_TOOL_DECL = types.FunctionDeclaration(
                     "(math allowed), complete. ask: the question's prompt (markdown). animate/card: the topic. "
                     "next_question: the student's direction if any (a topic, a concept), else empty. keep: empty.")),
             "title": types.Schema(type="STRING", description="note/keep: an optional short title for the cell."),
+            "prompt": types.Schema(
+                type="STRING",
+                description=(
+                    "explain/card/next_question/animate: your instructions to the expert that writes it, with the "
+                    "specifics it can't see: what exactly to cover, and what the student is looking at (the lesson "
+                    "step and its caption, the code line running, the values on screen). Empty when the topic is "
+                    "general.")),
             "kind": types.Schema(type="STRING", enum=["any", "single", "multiple", "free"],
                                  description="next_question: a kind the student asked for. ask: multiple when more "
                                              "than one option is correct (otherwise inferred)."),

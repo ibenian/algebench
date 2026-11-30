@@ -198,6 +198,9 @@ notebook(action="ask", text="What is sum(nums[2..5])?", options=["19", "23", "15
 notebook(action="keep", what="animation")
 notebook(action="animate", text="Building the prefix array for [3, 1, 4]")
 notebook(action="card", text="Sliding window")
+notebook(action="card", text="Range sums from running totals",
+         prompt="This lesson step: build_prefix on nums = [3, 1, 4, 1, 5, 9, 2, 6], at line 3 (for k, x in "
+                "enumerate(nums)); prefix so far [0, 3, 4]; caption: Extend the running total.")
 notebook(action="next_question", text="prefix sums", kind="single")
 ```
 
@@ -212,6 +215,10 @@ thing), and when they explore there ("quiz me", a question to explore while it i
 - **What is on screen:** `keep` adds the animation (or, with `what="diagram"` or none showing, the structure diagram)
   as it is; `animate` makes a new animation of a topic.
 - **Experts' content:** `card` (a cheat sheet) and `next_question` (adaptive); never write those yourself.
+- **`prompt`:** the experts can't see the screen. When the student means what they are looking at ("add this step",
+  "quiz me on this"), pass `prompt` to `explain`, `card`, `next_question` or `animate` with the specifics from your
+  context: the lesson step and its caption, the code line running, the values on screen. "Add this step" is a `card`
+  titled with the step, its `prompt` those specifics.
 
 Then reply in one short sentence at most: the notebook shows the result.
 

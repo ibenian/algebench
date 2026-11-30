@@ -48412,6 +48412,7 @@ function nextQuestion(opts = {}) {
 			history: questionHistoryText(nb),
 			progress: fitLines(progressLines(ids, idx), 5500, "first", 200),
 			direction: (opts.direction ?? "").slice(0, 1e3),
+			focus: (opts.focus ?? "").slice(0, 4e3),
 			kind: opts.kind ?? "any"
 		});
 		const q = r.question;
@@ -48458,6 +48459,7 @@ function explain(text, opts = {}) {
 		const r = await call("notebook_explain", {
 			question: text.slice(0, 2e3),
 			form,
+			focus: (opts.focus ?? "").slice(0, 4e3),
 			working_context: workingContextText(nb),
 			scope: scope.text,
 			scope_ids: scope.ids
@@ -48608,14 +48610,14 @@ function showNotebook() {
 }
 /** The chat agent's `notebook` tool: the same operations the tab's buttons run. */
 /** An animation made now on `topic` (the structure-animation expert), over the diagram on screen if there is one. */
-function animateTopic(topic) {
+function animateTopic(topic, focus = "") {
 	return run$1("animate", "Animating…", async () => {
 		await ensureNotebook();
 		const shown = shownDiagram();
 		const structure = shown?.diagram;
 		const animation = animationOf(await call("structure_animation", {
 			topic: topic.slice(0, 1e3),
-			context: shown?.path ? `The diagram on screen is of ${shown.path}.` : "",
+			context: [focus ? `What the student is looking at: ${focus}` : "", shown?.path ? `The diagram on screen is of ${shown.path}.` : ""].filter(Boolean).join("\n").slice(0, 8e3),
 			...structure ? { structure } : {}
 		}), structure);
 		if (!animation) throw new Error("No animation came back.");
@@ -48665,19 +48667,24 @@ async function runNotebookTool(args) {
 		"multiple",
 		"free"
 	].includes(String(args.kind)) ? args.kind : "any";
+	const focus = String(args.prompt ?? "").trim().slice(0, 4e3);
 	showNotebook();
 	switch (String(args.action ?? "")) {
 		case "next_question":
 			await nextQuestion({
 				direction: text,
-				kind
+				kind,
+				focus
 			});
 			break;
 		case "card":
-			if (text) await explain(text, { form: "card" });
+			if (text) await explain(text, {
+				form: "card",
+				focus
+			});
 			break;
 		case "explain":
-			if (text) await explain(text);
+			if (text) await explain(text, { focus });
 			break;
 		case "record_question":
 			if (text) await addCell({
@@ -48703,7 +48710,7 @@ async function runNotebookTool(args) {
 			break;
 		}
 		case "animate":
-			if (text) await animateTopic(text);
+			if (text) await animateTopic(text, focus);
 			break;
 		case "keep": await keepShown(String(args.what ?? ""), title);
 	}
