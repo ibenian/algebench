@@ -5,12 +5,14 @@
  */
 import type { Cell } from './model.js';
 
-/** `evaluation`: only the evaluation of a question (it just arrived). */
-export type SpeechPart = 'all' | 'evaluation';
+/** `evaluation`: only the evaluation of a question (it just arrived). `animation`: play the cell's (last) animation card,
+ *  which speaks for itself; nothing to read. */
+export type SpeechPart = 'all' | 'evaluation' | 'animation';
 
 const VERDICT = {correct: 'Correct.', partial: 'Partly right.', incorrect: 'Not quite.'} as const;
 
 export function cellSpeech(c: Cell, part: SpeechPart = 'all'): string {
+    if (part === 'animation') return '';
     switch (c.type) {
         case 'student': return `You asked: ${c.text}`;
         case 'text': return [c.title ? `${c.title}.` : '', c.markdown].filter(Boolean).join('\n\n');

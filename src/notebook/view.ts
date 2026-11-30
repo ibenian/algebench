@@ -8,13 +8,15 @@
 import { renderMarkdown, makeAiAskButton } from '/labels.js';
 import { renderStructure } from '/structure/view.js';
 import { planAnimation } from '/structure/animation.js';
-import { openAnimationOverlay } from '/structure/animation-present.js';
+import { openAnimationOverlay, replayAnimation, type AnimationOverlay } from '/structure/animation-present.js';
 import { highlightCode, lineTokens, paintTokens } from '/code-highlight.js';
 import { searchNotebooks, sourceSummary, type Cell, type Notebook, type Visual } from './model.js';
 import { cellSpeech, type SpeechPart } from './speech.js';
+import type { ConceptProgress } from './progress.js';
+import { openConcept, toggleGlobalExplorer } from '/graph-explorer/knowledge-app.js';
 import {
     NOTEBOOK_EVENT, NOTEBOOK_SHOW_EVENT, activeNotebook, animateCell, busyOps, clearNotebookError, createNotebook, deleteNotebook, goToSource,
-    initNotebooks, listNotebooks, nextQuestion, notebookError, openNotebook, removeCell, renameActive, resetAnswer, setWorking, submitAnswer,
+    conceptLabel, conceptProgress, scopeInfo, type ScopeInfo, initNotebooks, listNotebooks, nextQuestion, notebookError, openNotebook, removeCell, renameActive, resetAnswer, setWorking, submitAnswer,
 } from './ops.js';
 
 const TYPE_LABEL: Record<Cell['type'], string> = {
@@ -33,6 +35,85 @@ let empty: HTMLElement;
 const drawn = new Map<string, {el: HTMLElement; sig: string}>();
 let drawnFor: string | null = null;
 let speakAll: HTMLButtonElement;
+let scopeBtn: HTMLButtonElement;
+let scopePop: HTMLElement | null = null;
+let scopeKey = '';
+
+// ── Scope ──
+
+function scopeLabel(s: ScopeInfo): string {
+    if (s.source === 'none') return 'no scope';
+    const n = s.ids.length + s.omitted;
+    if (s.mode === 'route' && s.stops?.length) return `route ${s.stops.map(x => x.label).join(' → ')} (${n})`;
+    if (s.mode === 'selection' && s.focus && s.selected) return `${s.focus.label} · ${s.selected.label}${n > 2 ? ` +${n - 2}` : ''}`;
+    if (s.focus) return `${s.focus.label}${n > 1 ? ` +${n - 1}` : ''}`;
+    return s.source === 'lesson' ? `this lesson's ${n} concepts` : `${n} concepts`;
+}
+
+function paintScope(): void {
+    const s = scopeInfo();
+    const key = JSON.stringify([s.source, s.mode, s.focus?.id, s.selected?.id, s.stops?.map(x => x.id), s.ids, s.omitted, s.graph]);
+    if (key === scopeKey) return;
+    scopeKey = key;
+    scopeBtn.textContent = `🎯 ${scopeLabel(s)}`;
+    scopeBtn.title = 'What Next question explores (click for the concepts, and how to change it)';
+    if (scopePop) fillScope(scopePop);
+}
+
+function toggleScope(): void {
+    if (scopePop) { scopePop.remove();scopePop = null;return; }
+    scopePop = h('div', 'nb-scope-pop');scopePop.setAttribute('role', 'dialog');scopePop.setAttribute('aria-label', 'Exploration scope');
+    fillScope(scopePop);
+    scopeBtn.after(scopePop);
+    const close = (e: MouseEvent) => {
+        if (scopePop && !scopePop.contains(e.target as Node) && e.target !== scopeBtn) { scopePop.remove();scopePop = null;document.removeEventListener('click', close); }
+    };
+    setTimeout(() => document.addEventListener('click', close));
+}
+
+function fillScope(pop: HTMLElement): void {
+    const s = scopeInfo();
+    const graph = s.graph?.lesson ? 'the lesson\'s Knowledge Graph' : 'the Knowledge Graph';
+    const why = s.source === 'graph'
+        ? s.mode === 'route'
+            ? `The route picked in ${graph}${s.stops?.length ? `, **${s.stops.map(x => x.label).join(' → ')}**,` : ''} and every concept along it${s.focus ? `, with the focus, **${s.focus.label}**` : ''}.`
+            : s.mode === 'selection'
+            ? `The focus in ${graph}, **${s.focus?.label ?? ''}**, with the concept selected there${s.selected ? `, **${s.selected.label}**,` : ''} and the concepts highlighted around it.`
+            : s.mode === 'focus'
+                ? `The focus in ${graph}: **${s.focus?.label ?? ''}**${s.graph?.lesson && !s.graph.open ? ' (it follows the lesson as you move through its steps)' : ''}.`
+                : `What ${graph} shows (it has no focus).`
+        : s.source === 'lesson' ? 'All of this lesson\'s concepts (no Knowledge Graph view to narrow them).'
+        : 'No concepts: questions come from what you ask for and what the notebook holds.';
+    const how = [
+        '- **Click a concept** in the Knowledge Graph: it and the concepts highlighted around it join the focus.',
+        '- **Shift- or ⌘-click concepts** to pick a route: every concept along it joins.',
+        '- **Click the empty canvas** to drop the selection or the route: only the focus stays.',
+        '- **Focus another concept**, or **move** to another step: the focus follows.',
+        '- **Ask in the chat** for a topic ("quiz me on prefix sums"): your words steer the next question.',
+    ].join('\n');
+    pop.replaceChildren();
+    pop.append(h('div', 'nb-scope-title', 'Next question explores'), markdown(why));
+    const list = h('div', 'nb-scope-list');
+    pop.append(list);
+    const draw = (progress: Map<string, ConceptProgress>) => {
+        list.replaceChildren(...s.ids.map(id => {
+            const p = progress.get(id);
+            const chip = h('span', 'nb-scope-chip', conceptLabel(id));
+            chip.title = id;
+            const m = h('span', 'nb-scope-mastery', !p || !p.evaluated ? (p?.exposures ? 'seen' : 'new') : `${Math.round((p.mastery ?? 0) * 100)}%`);
+            m.title = !p || !p.evaluated ? (p?.exposures ? `Seen ${p.exposures}×, not evaluated yet` : 'Not explored yet') : `Mastery ${Math.round((p.mastery ?? 0) * 100)}% from ${p.evaluated} evaluated answer(s)`;
+            chip.append(m);
+            return chip;
+        }));
+        if (s.omitted) list.append(h('span', 'nb-scope-more', `+${s.omitted} more not sent`));
+    };
+    draw(new Map());
+    void conceptProgress(s.ids).then(draw, () => undefined);
+    pop.append(h('div', 'nb-scope-title', 'To change it'), markdown(how));
+    pop.append(button('nb-link', '🔗 Open the Knowledge Graph', 'Open the Knowledge Graph on this scope\'s concept', () => {
+        if (s.focus) void openConcept(s.focus.id, 'popup');else void toggleGlobalExplorer();
+    }));
+}
 
 // ── Speech ──
 // The chat's speech path (algebenchSpeakText), as its own speaker `notebook`: one voice at a time, whoever speaks last
@@ -50,6 +131,23 @@ let queue: {id: string; part: SpeechPart}[] = [];
 let queueAt = 0;
 /** The evaluation each question cell had when last drawn: a new one is read when it arrives. */
 const evaluated = new Map<string, string | undefined>();
+/** Each animation card drawn in a cell, by its box: auto-speak plays a new one. */
+const animCards = new WeakMap<HTMLElement, AnimationOverlay>();
+/** The card auto-speak is playing (its own voice is ours, not another speaker's). */
+let playingCard: AnimationOverlay | null = null;
+/** A cell's last animation card, to play. */
+const cardOf = (id: string): AnimationOverlay | null => {
+    const boxes = drawn.get(id)?.el.querySelectorAll<HTMLElement>('.nb-animation');
+    const box = boxes?.[boxes.length - 1];
+    const o = box ? animCards.get(box) : undefined;
+    return o && !o.closed ? o : null;
+};
+/** Whether an item has something to say or play. */
+const hasSpeech = (it: {id: string; part: SpeechPart}): boolean => {
+    if (it.part === 'animation') return !!cardOf(it.id);
+    const c = activeNotebook()?.cells.find(x => x.id === it.id);
+    return !!c && !!cellSpeech(c, it.part);
+};
 
 let speakPoll = 0;
 /** Each cell's speaker as the chat's are drawn (msg-speak-btn): idle, loading (fetching the speech), active (playing). */
@@ -79,15 +177,23 @@ function markSpeaking(id: string | null): void {
 /** Read `items` in turn: a new run, which ends the one before it (the last speech started wins). */
 function speak(items: {id: string; part: SpeechPart}[]): void {
     // Nothing to say (a diagram, code): what is speaking goes on.
-    const cells = activeNotebook()?.cells ?? [];
-    if (!items.some(it => { const c = cells.find(x => x.id === it.id);return !!c && !!cellSpeech(c, it.part); })) return;
+    if (!items.some(hasSpeech)) return;
     const mine = ++run;
+    if (playingCard) { playingCard.el.querySelector<HTMLButtonElement>('.sv-anim-play')?.click();playingCard = null; }
     queue = items;queueAt = 0;
     const next = () => {
         if (mine !== run) return;
         const nb = activeNotebook();
         while (queueAt < queue.length) {
             const item = queue[queueAt++]!;
+            if (item.part === 'animation') {
+                // An animation, played on its card (frames and its own words), the run going on when it is done.
+                const o = cardOf(item.id);
+                if (!o) continue;
+                markSpeaking(item.id);playingCard = o;
+                void replayAnimation(o).finally(() => { if (playingCard === o) playingCard = null;next(); });
+                return;
+            }
             const cell = nb?.cells.find(c => c.id === item.id);
             const text = cell ? cellSpeech(cell, item.part) : '';
             if (!text) continue;
@@ -100,9 +206,21 @@ function speak(items: {id: string; part: SpeechPart}[]): void {
     next();
 }
 
+/** Cells added by one operation arrive in quick succession (an explanation, its diagram, its animation): gathered for
+ *  a moment and spoken as one run, so the last of them doesn't cut off the first. */
+let autoBatch: {id: string; part: SpeechPart}[] = [];
+let autoTimer = 0;
+function autoSpeak(items: {id: string; part: SpeechPart}[]): void {
+    autoBatch.push(...items);
+    clearTimeout(autoTimer);
+    autoTimer = window.setTimeout(() => { const b = autoBatch;autoBatch = [];speak(b); }, 350);
+}
+
 function stopSpeaking(): void {
     const was = speakingId;
-    run++;queue = [];markSpeaking(null);
+    run++;queue = [];autoBatch = [];clearTimeout(autoTimer);
+    if (playingCard) { playingCard.el.querySelector<HTMLButtonElement>('.sv-anim-play')?.click();playingCard = null; }
+    markSpeaking(null);
     if (was) window.algebenchStopTTS?.();
 }
 
@@ -123,9 +241,11 @@ function paintPending(): void {
     if (!pending) {
         pending = h('section', 'nb-cell nb-pending');
         pending.setAttribute('role', 'status');
-        pending.append(h('div', 'nb-busy'));
+        // The chat's thinking dots (chat-loading), then what is being written.
+        const dots = h('div', 'chat-loading');dots.innerHTML = '<span></span><span></span><span></span>';
+        pending.append(dots, h('span', 'nb-pending-label'));
     }
-    pending.querySelector('.nb-busy')!.textContent = label;
+    pending.querySelector('.nb-pending-label')!.textContent = label;
     if (list.lastElementChild !== pending) list.append(pending);
     if (fresh) revealCell(pending);
 }
@@ -170,7 +290,15 @@ export function setupNotebook(): void {
     head.append(title, speakAll);
     // Next question at the bottom, where the question it writes will appear.
     const foot = h('div', 'nb-foot');
-    foot.append(nextBtn);
+    // What Next question explores: always in sight, and how to change it, one click away.
+    scopeBtn = button('nb-scope', '', '', () => toggleScope());
+    scopeBtn.setAttribute('aria-haspopup', 'dialog');
+    foot.append(nextBtn, scopeBtn);
+    paintScope();
+    // The scope follows the graph (a focus, Local/Global, an expansion) and the lesson (a step, a scene).
+    let scopeTimer = 0;
+    const later = () => { clearTimeout(scopeTimer);scopeTimer = window.setTimeout(paintScope, 150); };
+    for (const ev of ['algebench:kgchange', 'algebench:navchange', 'algebench:lessonload', 'algebench:stepchange']) window.addEventListener(ev, later);
     status = h('div', 'nb-status');status.setAttribute('role', 'status');
     list = h('div', 'nb-cells');
     empty = h('div', 'nb-empty');
@@ -179,7 +307,9 @@ export function setupNotebook(): void {
     window.addEventListener(NOTEBOOK_SHOW_EVENT, show);
     // Another voice took the page (the chat, a walk-through, an animation): this run is over.
     window.addEventListener('algebench:voice', e => {
-        if ((e as CustomEvent<{owner?: string}>).detail?.owner !== 'notebook' && speakingId) { run++;queue = [];markSpeaking(null); }
+        const owner = (e as CustomEvent<{owner?: string}>).detail?.owner;
+        if (owner === 'animation' && playingCard) return;   // the card auto-speak is playing
+        if (owner !== 'notebook' && speakingId) { run++;queue = [];playingCard = null;markSpeaking(null); }
     });
     void initNotebooks();
     paint();
@@ -234,13 +364,18 @@ function paint(): void {
             if (d) d.el.replaceWith(el);else if (!opening) added = el;
             if (readAloud && !opening) {
                 // Reading aloud: a new cell is read when it comes; a question's evaluation, when it arrives.
-                const ev = c.type === 'question' ? c.evaluation?.id : undefined;
-                if (!d) toRead.push({id: c.id, part: 'all'});
-                else if (ev && evaluated.get(c.id) !== ev) toRead.push({id: c.id, part: 'evaluation'});
+                const ev = c.type === 'question' && c.evaluation ? `${c.evaluation.id}${c.evaluation.visual?.animation ? '+a' : ''}` : undefined;
+                const was = evaluated.get(c.id);
+                if (!d) toRead.push({id: c.id, part: c.type === 'animation' ? 'animation' : 'all'});
+                else if (ev && was !== ev) {
+                    // A new evaluation is read, then its animation played; an animation added to it later, played.
+                    if (!was || was.split('+')[0] !== ev.split('+')[0]) toRead.push({id: c.id, part: 'evaluation'});
+                    if (ev.endsWith('+a')) toRead.push({id: c.id, part: 'animation'});
+                }
             }
             d = {el, sig};drawn.set(c.id, d);
         }
-        if (c.type === 'question') evaluated.set(c.id, c.evaluation?.id);
+        if (c.type === 'question') evaluated.set(c.id, c.evaluation ? `${c.evaluation.id}${c.evaluation.visual?.animation ? '+a' : ''}` : undefined);
         d.el.classList.toggle('nb-speaking', c.id === speakingId);
         d.el.classList.toggle('working', c.id === nb.workingCellId);
         const tag = d.el.querySelector<HTMLButtonElement>('.nb-working-tag');
@@ -250,7 +385,7 @@ function paint(): void {
     }
     if (added) revealCell(added);
     paintSpeakButtons();
-    if (toRead.length) speak(toRead);
+    if (toRead.length) autoSpeak(toRead);
     paintPending();
 }
 
@@ -397,7 +532,7 @@ function visual(v: Visual): HTMLElement {
     if (v.animation) {
         const a = h('div', 'nb-animation');
         box.append(a);
-        try { openAnimationOverlay(a, planAnimation(v.animation), () => undefined, {embedded: true}); } catch (e) { a.textContent = `The animation could not be played (${(e as Error).message}).`; }
+        try { animCards.set(a, openAnimationOverlay(a, planAnimation(v.animation), () => undefined, {embedded: true})); } catch (e) { a.textContent = `The animation could not be played (${(e as Error).message}).`; }
     }
     return box;
 }

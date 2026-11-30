@@ -41450,6 +41450,7 @@ var VERDICT = {
 	incorrect: "Not quite."
 };
 function cellSpeech(c, part = "all") {
+	if (part === "animation") return "";
 	switch (c.type) {
 		case "student": return `You asked: ${c.text}`;
 		case "text": return [c.title ? `${c.title}.` : "", c.markdown].filter(Boolean).join("\n\n");
@@ -41469,345 +41470,6 @@ function cellSpeech(c, part = "all") {
 		}
 		default: return "";
 	}
-}
-//#endregion
-//#region src/view-state.ts
-var CAM_DECIMALS = 4;
-var DEFAULT_UP = [
-	0,
-	1,
-	0
-];
-var CV_MAX_LEN = 64;
-/** The Code tab's views (code-panel.ts), as `?code=` names them. */
-var CODE_VIEWS = [
-	"files",
-	"tree",
-	"structure",
-	"animation"
-];
-/** Round to `dp` decimals and stringify, dropping trailing zeros. */
-function fmtNum(n, dp = CAM_DECIMALS) {
-	if (!Number.isFinite(n)) return "0";
-	const f = Math.pow(10, dp);
-	return String(Math.round(n * f) / f);
-}
-function encMin(v) {
-	return encodeURIComponent(String(v)).replace(/%2C/gi, ",").replace(/%7E/gi, "~");
-}
-function buildQuery(pairs) {
-	return pairs.filter(([, v]) => v !== void 0 && v !== null && v !== "").map(([k, v]) => `${k}=${encMin(v)}`).join("&");
-}
-/**
-* Stable slug from a human title: lowercase, non-alphanumerics -> '-',
-* collapse/trim hyphens. Empty input yields ''.
-*/
-function slugify(title) {
-	return String(title == null ? "" : title).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
-}
-/**
-* Deterministic, collision-free ids for an array of {id?, title?} — how the
-* `sc=` / `st=` / `ps=` params resolve (id -> slug(title) -> index). Mirrored by
-* `build_ids` in backend/lesson_ids.py.
-*/
-function buildIds(items, titleKey) {
-	const used = /* @__PURE__ */ new Set();
-	return (items || []).map((it, i) => {
-		let base = it && it.id ? String(it.id) : slugify(it && it[titleKey]);
-		if (!base) base = String(i);
-		let id = base, n = 2;
-		while (used.has(id)) id = `${base}-${n++}`;
-		used.add(id);
-		return id;
-	});
-}
-/** Encode camera to compact `px,py,pz,tx,ty,tz[,ux,uy,uz]` (data-space). */
-function encodeCamera(cam) {
-	if (!cam || !Array.isArray(cam.position) || !Array.isArray(cam.target)) return "";
-	const p = cam.position, t = cam.target;
-	const nums = [
-		p[0],
-		p[1],
-		p[2],
-		t[0],
-		t[1],
-		t[2]
-	];
-	const up = Array.isArray(cam.up) ? cam.up : null;
-	if (up && !(up[0] === DEFAULT_UP[0] && up[1] === DEFAULT_UP[1] && up[2] === DEFAULT_UP[2])) nums.push(up[0], up[1], up[2]);
-	return nums.map((n) => fmtNum(Number(n))).join(",");
-}
-/** Decode `px,py,pz,tx,ty,tz[,ux,uy,uz]` back to a camera object, or null. */
-function decodeCamera(str) {
-	if (!str) return null;
-	const segs = String(str).split(",");
-	if (segs.length !== 6 && segs.length !== 9) return null;
-	if (segs.some((s) => s.trim() === "")) return null;
-	const parts = segs.map(Number);
-	if (parts.some((n) => !Number.isFinite(n))) return null;
-	const cam = {
-		position: [
-			parts[0],
-			parts[1],
-			parts[2]
-		],
-		target: [
-			parts[3],
-			parts[4],
-			parts[5]
-		]
-	};
-	if (parts.length === 9) cam.up = [
-		parts[6],
-		parts[7],
-		parts[8]
-	];
-	return cam;
-}
-/** Serialize a ViewState to a query string (no leading '?'). */
-function serializeViewState(vs) {
-	if (!vs) return "";
-	const pairs = [];
-	if (vs.builtin) pairs.push(["builtin", vs.builtin]);
-	else if (vs.scene) pairs.push(["scene", vs.scene]);
-	if (vs.view && vs.view !== "scene") pairs.push(["view", vs.view]);
-	if (vs.panel && vs.panel !== "doc") pairs.push(["panel", vs.panel]);
-	if (vs.code && CODE_VIEWS.includes(vs.code)) pairs.push(["code", vs.code]);
-	if (vs.pp) pairs.push(["pp", "1"]);
-	if (vs.dock === true) pairs.push(["dock", "1"]);
-	if (vs.sc != null && vs.sc !== "") pairs.push(["sc", vs.sc]);
-	if (vs.st != null && vs.st !== "") pairs.push(["st", vs.st]);
-	if (vs.pf != null && vs.pf !== "") pairs.push(["pf", vs.pf]);
-	if (vs.ps != null && vs.ps !== "") pairs.push(["ps", vs.ps]);
-	if (vs.fa != null && vs.fa !== "") pairs.push(["fa", vs.fa]);
-	if (Array.isArray(vs.nodes) && vs.nodes.length) pairs.push(["nodes", vs.nodes.map((id) => String(id)).join(",")]);
-	if (vs.sliders && typeof vs.sliders === "object") {
-		const packed = Object.entries(vs.sliders).filter(([, val]) => Number.isFinite(Number(val))).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([id, val]) => `${id}~${fmtNum(Number(val))}`).join(",");
-		if (packed) pairs.push(["sl", packed]);
-	}
-	if (vs.cv) pairs.push(["cv", vs.cv]);
-	if (vs.proj && vs.proj !== "perspective") pairs.push(["proj", vs.proj]);
-	if (Number.isFinite(vs.oz)) pairs.push(["oz", fmtNum(vs.oz)]);
-	if (vs.cam) {
-		const enc = encodeCamera(vs.cam);
-		if (enc) pairs.push(["cam", enc]);
-	}
-	return buildQuery(pairs);
-}
-/** Parse a query string (or URLSearchParams) into a ViewState. */
-function parseViewState(search) {
-	let params;
-	if (search instanceof URLSearchParams) params = search;
-	else {
-		const s = String(search == null ? "" : search).replace(/^\?/, "");
-		params = new URLSearchParams(s);
-	}
-	const vs = {};
-	const builtin = params.get("builtin");
-	const scene = params.get("scene");
-	if (builtin) vs.builtin = builtin;
-	else if (scene) vs.scene = scene;
-	const view = params.get("view");
-	if (view) vs.view = view;
-	const panel = params.get("panel");
-	if (panel) vs.panel = panel;
-	const code = params.get("code");
-	if (code) vs.code = CODE_VIEWS.includes(code) ? code : "files";
-	const aa = params.get("aa");
-	if (aa) vs.aa = String(aa).slice(0, 2e3);
-	const pa = params.get("pa");
-	if (pa && /^[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+$/.test(pa)) vs.pa = pa;
-	const pas = params.get("pas");
-	if (pas != null && /^\d{1,4}$/.test(pas)) vs.pas = Number(pas);
-	const pp = params.get("pp");
-	if (pp === "1" || pp === "true") vs.pp = true;
-	const dock = params.get("dock");
-	if (dock === "1" || dock === "true") vs.dock = true;
-	else if (dock === "0" || dock === "false") vs.dock = false;
-	const sc = params.get("sc");
-	const st = params.get("st");
-	const pf = params.get("pf");
-	const ps = params.get("ps");
-	if (sc) vs.sc = sc;
-	if (st) vs.st = st;
-	if (pf) vs.pf = pf;
-	if (ps) vs.ps = ps;
-	const fa = params.get("fa");
-	if (fa) vs.fa = String(fa).slice(0, 200);
-	const fax = params.get("fax");
-	if (fax) vs.fax = String(fax).slice(0, 1e3);
-	const nodes = params.get("nodes");
-	if (nodes) {
-		const ids = nodes.split(",").map((s) => s.trim()).filter(Boolean);
-		if (ids.length) vs.nodes = ids;
-	}
-	const sl = params.get("sl");
-	if (sl) {
-		const sliders = {};
-		for (const pair of sl.split(",")) {
-			const idx = pair.indexOf("~");
-			if (idx <= 0) continue;
-			const id = pair.slice(0, idx);
-			const val = Number(pair.slice(idx + 1));
-			if (id && Number.isFinite(val)) sliders[id] = val;
-		}
-		if (Object.keys(sliders).length) vs.sliders = sliders;
-	}
-	const cv = params.get("cv");
-	if (cv && cv.length <= CV_MAX_LEN) vs.cv = cv;
-	const proj = params.get("proj");
-	if (proj) vs.proj = proj;
-	const oz = params.get("oz");
-	if (oz != null && oz !== "") {
-		const n = Number(oz);
-		if (Number.isFinite(n)) vs.oz = n;
-	}
-	const cam = decodeCamera(params.get("cam"));
-	if (cam) vs.cam = cam;
-	return vs;
-}
-var NavStack = class {
-	constructor(max = 100) {
-		this.max = Math.max(1, max | 0);
-		this.entries = [];
-		this.cursor = -1;
-	}
-	/**
-	* Push a new entry after the cursor. Truncates any forward history
-	* (classic browser behavior). No-op if equal to the current entry.
-	* Enforces the max size by dropping the oldest entries.
-	* @returns true if an entry was added.
-	*/
-	push(entry) {
-		if (this.cursor >= 0 && this.entries[this.cursor] === entry) return false;
-		this.entries.length = this.cursor + 1;
-		this.entries.push(entry);
-		this.cursor = this.entries.length - 1;
-		if (this.entries.length > this.max) {
-			const overflow = this.entries.length - this.max;
-			this.entries.splice(0, overflow);
-			this.cursor -= overflow;
-		}
-		return true;
-	}
-	/** Replace the current entry in place (or seed the stack if empty). */
-	replace(entry) {
-		if (this.cursor < 0) {
-			this.entries = [entry];
-			this.cursor = 0;
-		} else this.entries[this.cursor] = entry;
-	}
-	canBack() {
-		return this.cursor > 0;
-	}
-	canForward() {
-		return this.cursor >= 0 && this.cursor < this.entries.length - 1;
-	}
-	/** Move cursor back one; returns the new current entry or null. */
-	back() {
-		if (!this.canBack()) return null;
-		this.cursor -= 1;
-		return this.entries[this.cursor];
-	}
-	/** Move cursor forward one; returns the new current entry or null. */
-	forward() {
-		if (!this.canForward()) return null;
-		this.cursor += 1;
-		return this.entries[this.cursor];
-	}
-	/**
-	* Sync the cursor to a known entry (used on popstate where the browser,
-	* not us, moved). Picks the nearest matching index to the current cursor.
-	* @returns true if found.
-	*/
-	syncTo(entry) {
-		if (this.cursor >= 0 && this.entries[this.cursor] === entry) return true;
-		let best = -1, bestDist = Infinity;
-		for (let i = 0; i < this.entries.length; i++) if (this.entries[i] === entry) {
-			const d = Math.abs(i - this.cursor);
-			if (d < bestDist) {
-				bestDist = d;
-				best = i;
-			}
-		}
-		if (best >= 0) {
-			this.cursor = best;
-			return true;
-		}
-		return false;
-	}
-	current() {
-		return this.cursor >= 0 ? this.entries[this.cursor] : null;
-	}
-	getStack() {
-		return this.entries.slice();
-	}
-	getCursor() {
-		return this.cursor;
-	}
-	get size() {
-		return this.entries.length;
-	}
-};
-//#endregion
-//#region src/nav-history.ts
-var stack = new NavStack(100);
-var _applyingFromHistory = false;
-/** True while a popstate-driven apply is in flight (guards push loops). */
-function isApplyingFromHistory() {
-	return _applyingFromHistory;
-}
-function urlFor(query) {
-	const path = window.location.pathname;
-	const hash = window.location.hash || "";
-	return path + (query ? "?" + query : "") + hash;
-}
-/**
-* Push a new history entry for a discrete navigation (scene/step/proof step).
-* No-op while applying from history, or when identical to the current URL.
-*/
-function pushView(vs) {
-	if (_applyingFromHistory) return;
-	const query = serializeViewState(vs);
-	if (query === window.location.search.replace(/^\?/, "")) return;
-	stack.push(query);
-	try {
-		window.history.pushState({ vs: query }, "", urlFor(query));
-	} catch (_) {}
-}
-/**
-* Rewrite the current URL in place (selection / sliders / camera capture).
-* Does not create a history entry.
-*/
-function replaceView(vs) {
-	if (_applyingFromHistory) return;
-	const query = serializeViewState(vs);
-	if (query === window.location.search.replace(/^\?/, "")) return;
-	stack.replace(query);
-	try {
-		window.history.replaceState({ vs: query }, "", urlFor(query));
-	} catch (_) {}
-}
-/**
-* Install the browser back/forward handler. `applyFn(vs, {fromHistory:true})`
-* is invoked with the parsed ViewState for the URL the browser navigated to.
-*/
-function setupPopstateListener(applyFn) {
-	window.addEventListener("popstate", (e) => {
-		const query = e.state && e.state.vs != null ? e.state.vs : window.location.search.replace(/^\?/, "");
-		stack.syncTo(query);
-		const vs = parseViewState(query);
-		_applyingFromHistory = true;
-		Promise.resolve().then(() => applyFn(vs, { fromHistory: true })).catch((err) => console.error("popstate apply failed:", err)).finally(() => {
-			_applyingFromHistory = false;
-		});
-	});
-}
-function getStack() {
-	return stack.getStack();
-}
-function getCursor() {
-	return stack.getCursor();
 }
 //#endregion
 //#region src/lesson-picker.ts
@@ -42197,6 +41859,202 @@ var LessonPicker = class {
 		});
 	}
 };
+//#endregion
+//#region src/view-state.ts
+var CAM_DECIMALS = 4;
+var DEFAULT_UP = [
+	0,
+	1,
+	0
+];
+var CV_MAX_LEN = 64;
+/** The Code tab's views (code-panel.ts), as `?code=` names them. */
+var CODE_VIEWS = [
+	"files",
+	"tree",
+	"structure",
+	"animation"
+];
+/** Round to `dp` decimals and stringify, dropping trailing zeros. */
+function fmtNum(n, dp = CAM_DECIMALS) {
+	if (!Number.isFinite(n)) return "0";
+	const f = Math.pow(10, dp);
+	return String(Math.round(n * f) / f);
+}
+function encMin(v) {
+	return encodeURIComponent(String(v)).replace(/%2C/gi, ",").replace(/%7E/gi, "~");
+}
+function buildQuery(pairs) {
+	return pairs.filter(([, v]) => v !== void 0 && v !== null && v !== "").map(([k, v]) => `${k}=${encMin(v)}`).join("&");
+}
+/**
+* Stable slug from a human title: lowercase, non-alphanumerics -> '-',
+* collapse/trim hyphens. Empty input yields ''.
+*/
+function slugify(title) {
+	return String(title == null ? "" : title).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+}
+/**
+* Deterministic, collision-free ids for an array of {id?, title?} — how the
+* `sc=` / `st=` / `ps=` params resolve (id -> slug(title) -> index). Mirrored by
+* `build_ids` in backend/lesson_ids.py.
+*/
+function buildIds(items, titleKey) {
+	const used = /* @__PURE__ */ new Set();
+	return (items || []).map((it, i) => {
+		let base = it && it.id ? String(it.id) : slugify(it && it[titleKey]);
+		if (!base) base = String(i);
+		let id = base, n = 2;
+		while (used.has(id)) id = `${base}-${n++}`;
+		used.add(id);
+		return id;
+	});
+}
+/** Encode camera to compact `px,py,pz,tx,ty,tz[,ux,uy,uz]` (data-space). */
+function encodeCamera(cam) {
+	if (!cam || !Array.isArray(cam.position) || !Array.isArray(cam.target)) return "";
+	const p = cam.position, t = cam.target;
+	const nums = [
+		p[0],
+		p[1],
+		p[2],
+		t[0],
+		t[1],
+		t[2]
+	];
+	const up = Array.isArray(cam.up) ? cam.up : null;
+	if (up && !(up[0] === DEFAULT_UP[0] && up[1] === DEFAULT_UP[1] && up[2] === DEFAULT_UP[2])) nums.push(up[0], up[1], up[2]);
+	return nums.map((n) => fmtNum(Number(n))).join(",");
+}
+/** Decode `px,py,pz,tx,ty,tz[,ux,uy,uz]` back to a camera object, or null. */
+function decodeCamera(str) {
+	if (!str) return null;
+	const segs = String(str).split(",");
+	if (segs.length !== 6 && segs.length !== 9) return null;
+	if (segs.some((s) => s.trim() === "")) return null;
+	const parts = segs.map(Number);
+	if (parts.some((n) => !Number.isFinite(n))) return null;
+	const cam = {
+		position: [
+			parts[0],
+			parts[1],
+			parts[2]
+		],
+		target: [
+			parts[3],
+			parts[4],
+			parts[5]
+		]
+	};
+	if (parts.length === 9) cam.up = [
+		parts[6],
+		parts[7],
+		parts[8]
+	];
+	return cam;
+}
+/** Serialize a ViewState to a query string (no leading '?'). */
+function serializeViewState(vs) {
+	if (!vs) return "";
+	const pairs = [];
+	if (vs.builtin) pairs.push(["builtin", vs.builtin]);
+	else if (vs.scene) pairs.push(["scene", vs.scene]);
+	if (vs.view && vs.view !== "scene") pairs.push(["view", vs.view]);
+	if (vs.panel && vs.panel !== "doc") pairs.push(["panel", vs.panel]);
+	if (vs.code && CODE_VIEWS.includes(vs.code)) pairs.push(["code", vs.code]);
+	if (vs.pp) pairs.push(["pp", "1"]);
+	if (vs.dock === true) pairs.push(["dock", "1"]);
+	if (vs.sc != null && vs.sc !== "") pairs.push(["sc", vs.sc]);
+	if (vs.st != null && vs.st !== "") pairs.push(["st", vs.st]);
+	if (vs.pf != null && vs.pf !== "") pairs.push(["pf", vs.pf]);
+	if (vs.ps != null && vs.ps !== "") pairs.push(["ps", vs.ps]);
+	if (vs.fa != null && vs.fa !== "") pairs.push(["fa", vs.fa]);
+	if (Array.isArray(vs.nodes) && vs.nodes.length) pairs.push(["nodes", vs.nodes.map((id) => String(id)).join(",")]);
+	if (vs.sliders && typeof vs.sliders === "object") {
+		const packed = Object.entries(vs.sliders).filter(([, val]) => Number.isFinite(Number(val))).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([id, val]) => `${id}~${fmtNum(Number(val))}`).join(",");
+		if (packed) pairs.push(["sl", packed]);
+	}
+	if (vs.cv) pairs.push(["cv", vs.cv]);
+	if (vs.proj && vs.proj !== "perspective") pairs.push(["proj", vs.proj]);
+	if (Number.isFinite(vs.oz)) pairs.push(["oz", fmtNum(vs.oz)]);
+	if (vs.cam) {
+		const enc = encodeCamera(vs.cam);
+		if (enc) pairs.push(["cam", enc]);
+	}
+	return buildQuery(pairs);
+}
+/** Parse a query string (or URLSearchParams) into a ViewState. */
+function parseViewState(search) {
+	let params;
+	if (search instanceof URLSearchParams) params = search;
+	else {
+		const s = String(search == null ? "" : search).replace(/^\?/, "");
+		params = new URLSearchParams(s);
+	}
+	const vs = {};
+	const builtin = params.get("builtin");
+	const scene = params.get("scene");
+	if (builtin) vs.builtin = builtin;
+	else if (scene) vs.scene = scene;
+	const view = params.get("view");
+	if (view) vs.view = view;
+	const panel = params.get("panel");
+	if (panel) vs.panel = panel;
+	const code = params.get("code");
+	if (code) vs.code = CODE_VIEWS.includes(code) ? code : "files";
+	const aa = params.get("aa");
+	if (aa) vs.aa = String(aa).slice(0, 2e3);
+	const pa = params.get("pa");
+	if (pa && /^[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+$/.test(pa)) vs.pa = pa;
+	const pas = params.get("pas");
+	if (pas != null && /^\d{1,4}$/.test(pas)) vs.pas = Number(pas);
+	const pp = params.get("pp");
+	if (pp === "1" || pp === "true") vs.pp = true;
+	const dock = params.get("dock");
+	if (dock === "1" || dock === "true") vs.dock = true;
+	else if (dock === "0" || dock === "false") vs.dock = false;
+	const sc = params.get("sc");
+	const st = params.get("st");
+	const pf = params.get("pf");
+	const ps = params.get("ps");
+	if (sc) vs.sc = sc;
+	if (st) vs.st = st;
+	if (pf) vs.pf = pf;
+	if (ps) vs.ps = ps;
+	const fa = params.get("fa");
+	if (fa) vs.fa = String(fa).slice(0, 200);
+	const fax = params.get("fax");
+	if (fax) vs.fax = String(fax).slice(0, 1e3);
+	const nodes = params.get("nodes");
+	if (nodes) {
+		const ids = nodes.split(",").map((s) => s.trim()).filter(Boolean);
+		if (ids.length) vs.nodes = ids;
+	}
+	const sl = params.get("sl");
+	if (sl) {
+		const sliders = {};
+		for (const pair of sl.split(",")) {
+			const idx = pair.indexOf("~");
+			if (idx <= 0) continue;
+			const id = pair.slice(0, idx);
+			const val = Number(pair.slice(idx + 1));
+			if (id && Number.isFinite(val)) sliders[id] = val;
+		}
+		if (Object.keys(sliders).length) vs.sliders = sliders;
+	}
+	const cv = params.get("cv");
+	if (cv && cv.length <= CV_MAX_LEN) vs.cv = cv;
+	const proj = params.get("proj");
+	if (proj) vs.proj = proj;
+	const oz = params.get("oz");
+	if (oz != null && oz !== "") {
+		const n = Number(oz);
+		if (Number.isFinite(n)) vs.oz = n;
+	}
+	const cam = decodeCamera(params.get("cam"));
+	if (cam) vs.cam = cam;
+	return vs;
+}
 //#endregion
 //#region src/ui.ts
 var _sceneLoadingCount = 0;
@@ -42597,414 +42455,6 @@ function setupVideoExportControls() {
 	});
 	document.addEventListener("click", () => {
 		menu.classList.remove("open");
-	});
-}
-//#endregion
-//#region src/view-state-bridge.ts
-var bridgeState = state;
-var _applying = false;
-var _autoAskFired = false;
-/** True while applyViewState is driving the app (suppresses outbound sync). */
-function isApplyingViewState() {
-	return _applying || isApplyingFromHistory();
-}
-function sceneMaps(lesson) {
-	if (!lesson || !Array.isArray(lesson.scenes)) return {
-		sceneIds: [],
-		stepIds: []
-	};
-	return {
-		sceneIds: buildIds(lesson.scenes, "title"),
-		stepIds: lesson.scenes.map((sc) => buildIds(sc.steps || [], "title"))
-	};
-}
-function resolveIndex(token, ids) {
-	if (token == null) return -1;
-	const direct = ids.indexOf(token);
-	if (direct >= 0) return direct;
-	if (/^\d+$/.test(token)) {
-		const n = Number(token);
-		if (n >= 0 && n < ids.length) return n;
-	}
-	return -1;
-}
-function proofId(entry, index) {
-	return entry && entry.proof && entry.proof.id || slugify(entry && entry.proof && entry.proof.title) || `_idx_${index}`;
-}
-function proofStepIds(proof) {
-	return buildIds(proof && proof.steps || [], "label");
-}
-function currentBuiltin() {
-	const p = bridgeState.currentSceneSourcePath || "";
-	const m = /^\/scenes\/(.+)$/.exec(p);
-	return m ? decodeURIComponent(m[1]) : null;
-}
-function captureViewState({ includeCamera = false } = {}) {
-	const vs = {};
-	const cur = parseViewState(window.location.search);
-	if (cur.builtin) vs.builtin = cur.builtin;
-	else if (cur.scene) vs.scene = cur.scene;
-	const lesson = bridgeState.lessonSpec;
-	if (lesson && Array.isArray(lesson.scenes) && bridgeState.currentSceneIndex >= 0) {
-		const maps = sceneMaps(lesson);
-		vs.sc = maps.sceneIds[bridgeState.currentSceneIndex];
-		if (bridgeState.currentStepIndex >= 0) {
-			const stepIds = maps.stepIds[bridgeState.currentSceneIndex] || [];
-			if (stepIds[bridgeState.currentStepIndex] != null) vs.st = stepIds[bridgeState.currentStepIndex];
-		}
-	}
-	if (Array.isArray(bridgeState.proofSpec) && bridgeState.proofSpec.length && bridgeState.proofActiveIndex >= 0) {
-		const entry = bridgeState.proofSpec[bridgeState.proofActiveIndex];
-		if (entry && entry.proof) {
-			vs.pf = proofId(entry, bridgeState.proofActiveIndex);
-			if (bridgeState.proofStepIndex >= 0) {
-				const sIds = proofStepIds(entry.proof);
-				if (sIds[bridgeState.proofStepIndex] != null) vs.ps = sIds[bridgeState.proofStepIndex];
-			}
-		}
-	}
-	const view = window.__algebenchGraph && window.__algebenchGraph.getCurrentView ? window.__algebenchGraph.getCurrentView() : "scene";
-	if (view === "math") vs.view = "math";
-	if (view === "math" && window.__algebenchGraph && typeof window.__algebenchGraph.isDocked === "function" && window.__algebenchGraph.isDocked()) vs.dock = true;
-	const code = codePanelView();
-	if (code) vs.code = code;
-	const tab = document.querySelector(".panel-tab.active");
-	if (tab && tab.dataset.tab === "chat") vs.panel = "chat";
-	if (bridgeState.proofExpanded) vs.pp = true;
-	const sel = window.__algebenchGraph && window.__algebenchGraph.getSelection ? window.__algebenchGraph.getSelection() : [];
-	if (sel && sel.length) vs.nodes = sel;
-	if (window.__algebenchGraph && typeof window.__algebenchGraph.getFunctionAnalysisId === "function") {
-		const faId = window.__algebenchGraph.getFunctionAnalysisId();
-		if (faId) vs.fa = faId;
-	}
-	const sliders = {};
-	for (const [id, s] of Object.entries(bridgeState.sceneSliders || {})) {
-		if (!s || !Number.isFinite(s.value)) continue;
-		const def = Number.isFinite(s.default) ? s.default : null;
-		if (def == null || Math.abs(s.value - def) > 1e-6) sliders[id] = Number(fmtNum(s.value));
-	}
-	if (Object.keys(sliders).length) vs.sliders = sliders;
-	if (includeCamera) {
-		const activeBtn = document.querySelector(".cam-btn.active");
-		if (activeBtn && activeBtn.dataset.view) vs.cv = activeBtn.dataset.view;
-		if (bridgeState.currentProjection === "orthographic") {
-			vs.proj = "orthographic";
-			const c = bridgeState.camera;
-			if (c && c.isOrthographicCamera) {
-				const halfH = Math.abs((c.top - c.bottom) / (2 * (c.zoom || 1)));
-				if (halfH > 0) vs.oz = halfH;
-			}
-		}
-		if (bridgeState.camera && bridgeState.controls) vs.cam = {
-			position: worldCameraToData$1([
-				bridgeState.camera.position.x,
-				bridgeState.camera.position.y,
-				bridgeState.camera.position.z
-			]),
-			target: worldCameraToData$1([
-				bridgeState.controls.target.x,
-				bridgeState.controls.target.y,
-				bridgeState.controls.target.z
-			]),
-			up: [
-				bridgeState.camera.up.x,
-				bridgeState.camera.up.y,
-				bridgeState.camera.up.z
-			]
-		};
-	}
-	return vs;
-}
-async function applyViewState(vs, opts = {}) {
-	if (!vs) return;
-	_applying = true;
-	try {
-		let paLesson = false;
-		if (vs.builtin && vs.builtin !== currentBuiltin()) await loadBuiltinScene(vs.builtin);
-		else if (vs.scene && vs.scene !== bridgeState.currentSceneSourcePath) await loadSceneFromPath(vs.scene);
-		else if (vs.pa && !vs.builtin && !vs.scene && !opts.fromHistory) paLesson = await loadProofAsLesson(vs.pa);
-		const lesson = bridgeState.lessonSpec;
-		if (lesson && Array.isArray(lesson.scenes)) {
-			const maps = sceneMaps(lesson);
-			let sceneIdx = vs.sc != null ? resolveIndex(vs.sc, maps.sceneIds) : -1;
-			if (sceneIdx < 0 && (vs.sc != null || vs.st != null)) sceneIdx = bridgeState.currentSceneIndex >= 0 ? bridgeState.currentSceneIndex : 0;
-			if (sceneIdx >= 0) {
-				const stepIds = maps.stepIds[sceneIdx] || [];
-				const stepIdx = vs.st != null ? resolveIndex(vs.st, stepIds) : -1;
-				navigateTo$1(sceneIdx, stepIdx);
-			}
-		}
-		if (vs.pf != null && Array.isArray(bridgeState.proofSpec) && bridgeState.proofSpec.length) {
-			const ids = bridgeState.proofSpec.map((e, i) => proofId(e, i));
-			const pIdx = resolveIndex(vs.pf, ids);
-			if (pIdx >= 0) {
-				const prevLatch = bridgeState._proofSyncInProgress;
-				bridgeState._proofSyncInProgress = true;
-				try {
-					setActiveProof(pIdx);
-					const sIds = proofStepIds(bridgeState.proofSpec[pIdx] && bridgeState.proofSpec[pIdx].proof);
-					const sIdx = vs.ps != null ? resolveIndex(vs.ps, sIds) : -1;
-					const proofShown = vs.pp && vs.panel === "chat" || vs.view === "math";
-					if (vs.st == null && proofShown) bridgeState._proofSyncInProgress = prevLatch;
-					navigateProof$1(sIdx);
-				} finally {
-					bridgeState._proofSyncInProgress = prevLatch;
-				}
-			}
-		}
-		if (paLesson && Array.isArray(bridgeState.proofSpec) && bridgeState.proofSpec.length) {
-			vs.pp = true;
-			const prevLatch = bridgeState._proofSyncInProgress;
-			bridgeState._proofSyncInProgress = true;
-			try {
-				setActiveProof(0);
-				navigateProof$1(Number.isFinite(vs.pas) ? vs.pas : 0);
-			} finally {
-				bridgeState._proofSyncInProgress = prevLatch;
-			}
-		}
-		if (vs.sliders) {
-			for (const [id, val] of Object.entries(vs.sliders)) if (bridgeState.sceneSliders && bridgeState.sceneSliders[id]) setSliderValue(id, Number(val));
-		}
-		if (window.__algebenchGraph && window.__algebenchGraph.applyDeeplinkSelection) window.__algebenchGraph.applyDeeplinkSelection(vs.nodes || []);
-		const wantGraph = vs.view === "math" || vs.dock === true || Array.isArray(vs.nodes) && vs.nodes.length || !!vs.pa;
-		const g = window.__algebenchGraph;
-		if (g) {
-			if (vs.dock !== void 0 && typeof g.setDocked === "function") try {
-				g.setDocked(vs.dock);
-			} catch (_) {}
-			try {
-				if (wantGraph && g.showGraphView) await g.showGraphView();
-				else if (g.showSceneView) await g.showSceneView();
-			} catch (_) {}
-		}
-		if (vs.pa && !opts.fromHistory && g && typeof g.dockProofAnimation === "function") {
-			const anchorNode = Array.isArray(vs.nodes) && vs.nodes.length ? vs.nodes[vs.nodes.length - 1] : null;
-			try {
-				await g.dockProofAnimation(vs.pa, anchorNode, vs.pas);
-			} catch (_) {}
-		}
-		if (g && typeof g.openFunctionAnalysis === "function") {
-			if (vs.fa || vs.fax) try {
-				g.openFunctionAnalysis({
-					id: vs.fa || null,
-					latex: vs.fax || null
-				});
-			} catch (_) {}
-			else if (typeof g.closeFunctionAnalysis === "function") try {
-				g.closeFunctionAnalysis();
-			} catch (_) {}
-		}
-		if (vs.code) try {
-			openCodePanel(vs.code);
-		} catch (_e) {}
-		if (typeof window.switchPanelTab === "function") window.switchPanelTab(vs.panel === "chat" ? "chat" : "doc");
-		setProofPanelOpen(!!vs.pp);
-		if (paLesson || vs.pf != null && vs.pp && vs.panel === "chat") showProofSection();
-		if (vs.aa && !opts.fromHistory && !_autoAskFired) {
-			_autoAskFired = true;
-			try {
-				if (typeof window.switchPanelTab === "function") window.switchPanelTab("chat");
-			} catch (_e) {}
-			try {
-				openChatPanel();
-			} catch (_e) {}
-			const _ask = String(vs.aa);
-			setTimeout(() => {
-				try {
-					if (typeof window.sendChatMessage === "function") window.sendChatMessage(_ask);
-				} catch (_e) {}
-			}, 0);
-		}
-		if (vs.proj || vs.cam) {
-			switchProjection(vs.proj === "orthographic" ? "orthographic" : "perspective");
-			if (vs.proj === "orthographic" && Number.isFinite(vs.oz) && bridgeState.camera && bridgeState.camera.isOrthographicCamera) {
-				const cont = document.getElementById("mathbox-container");
-				const aspect = cont ? cont.clientWidth / Math.max(cont.clientHeight, 1) : 1;
-				const c = bridgeState.camera;
-				c.top = vs.oz;
-				c.bottom = -vs.oz;
-				c.left = -vs.oz * aspect;
-				c.right = vs.oz * aspect;
-				c.zoom = 1;
-				c.updateProjectionMatrix();
-			}
-		}
-		const cvBtn = vs.cv ? findCamButton(vs.cv) : null;
-		const cvDynamic = !!(cvBtn && cvBtn.classList.contains("cam-btn-follow"));
-		if (cvBtn && cvDynamic && !cvBtn.classList.contains("active")) cvBtn.click();
-		const dynamicCam = bridgeState.followCamState || bridgeState.cameraExprState;
-		const camOk = vs.cam && Array.isArray(vs.cam.position) && Array.isArray(vs.cam.target);
-		if (camOk && dynamicCam && bridgeState.camera && bridgeState.controls) {
-			const wPos = dataCameraToWorld$1(vs.cam.position);
-			const wTgt = dataCameraToWorld$1(vs.cam.target);
-			const up = Array.isArray(vs.cam.up) ? vs.cam.up.slice(0, 3) : [
-				0,
-				1,
-				0
-			];
-			const offset = [
-				wPos[0] - wTgt[0],
-				wPos[1] - wTgt[1],
-				wPos[2] - wTgt[2]
-			];
-			const dom = bridgeState.renderer && bridgeState.renderer.domElement;
-			let stop = false, frames = 0, stable = 0, lastKey = null;
-			const release = () => {
-				stop = true;
-				if (dom) {
-					dom.removeEventListener("pointerdown", release);
-					dom.removeEventListener("wheel", release);
-				}
-			};
-			if (dom) {
-				dom.addEventListener("pointerdown", release, { once: true });
-				dom.addEventListener("wheel", release, {
-					once: true,
-					passive: true
-				});
-			}
-			const pin = () => {
-				const fc = bridgeState.followCamState;
-				if (stop || !fc && !bridgeState.cameraExprState) {
-					release();
-					return;
-				}
-				const t = bridgeState.controls.target;
-				bridgeState.camera.position.set(t.x + offset[0], t.y + offset[1], t.z + offset[2]);
-				bridgeState.camera.up.set(up[0], up[1], up[2]);
-				bridgeState.camera.lookAt(t);
-				if (fc) fc.lastTargetWorld = t.clone();
-				const key = `${t.x.toFixed(4)},${t.y.toFixed(4)},${t.z.toFixed(4)}`;
-				stable = key === lastKey ? stable + 1 : 0;
-				lastKey = key;
-				if (frames >= 30 && stable >= 45 || ++frames > 1800) {
-					release();
-					return;
-				}
-				requestAnimationFrame(pin);
-			};
-			requestAnimationFrame(pin);
-		} else if (camOk && !dynamicCam) {
-			const wPos = dataCameraToWorld$1(vs.cam.position);
-			const wTgt = dataCameraToWorld$1(vs.cam.target);
-			const up = Array.isArray(vs.cam.up) ? vs.cam.up.slice(0, 3) : [
-				0,
-				1,
-				0
-			];
-			bridgeState.CAMERA_VIEWS = bridgeState.CAMERA_VIEWS || {};
-			bridgeState.CAMERA_VIEWS["__deeplink"] = {
-				position: wPos,
-				target: wTgt,
-				up
-			};
-			animateCamera$1("__deeplink", 600);
-		}
-		if (cvBtn && !cvDynamic) {
-			if (camOk) {
-				document.querySelectorAll(".cam-btn").forEach((b) => b.classList.remove("active"));
-				cvBtn.classList.add("active");
-			} else cvBtn.click();
-		}
-	} finally {
-		_applying = false;
-		if (_pushTimer) {
-			clearTimeout(_pushTimer);
-			_pushTimer = null;
-		}
-		if (!opts.fromHistory) try {
-			replaceView(vs);
-		} catch (_) {}
-	}
-}
-var _sliderTimer = null;
-var _pushTimer = null;
-function setupViewSync() {
-	const schedulePush = () => {
-		if (isApplyingViewState()) return;
-		if (_pushTimer) return;
-		_pushTimer = setTimeout(() => {
-			_pushTimer = null;
-			if (!isApplyingViewState()) pushView(captureViewState());
-		}, 0);
-	};
-	const replace = () => {
-		if (!isApplyingViewState()) replaceView(captureViewState());
-	};
-	window.addEventListener("algebench:navchange", schedulePush);
-	window.addEventListener("algebench:fachange", (e) => {
-		if (e && e.detail && e.detail.replace) replace();
-		else schedulePush();
-	});
-	window.addEventListener("algebench:proofchange", schedulePush);
-	window.addEventListener("algebench:selectionchange", schedulePush);
-	window.addEventListener("algebench:viewchange", schedulePush);
-	window.addEventListener("algebench:panelchange", schedulePush);
-	window.addEventListener("algebench:sliderchange", () => {
-		if (isApplyingViewState()) return;
-		if (_sliderTimer) clearTimeout(_sliderTimer);
-		_sliderTimer = setTimeout(replace, 300);
-	});
-}
-/**
-* Wire the "Copy link" button. This is the ONLY path that pins the camera into
-* the URL — capturing the exact viewport so a recipient lands on the same view.
-*/
-function setupShareButton() {
-	const btn = document.getElementById("nav-share");
-	if (!btn) return;
-	btn.innerHTML = SHARE_VIEW_ICON;
-	let toast = null;
-	let toastTimer = null;
-	function flashToast(message) {
-		if (!toast) {
-			toast = document.createElement("div");
-			toast.id = "share-copied-toast";
-			(btn.parentElement || document.body).appendChild(toast);
-		}
-		toast.textContent = message;
-		toast.classList.remove("show");
-		toast.offsetWidth;
-		toast.classList.add("show");
-		clearTimeout(toastTimer);
-		toastTimer = setTimeout(() => toast.classList.remove("show"), 3e3);
-	}
-	async function copyText(text) {
-		try {
-			await navigator.clipboard.writeText(text);
-			return true;
-		} catch (_) {
-			try {
-				const ta = document.createElement("textarea");
-				ta.value = text;
-				ta.style.position = "fixed";
-				ta.style.top = "-1000px";
-				ta.style.opacity = "0";
-				document.body.appendChild(ta);
-				ta.focus();
-				ta.select();
-				const ok = document.execCommand("copy");
-				document.body.removeChild(ta);
-				return ok;
-			} catch (_) {
-				return false;
-			}
-		}
-	}
-	btn.addEventListener("click", async (e) => {
-		e.stopPropagation();
-		replaceView(captureViewState({ includeCamera: true }));
-		if (await copyText(window.location.href)) {
-			btn.classList.add("copied");
-			const prevTitle = btn.title;
-			btn.title = "Shareable link copied";
-			flashToast("Shareable link to this camera view copied — you can now share it with others");
-			setTimeout(() => {
-				btn.classList.remove("copied");
-				btn.title = prevTitle;
-			}, 3e3);
-		} else flashToast("Couldn’t copy automatically — the shareable link is in your address bar");
 	});
 }
 //#endregion
@@ -45041,6 +44491,18 @@ var GraphExplorer = class {
 	* route through them in order, brought on screen, lit, and listed in the
 	* details panel as directions to step through.
 	*/
+	/** The route picked now: its stops and the concepts along it, in order (null: no route). */
+	routeState() {
+		if (!this.stops.length) return null;
+		return {
+			stops: [...this.stops],
+			nodes: [...this.route?.nodes ?? this.stops]
+		};
+	}
+	/** A route changed: the views that read it (the notebook's scope) follow. */
+	announceRoute() {
+		window.dispatchEvent(new CustomEvent("algebench:kgchange", { detail: { reason: "route" } }));
+	}
 	toggleStop(id) {
 		if (this.walk) this.endWalk();
 		if (!this.stops.length) {
@@ -45061,6 +44523,7 @@ var GraphExplorer = class {
 		this.routeAt = at >= 0 ? 0 : Math.max(0, nodes.lastIndexOf(this.stops[this.stops.length - 1]));
 		this.routeStep(this.routeAt, false);
 		if (this.route) this.view?.fitTo(this.route.nodes);
+		this.announceRoute();
 	}
 	endRoute() {
 		if (!this.stops.length && !this.route) return;
@@ -45071,6 +44534,7 @@ var GraphExplorer = class {
 		this.view?.setRoute(null);
 		if (!this.walk) this.walkCaption.hidden = true;
 		this.renderChrome();
+		this.announceRoute();
 	}
 	/** Stand on step `i` of the route: selected (the panel shows the route), lit, and its link read out. */
 	routeStep(i, follow = true) {
@@ -47044,6 +46508,7 @@ var lastViewed = null;
 function trackForTutor(vm) {
 	vm.events.on("state", ({ reason }) => {
 		if (reason !== "data" && vm.presentation !== "closed") lastViewed = vm;
+		window.dispatchEvent(new CustomEvent("algebench:kgchange", { detail: { reason } }));
 		if ((reason === "focus" || reason === "history") && vm.focus && !syncingFocus) {
 			syncingFocus = true;
 			try {
@@ -47064,6 +46529,17 @@ var syncingFocus = false;
 * own graph as it follows the lesson (its focus is the concept taught here), flagged `opened: false`. Null only
 * when the lesson has no graph and none was opened.
 */
+/** The graph view the learner works in (the one the CTX reads): the last one viewed, else the lesson's. */
+function activeKnowledgeView() {
+	const vm = lastViewed ?? lessonSlot?.explorer.vm ?? null;
+	if (!vm) return null;
+	const slot = vm === globalSlot?.explorer.vm ? globalSlot : lessonSlot;
+	return {
+		vm,
+		context: slot === globalSlot ? "global" : "lesson",
+		route: slot?.explorer.routeState() ?? null
+	};
+}
 function getKnowledgeGraphContext() {
 	const vm = lastViewed ?? lessonSlot?.explorer.vm ?? null;
 	if (!vm) return null;
@@ -47869,6 +47345,557 @@ function setupKnowledgeGraph() {
 		})
 	};
 }
+var NavStack = class {
+	constructor(max = 100) {
+		this.max = Math.max(1, max | 0);
+		this.entries = [];
+		this.cursor = -1;
+	}
+	/**
+	* Push a new entry after the cursor. Truncates any forward history
+	* (classic browser behavior). No-op if equal to the current entry.
+	* Enforces the max size by dropping the oldest entries.
+	* @returns true if an entry was added.
+	*/
+	push(entry) {
+		if (this.cursor >= 0 && this.entries[this.cursor] === entry) return false;
+		this.entries.length = this.cursor + 1;
+		this.entries.push(entry);
+		this.cursor = this.entries.length - 1;
+		if (this.entries.length > this.max) {
+			const overflow = this.entries.length - this.max;
+			this.entries.splice(0, overflow);
+			this.cursor -= overflow;
+		}
+		return true;
+	}
+	/** Replace the current entry in place (or seed the stack if empty). */
+	replace(entry) {
+		if (this.cursor < 0) {
+			this.entries = [entry];
+			this.cursor = 0;
+		} else this.entries[this.cursor] = entry;
+	}
+	canBack() {
+		return this.cursor > 0;
+	}
+	canForward() {
+		return this.cursor >= 0 && this.cursor < this.entries.length - 1;
+	}
+	/** Move cursor back one; returns the new current entry or null. */
+	back() {
+		if (!this.canBack()) return null;
+		this.cursor -= 1;
+		return this.entries[this.cursor];
+	}
+	/** Move cursor forward one; returns the new current entry or null. */
+	forward() {
+		if (!this.canForward()) return null;
+		this.cursor += 1;
+		return this.entries[this.cursor];
+	}
+	/**
+	* Sync the cursor to a known entry (used on popstate where the browser,
+	* not us, moved). Picks the nearest matching index to the current cursor.
+	* @returns true if found.
+	*/
+	syncTo(entry) {
+		if (this.cursor >= 0 && this.entries[this.cursor] === entry) return true;
+		let best = -1, bestDist = Infinity;
+		for (let i = 0; i < this.entries.length; i++) if (this.entries[i] === entry) {
+			const d = Math.abs(i - this.cursor);
+			if (d < bestDist) {
+				bestDist = d;
+				best = i;
+			}
+		}
+		if (best >= 0) {
+			this.cursor = best;
+			return true;
+		}
+		return false;
+	}
+	current() {
+		return this.cursor >= 0 ? this.entries[this.cursor] : null;
+	}
+	getStack() {
+		return this.entries.slice();
+	}
+	getCursor() {
+		return this.cursor;
+	}
+	get size() {
+		return this.entries.length;
+	}
+};
+//#endregion
+//#region src/nav-history.ts
+var stack = new NavStack(100);
+var _applyingFromHistory = false;
+/** True while a popstate-driven apply is in flight (guards push loops). */
+function isApplyingFromHistory() {
+	return _applyingFromHistory;
+}
+function urlFor(query) {
+	const path = window.location.pathname;
+	const hash = window.location.hash || "";
+	return path + (query ? "?" + query : "") + hash;
+}
+/**
+* Push a new history entry for a discrete navigation (scene/step/proof step).
+* No-op while applying from history, or when identical to the current URL.
+*/
+function pushView(vs) {
+	if (_applyingFromHistory) return;
+	const query = serializeViewState(vs);
+	if (query === window.location.search.replace(/^\?/, "")) return;
+	stack.push(query);
+	try {
+		window.history.pushState({ vs: query }, "", urlFor(query));
+	} catch (_) {}
+}
+/**
+* Rewrite the current URL in place (selection / sliders / camera capture).
+* Does not create a history entry.
+*/
+function replaceView(vs) {
+	if (_applyingFromHistory) return;
+	const query = serializeViewState(vs);
+	if (query === window.location.search.replace(/^\?/, "")) return;
+	stack.replace(query);
+	try {
+		window.history.replaceState({ vs: query }, "", urlFor(query));
+	} catch (_) {}
+}
+/**
+* Install the browser back/forward handler. `applyFn(vs, {fromHistory:true})`
+* is invoked with the parsed ViewState for the URL the browser navigated to.
+*/
+function setupPopstateListener(applyFn) {
+	window.addEventListener("popstate", (e) => {
+		const query = e.state && e.state.vs != null ? e.state.vs : window.location.search.replace(/^\?/, "");
+		stack.syncTo(query);
+		const vs = parseViewState(query);
+		_applyingFromHistory = true;
+		Promise.resolve().then(() => applyFn(vs, { fromHistory: true })).catch((err) => console.error("popstate apply failed:", err)).finally(() => {
+			_applyingFromHistory = false;
+		});
+	});
+}
+function getStack() {
+	return stack.getStack();
+}
+function getCursor() {
+	return stack.getCursor();
+}
+//#endregion
+//#region src/view-state-bridge.ts
+var bridgeState = state;
+var _applying = false;
+var _autoAskFired = false;
+/** True while applyViewState is driving the app (suppresses outbound sync). */
+function isApplyingViewState() {
+	return _applying || isApplyingFromHistory();
+}
+function sceneMaps(lesson) {
+	if (!lesson || !Array.isArray(lesson.scenes)) return {
+		sceneIds: [],
+		stepIds: []
+	};
+	return {
+		sceneIds: buildIds(lesson.scenes, "title"),
+		stepIds: lesson.scenes.map((sc) => buildIds(sc.steps || [], "title"))
+	};
+}
+function resolveIndex(token, ids) {
+	if (token == null) return -1;
+	const direct = ids.indexOf(token);
+	if (direct >= 0) return direct;
+	if (/^\d+$/.test(token)) {
+		const n = Number(token);
+		if (n >= 0 && n < ids.length) return n;
+	}
+	return -1;
+}
+function proofId(entry, index) {
+	return entry && entry.proof && entry.proof.id || slugify(entry && entry.proof && entry.proof.title) || `_idx_${index}`;
+}
+function proofStepIds(proof) {
+	return buildIds(proof && proof.steps || [], "label");
+}
+function currentBuiltin() {
+	const p = bridgeState.currentSceneSourcePath || "";
+	const m = /^\/scenes\/(.+)$/.exec(p);
+	return m ? decodeURIComponent(m[1]) : null;
+}
+function captureViewState({ includeCamera = false } = {}) {
+	const vs = {};
+	const cur = parseViewState(window.location.search);
+	if (cur.builtin) vs.builtin = cur.builtin;
+	else if (cur.scene) vs.scene = cur.scene;
+	const lesson = bridgeState.lessonSpec;
+	if (lesson && Array.isArray(lesson.scenes) && bridgeState.currentSceneIndex >= 0) {
+		const maps = sceneMaps(lesson);
+		vs.sc = maps.sceneIds[bridgeState.currentSceneIndex];
+		if (bridgeState.currentStepIndex >= 0) {
+			const stepIds = maps.stepIds[bridgeState.currentSceneIndex] || [];
+			if (stepIds[bridgeState.currentStepIndex] != null) vs.st = stepIds[bridgeState.currentStepIndex];
+		}
+	}
+	if (Array.isArray(bridgeState.proofSpec) && bridgeState.proofSpec.length && bridgeState.proofActiveIndex >= 0) {
+		const entry = bridgeState.proofSpec[bridgeState.proofActiveIndex];
+		if (entry && entry.proof) {
+			vs.pf = proofId(entry, bridgeState.proofActiveIndex);
+			if (bridgeState.proofStepIndex >= 0) {
+				const sIds = proofStepIds(entry.proof);
+				if (sIds[bridgeState.proofStepIndex] != null) vs.ps = sIds[bridgeState.proofStepIndex];
+			}
+		}
+	}
+	const view = window.__algebenchGraph && window.__algebenchGraph.getCurrentView ? window.__algebenchGraph.getCurrentView() : "scene";
+	if (view === "math") vs.view = "math";
+	if (view === "math" && window.__algebenchGraph && typeof window.__algebenchGraph.isDocked === "function" && window.__algebenchGraph.isDocked()) vs.dock = true;
+	const code = codePanelView();
+	if (code) vs.code = code;
+	const tab = document.querySelector(".panel-tab.active");
+	if (tab && tab.dataset.tab === "chat") vs.panel = "chat";
+	if (bridgeState.proofExpanded) vs.pp = true;
+	const sel = window.__algebenchGraph && window.__algebenchGraph.getSelection ? window.__algebenchGraph.getSelection() : [];
+	if (sel && sel.length) vs.nodes = sel;
+	if (window.__algebenchGraph && typeof window.__algebenchGraph.getFunctionAnalysisId === "function") {
+		const faId = window.__algebenchGraph.getFunctionAnalysisId();
+		if (faId) vs.fa = faId;
+	}
+	const sliders = {};
+	for (const [id, s] of Object.entries(bridgeState.sceneSliders || {})) {
+		if (!s || !Number.isFinite(s.value)) continue;
+		const def = Number.isFinite(s.default) ? s.default : null;
+		if (def == null || Math.abs(s.value - def) > 1e-6) sliders[id] = Number(fmtNum(s.value));
+	}
+	if (Object.keys(sliders).length) vs.sliders = sliders;
+	if (includeCamera) {
+		const activeBtn = document.querySelector(".cam-btn.active");
+		if (activeBtn && activeBtn.dataset.view) vs.cv = activeBtn.dataset.view;
+		if (bridgeState.currentProjection === "orthographic") {
+			vs.proj = "orthographic";
+			const c = bridgeState.camera;
+			if (c && c.isOrthographicCamera) {
+				const halfH = Math.abs((c.top - c.bottom) / (2 * (c.zoom || 1)));
+				if (halfH > 0) vs.oz = halfH;
+			}
+		}
+		if (bridgeState.camera && bridgeState.controls) vs.cam = {
+			position: worldCameraToData$1([
+				bridgeState.camera.position.x,
+				bridgeState.camera.position.y,
+				bridgeState.camera.position.z
+			]),
+			target: worldCameraToData$1([
+				bridgeState.controls.target.x,
+				bridgeState.controls.target.y,
+				bridgeState.controls.target.z
+			]),
+			up: [
+				bridgeState.camera.up.x,
+				bridgeState.camera.up.y,
+				bridgeState.camera.up.z
+			]
+		};
+	}
+	return vs;
+}
+async function applyViewState(vs, opts = {}) {
+	if (!vs) return;
+	_applying = true;
+	try {
+		let paLesson = false;
+		if (vs.builtin && vs.builtin !== currentBuiltin()) await loadBuiltinScene(vs.builtin);
+		else if (vs.scene && vs.scene !== bridgeState.currentSceneSourcePath) await loadSceneFromPath(vs.scene);
+		else if (vs.pa && !vs.builtin && !vs.scene && !opts.fromHistory) paLesson = await loadProofAsLesson(vs.pa);
+		const lesson = bridgeState.lessonSpec;
+		if (lesson && Array.isArray(lesson.scenes)) {
+			const maps = sceneMaps(lesson);
+			let sceneIdx = vs.sc != null ? resolveIndex(vs.sc, maps.sceneIds) : -1;
+			if (sceneIdx < 0 && (vs.sc != null || vs.st != null)) sceneIdx = bridgeState.currentSceneIndex >= 0 ? bridgeState.currentSceneIndex : 0;
+			if (sceneIdx >= 0) {
+				const stepIds = maps.stepIds[sceneIdx] || [];
+				const stepIdx = vs.st != null ? resolveIndex(vs.st, stepIds) : -1;
+				navigateTo$1(sceneIdx, stepIdx);
+			}
+		}
+		if (vs.pf != null && Array.isArray(bridgeState.proofSpec) && bridgeState.proofSpec.length) {
+			const ids = bridgeState.proofSpec.map((e, i) => proofId(e, i));
+			const pIdx = resolveIndex(vs.pf, ids);
+			if (pIdx >= 0) {
+				const prevLatch = bridgeState._proofSyncInProgress;
+				bridgeState._proofSyncInProgress = true;
+				try {
+					setActiveProof(pIdx);
+					const sIds = proofStepIds(bridgeState.proofSpec[pIdx] && bridgeState.proofSpec[pIdx].proof);
+					const sIdx = vs.ps != null ? resolveIndex(vs.ps, sIds) : -1;
+					const proofShown = vs.pp && vs.panel === "chat" || vs.view === "math";
+					if (vs.st == null && proofShown) bridgeState._proofSyncInProgress = prevLatch;
+					navigateProof$1(sIdx);
+				} finally {
+					bridgeState._proofSyncInProgress = prevLatch;
+				}
+			}
+		}
+		if (paLesson && Array.isArray(bridgeState.proofSpec) && bridgeState.proofSpec.length) {
+			vs.pp = true;
+			const prevLatch = bridgeState._proofSyncInProgress;
+			bridgeState._proofSyncInProgress = true;
+			try {
+				setActiveProof(0);
+				navigateProof$1(Number.isFinite(vs.pas) ? vs.pas : 0);
+			} finally {
+				bridgeState._proofSyncInProgress = prevLatch;
+			}
+		}
+		if (vs.sliders) {
+			for (const [id, val] of Object.entries(vs.sliders)) if (bridgeState.sceneSliders && bridgeState.sceneSliders[id]) setSliderValue(id, Number(val));
+		}
+		if (window.__algebenchGraph && window.__algebenchGraph.applyDeeplinkSelection) window.__algebenchGraph.applyDeeplinkSelection(vs.nodes || []);
+		const wantGraph = vs.view === "math" || vs.dock === true || Array.isArray(vs.nodes) && vs.nodes.length || !!vs.pa;
+		const g = window.__algebenchGraph;
+		if (g) {
+			if (vs.dock !== void 0 && typeof g.setDocked === "function") try {
+				g.setDocked(vs.dock);
+			} catch (_) {}
+			try {
+				if (wantGraph && g.showGraphView) await g.showGraphView();
+				else if (g.showSceneView) await g.showSceneView();
+			} catch (_) {}
+		}
+		if (vs.pa && !opts.fromHistory && g && typeof g.dockProofAnimation === "function") {
+			const anchorNode = Array.isArray(vs.nodes) && vs.nodes.length ? vs.nodes[vs.nodes.length - 1] : null;
+			try {
+				await g.dockProofAnimation(vs.pa, anchorNode, vs.pas);
+			} catch (_) {}
+		}
+		if (g && typeof g.openFunctionAnalysis === "function") {
+			if (vs.fa || vs.fax) try {
+				g.openFunctionAnalysis({
+					id: vs.fa || null,
+					latex: vs.fax || null
+				});
+			} catch (_) {}
+			else if (typeof g.closeFunctionAnalysis === "function") try {
+				g.closeFunctionAnalysis();
+			} catch (_) {}
+		}
+		if (vs.code) try {
+			openCodePanel(vs.code);
+		} catch (_e) {}
+		if (typeof window.switchPanelTab === "function") window.switchPanelTab(vs.panel === "chat" ? "chat" : "doc");
+		setProofPanelOpen(!!vs.pp);
+		if (paLesson || vs.pf != null && vs.pp && vs.panel === "chat") showProofSection();
+		if (vs.aa && !opts.fromHistory && !_autoAskFired) {
+			_autoAskFired = true;
+			try {
+				if (typeof window.switchPanelTab === "function") window.switchPanelTab("chat");
+			} catch (_e) {}
+			try {
+				openChatPanel();
+			} catch (_e) {}
+			const _ask = String(vs.aa);
+			setTimeout(() => {
+				try {
+					if (typeof window.sendChatMessage === "function") window.sendChatMessage(_ask);
+				} catch (_e) {}
+			}, 0);
+		}
+		if (vs.proj || vs.cam) {
+			switchProjection(vs.proj === "orthographic" ? "orthographic" : "perspective");
+			if (vs.proj === "orthographic" && Number.isFinite(vs.oz) && bridgeState.camera && bridgeState.camera.isOrthographicCamera) {
+				const cont = document.getElementById("mathbox-container");
+				const aspect = cont ? cont.clientWidth / Math.max(cont.clientHeight, 1) : 1;
+				const c = bridgeState.camera;
+				c.top = vs.oz;
+				c.bottom = -vs.oz;
+				c.left = -vs.oz * aspect;
+				c.right = vs.oz * aspect;
+				c.zoom = 1;
+				c.updateProjectionMatrix();
+			}
+		}
+		const cvBtn = vs.cv ? findCamButton(vs.cv) : null;
+		const cvDynamic = !!(cvBtn && cvBtn.classList.contains("cam-btn-follow"));
+		if (cvBtn && cvDynamic && !cvBtn.classList.contains("active")) cvBtn.click();
+		const dynamicCam = bridgeState.followCamState || bridgeState.cameraExprState;
+		const camOk = vs.cam && Array.isArray(vs.cam.position) && Array.isArray(vs.cam.target);
+		if (camOk && dynamicCam && bridgeState.camera && bridgeState.controls) {
+			const wPos = dataCameraToWorld$1(vs.cam.position);
+			const wTgt = dataCameraToWorld$1(vs.cam.target);
+			const up = Array.isArray(vs.cam.up) ? vs.cam.up.slice(0, 3) : [
+				0,
+				1,
+				0
+			];
+			const offset = [
+				wPos[0] - wTgt[0],
+				wPos[1] - wTgt[1],
+				wPos[2] - wTgt[2]
+			];
+			const dom = bridgeState.renderer && bridgeState.renderer.domElement;
+			let stop = false, frames = 0, stable = 0, lastKey = null;
+			const release = () => {
+				stop = true;
+				if (dom) {
+					dom.removeEventListener("pointerdown", release);
+					dom.removeEventListener("wheel", release);
+				}
+			};
+			if (dom) {
+				dom.addEventListener("pointerdown", release, { once: true });
+				dom.addEventListener("wheel", release, {
+					once: true,
+					passive: true
+				});
+			}
+			const pin = () => {
+				const fc = bridgeState.followCamState;
+				if (stop || !fc && !bridgeState.cameraExprState) {
+					release();
+					return;
+				}
+				const t = bridgeState.controls.target;
+				bridgeState.camera.position.set(t.x + offset[0], t.y + offset[1], t.z + offset[2]);
+				bridgeState.camera.up.set(up[0], up[1], up[2]);
+				bridgeState.camera.lookAt(t);
+				if (fc) fc.lastTargetWorld = t.clone();
+				const key = `${t.x.toFixed(4)},${t.y.toFixed(4)},${t.z.toFixed(4)}`;
+				stable = key === lastKey ? stable + 1 : 0;
+				lastKey = key;
+				if (frames >= 30 && stable >= 45 || ++frames > 1800) {
+					release();
+					return;
+				}
+				requestAnimationFrame(pin);
+			};
+			requestAnimationFrame(pin);
+		} else if (camOk && !dynamicCam) {
+			const wPos = dataCameraToWorld$1(vs.cam.position);
+			const wTgt = dataCameraToWorld$1(vs.cam.target);
+			const up = Array.isArray(vs.cam.up) ? vs.cam.up.slice(0, 3) : [
+				0,
+				1,
+				0
+			];
+			bridgeState.CAMERA_VIEWS = bridgeState.CAMERA_VIEWS || {};
+			bridgeState.CAMERA_VIEWS["__deeplink"] = {
+				position: wPos,
+				target: wTgt,
+				up
+			};
+			animateCamera$1("__deeplink", 600);
+		}
+		if (cvBtn && !cvDynamic) {
+			if (camOk) {
+				document.querySelectorAll(".cam-btn").forEach((b) => b.classList.remove("active"));
+				cvBtn.classList.add("active");
+			} else cvBtn.click();
+		}
+	} finally {
+		_applying = false;
+		if (_pushTimer) {
+			clearTimeout(_pushTimer);
+			_pushTimer = null;
+		}
+		if (!opts.fromHistory) try {
+			replaceView(vs);
+		} catch (_) {}
+	}
+}
+var _sliderTimer = null;
+var _pushTimer = null;
+function setupViewSync() {
+	const schedulePush = () => {
+		if (isApplyingViewState()) return;
+		if (_pushTimer) return;
+		_pushTimer = setTimeout(() => {
+			_pushTimer = null;
+			if (!isApplyingViewState()) pushView(captureViewState());
+		}, 0);
+	};
+	const replace = () => {
+		if (!isApplyingViewState()) replaceView(captureViewState());
+	};
+	window.addEventListener("algebench:navchange", schedulePush);
+	window.addEventListener("algebench:fachange", (e) => {
+		if (e && e.detail && e.detail.replace) replace();
+		else schedulePush();
+	});
+	window.addEventListener("algebench:proofchange", schedulePush);
+	window.addEventListener("algebench:selectionchange", schedulePush);
+	window.addEventListener("algebench:viewchange", schedulePush);
+	window.addEventListener("algebench:panelchange", schedulePush);
+	window.addEventListener("algebench:sliderchange", () => {
+		if (isApplyingViewState()) return;
+		if (_sliderTimer) clearTimeout(_sliderTimer);
+		_sliderTimer = setTimeout(replace, 300);
+	});
+}
+/**
+* Wire the "Copy link" button. This is the ONLY path that pins the camera into
+* the URL — capturing the exact viewport so a recipient lands on the same view.
+*/
+function setupShareButton() {
+	const btn = document.getElementById("nav-share");
+	if (!btn) return;
+	btn.innerHTML = SHARE_VIEW_ICON;
+	let toast = null;
+	let toastTimer = null;
+	function flashToast(message) {
+		if (!toast) {
+			toast = document.createElement("div");
+			toast.id = "share-copied-toast";
+			(btn.parentElement || document.body).appendChild(toast);
+		}
+		toast.textContent = message;
+		toast.classList.remove("show");
+		toast.offsetWidth;
+		toast.classList.add("show");
+		clearTimeout(toastTimer);
+		toastTimer = setTimeout(() => toast.classList.remove("show"), 3e3);
+	}
+	async function copyText(text) {
+		try {
+			await navigator.clipboard.writeText(text);
+			return true;
+		} catch (_) {
+			try {
+				const ta = document.createElement("textarea");
+				ta.value = text;
+				ta.style.position = "fixed";
+				ta.style.top = "-1000px";
+				ta.style.opacity = "0";
+				document.body.appendChild(ta);
+				ta.focus();
+				ta.select();
+				const ok = document.execCommand("copy");
+				document.body.removeChild(ta);
+				return ok;
+			} catch (_) {
+				return false;
+			}
+		}
+	}
+	btn.addEventListener("click", async (e) => {
+		e.stopPropagation();
+		replaceView(captureViewState({ includeCamera: true }));
+		if (await copyText(window.location.href)) {
+			btn.classList.add("copied");
+			const prevTitle = btn.title;
+			btn.title = "Shareable link copied";
+			flashToast("Shareable link to this camera view copied — you can now share it with others");
+			setTimeout(() => {
+				btn.classList.remove("copied");
+				btn.title = prevTitle;
+			}, 3e3);
+		} else flashToast("Couldn’t copy automatically — the shareable link is in your address bar");
+	});
+}
 //#endregion
 //#region src/notebook/progress.ts
 var MASTERY_ALPHA = .4;
@@ -48167,21 +48194,71 @@ async function goToSource(s) {
 	if (s.code) await revealCodeLines(s.code.path, s.code.from ?? 1, s.code.to ?? s.code.from ?? 1);
 	else if (s.concept) await openConcept(s.concept, "popup");
 }
-/** The subject area: the Knowledge Graph's visible concepts when it is open, else the lesson's concepts. */
-function explorationScope(max = 40) {
-	let ids = [];
+/** What Next question explores, and why: shown in the notebook so the student knows how to change it. */
+function scopeInfo(max = 40) {
+	let ids = [], info = { source: "none" };
 	try {
-		ids = (getKnowledgeGraphContext()?.visibleConcepts ?? []).map((c) => c.id);
+		const view = activeKnowledgeView();
+		if (view) {
+			const { vm } = view, focus = vm.focus, sel = vm.selection, shown = vm.visibleNodes;
+			const named = (id) => ({
+				id,
+				label: conceptLabel(id)
+			});
+			let mode = "view", selected = null, stops = [];
+			if (view.route?.nodes.length) {
+				mode = "route";
+				stops = view.route.stops;
+				ids = [...focus ? [focus] : [], ...view.route.nodes];
+			} else if (sel && !(sel.kind === "node" && sel.id === focus)) {
+				mode = "selection";
+				if (sel.kind === "node") {
+					selected = sel.id;
+					ids = [sel.id, ...knowledgeStore.neighbors(sel.id).filter((v) => shown.has(v))];
+				} else {
+					const e = knowledgeStore.getEdge(sel.id);
+					ids = e ? [e.source, e.target] : [];
+				}
+				if (focus) ids = [focus, ...ids];
+			} else if (focus) {
+				mode = "focus";
+				ids = [focus];
+			} else ids = [...shown];
+			ids = [...new Set(ids)];
+			if (ids.length) info = {
+				source: "graph",
+				mode,
+				...focus ? { focus: named(focus) } : {},
+				...selected ? { selected: named(selected) } : {},
+				...stops.length ? { stops: stops.map(named) } : {},
+				graph: {
+					lesson: view.context === "lesson",
+					open: vm.presentation !== "closed",
+					scope: vm.scopeId
+				}
+			};
+		}
 	} catch {}
-	if (!ids.length) ids = (state.lessonSpec?.knowledgeGraph?.concepts ?? []).map((c) => String(c.id ?? "")).filter(Boolean);
-	ids = [...new Set(ids)].slice(0, max);
-	const text = fitLines(ids.map((id) => {
-		const d = knowledgeStore.getNode(id)?.data;
-		return `${id}: ${d?.label ?? id}${d?.definition ? ` - ${String(d.definition).replace(/\s+/g, " ").slice(0, 160)}` : ""}`;
-	}), 7500, "first", 260);
+	if (!ids.length) {
+		ids = (state.lessonSpec?.knowledgeGraph?.concepts ?? []).map((c) => String(c.id ?? "")).filter(Boolean);
+		if (ids.length) info = { source: "lesson" };
+	}
+	const all = [...new Set(ids)];
+	return {
+		ids: all.slice(0, max),
+		omitted: Math.max(0, all.length - max),
+		...info
+	};
+}
+var conceptLabel = (id) => String(knowledgeStore.getNode(id)?.data.label ?? id);
+function explorationScope(max = 40) {
+	const { ids } = scopeInfo(max);
 	return {
 		ids,
-		text
+		text: fitLines(ids.map((id) => {
+			const d = knowledgeStore.getNode(id)?.data;
+			return `${id}: ${d?.label ?? id}${d?.definition ? ` - ${String(d.definition).replace(/\s+/g, " ").slice(0, 160)}` : ""}`;
+		}), 7500, "first", 260)
 	};
 }
 var progressQueue = Promise.resolve();
@@ -48198,6 +48275,8 @@ var cellConcepts = (c) => c.type === "question" ? c.question.concepts : c.concep
 async function exposeConcepts(c) {
 	await updateProgress(cellConcepts(c), (p) => applyExposure(p, c.id));
 }
+/** The progress records the next question is written from. */
+var conceptProgress = (concepts) => store$1.progress(concepts);
 async function run$1(key, label, f) {
 	if (busy.has(key)) return null;
 	busy.set(key, label);
@@ -48497,6 +48576,90 @@ var empty;
 var drawn = /* @__PURE__ */ new Map();
 var drawnFor = null;
 var speakAll;
+var scopeBtn;
+var scopePop = null;
+var scopeKey = "";
+function scopeLabel(s) {
+	if (s.source === "none") return "no scope";
+	const n = s.ids.length + s.omitted;
+	if (s.mode === "route" && s.stops?.length) return `route ${s.stops.map((x) => x.label).join(" → ")} (${n})`;
+	if (s.mode === "selection" && s.focus && s.selected) return `${s.focus.label} · ${s.selected.label}${n > 2 ? ` +${n - 2}` : ""}`;
+	if (s.focus) return `${s.focus.label}${n > 1 ? ` +${n - 1}` : ""}`;
+	return s.source === "lesson" ? `this lesson's ${n} concepts` : `${n} concepts`;
+}
+function paintScope() {
+	const s = scopeInfo();
+	const key = JSON.stringify([
+		s.source,
+		s.mode,
+		s.focus?.id,
+		s.selected?.id,
+		s.stops?.map((x) => x.id),
+		s.ids,
+		s.omitted,
+		s.graph
+	]);
+	if (key === scopeKey) return;
+	scopeKey = key;
+	scopeBtn.textContent = `🎯 ${scopeLabel(s)}`;
+	scopeBtn.title = "What Next question explores (click for the concepts, and how to change it)";
+	if (scopePop) fillScope(scopePop);
+}
+function toggleScope() {
+	if (scopePop) {
+		scopePop.remove();
+		scopePop = null;
+		return;
+	}
+	scopePop = h("div", "nb-scope-pop");
+	scopePop.setAttribute("role", "dialog");
+	scopePop.setAttribute("aria-label", "Exploration scope");
+	fillScope(scopePop);
+	scopeBtn.after(scopePop);
+	const close = (e) => {
+		if (scopePop && !scopePop.contains(e.target) && e.target !== scopeBtn) {
+			scopePop.remove();
+			scopePop = null;
+			document.removeEventListener("click", close);
+		}
+	};
+	setTimeout(() => document.addEventListener("click", close));
+}
+function fillScope(pop) {
+	const s = scopeInfo();
+	const graph = s.graph?.lesson ? "the lesson's Knowledge Graph" : "the Knowledge Graph";
+	const why = s.source === "graph" ? s.mode === "route" ? `The route picked in ${graph}${s.stops?.length ? `, **${s.stops.map((x) => x.label).join(" → ")}**,` : ""} and every concept along it${s.focus ? `, with the focus, **${s.focus.label}**` : ""}.` : s.mode === "selection" ? `The focus in ${graph}, **${s.focus?.label ?? ""}**, with the concept selected there${s.selected ? `, **${s.selected.label}**,` : ""} and the concepts highlighted around it.` : s.mode === "focus" ? `The focus in ${graph}: **${s.focus?.label ?? ""}**${s.graph?.lesson && !s.graph.open ? " (it follows the lesson as you move through its steps)" : ""}.` : `What ${graph} shows (it has no focus).` : s.source === "lesson" ? "All of this lesson's concepts (no Knowledge Graph view to narrow them)." : "No concepts: questions come from what you ask for and what the notebook holds.";
+	const how = [
+		"- **Click a concept** in the Knowledge Graph: it and the concepts highlighted around it join the focus.",
+		"- **Shift- or ⌘-click concepts** to pick a route: every concept along it joins.",
+		"- **Click the empty canvas** to drop the selection or the route: only the focus stays.",
+		"- **Focus another concept**, or **move** to another step: the focus follows.",
+		"- **Ask in the chat** for a topic (\"quiz me on prefix sums\"): your words steer the next question."
+	].join("\n");
+	pop.replaceChildren();
+	pop.append(h("div", "nb-scope-title", "Next question explores"), markdown(why));
+	const list = h("div", "nb-scope-list");
+	pop.append(list);
+	const draw = (progress) => {
+		list.replaceChildren(...s.ids.map((id) => {
+			const p = progress.get(id);
+			const chip = h("span", "nb-scope-chip", conceptLabel(id));
+			chip.title = id;
+			const m = h("span", "nb-scope-mastery", !p || !p.evaluated ? p?.exposures ? "seen" : "new" : `${Math.round((p.mastery ?? 0) * 100)}%`);
+			m.title = !p || !p.evaluated ? p?.exposures ? `Seen ${p.exposures}×, not evaluated yet` : "Not explored yet" : `Mastery ${Math.round((p.mastery ?? 0) * 100)}% from ${p.evaluated} evaluated answer(s)`;
+			chip.append(m);
+			return chip;
+		}));
+		if (s.omitted) list.append(h("span", "nb-scope-more", `+${s.omitted} more not sent`));
+	};
+	draw(/* @__PURE__ */ new Map());
+	conceptProgress(s.ids).then(draw, () => void 0);
+	pop.append(h("div", "nb-scope-title", "To change it"), markdown(how));
+	pop.append(button$2("nb-link", "🔗 Open the Knowledge Graph", "Open the Knowledge Graph on this scope's concept", () => {
+		if (s.focus) openConcept(s.focus.id, "popup");
+		else toggleGlobalExplorer();
+	}));
+}
 var SPEAKER_SVG = "<svg viewBox=\"0 0 24 24\" fill=\"currentColor\" width=\"13\" height=\"13\" aria-hidden=\"true\"><path d=\"M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z\"/></svg>";
 var READ_KEY = "algebench.notebookRead";
 /** Auto-speak: the header's toggle; on, each new cell (and a question's evaluation, when it arrives) is spoken as it
@@ -48511,6 +48674,23 @@ var queue = [];
 var queueAt = 0;
 /** The evaluation each question cell had when last drawn: a new one is read when it arrives. */
 var evaluated = /* @__PURE__ */ new Map();
+/** Each animation card drawn in a cell, by its box: auto-speak plays a new one. */
+var animCards = /* @__PURE__ */ new WeakMap();
+/** The card auto-speak is playing (its own voice is ours, not another speaker's). */
+var playingCard = null;
+/** A cell's last animation card, to play. */
+var cardOf = (id) => {
+	const boxes = drawn.get(id)?.el.querySelectorAll(".nb-animation");
+	const box = boxes?.[boxes.length - 1];
+	const o = box ? animCards.get(box) : void 0;
+	return o && !o.closed ? o : null;
+};
+/** Whether an item has something to say or play. */
+var hasSpeech = (it) => {
+	if (it.part === "animation") return !!cardOf(it.id);
+	const c = activeNotebook()?.cells.find((x) => x.id === it.id);
+	return !!c && !!cellSpeech(c, it.part);
+};
 var speakPoll = 0;
 /** Each cell's speaker as the chat's are drawn (msg-speak-btn): idle, loading (fetching the speech), active (playing). */
 function paintSpeakButtons() {
@@ -48538,12 +48718,12 @@ function markSpeaking(id) {
 }
 /** Read `items` in turn: a new run, which ends the one before it (the last speech started wins). */
 function speak$1(items) {
-	const cells = activeNotebook()?.cells ?? [];
-	if (!items.some((it) => {
-		const c = cells.find((x) => x.id === it.id);
-		return !!c && !!cellSpeech(c, it.part);
-	})) return;
+	if (!items.some(hasSpeech)) return;
 	const mine = ++run;
+	if (playingCard) {
+		playingCard.el.querySelector(".sv-anim-play")?.click();
+		playingCard = null;
+	}
 	queue = items;
 	queueAt = 0;
 	const next = () => {
@@ -48551,6 +48731,17 @@ function speak$1(items) {
 		const nb = activeNotebook();
 		while (queueAt < queue.length) {
 			const item = queue[queueAt++];
+			if (item.part === "animation") {
+				const o = cardOf(item.id);
+				if (!o) continue;
+				markSpeaking(item.id);
+				playingCard = o;
+				replayAnimation(o).finally(() => {
+					if (playingCard === o) playingCard = null;
+					next();
+				});
+				return;
+			}
 			const cell = nb?.cells.find((c) => c.id === item.id);
 			const text = cell ? cellSpeech(cell, item.part) : "";
 			if (!text) continue;
@@ -48562,10 +48753,29 @@ function speak$1(items) {
 	};
 	next();
 }
+/** Cells added by one operation arrive in quick succession (an explanation, its diagram, its animation): gathered for
+*  a moment and spoken as one run, so the last of them doesn't cut off the first. */
+var autoBatch = [];
+var autoTimer = 0;
+function autoSpeak(items) {
+	autoBatch.push(...items);
+	clearTimeout(autoTimer);
+	autoTimer = window.setTimeout(() => {
+		const b = autoBatch;
+		autoBatch = [];
+		speak$1(b);
+	}, 350);
+}
 function stopSpeaking$1() {
 	const was = speakingId;
 	run++;
 	queue = [];
+	autoBatch = [];
+	clearTimeout(autoTimer);
+	if (playingCard) {
+		playingCard.el.querySelector(".sv-anim-play")?.click();
+		playingCard = null;
+	}
 	markSpeaking(null);
 	if (was) window.algebenchStopTTS?.();
 }
@@ -48591,9 +48801,11 @@ function paintPending() {
 	if (!pending) {
 		pending = h("section", "nb-cell nb-pending");
 		pending.setAttribute("role", "status");
-		pending.append(h("div", "nb-busy"));
+		const dots = h("div", "chat-loading");
+		dots.innerHTML = "<span></span><span></span><span></span>";
+		pending.append(dots, h("span", "nb-pending-label"));
 	}
-	pending.querySelector(".nb-busy").textContent = label;
+	pending.querySelector(".nb-pending-label").textContent = label;
 	if (list.lastElementChild !== pending) list.append(pending);
 	if (fresh) revealCell(pending);
 }
@@ -48638,7 +48850,21 @@ function setupNotebook() {
 	paintSpeakAll();
 	head.append(title, speakAll);
 	const foot = h("div", "nb-foot");
-	foot.append(nextBtn);
+	scopeBtn = button$2("nb-scope", "", "", () => toggleScope());
+	scopeBtn.setAttribute("aria-haspopup", "dialog");
+	foot.append(nextBtn, scopeBtn);
+	paintScope();
+	let scopeTimer = 0;
+	const later = () => {
+		clearTimeout(scopeTimer);
+		scopeTimer = window.setTimeout(paintScope, 150);
+	};
+	for (const ev of [
+		"algebench:kgchange",
+		"algebench:navchange",
+		"algebench:lessonload",
+		"algebench:stepchange"
+	]) window.addEventListener(ev, later);
 	status = h("div", "nb-status");
 	status.setAttribute("role", "status");
 	list = h("div", "nb-cells");
@@ -48647,9 +48873,12 @@ function setupNotebook() {
 	window.addEventListener(NOTEBOOK_EVENT, paint$1);
 	window.addEventListener(NOTEBOOK_SHOW_EVENT, show$1);
 	window.addEventListener("algebench:voice", (e) => {
-		if (e.detail?.owner !== "notebook" && speakingId) {
+		const owner = e.detail?.owner;
+		if (owner === "animation" && playingCard) return;
+		if (owner !== "notebook" && speakingId) {
 			run++;
 			queue = [];
+			playingCard = null;
 			markSpeaking(null);
 		}
 	});
@@ -48709,15 +48938,22 @@ function paint$1() {
 			if (d) d.el.replaceWith(el);
 			else if (!opening) added = el;
 			if (readAloud && !opening) {
-				const ev = c.type === "question" ? c.evaluation?.id : void 0;
+				const ev = c.type === "question" && c.evaluation ? `${c.evaluation.id}${c.evaluation.visual?.animation ? "+a" : ""}` : void 0;
+				const was = evaluated.get(c.id);
 				if (!d) toRead.push({
 					id: c.id,
-					part: "all"
+					part: c.type === "animation" ? "animation" : "all"
 				});
-				else if (ev && evaluated.get(c.id) !== ev) toRead.push({
-					id: c.id,
-					part: "evaluation"
-				});
+				else if (ev && was !== ev) {
+					if (!was || was.split("+")[0] !== ev.split("+")[0]) toRead.push({
+						id: c.id,
+						part: "evaluation"
+					});
+					if (ev.endsWith("+a")) toRead.push({
+						id: c.id,
+						part: "animation"
+					});
+				}
 			}
 			d = {
 				el,
@@ -48725,7 +48961,7 @@ function paint$1() {
 			};
 			drawn.set(c.id, d);
 		}
-		if (c.type === "question") evaluated.set(c.id, c.evaluation?.id);
+		if (c.type === "question") evaluated.set(c.id, c.evaluation ? `${c.evaluation.id}${c.evaluation.visual?.animation ? "+a" : ""}` : void 0);
 		d.el.classList.toggle("nb-speaking", c.id === speakingId);
 		d.el.classList.toggle("working", c.id === nb.workingCellId);
 		const tag = d.el.querySelector(".nb-working-tag");
@@ -48735,7 +48971,7 @@ function paint$1() {
 	}
 	if (added) revealCell(added);
 	paintSpeakButtons();
-	if (toRead.length) speak$1(toRead);
+	if (toRead.length) autoSpeak(toRead);
 	paintPending();
 }
 /** Scroll the cell list so `el` shows whole (its top, when it is taller than the list), once it has its size. */
@@ -48915,7 +49151,7 @@ function visual(v) {
 		const a = h("div", "nb-animation");
 		box.append(a);
 		try {
-			openAnimationOverlay(a, planAnimation(v.animation), () => void 0, { embedded: true });
+			animCards.set(a, openAnimationOverlay(a, planAnimation(v.animation), () => void 0, { embedded: true }));
 		} catch (e) {
 			a.textContent = `The animation could not be played (${e.message}).`;
 		}

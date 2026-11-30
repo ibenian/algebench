@@ -558,6 +558,17 @@ export class GraphExplorer<N, E> {
      * route through them in order, brought on screen, lit, and listed in the
      * details panel as directions to step through.
      */
+    /** The route picked now: its stops and the concepts along it, in order (null: no route). */
+    routeState(): { stops: string[]; nodes: string[] } | null {
+        if (!this.stops.length) return null;
+        return { stops: [...this.stops], nodes: [...(this.route?.nodes ?? this.stops)] };
+    }
+
+    /** A route changed: the views that read it (the notebook's scope) follow. */
+    private announceRoute(): void {
+        window.dispatchEvent(new CustomEvent('algebench:kgchange', { detail: { reason: 'route' } }));
+    }
+
     toggleStop(id: string): void {
         if (this.walk) this.endWalk();
         if (!this.stops.length) {
@@ -575,6 +586,7 @@ export class GraphExplorer<N, E> {
         this.routeAt = at >= 0 ? 0 : Math.max(0, nodes.lastIndexOf(this.stops[this.stops.length - 1]!));
         this.routeStep(this.routeAt, false);
         if (this.route) this.view?.fitTo(this.route.nodes);
+        this.announceRoute();
     }
 
     endRoute(): void {
@@ -586,6 +598,7 @@ export class GraphExplorer<N, E> {
         this.view?.setRoute(null);
         if (!this.walk) this.walkCaption.hidden = true;
         this.renderChrome();
+        this.announceRoute();
     }
 
     /** Stand on step `i` of the route: selected (the panel shows the route), lit, and its link read out. */

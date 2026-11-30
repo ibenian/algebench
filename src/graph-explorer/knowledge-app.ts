@@ -170,6 +170,8 @@ let lastViewed: GraphViewModel<ConceptData, RelationData> | null = null;
 function trackForTutor(vm: GraphViewModel<ConceptData, RelationData>): void {
     vm.events.on('state', ({ reason }) => {
         if (reason !== 'data' && vm.presentation !== 'closed') lastViewed = vm;
+        // What the graph shows changed (a focus, a scope, an expansion): views reading it follow (the notebook's scope).
+        window.dispatchEvent(new CustomEvent('algebench:kgchange', { detail: { reason } }));
         // One focus across the app: a new focus in either graph (lesson panel
         // or popup) carries to the other, so the docked and opened views never
         // disagree. The other view skips it when the concept is outside its
@@ -194,6 +196,14 @@ let syncingFocus = false;
  * own graph as it follows the lesson (its focus is the concept taught here), flagged `opened: false`. Null only
  * when the lesson has no graph and none was opened.
  */
+/** The graph view the learner works in (the one the CTX reads): the last one viewed, else the lesson's. */
+export function activeKnowledgeView(): { vm: GraphViewModel<ConceptData, RelationData>; context: 'global' | 'lesson'; route: { stops: string[]; nodes: string[] } | null } | null {
+    const vm = lastViewed ?? lessonSlot?.explorer.vm ?? null;
+    if (!vm) return null;
+    const slot = vm === globalSlot?.explorer.vm ? globalSlot : lessonSlot;
+    return { vm, context: slot === globalSlot ? 'global' : 'lesson', route: slot?.explorer.routeState() ?? null };
+}
+
 export function getKnowledgeGraphContext(): KnowledgeGraphContext | null {
     const vm = lastViewed ?? lessonSlot?.explorer.vm ?? null;
     if (!vm) return null;

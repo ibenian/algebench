@@ -10,7 +10,7 @@ import { lessonId, lessonTitle } from '/lesson-id.js';
 import { captureViewState, applyViewState } from '/view-state-bridge.js';
 import { pushView } from '/nav-history.js';
 import type { ViewState } from '/view-state.js';
-import { getKnowledgeGraphContext, knowledgeStore, openConcept } from '/graph-explorer/knowledge-app.js';
+import { activeKnowledgeView, knowledgeStore, openConcept } from '/graph-explorer/knowledge-app.js';
 import { revealCodeLines } from '/code-panel.js';
 import {
     appendCell, deleteCell, fitLines, newId, newNotebook, notebookChatContext, questionHistoryText, renameNotebook, setWorkingCell, shapesByOwner,
@@ -144,11 +144,65 @@ export async function goToSource(s: SourceRef): Promise<void> {
 // ── Scope and progress ──
 
 /** The subject area: the Knowledge Graph's visible concepts when it is open, else the lesson's concepts. */
+export interface ScopeInfo {
+    ids: string[];
+    /** Where it comes from: the Knowledge Graph's view, the lesson's concepts, or nothing (direction and notebook only). */
+    source: 'graph' | 'lesson' | 'none';
+    /** The graph's focus (the concept the view is centred on), when it has one. */
+    focus?: {id: string; label: string};
+    /** The concept selected in the graph (not the focus): it and the concepts highlighted around it join the scope. */
+    selected?: {id: string; label: string};
+    /** How the graph gives it: the focus alone, the focus with a selection and what it highlights, a route picked in
+     *  it (every concept along it), or (no focus) the view. */
+    mode?: 'focus' | 'selection' | 'route' | 'view';
+    /** A route's stops (the concepts picked), when the scope is a route. */
+    stops?: {id: string; label: string}[];
+    /** Whether the graph is the lesson's own (following the lesson) or the global one, and on screen or not. */
+    graph?: {lesson: boolean; open: boolean; scope: string};
+    /** Concepts there were beyond the `max` sent. */
+    omitted: number;
+}
+
+/** What Next question explores, and why: shown in the notebook so the student knows how to change it. */
+export function scopeInfo(max = 40): ScopeInfo {
+    let ids: string[] = [], info: Omit<ScopeInfo, 'ids' | 'omitted'> = {source: 'none'};
+    try {
+        // The graph says it: its focus always; a concept selected besides it, with the concepts highlighted around it
+        // (its links lit, to concepts on screen); a selection dropped (back to the focus), the focus alone.
+        const view = activeKnowledgeView();
+        if (view) {
+            const {vm} = view, focus = vm.focus, sel = vm.selection, shown = vm.visibleNodes;
+            const named = (id: string) => ({id, label: conceptLabel(id)});
+            let mode: ScopeInfo['mode'] = 'view', selected: string | null = null, stops: string[] = [];
+            if (view.route?.nodes.length) {
+                // A route picked (Shift/⌘-click): the focus and every concept along it.
+                mode = 'route';stops = view.route.stops;
+                ids = [...(focus ? [focus] : []), ...view.route.nodes];
+            } else if (sel && !(sel.kind === 'node' && sel.id === focus)) {
+                mode = 'selection';
+                if (sel.kind === 'node') { selected = sel.id;ids = [sel.id, ...knowledgeStore.neighbors(sel.id).filter(v => shown.has(v))]; }
+                else { const e = knowledgeStore.getEdge(sel.id);ids = e ? [e.source, e.target] : []; }
+                if (focus) ids = [focus, ...ids];
+            } else if (focus) { mode = 'focus';ids = [focus]; }
+            else ids = [...shown];
+            ids = [...new Set(ids)];
+            if (ids.length) info = {source: 'graph', mode, ...(focus ? {focus: named(focus)} : {}), ...(selected ? {selected: named(selected)} : {}),
+                ...(stops.length ? {stops: stops.map(named)} : {}),
+                graph: {lesson: view.context === 'lesson', open: vm.presentation !== 'closed', scope: vm.scopeId}};
+        }
+    } catch { /* no graph */ }
+    if (!ids.length) {
+        ids = ((state.lessonSpec as {knowledgeGraph?: {concepts?: {id?: unknown}[]}} | null)?.knowledgeGraph?.concepts ?? []).map(c => String(c.id ?? '')).filter(Boolean);
+        if (ids.length) info = {source: 'lesson'};
+    }
+    const all = [...new Set(ids)];
+    return {ids: all.slice(0, max), omitted: Math.max(0, all.length - max), ...info};
+}
+
+export const conceptLabel = (id: string): string => String(knowledgeStore.getNode(id)?.data.label ?? id);
+
 export function explorationScope(max = 40): {ids: string[]; text: string} {
-    let ids: string[] = [];
-    try { ids = (getKnowledgeGraphContext()?.visibleConcepts ?? []).map(c => c.id); } catch { /* no graph */ }
-    if (!ids.length) ids = ((state.lessonSpec as {knowledgeGraph?: {concepts?: {id?: unknown}[]}} | null)?.knowledgeGraph?.concepts ?? []).map(c => String(c.id ?? '')).filter(Boolean);
-    ids = [...new Set(ids)].slice(0, max);
+    const {ids} = scopeInfo(max);
     const text = fitLines(ids.map(id => {
         const d = knowledgeStore.getNode(id)?.data;
         return `${id}: ${d?.label ?? id}${d?.definition ? ` - ${String(d.definition).replace(/\s+/g, ' ').slice(0, 160)}` : ''}`;
