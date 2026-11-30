@@ -3150,8 +3150,48 @@ ${MD_TAIL}
 });
 
 // ── String matching ──
+/**
+ * kmp.py's Structure diagram, one frame per function (Visual Cue shows the one being typed). build_lps: the pattern and
+ * its lps table, with the prefix that is also a suffix lit for the last entry above 0. kmp_search: the text against the
+ * pattern at its first match, then at the alignment lps lets it jump to, the letters it keeps lit: no restart.
+ */
+const KMP_DIAGRAM = (() => {
+    const { text, pattern: p } = IN.kmp, m = p.length;
+    const lps = [...p].map(() => 0);
+    for (let i = 1, k = 0; i < m; i++) { while (k && p[i] !== p[k]) k = lps[k - 1]!;if (p[i] === p[k]) k++;lps[i] = k; }
+    const li = lps.reduce((best, v, i) => (v > 0 ? i : best), -1), lv = lps[li] ?? 0;
+    const hit = text.indexOf(p), keep = lps[m - 1]!, next = hit + m - keep, cols = Math.min(text.length, next + m);
+    const row = (start: number, tone: (j: number) => string) => Array.from({ length: cols }, (_, c) => {
+        const j = c - start;
+        return j >= 0 && j < m ? { value: p[j]!, tone: tone(j) } : '';
+    });
+    return {
+        title: `kmp_search("${text}", "${p}")`,
+        gap: 'lg',
+        // Visual Cue: the inputs, the pattern and the text's row, show from the start.
+        given: ['pattern', 'align.0'],
+        items: [
+            { kind: 'group', id: 'build_lps', function: 'build_lps', frame: true, title: `build_lps("${p}")`, layout: 'column', align: 'start', gap: 'sm', items: [
+                { kind: 'array', id: 'pattern', label: 'p', labelAt: 'left', items: [...p] },
+                { kind: 'array', id: 'lps', label: 'lps', labelAt: 'left', items: lps, indices: false },
+                ...(li >= 0 ? [{ kind: 'value', id: 'lps_why', label: `lps[${li}] = ${lv}`, value: `"${p.slice(0, lv)}" starts and ends "${p.slice(0, li + 1)}"`, tone: 'good' }] : []),
+            ] },
+            { kind: 'group', id: 'kmp_search', function: 'kmp_search', frame: true, title: `kmp_search(text, "${p}")`, layout: 'column', align: 'start', gap: 'sm', items: [
+                { kind: 'matrix', id: 'align', rowLabels: ['text', `p at ${hit}`, `p at ${next}`], colLabels: Array.from({ length: cols }, (_, c) => String(c)),
+                    rows: [[...text.slice(0, cols)], row(hit, () => 'good'), row(next, j => (j < keep ? 'accent' : 'muted'))] },
+                { kind: 'value', id: 'jump', label: `a match at ${hit}: k = lps[${m - 1}]`, value: keep, tone: 'accent' },
+            ] },
+        ],
+        ...(li >= 0 ? { ranges: [
+            // Boxed without words: the value under lps says which is which, and labels above would cross the frame's title.
+            { id: 'prefix', from: 'pattern.0', to: `pattern.${lv - 1}`, style: 'box', tone: 'good' },
+            { id: 'suffix', from: `pattern.${li - lv + 1}`, to: `pattern.${li}`, style: 'box', tone: 'good' },
+        ] } : {}),
+        caption: `After a match, the last ${keep} letter${keep === 1 ? '' : 's'} already match the pattern's start (lps), so the search goes on from k = ${keep}: the text is never read twice. O(n + m).`,
+    };
+})();
 pattern({
-    id: 'string-matching', title: 'Find a word fast (KMP string matching)', file: 'kmp.py', source: KMP_SOURCE,
+    id: 'string-matching', title: 'Find a word fast (KMP string matching)', file: 'kmp.py', source: KMP_SOURCE, structure: KMP_DIAGRAM,
     runTitle: 'Find a pattern in a text (build_lps, kmp_search)',
     input: { text: [...IN.kmp.text], pattern: [...IN.kmp.pattern] }, trace: kmpTrace(IN.kmp.text, IN.kmp.pattern),
     // The code calls the pattern p; ch is the text's letter at i (the search reads it, `for i, ch in enumerate(text)`).

@@ -3356,6 +3356,86 @@
         {"line": 19, "col": 24, "endCol": 33, "text": "The match ends at `i` and is `k` long, so it starts at `i − k + 1`."},
         {"line": 20, "col": 16, "endCol": 26, "text": "Keep the longest border of the whole match, so a match overlapping this one is still found."}
       ],
+      "structure": {
+        "title": "kmp_search(\"aabaacaadaabaaba\", \"aaba\")",
+        "gap": "lg",
+        "given": ["pattern", "align.0"],
+        "items": [
+          {
+            "kind": "group",
+            "id": "build_lps",
+            "function": "build_lps",
+            "frame": true,
+            "title": "build_lps(\"aaba\")",
+            "layout": "column",
+            "align": "start",
+            "gap": "sm",
+            "items": [
+              {
+                "kind": "array",
+                "id": "pattern",
+                "label": "p",
+                "labelAt": "left",
+                "items": ["a", "a", "b", "a"]
+              },
+              {
+                "kind": "array",
+                "id": "lps",
+                "label": "lps",
+                "labelAt": "left",
+                "items": [0, 1, 0, 1],
+                "indices": false
+              },
+              {"kind": "value", "id": "lps_why", "label": "lps[3] = 1", "value": "\"a\" starts and ends \"aaba\"", "tone": "good"}
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "kmp_search",
+            "function": "kmp_search",
+            "frame": true,
+            "title": "kmp_search(text, \"aaba\")",
+            "layout": "column",
+            "align": "start",
+            "gap": "sm",
+            "items": [
+              {
+                "kind": "matrix",
+                "id": "align",
+                "rowLabels": ["text", "p at 0", "p at 3"],
+                "colLabels": ["0", "1", "2", "3", "4", "5", "6"],
+                "rows": [
+                  ["a", "a", "b", "a", "a", "c", "a"],
+                  [
+                    {"value": "a", "tone": "good"},
+                    {"value": "a", "tone": "good"},
+                    {"value": "b", "tone": "good"},
+                    {"value": "a", "tone": "good"},
+                    "",
+                    "",
+                    ""
+                  ],
+                  [
+                    "",
+                    "",
+                    "",
+                    {"value": "a", "tone": "accent"},
+                    {"value": "a", "tone": "muted"},
+                    {"value": "b", "tone": "muted"},
+                    {"value": "a", "tone": "muted"}
+                  ]
+                ]
+              },
+              {"kind": "value", "id": "jump", "label": "a match at 0: k = lps[3]", "value": 1, "tone": "accent"}
+            ]
+          }
+        ],
+        "ranges": [
+          {"id": "prefix", "from": "pattern.0", "to": "pattern.0", "style": "box", "tone": "good"},
+          {"id": "suffix", "from": "pattern.3", "to": "pattern.3", "style": "box", "tone": "good"}
+        ],
+        "caption": "After a match, the last 1 letter already match the pattern's start (lps), so the search goes on from k = 1: the text is never read twice. O(n + m)."
+      },
       "locations": [
         {"line": 2, "scene": "string-matching", "step": "run", "snapshot": 0, "label": "Find a word fast (KMP string matching) · Phase 1: lps[i] = length of the longest proper prefix of p that is also a suffix of p[0..i]."},
         {"line": 3, "scene": "string-matching", "step": "run", "snapshot": 1, "label": "Find a word fast (KMP string matching) · Extend to p[1] = a."},
