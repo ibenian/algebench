@@ -6,7 +6,7 @@
  */
 import {makeAiAskButton} from '/labels.js';
 import {ownerOf} from './layout.js';
-import {elementOf, structureAsk, structureCaptionAsk, type StructurePlace} from './ask-message.js';
+import {elementOf, structureAsk, structureCaptionAsk, structureSummaryAsk, type StructurePlace} from './ask-message.js';
 import type {Rendered} from './view.js';
 
 /** What a surface has drawn: a static diagram's view (view.ts `Rendered`), or an animation's frame now. */
@@ -82,7 +82,39 @@ export function enableStructureAsk(host: HTMLElement, current: () => {rendered: 
     });
     host.addEventListener('pointerleave', () => hide());
     host.addEventListener('scroll', () => hide(true), true);
-    return () => btn.remove();
+    // The whole diagram: a button at the right of its title row, asking for a summary of what it draws. Each drawing
+    // replaces the figure, so the button goes back on whenever the host is drawn again.
+    const summary = makeAiAskButton('ai-ask-btn sv-ask-all', 'Ask AI to summarize this diagram', () => {
+        const now = current(), r = now?.rendered;
+        if (!r) return null;
+        // The diagram's JSON goes with it only when every part shows: Visual Cue's hidden parts are the learner's to build.
+        const whole = !r.drawn.some(e => e.classList.contains('sv-concealed') || e.classList.contains('sv-silhouette'));
+        return structureSummaryAsk(r.normalized, visibleTexts(r), host.querySelector<HTMLElement>('.sv-caption:not([hidden])')?.textContent ?? '', now.place, {whole});
+    });
+    const placeSummary = () => {
+        const figure = host.querySelector<HTMLElement>(':scope > .sv-figure');
+        if (!figure || summary.parentElement?.parentElement === figure) return;
+        let row = figure.querySelector<HTMLElement>(':scope > .sv-title');
+        if (!row) { row = document.createElement('figcaption');row.className = 'sv-title';figure.prepend(row); }
+        row.classList.add('sv-title-row');
+        row.append(summary);
+    };
+    placeSummary();
+    const watch = new MutationObserver(placeSummary);
+    watch.observe(host, {childList: true});
+    return () => { btn.remove();watch.disconnect();summary.remove(); };
+}
+
+/** The text of every part that shows now (not a hidden part's, nor a silhouette's): what the whole diagram says. */
+function visibleTexts(r: Drawn): string[] {
+    const out: string[] = [];
+    r.layout?.prims.forEach((p, i) => {
+        const e = r.drawn[i];
+        if (!e || e.classList.contains('sv-concealed') || e.classList.contains('sv-silhouette')) return;
+        if (p.t === 'text') out.push(p.text);
+        else if (p.t === 'math') out.push(p.tex);
+    });
+    return out;
 }
 
 /** The text shown for an element now: its own and its parts' visible text (never a hidden part's). */

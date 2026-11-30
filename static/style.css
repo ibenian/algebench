@@ -7335,6 +7335,10 @@ body.dock-fullscreen #viewport { visibility: hidden; }
 /* Centered while it fits; wider than its pane (it never shrinks below 80%), it starts at the left edge and the pane scrolls. */
 .sv-figure { margin: 0; display: flex; flex-direction: column; align-items: safe center; gap: 6px; }
 .sv-title { align-self: flex-start; font: 600 11px var(--font-body); letter-spacing: .06em; text-transform: uppercase; color: var(--muted-color); }
+/* The title row with its summary button at the right end (structure/ask.ts). */
+.sv-title.sv-title-row { align-self: stretch; display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; min-height: 20px; }
+.sv-title-row .ai-ask-btn.sv-ask-all { flex: none; margin: 0; top: 0; opacity: .85; }
+.sv-figure:hover .ai-ask-btn.sv-ask-all, .ai-ask-btn.sv-ask-all:focus-visible, .ai-ask-btn.sv-ask-all[aria-busy="true"] { opacity: 1; }
 .sv-caption { font: 12px var(--font-body); color: var(--muted-color); align-self: flex-start; }
 .sv-svg { max-width: 100%; height: auto; overflow: visible; font-family: var(--font-body); }
 /* Disclosure (Visual Cue): what isn't revealed yet takes its place unseen, so nothing moves when it appears; it fades

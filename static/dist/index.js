@@ -30985,6 +30985,38 @@ function structureCaptionAsk(n, caption, place) {
 		text: `${display}\n\n${context}`
 	};
 }
+/** The diagram JSON a summary question carries, at most this long. */
+var SUMMARY_DIAGRAM_CHARS = 12e3;
+/**
+* The question about the whole diagram (the button on its title row): a summary of what it draws, from what shows
+* (`shows`: the visible text of every drawn part; Visual Cue's hidden parts are not in it) and its caption.
+*/
+function structureSummaryAsk(n, shows, caption, place, opts = {}) {
+	if (!n.diagram) return null;
+	const json = opts.whole ? JSON.stringify(n.diagram).slice(0, SUMMARY_DIAGRAM_CHARS) : "";
+	const title = place.title ?? n.diagram.title;
+	const seen = [...new Set(shows.map((s) => s.trim()).filter(Boolean))].slice(0, 80);
+	const said = caption.trim().slice(0, 400);
+	const where = place.animation ? `the animation${title ? ` "${title}"` : ""} (${place.where})` : `the structure diagram${title ? ` "${title}"` : ""} of \`${place.path}\` (${place.where})`;
+	const display = place.animation ? "Summarize this animation" : "Summarize this structure diagram";
+	const context = [
+		`The learner asks about ${where} as a whole.`,
+		...seen.length ? [`It shows: ${seen.join(" · ")}`] : [],
+		...said ? [`Its caption says: "${said}"`] : [],
+		...json ? [
+			"The diagram as drawn (its JSON: shapes with their values, links, pointers, ranges, highlights):",
+			"```json",
+			json,
+			"```"
+		] : [],
+		"Summarize it as a whole, briefly: what it draws, how the parts relate (the arrows, pointers and ranges), and the idea of the algorithm it captures, in terms of what is visible."
+	].join("\n");
+	return {
+		display,
+		context,
+		text: `${display}\n\n${context}`
+	};
+}
 var surfaces = /* @__PURE__ */ new Map();
 /** A place that draws diagrams says, when asked, what it has and whether it is on screen. */
 function registerStructureSurface(name, get) {
@@ -31131,7 +31163,43 @@ function enableStructureAsk(host, current) {
 	});
 	host.addEventListener("pointerleave", () => hide());
 	host.addEventListener("scroll", () => hide(true), true);
-	return () => btn.remove();
+	const summary = makeAiAskButton("ai-ask-btn sv-ask-all", "Ask AI to summarize this diagram", () => {
+		const now = current(), r = now?.rendered;
+		if (!r) return null;
+		const whole = !r.drawn.some((e) => e.classList.contains("sv-concealed") || e.classList.contains("sv-silhouette"));
+		return structureSummaryAsk(r.normalized, visibleTexts(r), host.querySelector(".sv-caption:not([hidden])")?.textContent ?? "", now.place, { whole });
+	});
+	const placeSummary = () => {
+		const figure = host.querySelector(":scope > .sv-figure");
+		if (!figure || summary.parentElement?.parentElement === figure) return;
+		let row = figure.querySelector(":scope > .sv-title");
+		if (!row) {
+			row = document.createElement("figcaption");
+			row.className = "sv-title";
+			figure.prepend(row);
+		}
+		row.classList.add("sv-title-row");
+		row.append(summary);
+	};
+	placeSummary();
+	const watch = new MutationObserver(placeSummary);
+	watch.observe(host, { childList: true });
+	return () => {
+		btn.remove();
+		watch.disconnect();
+		summary.remove();
+	};
+}
+/** The text of every part that shows now (not a hidden part's, nor a silhouette's): what the whole diagram says. */
+function visibleTexts(r) {
+	const out = [];
+	r.layout?.prims.forEach((p, i) => {
+		const e = r.drawn[i];
+		if (!e || e.classList.contains("sv-concealed") || e.classList.contains("sv-silhouette")) return;
+		if (p.t === "text") out.push(p.text);
+		else if (p.t === "math") out.push(p.tex);
+	});
+	return out;
 }
 /** The text shown for an element now: its own and its parts' visible text (never a hidden part's). */
 function textsOf(r, own) {

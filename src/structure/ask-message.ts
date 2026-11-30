@@ -94,6 +94,33 @@ export function structureCaptionAsk(n: Normalized, caption: string, place: Struc
     return {display, context, text: `${display}\n\n${context}`};
 }
 
+/** The diagram JSON a summary question carries, at most this long. */
+const SUMMARY_DIAGRAM_CHARS = 12_000;
+
+/**
+ * The question about the whole diagram (the button on its title row): a summary of what it draws, from what shows
+ * (`shows`: the visible text of every drawn part; Visual Cue's hidden parts are not in it) and its caption.
+ */
+export function structureSummaryAsk(n: Normalized, shows: readonly string[], caption: string, place: StructurePlace,
+                                    opts: {whole?: boolean} = {}): StructureAsk | null {
+    if (!n.diagram) return null;
+    // All of it shows (no Visual Cue part hidden): the diagram itself goes behind the question, so the tutor talks about
+    // exactly what is drawn (its shapes, values, arrows, pointers and ranges), not only the words seen on it.
+    const json = opts.whole ? JSON.stringify(n.diagram).slice(0, SUMMARY_DIAGRAM_CHARS) : '';
+    const title = place.title ?? n.diagram.title;
+    const seen = [...new Set(shows.map(s => s.trim()).filter(Boolean))].slice(0, 80);
+    const said = caption.trim().slice(0, 400);
+    const where = place.animation ? `the animation${title ? ` "${title}"` : ''} (${place.where})` : `the structure diagram${title ? ` "${title}"` : ''} of \`${place.path}\` (${place.where})`;
+    const display = place.animation ? 'Summarize this animation' : 'Summarize this structure diagram';
+    const context = [`The learner asks about ${where} as a whole.`,
+        ...(seen.length ? [`It shows: ${seen.join(' · ')}`] : []),
+        ...(said ? [`Its caption says: "${said}"`] : []),
+        ...(json ? ['The diagram as drawn (its JSON: shapes with their values, links, pointers, ranges, highlights):', '```json', json, '```'] : []),
+        'Summarize it as a whole, briefly: what it draws, how the parts relate (the arrows, pointers and ranges), and the idea of the algorithm it captures, in terms of what is visible.',
+    ].join('\n');
+    return {display, context, text: `${display}\n\n${context}`};
+}
+
 /** One drawn diagram, as the chat's context sees it. */
 export interface StructureSurface extends StructurePlace {
     /** On screen now: the chat is told the diagram itself only then. */

@@ -2,7 +2,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {normalizeDiagram} from '/structure/model.js';
-import {registerStructureSurface, structureAsk, structureCaptionAsk, structureContext} from '/structure/ask-message.js';
+import {registerStructureSurface, structureAsk, structureCaptionAsk, structureContext, structureSummaryAsk} from '/structure/ask-message.js';
 
 const n = normalizeDiagram({
     title: 'Two Sum',
@@ -63,4 +63,17 @@ test('the caption is asked about as a whole, with where it is', () => {
     assert.equal(ask.display, 'What does this caption mean?');
     assert.match(ask.context, /Under the structure diagram "Two Sum" of `two_sum.py` \(the Code panel's Structure tab\), the caption says: "One lookup instead of a second loop\."/);
     assert.equal(structureCaptionAsk(n, '  ', place), null);
+});
+
+test('the title row asks for a summary of the whole diagram, from what shows and its caption', () => {
+    const ask = structureSummaryAsk(n, ['seen', '2', '0', '2', 'in seen?'], ' One lookup instead of a second loop. ', place)!;
+    assert.equal(ask.display, 'Summarize this structure diagram');
+    assert.match(ask.context, /the structure diagram "Two Sum" of `two_sum.py` \(the Code panel's Structure tab\) as a whole/);
+    assert.match(ask.context, /It shows: seen · 2 · 0 · in seen\?/);
+    assert.match(ask.context, /Its caption says: "One lookup instead of a second loop\."/);
+    assert.doesNotMatch(ask.context, /```json/);
+    // All of it shows: the diagram itself goes behind the question.
+    const whole = structureSummaryAsk(n, ['seen'], '', place, {whole: true})!;
+    assert.match(whole.context, /```json\n\{.*"seen".*"in seen\?".*\}\n```/s);
+    assert.equal(whole.display, 'Summarize this structure diagram');
 });
