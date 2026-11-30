@@ -28793,7 +28793,7 @@ function claim(prims, own, from = 0) {
 var estimateMeasure = { text: (s, size) => [...s].length * size * .56 };
 var CELL = 34;
 var GAP = 5;
-var FONT = 13;
+var FONT$1 = 13;
 var SMALL = 11;
 var LABEL_GAP = 6;
 var toneCls = (t) => t ? ` tone-${t}` : "";
@@ -28908,7 +28908,7 @@ var Engine = class {
 		return l;
 	}
 	/** What a cell shows, centered on its own box: text, typeset TeX, or a nested shape. */
-	content(c, path, size = FONT, cls = "sv-value") {
+	content(c, path, size = FONT$1, cls = "sv-value") {
 		if ("shape" in c) return this.shape(c.shape);
 		if ("tex" in c) {
 			const { w, h } = this.m.tex?.(c.tex, size) ?? {
@@ -29023,7 +29023,7 @@ var Engine = class {
 	body(s) {
 		switch (s.kind) {
 			case "value": return this.value(s);
-			case "text": return this.content(s.content, s.id, s.size === "sm" ? SMALL : s.size === "lg" ? 16 : FONT, `sv-text sv-text-${s.size}${toneCls(s.tone)}`);
+			case "text": return this.content(s.content, s.id, s.size === "sm" ? SMALL : s.size === "lg" ? 16 : FONT$1, `sv-text sv-text-${s.size}${toneCls(s.tone)}`);
 			case "box": return this.box(s);
 			case "group": return this.group(s);
 			case "array":
@@ -29048,7 +29048,7 @@ var Engine = class {
 		const cell = this.cell(inner, Math.max(CELL, inner.w + 18), Math.max(CELL, inner.h + 14), s.id, "sv-cell", s.tone);
 		let x = 0;
 		if (s.label !== void 0) {
-			const name = this.textBox(s.label, FONT, "sv-name", `${s.id}#label`);
+			const name = this.textBox(s.label, FONT$1, "sv-name", `${s.id}#label`);
 			l.add(name, 0, (cell.h - name.h) / 2);
 			x = name.w + 8;
 		}
@@ -29112,7 +29112,7 @@ var Engine = class {
 	}
 	box(s) {
 		const l = new Laid();
-		const title = s.title ? this.content(s.title, s.id, FONT, "sv-box-title") : null;
+		const title = s.title ? this.content(s.title, s.id, FONT$1, "sv-box-title") : null;
 		const text = s.text !== void 0 ? this.textBox(s.text, 11.5, "sv-box-text", s.id) : null;
 		const fields = s.fields.length ? this.fields(s.fields, s.id, s.dir) : null;
 		const pad = 14;
@@ -29290,7 +29290,7 @@ var Engine = class {
 			}
 			y += 36;
 		}
-		if (!items.length) inner.add(this.textBox("∅", FONT, "sv-empty", base), 0, 6);
+		if (!items.length) inner.add(this.textBox("∅", FONT$1, "sv-empty", base), 0, 6);
 		l.w = Math.max(56, inner.w + 18);
 		l.h = Math.max(42, inner.h + 18);
 		l.prims.push({
@@ -29620,7 +29620,7 @@ var Engine = class {
 		const kindName = partition !== null || columns.some((c) => c.key) ? this.textBox("table", 10.5, "sv-table-kind", `${base}#kind`) : null;
 		const heads = columns.map((c, j) => this.textBox(c.name, 11.5, `sv-table-head${c.more ? " sv-table-more" : ""}${c.key ? " sv-table-keyed" : ""}`, `${base}#col${j}`));
 		const badges = columns.map((c, j) => c.key ? this.textBox(BADGE[c.key], 8.5, `sv-table-badge sv-table-badge-${c.key}`, `${base}#key${j}`) : null);
-		const inner = rows.map((r) => r.more ? null : r.cells.map((c, j) => this.content(c.content, `${base}.${r.id}.${columns[j].id}`, FONT, columns[j].more ? "sv-value sv-table-more" : "sv-value")));
+		const inner = rows.map((r) => r.more ? null : r.cells.map((c, j) => this.content(c.content, `${base}.${r.id}.${columns[j].id}`, FONT$1, columns[j].more ? "sv-value sv-table-more" : "sv-value")));
 		const colW = columns.map((c, j) => c.more ? moreW : Math.max(40, heads[j].w + 18, (badges[j]?.w ?? 0) + 14, ...inner.map((r) => (r?.[j]?.w ?? 0) + 18)));
 		const partOf = (r) => {
 			if (partition === null || r.more) return null;
@@ -29890,7 +29890,7 @@ var Engine = class {
 	*/
 	tree(root, base, binary, trie) {
 		const l = new Laid();
-		if (!root) return l.add(this.textBox("∅ (empty)", FONT, "sv-empty", base), 0, 0);
+		if (!root) return l.add(this.textBox("∅ (empty)", FONT$1, "sv-empty", base), 0, 0);
 		const nodes = [];
 		const inner = /* @__PURE__ */ new Map();
 		const visit = (n, d, p) => {
@@ -30004,7 +30004,7 @@ var Engine = class {
 	}
 	graph(nodes, edges, base, layout, dir) {
 		const l = new Laid();
-		if (!nodes.length) return l.add(this.textBox("∅ (no vertices)", FONT, "sv-empty", base), 0, 0);
+		if (!nodes.length) return l.add(this.textBox("∅ (no vertices)", FONT$1, "sv-empty", base), 0, 0);
 		const inner = new Map(nodes.map((n) => [n.id, this.content(n.content, `${base}.${n.id}`)]));
 		const R = Math.max(17, ...[...inner.values()].map((i) => Math.max(i.w, i.h) / 2 + 8));
 		const pos = graphPositions(nodes, edges, layout, dir, R);
@@ -49172,6 +49172,42 @@ var SPEAKER_SVG = "<svg viewBox=\"0 0 24 24\" fill=\"currentColor\" width=\"13\"
 /** The notebook's own spoken words ("Question.", "Not quite.") in the learner's language: rendered once and kept. */
 var say = saidLines("nb", SPEECH_LINES);
 var READ_KEY = "algebench.notebookRead";
+/** The cells' font size, as the Code panel's: A− / the size (back to the default) / A+; kept per viewer. */
+var FONT_KEY = "algebench.notebookFont";
+var FONT = 12;
+var FONT_MIN = 9;
+var FONT_MAX = 28;
+function fontTools() {
+	const wrap = h("span", "code-font");
+	let font = FONT;
+	try {
+		const n = Number(localStorage.getItem(FONT_KEY));
+		if (n >= FONT_MIN && n <= FONT_MAX) font = Math.round(n);
+	} catch {}
+	const down = button$2("", "A−", "Smaller text", () => set(font - 1)), size = button$2("", "", "Back to the default size", () => set(FONT)), up = button$2("", "A+", "Larger text", () => set(font + 1));
+	for (const [b, label] of [
+		[down, "Smaller text"],
+		[size, "Back to the default size"],
+		[up, "Larger text"]
+	]) b.setAttribute("aria-label", label);
+	const paint = () => {
+		root.style.setProperty("--nb-font", `${font}px`);
+		size.textContent = String(font);
+		down.disabled = font <= FONT_MIN;
+		up.disabled = font >= FONT_MAX;
+	};
+	function set(next) {
+		font = Math.max(FONT_MIN, Math.min(FONT_MAX, Math.round(next)));
+		try {
+			if (font === FONT) localStorage.removeItem(FONT_KEY);
+			else localStorage.setItem(FONT_KEY, String(font));
+		} catch {}
+		paint();
+	}
+	wrap.append(down, size, up);
+	paint();
+	return wrap;
+}
 /** Auto-speak: the header's toggle; on, each new cell (and a question's evaluation, when it arrives) is spoken as it
 *  is added. Turning it on reads nothing already there; turning it off stops what it is saying. */
 var readAloud = true;
@@ -49381,7 +49417,7 @@ function setupNotebook() {
 		title: "Fullscreen notebook: cover the scene panel and the view, keeping the chat",
 		keepOnEscape: () => !!(picker || scopePop)
 	});
-	head.append(title, speakAll, full);
+	head.append(title, fontTools(), speakAll, full);
 	const foot = h("div", "nb-foot");
 	scopeBtn = button$2("nb-scope", "", "", () => toggleScope());
 	scopeBtn.setAttribute("aria-haspopup", "dialog");

@@ -140,6 +140,28 @@ const SPEAKER_SVG = '<svg viewBox="0 0 24 24" fill="currentColor" width="13" hei
 /** The notebook's own spoken words ("Question.", "Not quite.") in the learner's language: rendered once and kept. */
 const say = saidLines('nb', SPEECH_LINES);
 const READ_KEY = 'algebench.notebookRead';
+/** The cells' font size, as the Code panel's: A− / the size (back to the default) / A+; kept per viewer. */
+const FONT_KEY = 'algebench.notebookFont', FONT = 12, FONT_MIN = 9, FONT_MAX = 28;
+function fontTools(): HTMLElement {
+    const wrap = h('span', 'code-font');
+    let font = FONT;
+    try { const n = Number(localStorage.getItem(FONT_KEY));if (n >= FONT_MIN && n <= FONT_MAX) font = Math.round(n); } catch { /* the default */ }
+    const down = button('', 'A−', 'Smaller text', () => set(font - 1)), size = button('', '', 'Back to the default size', () => set(FONT)), up = button('', 'A+', 'Larger text', () => set(font + 1));
+    for (const [b, label] of [[down, 'Smaller text'], [size, 'Back to the default size'], [up, 'Larger text']] as const) b.setAttribute('aria-label', label);
+    const paint = () => {
+        root.style.setProperty('--nb-font', `${font}px`);
+        size.textContent = String(font);
+        down.disabled = font <= FONT_MIN;up.disabled = font >= FONT_MAX;
+    };
+    function set(next: number): void {
+        font = Math.max(FONT_MIN, Math.min(FONT_MAX, Math.round(next)));
+        try { if (font === FONT) localStorage.removeItem(FONT_KEY);else localStorage.setItem(FONT_KEY, String(font)); } catch { /* not kept */ }
+        paint();
+    }
+    wrap.append(down, size, up);
+    paint();
+    return wrap;
+}
 /** Auto-speak: the header's toggle; on, each new cell (and a question's evaluation, when it arrives) is spoken as it
  *  is added. Turning it on reads nothing already there; turning it off stops what it is saying. */
 let readAloud = true;
@@ -323,7 +345,7 @@ export function setupNotebook(): void {
         // The notebook picker or the scope popup takes its own Esc first.
         keepOnEscape: () => !!(picker || scopePop)});
     // The notebook and its speaker on top; making the next question below.
-    head.append(title, speakAll, full);
+    head.append(title, fontTools(), speakAll, full);
     // Next question at the bottom, where the question it writes will appear.
     const foot = h('div', 'nb-foot');
     // What Next question explores: always in sight, and how to change it, one click away.
