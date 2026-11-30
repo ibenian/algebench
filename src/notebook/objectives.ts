@@ -51,6 +51,24 @@ export const OBJECTIVES: LearningObjective[] = [
         p('pattern_recognition', 'structural_analogy', 'Structural analogy',
             'Present problems from apparently different domains that share a computational structure, and ask for the analogy.',
             'How is matching HTML tags like evaluating a postfix expression?'),
+        // Same underlying pattern, different problem appearance: transfer to an unfamiliar problem, not recall of a
+        // known statement.
+        p('pattern_recognition', 'pattern_in_disguise', 'Pattern in disguise',
+            'Take a problem or algorithm from the scope the student has met, and pose it as a genuinely new, standalone '
+            + 'problem: change its domain, entities, terminology and narrative, and how the question is put (not a '
+            + 'paraphrase; the same quantity under a new name, days become stations but still temperatures, is no '
+            + 'disguise), while keeping its algorithmic relationships, invariants and solution principle intact. Never '
+            + 'name the original problem, the algorithm or the pattern in the problem, nor hint at it in the wording '
+            + '(options may name candidate approaches, the right one among plausible others). Vary how deep '
+            + 'the disguise goes. A small diagram, code snippet, formula or animation of the new problem may help '
+            + 'when it supports reasoning without giving the pattern away. Ask which approach solves it efficiently, '
+            + 'or why.',
+            'From Subarray Sum Equals K: a spacecraft logs its net energy gain or loss each hour (positive gained, '
+            + 'negative consumed). How many uninterrupted operating periods had a net change of exactly 50 units, and '
+            + 'which approach finds them without examining every period? (Prefix sum + hash map, never named.)',
+            'The key names the underlying pattern and maps the new problem onto it (what plays the role of what), what '
+            + 'the disguise preserved, and why the approach works, so the feedback teaches the transfer, not just the '
+            + 'verdict.'),
     ]},
     {id: 'algorithm_selection', name: 'Algorithm selection', summary: 'Choose the right approach for a problem and its constraints.', patterns: [
         p('algorithm_selection', 'problem_mapping', 'Problem-to-algorithm mapping',

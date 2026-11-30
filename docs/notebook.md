@@ -157,7 +157,9 @@ assessing it (Complexity analysis: code analysis, amortized analysis, worst-case
 id, a name, an instruction, a one-shot example and, where it helps, a quality criterion.
 
 - **Catalog:** `src/notebook/objectives.ts`, one entry per pattern. Adding a pattern is adding an entry; nothing else
-  changes. Examples span domains so the expert doesn't anchor on one algorithm.
+  changes. Examples span domains so the expert doesn't anchor on one algorithm. *Pattern in disguise* (pattern
+  recognition) poses a learned problem as a new one, in another domain and wording, without naming its pattern; its
+  criterion asks for a key that maps the new problem back, so the feedback explains the transfer.
 - **Choice:** the footer's selector (beside the scope) picks an objective or 🎲 Random, kept per viewer. Random takes
   the objective least used in the last dozen questions, never the previous one, and weights dry-run lower so it
   doesn't dominate. The pattern is the objective's one used longest ago. Both are plain functions of the notebook's

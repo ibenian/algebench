@@ -48,6 +48,17 @@ test('a pattern is the one used longest ago, unused ones first', () => {
     assert.equal(choosePattern(o, all, first).id, o.patterns[0]!.id);
 });
 
+test('every brief fits the question request (objective: at most 2000 characters, backend models.py)', () => {
+    for (const o of OBJECTIVES) for (const q of o.patterns) assert.ok(patternBrief(o, q).length <= 2000, `${q.id}: ${patternBrief(o, q).length}`);
+});
+
+test('Pattern in disguise asks for a new problem that hides its pattern, and a key that maps it back', () => {
+    const q = patternById('pattern_recognition.pattern_in_disguise')!;
+    assert.equal(objectiveById('pattern_recognition')!.patterns.includes(q), true);
+    assert.match(q.instruction, /Never name the original problem, the algorithm or the pattern in the problem/);
+    assert.match(q.criterion ?? '', /maps the new problem onto it/);
+});
+
 test('the brief names the objective and pattern and marks the example as guidance', () => {
     const p = patternById('complexity_analysis.amortized')!;
     const brief = patternBrief(objectiveById('complexity_analysis')!, p);
