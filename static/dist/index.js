@@ -31382,7 +31382,12 @@ var Player = class {
 		return targets.flatMap((t) => {
 			const s = this.shape(t);
 			const list = s && (SEQUENCES.has(String(s.kind)) || s.kind === "map") ? s.items ?? s.entries : null;
-			return list?.length ? list.filter((it) => !isSlot(it)).map((it) => `${t}.${it.id}`) : [t];
+			if (list?.length) return list.filter((it) => !isSlot(it)).map((it) => `${t}.${it.id}`);
+			if (s?.kind === "trie" && isObj$2(s.root)) {
+				const ids = [...trieIds(s.root)].filter((id) => id !== "root");
+				if (ids.length) return ids.map((id) => `${t}.${id}`);
+			}
+			return [t];
 		});
 	}
 	settle() {
@@ -33545,6 +33550,17 @@ function openAnimationOverlay(container, plan, place, opts = {}) {
 	const caption = document.createElement("div");
 	caption.className = "sv-anim-caption";
 	caption.hidden = true;
+	for (const st of plan.steps) {
+		if (!st.say) continue;
+		const sizer = document.createElement("div");
+		sizer.className = "sv-anim-caption-sizer";
+		sizer.setAttribute("aria-hidden", "true");
+		sizer.textContent = st.say;
+		caption.append(sizer);
+	}
+	const captionText = document.createElement("div");
+	captionText.className = "sv-anim-caption-text";
+	caption.append(captionText);
 	el.append(bar, body, code, caption);
 	container.append(el);
 	const stage = createAnimationStage(body, plan);
@@ -33694,10 +33710,7 @@ function openAnimationOverlay(container, plan, place, opts = {}) {
 		});
 		return d;
 	};
-	const showCaption = (say) => {
-		caption.hidden = !say;
-		caption.textContent = say;
-	};
+	const showCaption = (say) => setCaption(caption, say);
 	let stepping = false;
 	nextBtn.addEventListener("click", () => {
 		const i = doneNow() + 1, st = plan.steps[i];
@@ -33860,6 +33873,15 @@ function placeInView(host) {
 function planPinned(rec) {
 	return planAnimation(rec.animation);
 }
+/**
+* A step's words under the drawing. Once shown the caption stays (empty between words), keeping the room reserved for
+* the longest words, so the drawing is not resized as words come and go.
+*/
+function setCaption(cap, say) {
+	if (!cap) return;
+	if (say) cap.hidden = false;
+	(cap.querySelector(".sv-anim-caption-text") ?? cap).textContent = say;
+}
 /** Bring a pinned animation back into `container`, pinned, and play it once (words as captions). */
 function bringBackAnimation(rec, container, place) {
 	document.querySelectorAll(`.sv-anim-overlay[data-pin="${CSS.escape(rec.id)}"]`).forEach((o) => o.remove());
@@ -33899,10 +33921,7 @@ async function replayAnimation(o) {
 			if (!c.live(r)) return;
 			c.reached(r, i);
 			const s = steps[i];
-			if (cap) {
-				cap.hidden = !s.say;
-				cap.textContent = s.say;
-			}
+			setCaption(cap, s.say);
 			const next = steps[i + 1]?.say;
 			if (next && c.voice) window.algebenchPrepareSpeech?.(next);
 			const read = () => new Promise((res) => window.setTimeout(res, !s.say ? 400 : Math.min(6e3, 900 + s.say.split(/\s+/).length * 280)));
@@ -34047,10 +34066,7 @@ async function playAnimation(o, say, alive) {
 	for (const [i, s] of steps.entries()) {
 		if (!c.live(r) || !alive()) return;
 		c.reached(r, i);
-		if (cap && !c.voice) {
-			cap.hidden = !s.say;
-			cap.textContent = s.say;
-		}
+		if (!c.voice) setCaption(cap, s.say);
 		const words = !s.say ? null : c.voice ? say(s.say, s.speaker, steps[i + 1]?.say) : new Promise((res) => window.setTimeout(res, Math.min(6e3, 900 + s.say.split(/\s+/).length * 280)));
 		await Promise.all([o.stage.play(i), words]);
 	}

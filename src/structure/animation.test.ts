@@ -253,3 +253,9 @@ test('the expert can reuse the lesson trie, keeping its words, or give new ones'
     const fresh = animationFromExpert({shapes: [{id: 'tr', kind: 'trie', values: 'do, dog'}], steps: []});
     assert.deepEqual((fresh.animation.scene.items as Raw[])[0]!.words, ['do', 'dog']);
 });
+
+test('highlighting a whole trie marks its letters, not a box around it', () => {
+    const plan = planAnimation(anim([{kind: 'trie', id: 't', words: ['ca', 'do']}], [{actions: [act('highlight', 't', {tone: 'info'})]}]));
+    const hl = plan.frames.at(-1)!.diagram.highlights as {targets: string[]}[];
+    assert.deepEqual(hl.flatMap(h => h.targets).sort(), ['t.c', 't.ca', 't.d', 't.do']);
+});

@@ -188,7 +188,10 @@ class Player {
         return targets.flatMap(t => {
             const s = this.shape(t);
             const list = s && (SEQUENCES.has(String(s.kind)) || s.kind === 'map') ? (s.items ?? s.entries) as Raw[] : null;
-            return list?.length ? list.filter(it => !isSlot(it)).map(it => `${t}.${it.id}`) : [t];
+            if (list?.length) return list.filter(it => !isSlot(it)).map(it => `${t}.${it.id}`);
+            // A trie marked is each of its letters marked (a box around it would read as one more structure).
+            if (s?.kind === 'trie' && isObj(s.root)) { const ids = [...trieIds(s.root)].filter(id => id !== 'root');if (ids.length) return ids.map(id => `${t}.${id}`); }
+            return [t];
         });
     }
     settle(): void { this.passing = []; }
