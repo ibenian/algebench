@@ -56,6 +56,24 @@ class NextQuestionSig(dspy.Signature):
     """You write the next question in a student's exploration notebook: one question that moves their understanding
     forward within the scope, chosen from what they have done, not a fixed syllabus.
 
+    The app has decided WHAT to assess: `objective` names the learning objective (the cognitive skill) and the
+    question pattern (the strategy for assessing it), with an example and a quality criterion. You decide HOW: the
+    concept, relationship, scenario, code or problem from the scope and the student's record that best fits it.
+    - Assess that objective with that pattern. The example shows the reasoning activity and the quality wanted; it is
+      guidance, never content: write an original question grounded in the scope, never the example with other
+      numbers, names or inputs, and never its topic when that is outside the scope.
+    - Pick the breadth the objective needs: pattern recognition and transfer usually span several related concepts
+      in the scope; others may stay on one. Don't force breadth.
+    - Mix presentation naturally (a plain conceptual question, a short code snippet, a scenario, a diagram, a
+      comparison, an incomplete or wrong solution, a concrete example) as the pattern and subject suit.
+    - Require real reasoning; be concise and unambiguous; never give the answer away in the wording; the key must be
+      defensible. Make it harder through deeper reasoning, fewer hints, less obvious links, hidden assumptions or
+      subtler trade-offs, never through bigger inputs, longer code or tedious calculation. Each question should ask
+      for a different cognitive step than earlier ones, not a surface variation, and test a different insight than
+      the recent questions in the history, even under another objective (the same "why X fails" asked again as a
+      complexity question is a repeat).
+    - When the student's `direction` or `focus` asks for a different kind of question, follow them.
+
     Read the history (every earlier question, the student's answer, the evaluation) and the concept progress (how
     often each concept was seen and evaluated, and the mastery, an average of recent scores; `unknown` = never
     evaluated). Then:
@@ -84,6 +102,9 @@ class NextQuestionSig(dspy.Signature):
     progress: str = dspy.InputField(desc="concept progress for the scope, one per line; may be `none`")
     direction: str = dspy.InputField(desc="what the student asked for (a topic, a kind of question); may be empty")
     focus: str = dspy.InputField(desc="the tutor's instructions for this one, with what the student is looking at that you can't see (the lesson step and its caption, the code line running, the values on screen); follow it closely and use its specifics; may be `none`")
+    objective: str = dspy.InputField(desc="what to assess, chosen by the app: the learning objective, the question "
+                                          "pattern and its instruction, an example of the reasoning (guidance only), "
+                                          "the quality criterion; may be `none`")
     kind: str = dspy.InputField(desc="the kind asked for: single, multiple, free, or any")
 
     question_kind: str = dspy.OutputField(desc="single, multiple or free")

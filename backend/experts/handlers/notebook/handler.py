@@ -83,7 +83,8 @@ def _animation(topic: str, context: str, structure: dict | None) -> dict | None:
 def notebook_question(req: NotebookQuestionRequest) -> dict:
     out, err = intent.next_question(scope=req.scope.strip() or "none", working_context=req.working_context.strip() or "none",
                                     history=req.history.strip() or "none", progress=req.progress.strip() or "none",
-                                    direction=req.direction.strip(), focus=req.focus.strip() or "none", kind=req.kind)
+                                    direction=req.direction.strip(), focus=req.focus.strip() or "none",
+                                    objective=req.objective.strip() or "none", kind=req.kind)
     if out is None:
         return {"reason": err}
     kind = str(getattr(out, "question_kind", "") or "").strip().lower()

@@ -17,7 +17,9 @@ import { openConcept, toggleGlobalExplorer } from '/graph-explorer/knowledge-app
 import {
     NOTEBOOK_EVENT, NOTEBOOK_SHOW_EVENT, activeNotebook, animateCell, busyOps, clearNotebookError, createNotebook, deleteNotebook, goToSource,
     conceptLabel, conceptProgress, scopeInfo, type ScopeInfo, initNotebooks, listNotebooks, nextQuestion, notebookError, openNotebook, removeCell, renameActive, resetAnswer, setWorking, submitAnswer,
+    learningObjective, setLearningObjective,
 } from './ops.js';
+import { OBJECTIVES, RANDOM, objectiveById, patternById } from './objectives.js';
 
 const TYPE_LABEL: Record<Cell['type'], string> = {
     student: 'You asked', question: 'Question', text: 'Explanation', diagram: 'Diagram', animation: 'Animation', code: 'Code', card: 'Cheat sheet',
@@ -36,6 +38,7 @@ const drawn = new Map<string, {el: HTMLElement; sig: string}>();
 let drawnFor: string | null = null;
 let speakAll: HTMLButtonElement;
 let scopeBtn: HTMLButtonElement;
+let objectiveSel: HTMLSelectElement;
 let scopePop: HTMLElement | null = null;
 let scopeKey = '';
 
@@ -305,7 +308,17 @@ export function setupNotebook(): void {
     // What Next question explores: always in sight, and how to change it, one click away.
     scopeBtn = button('nb-scope', '', '', () => toggleScope());
     scopeBtn.setAttribute('aria-haspopup', 'dialog');
-    foot.append(nextBtn, scopeBtn);
+    // What Next question assesses: one learning objective, or Random (a mix, chosen from what was asked before).
+    objectiveSel = document.createElement('select');
+    objectiveSel.className = 'nb-objective';
+    objectiveSel.setAttribute('aria-label', 'Learning objective');
+    objectiveSel.title = 'What Next question assesses: a learning objective, or Random for a mix';
+    const opt = (value: string, label: string, tip: string) => { const o = document.createElement('option');o.value = value;o.textContent = label;o.title = tip;return o; };
+    objectiveSel.append(opt(RANDOM, '🎲 Random', 'A mix of learning objectives, varied by what was asked before'),
+        ...OBJECTIVES.map(o => opt(o.id, o.name, o.summary)));
+    objectiveSel.value = learningObjective();
+    objectiveSel.addEventListener('change', () => setLearningObjective(objectiveSel.value));
+    foot.append(nextBtn, objectiveSel, scopeBtn);
     paintScope();
     // The scope follows the graph (a focus, Local/Global, an expansion) and the lesson (a step, a scene).
     let scopeTimer = 0;
@@ -563,11 +576,15 @@ function drawQuestion(body: HTMLElement, c: Cell & {type: 'question'}): void {
     const answered = !!c.evaluation, evaluating = busyOps().has(`eval:${c.id}`);
     const locked = answered || evaluating;
     const draft = drafts.get(c.id) ?? {choices: c.response?.choices ?? [], text: c.response?.text ?? ''};
-    const meta = [q.kind === 'single' ? 'One answer' : q.kind === 'multiple' ? 'Select all that apply' : 'Written answer', q.difficulty].filter(Boolean).join(' · ');
+    const meta = [q.kind === 'single' ? 'One answer' : q.kind === 'multiple' ? 'Select all that apply' : 'Written answer',
+        objectiveById(q.objective)?.name, q.difficulty].filter(Boolean).join(' · ');
+    const patternName = patternById(q.pattern)?.name;
     // Ask AI about the question, as elsewhere (✨): before an answer, a hint that leaves the answer to the student.
     const optionsText = q.options.map(o => `${o.id}) ${o.text}`).join('; ');
     const metaRow = h('div', 'nb-q-meta');
-    metaRow.append(h('span', '', meta), makeAiAskButton('ai-ask-btn nb-q-ask', answered ? 'Ask AI about this question' : 'Ask AI for a hint (it won\'t give the answer away)', () => ({
+    const metaText = h('span', '', meta);
+    if (patternName) metaText.title = `Question pattern: ${patternName}`;
+    metaRow.append(metaText, makeAiAskButton('ai-ask-btn nb-q-ask', answered ? 'Ask AI about this question' : 'Ask AI for a hint (it won\'t give the answer away)', () => ({
         text: answered
             ? `About this question in my notebook: "${q.prompt}"${optionsText ? ` Options: ${optionsText}.` : ''} Explain the idea it tests and why the right answer is right.`
             : `About this question in my notebook, which I haven't answered yet: "${q.prompt}"${optionsText ? ` Options: ${optionsText}.` : ''} Give me a hint to think it through. Don't tell me the answer or which option is right.`,

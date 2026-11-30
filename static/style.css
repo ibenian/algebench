@@ -7618,6 +7618,8 @@ body.code-fullscreen #viewport { visibility: hidden; }
 .nb-foot { position: relative; }
 .nb-scope { font: inherit; font-size: 11.5px; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: none; border: 1px dashed var(--border-color); border-radius: 12px; color: var(--text-muted, #9aa3ad); padding: 2px 9px; cursor: pointer; }
 .nb-scope:hover { color: var(--text-color); border-color: var(--accent-color); }
+.nb-objective { font: inherit; font-size: 11.5px; max-width: 40%; background: var(--panel-bg); color: var(--text-color); border: 1px solid var(--border-color); border-radius: 6px; padding: 2px 4px; cursor: pointer; }
+.nb-objective:hover, .nb-objective:focus-visible { border-color: var(--accent-color); }
 .nb-scope-pop { position: absolute; left: 8px; right: 8px; bottom: 100%; margin-bottom: 6px; z-index: 35; background: var(--panel-bg); border: 1px solid var(--border-color); border-radius: 8px; padding: 8px 10px; box-shadow: 0 10px 28px rgba(0,0,0,.4); display: flex; flex-direction: column; gap: 6px; max-height: 60vh; overflow: auto; font-size: 12px; }
 .nb-scope-title { font-size: 10.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--text-muted, #9aa3ad); font-weight: 600; }
 .nb-scope-list { display: flex; flex-wrap: wrap; gap: 4px; }

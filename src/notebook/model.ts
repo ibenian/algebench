@@ -38,6 +38,10 @@ export interface Question {
     reasoning: 'none' | 'optional' | 'required';
     concepts: string[];
     difficulty?: string;
+    /** The learning objective and question pattern it was written for (objectives.ts ids); absent on older questions
+     *  and on the chat's own. */
+    objective?: string;
+    pattern?: string;
     /** The answer key: never drawn before the question is evaluated, sent only to the evaluator. */
     key: {correct: string[]; answer: string; criteria: string};
 }
@@ -191,6 +195,7 @@ export function cellLine(c: Cell, opts: {key?: boolean} = {}): string {
             if (opts2) parts.push(`options: ${opts2}`);
             if (q.visual) parts.push(`shows ${visualSummary(q.visual)}`);
             if (q.concepts.length) parts.push(`concepts: ${q.concepts.join(', ')}`);
+            if (q.pattern) parts.push(`pattern: ${q.pattern}`);
             if (opts.key) parts.push(`answer key: correct ${q.key.correct.join(', ') || '-'}; ${clip(q.key.answer, 200)}; criteria: ${clip(q.key.criteria, 200)}`);
             return parts.join('; ') + tail;
         }

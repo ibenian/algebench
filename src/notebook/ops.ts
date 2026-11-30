@@ -22,12 +22,14 @@ import {
 import { applyEvaluation, applyExposure, conceptScores, emptyProgress, progressLines, type ConceptProgress } from './progress.js';
 import { notebookStore, type NotebookStore } from './store.js';
 import { NOTEBOOK_CAPTURE_EVENT } from './contribute.js';
+import { RANDOM, chooseObjective, choosePattern, objectiveById, patternBrief, type AskedPattern } from './objectives.js';
 
 /** Fired after any change: the active notebook, a busy operation, an error. */
 export const NOTEBOOK_EVENT = 'algebench:notebook';
 /** Asks the Notebook tab to show itself. */
 export const NOTEBOOK_SHOW_EVENT = 'algebench:notebookshow';
 const ACTIVE_KEY = 'algebench.activeNotebook';
+const OBJECTIVE_KEY = 'algebench.notebookObjective';
 const TIMEOUT_MS = 180_000;
 
 let store: NotebookStore = notebookStore;
@@ -42,6 +44,16 @@ export const activeNotebook = (): Notebook | null => active;
 export const busyOps = (): ReadonlyMap<string, string> => busy;
 export const notebookError = (): string => lastError;
 export function clearNotebookError(): void { lastError = '';emit(); }
+/** The learning objective Next question assesses: an objective id (objectives.ts) or `random`. Kept per viewer. */
+let objectiveChoice = RANDOM;
+try { const v = localStorage.getItem(OBJECTIVE_KEY) ?? ''; if (objectiveById(v)) objectiveChoice = v; } catch { /* random */ }
+export const learningObjective = (): string => objectiveChoice;
+export function setLearningObjective(id: string): void {
+    objectiveChoice = objectiveById(id) ? id : RANDOM;
+    try { localStorage.setItem(OBJECTIVE_KEY, objectiveChoice); } catch { /* not kept */ }
+    emit();
+}
+
 /** For tests: another store. */
 export function useNotebookStore(s: NotebookStore): void { store = s;active = null; }
 
@@ -271,10 +283,16 @@ export function nextQuestion(opts: {direction?: string; kind?: 'any' | Question[
     return run('question', 'Writing the next question…', async () => {
         const nb = await ensureNotebook();
         const scope = explorationScope();
-        const asked = [...new Set(nb.cells.flatMap(c => c.type === 'question' ? c.question.concepts : []))];
-        const ids = scope.ids.length ? scope.ids : asked;
+        const seen = [...new Set(nb.cells.flatMap(c => c.type === 'question' ? c.question.concepts : []))];
+        const ids = scope.ids.length ? scope.ids : seen;
         const idx = await store.progress(ids).catch(() => new Map<string, ConceptProgress>());
+        // The app decides what to assess (the objective, then one of its patterns, from what was asked before); the
+        // expert decides how.
+        const asked: AskedPattern[] = nb.cells.flatMap(c => c.type === 'question' ? [{objective: c.question.objective, pattern: c.question.pattern}] : []);
+        const objective = chooseObjective(objectiveChoice, asked);
+        const pattern = choosePattern(objective, asked);
         const r = await call<QuestionReply>('notebook_question', {
+            objective: patternBrief(objective, pattern),
             scope: scope.text, scope_ids: scope.ids, working_context: workingContextText(nb),
             history: questionHistoryText(nb), progress: fitLines(progressLines(ids, idx), 5500, 'first', 200),
             direction: (opts.direction ?? '').slice(0, 1000), focus: (opts.focus ?? '').slice(0, 4000), kind: opts.kind ?? 'any',
@@ -282,7 +300,7 @@ export function nextQuestion(opts: {direction?: string; kind?: 'any' | Question[
         const q = r.question;
         const question: Question = {kind: q.kind, prompt: q.prompt, visual: visualOf(r.shapes, 'question'), reasoning: q.reasoning,
             options: q.options.map(o => ({id: o.id, text: o.text, ...(visualOf(r.shapes, o.id) ? {visual: visualOf(r.shapes, o.id)} : {})})),
-            concepts: q.concepts, ...(q.difficulty ? {difficulty: q.difficulty} : {}), key: {correct: q.correct, answer: q.answer, criteria: q.criteria}};
+            concepts: q.concepts, ...(q.difficulty ? {difficulty: q.difficulty} : {}), objective: objective.id, pattern: pattern.id, key: {correct: q.correct, answer: q.answer, criteria: q.criteria}};
         if (!question.visual) delete question.visual;
         return addCell({type: 'question', question, source: currentSource()}, {working: true});
     });

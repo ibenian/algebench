@@ -25,6 +25,9 @@ class NotebookQuestionRequest(_Request):
     direction: str = Field(default="", max_length=1000)
     #: The chat's instructions, with the specifics it sees on screen (the lesson step, the code line, the values).
     focus: str = Field(default="", max_length=4000)
+    #: What to assess, chosen by the app (src/notebook/objectives.ts): the learning objective, the question pattern,
+    #: its one-shot example and quality criterion.
+    objective: str = Field(default="", max_length=2000)
     kind: Literal["any", "single", "multiple", "free"] = "any"
 
 

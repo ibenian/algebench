@@ -147,6 +147,31 @@ The *Animate explanation* action needs no new endpoint: it is one call to the ex
   - explanation: the student's question or topic, the working context, the scope.
 - Concept ids an expert returns are kept only when they are in the scope it was given.
 
+### Learning objectives and question patterns
+
+**The application decides what to assess; the expert decides how.** A *learning objective* is the cognitive skill a
+question assesses: pattern recognition, algorithm selection, invariant reasoning, conceptual transfer, complexity
+analysis, trade-off analysis, misconception detection, algorithm execution (dry-run). It is independent of the
+concept (Monotonic Stack) and of the format (multiple choice). Each objective has *question patterns*, strategies for
+assessing it (Complexity analysis: code analysis, amortized analysis, worst-case reasoning, ...), each with a stable
+id, a name, an instruction, a one-shot example and, where it helps, a quality criterion.
+
+- **Catalog:** `src/notebook/objectives.ts`, one entry per pattern. Adding a pattern is adding an entry; nothing else
+  changes. Examples span domains so the expert doesn't anchor on one algorithm.
+- **Choice:** the footer's selector (beside the scope) picks an objective or 🎲 Random, kept per viewer. Random takes
+  the objective least used in the last dozen questions, never the previous one, and weights dry-run lower so it
+  doesn't dominate. The pattern is the objective's one used longest ago. Both are plain functions of the notebook's
+  question history, independent of the LM, and simple on purpose: an adaptive choice can replace `chooseObjective`
+  later.
+- **Expert:** the same `NextQuestionSig`, with one more input, `objective`: the objective, pattern, example and
+  criterion as a brief. Its instructions say to assess that objective with that pattern, to treat the example as
+  guidance (never reproduced with other numbers, names or inputs), to choose the breadth the objective needs, to mix
+  presentation (verbal, code, scenario, diagram, comparison, a broken solution), and to raise difficulty by depth,
+  not by bigger inputs or longer code. An explicit direction or focus from the student or the chat still wins.
+- **Stored:** each question keeps `objective` and `pattern` ids (no new store). The history the expert reads names
+  the pattern, so it varies the cognitive step. The objective shows in the question's meta line, the pattern in its
+  tooltip. The Concept Progress Index is unchanged; mastery by objective can build on these ids later.
+
 ## 7. Concept Progress Index
 
 Global (not per notebook), keyed by KG concept id, never written into the Knowledge Graph:

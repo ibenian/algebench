@@ -43,10 +43,20 @@ def test_a_question_keeps_only_scope_concepts_known_options_and_their_shapes(stu
     assert set(stub.seen["next_question"]) == set(QUESTION_FIELDS)
     assert stub.seen["next_question"]["working_context"] == "none"
     assert stub.seen["next_question"]["focus"] == "none"
+    assert stub.seen["next_question"]["objective"] == "none"
     q = res["result"]["question"]
     assert (q["kind"], q["correct"], q["concepts"], q["difficulty"]) == ("single", ["B"], ["dsa.sliding-window"], "medium")
     assert [s["owner"] for s in res["result"]["shapes"]] == ["question", "B"]
     assert stub.seen["animate"] == []
+
+
+def test_the_apps_objective_and_pattern_reach_the_question_expert(stub):
+    stub.program("next_question", SimpleNamespace(question_kind="free", prompt="Why O(n)?", options=[], correct="", reasoning="required",
+                                                  answer="each index is pushed and popped once", criteria="counts operations",
+                                                  concepts="", difficulty="", shapes=[]))
+    brief = "Learning objective: Complexity analysis\nQuestion pattern: Amortized analysis: total cost of repeated operations"
+    h.notebook_question(NotebookQuestionRequest(objective=brief))
+    assert stub.seen["next_question"]["objective"] == brief
 
 
 def test_a_choice_question_without_options_becomes_free_form_with_required_reasoning(stub):
