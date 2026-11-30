@@ -22,7 +22,7 @@ const NODE_SNIPPET_LINES=10;
 import { analyzeCode, codeLanguage, lineReferences, setSymbolHover, hoveredSymbols, hoveredCodeLine, codeLineKey, symbolValues, rowSymbolKeys, usesAt, useSentence, definitionAt } from '/code-symbols.js';
 import { labelsForSymbol, labelsForCodeLine } from '/labels.js';
 import { showCodeSymbolTooltip, hideCodeTooltip } from '/label-tooltip.js';
-import { KG_ICON, GOTO_ICON, WINDOW_FULLSCREEN_ICON, COPY_ICON, COPIED_ICON } from '/icons.js';
+import { KG_ICON, GOTO_ICON, WINDOW_FULLSCREEN_ICON, COPY_ICON, COPIED_ICON, BRACES_ICON } from '/icons.js';
 import type { CodeTooltipAsk } from '/label-tooltip.js';
 import type { CodeReference, CodeFunction, CodeCall, CodeUse, CodeUseKind, CodeUseNote } from '/code-symbols.js';
 import type { CodeFile, FileTree } from '/code-panel-model.js';
@@ -261,7 +261,9 @@ export function setupCodePanel(): void {
         b.addEventListener('click',()=>{topView=view;try{localStorage.setItem(TOP_KEY,view);}catch{/* not kept */}paintTop();});
         return b;
     });
-    topSwitch.append(...topTabs);top.append(topSwitch,tree,execPane,structPane,animPane);
+    topSwitch.append(...topTabs);// The open file's diagram as JSON, shown in place of the drawing while {} is on.
+    const structJson=document.createElement('pre');structJson.className='code-structure-json';structJson.hidden=true;
+    top.append(topSwitch,tree,execPane,structPane,structJson,animPane);
     // The Animation tab's ⋯ (the animations pinned for this step) sits at the end of the tab row while it is open.
     const animTools=document.createElement('span');animTools.className='code-animation-tools';
     topSwitch.append(animTools);
@@ -273,10 +275,15 @@ export function setupCodePanel(): void {
         structTools.hidden=topView!=='structure'||!selected?.structure;
         if(dockedAnimation())animEmpty.remove();else if(!animEmpty.isConnected)animPane.append(animEmpty);
         for(const b of topTabs)b.setAttribute('aria-selected',String(b.dataset.view===topView));
-        tree.hidden=topView!=='files';execPane.hidden=topView!=='tree';structPane.hidden=topView!=='structure';animPane.hidden=topView!=='animation';
+        tree.hidden=topView!=='files';execPane.hidden=topView!=='tree';structPane.hidden=topView!=='structure'||showingJson;animPane.hidden=topView!=='animation';
         if(topView==='tree')renderExecTree();
         if(topView==='structure')renderStructurePane();
+        const json=topView==='structure'&&showingJson&&!!selected?.structure;
+        structJson.hidden=!json;
+        if(json)structJson.textContent=diagramJson();
     }
+    let showingJson=false;
+    const diagramJson=()=>selected?.structure?JSON.stringify(selected.structure,null,2):'';
     let drawnStructure:unknown=null,drawnDiagram:DrawnDiagram|null=null;
     // Ask AI about a hovered element; and the chat's context: the diagram itself while this tab shows it, else only
     // that there is one for the open file.
@@ -315,7 +322,14 @@ export function setupCodePanel(): void {
     const animateBtn=document.createElement('button');animateBtn.type='button';animateBtn.className='code-animate-btn';
     const ANIMATE_TITLE='Animate this diagram: an animation of the code at work on it, made now and docked in the Animation tab';
     animateBtn.textContent='🎬 Animate';animateBtn.title=ANIMATE_TITLE;
-    structTools.append(animateBtn);topSwitch.append(structTools);
+    // Copy the diagram as JSON; {} shows it as JSON in place of the drawing (again to show the drawing).
+    const structCopy=copyButton('code-structure-copy','Copy the diagram as JSON',diagramJson);
+    const structJsonBtn=document.createElement('button');structJsonBtn.type='button';structJsonBtn.className='code-copy-btn code-structure-json-btn';
+    structJsonBtn.innerHTML=BRACES_ICON;structJsonBtn.setAttribute('aria-pressed','false');
+    const paintJsonBtn=()=>{const t=showingJson?'Show the diagram':'Show the diagram as JSON';structJsonBtn.title=t;structJsonBtn.setAttribute('aria-label',t);structJsonBtn.setAttribute('aria-pressed',String(showingJson));};
+    paintJsonBtn();
+    structJsonBtn.addEventListener('click',()=>{showingJson=!showingJson;paintJsonBtn();paintTop();});
+    structTools.append(structCopy,structJsonBtn,animateBtn);topSwitch.append(structTools);
     let animating=false;
     animateBtn.addEventListener('click',()=>void (async()=>{
         const file=selected,diagram=file?.structure,host=document.getElementById('viewport');
@@ -1425,7 +1439,7 @@ export function setupCodePanel(): void {
     function open(file: CodeFile) {
         selected=file;references=[];codeCalls=[];codeUses=[];finding=null;lastScopeKey='';lastExecution='';lastLines=new Set();first=last=0;excerpt='';actions.hidden=targets.hidden=true;active=null;setCodeFocus(null);
         titleText.textContent=file.path+' · read only';body.replaceChildren();
-        if(topView==='structure')renderStructurePane();
+        if(topView==='structure')paintTop();
         if(file.activeLineExpr)try{active=compileExpr(file.activeLineExpr);}catch{/* invalid expressions leave source readable */}
         file.source.split('\n').forEach((text,i)=>{
             const row=document.createElement('div');row.className='code-line';row.dataset.line=String(i+1);
