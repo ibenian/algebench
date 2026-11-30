@@ -48636,14 +48636,14 @@ function setupNotebook() {
 	speakAll = button$2("nb-speak-all", "", "", () => setReadAloud(!readAloud));
 	speakAll.innerHTML = SPEAKER_SVG;
 	paintSpeakAll();
-	const actions = h("div", "nb-head-actions");
-	actions.append(nextBtn);
-	head.append(title, speakAll, actions);
+	head.append(title, speakAll);
+	const foot = h("div", "nb-foot");
+	foot.append(nextBtn);
 	status = h("div", "nb-status");
 	status.setAttribute("role", "status");
 	list = h("div", "nb-cells");
 	empty = h("div", "nb-empty");
-	root.append(head, status, list);
+	root.append(head, status, list, foot);
 	window.addEventListener(NOTEBOOK_EVENT, paint$1);
 	window.addEventListener(NOTEBOOK_SHOW_EVENT, show$1);
 	window.addEventListener("algebench:voice", (e) => {
@@ -48945,7 +48945,13 @@ function drawQuestion(body, c) {
 		text: c.response?.text ?? ""
 	};
 	const meta = [q.kind === "single" ? "One answer" : q.kind === "multiple" ? "Select all that apply" : "Written answer", q.difficulty].filter(Boolean).join(" · ");
-	body.append(h("div", "nb-q-meta", meta), markdown(q.prompt));
+	const optionsText = q.options.map((o) => `${o.id}) ${o.text}`).join("; ");
+	const metaRow = h("div", "nb-q-meta");
+	metaRow.append(h("span", "", meta), makeAiAskButton("ai-ask-btn nb-q-ask", answered ? "Ask AI about this question" : "Ask AI for a hint (it won't give the answer away)", () => ({
+		text: answered ? `About this question in my notebook: "${q.prompt}"${optionsText ? ` Options: ${optionsText}.` : ""} Explain the idea it tests and why the right answer is right.` : `About this question in my notebook, which I haven't answered yet: "${q.prompt}"${optionsText ? ` Options: ${optionsText}.` : ""} Give me a hint to think it through. Don't tell me the answer or which option is right.`,
+		display: answered ? "Explain this question" : "Give me a hint for this question"
+	})));
+	body.append(metaRow, markdown(q.prompt));
 	if (q.visual) body.append(visual(q.visual));
 	const submit = button$2("nb-submit", evaluating ? "Evaluating…" : "Submit answer", "Submit your answer to be evaluated", () => {
 		drafts.delete(c.id);
@@ -49014,7 +49020,11 @@ function drawQuestion(body, c) {
 	const ev = c.evaluation;
 	const box = h("div", `nb-eval ${ev.verdict}`);
 	const head = h("div", "nb-eval-head");
-	head.append(h("span", "nb-verdict", ev.verdict === "correct" ? "✓ Correct" : ev.verdict === "partial" ? "◐ Partly right" : "✗ Not quite"), h("span", "nb-score", `${Math.round(ev.score * 100)}%`));
+	const chose = c.response?.choices.join(", ") || "nothing";
+	head.append(h("span", "nb-verdict", ev.verdict === "correct" ? "✓ Correct" : ev.verdict === "partial" ? "◐ Partly right" : "✗ Not quite"), h("span", "nb-score", `${Math.round(ev.score * 100)}%`), makeAiAskButton("ai-ask-btn nb-eval-ask", "Ask AI about your answer", () => ({
+		text: `About my answer to the notebook question "${q.prompt}"${optionsText ? ` (options: ${optionsText})` : ""}: I chose ${chose}${c.response?.text ? ` and reasoned: "${c.response.text}"` : ""}. It was evaluated ${ev.verdict}: ${ev.feedback} Explain my answer further: where my thinking went right or wrong.`,
+		display: "Explain my answer further"
+	})));
 	box.append(head, markdown(ev.feedback));
 	if (q.key.answer) {
 		const key = h("details", "nb-key");
@@ -49028,10 +49038,6 @@ function drawQuestion(body, c) {
 		anim.disabled = busyOps().has(`anim:${c.id}`);
 		acts.append(anim);
 	}
-	acts.append(makeAiAskButton("nb-link nb-ask", "Discuss this answer in the chat", () => ({
-		text: `About my answer to the notebook question "${q.prompt.slice(0, 200)}": explain it further.`,
-		display: "Explain my answer further"
-	})));
 	acts.append(button$2("nb-link", "↻ Try again", "Answer it again (this attempt stays in the record)", () => {
 		drafts.set(c.id, {
 			choices: [],

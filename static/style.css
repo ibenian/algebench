@@ -7565,7 +7565,12 @@ body.code-fullscreen #viewport { visibility: hidden; }
 .nb-visual { margin-top: 6px; display: flex; flex-direction: column; gap: 6px; max-width: 100%; overflow-x: auto; }
 .nb-diagram .sv-svg { max-width: 100%; height: auto; }
 .nb-code { margin: 0; padding: 6px 8px; font: 11.5px/1.45 var(--mono-font, ui-monospace, monospace); background: var(--code-bg, rgba(0,0,0,.25)); border-radius: 6px; overflow: auto; white-space: pre; }
-.nb-q-meta { font-size: 11px; color: var(--text-muted, #9aa3ad); }
+.nb-q-meta { font-size: 11px; color: var(--text-muted, #9aa3ad); display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.nb-eval-head { align-items: center; gap: 8px; }
+.nb-eval-head .nb-score { margin-left: auto; }
+.nb-q-ask, .nb-eval-ask { flex: none; }
+/* Shown on hover, as the doc's: the question's when the question is hovered, the answer's with its evaluation. */
+.nb-question:hover .nb-q-ask, .nb-eval:hover .nb-eval-ask, .nb-q-ask:focus-visible, .nb-eval-ask:focus-visible { opacity: 1; }
 .nb-options { display: flex; flex-direction: column; gap: 4px; margin: 6px 0; }
 .nb-options.visual { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
 .nb-option { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; column-gap: 7px; padding: 5px 7px; border: 1px solid var(--border-color); border-radius: 6px; cursor: pointer; line-height: 1.45; }
@@ -7605,6 +7610,6 @@ body.code-fullscreen #viewport { visibility: hidden; }
 .nb-cell-speak.msg-speak-btn { margin: 0 0 0 auto; width: 20px; height: 20px; }
 .nb-cell-speak + .nb-menu { margin-left: 0; }
 .nb-cell.nb-speaking { box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent-color) 45%, transparent); }
-.nb-head-actions { flex: 1 1 100%; display: flex; align-items: center; gap: 6px; }
+.nb-foot { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; justify-content: flex-start; padding: 6px 10px 8px; border-top: 1px solid var(--border-color); }
 .nb-head .nb-title { flex: 1 1 0; }
 .nb-cell.nb-pending { border-style: dashed; padding: 10px 9px; }
