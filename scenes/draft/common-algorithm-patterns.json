@@ -3797,6 +3797,59 @@
         {"line": 5, "endLine": 7, "text": "Every day is popped at most once in the whole run, so all these pops together cost O(n)."},
         {"line": 8, "col": 8, "endCol": 23, "text": "Today waits for a warmer day too. It is the coldest on the stack now, so the order still holds."}
       ],
+      "structure": {
+        "title": "daily_temperatures(temps): a warmer day answers the days waiting for it",
+        "gap": "lg",
+        "given": ["temps"],
+        "items": [
+          {
+            "kind": "array",
+            "id": "temps",
+            "label": "temps",
+            "labelAt": "left",
+            "items": [73, 74, 75, 71, 69, 72, 76, 73]
+          },
+          {
+            "kind": "array",
+            "id": "answer",
+            "label": "answer",
+            "labelAt": "left",
+            "indices": false,
+            "items": [
+              {"id": "a0", "value": 1},
+              {"id": "a1", "value": 1},
+              {"id": "a2", "value": 0},
+              {"id": "a3", "value": 2, "tone": "good"},
+              {"id": "a4", "value": 1, "tone": "good"},
+              {"id": "a5", "value": 0},
+              {"id": "a6", "value": 0},
+              {"id": "a7", "value": 0}
+            ]
+          },
+          {
+            "kind": "stack",
+            "id": "stack",
+            "label": "stack (day: temp)",
+            "labelAt": "left",
+            "items": [
+              {"id": "d2", "value": "2: 75°"},
+              {"id": "d3", "value": "3: 71°", "tone": "warn"},
+              {"id": "d4", "value": "4: 69°", "tone": "warn"}
+            ]
+          }
+        ],
+        "pointers": [
+          {"id": "i", "to": "temps.5", "label": "i = 5: today, 72°", "side": "top", "tone": "accent"}
+        ],
+        "links": [
+          {"id": "pop4", "from": "stack.d4", "to": "answer.a4", "line": "dotted", "tone": "good", "label": "5 − 4 = 1"},
+          {"id": "pop3", "from": "stack.d3", "to": "answer.a3", "line": "dotted", "tone": "good", "label": "5 − 3 = 2"}
+        ],
+        "highlights": [
+          {"targets": "temps.5", "tone": "accent"}
+        ],
+        "caption": "72° is warmer than 69° and 71°: they pop and get answers. 75° is warmer, so it waits; 72° goes on top."
+      },
       "locations": [
         {"line": 2, "scene": "monotonic-stack", "step": "run", "snapshot": 0, "label": "Next bigger value (monotonic stack) · Every answer starts at 0, meaning no warmer day yet."},
         {"line": 3, "scene": "monotonic-stack", "step": "run", "snapshot": 1, "label": "Next bigger value (monotonic stack) · The stack holds days still waiting for a warmer day. Their temperatures never increase from bottom to top."},

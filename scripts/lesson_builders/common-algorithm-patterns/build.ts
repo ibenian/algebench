@@ -2294,8 +2294,48 @@ ${MD_TAIL}
 });
 
 // ── Monotonic stack ──
+/**
+ * The Structure diagram: the moment a warmer day answers several days at once. temps on top; the stack of days still
+ * waiting (bottom first, temperatures never increasing); the days today pops, each linked to its answer i − j.
+ */
+const MONOTONIC_STACK_DIAGRAM = (() => {
+    const temps = IN.monotonic.temps;
+    // Run to the first day that pops two or more: the stack as it stands when that day arrives, and what it pops.
+    const answer = temps.map(() => 0), stack: number[] = [];
+    let i = 0, popped: number[] = [];
+    for (; i < temps.length; i++) {
+        const pops = stack.filter(j => temps[j]! < temps[i]!);
+        if (pops.length >= 2) { popped = pops.reverse();break; }   // top first, as they come off
+        while (stack.length && temps[stack.at(-1)!]! < temps[i]!) { const j = stack.pop()!;answer[j] = i - j; }
+        stack.push(i);
+    }
+    const t = temps[i]!, stays = stack.filter(j => !popped.includes(j)), after = [...answer];
+    for (const j of popped) after[j] = i - j;
+    const day = (j: number) => `${j}: ${temps[j]}°`;
+    return {
+        title: 'daily_temperatures(temps): a warmer day answers the days waiting for it',
+        gap: 'lg',
+        // Visual Cue: the input shows from the start; the stack and the answers appear as the code builds them.
+        given: ['temps'],
+        items: [
+            { kind: 'array', id: 'temps', label: 'temps', labelAt: 'left', items: temps },
+            // Under temps, day for day: each answer sits below its own temperature.
+            { kind: 'array', id: 'answer', label: 'answer', labelAt: 'left', indices: false, items: after.map((v, j) => ({
+                id: `a${j}`, value: v, ...(popped.includes(j) ? { tone: 'good' } : {}) })) },
+            // Bottom first: the days still waiting, coldest on top. Today pops the colder ones.
+            { kind: 'stack', id: 'stack', label: 'stack (day: temp)', labelAt: 'left', items: stack.map(j => ({
+                id: `d${j}`, value: day(j), ...(popped.includes(j) ? { tone: 'warn' } : {}) })) },
+        ],
+        pointers: [{ id: 'i', to: `temps.${i}`, label: `i = ${i}: today, ${t}°`, side: 'top', tone: 'accent' }],
+        links: popped.map(j => ({ id: `pop${j}`, from: `stack.d${j}`, to: `answer.a${j}`, line: 'dotted', tone: 'good', label: `${i} − ${j} = ${i - j}` })),
+        highlights: [{ targets: `temps.${i}`, tone: 'accent' }],
+        // (A caption holds at most 160 characters.)
+        caption: `${t}° is warmer than ${popped.map(j => `${temps[j]}°`).join(' and ')}: they pop and get answers. `
+            + (stays.length ? `${temps[stays.at(-1)!]}° is warmer, so it waits; ${t}° goes on top.` : `${t}° goes on the empty stack.`),
+    };
+})();
 pattern({
-    id: 'monotonic-stack', title: 'Next bigger value (monotonic stack)', file: 'monotonic_stack.py', source: MONOTONIC_STACK_SOURCE,
+    id: 'monotonic-stack', title: 'Next bigger value (monotonic stack)', file: 'monotonic_stack.py', source: MONOTONIC_STACK_SOURCE, structure: MONOTONIC_STACK_DIAGRAM,
     runTitle: 'Days until a warmer day (daily_temperatures)',
     input: { temps: IN.monotonic.temps }, trace: monotonicStackTrace(IN.monotonic.temps), cameraX: 1,
     sections: [
