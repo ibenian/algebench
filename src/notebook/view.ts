@@ -217,7 +217,8 @@ function markSpeaking(id: string | null, part: SpeechPart = 'all'): void {
     // While a cell speaks, its button follows the player: loading, then playing (as a chat message's does).
     clearInterval(speakPoll);
     if (id) speakPoll = window.setInterval(paintSpeakButtons, 100);
-    if (id) { const el = drawn.get(id)?.el;if (el) revealCell(el); }
+    const el = id ? drawn.get(id)?.el : null;
+    if (el && part !== 'working') revealCell(part === 'evaluation' ? el.querySelector<HTMLElement>('.nb-eval') ?? el : el);
 }
 
 /** The student makes a cell the working cell: with the notebook's speaker on, it says so. */
@@ -280,7 +281,12 @@ function setReadAloud(on: boolean): void {
     readAloud = on;
     try { localStorage.setItem(READ_KEY, on ? '1' : '0'); } catch { /* not kept */ }
     paintSpeakAll();
-    if (!on) stopSpeaking();
+    if (!on) {
+        stopSpeaking();
+        // Whatever the notebook set speaking stops too, even between two cells or after its run moved on (a card's
+        // animation, a reading still playing out): off means quiet now.
+        if (window.algebenchTTSActive?.()) window.algebenchStopTTS?.();
+    }
 }
 
 /** Operations that add cells at the end: while one runs, a placeholder cell there says what is coming. */
@@ -425,6 +431,9 @@ function paint(): void {
     const toRead: {id: string; part: SpeechPart}[] = [];
     let added: HTMLElement | null = null;
     for (const c of nb.cells) {
+        const evNow = c.type === 'question' && c.evaluation ? c.evaluation.id : undefined;
+        const evBefore = evaluated.get(c.id)?.split('+')[0];
+        const existed = drawn.has(c.id);
         const sig = JSON.stringify(c) + (ops.has(`eval:${c.id}`) ? '|e' : '') + (ops.has(`anim:${c.id}`) ? '|a' : '');
         let d = drawn.get(c.id);
         if (!d || d.sig !== sig) {
@@ -442,6 +451,7 @@ function paint(): void {
                 }
             }
             d = {el, sig};drawn.set(c.id, d);
+            if (!opening && existed && evNow && evBefore !== evNow) added = el.querySelector<HTMLElement>('.nb-eval') ?? el;
         }
         if (c.type === 'question') evaluated.set(c.id, c.evaluation ? `${c.evaluation.id}${c.evaluation.visual?.animation ? '+a' : ''}` : undefined);
         d.el.classList.toggle('nb-speaking', c.id === speakingId);
@@ -457,7 +467,8 @@ function paint(): void {
     paintPending();
 }
 
-/** Scroll the cell list so `el` shows whole (its top, when it is taller than the list), once it has its size. */
+/** Scroll the cell list so `el` (a cell, or a part of one: an evaluation) shows whole (its top, when it is taller than
+ *  the list), once it has its size. */
 function revealCell(el: HTMLElement): void {
     requestAnimationFrame(() => requestAnimationFrame(() => {
         if (!el.isConnected) return;
