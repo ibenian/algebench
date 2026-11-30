@@ -20,7 +20,7 @@
  * shapes of the scene, numbers are bounded, text is capped, and what is unsound is skipped and listed, never thrown.
  * The scene is a copy: the lesson's own diagram is never touched.
  */
-import {TONES, type Tone, isEllipsis} from './model.js';
+import {TONES, type Tone, isEllipsis, slug} from './model.js';
 
 export const ANIM_LIMITS = {steps: 30, actions: 8, frames: 260, items: 24, text: 40, say: 500, states: 12};
 
@@ -94,6 +94,7 @@ export const OPERATIONS: Record<string, readonly string[]> = {
     heap: ['push', 'pop', 'peek', 'set_values'],
     graph: ['visit', 'add_edge', 'remove_edge', 'traverse'],
     tree: ['visit'],
+    trie: ['insert', 'search', 'starts_with', 'set_values'],
     value: ['set'],
     text: ['set'],
 };
@@ -155,6 +156,8 @@ class Player {
             });
             this.grew(s);
         }
+        // A trie is kept as its nodes (built from its words once), so an insert can add them one at a time.
+        if (s.kind === 'trie' && !isObj(s.root)) { s.root = trieRoot(this, Array.isArray(s.words) ? s.words.map(String) : []);delete s.words; }
     }
     item(v: unknown): Raw {
         if (isObj(v) && typeof v.kind !== 'string') return {...v, id: typeof v.id === 'string' ? v.id : this.fresh()};
@@ -304,6 +307,7 @@ function act(p: Player, a: Action, where: string): boolean {
         edges.splice(k, 1);p.frame('together');return true;
     }
     if (kind === 'table') return tableAct(p, s, a, tone, fail);
+    if (kind === 'trie') return trieAct(p, s, a, tone, fail);
     if (kind === 'map') {
         const key = a.key || a.value;
         const k = items.findIndex(e => String(e.key) === key);
@@ -508,8 +512,88 @@ function act(p: Player, a: Action, where: string): boolean {
     return fail('not supported');
 }
 
+// ── Tries ──
+
+/** A trie node is named by its prefix (`trie.ca`), as the lesson's diagrams name it, so a reused trie keeps its names. */
+function trieId(p: Player, prefix: string, used: Set<string>): string {
+    const id = slug(prefix);
+    const ok = /^[A-Za-z_][\w-]{0,39}$/.test(id) && !used.has(id) && id !== 'root';
+    const out = ok ? id : p.fresh('t');
+    used.add(out);
+    return out;
+}
+const trieKids = (n: Raw): Raw[] => (Array.isArray(n.children) ? n.children : (n.children = [])) as Raw[];
+function trieIds(root: Raw): Set<string> {
+    const used = new Set<string>();
+    const walk = (n: Raw) => { used.add(String(n.id));for (const k of trieKids(n)) walk(k); };
+    walk(root);
+    return used;
+}
+/** A trie's nodes from its words: one node per prefix, its letter inside and on its edge, a word's last marked `end`. */
+function trieRoot(p: Player, words: string[]): Raw {
+    const root: Raw = {id: 'root', value: '', children: []};
+    const used = new Set<string>(['root']);
+    for (const word of words.slice(0, ANIM_LIMITS.items)) {
+        let at = root, prefix = '';
+        for (const ch of [...word.trim()].slice(0, 16)) {
+            prefix += ch;
+            let next = trieKids(at).find(k => k.edge === ch);
+            if (!next) { next = {id: trieId(p, prefix, used), value: ch, edge: ch, children: []};trieKids(at).push(next); }
+            at = next;
+        }
+        if (at !== root) at.end = true;
+    }
+    return root;
+}
+/** The words a trie holds: the prefixes that end at a marked node. */
+function trieWords(root: unknown): string[] {
+    const out: string[] = [];
+    const walk = (n: Raw, prefix: string) => {
+        if (n.end === true) out.push(prefix);
+        for (const k of trieKids(n)) walk(k, prefix + String(k.edge ?? k.value ?? ''));
+    };
+    if (isObj(root)) walk(root, '');
+    return out;
+}
+/**
+ * insert, search, starts_with: a walk from the root, one letter (one node) at a time, the path lit as it goes; that is
+ * the O(length) work, however many words are stored. insert creates each missing node as it reaches it and marks the
+ * last as a word's end; starts_with fails at the first missing letter; search also needs a word to end at the last node.
+ */
+function trieAct(p: Player, s: Raw, a: Action, tone: Tone | undefined, fail: (why: string) => boolean): boolean {
+    const id = String(s.id);
+    const root = (isObj(s.root) ? s.root : (s.root = {id: 'root', value: '', children: []})) as Raw;
+    const word = (a.value || a.key).trim();
+    if (!word) return fail('needs `value`: the word or prefix');
+    const letters = [...word];
+    if (letters.length > 16) return fail('a word of at most 16 letters');
+    const addr = (n: Raw) => `${id}.${String(n.id)}`;
+    const used = trieIds(root);
+    p.begin(a.op, 'letter', 'O(length of the word)');
+    let at = root, prefix = '';
+    for (const ch of letters) {
+        prefix += ch;
+        let next = trieKids(at).find(k => k.edge === ch);
+        p.tick();
+        if (!next) {
+            if (a.op !== 'insert') {
+                // No child for this letter: the walk ends here, and the answer is False.
+                p.pass([addr(at)], 'bad');p.fx('miss', [id]);p.frame('together', MS.mark);p.settle();return true;
+            }
+            next = {id: trieId(p, prefix, used), value: ch, edge: ch, children: []};trieKids(at).push(next);
+            p.pass([addr(next)], tone ?? 'good');p.fx('land', [addr(next)]);p.frame('seq');
+        } else { p.pass([addr(next)], tone ?? 'accent');p.fx('pulse', [addr(next)]);p.frame('seq'); }
+        at = next;
+    }
+    if (a.op === 'insert') { at.end = true;p.fx('flash', [addr(at)]);p.frame('together');p.settle();return true; }
+    const found = a.op === 'starts_with' || at.end === true;
+    p.pass([addr(at)], found ? 'good' : 'bad');p.fx(found ? 'probe' : 'miss', [found ? addr(at) : id]);p.frame('together', MS.mark);p.settle();
+    return true;
+}
+
 /** Set a sequence's (or map's) values directly, keeping each element's name where its value is unchanged. */
 function setValues(p: Player, s: Raw, values: string[]): void {
+    if (s.kind === 'trie') { s.root = trieRoot(p, values);delete s.words;return; }
     if (s.kind === 'value') { s.value = values.join(', ');return; }
     if (s.kind === 'text') { s.text = values.join(', ');return; }
     if (s.kind === 'graph') { s.nodes = values.slice(0, ANIM_LIMITS.items);return; }
@@ -533,6 +617,7 @@ function setValues(p: Player, s: Raw, values: string[]): void {
 function valuesOf(s: Raw): string[] {
     if (s.kind === 'map') return (Array.isArray(s.entries) ? s.entries as Raw[] : []).map(e => `${e.key}=${e.value}`);
     if (s.kind === 'value') return [String(s.value ?? '')];
+    if (s.kind === 'trie') return trieWords(s.root);
     return ((s.items ?? []) as Raw[]).filter(it => !isSlot(it)).map(valueOf);
 }
 
@@ -736,6 +821,7 @@ export function frameState(f: Frame): string[] {
             const vals = sh.kind === 'table' ? ((Array.isArray(sh.rows) ? sh.rows : []) as Raw[]).map(r => r.more ? '…' : `(${((r.cells as unknown[]) ?? []).join(', ')})`)
                 : sh.kind === 'map' ? ((Array.isArray(sh.entries) ? sh.entries : []) as Raw[]).filter(e => !pad(e)).map(e => `${e.key}=${e.value}`)
                 : sh.kind === 'value' || sh.kind === 'text' ? [String(sh.value ?? sh.text ?? sh.tex ?? '')]
+                : sh.kind === 'trie' ? (isObj(sh.root) ? trieWords(sh.root) : Array.isArray(sh.words) ? sh.words.map(String) : [])
                 : Array.isArray(sh.items) ? (sh.items as unknown[]).filter(it => !pad(it)).map(it => isSlot(it) ? '_' : valueOf(it))
                 : Array.isArray(sh.nodes) ? (sh.nodes as unknown[]).map(n => isObj(n) ? String(n.label ?? n.id ?? '') : String(n)) : [];
             const cols = sh.kind === 'table' && Array.isArray(sh.columns) ? ` [${(sh.columns as unknown[]).map(c => isObj(c) ? `${c.name}${c.key ? `:${c.key}` : ''}` : String(c)).join(', ')}]` : '';
@@ -802,7 +888,7 @@ export interface ExpertShape { id: string; kind: string; label?: string; values?
 export interface ExpertStep { say: string; speaker?: string; action?: string; target?: string; targets?: string; index?: number | null; index2?: number | null; value?: string; key?: string; tone?: string; expect?: string; save?: string; go?: string }
 
 const ID = /^[A-Za-z_][\w-]{0,39}$/;
-const KINDS = new Set(['array', 'stack', 'queue', 'deque', 'set', 'map', 'table', 'list', 'heap', 'graph', 'tree', 'value', 'text']);
+const KINDS = new Set(['array', 'stack', 'queue', 'deque', 'set', 'map', 'table', 'list', 'heap', 'graph', 'tree', 'trie', 'value', 'text']);
 const text = (v: unknown, cap = ANIM_LIMITS.text) => typeof v === 'string' || typeof v === 'number' ? String(v).trim().slice(0, cap) : '';
 const list = (v: unknown) => typeof v === 'string' ? splitTop(v).map(x => x.slice(0, ANIM_LIMITS.text)).filter(x => x !== '').slice(0, ANIM_LIMITS.items) : [];
 const int = (v: unknown) => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v < 1000 ? v : null;
@@ -853,6 +939,9 @@ export function animationFromExpert(out: {title?: string; layout?: string; shape
             s.directed = s.directed ?? false;
         } else if (kind === 'value' || kind === 'text') {
             if (sh.values !== undefined || !base) { if (kind === 'value') s.value = text(sh.values ?? '');else s.text = text(sh.values ?? '', 80); }
+        } else if (kind === 'trie') {
+            // Its words; the trie is built from them (a reused one keeps the lesson's words unless new ones are given).
+            if (values.length || !base) { s.words = values;delete s.root; }
         } else if (kind !== 'tree' && (values.length || !base)) s.items = values;
         if (kind === 'heap' && (sh.order === 'max' || sh.order === 'min')) s.order = sh.order;
         items.push(s);

@@ -11,7 +11,7 @@ ANIMATE_DESC = ("optional: an ANIMATION to play after this step's words, said in
 
 ANIMATION_RULES = """You can also play an ANIMATION on a step (`animate`: what it shows, on what small example): a short animated
 scene of data structures (arrays, stacks, queues, hash maps, sets, database tables, linked lists, heaps, graphs,
-trees), each
+trees, tries), each
 operation moving as it really works (an insert shifting each element one by one, a push at the top, a hash map
 adding an entry at once), narrated in steps of its own. It is made for you from your words and played after the
 step's own words, then you go on. Use it when movement explains what a still picture can't: how an operation works

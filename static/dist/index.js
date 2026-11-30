@@ -31239,6 +31239,12 @@ var OPERATIONS = {
 		"traverse"
 	],
 	tree: ["visit"],
+	trie: [
+		"insert",
+		"search",
+		"starts_with",
+		"set_values"
+	],
 	value: ["set"],
 	text: ["set"]
 };
@@ -31319,6 +31325,10 @@ var Player = class {
 				};
 			});
 			this.grew(s);
+		}
+		if (s.kind === "trie" && !isObj$2(s.root)) {
+			s.root = trieRoot(this, Array.isArray(s.words) ? s.words.map(String) : []);
+			delete s.words;
 		}
 	}
 	item(v) {
@@ -31568,6 +31578,7 @@ function act(p, a, where) {
 		return true;
 	}
 	if (kind === "table") return tableAct(p, s, a, tone, fail);
+	if (kind === "trie") return trieAct(p, s, a, tone, fail);
 	if (kind === "map") {
 		const key = a.key || a.value;
 		const k = items.findIndex((e) => String(e.key) === key);
@@ -31956,8 +31967,131 @@ function act(p, a, where) {
 	}
 	return fail("not supported");
 }
+/** A trie node is named by its prefix (`trie.ca`), as the lesson's diagrams name it, so a reused trie keeps its names. */
+function trieId(p, prefix, used) {
+	const id = slug$1(prefix);
+	const out = /^[A-Za-z_][\w-]{0,39}$/.test(id) && !used.has(id) && id !== "root" ? id : p.fresh("t");
+	used.add(out);
+	return out;
+}
+var trieKids = (n) => Array.isArray(n.children) ? n.children : n.children = [];
+function trieIds(root) {
+	const used = /* @__PURE__ */ new Set();
+	const walk = (n) => {
+		used.add(String(n.id));
+		for (const k of trieKids(n)) walk(k);
+	};
+	walk(root);
+	return used;
+}
+/** A trie's nodes from its words: one node per prefix, its letter inside and on its edge, a word's last marked `end`. */
+function trieRoot(p, words) {
+	const root = {
+		id: "root",
+		value: "",
+		children: []
+	};
+	const used = /* @__PURE__ */ new Set(["root"]);
+	for (const word of words.slice(0, ANIM_LIMITS.items)) {
+		let at = root, prefix = "";
+		for (const ch of [...word.trim()].slice(0, 16)) {
+			prefix += ch;
+			let next = trieKids(at).find((k) => k.edge === ch);
+			if (!next) {
+				next = {
+					id: trieId(p, prefix, used),
+					value: ch,
+					edge: ch,
+					children: []
+				};
+				trieKids(at).push(next);
+			}
+			at = next;
+		}
+		if (at !== root) at.end = true;
+	}
+	return root;
+}
+/** The words a trie holds: the prefixes that end at a marked node. */
+function trieWords(root) {
+	const out = [];
+	const walk = (n, prefix) => {
+		if (n.end === true) out.push(prefix);
+		for (const k of trieKids(n)) walk(k, prefix + String(k.edge ?? k.value ?? ""));
+	};
+	if (isObj$2(root)) walk(root, "");
+	return out;
+}
+/**
+* insert, search, starts_with: a walk from the root, one letter (one node) at a time, the path lit as it goes; that is
+* the O(length) work, however many words are stored. insert creates each missing node as it reaches it and marks the
+* last as a word's end; starts_with fails at the first missing letter; search also needs a word to end at the last node.
+*/
+function trieAct(p, s, a, tone, fail) {
+	const id = String(s.id);
+	const root = isObj$2(s.root) ? s.root : s.root = {
+		id: "root",
+		value: "",
+		children: []
+	};
+	const word = (a.value || a.key).trim();
+	if (!word) return fail("needs `value`: the word or prefix");
+	const letters = [...word];
+	if (letters.length > 16) return fail("a word of at most 16 letters");
+	const addr = (n) => `${id}.${String(n.id)}`;
+	const used = trieIds(root);
+	p.begin(a.op, "letter", "O(length of the word)");
+	let at = root, prefix = "";
+	for (const ch of letters) {
+		prefix += ch;
+		let next = trieKids(at).find((k) => k.edge === ch);
+		p.tick();
+		if (!next) {
+			if (a.op !== "insert") {
+				p.pass([addr(at)], "bad");
+				p.fx("miss", [id]);
+				p.frame("together", MS.mark);
+				p.settle();
+				return true;
+			}
+			next = {
+				id: trieId(p, prefix, used),
+				value: ch,
+				edge: ch,
+				children: []
+			};
+			trieKids(at).push(next);
+			p.pass([addr(next)], tone ?? "good");
+			p.fx("land", [addr(next)]);
+			p.frame("seq");
+		} else {
+			p.pass([addr(next)], tone ?? "accent");
+			p.fx("pulse", [addr(next)]);
+			p.frame("seq");
+		}
+		at = next;
+	}
+	if (a.op === "insert") {
+		at.end = true;
+		p.fx("flash", [addr(at)]);
+		p.frame("together");
+		p.settle();
+		return true;
+	}
+	const found = a.op === "starts_with" || at.end === true;
+	p.pass([addr(at)], found ? "good" : "bad");
+	p.fx(found ? "probe" : "miss", [found ? addr(at) : id]);
+	p.frame("together", MS.mark);
+	p.settle();
+	return true;
+}
 /** Set a sequence's (or map's) values directly, keeping each element's name where its value is unchanged. */
 function setValues(p, s, values) {
+	if (s.kind === "trie") {
+		s.root = trieRoot(p, values);
+		delete s.words;
+		return;
+	}
 	if (s.kind === "value") {
 		s.value = values.join(", ");
 		return;
@@ -31994,6 +32128,7 @@ function setValues(p, s, values) {
 function valuesOf(s) {
 	if (s.kind === "map") return (Array.isArray(s.entries) ? s.entries : []).map((e) => `${e.key}=${e.value}`);
 	if (s.kind === "value") return [String(s.value ?? "")];
+	if (s.kind === "trie") return trieWords(s.root);
 	return (s.items ?? []).filter((it) => !isSlot(it)).map(valueOf);
 }
 /** Room reserved in every frame for what each sequence or map grows to: hidden padding, so nothing moves to make it. */
@@ -32278,7 +32413,7 @@ function frameState$1(f) {
 			}
 			const id = String(sh.id ?? "");
 			if (!id || hidden.has(id)) continue;
-			const vals = sh.kind === "table" ? (Array.isArray(sh.rows) ? sh.rows : []).map((r) => r.more ? "…" : `(${(r.cells ?? []).join(", ")})`) : sh.kind === "map" ? (Array.isArray(sh.entries) ? sh.entries : []).filter((e) => !pad(e)).map((e) => `${e.key}=${e.value}`) : sh.kind === "value" || sh.kind === "text" ? [String(sh.value ?? sh.text ?? sh.tex ?? "")] : Array.isArray(sh.items) ? sh.items.filter((it) => !pad(it)).map((it) => isSlot(it) ? "_" : valueOf(it)) : Array.isArray(sh.nodes) ? sh.nodes.map((n) => isObj$2(n) ? String(n.label ?? n.id ?? "") : String(n)) : [];
+			const vals = sh.kind === "table" ? (Array.isArray(sh.rows) ? sh.rows : []).map((r) => r.more ? "…" : `(${(r.cells ?? []).join(", ")})`) : sh.kind === "map" ? (Array.isArray(sh.entries) ? sh.entries : []).filter((e) => !pad(e)).map((e) => `${e.key}=${e.value}`) : sh.kind === "value" || sh.kind === "text" ? [String(sh.value ?? sh.text ?? sh.tex ?? "")] : sh.kind === "trie" ? isObj$2(sh.root) ? trieWords(sh.root) : Array.isArray(sh.words) ? sh.words.map(String) : [] : Array.isArray(sh.items) ? sh.items.filter((it) => !pad(it)).map((it) => isSlot(it) ? "_" : valueOf(it)) : Array.isArray(sh.nodes) ? sh.nodes.map((n) => isObj$2(n) ? String(n.label ?? n.id ?? "") : String(n)) : [];
 			const cols = sh.kind === "table" && Array.isArray(sh.columns) ? ` [${sh.columns.map((c) => isObj$2(c) ? `${c.name}${c.key ? `:${c.key}` : ""}` : String(c)).join(", ")}]` : "";
 			out.push(`${id}${sh.label ? ` "${String(sh.label)}"` : ""} (${String(sh.kind ?? "shape")})${cols}: ${vals.join(", ") || "(empty)"}`);
 		}
@@ -32370,6 +32505,7 @@ var KINDS = /* @__PURE__ */ new Set([
 	"heap",
 	"graph",
 	"tree",
+	"trie",
 	"value",
 	"text"
 ]);
@@ -32447,6 +32583,11 @@ function animationFromExpert(out, source) {
 			if (sh.values !== void 0 || !base) {
 				if (kind === "value") s.value = text(sh.values ?? "");
 				else s.text = text(sh.values ?? "", 80);
+			}
+		} else if (kind === "trie") {
+			if (values.length || !base) {
+				s.words = values;
+				delete s.root;
 			}
 		} else if (kind !== "tree" && (values.length || !base)) s.items = values;
 		if (kind === "heap" && (sh.order === "max" || sh.order === "min")) s.order = sh.order;
@@ -35124,7 +35265,10 @@ function setupCodePanel() {
 		return b;
 	});
 	topSwitch.append(...topTabs);
-	top.append(topSwitch, tree, execPane, structPane, animPane);
+	const structJson = document.createElement("pre");
+	structJson.className = "code-structure-json";
+	structJson.hidden = true;
+	top.append(topSwitch, tree, execPane, structPane, structJson, animPane);
 	const animTools = document.createElement("span");
 	animTools.className = "code-animation-tools";
 	topSwitch.append(animTools);
@@ -35139,11 +35283,16 @@ function setupCodePanel() {
 		for (const b of topTabs) b.setAttribute("aria-selected", String(b.dataset.view === topView));
 		tree.hidden = topView !== "files";
 		execPane.hidden = topView !== "tree";
-		structPane.hidden = topView !== "structure";
+		structPane.hidden = topView !== "structure" || showingJson;
 		animPane.hidden = topView !== "animation";
 		if (topView === "tree") renderExecTree();
 		if (topView === "structure") renderStructurePane();
+		const json = topView === "structure" && showingJson && !!selected?.structure;
+		structJson.hidden = !json;
+		if (json) structJson.textContent = diagramJson();
 	}
+	let showingJson = false;
+	const diagramJson = () => selected?.structure ? JSON.stringify(selected.structure, null, 2) : "";
 	let drawnStructure = null, drawnDiagram = null;
 	const STRUCTURE_PLACE = "the Code panel's Structure tab";
 	enableStructureAsk(structPane, () => selected && drawnDiagram ? {
@@ -35198,7 +35347,25 @@ function setupCodePanel() {
 	const ANIMATE_TITLE = "Animate this diagram: an animation of the code at work on it, made now and docked in the Animation tab";
 	animateBtn.textContent = "🎬 Animate";
 	animateBtn.title = ANIMATE_TITLE;
-	structTools.append(animateBtn);
+	const structCopy = copyButton("code-structure-copy", "Copy the diagram as JSON", diagramJson);
+	const structJsonBtn = document.createElement("button");
+	structJsonBtn.type = "button";
+	structJsonBtn.className = "code-copy-btn code-structure-json-btn";
+	structJsonBtn.innerHTML = BRACES_ICON;
+	structJsonBtn.setAttribute("aria-pressed", "false");
+	const paintJsonBtn = () => {
+		const t = showingJson ? "Show the diagram" : "Show the diagram as JSON";
+		structJsonBtn.title = t;
+		structJsonBtn.setAttribute("aria-label", t);
+		structJsonBtn.setAttribute("aria-pressed", String(showingJson));
+	};
+	paintJsonBtn();
+	structJsonBtn.addEventListener("click", () => {
+		showingJson = !showingJson;
+		paintJsonBtn();
+		paintTop();
+	});
+	structTools.append(structCopy, structJsonBtn, animateBtn);
 	topSwitch.append(structTools);
 	let animating = false;
 	animateBtn.addEventListener("click", () => void (async () => {
@@ -36849,7 +37016,7 @@ function setupCodePanel() {
 		setCodeFocus(null);
 		titleText.textContent = file.path + " · read only";
 		body.replaceChildren();
-		if (topView === "structure") renderStructurePane();
+		if (topView === "structure") paintTop();
 		if (file.activeLineExpr) try {
 			active = compileExpr(file.activeLineExpr);
 		} catch {}

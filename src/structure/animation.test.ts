@@ -218,3 +218,38 @@ test('tuples and pairs stay whole: commas inside brackets or parentheses do not 
     const plan = planAnimation(animation);
     assert.deepEqual(values(plan, plan.frames.length - 1, 'intervals'), ['[1, 3]', '[2, 6]', '[8, 10]', '[15, 18]', '[9, 12]']);
 });
+
+test('a trie insert walks the shared prefix, then adds each missing node one at a time and marks the end', () => {
+    const plan = planAnimation(anim([{kind: 'trie', id: 't', words: ['car', 'cat']}], [{actions: [act('insert', 't', {value: 'cart'})]}]));
+    assert.deepEqual(plan.problems, []);
+    const frames = stepFrames(plan, 0);
+    // c, a, r are walked (each a letter of work), t lands, then the end is marked.
+    assert.deepEqual(frames.map(f => f.fx?.[0]?.kind), ['pulse', 'pulse', 'pulse', 'land', 'flash']);
+    assert.deepEqual(frames.at(-1)!.work, {op: 'insert', unit: 'letter', count: 4, cost: 'O(length of the word)'});
+    assert.deepEqual(frames[3]!.fx![0]!.targets, ['t.cart']);
+    // The trie draws: its nodes named by their prefixes, as the lesson's trie names them.
+    const d = normalizeDiagram(frames.at(-1)!.diagram);
+    assert.deepEqual(d.problems, []);
+});
+
+test('a trie search fails at a missing letter or where no word ends; starts_with only needs the path', () => {
+    const scene = [{kind: 'trie', id: 't', words: ['car', 'cart']}];
+    const last = (op: string, value: string) => {
+        const plan = planAnimation(anim(scene, [{actions: [act(op, 't', {value})]}]));
+        assert.deepEqual(plan.problems, []);
+        return plan.frames.at(-1)!.fx![0]!;
+    };
+    assert.deepEqual(last('search', 'cab'), {kind: 'miss', targets: ['t']});
+    assert.deepEqual(last('search', 'ca'), {kind: 'miss', targets: ['t']});
+    assert.deepEqual(last('starts_with', 'ca'), {kind: 'probe', targets: ['t.ca']});
+    assert.deepEqual(last('search', 'car'), {kind: 'probe', targets: ['t.car']});
+});
+
+test('the expert can reuse the lesson trie, keeping its words, or give new ones', () => {
+    const source = {items: [{kind: 'group', id: 'build', function: 'build', items: [{kind: 'trie', id: 'trie', words: ['car', 'cat']}]}]};
+    const kept = animationFromExpert({shapes: [{id: 'trie', reuse: 'trie'}], steps: [{say: 'Add cart.', action: 'insert', target: 'trie', value: 'cart'}]}, source);
+    assert.deepEqual(kept.problems, []);
+    assert.deepEqual((kept.animation.scene.items as Raw[])[0]!.words, ['car', 'cat']);
+    const fresh = animationFromExpert({shapes: [{id: 'tr', kind: 'trie', values: 'do, dog'}], steps: []});
+    assert.deepEqual((fresh.animation.scene.items as Raw[])[0]!.words, ['do', 'dog']);
+});

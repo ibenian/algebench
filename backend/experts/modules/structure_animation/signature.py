@@ -16,12 +16,13 @@ class AnimShape(BaseModel):
 
     id: str = Field(description="a short name for it (letters, digits, _): what the steps act on, e.g. `nums`, `stack`")
     kind: str = Field(default="", description="array, stack, queue, deque, set, map (a hash map), table (a database "
-                                              "table), list (a linked list), heap, graph, tree, value (a named scalar) "
+                                              "table), list (a linked list), heap, graph, tree, trie (a prefix tree "
+                                              "of words), value (a named scalar) "
                                               "or text (a caption); empty with `reuse`")
     label: str = Field(default="", description="its name as shown, e.g. `nums`, `seen`; empty for none")
     values: str = Field(default="", description="its elements, comma-separated, in order (an array's cells, a "
                                                 "stack's from bottom to top, a queue's from the front, a heap's in "
-                                                "array order, a map's values, a graph's nodes, a value's value); "
+                                                "array order, a map's values, a graph's nodes, a trie's words, a value's value); "
                                                 "a few, at most a dozen: 10, 20, 30; an element that is a pair or tuple in brackets, kept whole: "
                                                 "[1, 3], [2, 6], [8, 10]. A table's rows: separated by ; "
                                                 "each row's cells by , in column order, and … for rows not drawn: "
@@ -52,6 +53,7 @@ class AnimStep(BaseModel):
                                                 "list: insert, append, remove, traverse; heap: push, pop, peek; "
                                                 "table: insert, select, update, delete; "
                                                 "graph: visit, traverse, add_edge, remove_edge; tree: visit; "
+                                                "trie: insert, search, starts_with (value: the word or prefix); "
                                                 "value, text: set; any shape: set_values (its contents set directly, "
                                                 "a state change with no work shown). On anything: highlight, "
                                                 "unhighlight, compare (two things side by side), show, hide, note")
@@ -87,7 +89,7 @@ class StructureAnimationSig(dspy.Signature):
     run, only the few operations the point needs, on a small example (three to six elements).
 
     The scene: `shapes`, each a data structure (array, stack, queue, deque, set, hash map, linked list, heap, graph,
-    tree) or a named value. `structure` is the lesson's own diagram of this code when there is one: reuse what fits
+    tree, trie) or a named value. `structure` is the lesson's own diagram of this code when there is one: reuse what fits
     (`reuse` a shape by its id, giving new `values` for the example), never all of it, and make new shapes for anything
     else. Keep it small: the shapes the point needs, usually one to three.
     The topic need not be code: any idea where data changes is drawn with these shapes, labeled in its own terms. A
@@ -109,6 +111,11 @@ class StructureAnimationSig(dspy.Signature):
       row in its partition and refuses a duplicate primary key; `update`'s value is column=value. Draw only the
       columns and rows the point needs, with … for the rest (a few rows, the key, the column in question);
     - a heap's push and pop sift by swaps, each a step;
+    - a trie's `insert` walks the word from the root one letter (one node) at a time, following the nodes there and
+      creating each missing one as it reaches it, then marks the word's end; `starts_with` walks the prefix and fails
+      at the first missing letter; `search` walks the same way and also needs a word to end at the last node. Each is
+      O(length of the word), however many words are stored. Start a trie with a few words (`values`), or none to
+      build it up with inserts;
     - highlight, compare, note, show and hide direct attention without changing any data.
     Each change is drawn as what it means (a new element drops into place, a changed value glows, an element reached
     by index or key has a ring close in on it, a key not there makes the map shake, a shift hops, a swap arcs), and a
