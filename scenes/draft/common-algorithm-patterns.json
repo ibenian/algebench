@@ -3251,6 +3251,59 @@
         {"name": "x", "text": "The number being XORed in."},
         {"line": 4, "col": 15, "endCol": 17, "text": "XOR: a bit is 1 when the two bits differ. Twice the same x flips the same bits back."}
       ],
+      "structure": {
+        "title": "single_number(nums): pairs cancel, one is left",
+        "gap": "lg",
+        "layout": "row",
+        "items": [
+          {
+            "kind": "matrix",
+            "id": "bits",
+            "label": "nums, in bits",
+            "rows": [
+              [
+                {"value": 1, "tone": "good"},
+                {"value": 0},
+                {"value": 0}
+              ],
+              [
+                {"value": 0},
+                {"value": 0},
+                {"value": 1, "tone": "muted"}
+              ],
+              [
+                {"value": 0},
+                {"value": 1, "tone": "muted"},
+                {"value": 0}
+              ],
+              [
+                {"value": 0},
+                {"value": 0},
+                {"value": 1, "tone": "muted"}
+              ],
+              [
+                {"value": 0},
+                {"value": 1, "tone": "muted"},
+                {"value": 0}
+              ],
+              [
+                {"value": 1, "tone": "good"},
+                {"value": 2, "tone": "muted"},
+                {"value": 2, "tone": "muted"}
+              ],
+              [
+                {"value": 1, "tone": "good"},
+                {"value": 0},
+                {"value": 0}
+              ]
+            ],
+            "rowLabels": ["4", "1", "2", "1", "2", "how many 1s", "result"],
+            "colLabels": ["4", "2", "1"]
+          },
+          {"kind": "value", "id": "result", "label": "result", "tex": "4 \\oplus 1 \\oplus 2 \\oplus 1 \\oplus 2 = 4", "tone": "good"}
+        ],
+        "caption": "x ^ x = 0 and x ^ 0 = x: a pair's 1s cancel, so a column with an even count of 1s ends at 0. Only 4's bits are left."
+      },
       "locations": [
         {"line": 2, "scene": "bit-manipulation", "step": "run", "snapshot": 0, "label": "Flip bits (bit manipulation) · result starts at 0. XOR rules: a ^ a = 0 and a ^ 0 = a, in any order."},
         {"line": 3, "scene": "bit-manipulation", "step": "run", "snapshot": 1, "label": "Flip bits (bit manipulation) · Take nums[0] = 4, binary 100."},

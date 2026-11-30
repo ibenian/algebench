@@ -3077,8 +3077,36 @@ ${MD_TAIL}
 Object.assign((scenes.at(-1)!.steps as Json[]).find(step => step.id === 'run')!, { title: 'Can you reach the end (Jump Game I)', description: 'Walk the array once, keeping the farthest index that can be reached: an index past it means stuck.' });
 
 // ── Bit manipulation ──
+/**
+ * single_number.py's Structure diagram: each number's bits in a grid (one row a number, one column a bit, most
+ * significant first), the count of 1s under each column and the result's bits: a pair's 1s cancel in pairs, so only the
+ * columns with an odd count are left in result. The numbers that appear twice are muted; the single one is lit.
+ */
+const BITS_DIAGRAM = (() => {
+    const nums = IN.bits.nums, width = Math.max(1, ...nums.map(x => x.toString(2).length));
+    const bits = (x: number) => Array.from({ length: width }, (_, b) => (x >> (width - 1 - b)) & 1);
+    const result = nums.reduce((a, b) => a ^ b, 0);
+    const twice = new Set(nums.filter((x, i) => nums.indexOf(x) !== i));
+    const ones = Array.from({ length: width }, (_, b) => nums.reduce((t, x) => t + bits(x)[b]!, 0));
+    return {
+        title: 'single_number(nums): pairs cancel, one is left',
+        gap: 'lg',
+        // One grid, the numbers as its row labels (nums is not drawn again above it), the result beside it.
+        layout: 'row',
+        items: [
+            { kind: 'matrix', id: 'bits', label: 'nums, in bits',
+                rows: [...nums.map(x => bits(x).map(b => ({ value: b, ...(b ? { tone: twice.has(x) ? 'muted' : 'good' } : {}) }))),
+                    ones.map(c => ({ value: c, tone: c % 2 ? 'good' : 'muted' })),
+                    bits(result).map(b => ({ value: b, ...(b ? { tone: 'good' } : {}) }))],
+                rowLabels: [...nums.map(String), 'how many 1s', 'result'],
+                colLabels: Array.from({ length: width }, (_, b) => String(1 << (width - 1 - b))) },
+            { kind: 'value', id: 'result', label: 'result', tex: String.raw`${nums.join(' \\oplus ')} = ${result}`, tone: 'good' },
+        ],
+        caption: `x ^ x = 0 and x ^ 0 = x: a pair's 1s cancel, so a column with an even count of 1s ends at 0. Only ${result}'s bits are left.`,
+    };
+})();
 pattern({
-    id: 'bit-manipulation', title: 'Flip bits (bit manipulation)', file: 'single_number.py', source: BITS_SOURCE,
+    id: 'bit-manipulation', title: 'Flip bits (bit manipulation)', file: 'single_number.py', source: BITS_SOURCE, structure: BITS_DIAGRAM,
     runTitle: 'The number that appears once (single_number)',
     input: { nums: IN.bits.nums }, trace: bitsTrace(IN.bits.nums),
     sections: [
