@@ -13,7 +13,7 @@ import type { ViewState } from '/view-state.js';
 import { getKnowledgeGraphContext, knowledgeStore, openConcept } from '/graph-explorer/knowledge-app.js';
 import { revealCodeLines } from '/code-panel.js';
 import {
-    appendCell, deleteCell, newId, newNotebook, notebookChatContext, questionHistory, renameNotebook, setWorkingCell, shapesByOwner,
+    appendCell, deleteCell, fitLines, newId, newNotebook, notebookChatContext, questionHistoryText, renameNotebook, setWorkingCell, shapesByOwner,
     updateCell, visualFromShapes, visualSummary, workingContextText,
     type Cell, type Evaluation, type NewCell, type Notebook, type NotebookChatContext, type Question, type SourceRef, type Visual,
 } from './model.js';
@@ -149,10 +149,10 @@ export function explorationScope(max = 40): {ids: string[]; text: string} {
     try { ids = (getKnowledgeGraphContext()?.visibleConcepts ?? []).map(c => c.id); } catch { /* no graph */ }
     if (!ids.length) ids = ((state.lessonSpec as {knowledgeGraph?: {concepts?: {id?: unknown}[]}} | null)?.knowledgeGraph?.concepts ?? []).map(c => String(c.id ?? '')).filter(Boolean);
     ids = [...new Set(ids)].slice(0, max);
-    const text = ids.map(id => {
+    const text = fitLines(ids.map(id => {
         const d = knowledgeStore.getNode(id)?.data;
         return `${id}: ${d?.label ?? id}${d?.definition ? ` - ${String(d.definition).replace(/\s+/g, ' ').slice(0, 160)}` : ''}`;
-    }).join('\n');
+    }), 7500, 'first', 260);
     return {ids, text};
 }
 
@@ -220,7 +220,7 @@ export function nextQuestion(opts: {direction?: string; kind?: 'any' | Question[
         const idx = await store.progress(ids).catch(() => new Map<string, ConceptProgress>());
         const r = await call<QuestionReply>('notebook_question', {
             scope: scope.text, scope_ids: scope.ids, working_context: workingContextText(nb),
-            history: questionHistory(nb).map((l, i) => `${i + 1}. ${l}`).join('\n'), progress: progressLines(ids, idx).join('\n'),
+            history: questionHistoryText(nb), progress: fitLines(progressLines(ids, idx), 5500, 'first', 200),
             direction: (opts.direction ?? '').slice(0, 1000), kind: opts.kind ?? 'any',
         });
         const q = r.question;
@@ -278,9 +278,9 @@ export function submitAnswer(cellId: string, choices: string[], text: string): P
         const q = cell.question;
         const labels = q.concepts.map(id => `${id}: ${knowledgeStore.getNode(id)?.data.label ?? id}`).join('\n');
         const r = await call<EvaluateReply>('notebook_evaluate', {
-            question: questionText(q), answer_key: `Correct: ${q.key.correct.join(', ') || '(written answer)'}\nAnswer: ${q.key.answer}\nCriteria: ${q.key.criteria}`,
-            concepts: labels, concept_ids: q.concepts,
-            response: `${choices.length ? `Chose: ${choices.join(', ')}` : 'Chose nothing'}${text.trim() ? `\nReasoning: ${text.trim()}` : ''}`,
+            question: questionText(q).slice(0, 7900), answer_key: `Correct: ${q.key.correct.join(', ') || '(written answer)'}\nAnswer: ${q.key.answer}\nCriteria: ${q.key.criteria}`.slice(0, 3900),
+            concepts: labels.slice(0, 3900), concept_ids: q.concepts.slice(0, 20),
+            response: `${choices.length ? `Chose: ${choices.join(', ')}` : 'Chose nothing'}${text.trim() ? `\nReasoning: ${text.trim()}` : ''}`.slice(0, 3900),
             ...(q.visual?.diagram ? {structure: q.visual.diagram} : {}),
         });
         const animation = animationOf(r.animation, q.visual?.diagram);

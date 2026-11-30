@@ -7530,7 +7530,6 @@ body.code-fullscreen #viewport { visibility: hidden; }
 .nb-head { display: flex; align-items: center; gap: 6px; padding: 8px 10px 6px; border-bottom: 1px solid var(--border-color); flex-wrap: wrap; position: relative; }
 .nb-title { font: inherit; font-weight: 600; background: none; border: 1px solid transparent; border-radius: 6px; color: var(--text-color); padding: 3px 6px; cursor: pointer; flex: 1 1 auto; text-align: left; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nb-title:hover { border-color: var(--border-color); }
-.nb-kind { font: inherit; font-size: 11.5px; background: var(--panel-bg); color: var(--text-color); border: 1px solid var(--border-color); border-radius: 6px; padding: 2px 4px; }
 .nb-next, .nb-submit { font: inherit; font-size: 12px; padding: 3px 10px; border: 1px solid var(--border-color); border-radius: 6px; background: none; color: var(--text-color); cursor: pointer; }
 .nb-next:hover:not(:disabled), .nb-submit:hover:not(:disabled) { border-color: var(--accent-color); color: var(--accent-color); }
 .nb-next:disabled, .nb-submit:disabled { opacity: .55; cursor: default; }
@@ -7599,11 +7598,13 @@ body.code-fullscreen #viewport { visibility: hidden; }
 .nb-picker-item:hover, .nb-picker-item.current { background: color-mix(in srgb, var(--accent-color) 14%, transparent); }
 .nb-picker-meta, .nb-picker-none { font-size: 11px; color: var(--text-muted, #9aa3ad); }
 .nb-picker-actions { display: flex; gap: 12px; padding: 4px 4px 0; border-top: 1px solid var(--border-color); }
-.nb-speak-all, .nb-cell-speak { display: inline-grid; place-items: center; background: none; border: 1px solid transparent; border-radius: 6px; color: var(--text-muted, #9aa3ad); cursor: pointer; padding: 3px 5px; }
-.nb-cell-speak { margin-left: auto; padding: 1px 4px; }
+.nb-speak-all { display: inline-grid; place-items: center; background: none; border: 1px solid transparent; border-radius: 6px; color: var(--text-muted, #9aa3ad); cursor: pointer; padding: 3px 5px; }
+.nb-speak-all:hover { color: var(--text-color); border-color: var(--border-color); }
+.nb-speak-all.active { color: var(--accent-color); border-color: color-mix(in srgb, var(--accent-color) 55%, transparent); }
+/* A cell's speaker is the chat's (msg-speak-btn: idle, loading, playing with its pulse and ring), sized to the bar. */
+.nb-cell-speak.msg-speak-btn { margin: 0 0 0 auto; width: 20px; height: 20px; }
 .nb-cell-speak + .nb-menu { margin-left: 0; }
-.nb-speak-all:hover, .nb-cell-speak:hover { color: var(--text-color); border-color: var(--border-color); }
-.nb-speak-all.active, .nb-cell-speak.active { color: var(--accent-color); border-color: color-mix(in srgb, var(--accent-color) 55%, transparent); }
 .nb-cell.nb-speaking { box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent-color) 45%, transparent); }
 .nb-head-actions { flex: 1 1 100%; display: flex; align-items: center; gap: 6px; }
 .nb-head .nb-title { flex: 1 1 0; }
+.nb-cell.nb-pending { border-style: dashed; padding: 10px 9px; }

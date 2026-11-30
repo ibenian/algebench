@@ -215,9 +215,35 @@ export function questionHistory(nb: Notebook, max = 20): string[] {
     return nb.cells.filter(c => c.type === 'question').slice(-max).map(c => cellLine(c));
 }
 
-/** The working context as an expert sees it: full lines, answer keys of evaluated questions included. */
+/** What an expert request may carry in one text field (the handlers' limits, with room to spare). */
+export const EXPERT_TEXT_BUDGET = 9000;
+
+/**
+ * Lines joined within `budget` characters, whatever the notebook's size: the most recent kept (`keep: 'last'`, a
+ * history) or the first (`keep: 'first'`, a working context, which starts at the working cell), each line capped,
+ * and a note of how many were left out.
+ */
+export function fitLines(lines: string[], budget = EXPERT_TEXT_BUDGET, keep: 'first' | 'last' = 'last', lineMax = 1500): string {
+    const capped = lines.map(l => clip(l, lineMax));
+    const order = keep === 'last' ? [...capped].reverse() : capped;
+    const out: string[] = [];
+    let used = 0;
+    for (const l of order) {
+        if (used + l.length + 1 > budget - 60) break;
+        out.push(l);used += l.length + 1;
+    }
+    const left = capped.length - out.length;
+    if (keep === 'last') out.reverse();
+    const note = left ? (keep === 'last' ? `(${left} earlier left out)` : `(${left} more left out)`) : '';
+    return (keep === 'last' ? [note, ...out] : [...out, note]).filter(Boolean).join('\n');
+}
+
+/** The question history an expert request carries, numbered, within the budget. */
+export const questionHistoryText = (nb: Notebook): string => fitLines(questionHistory(nb).map((l, i) => `${i + 1}. ${l}`), EXPERT_TEXT_BUDGET, 'last', 900);
+
+/** The working context as an expert sees it: full lines, answer keys of evaluated questions included, within the budget. */
 export function workingContextText(nb: Notebook, max = 16): string {
-    return workingContext(nb).slice(0, max).map((c, i) => `${i + 1}. ${c.id === nb.workingCellId ? '[working] ' : ''}${cellLine(c, {key: c.type === 'question' && !!c.evaluation})}`).join('\n');
+    return fitLines(workingContext(nb).slice(0, max).map((c, i) => `${i + 1}. ${c.id === nb.workingCellId ? '[working] ' : ''}${cellLine(c, {key: c.type === 'question' && !!c.evaluation})}`), EXPERT_TEXT_BUDGET, 'first');
 }
 
 // ── Visuals from an expert ──

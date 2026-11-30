@@ -1,7 +1,7 @@
 // The Notebook's model: the working-cell rules, compact contexts (no rendering payloads), and visuals from shapes.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { appendCell, deleteCell, newNotebook, notebookChatContext, questionHistory, searchNotebooks, setWorkingCell, updateCell, visualFromShapes, shapesByOwner, workingContext, workingContextText, type NewCell, type Notebook, type Question } from '/notebook/model.js';
+import { appendCell, deleteCell, EXPERT_TEXT_BUDGET, fitLines, newNotebook, notebookChatContext, questionHistory, questionHistoryText, searchNotebooks, setWorkingCell, updateCell, visualFromShapes, shapesByOwner, workingContext, workingContextText, type NewCell, type Notebook, type Question } from '/notebook/model.js';
 
 const Q: Question = {kind: 'single', prompt: 'Which window sum is next?', options: [{id: 'A', text: '7'}, {id: 'B', text: '9'}],
     reasoning: 'optional', concepts: ['dsa.sliding-window'], key: {correct: ['B'], answer: '9: drop 1, add 3', criteria: 'drop the left, add the right'}};
@@ -83,4 +83,25 @@ test('an expert\'s shapes are grouped by owner and drawn as diagrams through the
     assert.equal(items[0]!.kind, 'array');
     assert.deepEqual(items[0]!.items, ['2', '-1', '3']);
     assert.equal(visualFromShapes([]).diagram, undefined);
+});
+
+test('expert requests stay within their limits however long the notebook: the latest history, the working context from its start', () => {
+    let nb = newNotebook('Long', 1);
+    // Answered and evaluated at length, as in a real notebook: twenty of these overflow a request on their own.
+    const long = 'y'.repeat(600);
+    for (let i = 0; i < 60; i++) {
+        const r = appendCell(nb, {type: 'question', question: {...Q, prompt: `Q${i} ${'x'.repeat(400)}`, options: 'ABCDEF'.split('').map(id => ({id, text: long}))}});
+        nb = updateCell(r.notebook, r.cell.id, c => c.type === 'question' ? {...c, response: {choices: ['A'], text: long, at: 1},
+            evaluation: {id: `e${i}`, score: 0, verdict: 'incorrect', feedback: long, concepts: [], at: 2}} : c);
+    }
+    const hist = questionHistoryText(nb);
+    assert.ok(hist.length <= EXPERT_TEXT_BUDGET, `history ${hist.length}`);
+    assert.match(hist, /^\(\d+ earlier left out\)/);
+    assert.match(hist, /Q59 /);
+    assert.match(fitLines(['old', 'x'.repeat(80), 'new'], 145), /^\(1 earlier left out\)\nx+\nnew$/);
+    nb = setWorkingCell(nb, nb.cells[0]!.id);
+    const ctx = workingContextText(nb);
+    assert.ok(ctx.length <= EXPERT_TEXT_BUDGET);
+    assert.match(ctx, /^1\. \[working\] single-choice question: Q0 /);
+    assert.equal(fitLines(['a', 'b'], 100), 'a\nb');
 });

@@ -29,7 +29,6 @@ let list: HTMLElement;
 let status: HTMLElement;
 let title: HTMLButtonElement;
 let nextBtn: HTMLButtonElement;
-let kindSel: HTMLSelectElement;
 let empty: HTMLElement;
 const drawn = new Map<string, {el: HTMLElement; sig: string}>();
 let drawnFor: string | null = null;
@@ -52,12 +51,28 @@ let queueAt = 0;
 /** The evaluation each question cell had when last drawn: a new one is read when it arrives. */
 const evaluated = new Map<string, string | undefined>();
 
+let speakPoll = 0;
+/** Each cell's speaker as the chat's are drawn (msg-speak-btn): idle, loading (fetching the speech), active (playing). */
+function paintSpeakButtons(): void {
+    const s = window._ensureTTSPlayer?.()?._state;
+    for (const [cid, d] of drawn) {
+        const b = d.el.querySelector<HTMLElement>('.nb-cell-speak');
+        if (!b) continue;
+        const state = cid !== speakingId ? 'idle' : s === 'playing' ? 'active' : 'loading';
+        b.classList.toggle('idle', state === 'idle');b.classList.toggle('loading', state === 'loading');b.classList.toggle('active', state === 'active');
+        b.title = state === 'idle' ? 'Read aloud' : state === 'loading' ? 'Loading audio (click to cancel)' : 'Playing (click to stop)';
+    }
+}
+
 function markSpeaking(id: string | null): void {
     speakingId = id;
     for (const [cid, d] of drawn) {
         d.el.classList.toggle('nb-speaking', cid === id);
-        d.el.querySelector('.nb-cell-speak')?.classList.toggle('active', cid === id);
     }
+    paintSpeakButtons();
+    // While a cell speaks, its button follows the player: loading, then playing (as a chat message's does).
+    clearInterval(speakPoll);
+    if (id) speakPoll = window.setInterval(paintSpeakButtons, 100);
     if (id) { const el = drawn.get(id)?.el;if (el) revealCell(el); }
 }
 
@@ -98,6 +113,23 @@ function setReadAloud(on: boolean): void {
     if (!on) stopSpeaking();
 }
 
+/** Operations that add cells at the end: while one runs, a placeholder cell there says what is coming. */
+const APPENDING = ['question', 'explain'];
+let pending: HTMLElement | null = null;
+function paintPending(): void {
+    const label = APPENDING.map(k => busyOps().get(k)).find(Boolean);
+    if (!label) { pending?.remove();pending = null;return; }
+    const fresh = !pending;
+    if (!pending) {
+        pending = h('section', 'nb-cell nb-pending');
+        pending.setAttribute('role', 'status');
+        pending.append(h('div', 'nb-busy'));
+    }
+    pending.querySelector('.nb-busy')!.textContent = label;
+    if (list.lastElementChild !== pending) list.append(pending);
+    if (fresh) revealCell(pending);
+}
+
 function paintSpeakAll(): void {
     speakAll.classList.toggle('active', readAloud);speakAll.setAttribute('aria-pressed', String(readAloud));
     speakAll.title = readAloud ? 'Auto-speak is on: each new cell is spoken as it is added (click to turn off)' : 'Auto-speak: speak each new cell as it is added';
@@ -127,17 +159,16 @@ export function setupNotebook(): void {
     const head = h('div', 'nb-head');
     title = button('nb-title', 'Notebook', 'Your notebooks: open, search, new, rename, delete', () => togglePicker());
     title.setAttribute('aria-haspopup', 'menu');
-    kindSel = h('select', 'nb-kind');kindSel.title = 'The kind of question';kindSel.setAttribute('aria-label', kindSel.title);
-    for (const [v, t] of [['any', 'Any'], ['single', 'One answer'], ['multiple', 'Select all'], ['free', 'Written']] as const) { const o = h('option', '', t);o.value = v;kindSel.append(o); }
     nextBtn = button('nb-next', '✨ Next question', 'Generate the next question: chosen from your scope, what you are exploring and how your answers went', () => {
-        void nextQuestion({kind: kindSel.value as 'any'});
+        // The expert picks the kind of question from the context (a kind asked for in the chat still goes to it).
+        void nextQuestion();
     });
     speakAll = button('nb-speak-all', '', '', () => setReadAloud(!readAloud));
     speakAll.innerHTML = SPEAKER_SVG;
     paintSpeakAll();
     // The notebook and its speaker on top; making the next question below.
     const actions = h('div', 'nb-head-actions');
-    actions.append(nextBtn, kindSel);
+    actions.append(nextBtn);
     head.append(title, speakAll, actions);
     status = h('div', 'nb-status');status.setAttribute('role', 'status');
     list = h('div', 'nb-cells');
@@ -168,7 +199,8 @@ function paint(): void {
     nextBtn.disabled = ops.has('question');
     const err = notebookError();
     status.replaceChildren();
-    for (const label of ops.values()) status.append(h('div', 'nb-busy', label));
+    // A new cell on its way shows as a placeholder at the end (paintPending); the rest of the work, up here.
+    for (const [key, label] of ops) if (!APPENDING.includes(key)) status.append(h('div', 'nb-busy', label));
     if (err) {
         const e = h('div', 'nb-error', err);
         e.append(button('nb-link', '×', 'Dismiss', () => clearNotebookError()));
@@ -182,6 +214,7 @@ function paint(): void {
             ? 'Empty so far. Ask a question in the chat ("why does sliding window fail with negative numbers?"), press <b>Next question</b>, or add a diagram or animation with its 📓 button.'
             : 'A notebook keeps what you explore: your questions, the AI\'s questions and your answers, explanations, diagrams and animations. Press <b>Next question</b> or ask in the chat to start one, or open one from the menu above.';
         list.replaceChildren(empty);drawn.clear();
+        paintPending();
         return;
     }
     empty.remove();
@@ -208,7 +241,6 @@ function paint(): void {
         }
         if (c.type === 'question') evaluated.set(c.id, c.evaluation?.id);
         d.el.classList.toggle('nb-speaking', c.id === speakingId);
-        d.el.querySelector('.nb-cell-speak')?.classList.toggle('active', c.id === speakingId);
         d.el.classList.toggle('working', c.id === nb.workingCellId);
         const tag = d.el.querySelector<HTMLButtonElement>('.nb-working-tag');
         if (tag) paintWorkingTag(tag, c.id === nb.workingCellId);
@@ -216,7 +248,9 @@ function paint(): void {
         prev = d.el;
     }
     if (added) revealCell(added);
+    paintSpeakButtons();
     if (toRead.length) speak(toRead);
+    paintPending();
 }
 
 /** Scroll the cell list so `el` shows whole (its top, when it is taller than the list), once it has its size. */
@@ -228,7 +262,9 @@ function revealCell(el: HTMLElement): void {
         const top = r.top - box.top + list.scrollTop - pad;
         const fits = r.height + 2 * pad <= list.clientHeight;
         const target = fits ? Math.max(list.scrollTop, top + r.height + 2 * pad - list.clientHeight) : top;
-        if (Math.abs(target - list.scrollTop) > 1) list.scrollTo({top: Math.min(target, top), behavior: 'smooth'});
+        const to = Math.min(target, top), far = Math.abs(to - list.scrollTop) > 1.5 * list.clientHeight;
+        // Near: glide there; far (the end of a long notebook): jump, as a long smooth scroll only delays it.
+        if (Math.abs(to - list.scrollTop) > 1) list.scrollTo({top: to, behavior: far ? 'auto' : 'smooth'});
     }));
 }
 
@@ -291,7 +327,7 @@ function drawCell(c: Cell, nb: Notebook): HTMLElement {
     }
     if (cellSpeech(c)) {
         // Its own speaker, as a chat message's: read it aloud, or stop it.
-        const sp = button('nb-cell-speak', '', 'Read aloud (click again to stop)', () => {
+        const sp = button('nb-cell-speak msg-speak-btn idle', '', 'Read aloud', () => {
             if (speakingId === c.id) stopSpeaking();else speak([{id: c.id, part: 'all'}]);
         });
         sp.innerHTML = SPEAKER_SVG;

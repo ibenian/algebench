@@ -41391,9 +41391,33 @@ function notebookChatContext(nb) {
 function questionHistory(nb, max = 20) {
 	return nb.cells.filter((c) => c.type === "question").slice(-max).map((c) => cellLine(c));
 }
-/** The working context as an expert sees it: full lines, answer keys of evaluated questions included. */
+/** What an expert request may carry in one text field (the handlers' limits, with room to spare). */
+var EXPERT_TEXT_BUDGET = 9e3;
+/**
+* Lines joined within `budget` characters, whatever the notebook's size: the most recent kept (`keep: 'last'`, a
+* history) or the first (`keep: 'first'`, a working context, which starts at the working cell), each line capped,
+* and a note of how many were left out.
+*/
+function fitLines(lines, budget = EXPERT_TEXT_BUDGET, keep = "last", lineMax = 1500) {
+	const capped = lines.map((l) => clip$2(l, lineMax));
+	const order = keep === "last" ? [...capped].reverse() : capped;
+	const out = [];
+	let used = 0;
+	for (const l of order) {
+		if (used + l.length + 1 > budget - 60) break;
+		out.push(l);
+		used += l.length + 1;
+	}
+	const left = capped.length - out.length;
+	if (keep === "last") out.reverse();
+	const note = left ? keep === "last" ? `(${left} earlier left out)` : `(${left} more left out)` : "";
+	return (keep === "last" ? [note, ...out] : [...out, note]).filter(Boolean).join("\n");
+}
+/** The question history an expert request carries, numbered, within the budget. */
+var questionHistoryText = (nb) => fitLines(questionHistory(nb).map((l, i) => `${i + 1}. ${l}`), EXPERT_TEXT_BUDGET, "last", 900);
+/** The working context as an expert sees it: full lines, answer keys of evaluated questions included, within the budget. */
 function workingContextText(nb, max = 16) {
-	return workingContext(nb).slice(0, max).map((c, i) => `${i + 1}. ${c.id === nb.workingCellId ? "[working] " : ""}${cellLine(c, { key: c.type === "question" && !!c.evaluation })}`).join("\n");
+	return fitLines(workingContext(nb).slice(0, max).map((c, i) => `${i + 1}. ${c.id === nb.workingCellId ? "[working] " : ""}${cellLine(c, { key: c.type === "question" && !!c.evaluation })}`), EXPERT_TEXT_BUDGET, "first");
 }
 /** The shapes an expert returns for one owner (the question, an option, the feedback), drawn as one structure diagram:
 *  validated by the animation pipeline's own reading of shapes (animationFromExpert). */
@@ -48151,10 +48175,10 @@ function explorationScope(max = 40) {
 	} catch {}
 	if (!ids.length) ids = (state.lessonSpec?.knowledgeGraph?.concepts ?? []).map((c) => String(c.id ?? "")).filter(Boolean);
 	ids = [...new Set(ids)].slice(0, max);
-	const text = ids.map((id) => {
+	const text = fitLines(ids.map((id) => {
 		const d = knowledgeStore.getNode(id)?.data;
 		return `${id}: ${d?.label ?? id}${d?.definition ? ` - ${String(d.definition).replace(/\s+/g, " ").slice(0, 160)}` : ""}`;
-	}).join("\n");
+	}), 7500, "first", 260);
 	return {
 		ids,
 		text
@@ -48218,8 +48242,8 @@ function nextQuestion(opts = {}) {
 			scope: scope.text,
 			scope_ids: scope.ids,
 			working_context: workingContextText(nb),
-			history: questionHistory(nb).map((l, i) => `${i + 1}. ${l}`).join("\n"),
-			progress: progressLines(ids, idx).join("\n"),
+			history: questionHistoryText(nb),
+			progress: fitLines(progressLines(ids, idx), 5500, "first", 200),
 			direction: (opts.direction ?? "").slice(0, 1e3),
 			kind: opts.kind ?? "any"
 		});
@@ -48335,11 +48359,11 @@ function submitAnswer(cellId, choices, text) {
 		const q = cell.question;
 		const labels = q.concepts.map((id) => `${id}: ${knowledgeStore.getNode(id)?.data.label ?? id}`).join("\n");
 		const r = await call("notebook_evaluate", {
-			question: questionText(q),
-			answer_key: `Correct: ${q.key.correct.join(", ") || "(written answer)"}\nAnswer: ${q.key.answer}\nCriteria: ${q.key.criteria}`,
-			concepts: labels,
-			concept_ids: q.concepts,
-			response: `${choices.length ? `Chose: ${choices.join(", ")}` : "Chose nothing"}${text.trim() ? `\nReasoning: ${text.trim()}` : ""}`,
+			question: questionText(q).slice(0, 7900),
+			answer_key: `Correct: ${q.key.correct.join(", ") || "(written answer)"}\nAnswer: ${q.key.answer}\nCriteria: ${q.key.criteria}`.slice(0, 3900),
+			concepts: labels.slice(0, 3900),
+			concept_ids: q.concepts.slice(0, 20),
+			response: `${choices.length ? `Chose: ${choices.join(", ")}` : "Chose nothing"}${text.trim() ? `\nReasoning: ${text.trim()}` : ""}`.slice(0, 3900),
 			...q.visual?.diagram ? { structure: q.visual.diagram } : {}
 		});
 		const animation = animationOf(r.animation, q.visual?.diagram);
@@ -48469,7 +48493,6 @@ var list;
 var status;
 var title;
 var nextBtn;
-var kindSel;
 var empty;
 var drawn = /* @__PURE__ */ new Map();
 var drawnFor = null;
@@ -48488,12 +48511,26 @@ var queue = [];
 var queueAt = 0;
 /** The evaluation each question cell had when last drawn: a new one is read when it arrives. */
 var evaluated = /* @__PURE__ */ new Map();
+var speakPoll = 0;
+/** Each cell's speaker as the chat's are drawn (msg-speak-btn): idle, loading (fetching the speech), active (playing). */
+function paintSpeakButtons() {
+	const s = window._ensureTTSPlayer?.()?._state;
+	for (const [cid, d] of drawn) {
+		const b = d.el.querySelector(".nb-cell-speak");
+		if (!b) continue;
+		const state = cid !== speakingId ? "idle" : s === "playing" ? "active" : "loading";
+		b.classList.toggle("idle", state === "idle");
+		b.classList.toggle("loading", state === "loading");
+		b.classList.toggle("active", state === "active");
+		b.title = state === "idle" ? "Read aloud" : state === "loading" ? "Loading audio (click to cancel)" : "Playing (click to stop)";
+	}
+}
 function markSpeaking(id) {
 	speakingId = id;
-	for (const [cid, d] of drawn) {
-		d.el.classList.toggle("nb-speaking", cid === id);
-		d.el.querySelector(".nb-cell-speak")?.classList.toggle("active", cid === id);
-	}
+	for (const [cid, d] of drawn) d.el.classList.toggle("nb-speaking", cid === id);
+	paintSpeakButtons();
+	clearInterval(speakPoll);
+	if (id) speakPoll = window.setInterval(paintSpeakButtons, 100);
 	if (id) {
 		const el = drawn.get(id)?.el;
 		if (el) revealCell(el);
@@ -48540,6 +48577,26 @@ function setReadAloud(on) {
 	paintSpeakAll();
 	if (!on) stopSpeaking$1();
 }
+/** Operations that add cells at the end: while one runs, a placeholder cell there says what is coming. */
+var APPENDING = ["question", "explain"];
+var pending = null;
+function paintPending() {
+	const label = APPENDING.map((k) => busyOps().get(k)).find(Boolean);
+	if (!label) {
+		pending?.remove();
+		pending = null;
+		return;
+	}
+	const fresh = !pending;
+	if (!pending) {
+		pending = h("section", "nb-cell nb-pending");
+		pending.setAttribute("role", "status");
+		pending.append(h("div", "nb-busy"));
+	}
+	pending.querySelector(".nb-busy").textContent = label;
+	if (list.lastElementChild !== pending) list.append(pending);
+	if (fresh) revealCell(pending);
+}
 function paintSpeakAll() {
 	speakAll.classList.toggle("active", readAloud);
 	speakAll.setAttribute("aria-pressed", String(readAloud));
@@ -48573,27 +48630,14 @@ function setupNotebook() {
 	const head = h("div", "nb-head");
 	title = button$2("nb-title", "Notebook", "Your notebooks: open, search, new, rename, delete", () => togglePicker());
 	title.setAttribute("aria-haspopup", "menu");
-	kindSel = h("select", "nb-kind");
-	kindSel.title = "The kind of question";
-	kindSel.setAttribute("aria-label", kindSel.title);
-	for (const [v, t] of [
-		["any", "Any"],
-		["single", "One answer"],
-		["multiple", "Select all"],
-		["free", "Written"]
-	]) {
-		const o = h("option", "", t);
-		o.value = v;
-		kindSel.append(o);
-	}
 	nextBtn = button$2("nb-next", "✨ Next question", "Generate the next question: chosen from your scope, what you are exploring and how your answers went", () => {
-		nextQuestion({ kind: kindSel.value });
+		nextQuestion();
 	});
 	speakAll = button$2("nb-speak-all", "", "", () => setReadAloud(!readAloud));
 	speakAll.innerHTML = SPEAKER_SVG;
 	paintSpeakAll();
 	const actions = h("div", "nb-head-actions");
-	actions.append(nextBtn, kindSel);
+	actions.append(nextBtn);
 	head.append(title, speakAll, actions);
 	status = h("div", "nb-status");
 	status.setAttribute("role", "status");
@@ -48626,7 +48670,7 @@ function paint$1() {
 	nextBtn.disabled = ops.has("question");
 	const err = notebookError();
 	status.replaceChildren();
-	for (const label of ops.values()) status.append(h("div", "nb-busy", label));
+	for (const [key, label] of ops) if (!APPENDING.includes(key)) status.append(h("div", "nb-busy", label));
 	if (err) {
 		const e = h("div", "nb-error", err);
 		e.append(button$2("nb-link", "×", "Dismiss", () => clearNotebookError()));
@@ -48644,6 +48688,7 @@ function paint$1() {
 		empty.innerHTML = nb ? "Empty so far. Ask a question in the chat (\"why does sliding window fail with negative numbers?\"), press <b>Next question</b>, or add a diagram or animation with its 📓 button." : "A notebook keeps what you explore: your questions, the AI's questions and your answers, explanations, diagrams and animations. Press <b>Next question</b> or ask in the chat to start one, or open one from the menu above.";
 		list.replaceChildren(empty);
 		drawn.clear();
+		paintPending();
 		return;
 	}
 	empty.remove();
@@ -48682,7 +48727,6 @@ function paint$1() {
 		}
 		if (c.type === "question") evaluated.set(c.id, c.evaluation?.id);
 		d.el.classList.toggle("nb-speaking", c.id === speakingId);
-		d.el.querySelector(".nb-cell-speak")?.classList.toggle("active", c.id === speakingId);
 		d.el.classList.toggle("working", c.id === nb.workingCellId);
 		const tag = d.el.querySelector(".nb-working-tag");
 		if (tag) paintWorkingTag(tag, c.id === nb.workingCellId);
@@ -48690,7 +48734,9 @@ function paint$1() {
 		prev = d.el;
 	}
 	if (added) revealCell(added);
+	paintSpeakButtons();
 	if (toRead.length) speak$1(toRead);
+	paintPending();
 }
 /** Scroll the cell list so `el` shows whole (its top, when it is taller than the list), once it has its size. */
 function revealCell(el) {
@@ -48699,9 +48745,10 @@ function revealCell(el) {
 		const box = list.getBoundingClientRect(), r = el.getBoundingClientRect();
 		const top = r.top - box.top + list.scrollTop - 8;
 		const target = r.height + 16 <= list.clientHeight ? Math.max(list.scrollTop, top + r.height + 16 - list.clientHeight) : top;
-		if (Math.abs(target - list.scrollTop) > 1) list.scrollTo({
-			top: Math.min(target, top),
-			behavior: "smooth"
+		const to = Math.min(target, top), far = Math.abs(to - list.scrollTop) > 1.5 * list.clientHeight;
+		if (Math.abs(to - list.scrollTop) > 1) list.scrollTo({
+			top: to,
+			behavior: far ? "auto" : "smooth"
 		});
 	}));
 }
@@ -48779,7 +48826,7 @@ function drawCell(c, nb) {
 	bar.append(working);
 	if (c.source && (c.source.view || c.source.code || c.source.concept)) bar.append(button$2("nb-source", `↗ ${sourceSummary(c.source).replace(/^from /, "")}`, "Go to where this came from", () => void goToSource(c.source)));
 	if (cellSpeech(c)) {
-		const sp = button$2("nb-cell-speak", "", "Read aloud (click again to stop)", () => {
+		const sp = button$2("nb-cell-speak msg-speak-btn idle", "", "Read aloud", () => {
 			if (speakingId === c.id) stopSpeaking$1();
 			else speak$1([{
 				id: c.id,
