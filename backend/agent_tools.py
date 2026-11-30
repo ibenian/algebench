@@ -492,26 +492,53 @@ ALL_TOOL_DECLS.append(SET_LANGUAGE_TOOL_DECL)
 NOTEBOOK_TOOL_DECL = types.FunctionDeclaration(
     name="notebook",
     description=(
-        "Work in the student's Notebook (their exploration notebook in the side dock; see `## Notebook` when one is "
-        "open). Dedicated experts write questions, evaluate answers and explain, with diagrams and animations; the "
-        "results land in the notebook, not in your reply. Use it when the student explores in the notebook: they ask "
-        "a question to explore ('why does sliding window fail with negative numbers?') while a notebook is open, ask "
-        "you to quiz them or for the next question, or ask for a cheat sheet / summary card. Don't use it for quick "
-        "chat questions with no notebook open unless they ask for the notebook. After calling it, reply in one short "
-        "sentence at most (the notebook shows the result); never write the question or explanation yourself."),
+        "Put something in the student's Notebook (their exploration notebook in the side dock; see `## Notebook` "
+        "when one is open). Use it whenever the student asks to add, keep, save or note something in the notebook, "
+        "whatever it is: their own question, what you just said, a question you asked them, the diagram or animation "
+        "on screen, a new animation, a cheat sheet, or the next question. Also use it when the student explores in "
+        "an open notebook (a question to explore, 'quiz me'). Dedicated experts write questions, explanations and "
+        "animations; for those, never write them yourself. Don't use it for quick chat questions with no notebook "
+        "open unless they ask for the notebook. Call it once per thing to add (several calls for several things). "
+        "After calling it, reply in one short sentence at most: the notebook shows the result."),
     parameters=types.Schema(
         type="OBJECT",
         properties={
-            "action": types.Schema(type="STRING", enum=["explain", "next_question", "card", "record_question"],
-                                   description="explain: the student's question, answered in the notebook (their question "
-                                               "starts a new working context); next_question: generate the next "
-                                               "question (adaptive, from the scope and their record); card: a "
-                                               "cheat-sheet card on a topic; record_question: only note their question."),
-            "text": types.Schema(type="STRING", description="explain/record_question: the student's question, in their "
-                                                            "words. card: the topic. next_question: the student's "
-                                                            "direction if any (a topic, a concept), else empty."),
+            "action": types.Schema(
+                type="STRING",
+                enum=["explain", "record_question", "note", "ask", "keep", "animate", "card", "next_question"],
+                description=(
+                    "explain: the student's question, answered in the notebook by the explainer (their question "
+                    "starts a new working context). "
+                    "record_question: only note the student's question, unanswered. "
+                    "note: your own words (an answer you gave, a summary, a tip), as a markdown text cell. "
+                    "ask: a question YOU asked the student in the chat, added as a question cell they answer in the "
+                    "notebook (options, correct, answer). "
+                    "keep: the animation or structure diagram on screen now, as it is (`what`). "
+                    "animate: a new animation of a topic, made by the animation expert (over the diagram on screen). "
+                    "card: a cheat-sheet card on a topic. "
+                    "next_question: the next adaptive question (from the scope and their record).")),
+            "text": types.Schema(
+                type="STRING",
+                description=(
+                    "explain/record_question: the student's question, in their words. note: the markdown to keep "
+                    "(math allowed), complete. ask: the question's prompt (markdown). animate/card: the topic. "
+                    "next_question: the student's direction if any (a topic, a concept), else empty. keep: empty.")),
+            "title": types.Schema(type="STRING", description="note/keep: an optional short title for the cell."),
             "kind": types.Schema(type="STRING", enum=["any", "single", "multiple", "free"],
-                                 description="next_question only: a kind of question the student asked for."),
+                                 description="next_question: a kind the student asked for. ask: multiple when more "
+                                             "than one option is correct (otherwise inferred)."),
+            "options": types.Schema(type="ARRAY", items=types.Schema(type="STRING"),
+                                    description="ask: the answer options' texts, in order (they become A, B, C...); "
+                                                "omit for a written answer."),
+            "correct": types.Schema(type="ARRAY", items=types.Schema(type="STRING"),
+                                    description="ask: the correct options, as letters (A, B...)."),
+            "answer": types.Schema(type="STRING",
+                                   description="ask: the model answer and why, for grading (never shown before they "
+                                               "answer)."),
+            "concepts": types.Schema(type="ARRAY", items=types.Schema(type="STRING"),
+                                     description="ask: Knowledge Graph concept ids the question tests, if known."),
+            "what": types.Schema(type="STRING", enum=["any", "animation", "diagram"],
+                                 description="keep: which to keep; any keeps the animation on screen, else the diagram."),
         },
         required=["action"],
     ),

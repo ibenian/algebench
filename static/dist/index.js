@@ -30990,6 +30990,23 @@ var surfaces = /* @__PURE__ */ new Map();
 function registerStructureSurface(name, get) {
 	surfaces.set(name, get);
 }
+/** The diagram the learner is looking at (else one drawn where they could open it), with where it is: what the chat
+*  keeps in the notebook. */
+function shownDiagram() {
+	let other = null;
+	for (const get of surfaces.values()) {
+		let s = null;
+		try {
+			s = get();
+		} catch {
+			s = null;
+		}
+		if (!s?.diagram) continue;
+		if (s.visible) return s;
+		other ??= s;
+	}
+	return other;
+}
 /** What the chat's context carries (`runtime.structure`): diagrams on screen in full; others only by where they are. */
 function structureContext() {
 	const visible = [], available = [];
@@ -33426,6 +33443,15 @@ function animationsContext() {
 		brief: c.brief()
 	}));
 }
+/** The animation on screen now (not one in a notebook cell), as it was made: what the chat keeps in the notebook. The
+*  one docked in the Code panel counts while that tab shows it; the latest opened first. */
+function shownAnimation() {
+	const shown = [...openCards].reverse().find((c) => !c.embedded && c.source && c.el.isConnected && c.el.checkVisibility?.() !== false);
+	return shown?.source ? {
+		title: shown.title,
+		animation: shown.source
+	} : null;
+}
 /** The 🔊 on every card: one setting for them all, on until the learner turns it off. */
 var voiceOn = true;
 var VOICE_EVENT = "algebench:animationvoice";
@@ -33606,7 +33632,9 @@ function openAnimationOverlay(container, plan, place, opts = {}) {
 	const shownCard = {
 		title: plan.title ?? "Animation",
 		el,
-		brief: () => brief()
+		brief: () => brief(),
+		source: plan.source,
+		embedded: !!opts.embedded
 	};
 	openCards.add(shownCard);
 	let copyReset;
@@ -41467,6 +41495,41 @@ function shapesByOwner(shapes) {
 	}
 	return out;
 }
+var strings = (v, max) => Array.isArray(v) ? v.map((x) => String(x ?? "").trim()).filter(Boolean).slice(0, max) : [];
+/** The chat's own question, as it asked it, kept as a question cell the student answers here (and the evaluator checks
+*  against the chat's key). Options become A, B, C…; without options it is a written answer. */
+function chatQuestion(args, known) {
+	const prompt = String(args.text ?? "").trim().slice(0, 4e3);
+	if (!prompt) return null;
+	const options = strings(args.options, 8).map((text, i) => ({
+		id: String.fromCharCode(65 + i),
+		text: text.slice(0, 600)
+	}));
+	const ids = new Set(options.map((o) => o.id));
+	const correct = strings(args.correct, 8).map((c) => {
+		const up = c.toUpperCase();
+		return ids.has(up) ? up : options.find((o) => o.text.toLowerCase() === c.toLowerCase())?.id ?? "";
+	}).filter(Boolean);
+	const kind = !options.length ? "free" : args.kind === "multiple" || correct.length > 1 ? "multiple" : "single";
+	const concepts = strings(args.concepts, 8).filter(known);
+	const answer = String(args.answer ?? "").trim().slice(0, 2e3);
+	return {
+		type: "question",
+		concepts,
+		question: {
+			kind,
+			prompt,
+			options,
+			concepts,
+			reasoning: kind === "free" ? "required" : "optional",
+			key: {
+				correct,
+				answer,
+				criteria: answer ? `Matches: ${answer}` : "Judge on the reasoning."
+			}
+		}
+	};
+}
 //#endregion
 //#region src/notebook/speech.ts
 var VERDICT = {
@@ -48544,8 +48607,59 @@ function showNotebook() {
 	window.dispatchEvent(new CustomEvent(NOTEBOOK_SHOW_EVENT));
 }
 /** The chat agent's `notebook` tool: the same operations the tab's buttons run. */
+/** An animation made now on `topic` (the structure-animation expert), over the diagram on screen if there is one. */
+function animateTopic(topic) {
+	return run$1("animate", "Animating…", async () => {
+		await ensureNotebook();
+		const shown = shownDiagram();
+		const structure = shown?.diagram;
+		const animation = animationOf(await call("structure_animation", {
+			topic: topic.slice(0, 1e3),
+			context: shown?.path ? `The diagram on screen is of ${shown.path}.` : "",
+			...structure ? { structure } : {}
+		}), structure);
+		if (!animation) throw new Error("No animation came back.");
+		return addCell({
+			type: "animation",
+			title: animation.title ?? topic.slice(0, 80),
+			animation,
+			source: currentSource()
+		});
+	});
+}
+/** Keep what is on screen: the animation (else the diagram), or the one `what` names. */
+async function keepShown(what, title) {
+	const anim = what !== "diagram" ? shownAnimation() : null;
+	if (anim) {
+		await addCell({
+			type: "animation",
+			title: title || anim.title,
+			animation: structuredClone(anim.animation),
+			source: currentSource()
+		});
+		return;
+	}
+	const shown = what !== "animation" ? shownDiagram() : null;
+	if (shown?.diagram) {
+		await addCell({
+			type: "diagram",
+			title: title || shown.title || shown.path || "Diagram",
+			diagram: structuredClone(shown.diagram),
+			source: currentSource(shown.path ? { code: { path: shown.path } } : {})
+		});
+		return;
+	}
+	lastError = what === "animation" ? "No animation is on screen to keep." : what === "diagram" ? "No diagram is on screen to keep." : "Nothing on screen to keep.";
+	emit();
+}
+/**
+* The chat's `notebook` tool: anything the student asks the chat to put in the notebook. Their question (answered, or
+* only noted), the chat's own words (a note), the chat's own question, the diagram or animation on screen, a new
+* animation, a card, or the next question.
+*/
 async function runNotebookTool(args) {
 	const text = String(args.text ?? "").trim();
+	const title = String(args.title ?? "").trim().slice(0, 120);
 	const kind = [
 		"single",
 		"multiple",
@@ -48565,11 +48679,33 @@ async function runNotebookTool(args) {
 		case "explain":
 			if (text) await explain(text);
 			break;
-		case "record_question": if (text) await addCell({
-			type: "student",
-			text,
-			source: currentSource()
-		});
+		case "record_question":
+			if (text) await addCell({
+				type: "student",
+				text: text.slice(0, 2e3),
+				source: currentSource()
+			});
+			break;
+		case "note":
+			if (text) await addCell({
+				type: "text",
+				...title ? { title } : {},
+				markdown: text.slice(0, 2e4),
+				source: currentSource()
+			});
+			break;
+		case "ask": {
+			const cell = chatQuestion(args, (id) => !!knowledgeStore.getNode(id));
+			if (cell) await addCell({
+				...cell,
+				source: currentSource()
+			}, { working: true });
+			break;
+		}
+		case "animate":
+			if (text) await animateTopic(text);
+			break;
+		case "keep": await keepShown(String(args.what ?? ""), title);
 	}
 }
 //#endregion
@@ -48630,10 +48766,16 @@ function paintScope() {
 	scopeBtn.title = "What Next question explores (click for the concepts, and how to change it)";
 	if (scopePop) fillScope(scopePop);
 }
+var closeScopeListeners = null;
+function closeScope() {
+	scopePop?.remove();
+	scopePop = null;
+	closeScopeListeners?.();
+	closeScopeListeners = null;
+}
 function toggleScope() {
 	if (scopePop) {
-		scopePop.remove();
-		scopePop = null;
+		closeScope();
 		return;
 	}
 	scopePop = h("div", "nb-scope-pop");
@@ -48641,14 +48783,19 @@ function toggleScope() {
 	scopePop.setAttribute("aria-label", "Exploration scope");
 	fillScope(scopePop);
 	scopeBtn.after(scopePop);
-	const close = (e) => {
-		if (scopePop && !scopePop.contains(e.target) && e.target !== scopeBtn) {
-			scopePop.remove();
-			scopePop = null;
-			document.removeEventListener("click", close);
-		}
+	const down = (e) => {
+		const t = e.target;
+		if (scopePop && !scopePop.contains(t) && !scopeBtn.contains(t)) closeScope();
 	};
-	setTimeout(() => document.addEventListener("click", close));
+	const key = (e) => {
+		if (e.key === "Escape") closeScope();
+	};
+	document.addEventListener("pointerdown", down, true);
+	document.addEventListener("keydown", key, true);
+	closeScopeListeners = () => {
+		document.removeEventListener("pointerdown", down, true);
+		document.removeEventListener("keydown", key, true);
+	};
 }
 function fillScope(pop) {
 	const s = scopeInfo();
@@ -48813,7 +48960,11 @@ function setReadAloud(on) {
 	if (!on) stopSpeaking$1();
 }
 /** Operations that add cells at the end: while one runs, a placeholder cell there says what is coming. */
-var APPENDING = ["question", "explain"];
+var APPENDING = [
+	"question",
+	"explain",
+	"animate"
+];
 var pending = null;
 function paintPending() {
 	const label = APPENDING.map((k) => busyOps().get(k)).find(Boolean);
@@ -53422,7 +53573,11 @@ function renderToolCallChip(tc) {
 		explain: "explaining",
 		next_question: "next question",
 		card: "cheat-sheet card",
-		record_question: "your question"
+		record_question: "your question",
+		note: "note",
+		ask: "question",
+		keep: "kept from the screen",
+		animate: "animating"
 	}[String(tc.args.action)] ?? String(tc.args.action || "")) + (tc.args.text ? " — " + e(String(tc.args.text).slice(0, 80)) : "");
 	else if (tc.name === "control_coach") {
 		const action = tc.args.action || "status";

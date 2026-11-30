@@ -268,3 +268,31 @@ export function shapesByOwner(shapes: (ExpertShape & {owner?: string})[]): Map<s
     }
     return out;
 }
+
+/** What the chat's `notebook` tool passes (backend/agent_tools.py NOTEBOOK_TOOL_DECL); runNotebookTool (ops.ts) runs it. */
+export interface NotebookToolArgs {
+    action?: unknown; text?: unknown; title?: unknown; kind?: unknown;
+    options?: unknown; correct?: unknown; answer?: unknown; concepts?: unknown; what?: unknown;
+}
+
+const strings = (v: unknown, max: number): string[] => Array.isArray(v) ? v.map(x => String(x ?? '').trim()).filter(Boolean).slice(0, max) : [];
+
+/** The chat's own question, as it asked it, kept as a question cell the student answers here (and the evaluator checks
+ *  against the chat's key). Options become A, B, C…; without options it is a written answer. */
+export function chatQuestion(args: NotebookToolArgs, known: (id: string) => boolean): NewCell | null {
+    const prompt = String(args.text ?? '').trim().slice(0, 4000);
+    if (!prompt) return null;
+    const options = strings(args.options, 8).map((text, i) => ({id: String.fromCharCode(65 + i), text: text.slice(0, 600)}));
+    const ids = new Set(options.map(o => o.id));
+    // The key: letters (A, "b") or the options' own words.
+    const correct = strings(args.correct, 8).map(c => {
+        const up = c.toUpperCase();
+        return ids.has(up) ? up : options.find(o => o.text.toLowerCase() === c.toLowerCase())?.id ?? '';
+    }).filter(Boolean);
+    const kind: Question['kind'] = !options.length ? 'free' : args.kind === 'multiple' || correct.length > 1 ? 'multiple' : 'single';
+    const concepts = strings(args.concepts, 8).filter(known);
+    const answer = String(args.answer ?? '').trim().slice(0, 2000);
+    return {type: 'question', concepts, question: {kind, prompt, options, concepts,
+        reasoning: kind === 'free' ? 'required' : 'optional',
+        key: {correct, answer, criteria: answer ? `Matches: ${answer}` : 'Judge on the reasoning.'}}};
+}

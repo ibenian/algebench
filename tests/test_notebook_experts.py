@@ -107,4 +107,4 @@ def test_the_chat_gets_the_notebooks_working_context_as_a_compact_section_of_its
     shown = '\n## Notebook\nThe student has the notebook'
     assert shown in build_system_prompt({"lessonTitle": "L", "runtime": {"notebook": nb}})
     assert shown not in build_system_prompt({"lessonTitle": "L", "runtime": {}})
-    assert set(NOTEBOOK_TOOL_DECL.parameters.properties["action"].enum) == {"explain", "next_question", "card", "record_question"}
+    assert set(NOTEBOOK_TOOL_DECL.parameters.properties["action"].enum) == {"explain", "next_question", "card", "record_question", "note", "ask", "keep", "animate"}

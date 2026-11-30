@@ -1,7 +1,7 @@
 // The Notebook's model: the working-cell rules, compact contexts (no rendering payloads), and visuals from shapes.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { appendCell, deleteCell, EXPERT_TEXT_BUDGET, fitLines, newNotebook, notebookChatContext, questionHistory, questionHistoryText, searchNotebooks, setWorkingCell, updateCell, visualFromShapes, shapesByOwner, workingContext, workingContextText, type NewCell, type Notebook, type Question } from '/notebook/model.js';
+import { appendCell, chatQuestion, deleteCell, EXPERT_TEXT_BUDGET, fitLines, newNotebook, notebookChatContext, questionHistory, questionHistoryText, searchNotebooks, setWorkingCell, updateCell, visualFromShapes, shapesByOwner, workingContext, workingContextText, type NewCell, type Notebook, type Question } from '/notebook/model.js';
 
 const Q: Question = {kind: 'single', prompt: 'Which window sum is next?', options: [{id: 'A', text: '7'}, {id: 'B', text: '9'}],
     reasoning: 'optional', concepts: ['dsa.sliding-window'], key: {correct: ['B'], answer: '9: drop 1, add 3', criteria: 'drop the left, add the right'}};
@@ -104,4 +104,22 @@ test('expert requests stay within their limits however long the notebook: the la
     assert.ok(ctx.length <= EXPERT_TEXT_BUDGET);
     assert.match(ctx, /^1\. \[working\] single-choice question: Q0 /);
     assert.equal(fitLines(['a', 'b'], 100), 'a\nb');
+});
+
+test('a question the chat asked becomes a question cell: options lettered, the key by letter or by text, kind inferred', () => {
+    const known = (id: string) => id === 'dsa.prefix-sum';
+    const c = chatQuestion({text: 'What is sum(nums[2..5])?', options: ['19', '23', ' '], correct: ['a'], answer: 'P[6] - P[2] = 19',
+        concepts: ['dsa.prefix-sum', 'made.up']}, known);
+    assert.ok(c && c.type === 'question');
+    assert.deepEqual(c.question.options, [{id: 'A', text: '19'}, {id: 'B', text: '23'}]);
+    assert.equal(c.question.kind, 'single');
+    assert.deepEqual(c.question.key.correct, ['A']);
+    assert.deepEqual(c.concepts, ['dsa.prefix-sum']);
+    const multi = chatQuestion({text: 'Which are O(1)?', options: ['lookup', 'scan', 'push'], correct: ['lookup', 'C']}, known);
+    assert.equal(multi?.type === 'question' && multi.question.kind, 'multiple');
+    assert.deepEqual(multi?.type === 'question' && multi.question.key.correct, ['A', 'C']);
+    const free = chatQuestion({text: 'Why does it need n + 1 entries?'}, known);
+    assert.equal(free?.type === 'question' && free.question.kind, 'free');
+    assert.equal(free?.type === 'question' && free.question.reasoning, 'required');
+    assert.equal(chatQuestion({text: '  '}, known), null);
 });

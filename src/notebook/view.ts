@@ -60,15 +60,26 @@ function paintScope(): void {
     if (scopePop) fillScope(scopePop);
 }
 
+let closeScopeListeners: (() => void) | null = null;
+function closeScope(): void {
+    scopePop?.remove();scopePop = null;
+    closeScopeListeners?.();closeScopeListeners = null;
+}
+
 function toggleScope(): void {
-    if (scopePop) { scopePop.remove();scopePop = null;return; }
+    if (scopePop) { closeScope();return; }
     scopePop = h('div', 'nb-scope-pop');scopePop.setAttribute('role', 'dialog');scopePop.setAttribute('aria-label', 'Exploration scope');
     fillScope(scopePop);
     scopeBtn.after(scopePop);
-    const close = (e: MouseEvent) => {
-        if (scopePop && !scopePop.contains(e.target as Node) && e.target !== scopeBtn) { scopePop.remove();scopePop = null;document.removeEventListener('click', close); }
+    // Any press outside it closes it, a button's included (caught before the button runs, so one that stops its click
+    // from bubbling still closes it); so does Escape. Its own button toggles it.
+    const down = (e: PointerEvent) => {
+        const t = e.target as Node;
+        if (scopePop && !scopePop.contains(t) && !scopeBtn.contains(t)) closeScope();
     };
-    setTimeout(() => document.addEventListener('click', close));
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') closeScope(); };
+    document.addEventListener('pointerdown', down, true);document.addEventListener('keydown', key, true);
+    closeScopeListeners = () => { document.removeEventListener('pointerdown', down, true);document.removeEventListener('keydown', key, true); };
 }
 
 function fillScope(pop: HTMLElement): void {
@@ -233,7 +244,7 @@ function setReadAloud(on: boolean): void {
 }
 
 /** Operations that add cells at the end: while one runs, a placeholder cell there says what is coming. */
-const APPENDING = ['question', 'explain'];
+const APPENDING = ['question', 'explain', 'animate'];
 let pending: HTMLElement | null = null;
 function paintPending(): void {
     const label = APPENDING.map(k => busyOps().get(k)).find(Boolean);

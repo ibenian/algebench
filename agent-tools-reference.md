@@ -187,19 +187,33 @@ it. Then reply in the new language. Tool arguments, code and LaTeX stay in Engli
 
 ---
 
-### `notebook` — Work in the student's Notebook
+### `notebook` — Put something in the student's Notebook
 
 ```
 notebook(action="explain", text="Why does sliding window fail with negative numbers?")
-notebook(action="next_question", text="prefix sums", kind="single")
+notebook(action="record_question", text="Can a window ever shrink twice in a row?")
+notebook(action="note", title="Why prefix sums", text="Each query is one subtraction: $P[j+1]-P[i]$.")
+notebook(action="ask", text="What is sum(nums[2..5])?", options=["19", "23", "15"], correct=["A"],
+         answer="P[6] - P[2] = 23 - 4 = 19")
+notebook(action="keep", what="animation")
+notebook(action="animate", text="Building the prefix array for [3, 1, 4]")
 notebook(action="card", text="Sliding window")
+notebook(action="next_question", text="prefix sums", kind="single")
 ```
 
 The student's exploration notebook (side dock, Notebook tab; `## Notebook` shows its working context when one is
-open). Experts write the question, evaluate answers, explain, and draw diagrams and animations; the result lands in
-the notebook. Call it when the student explores there: a question to explore while a notebook is open, "quiz me" /
-"next question", a cheat-sheet card. Then reply in one short sentence at most; never write the notebook's question,
-options or answer key in chat.
+open). Call it whenever the student asks to add, keep or note something in the notebook, whatever it is (once per
+thing), and when they explore there ("quiz me", a question to explore while it is open):
+
+- **Their question:** `explain` answers it there (the explainer expert); `record_question` only notes it.
+- **Your words:** `note` keeps what you said (an answer, a summary) as a markdown cell; write it in full in `text`.
+- **Your question:** `ask` turns a question you asked in the chat into a question cell they answer in the notebook;
+  give `options` (they become A, B, C…; omit for a written answer), `correct` letters and the `answer` for grading.
+- **What is on screen:** `keep` adds the animation (or, with `what="diagram"` or none showing, the structure diagram)
+  as it is; `animate` makes a new animation of a topic.
+- **Experts' content:** `card` (a cheat sheet) and `next_question` (adaptive); never write those yourself.
+
+Then reply in one short sentence at most: the notebook shows the result.
 
 ---
 

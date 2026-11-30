@@ -1929,7 +1929,8 @@ function renderToolCallChip(tc: AlgeBenchChatToolCall): HTMLDivElement {
     } else if (tc.name === 'set_language') {
         friendlyText = '🌐 Language: ' + e(String(tc.args.language || ''));
     } else if (tc.name === 'notebook') {
-        const what = ({explain: 'explaining', next_question: 'next question', card: 'cheat-sheet card', record_question: 'your question'} as Record<string, string>)[String(tc.args.action)] ?? String(tc.args.action || '');
+        const what = ({explain: 'explaining', next_question: 'next question', card: 'cheat-sheet card', record_question: 'your question',
+            note: 'note', ask: 'question', keep: 'kept from the screen', animate: 'animating'} as Record<string, string>)[String(tc.args.action)] ?? String(tc.args.action || '');
         friendlyText = '📓 Notebook: ' + e(what) + (tc.args.text ? ' — ' + e(String(tc.args.text).slice(0, 80)) : '');
     } else if (tc.name === 'control_coach') {
         const action = tc.args.action || 'status';

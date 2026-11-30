@@ -52,6 +52,10 @@ markdown plus an optional diagram, drawn by the existing renderers.
   then `structure_animation.animate()` when it asked for an animation) and returns a complete result.
 - **Manual and conversational entry points converge** on `notebook/ops.ts`: the tab's buttons and the chat tool call
   the same functions.
+- **The chat can add anything** with its `notebook` tool (`runNotebookTool`): the student's question, answered
+  (`explain`) or only noted (`record_question`); its own words (`note`, a text cell); a question it asked in the chat
+  (`ask`: options lettered A, B, C…, its key by letter, a question cell the student answers here); the animation or
+  diagram on screen as it is (`keep`); a new animation of a topic (`animate`); a card; the next question.
 
 ## 3. Notebook and cell model
 

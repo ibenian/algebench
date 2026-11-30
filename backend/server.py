@@ -1690,8 +1690,11 @@ def _call_gemini_chat(message, history, context, no_tools, typed=False):
                 elif tc_name == 'notebook':
                     # Client-executed: the browser runs the notebook's own operation (src/notebook/ops.ts).
                     action = tc_args.get('action', '')
-                    tc_result = {"status": "started", "action": action,
-                                 "message": ("The notebook is doing it now; its result appears in the notebook. Reply in "
+                    added = action in ('note', 'ask', 'keep', 'record_question')
+                    tc_result = {"status": "added" if added else "started", "action": action,
+                                 "message": ("Added to the notebook. Reply in one short sentence at most, or nothing."
+                                             if added else
+                                             "The notebook is doing it now; its result appears in the notebook. Reply in "
                                              "one short sentence at most, or nothing; don't write it yourself.")}
                     if DEBUG_MODE:
                         print(f"   📓 notebook: {action} {(tc_args.get('text') or '')[:60]!r}")

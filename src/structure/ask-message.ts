@@ -108,6 +108,20 @@ const surfaces = new Map<string, () => StructureSurface | null>();
 /** A place that draws diagrams says, when asked, what it has and whether it is on screen. */
 export function registerStructureSurface(name: string, get: () => StructureSurface | null): void { surfaces.set(name, get); }
 
+/** The diagram the learner is looking at (else one drawn where they could open it), with where it is: what the chat
+ *  keeps in the notebook. */
+export function shownDiagram(): StructureSurface | null {
+    let other: StructureSurface | null = null;
+    for (const get of surfaces.values()) {
+        let s: StructureSurface | null = null;
+        try {s = get();} catch {s = null;}
+        if (!s?.diagram) continue;
+        if (s.visible) return s;
+        other ??= s;
+    }
+    return other;
+}
+
 /** What the chat's context carries (`runtime.structure`): diagrams on screen in full; others only by where they are. */
 export function structureContext(): {visible: StructureSurface[]; available: StructurePlace[]} | null {
     const visible: StructureSurface[] = [], available: StructurePlace[] = [];

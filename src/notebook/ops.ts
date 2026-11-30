@@ -12,10 +12,12 @@ import { pushView } from '/nav-history.js';
 import type { ViewState } from '/view-state.js';
 import { activeKnowledgeView, knowledgeStore, openConcept } from '/graph-explorer/knowledge-app.js';
 import { revealCodeLines } from '/code-panel.js';
+import { shownAnimation } from '/structure/animation-present.js';
+import { shownDiagram } from '/structure/ask-message.js';
 import {
-    appendCell, deleteCell, fitLines, newId, newNotebook, notebookChatContext, questionHistoryText, renameNotebook, setWorkingCell, shapesByOwner,
+    appendCell, chatQuestion, deleteCell, fitLines, newId, newNotebook, notebookChatContext, questionHistoryText, renameNotebook, setWorkingCell, shapesByOwner,
     updateCell, visualFromShapes, visualSummary, workingContextText,
-    type Cell, type Evaluation, type NewCell, type Notebook, type NotebookChatContext, type Question, type SourceRef, type Visual,
+    type Cell, type Evaluation, type NewCell, type Notebook, type NotebookChatContext, type NotebookToolArgs, type Question, type SourceRef, type Visual,
 } from './model.js';
 import { applyEvaluation, applyExposure, conceptScores, emptyProgress, progressLines, type ConceptProgress } from './progress.js';
 import { notebookStore, type NotebookStore } from './store.js';
@@ -387,14 +389,57 @@ export function notebookContext(): NotebookChatContext | null {
 export function showNotebook(): void { window.dispatchEvent(new CustomEvent(NOTEBOOK_SHOW_EVENT)); }
 
 /** The chat agent's `notebook` tool: the same operations the tab's buttons run. */
-export async function runNotebookTool(args: {action?: unknown; text?: unknown; kind?: unknown}): Promise<void> {
+
+/** An animation made now on `topic` (the structure-animation expert), over the diagram on screen if there is one. */
+export function animateTopic(topic: string): Promise<Cell | null> {
+    return run('animate', 'Animating…', async () => {
+        await ensureNotebook();
+        const shown = shownDiagram();
+        const structure = shown?.diagram;
+        const r = await call<AnimReply>('structure_animation', {topic: topic.slice(0, 1000),
+            context: shown?.path ? `The diagram on screen is of ${shown.path}.` : '',
+            ...(structure ? {structure} : {})});
+        const animation = animationOf(r, structure);
+        if (!animation) throw new Error('No animation came back.');
+        return addCell({type: 'animation', title: animation.title ?? topic.slice(0, 80), animation, source: currentSource()});
+    });
+}
+
+/** Keep what is on screen: the animation (else the diagram), or the one `what` names. */
+async function keepShown(what: string, title: string): Promise<void> {
+    const anim = what !== 'diagram' ? shownAnimation() : null;
+    if (anim) {
+        await addCell({type: 'animation', title: title || anim.title, animation: structuredClone(anim.animation), source: currentSource()});
+        return;
+    }
+    const shown = what !== 'animation' ? shownDiagram() : null;
+    if (shown?.diagram) {
+        await addCell({type: 'diagram', title: title || shown.title || shown.path || 'Diagram', diagram: structuredClone(shown.diagram) as Record<string, unknown>,
+            source: currentSource(shown.path ? {code: {path: shown.path}} : {})});
+        return;
+    }
+    lastError = what === 'animation' ? 'No animation is on screen to keep.' : what === 'diagram' ? 'No diagram is on screen to keep.' : 'Nothing on screen to keep.';
+    emit();
+}
+
+/**
+ * The chat's `notebook` tool: anything the student asks the chat to put in the notebook. Their question (answered, or
+ * only noted), the chat's own words (a note), the chat's own question, the diagram or animation on screen, a new
+ * animation, a card, or the next question.
+ */
+export async function runNotebookTool(args: NotebookToolArgs): Promise<void> {
     const text = String(args.text ?? '').trim();
+    const title = String(args.title ?? '').trim().slice(0, 120);
     const kind = ['single', 'multiple', 'free'].includes(String(args.kind)) ? args.kind as Question['kind'] : 'any';
     showNotebook();
     switch (String(args.action ?? '')) {
         case 'next_question': await nextQuestion({direction: text, kind});break;
         case 'card': if (text) await explain(text, {form: 'card'});break;
         case 'explain': if (text) await explain(text);break;
-        case 'record_question': if (text) await addCell({type: 'student', text, source: currentSource()});break;
+        case 'record_question': if (text) await addCell({type: 'student', text: text.slice(0, 2000), source: currentSource()});break;
+        case 'note': if (text) await addCell({type: 'text', ...(title ? {title} : {}), markdown: text.slice(0, 20000), source: currentSource()});break;
+        case 'ask': { const cell = chatQuestion(args, id => !!knowledgeStore.getNode(id));if (cell) await addCell({...cell, source: currentSource()}, {working: true});break; }
+        case 'animate': if (text) await animateTopic(text);break;
+        case 'keep': await keepShown(String(args.what ?? ''), title);break;
     }
 }

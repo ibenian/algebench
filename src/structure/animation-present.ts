@@ -7,7 +7,7 @@
  * shows touches the lesson's diagram, Visual Cue, the code or the run.
  */
 import {invokeExpert} from '/expert-client.js';
-import {type Plan, animationFromExpert, describeAnimation, keyPositions, planAnimation} from './animation.js';
+import {type Animation, type Plan, animationFromExpert, describeAnimation, keyPositions, planAnimation} from './animation.js';
 import {type AnimationStage, createAnimationStage} from './animation-view.js';
 import {type AnimationPlace, type PinnedAnimation, animationStore, PINNED_EVENT, whereOf} from './animation-store.js';
 import {state} from '/state.js';
@@ -98,12 +98,19 @@ export interface CardPlayer {
 }
 
 /** The cards on screen, for the chat's context (animationsContext). */
-const openCards = new Set<{title: string; el: HTMLElement; brief(): string}>();
+const openCards = new Set<{title: string; el: HTMLElement; brief(): string; source?: Animation; embedded: boolean}>();
 
 /** What the chat's context carries (`runtime.animations`): each animation card on screen, in words, where it is now. */
 export function animationsContext(): {title: string; brief: string}[] {
     for (const c of openCards) if (!c.el.isConnected) openCards.delete(c);   // replaced by another, without closing
     return [...openCards].filter(c => c.el.isConnected && c.el.checkVisibility?.() !== false).slice(0, 2).map(c => ({title: c.title, brief: c.brief()}));
+}
+
+/** The animation on screen now (not one in a notebook cell), as it was made: what the chat keeps in the notebook. The
+ *  one docked in the Code panel counts while that tab shows it; the latest opened first. */
+export function shownAnimation(): {title: string; animation: Animation} | null {
+    const shown = [...openCards].reverse().find(c => !c.embedded && c.source && c.el.isConnected && c.el.checkVisibility?.() !== false);
+    return shown?.source ? {title: shown.title, animation: shown.source} : null;
 }
 
 /** The 🔊 on every card: one setting for them all, on until the learner turns it off. */
@@ -223,7 +230,7 @@ export function openAnimationOverlay(container: HTMLElement, plan: Plan, place: 
     const brief = () => describeAnimation(plan, {step: at, frame: stage.frame(), playing});
     const unask = enableStructureAsk(body, () => ({rendered: stage.rendered(), place: {where: 'an animation card', path: '', title: plan.title,
         animation: {say: plan.steps[at]?.say ?? '', brief: brief()}}}));
-    const shownCard = {title: plan.title ?? 'Animation', el, brief: () => brief()};
+    const shownCard = {title: plan.title ?? 'Animation', el, brief: () => brief(), source: plan.source, embedded: !!opts.embedded};
     openCards.add(shownCard);
 
     let copyReset: number | undefined;
