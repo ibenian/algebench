@@ -35133,6 +35133,7 @@ function setupCodePanel() {
 	animEmpty.textContent = "No animation docked. Dock one from its card, or bring back one pinned for this step from ⋯.";
 	function paintTop() {
 		animTools.hidden = topView !== "animation";
+		structTools.hidden = topView !== "structure" || !selected?.structure;
 		if (dockedAnimation()) animEmpty.remove();
 		else if (!animEmpty.isConnected) animPane.append(animEmpty);
 		for (const b of topTabs) b.setAttribute("aria-selected", String(b.dataset.view === topView));
@@ -35188,6 +35189,51 @@ function setupCodePanel() {
 		dockAnimation(bringBackAnimation(rec, host, placeInView(host)));
 	});
 	animTools.append(pinnedList.el);
+	const structTools = document.createElement("span");
+	structTools.className = "code-animation-tools code-structure-tools";
+	structTools.hidden = true;
+	const animateBtn = document.createElement("button");
+	animateBtn.type = "button";
+	animateBtn.className = "code-animate-btn";
+	const ANIMATE_TITLE = "Animate this diagram: an animation of the code at work on it, made now and docked in the Animation tab";
+	animateBtn.textContent = "🎬 Animate";
+	animateBtn.title = ANIMATE_TITLE;
+	structTools.append(animateBtn);
+	topSwitch.append(structTools);
+	let animating = false;
+	animateBtn.addEventListener("click", () => void (async () => {
+		const file = selected, diagram = file?.structure, host = document.getElementById("viewport");
+		if (animating || !file || !diagram || !host) return;
+		animating = true;
+		animateBtn.disabled = true;
+		animateBtn.textContent = "🎬 Animating…";
+		const scene = state.lessonSpec?.scenes?.[state.currentSceneIndex];
+		const caption = diagram.caption;
+		try {
+			const got = await requestAnimation({
+				topic: `Animate how ${file.path} works on the data structures of its diagram: a short dry run of its key operations on a small example, the step that matters most first.`,
+				context: [
+					`Lesson: ${state.lessonSpec?.title ?? ""}`,
+					`Scene: ${scene?.title ?? ""}`,
+					caption ? `The diagram's caption: ${caption}` : "",
+					`Code (${file.path}):\n${file.source.slice(0, 3e3)}`
+				].filter(Boolean).join("\n"),
+				structure: diagram
+			});
+			if (!got.plan) {
+				animateBtn.title = `No animation came back${got.reason ? `: ${got.reason}` : ""}. Click to try again.`;
+				return;
+			}
+			animateBtn.title = ANIMATE_TITLE;
+			const o = openAnimationOverlay(host, got.plan, placeInView(host), { at: animationPlaceNow() });
+			dockAnimation(o);
+			replayAnimation(o);
+		} finally {
+			animating = false;
+			animateBtn.disabled = false;
+			animateBtn.textContent = "🎬 Animate";
+		}
+	})());
 	codeViewHooks = {
 		show(view) {
 			if (![

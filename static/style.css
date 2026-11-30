@@ -7401,6 +7401,10 @@ body.code-fullscreen #viewport { visibility: hidden; }
 .code-animation-tools { margin-left: auto; display: flex; align-items: center; }
 .code-animation-tools[hidden] { display: none; }
 .code-animation-tools .sv-pinned-menu { left: auto; right: 0; }
+/* The Structure tab's Animate button, at the end of the tab row. */
+.code-animate-btn { font: inherit; font-size: 11.5px; padding: 2px 9px; border: 1px solid var(--border-color); border-radius: 6px; background: none; color: var(--text-color); cursor: pointer; }
+.code-animate-btn:hover:not(:disabled) { border-color: var(--accent-color); color: var(--accent-color); }
+.code-animate-btn:disabled { opacity: .6; cursor: progress; }
 .sv-anim-body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 10px 14px 12px; }
 .sv-anim-frame { position: relative; }
 .sv-figure.sv-anim { position: relative; }

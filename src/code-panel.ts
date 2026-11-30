@@ -15,7 +15,7 @@ import { discloseStructure, renderStructure as drawDiagram } from '/structure/vi
 import type { Rendered as DrawnDiagram } from '/structure/view.js';
 import { enableStructureAsk } from '/structure/ask.js';
 import { registerStructureSurface } from '/structure/ask-message.js';
-import { animationPlaceNow, bringBackAnimation, dockAnimation, dockedAnimation, pinnedAnimationsButton, placeInView, registerAnimationDock } from '/structure/animation-present.js';
+import { animationPlaceNow, bringBackAnimation, dockAnimation, dockedAnimation, openAnimationOverlay, pinnedAnimationsButton, placeInView, registerAnimationDock, replayAnimation, requestAnimation } from '/structure/animation-present.js';
 import type { NodeHover } from '/exec-tree-view.js';
 /** The most lines of a node's code its tooltip shows. */
 const NODE_SNIPPET_LINES=10;
@@ -270,6 +270,7 @@ export function setupCodePanel(): void {
     function paintTop() {
         // The Animation tab: the docked card, or what to do without one; its ⋯ shown with it.
         animTools.hidden=topView!=='animation';
+        structTools.hidden=topView!=='structure'||!selected?.structure;
         if(dockedAnimation())animEmpty.remove();else if(!animEmpty.isConnected)animPane.append(animEmpty);
         for(const b of topTabs)b.setAttribute('aria-selected',String(b.dataset.view===topView));
         tree.hidden=topView!=='files';execPane.hidden=topView!=='tree';structPane.hidden=topView!=='structure';animPane.hidden=topView!=='animation';
@@ -308,6 +309,33 @@ export function setupCodePanel(): void {
         dockAnimation(bringBackAnimation(rec,host,placeInView(host)));
     });
     animTools.append(pinnedList.el);
+    // Animate: an animation of this file's diagram made now (the structure_animation expert, from the diagram and the
+    // code), docked in the Animation tab and played there.
+    const structTools=document.createElement('span');structTools.className='code-animation-tools code-structure-tools';structTools.hidden=true;
+    const animateBtn=document.createElement('button');animateBtn.type='button';animateBtn.className='code-animate-btn';
+    const ANIMATE_TITLE='Animate this diagram: an animation of the code at work on it, made now and docked in the Animation tab';
+    animateBtn.textContent='🎬 Animate';animateBtn.title=ANIMATE_TITLE;
+    structTools.append(animateBtn);topSwitch.append(structTools);
+    let animating=false;
+    animateBtn.addEventListener('click',()=>void (async()=>{
+        const file=selected,diagram=file?.structure,host=document.getElementById('viewport');
+        if(animating||!file||!diagram||!host)return;
+        animating=true;animateBtn.disabled=true;animateBtn.textContent='🎬 Animating…';
+        const scene=state.lessonSpec?.scenes?.[state.currentSceneIndex] as {title?:string}|undefined;
+        const caption=(diagram as {caption?:string}).caption;
+        try{
+            const got=await requestAnimation({
+                topic:`Animate how ${file.path} works on the data structures of its diagram: a short dry run of its key operations on a small example, the step that matters most first.`,
+                context:[`Lesson: ${state.lessonSpec?.title??''}`,`Scene: ${scene?.title??''}`,caption?`The diagram's caption: ${caption}`:'',
+                    `Code (${file.path}):\n${file.source.slice(0,3000)}`].filter(Boolean).join('\n'),
+                structure:diagram});
+            if(!got.plan){animateBtn.title=`No animation came back${got.reason?`: ${got.reason}`:''}. Click to try again.`;return;}
+            animateBtn.title=ANIMATE_TITLE;
+            const o=openAnimationOverlay(host,got.plan,placeInView(host),{at:animationPlaceNow()});
+            dockAnimation(o);
+            void replayAnimation(o);
+        }finally{animating=false;animateBtn.disabled=false;animateBtn.textContent='🎬 Animate';}
+    })());
     codeViewHooks={
         show(view){
             if(!(['files','tree','structure','animation'] as string[]).includes(view))return false;
