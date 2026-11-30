@@ -6,24 +6,82 @@
 import { feedbackBody, type Cell } from './model.js';
 
 /** `evaluation`: only the evaluation of a question (it just arrived). `animation`: play the cell's (last) animation card,
- *  which speaks for itself; nothing to read. */
-export type SpeechPart = 'all' | 'evaluation' | 'animation';
+ *  which speaks for itself; nothing to read. `working`: announce that the cell became the working cell. */
+export type SpeechPart = 'all' | 'evaluation' | 'animation' | 'working';
 
-const VERDICT = {correct: 'Correct.', partial: 'Partly right.', incorrect: 'Not quite.'} as const;
+/**
+ * The notebook's own words around a cell's content, in English with `{name}` placeholders. The view says them in the
+ * learner's language (said-lines.ts renders them once); the content itself already comes in that language.
+ */
+export const SPEECH_LINES = {
+    correct: 'Correct.',
+    partial: 'Partly right.',
+    incorrect: 'Not quite.',
+    question: 'Question. {prompt}',
+    selectAll: 'Select all that apply.',
+    option: 'Option {id}.',
+    optionText: 'Option {id}: {text}.',
+    youAsked: 'You asked: {text}',
+    cheatSheet: 'Cheat sheet: {title}.',
+    working: "Working cell set. We'll explore from {what}",
+    gistStudent: 'your question: {text}',
+    gistText: 'the explanation: {text}',
+    gistTitled: 'the explanation "{title}"',
+    gistCard: 'the cheat sheet "{title}"',
+    gistDiagram: 'the diagram',
+    gistDiagramTitled: 'the diagram "{title}"',
+    gistAnimation: 'the animation',
+    gistAnimationTitled: 'the animation "{title}"',
+    gistCode: 'the code',
+    gistCodePath: 'the code from {path}',
+    gistQuestion: 'the question: {text}',
+};
+export type SpeechLine = keyof typeof SPEECH_LINES;
+export type SpeechSay = (key: SpeechLine, vars?: Record<string, string>) => string;
 
-export function cellSpeech(c: Cell, part: SpeechPart = 'all'): string {
-    if (part === 'animation') return '';
+/** The English lines, filled: what is said until (or unless) they are rendered in the learner's language. */
+export const sayEnglish: SpeechSay = (key, vars = {}) => SPEECH_LINES[key].replace(/\{(\w+)\}/g, (m, k: string) => vars[k] ?? m);
+
+/** The first sentence of `md`, short enough to say in passing. */
+function gist(md: string, max = 140): string {
+    // Markdown emphasis and code go; math ($...$) stays whole for the speech path to read.
+    const plain = md.replace(/```[\s\S]*?```/g, ' ').replace(/\*\*|__|[`#>]/g, '').replace(/\s+/g, ' ').trim();
+    const first = /^.+?[.?!](?=\s|$)/.exec(plain)?.[0] ?? plain;
+    if (first.length <= max) return first;
+    let cut = first.slice(0, max).replace(/\s+\S*$/, '');
+    // Never stop inside a formula: an odd number of `$` means one is open, so end before it.
+    if ((cut.match(/\$/g) ?? []).length % 2) cut = cut.slice(0, cut.lastIndexOf('$')).trimEnd();
+    return `${cut.replace(/[\s,;:]+$/, '')}…`;
+}
+
+/** What a cell is, in a few words: for announcing it. */
+function cellGist(c: Cell, say: SpeechSay): string {
     switch (c.type) {
-        case 'student': return `You asked: ${c.text}`;
+        case 'student': return say('gistStudent', {text: gist(c.text)});
+        case 'text': return c.title ? say('gistTitled', {title: c.title}) : say('gistText', {text: gist(c.markdown)});
+        case 'card': return say('gistCard', {title: c.title});
+        case 'diagram': return c.title ? say('gistDiagramTitled', {title: c.title}) : say('gistDiagram');
+        case 'animation': { const t = c.title ?? c.animation.title;return t ? say('gistAnimationTitled', {title: t}) : say('gistAnimation'); }
+        case 'code': return c.path ? say('gistCodePath', {path: c.path}) : say('gistCode');
+        case 'question': return say('gistQuestion', {text: gist(c.question.prompt)});
+    }
+}
+
+/** What is said for `c`: its content, with the notebook's own words from `say` (English by default). */
+export function cellSpeech(c: Cell, part: SpeechPart = 'all', say: SpeechSay = sayEnglish): string {
+    if (part === 'animation') return '';
+    if (part === 'working') return say('working', {what: cellGist(c, say)});
+    switch (c.type) {
+        case 'student': return say('youAsked', {text: c.text});
         case 'text': return [c.title ? `${c.title}.` : '', c.markdown].filter(Boolean).join('\n\n');
-        case 'card': return `Cheat sheet: ${c.title}.\n\n${c.markdown}`;
+        case 'card': return `${say('cheatSheet', {title: c.title})}\n\n${c.markdown}`;
         case 'question': {
-            const ev = c.evaluation ? `${VERDICT[c.evaluation.verdict]}\n\n${feedbackBody(c.evaluation.feedback)}` : '';
+            const ev = c.evaluation ? `${say(c.evaluation.verdict)}\n\n${feedbackBody(c.evaluation.feedback)}` : '';
             if (part === 'evaluation') return ev;
             const q = c.question;
-            const ask = q.kind === 'multiple' ? 'Select all that apply.' : '';
-            const options = q.options.map(o => `Option ${o.id}${o.text ? `: ${o.text}` : ''}.`).join('\n');
-            return [`Question. ${q.prompt}`, ask, options, ev].filter(Boolean).join('\n\n');
+            const ask = q.kind === 'multiple' ? say('selectAll') : '';
+            const options = q.options.map(o => o.text ? say('optionText', {id: o.id, text: o.text}) : say('option', {id: o.id})).join('\n');
+            return [say('question', {prompt: q.prompt}), ask, options, ev].filter(Boolean).join('\n\n');
         }
         default: return '';
     }

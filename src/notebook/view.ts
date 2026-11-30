@@ -13,7 +13,8 @@ import { highlightCode, lineTokens, paintTokens } from '/code-highlight.js';
 import { codeView } from '/code-panel.js';
 import { dockFullscreen } from '/dock-fullscreen.js';
 import { feedbackBody, searchNotebooks, sourceSummary, type Cell, type Notebook, type Visual } from './model.js';
-import { cellSpeech, type SpeechPart } from './speech.js';
+import { SPEECH_LINES, cellSpeech, type SpeechPart } from './speech.js';
+import { saidLines } from '/said-lines.js';
 import type { ConceptProgress } from './progress.js';
 import { openConcept, toggleGlobalExplorer } from '/graph-explorer/knowledge-app.js';
 import {
@@ -136,6 +137,8 @@ function fillScope(pop: HTMLElement): void {
 // has the page. A run reads cells one after another; another voice taking over, or a stop, ends it.
 
 const SPEAKER_SVG = '<svg viewBox="0 0 24 24" fill="currentColor" width="13" height="13" aria-hidden="true"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z"/></svg>';
+/** The notebook's own spoken words ("Question.", "Not quite.") in the learner's language: rendered once and kept. */
+const say = saidLines('nb', SPEECH_LINES);
 const READ_KEY = 'algebench.notebookRead';
 /** Auto-speak: the header's toggle; on, each new cell (and a question's evaluation, when it arrives) is spoken as it
  *  is added. Turning it on reads nothing already there; turning it off stops what it is saying. */
@@ -195,6 +198,12 @@ function markSpeaking(id: string | null, part: SpeechPart = 'all'): void {
     if (id) { const el = drawn.get(id)?.el;if (el) revealCell(el); }
 }
 
+/** The student makes a cell the working cell: with the notebook's speaker on, it says so. */
+async function makeWorking(id: string): Promise<void> {
+    await setWorking(id);
+    if (readAloud && activeNotebook()?.workingCellId === id) speak([{id, part: 'working'}]);
+}
+
 /** Read `items` in turn: a new run, which ends the one before it (the last speech started wins). */
 function speak(items: {id: string; part: SpeechPart}[]): void {
     // Nothing to say (a diagram, code): what is speaking goes on.
@@ -216,7 +225,7 @@ function speak(items: {id: string; part: SpeechPart}[]): void {
                 return;
             }
             const cell = nb?.cells.find(c => c.id === item.id);
-            const text = cell ? cellSpeech(cell, item.part) : '';
+            const text = cell ? cellSpeech(cell, item.part, say) : '';
             if (!text) continue;
             markSpeaking(item.id, item.part);
             window.algebenchSpeakText?.(text, next, 'notebook');
@@ -492,7 +501,7 @@ function drawCell(c: Cell, nb: Notebook): HTMLElement {
     const bar = h('div', 'nb-cell-bar');
     bar.append(h('span', 'nb-cell-type', TYPE_LABEL[c.type]));
     // On every cell: the working cell's mark, or (on the others) the button that makes it the working cell.
-    const working = button('nb-working-tag', '', '', () => { if (activeNotebook()?.workingCellId !== c.id) void setWorking(c.id); });
+    const working = button('nb-working-tag', '', '', () => { if (activeNotebook()?.workingCellId !== c.id) void makeWorking(c.id); });
     paintWorkingTag(working, c.id === nb.workingCellId);
     bar.append(working);
     if (c.source && (c.source.view || c.source.code || c.source.concept)) {
@@ -542,7 +551,7 @@ function cellMenu(c: Cell, nb: Notebook): HTMLElement {
     const items = h('div', 'nb-menu-items');items.hidden = true;items.setAttribute('role', 'menu');
     const btn = button('nb-menu-btn', '⋯', 'More', () => { items.hidden = !items.hidden; });
     const item = (text: string, tip: string, f: () => void) => button('nb-menu-item', text, tip, () => { items.hidden = true;f(); });
-    if (c.id !== nb.workingCellId) items.append(item('Set as working cell', 'Explore from here: the chat and the next question read from this cell on', () => void setWorking(c.id)));
+    if (c.id !== nb.workingCellId) items.append(item('Set as working cell', 'Explore from here: the chat and the next question read from this cell on', () => void makeWorking(c.id)));
     const animatable = (c.type === 'question' && c.evaluation && !c.evaluation.visual?.animation) || c.type === 'text' || c.type === 'card' || c.type === 'diagram';
     if (animatable) items.append(item('Animate', 'An animated explanation of this', () => void animateCell(c.id)));
     if (c.source) items.append(item('Go to source', 'Back to where this came from', () => void goToSource(c.source!)));

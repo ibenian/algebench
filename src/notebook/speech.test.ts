@@ -24,3 +24,26 @@ test('words are read; diagrams, animations and code are not', () => {
     assert.equal(cellSpeech({...base, type: 'diagram', diagram: {items: []}}), '');
     assert.equal(cellSpeech({...base, type: 'code', language: 'python', code: 'x = 1'}), '');
 });
+
+test('making a cell the working cell is announced with what it is, in a few words', () => {
+    const q = {id: 'q', createdAt: 1, type: 'question' as const, question: {kind: 'single' as const, prompt: 'Why is the deque **monotonic**? Think about it.', options: [],
+        reasoning: 'none' as const, concepts: [], key: {correct: [], answer: '', criteria: ''}}};
+    assert.equal(cellSpeech(q, 'working'), "Working cell set. We'll explore from the question: Why is the deque monotonic?");
+    assert.equal(cellSpeech({id: 'c', createdAt: 1, type: 'card', title: 'Prefix sums', markdown: '- x'}, 'working'),
+        'Working cell set. We\'ll explore from the cheat sheet "Prefix sums"');
+});
+
+test("the notebook's own words come from `say` (the learner's language), the content as it is", () => {
+    const tr: Record<string, string> = {question: 'Soru. {prompt}', optionText: 'Seçenek {id}: {text}.', incorrect: 'Tam değil.'};
+    const say = (k: string, vars: Record<string, string> = {}) => (tr[k] ?? k).replace(/\{(\w+)\}/g, (_m, v: string) => vars[v] ?? '');
+    const said = cellSpeech({id: 'q', createdAt: 1, type: 'question', question: {kind: 'single', prompt: 'Hangisi doğru?', options: [{id: 'A', text: 'BFS'}],
+        reasoning: 'none', concepts: [], key: {correct: ['A'], answer: '', criteria: ''}},
+        evaluation: {id: 'e', score: 0, verdict: 'incorrect', feedback: 'BFS seviye seviye gezer.', concepts: [], at: 1}} as never, 'all', say as never);
+    assert.equal(said, 'Soru. Hangisi doğru?\n\nSeçenek A: BFS.\n\nTam değil.\n\nBFS seviye seviye gezer.');
+});
+
+test('a long working-cell announcement stops before a formula, never inside it', () => {
+    const prompt = `Find the prefix sum array $P$ where $P[i] = \\sum_{k=0}^{i-1} nums[k] + ${'x_k + '.repeat(20)}y$ for every index.`;
+    const said = cellSpeech({id: 'q', createdAt: 1, type: 'question', question: {kind: 'free', prompt, options: [], reasoning: 'required', concepts: [], key: {correct: [], answer: '', criteria: ''}}}, 'working');
+    assert.equal(said, "Working cell set. We'll explore from the question: Find the prefix sum array $P$ where…");
+});

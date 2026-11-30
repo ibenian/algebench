@@ -23,6 +23,7 @@ import { lineTokens, paintTokens } from '/code-highlight.js';
 import type { CodeToken } from '/code-highlight.js';
 import { invokeExpert } from '/expert-client.js';
 import { getLanguage, onLanguageChange } from '/language.js';
+import { saidLines } from '/said-lines.js';
 import { presenterOn, presenting, presentQuestion, stopPresenting, pointerTrace, pointerTo, pointerDone } from '/presenter.js';
 import { suppressChatWelcome } from '/chat.js';
 import { sceneHasCode, sceneRunsFile } from '/describe-problem.js';
@@ -447,27 +448,8 @@ export function setupCodePractice(): void {
         pairNudge: 'Need a hand with this line? I can give you a hint, or finish it.',
     };
     type SaidKey = keyof typeof SAID;
-    const saidKeys = Object.keys(SAID) as SaidKey[], saidSource = saidKeys.map(k => SAID[k]).join('\n');
-    let saidIn: {lang: string; lines: string[]} = {lang: '', lines: []}, saidLoading = '';
-    const ownLine = (k: SaidKey) => (saidIn.lang === getLanguage() && saidIn.lines[saidKeys.indexOf(k)]) || SAID[k];
-    async function loadSaid() {
-        const lang = getLanguage();
-        if (/^english\b/i.test(lang) || saidIn.lang === lang || saidLoading === lang) return;
-        const store = `algebench.cp.said.${lang}`;
-        try {
-            const kept = JSON.parse(localStorage.getItem(store) ?? 'null') as {source?: string; lines?: string[]} | null;
-            if (kept?.source === saidSource && kept.lines?.length === saidKeys.length) { saidIn = {lang, lines: kept.lines};return; }
-        } catch { /* nothing kept: ask */ }
-        saidLoading = lang;
-        try {
-            const out = await invokeExpert('code_assist', {expected: '-', scope: 'lines', request: saidSource}) as {lines?: string[]; translated?: boolean};
-            if (out.translated && out.lines?.length === saidKeys.length && getLanguage() === lang) {
-                saidIn = {lang, lines: out.lines};
-                try { localStorage.setItem(store, JSON.stringify({source: saidSource, lines: out.lines})); } catch { /* not kept */ }
-            }
-        } catch { /* the English lines stay */ } finally { if (saidLoading === lang) saidLoading = ''; }
-    }
-    void loadSaid();onLanguageChange(() => void loadSaid());
+    const saidKeys = Object.keys(SAID) as SaidKey[];
+    const ownLine = saidLines('cp', SAID);
     let notes = new Map<number, string>(), cheerTimer = 0, reviewSeq = 0, lastReviewed = '', idle = 0, highlightTimer = 0;
     // Coach, Hint and the speaker are on until the learner turns them off.
     coach.setAttribute('aria-pressed', String(prefs.coach !== false));

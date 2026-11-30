@@ -41563,25 +41563,78 @@ function chatQuestion(args, known) {
 * the speech path reads as text). Diagrams and code are not read (they are looked at); an animation speaks for itself
 * with its own player. A question is read with its options, and its evaluation once there is one; the answer key never.
 */
-var VERDICT = {
+/**
+* The notebook's own words around a cell's content, in English with `{name}` placeholders. The view says them in the
+* learner's language (said-lines.ts renders them once); the content itself already comes in that language.
+*/
+var SPEECH_LINES = {
 	correct: "Correct.",
 	partial: "Partly right.",
-	incorrect: "Not quite."
+	incorrect: "Not quite.",
+	question: "Question. {prompt}",
+	selectAll: "Select all that apply.",
+	option: "Option {id}.",
+	optionText: "Option {id}: {text}.",
+	youAsked: "You asked: {text}",
+	cheatSheet: "Cheat sheet: {title}.",
+	working: "Working cell set. We'll explore from {what}",
+	gistStudent: "your question: {text}",
+	gistText: "the explanation: {text}",
+	gistTitled: "the explanation \"{title}\"",
+	gistCard: "the cheat sheet \"{title}\"",
+	gistDiagram: "the diagram",
+	gistDiagramTitled: "the diagram \"{title}\"",
+	gistAnimation: "the animation",
+	gistAnimationTitled: "the animation \"{title}\"",
+	gistCode: "the code",
+	gistCodePath: "the code from {path}",
+	gistQuestion: "the question: {text}"
 };
-function cellSpeech(c, part = "all") {
-	if (part === "animation") return "";
+/** The English lines, filled: what is said until (or unless) they are rendered in the learner's language. */
+var sayEnglish = (key, vars = {}) => SPEECH_LINES[key].replace(/\{(\w+)\}/g, (m, k) => vars[k] ?? m);
+/** The first sentence of `md`, short enough to say in passing. */
+function gist(md, max = 140) {
+	const plain = md.replace(/```[\s\S]*?```/g, " ").replace(/\*\*|__|[`#>]/g, "").replace(/\s+/g, " ").trim();
+	const first = /^.+?[.?!](?=\s|$)/.exec(plain)?.[0] ?? plain;
+	if (first.length <= max) return first;
+	let cut = first.slice(0, max).replace(/\s+\S*$/, "");
+	if ((cut.match(/\$/g) ?? []).length % 2) cut = cut.slice(0, cut.lastIndexOf("$")).trimEnd();
+	return `${cut.replace(/[\s,;:]+$/, "")}…`;
+}
+/** What a cell is, in a few words: for announcing it. */
+function cellGist(c, say) {
 	switch (c.type) {
-		case "student": return `You asked: ${c.text}`;
+		case "student": return say("gistStudent", { text: gist(c.text) });
+		case "text": return c.title ? say("gistTitled", { title: c.title }) : say("gistText", { text: gist(c.markdown) });
+		case "card": return say("gistCard", { title: c.title });
+		case "diagram": return c.title ? say("gistDiagramTitled", { title: c.title }) : say("gistDiagram");
+		case "animation": {
+			const t = c.title ?? c.animation.title;
+			return t ? say("gistAnimationTitled", { title: t }) : say("gistAnimation");
+		}
+		case "code": return c.path ? say("gistCodePath", { path: c.path }) : say("gistCode");
+		case "question": return say("gistQuestion", { text: gist(c.question.prompt) });
+	}
+}
+/** What is said for `c`: its content, with the notebook's own words from `say` (English by default). */
+function cellSpeech(c, part = "all", say = sayEnglish) {
+	if (part === "animation") return "";
+	if (part === "working") return say("working", { what: cellGist(c, say) });
+	switch (c.type) {
+		case "student": return say("youAsked", { text: c.text });
 		case "text": return [c.title ? `${c.title}.` : "", c.markdown].filter(Boolean).join("\n\n");
-		case "card": return `Cheat sheet: ${c.title}.\n\n${c.markdown}`;
+		case "card": return `${say("cheatSheet", { title: c.title })}\n\n${c.markdown}`;
 		case "question": {
-			const ev = c.evaluation ? `${VERDICT[c.evaluation.verdict]}\n\n${feedbackBody(c.evaluation.feedback)}` : "";
+			const ev = c.evaluation ? `${say(c.evaluation.verdict)}\n\n${feedbackBody(c.evaluation.feedback)}` : "";
 			if (part === "evaluation") return ev;
 			const q = c.question;
-			const ask = q.kind === "multiple" ? "Select all that apply." : "";
-			const options = q.options.map((o) => `Option ${o.id}${o.text ? `: ${o.text}` : ""}.`).join("\n");
+			const ask = q.kind === "multiple" ? say("selectAll") : "";
+			const options = q.options.map((o) => o.text ? say("optionText", {
+				id: o.id,
+				text: o.text
+			}) : say("option", { id: o.id })).join("\n");
 			return [
-				`Question. ${q.prompt}`,
+				say("question", { prompt: q.prompt }),
 				ask,
 				options,
 				ev
@@ -41589,6 +41642,71 @@ function cellSpeech(c, part = "all") {
 		}
 		default: return "";
 	}
+}
+//#endregion
+//#region src/said-lines.ts
+/**
+* The lines the app itself says (not written by the AI on the spot: "Question.", "Not quite.", a nudge), in the
+* learner's language (language.ts). In another language the assistant renders a module's lines once (the
+* `code_assist` expert's `lines` scope), and they are kept per language in localStorage; until then, and in English,
+* the English lines are said. A line may hold `{name}` placeholders, filled when said; a translation that loses one
+* is not used.
+*/
+/** Fill `{name}` placeholders. */
+function fill(line, vars = {}) {
+	return line.replace(/\{(\w+)\}/g, (m, k) => vars[k] ?? m);
+}
+var placeholders = (line) => [...line.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(",");
+/** `say(key, vars)` for `lines`, in the current language once rendered; `store` names where they are kept. */
+function saidLines(store, lines) {
+	const keys = Object.keys(lines);
+	const source = keys.map((k) => lines[k]).join("\n");
+	let rendered = {
+		lang: "",
+		lines: []
+	};
+	let loading = "";
+	const usable = (got) => !!got && got.length === keys.length && got.every((l, i) => placeholders(l) === placeholders(lines[keys[i]]));
+	async function load() {
+		const lang = getLanguage();
+		if (/^english\b/i.test(lang) || rendered.lang === lang || loading === lang) return;
+		const key = `algebench.${store}.said.${lang}`;
+		try {
+			const kept = JSON.parse(localStorage.getItem(key) ?? "null");
+			if (kept?.source === source && usable(kept.lines)) {
+				rendered = {
+					lang,
+					lines: kept.lines
+				};
+				return;
+			}
+		} catch {}
+		loading = lang;
+		try {
+			const out = await invokeExpert("code_assist", {
+				expected: "-",
+				scope: "lines",
+				request: source
+			});
+			if (out.translated && usable(out.lines) && getLanguage() === lang) {
+				rendered = {
+					lang,
+					lines: out.lines
+				};
+				try {
+					localStorage.setItem(key, JSON.stringify({
+						source,
+						lines: out.lines
+					}));
+				} catch {}
+			}
+		} catch {} finally {
+			if (loading === lang) loading = "";
+		}
+	}
+	load();
+	onLanguageChange(() => void load());
+	return (k, vars) => fill(rendered.lang === getLanguage() && rendered.lines[keys.indexOf(k)] || lines[k], vars);
 }
 //#endregion
 //#region src/lesson-picker.ts
@@ -49051,6 +49169,8 @@ function fillScope(pop) {
 	}));
 }
 var SPEAKER_SVG = "<svg viewBox=\"0 0 24 24\" fill=\"currentColor\" width=\"13\" height=\"13\" aria-hidden=\"true\"><path d=\"M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z\"/></svg>";
+/** The notebook's own spoken words ("Question.", "Not quite.") in the learner's language: rendered once and kept. */
+var say = saidLines("nb", SPEECH_LINES);
 var READ_KEY = "algebench.notebookRead";
 /** Auto-speak: the header's toggle; on, each new cell (and a question's evaluation, when it arrives) is spoken as it
 *  is added. Turning it on reads nothing already there; turning it off stops what it is saying. */
@@ -49107,6 +49227,14 @@ function markSpeaking(id, part = "all") {
 		if (el) revealCell(el);
 	}
 }
+/** The student makes a cell the working cell: with the notebook's speaker on, it says so. */
+async function makeWorking(id) {
+	await setWorking(id);
+	if (readAloud && activeNotebook()?.workingCellId === id) speak$1([{
+		id,
+		part: "working"
+	}]);
+}
 /** Read `items` in turn: a new run, which ends the one before it (the last speech started wins). */
 function speak$1(items) {
 	if (!items.some(hasSpeech)) return;
@@ -49134,7 +49262,7 @@ function speak$1(items) {
 				return;
 			}
 			const cell = nb?.cells.find((c) => c.id === item.id);
-			const text = cell ? cellSpeech(cell, item.part) : "";
+			const text = cell ? cellSpeech(cell, item.part, say) : "";
 			if (!text) continue;
 			markSpeaking(item.id, item.part);
 			window.algebenchSpeakText?.(text, next, "notebook");
@@ -49475,7 +49603,7 @@ function drawCell(c, nb) {
 	const bar = h("div", "nb-cell-bar");
 	bar.append(h("span", "nb-cell-type", TYPE_LABEL[c.type]));
 	const working = button$2("nb-working-tag", "", "", () => {
-		if (activeNotebook()?.workingCellId !== c.id) setWorking(c.id);
+		if (activeNotebook()?.workingCellId !== c.id) makeWorking(c.id);
 	});
 	paintWorkingTag(working, c.id === nb.workingCellId);
 	bar.append(working);
@@ -49538,7 +49666,7 @@ function cellMenu(c, nb) {
 		items.hidden = true;
 		f();
 	});
-	if (c.id !== nb.workingCellId) items.append(item("Set as working cell", "Explore from here: the chat and the next question read from this cell on", () => void setWorking(c.id)));
+	if (c.id !== nb.workingCellId) items.append(item("Set as working cell", "Explore from here: the chat and the next question read from this cell on", () => void makeWorking(c.id)));
 	if (c.type === "question" && c.evaluation && !c.evaluation.visual?.animation || c.type === "text" || c.type === "card" || c.type === "diagram") items.append(item("Animate", "An animated explanation of this", () => void animateCell(c.id)));
 	if (c.source) items.append(item("Go to source", "Back to where this came from", () => void goToSource(c.source)));
 	items.append(item("Delete", "Delete this cell", () => void removeCell(c.id)));
@@ -55978,51 +56106,8 @@ function setupCodePractice() {
 		huntWon: "Bug found! Nice hunting.",
 		pairNudge: "Need a hand with this line? I can give you a hint, or finish it."
 	};
-	const saidKeys = Object.keys(SAID), saidSource = saidKeys.map((k) => SAID[k]).join("\n");
-	let saidIn = {
-		lang: "",
-		lines: []
-	}, saidLoading = "";
-	const ownLine = (k) => saidIn.lang === getLanguage() && saidIn.lines[saidKeys.indexOf(k)] || SAID[k];
-	async function loadSaid() {
-		const lang = getLanguage();
-		if (/^english\b/i.test(lang) || saidIn.lang === lang || saidLoading === lang) return;
-		const store = `algebench.cp.said.${lang}`;
-		try {
-			const kept = JSON.parse(localStorage.getItem(store) ?? "null");
-			if (kept?.source === saidSource && kept.lines?.length === saidKeys.length) {
-				saidIn = {
-					lang,
-					lines: kept.lines
-				};
-				return;
-			}
-		} catch {}
-		saidLoading = lang;
-		try {
-			const out = await invokeExpert("code_assist", {
-				expected: "-",
-				scope: "lines",
-				request: saidSource
-			});
-			if (out.translated && out.lines?.length === saidKeys.length && getLanguage() === lang) {
-				saidIn = {
-					lang,
-					lines: out.lines
-				};
-				try {
-					localStorage.setItem(store, JSON.stringify({
-						source: saidSource,
-						lines: out.lines
-					}));
-				} catch {}
-			}
-		} catch {} finally {
-			if (saidLoading === lang) saidLoading = "";
-		}
-	}
-	loadSaid();
-	onLanguageChange(() => void loadSaid());
+	const saidKeys = Object.keys(SAID);
+	const ownLine = saidLines("cp", SAID);
 	let notes = /* @__PURE__ */ new Map(), cheerTimer = 0, reviewSeq = 0, lastReviewed = "", idle = 0, highlightTimer = 0;
 	coach.setAttribute("aria-pressed", String(prefs.coach !== false));
 	hint.setAttribute("aria-pressed", String(prefs.hints !== false));
