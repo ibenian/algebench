@@ -167,7 +167,7 @@ ConceptProgress { concept, exposures, evaluated, mastery: number | null, lastEva
 - **Scope** = the Knowledge Graph's visible concepts when the explorer is open (`getKnowledgeGraphContext()`), else
   the current lesson's concepts (`knowledgeStore`), else none (the expert works from the direction and the notebook).
 - **Notebook tab** (left dock, beside Scenes · Math · Code): a header with the notebook picker (search, open, new,
-  rename, delete), an auto-speak toggle and *Next question*; the cells below. *Next question* asks for no kind: the
+  rename, delete), an auto-speak toggle (on by default; turned off, it stays off) and *Next question*; the cells below. *Next question* asks for no kind: the
   expert picks the kind that tests the idea best (a kind the student asks for in the chat is passed on). Each cell has
   a ○ mark (click: make it the working cell; ● on the working cell, which also has an accent edge), a speaker, and one
   ⋯ menu (*Set as working cell*, *Animate*, *Go to source*, *Delete*). While a question or explanation is being

@@ -123,8 +123,9 @@ const SPEAKER_SVG = '<svg viewBox="0 0 24 24" fill="currentColor" width="13" hei
 const READ_KEY = 'algebench.notebookRead';
 /** Auto-speak: the header's toggle; on, each new cell (and a question's evaluation, when it arrives) is spoken as it
  *  is added. Turning it on reads nothing already there; turning it off stops what it is saying. */
-let readAloud = false;
-try { readAloud = localStorage.getItem(READ_KEY) === '1'; } catch { /* off */ }
+let readAloud = true;
+// On by default: off only once the learner turns it off (kept as '0').
+try { readAloud = localStorage.getItem(READ_KEY) !== '0'; } catch { /* on */ }
 let run = 0;
 let speakingId: string | null = null;
 let queue: {id: string; part: SpeechPart}[] = [];
@@ -493,9 +494,10 @@ function drawCell(c: Cell, nb: Notebook): HTMLElement {
 
 function paintWorkingTag(tag: HTMLButtonElement, on: boolean): void {
     tag.classList.toggle('on', on);
-    tag.textContent = on ? '● working' : '○';
-    tag.title = on ? 'The working cell: what you are exploring now starts here (the chat and the next question read from it)'
-        : 'Make this the working cell: explore from here (the chat and the next question read from this cell on)';
+    // Just the mark: the word would wrap in a narrow bar, so it is in the tooltip.
+    tag.textContent = on ? '●' : '○';
+    tag.title = on ? 'Working cell: what you are exploring now starts here (the chat and the next question read from it)'
+        : 'Not the working cell. Click to make it the working cell: explore from here (the chat and the next question read from this cell on)';
     tag.setAttribute('aria-label', tag.title);tag.setAttribute('aria-pressed', String(on));
 }
 

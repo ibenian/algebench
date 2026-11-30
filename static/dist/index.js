@@ -29617,7 +29617,7 @@ var Engine = class {
 			sort: "SORT"
 		};
 		const title = s.label !== void 0 ? this.textBox(s.label, 13.5, "sv-table-title", `${base}#label`) : null;
-		const kindName = this.textBox("table", 10.5, "sv-table-kind", `${base}#kind`);
+		const kindName = partition !== null || columns.some((c) => c.key) ? this.textBox("table", 10.5, "sv-table-kind", `${base}#kind`) : null;
 		const heads = columns.map((c, j) => this.textBox(c.name, 11.5, `sv-table-head${c.more ? " sv-table-more" : ""}${c.key ? " sv-table-keyed" : ""}`, `${base}#col${j}`));
 		const badges = columns.map((c, j) => c.key ? this.textBox(BADGE[c.key], 8.5, `sv-table-badge sv-table-badge-${c.key}`, `${base}#key${j}`) : null);
 		const inner = rows.map((r) => r.more ? null : r.cells.map((c, j) => this.content(c.content, `${base}.${r.id}.${columns[j].id}`, FONT, columns[j].more ? "sv-value sv-table-more" : "sv-value")));
@@ -29636,7 +29636,7 @@ var Engine = class {
 		});
 		const gutter = partLabels.size ? Math.max(...[...partLabels.values()].map((b) => b.w)) + 12 : 0;
 		const W = colW.reduce((a, b) => a + b, 0);
-		const width = Math.max(gutter + W, title?.w ?? 0, kindName.w);
+		const width = Math.max(gutter + W, title?.w ?? 0, kindName?.w ?? 0);
 		const x0 = pad + gutter;
 		const line = (xa, ya, xb, yb, cls = "sv-table-line") => l.prims.push({
 			t: "path",
@@ -29655,8 +29655,11 @@ var Engine = class {
 			l.add(title, (width + 24 - title.w) / 2, y);
 			y += title.h;
 		}
-		l.add(kindName, (width + 24 - kindName.w) / 2, y);
-		y += kindName.h + 8;
+		if (kindName) {
+			l.add(kindName, (width + 24 - kindName.w) / 2, y);
+			y += kindName.h;
+		}
+		y += title || kindName ? 8 : 0;
 		const top = y;
 		line(x0, y, x0 + W, y);
 		const headH = rowH + (badges.some(Boolean) ? 11 : 0);
@@ -35308,11 +35311,20 @@ function setupCodePanel() {
 	topSwitch.append(animTools);
 	const animEmpty = document.createElement("div");
 	animEmpty.className = "code-structure-empty code-animation-empty";
-	animEmpty.textContent = "No animation docked. Dock one from its card, or bring back one pinned for this step from ⋯.";
+	const ANIM_EMPTY = "No animation docked. Dock one from its card, or bring back one pinned for this step from ⋯.";
+	animEmpty.textContent = ANIM_EMPTY;
+	const animPending = document.createElement("div");
+	animPending.className = "code-animation-pending";
+	const animPendingDots = document.createElement("div");
+	animPendingDots.className = "chat-loading";
+	animPendingDots.innerHTML = "<span></span><span></span><span></span>";
+	const animPendingLabel = document.createElement("span");
+	animPendingLabel.className = "code-animation-pending-label";
+	animPending.append(animPendingDots, animPendingLabel);
 	function paintTop() {
 		animTools.hidden = topView !== "animation";
 		structTools.hidden = topView !== "structure" || !selected?.structure;
-		if (dockedAnimation()) animEmpty.remove();
+		if (dockedAnimation() || animPending.isConnected) animEmpty.remove();
 		else if (!animEmpty.isConnected) animPane.append(animEmpty);
 		for (const b of topTabs) b.setAttribute("aria-selected", String(b.dataset.view === topView));
 		tree.hidden = topView !== "files";
@@ -35421,7 +35433,14 @@ function setupCodePanel() {
 		if (animating || !file || !diagram || !host) return;
 		animating = true;
 		animateBtn.disabled = true;
-		animateBtn.textContent = "🎬 Animating…";
+		animEmpty.textContent = ANIM_EMPTY;
+		animPendingLabel.textContent = `Animating ${file.path.split("/").pop()}`;
+		animPane.prepend(animPending);
+		topView = "animation";
+		try {
+			localStorage.setItem(TOP_KEY, topView);
+		} catch {}
+		paintTop();
 		const scene = state.lessonSpec?.scenes?.[state.currentSceneIndex];
 		const caption = diagram.caption;
 		try {
@@ -35435,8 +35454,11 @@ function setupCodePanel() {
 				].filter(Boolean).join("\n"),
 				structure: diagram
 			});
+			animPending.remove();
 			if (!got.plan) {
 				animateBtn.title = `No animation came back${got.reason ? `: ${got.reason}` : ""}. Click to try again.`;
+				animEmpty.textContent = `No animation came back${got.reason ? `: ${got.reason}` : ""}. Try 🎬 Animate on the Structure tab again.`;
+				paintTop();
 				return;
 			}
 			animateBtn.title = ANIMATE_TITLE;
@@ -35446,7 +35468,10 @@ function setupCodePanel() {
 		} finally {
 			animating = false;
 			animateBtn.disabled = false;
-			animateBtn.textContent = "🎬 Animate";
+			if (animPending.isConnected) {
+				animPending.remove();
+				paintTop();
+			}
 		}
 	})());
 	codeViewHooks = {
@@ -48664,9 +48689,9 @@ var SPEAKER_SVG = "<svg viewBox=\"0 0 24 24\" fill=\"currentColor\" width=\"13\"
 var READ_KEY = "algebench.notebookRead";
 /** Auto-speak: the header's toggle; on, each new cell (and a question's evaluation, when it arrives) is spoken as it
 *  is added. Turning it on reads nothing already there; turning it off stops what it is saying. */
-var readAloud = false;
+var readAloud = true;
 try {
-	readAloud = localStorage.getItem(READ_KEY) === "1";
+	readAloud = localStorage.getItem(READ_KEY) !== "0";
 } catch {}
 var run = 0;
 var speakingId = null;
@@ -49102,8 +49127,8 @@ function drawCell(c, nb) {
 }
 function paintWorkingTag(tag, on) {
 	tag.classList.toggle("on", on);
-	tag.textContent = on ? "● working" : "○";
-	tag.title = on ? "The working cell: what you are exploring now starts here (the chat and the next question read from it)" : "Make this the working cell: explore from here (the chat and the next question read from this cell on)";
+	tag.textContent = on ? "●" : "○";
+	tag.title = on ? "Working cell: what you are exploring now starts here (the chat and the next question read from it)" : "Not the working cell. Click to make it the working cell: explore from here (the chat and the next question read from this cell on)";
 	tag.setAttribute("aria-label", tag.title);
 	tag.setAttribute("aria-pressed", String(on));
 }

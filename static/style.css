@@ -7545,7 +7545,7 @@ body.code-fullscreen #viewport { visibility: hidden; }
 .nb-cell.working { border-left-color: var(--accent-color); }
 .nb-cell-bar { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text-muted, #9aa3ad); margin-bottom: 4px; }
 .nb-cell-type { text-transform: uppercase; letter-spacing: .04em; font-weight: 600; }
-.nb-working-tag { font: inherit; font-size: 10.5px; line-height: 1.4; background: none; border: 1px solid transparent; border-radius: 8px; padding: 0 5px; color: var(--text-muted, #9aa3ad); cursor: pointer; opacity: .55; }
+.nb-working-tag { flex: none; white-space: nowrap; font: inherit; font-size: 10.5px; line-height: 1.4; background: none; border: 1px solid transparent; border-radius: 8px; padding: 0 5px; color: var(--text-muted, #9aa3ad); cursor: pointer; opacity: .55; }
 .nb-working-tag:hover { opacity: 1; color: var(--accent-color); border-color: color-mix(in srgb, var(--accent-color) 50%, transparent); }
 .nb-working-tag.on { opacity: 1; cursor: default; color: var(--accent-color); border-color: color-mix(in srgb, var(--accent-color) 50%, transparent); }
 .nb-source { font: inherit; background: none; border: none; color: inherit; cursor: pointer; padding: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -7625,3 +7625,16 @@ body.code-fullscreen #viewport { visibility: hidden; }
 .nb-scope-mastery { font-size: 10px; color: var(--text-muted, #9aa3ad); }
 .nb-scope-more { font-size: 11px; color: var(--text-muted, #9aa3ad); align-self: center; }
 .nb-scope-pop .nb-md ul { margin: 2px 0; }
+/* Tab titles stay on one line each; when the row runs out of room, the tools (from the copy button on) wrap to the
+   next line, right-aligned, and wrap among themselves if still too wide. */
+.code-top-switch { flex-wrap: wrap; row-gap: 4px; align-items: center; }
+.code-top-switch > button { white-space: nowrap; flex: none; }
+.code-animation-tools { flex-wrap: wrap; justify-content: flex-end; gap: 8px; min-width: 0; }
+.code-animation-tools button { white-space: nowrap; }
+/* The same spacing as the code pane's own tool row (.code-file-tools): icon buttons at 2px 4px, 8px apart. */
+.code-top-switch .code-animation-tools .code-copy-btn { padding: 2px 4px; }
+.code-top-switch .code-animation-tools .code-animate-btn { padding: 2px 9px; }
+/* Animate's placeholder in the Animation tab while the animation is written: the chat's thinking dots and a label. */
+.code-animation-pending { display: flex; align-items: center; gap: 8px; padding: 10px 8px; }
+.code-animation-pending .chat-loading { padding: 4px 2px !important; }
+.code-animation-pending-label { color: var(--text-muted, #9aa3ad); font-size: 12px; }

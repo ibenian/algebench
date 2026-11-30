@@ -15,10 +15,15 @@ class AnimShape(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     id: str = Field(description="a short name for it (letters, digits, _): what the steps act on, e.g. `nums`, `stack`")
-    kind: str = Field(default="", description="array, stack, queue, deque, set, map (a hash map), table (a database "
-                                              "table), list (a linked list), heap, graph, tree, trie (a prefix tree "
-                                              "of words), value (a named scalar) "
-                                              "or text (a caption); empty with `reuse`")
+    kind: str = Field(default="", description="array, stack, queue, deque, set, map (the hash map data structure, "
+                                              "only when hashing or lookup by key is the point), table (rows and "
+                                              "columns: any plain table, such as headers and their values, a "
+                                              "comparison, a schedule, a truth table, or a database table when its "
+                                              "columns carry keys), list (a linked list), heap, graph, tree, trie (a "
+                                              "prefix tree of words), value (a named scalar) "
+                                              "or text (a caption); empty with `reuse`. Name: value pairs that are "
+                                              "not a hash map (HTTP headers, settings, a record) are a table of two "
+                                              "columns")
     label: str = Field(default="", description="its name as shown, e.g. `nums`, `seen`; empty for none")
     values: str = Field(default="", description="its elements, comma-separated, in order (an array's cells, a "
                                                 "stack's from bottom to top, a queue's from the front, a heap's in "
@@ -28,8 +33,9 @@ class AnimShape(BaseModel):
                                                 "each row's cells by , in column order, and … for rows not drawn: "
                                                 "1, Ann, EU; 2, Bob, US; …")
     keys: str = Field(default="", description="a map's keys, comma-separated, matching `values` one for one. A "
-                                              "table's columns, comma-separated, each name or name:key (key pk, fk, "
-                                              "unique, index, partition or sort), … for columns not drawn: "
+                                              "table's columns, comma-separated, each a name, or name:key for a "
+                                              "database's key column (key pk, fk, unique, index, partition or sort; "
+                                              "never on a plain table), … for columns not drawn: "
                                               "id:pk, name, region:partition, …")
     edges: str = Field(default="", description="a graph's edges, comma-separated as from-to: A-B, B-C")
     order: str = Field(default="", description="a heap's order: min (default) or max")

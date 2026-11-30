@@ -519,7 +519,10 @@ class Engine {
         const l = new Laid(), pad = 12, rowH = 28, moreW = 26;
         const BADGE: Record<string, string> = {pk: 'PK', fk: 'FK', unique: 'UNIQUE', index: 'INDEX', partition: 'PARTITION', sort: 'SORT'};
         const title = s.label !== undefined ? this.textBox(s.label, 13.5, 'sv-table-title', `${base}#label`) : null;
-        const kindName = this.textBox('table', 10.5, 'sv-table-kind', `${base}#kind`);
+        // A database table says so ("table" under its name, key badges); a plain table (no keys, no partition) is just
+        // its name, headers and rows.
+        const database = partition !== null || columns.some(c => c.key);
+        const kindName = database ? this.textBox('table', 10.5, 'sv-table-kind', `${base}#kind`) : null;
         const heads = columns.map((c, j) => this.textBox(c.name, 11.5, `sv-table-head${c.more ? ' sv-table-more' : ''}${c.key ? ' sv-table-keyed' : ''}`, `${base}#col${j}`));
         const badges = columns.map((c, j) => c.key ? this.textBox(BADGE[c.key]!, 8.5, `sv-table-badge sv-table-badge-${c.key}`, `${base}#key${j}`) : null);
         const inner = rows.map(r => r.more ? null : r.cells.map((c, j) => this.content(c.content, `${base}.${r.id}.${columns[j]!.id}`, FONT, columns[j]!.more ? 'sv-value sv-table-more' : 'sv-value')));
@@ -539,12 +542,13 @@ class Engine {
         });
         const gutter = partLabels.size ? Math.max(...[...partLabels.values()].map(b => b.w)) + 12 : 0;
         const W = colW.reduce((a, b) => a + b, 0);
-        const width = Math.max(gutter + W, (title?.w ?? 0), kindName.w);
+        const width = Math.max(gutter + W, (title?.w ?? 0), kindName?.w ?? 0);
         const x0 = pad + gutter;
         const line = (xa: number, ya: number, xb: number, yb: number, cls = 'sv-table-line') => l.prims.push({t: 'path', pts: [{x: xa, y: ya}, {x: xb, y: yb}], kind: 'line', cls});
         let y = pad;
         if (title) { l.add(title, (width + 2 * pad - title.w) / 2, y);y += title.h; }
-        l.add(kindName, (width + 2 * pad - kindName.w) / 2, y);y += kindName.h + 8;
+        if (kindName) { l.add(kindName, (width + 2 * pad - kindName.w) / 2, y);y += kindName.h; }
+        y += title || kindName ? 8 : 0;
         const top = y;
         line(x0, y, x0 + W, y);
         const headH = rowH + (badges.some(Boolean) ? 11 : 0);

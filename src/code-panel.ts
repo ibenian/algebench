@@ -269,12 +269,19 @@ export function setupCodePanel(): void {
     const animTools=document.createElement('span');animTools.className='code-animation-tools';
     topSwitch.append(animTools);
     const animEmpty=document.createElement('div');animEmpty.className='code-structure-empty code-animation-empty';
-    animEmpty.textContent='No animation docked. Dock one from its card, or bring back one pinned for this step from ⋯.';
+    const ANIM_EMPTY='No animation docked. Dock one from its card, or bring back one pinned for this step from ⋯.';
+    animEmpty.textContent=ANIM_EMPTY;
+    // Animate's placeholder in the Animation tab while the expert writes it: the chat's thinking dots and what is made.
+    const animPending=document.createElement('div');animPending.className='code-animation-pending';
+    const animPendingDots=document.createElement('div');animPendingDots.className='chat-loading';animPendingDots.innerHTML='<span></span><span></span><span></span>';
+    const animPendingLabel=document.createElement('span');animPendingLabel.className='code-animation-pending-label';
+    animPending.append(animPendingDots,animPendingLabel);
     function paintTop() {
         // The Animation tab: the docked card, or what to do without one; its ⋯ shown with it.
         animTools.hidden=topView!=='animation';
         structTools.hidden=topView!=='structure'||!selected?.structure;
-        if(dockedAnimation())animEmpty.remove();else if(!animEmpty.isConnected)animPane.append(animEmpty);
+        // While an animation is being made, its placeholder (the chat's thinking dots) shows in place of the empty note.
+        if(dockedAnimation()||animPending.isConnected)animEmpty.remove();else if(!animEmpty.isConnected)animPane.append(animEmpty);
         for(const b of topTabs)b.setAttribute('aria-selected',String(b.dataset.view===topView));
         tree.hidden=topView!=='files';execPane.hidden=topView!=='tree';structPane.hidden=topView!=='structure'||showingJson;animPane.hidden=topView!=='animation';
         if(topView==='tree')renderExecTree();
@@ -341,7 +348,11 @@ export function setupCodePanel(): void {
     animateBtn.addEventListener('click',()=>void (async()=>{
         const file=selected,diagram=file?.structure,host=document.getElementById('viewport');
         if(animating||!file||!diagram||!host)return;
-        animating=true;animateBtn.disabled=true;animateBtn.textContent='🎬 Animating…';
+        animating=true;animateBtn.disabled=true;animEmpty.textContent=ANIM_EMPTY;
+        // Straight to the Animation tab, where the animation will dock: the placeholder there until it comes back.
+        animPendingLabel.textContent=`Animating ${file.path.split('/').pop()}`;
+        animPane.prepend(animPending);
+        topView='animation';try{localStorage.setItem(TOP_KEY,topView);}catch{/* not kept */}paintTop();
         const scene=state.lessonSpec?.scenes?.[state.currentSceneIndex] as {title?:string}|undefined;
         const caption=(diagram as {caption?:string}).caption;
         try{
@@ -350,12 +361,17 @@ export function setupCodePanel(): void {
                 context:[`Lesson: ${state.lessonSpec?.title??''}`,`Scene: ${scene?.title??''}`,caption?`The diagram's caption: ${caption}`:'',
                     `Code (${file.path}):\n${file.source.slice(0,3000)}`].filter(Boolean).join('\n'),
                 structure:diagram});
-            if(!got.plan){animateBtn.title=`No animation came back${got.reason?`: ${got.reason}`:''}. Click to try again.`;return;}
+            animPending.remove();
+            if(!got.plan){
+                animateBtn.title=`No animation came back${got.reason?`: ${got.reason}`:''}. Click to try again.`;
+                animEmpty.textContent=`No animation came back${got.reason?`: ${got.reason}`:''}. Try 🎬 Animate on the Structure tab again.`;
+                paintTop();return;
+            }
             animateBtn.title=ANIMATE_TITLE;
             const o=openAnimationOverlay(host,got.plan,placeInView(host),{at:animationPlaceNow()});
             dockAnimation(o);
             void replayAnimation(o);
-        }finally{animating=false;animateBtn.disabled=false;animateBtn.textContent='🎬 Animate';}
+        }finally{animating=false;animateBtn.disabled=false;if(animPending.isConnected){animPending.remove();paintTop();}}
     })());
     codeViewHooks={
         show(view){
