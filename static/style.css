@@ -6950,7 +6950,7 @@ body.cp-focus-mode #kg-layer { z-index: 9550; }   /* a graph opened from the sta
 /* Marked, written or drawn on the code: hidden while the Code panel shows another file (presenter.ts watchCodeFile). */
 .ai-on-code.ai-code-away { visibility: hidden !important; }
 /* With the code fullscreen over the view, what is drawn on or to the view is hidden (src/presenter.ts onViewRef). */
-body.code-fullscreen .ai-on-view { visibility: hidden !important; }
+body.dock-fullscreen .ai-on-view { visibility: hidden !important; }
 .ai-pointer-ring.on { opacity: 1; }
 /* A tick or cross sits over what it marks: see-through, so what's under it still reads. A dark contour round its
    lit core keeps it clear on any box (a glow alone is lost on a bright fill), and the glow goes round both. */
@@ -7143,10 +7143,10 @@ body:has(#viewport:not(.graph-docked) #graph-viewport:not(.hidden)) :is(#ai-scra
 .code-full-btn svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .code-full-btn:hover, .code-full-btn[aria-pressed="true"] { opacity: 1; border-color: var(--border-color); background: var(--panel-bg); }
 .code-full-btn[aria-pressed="true"] { color: var(--accent-color); }
-body.code-fullscreen #scene-dock-panel { position: absolute; top: 0; left: 0; bottom: 0; z-index: 40; transition: none; box-shadow: 8px 0 24px #0006; }
-body.code-fullscreen #scene-dock-resize-handle { display: none !important; }
+body.dock-fullscreen #scene-dock-panel { position: absolute; top: 0; left: 0; bottom: 0; z-index: 40; transition: none; box-shadow: 8px 0 24px #0006; }
+body.dock-fullscreen #scene-dock-resize-handle { display: none !important; }
 /* The view stays laid out at its size (nothing re-lays out on exit) but isn't drawn: its overlays sit above anything. */
-body.code-fullscreen #viewport { visibility: hidden; }
+body.dock-fullscreen #viewport { visibility: hidden; }
 /* Fullscreen code: the view's frame player, borrowed into a status line at the foot of the code panel. */
 .code-fs-status { flex: none; display: flex; align-items: center; gap: 12px; padding: 4px 10px; border-top: 1px solid var(--border-color); background: var(--panel-bg); }
 .code-fs-status .code-selection-actions { flex: none; padding: 0; border-top: 0; }

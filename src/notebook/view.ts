@@ -11,6 +11,7 @@ import { planAnimation } from '/structure/animation.js';
 import { openAnimationOverlay, replayAnimation, type AnimationOverlay } from '/structure/animation-present.js';
 import { highlightCode, lineTokens, paintTokens } from '/code-highlight.js';
 import { codeView } from '/code-panel.js';
+import { dockFullscreen } from '/dock-fullscreen.js';
 import { searchNotebooks, sourceSummary, type Cell, type Notebook, type Visual } from './model.js';
 import { cellSpeech, type SpeechPart } from './speech.js';
 import type { ConceptProgress } from './progress.js';
@@ -302,8 +303,14 @@ export function setupNotebook(): void {
     speakAll = button('nb-speak-all', '', '', () => setReadAloud(!readAloud));
     speakAll.innerHTML = SPEAKER_SVG;
     paintSpeakAll();
+    // Fullscreen, as the Code panel's: the notebook covers the scene panel and the view, up to the right panel.
+    const full = document.createElement('button');full.type = 'button';full.className = 'code-full-btn nb-full-btn';
+    dockFullscreen(full, {tab: 'notebook', bodyClass: 'notebook-fullscreen', ariaLabel: 'Fullscreen notebook',
+        title: 'Fullscreen notebook: cover the scene panel and the view, keeping the chat',
+        // The notebook picker or the scope popup takes its own Esc first.
+        keepOnEscape: () => !!(picker || scopePop)});
     // The notebook and its speaker on top; making the next question below.
-    head.append(title, speakAll);
+    head.append(title, speakAll, full);
     // Next question at the bottom, where the question it writes will appear.
     const foot = h('div', 'nb-foot');
     // What Next question explores: always in sight, and how to change it, one click away.
