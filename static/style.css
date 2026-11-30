@@ -7592,7 +7592,9 @@ body.dock-fullscreen #viewport { visibility: hidden; }
 .nb-eval.correct { border-color: color-mix(in srgb, #4fb39a 60%, transparent); }
 .nb-eval.partial { border-color: color-mix(in srgb, #e3b04f 60%, transparent); }
 .nb-eval.incorrect { border-color: color-mix(in srgb, #e07a6e 60%, transparent); }
-.nb-eval-head { display: flex; justify-content: space-between; font-weight: 600; }
+.nb-eval-head { display: flex; justify-content: flex-start; font-weight: 600; }
+/* The score, then the evaluation's speaker and Ask AI, together on the right. */
+.nb-eval-head .nb-eval-speak.msg-speak-btn { flex: none; margin-left: 0; }
 .nb-eval.correct .nb-verdict { color: #4fb39a; }
 .nb-eval.partial .nb-verdict { color: #e3b04f; }
 .nb-eval.incorrect .nb-verdict { color: #e07a6e; }

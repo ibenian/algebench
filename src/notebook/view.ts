@@ -12,7 +12,7 @@ import { openAnimationOverlay, replayAnimation, type AnimationOverlay } from '/s
 import { highlightCode, lineTokens, paintTokens } from '/code-highlight.js';
 import { codeView } from '/code-panel.js';
 import { dockFullscreen } from '/dock-fullscreen.js';
-import { searchNotebooks, sourceSummary, type Cell, type Notebook, type Visual } from './model.js';
+import { feedbackBody, searchNotebooks, sourceSummary, type Cell, type Notebook, type Visual } from './model.js';
 import { cellSpeech, type SpeechPart } from './speech.js';
 import type { ConceptProgress } from './progress.js';
 import { openConcept, toggleGlobalExplorer } from '/graph-explorer/knowledge-app.js';
@@ -144,6 +144,8 @@ let readAloud = true;
 try { readAloud = localStorage.getItem(READ_KEY) !== '0'; } catch { /* on */ }
 let run = 0;
 let speakingId: string | null = null;
+/** Which part of that cell speaks: the whole cell, or an answer's evaluation (its own speaker). */
+let speakingPart: SpeechPart = 'all';
 let queue: {id: string; part: SpeechPart}[] = [];
 let queueAt = 0;
 /** The evaluation each question cell had when last drawn: a new one is read when it arrives. */
@@ -171,16 +173,18 @@ let speakPoll = 0;
 function paintSpeakButtons(): void {
     const s = window._ensureTTSPlayer?.()?._state;
     for (const [cid, d] of drawn) {
-        const b = d.el.querySelector<HTMLElement>('.nb-cell-speak');
-        if (!b) continue;
-        const state = cid !== speakingId ? 'idle' : s === 'playing' ? 'active' : 'loading';
-        b.classList.toggle('idle', state === 'idle');b.classList.toggle('loading', state === 'loading');b.classList.toggle('active', state === 'active');
-        b.title = state === 'idle' ? 'Read aloud' : state === 'loading' ? 'Loading audio (click to cancel)' : 'Playing (click to stop)';
+        // The cell's speaker and its evaluation's: each lights for its own part.
+        for (const b of d.el.querySelectorAll<HTMLElement>('.nb-cell-speak')) {
+            const mine = cid === speakingId && (b.dataset.part ?? 'all') === (speakingPart === 'evaluation' ? 'evaluation' : 'all');
+            const state = !mine ? 'idle' : s === 'playing' ? 'active' : 'loading';
+            b.classList.toggle('idle', state === 'idle');b.classList.toggle('loading', state === 'loading');b.classList.toggle('active', state === 'active');
+            b.title = state === 'idle' ? (b.dataset.idle ?? 'Read aloud') : state === 'loading' ? 'Loading audio (click to cancel)' : 'Playing (click to stop)';
+        }
     }
 }
 
-function markSpeaking(id: string | null): void {
-    speakingId = id;
+function markSpeaking(id: string | null, part: SpeechPart = 'all'): void {
+    speakingId = id;speakingPart = part;
     for (const [cid, d] of drawn) {
         d.el.classList.toggle('nb-speaking', cid === id);
     }
@@ -214,7 +218,7 @@ function speak(items: {id: string; part: SpeechPart}[]): void {
             const cell = nb?.cells.find(c => c.id === item.id);
             const text = cell ? cellSpeech(cell, item.part) : '';
             if (!text) continue;
-            markSpeaking(item.id);
+            markSpeaking(item.id, item.part);
             window.algebenchSpeakText?.(text, next, 'notebook');
             return;
         }
@@ -667,7 +671,13 @@ function drawQuestion(body: HTMLElement, c: Cell & {type: 'question'}): void {
             text: `About my answer to the notebook question "${q.prompt}"${optionsText ? ` (options: ${optionsText})` : ''}: I chose ${chose}${c.response?.text ? ` and reasoned: "${c.response.text}"` : ''}. It was evaluated ${ev.verdict}: ${ev.feedback} Explain my answer further: where my thinking went right or wrong.`,
             display: 'Explain my answer further',
         })));
-    box.append(head, markdown(ev.feedback));
+    // Its own speaker: the verdict and the feedback, read aloud again.
+    const sp = button('nb-cell-speak nb-eval-speak msg-speak-btn idle', '', 'Read the evaluation aloud', () => {
+        if (speakingId === c.id && speakingPart === 'evaluation') stopSpeaking();else speak([{id: c.id, part: 'evaluation'}]);
+    });
+    sp.dataset.part = 'evaluation';sp.dataset.idle = 'Read the evaluation aloud';sp.innerHTML = SPEAKER_SVG;
+    head.querySelector('.nb-score')?.after(sp);
+    box.append(head, markdown(feedbackBody(ev.feedback)));
     if (q.key.answer) {
         const key = h('details', 'nb-key');
         key.append(h('summary', '', 'The reference answer'), markdown(`${q.key.correct.length ? `**${q.key.correct.join(', ')}**: ` : ''}${q.key.answer}`));

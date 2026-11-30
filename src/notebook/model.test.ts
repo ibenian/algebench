@@ -1,7 +1,7 @@
 // The Notebook's model: the working-cell rules, compact contexts (no rendering payloads), and visuals from shapes.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { appendCell, chatQuestion, deleteCell, EXPERT_TEXT_BUDGET, fitLines, newNotebook, notebookChatContext, questionHistory, questionHistoryText, searchNotebooks, setWorkingCell, updateCell, visualFromShapes, shapesByOwner, workingContext, workingContextText, type NewCell, type Notebook, type Question } from '/notebook/model.js';
+import { appendCell, chatQuestion, feedbackBody, deleteCell, EXPERT_TEXT_BUDGET, fitLines, newNotebook, notebookChatContext, questionHistory, questionHistoryText, searchNotebooks, setWorkingCell, updateCell, visualFromShapes, shapesByOwner, workingContext, workingContextText, type NewCell, type Notebook, type Question } from '/notebook/model.js';
 
 const Q: Question = {kind: 'single', prompt: 'Which window sum is next?', options: [{id: 'A', text: '7'}, {id: 'B', text: '9'}],
     reasoning: 'optional', concepts: ['dsa.sliding-window'], key: {correct: ['B'], answer: '9: drop 1, add 3', criteria: 'drop the left, add the right'}};
@@ -122,4 +122,12 @@ test('a question the chat asked becomes a question cell: options lettered, the k
     assert.equal(free?.type === 'question' && free.question.kind, 'free');
     assert.equal(free?.type === 'question' && free.question.reasoning, 'required');
     assert.equal(chatQuestion({text: '  '}, known), null);
+});
+
+test('feedback drops a verdict it opens with, so it is not said twice', () => {
+    assert.equal(feedbackBody('Correct! Both snippets use a hash map.'), 'Both snippets use a hash map.');
+    assert.equal(feedbackBody('Not quite. The window can shrink.'), 'The window can shrink.');
+    assert.equal(feedbackBody('**Partially correct:** you found the invariant.'), 'You found the invariant.');
+    assert.equal(feedbackBody('Correctness depends on the invariant.'), 'Correctness depends on the invariant.');
+    assert.equal(feedbackBody('Right pointer moves first.'), 'Right pointer moves first.');
 });

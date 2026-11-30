@@ -202,6 +202,13 @@ export function cellLine(c: Cell, opts: {key?: boolean} = {}): string {
     }
 }
 
+/** An evaluation's feedback without a verdict it opens with ("Correct!", "Not quite."): the verdict is shown and
+ *  spoken before it, so it would be said twice. */
+export function feedbackBody(feedback: string): string {
+    const rest = feedback.replace(/^\s*(?:\*\*)?(?:(?:that's|that is|you're|you are)\s+)?(?:(?:absolutely|exactly|fully|mostly|partly|partially)\s+)?(?:correct|right|incorrect|wrong|not quite|well done|great job|nice work)(?:\s+answer)?\s*[!.:,—–-]+(?:\*\*)?\s*/i, '');
+    return rest.trim() ? rest.charAt(0).toUpperCase() + rest.slice(1) : feedback;
+}
+
 export const CHAT_CONTEXT_CELLS = 12;
 
 /** What the chat agent is told (`runtime.notebook`), rebuilt for each request: the notebook, its working cell, and the

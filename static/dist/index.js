@@ -41442,6 +41442,12 @@ function cellLine(c, opts = {}) {
 		}
 	}
 }
+/** An evaluation's feedback without a verdict it opens with ("Correct!", "Not quite."): the verdict is shown and
+*  spoken before it, so it would be said twice. */
+function feedbackBody(feedback) {
+	const rest = feedback.replace(/^\s*(?:\*\*)?(?:(?:that's|that is|you're|you are)\s+)?(?:(?:absolutely|exactly|fully|mostly|partly|partially)\s+)?(?:correct|right|incorrect|wrong|not quite|well done|great job|nice work)(?:\s+answer)?\s*[!.:,—–-]+(?:\*\*)?\s*/i, "");
+	return rest.trim() ? rest.charAt(0).toUpperCase() + rest.slice(1) : feedback;
+}
 function notebookChatContext(nb) {
 	const ctx = workingContext(nb);
 	const shown = ctx.slice(0, 12);
@@ -41552,6 +41558,11 @@ function chatQuestion(args, known) {
 }
 //#endregion
 //#region src/notebook/speech.ts
+/**
+* What the notebook says aloud for a cell (docs/notebook.md): its words, as the chat speaks a reply (markdown, which
+* the speech path reads as text). Diagrams and code are not read (they are looked at); an animation speaks for itself
+* with its own player. A question is read with its options, and its evaluation once there is one; the answer key never.
+*/
 var VERDICT = {
 	correct: "Correct.",
 	partial: "Partly right.",
@@ -41564,7 +41575,7 @@ function cellSpeech(c, part = "all") {
 		case "text": return [c.title ? `${c.title}.` : "", c.markdown].filter(Boolean).join("\n\n");
 		case "card": return `Cheat sheet: ${c.title}.\n\n${c.markdown}`;
 		case "question": {
-			const ev = c.evaluation ? `${VERDICT[c.evaluation.verdict]}\n\n${c.evaluation.feedback}` : "";
+			const ev = c.evaluation ? `${VERDICT[c.evaluation.verdict]}\n\n${feedbackBody(c.evaluation.feedback)}` : "";
 			if (part === "evaluation") return ev;
 			const q = c.question;
 			const ask = q.kind === "multiple" ? "Select all that apply." : "";
@@ -49049,6 +49060,8 @@ try {
 } catch {}
 var run = 0;
 var speakingId = null;
+/** Which part of that cell speaks: the whole cell, or an answer's evaluation (its own speaker). */
+var speakingPart = "all";
 var queue = [];
 var queueAt = 0;
 /** The evaluation each question cell had when last drawn: a new one is read when it arrives. */
@@ -49074,18 +49087,17 @@ var speakPoll = 0;
 /** Each cell's speaker as the chat's are drawn (msg-speak-btn): idle, loading (fetching the speech), active (playing). */
 function paintSpeakButtons() {
 	const s = window._ensureTTSPlayer?.()?._state;
-	for (const [cid, d] of drawn) {
-		const b = d.el.querySelector(".nb-cell-speak");
-		if (!b) continue;
-		const state = cid !== speakingId ? "idle" : s === "playing" ? "active" : "loading";
+	for (const [cid, d] of drawn) for (const b of d.el.querySelectorAll(".nb-cell-speak")) {
+		const state = !(cid === speakingId && (b.dataset.part ?? "all") === (speakingPart === "evaluation" ? "evaluation" : "all")) ? "idle" : s === "playing" ? "active" : "loading";
 		b.classList.toggle("idle", state === "idle");
 		b.classList.toggle("loading", state === "loading");
 		b.classList.toggle("active", state === "active");
-		b.title = state === "idle" ? "Read aloud" : state === "loading" ? "Loading audio (click to cancel)" : "Playing (click to stop)";
+		b.title = state === "idle" ? b.dataset.idle ?? "Read aloud" : state === "loading" ? "Loading audio (click to cancel)" : "Playing (click to stop)";
 	}
 }
-function markSpeaking(id) {
+function markSpeaking(id, part = "all") {
 	speakingId = id;
+	speakingPart = part;
 	for (const [cid, d] of drawn) d.el.classList.toggle("nb-speaking", cid === id);
 	paintSpeakButtons();
 	clearInterval(speakPoll);
@@ -49124,7 +49136,7 @@ function speak$1(items) {
 			const cell = nb?.cells.find((c) => c.id === item.id);
 			const text = cell ? cellSpeech(cell, item.part) : "";
 			if (!text) continue;
-			markSpeaking(item.id);
+			markSpeaking(item.id, item.part);
 			window.algebenchSpeakText?.(text, next, "notebook");
 			return;
 		}
@@ -49695,7 +49707,18 @@ function drawQuestion(body, c) {
 		text: `About my answer to the notebook question "${q.prompt}"${optionsText ? ` (options: ${optionsText})` : ""}: I chose ${chose}${c.response?.text ? ` and reasoned: "${c.response.text}"` : ""}. It was evaluated ${ev.verdict}: ${ev.feedback} Explain my answer further: where my thinking went right or wrong.`,
 		display: "Explain my answer further"
 	})));
-	box.append(head, markdown(ev.feedback));
+	const sp = button$2("nb-cell-speak nb-eval-speak msg-speak-btn idle", "", "Read the evaluation aloud", () => {
+		if (speakingId === c.id && speakingPart === "evaluation") stopSpeaking$1();
+		else speak$1([{
+			id: c.id,
+			part: "evaluation"
+		}]);
+	});
+	sp.dataset.part = "evaluation";
+	sp.dataset.idle = "Read the evaluation aloud";
+	sp.innerHTML = SPEAKER_SVG;
+	head.querySelector(".nb-score")?.after(sp);
+	box.append(head, markdown(feedbackBody(ev.feedback)));
 	if (q.key.answer) {
 		const key = h("details", "nb-key");
 		key.append(h("summary", "", "The reference answer"), markdown(`${q.key.correct.length ? `**${q.key.correct.join(", ")}**: ` : ""}${q.key.answer}`));

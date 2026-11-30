@@ -131,7 +131,8 @@ class EvaluateSig(dspy.Signature):
     `score` is 0 to 1 overall. `concept_scores`: one per assessed concept, scored on what the answer shows about THAT
     concept (a student can get one concept right and another wrong; don't give every concept the same score unless
     the answer supports it). `feedback` speaks to the student: what is right, the misconception if any (name it
-    plainly), and the key idea, in two to five sentences of markdown. Don't just restate the key.
+    plainly), and the key idea, in two to five sentences of markdown. Don't just restate the key. The verdict is shown
+    and spoken before it: never open with it or repeat it ("Correct!", "Not quite", "Partially right").
 
     Choose how to explain: words alone when they suffice; a diagram (`shapes` owned by `feedback`) when a particular
     state shows the point (the state the student's choice leads to, beside the right one); `animate` when the mistake
