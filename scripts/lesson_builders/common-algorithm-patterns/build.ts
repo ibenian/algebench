@@ -3850,6 +3850,47 @@ ${MD_TAIL}
 })();
 
 // ── Trie ──
+/**
+ * trie.py's Structure diagram, one frame per function. build: the words and the trie they make, one node per prefix,
+ * the ends of words marked. starts_with and search: each query's walk, where it stops and what it returns; the walk
+ * for "ca" is lit, the node where "ca" ends is not a word's end, so search says False where starts_with says True.
+ */
+const TRIE_DIAGRAM = (() => {
+    const { words, queries, searches } = IN.trie;
+    const nodeOf = (w: string) => `trie.${w}`;
+    const walk = (q: string) => {
+        let k = 0;
+        while (k < q.length && words.some(w => w.startsWith(q.slice(0, k + 1)))) k++;
+        return k;
+    };
+    const says = (q: string, full: boolean) => {
+        const k = walk(q);
+        if (k < q.length) return { value: `False: no "${q[k]}" under "${q.slice(0, k)}"`, tone: 'bad' };
+        if (!full) return { value: `True: walked "${q}"`, tone: 'good' };
+        return words.includes(q) ? { value: 'True: a word ends here', tone: 'good' } : { value: `False: "${q}" is not a word's end`, tone: 'bad' };
+    };
+    const lit = 'ca';
+    return {
+        title: 'build(words), starts_with, search',
+        gap: 'lg',
+        given: ['words'],
+        items: [
+            { kind: 'group', id: 'build', function: 'build', frame: true, title: 'build(words)', layout: 'column', align: 'start', gap: 'sm', items: [
+                { kind: 'array', id: 'words', label: 'words', labelAt: 'left', items: words.map(w => `"${w}"`), indices: false },
+                { kind: 'trie', id: 'trie', words },
+                { kind: 'value', id: 'saved', label: `${words.reduce((n, w) => n + w.length, 0)} letters stored as`, value: `${new Set(words.flatMap(w => [...w].map((_, i) => w.slice(0, i + 1)))).size} nodes` },
+            ] },
+            { kind: 'group', id: 'starts_with', function: 'starts_with', frame: true, title: 'starts_with(root, prefix)', layout: 'column', align: 'start', gap: 'sm', items:
+                queries.map((q, i) => ({ kind: 'value', id: `sw${i}`, label: `starts_with("${q}")`, ...says(q, false) })) },
+            { kind: 'group', id: 'search', function: 'search', frame: true, title: 'search(root, word)', layout: 'column', align: 'start', gap: 'sm', items:
+                searches.map((q, i) => ({ kind: 'value', id: `se${i}`, label: `search("${q}")`, ...says(q, true) })) },
+        ],
+        highlights: [
+            { targets: [...lit].map((_, i) => nodeOf(lit.slice(0, i + 1))), tone: 'accent' },
+        ],
+        caption: `Words sharing a prefix share its nodes. "${lit}" (lit) is a path, so starts_with is True, but no word ends there, so search is False. O(length).`,
+    };
+})();
 (() => {
     const { words, queries, searches } = IN.trie;
     const { trace, nodes } = trieTrace(words, queries), lookups = trieSearchTrace(words, searches);
@@ -3889,7 +3930,7 @@ ${MD_TAIL}
             codeRef: { file: 'trie', lineExpr: `${sr('line')} == ${searchLine('return False')} ? ${searchLine('return False')} : ${searchLine('return node.end')}` } },
     ];
     pattern({
-        id: 'trie', title: 'Build trie', file: 'trie.py', source: TRIE_SOURCE,
+        id: 'trie', title: 'Build trie', file: 'trie.py', source: TRIE_SOURCE, structure: TRIE_DIAGRAM,
         input: { words, queries, searches }, trace, cameraX: 0.5,
         more: {
             data: { trieNodes: table, trie_search: lookups },

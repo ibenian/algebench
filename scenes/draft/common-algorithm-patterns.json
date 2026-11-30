@@ -3588,6 +3588,77 @@
         {"line": 29, "col": 19, "endCol": 24, "text": "A letter is missing: the word is not stored, nor any word starting with it."},
         {"line": 31, "col": 11, "endCol": 19, "text": "The path exists; it is a stored word only if one ends here. `search(\"ca\")` is False, though `starts_with(\"ca\")` is True."}
       ],
+      "structure": {
+        "title": "build(words), starts_with, search",
+        "gap": "lg",
+        "given": ["words"],
+        "items": [
+          {
+            "kind": "group",
+            "id": "build",
+            "function": "build",
+            "frame": true,
+            "title": "build(words)",
+            "layout": "column",
+            "align": "start",
+            "gap": "sm",
+            "items": [
+              {
+                "kind": "array",
+                "id": "words",
+                "label": "words",
+                "labelAt": "left",
+                "items": ["\"car\"", "\"cat\"", "\"cart\"", "\"care\"", "\"dog\"", "\"do\""],
+                "indices": false
+              },
+              {
+                "kind": "trie",
+                "id": "trie",
+                "words": ["car", "cat", "cart", "care", "dog", "do"]
+              },
+              {"kind": "value", "id": "saved", "label": "19 letters stored as", "value": "9 nodes"}
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "starts_with",
+            "function": "starts_with",
+            "frame": true,
+            "title": "starts_with(root, prefix)",
+            "layout": "column",
+            "align": "start",
+            "gap": "sm",
+            "items": [
+              {"kind": "value", "id": "sw0", "label": "starts_with(\"ca\")", "value": "True: walked \"ca\"", "tone": "good"},
+              {"kind": "value", "id": "sw1", "label": "starts_with(\"cab\")", "value": "False: no \"b\" under \"ca\"", "tone": "bad"},
+              {"kind": "value", "id": "sw2", "label": "starts_with(\"do\")", "value": "True: walked \"do\"", "tone": "good"}
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "search",
+            "function": "search",
+            "frame": true,
+            "title": "search(root, word)",
+            "layout": "column",
+            "align": "start",
+            "gap": "sm",
+            "items": [
+              {"kind": "value", "id": "se0", "label": "search(\"car\")", "value": "True: a word ends here", "tone": "good"},
+              {"kind": "value", "id": "se1", "label": "search(\"ca\")", "value": "False: \"ca\" is not a word's end", "tone": "bad"},
+              {"kind": "value", "id": "se2", "label": "search(\"cab\")", "value": "False: no \"b\" under \"ca\"", "tone": "bad"},
+              {"kind": "value", "id": "se3", "label": "search(\"do\")", "value": "True: a word ends here", "tone": "good"}
+            ]
+          }
+        ],
+        "highlights": [
+          {
+            "targets": ["trie.c", "trie.ca"],
+            "tone": "accent"
+          }
+        ],
+        "caption": "Words sharing a prefix share its nodes. \"ca\" (lit) is a path, so starts_with is True, but no word ends there, so search is False. O(length)."
+      },
       "locations": [
         {"line": 7, "scene": "trie", "step": "run", "snapshot": 0, "label": "Build trie · Start with an empty root. Each node maps a letter to a child; a path from the root spells a prefix."},
         {"line": 9, "scene": "trie", "step": "run", "snapshot": 1, "label": "Build trie · Insert \"car\": start at the root."},
