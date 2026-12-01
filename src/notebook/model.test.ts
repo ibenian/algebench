@@ -1,7 +1,7 @@
 // The Notebook's model: the working-cell rules, compact contexts (no rendering payloads), and visuals from shapes.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { appendCell, chatQuestion, feedbackBody, deleteCell, EXPERT_TEXT_BUDGET, fitLines, newNotebook, notebookChatContext, questionHistory, questionHistoryText, searchNotebooks, setWorkingCell, updateCell, visualFromShapes, shapesByOwner, workingContext, workingContextText, type NewCell, type Notebook, type Question } from '/notebook/model.js';
+import { appendCell, chatQuestion, feedbackBody, snippetText, cellLine, deleteCell, EXPERT_TEXT_BUDGET, fitLines, newNotebook, notebookChatContext, questionHistory, questionHistoryText, searchNotebooks, setWorkingCell, updateCell, visualFromShapes, shapesByOwner, workingContext, workingContextText, type NewCell, type Notebook, type Question } from '/notebook/model.js';
 
 const Q: Question = {kind: 'single', prompt: 'Which window sum is next?', options: [{id: 'A', text: '7'}, {id: 'B', text: '9'}],
     reasoning: 'optional', concepts: ['dsa.sliding-window'], key: {correct: ['B'], answer: '9: drop 1, add 3', criteria: 'drop the left, add the right'}};
@@ -130,4 +130,14 @@ test('feedback drops a verdict it opens with, so it is not said twice', () => {
     assert.equal(feedbackBody('**Partially correct:** you found the invariant.'), 'You found the invariant.');
     assert.equal(feedbackBody('Correctness depends on the invariant.'), 'Correctness depends on the invariant.');
     assert.equal(feedbackBody('Right pointer moves first.'), 'Right pointer moves first.');
+});
+
+test('a code question reads as its snippet, missing lines marked, with what the student wrote in place', () => {
+    const code = {language: 'python', lines: ['for x in nums[1:]:', '    ???', '    best = max(best, cur)'], blanks: [1]};
+    assert.equal(snippetText(code), 'for x in nums[1:]:\n    [missing line 1]\n    best = max(best, cur)');
+    assert.equal(snippetText(code, ['cur = max(x, cur + x)']), "for x in nums[1:]:\n    cur = max(x, cur + x)   # <- the student's line 1\n    best = max(best, cur)");
+    const line = cellLine({id: 'q', createdAt: 1, type: 'question', question: {kind: 'code', prompt: 'Keep the invariant.', options: [], reasoning: 'optional',
+        concepts: [], code, key: {correct: [], answer: 'cur = max(x, cur + x)', criteria: ''}}, response: {choices: ['cur = cur + x'], text: '', at: 2}});
+    assert.match(line, /^code-completion question: Keep the invariant\.; snippet \(python\): for x in nums\[1:\]: ⏎ \[missing line 1\] ⏎ best/);
+    assert.match(line, /student wrote: cur = cur \+ x/);
 });

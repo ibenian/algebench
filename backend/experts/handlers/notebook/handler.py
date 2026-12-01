@@ -31,6 +31,10 @@ LOG_TAG = "[notebook]"
 MAX_SHAPES = 12
 MAX_OPTIONS = 6
 NO_QUESTION = "I couldn't write a question this time."
+#: A code question's snippet: at most this many lines; a missing line is written `???` alone on its line.
+MAX_SNIPPET_LINES = 30
+MAX_BLANKS = 2
+BLANK = "???"
 _DSPY_MARKER = re.compile(r"\[\[\s*##.*?##\s*\]\]")
 
 
@@ -66,6 +70,20 @@ def _score(v) -> float:
     return min(1.0, max(0.0, x if x == x else 0.0))
 
 
+def _snippet(text, language) -> dict | None:
+    """A code question's snippet: ``{language, lines, blanks}`` (the missing lines' indices), or None when it has no
+    missing line, too many, or nothing else (then the question is asked in words)."""
+    raw = _DSPY_MARKER.sub("", str(text or "")).replace("\r", "").strip("\n")
+    # A fenced snippet: the fence goes.
+    raw = re.sub(r"^\s*```[\w+#.-]*\n|\n```\s*$", "", raw)
+    lines = [line.rstrip()[:200] for line in raw.split("\n")][:MAX_SNIPPET_LINES]
+    blanks = [i for i, line in enumerate(lines) if line.strip() == BLANK]
+    if not 1 <= len(blanks) <= MAX_BLANKS or len(lines) - len(blanks) < 1:
+        return None
+    lang = re.sub(r"[^a-z0-9+#.-]", "", str(language or "").strip().lower())[:20] or "python"
+    return {"language": lang, "lines": lines, "blanks": blanks}
+
+
 def _animation(topic: str, context: str, structure: dict | None) -> dict | None:
     """The structure-animation program on the operation's context, when the notebook program asked for motion."""
     topic = _text(topic, 1000)
@@ -88,20 +106,23 @@ def notebook_question(req: NotebookQuestionRequest) -> dict:
     if out is None:
         return {"reason": err}
     kind = str(getattr(out, "question_kind", "") or "").strip().lower()
+    code = _snippet(getattr(out, "snippet", ""), getattr(out, "language", "")) if kind == "code" else None
     options = [{"id": _text(o.id, 4) or chr(65 + i), "text": _text(o.text, 400)}
                for i, o in enumerate([o for o in (getattr(out, "options", None) or []) if hasattr(o, "id")][:MAX_OPTIONS])]
-    if kind not in ("single", "multiple", "free"):
+    if kind == "code" and not code:
+        kind = "free"   # no usable snippet: asked in words
+    if kind not in ("single", "multiple", "free", "code"):
         kind = "single" if options else "free"
-    if kind != "free" and len(options) < 2:
+    if kind in ("single", "multiple") and len(options) < 2:
         kind, options = "free", []
-    if kind == "free":
+    if kind in ("free", "code"):
         options = []
     ids = {o["id"] for o in options}
     correct = [c for c in _ids(getattr(out, "correct", "")) if c in ids]
     if kind == "single":
         correct = correct[:1]
     reasoning = str(getattr(out, "reasoning", "") or "").strip().lower()
-    reasoning = "required" if kind == "free" else reasoning if reasoning in ("none", "optional", "required") else "optional"
+    reasoning = ("required" if kind == "free" else reasoning if reasoning in ("none", "optional", "required") else "optional")
     prompt = _text(getattr(out, "prompt", ""))
     if not prompt:
         return {"reason": NO_QUESTION}
@@ -109,6 +130,8 @@ def notebook_question(req: NotebookQuestionRequest) -> dict:
                 "answer": _text(getattr(out, "answer", ""), 2000), "criteria": _text(getattr(out, "criteria", ""), 2000),
                 "concepts": _in_scope(_ids(getattr(out, "concepts", "")), req.scope_ids)[:3],
                 "difficulty": _text(getattr(out, "difficulty", ""), 20).lower()}
+    if code:
+        question["code"] = code
     shapes = _shapes(getattr(out, "shapes", None), {"question", *ids})
     log.info("%s question (%s, %d option(s), %d shape(s)) on %s", LOG_TAG, kind, len(options), len(shapes), ", ".join(question["concepts"]) or "-")
     return {"result": {"question": question, "shapes": shapes}}

@@ -15,7 +15,7 @@ import { revealCodeLines } from '/code-panel.js';
 import { shownAnimation } from '/structure/animation-present.js';
 import { shownDiagram } from '/structure/ask-message.js';
 import {
-    appendCell, chatQuestion, deleteCell, fitLines, newId, newNotebook, notebookChatContext, questionHistoryText, renameNotebook, setWorkingCell, shapesByOwner,
+    appendCell, chatQuestion, deleteCell, fitLines, snippetText, newId, newNotebook, notebookChatContext, questionHistoryText, renameNotebook, setWorkingCell, shapesByOwner,
     updateCell, visualFromShapes, visualSummary, workingContextText,
     type Cell, type Evaluation, type NewCell, type Notebook, type NotebookChatContext, type NotebookToolArgs, type Question, type SourceRef, type Visual,
 } from './model.js';
@@ -276,7 +276,7 @@ const visualOf = (shapes: OwnedShape[] | undefined, owner: string, animation?: A
     return diagram || animation ? {...(diagram ? {diagram} : {}), ...(animation ? {animation} : {})} : undefined;
 };
 
-interface QuestionReply { question: {kind: Question['kind']; prompt: string; options: {id: string; text: string}[]; correct: string[]; reasoning: Question['reasoning']; answer: string; criteria: string; concepts: string[]; difficulty?: string}; shapes?: OwnedShape[] }
+interface QuestionReply { question: {kind: Question['kind']; prompt: string; options: {id: string; text: string}[]; correct: string[]; reasoning: Question['reasoning']; answer: string; criteria: string; concepts: string[]; difficulty?: string; code?: Question['code']}; shapes?: OwnedShape[] }
 
 /** Generate Next Question: one request; the question is appended and becomes the working cell. */
 export function nextQuestion(opts: {direction?: string; kind?: 'any' | Question['kind']; focus?: string} = {}): Promise<Cell | null> {
@@ -300,7 +300,7 @@ export function nextQuestion(opts: {direction?: string; kind?: 'any' | Question[
         const q = r.question;
         const question: Question = {kind: q.kind, prompt: q.prompt, visual: visualOf(r.shapes, 'question'), reasoning: q.reasoning,
             options: q.options.map(o => ({id: o.id, text: o.text, ...(visualOf(r.shapes, o.id) ? {visual: visualOf(r.shapes, o.id)} : {})})),
-            concepts: q.concepts, ...(q.difficulty ? {difficulty: q.difficulty} : {}), objective: objective.id, pattern: pattern.id, key: {correct: q.correct, answer: q.answer, criteria: q.criteria}};
+            concepts: q.concepts, ...(q.difficulty ? {difficulty: q.difficulty} : {}), ...(q.code ? {code: q.code} : {}), objective: objective.id, pattern: pattern.id, key: {correct: q.correct, answer: q.answer, criteria: q.criteria}};
         if (!question.visual) delete question.visual;
         return addCell({type: 'question', question, source: currentSource()}, {working: true});
     });
@@ -334,6 +334,7 @@ export function explain(text: string, opts: {form?: 'explanation' | 'card'; reco
 /** The question as the evaluator reads it: the prompt, its diagram, the options with theirs. */
 function questionText(q: Question): string {
     return [q.prompt, q.visual ? `(The question shows: ${visualSummary(q.visual)})` : '',
+        q.code ? `Complete the missing line(s) of this ${q.code.language} snippet:\n${snippetText(q.code)}` : '',
         ...q.options.map(o => `${o.id}) ${o.text}${o.visual ? ` [shows: ${visualSummary(o.visual)}]` : ''}`),
         q.kind === 'multiple' ? '(Select all that apply.)' : ''].filter(Boolean).join('\n');
 }
@@ -354,7 +355,8 @@ export function submitAnswer(cellId: string, choices: string[], text: string): P
         const r = await call<EvaluateReply>('notebook_evaluate', {
             question: questionText(q).slice(0, 7900), answer_key: `Correct: ${q.key.correct.join(', ') || '(written answer)'}\nAnswer: ${q.key.answer}\nCriteria: ${q.key.criteria}`.slice(0, 3900),
             concepts: labels.slice(0, 3900), concept_ids: q.concepts.slice(0, 20),
-            response: `${choices.length ? `Chose: ${choices.join(', ')}` : 'Chose nothing'}${text.trim() ? `\nReasoning: ${text.trim()}` : ''}`.slice(0, 3900),
+            response: (q.code ? `Wrote, in place of the missing line(s):\n${snippetText(q.code, choices)}`
+                : choices.length ? `Chose: ${choices.join(', ')}` : 'Chose nothing').concat(text.trim() ? `\nReasoning: ${text.trim()}` : '').slice(0, 3900),
             ...(q.visual?.diagram ? {structure: q.visual.diagram} : {}),
         });
         const animation = animationOf(r.animation, q.visual?.diagram);
@@ -448,7 +450,7 @@ async function keepShown(what: string, title: string): Promise<void> {
 export async function runNotebookTool(args: NotebookToolArgs): Promise<void> {
     const text = String(args.text ?? '').trim();
     const title = String(args.title ?? '').trim().slice(0, 120);
-    const kind = ['single', 'multiple', 'free'].includes(String(args.kind)) ? args.kind as Question['kind'] : 'any';
+    const kind = ['single', 'multiple', 'free', 'code'].includes(String(args.kind)) ? args.kind as Question['kind'] : 'any';
     // The chat's instructions to the expert: what the student is looking at, which the expert can't see.
     const focus = String(args.prompt ?? '').trim().slice(0, 4000);
     showNotebook();

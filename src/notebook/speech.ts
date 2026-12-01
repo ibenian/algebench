@@ -19,6 +19,7 @@ export const SPEECH_LINES = {
     incorrect: 'Not quite.',
     question: 'Question. {prompt}',
     selectAll: 'Select all that apply.',
+    completeCode: 'Complete the missing code.',
     option: 'Option {id}.',
     optionText: 'Option {id}: {text}.',
     youAsked: 'You asked: {text}',
@@ -79,7 +80,7 @@ export function cellSpeech(c: Cell, part: SpeechPart = 'all', say: SpeechSay = s
             const ev = c.evaluation ? `${say(c.evaluation.verdict)}\n\n${feedbackBody(c.evaluation.feedback)}` : '';
             if (part === 'evaluation') return ev;
             const q = c.question;
-            const ask = q.kind === 'multiple' ? say('selectAll') : '';
+            const ask = q.kind === 'multiple' ? say('selectAll') : q.kind === 'code' ? say('completeCode') : '';
             const options = q.options.map(o => o.text ? say('optionText', {id: o.id, text: o.text}) : say('option', {id: o.id})).join('\n');
             return [say('question', {prompt: q.prompt}), ask, options, ev].filter(Boolean).join('\n\n');
         }

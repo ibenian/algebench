@@ -160,6 +160,13 @@ id, a name, an instruction, a one-shot example and, where it helps, a quality cr
   changes. Examples span domains so the expert doesn't anchor on one algorithm. *Pattern in disguise* (pattern
   recognition) poses a learned problem as a new one, in another domain and wording, without naming its pattern; its
   criterion asks for a key that maps the new problem back, so the feedback explains the transfer.
+- **Code completion** is a fourth answer kind (`code`) beside single, multiple and free: a short snippet with one or
+  two lines missing (`???` in the expert's `snippet`), which the student writes in place. A pattern lists it in
+  `answers` when its activity is writing the key line (solution reconstruction, broken invariant, missing insight,
+  incorrect solution, complexity improvement); its brief then says code completion fits, and the expert chooses it
+  when the subject has code. The handler keeps a snippet with one or two missing lines, else asks in words. The
+  response's `choices` are the written lines; the evaluator judges them by what they do in the snippet, so
+  equivalent code counts.
 - **Choice:** the footer's selector (beside the scope) picks an objective or 🎲 Random, kept per viewer. Random takes
   the objective least used in the last dozen questions, never the previous one, and weights dry-run lower so it
   doesn't dominate. The pattern is the objective's one used longest ago. Both are plain functions of the notebook's

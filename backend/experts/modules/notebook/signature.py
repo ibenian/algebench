@@ -87,8 +87,14 @@ class NextQuestionSig(dspy.Signature):
     - when `focus` is given (the tutor saw what the student is looking at), ask about exactly that, with its values;
     - pick the difficulty from their record: easier after a failure, harder after success.
 
-    Kinds: `single` (one correct option), `multiple` (select all that apply), `free` (a short written answer). Choose
-    the kind that tests the idea best unless `kind` asks for one. Options: three to five, plausible, each wrong one
+    Kinds: `single` (one correct option), `multiple` (select all that apply), `free` (a short written answer), `code`
+    (code completion: the student writes the one or two missing lines of a short snippet). Choose the kind that tests
+    the idea best unless `kind` asks for one; `code` only when `objective` says code completion fits or `kind` asks for
+    it. A `code` question: `snippet` is 3 to 12 lines in the lesson's language (`language`), plain code without
+    fences, each missing line written as `???` alone on its line, indented as that line would be (one or two of them);
+    the prompt says what the snippet does and what to complete, never the missing line itself; `answer` gives the
+    missing line(s); `criteria` what makes them correct (any equivalent code counts: other names, spacing, an
+    equivalent expression). Options: three to five, plausible, each wrong one
     built on a real misconception. When options are states of a data structure, give each option its own diagram
     (`shapes` owned by the option's id) and keep its text short.
 
@@ -108,9 +114,9 @@ class NextQuestionSig(dspy.Signature):
     objective: str = dspy.InputField(desc="what to assess, chosen by the app: the learning objective, the question "
                                           "pattern and its instruction, an example of the reasoning (guidance only), "
                                           "the quality criterion; may be `none`")
-    kind: str = dspy.InputField(desc="the kind asked for: single, multiple, free, or any")
+    kind: str = dspy.InputField(desc="the kind asked for: single, multiple, free, code, or any")
 
-    question_kind: str = dspy.OutputField(desc="single, multiple or free")
+    question_kind: str = dspy.OutputField(desc="single, multiple, free or code")
     prompt: str = dspy.OutputField(desc="the question, in markdown (inline math in $...$); refer to its diagram when "
                                         "it has one")
     options: list[QOption] = dspy.OutputField(desc="the options (none for a free question)")
@@ -122,6 +128,9 @@ class NextQuestionSig(dspy.Signature):
     concepts: str = dspy.OutputField(desc="the assessed concept ids from `scope`, comma-separated")
     difficulty: str = dspy.OutputField(desc="easy, medium or hard")
     shapes: list[VisualShape] = dspy.OutputField(desc="the question's and options' diagrams; none when words suffice")
+    language: str = dspy.OutputField(desc="code: the snippet's language (python, javascript, ...); empty otherwise")
+    snippet: str = dspy.OutputField(desc="code: the snippet, plain code without fences, each missing line `???` alone "
+                                         "on its line; empty otherwise")
 
 
 class EvaluateSig(dspy.Signature):
@@ -137,13 +146,19 @@ class EvaluateSig(dspy.Signature):
     Choose how to explain: words alone when they suffice; a diagram (`shapes` owned by `feedback`) when a particular
     state shows the point (the state the student's choice leads to, beside the right one); `animate` when the mistake
     is about a process (what the algorithm actually does step by step, where the student's step goes wrong).
+
+    Code completion (the question shows a snippet with missing lines): judge the line(s) the student wrote by what they
+    do in that snippet, not by their text. Equivalent code is correct (other names, spacing, an equivalent expression);
+    a line that is wrong on some input is partial or incorrect: name that input. Show the corrected line in a code
+    block when it helps.
     """ + VISUAL_RULES
 
     question: str = dspy.InputField(desc="the question, its options (with what each option's diagram shows) and the "
                                          "question's diagram")
     answer_key: str = dspy.InputField(desc="the correct options, the reference answer, the criteria")
     concepts: str = dspy.InputField(desc="the assessed concepts, one per line: `id: label`")
-    response: str = dspy.InputField(desc="the student's chosen options and written reasoning")
+    response: str = dspy.InputField(desc="the student's chosen options and written reasoning, or for code completion "
+                                          "the line(s) they wrote")
 
     verdict: str = dspy.OutputField(desc="correct, partial or incorrect")
     score: float = dspy.OutputField(desc="0 to 1")

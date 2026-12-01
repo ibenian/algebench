@@ -7547,6 +7547,14 @@ body.dock-fullscreen #viewport { visibility: hidden; }
 @keyframes nb-spin { to { transform: rotate(360deg); } }
 .nb-error { color: #e07a6e; display: flex; justify-content: space-between; gap: 6px; }
 .nb-cell-body { font-size: var(--nb-font, 12px); }
+/* A code-completion question: the snippet, an input in place of each missing line (notebook/view.ts codeBlanks). */
+.nb-code.nb-code-q { margin: 6px 0; }
+.nb-code-blank-row { display: flex; align-items: center; white-space: pre; }
+.nb-code-indent { flex: none; white-space: pre; }
+.nb-code-blank { flex: 1; min-width: 16ch; font: inherit; color: var(--text-color); background: color-mix(in srgb, var(--accent-color) 10%, transparent);
+    border: 1px dashed color-mix(in srgb, var(--accent-color) 60%, transparent); border-radius: 4px; padding: 1px 5px; margin: 1px 0; }
+.nb-code-blank:focus { outline: none; border-style: solid; border-color: var(--accent-color); }
+.nb-code-blank:disabled { opacity: .9; border-style: solid; border-color: var(--border-color); }
 .nb-cells { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 8px 10px 16px; display: flex; flex-direction: column; gap: 8px; }
 .nb-empty { color: var(--text-muted, #9aa3ad); line-height: 1.5; padding: 10px 2px; }
 .nb-cell { border: 1px solid var(--border-color); border-left: 3px solid transparent; border-radius: 8px; padding: 6px 9px 8px; background: color-mix(in srgb, var(--panel-bg) 85%, transparent); }

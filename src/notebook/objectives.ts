@@ -17,6 +17,8 @@ export interface QuestionPattern {
     instruction: string;
     example: string;
     criterion?: string;
+    /** Answer types this pattern suits besides the usual ones: `code`, the student completes a line or two of code. */
+    answers?: 'code'[];
 }
 
 export interface LearningObjective {
@@ -31,6 +33,9 @@ export interface LearningObjective {
 
 const p = (objective: string, id: string, name: string, instruction: string, example: string, criterion?: string): QuestionPattern =>
     ({id: `${objective}.${id}`, name, instruction, example, ...(criterion ? {criterion} : {})});
+/** The patterns whose activity is writing the key line: code completion suits them. */
+const CODE_COMPLETION = new Set(['invariant_reasoning.reconstruct', 'invariant_reasoning.broken_invariant', 'conceptual_transfer.missing_insight',
+    'misconception_detection.incorrect_solution', 'complexity_analysis.improvement']);
 
 export const OBJECTIVES: LearningObjective[] = [
     {id: 'pattern_recognition', name: 'Pattern recognition', summary: 'See the reusable principle behind problems and algorithms.', patterns: [
@@ -199,6 +204,8 @@ export const OBJECTIVES: LearningObjective[] = [
     ]},
 ];
 
+for (const ob of OBJECTIVES) for (const q of ob.patterns) if (CODE_COMPLETION.has(q.id)) q.answers = ['code'];
+
 export const RANDOM = 'random';
 
 export function objectiveById(id: string | undefined): LearningObjective | undefined { return OBJECTIVES.find(o => o.id === id); }
@@ -251,5 +258,7 @@ export function patternBrief(objective: LearningObjective, pattern: QuestionPatt
         `Question pattern: ${pattern.name}: ${pattern.instruction}`,
         `Example of the reasoning (guidance only, never to reproduce): ${pattern.example}`,
         ...(pattern.criterion ? [`Quality criterion: ${pattern.criterion}`] : []),
+        ...(pattern.answers?.includes('code') ? ['Code completion fits this pattern: when the subject has code, the question may be kind `code`, '
+            + 'the student writing the one or two key lines of a short snippet.'] : []),
     ].join('\n');
 }

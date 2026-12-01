@@ -66,6 +66,28 @@ def test_a_choice_question_without_options_becomes_free_form_with_required_reaso
     assert (q["kind"], q["options"], q["correct"], q["reasoning"]) == ("free", [], [], "required")
 
 
+def _code_question(snippet, language="Python"):
+    return SimpleNamespace(question_kind="code", prompt="Complete the update that keeps the invariant.", options=[QOption(id="A", text="x")],
+                           correct="A", reasoning="optional", answer="cur = max(x, cur + x)", criteria="any equivalent update",
+                           concepts="", difficulty="medium", shapes=[], language=language, snippet=snippet)
+
+
+def test_a_code_question_keeps_its_snippet_with_the_missing_lines_and_no_options(stub):
+    stub.program("next_question", _code_question("```python\ndef kadane(nums):\n    cur = best = nums[0]\n    for x in nums[1:]:\n        ???\n        best = max(best, cur)\n    return best\n```"))
+    q = h.notebook_question(NotebookQuestionRequest(kind="code"))["result"]["question"]
+    assert (q["kind"], q["options"], q["correct"]) == ("code", [], [])
+    assert q["code"] == {"language": "python", "blanks": [3],
+                         "lines": ["def kadane(nums):", "    cur = best = nums[0]", "    for x in nums[1:]:", "        ???",
+                                   "        best = max(best, cur)", "    return best"]}
+
+
+def test_a_code_question_without_a_usable_snippet_is_asked_in_words(stub):
+    for snippet in ("x = 1\ny = 2", "???\n???\n???\nz = 3", ""):
+        stub.program("next_question", _code_question(snippet))
+        q = h.notebook_question(NotebookQuestionRequest())["result"]["question"]
+        assert (q["kind"], q["reasoning"], "code" in q) == ("free", "required", False), snippet
+
+
 def test_an_evaluation_scores_each_concept_and_runs_the_animation_it_asks_for_in_the_same_request(stub):
     stub.program("evaluate", SimpleNamespace(verdict="Incorrect", score=1.7, feedback="The window can grow.",
                                              concept_scores=[ConceptScore(concept="a", score=0.0), ConceptScore(concept="b", score=0.8),

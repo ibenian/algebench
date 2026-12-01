@@ -535,7 +535,7 @@ NOTEBOOK_TOOL_DECL = types.FunctionDeclaration(
                     "specifics it can't see: what exactly to cover, and what the student is looking at (the lesson "
                     "step and its caption, the code line running, the values on screen). Empty when the topic is "
                     "general.")),
-            "kind": types.Schema(type="STRING", enum=["any", "single", "multiple", "free"],
+            "kind": types.Schema(type="STRING", enum=["any", "single", "multiple", "free", "code"],
                                  description="next_question: a kind the student asked for. ask: multiple when more "
                                              "than one option is correct (otherwise inferred)."),
             "options": types.Schema(type="ARRAY", items=types.Schema(type="STRING"),

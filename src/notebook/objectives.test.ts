@@ -67,3 +67,11 @@ test('the brief names the objective and pattern and marks the example as guidanc
     assert.match(brief, /guidance only, never to reproduce/);
     assert.match(brief, /Quality criterion:/);
 });
+
+test('code completion is offered on the patterns about writing the key line, and only there', () => {
+    const code = OBJECTIVES.flatMap(o => o.patterns.filter(q => q.answers?.includes('code')).map(q => q.id)).sort();
+    assert.deepEqual(code, ['complexity_analysis.improvement', 'conceptual_transfer.missing_insight', 'invariant_reasoning.broken_invariant',
+        'invariant_reasoning.reconstruct', 'misconception_detection.incorrect_solution']);
+    assert.match(patternBrief(objectiveById('invariant_reasoning')!, patternById('invariant_reasoning.reconstruct')!), /Code completion fits this pattern/);
+    assert.doesNotMatch(patternBrief(objectiveById('pattern_recognition')!, patternById('pattern_recognition.pattern_in_disguise')!), /Code completion/);
+});

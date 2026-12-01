@@ -28,7 +28,7 @@ class NotebookQuestionRequest(_Request):
     #: What to assess, chosen by the app (src/notebook/objectives.ts): the learning objective, the question pattern,
     #: its one-shot example and quality criterion.
     objective: str = Field(default="", max_length=2000)
-    kind: Literal["any", "single", "multiple", "free"] = "any"
+    kind: Literal["any", "single", "multiple", "free", "code"] = "any"
 
 
 class NotebookEvaluateRequest(_Request):

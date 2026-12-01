@@ -12,7 +12,7 @@ import { openAnimationOverlay, replayAnimation, type AnimationOverlay } from '/s
 import { highlightCode, lineTokens, paintTokens } from '/code-highlight.js';
 import { codeView } from '/code-panel.js';
 import { dockFullscreen } from '/dock-fullscreen.js';
-import { feedbackBody, searchNotebooks, sourceSummary, type Cell, type Notebook, type Visual } from './model.js';
+import { feedbackBody, searchNotebooks, snippetText, sourceSummary, type CodeBlanks, type Cell, type Notebook, type Visual } from './model.js';
 import { SPEECH_LINES, cellSpeech, type SpeechPart } from './speech.js';
 import { saidLines } from '/said-lines.js';
 import type { ConceptProgress } from './progress.js';
@@ -462,9 +462,39 @@ function paint(): void {
         prev = d.el;
     }
     if (added) revealCell(added);
+    // A notebook just opened starts at its end, where the last work is: a jump, not a glide.
+    if (opening) atBottom = true;
+    if (atBottom) jumpToBottom();
     paintSpeakButtons();
     if (toRead.length) autoSpeak(toRead);
     paintPending();
+}
+
+/** The notebook just opened and is to start at its end (until it has been shown there, or the student scrolls). */
+let atBottom = false, bottomWatch: ResizeObserver | null = null;
+/**
+ * Jump the cell list to its end, at once (no smooth scroll). A hidden tab has no size yet: the jump waits until the
+ * list is shown. Cells that draw late (diagrams, math, colours) grow the list for a moment: it stays at the end while
+ * they do, unless the student scrolls away.
+ */
+function jumpToBottom(): void {
+    const jump = () => { list.scrollTo({top: list.scrollHeight, behavior: 'instant'}); };
+    bottomWatch?.disconnect();
+    let last = -1, settling = 0;
+    const settle = () => {
+        if (!atBottom) return;
+        if (!list.clientHeight) return;   // not shown yet: the observer calls again when it is
+        // The student scrolled up since the last jump: leave them there.
+        if (last >= 0 && list.scrollTop < last - 4) { stop();return; }
+        jump();last = list.scrollTop;
+        // Shown and at the end: settled in a moment; what grows later (a cell the student opens) is theirs to scroll to.
+        if (!settling) settling = window.setTimeout(stop, 1500);
+    };
+    const stop = () => { atBottom = false;bottomWatch?.disconnect();bottomWatch = null; };
+    bottomWatch = new ResizeObserver(settle);
+    bottomWatch.observe(list);
+    for (const cell of list.children) bottomWatch.observe(cell);
+    requestAnimationFrame(() => requestAnimationFrame(settle));
 }
 
 /** Scroll the cell list so `el` (a cell, or a part of one: an evaluation) shows whole (its top, when it is taller than
@@ -639,16 +669,50 @@ function code(source: string, language: string, path?: string): HTMLElement {
     return pre;
 }
 
+/** A code-completion snippet: its lines coloured as the Code panel's, a one-line input in place of each missing line
+ *  (indented as the line would be). `lines` holds what is written, by missing line; Enter submits. */
+function codeBlanks(code: CodeBlanks, lines: string[], locked: boolean, changed: () => void, enter: () => void): HTMLElement {
+    const pre = h('pre', 'nb-code nb-code-q');
+    const shown: HTMLElement[] = [];
+    let k = 0;
+    code.lines.forEach((line, i) => {
+        if (!code.blanks.includes(i)) { const l = h('code', 'nb-code-line', line);pre.append(l, '\n');shown.push(l);return; }
+        const n = k++;
+        const row = h('span', 'nb-code-blank-row');
+        // The indentation in a span of its own: a flex row drops whitespace-only text.
+        row.append(h('span', 'nb-code-indent', /^\s*/.exec(line)?.[0] ?? ''));
+        const input = h('input', 'nb-code-blank');
+        input.type = 'text';input.spellcheck = false;input.autocomplete = 'off';input.value = lines[n] ?? '';input.disabled = locked;
+        input.placeholder = code.blanks.length > 1 ? `missing line ${n + 1}` : 'missing line';input.setAttribute('aria-label', input.placeholder);
+        input.addEventListener('input', () => { lines[n] = input.value;changed(); });
+        input.addEventListener('keydown', e => {
+            if (e.key === 'Enter') { e.preventDefault();enter();return; }
+            // ↑/↓ move between the missing lines, as between lines in an editor (the caret keeps its column).
+            if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+            const inputs = [...pre.querySelectorAll<HTMLInputElement>('.nb-code-blank')], at = inputs.indexOf(input);
+            const to = inputs[at + (e.key === 'ArrowUp' ? -1 : 1)];
+            if (!to) return;
+            e.preventDefault();
+            const col = Math.min(input.selectionStart ?? 0, to.value.length);
+            to.focus();to.setSelectionRange(col, col);
+        });
+        row.append(input);pre.append(row);shown.push(h('code'));   // a block of its own: no newline after it
+    });
+    const source = code.lines.map((l, i) => code.blanks.includes(i) ? '' : l).join('\n');
+    void highlightCode({language: code.language, source}).then(tokens => shown.forEach((l, i) => paintTokens(l, lineTokens(tokens, i + 1))), () => undefined);
+    return pre;
+}
+
 function drawQuestion(body: HTMLElement, c: Cell & {type: 'question'}): void {
     const q = c.question;
     const answered = !!c.evaluation, evaluating = busyOps().has(`eval:${c.id}`);
     const locked = answered || evaluating;
     const draft = drafts.get(c.id) ?? {choices: c.response?.choices ?? [], text: c.response?.text ?? ''};
-    const meta = [q.kind === 'single' ? 'One answer' : q.kind === 'multiple' ? 'Select all that apply' : 'Written answer',
+    const meta = [q.kind === 'single' ? 'One answer' : q.kind === 'multiple' ? 'Select all that apply' : q.kind === 'code' ? 'Complete the code' : 'Written answer',
         objectiveById(q.objective)?.name, q.difficulty].filter(Boolean).join(' · ');
     const patternName = patternById(q.pattern)?.name;
     // Ask AI about the question, as elsewhere (✨): before an answer, a hint that leaves the answer to the student.
-    const optionsText = q.options.map(o => `${o.id}) ${o.text}`).join('; ');
+    const optionsText = q.options.map(o => `${o.id}) ${o.text}`).join('; ') || (q.code ? `the ${q.code.language} snippet to complete:\n${snippetText(q.code)}\n` : '');
     const metaRow = h('div', 'nb-q-meta');
     const metaText = h('span', '', meta);
     if (patternName) metaText.title = `Question pattern: ${patternName}`;
@@ -664,7 +728,12 @@ function drawQuestion(body: HTMLElement, c: Cell & {type: 'question'}): void {
         drafts.delete(c.id);
         void submitAnswer(c.id, draft.choices, draft.text);
     });
-    const ready = () => { submit.disabled = locked || (q.kind === 'free' ? !draft.text.trim() : !draft.choices.length) || (q.reasoning === 'required' && !draft.text.trim()); };
+    const ready = () => { submit.disabled = locked || (q.kind === 'free' ? !draft.text.trim() : q.code ? q.code.blanks.some((_, n) => !draft.choices[n]?.trim()) : !draft.choices.length) || (q.reasoning === 'required' && !draft.text.trim()); };
+    if (q.code) {
+        // Code completion: the snippet as the Code panel colours it, an input in place of each missing line.
+        draft.choices = q.code.blanks.map((_, n) => draft.choices[n] ?? '');
+        body.append(codeBlanks(q.code, draft.choices, locked, () => { drafts.set(c.id, draft);ready(); }, () => { if (!submit.disabled) submit.click(); }));
+    }
     if (q.options.length) {
         const opts = h('div', `nb-options${q.options.some(o => o.visual) ? ' visual' : ''}`);
         opts.setAttribute('role', q.kind === 'multiple' ? 'group' : 'radiogroup');
@@ -722,7 +791,9 @@ function drawQuestion(body: HTMLElement, c: Cell & {type: 'question'}): void {
     box.append(head, markdown(feedbackBody(ev.feedback)));
     if (q.key.answer) {
         const key = h('details', 'nb-key');
-        key.append(h('summary', '', 'The reference answer'), markdown(`${q.key.correct.length ? `**${q.key.correct.join(', ')}**: ` : ''}${q.key.answer}`));
+        key.append(h('summary', '', 'The reference answer'), markdown(q.code
+            ? `\`\`\`${q.code.language}\n${q.key.answer.replace(/^\s*```[\w+#.-]*\n?|\n?```\s*$/g, '')}\n\`\`\``
+            : `${q.key.correct.length ? `**${q.key.correct.join(', ')}**: ` : ''}${q.key.answer}`));
         box.append(key);
     }
     if (ev.visual) box.append(visual(ev.visual));

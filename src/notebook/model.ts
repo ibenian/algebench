@@ -26,7 +26,20 @@ export interface SourceRef {
  *  evaluations carry. */
 export interface Visual { diagram?: Record<string, unknown>; animation?: Animation }
 
-export type QuestionKind = 'single' | 'multiple' | 'free';
+export type QuestionKind = 'single' | 'multiple' | 'free' | 'code';
+/** A code-completion question's snippet: its lines, `blanks` the indices of the missing ones (the student writes
+ *  those; the response's `choices` are their lines, in order). */
+export interface CodeBlanks { language: string; lines: string[]; blanks: number[] }
+
+/** The snippet as words for an expert: each missing line marked (with what the student wrote there, when given). */
+export function snippetText(code: CodeBlanks, wrote: readonly string[] = []): string {
+    let k = 0;
+    return code.lines.map((line, i) => {
+        if (!code.blanks.includes(i)) return line;
+        const indent = /^\s*/.exec(line)?.[0] ?? '', n = ++k, w = wrote[n - 1]?.trim();
+        return `${indent}${w ? `${w}   # <- the student's line ${n}` : `[missing line ${n}]`}`;
+    }).join('\n');
+}
 export interface QuestionOption { id: string; text: string; visual?: Visual }
 export interface Question {
     kind: QuestionKind;
@@ -38,6 +51,8 @@ export interface Question {
     reasoning: 'none' | 'optional' | 'required';
     concepts: string[];
     difficulty?: string;
+    /** `code` only: the snippet with its missing lines. */
+    code?: CodeBlanks;
     /** The learning objective and question pattern it was written for (objectives.ts ids); absent on older questions
      *  and on the chat's own. */
     objective?: string;
@@ -187,8 +202,11 @@ export function cellLine(c: Cell, opts: {key?: boolean} = {}): string {
             const q = c.question;
             // What was asked, what the student did and how it went first; then the options and the rest.
             const opts2 = q.options.map(o => `${o.id}) ${clip(o.text, opts.key ? 120 : 60)}${o.visual ? ` [${visualSummary(o.visual)}]` : ''}`).join(' | ');
-            const parts = [`${q.kind === 'free' ? 'free-form' : q.kind === 'multiple' ? 'multiple-choice (select all)' : 'single-choice'} question: ${clip(q.prompt, opts.key ? 400 : 220)}`];
-            if (c.response) parts.push(`student answered: ${c.response.choices.join(', ') || '-'}${c.response.text ? `, reasoning: ${clip(c.response.text, 160)}` : ''}`);
+            const parts = [`${q.kind === 'free' ? 'free-form' : q.kind === 'multiple' ? 'multiple-choice (select all)' : q.kind === 'code' ? 'code-completion' : 'single-choice'} question: ${clip(q.prompt, opts.key ? 400 : 220)}`];
+            if (q.code) parts.push(`snippet (${q.code.language}): ${clip(snippetText(q.code).replace(/\n/g, ' ⏎ '), opts.key ? 600 : 240)}`);
+            if (c.response) parts.push(q.kind === 'code'
+                ? `student wrote: ${c.response.choices.map(l => clip(l, 100)).join(' | ') || '-'}${c.response.text ? `, reasoning: ${clip(c.response.text, 160)}` : ''}`
+                : `student answered: ${c.response.choices.join(', ') || '-'}${c.response.text ? `, reasoning: ${clip(c.response.text, 160)}` : ''}`);
             else parts.push('not answered yet');
             if (c.evaluation) parts.push(`evaluation: ${c.evaluation.verdict} (${c.evaluation.score.toFixed(2)}): ${clip(c.evaluation.feedback, 200)}`);
             if (c.attempts?.length) parts.push(`earlier attempts: ${c.attempts.map(a => `${a.response.choices.join(', ') || '-'} ${a.evaluation.verdict}`).join('; ')}`);

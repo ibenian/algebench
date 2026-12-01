@@ -41360,6 +41360,15 @@ function setupStepPlayer() {
 }
 //#endregion
 //#region src/notebook/model.ts
+/** The snippet as words for an expert: each missing line marked (with what the student wrote there, when given). */
+function snippetText(code, wrote = []) {
+	let k = 0;
+	return code.lines.map((line, i) => {
+		if (!code.blanks.includes(i)) return line;
+		const indent = /^\s*/.exec(line)?.[0] ?? "", n = ++k, w = wrote[n - 1]?.trim();
+		return `${indent}${w ? `${w}   # <- the student's line ${n}` : `[missing line ${n}]`}`;
+	}).join("\n");
+}
 var newId$1 = (prefix, now = Date.now()) => `${prefix}-${now.toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 function newNotebook(name, now = Date.now()) {
 	return {
@@ -41496,8 +41505,9 @@ function cellLine(c, opts = {}) {
 		case "question": {
 			const q = c.question;
 			const opts2 = q.options.map((o) => `${o.id}) ${clip$2(o.text, opts.key ? 120 : 60)}${o.visual ? ` [${visualSummary(o.visual)}]` : ""}`).join(" | ");
-			const parts = [`${q.kind === "free" ? "free-form" : q.kind === "multiple" ? "multiple-choice (select all)" : "single-choice"} question: ${clip$2(q.prompt, opts.key ? 400 : 220)}`];
-			if (c.response) parts.push(`student answered: ${c.response.choices.join(", ") || "-"}${c.response.text ? `, reasoning: ${clip$2(c.response.text, 160)}` : ""}`);
+			const parts = [`${q.kind === "free" ? "free-form" : q.kind === "multiple" ? "multiple-choice (select all)" : q.kind === "code" ? "code-completion" : "single-choice"} question: ${clip$2(q.prompt, opts.key ? 400 : 220)}`];
+			if (q.code) parts.push(`snippet (${q.code.language}): ${clip$2(snippetText(q.code).replace(/\n/g, " ⏎ "), opts.key ? 600 : 240)}`);
+			if (c.response) parts.push(q.kind === "code" ? `student wrote: ${c.response.choices.map((l) => clip$2(l, 100)).join(" | ") || "-"}${c.response.text ? `, reasoning: ${clip$2(c.response.text, 160)}` : ""}` : `student answered: ${c.response.choices.join(", ") || "-"}${c.response.text ? `, reasoning: ${clip$2(c.response.text, 160)}` : ""}`);
 			else parts.push("not answered yet");
 			if (c.evaluation) parts.push(`evaluation: ${c.evaluation.verdict} (${c.evaluation.score.toFixed(2)}): ${clip$2(c.evaluation.feedback, 200)}`);
 			if (c.attempts?.length) parts.push(`earlier attempts: ${c.attempts.map((a) => `${a.response.choices.join(", ") || "-"} ${a.evaluation.verdict}`).join("; ")}`);
@@ -41641,6 +41651,7 @@ var SPEECH_LINES = {
 	incorrect: "Not quite.",
 	question: "Question. {prompt}",
 	selectAll: "Select all that apply.",
+	completeCode: "Complete the missing code.",
 	option: "Option {id}.",
 	optionText: "Option {id}: {text}.",
 	youAsked: "You asked: {text}",
@@ -41696,7 +41707,7 @@ function cellSpeech(c, part = "all", say = sayEnglish) {
 			const ev = c.evaluation ? `${say(c.evaluation.verdict)}\n\n${feedbackBody(c.evaluation.feedback)}` : "";
 			if (part === "evaluation") return ev;
 			const q = c.question;
-			const ask = q.kind === "multiple" ? say("selectAll") : "";
+			const ask = q.kind === "multiple" ? say("selectAll") : q.kind === "code" ? say("completeCode") : "";
 			const options = q.options.map((o) => o.text ? say("optionText", {
 				id: o.id,
 				text: o.text
@@ -48350,6 +48361,14 @@ var p = (objective, id, name, instruction, example, criterion) => ({
 	example,
 	...criterion ? { criterion } : {}
 });
+/** The patterns whose activity is writing the key line: code completion suits them. */
+var CODE_COMPLETION = /* @__PURE__ */ new Set([
+	"invariant_reasoning.reconstruct",
+	"invariant_reasoning.broken_invariant",
+	"conceptual_transfer.missing_insight",
+	"misconception_detection.incorrect_solution",
+	"complexity_analysis.improvement"
+]);
 var OBJECTIVES = [
 	{
 		id: "pattern_recognition",
@@ -48450,6 +48469,7 @@ var OBJECTIVES = [
 		]
 	}
 ];
+for (const ob of OBJECTIVES) for (const q of ob.patterns) if (CODE_COMPLETION.has(q.id)) q.answers = ["code"];
 var RANDOM = "random";
 function objectiveById(id) {
 	return OBJECTIVES.find((o) => o.id === id);
@@ -48494,7 +48514,8 @@ function patternBrief(objective, pattern) {
 		`Learning objective: ${objective.name}: ${objective.summary}`,
 		`Question pattern: ${pattern.name}: ${pattern.instruction}`,
 		`Example of the reasoning (guidance only, never to reproduce): ${pattern.example}`,
-		...pattern.criterion ? [`Quality criterion: ${pattern.criterion}`] : []
+		...pattern.criterion ? [`Quality criterion: ${pattern.criterion}`] : [],
+		...pattern.answers?.includes("code") ? ["Code completion fits this pattern: when the subject has code, the question may be kind `code`, the student writing the one or two key lines of a short snippet."] : []
 	].join("\n");
 }
 //#endregion
@@ -48823,6 +48844,7 @@ function nextQuestion(opts = {}) {
 			})),
 			concepts: q.concepts,
 			...q.difficulty ? { difficulty: q.difficulty } : {},
+			...q.code ? { code: q.code } : {},
 			objective: objective.id,
 			pattern: pattern.id,
 			key: {
@@ -48898,6 +48920,7 @@ function questionText(q) {
 	return [
 		q.prompt,
 		q.visual ? `(The question shows: ${visualSummary(q.visual)})` : "",
+		q.code ? `Complete the missing line(s) of this ${q.code.language} snippet:\n${snippetText(q.code)}` : "",
 		...q.options.map((o) => `${o.id}) ${o.text}${o.visual ? ` [shows: ${visualSummary(o.visual)}]` : ""}`),
 		q.kind === "multiple" ? "(Select all that apply.)" : ""
 	].filter(Boolean).join("\n");
@@ -48929,7 +48952,7 @@ function submitAnswer(cellId, choices, text) {
 			answer_key: `Correct: ${q.key.correct.join(", ") || "(written answer)"}\nAnswer: ${q.key.answer}\nCriteria: ${q.key.criteria}`.slice(0, 3900),
 			concepts: labels.slice(0, 3900),
 			concept_ids: q.concepts.slice(0, 20),
-			response: `${choices.length ? `Chose: ${choices.join(", ")}` : "Chose nothing"}${text.trim() ? `\nReasoning: ${text.trim()}` : ""}`.slice(0, 3900),
+			response: (q.code ? `Wrote, in place of the missing line(s):\n${snippetText(q.code, choices)}` : choices.length ? `Chose: ${choices.join(", ")}` : "Chose nothing").concat(text.trim() ? `\nReasoning: ${text.trim()}` : "").slice(0, 3900),
 			...q.visual?.diagram ? { structure: q.visual.diagram } : {}
 		});
 		const animation = animationOf(r.animation, q.visual?.diagram);
@@ -49062,7 +49085,8 @@ async function runNotebookTool(args) {
 	const kind = [
 		"single",
 		"multiple",
-		"free"
+		"free",
+		"code"
 	].includes(String(args.kind)) ? args.kind : "any";
 	const focus = String(args.prompt ?? "").trim().slice(0, 4e3);
 	showNotebook();
@@ -49627,9 +49651,49 @@ function paint$1() {
 		prev = d.el;
 	}
 	if (added) revealCell(added);
+	if (opening) atBottom = true;
+	if (atBottom) jumpToBottom();
 	paintSpeakButtons();
 	if (toRead.length) autoSpeak(toRead);
 	paintPending();
+}
+/** The notebook just opened and is to start at its end (until it has been shown there, or the student scrolls). */
+var atBottom = false;
+var bottomWatch = null;
+/**
+* Jump the cell list to its end, at once (no smooth scroll). A hidden tab has no size yet: the jump waits until the
+* list is shown. Cells that draw late (diagrams, math, colours) grow the list for a moment: it stays at the end while
+* they do, unless the student scrolls away.
+*/
+function jumpToBottom() {
+	const jump = () => {
+		list.scrollTo({
+			top: list.scrollHeight,
+			behavior: "instant"
+		});
+	};
+	bottomWatch?.disconnect();
+	let last = -1, settling = 0;
+	const settle = () => {
+		if (!atBottom) return;
+		if (!list.clientHeight) return;
+		if (last >= 0 && list.scrollTop < last - 4) {
+			stop();
+			return;
+		}
+		jump();
+		last = list.scrollTop;
+		if (!settling) settling = window.setTimeout(stop, 1500);
+	};
+	const stop = () => {
+		atBottom = false;
+		bottomWatch?.disconnect();
+		bottomWatch = null;
+	};
+	bottomWatch = new ResizeObserver(settle);
+	bottomWatch.observe(list);
+	for (const cell of list.children) bottomWatch.observe(cell);
+	requestAnimationFrame(() => requestAnimationFrame(settle));
 }
 /** Scroll the cell list so `el` (a cell, or a part of one: an evaluation) shows whole (its top, when it is taller than
 *  the list), once it has its size. */
@@ -49850,6 +49914,60 @@ function code(source, language, path) {
 	}).then((tokens) => lines.forEach((l, i) => paintTokens(l, lineTokens(tokens, i + 1))), () => void 0);
 	return pre;
 }
+/** A code-completion snippet: its lines coloured as the Code panel's, a one-line input in place of each missing line
+*  (indented as the line would be). `lines` holds what is written, by missing line; Enter submits. */
+function codeBlanks(code, lines, locked, changed, enter) {
+	const pre = h("pre", "nb-code nb-code-q");
+	const shown = [];
+	let k = 0;
+	code.lines.forEach((line, i) => {
+		if (!code.blanks.includes(i)) {
+			const l = h("code", "nb-code-line", line);
+			pre.append(l, "\n");
+			shown.push(l);
+			return;
+		}
+		const n = k++;
+		const row = h("span", "nb-code-blank-row");
+		row.append(h("span", "nb-code-indent", /^\s*/.exec(line)?.[0] ?? ""));
+		const input = h("input", "nb-code-blank");
+		input.type = "text";
+		input.spellcheck = false;
+		input.autocomplete = "off";
+		input.value = lines[n] ?? "";
+		input.disabled = locked;
+		input.placeholder = code.blanks.length > 1 ? `missing line ${n + 1}` : "missing line";
+		input.setAttribute("aria-label", input.placeholder);
+		input.addEventListener("input", () => {
+			lines[n] = input.value;
+			changed();
+		});
+		input.addEventListener("keydown", (e) => {
+			if (e.key === "Enter") {
+				e.preventDefault();
+				enter();
+				return;
+			}
+			if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+			const inputs = [...pre.querySelectorAll(".nb-code-blank")];
+			const to = inputs[inputs.indexOf(input) + (e.key === "ArrowUp" ? -1 : 1)];
+			if (!to) return;
+			e.preventDefault();
+			const col = Math.min(input.selectionStart ?? 0, to.value.length);
+			to.focus();
+			to.setSelectionRange(col, col);
+		});
+		row.append(input);
+		pre.append(row);
+		shown.push(h("code"));
+	});
+	const source = code.lines.map((l, i) => code.blanks.includes(i) ? "" : l).join("\n");
+	highlightCode({
+		language: code.language,
+		source
+	}).then((tokens) => shown.forEach((l, i) => paintTokens(l, lineTokens(tokens, i + 1))), () => void 0);
+	return pre;
+}
 function drawQuestion(body, c) {
 	const q = c.question;
 	const answered = !!c.evaluation, evaluating = busyOps().has(`eval:${c.id}`);
@@ -49859,12 +49977,12 @@ function drawQuestion(body, c) {
 		text: c.response?.text ?? ""
 	};
 	const meta = [
-		q.kind === "single" ? "One answer" : q.kind === "multiple" ? "Select all that apply" : "Written answer",
+		q.kind === "single" ? "One answer" : q.kind === "multiple" ? "Select all that apply" : q.kind === "code" ? "Complete the code" : "Written answer",
 		objectiveById(q.objective)?.name,
 		q.difficulty
 	].filter(Boolean).join(" · ");
 	const patternName = patternById(q.pattern)?.name;
-	const optionsText = q.options.map((o) => `${o.id}) ${o.text}`).join("; ");
+	const optionsText = q.options.map((o) => `${o.id}) ${o.text}`).join("; ") || (q.code ? `the ${q.code.language} snippet to complete:\n${snippetText(q.code)}\n` : "");
 	const metaRow = h("div", "nb-q-meta");
 	const metaText = h("span", "", meta);
 	if (patternName) metaText.title = `Question pattern: ${patternName}`;
@@ -49879,8 +49997,17 @@ function drawQuestion(body, c) {
 		submitAnswer(c.id, draft.choices, draft.text);
 	});
 	const ready = () => {
-		submit.disabled = locked || (q.kind === "free" ? !draft.text.trim() : !draft.choices.length) || q.reasoning === "required" && !draft.text.trim();
+		submit.disabled = locked || (q.kind === "free" ? !draft.text.trim() : q.code ? q.code.blanks.some((_, n) => !draft.choices[n]?.trim()) : !draft.choices.length) || q.reasoning === "required" && !draft.text.trim();
 	};
+	if (q.code) {
+		draft.choices = q.code.blanks.map((_, n) => draft.choices[n] ?? "");
+		body.append(codeBlanks(q.code, draft.choices, locked, () => {
+			drafts.set(c.id, draft);
+			ready();
+		}, () => {
+			if (!submit.disabled) submit.click();
+		}));
+	}
 	if (q.options.length) {
 		const opts = h("div", `nb-options${q.options.some((o) => o.visual) ? " visual" : ""}`);
 		opts.setAttribute("role", q.kind === "multiple" ? "group" : "radiogroup");
@@ -49960,7 +50087,7 @@ function drawQuestion(body, c) {
 	box.append(head, markdown(feedbackBody(ev.feedback)));
 	if (q.key.answer) {
 		const key = h("details", "nb-key");
-		key.append(h("summary", "", "The reference answer"), markdown(`${q.key.correct.length ? `**${q.key.correct.join(", ")}**: ` : ""}${q.key.answer}`));
+		key.append(h("summary", "", "The reference answer"), markdown(q.code ? `\`\`\`${q.code.language}\n${q.key.answer.replace(/^\s*```[\w+#.-]*\n?|\n?```\s*$/g, "")}\n\`\`\`` : `${q.key.correct.length ? `**${q.key.correct.join(", ")}**: ` : ""}${q.key.answer}`));
 		box.append(key);
 	}
 	if (ev.visual) box.append(visual(ev.visual));
