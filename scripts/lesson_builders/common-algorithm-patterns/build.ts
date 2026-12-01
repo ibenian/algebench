@@ -2231,8 +2231,44 @@ function fastSlowProofStep(nums: number[]) {
         }],
     };
 }
+/**
+ * The Structure diagram: nums read as pointers, index i to nums[i]. Drawn as a graph it is a rho: a tail from 0 into
+ * a loop. Two arrows end at the duplicate (two indices hold it), so it is where the loop is entered; the pointers
+ * meet somewhere on the loop.
+ */
+const FAST_SLOW_DIAGRAM = (() => {
+    const nums = fsNums, { path, cycle, entrance } = rhoShape(nums);
+    let slow = 0, fast = 0;
+    do { slow = nums[slow]!;fast = nums[nums[fast]!]!; } while (slow !== fast);
+    const meet = slow, into = nums.flatMap((v, i) => v === entrance ? [i] : []);
+    const inLoop = (i: number) => cycle.includes(i);
+    return {
+        title: `find_duplicate(nums): i → nums[i] is a tail into a loop`,
+        gap: 'lg',
+        given: ['nums'],
+        items: [
+            { kind: 'array', id: 'nums', label: 'nums', labelAt: 'left', items: nums.map((v, i) => ({ id: `n${i}`, value: v,
+                ...(v === entrance ? { tone: 'good' } : {}) })) },
+            // In walk order (the tail, then the loop), in a row: the loop's way back arcs over it.
+            { kind: 'graph', id: 'g', label: 'index → nums[index]', directed: true, layout: 'row',
+                nodes: [...path, ...cycle, ...nums.map((_, i) => i).filter(i => !path.includes(i) && !cycle.includes(i))].map(i => ({ id: String(i), ...(i === entrance ? { tone: 'good' } : i === meet ? { tone: 'accent' } : inLoop(i) ? { tone: 'info' } : {}) })),
+                edges: nums.map((v, i) => [String(i), String(v)]) },
+        ],
+        pointers: [
+            { id: 'start', to: 'g.0', label: 'start', side: 'bottom', tone: 'muted' },
+            { id: 'meet', to: `g.${meet}`, label: 'phase 1 meets', side: 'bottom', tone: 'accent' },
+        ],
+        links: [{ id: 'dup', from: into.map(i => `nums.n${i}`), to: `g.${entrance}`, line: 'dotted', tone: 'good', label: `${entrance} twice: the loop's entrance` }],
+        highlights: [
+            { targets: cycle.map(i => `g.${i}-${nums[i]}`), tone: 'info' },
+            { targets: into.map(i => `g.${i}-${entrance}`), tone: 'good' },
+        ],
+        // (A caption holds at most 160 characters.)
+        caption: `${[...path, ...cycle, entrance].join(' → ')}: the tail enters the loop at ${entrance}, the value two indices hold. Phase 2 walks there.`,
+    };
+})();
 pattern({
-    id: 'fast-slow', title: 'Tortoise and hare (fast & slow pointers)', file: 'fast_slow.py', source: FAST_SLOW_SOURCE,
+    id: 'fast-slow', title: 'Tortoise and hare (fast & slow pointers)', file: 'fast_slow.py', source: FAST_SLOW_SOURCE, structure: FAST_SLOW_DIAGRAM,
     runTitle: 'Find the duplicate number (find_duplicate)',
     input: { nums: fsNums }, trace: fastSlowTrace(fsNums), more: fastSlowProofStep(fsNums),
     sections: [

@@ -4367,6 +4367,78 @@
         {"line": 9, "endLine": 11, "text": "With $A$ the path to the entrance, $B$ the entrance to the meeting point and $C$ the loop length, $A \\equiv -B \\pmod C$: $A$ hops from the meeting point also land on the entrance."},
         {"line": 12, "col": 11, "endCol": 15, "text": "The entrance: two indices point to it, so it is the duplicate."}
       ],
+      "structure": {
+        "title": "find_duplicate(nums): i → nums[i] is a tail into a loop",
+        "gap": "lg",
+        "given": ["nums"],
+        "items": [
+          {
+            "kind": "array",
+            "id": "nums",
+            "label": "nums",
+            "labelAt": "left",
+            "items": [
+              {"id": "n0", "value": 2},
+              {"id": "n1", "value": 6},
+              {"id": "n2", "value": 4},
+              {"id": "n3", "value": 1, "tone": "good"},
+              {"id": "n4", "value": 3},
+              {"id": "n5", "value": 1, "tone": "good"},
+              {"id": "n6", "value": 5}
+            ]
+          },
+          {
+            "kind": "graph",
+            "id": "g",
+            "label": "index → nums[index]",
+            "directed": true,
+            "layout": "row",
+            "nodes": [
+              {"id": "0"},
+              {"id": "2"},
+              {"id": "4"},
+              {"id": "3"},
+              {"id": "1", "tone": "good"},
+              {"id": "6", "tone": "info"},
+              {"id": "5", "tone": "accent"}
+            ],
+            "edges": [
+              ["0", "2"],
+              ["1", "6"],
+              ["2", "4"],
+              ["3", "1"],
+              ["4", "3"],
+              ["5", "1"],
+              ["6", "5"]
+            ]
+          }
+        ],
+        "pointers": [
+          {"id": "start", "to": "g.0", "label": "start", "side": "bottom", "tone": "muted"},
+          {"id": "meet", "to": "g.5", "label": "phase 1 meets", "side": "bottom", "tone": "accent"}
+        ],
+        "links": [
+          {
+            "id": "dup",
+            "from": ["nums.n3", "nums.n5"],
+            "to": "g.1",
+            "line": "dotted",
+            "tone": "good",
+            "label": "1 twice: the loop's entrance"
+          }
+        ],
+        "highlights": [
+          {
+            "targets": ["g.1-6", "g.6-5", "g.5-1"],
+            "tone": "info"
+          },
+          {
+            "targets": ["g.3-1", "g.5-1"],
+            "tone": "good"
+          }
+        ],
+        "caption": "0 → 2 → 4 → 3 → 1 → 6 → 5 → 1: the tail enters the loop at 1, the value two indices hold. Phase 2 walks there."
+      },
       "locations": [
         {"line": 2, "scene": "fast-slow", "step": "run", "snapshot": 0, "label": "Tortoise and hare (fast & slow pointers) · Both pointers start at index 0. Read each value as a pointer to the index it names."},
         {"line": 3, "scene": "fast-slow", "step": "run", "snapshot": 1, "label": "Tortoise and hare (fast & slow pointers) · Phase 1: slow moves one hop, fast moves two, until they meet."},
