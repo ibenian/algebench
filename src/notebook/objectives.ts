@@ -92,6 +92,16 @@ export const OBJECTIVES: LearningObjective[] = [
         p('algorithm_selection', 'reverse_selection', 'Reverse selection',
             'Present an approach and ask for the kinds of problems it is the right choice for.',
             'For what kinds of problems is a union-find structure the natural choice?'),
+        // A multi-select question graded as one solution (the multi-solution rubric lists the valid combinations).
+        p('algorithm_selection', 'solution_composer', 'Solution composer',
+            'Present a problem and, as a `multiple` question, five to seven candidate techniques (hash map, two pointers, '
+            + 'sorting, heap, prefix sum, ...), plausible distractors among them. Ask for the combination that forms the '
+            + 'most efficient valid solution. Grade it: `solutions` lists combinations (the best one, a valid but slower '
+            + 'one, a tempting wrong one) with their cost and score; `correct` is the best combination\'s techniques.',
+            'Find whether any two meeting times overlap. Techniques: sorting, hash map, heap, two pointers, prefix sum, '
+            + 'binary search. (Sorting alone, then one pass over neighbours: O(n log n). Hash map: no help.)',
+            'The selected techniques are judged together, as one solution: a valid but slower combination earns part '
+            + 'of the credit.'),
     ]},
     {id: 'invariant_reasoning', name: 'Invariant reasoning', summary: 'Know what an algorithm keeps true, and why that makes it correct.', patterns: [
         p('invariant_reasoning', 'identify_invariant', 'Identify the invariant',

@@ -42,8 +42,9 @@ class QOption(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     id: str = Field(description="A, B, C, D ...")
-    text: str = Field(default="", description="the option in a few words (may be empty when its diagram is the "
-                                              "option, e.g. a data structure's state)")
+    text: str = Field(default="", description="the option in a few words, as long and as specific as the others "
+                                              "(may be empty when its diagram is the option, e.g. a data structure's "
+                                              "state)")
     why: str = Field(default="", description="hidden until the student answers: why this option is right, or the "
                                              "misconception it stands for, in one sentence")
     score: float = Field(default=-1.0, description="graded questions only (`solutions` given): the credit for choosing "
@@ -114,7 +115,9 @@ class NextQuestionSig(dspy.Signature):
     the prompt says what the snippet does and what to complete, never the missing line itself; `answer` gives the
     missing line(s); `criteria` what makes them correct (any equivalent code counts: other names, spacing, an
     equivalent expression). Options: three to five, plausible, each wrong one
-    built on a real misconception. The options are shuffled and lettered again after you write them, so the prompt,
+    built on a real misconception. Nothing may single the right one out, read aloud or on screen: all alike in length,
+    form and detail (no option is an explanation where the others are short claims), none echoing the prompt's words,
+    no absolute word ("always", "never") only in the wrong ones. The explanation belongs in `why` and `answer`. The options are shuffled and lettered again after you write them, so the prompt,
     `answer` and `criteria` never refer to an option (no letter, no position): what is particular to an option goes in
     its own `why`. When options are states of a data structure, give each option its own diagram (`shapes` owned by the
     option's id) and keep its text short.

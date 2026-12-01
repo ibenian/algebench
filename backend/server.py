@@ -55,6 +55,11 @@ from backend.semantic_graph import SemanticGraphService
 from backend.util.model_errors import model_error_message
 from backend.util import reply_language
 from backend.experts.participants import voice_style
+
+#: Every spoken text's last instruction, for the model that voices it (perform mode rewrites it in character; the
+#: speech model reads it). The style stays free; only the answer to a question in it is never given.
+SPEAK_ONLY_THE_TEXT = ("If the text asks a question or lists options, never answer it and never say or hint which "
+                       "option is right.")
 from backend.semantic_graph.preprocessor import LaTeXPreprocessor, ends_with_command
 from backend.semantic_graph.constants import _DOT_ACCENT_ORDERS
 from backend.gemini_sampling import (CHAT_MAX_OUTPUT_TOKENS, gemini_temperature,
@@ -2836,7 +2841,9 @@ def create_app(initial_scene_path=None, debug=False, skip_tour=None,
         # The request's language as pronunciation guidance; read here, while the request's context is current.
         # The speaker's own style (the learner's words, on top of its character) joins the server's.
         own_style = voice_style(req.style)   # how it sounds: its turn-taking ("Jumps in") is not the voice's
-        tts_style = reply_language.tts_style(" ".join(filter(None, [tts_stream_kwargs.get('style'), own_style])) or None)
+        # Whoever voices it (a performing character rewriting it, or the live model reading it) says only what the
+        # text says: a quiz question read aloud must not be answered, nor its right option hinted at.
+        tts_style = reply_language.tts_style(" ".join(filter(None, [tts_stream_kwargs.get('style'), own_style, SPEAK_ONLY_THE_TEXT])))
         wav_kwargs = {**tts_stream_kwargs, **({'style': tts_style} if tts_style else {})}
 
         if req.mode == 'perform':

@@ -59,6 +59,13 @@ test('Pattern in disguise asks for a new problem that hides its pattern, and a k
     assert.match(q.criterion ?? '', /maps the new problem onto it/);
 });
 
+test('Solution composer asks for a graded multi-select of techniques under Algorithm selection', () => {
+    const q = patternById('algorithm_selection.solution_composer')!;
+    assert.ok(objectiveById('algorithm_selection')!.patterns.includes(q));
+    assert.match(q.instruction, /as a `multiple` question/);
+    assert.match(q.instruction, /`solutions` lists combinations/);
+});
+
 test('the brief names the objective and pattern and marks the example as guidance', () => {
     const p = patternById('complexity_analysis.amortized')!;
     const brief = patternBrief(objectiveById('complexity_analysis')!, p);
