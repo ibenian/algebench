@@ -167,6 +167,14 @@ id, a name, an instruction, a one-shot example and, where it helps, a quality cr
   when the subject has code. The handler keeps a snippet with one or two missing lines, else asks in words. The
   response's `choices` are the written lines; the evaluator judges them by what they do in the snippet, so
   equivalent code counts.
+- **Several valid solutions.** Most questions have one right answer and are scored right or wrong. When a question
+  asks for an approach that several valid approaches meet with different efficiency, the question expert grades it:
+  `solutions` lists the known approaches (complexity, verdict optimal / suboptimal / incorrect, a score it sets for
+  the question), and in a choice question each option carries its `score` (its credit). The rubric goes into the
+  evaluator's key as a guide: the evaluator judges correctness and efficiency apart (`correctness`, `efficiency`),
+  scores an approach the rubric doesn't list on its merits, judges chosen options together as one solution, and points
+  a suboptimal answer at its cost without naming the better approach. A correct but suboptimal answer shows (and is
+  said) as "Correct · not optimal" with its score; the reference answer lists the rubric.
 - **Choice:** the footer's selector (beside the scope) picks an objective or 🎲 Random, kept per viewer. Random takes
   the objective least used in the last dozen questions, never the previous one, and weights dry-run lower so it
   doesn't dominate. The pattern is the objective's one used longest ago. Both are plain functions of the notebook's

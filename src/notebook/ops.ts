@@ -17,7 +17,7 @@ import { shownDiagram } from '/structure/ask-message.js';
 import {
     appendCell, chatQuestion, deleteCell, fitLines, snippetText, newId, newNotebook, notebookChatContext, questionHistoryText, renameNotebook, setWorkingCell, shapesByOwner,
     updateCell, visualFromShapes, visualSummary, workingContextText,
-    type Cell, type Evaluation, type NewCell, type Notebook, type NotebookChatContext, type NotebookToolArgs, type Question, type SourceRef, type Visual,
+    type Cell, type Evaluation, type NewCell, type Solution, type Notebook, type NotebookChatContext, type NotebookToolArgs, type Question, type SourceRef, type Visual,
 } from './model.js';
 import { applyEvaluation, applyExposure, conceptScores, emptyProgress, progressLines, type ConceptProgress } from './progress.js';
 import { notebookStore, type NotebookStore } from './store.js';
@@ -321,7 +321,7 @@ const visualOf = (shapes: OwnedShape[] | undefined, owner: string, animation?: A
     return diagram || animation ? {...(diagram ? {diagram} : {}), ...(animation ? {animation} : {})} : undefined;
 };
 
-interface QuestionReply { question: {kind: Question['kind']; prompt: string; options: {id: string; text: string; why?: string}[]; correct: string[]; reasoning: Question['reasoning']; answer: string; criteria: string; concepts: string[]; difficulty?: string; code?: Question['code']}; shapes?: OwnedShape[] }
+interface QuestionReply { question: {kind: Question['kind']; prompt: string; options: {id: string; text: string; why?: string; score?: number}[]; rubric?: Solution[]; correct: string[]; reasoning: Question['reasoning']; answer: string; criteria: string; concepts: string[]; difficulty?: string; code?: Question['code']}; shapes?: OwnedShape[] }
 
 /** Generate Next Question: one request; the question is appended and becomes the working cell. */
 export function nextQuestion(opts: {direction?: string; kind?: 'any' | Question['kind']; focus?: string} = {}): Promise<Cell | null> {
@@ -346,7 +346,8 @@ export function nextQuestion(opts: {direction?: string; kind?: 'any' | Question[
         const q = r.question;
         const question: Question = {kind: q.kind, prompt: q.prompt, visual: visualOf(r.shapes, 'question'), reasoning: q.reasoning,
             options: q.options.map(o => ({id: o.id, text: o.text, ...(visualOf(r.shapes, o.id) ? {visual: visualOf(r.shapes, o.id)} : {})})),
-            concepts: q.concepts, ...(q.difficulty ? {difficulty: q.difficulty} : {}), ...(q.code ? {code: q.code} : {}), objective: objective.id, pattern: pattern.id, key: {correct: q.correct, answer: q.answer, criteria: q.criteria, ...(q.options.some(o => o.why) ? {why: Object.fromEntries(q.options.filter(o => o.why).map(o => [o.id, o.why!]))} : {})}};
+            concepts: q.concepts, ...(q.difficulty ? {difficulty: q.difficulty} : {}), ...(q.code ? {code: q.code} : {}), objective: objective.id, pattern: pattern.id, key: {correct: q.correct, answer: q.answer, criteria: q.criteria, ...(q.options.some(o => o.why) ? {why: Object.fromEntries(q.options.filter(o => o.why).map(o => [o.id, o.why!]))} : {}),
+                ...(q.rubric?.length ? {rubric: q.rubric} : {}), ...(q.options.some(o => typeof o.score === 'number') ? {credit: Object.fromEntries(q.options.filter(o => typeof o.score === 'number').map(o => [o.id, o.score!]))} : {})}};
         if (!question.visual) delete question.visual;
         return addCell({type: 'question', question, source: currentSource()}, {working: true});
     });
@@ -378,6 +379,14 @@ export function explain(text: string, opts: {form?: 'explanation' | 'card'; reco
     });
 }
 
+/** A graded question's rubric, for the evaluator: the known approaches (a guide, not every valid answer). */
+function rubricText(q: Question): string {
+    const r = q.key.rubric;
+    if (!r?.length) return '';
+    return `\nGraded: several approaches are valid, scored by efficiency. Known approaches (a guide; judge others on their merits):\n`
+        + r.map(s => `- ${s.approach}${s.complexity ? ` (${s.complexity})` : ''}: ${s.verdict}, score ${s.score}${s.note ? `. ${s.note}` : ''}`).join('\n');
+}
+
 /** The question as the evaluator reads it: the prompt, its diagram, the options with theirs. */
 function questionText(q: Question): string {
     return [q.prompt, q.visual ? `(The question shows: ${visualSummary(q.visual)})` : '',
@@ -386,7 +395,7 @@ function questionText(q: Question): string {
         q.kind === 'multiple' ? '(Select all that apply.)' : ''].filter(Boolean).join('\n');
 }
 
-interface EvaluateReply { verdict: Evaluation['verdict']; score: number; concepts: {id: string; score: number}[]; feedback: string; shapes?: OwnedShape[]; animation?: AnimReply }
+interface EvaluateReply { verdict: Evaluation['verdict']; score: number; concepts: {id: string; score: number}[]; feedback: string; correctness?: Evaluation['correctness']; efficiency?: Evaluation['efficiency']; shapes?: OwnedShape[]; animation?: AnimReply }
 
 /** Submit Answer: the response is saved, then evaluated in one request; the evaluation is kept in the cell and the
  *  assessed concepts' progress is updated (once per evaluation). */
@@ -400,7 +409,7 @@ export function submitAnswer(cellId: string, choices: string[], text: string): P
         const q = cell.question;
         const labels = q.concepts.map(id => `${id}: ${knowledgeStore.getNode(id)?.data.label ?? id}`).join('\n');
         const r = await call<EvaluateReply>('notebook_evaluate', {
-            question: questionText(q).slice(0, 7900), answer_key: `Correct: ${q.key.correct.join(', ') || '(written answer)'}\nAnswer: ${q.key.answer}\nCriteria: ${q.key.criteria}${q.key.why ? `\nEach option:\n${Object.entries(q.key.why).map(([id, w]) => `${id}) ${w}`).join('\n')}` : ''}`.slice(0, 3900),
+            question: questionText(q).slice(0, 7900), answer_key: `Correct: ${q.key.correct.join(', ') || '(written answer)'}\nAnswer: ${q.key.answer}\nCriteria: ${q.key.criteria}${q.key.why ? `\nEach option:\n${Object.entries(q.key.why).map(([id, w]) => `${id}) ${q.key.credit?.[id] !== undefined ? `[credit ${q.key.credit[id]}] ` : ''}${w}`).join('\n')}` : ''}${rubricText(q)}`.slice(0, 3900),
             concepts: labels.slice(0, 3900), concept_ids: q.concepts.slice(0, 20),
             response: (q.code ? `Wrote, in place of the missing line(s):\n${snippetText(q.code, choices)}`
                 : choices.length ? `Chose: ${choices.join(', ')}` : 'Chose nothing').concat(text.trim() ? `\nReasoning: ${text.trim()}` : '').slice(0, 3900),
@@ -408,6 +417,7 @@ export function submitAnswer(cellId: string, choices: string[], text: string): P
         });
         const animation = animationOf(r.animation, q.visual?.diagram);
         const evaluation: Evaluation = {id: newId('ev'), score: r.score, verdict: r.verdict, feedback: r.feedback, concepts: r.concepts, at: Date.now(),
+            ...(r.correctness ? {correctness: r.correctness} : {}), ...(r.efficiency ? {efficiency: r.efficiency} : {}),
             ...(visualOf(r.shapes, 'feedback', animation) ? {visual: visualOf(r.shapes, 'feedback', animation)} : {})};
         await mutate(nbId, nb => updateCell(nb, cellId, c => c.type === 'question' ? {...c, evaluation} : c));
         for (const s of conceptScores(q.concepts, evaluation.concepts, evaluation.score)) await updateProgress([s.id], p => applyEvaluation(p, evaluation.id, s.score, evaluation.at));

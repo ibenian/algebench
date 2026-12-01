@@ -41686,6 +41686,7 @@ var SPEECH_LINES = {
 	correct: "Correct.",
 	partial: "Partly right.",
 	incorrect: "Not quite.",
+	correctSlow: "Correct, but not the most efficient way.",
 	question: "Question. {prompt}",
 	selectAll: "Select all that apply.",
 	completeCode: "Complete the missing code.",
@@ -41741,7 +41742,8 @@ function cellSpeech(c, part = "all", say = sayEnglish) {
 		case "text": return [c.title ? `${c.title}.` : "", c.markdown].filter(Boolean).join("\n\n");
 		case "card": return `${say("cheatSheet", { title: c.title })}\n\n${c.markdown}`;
 		case "question": {
-			const ev = c.evaluation ? `${say(c.evaluation.verdict)}\n\n${feedbackBody(c.evaluation.feedback)}` : "";
+			const e = c.evaluation;
+			const ev = e ? `${say(e.correctness === "correct" && e.efficiency === "suboptimal" ? "correctSlow" : e.verdict)}\n\n${feedbackBody(e.feedback)}` : "";
 			if (part === "evaluation") return ev;
 			const q = c.question;
 			const ask = q.kind === "multiple" ? say("selectAll") : q.kind === "code" ? say("completeCode") : "";
@@ -48938,7 +48940,9 @@ function nextQuestion(opts = {}) {
 				correct: q.correct,
 				answer: q.answer,
 				criteria: q.criteria,
-				...q.options.some((o) => o.why) ? { why: Object.fromEntries(q.options.filter((o) => o.why).map((o) => [o.id, o.why])) } : {}
+				...q.options.some((o) => o.why) ? { why: Object.fromEntries(q.options.filter((o) => o.why).map((o) => [o.id, o.why])) } : {},
+				...q.rubric?.length ? { rubric: q.rubric } : {},
+				...q.options.some((o) => typeof o.score === "number") ? { credit: Object.fromEntries(q.options.filter((o) => typeof o.score === "number").map((o) => [o.id, o.score])) } : {}
 			}
 		};
 		if (!question.visual) delete question.visual;
@@ -49004,6 +49008,12 @@ function explain(text, opts = {}) {
 		return main;
 	});
 }
+/** A graded question's rubric, for the evaluator: the known approaches (a guide, not every valid answer). */
+function rubricText(q) {
+	const r = q.key.rubric;
+	if (!r?.length) return "";
+	return `\nGraded: several approaches are valid, scored by efficiency. Known approaches (a guide; judge others on their merits):\n` + r.map((s) => `- ${s.approach}${s.complexity ? ` (${s.complexity})` : ""}: ${s.verdict}, score ${s.score}${s.note ? `. ${s.note}` : ""}`).join("\n");
+}
 /** The question as the evaluator reads it: the prompt, its diagram, the options with theirs. */
 function questionText(q) {
 	return [
@@ -49038,7 +49048,7 @@ function submitAnswer(cellId, choices, text) {
 		const labels = q.concepts.map((id) => `${id}: ${knowledgeStore.getNode(id)?.data.label ?? id}`).join("\n");
 		const r = await call("notebook_evaluate", {
 			question: questionText(q).slice(0, 7900),
-			answer_key: `Correct: ${q.key.correct.join(", ") || "(written answer)"}\nAnswer: ${q.key.answer}\nCriteria: ${q.key.criteria}${q.key.why ? `\nEach option:\n${Object.entries(q.key.why).map(([id, w]) => `${id}) ${w}`).join("\n")}` : ""}`.slice(0, 3900),
+			answer_key: `Correct: ${q.key.correct.join(", ") || "(written answer)"}\nAnswer: ${q.key.answer}\nCriteria: ${q.key.criteria}${q.key.why ? `\nEach option:\n${Object.entries(q.key.why).map(([id, w]) => `${id}) ${q.key.credit?.[id] !== void 0 ? `[credit ${q.key.credit[id]}] ` : ""}${w}`).join("\n")}` : ""}${rubricText(q)}`.slice(0, 3900),
 			concepts: labels.slice(0, 3900),
 			concept_ids: q.concepts.slice(0, 20),
 			response: (q.code ? `Wrote, in place of the missing line(s):\n${snippetText(q.code, choices)}` : choices.length ? `Chose: ${choices.join(", ")}` : "Chose nothing").concat(text.trim() ? `\nReasoning: ${text.trim()}` : "").slice(0, 3900),
@@ -49052,6 +49062,8 @@ function submitAnswer(cellId, choices, text) {
 			feedback: r.feedback,
 			concepts: r.concepts,
 			at: Date.now(),
+			...r.correctness ? { correctness: r.correctness } : {},
+			...r.efficiency ? { efficiency: r.efficiency } : {},
 			...visualOf(r.shapes, "feedback", animation) ? { visual: visualOf(r.shapes, "feedback", animation) } : {}
 		};
 		await mutate(nbId, (nb) => updateCell(nb, cellId, (c) => c.type === "question" ? {
@@ -50213,7 +50225,8 @@ function drawQuestion(body, c) {
 	const box = h("div", `nb-eval ${ev.verdict}`);
 	const head = h("div", "nb-eval-head");
 	const chose = c.response?.choices.join(", ") || "nothing";
-	head.append(h("span", "nb-verdict", ev.verdict === "correct" ? "✓ Correct" : ev.verdict === "partial" ? "◐ Partly right" : "✗ Not quite"), h("span", "nb-score", `${Math.round(ev.score * 100)}%`), makeAiAskButton("ai-ask-btn nb-eval-ask", "Ask AI about your answer", () => ({
+	const validSlow = ev.correctness === "correct" && ev.efficiency === "suboptimal";
+	head.append(h("span", "nb-verdict", validSlow ? "✓ Correct · not optimal" : ev.verdict === "correct" ? "✓ Correct" : ev.verdict === "partial" ? "◐ Partly right" : "✗ Not quite"), h("span", "nb-score", `${Math.round(ev.score * 100)}%`), makeAiAskButton("ai-ask-btn nb-eval-ask", "Ask AI about your answer", () => ({
 		text: `About my answer to the notebook question "${q.prompt}"${optionsText ? ` (options: ${optionsText})` : ""}: I chose ${chose}${c.response?.text ? ` and reasoned: "${c.response.text}"` : ""}. It was evaluated ${ev.verdict}: ${ev.feedback} Explain my answer further: where my thinking went right or wrong.`,
 		display: "Explain my answer further"
 	})));
@@ -50231,8 +50244,14 @@ function drawQuestion(body, c) {
 	box.append(head, markdown(feedbackBody(ev.feedback)));
 	if (q.key.answer) {
 		const key = h("details", "nb-key");
-		key.append(h("summary", "", "The reference answer"), markdown(q.code ? `\`\`\`${q.code.language}\n${q.key.answer.replace(/^\s*```[\w+#.-]*\n?|\n?```\s*$/g, "")}\n\`\`\`` : `${q.key.correct.length ? `**${q.key.correct.join(", ")}**: ` : ""}${q.key.answer}` + (q.key.why ? `\n\n${q.options.filter((o) => q.key.why?.[o.id]).map((o) => `- **${o.id}**: ${q.key.why[o.id]}`).join("\n")}` : "")));
+		key.append(h("summary", "", "The reference answer"), markdown(q.code ? `\`\`\`${q.code.language}\n${q.key.answer.replace(/^\s*```[\w+#.-]*\n?|\n?```\s*$/g, "")}\n\`\`\`` : `${q.key.correct.length ? `**${q.key.correct.join(", ")}**: ` : ""}${q.key.answer}` + (q.key.why ? `\n\n${q.options.filter((o) => q.key.why?.[o.id]).map((o) => `- **${o.id}**${q.key.credit?.[o.id] !== void 0 ? ` (${Math.round(q.key.credit[o.id] * 100)}%)` : ""}: ${q.key.why[o.id]}`).join("\n")}` : "")));
 		box.append(key);
+	}
+	if (q.key.rubric?.length) {
+		const alts = h("details", "nb-key nb-alternatives");
+		const icon = (v) => v === "optimal" ? "★" : v === "suboptimal" ? "✓" : "✗";
+		alts.append(h("summary", "", `Alternative solutions (${q.key.rubric.length})`), markdown(q.key.rubric.map((s) => `- ${icon(s.verdict)} **${s.approach}** · ${s.complexity || "–"} · **${Math.round(s.score * 100)}%**${s.note ? `  \n  ${s.note}` : ""}`).join("\n") + "\n\n★ the most efficient · ✓ correct but slower · ✗ wrong in general"));
+		box.append(alts);
 	}
 	if (ev.visual) box.append(visual(ev.visual));
 	const acts = h("div", "nb-eval-actions");

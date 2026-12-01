@@ -9,7 +9,7 @@ import pytest
 
 from backend.experts.handlers.notebook import handler as h
 from backend.experts.handlers.notebook.models import NotebookEvaluateRequest, NotebookExplainRequest, NotebookQuestionRequest
-from backend.experts.modules.notebook.signature import EVALUATE_FIELDS, EXPLAIN_FIELDS, QUESTION_FIELDS, ConceptScore, QOption, VisualShape
+from backend.experts.modules.notebook.signature import EVALUATE_FIELDS, EXPLAIN_FIELDS, QUESTION_FIELDS, ConceptScore, QOption, Solution, VisualShape
 from backend.experts.modules.structure_animation.intent import StructureAnimation
 from backend.experts.modules.structure_animation.signature import AnimShape, AnimStep
 
@@ -174,3 +174,41 @@ def test_over_many_questions_the_right_answer_lands_on_every_letter():
         h._shuffle_options(q, [], rng)
         seen.add(q["correct"][0])
     assert seen == set("ABCD")
+
+
+def test_a_graded_question_keeps_its_rubric_and_each_options_credit_which_moves_with_it(stub):
+    stub.program("next_question", SimpleNamespace(
+        question_kind="single", prompt="Count the subarrays summing to K (negatives allowed). Which approach?",
+        options=[QOption(id="A", text="prefix sums + hash map", why="O(n)", score=1),
+                 QOption(id="B", text="every start, running sum", why="O(n^2) but right", score=0.6),
+                 QOption(id="C", text="sliding window", why="breaks with negatives", score=0)],
+        correct="", reasoning="optional", answer="Prefix sums with a count of each.", criteria="names the prefix relation",
+        concepts="", difficulty="medium", shapes=[],
+        solutions=[Solution(approach="prefix sum + hash map", complexity="O(n)", verdict="optimal", score=1),
+                   Solution(approach="brute force with running sum", complexity="O(n^2)", verdict="suboptimal", score=0.6),
+                   Solution(approach="sliding window", complexity="O(n)", verdict="wrong", score=0, note="fails with negatives")]))
+    q = h.notebook_question(NotebookQuestionRequest())["result"]["question"]
+    credit = {o["text"]: o["score"] for o in q["options"]}
+    assert credit == {"prefix sums + hash map": 1.0, "every start, running sum": 0.6, "sliding window": 0.0}
+    # No `correct` given: the best-scoring option is the right one, wherever the shuffle put it.
+    assert q["correct"] == [next(o["id"] for o in q["options"] if o["text"] == "prefix sums + hash map")]
+    assert [(s["approach"], s["verdict"], s["score"]) for s in q["rubric"]] == [
+        ("prefix sum + hash map", "optimal", 1.0), ("brute force with running sum", "suboptimal", 0.6), ("sliding window", "suboptimal", 0.0)]
+
+
+def test_a_question_with_one_right_answer_has_no_rubric_and_no_credits(stub):
+    stub.program("next_question", SimpleNamespace(question_kind="single", prompt="Which?", options=[QOption(id="A", text="x", score=0.5),
+                 QOption(id="B", text="y")], correct="A", reasoning="none", answer="", criteria="", concepts="", difficulty="", shapes=[], solutions=[]))
+    q = h.notebook_question(NotebookQuestionRequest())["result"]["question"]
+    assert "rubric" not in q and all("score" not in o for o in q["options"])
+
+
+def test_an_evaluation_tells_correctness_and_efficiency_apart(stub):
+    stub.program("evaluate", SimpleNamespace(verdict="partial", score=0.6, feedback="Right, but it redoes work.", concept_scores=[],
+                                             shapes=[], animate="", correctness="Correct", efficiency="suboptimal"))
+    r = h.notebook_evaluate(NotebookEvaluateRequest(question="Q", answer_key="K", response="brute force"))["result"]
+    assert (r["verdict"], r["score"], r["correctness"], r["efficiency"]) == ("partial", 0.6, "correct", "suboptimal")
+    stub.program("evaluate", SimpleNamespace(verdict="correct", score=1, feedback="Yes.", concept_scores=[], shapes=[], animate="",
+                                             correctness="correct", efficiency="none"))
+    r = h.notebook_evaluate(NotebookEvaluateRequest(question="Q", answer_key="K", response="a"))["result"]
+    assert "efficiency" not in r

@@ -17,6 +17,7 @@ export const SPEECH_LINES = {
     correct: 'Correct.',
     partial: 'Partly right.',
     incorrect: 'Not quite.',
+    correctSlow: 'Correct, but not the most efficient way.',
     question: 'Question. {prompt}',
     selectAll: 'Select all that apply.',
     completeCode: 'Complete the missing code.',
@@ -77,7 +78,8 @@ export function cellSpeech(c: Cell, part: SpeechPart = 'all', say: SpeechSay = s
         case 'text': return [c.title ? `${c.title}.` : '', c.markdown].filter(Boolean).join('\n\n');
         case 'card': return `${say('cheatSheet', {title: c.title})}\n\n${c.markdown}`;
         case 'question': {
-            const ev = c.evaluation ? `${say(c.evaluation.verdict)}\n\n${feedbackBody(c.evaluation.feedback)}` : '';
+            const e = c.evaluation;
+            const ev = e ? `${say(e.correctness === 'correct' && e.efficiency === 'suboptimal' ? 'correctSlow' : e.verdict)}\n\n${feedbackBody(e.feedback)}` : '';
             if (part === 'evaluation') return ev;
             const q = c.question;
             const ask = q.kind === 'multiple' ? say('selectAll') : q.kind === 'code' ? say('completeCode') : '';

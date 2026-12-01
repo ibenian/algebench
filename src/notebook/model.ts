@@ -58,8 +58,12 @@ export interface Question {
     objective?: string;
     pattern?: string;
     /** The answer key: never drawn before the question is evaluated, sent only to the evaluator. */
-    key: {correct: string[]; answer: string; criteria: string; /** By option id: why it is right, or the misconception it stands for. */ why?: Record<string, string>};
+    key: {correct: string[]; answer: string; criteria: string; /** By option id: why it is right, or the misconception it stands for. */ why?: Record<string, string>;
+        /** A graded question (several valid approaches): the known ones with their scores, and each option's credit. */
+        rubric?: Solution[]; credit?: Record<string, number>};
 }
+/** One known approach to a graded question (backend Solution): a guide for the evaluator, not every valid answer. */
+export interface Solution { approach: string; complexity: string; verdict: 'optimal' | 'suboptimal' | 'incorrect'; score: number; note: string }
 export interface Response { choices: string[]; text: string; at: number }
 export type Verdict = 'correct' | 'partial' | 'incorrect';
 export interface Evaluation {
@@ -70,6 +74,9 @@ export interface Evaluation {
     feedback: string;
     /** Each assessed concept's own score, 0..1. */
     concepts: {id: string; score: number}[];
+    /** A graded question's answer: does it solve the problem, and is it the best way (absent: not assessed). */
+    correctness?: Verdict;
+    efficiency?: 'optimal' | 'suboptimal';
     visual?: Visual;
     at: number;
 }

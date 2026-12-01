@@ -46,6 +46,23 @@ class QOption(BaseModel):
                                               "option, e.g. a data structure's state)")
     why: str = Field(default="", description="hidden until the student answers: why this option is right, or the "
                                              "misconception it stands for, in one sentence")
+    score: float = Field(default=-1.0, description="graded questions only (`solutions` given): the credit for choosing "
+                                                   "it, 0 to 1 (1 the best approach, less for a valid but less "
+                                                   "efficient one, 0 a wrong one); -1 otherwise")
+
+
+class Solution(BaseModel):
+    """One known approach to a question that several approaches solve: a guide for the evaluator, not the only answers."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    approach: str = Field(description="the approach, in a few words (e.g. prefix sum + hash map)")
+    complexity: str = Field(default="", description="its time and space cost, e.g. O(n) time, O(n) space")
+    verdict: str = Field(description="optimal, suboptimal (correct but less efficient under the constraints) or "
+                                     "incorrect (wrong in general: say on what input in `note`)")
+    score: float = Field(description="0 to 1: the best approach 1, a valid but less efficient one less (by how much "
+                                     "worse it is under the constraints), an incorrect one 0")
+    note: str = Field(default="", description="why it scores so, in one sentence")
 
 
 class ConceptScore(BaseModel):
@@ -103,7 +120,15 @@ class NextQuestionSig(dspy.Signature):
     option's id) and keep its text short.
 
     The answer key (`correct`, `answer`, `criteria`) is hidden from the student until they answer; write it for the
-    evaluator. `concepts`: the ids from `scope` the question assesses (one to three), most central first.
+    evaluator.
+
+    One right answer, or several? Most questions have one: leave `solutions` empty (scored right or wrong). When the
+    question asks for an approach or strategy that several valid approaches meet with different efficiency, it is
+    graded: list in `solutions` the approaches a student may reasonably give (the best one, at least one valid but
+    slower one, and the tempting wrong ones), each with its complexity, verdict and a score you set for this question
+    and its constraints: the most efficient valid one 1, others less by how
+    much worse they are, incorrect ones 0. In a graded choice question, give each option its `score` too (the right
+    ones: those scoring 1). The list guides the evaluator; it is not every valid answer. `concepts`: the ids from `scope` the question assesses (one to three), most central first.
     """ + VISUAL_RULES
 
     scope: str = dspy.InputField(desc="the concepts to explore: one per line, `id: label - definition`; may be `none` "
@@ -132,6 +157,10 @@ class NextQuestionSig(dspy.Signature):
     concepts: str = dspy.OutputField(desc="the assessed concept ids from `scope`, comma-separated")
     difficulty: str = dspy.OutputField(desc="easy, medium or hard")
     shapes: list[VisualShape] = dspy.OutputField(desc="the question's and options' diagrams; none when words suffice")
+    solutions: list[Solution] = dspy.OutputField(desc="graded questions only (the student names an approach): at least "
+                                                      "three, the best (score 1), a valid but slower one (e.g. brute "
+                                                      "force, score below 1), and a tempting wrong one (score 0); none "
+                                                      "for a question with one right answer")
     language: str = dspy.OutputField(desc="code: the snippet's language (python, javascript, ...); empty otherwise")
     snippet: str = dspy.OutputField(desc="code: the snippet, plain code without fences, each missing line `???` alone "
                                          "on its line; empty otherwise")
@@ -151,6 +180,14 @@ class EvaluateSig(dspy.Signature):
     state shows the point (the state the student's choice leads to, beside the right one); `animate` when the mistake
     is about a process (what the algorithm actually does step by step, where the student's step goes wrong).
 
+    Several valid approaches (the key has a rubric of solutions): judge correctness and efficiency apart. `correctness`:
+    does the approach solve the problem in general? `efficiency`: is it the best under the constraints? Score by the
+    rubric, as a guide: an approach it doesn't list is judged on its merits (correct? its complexity?) and scored the
+    same way. Chosen options or techniques together are one solution: judge the whole, not each part. Say why the
+    answer is valid, suboptimal or wrong. For a valid but suboptimal one, point at what costs it (the repeated work,
+    the extra pass) and ask what could avoid it; never name the better approach, its technique or its data structure
+    (the reference answer, shown with the feedback, does).
+
     Code completion (the question shows a snippet with missing lines): judge the line(s) the student wrote by what they
     do in that snippet, not by their text. Equivalent code is correct (other names, spacing, an equivalent expression);
     a line that is wrong on some input is partial or incorrect: name that input. Show the corrected line in a code
@@ -166,8 +203,13 @@ class EvaluateSig(dspy.Signature):
 
     verdict: str = dspy.OutputField(desc="correct, partial or incorrect")
     score: float = dspy.OutputField(desc="0 to 1")
+    correctness: str = dspy.OutputField(desc="correct, partial or incorrect: does it solve the problem in general")
+    efficiency: str = dspy.OutputField(desc="optimal, suboptimal, or none when efficiency isn't what the question "
+                                            "assesses")
     concept_scores: list[ConceptScore] = dspy.OutputField(desc="one per assessed concept")
-    feedback: str = dspy.OutputField(desc="markdown, two to five sentences, to the student")
+    feedback: str = dspy.OutputField(desc="markdown, two to five sentences, to the student. When the answer is correct "
+                                          "but suboptimal: say what costs it and ask how to avoid that; do NOT name or "
+                                          "describe the better approach (no technique, no data structure)")
     shapes: list[VisualShape] = dspy.OutputField(desc="the feedback's diagram (owner `feedback`); none when words "
                                                       "suffice")
     animate: str = dspy.OutputField(desc="what an animation should show, or empty")

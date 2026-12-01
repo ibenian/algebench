@@ -85,6 +85,30 @@ def _snippet(text, language) -> dict | None:
     return {"language": lang, "lines": lines, "blanks": blanks}
 
 
+MAX_RUBRIC = 6
+
+
+def _number(v) -> float:
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return -1.0
+
+
+def _rubric(v) -> list[dict]:
+    """A graded question's known approaches: ``[{approach, complexity, verdict, score, note}]`` (none: right or wrong)."""
+    out = []
+    for s in (v or [])[:MAX_RUBRIC]:
+        approach = _text(getattr(s, "approach", ""), 200)
+        if not approach:
+            continue
+        verdict = str(getattr(s, "verdict", "") or "").strip().lower()
+        out.append({"approach": approach, "complexity": _text(getattr(s, "complexity", ""), 120),
+                    "verdict": verdict if verdict in ("optimal", "suboptimal", "incorrect") else "suboptimal",
+                    "score": _score(getattr(s, "score", 0)), "note": _text(getattr(s, "note", ""), 300)})
+    return out
+
+
 def _shuffle_options(question: dict, shapes: list[dict], rng=random) -> None:
     """Shuffle a choice question's options (the model favours putting the right one first) and letter them A, B, C... in
     their new order. What is an option's moves with it: its text and `why` (in the option), the correct ids, its diagram
@@ -125,7 +149,8 @@ def notebook_question(req: NotebookQuestionRequest) -> dict:
         return {"reason": err}
     kind = str(getattr(out, "question_kind", "") or "").strip().lower()
     code = _snippet(getattr(out, "snippet", ""), getattr(out, "language", "")) if kind == "code" else None
-    options = [{"id": _text(o.id, 4) or chr(65 + i), "text": _text(o.text, 400), "why": _text(getattr(o, "why", ""), 400)}
+    options = [{"id": _text(o.id, 4) or chr(65 + i), "text": _text(o.text, 400), "why": _text(getattr(o, "why", ""), 400),
+                "score": getattr(o, "score", -1.0)}
                for i, o in enumerate([o for o in (getattr(out, "options", None) or []) if hasattr(o, "id")][:MAX_OPTIONS])]
     if kind == "code" and not code:
         kind = "free"   # no usable snippet: asked in words
@@ -136,7 +161,17 @@ def notebook_question(req: NotebookQuestionRequest) -> dict:
     if kind in ("free", "code"):
         options = []
     ids = {o["id"] for o in options}
+    rubric = _rubric(getattr(out, "solutions", None))
+    # A graded choice question: every option has its credit; its best ones are the right ones. Otherwise no credits.
+    graded = bool(rubric) and bool(options) and all(0 <= _number(o["score"]) <= 1 for o in options)
+    for o in options:
+        s = o.pop("score")
+        if graded:
+            o["score"] = _score(s)
     correct = [c for c in _ids(getattr(out, "correct", "")) if c in ids]
+    if graded and not correct:
+        best = max(o["score"] for o in options)
+        correct = [o["id"] for o in options if o["score"] == best]
     if kind == "single":
         correct = correct[:1]
     reasoning = str(getattr(out, "reasoning", "") or "").strip().lower()
@@ -150,6 +185,8 @@ def notebook_question(req: NotebookQuestionRequest) -> dict:
                 "difficulty": _text(getattr(out, "difficulty", ""), 20).lower()}
     if code:
         question["code"] = code
+    if rubric:
+        question["rubric"] = rubric
     shapes = _shapes(getattr(out, "shapes", None), {"question", *ids})
     _shuffle_options(question, shapes)
     log.info("%s question (%s, %d option(s), %d shape(s)) on %s", LOG_TAG, kind, len(options), len(shapes), ", ".join(question["concepts"]) or "-")
@@ -174,8 +211,15 @@ def notebook_evaluate(req: NotebookEvaluateRequest) -> dict:
                            f"A student answered a question.\nQuestion: {req.question}\nKey: {req.answer_key}\n"
                            f"Their answer: {req.response}\nFeedback: {feedback}", req.structure)
     log.info("%s evaluation %s (%.2f)%s", LOG_TAG, verdict, score, " + animation" if animation else "")
+    correctness = str(getattr(out, "correctness", "") or "").strip().lower()
+    efficiency = str(getattr(out, "efficiency", "") or "").strip().lower()
     result = {"verdict": verdict, "score": score, "concepts": list({c["id"]: c for c in concepts}.values()), "feedback": feedback,
               "shapes": _shapes(getattr(out, "shapes", None), {"feedback"})}
+    # Correctness and efficiency apart: what "valid, but not the best" is told by.
+    if correctness in ("correct", "partial", "incorrect"):
+        result["correctness"] = correctness
+    if efficiency in ("optimal", "suboptimal"):
+        result["efficiency"] = efficiency
     if animation:
         result["animation"] = animation
     return {"result": result}

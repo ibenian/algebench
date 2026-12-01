@@ -815,7 +815,9 @@ function drawQuestion(body: HTMLElement, c: Cell & {type: 'question'}): void {
     const box = h('div', `nb-eval ${ev.verdict}`);
     const head = h('div', 'nb-eval-head');
     const chose = c.response?.choices.join(', ') || 'nothing';
-    head.append(h('span', 'nb-verdict', ev.verdict === 'correct' ? '✓ Correct' : ev.verdict === 'partial' ? '◐ Partly right' : '✗ Not quite'), h('span', 'nb-score', `${Math.round(ev.score * 100)}%`),
+    // Valid but not the best way: correct, and said so (not "partly right").
+    const validSlow = ev.correctness === 'correct' && ev.efficiency === 'suboptimal';
+    head.append(h('span', 'nb-verdict', validSlow ? '✓ Correct · not optimal' : ev.verdict === 'correct' ? '✓ Correct' : ev.verdict === 'partial' ? '◐ Partly right' : '✗ Not quite'), h('span', 'nb-score', `${Math.round(ev.score * 100)}%`),
         makeAiAskButton('ai-ask-btn nb-eval-ask', 'Ask AI about your answer', () => ({
             text: `About my answer to the notebook question "${q.prompt}"${optionsText ? ` (options: ${optionsText})` : ''}: I chose ${chose}${c.response?.text ? ` and reasoned: "${c.response.text}"` : ''}. It was evaluated ${ev.verdict}: ${ev.feedback} Explain my answer further: where my thinking went right or wrong.`,
             display: 'Explain my answer further',
@@ -832,8 +834,19 @@ function drawQuestion(body: HTMLElement, c: Cell & {type: 'question'}): void {
         key.append(h('summary', '', 'The reference answer'), markdown(q.code
             ? `\`\`\`${q.code.language}\n${q.key.answer.replace(/^\s*```[\w+#.-]*\n?|\n?```\s*$/g, '')}\n\`\`\``
             : `${q.key.correct.length ? `**${q.key.correct.join(', ')}**: ` : ''}${q.key.answer}`
-                + (q.key.why ? `\n\n${q.options.filter(o => q.key.why?.[o.id]).map(o => `- **${o.id}**: ${q.key.why![o.id]}`).join('\n')}` : '')));
+                + (q.key.why ? `\n\n${q.options.filter(o => q.key.why?.[o.id]).map(o => `- **${o.id}**${q.key.credit?.[o.id] !== undefined ? ` (${Math.round(q.key.credit[o.id]! * 100)}%)` : ''}: ${q.key.why![o.id]}`).join('\n')}` : '')));
         box.append(key);
+    }
+    // Several valid approaches: the known ones, revealed on a click (they include the better way, which the feedback
+    // leaves for the student to find).
+    if (q.key.rubric?.length) {
+        const alts = h('details', 'nb-key nb-alternatives');
+        const icon = (v: string) => v === 'optimal' ? '★' : v === 'suboptimal' ? '✓' : '✗';
+        // A list, not a table: the notebook is narrow.
+        alts.append(h('summary', '', `Alternative solutions (${q.key.rubric.length})`), markdown(
+            q.key.rubric.map(s => `- ${icon(s.verdict)} **${s.approach}** · ${s.complexity || '–'} · **${Math.round(s.score * 100)}%**${s.note ? `  \n  ${s.note}` : ''}`).join('\n')
+            + '\n\n★ the most efficient · ✓ correct but slower · ✗ wrong in general'));
+        box.append(alts);
     }
     if (ev.visual) box.append(visual(ev.visual));
     const acts = h('div', 'nb-eval-actions');

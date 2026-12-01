@@ -47,3 +47,10 @@ test('a long working-cell announcement stops before a formula, never inside it',
     const said = cellSpeech({id: 'q', createdAt: 1, type: 'question', question: {kind: 'free', prompt, options: [], reasoning: 'required', concepts: [], key: {correct: [], answer: '', criteria: ''}}}, 'working');
     assert.equal(said, "Working cell set. We'll explore from the question: Find the prefix sum array $P$ where…");
 });
+
+test('a correct but suboptimal answer is said as such, not as partly right', () => {
+    const cell = {id: 'q', createdAt: 1, type: 'question', question: {kind: 'free', prompt: 'Which approach?', options: [], reasoning: 'required', concepts: [],
+        key: {correct: [], answer: '', criteria: ''}},
+        evaluation: {id: 'e', score: 0.6, verdict: 'partial', correctness: 'correct', efficiency: 'suboptimal', feedback: 'It rescans every start.', concepts: [], at: 1}} as never;
+    assert.equal(cellSpeech(cell, 'evaluation'), 'Correct, but not the most efficient way.\n\nIt rescans every start.');
+});
