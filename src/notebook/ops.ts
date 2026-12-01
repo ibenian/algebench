@@ -321,7 +321,7 @@ const visualOf = (shapes: OwnedShape[] | undefined, owner: string, animation?: A
     return diagram || animation ? {...(diagram ? {diagram} : {}), ...(animation ? {animation} : {})} : undefined;
 };
 
-interface QuestionReply { question: {kind: Question['kind']; prompt: string; options: {id: string; text: string}[]; correct: string[]; reasoning: Question['reasoning']; answer: string; criteria: string; concepts: string[]; difficulty?: string; code?: Question['code']}; shapes?: OwnedShape[] }
+interface QuestionReply { question: {kind: Question['kind']; prompt: string; options: {id: string; text: string; why?: string}[]; correct: string[]; reasoning: Question['reasoning']; answer: string; criteria: string; concepts: string[]; difficulty?: string; code?: Question['code']}; shapes?: OwnedShape[] }
 
 /** Generate Next Question: one request; the question is appended and becomes the working cell. */
 export function nextQuestion(opts: {direction?: string; kind?: 'any' | Question['kind']; focus?: string} = {}): Promise<Cell | null> {
@@ -346,7 +346,7 @@ export function nextQuestion(opts: {direction?: string; kind?: 'any' | Question[
         const q = r.question;
         const question: Question = {kind: q.kind, prompt: q.prompt, visual: visualOf(r.shapes, 'question'), reasoning: q.reasoning,
             options: q.options.map(o => ({id: o.id, text: o.text, ...(visualOf(r.shapes, o.id) ? {visual: visualOf(r.shapes, o.id)} : {})})),
-            concepts: q.concepts, ...(q.difficulty ? {difficulty: q.difficulty} : {}), ...(q.code ? {code: q.code} : {}), objective: objective.id, pattern: pattern.id, key: {correct: q.correct, answer: q.answer, criteria: q.criteria}};
+            concepts: q.concepts, ...(q.difficulty ? {difficulty: q.difficulty} : {}), ...(q.code ? {code: q.code} : {}), objective: objective.id, pattern: pattern.id, key: {correct: q.correct, answer: q.answer, criteria: q.criteria, ...(q.options.some(o => o.why) ? {why: Object.fromEntries(q.options.filter(o => o.why).map(o => [o.id, o.why!]))} : {})}};
         if (!question.visual) delete question.visual;
         return addCell({type: 'question', question, source: currentSource()}, {working: true});
     });
@@ -400,7 +400,7 @@ export function submitAnswer(cellId: string, choices: string[], text: string): P
         const q = cell.question;
         const labels = q.concepts.map(id => `${id}: ${knowledgeStore.getNode(id)?.data.label ?? id}`).join('\n');
         const r = await call<EvaluateReply>('notebook_evaluate', {
-            question: questionText(q).slice(0, 7900), answer_key: `Correct: ${q.key.correct.join(', ') || '(written answer)'}\nAnswer: ${q.key.answer}\nCriteria: ${q.key.criteria}`.slice(0, 3900),
+            question: questionText(q).slice(0, 7900), answer_key: `Correct: ${q.key.correct.join(', ') || '(written answer)'}\nAnswer: ${q.key.answer}\nCriteria: ${q.key.criteria}${q.key.why ? `\nEach option:\n${Object.entries(q.key.why).map(([id, w]) => `${id}) ${w}`).join('\n')}` : ''}`.slice(0, 3900),
             concepts: labels.slice(0, 3900), concept_ids: q.concepts.slice(0, 20),
             response: (q.code ? `Wrote, in place of the missing line(s):\n${snippetText(q.code, choices)}`
                 : choices.length ? `Chose: ${choices.join(', ')}` : 'Chose nothing').concat(text.trim() ? `\nReasoning: ${text.trim()}` : '').slice(0, 3900),

@@ -58,7 +58,7 @@ export interface Question {
     objective?: string;
     pattern?: string;
     /** The answer key: never drawn before the question is evaluated, sent only to the evaluator. */
-    key: {correct: string[]; answer: string; criteria: string};
+    key: {correct: string[]; answer: string; criteria: string; /** By option id: why it is right, or the misconception it stands for. */ why?: Record<string, string>};
 }
 export interface Response { choices: string[]; text: string; at: number }
 export type Verdict = 'correct' | 'partial' | 'incorrect';

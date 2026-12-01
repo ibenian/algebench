@@ -48937,7 +48937,8 @@ function nextQuestion(opts = {}) {
 			key: {
 				correct: q.correct,
 				answer: q.answer,
-				criteria: q.criteria
+				criteria: q.criteria,
+				...q.options.some((o) => o.why) ? { why: Object.fromEntries(q.options.filter((o) => o.why).map((o) => [o.id, o.why])) } : {}
 			}
 		};
 		if (!question.visual) delete question.visual;
@@ -49037,7 +49038,7 @@ function submitAnswer(cellId, choices, text) {
 		const labels = q.concepts.map((id) => `${id}: ${knowledgeStore.getNode(id)?.data.label ?? id}`).join("\n");
 		const r = await call("notebook_evaluate", {
 			question: questionText(q).slice(0, 7900),
-			answer_key: `Correct: ${q.key.correct.join(", ") || "(written answer)"}\nAnswer: ${q.key.answer}\nCriteria: ${q.key.criteria}`.slice(0, 3900),
+			answer_key: `Correct: ${q.key.correct.join(", ") || "(written answer)"}\nAnswer: ${q.key.answer}\nCriteria: ${q.key.criteria}${q.key.why ? `\nEach option:\n${Object.entries(q.key.why).map(([id, w]) => `${id}) ${w}`).join("\n")}` : ""}`.slice(0, 3900),
 			concepts: labels.slice(0, 3900),
 			concept_ids: q.concepts.slice(0, 20),
 			response: (q.code ? `Wrote, in place of the missing line(s):\n${snippetText(q.code, choices)}` : choices.length ? `Chose: ${choices.join(", ")}` : "Chose nothing").concat(text.trim() ? `\nReasoning: ${text.trim()}` : "").slice(0, 3900),
@@ -50230,7 +50231,7 @@ function drawQuestion(body, c) {
 	box.append(head, markdown(feedbackBody(ev.feedback)));
 	if (q.key.answer) {
 		const key = h("details", "nb-key");
-		key.append(h("summary", "", "The reference answer"), markdown(q.code ? `\`\`\`${q.code.language}\n${q.key.answer.replace(/^\s*```[\w+#.-]*\n?|\n?```\s*$/g, "")}\n\`\`\`` : `${q.key.correct.length ? `**${q.key.correct.join(", ")}**: ` : ""}${q.key.answer}`));
+		key.append(h("summary", "", "The reference answer"), markdown(q.code ? `\`\`\`${q.code.language}\n${q.key.answer.replace(/^\s*```[\w+#.-]*\n?|\n?```\s*$/g, "")}\n\`\`\`` : `${q.key.correct.length ? `**${q.key.correct.join(", ")}**: ` : ""}${q.key.answer}` + (q.key.why ? `\n\n${q.options.filter((o) => q.key.why?.[o.id]).map((o) => `- **${o.id}**: ${q.key.why[o.id]}`).join("\n")}` : "")));
 		box.append(key);
 	}
 	if (ev.visual) box.append(visual(ev.visual));

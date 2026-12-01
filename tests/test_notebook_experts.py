@@ -45,8 +45,10 @@ def test_a_question_keeps_only_scope_concepts_known_options_and_their_shapes(stu
     assert stub.seen["next_question"]["focus"] == "none"
     assert stub.seen["next_question"]["objective"] == "none"
     q = res["result"]["question"]
-    assert (q["kind"], q["correct"], q["concepts"], q["difficulty"]) == ("single", ["B"], ["dsa.sliding-window"], "medium")
-    assert [s["owner"] for s in res["result"]["shapes"]] == ["question", "B"]
+    # The options come back shuffled: the right one is the option saying 9, and its diagram follows it.
+    nine = next(o["id"] for o in q["options"] if o["text"] == "9")
+    assert (q["kind"], q["correct"], q["concepts"], q["difficulty"]) == ("single", [nine], ["dsa.sliding-window"], "medium")
+    assert [s["owner"] for s in res["result"]["shapes"]] == ["question", nine]
     assert stub.seen["animate"] == []
 
 
@@ -144,3 +146,31 @@ def test_the_chat_gets_the_notebooks_working_context_as_a_compact_section_of_its
     assert shown in build_system_prompt({"lessonTitle": "L", "runtime": {"notebook": nb}})
     assert shown not in build_system_prompt({"lessonTitle": "L", "runtime": {}})
     assert set(NOTEBOOK_TOOL_DECL.parameters.properties["action"].enum) == {"explain", "next_question", "card", "record_question", "note", "ask", "keep", "animate"}
+
+
+def test_options_are_shuffled_and_lettered_again_with_everything_that_is_theirs():
+    import random
+    question = {"options": [{"id": "A", "text": "BFS", "why": "levels first: shortest in edges"},
+                            {"id": "B", "text": "DFS", "why": "deep first: a long path may come first"},
+                            {"id": "C", "text": "Dijkstra", "why": "right, but weights are all 1 here"}],
+                "correct": ["A"], "prompt": "Which fits?", "answer": "Level by level.", "criteria": "names the levels"}
+    shapes = [{"owner": "question", "id": "g"}, {"owner": "A", "id": "a"}, {"owner": "C", "id": "c"}]
+    h._shuffle_options(question, shapes, random.Random(3))
+    by_text = {o["text"]: o for o in question["options"]}
+    assert [o["id"] for o in question["options"]] == ["A", "B", "C"]
+    assert by_text["BFS"]["why"] == "levels first: shortest in edges"
+    assert question["correct"] == [by_text["BFS"]["id"]]
+    owners = {s["id"]: s["owner"] for s in shapes}
+    assert (owners["g"], owners["a"], owners["c"]) == ("question", by_text["BFS"]["id"], by_text["Dijkstra"]["id"])
+    # No text is read or rewritten.
+    assert (question["prompt"], question["answer"], question["criteria"]) == ("Which fits?", "Level by level.", "names the levels")
+
+
+def test_over_many_questions_the_right_answer_lands_on_every_letter():
+    import random
+    rng, seen = random.Random(0), set()
+    for _ in range(60):
+        q = {"options": [{"id": x, "text": x} for x in "ABCD"], "correct": ["A"], "prompt": "", "answer": "", "criteria": ""}
+        h._shuffle_options(q, [], rng)
+        seen.add(q["correct"][0])
+    assert seen == set("ABCD")

@@ -831,7 +831,8 @@ function drawQuestion(body: HTMLElement, c: Cell & {type: 'question'}): void {
         const key = h('details', 'nb-key');
         key.append(h('summary', '', 'The reference answer'), markdown(q.code
             ? `\`\`\`${q.code.language}\n${q.key.answer.replace(/^\s*```[\w+#.-]*\n?|\n?```\s*$/g, '')}\n\`\`\``
-            : `${q.key.correct.length ? `**${q.key.correct.join(', ')}**: ` : ''}${q.key.answer}`));
+            : `${q.key.correct.length ? `**${q.key.correct.join(', ')}**: ` : ''}${q.key.answer}`
+                + (q.key.why ? `\n\n${q.options.filter(o => q.key.why?.[o.id]).map(o => `- **${o.id}**: ${q.key.why![o.id]}`).join('\n')}` : '')));
         box.append(key);
     }
     if (ev.visual) box.append(visual(ev.visual));

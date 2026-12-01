@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import logging
+import random
 import re
 
 from backend.experts.modules.notebook import intent
@@ -84,6 +85,23 @@ def _snippet(text, language) -> dict | None:
     return {"language": lang, "lines": lines, "blanks": blanks}
 
 
+def _shuffle_options(question: dict, shapes: list[dict], rng=random) -> None:
+    """Shuffle a choice question's options (the model favours putting the right one first) and letter them A, B, C... in
+    their new order. What is an option's moves with it: its text and `why` (in the option), the correct ids, its diagram
+    (its shapes' owner). The prompt, answer and criteria never name an option, so no text is touched."""
+    options = question.get("options") or []
+    if len(options) < 2:
+        return
+    order = options[:]
+    rng.shuffle(order)
+    new_of = {o["id"]: chr(65 + i) for i, o in enumerate(order)}
+    question["options"] = [{**o, "id": new_of[o["id"]]} for o in order]
+    question["correct"] = sorted(new_of[c] for c in question.get("correct") or [] if c in new_of)
+    for s in shapes:
+        if s.get("owner") in new_of:
+            s["owner"] = new_of[s["owner"]]
+
+
 def _animation(topic: str, context: str, structure: dict | None) -> dict | None:
     """The structure-animation program on the operation's context, when the notebook program asked for motion."""
     topic = _text(topic, 1000)
@@ -107,7 +125,7 @@ def notebook_question(req: NotebookQuestionRequest) -> dict:
         return {"reason": err}
     kind = str(getattr(out, "question_kind", "") or "").strip().lower()
     code = _snippet(getattr(out, "snippet", ""), getattr(out, "language", "")) if kind == "code" else None
-    options = [{"id": _text(o.id, 4) or chr(65 + i), "text": _text(o.text, 400)}
+    options = [{"id": _text(o.id, 4) or chr(65 + i), "text": _text(o.text, 400), "why": _text(getattr(o, "why", ""), 400)}
                for i, o in enumerate([o for o in (getattr(out, "options", None) or []) if hasattr(o, "id")][:MAX_OPTIONS])]
     if kind == "code" and not code:
         kind = "free"   # no usable snippet: asked in words
@@ -133,6 +151,7 @@ def notebook_question(req: NotebookQuestionRequest) -> dict:
     if code:
         question["code"] = code
     shapes = _shapes(getattr(out, "shapes", None), {"question", *ids})
+    _shuffle_options(question, shapes)
     log.info("%s question (%s, %d option(s), %d shape(s)) on %s", LOG_TAG, kind, len(options), len(shapes), ", ".join(question["concepts"]) or "-")
     return {"result": {"question": question, "shapes": shapes}}
 
