@@ -627,7 +627,8 @@ function togglePicker(): void {
 // ── Cells ──
 
 function drawCell(c: Cell, nb: Notebook): HTMLElement {
-    const el = h('section', `nb-cell nb-${c.type}`);el.dataset.cell = c.id;
+    // A code cell's class is its own: `nb-code` is the code block inside it (a scroll box of its own).
+    const el = h('section', `nb-cell nb-${c.type === 'code' ? 'code-cell' : c.type}`);el.dataset.cell = c.id;
     const bar = h('div', 'nb-cell-bar');
     bar.append(h('span', 'nb-cell-type', TYPE_LABEL[c.type]));
     // On every cell: the working cell's mark, or (on the others) the button that makes it the working cell.

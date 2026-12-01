@@ -423,6 +423,26 @@ export function setupCodePanel(): void {
     typeAlong.addEventListener('click',()=>window.dispatchEvent(new CustomEvent('algebench:practicefocus')));
     window.addEventListener('algebench:practiceavailable',e=>{typeAlong.hidden=!(e as CustomEvent<{available:boolean}>).detail.available;});
     const copyFile=copyButton('code-copy-file','Copy the whole file',()=>selected?.source??'');
+    // Kept in the notebook as a code cell: what is selected in the code (text dragged over, else the lines picked),
+    // else the whole file; linked back to its lines here.
+    const keepCode=document.createElement('button');keepCode.type='button';keepCode.className='code-copy-btn code-keep-btn';
+    keepCode.innerHTML=NOTEBOOK_ICON;keepCode.title='Add to your notebook: the selected code, or the whole file';keepCode.setAttribute('aria-label',keepCode.title);
+    keepCode.addEventListener('mousedown',e=>e.preventDefault());   // keep the text selection through the click
+    keepCode.addEventListener('click',()=>{
+        if(!selected)return;
+        const lines=selected.source.split('\n'),language=(selected as {language?:string}).language??'python';
+        const lineOf=(n:Node|null)=>Number((n instanceof Element?n:n?.parentElement)?.closest<HTMLElement>('.code-line')?.dataset.line??0);
+        const sel=window.getSelection(),text=sel&&!sel.isCollapsed&&body.contains(sel.anchorNode)&&body.contains(sel.focusNode)?sel.toString().replace(/\n+$/,''):'';
+        let code=selected.source.replace(/\n+$/,''),from=1,to=lines.length;
+        if(text.trim()){
+            const a=lineOf(sel!.anchorNode),b=lineOf(sel!.focusNode);
+            // Within a line, the words selected; over several, the source's own lines (the DOM's copy spaces them out).
+            if(a&&b){from=Math.min(a,b);to=Math.max(a,b);}
+            code=a&&b&&a!==b?lines.slice(from-1,to).join('\n'):text;
+        }else if(first){code=lines.slice(first-1,last).join('\n');from=first;to=last;}
+        contributeToNotebook({type:'code',path:selected.path,language,code,source:{code:{path:selected.path,from,to}}});
+        keepCode.classList.add('copied');window.setTimeout(()=>keepCode.classList.remove('copied'),900);
+    });
     const fullButton=document.createElement('button');fullButton.type='button';fullButton.className='code-full-btn';
     codeFullscreen(fullButton);
     // The path on the left, its controls in a column of their own that wraps within itself when the pane is narrow.
@@ -430,7 +450,7 @@ export function setupCodePanel(): void {
     // How the panel looks (font size, fullscreen, settings) is one group: when the bar wraps, the three go together.
     const viewTools=document.createElement('span');viewTools.className='code-view-tools';
     viewTools.append(fontTools(),fullButton,viewSettingsMenu());
-    titleTools.append(modes,hideCode,typeAlong,copyFile,ask,codePromptsMenu(),viewTools);
+    titleTools.append(modes,hideCode,typeAlong,copyFile,keepCode,ask,codePromptsMenu(),viewTools);
     title.append(titleText,titleTools);
     // The edge between the file list and the code resizes them, as Type along's top edge does: the code starts at
     // its usual height; a drag gives it more or less room (kept per browser), a double-click restores it.

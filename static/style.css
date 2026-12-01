@@ -7590,6 +7590,9 @@ body.dock-fullscreen #viewport { visibility: hidden; }
 .nb-cell { border: 1px solid var(--border-color); border-left: 3px solid transparent; border-radius: 8px; padding: 6px 9px 8px; background: color-mix(in srgb, var(--panel-bg) 85%, transparent); }
 .nb-cell.working { border-left-color: var(--accent-color); }
 .nb-cell-bar { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text-muted, #9aa3ad); margin-bottom: 4px; }
+/* Cells keep their height in the notebook's column; a long code cell scrolls its code under its bar, which stays. */
+.nb-cells > .nb-cell { flex-shrink: 0; }
+.nb-code-cell .nb-cell-body > .nb-code { max-height: 340px; }
 .nb-cell-type { text-transform: uppercase; letter-spacing: .04em; font-weight: 600; }
 .nb-working-tag { flex: none; white-space: nowrap; font: inherit; font-size: 10.5px; line-height: 1.4; background: none; border: 1px solid transparent; border-radius: 8px; padding: 0 5px; color: var(--text-muted, #9aa3ad); cursor: pointer; opacity: .55; }
 .nb-working-tag:hover { opacity: 1; color: var(--accent-color); border-color: color-mix(in srgb, var(--accent-color) 50%, transparent); }

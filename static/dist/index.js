@@ -35880,6 +35880,45 @@ function setupCodePanel() {
 		typeAlong.hidden = !e.detail.available;
 	});
 	const copyFile = copyButton("code-copy-file", "Copy the whole file", () => selected?.source ?? "");
+	const keepCode = document.createElement("button");
+	keepCode.type = "button";
+	keepCode.className = "code-copy-btn code-keep-btn";
+	keepCode.innerHTML = NOTEBOOK_ICON;
+	keepCode.title = "Add to your notebook: the selected code, or the whole file";
+	keepCode.setAttribute("aria-label", keepCode.title);
+	keepCode.addEventListener("mousedown", (e) => e.preventDefault());
+	keepCode.addEventListener("click", () => {
+		if (!selected) return;
+		const lines = selected.source.split("\n"), language = selected.language ?? "python";
+		const lineOf = (n) => Number((n instanceof Element ? n : n?.parentElement)?.closest(".code-line")?.dataset.line ?? 0);
+		const sel = window.getSelection(), text = sel && !sel.isCollapsed && body.contains(sel.anchorNode) && body.contains(sel.focusNode) ? sel.toString().replace(/\n+$/, "") : "";
+		let code = selected.source.replace(/\n+$/, ""), from = 1, to = lines.length;
+		if (text.trim()) {
+			const a = lineOf(sel.anchorNode), b = lineOf(sel.focusNode);
+			if (a && b) {
+				from = Math.min(a, b);
+				to = Math.max(a, b);
+			}
+			code = a && b && a !== b ? lines.slice(from - 1, to).join("\n") : text;
+		} else if (first) {
+			code = lines.slice(first - 1, last).join("\n");
+			from = first;
+			to = last;
+		}
+		contributeToNotebook({
+			type: "code",
+			path: selected.path,
+			language,
+			code,
+			source: { code: {
+				path: selected.path,
+				from,
+				to
+			} }
+		});
+		keepCode.classList.add("copied");
+		window.setTimeout(() => keepCode.classList.remove("copied"), 900);
+	});
 	const fullButton = document.createElement("button");
 	fullButton.type = "button";
 	fullButton.className = "code-full-btn";
@@ -35889,7 +35928,7 @@ function setupCodePanel() {
 	const viewTools = document.createElement("span");
 	viewTools.className = "code-view-tools";
 	viewTools.append(fontTools(), fullButton, viewSettingsMenu());
-	titleTools.append(modes, hideCode, typeAlong, copyFile, ask, codePromptsMenu(), viewTools);
+	titleTools.append(modes, hideCode, typeAlong, copyFile, keepCode, ask, codePromptsMenu(), viewTools);
 	title.append(titleText, titleTools);
 	const split = document.createElement("div");
 	split.className = "code-tree-resize";
@@ -50203,7 +50242,7 @@ function togglePicker() {
 	setTimeout(() => document.addEventListener("click", outside));
 }
 function drawCell(c, nb) {
-	const el = h("section", `nb-cell nb-${c.type}`);
+	const el = h("section", `nb-cell nb-${c.type === "code" ? "code-cell" : c.type}`);
 	el.dataset.cell = c.id;
 	const bar = h("div", "nb-cell-bar");
 	bar.append(h("span", "nb-cell-type", TYPE_LABEL[c.type]));
