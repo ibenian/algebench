@@ -5,14 +5,14 @@
  * code (highlightCode). One ⋯ menu a cell. Cells are redrawn only when they change, so a playing animation or a
  * half-written answer survives other changes.
  */
-import { renderMarkdown, makeAiAskButton } from '/labels.js';
+import { renderMarkdown, makeAiAskButton, sendAiPrompt } from '/labels.js';
 import { renderStructure } from '/structure/view.js';
 import { planAnimation } from '/structure/animation.js';
 import { openAnimationOverlay, replayAnimation, type AnimationOverlay } from '/structure/animation-present.js';
 import { highlightCode, lineTokens, paintTokens } from '/code-highlight.js';
 import { codeView } from '/code-panel.js';
 import { dockFullscreen } from '/dock-fullscreen.js';
-import { feedbackBody, searchNotebooks, snippetText, sourceSummary, type CodeBlanks, type Cell, type Notebook, type Visual } from './model.js';
+import { analyzeOptionsAsk, feedbackBody, searchNotebooks, snippetText, sourceSummary, type CodeBlanks, type Cell, type Notebook, type Visual } from './model.js';
 import { SPEECH_LINES, cellSpeech, type SpeechPart } from './speech.js';
 import { saidLines } from '/said-lines.js';
 import type { ConceptProgress } from './progress.js';
@@ -855,6 +855,10 @@ function drawQuestion(body: HTMLElement, c: Cell & {type: 'question'}): void {
         anim.disabled = busyOps().has(`anim:${c.id}`);
         acts.append(anim);
     }
+    // Analyze Options: once answered, the chat goes through every option, the right one(s) last.
+    const analysis = analyzeOptionsAsk(q, c.response?.choices ?? []);
+    if (analysis) acts.append(button('nb-link', '🔍 Analyze options', 'Every option analyzed in the chat, one by one, the best answer last (⌘-click to edit the request first)',
+        e => sendAiPrompt(analysis, e)));
     acts.append(button('nb-link', '↻ Try again', 'Answer it again (this attempt stays in the record)', () => {
         drafts.set(c.id, {choices: [], text: ''});
         void resetAnswer(c.id);

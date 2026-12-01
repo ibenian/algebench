@@ -333,3 +333,33 @@ export function chatQuestion(args: NotebookToolArgs, known: (id: string) => bool
         reasoning: kind === 'free' ? 'required' : 'optional',
         key: {correct, answer, criteria: answer ? `Matches: ${answer}` : 'Judge on the reasoning.'}}};
 }
+
+/**
+ * Analyze Options: what the chat is asked for an answered choice question. A comparative analysis of every option:
+ * each one's validity, correctness and cost (the key's notes and credits, and the graded rubric, as the tutor's
+ * guide), the valid but slower ones discussed, and the right ones kept for last. `display` is the learner's short
+ * question; `text` carries the details to the tutor.
+ */
+export function analyzeOptionsAsk(q: Question, chose: readonly string[] = []): {text: string; display: string} | null {
+    if (q.options.length < 2) return null;
+    const option = (o: QuestionOption) => {
+        const credit = q.key.credit?.[o.id];
+        const notes = [q.key.correct.includes(o.id) ? 'right' : '', credit !== undefined ? `credit ${credit}` : '', q.key.why?.[o.id] ?? ''].filter(Boolean).join('; ');
+        return `${o.id}) ${o.text || '(its diagram)'}${notes ? `  [key: ${notes}]` : ''}`;
+    };
+    const rubric = q.key.rubric?.length
+        ? `\nKnown approaches (graded by efficiency): ${q.key.rubric.map(s => `${s.approach}${s.complexity ? ` (${s.complexity})` : ''}: ${s.verdict}, ${s.score}`).join('; ')}`
+        : '';
+    const display = 'Analyze the options';
+    const text = [
+        `${display} of this question in my notebook, one by one.`,
+        `Question (${q.kind === 'multiple' ? 'select all that apply' : 'one answer'}): ${q.prompt}`,
+        `Options:\n${q.options.map(option).join('\n')}${rubric}`,
+        q.key.answer ? `Reference answer: ${q.key.answer}` : '',
+        chose.length ? `I chose: ${chose.join(', ')}.` : '',
+        'Go through the wrong and the valid-but-slower options first, each on its own: is it valid, is it correct, what does it cost '
+        + 'and why (its misconception when wrong; what makes it slower when valid; for a combination, judge the techniques together). '
+        + 'Keep the right (or most efficient) option(s) for last, and end with why they are the best answer. Compare, don\'t just restate.',
+    ].filter(Boolean).join('\n');
+    return {text, display};
+}

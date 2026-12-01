@@ -66,6 +66,15 @@ test('Solution composer asks for a graded multi-select of techniques under Algor
     assert.match(q.instruction, /`solutions` lists combinations/);
 });
 
+test('Minimal counterexample: a written answer under Dry run, graded on validity, the flaw and minimality', () => {
+    const q = patternById('algorithm_execution.minimal_counterexample')!;
+    assert.ok(objectiveById('algorithm_execution')!.patterns.includes(q));
+    assert.match(q.instruction, /as a `free` question/);
+    assert.match(q.instruction, /State the size criterion/);
+    assert.match(q.criterion ?? '', /not only the key's/);
+    assert.equal(patternById('misconception_detection.counterexample')!.name, 'Counterexample to a claim');
+});
+
 test('the brief names the objective and pattern and marks the example as guidance', () => {
     const p = patternById('complexity_analysis.amortized')!;
     const brief = patternBrief(objectiveById('complexity_analysis')!, p);

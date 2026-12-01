@@ -1,7 +1,7 @@
 // The Notebook's model: the working-cell rules, compact contexts (no rendering payloads), and visuals from shapes.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { appendCell, chatQuestion, feedbackBody, snippetText, cellLine, deleteCell, EXPERT_TEXT_BUDGET, fitLines, newNotebook, notebookChatContext, questionHistory, questionHistoryText, searchNotebooks, setWorkingCell, updateCell, visualFromShapes, shapesByOwner, workingContext, workingContextText, type NewCell, type Notebook, type Question } from '/notebook/model.js';
+import { analyzeOptionsAsk, appendCell, chatQuestion, feedbackBody, snippetText, cellLine, deleteCell, EXPERT_TEXT_BUDGET, fitLines, newNotebook, notebookChatContext, questionHistory, questionHistoryText, searchNotebooks, setWorkingCell, updateCell, visualFromShapes, shapesByOwner, workingContext, workingContextText, type NewCell, type Notebook, type Question } from '/notebook/model.js';
 
 const Q: Question = {kind: 'single', prompt: 'Which window sum is next?', options: [{id: 'A', text: '7'}, {id: 'B', text: '9'}],
     reasoning: 'optional', concepts: ['dsa.sliding-window'], key: {correct: ['B'], answer: '9: drop 1, add 3', criteria: 'drop the left, add the right'}};
@@ -140,4 +140,19 @@ test('a code question reads as its snippet, missing lines marked, with what the 
         concepts: [], code, key: {correct: [], answer: 'cur = max(x, cur + x)', criteria: ''}}, response: {choices: ['cur = cur + x'], text: '', at: 2}});
     assert.match(line, /^code-completion question: Keep the invariant\.; snippet \(python\): for x in nums\[1:\]: ⏎ \[missing line 1\] ⏎ best/);
     assert.match(line, /student wrote: cur = cur \+ x/);
+});
+
+test('Analyze Options asks for every option in turn, the right one last, with what the key knows of each', () => {
+    const q: Question = {kind: 'multiple', prompt: '3Sum in O(n^2), O(1) space?', reasoning: 'none', concepts: [],
+        options: [{id: 'A', text: 'Hash map'}, {id: 'B', text: 'Sorting'}, {id: 'C', text: 'Two pointers'}],
+        key: {correct: ['B', 'C'], answer: 'Sort, then two pointers.', criteria: '', why: {A: 'O(n) space', B: 'enables the squeeze', C: 'O(n) per anchor'},
+            credit: {A: 0, B: 1, C: 1}, rubric: [{approach: 'Sorting + two pointers', complexity: 'O(n^2)', verdict: 'optimal', score: 1, note: ''}]}};
+    const ask = analyzeOptionsAsk(q, ['A', 'B'])!;
+    assert.equal(ask.display, 'Analyze the options');
+    assert.match(ask.text, /A\) Hash map {2}\[key: credit 0; O\(n\) space\]/);
+    assert.match(ask.text, /B\) Sorting {2}\[key: right; credit 1; enables the squeeze\]/);
+    assert.match(ask.text, /Known approaches \(graded by efficiency\): Sorting \+ two pointers \(O\(n\^2\)\): optimal, 1/);
+    assert.match(ask.text, /I chose: A, B\./);
+    assert.match(ask.text, /Keep the right \(or most efficient\) option\(s\) for last/);
+    assert.equal(analyzeOptionsAsk({...q, options: []}), null);
 });

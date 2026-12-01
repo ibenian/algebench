@@ -151,7 +151,7 @@ The *Animate explanation* action needs no new endpoint: it is one call to the ex
 
 **The application decides what to assess; the expert decides how.** A *learning objective* is the cognitive skill a
 question assesses: pattern recognition, algorithm selection, invariant reasoning, conceptual transfer, complexity
-analysis, trade-off analysis, misconception detection, algorithm execution (dry-run). It is independent of the
+analysis, trade-off analysis, misconception detection, dry run (tracing an algorithm on a small input). It is independent of the
 concept (Monotonic Stack) and of the format (multiple choice). Each objective has *question patterns*, strategies for
 assessing it (Complexity analysis: code analysis, amortized analysis, worst-case reasoning, ...), each with a stable
 id, a name, an instruction, a one-shot example and, where it helps, a quality criterion.

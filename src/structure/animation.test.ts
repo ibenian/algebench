@@ -209,6 +209,13 @@ test('the animation in words for the tutor: its start, every step with where it 
     assert.doesNotMatch(text, /__pad|__slot/);
 });
 
+test('a lone bracket or quote is an element, not the start of a group (a bracket-matching stack)', () => {
+    assert.deepEqual(splitTop('(, [, {'), ['(', '[', '{']);
+    assert.deepEqual(splitTop('(, [, {, }'), ['(', '[', '{, }']);   // { … } pair up: kept as one, as a tuple is
+    assert.deepEqual(splitTop("', \", x"), ["'", '"', 'x']);
+    assert.deepEqual(splitTop('(, [1, 2], {'), ['(', '[1, 2]', '{']);
+});
+
 test('tuples and pairs stay whole: commas inside brackets or parentheses do not split an element', () => {
     assert.deepEqual(splitTop('[1, 3], [2,6], (8, 10), x'), ['[1, 3]', '[2, 6]', '(8, 10)', 'x']);
     const {animation, problems} = animationFromExpert({shapes: [{id: 'intervals', kind: 'array', values: '[1, 3], [2, 6], [8, 10], [15, 18]'}],

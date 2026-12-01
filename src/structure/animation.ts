@@ -210,21 +210,45 @@ const SLOT = '__slot';
 /** An empty cell: room made for an element (an array's gap while it shifts). */
 const slot = (p: Player): Raw => ({id: `${SLOT}${p.fresh('')}`, value: ''});
 const isSlot = (it: unknown) => isObj(it) && typeof it.id === 'string' && it.id.startsWith(SLOT);
+/** The positions of brackets and quotes that pair up in `chars`: only those group. A lone one ("(" as a stack's
+ *  element, in a bracket-matching lesson) is just a character. */
+function pairedMarks(chars: readonly string[]): Set<number> {
+    const paired = new Set<number>(), open: number[] = [];
+    const closes: Record<string, string> = {')': '(', ']': '[', '}': '{'};
+    for (let i = 0; i < chars.length; i++) {
+        const ch = chars[i]!;
+        if (ch === '"' || ch === "'") {
+            const j = chars.indexOf(ch, i + 1);
+            if (j > i) { paired.add(i);paired.add(j);i = j; }
+        } else if ('[({'.includes(ch)) open.push(i);
+        else if (ch in closes) {
+            // The nearest open bracket of its kind; any opened inside it and left open stay lone.
+            let at = open.length - 1;
+            while (at >= 0 && chars[open[at]!] !== closes[ch]) at--;
+            if (at >= 0) { paired.add(open[at]!);paired.add(i);open.splice(at); }
+        }
+    }
+    return paired;
+}
+
 /**
  * Split at `sep` only where it isn't inside brackets, parentheses, braces or quotes: an element may be a tuple or a
- * pair, "[1, 3]" or "(a, 2)", kept whole (its own commas tidied to ", ").
+ * pair, "[1, 3]" or "(a, 2)", kept whole (its own commas tidied to ", "). Only brackets that pair up group: "(, [, {"
+ * is three elements.
  */
 export function splitTop(text: string, sep = ','): string[] {
     const out: string[] = [];
+    const chars = [...text], paired = pairedMarks(chars);
     let depth = 0, quote = '', cur = '';
-    for (const ch of text) {
-        if (quote) { if (ch === quote) quote = ''; }
-        else if (ch === '"' || ch === "'") quote = ch;
-        else if ('[({'.includes(ch)) depth++;
-        else if (')]}'.includes(ch)) depth = Math.max(0, depth - 1);
-        else if (ch === sep && depth === 0) { out.push(cur);cur = '';continue; }
+    chars.forEach((ch, i) => {
+        const mark = paired.has(i);
+        if (quote) { if (ch === quote && mark) quote = ''; }
+        else if (mark && (ch === '"' || ch === "'")) quote = ch;
+        else if (mark && '[({'.includes(ch)) depth++;
+        else if (mark && ')]}'.includes(ch)) depth = Math.max(0, depth - 1);
+        else if (ch === sep && depth === 0) { out.push(cur);cur = '';return; }
         cur += ch;
-    }
+    });
     out.push(cur);
     return out.map(x => x.trim().replace(/^([[(][^\])]*[\])])$/, t => t.replace(/\s*,\s*/g, ', ')));
 }

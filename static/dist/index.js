@@ -31520,26 +31520,60 @@ var slot = (p) => ({
 	value: ""
 });
 var isSlot = (it) => isObj$2(it) && typeof it.id === "string" && it.id.startsWith(SLOT);
+/** The positions of brackets and quotes that pair up in `chars`: only those group. A lone one ("(" as a stack's
+*  element, in a bracket-matching lesson) is just a character. */
+function pairedMarks(chars) {
+	const paired = /* @__PURE__ */ new Set(), open = [];
+	const closes = {
+		")": "(",
+		"]": "[",
+		"}": "{"
+	};
+	for (let i = 0; i < chars.length; i++) {
+		const ch = chars[i];
+		if (ch === "\"" || ch === "'") {
+			const j = chars.indexOf(ch, i + 1);
+			if (j > i) {
+				paired.add(i);
+				paired.add(j);
+				i = j;
+			}
+		} else if ("[({".includes(ch)) open.push(i);
+		else if (ch in closes) {
+			let at = open.length - 1;
+			while (at >= 0 && chars[open[at]] !== closes[ch]) at--;
+			if (at >= 0) {
+				paired.add(open[at]);
+				paired.add(i);
+				open.splice(at);
+			}
+		}
+	}
+	return paired;
+}
 /**
 * Split at `sep` only where it isn't inside brackets, parentheses, braces or quotes: an element may be a tuple or a
-* pair, "[1, 3]" or "(a, 2)", kept whole (its own commas tidied to ", ").
+* pair, "[1, 3]" or "(a, 2)", kept whole (its own commas tidied to ", "). Only brackets that pair up group: "(, [, {"
+* is three elements.
 */
 function splitTop(text, sep = ",") {
 	const out = [];
+	const chars = [...text], paired = pairedMarks(chars);
 	let depth = 0, quote = "", cur = "";
-	for (const ch of text) {
+	chars.forEach((ch, i) => {
+		const mark = paired.has(i);
 		if (quote) {
-			if (ch === quote) quote = "";
-		} else if (ch === "\"" || ch === "'") quote = ch;
-		else if ("[({".includes(ch)) depth++;
-		else if (")]}".includes(ch)) depth = Math.max(0, depth - 1);
+			if (ch === quote && mark) quote = "";
+		} else if (mark && (ch === "\"" || ch === "'")) quote = ch;
+		else if (mark && "[({".includes(ch)) depth++;
+		else if (mark && ")]}".includes(ch)) depth = Math.max(0, depth - 1);
 		else if (ch === sep && depth === 0) {
 			out.push(cur);
 			cur = "";
-			continue;
+			return;
 		}
 		cur += ch;
-	}
+	});
 	out.push(cur);
 	return out.map((x) => x.trim().replace(/^([[(][^\])]*[\])])$/, (t) => t.replace(/\s*,\s*/g, ", ")));
 }
@@ -41671,6 +41705,37 @@ function chatQuestion(args, known) {
 		}
 	};
 }
+/**
+* Analyze Options: what the chat is asked for an answered choice question. A comparative analysis of every option:
+* each one's validity, correctness and cost (the key's notes and credits, and the graded rubric, as the tutor's
+* guide), the valid but slower ones discussed, and the right ones kept for last. `display` is the learner's short
+* question; `text` carries the details to the tutor.
+*/
+function analyzeOptionsAsk(q, chose = []) {
+	if (q.options.length < 2) return null;
+	const option = (o) => {
+		const credit = q.key.credit?.[o.id];
+		const notes = [
+			q.key.correct.includes(o.id) ? "right" : "",
+			credit !== void 0 ? `credit ${credit}` : "",
+			q.key.why?.[o.id] ?? ""
+		].filter(Boolean).join("; ");
+		return `${o.id}) ${o.text || "(its diagram)"}${notes ? `  [key: ${notes}]` : ""}`;
+	};
+	const rubric = q.key.rubric?.length ? `\nKnown approaches (graded by efficiency): ${q.key.rubric.map((s) => `${s.approach}${s.complexity ? ` (${s.complexity})` : ""}: ${s.verdict}, ${s.score}`).join("; ")}` : "";
+	const display = "Analyze the options";
+	return {
+		text: [
+			`${display} of this question in my notebook, one by one.`,
+			`Question (${q.kind === "multiple" ? "select all that apply" : "one answer"}): ${q.prompt}`,
+			`Options:\n${q.options.map(option).join("\n")}${rubric}`,
+			q.key.answer ? `Reference answer: ${q.key.answer}` : "",
+			chose.length ? `I chose: ${chose.join(", ")}.` : "",
+			"Go through the wrong and the valid-but-slower options first, each on its own: is it valid, is it correct, what does it cost and why (its misconception when wrong; what makes it slower when valid; for a combination, judge the techniques together). Keep the right (or most efficient) option(s) for last, and end with why they are the best answer. Compare, don't just restate."
+		].filter(Boolean).join("\n"),
+		display
+	};
+}
 //#endregion
 //#region src/notebook/speech.ts
 /**
@@ -48490,7 +48555,7 @@ var OBJECTIVES = [
 		summary: "Spot what is plausible but wrong, and why.",
 		patterns: [
 			p("misconception_detection", "false_claim", "False claim", "Present a plausible but incorrect statement and ask why it is wrong.", "\"Every algorithm containing nested loops has O(n²) time complexity.\" Why is this false?", "The answer explains the flaw, ideally with a counterexample."),
-			p("misconception_detection", "counterexample", "Minimal counterexample", "Ask the student to construct the smallest practical counterexample to an incorrect claim.", "\"Greedily taking the largest coin always gives the fewest coins.\" Give the smallest coin system and amount that disprove it."),
+			p("misconception_detection", "counterexample", "Counterexample to a claim", "Ask the student to construct the smallest practical counterexample to an incorrect claim.", "\"Greedily taking the largest coin always gives the fewest coins.\" Give the smallest coin system and amount that disprove it."),
 			p("misconception_detection", "incorrect_solution", "Incorrect solution", "Present a plausible but incorrect algorithm and ask for its conceptual flaw.", "To check if a binary tree is a BST, a solution compares each node only with its two children. What does it miss?"),
 			p("misconception_detection", "boundary_violation", "Boundary violation", "Present an algorithm applied outside its valid conditions and ask why it fails.", "Why does binary search give wrong answers on a rotated sorted array if applied unchanged?"),
 			p("misconception_detection", "missing_assumption", "Missing assumption", "Present an argument or solution that relies on an unstated assumption and ask for it.", "A topological sort is used to schedule build steps. Which assumption about the dependencies does it rely on?")
@@ -48498,14 +48563,15 @@ var OBJECTIVES = [
 	},
 	{
 		id: "algorithm_execution",
-		name: "Algorithm execution",
-		summary: "Dry-run: trace what an algorithm does on a small input.",
+		name: "Dry run",
+		summary: "Trace what an algorithm does on a small input.",
 		weight: .5,
 		patterns: [
 			p("algorithm_execution", "intermediate_state", "Intermediate state", "Ask for an intermediate state of an algorithm on a small input.", "Running Dijkstra from A on a five-node graph: what are the tentative distances after the second node is settled?", "Keep the input small; the state must follow from understanding the step, not tedious arithmetic."),
 			p("algorithm_execution", "operation_trace", "Operation trace", "Ask for the sequence of operations an algorithm performs.", "Inserting 5, 3, 8, 1 into an empty AVL tree: which rotations happen, and when?"),
 			p("algorithm_execution", "state_prediction", "State prediction", "Show a data structure's state and ask for its next state after one operation.", "A queue-based BFS has just dequeued node C. What is the queue after C's neighbours are processed?"),
-			p("algorithm_execution", "output_prediction", "Output prediction", "Present a compact input and ask for the final result.", "What does a stack-based evaluator return for the postfix expression 3 4 + 2 *?", "Keep the input compact; avoid long mechanical calculations.")
+			p("algorithm_execution", "output_prediction", "Output prediction", "Present a compact input and ask for the final result.", "What does a stack-based evaluator return for the postfix expression 3 4 + 2 *?", "Keep the input compact; avoid long mechanical calculations."),
+			p("algorithm_execution", "minimal_counterexample", "Minimal counterexample", "Present a plausible but flawed algorithm or short implementation (in a code block) and ask, as a `free` question, for the smallest valid input on which it returns a wrong result, with what it returns and what it should. State the size criterion in the prompt (e.g. fewest elements, then smallest values) and the input's constraints. Grade it: `solutions` lists a minimal counterexample (score 1), a valid but larger one (part credit), and an input that does not expose the flaw (0).", "A \"find the maximum\" loop starts with best = 0. Give the smallest list on which it returns a wrong maximum. (Minimal: one element, a negative number: [-1] returns 0.)", "Any input that is valid, exposes the flaw and is minimal by the stated criterion is right, not only the key's; a valid, exposing but larger one is correct but not minimal: say how it could shrink.")
 		]
 	}
 ];
@@ -50261,6 +50327,8 @@ function drawQuestion(body, c) {
 		anim.disabled = busyOps().has(`anim:${c.id}`);
 		acts.append(anim);
 	}
+	const analysis = analyzeOptionsAsk(q, c.response?.choices ?? []);
+	if (analysis) acts.append(button$2("nb-link", "🔍 Analyze options", "Every option analyzed in the chat, one by one, the best answer last (⌘-click to edit the request first)", (e) => sendAiPrompt(analysis, e)));
 	acts.append(button$2("nb-link", "↻ Try again", "Answer it again (this attempt stays in the record)", () => {
 		drafts.set(c.id, {
 			choices: [],

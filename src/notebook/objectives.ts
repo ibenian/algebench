@@ -183,7 +183,7 @@ export const OBJECTIVES: LearningObjective[] = [
             'Present a plausible but incorrect statement and ask why it is wrong.',
             '"Every algorithm containing nested loops has O(n²) time complexity." Why is this false?',
             'The answer explains the flaw, ideally with a counterexample.'),
-        p('misconception_detection', 'counterexample', 'Minimal counterexample',
+        p('misconception_detection', 'counterexample', 'Counterexample to a claim',
             'Ask the student to construct the smallest practical counterexample to an incorrect claim.',
             '"Greedily taking the largest coin always gives the fewest coins." Give the smallest coin system and amount that disprove it.'),
         p('misconception_detection', 'incorrect_solution', 'Incorrect solution',
@@ -196,7 +196,7 @@ export const OBJECTIVES: LearningObjective[] = [
             'Present an argument or solution that relies on an unstated assumption and ask for it.',
             'A topological sort is used to schedule build steps. Which assumption about the dependencies does it rely on?'),
     ]},
-    {id: 'algorithm_execution', name: 'Algorithm execution', summary: 'Dry-run: trace what an algorithm does on a small input.', weight: 0.5, patterns: [
+    {id: 'algorithm_execution', name: 'Dry run', summary: 'Trace what an algorithm does on a small input.', weight: 0.5, patterns: [
         p('algorithm_execution', 'intermediate_state', 'Intermediate state',
             'Ask for an intermediate state of an algorithm on a small input.',
             'Running Dijkstra from A on a five-node graph: what are the tentative distances after the second node is settled?',
@@ -211,6 +211,18 @@ export const OBJECTIVES: LearningObjective[] = [
             'Present a compact input and ask for the final result.',
             'What does a stack-based evaluator return for the postfix expression 3 4 + 2 *?',
             'Keep the input compact; avoid long mechanical calculations.'),
+        // The student runs a flawed algorithm in their head to find where it breaks: a written answer, graded on
+        // validity, exposing the flaw, and minimality (the multi-solution rubric when sizes differ).
+        p('algorithm_execution', 'minimal_counterexample', 'Minimal counterexample',
+            'Present a plausible but flawed algorithm or short implementation (in a code block) and ask, as a `free` '
+            + 'question, for the smallest valid input on which it returns a wrong result, with what it returns and what '
+            + 'it should. State the size criterion in the prompt (e.g. fewest elements, then smallest values) and the '
+            + 'input\'s constraints. Grade it: `solutions` lists a minimal counterexample (score 1), a valid but larger '
+            + 'one (part credit), and an input that does not expose the flaw (0).',
+            'A "find the maximum" loop starts with best = 0. Give the smallest list on which it returns a wrong maximum. '
+            + '(Minimal: one element, a negative number: [-1] returns 0.)',
+            'Any input that is valid, exposes the flaw and is minimal by the stated criterion is right, not only the '
+            + 'key\'s; a valid, exposing but larger one is correct but not minimal: say how it could shrink.'),
     ]},
 ];
 
