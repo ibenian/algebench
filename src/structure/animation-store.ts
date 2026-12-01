@@ -28,11 +28,21 @@ export interface PinnedAnimation extends AnimationPlace {
 export interface AnimationStore {
     /** What was pinned at `at`, newest first. */
     list(at: AnimationPlace): Promise<PinnedAnimation[]>;
+    /** The pin with this id, if it is kept. */
+    get(id: string): Promise<PinnedAnimation | null>;
     save(rec: PinnedAnimation): Promise<void>;
     delete(id: string): Promise<void>;
 }
 
 export const whereOf = (at: AnimationPlace): string => `${at.lesson}|${at.place}`;
+
+/** A pin's id from the animation itself (FNV-1a over its JSON): the same animation, pinned again from wherever it is
+ *  drawn (a notebook cell drawn anew), is the same pin, found again and never kept twice. */
+export function pinIdOf(animation: unknown): string {
+    let h = 0x811c9dc5;
+    for (const ch of JSON.stringify(animation ?? null)) { h ^= ch.charCodeAt(0);h = Math.imul(h, 0x01000193) >>> 0; }
+    return `anim-c${h.toString(36)}`;
+}
 
 function promised<T>(req: IDBRequest<T>): Promise<T> {
     return new Promise((resolve, reject) => { req.onsuccess = () => resolve(req.result);req.onerror = () => reject(req.error); });
@@ -72,6 +82,11 @@ export function createAnimationStore(factory: IDBFactory | undefined = globalThi
             const tx = (await conn()).transaction(STORE, 'readonly');
             const all = await promised(tx.objectStore(STORE).index('where').getAll(whereOf(at)) as IDBRequest<unknown[]>);
             return all.filter(usable).sort((a, b) => b.savedAt - a.savedAt);
+        },
+        async get(id) {
+            const tx = (await conn()).transaction(STORE, 'readonly');
+            const r = await promised(tx.objectStore(STORE).get(id) as IDBRequest<unknown>);
+            return usable(r) ? r : null;
         },
         async save(rec) {
             const tx = (await conn()).transaction(STORE, 'readwrite');

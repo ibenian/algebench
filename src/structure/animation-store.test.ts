@@ -2,7 +2,7 @@
 // unreadable records skipped, deleted ones gone, and no IndexedDB at all rejecting rather than throwing.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createAnimationStore, whereOf, type PinnedAnimation } from './animation-store.js';
+import { createAnimationStore, pinIdOf, whereOf, type PinnedAnimation } from './animation-store.js';
 
 function fakeFactory() {
     const rows = new Map<string, Record<string, unknown>>();
@@ -12,6 +12,7 @@ function fakeFactory() {
         setImmediate(() => (t.oncomplete as () => void)?.());
         t.objectStore = () => ({
             put: (v: Record<string, unknown>) => { rows.set(String(v.id), structuredClone(v)); },
+            get: (id: string) => req(rows.has(id) ? structuredClone(rows.get(id)) : undefined),
             delete: (id: string) => { rows.delete(id); },
             index: () => ({getAll: (w: string) => req([...rows.values()].filter(v => v.where === w).map(v => structuredClone(v)))}),
         });
@@ -45,4 +46,18 @@ test('without IndexedDB every call rejects', async () => {
     const store = createAnimationStore(undefined);
     await assert.rejects(store.list({lesson: 'x', place: '0/0'}));
     await assert.rejects(store.save(rec('a', '0/0', 1)));
+});
+
+test('a pin is found again by its id; an animation names the same pin wherever it is drawn', async () => {
+    const {factory} = fakeFactory();
+    const store = createAnimationStore(factory);
+    const a = rec('x', '1/2', 10);
+    const id = pinIdOf(a.animation);
+    assert.equal(id, pinIdOf(structuredClone(a.animation)));
+    assert.notEqual(id, pinIdOf({...a.animation, title: 'other'}));
+    assert.equal(await store.get(id), null);
+    await store.save({...a, id});
+    assert.equal((await store.get(id))?.title, 'x');
+    await store.delete(id);
+    assert.equal(await store.get(id), null);
 });

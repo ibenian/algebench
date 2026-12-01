@@ -218,7 +218,11 @@ function markSpeaking(id: string | null, part: SpeechPart = 'all'): void {
     clearInterval(speakPoll);
     if (id) speakPoll = window.setInterval(paintSpeakButtons, 100);
     const el = id ? drawn.get(id)?.el : null;
-    if (el && part !== 'working') revealCell(part === 'evaluation' ? el.querySelector<HTMLElement>('.nb-eval') ?? el : el);
+    // What is spoken shows: an evaluation its box, an animation its card (the last one, under the answer), not the
+    // question above them; a working-cell announcement doesn't move the list (the student just clicked the cell).
+    const part2 = el && part === 'animation' ? [...el.querySelectorAll<HTMLElement>('.nb-animation')].at(-1) : null;
+    if (el && part !== 'working') revealCell(part === 'evaluation' ? el.querySelector<HTMLElement>('.nb-eval') ?? el
+        : part2 ? part2.closest<HTMLElement>('.nb-visual') ?? part2 : el);
 }
 
 /** The student makes a cell the working cell: with the notebook's speaker on, it says so. */
@@ -438,7 +442,14 @@ function paint(): void {
         let d = drawn.get(c.id);
         if (!d || d.sig !== sig) {
             const el = drawCell(c, nb);
-            if (d) d.el.replaceWith(el);else if (!opening) added = el;
+            if (d) {
+                // Something new inside a cell already there (an animation or a diagram added under an answer, by
+                // Animate explanation): that is what comes into view.
+                const visuals = (x: HTMLElement) => [...x.querySelectorAll<HTMLElement>('.nb-animation, .nb-diagram')];
+                const was = visuals(d.el).length, now = visuals(el);
+                d.el.replaceWith(el);
+                if (!opening && now.length > was) added = now.at(-1)!.closest<HTMLElement>('.nb-visual') ?? now.at(-1)!;
+            } else if (!opening) added = el;
             if (readAloud && !opening) {
                 // Reading aloud: a new cell is read when it comes; a question's evaluation, when it arrives.
                 const ev = c.type === 'question' && c.evaluation ? `${c.evaluation.id}${c.evaluation.visual?.animation ? '+a' : ''}` : undefined;

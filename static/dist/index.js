@@ -33334,6 +33334,16 @@ var DB_NAME$4 = "algebench-animations";
 var DB_VERSION$4 = 1;
 var STORE$3 = "pinned";
 var whereOf = (at) => `${at.lesson}|${at.place}`;
+/** A pin's id from the animation itself (FNV-1a over its JSON): the same animation, pinned again from wherever it is
+*  drawn (a notebook cell drawn anew), is the same pin, found again and never kept twice. */
+function pinIdOf(animation) {
+	let h = 2166136261;
+	for (const ch of JSON.stringify(animation ?? null)) {
+		h ^= ch.charCodeAt(0);
+		h = Math.imul(h, 16777619) >>> 0;
+	}
+	return `anim-c${h.toString(36)}`;
+}
 function promised$4(req) {
 	return new Promise((resolve, reject) => {
 		req.onsuccess = () => resolve(req.result);
@@ -33380,6 +33390,10 @@ function createAnimationStore(factory = globalThis.indexedDB) {
 	return {
 		async list(at) {
 			return (await promised$4((await conn()).transaction(STORE$3, "readonly").objectStore(STORE$3).index("where").getAll(whereOf(at)))).filter(usable).sort((a, b) => b.savedAt - a.savedAt);
+		},
+		async get(id) {
+			const r = await promised$4((await conn()).transaction(STORE$3, "readonly").objectStore(STORE$3).get(id));
+			return usable(r) ? r : null;
 		},
 		async save(rec) {
 			const tx = (await conn()).transaction(STORE$3, "readwrite");
@@ -33654,7 +33668,7 @@ function openAnimationOverlay(container, plan, place, opts = {}) {
 			animation: plan.source
 		});
 	});
-	if (opts.embedded) pin.hidden = x.hidden = true;
+	if (opts.embedded) x.hidden = true;
 	tools.append(prevBtn, playBtn, nextBtn, seekWrap, voice, copy, json, keep, pin, dockBtn, x);
 	bar.append(title, tag, tools);
 	const body = document.createElement("div");
@@ -33735,17 +33749,40 @@ function openAnimationOverlay(container, plan, place, opts = {}) {
 		pin.setAttribute("aria-pressed", String(on));
 		if (record) el.dataset.pin = record.id;
 		else delete el.dataset.pin;
-		pin.title = on ? "Unpin: it closes with the presentation, and is no longer kept here" : opts.at ? "Pin: keep it on screen, and saved for this step" : "Pin: keep it on screen";
+		pin.title = opts.embedded ? on ? "Unpin: no longer kept among the pinned animations" : "Pin: save it among the pinned animations, for this step" : on ? "Unpin: it closes with the presentation, and is no longer kept here" : opts.at ? "Pin: keep it on screen, and saved for this step" : "Pin: keep it on screen";
 	};
+	if (opts.embedded && plan.source) {
+		const id = pinIdOf(plan.source);
+		const known = () => {
+			if (!el.isConnected && known.seen) {
+				window.removeEventListener(PINNED_EVENT, known);
+				return;
+			}
+			if (el.isConnected) known.seen = true;
+			animationStore.get(id).then((r) => {
+				if (r && !record) {
+					record = r;
+					paintPin();
+				} else if (!r && record?.id === id) {
+					record = null;
+					el.classList.remove("pinned");
+					paintPin();
+				}
+			}, () => void 0);
+		};
+		known.seen = false;
+		known();
+		window.addEventListener(PINNED_EVENT, known);
+	}
 	if (record) el.classList.add("pinned");
 	paintPin();
 	pin.addEventListener("click", () => {
 		const on = !el.classList.contains("pinned");
 		el.classList.toggle("pinned", on);
-		if (on && opts.at && plan.source) {
-			const at = opts.at;
+		const at = opts.at ?? (opts.embedded ? animationPlaceNow() : null);
+		if (on && at && plan.source) {
 			record = {
-				id: `anim-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
+				id: opts.embedded ? pinIdOf(plan.source) : `anim-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
 				lesson: at.lesson,
 				place: at.place,
 				where: whereOf(at),
@@ -34001,7 +34038,7 @@ function setCaption(cap, say) {
 }
 /** Bring a pinned animation back into `container`, pinned, and play it once (words as captions). */
 function bringBackAnimation(rec, container, place) {
-	document.querySelectorAll(`.sv-anim-overlay[data-pin="${CSS.escape(rec.id)}"]`).forEach((o) => o.remove());
+	document.querySelectorAll(`.sv-anim-overlay:not(.embedded)[data-pin="${CSS.escape(rec.id)}"]`).forEach((o) => o.remove());
 	const o = openAnimationOverlay(container, planPinned(rec), place, {
 		pinned: rec,
 		at: {
@@ -34127,7 +34164,7 @@ function pinnedAnimationsButton(at, open) {
 			del.addEventListener("click", (e) => {
 				e.stopPropagation();
 				animationStore.delete(r.id).then(() => {
-					document.querySelectorAll(".sv-anim-overlay.pinned").forEach((o) => o.dataset.pin === r.id && o.querySelector(".sv-anim-pin")?.click());
+					document.querySelectorAll(".sv-anim-overlay.pinned:not(.embedded)").forEach((o) => o.dataset.pin === r.id && o.querySelector(".sv-anim-pin")?.click());
 					window.dispatchEvent(new CustomEvent(PINNED_EVENT));
 				});
 			});
@@ -49352,7 +49389,8 @@ function markSpeaking(id, part = "all") {
 	clearInterval(speakPoll);
 	if (id) speakPoll = window.setInterval(paintSpeakButtons, 100);
 	const el = id ? drawn.get(id)?.el : null;
-	if (el && part !== "working") revealCell(part === "evaluation" ? el.querySelector(".nb-eval") ?? el : el);
+	const part2 = el && part === "animation" ? [...el.querySelectorAll(".nb-animation")].at(-1) : null;
+	if (el && part !== "working") revealCell(part === "evaluation" ? el.querySelector(".nb-eval") ?? el : part2 ? part2.closest(".nb-visual") ?? part2 : el);
 }
 /** The student makes a cell the working cell: with the notebook's speaker on, it says so. */
 async function makeWorking(id) {
@@ -49615,8 +49653,12 @@ function paint$1() {
 		let d = drawn.get(c.id);
 		if (!d || d.sig !== sig) {
 			const el = drawCell(c, nb);
-			if (d) d.el.replaceWith(el);
-			else if (!opening) added = el;
+			if (d) {
+				const visuals = (x) => [...x.querySelectorAll(".nb-animation, .nb-diagram")];
+				const was = visuals(d.el).length, now = visuals(el);
+				d.el.replaceWith(el);
+				if (!opening && now.length > was) added = now.at(-1).closest(".nb-visual") ?? now.at(-1);
+			} else if (!opening) added = el;
 			if (readAloud && !opening) {
 				const ev = c.type === "question" && c.evaluation ? `${c.evaluation.id}${c.evaluation.visual?.animation ? "+a" : ""}` : void 0;
 				const was = evaluated.get(c.id);

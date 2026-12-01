@@ -102,6 +102,16 @@ from dspy.signatures.signature import Signature
 from dspy.utils.exceptions import AdapterParseError
 
 
+#: The format hints the prompt writes under a list field (``describe``). A model sometimes copies one back into its
+#: answer; such a line is the prompt's own text, never content, so parsing drops it (only these exact hints).
+LIST_HINTS = ("# one block per item, blank line between blocks; with no items, write nothing under it:",
+              "# one item per line; with no items, write nothing under it")
+
+
+def _drop_echoed_hints(text: str) -> str:
+    return "\n".join(line for line in text.split("\n") if line.strip() not in LIST_HINTS)
+
+
 class LineFormatError(ValueError):
     """A value the line format cannot represent, or malformed model output.
 
@@ -630,6 +640,7 @@ class LineAdapter(ChatAdapter):
         self.check_annotation(field, annotation)
         item = _list_item_type(annotation)
         if item is not None:
+            text = _drop_echoed_hints(text)
             # No items: nothing under the marker, as told; or the bare "[]" a model writes from habit, which can
             # only mean the empty list (an item is never written as brackets in this format).
             if text.strip() in ("", "[]"):
@@ -693,10 +704,10 @@ class LineAdapter(ChatAdapter):
             return self.describe_items(name, item)
         if item is not None and _is_model(item):
             return (f"[[ ## {name} ## ]]\n"
-                    f"  # one block per item, blank line between blocks; with no items, write nothing under it:\n"
+                    f"  {LIST_HINTS[0]}\n"
                     f"{keys_of(item)}")
         if item is not None:
-            return f"[[ ## {name} ## ]]\n  # one item per line; with no items, write nothing under it"
+            return f"[[ ## {name} ## ]]\n  {LIST_HINTS[1]}"
         inner = _unwrap_optional(annotation)
         if _has_parts(inner):
             return self.describe_items(name, inner, single=True)

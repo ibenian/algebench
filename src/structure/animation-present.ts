@@ -9,7 +9,7 @@
 import {invokeExpert} from '/expert-client.js';
 import {type Animation, type Plan, animationFromExpert, describeAnimation, keyPositions, planAnimation} from './animation.js';
 import {type AnimationStage, createAnimationStage} from './animation-view.js';
-import {type AnimationPlace, type PinnedAnimation, animationStore, PINNED_EVENT, whereOf} from './animation-store.js';
+import {type AnimationPlace, type PinnedAnimation, animationStore, PINNED_EVENT, pinIdOf, whereOf} from './animation-store.js';
 import {state} from '/state.js';
 import {lessonId} from '/lesson-id.js';
 import {contributeToNotebook, NOTEBOOK_ICON} from '/notebook/contribute.js';
@@ -123,8 +123,8 @@ export interface OverlayOptions {
     at?: AnimationPlace | null;
     /** Brought back from a pin: opens pinned, as that record. */
     pinned?: PinnedAnimation;
-    /** Part of a page (a notebook cell): in the flow, with its own player, no pin, dock, close or dragging; its
-     *  container owns it. */
+    /** Part of a page (a notebook cell): in the flow, with its own player, no dock, close or dragging (its container
+     *  owns it); its pin saves it for where the learner is when they pin it. */
     embedded?: boolean;
 }
 
@@ -207,7 +207,9 @@ export function openAnimationOverlay(container: HTMLElement, plan: Plan, place: 
     const keep = barButton('sv-anim-notebook', NOTEBOOK_ICON, 'Add to notebook');
     keep.hidden = !!opts.embedded || !plan.source;
     keep.addEventListener('click', () => { if (plan.source) contributeToNotebook({type: 'animation', title: plan.title, animation: plan.source}); });
-    if (opts.embedded) pin.hidden = x.hidden = true;
+    // In a page (a notebook cell) its container owns it: no close. The pin stays: it only keeps a copy among the pinned
+    // animations, for where the learner is when they pin it.
+    if (opts.embedded) x.hidden = true;
     tools.append(prevBtn, playBtn, nextBtn, seekWrap, voice, copy, json, keep, pin, dockBtn, x);
     bar.append(title, tag, tools);
     const body = document.createElement('div');body.className = 'sv-anim-body';
@@ -253,16 +255,36 @@ export function openAnimationOverlay(container: HTMLElement, plan: Plan, place: 
         const on = !!record || el.classList.contains('pinned');
         el.classList.toggle('pinned', on);pin.setAttribute('aria-pressed', String(on));
         if (record) el.dataset.pin = record.id;else delete el.dataset.pin;
-        pin.title = on ? 'Unpin: it closes with the presentation, and is no longer kept here' : opts.at ? 'Pin: keep it on screen, and saved for this step' : 'Pin: keep it on screen';
+        pin.title = opts.embedded
+            // In a notebook cell it stays where it is anyway: pinning only saves a copy among the pinned animations.
+            ? (on ? 'Unpin: no longer kept among the pinned animations' : 'Pin: save it among the pinned animations, for this step')
+            : on ? 'Unpin: it closes with the presentation, and is no longer kept here' : opts.at ? 'Pin: keep it on screen, and saved for this step' : 'Pin: keep it on screen';
     };
+    // In a notebook cell: already pinned (this animation, kept before) shows as pinned, and follows pins changed elsewhere.
+    if (opts.embedded && plan.source) {
+        const id = pinIdOf(plan.source);
+        const known = (): void => {
+            // A card drawn over (the cell redrawn) stops listening.
+            if (!el.isConnected && known.seen) { window.removeEventListener(PINNED_EVENT, known);return; }
+            if (el.isConnected) known.seen = true;
+            void animationStore.get(id).then(r => {
+            if (r && !record) { record = r;paintPin(); }
+            else if (!r && record?.id === id) { record = null;el.classList.remove('pinned');paintPin(); }
+            }, () => undefined);
+        };
+        known.seen = false;
+        known();
+        window.addEventListener(PINNED_EVENT, known);
+    }
     if (record) el.classList.add('pinned');
     paintPin();
     pin.addEventListener('click', () => {
         const on = !el.classList.contains('pinned');
         el.classList.toggle('pinned', on);
-        if (on && opts.at && plan.source) {
-            const at = opts.at;
-            record = {id: `anim-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`, lesson: at.lesson, place: at.place, where: whereOf(at),
+        const at = opts.at ?? (opts.embedded ? animationPlaceNow() : null);
+        if (on && at && plan.source) {
+            // A notebook cell's card is drawn again and again: its pin is named by the animation, so it is found again.
+            record = {id: opts.embedded ? pinIdOf(plan.source) : `anim-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`, lesson: at.lesson, place: at.place, where: whereOf(at),
                 title: plan.title ?? 'Animation', animation: plan.source, savedAt: Date.now()};
             void animationStore.save(record).then(() => window.dispatchEvent(new CustomEvent(PINNED_EVENT)), e => console.info('[animation] not saved', e));
         } else if (!on && record) {
@@ -417,8 +439,9 @@ function setCaption(cap: HTMLElement | null, say: string): void {
 
 /** Bring a pinned animation back into `container`, pinned, and play it once (words as captions). */
 export function bringBackAnimation(rec: PinnedAnimation, container: HTMLElement, place: (el: HTMLElement) => void): AnimationOverlay {
-    // Already on screen: brought back afresh, not twice.
-    document.querySelectorAll(`.sv-anim-overlay[data-pin="${CSS.escape(rec.id)}"]`).forEach(o => o.remove());
+    // Already on screen: brought back afresh, not twice. A notebook cell's card is part of its page, not a copy on
+    // screen: it stays where it is.
+    document.querySelectorAll(`.sv-anim-overlay:not(.embedded)[data-pin="${CSS.escape(rec.id)}"]`).forEach(o => o.remove());
     const o = openAnimationOverlay(container, planPinned(rec), place, {pinned: rec, at: {lesson: rec.lesson, place: rec.place}});
     void replayAnimation(o);
     return o;
@@ -495,7 +518,8 @@ export function pinnedAnimationsButton(at: () => AnimationPlace | null, open: (r
             del.addEventListener('click', e => {
                 e.stopPropagation();
                 void animationStore.delete(r.id).then(() => {
-                    document.querySelectorAll<HTMLElement>('.sv-anim-overlay.pinned').forEach(o => o.dataset.pin === r.id && o.querySelector<HTMLButtonElement>('.sv-anim-pin')?.click());
+                    // Cards on screen with this pin unpin; a notebook cell's card hears PINNED_EVENT and shows it.
+                    document.querySelectorAll<HTMLElement>('.sv-anim-overlay.pinned:not(.embedded)').forEach(o => o.dataset.pin === r.id && o.querySelector<HTMLButtonElement>('.sv-anim-pin')?.click());
                     window.dispatchEvent(new CustomEvent(PINNED_EVENT));
                 });
             });

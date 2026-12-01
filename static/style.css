@@ -7368,6 +7368,9 @@ body.dock-fullscreen #viewport { visibility: hidden; }
 .sv-anim-close:hover { color: var(--text-color); background: color-mix(in srgb, var(--text-color) 10%, transparent); }
 .sv-anim-tools { display: flex; align-items: center; gap: 2px; margin-left: auto; }
 .sv-anim-btn { display: grid; place-items: center; width: 24px; height: 22px; padding: 0; border: 0; border-radius: 5px; background: none; color: var(--muted-color); cursor: pointer; }
+/* A button the card hides (dock, pin, keep, close in the Notebook's embedded cards) stays hidden: `display: grid` above
+   would otherwise override the hidden attribute. */
+.sv-anim-btn[hidden] { display: none; }
 .sv-anim-btn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .sv-anim-btn.sv-anim-filled svg { fill: currentColor; stroke: none; }
 .sv-anim-btn:disabled { opacity: .35; cursor: default; background: none; }

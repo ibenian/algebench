@@ -141,6 +141,21 @@ def test_indentation_is_tolerated():
     assert step.expr_latex == "a " + BS + "cdot x"
 
 
+def test_the_prompts_own_list_hint_copied_back_is_dropped():
+    """A model sometimes copies the format hint written under a list field into its answer (seen live in the
+    notebook's question expert). That line is the prompt's text, not content: it is dropped, and only it."""
+    from backend.experts.adapters.line_adapter import LIST_HINTS
+    block = (f"  {LIST_HINTS[0]}\n"
+             "    change_type: rewrite\n    expr_latex: a\n    justification: w\n")
+    assert LineAdapter().parse_field("s", block, list[Step])[0].expr_latex == "a"
+    assert LineAdapter().parse_field("t", f"  {LIST_HINTS[1]}\nalpha\nbeta", list[str]) == ["alpha", "beta"]
+    # Nothing but the hint: no items.
+    assert LineAdapter().parse_field("s", f"  {LIST_HINTS[0]}\n", list[Step]) == []
+    # Any other comment-like line is still a spill.
+    with pytest.raises(LineFormatError, match="must not span lines"):
+        LineAdapter().parse_field("s", "# my own note\nchange_type: rewrite\nexpr_latex: a\njustification: w", list[Step])
+
+
 def test_a_spill_that_looks_like_a_key_is_still_caught():
     """Two independent guards make tolerating indentation safe.
 
