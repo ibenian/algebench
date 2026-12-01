@@ -561,20 +561,34 @@ function togglePicker(): void {
     const items = h('div', 'nb-picker-list');
     const nb = activeNotebook();
     const actions = h('div', 'nb-picker-actions');
-    actions.append(button('nb-link', '+ New', 'A new notebook', () => {
-        const name = prompt('Name the new notebook', '');
-        if (name !== null) void createNotebook(name);
-        close();
-    }));
+    // In place of the actions: a question, answered here (the app's own panes don't support prompt() or confirm()).
+    // `field` asks for a name; without it, a yes or no. Escape or Cancel puts the actions back.
+    const ask = (label: string, ok: string, done: (name: string) => void, opts: {field?: string; danger?: boolean} = {}) => {
+        const row = h('div', 'nb-picker-ask');
+        const input = opts.field !== undefined ? h('input', 'nb-search') : null;
+        const yes = button(`nb-link${opts.danger ? ' nb-danger' : ''}`, ok, ok, () => {
+            if (input && !input.value.trim()) { input.focus();return; }
+            done(input?.value.trim() ?? '');close();
+        });
+        const back = () => { row.replaceWith(actions); };
+        row.append(h('span', 'nb-picker-ask-label', label));
+        if (input) {
+            input.type = 'text';input.value = opts.field!;input.setAttribute('aria-label', label);
+            input.addEventListener('keydown', e => {
+                if (e.key === 'Enter') { e.preventDefault();yes.click(); }
+                if (e.key === 'Escape') { e.preventDefault();e.stopPropagation();back(); }
+            });
+            row.append(input);
+        }
+        row.append(yes, button('nb-link', 'Cancel', 'Cancel', back));
+        actions.replaceWith(row);
+        (input ?? yes).focus();input?.select();
+    };
+    actions.append(button('nb-link', '+ New', 'A new notebook', () => ask('Name the new notebook', 'Create', name => void createNotebook(name), {field: ''})));
     if (nb) {
-        actions.append(button('nb-link', 'Rename', 'Rename this notebook', () => {
-            const name = prompt('Rename the notebook', nb.name);
-            if (name) void renameActive(name);
-            close();
-        }), button('nb-link nb-danger', 'Delete', 'Delete this notebook', () => {
-            if (confirm(`Delete the notebook "${nb.name}" and its ${nb.cells.length} cells? This cannot be undone.`)) void deleteNotebook(nb.id);
-            close();
-        }));
+        actions.append(button('nb-link', 'Rename', 'Rename this notebook', () => ask('Rename the notebook', 'Save', name => void renameActive(name), {field: nb.name})),
+            button('nb-link nb-danger', 'Delete', 'Delete this notebook', () => ask(`Delete "${nb.name}" and its ${nb.cells.length} cells? This cannot be undone.`,
+                'Delete', () => void deleteNotebook(nb.id), {danger: true})));
     }
     let all: Notebook[] = [];
     const fill = () => {

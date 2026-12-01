@@ -9661,7 +9661,7 @@ function createSettler(action, options = {}) {
 * re-sent after it if the state moved meanwhile.
 */
 /** The request names where the learner is, so a move to another scene is never answered from the history. */
-function prompt$1(where) {
+function prompt(where) {
 	return `Narrate the current execution state in ONE short sentence. The learner is now at: ${where}. Describe what is happening at exactly this state, using the specific values on screen for it. If this is a different scene or step from your previous narration, describe this one fresh and do not repeat earlier narration; otherwise say only what is new. Do not restate the general idea, do not elaborate, and do not ask a question.`;
 }
 var NEW_VIEW_MS = 1200;
@@ -9691,7 +9691,7 @@ function createNarrator(stateKey, describe, opening) {
 			if (on && !held) settle.after(0);
 			return true;
 		};
-		(opening?.() ?? (() => window.sendChatMessage(prompt$1(describe()), {
+		(opening?.() ?? (() => window.sendChatMessage(prompt(describe()), {
 			silent: true,
 			noTools: true
 		})))().then((sent) => {
@@ -49949,19 +49949,45 @@ function togglePicker() {
 	const items = h("div", "nb-picker-list");
 	const nb = activeNotebook();
 	const actions = h("div", "nb-picker-actions");
-	actions.append(button$2("nb-link", "+ New", "A new notebook", () => {
-		const name = prompt("Name the new notebook", "");
-		if (name !== null) createNotebook(name);
-		close();
-	}));
-	if (nb) actions.append(button$2("nb-link", "Rename", "Rename this notebook", () => {
-		const name = prompt("Rename the notebook", nb.name);
-		if (name) renameActive(name);
-		close();
-	}), button$2("nb-link nb-danger", "Delete", "Delete this notebook", () => {
-		if (confirm(`Delete the notebook "${nb.name}" and its ${nb.cells.length} cells? This cannot be undone.`)) deleteNotebook(nb.id);
-		close();
-	}));
+	const ask = (label, ok, done, opts = {}) => {
+		const row = h("div", "nb-picker-ask");
+		const input = opts.field !== void 0 ? h("input", "nb-search") : null;
+		const yes = button$2(`nb-link${opts.danger ? " nb-danger" : ""}`, ok, ok, () => {
+			if (input && !input.value.trim()) {
+				input.focus();
+				return;
+			}
+			done(input?.value.trim() ?? "");
+			close();
+		});
+		const back = () => {
+			row.replaceWith(actions);
+		};
+		row.append(h("span", "nb-picker-ask-label", label));
+		if (input) {
+			input.type = "text";
+			input.value = opts.field;
+			input.setAttribute("aria-label", label);
+			input.addEventListener("keydown", (e) => {
+				if (e.key === "Enter") {
+					e.preventDefault();
+					yes.click();
+				}
+				if (e.key === "Escape") {
+					e.preventDefault();
+					e.stopPropagation();
+					back();
+				}
+			});
+			row.append(input);
+		}
+		row.append(yes, button$2("nb-link", "Cancel", "Cancel", back));
+		actions.replaceWith(row);
+		(input ?? yes).focus();
+		input?.select();
+	};
+	actions.append(button$2("nb-link", "+ New", "A new notebook", () => ask("Name the new notebook", "Create", (name) => void createNotebook(name), { field: "" })));
+	if (nb) actions.append(button$2("nb-link", "Rename", "Rename this notebook", () => ask("Rename the notebook", "Save", (name) => void renameActive(name), { field: nb.name })), button$2("nb-link nb-danger", "Delete", "Delete this notebook", () => ask(`Delete "${nb.name}" and its ${nb.cells.length} cells? This cannot be undone.`, "Delete", () => void deleteNotebook(nb.id), { danger: true })));
 	let all = [];
 	const fill = () => {
 		items.replaceChildren(...searchNotebooks(all, search.value).map((n) => {
