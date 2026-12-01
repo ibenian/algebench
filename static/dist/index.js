@@ -41700,12 +41700,47 @@ function deleteCell(nb, id, now = Date.now()) {
 	const cells = nb.cells.filter((c) => c.id !== id);
 	let workingCellId = nb.workingCellId;
 	if (workingCellId === id) workingCellId = [...nb.cells.slice(0, k)].reverse().find(startsContext)?.id ?? null;
+	const scopeCells = nb.scopeCells?.filter((x) => x !== id);
 	return {
 		...nb,
 		cells,
 		workingCellId,
+		...scopeCells ? { scopeCells } : {},
 		updatedAt: now
 	};
+}
+/** Whether cell `id` is in the notebook's scope. */
+var inScope = (nb, id) => !!nb.scopeCells?.includes(id);
+/** Put cell `id` in the scope, or take it out. */
+function toggleScopeCell(nb, id, now = Date.now()) {
+	if (!nb.cells.some((c) => c.id === id)) return nb;
+	const was = nb.scopeCells ?? [];
+	return {
+		...nb,
+		scopeCells: was.includes(id) ? was.filter((x) => x !== id) : [...was, id],
+		updatedAt: now
+	};
+}
+/** The cells in scope, each in full (a code cell's code whole, not a summary): the `material` the experts work on. */
+function scopeMaterialText(nb, budget = 11e3) {
+	const cells = (nb.scopeCells ?? []).map((id) => nb.cells.find((c) => c.id === id)).filter((c) => !!c);
+	const one = (c) => {
+		const src = sourceSummary(c.source);
+		switch (c.type) {
+			case "code": return `code${c.path ? ` ${c.path}` : ""} (${c.language})${src ? `, ${src}` : ""}:\n${c.code.slice(0, 6e3)}`;
+			case "text": return `explanation${c.title ? ` "${c.title}"` : ""}:\n${c.markdown.slice(0, 4e3)}`;
+			case "card": return `cheat-sheet card "${c.title}":\n${c.markdown.slice(0, 3e3)}${c.diagram ? `\n${visualSummary({ diagram: c.diagram })}` : ""}`;
+			case "student": return `student question: ${c.text}`;
+			default: return cellLine(c, { key: false });
+		}
+	};
+	let out = "";
+	for (const [i, c] of cells.entries()) {
+		const part = `[${i + 1}] ${one(c)}\n\n`;
+		if (out.length + part.length > budget) break;
+		out += part;
+	}
+	return out.trim();
 }
 function renameNotebook(nb, name, now = Date.now()) {
 	const n = name.trim().slice(0, 80);
@@ -48945,6 +48980,8 @@ var resetAnswer = (cellId) => active$2 ? mutate(active$2.id, (nb) => updateCell(
 	response: void 0,
 	evaluation: void 0
 } : c)) : Promise.resolve(null);
+/** Put a cell in the scope (what Next question works on, beside the concepts in scope), or take it out. */
+var toggleCellScope = (cellId) => active$2 ? mutate(active$2.id, (nb) => toggleScopeCell(nb, cellId)) : Promise.resolve(null);
 var removeCell = (cellId) => active$2 ? mutate(active$2.id, (nb) => deleteCell(nb, cellId)) : Promise.resolve(null);
 async function ensureNotebook() {
 	if (active$2) return active$2;
@@ -49186,6 +49223,7 @@ function nextQuestion(opts = {}) {
 			scope: scope.text,
 			scope_ids: scope.ids,
 			working_context: workingContextText(nb),
+			material: scopeMaterialText(nb),
 			history: questionHistoryText(nb),
 			progress: fitLines(progressLines(ids, idx), 5500, "first", 200),
 			direction: (opts.direction ?? "").slice(0, 1e3),
@@ -49218,10 +49256,12 @@ function nextQuestion(opts = {}) {
 			}
 		};
 		if (!question.visual) delete question.visual;
+		const basedOn = (nb.scopeCells ?? []).filter((id) => nb.cells.some((c) => c.id === id));
 		return addCell({
 			type: "question",
 			question,
-			source: currentSource()
+			source: basedOn.map((id) => nb.cells.find((c) => c.id === id)).find((c) => c.source?.code)?.source ?? currentSource(),
+			...basedOn.length ? { basedOn } : {}
 		}, { working: true });
 	});
 }
@@ -49245,6 +49285,7 @@ function explain(text, opts = {}) {
 			form,
 			focus: (opts.focus ?? "").slice(0, 4e3),
 			working_context: workingContextText(nb),
+			material: scopeMaterialText(nb),
 			scope: scope.text,
 			scope_ids: scope.ids
 		});
@@ -49552,6 +49593,7 @@ function scopeLabel(s) {
 }
 function paintScope() {
 	const s = scopeInfo();
+	const cells = activeNotebook()?.scopeCells ?? [];
 	const key = JSON.stringify([
 		s.choice,
 		s.source,
@@ -49561,11 +49603,12 @@ function paintScope() {
 		s.stops?.map((x) => x.id),
 		s.ids,
 		s.omitted,
-		s.graph
+		s.graph,
+		cells
 	]);
 	if (key === scopeKey) return;
 	scopeKey = key;
-	scopeBtn.textContent = `🎯 ${scopeLabel(s)}`;
+	scopeBtn.textContent = `🎯 ${scopeLabel(s)}${cells.length ? ` + ${cells.length} cell${cells.length > 1 ? "s" : ""}` : ""}`;
 	scopeBtn.title = "What Next question explores (click for the concepts, and how to change it)";
 	if (scopePop) fillScope(scopePop);
 }
@@ -49621,6 +49664,19 @@ var SCOPE_CHOICES = [
 function fillScope(pop) {
 	const s = scopeInfo();
 	pop.replaceChildren(h("div", "nb-scope-heading", "Scope"));
+	const nb = activeNotebook(), cells = (nb?.scopeCells ?? []).map((id) => nb.cells.find((c) => c.id === id)).filter((c) => !!c);
+	if (cells.length) {
+		const box = h("div", "nb-scope-cells");
+		box.append(h("div", "nb-scope-sub", "Cells in scope: Next question works on these"));
+		for (const c of cells) {
+			const row = h("div", "nb-scope-cell");
+			row.append(button$2("nb-link nb-scope-cell-name", `${TYPE_LABEL[c.type]}: ${cellLine(c).slice(0, 70)}`, "Show this cell", () => {
+				jumpToCell(c.id);
+			}), button$2("nb-link", "×", "Take this cell out of the scope", () => void toggleCellScope(c.id)));
+			box.append(row);
+		}
+		pop.append(box);
+	}
 	const choices = h("div", "nb-scope-choices");
 	choices.setAttribute("role", "radiogroup");
 	choices.setAttribute("aria-label", "Scope");
@@ -50009,6 +50065,7 @@ function paint$1() {
 	const nb = activeNotebook();
 	const ops = busyOps();
 	title.textContent = nb ? `📓 ${nb.name} ▾` : "📓 No notebook ▾";
+	paintScope();
 	nextBtn.disabled = ops.has("question");
 	const err = notebookError();
 	status.replaceChildren();
@@ -50047,7 +50104,7 @@ function paint$1() {
 		const evNow = c.type === "question" && c.evaluation ? c.evaluation.id : void 0;
 		const evBefore = evaluated.get(c.id)?.split("+")[0];
 		const existed = drawn.has(c.id);
-		const sig = JSON.stringify(c) + (ops.has(`eval:${c.id}`) ? "|e" : "") + (ops.has(`anim:${c.id}`) ? "|a" : "");
+		const sig = JSON.stringify(c) + (ops.has(`eval:${c.id}`) ? "|e" : "") + (ops.has(`anim:${c.id}`) ? "|a" : "") + (inScope(nb, c.id) ? "|s" : "");
 		let d = drawn.get(c.id);
 		if (!d || d.sig !== sig) {
 			const el = drawCell(c, nb);
@@ -50251,6 +50308,10 @@ function drawCell(c, nb) {
 	});
 	paintWorkingTag(working, c.id === nb.workingCellId);
 	bar.append(working);
+	if (inScope(nb, c.id)) {
+		el.classList.add("nb-in-scope");
+		bar.append(button$2("nb-scope-tag", "◎ in scope", "In scope: Next question works on this cell. Click to take it out", () => void toggleCellScope(c.id)));
+	}
 	if (c.source && (c.source.view || c.source.code || c.source.concept)) bar.append(button$2("nb-source", `↗ ${sourceSummary(c.source).replace(/^from /, "")}`, "Go to where this came from", () => void goToSource(c.source)));
 	if (cellSpeech(c)) {
 		const sp = button$2("nb-cell-speak msg-speak-btn idle", "", "Read aloud", () => {
@@ -50262,6 +50323,12 @@ function drawCell(c, nb) {
 		});
 		sp.innerHTML = SPEAKER_SVG;
 		bar.append(sp);
+	}
+	for (const id of c.basedOn ?? []) {
+		const of = nb.cells.find((x) => x.id === id);
+		if (!of) continue;
+		const label = of.type === "code" ? `{ } ${of.path ?? "code"}${of.source?.code?.from ? `:${of.source.code.from}${of.source.code.to && of.source.code.to !== of.source.code.from ? `-${of.source.code.to}` : ""}` : ""}` : `↳ ${TYPE_LABEL[of.type]}`;
+		bar.append(button$2("nb-source nb-based-on", label, "Written on this cell in scope: click to jump to it", () => jumpToCell(id)));
 	}
 	bar.append(cellMenu(c, nb));
 	const body = h("div", "nb-cell-body");
@@ -50291,6 +50358,19 @@ function drawCell(c, nb) {
 	}
 	return el;
 }
+/** Bring a cell of the notebook into view, flashed so the eye finds it. */
+function jumpToCell(id) {
+	const el = document.querySelector(`.nb-cell[data-cell="${id}"]`);
+	if (!el) return;
+	el.scrollIntoView({
+		block: "start",
+		behavior: "smooth"
+	});
+	el.classList.remove("nb-flash");
+	el.offsetWidth;
+	el.classList.add("nb-flash");
+	window.setTimeout(() => el.classList.remove("nb-flash"), 1600);
+}
 function paintWorkingTag(tag, on) {
 	tag.classList.toggle("on", on);
 	tag.textContent = on ? "●" : "○";
@@ -50312,6 +50392,7 @@ function cellMenu(c, nb) {
 	});
 	if (c.id !== nb.workingCellId) items.append(item("Set as working cell", "Explore from here: the chat and the next question read from this cell on", () => void makeWorking(c.id)));
 	if (c.type === "question" && c.evaluation && !c.evaluation.visual?.animation || c.type === "text" || c.type === "card" || c.type === "diagram") items.append(item("Animate", "An animated explanation of this", () => void animateCell(c.id)));
+	items.append(inScope(nb, c.id) ? item("Remove from scope", "Next question stops working on this cell", () => void toggleCellScope(c.id)) : item("Add to scope", "Next question works on this cell (beside the concepts in scope)", () => void toggleCellScope(c.id)));
 	if (c.source) items.append(item("Go to source", "Back to where this came from", () => void goToSource(c.source)));
 	const confirmRow = h("div", "nb-menu-confirm");
 	confirmRow.hidden = true;

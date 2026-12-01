@@ -20,6 +20,8 @@ class NotebookQuestionRequest(_Request):
     #: The concept ids the scope names: concepts the answer may assess (others are dropped).
     scope_ids: list[str] = Field(default_factory=list, max_length=200)
     working_context: str = Field(default="", max_length=10000)
+    #: Notebook cells the student put in scope (a code snippet, an explanation, a diagram), in full.
+    material: str = Field(default="", max_length=12000)
     history: str = Field(default="", max_length=10000)
     progress: str = Field(default="", max_length=6000)
     direction: str = Field(default="", max_length=1000)
@@ -48,5 +50,7 @@ class NotebookExplainRequest(_Request):
     #: The chat's instructions, with the specifics it sees on screen (the lesson step, the code line, the values).
     focus: str = Field(default="", max_length=4000)
     working_context: str = Field(default="", max_length=10000)
+    #: Notebook cells the student put in scope, in full.
+    material: str = Field(default="", max_length=12000)
     scope: str = Field(default="", max_length=8000)
     scope_ids: list[str] = Field(default_factory=list, max_length=200)

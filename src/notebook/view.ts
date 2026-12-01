@@ -12,14 +12,14 @@ import { openAnimationOverlay, replayAnimation, type AnimationOverlay } from '/s
 import { highlightCode, lineTokens, paintTokens } from '/code-highlight.js';
 import { codeView } from '/code-panel.js';
 import { dockFullscreen } from '/dock-fullscreen.js';
-import { analyzeOptionsAsk, feedbackBody, searchNotebooks, snippetText, sourceSummary, type CodeBlanks, type Cell, type Notebook, type Visual } from './model.js';
+import { analyzeOptionsAsk, cellLine, feedbackBody, inScope, searchNotebooks, snippetText, sourceSummary, type CodeBlanks, type Cell, type Notebook, type Visual } from './model.js';
 import { SPEECH_LINES, cellSpeech, type SpeechPart } from './speech.js';
 import { saidLines } from '/said-lines.js';
 import type { ConceptProgress } from './progress.js';
 import { openConcept, toggleGlobalExplorer } from '/graph-explorer/knowledge-app.js';
 import {
     NOTEBOOK_EVENT, NOTEBOOK_SHOW_EVENT, activeNotebook, animateCell, busyOps, clearNotebookError, closeNotebook, createNotebook, deleteNotebook, goToSource,
-    conceptLabel, conceptProgress, scopeInfo, setScopeChoice, type ScopeChoice, type ScopeInfo, initNotebooks, listNotebooks, nextQuestion, notebookError, openNotebook, removeCell, renameActive, resetAnswer, setWorking, submitAnswer,
+    conceptLabel, conceptProgress, scopeInfo, setScopeChoice, type ScopeChoice, type ScopeInfo, initNotebooks, listNotebooks, nextQuestion, notebookError, openNotebook, removeCell, renameActive, resetAnswer, setWorking, submitAnswer, toggleCellScope,
     learningObjective, setLearningObjective,
 } from './ops.js';
 import { OBJECTIVES, RANDOM, objectiveById, patternById } from './objectives.js';
@@ -58,10 +58,11 @@ function scopeLabel(s: ScopeInfo): string {
 
 function paintScope(): void {
     const s = scopeInfo();
-    const key = JSON.stringify([s.choice, s.source, s.mode, s.focus?.id, s.selected?.id, s.stops?.map(x => x.id), s.ids, s.omitted, s.graph]);
+    const cells = activeNotebook()?.scopeCells ?? [];
+    const key = JSON.stringify([s.choice, s.source, s.mode, s.focus?.id, s.selected?.id, s.stops?.map(x => x.id), s.ids, s.omitted, s.graph, cells]);
     if (key === scopeKey) return;
     scopeKey = key;
-    scopeBtn.textContent = `🎯 ${scopeLabel(s)}`;
+    scopeBtn.textContent = `🎯 ${scopeLabel(s)}${cells.length ? ` + ${cells.length} cell${cells.length > 1 ? 's' : ''}` : ''}`;
     scopeBtn.title = 'What Next question explores (click for the concepts, and how to change it)';
     if (scopePop) fillScope(scopePop);
 }
@@ -98,6 +99,20 @@ const SCOPE_CHOICES: [ScopeChoice, string, string][] = [
 function fillScope(pop: HTMLElement): void {
     const s = scopeInfo();
     pop.replaceChildren(h('div', 'nb-scope-heading', 'Scope'));
+    // Cells put in scope (from a cell's ◎ or its ⋯ menu): Next question works on them, beside the concepts below.
+    const nb = activeNotebook(), cells = (nb?.scopeCells ?? []).map(id => nb!.cells.find(c => c.id === id)).filter((c): c is Cell => !!c);
+    if (cells.length) {
+        const box = h('div', 'nb-scope-cells');
+        box.append(h('div', 'nb-scope-sub', 'Cells in scope: Next question works on these'));
+        for (const c of cells) {
+            const row = h('div', 'nb-scope-cell');
+            row.append(button('nb-link nb-scope-cell-name', `${TYPE_LABEL[c.type]}: ${cellLine(c).slice(0, 70)}`, 'Show this cell', () => {
+                jumpToCell(c.id);
+            }), button('nb-link', '×', 'Take this cell out of the scope', () => void toggleCellScope(c.id)));
+            box.append(row);
+        }
+        pop.append(box);
+    }
     const choices = h('div', 'nb-scope-choices');choices.setAttribute('role', 'radiogroup');choices.setAttribute('aria-label', 'Scope');
     for (const [value, label, note] of SCOPE_CHOICES) {
         const row = h('label', 'nb-scope-choice');
@@ -445,6 +460,7 @@ function paint(): void {
     const nb = activeNotebook();
     const ops = busyOps();
     title.textContent = nb ? `📓 ${nb.name} ▾` : '📓 No notebook ▾';
+    paintScope();   // its label counts the cells in scope
     nextBtn.disabled = ops.has('question');
     const err = notebookError();
     status.replaceChildren();
@@ -478,7 +494,7 @@ function paint(): void {
         const evNow = c.type === 'question' && c.evaluation ? c.evaluation.id : undefined;
         const evBefore = evaluated.get(c.id)?.split('+')[0];
         const existed = drawn.has(c.id);
-        const sig = JSON.stringify(c) + (ops.has(`eval:${c.id}`) ? '|e' : '') + (ops.has(`anim:${c.id}`) ? '|a' : '');
+        const sig = JSON.stringify(c) + (ops.has(`eval:${c.id}`) ? '|e' : '') + (ops.has(`anim:${c.id}`) ? '|a' : '') + (inScope(nb, c.id) ? '|s' : '');
         let d = drawn.get(c.id);
         if (!d || d.sig !== sig) {
             const el = drawCell(c, nb);
@@ -635,6 +651,11 @@ function drawCell(c: Cell, nb: Notebook): HTMLElement {
     const working = button('nb-working-tag', '', '', () => { if (activeNotebook()?.workingCellId !== c.id) void makeWorking(c.id); });
     paintWorkingTag(working, c.id === nb.workingCellId);
     bar.append(working);
+    // In scope: Next question works on this cell (beside the concepts in scope). Shown only while it is; ⋯ adds it.
+    if (inScope(nb, c.id)) {
+        el.classList.add('nb-in-scope');
+        bar.append(button('nb-scope-tag', '◎ in scope', 'In scope: Next question works on this cell. Click to take it out', () => void toggleCellScope(c.id)));
+    }
     if (c.source && (c.source.view || c.source.code || c.source.concept)) {
         bar.append(button('nb-source', `↗ ${sourceSummary(c.source).replace(/^from /, '')}`, 'Go to where this came from', () => void goToSource(c.source!)));
     }
@@ -645,6 +666,13 @@ function drawCell(c: Cell, nb: Notebook): HTMLElement {
         });
         sp.innerHTML = SPEAKER_SVG;
         bar.append(sp);
+    }
+    // Written on cells in scope: a link to each, in this notebook (a code cell's code, an explanation).
+    for (const id of c.basedOn ?? []) {
+        const of = nb.cells.find(x => x.id === id);
+        if (!of) continue;
+        const label = of.type === 'code' ? `{ } ${of.path ?? 'code'}${of.source?.code?.from ? `:${of.source.code.from}${of.source.code.to && of.source.code.to !== of.source.code.from ? `-${of.source.code.to}` : ''}` : ''}` : `↳ ${TYPE_LABEL[of.type]}`;
+        bar.append(button('nb-source nb-based-on', label, 'Written on this cell in scope: click to jump to it', () => jumpToCell(id)));
     }
     bar.append(cellMenu(c, nb));
     const body = h('div', 'nb-cell-body');
@@ -668,6 +696,15 @@ function drawCell(c: Cell, nb: Notebook): HTMLElement {
     return el;
 }
 
+/** Bring a cell of the notebook into view, flashed so the eye finds it. */
+function jumpToCell(id: string): void {
+    const el = document.querySelector<HTMLElement>(`.nb-cell[data-cell="${id}"]`);
+    if (!el) return;
+    el.scrollIntoView({block: 'start', behavior: 'smooth'});
+    el.classList.remove('nb-flash');void el.offsetWidth;el.classList.add('nb-flash');
+    window.setTimeout(() => el.classList.remove('nb-flash'), 1600);
+}
+
 function paintWorkingTag(tag: HTMLButtonElement, on: boolean): void {
     tag.classList.toggle('on', on);
     // Just the mark: the word would wrap in a narrow bar, so it is in the tooltip.
@@ -685,6 +722,9 @@ function cellMenu(c: Cell, nb: Notebook): HTMLElement {
     if (c.id !== nb.workingCellId) items.append(item('Set as working cell', 'Explore from here: the chat and the next question read from this cell on', () => void makeWorking(c.id)));
     const animatable = (c.type === 'question' && c.evaluation && !c.evaluation.visual?.animation) || c.type === 'text' || c.type === 'card' || c.type === 'diagram';
     if (animatable) items.append(item('Animate', 'An animated explanation of this', () => void animateCell(c.id)));
+    items.append(inScope(nb, c.id)
+        ? item('Remove from scope', 'Next question stops working on this cell', () => void toggleCellScope(c.id))
+        : item('Add to scope', 'Next question works on this cell (beside the concepts in scope)', () => void toggleCellScope(c.id)));
     if (c.source) items.append(item('Go to source', 'Back to where this came from', () => void goToSource(c.source!)));
     // Asked first, in place of the menu (the app's panes don't support confirm()): Delete, or Cancel back to the menu.
     const confirmRow = h('div', 'nb-menu-confirm');confirmRow.hidden = true;

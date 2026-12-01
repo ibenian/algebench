@@ -105,6 +105,8 @@ class NextQuestionSig(dspy.Signature):
     - where they have shown mastery, move on: a harder variant, a related concept, a concept not explored yet;
     - follow the student's `direction` when given, and the `working_context` (what they are exploring now);
     - when `focus` is given (the tutor saw what the student is looking at), ask about exactly that, with its values;
+    - when `material` is given (cells the student put in scope: a code snippet, an explanation), ask about it: its
+      code, its idea, what it does on an input, a change to it; vary the angle from question to question;
     - pick the difficulty from their record: easier after a failure, harder after success.
 
     Kinds: `single` (one correct option), `multiple` (select all that apply), `free` (a short written answer), `code`
@@ -138,6 +140,10 @@ class NextQuestionSig(dspy.Signature):
                                       "(then the topic comes from the direction and the notebook)")
     working_context: str = dspy.InputField(desc="what the student is exploring now: the notebook's working cells, "
                                                 "in order; may be `none`")
+    material: str = dspy.InputField(desc="notebook cells the student put in scope (a code snippet, an explanation, a "
+                                         "diagram), each in full; may be `none`. When given, they are what to work "
+                                         "on: ask about this material itself (its code, its idea, what it does on an "
+                                         "input), with the concepts in `scope` as the frame")
     history: str = dspy.InputField(desc="earlier questions in this notebook, one per line, with the student's answer "
                                         "and the evaluation; may be `none`")
     progress: str = dspy.InputField(desc="concept progress for the scope, one per line; may be `none`")
@@ -235,6 +241,9 @@ class ExplainSig(dspy.Signature):
     form: str = dspy.InputField(desc="explanation or card")
     focus: str = dspy.InputField(desc="the tutor's instructions for this one, with what the student is looking at that you can't see (the lesson step and its caption, the code line running, the values on screen); follow it closely and use its specifics; may be `none`")
     working_context: str = dspy.InputField(desc="the notebook's working cells, in order; may be `none`")
+    material: str = dspy.InputField(desc="notebook cells the student put in scope (a code snippet, an explanation, a "
+                                         "diagram), each in full; may be `none`. When given, they are what to work "
+                                         "on: explain in terms of this material (its code, its idea), with the concepts in `scope` as the frame")
     scope: str = dspy.InputField(desc="concepts in scope, one per line `id: label - definition`; may be `none`")
 
     title: str = dspy.OutputField(desc="a short title, a few words")

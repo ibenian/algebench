@@ -16,7 +16,7 @@ import { shownAnimation } from '/structure/animation-present.js';
 import { shownDiagram } from '/structure/ask-message.js';
 import {
     appendCell, chatQuestion, deleteCell, fitLines, snippetText, newId, newNotebook, notebookChatContext, questionHistoryText, renameNotebook, setWorkingCell, shapesByOwner,
-    updateCell, visualFromShapes, visualSummary, workingContextText,
+    scopeMaterialText, toggleScopeCell, updateCell, visualFromShapes, visualSummary, workingContextText,
     type Cell, type Evaluation, type NewCell, type Solution, type Notebook, type NotebookChatContext, type NotebookToolArgs, type Question, type SourceRef, type Visual,
 } from './model.js';
 import { applyEvaluation, applyExposure, conceptScores, emptyProgress, progressLines, type ConceptProgress } from './progress.js';
@@ -117,6 +117,8 @@ export const setWorking = (cellId: string | null): Promise<Notebook | null> => a
 /** Answer a question again: the current attempt moves to its record (kept as evidence), the question opens again. */
 export const resetAnswer = (cellId: string): Promise<Notebook | null> => active ? mutate(active.id, nb => updateCell(nb, cellId, c =>
     c.type === 'question' && c.response && c.evaluation ? {...c, attempts: [...(c.attempts ?? []), {response: c.response, evaluation: c.evaluation}], response: undefined, evaluation: undefined} : c)) : Promise.resolve(null);
+/** Put a cell in the scope (what Next question works on, beside the concepts in scope), or take it out. */
+export const toggleCellScope = (cellId: string): Promise<Notebook | null> => active ? mutate(active.id, nb => toggleScopeCell(nb, cellId)) : Promise.resolve(null);
 export const removeCell = (cellId: string): Promise<Notebook | null> => active ? mutate(active.id, nb => deleteCell(nb, cellId)) : Promise.resolve(null);
 
 async function ensureNotebook(): Promise<Notebook> {
@@ -339,7 +341,7 @@ export function nextQuestion(opts: {direction?: string; kind?: 'any' | Question[
         const pattern = choosePattern(objective, asked);
         const r = await call<QuestionReply>('notebook_question', {
             objective: patternBrief(objective, pattern),
-            scope: scope.text, scope_ids: scope.ids, working_context: workingContextText(nb),
+            scope: scope.text, scope_ids: scope.ids, working_context: workingContextText(nb), material: scopeMaterialText(nb),
             history: questionHistoryText(nb), progress: fitLines(progressLines(ids, idx), 5500, 'first', 200),
             direction: (opts.direction ?? '').slice(0, 1000), focus: (opts.focus ?? '').slice(0, 4000), kind: opts.kind ?? 'any',
         });
@@ -349,7 +351,10 @@ export function nextQuestion(opts: {direction?: string; kind?: 'any' | Question[
             concepts: q.concepts, ...(q.difficulty ? {difficulty: q.difficulty} : {}), ...(q.code ? {code: q.code} : {}), objective: objective.id, pattern: pattern.id, key: {correct: q.correct, answer: q.answer, criteria: q.criteria, ...(q.options.some(o => o.why) ? {why: Object.fromEntries(q.options.filter(o => o.why).map(o => [o.id, o.why!]))} : {}),
                 ...(q.rubric?.length ? {rubric: q.rubric} : {}), ...(q.options.some(o => typeof o.score === 'number') ? {credit: Object.fromEntries(q.options.filter(o => typeof o.score === 'number').map(o => [o.id, o.score!]))} : {})}};
         if (!question.visual) delete question.visual;
-        return addCell({type: 'question', question, source: currentSource()}, {working: true});
+        // Written on cells in scope: it links to them, and goes back to their code (the first one with code lines).
+        const basedOn = (nb.scopeCells ?? []).filter(id => nb.cells.some(c => c.id === id));
+        const coded = basedOn.map(id => nb.cells.find(c => c.id === id)!).find(c => c.source?.code);
+        return addCell({type: 'question', question, source: coded?.source ?? currentSource(), ...(basedOn.length ? {basedOn} : {})}, {working: true});
     });
 }
 
@@ -366,7 +371,7 @@ export function explain(text: string, opts: {form?: 'explanation' | 'card'; reco
         const nb = await ensureNotebook();
         if (scopeChoice === 'global') await loadGlobalKnowledge().catch(() => undefined);
         const scope = explorationScope();
-        const r = await call<ExplainReply>('notebook_explain', {question: text.slice(0, 2000), form, focus: (opts.focus ?? '').slice(0, 4000), working_context: workingContextText(nb), scope: scope.text, scope_ids: scope.ids});
+        const r = await call<ExplainReply>('notebook_explain', {question: text.slice(0, 2000), form, focus: (opts.focus ?? '').slice(0, 4000), working_context: workingContextText(nb), material: scopeMaterialText(nb), scope: scope.text, scope_ids: scope.ids});
         const diagram = visualFromShapes(shapesByOwner(r.shapes ?? []).get('explanation') ?? []).diagram;
         const source = currentSource();
         const main = form === 'card'

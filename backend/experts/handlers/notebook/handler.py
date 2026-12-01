@@ -142,6 +142,7 @@ def _animation(topic: str, context: str, structure: dict | None) -> dict | None:
 @register_handler("notebook_question", request_model=NotebookQuestionRequest, speaks=True)
 def notebook_question(req: NotebookQuestionRequest) -> dict:
     out, err = intent.next_question(scope=req.scope.strip() or "none", working_context=req.working_context.strip() or "none",
+                                    material=req.material.strip() or "none",
                                     history=req.history.strip() or "none", progress=req.progress.strip() or "none",
                                     direction=req.direction.strip(), focus=req.focus.strip() or "none",
                                     objective=req.objective.strip() or "none", kind=req.kind)
@@ -229,7 +230,7 @@ def notebook_evaluate(req: NotebookEvaluateRequest) -> dict:
 def notebook_explain(req: NotebookExplainRequest) -> dict:
     out, err = intent.explain(question=req.question.strip(), form=req.form, focus=req.focus.strip() or "none",
                               working_context=req.working_context.strip() or "none",
-                              scope=req.scope.strip() or "none")
+                              material=req.material.strip() or "none", scope=req.scope.strip() or "none")
     if out is None:
         return {"reason": err}
     markdown = _text(getattr(out, "markdown", ""), 6000)

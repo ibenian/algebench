@@ -81,7 +81,9 @@ export interface Evaluation {
     at: number;
 }
 
-interface CellBase { id: string; createdAt: number; source?: SourceRef; concepts?: string[] }
+interface CellBase { id: string; createdAt: number; source?: SourceRef; concepts?: string[];
+    /** The cells in scope it was written on (Next question with cells in scope): linked from its bar. */
+    basedOn?: string[] }
 export type Cell = CellBase & (
     | {type: 'text'; title?: string; markdown: string}
     | {type: 'student'; text: string}
@@ -95,7 +97,9 @@ export type CellType = Cell['type'];
 /** A cell before it is added: no id or time yet. */
 export type NewCell = Cell extends infer C ? C extends Cell ? Omit<C, 'id' | 'createdAt'> & {id?: string; createdAt?: number} : never : never;
 
-export interface Notebook { id: string; name: string; createdAt: number; updatedAt: number; workingCellId: string | null; cells: Cell[] }
+export interface Notebook { id: string; name: string; createdAt: number; updatedAt: number; workingCellId: string | null; cells: Cell[];
+    /** Cells the student put in scope: what Next question (and an explanation) works on, beside the concepts in scope. */
+    scopeCells?: string[] }
 
 export const CELL_LIMIT = 400;
 
@@ -139,7 +143,40 @@ export function deleteCell(nb: Notebook, id: string, now = Date.now()): Notebook
     const cells = nb.cells.filter(c => c.id !== id);
     let workingCellId = nb.workingCellId;
     if (workingCellId === id) workingCellId = [...nb.cells.slice(0, k)].reverse().find(startsContext)?.id ?? null;
-    return {...nb, cells, workingCellId, updatedAt: now};
+    const scopeCells = nb.scopeCells?.filter(x => x !== id);
+    return {...nb, cells, workingCellId, ...(scopeCells ? {scopeCells} : {}), updatedAt: now};
+}
+
+/** Whether cell `id` is in the notebook's scope. */
+export const inScope = (nb: Notebook, id: string): boolean => !!nb.scopeCells?.includes(id);
+
+/** Put cell `id` in the scope, or take it out. */
+export function toggleScopeCell(nb: Notebook, id: string, now = Date.now()): Notebook {
+    if (!nb.cells.some(c => c.id === id)) return nb;
+    const was = nb.scopeCells ?? [];
+    return {...nb, scopeCells: was.includes(id) ? was.filter(x => x !== id) : [...was, id], updatedAt: now};
+}
+
+/** The cells in scope, each in full (a code cell's code whole, not a summary): the `material` the experts work on. */
+export function scopeMaterialText(nb: Notebook, budget = 11_000): string {
+    const cells = (nb.scopeCells ?? []).map(id => nb.cells.find(c => c.id === id)).filter((c): c is Cell => !!c);
+    const one = (c: Cell): string => {
+        const src = sourceSummary(c.source);
+        switch (c.type) {
+            case 'code': return `code${c.path ? ` ${c.path}` : ''} (${c.language})${src ? `, ${src}` : ''}:\n${c.code.slice(0, 6000)}`;
+            case 'text': return `explanation${c.title ? ` "${c.title}"` : ''}:\n${c.markdown.slice(0, 4000)}`;
+            case 'card': return `cheat-sheet card "${c.title}":\n${c.markdown.slice(0, 3000)}${c.diagram ? `\n${visualSummary({diagram: c.diagram})}` : ''}`;
+            case 'student': return `student question: ${c.text}`;
+            default: return cellLine(c, {key: false});
+        }
+    };
+    let out = '';
+    for (const [i, c] of cells.entries()) {
+        const part = `[${i + 1}] ${one(c)}\n\n`;
+        if (out.length + part.length > budget) break;
+        out += part;
+    }
+    return out.trim();
 }
 
 export function renameNotebook(nb: Notebook, name: string, now = Date.now()): Notebook {
