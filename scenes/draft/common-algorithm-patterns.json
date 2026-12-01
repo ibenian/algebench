@@ -4233,6 +4233,50 @@
         {"line": 5, "endLine": 8, "text": "n numbers, each a push and at most one pop on a heap of size k: O(n log k)."},
         {"line": 9, "col": 11, "endCol": 18, "text": "The root: the smallest of the k largest, which is the k-th largest."}
       ],
+      "structure": {
+        "title": "kth_largest(nums, 3): one too many, so the smallest leaves",
+        "gap": "lg",
+        "given": ["nums"],
+        "items": [
+          {
+            "kind": "array",
+            "id": "nums",
+            "label": "nums",
+            "labelAt": "left",
+            "items": [7, 4, 9, 1, 8, 3, 6, 5]
+          },
+          {
+            "kind": "heap",
+            "id": "heap",
+            "label": "min-heap: 3 + 1 values",
+            "items": [
+              {"id": "h0", "value": 4, "tone": "warn"},
+              {"id": "h1", "value": 7},
+              {"id": "h2", "value": 9},
+              {"id": "h3", "value": 8, "tone": "accent"}
+            ]
+          },
+          {
+            "kind": "array",
+            "id": "dropped",
+            "label": "dropped so far",
+            "labelAt": "left",
+            "indices": false,
+            "items": [1]
+          }
+        ],
+        "pointers": [
+          {"id": "i", "to": "nums.4", "label": "i = 4: x = 8", "side": "top", "tone": "accent"},
+          {"id": "root", "to": "heap.h0", "label": "heap[0] = 4: the smallest", "side": "left", "tone": "warn"}
+        ],
+        "links": [
+          {"id": "pushed", "from": "nums.4", "to": "heap.h3", "line": "dotted", "tone": "accent", "label": "heappush"}
+        ],
+        "highlights": [
+          {"targets": "nums.4", "tone": "accent"}
+        ],
+        "caption": "With 4 values the root 4 is the smallest, so it can't be among the 3 largest: heappop drops it. 9, 8, 7 stay."
+      },
       "locations": [
         {"line": 4, "scene": "top-k", "step": "run", "snapshot": 0, "label": "Keep the best k (heap) · Start with an empty min-heap. It will hold the 3 largest values seen so far, smallest on top."},
         {"line": 5, "scene": "top-k", "step": "run", "snapshot": 1, "label": "Keep the best k (heap) · Next value: x = 7."},
@@ -4630,6 +4674,29 @@
       "path": "patterns/num_islands.py",
       "language": "python",
       "source": "def num_islands(grid):\n    rows, cols = len(grid), len(grid[0])\n    count = 0\n\n    def dfs(r, c):\n        if r < 0 or r >= rows or c < 0 or c >= cols:\n            return\n        if grid[r][c] != 1:\n            return\n        grid[r][c] = 0\n        dfs(r + 1, c)\n        dfs(r - 1, c)\n        dfs(r, c + 1)\n        dfs(r, c - 1)\n\n    for r in range(rows):\n        for c in range(cols):\n            if grid[r][c] == 1:\n                count += 1\n                dfs(r, c)\n    return count",
+      "sections": [
+        {"id": "isl-setup", "title": "The grid's size, and no islands yet", "from": 1, "to": 4, "hint": "Read the grid's rows and columns once; the count grows by one per island found."},
+        {"id": "isl-edge", "title": "Off the grid: nothing to do", "from": 5, "to": 7, "hint": "A neighbour of an edge cell can lie outside the grid; the search just stops there."},
+        {"id": "isl-water", "title": "Water, or land already sunk: stop", "from": 8, "to": 9, "hint": "Only unvisited land goes on: water ends the island, and a sunk cell was counted already."},
+        {"id": "isl-sink", "title": "Sink the cell, then spread to its four neighbours", "from": 10, "to": 15, "hint": "Overwriting the 1 with 0 is the visited mark; the four calls reach every land cell joined to this one.", "prompt": "Explain why setting grid[r][c] = 0 before the four recursive calls keeps the search from looping, and why each cell is sunk at most once."},
+        {"id": "isl-scan", "title": "Each unvisited 1 starts a new island", "from": 16, "to": 21, "hint": "Scan every cell; a 1 still standing belongs to no island counted so far, so it starts one and dfs sinks the rest of it."}
+      ],
+      "annotations": [
+        {"name": "num_islands", "text": "`num_islands(grid)` returns how many islands the grid holds: groups of 1s joined up, down, left or right. O(rows · cols)."},
+        {"name": "grid", "text": "The map: `1` is land, `0` water. The search overwrites the land it visits with `0`, so the grid is changed."},
+        {"name": "rows", "text": "The number of rows."},
+        {"name": "cols", "text": "The number of columns."},
+        {"name": "count", "text": "Islands found so far."},
+        {"name": "dfs", "text": "`dfs(r, c)` sinks the island holding cell `(r, c)`: that cell and every land cell joined to it."},
+        {"name": "r", "text": "The row of the cell looked at."},
+        {"name": "c", "text": "The column of the cell looked at."},
+        {"line": 6, "col": 11, "endCol": 51, "text": "The cell is off the grid: a neighbour of an edge cell."},
+        {"line": 8, "col": 11, "endCol": 26, "text": "Water, or land this search already sank: nothing more to reach from here."},
+        {"line": 10, "col": 8, "endCol": 22, "text": "The visited mark: the cell is sunk, so no later call or scan counts it again."},
+        {"line": 11, "endLine": 14, "text": "The four neighbours: down, up, right, left. Diagonal cells don't join an island."},
+        {"line": 18, "col": 15, "endCol": 30, "text": "Land no earlier search reached: the start of a new island."},
+        {"line": 16, "endLine": 20, "text": "Every cell is scanned once and sunk at most once, so the whole count, the recursion included, costs O(rows · cols)."}
+      ],
       "locations": [
         {"line": 2, "scene": "matrix-traversal", "step": "run", "snapshot": 0, "label": "Explore a grid (matrix traversal) · A 5 × 6 grid: 1 is land, 0 is water. Islands are land joined up, down, left or right."},
         {"line": 3, "scene": "matrix-traversal", "step": "run", "snapshot": 1, "label": "Explore a grid (matrix traversal) · count = 0."},

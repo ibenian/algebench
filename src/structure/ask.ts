@@ -158,6 +158,13 @@ export function structureTargets(r: Drawn, max = 160): {address: string; about: 
 
 /** Where an addressed part of a drawn diagram is on screen: the box round what shows of it (its parts with it). */
 export function structureRect(r: Drawn, address: string): DOMRect | null {
+    // An element with an outline of its own (a cell, a tree node, a box): that outline. The rest it owns may reach
+    // far from it (a tree node owns the edge up to its parent), which would aim a mark or an arrow off the node.
+    const i = r.layout?.prims.findIndex(p => p.id === address) ?? -1, own = i >= 0 ? r.drawn[i] : undefined;
+    if (i >= 0 && r.layout!.prims[i]!.t !== 'path' && showing(own) && own.isConnected) {
+        const b = own.getBoundingClientRect();
+        if (b.width || b.height) return b;
+    }
     const rs: DOMRect[] = [];
     r.layout?.prims.forEach((p, i) => {
         const o = elementOf(ownerOf(p)), e = r.drawn[i];

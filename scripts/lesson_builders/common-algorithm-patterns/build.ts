@@ -3704,6 +3704,45 @@ ${MD_TAIL}
     });
 })();
 // ── Heap (top k) ──
+/**
+ * The Structure diagram: the first push that makes the heap one too big while the newcomer stays (it beats the
+ * root), drawn as it stands before the pop: k + 1 values, the smallest at the root, about to go.
+ */
+const TOP_K_DIAGRAM = (() => {
+    const { nums, k } = IN.topK;
+    const heap: number[] = [], dropped: number[] = [];
+    const push = (x: number) => { heap.push(x);for (let c = heap.length - 1;c > 0;) { const p = (c - 1) >> 1;if (heap[c]! >= heap[p]!) break;[heap[c], heap[p]] = [heap[p]!, heap[c]!];c = p; } };
+    const pop = () => { const root = heap[0]!, last = heap.pop()!;if (heap.length) { heap[0] = last;for (let p = 0;;) { const l = 2 * p + 1, r = l + 1;let m = p;if (l < heap.length && heap[l]! < heap[m]!) m = l;if (r < heap.length && heap[r]! < heap[m]!) m = r;if (m === p) break;[heap[m], heap[p]] = [heap[p]!, heap[m]!];p = m; } } return root; };
+    let at: {i: number; x: number; full: number[]; dropped: number[]} | null = null;
+    nums.forEach((x, i) => {
+        push(x);
+        if (heap.length > k) {
+            if (!at && heap[0] !== x) at = {i, x, full: [...heap], dropped: [...dropped]};
+            dropped.push(pop());
+        }
+    });
+    const {i, x, full} = at ?? {i: nums.length - 1, x: nums.at(-1)!, full: [...heap]};
+    const root = full[0]!, kept = full.slice(1).sort((p, q) => q - p);
+    return {
+        title: `kth_largest(nums, ${k}): one too many, so the smallest leaves`,
+        gap: 'lg',
+        given: ['nums'],
+        items: [
+            { kind: 'array', id: 'nums', label: 'nums', labelAt: 'left', items: nums },
+            { kind: 'heap', id: 'heap', label: `min-heap: ${k} + 1 values`, items: full.map((v, n) => ({ id: `h${n}`, value: v,
+                ...(n === 0 ? { tone: 'warn' } : v === x ? { tone: 'accent' } : {}) })) },
+            { kind: 'array', id: 'dropped', label: 'dropped so far', labelAt: 'left', indices: false, items: (at?.dropped ?? []) },
+        ],
+        pointers: [
+            { id: 'i', to: `nums.${i}`, label: `i = ${i}: x = ${x}`, side: 'top', tone: 'accent' },
+            { id: 'root', to: 'heap.h0', label: `heap[0] = ${root}: the smallest`, side: 'left', tone: 'warn' },
+        ],
+        links: [{ id: 'pushed', from: `nums.${i}`, to: `heap.h${full.indexOf(x)}`, line: 'dotted', tone: 'accent', label: 'heappush' }],
+        highlights: [{ targets: `nums.${i}`, tone: 'accent' }],
+        // (A caption holds at most 160 characters.)
+        caption: `With ${k + 1} values the root ${root} is the smallest, so it can't be among the ${k} largest: heappop drops it. ${kept.join(', ')} stay.`,
+    };
+})();
 (() => {
     const { nums, k } = IN.topK;
     // The tree view: root at (cx, top), each level levelGap lower, spread across width.
@@ -3712,7 +3751,7 @@ ${MD_TAIL}
     const compared = `idx == ${a} or idx == ${b}`;
     const trace = topKTrace(nums, k);
     pattern({
-        id: 'top-k', title: 'Keep the best k (heap)', file: 'top_k.py', source: TOP_K_SOURCE,
+        id: 'top-k', title: 'Keep the best k (heap)', file: 'top_k.py', source: TOP_K_SOURCE, structure: TOP_K_DIAGRAM,
         runTitle: 'The kth largest number (kth_largest)',
         input: { nums, k }, trace,
         sections: [
@@ -3910,6 +3949,35 @@ ${MD_TAIL}
         id: 'matrix-traversal', title: 'Explore a grid (matrix traversal)', file: 'num_islands.py', source: ISLANDS_SOURCE,
         runTitle: 'Count the islands (num_islands)',
         input: { grid }, trace,
+        sections: [
+            section(ISLANDS_SOURCE, 'isl-setup', 'The grid\'s size, and no islands yet', 'def num_islands(', 'count = 0', {
+                hint: 'Read the grid\'s rows and columns once; the count grows by one per island found.' }),
+            section(ISLANDS_SOURCE, 'isl-edge', 'Off the grid: nothing to do', 'def dfs(', 'return', {
+                hint: 'A neighbour of an edge cell can lie outside the grid; the search just stops there.' }),
+            section(ISLANDS_SOURCE, 'isl-water', 'Water, or land already sunk: stop', 'if grid[r][c] != 1', 'return', {
+                hint: 'Only unvisited land goes on: water ends the island, and a sunk cell was counted already.' }),
+            section(ISLANDS_SOURCE, 'isl-sink', 'Sink the cell, then spread to its four neighbours', 'grid[r][c] = 0', 'dfs(r, c - 1)', {
+                hint: 'Overwriting the 1 with 0 is the visited mark; the four calls reach every land cell joined to this one.',
+                prompt: 'Explain why setting grid[r][c] = 0 before the four recursive calls keeps the search from looping, and why each cell is sunk at most once.' }),
+            section(ISLANDS_SOURCE, 'isl-scan', 'Each unvisited 1 starts a new island', 'for r in range(rows)', 'return count', {
+                hint: 'Scan every cell; a 1 still standing belongs to no island counted so far, so it starts one and dfs sinks the rest of it.' }),
+        ],
+        annotations: [
+            doc('num_islands', '`num_islands(grid)` returns how many islands the grid holds: groups of 1s joined up, down, left or right. O(rows · cols).'),
+            doc('grid', 'The map: `1` is land, `0` water. The search overwrites the land it visits with `0`, so the grid is changed.'),
+            doc('rows', 'The number of rows.'),
+            doc('cols', 'The number of columns.'),
+            doc('count', 'Islands found so far.'),
+            doc('dfs', '`dfs(r, c)` sinks the island holding cell `(r, c)`: that cell and every land cell joined to it.'),
+            doc('r', 'The row of the cell looked at.'),
+            doc('c', 'The column of the cell looked at.'),
+            docExpr(ISLANDS_SOURCE, 'if r < 0 or r >= rows', 'r < 0 or r >= rows or c < 0 or c >= cols', 'The cell is off the grid: a neighbour of an edge cell.'),
+            docExpr(ISLANDS_SOURCE, 'if grid[r][c] != 1', 'grid[r][c] != 1', 'Water, or land this search already sank: nothing more to reach from here.'),
+            docExpr(ISLANDS_SOURCE, 'grid[r][c] = 0', 'grid[r][c] = 0', 'The visited mark: the cell is sunk, so no later call or scan counts it again.'),
+            docBlock(ISLANDS_SOURCE, 'dfs(r + 1, c)', 'dfs(r, c - 1)', 'The four neighbours: down, up, right, left. Diagonal cells don\'t join an island.'),
+            docExpr(ISLANDS_SOURCE, 'if grid[r][c] == 1', 'grid[r][c] == 1', 'Land no earlier search reached: the start of a new island.'),
+            docBlock(ISLANDS_SOURCE, 'for r in range(rows)', 'dfs(r, c)', 'Every cell is scanned once and sunk at most once, so the whole count, the recursion included, costs O(rows · cols).'),
+        ],
         markdown: `# Explore a grid (matrix traversal)
 
 **Signal:** a 2D grid: islands, flood fill, regions, shortest moves.

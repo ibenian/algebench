@@ -31252,6 +31252,11 @@ function structureTargets(r, max = 160) {
 }
 /** Where an addressed part of a drawn diagram is on screen: the box round what shows of it (its parts with it). */
 function structureRect(r, address) {
+	const i = r.layout?.prims.findIndex((p) => p.id === address) ?? -1, own = i >= 0 ? r.drawn[i] : void 0;
+	if (i >= 0 && r.layout.prims[i].t !== "path" && showing(own) && own.isConnected) {
+		const b = own.getBoundingClientRect();
+		if (b.width || b.height) return b;
+	}
 	const rs = [];
 	r.layout?.prims.forEach((p, i) => {
 		const o = elementOf(ownerOf(p)), e = r.drawn[i];
