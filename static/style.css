@@ -5657,8 +5657,11 @@ html[data-theme*="light"] .plan-panel { --plan-done: #2f8a55; }
 /* Over the code: the files, the execution tree or the structure, switched by tabs; a quarter of the height by default (the code gets the rest), resized by the edge below. */
 .code-top-pane { flex: 0 1 25%; min-height: 90px; display: flex; flex-direction: column; border-bottom: 1px solid var(--border-color); overflow: hidden; }
 .code-top-switch { display: flex; gap: 2px; padding: 6px 10px 0; flex: 0 0 auto; }
-.code-top-switch button { padding: 3px 9px; font: 11px var(--font-body); color: var(--text-color); background: transparent; border: 1px solid transparent; border-radius: 6px; cursor: pointer; opacity: .6; }
-.code-top-switch button:hover { opacity: .9; }
+.code-top-tools { display: flex; justify-content: flex-end; align-items: center; gap: 4px; padding: 4px 10px 0; flex: 0 0 auto; min-width: 0; }
+.code-top-tools[hidden] { display: none; }
+.code-top-tools .code-animation-tools { margin-left: 0; }
+.code-top-switch button, .code-top-tools button { padding: 3px 9px; font: 11px var(--font-body); color: var(--text-color); background: transparent; border: 1px solid transparent; border-radius: 6px; cursor: pointer; opacity: .6; }
+.code-top-switch button:hover, .code-top-tools button:hover { opacity: .9; }
 .code-top-switch button[aria-selected="true"] { opacity: 1; background: color-mix(in srgb, var(--accent-color) 20%, transparent); color: var(--accent-color); }
 .code-file-tree { flex: 1; min-height: 0; overflow: auto; padding: 8px 12px 12px; }
 .code-file-tree[hidden], .code-exec-tree[hidden], .code-structure[hidden], .code-animation[hidden] { display: none; }
@@ -7662,10 +7665,11 @@ body.dock-fullscreen #viewport { visibility: hidden; }
 .nb-cell.nb-flash { animation: nb-flash 1.6s ease-out; }
 .code-line.code-anim-line { background: color-mix(in srgb, var(--accent-color) 16%, transparent); box-shadow: inset 3px 0 0 var(--accent-color); }
 .code-copy-btn[hidden] { display: none; }
-.code-illustrate-ask { display: flex; align-items: center; gap: 6px; padding: 6px 4px 8px; border-bottom: 1px solid var(--border-color); margin-bottom: 6px; }
+.code-illustrate-ask { display: flex; align-items: center; gap: 4px; flex: 1 1 160px; min-width: 0; margin-left: auto; }
 .code-illustrate-input { flex: 1; min-width: 0; font: inherit; font-size: 12px; padding: 4px 8px; color: var(--text-color);
     background: var(--input-bg, rgba(0,0,0,.2)); border: 1px solid var(--border-color); border-radius: 6px; }
 .code-illustrate-input:focus { outline: none; border-color: var(--accent-color); }
+.code-added-tools { display: flex; align-items: center; gap: 2px; text-transform: none; letter-spacing: 0; }
 .code-added-diagram { margin-top: 14px; padding-top: 8px; border-top: 1px dashed var(--border-color); }
 .code-added-head { display: flex; align-items: center; justify-content: space-between; font-size: 10.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--text-muted, #9aa3ad); margin-bottom: 4px; }
 .sv-diagram-card { border: 1px solid var(--border-color); border-radius: 10px; padding: 8px; background: color-mix(in srgb, var(--panel-bg) 80%, transparent); }
@@ -7728,8 +7732,8 @@ body.dock-fullscreen #viewport { visibility: hidden; }
 .code-animation-tools { flex-wrap: wrap; justify-content: flex-end; gap: 8px; min-width: 0; }
 .code-animation-tools button { white-space: nowrap; }
 /* The same spacing as the code pane's own tool row (.code-file-tools): icon buttons at 2px 4px, 8px apart. */
-.code-top-switch .code-animation-tools .code-copy-btn { padding: 2px 4px; }
-.code-top-switch .code-animation-tools .code-animate-btn { padding: 2px 9px; }
+.code-top-switch .code-animation-tools .code-copy-btn, .code-top-tools .code-animation-tools .code-copy-btn { padding: 2px 4px; }
+.code-top-switch .code-animation-tools .code-animate-btn, .code-top-tools .code-animation-tools .code-animate-btn { padding: 2px 9px; }
 /* Animate's placeholder in the Animation tab while the animation is written: the chat's thinking dots and a label. */
 .code-animation-pending { display: flex; align-items: center; gap: 8px; padding: 10px 8px; }
 .code-animation-pending .chat-loading { padding: 4px 2px !important; }

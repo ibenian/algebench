@@ -220,12 +220,14 @@ export function setupCodePanel(): void {
     });
     topSwitch.append(...topTabs);// The open file's diagram as JSON, shown in place of the drawing while {} is on.
     const structJson=document.createElement('pre');structJson.className='code-structure-json';structJson.hidden=true;
-    top.append(topSwitch,tree,execPane,structPane,structJson,animPane);
-    // The Animation tab's ⋯ (the animations pinned for this step) sits at the end of the tab row while it is open.
+    // The tab's tools (Illustration's, Animation's) on a line of their own under the tabs, so neither moves the other.
+    const topTools=document.createElement('div');topTools.className='code-top-tools';
+    top.append(topSwitch,topTools,tree,execPane,structPane,structJson,animPane);
+    // The Animation tab's tools (🎬 Animate, and ⋯: the animations pinned for this step) on the tools line while it is open.
     const animTools=document.createElement('span');animTools.className='code-animation-tools';
-    topSwitch.append(animTools);
+    topTools.append(animTools);
     const animEmpty=document.createElement('div');animEmpty.className='code-structure-empty code-animation-empty';
-    const ANIM_EMPTY='No animation docked. Dock one from its card, or bring back one pinned for this step from ⋯.';
+    const ANIM_EMPTY='No animation docked. 🎬 Animate makes one of this code, or dock one from its card, or bring back one pinned for this step from ⋯.';
     animEmpty.textContent=ANIM_EMPTY;
     // Animate's placeholder in the Animation tab while the expert writes it: the chat's thinking dots and what is made.
     const animPending=document.createElement('div');animPending.className='code-animation-pending';
@@ -234,9 +236,13 @@ export function setupCodePanel(): void {
     animPending.append(animPendingDots,animPendingLabel);
     function paintTop() {
         // The Animation tab: the docked card, or what to do without one; its ⋯ shown with it.
-        animTools.hidden=topView!=='animation';
+        // An ask open (✦ Illustrate, 🎬 Animate) stands in for its tab's tools; it goes when the tab changes.
+        if(promptRow&&topView!=promptRow.view){promptRow.el.remove();promptRow=null;}
+        animTools.hidden=topView!=='animation'||!!promptRow;
         // The tab's tools with a file open; those about the lesson's own diagram only when it has one.
-        structTools.hidden=topView!=='structure'||!selected;
+        structTools.hidden=topView!=='structure'||!selected||!!promptRow;
+        // Its line only while the tab has tools to show.
+        topTools.hidden=animTools.hidden&&structTools.hidden&&!promptRow;
         for(const b of [structCopy,structJsonBtn,structKeep,animateBtn])b.hidden=!selected?.structure;
         // While an animation is being made, its placeholder (the chat's thinking dots) shows in place of the empty note.
         if(dockedAnimation()||animPending.isConnected)animEmpty.remove();else if(!animEmpty.isConnected)animPane.append(animEmpty);
@@ -349,22 +355,23 @@ export function setupCodePanel(): void {
             window.dispatchEvent(new CustomEvent(ADD_DIAGRAM_EVENT,{detail:{path:file.path,diagram:made.diagram}}));
         }finally{illustrating=false;illustrateBtn.disabled=false;}
     })();
-    structTools.append(structCopy,structJsonBtn,structKeep,animateBtn,illustrateBtn);topSwitch.append(structTools);
+    structTools.append(structCopy,structJsonBtn,structKeep,illustrateBtn);topTools.append(structTools);
+    // 🎬 Animate is the Animation tab's: an animation of this file's diagram, made there.
+    animTools.prepend(animateBtn);
     let animating=false;
     /**
-     * The Illustration tab's ask, in place at its top (for ✦ Illustrate and 🎬 Animate): an optional prompt, made with
-     * Enter or the button, Escape or × to cancel. Clicking the same button again closes it.
+     * The Illustration tab's ask (for ✦ Illustrate and 🎬 Animate): an optional prompt in the tab bar, in place of the
+     * tab's tool buttons until it is made (Enter or the button) or cancelled (Escape or ×).
      */
-    let promptRow:{el:HTMLElement;by:HTMLButtonElement}|null=null;
+    let promptRow:{el:HTMLElement;by:HTMLButtonElement;view:TopView}|null=null;
     function openPromptRow(by:HTMLButtonElement,go:string,placeholder:string,run:(ask:string)=>void){
-        const same=promptRow?.by===by;
         promptRow?.el.remove();promptRow=null;
-        if(same)return;
         const row=document.createElement('div');row.className='code-illustrate-ask';
         const input=document.createElement('input');input.type='text';input.className='code-illustrate-input';input.placeholder=placeholder;input.setAttribute('aria-label',placeholder);
-        const goBtn=document.createElement('button');goBtn.type='button';goBtn.className='code-animate-btn';goBtn.textContent=go;
+        // Its icon only (✦, 🎬): the bar is narrow, the words are the input's.
+        const goBtn=document.createElement('button');goBtn.type='button';goBtn.className='code-animate-btn';goBtn.textContent=go.split(' ')[0]!;goBtn.title=go;goBtn.setAttribute('aria-label',go);
         const cancel=document.createElement('button');cancel.type='button';cancel.className='code-copy-btn';cancel.textContent='×';cancel.title='Cancel';cancel.setAttribute('aria-label','Cancel');
-        const close=()=>{row.remove();if(promptRow?.el===row)promptRow=null;};
+        const close=()=>{row.remove();if(promptRow?.el===row)promptRow=null;paintTop();};
         goBtn.addEventListener('click',()=>{const ask=input.value.trim();close();run(ask);});
         cancel.addEventListener('click',close);
         input.addEventListener('keydown',e=>{
@@ -372,8 +379,8 @@ export function setupCodePanel(): void {
             if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close();}
         });
         row.append(input,goBtn,cancel);
-        structPane.prepend(row);structPane.scrollTop=0;input.focus();
-        promptRow={el:row,by};
+        promptRow={el:row,by,view:topView};
+        topTools.append(row);paintTop();input.focus();
     }
     animateBtn.addEventListener('click',()=>{if(selected?.structure&&!animating)openPromptRow(animateBtn,'🎬 Animate','What should it animate? (optional: empty dry-runs the key operations)',ask=>animate(ask));});
     const animate=(ask:string)=>void (async()=>{
@@ -398,7 +405,7 @@ export function setupCodePanel(): void {
             animPending.remove();
             if(!got.plan){
                 animateBtn.title=`No animation came back${got.reason?`: ${got.reason}`:''}. Click to try again.`;
-                animEmpty.textContent=`No animation came back${got.reason?`: ${got.reason}`:''}. Try 🎬 Animate on the Illustration tab again.`;
+                animEmpty.textContent=`No animation came back${got.reason?`: ${got.reason}`:''}. Try 🎬 Animate again.`;
                 paintTop();return;
             }
             animateBtn.title=ANIMATE_TITLE;
@@ -461,9 +468,26 @@ export function setupCodePanel(): void {
             const remove=document.createElement('button');remove.type='button';remove.className='code-copy-btn';remove.textContent='×';
             remove.title='Remove this illustration';remove.setAttribute('aria-label',remove.title);
             remove.addEventListener('click',()=>{if(!selected)return;writeAdded(selected.path,addedFor(selected.path).filter((_,i)=>i!==k));renderStructurePane();});
-            head.append(tag,remove);
+            // Its own tools, as the lesson's diagram has in the tab bar: copy as JSON, show as JSON, keep in the notebook.
+            const json=()=>JSON.stringify(d,null,2);
+            const copy=copyButton('code-added-copy','Copy this illustration as JSON',json);
+            const asJson=document.createElement('button');asJson.type='button';asJson.className='code-copy-btn';asJson.innerHTML=BRACES_ICON;
+            const keep=document.createElement('button');keep.type='button';keep.className='code-copy-btn';keep.innerHTML=NOTEBOOK_ICON;
+            keep.title='Add this illustration to your notebook';keep.setAttribute('aria-label',keep.title);
+            keep.addEventListener('click',()=>{
+                if(!selected)return;
+                const diagram=structuredClone(d) as Record<string,unknown>;
+                contributeToNotebook({type:'diagram',title:String(diagram.title??selected.path),diagram,source:{code:{path:selected.path}}});
+            });
+            const tools=document.createElement('span');tools.className='code-added-tools';
+            tools.append(copy,asJson,keep,remove);
+            head.append(tag,tools);
             const host=document.createElement('div');host.className='code-added-host';
-            box.append(head,host);structPane.append(box);
+            const pre=document.createElement('pre');pre.className='code-structure-json';pre.hidden=true;
+            const paintJson=()=>{const on=!pre.hidden,t=on?'Show the illustration':'Show this illustration as JSON';asJson.title=t;asJson.setAttribute('aria-label',t);asJson.setAttribute('aria-pressed',String(on));};
+            asJson.addEventListener('click',()=>{pre.hidden=!pre.hidden;if(!pre.hidden)pre.textContent=json();host.hidden=!pre.hidden;paintJson();});
+            paintJson();
+            box.append(head,host,pre);structPane.append(box);
             drawDiagram(host,d);
         });
     }

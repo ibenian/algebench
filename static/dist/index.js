@@ -35689,13 +35689,15 @@ function setupCodePanel() {
 	const structJson = document.createElement("pre");
 	structJson.className = "code-structure-json";
 	structJson.hidden = true;
-	top.append(topSwitch, tree, execPane, structPane, structJson, animPane);
+	const topTools = document.createElement("div");
+	topTools.className = "code-top-tools";
+	top.append(topSwitch, topTools, tree, execPane, structPane, structJson, animPane);
 	const animTools = document.createElement("span");
 	animTools.className = "code-animation-tools";
-	topSwitch.append(animTools);
+	topTools.append(animTools);
 	const animEmpty = document.createElement("div");
 	animEmpty.className = "code-structure-empty code-animation-empty";
-	const ANIM_EMPTY = "No animation docked. Dock one from its card, or bring back one pinned for this step from ⋯.";
+	const ANIM_EMPTY = "No animation docked. 🎬 Animate makes one of this code, or dock one from its card, or bring back one pinned for this step from ⋯.";
 	animEmpty.textContent = ANIM_EMPTY;
 	const animPending = document.createElement("div");
 	animPending.className = "code-animation-pending";
@@ -35706,8 +35708,13 @@ function setupCodePanel() {
 	animPendingLabel.className = "code-animation-pending-label";
 	animPending.append(animPendingDots, animPendingLabel);
 	function paintTop() {
-		animTools.hidden = topView !== "animation";
-		structTools.hidden = topView !== "structure" || !selected;
+		if (promptRow && topView != promptRow.view) {
+			promptRow.el.remove();
+			promptRow = null;
+		}
+		animTools.hidden = topView !== "animation" || !!promptRow;
+		structTools.hidden = topView !== "structure" || !selected || !!promptRow;
+		topTools.hidden = animTools.hidden && structTools.hidden && !promptRow;
 		for (const b of [
 			structCopy,
 			structJsonBtn,
@@ -35906,19 +35913,18 @@ function setupCodePanel() {
 			illustrateBtn.disabled = false;
 		}
 	})();
-	structTools.append(structCopy, structJsonBtn, structKeep, animateBtn, illustrateBtn);
-	topSwitch.append(structTools);
+	structTools.append(structCopy, structJsonBtn, structKeep, illustrateBtn);
+	topTools.append(structTools);
+	animTools.prepend(animateBtn);
 	let animating = false;
 	/**
-	* The Illustration tab's ask, in place at its top (for ✦ Illustrate and 🎬 Animate): an optional prompt, made with
-	* Enter or the button, Escape or × to cancel. Clicking the same button again closes it.
+	* The Illustration tab's ask (for ✦ Illustrate and 🎬 Animate): an optional prompt in the tab bar, in place of the
+	* tab's tool buttons until it is made (Enter or the button) or cancelled (Escape or ×).
 	*/
 	let promptRow = null;
 	function openPromptRow(by, go, placeholder, run) {
-		const same = promptRow?.by === by;
 		promptRow?.el.remove();
 		promptRow = null;
-		if (same) return;
 		const row = document.createElement("div");
 		row.className = "code-illustrate-ask";
 		const input = document.createElement("input");
@@ -35929,7 +35935,9 @@ function setupCodePanel() {
 		const goBtn = document.createElement("button");
 		goBtn.type = "button";
 		goBtn.className = "code-animate-btn";
-		goBtn.textContent = go;
+		goBtn.textContent = go.split(" ")[0];
+		goBtn.title = go;
+		goBtn.setAttribute("aria-label", go);
 		const cancel = document.createElement("button");
 		cancel.type = "button";
 		cancel.className = "code-copy-btn";
@@ -35939,6 +35947,7 @@ function setupCodePanel() {
 		const close = () => {
 			row.remove();
 			if (promptRow?.el === row) promptRow = null;
+			paintTop();
 		};
 		goBtn.addEventListener("click", () => {
 			const ask = input.value.trim();
@@ -35958,13 +35967,14 @@ function setupCodePanel() {
 			}
 		});
 		row.append(input, goBtn, cancel);
-		structPane.prepend(row);
-		structPane.scrollTop = 0;
-		input.focus();
 		promptRow = {
 			el: row,
-			by
+			by,
+			view: topView
 		};
+		topTools.append(row);
+		paintTop();
+		input.focus();
 	}
 	animateBtn.addEventListener("click", () => {
 		if (selected?.structure && !animating) openPromptRow(animateBtn, "🎬 Animate", "What should it animate? (optional: empty dry-runs the key operations)", (ask) => animate(ask));
@@ -36002,7 +36012,7 @@ function setupCodePanel() {
 			animPending.remove();
 			if (!got.plan) {
 				animateBtn.title = `No animation came back${got.reason ? `: ${got.reason}` : ""}. Click to try again.`;
-				animEmpty.textContent = `No animation came back${got.reason ? `: ${got.reason}` : ""}. Try 🎬 Animate on the Illustration tab again.`;
+				animEmpty.textContent = `No animation came back${got.reason ? `: ${got.reason}` : ""}. Try 🎬 Animate again.`;
 				paintTop();
 				return;
 			}
@@ -36108,10 +36118,51 @@ function setupCodePanel() {
 				writeAdded(selected.path, addedFor(selected.path).filter((_, i) => i !== k));
 				renderStructurePane();
 			});
-			head.append(tag, remove);
+			const json = () => JSON.stringify(d, null, 2);
+			const copy = copyButton("code-added-copy", "Copy this illustration as JSON", json);
+			const asJson = document.createElement("button");
+			asJson.type = "button";
+			asJson.className = "code-copy-btn";
+			asJson.innerHTML = BRACES_ICON;
+			const keep = document.createElement("button");
+			keep.type = "button";
+			keep.className = "code-copy-btn";
+			keep.innerHTML = NOTEBOOK_ICON;
+			keep.title = "Add this illustration to your notebook";
+			keep.setAttribute("aria-label", keep.title);
+			keep.addEventListener("click", () => {
+				if (!selected) return;
+				const diagram = structuredClone(d);
+				contributeToNotebook({
+					type: "diagram",
+					title: String(diagram.title ?? selected.path),
+					diagram,
+					source: { code: { path: selected.path } }
+				});
+			});
+			const tools = document.createElement("span");
+			tools.className = "code-added-tools";
+			tools.append(copy, asJson, keep, remove);
+			head.append(tag, tools);
 			const host = document.createElement("div");
 			host.className = "code-added-host";
-			box.append(head, host);
+			const pre = document.createElement("pre");
+			pre.className = "code-structure-json";
+			pre.hidden = true;
+			const paintJson = () => {
+				const on = !pre.hidden, t = on ? "Show the illustration" : "Show this illustration as JSON";
+				asJson.title = t;
+				asJson.setAttribute("aria-label", t);
+				asJson.setAttribute("aria-pressed", String(on));
+			};
+			asJson.addEventListener("click", () => {
+				pre.hidden = !pre.hidden;
+				if (!pre.hidden) pre.textContent = json();
+				host.hidden = !pre.hidden;
+				paintJson();
+			});
+			paintJson();
+			box.append(head, host, pre);
 			structPane.append(box);
 			renderStructure(host, d);
 		});
