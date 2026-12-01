@@ -2419,6 +2419,167 @@
       ]
     },
     {
+      "id": "string-matching-prep-longest-border",
+      "path": "prep/longest_border.py",
+      "language": "python",
+      "source": "def longest_border(p, i):\n    prefix = p[:i + 1]  # the prefix p[0..i]\n    for length in range(i, 0, -1):  # proper: shorter than the prefix itself\n        start = prefix[:length]  # its first length letters\n        end = prefix[-length:]  # its last length letters\n        if start == end:\n            return length  # the longest border\n    return 0  # no border at all",
+      "sections": [
+        {"id": "kb-prefix", "title": "The prefix asked about", "from": 1, "to": 2, "hint": "The prefix p[0..i]: its border is what lps[i] stores."},
+        {"id": "kb-try", "title": "Try each length, longest first", "from": 3, "to": 7, "hint": "Compare the first and last length letters; the first length where they agree is the longest border.", "prompt": "Explain what a border is, why it must be shorter than the prefix, and why trying lengths from the longest down finds the longest."},
+        {"id": "kb-none", "title": "No border", "from": 8, "to": 8, "hint": "No length works: lps[i] is 0."}
+      ],
+      "annotations": [
+        {"name": "longest_border", "text": "`longest_border(p, i)` returns the length of the longest proper prefix of `p[0..i]` that is also its suffix: `lps[i]`. The slow way, O(i²); `build_lps` finds every entry in one pass."},
+        {"name": "p", "text": "The pattern."},
+        {"name": "i", "text": "The last index of the prefix asked about."},
+        {"name": "prefix", "text": "The prefix `p[0..i]`."},
+        {"name": "length", "text": "The border length being tried, from the longest proper one down."},
+        {"name": "start", "text": "The prefix's first `length` letters."},
+        {"name": "end", "text": "The prefix's last `length` letters."},
+        {"line": 3, "col": 18, "endCol": 33, "text": "`i, i − 1, …, 1`: the prefix has `i + 1` letters, so `i` is the longest PROPER length; 0 is left out."},
+        {"line": 5, "col": 14, "endCol": 30, "text": "A negative start counts from the end: the last `length` letters."}
+      ],
+      "structure": {
+        "title": "longest_border(\"aaba\", 3): the same letters at both ends",
+        "given": ["p"],
+        "items": [
+          {
+            "kind": "array",
+            "id": "p",
+            "label": "p",
+            "labelAt": "left",
+            "items": ["a", "a", "b", "a"]
+          },
+          {
+            "kind": "array",
+            "id": "lps",
+            "label": "lps",
+            "labelAt": "left",
+            "indices": false,
+            "items": [
+              {"id": "l0", "value": 0},
+              {"id": "l1", "value": 1},
+              {"id": "l2", "value": 0},
+              {"id": "l3", "value": 1, "tone": "good"}
+            ]
+          }
+        ],
+        "ranges": [
+          {"id": "start", "from": "p.0", "to": "p.0", "label": "start", "side": "top", "style": "box", "tone": "good"},
+          {"id": "end", "from": "p.3", "to": "p.3", "label": "end", "side": "top", "style": "box", "tone": "good"}
+        ],
+        "caption": "\"a\" starts and ends \"aaba\", and no longer one does: lps[3] = 1. A border is never the whole prefix."
+      },
+      "locations": [
+        {"line": 1, "scene": "string-matching", "step": "prep-longest-border", "snapshot": 0, "label": "Prep: a border, the slow way · One question, asked of 3 prefixes of p = \"aaba\": what is the longest proper prefix of p[0..i] that is also its suffix? That number is lps[i]. First, i = 1."},
+        {"line": 2, "scene": "string-matching", "step": "prep-longest-border", "snapshot": 1, "label": "Prep: a border, the slow way · p[:2] is p[0..1] = \"aa\": the slice leaves index 2 out."},
+        {"line": 3, "scene": "string-matching", "step": "prep-longest-border", "snapshot": 2, "label": "Prep: a border, the slow way · Try the longest proper length first, 1: one letter shorter than the prefix (a border may not be the whole prefix)."},
+        {"line": 4, "scene": "string-matching", "step": "prep-longest-border", "snapshot": 3, "label": "Prep: a border, the slow way · Its first 1 letter: \"a\"."},
+        {"line": 5, "scene": "string-matching", "step": "prep-longest-border", "snapshot": 4, "label": "Prep: a border, the slow way · Its last 1 letter: \"a\"."},
+        {"line": 6, "scene": "string-matching", "step": "prep-longest-border", "snapshot": 5, "label": "Prep: a border, the slow way · \"a\" == \"a\": the same letters at both ends."},
+        {"line": 7, "scene": "string-matching", "step": "prep-longest-border", "snapshot": 6, "label": "Prep: a border, the slow way · \"a\" starts and ends \"aa\": lps[1] = 1."},
+        {"line": 1, "scene": "string-matching", "step": "prep-longest-border", "snapshot": 7, "label": "Prep: a border, the slow way · A new call: the prefix that ends at i = 2."},
+        {"line": 2, "scene": "string-matching", "step": "prep-longest-border", "snapshot": 8, "label": "Prep: a border, the slow way · p[:3] is p[0..2] = \"aab\": the slice leaves index 3 out."},
+        {"line": 3, "scene": "string-matching", "step": "prep-longest-border", "snapshot": 9, "label": "Prep: a border, the slow way · Try the longest proper length first, 2: one letter shorter than the prefix (a border may not be the whole prefix)."},
+        {"line": 4, "scene": "string-matching", "step": "prep-longest-border", "snapshot": 10, "label": "Prep: a border, the slow way · Its first 2 letters: \"aa\"."},
+        {"line": 5, "scene": "string-matching", "step": "prep-longest-border", "snapshot": 11, "label": "Prep: a border, the slow way · Its last 2 letters: \"ab\"."},
+        {"line": 6, "scene": "string-matching", "step": "prep-longest-border", "snapshot": 12, "label": "Prep: a border, the slow way · \"aa\" ≠ \"ab\": not a border."},
+        {"line": 3, "scene": "string-matching", "step": "prep-longest-border", "snapshot": 13, "label": "Prep: a border, the slow way · Shorter: length 1."},
+        {"line": 4, "scene": "string-matching", "step": "prep-longest-border", "snapshot": 14, "label": "Prep: a border, the slow way · Its first 1 letter: \"a\"."},
+        {"line": 5, "scene": "string-matching", "step": "prep-longest-border", "snapshot": 15, "label": "Prep: a border, the slow way · Its last 1 letter: \"b\"."},
+        {"line": 6, "scene": "string-matching", "step": "prep-longest-border", "snapshot": 16, "label": "Prep: a border, the slow way · \"a\" ≠ \"b\": not a border."},
+        {"line": 8, "scene": "string-matching", "step": "prep-longest-border", "snapshot": 17, "label": "Prep: a border, the slow way · No length works: \"aab\" has no border, so lps[2] = 0."},
+        {"line": 1, "scene": "string-matching", "step": "prep-longest-border", "snapshot": 18, "label": "Prep: a border, the slow way · A new call: the prefix that ends at i = 3."},
+        {"line": 2, "scene": "string-matching", "step": "prep-longest-border", "snapshot": 19, "label": "Prep: a border, the slow way · p[:4] is p[0..3] = \"aaba\": the slice leaves index 4 out."},
+        {"line": 3, "scene": "string-matching", "step": "prep-longest-border", "snapshot": 20, "label": "Prep: a border, the slow way · Try the longest proper length first, 3: one letter shorter than the prefix (a border may not be the whole prefix)."},
+        {"line": 4, "scene": "string-matching", "step": "prep-longest-border", "snapshot": 21, "label": "Prep: a border, the slow way · Its first 3 letters: \"aab\"."},
+        {"line": 5, "scene": "string-matching", "step": "prep-longest-border", "snapshot": 22, "label": "Prep: a border, the slow way · Its last 3 letters: \"aba\"."},
+        {"line": 6, "scene": "string-matching", "step": "prep-longest-border", "snapshot": 23, "label": "Prep: a border, the slow way · \"aab\" ≠ \"aba\": not a border."},
+        {"line": 3, "scene": "string-matching", "step": "prep-longest-border", "snapshot": 24, "label": "Prep: a border, the slow way · Shorter: length 2."},
+        {"line": 4, "scene": "string-matching", "step": "prep-longest-border", "snapshot": 25, "label": "Prep: a border, the slow way · Its first 2 letters: \"aa\"."},
+        {"line": 5, "scene": "string-matching", "step": "prep-longest-border", "snapshot": 26, "label": "Prep: a border, the slow way · Its last 2 letters: \"ba\"."},
+        {"line": 6, "scene": "string-matching", "step": "prep-longest-border", "snapshot": 27, "label": "Prep: a border, the slow way · \"aa\" ≠ \"ba\": not a border."},
+        {"line": 3, "scene": "string-matching", "step": "prep-longest-border", "snapshot": 28, "label": "Prep: a border, the slow way · Shorter: length 1."},
+        {"line": 4, "scene": "string-matching", "step": "prep-longest-border", "snapshot": 29, "label": "Prep: a border, the slow way · Its first 1 letter: \"a\"."},
+        {"line": 5, "scene": "string-matching", "step": "prep-longest-border", "snapshot": 30, "label": "Prep: a border, the slow way · Its last 1 letter: \"a\"."},
+        {"line": 6, "scene": "string-matching", "step": "prep-longest-border", "snapshot": 31, "label": "Prep: a border, the slow way · \"a\" == \"a\": the same letters at both ends."},
+        {"line": 7, "scene": "string-matching", "step": "prep-longest-border", "snapshot": 32, "label": "Prep: a border, the slow way · \"a\" starts and ends \"aaba\": lps[3] = 1. Trying every length is slow; build_lps finds the same numbers in one pass, reusing the borders it already knows."}
+      ]
+    },
+    {
+      "id": "string-matching-prep-keep-on-mismatch",
+      "path": "prep/keep_on_mismatch.py",
+      "language": "python",
+      "source": "def keep_on_mismatch(p, lps, k, ch):\n    # p[0..k-1] matched the text just before ch\n    while k and ch != p[k]:  # ch does not continue the match\n        k = lps[k - 1]  # keep the longest border of what matched\n    if ch == p[k]:\n        k += 1  # ch continues the (shorter) match\n    return k",
+      "sections": [
+        {"id": "kk-fall", "title": "Fall back along the borders", "from": 1, "to": 4, "hint": "While ch does not continue p[0..k−1], keep only its longest border: k = lps[k − 1].", "prompt": "Explain why, when ch does not continue the match, k can fall back to lps[k − 1] without re-reading the text, and why no length in between can work."},
+        {"id": "kk-grow", "title": "Extend if it fits", "from": 5, "to": 7, "hint": "If ch continues the (shorter) match, it grows by one."}
+      ],
+      "annotations": [
+        {"name": "keep_on_mismatch", "text": "`keep_on_mismatch(p, lps, k, ch)` makes KMP's move for ONE text letter: with `p[0..k−1]` matched just before `ch`, the new matched length. The search makes this move at every letter."},
+        {"name": "p", "text": "The pattern."},
+        {"name": "lps", "text": "`lps[i]`: the longest border of `p[0..i]` (from build_lps)."},
+        {"name": "k", "text": "How many letters of `p` match the text just before `ch`."},
+        {"name": "ch", "text": "The next text letter."},
+        {"line": 4, "col": 12, "endCol": 22, "text": "The longest border of what matched, `p[0..k−1]`: the longest shorter match that still ends right here."}
+      ],
+      "structure": {
+        "title": "keep_on_mismatch(p, lps, 2, 'a'): fall back to the border",
+        "given": ["p", "lps"],
+        "items": [
+          {
+            "kind": "array",
+            "id": "p",
+            "label": "p",
+            "labelAt": "left",
+            "items": [
+              {"id": "p0", "value": "a", "tone": "muted"},
+              {"id": "p1", "value": "a", "tone": "muted"},
+              {"id": "p2", "value": "b"},
+              {"id": "p3", "value": "a"}
+            ]
+          },
+          {
+            "kind": "array",
+            "id": "lps",
+            "label": "lps",
+            "labelAt": "left",
+            "indices": false,
+            "items": [
+              {"id": "l0", "value": 0},
+              {"id": "l1", "value": 1, "tone": "accent"},
+              {"id": "l2", "value": 0},
+              {"id": "l3", "value": 1}
+            ]
+          },
+          {"kind": "value", "id": "next", "label": "ch", "value": "'a'", "tone": "accent"}
+        ],
+        "pointers": [
+          {"id": "k", "to": "p.p2", "label": "p[2] = 'b' ≠ 'a'", "side": "top", "tone": "bad"},
+          {"id": "kept", "to": "p.p1", "label": "then p[1] = 'a'", "side": "bottom", "tone": "good"}
+        ],
+        "links": [
+          {"id": "fall", "from": "lps.l1", "to": "p.p1", "line": "dotted", "tone": "accent", "label": "k = lps[1] = 1"}
+        ],
+        "caption": "\"aa\" matched but 'a' ≠ p[2]: keep its border \"a\" (k = 1) and compare 'a' with p[1]. The text is not read again."
+      },
+      "locations": [
+        {"line": 1, "scene": "string-matching", "step": "prep-keep-on-mismatch", "snapshot": 0, "label": "Prep: keep the border on a mismatch · ONE moment of the search, called on 2 situations: the text just before ch matched p[0..1] = \"aa\", and the next text letter is 'a'. lps = [0, 1, 0, 1]."},
+        {"line": 3, "scene": "string-matching", "step": "prep-keep-on-mismatch", "snapshot": 1, "label": "Prep: keep the border on a mismatch · 'a' ≠ p[2] = 'b': ch does not continue \"aa\"."},
+        {"line": 4, "scene": "string-matching", "step": "prep-keep-on-mismatch", "snapshot": 2, "label": "Prep: keep the border on a mismatch · The text's last 2 letters were \"aa\", and its longest border \"a\" is also how p starts: keep those 1 as matched, without reading the text again."},
+        {"line": 5, "scene": "string-matching", "step": "prep-keep-on-mismatch", "snapshot": 3, "label": "Prep: keep the border on a mismatch · 'a' == p[1]: it continues the match."},
+        {"line": 6, "scene": "string-matching", "step": "prep-keep-on-mismatch", "snapshot": 4, "label": "Prep: keep the border on a mismatch · k = 2: \"aa\" now matches, ending at ch."},
+        {"line": 7, "scene": "string-matching", "step": "prep-keep-on-mismatch", "snapshot": 5, "label": "Prep: keep the border on a mismatch · k = 2."},
+        {"line": 1, "scene": "string-matching", "step": "prep-keep-on-mismatch", "snapshot": 6, "label": "Prep: keep the border on a mismatch · A new situation: \"aa\" matched, and the next text letter is 'c'."},
+        {"line": 3, "scene": "string-matching", "step": "prep-keep-on-mismatch", "snapshot": 7, "label": "Prep: keep the border on a mismatch · 'c' ≠ p[2] = 'b': ch does not continue \"aa\"."},
+        {"line": 4, "scene": "string-matching", "step": "prep-keep-on-mismatch", "snapshot": 8, "label": "Prep: keep the border on a mismatch · The text's last 2 letters were \"aa\", and its longest border \"a\" is also how p starts: keep those 1 as matched, without reading the text again."},
+        {"line": 3, "scene": "string-matching", "step": "prep-keep-on-mismatch", "snapshot": 9, "label": "Prep: keep the border on a mismatch · 'c' ≠ p[1] = 'a': ch does not continue \"a\"."},
+        {"line": 4, "scene": "string-matching", "step": "prep-keep-on-mismatch", "snapshot": 10, "label": "Prep: keep the border on a mismatch · \"a\" has no border: nothing can be kept, k = 0."},
+        {"line": 5, "scene": "string-matching", "step": "prep-keep-on-mismatch", "snapshot": 11, "label": "Prep: keep the border on a mismatch · 'c' ≠ p[0] = 'a' with k = 0: no match starts here."},
+        {"line": 7, "scene": "string-matching", "step": "prep-keep-on-mismatch", "snapshot": 12, "label": "Prep: keep the border on a mismatch · k = 0. The text pointer never moved back: on a mismatch only k shrinks, along the borders. kmp_search does exactly this at every letter."}
+      ]
+    },
+    {
       "id": "prefix-sum",
       "path": "patterns/prefix_sum.py",
       "language": "python",
@@ -16954,6 +17115,264 @@
             "status": "Done",
             "running": 0
           }
+        ],
+        "prep_longest_border": [
+          {"i": 1, "len": 0, "ok": 0, "start": "", "end": "", "callText": "call 1 of 3: longest_border(p, 1)", "prefixText": "prefix: —", "startText": "start: —", "endText": "end: —", "resultText": "border: —", "line": 1, "message": "One question, asked of 3 prefixes of p = \"aaba\": what is the longest proper prefix of p[0..i] that is also its suffix? That number is lps[i]. First, i = 1.", "status": "Running", "running": 1},
+          {"i": 1, "len": 0, "ok": 0, "start": "", "end": "", "callText": "call 1 of 3: longest_border(p, 1)", "prefixText": "prefix = \"aa\"", "startText": "start: —", "endText": "end: —", "resultText": "border: —", "line": 2, "message": "p[:2] is p[0..1] = \"aa\": the slice leaves index 2 out.", "status": "Running", "running": 1},
+          {"i": 1, "len": 1, "ok": 0, "start": "", "end": "", "callText": "call 1 of 3: longest_border(p, 1)", "prefixText": "prefix = \"aa\"", "startText": "start: —", "endText": "end: —", "resultText": "border: —", "line": 3, "message": "Try the longest proper length first, 1: one letter shorter than the prefix (a border may not be the whole prefix).", "status": "Running", "running": 1},
+          {"i": 1, "len": 1, "ok": 0, "start": "a", "end": "", "callText": "call 1 of 3: longest_border(p, 1)", "prefixText": "prefix = \"aa\"", "startText": "start = \"a\"", "endText": "end: —", "resultText": "border: —", "line": 4, "message": "Its first 1 letter: \"a\".", "status": "Running", "running": 1},
+          {"i": 1, "len": 1, "ok": 0, "start": "a", "end": "a", "callText": "call 1 of 3: longest_border(p, 1)", "prefixText": "prefix = \"aa\"", "startText": "start = \"a\"", "endText": "end = \"a\"", "resultText": "border: —", "line": 5, "message": "Its last 1 letter: \"a\".", "status": "Running", "running": 1},
+          {"i": 1, "len": 1, "ok": 1, "start": "a", "end": "a", "callText": "call 1 of 3: longest_border(p, 1)", "prefixText": "prefix = \"aa\"", "startText": "start = \"a\"", "endText": "end = \"a\"", "resultText": "border: —", "line": 6, "message": "\"a\" == \"a\": the same letters at both ends.", "status": "Running", "running": 1},
+          {"i": 1, "len": 1, "ok": 1, "start": "a", "end": "a", "callText": "call 1 of 3: longest_border(p, 1)", "prefixText": "prefix = \"aa\"", "startText": "start = \"a\"", "endText": "end = \"a\"", "resultText": "border = 1", "line": 7, "message": "\"a\" starts and ends \"aa\": lps[1] = 1.", "status": "Running", "running": 1},
+          {"i": 2, "len": 0, "ok": 0, "start": "a", "end": "a", "callText": "call 2 of 3: longest_border(p, 2)", "prefixText": "prefix: —", "startText": "start: —", "endText": "end: —", "resultText": "border: —", "line": 1, "message": "A new call: the prefix that ends at i = 2.", "status": "Running", "running": 1},
+          {"i": 2, "len": 0, "ok": 0, "start": "a", "end": "a", "callText": "call 2 of 3: longest_border(p, 2)", "prefixText": "prefix = \"aab\"", "startText": "start: —", "endText": "end: —", "resultText": "border: —", "line": 2, "message": "p[:3] is p[0..2] = \"aab\": the slice leaves index 3 out.", "status": "Running", "running": 1},
+          {"i": 2, "len": 2, "ok": 0, "start": "", "end": "", "callText": "call 2 of 3: longest_border(p, 2)", "prefixText": "prefix = \"aab\"", "startText": "start: —", "endText": "end: —", "resultText": "border: —", "line": 3, "message": "Try the longest proper length first, 2: one letter shorter than the prefix (a border may not be the whole prefix).", "status": "Running", "running": 1},
+          {"i": 2, "len": 2, "ok": 0, "start": "aa", "end": "", "callText": "call 2 of 3: longest_border(p, 2)", "prefixText": "prefix = \"aab\"", "startText": "start = \"aa\"", "endText": "end: —", "resultText": "border: —", "line": 4, "message": "Its first 2 letters: \"aa\".", "status": "Running", "running": 1},
+          {"i": 2, "len": 2, "ok": 0, "start": "aa", "end": "ab", "callText": "call 2 of 3: longest_border(p, 2)", "prefixText": "prefix = \"aab\"", "startText": "start = \"aa\"", "endText": "end = \"ab\"", "resultText": "border: —", "line": 5, "message": "Its last 2 letters: \"ab\".", "status": "Running", "running": 1},
+          {"i": 2, "len": 2, "ok": 0, "start": "aa", "end": "ab", "callText": "call 2 of 3: longest_border(p, 2)", "prefixText": "prefix = \"aab\"", "startText": "start = \"aa\"", "endText": "end = \"ab\"", "resultText": "border: —", "line": 6, "message": "\"aa\" ≠ \"ab\": not a border.", "status": "Running", "running": 1},
+          {"i": 2, "len": 1, "ok": 0, "start": "", "end": "", "callText": "call 2 of 3: longest_border(p, 2)", "prefixText": "prefix = \"aab\"", "startText": "start: —", "endText": "end: —", "resultText": "border: —", "line": 3, "message": "Shorter: length 1.", "status": "Running", "running": 1},
+          {"i": 2, "len": 1, "ok": 0, "start": "a", "end": "", "callText": "call 2 of 3: longest_border(p, 2)", "prefixText": "prefix = \"aab\"", "startText": "start = \"a\"", "endText": "end: —", "resultText": "border: —", "line": 4, "message": "Its first 1 letter: \"a\".", "status": "Running", "running": 1},
+          {"i": 2, "len": 1, "ok": 0, "start": "a", "end": "b", "callText": "call 2 of 3: longest_border(p, 2)", "prefixText": "prefix = \"aab\"", "startText": "start = \"a\"", "endText": "end = \"b\"", "resultText": "border: —", "line": 5, "message": "Its last 1 letter: \"b\".", "status": "Running", "running": 1},
+          {"i": 2, "len": 1, "ok": 0, "start": "a", "end": "b", "callText": "call 2 of 3: longest_border(p, 2)", "prefixText": "prefix = \"aab\"", "startText": "start = \"a\"", "endText": "end = \"b\"", "resultText": "border: —", "line": 6, "message": "\"a\" ≠ \"b\": not a border.", "status": "Running", "running": 1},
+          {"i": 2, "len": 0, "ok": 0, "start": "a", "end": "b", "callText": "call 2 of 3: longest_border(p, 2)", "prefixText": "prefix = \"aab\"", "startText": "start = \"a\"", "endText": "end = \"b\"", "resultText": "border = 0", "line": 8, "message": "No length works: \"aab\" has no border, so lps[2] = 0.", "status": "Running", "running": 1},
+          {"i": 3, "len": 0, "ok": 0, "start": "a", "end": "b", "callText": "call 3 of 3: longest_border(p, 3)", "prefixText": "prefix: —", "startText": "start: —", "endText": "end: —", "resultText": "border: —", "line": 1, "message": "A new call: the prefix that ends at i = 3.", "status": "Running", "running": 1},
+          {"i": 3, "len": 0, "ok": 0, "start": "a", "end": "b", "callText": "call 3 of 3: longest_border(p, 3)", "prefixText": "prefix = \"aaba\"", "startText": "start: —", "endText": "end: —", "resultText": "border: —", "line": 2, "message": "p[:4] is p[0..3] = \"aaba\": the slice leaves index 4 out.", "status": "Running", "running": 1},
+          {"i": 3, "len": 3, "ok": 0, "start": "", "end": "", "callText": "call 3 of 3: longest_border(p, 3)", "prefixText": "prefix = \"aaba\"", "startText": "start: —", "endText": "end: —", "resultText": "border: —", "line": 3, "message": "Try the longest proper length first, 3: one letter shorter than the prefix (a border may not be the whole prefix).", "status": "Running", "running": 1},
+          {"i": 3, "len": 3, "ok": 0, "start": "aab", "end": "", "callText": "call 3 of 3: longest_border(p, 3)", "prefixText": "prefix = \"aaba\"", "startText": "start = \"aab\"", "endText": "end: —", "resultText": "border: —", "line": 4, "message": "Its first 3 letters: \"aab\".", "status": "Running", "running": 1},
+          {"i": 3, "len": 3, "ok": 0, "start": "aab", "end": "aba", "callText": "call 3 of 3: longest_border(p, 3)", "prefixText": "prefix = \"aaba\"", "startText": "start = \"aab\"", "endText": "end = \"aba\"", "resultText": "border: —", "line": 5, "message": "Its last 3 letters: \"aba\".", "status": "Running", "running": 1},
+          {"i": 3, "len": 3, "ok": 0, "start": "aab", "end": "aba", "callText": "call 3 of 3: longest_border(p, 3)", "prefixText": "prefix = \"aaba\"", "startText": "start = \"aab\"", "endText": "end = \"aba\"", "resultText": "border: —", "line": 6, "message": "\"aab\" ≠ \"aba\": not a border.", "status": "Running", "running": 1},
+          {"i": 3, "len": 2, "ok": 0, "start": "", "end": "", "callText": "call 3 of 3: longest_border(p, 3)", "prefixText": "prefix = \"aaba\"", "startText": "start: —", "endText": "end: —", "resultText": "border: —", "line": 3, "message": "Shorter: length 2.", "status": "Running", "running": 1},
+          {"i": 3, "len": 2, "ok": 0, "start": "aa", "end": "", "callText": "call 3 of 3: longest_border(p, 3)", "prefixText": "prefix = \"aaba\"", "startText": "start = \"aa\"", "endText": "end: —", "resultText": "border: —", "line": 4, "message": "Its first 2 letters: \"aa\".", "status": "Running", "running": 1},
+          {"i": 3, "len": 2, "ok": 0, "start": "aa", "end": "ba", "callText": "call 3 of 3: longest_border(p, 3)", "prefixText": "prefix = \"aaba\"", "startText": "start = \"aa\"", "endText": "end = \"ba\"", "resultText": "border: —", "line": 5, "message": "Its last 2 letters: \"ba\".", "status": "Running", "running": 1},
+          {"i": 3, "len": 2, "ok": 0, "start": "aa", "end": "ba", "callText": "call 3 of 3: longest_border(p, 3)", "prefixText": "prefix = \"aaba\"", "startText": "start = \"aa\"", "endText": "end = \"ba\"", "resultText": "border: —", "line": 6, "message": "\"aa\" ≠ \"ba\": not a border.", "status": "Running", "running": 1},
+          {"i": 3, "len": 1, "ok": 0, "start": "", "end": "", "callText": "call 3 of 3: longest_border(p, 3)", "prefixText": "prefix = \"aaba\"", "startText": "start: —", "endText": "end: —", "resultText": "border: —", "line": 3, "message": "Shorter: length 1.", "status": "Running", "running": 1},
+          {"i": 3, "len": 1, "ok": 0, "start": "a", "end": "", "callText": "call 3 of 3: longest_border(p, 3)", "prefixText": "prefix = \"aaba\"", "startText": "start = \"a\"", "endText": "end: —", "resultText": "border: —", "line": 4, "message": "Its first 1 letter: \"a\".", "status": "Running", "running": 1},
+          {"i": 3, "len": 1, "ok": 0, "start": "a", "end": "a", "callText": "call 3 of 3: longest_border(p, 3)", "prefixText": "prefix = \"aaba\"", "startText": "start = \"a\"", "endText": "end = \"a\"", "resultText": "border: —", "line": 5, "message": "Its last 1 letter: \"a\".", "status": "Running", "running": 1},
+          {"i": 3, "len": 1, "ok": 1, "start": "a", "end": "a", "callText": "call 3 of 3: longest_border(p, 3)", "prefixText": "prefix = \"aaba\"", "startText": "start = \"a\"", "endText": "end = \"a\"", "resultText": "border: —", "line": 6, "message": "\"a\" == \"a\": the same letters at both ends.", "status": "Running", "running": 1},
+          {"i": 3, "len": 1, "ok": 1, "start": "a", "end": "a", "callText": "call 3 of 3: longest_border(p, 3)", "prefixText": "prefix = \"aaba\"", "startText": "start = \"a\"", "endText": "end = \"a\"", "resultText": "border = 1", "line": 7, "message": "\"a\" starts and ends \"aaba\": lps[3] = 1. Trying every length is slow; build_lps finds the same numbers in one pass, reusing the borders it already knows.", "status": "Done", "running": 0}
+        ],
+        "prep_keep_on_mismatch": [
+          {
+            "k": 2,
+            "cmp": -1,
+            "ok": 0,
+            "ch": "a",
+            "p": ["a", "a", "b", "a"],
+            "lps": [0, 1, 0, 1],
+            "callText": "call 1 of 2: keep_on_mismatch(p, lps, 2, 'a')",
+            "kText": "k = 2: \"aa\" matched",
+            "chText": "ch = 'a'",
+            "cmpText": "compare: —",
+            "resultText": "return: —",
+            "line": 1,
+            "message": "ONE moment of the search, called on 2 situations: the text just before ch matched p[0..1] = \"aa\", and the next text letter is 'a'. lps = [0, 1, 0, 1].",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "k": 2,
+            "cmp": 2,
+            "ok": 0,
+            "ch": "a",
+            "p": ["a", "a", "b", "a"],
+            "lps": [0, 1, 0, 1],
+            "callText": "call 1 of 2: keep_on_mismatch(p, lps, 2, 'a')",
+            "kText": "k = 2: \"aa\" matched",
+            "chText": "ch = 'a'",
+            "cmpText": "'a' vs p[2] = 'b'",
+            "resultText": "return: —",
+            "line": 3,
+            "message": "'a' ≠ p[2] = 'b': ch does not continue \"aa\".",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "k": 1,
+            "cmp": 2,
+            "ok": 0,
+            "ch": "a",
+            "p": ["a", "a", "b", "a"],
+            "lps": [0, 1, 0, 1],
+            "callText": "call 1 of 2: keep_on_mismatch(p, lps, 2, 'a')",
+            "kText": "k = lps[1] = 1: \"a\" kept",
+            "chText": "ch = 'a'",
+            "cmpText": "'a' vs p[2] = 'b'",
+            "resultText": "return: —",
+            "line": 4,
+            "message": "The text's last 2 letters were \"aa\", and its longest border \"a\" is also how p starts: keep those 1 as matched, without reading the text again.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "k": 1,
+            "cmp": 1,
+            "ok": 1,
+            "ch": "a",
+            "p": ["a", "a", "b", "a"],
+            "lps": [0, 1, 0, 1],
+            "callText": "call 1 of 2: keep_on_mismatch(p, lps, 2, 'a')",
+            "kText": "k = lps[1] = 1: \"a\" kept",
+            "chText": "ch = 'a'",
+            "cmpText": "'a' vs p[1] = 'a'",
+            "resultText": "return: —",
+            "line": 5,
+            "message": "'a' == p[1]: it continues the match.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "k": 2,
+            "cmp": 1,
+            "ok": 1,
+            "ch": "a",
+            "p": ["a", "a", "b", "a"],
+            "lps": [0, 1, 0, 1],
+            "callText": "call 1 of 2: keep_on_mismatch(p, lps, 2, 'a')",
+            "kText": "k = 2: \"aa\" matched",
+            "chText": "ch = 'a'",
+            "cmpText": "'a' vs p[1] = 'a'",
+            "resultText": "return: —",
+            "line": 6,
+            "message": "k = 2: \"aa\" now matches, ending at ch.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "k": 2,
+            "cmp": 1,
+            "ok": 1,
+            "ch": "a",
+            "p": ["a", "a", "b", "a"],
+            "lps": [0, 1, 0, 1],
+            "callText": "call 1 of 2: keep_on_mismatch(p, lps, 2, 'a')",
+            "kText": "k = 2: \"aa\" matched",
+            "chText": "ch = 'a'",
+            "cmpText": "'a' vs p[1] = 'a'",
+            "resultText": "return 2",
+            "line": 7,
+            "message": "k = 2.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "k": 2,
+            "cmp": -1,
+            "ok": 0,
+            "ch": "c",
+            "p": ["a", "a", "b", "a"],
+            "lps": [0, 1, 0, 1],
+            "callText": "call 2 of 2: keep_on_mismatch(p, lps, 2, 'c')",
+            "kText": "k = 2: \"aa\" matched",
+            "chText": "ch = 'c'",
+            "cmpText": "compare: —",
+            "resultText": "return: —",
+            "line": 1,
+            "message": "A new situation: \"aa\" matched, and the next text letter is 'c'.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "k": 2,
+            "cmp": 2,
+            "ok": 0,
+            "ch": "c",
+            "p": ["a", "a", "b", "a"],
+            "lps": [0, 1, 0, 1],
+            "callText": "call 2 of 2: keep_on_mismatch(p, lps, 2, 'c')",
+            "kText": "k = 2: \"aa\" matched",
+            "chText": "ch = 'c'",
+            "cmpText": "'c' vs p[2] = 'b'",
+            "resultText": "return: —",
+            "line": 3,
+            "message": "'c' ≠ p[2] = 'b': ch does not continue \"aa\".",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "k": 1,
+            "cmp": 2,
+            "ok": 0,
+            "ch": "c",
+            "p": ["a", "a", "b", "a"],
+            "lps": [0, 1, 0, 1],
+            "callText": "call 2 of 2: keep_on_mismatch(p, lps, 2, 'c')",
+            "kText": "k = lps[1] = 1: \"a\" kept",
+            "chText": "ch = 'c'",
+            "cmpText": "'c' vs p[2] = 'b'",
+            "resultText": "return: —",
+            "line": 4,
+            "message": "The text's last 2 letters were \"aa\", and its longest border \"a\" is also how p starts: keep those 1 as matched, without reading the text again.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "k": 1,
+            "cmp": 1,
+            "ok": 0,
+            "ch": "c",
+            "p": ["a", "a", "b", "a"],
+            "lps": [0, 1, 0, 1],
+            "callText": "call 2 of 2: keep_on_mismatch(p, lps, 2, 'c')",
+            "kText": "k = lps[1] = 1: \"a\" kept",
+            "chText": "ch = 'c'",
+            "cmpText": "'c' vs p[1] = 'a'",
+            "resultText": "return: —",
+            "line": 3,
+            "message": "'c' ≠ p[1] = 'a': ch does not continue \"a\".",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "k": 0,
+            "cmp": 1,
+            "ok": 0,
+            "ch": "c",
+            "p": ["a", "a", "b", "a"],
+            "lps": [0, 1, 0, 1],
+            "callText": "call 2 of 2: keep_on_mismatch(p, lps, 2, 'c')",
+            "kText": "k = lps[0] = 0: nothing kept",
+            "chText": "ch = 'c'",
+            "cmpText": "'c' vs p[1] = 'a'",
+            "resultText": "return: —",
+            "line": 4,
+            "message": "\"a\" has no border: nothing can be kept, k = 0.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "k": 0,
+            "cmp": 0,
+            "ok": 0,
+            "ch": "c",
+            "p": ["a", "a", "b", "a"],
+            "lps": [0, 1, 0, 1],
+            "callText": "call 2 of 2: keep_on_mismatch(p, lps, 2, 'c')",
+            "kText": "k = lps[0] = 0: nothing kept",
+            "chText": "ch = 'c'",
+            "cmpText": "'c' vs p[0] = 'a'",
+            "resultText": "return: —",
+            "line": 5,
+            "message": "'c' ≠ p[0] = 'a' with k = 0: no match starts here.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "k": 0,
+            "cmp": 0,
+            "ok": 0,
+            "ch": "c",
+            "p": ["a", "a", "b", "a"],
+            "lps": [0, 1, 0, 1],
+            "callText": "call 2 of 2: keep_on_mismatch(p, lps, 2, 'c')",
+            "kText": "k = lps[0] = 0: nothing kept",
+            "chText": "ch = 'c'",
+            "cmpText": "'c' vs p[0] = 'a'",
+            "resultText": "return 0",
+            "line": 7,
+            "message": "k = 0. The text pointer never moved back: on a mismatch only k shrinks, along the borders. kmp_search does exactly this at every letter.",
+            "status": "Done",
+            "running": 0
+          }
         ]
       },
       "markdown": "# Find a word fast (KMP string matching)\n\n**Problem:** Find every index where a pattern occurs in a text, overlaps included.\n\n**Example:** text = \"aabaacaadaabaaba\", p = \"aaba\" → [0, 9, 12].\n\n**Signal:** find every occurrence of a pattern in a text, repeated-substring questions, or \"longest prefix that is also a suffix\".\n\nThe naive search restarts one character later after every mismatch: O(n·m). KMP first precomputes, for every prefix of the pattern, the length of its longest proper **border** (a prefix that is also a suffix): the `lps` table. On a mismatch it keeps that border as already matched instead of starting over, so the text pointer **never moves backwards**. Total cost O(n + m).\n\nPhase 1 builds `lps` from the pattern itself; phase 2 scans the text. Gold text cells are the stretch currently matched by the pattern's prefix.\n\nUse the execution player to step through, or open **Code** to see the active Python line. The code is display-only; every view reads the same recorded execution snapshot.\n\n**Practice:** Find the Index of the First Occurrence in a String, Repeated Substring Pattern, Shortest Palindrome.",
@@ -16973,6 +17392,161 @@
       ],
       "steps": [
         {
+          "id": "prep-longest-border",
+          "title": "Prep: a border, the slow way",
+          "description": "What lps[i] means: the longest proper prefix of p[0..i] that is also its suffix, found by trying every length, for each prefix of \"aaba\".",
+          "descriptionExpr": "dataTable('prep_longest_border', frame, 'message')",
+          "sliders": [
+            {"id": "frame", "label": "Execution state", "min": 0, "max": 32, "step": 1, "default": 0}
+          ],
+          "codeRef": {"file": "string-matching-prep-longest-border", "lineExpr": "dataTable('prep_longest_border', frame, 'line')"},
+          "add": [
+            {
+              "id": "pattern",
+              "type": "array",
+              "itemType": "character",
+              "origin": [-3.5, 2.6, 0],
+              "cellSize": 1.35,
+              "fontSize": 18,
+              "indexFontSize": 10,
+              "label": "p",
+              "labelSide": "left",
+              "axisLabels": "plane",
+              "lengthExpr": "arrayCount(dataTable('input', 0, 'pattern'))",
+              "valueExpr": "arrayAt(dataTable('input', 0, 'pattern'), idx)",
+              "highlightExpr": "idx <= dataTable('prep_longest_border', frame, 'i')",
+              "colorExpr": "idx > dataTable('prep_longest_border', frame, 'i') ? '#4a5560' : (dataTable('prep_longest_border', frame, 'len') > 0 and idx < dataTable('prep_longest_border', frame, 'len') ? '#f1c65b' : (dataTable('prep_longest_border', frame, 'len') > 0 and idx > dataTable('prep_longest_border', frame, 'i') - dataTable('prep_longest_border', frame, 'len') ? '#9dbde3' : ''))",
+              "markers": [
+                {"type": "step_marker", "indexName": "i", "indexExpr": "dataTable('prep_longest_border', frame, 'i')", "visibleExpr": "dataTable('prep_longest_border', frame, 'i') >= 0", "color": "#e67db0"}
+              ]
+            },
+            {
+              "id": "call",
+              "type": "expression_label",
+              "position": [-4, -3, 0],
+              "textExpr": "dataTable('prep_longest_border', frame, 'callText')"
+            },
+            {
+              "id": "prefix",
+              "type": "expression_label",
+              "position": [-4, -3, 0],
+              "textExpr": "dataTable('prep_longest_border', frame, 'prefixText')"
+            },
+            {
+              "id": "start",
+              "type": "expression_label",
+              "position": [3.2, -3, 0],
+              "textExpr": "dataTable('prep_longest_border', frame, 'startText')",
+              "highlightExpr": "dataTable('prep_longest_border', frame, 'ok') == 1"
+            },
+            {
+              "id": "end",
+              "type": "expression_label",
+              "position": [3.2, -3, 0],
+              "textExpr": "dataTable('prep_longest_border', frame, 'endText')",
+              "highlightExpr": "dataTable('prep_longest_border', frame, 'ok') == 1"
+            },
+            {
+              "id": "result",
+              "type": "expression_label",
+              "position": [3.2, -3, 0],
+              "textExpr": "dataTable('prep_longest_border', frame, 'resultText')"
+            }
+          ]
+        },
+        {
+          "id": "prep-keep-on-mismatch",
+          "title": "Prep: keep the border on a mismatch",
+          "description": "KMP's one move when the next text letter does not continue the match: fall back along the borders (lps), never back in the text.",
+          "descriptionExpr": "dataTable('prep_keep_on_mismatch', frame, 'message')",
+          "sliders": [
+            {"id": "frame", "label": "Execution state", "min": 0, "max": 12, "step": 1, "default": 0}
+          ],
+          "codeRef": {"file": "string-matching-prep-keep-on-mismatch", "lineExpr": "dataTable('prep_keep_on_mismatch', frame, 'line')"},
+          "add": [
+            {
+              "id": "pattern",
+              "type": "array",
+              "itemType": "character",
+              "origin": [-3.5, 2.6, 0],
+              "cellSize": 1.35,
+              "fontSize": 18,
+              "indexFontSize": 10,
+              "label": "p",
+              "labelSide": "left",
+              "axisLabels": "plane",
+              "lengthExpr": "arrayCount(dataTable('input', 0, 'pattern'))",
+              "valueExpr": "arrayAt(dataTable('input', 0, 'pattern'), idx)",
+              "highlightExpr": "idx == dataTable('prep_keep_on_mismatch', frame, 'cmp')",
+              "colorExpr": "idx < dataTable('prep_keep_on_mismatch', frame, 'k') ? '#f1c65b' : ''",
+              "markers": [
+                {"type": "step_marker", "indexName": "k", "indexExpr": "dataTable('prep_keep_on_mismatch', frame, 'k')", "color": "#e67db0"}
+              ]
+            },
+            {
+              "id": "lps",
+              "type": "array",
+              "itemType": "number",
+              "origin": [-3.5, 0.9, 0],
+              "cellSize": 1.35,
+              "fontSize": 16,
+              "indexFontSize": 10,
+              "label": "lps",
+              "labelSide": "left",
+              "axisLabels": "plane",
+              "lengthExpr": "arrayCount(dataTable('prep_keep_on_mismatch', frame, 'lps'))",
+              "valueExpr": "arrayAt(dataTable('prep_keep_on_mismatch', frame, 'lps'), idx)",
+              "color": "#b69bea",
+              "showIndices": false,
+              "highlightExpr": "idx == dataTable('prep_keep_on_mismatch', frame, 'k') - 1"
+            },
+            {
+              "id": "call",
+              "type": "expression_label",
+              "position": [-4, -3, 0],
+              "textExpr": "dataTable('prep_keep_on_mismatch', frame, 'callText')"
+            },
+            {
+              "id": "k",
+              "type": "expression_label",
+              "position": [-4, -3, 0],
+              "textExpr": "dataTable('prep_keep_on_mismatch', frame, 'kText')"
+            },
+            {
+              "id": "ch",
+              "type": "expression_label",
+              "position": [-4, -3, 0],
+              "textExpr": "dataTable('prep_keep_on_mismatch', frame, 'chText')"
+            },
+            {
+              "id": "cmp",
+              "type": "expression_label",
+              "position": [3.2, -3, 0],
+              "textExpr": "dataTable('prep_keep_on_mismatch', frame, 'cmpText')",
+              "highlightExpr": "dataTable('prep_keep_on_mismatch', frame, 'ok') == 1"
+            },
+            {
+              "id": "result",
+              "type": "expression_label",
+              "position": [3.2, -3, 0],
+              "textExpr": "dataTable('prep_keep_on_mismatch', frame, 'resultText')"
+            }
+          ],
+          "remove": [
+            {"id": "*"},
+            {"type": "slider"}
+          ]
+        },
+        {
+          "remove": [
+            {"id": "*"},
+            {"type": "slider"}
+          ],
+          "codeRef": {
+            "file": "string-matching",
+            "lineExpr": "dataTable('trace', frame, 'line')",
+            "codeNames": {"p": "dataTable('input', 0, 'pattern')", "ch": "arrayAt(dataTable('input', 0, 'text'), dataTable('trace', frame, 'i'))", "i": "dataTable('trace', frame, 'phase') == 1 ? dataTable('trace', frame, 'pi') : dataTable('trace', frame, 'i')"}
+          },
           "id": "run",
           "title": "Find a pattern in a text (build_lps, kmp_search)",
           "description": "Follow the highlighted code line with the execution player.",
@@ -17139,11 +17713,7 @@
         }
       ],
       "stepPlayback": {"slider": "frame", "intervalMs": 1200},
-      "codeRef": {
-        "file": "string-matching",
-        "lineExpr": "dataTable('trace', frame, 'line')",
-        "codeNames": {"p": "dataTable('input', 0, 'pattern')", "ch": "arrayAt(dataTable('input', 0, 'text'), dataTable('trace', frame, 'i'))", "i": "dataTable('trace', frame, 'phase') == 1 ? dataTable('trace', frame, 'pi') : dataTable('trace', frame, 'i')"}
-      }
+      "codeRef": {"file": "string-matching-prep-longest-border", "lineExpr": "dataTable('prep_longest_border', frame, 'line')"}
     },
     {
       "id": "trie",

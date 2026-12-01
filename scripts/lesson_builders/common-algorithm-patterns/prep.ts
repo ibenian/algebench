@@ -971,3 +971,116 @@ export function minJumpsTrace(nums: number[]) {
     emit(L('return jumps'), `${v.jumps} jumps. Each range is everything one more jump can land in, so the indices are sorted by how many jumps they cost, and the last index is taken at the first range that holds it. No path was ever tried: one pass, O(n).`, 'Done');
     return trace;
 }
+
+// ── KMP (string matching) ──
+
+export const PREP_BORDER_SOURCE = `def longest_border(p, i):
+    prefix = p[:i + 1]  # the prefix p[0..i]
+    for length in range(i, 0, -1):  # proper: shorter than the prefix itself
+        start = prefix[:length]  # its first length letters
+        end = prefix[-length:]  # its last length letters
+        if start == end:
+            return length  # the longest border
+    return 0  # no border at all`;
+
+export const PREP_KEEP_SOURCE = `def keep_on_mismatch(p, lps, k, ch):
+    # p[0..k-1] matched the text just before ch
+    while k and ch != p[k]:  # ch does not continue the match
+        k = lps[k - 1]  # keep the longest border of what matched
+    if ch == p[k]:
+        k += 1  # ch continues the (shorter) match
+    return k`;
+
+/**
+ * What lps[i] means, worked out the slow way: for the prefix p[0..i], try every proper length from the longest down
+ * and compare its first and last `length` letters; the first that agree is its longest border. One call per prefix.
+ * Per frame: i (the prefix's last index), len (the length tried, 0 none), ok (1 when they agree), and label texts.
+ */
+export function prepBorderTrace(p: string, moments: number[]) {
+    const L = lineIn(PREP_BORDER_SOURCE);
+    const v = { i: -1, len: 0, ok: 0, start: '', end: '', callText: 'call: —', prefixText: 'prefix: —', startText: 'start: —', endText: 'end: —', resultText: 'border: —' };
+    const { trace, emit } = recorder(v);
+    moments.forEach((i, m) => {
+        const prefix = p.slice(0, i + 1);
+        Object.assign(v, { i, len: 0, ok: 0, startText: 'start: —', endText: 'end: —', resultText: 'border: —',
+            callText: `call ${m + 1} of ${moments.length}: longest_border(p, ${i})`, prefixText: 'prefix: —' });
+        emit(L('def longest_border('), m === 0
+            ? `One question, asked of ${moments.length} prefixes of p = "${p}": what is the longest proper prefix of p[0..i] that is also its suffix? That number is lps[i]. First, i = ${i}.`
+            : `A new call: the prefix that ends at i = ${i}.`);
+        v.prefixText = `prefix = "${prefix}"`;
+        emit(L('prefix = p[:i + 1]'), `p[:${i + 1}] is p[0..${i}] = "${prefix}": the slice leaves index ${i + 1} out.`);
+        let found = 0;
+        for (let len = i; len > 0; len--) {
+            const start = prefix.slice(0, len), end = prefix.slice(-len);
+            Object.assign(v, { len, ok: 0, start: '', end: '', startText: 'start: —', endText: 'end: —' });
+            emit(L('for length in range(i, 0, -1)'), len === i
+                ? `Try the longest proper length first, ${i}: one letter shorter than the prefix (a border may not be the whole prefix).`
+                : `Shorter: length ${len}.`);
+            v.start = start;v.startText = `start = "${start}"`;
+            emit(L('start = prefix[:length]'), `Its first ${len} letter${len === 1 ? '' : 's'}: "${start}".`);
+            v.end = end;v.endText = `end = "${end}"`;
+            emit(L('end = prefix[-length:]'), `Its last ${len} letter${len === 1 ? '' : 's'}: "${end}".`);
+            const same = start === end;
+            v.ok = same ? 1 : 0;
+            emit(L('if start == end'), same ? `"${start}" == "${end}": the same letters at both ends.` : `"${start}" ≠ "${end}": not a border.`);
+            if (same) { found = len;break; }
+        }
+        const last = m === moments.length - 1;
+        if (found) {
+            v.resultText = `border = ${found}`;
+            emit(L('return length  #'), `"${prefix.slice(0, found)}" starts and ends "${prefix}": lps[${i}] = ${found}.${last ? ' Trying every length is slow; build_lps finds the same numbers in one pass, reusing the borders it already knows.' : ''}`, last ? 'Done' : 'Running');
+        } else {
+            Object.assign(v, { len: 0, ok: 0, resultText: 'border = 0' });
+            emit(L('return 0'), `No length works: "${prefix}" has no border, so lps[${i}] = 0.${last ? ' Trying every length is slow; build_lps finds the same numbers in one pass, reusing the borders it already knows.' : ''}`, last ? 'Done' : 'Running');
+        }
+    });
+    return trace;
+}
+
+/** The lps table of p (build_lps), for the prep steps. */
+export function lpsOf(p: string): number[] {
+    const lps = Array(p.length).fill(0);
+    for (let i = 1, k = 0; i < p.length; i++) {
+        while (k && p[i] !== p[k]) k = lps[k - 1];
+        if (p[i] === p[k]) k++;
+        lps[i] = k;
+    }
+    return lps;
+}
+
+/**
+ * KMP's one move on a mismatch, in separate calls: p[0..k-1] matched the text just before ch; while ch does not
+ * continue it, k falls back to lps[k − 1], the longest border of what matched; then ch may extend it. Per frame: k,
+ * cmp (the index of p compared with ch, −1 none), ok (1 when it matched), lps, and label texts.
+ */
+export function prepKeepTrace(p: string, moments: { k: number; ch: string }[]) {
+    const L = lineIn(PREP_KEEP_SOURCE), lps = lpsOf(p);
+    const v = { k: 0, cmp: -1, ok: 0, ch: '', p: [...p], lps: lps.slice(), callText: 'call: —', kText: 'k: —', chText: 'ch: —', cmpText: 'compare: —', resultText: 'return: —' };
+    const { trace, emit } = recorder(v);
+    moments.forEach(({ k: k0, ch }, m) => {
+        let k = k0;
+        Object.assign(v, { k, ch, cmp: -1, ok: 0, callText: `call ${m + 1} of ${moments.length}: keep_on_mismatch(p, lps, ${k}, '${ch}')`,
+            kText: `k = ${k}: "${p.slice(0, k)}" matched`, chText: `ch = '${ch}'`, cmpText: 'compare: —', resultText: 'return: —' });
+        emit(L('def keep_on_mismatch('), m === 0
+            ? `ONE moment of the search, called on ${moments.length} situations: the text just before ch matched p[0..${k - 1}] = "${p.slice(0, k)}", and the next text letter is '${ch}'. lps = [${lps.join(', ')}].`
+            : `A new situation: "${p.slice(0, k)}" matched, and the next text letter is '${ch}'.`);
+        while (k && ch !== p[k]) {
+            Object.assign(v, { cmp: k, ok: 0, cmpText: `'${ch}' vs p[${k}] = '${p[k]}'` });
+            emit(L('while k and ch != p[k]'), `'${ch}' ≠ p[${k}] = '${p[k]}': ch does not continue "${p.slice(0, k)}".`);
+            const was = k;k = lps[k - 1]!;
+            Object.assign(v, { k, kText: `k = lps[${was - 1}] = ${k}${k ? `: "${p.slice(0, k)}" kept` : ': nothing kept'}` });
+            emit(L('k = lps[k - 1]'), k
+                ? `The text's last ${was} letters were "${p.slice(0, was)}", and its longest border "${p.slice(0, k)}" is also how p starts: keep those ${k} as matched, without reading the text again.`
+                : `"${p.slice(0, was)}" has no border: nothing can be kept, k = 0.`);
+        }
+        Object.assign(v, { cmp: k, cmpText: `'${ch}' vs p[${k}] = '${p[k]}'` });
+        const match = ch === p[k];
+        v.ok = match ? 1 : 0;
+        emit(L('if ch == p[k]'), match ? `'${ch}' == p[${k}]: it continues the match.` : `'${ch}' ≠ p[${k}] = '${p[k]}' with k = 0: no match starts here.`);
+        if (match) { k++;Object.assign(v, { k, kText: `k = ${k}: "${p.slice(0, k)}" matched` });emit(L('k += 1'), `k = ${k}: "${p.slice(0, k)}" now matches, ending at ch.`); }
+        const last = m === moments.length - 1;
+        v.resultText = `return ${k}`;
+        emit(L('return k'), `k = ${k}.${last ? ' The text pointer never moved back: on a mismatch only k shrinks, along the borders. kmp_search does exactly this at every letter.' : ''}`, last ? 'Done' : 'Running');
+    });
+    return trace;
+}

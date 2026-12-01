@@ -15,7 +15,8 @@ import { PREP_WINDOW_SOURCE, prepWindowTrace, PREP_OFF_BY_ONE_SOURCE, prepOffByO
     PREP_DP_SOURCE, prepDpTrace, PREP_DP_OFF_SOURCE, prepDpOffTrace,
     PREP_TABLE_SOURCE, prepTableTrace, PREP_TABLE_OFF_SOURCE, prepTableOffTrace,
     PREP_DICT_SOURCE, prepDictTrace, PITFALL_TWO_SUM_SOURCE, pitfallTwoSumTrace, PREP_TWO_ENDS_SOURCE, prepTwoEndsTrace, PREP_WHICH_SIDE_SOURCE, prepWhichSideTrace,
-    PREP_EXTEND_SOURCE, prepExtendTrace, PITFALL_KADANE_SOURCE, pitfallKadaneTrace } from './prep.js';
+    PREP_EXTEND_SOURCE, prepExtendTrace, PITFALL_KADANE_SOURCE, pitfallKadaneTrace,
+    PREP_BORDER_SOURCE, prepBorderTrace, PREP_KEEP_SOURCE, prepKeepTrace, lpsOf } from './prep.js';
 import { PATTERN_INPUTS as IN } from './inputs.js';
 
 type Json = Record<string, unknown>;
@@ -3273,7 +3274,104 @@ const KMP_DIAGRAM = (() => {
         caption: `After a match, the last ${keep} letter${keep === 1 ? '' : 's'} already match the pattern's start (lps), so the search goes on from k = ${keep}: the text is never read twice. O(n + m).`,
     };
 })();
+/**
+ * KMP's prep steps, on the scene's own pattern: what lps[i] means (the longest border of a prefix, found the slow way),
+ * and the one move on a mismatch (keep the longest border of what matched). Their Structure diagrams draw one moment.
+ */
+const KMP_STEPS = (() => {
+    const p = IN.kmp.pattern, lps = lpsOf(p), CH = { itemType: 'character', cellSize: 1.35, fontSize: 18, indexFontSize: 10 };
+    // The prefixes asked about: the scene's pattern's, from two letters on (one letter has no proper border).
+    const prefixes = Array.from({ length: p.length - 1 }, (_, n) => n + 1);
+    const lastI = prefixes.at(-1)!, lastLen = lps[lastI]!;
+    const border = (() => {
+        const S = PREP_BORDER_SOURCE, pr = prepColumn('longest-border'), text = prepText(pr);
+        return prepStep('string-matching', {
+            id: 'longest-border', title: 'a border, the slow way', description: `What lps[i] means: the longest proper prefix of p[0..i] that is also its suffix, found by trying every length, for each prefix of "${p}".`,
+            file: 'longest_border.py', source: S, trace: prepBorderTrace(p, prefixes),
+            structure: {
+                title: `longest_border("${p}", ${lastI}): the same letters at both ends`,
+                given: ['p'],
+                items: [
+                    { kind: 'array', id: 'p', label: 'p', labelAt: 'left', items: [...p] },
+                    { kind: 'array', id: 'lps', label: 'lps', labelAt: 'left', indices: false, items: lps.map((n, i) => ({ id: `l${i}`, value: n, ...(i === lastI ? { tone: 'good' } : {}) })) },
+                ],
+                ranges: lastLen ? [
+                    { id: 'start', from: 'p.0', to: `p.${lastLen - 1}`, label: 'start', side: 'top', style: 'box', tone: 'good' },
+                    { id: 'end', from: `p.${lastI - lastLen + 1}`, to: `p.${lastI}`, label: 'end', side: 'top', style: 'box', tone: 'good' },
+                ] : [],
+                caption: `"${p.slice(0, lastLen)}" starts and ends "${p.slice(0, lastI + 1)}", and no longer one does: lps[${lastI}] = ${lastLen}. A border is never the whole prefix.`,
+            },
+            sections: [
+                section(S, 'kb-prefix', 'The prefix asked about', 'def longest_border(', 'prefix = p[:i + 1]', { hint: 'The prefix p[0..i]: its border is what lps[i] stores.' }),
+                section(S, 'kb-try', 'Try each length, longest first', 'for length in range', 'return length  #', {
+                    hint: 'Compare the first and last length letters; the first length where they agree is the longest border.',
+                    prompt: 'Explain what a border is, why it must be shorter than the prefix, and why trying lengths from the longest down finds the longest.' }),
+                section(S, 'kb-none', 'No border', 'return 0', null, { hint: 'No length works: lps[i] is 0.' }),
+            ],
+            annotations: [
+                doc('longest_border', '`longest_border(p, i)` returns the length of the longest proper prefix of `p[0..i]` that is also its suffix: `lps[i]`. The slow way, O(i²); `build_lps` finds every entry in one pass.'),
+                doc('p', 'The pattern.'), doc('i', 'The last index of the prefix asked about.'),
+                doc('prefix', 'The prefix `p[0..i]`.'), doc('length', 'The border length being tried, from the longest proper one down.'),
+                doc('start', 'The prefix\'s first `length` letters.'), doc('end', 'The prefix\'s last `length` letters.'),
+                docExpr(S, 'for length in range(i, 0, -1)', 'range(i, 0, -1)', '`i, i − 1, …, 1`: the prefix has `i + 1` letters, so `i` is the longest PROPER length; 0 is left out.'),
+                docExpr(S, 'end = prefix[-length:]', 'prefix[-length:]', 'A negative start counts from the end: the last `length` letters.'),
+            ],
+            elements: [
+                // Gold: the prefix's start being tried; blue: its end (gold where they overlap).
+                array('pattern', 'p', [-3.5, 2.6, 0], { from: inp('pattern'), ...CH, highlightExpr: `idx <= ${pr('i')}`,
+                    colorExpr: `idx > ${pr('i')} ? '#4a5560' : (${pr('len')} > 0 and idx < ${pr('len')} ? '${GOLD}' : (${pr('len')} > 0 and idx > ${pr('i')} - ${pr('len')} ? '${BLUE}' : ''))`,
+                    markers: [marker('i', pr('i'), PINK, `${pr('i')} >= 0`)] }),
+                text('call', [-4, -3.0, 0]), text('prefix', [-4, -3.0, 0]),
+                text('start', [3.2, -3.0, 0], `${pr('ok')} == 1`), text('end', [3.2, -3.0, 0], `${pr('ok')} == 1`), text('result', [3.2, -3.0, 0]),
+            ],
+        });
+    })();
+    // Two situations from the search, on this pattern: a match that keeps its border and goes on, and one that keeps nothing.
+    const situations = [{ k: 2, ch: p[1]! }, { k: 2, ch: 'c' }];
+    const keep = (() => {
+        const S = PREP_KEEP_SOURCE, pr = prepColumn('keep-on-mismatch'), text = prepText(pr);
+        const { k, ch } = situations[0]!, kept = lps[k - 1]!;
+        return prepStep('string-matching', {
+            id: 'keep-on-mismatch', title: 'keep the border on a mismatch', description: 'KMP\'s one move when the next text letter does not continue the match: fall back along the borders (lps), never back in the text.',
+            file: 'keep_on_mismatch.py', source: S, trace: prepKeepTrace(p, situations),
+            structure: {
+                title: `keep_on_mismatch(p, lps, ${k}, '${ch}'): fall back to the border`,
+                given: ['p', 'lps'],
+                items: [
+                    { kind: 'array', id: 'p', label: 'p', labelAt: 'left', items: [...p].map((c, i) => ({ id: `p${i}`, value: c, ...(i < k ? { tone: 'muted' } : {}) })) },
+                    { kind: 'array', id: 'lps', label: 'lps', labelAt: 'left', indices: false, items: lps.map((n, i) => ({ id: `l${i}`, value: n, ...(i === k - 1 ? { tone: 'accent' } : {}) })) },
+                    { kind: 'value', id: 'next', label: 'ch', value: `'${ch}'`, tone: 'accent' },
+                ],
+                pointers: [{ id: 'k', to: `p.p${k}`, label: `p[${k}] = '${p[k]}' ≠ '${ch}'`, side: 'top', tone: 'bad' }, { id: 'kept', to: `p.p${kept}`, label: `then p[${kept}] = '${p[kept]}'`, side: 'bottom', tone: 'good' }],
+                links: [{ id: 'fall', from: `lps.l${k - 1}`, to: `p.p${kept}`, line: 'dotted', tone: 'accent', label: `k = lps[${k - 1}] = ${kept}` }],
+                caption: `"${p.slice(0, k)}" matched but '${ch}' ≠ p[${k}]: keep its border "${p.slice(0, kept)}" (k = ${kept}) and compare '${ch}' with p[${kept}]. The text is not read again.`,
+            },
+            sections: [
+                section(S, 'kk-fall', 'Fall back along the borders', 'def keep_on_mismatch(', 'k = lps[k - 1]', {
+                    hint: 'While ch does not continue p[0..k−1], keep only its longest border: k = lps[k − 1].',
+                    prompt: 'Explain why, when ch does not continue the match, k can fall back to lps[k − 1] without re-reading the text, and why no length in between can work.' }),
+                section(S, 'kk-grow', 'Extend if it fits', 'if ch == p[k]', 'return k', { hint: 'If ch continues the (shorter) match, it grows by one.' }),
+            ],
+            annotations: [
+                doc('keep_on_mismatch', '`keep_on_mismatch(p, lps, k, ch)` makes KMP\'s move for ONE text letter: with `p[0..k−1]` matched just before `ch`, the new matched length. The search makes this move at every letter.'),
+                doc('p', 'The pattern.'), doc('lps', '`lps[i]`: the longest border of `p[0..i]` (from build_lps).'),
+                doc('k', 'How many letters of `p` match the text just before `ch`.'), doc('ch', 'The next text letter.'),
+                docExpr(S, 'k = lps[k - 1]', 'lps[k - 1]', 'The longest border of what matched, `p[0..k−1]`: the longest shorter match that still ends right here.'),
+            ],
+            elements: [
+                array('pattern', 'p', [-3.5, 2.6, 0], { from: inp('pattern'), ...CH, highlightExpr: `idx == ${pr('cmp')}`,
+                    colorExpr: `idx < ${pr('k')} ? '${GOLD}' : ''`, markers: [marker('k', pr('k'), PINK)] }),
+                array('lps', 'lps', [-3.5, 0.9, 0], { from: pr('lps'), cellSize: 1.35, fontSize: 16, color: '#b69bea', showIndices: false,
+                    highlightExpr: `idx == ${pr('k')} - 1` }),
+                text('call', [-4, -3.0, 0]), text('k', [-4, -3.0, 0]), text('ch', [-4, -3.0, 0]),
+                text('cmp', [3.2, -3.0, 0], `${pr('ok')} == 1`), text('result', [3.2, -3.0, 0]),
+            ],
+        });
+    })();
+    return [border, keep];
+})();
 pattern({
+    prep: KMP_STEPS,
     id: 'string-matching', title: 'Find a word fast (KMP string matching)', file: 'kmp.py', source: KMP_SOURCE, structure: KMP_DIAGRAM,
     runTitle: 'Find a pattern in a text (build_lps, kmp_search)',
     input: { text: [...IN.kmp.text], pattern: [...IN.kmp.pattern] }, trace: kmpTrace(IN.kmp.text, IN.kmp.pattern),
