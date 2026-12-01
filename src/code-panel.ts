@@ -14,6 +14,7 @@ import { drawExecTree } from '/exec-tree-view.js';
 import { discloseStructure, renderStructure as drawDiagram } from '/structure/view.js';
 import type { Rendered as DrawnDiagram } from '/structure/view.js';
 import { enableStructureAsk } from '/structure/ask.js';
+import { ADD_DIAGRAM_EVENT, requestDiagram } from '/structure/diagram-card.js';
 import { registerStructureSurface } from '/structure/ask-message.js';
 import { animationPlaceNow, bringBackAnimation, dockAnimation, dockedAnimation, openAnimationOverlay, pinnedAnimationsButton, placeInView, registerAnimationDock, replayAnimation, requestAnimation } from '/structure/animation-present.js';
 import type { NodeHover } from '/exec-tree-view.js';
@@ -197,7 +198,7 @@ export function setupCodePanel(): void {
     const topSwitch=document.createElement('div');topSwitch.className='code-top-switch';topSwitch.setAttribute('role','tablist');
     const execPane=document.createElement('div');execPane.className='code-exec-tree';execPane.setAttribute('aria-label','Execution tree');
     // The open file's structure diagram, as the lesson authored it (structure/, docs/structure-diagrams.md).
-    const structPane=document.createElement('div');structPane.className='code-structure';structPane.setAttribute('aria-label','Structure');
+    const structPane=document.createElement('div');structPane.className='code-structure';structPane.setAttribute('aria-label','Illustration');
     const TOP_KEY='algebench-code-top-view';
     // The animation card docked here (structure/animation-present.ts): its own tab, beside Structure, while one is.
     const animPane=document.createElement('div');animPane.className='code-animation';animPane.setAttribute('aria-label','Animation');
@@ -207,7 +208,8 @@ export function setupCodePanel(): void {
     const TOP_TABS:Record<TopView,[string,string]>={
         files:['Files','The lesson\'s code files'],
         tree:['Execution tree','The run as a tree: each call under its caller, each loop with its iterations, growing with the code'],
-        structure:['Structure','The data structures this code works on, and how they relate'],
+        // Shown as Illustration (the friendlier word); the same tab the code and the AI call Structure.
+        structure:['Illustration','Illustrations of this code: the data structures it works on and how they relate (also called Structure). ✦ Illustrate makes a new one'],
         animation:['Animation','Animations: the one docked here, and those pinned for this step (⋯)'],
     };
     const topTabs=(['files','tree','structure','animation'] as const).map(view=>{
@@ -233,7 +235,9 @@ export function setupCodePanel(): void {
     function paintTop() {
         // The Animation tab: the docked card, or what to do without one; its ⋯ shown with it.
         animTools.hidden=topView!=='animation';
-        structTools.hidden=topView!=='structure'||!selected?.structure;
+        // The tab's tools with a file open; those about the lesson's own diagram only when it has one.
+        structTools.hidden=topView!=='structure'||!selected;
+        for(const b of [structCopy,structJsonBtn,structKeep,animateBtn])b.hidden=!selected?.structure;
         // While an animation is being made, its placeholder (the chat's thinking dots) shows in place of the empty note.
         if(dockedAnimation()||animPending.isConnected)animEmpty.remove();else if(!animEmpty.isConnected)animPane.append(animEmpty);
         for(const b of topTabs)b.setAttribute('aria-selected',String(b.dataset.view===topView));
@@ -246,10 +250,29 @@ export function setupCodePanel(): void {
     }
     let showingJson=false;
     const diagramJson=()=>selected?.structure?JSON.stringify(selected.structure,null,2):'';
-    let drawnStructure:unknown=null,drawnDiagram:DrawnDiagram|null=null;
+    let drawnStructure:unknown=null,drawnDiagram:DrawnDiagram|null=null,drawnAdded='';
+    // Diagrams added from the chat (diagram-card.ts), kept per lesson and file in this browser: drawn under the
+    // lesson's own, each with its ×.
+    const ADDED_KEY='algebench.addedDiagrams';
+    const addedKey=(path:string)=>`${lessonId()}|${path}`;
+    const readAdded=():Record<string,unknown[]>=>{try{const v=JSON.parse(localStorage.getItem(ADDED_KEY)??'{}');return v&&typeof v==='object'?v:{};}catch{return {};}};
+    const addedFor=(path:string|undefined):unknown[]=>path?(readAdded()[addedKey(path)]??[]):[];
+    const writeAdded=(path:string,list:unknown[])=>{
+        const all=readAdded();if(list.length)all[addedKey(path)]=list;else delete all[addedKey(path)];
+        try{localStorage.setItem(ADDED_KEY,JSON.stringify(all));}catch{/* not kept */}
+    };
+    window.addEventListener(ADD_DIAGRAM_EVENT,e=>{
+        const d=(e as CustomEvent<{path:string;diagram:unknown}>).detail;
+        if(!d?.path||!d.diagram)return;
+        writeAdded(d.path,[...addedFor(d.path),d.diagram]);
+        const file=files.find(f=>f.path===d.path);
+        if(file&&selected!==file){open(file);refreshBinding(true);}
+        openCodePanel('structure');drawnStructure=undefined;renderStructurePane();
+        structPane.lastElementChild?.scrollIntoView({block:'nearest',behavior:'smooth'});
+    });
     // Ask AI about a hovered element; and the chat's context: the diagram itself while this tab shows it, else only
     // that there is one for the open file.
-    const STRUCTURE_PLACE='the Code panel\'s Structure tab';
+    const STRUCTURE_PLACE='the Code panel\'s Illustration tab (the Structure tab)';
     enableStructureAsk(structPane,()=>selected&&drawnDiagram?{rendered:drawnDiagram,place:{where:STRUCTURE_PLACE,path:selected.path}}:null);
     registerStructureSurface('code-panel',()=>{
         const diagram=selected?.structure;
@@ -297,7 +320,33 @@ export function setupCodePanel(): void {
     structKeep.addEventListener('click',()=>{
         if(selected?.structure)contributeToNotebook({type:'diagram',title:selected.path,diagram:structuredClone(selected.structure) as unknown as Record<string,unknown>,source:{code:{path:selected.path}}});
     });
-    structTools.append(structCopy,structJsonBtn,structKeep,animateBtn);topSwitch.append(structTools);
+    // ✦ Illustrate: a new illustration of this file made now (the structure_diagram expert, from the code and the lesson's
+    // diagram), drawn under the others in this tab; the chat makes them on request too ("draw a diagram of …").
+    const illustrateBtn=document.createElement('button');illustrateBtn.type='button';illustrateBtn.className='code-animate-btn code-illustrate-btn';
+    const ILLUSTRATE_TITLE='Illustrate this code: a new cheat-sheet illustration of its key idea, made now and added to this tab';
+    illustrateBtn.textContent='✦ Illustrate';illustrateBtn.title=ILLUSTRATE_TITLE;
+    let illustrating=false;
+    illustrateBtn.addEventListener('click',()=>void (async()=>{
+        const file=selected;
+        if(!file||illustrating)return;
+        illustrating=true;illustrateBtn.disabled=true;
+        // The chat's thinking dots at the end of the tab while it is made, then the illustration in their place.
+        const pending=document.createElement('div');pending.className='code-animation-pending code-illustrate-pending';
+        const dots=document.createElement('div');dots.className='chat-loading';dots.innerHTML='<span></span><span></span><span></span>';
+        const label=document.createElement('span');label.className='code-animation-pending-label';label.textContent=`Illustrating ${file.path}…`;
+        pending.append(dots,label);structPane.append(pending);pending.scrollIntoView({block:'nearest',behavior:'smooth'});
+        const scene=state.lessonSpec?.scenes?.[state.currentSceneIndex] as {title?:string}|undefined;
+        try{
+            const made=await requestDiagram({
+                topic:`A cheat-sheet illustration of ${file.path}: the one idea that makes this code work, drawn on its own data structures at the moment that matters most${file.structure?', a different point from the lesson\'s own diagram':''}.`,
+                context:[`Lesson: ${state.lessonSpec?.title??''}`,`Scene: ${scene?.title??''}`].join('\n'),
+                code:{path:file.path,lines:file.source.split('\n')},structure:file.structure});
+            if('reason' in made){label.textContent=`No illustration came back: ${made.reason}. Click ✦ Illustrate to try again.`;dots.remove();return;}
+            pending.remove();
+            window.dispatchEvent(new CustomEvent(ADD_DIAGRAM_EVENT,{detail:{path:file.path,diagram:made.diagram}}));
+        }finally{illustrating=false;illustrateBtn.disabled=false;}
+    })());
+    structTools.append(structCopy,structJsonBtn,structKeep,animateBtn,illustrateBtn);topSwitch.append(structTools);
     let animating=false;
     animateBtn.addEventListener('click',()=>void (async()=>{
         const file=selected,diagram=file?.structure,host=document.getElementById('viewport');
@@ -320,7 +369,7 @@ export function setupCodePanel(): void {
             animPending.remove();
             if(!got.plan){
                 animateBtn.title=`No animation came back${got.reason?`: ${got.reason}`:''}. Click to try again.`;
-                animEmpty.textContent=`No animation came back${got.reason?`: ${got.reason}`:''}. Try 🎬 Animate on the Structure tab again.`;
+                animEmpty.textContent=`No animation came back${got.reason?`: ${got.reason}`:''}. Try 🎬 Animate on the Illustration tab again.`;
                 paintTop();return;
             }
             animateBtn.title=ANIMATE_TITLE;
@@ -361,16 +410,33 @@ export function setupCodePanel(): void {
         hide(){paintTop();}});
     /** The open file's diagram; redrawn only when the file (or its diagram) changes, so scrolling stays put. */
     function renderStructurePane() {
-        const diagram=selected?.structure;
-        if(diagram===drawnStructure&&structPane.childElementCount)return;
-        drawnStructure=diagram;
+        const diagram=selected?.structure,added=addedFor(selected?.path),addedNow=JSON.stringify(added);
+        if(diagram===drawnStructure&&addedNow===drawnAdded&&structPane.childElementCount)return;
+        drawnStructure=diagram;drawnAdded=addedNow;
         if(!diagram){
-            const empty=document.createElement('div');empty.className='code-structure-empty';
-            empty.textContent=selected?`No structure diagram for ${selected.path}.`:'Open a code file to see its structure.';
-            structPane.replaceChildren(empty);drawnDiagram=null;return;
+            drawnDiagram=null;
+            if(!added.length){
+                const empty=document.createElement('div');empty.className='code-structure-empty';
+                empty.textContent=selected?`No illustration for ${selected.path} yet. ✦ Illustrate makes one, or ask the chat ("draw a diagram of …").`:'Open a code file to see its structure.';
+                structPane.replaceChildren(empty);return;
+            }
+            structPane.replaceChildren();
+        }else{
+            drawnDiagram=drawDiagram(structPane,diagram);
+            paintStructureVeil();
         }
-        drawnDiagram=drawDiagram(structPane,diagram);
-        paintStructureVeil();
+        added.forEach((d,k)=>{
+            const box=document.createElement('section');box.className='code-added-diagram';
+            const head=document.createElement('div');head.className='code-added-head';
+            const tag=document.createElement('span');tag.textContent='Generated illustration';
+            const remove=document.createElement('button');remove.type='button';remove.className='code-copy-btn';remove.textContent='×';
+            remove.title='Remove this illustration';remove.setAttribute('aria-label',remove.title);
+            remove.addEventListener('click',()=>{if(!selected)return;writeAdded(selected.path,addedFor(selected.path).filter((_,i)=>i!==k));renderStructurePane();});
+            head.append(tag,remove);
+            const host=document.createElement('div');host.className='code-added-host';
+            box.append(head,host);structPane.append(box);
+            drawDiagram(host,d);
+        });
     }
     const title=document.createElement('div');title.className='code-file-title';
     const titleText=document.createElement('span');titleText.className='code-file-path';

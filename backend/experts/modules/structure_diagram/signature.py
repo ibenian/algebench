@@ -1,0 +1,118 @@
+"""The structure-diagram expert's signature: what to illustrate, and the one diagram it answers with.
+
+Every input is ``str``. The diagram is written as JSON in the structure-diagram language (docs/structure-diagrams.md);
+the handler parses it, checks it against the lesson schema (`$defs/structureDiagram`) and that every connection
+lands on a shape, and asks once more with what was wrong. The ``desc``s and the docstring are prompt surface.
+"""
+from __future__ import annotations
+
+import dspy
+
+#: The language, condensed from docs/structure-diagrams.md: what the model may write.
+LANGUAGE = """
+THE LANGUAGE (JSON; the engine lays out, sizes and routes everything; you only say what to draw)
+
+The diagram: {"title", "items": [shapes], "layout": "column"|"row"|"grid", "gap": "sm"|"md"|"lg", "columns": n,
+"links": [...], "pointers": [...], "ranges": [...], "highlights": [...], "caption"}. Only these keys.
+
+A shape: {"kind", "id", ...its content, "label", "labelAt": "left", "note", "tone"}. Ids: letters, digits, _ and -,
+unique in the diagram. Kinds and their content:
+- value: "value" (or "tex") — a named scalar: {"kind":"value","id":"target","label":"target","value":9}
+- text: "text" (or "tex"), "size": sm|md|lg — an unframed line (a formula, a short statement)
+- box: "title", "text" (a second line), "fields": [{"name","value"}], "shape": round|rect|pill|circle — a concept, a
+  component, a record
+- group: "items", "layout": row|column|grid, "frame": true with "title" — a dashed container around related shapes
+- array: "items", "indices": true|false|start — cells; "dir": "column" stacks them
+- string: "text" — one cell per character
+- set: "items" (chips); stack: "items" bottom first; queue, deque: "items" front first
+- matrix: "rows" (list of lists), "rowLabels", "colLabels"
+- table: "columns" (names, or {"name","key": pk|fk|unique|index|partition|sort}), "rows" (lists of cells); "…" as a
+  row or column for what is not drawn
+- map: "entries": [{"key","value"}], "header": ["key","value"] or false, "dir": "row"
+- list: "items" (values, or {"id","fields":[{"name","value"}]}), "doubly": true, "head"/"tail": true or a label
+- tree: "root": {"value", "children": [...]}; with "binary": true use "left"/"right" (null keeps an empty side)
+- heap: "items" in array order (drawn as the complete tree); trie: "words"
+- graph: "nodes" (ids, or {"id","tone"}), "edges": [[from, to] or [from, to, weight]], "directed": true,
+  "layout": layered|circle|row|grid
+An item is a bare value or {"id","value","tone","label"}. Values: numbers, strings, booleans, null (∅), {"tex": "..."}.
+
+Addresses (what connections point at): a shape's id, then its element, joined by dots: "nums", "nums.2" (position),
+"nums.x" (an item's id), "seen.7" (a map entry by key), "seen.7.value", "list.b", "list.b.key", "grid.1.2",
+"g.A" (a graph node), "g.A-B" (an edge), "t.5" (a tree node by its value), "h.0" (a heap position).
+
+Connections, each with an optional "id":
+- links: {"from", "to" (an address or a list), "label", "line": solid|dashed|dotted, "arrow": end|start|both|none,
+  "tone"} — a relation between two things: a reference, a mapping, a step from one to the next
+- pointers: {"to", "label", "side": top|bottom|left|right, "tone"} — a named index or reference (i, lo, hi, head, top)
+- ranges: {"from", "to", "label", "side", "style": bracket|box|shade, "tone"} — a span (a window, a sorted part)
+- highlights: {"targets": address or list, "tone", "style": fill|outline}
+
+Tones, for meaning only: accent (the focus), good (found, kept, correct), warn (being examined), bad (rejected, a
+conflict), info (related), muted (discarded, out of range).
+
+Example (an LRU cache):
+{"title": "LRU cache: hash map + doubly linked list",
+ "items": [{"kind": "map", "id": "cache", "label": "cache", "dir": "row", "entries": [{"key": "a", "value": "•"}, {"key": "b", "value": "•"}]},
+           {"kind": "list", "id": "order", "label": "most recent first", "doubly": true, "head": true, "tail": true,
+            "items": [{"id": "b", "fields": [{"name": "key", "value": "b"}, {"name": "val", "value": 20}]},
+                      {"id": "a", "fields": [{"name": "key", "value": "a"}, {"name": "val", "value": 10}]}]}],
+ "links": [{"from": "cache.a.value", "to": "order.a", "line": "dashed"}, {"from": "cache.b.value", "to": "order.b", "line": "dashed"}],
+ "pointers": [{"to": "order.a", "label": "evict next", "side": "bottom", "tone": "warn"}],
+ "caption": "The map finds a node in O(1); the list keeps them in use order, so the least recent is at the tail."}
+"""
+
+
+class StructureDiagramSig(dspy.Signature):
+    """You draw ONE static diagram that explains an idea to a learner, the way the best cheat-sheet illustration
+    would: a single figure someone could look at for ten seconds and carry the idea away.
+
+    Work caption-first. Decide the one takeaway (`takeaway`): a single sentence a learner should remember. Then draw
+    exactly what makes that sentence visible, and nothing else. Write the plan before the diagram (`plan`): each
+    piece you will draw and why it earns its place.
+
+    It is ONE frame, not a sequence: there is no next step, no animation, nothing revealed later. Everything that
+    matters is visible at once, at one glance. A process is shown as its one telling state (the moment the key move
+    happens, with what it acts on marked), not as a series of states; show two states side by side only when the
+    contrast between them is the point (before and after, right and wrong), each labeled.
+
+    What makes it good:
+    - Conceptually valid: every value, link and label is correct; the example actually exhibits the idea (a state the
+      algorithm can really be in, numbers that work). Never draw a relation that isn't true.
+    - Minimal, yet complete: every piece is needed for the takeaway, and nothing the takeaway needs is missing. One
+      idea per figure; a small concrete example (three to eight elements), not the general case. No decoration.
+    - Pedagogical: show the structure the idea lives in, the moment that matters (the state just before or after
+      the key move), and the relation that is the point (the link, the pointer, the range). Use the learner's names
+      when there is code (`nums`, `seen`, `lo`).
+    - Signal the essential: emphasis (`tone`, `highlights`) on the one or two things to look at, meaning, not
+      decoration; at most three tones in the figure, used consistently (the same tone means the same thing).
+    - Labels at their target (spatial contiguity): a pointer on the element, a link's label on the link, a `note`
+      under a shape; never a legend or key. Short words: a label is a few words, a note one short phrase.
+    - Pick the shape the idea lives in: a dictionary lookup is a map, a sorted window a range over an array, an
+      order of work a queue, dependencies a graph. Several related structures sit side by side (`layout`: row) or
+      stacked (column), with links for the references between them; a `group` with `frame` only to bind parts that
+      form one whole.
+    - The `caption` states the takeaway in words with the figure's own values (under 160 characters); the `title`
+      names what is drawn in a few words.
+
+    When `code` is given, draw the data structures that code works on, named as it names them, at the moment the
+    takeaway is about. `structure`, when given, is the lesson's existing diagram of this code: stay consistent with
+    its names and shapes, but draw the new point, not a copy of it.
+
+    When `feedback` names problems with an earlier attempt, fix each of them and keep the rest.
+    """
+
+    topic: str = dspy.InputField(desc="what the diagram should explain, as asked")
+    context: str = dspy.InputField(desc="where it is shown: the lesson, the step, what the learner is studying; may be empty")
+    code: str = dspy.InputField(desc="the code the learner works on (its file name, then its lines); `none` when there is none")
+    structure: str = dspy.InputField(desc="the lesson's existing diagram of this code (JSON), to stay consistent with; `none` when there is none")
+    feedback: str = dspy.InputField(desc="problems found in an earlier attempt, one per line, with that attempt; `none` on the first try")
+
+    takeaway: str = dspy.OutputField(desc="decided first: the one sentence the learner should remember")
+    plan: str = dspy.OutputField(desc="each piece to draw, one per line, with why it is needed for the takeaway")
+    diagram: str = dspy.OutputField(desc="the diagram as JSON in the language above: one object, nothing before or after it")
+
+
+#: The language goes after the docstring (a docstring must be a plain literal to be one).
+StructureDiagramSig = StructureDiagramSig.with_instructions(f"{StructureDiagramSig.instructions}\n{LANGUAGE}")
+
+INPUT_FIELDS = tuple(StructureDiagramSig.input_fields)

@@ -134,7 +134,7 @@ class NextQuestionSig(dspy.Signature):
     and its constraints: the most efficient valid one 1, others less by how
     much worse they are, incorrect ones 0. In a graded choice question, give each option its `score` too (the right
     ones: those scoring 1). The list guides the evaluator; it is not every valid answer. `concepts`: the ids from `scope` the question assesses (one to three), most central first.
-    """ + VISUAL_RULES
+    """
 
     scope: str = dspy.InputField(desc="the concepts to explore: one per line, `id: label - definition`; may be `none` "
                                       "(then the topic comes from the direction and the notebook)")
@@ -201,7 +201,7 @@ class EvaluateSig(dspy.Signature):
     do in that snippet, not by their text. Equivalent code is correct (other names, spacing, an equivalent expression);
     a line that is wrong on some input is partial or incorrect: name that input. Show the corrected line in a code
     block when it helps.
-    """ + VISUAL_RULES
+    """
 
     question: str = dspy.InputField(desc="the question, its options (with what each option's diagram shows) and the "
                                          "question's diagram")
@@ -235,7 +235,7 @@ class ExplainSig(dspy.Signature):
     is given (the tutor saw what the student is looking at: a lesson step, a line of code, values), explain exactly
     that, with its own values, not the topic in general.
     `concepts`: the ids from `scope` it is about.
-    """ + VISUAL_RULES
+    """
 
     question: str = dspy.InputField(desc="the student's question, or the card's topic")
     form: str = dspy.InputField(desc="explanation or card")
@@ -256,3 +256,9 @@ class ExplainSig(dspy.Signature):
 QUESTION_FIELDS = tuple(NextQuestionSig.input_fields)
 EVALUATE_FIELDS = tuple(EvaluateSig.input_fields)
 EXPLAIN_FIELDS = tuple(ExplainSig.input_fields)
+
+
+# The visual rules go after each docstring (a docstring must be a plain literal to be one, so they are added here).
+NextQuestionSig = NextQuestionSig.with_instructions(f"{NextQuestionSig.instructions}\n\n{VISUAL_RULES}")
+EvaluateSig = EvaluateSig.with_instructions(f"{EvaluateSig.instructions}\n\n{VISUAL_RULES}")
+ExplainSig = ExplainSig.with_instructions(f"{ExplainSig.instructions}\n\n{VISUAL_RULES}")

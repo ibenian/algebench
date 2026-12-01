@@ -1703,6 +1703,13 @@ def _call_gemini_chat(message, history, context, no_tools, typed=False):
                                              "one short sentence at most, or nothing; don't write it yourself.")}
                     if DEBUG_MODE:
                         print(f"   📓 notebook: {action} {(tc_args.get('text') or '')[:60]!r}")
+                elif tc_name == 'draw_diagram':
+                    # Client-executed: the browser asks the structure_diagram expert and shows the card in the reply.
+                    tc_result = {"status": "started",
+                                 "message": ("The diagram is being drawn into your reply as a card. Reply in one short "
+                                             "sentence at most, or nothing; don't describe the diagram yourself.")}
+                    if DEBUG_MODE:
+                        print(f"   🖼 draw_diagram: {(tc_args.get('topic') or '')[:80]!r}")
                 elif tc_name == 'set_language':
                     # Client-executed: the browser saves the setting and sends it on every request after this one.
                     lang = reply_language.set_current(tc_args.get('language'))

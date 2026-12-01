@@ -187,6 +187,22 @@ it. Then reply in the new language. Tool arguments, code and LaTeX stay in Engli
 
 ---
 
+### `draw_diagram` — Draw a structure diagram (a cheat-sheet illustration)
+
+```
+draw_diagram(topic="How an LRU cache finds a key and evicts the least recently used", code=false)
+draw_diagram(topic="The monotonic stack when 72 arrives: which days it answers", code=true)
+```
+
+Draws one static diagram of an idea (data structures with the links, pointers and ranges that show it, on a small
+example, with a caption) into your reply, as a card the student can add to the Illustration tab (the Code panel's Structure tab: the two names are the same tab)
+or to the notebook.
+Call it when they ask for a diagram, an illustration, a picture, a sketch, a cheat sheet or "the structure of" something. Not for an
+animation (that is a walk-through's) nor for drawing over the view (`present_walkthrough`). `code=true` when it is
+about the lesson's code. Write at most one short sentence yourself: the card is the answer.
+
+---
+
 ### `notebook` — Put something in the student's Notebook
 
 ```

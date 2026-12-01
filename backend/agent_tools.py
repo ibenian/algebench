@@ -468,7 +468,7 @@ PRESENT_WALKTHROUGH_TOOL_DECL = types.FunctionDeclaration(
                 "value on screen). Asked to show the code, or not to, follow that.")),
             "structure": types.Schema(type="STRING", enum=["off", "with", "only"], description=(
                 "Whether the walk-through also points at the open file's STRUCTURE DIAGRAM (the data structures the "
-                "code works on, in the Code panel's Structure tab: it is brought into view and scrolled to each part "
+                "code works on, in the Code panel's Illustration tab, also called the Structure tab: it is brought into view and scrolled to each part "
                 "pointed at, even when it is not on screen now). Only when the context says a structure diagram "
                 "exists. \"only\" walks through the diagram itself (asked about the diagram, its shapes, links or "
                 "pointers, or asked from its own Ask-AI buttons: summarize it, what is this element); \"with\" points "
@@ -563,6 +563,33 @@ NOTEBOOK_TOOL_DECL = types.FunctionDeclaration(
     ),
 )
 ALL_TOOL_DECLS.append(NOTEBOOK_TOOL_DECL)
+
+DRAW_DIAGRAM_TOOL_DECL = types.FunctionDeclaration(
+    name="draw_diagram",
+    description=(
+        "Draw ONE static structure diagram, a cheat-sheet illustration of an idea: data structures (arrays, maps, "
+        "stacks, lists, trees, heaps, graphs, tables) with the links, pointers and ranges that make the idea "
+        "visible, on a small example, with a caption. It appears in your reply as a card the user can add to the "
+        "Illustration tab (the Structure tab) or to their notebook. Use it when the user asks for a diagram, an "
+        "illustration, a picture, a sketch, a "
+        "visual, a cheat sheet or a structure of something (not an animation, which is a walk-through's, and not "
+        "drawing over the view, which is present_walkthrough's). Any topic where structure carries the idea fits, "
+        "with or without code. Write at most one short sentence yourself."),
+    parameters=types.Schema(
+        type="OBJECT",
+        properties={
+            "topic": types.Schema(type="STRING", description=(
+                "What the diagram should explain, made self-contained: the idea, the moment, and the example if the "
+                "user gave one (\"how an LRU cache finds and evicts\", \"the state of the monotonic stack when 72 "
+                "arrives\"). Say whether it is about the lesson's code.")),
+            "code": types.Schema(type="BOOLEAN", description=(
+                "true when the diagram is about the lesson's code (Active Code in the context): its data structures, "
+                "named as the code names them; false for an idea on its own.")),
+        },
+        required=["topic"],
+    ),
+)
+ALL_TOOL_DECLS.append(DRAW_DIAGRAM_TOOL_DECL)
 
 
 def _make_tools(*exclude_names):
@@ -832,7 +859,7 @@ def structure_section(structure):
     for s in [x for x in (structure.get('visible') or []) if isinstance(x, dict)][:2]:
         path, where = str(s.get('path') or '')[:200], str(s.get('where') or 'the Code panel')[:120]
         diagram = json.dumps(s.get('diagram'), ensure_ascii=False, separators=(',', ':'))[:STRUCTURE_MAX_CHARS]
-        state.append(f"- **Structure diagram on screen:** `{path}`, in {where}. It is under Structure Diagram below.")
+        state.append(f"- **Structure diagram on screen:** `{path}`, in {where} (the user may call it an illustration). It is under Structure Diagram below.")
         note = ''
         mode = s.get('mode')
         if mode in ('hidden', 'partial'):
@@ -851,7 +878,7 @@ def structure_section(structure):
         if not path or path in shown:
             continue
         shown.add(path)
-        where = str(a.get('where') or "the Code panel's Structure tab")[:120]
+        where = str(a.get('where') or "the Code panel's Illustration tab (the Structure tab)")[:120]
         state.append(f"- A structure diagram of `{path}` exists but is NOT on screen (open it in {where}). Don't describe "
                      "it; if the user asks about it, tell them to open it first.")
     if not state:
@@ -1024,7 +1051,7 @@ def build_system_prompt(context, agent_memory=None):
         if st.get('visible') or st.get('available'):
             parts.append("- The walk-through can point at the code's structure diagram (`present_walkthrough` "
                          "`structure`: \"only\" for the diagram itself, \"with\" alongside the rest, \"off\" when it "
-                         "adds nothing); it opens the Structure tab itself, so a diagram not on screen can still be "
+                         "adds nothing); it opens the Illustration (Structure) tab itself, so a diagram not on screen can still be "
                          "presented. A question asked from the diagram's own Ask-AI buttons is about the diagram: use "
                          "\"only\".")
         forced = runtime.get('presenterCode')

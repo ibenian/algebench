@@ -33,6 +33,7 @@ import { stripGlossaryMarkers } from '/glossary-core.js';
 import { singleFlightSender } from '/chat-flight.js';
 import { activeDerivation, derivationContext } from '/code-derivations.js';
 import { codeView } from '/code-panel.js';
+import { diagramCard, requestDiagram } from '/structure/diagram-card.js';
 import { structureContext } from '/structure/ask-message.js';
 import { animationsContext } from '/structure/animation-present.js';
 import { notebookContext, runNotebookTool } from '/notebook/ops.js';
@@ -1239,6 +1240,8 @@ async function _runTurn(text: string, { silent, noTools, display, typed, asked }
     const loadingEl = addChatLoading();
     // A walk-through the agent asked for (present_walkthrough), played once its reply is in.
     let presentAfter: (() => Promise<void>) | null = null;
+    // Diagrams asked for (draw_diagram): each drawn after the reply, into a card of its own.
+    const diagramsAfter: (() => Promise<void>)[] = [];
     const context = buildChatContext();
     // The presenter answers the learner's own questions: an automatic turn (a welcome, a narration) is never
     // turned into a walk-through. A silent Ask-AI the learner clicked (the code panel's prompts) is their own question.
@@ -1521,6 +1524,9 @@ async function _runTurn(text: string, { silent, noTools, display, typed, asked }
                             if (at >= 0) chatHistory.splice(at, 1);
                         });
                     };
+                } else if (tc.name === 'draw_diagram') {
+                    const topic = String(tc.args?.topic || text), aboutCode = tc.args?.code === true;
+                    diagramsAfter.push(() => drawDiagramInChat(topic, aboutCode));
                 } else if (tc.name === 'notebook') {
                     // The notebook's own operation, the one its buttons run (notebook/ops.ts): its result lands in the
                     // notebook, not in this reply.
@@ -1544,6 +1550,7 @@ async function _runTurn(text: string, { silent, noTools, display, typed, asked }
         // A walk-through files what it said as the reply (presentAfter), in place of the unshown text.
         if (!presentAfter) chatHistory.push({ role: 'assistant', text: segments ? markedText(segments) : reply.text });
         for (const said of builderTurns) chatHistory.push({ role: 'assistant', text: said });
+        for (const draw of diagramsAfter) void draw().catch(e => console.warn('[chat] diagram failed:', e));
         if (presentAfter) {
             const playing = presentAfter().catch(() => undefined);
             walkthroughPlaying = playing;
@@ -2547,6 +2554,26 @@ document.addEventListener('DOMContentLoaded', () => {
 // became a property of `window`, and other modules reach several of them that
 // way — `switchPanelTab` and `sendChatMessage` as bare globals behind
 // `typeof … === 'function'` guards (src/overlay.js, src/labels.ts),
+
+/**
+ * A diagram the agent asked for (draw_diagram): drawn by the structure_diagram expert into a bubble of its own, as a
+ * card that can go to the Structure tab or the notebook. About the code, it gets the open file's lines and diagram.
+ */
+async function drawDiagramInChat(topic: string, aboutCode: boolean): Promise<void> {
+    const msg = window.addChatMessage('assistant', '');
+    const body = (msg.querySelector('.msg-body') ?? msg) as HTMLElement;
+    body.innerHTML = '<div class="chat-loading"><span></span><span></span><span></span></div>';
+    const file = codeView()?.file;
+    const spec = typeof lessonSpec !== 'undefined' ? lessonSpec : null;
+    const scene = spec?.scenes?.[typeof currentSceneIndex !== 'undefined' ? currentSceneIndex : 0] as {title?: string} | undefined;
+    const context = [`Lesson: ${spec?.title ?? ''}`, `Scene: ${scene?.title ?? ''}`].join('\n');
+    const made = await requestDiagram({topic, context, ...(aboutCode && file ? {code: {path: file.path, lines: file.source.split('\n')}, structure: file.structure} : {})});
+    if ('reason' in made) { body.textContent = `I couldn't draw that diagram: ${made.reason}`;return; }
+    body.replaceChildren(diagramCard(made, {path: file?.path}));
+    // The next turns know what was drawn, as they know what was said.
+    chatHistory.push({role: 'assistant', text: `[Drew a diagram: ${String(made.diagram.title ?? topic)}. ${made.takeaway}]`});
+}
+
 // `setPresetPrompts` likewise (src/scene-loader.js), and `window.*`-qualified
 // in src/view-state-bridge.js and src/proof-animation/sg-proof.js.
 //

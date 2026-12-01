@@ -305,7 +305,7 @@ class ScenePresentSig(dspy.Signature):
     point at no code. Never read code out symbol by symbol: say what it does.
 
     The code's structure diagram may be part of it too (the data structures the code works on, drawn in the code
-    panel's Structure tab, with their links, pointers and ranges), and `structure_mode` says how to use it. Its parts
+    panel's Illustration tab, also called the Structure tab, with their links, pointers and ranges), and `structure_mode` says how to use it. Its parts
     are targets like anything else, listed as `struct:<address>` (a whole shape, `struct:stack`, or one element of it,
     `struct:stack.s2`, a link, a pointer or a range, each with what it shows); the tab is opened and scrolled to each
     part for you. Mark, circle, check or cross them, write beside them and draw arrows between them, or from a line of

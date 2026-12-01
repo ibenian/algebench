@@ -31270,6 +31270,99 @@ function structureRect(r, address) {
 	return new DOMRect(x0, y0, x1 - x0, y1 - y0);
 }
 //#endregion
+//#region src/notebook/contribute.ts
+var NOTEBOOK_CAPTURE_EVENT = "algebench:notebookcapture";
+function contributeToNotebook(cell) {
+	window.dispatchEvent(new CustomEvent(NOTEBOOK_CAPTURE_EVENT, { detail: { cell } }));
+}
+/** The 📓 icon the capture buttons share. */
+var NOTEBOOK_ICON = "<svg viewBox=\"0 0 16 16\" width=\"14\" height=\"14\" aria-hidden=\"true\"><path d=\"M4 2.5h7.5a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.4\"/><path d=\"M4 2.5v11M2.5 5h3M2.5 8h3M2.5 11h3\" stroke=\"currentColor\" stroke-width=\"1.4\" fill=\"none\"/></svg>";
+//#endregion
+//#region src/structure/diagram-card.ts
+/**
+* Structure diagrams made on request (the `structure_diagram` expert): one static, cheat-sheet illustration of an
+* idea, drawn into the chat as a card. The card keeps it where the learner wants it: added to the Structure tab of the
+* open code file (code-panel.ts listens for ADD_DIAGRAM_EVENT), or to the notebook as a diagram cell. Nothing it
+* shows touches the lesson's own diagram.
+*/
+/** Adds a made diagram to a code file's Structure tab: `{path, diagram}`. */
+var ADD_DIAGRAM_EVENT = "algebench:adddiagram";
+/** Ask the expert for a diagram: the diagram, or why there is none. */
+async function requestDiagram(ask) {
+	const code = ask.code?.lines.length ? [ask.code.path, ...ask.code.lines.slice(0, 220).map((l, i) => `${i + 1}: ${l}`)].join("\n").slice(0, 15e3) : "";
+	try {
+		const out = await invokeExpert("structure_diagram", {
+			topic: ask.topic.slice(0, 2e3),
+			context: (ask.context ?? "").slice(0, 8e3),
+			...code ? { code } : {},
+			...ask.structure && typeof ask.structure === "object" ? { structure: ask.structure } : {}
+		}, { timeoutMs: 18e4 });
+		if (!out.result?.diagram) return { reason: out.reason ?? "No diagram came back." };
+		if (out.result.problems?.length) console.info("[diagram] problems", out.result.problems);
+		return out.result;
+	} catch (e) {
+		return { reason: e.message };
+	}
+}
+var button$3 = (cls, html, title, f) => {
+	const b = document.createElement("button");
+	b.type = "button";
+	b.className = cls;
+	b.innerHTML = html;
+	b.title = title;
+	b.setAttribute("aria-label", title);
+	b.addEventListener("click", f);
+	return b;
+};
+/**
+* The card: the diagram drawn (each part askable on hover, as in the Structure tab), and what keeps it: ＋ Structure
+* (with a code file to add it to) and 📓 Notebook. Each says it is done once used.
+*/
+function diagramCard(made, opts = {}) {
+	const card = document.createElement("div");
+	card.className = "sv-diagram-card";
+	const host = document.createElement("div");
+	host.className = "sv-diagram-host";
+	const rendered = renderStructure(host, made.diagram);
+	const title = String(made.diagram.title ?? "Diagram");
+	enableStructureAsk(host, () => ({
+		rendered,
+		place: {
+			where: "a diagram card in the chat",
+			path: opts.path ?? "",
+			title
+		}
+	}));
+	const actions = document.createElement("div");
+	actions.className = "sv-diagram-actions";
+	const done = (b, text) => {
+		b.disabled = true;
+		b.textContent = text;
+	};
+	if (opts.path) {
+		const toStructure = button$3("sv-diagram-btn", "＋ Illustration tab", `Add it to the Illustration tab of ${opts.path}`, () => {
+			window.dispatchEvent(new CustomEvent(ADD_DIAGRAM_EVENT, { detail: {
+				path: opts.path,
+				diagram: structuredClone(made.diagram)
+			} }));
+			done(toStructure, "✓ In the Illustration tab");
+		});
+		actions.append(toStructure);
+	}
+	const toNotebook = button$3("sv-diagram-btn", `${NOTEBOOK_ICON} Notebook`, "Add it to your notebook", () => {
+		contributeToNotebook({
+			type: "diagram",
+			title,
+			diagram: structuredClone(made.diagram),
+			...opts.path ? { source: { code: { path: opts.path } } } : {}
+		});
+		done(toNotebook, "✓ In the notebook");
+	});
+	actions.append(toNotebook);
+	card.append(host, actions);
+	return card;
+}
+//#endregion
 //#region src/structure/animation.ts
 /**
 * Structural diagrams, animated: a short explanation played over a small scene of data structures (Animation
@@ -33541,14 +33634,6 @@ function lessonTitle() {
 	return String(state.lessonSpec?.title ?? "");
 }
 //#endregion
-//#region src/notebook/contribute.ts
-var NOTEBOOK_CAPTURE_EVENT = "algebench:notebookcapture";
-function contributeToNotebook(cell) {
-	window.dispatchEvent(new CustomEvent(NOTEBOOK_CAPTURE_EVENT, { detail: { cell } }));
-}
-/** The 📓 icon the capture buttons share. */
-var NOTEBOOK_ICON = "<svg viewBox=\"0 0 16 16\" width=\"14\" height=\"14\" aria-hidden=\"true\"><path d=\"M4 2.5h7.5a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.4\"/><path d=\"M4 2.5v11M2.5 5h3M2.5 8h3M2.5 11h3\" stroke=\"currentColor\" stroke-width=\"1.4\" fill=\"none\"/></svg>";
-//#endregion
 //#region src/structure/animation-present.ts
 /**
 * Animation Presentation, as both presentation surfaces play it: the chat's walk-through (presenter.ts, over the
@@ -35564,7 +35649,7 @@ function setupCodePanel() {
 	execPane.setAttribute("aria-label", "Execution tree");
 	const structPane = document.createElement("div");
 	structPane.className = "code-structure";
-	structPane.setAttribute("aria-label", "Structure");
+	structPane.setAttribute("aria-label", "Illustration");
 	const TOP_KEY = "algebench-code-top-view";
 	const animPane = document.createElement("div");
 	animPane.className = "code-animation";
@@ -35577,7 +35662,7 @@ function setupCodePanel() {
 	const TOP_TABS = {
 		files: ["Files", "The lesson's code files"],
 		tree: ["Execution tree", "The run as a tree: each call under its caller, each loop with its iterations, growing with the code"],
-		structure: ["Structure", "The data structures this code works on, and how they relate"],
+		structure: ["Illustration", "Illustrations of this code: the data structures it works on and how they relate (also called Structure). ✦ Illustrate makes a new one"],
 		animation: ["Animation", "Animations: the one docked here, and those pinned for this step (⋯)"]
 	};
 	const topTabs = [
@@ -35622,7 +35707,13 @@ function setupCodePanel() {
 	animPending.append(animPendingDots, animPendingLabel);
 	function paintTop() {
 		animTools.hidden = topView !== "animation";
-		structTools.hidden = topView !== "structure" || !selected?.structure;
+		structTools.hidden = topView !== "structure" || !selected;
+		for (const b of [
+			structCopy,
+			structJsonBtn,
+			structKeep,
+			animateBtn
+		]) b.hidden = !selected?.structure;
 		if (dockedAnimation() || animPending.isConnected) animEmpty.remove();
 		else if (!animEmpty.isConnected) animPane.append(animEmpty);
 		for (const b of topTabs) b.setAttribute("aria-selected", String(b.dataset.view === topView));
@@ -35638,8 +35729,44 @@ function setupCodePanel() {
 	}
 	let showingJson = false;
 	const diagramJson = () => selected?.structure ? JSON.stringify(selected.structure, null, 2) : "";
-	let drawnStructure = null, drawnDiagram = null;
-	const STRUCTURE_PLACE = "the Code panel's Structure tab";
+	let drawnStructure = null, drawnDiagram = null, drawnAdded = "";
+	const ADDED_KEY = "algebench.addedDiagrams";
+	const addedKey = (path) => `${lessonId()}|${path}`;
+	const readAdded = () => {
+		try {
+			const v = JSON.parse(localStorage.getItem(ADDED_KEY) ?? "{}");
+			return v && typeof v === "object" ? v : {};
+		} catch {
+			return {};
+		}
+	};
+	const addedFor = (path) => path ? readAdded()[addedKey(path)] ?? [] : [];
+	const writeAdded = (path, list) => {
+		const all = readAdded();
+		if (list.length) all[addedKey(path)] = list;
+		else delete all[addedKey(path)];
+		try {
+			localStorage.setItem(ADDED_KEY, JSON.stringify(all));
+		} catch {}
+	};
+	window.addEventListener(ADD_DIAGRAM_EVENT, (e) => {
+		const d = e.detail;
+		if (!d?.path || !d.diagram) return;
+		writeAdded(d.path, [...addedFor(d.path), d.diagram]);
+		const file = files.find((f) => f.path === d.path);
+		if (file && selected !== file) {
+			open(file);
+			refreshBinding(true);
+		}
+		openCodePanel("structure");
+		drawnStructure = void 0;
+		renderStructurePane();
+		structPane.lastElementChild?.scrollIntoView({
+			block: "nearest",
+			behavior: "smooth"
+		});
+	});
+	const STRUCTURE_PLACE = "the Code panel's Illustration tab (the Structure tab)";
 	enableStructureAsk(structPane, () => selected && drawnDiagram ? {
 		rendered: drawnDiagram,
 		place: {
@@ -35724,7 +35851,59 @@ function setupCodePanel() {
 			source: { code: { path: selected.path } }
 		});
 	});
-	structTools.append(structCopy, structJsonBtn, structKeep, animateBtn);
+	const illustrateBtn = document.createElement("button");
+	illustrateBtn.type = "button";
+	illustrateBtn.className = "code-animate-btn code-illustrate-btn";
+	const ILLUSTRATE_TITLE = "Illustrate this code: a new cheat-sheet illustration of its key idea, made now and added to this tab";
+	illustrateBtn.textContent = "✦ Illustrate";
+	illustrateBtn.title = ILLUSTRATE_TITLE;
+	let illustrating = false;
+	illustrateBtn.addEventListener("click", () => void (async () => {
+		const file = selected;
+		if (!file || illustrating) return;
+		illustrating = true;
+		illustrateBtn.disabled = true;
+		const pending = document.createElement("div");
+		pending.className = "code-animation-pending code-illustrate-pending";
+		const dots = document.createElement("div");
+		dots.className = "chat-loading";
+		dots.innerHTML = "<span></span><span></span><span></span>";
+		const label = document.createElement("span");
+		label.className = "code-animation-pending-label";
+		label.textContent = `Illustrating ${file.path}…`;
+		pending.append(dots, label);
+		structPane.append(pending);
+		pending.scrollIntoView({
+			block: "nearest",
+			behavior: "smooth"
+		});
+		const scene = state.lessonSpec?.scenes?.[state.currentSceneIndex];
+		try {
+			const made = await requestDiagram({
+				topic: `A cheat-sheet illustration of ${file.path}: the one idea that makes this code work, drawn on its own data structures at the moment that matters most${file.structure ? ", a different point from the lesson's own diagram" : ""}.`,
+				context: [`Lesson: ${state.lessonSpec?.title ?? ""}`, `Scene: ${scene?.title ?? ""}`].join("\n"),
+				code: {
+					path: file.path,
+					lines: file.source.split("\n")
+				},
+				structure: file.structure
+			});
+			if ("reason" in made) {
+				label.textContent = `No illustration came back: ${made.reason}. Click ✦ Illustrate to try again.`;
+				dots.remove();
+				return;
+			}
+			pending.remove();
+			window.dispatchEvent(new CustomEvent(ADD_DIAGRAM_EVENT, { detail: {
+				path: file.path,
+				diagram: made.diagram
+			} }));
+		} finally {
+			illustrating = false;
+			illustrateBtn.disabled = false;
+		}
+	})());
+	structTools.append(structCopy, structJsonBtn, structKeep, animateBtn, illustrateBtn);
 	topSwitch.append(structTools);
 	let animating = false;
 	animateBtn.addEventListener("click", () => void (async () => {
@@ -35760,7 +35939,7 @@ function setupCodePanel() {
 			animPending.remove();
 			if (!got.plan) {
 				animateBtn.title = `No animation came back${got.reason ? `: ${got.reason}` : ""}. Click to try again.`;
-				animEmpty.textContent = `No animation came back${got.reason ? `: ${got.reason}` : ""}. Try 🎬 Animate on the Structure tab again.`;
+				animEmpty.textContent = `No animation came back${got.reason ? `: ${got.reason}` : ""}. Try 🎬 Animate on the Illustration tab again.`;
 				paintTop();
 				return;
 			}
@@ -35830,19 +36009,49 @@ function setupCodePanel() {
 	});
 	/** The open file's diagram; redrawn only when the file (or its diagram) changes, so scrolling stays put. */
 	function renderStructurePane() {
-		const diagram = selected?.structure;
-		if (diagram === drawnStructure && structPane.childElementCount) return;
+		const diagram = selected?.structure, added = addedFor(selected?.path), addedNow = JSON.stringify(added);
+		if (diagram === drawnStructure && addedNow === drawnAdded && structPane.childElementCount) return;
 		drawnStructure = diagram;
+		drawnAdded = addedNow;
 		if (!diagram) {
-			const empty = document.createElement("div");
-			empty.className = "code-structure-empty";
-			empty.textContent = selected ? `No structure diagram for ${selected.path}.` : "Open a code file to see its structure.";
-			structPane.replaceChildren(empty);
 			drawnDiagram = null;
-			return;
+			if (!added.length) {
+				const empty = document.createElement("div");
+				empty.className = "code-structure-empty";
+				empty.textContent = selected ? `No illustration for ${selected.path} yet. ✦ Illustrate makes one, or ask the chat ("draw a diagram of …").` : "Open a code file to see its structure.";
+				structPane.replaceChildren(empty);
+				return;
+			}
+			structPane.replaceChildren();
+		} else {
+			drawnDiagram = renderStructure(structPane, diagram);
+			paintStructureVeil();
 		}
-		drawnDiagram = renderStructure(structPane, diagram);
-		paintStructureVeil();
+		added.forEach((d, k) => {
+			const box = document.createElement("section");
+			box.className = "code-added-diagram";
+			const head = document.createElement("div");
+			head.className = "code-added-head";
+			const tag = document.createElement("span");
+			tag.textContent = "Generated illustration";
+			const remove = document.createElement("button");
+			remove.type = "button";
+			remove.className = "code-copy-btn";
+			remove.textContent = "×";
+			remove.title = "Remove this illustration";
+			remove.setAttribute("aria-label", remove.title);
+			remove.addEventListener("click", () => {
+				if (!selected) return;
+				writeAdded(selected.path, addedFor(selected.path).filter((_, i) => i !== k));
+				renderStructurePane();
+			});
+			head.append(tag, remove);
+			const host = document.createElement("div");
+			host.className = "code-added-host";
+			box.append(head, host);
+			structPane.append(box);
+			renderStructure(host, d);
+		});
 	}
 	const title = document.createElement("div");
 	title.className = "code-file-title";
@@ -54335,6 +54544,7 @@ async function _runTurn(text, { silent, noTools, display, typed, asked }, shown)
 	}
 	const loadingEl = addChatLoading();
 	let presentAfter = null;
+	const diagramsAfter = [];
 	const context = buildChatContext();
 	if (silent && !asked && context.runtime) delete context.runtime.presenter;
 	const lessonNow = (typeof lessonSpec !== "undefined" ? lessonSpec?.title : "") ?? "";
@@ -54555,6 +54765,9 @@ async function _runTurn(text, { silent, noTools, display, typed, asked }, shown)
 						if (at >= 0) chatHistory.splice(at, 1);
 					});
 				};
+			} else if (tc.name === "draw_diagram") {
+				const topic = String(tc.args?.topic || text), aboutCode = tc.args?.code === true;
+				diagramsAfter.push(() => drawDiagramInChat(topic, aboutCode));
 			} else if (tc.name === "notebook") runNotebookTool(tc.args ?? {});
 			else if (tc.name === "set_language") {
 				if (typeof tc.args?.language === "string") setLanguage(tc.args.language);
@@ -54572,6 +54785,7 @@ async function _runTurn(text, { silent, noTools, display, typed, asked }, shown)
 			role: "assistant",
 			text: said
 		});
+		for (const draw of diagramsAfter) draw().catch((e) => console.warn("[chat] diagram failed:", e));
 		if (presentAfter) {
 			const playing = presentAfter().catch(() => void 0);
 			walkthroughPlaying = playing;
@@ -55456,6 +55670,38 @@ document.addEventListener("DOMContentLoaded", () => {
 		renderMemoryPopup(memorySnapshot, memSearch.value);
 	});
 });
+/**
+* A diagram the agent asked for (draw_diagram): drawn by the structure_diagram expert into a bubble of its own, as a
+* card that can go to the Structure tab or the notebook. About the code, it gets the open file's lines and diagram.
+*/
+async function drawDiagramInChat(topic, aboutCode) {
+	const msg = window.addChatMessage("assistant", "");
+	const body = msg.querySelector(".msg-body") ?? msg;
+	body.innerHTML = "<div class=\"chat-loading\"><span></span><span></span><span></span></div>";
+	const file = codeView()?.file;
+	const spec = typeof lessonSpec !== "undefined" ? lessonSpec : null;
+	const scene = spec?.scenes?.[typeof currentSceneIndex !== "undefined" ? currentSceneIndex : 0];
+	const made = await requestDiagram({
+		topic,
+		context: [`Lesson: ${spec?.title ?? ""}`, `Scene: ${scene?.title ?? ""}`].join("\n"),
+		...aboutCode && file ? {
+			code: {
+				path: file.path,
+				lines: file.source.split("\n")
+			},
+			structure: file.structure
+		} : {}
+	});
+	if ("reason" in made) {
+		body.textContent = `I couldn't draw that diagram: ${made.reason}`;
+		return;
+	}
+	body.replaceChildren(diagramCard(made, { path: file?.path }));
+	chatHistory.push({
+		role: "assistant",
+		text: `[Drew a diagram: ${String(made.diagram.title ?? topic)}. ${made.takeaway}]`
+	});
+}
 window._escHtml = _escHtml$1;
 window._classifyFocusTarget = _classifyFocusTarget;
 window.setPresetPrompts = setPresetPrompts$1;
