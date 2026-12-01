@@ -74,6 +74,33 @@ html, body {
 }
 
 #scene-title .katex { font-size: 1em; }
+/* The lesson's file and the active notebook: two chips, told apart by font and border. */
+#scene-source-file {
+    font-family: var(--font-mono, ui-monospace, monospace);
+    padding: 2px 8px;
+    border: 1px dashed var(--border-color);
+    border-radius: 4px;
+    color: var(--text-muted, #9aa3ad);
+}
+#notebook-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    max-width: 200px;
+    padding: 0 7px 0 5px;
+    font: 600 10.5px/1.6 var(--font-ui, inherit);
+    color: var(--title-fg);
+    background: var(--panel-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 999px;
+    cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+#notebook-badge[hidden] { display: none; }
+#notebook-badge:hover { border-color: var(--title-fg); }
+#notebook-badge .nb-badge-icon { font-size: 10px; }
+#notebook-badge .nb-badge-name { overflow: hidden; text-overflow: ellipsis; }
 
 #scene-description {
     position: absolute;

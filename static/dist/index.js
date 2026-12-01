@@ -49767,6 +49767,18 @@ function setupNotebook() {
 	empty = h("div", "nb-empty");
 	root.append(head, status, list, foot);
 	window.addEventListener(NOTEBOOK_EVENT, paint$1);
+	const badge = document.getElementById("notebook-badge");
+	if (badge) {
+		const paintBadge = () => {
+			const nb = activeNotebook();
+			badge.hidden = !nb;
+			badge.querySelector(".nb-badge-name").textContent = nb?.name ?? "";
+			badge.title = nb ? `Active notebook: ${nb.name} (${nb.cells.length} cells). Click to open it.` : "";
+		};
+		badge.addEventListener("click", show$1);
+		window.addEventListener(NOTEBOOK_EVENT, paintBadge);
+		paintBadge();
+	}
 	window.addEventListener(NOTEBOOK_SHOW_EVENT, show$1);
 	window.addEventListener("algebench:voice", (e) => {
 		const owner = e.detail?.owner;
