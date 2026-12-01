@@ -1512,7 +1512,7 @@ async function _runTurn(text: string, { silent, noTools, display, typed, asked }
                     presentAfter = () => {
                         const turn: ChatHistoryEntry = { role: 'assistant', text: '' };
                         chatHistory.push(turn);
-                        return presentQuestion(question, { joinHistory: false, asked: text, code: codeMode(tc.args?.code), onProgress: said => { turn.text = said; } }).then(said => {
+                        return presentQuestion(question, { joinHistory: false, asked: text, code: codeMode(tc.args?.code), structure: codeMode(tc.args?.structure), onProgress: said => { turn.text = said; } }).then(said => {
                             if (said) { turn.text = said;return; }
                             // No walk-through after all: the agent's own words, held back for it, are the answer.
                             // (Stopped before a word, said === null: the turn has moved past it, nothing to show.)

@@ -29,7 +29,7 @@ function shapes(d: Diagram): Map<string, Shape> {
 }
 
 /** The kind of thing an address names, in words. */
-function describe(n: Normalized, address: string): {name: string; what: string} | null {
+export function describe(n: Normalized, address: string): {name: string; what: string} | null {
     const d = n.diagram;
     if (!d) return null;
     const link = d.links.find(l => l.id === address);
@@ -77,6 +77,7 @@ export function structureAsk(n: Normalized, own: string, shows: readonly string[
         `In the structure diagram${title ? ` "${title}"` : ''} of \`${place.path}\` (${place.where}), the learner points at ${about.what}.`,
         ...(seen.length ? [`It shows: ${seen.join(' · ')}`] : []),
         'Explain what it stands for in the code and the part it plays in the algorithm, briefly, in terms of what is visible.',
+        PRESENT_ON_DIAGRAM,
     ]).join('\n');
     const display = `What is ${about.name} in this ${anim ? 'animation' : 'structure diagram'}?`;
     return {display, context, text: `${display}\n\n${context}`};
@@ -93,6 +94,10 @@ export function structureCaptionAsk(n: Normalized, caption: string, place: Struc
         'Explain what it means, briefly, pointing at the parts of the diagram it is about, in terms of what is visible.'].join('\n');
     return {display, context, text: `${display}\n\n${context}`};
 }
+
+/** Asked from the diagram itself: a walk-through, if the presenter is on, is about the diagram (present_walkthrough
+ *  `structure` "only"), the view and the code coming in only where they help. */
+const PRESENT_ON_DIAGRAM = 'If you answer with a walk-through, present it on the structure diagram itself (`structure`: "only").';
 
 /** The diagram JSON a summary question carries, at most this long. */
 const SUMMARY_DIAGRAM_CHARS = 12_000;
@@ -117,6 +122,7 @@ export function structureSummaryAsk(n: Normalized, shows: readonly string[], cap
         ...(said ? [`Its caption says: "${said}"`] : []),
         ...(json ? ['The diagram as drawn (its JSON: shapes with their values, links, pointers, ranges, highlights):', '```json', json, '```'] : []),
         'Summarize it as a whole, briefly: what it draws, how the parts relate (the arrows, pointers and ranges), and the idea of the algorithm it captures, in terms of what is visible.',
+        ...(place.animation ? [] : [PRESENT_ON_DIAGRAM]),
     ].join('\n');
     return {display, context, text: `${display}\n\n${context}`};
 }

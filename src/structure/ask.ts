@@ -6,7 +6,7 @@
  */
 import {makeAiAskButton} from '/labels.js';
 import {ownerOf} from './layout.js';
-import {elementOf, structureAsk, structureCaptionAsk, structureSummaryAsk, type StructurePlace} from './ask-message.js';
+import {describe, elementOf, structureAsk, structureCaptionAsk, structureSummaryAsk, type StructurePlace} from './ask-message.js';
 import type {Rendered} from './view.js';
 
 /** What a surface has drawn: a static diagram's view (view.ts `Rendered`), or an animation's frame now. */
@@ -128,4 +128,45 @@ function textsOf(r: Drawn, own: string): string[] {
         }
     });
     return out;
+}
+
+/** Whether a drawn part shows: not hidden by Visual Cue, nor a silhouette, nor an animation's padding. */
+const showing = (e: Element | undefined): e is SVGElement => !!e && !['sv-concealed', 'sv-silhouette', 'sv-anim-pad', 'sv-anim-gap'].some(c => e.classList.contains(c));
+
+/**
+ * What a presenter can point at on a drawn diagram (presenter.ts `struct:<address>` targets): every shape, element,
+ * link, pointer and range that shows, with what it is and the text it shows.
+ */
+export function structureTargets(r: Drawn, max = 160): {address: string; about: string}[] {
+    const seen = new Set<string>(), out: {address: string; about: string}[] = [];
+    const add = (address: string) => {
+        if (!address || seen.has(address) || out.length >= max) return;
+        seen.add(address);
+        const about = describe(r.normalized, address);
+        if (!about) return;
+        const texts = [...new Set(textsOf(r, address).map(t => t.trim()).filter(Boolean))].slice(0, 6);
+        out.push({address, about: `${about.what}${texts.length ? `, showing ${texts.map(t => `"${t.slice(0, 40)}"`).join(' · ')}` : ''}`});
+    };
+    r.layout?.prims.forEach((p, i) => {
+        if (!showing(r.drawn[i])) return;
+        const address = elementOf(ownerOf(p));
+        // The shape a part belongs to first (`stack` before `stack.s2`): it is pointed at as a whole too.
+        add(address.split('.')[0]!);add(address);
+    });
+    return out;
+}
+
+/** Where an addressed part of a drawn diagram is on screen: the box round what shows of it (its parts with it). */
+export function structureRect(r: Drawn, address: string): DOMRect | null {
+    const rs: DOMRect[] = [];
+    r.layout?.prims.forEach((p, i) => {
+        const o = elementOf(ownerOf(p)), e = r.drawn[i];
+        if ((o === address || o.startsWith(`${address}.`)) && showing(e) && e.isConnected) {
+            const b = e.getBoundingClientRect();
+            if (b.width || b.height) rs.push(b);
+        }
+    });
+    if (!rs.length) return null;
+    const x0 = Math.min(...rs.map(b => b.left)), y0 = Math.min(...rs.map(b => b.top)), x1 = Math.max(...rs.map(b => b.right)), y1 = Math.max(...rs.map(b => b.bottom));
+    return new DOMRect(x0, y0, x1 - x0, y1 - y0);
 }

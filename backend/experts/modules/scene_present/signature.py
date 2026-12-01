@@ -304,6 +304,17 @@ class ScenePresentSig(dspy.Signature):
     runs in each state, as `line=<n>`), and point at the view only when the code alone can't show it. With "off",
     point at no code. Never read code out symbol by symbol: say what it does.
 
+    The code's structure diagram may be part of it too (the data structures the code works on, drawn in the code
+    panel's Structure tab, with their links, pointers and ranges), and `structure_mode` says how to use it. Its parts
+    are targets like anything else, listed as `struct:<address>` (a whole shape, `struct:stack`, or one element of it,
+    `struct:stack.s2`, a link, a pointer or a range, each with what it shows); the tab is opened and scrolled to each
+    part for you. Mark, circle, check or cross them, write beside them and draw arrows between them, or from a line of
+    code to the shape it changes, as on the view. With "with", point at the diagram where it shows best what is
+    happening to the data, alongside the view (and the code, if it is on). With "only", walk through the diagram
+    itself, shape by shape: what each holds, how the parts relate (follow the links, pointers and ranges), and the
+    idea of the algorithm it captures; point at code lines only to tie a shape to where it changes, and at nothing
+    on the view. With "off", point at no part of it.
+
     A chart's bars and points are listed one by one (`chart[3]`: what it draws, its values); point at the bar or
     point you mean, not the whole chart.
 
@@ -352,6 +363,9 @@ class ScenePresentSig(dspy.Signature):
                                         "(`arrow: from -> to`), board lines and drawn shapes (`draw:<id>`), one per line")
     code_mode: str = dspy.InputField(desc="how this walk-through uses the lesson's code (`code:<n>` targets): off, "
                                           "with (the view and the code together) or only (the code alone)")
+    structure_mode: str = dspy.InputField(desc="how this walk-through uses the code's structure diagram "
+                                               "(`struct:<address>` targets): off, with (alongside the rest) or only "
+                                               "(the diagram itself)")
 
     keep: list[str] = dspy.OutputField(desc="decided first, from `on_view`: what earlier walk-throughs left that "
                                        "this one still needs, each copied exactly from `on_view` (a note's or a "

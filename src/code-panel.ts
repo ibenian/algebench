@@ -142,6 +142,17 @@ let presentCode: () => PresentCodeSetting = () => 'auto';
 /** The reader's setting, except while the code is fullscreen: the view is hidden then, so only the code is pointed at. */
 export const presentCodeSetting = (): PresentCodeSetting => codeIsFullscreen ? 'only' : presentCode();
 export const codeForPresenter = (): PresenterCode | null => presenterCode();
+/** What the presenter may point at in the Structure tab: the open file's drawn diagram, and the pane it is in. */
+export interface PresenterStructure { path: string; rendered: DrawnDiagram; host: HTMLElement }
+let structureHooks: { get(): PresenterStructure | null; reveal(): boolean; fullscreen(): boolean; shown(): string } | null = null;
+/** The file whose structure diagram is on screen now (the Code panel open on its Structure tab); '' when none is. */
+export const shownStructurePath = (): string => structureHooks?.shown() ?? '';
+/** The open file's structure diagram, as drawn (drawn now if its tab hasn't been opened yet); null without one. */
+export const structureForPresenter = (): PresenterStructure | null => structureHooks?.get() ?? null;
+/** The Structure tab brought into view (the side panel opened on the Code tab, on Structure): true if it changed. */
+export const revealStructure = (): boolean => structureHooks?.reveal() ?? false;
+/** The Structure tab fullscreen (the Code panel fullscreen on it): the view is hidden, walk-throughs keep to the diagram. */
+export const structureFullscreen = (): boolean => codeIsFullscreen && (structureHooks?.fullscreen() ?? false);
 /** The file the Code panel shows now, when it is on screen (the dock open on its tab); '' when it isn't. */
 export const shownCodePath = (): string => shownPath();
 /**
@@ -313,6 +324,25 @@ export function setupCodePanel(): void {
             void replayAnimation(o);
         }finally{animating=false;animateBtn.disabled=false;if(animPending.isConnected){animPending.remove();paintTop();}}
     })());
+    structureHooks={
+        get(){
+            if(!selected?.structure)return null;
+            if(drawnStructure!==selected.structure||!drawnDiagram)renderStructurePane();
+            return drawnDiagram?{path:selected.path,rendered:drawnDiagram,host:structPane}:null;
+        },
+        reveal(){
+            const panel=document.getElementById('scene-dock-panel'),tab=document.querySelector<HTMLElement>('.dock-tab[data-dock-tab="code"]');
+            const changed=topView!=='structure'||!panel?.classList.contains('open')||!tab?.classList.contains('active')||showingJson;
+            if(changed){if(showingJson)structJsonBtn.click();openCodePanel('structure');}
+            return changed;
+        },
+        fullscreen:()=>topView==='structure',
+        shown(){
+            const panel=document.getElementById('scene-dock-panel'),tab=document.querySelector<HTMLElement>('.dock-tab[data-dock-tab="code"]');
+            const on=topView==='structure'&&!showingJson&&!structPane.hidden&&!!panel?.classList.contains('open')&&!!tab?.classList.contains('active');
+            return on&&selected?.structure?selected.path:'';
+        },
+    };
     codeViewHooks={
         show(view){
             if(!(['files','tree','structure','animation'] as string[]).includes(view))return false;

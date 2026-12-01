@@ -30962,7 +30962,8 @@ function structureAsk(n, own, shows, place) {
 	] : [
 		`In the structure diagram${title ? ` "${title}"` : ""} of \`${place.path}\` (${place.where}), the learner points at ${about.what}.`,
 		...seen.length ? [`It shows: ${seen.join(" · ")}`] : [],
-		"Explain what it stands for in the code and the part it plays in the algorithm, briefly, in terms of what is visible."
+		"Explain what it stands for in the code and the part it plays in the algorithm, briefly, in terms of what is visible.",
+		PRESENT_ON_DIAGRAM
 	]).join("\n");
 	const display = `What is ${about.name} in this ${anim ? "animation" : "structure diagram"}?`;
 	return {
@@ -30985,6 +30986,9 @@ function structureCaptionAsk(n, caption, place) {
 		text: `${display}\n\n${context}`
 	};
 }
+/** Asked from the diagram itself: a walk-through, if the presenter is on, is about the diagram (present_walkthrough
+*  `structure` "only"), the view and the code coming in only where they help. */
+var PRESENT_ON_DIAGRAM = "If you answer with a walk-through, present it on the structure diagram itself (`structure`: \"only\").";
 /** The diagram JSON a summary question carries, at most this long. */
 var SUMMARY_DIAGRAM_CHARS = 12e3;
 /**
@@ -31009,7 +31013,8 @@ function structureSummaryAsk(n, shows, caption, place, opts = {}) {
 			json,
 			"```"
 		] : [],
-		"Summarize it as a whole, briefly: what it draws, how the parts relate (the arrows, pointers and ranges), and the idea of the algorithm it captures, in terms of what is visible."
+		"Summarize it as a whole, briefly: what it draws, how the parts relate (the arrows, pointers and ranges), and the idea of the algorithm it captures, in terms of what is visible.",
+		...place.animation ? [] : [PRESENT_ON_DIAGRAM]
 	].join("\n");
 	return {
 		display,
@@ -31212,6 +31217,52 @@ function textsOf(r, own) {
 		}
 	});
 	return out;
+}
+/** Whether a drawn part shows: not hidden by Visual Cue, nor a silhouette, nor an animation's padding. */
+var showing = (e) => !!e && ![
+	"sv-concealed",
+	"sv-silhouette",
+	"sv-anim-pad",
+	"sv-anim-gap"
+].some((c) => e.classList.contains(c));
+/**
+* What a presenter can point at on a drawn diagram (presenter.ts `struct:<address>` targets): every shape, element,
+* link, pointer and range that shows, with what it is and the text it shows.
+*/
+function structureTargets(r, max = 160) {
+	const seen = /* @__PURE__ */ new Set(), out = [];
+	const add = (address) => {
+		if (!address || seen.has(address) || out.length >= max) return;
+		seen.add(address);
+		const about = describe(r.normalized, address);
+		if (!about) return;
+		const texts = [...new Set(textsOf(r, address).map((t) => t.trim()).filter(Boolean))].slice(0, 6);
+		out.push({
+			address,
+			about: `${about.what}${texts.length ? `, showing ${texts.map((t) => `"${t.slice(0, 40)}"`).join(" · ")}` : ""}`
+		});
+	};
+	r.layout?.prims.forEach((p, i) => {
+		if (!showing(r.drawn[i])) return;
+		const address = elementOf(ownerOf(p));
+		add(address.split(".")[0]);
+		add(address);
+	});
+	return out;
+}
+/** Where an addressed part of a drawn diagram is on screen: the box round what shows of it (its parts with it). */
+function structureRect(r, address) {
+	const rs = [];
+	r.layout?.prims.forEach((p, i) => {
+		const o = elementOf(ownerOf(p)), e = r.drawn[i];
+		if ((o === address || o.startsWith(`${address}.`)) && showing(e) && e.isConnected) {
+			const b = e.getBoundingClientRect();
+			if (b.width || b.height) rs.push(b);
+		}
+	});
+	if (!rs.length) return null;
+	const x0 = Math.min(...rs.map((b) => b.left)), y0 = Math.min(...rs.map((b) => b.top)), x1 = Math.max(...rs.map((b) => b.right)), y1 = Math.max(...rs.map((b) => b.bottom));
+	return new DOMRect(x0, y0, x1 - x0, y1 - y0);
 }
 //#endregion
 //#region src/structure/animation.ts
@@ -35407,6 +35458,15 @@ var presentCode = () => "auto";
 /** The reader's setting, except while the code is fullscreen: the view is hidden then, so only the code is pointed at. */
 var presentCodeSetting = () => codeIsFullscreen ? "only" : presentCode();
 var codeForPresenter = () => presenterCode();
+var structureHooks = null;
+/** The file whose structure diagram is on screen now (the Code panel open on its Structure tab); '' when none is. */
+var shownStructurePath = () => structureHooks?.shown() ?? "";
+/** The open file's structure diagram, as drawn (drawn now if its tab hasn't been opened yet); null without one. */
+var structureForPresenter = () => structureHooks?.get() ?? null;
+/** The Structure tab brought into view (the side panel opened on the Code tab, on Structure): true if it changed. */
+var revealStructure = () => structureHooks?.reveal() ?? false;
+/** The Structure tab fullscreen (the Code panel fullscreen on it): the view is hidden, walk-throughs keep to the diagram. */
+var structureFullscreen = () => codeIsFullscreen && (structureHooks?.fullscreen() ?? false);
 /** The file the Code panel shows now, when it is on screen (the dock open on its tab); '' when it isn't. */
 var shownCodePath = () => shownPath();
 /**
@@ -35660,6 +35720,31 @@ function setupCodePanel() {
 			}
 		}
 	})());
+	structureHooks = {
+		get() {
+			if (!selected?.structure) return null;
+			if (drawnStructure !== selected.structure || !drawnDiagram) renderStructurePane();
+			return drawnDiagram ? {
+				path: selected.path,
+				rendered: drawnDiagram,
+				host: structPane
+			} : null;
+		},
+		reveal() {
+			const panel = document.getElementById("scene-dock-panel"), tab = document.querySelector(".dock-tab[data-dock-tab=\"code\"]");
+			const changed = topView !== "structure" || !panel?.classList.contains("open") || !tab?.classList.contains("active") || showingJson;
+			if (changed) {
+				if (showingJson) structJsonBtn.click();
+				openCodePanel("structure");
+			}
+			return changed;
+		},
+		fullscreen: () => topView === "structure",
+		shown() {
+			const panel = document.getElementById("scene-dock-panel"), tab = document.querySelector(".dock-tab[data-dock-tab=\"code\"]");
+			return topView === "structure" && !showingJson && !structPane.hidden && !!panel?.classList.contains("open") && !!tab?.classList.contains("active") && selected?.structure ? selected.path : "";
+		}
+	};
 	codeViewHooks = {
 		show(view) {
 			if (![
@@ -38560,7 +38645,7 @@ var codePath = "";
 * lines, the run's slider (it moves into the code's status line in fullscreen) and notes written beside the code.
 * What is drawn on or to the view is tagged `ai-on-view` and hidden while the code is fullscreen over the view.
 */
-var onViewRef = (ref) => ref.split("\n").some((x) => !(x.startsWith("code:") || x === "slider" || x.startsWith("note:") && !noteByText.get(noteKey(x.slice(5)))?.classList.contains("ai-on-view")));
+var onViewRef = (ref) => ref.split("\n").some((x) => !(x.startsWith("code:") || x.startsWith("struct:") || x === "slider" || x.startsWith("note:") && !noteByText.get(noteKey(x.slice(5)))?.classList.contains("ai-on-view")));
 var tagged = (r, onView) => Object.assign(r, { onView });
 var codeFullscreen = () => document.body.classList.contains("code-fullscreen");
 /** A line (or lines) of the Code panel as shown: the text's own box, or the words `part` (or the ref's own) within a
@@ -38626,6 +38711,46 @@ async function revealCodeFor(beat) {
 	if (!codePath) return;
 	await (to - from <= 18 ? revealCodeLines(codePath, from, to) : revealCodeLines(codePath, spans[0][0], spans[0][1]));
 }
+/** A part of the Code panel's structure diagram as shown: none while its tab is hidden or the part is scrolled out. */
+function structRect(address) {
+	const s = structureForPresenter();
+	if (!s?.host.offsetParent || s.host.hidden) return null;
+	const r = structureRect(s.rendered, address);
+	if (!r) return null;
+	const box = s.host.getBoundingClientRect();
+	const x0 = Math.max(r.left, box.left), y0 = Math.max(r.top, box.top), x1 = Math.min(r.right, box.right), y1 = Math.min(r.bottom, box.bottom);
+	return x1 > x0 && y1 > y0 ? new DOMRect(x0, y0, x1 - x0, y1 - y0) : null;
+}
+/** The structure diagram a beat points at, brought into view first: its tab opened, and the part scrolled to. */
+async function revealStructureFor(beat) {
+	const refs = [
+		beat.target,
+		...beat.together ?? [],
+		beat.arrow_from,
+		beat.arrow_to,
+		beat.write_near
+	].filter((x) => !!x?.startsWith("struct:"));
+	if (!refs.length) return;
+	if (revealStructure()) await new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)));
+	const s = structureForPresenter();
+	if (!s) return;
+	const rs = refs.map((x) => structureRect(s.rendered, x.slice(7))).filter((x) => !!x);
+	if (!rs.length) return;
+	const box = s.host.getBoundingClientRect();
+	const top = Math.min(...rs.map((x) => x.top)), bottom = Math.max(...rs.map((x) => x.bottom)), left = Math.min(...rs.map((x) => x.left)), right = Math.max(...rs.map((x) => x.right));
+	const fits = bottom - top <= box.height, first = rs[0];
+	const [t, b] = fits ? [top, bottom] : [first.top, first.bottom];
+	const [l, rr] = right - left <= box.width ? [left, right] : [first.left, first.right];
+	const dy = t < box.top ? t - box.top - 12 : b > box.bottom ? b - box.bottom + 12 : 0;
+	const dx = l < box.left ? l - box.left - 12 : rr > box.right ? rr - box.right + 12 : 0;
+	if (!dx && !dy) return;
+	s.host.scrollBy({
+		top: dy,
+		left: dx,
+		behavior: "smooth"
+	});
+	await new Promise((res) => window.setTimeout(res, 380));
+}
 /** A ref as an arrow's end: as resolveTarget, but a line of code scrolled out of the panel is the edge it went past,
 *  so the arrow keeps pointing that way while its other end follows its own line. */
 function arrowEnd(ref) {
@@ -38640,6 +38765,7 @@ function resolveTarget$1(ref, part = "") {
 	}
 	if (ref.startsWith("note:")) return noteRect(ref.slice(5), part);
 	if (ref.startsWith("code:")) return codeRect(ref.slice(5), part);
+	if (ref.startsWith("struct:")) return structRect(ref.slice(7));
 	if (ref.startsWith("draw:")) return drawnRect(ref.slice(5), part);
 	if (ref === "caption") {
 		const c = document.getElementById("step-caption");
@@ -39183,6 +39309,13 @@ async function holdPointer(ref, mark, r, done, color, part) {
 						...markLinks
 					]) if (el) onCodeFile(el);
 				}
+				if (ref.split("\n").some(isStruct)) {
+					for (const el of [
+						ring,
+						...moreRings,
+						...markLinks
+					]) if (el) onStructure(el);
+				}
 				await traceMark(r);
 				drawn = true;
 				since = 0;
@@ -39463,6 +39596,7 @@ async function typeNote(text, near, r, onBoard = false, color = "", side = "") {
 	note.className = `ai-note ${inkClass(color)}`.trim();
 	note.title = "Drag to move";
 	if (isCode(near)) onCodeFile(note);
+	if (isStruct(near)) onStructure(note);
 	if (onBoard || !near || onViewRef(near)) note.classList.add("ai-on-view");
 	makeMovable(note);
 	const ink = document.createElement("span");
@@ -39553,7 +39687,7 @@ function edgeToward(r, x, y, pad) {
 */
 var arrowsFrom = /* @__PURE__ */ new WeakMap();
 var arrowEls = /* @__PURE__ */ new WeakMap();
-async function drawArrow(from, to, r, fromNote = null, color = "", kind = "arrow", name = "", inCode = "", onCode = !!inCode, onView = false) {
+async function drawArrow(from, to, r, fromNote = null, color = "", kind = "arrow", name = "", inCode = "", onCode = !!inCode, onView = false, onStruct = false) {
 	const side = Math.random() < .5 ? -1 : 1, jitter = [
 		Math.random() - .5,
 		Math.random() - .5,
@@ -39563,6 +39697,7 @@ async function drawArrow(from, to, r, fromNote = null, color = "", kind = "arrow
 	const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
 	svg.classList.add("ai-arrow");
 	if (onCode) onCodeFile(svg);
+	if (onStruct) onStructure(svg);
 	if (onView) svg.classList.add("ai-on-view");
 	if (inkClass(color)) svg.classList.add(inkClass(color));
 	let drawnSoFar = 0;
@@ -40678,7 +40813,7 @@ function speak$2(text, into, r, voice = null) {
 /** How long after a beat starts writing its voice starts. */
 var VOICE_LAG_MS = 350;
 /** What the expert is told about the view: the lesson around it, what is on screen, and the run's states. */
-function describeView(question, codeMode = "off") {
+function describeView(question, codeMode = "off", structureMode = "off") {
 	const ctx = window.algebenchBuildChatContext?.();
 	const scene = sceneNow();
 	const step = scene?.steps?.[state.currentStepIndex];
@@ -40703,12 +40838,14 @@ function describeView(question, codeMode = "off") {
 	const rows = m ? scene?.data?.[m[1]] : void 0;
 	codePath = "";
 	const code = codeMode !== "off" ? codeTargets() : [];
+	const struct = structureMode !== "off" ? structTargets() : [];
 	if (s && Array.isArray(rows)) for (let n = s.min; n <= s.max && n < rows.length; n++) frames.push({
 		n,
 		text: String(rows[n]?.[m[2]] ?? "").slice(0, 400),
 		state: frameState(rows[n], m[2], code.length > 0)
 	});
-	const viewTargets = presentTargets().filter((t) => codeMode !== "only" || !code.length || t.ref === "slider" || t.ref === "caption");
+	const alone = codeMode === "only" && code.length || structureMode === "only" && struct.length;
+	const viewTargets = presentTargets().filter((t) => !alone || t.ref === "slider" || t.ref === "caption");
 	const cast = forExpert();
 	return {
 		question,
@@ -40716,12 +40853,26 @@ function describeView(question, codeMode = "off") {
 		view,
 		frames,
 		frame: s && frames.length ? s.value : -1,
-		targets: [...code, ...viewTargets].slice(0, 400),
+		targets: [
+			...struct,
+			...code,
+			...viewTargets
+		].slice(0, 400),
 		on_view: onView(),
 		code_mode: code.length ? codeMode : "off",
+		structure_mode: struct.length ? structureMode : "off",
 		...cast.length ? { participants: cast } : {},
 		...presenterStyleNow() ? { presenter_style: presenterStyleNow() } : {}
 	};
+}
+/** The open file's structure diagram, as targets: each shape, element, link, pointer and range that shows. */
+function structTargets() {
+	const s = structureForPresenter();
+	if (!s) return [];
+	return structureTargets(s.rendered).map((t) => ({
+		ref: `struct:${t.address}`,
+		about: `structure diagram of ${s.path}: ${t.about}`
+	}));
 }
 /** The code's lines, as targets: the file executing now (round the running line, when it is long). */
 function codeTargets() {
@@ -40814,7 +40965,7 @@ function transcript(body, beats) {
 * Present `question` as a walk-through in a new chat bubble. ``onProgress`` hears the transcript after each beat, so
 * the chat's history holds what was said even while it plays (a follow-up asked mid-walk-through sees it).
 */
-async function presentQuestion(question, { joinHistory = true, narrating = false, onProgress, code = "off", asked = "" } = {}) {
+async function presentQuestion(question, { joinHistory = true, narrating = false, onProgress, code = "off", structure = "off", asked = "" } = {}) {
 	if (narrating) eraseNotes(true);
 	const r = begin(!narrating);
 	narratingRun = narrating ? r : 0;
@@ -40833,7 +40984,7 @@ async function presentQuestion(question, { joinHistory = true, narrating = false
 	let steps = null;
 	let heard = [];
 	try {
-		const view = describeView(question, presentCodeSetting() === "auto" ? code : presentCodeSetting());
+		const view = structureFullscreen() ? describeView(question, code === "off" ? "off" : "with", "only") : describeView(question, presentCodeSetting() === "auto" ? code : presentCodeSetting(), structure);
 		const request = invokeExpert("scene_present", view.participants && asked.trim() ? {
 			...view,
 			asked: asked.slice(0, 2e3)
@@ -40922,6 +41073,7 @@ async function playBeats(steps, body, r, onBeat, cast = []) {
 		spotlightBeat = !!beat.spotlight && !!beat.target && beat.mark !== "point";
 		drawRing(null);
 		await revealCodeFor(beat);
+		await revealStructureFor(beat);
 		alive(r);
 		if (beat.erase) eraseNotes();
 		for (const t of beat.erase_notes ?? []) {
@@ -40980,7 +41132,7 @@ async function playBeats(steps, body, r, onBeat, cast = []) {
 			const name = `arrow: ${beat.arrow_from || (note ? noteKey(beat.write ?? "") : beat.target)} -> ${beat.arrow_to}`;
 			const fromRef2 = beat.arrow_from || (note ? "" : beat.target), inCode = isCode(fromRef2) && isCode(beat.arrow_to) ? isCode(fromRef2, true) && isCode(beat.arrow_to, true) ? "lines" : "words" : "";
 			const fromView = beat.arrow_from ? onViewRef(beat.arrow_from) : note ? note.classList.contains("ai-on-view") : !beat.target || onViewRef(beat.target);
-			if (from && to) await drawArrow(fromNow, () => arrowEnd(beat.arrow_to), r, beat.arrow_from ? null : note, beat.color, beat.arrow_kind, name, inCode, isCode(fromRef2) || isCode(beat.arrow_to) || !!note && isCode(beat.write_near || beat.target), fromView || onViewRef(beat.arrow_to));
+			if (from && to) await drawArrow(fromNow, () => arrowEnd(beat.arrow_to), r, beat.arrow_from ? null : note, beat.color, beat.arrow_kind, name, inCode, isCode(fromRef2) || isCode(beat.arrow_to) || !!note && isCode(beat.write_near || beat.target), fromView || onViewRef(beat.arrow_to), isStruct(fromRef2) || isStruct(beat.arrow_to) || !!note && isStruct(beat.write_near || beat.target));
 		};
 		const both = Promise.all([words, writing]).then(() => void 0);
 		both.catch(() => void 0);
@@ -41070,8 +41222,17 @@ function watchCodeFile() {
 	window.setInterval(() => {
 		const shown = shownCodePath();
 		for (const el of document.querySelectorAll(".ai-on-code")) el.classList.toggle("ai-code-away", el.dataset.codePath !== shown);
+		const diagram = shownStructurePath();
+		for (const el of document.querySelectorAll(".ai-on-structure")) el.classList.toggle("ai-structure-away", el.dataset.structurePath !== diagram);
 	}, 200);
 }
+/** Mark `el` as drawn on the open file's structure diagram: shown only while the Structure tab shows it. */
+function onStructure(el) {
+	el.classList.add("ai-on-structure");
+	el.dataset.structurePath = structureForPresenter()?.path ?? "";
+}
+/** Whether a ref is a part of the structure diagram. */
+var isStruct = (ref) => !!ref?.startsWith("struct:");
 /** Mark `el` as drawn on the walk-through's file: shown only while the Code panel shows that file. */
 function onCodeFile(el) {
 	el.classList.add("ai-on-code");
@@ -54091,6 +54252,7 @@ async function _runTurn(text, { silent, noTools, display, typed, asked }, shown)
 						joinHistory: false,
 						asked: text,
 						code: codeMode(tc.args?.code),
+						structure: codeMode(tc.args?.structure),
 						onProgress: (said) => {
 							turn.text = said;
 						}

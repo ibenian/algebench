@@ -466,6 +466,14 @@ PRESENT_WALKTHROUGH_TOOL_DECL = types.FunctionDeclaration(
                 "function does, walk me through the code, explain this loop), stepping the run where a later state "
                 "shows a line at work; \"off\" (the default) when the code adds nothing (the idea, the picture, a "
                 "value on screen). Asked to show the code, or not to, follow that.")),
+            "structure": types.Schema(type="STRING", enum=["off", "with", "only"], description=(
+                "Whether the walk-through also points at the open file's STRUCTURE DIAGRAM (the data structures the "
+                "code works on, in the Code panel's Structure tab: it is brought into view and scrolled to each part "
+                "pointed at, even when it is not on screen now). Only when the context says a structure diagram "
+                "exists. \"only\" walks through the diagram itself (asked about the diagram, its shapes, links or "
+                "pointers, or asked from its own Ask-AI buttons: summarize it, what is this element); \"with\" points "
+                "at it alongside the view and the code where it shows best what happens to the data; \"off\" (the "
+                "default) when it adds nothing.")),
         },
         required=["question"],
     ),
@@ -1012,6 +1020,13 @@ def build_system_prompt(context, agent_memory=None):
                      "can also type on a scratchpad over the view and draw arrows, so a request to write, show a "
                      "calculation or draw over the view (\"on the scratchpad\", \"write ... next to ...\") goes to "
                      "`present_walkthrough` too, NOT `set_info_overlay`. Answer in text only what the view can't show.")
+        st = runtime.get('structure') if isinstance(runtime.get('structure'), dict) else {}
+        if st.get('visible') or st.get('available'):
+            parts.append("- The walk-through can point at the code's structure diagram (`present_walkthrough` "
+                         "`structure`: \"only\" for the diagram itself, \"with\" alongside the rest, \"off\" when it "
+                         "adds nothing); it opens the Structure tab itself, so a diagram not on screen can still be "
+                         "presented. A question asked from the diagram's own Ask-AI buttons is about the diagram: use "
+                         "\"only\".")
         forced = runtime.get('presenterCode')
         # Sent only when the Code panel has code to point at (running or just open): fixed, it is told either way.
         if forced in ('with', 'only', 'off'):

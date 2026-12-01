@@ -69,6 +69,9 @@ class ScenePresentRequest(BaseModel):
     #: Whether the walk-through points at the lesson's code (the `code:<n>` targets): not at all, together with the
     #: view, or the code alone.
     code_mode: Literal["off", "with", "only"] = "off"
+    #: Whether it points at the open file's structure diagram (the `struct:<address>` targets): not at all, together
+    #: with the view, or the diagram alone (its tab fullscreen over the view).
+    structure_mode: Literal["off", "with", "only"] = "off"
     #: Invited participants (Critic, Skeptic, ...): the walk-through writes their lines too, each beat naming its
     #: speaker. None: the presenter alone, exactly as before.
     participants: Participants

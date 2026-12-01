@@ -34,6 +34,8 @@ def render_inputs(req: ScenePresentRequest) -> dict:
         "targets": "\n".join(f"{t.ref}: {t.about.strip()}" if t.about.strip() else t.ref for t in req.targets),
         "on_view": _on_view(req),
         "code_mode": _CODE_MODES[req.code_mode] if any(t.ref.startswith("code:") for t in req.targets) else _CODE_MODES["off"],
+        "structure_mode": (_STRUCTURE_MODES[req.structure_mode] if any(t.ref.startswith("struct:") for t in req.targets)
+                           else _STRUCTURE_MODES["off"]),
         # Only with someone invited: without it the presenter's prompt is the one it always was.
         **({"participants": brief(req.participants)} if known(req.participants) else {}),
     }
@@ -55,6 +57,13 @@ _CODE_MODES = {
     "off": "off: the code is not part of this walk-through; point at the view only",
     "with": "with: walk through the view and the code together, tying each line to what it does on the view",
     "only": "only: walk through the code alone, line by line",
+}
+
+
+_STRUCTURE_MODES = {
+    "off": "off: the structure diagram is not part of this walk-through",
+    "with": "with: point at the structure diagram as well, where it shows best what the view or the code does to the data",
+    "only": "only: walk through the structure diagram itself; the view is hidden, so point at nothing on it",
 }
 
 

@@ -32,7 +32,8 @@ import { labelAskMessage } from '/annotation-layout.js';
 import { LINKS, SHAPES, edgePoint, hullAround, layoutDrawing, shapeStroke, smoothPath, type DrawSpec, type Drawing, type Laid, type Point, type Rect } from '/drawing-layout.js';
 import type { Element as LessonElement, Scene } from '/types/lesson.js';
 import { markGeometry, ringRadii } from '/ink-marks.js';
-import { codeForPresenter, codeView, revealCodeLines, shownCodePath, presentCodeSetting } from '/code-panel.js';
+import { codeForPresenter, codeView, revealCodeLines, shownCodePath, presentCodeSetting, revealStructure, shownStructurePath, structureForPresenter, structureFullscreen } from '/code-panel.js';
+import { structureRect, structureTargets } from '/structure/ask.js';
 import { animationPlaceNow, openAnimationOverlay, placeInView, playAnimation, requestAnimation, structureSummary, type AnimationOverlay } from '/structure/animation-present.js';
 import type { Plan } from '/structure/animation.js';
 export { presentCodeSetting };
@@ -260,7 +261,7 @@ let codePath = '';
  * lines, the run's slider (it moves into the code's status line in fullscreen) and notes written beside the code.
  * What is drawn on or to the view is tagged `ai-on-view` and hidden while the code is fullscreen over the view.
  */
-const onViewRef = (ref: string): boolean => ref.split('\n').some(x => !(x.startsWith('code:') || x === 'slider'
+const onViewRef = (ref: string): boolean => ref.split('\n').some(x => !(x.startsWith('code:') || x.startsWith('struct:') || x === 'slider'
     || (x.startsWith('note:') && !noteByText.get(noteKey(x.slice(5)))?.classList.contains('ai-on-view'))));
 type MarkRect = DOMRect & {onView?: boolean};
 const tagged = (r: DOMRect, onView: boolean): MarkRect => Object.assign(r, {onView});
@@ -327,6 +328,37 @@ async function revealCodeFor(beat: Beat) {
     if (!codePath) return;
     await (to - from <= 18 ? revealCodeLines(codePath, from, to) : revealCodeLines(codePath, spans[0]![0], spans[0]![1]));
 }
+/** A part of the Code panel's structure diagram as shown: none while its tab is hidden or the part is scrolled out. */
+function structRect(address: string): DOMRect | null {
+    const s = structureForPresenter();
+    if (!s?.host.offsetParent || s.host.hidden) return null;
+    const r = structureRect(s.rendered, address);
+    if (!r) return null;
+    const box = s.host.getBoundingClientRect();
+    const x0 = Math.max(r.left, box.left), y0 = Math.max(r.top, box.top), x1 = Math.min(r.right, box.right), y1 = Math.min(r.bottom, box.bottom);
+    return x1 > x0 && y1 > y0 ? new DOMRect(x0, y0, x1 - x0, y1 - y0) : null;
+}
+/** The structure diagram a beat points at, brought into view first: its tab opened, and the part scrolled to. */
+async function revealStructureFor(beat: Beat) {
+    const refs = [beat.target, ...(beat.together ?? []), beat.arrow_from, beat.arrow_to, beat.write_near].filter((x): x is string => !!x?.startsWith('struct:'));
+    if (!refs.length) return;
+    if (revealStructure()) await new Promise(res => requestAnimationFrame(() => requestAnimationFrame(res)));
+    const s = structureForPresenter();
+    if (!s) return;
+    const rs = refs.map(x => structureRect(s.rendered, x.slice(7))).filter((x): x is DOMRect => !!x);
+    if (!rs.length) return;
+    // All of them in view when they fit, else the first; scrolled smoothly, then a moment to settle.
+    const box = s.host.getBoundingClientRect();
+    const top = Math.min(...rs.map(x => x.top)), bottom = Math.max(...rs.map(x => x.bottom)), left = Math.min(...rs.map(x => x.left)), right = Math.max(...rs.map(x => x.right));
+    const fits = bottom - top <= box.height, first = rs[0]!;
+    const [t, b] = fits ? [top, bottom] : [first.top, first.bottom];
+    const [l, rr] = right - left <= box.width ? [left, right] : [first.left, first.right];
+    const dy = t < box.top ? t - box.top - 12 : b > box.bottom ? b - box.bottom + 12 : 0;
+    const dx = l < box.left ? l - box.left - 12 : rr > box.right ? rr - box.right + 12 : 0;
+    if (!dx && !dy) return;
+    s.host.scrollBy({top: dy, left: dx, behavior: 'smooth'});
+    await new Promise(res => window.setTimeout(res, 380));
+}
 /** A ref as an arrow's end: as resolveTarget, but a line of code scrolled out of the panel is the edge it went past,
  *  so the arrow keeps pointing that way while its other end follows its own line. */
 function arrowEnd(ref: string): DOMRect | null {
@@ -342,6 +374,7 @@ export function resolveTarget(ref: string, part = ''): DOMRect | null {
     }
     if (ref.startsWith('note:')) return noteRect(ref.slice(5), part);
     if (ref.startsWith('code:')) return codeRect(ref.slice(5), part);
+    if (ref.startsWith('struct:')) return structRect(ref.slice(7));
     if (ref.startsWith('draw:')) return drawnRect(ref.slice(5), part);
     if (ref === 'caption') { const c = document.getElementById('step-caption');return c?.offsetParent ? c.getBoundingClientRect() : null; }
     if (ref === 'slider') { const i = sliderInput();return i ? i.getBoundingClientRect() : null; }
@@ -720,6 +753,8 @@ async function holdPointer(ref: string, mark: Beat['mark'], r: number, done: () 
                 drawRings(markRects(ref, part, mark), color, mark as MarkShape);
                 // A mark on the code goes while the panel shows another file (see watchCodeFile).
                 if (ref.split('\n').some(x => isCode(x))) for (const el of [ring, ...moreRings, ...markLinks]) if (el) onCodeFile(el);
+                // So does one on the structure diagram while its tab isn't showing.
+                if (ref.split('\n').some(isStruct)) for (const el of [ring, ...moreRings, ...markLinks]) if (el) onStructure(el);
                 await traceMark(r);drawn = true;since = 0;continue;
             }
             if (mark !== 'point' && ring?.classList.contains('on')) fitRings(markRects(ref, part, mark));
@@ -923,6 +958,7 @@ async function typeNote(text: string, near: string, r: number, onBoard = false, 
     if (side === 'free') near = '';
     const note = document.createElement('div');note.className = `ai-note ${inkClass(color)}`.trim();note.title = 'Drag to move';
     if (isCode(near)) onCodeFile(note);
+    if (isStruct(near)) onStructure(note);
     if (onBoard || !near || onViewRef(near)) note.classList.add('ai-on-view');
     makeMovable(note);
     const ink = document.createElement('span');ink.className = 'ai-note-ink';
@@ -999,11 +1035,12 @@ function edgeToward(r: DOMRect, x: number, y: number, pad: number): {x: number; 
 // Arrows starting at a note: redrawn when the learner moves the note, wiped with it.
 const arrowsFrom = new WeakMap<Element, (() => void)[]>(), arrowEls = new WeakMap<Element, SVGSVGElement[]>();
 async function drawArrow(from: () => DOMRect | null, to: () => DOMRect | null, r: number, fromNote: Element | null = null, color = '', kind: 'arrow' | 'line' | 'both' = 'arrow', name = '',
-    inCode: 'lines' | 'words' | '' = '', onCode = !!inCode, onView = false) {
+    inCode: 'lines' | 'words' | '' = '', onCode = !!inCode, onView = false, onStruct = false) {
     // Its hand: which side it bows to, and its wobble, kept so a redraw is the same stroke, moved.
     const side = Math.random() < .5 ? -1 : 1, jitter = [Math.random() - .5, Math.random() - .5, Math.random() - .5, Math.random() - .5];
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');svg.classList.add('ai-arrow');
     if (onCode) onCodeFile(svg);
+    if (onStruct) onStructure(svg);
     if (onView) svg.classList.add('ai-on-view');
     if (inkClass(color)) svg.classList.add(inkClass(color));
     // How much of the shaft is drawn so far (0..1), kept for a redraw while it is being drawn.
@@ -1781,7 +1818,7 @@ const VOICE_LAG_MS = 350;
 // ── Playing a walk-through ──
 
 /** What the expert is told about the view: the lesson around it, what is on screen, and the run's states. */
-function describeView(question: string, codeMode: CodeMode = 'off') {
+function describeView(question: string, codeMode: CodeMode = 'off', structureMode: CodeMode = 'off') {
     const ctx = window.algebenchBuildChatContext?.();
     const scene = sceneNow() as (Scene & {markdown?: string; title?: string}) | undefined;
     const step = scene?.steps?.[state.currentStepIndex] as {title?: string; description?: string; descriptionExpr?: string; prompt?: string} | undefined;
@@ -1802,15 +1839,25 @@ function describeView(question: string, codeMode: CodeMode = 'off') {
     // A walk-through without code is about no file (its replay must not carry an earlier one's).
     codePath = '';
     const code = codeMode !== 'off' ? codeTargets() : [];
+    const struct = structureMode !== 'off' ? structTargets() : [];
     if (s && Array.isArray(rows)) for (let n = s.min; n <= s.max && n < rows.length; n++)
         frames.push({n, text: String(rows[n]?.[m![2]!] ?? '').slice(0, 400), state: frameState(rows[n], m![2]!, code.length > 0)});
     // The code alone: the view's own things stay out, but the run's slider and caption, which say where it is.
-    const viewTargets = presentTargets().filter(t => codeMode !== 'only' || !code.length || t.ref === 'slider' || t.ref === 'caption');
+    // So with the structure diagram alone (its tab fullscreen over the view, or asked for so).
+    const alone = (codeMode === 'only' && code.length) || (structureMode === 'only' && struct.length);
+    const viewTargets = presentTargets().filter(t => !alone || t.ref === 'slider' || t.ref === 'caption');
     const cast = forExpert();
-    return {question, lesson, view, frames, frame: s && frames.length ? s.value : -1, targets: [...code, ...viewTargets].slice(0, 400), on_view: onView(),
-        code_mode: code.length ? codeMode : 'off', ...(cast.length ? {participants: cast} : {}),
+    return {question, lesson, view, frames, frame: s && frames.length ? s.value : -1, targets: [...struct, ...code, ...viewTargets].slice(0, 400), on_view: onView(),
+        code_mode: code.length ? codeMode : 'off', structure_mode: struct.length ? structureMode : 'off', ...(cast.length ? {participants: cast} : {}),
         // The learner's style for the presenter, on top of its character.
         ...(presenterStyleNow() ? {presenter_style: presenterStyleNow()} : {})};
+}
+
+/** The open file's structure diagram, as targets: each shape, element, link, pointer and range that shows. */
+function structTargets(): Target[] {
+    const s = structureForPresenter();
+    if (!s) return [];
+    return structureTargets(s.rendered).map(t => ({ref: `struct:${t.address}`, about: `structure diagram of ${s.path}: ${t.about}`}));
 }
 
 /** The code's lines, as targets: the file executing now (round the running line, when it is long). */
@@ -1887,7 +1934,9 @@ function transcript(body: HTMLElement, beats: string[]): string {
  * Present `question` as a walk-through in a new chat bubble. ``onProgress`` hears the transcript after each beat, so
  * the chat's history holds what was said even while it plays (a follow-up asked mid-walk-through sees it).
  */
-export async function presentQuestion(question: string, {joinHistory = true, narrating = false, onProgress, code = 'off', asked = ''}: {joinHistory?: boolean; narrating?: boolean; onProgress?: (said: string) => void; code?: CodeMode;
+export async function presentQuestion(question: string, {joinHistory = true, narrating = false, onProgress, code = 'off', structure = 'off', asked = ''}: {joinHistory?: boolean; narrating?: boolean; onProgress?: (said: string) => void; code?: CodeMode;
+    /** Whether it points at the open file's structure diagram (the Code panel's Structure tab, brought into view). */
+    structure?: CodeMode;
     /** The learner's own words, when `question` is the chat agent's rewording of them (who they asked to speak). */
     asked?: string} = {}): Promise<string | null> {
     // Narrating playback: the run moves on by itself, so the walk-through stays at the state on screen (no slider
@@ -1906,7 +1955,9 @@ export async function presentQuestion(question: string, {joinHistory = true, nar
     let heard: string[] = [];
     try {
         // Stopped while the walk-through is still being fetched: the wait ends now, and its answer is left unread.
-        const view = describeView(question, presentCodeSetting() === 'auto' ? code : presentCodeSetting() as CodeMode);
+        // The Structure tab fullscreen over the view: the diagram alone (with the code's lines when asked for them).
+        const view = structureFullscreen() ? describeView(question, code === 'off' ? 'off' : 'with', 'only')
+            : describeView(question, presentCodeSetting() === 'auto' ? code : presentCodeSetting() as CodeMode, structure);
         const request = invokeExpert('scene_present', view.participants && asked.trim() ? {...view, asked: asked.slice(0, 2000)} : view);
         request.catch(() => {});
         const out = await Promise.race([request, new Promise<never>((_, reject) => { stopFetch = () => reject(new Stopped()); })])
@@ -1973,6 +2024,8 @@ async function playBeats(steps: Beat[], body: HTMLElement, r: number, onBeat?: (
         drawRing(null);
         // Code it points at: the panel shown and scrolled to it first, so the pointer goes where it now is.
         await revealCodeFor(beat);
+        // So is the structure diagram: its tab opened, and the part scrolled to.
+        await revealStructureFor(beat);
         alive(r);
         if (beat.erase) eraseNotes();
         // Tidying the board before going on: notes named by their text are wiped, or slide to the top-left stack.
@@ -2030,7 +2083,8 @@ async function playBeats(steps: Beat[], body: HTMLElement, r: number, onBeat?: (
             // To or from the view (a note counts as where it was written): hidden while the code is fullscreen.
             const fromView = beat.arrow_from ? onViewRef(beat.arrow_from) : note ? note.classList.contains('ai-on-view') : !beat.target || onViewRef(beat.target);
             if (from && to) await drawArrow(fromNow, () => arrowEnd(beat.arrow_to!), r, beat.arrow_from ? null : note, beat.color, beat.arrow_kind, name, inCode,
-                isCode(fromRef2) || isCode(beat.arrow_to) || (!!note && isCode(beat.write_near || beat.target)), fromView || onViewRef(beat.arrow_to));
+                isCode(fromRef2) || isCode(beat.arrow_to) || (!!note && isCode(beat.write_near || beat.target)), fromView || onViewRef(beat.arrow_to),
+                isStruct(fromRef2) || isStruct(beat.arrow_to) || (!!note && isStruct(beat.write_near || beat.target)));
         };
         const both = Promise.all([words, writing]).then(() => undefined);
         // A stop can end the beat before both settle (the mark's wait throws first): their Stopped is expected then.
@@ -2120,8 +2174,15 @@ function watchCodeFile() {
         const shown = shownCodePath();
         // Each against its own file: what an earlier walk-through left on another file keeps to that one.
         for (const el of document.querySelectorAll<HTMLElement | SVGElement>('.ai-on-code')) el.classList.toggle('ai-code-away', el.dataset.codePath !== shown);
+        // The same for the structure diagram: shown while its tab shows that file's diagram.
+        const diagram = shownStructurePath();
+        for (const el of document.querySelectorAll<HTMLElement | SVGElement>('.ai-on-structure')) el.classList.toggle('ai-structure-away', el.dataset.structurePath !== diagram);
     }, 200);
 }
+/** Mark `el` as drawn on the open file's structure diagram: shown only while the Structure tab shows it. */
+function onStructure(el: HTMLElement | SVGElement) { el.classList.add('ai-on-structure');el.dataset.structurePath = structureForPresenter()?.path ?? ''; }
+/** Whether a ref is a part of the structure diagram. */
+const isStruct = (ref: string | undefined): boolean => !!ref?.startsWith('struct:');
 /** Mark `el` as drawn on the walk-through's file: shown only while the Code panel shows that file. */
 function onCodeFile(el: HTMLElement | SVGElement) { el.classList.add('ai-on-code');el.dataset.codePath = codePath; }
 
