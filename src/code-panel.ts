@@ -142,6 +142,9 @@ let presentCode: () => PresentCodeSetting = () => 'auto';
 /** The reader's setting, except while the code is fullscreen: the view is hidden then, so only the code is pointed at. */
 export const presentCodeSetting = (): PresentCodeSetting => codeIsFullscreen ? 'only' : presentCode();
 export const codeForPresenter = (): PresenterCode | null => presenterCode();
+let animationMark: (lines: {path: string; from: number; to: number} | null) => void = () => {};
+/** Mark the lines an animation's step does (an animation following this code), or take the mark away. */
+export const markAnimationLines = (lines: {path: string; from: number; to: number} | null): void => animationMark(lines);
 /** What the presenter may point at in the Structure tab: the open file's drawn diagram, and the pane it is in. */
 export interface PresenterStructure { path: string; rendered: DrawnDiagram; host: HTMLElement }
 let structureHooks: { get(): PresenterStructure | null; reveal(): boolean; fullscreen(): boolean; shown(): string } | null = null;
@@ -311,6 +314,8 @@ export function setupCodePanel(): void {
                 topic:`Animate how ${file.path} works on the data structures of its diagram: a short dry run of its key operations on a small example, the step that matters most first.`,
                 context:[`Lesson: ${state.lessonSpec?.title??''}`,`Scene: ${scene?.title??''}`,caption?`The diagram's caption: ${caption}`:'',
                     `Code (${file.path}):\n${file.source.slice(0,3000)}`].filter(Boolean).join('\n'),
+                // Its lines, numbered: each step names the line it does, and the code follows the animation.
+                code:{path:file.path,lines:file.source.split('\n')},
                 structure:diagram});
             animPending.remove();
             if(!got.plan){
@@ -1869,6 +1874,16 @@ export function setupCodePanel(): void {
     shownPath=()=>selected&&body.offsetParent&&document.getElementById('scene-dock-panel')?.classList.contains('open')?selected.path:'';
     // The walk-through's file (the one executing when it was asked for: the run may move on, to a line of another
     // file, while it plays), opened again if the reader went to another.
+    // An animation following this code: the lines its step does, marked until the next step (or its end).
+    let marked:{path:string;from:number;to:number}|null=null;
+    animationMark=lines=>{
+        marked=lines;
+        body.querySelectorAll('.code-anim-line').forEach(el=>el.classList.remove('code-anim-line'));
+        if(!lines||selected?.path!==lines.path)return;
+        for(let n=lines.from;n<=lines.to;n++)body.querySelector(`.code-line[data-line="${n}"]`)?.classList.add('code-anim-line');
+    };
+    // The code drawn again (scrolling the run, another mode): the mark is put back.
+    new MutationObserver(()=>{if(marked&&!body.querySelector('.code-anim-line'))animationMark(marked);}).observe(body,{childList:true});
     revealLines=async(path,from,to)=>{
         const file=files.find(f=>f.path===path);
         const dock=document.getElementById('scene-dock'),panel=document.getElementById('scene-dock-panel');

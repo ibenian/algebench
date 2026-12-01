@@ -7660,6 +7660,7 @@ body.dock-fullscreen #viewport { visibility: hidden; }
 .nb-menu-confirm-label { font-size: 11.5px; color: var(--text-muted, #9aa3ad); padding: 2px 8px 4px; max-width: 200px; }
 @keyframes nb-flash { 0%, 40% { box-shadow: 0 0 0 2px var(--accent-color); } 100% { box-shadow: 0 0 0 0 transparent; } }
 .nb-cell.nb-flash { animation: nb-flash 1.6s ease-out; }
+.code-line.code-anim-line { background: color-mix(in srgb, var(--accent-color) 16%, transparent); box-shadow: inset 3px 0 0 var(--accent-color); }
 .nb-scope-tag { font-size: 10.5px; padding: 0 6px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--accent-color) 60%, transparent);
     color: var(--accent-color); background: color-mix(in srgb, var(--accent-color) 12%, transparent); cursor: pointer; }
 .nb-cell.nb-in-scope { border-color: color-mix(in srgb, var(--accent-color) 55%, var(--border-color)); }

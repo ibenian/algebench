@@ -16,5 +16,7 @@ class StructureAnimationRequest(BaseModel):
     topic: str = Field(min_length=1, max_length=1000)
     #: Where it is explained: the lesson and step, the code, what was just said.
     context: str = Field(default="", max_length=8000)
+    #: The code the learner works on: its file name, then its lines numbered (`n: text`); empty when none.
+    code: str = Field(default="", max_length=16_000)
     #: The lesson's Structure diagram of the code, when there is one: shapes the animation may reuse.
     structure: Optional[dict[str, Any]] = None

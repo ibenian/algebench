@@ -7,7 +7,7 @@
  * shows touches the lesson's diagram, Visual Cue, the code or the run.
  */
 import {invokeExpert} from '/expert-client.js';
-import {type Animation, type Plan, animationFromExpert, describeAnimation, keyPositions, planAnimation} from './animation.js';
+import {type Animation, type CodeMark, type Plan, animationFromExpert, describeAnimation, keyPositions, planAnimation} from './animation.js';
 import {type AnimationStage, createAnimationStage} from './animation-view.js';
 import {type AnimationPlace, type PinnedAnimation, animationStore, PINNED_EVENT, pinIdOf, whereOf} from './animation-store.js';
 import {state} from '/state.js';
@@ -23,17 +23,37 @@ export interface AnimationAsk {
     context?: string;
     /** The lesson's diagram of this code, to reuse from (never changed). */
     structure?: unknown;
+    /** The code the learner works on: the animation's steps may name its lines, and the code panel follows them. */
+    code?: {path: string; lines: string[]} | null;
+}
+
+/** The most lines of code sent with an ask. */
+const MAX_CODE_LINES = 220;
+
+/**
+ * The code panel follows an animation that does its code's lines (presenter.ts listens): step i's lines brought into
+ * view and marked as it plays, the pointer on them for the steps that matter most; `null` takes the mark away.
+ */
+export const ANIM_CODE_EVENT = 'algebench:animcode';
+export interface AnimCodeDetail { path: string; from: number; to: number; mark: CodeMark | '' }
+function followCode(plan: Plan, i: number): void {
+    if (!plan.code) return;
+    const line = plan.steps[i]?.line;
+    window.dispatchEvent(new CustomEvent<AnimCodeDetail | null>(ANIM_CODE_EVENT, {detail: line ? {path: plan.code.path, from: line.from, to: line.to, mark: line.mark ?? ''} : null}));
 }
 
 /** Ask for an animation and plan it: the plan, or why there is none. Asked once per ask (a replay reuses it). */
 export async function requestAnimation(ask: AnimationAsk): Promise<{plan: Plan | null; reason?: string}> {
+    // The code, numbered, when there is some: its file, then `n: text` a line (the first lines of a long file).
+    const code = ask.code?.lines.length ? {path: ask.code.path, text: [ask.code.path, ...ask.code.lines.slice(0, MAX_CODE_LINES).map((l, i) => `${i + 1}: ${l}`)].join('\n').slice(0, 15_000)} : null;
     try {
         const out = await invokeExpert('structure_animation', {
             topic: ask.topic.slice(0, 1000), context: (ask.context ?? '').slice(0, 8000),
             ...(ask.structure && typeof ask.structure === 'object' ? {structure: ask.structure} : {}),
+            ...(code ? {code: code.text} : {}),
         }) as {result?: Parameters<typeof animationFromExpert>[0]; reason?: string};
         if (!out.result) return {plan: null, reason: out.reason ?? 'No animation came back.'};
-        const {animation, problems} = animationFromExpert(out.result, ask.structure);
+        const {animation, problems} = animationFromExpert(out.result, ask.structure, code ? {path: code.path} : undefined);
         const plan = planAnimation(animation);
         plan.problems.unshift(...problems);
         if (plan.problems.length) console.info('[animation] problems', plan.problems);
@@ -321,6 +341,7 @@ export function openAnimationOverlay(container: HTMLElement, plan: Plan, place: 
         // Pinned or docked: kept by the learner, so only its × closes it.
         if (closed || (!force && (el.classList.contains('pinned') || el.classList.contains('docked')))) return;
         closed = true;watch.disconnect();stage.stop();unask();openCards.delete(shownCard);window.removeEventListener(DOCK_EVENT, paintDock);
+        followCode(plan, -1);
         if (docked === card) { docked = null;dockHost?.hide(); }el.classList.add('closing');window.setTimeout(() => el.remove(), 250);opts.onClose?.();
     };
     x.addEventListener('click', () => close(true));
@@ -348,6 +369,7 @@ export function openAnimationOverlay(container: HTMLElement, plan: Plan, place: 
         if (playing || stepping || !st) return;
         stepping = true;at = i + 1 < plan.steps.length ? i + 1 : 0;paintPlay();
         showCaption(st.say);
+        followCode(plan, i);
         hush();
         if (voiceOn && st.say && window.algebenchSpeakText) { player.speaking = true;window.algebenchSpeakText(st.say, () => { player.speaking = false; }, OWNER); }
         void stage.play(i).finally(() => { stepping = false;paintPlay(); });
@@ -355,7 +377,7 @@ export function openAnimationOverlay(container: HTMLElement, plan: Plan, place: 
     prevBtn.addEventListener('click', () => {
         const d = doneNow();
         if (playing || stepping || d < 0) return;
-        hush();stage.show(d - 1);at = d;
+        hush();stage.show(d - 1);at = d;followCode(plan, d - 1);
         showCaption(plan.steps[d - 1]?.say ?? '');
         paintPlay();
     });
@@ -470,6 +492,7 @@ export async function replayAnimation(o: AnimationOverlay): Promise<void> {
             if (!c.live(r)) return;
             c.reached(r, i);
             const s = steps[i]!;
+            followCode(o.stage.plan, i);
             setCaption(cap, s.say);
             const next = steps[i + 1]?.say;
             if (next && c.voice) window.algebenchPrepareSpeech?.(next);
@@ -483,6 +506,7 @@ export async function replayAnimation(o: AnimationOverlay): Promise<void> {
             await Promise.all([o.stage.play(i), said]);
             muted = null;
         }
+        followCode(o.stage.plan, -1);
         c.finish(r);
     } finally {
         window.removeEventListener('algebench:voice', other);
@@ -550,12 +574,14 @@ export async function playAnimation(o: AnimationOverlay, say: (text: string, spe
         // ⏸ on the card (or ×) takes it from the presentation, which goes on without it.
         if (!c.live(r) || !alive()) return;
         c.reached(r, i);
+        followCode(o.stage.plan, i);
         // With the card's 🔊 off, its words are shown on it instead of said.
         if (!c.voice) setCaption(cap, s.say);
         const words = !s.say ? null : c.voice ? say(s.say, s.speaker, steps[i + 1]?.say)
             : new Promise(res => window.setTimeout(res, Math.min(6000, 900 + s.say.split(/\s+/).length * 280)));
         await Promise.all([o.stage.play(i), words]);
     }
+    followCode(o.stage.plan, -1);
     c.finish(r);
 }
 

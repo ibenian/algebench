@@ -86,6 +86,15 @@ class AnimStep(BaseModel):
                                               "for none")
     go: str = Field(default="", description="the name of a state saved earlier (or `start`) to jump back to BEFORE "
                                             "this step, set directly, not animated; empty to go on from here")
+    line: str = Field(default="", description="the line of `code` this step's action does, as `n`, or `a-b` for a "
+                                              "block (a loop, an if with its body); empty when `code` is none, when "
+                                              "the animation is not this code's own operations, and on steps that "
+                                              "only set up, point or sum up")
+    mark: str = Field(default="", description="how the pointer shows `line` in the code, on the one or two steps "
+                                              "whose line matters most (the move the point turns on): underline (the "
+                                              "line's words, as a teacher underlines what to read), circle (around "
+                                              "it, for a block or a condition that decides) or point (the hand rests "
+                                              "on it); empty on the rest, and whenever `line` is empty")
 
 
 class StructureAnimationSig(dspy.Signature):
@@ -141,6 +150,12 @@ class StructureAnimationSig(dspy.Signature):
     shown with plain actions that say what happens: `copy` (one cell's value written over another), `update`,
     `set_values`; never as a real operation done wrong. Say plainly it is the wrong way.
 
+    When `code` is given and the animation shows what that code does (its operations on its own structures, named as
+    it names them), tie each step that does a line's work to that line (`line`): the code panel follows the animation,
+    showing the line as the step plays. Mark the one or two steps that matter most with `mark` (underline, circle or point). When there is no
+    code, or the animation illustrates an idea rather than this code's own steps (a general data structure, another
+    approach, a comparison), leave every `line` empty.
+
     The example is an illustration, not the learner's code running: say so when it could be mistaken for it ("Take a
     small example: ..."). Use the learner's names (`nums`, `seen`) and values that make the point. Speak warmly and
     plainly, first person, to the learner as "you"; values as shown; never read code symbol by symbol.
@@ -149,6 +164,8 @@ class StructureAnimationSig(dspy.Signature):
     topic: str = dspy.InputField(desc="what to explain with the animation, as asked")
     context: str = dspy.InputField(desc="where it is explained: the lesson and step, the code the learner works on, "
                                         "what was just said; may be empty")
+    code: str = dspy.InputField(desc="the code the learner works on: its file name, then its lines numbered as `n: "
+                                     "text`; `none` when there is none")
     structure: str = dspy.InputField(desc="the lesson's diagram of this code (JSON: shapes with ids, kinds, contents, "
                                           "links), to reuse from; `none` when there is none")
 

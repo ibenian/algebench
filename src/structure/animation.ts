@@ -63,15 +63,22 @@ export interface Action {
     /** The target's values expected after the step (an array's cells): checked, and authoritative when they differ. */
     expect: string[] | null;
 }
-export interface AnimStep { say: string; speaker?: string; actions: Action[]; save?: string; go?: string }
-export interface Animation { title?: string; scene: Raw; steps: AnimStep[] }
+/** How the pointer shows a step's lines in the code. */
+export type CodeMark = 'underline' | 'circle' | 'point';
+/** Lines of the code a step does (first, last), and how the pointer shows them (none: only marked in the panel). */
+export interface CodeLines { from: number; to: number; mark?: CodeMark }
+export interface AnimStep { say: string; speaker?: string; actions: Action[]; save?: string; go?: string; line?: CodeLines }
+/** `code`: the file its steps' lines are in (the code panel follows them as it plays). */
+export interface Animation { title?: string; scene: Raw; steps: AnimStep[]; code?: {path: string} }
 
 /** A planned animation: its frames (the first is the scene as it starts), and each step's span of them. */
 export interface Plan {
     title?: string;
     frames: Frame[];
     /** Step i shows frames `from`+1 .. `to` (`from` is where it starts; equal when it changes nothing). */
-    steps: {say: string; speaker?: string; from: number; to: number; save?: string; go?: string}[];
+    steps: {say: string; speaker?: string; from: number; to: number; save?: string; go?: string; line?: CodeLines}[];
+    /** The file its steps' `line`s are in. */
+    code?: {path: string};
     problems: string[];
     /** What it was planned from: the scene and steps (shown as JSON, copied, kept when pinned). */
     source?: Animation;
@@ -714,10 +721,11 @@ export function planAnimation(anim: Animation): Plan {
             if (states.size >= ANIM_LIMITS.states && !states.has(step.save)) p.problems.push(`${where}: more than ${ANIM_LIMITS.states} saved states`);
             else { states.set(step.save, p.snapshot());saved = step.save; }
         }
-        steps.push({say: step.say, ...(step.speaker ? {speaker: step.speaker} : {}), from, to: p.frames.length - 1, ...(saved ? {save: saved} : {}), ...(went ? {go: went} : {})});
+        steps.push({say: step.say, ...(step.speaker ? {speaker: step.speaker} : {}), from, to: p.frames.length - 1, ...(saved ? {save: saved} : {}), ...(went ? {go: went} : {}),
+            ...(step.line && anim.code ? {line: step.line} : {})});
     });
     for (const f of p.frames) reserve(f.diagram, p.reach);
-    return {...(anim.title ? {title: anim.title} : {}), frames: p.frames, steps, problems: p.problems, source: anim};
+    return {...(anim.title ? {title: anim.title} : {}), frames: p.frames, steps, ...(anim.code ? {code: anim.code} : {}), problems: p.problems, source: anim};
 }
 
 /**
@@ -912,7 +920,9 @@ export function keyPositions(plan: Plan): KeyPosition[] {
 /** A shape as the expert writes it: flat, one line per field (the line adapter's format). */
 export interface ExpertShape { id: string; kind: string; label?: string; values?: string; keys?: string; reuse?: string; edges?: string; order?: string; note?: string }
 /** A step as the expert writes it: what is said, and at most one action, its parameters flat. */
-export interface ExpertStep { say: string; speaker?: string; action?: string; target?: string; targets?: string; index?: number | null; index2?: number | null; value?: string; key?: string; tone?: string; expect?: string; save?: string; go?: string }
+export interface ExpertStep { say: string; speaker?: string; action?: string; target?: string; targets?: string; index?: number | null; index2?: number | null; value?: string; key?: string; tone?: string; expect?: string; save?: string; go?: string;
+    /** The code's line(s) it does: `n` or `a-b`; and whether the pointer shows them. */
+    line?: string; mark?: string }
 
 const ID = /^[A-Za-z_][\w-]{0,39}$/;
 const KINDS = new Set(['array', 'stack', 'queue', 'deque', 'set', 'map', 'table', 'list', 'heap', 'graph', 'tree', 'trie', 'value', 'text']);
@@ -932,7 +942,7 @@ function sourceShape(source: unknown, id: string): Raw | null {
  * The animation from the expert's answer: shapes built (or copied from the lesson's diagram, `copy`, and adapted:
  * new values, label), steps validated. What is unsound is left out and listed.
  */
-export function animationFromExpert(out: {title?: string; layout?: string; shapes?: ExpertShape[]; steps?: ExpertStep[]}, source?: unknown): {animation: Animation; problems: string[]} {
+export function animationFromExpert(out: {title?: string; layout?: string; shapes?: ExpertShape[]; steps?: ExpertStep[]}, source?: unknown, code?: {path: string}): {animation: Animation; problems: string[]} {
     const problems: string[] = [];
     const items: Raw[] = [];
     for (const [i, sh] of (out.shapes ?? []).slice(0, 8).entries()) {
@@ -989,10 +999,15 @@ export function animationFromExpert(out: {title?: string; layout?: string; shape
                 ...(TONES.includes(st.tone as Tone) ? {tone: st.tone as Tone} : {}), expect: st.expect ? list(st.expect) : null});
         }
         if (!say && !actions.length && !st.go) continue;
+        const lines = code ? /^\s*(\d+)\s*(?:[-–]\s*(\d+))?\s*$/.exec(String(st.line ?? '')) : null;
+        const mark = ['underline', 'circle', 'point'].includes(String(st.mark ?? '')) ? st.mark as CodeMark : null;
+        const line = lines ? {from: Number(lines[1]), to: Number(lines[2] ?? lines[1]), ...(mark ? {mark} : {})} : null;
         steps.push({say, actions, ...(st.speaker ? {speaker: text(st.speaker)} : {}),
-            ...(st.save && ID.test(st.save) ? {save: st.save} : {}), ...(st.go && ID.test(st.go) ? {go: st.go} : {})});
+            ...(st.save && ID.test(st.save) ? {save: st.save} : {}), ...(st.go && ID.test(st.go) ? {go: st.go} : {}),
+            ...(line && line.from >= 1 && line.to >= line.from ? {line} : {})});
     }
     const layout = out.layout === 'row' ? 'row' : 'column';
     // Compact: it shares the screen with the code or the view it explains.
-    return {animation: {...(out.title ? {title: text(out.title, 80)} : {}), scene: {layout, gap: 'md', align: 'start', items}, steps}, problems};
+    const coded = !!code && steps.some(s => s.line);
+    return {animation: {...(out.title ? {title: text(out.title, 80)} : {}), scene: {layout, gap: 'md', align: 'start', items}, steps, ...(coded ? {code} : {})}, problems};
 }

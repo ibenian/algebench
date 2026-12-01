@@ -32399,7 +32399,8 @@ function planAnimation(anim) {
 			from,
 			to: p.frames.length - 1,
 			...saved ? { save: saved } : {},
-			...went ? { go: went } : {}
+			...went ? { go: went } : {},
+			...step.line && anim.code ? { line: step.line } : {}
 		});
 	});
 	for (const f of p.frames) reserve(f.diagram, p.reach);
@@ -32407,6 +32408,7 @@ function planAnimation(anim) {
 		...anim.title ? { title: anim.title } : {},
 		frames: p.frames,
 		steps,
+		...anim.code ? { code: anim.code } : {},
 		problems: p.problems,
 		source: anim
 	};
@@ -32713,7 +32715,7 @@ function sourceShape(source, id) {
 * The animation from the expert's answer: shapes built (or copied from the lesson's diagram, `copy`, and adapted:
 * new values, label), steps validated. What is unsound is left out and listed.
 */
-function animationFromExpert(out, source) {
+function animationFromExpert(out, source, code) {
 	const problems = [];
 	const items = [];
 	for (const [i, sh] of (out.shapes ?? []).slice(0, 8).entries()) {
@@ -32800,15 +32802,28 @@ function animationFromExpert(out, source) {
 			});
 		}
 		if (!say && !actions.length && !st.go) continue;
+		const lines = code ? /^\s*(\d+)\s*(?:[-–]\s*(\d+))?\s*$/.exec(String(st.line ?? "")) : null;
+		const mark = [
+			"underline",
+			"circle",
+			"point"
+		].includes(String(st.mark ?? "")) ? st.mark : null;
+		const line = lines ? {
+			from: Number(lines[1]),
+			to: Number(lines[2] ?? lines[1]),
+			...mark ? { mark } : {}
+		} : null;
 		steps.push({
 			say,
 			actions,
 			...st.speaker ? { speaker: text(st.speaker) } : {},
 			...st.save && ID.test(st.save) ? { save: st.save } : {},
-			...st.go && ID.test(st.go) ? { go: st.go } : {}
+			...st.go && ID.test(st.go) ? { go: st.go } : {},
+			...line && line.from >= 1 && line.to >= line.from ? { line } : {}
 		});
 	}
 	const layout = out.layout === "row" ? "row" : "column";
+	const coded = !!code && steps.some((s) => s.line);
 	return {
 		animation: {
 			...out.title ? { title: text(out.title, 80) } : {},
@@ -32818,7 +32833,8 @@ function animationFromExpert(out, source) {
 				align: "start",
 				items
 			},
-			steps
+			steps,
+			...coded ? { code } : {}
 		},
 		problems
 	};
@@ -33542,19 +33558,41 @@ var NOTEBOOK_ICON = "<svg viewBox=\"0 0 16 16\" width=\"14\" height=\"14\" aria-
 * surface's own voice while its frames play. The overlay goes when the presentation ends or is closed; nothing it
 * shows touches the lesson's diagram, Visual Cue, the code or the run.
 */
+/** The most lines of code sent with an ask. */
+var MAX_CODE_LINES$1 = 220;
+/**
+* The code panel follows an animation that does its code's lines (presenter.ts listens): step i's lines brought into
+* view and marked as it plays, the pointer on them for the steps that matter most; `null` takes the mark away.
+*/
+var ANIM_CODE_EVENT = "algebench:animcode";
+function followCode(plan, i) {
+	if (!plan.code) return;
+	const line = plan.steps[i]?.line;
+	window.dispatchEvent(new CustomEvent(ANIM_CODE_EVENT, { detail: line ? {
+		path: plan.code.path,
+		from: line.from,
+		to: line.to,
+		mark: line.mark ?? ""
+	} : null }));
+}
 /** Ask for an animation and plan it: the plan, or why there is none. Asked once per ask (a replay reuses it). */
 async function requestAnimation(ask) {
+	const code = ask.code?.lines.length ? {
+		path: ask.code.path,
+		text: [ask.code.path, ...ask.code.lines.slice(0, MAX_CODE_LINES$1).map((l, i) => `${i + 1}: ${l}`)].join("\n").slice(0, 15e3)
+	} : null;
 	try {
 		const out = await invokeExpert("structure_animation", {
 			topic: ask.topic.slice(0, 1e3),
 			context: (ask.context ?? "").slice(0, 8e3),
-			...ask.structure && typeof ask.structure === "object" ? { structure: ask.structure } : {}
+			...ask.structure && typeof ask.structure === "object" ? { structure: ask.structure } : {},
+			...code ? { code: code.text } : {}
 		});
 		if (!out.result) return {
 			plan: null,
 			reason: out.reason ?? "No animation came back."
 		};
-		const { animation, problems } = animationFromExpert(out.result, ask.structure);
+		const { animation, problems } = animationFromExpert(out.result, ask.structure, code ? { path: code.path } : void 0);
 		const plan = planAnimation(animation);
 		plan.problems.unshift(...problems);
 		if (plan.problems.length) console.info("[animation] problems", plan.problems);
@@ -33926,6 +33964,7 @@ function openAnimationOverlay(container, plan, place, opts = {}) {
 		unask();
 		openCards.delete(shownCard);
 		window.removeEventListener(DOCK_EVENT, paintDock);
+		followCode(plan, -1);
 		if (docked === card) {
 			docked = null;
 			dockHost?.hide();
@@ -33963,6 +34002,7 @@ function openAnimationOverlay(container, plan, place, opts = {}) {
 		at = i + 1 < plan.steps.length ? i + 1 : 0;
 		paintPlay();
 		showCaption(st.say);
+		followCode(plan, i);
 		hush();
 		if (voiceOn && st.say && window.algebenchSpeakText) {
 			player.speaking = true;
@@ -33981,6 +34021,7 @@ function openAnimationOverlay(container, plan, place, opts = {}) {
 		hush();
 		stage.show(d - 1);
 		at = d;
+		followCode(plan, d - 1);
 		showCaption(plan.steps[d - 1]?.say ?? "");
 		paintPlay();
 	});
@@ -34165,6 +34206,7 @@ async function replayAnimation(o) {
 			if (!c.live(r)) return;
 			c.reached(r, i);
 			const s = steps[i];
+			followCode(o.stage.plan, i);
 			setCaption(cap, s.say);
 			const next = steps[i + 1]?.say;
 			if (next && c.voice) window.algebenchPrepareSpeech?.(next);
@@ -34187,6 +34229,7 @@ async function replayAnimation(o) {
 			await Promise.all([o.stage.play(i), said]);
 			muted = null;
 		}
+		followCode(o.stage.plan, -1);
 		c.finish(r);
 	} finally {
 		window.removeEventListener("algebench:voice", other);
@@ -34310,10 +34353,12 @@ async function playAnimation(o, say, alive) {
 	for (const [i, s] of steps.entries()) {
 		if (!c.live(r) || !alive()) return;
 		c.reached(r, i);
+		followCode(o.stage.plan, i);
 		if (!c.voice) setCaption(cap, s.say);
 		const words = !s.say ? null : c.voice ? say(s.say, s.speaker, steps[i + 1]?.say) : new Promise((res) => window.setTimeout(res, Math.min(6e3, 900 + s.say.split(/\s+/).length * 280)));
 		await Promise.all([o.stage.play(i), words]);
 	}
+	followCode(o.stage.plan, -1);
 	c.finish(r);
 }
 /** A diagram's shapes in a line each (id, kind, label, first values): enough for a presenter to ask for an animation
@@ -35463,6 +35508,9 @@ var presentCode = () => "auto";
 /** The reader's setting, except while the code is fullscreen: the view is hidden then, so only the code is pointed at. */
 var presentCodeSetting = () => codeIsFullscreen ? "only" : presentCode();
 var codeForPresenter = () => presenterCode();
+var animationMark = () => {};
+/** Mark the lines an animation's step does (an animation following this code), or take the mark away. */
+var markAnimationLines = (lines) => animationMark(lines);
 var structureHooks = null;
 /** The file whose structure diagram is on screen now (the Code panel open on its Structure tab); '' when none is. */
 var shownStructurePath = () => structureHooks?.shown() ?? "";
@@ -35703,6 +35751,10 @@ function setupCodePanel() {
 					caption ? `The diagram's caption: ${caption}` : "",
 					`Code (${file.path}):\n${file.source.slice(0, 3e3)}`
 				].filter(Boolean).join("\n"),
+				code: {
+					path: file.path,
+					lines: file.source.split("\n")
+				},
 				structure: diagram
 			});
 			animPending.remove();
@@ -38015,6 +38067,16 @@ function setupCodePanel() {
 		} : null;
 	};
 	shownPath = () => selected && body.offsetParent && document.getElementById("scene-dock-panel")?.classList.contains("open") ? selected.path : "";
+	let marked = null;
+	animationMark = (lines) => {
+		marked = lines;
+		body.querySelectorAll(".code-anim-line").forEach((el) => el.classList.remove("code-anim-line"));
+		if (!lines || selected?.path !== lines.path) return;
+		for (let n = lines.from; n <= lines.to; n++) body.querySelector(`.code-line[data-line="${n}"]`)?.classList.add("code-anim-line");
+	};
+	new MutationObserver(() => {
+		if (marked && !body.querySelector(".code-anim-line")) animationMark(marked);
+	}).observe(body, { childList: true });
 	revealLines = async (path, from, to) => {
 		const file = files.find((f) => f.path === path);
 		const dock = document.getElementById("scene-dock"), panel = document.getElementById("scene-dock-panel");
@@ -40918,6 +40980,14 @@ function structTargets() {
 		about: `structure diagram of ${s.path}: ${t.about}`
 	}));
 }
+/** The code an animation may follow: the file the Code panel has (running or open), its lines; none without code. */
+function animationCode() {
+	const c = codeForPresenter();
+	return c ? {
+		path: c.path,
+		lines: c.lines
+	} : null;
+}
 /** The code's lines, as targets: the file executing now (round the running line, when it is long). */
 function codeTargets() {
 	const code = codeForPresenter();
@@ -41054,7 +41124,8 @@ async function presentQuestion(question, { joinHistory = true, narrating = false
 		for (const b of steps) if (b.animate?.trim()) b._anim = requestAnimation({
 			topic: b.animate,
 			context: animationContext(question, b.say),
-			structure: codeView()?.file.structure
+			structure: codeView()?.file.structure,
+			code: animationCode()
 		});
 		const said = transcript(body, await playBeats(steps, body, r, (beats) => {
 			heard = beats;
@@ -41283,7 +41354,67 @@ function onCodeFile(el) {
 	el.dataset.codePath = codePath;
 }
 var presenterOn = () => document.getElementById("presenter-toggle-btn")?.getAttribute("aria-pressed") === "true";
+/**
+* An animation that does the code's lines (animation-present.ts `followCode`): each step's lines brought into view in
+* the code panel and marked while it plays, and for the steps that matter most, the pointer goes to them and shows
+* them. A step on no line takes the mark away.
+*/
+var animCodeRun = 0;
+/** The underlines an animation's step drew on its lines: they stay until the next step. */
+var animUnderlines = [];
+function followAnimationCode() {
+	const clear = () => {
+		for (const u of animUnderlines) u.remove();
+		animUnderlines = [];
+	};
+	window.addEventListener(ANIM_CODE_EVENT, (e) => {
+		const d = e.detail, n = ++animCodeRun;
+		clear();
+		if (!d) {
+			markAnimationLines(null);
+			return;
+		}
+		revealCodeLines(d.path, d.from, d.to).then(async (ok) => {
+			if (!ok || n !== animCodeRun) return;
+			markAnimationLines(d);
+			if (!d.mark) return;
+			const rows = Array.from({ length: d.to - d.from + 1 }, (_, k) => document.querySelector(`#dock-tab-code .code-source .code-line[data-line="${d.from + k}"] code`)).filter((x) => !!x).map((x) => inkRect(x)).filter((r) => r.width);
+			if (!rows.length) return;
+			const live = () => n === animCodeRun;
+			const draw = async (r, shape) => {
+				const g = markGeometry(r, shape);
+				const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+				svg.setAttribute("class", `ai-pointer-ring ai-mark-${shape} on ai-on-code`);
+				svg.setAttribute("aria-hidden", "true");
+				svg.dataset.codePath = d.path;
+				svg.style.left = `${g.left}px`;
+				svg.style.top = `${g.top}px`;
+				svg.setAttribute("width", String(g.w));
+				svg.setAttribute("height", String(g.h));
+				document.body.append(svg);
+				animUnderlines.push(svg);
+				for (const d0 of g.strokes) {
+					const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+					path.setAttribute("pathLength", "1");
+					path.setAttribute("d", d0);
+					svg.append(path);
+					if (live()) await pointerTrace(path, live);
+				}
+			};
+			if (d.mark === "underline") {
+				for (const r of rows.slice(0, 3)) if (live()) await draw(r, "underline");
+			} else if (d.mark === "circle") {
+				const x0 = Math.min(...rows.map((r) => r.left)), y0 = Math.min(...rows.map((r) => r.top)), x1 = Math.max(...rows.map((r) => r.right)), y1 = Math.max(...rows.map((r) => r.bottom));
+				await draw(new DOMRect(x0, y0, x1 - x0, y1 - y0), "circle");
+			} else await pointerTo(rows[0].left + Math.min(rows[0].width, 160) / 2, rows[0].top + rows[0].height / 2);
+			window.setTimeout(() => {
+				if (live()) pointerDone();
+			}, 900);
+		});
+	});
+}
 function setupPresenter() {
+	followAnimationCode();
 	const btn = document.getElementById("presenter-toggle-btn");
 	if (!btn) return;
 	let on = true;
@@ -41356,7 +41487,8 @@ async function animateBeat(beat, body, r, speaker) {
 	const got = await (beat._anim ??= requestAnimation({
 		topic: beat.animate,
 		context: animationContext("", beat.say),
-		structure: codeView()?.file.structure
+		structure: codeView()?.file.structure,
+		code: animationCode()
 	}));
 	alive(r);
 	const host = document.getElementById("viewport");

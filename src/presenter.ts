@@ -32,9 +32,9 @@ import { labelAskMessage } from '/annotation-layout.js';
 import { LINKS, SHAPES, edgePoint, hullAround, layoutDrawing, shapeStroke, smoothPath, type DrawSpec, type Drawing, type Laid, type Point, type Rect } from '/drawing-layout.js';
 import type { Element as LessonElement, Scene } from '/types/lesson.js';
 import { markGeometry, ringRadii } from '/ink-marks.js';
-import { codeForPresenter, codeView, revealCodeLines, shownCodePath, presentCodeSetting, revealStructure, shownStructurePath, structureForPresenter, structureFullscreen } from '/code-panel.js';
+import { codeForPresenter, codeView, markAnimationLines, revealCodeLines, shownCodePath, presentCodeSetting, revealStructure, shownStructurePath, structureForPresenter, structureFullscreen } from '/code-panel.js';
 import { structureRect, structureTargets } from '/structure/ask.js';
-import { animationPlaceNow, openAnimationOverlay, placeInView, playAnimation, requestAnimation, structureSummary, type AnimationOverlay } from '/structure/animation-present.js';
+import { ANIM_CODE_EVENT, animationPlaceNow, openAnimationOverlay, placeInView, playAnimation, requestAnimation, structureSummary, type AnimationOverlay, type AnimCodeDetail } from '/structure/animation-present.js';
 import type { Plan } from '/structure/animation.js';
 export { presentCodeSetting };
 /** The Code panel has code a walk-through can point at (a file open, running or not). */
@@ -1860,6 +1860,12 @@ function structTargets(): Target[] {
     return structureTargets(s.rendered).map(t => ({ref: `struct:${t.address}`, about: `structure diagram of ${s.path}: ${t.about}`}));
 }
 
+/** The code an animation may follow: the file the Code panel has (running or open), its lines; none without code. */
+function animationCode(): {path: string; lines: string[]} | null {
+    const c = codeForPresenter();
+    return c ? {path: c.path, lines: c.lines} : null;
+}
+
 /** The code's lines, as targets: the file executing now (round the running line, when it is long). */
 function codeTargets(): Target[] {
     const code = codeForPresenter();
@@ -1970,7 +1976,7 @@ export async function presentQuestion(question: string, {joinHistory = true, nar
         // The presenter muted: its beats are the lead's, who stands in for it (and so in a replay).
         steps = withLead(narrating ? out.result.steps.map(b => ({...b, frame: -1, slider: ''})) : out.result.steps, start.cast);
         // Animations asked for now, while the first beats play, so each is ready by its beat.
-        for (const b of steps) if (b.animate?.trim()) b._anim = requestAnimation({topic: b.animate, context: animationContext(question, b.say), structure: codeView()?.file.structure});
+        for (const b of steps) if (b.animate?.trim()) b._anim = requestAnimation({topic: b.animate, context: animationContext(question, b.say), structure: codeView()?.file.structure, code: animationCode()});
         const said = transcript(body, await playBeats(steps, body, r, beats => { heard = beats;onProgress?.(transcript(body, beats)); }, start.cast));
         addReplay(body, steps, start);
         if (joinHistory) window.algebenchRecordChatTurn?.(question, said);
@@ -2190,7 +2196,55 @@ function onCodeFile(el: HTMLElement | SVGElement) { el.classList.add('ai-on-code
 
 export const presenterOn = () => document.getElementById('presenter-toggle-btn')?.getAttribute('aria-pressed') === 'true';
 
+/**
+ * An animation that does the code's lines (animation-present.ts `followCode`): each step's lines brought into view in
+ * the code panel and marked while it plays, and for the steps that matter most, the pointer goes to them and shows
+ * them. A step on no line takes the mark away.
+ */
+let animCodeRun = 0;
+/** The underlines an animation's step drew on its lines: they stay until the next step. */
+let animUnderlines: SVGSVGElement[] = [];
+function followAnimationCode(): void {
+    const clear = () => { for (const u of animUnderlines) u.remove();animUnderlines = []; };
+    window.addEventListener(ANIM_CODE_EVENT, e => {
+        const d = (e as CustomEvent<AnimCodeDetail | null>).detail, n = ++animCodeRun;
+        clear();
+        if (!d) { markAnimationLines(null);return; }
+        void revealCodeLines(d.path, d.from, d.to).then(async ok => {
+            if (!ok || n !== animCodeRun) return;
+            markAnimationLines(d);
+            if (!d.mark) return;
+            const rows = Array.from({length: d.to - d.from + 1}, (_, k) => document.querySelector<HTMLElement>(`#dock-tab-code .code-source .code-line[data-line="${d.from + k}"] code`))
+                .filter((x): x is HTMLElement => !!x).map(x => inkRect(x)).filter(r => r.width);
+            if (!rows.length) return;
+            const live = () => n === animCodeRun;
+            // A mark drawn stroke by stroke, the hand tracing it as it goes; it stays until the next step.
+            const draw = async (r: DOMRect, shape: 'underline' | 'circle') => {
+                const g = markGeometry(r, shape);
+                const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+                svg.setAttribute('class', `ai-pointer-ring ai-mark-${shape} on ai-on-code`);svg.setAttribute('aria-hidden', 'true');
+                svg.dataset.codePath = d.path;   // gone while the panel shows another file
+                svg.style.left = `${g.left}px`;svg.style.top = `${g.top}px`;svg.setAttribute('width', String(g.w));svg.setAttribute('height', String(g.h));
+                document.body.append(svg);animUnderlines.push(svg);
+                for (const d0 of g.strokes) {
+                    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                    path.setAttribute('pathLength', '1');path.setAttribute('d', d0);svg.append(path);
+                    if (live()) await pointerTrace(path, live);
+                }
+            };
+            if (d.mark === 'underline') { for (const r of rows.slice(0, 3)) if (live()) await draw(r, 'underline'); }
+            else if (d.mark === 'circle') {
+                // One ring round the block's lines.
+                const x0 = Math.min(...rows.map(r => r.left)), y0 = Math.min(...rows.map(r => r.top)), x1 = Math.max(...rows.map(r => r.right)), y1 = Math.max(...rows.map(r => r.bottom));
+                await draw(new DOMRect(x0, y0, x1 - x0, y1 - y0), 'circle');
+            } else await pointerTo(rows[0]!.left + Math.min(rows[0]!.width, 160) / 2, rows[0]!.top + rows[0]!.height / 2);
+            window.setTimeout(() => { if (live()) pointerDone(); }, 900);
+        });
+    });
+}
+
 export function setupPresenter(): void {
+    followAnimationCode();
     const btn = document.getElementById('presenter-toggle-btn');
     if (!btn) return;
     // On by default: only turning it off is remembered.
@@ -2242,7 +2296,7 @@ function animationContext(question: string, said: string): string {
 
 /** Play a beat's animation over the view, each of its steps said into the walk-through's message in the beat's voice. */
 async function animateBeat(beat: Beat, body: HTMLElement, r: number, speaker: Participant | null | undefined): Promise<void> {
-    const got = await (beat._anim ??= requestAnimation({topic: beat.animate!, context: animationContext('', beat.say), structure: codeView()?.file.structure}));
+    const got = await (beat._anim ??= requestAnimation({topic: beat.animate!, context: animationContext('', beat.say), structure: codeView()?.file.structure, code: animationCode()}));
     alive(r);
     const host = document.getElementById('viewport');
     if (!got.plan || !host) { if (got.reason) console.info('[animation]', got.reason);return; }
