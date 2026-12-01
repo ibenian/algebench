@@ -3926,6 +3926,63 @@
         {"line": 11, "col": 11, "endCol": 21, "text": "The window is full: it holds `k` numbers."},
         {"line": 12, "col": 23, "endCol": 34, "text": "The value at the front: the maximum of this window."}
       ],
+      "structure": {
+        "title": "max_sliding_window(nums, 3): a bigger value clears the back of the deque",
+        "gap": "lg",
+        "given": ["nums"],
+        "items": [
+          {
+            "kind": "array",
+            "id": "nums",
+            "label": "nums",
+            "labelAt": "left",
+            "items": [1, 3, -1, -3, 5, 3, 6, 7]
+          },
+          {
+            "kind": "deque",
+            "id": "dq",
+            "label": "dq (index: value)",
+            "labelAt": "left",
+            "items": [
+              {"id": "d1", "value": "1: 3", "tone": "warn"},
+              {"id": "d2", "value": "2: -1", "tone": "warn"},
+              {"id": "d3", "value": "3: -3", "tone": "warn"}
+            ]
+          },
+          {
+            "kind": "array",
+            "id": "out",
+            "label": "out",
+            "labelAt": "left",
+            "indices": false,
+            "items": [
+              {"id": "o0", "value": 3},
+              {"id": "o1", "value": 3},
+              {"id": "o2", "value": 5, "tone": "good"}
+            ]
+          }
+        ],
+        "pointers": [
+          {"id": "i", "to": "nums.4", "label": "i = 4: x = 5", "side": "top", "tone": "accent"}
+        ],
+        "ranges": [
+          {"id": "window", "from": "nums.2", "to": "nums.4", "label": "window of 3", "side": "bottom", "style": "bracket", "tone": "info"}
+        ],
+        "links": [
+          {
+            "id": "pops",
+            "from": "nums.4",
+            "to": ["dq.d1", "dq.d2", "dq.d3"],
+            "line": "dotted",
+            "tone": "warn",
+            "label": "5 ≥ them: pop"
+          }
+        ],
+        "highlights": [
+          {"targets": "nums.4", "tone": "accent"}
+        ],
+        "caption": "5 is at least 3, -1, -3: they can never be a window's max again, so they pop. 5 joins the back and is the max."
+      },
       "locations": [
         {"line": 4, "scene": "monotonic-queue", "step": "run", "snapshot": 0, "label": "Max of every window (monotonic queue) · The deque holds indices whose values decrease from front to back. The front is always the window maximum."},
         {"line": 5, "scene": "monotonic-queue", "step": "run", "snapshot": 1, "label": "Max of every window (monotonic queue) · Index 0: 1 enters the window nums[0..0]."},

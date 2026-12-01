@@ -2913,8 +2913,51 @@ ${MD_TAIL}
 })();
 
 // ── Monotonic queue ──
+/**
+ * The Structure diagram: the moment a big value arrives and clears the back of the deque. nums with the current
+ * window bracketed; the deque of indices still candidates (front first, values never increasing), the ones the new
+ * value pops marked; the window maxima so far, the new one at the end.
+ */
+const MONOTONIC_QUEUE_DIAGRAM = (() => {
+    const {nums, k} = IN.monoQueue;
+    // Run to the index that pops the most off the back (the first such): the deque as it stands when it arrives.
+    let dq: number[] = [], out: number[] = [], best = {i: -1, pops: 0, before: [] as number[], out: [] as number[]};
+    nums.forEach((x, i) => {
+        const before = [...dq];
+        let pops = 0;
+        while (dq.length && nums[dq.at(-1)!]! <= x) { dq.pop();pops++; }
+        dq.push(i);
+        if (dq[0]! <= i - k) dq.shift();
+        if (pops > best.pops) best = {i, pops, before, out: [...out]};
+        if (i >= k - 1) out.push(nums[dq[0]!]!);
+    });
+    const {i, before} = best, x = nums[i]!;
+    const popped = before.filter(j => nums[j]! <= x), stays = before.filter(j => nums[j]! > x);
+    const maxima = [...best.out, i >= k - 1 ? (stays.length ? nums[stays[0]!]! : x) : null].filter((v): v is number => v !== null);
+    const cell = (j: number) => `${j}: ${nums[j]}`;
+    return {
+        title: `max_sliding_window(nums, ${k}): a bigger value clears the back of the deque`,
+        gap: 'lg',
+        // Visual Cue: the input shows from the start; the deque and the maxima appear as the code builds them.
+        given: ['nums'],
+        items: [
+            { kind: 'array', id: 'nums', label: 'nums', labelAt: 'left', items: nums },
+            // Front first: indices still candidates for some window's max; their values never increase front to back.
+            { kind: 'deque', id: 'dq', label: 'dq (index: value)', labelAt: 'left', items: before.map(j => ({
+                id: `d${j}`, value: cell(j), ...(popped.includes(j) ? { tone: 'warn' } : {}) })) },
+            { kind: 'array', id: 'out', label: 'out', labelAt: 'left', indices: false, items: maxima.map((v, n) => ({
+                id: `o${n}`, value: v, ...(n === maxima.length - 1 ? { tone: 'good' } : {}) })) },
+        ],
+        pointers: [{ id: 'i', to: `nums.${i}`, label: `i = ${i}: x = ${x}`, side: 'top', tone: 'accent' }],
+        ranges: i >= k - 1 ? [{ id: 'window', from: `nums.${i - k + 1}`, to: `nums.${i}`, label: `window of ${k}`, side: 'bottom', style: 'bracket', tone: 'info' }] : [],
+        links: popped.length ? [{ id: 'pops', from: `nums.${i}`, to: popped.map(j => `dq.d${j}`), line: 'dotted', tone: 'warn', label: `${x} ≥ them: pop` }] : [],
+        highlights: [{ targets: `nums.${i}`, tone: 'accent' }],
+        // (A caption holds at most 160 characters.)
+        caption: `${x} is at least ${popped.map(j => nums[j]).join(', ')}: they can never be a window's max again, so they pop. ${x} joins the back and is the max.`,
+    };
+})();
 pattern({
-    id: 'monotonic-queue', title: 'Max of every window (monotonic queue)', file: 'monotonic_queue.py', source: MONOTONIC_QUEUE_SOURCE,
+    id: 'monotonic-queue', title: 'Max of every window (monotonic queue)', file: 'monotonic_queue.py', source: MONOTONIC_QUEUE_SOURCE, structure: MONOTONIC_QUEUE_DIAGRAM,
     runTitle: 'Max of every window of k (max_sliding_window)',
     input: { nums: IN.monoQueue.nums, k: IN.monoQueue.k }, trace: monotonicQueueTrace(IN.monoQueue.nums, IN.monoQueue.k),
     sections: [
