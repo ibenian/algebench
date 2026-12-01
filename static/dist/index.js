@@ -48728,8 +48728,43 @@ async function goToSource(s) {
 	if (s.code) await revealCodeLines(s.code.path, s.code.from ?? 1, s.code.to ?? s.code.from ?? 1);
 	else if (s.concept) await openConcept(s.concept, "popup");
 }
+var SCOPE_KEY = "algebench.notebookScope";
+var scopeChoice = "graph";
+try {
+	const v = localStorage.getItem(SCOPE_KEY);
+	if (v === "lesson" || v === "global" || v === "graph") scopeChoice = v;
+} catch {}
+function setScopeChoice(c) {
+	scopeChoice = c;
+	try {
+		localStorage.setItem(SCOPE_KEY, c);
+	} catch {}
+	if (c === "global") ensureGlobalKnowledge();
+	emit();
+}
+var globalAsked = false;
+/** Every lesson's concepts, loaded once (on demand: a page opens with only its lesson's); the scope repaints when they come. */
+function ensureGlobalKnowledge() {
+	if (globalAsked) return;
+	globalAsked = true;
+	loadGlobalKnowledge().then(() => window.dispatchEvent(new CustomEvent("algebench:kgchange")), () => {
+		globalAsked = false;
+	});
+}
 /** What Next question explores, and why: shown in the notebook so the student knows how to change it. */
 function scopeInfo(max = 40) {
+	const lessonIds = () => (state.lessonSpec?.knowledgeGraph?.concepts ?? []).map((c) => String(c.id ?? "")).filter(Boolean);
+	const choice = scopeChoice;
+	if (choice === "global") ensureGlobalKnowledge();
+	if (choice !== "graph") {
+		const all = choice === "lesson" ? [...new Set(lessonIds())] : [...knowledgeStore.allNodes()].map((n) => n.id);
+		return {
+			ids: all.slice(0, max),
+			omitted: Math.max(0, all.length - max),
+			choice,
+			source: all.length ? choice : "none"
+		};
+	}
 	let ids = [], info = { source: "none" };
 	try {
 		const view = activeKnowledgeView();
@@ -48774,25 +48809,39 @@ function scopeInfo(max = 40) {
 		}
 	} catch {}
 	if (!ids.length) {
-		ids = (state.lessonSpec?.knowledgeGraph?.concepts ?? []).map((c) => String(c.id ?? "")).filter(Boolean);
-		if (ids.length) info = { source: "lesson" };
+		ids = lessonIds();
+		if (ids.length) info = {
+			source: "lesson",
+			fallback: true
+		};
 	}
 	const all = [...new Set(ids)];
 	return {
 		ids: all.slice(0, max),
 		omitted: Math.max(0, all.length - max),
+		choice,
 		...info
 	};
 }
 var conceptLabel = (id) => String(knowledgeStore.getNode(id)?.data.label ?? id);
 function explorationScope(max = 40) {
-	const { ids } = scopeInfo(max);
+	const info = scopeInfo(max);
+	let ids = info.ids;
+	if (scopeChoice !== "graph" && info.omitted) {
+		const all = [...scopeInfo(Infinity).ids];
+		for (let i = all.length - 1; i > 0; i--) {
+			const j = Math.floor(Math.random() * (i + 1));
+			[all[i], all[j]] = [all[j], all[i]];
+		}
+		ids = all.slice(0, max);
+	}
+	const text = fitLines(ids.map((id) => {
+		const d = knowledgeStore.getNode(id)?.data;
+		return `${id}: ${d?.label ?? id}${d?.definition ? ` - ${String(d.definition).replace(/\s+/g, " ").slice(0, 160)}` : ""}`;
+	}), 7500, "first", 260);
 	return {
 		ids,
-		text: fitLines(ids.map((id) => {
-			const d = knowledgeStore.getNode(id)?.data;
-			return `${id}: ${d?.label ?? id}${d?.definition ? ` - ${String(d.definition).replace(/\s+/g, " ").slice(0, 160)}` : ""}`;
-		}), 7500, "first", 260)
+		text
 	};
 }
 var progressQueue = Promise.resolve();
@@ -48847,6 +48896,7 @@ var visualOf = (shapes, owner, animation) => {
 function nextQuestion(opts = {}) {
 	return run$1("question", "Writing the next question…", async () => {
 		const nb = await ensureNotebook();
+		if (scopeChoice === "global") await loadGlobalKnowledge().catch(() => void 0);
 		const scope = explorationScope();
 		const seen = [...new Set(nb.cells.flatMap((c) => c.type === "question" ? c.question.concepts : []))];
 		const ids = scope.ids.length ? scope.ids : seen;
@@ -48911,6 +48961,7 @@ function explain(text, opts = {}) {
 			source: currentSource()
 		});
 		const nb = await ensureNotebook();
+		if (scopeChoice === "global") await loadGlobalKnowledge().catch(() => void 0);
 		const scope = explorationScope();
 		const r = await call("notebook_explain", {
 			question: text.slice(0, 2e3),
@@ -49212,11 +49263,12 @@ function scopeLabel(s) {
 	if (s.mode === "route" && s.stops?.length) return `route ${s.stops.map((x) => x.label).join(" → ")} (${n})`;
 	if (s.mode === "selection" && s.focus && s.selected) return `${s.focus.label} · ${s.selected.label}${n > 2 ? ` +${n - 2}` : ""}`;
 	if (s.focus) return `${s.focus.label}${n > 1 ? ` +${n - 1}` : ""}`;
-	return s.source === "lesson" ? `this lesson's ${n} concepts` : `${n} concepts`;
+	return s.source === "global" ? `all lessons (${n} concepts)` : s.source === "lesson" ? `this lesson's ${n} concepts` : `${n} concepts`;
 }
 function paintScope() {
 	const s = scopeInfo();
 	const key = JSON.stringify([
+		s.choice,
 		s.source,
 		s.mode,
 		s.focus?.id,
@@ -49263,10 +49315,60 @@ function toggleScope() {
 		document.removeEventListener("keydown", key, true);
 	};
 }
+/** The three scopes the popup offers. */
+var SCOPE_CHOICES = [
+	[
+		"lesson",
+		"Concepts in this lesson",
+		"Local scope"
+	],
+	[
+		"global",
+		"Concepts in all lessons",
+		"Global scope"
+	],
+	[
+		"graph",
+		"Only concepts selected in the Knowledge Graph",
+		""
+	]
+];
 function fillScope(pop) {
 	const s = scopeInfo();
+	pop.replaceChildren(h("div", "nb-scope-heading", "Scope"));
+	const choices = h("div", "nb-scope-choices");
+	choices.setAttribute("role", "radiogroup");
+	choices.setAttribute("aria-label", "Scope");
+	for (const [value, label, note] of SCOPE_CHOICES) {
+		const row = h("label", "nb-scope-choice");
+		const input = h("input");
+		input.type = "radio";
+		input.name = "nb-scope-choice";
+		input.value = value;
+		input.checked = s.choice === value;
+		input.addEventListener("change", () => {
+			if (input.checked) {
+				setScopeChoice(value);
+				scopeKey = "";
+				paintScope();
+			}
+		});
+		row.append(input, h("span", "", label));
+		if (note) row.append(h("span", "nb-scope-note", `(${note})`));
+		if (value === "graph") row.append(button$2("nb-link", "Open it", "Open the Knowledge Graph, to select concepts there", (e) => {
+			e.preventDefault();
+			if (s.focus) openConcept(s.focus.id, "popup");
+			else toggleGlobalExplorer();
+		}));
+		choices.append(row);
+	}
+	pop.append(choices);
+	if (s.choice !== "graph") {
+		scopeConcepts(pop, s, s.source === "global" ? `Every lesson's concepts (${s.ids.length + s.omitted}); each question draws on a fresh sample of ${s.ids.length}.` : s.source === "lesson" ? `All of this lesson's concepts (${s.ids.length + s.omitted})${s.omitted ? `; each question draws on a fresh sample of ${s.ids.length}` : ""}.` : "No concepts here: questions come from what you ask for and what the notebook holds.");
+		return;
+	}
 	const graph = s.graph?.lesson ? "the lesson's Knowledge Graph" : "the Knowledge Graph";
-	const why = s.source === "graph" ? s.mode === "route" ? `The route picked in ${graph}${s.stops?.length ? `, **${s.stops.map((x) => x.label).join(" → ")}**,` : ""} and every concept along it${s.focus ? `, with the focus, **${s.focus.label}**` : ""}.` : s.mode === "selection" ? `The focus in ${graph}, **${s.focus?.label ?? ""}**, with the concept selected there${s.selected ? `, **${s.selected.label}**,` : ""} and the concepts highlighted around it.` : s.mode === "focus" ? `The focus in ${graph}: **${s.focus?.label ?? ""}**${s.graph?.lesson && !s.graph.open ? " (it follows the lesson as you move through its steps)" : ""}.` : `What ${graph} shows (it has no focus).` : s.source === "lesson" ? "All of this lesson's concepts (no Knowledge Graph view to narrow them)." : "No concepts: questions come from what you ask for and what the notebook holds.";
+	const why = s.source === "graph" ? s.mode === "route" ? `The route picked in ${graph}${s.stops?.length ? `, **${s.stops.map((x) => x.label).join(" → ")}**,` : ""} and every concept along it${s.focus ? `, with the focus, **${s.focus.label}**` : ""}.` : s.mode === "selection" ? `The focus in ${graph}, **${s.focus?.label ?? ""}**, with the concept selected there${s.selected ? `, **${s.selected.label}**,` : ""} and the concepts highlighted around it.` : s.mode === "focus" ? `The focus in ${graph}: **${s.focus?.label ?? ""}**${s.graph?.lesson && !s.graph.open ? " (it follows the lesson as you move through its steps)" : ""}.` : `What ${graph} shows (it has no focus).` : s.source === "lesson" ? "Nothing is selected in the Knowledge Graph yet, so this lesson's concepts stand in. Select concepts there to narrow it." : "No concepts: questions come from what you ask for and what the notebook holds.";
 	const how = [
 		"- **Click a concept** in the Knowledge Graph: it and the concepts highlighted around it join the focus.",
 		"- **Shift- or ⌘-click concepts** to pick a route: every concept along it joins.",
@@ -49274,7 +49376,11 @@ function fillScope(pop) {
 		"- **Focus another concept**, or **move** to another step: the focus follows.",
 		"- **Ask in the chat** for a topic (\"quiz me on prefix sums\"): your words steer the next question."
 	].join("\n");
-	pop.replaceChildren();
+	scopeConcepts(pop, s, why);
+	pop.append(h("div", "nb-scope-title", "To change it"), markdown(how));
+}
+/** What Next question explores now, and its concepts with how far the student has got with each. */
+function scopeConcepts(pop, s, why) {
 	pop.append(h("div", "nb-scope-title", "Next question explores"), markdown(why));
 	const list = h("div", "nb-scope-list");
 	pop.append(list);
@@ -49288,15 +49394,10 @@ function fillScope(pop) {
 			chip.append(m);
 			return chip;
 		}));
-		if (s.omitted) list.append(h("span", "nb-scope-more", `+${s.omitted} more not sent`));
+		if (s.omitted) list.append(h("span", "nb-scope-more", s.choice === "graph" ? `+${s.omitted} more not sent` : `+${s.omitted} more, sampled in turn`));
 	};
 	draw(/* @__PURE__ */ new Map());
 	conceptProgress(s.ids).then(draw, () => void 0);
-	pop.append(h("div", "nb-scope-title", "To change it"), markdown(how));
-	pop.append(button$2("nb-link", "🔗 Open the Knowledge Graph", "Open the Knowledge Graph on this scope's concept", () => {
-		if (s.focus) openConcept(s.focus.id, "popup");
-		else toggleGlobalExplorer();
-	}));
 }
 var SPEAKER_SVG = "<svg viewBox=\"0 0 24 24\" fill=\"currentColor\" width=\"13\" height=\"13\" aria-hidden=\"true\"><path d=\"M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z\"/></svg>";
 /** The notebook's own spoken words ("Question.", "Not quite.") in the learner's language: rendered once and kept. */

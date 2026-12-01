@@ -10,7 +10,7 @@ import { lessonId, lessonTitle } from '/lesson-id.js';
 import { captureViewState, applyViewState } from '/view-state-bridge.js';
 import { pushView } from '/nav-history.js';
 import type { ViewState } from '/view-state.js';
-import { activeKnowledgeView, knowledgeStore, openConcept } from '/graph-explorer/knowledge-app.js';
+import { activeKnowledgeView, knowledgeStore, loadGlobalKnowledge, openConcept } from '/graph-explorer/knowledge-app.js';
 import { revealCodeLines } from '/code-panel.js';
 import { shownAnimation } from '/structure/animation-present.js';
 import { shownDiagram } from '/structure/ask-message.js';
@@ -157,11 +157,39 @@ export async function goToSource(s: SourceRef): Promise<void> {
 
 // ── Scope and progress ──
 
-/** The subject area: the Knowledge Graph's visible concepts when it is open, else the lesson's concepts. */
+/**
+ * Which concepts Next question draws from, chosen in the scope popup (kept per viewer): this lesson's (Local), every
+ * lesson's (Global), or only what is selected in the Knowledge Graph (its focus, a selection, a route).
+ */
+export type ScopeChoice = 'lesson' | 'global' | 'graph';
+const SCOPE_KEY = 'algebench.notebookScope';
+let scopeChoice: ScopeChoice = 'graph';
+try { const v = localStorage.getItem(SCOPE_KEY);if (v === 'lesson' || v === 'global' || v === 'graph') scopeChoice = v; } catch { /* the default */ }
+export const scopeChoiceNow = (): ScopeChoice => scopeChoice;
+export function setScopeChoice(c: ScopeChoice): void {
+    scopeChoice = c;
+    try { localStorage.setItem(SCOPE_KEY, c); } catch { /* not kept */ }
+    if (c === 'global') ensureGlobalKnowledge();
+    emit();
+}
+
+let globalAsked = false;
+/** Every lesson's concepts, loaded once (on demand: a page opens with only its lesson's); the scope repaints when they come. */
+function ensureGlobalKnowledge(): void {
+    if (globalAsked) return;
+    globalAsked = true;
+    void loadGlobalKnowledge().then(() => window.dispatchEvent(new CustomEvent('algebench:kgchange')), () => { globalAsked = false; });
+}
+
+/** The subject area, as chosen (`ScopeChoice`). */
 export interface ScopeInfo {
     ids: string[];
-    /** Where it comes from: the Knowledge Graph's view, the lesson's concepts, or nothing (direction and notebook only). */
-    source: 'graph' | 'lesson' | 'none';
+    choice: ScopeChoice;
+    /** Where it comes from: the Knowledge Graph's selection, the lesson's concepts, every lesson's, or nothing
+     *  (direction and notebook only). */
+    source: 'graph' | 'lesson' | 'global' | 'none';
+    /** Knowledge Graph chosen, nothing selected there: the lesson's concepts stand in. */
+    fallback?: boolean;
     /** The graph's focus (the concept the view is centred on), when it has one. */
     focus?: {id: string; label: string};
     /** The concept selected in the graph (not the focus): it and the concepts highlighted around it join the scope. */
@@ -179,7 +207,15 @@ export interface ScopeInfo {
 
 /** What Next question explores, and why: shown in the notebook so the student knows how to change it. */
 export function scopeInfo(max = 40): ScopeInfo {
-    let ids: string[] = [], info: Omit<ScopeInfo, 'ids' | 'omitted'> = {source: 'none'};
+    const lessonIds = () => ((state.lessonSpec as {knowledgeGraph?: {concepts?: {id?: unknown}[]}} | null)?.knowledgeGraph?.concepts ?? [])
+        .map(c => String(c.id ?? '')).filter(Boolean);
+    const choice = scopeChoice;
+    if (choice === 'global') ensureGlobalKnowledge();
+    if (choice !== 'graph') {
+        const all = choice === 'lesson' ? [...new Set(lessonIds())] : [...knowledgeStore.allNodes()].map(n => n.id);
+        return {ids: all.slice(0, max), omitted: Math.max(0, all.length - max), choice, source: all.length ? choice : 'none'};
+    }
+    let ids: string[] = [], info: Omit<ScopeInfo, 'ids' | 'omitted' | 'choice'> = {source: 'none'};
     try {
         // The graph says it: its focus always; a concept selected besides it, with the concepts highlighted around it
         // (its links lit, to concepts on screen); a selection dropped (back to the focus), the focus alone.
@@ -206,17 +242,26 @@ export function scopeInfo(max = 40): ScopeInfo {
         }
     } catch { /* no graph */ }
     if (!ids.length) {
-        ids = ((state.lessonSpec as {knowledgeGraph?: {concepts?: {id?: unknown}[]}} | null)?.knowledgeGraph?.concepts ?? []).map(c => String(c.id ?? '')).filter(Boolean);
-        if (ids.length) info = {source: 'lesson'};
+        // Nothing selected in the graph: the lesson's concepts stand in (said so in the popup).
+        ids = lessonIds();
+        if (ids.length) info = {source: 'lesson', fallback: true};
     }
     const all = [...new Set(ids)];
-    return {ids: all.slice(0, max), omitted: Math.max(0, all.length - max), ...info};
+    return {ids: all.slice(0, max), omitted: Math.max(0, all.length - max), choice, ...info};
 }
 
 export const conceptLabel = (id: string): string => String(knowledgeStore.getNode(id)?.data.label ?? id);
 
 export function explorationScope(max = 40): {ids: string[]; text: string} {
-    const {ids} = scopeInfo(max);
+    const info = scopeInfo(max);
+    let ids = info.ids;
+    // A lesson's or every lesson's concepts, more than can be sent: a fresh sample of them each time, so questions range
+    // across all of them.
+    if (scopeChoice !== 'graph' && info.omitted) {
+        const all = [...scopeInfo(Infinity).ids];
+        for (let i = all.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1));[all[i], all[j]] = [all[j]!, all[i]!]; }
+        ids = all.slice(0, max);
+    }
     const text = fitLines(ids.map(id => {
         const d = knowledgeStore.getNode(id)?.data;
         return `${id}: ${d?.label ?? id}${d?.definition ? ` - ${String(d.definition).replace(/\s+/g, ' ').slice(0, 160)}` : ''}`;
@@ -282,6 +327,7 @@ interface QuestionReply { question: {kind: Question['kind']; prompt: string; opt
 export function nextQuestion(opts: {direction?: string; kind?: 'any' | Question['kind']; focus?: string} = {}): Promise<Cell | null> {
     return run('question', 'Writing the next question…', async () => {
         const nb = await ensureNotebook();
+        if (scopeChoice === 'global') await loadGlobalKnowledge().catch(() => undefined);
         const scope = explorationScope();
         const seen = [...new Set(nb.cells.flatMap(c => c.type === 'question' ? c.question.concepts : []))];
         const ids = scope.ids.length ? scope.ids : seen;
@@ -317,6 +363,7 @@ export function explain(text: string, opts: {form?: 'explanation' | 'card'; reco
     return run('explain', form === 'card' ? 'Making the card…' : 'Explaining…', async () => {
         if (form === 'explanation' && opts.record !== false) await addCell({type: 'student', text: text.slice(0, 2000), source: currentSource()});
         const nb = await ensureNotebook();
+        if (scopeChoice === 'global') await loadGlobalKnowledge().catch(() => undefined);
         const scope = explorationScope();
         const r = await call<ExplainReply>('notebook_explain', {question: text.slice(0, 2000), form, focus: (opts.focus ?? '').slice(0, 4000), working_context: workingContextText(nb), scope: scope.text, scope_ids: scope.ids});
         const diagram = visualFromShapes(shapesByOwner(r.shapes ?? []).get('explanation') ?? []).diagram;
