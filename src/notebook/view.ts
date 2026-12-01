@@ -18,7 +18,7 @@ import { saidLines } from '/said-lines.js';
 import type { ConceptProgress } from './progress.js';
 import { openConcept, toggleGlobalExplorer } from '/graph-explorer/knowledge-app.js';
 import {
-    NOTEBOOK_EVENT, NOTEBOOK_SHOW_EVENT, activeNotebook, animateCell, busyOps, clearNotebookError, createNotebook, deleteNotebook, goToSource,
+    NOTEBOOK_EVENT, NOTEBOOK_SHOW_EVENT, activeNotebook, animateCell, busyOps, clearNotebookError, closeNotebook, createNotebook, deleteNotebook, goToSource,
     conceptLabel, conceptProgress, scopeInfo, setScopeChoice, type ScopeChoice, type ScopeInfo, initNotebooks, listNotebooks, nextQuestion, notebookError, openNotebook, removeCell, renameActive, resetAnswer, setWorking, submitAnswer,
     learningObjective, setLearningObjective,
 } from './ops.js';
@@ -600,6 +600,8 @@ function togglePicker(): void {
     actions.append(button('nb-link', '+ New', 'A new notebook', () => ask('Name the new notebook', 'Create', name => void createNotebook(name), {field: ''})));
     if (nb) {
         actions.append(button('nb-link', 'Rename', 'Rename this notebook', () => ask('Rename the notebook', 'Save', name => void renameActive(name), {field: nb.name})),
+            // Put it away (kept in the list): the next thing added starts a new notebook.
+            button('nb-link', 'Close', 'Close this notebook: it stays in the list, and the next item you add starts a new one', () => { void closeNotebook();close(); }),
             button('nb-link nb-danger', 'Delete', 'Delete this notebook', () => ask(`Delete "${nb.name}" and its ${nb.cells.length} cells? This cannot be undone.`,
                 'Delete', () => void deleteNotebook(nb.id), {danger: true})));
     }
@@ -683,8 +685,17 @@ function cellMenu(c: Cell, nb: Notebook): HTMLElement {
     const animatable = (c.type === 'question' && c.evaluation && !c.evaluation.visual?.animation) || c.type === 'text' || c.type === 'card' || c.type === 'diagram';
     if (animatable) items.append(item('Animate', 'An animated explanation of this', () => void animateCell(c.id)));
     if (c.source) items.append(item('Go to source', 'Back to where this came from', () => void goToSource(c.source!)));
-    items.append(item('Delete', 'Delete this cell', () => void removeCell(c.id)));
-    document.addEventListener('click', e => { if (!wrap.contains(e.target as Node)) items.hidden = true; });
+    // Asked first, in place of the menu (the app's panes don't support confirm()): Delete, or Cancel back to the menu.
+    const confirmRow = h('div', 'nb-menu-confirm');confirmRow.hidden = true;
+    const back = () => { confirmRow.hidden = true;for (const x of items.children) if (x !== confirmRow) (x as HTMLElement).hidden = false; };
+    confirmRow.append(h('span', 'nb-menu-confirm-label', 'Delete this cell? This cannot be undone.'),
+        button('nb-menu-item nb-danger', 'Delete', 'Delete this cell', () => { items.hidden = true;back();void removeCell(c.id); }),
+        button('nb-menu-item', 'Cancel', 'Keep this cell', () => { items.hidden = true;back(); }));
+    items.append(button('nb-menu-item nb-danger', 'Delete', 'Delete this cell', () => {
+        for (const x of items.children) (x as HTMLElement).hidden = x !== confirmRow;
+        confirmRow.hidden = false;
+    }), confirmRow);
+    document.addEventListener('click', e => { if (!wrap.contains(e.target as Node)) { items.hidden = true;back(); } });
     wrap.append(btn, items);
     return wrap;
 }

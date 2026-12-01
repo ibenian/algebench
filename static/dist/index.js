@@ -48865,6 +48865,11 @@ async function openNotebook(id) {
 	remember(nb.id);
 	emit();
 }
+async function closeNotebook() {
+	active$2 = null;
+	remember(null);
+	emit();
+}
 async function deleteNotebook(id) {
 	await store$1.delete(id);
 	if (active$2?.id === id) {
@@ -50160,7 +50165,10 @@ function togglePicker() {
 		input?.select();
 	};
 	actions.append(button$2("nb-link", "+ New", "A new notebook", () => ask("Name the new notebook", "Create", (name) => void createNotebook(name), { field: "" })));
-	if (nb) actions.append(button$2("nb-link", "Rename", "Rename this notebook", () => ask("Rename the notebook", "Save", (name) => void renameActive(name), { field: nb.name })), button$2("nb-link nb-danger", "Delete", "Delete this notebook", () => ask(`Delete "${nb.name}" and its ${nb.cells.length} cells? This cannot be undone.`, "Delete", () => void deleteNotebook(nb.id), { danger: true })));
+	if (nb) actions.append(button$2("nb-link", "Rename", "Rename this notebook", () => ask("Rename the notebook", "Save", (name) => void renameActive(name), { field: nb.name })), button$2("nb-link", "Close", "Close this notebook: it stays in the list, and the next item you add starts a new one", () => {
+		closeNotebook();
+		close();
+	}), button$2("nb-link nb-danger", "Delete", "Delete this notebook", () => ask(`Delete "${nb.name}" and its ${nb.cells.length} cells? This cannot be undone.`, "Delete", () => void deleteNotebook(nb.id), { danger: true })));
 	let all = [];
 	const fill = () => {
 		items.replaceChildren(...searchNotebooks(all, search.value).map((n) => {
@@ -50266,9 +50274,29 @@ function cellMenu(c, nb) {
 	if (c.id !== nb.workingCellId) items.append(item("Set as working cell", "Explore from here: the chat and the next question read from this cell on", () => void makeWorking(c.id)));
 	if (c.type === "question" && c.evaluation && !c.evaluation.visual?.animation || c.type === "text" || c.type === "card" || c.type === "diagram") items.append(item("Animate", "An animated explanation of this", () => void animateCell(c.id)));
 	if (c.source) items.append(item("Go to source", "Back to where this came from", () => void goToSource(c.source)));
-	items.append(item("Delete", "Delete this cell", () => void removeCell(c.id)));
+	const confirmRow = h("div", "nb-menu-confirm");
+	confirmRow.hidden = true;
+	const back = () => {
+		confirmRow.hidden = true;
+		for (const x of items.children) if (x !== confirmRow) x.hidden = false;
+	};
+	confirmRow.append(h("span", "nb-menu-confirm-label", "Delete this cell? This cannot be undone."), button$2("nb-menu-item nb-danger", "Delete", "Delete this cell", () => {
+		items.hidden = true;
+		back();
+		removeCell(c.id);
+	}), button$2("nb-menu-item", "Cancel", "Keep this cell", () => {
+		items.hidden = true;
+		back();
+	}));
+	items.append(button$2("nb-menu-item nb-danger", "Delete", "Delete this cell", () => {
+		for (const x of items.children) x.hidden = x !== confirmRow;
+		confirmRow.hidden = false;
+	}), confirmRow);
 	document.addEventListener("click", (e) => {
-		if (!wrap.contains(e.target)) items.hidden = true;
+		if (!wrap.contains(e.target)) {
+			items.hidden = true;
+			back();
+		}
 	});
 	wrap.append(btn, items);
 	return wrap;
