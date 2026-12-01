@@ -35854,11 +35854,14 @@ function setupCodePanel() {
 	const illustrateBtn = document.createElement("button");
 	illustrateBtn.type = "button";
 	illustrateBtn.className = "code-animate-btn code-illustrate-btn";
-	const ILLUSTRATE_TITLE = "Illustrate this code: a new cheat-sheet illustration of its key idea, made now and added to this tab";
+	const ILLUSTRATE_TITLE = "Illustrate: a new cheat-sheet illustration, of what you ask for or of the code's key idea, made now and added to this tab";
 	illustrateBtn.textContent = "✦ Illustrate";
 	illustrateBtn.title = ILLUSTRATE_TITLE;
 	let illustrating = false;
-	illustrateBtn.addEventListener("click", () => void (async () => {
+	illustrateBtn.addEventListener("click", () => {
+		if (selected && !illustrating) openPromptRow(illustrateBtn, "✦ Illustrate", "What should it show? (optional: empty draws the key idea)", (ask) => illustrate(ask));
+	});
+	const illustrate = (ask) => void (async () => {
 		const file = selected;
 		if (!file || illustrating) return;
 		illustrating = true;
@@ -35880,7 +35883,7 @@ function setupCodePanel() {
 		const scene = state.lessonSpec?.scenes?.[state.currentSceneIndex];
 		try {
 			const made = await requestDiagram({
-				topic: `A cheat-sheet illustration of ${file.path}: the one idea that makes this code work, drawn on its own data structures at the moment that matters most${file.structure ? ", a different point from the lesson's own diagram" : ""}.`,
+				topic: ask ? `${ask} (an illustration for ${file.path}: use its own data structures and names where they fit)` : `A cheat-sheet illustration of ${file.path}: the one idea that makes this code work, drawn on its own data structures at the moment that matters most${file.structure ? ", a different point from the lesson's own diagram" : ""}.`,
 				context: [`Lesson: ${state.lessonSpec?.title ?? ""}`, `Scene: ${scene?.title ?? ""}`].join("\n"),
 				code: {
 					path: file.path,
@@ -35902,11 +35905,71 @@ function setupCodePanel() {
 			illustrating = false;
 			illustrateBtn.disabled = false;
 		}
-	})());
+	})();
 	structTools.append(structCopy, structJsonBtn, structKeep, animateBtn, illustrateBtn);
 	topSwitch.append(structTools);
 	let animating = false;
-	animateBtn.addEventListener("click", () => void (async () => {
+	/**
+	* The Illustration tab's ask, in place at its top (for ✦ Illustrate and 🎬 Animate): an optional prompt, made with
+	* Enter or the button, Escape or × to cancel. Clicking the same button again closes it.
+	*/
+	let promptRow = null;
+	function openPromptRow(by, go, placeholder, run) {
+		const same = promptRow?.by === by;
+		promptRow?.el.remove();
+		promptRow = null;
+		if (same) return;
+		const row = document.createElement("div");
+		row.className = "code-illustrate-ask";
+		const input = document.createElement("input");
+		input.type = "text";
+		input.className = "code-illustrate-input";
+		input.placeholder = placeholder;
+		input.setAttribute("aria-label", placeholder);
+		const goBtn = document.createElement("button");
+		goBtn.type = "button";
+		goBtn.className = "code-animate-btn";
+		goBtn.textContent = go;
+		const cancel = document.createElement("button");
+		cancel.type = "button";
+		cancel.className = "code-copy-btn";
+		cancel.textContent = "×";
+		cancel.title = "Cancel";
+		cancel.setAttribute("aria-label", "Cancel");
+		const close = () => {
+			row.remove();
+			if (promptRow?.el === row) promptRow = null;
+		};
+		goBtn.addEventListener("click", () => {
+			const ask = input.value.trim();
+			close();
+			run(ask);
+		});
+		cancel.addEventListener("click", close);
+		input.addEventListener("keydown", (e) => {
+			if (e.key === "Enter") {
+				e.preventDefault();
+				goBtn.click();
+			}
+			if (e.key === "Escape") {
+				e.preventDefault();
+				e.stopPropagation();
+				close();
+			}
+		});
+		row.append(input, goBtn, cancel);
+		structPane.prepend(row);
+		structPane.scrollTop = 0;
+		input.focus();
+		promptRow = {
+			el: row,
+			by
+		};
+	}
+	animateBtn.addEventListener("click", () => {
+		if (selected?.structure && !animating) openPromptRow(animateBtn, "🎬 Animate", "What should it animate? (optional: empty dry-runs the key operations)", (ask) => animate(ask));
+	});
+	const animate = (ask) => void (async () => {
 		const file = selected, diagram = file?.structure, host = document.getElementById("viewport");
 		if (animating || !file || !diagram || !host) return;
 		animating = true;
@@ -35923,7 +35986,7 @@ function setupCodePanel() {
 		const caption = diagram.caption;
 		try {
 			const got = await requestAnimation({
-				topic: `Animate how ${file.path} works on the data structures of its diagram: a short dry run of its key operations on a small example, the step that matters most first.`,
+				topic: ask ? `Animate this: ${ask} (for ${file.path}, on the data structures of its diagram where they fit)` : `Animate how ${file.path} works on the data structures of its diagram: a short dry run of its key operations on a small example, the step that matters most first.`,
 				context: [
 					`Lesson: ${state.lessonSpec?.title ?? ""}`,
 					`Scene: ${scene?.title ?? ""}`,
@@ -35955,7 +36018,7 @@ function setupCodePanel() {
 				paintTop();
 			}
 		}
-	})());
+	})();
 	structureHooks = {
 		get() {
 			if (!selected?.structure) return null;

@@ -795,6 +795,10 @@ about the lesson, the scene, the step, the values on screen or the run (explain,
 how, what next, key points, show me, compare, what happens if, even "as a list"), call `present_walkthrough` with the
 request, made self-contained, and write at most one short sentence yourself. Reply in text ONLY for: a greeting or
 small talk, a question about the app itself, or when the user explicitly asks for a text answer. When unsure, present.
+One exception comes before all of this: a request for an ILLUSTRATION, a diagram, a picture, a sketch, a cheat sheet or
+"the structure of" something (create, draw, make, generate, show me one) calls `draw_diagram`, NOT
+`present_walkthrough`: it makes a static illustration as a card the user keeps (Illustration tab, notebook). Present
+only if they also ask to be walked through it.
 In a mode that lasts (quiz, interview, guide me, a question to check understanding, a role you are asked to play,
 thinking a problem through aloud), keep presenting every turn:
 call `present_walkthrough` to ask each question (give the exact question in `question` and say it must be asked, not
@@ -1046,7 +1050,9 @@ def build_system_prompt(context, agent_memory=None):
                      "instead of explaining in text, and write at most one short sentence yourself. The walk-through "
                      "can also type on a scratchpad over the view and draw arrows, so a request to write, show a "
                      "calculation or draw over the view (\"on the scratchpad\", \"write ... next to ...\") goes to "
-                     "`present_walkthrough` too, NOT `set_info_overlay`. Answer in text only what the view can't show.")
+                     "`present_walkthrough` too, NOT `set_info_overlay`. Answer in text only what the view can't show. "
+                     "Except: asked to create, draw or generate an illustration, a diagram, a sketch or a cheat sheet, "
+                     "call `draw_diagram`, not `present_walkthrough`.")
         st = runtime.get('structure') if isinstance(runtime.get('structure'), dict) else {}
         if st.get('visible') or st.get('available'):
             parts.append("- The walk-through can point at the code's structure diagram (`present_walkthrough` "

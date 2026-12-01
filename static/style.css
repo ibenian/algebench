@@ -7662,6 +7662,10 @@ body.dock-fullscreen #viewport { visibility: hidden; }
 .nb-cell.nb-flash { animation: nb-flash 1.6s ease-out; }
 .code-line.code-anim-line { background: color-mix(in srgb, var(--accent-color) 16%, transparent); box-shadow: inset 3px 0 0 var(--accent-color); }
 .code-copy-btn[hidden] { display: none; }
+.code-illustrate-ask { display: flex; align-items: center; gap: 6px; padding: 6px 4px 8px; border-bottom: 1px solid var(--border-color); margin-bottom: 6px; }
+.code-illustrate-input { flex: 1; min-width: 0; font: inherit; font-size: 12px; padding: 4px 8px; color: var(--text-color);
+    background: var(--input-bg, rgba(0,0,0,.2)); border: 1px solid var(--border-color); border-radius: 6px; }
+.code-illustrate-input:focus { outline: none; border-color: var(--accent-color); }
 .code-added-diagram { margin-top: 14px; padding-top: 8px; border-top: 1px dashed var(--border-color); }
 .code-added-head { display: flex; align-items: center; justify-content: space-between; font-size: 10.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--text-muted, #9aa3ad); margin-bottom: 4px; }
 .sv-diagram-card { border: 1px solid var(--border-color); border-radius: 10px; padding: 8px; background: color-mix(in srgb, var(--panel-bg) 80%, transparent); }

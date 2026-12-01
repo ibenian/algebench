@@ -323,10 +323,12 @@ export function setupCodePanel(): void {
     // ✦ Illustrate: a new illustration of this file made now (the structure_diagram expert, from the code and the lesson's
     // diagram), drawn under the others in this tab; the chat makes them on request too ("draw a diagram of …").
     const illustrateBtn=document.createElement('button');illustrateBtn.type='button';illustrateBtn.className='code-animate-btn code-illustrate-btn';
-    const ILLUSTRATE_TITLE='Illustrate this code: a new cheat-sheet illustration of its key idea, made now and added to this tab';
+    const ILLUSTRATE_TITLE='Illustrate: a new cheat-sheet illustration, of what you ask for or of the code\'s key idea, made now and added to this tab';
     illustrateBtn.textContent='✦ Illustrate';illustrateBtn.title=ILLUSTRATE_TITLE;
     let illustrating=false;
-    illustrateBtn.addEventListener('click',()=>void (async()=>{
+    // ✦ asks first, in place at the top of the tab: what it should show (optional; empty, the code's key idea).
+    illustrateBtn.addEventListener('click',()=>{if(selected&&!illustrating)openPromptRow(illustrateBtn,'✦ Illustrate','What should it show? (optional: empty draws the key idea)',ask=>illustrate(ask));});
+    const illustrate=(ask:string)=>void (async()=>{
         const file=selected;
         if(!file||illustrating)return;
         illustrating=true;illustrateBtn.disabled=true;
@@ -338,17 +340,43 @@ export function setupCodePanel(): void {
         const scene=state.lessonSpec?.scenes?.[state.currentSceneIndex] as {title?:string}|undefined;
         try{
             const made=await requestDiagram({
-                topic:`A cheat-sheet illustration of ${file.path}: the one idea that makes this code work, drawn on its own data structures at the moment that matters most${file.structure?', a different point from the lesson\'s own diagram':''}.`,
+                topic:ask?`${ask} (an illustration for ${file.path}: use its own data structures and names where they fit)`
+                    :`A cheat-sheet illustration of ${file.path}: the one idea that makes this code work, drawn on its own data structures at the moment that matters most${file.structure?', a different point from the lesson\'s own diagram':''}.`,
                 context:[`Lesson: ${state.lessonSpec?.title??''}`,`Scene: ${scene?.title??''}`].join('\n'),
                 code:{path:file.path,lines:file.source.split('\n')},structure:file.structure});
             if('reason' in made){label.textContent=`No illustration came back: ${made.reason}. Click ✦ Illustrate to try again.`;dots.remove();return;}
             pending.remove();
             window.dispatchEvent(new CustomEvent(ADD_DIAGRAM_EVENT,{detail:{path:file.path,diagram:made.diagram}}));
         }finally{illustrating=false;illustrateBtn.disabled=false;}
-    })());
+    })();
     structTools.append(structCopy,structJsonBtn,structKeep,animateBtn,illustrateBtn);topSwitch.append(structTools);
     let animating=false;
-    animateBtn.addEventListener('click',()=>void (async()=>{
+    /**
+     * The Illustration tab's ask, in place at its top (for ✦ Illustrate and 🎬 Animate): an optional prompt, made with
+     * Enter or the button, Escape or × to cancel. Clicking the same button again closes it.
+     */
+    let promptRow:{el:HTMLElement;by:HTMLButtonElement}|null=null;
+    function openPromptRow(by:HTMLButtonElement,go:string,placeholder:string,run:(ask:string)=>void){
+        const same=promptRow?.by===by;
+        promptRow?.el.remove();promptRow=null;
+        if(same)return;
+        const row=document.createElement('div');row.className='code-illustrate-ask';
+        const input=document.createElement('input');input.type='text';input.className='code-illustrate-input';input.placeholder=placeholder;input.setAttribute('aria-label',placeholder);
+        const goBtn=document.createElement('button');goBtn.type='button';goBtn.className='code-animate-btn';goBtn.textContent=go;
+        const cancel=document.createElement('button');cancel.type='button';cancel.className='code-copy-btn';cancel.textContent='×';cancel.title='Cancel';cancel.setAttribute('aria-label','Cancel');
+        const close=()=>{row.remove();if(promptRow?.el===row)promptRow=null;};
+        goBtn.addEventListener('click',()=>{const ask=input.value.trim();close();run(ask);});
+        cancel.addEventListener('click',close);
+        input.addEventListener('keydown',e=>{
+            if(e.key==='Enter'){e.preventDefault();goBtn.click();}
+            if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close();}
+        });
+        row.append(input,goBtn,cancel);
+        structPane.prepend(row);structPane.scrollTop=0;input.focus();
+        promptRow={el:row,by};
+    }
+    animateBtn.addEventListener('click',()=>{if(selected?.structure&&!animating)openPromptRow(animateBtn,'🎬 Animate','What should it animate? (optional: empty dry-runs the key operations)',ask=>animate(ask));});
+    const animate=(ask:string)=>void (async()=>{
         const file=selected,diagram=file?.structure,host=document.getElementById('viewport');
         if(animating||!file||!diagram||!host)return;
         animating=true;animateBtn.disabled=true;animEmpty.textContent=ANIM_EMPTY;
@@ -360,7 +388,8 @@ export function setupCodePanel(): void {
         const caption=(diagram as {caption?:string}).caption;
         try{
             const got=await requestAnimation({
-                topic:`Animate how ${file.path} works on the data structures of its diagram: a short dry run of its key operations on a small example, the step that matters most first.`,
+                topic:ask?`Animate this: ${ask} (for ${file.path}, on the data structures of its diagram where they fit)`
+                    :`Animate how ${file.path} works on the data structures of its diagram: a short dry run of its key operations on a small example, the step that matters most first.`,
                 context:[`Lesson: ${state.lessonSpec?.title??''}`,`Scene: ${scene?.title??''}`,caption?`The diagram's caption: ${caption}`:'',
                     `Code (${file.path}):\n${file.source.slice(0,3000)}`].filter(Boolean).join('\n'),
                 // Its lines, numbered: each step names the line it does, and the code follows the animation.
@@ -377,7 +406,7 @@ export function setupCodePanel(): void {
             dockAnimation(o);
             void replayAnimation(o);
         }finally{animating=false;animateBtn.disabled=false;if(animPending.isConnected){animPending.remove();paintTop();}}
-    })());
+    })();
     structureHooks={
         get(){
             if(!selected?.structure)return null;
