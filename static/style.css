@@ -6980,7 +6980,7 @@ body.cp-focus-mode #kg-layer { z-index: 9550; }   /* a graph opened from the sta
 .ai-spotlight-dim { fill: rgba(0, 0, 0, .55); }
 .ai-pointer-ring { position: fixed; z-index: 8999; pointer-events: none; overflow: visible; opacity: 0; }
 /* Marked, written or drawn on the code: hidden while the Code panel shows another file (presenter.ts watchCodeFile). */
-.ai-on-code.ai-code-away, .ai-on-structure.ai-structure-away { visibility: hidden !important; }
+.ai-on-code.ai-code-away, .ai-on-structure.ai-structure-away, .ai-off-screen { visibility: hidden !important; }
 /* With the code fullscreen over the view, what is drawn on or to the view is hidden (src/presenter.ts onViewRef). */
 body.dock-fullscreen .ai-on-view { visibility: hidden !important; }
 .ai-pointer-ring.on { opacity: 1; }

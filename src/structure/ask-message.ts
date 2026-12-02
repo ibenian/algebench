@@ -116,7 +116,9 @@ export function structureSummaryAsk(n: Normalized, shows: readonly string[], cap
     const seen = [...new Set(shows.map(s => s.trim()).filter(Boolean))].slice(0, 80);
     const said = caption.trim().slice(0, 400);
     const where = place.animation ? `the animation${title ? ` "${title}"` : ''} (${place.where})` : `the structure diagram${title ? ` "${title}"` : ''} of \`${place.path}\` (${place.where})`;
-    const display = place.animation ? 'Summarize this animation' : 'Summarize this structure diagram';
+    // Its title in the question the chat shows (and keeps): which one it was, among several.
+    const named = title ? ` "${String(title).slice(0, 80)}"` : '';
+    const display = place.animation ? `Summarize this animation${named}` : `Summarize this structure diagram${named}`;
     const context = [`The learner asks about ${where} as a whole.`,
         ...(seen.length ? [`It shows: ${seen.join(' · ')}`] : []),
         ...(said ? [`Its caption says: "${said}"`] : []),

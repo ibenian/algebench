@@ -31002,7 +31002,8 @@ function structureSummaryAsk(n, shows, caption, place, opts = {}) {
 	const seen = [...new Set(shows.map((s) => s.trim()).filter(Boolean))].slice(0, 80);
 	const said = caption.trim().slice(0, 400);
 	const where = place.animation ? `the animation${title ? ` "${title}"` : ""} (${place.where})` : `the structure diagram${title ? ` "${title}"` : ""} of \`${place.path}\` (${place.where})`;
-	const display = place.animation ? "Summarize this animation" : "Summarize this structure diagram";
+	const named = title ? ` "${String(title).slice(0, 80)}"` : "";
+	const display = place.animation ? `Summarize this animation${named}` : `Summarize this structure diagram${named}`;
 	const context = [
 		`The learner asks about ${where} as a whole.`,
 		...seen.length ? [`It shows: ${seen.join(" · ")}`] : [],
@@ -39718,10 +39719,34 @@ async function glide(x, y, r, ms) {
 	}
 }
 var ringShape = "circle";
+/** Which mark is up: a new one (drawRing) ends the following of the one before. */
+var ringRun = 0;
+/**
+* Keep the mark (and those with it) on what it marks after its beat too, while it stays up: as the view or a scrolled
+* pane moves it, and hidden while it is scrolled out of sight.
+*/
+function followRings(ref, part, mark) {
+	const mine = ringRun;
+	const tick = () => {
+		if (mine !== ringRun || !ring?.classList.contains("on")) return;
+		const rects = markRects(ref, part, mark);
+		const off = !rects.length;
+		for (const el of [
+			ring,
+			...moreRings,
+			...markLinks
+		]) el.classList.toggle("ai-off-screen", off);
+		if (!off) fitRings(rects);
+		requestAnimationFrame(tick);
+	};
+	requestAnimationFrame(tick);
+}
 /** Put a mark on `rect` in the beat's ink, not drawn yet (traceMark draws it); none for no rect. */
 function drawRing(rect, color = "", shape = "circle") {
 	ensurePointer();
 	if (!ring) return;
+	ringRun++;
+	ring.classList.remove("ai-off-screen");
 	for (const extra of [...moreRings, ...markLinks]) extra.remove();
 	moreRings = [];
 	markLinks = [];
@@ -40111,6 +40136,7 @@ async function holdPointer(ref, mark, r, done, color, part) {
 				await traceMark(r);
 				drawn = true;
 				since = 0;
+				followRings(ref, part, mark);
 				continue;
 			}
 			if (mark !== "point" && ring?.classList.contains("on")) fitRings(markRects(ref, part, mark));
@@ -40459,6 +40485,7 @@ function followAnchor(note, ref, side, w, h, at) {
 				note.style.top = `${p.y + dy}px`;
 			}
 		}
+		note.classList.toggle("ai-off-screen", !now);
 		requestAnimationFrame(tick);
 	};
 	requestAnimationFrame(tick);
@@ -40588,6 +40615,7 @@ async function drawArrow(from, to, r, fromNote = null, color = "", kind = "arrow
 			was = now;
 			shape();
 		}
+		svg.classList.toggle("ai-off-screen", !now);
 		requestAnimationFrame(follow);
 	};
 	requestAnimationFrame(follow);
@@ -50733,6 +50761,25 @@ function stopSpeaking$1() {
 	markSpeaking(null);
 	if (was) window.algebenchStopTTS?.();
 }
+/**
+* A cell going: whatever it is saying stops. Its words read aloud (or the run reading from it), and its animation card
+* playing on its own (its ▶): paused, so its words stop too.
+*/
+function silenceCell(id) {
+	const el = document.querySelector(`.nb-cell[data-cell="${id}"]`);
+	if (speakingId === id || playingCard && el?.contains(playingCard.el)) {
+		stopSpeaking$1();
+		return;
+	}
+	let paused = false;
+	el?.querySelectorAll(".sv-anim-play").forEach((b) => {
+		if (/pause/i.test(b.title || b.getAttribute("aria-label") || "")) {
+			b.click();
+			paused = true;
+		}
+	});
+	if (paused) window.algebenchStopTTS?.();
+}
 function setReadAloud(on) {
 	readAloud = on;
 	try {
@@ -51231,6 +51278,7 @@ function cellMenu(c, nb) {
 	confirmRow.append(h("span", "nb-menu-confirm-label", "Delete this cell? This cannot be undone."), button$2("nb-menu-item nb-danger", "Delete", "Delete this cell", () => {
 		items.hidden = true;
 		back();
+		silenceCell(c.id);
 		removeCell(c.id);
 	}), button$2("nb-menu-item", "Cancel", "Keep this cell", () => {
 		items.hidden = true;

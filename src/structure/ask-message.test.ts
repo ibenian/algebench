@@ -67,7 +67,7 @@ test('the caption is asked about as a whole, with where it is', () => {
 
 test('the title row asks for a summary of the whole diagram, from what shows and its caption', () => {
     const ask = structureSummaryAsk(n, ['seen', '2', '0', '2', 'in seen?'], ' One lookup instead of a second loop. ', place)!;
-    assert.equal(ask.display, 'Summarize this structure diagram');
+    assert.equal(ask.display, 'Summarize this structure diagram "Two Sum"');
     assert.match(ask.context, /the structure diagram "Two Sum" of `two_sum.py` \(the Code panel's Structure tab\) as a whole/);
     assert.match(ask.context, /It shows: seen · 2 · 0 · in seen\?/);
     assert.match(ask.context, /Its caption says: "One lookup instead of a second loop\."/);
@@ -75,5 +75,5 @@ test('the title row asks for a summary of the whole diagram, from what shows and
     // All of it shows: the diagram itself goes behind the question.
     const whole = structureSummaryAsk(n, ['seen'], '', place, {whole: true})!;
     assert.match(whole.context, /```json\n\{.*"seen".*"in seen\?".*\}\n```/s);
-    assert.equal(whole.display, 'Summarize this structure diagram');
+    assert.equal(whole.display, 'Summarize this structure diagram "Two Sum"');
 });

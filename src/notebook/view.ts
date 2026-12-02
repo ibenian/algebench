@@ -323,6 +323,20 @@ function stopSpeaking(): void {
     if (was) window.algebenchStopTTS?.();
 }
 
+/**
+ * A cell going: whatever it is saying stops. Its words read aloud (or the run reading from it), and its animation card
+ * playing on its own (its ▶): paused, so its words stop too.
+ */
+function silenceCell(id: string): void {
+    const el = document.querySelector<HTMLElement>(`.nb-cell[data-cell="${id}"]`);
+    if (speakingId === id || (playingCard && el?.contains(playingCard.el))) { stopSpeaking();return; }
+    let paused = false;
+    el?.querySelectorAll<HTMLButtonElement>('.sv-anim-play').forEach(b => {
+        if (/pause/i.test(b.title || b.getAttribute('aria-label') || '')) { b.click();paused = true; }
+    });
+    if (paused) window.algebenchStopTTS?.();
+}
+
 function setReadAloud(on: boolean): void {
     readAloud = on;
     try { localStorage.setItem(READ_KEY, on ? '1' : '0'); } catch { /* not kept */ }
@@ -730,7 +744,7 @@ function cellMenu(c: Cell, nb: Notebook): HTMLElement {
     const confirmRow = h('div', 'nb-menu-confirm');confirmRow.hidden = true;
     const back = () => { confirmRow.hidden = true;for (const x of items.children) if (x !== confirmRow) (x as HTMLElement).hidden = false; };
     confirmRow.append(h('span', 'nb-menu-confirm-label', 'Delete this cell? This cannot be undone.'),
-        button('nb-menu-item nb-danger', 'Delete', 'Delete this cell', () => { items.hidden = true;back();void removeCell(c.id); }),
+        button('nb-menu-item nb-danger', 'Delete', 'Delete this cell', () => { items.hidden = true;back();silenceCell(c.id);void removeCell(c.id); }),
         button('nb-menu-item', 'Cancel', 'Keep this cell', () => { items.hidden = true;back(); }));
     items.append(button('nb-menu-item nb-danger', 'Delete', 'Delete this cell', () => {
         for (const x of items.children) (x as HTMLElement).hidden = x !== confirmRow;

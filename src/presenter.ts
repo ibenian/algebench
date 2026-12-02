@@ -492,10 +492,29 @@ async function glide(x: number, y: number, r: number, ms?: number) {
 }
 
 let ringShape: MarkShape = 'circle';
+/** Which mark is up: a new one (drawRing) ends the following of the one before. */
+let ringRun = 0;
+/**
+ * Keep the mark (and those with it) on what it marks after its beat too, while it stays up: as the view or a scrolled
+ * pane moves it, and hidden while it is scrolled out of sight.
+ */
+function followRings(ref: string, part: string, mark: Beat['mark']) {
+    const mine = ringRun;
+    const tick = () => {
+        if (mine !== ringRun || !ring?.classList.contains('on')) return;
+        const rects = markRects(ref, part, mark);
+        const off = !rects.length;
+        for (const el of [ring, ...moreRings, ...markLinks]) el.classList.toggle('ai-off-screen', off);
+        if (!off) fitRings(rects);
+        requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+}
 /** Put a mark on `rect` in the beat's ink, not drawn yet (traceMark draws it); none for no rect. */
 function drawRing(rect: DOMRect | null, color = '', shape: MarkShape = 'circle') {
     ensurePointer();
     if (!ring) return;
+    ringRun++;ring.classList.remove('ai-off-screen');
     for (const extra of [...moreRings, ...markLinks]) extra.remove();
     moreRings = [];markLinks = [];
     if (!rect) { ring.classList.remove('on', 'drawn');if (!spotlightBeat) hideSpotlight();return; }
@@ -767,7 +786,9 @@ async function holdPointer(ref: string, mark: Beat['mark'], r: number, done: () 
                 if (ref.split('\n').some(x => isCode(x))) for (const el of [ring, ...moreRings, ...markLinks]) if (el) onCodeFile(el);
                 // So does one on the structure diagram while its tab isn't showing.
                 if (ref.split('\n').some(isStruct)) for (const el of [ring, ...moreRings, ...markLinks]) if (el) onStructure(el);
-                await traceMark(r);drawn = true;since = 0;continue;
+                await traceMark(r);drawn = true;since = 0;
+                followRings(ref, part, mark);
+                continue;
             }
             if (mark !== 'point' && ring?.classList.contains('on')) fitRings(markRects(ref, part, mark));
             since ||= performance.now();
@@ -1029,6 +1050,8 @@ function followAnchor(note: HTMLElement, ref: string, side: NoteSide, w: number,
             const p = besideAt(now, side, w, h), key = `${Math.round(p.x + dx)},${Math.round(p.y + dy)}`;
             if (key !== was) { was = key;note.style.left = `${p.x + dx}px`;note.style.top = `${p.y + dy}px`; }
         }
+        // What it is beside scrolled out of sight: gone until it is back.
+        note.classList.toggle('ai-off-screen', !now);
         requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
@@ -1107,6 +1130,8 @@ async function drawArrow(from: () => DOMRect | null, to: () => DOMRect | null, r
         if (!svg.isConnected) return;
         const f = from(), t = to(), now = f && t ? [f.left, f.top, f.width, f.height, t.left, t.top, t.width, t.height].map(Math.round).join() : '';
         if (now && now !== was) { was = now;shape(); }
+        // An end scrolled out of sight (a cell of an illustration scrolled off its tab): gone until it is back.
+        svg.classList.toggle('ai-off-screen', !now);
         requestAnimationFrame(follow);
     };
     requestAnimationFrame(follow);
