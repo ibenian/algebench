@@ -92,8 +92,9 @@ const BESIDE_COLS = 3;
 export interface Microfeedback {
     /** Plays them one after another; resolves when the last one's turn is done, or at once when stopped. Each stays
      *  marked on the code, its words beside it, for `LINGER_MS` more, while the review goes on. A cue is handed to
-     *  `reveal` in its turn, which says whether it can be seen: only then is it given its time. */
-    play(plan: readonly PlannedEvent[], reveal?: (id: string) => boolean): Promise<void>;
+     *  `reveal` in its turn, which says whether it can be seen: only then is it given its time, and `show` (the laser
+     *  pointer going to it) runs before the next plays. */
+    play(plan: readonly PlannedEvent[], reveal?: (id: string) => boolean, show?: (id: string) => Promise<void>): Promise<void>;
     /** Ends what is playing (the learner typed on): the review follows at once. What is shown stays, and follows the code. */
     stop(): void;
     /** Places what is shown again after the code changed (a line added above moves it); what is gone goes. */
@@ -181,7 +182,7 @@ export function createMicrofeedback(o: {stack: HTMLElement; editor: HTMLElement;
     new ResizeObserver(follow).observe(o.editor);
     return {
         get playing() { return !!wake; },
-        async play(plan, reveal) {
+        async play(plan, reveal, point) {
             const mine = ++run;
             for (const [i, e] of plan.entries()) {
                 if (mine !== run) {
@@ -192,7 +193,8 @@ export function createMicrofeedback(o: {stack: HTMLElement; editor: HTMLElement;
                 }
                 if (isCue(e)) {
                     // Seen appearing: its own soft chime (when speech is on), and its moment.
-                    if (reveal?.(e.cue)) { if (o.sound()) playChime('reveal');await wait(e.ms, mine); }
+                    // In turn: it lights up, the pointer goes to it, and only then the next.
+                    if (reveal?.(e.cue)) { if (o.sound()) playChime('reveal');await Promise.all([wait(e.ms, mine), point?.(e.cue)]); }
                     continue;
                 }
                 if (!show(e.achievement, e.ms)) continue;

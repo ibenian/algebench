@@ -24,7 +24,7 @@ import type { CodeToken } from '/code-highlight.js';
 import { invokeExpert } from '/expert-client.js';
 import { getLanguage, onLanguageChange } from '/language.js';
 import { saidLines } from '/said-lines.js';
-import { presenterOn, presenting, presentQuestion, stopPresenting, pointerTrace, pointerTo, pointerDone } from '/presenter.js';
+import { presenterOn, presenting, presentQuestion, stopPresenting, pointerTrace, pointerTo, pointerDone, pointerMark } from '/presenter.js';
 import { suppressChatWelcome } from '/chat.js';
 import { sceneHasCode, sceneRunsFile } from '/describe-problem.js';
 import { createPracticeStore } from '/practice-store.js';
@@ -40,7 +40,7 @@ import { elementIds, normalizeDiagram } from '/structure/model.js';
 import { scopeDiagram } from '/structure/scope.js';
 import { animationPlaceNow, bringBackAnimation, dockAnimation, dockedAnimation, openAnimationOverlay, pinnedAnimationsButton, placeInView, playAnimation, requestAnimation, structureSummary, type AnimationOverlay } from '/structure/animation-present.js';
 import type { Plan } from '/structure/animation.js';
-import { enableStructureAsk } from '/structure/ask.js';
+import { enableStructureAsk, structureRect } from '/structure/ask.js';
 import { registerStructureSurface } from '/structure/ask-message.js';
 import { createCompareView, describePart } from '/code-compare.js';
 import type { CompareMatch, CompareResult } from '/code-compare.js';
@@ -1167,11 +1167,28 @@ export function setupCodePractice(): void {
             const could = visualSeen() && visualMode() !== 'full' && !visualDone(), before = showing();
             paintVisual();
             return could && showing() > before;   // given its moment (and its chime) only when it can be seen appearing
-        });
+        }, pointAtCue);
+        pointerDone();
         if (attempt === mine && cues.some(c => pendingCues.has(c))) { for (const c of cues) pendingCues.delete(c);paintVisual(); }
         return wins;
     }
 
+    /** How long the laser pointer stays on an element just revealed, before the next reveal. */
+    const POINT_HOLD_MS = 900;
+    /**
+     * The laser pointer marks an element Visual Cue just revealed, while it lights up (view.ts `animate`): it loops
+     * round it (underlines a wide one), holds a moment, and the mark goes; the next reveal waits for it. Not while a presentation has the pointer, nor when the
+     * element isn't on screen.
+     */
+    async function pointAtCue(id: string) {
+        const r = visualOf()?.rendered;
+        if (!r || presenting() || !visualSeen()) return;
+        const at = structureRect(r, id);
+        if (!at || at.bottom < 0 || at.top > window.innerHeight || at.right < 0 || at.left > window.innerWidth) return;
+        // A wide, flat element (an array, a row of values) is underlined; anything else is looped round.
+        const shape = at.width > at.height * 2.5 ? 'underline' : 'circle';
+        await pointerMark(() => structureRect(r, id), shape, POINT_HOLD_MS);
+    }
     /**
      * Visual Cue (docs/visual-cue.md): the structure diagram of the code being typed (its Code panel file's), shown
      * as the attempt has revealed it. What to reveal is the expert's alone, named in its answer (`celebrate`); here it

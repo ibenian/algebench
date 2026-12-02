@@ -8,6 +8,7 @@ import {makeAiAskButton} from '/labels.js';
 import {ownerOf} from './layout.js';
 import {describe, elementOf, structureAsk, structureCaptionAsk, structureSummaryAsk, type StructurePlace} from './ask-message.js';
 import type {Rendered} from './view.js';
+import type {Shape} from './model.js';
 
 /** What a surface has drawn: a static diagram's view (view.ts `Rendered`), or an animation's frame now. */
 type Drawn = Pick<Rendered, 'normalized' | 'drawn'> & {layout: Rendered['layout']};
@@ -175,7 +176,20 @@ export function structureRect(r: Drawn, address: string): DOMRect | null {
             if (b.width || b.height) rs.push(b);
         }
     });
+    // A group draws nothing of its own (its members are addressed by their own ids): the box round its members.
+    if (!rs.length) {
+        const group = findShape(r.normalized.diagram?.root, address);
+        if (group?.kind === 'group') for (const item of group.items) { const b = structureRect(r, item.id);if (b) rs.push(b); }
+    }
     if (!rs.length) return null;
     const x0 = Math.min(...rs.map(b => b.left)), y0 = Math.min(...rs.map(b => b.top)), x1 = Math.max(...rs.map(b => b.right)), y1 = Math.max(...rs.map(b => b.bottom));
     return new DOMRect(x0, y0, x1 - x0, y1 - y0);
+}
+
+/** The shape with this id, anywhere in the diagram (a group's members included). */
+function findShape(at: Shape | undefined, id: string): Shape | null {
+    if (!at) return null;
+    if (at.id === id) return at;
+    if (at.kind === 'group') for (const item of at.items) { const hit = findShape(item, id);if (hit) return hit; }
+    return null;
 }

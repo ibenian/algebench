@@ -746,6 +746,28 @@ export async function pointerTrace(path: SVGPathElement, live: () => boolean) {
 export async function pointerTo(x: number, y: number) {
     try { await glide(x, y, run, 200); } catch (e) { if (!(e instanceof Stopped)) throw e; }
 }
+/**
+ * The pointer marks something on another surface (Visual Cue's newly revealed element): it draws `shape` round (or
+ * under) what `rect` gives, as a presenter's beat does, keeps it on it for `holdMs` (following it if it moves), and
+ * takes the mark away. Ends early, mark and all, if a presentation takes the pointer.
+ */
+export async function pointerMark(rect: () => DOMRect | null, shape: MarkShape = 'circle', holdMs = 900) {
+    const at = rect();
+    if (!at || playing) return;
+    const mine = run;
+    try {
+        drawRings([at], '', shape);
+        await traceMark(mine);
+        const t0 = performance.now();
+        while (performance.now() - t0 < holdMs) {
+            alive(mine);
+            const now = rect();
+            if (now) fitRings([now]);
+            await new Promise(res => { requestAnimationFrame(res);window.setTimeout(res, 60); });
+        }
+    } catch (e) { if (!(e instanceof Stopped)) throw e; }
+    if (run === mine && !playing) drawRing(null);
+}
 /** The hand has finished: it goes after a moment, as after a mark. */
 export function pointerDone() { restPointer(); }
 

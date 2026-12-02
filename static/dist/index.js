@@ -31279,9 +31279,26 @@ function structureRect(r, address) {
 			if (b.width || b.height) rs.push(b);
 		}
 	});
+	if (!rs.length) {
+		const group = findShape(r.normalized.diagram?.root, address);
+		if (group?.kind === "group") for (const item of group.items) {
+			const b = structureRect(r, item.id);
+			if (b) rs.push(b);
+		}
+	}
 	if (!rs.length) return null;
 	const x0 = Math.min(...rs.map((b) => b.left)), y0 = Math.min(...rs.map((b) => b.top)), x1 = Math.max(...rs.map((b) => b.right)), y1 = Math.max(...rs.map((b) => b.bottom));
 	return new DOMRect(x0, y0, x1 - x0, y1 - y0);
+}
+/** The shape with this id, anywhere in the diagram (a group's members included). */
+function findShape(at, id) {
+	if (!at) return null;
+	if (at.id === id) return at;
+	if (at.kind === "group") for (const item of at.items) {
+		const hit = findShape(item, id);
+		if (hit) return hit;
+	}
+	return null;
 }
 //#endregion
 //#region src/notebook/contribute.ts
@@ -40200,6 +40217,33 @@ async function pointerTo(x, y) {
 	} catch (e) {
 		if (!(e instanceof Stopped)) throw e;
 	}
+}
+/**
+* The pointer marks something on another surface (Visual Cue's newly revealed element): it draws `shape` round (or
+* under) what `rect` gives, as a presenter's beat does, keeps it on it for `holdMs` (following it if it moves), and
+* takes the mark away. Ends early, mark and all, if a presentation takes the pointer.
+*/
+async function pointerMark(rect, shape = "circle", holdMs = 900) {
+	const at = rect();
+	if (!at || playing) return;
+	const mine = run$2;
+	try {
+		drawRings([at], "", shape);
+		await traceMark(mine);
+		const t0 = performance.now();
+		while (performance.now() - t0 < holdMs) {
+			alive(mine);
+			const now = rect();
+			if (now) fitRings([now]);
+			await new Promise((res) => {
+				requestAnimationFrame(res);
+				window.setTimeout(res, 60);
+			});
+		}
+	} catch (e) {
+		if (!(e instanceof Stopped)) throw e;
+	}
+	if (run$2 === mine && !playing) drawRing(null);
 }
 /** The hand has finished: it goes after a moment, as after a mark. */
 function pointerDone() {
@@ -56753,7 +56797,7 @@ function createMicrofeedback(o) {
 		get playing() {
 			return !!wake;
 		},
-		async play(plan, reveal) {
+		async play(plan, reveal, point) {
 			const mine = ++run;
 			for (const [i, e] of plan.entries()) {
 				if (mine !== run) {
@@ -56763,7 +56807,7 @@ function createMicrofeedback(o) {
 				if (isCue(e)) {
 					if (reveal?.(e.cue)) {
 						if (o.sound()) playChime("reveal");
-						await wait(e.ms, mine);
+						await Promise.all([wait(e.ms, mine), point?.(e.cue)]);
 					}
 					continue;
 				}
@@ -58935,12 +58979,27 @@ function setupCodePractice() {
 			const could = visualSeen() && visualMode() !== "full" && !visualDone(), before = showing();
 			paintVisual();
 			return could && showing() > before;
-		});
+		}, pointAtCue);
+		pointerDone();
 		if (attempt === mine && cues.some((c) => pendingCues.has(c))) {
 			for (const c of cues) pendingCues.delete(c);
 			paintVisual();
 		}
 		return wins;
+	}
+	/** How long the laser pointer stays on an element just revealed, before the next reveal. */
+	const POINT_HOLD_MS = 900;
+	/**
+	* The laser pointer marks an element Visual Cue just revealed, while it lights up (view.ts `animate`): it loops
+	* round it (underlines a wide one), holds a moment, and the mark goes; the next reveal waits for it. Not while a presentation has the pointer, nor when the
+	* element isn't on screen.
+	*/
+	async function pointAtCue(id) {
+		const r = visualOf()?.rendered;
+		if (!r || presenting() || !visualSeen()) return;
+		const at = structureRect(r, id);
+		if (!at || at.bottom < 0 || at.top > window.innerHeight || at.right < 0 || at.left > window.innerWidth) return;
+		await pointerMark(() => structureRect(r, id), at.width > at.height * 2.5 ? "underline" : "circle", POINT_HOLD_MS);
 	}
 	/**
 	* Visual Cue (docs/visual-cue.md): the structure diagram of the code being typed (its Code panel file's), shown
