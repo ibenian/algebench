@@ -342,6 +342,20 @@
       ],
       "port": 5767,
       "autoPort": true
+    },
+    {
+      "name": "algorithm-optimization",
+      "runtimeExecutable": "./algebench",
+      "runtimeArgs": [
+        "scenes/draft/progressive-algorithm-optimization.json",
+        "--port",
+        "5768",
+        "--debug",
+        "--server-only",
+        "--skip-tour"
+      ],
+      "port": 5768,
+      "autoPort": true
     }
   ]
 }

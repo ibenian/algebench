@@ -102,10 +102,16 @@ export function primBounds(prims: Prim[], measure: Measure = estimateMeasure): R
     return b;
 }
 
+/** How far a shape's ranges and pointers reach past each of its sides. */
+type Margins = {top: number; bottom: number; left: number; right: number};
+/** The anchor of a shape's whole box (its label and note too), kept while laying out and dropped from the result. */
+const BOX = '#box';
+
 class Engine {
     readonly m: Measure;
     readonly joins = new Map<string, [string, string]>();
-    constructor(m: Measure) {this.m = m;}
+    readonly margins: Map<string, Margins>;
+    constructor(m: Measure, margins = new Map<string, Margins>()) {this.m = m;this.margins = margins;}
 
     textBox(text: string, size: number, cls: string, owner: string, anchor: 'start' | 'middle' | 'end' = 'middle'): Laid {
         const l = new Laid();
@@ -143,8 +149,17 @@ class Engine {
     /** A shape with its label above it and its note below; its address names the body alone. Whatever it draws that
      *  no element of it claimed is the shape's own (its frame, its dividers, its marks). */
     shape(s: Shape): Laid {
-        const l = this.labelled(s);
+        let l = this.labelled(s);
         stamp(l.prims, s.id);
+        if (!s.id) return l;
+        l.anchors.set(`${s.id}${BOX}`, {x: 0, y: 0, w: l.w, h: l.h});
+        // Room on the sides where the diagram's ranges and pointers reach past this shape, so its neighbours keep clear.
+        const m = this.margins.get(s.id);
+        if (m && (m.top || m.bottom || m.left || m.right)) {
+            const padded = new Laid().add(l, m.left, m.top);
+            padded.w = l.w + m.left + m.right;padded.h = l.h + m.top + m.bottom;
+            l = padded;
+        }
         return l;
     }
 
@@ -910,8 +925,58 @@ function spanOf(anchors: Map<string, Anchor>, from: string, to: string): Rect | 
 
 /** Lay out a whole diagram: shapes, then ranges and pointers beside them, highlights on them, links between them. */
 export function layoutDiagram(d: Diagram, measure: Measure = estimateMeasure): Layout {
-    const e = new Engine(measure);
+    // Lay out once, see how far each shape's ranges and pointers reach past it, then lay out again with that room
+    // reserved, so a label never runs into the next shape. A second measure settles the room to what is needed once
+    // nothing is in the way (the first one includes detours around neighbours).
+    let margins = new Map<string, Margins>(), out = placeAll(d, measure, margins);
+    for (let pass = 0; pass < 2; pass++) {
+        const next = out.reach;
+        if (sameMargins(next, margins)) break;
+        margins = next;out = placeAll(d, measure, margins);
+    }
+    return out.layout;
+}
+
+function sameMargins(a: Map<string, Margins>, b: Map<string, Margins>): boolean {
+    if (a.size !== b.size) return false;
+    for (const [k, m] of a) {
+        const n = b.get(k);
+        if (!n || (['top', 'bottom', 'left', 'right'] as const).some(s => Math.abs(m[s] - n[s]) > 0.5)) return false;
+    }
+    return true;
+}
+
+/** Every shape's id, for finding which shape an address points into. */
+function shapeIds(s: Shape, out: string[] = []): string[] {
+    if (s.id) out.push(s.id);
+    const visit = (v: unknown): void => {
+        if (Array.isArray(v)) v.forEach(visit);
+        else if (v && typeof v === 'object') {
+            if ('kind' in v && 'id' in v && typeof (v as {kind: unknown}).kind === 'string') shapeIds(v as Shape, out);
+            else Object.values(v).forEach(visit);
+        }
+    };
+    for (const [k, v] of Object.entries(s)) if (k !== 'id') visit(v);
+    return out;
+}
+
+function placeAll(d: Diagram, measure: Measure, margins: Map<string, Margins>): {layout: Layout; reach: Map<string, Margins>} {
+    const e = new Engine(measure, margins);
     const l = e.shape(d.root);
+    const ids = shapeIds(d.root).sort((a, b) => b.length - a.length);
+    const owner = (addr: string) => ids.find(id => addr === id || addr.startsWith(`${id}.`));
+    const reach = new Map<string, Margins>();
+    /** Note how far what was drawn since `from`, for the shape `addr` is in, reaches past that shape's box. */
+    const note = (addr: string, from: number) => {
+        const id = owner(addr), box = id && l.anchors.get(`${id}${BOX}`), b = primBounds(l.prims.slice(from), measure);
+        if (!id || !box || !b) return;
+        const m = reach.get(id) ?? {top: 0, bottom: 0, left: 0, right: 0};
+        // The box measured is the shape before its room was added: the room itself is not reach.
+        const x0 = box.x, y0 = box.y, x1 = box.x + box.w, y1 = box.y + box.h;
+        m.top = Math.max(m.top, Math.ceil(y0 - b.y));m.bottom = Math.max(m.bottom, Math.ceil(b.y + b.h - y1));
+        m.left = Math.max(m.left, Math.ceil(x0 - b.x));m.right = Math.max(m.right, Math.ceil(b.x + b.w - x1));
+        reach.set(id, m);
+    };
     // Shading goes under everything; outlines and brackets on top.
     const under: Prim[] = [];
     for (const h of d.highlights) for (const t of h.targets) {
@@ -960,6 +1025,7 @@ export function layoutDiagram(d: Diagram, measure: Measure = estimateMeasure): L
             l.add(t, x, y);
         }
         claim(l.prims, r.id, from);
+        note(r.from, from);
     }
     // Pointers at the same element from the same side share one label.
     const grouped = new Map<string, {to: string; side: Side; labels: string[]; ids: string[]; tone?: Tone}>();
@@ -971,12 +1037,13 @@ export function layoutDiagram(d: Diagram, measure: Measure = estimateMeasure): L
     for (const g of grouped.values()) {
         const a = l.anchors.get(g.to), from = l.prims.length;
         // A shared label is each of its pointers' (`a|b`): shown once any of them is.
-        if (a) {placePointer(measure, l.prims, l.obstacles, a, g.to, g.labels.join(', '), g.side, g.tone); claim(l.prims, g.ids.join('|'), from);}
+        if (a) {placePointer(measure, l.prims, l.obstacles, a, g.to, g.labels.join(', '), g.side, g.tone); claim(l.prims, g.ids.join('|'), from); note(g.to, from);}
     }
     const linkPrims = routeLinks(d.links, l.anchors, l.obstacles, measure);
     const prims = [...under, ...l.prims, ...linkPrims];
     const b = primBounds(prims, measure) ?? {x: 0, y: 0, w: 0, h: 0};
     const pad = 10, dx = pad - b.x, dy = pad - b.y;
-    const anchors = new Map([...l.anchors].map(([k, a]) => [k, {...a, x: a.x + dx, y: a.y + dy}]));
-    return {w: Math.ceil(b.w + 2 * pad), h: Math.ceil(b.h + 2 * pad), prims: prims.map(p => shiftPrim(p, dx, dy)), anchors, joins: e.joins};
+    const anchors = new Map([...l.anchors].filter(([k]) => !k.endsWith(BOX)).map(([k, a]) => [k, {...a, x: a.x + dx, y: a.y + dy}]));
+    for (const m of reach.values()) for (const s of ['top', 'bottom', 'left', 'right'] as const) m[s] = Math.max(0, m[s]);
+    return {layout: {w: Math.ceil(b.w + 2 * pad), h: Math.ceil(b.h + 2 * pad), prims: prims.map(p => shiftPrim(p, dx, dy)), anchors, joins: e.joins}, reach};
 }
