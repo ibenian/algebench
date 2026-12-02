@@ -7688,6 +7688,9 @@ body.dock-fullscreen #viewport { visibility: hidden; }
 .sv-pinned-item.code-ill-del { color: #e07a6e; }
 .sv-pinned-item[hidden] { display: none; }
 .sv-pinned-heading { font-size: 10px; text-transform: uppercase; letter-spacing: .06em; color: var(--text-muted, #9aa3ad); padding: 6px 8px 2px; }
+.code-structure .sv-figure { zoom: var(--ill-zoom, 1); }
+/* Enlarged, a diagram keeps its drawn width (times the size) and the pane scrolls, rather than being fitted back. */
+.code-structure.ill-enlarged .sv-svg { max-width: none; }
 .code-added-tools { display: flex; align-items: center; gap: 2px; text-transform: none; letter-spacing: 0; }
 .code-added-diagram { margin-top: 14px; padding-top: 8px; border-top: 1px dashed var(--border-color); }
 .code-added-head { display: flex; align-items: center; justify-content: space-between; font-size: 10.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--text-muted, #9aa3ad); margin-bottom: 4px; }

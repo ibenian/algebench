@@ -375,7 +375,8 @@ export function setupCodePanel(): void {
     // ⋯: the illustrations kept for this file: one brought back onto the tab, or deleted for good.
     const pinnedIllustrations=pinnedIllustrationsButton(()=>selected?{lesson:lessonId(),path:selected.path}:null,
         rec=>window.dispatchEvent(new CustomEvent(ADD_DIAGRAM_EVENT,{detail:{path:rec.path,diagram:rec.diagram}})));
-    structTools.append(illustrateBtn,pinnedIllustrations.el);topTools.append(structTools);
+    // A− · size · A+: the illustrations' size, as the code's font tools set the code's (kept per browser).
+    structTools.append(illustrationSizeTools(),illustrateBtn,pinnedIllustrations.el);topTools.append(structTools);
     // 🎬 Animate is the Animation tab's: an animation of this file's diagram, made there.
     animTools.prepend(animateBtn);
     let animating=false;
@@ -1401,6 +1402,26 @@ export function setupCodePanel(): void {
         size.addEventListener('click',()=>set(undefined));
         wrap.append(down,size,up);
         paint();
+        return wrap;
+    }
+    /**
+     * The Illustration tab's size tools, as the code's font ones: smaller, back to the default, larger, in tenths of
+     * the drawn size. Larger than its default, a diagram grows past the pane (which scrolls) instead of fitting it.
+     */
+    function illustrationSizeTools() {
+        const KEY='algebench-illustration-zoom',MIN=8,MAX=16,DEFAULT=10;
+        let tenths=DEFAULT;
+        try{const v=Number(localStorage.getItem(KEY));if(v>=MIN&&v<=MAX)tenths=v;}catch{/* the default */}
+        const wrap=document.createElement('span');wrap.className='code-font';
+        const button=(text:string,title:string)=>{const b=document.createElement('button');b.type='button';b.textContent=text;b.title=title;b.setAttribute('aria-label',title);return b;};
+        const down=button('A−','Smaller illustrations'),size=button('','Back to the default size'),up=button('A+','Larger illustrations');
+        const paint=()=>{
+            structPane.style.setProperty('--ill-zoom',String(tenths/10));structPane.classList.toggle('ill-enlarged',tenths>DEFAULT);
+            size.textContent=`${tenths*10}%`;down.disabled=tenths<=MIN;up.disabled=tenths>=MAX;
+        };
+        const set=(next:number)=>{tenths=Math.max(MIN,Math.min(MAX,next));try{if(tenths===DEFAULT)localStorage.removeItem(KEY);else localStorage.setItem(KEY,String(tenths));}catch{/* not kept */}paint();};
+        down.addEventListener('click',()=>set(tenths-1));up.addEventListener('click',()=>set(tenths+1));size.addEventListener('click',()=>set(DEFAULT));
+        wrap.append(down,size,up);paint();
         return wrap;
     }
     function viewSettingsMenu() {

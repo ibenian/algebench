@@ -36166,7 +36166,7 @@ function setupCodePanel() {
 		path: rec.path,
 		diagram: rec.diagram
 	} })));
-	structTools.append(illustrateBtn, pinnedIllustrations.el);
+	structTools.append(illustrationSizeTools(), illustrateBtn, pinnedIllustrations.el);
 	topTools.append(structTools);
 	animTools.prepend(animateBtn);
 	let animating = false;
@@ -37748,6 +37748,50 @@ function setupCodePanel() {
 		down.addEventListener("click", () => set(now() - 1));
 		up.addEventListener("click", () => set(now() + 1));
 		size.addEventListener("click", () => set(void 0));
+		wrap.append(down, size, up);
+		paint();
+		return wrap;
+	}
+	/**
+	* The Illustration tab's size tools, as the code's font ones: smaller, back to the default, larger, in tenths of
+	* the drawn size. Larger than its default, a diagram grows past the pane (which scrolls) instead of fitting it.
+	*/
+	function illustrationSizeTools() {
+		const KEY = "algebench-illustration-zoom", MIN = 8, MAX = 16, DEFAULT = 10;
+		let tenths = DEFAULT;
+		try {
+			const v = Number(localStorage.getItem(KEY));
+			if (v >= MIN && v <= MAX) tenths = v;
+		} catch {}
+		const wrap = document.createElement("span");
+		wrap.className = "code-font";
+		const button = (text, title) => {
+			const b = document.createElement("button");
+			b.type = "button";
+			b.textContent = text;
+			b.title = title;
+			b.setAttribute("aria-label", title);
+			return b;
+		};
+		const down = button("A−", "Smaller illustrations"), size = button("", "Back to the default size"), up = button("A+", "Larger illustrations");
+		const paint = () => {
+			structPane.style.setProperty("--ill-zoom", String(tenths / 10));
+			structPane.classList.toggle("ill-enlarged", tenths > DEFAULT);
+			size.textContent = `${tenths * 10}%`;
+			down.disabled = tenths <= MIN;
+			up.disabled = tenths >= MAX;
+		};
+		const set = (next) => {
+			tenths = Math.max(MIN, Math.min(MAX, next));
+			try {
+				if (tenths === DEFAULT) localStorage.removeItem(KEY);
+				else localStorage.setItem(KEY, String(tenths));
+			} catch {}
+			paint();
+		};
+		down.addEventListener("click", () => set(tenths - 1));
+		up.addEventListener("click", () => set(tenths + 1));
+		size.addEventListener("click", () => set(DEFAULT));
 		wrap.append(down, size, up);
 		paint();
 		return wrap;
