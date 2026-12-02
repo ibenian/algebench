@@ -467,9 +467,14 @@ export function setupCodePractice(): void {
         const b = el('button', 'cp-tool');b.type = 'button';b.textContent = text;b.title = title;return b;
     }
     const coachOn = () => coach.getAttribute('aria-pressed') === 'true';
-    const speakOn = () => speak.getAttribute('aria-pressed') === 'true';
+    /** The speaker button is on (the learner's setting). */
+    const speakPressed = () => speak.getAttribute('aria-pressed') === 'true';
+    /** Type along is on screen: open, and not in a hidden tab or a folded panel. */
+    const shownNow = () => !root.hidden && root.classList.contains('open') && root.isConnected && (root.checkVisibility?.() ?? root.offsetParent !== null);
+    /** The coach speaks: the speaker on, and only while Type along can be seen. */
+    const speakOn = () => speakPressed() && shownNow();
     const hintsOn = () => hint.getAttribute('aria-pressed') === 'true';
-    const savePrefs = () => saveJson(VIEW_KEY, {open: root.classList.contains('open'), coach: coachOn(), hints: hintsOn(), speak: speakOn(), height: prefs.height, reportHeight: prefs.reportHeight,
+    const savePrefs = () => saveJson(VIEW_KEY, {open: root.classList.contains('open'), coach: coachOn(), hints: hintsOn(), speak: speakPressed(), height: prefs.height, reportHeight: prefs.reportHeight,
         reportFolded: prefs.reportFolded, codeFolded: prefs.codeFolded, docFolded: prefs.docFolded, focusReportHeight: prefs.focusReportHeight, font: prefs.font, focusFont: prefs.focusFont, hintLevel: prefs.hintLevel, pairKey: pairing ? key : undefined,
         visualTab: prefs.visualTab, visualDocked: prefs.visualDocked, visualWidth: prefs.visualWidth, visualMode: prefs.visualMode});
     function paintSpeak(on: boolean) {
@@ -3453,7 +3458,7 @@ export function setupCodePractice(): void {
             welcome();void review(false);
             if (reviewSeq === seq && greeting) { const hello = greeting;greeting = '';speakReview(hello); }
         }
-        else if (speakOn() && window.algebenchTTSActive?.()) window.algebenchStopTTS?.();
+        else if (speakPressed() && window.algebenchTTSActive?.()) window.algebenchStopTTS?.();
     });
     hint.addEventListener('click', () => {
         hint.setAttribute('aria-pressed', String(!hintsOn()));savePrefs();
@@ -3461,7 +3466,7 @@ export function setupCodePractice(): void {
         if (hintsOn()) void review(false);
     });
     speak.addEventListener('click', () => {
-        paintSpeak(!speakOn());savePrefs();
+        paintSpeak(!speakPressed());savePrefs();
         // On: read the review already shown. Off: stop, if speech is playing.
         if (speakOn()) { if (spoken) speakReview(spoken); }
         else if (window.algebenchTTSActive?.()) window.algebenchStopTTS?.();
