@@ -4715,9 +4715,47 @@ ${MD_TAIL}
             label('depth', `concat('waiting calls: ', sum(${c('stack')}))`, [4.6, -3.6, 0]),
         ];
     };
+    /**
+     * The recursion Illustration: two smaller-copy shapes side by side. fib's call tree branches twice a call, so the
+     * same copy is solved again (the repeats muted: what a memo answers at once); power calls itself once on half the
+     * exponent, a chain about log n long, each return combined on the way back.
+     */
+    const RECURSION_DIAGRAM = (() => {
+        type T = {id: string; value: number; tone?: string; children: T[]};
+        const seen = new Set<number>();
+        let id = 0;
+        const call = (k: number, repeat = false): T => {
+            const again = repeat || (k >= 2 && seen.has(k));
+            seen.add(k);
+            return { id: `f${id++}`, value: k, ...(again ? { tone: 'muted' } : k === fib ? { tone: 'accent' } : {}),
+                children: k < 2 ? [] : [call(k - 1, again), call(k - 2, again)] };
+        };
+        const root = call(fib);
+        const chain: number[] = [];
+        for (let k = n; ; k = Math.floor(k / 2)) { chain.push(k);if (k === 0) break; }
+        const pw = (k: number): number => k === 0 ? 1 : (pw(Math.floor(k / 2)) ** 2) * (k % 2 ? x : 1);
+        const calls = (k: number): number => k < 2 ? 1 : 1 + calls(k - 1) + calls(k - 2);
+        return {
+            title: `Smaller copies: fib(${fib}) branches and repeats itself; power(${x}, ${n}) halves in one line`,
+            layout: 'column', gap: 'md',
+            given: ['fibtree'],
+            items: [
+                { kind: 'group', id: 'g_fib', function: 'fib', frame: true, title: `fib(${fib}): ${calls(fib)} calls, the muted ones solved before`, layout: 'column', align: 'center', gap: 'sm', items: [
+                    { kind: 'tree', id: 'fibtree', label: 'one call per node: its n', binary: true, root, note: 'muted: fib_memo looks these up' },
+                ] },
+                { kind: 'group', id: 'g_pow', function: 'power', frame: true, title: `power(${x}, ${n}): one call on half, ${chain.length} calls`, layout: 'column', align: 'start', gap: 'sm', items: [
+                    { kind: 'array', id: 'pn', label: 'n', labelAt: 'left', indices: false, items: chain.map((k, i) => ({ id: `n${i}`, value: k, ...(k === 0 ? { tone: 'good' } : k % 2 ? { tone: 'warn' } : {}) })) },
+                    { kind: 'array', id: 'pr', label: 'returns', labelAt: 'left', indices: false, items: chain.map((k, i) => ({ id: `r${i}`, value: pw(k), ...(i === 0 ? { tone: 'accent' } : {}) })),
+                        note: 'half², ×x if n odd' },
+                ] },
+            ],
+            // (A caption holds at most 160 characters.)
+            caption: 'Write the base case, trust the call on a smaller copy, combine. Copies that repeat (fib) want a memo; one copy a call (power) is already fast.',
+        };
+    })();
     const callsTable = (parents: number[]) => parents.map(p => ({ p }));
     pattern({
-        id: 'recursion', title: 'Solve smaller copies (recursion)', file: 'recursion.py', source: RECURSION_SOURCE,
+        id: 'recursion', title: 'Solve smaller copies (recursion)', file: 'recursion.py', source: RECURSION_SOURCE, structure: RECURSION_DIAGRAM,
         callEntryLine: 1,
         input: { x, n, fib }, trace: pow.trace,
         sections: [

@@ -5692,6 +5692,106 @@
         {"line": 24, "col": 11, "endCol": 21, "text": "Runs to the bottom of its whole subtree before `fib(n - 2)` starts."},
         {"line": 24, "col": 24, "endCol": 34, "text": "Starts from scratch: it solves again what `fib(n - 1)` already solved. Remembering those answers is dynamic programming."}
       ],
+      "structure": {
+        "title": "Smaller copies: fib(4) branches and repeats itself; power(2, 13) halves in one line",
+        "layout": "column",
+        "gap": "md",
+        "given": ["fibtree"],
+        "items": [
+          {
+            "kind": "group",
+            "id": "g_fib",
+            "function": "fib",
+            "frame": true,
+            "title": "fib(4): 9 calls, the muted ones solved before",
+            "layout": "column",
+            "align": "center",
+            "gap": "sm",
+            "items": [
+              {
+                "kind": "tree",
+                "id": "fibtree",
+                "label": "one call per node: its n",
+                "binary": true,
+                "root": {
+                  "id": "f0",
+                  "value": 4,
+                  "tone": "accent",
+                  "children": [
+                    {
+                      "id": "f1",
+                      "value": 3,
+                      "children": [
+                        {
+                          "id": "f2",
+                          "value": 2,
+                          "children": [
+                            {"id": "f3", "value": 1, "children": []},
+                            {"id": "f4", "value": 0, "children": []}
+                          ]
+                        },
+                        {"id": "f5", "value": 1, "children": []}
+                      ]
+                    },
+                    {
+                      "id": "f6",
+                      "value": 2,
+                      "tone": "muted",
+                      "children": [
+                        {"id": "f7", "value": 1, "tone": "muted", "children": []},
+                        {"id": "f8", "value": 0, "tone": "muted", "children": []}
+                      ]
+                    }
+                  ]
+                },
+                "note": "muted: fib_memo looks these up"
+              }
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "g_pow",
+            "function": "power",
+            "frame": true,
+            "title": "power(2, 13): one call on half, 5 calls",
+            "layout": "column",
+            "align": "start",
+            "gap": "sm",
+            "items": [
+              {
+                "kind": "array",
+                "id": "pn",
+                "label": "n",
+                "labelAt": "left",
+                "indices": false,
+                "items": [
+                  {"id": "n0", "value": 13, "tone": "warn"},
+                  {"id": "n1", "value": 6},
+                  {"id": "n2", "value": 3, "tone": "warn"},
+                  {"id": "n3", "value": 1, "tone": "warn"},
+                  {"id": "n4", "value": 0, "tone": "good"}
+                ]
+              },
+              {
+                "kind": "array",
+                "id": "pr",
+                "label": "returns",
+                "labelAt": "left",
+                "indices": false,
+                "items": [
+                  {"id": "r0", "value": 8192, "tone": "accent"},
+                  {"id": "r1", "value": 64},
+                  {"id": "r2", "value": 8},
+                  {"id": "r3", "value": 2},
+                  {"id": "r4", "value": 1}
+                ],
+                "note": "half², ×x if n odd"
+              }
+            ]
+          }
+        ],
+        "caption": "Write the base case, trust the call on a smaller copy, combine. Copies that repeat (fib) want a memo; one copy a call (power) is already fast."
+      },
       "locations": [
         {"line": 2, "scene": "recursion", "step": "run", "snapshot": 0, "label": "Solve smaller copies (recursion) · power(2, 13): is n 0?"},
         {"line": 4, "scene": "recursion", "step": "run", "snapshot": 1, "label": "Solve smaller copies (recursion) · Trust the smaller copy: power(2, 13 // 2 = 6) gives half the answer."},
