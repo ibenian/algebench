@@ -35,11 +35,25 @@ const MAX_CODE_LINES = 220;
  * view and marked as it plays, the pointer on them for the steps that matter most; `null` takes the mark away.
  */
 export const ANIM_CODE_EVENT = 'algebench:animcode';
-export interface AnimCodeDetail { path: string; from: number; to: number; mark: CodeMark | '' }
-function followCode(plan: Plan, i: number): void {
-    if (!plan.code) return;
+export interface AnimCodeDetail { path: string; from: number; to: number; mark: CodeMark | '';
+    /** Called once the code is shown and marked (the pointer done and gone): the step plays only then. */
+    done: () => void }
+/** The most a step waits for its code to be shown and marked. */
+const CODE_WAIT_MS = 4000;
+/**
+ * Show step i's lines in the code (presenter.ts does it) and wait until that is done, so the code's pointer and the
+ * card's laser never move at once: first the code, then the step.
+ */
+function followCode(plan: Plan, i: number, card: HTMLElement): Promise<void> {
+    // A card in the notebook plays on its own: the code panel is not opened, scrolled or marked for it.
+    if (!plan.code || card.classList.contains('embedded')) return Promise.resolve();
     const line = plan.steps[i]?.line;
-    window.dispatchEvent(new CustomEvent<AnimCodeDetail | null>(ANIM_CODE_EVENT, {detail: line ? {path: plan.code.path, from: line.from, to: line.to, mark: line.mark ?? ''} : null}));
+    if (!line) { window.dispatchEvent(new CustomEvent<AnimCodeDetail | null>(ANIM_CODE_EVENT, {detail: null}));return Promise.resolve(); }
+    return new Promise<void>(res => {
+        const timer = window.setTimeout(res, CODE_WAIT_MS);
+        const done = () => { clearTimeout(timer);res(); };
+        window.dispatchEvent(new CustomEvent<AnimCodeDetail | null>(ANIM_CODE_EVENT, {detail: {path: plan.code!.path, from: line.from, to: line.to, mark: line.mark ?? '', done}}));
+    });
 }
 
 /** Ask for an animation and plan it: the plan, or why there is none. Asked once per ask (a replay reuses it). */
@@ -341,7 +355,7 @@ export function openAnimationOverlay(container: HTMLElement, plan: Plan, place: 
         // Pinned or docked: kept by the learner, so only its × closes it.
         if (closed || (!force && (el.classList.contains('pinned') || el.classList.contains('docked')))) return;
         closed = true;watch.disconnect();stage.stop();unask();openCards.delete(shownCard);window.removeEventListener(DOCK_EVENT, paintDock);
-        followCode(plan, -1);
+        void followCode(plan, -1, el);
         if (docked === card) { docked = null;dockHost?.hide(); }el.classList.add('closing');window.setTimeout(() => el.remove(), 250);opts.onClose?.();
     };
     x.addEventListener('click', () => close(true));
@@ -369,15 +383,16 @@ export function openAnimationOverlay(container: HTMLElement, plan: Plan, place: 
         if (playing || stepping || !st) return;
         stepping = true;at = i + 1 < plan.steps.length ? i + 1 : 0;paintPlay();
         showCaption(st.say);
-        followCode(plan, i);
         hush();
-        if (voiceOn && st.say && window.algebenchSpeakText) { player.speaking = true;window.algebenchSpeakText(st.say, () => { player.speaking = false; }, OWNER); }
-        void stage.play(i).finally(() => { stepping = false;paintPlay(); });
+        void followCode(plan, i, el).then(() => {
+            if (voiceOn && st.say && window.algebenchSpeakText) { player.speaking = true;window.algebenchSpeakText(st.say, () => { player.speaking = false; }, OWNER); }
+            return stage.play(i);
+        }).finally(() => { stepping = false;paintPlay(); });
     });
     prevBtn.addEventListener('click', () => {
         const d = doneNow();
         if (playing || stepping || d < 0) return;
-        hush();stage.show(d - 1);at = d;followCode(plan, d - 1);
+        hush();stage.show(d - 1);at = d;void followCode(plan, d - 1, el);
         showCaption(plan.steps[d - 1]?.say ?? '');
         paintPlay();
     });
@@ -492,7 +507,8 @@ export async function replayAnimation(o: AnimationOverlay): Promise<void> {
             if (!c.live(r)) return;
             c.reached(r, i);
             const s = steps[i]!;
-            followCode(o.stage.plan, i);
+            await followCode(o.stage.plan, i, o.el);
+            if (!c.live(r)) return;
             setCaption(cap, s.say);
             const next = steps[i + 1]?.say;
             if (next && c.voice) window.algebenchPrepareSpeech?.(next);
@@ -506,7 +522,7 @@ export async function replayAnimation(o: AnimationOverlay): Promise<void> {
             await Promise.all([o.stage.play(i), said]);
             muted = null;
         }
-        followCode(o.stage.plan, -1);
+        void followCode(o.stage.plan, -1, o.el);
         c.finish(r);
     } finally {
         window.removeEventListener('algebench:voice', other);
@@ -574,14 +590,15 @@ export async function playAnimation(o: AnimationOverlay, say: (text: string, spe
         // ⏸ on the card (or ×) takes it from the presentation, which goes on without it.
         if (!c.live(r) || !alive()) return;
         c.reached(r, i);
-        followCode(o.stage.plan, i);
+        await followCode(o.stage.plan, i, o.el);
+        if (!c.live(r) || !alive()) return;
         // With the card's 🔊 off, its words are shown on it instead of said.
         if (!c.voice) setCaption(cap, s.say);
         const words = !s.say ? null : c.voice ? say(s.say, s.speaker, steps[i + 1]?.say)
             : new Promise(res => window.setTimeout(res, Math.min(6000, 900 + s.say.split(/\s+/).length * 280)));
         await Promise.all([o.stage.play(i), words]);
     }
-    followCode(o.stage.plan, -1);
+    void followCode(o.stage.plan, -1, o.el);
     c.finish(r);
 }
 

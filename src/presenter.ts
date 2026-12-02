@@ -2210,6 +2210,7 @@ function followAnimationCode(): void {
         const d = (e as CustomEvent<AnimCodeDetail | null>).detail, n = ++animCodeRun;
         clear();
         if (!d) { markAnimationLines(null);return; }
+        // The step waits for this (d.done): the code's pointer finishes and goes before the card's laser moves.
         void revealCodeLines(d.path, d.from, d.to).then(async ok => {
             if (!ok || n !== animCodeRun) return;
             markAnimationLines(d);
@@ -2237,9 +2238,10 @@ function followAnimationCode(): void {
                 // One ring round the block's lines.
                 const x0 = Math.min(...rows.map(r => r.left)), y0 = Math.min(...rows.map(r => r.top)), x1 = Math.max(...rows.map(r => r.right)), y1 = Math.max(...rows.map(r => r.bottom));
                 await draw(new DOMRect(x0, y0, x1 - x0, y1 - y0), 'circle');
-            } else await pointerTo(rows[0]!.left + Math.min(rows[0]!.width, 160) / 2, rows[0]!.top + rows[0]!.height / 2);
-            window.setTimeout(() => { if (live()) pointerDone(); }, 900);
-        });
+            } else { await pointerTo(rows[0]!.left + Math.min(rows[0]!.width, 160) / 2, rows[0]!.top + rows[0]!.height / 2);await sleep(500); }
+            // The hand leaves the code before the step plays (the card's laser takes over).
+            if (live()) pointerDone();
+        }).finally(() => d.done());
     });
 }
 

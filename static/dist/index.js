@@ -33650,15 +33650,33 @@ var MAX_CODE_LINES$1 = 220;
 * view and marked as it plays, the pointer on them for the steps that matter most; `null` takes the mark away.
 */
 var ANIM_CODE_EVENT = "algebench:animcode";
-function followCode(plan, i) {
-	if (!plan.code) return;
+/** The most a step waits for its code to be shown and marked. */
+var CODE_WAIT_MS = 4e3;
+/**
+* Show step i's lines in the code (presenter.ts does it) and wait until that is done, so the code's pointer and the
+* card's laser never move at once: first the code, then the step.
+*/
+function followCode(plan, i, card) {
+	if (!plan.code || card.classList.contains("embedded")) return Promise.resolve();
 	const line = plan.steps[i]?.line;
-	window.dispatchEvent(new CustomEvent(ANIM_CODE_EVENT, { detail: line ? {
-		path: plan.code.path,
-		from: line.from,
-		to: line.to,
-		mark: line.mark ?? ""
-	} : null }));
+	if (!line) {
+		window.dispatchEvent(new CustomEvent(ANIM_CODE_EVENT, { detail: null }));
+		return Promise.resolve();
+	}
+	return new Promise((res) => {
+		const timer = window.setTimeout(res, CODE_WAIT_MS);
+		const done = () => {
+			clearTimeout(timer);
+			res();
+		};
+		window.dispatchEvent(new CustomEvent(ANIM_CODE_EVENT, { detail: {
+			path: plan.code.path,
+			from: line.from,
+			to: line.to,
+			mark: line.mark ?? "",
+			done
+		} }));
+	});
 }
 /** Ask for an animation and plan it: the plan, or why there is none. Asked once per ask (a replay reuses it). */
 async function requestAnimation(ask) {
@@ -34049,7 +34067,7 @@ function openAnimationOverlay(container, plan, place, opts = {}) {
 		unask();
 		openCards.delete(shownCard);
 		window.removeEventListener(DOCK_EVENT, paintDock);
-		followCode(plan, -1);
+		followCode(plan, -1, el);
 		if (docked === card) {
 			docked = null;
 			dockHost?.hide();
@@ -34087,15 +34105,16 @@ function openAnimationOverlay(container, plan, place, opts = {}) {
 		at = i + 1 < plan.steps.length ? i + 1 : 0;
 		paintPlay();
 		showCaption(st.say);
-		followCode(plan, i);
 		hush();
-		if (voiceOn && st.say && window.algebenchSpeakText) {
-			player.speaking = true;
-			window.algebenchSpeakText(st.say, () => {
-				player.speaking = false;
-			}, OWNER);
-		}
-		stage.play(i).finally(() => {
+		followCode(plan, i, el).then(() => {
+			if (voiceOn && st.say && window.algebenchSpeakText) {
+				player.speaking = true;
+				window.algebenchSpeakText(st.say, () => {
+					player.speaking = false;
+				}, OWNER);
+			}
+			return stage.play(i);
+		}).finally(() => {
 			stepping = false;
 			paintPlay();
 		});
@@ -34106,7 +34125,7 @@ function openAnimationOverlay(container, plan, place, opts = {}) {
 		hush();
 		stage.show(d - 1);
 		at = d;
-		followCode(plan, d - 1);
+		followCode(plan, d - 1, el);
 		showCaption(plan.steps[d - 1]?.say ?? "");
 		paintPlay();
 	});
@@ -34291,7 +34310,8 @@ async function replayAnimation(o) {
 			if (!c.live(r)) return;
 			c.reached(r, i);
 			const s = steps[i];
-			followCode(o.stage.plan, i);
+			await followCode(o.stage.plan, i, o.el);
+			if (!c.live(r)) return;
 			setCaption(cap, s.say);
 			const next = steps[i + 1]?.say;
 			if (next && c.voice) window.algebenchPrepareSpeech?.(next);
@@ -34314,7 +34334,7 @@ async function replayAnimation(o) {
 			await Promise.all([o.stage.play(i), said]);
 			muted = null;
 		}
-		followCode(o.stage.plan, -1);
+		followCode(o.stage.plan, -1, o.el);
 		c.finish(r);
 	} finally {
 		window.removeEventListener("algebench:voice", other);
@@ -34438,12 +34458,13 @@ async function playAnimation(o, say, alive) {
 	for (const [i, s] of steps.entries()) {
 		if (!c.live(r) || !alive()) return;
 		c.reached(r, i);
-		followCode(o.stage.plan, i);
+		await followCode(o.stage.plan, i, o.el);
+		if (!c.live(r) || !alive()) return;
 		if (!c.voice) setCaption(cap, s.say);
 		const words = !s.say ? null : c.voice ? say(s.say, s.speaker, steps[i + 1]?.say) : new Promise((res) => window.setTimeout(res, Math.min(6e3, 900 + s.say.split(/\s+/).length * 280)));
 		await Promise.all([o.stage.play(i), words]);
 	}
-	followCode(o.stage.plan, -1);
+	followCode(o.stage.plan, -1, o.el);
 	c.finish(r);
 }
 /** A diagram's shapes in a line each (id, kind, label, first values): enough for a presenter to ask for an animation
@@ -41729,11 +41750,12 @@ function followAnimationCode() {
 			} else if (d.mark === "circle") {
 				const x0 = Math.min(...rows.map((r) => r.left)), y0 = Math.min(...rows.map((r) => r.top)), x1 = Math.max(...rows.map((r) => r.right)), y1 = Math.max(...rows.map((r) => r.bottom));
 				await draw(new DOMRect(x0, y0, x1 - x0, y1 - y0), "circle");
-			} else await pointerTo(rows[0].left + Math.min(rows[0].width, 160) / 2, rows[0].top + rows[0].height / 2);
-			window.setTimeout(() => {
-				if (live()) pointerDone();
-			}, 900);
-		});
+			} else {
+				await pointerTo(rows[0].left + Math.min(rows[0].width, 160) / 2, rows[0].top + rows[0].height / 2);
+				await sleep(500);
+			}
+			if (live()) pointerDone();
+		}).finally(() => d.done());
 	});
 }
 function setupPresenter() {
