@@ -20,19 +20,25 @@ class AnimShape(BaseModel):
                                               "columns: any plain table, such as headers and their values, a "
                                               "comparison, a schedule, a truth table, or a database table when its "
                                               "columns carry keys), list (a linked list), heap, graph, tree, trie (a "
-                                              "prefix tree of words), value (a named scalar) "
-                                              "or text (a caption); empty with `reuse`. Name: value pairs that are "
-                                              "not a hash map (HTTP headers, settings, a record) are a table of two "
-                                              "columns")
+                                              "prefix tree of words), matrix (a grid of cells by row and column: a "
+                                              "2D grid, a DP table, an adjacency matrix; both axes numbered), string "
+                                              "(a word drawn one cell per character), box (a labeled block: a "
+                                              "concept, a component), value (a named scalar) "
+                                              "or text (a caption); empty with `reuse` or `spec`. Name: value pairs "
+                                              "that are not a hash map (HTTP headers, settings, a record) are a table "
+                                              "of two columns; a grid of numbers is a matrix, never a table")
     label: str = Field(default="", description="its name as shown, e.g. `nums`, `seen`; empty for none")
-    values: str = Field(default="", description="its elements, comma-separated, in order (an array's cells, a "
+    values: str = Field(default="", description="its elements, comma-separated, in order (a matrix's rows "
+                                                "separated by ; and each row's cells by ,: 1, 0, 0; 0, 1, 0; a string's "
+                                                "text; a box's title; an array's cells, a "
                                                 "stack's from bottom to top, a queue's from the front, a heap's in "
                                                 "array order, a map's values, a graph's nodes, a trie's words, a value's value); "
                                                 "a few, at most a dozen: 10, 20, 30; an element that is a pair or tuple in brackets, kept whole: "
                                                 "[1, 3], [2, 6], [8, 10]. A table's rows: separated by ; "
                                                 "each row's cells by , in column order, and … for rows not drawn: "
                                                 "1, Ann, EU; 2, Bob, US; …")
-    keys: str = Field(default="", description="a map's keys, comma-separated, matching `values` one for one. A "
+    keys: str = Field(default="", description="a matrix's column labels, comma-separated (leave empty to number "
+                                              "them); a map's keys, comma-separated, matching `values` one for one. A "
                                               "table's columns, comma-separated, each a name, or name:key for a "
                                               "database's key column (key pk, fk, unique, index, partition or sort; "
                                               "never on a plain table), … for columns not drawn: "
@@ -43,6 +49,10 @@ class AnimShape(BaseModel):
                                               "label, header, kind), with `values`/`keys` replacing its contents when "
                                               "given; empty to make a new one")
     note: str = Field(default="", description="a few words shown small under it; empty for none")
+    spec: str = Field(default="", description="any other shape of the diagram language, written whole as its JSON "
+                                              "(a group of shapes, a box with fields, a list with fields, a tree "
+                                              "with left and right), with `kind` inside it; empty when the fields "
+                                              "above say it")
 
 
 class AnimStep(BaseModel):
@@ -60,12 +70,14 @@ class AnimStep(BaseModel):
                                                 "table: insert, select, update, delete; "
                                                 "graph: visit, traverse, add_edge, remove_edge; tree: visit; "
                                                 "trie: insert, search, starts_with (value: the word or prefix); "
-                                                "value, text: set; any shape: set_values (its contents set directly, "
-                                                "a state change with no work shown). On anything: highlight, "
+                                                "matrix: update, access (index: the row, index2: the column); "
+                                                "string: update, access (index: the character's position); "
+                                                "value, text: set; any shape, of any kind: set_values (its contents "
+                                                "set directly, a state change with no work shown). On anything: highlight, "
                                                 "unhighlight, compare (two things side by side), show, hide, note")
     target: str = Field(default="", description="the id of the shape acted on (for highlight, compare, show, hide: "
                                                 "an element too, as `nums.2` (cell 2), `seen.7` (key 7's entry), "
-                                                "`stack`)")
+                                                "`grid.1.2` (row 1, column 2), `stack`)")
     targets: str = Field(default="", description="more elements, comma-separated, for highlight, compare, show, hide; "
                                                  "a graph's path for traverse")
     index: int = Field(default=-1, description="the position (from 0) for insert, remove, update, access, swap, "
@@ -104,7 +116,9 @@ class StructureAnimationSig(dspy.Signature):
     run, only the few operations the point needs, on a small example (three to six elements).
 
     The scene: `shapes`, each a data structure (array, stack, queue, deque, set, hash map, linked list, heap, graph,
-    tree, trie) or a named value. `structure` is the lesson's own diagram of this code when there is one: reuse what fits
+    tree, trie, matrix, string) or a named value; any other shape of the diagram language (a box, a group) can be
+    written whole in `spec`. Every kind can be pointed at (highlight, compare, note) and set directly (set_values);
+    the operations above move only the kinds they name. `structure` is the lesson's own diagram of this code when there is one: reuse what fits
     (`reuse` a shape by its id, giving new `values` for the example), never all of it, and make new shapes for anything
     else. Keep it small: the shapes the point needs, usually one to three.
     The topic need not be code: any idea where data changes is drawn with these shapes, labeled in its own terms. A

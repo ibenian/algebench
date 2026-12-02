@@ -31675,7 +31675,17 @@ var OPERATIONS = {
 		"set_values"
 	],
 	value: ["set"],
-	text: ["set"]
+	text: ["set"],
+	matrix: [
+		"update",
+		"access",
+		"set_values"
+	],
+	string: [
+		"update",
+		"access",
+		"set_values"
+	]
 };
 /** Actions on any element of the scene: attention, not data. */
 var GENERIC = [
@@ -31986,7 +31996,7 @@ function act(p, a, where) {
 	if (a.op === "set_values") {
 		const vals = a.expect ?? (a.value ? splitTop(a.value).filter((v) => v !== "") : null);
 		if (!vals) return fail("no values given");
-		setValues(p, s, vals);
+		setValues(p, s, vals, a.value);
 		p.frame("together");
 		return true;
 	}
@@ -31999,6 +32009,44 @@ function act(p, a, where) {
 	const items = s.items ?? s.entries;
 	const at = (k) => `${id}.${items[k].id}`;
 	const idx = (v, max) => v !== null && Number.isInteger(v) && v >= 0 && v <= max ? v : null;
+	if (kind === "matrix") {
+		const rows = Array.isArray(s.rows) ? s.rows : [];
+		const r = idx(a.index, rows.length - 1), c = r === null ? null : idx(a.index2, (rows[r]?.length ?? 0) - 1);
+		if (r === null || c === null) return fail(`cell ${a.index}, ${a.index2} is outside the matrix`);
+		const cell = `${id}.${r}.${c}`;
+		p.begin(a.op, "step", "O(1)");
+		p.tick();
+		if (a.op === "update") {
+			rows[r][c] = a.value;
+			p.pass([cell], tone ?? "accent");
+			p.fx("flash", [cell]);
+			p.frame("together");
+			return true;
+		}
+		p.pass([cell], tone ?? "accent");
+		p.fx("probe", [cell]);
+		p.frame("together", MS.mark);
+		return true;
+	}
+	if (kind === "string") {
+		const chars = [...String(s.text ?? "")], i = idx(a.index, chars.length - 1);
+		if (i === null) return fail(`index ${a.index} is outside 0..${chars.length - 1}`);
+		const cell = `${id}.${i}`;
+		p.begin(a.op, "step", "O(1)");
+		p.tick();
+		if (a.op === "update") {
+			chars[i] = a.value.slice(0, 1) || chars[i];
+			s.text = chars.join("");
+			p.pass([cell], tone ?? "accent");
+			p.fx("flash", [cell]);
+			p.frame("together");
+			return true;
+		}
+		p.pass([cell], tone ?? "accent");
+		p.fx("probe", [cell]);
+		p.frame("together", MS.mark);
+		return true;
+	}
 	if (kind === "value" || kind === "text") {
 		if (kind === "value") s.value = a.value;
 		else s.text = a.value;
@@ -32554,7 +32602,25 @@ function trieAct(p, s, a, tone, fail) {
 	return true;
 }
 /** Set a sequence's (or map's) values directly, keeping each element's name where its value is unchanged. */
-function setValues(p, s, values) {
+/** A matrix's rows from `1, 0; 0, 1` (rows by `;`, cells by `,`). */
+function matrixRows(v) {
+	return splitTop(v, ";").map((r) => r.trim()).filter(Boolean).slice(0, ANIM_LIMITS.items).map((r) => splitTop(r).map((x) => x.slice(0, ANIM_LIMITS.text)).slice(0, ANIM_LIMITS.items));
+}
+function setValues(p, s, values, raw = "") {
+	if (s.kind === "matrix") {
+		s.rows = matrixRows(raw || values.join(", "));
+		return;
+	}
+	if (s.kind === "string") {
+		s.text = (raw || values.join("")).slice(0, 80);
+		return;
+	}
+	if (s.kind === "box") {
+		s.title = values[0] ?? "";
+		if (values.length > 1) s.text = values.slice(1).join(", ");
+		else delete s.text;
+		return;
+	}
 	if (s.kind === "trie") {
 		s.root = trieRoot(p, values);
 		delete s.words;
@@ -32658,7 +32724,15 @@ function planAnimation(anim) {
 				p.settle();
 			}
 			if (!done) continue;
-			const s = a.expect && a.op !== "set_values" && p.shape(a.target)?.kind !== "table" ? p.shape(a.target) : null;
+			const s = a.expect && a.op !== "set_values" && ![
+				"table",
+				"matrix",
+				"string",
+				"box",
+				"group",
+				"tree",
+				"graph"
+			].includes(String(p.shape(a.target)?.kind)) ? p.shape(a.target) : null;
 			if (s && valuesOf(s).join("\0") !== a.expect.join("\0")) {
 				p.problems.push(`${where}: ${a.op} on "${a.target}" gives ${valuesOf(s).join(", ")}, not the expected ${a.expect.join(", ")}; shown as a state change`);
 				p.frames.length = mark;
@@ -32963,22 +33037,9 @@ function keyPositions(plan) {
 	return out;
 }
 var ID = /^[A-Za-z_][\w-]{0,39}$/;
-var KINDS = /* @__PURE__ */ new Set([
-	"array",
-	"stack",
-	"queue",
-	"deque",
-	"set",
-	"map",
-	"table",
-	"list",
-	"heap",
-	"graph",
-	"tree",
-	"trie",
-	"value",
-	"text"
-]);
+/** Every kind of the diagram language can be drawn in an animation; those without operations of their own (a box, a
+*  group) change by set_values and are pointed at by the attention actions (highlight, compare, note, show, hide). */
+var KINDS = new Set(KINDS$1);
 var text = (v, cap = ANIM_LIMITS.text) => typeof v === "string" || typeof v === "number" ? String(v).trim().slice(0, cap) : "";
 var list$1 = (v) => typeof v === "string" ? splitTop(v).map((x) => x.slice(0, ANIM_LIMITS.text)).filter((x) => x !== "").slice(0, ANIM_LIMITS.items) : [];
 var int = (v) => typeof v === "number" && Number.isInteger(v) && v >= 0 && v < 1e3 ? v : null;
@@ -33009,7 +33070,14 @@ function animationFromExpert(out, source, code) {
 			problems.push(`${where}: an id is letters, digits and _`);
 			continue;
 		}
-		const base = sh.reuse ? sourceShape(source, sh.reuse) : null;
+		let spec = null;
+		if (typeof sh.spec === "string" && sh.spec.trim()) try {
+			const j = JSON.parse(sh.spec.trim().replace(/^```(?:json)?\s*|\s*```$/g, ""));
+			if (isObj$2(j)) spec = j;
+		} catch {
+			problems.push(`${where}: its spec is not JSON`);
+		}
+		const base = sh.reuse ? sourceShape(source, sh.reuse) : spec;
 		if (sh.reuse && !base) problems.push(`${where}: no shape "${sh.reuse}" in the lesson's diagram to reuse`);
 		const kind = base ? String(base.kind) : sh.kind;
 		if (!KINDS.has(kind)) {
@@ -33039,6 +33107,14 @@ function animationFromExpert(out, source, code) {
 				} : name;
 			});
 			if (sh.values || !base) s.rows = (typeof sh.values === "string" ? splitTop(sh.values, ";") : []).map((r) => r.trim()).filter(Boolean).slice(0, ANIM_LIMITS.items).map((r) => isEllipsis(r) ? "…" : { cells: splitTop(r).map((x) => x.slice(0, ANIM_LIMITS.text)) });
+		} else if (kind === "matrix") {
+			if (sh.values || !base) s.rows = matrixRows(String(sh.values ?? ""));
+			if (sh.keys) s.colLabels = list$1(sh.keys);
+			s.indices ??= true;
+		} else if (kind === "string") {
+			if (sh.values !== void 0 || !base) s.text = text(sh.values ?? "", 80);
+		} else if (kind === "box") {
+			if (sh.values !== void 0 && !base) s.title = text(sh.values);
 		} else if (kind === "map") {
 			const keys = list$1(sh.keys);
 			if (keys.length || !base) s.entries = keys.map((k, j) => ({
@@ -33059,7 +33135,7 @@ function animationFromExpert(out, source, code) {
 				s.words = values;
 				delete s.root;
 			}
-		} else if (kind !== "tree" && (values.length || !base)) s.items = values;
+		} else if (kind !== "tree" && kind !== "group" && kind !== "box" && (values.length || !base)) s.items = values;
 		if (kind === "heap" && (sh.order === "max" || sh.order === "min")) s.order = sh.order;
 		items.push(s);
 	}
@@ -33068,7 +33144,7 @@ function animationFromExpert(out, source, code) {
 	for (const [i, st] of (out.steps ?? []).slice(0, ANIM_LIMITS.steps).entries()) {
 		if (!isObj$2(st)) continue;
 		const say = text(st.say, ANIM_LIMITS.say);
-		const op = text(st.action).toLowerCase();
+		const op = text(st.action).toLowerCase().replace(/^[a-z_]+\s*:\s*/, "");
 		const actions = [];
 		if (op && op !== "none") {
 			const target = text(st.target);

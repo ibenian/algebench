@@ -20,7 +20,7 @@
  * shapes of the scene, numbers are bounded, text is capped, and what is unsound is skipped and listed, never thrown.
  * The scene is a copy: the lesson's own diagram is never touched.
  */
-import {TONES, type Tone, isEllipsis, slug} from './model.js';
+import {KINDS as SHAPE_KINDS, TONES, type Tone, isEllipsis, slug} from './model.js';
 
 export const ANIM_LIMITS = {steps: 30, actions: 8, frames: 260, items: 24, text: 40, say: 500, states: 12};
 
@@ -104,6 +104,8 @@ export const OPERATIONS: Record<string, readonly string[]> = {
     trie: ['insert', 'search', 'starts_with', 'set_values'],
     value: ['set'],
     text: ['set'],
+    matrix: ['update', 'access', 'set_values'],
+    string: ['update', 'access', 'set_values'],
 };
 /** Actions on any element of the scene: attention, not data. */
 export const GENERIC = ['highlight', 'unhighlight', 'compare', 'show', 'hide', 'note', 'none'] as const;
@@ -309,7 +311,7 @@ function act(p: Player, a: Action, where: string): boolean {
         // A state set directly, on any shape: the values become these, each element keeping its name where its value stays.
         const vals = a.expect ?? (a.value ? splitTop(a.value).filter(v => v !== '') : null);
         if (!vals) return fail('no values given');
-        setValues(p, s, vals);p.frame('together');return true;
+        setValues(p, s, vals, a.value);p.frame('together');return true;
     }
     // A value's `update` (what the model reaches for, as on an array cell) is its `set`.
     if ((kind === 'value' || kind === 'text') && (a.op === 'update' || a.op === 'put')) a = {...a, op: 'set'};
@@ -319,6 +321,24 @@ function act(p: Player, a: Action, where: string): boolean {
     const at = (k: number) => `${id}.${(items[k] as Raw).id}`;
     const idx = (v: number | null, max: number) => v !== null && Number.isInteger(v) && v >= 0 && v <= max ? v : null;
 
+    // A matrix's cell by row (`index`) and column (`index2`); a string's character by position.
+    if (kind === 'matrix') {
+        const rows = (Array.isArray(s.rows) ? s.rows : []) as unknown[][];
+        const r = idx(a.index, rows.length - 1), c = r === null ? null : idx(a.index2, (rows[r]?.length ?? 0) - 1);
+        if (r === null || c === null) return fail(`cell ${a.index}, ${a.index2} is outside the matrix`);
+        const cell = `${id}.${r}.${c}`;
+        p.begin(a.op, 'step', 'O(1)');p.tick();
+        if (a.op === 'update') { rows[r]![c] = a.value;p.pass([cell], tone ?? 'accent');p.fx('flash', [cell]);p.frame('together');return true; }
+        p.pass([cell], tone ?? 'accent');p.fx('probe', [cell]);p.frame('together', MS.mark);return true;
+    }
+    if (kind === 'string') {
+        const chars = [...String(s.text ?? '')], i = idx(a.index, chars.length - 1);
+        if (i === null) return fail(`index ${a.index} is outside 0..${chars.length - 1}`);
+        const cell = `${id}.${i}`;
+        p.begin(a.op, 'step', 'O(1)');p.tick();
+        if (a.op === 'update') { chars[i] = a.value.slice(0, 1) || chars[i]!;s.text = chars.join('');p.pass([cell], tone ?? 'accent');p.fx('flash', [cell]);p.frame('together');return true; }
+        p.pass([cell], tone ?? 'accent');p.fx('probe', [cell]);p.frame('together', MS.mark);return true;
+    }
     if (kind === 'value' || kind === 'text') {
         if (kind === 'value') s.value = a.value;else s.text = a.value;
         p.pass([id], tone ?? 'accent');p.fx('flash', [id]);p.frame('together');p.settle();return true;
@@ -626,7 +646,14 @@ function trieAct(p: Player, s: Raw, a: Action, tone: Tone | undefined, fail: (wh
 }
 
 /** Set a sequence's (or map's) values directly, keeping each element's name where its value is unchanged. */
-function setValues(p: Player, s: Raw, values: string[]): void {
+/** A matrix's rows from `1, 0; 0, 1` (rows by `;`, cells by `,`). */
+function matrixRows(v: string): string[][] {
+    return splitTop(v, ';').map(r => r.trim()).filter(Boolean).slice(0, ANIM_LIMITS.items).map(r => splitTop(r).map(x => x.slice(0, ANIM_LIMITS.text)).slice(0, ANIM_LIMITS.items));
+}
+function setValues(p: Player, s: Raw, values: string[], raw = ''): void {
+    if (s.kind === 'matrix') { s.rows = matrixRows(raw || values.join(', '));return; }
+    if (s.kind === 'string') { s.text = (raw || values.join('')).slice(0, 80);return; }
+    if (s.kind === 'box') { s.title = values[0] ?? '';if (values.length > 1) s.text = values.slice(1).join(', ');else delete s.text;return; }
     if (s.kind === 'trie') { s.root = trieRoot(p, values);delete s.words;return; }
     if (s.kind === 'value') { s.value = values.join(', ');return; }
     if (s.kind === 'text') { s.text = values.join(', ');return; }
@@ -705,7 +732,7 @@ export function planAnimation(anim: Animation): Plan {
             // An expected result that the action didn't give: the expected state is shown instead, as a state set
             // directly (never the action's wrong work as if it were right).
             // (Not a table's: its contents are rows, which `expect`'s comma-separated values can't say.)
-            const s = a.expect && a.op !== 'set_values' && p.shape(a.target)?.kind !== 'table' ? p.shape(a.target) : null;
+            const s = a.expect && a.op !== 'set_values' && !['table', 'matrix', 'string', 'box', 'group', 'tree', 'graph'].includes(String(p.shape(a.target)?.kind)) ? p.shape(a.target) : null;
             if (s && valuesOf(s).join('\u0000') !== a.expect!.join('\u0000')) {
                 p.problems.push(`${where}: ${a.op} on "${a.target}" gives ${valuesOf(s).join(', ')}, not the expected ${a.expect!.join(', ')}; shown as a state change`);
                 p.frames.length = mark;
@@ -918,14 +945,18 @@ export function keyPositions(plan: Plan): KeyPosition[] {
 // ── From the expert's flat answer ──
 
 /** A shape as the expert writes it: flat, one line per field (the line adapter's format). */
-export interface ExpertShape { id: string; kind: string; label?: string; values?: string; keys?: string; reuse?: string; edges?: string; order?: string; note?: string }
+export interface ExpertShape { id: string; kind: string; label?: string; values?: string; keys?: string; reuse?: string; edges?: string; order?: string; note?: string;
+    /** Any shape of the diagram language as its JSON, for what the flat fields don't say (a string, a box, a group). */
+    spec?: string }
 /** A step as the expert writes it: what is said, and at most one action, its parameters flat. */
 export interface ExpertStep { say: string; speaker?: string; action?: string; target?: string; targets?: string; index?: number | null; index2?: number | null; value?: string; key?: string; tone?: string; expect?: string; save?: string; go?: string;
     /** The code's line(s) it does: `n` or `a-b`; and whether the pointer shows them. */
     line?: string; mark?: string }
 
 const ID = /^[A-Za-z_][\w-]{0,39}$/;
-const KINDS = new Set(['array', 'stack', 'queue', 'deque', 'set', 'map', 'table', 'list', 'heap', 'graph', 'tree', 'trie', 'value', 'text']);
+/** Every kind of the diagram language can be drawn in an animation; those without operations of their own (a box, a
+ *  group) change by set_values and are pointed at by the attention actions (highlight, compare, note, show, hide). */
+const KINDS = new Set<string>(SHAPE_KINDS);
 const text = (v: unknown, cap = ANIM_LIMITS.text) => typeof v === 'string' || typeof v === 'number' ? String(v).trim().slice(0, cap) : '';
 const list = (v: unknown) => typeof v === 'string' ? splitTop(v).map(x => x.slice(0, ANIM_LIMITS.text)).filter(x => x !== '').slice(0, ANIM_LIMITS.items) : [];
 const int = (v: unknown) => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v < 1000 ? v : null;
@@ -948,7 +979,12 @@ export function animationFromExpert(out: {title?: string; layout?: string; shape
     for (const [i, sh] of (out.shapes ?? []).slice(0, 8).entries()) {
         const where = `shape ${i + 1}`;
         if (!isObj(sh) || typeof sh.id !== 'string' || !ID.test(sh.id)) { problems.push(`${where}: an id is letters, digits and _`);continue; }
-        const base = sh.reuse ? sourceShape(source, sh.reuse) : null;
+        // A shape written whole, as the diagram language's JSON (any kind): taken as it is, under its id.
+        let spec: Raw | null = null;
+        if (typeof sh.spec === 'string' && sh.spec.trim()) {
+            try { const j = JSON.parse(sh.spec.trim().replace(/^```(?:json)?\s*|\s*```$/g, ''));if (isObj(j)) spec = j; } catch { problems.push(`${where}: its spec is not JSON`); }
+        }
+        const base = sh.reuse ? sourceShape(source, sh.reuse) : spec;
         if (sh.reuse && !base) problems.push(`${where}: no shape "${sh.reuse}" in the lesson's diagram to reuse`);
         const kind = base ? String(base.kind) : sh.kind;
         if (!KINDS.has(kind)) { problems.push(`${where}: unknown kind "${sh.kind}"`);continue; }
@@ -967,6 +1003,15 @@ export function animationFromExpert(out: {title?: string; layout?: string; shape
             });
             if (sh.values || !base) s.rows = (typeof sh.values === 'string' ? splitTop(sh.values, ';') : []).map(r => r.trim()).filter(Boolean).slice(0, ANIM_LIMITS.items)
                 .map(r => isEllipsis(r) ? '…' : {cells: splitTop(r).map(x => x.slice(0, ANIM_LIMITS.text))});
+        } else if (kind === 'matrix') {
+            // Rows separated by `;`, cells by `,`; `keys`: the column labels. Both axes are numbered unless labelled.
+            if (sh.values || !base) s.rows = matrixRows(String(sh.values ?? ''));
+            if (sh.keys) s.colLabels = list(sh.keys);
+            s.indices ??= true;
+        } else if (kind === 'string') {
+            if (sh.values !== undefined || !base) s.text = text(sh.values ?? '', 80);
+        } else if (kind === 'box') {
+            if (sh.values !== undefined && !base) s.title = text(sh.values);
         } else if (kind === 'map') {
             const keys = list(sh.keys);
             if (keys.length || !base) s.entries = keys.map((k, j) => ({key: k, value: values[j] ?? ''}));
@@ -979,7 +1024,7 @@ export function animationFromExpert(out: {title?: string; layout?: string; shape
         } else if (kind === 'trie') {
             // Its words; the trie is built from them (a reused one keeps the lesson's words unless new ones are given).
             if (values.length || !base) { s.words = values;delete s.root; }
-        } else if (kind !== 'tree' && (values.length || !base)) s.items = values;
+        } else if (kind !== 'tree' && kind !== 'group' && kind !== 'box' && (values.length || !base)) s.items = values;
         if (kind === 'heap' && (sh.order === 'max' || sh.order === 'min')) s.order = sh.order;
         items.push(s);
     }
@@ -988,7 +1033,8 @@ export function animationFromExpert(out: {title?: string; layout?: string; shape
     for (const [i, st] of (out.steps ?? []).slice(0, ANIM_LIMITS.steps).entries()) {
         if (!isObj(st)) continue;
         const say = text(st.say, ANIM_LIMITS.say);
-        const op = text(st.action).toLowerCase();
+        // `matrix:update`, `stack: push`: the list the model reads names actions by kind; the action is after the colon.
+        const op = text(st.action).toLowerCase().replace(/^[a-z_]+\s*:\s*/, '');
         const actions: Action[] = [];
         if (op && op !== 'none') {
             const target = text(st.target);

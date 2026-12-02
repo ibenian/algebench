@@ -266,3 +266,25 @@ test('highlighting a whole trie marks its letters, not a box around it', () => {
     const hl = plan.frames.at(-1)!.diagram.highlights as {targets: string[]}[];
     assert.deepEqual(hl.flatMap(h => h.targets).sort(), ['t.c', 't.ca', 't.d', 't.do']);
 });
+
+test('every kind of the diagram language can be drawn: a matrix from its fields, a box written whole as JSON', () => {
+    const {animation, problems} = animationFromExpert({
+        shapes: [{id: 'grid', kind: 'matrix', label: 'grid', values: '0, 1; 1, 0'},
+            {id: 'note', kind: '', spec: '{"kind": "box", "title": "visited", "text": "written 0"}'}],
+        steps: [{say: 'Sink it.', action: 'matrix:update', target: 'grid', index: 0, index2: 1, value: '0'},
+            {say: 'Look here.', action: 'highlight', target: 'grid.1.0', tone: 'warn'},
+            {say: 'And the note.', action: 'set_values', target: 'note', value: 'visited, both sunk'}],
+    });
+    assert.deepEqual(problems, []);
+    const plan = planAnimation(animation);
+    assert.deepEqual(plan.problems, []);
+    const last = plan.frames.at(-1)!.diagram.items as Raw[];
+    const grid = last.find(s => s.id === 'grid')!, note = last.find(s => s.id === 'note')!;
+    // Both axes numbered (no table-like asymmetry), the cell updated in place.
+    assert.equal(grid.kind, 'matrix');assert.equal(grid.indices, true);
+    assert.deepEqual(grid.rows, [['0', '0'], ['1', '0']]);
+    assert.equal(note.kind, 'box');assert.equal(note.title, 'visited');assert.equal(note.text, 'both sunk');
+    // A frame of it draws as a diagram.
+    const n = normalizeDiagram(plan.frames.at(-1)!.diagram);
+    assert.equal(n.problems.length, 0, n.problems.join('; '));
+});
