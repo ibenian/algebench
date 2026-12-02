@@ -313,7 +313,7 @@ export function setupCodePanel(): void {
     function paintStructureVeil(){
         if(!drawnDiagram||!selected)return;
         const shown=veiled?structureRevealed(selected.path)??[]:'all';
-        discloseStructure(drawnDiagram,shown,shown!=='all');
+        discloseStructure(drawnDiagram,shown,shown!=='all',{animate:settings.animateReveals});
         if(shown!=='all')structPane.prepend(veilNote);else veilNote.remove();
     }
     window.addEventListener('algebench:structurereveal',()=>paintStructureVeil());
@@ -1355,7 +1355,7 @@ export function setupCodePanel(): void {
     }
     /** View settings ("⚙", top right): inline values on or off, and which variables show them. Kept per browser. */
     // legacyWatches: watches saved here before they moved to IndexedDB, read once to move them, never written back.
-    type ViewSettings={inline:boolean;onHover:boolean;hidden:string[];structureMode:StructureMode;structureRunning:boolean;blurInactive:boolean;annotations:boolean;presentCode:PresentCodeSetting;
+    type ViewSettings={inline:boolean;onHover:boolean;hidden:string[];structureMode:StructureMode;structureRunning:boolean;blurInactive:boolean;annotations:boolean;animateReveals:boolean;presentCode:PresentCodeSetting;
         /** The code's font size in px; absent means the default. */
         font?:number;
         legacyWatches:Omit<Watch,'lesson'>[]};
@@ -1364,12 +1364,12 @@ export function setupCodePanel(): void {
             const saved=JSON.parse(localStorage.getItem('algebench-code-view')??'null') as Partial<ViewSettings>|null;
             return {inline:saved?.inline??true,onHover:saved?.onHover??true,hidden:Array.isArray(saved?.hidden)?saved.hidden.filter(h=>typeof h==='string'):[],
                 structureMode:STRUCTURE_MODES.includes(saved?.structureMode as StructureMode)?saved!.structureMode!:'plain',
-                structureRunning:saved?.structureRunning??true,blurInactive:saved?.blurInactive??false,annotations:saved?.annotations??true,
+                structureRunning:saved?.structureRunning??true,blurInactive:saved?.blurInactive??false,annotations:saved?.annotations??true,animateReveals:saved?.animateReveals??true,
                 presentCode:PRESENT_CODE.some(([m])=>m===saved?.presentCode)?saved!.presentCode!:'auto',
                 ...(Number.isFinite(saved?.font)?{font:clampCodeFont(saved!.font!)}:{}),
                 legacyWatches:Array.isArray((saved as {watches?:unknown}|null)?.watches)?((saved as {watches:Omit<Watch,'lesson'>[]}).watches)
                     .filter(w=>w&&typeof w.expr==='string'&&typeof w.file==='string'&&Number.isInteger(w.line)):[]};
-        }catch{return {inline:true,onHover:true,hidden:[],structureMode:'plain',structureRunning:true,blurInactive:false,annotations:true,presentCode:'auto',legacyWatches:[]};}
+        }catch{return {inline:true,onHover:true,hidden:[],structureMode:'plain',structureRunning:true,blurInactive:false,annotations:true,animateReveals:true,presentCode:'auto',legacyWatches:[]};}
     }
     function saveSettings() {
         // Watches live in IndexedDB: the view settings stay small.
@@ -1447,7 +1447,9 @@ export function setupCodePanel(): void {
                 check('Only on the hovered line',settings.onHover,on=>{settings.onHover=on;},!settings.inline),
                 check('Structure the running function only',settings.structureRunning,on=>{settings.structureRunning=on;},!selected||!codeSections(selected).length),
                 check('Blur code outside the running function',settings.blurInactive,on=>{settings.blurInactive=on;paintBlur();}),
-                check('Explanations on hover',settings.annotations,on=>{settings.annotations=on;},!annotationsOf(selected).length));
+                check('Explanations on hover',settings.annotations,on=>{settings.annotations=on;},!annotationsOf(selected).length),
+                // What Type along reveals on the Illustration tab (code hidden) pops in; Visual Cue always animates.
+                check('Animate illustration reveals',settings.animateReveals,on=>{settings.animateReveals=on;}));
             // How the AI presenter's walk-throughs point at the code: its choice per question, or always one way.
             const presentHead=document.createElement('div');presentHead.className='code-view-heading';presentHead.textContent='Code presentation mode';
             const pick=document.createElement('select');pick.className='code-view-select';pick.setAttribute('aria-label','Code presentation mode');

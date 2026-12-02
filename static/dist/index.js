@@ -30863,24 +30863,35 @@ function renderStructure(host, json, opts = {}) {
 		normalized,
 		drawn
 	};
-	if (opts.reveal !== void 0) discloseStructure(out, opts.reveal, opts.silhouettes);
+	if (opts.reveal !== void 0) discloseStructure(out, opts.reveal, opts.silhouettes, { animate: opts.animate });
 	return out;
 }
 /**
 * Show what `reveal` reveals of a drawn diagram, and hide the rest, or (`silhouettes`) draw the rest as faint wordless
 * outlines (`'all'` shows everything). Nothing is laid out
 * again: a part appears where it always was, fading in (style.css `.sv-concealed`). A hidden part is invisible to
-* the eye, to find-in-page and to assistive technology, so it gives nothing away before it is revealed.
+* the eye, to find-in-page and to assistive technology, so it gives nothing away before it is revealed. With
+* `animate`, what is newly shown arrives with a short pop and glow, so the eye finds what changed.
 */
-function discloseStructure(r, reveal, silhouettes = false) {
+function discloseStructure(r, reveal, silhouettes = false, opts = {}) {
 	if (!r.layout || !r.svg) return;
+	const arriving = [];
 	looks(r.normalized, r.layout, reveal, silhouettes).forEach((look, i) => {
 		const e = r.drawn[i], hide = look === "hidden", ghost = look === "silhouette";
+		if (opts.animate && look === "shown" && (e.classList.contains("sv-concealed") || e.classList.contains("sv-silhouette"))) arriving.push(e);
 		if (e.classList.contains("sv-concealed") !== hide) e.classList.toggle("sv-concealed", hide);
 		if (e.classList.contains("sv-silhouette") !== ghost) e.classList.toggle("sv-silhouette", ghost);
 		if (look !== "shown") e.setAttribute("aria-hidden", "true");
 		else e.removeAttribute("aria-hidden");
 	});
+	for (const e of arriving) {
+		e.classList.remove("sv-arriving");
+		e.getBoundingClientRect();
+		e.classList.add("sv-arriving");
+		const done = () => e.classList.remove("sv-arriving");
+		e.addEventListener("animationend", done, { once: true });
+		window.setTimeout(done, 1800);
+	}
 	r.svg.classList.toggle("sv-disclosing", reveal !== "all");
 	const caption = r.svg.parentElement?.querySelector(".sv-caption");
 	if (caption) caption.hidden = reveal !== "all";
@@ -36128,7 +36139,7 @@ function setupCodePanel() {
 	function paintStructureVeil() {
 		if (!drawnDiagram || !selected) return;
 		const shown = veiled ? structureRevealed(selected.path) ?? [] : "all";
-		discloseStructure(drawnDiagram, shown, shown !== "all");
+		discloseStructure(drawnDiagram, shown, shown !== "all", { animate: settings.animateReveals });
 		if (shown !== "all") structPane.prepend(veilNote);
 		else veilNote.remove();
 	}
@@ -37764,6 +37775,7 @@ function setupCodePanel() {
 				structureRunning: saved?.structureRunning ?? true,
 				blurInactive: saved?.blurInactive ?? false,
 				annotations: saved?.annotations ?? true,
+				animateReveals: saved?.animateReveals ?? true,
 				presentCode: PRESENT_CODE.some(([m]) => m === saved?.presentCode) ? saved.presentCode : "auto",
 				...Number.isFinite(saved?.font) ? { font: clampCodeFont(saved.font) } : {},
 				legacyWatches: Array.isArray(saved?.watches) ? saved.watches.filter((w) => w && typeof w.expr === "string" && typeof w.file === "string" && Number.isInteger(w.line)) : []
@@ -37777,6 +37789,7 @@ function setupCodePanel() {
 				structureRunning: true,
 				blurInactive: false,
 				annotations: true,
+				animateReveals: true,
 				presentCode: "auto",
 				legacyWatches: []
 			};
@@ -37933,7 +37946,9 @@ function setupCodePanel() {
 				paintBlur();
 			}), check("Explanations on hover", settings.annotations, (on) => {
 				settings.annotations = on;
-			}, !annotationsOf(selected).length));
+			}, !annotationsOf(selected).length), check("Animate illustration reveals", settings.animateReveals, (on) => {
+				settings.animateReveals = on;
+			}));
 			const presentHead = document.createElement("div");
 			presentHead.className = "code-view-heading";
 			presentHead.textContent = "Code presentation mode";
@@ -59001,7 +59016,7 @@ function setupCodePractice() {
 			silhouettes,
 			showProblems: false
 		});
-		else discloseStructure(v.rendered, shown, silhouettes);
+		else discloseStructure(v.rendered, shown, silhouettes, { animate: true });
 		visualEmpty.hidden = shown === "all" || silhouettes || !v.rendered.drawn.every((e) => e.classList.contains("sv-concealed"));
 		paintHint();
 	}

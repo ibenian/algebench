@@ -108,7 +108,7 @@ export interface Rendered {
  * Draw `json` (a structure, as authored) into `host`, replacing what was there. Problems found in it are listed
  * under the diagram, which still draws whatever was sound.
  */
-export function renderStructure(host: HTMLElement, json: unknown, opts: {measure?: Measure; showProblems?: boolean; reveal?: Reveal; silhouettes?: boolean} = {}): Rendered {
+export function renderStructure(host: HTMLElement, json: unknown, opts: {measure?: Measure; showProblems?: boolean; reveal?: Reveal; silhouettes?: boolean; animate?: boolean} = {}): Rendered {
     const normalized = normalizeDiagram(json);
     const {diagram, problems} = normalized;
     host.replaceChildren();
@@ -137,25 +137,37 @@ export function renderStructure(host: HTMLElement, json: unknown, opts: {measure
         d.append(s, pre);host.append(d);
     }
     const out: Rendered = {layout, diagram, problems, svg, normalized, drawn};
-    if (opts.reveal !== undefined) discloseStructure(out, opts.reveal, opts.silhouettes);
+    if (opts.reveal !== undefined) discloseStructure(out, opts.reveal, opts.silhouettes, {animate: opts.animate});
     return out;
 }
 
+/** How long a newly revealed part's arrival plays (style.css `.sv-arriving`). */
+const ARRIVE_MS = 1600;
 /**
  * Show what `reveal` reveals of a drawn diagram, and hide the rest, or (`silhouettes`) draw the rest as faint wordless
  * outlines (`'all'` shows everything). Nothing is laid out
  * again: a part appears where it always was, fading in (style.css `.sv-concealed`). A hidden part is invisible to
- * the eye, to find-in-page and to assistive technology, so it gives nothing away before it is revealed.
+ * the eye, to find-in-page and to assistive technology, so it gives nothing away before it is revealed. With
+ * `animate`, what is newly shown arrives with a short pop and glow, so the eye finds what changed.
  */
-export function discloseStructure(r: Rendered, reveal: Reveal, silhouettes = false): void {
+export function discloseStructure(r: Rendered, reveal: Reveal, silhouettes = false, opts: {animate?: boolean} = {}): void {
     if (!r.layout || !r.svg) return;
     // With silhouettes, what isn't revealed keeps its outline, faint and wordless (disclosure.ts `looks`).
+    const arriving: SVGElement[] = [];
     looks(r.normalized, r.layout, reveal, silhouettes).forEach((look, i) => {
         const e = r.drawn[i]!, hide = look === 'hidden', ghost = look === 'silhouette';
+        // Newly shown (it was hidden or a silhouette): with `animate`, it arrives with a pop and a glow.
+        if (opts.animate && look === 'shown' && (e.classList.contains('sv-concealed') || e.classList.contains('sv-silhouette'))) arriving.push(e);
         if (e.classList.contains('sv-concealed') !== hide) e.classList.toggle('sv-concealed', hide);
         if (e.classList.contains('sv-silhouette') !== ghost) e.classList.toggle('sv-silhouette', ghost);
         if (look !== 'shown') e.setAttribute('aria-hidden', 'true');else e.removeAttribute('aria-hidden');
     });
+    for (const e of arriving) {
+        // Restarted when it comes again (a hint, then the reveal itself), and gone once played.
+        e.classList.remove('sv-arriving');void e.getBoundingClientRect();e.classList.add('sv-arriving');
+        const done = () => e.classList.remove('sv-arriving');
+        e.addEventListener('animationend', done, {once: true});window.setTimeout(done, ARRIVE_MS + 200);
+    }
     r.svg.classList.toggle('sv-disclosing', reveal !== 'all');
     // The caption tells the story of the whole: it waits for the full view, as highlights do (style.css).
     const caption = r.svg.parentElement?.querySelector<HTMLElement>('.sv-caption');

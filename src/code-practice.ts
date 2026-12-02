@@ -1228,8 +1228,9 @@ export function setupCodePractice(): void {
         if (visual.hidden || !v) return;
         const shown = visualMode() === 'full' || visualDone() ? 'all' as const : (attempt.revealed ?? []).filter(id => !pendingCues.has(id));
         const silhouettes = visualMode() === 'partial';
+        // Visual Cue always animates a reveal: what the learner's code just added pops in.
         if (!v.rendered) v.rendered = renderStructure(visualHost, v.json, {reveal: shown, silhouettes, showProblems: false});
-        else discloseStructure(v.rendered, shown, silhouettes);
+        else discloseStructure(v.rendered, shown, silhouettes, {animate: true});
         visualEmpty.hidden = shown === 'all' || silhouettes || !v.rendered.drawn.every(e => e.classList.contains('sv-concealed'));
         paintHint();
     }

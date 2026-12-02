@@ -7375,6 +7375,24 @@ body.dock-fullscreen #viewport { visibility: hidden; }
 /* Disclosure (Visual Cue): what isn't revealed yet takes its place unseen, so nothing moves when it appears; it fades
    in. Hidden, it is out of sight, out of find-in-page and out of the accessibility tree. */
 .sv-svg.sv-disclosing > * { transition: opacity .5s ease; }
+.sv-svg > .sv-arriving { transform-box: fill-box; transform-origin: center; animation: sv-arrive 1.6s cubic-bezier(.2, .9, .3, 1.2); }
+/* Arrives: grows in past its size and settles, glowing twice, so the eye finds what is new. */
+@keyframes sv-arrive {
+    0% { opacity: 0; transform: scale(.4); filter: drop-shadow(0 0 0 transparent); }
+    25% { opacity: 1; transform: scale(1.18); filter: drop-shadow(0 0 10px #f1c65b) brightness(1.5); }
+    45% { transform: scale(1); filter: drop-shadow(0 0 3px #f1c65b); }
+    65% { filter: drop-shadow(0 0 9px #f1c65b) brightness(1.35); }
+    100% { transform: scale(1); filter: drop-shadow(0 0 0 transparent); }
+}
+/* Reduced motion: nothing grows or moves; it fades in and glows twice. */
+@keyframes sv-arrive-still {
+    0% { opacity: 0; filter: drop-shadow(0 0 0 transparent); }
+    25% { opacity: 1; filter: drop-shadow(0 0 10px #f1c65b) brightness(1.5); }
+    45% { filter: drop-shadow(0 0 3px #f1c65b); }
+    65% { filter: drop-shadow(0 0 9px #f1c65b) brightness(1.35); }
+    100% { filter: drop-shadow(0 0 0 transparent); }
+}
+@media (prefers-reduced-motion: reduce) { .sv-svg > .sv-arriving { animation: sv-arrive-still 1.6s ease-out; } }
 .sv-svg > .sv-concealed { opacity: 0; visibility: hidden; transition: opacity .2s ease, visibility 0s linear .2s; }
 @media (prefers-reduced-motion: reduce) { .sv-svg.sv-disclosing > * { transition: none; } }
 /* While disclosing, a highlight's tint waits for the full view: it marks a moment of the solution (the partner's index). */
