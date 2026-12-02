@@ -3591,8 +3591,47 @@ function unionFindForestStep(n: number, run: ReturnType<typeof unionFindTrace>) 
         }],
     };
 }
+/**
+ * The union-find Illustration: the forest the parent array stores, at the telling moment: the first edge whose ends
+ * already share a root (find climbs both to the same one), so it joins nothing and n stays. The parent array under it.
+ */
+const UNION_FIND_DIAGRAM = (() => {
+    const { n, edges } = IN.unionFind;
+    const parent = Array.from({ length: n }, (_, i) => i);
+    const climb = (x: number) => { const path = [x];while (parent[x] !== x) { x = parent[x]!;path.push(x); }return path; };
+    let count = n, at = edges.length - 1;
+    for (let e = 0; e < edges.length; e++) {
+        const [a, b] = edges[e]!, ra = climb(a).at(-1)!, rb = climb(b).at(-1)!;
+        if (ra === rb) { at = e;break; }
+        parent[rb] = ra;count--;
+    }
+    const [a, b] = edges[at]!, pa = climb(a), pb = climb(b), root = pa.at(-1)!;
+    const onPath = new Set([...pa, ...pb]);
+    type T = {id: string; value: number; tone?: string; children: T[]};
+    const node = (i: number): T => ({ id: `n${i}`, value: i, ...(i === root ? { tone: 'good' } : onPath.has(i) ? { tone: 'warn' } : {}),
+        children: parent.flatMap((p, j) => p === i && j !== i ? [node(j)] : []) });
+    const roots = parent.flatMap((p, i) => p === i ? [i] : []);
+    return {
+        title: `Edge ${a}–${b}: both ends already climb to root ${root}, so it joins nothing`,
+        layout: 'column', gap: 'md',
+        given: ['forest'],
+        items: [
+            { kind: 'group', id: 'forest', layout: 'row', align: 'start', gap: 'lg', items: roots.map(r => (
+                { kind: 'tree', id: `t${r}`, label: `group of ${r}`, binary: false, root: node(r) })) },
+            { kind: 'array', id: 'parent', label: 'parent', labelAt: 'left', items: parent.map((p, i) => ({ id: `p${i}`, value: p, ...(i === root ? { tone: 'good' } : onPath.has(i) ? { tone: 'warn' } : {}) })) },
+            { kind: 'group', id: 'check', layout: 'row', align: 'center', gap: 'sm', items: [
+                { kind: 'value', id: 'ra', label: `find(${a})`, value: root, tone: 'good' },
+                { kind: 'value', id: 'rb', label: `find(${b})`, value: root, tone: 'good' },
+                { kind: 'value', id: 'count', label: 'n (components)', value: count, tone: 'accent', note: 'unchanged: ra == rb' },
+            ] },
+        ],
+        pointers: [{ id: 'edge', to: `t${root}.n${a}`, label: `edge ${a}–${b}: find(${a}) climbs`, side: 'bottom', tone: 'warn' }],
+        // (A caption holds at most 160 characters.)
+        caption: 'A group is named by its root. Same root: the edge closes a cycle, skip it. Different roots: hang one under the other, n -= 1.',
+    };
+})();
 pattern({
-    id: 'union-find', title: 'Group connected items (union-find)', file: 'union_find.py', source: UNION_FIND_SOURCE,
+    id: 'union-find', title: 'Group connected items (union-find)', file: 'union_find.py', source: UNION_FIND_SOURCE, structure: UNION_FIND_DIAGRAM,
     runTitle: 'Count connected components (count_components)',
     input: { from: IN.unionFind.edges.map(e => e[0]), to: IN.unionFind.edges.map(e => e[1]) }, trace: ufRun, callEntryLine: lineOf(UNION_FIND_SOURCE, 'def find('),
     sections: [

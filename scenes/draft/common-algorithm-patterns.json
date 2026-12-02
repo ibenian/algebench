@@ -5451,6 +5451,88 @@
         {"line": 11, "col": 12, "endCol": 18, "text": "Two groups became one."},
         {"line": 12, "col": 4, "endCol": 12, "text": "The number of groups left after every edge."}
       ],
+      "structure": {
+        "title": "Edge 2–0: both ends already climb to root 0, so it joins nothing",
+        "layout": "column",
+        "gap": "md",
+        "given": ["forest"],
+        "items": [
+          {
+            "kind": "group",
+            "id": "forest",
+            "layout": "row",
+            "align": "start",
+            "gap": "lg",
+            "items": [
+              {
+                "kind": "tree",
+                "id": "t0",
+                "label": "group of 0",
+                "binary": false,
+                "root": {
+                  "id": "n0",
+                  "value": 0,
+                  "tone": "good",
+                  "children": [
+                    {"id": "n1", "value": 1, "children": []},
+                    {"id": "n2", "value": 2, "tone": "warn", "children": []}
+                  ]
+                }
+              },
+              {
+                "kind": "tree",
+                "id": "t3",
+                "label": "group of 3",
+                "binary": false,
+                "root": {
+                  "id": "n3",
+                  "value": 3,
+                  "children": [
+                    {"id": "n4", "value": 4, "children": []}
+                  ]
+                }
+              },
+              {
+                "kind": "tree",
+                "id": "t5",
+                "label": "group of 5",
+                "binary": false,
+                "root": {"id": "n5", "value": 5, "children": []}
+              }
+            ]
+          },
+          {
+            "kind": "array",
+            "id": "parent",
+            "label": "parent",
+            "labelAt": "left",
+            "items": [
+              {"id": "p0", "value": 0, "tone": "good"},
+              {"id": "p1", "value": 0},
+              {"id": "p2", "value": 0, "tone": "warn"},
+              {"id": "p3", "value": 3},
+              {"id": "p4", "value": 3},
+              {"id": "p5", "value": 5}
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "check",
+            "layout": "row",
+            "align": "center",
+            "gap": "sm",
+            "items": [
+              {"kind": "value", "id": "ra", "label": "find(2)", "value": 0, "tone": "good"},
+              {"kind": "value", "id": "rb", "label": "find(0)", "value": 0, "tone": "good"},
+              {"kind": "value", "id": "count", "label": "n (components)", "value": 3, "tone": "accent", "note": "unchanged: ra == rb"}
+            ]
+          }
+        ],
+        "pointers": [
+          {"id": "edge", "to": "t0.n2", "label": "edge 2–0: find(2) climbs", "side": "bottom", "tone": "warn"}
+        ],
+        "caption": "A group is named by its root. Same root: the edge closes a cycle, skip it. Different roots: hang one under the other, n -= 1."
+      },
       "locations": [
         {"line": 2, "scene": "union-find", "step": "run", "snapshot": 0, "label": "Group connected items (union-find) · Each of the 6 nodes starts as its own root: 6 components."},
         {"line": 7, "scene": "union-find", "step": "run", "snapshot": 1, "label": "Group connected items (union-find) · Edge 0–1."},
