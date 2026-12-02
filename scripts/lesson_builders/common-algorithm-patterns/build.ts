@@ -4195,6 +4195,49 @@ ${MD_TAIL}
         ],
     });
 })();
+/**
+ * The backtracking Illustration: the subsets decision tree (one node a backtrack call, its subset; an edge the number
+ * chosen) at the moment after an undo: the deepest branch is recorded, path.pop() has walked back up, and the next
+ * choice from there is about to be tried. Recorded calls, the path still open, and the one next.
+ */
+const BACKTRACKING_DIAGRAM = (() => {
+    const { nums } = IN.subsets;
+    // Walk the calls in the order made, up to the first time a pop lands on a node that has a sibling choice left.
+    const order: number[][] = [];
+    const walk = (start: number, path: number[]) => { order.push([...path]);for (let i = start; i < nums.length; i++) walk(i + 1, [...path, nums[i]!]); };
+    walk(0, []);
+    const key = (xs: number[]) => xs.join(',');
+    const deepest = order.findIndex(p => p.length === nums.length);       // [1, 2, 3]: recorded, then popped back
+    const next = order[deepest + 1]!;                                       // the next call: [1, 3]
+    const back = next.slice(0, -1);                                         // where the pops landed: path = [1]
+    const recorded = new Set(order.slice(0, deepest + 1).map(key));
+    const open = new Set(back.map((_, k) => key(back.slice(0, k))).concat(key(back)));
+    type T = {id: string; value: string; edge?: string; tone?: string; children: T[]};
+    const node = (path: number[], start: number): T => {
+        const k = key(path);
+        return { id: `s${k.replace(/,/g, '_') || 'e'}`, value: path.length ? path.join(' ') : '∅',
+            ...(path.length ? { edge: `+${path.at(-1)}` } : {}),
+            ...(k === key(next) ? { tone: 'accent' } : open.has(k) ? { tone: 'warn' } : recorded.has(k) ? { tone: 'good' } : { tone: 'muted' }),
+            children: nums.slice(start).map((v, j) => node([...path, v], start + j + 1)) };
+    };
+    const id = (xs: number[]) => `s${key(xs).replace(/,/g, '_') || 'e'}`;
+    return {
+        title: `After the undo: [${order[deepest]!.join(', ')}] recorded, pops back to [${back.join(', ')}], next tries ${next.at(-1)}`,
+        layout: 'column', gap: 'md',
+        given: ['tree'],
+        items: [
+            { kind: 'tree', id: 'tree', label: 'one call per subset: + is the choice', binary: false, root: node([], 0) },
+            { kind: 'group', id: 'state', layout: 'row', align: 'start', gap: 'lg', items: [
+                { kind: 'stack', id: 'path', label: 'path', items: back.map((v, i) => ({ id: `p${i}`, value: v, tone: 'warn' })), note: `${nums.length - back.length} popped` },
+                { kind: 'array', id: 'out', label: 'out', labelAt: 'left', indices: false, items: order.slice(0, deepest + 1).map((p, i) => ({ id: `o${i}`, value: p.length ? `[${p.join(',')}]` : '[]', tone: 'good' })),
+                    note: `${deepest + 1} of ${order.length}` },
+            ] },
+        ],
+        pointers: [{ id: 'next', to: `tree.${id(next)}`, label: `next: append ${next.at(-1)}`, side: 'bottom', tone: 'accent' }],
+        // (A caption holds at most 160 characters.)
+        caption: 'Choose (append), explore (recurse), un-choose (pop). The pop is what lets one path list try every branch: 2^n subsets, each recorded once.',
+    };
+})();
 // ── Backtracking: subsets, one call per subset ──
 (() => {
     const { nums } = IN.subsets;
@@ -4202,7 +4245,7 @@ ${MD_TAIL}
     const parent = `dataTable('subsetCalls', idx, 'p')`;
     const on = (col: string, i: string) => `arrayAt(${tr(col)}, ${i}) == 1`;
     pattern({
-        id: 'backtracking', title: 'Try, undo, retry (backtracking)', file: 'subsets.py', source: SUBSETS_SOURCE,
+        id: 'backtracking', title: 'Try, undo, retry (backtracking)', file: 'subsets.py', source: SUBSETS_SOURCE, structure: BACKTRACKING_DIAGRAM,
         runTitle: 'All subsets (subsets)',
         callEntryLine: 4,
         input: { nums }, trace, more: { data: { subsetCalls: parents.map(p => ({ p })) }, steps: [], locations: [] },

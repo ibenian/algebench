@@ -5944,6 +5944,91 @@
         {"line": 9, "col": 12, "endCol": 22, "text": "The undo. It takes off exactly what `path.append` added, as everything the call below added has already been popped."},
         {"line": 4, "endLine": 9, "text": "One call per subset, so 2ⁿ calls. Together they are the decision tree on screen: each number is either in or out."}
       ],
+      "structure": {
+        "title": "After the undo: [1, 2, 3] recorded, pops back to [1], next tries 3",
+        "layout": "column",
+        "gap": "md",
+        "given": ["tree"],
+        "items": [
+          {
+            "kind": "tree",
+            "id": "tree",
+            "label": "one call per subset: + is the choice",
+            "binary": false,
+            "root": {
+              "id": "se",
+              "value": "∅",
+              "tone": "warn",
+              "children": [
+                {
+                  "id": "s1",
+                  "value": "1",
+                  "edge": "+1",
+                  "tone": "warn",
+                  "children": [
+                    {
+                      "id": "s1_2",
+                      "value": "1 2",
+                      "edge": "+2",
+                      "tone": "good",
+                      "children": [
+                        {"id": "s1_2_3", "value": "1 2 3", "edge": "+3", "tone": "good", "children": []}
+                      ]
+                    },
+                    {"id": "s1_3", "value": "1 3", "edge": "+3", "tone": "accent", "children": []}
+                  ]
+                },
+                {
+                  "id": "s2",
+                  "value": "2",
+                  "edge": "+2",
+                  "tone": "muted",
+                  "children": [
+                    {"id": "s2_3", "value": "2 3", "edge": "+3", "tone": "muted", "children": []}
+                  ]
+                },
+                {"id": "s3", "value": "3", "edge": "+3", "tone": "muted", "children": []}
+              ]
+            }
+          },
+          {
+            "kind": "group",
+            "id": "state",
+            "layout": "row",
+            "align": "start",
+            "gap": "lg",
+            "items": [
+              {
+                "kind": "stack",
+                "id": "path",
+                "label": "path",
+                "items": [
+                  {"id": "p0", "value": 1, "tone": "warn"}
+                ],
+                "note": "2 popped"
+              },
+              {
+                "kind": "array",
+                "id": "out",
+                "label": "out",
+                "labelAt": "left",
+                "indices": false,
+                "items": [
+                  {"id": "o0", "value": "[]", "tone": "good"},
+                  {"id": "o1", "value": "[1]", "tone": "good"},
+                  {"id": "o2", "value": "[1,2]", "tone": "good"},
+                  {"id": "o3", "value": "[1,2,3]", "tone": "good"}
+                ],
+                "note": "4 of 8"
+              }
+            ]
+          }
+        ],
+        "pointers": [
+          {"id": "next", "to": "tree.s1_3", "label": "next: append 3", "side": "bottom", "tone": "accent"}
+        ],
+        "caption": "Choose (append), explore (recurse), un-choose (pop). The pop is what lets one path list try every branch: 2^n subsets, each recorded once."
+      },
       "locations": [
         {"line": 2, "scene": "backtracking", "step": "run", "snapshot": 0, "label": "Try, undo, retry (backtracking) · Start with no subsets and an empty path. nums = [1, 2, 3]."},
         {"line": 5, "scene": "backtracking", "step": "run", "snapshot": 1, "label": "Try, undo, retry (backtracking) · backtrack(0): record the path [] as a subset."},
