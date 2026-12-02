@@ -4534,6 +4534,45 @@
         {"line": 14, "col": 4, "endCol": 15, "text": "`curr` is `None` now, so `prev` holds the old tail: the new head."},
         {"line": 9, "endLine": 13, "text": "One flip per node: O(n) time. Only three pointers are extra: O(1) space."}
       ],
+      "structure": {
+        "title": "reverse(head): curr.next turns back to prev, one node at a time",
+        "layout": "row",
+        "gap": "lg",
+        "given": [],
+        "items": [
+          {
+            "kind": "list",
+            "id": "done",
+            "label": "reversed so far",
+            "head": "prev",
+            "items": [
+              {"id": "n2", "value": 2},
+              {"id": "n1", "value": 1}
+            ]
+          },
+          {
+            "kind": "list",
+            "id": "rest",
+            "label": "still to reverse",
+            "head": "curr",
+            "items": [
+              {"id": "n3", "value": 3, "tone": "accent"},
+              {"id": "n4", "value": 4},
+              {"id": "n5", "value": 5}
+            ]
+          }
+        ],
+        "pointers": [
+          {"id": "nxt", "to": "rest.n4", "label": "nxt = curr.next (saved first)", "side": "bottom", "tone": "info"}
+        ],
+        "links": [
+          {"id": "flip", "from": "rest.n3", "to": "done.n2", "line": "dashed", "tone": "accent", "label": "curr.next = prev"}
+        ],
+        "highlights": [
+          {"targets": "rest.n3", "tone": "accent"}
+        ],
+        "caption": "Save nxt, turn 3's link back to 2, then step prev and curr on. Each node is visited once: O(n) time, O(1) space."
+      },
       "locations": [
         {"line": 6, "scene": "linked-list-reversal", "step": "run", "snapshot": 0, "label": "Flip the links (linked list reversal) · The list: 1 → 2 → 3 → 4 → 5 → None. Reverse it in place by flipping each next pointer."},
         {"line": 7, "scene": "linked-list-reversal", "step": "run", "snapshot": 1, "label": "Flip the links (linked list reversal) · prev = None: the reversed part starts empty."},

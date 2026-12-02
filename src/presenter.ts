@@ -503,7 +503,8 @@ function followRings(ref: string, part: string, mark: Beat['mark']) {
     const tick = () => {
         if (mine !== ringRun || !ring?.classList.contains('on')) return;
         const rects = markRects(ref, part, mark);
-        const off = !rects.length;
+        // Hidden only when it marks a part of an illustration scrolled out of its tab; elsewhere it stays as it was.
+        const off = !rects.length && ref.split('\n').some(isStruct);
         for (const el of [ring, ...moreRings, ...markLinks]) el.classList.toggle('ai-off-screen', off);
         if (!off) fitRings(rects);
         requestAnimationFrame(tick);
@@ -1050,8 +1051,8 @@ function followAnchor(note: HTMLElement, ref: string, side: NoteSide, w: number,
             const p = besideAt(now, side, w, h), key = `${Math.round(p.x + dx)},${Math.round(p.y + dy)}`;
             if (key !== was) { was = key;note.style.left = `${p.x + dx}px`;note.style.top = `${p.y + dy}px`; }
         }
-        // What it is beside scrolled out of sight: gone until it is back.
-        note.classList.toggle('ai-off-screen', !now);
+        // Beside a part of an illustration scrolled out of its tab: gone until it is back (elsewhere it stays as it was).
+        note.classList.toggle('ai-off-screen', !now && isStruct(ref));
         requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
@@ -1126,12 +1127,13 @@ async function drawArrow(from: () => DOMRect | null, to: () => DOMRect | null, r
     // What it joins on the view moves as the scene plays, turns or is resized: put it in place again every frame
     // while it's up (only when an end moved).
     let was = '';
+    const structEnds = onStruct;
     const follow = () => {
         if (!svg.isConnected) return;
         const f = from(), t = to(), now = f && t ? [f.left, f.top, f.width, f.height, t.left, t.top, t.width, t.height].map(Math.round).join() : '';
         if (now && now !== was) { was = now;shape(); }
-        // An end scrolled out of sight (a cell of an illustration scrolled off its tab): gone until it is back.
-        svg.classList.toggle('ai-off-screen', !now);
+        // An end on an illustration scrolled off its tab: gone until it is back (elsewhere it stays as it was).
+        svg.classList.toggle('ai-off-screen', !now && structEnds);
         requestAnimationFrame(follow);
     };
     requestAnimationFrame(follow);

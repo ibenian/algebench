@@ -3664,11 +3664,35 @@ The **See the forest** step shows the run twice: the input graph on the left, it
 
 // ── Placeholders for patterns that need data structures AlgeBench does not render yet ──
 // ── Linked list reversal ──
+/**
+ * The Illustration: the loop mid-way, at its one move. The nodes before curr are reversed already (prev's list, its
+ * links pointing back), curr and the rest still point forward; nxt keeps the rest, then curr.next turns to prev.
+ */
+const LINKED_LIST_DIAGRAM = (() => {
+    const { values } = IN.linkedList;
+    const k = Math.min(2, values.length - 1);   // how many are reversed already
+    const done = values.slice(0, k).reverse(), rest = values.slice(k);
+    const id = (v: number) => `n${v}`;
+    return {
+        title: `reverse(head): curr.next turns back to prev, one node at a time`,
+        layout: 'row', gap: 'lg',
+        given: [],
+        items: [
+            { kind: 'list', id: 'done', label: 'reversed so far', head: 'prev', items: done.map(v => ({ id: id(v), value: v })) },
+            { kind: 'list', id: 'rest', label: 'still to reverse', head: 'curr', items: rest.map((v, i) => ({ id: id(v), value: v, ...(i === 0 ? { tone: 'accent' } : {}) })) },
+        ],
+        pointers: rest.length > 1 ? [{ id: 'nxt', to: `rest.${id(rest[1]!)}`, label: 'nxt = curr.next (saved first)', side: 'bottom', tone: 'info' }] : [],
+        links: done.length ? [{ id: 'flip', from: `rest.${id(rest[0]!)}`, to: `done.${id(done[0]!)}`, line: 'dashed', tone: 'accent', label: 'curr.next = prev' }] : [],
+        highlights: [{ targets: `rest.${id(rest[0]!)}`, tone: 'accent' }],
+        // (A caption holds at most 160 characters.)
+        caption: `Save nxt, turn ${rest[0]}'s link back to ${done[0] ?? 'None'}, then step prev and curr on. Each node is visited once: O(n) time, O(1) space.`,
+    };
+})();
 (() => {
     const { values } = IN.linkedList;
     const node = (col: string) => `${tr(col)} < 0 ? '${col}: None' : concat('${col} = ', arrayAt(${inp('values')}, ${tr(col)}))`;
     pattern({
-        id: 'linked-list-reversal', title: 'Flip the links (linked list reversal)', file: 'reverse_list.py', source: LINKED_LIST_SOURCE,
+        id: 'linked-list-reversal', title: 'Flip the links (linked list reversal)', file: 'reverse_list.py', source: LINKED_LIST_SOURCE, structure: LINKED_LIST_DIAGRAM,
         runTitle: 'Reverse a linked list (reverse)',
         input: { values }, trace: linkedListTrace(values),
         // The run records nodes by index, -1 for None; the code's curr is a node (truthy) or None (falsy).

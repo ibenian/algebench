@@ -39730,7 +39730,7 @@ function followRings(ref, part, mark) {
 	const tick = () => {
 		if (mine !== ringRun || !ring?.classList.contains("on")) return;
 		const rects = markRects(ref, part, mark);
-		const off = !rects.length;
+		const off = !rects.length && ref.split("\n").some(isStruct);
 		for (const el of [
 			ring,
 			...moreRings,
@@ -40485,7 +40485,7 @@ function followAnchor(note, ref, side, w, h, at) {
 				note.style.top = `${p.y + dy}px`;
 			}
 		}
-		note.classList.toggle("ai-off-screen", !now);
+		note.classList.toggle("ai-off-screen", !now && isStruct(ref));
 		requestAnimationFrame(tick);
 	};
 	requestAnimationFrame(tick);
@@ -40599,6 +40599,7 @@ async function drawArrow(from, to, r, fromNote = null, color = "", kind = "arrow
 		arrowEls.set(fromNote, [...arrowEls.get(fromNote) ?? [], svg]);
 	}
 	let was = "";
+	const structEnds = onStruct;
 	const follow = () => {
 		if (!svg.isConnected) return;
 		const f = from(), t = to(), now = f && t ? [
@@ -40615,7 +40616,7 @@ async function drawArrow(from, to, r, fromNote = null, color = "", kind = "arrow
 			was = now;
 			shape();
 		}
-		svg.classList.toggle("ai-off-screen", !now);
+		svg.classList.toggle("ai-off-screen", !now && structEnds);
 		requestAnimationFrame(follow);
 	};
 	requestAnimationFrame(follow);
