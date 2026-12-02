@@ -2580,6 +2580,75 @@
       ]
     },
     {
+      "id": "backtracking-prep-choose-undo",
+      "path": "prep/choose_record_undo.py",
+      "language": "python",
+      "source": "def choose_record_undo(nums):  # nums = [1, 2, 3]\n    out, path = [], []\n    path.append(nums[0])  # choose 1\n    out.append(path[:])  # record a copy of [1]\n    path.append(nums[1])  # choose 2\n    out.append(path[:])  # record a copy of [1, 2]\n    path.pop()  # undo 2: back to [1]\n    path.append(nums[2])  # choose 3 in its place\n    out.append(path[:])  # record a copy of [1, 3]\n    path.pop()  # undo 3\n    path.pop()  # undo 1: back to []\n    out.append(path)  # wrong: no copy, the list itself\n    path.append(nums[0])  # ...so changing path changes it too\n    return out",
+      "sections": [
+        {"id": "cu-setup", "title": "One shared path", "from": 1, "to": 2, "hint": "out holds the answers; path is the one candidate being built."},
+        {"id": "cu-choose", "title": "Choose and record", "from": 3, "to": 6, "hint": "Append to choose; record path[:], a copy frozen as it is now."},
+        {"id": "cu-undo", "title": "Undo, and choose another in its place", "from": 7, "to": 11, "hint": "pop takes off exactly what the last append added, so the next number can take its place.", "prompt": "Explain why each pop restores path to exactly what it was before the matching append, and why that lets one list serve every branch."},
+        {"id": "cu-alias", "title": "The mistake: no copy", "from": 12, "to": 14, "hint": "Appending path itself stores the list, not its contents: it changes whenever path does.", "prompt": "Explain what out[3] holds after path changes, and what every recorded subset would be if subsets appended path instead of path[:]."}
+      ],
+      "annotations": [
+        {"name": "choose_record_undo", "text": "Backtracking's three moves by hand, without recursion: choose (append), record a copy, undo (pop)."},
+        {"name": "out", "text": "The answers recorded so far."},
+        {"name": "path", "text": "The one candidate being built, shared by every choice."},
+        {"line": 4, "col": 15, "endCol": 22, "text": "A new list with path's items as they are now; later appends and pops don't touch it."},
+        {"line": 7, "col": 4, "endCol": 14, "text": "Takes off the last item: exactly what the last append added."},
+        {"line": 12, "col": 4, "endCol": 20, "text": "Stores the list itself: out and path now share it."}
+      ],
+      "structure": {
+        "title": "Copies stay as recorded; path itself keeps changing",
+        "given": ["path"],
+        "layout": "column",
+        "gap": "md",
+        "items": [
+          {
+            "kind": "stack",
+            "id": "path",
+            "label": "path",
+            "items": [
+              {"id": "p0", "value": 1, "tone": "warn"}
+            ],
+            "note": "after the last append"
+          },
+          {
+            "kind": "array",
+            "id": "out",
+            "label": "out",
+            "labelAt": "left",
+            "items": [
+              {"id": "o0", "value": "[1]", "tone": "good"},
+              {"id": "o1", "value": "[1,2]", "tone": "good"},
+              {"id": "o2", "value": "[1,3]", "tone": "good"},
+              {"id": "o3", "value": "[1]", "tone": "bad"}
+            ]
+          }
+        ],
+        "links": [
+          {"id": "same", "from": "out.o3", "to": "path.p0", "line": "dashed", "tone": "bad", "label": "the same list, not a copy"}
+        ],
+        "caption": "out[3] was recorded as [] but reads [1]: it is path. Copies (path[:]) keep what they held. Every append is undone by one pop."
+      },
+      "locations": [
+        {"line": 1, "scene": "backtracking", "step": "prep-choose-undo", "snapshot": 0, "label": "Prep: choose, record a copy, undo · One list, path, is shared by every choice: backtracking builds a candidate in it, records it, and undoes the last choice to try the next. By hand here, on nums = [1, 2, 3]."},
+        {"line": 2, "scene": "backtracking", "step": "prep-choose-undo", "snapshot": 1, "label": "Prep: choose, record a copy, undo · out collects the answers; path is the candidate being built."},
+        {"line": 3, "scene": "backtracking", "step": "prep-choose-undo", "snapshot": 2, "label": "Prep: choose, record a copy, undo · Choose: append 1. path = [1]."},
+        {"line": 4, "scene": "backtracking", "step": "prep-choose-undo", "snapshot": 3, "label": "Prep: choose, record a copy, undo · Record a copy: path[:] is a new list, frozen as [1] whatever path does next."},
+        {"line": 5, "scene": "backtracking", "step": "prep-choose-undo", "snapshot": 4, "label": "Prep: choose, record a copy, undo · Choose again: append 2."},
+        {"line": 6, "scene": "backtracking", "step": "prep-choose-undo", "snapshot": 5, "label": "Prep: choose, record a copy, undo · Record [1, 2], another copy."},
+        {"line": 7, "scene": "backtracking", "step": "prep-choose-undo", "snapshot": 6, "label": "Prep: choose, record a copy, undo · Undo: pop takes off exactly what the last append added. path is [1] again, as it was before choosing 2."},
+        {"line": 8, "scene": "backtracking", "step": "prep-choose-undo", "snapshot": 7, "label": "Prep: choose, record a copy, undo · Now 3 takes 2's place: the same path, a different branch."},
+        {"line": 9, "scene": "backtracking", "step": "prep-choose-undo", "snapshot": 8, "label": "Prep: choose, record a copy, undo · Record [1, 3]. The copies already in out did not change."},
+        {"line": 10, "scene": "backtracking", "step": "prep-choose-undo", "snapshot": 9, "label": "Prep: choose, record a copy, undo · Undo 3."},
+        {"line": 11, "scene": "backtracking", "step": "prep-choose-undo", "snapshot": 10, "label": "Prep: choose, record a copy, undo · Undo 1: path is empty, as at the start. Every append was matched by one pop."},
+        {"line": 12, "scene": "backtracking", "step": "prep-choose-undo", "snapshot": 11, "label": "Prep: choose, record a copy, undo · The usual mistake: append path itself. out now holds the very list path is, empty right now."},
+        {"line": 13, "scene": "backtracking", "step": "prep-choose-undo", "snapshot": 12, "label": "Prep: choose, record a copy, undo · Change path, and that entry of out changes with it: it reads [1] now, though it was recorded as []. In backtracking path ends empty, so every such entry ends up []."},
+        {"line": 14, "scene": "backtracking", "step": "prep-choose-undo", "snapshot": 13, "label": "Prep: choose, record a copy, undo · Copies keep what was recorded; the list itself keeps changing. That is why subsets appends path[:]."}
+      ]
+    },
+    {
       "id": "prefix-sum",
       "path": "patterns/prefix_sum.py",
       "language": "python",
@@ -37180,6 +37249,122 @@
           {"p": 0},
           {"p": 5},
           {"p": 0}
+        ],
+        "prep_choose_undo": [
+          {"path": [], "alias": 0, "outText": "out = []", "pathText": "path = []", "noteText": "", "line": 1, "message": "One list, path, is shared by every choice: backtracking builds a candidate in it, records it, and undoes the last choice to try the next. By hand here, on nums = [1, 2, 3].", "status": "Running", "running": 1},
+          {"path": [], "alias": 0, "outText": "out = []", "pathText": "path = []", "noteText": "", "line": 2, "message": "out collects the answers; path is the candidate being built.", "status": "Running", "running": 1},
+          {
+            "path": [1],
+            "alias": 0,
+            "outText": "out = []",
+            "pathText": "path = [1]",
+            "noteText": "",
+            "line": 3,
+            "message": "Choose: append 1. path = [1].",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "path": [1],
+            "alias": 0,
+            "outText": "out = [[1]]",
+            "pathText": "path = [1]",
+            "noteText": "",
+            "line": 4,
+            "message": "Record a copy: path[:] is a new list, frozen as [1] whatever path does next.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "path": [1, 2],
+            "alias": 0,
+            "outText": "out = [[1]]",
+            "pathText": "path = [1, 2]",
+            "noteText": "",
+            "line": 5,
+            "message": "Choose again: append 2.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "path": [1, 2],
+            "alias": 0,
+            "outText": "out = [[1], [1, 2]]",
+            "pathText": "path = [1, 2]",
+            "noteText": "",
+            "line": 6,
+            "message": "Record [1, 2], another copy.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "path": [1],
+            "alias": 0,
+            "outText": "out = [[1], [1, 2]]",
+            "pathText": "path = [1]",
+            "noteText": "",
+            "line": 7,
+            "message": "Undo: pop takes off exactly what the last append added. path is [1] again, as it was before choosing 2.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "path": [1, 3],
+            "alias": 0,
+            "outText": "out = [[1], [1, 2]]",
+            "pathText": "path = [1, 3]",
+            "noteText": "",
+            "line": 8,
+            "message": "Now 3 takes 2's place: the same path, a different branch.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "path": [1, 3],
+            "alias": 0,
+            "outText": "out = [[1], [1, 2], [1, 3]]",
+            "pathText": "path = [1, 3]",
+            "noteText": "",
+            "line": 9,
+            "message": "Record [1, 3]. The copies already in out did not change.",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "path": [1],
+            "alias": 0,
+            "outText": "out = [[1], [1, 2], [1, 3]]",
+            "pathText": "path = [1]",
+            "noteText": "",
+            "line": 10,
+            "message": "Undo 3.",
+            "status": "Running",
+            "running": 1
+          },
+          {"path": [], "alias": 0, "outText": "out = [[1], [1, 2], [1, 3]]", "pathText": "path = []", "noteText": "", "line": 11, "message": "Undo 1: path is empty, as at the start. Every append was matched by one pop.", "status": "Running", "running": 1},
+          {"path": [], "alias": 1, "outText": "out = [[1], [1, 2], [1, 3], [] ← path itself]", "pathText": "path = []", "noteText": "out[-1] is path: not a copy", "line": 12, "message": "The usual mistake: append path itself. out now holds the very list path is, empty right now.", "status": "Running", "running": 1},
+          {
+            "path": [1],
+            "alias": 1,
+            "outText": "out = [[1], [1, 2], [1, 3], [1] ← path itself]",
+            "pathText": "path = [1]",
+            "noteText": "out[-1] is path: not a copy",
+            "line": 13,
+            "message": "Change path, and that entry of out changes with it: it reads [1] now, though it was recorded as []. In backtracking path ends empty, so every such entry ends up [].",
+            "status": "Running",
+            "running": 1
+          },
+          {
+            "path": [1],
+            "alias": 1,
+            "outText": "out = [[1], [1, 2], [1, 3], [1] ← path itself]",
+            "pathText": "path = [1]",
+            "noteText": "out[-1] is path: not a copy",
+            "line": 14,
+            "message": "Copies keep what was recorded; the list itself keeps changing. That is why subsets appends path[:].",
+            "status": "Done",
+            "running": 0
+          }
         ]
       },
       "markdown": "# Try, undo, retry (backtracking)\n\n**Problem:** Return every subset of a list of distinct numbers.\n\n**Example:** subsets([1,2,3]) → 8 subsets, from [] to [1,2,3].\n\n**Signal:** generate all permutations, subsets or combinations, or place pieces under constraints (N-Queens, Sudoku, word search).\n\nBuild a candidate one choice at a time, with one shared `path`:\n\n1. **Choose:** append a number to `path`.\n2. **Explore:** recurse to extend it, using only later numbers.\n3. **Un-choose:** pop it, so `path` is back as it was and the next number can take its place.\n\nFor subsets every call's `path` is an answer, so each call records it first. The calls form a **decision tree**: each node is one call, labelled with the path it recorded, under the call that chose its last number. Gold is where the code is, pink calls are waiting on a deeper choice, and teal calls have recorded their subset. 3 numbers give 2^3 = 8 calls, one per subset.\n\nOther problems add **pruning**: skip a choice, or a whole branch, that already breaks a constraint. The worst case stays exponential; pruning is what makes it practical.\n\nUse the execution player to step through, or open **Code** to see the active Python line. The code is display-only; every view reads the same recorded execution snapshot.\n\n**Practice:** Subsets, Permutations, Combination Sum, Word Search, N-Queens.",
@@ -37199,6 +37384,57 @@
       ],
       "steps": [
         {
+          "id": "prep-choose-undo",
+          "title": "Prep: choose, record a copy, undo",
+          "description": "One shared list, path, built by hand on nums = [1, 2, 3]: append to choose, record a copy, pop to undo so another number takes its place. Then recording path itself, and what that does.",
+          "descriptionExpr": "dataTable('prep_choose_undo', frame, 'message')",
+          "sliders": [
+            {"id": "frame", "label": "Execution state", "min": 0, "max": 13, "step": 1, "default": 0}
+          ],
+          "codeRef": {"file": "backtracking-prep-choose-undo", "lineExpr": "dataTable('prep_choose_undo', frame, 'line')"},
+          "add": [
+            {
+              "id": "path-list",
+              "type": "array",
+              "itemType": "number",
+              "origin": [-3.5, 2.2, 0],
+              "cellSize": 1.35,
+              "fontSize": 16,
+              "indexFontSize": 10,
+              "label": "path",
+              "labelSide": "left",
+              "axisLabels": "plane",
+              "lengthExpr": "arrayCount(dataTable('prep_choose_undo', frame, 'path'))",
+              "valueExpr": "arrayAt(dataTable('prep_choose_undo', frame, 'path'), idx)",
+              "color": "#f1c65b"
+            },
+            {
+              "id": "path",
+              "type": "expression_label",
+              "position": [-4, -3, 0],
+              "textExpr": "dataTable('prep_choose_undo', frame, 'pathText')"
+            },
+            {
+              "id": "out",
+              "type": "expression_label",
+              "position": [-4, -3, 0],
+              "textExpr": "dataTable('prep_choose_undo', frame, 'outText')"
+            },
+            {
+              "id": "note",
+              "type": "expression_label",
+              "position": [3.2, -3, 0],
+              "textExpr": "dataTable('prep_choose_undo', frame, 'noteText')",
+              "highlightExpr": "dataTable('prep_choose_undo', frame, 'alias') == 1"
+            }
+          ]
+        },
+        {
+          "remove": [
+            {"id": "*"},
+            {"type": "slider"}
+          ],
+          "codeRef": {"file": "backtracking", "lineExpr": "dataTable('trace', frame, 'line')", "callsExpr": "dataTable('trace', frame, 'calls')", "callEntryLine": 4},
           "id": "run",
           "title": "All subsets (subsets)",
           "description": "Follow the highlighted code line with the execution player.",
@@ -37339,7 +37575,7 @@
         }
       ],
       "stepPlayback": {"slider": "frame", "intervalMs": 1200},
-      "codeRef": {"file": "backtracking", "lineExpr": "dataTable('trace', frame, 'line')", "callsExpr": "dataTable('trace', frame, 'calls')", "callEntryLine": 4}
+      "codeRef": {"file": "backtracking-prep-choose-undo", "lineExpr": "dataTable('prep_choose_undo', frame, 'line')"}
     },
     {
       "id": "dynamic-programming",

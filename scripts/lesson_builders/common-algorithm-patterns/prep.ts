@@ -1084,3 +1084,60 @@ export function prepKeepTrace(p: string, moments: { k: number; ch: string }[]) {
     });
     return trace;
 }
+
+// ── Backtracking (subsets) ──
+
+/**
+ * One shared path, by hand: choose (append), record a copy, undo (pop) so another number takes its place, on the
+ * scene's own nums (at least 3). Its last lines record the path itself, not a copy, and change it after: the usual
+ * mistake, seen in what `out` holds at the end.
+ */
+export function prepUndoSource(nums: number[]): string {
+    const [a, b, c] = nums as [number, number, number];
+    return `def choose_record_undo(nums):  # nums = [${nums.join(', ')}]
+    out, path = [], []
+    path.append(nums[0])  # choose ${a}
+    out.append(path[:])  # record a copy of [${a}]
+    path.append(nums[1])  # choose ${b}
+    out.append(path[:])  # record a copy of [${a}, ${b}]
+    path.pop()  # undo ${b}: back to [${a}]
+    path.append(nums[2])  # choose ${c} in its place
+    out.append(path[:])  # record a copy of [${a}, ${c}]
+    path.pop()  # undo ${c}
+    path.pop()  # undo ${a}: back to []
+    out.append(path)  # wrong: no copy, the list itself
+    path.append(nums[0])  # ...so changing path changes it too
+    return out`;
+}
+
+/**
+ * The trace of prepUndoSource. Per frame: path (the shared list), out (as written; an entry that IS path shows what
+ * path holds now, marked), alias (1 once out holds path itself), and label texts.
+ */
+export function prepUndoTrace(nums: number[]) {
+    const S = prepUndoSource(nums), L = lineIn(S);
+    const show = (xs: number[]) => `[${xs.join(', ')}]`;
+    const path: number[] = [], saved: (number[] | 'path')[] = [];
+    const v = { path: [] as number[], alias: 0, outText: 'out = []', pathText: 'path = []', noteText: '' };
+    const { trace, emit } = recorder(v);
+    const sync = () => {
+        v.path = path.slice();v.pathText = `path = ${show(path)}`;
+        v.outText = `out = [${saved.map(s => s === 'path' ? `${show(path)} ← path itself` : show(s)).join(', ')}]`;
+    };
+    const step = (line: string, msg: string, act?: () => void, status?: 'Done') => { act?.();sync();emit(L(line), msg, status); };
+    step('def choose_record_undo(', `One list, path, is shared by every choice: backtracking builds a candidate in it, records it, and undoes the last choice to try the next. By hand here, on nums = ${show(nums)}.`);
+    step('out, path = [], []', 'out collects the answers; path is the candidate being built.');
+    step(`# choose ${nums[0]}`, `Choose: append ${nums[0]}. path = [${nums[0]}].`, () => path.push(nums[0]!));
+    step(`# record a copy of [${nums[0]}]`, `Record a copy: path[:] is a new list, frozen as [${nums[0]}] whatever path does next.`, () => saved.push(path.slice()));
+    step(`# choose ${nums[1]}`, `Choose again: append ${nums[1]}.`, () => path.push(nums[1]!));
+    step(`# record a copy of [${nums[0]}, ${nums[1]}]`, `Record [${nums[0]}, ${nums[1]}], another copy.`, () => saved.push(path.slice()));
+    step(`# undo ${nums[1]}: back to`, `Undo: pop takes off exactly what the last append added. path is [${nums[0]}] again, as it was before choosing ${nums[1]}.`, () => path.pop());
+    step(`# choose ${nums[2]} in its place`, `Now ${nums[2]} takes ${nums[1]}'s place: the same path, a different branch.`, () => path.push(nums[2]!));
+    step(`# record a copy of [${nums[0]}, ${nums[2]}]`, `Record [${nums[0]}, ${nums[2]}]. The copies already in out did not change.`, () => saved.push(path.slice()));
+    step(`# undo ${nums[2]}`, `Undo ${nums[2]}.`, () => path.pop());
+    step(`# undo ${nums[0]}: back to []`, `Undo ${nums[0]}: path is empty, as at the start. Every append was matched by one pop.`, () => path.pop());
+    step('# wrong: no copy', 'The usual mistake: append path itself. out now holds the very list path is, empty right now.', () => { saved.push('path');v.alias = 1;v.noteText = 'out[-1] is path: not a copy'; });
+    step('# ...so changing path', `Change path, and that entry of out changes with it: it reads [${nums[0]}] now, though it was recorded as []. In backtracking path ends empty, so every such entry ends up [].`, () => path.push(nums[0]!));
+    step('return out', `Copies keep what was recorded; the list itself keeps changing. That is why subsets appends path[:].`, undefined, 'Done');
+    return trace;
+}

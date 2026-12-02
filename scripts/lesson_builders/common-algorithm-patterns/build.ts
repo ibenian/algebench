@@ -16,7 +16,7 @@ import { PREP_WINDOW_SOURCE, prepWindowTrace, PREP_OFF_BY_ONE_SOURCE, prepOffByO
     PREP_TABLE_SOURCE, prepTableTrace, PREP_TABLE_OFF_SOURCE, prepTableOffTrace,
     PREP_DICT_SOURCE, prepDictTrace, PITFALL_TWO_SUM_SOURCE, pitfallTwoSumTrace, PREP_TWO_ENDS_SOURCE, prepTwoEndsTrace, PREP_WHICH_SIDE_SOURCE, prepWhichSideTrace,
     PREP_EXTEND_SOURCE, prepExtendTrace, PITFALL_KADANE_SOURCE, pitfallKadaneTrace,
-    PREP_BORDER_SOURCE, prepBorderTrace, PREP_KEEP_SOURCE, prepKeepTrace, lpsOf } from './prep.js';
+    PREP_BORDER_SOURCE, prepBorderTrace, PREP_KEEP_SOURCE, prepKeepTrace, lpsOf, prepUndoSource, prepUndoTrace } from './prep.js';
 import { PATTERN_INPUTS as IN } from './inputs.js';
 
 type Json = Record<string, unknown>;
@@ -4238,6 +4238,53 @@ const BACKTRACKING_DIAGRAM = (() => {
         caption: 'Choose (append), explore (recurse), un-choose (pop). The pop is what lets one path list try every branch: 2^n subsets, each recorded once.',
     };
 })();
+/**
+ * Backtracking's prep step: one shared path, by hand on the scene's nums: choose (append), record a copy, undo (pop)
+ * so the next number takes its place; then the usual mistake, recording path itself. Its diagram draws the end.
+ */
+const BACKTRACKING_STEPS = (() => {
+    const { nums } = IN.subsets, [a, b, c] = nums as [number, number, number];
+    const S = prepUndoSource(nums), pr = prepColumn('choose-undo'), text = prepText(pr);
+    return [prepStep('backtracking', {
+        id: 'choose-undo', title: 'choose, record a copy, undo', description: `One shared list, path, built by hand on nums = [${nums.join(', ')}]: append to choose, record a copy, pop to undo so another number takes its place. Then recording path itself, and what that does.`,
+        file: 'choose_record_undo.py', source: S, trace: prepUndoTrace(nums),
+        structure: {
+            title: 'Copies stay as recorded; path itself keeps changing',
+            given: ['path'],
+            layout: 'column', gap: 'md',
+            items: [
+                { kind: 'stack', id: 'path', label: 'path', items: [{ id: 'p0', value: a, tone: 'warn' }], note: 'after the last append' },
+                { kind: 'array', id: 'out', label: 'out', labelAt: 'left', items: [
+                    { id: 'o0', value: `[${a}]`, tone: 'good' }, { id: 'o1', value: `[${a},${b}]`, tone: 'good' }, { id: 'o2', value: `[${a},${c}]`, tone: 'good' },
+                    { id: 'o3', value: `[${a}]`, tone: 'bad' }] },
+            ],
+            links: [{ id: 'same', from: 'out.o3', to: 'path.p0', line: 'dashed', tone: 'bad', label: 'the same list, not a copy' }],
+            // (A caption holds at most 160 characters.)
+            caption: `out[3] was recorded as [] but reads [${a}]: it is path. Copies (path[:]) keep what they held. Every append is undone by one pop.`,
+        },
+        sections: [
+            section(S, 'cu-setup', 'One shared path', 'def choose_record_undo(', 'out, path = [], []', { hint: 'out holds the answers; path is the one candidate being built.' }),
+            section(S, 'cu-choose', 'Choose and record', `# choose ${a}`, `# record a copy of [${a}, ${b}]`, { hint: 'Append to choose; record path[:], a copy frozen as it is now.' }),
+            section(S, 'cu-undo', 'Undo, and choose another in its place', `# undo ${b}: back to`, `# undo ${a}: back to []`, {
+                hint: 'pop takes off exactly what the last append added, so the next number can take its place.',
+                prompt: 'Explain why each pop restores path to exactly what it was before the matching append, and why that lets one list serve every branch.' }),
+            section(S, 'cu-alias', 'The mistake: no copy', '# wrong: no copy', 'return out', {
+                hint: 'Appending path itself stores the list, not its contents: it changes whenever path does.',
+                prompt: 'Explain what out[3] holds after path changes, and what every recorded subset would be if subsets appended path instead of path[:].' }),
+        ],
+        annotations: [
+            doc('choose_record_undo', 'Backtracking\'s three moves by hand, without recursion: choose (append), record a copy, undo (pop).'),
+            doc('out', 'The answers recorded so far.'), doc('path', 'The one candidate being built, shared by every choice.'),
+            docExpr(S, `# record a copy of [${a}]`, 'path[:]', 'A new list with path\'s items as they are now; later appends and pops don\'t touch it.'),
+            docExpr(S, `# undo ${b}: back to`, 'path.pop()', 'Takes off the last item: exactly what the last append added.'),
+            docExpr(S, '# wrong: no copy', 'out.append(path)', 'Stores the list itself: out and path now share it.'),
+        ],
+        elements: [
+            array('path-list', 'path', [-3.5, 2.2, 0], { from: pr('path'), color: GOLD }),
+            text('path', [-4, -3.0, 0]), text('out', [-4, -3.0, 0]), text('note', [3.2, -3.0, 0], `${pr('alias')} == 1`),
+        ],
+    })];
+})();
 // ── Backtracking: subsets, one call per subset ──
 (() => {
     const { nums } = IN.subsets;
@@ -4245,6 +4292,7 @@ const BACKTRACKING_DIAGRAM = (() => {
     const parent = `dataTable('subsetCalls', idx, 'p')`;
     const on = (col: string, i: string) => `arrayAt(${tr(col)}, ${i}) == 1`;
     pattern({
+        prep: BACKTRACKING_STEPS,
         id: 'backtracking', title: 'Try, undo, retry (backtracking)', file: 'subsets.py', source: SUBSETS_SOURCE, structure: BACKTRACKING_DIAGRAM,
         runTitle: 'All subsets (subsets)',
         callEntryLine: 4,
