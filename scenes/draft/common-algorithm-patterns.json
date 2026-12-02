@@ -5160,6 +5160,138 @@
         {"line": 38, "endLine": 44, "text": "Each course is taken once and each edge is counted down once: O(V + E)."},
         {"line": 46, "col": 20, "endCol": 35, "text": "Every course got in. Courses in a cycle never reach in-degree 0, so a cycle leaves `order` short."}
       ],
+      "structure": {
+        "title": "Two ways to order by dependencies: take what is free (Kahn), or finish what is needed (DFS)",
+        "layout": "column",
+        "gap": "md",
+        "given": ["g"],
+        "items": [
+          {
+            "kind": "graph",
+            "id": "g",
+            "label": "prerequisite → course",
+            "directed": true,
+            "nodes": [
+              {"id": "0", "tone": "good"},
+              {"id": "1"},
+              {"id": "2"},
+              {"id": "3"},
+              {"id": "4"},
+              {"id": "5", "tone": "accent"}
+            ],
+            "edges": [
+              ["0", "1"],
+              ["0", "2"],
+              ["1", "3"],
+              ["2", "3"],
+              ["2", "4"],
+              ["3", "5"],
+              ["4", "5"]
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "ways",
+            "layout": "row",
+            "align": "start",
+            "gap": "md",
+            "items": [
+              {
+                "kind": "group",
+                "id": "kahn",
+                "function": "find_order",
+                "frame": true,
+                "title": "find_order: course 0 taken",
+                "layout": "column",
+                "align": "start",
+                "gap": "sm",
+                "items": [
+                  {
+                    "kind": "array",
+                    "id": "indegree",
+                    "label": "indegree",
+                    "labelAt": "left",
+                    "function": "find_order",
+                    "items": [
+                      {"id": "i0", "value": 0, "tone": "muted"},
+                      {"id": "i1", "value": 0, "tone": "good"},
+                      {"id": "i2", "value": 0, "tone": "good"},
+                      {"id": "i3", "value": 2},
+                      {"id": "i4", "value": 1},
+                      {"id": "i5", "value": 2}
+                    ]
+                  },
+                  {
+                    "kind": "queue",
+                    "id": "queue",
+                    "label": "queue",
+                    "function": "find_order",
+                    "items": [
+                      {"id": "q1", "value": 1},
+                      {"id": "q2", "value": 2}
+                    ]
+                  },
+                  {
+                    "kind": "array",
+                    "id": "korder",
+                    "label": "order",
+                    "labelAt": "left",
+                    "indices": false,
+                    "function": "find_order",
+                    "items": [
+                      {"id": "k0", "value": 0, "tone": "good"}
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "group",
+                "id": "dfs",
+                "function": "find_order_dfs",
+                "frame": true,
+                "title": "find_order_dfs: course 5 finished first",
+                "layout": "column",
+                "align": "start",
+                "gap": "sm",
+                "items": [
+                  {
+                    "kind": "array",
+                    "id": "state",
+                    "label": "state",
+                    "labelAt": "left",
+                    "function": "find_order_dfs",
+                    "items": [
+                      {"id": "s0", "value": "on path", "tone": "warn"},
+                      {"id": "s1", "value": "on path", "tone": "warn"},
+                      {"id": "s2", "value": "new"},
+                      {"id": "s3", "value": "on path", "tone": "warn"},
+                      {"id": "s4", "value": "new"},
+                      {"id": "s5", "value": "done", "tone": "accent"}
+                    ]
+                  },
+                  {
+                    "kind": "array",
+                    "id": "dorder",
+                    "label": "order",
+                    "labelAt": "left",
+                    "indices": false,
+                    "function": "find_order_dfs",
+                    "items": [
+                      {"id": "d5", "value": 5, "tone": "accent"}
+                    ],
+                    "note": "reversed at the end"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "links": [
+          {"id": "freed1", "from": "g.0", "to": "g.1", "tone": "good", "label": "in-degree → 0"},
+          {"id": "freed2", "from": "g.0", "to": "g.2", "tone": "good", "label": "in-degree → 0"}
+        ],
+        "caption": "Kahn takes a course once nothing it needs is left; DFS appends one after all that need it, so reversed it's an order too. O(V + E) each."
+      },
       "locations": [
         {"line": 6, "scene": "topological-sort", "step": "run", "snapshot": 0, "label": "Order by dependencies (topological sort) · Build the graph: 7 edges pre → course. No in-degrees this time."},
         {"line": 8, "scene": "topological-sort", "step": "run", "snapshot": 1, "label": "Order by dependencies (topological sort) · Every course starts new (state 0)."},

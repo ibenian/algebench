@@ -4415,6 +4415,58 @@ ${MD_TAIL}
     Object.assign(first, { title: 'Build and check prefixes', description: 'Insert each word, then walk each query with starts_with.' });
 })();
 // ── Topological sort: DFS post-order, then Kahn's in-degrees, on one course graph ──
+/**
+ * The Illustration: the course graph (an edge from a prerequisite to the course that needs it), and each algorithm at
+ * its telling moment, under its function. Kahn's: course 0 just taken, its dependents' in-degrees down to 0, so they
+ * join the queue. DFS: the first course finished (the end of the deepest path) is the first appended, the courses on
+ * the path still open; reversed at the end, that order is a valid one.
+ */
+const TOPO_DIAGRAM = (() => {
+    const { n, prerequisites } = IN.topo;
+    const graph: number[][] = Array.from({ length: n }, () => []);
+    const indeg = Array<number>(n).fill(0);
+    for (const [course, pre] of prerequisites) { graph[pre]!.push(course);indeg[course]!++; }
+    // Kahn's, one node taken.
+    const kIn = [...indeg], queue = kIn.flatMap((d, c) => d === 0 ? [c] : []), first = queue.shift()!;
+    for (const nxt of graph[first]!) if (--kIn[nxt]! === 0) queue.push(nxt);
+    // DFS, until the first course is done.
+    const state = Array<number>(n).fill(0), path: number[] = [];
+    let done = -1;
+    const dfs = (v: number): boolean => {
+        state[v] = 1;path.push(v);
+        for (const w of graph[v]!) { if (state[w] === 0 && dfs(w)) return true; }
+        state[v] = 2;done = v;return true;
+    };
+    dfs(0);
+    const word = ['new', 'on path', 'done'];
+    const cells = (id: string, xs: (number | string)[], tone: (k: number) => string | undefined) => xs.map((v, k) => ({ id: `${id}${k}`, value: v, ...(tone(k) ? { tone: tone(k) } : {}) }));
+    return {
+        title: 'Two ways to order by dependencies: take what is free (Kahn), or finish what is needed (DFS)',
+        layout: 'column', gap: 'md',
+        given: ['g'],
+        items: [
+            { kind: 'graph', id: 'g', label: 'prerequisite → course', directed: true,
+                nodes: Array.from({ length: n }, (_, c) => ({ id: String(c), ...(c === first ? { tone: 'good' } : c === done ? { tone: 'accent' } : {}) })),
+                edges: prerequisites.map(([course, pre]) => [String(pre), String(course)]) },
+            { kind: 'group', id: 'ways', layout: 'row', align: 'start', gap: 'md', items: [
+                { kind: 'group', id: 'kahn', function: 'find_order', frame: true, title: `find_order: course ${first} taken`, layout: 'column', align: 'start', gap: 'sm', items: [
+                    { kind: 'array', id: 'indegree', label: 'indegree', labelAt: 'left', function: 'find_order', items: cells('i', kIn, k => graph[first]!.includes(k) && kIn[k] === 0 ? 'good' : k === first ? 'muted' : undefined) },
+                    { kind: 'queue', id: 'queue', label: 'queue', function: 'find_order', items: queue.map(c => ({ id: `q${c}`, value: c })) },
+                    { kind: 'array', id: 'korder', label: 'order', labelAt: 'left', indices: false, function: 'find_order', items: [{ id: `k${first}`, value: first, tone: 'good' }] },
+                ] },
+                { kind: 'group', id: 'dfs', function: 'find_order_dfs', frame: true, title: `find_order_dfs: course ${done} finished first`, layout: 'column', align: 'start', gap: 'sm', items: [
+                    { kind: 'array', id: 'state', label: 'state', labelAt: 'left', function: 'find_order_dfs', items: cells('s', state.map(x => word[x]!), k => state[k] === 1 ? 'warn' : state[k] === 2 ? 'accent' : undefined) },
+                    { kind: 'array', id: 'dorder', label: 'order', labelAt: 'left', indices: false, function: 'find_order_dfs', items: [{ id: `d${done}`, value: done, tone: 'accent' }], note: 'reversed at the end' },
+                ] },
+            ] },
+        ],
+        links: [
+            ...graph[first]!.filter(c => kIn[c] === 0).map(c => ({ id: `freed${c}`, from: `g.${first}`, to: `g.${c}`, tone: 'good', label: 'in-degree → 0' })),
+        ],
+        // (A caption holds at most 160 characters.)
+        caption: `Kahn takes a course once nothing it needs is left; DFS appends one after all that need it, so reversed it's an order too. O(V + E) each.`,
+    };
+})();
 (() => {
     const { n, prerequisites } = IN.topo;
     const dfs = topoDfsTrace(n, prerequisites), kahn = topoTrace(n, prerequisites);
@@ -4474,7 +4526,7 @@ ${MD_TAIL}
     };
     const kh = (col: string) => `dataTable('topo_kahn', frame, '${col}')`;
     pattern({
-        id: 'topological-sort', title: 'Order by dependencies (topological sort)', file: 'course_order.py', source: TOPO_SOURCE,
+        id: 'topological-sort', title: 'Order by dependencies (topological sort)', file: 'course_order.py', source: TOPO_SOURCE, structure: TOPO_DIAGRAM,
         input: { n, prerequisites }, trace: dfs.trace, callEntryLine: dfsLine('def dfs(node)'),
         sections: [
             section(TOPO_SOURCE, 'topo-dfs-setup', 'DFS: build the graph, every course new', 'def find_order_dfs(', 'order = []', {
