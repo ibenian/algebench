@@ -36645,6 +36645,22 @@ function setupCodePanel() {
 	fullButton.type = "button";
 	fullButton.className = "code-full-btn";
 	codeFullscreen$1(fullButton);
+	const topFull = document.createElement("button");
+	topFull.type = "button";
+	topFull.className = "code-full-btn code-top-full";
+	const mirrorFull = () => {
+		topFull.innerHTML = fullButton.innerHTML;
+		topFull.title = fullButton.title;
+		topFull.setAttribute("aria-label", fullButton.getAttribute("aria-label") ?? "Fullscreen code");
+		topFull.setAttribute("aria-pressed", fullButton.getAttribute("aria-pressed") ?? "false");
+	};
+	new MutationObserver(mirrorFull).observe(fullButton, {
+		attributes: true,
+		childList: true
+	});
+	mirrorFull();
+	topFull.addEventListener("click", () => fullButton.click());
+	topSwitch.append(topFull);
 	const titleTools = document.createElement("div");
 	titleTools.className = "code-file-tools";
 	const viewTools = document.createElement("span");

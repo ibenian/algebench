@@ -641,6 +641,17 @@ export function setupCodePanel(): void {
     });
     const fullButton=document.createElement('button');fullButton.type='button';fullButton.className='code-full-btn';
     codeFullscreen(fullButton);
+    // The same fullscreen from the top pane's tab row (Files, Execution tree, Illustration, Animation): one state, the
+    // whole Code panel covering the view whichever tab is open; its icon and title follow the one by the code.
+    const topFull=document.createElement('button');topFull.type='button';topFull.className='code-full-btn code-top-full';
+    const mirrorFull=()=>{
+        topFull.innerHTML=fullButton.innerHTML;topFull.title=fullButton.title;
+        topFull.setAttribute('aria-label',fullButton.getAttribute('aria-label')??'Fullscreen code');
+        topFull.setAttribute('aria-pressed',fullButton.getAttribute('aria-pressed')??'false');
+    };
+    new MutationObserver(mirrorFull).observe(fullButton,{attributes:true,childList:true});mirrorFull();
+    topFull.addEventListener('click',()=>fullButton.click());
+    topSwitch.append(topFull);
     // The path on the left, its controls in a column of their own that wraps within itself when the pane is narrow.
     const titleTools=document.createElement('div');titleTools.className='code-file-tools';
     // How the panel looks (font size, fullscreen, settings) is one group: when the bar wraps, the three go together.
