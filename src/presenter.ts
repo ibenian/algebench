@@ -421,9 +421,11 @@ function ensurePointer(): HTMLElement {
     return pointer;
 }
 // The pointer hovers like a mouse: the element under it gets the events a mouse would give it, so everything that
-// reacts to hovering (a label row's wire to its cell, a formula tooltip, an array's links, the code's symbols)
-// shows for what the presenter points at, as it would for the learner.
+// reacts to hovering (a label row's wire to its cell, a formula tooltip, an array's links) shows for what the
+// presenter points at, as it would for the learner. Except over code and illustrations (NO_HOVER below).
 let hovered: Element[] = [];
+/** Where the pointer does not hover: the Code panel (code and illustrations) and diagram cards. */
+const NO_HOVER = '#dock-tab-code, .sv-diagram-host, .nb-code-cell';
 // While the learner presses a real button (dragging the view to rotate it), the pointer's made-up moves would be
 // read as part of their drag, between their own moves, and spoil it: the pointer stops hovering until they let go.
 let learnerPressing = false;
@@ -437,7 +439,9 @@ function fire(el: Element, type: string, x: number, y: number, bubbles: boolean)
 }
 function hoverAt(x: number, y: number) {
     if (learnerPressing) return;
-    const under = document.elementFromPoint(x, y);
+    // Not over the code or an illustration: their hover tips would cover the very lines and parts being pointed at.
+    let under = document.elementFromPoint(x, y);
+    if (under?.closest(NO_HOVER)) under = null;
     const now = chain(under), was = hovered;
     if (under !== was[0]) {
         if (was[0]) { fire(was[0], 'pointerout', x, y, true);fire(was[0], 'mouseout', x, y, true); }

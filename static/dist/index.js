@@ -39735,6 +39735,8 @@ function ensurePointer() {
 	return pointer;
 }
 var hovered = [];
+/** Where the pointer does not hover: the Code panel (code and illustrations) and diagram cards. */
+var NO_HOVER = "#dock-tab-code, .sv-diagram-host, .nb-code-cell";
 var learnerPressing = false;
 for (const [type, down] of [
 	["pointerdown", true],
@@ -39765,7 +39767,8 @@ function fire(el, type, x, y, bubbles) {
 }
 function hoverAt(x, y) {
 	if (learnerPressing) return;
-	const under = document.elementFromPoint(x, y);
+	let under = document.elementFromPoint(x, y);
+	if (under?.closest(NO_HOVER)) under = null;
 	const now = chain(under), was = hovered;
 	if (under !== was[0]) {
 		if (was[0]) {
