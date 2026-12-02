@@ -1132,7 +1132,11 @@ export function setupCodePractice(): void {
         // The expert's raw answer, for whoever looks (DevTools console).
         console.info(`[microfeedback] ${from}`, JSON.stringify(found ?? [], null, 2));
         const v = visualOf();
-        const ctx = v ? {ids: v.ids, revealed: new Set([...v.given, ...attempt.revealed ?? []])} : undefined;
+        // What shows already counts as revealed, so a cue for it plays nothing (nor its chime): everything once the code
+        // is complete; else what was revealed, and every element inside a shape revealed whole (`g` shows `g.4`, `g.0-2`).
+        const open = new Set([...v?.given ?? [], ...attempt.revealed ?? []]);
+        const inside = (id: string) => id.split('.').some((_, k, parts) => k > 0 && open.has(parts.slice(0, k).join('.')));
+        const ctx = v ? {ids: v.ids, revealed: visualDone() ? new Set(v.ids) : new Set([...open, ...[...v.ids].filter(inside)])} : undefined;
         const plan = planFeedback(found, new Set((attempt.achieved ?? []).map(a => a.concept)), ctx);
         // The element named as next, kept for the Hint button until another is named or it is revealed.
         const next = nextCueOf(found, ctx);
@@ -1148,11 +1152,16 @@ export function setupCodePractice(): void {
         }
         persist();
         const mine = attempt;
+        // What of the diagram shows now: a reveal is seen only when it adds to it.
+        const showing = () => visualOf()?.rendered?.drawn.filter(e => !e.classList.contains('sv-concealed')).length ?? 0;
         await micro.play(plan, id => {
             if (attempt !== mine || !pendingCues.delete(id)) return false;
-            const seen = visualSeen() && visualMode() !== 'full';
+            // Seen appearing only when it was hidden before and now shows: not in Full, nor once the code is complete
+            // (all of it shows), nor a connection whose ends are still hidden (a pointer at a node not revealed draws
+            // nothing yet; it shows once they are).
+            const could = visualSeen() && visualMode() !== 'full' && !visualDone(), before = showing();
             paintVisual();
-            return seen;   // given its moment only when it can be seen appearing
+            return could && showing() > before;   // given its moment (and its chime) only when it can be seen appearing
         });
         if (attempt === mine && cues.some(c => pendingCues.has(c))) { for (const c of cues) pendingCues.delete(c);paintVisual(); }
         return wins;
@@ -1185,7 +1194,10 @@ export function setupCodePractice(): void {
     function visualContext() {
         const v = visualOf();
         // The diagram's given elements show from the start: to the expert they are revealed already.
-        const revealed = visualDone() ? [...v?.ids ?? []] : [...new Set([...v?.given ?? [], ...attempt.revealed ?? []])];
+        // What shows: what was revealed, and every element inside a shape revealed whole (it shows with it).
+        const open = new Set([...v?.given ?? [], ...attempt.revealed ?? []]);
+        const inside = (id: string) => id.split('.').some((_, k, parts) => k > 0 && open.has(parts.slice(0, k).join('.')));
+        const revealed = visualDone() ? [...v?.ids ?? []] : [...new Set([...open, ...[...v?.ids ?? []].filter(inside)])];
         return v ? {diagram: v.json as Record<string, unknown>, ids: [...v.ids].slice(0, 1000), revealed: revealed.filter(id => v.ids.has(id)).slice(0, 1000)} : null;
     }
     const visualMode = (): VisualMode => prefs.visualMode === 'full' || prefs.visualMode === 'partial' ? prefs.visualMode : 'hidden';

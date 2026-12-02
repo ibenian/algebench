@@ -119,7 +119,9 @@ structure (`seen`, `seen.a.value`), a whole shape, a group, a label or formula s
 pointer or range id). Reveal an element only when THEIR code establishes what it stands for, by meaning, however they
 named or ordered it: the map once they create it, the formula once they compute it, a connection only once their code
 makes that relationship (a lookup, an assignment, a pointer), never because both its ends are visible. Reveal the
-smallest element that is true now, not a whole structure when only part of it is established. Never reveal an id under
+smallest element that is true now, not a whole structure when only part of it is established: a shape's own id
+(`g`, `seen`) shows ALL of it at once, every node, edge, cell and entry, so name it only when the code has built the
+whole of it; for a structure the code builds or walks part by part, reveal its parts (`g.0`, `g.0-2`). Never reveal an id under
 `revealed`, never an id not listed, never what isn't written yet; never invent an element or describe the diagram.
 Then, for a hint the learner may ask for, end the list with ONE event `next_cue: <id>`: the element their code should
 establish next, the smallest one, in the order the algorithm builds it (never one revealed, nor one this answer

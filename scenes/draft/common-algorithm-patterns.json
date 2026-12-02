@@ -4646,6 +4646,178 @@
         {"line": 31, "col": 16, "endCol": 35, "text": "Behind everything already waiting: the rest of this level goes first."},
         {"line": 26, "endLine": 31, "text": "Each node is queued once and taken once: O(n)."}
       ],
+      "structure": {
+        "title": "One tree, four orders: when a node is written against its subtrees",
+        "layout": "column",
+        "gap": "md",
+        "given": ["tree"],
+        "items": [
+          {
+            "kind": "tree",
+            "id": "tree",
+            "label": "root",
+            "binary": true,
+            "root": {
+              "value": 8,
+              "left": {
+                "value": 4,
+                "left": {
+                  "value": 2,
+                  "left": {"value": 1, "left": null, "right": null},
+                  "right": {"value": 3, "left": null, "right": null}
+                },
+                "right": {"value": 6, "left": null, "right": null}
+              },
+              "right": {
+                "value": 12,
+                "left": {"value": 10, "left": null, "right": null},
+                "right": {"value": 14, "left": null, "right": null}
+              }
+            }
+          },
+          {
+            "kind": "group",
+            "id": "orders",
+            "layout": "grid",
+            "columns": 2,
+            "gap": "sm",
+            "items": [
+              {
+                "kind": "group",
+                "id": "g_preorder",
+                "function": "preorder",
+                "frame": true,
+                "title": "preorder: node, left, right",
+                "layout": "column",
+                "align": "start",
+                "gap": "sm",
+                "items": [
+                  {
+                    "kind": "array",
+                    "id": "preorder",
+                    "label": "out",
+                    "labelAt": "left",
+                    "indices": false,
+                    "function": "preorder",
+                    "items": [
+                      {"id": "preorder8", "value": 8, "tone": "accent"},
+                      {"id": "preorder4", "value": 4},
+                      {"id": "preorder2", "value": 2},
+                      {"id": "preorder1", "value": 1},
+                      {"id": "preorder3", "value": 3},
+                      {"id": "preorder6", "value": 6},
+                      {"id": "preorder12", "value": 12},
+                      {"id": "preorder10", "value": 10},
+                      {"id": "preorder14", "value": 14}
+                    ],
+                    "note": "the root first"
+                  }
+                ]
+              },
+              {
+                "kind": "group",
+                "id": "g_inorder",
+                "function": "inorder",
+                "frame": true,
+                "title": "inorder: left, node, right",
+                "layout": "column",
+                "align": "start",
+                "gap": "sm",
+                "items": [
+                  {
+                    "kind": "array",
+                    "id": "inorder",
+                    "label": "out",
+                    "labelAt": "left",
+                    "indices": false,
+                    "function": "inorder",
+                    "items": [
+                      {"id": "inorder1", "value": 1, "tone": "good"},
+                      {"id": "inorder2", "value": 2},
+                      {"id": "inorder3", "value": 3},
+                      {"id": "inorder4", "value": 4},
+                      {"id": "inorder6", "value": 6},
+                      {"id": "inorder8", "value": 8},
+                      {"id": "inorder10", "value": 10},
+                      {"id": "inorder12", "value": 12},
+                      {"id": "inorder14", "value": 14}
+                    ],
+                    "note": "a search tree: sorted"
+                  }
+                ]
+              },
+              {
+                "kind": "group",
+                "id": "g_postorder",
+                "function": "postorder",
+                "frame": true,
+                "title": "postorder: left, right, node",
+                "layout": "column",
+                "align": "start",
+                "gap": "sm",
+                "items": [
+                  {
+                    "kind": "array",
+                    "id": "postorder",
+                    "label": "out",
+                    "labelAt": "left",
+                    "indices": false,
+                    "function": "postorder",
+                    "items": [
+                      {"id": "postorder1", "value": 1},
+                      {"id": "postorder3", "value": 3},
+                      {"id": "postorder2", "value": 2},
+                      {"id": "postorder6", "value": 6},
+                      {"id": "postorder4", "value": 4},
+                      {"id": "postorder10", "value": 10},
+                      {"id": "postorder14", "value": 14},
+                      {"id": "postorder12", "value": 12},
+                      {"id": "postorder8", "value": 8}
+                    ],
+                    "note": "the root last"
+                  }
+                ]
+              },
+              {
+                "kind": "group",
+                "id": "g_level_order",
+                "function": "level_order",
+                "frame": true,
+                "title": "level_order: a queue, level by level",
+                "layout": "column",
+                "align": "start",
+                "gap": "sm",
+                "items": [
+                  {
+                    "kind": "array",
+                    "id": "level_order",
+                    "label": "out",
+                    "labelAt": "left",
+                    "indices": false,
+                    "function": "level_order",
+                    "items": [
+                      {"id": "level_order8", "value": 8, "tone": "info"},
+                      {"id": "level_order4", "value": 4},
+                      {"id": "level_order12", "value": 12},
+                      {"id": "level_order2", "value": 2},
+                      {"id": "level_order6", "value": 6},
+                      {"id": "level_order10", "value": 10},
+                      {"id": "level_order14", "value": 14},
+                      {"id": "level_order1", "value": 1},
+                      {"id": "level_order3", "value": 3}
+                    ],
+                    "note": "top to bottom, left to right"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "links": [
+          {"id": "root-first", "from": "tree.8", "to": "preorder.preorder8", "line": "dotted", "tone": "accent", "label": "visited first"}
+        ],
+        "caption": "Recursion writes a node before (pre), between (in) or after (post) its subtrees; a queue goes level by level. Inorder reads a search tree sorted."
+      },
       "locations": [
         {"line": 4, "scene": "tree-traversal", "step": "run", "snapshot": 0, "label": "Walk a tree (traversal orders) · preorder(8): not None, so visit it, then go left, then right."},
         {"line": 6, "scene": "tree-traversal", "step": "run", "snapshot": 1, "label": "Walk a tree (traversal orders) · Visit 8, on the way down: out = [8]."},

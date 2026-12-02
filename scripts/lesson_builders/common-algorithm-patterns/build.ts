@@ -3873,6 +3873,45 @@ ${MD_TAIL}
     });
 })();
 // ── Tree traversal: one step per order, each playing its own run ──
+/**
+ * The Illustration: one tree, the four orders the file writes it in, each under the function that makes it (so Visual
+ * Cue shows each with the function being typed). The point is when a node is written against its subtrees.
+ */
+const TREE_TRAVERSAL_DIAGRAM = (() => {
+    const { values, parents, sides } = IN.tree;
+    type T = {value: number; left?: T | null; right?: T | null};
+    const node = (i: number): T => {
+        const kid = (side: number) => { const c = parents.findIndex((p, j) => p === i && sides[j] === side);return c < 0 ? null : node(c); };
+        return {value: values[i]!, left: kid(0), right: kid(1)};
+    };
+    const root = node(parents.indexOf(-1));
+    const pre: number[] = [], ino: number[] = [], post: number[] = [], level: number[] = [];
+    const walk = (t: T | null | undefined) => { if (!t) return;pre.push(t.value);walk(t.left);ino.push(t.value);walk(t.right);post.push(t.value); };
+    walk(root);
+    for (const q: T[] = [root];q.length;) { const t = q.shift()!;level.push(t.value);for (const c of [t.left, t.right]) if (c) q.push(c); }
+    const order = (fn: string, title: string, items: number[], note: string, tone?: string) => ({
+        kind: 'group', id: `g_${fn}`, function: fn, frame: true, title, layout: 'column', align: 'start', gap: 'sm', items: [
+            { kind: 'array', id: fn, label: 'out', labelAt: 'left', indices: false, function: fn,
+                items: items.map((v, k) => ({ id: `${fn}${v}`, value: v, ...(tone && k === 0 ? { tone } : {}) })), note },
+        ] });
+    return {
+        title: 'One tree, four orders: when a node is written against its subtrees',
+        layout: 'column', gap: 'md',
+        given: ['tree'],
+        items: [
+            { kind: 'tree', id: 'tree', label: 'root', binary: true, root },
+            { kind: 'group', id: 'orders', layout: 'grid', columns: 2, gap: 'sm', items: [
+                order('preorder', 'preorder: node, left, right', pre, 'the root first', 'accent'),
+                order('inorder', 'inorder: left, node, right', ino, 'a search tree: sorted', 'good'),
+                order('postorder', 'postorder: left, right, node', post, 'the root last'),
+                order('level_order', 'level_order: a queue, level by level', level, 'top to bottom, left to right', 'info'),
+            ] },
+        ],
+        links: [{ id: 'root-first', from: `tree.${root.value}`, to: `preorder.preorder${root.value}`, line: 'dotted', tone: 'accent', label: 'visited first' }],
+        // (A caption holds at most 160 characters.)
+        caption: `Recursion writes a node before (pre), between (in) or after (post) its subtrees; a queue goes level by level. Inorder reads a search tree sorted.`,
+    };
+})();
 (() => {
     const { values, parents, sides } = IN.tree;
     const nd = (c: string) => `dataTable('treeNodes', idx, '${c}')`;
@@ -3923,7 +3962,7 @@ ${MD_TAIL}
         };
     });
     pattern({
-        id: 'tree-traversal', title: 'Walk a tree (traversal orders)', file: 'tree_traversal.py', source: TREE_TRAVERSAL_SOURCE,
+        id: 'tree-traversal', title: 'Walk a tree (traversal orders)', file: 'tree_traversal.py', source: TREE_TRAVERSAL_SOURCE, structure: TREE_TRAVERSAL_DIAGRAM,
         input: { values }, trace: runs[0]!, callEntryLine: 4,
         sections: [
             section(TREE_TRAVERSAL_SOURCE, 'tt-pre', 'Preorder: the node, then left, then right', 'def preorder(', 'preorder(node.right, out)', {

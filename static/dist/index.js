@@ -58760,9 +58760,11 @@ function setupCodePractice() {
 	async function celebrate(found, from) {
 		console.info(`[microfeedback] ${from}`, JSON.stringify(found ?? [], null, 2));
 		const v = visualOf();
+		const open = /* @__PURE__ */ new Set([...v?.given ?? [], ...attempt.revealed ?? []]);
+		const inside = (id) => id.split(".").some((_, k, parts) => k > 0 && open.has(parts.slice(0, k).join(".")));
 		const ctx = v ? {
 			ids: v.ids,
-			revealed: /* @__PURE__ */ new Set([...v.given, ...attempt.revealed ?? []])
+			revealed: visualDone() ? new Set(v.ids) : /* @__PURE__ */ new Set([...open, ...[...v.ids].filter(inside)])
 		} : void 0;
 		const plan = planFeedback(found, new Set((attempt.achieved ?? []).map((a) => a.concept)), ctx);
 		const next = nextCueOf(found, ctx);
@@ -58784,11 +58786,12 @@ function setupCodePractice() {
 		}
 		persist();
 		const mine = attempt;
+		const showing = () => visualOf()?.rendered?.drawn.filter((e) => !e.classList.contains("sv-concealed")).length ?? 0;
 		await micro.play(plan, (id) => {
 			if (attempt !== mine || !pendingCues.delete(id)) return false;
-			const seen = visualSeen() && visualMode() !== "full";
+			const could = visualSeen() && visualMode() !== "full" && !visualDone(), before = showing();
 			paintVisual();
-			return seen;
+			return could && showing() > before;
 		});
 		if (attempt === mine && cues.some((c) => pendingCues.has(c))) {
 			for (const c of cues) pendingCues.delete(c);
@@ -58828,7 +58831,9 @@ function setupCodePractice() {
 	/** What the expert is told: the diagram as authored, the ids a cue may name, and those revealed already. */
 	function visualContext() {
 		const v = visualOf();
-		const revealed = visualDone() ? [...v?.ids ?? []] : [.../* @__PURE__ */ new Set([...v?.given ?? [], ...attempt.revealed ?? []])];
+		const open = /* @__PURE__ */ new Set([...v?.given ?? [], ...attempt.revealed ?? []]);
+		const inside = (id) => id.split(".").some((_, k, parts) => k > 0 && open.has(parts.slice(0, k).join(".")));
+		const revealed = visualDone() ? [...v?.ids ?? []] : [.../* @__PURE__ */ new Set([...open, ...[...v?.ids ?? []].filter(inside)])];
 		return v ? {
 			diagram: v.json,
 			ids: [...v.ids].slice(0, 1e3),
