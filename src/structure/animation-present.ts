@@ -45,8 +45,9 @@ const CODE_WAIT_MS = 4000;
  * card's laser never move at once: first the code, then the step.
  */
 function followCode(plan: Plan, i: number, card: HTMLElement): Promise<void> {
-    // A card in the notebook plays on its own: the code panel is not opened, scrolled or marked for it.
-    if (!plan.code || card.classList.contains('embedded')) return Promise.resolve();
+    // A card in the notebook, or in Type along (over its own code, or its Visual Cue), plays on its own: the Code panel
+    // is not opened, scrolled or marked for it.
+    if (!plan.code || card.classList.contains('embedded') || card.closest('.cp-editor, .cp-visual, .cp-stack')) return Promise.resolve();
     const line = plan.steps[i]?.line;
     if (!line) { window.dispatchEvent(new CustomEvent<AnimCodeDetail | null>(ANIM_CODE_EVENT, {detail: null}));return Promise.resolve(); }
     return new Promise<void>(res => {

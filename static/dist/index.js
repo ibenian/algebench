@@ -33852,7 +33852,7 @@ var CODE_WAIT_MS = 4e3;
 * card's laser never move at once: first the code, then the step.
 */
 function followCode(plan, i, card) {
-	if (!plan.code || card.classList.contains("embedded")) return Promise.resolve();
+	if (!plan.code || card.classList.contains("embedded") || card.closest(".cp-editor, .cp-visual, .cp-stack")) return Promise.resolve();
 	const line = plan.steps[i]?.line;
 	if (!line) {
 		window.dispatchEvent(new CustomEvent(ANIM_CODE_EVENT, { detail: null }));
@@ -36641,31 +36641,16 @@ function setupCodePanel() {
 		keepCode.classList.add("copied");
 		window.setTimeout(() => keepCode.classList.remove("copied"), 900);
 	});
-	const fullButton = document.createElement("button");
-	fullButton.type = "button";
-	fullButton.className = "code-full-btn";
-	codeFullscreen$1(fullButton);
 	const topFull = document.createElement("button");
 	topFull.type = "button";
 	topFull.className = "code-full-btn code-top-full";
-	const mirrorFull = () => {
-		topFull.innerHTML = fullButton.innerHTML;
-		topFull.title = fullButton.title;
-		topFull.setAttribute("aria-label", fullButton.getAttribute("aria-label") ?? "Fullscreen code");
-		topFull.setAttribute("aria-pressed", fullButton.getAttribute("aria-pressed") ?? "false");
-	};
-	new MutationObserver(mirrorFull).observe(fullButton, {
-		attributes: true,
-		childList: true
-	});
-	mirrorFull();
-	topFull.addEventListener("click", () => fullButton.click());
+	codeFullscreen$1(topFull);
 	topSwitch.append(topFull);
 	const titleTools = document.createElement("div");
 	titleTools.className = "code-file-tools";
 	const viewTools = document.createElement("span");
 	viewTools.className = "code-view-tools";
-	viewTools.append(fontTools(), fullButton, viewSettingsMenu());
+	viewTools.append(fontTools(), viewSettingsMenu());
 	titleTools.append(modes, hideCode, typeAlong, copyFile, keepCode, ask, codePromptsMenu(), viewTools);
 	title.append(titleText, titleTools);
 	const split = document.createElement("div");
@@ -58710,7 +58695,7 @@ function setupCodePractice() {
 			showCheer("meaning", "🏆 Correct: the whole block works, written your own way. Well done!", true);
 			completeVisual();
 			offerNextBlock();
-		}
+		} else if (r.verdict === "correct" && !focus) completeVisual();
 		reportGrip.classList.toggle("perfect", perfect);
 		const about = el("span", "cp-report-about");
 		about.textContent = focus ? focus.title : "The whole block";
@@ -61668,6 +61653,7 @@ function setupCodePractice() {
 					const body = bubble("cp-assist-close");
 					if (scope === "pair" && out.complete) {
 						canvas.clearCrosses();
+						completeVisual();
 						body.closest(".chat-msg")?.classList.add("cp-msg-perfect");
 						const badge = el("span", "cp-verdict cp-verdict-correct");
 						badge.textContent = "✓ Correct";
@@ -61841,6 +61827,7 @@ function setupCodePractice() {
 			} else if (scope === "pair" && r.complete) {
 				pairing = false;
 				modesChanged();
+				completeVisual();
 				if (deriving?.key === blockKey) {
 					deriving.floor = 99;
 					paintDerivationProgress();

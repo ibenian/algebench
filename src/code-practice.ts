@@ -1085,6 +1085,9 @@ export function setupCodePractice(): void {
         if (perfect) ok.add(focus?.id ?? '*');else ok.delete(focus?.id ?? '*');
         if (!attempt.celebrated.includes('block') && (ok.has('*') || (sections.length > 0 && sections.every(sec => ok.has(sec.id)))))
             { showCheer('meaning', '🏆 Correct: the whole block works, written your own way. Well done!', true);completeVisual();offerNextBlock(); }
+        // The whole block judged correct (not one section), whatever the score's points for style: the code is complete,
+        // so Visual Cue shows the whole diagram, as it does once the code is typed exactly.
+        else if (r.verdict === 'correct' && !focus) completeVisual();
         reportGrip.classList.toggle('perfect', perfect);
         const about = el('span', 'cp-report-about');about.textContent = focus ? focus.title : 'The whole block';
         top.append(badge, about);
@@ -3026,6 +3029,8 @@ export function setupCodePractice(): void {
                     // Pairing done, and the code right: said as plainly as a perfect review, whatever the names.
                     if (scope === 'pair' && out.complete) {
                         canvas.clearCrosses();
+                        // The code is complete and right: Visual Cue shows the whole diagram, as after any success.
+                        completeVisual();
                         body.closest('.chat-msg')?.classList.add('cp-msg-perfect');
                         const badge = el('span', 'cp-verdict cp-verdict-correct');badge.textContent = '✓ Correct';
                         const text = el('div', '');body.append(badge, text);
@@ -3165,6 +3170,7 @@ export function setupCodePractice(): void {
             else if (scope === 'pair' && (r as {complete?: boolean}).complete) {
                 // Done and right, though someone chipped in on the way: pairing ends as plainly as a perfect review.
                 pairing = false;modesChanged();
+                completeVisual();
                 if (deriving?.key === blockKey) { deriving.floor = 99;paintDerivationProgress(); }
                 canvas.clearCrosses();
                 const body = bubble('cp-assist-close');body.closest('.chat-msg')?.classList.add('cp-msg-perfect');
