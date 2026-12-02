@@ -93,11 +93,13 @@ export function enableStructureAsk(host: HTMLElement, current: () => {rendered: 
     });
     const placeSummary = () => {
         const figure = host.querySelector<HTMLElement>(':scope > .sv-figure');
-        if (!figure || summary.parentElement?.parentElement === figure) return;
+        if (!figure || figure.contains(summary)) return;
         let row = figure.querySelector<HTMLElement>(':scope > .sv-title');
         if (!row) { row = document.createElement('figcaption');row.className = 'sv-title';figure.prepend(row); }
         row.classList.add('sv-title-row');
-        row.append(summary);
+        // First among the figure's own tools when it has them (copy, JSON, notebook, ⋯, ×: code-panel.ts), else at the end.
+        const tools = row.querySelector<HTMLElement>(':scope > .sv-title-tools');
+        if (tools) tools.prepend(summary);else row.append(summary);
     };
     placeSummary();
     const watch = new MutationObserver(placeSummary);

@@ -294,16 +294,18 @@ export function openAnimationOverlay(container: HTMLElement, plan: Plan, place: 
             ? (on ? 'Unpin: no longer kept among the pinned animations' : 'Pin: save it among the pinned animations, for this step')
             : on ? 'Unpin: it closes with the presentation, and is no longer kept here' : opts.at ? 'Pin: keep it on screen, and saved for this step' : 'Pin: keep it on screen';
     };
-    // In a notebook cell: already pinned (this animation, kept before) shows as pinned, and follows pins changed elsewhere.
-    if (opts.embedded && plan.source) {
-        const id = pinIdOf(plan.source);
+    // Its 📌 follows the store, whoever changed it (this card, another, the ⋯ list): a notebook cell's card finds the
+    // animation kept before (by its id from the animation); any card unpins when its kept animation is deleted.
+    {
         const known = (): void => {
-            // A card drawn over (the cell redrawn) stops listening.
+            // A card drawn over (the cell redrawn) or closed stops listening.
             if (!el.isConnected && known.seen) { window.removeEventListener(PINNED_EVENT, known);return; }
             if (el.isConnected) known.seen = true;
+            const id = record?.id ?? (opts.embedded && plan.source ? pinIdOf(plan.source) : null);
+            if (!id) return;
             void animationStore.get(id).then(r => {
-            if (r && !record) { record = r;paintPin(); }
-            else if (!r && record?.id === id) { record = null;el.classList.remove('pinned');paintPin(); }
+                if (r && !record) { record = r;paintPin(); }
+                else if (!r && record?.id === id) { record = null;el.classList.remove('pinned');paintPin(); }
             }, () => undefined);
         };
         known.seen = false;
@@ -541,20 +543,30 @@ export function pinnedAnimationsButton(at: () => AnimationPlace | null, open: (r
     const count = document.createElement('span');count.className = 'sv-pinned-count';btn.append(count);
     const menu = document.createElement('div');menu.className = 'sv-pinned-menu';menu.setAttribute('role', 'menu');menu.hidden = true;
     wrap.append(btn, menu);
-    let recs: PinnedAnimation[] = [], seq = 0;
+    // This step's pins, and the rest of the lesson's (each under the step it was pinned at).
+    let recs: PinnedAnimation[] = [], others: PinnedAnimation[] = [], seq = 0;
     const show = (on: boolean) => { menu.hidden = !on;btn.setAttribute('aria-expanded', String(on)); };
+    /** Where a pin was made, in words: the scene's title and the step's (`place` is `scene/step`, 0-based, step -1 the scene's start). */
+    const placeName = (place: string) => {
+        const [s, k] = place.split('/').map(Number);
+        const scene = state.lessonSpec?.scenes?.[s ?? -1] as {title?: string; steps?: {title?: string}[]} | undefined;
+        const step = k !== undefined && k >= 0 ? scene?.steps?.[k]?.title : '';
+        return [scene?.title ?? `Scene ${(s ?? 0) + 1}`, step].filter(Boolean).join(' · ');
+    };
+    const heading = (text: string) => { const h = document.createElement('div');h.className = 'sv-pinned-heading';h.textContent = text;return h; };
     function paint() {
-        wrap.hidden = !recs.length;count.textContent = recs.length ? String(recs.length) : '';
-        if (!recs.length) show(false);
-        menu.replaceChildren(...recs.map(r => {
+        wrap.hidden = !recs.length && !others.length;count.textContent = recs.length ? String(recs.length) : '';
+        if (wrap.hidden) show(false);
+        const row = (r: PinnedAnimation, elsewhere: boolean) => {
             const row = document.createElement('div');row.className = 'sv-pinned-row';
             const item = document.createElement('button');item.type = 'button';item.className = 'sv-pinned-item';item.setAttribute('role', 'menuitem');
             const name = document.createElement('span');name.textContent = r.title;
             const when = document.createElement('small');when.textContent = new Date(r.savedAt).toLocaleString(undefined, {month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'});
-            item.append(name, when);item.title = 'Bring it back';
+            item.append(name, when);item.title = elsewhere ? `Bring it back here (pinned at ${placeName(r.place)})` : 'Bring it back';
             item.addEventListener('click', e => { e.stopPropagation();show(false);open(r); });
+            // Its ×: no longer kept (a card's own × only takes it off the screen).
             const del = document.createElement('button');del.type = 'button';del.className = 'sv-pinned-del';del.textContent = '×';
-            del.title = 'Remove this pin';del.setAttribute('aria-label', del.title);
+            del.title = 'Remove it from the kept (pinned) animations';del.setAttribute('aria-label', del.title);
             del.addEventListener('click', e => {
                 e.stopPropagation();
                 void animationStore.delete(r.id).then(() => {
@@ -565,12 +577,20 @@ export function pinnedAnimationsButton(at: () => AnimationPlace | null, open: (r
             });
             row.append(item, del);
             return row;
-        }));
+        };
+        // Grouped by where they were pinned: this step first, then each other step of the lesson.
+        const groups = new Map<string, PinnedAnimation[]>();
+        for (const r of others) groups.set(r.place, [...(groups.get(r.place) ?? []), r]);
+        menu.replaceChildren(...(recs.length && others.length ? [heading('This step')] : []), ...recs.map(r => row(r, false)),
+            ...[...groups].flatMap(([place, rs]) => [heading(placeName(place)), ...rs.map(r => row(r, true))]));
     }
     function refresh() {
         const where = at(), mine = ++seq;
-        if (!where) { recs = [];paint();return; }
-        void animationStore.list(where).then(r => { if (mine === seq) { recs = r;paint(); } }, () => { if (mine === seq) { recs = [];paint(); } });
+        if (!where) { recs = [];others = [];paint();return; }
+        void animationStore.listLesson(where.lesson).then(all => {
+            if (mine !== seq) return;
+            recs = all.filter(r => r.place === where.place);others = all.filter(r => r.place !== where.place);paint();
+        }, () => { if (mine === seq) { recs = [];others = [];paint(); } });
     }
     btn.addEventListener('click', e => { e.stopPropagation();show(menu.hidden !== false); });
     document.addEventListener('click', e => { if (!wrap.contains(e.target as Node)) show(false); });

@@ -32,7 +32,7 @@ import { labelAskMessage } from '/annotation-layout.js';
 import { LINKS, SHAPES, edgePoint, hullAround, layoutDrawing, shapeStroke, smoothPath, type DrawSpec, type Drawing, type Laid, type Point, type Rect } from '/drawing-layout.js';
 import type { Element as LessonElement, Scene } from '/types/lesson.js';
 import { markGeometry, ringRadii } from '/ink-marks.js';
-import { codeForPresenter, codeView, markAnimationLines, revealCodeLines, shownCodePath, presentCodeSetting, revealStructure, shownStructurePath, structureForPresenter, structureFullscreen } from '/code-panel.js';
+import { codeForPresenter, codeView, illustrationsForPresenter, markAnimationLines, revealCodeLines, shownCodePath, presentCodeSetting, revealStructure, shownStructurePath, structureForPresenter, structureFullscreen } from '/code-panel.js';
 import { structureRect, structureTargets } from '/structure/ask.js';
 import { ANIM_CODE_EVENT, animationPlaceNow, openAnimationOverlay, placeInView, playAnimation, requestAnimation, structureSummary, type AnimationOverlay, type AnimCodeDetail } from '/structure/animation-present.js';
 import type { Plan } from '/structure/animation.js';
@@ -329,12 +329,23 @@ async function revealCodeFor(beat: Beat) {
     await (to - from <= 18 ? revealCodeLines(codePath, from, to) : revealCodeLines(codePath, spans[0]![0], spans[0]![1]));
 }
 /** A part of the Code panel's structure diagram as shown: none while its tab is hidden or the part is scrolled out. */
-function structRect(address: string): DOMRect | null {
-    const s = structureForPresenter();
-    if (!s?.host.offsetParent || s.host.hidden) return null;
-    const r = structureRect(s.rendered, address);
+/**
+ * A `struct:` ref's diagram and address: `struct:<address>` is in the lesson's own diagram, `struct:<id>/<address>`
+ * in the generated illustration with that id (both on the Illustration tab, whose pane is `pane`).
+ */
+function structPiece(spec: string): {rendered: Parameters<typeof structureRect>[0]; address: string; pane: HTMLElement; box: HTMLElement} | null {
+    const lesson = structureForPresenter(), slash = spec.indexOf('/');
+    if (slash < 0) return lesson ? {rendered: lesson.rendered, address: spec, pane: lesson.host, box: lesson.host} : null;
+    const ill = illustrationsForPresenter().find(x => x.id === spec.slice(0, slash));
+    const pane = ill?.host.parentElement;
+    return ill && pane ? {rendered: ill.rendered, address: spec.slice(slash + 1), pane, box: ill.host} : null;
+}
+function structRect(spec: string): DOMRect | null {
+    const s = structPiece(spec);
+    if (!s?.pane.offsetParent || s.pane.hidden) return null;
+    const r = structureRect(s.rendered, s.address);
     if (!r) return null;
-    const box = s.host.getBoundingClientRect();
+    const box = s.pane.getBoundingClientRect();
     const x0 = Math.max(r.left, box.left), y0 = Math.max(r.top, box.top), x1 = Math.min(r.right, box.right), y1 = Math.min(r.bottom, box.bottom);
     return x1 > x0 && y1 > y0 ? new DOMRect(x0, y0, x1 - x0, y1 - y0) : null;
 }
@@ -343,12 +354,13 @@ async function revealStructureFor(beat: Beat) {
     const refs = [beat.target, ...(beat.together ?? []), beat.arrow_from, beat.arrow_to, beat.write_near].filter((x): x is string => !!x?.startsWith('struct:'));
     if (!refs.length) return;
     if (revealStructure()) await new Promise(res => requestAnimationFrame(() => requestAnimationFrame(res)));
-    const s = structureForPresenter();
+    const pieces = refs.map(x => structPiece(x.slice(7))).filter((x): x is NonNullable<ReturnType<typeof structPiece>> => !!x);
+    const s = pieces[0];
     if (!s) return;
-    const rs = refs.map(x => structureRect(s.rendered, x.slice(7))).filter((x): x is DOMRect => !!x);
+    const rs = pieces.map(p => structureRect(p.rendered, p.address)).filter((x): x is DOMRect => !!x);
     if (!rs.length) return;
     // All of them in view when they fit, else the first; scrolled smoothly, then a moment to settle.
-    const box = s.host.getBoundingClientRect();
+    const box = s.pane.getBoundingClientRect();
     const top = Math.min(...rs.map(x => x.top)), bottom = Math.max(...rs.map(x => x.bottom)), left = Math.min(...rs.map(x => x.left)), right = Math.max(...rs.map(x => x.right));
     const fits = bottom - top <= box.height, first = rs[0]!;
     const [t, b] = fits ? [top, bottom] : [first.top, first.bottom];
@@ -356,7 +368,7 @@ async function revealStructureFor(beat: Beat) {
     const dy = t < box.top ? t - box.top - 12 : b > box.bottom ? b - box.bottom + 12 : 0;
     const dx = l < box.left ? l - box.left - 12 : rr > box.right ? rr - box.right + 12 : 0;
     if (!dx && !dy) return;
-    s.host.scrollBy({top: dy, left: dx, behavior: 'smooth'});
+    s.pane.scrollBy({top: dy, left: dx, behavior: 'smooth'});
     await new Promise(res => window.setTimeout(res, 380));
 }
 /** A ref as an arrow's end: as resolveTarget, but a line of code scrolled out of the panel is the edge it went past,
@@ -1855,9 +1867,12 @@ function describeView(question: string, codeMode: CodeMode = 'off', structureMod
 
 /** The open file's structure diagram, as targets: each shape, element, link, pointer and range that shows. */
 function structTargets(): Target[] {
-    const s = structureForPresenter();
-    if (!s) return [];
-    return structureTargets(s.rendered).map(t => ({ref: `struct:${t.address}`, about: `structure diagram of ${s.path}: ${t.about}`}));
+    const s = structureForPresenter(), path = codeView()?.file.path ?? '';
+    // The lesson's own diagram, then each generated illustration on the tab (`<id>/` before its addresses).
+    const own = s ? structureTargets(s.rendered).map(t => ({ref: `struct:${t.address}`, about: `structure diagram of ${s.path}: ${t.about}`})) : [];
+    const made = illustrationsForPresenter().flatMap(ill => structureTargets(ill.rendered, 80).map(t => ({ref: `struct:${ill.id}/${t.address}`,
+        about: `illustration "${ill.title || 'untitled'}" of ${path}: ${t.about}`})));
+    return [...own, ...made];
 }
 
 /** The code an animation may follow: the file the Code panel has (running or open), its lines; none without code. */
@@ -2186,7 +2201,7 @@ function watchCodeFile() {
     }, 200);
 }
 /** Mark `el` as drawn on the open file's structure diagram: shown only while the Structure tab shows it. */
-function onStructure(el: HTMLElement | SVGElement) { el.classList.add('ai-on-structure');el.dataset.structurePath = structureForPresenter()?.path ?? ''; }
+function onStructure(el: HTMLElement | SVGElement) { el.classList.add('ai-on-structure');el.dataset.structurePath = codeView()?.file.path ?? structureForPresenter()?.path ?? ''; }
 /** Whether a ref is a part of the structure diagram. */
 const isStruct = (ref: string | undefined): boolean => !!ref?.startsWith('struct:');
 /** Mark `el` as drawn on the walk-through's file: shown only while the Code panel shows that file. */

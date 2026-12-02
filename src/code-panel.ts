@@ -14,7 +14,8 @@ import { drawExecTree } from '/exec-tree-view.js';
 import { discloseStructure, renderStructure as drawDiagram } from '/structure/view.js';
 import type { Rendered as DrawnDiagram } from '/structure/view.js';
 import { enableStructureAsk } from '/structure/ask.js';
-import { ADD_DIAGRAM_EVENT, requestDiagram } from '/structure/diagram-card.js';
+import { ADD_DIAGRAM_EVENT, pinnedIllustrationsButton, requestDiagram } from '/structure/diagram-card.js';
+import { illustrationIdOf, illustrationStore, illustrationWhere, PINNED_ILLUSTRATIONS_EVENT } from '/structure/illustration-store.js';
 import { registerStructureSurface } from '/structure/ask-message.js';
 import { animationPlaceNow, bringBackAnimation, dockAnimation, dockedAnimation, openAnimationOverlay, pinnedAnimationsButton, placeInView, registerAnimationDock, replayAnimation, requestAnimation } from '/structure/animation-present.js';
 import type { NodeHover } from '/exec-tree-view.js';
@@ -23,7 +24,7 @@ const NODE_SNIPPET_LINES=10;
 import { analyzeCode, codeLanguage, lineReferences, setSymbolHover, hoveredSymbols, hoveredCodeLine, codeLineKey, symbolValues, rowSymbolKeys, usesAt, useSentence, definitionAt } from '/code-symbols.js';
 import { labelsForSymbol, labelsForCodeLine } from '/labels.js';
 import { showCodeSymbolTooltip, hideCodeTooltip } from '/label-tooltip.js';
-import { KG_ICON, GOTO_ICON, WINDOW_FULLSCREEN_ICON, COPY_ICON, COPIED_ICON, BRACES_ICON } from '/icons.js';
+import { KG_ICON, GOTO_ICON, WINDOW_FULLSCREEN_ICON, COPY_ICON, COPIED_ICON, BRACES_ICON, PIN_ICON } from '/icons.js';
 import type { CodeTooltipAsk } from '/label-tooltip.js';
 import type { CodeReference, CodeFunction, CodeCall, CodeUse, CodeUseKind, CodeUseNote } from '/code-symbols.js';
 import type { CodeFile, FileTree } from '/code-panel-model.js';
@@ -148,7 +149,11 @@ let animationMark: (lines: {path: string; from: number; to: number} | null) => v
 export const markAnimationLines = (lines: {path: string; from: number; to: number} | null): void => animationMark(lines);
 /** What the presenter may point at in the Structure tab: the open file's drawn diagram, and the pane it is in. */
 export interface PresenterStructure { path: string; rendered: DrawnDiagram; host: HTMLElement }
-let structureHooks: { get(): PresenterStructure | null; reveal(): boolean; fullscreen(): boolean; shown(): string } | null = null;
+let structureHooks: { get(): PresenterStructure | null; illustrations(): PresenterIllustration[]; reveal(): boolean; fullscreen(): boolean; shown(): string } | null = null;
+/** A generated illustration on the Illustration tab (made now, or a kept one brought back): its id, title and drawing. */
+export interface PresenterIllustration { id: string; title: string; rendered: DrawnDiagram; host: HTMLElement }
+/** The generated illustrations on the open file's Illustration tab, in order (the lesson's own is `structureForPresenter`). */
+export const illustrationsForPresenter = (): PresenterIllustration[] => structureHooks?.illustrations() ?? [];
 /** The file whose structure diagram is on screen now (the Code panel open on its Structure tab); '' when none is. */
 export const shownStructurePath = (): string => structureHooks?.shown() ?? '';
 /** The open file's structure diagram, as drawn (drawn now if its tab hasn't been opened yet); null without one. */
@@ -257,20 +262,31 @@ export function setupCodePanel(): void {
     let showingJson=false;
     const diagramJson=()=>selected?.structure?JSON.stringify(selected.structure,null,2):'';
     let drawnStructure:unknown=null,drawnDiagram:DrawnDiagram|null=null,drawnAdded='';
-    // Diagrams added from the chat (diagram-card.ts), kept per lesson and file in this browser: drawn under the
-    // lesson's own, each with its ×.
-    const ADDED_KEY='algebench.addedDiagrams';
-    const addedKey=(path:string)=>`${lessonId()}|${path}`;
-    const readAdded=():Record<string,unknown[]>=>{try{const v=JSON.parse(localStorage.getItem(ADDED_KEY)??'{}');return v&&typeof v==='object'?v:{};}catch{return {};}};
-    const addedFor=(path:string|undefined):unknown[]=>path?(readAdded()[addedKey(path)]??[]):[];
-    const writeAdded=(path:string,list:unknown[])=>{
-        const all=readAdded();if(list.length)all[addedKey(path)]=list;else delete all[addedKey(path)];
-        try{localStorage.setItem(ADDED_KEY,JSON.stringify(all));}catch{/* not kept */}
-    };
+    // The generated illustrations as drawn now: for a walk-through to point at (presenter.ts) and for their asks.
+    let drawnIllustrations:{id:string;title:string;diagram:Record<string,unknown>;rendered:DrawnDiagram;host:HTMLElement;unask:()=>void}[]=[];
+    // Illustrations made now (✦ Illustrate, or added from the chat: diagram-card.ts) stream in under the lesson's own
+    // diagram, for this session. 📌 keeps one (illustration-store.ts, per lesson and file), × only takes it off the tab,
+    // and a kept one comes back from ⋯ or goes for good with Delete.
+    const stream=new Map<string,Record<string,unknown>[]>();
+    const streamKey=(path:string)=>`${lessonId()}|${path}`;
+    const addedFor=(path:string|undefined):Record<string,unknown>[]=>path?(stream.get(streamKey(path))??[]):[];
+    const writeAdded=(path:string,list:Record<string,unknown>[])=>{if(list.length)stream.set(streamKey(path),list);else stream.delete(streamKey(path));};
+    // What earlier versions kept in this browser (localStorage) is kept now as pins.
+    try{
+        const OLD_KEY='algebench.addedDiagrams',old=JSON.parse(localStorage.getItem(OLD_KEY)??'{}') as Record<string,unknown[]>;
+        for(const [key,list] of Object.entries(old??{})){
+            const bar=key.indexOf('|'),lesson=key.slice(0,bar),path=key.slice(bar+1);
+            for(const d of Array.isArray(list)?list:[])if(d&&typeof d==='object')void illustrationStore.save({id:illustrationIdOf(d),lesson,path,where:illustrationWhere({lesson,path}),
+                title:String((d as {title?:unknown}).title??path),diagram:d as Record<string,unknown>,savedAt:Date.now()});
+        }
+        localStorage.removeItem(OLD_KEY);
+    }catch{/* nothing kept before */}
     window.addEventListener(ADD_DIAGRAM_EVENT,e=>{
-        const d=(e as CustomEvent<{path:string;diagram:unknown}>).detail;
+        const d=(e as CustomEvent<{path:string;diagram:Record<string,unknown>}>).detail;
         if(!d?.path||!d.diagram)return;
-        writeAdded(d.path,[...addedFor(d.path),d.diagram]);
+        const id=illustrationIdOf(d.diagram);
+        // Brought back (or added again): shown once.
+        if(!addedFor(d.path).some(x=>illustrationIdOf(x)===id))writeAdded(d.path,[...addedFor(d.path),d.diagram]);
         const file=files.find(f=>f.path===d.path);
         if(file&&selected!==file){open(file);refreshBinding(true);}
         openCodePanel('structure');drawnStructure=undefined;renderStructurePane();
@@ -281,7 +297,8 @@ export function setupCodePanel(): void {
     const STRUCTURE_PLACE='the Code panel\'s Illustration tab (the Structure tab)';
     enableStructureAsk(structPane,()=>selected&&drawnDiagram?{rendered:drawnDiagram,place:{where:STRUCTURE_PLACE,path:selected.path}}:null);
     registerStructureSurface('code-panel',()=>{
-        const diagram=selected?.structure;
+        // The lesson's own diagram; without one, the first generated illustration on the tab (so the chat knows of it).
+        const diagram=selected?.structure??drawnIllustrations[0]?.diagram??null;
         if(!selected||!diagram)return null;
         const box=structPane.getBoundingClientRect();
         const visible=topView==='structure'&&!structPane.hidden&&box.width>0&&box.height>0&&structPane.checkVisibility?.()!==false;
@@ -355,7 +372,10 @@ export function setupCodePanel(): void {
             window.dispatchEvent(new CustomEvent(ADD_DIAGRAM_EVENT,{detail:{path:file.path,diagram:made.diagram}}));
         }finally{illustrating=false;illustrateBtn.disabled=false;}
     })();
-    structTools.append(structCopy,structJsonBtn,structKeep,illustrateBtn);topTools.append(structTools);
+    // ⋯: the illustrations kept for this file: one brought back onto the tab, or deleted for good.
+    const pinnedIllustrations=pinnedIllustrationsButton(()=>selected?{lesson:lessonId(),path:selected.path}:null,
+        rec=>window.dispatchEvent(new CustomEvent(ADD_DIAGRAM_EVENT,{detail:{path:rec.path,diagram:rec.diagram}})));
+    structTools.append(illustrateBtn,pinnedIllustrations.el);topTools.append(structTools);
     // 🎬 Animate is the Animation tab's: an animation of this file's diagram, made there.
     animTools.prepend(animateBtn);
     let animating=false;
@@ -420,6 +440,11 @@ export function setupCodePanel(): void {
             if(drawnStructure!==selected.structure||!drawnDiagram)renderStructurePane();
             return drawnDiagram?{path:selected.path,rendered:drawnDiagram,host:structPane}:null;
         },
+        illustrations(){
+            if(!selected)return [];
+            renderStructurePane();
+            return drawnIllustrations.map(({id,title,rendered,host})=>({id,title,rendered,host}));
+        },
         reveal(){
             const panel=document.getElementById('scene-dock-panel'),tab=document.querySelector<HTMLElement>('.dock-tab[data-dock-tab="code"]');
             const changed=topView!=='structure'||!panel?.classList.contains('open')||!tab?.classList.contains('active')||showingJson;
@@ -430,7 +455,7 @@ export function setupCodePanel(): void {
         shown(){
             const panel=document.getElementById('scene-dock-panel'),tab=document.querySelector<HTMLElement>('.dock-tab[data-dock-tab="code"]');
             const on=topView==='structure'&&!showingJson&&!structPane.hidden&&!!panel?.classList.contains('open')&&!!tab?.classList.contains('active');
-            return on&&selected?.structure?selected.path:'';
+            return on&&selected&&(selected.structure||drawnIllustrations.length)?selected.path:'';
         },
     };
     codeViewHooks={
@@ -449,6 +474,11 @@ export function setupCodePanel(): void {
         const diagram=selected?.structure,added=addedFor(selected?.path),addedNow=JSON.stringify(added);
         if(diagram===drawnStructure&&addedNow===drawnAdded&&structPane.childElementCount)return;
         drawnStructure=diagram;drawnAdded=addedNow;
+        // The kept list follows the file shown.
+        pinnedIllustrations.refresh();
+        // The generated ones drawn before go (their hover Ask-AI with them).
+        for(const ill of drawnIllustrations)ill.unask();
+        drawnIllustrations=[];
         if(!diagram){
             drawnDiagram=null;
             if(!added.length){
@@ -460,37 +490,79 @@ export function setupCodePanel(): void {
         }else{
             drawnDiagram=drawDiagram(structPane,diagram);
             paintStructureVeil();
+            // The lesson's own: copy, JSON and notebook on its title row (it is not kept or taken off).
+            illustrationTools(structPane,diagram as unknown as Record<string,unknown>,null);
         }
         added.forEach((d,k)=>{
             const box=document.createElement('section');box.className='code-added-diagram';
-            const head=document.createElement('div');head.className='code-added-head';
-            const tag=document.createElement('span');tag.textContent='Generated illustration';
-            const remove=document.createElement('button');remove.type='button';remove.className='code-copy-btn';remove.textContent='×';
-            remove.title='Remove this illustration';remove.setAttribute('aria-label',remove.title);
-            remove.addEventListener('click',()=>{if(!selected)return;writeAdded(selected.path,addedFor(selected.path).filter((_,i)=>i!==k));renderStructurePane();});
-            // Its own tools, as the lesson's diagram has in the tab bar: copy as JSON, show as JSON, keep in the notebook.
-            const json=()=>JSON.stringify(d,null,2);
-            const copy=copyButton('code-added-copy','Copy this illustration as JSON',json);
-            const asJson=document.createElement('button');asJson.type='button';asJson.className='code-copy-btn';asJson.innerHTML=BRACES_ICON;
-            const keep=document.createElement('button');keep.type='button';keep.className='code-copy-btn';keep.innerHTML=NOTEBOOK_ICON;
-            keep.title='Add this illustration to your notebook';keep.setAttribute('aria-label',keep.title);
-            keep.addEventListener('click',()=>{
-                if(!selected)return;
-                const diagram=structuredClone(d) as Record<string,unknown>;
-                contributeToNotebook({type:'diagram',title:String(diagram.title??selected.path),diagram,source:{code:{path:selected.path}}});
-            });
-            const tools=document.createElement('span');tools.className='code-added-tools';
-            tools.append(copy,asJson,keep,remove);
-            head.append(tag,tools);
-            const host=document.createElement('div');host.className='code-added-host';
-            const pre=document.createElement('pre');pre.className='code-structure-json';pre.hidden=true;
-            const paintJson=()=>{const on=!pre.hidden,t=on?'Show the illustration':'Show this illustration as JSON';asJson.title=t;asJson.setAttribute('aria-label',t);asJson.setAttribute('aria-pressed',String(on));};
-            asJson.addEventListener('click',()=>{pre.hidden=!pre.hidden;if(!pre.hidden)pre.textContent=json();host.hidden=!pre.hidden;paintJson();});
-            paintJson();
-            box.append(head,host,pre);structPane.append(box);
-            drawDiagram(host,d);
+            const id=illustrationIdOf(d);box.dataset.ill=id;
+            const takeOff=()=>{if(!selected)return;writeAdded(selected.path,addedFor(selected.path).filter((_,i)=>i!==k));renderStructurePane();};
+            structPane.append(box);
+            const rendered=drawDiagram(box,d);
+            illustrationTools(box,d,{id,takeOff});
+            // Its own ✦ (the whole illustration) and hover asks, as the lesson's diagram has.
+            const title=String(d.title??'');
+            const unask=enableStructureAsk(box,()=>selected?{rendered,place:{where:STRUCTURE_PLACE,path:selected.path,...(title?{title}:{})}}:null);
+            drawnIllustrations.push({id,title,diagram:d,rendered,host:box,unask});
         });
+        void paintIllustrationPins();
     }
+    /**
+     * An illustration's own tools on its title row, right-aligned (as its ✦ Ask-AI is): copy as JSON, show as JSON (in
+     * place of the drawing), add to the notebook; then, for one made now (`own`), ⋯ (Pin / Unpin, and Delete once it
+     * is kept) and × (off the tab; a kept one stays kept).
+     */
+    function illustrationTools(host:HTMLElement,d:Record<string,unknown>,own:{id:string;takeOff:()=>void}|null){
+        const figure=host.querySelector<HTMLElement>(':scope > .sv-figure');
+        if(!figure)return;
+        let row=figure.querySelector<HTMLElement>(':scope > .sv-title');
+        if(!row){row=document.createElement('figcaption');row.className='sv-title';figure.prepend(row);}
+        row.classList.add('sv-title-row');
+        const tools=document.createElement('span');tools.className='sv-title-tools';
+        const json=()=>JSON.stringify(d,null,2);
+        const copy=copyButton('code-added-copy','Copy this illustration as JSON',json);
+        const asJson=document.createElement('button');asJson.type='button';asJson.className='code-copy-btn';asJson.innerHTML=BRACES_ICON;
+        const pre=document.createElement('pre');pre.className='code-structure-json sv-json';pre.hidden=true;figure.append(pre);
+        const paintJson=()=>{const on=!pre.hidden,t=on?'Show the illustration':'Show this illustration as JSON';asJson.title=t;asJson.setAttribute('aria-label',t);asJson.setAttribute('aria-pressed',String(on));};
+        asJson.addEventListener('click',()=>{pre.hidden=!pre.hidden;if(!pre.hidden)pre.textContent=json();figure.classList.toggle('sv-as-json',!pre.hidden);paintJson();});
+        paintJson();
+        const keep=document.createElement('button');keep.type='button';keep.className='code-copy-btn';keep.innerHTML=NOTEBOOK_ICON;
+        keep.title='Add this illustration to your notebook';keep.setAttribute('aria-label',keep.title);
+        keep.addEventListener('click',()=>{
+            if(!selected)return;
+            const diagram=structuredClone(d);
+            contributeToNotebook({type:'diagram',title:String(diagram.title??selected.path),diagram,source:{code:{path:selected.path}}});
+        });
+        tools.append(copy,asJson,keep);
+        if(own){
+            // 📌 as an animation's: pin stores it for this file, unpin removes it from storage (pressed while kept, in sync
+            // with the store wherever it changed). × only takes it off the tab.
+            const pin=document.createElement('button');pin.type='button';pin.className='code-copy-btn code-ill-pin';pin.innerHTML=PIN_ICON;
+            pin.addEventListener('click',()=>void (async()=>{
+                if(!selected)return;
+                if(pin.getAttribute('aria-pressed')==='true')await illustrationStore.delete(own.id).catch(()=>undefined);
+                else await illustrationStore.save({id:own.id,lesson:lessonId(),path:selected.path,where:illustrationWhere({lesson:lessonId(),path:selected.path}),
+                    title:String(d.title??selected.path),diagram:structuredClone(d),savedAt:Date.now()}).catch(()=>undefined);
+                window.dispatchEvent(new CustomEvent(PINNED_ILLUSTRATIONS_EVENT));
+            })());
+            const remove=document.createElement('button');remove.type='button';remove.className='code-copy-btn';remove.textContent='×';
+            remove.title='Take it off the tab (a pinned one stays kept: ⋯ in the tab bar brings it back)';remove.setAttribute('aria-label',remove.title);
+            remove.addEventListener('click',own.takeOff);
+            tools.append(pin,remove);
+        }
+        row.append(tools);
+    }
+    /** Every illustration's 📌 as the store has it now: pressed once kept, whoever kept or removed it. */
+    async function paintIllustrationPins(){
+        for(const box of structPane.querySelectorAll<HTMLElement>('.code-added-diagram[data-ill]')){
+            const kept=!!(await illustrationStore.get(box.dataset.ill!).catch(()=>null));
+            const pin=box.querySelector<HTMLButtonElement>('.code-ill-pin');
+            if(!pin)continue;
+            const t=kept?'Unpin: no longer kept for this file':'Pin: keep this illustration for this file (⋯ in the tab bar lists the kept ones)';
+            pin.setAttribute('aria-pressed',String(kept));pin.title=t;pin.setAttribute('aria-label',t);
+        }
+    }
+    window.addEventListener(PINNED_ILLUSTRATIONS_EVENT,()=>{void paintIllustrationPins();pinnedIllustrations.refresh();});
     const title=document.createElement('div');title.className='code-file-title';
     const titleText=document.createElement('span');titleText.className='code-file-path';
     const execution=document.createElement('div');execution.className='code-execution-status';execution.setAttribute('role','status');

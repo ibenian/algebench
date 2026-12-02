@@ -31176,7 +31176,7 @@ function enableStructureAsk(host, current) {
 	});
 	const placeSummary = () => {
 		const figure = host.querySelector(":scope > .sv-figure");
-		if (!figure || summary.parentElement?.parentElement === figure) return;
+		if (!figure || figure.contains(summary)) return;
 		let row = figure.querySelector(":scope > .sv-title");
 		if (!row) {
 			row = document.createElement("figcaption");
@@ -31184,7 +31184,9 @@ function enableStructureAsk(host, current) {
 			figure.prepend(row);
 		}
 		row.classList.add("sv-title-row");
-		row.append(summary);
+		const tools = row.querySelector(":scope > .sv-title-tools");
+		if (tools) tools.prepend(summary);
+		else row.append(summary);
 	};
 	placeSummary();
 	const watch = new MutationObserver(placeSummary);
@@ -31278,6 +31280,96 @@ function contributeToNotebook(cell) {
 /** The 📓 icon the capture buttons share. */
 var NOTEBOOK_ICON = "<svg viewBox=\"0 0 16 16\" width=\"14\" height=\"14\" aria-hidden=\"true\"><path d=\"M4 2.5h7.5a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.4\"/><path d=\"M4 2.5v11M2.5 5h3M2.5 8h3M2.5 11h3\" stroke=\"currentColor\" stroke-width=\"1.4\" fill=\"none\"/></svg>";
 //#endregion
+//#region src/structure/illustration-store.ts
+/**
+* Pinned illustrations, kept in IndexedDB: an illustration (a generated structure diagram, diagram-card.ts) the
+* learner pins is saved for the lesson's code file it illustrates, so the Illustration tab can list it there again and
+* bring it back. Taking one off the tab (×) keeps it; only Delete removes it.
+*
+* Per browser, as the other stores are: a private window or cleared site data starts empty, and a browser that
+* refuses IndexedDB makes every call reject (pinning then does nothing).
+*/
+var DB_NAME$5 = "algebench-illustrations";
+var DB_VERSION$5 = 1;
+var STORE$4 = "pinned";
+var illustrationWhere = (at) => `${at.lesson}|${at.path}`;
+/** An illustration's id from the diagram itself (FNV-1a over its JSON): pinned again, it is the same pin. */
+function illustrationIdOf(diagram) {
+	let h = 2166136261;
+	for (const ch of JSON.stringify(diagram ?? null)) {
+		h ^= ch.charCodeAt(0);
+		h = Math.imul(h, 16777619) >>> 0;
+	}
+	return `ill-${h.toString(36)}`;
+}
+/** Pins changed (saved or deleted): lists refresh. */
+var PINNED_ILLUSTRATIONS_EVENT = "algebench:pinnedillustrations";
+function promised$5(req) {
+	return new Promise((resolve, reject) => {
+		req.onsuccess = () => resolve(req.result);
+		req.onerror = () => reject(req.error);
+	});
+}
+function done$5(tx) {
+	return new Promise((resolve, reject) => {
+		tx.oncomplete = () => resolve();
+		tx.onerror = () => reject(tx.error);
+		tx.onabort = () => reject(tx.error ?? /* @__PURE__ */ new Error("transaction aborted"));
+	});
+}
+var usable$1 = (r) => {
+	const o = r;
+	return !!o && typeof o.id === "string" && typeof o.where === "string" && !!o.diagram && typeof o.diagram === "object";
+};
+function createIllustrationStore(factory = globalThis.indexedDB) {
+	let db = null;
+	const conn = () => {
+		if (!factory) return Promise.reject(/* @__PURE__ */ new Error("IndexedDB is not available in this browser"));
+		db ??= (() => {
+			const req = factory.open(DB_NAME$5, DB_VERSION$5);
+			req.onupgradeneeded = () => {
+				const d = req.result;
+				if (!d.objectStoreNames.contains(STORE$4)) d.createObjectStore(STORE$4, { keyPath: "id" }).createIndex("where", "where");
+			};
+			return promised$5(req);
+		})().then((d) => {
+			d.onversionchange = () => {
+				d.close();
+				db = null;
+			};
+			d.onclose = () => {
+				db = null;
+			};
+			return d;
+		}, (e) => {
+			db = null;
+			throw e;
+		});
+		return db;
+	};
+	return {
+		async list(at) {
+			return (await promised$5((await conn()).transaction(STORE$4, "readonly").objectStore(STORE$4).index("where").getAll(illustrationWhere(at)))).filter(usable$1).sort((a, b) => b.savedAt - a.savedAt);
+		},
+		async get(id) {
+			const r = await promised$5((await conn()).transaction(STORE$4, "readonly").objectStore(STORE$4).get(id));
+			return usable$1(r) ? r : null;
+		},
+		async save(rec) {
+			const tx = (await conn()).transaction(STORE$4, "readwrite");
+			tx.objectStore(STORE$4).put(rec);
+			await done$5(tx);
+		},
+		async delete(id) {
+			const tx = (await conn()).transaction(STORE$4, "readwrite");
+			tx.objectStore(STORE$4).delete(id);
+			await done$5(tx);
+		}
+	};
+}
+/** The one store the app uses. */
+var illustrationStore = createIllustrationStore();
+//#endregion
 //#region src/structure/diagram-card.ts
 /**
 * Structure diagrams made on request (the `structure_diagram` expert): one static, cheat-sheet illustration of an
@@ -31361,6 +31453,105 @@ function diagramCard(made, opts = {}) {
 	actions.append(toNotebook);
 	card.append(host, actions);
 	return card;
+}
+/**
+* ⋯ on the Illustration tab: the illustrations kept (pinned) for the open file, newest first. One brought back goes
+* onto the tab (`open`); Delete removes it for good. Hidden while none is kept.
+*/
+function pinnedIllustrationsButton(at, open) {
+	const wrap = document.createElement("span");
+	wrap.className = "sv-pinned";
+	wrap.hidden = true;
+	const btn = button$3("sv-anim-btn sv-pinned-btn", MORE_ICON, "Kept illustrations for this file", () => {});
+	btn.setAttribute("aria-haspopup", "menu");
+	btn.setAttribute("aria-expanded", "false");
+	const count = document.createElement("span");
+	count.className = "sv-pinned-count";
+	btn.append(count);
+	const menu = document.createElement("div");
+	menu.className = "sv-pinned-menu";
+	menu.setAttribute("role", "menu");
+	menu.hidden = true;
+	wrap.append(btn, menu);
+	let recs = [], seq = 0;
+	const show = (on) => {
+		menu.hidden = !on;
+		btn.setAttribute("aria-expanded", String(on));
+	};
+	function paint() {
+		wrap.hidden = !recs.length;
+		count.textContent = recs.length ? String(recs.length) : "";
+		if (!recs.length) show(false);
+		menu.replaceChildren(...recs.map((r) => {
+			const row = document.createElement("div");
+			row.className = "sv-pinned-row";
+			const item = document.createElement("button");
+			item.type = "button";
+			item.className = "sv-pinned-item";
+			item.setAttribute("role", "menuitem");
+			const name = document.createElement("span");
+			name.textContent = r.title;
+			const when = document.createElement("small");
+			when.textContent = new Date(r.savedAt).toLocaleString(void 0, {
+				month: "short",
+				day: "numeric",
+				hour: "2-digit",
+				minute: "2-digit"
+			});
+			item.append(name, when);
+			item.title = "Bring it back onto the tab";
+			item.addEventListener("click", (e) => {
+				e.stopPropagation();
+				show(false);
+				open(r);
+			});
+			const del = document.createElement("button");
+			del.type = "button";
+			del.className = "sv-pinned-del";
+			del.textContent = "×";
+			del.title = "Remove it from the kept (pinned) illustrations";
+			del.setAttribute("aria-label", del.title);
+			del.addEventListener("click", (e) => {
+				e.stopPropagation();
+				illustrationStore.delete(r.id).then(() => window.dispatchEvent(new CustomEvent(PINNED_ILLUSTRATIONS_EVENT)));
+			});
+			row.append(item, del);
+			return row;
+		}));
+	}
+	function refresh() {
+		const where = at(), mine = ++seq;
+		if (!where) {
+			recs = [];
+			paint();
+			return;
+		}
+		illustrationStore.list(where).then((r) => {
+			if (mine === seq) {
+				recs = r;
+				paint();
+			}
+		}, () => {
+			if (mine === seq) {
+				recs = [];
+				paint();
+			}
+		});
+	}
+	btn.addEventListener("click", (e) => {
+		e.stopPropagation();
+		refresh();
+		show(menu.hidden !== false);
+	});
+	document.addEventListener("click", (e) => {
+		if (!wrap.contains(e.target)) show(false);
+	});
+	for (const ev of [PINNED_ILLUSTRATIONS_EVENT, "algebench:lessonload"]) window.addEventListener(ev, refresh);
+	queueMicrotask(refresh);
+	return {
+		el: wrap,
+		refresh
+	};
 }
 //#endregion
 //#region src/structure/animation.ts
@@ -33590,6 +33781,9 @@ function createAnimationStore(factory = globalThis.indexedDB) {
 		async list(at) {
 			return (await promised$4((await conn()).transaction(STORE$3, "readonly").objectStore(STORE$3).index("where").getAll(whereOf(at)))).filter(usable).sort((a, b) => b.savedAt - a.savedAt);
 		},
+		async listLesson(lesson) {
+			return (await promised$4((await conn()).transaction(STORE$3, "readonly").objectStore(STORE$3).getAll())).filter(usable).filter((r) => r.lesson === lesson).sort((a, b) => b.savedAt - a.savedAt);
+		},
 		async get(id) {
 			const r = await promised$4((await conn()).transaction(STORE$3, "readonly").objectStore(STORE$3).get(id));
 			return usable(r) ? r : null;
@@ -33982,14 +34176,15 @@ function openAnimationOverlay(container, plan, place, opts = {}) {
 		else delete el.dataset.pin;
 		pin.title = opts.embedded ? on ? "Unpin: no longer kept among the pinned animations" : "Pin: save it among the pinned animations, for this step" : on ? "Unpin: it closes with the presentation, and is no longer kept here" : opts.at ? "Pin: keep it on screen, and saved for this step" : "Pin: keep it on screen";
 	};
-	if (opts.embedded && plan.source) {
-		const id = pinIdOf(plan.source);
+	{
 		const known = () => {
 			if (!el.isConnected && known.seen) {
 				window.removeEventListener(PINNED_EVENT, known);
 				return;
 			}
 			if (el.isConnected) known.seen = true;
+			const id = record?.id ?? (opts.embedded && plan.source ? pinIdOf(plan.source) : null);
+			if (!id) return;
 			animationStore.get(id).then((r) => {
 				if (r && !record) {
 					record = r;
@@ -34361,16 +34556,29 @@ function pinnedAnimationsButton(at, open) {
 	menu.setAttribute("role", "menu");
 	menu.hidden = true;
 	wrap.append(btn, menu);
-	let recs = [], seq = 0;
+	let recs = [], others = [], seq = 0;
 	const show = (on) => {
 		menu.hidden = !on;
 		btn.setAttribute("aria-expanded", String(on));
 	};
+	/** Where a pin was made, in words: the scene's title and the step's (`place` is `scene/step`, 0-based, step -1 the scene's start). */
+	const placeName = (place) => {
+		const [s, k] = place.split("/").map(Number);
+		const scene = state.lessonSpec?.scenes?.[s ?? -1];
+		const step = k !== void 0 && k >= 0 ? scene?.steps?.[k]?.title : "";
+		return [scene?.title ?? `Scene ${(s ?? 0) + 1}`, step].filter(Boolean).join(" · ");
+	};
+	const heading = (text) => {
+		const h = document.createElement("div");
+		h.className = "sv-pinned-heading";
+		h.textContent = text;
+		return h;
+	};
 	function paint() {
-		wrap.hidden = !recs.length;
+		wrap.hidden = !recs.length && !others.length;
 		count.textContent = recs.length ? String(recs.length) : "";
-		if (!recs.length) show(false);
-		menu.replaceChildren(...recs.map((r) => {
+		if (wrap.hidden) show(false);
+		const row = (r, elsewhere) => {
 			const row = document.createElement("div");
 			row.className = "sv-pinned-row";
 			const item = document.createElement("button");
@@ -34387,7 +34595,7 @@ function pinnedAnimationsButton(at, open) {
 				minute: "2-digit"
 			});
 			item.append(name, when);
-			item.title = "Bring it back";
+			item.title = elsewhere ? `Bring it back here (pinned at ${placeName(r.place)})` : "Bring it back";
 			item.addEventListener("click", (e) => {
 				e.stopPropagation();
 				show(false);
@@ -34397,7 +34605,7 @@ function pinnedAnimationsButton(at, open) {
 			del.type = "button";
 			del.className = "sv-pinned-del";
 			del.textContent = "×";
-			del.title = "Remove this pin";
+			del.title = "Remove it from the kept (pinned) animations";
 			del.setAttribute("aria-label", del.title);
 			del.addEventListener("click", (e) => {
 				e.stopPropagation();
@@ -34408,23 +34616,28 @@ function pinnedAnimationsButton(at, open) {
 			});
 			row.append(item, del);
 			return row;
-		}));
+		};
+		const groups = /* @__PURE__ */ new Map();
+		for (const r of others) groups.set(r.place, [...groups.get(r.place) ?? [], r]);
+		menu.replaceChildren(...recs.length && others.length ? [heading("This step")] : [], ...recs.map((r) => row(r, false)), ...[...groups].flatMap(([place, rs]) => [heading(placeName(place)), ...rs.map((r) => row(r, true))]));
 	}
 	function refresh() {
 		const where = at(), mine = ++seq;
 		if (!where) {
 			recs = [];
+			others = [];
 			paint();
 			return;
 		}
-		animationStore.list(where).then((r) => {
-			if (mine === seq) {
-				recs = r;
-				paint();
-			}
+		animationStore.listLesson(where.lesson).then((all) => {
+			if (mine !== seq) return;
+			recs = all.filter((r) => r.place === where.place);
+			others = all.filter((r) => r.place !== where.place);
+			paint();
 		}, () => {
 			if (mine === seq) {
 				recs = [];
+				others = [];
 				paint();
 			}
 		});
@@ -35618,6 +35831,8 @@ var animationMark = () => {};
 /** Mark the lines an animation's step does (an animation following this code), or take the mark away. */
 var markAnimationLines = (lines) => animationMark(lines);
 var structureHooks = null;
+/** The generated illustrations on the open file's Illustration tab, in order (the lesson's own is `structureForPresenter`). */
+var illustrationsForPresenter = () => structureHooks?.illustrations() ?? [];
 /** The file whose structure diagram is on screen now (the Code panel open on its Structure tab); '' when none is. */
 var shownStructurePath = () => structureHooks?.shown() ?? "";
 /** The open file's structure diagram, as drawn (drawn now if its tab hasn't been opened yet); null without one. */
@@ -35758,29 +35973,38 @@ function setupCodePanel() {
 	let showingJson = false;
 	const diagramJson = () => selected?.structure ? JSON.stringify(selected.structure, null, 2) : "";
 	let drawnStructure = null, drawnDiagram = null, drawnAdded = "";
-	const ADDED_KEY = "algebench.addedDiagrams";
-	const addedKey = (path) => `${lessonId()}|${path}`;
-	const readAdded = () => {
-		try {
-			const v = JSON.parse(localStorage.getItem(ADDED_KEY) ?? "{}");
-			return v && typeof v === "object" ? v : {};
-		} catch {
-			return {};
-		}
-	};
-	const addedFor = (path) => path ? readAdded()[addedKey(path)] ?? [] : [];
+	let drawnIllustrations = [];
+	const stream = /* @__PURE__ */ new Map();
+	const streamKey = (path) => `${lessonId()}|${path}`;
+	const addedFor = (path) => path ? stream.get(streamKey(path)) ?? [] : [];
 	const writeAdded = (path, list) => {
-		const all = readAdded();
-		if (list.length) all[addedKey(path)] = list;
-		else delete all[addedKey(path)];
-		try {
-			localStorage.setItem(ADDED_KEY, JSON.stringify(all));
-		} catch {}
+		if (list.length) stream.set(streamKey(path), list);
+		else stream.delete(streamKey(path));
 	};
+	try {
+		const OLD_KEY = "algebench.addedDiagrams", old = JSON.parse(localStorage.getItem(OLD_KEY) ?? "{}");
+		for (const [key, list] of Object.entries(old ?? {})) {
+			const bar = key.indexOf("|"), lesson = key.slice(0, bar), path = key.slice(bar + 1);
+			for (const d of Array.isArray(list) ? list : []) if (d && typeof d === "object") illustrationStore.save({
+				id: illustrationIdOf(d),
+				lesson,
+				path,
+				where: illustrationWhere({
+					lesson,
+					path
+				}),
+				title: String(d.title ?? path),
+				diagram: d,
+				savedAt: Date.now()
+			});
+		}
+		localStorage.removeItem(OLD_KEY);
+	} catch {}
 	window.addEventListener(ADD_DIAGRAM_EVENT, (e) => {
 		const d = e.detail;
 		if (!d?.path || !d.diagram) return;
-		writeAdded(d.path, [...addedFor(d.path), d.diagram]);
+		const id = illustrationIdOf(d.diagram);
+		if (!addedFor(d.path).some((x) => illustrationIdOf(x) === id)) writeAdded(d.path, [...addedFor(d.path), d.diagram]);
 		const file = files.find((f) => f.path === d.path);
 		if (file && selected !== file) {
 			open(file);
@@ -35803,7 +36027,7 @@ function setupCodePanel() {
 		}
 	} : null);
 	registerStructureSurface("code-panel", () => {
-		const diagram = selected?.structure;
+		const diagram = selected?.structure ?? drawnIllustrations[0]?.diagram ?? null;
 		if (!selected || !diagram) return null;
 		const box = structPane.getBoundingClientRect();
 		const visible = topView === "structure" && !structPane.hidden && box.width > 0 && box.height > 0 && structPane.checkVisibility?.() !== false;
@@ -35934,7 +36158,14 @@ function setupCodePanel() {
 			illustrateBtn.disabled = false;
 		}
 	})();
-	structTools.append(structCopy, structJsonBtn, structKeep, illustrateBtn);
+	const pinnedIllustrations = pinnedIllustrationsButton(() => selected ? {
+		lesson: lessonId(),
+		path: selected.path
+	} : null, (rec) => window.dispatchEvent(new CustomEvent(ADD_DIAGRAM_EVENT, { detail: {
+		path: rec.path,
+		diagram: rec.diagram
+	} })));
+	structTools.append(illustrateBtn, pinnedIllustrations.el);
 	topTools.append(structTools);
 	animTools.prepend(animateBtn);
 	let animating = false;
@@ -36060,6 +36291,16 @@ function setupCodePanel() {
 				host: structPane
 			} : null;
 		},
+		illustrations() {
+			if (!selected) return [];
+			renderStructurePane();
+			return drawnIllustrations.map(({ id, title, rendered, host }) => ({
+				id,
+				title,
+				rendered,
+				host
+			}));
+		},
 		reveal() {
 			const panel = document.getElementById("scene-dock-panel"), tab = document.querySelector(".dock-tab[data-dock-tab=\"code\"]");
 			const changed = topView !== "structure" || !panel?.classList.contains("open") || !tab?.classList.contains("active") || showingJson;
@@ -36072,7 +36313,7 @@ function setupCodePanel() {
 		fullscreen: () => topView === "structure",
 		shown() {
 			const panel = document.getElementById("scene-dock-panel"), tab = document.querySelector(".dock-tab[data-dock-tab=\"code\"]");
-			return topView === "structure" && !showingJson && !structPane.hidden && !!panel?.classList.contains("open") && !!tab?.classList.contains("active") && selected?.structure ? selected.path : "";
+			return topView === "structure" && !showingJson && !structPane.hidden && !!panel?.classList.contains("open") && !!tab?.classList.contains("active") && selected && (selected.structure || drawnIllustrations.length) ? selected.path : "";
 		}
 	};
 	codeViewHooks = {
@@ -36107,6 +36348,9 @@ function setupCodePanel() {
 		if (diagram === drawnStructure && addedNow === drawnAdded && structPane.childElementCount) return;
 		drawnStructure = diagram;
 		drawnAdded = addedNow;
+		pinnedIllustrations.refresh();
+		for (const ill of drawnIllustrations) ill.unask();
+		drawnIllustrations = [];
 		if (!diagram) {
 			drawnDiagram = null;
 			if (!added.length) {
@@ -36120,74 +36364,150 @@ function setupCodePanel() {
 		} else {
 			drawnDiagram = renderStructure(structPane, diagram);
 			paintStructureVeil();
+			illustrationTools(structPane, diagram, null);
 		}
 		added.forEach((d, k) => {
 			const box = document.createElement("section");
 			box.className = "code-added-diagram";
-			const head = document.createElement("div");
-			head.className = "code-added-head";
-			const tag = document.createElement("span");
-			tag.textContent = "Generated illustration";
+			const id = illustrationIdOf(d);
+			box.dataset.ill = id;
+			const takeOff = () => {
+				if (!selected) return;
+				writeAdded(selected.path, addedFor(selected.path).filter((_, i) => i !== k));
+				renderStructurePane();
+			};
+			structPane.append(box);
+			const rendered = renderStructure(box, d);
+			illustrationTools(box, d, {
+				id,
+				takeOff
+			});
+			const title = String(d.title ?? "");
+			const unask = enableStructureAsk(box, () => selected ? {
+				rendered,
+				place: {
+					where: STRUCTURE_PLACE,
+					path: selected.path,
+					...title ? { title } : {}
+				}
+			} : null);
+			drawnIllustrations.push({
+				id,
+				title,
+				diagram: d,
+				rendered,
+				host: box,
+				unask
+			});
+		});
+		paintIllustrationPins();
+	}
+	/**
+	* An illustration's own tools on its title row, right-aligned (as its ✦ Ask-AI is): copy as JSON, show as JSON (in
+	* place of the drawing), add to the notebook; then, for one made now (`own`), ⋯ (Pin / Unpin, and Delete once it
+	* is kept) and × (off the tab; a kept one stays kept).
+	*/
+	function illustrationTools(host, d, own) {
+		const figure = host.querySelector(":scope > .sv-figure");
+		if (!figure) return;
+		let row = figure.querySelector(":scope > .sv-title");
+		if (!row) {
+			row = document.createElement("figcaption");
+			row.className = "sv-title";
+			figure.prepend(row);
+		}
+		row.classList.add("sv-title-row");
+		const tools = document.createElement("span");
+		tools.className = "sv-title-tools";
+		const json = () => JSON.stringify(d, null, 2);
+		const copy = copyButton("code-added-copy", "Copy this illustration as JSON", json);
+		const asJson = document.createElement("button");
+		asJson.type = "button";
+		asJson.className = "code-copy-btn";
+		asJson.innerHTML = BRACES_ICON;
+		const pre = document.createElement("pre");
+		pre.className = "code-structure-json sv-json";
+		pre.hidden = true;
+		figure.append(pre);
+		const paintJson = () => {
+			const on = !pre.hidden, t = on ? "Show the illustration" : "Show this illustration as JSON";
+			asJson.title = t;
+			asJson.setAttribute("aria-label", t);
+			asJson.setAttribute("aria-pressed", String(on));
+		};
+		asJson.addEventListener("click", () => {
+			pre.hidden = !pre.hidden;
+			if (!pre.hidden) pre.textContent = json();
+			figure.classList.toggle("sv-as-json", !pre.hidden);
+			paintJson();
+		});
+		paintJson();
+		const keep = document.createElement("button");
+		keep.type = "button";
+		keep.className = "code-copy-btn";
+		keep.innerHTML = NOTEBOOK_ICON;
+		keep.title = "Add this illustration to your notebook";
+		keep.setAttribute("aria-label", keep.title);
+		keep.addEventListener("click", () => {
+			if (!selected) return;
+			const diagram = structuredClone(d);
+			contributeToNotebook({
+				type: "diagram",
+				title: String(diagram.title ?? selected.path),
+				diagram,
+				source: { code: { path: selected.path } }
+			});
+		});
+		tools.append(copy, asJson, keep);
+		if (own) {
+			const pin = document.createElement("button");
+			pin.type = "button";
+			pin.className = "code-copy-btn code-ill-pin";
+			pin.innerHTML = PIN_ICON;
+			pin.addEventListener("click", () => void (async () => {
+				if (!selected) return;
+				if (pin.getAttribute("aria-pressed") === "true") await illustrationStore.delete(own.id).catch(() => void 0);
+				else await illustrationStore.save({
+					id: own.id,
+					lesson: lessonId(),
+					path: selected.path,
+					where: illustrationWhere({
+						lesson: lessonId(),
+						path: selected.path
+					}),
+					title: String(d.title ?? selected.path),
+					diagram: structuredClone(d),
+					savedAt: Date.now()
+				}).catch(() => void 0);
+				window.dispatchEvent(new CustomEvent(PINNED_ILLUSTRATIONS_EVENT));
+			})());
 			const remove = document.createElement("button");
 			remove.type = "button";
 			remove.className = "code-copy-btn";
 			remove.textContent = "×";
-			remove.title = "Remove this illustration";
+			remove.title = "Take it off the tab (a pinned one stays kept: ⋯ in the tab bar brings it back)";
 			remove.setAttribute("aria-label", remove.title);
-			remove.addEventListener("click", () => {
-				if (!selected) return;
-				writeAdded(selected.path, addedFor(selected.path).filter((_, i) => i !== k));
-				renderStructurePane();
-			});
-			const json = () => JSON.stringify(d, null, 2);
-			const copy = copyButton("code-added-copy", "Copy this illustration as JSON", json);
-			const asJson = document.createElement("button");
-			asJson.type = "button";
-			asJson.className = "code-copy-btn";
-			asJson.innerHTML = BRACES_ICON;
-			const keep = document.createElement("button");
-			keep.type = "button";
-			keep.className = "code-copy-btn";
-			keep.innerHTML = NOTEBOOK_ICON;
-			keep.title = "Add this illustration to your notebook";
-			keep.setAttribute("aria-label", keep.title);
-			keep.addEventListener("click", () => {
-				if (!selected) return;
-				const diagram = structuredClone(d);
-				contributeToNotebook({
-					type: "diagram",
-					title: String(diagram.title ?? selected.path),
-					diagram,
-					source: { code: { path: selected.path } }
-				});
-			});
-			const tools = document.createElement("span");
-			tools.className = "code-added-tools";
-			tools.append(copy, asJson, keep, remove);
-			head.append(tag, tools);
-			const host = document.createElement("div");
-			host.className = "code-added-host";
-			const pre = document.createElement("pre");
-			pre.className = "code-structure-json";
-			pre.hidden = true;
-			const paintJson = () => {
-				const on = !pre.hidden, t = on ? "Show the illustration" : "Show this illustration as JSON";
-				asJson.title = t;
-				asJson.setAttribute("aria-label", t);
-				asJson.setAttribute("aria-pressed", String(on));
-			};
-			asJson.addEventListener("click", () => {
-				pre.hidden = !pre.hidden;
-				if (!pre.hidden) pre.textContent = json();
-				host.hidden = !pre.hidden;
-				paintJson();
-			});
-			paintJson();
-			box.append(head, host, pre);
-			structPane.append(box);
-			renderStructure(host, d);
-		});
+			remove.addEventListener("click", own.takeOff);
+			tools.append(pin, remove);
+		}
+		row.append(tools);
 	}
+	/** Every illustration's 📌 as the store has it now: pressed once kept, whoever kept or removed it. */
+	async function paintIllustrationPins() {
+		for (const box of structPane.querySelectorAll(".code-added-diagram[data-ill]")) {
+			const kept = !!await illustrationStore.get(box.dataset.ill).catch(() => null);
+			const pin = box.querySelector(".code-ill-pin");
+			if (!pin) continue;
+			const t = kept ? "Unpin: no longer kept for this file" : "Pin: keep this illustration for this file (⋯ in the tab bar lists the kept ones)";
+			pin.setAttribute("aria-pressed", String(kept));
+			pin.title = t;
+			pin.setAttribute("aria-label", t);
+		}
+	}
+	window.addEventListener(PINNED_ILLUSTRATIONS_EVENT, () => {
+		paintIllustrationPins();
+		pinnedIllustrations.refresh();
+	});
 	const title = document.createElement("div");
 	title.className = "code-file-title";
 	const titleText = document.createElement("span");
@@ -39162,12 +39482,33 @@ async function revealCodeFor(beat) {
 	await (to - from <= 18 ? revealCodeLines(codePath, from, to) : revealCodeLines(codePath, spans[0][0], spans[0][1]));
 }
 /** A part of the Code panel's structure diagram as shown: none while its tab is hidden or the part is scrolled out. */
-function structRect(address) {
-	const s = structureForPresenter();
-	if (!s?.host.offsetParent || s.host.hidden) return null;
-	const r = structureRect(s.rendered, address);
+/**
+* A `struct:` ref's diagram and address: `struct:<address>` is in the lesson's own diagram, `struct:<id>/<address>`
+* in the generated illustration with that id (both on the Illustration tab, whose pane is `pane`).
+*/
+function structPiece(spec) {
+	const lesson = structureForPresenter(), slash = spec.indexOf("/");
+	if (slash < 0) return lesson ? {
+		rendered: lesson.rendered,
+		address: spec,
+		pane: lesson.host,
+		box: lesson.host
+	} : null;
+	const ill = illustrationsForPresenter().find((x) => x.id === spec.slice(0, slash));
+	const pane = ill?.host.parentElement;
+	return ill && pane ? {
+		rendered: ill.rendered,
+		address: spec.slice(slash + 1),
+		pane,
+		box: ill.host
+	} : null;
+}
+function structRect(spec) {
+	const s = structPiece(spec);
+	if (!s?.pane.offsetParent || s.pane.hidden) return null;
+	const r = structureRect(s.rendered, s.address);
 	if (!r) return null;
-	const box = s.host.getBoundingClientRect();
+	const box = s.pane.getBoundingClientRect();
 	const x0 = Math.max(r.left, box.left), y0 = Math.max(r.top, box.top), x1 = Math.min(r.right, box.right), y1 = Math.min(r.bottom, box.bottom);
 	return x1 > x0 && y1 > y0 ? new DOMRect(x0, y0, x1 - x0, y1 - y0) : null;
 }
@@ -39182,11 +39523,12 @@ async function revealStructureFor(beat) {
 	].filter((x) => !!x?.startsWith("struct:"));
 	if (!refs.length) return;
 	if (revealStructure()) await new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)));
-	const s = structureForPresenter();
+	const pieces = refs.map((x) => structPiece(x.slice(7))).filter((x) => !!x);
+	const s = pieces[0];
 	if (!s) return;
-	const rs = refs.map((x) => structureRect(s.rendered, x.slice(7))).filter((x) => !!x);
+	const rs = pieces.map((p) => structureRect(p.rendered, p.address)).filter((x) => !!x);
 	if (!rs.length) return;
-	const box = s.host.getBoundingClientRect();
+	const box = s.pane.getBoundingClientRect();
 	const top = Math.min(...rs.map((x) => x.top)), bottom = Math.max(...rs.map((x) => x.bottom)), left = Math.min(...rs.map((x) => x.left)), right = Math.max(...rs.map((x) => x.right));
 	const fits = bottom - top <= box.height, first = rs[0];
 	const [t, b] = fits ? [top, bottom] : [first.top, first.bottom];
@@ -39194,7 +39536,7 @@ async function revealStructureFor(beat) {
 	const dy = t < box.top ? t - box.top - 12 : b > box.bottom ? b - box.bottom + 12 : 0;
 	const dx = l < box.left ? l - box.left - 12 : rr > box.right ? rr - box.right + 12 : 0;
 	if (!dx && !dy) return;
-	s.host.scrollBy({
+	s.pane.scrollBy({
 		top: dy,
 		left: dx,
 		behavior: "smooth"
@@ -41317,12 +41659,16 @@ function describeView(question, codeMode = "off", structureMode = "off") {
 }
 /** The open file's structure diagram, as targets: each shape, element, link, pointer and range that shows. */
 function structTargets() {
-	const s = structureForPresenter();
-	if (!s) return [];
-	return structureTargets(s.rendered).map((t) => ({
+	const s = structureForPresenter(), path = codeView()?.file.path ?? "";
+	const own = s ? structureTargets(s.rendered).map((t) => ({
 		ref: `struct:${t.address}`,
 		about: `structure diagram of ${s.path}: ${t.about}`
-	}));
+	})) : [];
+	const made = illustrationsForPresenter().flatMap((ill) => structureTargets(ill.rendered, 80).map((t) => ({
+		ref: `struct:${ill.id}/${t.address}`,
+		about: `illustration "${ill.title || "untitled"}" of ${path}: ${t.about}`
+	})));
+	return [...own, ...made];
 }
 /** The code an animation may follow: the file the Code panel has (running or open), its lines; none without code. */
 function animationCode() {
@@ -41688,7 +42034,7 @@ function watchCodeFile() {
 /** Mark `el` as drawn on the open file's structure diagram: shown only while the Structure tab shows it. */
 function onStructure(el) {
 	el.classList.add("ai-on-structure");
-	el.dataset.structurePath = structureForPresenter()?.path ?? "";
+	el.dataset.structurePath = codeView()?.file.path ?? structureForPresenter()?.path ?? "";
 }
 /** Whether a ref is a part of the structure diagram. */
 var isStruct = (ref) => !!ref?.startsWith("struct:");

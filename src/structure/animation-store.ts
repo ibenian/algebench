@@ -28,6 +28,8 @@ export interface PinnedAnimation extends AnimationPlace {
 export interface AnimationStore {
     /** What was pinned at `at`, newest first. */
     list(at: AnimationPlace): Promise<PinnedAnimation[]>;
+    /** Everything pinned anywhere in `lesson`, newest first. */
+    listLesson(lesson: string): Promise<PinnedAnimation[]>;
     /** The pin with this id, if it is kept. */
     get(id: string): Promise<PinnedAnimation | null>;
     save(rec: PinnedAnimation): Promise<void>;
@@ -82,6 +84,11 @@ export function createAnimationStore(factory: IDBFactory | undefined = globalThi
             const tx = (await conn()).transaction(STORE, 'readonly');
             const all = await promised(tx.objectStore(STORE).index('where').getAll(whereOf(at)) as IDBRequest<unknown[]>);
             return all.filter(usable).sort((a, b) => b.savedAt - a.savedAt);
+        },
+        async listLesson(lesson) {
+            const tx = (await conn()).transaction(STORE, 'readonly');
+            const all = await promised(tx.objectStore(STORE).getAll() as IDBRequest<unknown[]>);
+            return all.filter(usable).filter(r => r.lesson === lesson).sort((a, b) => b.savedAt - a.savedAt);
         },
         async get(id) {
             const tx = (await conn()).transaction(STORE, 'readonly');

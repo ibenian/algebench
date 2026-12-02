@@ -308,7 +308,8 @@ class ScenePresentSig(dspy.Signature):
     panel's Illustration tab, also called the Structure tab, with their links, pointers and ranges), and `structure_mode` says how to use it. Its parts
     are targets like anything else, listed as `struct:<address>` (a whole shape, `struct:stack`, or one element of it,
     `struct:stack.s2`, a link, a pointer or a range, each with what it shows); the tab is opened and scrolled to each
-    part for you. Mark, circle, check or cross them, write beside them and draw arrows between them, or from a line of
+    part for you. Illustrations generated on that tab are listed too, as `struct:<illustration id>/<address>`, each
+    with its title: point at the one whose title fits what you explain. Mark, circle, check or cross them, write beside them and draw arrows between them, or from a line of
     code to the shape it changes, as on the view. With "with", point at the diagram where it shows best what is
     happening to the data, alongside the view (and the code, if it is on). With "only", walk through the diagram
     itself, shape by shape: what each holds, how the parts relate (follow the links, pointers and ranges), and the

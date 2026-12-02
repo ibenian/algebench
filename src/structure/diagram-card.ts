@@ -8,6 +8,8 @@ import {invokeExpert} from '/expert-client.js';
 import {renderStructure} from './view.js';
 import {enableStructureAsk} from './ask.js';
 import {contributeToNotebook, NOTEBOOK_ICON} from '/notebook/contribute.js';
+import {MORE_ICON} from '/icons.js';
+import {illustrationStore, PINNED_ILLUSTRATIONS_EVENT, type IllustrationPlace, type PinnedIllustration} from './illustration-store.js';
 
 export interface DiagramAsk {
     /** What the diagram should explain. */
@@ -72,4 +74,50 @@ export function diagramCard(made: MadeDiagram, opts: {path?: string} = {}): HTML
     actions.append(toNotebook);
     card.append(host, actions);
     return card;
+}
+
+/**
+ * ⋯ on the Illustration tab: the illustrations kept (pinned) for the open file, newest first. One brought back goes
+ * onto the tab (`open`); Delete removes it for good. Hidden while none is kept.
+ */
+export function pinnedIllustrationsButton(at: () => IllustrationPlace | null, open: (rec: PinnedIllustration) => void): {el: HTMLElement; refresh(): void} {
+    const wrap = document.createElement('span');wrap.className = 'sv-pinned';wrap.hidden = true;
+    const btn = button('sv-anim-btn sv-pinned-btn', MORE_ICON, 'Kept illustrations for this file', () => {});
+    btn.setAttribute('aria-haspopup', 'menu');btn.setAttribute('aria-expanded', 'false');
+    const count = document.createElement('span');count.className = 'sv-pinned-count';btn.append(count);
+    const menu = document.createElement('div');menu.className = 'sv-pinned-menu';menu.setAttribute('role', 'menu');menu.hidden = true;
+    wrap.append(btn, menu);
+    let recs: PinnedIllustration[] = [], seq = 0;
+    const show = (on: boolean) => { menu.hidden = !on;btn.setAttribute('aria-expanded', String(on)); };
+    function paint() {
+        wrap.hidden = !recs.length;count.textContent = recs.length ? String(recs.length) : '';
+        if (!recs.length) show(false);
+        menu.replaceChildren(...recs.map(r => {
+            const row = document.createElement('div');row.className = 'sv-pinned-row';
+            const item = document.createElement('button');item.type = 'button';item.className = 'sv-pinned-item';item.setAttribute('role', 'menuitem');
+            const name = document.createElement('span');name.textContent = r.title;
+            const when = document.createElement('small');when.textContent = new Date(r.savedAt).toLocaleString(undefined, {month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'});
+            item.append(name, when);item.title = 'Bring it back onto the tab';
+            item.addEventListener('click', e => { e.stopPropagation();show(false);open(r); });
+            const del = document.createElement('button');del.type = 'button';del.className = 'sv-pinned-del';del.textContent = '×';
+            del.title = 'Remove it from the kept (pinned) illustrations';del.setAttribute('aria-label', del.title);
+            del.addEventListener('click', e => {
+                e.stopPropagation();
+                void illustrationStore.delete(r.id).then(() => window.dispatchEvent(new CustomEvent(PINNED_ILLUSTRATIONS_EVENT)));
+            });
+            row.append(item, del);
+            return row;
+        }));
+    }
+    function refresh() {
+        const where = at(), mine = ++seq;
+        if (!where) { recs = [];paint();return; }
+        void illustrationStore.list(where).then(r => { if (mine === seq) { recs = r;paint(); } }, () => { if (mine === seq) { recs = [];paint(); } });
+    }
+    btn.addEventListener('click', e => { e.stopPropagation();refresh();show(menu.hidden !== false); });
+    document.addEventListener('click', e => { if (!wrap.contains(e.target as Node)) show(false); });
+    for (const ev of [PINNED_ILLUSTRATIONS_EVENT, 'algebench:lessonload']) window.addEventListener(ev, refresh);
+    // After the caller has set itself up (`at` may read what it declares later).
+    queueMicrotask(refresh);
+    return {el: wrap, refresh};
 }

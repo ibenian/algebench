@@ -15,6 +15,7 @@ function fakeFactory() {
             get: (id: string) => req(rows.has(id) ? structuredClone(rows.get(id)) : undefined),
             delete: (id: string) => { rows.delete(id); },
             index: () => ({getAll: (w: string) => req([...rows.values()].filter(v => v.where === w).map(v => structuredClone(v)))}),
+            getAll: () => req([...rows.values()].map(v => structuredClone(v))),
         });
         return t;
     };
@@ -60,4 +61,13 @@ test('a pin is found again by its id; an animation names the same pin wherever i
     assert.equal((await store.get(id))?.title, 'x');
     await store.delete(id);
     assert.equal(await store.get(id), null);
+});
+
+test('everything pinned in a lesson lists together, newest first, other lessons left out', async () => {
+    const {factory} = fakeFactory();
+    const store = createAnimationStore(factory);
+    await store.save(rec('a', '0/-1', 1));
+    await store.save(rec('b', '3/2', 3));
+    await store.save({...rec('c', '1/0', 2), lesson: 'other', where: whereOf({lesson: 'other', place: '1/0'})});
+    assert.deepEqual((await store.listLesson('algos')).map(r => r.id), ['b', 'a']);
 });

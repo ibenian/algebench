@@ -7397,6 +7397,9 @@ body.dock-fullscreen #viewport { visibility: hidden; }
 .sv-anim-close { width: 24px; height: 22px; border: 0; border-radius: 5px; background: none; color: var(--muted-color); font-size: 16px; line-height: 1; cursor: pointer; }
 .sv-anim-close:hover { color: var(--text-color); background: color-mix(in srgb, var(--text-color) 10%, transparent); }
 .sv-anim-tools { display: flex; align-items: center; gap: 2px; margin-left: auto; }
+/* The player (◀ ▶ ▶|, ⋯, 🔊) on the left of its row; copy and what follows it (JSON, notebook, 📌, dock, ×) right-aligned. */
+.sv-anim-tools { flex: 1 1 auto; }
+.sv-anim-tools > .sv-anim-copy { margin-left: auto; }
 .sv-anim-btn { display: grid; place-items: center; width: 24px; height: 22px; padding: 0; border: 0; border-radius: 5px; background: none; color: var(--muted-color); cursor: pointer; }
 /* A button the card hides (dock, pin, keep, close in the Notebook's embedded cards) stays hidden: `display: grid` above
    would otherwise override the hidden attribute. */
@@ -7443,8 +7446,8 @@ body.dock-fullscreen #viewport { visibility: hidden; }
 .sv-pinned-item { flex: 1 1 auto; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 5px 8px; border: 0; border-radius: 6px; background: none; color: var(--text-color); text-align: left; font-size: 12.5px; cursor: pointer; }
 .sv-pinned-item small { color: var(--muted-color); font-size: 10.5px; }
 .sv-pinned-item:hover { background: color-mix(in srgb, var(--accent-color) 14%, transparent); }
-.sv-pinned-del { flex: none; width: 22px; height: 22px; border: 0; border-radius: 5px; background: none; color: var(--muted-color); cursor: pointer; font-size: 14px; }
-.sv-pinned-del:hover { color: var(--text-color); background: color-mix(in srgb, var(--text-color) 10%, transparent); }
+.sv-pinned-del { flex: none; height: 22px; padding: 0 7px; border: 0; border-radius: 5px; background: none; color: #e07a6e; cursor: pointer; font: 600 10.5px/1 inherit; }
+.sv-pinned-del:hover { background: color-mix(in srgb, #e07a6e 15%, transparent); }
 .code-animation-tools { margin-left: auto; display: flex; align-items: center; }
 .code-animation-tools[hidden] { display: none; }
 .code-animation-tools .sv-pinned-menu { left: auto; right: 0; }
@@ -7669,6 +7672,21 @@ body.dock-fullscreen #viewport { visibility: hidden; }
 .code-illustrate-input { flex: 1; min-width: 0; font: inherit; font-size: 12px; padding: 4px 8px; color: var(--text-color);
     background: var(--input-bg, rgba(0,0,0,.2)); border: 1px solid var(--border-color); border-radius: 6px; }
 .code-illustrate-input:focus { outline: none; border-color: var(--accent-color); }
+.sv-anim-del, .code-ill-del { font: 600 10.5px/1 inherit; padding: 3px 7px; border-radius: 5px; cursor: pointer; color: #e07a6e; background: transparent; border: 1px solid color-mix(in srgb, #e07a6e 50%, transparent); }
+.sv-anim-del[hidden], .code-ill-del[hidden] { display: none; }
+.sv-anim-del:hover, .code-ill-del:hover { background: color-mix(in srgb, #e07a6e 15%, transparent); }
+/* Pressed (kept), as an animation card's 📌 is: accent colour, a tinted chip, the pin filled. */
+.code-ill-pin[aria-pressed="true"] { color: var(--accent-color); background: color-mix(in srgb, var(--accent-color) 16%, transparent); opacity: 1; }
+.code-ill-pin[aria-pressed="true"] svg { fill: currentColor; }
+.sv-title-row { display: flex; align-items: center; gap: 6px; }
+.sv-title-tools { display: inline-flex; align-items: center; gap: 2px; margin-left: auto; flex: none; text-transform: none; letter-spacing: 0; font-weight: 400; }
+.sv-figure.sv-as-json > :not(.sv-title):not(.sv-json) { display: none !important; }
+.code-ill-more { position: relative; }
+.code-ill-more-btn.on { color: var(--accent-color); }
+.code-ill-more .sv-pinned-menu { right: 0; left: auto; min-width: 130px; }
+.sv-pinned-item.code-ill-del { color: #e07a6e; }
+.sv-pinned-item[hidden] { display: none; }
+.sv-pinned-heading { font-size: 10px; text-transform: uppercase; letter-spacing: .06em; color: var(--text-muted, #9aa3ad); padding: 6px 8px 2px; }
 .code-added-tools { display: flex; align-items: center; gap: 2px; text-transform: none; letter-spacing: 0; }
 .code-added-diagram { margin-top: 14px; padding-top: 8px; border-top: 1px dashed var(--border-color); }
 .code-added-head { display: flex; align-items: center; justify-content: space-between; font-size: 10.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--text-muted, #9aa3ad); margin-bottom: 4px; }
