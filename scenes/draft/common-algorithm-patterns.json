@@ -4980,6 +4980,66 @@
         {"line": 18, "col": 15, "endCol": 30, "text": "Land no earlier search reached: the start of a new island."},
         {"line": 16, "endLine": 20, "text": "Every cell is scanned once and sunk at most once, so the whole count, the recursion included, costs O(rows · cols)."}
       ],
+      "structure": {
+        "title": "num_islands(grid): each new 1 starts an island; dfs sinks all of it",
+        "layout": "row",
+        "gap": "lg",
+        "align": "center",
+        "given": ["grid"],
+        "items": [
+          {
+            "kind": "matrix",
+            "id": "grid",
+            "label": "grid",
+            "rows": [
+              [0, 0, 0, 0, 0, 1],
+              [0, 0, 0, 1, 0, 1],
+              [0, 0, 0, 1, 1, 0],
+              [1, 0, 0, 0, 0, 0],
+              [1, 1, 0, 1, 1, 1]
+            ],
+            "indices": true
+          },
+          {
+            "kind": "group",
+            "id": "state",
+            "layout": "column",
+            "align": "start",
+            "gap": "sm",
+            "items": [
+              {"kind": "value", "id": "count", "label": "count", "value": 2, "tone": "accent"},
+              {"kind": "value", "id": "call", "label": "now", "value": "dfs(0, 5)"}
+            ]
+          }
+        ],
+        "highlights": [
+          {
+            "targets": ["grid.0.0", "grid.0.1", "grid.1.1", "grid.1.0"],
+            "tone": "muted"
+          },
+          {"targets": "grid.0.5", "tone": "accent"},
+          {
+            "targets": ["grid.1.5"],
+            "tone": "good",
+            "style": "outline"
+          },
+          {
+            "targets": ["grid.0.4"],
+            "tone": "bad",
+            "style": "outline"
+          }
+        ],
+        "ranges": [
+          {"id": "island1", "from": "grid.0.0", "to": "grid.1.1", "label": "island 1: sunk to 0", "side": "bottom", "style": "box", "tone": "muted"}
+        ],
+        "pointers": [
+          {"id": "here", "to": "grid.0.5", "label": "a new 1 → count = 2", "side": "top", "tone": "accent"}
+        ],
+        "links": [
+          {"id": "go-down", "from": "grid.0.5", "to": "grid.1.5", "label": "down", "tone": "good"}
+        ],
+        "caption": "Writing 0 marks a cell visited: island 1 can't be counted twice. From (0, 5) dfs goes down; left is water, up is off the grid, right is off the grid."
+      },
       "locations": [
         {"line": 2, "scene": "matrix-traversal", "step": "run", "snapshot": 0, "label": "Explore a grid (matrix traversal) · A 5 × 6 grid: 1 is land, 0 is water. Islands are land joined up, down, left or right."},
         {"line": 3, "scene": "matrix-traversal", "step": "run", "snapshot": 1, "label": "Explore a grid (matrix traversal) · count = 0."},

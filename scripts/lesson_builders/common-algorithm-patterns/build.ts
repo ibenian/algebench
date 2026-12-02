@@ -4035,6 +4035,52 @@ ${MD_TAIL}
     Object.assign(first, { title: ORDERS[0].title, description: `${ORDERS[0].title}: ${ORDERS[0].what}.` });
 })();
 // ── Explore a grid (number of islands) ──
+/**
+ * The Illustration: the scan at the start of the second island. The first island is sunk already (its land written
+ * to 0, so it can't be counted again); the next 1 found raises count and starts dfs there, which reaches the land
+ * beside it and stops at water and at the grid's edge.
+ */
+const ISLANDS_DIAGRAM = (() => {
+    const { grid } = IN.islands;
+    const rows = grid.length, cols = grid[0]!.length;
+    // The islands, in the order the scan finds them (cells of each, by a flood fill on a copy).
+    const g = grid.map(r => [...r]), islands: [number, number][][] = [];
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) if (g[r]![c] === 1) {
+        const cells: [number, number][] = [], st: [number, number][] = [[r, c]];
+        while (st.length) { const [y, x] = st.pop()!;if (y < 0 || y >= rows || x < 0 || x >= cols || g[y]![x] !== 1) continue;g[y]![x] = 0;cells.push([y, x]);st.push([y + 1, x], [y - 1, x], [y, x + 1], [y, x - 1]); }
+        islands.push(cells);
+    }
+    const sunk = islands[0]!, [sr, sc] = islands[1]![0]!;
+    const now = grid.map((row, r) => row.map((v, c) => sunk.some(([y, x]) => y === r && x === c) ? 0 : v));
+    const at = (r: number, c: number) => `grid.${r}.${c}`;
+    const nbrs: [string, number, number][] = [['down', sr + 1, sc], ['up', sr - 1, sc], ['right', sr, sc + 1], ['left', sr, sc - 1]];
+    const inside = nbrs.filter(([, r, c]) => r >= 0 && r < rows && c >= 0 && c < cols);
+    const land = inside.filter(([, r, c]) => now[r]![c] === 1), water = inside.filter(([, r, c]) => now[r]![c] !== 1);
+    const edge = nbrs.filter(([, r, c]) => !(r >= 0 && r < rows && c >= 0 && c < cols)).map(([d]) => d);
+    return {
+        title: 'num_islands(grid): each new 1 starts an island; dfs sinks all of it',
+        layout: 'row', gap: 'lg', align: 'center',
+        given: ['grid'],
+        items: [
+            { kind: 'matrix', id: 'grid', label: 'grid', rows: now, indices: true },
+            { kind: 'group', id: 'state', layout: 'column', align: 'start', gap: 'sm', items: [
+                { kind: 'value', id: 'count', label: 'count', value: 2, tone: 'accent' },
+                { kind: 'value', id: 'call', label: 'now', value: `dfs(${sr}, ${sc})` },
+            ] },
+        ],
+        highlights: [
+            { targets: sunk.map(([r, c]) => at(r, c)), tone: 'muted' },
+            { targets: at(sr, sc), tone: 'accent' },
+            ...(land.length ? [{ targets: land.map(([, r, c]) => at(r, c)), tone: 'good', style: 'outline' }] : []),
+            ...(water.length ? [{ targets: water.map(([, r, c]) => at(r, c)), tone: 'bad', style: 'outline' }] : []),
+        ],
+        ranges: [{ id: 'island1', from: at(sunk[0]![0], sunk[0]![1]), to: at(Math.max(...sunk.map(x => x[0])), Math.max(...sunk.map(x => x[1]))), label: 'island 1: sunk to 0', side: 'bottom', style: 'box', tone: 'muted' }],
+        pointers: [{ id: 'here', to: at(sr, sc), label: `a new 1 → count = 2`, side: 'top', tone: 'accent' }],
+        links: land.map(([d, r, c]) => ({ id: `go-${d}`, from: at(sr, sc), to: at(r, c), label: d, tone: 'good' })),
+        // (A caption holds at most 160 characters.)
+        caption: `Writing 0 marks a cell visited: island 1 can't be counted twice. From (${sr}, ${sc}) dfs goes ${land.map(x => x[0]).join(', ')}; ${[...water.map(x => x[0] + ' is water'), ...edge.map(d => d + ' is off the grid')].join(', ')}.`.slice(0, 160),
+    };
+})();
 (() => {
     const { grid } = IN.islands;
     const rows = grid.length, cols = grid[0]!.length;
@@ -4045,7 +4091,7 @@ ${MD_TAIL}
     const islandColor = Array.from({ length: count }, (_, k) => `${cell('island')} == ${k + 1} ? '${ISLAND[k % ISLAND.length]}' : `).join('');
     const x0 = -4.2, y0 = 2.7, size = 1.05;
     pattern({
-        id: 'matrix-traversal', title: 'Explore a grid (matrix traversal)', file: 'num_islands.py', source: ISLANDS_SOURCE,
+        id: 'matrix-traversal', title: 'Explore a grid (matrix traversal)', file: 'num_islands.py', source: ISLANDS_SOURCE, structure: ISLANDS_DIAGRAM,
         runTitle: 'Count the islands (num_islands)',
         input: { grid }, trace,
         sections: [
