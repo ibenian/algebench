@@ -1260,7 +1260,7 @@
         {"line": 11, "col": 17, "endCol": 45, "text": "The rule from the prep step. Never negative: both walls count bar `i` itself."}
       ],
       "structure": {
-        "title": "trap_brute: bar 2's two scans, and how often each bar is read",
+        "title": "trap_brute: bar 2 scans both ways for its walls, and so does every other bar",
         "layout": "column",
         "gap": "md",
         "given": ["height"],
@@ -1271,39 +1271,118 @@
             "label": "height",
             "labelAt": "left",
             "items": [
-              {"id": "c0", "value": 3},
+              {"id": "c0", "value": 3, "tone": "info"},
               {"id": "c1", "value": 0},
               {"id": "c2", "value": 2, "tone": "accent"},
               {"id": "c3", "value": 0},
-              {"id": "c4", "value": 4},
+              {"id": "c4", "value": 4, "tone": "info"},
               {"id": "c5", "value": 1},
               {"id": "c6", "value": 0},
               {"id": "c7", "value": 2}
-            ]
-          },
-          {
-            "kind": "array",
-            "id": "read",
-            "label": "read",
-            "labelAt": "left",
-            "items": [
-              {"id": "c0", "value": 9, "tone": "warn"},
-              {"id": "c1", "value": 9, "tone": "warn"},
-              {"id": "c2", "value": 9, "tone": "warn"},
-              {"id": "c3", "value": 9, "tone": "warn"},
-              {"id": "c4", "value": 9, "tone": "warn"},
-              {"id": "c5", "value": 9, "tone": "warn"},
-              {"id": "c6", "value": 9, "tone": "warn"},
-              {"id": "c7", "value": 9, "tone": "warn"}
             ],
-            "note": "every bar read 9 times: 72 reads"
+            "note": "blue: the two walls bar 2 finds"
+          },
+          {"kind": "value", "id": "water", "label": "water[2]", "tex": "\\min(3, 4) - 2 = 1", "tone": "good"},
+          {
+            "kind": "matrix",
+            "id": "scans",
+            "label": "reads",
+            "labelAt": "left",
+            "rows": [
+              [
+                {"value": "L R", "tone": "good"},
+                {"value": "R", "tone": "warn"},
+                {"value": "R", "tone": "warn"},
+                {"value": "R", "tone": "warn"},
+                {"value": "R", "tone": "warn"},
+                {"value": "R", "tone": "warn"},
+                {"value": "R", "tone": "warn"},
+                {"value": "R", "tone": "warn"}
+              ],
+              [
+                {"value": "L", "tone": "info"},
+                {"value": "L R", "tone": "good"},
+                {"value": "R", "tone": "warn"},
+                {"value": "R", "tone": "warn"},
+                {"value": "R", "tone": "warn"},
+                {"value": "R", "tone": "warn"},
+                {"value": "R", "tone": "warn"},
+                {"value": "R", "tone": "warn"}
+              ],
+              [
+                {"value": "L", "tone": "accent"},
+                {"value": "L", "tone": "accent"},
+                {"value": "L R", "tone": "accent"},
+                {"value": "R", "tone": "accent"},
+                {"value": "R", "tone": "accent"},
+                {"value": "R", "tone": "accent"},
+                {"value": "R", "tone": "accent"},
+                {"value": "R", "tone": "accent"}
+              ],
+              [
+                {"value": "L", "tone": "info"},
+                {"value": "L", "tone": "info"},
+                {"value": "L", "tone": "info"},
+                {"value": "L R", "tone": "good"},
+                {"value": "R", "tone": "warn"},
+                {"value": "R", "tone": "warn"},
+                {"value": "R", "tone": "warn"},
+                {"value": "R", "tone": "warn"}
+              ],
+              [
+                {"value": "L", "tone": "info"},
+                {"value": "L", "tone": "info"},
+                {"value": "L", "tone": "info"},
+                {"value": "L", "tone": "info"},
+                {"value": "L R", "tone": "good"},
+                {"value": "R", "tone": "warn"},
+                {"value": "R", "tone": "warn"},
+                {"value": "R", "tone": "warn"}
+              ],
+              [
+                {"value": "L", "tone": "info"},
+                {"value": "L", "tone": "info"},
+                {"value": "L", "tone": "info"},
+                {"value": "L", "tone": "info"},
+                {"value": "L", "tone": "info"},
+                {"value": "L R", "tone": "good"},
+                {"value": "R", "tone": "warn"},
+                {"value": "R", "tone": "warn"}
+              ],
+              [
+                {"value": "L", "tone": "info"},
+                {"value": "L", "tone": "info"},
+                {"value": "L", "tone": "info"},
+                {"value": "L", "tone": "info"},
+                {"value": "L", "tone": "info"},
+                {"value": "L", "tone": "info"},
+                {"value": "L R", "tone": "good"},
+                {"value": "R", "tone": "warn"}
+              ],
+              [
+                {"value": "L", "tone": "info"},
+                {"value": "L", "tone": "info"},
+                {"value": "L", "tone": "info"},
+                {"value": "L", "tone": "info"},
+                {"value": "L", "tone": "info"},
+                {"value": "L", "tone": "info"},
+                {"value": "L", "tone": "info"},
+                {"value": "L R", "tone": "good"}
+              ]
+            ],
+            "rowLabels": ["bar 0", "bar 1", "bar 2", "bar 3", "bar 4", "bar 5", "bar 6", "bar 7"],
+            "colLabels": ["0", "1", "2", "3", "4", "5", "6", "7"],
+            "note": "each row is one bar's two scans: 9 reads, 72 in all"
           }
         ],
-        "ranges": [
-          {"id": "scan-left", "from": "height.c0", "to": "height.c2", "label": "left = 3", "side": "top", "style": "bracket", "tone": "info"},
-          {"id": "scan-right", "from": "height.c2", "to": "height.c7", "label": "right = 4", "side": "bottom", "style": "bracket", "tone": "info"}
+        "pointers": [
+          {"id": "i", "to": "height.c2", "label": "i", "side": "top", "tone": "accent"}
         ],
-        "caption": "Each bar scans everything to its left and everything to its right, from scratch. Bar 3's left scan repeats bar 2's and reads one bar more."
+        "ranges": [
+          {"id": "scan-left", "from": "height.c0", "to": "height.c2", "label": "left scan: tallest 3 (bar 0)", "side": "top", "style": "bracket", "tone": "info"},
+          {"id": "scan-right", "from": "height.c2", "to": "height.c7", "label": "right scan: tallest 4 (bar 4)", "side": "bottom", "style": "bracket", "tone": "info"}
+        ],
+        "caption": "Each row rescans from scratch: bar 3's left scan rereads all of bar 2's, plus one bar. Nothing is kept between rows."
       },
       "locations": [
         {"line": 1, "scene": "trapping-rain-water", "step": "base", "snapshot": 0, "label": "Base solution: scan for both walls · The bars are 3, 0, 2, 0, 4, 1, 0, 2 tall. Rain falls on them: how many units of water stay between the bars? The plainest correct idea: take each bar on its own, find its two walls by scanning, and add up the water over it."},

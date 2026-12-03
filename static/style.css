@@ -7709,6 +7709,8 @@ body.dock-fullscreen #viewport { visibility: hidden; }
 .sv-pinned-item[hidden] { display: none; }
 .sv-pinned-heading { font-size: 10px; text-transform: uppercase; letter-spacing: .06em; color: var(--text-muted, #9aa3ad); padding: 6px 8px 2px; }
 .code-structure .sv-figure { zoom: var(--ill-zoom, 1); }
+/* The size tools scale the drawing, not the buttons on its title row: those are undone back to their usual size. */
+.code-structure .sv-figure .sv-title-tools { zoom: calc(1 / var(--ill-zoom, 1)); }
 /* Enlarged, a diagram keeps its drawn width (times the size) and the pane scrolls, rather than being fitted back. */
 .code-structure.ill-enlarged .sv-svg { max-width: none; }
 .code-added-tools { display: flex; align-items: center; gap: 2px; text-transform: none; letter-spacing: 0; }

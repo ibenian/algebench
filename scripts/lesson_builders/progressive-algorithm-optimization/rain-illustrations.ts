@@ -45,16 +45,27 @@ export function rainIllustrations(height: number[]) {
         caption: 'Water over a bar stands at the LOWER of its two walls (it spills over that one), less the bar. Each wall counts the bar itself.',
     };
 
+    // Bar b's two scans, and every bar's: row i marks the bars bar i's scans read (L: its left scan, R: its right).
+    const bl = height.indexOf(left[b]!), br = b + height.slice(b).indexOf(right[b]!), level = Math.min(left[b]!, right[b]!);
+    const scans = height.map((_, r) => height.map((__, c) => {
+        const value = c < r ? 'L' : c > r ? 'R' : 'L R';
+        return { value, tone: r === b ? 'accent' : c === r ? 'good' : c < r ? 'info' : 'warn' };
+    }));
     const base: Json = {
-        title: `trap_brute: bar ${b}'s two scans, and how often each bar is read`,
+        title: `trap_brute: bar ${b} scans both ways for its walls, and so does every other bar`,
         layout: 'column', gap: 'md', given: ['height'],
         items: [
-            { kind: 'array', id: 'height', label: 'height', labelAt: 'left', items: cells(height, k => (k === b ? 'accent' : undefined)) },
-            { kind: 'array', id: 'read', label: 'read', labelAt: 'left', items: cells(height.map(() => n + 1), () => 'warn'), note: `every bar read ${n + 1} times: ${n * (n + 1)} reads` },
+            { kind: 'array', id: 'height', label: 'height', labelAt: 'left',
+                items: cells(height, k => (k === b ? 'accent' : k === bl || k === br ? 'info' : undefined)), note: 'blue: the two walls bar ' + b + ' finds' },
+            { kind: 'value', id: 'water', label: `water[${b}]`, tex: String.raw`\min(${left[b]}, ${right[b]}) - ${height[b]} = ${level - height[b]!}`, tone: 'good' },
+            { kind: 'matrix', id: 'scans', label: 'reads', labelAt: 'left', rows: scans,
+                rowLabels: height.map((_, r) => `bar ${r}`), colLabels: height.map((_, c) => String(c)),
+                note: `each row is one bar's two scans: ${n + 1} reads, ${n * (n + 1)} in all` },
         ],
-        ranges: [{ id: 'scan-left', from: 'height.c0', to: `height.c${b}`, label: `left = ${left[b]}`, side: 'top', style: 'bracket', tone: 'info' },
-            { id: 'scan-right', from: `height.c${b}`, to: `height.c${n - 1}`, label: `right = ${right[b]}`, side: 'bottom', style: 'bracket', tone: 'info' }],
-        caption: `Each bar scans everything to its left and everything to its right, from scratch. Bar ${b + 1}'s left scan repeats bar ${b}'s and reads one bar more.`,
+        pointers: [{ id: 'i', to: `height.c${b}`, label: 'i', side: 'top', tone: 'accent' }],
+        ranges: [{ id: 'scan-left', from: 'height.c0', to: `height.c${b}`, label: `left scan: tallest ${left[b]} (bar ${bl})`, side: 'top', style: 'bracket', tone: 'info' },
+            { id: 'scan-right', from: `height.c${b}`, to: `height.c${n - 1}`, label: `right scan: tallest ${right[b]} (bar ${br})`, side: 'bottom', style: 'bracket', tone: 'info' }],
+        caption: `Each row rescans from scratch: bar ${b + 1}'s left scan rereads all of bar ${b}'s, plus one bar. Nothing is kept between rows.`,
     };
 
     const tables: Json = {
