@@ -36167,7 +36167,7 @@ function setupCodePanel() {
 	}
 	let showingJson = false;
 	const diagramJson = () => selected?.structure ? JSON.stringify(selected.structure, null, 2) : "";
-	let drawnStructure = null, drawnDiagram = null, drawnAdded = "";
+	let drawnStructure = null, drawnRecipe = null, drawnDiagram = null, drawnAdded = "";
 	let drawnIllustrations = [];
 	const stream = /* @__PURE__ */ new Map();
 	const streamKey = (path) => `${lessonId()}|${path}`;
@@ -36539,16 +36539,17 @@ function setupCodePanel() {
 	});
 	/** The open file's diagram; redrawn only when the file (or its diagram) changes, so scrolling stays put. */
 	function renderStructurePane() {
-		const diagram = selected?.structure, added = addedFor(selected?.path), addedNow = JSON.stringify(added);
-		if (diagram === drawnStructure && addedNow === drawnAdded && structPane.childElementCount) return;
+		const diagram = selected?.structure, recipe = selected?.recipe, added = addedFor(selected?.path), addedNow = JSON.stringify(added);
+		if (diagram === drawnStructure && recipe === drawnRecipe && addedNow === drawnAdded && structPane.childElementCount) return;
 		drawnStructure = diagram;
+		drawnRecipe = recipe;
 		drawnAdded = addedNow;
 		pinnedIllustrations.refresh();
 		for (const ill of drawnIllustrations) ill.unask();
 		drawnIllustrations = [];
 		if (!diagram) {
 			drawnDiagram = null;
-			if (!added.length) {
+			if (!added.length && !recipe) {
 				const empty = document.createElement("div");
 				empty.className = "code-structure-empty";
 				empty.textContent = selected ? `No illustration for ${selected.path} yet. ✦ Illustrate makes one, or ask the chat ("draw a diagram of …").` : "Open a code file to see its structure.";
@@ -36560,6 +36561,12 @@ function setupCodePanel() {
 			drawnDiagram = renderStructure(structPane, diagram);
 			paintStructureVeil();
 			illustrationTools(structPane, diagram, null);
+		}
+		if (recipe) {
+			const box = document.createElement("section");
+			box.className = "code-recipe";
+			structPane.prepend(box);
+			renderStructure(box, recipe);
 		}
 		added.forEach((d, k) => {
 			const box = document.createElement("section");

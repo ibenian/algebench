@@ -11,6 +11,7 @@ import { jumpIllustrations } from './jump-illustrations.js';
 import { JUMP_GAME_II, TRAPPING_RAIN_WATER } from './plan.js';
 import type { Leap, Plan } from './plan.js';
 import { codeDerivations } from './derivations.js';
+import { JUMP_RECIPES, RAIN_RECIPES } from './recipes.js';
 
 type Json = Record<string, unknown>;
 
@@ -20,6 +21,11 @@ const GOLD = '#f1c65b', TEAL = '#77bfae', PINK = '#e67db0', VIOLET = '#b69bea';
 const LAYERS = [GOLD, TEAL, '#9dbde3', PINK, VIOLET, '#e0a071'];
 const RANGE = [[-7, 10], [-5, 5], [-2, 2]];
 const grid = { id: 'grid', type: 'grid', plane: 'xy', range: [[-7, 10], [-5, 5]], divisions: [17, 10], opacity: 0.09 };
+/** A file's Algorithm Recipe (recipes.ts), by its scene and file name; none for a file without one. */
+const recipeOf = (scene: string, file: string): Json => {
+    const r = (scene === 'jump-game-ii' ? JUMP_RECIPES : RAIN_RECIPES)[file];
+    return r ? { recipe: r } : {};
+};
 const column = (table: string) => (col: string) => `dataTable('${table}', frame, '${col}')`;
 type Col = (col: string) => string;
 const marker = (indexName: string, indexExpr: string, color = GOLD, visibleExpr?: string) =>
@@ -76,7 +82,7 @@ function scene(plan: Plan, o: { title: string; description: string; markdown: st
         scene: { id: plan.id, title: o.title, description: o.description, range: RANGE, camera: { position: [0, 0, 16], target: [0, 0, 0] },
             data: Object.fromEntries(o.parts.map(p => [table(p.id), p.trace])), markdown: o.markdown, prompt: o.prompt, elements: [grid], steps,
             stepPlayback: { slider: 'frame', intervalMs: 1200 }, codeRef: steps[0]!.codeRef },
-        files: o.parts.map(p => ({ id: `${plan.id}-${p.id}`, path: `${plan.id.replace(/-/g, '_')}/${p.file}`, language: 'python', source: p.source, sections: p.sections, annotations: p.annotations, ...(p.alternatives ? { alternatives: p.alternatives } : {}), ...(p.structure ? { structure: p.structure } : {}),
+        files: o.parts.map(p => ({ id: `${plan.id}-${p.id}`, path: `${plan.id.replace(/-/g, '_')}/${p.file}`, language: 'python', source: p.source, sections: p.sections, annotations: p.annotations, ...(p.alternatives ? { alternatives: p.alternatives } : {}), ...(p.structure ? { structure: p.structure } : {}), ...recipeOf(plan.id, p.file),
             locations: p.trace.map((f, snapshot) => ({ line: f.line, scene: plan.id, step: p.id, snapshot, label: `${p.title} · ${f.message}` })) })),
     };
 }

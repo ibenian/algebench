@@ -3694,6 +3694,10 @@
           "$ref": "#/$defs/structureDiagram",
           "description": "A diagram of the data structures this file works on, shown in the Code tab's Structure view."
         },
+        "recipe": {
+          "$ref": "#/$defs/structureDiagram",
+          "description": "The file's Algorithm Recipe: its procedure as a minimal ordered list of action steps (initialize, loop, update, return) a learner can glance at and rebuild the algorithm from memory, without its code or an example. A structure diagram, usually a column of boxes joined by arrows (a loop or branch only where essential), with a one-sentence mnemonic as its caption. Shown first on the Code tab's Illustration tab, above the illustration."
+        },
         "annotations": {
           "type": "array",
           "description": "Hyper-comments the Code tab shows on hover, under a symbol's value as documentation. An entry with a name documents that variable, function, class or expression key (as the code writes it, without spaces) wherever it appears; with line/endLine too it documents it only on those lines, overriding the file-wide entry (a local name hiding an outer one). An entry without a name documents a region: lines line–endLine (a block), or columns col–endCol of that line (an expression); pointing at it shows a faint dotted underline and the text. The reader can turn them off in the Code tab's view settings.",

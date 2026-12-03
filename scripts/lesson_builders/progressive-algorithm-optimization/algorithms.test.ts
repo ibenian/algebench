@@ -141,3 +141,15 @@ print(json.dumps(wrong))`;
  assert.equal(run.status,0,run.stderr);assert.deepEqual(JSON.parse(run.stdout),[]);
  assert.ok(states.length>=12);
 });
+
+// ── Algorithm Recipes (recipes.ts) ──
+test('every code file has a recipe: steps down to a return, a mnemonic, and no example values', ()=>{
+ for(const file of lesson.codeFiles as {path:string;recipe?:{items:{kind:string;title?:string;tone?:string}[];caption?:string}}[]){
+  const r=file.recipe;assert.ok(r,file.path);
+  const last=r.items.at(-1)!;assert.ok(last.kind==='box'&&/^Return/.test(last.title!)&&last.tone==='good',file.path);
+  assert.ok(r.caption&&r.caption.length<=160&&r.caption.endsWith('.'),file.path);
+  // The procedure, not a run of it: none of the scene's sample input appears.
+  const text=JSON.stringify(r);
+  for(const sample of [JSON.stringify(NUMS),NUMS.join(', ')])assert.ok(!text.includes(sample.slice(1,-1)),file.path);
+ }
+});

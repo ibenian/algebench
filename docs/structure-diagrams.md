@@ -142,6 +142,21 @@ list that lives elsewhere in the diagram.
 | `info` | related |
 | `muted` | out of range, discarded (drawn dashed) |
 
+## Algorithm Recipes
+
+A code file's `recipe` is a second structure diagram, beside its `structure`: the algorithm's procedure as a short,
+ordered cheat sheet that lets a learner rebuild it from memory at a glance. The Illustration tab draws it first, above
+the illustration, with the same renderer.
+
+- **Steps, not a run.** A column of `box`es, each an action (`title`) with its formula (`text`) only where it helps recall:
+  initialize, the loop's updates, the return. No sample input, values or trace.
+- **Arrows for order.** `links` join each step to the next. A loop is a framed `group` titled `↻ <condition>`; a branch is
+  a `pill` test with `yes` / `no` arrows to two boxes side by side. Use them only where the algorithm needs them.
+- **Tones.** `accent` on the step the version turns on, `good` on the return.
+- **Mnemonic.** One short sentence, as the `caption`.
+
+`scripts/lesson_builders/progressive-algorithm-optimization/recipes.ts` builds them from a short list of steps.
+
 ## What the engine guarantees
 
 - **Geometry is its job.** Sizes follow content. A tree is centered over its children, and a binary search tree

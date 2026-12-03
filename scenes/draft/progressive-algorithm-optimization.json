@@ -317,6 +317,23 @@
         ],
         "caption": "nums[j] is the LONGEST jump from j, so every index after j up to j + nums[j] can be landed on. j < i <= far is the whole test."
       },
+      "recipe": {
+        "title": "can_land: can a jump from j land on i?",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "title": "Farthest landing from j", "text": "far = j + nums[j]", "shape": "rect", "tone": "accent"},
+          {"kind": "box", "id": "s1", "title": "Return: i is after j, within far", "text": "j < i ≤ far", "shape": "rect", "tone": "good"}
+        ],
+        "links": [
+          {
+            "from": ["s0"],
+            "to": ["s1"]
+          }
+        ],
+        "caption": "A jump can be any length up to nums[j]: everything up to far is in reach."
+      },
       "locations": [
         {"line": 1, "scene": "jump-game-ii", "step": "prep-can-land", "snapshot": 0, "label": "Prep: can a jump from j land on i · There is no loop here: the function makes ONE decision, and it is called 3 times. nums[j] is the LONGEST jump allowed from j; shorter jumps are allowed too. First call: can a jump from 0 land on 2?"},
         {"line": 2, "scene": "jump-game-ii", "step": "prep-can-land", "snapshot": 1, "label": "Prep: can a jump from j land on i · nums[0] = 2, so the longest jump from 0 lands on 2. Shorter jumps land on every index in between (lit)."},
@@ -438,6 +455,43 @@
           }
         ],
         "caption": "Each question asks again about every earlier index that can jump to it, and nothing is remembered, so the same questions come back over and over."
+      },
+      "recipe": {
+        "title": "fewest: ask every j that can jump to i",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "title": "At index 0: no jumps", "text": "i = 0 → 0", "shape": "rect"},
+          {"kind": "box", "id": "s1", "title": "Start too high", "text": "best = n", "shape": "rect"},
+          {
+            "kind": "group",
+            "id": "loop3",
+            "layout": "column",
+            "gap": "sm",
+            "frame": true,
+            "title": "↻ each j < i",
+            "items": [
+              {"kind": "box", "id": "s2", "title": "If j reaches i, ask about j", "text": "best = min(best, fewest(j) + 1)", "shape": "rect", "tone": "accent"}
+            ]
+          },
+          {"kind": "box", "id": "s4", "title": "Return best", "shape": "rect", "tone": "good"}
+        ],
+        "links": [
+          {
+            "from": ["s0"],
+            "to": ["s1"]
+          },
+          {
+            "from": ["s1"],
+            "to": ["s2"]
+          },
+          {
+            "from": ["s2"],
+            "to": ["s4"]
+          }
+        ],
+        "caption": "The fewest jumps to i is one more than the best j that can jump to i (a memo stops repeat questions)."
       },
       "locations": [
         {"line": 10, "scene": "jump-game-ii", "step": "base", "snapshot": 0, "label": "Base solution: recursion · nums[i] is the longest jump allowed from index i, and the last index can be reached. The question: the fewest jumps from index 0 to index 6. The plainest correct idea: the last jump to an index i leaves from some earlier index j that can reach i, so the fewest jumps to i is one more than the fewest jumps to the best such j."},
@@ -618,6 +672,58 @@
         ],
         "caption": "Only 7 different questions exist, one per index: each answer is stored once and every later ask is a lookup. O(n²): every i still checks every j before it."
       },
+      "recipe": {
+        "title": "min_jumps_table: answers in a table, left to right",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "title": "Index 0 costs nothing", "text": "dp[0] = 0", "shape": "rect"},
+          {
+            "kind": "group",
+            "id": "loop5",
+            "layout": "column",
+            "gap": "sm",
+            "frame": true,
+            "title": "↻ i = 1 … n−1",
+            "items": [
+              {"kind": "box", "id": "s1", "title": "Start too high", "text": "best = n", "shape": "rect"},
+              {
+                "kind": "group",
+                "id": "loop3",
+                "layout": "column",
+                "gap": "sm",
+                "frame": true,
+                "title": "↻ each j < i that reaches i",
+                "items": [
+                  {"kind": "box", "id": "s2", "title": "Look up, don't recurse", "text": "best = min(best, dp[j] + 1)", "shape": "rect", "tone": "accent"}
+                ]
+              },
+              {"kind": "box", "id": "s4", "title": "Store it", "text": "dp[i] = best", "shape": "rect"}
+            ]
+          },
+          {"kind": "box", "id": "s6", "title": "Return dp[n−1]", "shape": "rect", "tone": "good"}
+        ],
+        "links": [
+          {
+            "from": ["s1"],
+            "to": ["s2"]
+          },
+          {
+            "from": ["s2"],
+            "to": ["s4"]
+          },
+          {
+            "from": ["s0"],
+            "to": ["s1"]
+          },
+          {
+            "from": ["s4"],
+            "to": ["s6"]
+          }
+        ],
+        "caption": "Each cell is one more than the best earlier cell that can jump to it."
+      },
       "locations": [
         {"line": 1, "scene": "jump-game-ii", "step": "leap-1", "snapshot": 0, "label": "Leap 1: the same questions come back, so answer each one once · The recursion made 22 calls for 7 indices, and asked for the fewest jumps to index 0 alone 8 times. Before any new code, look at those repeats."},
         {"line": 1, "scene": "jump-game-ii", "step": "leap-1", "snapshot": 1, "label": "Leap 1: the same questions come back, so answer each one once · The question for this leap: The recursion asks for the fewest jumps to the same index again and again. Can the answer ever be different?"},
@@ -770,6 +876,58 @@
         ],
         "caption": "Jumps are moves of equal cost, so the fewest jumps is a shortest path. Look at the rows: each layer is a run of neighbouring indices."
       },
+      "recipe": {
+        "title": "min_jumps_bfs: breadth-first from index 0",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "title": "Start at 0", "text": "dist[0] = 0, queue = [0]", "shape": "rect"},
+          {
+            "kind": "group",
+            "id": "loop5",
+            "layout": "column",
+            "gap": "sm",
+            "frame": true,
+            "title": "↻ while the queue has indices",
+            "items": [
+              {"kind": "box", "id": "s1", "title": "Take the next index", "text": "i = queue.popleft()", "shape": "rect"},
+              {
+                "kind": "group",
+                "id": "loop4",
+                "layout": "column",
+                "gap": "sm",
+                "frame": true,
+                "title": "↻ each k in i+1 … i+nums[i], not yet reached",
+                "items": [
+                  {"kind": "box", "id": "s2", "title": "One jump more; queue it", "text": "dist[k] = dist[i] + 1", "shape": "rect", "tone": "accent"},
+                  {"kind": "box", "id": "s3", "title": "At the last index? return dist[k]", "shape": "rect"}
+                ]
+              }
+            ]
+          },
+          {"kind": "box", "id": "s6", "title": "Return dist[n−1]", "shape": "rect", "tone": "good"}
+        ],
+        "links": [
+          {
+            "from": ["s2"],
+            "to": ["s3"]
+          },
+          {
+            "from": ["s1"],
+            "to": ["s2"]
+          },
+          {
+            "from": ["s0"],
+            "to": ["s1"]
+          },
+          {
+            "from": ["s3"],
+            "to": ["s6"]
+          }
+        ],
+        "caption": "Equal-cost jumps are a shortest path: the first arrival at the end is the fewest."
+      },
       "locations": [
         {"line": 3, "scene": "jump-game-ii", "step": "leap-2", "snapshot": 0, "label": "Leap 2: jumps are moves, so the table is a shortest-path problem · The table is full: dp = [0, 1, 1, 2, 2, 3, 3]. Every value is \"one more than the cheapest index that can jump here\". Before any new code, look at that rule again."},
         {"line": 3, "scene": "jump-game-ii", "step": "leap-2", "snapshot": 1, "label": "Leap 2: jumps are moves, so the table is a shortest-path problem · The question for this leap: Is there another way to interpret the minimum number of jumps? What else is counted one move at a time, taking the fewest moves?"},
@@ -868,6 +1026,43 @@
         ],
         "caption": "A shorter jump is always allowed, so distance never drops: each layer is an unbroken run. The next one ends at the largest i + nums[i] over this one."
       },
+      "recipe": {
+        "title": "min_jumps_layers: one layer of indices per jump",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "title": "Layer 0 is index 0", "text": "start = end = 0, jumps = 0", "shape": "rect"},
+          {
+            "kind": "group",
+            "id": "loop3",
+            "layout": "column",
+            "gap": "sm",
+            "frame": true,
+            "title": "↻ while end < n−1",
+            "items": [
+              {"kind": "box", "id": "s1", "title": "Farthest landing from this layer", "text": "far = max(i + nums[i]), i in start … end", "shape": "rect", "tone": "accent"},
+              {"kind": "box", "id": "s2", "title": "Next layer; one more jump", "text": "start, end = end + 1, far;  jumps += 1", "shape": "rect"}
+            ]
+          },
+          {"kind": "box", "id": "s4", "title": "Return jumps", "shape": "rect", "tone": "good"}
+        ],
+        "links": [
+          {
+            "from": ["s1"],
+            "to": ["s2"]
+          },
+          {
+            "from": ["s0"],
+            "to": ["s1"]
+          },
+          {
+            "from": ["s2"],
+            "to": ["s4"]
+          }
+        ],
+        "caption": "Each layer is a range; the next one ends as far as this one reaches."
+      },
       "locations": [
         {"line": 1, "scene": "jump-game-ii", "step": "leap-3", "snapshot": 0, "label": "Leap 3: each layer is an unbroken run of indices · Breadth-first search gave dist = [0, 1, 1, 2, 2, 3, 3]. The array is now coloured by distance: 0 jumps: 0; 1 jump: 1, 2; 2 jumps: 3, 4; 3 jumps: 5, 6. Look at where each colour sits."},
         {"line": 1, "scene": "jump-game-ii", "step": "leap-3", "snapshot": 1, "label": "Leap 3: each layer is an unbroken run of indices · The question for this leap: Do we really need an explicit queue and individual graph edges? Is there anything special about which indices share a distance?"},
@@ -957,6 +1152,43 @@
         ],
         "caption": "i never goes back: it already stands on the next layer's start. One running maximum, reach, is the next layer's end. O(n)."
       },
+      "recipe": {
+        "title": "min_jumps_frontier: the layers as two numbers",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "title": "Start", "text": "jumps = end = reach = i = 0", "shape": "rect"},
+          {
+            "kind": "group",
+            "id": "loop3",
+            "layout": "column",
+            "gap": "sm",
+            "frame": true,
+            "title": "↻ while end < n−1",
+            "items": [
+              {"kind": "box", "id": "s1", "title": "Scan the rest of the layer", "text": "reach = max(reach, i + nums[i]) while i ≤ end", "shape": "rect", "tone": "accent"},
+              {"kind": "box", "id": "s2", "title": "Jump to the next layer", "text": "end = reach;  jumps += 1", "shape": "rect"}
+            ]
+          },
+          {"kind": "box", "id": "s4", "title": "Return jumps", "shape": "rect", "tone": "good"}
+        ],
+        "links": [
+          {
+            "from": ["s1"],
+            "to": ["s2"]
+          },
+          {
+            "from": ["s0"],
+            "to": ["s1"]
+          },
+          {
+            "from": ["s2"],
+            "to": ["s4"]
+          }
+        ],
+        "caption": "i never goes back: reach is the next end."
+      },
       "locations": [
         {"line": 1, "scene": "jump-game-ii", "step": "leap-4", "snapshot": 0, "label": "Leap 4: two numbers stand for the whole frontier · The last version kept a layer as start..end and worked out far from it. Three things: start, end, far. Look at how each one was used."},
         {"line": 1, "scene": "jump-game-ii", "step": "leap-4", "snapshot": 1, "label": "Leap 4: two numbers stand for the whole frontier · The question for this leap: What is the minimum information needed to construct the next layer?"},
@@ -1044,6 +1276,43 @@
         ],
         "caption": "When i reaches end, the layer is scanned: count a jump and move end to reach. One loop, two numbers. O(n) time, O(1) space."
       },
+      "recipe": {
+        "title": "min_jumps_one_pass: one loop, two numbers",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "title": "Start", "text": "jumps = end = reach = 0", "shape": "rect"},
+          {
+            "kind": "group",
+            "id": "loop3",
+            "layout": "column",
+            "gap": "sm",
+            "frame": true,
+            "title": "↻ i = 0 … n−2",
+            "items": [
+              {"kind": "box", "id": "s1", "title": "Stretch reach", "text": "reach = max(reach, i + nums[i])", "shape": "rect"},
+              {"kind": "box", "id": "s2", "title": "At end of the layer: jump", "text": "if i == end: jumps += 1;  end = reach", "shape": "rect", "tone": "accent"}
+            ]
+          },
+          {"kind": "box", "id": "s4", "title": "Return jumps", "shape": "rect", "tone": "good"}
+        ],
+        "links": [
+          {
+            "from": ["s1"],
+            "to": ["s2"]
+          },
+          {
+            "from": ["s0"],
+            "to": ["s1"]
+          },
+          {
+            "from": ["s2"],
+            "to": ["s4"]
+          }
+        ],
+        "caption": "Stretch reach; when i hits end, jump and move end to reach."
+      },
       "locations": [
         {"line": 1, "scene": "jump-game-ii", "step": "leap-5", "snapshot": 0, "label": "Leap 5: one pass: a layer ends at i == end · The last version had two loops, but i never went back: together they walked the array once. Look at what the inner loop was waiting for."},
         {"line": 1, "scene": "jump-game-ii", "step": "leap-5", "snapshot": 1, "label": "Leap 5: one pass: a layer ends at i == end · The question for this leap: When have we finished exploring every index in the current layer?"},
@@ -1120,6 +1389,43 @@
           {"id": "jump-3", "from": "nums.c4", "to": "nums.c6", "tone": "good", "route": "curved"}
         ],
         "caption": "Every version finds the same answer: by asking again, by a table, by a search, and by layers kept as two numbers."
+      },
+      "recipe": {
+        "title": "min_jumps_one_pass: one loop, two numbers",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "title": "Start", "text": "jumps = end = reach = 0", "shape": "rect"},
+          {
+            "kind": "group",
+            "id": "loop3",
+            "layout": "column",
+            "gap": "sm",
+            "frame": true,
+            "title": "↻ i = 0 … n−2",
+            "items": [
+              {"kind": "box", "id": "s1", "title": "Stretch reach", "text": "reach = max(reach, i + nums[i])", "shape": "rect"},
+              {"kind": "box", "id": "s2", "title": "At end of the layer: jump", "text": "if i == end: jumps += 1;  end = reach", "shape": "rect", "tone": "accent"}
+            ]
+          },
+          {"kind": "box", "id": "s4", "title": "Return jumps", "shape": "rect", "tone": "good"}
+        ],
+        "links": [
+          {
+            "from": ["s1"],
+            "to": ["s2"]
+          },
+          {
+            "from": ["s0"],
+            "to": ["s1"]
+          },
+          {
+            "from": ["s2"],
+            "to": ["s4"]
+          }
+        ],
+        "caption": "Stretch reach; when i hits end, jump and move end to reach."
       },
       "locations": [
         {"line": 1, "scene": "jump-game-ii", "step": "compare", "snapshot": 0, "label": "Compare and reflect · Both ends of the journey on the same array. The recursion answers 3; the one-pass version answers 3. The recursion made 22 calls, the table 21 checks, and the one pass 6 loop passes."},
@@ -1221,6 +1527,23 @@
           {"id": "rw", "to": "pool.0.4", "label": "right wall", "side": "top", "tone": "info"}
         ],
         "caption": "Water over a bar stands at the LOWER of its two walls (it spills over that one), less the bar. Each wall counts the bar itself."
+      },
+      "recipe": {
+        "title": "water_at: the water over one bar",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "title": "Water rises to the lower wall", "text": "level = min(left_wall, right_wall)", "shape": "rect", "tone": "accent"},
+          {"kind": "box", "id": "s1", "title": "Return the water above the bar", "text": "level − h", "shape": "rect", "tone": "good"}
+        ],
+        "links": [
+          {
+            "from": ["s0"],
+            "to": ["s1"]
+          }
+        ],
+        "caption": "Water spills over the lower wall."
       },
       "locations": [
         {"line": 1, "scene": "trapping-rain-water", "step": "prep-water-at", "snapshot": 0, "label": "Prep: the water over one bar · One decision per call, and no loop: how much water stands over ONE bar. Bar 1 is 0 tall. The tallest bar at or left of it is 3 (bar 0); at or right of it, 4 (bar 4). Those are its walls."},
@@ -1385,6 +1708,48 @@
           {"id": "again", "from": "scans.2.0", "to": "scans.3.2", "label": "read again", "side": "left", "style": "box", "tone": "bad"}
         ],
         "caption": "Each row rescans from scratch: bar 3's left scan rereads all of bar 2's, plus one bar. Nothing is kept between rows."
+      },
+      "recipe": {
+        "title": "trap_brute: scan both ways for every bar",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "title": "Start", "text": "total = 0", "shape": "rect"},
+          {
+            "kind": "group",
+            "id": "loop4",
+            "layout": "column",
+            "gap": "sm",
+            "frame": true,
+            "title": "↻ each bar i",
+            "items": [
+              {"kind": "box", "id": "s1", "title": "Scan left for the tallest", "text": "left = max(height[0 … i])", "shape": "rect"},
+              {"kind": "box", "id": "s2", "title": "Scan right for the tallest", "text": "right = max(height[i … n−1])", "shape": "rect"},
+              {"kind": "box", "id": "s3", "title": "Add its water", "text": "total += min(left, right) − height[i]", "shape": "rect", "tone": "accent"}
+            ]
+          },
+          {"kind": "box", "id": "s5", "title": "Return total", "shape": "rect", "tone": "good"}
+        ],
+        "links": [
+          {
+            "from": ["s1"],
+            "to": ["s2"]
+          },
+          {
+            "from": ["s2"],
+            "to": ["s3"]
+          },
+          {
+            "from": ["s0"],
+            "to": ["s1"]
+          },
+          {
+            "from": ["s3"],
+            "to": ["s5"]
+          }
+        ],
+        "caption": "For each bar: find both walls, keep the lower, subtract the bar."
       },
       "locations": [
         {"line": 1, "scene": "trapping-rain-water", "step": "base", "snapshot": 0, "label": "Base solution: scan for both walls · The bars are 3, 0, 2, 0, 4, 1, 0, 2 tall. Rain falls on them: how many units of water stay between the bars? The plainest correct idea: take each bar on its own, find its two walls by scanning, and add up the water over it."},
@@ -1597,6 +1962,43 @@
         ],
         "caption": "left[i] = max(left[i − 1], height[i]): one read per entry, not a scan. right[] is the same from the other end. O(n) time, O(n) space."
       },
+      "recipe": {
+        "title": "trap_prefix: both walls from two tables",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "title": "Left maxima, left → right", "text": "left[i] = max(left[i−1], height[i])", "shape": "rect", "tone": "accent"},
+          {"kind": "box", "id": "s1", "title": "Right maxima, right → left", "text": "right[i] = max(right[i+1], height[i])", "shape": "rect", "tone": "accent"},
+          {
+            "kind": "group",
+            "id": "loop3",
+            "layout": "column",
+            "gap": "sm",
+            "frame": true,
+            "title": "↻ each bar i",
+            "items": [
+              {"kind": "box", "id": "s2", "title": "Add its water", "text": "total += min(left[i], right[i]) − height[i]", "shape": "rect"}
+            ]
+          },
+          {"kind": "box", "id": "s4", "title": "Return total", "shape": "rect", "tone": "good"}
+        ],
+        "links": [
+          {
+            "from": ["s0"],
+            "to": ["s1"]
+          },
+          {
+            "from": ["s1"],
+            "to": ["s2"]
+          },
+          {
+            "from": ["s2"],
+            "to": ["s4"]
+          }
+        ],
+        "caption": "Two running maxima, one from each end; water is the lower one minus the bar."
+      },
       "locations": [
         {"line": 1, "scene": "trapping-rain-water", "step": "leap-1", "snapshot": 0, "label": "Leap 1: the scans overlap, so keep running maxima · The scans read 72 bars for 8 bars: each bar 9 times. Before any new code, look at two neighbouring left scans: for bar 3 the scan reads bars 0..3; for bar 4 it reads bars 0..4."},
         {"line": 1, "scene": "trapping-rain-water", "step": "leap-1", "snapshot": 1, "label": "Leap 1: the scans overlap, so keep running maxima · The question for this leap: The left scan for bar i + 1 repeats the whole left scan for bar i and reads one bar more. Does it need to start again?"},
@@ -1699,6 +2101,43 @@
           {"id": "seen", "from": "height.c0", "to": "height.c3", "label": "tallest so far: 3", "side": "bottom", "style": "bracket", "tone": "info"}
         ],
         "caption": "The pass reads left[i] in the order it was written, once each, so one running maximum does: left = max(left, height[i])."
+      },
+      "recipe": {
+        "title": "trap_one_table: right walls in a table, left wall carried",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "title": "Right maxima, right → left", "text": "right[i] = max(right[i+1], height[i])", "shape": "rect"},
+          {
+            "kind": "group",
+            "id": "loop3",
+            "layout": "column",
+            "gap": "sm",
+            "frame": true,
+            "title": "↻ each bar i, left → right",
+            "items": [
+              {"kind": "box", "id": "s1", "title": "Carry the left wall", "text": "left = max(left, height[i])", "shape": "rect", "tone": "accent"},
+              {"kind": "box", "id": "s2", "title": "Add its water", "text": "total += min(left, right[i]) − height[i]", "shape": "rect"}
+            ]
+          },
+          {"kind": "box", "id": "s4", "title": "Return total", "shape": "rect", "tone": "good"}
+        ],
+        "links": [
+          {
+            "from": ["s1"],
+            "to": ["s2"]
+          },
+          {
+            "from": ["s0"],
+            "to": ["s1"]
+          },
+          {
+            "from": ["s2"],
+            "to": ["s4"]
+          }
+        ],
+        "caption": "Precompute the right walls; carry the left wall as you go."
       },
       "locations": [
         {"line": 1, "scene": "trapping-rain-water", "step": "leap-2", "snapshot": 0, "label": "Leap 2: one table is read in the order it is written · The last version filled two tables of n numbers, then read them in one pass from left to right. Look at when each left[i] was written and when it was read."},
@@ -1846,6 +2285,64 @@
         ],
         "caption": "Bar 4 on the right is already 4 tall, so bar 1's true right wall is at least 4: only left_max decides it. No table needed."
       },
+      "recipe": {
+        "title": "trap_two_pointers: settle the side with the lower wall",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "title": "Pointers at both ends", "text": "left = 0, right = n−1", "shape": "rect"},
+          {
+            "kind": "group",
+            "id": "loop7",
+            "layout": "column",
+            "gap": "sm",
+            "frame": true,
+            "title": "↻ while left < right",
+            "items": [
+              {"kind": "box", "id": "s1", "title": "Raise both walls", "text": "left_max, right_max = running maxima", "shape": "rect"},
+              {
+                "kind": "group",
+                "id": "branch5",
+                "layout": "column",
+                "gap": "sm",
+                "align": "center",
+                "items": [
+                  {"kind": "box", "id": "s2", "title": "left_max ≤ right_max ?", "shape": "pill", "tone": "warn"},
+                  {
+                    "kind": "group",
+                    "id": "split6",
+                    "layout": "row",
+                    "gap": "lg",
+                    "items": [
+                      {"kind": "box", "id": "s3", "title": "Settle left; move in", "text": "total += left_max − h[left]; left++", "shape": "rect", "tone": "accent"},
+                      {"kind": "box", "id": "s4", "title": "Settle right; move in", "text": "total += right_max − h[right]; right−−", "shape": "rect", "tone": "accent"}
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {"kind": "box", "id": "s8", "title": "Return total", "shape": "rect", "tone": "good"}
+        ],
+        "links": [
+          {"from": "s2", "to": "s3", "label": "yes"},
+          {"from": "s2", "to": "s4", "label": "no"},
+          {
+            "from": ["s1"],
+            "to": ["s2"]
+          },
+          {
+            "from": ["s0"],
+            "to": ["s1"]
+          },
+          {
+            "from": ["s3", "s4"],
+            "to": ["s8"]
+          }
+        ],
+        "caption": "Move the side with the lower wall: its water is already decided."
+      },
       "locations": [
         {"line": 1, "scene": "trapping-rain-water", "step": "leap-3", "snapshot": 0, "label": "Leap 3: only the lower wall matters, so work from both ends · The last version still keeps right[], the tallest bar at or right of each bar, because the pass walks from the left. Look at what the water over a bar uses: min(left, right[i])."},
         {"line": 1, "scene": "trapping-rain-water", "step": "leap-3", "snapshot": 1, "label": "Leap 3: only the lower wall matters, so work from both ends · The question for this leap: To know the water over a bar, do we need BOTH of its walls exactly?"},
@@ -1963,6 +2460,64 @@
           {"kind": "value", "id": "total", "label": "total", "value": 10, "tone": "good"}
         ],
         "caption": "Every version finds these same walls: by scanning, by tables, by one table and a running max, and by two pointers that settle the lower side."
+      },
+      "recipe": {
+        "title": "trap_two_pointers: settle the side with the lower wall",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "title": "Pointers at both ends", "text": "left = 0, right = n−1", "shape": "rect"},
+          {
+            "kind": "group",
+            "id": "loop7",
+            "layout": "column",
+            "gap": "sm",
+            "frame": true,
+            "title": "↻ while left < right",
+            "items": [
+              {"kind": "box", "id": "s1", "title": "Raise both walls", "text": "left_max, right_max = running maxima", "shape": "rect"},
+              {
+                "kind": "group",
+                "id": "branch5",
+                "layout": "column",
+                "gap": "sm",
+                "align": "center",
+                "items": [
+                  {"kind": "box", "id": "s2", "title": "left_max ≤ right_max ?", "shape": "pill", "tone": "warn"},
+                  {
+                    "kind": "group",
+                    "id": "split6",
+                    "layout": "row",
+                    "gap": "lg",
+                    "items": [
+                      {"kind": "box", "id": "s3", "title": "Settle left; move in", "text": "total += left_max − h[left]; left++", "shape": "rect", "tone": "accent"},
+                      {"kind": "box", "id": "s4", "title": "Settle right; move in", "text": "total += right_max − h[right]; right−−", "shape": "rect", "tone": "accent"}
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {"kind": "box", "id": "s8", "title": "Return total", "shape": "rect", "tone": "good"}
+        ],
+        "links": [
+          {"from": "s2", "to": "s3", "label": "yes"},
+          {"from": "s2", "to": "s4", "label": "no"},
+          {
+            "from": ["s1"],
+            "to": ["s2"]
+          },
+          {
+            "from": ["s0"],
+            "to": ["s1"]
+          },
+          {
+            "from": ["s3", "s4"],
+            "to": ["s8"]
+          }
+        ],
+        "caption": "Move the side with the lower wall: its water is already decided."
       },
       "locations": [
         {"line": 1, "scene": "trapping-rain-water", "step": "compare", "snapshot": 0, "label": "Compare and reflect · Both ends of the journey on the same bars: the scans and the two pointers both hold 10 units. The scans read 72 bars; the two pointers took 7 steps."},

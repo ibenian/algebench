@@ -261,7 +261,7 @@ export function setupCodePanel(): void {
     }
     let showingJson=false;
     const diagramJson=()=>selected?.structure?JSON.stringify(selected.structure,null,2):'';
-    let drawnStructure:unknown=null,drawnDiagram:DrawnDiagram|null=null,drawnAdded='';
+    let drawnStructure:unknown=null,drawnRecipe:unknown=null,drawnDiagram:DrawnDiagram|null=null,drawnAdded='';
     // The generated illustrations as drawn now: for a walk-through to point at (presenter.ts) and for their asks.
     let drawnIllustrations:{id:string;title:string;diagram:Record<string,unknown>;rendered:DrawnDiagram;host:HTMLElement;unask:()=>void}[]=[];
     // Illustrations made now (✦ Illustrate, or added from the chat: diagram-card.ts) stream in under the lesson's own
@@ -472,9 +472,9 @@ export function setupCodePanel(): void {
         hide(){paintTop();}});
     /** The open file's diagram; redrawn only when the file (or its diagram) changes, so scrolling stays put. */
     function renderStructurePane() {
-        const diagram=selected?.structure,added=addedFor(selected?.path),addedNow=JSON.stringify(added);
-        if(diagram===drawnStructure&&addedNow===drawnAdded&&structPane.childElementCount)return;
-        drawnStructure=diagram;drawnAdded=addedNow;
+        const diagram=selected?.structure,recipe=selected?.recipe,added=addedFor(selected?.path),addedNow=JSON.stringify(added);
+        if(diagram===drawnStructure&&recipe===drawnRecipe&&addedNow===drawnAdded&&structPane.childElementCount)return;
+        drawnStructure=diagram;drawnRecipe=recipe;drawnAdded=addedNow;
         // The kept list follows the file shown.
         pinnedIllustrations.refresh();
         // The generated ones drawn before go (their hover Ask-AI with them).
@@ -482,7 +482,7 @@ export function setupCodePanel(): void {
         drawnIllustrations=[];
         if(!diagram){
             drawnDiagram=null;
-            if(!added.length){
+            if(!added.length&&!recipe){
                 const empty=document.createElement('div');empty.className='code-structure-empty';
                 empty.textContent=selected?`No illustration for ${selected.path} yet. ✦ Illustrate makes one, or ask the chat ("draw a diagram of …").`:'Open a code file to see its structure.';
                 structPane.replaceChildren(empty);return;
@@ -493,6 +493,12 @@ export function setupCodePanel(): void {
             paintStructureVeil();
             // The lesson's own: copy, JSON and notebook on its title row (it is not kept or taken off).
             illustrationTools(structPane,diagram as unknown as Record<string,unknown>,null);
+        }
+        // The file's Algorithm Recipe first, over its illustration: the steps as a short cheat sheet to rebuild the code
+        // from memory, drawn by the same renderer (a structure diagram in the file's `recipe`).
+        if(recipe){
+            const box=document.createElement('section');box.className='code-recipe';
+            structPane.prepend(box);drawDiagram(box,recipe);
         }
         added.forEach((d,k)=>{
             const box=document.createElement('section');box.className='code-added-diagram';

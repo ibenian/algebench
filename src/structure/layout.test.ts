@@ -12,7 +12,7 @@ const lay = (raw: unknown) => {
     return {n, l: layoutDiagram(n.diagram!)};
 };
 
-/** Every diagram authored in a lesson. */
+/** Every diagram authored in a lesson: each code file's illustration and recipe. */
 function lessonStructures(): {where: string; structure: unknown}[] {
     const out: {where: string; structure: unknown}[] = [];
     const walk = (dir: string) => {
@@ -20,8 +20,10 @@ function lessonStructures(): {where: string; structure: unknown}[] {
             const p = join(dir, name);
             if (statSync(p).isDirectory()) walk(p);
             else if (name.endsWith('.json')) {
-                const json = JSON.parse(readFileSync(p, 'utf8')) as {codeFiles?: {path: string; structure?: unknown}[]};
-                for (const f of json.codeFiles ?? []) if (f.structure) out.push({where: `${p} ${f.path}`, structure: f.structure});
+                const json = JSON.parse(readFileSync(p, 'utf8')) as {codeFiles?: {path: string; structure?: unknown; recipe?: unknown}[]};
+                // A file's Algorithm Recipe is a diagram too, drawn by the same renderer.
+                for (const f of json.codeFiles ?? []) for (const [field, d] of [['structure', f.structure], ['recipe', f.recipe]] as const)
+                    if (d) out.push({where: `${p} ${f.path}${field === 'recipe' ? ' (recipe)' : ''}`, structure: d});
             }
         }
     };

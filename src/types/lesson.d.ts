@@ -2962,6 +2962,7 @@ export interface CodeFile {
     ];
   }[];
   structure?: StructureDiagram;
+  recipe?: StructureDiagram1;
   /**
    * Hyper-comments the Code tab shows on hover, under a symbol's value as documentation. An entry with a name documents that variable, function, class or expression key (as the code writes it, without spaces) wherever it appears; with line/endLine too it documents it only on those lines, overriding the file-wide entry (a local name hiding an outer one). An entry without a name documents a region: lines line–endLine (a block), or columns col–endCol of that line (an expression); pointing at it shows a faint dotted underline and the text. The reader can turn them off in the Code tab's view settings.
    */
@@ -3925,6 +3926,44 @@ export interface StructureHighlight {
   targets: string | [string, ...string[]];
   tone?: StructureTone;
   style?: 'fill' | 'outline';
+}
+/**
+ * The file's Algorithm Recipe: its procedure as a minimal ordered list of action steps (initialize, loop, update, return) a learner can glance at and rebuild the algorithm from memory, without its code or an example. A structure diagram, usually a column of boxes joined by arrows (a loop or branch only where essential), with a one-sentence mnemonic as its caption. Shown first on the Code tab's Illustration tab, above the illustration.
+ */
+export interface StructureDiagram1 {
+  title?: string;
+  caption?: string;
+  /**
+   * How the top-level items are arranged (default column).
+   */
+  layout?: 'row' | 'column' | 'grid';
+  gap?: 'sm' | 'md' | 'lg';
+  align?: 'start' | 'center' | 'end';
+  columns?: number;
+  /**
+   * @minItems 1
+   */
+  items: [StructureShape, ...StructureShape[]];
+  /**
+   * Visual Cue: the elements shown from the start, before the learner's code reveals any (the inputs the problem gives). Everything else appears as the coach reveals it.
+   */
+  given?: string[];
+  /**
+   * Relationships drawn as routed arrows between any two addressed elements; from/to may list several (one-to-many).
+   */
+  links?: StructureLink[];
+  /**
+   * Named pointers (i, lo, mid, head) pointing at an element from a side.
+   */
+  pointers?: StructurePointer[];
+  /**
+   * A span of elements from one to another: a bracket under it (default), a dashed box around it, or a shade behind it.
+   */
+  ranges?: StructureRange[];
+  /**
+   * Emphasis on elements: fill (tint the element) or outline (a ring around it).
+   */
+  highlights?: StructureHighlight[];
 }
 export interface CodeAnnotation {
   /**
