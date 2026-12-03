@@ -7,6 +7,7 @@ import type { Frame } from './algorithms.js';
 import { HEIGHTS, waterOver, WATER_AT_SOURCE, waterAtTrace, BRUTE_SOURCE, bruteTrace, PREFIX_SOURCE, prefixTrace, ONE_ARRAY_SOURCE, oneTableTrace,
     TWO_POINTER_SOURCE, twoPointerTrace, rainReflectTrace, rainAgreement, rainCost } from './rain-water.js';
 import { rainIllustrations } from './rain-illustrations.js';
+import { jumpIllustrations } from './jump-illustrations.js';
 import { JUMP_GAME_II, TRAPPING_RAIN_WATER } from './plan.js';
 import type { Leap, Plan } from './plan.js';
 import { codeDerivations } from './derivations.js';
@@ -88,10 +89,11 @@ const jumpGame = (() => {
     /** nums, coloured by layer, with the current layer lit. */
     const layered = (c: Col, rest: Json) => array('nums', 'nums', [-4.5, 1.8, 0], c('nums'), { colorExpr: shadeColor(c), ...rest });
     const last = `${n - 1}`;
+    const ILL = jumpIllustrations(NUMS);
 
     const prep: Part = {
         id: 'prep-can-land', title: 'Prep: can a jump from j land on i', description: 'nums[j] is the LONGEST jump from j: a jump can land on every index after j, up to j + nums[j].',
-        source: CAN_LAND_SOURCE, file: 'prep/can_land.py', trace: canLandTrace(NUMS, [[0, 2], [1, 3], [2, 4]]),
+        source: CAN_LAND_SOURCE, file: 'prep/can_land.py', structure: ILL.prep, trace: canLandTrace(NUMS, [[0, 2], [1, 3], [2, 4]]),
         prompt: 'A prep step: one decision per call, nothing to solve. Make sure the learner sees that nums[j] is a maximum, so every index from j + 1 to j + nums[j] can be landed on. Ask them to predict each call\'s answer first.',
         sections: [section(CAN_LAND_SOURCE, 'cl-far', 'How far a jump goes', 'def can_land(', 'far = j + nums[j]', 'The index plus its longest jump.'),
             section(CAN_LAND_SOURCE, 'cl-in', 'Anywhere up to that', 'return j < i <= far', null, 'After j, and no farther than far.')],
@@ -109,7 +111,7 @@ const jumpGame = (() => {
 
     const base: Part = {
         id: 'base', title: 'Base solution: pure recursion', description: 'The fewest jumps to index i is one more than the cheapest earlier index that can jump to i. Written with calls only: no loop and no table, so the same question is asked many times.',
-        source: RECURSION_SOURCE, file: 'v1_recursion.py', trace: recursionTrace(NUMS),
+        source: RECURSION_SOURCE, file: 'v1_recursion.py', structure: ILL.base, trace: recursionTrace(NUMS),
         alternatives: [{
             id: 'recursion-direction', title: 'Fewest jumps, by pure recursion',
             prompt: 'Both are the same recursion read in opposite directions, with no loop and no table. Bring out what each call means (the fewest jumps to index i, against the fewest jumps from index i to the last index), where each starts, what the extra argument stands in place of (a loop over the earlier indexes, against a loop over the jump lengths), and that both repeat the same questions. Do not name memoization or tables.',
@@ -152,7 +154,7 @@ const jumpGame = (() => {
 
     const dp: Part = {
         id: 'leap-1', title: `Leap 1: ${plan.leaps[0]!.title.toLowerCase()}`, description: 'Only n different answers exist, one per index: store each in dp[i], filling from left to right. The calls become a loop and a lookup. O(n²).',
-        source: DP_SOURCE, file: 'v2_table.py', trace: dpTrace(NUMS), prompt: leapPrompt(plan.leaps[0]!, 1),
+        source: DP_SOURCE, file: 'v2_table.py', structure: ILL.dp, trace: dpTrace(NUMS), prompt: leapPrompt(plan.leaps[0]!, 1),
         sections: [
             section(DP_SOURCE, 'dp-table', 'The table: dp[i] = fewest jumps to i', 'def min_jumps_table(', 'dp = [0] * n', 'One entry per index; dp[0] = 0 because we start there.'),
             section(DP_SOURCE, 'dp-each', 'For each index, ask every earlier one', 'for i in range(1, n)', 'best = min(best, dp[j] + 1)', 'best starts above any real answer; each j that can jump to i offers dp[j] + 1.'),
@@ -181,7 +183,7 @@ const jumpGame = (() => {
 
     const bfs: Part = {
         id: 'leap-2', title: `Leap 2: ${plan.leaps[1]!.title.toLowerCase()}`, description: 'Indices are places and jumps are moves of equal cost, so the fewest jumps is a shortest path: search breadth-first.',
-        source: BFS_SOURCE, file: 'v3_bfs.py', trace: bfsTrace(NUMS, d), prompt: leapPrompt(plan.leaps[1]!, 2),
+        source: BFS_SOURCE, file: 'v3_bfs.py', structure: ILL.bfs, trace: bfsTrace(NUMS, d), prompt: leapPrompt(plan.leaps[1]!, 2),
         sections: [
             section(BFS_SOURCE, 'bf-start', 'Start: index 0 costs 0', '', 'queue = deque([0])', 'dist marks every index unreached except 0; the queue starts with 0.'),
             section(BFS_SOURCE, 'bf-take', 'Take the next index', 'while queue', 'i = queue.popleft()', 'The front of the queue is the nearest index not yet followed.'),
@@ -215,7 +217,7 @@ const jumpGame = (() => {
 
     const interval: Part = {
         id: 'leap-3', title: `Leap 3: ${plan.leaps[2]!.title.toLowerCase()}`, description: 'Distance never goes down as the index grows, so each layer is an interval: start..end. The next one runs to the farthest landing.',
-        source: INTERVAL_SOURCE, file: 'v4_layers.py', trace: intervalTrace(NUMS), prompt: leapPrompt(plan.leaps[2]!, 3),
+        source: INTERVAL_SOURCE, file: 'v4_layers.py', structure: ILL.interval, trace: intervalTrace(NUMS), prompt: leapPrompt(plan.leaps[2]!, 3),
         sections: [
             section(INTERVAL_SOURCE, 'iv-start', 'The first layer: index 0', 'def min_jumps_layers(', 'jumps = 0', 'start = end = 0, at a cost of 0 jumps.'),
             section(INTERVAL_SOURCE, 'iv-scan', 'Scan the layer for the farthest landing', 'while end < n - 1', 'far = max(far, i + nums[i])', 'Until the layer holds the last index: the farthest landing of any index in it.'),
@@ -237,7 +239,7 @@ const jumpGame = (() => {
 
     const frontier: Part = {
         id: 'leap-4', title: `Leap 4: ${plan.leaps[3]!.title.toLowerCase()}`, description: 'The scan index already stands on each layer\'s start, and one running maximum does for far: the frontier is end and reach.',
-        source: FRONTIER_SOURCE, file: 'v5_frontier.py', trace: frontierTrace(NUMS), prompt: leapPrompt(plan.leaps[3]!, 4),
+        source: FRONTIER_SOURCE, file: 'v5_frontier.py', structure: ILL.frontier, trace: frontierTrace(NUMS), prompt: leapPrompt(plan.leaps[3]!, 4),
         sections: [
             section(FRONTIER_SOURCE, 'fr-start', 'Start: the frontier is index 0', 'def min_jumps_frontier(', 'i = 0', 'No jumps; the layer ends at 0; nothing reached beyond; the scan starts at 0.'),
             section(FRONTIER_SOURCE, 'fr-scan', 'Scan the rest of the layer', 'while end < n - 1', 'i += 1', 'Push reach on every index up to end. end does not move meanwhile.'),
@@ -258,7 +260,7 @@ const jumpGame = (() => {
 
     const greedy: Part = {
         id: 'leap-5', title: `Leap 5: ${plan.leaps[4]!.title.toLowerCase()}`, description: 'The layer is scanned at i == end: one loop pushes reach on every index and counts a jump there.',
-        source: GREEDY_SOURCE, file: 'v6_one_pass.py', trace: greedyTrace(NUMS), prompt: leapPrompt(plan.leaps[4]!, 5),
+        source: GREEDY_SOURCE, file: 'v6_one_pass.py', structure: ILL.greedy, trace: greedyTrace(NUMS), prompt: leapPrompt(plan.leaps[4]!, 5),
         sections: [
             section(GREEDY_SOURCE, 'gr-start', 'Start: no jumps, the layer is index 0', 'def min_jumps_one_pass(', 'reach = 0', 'jumps counts; end closes the current layer; reach is where one more jump could land.'),
             section(GREEDY_SOURCE, 'gr-reach', 'Walk, pushing the reach', 'for i in range(', 'reach = max(reach, i + nums[i])', 'Every index but the last.'),
@@ -279,7 +281,7 @@ const jumpGame = (() => {
 
     const reflect: Part = {
         id: 'compare', title: 'Compare and reflect', description: 'The base solution and the final version on the same array, and six questions to answer in your own words.',
-        source: GREEDY_SOURCE, file: 'final.py', trace: reflectTrace(NUMS, tested),
+        source: GREEDY_SOURCE, file: 'final.py', structure: ILL.final, trace: reflectTrace(NUMS, tested),
         prompt: 'The closing step. The learner is asked six reflection questions, one per frame; they answer in the chat. For each: let them answer in their own words first, say what is right in it, and fill in what is missing, briefly. The answers: (1) the fewest jumps to an index depends only on that index, so there are only n different answers and none ever changes; stored once, every later ask is a lookup, and filling left to right has every needed answer ready; (2) breadth-first search was no faster, but it exposed layers, which have structure the table hides; (3) nums[i] is a maximum, so shortening a last jump reaches i − 1 in the same number of jumps, so distance never decreases and layers are unbroken runs; (4) a layer that is an interval is its two ends, and the next end is the largest i + nums[i] over it; (5) it builds exactly the breadth-first layers, and breadth-first layers are shortest distances; (6) any of: storing the answers of overlapping subproblems, turning a recurrence into a shortest-path problem, finding a monotone quantity, replacing a set by its boundary, merging nested loops whose index only moves forward. Ask for a concrete other problem.',
         sections: [section(GREEDY_SOURCE, 'fn-all', 'The final version', 'def min_jumps_one_pass(', 'return jumps', 'One pass: push reach on every index; at i == end count a jump and move end to reach.')],
         annotations: [doc('min_jumps_one_pass', '`min_jumps_one_pass(nums)`: the final version, reached in five leaps from pure recursion.'), NUMS_DOC],
