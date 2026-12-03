@@ -111,10 +111,10 @@ export const PREFIX_SOURCE = `def trap_prefix(height):
         total += min(left[i], right[i]) - height[i]
     return total`;
 
-/** Per frame: height, water, left and right (the tables; −1 not filled), i (−1), phase (0 left, 1 right, 2 water, −1), total, reads, texts. */
+/** Per frame: height, water, left and right (the tables; −1 not filled), i (−1), phase (0 left, 1 right, 2 water, −1), level (min(left[i], right[i]) while summing, else −1), total, reads, texts. */
 export function prefixTrace(height: number[]) {
     const L = lineIn(PREFIX_SOURCE), n = height.length, top = L('def trap_prefix('), base = bruteTrace(height).at(-1)!;
-    const v = { height, water: unknown(height), left: unknown(height), right: unknown(height), i: -1, phase: -1, total: 0, reads: 0,
+    const v = { height, water: unknown(height), left: unknown(height), right: unknown(height), i: -1, phase: -1, level: -1, total: 0, reads: 0,
         keyText: 'key point: —', iText: 'i: —', stepText: 'step: —', totalText: 'total = 0', readsText: 'bars read = 0' };
     const { trace, emit } = recorder(v);
     emit(top, `The scans read ${base.looks} bars for ${n} bars: each bar ${n + 1} times. Before any new code, look at two neighbouring left scans: for bar 3 the scan reads bars 0..3; for bar 4 it reads bars 0..4.`);
@@ -142,11 +142,11 @@ export function prefixTrace(height: number[]) {
     v.phase = 2; v.i = -1; v.stepText = 'step: —';
     emit(L('total = 0'), 'Both tables are full. Now one pass adds up the water.');
     for (let i = 0; i < n; i++) {
-        const w = Math.min(v.left[i]!, v.right[i]!) - height[i]!; v.water[i] = w; v.total += w; v.i = i;
+        v.level = Math.min(v.left[i]!, v.right[i]!); const w = v.level - height[i]!; v.water[i] = w; v.total += w; v.i = i;
         Object.assign(v, { iText: `i = ${i}`, stepText: `min(${v.left[i]}, ${v.right[i]}) − ${height[i]} = ${w}`, totalText: `total = ${v.total}` });
         emit(L('total += min(left[i], right[i]) - height[i]'), `Bar ${i}: walls ${v.left[i]} and ${v.right[i]}, both looked up. ${w} unit${w === 1 ? '' : 's'} of water; total ${v.total}.`);
     }
-    v.i = -1; v.iText = 'i: —'; v.keyText = 'key point: O(n) time, O(n) space';
+    v.i = -1; v.level = -1; v.iText = 'i: —'; v.keyText = 'key point: O(n) time, O(n) space';
     emit(L('return total'), `${v.total} units, the same as the scans. Why it is right: left[i] and right[i] are exactly the walls the scans found, built from the one before. Cost: ${v.reads} bar reads to fill the tables, then one pass: O(n) time, where the scans read ${base.looks}. The price: two tables of n numbers, O(n) space, where the scans needed none.`, 'Done');
     return trace;
 }

@@ -1565,13 +1565,13 @@
               {"id": "c0", "value": 4},
               {"id": "c1", "value": 4},
               {"id": "c2", "value": 4},
-              {"id": "c3", "value": 4},
+              {"id": "c3", "value": 4, "tone": "info"},
               {"id": "c4", "value": 4},
               {"id": "c5", "value": 2},
               {"id": "c6", "value": 2},
               {"id": "c7", "value": 2}
             ],
-            "note": "filled right to left"
+            "note": "right[3] = max(right[4], height[3]): filled right to left"
           },
           {
             "kind": "array",
@@ -1593,7 +1593,7 @@
         ],
         "links": [
           {"id": "from-prev", "from": "left.c2", "to": "left.c3", "tone": "accent"},
-          {"id": "from-next", "from": "right.c7", "to": "right.c6", "tone": "info"}
+          {"id": "from-next", "from": "right.c4", "to": "right.c3", "tone": "info"}
         ],
         "caption": "left[i] = max(left[i − 1], height[i]): one read per entry, not a scan. right[] is the same from the other end. O(n) time, O(n) space."
       },
@@ -11462,6 +11462,7 @@
             "right": [-1, -1, -1, -1, -1, -1, -1, -1],
             "i": -1,
             "phase": -1,
+            "level": -1,
             "total": 0,
             "reads": 0,
             "keyText": "key point: —",
@@ -11480,6 +11481,7 @@
             "right": [-1, -1, -1, -1, -1, -1, -1, -1],
             "i": -1,
             "phase": -1,
+            "level": -1,
             "total": 0,
             "reads": 0,
             "keyText": "key point: —",
@@ -11498,6 +11500,7 @@
             "right": [-1, -1, -1, -1, -1, -1, -1, -1],
             "i": -1,
             "phase": -1,
+            "level": -1,
             "total": 0,
             "reads": 0,
             "keyText": "key point: one scan contains the other",
@@ -11516,6 +11519,7 @@
             "right": [-1, -1, -1, -1, -1, -1, -1, -1],
             "i": -1,
             "phase": -1,
+            "level": -1,
             "total": 0,
             "reads": 0,
             "keyText": "key point: left[i] = max(left[i − 1], height[i])",
@@ -11534,6 +11538,7 @@
             "right": [-1, -1, -1, -1, -1, -1, -1, -1],
             "i": -1,
             "phase": -1,
+            "level": -1,
             "total": 0,
             "reads": 0,
             "keyText": "key point: two tables, then one sum",
@@ -11552,6 +11557,7 @@
             "right": [-1, -1, -1, -1, -1, -1, -1, -1],
             "i": 0,
             "phase": 0,
+            "level": -1,
             "total": 0,
             "reads": 1,
             "keyText": "key point: two tables, then one sum",
@@ -11570,6 +11576,7 @@
             "right": [-1, -1, -1, -1, -1, -1, -1, -1],
             "i": 1,
             "phase": 0,
+            "level": -1,
             "total": 0,
             "reads": 2,
             "keyText": "key point: two tables, then one sum",
@@ -11588,6 +11595,7 @@
             "right": [-1, -1, -1, -1, -1, -1, -1, -1],
             "i": 2,
             "phase": 0,
+            "level": -1,
             "total": 0,
             "reads": 3,
             "keyText": "key point: two tables, then one sum",
@@ -11606,6 +11614,7 @@
             "right": [-1, -1, -1, -1, -1, -1, -1, -1],
             "i": 3,
             "phase": 0,
+            "level": -1,
             "total": 0,
             "reads": 4,
             "keyText": "key point: two tables, then one sum",
@@ -11624,6 +11633,7 @@
             "right": [-1, -1, -1, -1, -1, -1, -1, -1],
             "i": 4,
             "phase": 0,
+            "level": -1,
             "total": 0,
             "reads": 5,
             "keyText": "key point: two tables, then one sum",
@@ -11642,6 +11652,7 @@
             "right": [-1, -1, -1, -1, -1, -1, -1, -1],
             "i": 5,
             "phase": 0,
+            "level": -1,
             "total": 0,
             "reads": 6,
             "keyText": "key point: two tables, then one sum",
@@ -11660,6 +11671,7 @@
             "right": [-1, -1, -1, -1, -1, -1, -1, -1],
             "i": 6,
             "phase": 0,
+            "level": -1,
             "total": 0,
             "reads": 7,
             "keyText": "key point: two tables, then one sum",
@@ -11678,6 +11690,7 @@
             "right": [-1, -1, -1, -1, -1, -1, -1, -1],
             "i": 7,
             "phase": 0,
+            "level": -1,
             "total": 0,
             "reads": 8,
             "keyText": "key point: two tables, then one sum",
@@ -11696,6 +11709,7 @@
             "right": [-1, -1, -1, -1, -1, -1, -1, 2],
             "i": 7,
             "phase": 1,
+            "level": -1,
             "total": 0,
             "reads": 9,
             "keyText": "key point: two tables, then one sum",
@@ -11714,6 +11728,7 @@
             "right": [-1, -1, -1, -1, -1, -1, 2, 2],
             "i": 6,
             "phase": 1,
+            "level": -1,
             "total": 0,
             "reads": 10,
             "keyText": "key point: two tables, then one sum",
@@ -11732,6 +11747,7 @@
             "right": [-1, -1, -1, -1, -1, 2, 2, 2],
             "i": 5,
             "phase": 1,
+            "level": -1,
             "total": 0,
             "reads": 11,
             "keyText": "key point: two tables, then one sum",
@@ -11750,6 +11766,7 @@
             "right": [-1, -1, -1, -1, 4, 2, 2, 2],
             "i": 4,
             "phase": 1,
+            "level": -1,
             "total": 0,
             "reads": 12,
             "keyText": "key point: two tables, then one sum",
@@ -11768,6 +11785,7 @@
             "right": [-1, -1, -1, 4, 4, 2, 2, 2],
             "i": 3,
             "phase": 1,
+            "level": -1,
             "total": 0,
             "reads": 13,
             "keyText": "key point: two tables, then one sum",
@@ -11786,6 +11804,7 @@
             "right": [-1, -1, 4, 4, 4, 2, 2, 2],
             "i": 2,
             "phase": 1,
+            "level": -1,
             "total": 0,
             "reads": 14,
             "keyText": "key point: two tables, then one sum",
@@ -11804,6 +11823,7 @@
             "right": [-1, 4, 4, 4, 4, 2, 2, 2],
             "i": 1,
             "phase": 1,
+            "level": -1,
             "total": 0,
             "reads": 15,
             "keyText": "key point: two tables, then one sum",
@@ -11822,6 +11842,7 @@
             "right": [4, 4, 4, 4, 4, 2, 2, 2],
             "i": 0,
             "phase": 1,
+            "level": -1,
             "total": 0,
             "reads": 16,
             "keyText": "key point: two tables, then one sum",
@@ -11840,6 +11861,7 @@
             "right": [4, 4, 4, 4, 4, 2, 2, 2],
             "i": -1,
             "phase": 2,
+            "level": -1,
             "total": 0,
             "reads": 16,
             "keyText": "key point: two tables, then one sum",
@@ -11858,6 +11880,7 @@
             "right": [4, 4, 4, 4, 4, 2, 2, 2],
             "i": 0,
             "phase": 2,
+            "level": 3,
             "total": 0,
             "reads": 16,
             "keyText": "key point: two tables, then one sum",
@@ -11876,6 +11899,7 @@
             "right": [4, 4, 4, 4, 4, 2, 2, 2],
             "i": 1,
             "phase": 2,
+            "level": 3,
             "total": 3,
             "reads": 16,
             "keyText": "key point: two tables, then one sum",
@@ -11894,6 +11918,7 @@
             "right": [4, 4, 4, 4, 4, 2, 2, 2],
             "i": 2,
             "phase": 2,
+            "level": 3,
             "total": 4,
             "reads": 16,
             "keyText": "key point: two tables, then one sum",
@@ -11912,6 +11937,7 @@
             "right": [4, 4, 4, 4, 4, 2, 2, 2],
             "i": 3,
             "phase": 2,
+            "level": 3,
             "total": 7,
             "reads": 16,
             "keyText": "key point: two tables, then one sum",
@@ -11930,6 +11956,7 @@
             "right": [4, 4, 4, 4, 4, 2, 2, 2],
             "i": 4,
             "phase": 2,
+            "level": 4,
             "total": 7,
             "reads": 16,
             "keyText": "key point: two tables, then one sum",
@@ -11948,6 +11975,7 @@
             "right": [4, 4, 4, 4, 4, 2, 2, 2],
             "i": 5,
             "phase": 2,
+            "level": 2,
             "total": 8,
             "reads": 16,
             "keyText": "key point: two tables, then one sum",
@@ -11966,6 +11994,7 @@
             "right": [4, 4, 4, 4, 4, 2, 2, 2],
             "i": 6,
             "phase": 2,
+            "level": 2,
             "total": 10,
             "reads": 16,
             "keyText": "key point: two tables, then one sum",
@@ -11984,6 +12013,7 @@
             "right": [4, 4, 4, 4, 4, 2, 2, 2],
             "i": 7,
             "phase": 2,
+            "level": 2,
             "total": 10,
             "reads": 16,
             "keyText": "key point: two tables, then one sum",
@@ -12002,6 +12032,7 @@
             "right": [4, 4, 4, 4, 4, 2, 2, 2],
             "i": -1,
             "phase": 2,
+            "level": -1,
             "total": 10,
             "reads": 16,
             "keyText": "key point: O(n) time, O(n) space",
@@ -14957,6 +14988,227 @@
               "color": "#3d9bff",
               "opacity": 0.85,
               "thickness": 0.22
+            },
+            {
+              "id": "left-0",
+              "type": "animated_polygon",
+              "vertices": [
+                ["(arrayAt(dataTable('leap_1', frame, 'left'), 0) >= 0 ? -5.125 : 0)", "(1.7 + arrayAt(dataTable('leap_1', frame, 'left'), 0) * 0.75 - 0.08)", "0"],
+                ["(arrayAt(dataTable('leap_1', frame, 'left'), 0) >= 0 ? -4.5 : 0)", "(1.7 + arrayAt(dataTable('leap_1', frame, 'left'), 0) * 0.75 - 0.08)", "0"],
+                ["(arrayAt(dataTable('leap_1', frame, 'left'), 0) >= 0 ? -4.5 : 0)", "(1.7 + arrayAt(dataTable('leap_1', frame, 'left'), 0) * 0.75 + 0.08)", "0"],
+                ["(arrayAt(dataTable('leap_1', frame, 'left'), 0) >= 0 ? -5.125 : 0)", "(1.7 + arrayAt(dataTable('leap_1', frame, 'left'), 0) * 0.75 + 0.08)", "0"]
+              ],
+              "color": "#e67db0",
+              "opacity": 0.95,
+              "thickness": 0.32
+            },
+            {
+              "id": "right-0",
+              "type": "animated_polygon",
+              "vertices": [
+                ["(arrayAt(dataTable('leap_1', frame, 'right'), 0) >= 0 ? -4.5 : 0)", "(1.7 + arrayAt(dataTable('leap_1', frame, 'right'), 0) * 0.75 - 0.08)", "0"],
+                ["(arrayAt(dataTable('leap_1', frame, 'right'), 0) >= 0 ? -3.875 : 0)", "(1.7 + arrayAt(dataTable('leap_1', frame, 'right'), 0) * 0.75 - 0.08)", "0"],
+                ["(arrayAt(dataTable('leap_1', frame, 'right'), 0) >= 0 ? -3.875 : 0)", "(1.7 + arrayAt(dataTable('leap_1', frame, 'right'), 0) * 0.75 + 0.08)", "0"],
+                ["(arrayAt(dataTable('leap_1', frame, 'right'), 0) >= 0 ? -4.5 : 0)", "(1.7 + arrayAt(dataTable('leap_1', frame, 'right'), 0) * 0.75 + 0.08)", "0"]
+              ],
+              "color": "#77bfae",
+              "opacity": 0.95,
+              "thickness": 0.32
+            },
+            {
+              "id": "left-1",
+              "type": "animated_polygon",
+              "vertices": [
+                ["(arrayAt(dataTable('leap_1', frame, 'left'), 1) >= 0 ? -3.775 : 0)", "(1.7 + arrayAt(dataTable('leap_1', frame, 'left'), 1) * 0.75 - 0.08)", "0"],
+                ["(arrayAt(dataTable('leap_1', frame, 'left'), 1) >= 0 ? -3.15 : 0)", "(1.7 + arrayAt(dataTable('leap_1', frame, 'left'), 1) * 0.75 - 0.08)", "0"],
+                ["(arrayAt(dataTable('leap_1', frame, 'left'), 1) >= 0 ? -3.15 : 0)", "(1.7 + arrayAt(dataTable('leap_1', frame, 'left'), 1) * 0.75 + 0.08)", "0"],
+                ["(arrayAt(dataTable('leap_1', frame, 'left'), 1) >= 0 ? -3.775 : 0)", "(1.7 + arrayAt(dataTable('leap_1', frame, 'left'), 1) * 0.75 + 0.08)", "0"]
+              ],
+              "color": "#e67db0",
+              "opacity": 0.95,
+              "thickness": 0.32
+            },
+            {
+              "id": "right-1",
+              "type": "animated_polygon",
+              "vertices": [
+                ["(arrayAt(dataTable('leap_1', frame, 'right'), 1) >= 0 ? -3.15 : 0)", "(1.7 + arrayAt(dataTable('leap_1', frame, 'right'), 1) * 0.75 - 0.08)", "0"],
+                ["(arrayAt(dataTable('leap_1', frame, 'right'), 1) >= 0 ? -2.525 : 0)", "(1.7 + arrayAt(dataTable('leap_1', frame, 'right'), 1) * 0.75 - 0.08)", "0"],
+                ["(arrayAt(dataTable('leap_1', frame, 'right'), 1) >= 0 ? -2.525 : 0)", "(1.7 + arrayAt(dataTable('leap_1', frame, 'right'), 1) * 0.75 + 0.08)", "0"],
+                ["(arrayAt(dataTable('leap_1', frame, 'right'), 1) >= 0 ? -3.15 : 0)", "(1.7 + arrayAt(dataTable('leap_1', frame, 'right'), 1) * 0.75 + 0.08)", "0"]
+              ],
+              "color": "#77bfae",
+              "opacity": 0.95,
+              "thickness": 0.32
+            },
+            {
+              "id": "left-2",
+              "type": "animated_polygon",
+              "vertices": [
+                ["(arrayAt(dataTable('leap_1', frame, 'left'), 2) >= 0 ? -2.425 : 0)", "(1.7 + arrayAt(dataTable('leap_1', frame, 'left'), 2) * 0.75 - 0.08)", "0"],
+                ["(arrayAt(dataTable('leap_1', frame, 'left'), 2) >= 0 ? -1.7999999999999998 : 0)", "(1.7 + arrayAt(dataTable('leap_1', frame, 'left'), 2) * 0.75 - 0.08)", "0"],
+                ["(arrayAt(dataTable('leap_1', frame, 'left'), 2) >= 0 ? -1.7999999999999998 : 0)", "(1.7 + arrayAt(dataTable('leap_1', frame, 'left'), 2) * 0.75 + 0.08)", "0"],
+                ["(arrayAt(dataTable('leap_1', frame, 'left'), 2) >= 0 ? -2.425 : 0)", "(1.7 + arrayAt(dataTable('leap_1', frame, 'left'), 2) * 0.75 + 0.08)", "0"]
+              ],
+              "color": "#e67db0",
+              "opacity": 0.95,
+              "thickness": 0.32
+            },
+            {
+              "id": "right-2",
+              "type": "animated_polygon",
+              "vertices": [
+                ["(arrayAt(dataTable('leap_1', frame, 'right'), 2) >= 0 ? -1.7999999999999998 : 0)", "(1.7 + arrayAt(dataTable('leap_1', frame, 'right'), 2) * 0.75 - 0.08)", "0"],
+                ["(arrayAt(dataTable('leap_1', frame, 'right'), 2) >= 0 ? -1.1749999999999998 : 0)", "(1.7 + arrayAt(dataTable('leap_1', frame, 'right'), 2) * 0.75 - 0.08)", "0"],
+                ["(arrayAt(dataTable('leap_1', frame, 'right'), 2) >= 0 ? -1.1749999999999998 : 0)", "(1.7 + arrayAt(dataTable('leap_1', frame, 'right'), 2) * 0.75 + 0.08)", "0"],
+                ["(arrayAt(dataTable('leap_1', frame, 'right'), 2) >= 0 ? -1.7999999999999998 : 0)", "(1.7 + arrayAt(dataTable('leap_1', frame, 'right'), 2) * 0.75 + 0.08)", "0"]
+              ],
+              "color": "#77bfae",
+              "opacity": 0.95,
+              "thickness": 0.32
+            },
+            {
+              "id": "left-3",
+              "type": "animated_polygon",
+              "vertices": [
+                ["(arrayAt(dataTable('leap_1', frame, 'left'), 3) >= 0 ? -1.0749999999999993 : 0)", "(1.7 + arrayAt(dataTable('leap_1', frame, 'left'), 3) * 0.75 - 0.08)", "0"],
+                ["(arrayAt(dataTable('leap_1', frame, 'left'), 3) >= 0 ? -0.4499999999999993 : 0)", "(1.7 + arrayAt(dataTable('leap_1', frame, 'left'), 3) * 0.75 - 0.08)", "0"],
+                ["(arrayAt(dataTable('leap_1', frame, 'left'), 3) >= 0 ? -0.4499999999999993 : 0)", "(1.7 + arrayAt(dataTable('leap_1', frame, 'left'), 3) * 0.75 + 0.08)", "0"],
+                ["(arrayAt(dataTable('leap_1', frame, 'left'), 3) >= 0 ? -1.0749999999999993 : 0)", "(1.7 + arrayAt(dataTable('leap_1', frame, 'left'), 3) * 0.75 + 0.08)", "0"]
+              ],
+              "color": "#e67db0",
+              "opacity": 0.95,
+              "thickness": 0.32
+            },
+            {
+              "id": "right-3",
+              "type": "animated_polygon",
+              "vertices": [
+                ["(arrayAt(dataTable('leap_1', frame, 'right'), 3) >= 0 ? -0.4499999999999993 : 0)", "(1.7 + arrayAt(dataTable('leap_1', frame, 'right'), 3) * 0.75 - 0.08)", "0"],
+                ["(arrayAt(dataTable('leap_1', frame, 'right'), 3) >= 0 ? 0.17500000000000074 : 0)", "(1.7 + arrayAt(dataTable('leap_1', frame, 'right'), 3) * 0.75 - 0.08)", "0"],
+                ["(arrayAt(dataTable('leap_1', frame, 'right'), 3) >= 0 ? 0.17500000000000074 : 0)", "(1.7 + arrayAt(dataTable('leap_1', frame, 'right'), 3) * 0.75 + 0.08)", "0"],
+                ["(arrayAt(dataTable('leap_1', frame, 'right'), 3) >= 0 ? -0.4499999999999993 : 0)", "(1.7 + arrayAt(dataTable('leap_1', frame, 'right'), 3) * 0.75 + 0.08)", "0"]
+              ],
+              "color": "#77bfae",
+              "opacity": 0.95,
+              "thickness": 0.32
+            },
+            {
+              "id": "left-4",
+              "type": "animated_polygon",
+              "vertices": [
+                ["(arrayAt(dataTable('leap_1', frame, 'left'), 4) >= 0 ? 0.27500000000000036 : 0)", "(1.7 + arrayAt(dataTable('leap_1', frame, 'left'), 4) * 0.75 - 0.08)", "0"],
+                ["(arrayAt(dataTable('leap_1', frame, 'left'), 4) >= 0 ? 0.9000000000000004 : 0)", "(1.7 + arrayAt(dataTable('leap_1', frame, 'left'), 4) * 0.75 - 0.08)", "0"],
+                ["(arrayAt(dataTable('leap_1', frame, 'left'), 4) >= 0 ? 0.9000000000000004 : 0)", "(1.7 + arrayAt(dataTable('leap_1', frame, 'left'), 4) * 0.75 + 0.08)", "0"],
+                ["(arrayAt(dataTable('leap_1', frame, 'left'), 4) >= 0 ? 0.27500000000000036 : 0)", "(1.7 + arrayAt(dataTable('leap_1', frame, 'left'), 4) * 0.75 + 0.08)", "0"]
+              ],
+              "color": "#e67db0",
+              "opacity": 0.95,
+              "thickness": 0.32
+            },
+            {
+              "id": "right-4",
+              "type": "animated_polygon",
+              "vertices": [
+                ["(arrayAt(dataTable('leap_1', frame, 'right'), 4) >= 0 ? 0.9000000000000004 : 0)", "(1.7 + arrayAt(dataTable('leap_1', frame, 'right'), 4) * 0.75 - 0.08)", "0"],
+                ["(arrayAt(dataTable('leap_1', frame, 'right'), 4) >= 0 ? 1.5250000000000004 : 0)", "(1.7 + arrayAt(dataTable('leap_1', frame, 'right'), 4) * 0.75 - 0.08)", "0"],
+                ["(arrayAt(dataTable('leap_1', frame, 'right'), 4) >= 0 ? 1.5250000000000004 : 0)", "(1.7 + arrayAt(dataTable('leap_1', frame, 'right'), 4) * 0.75 + 0.08)", "0"],
+                ["(arrayAt(dataTable('leap_1', frame, 'right'), 4) >= 0 ? 0.9000000000000004 : 0)", "(1.7 + arrayAt(dataTable('leap_1', frame, 'right'), 4) * 0.75 + 0.08)", "0"]
+              ],
+              "color": "#77bfae",
+              "opacity": 0.95,
+              "thickness": 0.32
+            },
+            {
+              "id": "left-5",
+              "type": "animated_polygon",
+              "vertices": [
+                ["(arrayAt(dataTable('leap_1', frame, 'left'), 5) >= 0 ? 1.625 : 0)", "(1.7 + arrayAt(dataTable('leap_1', frame, 'left'), 5) * 0.75 - 0.08)", "0"],
+                ["(arrayAt(dataTable('leap_1', frame, 'left'), 5) >= 0 ? 2.25 : 0)", "(1.7 + arrayAt(dataTable('leap_1', frame, 'left'), 5) * 0.75 - 0.08)", "0"],
+                ["(arrayAt(dataTable('leap_1', frame, 'left'), 5) >= 0 ? 2.25 : 0)", "(1.7 + arrayAt(dataTable('leap_1', frame, 'left'), 5) * 0.75 + 0.08)", "0"],
+                ["(arrayAt(dataTable('leap_1', frame, 'left'), 5) >= 0 ? 1.625 : 0)", "(1.7 + arrayAt(dataTable('leap_1', frame, 'left'), 5) * 0.75 + 0.08)", "0"]
+              ],
+              "color": "#e67db0",
+              "opacity": 0.95,
+              "thickness": 0.32
+            },
+            {
+              "id": "right-5",
+              "type": "animated_polygon",
+              "vertices": [
+                ["(arrayAt(dataTable('leap_1', frame, 'right'), 5) >= 0 ? 2.25 : 0)", "(1.7 + arrayAt(dataTable('leap_1', frame, 'right'), 5) * 0.75 - 0.08)", "0"],
+                ["(arrayAt(dataTable('leap_1', frame, 'right'), 5) >= 0 ? 2.875 : 0)", "(1.7 + arrayAt(dataTable('leap_1', frame, 'right'), 5) * 0.75 - 0.08)", "0"],
+                ["(arrayAt(dataTable('leap_1', frame, 'right'), 5) >= 0 ? 2.875 : 0)", "(1.7 + arrayAt(dataTable('leap_1', frame, 'right'), 5) * 0.75 + 0.08)", "0"],
+                ["(arrayAt(dataTable('leap_1', frame, 'right'), 5) >= 0 ? 2.25 : 0)", "(1.7 + arrayAt(dataTable('leap_1', frame, 'right'), 5) * 0.75 + 0.08)", "0"]
+              ],
+              "color": "#77bfae",
+              "opacity": 0.95,
+              "thickness": 0.32
+            },
+            {
+              "id": "left-6",
+              "type": "animated_polygon",
+              "vertices": [
+                ["(arrayAt(dataTable('leap_1', frame, 'left'), 6) >= 0 ? 2.9750000000000014 : 0)", "(1.7 + arrayAt(dataTable('leap_1', frame, 'left'), 6) * 0.75 - 0.08)", "0"],
+                ["(arrayAt(dataTable('leap_1', frame, 'left'), 6) >= 0 ? 3.6000000000000014 : 0)", "(1.7 + arrayAt(dataTable('leap_1', frame, 'left'), 6) * 0.75 - 0.08)", "0"],
+                ["(arrayAt(dataTable('leap_1', frame, 'left'), 6) >= 0 ? 3.6000000000000014 : 0)", "(1.7 + arrayAt(dataTable('leap_1', frame, 'left'), 6) * 0.75 + 0.08)", "0"],
+                ["(arrayAt(dataTable('leap_1', frame, 'left'), 6) >= 0 ? 2.9750000000000014 : 0)", "(1.7 + arrayAt(dataTable('leap_1', frame, 'left'), 6) * 0.75 + 0.08)", "0"]
+              ],
+              "color": "#e67db0",
+              "opacity": 0.95,
+              "thickness": 0.32
+            },
+            {
+              "id": "right-6",
+              "type": "animated_polygon",
+              "vertices": [
+                ["(arrayAt(dataTable('leap_1', frame, 'right'), 6) >= 0 ? 3.6000000000000014 : 0)", "(1.7 + arrayAt(dataTable('leap_1', frame, 'right'), 6) * 0.75 - 0.08)", "0"],
+                ["(arrayAt(dataTable('leap_1', frame, 'right'), 6) >= 0 ? 4.225000000000001 : 0)", "(1.7 + arrayAt(dataTable('leap_1', frame, 'right'), 6) * 0.75 - 0.08)", "0"],
+                ["(arrayAt(dataTable('leap_1', frame, 'right'), 6) >= 0 ? 4.225000000000001 : 0)", "(1.7 + arrayAt(dataTable('leap_1', frame, 'right'), 6) * 0.75 + 0.08)", "0"],
+                ["(arrayAt(dataTable('leap_1', frame, 'right'), 6) >= 0 ? 3.6000000000000014 : 0)", "(1.7 + arrayAt(dataTable('leap_1', frame, 'right'), 6) * 0.75 + 0.08)", "0"]
+              ],
+              "color": "#77bfae",
+              "opacity": 0.95,
+              "thickness": 0.32
+            },
+            {
+              "id": "left-7",
+              "type": "animated_polygon",
+              "vertices": [
+                ["(arrayAt(dataTable('leap_1', frame, 'left'), 7) >= 0 ? 4.325000000000001 : 0)", "(1.7 + arrayAt(dataTable('leap_1', frame, 'left'), 7) * 0.75 - 0.08)", "0"],
+                ["(arrayAt(dataTable('leap_1', frame, 'left'), 7) >= 0 ? 4.950000000000001 : 0)", "(1.7 + arrayAt(dataTable('leap_1', frame, 'left'), 7) * 0.75 - 0.08)", "0"],
+                ["(arrayAt(dataTable('leap_1', frame, 'left'), 7) >= 0 ? 4.950000000000001 : 0)", "(1.7 + arrayAt(dataTable('leap_1', frame, 'left'), 7) * 0.75 + 0.08)", "0"],
+                ["(arrayAt(dataTable('leap_1', frame, 'left'), 7) >= 0 ? 4.325000000000001 : 0)", "(1.7 + arrayAt(dataTable('leap_1', frame, 'left'), 7) * 0.75 + 0.08)", "0"]
+              ],
+              "color": "#e67db0",
+              "opacity": 0.95,
+              "thickness": 0.32
+            },
+            {
+              "id": "right-7",
+              "type": "animated_polygon",
+              "vertices": [
+                ["(arrayAt(dataTable('leap_1', frame, 'right'), 7) >= 0 ? 4.950000000000001 : 0)", "(1.7 + arrayAt(dataTable('leap_1', frame, 'right'), 7) * 0.75 - 0.08)", "0"],
+                ["(arrayAt(dataTable('leap_1', frame, 'right'), 7) >= 0 ? 5.575000000000001 : 0)", "(1.7 + arrayAt(dataTable('leap_1', frame, 'right'), 7) * 0.75 - 0.08)", "0"],
+                ["(arrayAt(dataTable('leap_1', frame, 'right'), 7) >= 0 ? 5.575000000000001 : 0)", "(1.7 + arrayAt(dataTable('leap_1', frame, 'right'), 7) * 0.75 + 0.08)", "0"],
+                ["(arrayAt(dataTable('leap_1', frame, 'right'), 7) >= 0 ? 4.950000000000001 : 0)", "(1.7 + arrayAt(dataTable('leap_1', frame, 'right'), 7) * 0.75 + 0.08)", "0"]
+              ],
+              "color": "#77bfae",
+              "opacity": 0.95,
+              "thickness": 0.32
+            },
+            {
+              "id": "max-level",
+              "type": "animated_polygon",
+              "vertices": [
+                ["(dataTable('leap_1', frame, 'level') >= 0 ? -5.175000000000001 + dataTable('leap_1', frame, 'i') * 1.35 : 0)", "(1.7 + dataTable('leap_1', frame, 'level') * 0.75 - 0.08)", "0"],
+                ["(dataTable('leap_1', frame, 'level') >= 0 ? -3.825 + dataTable('leap_1', frame, 'i') * 1.35 : 0)", "(1.7 + dataTable('leap_1', frame, 'level') * 0.75 - 0.08)", "0"],
+                ["(dataTable('leap_1', frame, 'level') >= 0 ? -3.825 + dataTable('leap_1', frame, 'i') * 1.35 : 0)", "(1.7 + dataTable('leap_1', frame, 'level') * 0.75 + 0.08)", "0"],
+                ["(dataTable('leap_1', frame, 'level') >= 0 ? -5.175000000000001 + dataTable('leap_1', frame, 'i') * 1.35 : 0)", "(1.7 + dataTable('leap_1', frame, 'level') * 0.75 + 0.08)", "0"]
+              ],
+              "color": "#f1c65b",
+              "opacity": 0.95,
+              "thickness": 0.32
             },
             {
               "id": "height",

@@ -77,11 +77,11 @@ export function rainIllustrations(height: number[]) {
         items: [
             { kind: 'array', id: 'height', label: 'height', labelAt: 'left', items: cells(height) },
             { kind: 'array', id: 'left', label: 'left', labelAt: 'left', items: cells(left, k => (k === 3 ? 'accent' : undefined)), note: 'left[3] = max(left[2], height[3]): filled left to right' },
-            { kind: 'array', id: 'right', label: 'right', labelAt: 'left', items: cells(right), note: 'filled right to left' },
+            { kind: 'array', id: 'right', label: 'right', labelAt: 'left', items: cells(right, k => (k === 3 ? 'info' : undefined)), note: 'right[3] = max(right[4], height[3]): filled right to left' },
             { kind: 'array', id: 'water', label: 'water', labelAt: 'left', items: cells(water, k => (water[k]! > 0 ? 'good' : undefined)), note: `min(left, right) − height: ${total} in all` },
         ],
         links: [{ id: 'from-prev', from: 'left.c2', to: 'left.c3', tone: 'accent' },
-            { id: 'from-next', from: `right.c${n - 1}`, to: `right.c${n - 2}`, tone: 'info' }],
+            { id: 'from-next', from: 'right.c4', to: 'right.c3', tone: 'info' }],
         caption: 'left[i] = max(left[i − 1], height[i]): one read per entry, not a scan. right[] is the same from the other end. O(n) time, O(n) space.',
     };
 

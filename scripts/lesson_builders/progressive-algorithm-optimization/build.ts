@@ -348,6 +348,16 @@ const rainWater = (() => {
         const x0 = `(${level} >= 0 ? ${X0 - HALF - 0.15} + ${from} * ${PITCH} : 0)`, x1 = `(${level} >= 0 ? ${X0 + HALF + 0.15} + ${to} * ${PITCH} : 0)`;
         return { id, type: 'animated_polygon', vertices: [[x0, y0, '0'], [x1, y0, '0'], [x1, y1, '0'], [x0, y1, '0']], color, opacity: 0.95, thickness: 0.32 };
     };
+    /** Each filled table entry as a level over its own column: `left` on the left half, `right` on the right half. */
+    const tableLevels = (c: Col): Json[] => HEIGHTS.flatMap((_, k): Json[] => {
+        const x = X0 + k * PITCH;
+        const seg = (id: string, level: string, xa: number, xb: number, color: string): Json => {
+            const y0 = `(${FLOOR} + ${level} * ${UNIT} - 0.08)`, y1 = `(${FLOOR} + ${level} * ${UNIT} + 0.08)`;
+            const x0 = `(${level} >= 0 ? ${xa} : 0)`, x1 = `(${level} >= 0 ? ${xb} : 0)`;
+            return { id, type: 'animated_polygon', vertices: [[x0, y0, '0'], [x1, y0, '0'], [x1, y1, '0'], [x0, y1, '0']], color, opacity: 0.95, thickness: 0.32 };
+        };
+        return [seg(`left-${k}`, `arrayAt(${c('left')}, ${k})`, x - HALF - 0.1, x, PINK), seg(`right-${k}`, `arrayAt(${c('right')}, ${k})`, x, x + HALF + 0.1, TEAL)];
+    });
     const heights = (rest: Json) => (c: Col) => array('height', 'height', [X0, 0.4, 0], c('height'), rest);
     const ROW2 = [X0, -1.1, 0], ROW3 = [X0, -2.6, 0], LO = [-4, -4.3, 0], RO = [3.5, -4.3, 0];
     const ILL = rainIllustrations(HEIGHTS);
@@ -412,6 +422,9 @@ const rainWater = (() => {
             docExpr(PREFIX_SOURCE, 'for i in range(n - 2, -1, -1)', 'range(n - 2, -1, -1)', 'From the second-last bar down to 0: each right wall needs the one to its right first.')],
         elements: c => [
             keyLabel(c), ...bars(c),
+            // The tables drawn as levels: left[k] (pink) and right[k] (teal) over column k once filled; while summing,
+            // the highest the water may stand over bar i, min(left[i], right[i]) (gold).
+            ...tableLevels(c), levelLine('max-level', c('level'), c('i'), c('i'), GOLD),
             heights({ markers: [marker('i', c('i'), GOLD, `${c('i')} >= 0`)] })(c),
             array('left', 'left', ROW2, c('left'), { color: VIOLET, highlightExpr: `arrayAt(${c('left')}, idx) >= 0`, markers: [marker('i', c('i'), GOLD, `${c('phase')} == 0 or ${c('phase')} == 2`)] }),
             array('right', 'right', ROW3, c('right'), { color: VIOLET, highlightExpr: `arrayAt(${c('right')}, idx) >= 0`, markers: [marker('i', c('i'), GOLD, `${c('phase')} >= 1`)] }),
