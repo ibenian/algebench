@@ -385,6 +385,11 @@ const rainWater = (() => {
             docExpr(BRUTE_SOURCE, 'total += min(left, right) - height[i]', 'min(left, right) - height[i]', 'The rule from the prep step. Never negative: both walls count bar `i` itself.')],
         elements: c => [
             ...bars(c),
+            // The walls as levels: left over the bars its scan has covered (0..k, then 0..i), right over i..k (then to the
+            // end); once both are in, the highest the water may stand over bar i, min(left, right), across that column.
+            levelLine('left-max', c('left'), '0', `(${c('side')} == 0 ? ${c('k')} : ${c('i')})`, PINK),
+            levelLine('right-max', c('right'), c('i'), `(${c('side')} == 1 ? ${c('k')} : ${n - 1})`, TEAL),
+            levelLine('max-level', c('level'), c('i'), c('i'), GOLD),
             heights({ highlightExpr: `(${c('side')} == 0 and idx <= ${c('k')}) or (${c('side')} == 1 and idx >= ${c('i')} and idx <= ${c('k')})`,
                 markers: [marker('i', c('i'), GOLD, `${c('i')} >= 0`), marker('k', c('k'), PINK, `${c('k')} >= 0`)] })(c),
             // How many times each bar was read: pink once it is more than one.

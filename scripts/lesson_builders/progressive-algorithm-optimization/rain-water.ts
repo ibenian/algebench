@@ -55,18 +55,18 @@ export const BRUTE_SOURCE = `def trap_brute(height):
 
 /**
  * Per frame: height, water (−1 not worked out), looked (how many times each bar was read), i and k (−1 unset), side
- * (0 left scan, 1 right scan, −1 none), left and right (−1 unset), total, looks, and label texts.
+ * (0 left scan, 1 right scan, −1 none), left and right (−1 unset), level (min(left, right) once bar i's water is worked out, else −1), total, looks, and label texts.
  */
 export function bruteTrace(height: number[]) {
     const L = lineIn(BRUTE_SOURCE), n = height.length;
-    const v = { height, water: unknown(height), looked: height.map(() => 0), i: -1, k: -1, side: -1, left: -1, right: -1, total: 0, looks: 0,
+    const v = { height, water: unknown(height), looked: height.map(() => 0), i: -1, k: -1, side: -1, left: -1, right: -1, level: -1, total: 0, looks: 0,
         iText: 'i: —', wallText: 'walls: —', totalText: 'total = 0', looksText: 'bars read = 0' };
     const { trace, emit } = recorder(v);
     const top = L('def trap_brute(');
     emit(top, `The bars are ${height.join(', ')} tall. Rain falls on them: how many units of water stay between the bars? The plainest correct idea: take each bar on its own, find its two walls by scanning, and add up the water over it.`);
     emit(L('total = 0'), 'No water counted yet.');
     for (let i = 0; i < n; i++) {
-        Object.assign(v, { i, k: -1, side: -1, left: -1, right: -1, iText: `i = ${i} (height ${height[i]})`, wallText: 'walls: —' });
+        Object.assign(v, { i, k: -1, side: -1, left: -1, right: -1, level: -1, iText: `i = ${i} (height ${height[i]})`, wallText: 'walls: —' });
         emit(L('for i in range(n)'), `Bar ${i}, ${height[i]} tall. Its walls are not known: scan for them, from scratch.`);
         v.left = 0;
         emit(L('left = 0'), 'Scan left first: everything from bar 0 up to bar i.');
@@ -84,9 +84,10 @@ export function bruteTrace(height: number[]) {
         }
         const w = Math.min(v.left, v.right) - height[i]!;
         v.water[i] = w; v.total += w; v.k = -1; v.side = -1; v.totalText = `total = ${v.total}`;
+        v.level = Math.min(v.left, v.right); v.wallText = `left = ${v.left}, right = ${v.right}, max level = ${v.level}`;
         emit(L('total += min(left, right) - height[i]'), `Water over bar ${i}: min(${v.left}, ${v.right}) − ${height[i]} = ${w}. Total ${v.total}.`);
     }
-    Object.assign(v, { i: -1, iText: 'i: —', wallText: 'walls: —' });
+    Object.assign(v, { i: -1, left: -1, right: -1, level: -1, iText: 'i: —', wallText: 'walls: —' });
     emit(L('return total'), `${v.total} units of water. Why it is right: every bar's water is its rule, worked out exactly. Cost: ${v.looks} bar reads for ${n} bars. Every bar was read ${n + 1} times (the row "read" counts them): the walls of neighbouring bars come from almost the same scans, and each is redone from scratch. That is O(n²) time, and O(1) extra space.`, 'Done');
     return trace;
 }
