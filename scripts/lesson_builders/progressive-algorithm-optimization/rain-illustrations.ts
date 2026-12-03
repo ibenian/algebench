@@ -49,7 +49,7 @@ export function rainIllustrations(height: number[]) {
     const bl = height.indexOf(left[b]!), br = b + height.slice(b).indexOf(right[b]!), level = Math.min(left[b]!, right[b]!);
     const scans = height.map((_, r) => height.map((__, c) => {
         const value = c < r ? 'L' : c > r ? 'R' : 'L R';
-        return { value, tone: r === b ? 'accent' : c === r ? 'good' : c < r ? 'info' : 'warn' };
+        return { value, tone: c === r ? 'good' : c < r ? 'info' : 'warn' };
     }));
     const base: Json = {
         title: `trap_brute: bar ${b} scans both ways for its walls, and so does every other bar`,
@@ -64,7 +64,10 @@ export function rainIllustrations(height: number[]) {
         ],
         pointers: [{ id: 'i', to: `height.c${b}`, label: 'i', side: 'top', tone: 'accent' }],
         ranges: [{ id: 'scan-left', from: 'height.c0', to: `height.c${b}`, label: `left scan: tallest ${left[b]} (bar ${bl})`, side: 'top', style: 'bracket', tone: 'info' },
-            { id: 'scan-right', from: `height.c${b}`, to: `height.c${n - 1}`, label: `right scan: tallest ${right[b]} (bar ${br})`, side: 'bottom', style: 'bracket', tone: 'info' }],
+            { id: 'scan-right', from: `height.c${b}`, to: `height.c${n - 1}`, label: `right scan: tallest ${right[b]} (bar ${br})`, side: 'bottom', style: 'bracket', tone: 'info' },
+            // Outlined, not filled: bar b's row, and the block of left scans bar b + 1 reads again.
+            { id: 'row-b', from: `scans.${b}.0`, to: `scans.${b}.${n - 1}`, label: `bar ${b}`, side: 'right', style: 'box', tone: 'accent' },
+            { id: 'again', from: `scans.${b}.0`, to: `scans.${b + 1}.${b}`, label: 'read again', side: 'left', style: 'box', tone: 'bad' }],
         caption: `Each row rescans from scratch: bar ${b + 1}'s left scan rereads all of bar ${b}'s, plus one bar. Nothing is kept between rows.`,
     };
 

@@ -1310,14 +1310,14 @@
                 {"value": "R", "tone": "warn"}
               ],
               [
-                {"value": "L", "tone": "accent"},
-                {"value": "L", "tone": "accent"},
-                {"value": "L R", "tone": "accent"},
-                {"value": "R", "tone": "accent"},
-                {"value": "R", "tone": "accent"},
-                {"value": "R", "tone": "accent"},
-                {"value": "R", "tone": "accent"},
-                {"value": "R", "tone": "accent"}
+                {"value": "L", "tone": "info"},
+                {"value": "L", "tone": "info"},
+                {"value": "L R", "tone": "good"},
+                {"value": "R", "tone": "warn"},
+                {"value": "R", "tone": "warn"},
+                {"value": "R", "tone": "warn"},
+                {"value": "R", "tone": "warn"},
+                {"value": "R", "tone": "warn"}
               ],
               [
                 {"value": "L", "tone": "info"},
@@ -1380,7 +1380,9 @@
         ],
         "ranges": [
           {"id": "scan-left", "from": "height.c0", "to": "height.c2", "label": "left scan: tallest 3 (bar 0)", "side": "top", "style": "bracket", "tone": "info"},
-          {"id": "scan-right", "from": "height.c2", "to": "height.c7", "label": "right scan: tallest 4 (bar 4)", "side": "bottom", "style": "bracket", "tone": "info"}
+          {"id": "scan-right", "from": "height.c2", "to": "height.c7", "label": "right scan: tallest 4 (bar 4)", "side": "bottom", "style": "bracket", "tone": "info"},
+          {"id": "row-b", "from": "scans.2.0", "to": "scans.2.7", "label": "bar 2", "side": "right", "style": "box", "tone": "accent"},
+          {"id": "again", "from": "scans.2.0", "to": "scans.3.2", "label": "read again", "side": "left", "style": "box", "tone": "bad"}
         ],
         "caption": "Each row rescans from scratch: bar 3's left scan rereads all of bar 2's, plus one bar. Nothing is kept between rows."
       },
