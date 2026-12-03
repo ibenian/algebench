@@ -50,8 +50,9 @@ test('every version gives the fewest jumps, on these arrays and on every small o
   const d=distances(nums),want=d.at(-1)!;
   const rec=recursionTrace(nums);
   assert.equal(rec.at(-1)!.bestText,`answer = ${want}`);wellFormed(rec,RECURSION_SOURCE);
-  // The base solution has no loop.
-  assert.ok(!/\b(for|while)\b/.test(RECURSION_SOURCE));
+  // The table is the recursion's body with its call made a lookup: the same loop, test and min.
+  for(const line of ['for j in range(i):','if j + nums[j] >= i:'])assert.ok(RECURSION_SOURCE.includes(line)&&DP_SOURCE.includes(line),line);
+  assert.ok(RECURSION_SOURCE.includes('best = min(best, fewest(nums, j) + 1)')&&DP_SOURCE.includes('best = min(best, dp[j] + 1)'));
   const runs:[Frame[],string,number][]=[
    [dpTrace(nums),DP_SOURCE,(dpTrace(nums).at(-1)!.dp as number[]).at(-1)!],
    [bfsTrace(nums,d),BFS_SOURCE,(bfsTrace(nums,d).at(-1)!.dist as number[]).at(-1)!],
@@ -70,7 +71,7 @@ test('every version gives the fewest jumps, on these arrays and on every small o
  assert.ok((scene.data.compare as Frame[]).some(f=>f.message.includes('1092 arrays')));
 });
 test('the recursion doubles its calls with each number when every index reaches every later one',()=>{
- for(const n of [1,2,5,8])assert.equal(recursionTrace(Array.from({length:n},()=>n)).at(-1)!.calls,2**n-1);
+ for(const n of [1,2,5,8])assert.equal(recursionTrace(Array.from({length:n},()=>n)).at(-1)!.calls,2**(n-1));
 });
 test('the costs the scene claims: the interval version looks at each index once; one pass makes n - 1 passes',()=>{
  for(const nums of ARRAYS){
@@ -99,7 +100,7 @@ const fnCode=(ref:Deriv['from'])=>{
  let to=from+1;while(to<lines.length&&(!lines[to]!.trim()||/^\s/.test(lines[to]!)))to++;
  return lines.slice(from,to).join('\n').trimEnd();
 };
-test('one derivation per leap, version to version, and two that leave the base recursion sideways',()=>{
+test('one derivation per leap, version to version, and one that leaves the base recursion sideways',()=>{
  const key=(r:Deriv['from'])=>`${r.file}#${r.function}`;
  plan.leaps.forEach((leap,k)=>{
   const d=derivations[k]!;
@@ -107,7 +108,7 @@ test('one derivation per leap, version to version, and two that leave the base r
   assert.equal(key(d.from),k?`jump-game-ii-leap-${k}#min_jumps_${fns[k-1]}`:'jump-game-ii-base#fewest');assert.equal(key(d.to),`jump-game-ii-leap-${k+1}#min_jumps_${fns[k]}`);
   assert.equal(d.steps[0]!.leap?.insight,leap.insight,'the first step is the plan\'s leap');
  });
- assert.deepEqual(derivations.slice(plan.leaps.length).map(d=>key(d.to)),['jump-game-ii-base#fewest_forward','jump-game-ii-base#fewest_memo']);
+ assert.deepEqual(derivations.slice(plan.leaps.length).map(d=>key(d.to)),['jump-game-ii-base#fewest_memo']);
  const concepts=new Set(lesson.knowledgeGraph.concepts.map((c:{id:string})=>c.id));
  for(const d of derivations){
   assert.ok(fnCode(d.from)&&fnCode(d.to),d.id);
@@ -126,9 +127,8 @@ from collections import deque
 def call(ns, name, nums):
     n = len(nums); f = ns[name]; args = f.__code__.co_varnames[:f.__code__.co_argcount]
     if name.startswith('min_jumps'): return f(nums)
-    if name == 'fewest': return f(nums, n - 1, n - 2) if len(args) == 3 else f(nums, n - 1)
-    if name == 'fewest_memo': return f(nums, n - 1, n - 2, {})
-    return f(nums, 0, nums[0]) if 'step' in args else f(nums, 0, n - 1)
+    if name == 'fewest': return f(nums, n - 1)
+    return f(nums, n - 1, {})  # fewest_memo
 job = json.load(sys.stdin); wrong = []
 for s in job['states']:
     ns = {'deque': deque}; exec(s['code'], ns); name = s['code'].split('(')[0].split()[-1]
@@ -139,5 +139,5 @@ print(json.dumps(wrong))`;
  const run=spawnSync('python3',['-I','-c',harness],{input:JSON.stringify({states,cases}),encoding:'utf8'});
  if(run.error){t.skip('python3 is not here');return;}
  assert.equal(run.status,0,run.stderr);assert.deepEqual(JSON.parse(run.stdout),[]);
- assert.ok(states.length>=15);
+ assert.ok(states.length>=12);
 });

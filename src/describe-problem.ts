@@ -30,7 +30,10 @@ export function sceneRunsFile(fileId: string): boolean {
     return !!at && !!file && (file.locations ?? []).some(l => l.scene === at.scene.id);
 }
 
-/** Send the prompt; resolves once the reply is in (false if the chat turned it away). */
+/**
+ * Send the prompt as narration's opening, presenter off; resolves once the reply is in (false if the chat turned it
+ * away). No tools, like every narration: a move (navigate_to, set_sliders) would stop playback.
+ */
 export function describeProblem(): Promise<boolean> {
-    return window.sendChatMessage(DESCRIBE_PROBLEM.prompt, {display: DESCRIBE_PROBLEM.label});
+    return window.sendChatMessage(DESCRIBE_PROBLEM.prompt, {display: DESCRIBE_PROBLEM.label, noTools: true});
 }

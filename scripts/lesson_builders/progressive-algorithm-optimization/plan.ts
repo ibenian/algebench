@@ -17,16 +17,16 @@ export interface Plan {
 
 export const JUMP_GAME_II: Plan = {
     id: 'jump-game-ii', title: 'Jump Game II', activity: 'progressive_algorithm_optimization',
-    baseline: { algorithm: 'pure_recursion', time: 'O(2ⁿ)', space: 'O(n)' },
+    baseline: { algorithm: 'recursion', time: 'O(2ⁿ)', space: 'O(n)' },
     target: { algorithm: 'greedy_frontier_traversal', time: 'O(n)', space: 'O(1)' },
     versions: ['recursion', 'dp', 'bfs', 'interval-bfs', 'frontier', 'greedy'],
     leaps: [
         { id: 'recursion-to-table', concept: 'overlapping_subproblems', from: 'recursion', to: 'dp', title: 'The same questions come back, so answer each one once',
             prerequisites: ['The recursion: the fewest jumps to i is one more than the cheapest earlier index that can jump to i', 'A function with no side effects gives the same answer for the same arguments'],
-            property: 'fewest(nums, j, j − 1), the fewest jumps to index j, depends only on j. So the recursion has only n different answers to find, however many calls it makes; and the answer for i only needs answers for indices before i.',
+            property: 'fewest(nums, j), the fewest jumps to index j, depends only on j. So the recursion has only n different answers to find, however many calls it makes; and the answer for i only needs answers for indices before i.',
             question: 'The recursion asks for the fewest jumps to the same index again and again. Can the answer ever be different?',
-            insight: 'Only n different answers exist, one per index. Store each in dp[i] and fill the table from left to right: every answer an index needs is already there, so each call becomes a lookup, and the calls that step j down become a loop.',
-            validation: 'dp[i] is computed by the same rule as fewest(nums, i, i − 1), from dp[j] for j < i. By induction on i the stored values equal the recursion\'s answers (dp[0] = 0 is the base case), so dp[i] is the fewest jumps to i.',
+            insight: 'Only n different answers exist, one per index. Store each in dp[i] and fill the table from left to right: every answer an index needs is already there, so each call becomes a lookup and the body of the function becomes the body of a loop over i.',
+            validation: 'dp[i] is computed by the same rule as fewest(nums, i), from dp[j] for j < i. By induction on i the stored values equal the recursion\'s answers (dp[0] = 0 is the base case), so dp[i] is the fewest jumps to i.',
             visualization: 'The row of how often each index was asked for, then the table filled once from left to right.',
             complexity: 'Time O(2ⁿ) in the worst case → O(n²): n answers, each from at most n lookups. Space stays O(n): a table instead of a stack of calls.',
             hints: [
@@ -34,7 +34,7 @@ export const JUMP_GAME_II: Plan = {
                 'When the fewest jumps to index 1 is asked for a second time, can the answer be different from the first time?',
                 'How many DIFFERENT answers does the recursion need in all? What does "the fewest jumps to index j" depend on?',
                 'There are only n different answers, one per index. What if each were written down the first time and read back after that? In which order could you work them out so that nothing is ever missing?',
-                'The fewest jumps to j depends only on j, so there are n subproblems and they overlap heavily. Keep dp[j] = fewest jumps to j. The answer for i only needs earlier indices, so fill dp from left to right with the same test and the same min: the call fewest(nums, j, j − 1) becomes the lookup dp[j], the calls that step j down become a loop, and the cost falls to n(n − 1)/2 checks.',
+                'The fewest jumps to j depends only on j, so there are n subproblems and they overlap heavily. Keep dp[j] = fewest jumps to j. The answer for i only needs earlier indices, so fill dp from left to right with the same test and the same min: the call fewest(nums, j) becomes the lookup dp[j], and the cost falls to n(n − 1)/2 checks.',
             ] },
         { id: 'dp-to-bfs', concept: 'shortest_path_reformulation', from: 'dp', to: 'bfs', title: 'Jumps are moves, so the table is a shortest-path problem',
             prerequisites: ['The O(n²) table: dp[i] = fewest jumps to i', 'Graphs: vertices and directed edges', 'Breadth-first search finds shortest paths when every edge costs the same'],

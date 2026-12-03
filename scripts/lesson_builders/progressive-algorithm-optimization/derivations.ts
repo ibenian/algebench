@@ -1,6 +1,6 @@
 // The code derivations of the progressive-algorithm-optimization lesson (docs/code-derivations.md): one per leap of the
-// plan, from each version's function to the next version's, and two that leave the base recursion sideways (read
-// forward; with a memo). A leap step takes its insight, reasoning and check from the plan, so the derivation and the
+// plan, from each version's function to the next version's, and one that leaves the base recursion sideways (with a
+// memo). A leap step takes its insight, reasoning and check from the plan, so the derivation and the
 // step's own frames say the same thing. Every step with `code` is the whole function after that step, and each one
 // gives the right answers (algorithms.test.ts runs them).
 import type { Leap, Plan } from './plan.js';
@@ -20,15 +20,6 @@ function leapOf(plan: Plan, leap: Leap, step: string, focus?: string): Json {
 const step = (id: string, title: string, description: string, rest: Json = {}): Json => ({ id, title, description, ...rest });
 
 // ── The states between two versions: each is the whole function after its step. ──
-const LOOP_OVER_J = `def fewest(nums, i):
-    if i == 0:
-        return 0  # we start on index 0
-    best = len(nums)  # more than any real answer
-    for j in range(i):
-        if j + nums[j] >= i:  # a jump from j can land on i
-            best = min(best, fewest(nums, j) + 1)
-    return best`;
-
 const PUSH_FORWARD = `def min_jumps_bfs(nums):
     n = len(nums)
     dist = [n] * n  # more than any real answer: not reached yet
@@ -93,29 +84,17 @@ const ONE_WHILE = `def min_jumps_one_pass(nums):
         i += 1
     return jumps`;
 
-const FORWARD_BY_LANDING = `def fewest_forward(nums, i, j):
-    last = len(nums) - 1
-    if i == last:
-        return 0  # already on the last index
-    if j <= i:
-        return len(nums)  # no landing left to try: more than any real answer
-    best = fewest_forward(nums, i, j - 1)  # the best first jump that lands before j
-    if i + nums[i] >= j:  # a jump from i can land on j
-        best = min(best, fewest_forward(nums, j, last) + 1)
-    return best`;
-
-const MEMO_PASSED = `def fewest_memo(nums, i, j, memo):
+const MEMO_PASSED = `def fewest_memo(nums, i, memo):
     if i == 0:
         return 0  # we start on index 0
-    if j < 0:
-        return len(nums)  # no index left to ask: more than any real answer
-    best = fewest_memo(nums, i, j - 1, memo)  # the best last jump from before j
-    if j + nums[j] >= i:  # a jump from j can land on i
-        best = min(best, fewest_memo(nums, j, j - 1, memo) + 1)
+    best = len(nums)  # more than any real answer
+    for j in range(i):
+        if j + nums[j] >= i:  # a jump from j can land on i
+            best = min(best, fewest_memo(nums, j, memo) + 1)
     return best`;
 
 /** The states above, by derivation and step: what algorithms.test.ts runs against the versions. */
-export const STEP_STATES = { LOOP_OVER_J, PUSH_FORWARD, QUEUE_NO_EXIT, LAYERS_WITH_DIST, NO_START, ONE_WHILE, FORWARD_BY_LANDING, MEMO_PASSED };
+export const STEP_STATES = { PUSH_FORWARD, QUEUE_NO_EXIT, LAYERS_WITH_DIST, NO_START, ONE_WHILE, MEMO_PASSED };
 
 /**
  * The lesson's derivations. `file(part)` is the code file id of a step (`base`, `leap-1`, …), `idea(leap)` the
@@ -134,8 +113,7 @@ export function codeDerivations(plan: Plan, file: (part: string) => string, idea
             steps: [
                 step('count-the-answers', 'Count the different questions', 'Look at the asked row of the recursion: the same index is asked for many times. How many different answers are there in all?',
                     { leap: leapOf(plan, toTable, 'base', 'the asked row: how many times the fewest jumps to each index was asked for') }),
-                step('loop-over-j', 'Turn the calls that step j down into a loop', 'The call with j − 1 only moves on to the next earlier index. Write that as for j in range(i): the function then needs i alone, and the "no index left" case goes.', { code: LOOP_OVER_J }),
-                step('fill-the-table', 'Keep each answer in dp[i], filled from left to right', 'Rename the function min_jumps_table. The answer for index i goes into dp[i], an outer loop takes i from 1 to n − 1, and the call fewest(nums, j) becomes the lookup dp[j]. Left to right, every dp[j] an index needs is already there. Return dp[n − 1].'),
+                step('fill-the-table', 'Keep each answer in dp[i], filled from left to right', 'Rename the function min_jumps_table. The body of fewest becomes the body of an outer loop that takes i from 1 to n − 1, its answer goes into dp[i] instead of being returned, and the call fewest(nums, j) becomes the lookup dp[j]. Left to right, every dp[j] an index needs is already there. Return dp[n − 1].'),
             ],
         },
         {
@@ -194,23 +172,6 @@ export function codeDerivations(plan: Plan, file: (part: string) => string, idea
             ],
         },
         {
-            id: 'recursion-backward-to-forward', title: 'Ask from the other end: the recursion read forward', from: fn('base', 'fewest'), to: fn('base', 'fewest_forward'), intent: 'alternative',
-            description: 'The same recursion in the direction of the jumps: the fewest jumps from index i to the last index, by trying each first jump. Same answers, same repeated work.',
-            concepts: ['dsa.recursion'],
-            steps: [
-                step('mirror', 'Mirror the question', 'fewest asks for the fewest jumps TO index i and looks at the last jump. What is the same question about the first jump?',
-                    { leap: {
-                        insight: 'The fewest jumps to index i, decided by the last jump, mirrors the fewest jumps from index i to the last index, decided by the first jump.',
-                        reasoning: 'A way from index 0 to the last index is a first jump followed by a way from where it lands, just as it is a way to some index followed by a last jump. Either end can be the one that is peeled off.',
-                        expertPrompt: 'Ask what the recursion peels off a path (its last jump) and what else could be peeled off instead. Let the learner state what the mirrored function returns before any code changes.',
-                        verification: 'The learner can say what fewest_forward(nums, i, …) returns and which index the first call starts on.',
-                        visualization: { focus: 'a path of jumps, with its last jump and then its first jump marked', scene: plan.id, step: 'base' },
-                    } }),
-                step('swap-the-ends', 'Swap the two ends', 'The base case moves from index 0 to the last index. j becomes the latest index the first jump may land on: with none left (j <= i) there is no way yet, and a landing on j costs the fewest jumps from j, plus one.', { code: FORWARD_BY_LANDING }),
-                step('count-by-length', 'Count by jump length', 'A landing index j is a jump of length j − i, and nums[i] is the longest allowed. Carry the length as step: it starts at nums[i], ends at 0, and the test becomes "does a jump of this length stay inside the list".'),
-            ],
-        },
-        {
             id: 'recursion-to-memo', title: 'Remember the answers: a memo', from: fn('base', 'fewest'), to: fn('base', 'fewest_memo'), intent: 'optimize',
             description: `The recursion keeps its shape and gains a memo: the fewest jumps to each index is worked out on the first request and read back after that. It is the top-down way to the cost the table reaches bottom-up. ${toTable.complexity}`,
             concepts: [idea(toTable), 'dsa.recursion', 'dsa.dynamic-programming'],
@@ -218,7 +179,7 @@ export function codeDerivations(plan: Plan, file: (part: string) => string, idea
                 step('count-the-answers', 'Count the different questions', 'Look at the asked row: the fewest jumps to the same index is asked for many times. Can the answer ever be different?',
                     { leap: leapOf(plan, toTable, 'base', 'the asked row: how many times the fewest jumps to each index was asked for') }),
                 step('pass-a-memo', 'Give every call one shared memo', 'Rename the function fewest_memo, add a memo parameter (a dictionary from an index to the fewest jumps to it) and pass the same one to every call.', { code: MEMO_PASSED }),
-                step('look-before-working', 'Look in the memo before doing the work', 'The call fewest_memo(nums, j, j − 1, memo) is the fewest jumps to j, and depends on j alone. Work it out only when j is not in the memo, keep it there, and read it back.'),
+                step('look-before-working', 'Look in the memo before doing the work', 'fewest_memo(nums, i, memo) is the fewest jumps to i, and depends on i alone. On the way in, return memo[i] if it is there; on the way out, keep best in memo[i].'),
             ],
         },
     ];

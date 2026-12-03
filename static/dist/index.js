@@ -5285,9 +5285,15 @@ function sceneRunsFile(fileId) {
 	const file = at?.lesson.codeFiles?.find((f) => f.id === fileId);
 	return !!at && !!file && (file.locations ?? []).some((l) => l.scene === at.scene.id);
 }
-/** Send the prompt; resolves once the reply is in (false if the chat turned it away). */
+/**
+* Send the prompt as narration's opening, presenter off; resolves once the reply is in (false if the chat turned it
+* away). No tools, like every narration: a move (navigate_to, set_sliders) would stop playback.
+*/
 function describeProblem() {
-	return window.sendChatMessage(DESCRIBE_PROBLEM.prompt, { display: DESCRIBE_PROBLEM.label });
+	return window.sendChatMessage(DESCRIBE_PROBLEM.prompt, {
+		display: DESCRIBE_PROBLEM.label,
+		noTools: true
+	});
 }
 //#endregion
 //#region src/follow-cam.ts
@@ -42592,7 +42598,7 @@ function setupStepPlayer() {
 	}, () => {
 		const s = slider(), first = opening;
 		opening = false;
-		if (first && s && s.value <= s.min && sceneHasCode()) return describeProblem;
+		if (first && s && s.value <= s.min && sceneHasCode()) return presenterOn() ? () => presentQuestion(DESCRIBE_PROBLEM.prompt, { narrating: true }).then(() => true) : describeProblem;
 		return presenterOn() ? () => presentQuestion(NARRATE_PRESENTING, {
 			joinHistory: false,
 			narrating: true

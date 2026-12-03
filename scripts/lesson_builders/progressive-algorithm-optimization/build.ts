@@ -110,37 +110,21 @@ const jumpGame = (() => {
     };
 
     const base: Part = {
-        id: 'base', title: 'Base solution: pure recursion', description: 'The fewest jumps to index i is one more than the cheapest earlier index that can jump to i. Written with calls only: no loop and no table, so the same question is asked many times.',
+        id: 'base', title: 'Base solution: recursion', description: 'The fewest jumps to index i is one more than the cheapest earlier index that can jump to i: a loop over the earlier indices, and a call for each one that can. Nothing is kept, so the same question is asked many times.',
         source: RECURSION_SOURCE, file: 'v1_recursion.py', structure: ILL.base, trace: recursionTrace(NUMS),
-        alternatives: [{
-            id: 'recursion-direction', title: 'Fewest jumps, by pure recursion',
-            prompt: 'Both are the same recursion read in opposite directions, with no loop and no table. Bring out what each call means (the fewest jumps to index i, against the fewest jumps from index i to the last index), where each starts, what the extra argument stands in place of (a loop over the earlier indexes, against a loop over the jump lengths), and that both repeat the same questions. Do not name memoization or tables.',
-            members: [
-                { function: 'fewest', label: 'Backward: jumps to index i', approach: 'Starts from the last index and asks which earlier index made the last jump. This is the version the step traces, and the one the table in the next step fills.', when: 'When the next step is a table filled from index 0 upward.' },
-                { function: 'fewest_forward', label: 'Forward: jumps from index i', approach: 'Starts on index 0 and tries each first jump, from the longest allowed length down to 1.', when: 'When reading in the direction of the jumps is easier to follow.' },
-            ],
-        }, {
-            id: 'recursion-first-call', title: 'The first question the recursion is asked',
-            prompt: 'Two one-line starts for the same recursion read in opposite directions. Bring out which index each starts on and what its second argument allows at the start. Do not name memoization or tables.',
-            members: [
-                { function: 'min_jumps_recursive', label: 'Backward: ask about the last index', approach: 'Asks for the fewest jumps to the last index, with every earlier index allowed to make the last jump.' },
-                { function: 'min_jumps_forward', label: 'Forward: ask from index 0', approach: 'Asks for the fewest jumps from index 0, with every jump length index 0 allows.' },
-            ],
-        }],
-        prompt: 'The base solution: pure recursion, with no loop and no table. It is correct and very slow. Make sure the learner understands the rule (the last jump to i leaves from some earlier j that can reach i), what the two arguments mean (i: the index asked about; j: the last jump leaves from j or an earlier index), that the call with j − 1 does the work a loop would do, and, from the "asked" row, that the fewest jumps to the same index is asked for again and again. Ask them to predict how many times index 0 will be asked for. Do not name memoization, tables or any later version here: the next step asks the learner to find that.',
+        prompt: 'The base solution: recursion with no table. It is correct and very slow. Make sure the learner understands the rule (the last jump to i leaves from some earlier j that can reach i), what fewest(nums, i) means (the fewest jumps to index i, depending on i alone), that the loop asks every earlier j and makes a whole new call for each one that can land on i, and, from the "asked" row, that the fewest jumps to the same index is asked for again and again. Ask them to predict how many times index 0 will be asked for. Do not name memoization, tables or any later version here: the next step asks the learner to find that.',
         sections: [
-            section(RECURSION_SOURCE, 'rc-base', 'Two ends: index 0, and no index left to ask', 'def fewest(', 'return len(nums)', 'Index 0 costs 0 jumps. With no earlier index left, answer "no way yet".'),
-            section(RECURSION_SOURCE, 'rc-skip', 'The last jump leaves from before j', 'best = fewest(nums, i, j - 1)', null, 'The same question with one index fewer to ask: this call stands in for a loop.'),
-            section(RECURSION_SOURCE, 'rc-take', 'Or it leaves from j', 'if j + nums[j] >= i', 'return best', 'If j can land on i: the fewest jumps to j, plus one. Keep the cheaper.'),
-            section(RECURSION_SOURCE, 'rc-ask', 'Ask for the last index', 'def min_jumps_recursive(', 'return fewest(nums, n - 1, n - 2)', 'The fewest jumps to the last index, with every earlier index allowed to make the last jump.'),
-            section(RECURSION_SOURCE, 'rc-forward', 'The same recursion, read forward', 'def fewest_forward(', 'return fewest_forward(nums, 0, nums[0])', 'Not traced here. It asks for the fewest jumps from index i to the last index, so it starts on index 0 and tries each first jump. It gives the same answers and repeats the same work.'),
-            section(RECURSION_SOURCE, 'rc-memo', 'The first recursion, with a memo', 'def fewest_memo(', 'return fewest_memo(nums, n - 1, n - 2, {})', 'Not traced here. The same calls as fewest, but the fewest jumps to each index is kept in memo the first time it is worked out and read back after that.')],
-        annotations: [doc('fewest', '`fewest(nums, i, j)`: the fewest jumps that reach index `i`, when the last jump leaves from index `j` or an earlier one. It remembers nothing between calls.'),
-            doc('min_jumps_recursive', '`min_jumps_recursive(nums)`: the fewest jumps from index 0 to the last index, by pure recursion. O(2ⁿ) time in the worst case, O(n) space.'), NUMS_DOC,
-            doc('i', 'The index asked about.'), doc('j', 'The latest index still allowed to make the last jump to `i`.'), doc('best', 'The fewest jumps to `i` found so far, in this call.'),
-            docExpr(RECURSION_SOURCE, 'best = fewest(nums, i, j - 1)', 'fewest(nums, i, j - 1)', 'The same index `i`, with one index fewer to ask. A loop over `j` would do this; here a call does.'),
+            section(RECURSION_SOURCE, 'rc-base', 'Index 0: we start there', 'def fewest(', 'return 0', 'Index 0 costs 0 jumps.'),
+            section(RECURSION_SOURCE, 'rc-each', 'Ask every earlier index', 'best = len(nums)', 'best = min(best, fewest(nums, j) + 1)', 'best starts above any real answer; each j that can land on i offers the fewest jumps to j, plus one, worked out by a new call.'),
+            section(RECURSION_SOURCE, 'rc-return', 'Hand back the cheapest', 'return best', null, 'The fewest jumps to i goes back to the call that asked, and is not kept.'),
+            section(RECURSION_SOURCE, 'rc-ask', 'Ask for the last index', 'def min_jumps_recursive(', 'return fewest(nums, n - 1)', 'The fewest jumps to the last index.'),
+            section(RECURSION_SOURCE, 'rc-memo', 'The same recursion, with a memo', 'def fewest_memo(', 'return fewest_memo(nums, n - 1, {})', 'Not traced here. The same calls as fewest, but the fewest jumps to each index is kept in memo the first time it is worked out and read back after that.')],
+        annotations: [doc('fewest', '`fewest(nums, i)`: the fewest jumps that reach index `i`. It remembers nothing between calls.'),
+            doc('min_jumps_recursive', '`min_jumps_recursive(nums)`: the fewest jumps from index 0 to the last index, by recursion. O(2ⁿ) time in the worst case, O(n) space.'), NUMS_DOC,
+            doc('i', 'The index asked about.'), doc('j', 'An earlier index, asked whether it can make the last jump to `i`.'), doc('best', 'The fewest jumps to `i` found so far, in this call.'),
+            docExpr(RECURSION_SOURCE, 'for j in range(i)', 'range(i)', 'Every earlier index: the last jump to `i` leaves from one of them.'),
             docExpr(RECURSION_SOURCE, 'if j + nums[j] >= i', 'j + nums[j] >= i', 'The farthest a jump from `j` lands is `j + nums[j]`. If that is at or past `i`, a (maybe shorter) jump from `j` lands exactly on `i`.'),
-            docExpr(RECURSION_SOURCE, 'best = min(best, fewest(', 'fewest(nums, j, j - 1) + 1', 'The fewest jumps to `j`, worked out by a whole new chain of calls even when it was worked out before, plus the one jump from `j` to `i`.')],
+            docExpr(RECURSION_SOURCE, 'best = min(best, fewest(', 'fewest(nums, j) + 1', 'The fewest jumps to `j`, worked out by a whole new chain of calls even when it was worked out before, plus the one jump from `j` to `i`.')],
         elements: c => [
             array('nums', 'nums', [-4.5, 1.8, 0], c('nums'), { highlightExpr: `${c('land')} >= 0 and idx >= ${c('j')} and idx <= ${c('land')}`,
                 colorExpr: `${c('hit')} == 1 and idx == ${c('i')} ? '${TEAL}' : ''`,
@@ -153,7 +137,7 @@ const jumpGame = (() => {
     };
 
     const dp: Part = {
-        id: 'leap-1', title: `Leap 1: ${plan.leaps[0]!.title.toLowerCase()}`, description: 'Only n different answers exist, one per index: store each in dp[i], filling from left to right. The calls become a loop and a lookup. O(n²).',
+        id: 'leap-1', title: `Leap 1: ${plan.leaps[0]!.title.toLowerCase()}`, description: 'Only n different answers exist, one per index: store each in dp[i], filling from left to right. The recursion\'s body becomes a loop over i, and each call a lookup. O(n²).',
         source: DP_SOURCE, file: 'v2_table.py', structure: ILL.dp, trace: dpTrace(NUMS), prompt: leapPrompt(plan.leaps[0]!, 1),
         sections: [
             section(DP_SOURCE, 'dp-table', 'The table: dp[i] = fewest jumps to i', 'def min_jumps_table(', 'dp = [0] * n', 'One entry per index; dp[0] = 0 because we start there.'),
@@ -163,8 +147,8 @@ const jumpGame = (() => {
         annotations: [doc('min_jumps_table', '`min_jumps_table(nums)`: the fewest jumps from index 0 to the last index, by filling a table. O(n²) time, O(n) space.'), NUMS_DOC,
             doc('dp', '`dp[i]`: the fewest jumps that reach index i.'), doc('i', 'The index whose dp entry is being filled.'), doc('j', 'An earlier index, asked whether it can jump to i.'), doc('best', 'The fewest jumps to i found so far.'),
             docExpr(DP_SOURCE, 'if j + nums[j] >= i', 'j + nums[j] >= i', 'The same test as in the recursion: can a jump from `j` land on `i`?'),
-            docExpr(DP_SOURCE, 'best = min(best, dp[j] + 1)', 'dp[j] + 1', 'Where the recursion made the call `fewest(nums, j, j - 1)`, this reads the stored answer: the fewest jumps to `j`, plus the one jump from `j` to `i`.'),
-            docExpr(DP_SOURCE, 'for j in range(i)', 'range(i)', 'Where the recursion stepped `j` down with a call each time, this is a loop over every earlier index.'),
+            docExpr(DP_SOURCE, 'best = min(best, dp[j] + 1)', 'dp[j] + 1', 'Where the recursion made the call `fewest(nums, j)`, this reads the stored answer: the fewest jumps to `j`, plus the one jump from `j` to `i`.'),
+            docExpr(DP_SOURCE, 'for j in range(i)', 'range(i)', 'The same loop over every earlier index as in the recursion.'),
             docExpr(DP_SOURCE, 'best = n', 'n', 'No answer needs `n` jumps (n − 1 is the most), so the first real candidate replaces it.')],
         elements: c => [
             keyLabel(c),
@@ -284,7 +268,7 @@ const jumpGame = (() => {
         source: GREEDY_SOURCE, file: 'final.py', structure: ILL.final, trace: reflectTrace(NUMS, tested),
         prompt: 'The closing step. The learner is asked six reflection questions, one per frame; they answer in the chat. For each: let them answer in their own words first, say what is right in it, and fill in what is missing, briefly. The answers: (1) the fewest jumps to an index depends only on that index, so there are only n different answers and none ever changes; stored once, every later ask is a lookup, and filling left to right has every needed answer ready; (2) breadth-first search was no faster, but it exposed layers, which have structure the table hides; (3) nums[i] is a maximum, so shortening a last jump reaches i − 1 in the same number of jumps, so distance never decreases and layers are unbroken runs; (4) a layer that is an interval is its two ends, and the next end is the largest i + nums[i] over it; (5) it builds exactly the breadth-first layers, and breadth-first layers are shortest distances; (6) any of: storing the answers of overlapping subproblems, turning a recurrence into a shortest-path problem, finding a monotone quantity, replacing a set by its boundary, merging nested loops whose index only moves forward. Ask for a concrete other problem.',
         sections: [section(GREEDY_SOURCE, 'fn-all', 'The final version', 'def min_jumps_one_pass(', 'return jumps', 'One pass: push reach on every index; at i == end count a jump and move end to reach.')],
-        annotations: [doc('min_jumps_one_pass', '`min_jumps_one_pass(nums)`: the final version, reached in five leaps from pure recursion.'), NUMS_DOC],
+        annotations: [doc('min_jumps_one_pass', '`min_jumps_one_pass(nums)`: the final version, reached in five leaps from plain recursion.'), NUMS_DOC],
         elements: c => [
             layered(c, {}),
             array('dp', 'dp', [-4.5, -0.8, 0], c('dp'), { color: VIOLET, colorExpr: shadeColor(c), highlightExpr: 'idx >= 0' }),
@@ -309,7 +293,7 @@ It does not start from the fast answer. It starts from a solution that is plainl
 | Step | Version | Time | Space |
 |---|---|---|---|
 | Prep | one decision: can a jump from j land on i | | |
-| Base solution | pure recursion: no loop, no table | O(2ⁿ) | O(n) |
+| Base solution | recursion: a call for each earlier index, no table | O(2ⁿ) | O(n) |
 | Leap 1 | fill a table | O(n²) | O(n) |
 | Leap 2 | breadth-first search | O(n²) | O(n) |
 | Leap 3 | layers as intervals | O(n) | O(1) |
@@ -321,15 +305,17 @@ Each leap step opens the same way, before any new code runs: what to look at in 
 
 ## The base solution
 
-\`fewest(nums, i, j)\` is the fewest jumps that reach index \`i\` when the last jump leaves from index \`j\` or an earlier one. It is written with calls only, no loop:
+\`fewest(nums, i)\` is the fewest jumps that reach index \`i\`:
 
-- Index 0 costs 0 jumps. With no earlier index left to ask (\`j < 0\`), the answer is "no way yet".
-- Otherwise the last jump leaves from before \`j\` (the same question with \`j − 1\`), or from \`j\` itself when \`j\` can land on \`i\`: the fewest jumps to \`j\`, plus one. Keep the cheaper.
+- Index 0 costs 0 jumps.
+- Otherwise the last jump leaves from some earlier index \`j\` that can land on \`i\`. Loop over every earlier \`j\`, and for each one that can, make a call for the fewest jumps to \`j\`, plus one. Keep the cheapest.
+
+It is the table of the next step with every \`dp[j]\` still a call.
 
 **Why it is correct.** The last jump of any way to reach \`i\` leaves from some earlier index that can reach \`i\`. Every earlier index gets its turn, so nothing is missed.
 
 **What it costs.** Nothing is remembered, so the fewest jumps to an index is worked out again every time it is needed. Here that is ${c0.calls} calls for ${n} numbers; in the worst case the calls double with each added number. The table needs ${c0.table} checks, and the final version makes ${c0.onePass} loop passes.`,
-        prompt: `A Progressive Algorithm Optimization scene on Jump Game II: ${plan.leaps.length} conceptual leaps from pure recursion (exponential) to an O(n) one-pass algorithm. The steps are: a prep step, the base solution, one step per leap (each opens with the question and the key points, then runs the improved code), and a closing compare-and-reflect step. The aim is that the learner could have found each improvement: prefer questions to explanations, give hints one level at a time, and separate what was observed on this one array from what is always true (and why). Follow the instructions of the step on screen.`,
+        prompt: `A Progressive Algorithm Optimization scene on Jump Game II: ${plan.leaps.length} conceptual leaps from plain recursion (exponential) to an O(n) one-pass algorithm. The steps are: a prep step, the base solution, one step per leap (each opens with the question and the key points, then runs the improved code), and a closing compare-and-reflect step. The aim is that the learner could have found each improvement: prefer questions to explanations, give hints one level at a time, and separate what was observed on this one array from what is always true (and why). Follow the instructions of the step on screen.`,
         parts: [prep, base, dp, bfs, interval, frontier, greedy, reflect],
     });
 })();
@@ -538,7 +524,7 @@ const TECHNIQUES: Record<string, { label: string; definition: string }> = {
 interface SceneGraph { scene: number; plan: Plan; problem: string; label: string; definition: string; versions: string[]; uses: Record<string, number[]> }
 const GRAPHS: SceneGraph[] = [
     { scene: 0, plan: JUMP_GAME_II, problem: 'dsa.jump-game-ii', label: 'Jump Game II', definition: 'Each value is the longest jump from its index, and the last index can be reached; what is the fewest jumps that get there?',
-        versions: ['Pure recursion (no loop, no table)', 'Jump table (dynamic programming)', 'Breadth-first search over jumps', 'Layers as intervals', 'Frontier: end and reach', 'One-pass greedy'],
+        versions: ['Recursion (no table)', 'Jump table (dynamic programming)', 'Breadth-first search over jumps', 'Layers as intervals', 'Frontier: end and reach', 'One-pass greedy'],
         uses: { 'dsa.recursion': [0], 'dsa.dynamic-programming': [1], 'dsa.bfs': [2, 3], 'dsa.greedy': [5] } },
     { scene: 1, plan: TRAPPING_RAIN_WATER, problem: 'dsa.trapping-rain-water', label: 'Trapping Rain Water', definition: 'Bars of given heights, one unit wide; how much water stays between them after rain?',
         versions: ['Two scans per bar', 'Running maxima in two tables', 'One table and a running maximum', 'Two pointers'],

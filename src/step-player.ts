@@ -3,7 +3,7 @@ import { state } from '/state.js';
 import { setSliderValue } from '/sliders.js';
 import { updateStepCaption } from '/overlay.js';
 import { createNarrator } from '/state-narrator.js';
-import { describeProblem, sceneHasCode } from '/describe-problem.js';
+import { DESCRIBE_PROBLEM, describeProblem, sceneHasCode } from '/describe-problem.js';
 import { presenterOn, presentQuestion, stopNarrating } from '/presenter.js';
 import type { Scene, StepPlayback } from '/types/lesson.js';
 
@@ -69,8 +69,11 @@ export function setupStepPlayer(): void {
         return `scene "${scene?.title??''}"${step?.title?`, step "${step.title}"`:''}${s?`, execution state ${playbackPosition(s.value,s.min,s.max).display}`:''}`;
     },()=>{
         // Narration turned on at a code scene's first state opens with the question: the problem is described there.
+        // With the presenter on, it is a narrating walk-through like every state's: it stays at the state and does
+        // not pause playback (a plain chat turn might answer with a walk-through of its own, which does).
         const s=slider(),first=opening;opening=false;
-        if(first&&s&&s.value<=s.min&&sceneHasCode())return describeProblem;
+        if(first&&s&&s.value<=s.min&&sceneHasCode())
+            return presenterOn()?()=>presentQuestion(DESCRIBE_PROBLEM.prompt,{narrating:true}).then(()=>true):describeProblem;
         // With the presenter on, each state is a short walk-through: pointed at, and written on the scratchpad.
         return presenterOn()?()=>presentQuestion(NARRATE_PRESENTING,{joinHistory:false,narrating:true}).then(()=>true):null;
     });

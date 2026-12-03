@@ -22,60 +22,43 @@ export const lineIn = (source: string) => (text: string): number => {
 /** The input every Jump Game II step runs on: the last index can be reached, in 3 jumps at the fewest. */
 export const NUMS = [2, 3, 1, 1, 2, 1, 4];
 
-// ── Jump Game II. Base solution: pure recursion (no loop, no table), exponential ──
+// ── Jump Game II. Base solution: recursion (a call for every earlier index that can jump), exponential ──
 
-export const RECURSION_SOURCE = `def fewest(nums, i, j):
+export const RECURSION_SOURCE = `def fewest(nums, i):
     if i == 0:
         return 0  # we start on index 0
-    if j < 0:
-        return len(nums)  # no index left to ask: more than any real answer
-    best = fewest(nums, i, j - 1)  # the best last jump from before j
-    if j + nums[j] >= i:  # a jump from j can land on i
-        best = min(best, fewest(nums, j, j - 1) + 1)
+    best = len(nums)  # more than any real answer
+    for j in range(i):
+        if j + nums[j] >= i:  # a jump from j can land on i
+            best = min(best, fewest(nums, j) + 1)
     return best
 
 def min_jumps_recursive(nums):
     n = len(nums)
-    return fewest(nums, n - 1, n - 2)
+    return fewest(nums, n - 1)
 
-# The same recursion read forward: the fewest jumps from index i to the last index.
-# step is the longest first jump still allowed.
-def fewest_forward(nums, i, step):
-    last = len(nums) - 1
-    if i == last:
-        return 0  # already on the last index
-    if step == 0:
-        return len(nums)  # no jump length left to try: more than any real answer
-    best = fewest_forward(nums, i, step - 1)  # the best first jump shorter than step
-    if i + step <= last:  # a jump of this length stays inside the list
-        best = min(best, fewest_forward(nums, i + step, nums[i + step]) + 1)
-    return best
-
-def min_jumps_forward(nums):
-    return fewest_forward(nums, 0, nums[0])
-
-# The first recursion with a memo: the fewest jumps to each index is worked out once.
-def fewest_memo(nums, i, j, memo):
+# The same recursion with a memo: the fewest jumps to each index is worked out once.
+def fewest_memo(nums, i, memo):
     if i == 0:
         return 0  # we start on index 0
-    if j < 0:
-        return len(nums)  # no index left to ask: more than any real answer
-    best = fewest_memo(nums, i, j - 1, memo)  # the best last jump from before j
-    if j + nums[j] >= i:  # a jump from j can land on i
-        if j not in memo:
-            memo[j] = fewest_memo(nums, j, j - 1, memo)  # the fewest jumps to j, kept
-        best = min(best, memo[j] + 1)
+    if i in memo:
+        return memo[i]  # worked out before: read it back
+    best = len(nums)  # more than any real answer
+    for j in range(i):
+        if j + nums[j] >= i:  # a jump from j can land on i
+            best = min(best, fewest_memo(nums, j, memo) + 1)
+    memo[i] = best  # keep it
     return best
 
 def min_jumps_memo(nums):
     n = len(nums)
-    return fewest_memo(nums, n - 1, n - 2, {})`;
+    return fewest_memo(nums, n - 1, {})`;
 
 /**
- * Pure recursion: fewest(i, j) is the fewest jumps to index i when the last jump leaves from index j or an earlier
- * one. Nothing is remembered. Per frame: nums, asked (how many times "the fewest jumps to index x" was asked), i and
- * j (−1 unset), land (j + nums[j]; −1), hit (1 when j reaches i, 0 not, −1 not asked), calls and depth (calls made;
- * calls in progress), and label texts.
+ * Recursion: fewest(i) is the fewest jumps to index i, from a loop over the earlier indices and a call for each one
+ * that can jump to i. It is the table of the next step with every dp[j] still a call. Nothing is remembered. Per
+ * frame: nums, asked (how many times "the fewest jumps to index x" was asked), i and j (−1 unset), land (j + nums[j];
+ * −1), hit (1 when j reaches i, 0 not, −1 not asked), calls and depth (calls made; calls in progress), and label texts.
  */
 export function recursionTrace(nums: number[]) {
     const L = lineIn(RECURSION_SOURCE), n = nums.length;
@@ -84,42 +67,39 @@ export function recursionTrace(nums: number[]) {
     const { trace, emit } = recorder(v);
     const none = (x: number) => (x === n ? 'none yet' : `${x}`);
     emit(L('def min_jumps_recursive('), `nums[i] is the longest jump allowed from index i, and the last index can be reached. The question: the fewest jumps from index 0 to index ${n - 1}. The plainest correct idea: the last jump to an index i leaves from some earlier index j that can reach i, so the fewest jumps to i is one more than the fewest jumps to the best such j.`);
-    emit(L('return fewest(nums, n - 1, n - 2)'), `Ask for the last index: fewest(nums, ${n - 1}, ${n - 2}) means "the fewest jumps to index ${n - 1}, when the last jump leaves from index ${n - 2} or an earlier one".`);
-    const fewest = (i: number, j: number, depth: number): number => {
-        v.calls++;
-        const fresh = i === 0 || j === i - 1;
-        if (fresh) v.asked[i]!++;
-        const times = v.asked[i]!, again = fresh && times > 1 ? ` This is time ${times} that the fewest jumps to index ${i} is asked for, and it is worked out from scratch again.` : '';
-        const here = { i, j, land: -1, hit: -1, depth, callText: `fewest(nums, ${i}, ${j})`, cmpText: 'j + nums[j] >= i: —', bestText: 'best: —', callsText: `calls = ${v.calls}`, depthText: `calls in progress = ${depth}` };
+    emit(L('return fewest(nums, n - 1)'), `Ask for the last index: fewest(nums, ${n - 1}) means "the fewest jumps to index ${n - 1}".`);
+    const fewest = (i: number, depth: number): number => {
+        v.calls++; v.asked[i]!++;
+        const times = v.asked[i]!, again = times > 1 ? ` This is time ${times} that the fewest jumps to index ${i} is asked for, and it is worked out from scratch again.` : '';
+        const here = { i, j: -1, land: -1, hit: -1, depth, callText: `fewest(nums, ${i})`, cmpText: 'j + nums[j] >= i: —', bestText: 'best: —', callsText: `calls = ${v.calls}`, depthText: `calls in progress = ${depth}` };
+        Object.assign(v, here);
         if (i === 0) {
-            Object.assign(v, here, { j: -1 });
             emit(L('return 0'), `The fewest jumps to index 0: we start there, so 0.${again}`);
             return 0;
         }
-        if (j < 0) {
-            Object.assign(v, here, { bestText: `best = ${n}` });
-            emit(L('return len(nums)'), `No index is left to ask about index ${i}: ${n} stands for "no way yet", more than any real answer.`);
-            return n;
+        emit(L('def fewest('), `A question: the fewest jumps to index ${i}. Every earlier index, from 0 to ${i - 1}, is asked whether it can make the last jump.${again}`);
+        let best = n;
+        Object.assign(v, { bestText: `best = ${n}` });
+        emit(L('best = len(nums)'), `best starts at ${n}, more than any real answer, so the first index that reaches ${i} replaces it.`);
+        for (let j = 0; j < i; j++) {
+            const land = j + nums[j]!, hit = land >= i;
+            const mine = { ...here, j, land, callsText: `calls = ${v.calls}`, cmpText: `${j} + ${nums[j]} >= ${i}: ${hit ? 'True' : 'False'}` };
+            Object.assign(v, mine, { hit: hit ? 1 : 0, bestText: `best = ${best}` });
+            emit(L('if j + nums[j] >= i'), hit ? `Index ${j}: a jump from it reaches as far as ${land}, so it can land on ${i}. How few jumps reach ${j}? Ask: a new call.` : `Index ${j}: a jump from it reaches only as far as ${land}, not ${i}. best stays ${none(best)}.`);
+            if (hit) {
+                const sub = fewest(j, depth + 1), old = best;
+                best = Math.min(old, sub + 1);
+                Object.assign(v, mine, { hit: 1, callsText: `calls = ${v.calls}`, bestText: `best = min(${old}, ${sub} + 1) = ${best}` });
+                emit(L('best = min(best, fewest('), `Back at index ${i}: index ${j} costs ${sub}, and one more jump lands on ${i}: ${sub + 1}. ${best < old ? `Better than ${none(old)}.` : `No better than ${old}.`}`);
+            }
         }
-        if (fresh) {
-            Object.assign(v, here);
-            emit(L('def fewest('), `A question: the fewest jumps to index ${i}. Each earlier index, from ${i - 1} down to 0, gets one call that asks whether it can make the last jump.${again}`);
-        }
-        let best = fewest(i, j - 1, depth + 1);
-        const land = j + nums[j]!, hit = land >= i, mine = { ...here, land, callsText: `calls = ${v.calls}`, cmpText: `${j} + ${nums[j]} >= ${i}: ${hit ? 'True' : 'False'}` };
-        Object.assign(v, mine, { hit: hit ? 1 : 0, bestText: `best = ${best}` });
-        emit(L('if j + nums[j] >= i'), hit ? `Index ${j}: a jump from it reaches as far as ${land}, so it can land on ${i}. How few jumps reach ${j}? Ask.` : `Index ${j}: a jump from it reaches only as far as ${land}, not ${i}. best stays ${none(best)}.`);
-        if (hit) {
-            const sub = fewest(j, j - 1, depth + 1), old = best;
-            best = Math.min(old, sub + 1);
-            Object.assign(v, mine, { hit: 1, callsText: `calls = ${v.calls}`, bestText: `best = min(${old}, ${sub} + 1) = ${best}` });
-            emit(L('best = min(best, fewest('), `Back at index ${i}: index ${j} costs ${sub}, and one more jump lands on ${i}: ${sub + 1}. ${best < old ? `Better than ${none(old)}.` : `No better than ${old}.`}`);
-        }
+        Object.assign(v, here, { callsText: `calls = ${v.calls}`, bestText: `fewest to ${i} = ${best}` });
+        emit(L('return best'), `The fewest jumps to index ${i} is ${best}. It is handed back to the call that asked, and forgotten.`);
         return best;
     };
-    const answer = fewest(n - 1, n - 2, 1);
+    const answer = fewest(n - 1, 1);
     Object.assign(v, { i: -1, j: -1, land: -1, hit: -1, depth: 0, callText: 'call: —', cmpText: 'j + nums[j] >= i: —', bestText: `answer = ${answer}`, depthText: 'calls in progress = 0' });
-    emit(L('return fewest(nums, n - 1, n - 2)'), `The answer is ${answer}. It took ${v.calls} calls for ${n} ${n === 1 ? 'index' : 'indices'}: the fewest jumps to index 0 alone was asked for ${v.asked[0]} time${v.asked[0] === 1 ? '' : 's'} (the row "asked" counts them). Each index has ONE answer, yet it is worked out again every time it is needed. In the worst case the calls double with every added number: O(2ⁿ) time. The space is O(n), for the calls in progress.`, 'Done');
+    emit(L('return fewest(nums, n - 1)'), `The answer is ${answer}. It took ${v.calls} calls for ${n} ${n === 1 ? 'index' : 'indices'}: the fewest jumps to index 0 alone was asked for ${v.asked[0]} time${v.asked[0] === 1 ? '' : 's'} (the row "asked" counts them). Each index has ONE answer, yet it is worked out again every time it is needed. In the worst case the calls double with every added number: O(2ⁿ) time. The space is O(n), for the calls in progress.`, 'Done');
     return trace;
 }
 
@@ -150,11 +130,11 @@ export function dpTrace(nums: number[]) {
     emit(top, `The recursion made ${rec.calls} calls for ${n} ${n === 1 ? 'index' : 'indices'}, and asked for the fewest jumps to index 0 alone ${asked0} time${asked0 === 1 ? '' : 's'}. Before any new code, look at those repeats.`);
     emit(top, 'The question for this leap: The recursion asks for the fewest jumps to the same index again and again. Can the answer ever be different?');
     v.keyText = 'key point: one answer per index';
-    emit(top, 'Key point 1: no. fewest(nums, j, j − 1), the fewest jumps to index j, depends on j and nothing else. So there are only n different answers, one per index, however many times each is asked for.');
+    emit(top, 'Key point 1: no. fewest(nums, j), the fewest jumps to index j, depends on j and nothing else. So there are only n different answers, one per index, however many times each is asked for.');
     v.keyText = 'key point: work it out once, store it';
-    emit(top, 'Key point 2: so work each answer out once and store it: dp[j] holds the fewest jumps that reach index j. The call fewest(nums, j, j − 1) becomes the lookup dp[j].');
-    v.keyText = 'key point: the calls down j are a loop';
-    emit(top, 'Key point 3: the calls that step j down to 0 are a loop over j. And a question about i only needs answers for EARLIER indices, so fill dp from left to right: every answer i needs is already stored. The new code keeps the same test and the same min.');
+    emit(top, 'Key point 2: so work each answer out once and store it: dp[j] holds the fewest jumps that reach index j. The call fewest(nums, j) becomes the lookup dp[j].');
+    v.keyText = 'key point: fill from left to right';
+    emit(top, 'Key point 3: a question about i only needs answers for EARLIER indices, so fill dp from left to right: every answer i needs is already stored. The body of fewest becomes the body of a loop over i, with the same loop over j, the same test and the same min; only the call is now a lookup.');
     emit(L('n = len(nums)'), 'The same rule as the recursion: the fewest jumps to i is one more than the cheapest earlier index that can jump to i.');
     v.done = 1;
     emit(L('dp = [0] * n'), 'dp[i] will hold the fewest jumps that reach index i. dp[0] = 0 is already right: we start there.');
