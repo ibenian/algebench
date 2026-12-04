@@ -957,8 +957,20 @@ const ID = /^[A-Za-z_][\w-]{0,39}$/;
 /** Every kind of the diagram language can be drawn in an animation; those without operations of their own (a box, a
  *  group) change by set_values and are pointed at by the attention actions (highlight, compare, note, show, hide). */
 const KINDS = new Set<string>(SHAPE_KINDS);
-const text = (v: unknown, cap = ANIM_LIMITS.text) => typeof v === 'string' || typeof v === 'number' ? String(v).trim().slice(0, cap) : '';
-const list = (v: unknown) => typeof v === 'string' ? splitTop(v).map(x => x.slice(0, ANIM_LIMITS.text)).filter(x => x !== '').slice(0, ANIM_LIMITS.items) : [];
+/** A model's text as drawn: shapes show plain text (and `$…$` TeX), so Markdown escapes it writes out of habit
+ *  (`sol\\_duvar`, `a \\* b`) lose their backslash. Inside `$…$` they stay: `\\_` is TeX there. */
+export function plainText(s: string): string {
+    return s.includes('\\') ? s.split(/(\$[^$]*\$)/).map((part, i) => i % 2 ? part : part.replace(/\\([_*#`~|<>[\]])/g, '$1')).join('') : s;
+}
+/** Every string of a shape the model wrote whole (its `spec`), made plain. */
+function plainDeep<T>(v: T): T {
+    if (typeof v === 'string') return plainText(v) as T;
+    if (Array.isArray(v)) return v.map(plainDeep) as T;
+    if (isObj(v)) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, plainDeep(x)])) as T;
+    return v;
+}
+const text = (v: unknown, cap = ANIM_LIMITS.text) => typeof v === 'string' || typeof v === 'number' ? plainText(String(v).trim()).slice(0, cap) : '';
+const list = (v: unknown) => typeof v === 'string' ? splitTop(v).map(x => plainText(x).slice(0, ANIM_LIMITS.text)).filter(x => x !== '').slice(0, ANIM_LIMITS.items) : [];
 const int = (v: unknown) => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v < 1000 ? v : null;
 
 /** A shape of the lesson's own diagram, by id, copied (never shared): the source is never touched. */
@@ -982,7 +994,7 @@ export function animationFromExpert(out: {title?: string; layout?: string; shape
         // A shape written whole, as the diagram language's JSON (any kind): taken as it is, under its id.
         let spec: Raw | null = null;
         if (typeof sh.spec === 'string' && sh.spec.trim()) {
-            try { const j = JSON.parse(sh.spec.trim().replace(/^```(?:json)?\s*|\s*```$/g, ''));if (isObj(j)) spec = j; } catch { problems.push(`${where}: its spec is not JSON`); }
+            try { const j = JSON.parse(sh.spec.trim().replace(/^```(?:json)?\s*|\s*```$/g, ''));if (isObj(j)) spec = plainDeep(j); } catch { problems.push(`${where}: its spec is not JSON`); }
         }
         const base = sh.reuse ? sourceShape(source, sh.reuse) : spec;
         if (sh.reuse && !base) problems.push(`${where}: no shape "${sh.reuse}" in the lesson's diagram to reuse`);

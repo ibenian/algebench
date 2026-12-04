@@ -29198,8 +29198,20 @@ var ID = /^[A-Za-z_][\w-]{0,39}$/;
 /** Every kind of the diagram language can be drawn in an animation; those without operations of their own (a box, a
 *  group) change by set_values and are pointed at by the attention actions (highlight, compare, note, show, hide). */
 var KINDS$1 = new Set(KINDS$2);
-var text = (v, cap = ANIM_LIMITS.text) => typeof v === "string" || typeof v === "number" ? String(v).trim().slice(0, cap) : "";
-var list$1 = (v) => typeof v === "string" ? splitTop(v).map((x) => x.slice(0, ANIM_LIMITS.text)).filter((x) => x !== "").slice(0, ANIM_LIMITS.items) : [];
+/** A model's text as drawn: shapes show plain text (and `$…$` TeX), so Markdown escapes it writes out of habit
+*  (`sol\\_duvar`, `a \\* b`) lose their backslash. Inside `$…$` they stay: `\\_` is TeX there. */
+function plainText(s) {
+	return s.includes("\\") ? s.split(/(\$[^$]*\$)/).map((part, i) => i % 2 ? part : part.replace(/\\([_*#`~|<>[\]])/g, "$1")).join("") : s;
+}
+/** Every string of a shape the model wrote whole (its `spec`), made plain. */
+function plainDeep(v) {
+	if (typeof v === "string") return plainText(v);
+	if (Array.isArray(v)) return v.map(plainDeep);
+	if (isObj$2(v)) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, plainDeep(x)]));
+	return v;
+}
+var text = (v, cap = ANIM_LIMITS.text) => typeof v === "string" || typeof v === "number" ? plainText(String(v).trim()).slice(0, cap) : "";
+var list$1 = (v) => typeof v === "string" ? splitTop(v).map((x) => plainText(x).slice(0, ANIM_LIMITS.text)).filter((x) => x !== "").slice(0, ANIM_LIMITS.items) : [];
 var int = (v) => typeof v === "number" && Number.isInteger(v) && v >= 0 && v < 1e3 ? v : null;
 /** A shape of the lesson's own diagram, by id, copied (never shared): the source is never touched. */
 function sourceShape(source, id) {
@@ -29231,7 +29243,7 @@ function animationFromExpert(out, source, code) {
 		let spec = null;
 		if (typeof sh.spec === "string" && sh.spec.trim()) try {
 			const j = JSON.parse(sh.spec.trim().replace(/^```(?:json)?\s*|\s*```$/g, ""));
-			if (isObj$2(j)) spec = j;
+			if (isObj$2(j)) spec = plainDeep(j);
 		} catch {
 			problems.push(`${where}: its spec is not JSON`);
 		}

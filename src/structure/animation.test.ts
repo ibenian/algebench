@@ -288,3 +288,17 @@ test('every kind of the diagram language can be drawn: a matrix from its fields,
     const n = normalizeDiagram(plan.frames.at(-1)!.diagram);
     assert.equal(n.problems.length, 0, n.problems.join('; '));
 });
+
+test("a model's Markdown escapes are dropped from what a shape shows, but kept inside TeX", async () => {
+    const { plainText, animationFromExpert: fromExpert } = await import('/structure/animation.js');
+    assert.equal(plainText('su = min(sol\\_duvar, sağ\\_duvar) − h'), 'su = min(sol_duvar, sağ_duvar) − h');
+    assert.equal(plainText('a \\* b, $x\\_1$'), 'a * b, $x\\_1$');
+    assert.equal(plainText('C:\\path'), 'C:\\path');
+    const {animation} = fromExpert({shapes: [
+        {id: 'f', kind: 'box', values: 'su = min(sol\\_duvar, sağ\\_duvar) − h'},
+        {id: 'g', spec: JSON.stringify({kind: 'box', title: 'left\\_max'})},
+    ] as never[], steps: [{say: 'sol\\_duvar is the left wall'}] as never[]});
+    const json = JSON.stringify(animation);
+    assert.ok(!json.includes('\\\\_'), json);
+    assert.ok(json.includes('sol_duvar') && json.includes('left_max'));
+});
