@@ -5,10 +5,12 @@
 // to stdout; build.py formats and writes it.
 import { JUMP_GAME_II, TRAPPING_RAIN_WATER } from './plan.js';
 import type { Leap, Plan } from './plan.js';
+import { MAXIMUM_SUBARRAY } from './max-subarray-plan.js';
 import { codeDerivations } from './derivations.js';
 import type { Json } from './kit.js';
 import { jumpGame } from './jump-scene.js';
 import { rainWater } from './rain-scene.js';
+import { maxSubarray } from './max-subarray-scene.js';
 import { longestSubstring, LONGEST_SUBSTRING } from './longest-substring-scene.js';
 import { lis } from './lis-scene.js';
 import { LONGEST_INCREASING_SUBSEQUENCE } from './lis-plan.js';
@@ -37,6 +39,9 @@ const PROBLEMS: { built: { scene: Json; files: Json[] }; graph: SceneGraph }[] =
     { built: rainWater, graph: { plan: TRAPPING_RAIN_WATER, problem: 'dsa.trapping-rain-water', label: 'Trapping Rain Water', definition: 'Bars of given heights, one unit wide; how much water stays between them after rain?',
         versions: ['Two scans per bar', 'Running maxima in two tables', 'One table and a running maximum', 'Two pointers'],
         uses: { 'dsa.prefix-sum': [1, 2], 'dsa.dynamic-programming': [1], 'dsa.two-pointers': [3] } } },
+    { built: maxSubarray, graph: { plan: MAXIMUM_SUBARRAY, problem: 'dsa.maximum-subarray', label: 'Maximum Subarray', definition: 'A list of numbers, some negative; what is the largest sum of a run of neighbours, at least one number long?',
+        versions: ['Every subarray summed from scratch', 'A running sum per start', 'Prefix minus the lowest prefix', "Kadane's algorithm"],
+        uses: { 'dsa.prefix-sum': [1, 2], 'dsa.dynamic-programming': [3], 'dsa.greedy': [3] } } },
     { built: longestSubstring, graph: { plan: LONGEST_SUBSTRING, problem: 'dsa.longest-substring-without-repeats', label: 'Longest Substring Without Repeating Characters', definition: 'Given a string, how long is the longest run of neighbouring characters in which no character appears twice?',
         versions: ['Check every substring', 'Grow each start to its first repeat', 'Sliding window', 'Sliding window with a last-index map'],
         uses: { 'dsa.sliding-window': [2, 3], 'dsa.hash-map': [3] },
