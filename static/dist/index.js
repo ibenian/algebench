@@ -27428,6 +27428,14 @@ var NOTEBOOK_CAPTURE_EVENT = "algebench:notebookcapture";
 function contributeToNotebook(cell) {
 	window.dispatchEvent(new CustomEvent(NOTEBOOK_CAPTURE_EVENT, { detail: { cell } }));
 }
+/** Several cells at once, appended in order; then the Notebook tab, at the first of them. Resolves to how many were
+*  added. */
+function contributeAllToNotebook(cells) {
+	return new Promise((done) => window.dispatchEvent(new CustomEvent(NOTEBOOK_CAPTURE_EVENT, { detail: {
+		cells,
+		done
+	} })));
+}
 /** The 📓 icon the capture buttons share. */
 var NOTEBOOK_ICON = "<svg viewBox=\"0 0 16 16\" width=\"14\" height=\"14\" aria-hidden=\"true\"><path d=\"M4 2.5h7.5a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.4\"/><path d=\"M4 2.5v11M2.5 5h3M2.5 8h3M2.5 11h3\" stroke=\"currentColor\" stroke-width=\"1.4\" fill=\"none\"/></svg>";
 //#endregion
@@ -35168,6 +35176,39 @@ function setupCodePanel() {
 	refresh();
 }
 //#endregion
+//#region src/step-visuals.ts
+/** The code file a step shows: its own codeRef, else its scene's (as the Code panel follows it). Step -1: the scene's. */
+function stepCodeFile(spec, sceneIdx, stepIdx) {
+	const scene = spec.scenes?.[sceneIdx];
+	const file = scene?.steps?.[stepIdx]?.codeRef?.file ?? scene?.codeRef?.file;
+	return file ? spec.codeFiles?.find((f) => f.id === file) ?? null : null;
+}
+/** A scene's visualizations of one kind, in lesson order (the scene's own code file, then each step's), each once:
+*  a file several steps show, or one drawn twice under two names, counts once, from the first step that shows it. */
+function sceneVisuals(spec, sceneIdx, kind) {
+	const steps = spec.scenes?.[sceneIdx]?.steps?.length ?? 0, seen = /* @__PURE__ */ new Set(), out = [];
+	for (let j = -1; j < steps; j++) {
+		const file = stepCodeFile(spec, sceneIdx, j), diagram = file?.[kind];
+		if (!file || !diagram) continue;
+		const key = JSON.stringify(diagram);
+		if (seen.has(key)) continue;
+		let step = j;
+		if (j < 0) {
+			for (let k = 0; k < steps; k++) if (stepCodeFile(spec, sceneIdx, k) === file) {
+				step = k;
+				break;
+			}
+		}
+		seen.add(key);
+		out.push({
+			diagram,
+			path: file.path,
+			step
+		});
+	}
+	return out;
+}
+//#endregion
 //#region src/step-preview.ts
 var KINDS = [{
 	kind: "recipe",
@@ -35178,12 +35219,6 @@ var KINDS = [{
 	icon: ILLUSTRATION_ICON,
 	name: "Illustration"
 }];
-/** The code file a step shows: its own codeRef, else its scene's (as the Code panel follows it). */
-function stepCodeFile(spec, sceneIdx, stepIdx) {
-	const scene = spec.scenes?.[sceneIdx];
-	const file = scene?.steps?.[stepIdx]?.codeRef?.file ?? scene?.codeRef?.file;
-	return file ? spec.codeFiles?.find((f) => f.id === file) ?? null : null;
-}
 /** The visualizations a step's code file has, in the order their icons show. */
 function stepPreviews(spec, sceneIdx, stepIdx) {
 	const file = stepCodeFile(spec, sceneIdx, stepIdx);
@@ -35300,6 +35335,122 @@ function stepPreviewIcons(spec, sceneIdx, stepIdx, navigate) {
 	return wrap;
 }
 //#endregion
+//#region src/scene-actions.ts
+/** A scene's visualizations of one kind as notebook cells: snapshots, titled as the Code panel titles them, each
+*  pointing back to its step and code file. */
+function visualCells(spec, sceneIdx, kind) {
+	return sceneVisuals(spec, sceneIdx, kind).map((v) => {
+		const title = String(v.diagram.title ?? v.path);
+		return {
+			type: "diagram",
+			title: kind === "recipe" ? `Algorithm Recipe: ${title}` : title,
+			diagram: structuredClone(v.diagram),
+			source: {
+				scene: sceneIdx,
+				step: v.step,
+				code: { path: v.path }
+			}
+		};
+	});
+}
+var addAll = (kind, one, many) => ({
+	label: `Add All ${many[0].toUpperCase()}${many.slice(1)} to Notebook`,
+	applies: (spec, i) => sceneVisuals(spec, i, kind).length > 0,
+	run: async (spec, i) => {
+		const n = await contributeAllToNotebook(visualCells(spec, i, kind));
+		return n ? `Added ${n} ${n === 1 ? one : many} to the notebook` : "Nothing was added to the notebook";
+	}
+});
+var SCENE_ACTIONS = [addAll("recipe", "recipe", "recipes"), addAll("structure", "illustration", "illustrations")];
+var menu = null;
+var toast = null;
+var toastTimer = 0;
+var openFor = null;
+function closeMenu() {
+	if (menu) menu.hidden = true;
+	openFor?.setAttribute("aria-expanded", "false");
+	openFor = null;
+}
+function confirm(at, text) {
+	if (!toast) {
+		toast = document.createElement("div");
+		toast.className = "scene-actions-toast";
+		toast.setAttribute("role", "status");
+		document.body.append(toast);
+	}
+	toast.textContent = text;
+	const r = at.getBoundingClientRect();
+	toast.style.top = `${r.bottom + 6}px`;
+	toast.style.left = `${Math.max(8, r.right - 8)}px`;
+	toast.classList.remove("show");
+	toast.offsetWidth;
+	toast.classList.add("show");
+	clearTimeout(toastTimer);
+	toastTimer = window.setTimeout(() => toast?.classList.remove("show"), 2400);
+}
+function openMenu(btn, actions, spec, sceneIdx) {
+	if (!menu) {
+		menu = document.createElement("div");
+		menu.className = "scene-actions-menu";
+		menu.setAttribute("role", "menu");
+		menu.hidden = true;
+		document.body.append(menu);
+		document.addEventListener("click", (e) => {
+			if (openFor && !menu.contains(e.target) && !openFor.contains(e.target)) closeMenu();
+		});
+		document.addEventListener("keydown", (e) => {
+			if (e.key === "Escape" && openFor) {
+				const b = openFor;
+				closeMenu();
+				b.focus();
+			}
+		});
+		window.addEventListener("resize", closeMenu);
+	}
+	menu.replaceChildren(...actions.map((a) => {
+		const item = document.createElement("button");
+		item.type = "button";
+		item.className = "scene-actions-item";
+		item.setAttribute("role", "menuitem");
+		item.textContent = a.label;
+		item.addEventListener("click", (e) => {
+			e.stopPropagation();
+			closeMenu();
+			a.run(spec, sceneIdx).then((text) => confirm(btn, text), () => confirm(btn, "Could not add to the notebook"));
+		});
+		return item;
+	}));
+	openFor = btn;
+	btn.setAttribute("aria-expanded", "true");
+	menu.hidden = false;
+	const r = btn.getBoundingClientRect(), w = menu.offsetWidth, h = menu.offsetHeight, m = 8;
+	menu.style.left = `${Math.max(m, Math.min(window.innerWidth - w - m, r.right - w))}px`;
+	menu.style.top = `${r.bottom + 4 + h > window.innerHeight - m ? Math.max(m, r.top - 4 - h) : r.bottom + 4}px`;
+	menu.firstElementChild?.focus({ preventScroll: true });
+}
+/** ⋯ for a scene's title, or null when no action applies to the scene. */
+function sceneActionsButton(spec, sceneIdx) {
+	const actions = SCENE_ACTIONS.filter((a) => a.applies(spec, sceneIdx));
+	if (!actions.length) return null;
+	const btn = document.createElement("button");
+	btn.type = "button";
+	btn.className = "tree-scene-more";
+	btn.innerHTML = MORE_ICON;
+	btn.setAttribute("aria-label", "Scene actions");
+	btn.setAttribute("aria-haspopup", "menu");
+	btn.setAttribute("aria-expanded", "false");
+	btn.addEventListener("click", (e) => {
+		e.stopPropagation();
+		if (openFor === btn) closeMenu();
+		else openMenu(btn, actions, spec, sceneIdx);
+	});
+	return btn;
+}
+/** Closes the menu (the tree is being rebuilt). */
+function closeSceneActions() {
+	closeMenu();
+}
+//#endregion
 //#region src/context-browser.ts
 var contextState = state;
 var _navigateFn = null;
@@ -35310,6 +35461,7 @@ function buildSceneTree$1(spec) {
 	const tree = document.getElementById("scene-tree");
 	tree.innerHTML = "";
 	hidePreview();
+	closeSceneActions();
 	if (!spec || !spec.scenes) return;
 	spec.scenes.forEach((scene, i) => {
 		const sceneTitle = scene.title || "Scene " + (i + 1);
@@ -35318,15 +35470,17 @@ function buildSceneTree$1(spec) {
 		sceneDiv.dataset.sceneIdx = String(i);
 		const header = document.createElement("div");
 		header.className = "tree-scene-header";
-		header.title = sceneTitle;
 		const arrow = document.createElement("span");
 		arrow.className = "tree-scene-arrow";
 		arrow.textContent = "▶";
 		header.appendChild(arrow);
 		const title = document.createElement("span");
 		title.innerHTML = renderKaTeX$1(sceneTitle, false);
+		title.className = "tree-scene-title";
 		title.title = sceneTitle;
 		header.appendChild(title);
+		const more = sceneActionsButton(spec, i);
+		if (more) header.appendChild(more);
 		header.addEventListener("click", (e) => {
 			const rect = arrow.getBoundingClientRect();
 			if (e.clientX < rect.right + 4) sceneDiv.classList.toggle("expanded");
@@ -50332,11 +50486,24 @@ async function initNotebooks() {
 	} catch {}
 	if (id) active$2 = await store$1.get(id).catch(() => null);
 	window.addEventListener(NOTEBOOK_CAPTURE_EVENT, (e) => {
-		const cell = e.detail?.cell;
-		if (cell) addCell({
+		const d = e.detail;
+		const add = (cell) => addCell({
 			...cell,
 			source: currentSource(cell.source ?? {})
-		}).then(() => showNotebook());
+		});
+		if (d?.cell) add(d.cell).then(() => showNotebook());
+		if (d?.cells) (async () => {
+			let n = 0, first = "";
+			for (const c of d.cells) {
+				const cell = await add(c).catch(() => null);
+				if (cell) {
+					n++;
+					first ||= cell.id;
+				}
+			}
+			if (first) showNotebook(first);
+			d.done?.(n);
+		})();
 	});
 	emit();
 }
@@ -50433,6 +50600,11 @@ function currentSource(extra = {}) {
 			oz: void 0
 		};
 	} catch {}
+	if (view && extra.scene !== void 0) {
+		const maps = sceneMaps(state.lessonSpec);
+		view.sc = maps.sceneIds[extra.scene];
+		view.st = extra.step !== void 0 && extra.step >= 0 ? maps.stepIds[extra.scene]?.[extra.step] : void 0;
+	}
 	return {
 		lesson: lessonId(),
 		lessonTitle: lessonTitle() || void 0,
@@ -50856,8 +51028,9 @@ function animateCell(cellId) {
 function notebookContext() {
 	return active$2 ? notebookChatContext(active$2) : null;
 }
-function showNotebook() {
-	window.dispatchEvent(new CustomEvent(NOTEBOOK_SHOW_EVENT));
+/** Shows the Notebook tab; with `cell`, brought into view there. */
+function showNotebook(cell) {
+	window.dispatchEvent(new CustomEvent(NOTEBOOK_SHOW_EVENT, { detail: { cell } }));
 }
 /** The chat agent's `notebook` tool: the same operations the tab's buttons run. */
 /** An animation made now on `topic` (the structure-animation expert), over the diagram on screen if there is one. */
@@ -51161,7 +51334,8 @@ var SPEAKER_SVG = "<svg viewBox=\"0 0 24 24\" fill=\"currentColor\" width=\"13\"
 /** The notebook's own spoken words ("Question.", "Not quite.") in the learner's language: rendered once and kept. */
 var say = saidLines("nb", SPEECH_LINES);
 var READ_KEY = "algebench.notebookRead";
-/** The cells' font size, as the Code panel's: A− / the size (back to the default) / A+; kept per viewer. */
+/** The cells' font size, as the Code panel's: A− / the size (back to the default) / A+; kept per viewer. The cells'
+*  illustrations scale with it. */
 var FONT_KEY = "algebench.notebookFont";
 var FONT = 12;
 var FONT_MIN = 9;
@@ -51181,6 +51355,7 @@ function fontTools() {
 	]) b.setAttribute("aria-label", label);
 	const paint = () => {
 		root.style.setProperty("--nb-font", `${font}px`);
+		root.style.setProperty("--nb-zoom", String(font / FONT));
 		size.textContent = String(font);
 		down.disabled = font <= FONT_MIN;
 		up.disabled = font >= FONT_MAX;
@@ -51476,7 +51651,15 @@ function setupNotebook() {
 		window.addEventListener(NOTEBOOK_EVENT, paintBadge);
 		paintBadge();
 	}
-	window.addEventListener(NOTEBOOK_SHOW_EVENT, show$1);
+	window.addEventListener(NOTEBOOK_SHOW_EVENT, (e) => {
+		show$1();
+		const cell = e.detail?.cell;
+		if (cell) {
+			goTo = cell;
+			goToTries = 0;
+			goToPending();
+		}
+	});
 	window.addEventListener("algebench:voice", (e) => {
 		const owner = e.detail?.owner;
 		if (owner === "animation" && playingCard) return;
@@ -51586,6 +51769,7 @@ function paint$1() {
 	if (added) revealCell(added);
 	if (opening) atBottom = true;
 	if (atBottom) jumpToBottom();
+	goToPending();
 	paintSpeakButtons();
 	if (toRead.length) autoSpeak(toRead);
 	paintPending();
@@ -51794,13 +51978,33 @@ function drawCell(c, nb) {
 	}
 	return el;
 }
+/** A cell asked to be shown (showNotebook(cell)), kept until it is drawn and the list has its size: it wins over the
+*  start-at-the-end of a notebook that opens meanwhile. */
+var goTo = null;
+var goToTries = 0;
+function goToPending() {
+	if (!goTo) return;
+	requestAnimationFrame(() => requestAnimationFrame(() => {
+		if (!goTo) return;
+		if (list.clientHeight > 0 && list.querySelector(`.nb-cell[data-cell="${goTo}"]`)) {
+			const id = goTo;
+			goTo = null;
+			jumpToCell(id);
+		} else if (++goToTries < 60) goToPending();
+		else goTo = null;
+	}));
+}
 /** Bring a cell of the notebook into view, flashed so the eye finds it. */
 function jumpToCell(id) {
 	const el = document.querySelector(`.nb-cell[data-cell="${id}"]`);
 	if (!el) return;
+	atBottom = false;
+	bottomWatch?.disconnect();
+	bottomWatch = null;
+	const far = Math.abs(el.getBoundingClientRect().top - list.getBoundingClientRect().top) > 1.5 * list.clientHeight;
 	el.scrollIntoView({
 		block: "start",
-		behavior: "smooth"
+		behavior: far ? "auto" : "smooth"
 	});
 	el.classList.remove("nb-flash");
 	el.offsetWidth;

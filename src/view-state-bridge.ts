@@ -105,7 +105,7 @@ export function isApplyingViewState(): boolean {
 // builder mutates the lesson in place (applyBuildOps), so a cache keyed on
 // the object kept serving a replaced placeholder's ids until reload. The
 // work is a slugify per scene and step — trivial next to a navigation.
-function sceneMaps(lesson: LessonFormat | null | undefined): SceneMaps {
+export function sceneMaps(lesson: LessonFormat | null | undefined): SceneMaps {
     if (!lesson || !Array.isArray(lesson.scenes)) return { sceneIds: [], stepIds: [] };
     const sceneIds = buildIds(lesson.scenes, 'title');
     const stepIds = lesson.scenes.map((sc) => buildIds(sc.steps || [], 'title'));

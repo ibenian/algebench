@@ -182,7 +182,8 @@ const SPEAKER_SVG = '<svg viewBox="0 0 24 24" fill="currentColor" width="13" hei
 /** The notebook's own spoken words ("Question.", "Not quite.") in the learner's language: rendered once and kept. */
 const say = saidLines('nb', SPEECH_LINES);
 const READ_KEY = 'algebench.notebookRead';
-/** The cells' font size, as the Code panel's: A− / the size (back to the default) / A+; kept per viewer. */
+/** The cells' font size, as the Code panel's: A− / the size (back to the default) / A+; kept per viewer. The cells'
+ *  illustrations scale with it. */
 const FONT_KEY = 'algebench.notebookFont', FONT = 12, FONT_MIN = 9, FONT_MAX = 28;
 function fontTools(): HTMLElement {
     const wrap = h('span', 'code-font');
@@ -192,6 +193,8 @@ function fontTools(): HTMLElement {
     for (const [b, label] of [[down, 'Smaller text'], [size, 'Back to the default size'], [up, 'Larger text']] as const) b.setAttribute('aria-label', label);
     const paint = () => {
         root.style.setProperty('--nb-font', `${font}px`);
+        // Illustrations scale with the text (as the Code panel's zoom scales its own).
+        root.style.setProperty('--nb-zoom', String(font / FONT));
         size.textContent = String(font);
         down.disabled = font <= FONT_MIN;up.disabled = font >= FONT_MAX;
     };
@@ -451,7 +454,12 @@ export function setupNotebook(): void {
         window.addEventListener(NOTEBOOK_EVENT, paintBadge);
         paintBadge();
     }
-    window.addEventListener(NOTEBOOK_SHOW_EVENT, show);
+    window.addEventListener(NOTEBOOK_SHOW_EVENT, e => {
+        show();
+        // A cell to go to: once the tab has painted it.
+        const cell = (e as CustomEvent<{cell?: string}>).detail?.cell;
+        if (cell) {goTo = cell;goToTries = 0;goToPending();}
+    });
     // Another voice took the page (the chat, a walk-through, an animation): this run is over.
     window.addEventListener('algebench:voice', e => {
         const owner = (e as CustomEvent<{owner?: string}>).detail?.owner;
@@ -546,6 +554,7 @@ function paint(): void {
     // A notebook just opened starts at its end, where the last work is: a jump, not a glide.
     if (opening) atBottom = true;
     if (atBottom) jumpToBottom();
+    goToPending();
     paintSpeakButtons();
     if (toRead.length) autoSpeak(toRead);
     paintPending();
@@ -710,11 +719,29 @@ function drawCell(c: Cell, nb: Notebook): HTMLElement {
     return el;
 }
 
+/** A cell asked to be shown (showNotebook(cell)), kept until it is drawn and the list has its size: it wins over the
+ *  start-at-the-end of a notebook that opens meanwhile. */
+let goTo: string | null = null, goToTries = 0;
+function goToPending(): void {
+    if (!goTo) return;
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+        if (!goTo) return;
+        const ready = list.clientHeight > 0 && list.querySelector(`.nb-cell[data-cell="${goTo}"]`);
+        if (ready) {const id = goTo;goTo = null;jumpToCell(id);}
+        else if (++goToTries < 60) goToPending();
+        else goTo = null;
+    }));
+}
+
 /** Bring a cell of the notebook into view, flashed so the eye finds it. */
 function jumpToCell(id: string): void {
     const el = document.querySelector<HTMLElement>(`.nb-cell[data-cell="${id}"]`);
     if (!el) return;
-    el.scrollIntoView({block: 'start', behavior: 'smooth'});
+    // Going to this cell: no longer held at the notebook's end (a notebook just opened starts there).
+    atBottom = false;bottomWatch?.disconnect();bottomWatch = null;
+    // Near: glide there; far: jump, as a long smooth scroll only delays it (as revealCell).
+    const far = Math.abs(el.getBoundingClientRect().top - list.getBoundingClientRect().top) > 1.5 * list.clientHeight;
+    el.scrollIntoView({block: 'start', behavior: far ? 'auto' : 'smooth'});
     el.classList.remove('nb-flash');void el.offsetWidth;el.classList.add('nb-flash');
     window.setTimeout(() => el.classList.remove('nb-flash'), 1600);
 }

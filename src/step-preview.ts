@@ -7,26 +7,12 @@
 import { RECIPE_ICON, ILLUSTRATION_ICON } from '/icons.js';
 import { renderStructure } from '/structure/view.js';
 import { focusIllustration } from '/code-panel.js';
-
-export type PreviewKind = 'recipe' | 'structure';
-
-/** The slice of the lesson a preview reads: the step's code file, as the Code panel resolves it. */
-interface PreviewSpec {
-    codeFiles?: { id: string; path: string; structure?: unknown; recipe?: unknown }[];
-    scenes?: { codeRef?: { file?: string }; steps?: { codeRef?: { file?: string } }[] }[];
-}
+import { stepCodeFile, type PreviewKind, type PreviewSpec } from '/step-visuals.js';
 
 const KINDS: { kind: PreviewKind; icon: string; name: string }[] = [
     { kind: 'recipe', icon: RECIPE_ICON, name: 'Algorithm Recipe' },
     { kind: 'structure', icon: ILLUSTRATION_ICON, name: 'Illustration' },
 ];
-
-/** The code file a step shows: its own codeRef, else its scene's (as the Code panel follows it). */
-export function stepCodeFile(spec: PreviewSpec, sceneIdx: number, stepIdx: number) {
-    const scene = spec.scenes?.[sceneIdx];
-    const file = scene?.steps?.[stepIdx]?.codeRef?.file ?? scene?.codeRef?.file;
-    return file ? spec.codeFiles?.find(f => f.id === file) ?? null : null;
-}
 
 /** The visualizations a step's code file has, in the order their icons show. */
 export function stepPreviews(spec: PreviewSpec, sceneIdx: number, stepIdx: number): PreviewKind[] {

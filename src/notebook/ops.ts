@@ -7,9 +7,10 @@ import { invokeExpert } from '/expert-client.js';
 import { animationFromExpert, type Animation, type ExpertShape, type ExpertStep } from '/structure/animation.js';
 import { state } from '/state.js';
 import { lessonId, lessonTitle } from '/lesson-id.js';
-import { captureViewState, applyViewState } from '/view-state-bridge.js';
+import { captureViewState, applyViewState, sceneMaps } from '/view-state-bridge.js';
 import { pushView } from '/nav-history.js';
 import type { ViewState } from '/view-state.js';
+import type { LessonFormat } from '/types/lesson.js';
 import { activeKnowledgeView, knowledgeStore, loadGlobalKnowledge, openConcept } from '/graph-explorer/knowledge-app.js';
 import { revealCodeLines } from '/code-panel.js';
 import { shownAnimation } from '/structure/animation-present.js';
@@ -65,9 +66,17 @@ export async function initNotebooks(): Promise<void> {
     try { id = localStorage.getItem(ACTIVE_KEY); } catch { /* none */ }
     if (id) active = await store.get(id).catch(() => null);
     window.addEventListener(NOTEBOOK_CAPTURE_EVENT, e => {
-        const cell = (e as CustomEvent<{cell: NewCell}>).detail?.cell;
-        // Where it came from: here, plus what the activity says (its code lines, its concept).
-        if (cell) void addCell({...cell, source: currentSource(cell.source ?? {})} as NewCell).then(() => showNotebook());
+        const d = (e as CustomEvent<{cell?: NewCell; cells?: NewCell[]; done?: (n: number) => void}>).detail;
+        // Where it came from: here, plus what the activity says (its code lines, its concept, its step).
+        const add = (cell: NewCell) => addCell({...cell, source: currentSource(cell.source ?? {})} as NewCell);
+        if (d?.cell) void add(d.cell).then(() => showNotebook());
+        if (d?.cells) void (async () => {
+            let n = 0, first = '';
+            for (const c of d.cells!) { const cell = await add(c).catch(() => null);if (cell) {n++;first ||= cell.id;} }
+            // Then the notebook, at the first of them.
+            if (first) showNotebook(first);
+            d.done?.(n);
+        })();
     });
     emit();
 }
@@ -141,6 +150,12 @@ export function currentSource(extra: Partial<SourceRef> = {}): SourceRef | undef
     if (!state.lessonSpec) return Object.keys(extra).length ? extra : undefined;
     let view: Record<string, unknown> | undefined;
     try { const v = captureViewState() as ViewState;view = {...v, cam: undefined, cv: undefined, proj: undefined, oz: undefined}; } catch { /* no view */ }
+    // A cell from another scene or step than the one shown goes back there: its view names that scene and step.
+    if (view && extra.scene !== undefined) {
+        const maps = sceneMaps(state.lessonSpec as unknown as LessonFormat);
+        view.sc = maps.sceneIds[extra.scene];
+        view.st = extra.step !== undefined && extra.step >= 0 ? maps.stepIds[extra.scene]?.[extra.step] : undefined;
+    }
     return {lesson: lessonId(), lessonTitle: lessonTitle() || undefined, scene: state.currentSceneIndex >= 0 ? state.currentSceneIndex : undefined,
         step: state.currentSceneIndex >= 0 ? state.currentStepIndex : undefined, ...(view ? {view} : {}), ...extra};
 }
@@ -468,7 +483,8 @@ export function notebookContext(): NotebookChatContext | null {
     return active ? notebookChatContext(active) : null;
 }
 
-export function showNotebook(): void { window.dispatchEvent(new CustomEvent(NOTEBOOK_SHOW_EVENT)); }
+/** Shows the Notebook tab; with `cell`, brought into view there. */
+export function showNotebook(cell?: string): void { window.dispatchEvent(new CustomEvent(NOTEBOOK_SHOW_EVENT, {detail: {cell}})); }
 
 /** The chat agent's `notebook` tool: the same operations the tab's buttons run. */
 

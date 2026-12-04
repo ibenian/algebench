@@ -5,6 +5,7 @@
 import { state } from '/state.js';
 import { renderKaTeX } from '/labels.js';
 import { stepPreviewIcons, hidePreview } from '/step-preview.js';
+import { sceneActionsButton, closeSceneActions } from '/scene-actions.js';
 
 /** The lesson shape this module reads — only the fields the tree renders. */
 interface TreeSpec {
@@ -36,6 +37,7 @@ export function buildSceneTree(spec: TreeSpec | null | undefined): void {
     const tree = document.getElementById('scene-tree')!;
     tree.innerHTML = '';
     hidePreview();
+    closeSceneActions();
     if (!spec || !spec.scenes) return;
 
     spec.scenes.forEach((scene, i) => {
@@ -46,7 +48,6 @@ export function buildSceneTree(spec: TreeSpec | null | undefined): void {
 
         const header = document.createElement('div');
         header.className = 'tree-scene-header';
-        header.title = sceneTitle;
 
         const arrow = document.createElement('span');
         arrow.className = 'tree-scene-arrow';
@@ -55,8 +56,12 @@ export function buildSceneTree(spec: TreeSpec | null | undefined): void {
 
         const title = document.createElement('span');
         title.innerHTML = renderKaTeX(sceneTitle, false);
+        title.className = 'tree-scene-title';
         title.title = sceneTitle;
         header.appendChild(title);
+        // On the right: ⋯, the scene's actions (scene-actions.ts), when any applies.
+        const more = sceneActionsButton(spec, i);
+        if (more) header.appendChild(more);
 
         header.addEventListener('click', (e) => {
             const rect = arrow.getBoundingClientRect();

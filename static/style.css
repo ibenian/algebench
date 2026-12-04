@@ -2267,6 +2267,23 @@ body.rotating-axis-z, body.rotating-axis-z * {
     border-color: color-mix(in srgb, var(--accent-color) 20%, transparent);
     box-shadow: var(--shadow-sm);
 }
+/* A scene's title, then (on the right) ⋯, its actions (scene-actions.ts). */
+.tree-scene-title { flex: 1; min-width: 0; }
+.tree-scene-more { flex: none; display: grid; place-items: center; width: 22px; height: 22px; margin: -4px -4px -4px 0; padding: 0; border: 0; border-radius: 6px;
+    background: transparent; color: var(--muted-color); cursor: pointer; opacity: .75; }
+.tree-scene-more:hover, .tree-scene-more:focus-visible, .tree-scene-more[aria-expanded="true"] { opacity: 1; color: var(--accent-color); background: color-mix(in srgb, var(--accent-color) 16%, transparent); }
+.scene-actions-menu { position: fixed; z-index: 1000; min-width: 220px; padding: 4px; border: 1px solid var(--border-color); border-radius: 8px;
+    background: var(--page-bg); box-shadow: 0 10px 30px rgba(0, 0, 0, .35); }
+.scene-actions-menu[hidden] { display: none; }
+.scene-actions-item { display: block; width: 100%; padding: 6px 10px; border: 0; border-radius: 6px; background: none; color: var(--text-color);
+    text-align: left; font-size: 12.5px; cursor: pointer; }
+.scene-actions-item:hover, .scene-actions-item:focus-visible { background: color-mix(in srgb, var(--accent-color) 14%, transparent); outline: none; }
+/* The confirmation after an action: a pill under the ⋯, gone after a moment. */
+.scene-actions-toast { position: fixed; z-index: 1001; transform: translateX(-100%); padding: 5px 10px; border: 1px solid color-mix(in srgb, var(--accent-color) 45%, var(--border-color));
+    border-radius: 8px; background: var(--panel-bg); color: var(--text-color); font-size: 12px; white-space: nowrap; box-shadow: var(--shadow-sm);
+    opacity: 0; pointer-events: none; }
+.scene-actions-toast.show { animation: sceneActionsToast 2.4s ease forwards; }
+@keyframes sceneActionsToast { 0% { opacity: 0; } 8%, 85% { opacity: 1; } 100% { opacity: 0; } }
 .tree-scene-arrow {
     font-size: 10px;
     width: 14px;
@@ -7664,6 +7681,8 @@ body.dock-fullscreen #viewport { visibility: hidden; }
 .nb-card { background: color-mix(in srgb, var(--accent-color) 6%, var(--panel-bg)); }
 .nb-visual { margin-top: 6px; display: flex; flex-direction: column; gap: 6px; max-width: 100%; overflow-x: auto; }
 .nb-diagram .sv-svg { max-width: 100%; height: auto; }
+/* Scaled with the text size (A− / A+, --nb-zoom = size / default); wider than the cell scrolls sideways (.nb-visual). */
+.nb-diagram .sv-figure { zoom: var(--nb-zoom, 1); }
 .nb-code { margin: 0; padding: 6px 8px; font: .885em/1.45 var(--mono-font, ui-monospace, monospace); background: var(--code-bg, rgba(0,0,0,.25)); border-radius: 6px; overflow: auto; white-space: pre; }
 .nb-q-meta { font-size: .846em; color: var(--text-muted, #9aa3ad); display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .nb-eval-head { align-items: center; gap: 8px; }
