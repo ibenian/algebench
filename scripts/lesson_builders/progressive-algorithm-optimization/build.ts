@@ -10,6 +10,8 @@ import type { Json } from './kit.js';
 import { jumpGame } from './jump-scene.js';
 import { rainWater } from './rain-scene.js';
 import { longestSubstring, LONGEST_SUBSTRING } from './longest-substring-scene.js';
+import { lis } from './lis-scene.js';
+import { LONGEST_INCREASING_SUBSEQUENCE } from './lis-plan.js';
 
 // ── Concept graph: per scene, the problem, each version, and the idea each leap rests on. A leap joins two versions
 // through the idea that justifies it. ──
@@ -40,6 +42,10 @@ const PROBLEMS: { built: { scene: Json; files: Json[] }; graph: SceneGraph }[] =
         uses: { 'dsa.sliding-window': [2, 3], 'dsa.hash-map': [3] },
         techniques: { 'dsa.sliding-window': { label: 'Sliding Window', definition: 'A run of neighbouring items whose two edges only move forward, kept valid as it slides, so each item enters and leaves once.' },
             'dsa.hash-map': { label: 'Hash Map', definition: 'A table from keys to values with constant-time lookup, used to remember where or how often something was seen.' } } } },
+    { built: lis, graph: { plan: LONGEST_INCREASING_SUBSEQUENCE, problem: 'dsa.longest-increasing-subsequence', label: 'Longest Increasing Subsequence', definition: 'A subsequence keeps some of a list\'s numbers in their order; how many numbers has the longest one that is strictly increasing?',
+        versions: ['Recursion: the longest ending at each index', 'Table of the longest ending at each index', 'Smallest end per length, by a scan', 'Smallest end per length, by binary search'],
+        uses: { 'dsa.recursion': [0], 'dsa.dynamic-programming': [1, 2], 'dsa.greedy': [2, 3], 'dsa.binary-search': [3] },
+        techniques: { 'dsa.binary-search': { label: 'Binary Search', definition: 'Finding a place in a sorted list by halving the range that can hold it, in O(log n) steps.' } } } },
 ];
 for (const p of PROBLEMS) Object.assign(TECHNIQUES, p.graph.techniques ?? {});
 const GRAPHS = PROBLEMS.map((p, scene) => ({ ...p.graph, scene }));
