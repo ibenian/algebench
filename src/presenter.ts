@@ -1119,9 +1119,11 @@ async function drawArrow(from: () => DOMRect | null, to: () => DOMRect | null, r
         const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy);
         if (len < 12) { svg.innerHTML = '';return 0; }
         // A bow to one side, and a hand's wobble: two control points off the straight line.
-        const nx = -dy / len, ny = dx / len, wob = (k: number) => jitter[k]! * Math.min(10, len * .04);
+        // A short arrow (two boxes close together) is drawn straight: a bow or wobble over a few pixels reads as a kink.
+        const hand = Math.max(0, Math.min(1, (len - 24) / 56));
+        const nx = -dy / len, ny = dx / len, wob = (k: number) => jitter[k]! * Math.min(10, len * .04) * hand;
         // Within the code it bows to the right, into the margin the lines leave, rather than over the code on the left.
-        const towardRight = inCode && nx ? Math.sign(nx) : side, bow = towardRight * Math.min(60, len * .18);
+        const towardRight = inCode && nx ? Math.sign(nx) : side, bow = towardRight * Math.min(60, len * .18) * hand;
         let c1 = {x: a.x + dx * .3 + nx * bow + wob(0), y: a.y + dy * .3 + ny * bow + wob(1)};
         let c2 = {x: a.x + dx * .7 + nx * bow * .8 + wob(2), y: a.y + dy * .7 + ny * bow * .8 + wob(3)};
         if (inCode === 'lines' && Math.abs(fc.y - tc.y) > 4) {
@@ -1130,7 +1132,7 @@ async function drawArrow(from: () => DOMRect | null, to: () => DOMRect | null, r
         }
         // A head follows the curve's direction into its tip: at the end, and for "both" at the start too.
         const headAt = (tip: Point, from: Point) => {
-            const ex = tip.x - from.x, ey = tip.y - from.y, el = Math.hypot(ex, ey) || 1, ux = ex / el, uy = ey / el, head = 13;
+            const ex = tip.x - from.x, ey = tip.y - from.y, el = Math.hypot(ex, ey) || 1, ux = ex / el, uy = ey / el, head = Math.min(13, Math.max(6, len * .4));
             const wing = (k: number) => { const c = Math.cos(k), s = Math.sin(k);return {x: tip.x - head * (ux * c - uy * s), y: tip.y - head * (uy * c + ux * s)}; };
             const w1 = wing(.48), w2 = wing(-.42);
             return `M${w1.x},${w1.y} L${tip.x},${tip.y} L${w2.x},${w2.y}`;
