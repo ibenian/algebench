@@ -35235,7 +35235,7 @@ var KINDS = [{
 }, {
 	kind: "structure",
 	icon: ILLUSTRATION_ICON,
-	name: "Illustration"
+	name: "Structural Visualization"
 }];
 /** The visualizations a step's code file has, in the order their icons show. */
 function stepPreviews(spec, sceneIdx, stepIdx) {
@@ -35265,6 +35265,66 @@ function cardEl$1() {
 	document.body.append(card);
 	return card;
 }
+/** The card's size, in tenths of the drawn size: A− · % · A+ on its head, the same for every card, kept per browser. */
+var ZOOM_KEY = "algebench-step-preview-zoom";
+var ZOOM_MIN$1 = 5;
+var ZOOM_MAX$1 = 16;
+var ZOOM_DEFAULT = 8;
+function loadZoom() {
+	try {
+		const v = Number(localStorage.getItem(ZOOM_KEY));
+		if (v >= ZOOM_MIN$1 && v <= ZOOM_MAX$1) return v;
+	} catch {}
+	return ZOOM_DEFAULT;
+}
+var zoom = loadZoom();
+function applyZoom$1(c) {
+	c.style.setProperty("--spc-zoom", String(zoom / 10));
+}
+/** The size tools: clicks on them change the size and stay in the card (they do not open the visualization). */
+function sizeTools(c) {
+	const wrap = document.createElement("span");
+	wrap.className = "code-font step-preview-size";
+	const button = (text, title) => {
+		const b = document.createElement("button");
+		b.type = "button";
+		b.textContent = text;
+		b.title = title;
+		b.setAttribute("aria-label", title);
+		return b;
+	};
+	const down = button("A−", "Smaller"), size = button("", "Back to the default size"), up = button("A+", "Larger");
+	const paint = () => {
+		size.textContent = `${zoom * 10}%`;
+		down.disabled = zoom <= ZOOM_MIN$1;
+		up.disabled = zoom >= ZOOM_MAX$1;
+	};
+	const set = (next) => {
+		zoom = Math.max(ZOOM_MIN$1, Math.min(ZOOM_MAX$1, next));
+		try {
+			if (zoom === ZOOM_DEFAULT) localStorage.removeItem(ZOOM_KEY);
+			else localStorage.setItem(ZOOM_KEY, String(zoom));
+		} catch {}
+		applyZoom$1(c);
+		paint();
+		keepOnScreen(c);
+	};
+	down.addEventListener("click", () => set(zoom - 1));
+	up.addEventListener("click", () => set(zoom + 1));
+	size.addEventListener("click", () => set(ZOOM_DEFAULT));
+	wrap.addEventListener("click", (e) => e.stopPropagation());
+	wrap.append(down, size, up);
+	paint();
+	return wrap;
+}
+/** Resized where it stands: pulled back on screen if it now runs off an edge. */
+function keepOnScreen(c) {
+	const m = 8, w = c.offsetWidth, h = c.offsetHeight;
+	const left = Math.max(m, Math.min(window.innerWidth - w - m, parseFloat(c.style.left) || m));
+	const top = Math.max(m, Math.min(window.innerHeight - h - m, parseFloat(c.style.top) || m));
+	c.style.left = `${left}px`;
+	c.style.top = `${top}px`;
+}
 function scheduleHide$1() {
 	clearTimeout(hideTimer);
 	hideTimer = window.setTimeout(hidePreview, HIDE_MS);
@@ -35288,13 +35348,17 @@ function showPreview(anchor, name, diagram, go) {
 		shownFor = anchor;
 		const head = document.createElement("div");
 		head.className = "step-preview-head";
-		head.textContent = `${name} · click to open`;
+		const label = document.createElement("span");
+		label.className = "step-preview-label";
+		label.textContent = `${name} · click to open`;
+		head.append(label, sizeTools(c));
 		const body = document.createElement("div");
 		body.className = "step-preview-body";
 		c.replaceChildren(head, body);
 		c.setAttribute("aria-label", `Open the ${name}`);
 		renderStructure(body, diagram);
 	}
+	applyZoom$1(c);
 	c.onclick = () => {
 		hidePreview();
 		go();
@@ -41279,8 +41343,9 @@ async function drawArrow(from, to, r, fromNote = null, color = "", kind = "arrow
 			svg.innerHTML = "";
 			return 0;
 		}
-		const nx = -dy / len, ny = dx / len, wob = (k) => jitter[k] * Math.min(10, len * .04);
-		const bow = (inCode && nx ? Math.sign(nx) : side) * Math.min(60, len * .18);
+		const hand = Math.max(0, Math.min(1, (len - 24) / 56));
+		const nx = -dy / len, ny = dx / len, wob = (k) => jitter[k] * Math.min(10, len * .04) * hand;
+		const bow = (inCode && nx ? Math.sign(nx) : side) * Math.min(60, len * .18) * hand;
 		let c1 = {
 			x: a.x + dx * .3 + nx * bow + wob(0),
 			y: a.y + dy * .3 + ny * bow + wob(1)
@@ -41301,7 +41366,7 @@ async function drawArrow(from, to, r, fromNote = null, color = "", kind = "arrow
 			};
 		}
 		const headAt = (tip, from) => {
-			const ex = tip.x - from.x, ey = tip.y - from.y, el = Math.hypot(ex, ey) || 1, ux = ex / el, uy = ey / el, head = 13;
+			const ex = tip.x - from.x, ey = tip.y - from.y, el = Math.hypot(ex, ey) || 1, ux = ex / el, uy = ey / el, head = Math.min(13, Math.max(6, len * .4));
 			const wing = (k) => {
 				const c = Math.cos(k), s = Math.sin(k);
 				return {

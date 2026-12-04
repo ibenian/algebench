@@ -2326,13 +2326,18 @@ body.rotating-axis-z, body.rotating-axis-z * {
 .tree-step-preview:hover, .tree-step-preview:focus-visible { opacity: 1; color: var(--accent-color); background: color-mix(in srgb, var(--accent-color) 16%, transparent); }
 .tree-step-preview svg { width: 13px; height: 13px; }
 /* The floating preview: the visualization as the Illustration tab draws it, smaller. */
-.step-preview-card { position: fixed; z-index: 1000; max-width: min(440px, calc(100vw - 16px)); max-height: min(70vh, 560px); overflow: auto;
+/* Its size (A− · % · A+ on its head, --spc-zoom, .8 by default) scales the drawing and the room the card may take. */
+.step-preview-card { position: fixed; z-index: 1000; max-width: min(calc(550px * var(--spc-zoom, .8)), calc(100vw - 16px));
+    max-height: min(calc(100vh - 16px), calc(700px * var(--spc-zoom, .8))); overflow: auto;
     padding: 6px 10px 10px; background: var(--panel-bg); border: 1px solid var(--border-color); border-radius: 10px;
     box-shadow: 0 10px 30px rgba(0, 0, 0, .35); cursor: pointer; }
 .step-preview-card[hidden] { display: none; }
 .step-preview-card:hover { border-color: color-mix(in srgb, var(--accent-color) 60%, var(--border-color)); }
-.step-preview-head { font-size: 11px; color: var(--muted-color); margin-bottom: 4px; }
-.step-preview-body .sv-figure { zoom: .8; }
+.step-preview-head { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--muted-color); margin-bottom: 4px; }
+.step-preview-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.step-preview-size { cursor: default; }
+.step-preview-body .sv-figure { zoom: var(--spc-zoom, .8); }
+.step-preview-body .sv-figure .sv-title-tools { zoom: calc(1 / var(--spc-zoom, .8)); }
 /* An illustration or recipe just brought into view from a preview: marked for a moment. */
 .code-structure .ill-focus { outline: 2px solid color-mix(in srgb, var(--accent-color) 70%, transparent); outline-offset: 4px; border-radius: 8px; transition: outline-color .6s; }
 .tree-step:hover {

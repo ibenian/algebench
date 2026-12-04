@@ -11,7 +11,7 @@ import { stepCodeFile, type PreviewKind, type PreviewSpec } from '/step-visuals.
 
 const KINDS: { kind: PreviewKind; icon: string; name: string }[] = [
     { kind: 'recipe', icon: RECIPE_ICON, name: 'Algorithm Recipe' },
-    { kind: 'structure', icon: ILLUSTRATION_ICON, name: 'Illustration' },
+    { kind: 'structure', icon: ILLUSTRATION_ICON, name: 'Structural Visualization' },
 ];
 
 /** The visualizations a step's code file has, in the order their icons show. */
@@ -36,6 +36,41 @@ function cardEl(): HTMLElement {
     document.body.append(card);
     return card;
 }
+/** The card's size, in tenths of the drawn size: A− · % · A+ on its head, the same for every card, kept per browser. */
+const ZOOM_KEY = 'algebench-step-preview-zoom', ZOOM_MIN = 5, ZOOM_MAX = 16, ZOOM_DEFAULT = 8;
+function loadZoom(): number {
+    try { const v = Number(localStorage.getItem(ZOOM_KEY)); if (v >= ZOOM_MIN && v <= ZOOM_MAX) return v; } catch { /* the default */ }
+    return ZOOM_DEFAULT;
+}
+let zoom = loadZoom();
+function applyZoom(c: HTMLElement): void { c.style.setProperty('--spc-zoom', String(zoom / 10)); }
+
+/** The size tools: clicks on them change the size and stay in the card (they do not open the visualization). */
+function sizeTools(c: HTMLElement): HTMLElement {
+    const wrap = document.createElement('span');wrap.className = 'code-font step-preview-size';
+    const button = (text: string, title: string) => {
+        const b = document.createElement('button');b.type = 'button';b.textContent = text;b.title = title;b.setAttribute('aria-label', title);return b;
+    };
+    const down = button('A−', 'Smaller'), size = button('', 'Back to the default size'), up = button('A+', 'Larger');
+    const paint = () => {size.textContent = `${zoom * 10}%`;down.disabled = zoom <= ZOOM_MIN;up.disabled = zoom >= ZOOM_MAX;};
+    const set = (next: number) => {
+        zoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, next));
+        try { if (zoom === ZOOM_DEFAULT) localStorage.removeItem(ZOOM_KEY); else localStorage.setItem(ZOOM_KEY, String(zoom)); } catch { /* not kept */ }
+        applyZoom(c);paint();keepOnScreen(c);
+    };
+    down.addEventListener('click', () => set(zoom - 1));up.addEventListener('click', () => set(zoom + 1));size.addEventListener('click', () => set(ZOOM_DEFAULT));
+    wrap.addEventListener('click', e => e.stopPropagation());
+    wrap.append(down, size, up);paint();
+    return wrap;
+}
+/** Resized where it stands: pulled back on screen if it now runs off an edge. */
+function keepOnScreen(c: HTMLElement): void {
+    const m = 8, w = c.offsetWidth, h = c.offsetHeight;
+    const left = Math.max(m, Math.min(window.innerWidth - w - m, parseFloat(c.style.left) || m));
+    const top = Math.max(m, Math.min(window.innerHeight - h - m, parseFloat(c.style.top) || m));
+    c.style.left = `${left}px`;c.style.top = `${top}px`;
+}
+
 function scheduleHide(): void { clearTimeout(hideTimer); hideTimer = window.setTimeout(hidePreview, HIDE_MS); }
 export function hidePreview(): void {
     clearTimeout(hideTimer);clearTimeout(switchTimer);
@@ -49,11 +84,14 @@ function showPreview(anchor: HTMLElement, name: string, diagram: unknown, go: ()
     const c = cardEl();
     if (shownFor !== anchor) {
         shownFor = anchor;
-        const head = document.createElement('div');head.className = 'step-preview-head';head.textContent = `${name} · click to open`;
+        const head = document.createElement('div');head.className = 'step-preview-head';
+        const label = document.createElement('span');label.className = 'step-preview-label';label.textContent = `${name} · click to open`;
+        head.append(label, sizeTools(c));
         const body = document.createElement('div');body.className = 'step-preview-body';
         c.replaceChildren(head, body);c.setAttribute('aria-label', `Open the ${name}`);
         renderStructure(body, diagram);
     }
+    applyZoom(c);
     c.onclick = () => {hidePreview();go();};
     c.hidden = false;
     // Beside the row's icons (clear of the other icon), kept on screen.
