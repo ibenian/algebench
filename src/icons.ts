@@ -203,3 +203,19 @@ export const PIN_ICON =
 export const MORE_ICON =
   '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true">' +
   '<circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
+
+/** A short checklist: a code file's Algorithm Recipe (its steps as a cheat sheet). */
+export const RECIPE_ICON =
+  '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" ' +
+  'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+  '<rect x="2.5" y="2" width="12" height="4" rx="1"/><path d="M8.5 6v3.5"/>' +
+  '<rect x="2.5" y="9.5" width="12" height="4" rx="1"/><path d="M8.5 13.5V17"/>' +
+  '<rect x="2.5" y="17" width="12" height="4" rx="1"/>' +
+  '<path d="M14.5 19H20v-7.5h-5.5"/><path d="M16.5 9.5l-2 2 2 2"/></svg>';
+
+/** Boxes joined by an arrow: a code file's Illustration (its structure diagram). */
+export const ILLUSTRATION_ICON =
+  '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" ' +
+  'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+  '<rect x="8.5" y="2.5" width="7" height="5.5" rx="1"/><rect x="2.5" y="16" width="7" height="5.5" rx="1"/>' +
+  '<rect x="14.5" y="16" width="7" height="5.5" rx="1"/><path d="M12 8v4M6 16v-4h12v4"/></svg>';

@@ -2300,6 +2300,24 @@ body.rotating-axis-z, body.rotating-axis-z * {
     overflow: hidden;
     text-overflow: ellipsis;
 }
+/* A step's row: its title (cut with an ellipsis) and, on the right, its preview icons (step-preview.ts). */
+.tree-step { display: flex; align-items: center; gap: 6px; }
+.tree-step-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tree-step-previews { flex: none; display: inline-flex; gap: 2px; }
+.tree-step-preview { display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 5px;
+    background: transparent; color: var(--muted-color); cursor: pointer; opacity: .75; }
+.tree-step-preview:hover, .tree-step-preview:focus-visible { opacity: 1; color: var(--accent-color); background: color-mix(in srgb, var(--accent-color) 16%, transparent); }
+.tree-step-preview svg { width: 13px; height: 13px; }
+/* The floating preview: the visualization as the Illustration tab draws it, smaller. */
+.step-preview-card { position: fixed; z-index: 1000; max-width: min(440px, calc(100vw - 16px)); max-height: min(70vh, 560px); overflow: auto;
+    padding: 6px 10px 10px; background: var(--panel-bg); border: 1px solid var(--border-color); border-radius: 10px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, .35); cursor: pointer; }
+.step-preview-card[hidden] { display: none; }
+.step-preview-card:hover { border-color: color-mix(in srgb, var(--accent-color) 60%, var(--border-color)); }
+.step-preview-head { font-size: 11px; color: var(--muted-color); margin-bottom: 4px; }
+.step-preview-body .sv-figure { zoom: .8; }
+/* An illustration or recipe just brought into view from a preview: marked for a moment. */
+.code-structure .ill-focus { outline: 2px solid color-mix(in srgb, var(--accent-color) 70%, transparent); outline-offset: 4px; border-radius: 8px; transition: outline-color .6s; }
 .tree-step:hover {
     background: color-mix(in srgb, var(--panel-bg) 44%, transparent);
     color: var(--text-color);

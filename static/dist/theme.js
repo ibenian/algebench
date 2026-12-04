@@ -67,6 +67,10 @@ var COPIED_ICON = "<svg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" aria-hi
 var PIN_ICON = "<svg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 17v5\"/><path d=\"M9 10.76V6h-.5a1.5 1.5 0 0 1 0-3h7a1.5 1.5 0 0 1 0 3H15v4.76a2 2 0 0 0 1.11 1.79l1.78.9A2 2 0 0 1 19 15.24V17H5v-1.76a2 2 0 0 1 1.11-1.79l1.78-.9A2 2 0 0 0 9 10.76z\"/></svg>";
 /** ⋯ More: what was kept before. */
 var MORE_ICON = "<svg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"currentColor\" aria-hidden=\"true\"><circle cx=\"5\" cy=\"12\" r=\"2\"/><circle cx=\"12\" cy=\"12\" r=\"2\"/><circle cx=\"19\" cy=\"12\" r=\"2\"/></svg>";
+/** A short checklist: a code file's Algorithm Recipe (its steps as a cheat sheet). */
+var RECIPE_ICON = "<svg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"2.5\" y=\"2\" width=\"12\" height=\"4\" rx=\"1\"/><path d=\"M8.5 6v3.5\"/><rect x=\"2.5\" y=\"9.5\" width=\"12\" height=\"4\" rx=\"1\"/><path d=\"M8.5 13.5V17\"/><rect x=\"2.5\" y=\"17\" width=\"12\" height=\"4\" rx=\"1\"/><path d=\"M14.5 19H20v-7.5h-5.5\"/><path d=\"M16.5 9.5l-2 2 2 2\"/></svg>";
+/** Boxes joined by an arrow: a code file's Illustration (its structure diagram). */
+var ILLUSTRATION_ICON = "<svg viewBox=\"0 0 24 24\" width=\"14\" height=\"14\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"8.5\" y=\"2.5\" width=\"7\" height=\"5.5\" rx=\"1\"/><rect x=\"2.5\" y=\"16\" width=\"7\" height=\"5.5\" rx=\"1\"/><rect x=\"14.5\" y=\"16\" width=\"7\" height=\"5.5\" rx=\"1\"/><path d=\"M12 8v4M6 16v-4h12v4\"/></svg>";
 //#endregion
 //#region src/proof-animation/proof-animation.ts
 var EASE = "cubic-bezier(0.42, 0, 0.58, 1)";
@@ -3058,6 +3062,6 @@ function wireThemeToggle(btn, { key = THEME_KEY, onChange } = {}) {
 	return paint;
 }
 //#endregion
-export { PREV_ICON as A, LAST_ICON as C, PIN_ICON as D, PAUSE_ICON as E, USER_ICON as F, WINDOW_DOCK_ICON as I, WINDOW_EXIT_FULLSCREEN_ICON as L, SPEAKER_ICON as M, TRASH_ICON as N, PLAN_ICON as O, UNDOCK_ICON as P, WINDOW_FULLSCREEN_ICON as R, KG_ICON as S, NEXT_ICON as T, FULLSCREEN_ICON as _, wireThemeToggle as a, GOTO_ICON as b, AI_ICON as c, CODE_ICON as d, COPIED_ICON as f, FIRST_ICON as g, DOCK_LEFT_ICON as h, persistTheme as i, SHARE_VIEW_ICON as j, PLAY_ICON as k, ANGLE_LOCK_ICON as l, DOCK_BOTTOM_ICON as m, applyTheme as n, validateProofData as o, COPY_ICON as p, initialTheme as r, ProofAnimator as s, THEMES as t, BRACES_ICON as u, FUNCTION_ANALYSIS_ICON as v, MORE_ICON as w, INVITE_ICON as x, GEAR_ICON as y };
+export { PLAY_ICON as A, WINDOW_FULLSCREEN_ICON as B, KG_ICON as C, PAUSE_ICON as D, NEXT_ICON as E, TRASH_ICON as F, UNDOCK_ICON as I, USER_ICON as L, RECIPE_ICON as M, SHARE_VIEW_ICON as N, PIN_ICON as O, SPEAKER_ICON as P, WINDOW_DOCK_ICON as R, INVITE_ICON as S, MORE_ICON as T, FULLSCREEN_ICON as _, wireThemeToggle as a, GOTO_ICON as b, AI_ICON as c, CODE_ICON as d, COPIED_ICON as f, FIRST_ICON as g, DOCK_LEFT_ICON as h, persistTheme as i, PREV_ICON as j, PLAN_ICON as k, ANGLE_LOCK_ICON as l, DOCK_BOTTOM_ICON as m, applyTheme as n, validateProofData as o, COPY_ICON as p, initialTheme as r, ProofAnimator as s, THEMES as t, BRACES_ICON as u, FUNCTION_ANALYSIS_ICON as v, LAST_ICON as w, ILLUSTRATION_ICON as x, GEAR_ICON as y, WINDOW_EXIT_FULLSCREEN_ICON as z };
 
 //# sourceMappingURL=theme.js.map

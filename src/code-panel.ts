@@ -171,6 +171,14 @@ export const shownCodePath = (): string => shownPath();
  */
 export const revealCodeLines = (path: string, from: number, to: number): Promise<boolean> => revealLines(path, from, to);
 
+/** Show a file's Algorithm Recipe or Illustration (step-preview.ts): set up by setupCodePanel. */
+let focusHook: ((kind: 'recipe' | 'structure', path: string) => void) | null = null;
+/**
+ * Open the Illustration tab and bring the file's recipe (`recipe`) or illustration (`structure`) into view, briefly
+ * marked. For a step just navigated to, `path` is its file: it waits (a few frames) for the panel to open it.
+ */
+export function focusIllustration(kind: 'recipe' | 'structure', path: string): void { focusHook?.(kind, path); }
+
 /** The Code tab's views, set up by setupCodePanel: open one (the deeplink's ?code=), and say which is shown. */
 let codeViewHooks: { show(view: string): boolean; current(): string } | null = null;
 
@@ -482,6 +490,23 @@ export function setupCodePanel(): void {
         // Docked, it is shown: the side panel's Code tab opened if another is, and this tab.
         show(){topView='animation';paintTop();const tab=document.querySelector<HTMLElement>('[data-dock-tab="code"]');if(tab&&!tab.classList.contains('active'))tab.click();},
         hide(){paintTop();}});
+    focusHook=(kind,path)=>{
+        let tries=0;
+        const go=()=>{
+            // The step's file not open yet (its scene still loading): try again next frame, for up to a second.
+            if(path&&selected?.path!==path&&tries++<60){requestAnimationFrame(go);return;}
+            openCodePanel('structure');
+            if(showingJson)structJsonBtn.click();
+            renderStructurePane();
+            const target=structPane.querySelector<HTMLElement>(kind==='recipe'?':scope > .code-recipe':':scope > .sv-figure');
+            if(!target)return;
+            target.scrollIntoView({block:'start',behavior:'smooth'});
+            target.tabIndex=-1;target.focus({preventScroll:true});
+            target.classList.remove('ill-focus');void target.offsetWidth;target.classList.add('ill-focus');
+            window.setTimeout(()=>target.classList.remove('ill-focus'),1600);
+        };
+        go();
+    };
     /** The open file's diagram; redrawn only when the file (or its diagram) changes, so scrolling stays put. */
     function renderStructurePane() {
         const diagram=selected?.structure,recipe=selected?.recipe,added=addedFor(selected?.path),addedNow=JSON.stringify(added);

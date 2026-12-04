@@ -4,10 +4,13 @@
 
 import { state } from '/state.js';
 import { renderKaTeX } from '/labels.js';
+import { stepPreviewIcons, hidePreview } from '/step-preview.js';
 
 /** The lesson shape this module reads — only the fields the tree renders. */
 interface TreeSpec {
-    scenes?: { title?: string; steps?: { title?: string }[] }[];
+    scenes?: { title?: string; codeRef?: { file?: string }; steps?: { title?: string; codeRef?: { file?: string } }[] }[];
+    /** For the steps' preview icons (step-preview.ts): each step's code file's recipe and illustration. */
+    codeFiles?: { id: string; path: string; structure?: unknown; recipe?: unknown }[];
 }
 
 // state.js is still untyped JavaScript, so its fields infer from their
@@ -32,6 +35,7 @@ export function buildSceneTree(spec: TreeSpec | null | undefined): void {
     // it before any guard — a missing one must keep throwing.
     const tree = document.getElementById('scene-tree')!;
     tree.innerHTML = '';
+    hidePreview();
     if (!spec || !spec.scenes) return;
 
     spec.scenes.forEach((scene, i) => {
@@ -77,7 +81,13 @@ export function buildSceneTree(spec: TreeSpec | null | undefined): void {
                 stepDiv.dataset.sceneIdx = String(i);
                 stepDiv.dataset.stepIdx = String(j);
                 stepDiv.title = stepTitle;
-                stepDiv.innerHTML = renderKaTeX(stepTitle, false);
+                // The title, then (on the right) an icon per visualization its code file has, to preview on hover.
+                const label = document.createElement('span');
+                label.className = 'tree-step-title';
+                label.innerHTML = renderKaTeX(stepTitle, false);
+                stepDiv.appendChild(label);
+                const previews = stepPreviewIcons(spec, i, j, () => { if (_navigateFn) _navigateFn(i, j); });
+                if (previews) stepDiv.appendChild(previews);
                 stepDiv.addEventListener('click', () => { if (_navigateFn) _navigateFn(i, j); });
                 stepsDiv.appendChild(stepDiv);
             });

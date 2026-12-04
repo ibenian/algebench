@@ -171,7 +171,8 @@ export const ONE_ARRAY_SOURCE = `def trap_one_table(height):
 /** Per frame: height, water, right (−1 not filled), left (the running maximum; −1), i, phase (1 right table, 2 sum, −1), total, texts. */
 export function oneTableTrace(height: number[]) {
     const L = lineIn(ONE_ARRAY_SOURCE), n = height.length, top = L('def trap_one_table(');
-    const v = { height, water: unknown(height), right: unknown(height), left: -1, i: -1, phase: -1, total: 0,
+    // level: the highest the water may stand over bar i, min(left, right[i]), while its water is added (-1 otherwise).
+    const v = { height, water: unknown(height), right: unknown(height), left: -1, level: -1, i: -1, phase: -1, total: 0,
         keyText: 'key point: —', iText: 'i: —', leftText: 'left: —', stepText: 'step: —', totalText: 'total = 0' };
     const { trace, emit } = recorder(v);
     emit(top, 'The last version filled two tables of n numbers, then read them in one pass from left to right. Look at when each left[i] was written and when it was read.');
@@ -194,14 +195,15 @@ export function oneTableTrace(height: number[]) {
     v.left = 0; v.leftText = 'left = 0';
     emit(L('left = 0'), 'left will be the tallest bar seen so far, from the left. Nothing seen yet.');
     for (let i = 0; i < n; i++) {
-        const old = v.left; v.left = Math.max(old, height[i]!); v.i = i;
+        const old = v.left; v.left = Math.max(old, height[i]!); v.i = i; v.level = -1;
         Object.assign(v, { iText: `i = ${i}`, leftText: `left = max(${old}, ${height[i]}) = ${v.left}` });
         emit(L('left = max(left, height[i])'), v.left > old ? `Bar ${i} (${height[i]}) is the tallest so far: left rises to ${v.left}.` : `Bar ${i} (${height[i]}) is not taller: left stays ${old}. That is what left[${i}] held.`);
-        const w = Math.min(v.left, v.right[i]!) - height[i]!; v.water[i] = w; v.total += w;
+        v.level = Math.min(v.left, v.right[i]!);
+        const w = v.level - height[i]!; v.water[i] = w; v.total += w;
         Object.assign(v, { stepText: `min(${v.left}, ${v.right[i]}) − ${height[i]} = ${w}`, totalText: `total = ${v.total}` });
         emit(L('total += min(left, right[i]) - height[i]'), `${w} unit${w === 1 ? '' : 's'} over bar ${i}; total ${v.total}.`);
     }
-    v.i = -1; v.iText = 'i: —'; v.keyText = 'key point: one table, not two';
+    v.i = -1; v.level = -1; v.iText = 'i: —'; v.keyText = 'key point: one table, not two';
     emit(L('return total'), `${v.total} units, as before. Why it is right: at bar i the running maximum equals left[i] of the last version. Cost: O(n) time and still O(n) space, but one table instead of two. One table is left, the one built in the other direction.`, 'Done');
     return trace;
 }

@@ -355,14 +355,14 @@ const rainWater = (() => {
         return { id, type: 'animated_polygon', vertices: [[x0, y0, '0'], [x1, y0, '0'], [x1, y1, '0'], [x0, y1, '0']], color, opacity: 0.95, thickness: 0.32 };
     };
     /** Each filled table entry as a level over its own column: `left` on the left half, `right` on the right half. */
-    const tableLevels = (c: Col): Json[] => HEIGHTS.flatMap((_, k): Json[] => {
+    const tableLevels = (c: Col, sides: { left?: boolean } = { left: true }): Json[] => HEIGHTS.flatMap((_, k): Json[] => {
         const x = X0 + k * PITCH;
         const seg = (id: string, level: string, xa: number, xb: number, color: string): Json => {
             const y0 = `(${FLOOR} + ${level} * ${UNIT} - 0.08)`, y1 = `(${FLOOR} + ${level} * ${UNIT} + 0.08)`;
             const x0 = `(${level} >= 0 ? ${xa} : 0)`, x1 = `(${level} >= 0 ? ${xb} : 0)`;
             return { id, type: 'animated_polygon', vertices: [[x0, y0, '0'], [x1, y0, '0'], [x1, y1, '0'], [x0, y1, '0']], color, opacity: 0.95, thickness: 0.32 };
         };
-        return [seg(`left-${k}`, `arrayAt(${c('left')}, ${k})`, x - HALF - 0.1, x, PINK), seg(`right-${k}`, `arrayAt(${c('right')}, ${k})`, x, x + HALF + 0.1, TEAL)];
+        return [...(sides.left ? [seg(`left-${k}`, `arrayAt(${c('left')}, ${k})`, x - HALF - 0.1, x, PINK)] : []), seg(`right-${k}`, `arrayAt(${c('right')}, ${k})`, x, x + HALF + 0.1, TEAL)];
     });
     const heights = (rest: Json) => (c: Col) => array('height', 'height', [X0, 0.4, 0], c('height'), rest);
     const ROW2 = [X0, -1.1, 0], ROW3 = [X0, -2.6, 0], LO = [-4, -4.3, 0], RO = [3.5, -4.3, 0];
@@ -450,6 +450,10 @@ const rainWater = (() => {
             docExpr(ONE_ARRAY_SOURCE, 'left = max(left, height[i])', 'max(left, height[i])', 'The same update as `left[i] = max(left[i − 1], height[i])`, kept in one number because only the latest value is ever read.')],
         elements: c => [
             keyLabel(c), ...bars(c),
+            // The right table as levels, right[k] (teal) on the right half of column k once filled; the left wall, now one
+            // running number, as a level over the bars the pass has covered (pink); and while summing, the highest the
+            // water may stand over bar i, min(left, right[i]) (gold).
+            ...tableLevels(c, { left: false }), levelLine('left-max', c('left'), '0', c('i'), PINK), levelLine('max-level', c('level'), c('i'), c('i'), GOLD),
             heights({ highlightExpr: `${c('phase')} == 2 and idx <= ${c('i')}`, markers: [marker('i', c('i'), GOLD, `${c('i')} >= 0`)] })(c),
             array('right', 'right', ROW2, c('right'), { color: VIOLET, highlightExpr: `arrayAt(${c('right')}, idx) >= 0`, markers: [marker('i', c('i'), GOLD, `${c('i')} >= 0`)] }),
             label('i', c('iText'), LO), label('left', c('leftText'), LO), label('step', c('stepText'), RO), label('total', c('totalText'), RO),
