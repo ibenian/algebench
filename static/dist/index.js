@@ -35345,9 +35345,9 @@ function buildSceneTree$1(spec) {
 				stepDiv.className = "tree-step";
 				stepDiv.dataset.sceneIdx = String(i);
 				stepDiv.dataset.stepIdx = String(j);
-				stepDiv.title = stepTitle;
 				const label = document.createElement("span");
 				label.className = "tree-step-title";
+				label.title = stepTitle;
 				label.innerHTML = renderKaTeX$1(stepTitle, false);
 				stepDiv.appendChild(label);
 				const previews = stepPreviewIcons(spec, i, j, () => {

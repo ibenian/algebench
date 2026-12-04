@@ -80,10 +80,12 @@ export function buildSceneTree(spec: TreeSpec | null | undefined): void {
                 stepDiv.className = 'tree-step';
                 stepDiv.dataset.sceneIdx = String(i);
                 stepDiv.dataset.stepIdx = String(j);
-                stepDiv.title = stepTitle;
                 // The title, then (on the right) an icon per visualization its code file has, to preview on hover.
+                // The full-title tooltip sits on the title alone, not the row: over the icons only the preview card
+                // shows, never the tooltip beside it.
                 const label = document.createElement('span');
                 label.className = 'tree-step-title';
+                label.title = stepTitle;
                 label.innerHTML = renderKaTeX(stepTitle, false);
                 stepDiv.appendChild(label);
                 const previews = stepPreviewIcons(spec, i, j, () => { if (_navigateFn) _navigateFn(i, j); });
