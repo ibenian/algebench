@@ -8,7 +8,7 @@ import type { Leap, Plan } from './plan.js';
 type Json = Record<string, unknown>;
 
 /** A leap of the plan as a derivation step's leap: what the step's opening frames state, for the tutor and the card. */
-function leapOf(plan: Plan, leap: Leap, step: string, focus?: string): Json {
+export function leapOf(plan: Plan, leap: Leap, step: string, focus?: string): Json {
     return {
         insight: leap.insight, reasoning: `${leap.property} ${leap.validation}`,
         expertPrompt: `Ask "${leap.question}" and lead the learner to the idea with one pointer at a time, in this order: ${leap.hints.slice(0, 4).join(' / ')} State the idea outright only when they are stuck or ask.`,
@@ -17,7 +17,7 @@ function leapOf(plan: Plan, leap: Leap, step: string, focus?: string): Json {
     };
 }
 
-const step = (id: string, title: string, description: string, rest: Json = {}): Json => ({ id, title, description, ...rest });
+export const step = (id: string, title: string, description: string, rest: Json = {}): Json => ({ id, title, description, ...rest });
 
 // ── The states between two versions: each is the whole function after its step. ──
 const PUSH_FORWARD = `def min_jumps_bfs(nums):

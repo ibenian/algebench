@@ -8,6 +8,7 @@ import type { Leap, Plan } from './plan.js';
 import { MAXIMUM_SUBARRAY } from './max-subarray-plan.js';
 import { EDIT_DISTANCE } from './edit-distance-plan.js';
 import { codeDerivations } from './derivations.js';
+import { jumpGameDerivations } from './jump-game-derivations.js';
 import type { Json } from './kit.js';
 import { jumpGame } from './jump-scene.js';
 import { rainWater } from './rain-scene.js';
@@ -93,7 +94,8 @@ const KNOWLEDGE_GRAPH: Json = {
     ]),
 };
 
-// The derivations between the versions (derivations.ts): offered from the code in hand by Type along.
-const CODE_DERIVATIONS = codeDerivations(JUMP_GAME_II, part => `${JUMP_GAME_II.id}-${part}`, idea);
+// The derivations between the versions (derivations.ts, jump-game-derivations.ts): offered from the code in hand by Type along.
+const CODE_DERIVATIONS = [...codeDerivations(JUMP_GAME_II, part => `${JUMP_GAME_II.id}-${part}`, idea),
+    ...jumpGameDerivations(JUMP_GAME, part => `${JUMP_GAME.id}-${part}`, idea)];
 
 process.stdout.write(JSON.stringify({ title: 'Progressive Algorithm Optimization', knowledgeGraph: KNOWLEDGE_GRAPH, codeFiles: PROBLEMS.flatMap(p => p.built.files), codeDerivations: CODE_DERIVATIONS, scenes: PROBLEMS.map(p => p.built.scene) }));

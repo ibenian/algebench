@@ -92,7 +92,8 @@ test('the prep step: one call for each outcome, each agreeing with the rule',()=
 import {spawnSync} from 'node:child_process';
 interface DStep {id:string;title:string;code?:string;leap?:{insight:string;visualization?:{scene:string;step:string}}}
 interface Deriv {id:string;intent:string;from:{file:string;function:string};to:{file:string;function:string};steps:DStep[];concepts:string[]}
-const derivations=lesson.codeDerivations as Deriv[];
+// Jump Game II's derivations (derivations.ts); the other scenes' own are tested beside them.
+const derivations=(lesson.codeDerivations as Deriv[]).filter(d=>d.from.file.startsWith('jump-game-ii-'));
 const fnCode=(ref:Deriv['from'])=>{
  const source=(lesson.codeFiles.find((f:{id:string})=>f.id===ref.file)?.source??'') as string;
  const lines=source.split('\n'),from=lines.findIndex(l=>l.startsWith(`def ${ref.function}(`));

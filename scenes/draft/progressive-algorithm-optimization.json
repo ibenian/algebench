@@ -10117,6 +10117,81 @@
         {"id": "pass-a-memo", "title": "Give every call one shared memo", "description": "Rename the function fewest_memo, add a memo parameter (a dictionary from an index to the fewest jumps to it) and pass the same one to every call.", "code": "def fewest_memo(nums, i, memo):\n    if i == 0:\n        return 0  # we start on index 0\n    best = len(nums)  # more than any real answer\n    for j in range(i):\n        if j + nums[j] >= i:  # a jump from j can land on i\n            best = min(best, fewest_memo(nums, j, memo) + 1)\n    return best"},
         {"id": "look-before-working", "title": "Look in the memo before doing the work", "description": "fewest_memo(nums, i, memo) is the fewest jumps to i, and depends on i alone. On the way in, return memo[i] if it is there; on the way out, keep best in memo[i]."}
       ]
+    },
+    {
+      "id": "jump-game-recursion-to-table",
+      "title": "Answer each question once: a table of good indices",
+      "from": {"file": "jump-game-base", "function": "can_reach"},
+      "to": {"file": "jump-game-leap-1", "function": "can_jump_table"},
+      "intent": "optimize",
+      "description": "The recursion asks whether the end can be reached from the same index again and again. Keeping each answer in good[i], filled from the right, turns every repeated call into a lookup. Time O(2ⁿ) in the worst case → O(n²): n entries, each from at most n − 1 lookups. Space stays O(n): a table instead of a stack of calls.",
+      "concepts": ["pad.reachability-table", "dsa.recursion", "dsa.dynamic-programming"],
+      "steps": [
+        {
+          "id": "count-the-answers",
+          "title": "Count the different questions",
+          "description": "Look at the asked row of the recursion: the same index is asked about many times. How many different answers are there in all?",
+          "leap": {
+            "insight": "Only n different answers exist, one per index. Keep each in good[i] and fill the table from the right, starting with good[n − 1] = True: every landing is decided before it is needed, so each call becomes a lookup and the body of the function becomes the body of a loop over i.",
+            "reasoning": "can_reach(nums, i) depends only on i, since nums never changes, so there are only n different answers however many calls are made. And the answer for i needs only the answers for its landings, which all lie to the right of i. good[i] is computed by the same rule as can_reach(nums, i), from good[k] for k > i. By induction from the right (good[n − 1] = True is the base case) the stored values equal the recursion's answers, so good[0] is the answer.",
+            "expertPrompt": "Ask \"The recursion asks whether the end can be reached from index 3 again and again. Can the answer ever be different?\" and lead the learner to the idea with one pointer at a time, in this order: Look at the row that counts how many times each index was asked about. / When the recursion asks about index 3 for the second time, can the answer be different from the first time? / How many DIFFERENT questions does the recursion ask in all? What does \"can the end be reached from i\" depend on? / There are only n different answers, one per index. What if each were written down the first time? In which order could you work them out so that every answer an index needs is already there? State the idea outright only when they are stuck or ask.",
+            "verification": "The learner can say in their own words why this holds: can_reach(nums, i) depends only on i, since nums never changes, so there are only n different answers however many calls are made. And the answer for i needs only the answers for its landings, which all lie to the right of i.",
+            "visualization": {"focus": "the asked row: how many times each index was asked about", "scene": "jump-game", "step": "base"}
+          }
+        },
+        {"id": "fill-from-the-right", "title": "Keep each answer in good[i], filled from the right", "description": "Rename the function can_jump_table(nums). good[n − 1] is True: the last index is the end. Take i from n − 2 down to 0; the call can_reach(nums, k) becomes the lookup good[k], already decided because k > i, and a True answer goes into good[i] instead of being returned. The question was about index 0: return good[0].", "code": "def can_jump_table(nums):\n    n = len(nums)\n    good = [False] * n  # good[i]: the end can be reached from index i\n    good[n - 1] = True  # the last index is the end\n    for i in range(n - 2, -1, -1):  # from the right: every landing is decided first\n        farthest = min(i + nums[i], n - 1)\n        for k in range(i + 1, farthest + 1):\n            if good[k]:\n                good[i] = True  # a jump to k, then on to the end\n    return good[0]  # the question was about index 0"},
+        {"id": "break-at-first-good", "title": "Stop at the first good landing", "description": "One good landing decides good[i]: the landings after it cannot change it. Break out of the inner loop there, as the recursion returned on its first True."}
+      ]
+    },
+    {
+      "id": "jump-game-table-to-goal",
+      "title": "Keep only the leftmost good index",
+      "from": {"file": "jump-game-leap-1", "function": "can_jump_table"},
+      "to": {"file": "jump-game-leap-2", "function": "can_jump_goal"},
+      "intent": "optimize",
+      "description": "Every break in the table stops at the same kind of index: the nearest good one to the right of i. That one number, goal, decides each entry with a single comparison, and the table is never read again. Time O(n²) → O(n): one comparison per index. Space O(n) → O(1): one number.",
+      "concepts": ["pad.nearest-good-index", "dsa.dynamic-programming", "dsa.greedy"],
+      "steps": [
+        {
+          "id": "where-the-breaks-stop",
+          "title": "See where each break stops",
+          "description": "Look at the table being filled: for each i that turns good, which k did its inner loop break on?",
+          "leap": {
+            "insight": "Keep goal, the leftmost index from which the end can be reached, starting at n − 1. Walk i from n − 2 down to 0: if i + nums[i] >= goal, i is good, and it becomes the new goal. The answer is goal == 0. No table and no inner loop.",
+            "reasoning": "Let goal be the leftmost good index to the right of i. If any good index k is within one jump of i, then i < goal <= k <= i + nums[i], so a jump from i lands on goal. So i is good exactly when i + nums[i] >= goal. Invariant: before index i is looked at, goal is the leftmost good index among i + 1..n − 1. If i + nums[i] >= goal, a jump from i lands on goal, so i is good and is now the leftmost. If not, every landing of i is left of goal, and no index between i and goal is good, so i is not good and goal stays. At the end, goal == 0 exactly when index 0 is good.",
+            "expertPrompt": "Ask \"Each break in the table stops at the first good landing. Is that always the same index, and do we need the rest of the table at all?\" and lead the learner to the idea with one pointer at a time, in this order: Look at the index each break of the inner loop stopped at. / The inner loop meets the landings from the left. Which good index does it meet first? / Of the good indices to the right of i, which one is easiest to land on? If i cannot land on that one, can it land on any? / If the leftmost good index to the right of i is within one jump, i is good, and it becomes the new leftmost. If it is not, no good index is. How many numbers do you need to keep, then? State the idea outright only when they are stuck or ask.",
+            "verification": "The learner can say in their own words why this holds: Let goal be the leftmost good index to the right of i. If any good index k is within one jump of i, then i < goal <= k <= i + nums[i], so a jump from i lands on goal. So i is good exactly when i + nums[i] >= goal.",
+            "visualization": {"focus": "The good row drawn as before, with goal a line across the jump spans: a span that crosses it makes its index good.", "scene": "jump-game", "step": "leap-1"}
+          }
+        },
+        {"id": "decide-by-goal", "title": "Decide each entry by goal", "description": "Rename the function can_jump_goal. Keep goal, the leftmost good index so far (n − 1 at first). Jumps are a maximum, so i is good exactly when its longest jump reaches goal: replace the inner loop with if i + nums[i] >= goal, and move goal to i when it is.", "code": "def can_jump_goal(nums):\n    n = len(nums)\n    good = [False] * n  # still filled, but only goal is read\n    good[n - 1] = True\n    goal = n - 1  # the leftmost index known to reach the end\n    for i in range(n - 2, -1, -1):\n        if i + nums[i] >= goal:  # the longest jump from i reaches goal\n            good[i] = True\n            goal = i\n    return good[0]"},
+        {"id": "drop-the-table", "title": "Drop the table", "description": "Only goal is ever read now. Remove good; index 0 is good exactly when goal has come all the way down to it: return goal == 0."}
+      ]
+    },
+    {
+      "id": "jump-game-goal-to-reach",
+      "title": "Look from the left: carry the end of the reachable run",
+      "from": {"file": "jump-game-leap-2", "function": "can_jump_goal"},
+      "to": {"file": "jump-game-leap-3", "function": "can_jump_reach"},
+      "intent": "alternative",
+      "description": "The same answer from the other end. The indices reachable from 0 form an unbroken run 0..reach, so one running maximum, read from the left, says whether the last index is in it, and stops at the first index that is not. Same order, O(n) time and O(1) space; but it reads from the left, stops at the first index it cannot reach, and ends with reach, the number Jump Game II builds on.",
+      "concepts": ["pad.reachable-prefix", "dsa.greedy"],
+      "steps": [
+        {
+          "id": "shape-of-the-reachable",
+          "title": "See the shape of what index 0 can reach",
+          "description": "Mark every index that can be landed on from index 0. Can there be a gap: an index you cannot land on, with one after it that you can?",
+          "leap": {
+            "insight": "Carry reach, the farthest index reachable so far, and walk i from 0: if i > reach, nothing lands on i and nothing lands past it, so the answer is False; otherwise reach = max(reach, i + nums[i]). The same fact makes each layer of Jump Game II an unbroken run.",
+            "reasoning": "If index i can be reached from 0, so can every index before it: the last jump onto i leaves from some j < i, and a shorter jump from j lands on any index between j and i. So the reachable indices are 0..reach, an unbroken run, and reach = the largest i + nums[i] over the reachable i. Invariant: before index i is looked at, the reachable indices among 0..i − 1 together with their landings are exactly 0..reach. If i <= reach, i is reachable and its landings i + 1..i + nums[i] extend the run to max(reach, i + nums[i]). If i > reach, every jump so far lands at or before reach < i, so i, and every index after it, is out of reach.",
+            "expertPrompt": "Ask \"Look from the other end. Which indices can be landed on from index 0, and what shape does that set of indices have?\" and lead the learner to the idea with one pointer at a time, in this order: Look at the indices that can be landed on from index 0, in the example. / If you can land on index 5, can you land on index 4? Why? / The last jump onto i leaves from some j < i. Which other indices could that same jump have landed on? / If the reachable indices never have a gap, how many numbers describe all of them? How does that number change as you walk from the left? State the idea outright only when they are stuck or ask.",
+            "verification": "The learner can say in their own words why this holds: If index i can be reached from 0, so can every index before it: the last jump onto i leaves from some j < i, and a shorter jump from j lands on any index between j and i. So the reachable indices are 0..reach, an unbroken run, and reach = the largest i + nums[i] over the reachable i.",
+            "visualization": {"focus": "The run 0..reach lit in nums and marked by a line across the jump spans, growing with each index scanned, until i steps past it.", "scene": "jump-game", "step": "leap-2"}
+          }
+        },
+        {"id": "carry-reach", "title": "Carry the end of the run from the left", "description": "Rename the function can_jump_reach. reach starts at 0, the run holding index 0 alone. Scan i from the left; an index inside the run (i <= reach) can jump, so stretch reach to i + nums[i] when that is farther. At the end, the last index is reachable exactly when reach got to it.", "code": "def can_jump_reach(nums):\n    n = len(nums)\n    reach = 0  # the farthest index known to be reachable from 0\n    for i in range(n):\n        if i <= reach:  # i is in the run, so its jumps count\n            reach = max(reach, i + nums[i])\n    return reach >= n - 1"},
+        {"id": "stop-at-the-gap", "title": "Stop at the first index past the run", "description": "The run has no gaps, so once i > reach no later index is in it either: return False there, and return True if the scan gets through every index."}
+      ]
     }
   ],
   "scenes": [

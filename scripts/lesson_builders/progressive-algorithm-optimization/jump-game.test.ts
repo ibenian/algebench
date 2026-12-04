@@ -134,3 +134,49 @@ test('every Illustration and Recipe draws without problems, one of each per code
  // A recipe is the procedure, not a run of it: none of the scene's numbers appear.
  assert.ok(!JSON.stringify(JUMP_GAME_RECIPES).includes(JUMP_NUMS.join(', ')));
 });
+
+// ── Code derivations (jump-game-derivations.ts): one per leap, version to version, each state runnable ──
+type Deriv={id:string;from:{file:string;function:string};to:{file:string;function:string};concepts:string[];steps:{id:string;code?:string;leap?:{insight:string;visualization?:{scene:string;step:string}}}[]};
+const derivations=(lesson.codeDerivations as Deriv[]).filter(d=>d.from.file.startsWith(`${plan.id}-`)&&!d.from.file.startsWith('jump-game-ii-'));
+const fnCode=(ref:Deriv['from'])=>{
+ const source=(lesson.codeFiles.find((f:{id:string})=>f.id===ref.file)?.source??'') as string;
+ const lines=source.split('\n'),from=lines.findIndex(l=>l.startsWith(`def ${ref.function}(`));
+ if(from<0)return '';
+ let to=from+1;while(to<lines.length&&(!lines[to]!.trim()||/^\s/.test(lines[to]!)))to++;
+ return lines.slice(from,to).join('\n').trimEnd();
+};
+test('one derivation per leap, from each version\'s function to the next, opening on the plan\'s leap',()=>{
+ const fns=['can_reach','can_jump_table','can_jump_goal','can_jump_reach'],parts=['base','leap-1','leap-2','leap-3'];
+ assert.equal(derivations.length,plan.leaps.length);
+ const concepts=new Set(lesson.knowledgeGraph.concepts.map((c:{id:string})=>c.id));
+ plan.leaps.forEach((leap,k)=>{
+  const d=derivations[k]!;
+  assert.deepEqual([d.from,d.to],[{file:`${plan.id}-${parts[k]}`,function:fns[k]},{file:`${plan.id}-${parts[k+1]}`,function:fns[k+1]}]);
+  assert.equal(d.steps[0]!.leap?.insight,leap.insight,'the first step is the plan\'s leap');
+  assert.ok(fnCode(d.from)&&fnCode(d.to),d.id);
+  for(const c of d.concepts)assert.ok(concepts.has(c),`${d.id}: ${c}`);
+  // The last step lands on the target itself, so it carries no code of its own; every step before it is a leap or a state.
+  assert.equal(d.steps.at(-1)!.code,undefined,d.id);
+  for(const s of d.steps.slice(0,-1))assert.ok(s.leap||s.code,`${d.id}.${s.id}`);
+  for(const s of d.steps)if(s.leap?.visualization){assert.equal(s.leap.visualization.scene,plan.id);assert.ok(scene.steps.some((x:{id:string})=>x.id===s.leap!.visualization!.step),`${d.id}.${s.id}`);}
+ });
+});
+test('every state a derivation passes through gives the right answers (run in Python)',t=>{
+ const states=derivations.flatMap(d=>[{id:`${d.id}.source`,code:fnCode(d.from)},...d.steps.filter(s=>s.code).map(s=>({id:`${d.id}.${s.id}`,code:s.code!})),{id:`${d.id}.target`,code:fnCode(d.to)}]);
+ const harness=`
+import json, sys
+job = json.load(sys.stdin); wrong = []
+for s in job['states']:
+    ns = {}; exec(s['code'], ns); name = s['code'].split('(')[0].split()[-1]
+    for nums, want in job['cases']:
+        got = ns[name](list(nums), 0) if name == 'can_reach' else ns[name](list(nums))
+        if got != want: wrong.append([s['id'], nums]); break
+print(json.dumps(wrong))`;
+ const cases:[number[],boolean][]=[];
+ const gen=(prefix:number[])=>{if(prefix.length)cases.push([prefix,reachable(prefix).at(-1)!]);if(prefix.length<5)for(let v=0;v<=3;v++)gen([...prefix,v]);};
+ gen([]);cases.push([JUMP_NUMS,false],[JUMP_NUMS_TRUE,true]);
+ const run=spawnSync('python3',['-I','-c',harness],{input:JSON.stringify({states,cases}),encoding:'utf8'});
+ if(run.error){t.skip('python3 is not here');return;}
+ assert.equal(run.status,0,run.stderr);assert.deepEqual(JSON.parse(run.stdout),[]);
+ assert.equal(states.length,plan.leaps.length*3);  // per derivation: its source, one state between, its target
+});
