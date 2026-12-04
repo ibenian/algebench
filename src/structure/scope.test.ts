@@ -38,3 +38,14 @@ test('a diagram that names no function is drawn whole, as it is', () => {
     assert.equal(scoped(plain), false);
     assert.equal(scopeDiagram(plain, 'f'), plain);
 });
+
+test('scoped to a function, the diagram takes its part\'s title: the whole one may speak of another function', () => {
+    const raw = {title: 'dfs_order: as deep as it can go', items: [
+        {kind: 'graph', id: 'g', nodes: [{id: '0'}], edges: []},
+        {kind: 'group', id: 'row', items: [
+            {kind: 'group', id: 'a', function: 'dfs_order', frame: true, title: 'dfs_order: inside dfs(3)', items: [{kind: 'value', id: 'x', value: 1}]},
+            {kind: 'group', id: 'b', function: 'all_paths', frame: true, title: 'all_paths(0 → 4)', items: [{kind: 'value', id: 'y', value: 2}]}]}]};
+    assert.equal((scopeDiagram(raw, 'all_paths') as {title: string}).title, 'all_paths(0 → 4)');
+    // A part without a title keeps the whole one.
+    assert.equal((scopeDiagram(BOTH, 'two_sum') as {title: string}).title, 'Remember what you have seen');
+});

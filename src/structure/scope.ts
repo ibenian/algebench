@@ -49,5 +49,18 @@ export function scopeDiagram(raw: unknown, fn: string | null | undefined): unkno
     };
     // A caption speaks of the whole: with parts left out it may not hold.
     delete out.caption;
+    // So may the title (`dfs_order: …` over a file that also has all_paths): the function's own part titles the
+    // scoped diagram, when it has one.
+    const own = (list: unknown[]): string | undefined => {
+        for (const i of list) {
+            if (!isObj(i)) continue;
+            if (i.function === fn && typeof i.title === 'string' && i.title) return i.title;
+            const inner = Array.isArray(i.items) ? own(i.items) : undefined;
+            if (inner) return inner;
+        }
+        return undefined;
+    };
+    const title = own(items);
+    if (title) out.title = title;
     return out;
 }

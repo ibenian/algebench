@@ -68,7 +68,7 @@ ILL['representations'] = {
 // ── Depth-first search ──
 ILL['dfs'] = {
     structure: {
-        title: 'dfs_order: as deep as it can go from 0, before backing up',
+        title: 'Depth first: as deep as it can go, then back up',
         layout: 'column', gap: 'md', given: ['g'],
         items: [
             { kind: 'graph', id: 'g', label: 'adj', nodes: nodes(7, i => (i === 3 ? 'accent' : i < 2 ? 'good' : undefined)),
@@ -108,7 +108,7 @@ ILL['dfs'] = {
 // ── Breadth-first search ──
 ILL['bfs'] = {
     structure: {
-        title: 'bfs: 2 is taken from the queue; 5 is one level further',
+        title: 'Breadth first: level by level, from a queue',
         layout: 'column', gap: 'md', given: ['g'],
         items: [
             { kind: 'graph', id: 'g', label: 'adj (from 0)', nodes: nodes(6, i => (i === 2 ? 'accent' : i === 5 ? 'good' : i === 4 ? undefined : 'info')),
@@ -238,7 +238,7 @@ ILL['state-space'] = {
 // ── Bipartite ──
 ILL['bipartite'] = {
     structure: {
-        title: 'is_bipartite: neighbours get the other team',
+        title: 'Two teams: every neighbour gets the other one',
         layout: 'column', gap: 'md', given: ['g'],
         items: [
             { kind: 'graph', id: 'g', label: 'adj', nodes: nodes(5, i => (i === 0 || i === 2 ? 'info' : i === 4 ? 'accent' : 'warn')),
@@ -313,7 +313,7 @@ ILL['degrees'] = {
 // ── Cycle detection ──
 ILL['cycle-detection'] = {
     structure: {
-        title: 'has_cycle: an edge back to a node still on the path',
+        title: 'A cycle: an edge back to a node still on the path',
         layout: 'column', gap: 'md', given: ['g'],
         items: [
             { kind: 'graph', id: 'g', label: 'adj (directed)', directed: true, nodes: nodes(5, i => (i === 4 ? undefined : i === 3 ? 'accent' : 'warn')),
@@ -424,7 +424,7 @@ ILL['union-find'] = {
 // ── Minimum spanning tree ──
 ILL['mst'] = {
     structure: {
-        title: 'kruskal: the cheapest edge that joins two trees',
+        title: 'Minimum spanning tree: always the cheapest safe edge',
         layout: 'column', gap: 'md', given: ['g'],
         items: [
             { kind: 'graph', id: 'g', label: 'weighted', nodes: nodes(4), edges: edges([[0, 1, 1], [1, 2, 2], [0, 2, 3], [2, 3, 4], [1, 3, 5]]) },
@@ -538,7 +538,7 @@ ILL['a-star'] = {
 // ── Bellman-Ford ──
 ILL['bellman-ford'] = {
     structure: {
-        title: 'bellman_ford: relax every edge, n − 1 rounds',
+        title: 'Relax every edge, round after round',
         layout: 'column', gap: 'md', given: ['edges'],
         items: [
             { kind: 'table', id: 'edges', label: 'edges', columns: ['u', 'v', 'w'],
@@ -575,7 +575,7 @@ ILL['bellman-ford'] = {
 // ── Floyd-Warshall ──
 ILL['floyd-warshall'] = {
     structure: {
-        title: 'floyd_warshall: k = 1 may now be a stop',
+        title: 'Every pair: let each node in turn be a stop',
         layout: 'column', gap: 'md', given: ['g'],
         items: [
             { kind: 'graph', id: 'g', label: 'edges', directed: true, nodes: nodes(4, i => (i === 1 ? 'accent' : undefined)),
@@ -641,7 +641,7 @@ ILL['bridges'] = {
 const SCC_EDGES: [number, number][] = [[0, 1], [1, 2], [2, 0], [2, 3], [3, 4], [4, 3]];
 ILL['scc'] = {
     structure: {
-        title: 'tarjan_scc: low[3] == disc[3], so {3, 4} leaves the stack',
+        title: 'Strongly connected components, and the DAG they make',
         layout: 'column', gap: 'md', given: ['g'],
         items: [
             { kind: 'graph', id: 'g', label: 'adj (directed)', directed: true, nodes: nodes(5, i => (i >= 3 ? 'good' : 'warn')), edges: edges(SCC_EDGES) },

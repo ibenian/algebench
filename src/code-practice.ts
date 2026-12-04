@@ -194,9 +194,13 @@ export function setupCodePractice(): void {
     const toggle = foldButton();
     const target = el('span', 'cp-target');
     const targetText = el('span', '');
+    // Several functions to pick from: the header still reads as one (the name, the file, the lines), with a ▾; the
+    // picker itself lies unseen over it, so a click there opens the native list.
+    const chooser = el('span', 'cp-target-choose');
     const picker = document.createElement('select');picker.className = 'cp-target-pick';picker.hidden = true;
     picker.setAttribute('aria-label', 'Function to type');
-    target.append(targetText, picker);
+    chooser.append(targetText, picker);
+    target.append(chooser);
     // The header folds on a click: choosing a function must not.
     picker.addEventListener('click', e => e.stopPropagation());
     picker.addEventListener('change', () => {
@@ -646,19 +650,20 @@ export function setupCodePractice(): void {
     function showTarget(v: CodeView) {
         const name = v.file.path.split('/').pop(), blocks = v.running ? v.blocks() : [];
         const label = (from: number, to: number) => `${name} · lines ${from}–${to}`;
-        if (blocks.length < 2) {
-            // The function being typed, named first: a file name and line numbers say nothing of what the code is.
-            const fn = (blocks.length ? blocks : v.blocks()).find(b => b.from <= v.from && v.to <= b.to)?.name ?? onlyFunction(v);
-            picker.hidden = true;targetText.hidden = false;
-            const fnEl = el('span', 'cp-target-fn');fnEl.textContent = fn ?? '';
-            targetText.replaceChildren(...(fn ? [fnEl, ` · ${label(v.from, v.to)}`] : [label(v.from, v.to)]));return;
-        }
+        // The function being typed, named first: a file name and line numbers say nothing of what the code is.
+        const fn = (blocks.length ? blocks : v.blocks()).find(b => b.from <= v.from && v.to <= b.to)?.name ?? onlyFunction(v);
+        const fnEl = el('span', 'cp-target-fn');fnEl.textContent = fn ?? '';
+        targetText.replaceChildren(...(fn ? [fnEl, ` · ${label(v.from, v.to)}`] : [label(v.from, v.to)]));
+        chooser.classList.toggle('cp-target-picking', blocks.length >= 2);
+        if (blocks.length < 2) { picker.hidden = true;return; }
+        const caret = el('span', 'cp-target-caret');caret.textContent = '▾';caret.setAttribute('aria-hidden', 'true');
+        targetText.append(caret);
         const options = blocks.map(b => `${b.from}:${b.to}:${b.name}`).join('|');
         if (picker.dataset.options !== options) {
             picker.dataset.options = options;
             picker.replaceChildren(...blocks.map(b => Object.assign(document.createElement('option'), {value: String(b.from), textContent: `${b.name} · ${b.from}–${b.to}${b.run === false ? ' (not run)' : ''}`})));
         }
-        picker.value = String(v.from);targetText.hidden = true;picker.hidden = false;
+        picker.value = String(v.from);picker.hidden = false;
         picker.title = `${name}: the functions in this step. Pick one to go to where it first runs; one marked "not run" is typed without moving the run.`;
     }
     let shownScene = -1, shownPlace = '';

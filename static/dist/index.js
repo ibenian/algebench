@@ -57553,6 +57553,16 @@ function scopeDiagram(raw, fn) {
 		...Array.isArray(raw.given) ? { given: raw.given.filter((g) => !lost(g)) } : {}
 	};
 	delete out.caption;
+	const own = (list) => {
+		for (const i of list) {
+			if (!isObj(i)) continue;
+			if (i.function === fn && typeof i.title === "string" && i.title) return i.title;
+			const inner = Array.isArray(i.items) ? own(i.items) : void 0;
+			if (inner) return inner;
+		}
+	};
+	const title = own(items);
+	if (title) out.title = title;
 	return out;
 }
 //#endregion
@@ -58300,11 +58310,13 @@ function setupCodePractice() {
 	const toggle = foldButton();
 	const target = el("span", "cp-target");
 	const targetText = el("span", "");
+	const chooser = el("span", "cp-target-choose");
 	const picker = document.createElement("select");
 	picker.className = "cp-target-pick";
 	picker.hidden = true;
 	picker.setAttribute("aria-label", "Function to type");
-	target.append(targetText, picker);
+	chooser.append(targetText, picker);
+	target.append(chooser);
 	picker.addEventListener("click", (e) => e.stopPropagation());
 	picker.addEventListener("change", () => {
 		const block = current?.blocks().find((b) => String(b.from) === picker.value);
@@ -58962,15 +58974,19 @@ function setupCodePractice() {
 	function showTarget(v) {
 		const name = v.file.path.split("/").pop(), blocks = v.running ? v.blocks() : [];
 		const label = (from, to) => `${name} · lines ${from}–${to}`;
+		const fn = (blocks.length ? blocks : v.blocks()).find((b) => b.from <= v.from && v.to <= b.to)?.name ?? onlyFunction(v);
+		const fnEl = el("span", "cp-target-fn");
+		fnEl.textContent = fn ?? "";
+		targetText.replaceChildren(...fn ? [fnEl, ` · ${label(v.from, v.to)}`] : [label(v.from, v.to)]);
+		chooser.classList.toggle("cp-target-picking", blocks.length >= 2);
 		if (blocks.length < 2) {
-			const fn = (blocks.length ? blocks : v.blocks()).find((b) => b.from <= v.from && v.to <= b.to)?.name ?? onlyFunction(v);
 			picker.hidden = true;
-			targetText.hidden = false;
-			const fnEl = el("span", "cp-target-fn");
-			fnEl.textContent = fn ?? "";
-			targetText.replaceChildren(...fn ? [fnEl, ` · ${label(v.from, v.to)}`] : [label(v.from, v.to)]);
 			return;
 		}
+		const caret = el("span", "cp-target-caret");
+		caret.textContent = "▾";
+		caret.setAttribute("aria-hidden", "true");
+		targetText.append(caret);
 		const options = blocks.map((b) => `${b.from}:${b.to}:${b.name}`).join("|");
 		if (picker.dataset.options !== options) {
 			picker.dataset.options = options;
@@ -58980,7 +58996,6 @@ function setupCodePractice() {
 			})));
 		}
 		picker.value = String(v.from);
-		targetText.hidden = true;
 		picker.hidden = false;
 		picker.title = `${name}: the functions in this step. Pick one to go to where it first runs; one marked "not run" is typed without moving the run.`;
 	}

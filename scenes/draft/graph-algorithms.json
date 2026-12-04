@@ -1367,7 +1367,7 @@
         }
       ],
       "structure": {
-        "title": "dfs_order: as deep as it can go from 0, before backing up",
+        "title": "Depth first: as deep as it can go, then back up",
         "layout": "column",
         "gap": "md",
         "given": ["g"],
@@ -1790,7 +1790,7 @@
         {"line": 34, "scene": "bfs", "step": "path", "snapshot": 29, "label": "Rebuild the path · The walk collected [5, 2, 0], target first. Reversed: [0, 2, 5], a shortest path with 2 edges. Parents only point one way, back toward the start, which is why the path is read backwards."}
       ],
       "structure": {
-        "title": "bfs: 2 is taken from the queue; 5 is one level further",
+        "title": "Breadth first: level by level, from a queue",
         "layout": "column",
         "gap": "md",
         "given": ["g"],
@@ -3528,7 +3528,7 @@
         }
       ],
       "structure": {
-        "title": "is_bipartite: neighbours get the other team",
+        "title": "Two teams: every neighbour gets the other one",
         "layout": "column",
         "gap": "md",
         "given": ["g"],
@@ -4405,7 +4405,7 @@
         }
       ],
       "structure": {
-        "title": "has_cycle: an edge back to a node still on the path",
+        "title": "A cycle: an edge back to a node still on the path",
         "layout": "column",
         "gap": "md",
         "given": ["g"],
@@ -5673,7 +5673,7 @@
         }
       ],
       "structure": {
-        "title": "kruskal: the cheapest edge that joins two trees",
+        "title": "Minimum spanning tree: always the cheapest safe edge",
         "layout": "column",
         "gap": "md",
         "given": ["g"],
@@ -7051,7 +7051,7 @@
         {"line": 28, "scene": "bellman-ford", "step": "within-k", "snapshot": 23, "label": "At most k edges: relax from a copy · With at most 2 edges: 0, 3, 5, 7, 13. A node still ∞ needs more than 2 edges."}
       ],
       "structure": {
-        "title": "bellman_ford: relax every edge, n − 1 rounds",
+        "title": "Relax every edge, round after round",
         "layout": "column",
         "gap": "md",
         "given": ["edges"],
@@ -7385,7 +7385,7 @@
         {"line": 25, "scene": "floyd-warshall", "step": "path", "snapshot": 13, "label": "Which path? Follow the next hops · 0 → 1 → 2 → 3: 4 + (−2) + 3 = 5, which is dist[0][3]. The direct-looking 0 → 2 → 3 costs 9. Each step is one table lookup, so a path of L nodes takes O(L)."}
       ],
       "structure": {
-        "title": "floyd_warshall: k = 1 may now be a stop",
+        "title": "Every pair: let each node in turn be a stop",
         "layout": "column",
         "gap": "md",
         "given": ["g"],
@@ -8179,7 +8179,7 @@
         {"line": 49, "scene": "scc", "step": "condensation", "snapshot": 34, "label": "Condensation: one node per component · 3 nodes and 3 edges, from 7 nodes and 9 edges. No cycle is left: a cycle through two components would have made them one. Every edge points from a higher component number to a lower one, because Tarjan numbers the components in **reverse topological order**."}
       ],
       "structure": {
-        "title": "tarjan_scc: low[3] == disc[3], so {3, 4} leaves the stack",
+        "title": "Strongly connected components, and the DAG they make",
         "layout": "column",
         "gap": "md",
         "given": ["g"],
