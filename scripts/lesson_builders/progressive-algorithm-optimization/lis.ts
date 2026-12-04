@@ -181,7 +181,7 @@ export const SCAN_SOURCE = `def lis_tails(nums):
 /** Per frame: nums, tails, i (the index of x; −1), t and k (−1), hit (−1/0/1), act (−1; 0 append, 1 replace, 2 keep), compares, and texts. */
 export function scanTrace(nums: number[]) {
     const L = lineIn(SCAN_SOURCE), n = nums.length, top = L('def lis_tails('), d = endingAt(nums), table = dpTrace(nums).at(-1)!.checks as number;
-    const v = { nums, tails: [] as number[], i: -1, t: -1, k: -1, hit: -1, act: -1, compares: 0,
+    const v = { nums, tails: [] as number[], i: -1, x: -1, t: -1, k: -1, hit: -1, act: -1, compares: 0,
         keyText: 'key point: —', xText: 'x: —', cmpText: 'tails[t] < x: —', actText: 'step: —', comparesText: 'compares = 0' };
     const { trace, emit } = recorder(v);
     // Two indices with the same dp value and different numbers: the pair the opening frames look at.
@@ -205,7 +205,7 @@ export function scanTrace(nums: number[]) {
     emit(top, 'Key point 3: for each new x, find the longest length whose tail is smaller than x: x extends it by one. If that length is new, append x; otherwise keep the smaller of x and the old end. Here the whole tails list is scanned to find it.');
     emit(L('tails = []'), 'No subsequence yet: tails is empty.');
     nums.forEach((x, i) => {
-        Object.assign(v, { i, t: -1, k: 0, hit: -1, act: -1, xText: `x = ${x} (index ${i})`, cmpText: 'tails[t] < x: —', actText: 'k = 0' });
+        Object.assign(v, { i, x, t: -1, k: 0, hit: -1, act: -1, xText: `x = ${x} (index ${i})`, cmpText: 'tails[t] < x: —', actText: 'k = 0' });
         emit(L('k = 0'), v.tails.length ? `Place ${x}. k = 0 for now: on its own, ${x} starts a subsequence of length 1. Scan the ${s(v.tails.length, 'tail')} for ones smaller than ${x}.` : `Place ${x}. tails is empty, so there is nothing to scan: k = 0.`);
         for (let t = 0; t < v.tails.length; t++) {
             const hit = v.tails[t]! < x; v.compares++;
@@ -224,7 +224,7 @@ export function scanTrace(nums: number[]) {
                 : `${x} ends a subsequence of length ${k + 1}, but its end ${old} is already no larger. tails stays [${v.tails.join(', ')}].`);
         }
     });
-    Object.assign(v, { i: -1, k: -1, act: -1, xText: 'x: —', actText: `answer = len(tails) = ${v.tails.length}`, keyText: 'key point: O(n·L) time, O(L) space' });
+    Object.assign(v, { i: -1, x: -1, k: -1, act: -1, xText: 'x: —', actText: `answer = len(tails) = ${v.tails.length}`, keyText: 'key point: O(n·L) time, O(L) space' });
     emit(L('return len(tails)'), `The answer is len(tails) = ${v.tails.length}, as before. Why it is right: after each number, tails[k] is the smallest end of any increasing subsequence of length k + 1 so far, and x only ever changes the one length it reaches (every shorter length already ends below x). Cost: ${s(v.compares, 'compare')}, one per tail per number, where the table made ${table} checks. That is O(n·L) time for an answer of length L: still O(n²) when the list only rises. Space O(L).`, 'Done');
     return trace;
 }

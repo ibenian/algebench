@@ -3,6 +3,8 @@ import { recorder, lineIn } from './algorithms.js';
 
 /** The words every step runs on: "horse" becomes "ros" in 3 edits, and the plain recursion makes 77 calls for it. */
 export const WORD_A = 'horse', WORD_B = 'ros';
+/** A word as its letters, recorded so the code's conditions (`a[i - 1] == b[j - 1]`) read it from the run. */
+const letters = (w: string) => [...w] as unknown as number[];
 
 /** The whole table, row by row: dist[i][j] is the fewest edits turning a[:i] into b[:j] (the reference the scene draws). */
 export function distTable(a: string, b: string): number[][] {
@@ -102,7 +104,7 @@ export const RECURSION_SOURCE = `def edit_distance_recursive(a, b):
     return dist(len(a), len(b))`;
 
 /** Per frame of a call-by-call run: the counters and texts both recursions share. */
-type CallVars = { asked: number[]; stack: number[]; answer: number; i: number; j: number; kind: number; calls: number; depth: number; callText: string; cmpText: string; bestText: string; callsText: string; depthText: string };
+type CallVars = { a: number[]; b: number[]; asked: number[]; stack: number[]; answer: number; i: number; j: number; kind: number; calls: number; depth: number; callText: string; cmpText: string; bestText: string; callsText: string; depthText: string };
 
 /**
  * Recursion: dist(i, j) from the three smaller pairs, or one when the last letters match. Nothing is remembered. Per
@@ -112,7 +114,7 @@ type CallVars = { asked: number[]; stack: number[]; answer: number; i: number; j
  */
 export function recursionTrace(a: string, b: string) {
     const L = lineIn(RECURSION_SOURCE), m = a.length, n = b.length, w = n + 1;
-    const v: CallVars = { asked: blank(m, n).map(() => 0), stack: blank(m, n).map(() => 0), answer: -1, i: -1, j: -1, kind: -1, calls: 0, depth: 0,
+    const v: CallVars = { a: letters(a), b: letters(b), asked: blank(m, n).map(() => 0), stack: blank(m, n).map(() => 0), answer: -1, i: -1, j: -1, kind: -1, calls: 0, depth: 0,
         callText: 'call: —', cmpText: 'letters: —', bestText: 'best: —', callsText: 'calls = 0', depthText: 'calls in progress = 0' };
     const { trace, emit } = recorder(v);
     emit(L('def edit_distance_recursive('), `Turn "${a}" into "${b}" with the fewest edits, each edit inserting, deleting or replacing one letter. The plainest correct idea: look only at the last letters. dist(i, j) is the fewest edits turning the first i letters of a into the first j letters of b, and the prep step's rule gives it from smaller prefixes.`);
@@ -174,7 +176,7 @@ export const MEMO_SOURCE = `def edit_distance_memo(a, b):
 /** As recursionTrace, plus memo (flat, −1 not worked out) and hit (1 on a call answered from the memo, else 0), lookups and texts. */
 export function memoTrace(a: string, b: string) {
     const L = lineIn(MEMO_SOURCE), m = a.length, n = b.length, w = n + 1, top = L('def edit_distance_memo('), base = recursionTrace(a, b).at(-1)!;
-    const v = { asked: blank(m, n).map(() => 0), stack: blank(m, n).map(() => 0), memo: blank(m, n), answer: -1, i: -1, j: -1, kind: -1, hit: 0, calls: 0, depth: 0, hits: 0,
+    const v = { a: letters(a), b: letters(b), asked: blank(m, n).map(() => 0), stack: blank(m, n).map(() => 0), memo: blank(m, n), answer: -1, i: -1, j: -1, kind: -1, hit: 0, calls: 0, depth: 0, hits: 0,
         keyText: 'key point: —', callText: 'call: —', cmpText: 'letters: —', bestText: 'best: —', callsText: 'calls = 0', depthText: 'calls in progress = 0' };
     const { trace, emit } = recorder(v);
     const [mi, mj, most] = mostAsked(base.asked as number[], n);
