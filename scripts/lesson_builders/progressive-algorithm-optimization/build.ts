@@ -6,6 +6,7 @@
 import { JUMP_GAME_II, TRAPPING_RAIN_WATER } from './plan.js';
 import type { Leap, Plan } from './plan.js';
 import { MAXIMUM_SUBARRAY } from './max-subarray-plan.js';
+import { EDIT_DISTANCE } from './edit-distance-plan.js';
 import { codeDerivations } from './derivations.js';
 import type { Json } from './kit.js';
 import { jumpGame } from './jump-scene.js';
@@ -16,6 +17,7 @@ import { lis } from './lis-scene.js';
 import { LONGEST_INCREASING_SUBSEQUENCE } from './lis-plan.js';
 import { largestRectangle } from './histogram-scene.js';
 import { LARGEST_RECTANGLE } from './histogram-plan.js';
+import { editDistance } from './edit-distance-scene.js';
 
 // ── Concept graph: per scene, the problem, each version, and the idea each leap rests on. A leap joins two versions
 // through the idea that justifies it. ──
@@ -57,6 +59,10 @@ const PROBLEMS: { built: { scene: Json; files: Json[] }; graph: SceneGraph }[] =
         versions: ['Every span, lowest bar from scratch', 'Every span, a running minimum', 'One rectangle per bar, out to its nearest lower bars', 'Nearest lower bars by a monotonic stack', 'One-pass monotonic stack'],
         uses: { 'dsa.prefix-sum': [1], 'dsa.monotonic-stack': [3, 4] },
         techniques: { 'dsa.monotonic-stack': { label: 'Monotonic Stack', definition: 'A stack kept in rising (or falling) order: each new item pops the items it hides for good, so every item\'s nearest smaller (or larger) neighbour is found in one pass.' } } } },
+    { built: editDistance, graph: { plan: EDIT_DISTANCE, problem: 'dsa.edit-distance', label: 'Edit Distance', definition: 'The fewest single-letter insertions, deletions and replacements that turn one word into another (the Levenshtein distance).',
+        versions: ['Recursion on prefixes', 'Memoized recursion', 'Table filled row by row', 'Two rows', 'One row and a saved number'],
+        uses: { 'dsa.recursion': [0, 1], 'dsa.memoization': [1], 'dsa.dynamic-programming': [1, 2, 3, 4] },
+        techniques: { 'dsa.memoization': { label: 'Memoization', definition: 'Keeping the answer of a function call the first time, keyed by its arguments, and returning it on every later call with the same arguments.' } } } },
 ];
 for (const p of PROBLEMS) Object.assign(TECHNIQUES, p.graph.techniques ?? {});
 const GRAPHS = PROBLEMS.map((p, scene) => ({ ...p.graph, scene }));
