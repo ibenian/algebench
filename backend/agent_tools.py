@@ -922,6 +922,7 @@ def animation_section(animations):
 
 NOTEBOOK_MAX_LINES = 12
 NOTEBOOK_LINE_MAX = 1200
+NOTEBOOK_WORKING_MAX = 6000
 
 
 def notebook_section(nb):
@@ -941,6 +942,16 @@ def notebook_section(nb):
         lines.append(f"- {str(c.get('type') or 'cell')[:20]}{mark}: {str(c.get('line') or '')[:NOTEBOOK_LINE_MAX]}")
     if int(nb.get('omitted') or 0) > 0:
         lines.append(f"- … {int(nb['omitted'])} more cell(s)")
+    # The working cell in full: what the student is looking at and asks about ("this", "my cell", "the question").
+    working = nb.get('working')
+    if isinstance(working, dict) and working.get('id'):
+        lines.append(f"\n### Working cell (in full)\nThe cell the student is working on ({str(working.get('type') or 'cell')[:20]}). "
+                     "When they say \"this\", \"here\" or \"my answer\" in the notebook, they mean it.\n"
+                     f"{str(working.get('text') or '')[:NOTEBOOK_WORKING_MAX]}")
+        visual = working.get('visual')
+        if isinstance(visual, dict):
+            body = json.dumps(visual, ensure_ascii=False, separators=(',', ':'))[:STRUCTURE_MAX_CHARS]
+            lines.append(f"Its visual, as drawn in the cell (a structure diagram, or an animation's scene and steps):\n```json\n{body}\n```")
     lines.append("Talk about these freely. To add to the notebook (an explanation, the next question, a cheat-sheet "
                  "card) call the `notebook` tool; never write a notebook question or its answer key in chat.")
     return '\n'.join(lines)

@@ -145,6 +145,11 @@ def test_the_chat_gets_the_notebooks_working_context_as_a_compact_section_of_its
     shown = '\n## Notebook\nThe student has the notebook'
     assert shown in build_system_prompt({"lessonTitle": "L", "runtime": {"notebook": nb}})
     assert shown not in build_system_prompt({"lessonTitle": "L", "runtime": {}})
+    # The working cell in full: its text (lines kept) and its visual's JSON.
+    nb["working"] = {"id": "c0", "type": "code", "text": "Code from a.py (python):\ndef f(x):\n    return x + 1",
+                     "visual": {"title": "Recipe", "items": [{"kind": "box", "id": "s0", "title": "Start"}]}}
+    block = notebook_section(nb)
+    assert '### Working cell (in full)' in block and 'def f(x):\n    return x + 1' in block and '"title":"Start"' in block
     assert set(NOTEBOOK_TOOL_DECL.parameters.properties["action"].enum) == {"explain", "next_question", "card", "record_question", "note", "ask", "keep", "animate"}
 
 

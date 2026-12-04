@@ -56,6 +56,26 @@ test('the chat context is compact: one line a cell of the working context, no di
     assert.doesNotMatch(text, /"items"/);
 });
 
+test('the chat gets the working cell in full: its text with its lines, and what it draws', () => {
+    let nb = newNotebook('N', 1);
+    const code = 'def f(x):\n    return x + 1';
+    nb = appendCell(nb, {type: 'code', path: 'a.py', language: 'python', code: 'x' + 'y'.repeat(400) + '\n' + code}, {now: 2, working: true}).notebook;
+    let w = notebookChatContext(nb).working!;
+    assert.equal(w.type, 'code');
+    assert.ok(w.text.includes(code), 'the code whole, lines kept');
+    assert.ok(w.text.includes('y'.repeat(400)), 'past the one-line summary');
+    const diagram = {title: 'Recipe', items: [{kind: 'box', id: 's0', title: 'Start'}]};
+    nb = appendCell(nb, {type: 'diagram', title: 'Recipe', diagram}, {now: 3, working: true}).notebook;
+    w = notebookChatContext(nb).working!;
+    assert.deepEqual(w.visual, diagram);
+    // A question: the student's work, and its answer key only once evaluated.
+    nb = appendCell(nb, {type: 'question', question: Q, response: {choices: ['A'], text: 'it grows'}}, {now: 4}).notebook;
+    w = notebookChatContext(nb).working!;
+    assert.match(w.text, /Which window sum is next\?[\s\S]*A\) 7[\s\S]*The student answered: A[\s\S]*Their reasoning: it grows/);
+    assert.doesNotMatch(w.text, /drop the left/);
+    assert.equal(notebookChatContext(newNotebook('Empty', 1)).working, undefined);
+});
+
 test('experts get the question history (also outside the working context) and the key only once evaluated', () => {
     let nb = build();
     const qid = nb.cells[4]!.id;

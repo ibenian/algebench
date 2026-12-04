@@ -43406,6 +43406,7 @@ function feedbackBody(feedback) {
 function notebookChatContext(nb) {
 	const ctx = workingContext(nb);
 	const shown = ctx.slice(0, 12);
+	const working = nb.cells.find((c) => c.id === nb.workingCellId);
 	return {
 		id: nb.id,
 		name: nb.name,
@@ -43417,7 +43418,65 @@ function notebookChatContext(nb) {
 			type: c.type,
 			working: c.id === nb.workingCellId,
 			line: cellLine(c)
-		}))
+		})),
+		...working ? { working: workingCellDetail(working) } : {}
+	};
+}
+/** What one cell holds, in full (within WORKING_TEXT_MAX): its text, a question with the student's work on it (its
+*  answer key only once evaluated, as the working context gives it), and the visual it draws. */
+var WORKING_TEXT_MAX = 6e3;
+function workingCellDetail(c) {
+	const src = sourceSummary(c.source), lines = [];
+	let visual;
+	switch (c.type) {
+		case "student":
+			lines.push(`The student's question: ${c.text}`);
+			break;
+		case "text":
+			lines.push(`Explanation${c.title ? ` "${c.title}"` : ""}:`, c.markdown);
+			break;
+		case "card":
+			lines.push(`Cheat-sheet card "${c.title}":`, c.markdown);
+			visual = c.diagram;
+			break;
+		case "diagram":
+			lines.push(`Diagram${c.title ? ` "${c.title}"` : ""} (its JSON below).`);
+			visual = c.diagram;
+			break;
+		case "animation":
+			lines.push(`Animation${c.title ? ` "${c.title}"` : ""}, ${c.animation.steps.length} steps (its scene and steps below).`);
+			visual = c.animation;
+			break;
+		case "code": {
+			const at = c.source?.code;
+			lines.push(`Code${c.path ? ` from ${c.path}` : ""}${at?.from ? `, lines ${at.from}–${at.to ?? at.from}` : ""} (${c.language}):`, c.code);
+			break;
+		}
+		case "question": {
+			const q = c.question;
+			lines.push(`Question (${q.kind}): ${q.prompt}`);
+			if (q.code) lines.push(`Snippet (${q.code.language}):`, snippetText(q.code));
+			for (const o of q.options) lines.push(`  ${o.id}) ${o.text}${o.visual ? ` [${visualSummary(o.visual)}]` : ""}`);
+			if (q.visual) {
+				lines.push(`It shows ${visualSummary(q.visual)} (below).`);
+				visual = q.visual.diagram ?? q.visual.animation;
+			}
+			if (c.response) lines.push(q.kind === "code" ? `The student wrote:\n${c.response.choices.join("\n")}` : `The student answered: ${c.response.choices.join(", ") || "-"}`, ...c.response.text ? [`Their reasoning: ${c.response.text}`] : []);
+			else lines.push("Not answered yet.");
+			if (c.attempts?.length) lines.push(`Earlier attempts: ${c.attempts.map((a) => `${a.response.choices.join(", ") || "-"} (${a.evaluation.verdict})`).join("; ")}`);
+			if (c.evaluation) lines.push(`Evaluation: ${c.evaluation.verdict} (${c.evaluation.score.toFixed(2)}): ${c.evaluation.feedback}`, `Answer key: correct ${q.key.correct.join(", ") || "-"}; ${q.key.answer}; criteria: ${q.key.criteria}`);
+			if (q.concepts.length) lines.push(`Concepts: ${q.concepts.join(", ")}`);
+			break;
+		}
+	}
+	if (c.concepts?.length && c.type !== "question") lines.push(`Concepts: ${c.concepts.join(", ")}`);
+	if (src) lines.push(`From: ${src}`);
+	const text = lines.join("\n");
+	return {
+		id: c.id,
+		type: c.type,
+		text: text.length > WORKING_TEXT_MAX ? `${text.slice(0, 5999)}…` : text,
+		...visual ? { visual } : {}
 	};
 }
 /** The question history an expert writes the next question from: every question in the notebook (also outside the
