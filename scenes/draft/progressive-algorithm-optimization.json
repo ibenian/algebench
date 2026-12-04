@@ -8744,8 +8744,8 @@
                 {"value": 3, "tone": "accent"}
               ]
             ],
-            "rowLabels": ["0 ·", "1 h", "2 o", "3 r", "4 s", "5 e"],
-            "colLabels": ["0 ·", "1 r", "2 o", "3 s"]
+            "rowLabels": ["\"\"", "\"h\"", "\"ho\"", "\"hor\"", "\"hors\"", "\"horse\""],
+            "colLabels": ["\"\"", "\"r\"", "\"ro\"", "\"ros\""]
           },
           {
             "kind": "group",
@@ -8918,8 +8918,8 @@
               ],
               [1, 1, 1, 1]
             ],
-            "rowLabels": ["0 ·", "1 h", "2 o", "3 r", "4 s", "5 e"],
-            "colLabels": ["0 ·", "1 r", "2 o", "3 s"]
+            "rowLabels": ["\"\"", "\"h\"", "\"ho\"", "\"hor\"", "\"hors\"", "\"horse\""],
+            "colLabels": ["\"\"", "\"r\"", "\"ro\"", "\"ros\""]
           }
         ],
         "caption": "Nothing is kept, so every repeat (red) is worked out again from scratch, with all its own calls."
@@ -9179,8 +9179,8 @@
                 {"value": 3, "tone": "accent"}
               ]
             ],
-            "rowLabels": ["0 ·", "1 h", "2 o", "3 r", "4 s", "5 e"],
-            "colLabels": ["0 ·", "1 r", "2 o", "3 s"]
+            "rowLabels": ["\"\"", "\"h\"", "\"ho\"", "\"hor\"", "\"hors\"", "\"horse\""],
+            "colLabels": ["\"\"", "\"r\"", "\"ro\"", "\"ros\""]
           },
           {
             "kind": "matrix",
@@ -9216,8 +9216,8 @@
               ],
               [1, 1, 1, 1]
             ],
-            "rowLabels": ["0 ·", "1 h", "2 o", "3 r", "4 s", "5 e"],
-            "colLabels": ["0 ·", "1 r", "2 o", "3 s"]
+            "rowLabels": ["\"\"", "\"h\"", "\"ho\"", "\"hor\"", "\"hors\"", "\"horse\""],
+            "colLabels": ["\"\"", "\"r\"", "\"ro\"", "\"ros\""]
           }
         ],
         "caption": "dist(i, j) depends on i and j alone, so it is kept the first time and read back after that: 28 calls instead of 77."
@@ -9382,8 +9382,8 @@
               [4, 3, 3, 2],
               [5, 4, 4, 3]
             ],
-            "rowLabels": ["0 ·", "1 h", "2 o", "3 r", "4 s", "5 e"],
-            "colLabels": ["0 ·", "1 r", "2 o", "3 s"]
+            "rowLabels": ["\"\"", "\"h\"", "\"ho\"", "\"hor\"", "\"hors\"", "\"horse\""],
+            "colLabels": ["\"\"", "\"r\"", "\"ro\"", "\"ros\""]
           }
         ],
         "links": [
@@ -9553,8 +9553,8 @@
                 {"value": 3, "tone": "accent"}
               ]
             ],
-            "rowLabels": ["0 ·", "1 h", "2 o", "3 r", "4 s", "5 e"],
-            "colLabels": ["0 ·", "1 r", "2 o", "3 s"]
+            "rowLabels": ["\"\"", "\"h\"", "\"ho\"", "\"hor\"", "\"hors\"", "\"horse\""],
+            "colLabels": ["\"\"", "\"r\"", "\"ro\"", "\"ros\""]
           }
         ],
         "ranges": [
@@ -9857,8 +9857,8 @@
                 {"value": 3, "tone": "good"}
               ]
             ],
-            "rowLabels": ["0 ·", "1 h", "2 o", "3 r", "4 s", "5 e"],
-            "colLabels": ["0 ·", "1 r", "2 o", "3 s"]
+            "rowLabels": ["\"\"", "\"h\"", "\"ho\"", "\"hor\"", "\"hors\"", "\"horse\""],
+            "colLabels": ["\"\"", "\"r\"", "\"ro\"", "\"ros\""]
           },
           {"kind": "value", "id": "answer", "label": "edits", "value": 3, "tone": "good"}
         ],
@@ -63254,10 +63254,16 @@
           "codeRef": {"file": "edit-distance-prep-last-edit", "lineExpr": "dataTable('prep_last_edit', frame, 'line')"},
           "add": [
             {
+              "id": "words",
+              "type": "expression_label",
+              "position": [-4, -4.3, 0],
+              "textExpr": "'a = \"horse\" (rows) → b = \"ros\" (columns)'"
+            },
+            {
               "id": "dist-head",
               "type": "array",
               "itemType": "text",
-              "values": ["0 ·", "1 r", "2 o", "3 s"],
+              "values": ["\"\"", "\"r\"", "\"ro\"", "\"ros\""],
               "origin": [-3.2, 5, 0],
               "cellSize": 1.35,
               "fontSize": 13,
@@ -63278,7 +63284,7 @@
               "axisLabels": "plane",
               "showIndices": false,
               "shape": [4],
-              "label": "0 ·",
+              "label": "\"\"",
               "valueExpr": "arrayAt(dataTable('prep_last_edit', frame, 'table'), 0 + idx)",
               "color": "#3b4452",
               "highlightExpr": "(dataTable('prep_last_edit', frame, 'i') >= 0 and 0 == dataTable('prep_last_edit', frame, 'i') and idx == dataTable('prep_last_edit', frame, 'j'))",
@@ -63295,7 +63301,7 @@
               "axisLabels": "plane",
               "showIndices": false,
               "shape": [4],
-              "label": "1 h",
+              "label": "\"h\"",
               "valueExpr": "arrayAt(dataTable('prep_last_edit', frame, 'table'), 4 + idx)",
               "color": "#3b4452",
               "highlightExpr": "(dataTable('prep_last_edit', frame, 'i') >= 0 and 1 == dataTable('prep_last_edit', frame, 'i') and idx == dataTable('prep_last_edit', frame, 'j'))",
@@ -63312,7 +63318,7 @@
               "axisLabels": "plane",
               "showIndices": false,
               "shape": [4],
-              "label": "2 o",
+              "label": "\"ho\"",
               "valueExpr": "arrayAt(dataTable('prep_last_edit', frame, 'table'), 8 + idx)",
               "color": "#3b4452",
               "highlightExpr": "(dataTable('prep_last_edit', frame, 'i') >= 0 and 2 == dataTable('prep_last_edit', frame, 'i') and idx == dataTable('prep_last_edit', frame, 'j'))",
@@ -63329,7 +63335,7 @@
               "axisLabels": "plane",
               "showIndices": false,
               "shape": [4],
-              "label": "3 r",
+              "label": "\"hor\"",
               "valueExpr": "arrayAt(dataTable('prep_last_edit', frame, 'table'), 12 + idx)",
               "color": "#3b4452",
               "highlightExpr": "(dataTable('prep_last_edit', frame, 'i') >= 0 and 3 == dataTable('prep_last_edit', frame, 'i') and idx == dataTable('prep_last_edit', frame, 'j'))",
@@ -63346,7 +63352,7 @@
               "axisLabels": "plane",
               "showIndices": false,
               "shape": [4],
-              "label": "4 s",
+              "label": "\"hors\"",
               "valueExpr": "arrayAt(dataTable('prep_last_edit', frame, 'table'), 16 + idx)",
               "color": "#3b4452",
               "highlightExpr": "(dataTable('prep_last_edit', frame, 'i') >= 0 and 4 == dataTable('prep_last_edit', frame, 'i') and idx == dataTable('prep_last_edit', frame, 'j'))",
@@ -63363,7 +63369,7 @@
               "axisLabels": "plane",
               "showIndices": false,
               "shape": [4],
-              "label": "5 e",
+              "label": "\"horse\"",
               "valueExpr": "arrayAt(dataTable('prep_last_edit', frame, 'table'), 20 + idx)",
               "color": "#3b4452",
               "highlightExpr": "(dataTable('prep_last_edit', frame, 'i') >= 0 and 5 == dataTable('prep_last_edit', frame, 'i') and idx == dataTable('prep_last_edit', frame, 'j'))",
@@ -63405,10 +63411,16 @@
           ],
           "add": [
             {
+              "id": "words",
+              "type": "expression_label",
+              "position": [-4, -4.3, 0],
+              "textExpr": "'a = \"horse\" (rows) → b = \"ros\" (columns)'"
+            },
+            {
               "id": "calls-head",
               "type": "array",
               "itemType": "text",
-              "values": ["0 ·", "1 r", "2 o", "3 s"],
+              "values": ["\"\"", "\"r\"", "\"ro\"", "\"ros\""],
               "origin": [-3.2, 5, 0],
               "cellSize": 1.35,
               "fontSize": 13,
@@ -63429,7 +63441,7 @@
               "axisLabels": "plane",
               "showIndices": false,
               "shape": [4],
-              "label": "0 ·",
+              "label": "\"\"",
               "valueExpr": "arrayAt(dataTable('base', frame, 'asked'), 0 + idx)",
               "color": "#3b4452",
               "highlightExpr": "(dataTable('base', frame, 'i') >= 0 and 0 == dataTable('base', frame, 'i') and idx == dataTable('base', frame, 'j'))",
@@ -63446,7 +63458,7 @@
               "axisLabels": "plane",
               "showIndices": false,
               "shape": [4],
-              "label": "1 h",
+              "label": "\"h\"",
               "valueExpr": "arrayAt(dataTable('base', frame, 'asked'), 4 + idx)",
               "color": "#3b4452",
               "highlightExpr": "(dataTable('base', frame, 'i') >= 0 and 1 == dataTable('base', frame, 'i') and idx == dataTable('base', frame, 'j'))",
@@ -63463,7 +63475,7 @@
               "axisLabels": "plane",
               "showIndices": false,
               "shape": [4],
-              "label": "2 o",
+              "label": "\"ho\"",
               "valueExpr": "arrayAt(dataTable('base', frame, 'asked'), 8 + idx)",
               "color": "#3b4452",
               "highlightExpr": "(dataTable('base', frame, 'i') >= 0 and 2 == dataTable('base', frame, 'i') and idx == dataTable('base', frame, 'j'))",
@@ -63480,7 +63492,7 @@
               "axisLabels": "plane",
               "showIndices": false,
               "shape": [4],
-              "label": "3 r",
+              "label": "\"hor\"",
               "valueExpr": "arrayAt(dataTable('base', frame, 'asked'), 12 + idx)",
               "color": "#3b4452",
               "highlightExpr": "(dataTable('base', frame, 'i') >= 0 and 3 == dataTable('base', frame, 'i') and idx == dataTable('base', frame, 'j'))",
@@ -63497,7 +63509,7 @@
               "axisLabels": "plane",
               "showIndices": false,
               "shape": [4],
-              "label": "4 s",
+              "label": "\"hors\"",
               "valueExpr": "arrayAt(dataTable('base', frame, 'asked'), 16 + idx)",
               "color": "#3b4452",
               "highlightExpr": "(dataTable('base', frame, 'i') >= 0 and 4 == dataTable('base', frame, 'i') and idx == dataTable('base', frame, 'j'))",
@@ -63514,7 +63526,7 @@
               "axisLabels": "plane",
               "showIndices": false,
               "shape": [4],
-              "label": "5 e",
+              "label": "\"horse\"",
               "valueExpr": "arrayAt(dataTable('base', frame, 'asked'), 20 + idx)",
               "color": "#3b4452",
               "highlightExpr": "(dataTable('base', frame, 'i') >= 0 and 5 == dataTable('base', frame, 'i') and idx == dataTable('base', frame, 'j'))",
@@ -63569,6 +63581,12 @@
           ],
           "add": [
             {
+              "id": "words",
+              "type": "expression_label",
+              "position": [-4, -4.3, 0],
+              "textExpr": "'a = \"horse\" (rows) → b = \"ros\" (columns)'"
+            },
+            {
               "id": "key",
               "type": "expression_label",
               "position": [-4, 6.2, 0],
@@ -63578,7 +63596,7 @@
               "id": "memo-head",
               "type": "array",
               "itemType": "text",
-              "values": ["0 ·", "1 r", "2 o", "3 s"],
+              "values": ["\"\"", "\"r\"", "\"ro\"", "\"ros\""],
               "origin": [-3.2, 5, 0],
               "cellSize": 1.35,
               "fontSize": 13,
@@ -63599,7 +63617,7 @@
               "axisLabels": "plane",
               "showIndices": false,
               "shape": [4],
-              "label": "0 ·",
+              "label": "\"\"",
               "valueExpr": "arrayAt(dataTable('leap_1', frame, 'memo'), 0 + idx)",
               "color": "#3b4452",
               "highlightExpr": "(dataTable('leap_1', frame, 'i') >= 0 and 0 == dataTable('leap_1', frame, 'i') and idx == dataTable('leap_1', frame, 'j'))",
@@ -63616,7 +63634,7 @@
               "axisLabels": "plane",
               "showIndices": false,
               "shape": [4],
-              "label": "1 h",
+              "label": "\"h\"",
               "valueExpr": "arrayAt(dataTable('leap_1', frame, 'memo'), 4 + idx)",
               "color": "#3b4452",
               "highlightExpr": "(dataTable('leap_1', frame, 'i') >= 0 and 1 == dataTable('leap_1', frame, 'i') and idx == dataTable('leap_1', frame, 'j'))",
@@ -63633,7 +63651,7 @@
               "axisLabels": "plane",
               "showIndices": false,
               "shape": [4],
-              "label": "2 o",
+              "label": "\"ho\"",
               "valueExpr": "arrayAt(dataTable('leap_1', frame, 'memo'), 8 + idx)",
               "color": "#3b4452",
               "highlightExpr": "(dataTable('leap_1', frame, 'i') >= 0 and 2 == dataTable('leap_1', frame, 'i') and idx == dataTable('leap_1', frame, 'j'))",
@@ -63650,7 +63668,7 @@
               "axisLabels": "plane",
               "showIndices": false,
               "shape": [4],
-              "label": "3 r",
+              "label": "\"hor\"",
               "valueExpr": "arrayAt(dataTable('leap_1', frame, 'memo'), 12 + idx)",
               "color": "#3b4452",
               "highlightExpr": "(dataTable('leap_1', frame, 'i') >= 0 and 3 == dataTable('leap_1', frame, 'i') and idx == dataTable('leap_1', frame, 'j'))",
@@ -63667,7 +63685,7 @@
               "axisLabels": "plane",
               "showIndices": false,
               "shape": [4],
-              "label": "4 s",
+              "label": "\"hors\"",
               "valueExpr": "arrayAt(dataTable('leap_1', frame, 'memo'), 16 + idx)",
               "color": "#3b4452",
               "highlightExpr": "(dataTable('leap_1', frame, 'i') >= 0 and 4 == dataTable('leap_1', frame, 'i') and idx == dataTable('leap_1', frame, 'j'))",
@@ -63684,7 +63702,7 @@
               "axisLabels": "plane",
               "showIndices": false,
               "shape": [4],
-              "label": "5 e",
+              "label": "\"horse\"",
               "valueExpr": "arrayAt(dataTable('leap_1', frame, 'memo'), 20 + idx)",
               "color": "#3b4452",
               "highlightExpr": "(dataTable('leap_1', frame, 'i') >= 0 and 5 == dataTable('leap_1', frame, 'i') and idx == dataTable('leap_1', frame, 'j'))",
@@ -63694,7 +63712,7 @@
               "id": "calls-head",
               "type": "array",
               "itemType": "text",
-              "values": ["0 ·", "1 r", "2 o", "3 s"],
+              "values": ["\"\"", "\"r\"", "\"ro\"", "\"ros\""],
               "origin": [5, 5, 0],
               "cellSize": 1.35,
               "fontSize": 13,
@@ -63715,7 +63733,7 @@
               "axisLabels": "plane",
               "showIndices": false,
               "shape": [4],
-              "label": "0 ·",
+              "label": "\"\"",
               "valueExpr": "arrayAt(dataTable('leap_1', frame, 'asked'), 0 + idx)",
               "color": "#3b4452",
               "highlightExpr": "(dataTable('leap_1', frame, 'i') >= 0 and 0 == dataTable('leap_1', frame, 'i') and idx == dataTable('leap_1', frame, 'j'))",
@@ -63732,7 +63750,7 @@
               "axisLabels": "plane",
               "showIndices": false,
               "shape": [4],
-              "label": "1 h",
+              "label": "\"h\"",
               "valueExpr": "arrayAt(dataTable('leap_1', frame, 'asked'), 4 + idx)",
               "color": "#3b4452",
               "highlightExpr": "(dataTable('leap_1', frame, 'i') >= 0 and 1 == dataTable('leap_1', frame, 'i') and idx == dataTable('leap_1', frame, 'j'))",
@@ -63749,7 +63767,7 @@
               "axisLabels": "plane",
               "showIndices": false,
               "shape": [4],
-              "label": "2 o",
+              "label": "\"ho\"",
               "valueExpr": "arrayAt(dataTable('leap_1', frame, 'asked'), 8 + idx)",
               "color": "#3b4452",
               "highlightExpr": "(dataTable('leap_1', frame, 'i') >= 0 and 2 == dataTable('leap_1', frame, 'i') and idx == dataTable('leap_1', frame, 'j'))",
@@ -63766,7 +63784,7 @@
               "axisLabels": "plane",
               "showIndices": false,
               "shape": [4],
-              "label": "3 r",
+              "label": "\"hor\"",
               "valueExpr": "arrayAt(dataTable('leap_1', frame, 'asked'), 12 + idx)",
               "color": "#3b4452",
               "highlightExpr": "(dataTable('leap_1', frame, 'i') >= 0 and 3 == dataTable('leap_1', frame, 'i') and idx == dataTable('leap_1', frame, 'j'))",
@@ -63783,7 +63801,7 @@
               "axisLabels": "plane",
               "showIndices": false,
               "shape": [4],
-              "label": "4 s",
+              "label": "\"hors\"",
               "valueExpr": "arrayAt(dataTable('leap_1', frame, 'asked'), 16 + idx)",
               "color": "#3b4452",
               "highlightExpr": "(dataTable('leap_1', frame, 'i') >= 0 and 4 == dataTable('leap_1', frame, 'i') and idx == dataTable('leap_1', frame, 'j'))",
@@ -63800,7 +63818,7 @@
               "axisLabels": "plane",
               "showIndices": false,
               "shape": [4],
-              "label": "5 e",
+              "label": "\"horse\"",
               "valueExpr": "arrayAt(dataTable('leap_1', frame, 'asked'), 20 + idx)",
               "color": "#3b4452",
               "highlightExpr": "(dataTable('leap_1', frame, 'i') >= 0 and 5 == dataTable('leap_1', frame, 'i') and idx == dataTable('leap_1', frame, 'j'))",
@@ -63856,6 +63874,12 @@
           ],
           "add": [
             {
+              "id": "words",
+              "type": "expression_label",
+              "position": [-4, -4.3, 0],
+              "textExpr": "'a = \"horse\" (rows) → b = \"ros\" (columns)'"
+            },
+            {
               "id": "key",
               "type": "expression_label",
               "position": [-4, 6.2, 0],
@@ -63865,7 +63889,7 @@
               "id": "dist-head",
               "type": "array",
               "itemType": "text",
-              "values": ["0 ·", "1 r", "2 o", "3 s"],
+              "values": ["\"\"", "\"r\"", "\"ro\"", "\"ros\""],
               "origin": [-3.2, 5, 0],
               "cellSize": 1.35,
               "fontSize": 13,
@@ -63886,7 +63910,7 @@
               "axisLabels": "plane",
               "showIndices": false,
               "shape": [4],
-              "label": "0 ·",
+              "label": "\"\"",
               "valueExpr": "arrayAt(dataTable('leap_2', frame, 'table'), 0 + idx)",
               "color": "#3b4452",
               "highlightExpr": "(dataTable('leap_2', frame, 'i') >= 0 and 0 == dataTable('leap_2', frame, 'i') and idx == dataTable('leap_2', frame, 'j'))",
@@ -63903,7 +63927,7 @@
               "axisLabels": "plane",
               "showIndices": false,
               "shape": [4],
-              "label": "1 h",
+              "label": "\"h\"",
               "valueExpr": "arrayAt(dataTable('leap_2', frame, 'table'), 4 + idx)",
               "color": "#3b4452",
               "highlightExpr": "(dataTable('leap_2', frame, 'i') >= 0 and 1 == dataTable('leap_2', frame, 'i') and idx == dataTable('leap_2', frame, 'j'))",
@@ -63920,7 +63944,7 @@
               "axisLabels": "plane",
               "showIndices": false,
               "shape": [4],
-              "label": "2 o",
+              "label": "\"ho\"",
               "valueExpr": "arrayAt(dataTable('leap_2', frame, 'table'), 8 + idx)",
               "color": "#3b4452",
               "highlightExpr": "(dataTable('leap_2', frame, 'i') >= 0 and 2 == dataTable('leap_2', frame, 'i') and idx == dataTable('leap_2', frame, 'j'))",
@@ -63937,7 +63961,7 @@
               "axisLabels": "plane",
               "showIndices": false,
               "shape": [4],
-              "label": "3 r",
+              "label": "\"hor\"",
               "valueExpr": "arrayAt(dataTable('leap_2', frame, 'table'), 12 + idx)",
               "color": "#3b4452",
               "highlightExpr": "(dataTable('leap_2', frame, 'i') >= 0 and 3 == dataTable('leap_2', frame, 'i') and idx == dataTable('leap_2', frame, 'j'))",
@@ -63954,7 +63978,7 @@
               "axisLabels": "plane",
               "showIndices": false,
               "shape": [4],
-              "label": "4 s",
+              "label": "\"hors\"",
               "valueExpr": "arrayAt(dataTable('leap_2', frame, 'table'), 16 + idx)",
               "color": "#3b4452",
               "highlightExpr": "(dataTable('leap_2', frame, 'i') >= 0 and 4 == dataTable('leap_2', frame, 'i') and idx == dataTable('leap_2', frame, 'j'))",
@@ -63971,7 +63995,7 @@
               "axisLabels": "plane",
               "showIndices": false,
               "shape": [4],
-              "label": "5 e",
+              "label": "\"horse\"",
               "valueExpr": "arrayAt(dataTable('leap_2', frame, 'table'), 20 + idx)",
               "color": "#3b4452",
               "highlightExpr": "(dataTable('leap_2', frame, 'i') >= 0 and 5 == dataTable('leap_2', frame, 'i') and idx == dataTable('leap_2', frame, 'j'))",
@@ -64019,6 +64043,12 @@
           ],
           "add": [
             {
+              "id": "words",
+              "type": "expression_label",
+              "position": [-4, -4.3, 0],
+              "textExpr": "'a = \"horse\" (rows) → b = \"ros\" (columns)'"
+            },
+            {
               "id": "key",
               "type": "expression_label",
               "position": [-4, 6.2, 0],
@@ -64028,11 +64058,11 @@
               "id": "head",
               "type": "array",
               "itemType": "text",
-              "values": ["0 ·", "1 r", "2 o", "3 s"],
+              "values": ["\"\"", "\"r\"", "\"ro\"", "\"ros\""],
               "origin": [-3.2, 3.4, 0],
               "cellSize": 1.35,
               "fontSize": 13,
-              "label": "b",
+              "label": "b[:j]",
               "labelSide": "left",
               "axisLabels": "plane",
               "showIndices": false,
@@ -64131,6 +64161,12 @@
           ],
           "add": [
             {
+              "id": "words",
+              "type": "expression_label",
+              "position": [-4, -4.3, 0],
+              "textExpr": "'a = \"horse\" (rows) → b = \"ros\" (columns)'"
+            },
+            {
               "id": "key",
               "type": "expression_label",
               "position": [-4, 6.2, 0],
@@ -64140,11 +64176,11 @@
               "id": "head",
               "type": "array",
               "itemType": "text",
-              "values": ["0 ·", "1 r", "2 o", "3 s"],
+              "values": ["\"\"", "\"r\"", "\"ro\"", "\"ros\""],
               "origin": [-3.2, 3.4, 0],
               "cellSize": 1.35,
               "fontSize": 13,
-              "label": "b",
+              "label": "b[:j]",
               "labelSide": "left",
               "axisLabels": "plane",
               "showIndices": false,
@@ -64228,10 +64264,16 @@
           ],
           "add": [
             {
+              "id": "words",
+              "type": "expression_label",
+              "position": [-4, -4.3, 0],
+              "textExpr": "'a = \"horse\" (rows) → b = \"ros\" (columns)'"
+            },
+            {
               "id": "dist-head",
               "type": "array",
               "itemType": "text",
-              "values": ["0 ·", "1 r", "2 o", "3 s"],
+              "values": ["\"\"", "\"r\"", "\"ro\"", "\"ros\""],
               "origin": [-3.2, 5, 0],
               "cellSize": 1.35,
               "fontSize": 13,
@@ -64252,7 +64294,7 @@
               "axisLabels": "plane",
               "showIndices": false,
               "shape": [4],
-              "label": "0 ·",
+              "label": "\"\"",
               "valueExpr": "arrayAt(dataTable('compare', frame, 'table'), 0 + idx)",
               "color": "#3b4452",
               "highlightExpr": "0 == 5 and idx == 3",
@@ -64269,7 +64311,7 @@
               "axisLabels": "plane",
               "showIndices": false,
               "shape": [4],
-              "label": "1 h",
+              "label": "\"h\"",
               "valueExpr": "arrayAt(dataTable('compare', frame, 'table'), 4 + idx)",
               "color": "#3b4452",
               "highlightExpr": "1 == 5 and idx == 3",
@@ -64286,7 +64328,7 @@
               "axisLabels": "plane",
               "showIndices": false,
               "shape": [4],
-              "label": "2 o",
+              "label": "\"ho\"",
               "valueExpr": "arrayAt(dataTable('compare', frame, 'table'), 8 + idx)",
               "color": "#3b4452",
               "highlightExpr": "2 == 5 and idx == 3",
@@ -64303,7 +64345,7 @@
               "axisLabels": "plane",
               "showIndices": false,
               "shape": [4],
-              "label": "3 r",
+              "label": "\"hor\"",
               "valueExpr": "arrayAt(dataTable('compare', frame, 'table'), 12 + idx)",
               "color": "#3b4452",
               "highlightExpr": "3 == 5 and idx == 3",
@@ -64320,7 +64362,7 @@
               "axisLabels": "plane",
               "showIndices": false,
               "shape": [4],
-              "label": "4 s",
+              "label": "\"hors\"",
               "valueExpr": "arrayAt(dataTable('compare', frame, 'table'), 16 + idx)",
               "color": "#3b4452",
               "highlightExpr": "4 == 5 and idx == 3",
@@ -64337,7 +64379,7 @@
               "axisLabels": "plane",
               "showIndices": false,
               "shape": [4],
-              "label": "5 e",
+              "label": "\"horse\"",
               "valueExpr": "arrayAt(dataTable('compare', frame, 'table'), 20 + idx)",
               "color": "#3b4452",
               "highlightExpr": "5 == 5 and idx == 3",

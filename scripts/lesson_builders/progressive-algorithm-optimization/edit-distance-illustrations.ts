@@ -9,8 +9,10 @@ type Cell = string | number | { value: string | number; tone?: string };
 function grid(a: string, b: string, cell: (i: number, j: number) => Cell, o: { id?: string; label?: string; note?: string } = {}): Json {
     return { kind: 'matrix', id: o.id ?? 'dist', ...(o.label ? { label: o.label, labelAt: 'left' } : {}), ...(o.note ? { note: o.note } : {}),
         rows: Array.from({ length: a.length + 1 }, (_, i) => Array.from({ length: b.length + 1 }, (__, j) => cell(i, j))),
-        rowLabels: ['0 ·', ...[...a].map((ch, k) => `${k + 1} ${ch}`)], colLabels: ['0 ·', ...[...b].map((ch, k) => `${k + 1} ${ch}`)] };
+        rowLabels: prefixes(a), colLabels: prefixes(b) };
 }
+/** A word's prefixes, in quotes: "" (none of it), then one letter more each, to the whole word. */
+function prefixes(word: string): string[] { return Array.from({ length: word.length + 1 }, (_, k) => `"${word.slice(0, k)}"`); }
 const toned = (value: string | number, tone?: string): Cell => (tone ? { value, tone } : value);
 
 export function editIllustrations(a: string, b: string) {

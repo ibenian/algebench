@@ -21,10 +21,15 @@ export const editDistance = (() => {
     const LO = [-4, -4.3, 0], RO = [3.5, -4.3, 0];
     const X0 = -3.2, XR = 5.0, HEAD = 5.0, rowY = (k: number) => 3.9 - k, ROW = 1.35;
     const cell = (id: string, origin: number[], rest: Json): Json => ({ id, type: 'array', itemType: 'number', origin, cellSize: ROW, fontSize: 16, labelSide: 'left', axisLabels: 'plane', showIndices: false, shape: [w], ...rest });
-    /** The column heads: j and the letter b[j − 1] ("·" for the empty prefix). */
-    const head = (id: string, x: number, y: number, name: string, rest: Json = {}): Json => ({ id, type: 'array', itemType: 'text', values: ['0 ·', ...[...b].map((ch, k) => `${k + 1} ${ch}`)],
+    /** A word's prefixes, in quotes: "" (none of it), then one letter more each, to the whole word. */
+    const prefixes = (word: string) => Array.from({ length: word.length + 1 }, (_, k) => `"${word.slice(0, k)}"`);
+    /** The column heads: column j is the prefix b[:j], so "" comes first and the last column is all of b. */
+    const head = (id: string, x: number, y: number, name: string, rest: Json = {}): Json => ({ id, type: 'array', itemType: 'text', values: prefixes(b),
         origin: [x, y, 0], cellSize: ROW, fontSize: 13, label: name, labelSide: 'left', axisLabels: 'plane', showIndices: false, color: '#5b6b80', ...rest });
-    const rowName = (k: number) => (k === 0 ? '0 ·' : `${k} ${a[k - 1]}`);
+    /** Row i is the prefix a[:i]: "" first, all of a last. */
+    const rowName = (k: number) => prefixes(a)[k]!;
+    /** The two words, said once over everything: what the table is about. */
+    const wordsLabel = (): Json => label('words', `'a = "${a}" (rows) → b = "${b}" (columns)'`, LO);
     /**
      * The colour of a cell of row `row` (a number, or an expression for the row a list holds) at column idx: the current
      * cell gold; with kind 2 (the last letters differ) its up, left and up-left neighbours; with kind 1 (they match)
@@ -58,6 +63,7 @@ export const editDistance = (() => {
             doc('insert', 'The cost after inserting the last letter of `b`: all of `a` against the rest of `b`.'), doc('replace', 'The cost after lining up the two last letters: the rest of `a` against the rest of `b`.'),
             docExpr(LAST_EDIT_SOURCE, 'return 1 + min(', 'min(delete, insert, replace)', 'The cheapest of the three smaller problems; the one edit is the `1 +`.')],
         elements: c => [
+            wordsLabel(),
             ...matrix('dist', 'dist', X0, c('table'), k => ({ highlightExpr: current(c, String(k)), colorExpr: around(c, String(k), `(${c('same')} == 1 ? 1 : 2)`, filled(`arrayAt(${c('table')}, ${k * w} + idx)`)) })),
             label('call', c('callText'), LO), label('letters', c('lettersText'), LO), label('out', c('outText'), RO),
         ],
@@ -78,6 +84,7 @@ export const editDistance = (() => {
             docExpr(RECURSION_SOURCE, 'elif a[i - 1] == b[j - 1]', 'a[i - 1] == b[j - 1]', 'The last letters of the two prefixes (`a[:i]` ends with `a[i − 1]`).'),
             docExpr(RECURSION_SOURCE, 'best = 1 + min(dist(i - 1, j)', 'dist(i - 1, j)', 'A whole new chain of calls, even when this pair was worked out before.')],
         elements: c => [
+            wordsLabel(),
             // Calls in progress blue; pairs called more than once pink; once, violet.
             ...matrix('calls', 'calls', X0, c('asked'), k => ({ highlightExpr: current(c, String(k)),
                 colorExpr: around(c, String(k), c('kind'), `arrayAt(${c('stack')}, ${k * w} + idx) > 0 ? '${STACK}' : (arrayAt(${c('asked')}, ${k * w} + idx) > 1 ? '${PINK}' : (${filled(`arrayAt(${c('asked')}, ${k * w} + idx) - 1`)}))`) })),
@@ -98,6 +105,7 @@ export const editDistance = (() => {
             doc('memo', '`memo[(i, j)]`: dist(i, j), once worked out.'), doc('dist', '`dist(i, j)`: the fewest edits turning `a[:i]` into `b[:j]`, worked out at most once per pair.'), A_DOC, B_DOC, I_DOC, J_DOC, doc('best', 'The answer for this pair.'),
             docExpr(MEMO_SOURCE, 'if (i, j) in memo', '(i, j) in memo', 'Safe because dist(i, j) depends on `i` and `j` alone: a kept answer is what a fresh call would return.')],
         elements: c => [
+            wordsLabel(),
             keyLabel(c),
             ...matrix('memo', 'memo', X0, c('memo'), k => ({ highlightExpr: current(c, String(k)), colorExpr: around(c, String(k), c('kind'), filled(`arrayAt(${c('memo')}, ${k * w} + idx)`)) })),
             ...matrix('calls', 'calls', XR, c('asked'), k => ({ highlightExpr: current(c, String(k)),
@@ -120,6 +128,7 @@ export const editDistance = (() => {
             doc('dist', '`dist[i][j]`: the fewest edits turning `a[:i]` into `b[:j]`.'), A_DOC, B_DOC, doc('m', 'The length of `a`.'), doc('n', 'The length of `b`.'), I_DOC, J_DOC,
             docExpr(TABLE_SOURCE, 'dist[i][j] = 1 + min(', 'dist[i - 1][j]', 'Up: already filled, because row i − 1 is complete. Where the recursion made a call, this reads a cell.')],
         elements: c => [
+            wordsLabel(),
             keyLabel(c),
             ...matrix('dist', 'dist', X0, c('table'), k => ({ highlightExpr: current(c, String(k)), colorExpr: around(c, String(k), c('kind'), filled(`arrayAt(${c('table')}, ${k * w} + idx)`)) })),
             label('cell', c('cellText'), LO), label('cmp', c('cmpText'), LO), label('step', c('stepText'), RO), label('cells', c('cellsText'), RO),
@@ -142,7 +151,8 @@ export const editDistance = (() => {
             doc('prev', '`prev[j]`: dist[i − 1][j], the row above.'), doc('cur', '`cur[j]`: dist[i][j], the row being filled.'), A_DOC, B_DOC, I_DOC, J_DOC,
             docExpr(TWO_ROWS_SOURCE, 'prev = cur', 'prev = cur', 'The only row the next one reads. (No copy is needed: a new `cur` list is made for each row.)')],
         elements: c => [
-            keyLabel(c), head('head', X0, ROWS_HEAD, 'b', headMark(c)),
+            wordsLabel(),
+            keyLabel(c), head('head', X0, ROWS_HEAD, 'b[:j]', headMark(c)),
             listRow('prev', 'prev', ROW1, c('prev'), { colorExpr: around(c, `${c('i')} - 1`, c('kind'), filled(`arrayAt(${c('prev')}, idx)`)) }),
             listRow('cur', 'cur', ROW2, c('cur'), { highlightExpr: current(c, c('i')), colorExpr: around(c, c('i'), c('kind'), filled(`arrayAt(${c('cur')}, idx)`)) }),
             WORD_A_EL(c, WORDS_Y),
@@ -164,7 +174,8 @@ export const editDistance = (() => {
             doc('up', 'The old `row[j]`: dist[i − 1][j], saved before it is overwritten.'), A_DOC, B_DOC, I_DOC, J_DOC,
             docExpr(ONE_ROW_SOURCE, 'diag = up', 'diag = up', 'The value just overwritten is the up-left neighbour of the next cell.')],
         elements: c => [
-            keyLabel(c), head('head', X0, ROWS_HEAD, 'b', headMark(c)),
+            wordsLabel(),
+            keyLabel(c), head('head', X0, ROWS_HEAD, 'b[:j]', headMark(c)),
             // Left of j the row already holds row i (violet; gold at j); from j + 1 on it still holds row i − 1, drawn dim.
             listRow('row', 'row', ROW1, c('row'), { highlightExpr: `${c('i')} >= 1 and idx == ${c('j')}`,
                 colorExpr: `(${c('i')} >= 1 and idx == ${c('j')}) ? '${GOLD}' : ((${c('kind')} == 2 and idx == ${c('j')} - 1) ? '${LEFTC}' : ((${c('i')} < 0 or idx < ${c('j')}) ? '${VIOLET}' : ''))` }),
@@ -180,6 +191,7 @@ export const editDistance = (() => {
         sections: [section(ONE_ROW_SOURCE, 'or-all', 'The final version', 'def edit_distance_one_row(', 'return row[n]', 'One row overwritten left to right, and diag for the up-left value.')],
         annotations: [doc('edit_distance_one_row', '`edit_distance_one_row(a, b)`: the final version, reached in four leaps from the recursion.'), A_DOC, B_DOC],
         elements: c => [
+            wordsLabel(),
             ...matrix('dist', 'dist', X0, c('table'), k => ({ highlightExpr: `${k} == ${m} and idx == ${n}`, colorExpr: `${k} == ${m} and idx == ${n} ? '${GOLD}' : '${VIOLET}'` })),
             label('rec', c('recText'), LO), label('table', c('tableText'), LO), label('row', c('rowText'), LO), label('ask', c('askText'), RO),
         ],
