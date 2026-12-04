@@ -18,6 +18,8 @@ import { LONGEST_INCREASING_SUBSEQUENCE } from './lis-plan.js';
 import { largestRectangle } from './histogram-scene.js';
 import { LARGEST_RECTANGLE } from './histogram-plan.js';
 import { editDistance } from './edit-distance-scene.js';
+import { jumpGameOne } from './jump-game-scene.js';
+import { JUMP_GAME } from './jump-game-plan.js';
 
 // ── Concept graph: per scene, the problem, each version, and the idea each leap rests on. A leap joins two versions
 // through the idea that justifies it. ──
@@ -37,6 +39,9 @@ const TECHNIQUES: Record<string, { label: string; definition: string }> = {
 export interface SceneGraph { plan: Plan; problem: string; label: string; definition: string; versions: string[]; uses: Record<string, number[]>; techniques?: typeof TECHNIQUES }
 /** The scenes, in lesson order: each problem's built scene and files, and its place in the concept graph. */
 const PROBLEMS: { built: { scene: Json; files: Json[] }; graph: SceneGraph }[] = [
+    { built: jumpGameOne, graph: { plan: JUMP_GAME, problem: 'dsa.jump-game', label: 'Jump Game', definition: 'Each value is the longest jump from its index; starting on index 0, can the last index be reached?',
+        versions: ['Recursion: try every jump', 'Table of good indices', 'The leftmost good index', 'The farthest reach'],
+        uses: { 'dsa.recursion': [0], 'dsa.dynamic-programming': [1], 'dsa.greedy': [2, 3] } } },
     { built: jumpGame, graph: { plan: JUMP_GAME_II, problem: 'dsa.jump-game-ii', label: 'Jump Game II', definition: 'Each value is the longest jump from its index, and the last index can be reached; what is the fewest jumps that get there?',
         versions: ['Recursion (no table)', 'Jump table (dynamic programming)', 'Breadth-first search over jumps', 'Layers as intervals', 'Frontier: end and reach', 'One-pass greedy'],
         uses: { 'dsa.recursion': [0], 'dsa.dynamic-programming': [1], 'dsa.bfs': [2, 3], 'dsa.greedy': [5] } } },

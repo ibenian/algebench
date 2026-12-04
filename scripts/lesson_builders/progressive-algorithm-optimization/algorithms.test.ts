@@ -7,7 +7,7 @@ import type {Frame} from './algorithms.js';
 import {JUMP_GAME_II as plan} from './plan.js';
 
 const lesson=JSON.parse(readFileSync(new URL('../../../scenes/draft/progressive-algorithm-optimization.json',import.meta.url),'utf8'));
-const scene=lesson.scenes[0];
+const scene=lesson.scenes.find((s:{id:string})=>s.id==='jump-game-ii');
 const wellFormed=(trace:Frame[],source:string)=>{
  const lines=source.split('\n');
  for(const f of trace)assert.ok(f.line>=1&&f.line<=lines.length&&lines[f.line-1]!.trim());
