@@ -34,6 +34,7 @@ import type { Element as LessonElement, Scene } from '/types/lesson.js';
 import { markGeometry, ringRadii } from '/ink-marks.js';
 import { codeForPresenter, codeView, illustrationsForPresenter, markAnimationLines, revealCodeLines, shownCodePath, presentCodeSetting, revealStructure, shownStructurePath, structureForPresenter, structureFullscreen } from '/code-panel.js';
 import { structureRect, structureTargets } from '/structure/ask.js';
+import { onScreen, seenWithin, visibleRect } from '/on-screen.js';
 import { ANIM_CODE_EVENT, animationPlaceNow, openAnimationOverlay, placeInView, playAnimation, requestAnimation, structureSummary, type AnimationOverlay, type AnimCodeDetail } from '/structure/animation-present.js';
 import type { Plan } from '/structure/animation.js';
 export { presentCodeSetting };
@@ -267,13 +268,13 @@ type MarkRect = DOMRect & {onView?: boolean};
 const tagged = (r: DOMRect, onView: boolean): MarkRect => Object.assign(r, {onView});
 const codeFullscreen = () => document.body.classList.contains('code-fullscreen');
 /** A line (or lines) of the Code panel as shown: the text's own box, or the words `part` (or the ref's own) within a
- *  single line. None while the panel shows another file, or is hidden: the line isn't on screen. */
+ *  single line. None while the panel shows another file, or is hidden or covered: the line isn't on screen. */
 function codeRect(spec: string, part: string, atEdge = false): DOMRect | null {
     if (!codePath || shownCodePath() !== codePath) return null;
     const lines = codeLines(spec);
     part = codeWords(spec) || part;
     const body = document.querySelector<HTMLElement>('#dock-tab-code .code-source');
-    if (!lines || !body?.offsetParent) return null;
+    if (!lines || !onScreen(body)) return null;
     const rs: DOMRect[] = [];
     for (let n = lines[0];n <= lines[1];n++) {
         const code = body.querySelector<HTMLElement>(`.code-line[data-line="${n}"] code`);
@@ -296,7 +297,9 @@ function codeRect(spec: string, part: string, atEdge = false): DOMRect | null {
     const left = box.left + body.clientLeft, right = left + body.clientWidth;
     const x0 = Math.min(Math.max(Math.min(...rs.map(r => r.left)), left), right - 1);
     const x1 = Math.max(Math.min(Math.max(...rs.map(r => r.right)), right), x0 + 1);
-    return new DOMRect(x0, y0, x1 - x0, y1 - y0);
+    const out = new DOMRect(x0, y0, x1 - x0, y1 - y0);
+    // And only what the user sees of the panel: not under a box round it that cuts it off.
+    return seenWithin(out, body) ?? (atEdge ? out : null);
 }
 /**
  * The mark a beat draws: several lines of code circled or underlined are bracketed instead, a curve down their left
@@ -342,12 +345,8 @@ function structPiece(spec: string): {rendered: Parameters<typeof structureRect>[
 }
 function structRect(spec: string): DOMRect | null {
     const s = structPiece(spec);
-    if (!s?.pane.offsetParent || s.pane.hidden) return null;
-    const r = structureRect(s.rendered, s.address);
-    if (!r) return null;
-    const box = s.pane.getBoundingClientRect();
-    const x0 = Math.max(r.left, box.left), y0 = Math.max(r.top, box.top), x1 = Math.min(r.right, box.right), y1 = Math.min(r.bottom, box.bottom);
-    return x1 > x0 && y1 > y0 ? new DOMRect(x0, y0, x1 - x0, y1 - y0) : null;
+    // Its tab not chosen, its panel closed, the part scrolled out of the pane: none.
+    return s && onScreen(s.pane) ? seenWithin(structureRect(s.rendered, s.address), s.pane) : null;
 }
 /** The structure diagram a beat points at, brought into view first: its tab opened, and the part scrolled to. */
 async function revealStructureFor(beat: Beat) {
@@ -388,23 +387,27 @@ export function resolveTarget(ref: string, part = ''): DOMRect | null {
     if (ref.startsWith('code:')) return codeRect(ref.slice(5), part);
     if (ref.startsWith('struct:')) return structRect(ref.slice(7));
     if (ref.startsWith('draw:')) return drawnRect(ref.slice(5), part);
-    if (ref === 'caption') { const c = document.getElementById('step-caption');return c?.offsetParent ? c.getBoundingClientRect() : null; }
-    if (ref === 'slider') { const i = sliderInput();return i ? i.getBoundingClientRect() : null; }
-    if (ref.startsWith('slider:')) { const i = paramInput(ref.slice(7));return i ? (i.parentElement ?? i).getBoundingClientRect() : null; }
-    if (ref.startsWith('row:')) { const row = objectLabelRow(ref.slice(4));return row ? (part && textRect(row, part)) || inkRect(row) : null; }
+    // What is on the page is marked only while the user sees it (not on a closed panel, a folded section, scrolled out).
+    if (ref === 'caption') return visibleRect(document.getElementById('step-caption'));
+    if (ref === 'slider') return visibleRect(sliderInput());
+    if (ref.startsWith('slider:')) { const i = paramInput(ref.slice(7));return visibleRect(i?.parentElement ?? i); }
+    if (ref.startsWith('row:')) { const row = objectLabelRow(ref.slice(4));return row && onScreen(row) ? (part && textRect(row, part)) || inkRect(row) : null; }
+    // What is in the 3D view, only while the view is seen (not under a full-screen Code panel), and the part of it in view.
+    // The view is its canvas and what floats on it (labels, buttons): those are over the canvas, not hiding it.
+    const in3d = (r: DOMRect | null) => seenWithin(r, document.getElementById('viewport') ?? state.renderer?.domElement);
     const indexed = /^(.+?)\[([\d\s:,]+)\]$/.exec(ref);
-    if (indexed) return indexedRect(indexed[1]!, indexed[2]!);
+    if (indexed) return in3d(indexedRect(indexed[1]!, indexed[2]!));
     // A value shown as a row of a labels box: the row is where it is. Its 3D anchor is only where the box hangs, the
     // same for every row in it (and its bounds take in its wire), so it is asked first; `part` is the words in the row.
     const row = objectLabelRow(ref);
-    if (row) return (part && textRect(row, part)) || inkRect(row);
+    if (row) return onScreen(row) ? (part && textRect(row, part)) || inkRect(row) : null;
     const corners = objectWorldCorners(ref);
     const box = corners.length ? rectOf(corners.map(c => project(c))) : null;
-    if (box && box.width * box.height > 4) return box;
+    if (box && box.width * box.height > 4) return in3d(box);
     const label = objectLabelElement(ref);
-    if (label?.offsetParent) return label.getBoundingClientRect();
+    if (label?.offsetParent) return visibleRect(label);
     const anchor = objectWorldAnchor(ref), p = anchor ? project(anchor) : null;
-    return p ? new DOMRect(p.x - 6, p.y - 6, 12, 12) : box;
+    return in3d(p ? new DOMRect(p.x - 6, p.y - 6, 12, 12) : box);
 }
 
 // ── The pointer ──
@@ -507,8 +510,8 @@ function followRings(ref: string, part: string, mark: Beat['mark']) {
     const tick = () => {
         if (mine !== ringRun || !ring?.classList.contains('on')) return;
         const rects = markRects(ref, part, mark);
-        // Hidden only when it marks a part of an illustration scrolled out of its tab; elsewhere it stays as it was.
-        const off = !rects.length && ref.split('\n').some(isStruct);
+        // Hidden while what it marks isn't seen (its tab not chosen, its panel closed, scrolled out); back when it is.
+        const off = !rects.length;
         for (const el of [ring, ...moreRings, ...markLinks]) el.classList.toggle('ai-off-screen', off);
         if (!off) fitRings(rects);
         requestAnimationFrame(tick);
@@ -725,13 +728,15 @@ async function traceMark(r: number) {
 export async function pointerTrace(path: SVGPathElement, live: () => boolean) {
     const svg = path.ownerSVGElement;
     if (!svg) return;
+    // Drawn where the user can't see it (another tab, a closed panel): the stroke is drawn whole, and the hand stays away.
+    if (!onScreen(svg)) { path.style.strokeDashoffset = '0';return; }
     const frame = () => new Promise<unknown>(res => { requestAnimationFrame(res);window.setTimeout(res, 60); });   // a hidden tab has no frames
     try {
         const box = svg.getBoundingClientRect(), total = path.getTotalLength(), start = path.getPointAtLength(0);
         await glide(box.left + start.x, box.top + start.y, run, 200);
         const dur = Math.min(800, 220 + total * 1.6), t0 = performance.now();
         for (;;) {
-            if (!live() || !path.isConnected) break;
+            if (!live() || !path.isConnected || !onScreen(svg)) break;
             const t = Math.min(1, (performance.now() - t0) / dur), k = t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
             path.style.strokeDashoffset = String(1 - k);
             const b = svg.getBoundingClientRect(), p = path.getPointAtLength(total * k);
@@ -742,8 +747,9 @@ export async function pointerTrace(path: SVGPathElement, live: () => boolean) {
     } catch (e) { if (!(e instanceof Stopped)) throw e; }
     path.style.strokeDashoffset = '0';
 }
-/** The pointer to (x, y) on the page, as the hand moves to where it will write. */
-export async function pointerTo(x: number, y: number) {
+/** The pointer to (x, y) on the page, as the hand moves to where it will write: on `el`, only while the user sees it. */
+export async function pointerTo(x: number, y: number, el?: Element) {
+    if (el && !onScreen(el)) return;
     try { await glide(x, y, run, 200); } catch (e) { if (!(e instanceof Stopped)) throw e; }
 }
 /**
@@ -799,6 +805,8 @@ async function holdPointer(ref: string, mark: Beat['mark'], r: number, done: () 
     showPointer();hoverOn = null;
     const at = resolveTarget(ref, part);
     if (at) await glide(at.left + at.width / 2, at.top + at.height / 2, r);
+    // Not in sight (and not a note or a drawing still to appear): no pointer until it is.
+    else if (!/^(note|draw):/.test(ref)) restPointer();
     let drawn = mark === 'point', since = 0;
     const t0 = performance.now();
     while (!done()) {
@@ -829,7 +837,9 @@ async function holdPointer(ref: string, mark: Beat['mark'], r: number, done: () 
                 }
                 if (performance.now() - since > REST_MS) restPointer();
             }
-        } else if (performance.now() - t0 > 4000) restPointer();   // nothing to show after all
+        // Gone from sight after it showed (folded, another tab, a panel opened over it): the pointer goes now. Never
+        // shown: nothing to show after all, once a note it waits for has had time to appear.
+        } else if (drawn || performance.now() - t0 > 4000) restPointer();
         await new Promise(res => requestAnimationFrame(res));
     }
 }
@@ -1079,8 +1089,8 @@ function followAnchor(note: HTMLElement, ref: string, side: NoteSide, w: number,
             const p = besideAt(now, side, w, h), key = `${Math.round(p.x + dx)},${Math.round(p.y + dy)}`;
             if (key !== was) { was = key;note.style.left = `${p.x + dx}px`;note.style.top = `${p.y + dy}px`; }
         }
-        // Beside a part of an illustration scrolled out of its tab: gone until it is back (elsewhere it stays as it was).
-        note.classList.toggle('ai-off-screen', !now && isStruct(ref));
+        // Beside something the user can't see now (its tab not chosen, its panel closed, scrolled out): gone until it is back.
+        note.classList.toggle('ai-off-screen', !now);
         requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
@@ -1157,13 +1167,12 @@ async function drawArrow(from: () => DOMRect | null, to: () => DOMRect | null, r
     // What it joins on the view moves as the scene plays, turns or is resized: put it in place again every frame
     // while it's up (only when an end moved).
     let was = '';
-    const structEnds = onStruct;
     const follow = () => {
         if (!svg.isConnected) return;
         const f = from(), t = to(), now = f && t ? [f.left, f.top, f.width, f.height, t.left, t.top, t.width, t.height].map(Math.round).join() : '';
         if (now && now !== was) { was = now;shape(); }
-        // An end on an illustration scrolled off its tab: gone until it is back (elsewhere it stays as it was).
-        svg.classList.toggle('ai-off-screen', !now && structEnds);
+        // An end the user can't see now (its tab not chosen, its panel closed, scrolled out): gone until it is back.
+        svg.classList.toggle('ai-off-screen', !now);
         requestAnimationFrame(follow);
     };
     requestAnimationFrame(follow);

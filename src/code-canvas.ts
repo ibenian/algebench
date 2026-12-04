@@ -40,7 +40,7 @@ export interface CodeCanvas {
 }
 
 /** The hand that draws: the page's pointer, given by the caller, so this layer knows nothing of the 3D view. */
-export interface CanvasHand { trace(path: SVGPathElement, live: () => boolean): Promise<void>; moveTo(x: number, y: number): Promise<void>; done(): void }
+export interface CanvasHand { trace(path: SVGPathElement, live: () => boolean): Promise<void>; moveTo(x: number, y: number, el?: Element): Promise<void>; done(): void }
 
 export function createCodeCanvas(o: {stack: HTMLElement; rowAt: (line: number) => HTMLElement | undefined; editor: HTMLElement; charWidth: () => number; text: () => string; hand: CanvasHand}): CodeCanvas {
     const layer = document.createElement('div');layer.className = 'cp-canvas';layer.setAttribute('aria-hidden', 'true');
@@ -114,7 +114,7 @@ export function createCodeCanvas(o: {stack: HTMLElement; rowAt: (line: number) =
                     words.textContent = '';
                     words.classList.add('writing');
                     const b = words.getBoundingClientRect();
-                    await o.hand.moveTo(b.left, b.top + b.height / 2);
+                    await o.hand.moveTo(b.left, b.top + b.height / 2, words);
                     for (let c = 1; c <= whole.length; c++) {
                         words.textContent = whole.slice(0, c);
                         await new Promise(res => window.setTimeout(res, WORD_MS));

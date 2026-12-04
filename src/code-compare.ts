@@ -224,7 +224,7 @@ export function createCompareView(o: {host: HTMLElement; charWidth: () => number
                 if (left < o.host.scrollLeft + 20 || right > o.host.scrollLeft + o.host.clientWidth - 20)
                     o.host.scrollLeft = Math.max(0, Math.min(left - 40, right - o.host.clientWidth + 40));
                 const b = mark.getBoundingClientRect();
-                await o.hand.moveTo(b.left + b.width / 2, b.top + b.height);
+                await o.hand.moveTo(b.left + b.width / 2, b.top + b.height, mark);
                 o.hand.done();
             }
             if (!drawing) return;

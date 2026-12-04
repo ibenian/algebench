@@ -39583,6 +39583,102 @@ function ringRadii(rect) {
 	};
 }
 //#endregion
+//#region src/on-screen.ts
+/** The element that holds `el` on the page: its parent, or the host of the shadow root it is in. */
+function holder(el) {
+	if (el.parentElement) return el.parentElement;
+	const root = el.getRootNode();
+	return root instanceof ShadowRoot ? root.host : null;
+}
+/** Whether `inner` is in the summary of `details` (the summary shows with the details folded; nothing else does). */
+function inSummary(details, inner) {
+	const summary = details.querySelector(":scope > summary");
+	return !!summary && summary.contains(inner);
+}
+/**
+* The part of `el`'s box the user can see: not hidden (by `hidden`, `display: none`, `visibility`, an opacity of 0,
+* or a folded `<details>` round it), cut to the window and to every box round it that clips (a scroll box, a tab's
+* pane). None when nothing of it shows. A line drawn flat (no height, or no width) counts while it is inside.
+*/
+function visibleRect(el) {
+	if (!el?.isConnected) return null;
+	const own = getComputedStyle(el);
+	if (own.visibility !== "visible" || own.opacity === "0") return null;
+	const r = el.getBoundingClientRect();
+	if (!r.width && !r.height) return null;
+	let x0 = Math.max(r.left, 0), y0 = Math.max(r.top, 0);
+	let x1 = Math.min(r.right, window.innerWidth), y1 = Math.min(r.bottom, window.innerHeight);
+	let escape = escapeOf(own);
+	for (let a = holder(el), from = el; a && a !== document.documentElement; from = a, a = holder(a)) {
+		if (a instanceof HTMLElement && a.hidden) return null;
+		if (a instanceof HTMLDetailsElement && !a.open && !inSummary(a, from)) return null;
+		if (!(a instanceof HTMLElement)) continue;
+		const cs = getComputedStyle(a);
+		if (cs.display === "none" || cs.opacity === "0") return null;
+		if (!(escape === "none" || escape === "absolute" && cs.position !== "static" || containsFixed(cs))) continue;
+		escape = escapeOf(cs);
+		if (cs.overflowX === "visible" && cs.overflowY === "visible") continue;
+		const b = a.getBoundingClientRect(), left = b.left + a.clientLeft, top = b.top + a.clientTop;
+		if (cs.overflowX !== "visible") {
+			x0 = Math.max(x0, left);
+			x1 = Math.min(x1, left + a.clientWidth);
+		}
+		if (cs.overflowY !== "visible") {
+			y0 = Math.max(y0, top);
+			y1 = Math.min(y1, top + a.clientHeight);
+		}
+	}
+	return uncovered(cut(r, x0, y0, x1, y1), el);
+}
+/** The presenter's own layers (its notes, its drawings): what it puts over a thing doesn't hide that thing. */
+var OWN_LAYERS = "#ai-scratchpad, .ai-drawing";
+/**
+* `r` if some of it shows above whatever could be over it: a panel opened on top (focus mode over the Code panel, a
+* dialog) hides what is under it though nothing of that is hidden or scrolled. A few points of it are tried; any one
+* on `owner` (or on what holds it, where `owner` takes no pointer) is enough.
+*/
+function uncovered(r, owner) {
+	if (!r || typeof document.elementsFromPoint !== "function") return r;
+	const xs = [
+		.5,
+		.2,
+		.8
+	], ys = [
+		.5,
+		.2,
+		.8
+	];
+	for (const fx of xs) for (const fy of ys) {
+		const x = r.left + r.width * fx, y = r.top + r.height * fy;
+		const top = document.elementsFromPoint(x, y).find((e) => !e.closest(OWN_LAYERS));
+		if (!top || owner.contains(top) || top.contains(owner)) return r;
+	}
+	return null;
+}
+/** How an element sits in layout: in flow (cut by every clipping box round it), or out of it to a containing block. */
+function escapeOf(cs) {
+	return cs.position === "fixed" ? "fixed" : cs.position === "absolute" ? "absolute" : "none";
+}
+/** Whether a box is the containing block of a fixed (and an absolute) one inside it: transformed, filtered, contained. */
+function containsFixed(cs) {
+	return cs.transform !== "none" || cs.filter !== "none" || cs.perspective !== "none" || /paint|layout|strict|content/.test(cs.contain) || /transform|filter|perspective/.test(cs.willChange);
+}
+/** What is left of `r` cut to x0..x1, y0..y1: none if nothing is, but a flat line (no width, or no height) keeps none of
+*  that size and still counts while it is inside. */
+function cut(r, x0, y0, x1, y1) {
+	const across = r.width ? x1 > x0 : x1 >= x0, down = r.height ? y1 > y0 : y1 >= y0;
+	return across && down ? new DOMRect(x0, y0, x1 - x0, y1 - y0) : null;
+}
+/** Whether any of `el` is seen now (see visibleRect). */
+var onScreen = (el) => !!visibleRect(el);
+/** The part of `rect` (something drawn in `container`) the user can see: none while the container isn't seen. */
+function seenWithin(rect, container) {
+	if (!rect) return null;
+	const box = visibleRect(container);
+	if (!box) return null;
+	return uncovered(cut(rect, Math.max(rect.left, box.left), Math.max(rect.top, box.top), Math.min(rect.right, box.right), Math.min(rect.bottom, box.bottom)), container);
+}
+//#endregion
 //#region src/presenter-math.ts
 /**
 * The math in a presenter note: setting $...$ by KaTeX as it is typed, and finding the formulas in text where the
@@ -40186,13 +40282,13 @@ var onViewRef = (ref) => ref.split("\n").some((x) => !(x.startsWith("code:") || 
 var tagged = (r, onView) => Object.assign(r, { onView });
 var codeFullscreen = () => document.body.classList.contains("code-fullscreen");
 /** A line (or lines) of the Code panel as shown: the text's own box, or the words `part` (or the ref's own) within a
-*  single line. None while the panel shows another file, or is hidden: the line isn't on screen. */
+*  single line. None while the panel shows another file, or is hidden or covered: the line isn't on screen. */
 function codeRect(spec, part, atEdge = false) {
 	if (!codePath || shownCodePath() !== codePath) return null;
 	const lines = codeLines(spec);
 	part = codeWords(spec) || part;
 	const body = document.querySelector("#dock-tab-code .code-source");
-	if (!lines || !body?.offsetParent) return null;
+	if (!lines || !onScreen(body)) return null;
 	const rs = [];
 	for (let n = lines[0]; n <= lines[1]; n++) {
 		const code = body.querySelector(`.code-line[data-line="${n}"] code`);
@@ -40211,7 +40307,8 @@ function codeRect(spec, part, atEdge = false) {
 	const left = box.left + body.clientLeft, right = left + body.clientWidth;
 	const x0 = Math.min(Math.max(Math.min(...rs.map((r) => r.left)), left), right - 1);
 	const x1 = Math.max(Math.min(Math.max(...rs.map((r) => r.right)), right), x0 + 1);
-	return new DOMRect(x0, y0, x1 - x0, y1 - y0);
+	const out = new DOMRect(x0, y0, x1 - x0, y1 - y0);
+	return seenWithin(out, body) ?? (atEdge ? out : null);
 }
 /**
 * The mark a beat draws: several lines of code circled or underlined are bracketed instead, a curve down their left
@@ -40272,12 +40369,7 @@ function structPiece(spec) {
 }
 function structRect(spec) {
 	const s = structPiece(spec);
-	if (!s?.pane.offsetParent || s.pane.hidden) return null;
-	const r = structureRect(s.rendered, s.address);
-	if (!r) return null;
-	const box = s.pane.getBoundingClientRect();
-	const x0 = Math.max(r.left, box.left), y0 = Math.max(r.top, box.top), x1 = Math.min(r.right, box.right), y1 = Math.min(r.bottom, box.bottom);
-	return x1 > x0 && y1 > y0 ? new DOMRect(x0, y0, x1 - x0, y1 - y0) : null;
+	return s && onScreen(s.pane) ? seenWithin(structureRect(s.rendered, s.address), s.pane) : null;
 }
 /** The structure diagram a beat points at, brought into view first: its tab opened, and the part scrolled to. */
 async function revealStructureFor(beat) {
@@ -40326,33 +40418,28 @@ function resolveTarget$1(ref, part = "") {
 	if (ref.startsWith("code:")) return codeRect(ref.slice(5), part);
 	if (ref.startsWith("struct:")) return structRect(ref.slice(7));
 	if (ref.startsWith("draw:")) return drawnRect(ref.slice(5), part);
-	if (ref === "caption") {
-		const c = document.getElementById("step-caption");
-		return c?.offsetParent ? c.getBoundingClientRect() : null;
-	}
-	if (ref === "slider") {
-		const i = sliderInput();
-		return i ? i.getBoundingClientRect() : null;
-	}
+	if (ref === "caption") return visibleRect(document.getElementById("step-caption"));
+	if (ref === "slider") return visibleRect(sliderInput());
 	if (ref.startsWith("slider:")) {
 		const i = paramInput(ref.slice(7));
-		return i ? (i.parentElement ?? i).getBoundingClientRect() : null;
+		return visibleRect(i?.parentElement ?? i);
 	}
 	if (ref.startsWith("row:")) {
 		const row = objectLabelRow(ref.slice(4));
-		return row ? part && textRect(row, part) || inkRect(row) : null;
+		return row && onScreen(row) ? part && textRect(row, part) || inkRect(row) : null;
 	}
+	const in3d = (r) => seenWithin(r, document.getElementById("viewport") ?? state.renderer?.domElement);
 	const indexed = /^(.+?)\[([\d\s:,]+)\]$/.exec(ref);
-	if (indexed) return indexedRect(indexed[1], indexed[2]);
+	if (indexed) return in3d(indexedRect(indexed[1], indexed[2]));
 	const row = objectLabelRow(ref);
-	if (row) return part && textRect(row, part) || inkRect(row);
+	if (row) return onScreen(row) ? part && textRect(row, part) || inkRect(row) : null;
 	const corners = objectWorldCorners(ref);
 	const box = corners.length ? rectOf(corners.map((c) => project(c))) : null;
-	if (box && box.width * box.height > 4) return box;
+	if (box && box.width * box.height > 4) return in3d(box);
 	const label = objectLabelElement(ref);
-	if (label?.offsetParent) return label.getBoundingClientRect();
+	if (label?.offsetParent) return visibleRect(label);
 	const anchor = objectWorldAnchor(ref), p = anchor ? project(anchor) : null;
-	return p ? new DOMRect(p.x - 6, p.y - 6, 12, 12) : box;
+	return in3d(p ? new DOMRect(p.x - 6, p.y - 6, 12, 12) : box);
 }
 var pointer = null;
 var ring = null;
@@ -40499,7 +40586,7 @@ function followRings(ref, part, mark) {
 	const tick = () => {
 		if (mine !== ringRun || !ring?.classList.contains("on")) return;
 		const rects = markRects(ref, part, mark);
-		const off = !rects.length && ref.split("\n").some(isStruct);
+		const off = !rects.length;
 		for (const el of [
 			ring,
 			...moreRings,
@@ -40799,6 +40886,10 @@ async function traceMark(r) {
 async function pointerTrace(path, live) {
 	const svg = path.ownerSVGElement;
 	if (!svg) return;
+	if (!onScreen(svg)) {
+		path.style.strokeDashoffset = "0";
+		return;
+	}
 	const frame = () => new Promise((res) => {
 		requestAnimationFrame(res);
 		window.setTimeout(res, 60);
@@ -40808,7 +40899,7 @@ async function pointerTrace(path, live) {
 		await glide(box.left + start.x, box.top + start.y, run$2, 200);
 		const dur = Math.min(800, 220 + total * 1.6), t0 = performance.now();
 		for (;;) {
-			if (!live() || !path.isConnected) break;
+			if (!live() || !path.isConnected || !onScreen(svg)) break;
 			const t = Math.min(1, (performance.now() - t0) / dur), k = t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
 			path.style.strokeDashoffset = String(1 - k);
 			const b = svg.getBoundingClientRect(), p = path.getPointAtLength(total * k);
@@ -40823,8 +40914,9 @@ async function pointerTrace(path, live) {
 	}
 	path.style.strokeDashoffset = "0";
 }
-/** The pointer to (x, y) on the page, as the hand moves to where it will write. */
-async function pointerTo(x, y) {
+/** The pointer to (x, y) on the page, as the hand moves to where it will write: on `el`, only while the user sees it. */
+async function pointerTo(x, y, el) {
+	if (el && !onScreen(el)) return;
 	try {
 		await glide(x, y, run$2, 200);
 	} catch (e) {
@@ -40899,6 +40991,7 @@ async function holdPointer(ref, mark, r, done, color, part) {
 	hoverOn = null;
 	const at = resolveTarget$1(ref, part);
 	if (at) await glide(at.left + at.width / 2, at.top + at.height / 2, r);
+	else if (!/^(note|draw):/.test(ref)) restPointer();
 	let drawn = mark === "point", since = 0;
 	const t0 = performance.now();
 	while (!done()) {
@@ -40947,7 +41040,7 @@ async function holdPointer(ref, mark, r, done, color, part) {
 				}
 				if (performance.now() - since > REST_MS) restPointer();
 			}
-		} else if (performance.now() - t0 > 4e3) restPointer();
+		} else if (drawn || performance.now() - t0 > 4e3) restPointer();
 		await new Promise((res) => requestAnimationFrame(res));
 	}
 }
@@ -41282,7 +41375,7 @@ function followAnchor(note, ref, side, w, h, at) {
 				note.style.top = `${p.y + dy}px`;
 			}
 		}
-		note.classList.toggle("ai-off-screen", !now && isStruct(ref));
+		note.classList.toggle("ai-off-screen", !now);
 		requestAnimationFrame(tick);
 	};
 	requestAnimationFrame(tick);
@@ -41397,7 +41490,6 @@ async function drawArrow(from, to, r, fromNote = null, color = "", kind = "arrow
 		arrowEls.set(fromNote, [...arrowEls.get(fromNote) ?? [], svg]);
 	}
 	let was = "";
-	const structEnds = onStruct;
 	const follow = () => {
 		if (!svg.isConnected) return;
 		const f = from(), t = to(), now = f && t ? [
@@ -41414,7 +41506,7 @@ async function drawArrow(from, to, r, fromNote = null, color = "", kind = "arrow
 			was = now;
 			shape();
 		}
-		svg.classList.toggle("ai-off-screen", !now && structEnds);
+		svg.classList.toggle("ai-off-screen", !now);
 		requestAnimationFrame(follow);
 	};
 	requestAnimationFrame(follow);
@@ -53664,7 +53756,7 @@ function createCodeCanvas(o) {
 					words.textContent = "";
 					words.classList.add("writing");
 					const b = words.getBoundingClientRect();
-					await o.hand.moveTo(b.left, b.top + b.height / 2);
+					await o.hand.moveTo(b.left, b.top + b.height / 2, words);
 					for (let c = 1; c <= whole.length; c++) {
 						words.textContent = whole.slice(0, c);
 						await new Promise((res) => window.setTimeout(res, WORD_MS));
@@ -54001,7 +54093,7 @@ function createCompareView(o) {
 				const left = mark.offsetLeft, right = left + mark.offsetWidth;
 				if (left < o.host.scrollLeft + 20 || right > o.host.scrollLeft + o.host.clientWidth - 20) o.host.scrollLeft = Math.max(0, Math.min(left - 40, right - o.host.clientWidth + 40));
 				const b = mark.getBoundingClientRect();
-				await o.hand.moveTo(b.left + b.width / 2, b.top + b.height);
+				await o.hand.moveTo(b.left + b.width / 2, b.top + b.height, mark);
 				o.hand.done();
 			}
 			if (!drawing) return;
@@ -59750,8 +59842,6 @@ function setupCodePractice() {
 		}
 		return wins;
 	}
-	/** A box that is drawn: an element inside something folded or hidden has none (all zeros). */
-	const shownRect = (r) => r && (r.width || r.height) ? r : null;
 	/** How long the laser pointer stays on an element just revealed, before the next reveal. */
 	const POINT_HOLD_MS = 900;
 	/**
@@ -59762,9 +59852,9 @@ function setupCodePractice() {
 	async function pointAtCue(id) {
 		const r = visualOf()?.rendered;
 		if (!r || presenting() || !visualSeen() || !structBox.open) return;
-		const where = () => structBox.open && visualSeen() ? shownRect(structureRect(r, id)) : null;
+		const where = () => structBox.open && visualSeen() ? seenWithin(structureRect(r, id), visualStage) : null;
 		const at = where();
-		if (!at || at.bottom < 0 || at.top > window.innerHeight || at.right < 0 || at.left > window.innerWidth) return;
+		if (!at) return;
 		await pointerMark(where, at.width > at.height * 2.5 ? "underline" : "circle", POINT_HOLD_MS);
 	}
 	/**

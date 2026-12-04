@@ -41,6 +41,7 @@ import { scopeDiagram } from '/structure/scope.js';
 import { animationPlaceNow, bringBackAnimation, dockAnimation, dockedAnimation, openAnimationOverlay, pinnedAnimationsButton, placeInView, playAnimation, requestAnimation, structureSummary, type AnimationOverlay } from '/structure/animation-present.js';
 import type { Plan } from '/structure/animation.js';
 import { enableStructureAsk, structureRect } from '/structure/ask.js';
+import { seenWithin } from '/on-screen.js';
 import { registerStructureSurface } from '/structure/ask-message.js';
 import { createCompareView, describePart } from '/code-compare.js';
 import type { CompareMatch, CompareResult } from '/code-compare.js';
@@ -1191,8 +1192,6 @@ export function setupCodePractice(): void {
         return wins;
     }
 
-    /** A box that is drawn: an element inside something folded or hidden has none (all zeros). */
-    const shownRect = (r: DOMRect | null | undefined): DOMRect | null => r && (r.width || r.height) ? r : null;
     /** How long the laser pointer stays on an element just revealed, before the next reveal. */
     const POINT_HOLD_MS = 900;
     /**
@@ -1203,10 +1202,11 @@ export function setupCodePractice(): void {
     async function pointAtCue(id: string) {
         const r = visualOf()?.rendered;
         if (!r || presenting() || !visualSeen() || !structBox.open) return;
-        // Folded while it points: the mark goes rather than following an element with no box (the page's corner).
-        const where = () => structBox.open && visualSeen() ? shownRect(structureRect(r, id)) : null;
+        // Only what the user sees of it: its tab chosen, its section open, in view. Hidden while it points (another tab
+        // chosen, the section folded, scrolled out): the mark goes rather than staying where it was.
+        const where = () => structBox.open && visualSeen() ? seenWithin(structureRect(r, id), visualStage) : null;
         const at = where();
-        if (!at || at.bottom < 0 || at.top > window.innerHeight || at.right < 0 || at.left > window.innerWidth) return;
+        if (!at) return;
         // A wide, flat element (an array, a row of values) is underlined; anything else is looped round.
         const shape = at.width > at.height * 2.5 ? 'underline' : 'circle';
         await pointerMark(where, shape, POINT_HOLD_MS);
