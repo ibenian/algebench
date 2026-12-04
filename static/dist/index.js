@@ -40834,7 +40834,7 @@ async function pointerTo(x, y) {
 /**
 * The pointer marks something on another surface (Visual Cue's newly revealed element): it draws `shape` round (or
 * under) what `rect` gives, as a presenter's beat does, keeps it on it for `holdMs` (following it if it moves), and
-* takes the mark away. Ends early, mark and all, if a presentation takes the pointer.
+* takes the mark away. Ends early, mark and all, if a presentation takes the pointer or what it marks stops showing.
 */
 async function pointerMark(rect, shape = "circle", holdMs = 900) {
 	const at = rect();
@@ -40847,7 +40847,8 @@ async function pointerMark(rect, shape = "circle", holdMs = 900) {
 		while (performance.now() - t0 < holdMs) {
 			alive(mine);
 			const now = rect();
-			if (now) fitRings([now]);
+			if (!now) break;
+			fitRings([now]);
 			await new Promise((res) => {
 				requestAnimationFrame(res);
 				window.setTimeout(res, 60);
@@ -59738,7 +59739,7 @@ function setupCodePractice() {
 		const showing = () => visualOf()?.rendered?.drawn.filter((e) => !e.classList.contains("sv-concealed")).length ?? 0;
 		await micro.play(plan, (id) => {
 			if (attempt !== mine || !pendingCues.delete(id)) return false;
-			const could = visualSeen() && visualMode() !== "full" && !visualDone(), before = showing();
+			const could = visualSeen() && structBox.open && visualMode() !== "full" && !visualDone(), before = showing();
 			paintVisual();
 			return could && showing() > before;
 		}, pointAtCue);
@@ -59749,19 +59750,22 @@ function setupCodePractice() {
 		}
 		return wins;
 	}
+	/** A box that is drawn: an element inside something folded or hidden has none (all zeros). */
+	const shownRect = (r) => r && (r.width || r.height) ? r : null;
 	/** How long the laser pointer stays on an element just revealed, before the next reveal. */
 	const POINT_HOLD_MS = 900;
 	/**
 	* The laser pointer marks an element Visual Cue just revealed, while it lights up (view.ts `animate`): it loops
 	* round it (underlines a wide one), holds a moment, and the mark goes; the next reveal waits for it. Not while a presentation has the pointer, nor when the
-	* element isn't on screen.
+	* element isn't on screen (its Illustration section folded away, or scrolled off).
 	*/
 	async function pointAtCue(id) {
 		const r = visualOf()?.rendered;
-		if (!r || presenting() || !visualSeen()) return;
-		const at = structureRect(r, id);
+		if (!r || presenting() || !visualSeen() || !structBox.open) return;
+		const where = () => structBox.open && visualSeen() ? shownRect(structureRect(r, id)) : null;
+		const at = where();
 		if (!at || at.bottom < 0 || at.top > window.innerHeight || at.right < 0 || at.left > window.innerWidth) return;
-		await pointerMark(() => structureRect(r, id), at.width > at.height * 2.5 ? "underline" : "circle", POINT_HOLD_MS);
+		await pointerMark(where, at.width > at.height * 2.5 ? "underline" : "circle", POINT_HOLD_MS);
 	}
 	/**
 	* Visual Cue (docs/visual-cue.md): the structure diagram of the code being typed (its Code panel file's), shown

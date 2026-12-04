@@ -1182,7 +1182,7 @@ export function setupCodePractice(): void {
             // Seen appearing only when it was hidden before and now shows: not in Full, nor once the code is complete
             // (all of it shows), nor a connection whose ends are still hidden (a pointer at a node not revealed draws
             // nothing yet; it shows once they are).
-            const could = visualSeen() && visualMode() !== 'full' && !visualDone(), before = showing();
+            const could = visualSeen() && structBox.open && visualMode() !== 'full' && !visualDone(), before = showing();
             paintVisual();
             return could && showing() > before;   // given its moment (and its chime) only when it can be seen appearing
         }, pointAtCue);
@@ -1191,21 +1191,25 @@ export function setupCodePractice(): void {
         return wins;
     }
 
+    /** A box that is drawn: an element inside something folded or hidden has none (all zeros). */
+    const shownRect = (r: DOMRect | null | undefined): DOMRect | null => r && (r.width || r.height) ? r : null;
     /** How long the laser pointer stays on an element just revealed, before the next reveal. */
     const POINT_HOLD_MS = 900;
     /**
      * The laser pointer marks an element Visual Cue just revealed, while it lights up (view.ts `animate`): it loops
      * round it (underlines a wide one), holds a moment, and the mark goes; the next reveal waits for it. Not while a presentation has the pointer, nor when the
-     * element isn't on screen.
+     * element isn't on screen (its Illustration section folded away, or scrolled off).
      */
     async function pointAtCue(id: string) {
         const r = visualOf()?.rendered;
-        if (!r || presenting() || !visualSeen()) return;
-        const at = structureRect(r, id);
+        if (!r || presenting() || !visualSeen() || !structBox.open) return;
+        // Folded while it points: the mark goes rather than following an element with no box (the page's corner).
+        const where = () => structBox.open && visualSeen() ? shownRect(structureRect(r, id)) : null;
+        const at = where();
         if (!at || at.bottom < 0 || at.top > window.innerHeight || at.right < 0 || at.left > window.innerWidth) return;
         // A wide, flat element (an array, a row of values) is underlined; anything else is looped round.
         const shape = at.width > at.height * 2.5 ? 'underline' : 'circle';
-        await pointerMark(() => structureRect(r, id), shape, POINT_HOLD_MS);
+        await pointerMark(where, shape, POINT_HOLD_MS);
     }
     /**
      * Visual Cue (docs/visual-cue.md): the structure diagram of the code being typed (its Code panel file's), shown
