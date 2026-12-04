@@ -127,3 +127,15 @@ test('pointers on one element from one side share a label; a range brackets its 
     const bracket = l.prims.find(p => p.t === 'path' && /sv-range/.test(p.cls)) as {pts: Pt[]};
     assert.ok(bracket.pts.every(p => p.y < l.anchors.get('a.0')!.y));
 });
+
+test('a link into a box under a framed group\'s title comes in through its top, beside the title, not round its side', () => {
+    const {l} = lay({layout: 'column', align: 'center', gap: 'md', items: [
+        {kind: 'box', id: 'start', title: 'Start too high', text: 'best = n', shape: 'rect'},
+        {kind: 'group', id: 'loop', layout: 'column', frame: true, title: '↻ each j < i that reaches i', items: [
+            {kind: 'box', id: 'look', title: 'Look up, don\'t recurse', text: 'best = min(best, dp[j] + 1)', shape: 'rect'}]}],
+        links: [{from: 'start', to: 'look'}]});
+    const look = l.anchors.get('look')!, path = linkPaths(l.prims)[0]!.pts, end = path.at(-1)!, before = path.at(-2)!;
+    // It ends on the box's top edge, coming straight down onto it.
+    assert.ok(Math.abs(end.y - look.y) < 8 && end.x > look.x && end.x < look.x + look.w, `ends at ${JSON.stringify(end)}`);
+    assert.ok(Math.abs(before.x - end.x) < 0.5 && before.y < end.y, 'its last piece runs straight down');
+});

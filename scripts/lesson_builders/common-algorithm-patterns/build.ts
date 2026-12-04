@@ -18,6 +18,7 @@ import { PREP_WINDOW_SOURCE, prepWindowTrace, PREP_OFF_BY_ONE_SOURCE, prepOffByO
     PREP_EXTEND_SOURCE, prepExtendTrace, PITFALL_KADANE_SOURCE, pitfallKadaneTrace,
     PREP_BORDER_SOURCE, prepBorderTrace, PREP_KEEP_SOURCE, prepKeepTrace, lpsOf, prepUndoSource, prepUndoTrace } from './prep.js';
 import { PATTERN_INPUTS as IN } from './inputs.js';
+import { RECIPES } from './recipes.js';
 
 type Json = Record<string, unknown>;
 /**
@@ -5018,6 +5019,8 @@ const ALTERNATIVES: Record<string, Json[]> = {
     ],
 };
 for (const f of codeFiles) if (ALTERNATIVES[f.id as string]) f.alternatives = ALTERNATIVES[f.id as string];
+// Each file's Algorithm Recipe (recipes.ts): drawn first on its Illustration tab.
+for (const f of codeFiles) if (RECIPES[f.path as string]) f.recipe = RECIPES[f.path as string];
 
 /**
  * Authored transformations between implementations (docs/code-derivations.md): offered from the code in hand by Type

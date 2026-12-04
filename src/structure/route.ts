@@ -11,8 +11,18 @@ import {type Measure, type Obstacle, type Prim, arrowPrims} from './layout.js';
 const NORMAL: Record<Side, Pt> = {top: {x: 0, y: -1}, bottom: {x: 0, y: 1}, left: {x: -1, y: 0}, right: {x: 1, y: 0}};
 const SIDES: Side[] = ['top', 'bottom', 'left', 'right'];
 const STUB = 14;
+/** A route this costly crosses something it doesn't connect (cost() charges 900 a fault). */
+const BLOCKED = 900;
+/** A route costing this much more than the direct distance is a long way round. */
+const DETOUR = 120;
+/** Off the middle of a side: these fractions of its length from the middle, at this extra cost per end. */
+const OFF_MIDDLE = [0.3, 0.42], OFF_MIDDLE_COST = 40;
+/** Running along a frame's border. */
+const ALONG_FRAME = 80;
+const frameEdges = (f: Rect): [Pt, Pt][] => [[{x: f.x, y: f.y}, {x: f.x + f.w, y: f.y}], [{x: f.x + f.w, y: f.y}, {x: f.x + f.w, y: f.y + f.h}],
+    [{x: f.x, y: f.y + f.h}, {x: f.x + f.w, y: f.y + f.h}], [{x: f.x, y: f.y}, {x: f.x, y: f.y + f.h}]];
 
-interface Candidate { pts: Pt[]; kind: 'line' | 'round' | 'cubic'; cost: number; sides?: [Side, Side]; }
+interface Candidate { pts: Pt[]; kind: 'line' | 'round' | 'cubic'; cost: number; sides?: [Side, Side]; offs?: [number, number]; }
 
 /** A point on a side of an anchor, `offset` along it from the middle. */
 function port(a: Anchor, side: Side, offset = 0): Pt {
@@ -55,7 +65,7 @@ function simplify(pts: Pt[]): Pt[] {
     return out;
 }
 
-export function routeLinks(links: Link[], anchors: Map<string, Anchor>, obstacles: Obstacle[], measure: Measure): Prim[] {
+export function routeLinks(links: Link[], anchors: Map<string, Anchor>, obstacles: Obstacle[], measure: Measure, frames: Rect[] = []): Prim[] {
     // One-to-many and many-to-one links are drawn as one link per pair.
     const pairs = links.flatMap(l => l.from.flatMap(f => l.to.map(t => ({link: l, from: f, to: t}))))
         .filter(p => anchors.has(p.from) && anchors.has(p.to) && p.from !== p.to);
@@ -83,6 +93,8 @@ export function routeLinks(links: Link[], anchors: Map<string, Anchor>, obstacle
                 else if (alongside(p, q, r, t)) c += 80;
             }
             for (const r of labels) if (segmentHits(p, q, r)) c += 200;
+            // Running along a group's frame, on its border: it reads as part of the frame. Crossing one is fine.
+            for (const f of frames) for (const [e0, e1] of frameEdges(f)) if (alongside(p, q, e0, e1)) c += ALONG_FRAME;
         }
         return c + bends * 16;
     };
@@ -151,7 +163,24 @@ export function routeLinks(links: Link[], anchors: Map<string, Anchor>, obstacle
                 cands.push({pts: r, kind: 'round', cost: cost(r, from, to) - (link.route === 'orthogonal' ? 1e6 : 0), sides: [sa, sb]});
         }
         if (!cands.length) {const s = straight(a, b); return {pts: s, kind: 'line', cost: 0};}
-        return cands.reduce((best, c) => c.cost < best.cost ? c : best);
+        let best = cands.reduce((m, c) => c.cost < m.cost ? c : m);
+        // The middle of a side blocked (a frame's title over the box, a label): every way in through the middles hits
+        // something. Then try off the middle too, a third of the way to each corner, so the link still comes in
+        // straight, beside what is in the way, rather than detouring round to another side.
+        // Also when the best way is a long way round (a detour well past the direct distance).
+        const direct = Math.abs(center(a).x - center(b).x) + Math.abs(center(a).y - center(b).y);
+        if (!fixed && (best.cost >= BLOCKED || best.cost > direct + DETOUR) && link.route !== 'straight' && link.route !== 'curved') {
+            const along = (x: Anchor, s: Side) => OFF_MIDDLE.flatMap(f => {const d = (s === 'top' || s === 'bottom' ? x.w : x.h) * f; return [-d, d];});
+            for (const sa of sideList(link.fromSide, undefined)) for (const sb of sideList(link.toSide, undefined))
+                for (const oa of [0, ...along(a, sa)]) for (const ob of [0, ...along(b, sb)]) {
+                    if (!oa && !ob) continue;
+                    for (const r of orthogonal(a, b, sa, sb, oa, ob, from, to)) {
+                        const c = cost(r, from, to) + OFF_MIDDLE_COST * ((oa ? 1 : 0) + (ob ? 1 : 0));
+                        if (c < best.cost) best = {pts: r, kind: 'round', cost: c, sides: [sa, sb], offs: [oa, ob]};
+                    }
+                }
+        }
+        return best;
     };
 
     // First pass: each link's best way; then links sharing a side of an element spread out along it, and are
@@ -181,8 +210,9 @@ export function routeLinks(links: Link[], anchors: Map<string, Anchor>, obstacle
     first.forEach((f, i) => {
         let c = f.c;
         if (c.sides) {
+            // Spread along a shared side, from where the first pass put it (off the middle, if it had to be).
             const oa = offsetFor(i, f.from, c.sides[0]), ob = offsetFor(i, f.to, c.sides[1]);
-            if (oa || ob) c = choose(f.from, f.to, f.link, {sa: c.sides[0], sb: c.sides[1], oa, ob});
+            if (oa || ob) c = choose(f.from, f.to, f.link, {sa: c.sides[0], sb: c.sides[1], oa: oa + (c.offs?.[0] ?? 0), ob: ob + (c.offs?.[1] ?? 0)});
         }
         const pts = c.kind === 'cubic' ? sampleCubic(c.pts[0]!, c.pts[1]!, c.pts[2]!, c.pts[3]!, 20) : c.pts;
         drawn.push(pts);

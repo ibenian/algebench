@@ -77,3 +77,11 @@ test('the title row asks for a summary of the whole diagram, from what shows and
     assert.match(whole.context, /```json\n\{.*"seen".*"in seen\?".*\}\n```/s);
     assert.equal(whole.display, 'Summarize this structure diagram "Two Sum"');
 });
+
+test('a recipe is asked about as a recipe, not a structure diagram', () => {
+    const recipe = {...place, recipe: true};
+    const ask = structureSummaryAsk(n, ['seen'], 'Look first, then remember.', recipe)!;
+    assert.equal(ask.display, 'Summarize this recipe "Two Sum"');
+    assert.match(ask.context, /the Algorithm Recipe "Two Sum" of `two_sum.py`/);
+    assert.match(structureCaptionAsk(n, 'Look first, then remember.', recipe)!.context, /Under the Algorithm Recipe "Two Sum"/);
+});

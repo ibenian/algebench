@@ -1,51 +1,7 @@
-// Algorithm Recipes: each code file's procedure as a short, ordered cheat sheet (the file's `recipe`, a structure
-// diagram drawn first on the Illustration tab). A recipe says what to do, not what happens on an example: no inputs,
-// no values, no trace. Steps run top to bottom; a framed group (↻) repeats; a branch splits in two and joins again.
+// Algorithm Recipes for the two scenes' code files (../recipe.ts draws them).
+import { recipe } from '../recipe.js';
 
 type Json = Record<string, unknown>;
-
-/** A step: what to do, and the formula worth remembering. `key` marks the step the version turns on. */
-interface Do { do: string; how?: string; key?: boolean }
-/** Steps repeated while the condition holds. */
-interface Loop { loop: string; steps: Step[] }
-/** A test, then one of two steps. */
-interface Branch { test: string; yes: Do; no: Do }
-type Step = Do | Loop | Branch;
-
-/** Draws a recipe: steps down a column joined by arrows, ending on its return, with the mnemonic as the caption. */
-export function recipe(title: string, steps: Step[], mnemonic: string): Json {
-    let n = 0;
-    const links: Json[] = [];
-    // Each drawn step gives the shape ids an arrow enters it by and leaves it from.
-    const draw = (s: Step): { item: Json; enter: string[]; leave: string[] } => {
-        if ('loop' in s) {
-            const inner = chain(s.steps);
-            return { item: { kind: 'group', id: `loop${n++}`, layout: 'column', gap: 'sm', frame: true, title: `↻ ${s.loop}`, items: inner.items },
-                enter: inner.enter, leave: inner.leave };
-        }
-        if ('test' in s) {
-            const id = `s${n++}`, yes = box(s.yes), no = box(s.no);
-            links.push({ from: id, to: yes.id, label: 'yes' }, { from: id, to: no.id, label: 'no' });
-            return { item: { kind: 'group', id: `branch${n++}`, layout: 'column', gap: 'sm', align: 'center', items: [
-                { kind: 'box', id, title: s.test, shape: 'pill', tone: 'warn' },
-                { kind: 'group', id: `split${n++}`, layout: 'row', gap: 'lg', items: [yes, no] }] },
-                enter: [id], leave: [yes.id as string, no.id as string] };
-        }
-        const b = box(s);
-        return { item: b, enter: [b.id as string], leave: [b.id as string] };
-    };
-    const box = (s: Do): Json => ({ kind: 'box', id: `s${n++}`, title: s.do, ...(s.how ? { text: s.how } : {}), shape: 'rect', ...(s.key ? { tone: 'accent' } : {}) });
-    const chain = (list: Step[]) => {
-        const drawn = list.map(draw);
-        drawn.slice(1).forEach((d, k) => links.push({ from: drawn[k]!.leave, to: d.enter }));
-        return { items: drawn.map(d => d.item), enter: drawn[0]!.enter, leave: drawn.at(-1)!.leave };
-    };
-    const all = chain(steps);
-    // The return is the recipe's last step: its answer.
-    const last = all.items.at(-1)!;
-    if (last.kind === 'box') last.tone = 'good';
-    return { title, layout: 'column', gap: 'md', align: 'center', items: all.items, links, caption: mnemonic };
-}
 
 export const JUMP_RECIPES: Record<string, Json> = {
     'prep/can_land.py': recipe('can_land: can a jump from j land on i?', [

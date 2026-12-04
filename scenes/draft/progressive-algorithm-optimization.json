@@ -329,7 +329,9 @@
         "links": [
           {
             "from": ["s0"],
-            "to": ["s1"]
+            "to": ["s1"],
+            "fromSide": "bottom",
+            "toSide": "top"
           }
         ],
         "caption": "A jump can be any length up to nums[j]: everything up to far is in reach."
@@ -466,13 +468,14 @@
           {"kind": "box", "id": "s1", "title": "Start too high", "text": "best = n", "shape": "rect"},
           {
             "kind": "group",
-            "id": "loop3",
+            "id": "loop2",
             "layout": "column",
             "gap": "sm",
+            "align": "center",
             "frame": true,
             "title": "↻ each j < i",
             "items": [
-              {"kind": "box", "id": "s2", "title": "If j reaches i, ask about j", "text": "best = min(best, fewest(j) + 1)", "shape": "rect", "tone": "accent"}
+              {"kind": "box", "id": "s3", "title": "If j reaches i, ask about j", "text": "best = min(best, fewest(j) + 1)", "shape": "rect", "tone": "accent"}
             ]
           },
           {"kind": "box", "id": "s4", "title": "Return best", "shape": "rect", "tone": "good"}
@@ -480,15 +483,21 @@
         "links": [
           {
             "from": ["s0"],
-            "to": ["s1"]
+            "to": ["s1"],
+            "fromSide": "bottom",
+            "toSide": "top"
           },
           {
             "from": ["s1"],
-            "to": ["s2"]
+            "to": ["loop2"],
+            "fromSide": "bottom",
+            "toSide": "top"
           },
           {
-            "from": ["s2"],
-            "to": ["s4"]
+            "from": ["loop2"],
+            "to": ["s4"],
+            "fromSide": "bottom",
+            "toSide": "top"
           }
         ],
         "caption": "The fewest jumps to i is one more than the best j that can jump to i (a memo stops repeat questions)."
@@ -681,45 +690,55 @@
           {"kind": "box", "id": "s0", "title": "Index 0 costs nothing", "text": "dp[0] = 0", "shape": "rect"},
           {
             "kind": "group",
-            "id": "loop5",
+            "id": "loop1",
             "layout": "column",
             "gap": "sm",
+            "align": "center",
             "frame": true,
             "title": "↻ i = 1 … n−1",
             "items": [
-              {"kind": "box", "id": "s1", "title": "Start too high", "text": "best = n", "shape": "rect"},
+              {"kind": "box", "id": "s2", "title": "Start too high", "text": "best = n", "shape": "rect"},
               {
                 "kind": "group",
                 "id": "loop3",
                 "layout": "column",
                 "gap": "sm",
+                "align": "center",
                 "frame": true,
                 "title": "↻ each j < i that reaches i",
                 "items": [
-                  {"kind": "box", "id": "s2", "title": "Look up, don't recurse", "text": "best = min(best, dp[j] + 1)", "shape": "rect", "tone": "accent"}
+                  {"kind": "box", "id": "s4", "title": "Look up, don't recurse", "text": "best = min(best, dp[j] + 1)", "shape": "rect", "tone": "accent"}
                 ]
               },
-              {"kind": "box", "id": "s4", "title": "Store it", "text": "dp[i] = best", "shape": "rect"}
+              {"kind": "box", "id": "s5", "title": "Store it", "text": "dp[i] = best", "shape": "rect"}
             ]
           },
           {"kind": "box", "id": "s6", "title": "Return dp[n−1]", "shape": "rect", "tone": "good"}
         ],
         "links": [
           {
-            "from": ["s1"],
-            "to": ["s2"]
+            "from": ["s2"],
+            "to": ["loop3"],
+            "fromSide": "bottom",
+            "toSide": "top"
           },
           {
-            "from": ["s2"],
-            "to": ["s4"]
+            "from": ["loop3"],
+            "to": ["s5"],
+            "fromSide": "bottom",
+            "toSide": "top"
           },
           {
             "from": ["s0"],
-            "to": ["s1"]
+            "to": ["loop1"],
+            "fromSide": "bottom",
+            "toSide": "top"
           },
           {
-            "from": ["s4"],
-            "to": ["s6"]
+            "from": ["loop1"],
+            "to": ["s6"],
+            "fromSide": "bottom",
+            "toSide": "top"
           }
         ],
         "caption": "Each cell is one more than the best earlier cell that can jump to it."
@@ -885,23 +904,25 @@
           {"kind": "box", "id": "s0", "title": "Start at 0", "text": "dist[0] = 0, queue = [0]", "shape": "rect"},
           {
             "kind": "group",
-            "id": "loop5",
+            "id": "loop1",
             "layout": "column",
             "gap": "sm",
+            "align": "center",
             "frame": true,
             "title": "↻ while the queue has indices",
             "items": [
-              {"kind": "box", "id": "s1", "title": "Take the next index", "text": "i = queue.popleft()", "shape": "rect"},
+              {"kind": "box", "id": "s2", "title": "Take the next index", "text": "i = queue.popleft()", "shape": "rect"},
               {
                 "kind": "group",
-                "id": "loop4",
+                "id": "loop3",
                 "layout": "column",
                 "gap": "sm",
+                "align": "center",
                 "frame": true,
                 "title": "↻ each k in i+1 … i+nums[i], not yet reached",
                 "items": [
-                  {"kind": "box", "id": "s2", "title": "One jump more; queue it", "text": "dist[k] = dist[i] + 1", "shape": "rect", "tone": "accent"},
-                  {"kind": "box", "id": "s3", "title": "At the last index? return dist[k]", "shape": "rect"}
+                  {"kind": "box", "id": "s4", "title": "One jump more; queue it", "text": "dist[k] = dist[i] + 1", "shape": "rect", "tone": "accent"},
+                  {"kind": "box", "id": "s5", "title": "At the last index? return dist[k]", "shape": "rect"}
                 ]
               }
             ]
@@ -910,20 +931,28 @@
         ],
         "links": [
           {
-            "from": ["s2"],
-            "to": ["s3"]
+            "from": ["s4"],
+            "to": ["s5"],
+            "fromSide": "bottom",
+            "toSide": "top"
           },
           {
-            "from": ["s1"],
-            "to": ["s2"]
+            "from": ["s2"],
+            "to": ["loop3"],
+            "fromSide": "bottom",
+            "toSide": "top"
           },
           {
             "from": ["s0"],
-            "to": ["s1"]
+            "to": ["loop1"],
+            "fromSide": "bottom",
+            "toSide": "top"
           },
           {
-            "from": ["s3"],
-            "to": ["s6"]
+            "from": ["loop1"],
+            "to": ["s6"],
+            "fromSide": "bottom",
+            "toSide": "top"
           }
         ],
         "caption": "Equal-cost jumps are a shortest path: the first arrival at the end is the fewest."
@@ -1035,30 +1064,37 @@
           {"kind": "box", "id": "s0", "title": "Layer 0 is index 0", "text": "start = end = 0, jumps = 0", "shape": "rect"},
           {
             "kind": "group",
-            "id": "loop3",
+            "id": "loop1",
             "layout": "column",
             "gap": "sm",
+            "align": "center",
             "frame": true,
             "title": "↻ while end < n−1",
             "items": [
-              {"kind": "box", "id": "s1", "title": "Farthest landing from this layer", "text": "far = max(i + nums[i]), i in start … end", "shape": "rect", "tone": "accent"},
-              {"kind": "box", "id": "s2", "title": "Next layer; one more jump", "text": "start, end = end + 1, far;  jumps += 1", "shape": "rect"}
+              {"kind": "box", "id": "s2", "title": "Farthest landing from this layer", "text": "far = max(i + nums[i]), i in start … end", "shape": "rect", "tone": "accent"},
+              {"kind": "box", "id": "s3", "title": "Next layer; one more jump", "text": "start, end = end + 1, far;  jumps += 1", "shape": "rect"}
             ]
           },
           {"kind": "box", "id": "s4", "title": "Return jumps", "shape": "rect", "tone": "good"}
         ],
         "links": [
           {
-            "from": ["s1"],
-            "to": ["s2"]
+            "from": ["s2"],
+            "to": ["s3"],
+            "fromSide": "bottom",
+            "toSide": "top"
           },
           {
             "from": ["s0"],
-            "to": ["s1"]
+            "to": ["loop1"],
+            "fromSide": "bottom",
+            "toSide": "top"
           },
           {
-            "from": ["s2"],
-            "to": ["s4"]
+            "from": ["loop1"],
+            "to": ["s4"],
+            "fromSide": "bottom",
+            "toSide": "top"
           }
         ],
         "caption": "Each layer is a range; the next one ends as far as this one reaches."
@@ -1161,30 +1197,37 @@
           {"kind": "box", "id": "s0", "title": "Start", "text": "jumps = end = reach = i = 0", "shape": "rect"},
           {
             "kind": "group",
-            "id": "loop3",
+            "id": "loop1",
             "layout": "column",
             "gap": "sm",
+            "align": "center",
             "frame": true,
             "title": "↻ while end < n−1",
             "items": [
-              {"kind": "box", "id": "s1", "title": "Scan the rest of the layer", "text": "reach = max(reach, i + nums[i]) while i ≤ end", "shape": "rect", "tone": "accent"},
-              {"kind": "box", "id": "s2", "title": "Jump to the next layer", "text": "end = reach;  jumps += 1", "shape": "rect"}
+              {"kind": "box", "id": "s2", "title": "Scan the rest of the layer", "text": "reach = max(reach, i + nums[i]) while i ≤ end", "shape": "rect", "tone": "accent"},
+              {"kind": "box", "id": "s3", "title": "Jump to the next layer", "text": "end = reach;  jumps += 1", "shape": "rect"}
             ]
           },
           {"kind": "box", "id": "s4", "title": "Return jumps", "shape": "rect", "tone": "good"}
         ],
         "links": [
           {
-            "from": ["s1"],
-            "to": ["s2"]
+            "from": ["s2"],
+            "to": ["s3"],
+            "fromSide": "bottom",
+            "toSide": "top"
           },
           {
             "from": ["s0"],
-            "to": ["s1"]
+            "to": ["loop1"],
+            "fromSide": "bottom",
+            "toSide": "top"
           },
           {
-            "from": ["s2"],
-            "to": ["s4"]
+            "from": ["loop1"],
+            "to": ["s4"],
+            "fromSide": "bottom",
+            "toSide": "top"
           }
         ],
         "caption": "i never goes back: reach is the next end."
@@ -1285,30 +1328,37 @@
           {"kind": "box", "id": "s0", "title": "Start", "text": "jumps = end = reach = 0", "shape": "rect"},
           {
             "kind": "group",
-            "id": "loop3",
+            "id": "loop1",
             "layout": "column",
             "gap": "sm",
+            "align": "center",
             "frame": true,
             "title": "↻ i = 0 … n−2",
             "items": [
-              {"kind": "box", "id": "s1", "title": "Stretch reach", "text": "reach = max(reach, i + nums[i])", "shape": "rect"},
-              {"kind": "box", "id": "s2", "title": "At end of the layer: jump", "text": "if i == end: jumps += 1;  end = reach", "shape": "rect", "tone": "accent"}
+              {"kind": "box", "id": "s2", "title": "Stretch reach", "text": "reach = max(reach, i + nums[i])", "shape": "rect"},
+              {"kind": "box", "id": "s3", "title": "At end of the layer: jump", "text": "if i == end: jumps += 1;  end = reach", "shape": "rect", "tone": "accent"}
             ]
           },
           {"kind": "box", "id": "s4", "title": "Return jumps", "shape": "rect", "tone": "good"}
         ],
         "links": [
           {
-            "from": ["s1"],
-            "to": ["s2"]
+            "from": ["s2"],
+            "to": ["s3"],
+            "fromSide": "bottom",
+            "toSide": "top"
           },
           {
             "from": ["s0"],
-            "to": ["s1"]
+            "to": ["loop1"],
+            "fromSide": "bottom",
+            "toSide": "top"
           },
           {
-            "from": ["s2"],
-            "to": ["s4"]
+            "from": ["loop1"],
+            "to": ["s4"],
+            "fromSide": "bottom",
+            "toSide": "top"
           }
         ],
         "caption": "Stretch reach; when i hits end, jump and move end to reach."
@@ -1399,30 +1449,37 @@
           {"kind": "box", "id": "s0", "title": "Start", "text": "jumps = end = reach = 0", "shape": "rect"},
           {
             "kind": "group",
-            "id": "loop3",
+            "id": "loop1",
             "layout": "column",
             "gap": "sm",
+            "align": "center",
             "frame": true,
             "title": "↻ i = 0 … n−2",
             "items": [
-              {"kind": "box", "id": "s1", "title": "Stretch reach", "text": "reach = max(reach, i + nums[i])", "shape": "rect"},
-              {"kind": "box", "id": "s2", "title": "At end of the layer: jump", "text": "if i == end: jumps += 1;  end = reach", "shape": "rect", "tone": "accent"}
+              {"kind": "box", "id": "s2", "title": "Stretch reach", "text": "reach = max(reach, i + nums[i])", "shape": "rect"},
+              {"kind": "box", "id": "s3", "title": "At end of the layer: jump", "text": "if i == end: jumps += 1;  end = reach", "shape": "rect", "tone": "accent"}
             ]
           },
           {"kind": "box", "id": "s4", "title": "Return jumps", "shape": "rect", "tone": "good"}
         ],
         "links": [
           {
-            "from": ["s1"],
-            "to": ["s2"]
+            "from": ["s2"],
+            "to": ["s3"],
+            "fromSide": "bottom",
+            "toSide": "top"
           },
           {
             "from": ["s0"],
-            "to": ["s1"]
+            "to": ["loop1"],
+            "fromSide": "bottom",
+            "toSide": "top"
           },
           {
-            "from": ["s2"],
-            "to": ["s4"]
+            "from": ["loop1"],
+            "to": ["s4"],
+            "fromSide": "bottom",
+            "toSide": "top"
           }
         ],
         "caption": "Stretch reach; when i hits end, jump and move end to reach."
@@ -1540,7 +1597,9 @@
         "links": [
           {
             "from": ["s0"],
-            "to": ["s1"]
+            "to": ["s1"],
+            "fromSide": "bottom",
+            "toSide": "top"
           }
         ],
         "caption": "Water spills over the lower wall."
@@ -1718,35 +1777,44 @@
           {"kind": "box", "id": "s0", "title": "Start", "text": "total = 0", "shape": "rect"},
           {
             "kind": "group",
-            "id": "loop4",
+            "id": "loop1",
             "layout": "column",
             "gap": "sm",
+            "align": "center",
             "frame": true,
             "title": "↻ each bar i",
             "items": [
-              {"kind": "box", "id": "s1", "title": "Scan left for the tallest", "text": "left = max(height[0 … i])", "shape": "rect"},
-              {"kind": "box", "id": "s2", "title": "Scan right for the tallest", "text": "right = max(height[i … n−1])", "shape": "rect"},
-              {"kind": "box", "id": "s3", "title": "Add its water", "text": "total += min(left, right) − height[i]", "shape": "rect", "tone": "accent"}
+              {"kind": "box", "id": "s2", "title": "Scan left for the tallest", "text": "left = max(height[0 … i])", "shape": "rect"},
+              {"kind": "box", "id": "s3", "title": "Scan right for the tallest", "text": "right = max(height[i … n−1])", "shape": "rect"},
+              {"kind": "box", "id": "s4", "title": "Add its water", "text": "total += min(left, right) − height[i]", "shape": "rect", "tone": "accent"}
             ]
           },
           {"kind": "box", "id": "s5", "title": "Return total", "shape": "rect", "tone": "good"}
         ],
         "links": [
           {
-            "from": ["s1"],
-            "to": ["s2"]
-          },
-          {
             "from": ["s2"],
-            "to": ["s3"]
-          },
-          {
-            "from": ["s0"],
-            "to": ["s1"]
+            "to": ["s3"],
+            "fromSide": "bottom",
+            "toSide": "top"
           },
           {
             "from": ["s3"],
-            "to": ["s5"]
+            "to": ["s4"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s0"],
+            "to": ["loop1"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["loop1"],
+            "to": ["s5"],
+            "fromSide": "bottom",
+            "toSide": "top"
           }
         ],
         "caption": "For each bar: find both walls, keep the lower, subtract the bar."
@@ -1972,13 +2040,14 @@
           {"kind": "box", "id": "s1", "title": "Right maxima, right → left", "text": "right[i] = max(right[i+1], height[i])", "shape": "rect", "tone": "accent"},
           {
             "kind": "group",
-            "id": "loop3",
+            "id": "loop2",
             "layout": "column",
             "gap": "sm",
+            "align": "center",
             "frame": true,
             "title": "↻ each bar i",
             "items": [
-              {"kind": "box", "id": "s2", "title": "Add its water", "text": "total += min(left[i], right[i]) − height[i]", "shape": "rect"}
+              {"kind": "box", "id": "s3", "title": "Add its water", "text": "total += min(left[i], right[i]) − height[i]", "shape": "rect"}
             ]
           },
           {"kind": "box", "id": "s4", "title": "Return total", "shape": "rect", "tone": "good"}
@@ -1986,15 +2055,21 @@
         "links": [
           {
             "from": ["s0"],
-            "to": ["s1"]
+            "to": ["s1"],
+            "fromSide": "bottom",
+            "toSide": "top"
           },
           {
             "from": ["s1"],
-            "to": ["s2"]
+            "to": ["loop2"],
+            "fromSide": "bottom",
+            "toSide": "top"
           },
           {
-            "from": ["s2"],
-            "to": ["s4"]
+            "from": ["loop2"],
+            "to": ["s4"],
+            "fromSide": "bottom",
+            "toSide": "top"
           }
         ],
         "caption": "Two running maxima, one from each end; water is the lower one minus the bar."
@@ -2111,30 +2186,37 @@
           {"kind": "box", "id": "s0", "title": "Right maxima, right → left", "text": "right[i] = max(right[i+1], height[i])", "shape": "rect"},
           {
             "kind": "group",
-            "id": "loop3",
+            "id": "loop1",
             "layout": "column",
             "gap": "sm",
+            "align": "center",
             "frame": true,
             "title": "↻ each bar i, left → right",
             "items": [
-              {"kind": "box", "id": "s1", "title": "Carry the left wall", "text": "left = max(left, height[i])", "shape": "rect", "tone": "accent"},
-              {"kind": "box", "id": "s2", "title": "Add its water", "text": "total += min(left, right[i]) − height[i]", "shape": "rect"}
+              {"kind": "box", "id": "s2", "title": "Carry the left wall", "text": "left = max(left, height[i])", "shape": "rect", "tone": "accent"},
+              {"kind": "box", "id": "s3", "title": "Add its water", "text": "total += min(left, right[i]) − height[i]", "shape": "rect"}
             ]
           },
           {"kind": "box", "id": "s4", "title": "Return total", "shape": "rect", "tone": "good"}
         ],
         "links": [
           {
-            "from": ["s1"],
-            "to": ["s2"]
+            "from": ["s2"],
+            "to": ["s3"],
+            "fromSide": "bottom",
+            "toSide": "top"
           },
           {
             "from": ["s0"],
-            "to": ["s1"]
+            "to": ["loop1"],
+            "fromSide": "bottom",
+            "toSide": "top"
           },
           {
-            "from": ["s2"],
-            "to": ["s4"]
+            "from": ["loop1"],
+            "to": ["s4"],
+            "fromSide": "bottom",
+            "toSide": "top"
           }
         ],
         "caption": "Precompute the right walls; carry the left wall as you go."
@@ -2294,29 +2376,30 @@
           {"kind": "box", "id": "s0", "title": "Pointers at both ends", "text": "left = 0, right = n−1", "shape": "rect"},
           {
             "kind": "group",
-            "id": "loop7",
+            "id": "loop1",
             "layout": "column",
             "gap": "sm",
+            "align": "center",
             "frame": true,
             "title": "↻ while left < right",
             "items": [
-              {"kind": "box", "id": "s1", "title": "Raise both walls", "text": "left_max, right_max = running maxima", "shape": "rect"},
+              {"kind": "box", "id": "s2", "title": "Raise both walls", "text": "left_max, right_max = running maxima", "shape": "rect"},
               {
                 "kind": "group",
-                "id": "branch5",
+                "id": "branch6",
                 "layout": "column",
                 "gap": "sm",
                 "align": "center",
                 "items": [
-                  {"kind": "box", "id": "s2", "title": "left_max ≤ right_max ?", "shape": "pill", "tone": "warn"},
+                  {"kind": "box", "id": "s3", "title": "left_max ≤ right_max ?", "shape": "pill", "tone": "warn"},
                   {
                     "kind": "group",
-                    "id": "split6",
+                    "id": "split7",
                     "layout": "row",
                     "gap": "lg",
                     "items": [
-                      {"kind": "box", "id": "s3", "title": "Settle left; move in", "text": "total += left_max − h[left]; left++", "shape": "rect", "tone": "accent"},
-                      {"kind": "box", "id": "s4", "title": "Settle right; move in", "text": "total += right_max − h[right]; right−−", "shape": "rect", "tone": "accent"}
+                      {"kind": "box", "id": "s4", "title": "Settle left; move in", "text": "total += left_max − h[left]; left++", "shape": "rect", "tone": "accent"},
+                      {"kind": "box", "id": "s5", "title": "Settle right; move in", "text": "total += right_max − h[right]; right−−", "shape": "rect", "tone": "accent"}
                     ]
                   }
                 ]
@@ -2326,19 +2409,25 @@
           {"kind": "box", "id": "s8", "title": "Return total", "shape": "rect", "tone": "good"}
         ],
         "links": [
-          {"from": "s2", "to": "s3", "label": "yes"},
-          {"from": "s2", "to": "s4", "label": "no"},
+          {"from": "s3", "to": "s4", "label": "yes"},
+          {"from": "s3", "to": "s5", "label": "no"},
           {
-            "from": ["s1"],
-            "to": ["s2"]
+            "from": ["s2"],
+            "to": ["s3"],
+            "fromSide": "bottom",
+            "toSide": "top"
           },
           {
             "from": ["s0"],
-            "to": ["s1"]
+            "to": ["loop1"],
+            "fromSide": "bottom",
+            "toSide": "top"
           },
           {
-            "from": ["s3", "s4"],
-            "to": ["s8"]
+            "from": ["loop1"],
+            "to": ["s8"],
+            "fromSide": "bottom",
+            "toSide": "top"
           }
         ],
         "caption": "Move the side with the lower wall: its water is already decided."
@@ -2470,29 +2559,30 @@
           {"kind": "box", "id": "s0", "title": "Pointers at both ends", "text": "left = 0, right = n−1", "shape": "rect"},
           {
             "kind": "group",
-            "id": "loop7",
+            "id": "loop1",
             "layout": "column",
             "gap": "sm",
+            "align": "center",
             "frame": true,
             "title": "↻ while left < right",
             "items": [
-              {"kind": "box", "id": "s1", "title": "Raise both walls", "text": "left_max, right_max = running maxima", "shape": "rect"},
+              {"kind": "box", "id": "s2", "title": "Raise both walls", "text": "left_max, right_max = running maxima", "shape": "rect"},
               {
                 "kind": "group",
-                "id": "branch5",
+                "id": "branch6",
                 "layout": "column",
                 "gap": "sm",
                 "align": "center",
                 "items": [
-                  {"kind": "box", "id": "s2", "title": "left_max ≤ right_max ?", "shape": "pill", "tone": "warn"},
+                  {"kind": "box", "id": "s3", "title": "left_max ≤ right_max ?", "shape": "pill", "tone": "warn"},
                   {
                     "kind": "group",
-                    "id": "split6",
+                    "id": "split7",
                     "layout": "row",
                     "gap": "lg",
                     "items": [
-                      {"kind": "box", "id": "s3", "title": "Settle left; move in", "text": "total += left_max − h[left]; left++", "shape": "rect", "tone": "accent"},
-                      {"kind": "box", "id": "s4", "title": "Settle right; move in", "text": "total += right_max − h[right]; right−−", "shape": "rect", "tone": "accent"}
+                      {"kind": "box", "id": "s4", "title": "Settle left; move in", "text": "total += left_max − h[left]; left++", "shape": "rect", "tone": "accent"},
+                      {"kind": "box", "id": "s5", "title": "Settle right; move in", "text": "total += right_max − h[right]; right−−", "shape": "rect", "tone": "accent"}
                     ]
                   }
                 ]
@@ -2502,19 +2592,25 @@
           {"kind": "box", "id": "s8", "title": "Return total", "shape": "rect", "tone": "good"}
         ],
         "links": [
-          {"from": "s2", "to": "s3", "label": "yes"},
-          {"from": "s2", "to": "s4", "label": "no"},
+          {"from": "s3", "to": "s4", "label": "yes"},
+          {"from": "s3", "to": "s5", "label": "no"},
           {
-            "from": ["s1"],
-            "to": ["s2"]
+            "from": ["s2"],
+            "to": ["s3"],
+            "fromSide": "bottom",
+            "toSide": "top"
           },
           {
             "from": ["s0"],
-            "to": ["s1"]
+            "to": ["loop1"],
+            "fromSide": "bottom",
+            "toSide": "top"
           },
           {
-            "from": ["s3", "s4"],
-            "to": ["s8"]
+            "from": ["loop1"],
+            "to": ["s8"],
+            "fromSide": "bottom",
+            "toSide": "top"
           }
         ],
         "caption": "Move the side with the lower wall: its water is already decided."

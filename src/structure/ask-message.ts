@@ -15,7 +15,16 @@ export interface StructurePlace {
     where: string; path: string; title?: string;
     /** Drawn by an animation (an illustration, not the code's own diagram): what its step is saying now. */
     animation?: {say: string; brief?: string};
+    /** The file's Algorithm Recipe (its steps as a cheat sheet), not its illustration: named so in the question. */
+    recipe?: boolean;
 }
+
+/** What the drawing is called in a question: an animation, an Algorithm Recipe, or a structure diagram. */
+const noun = (place: StructurePlace) => place.animation ? 'animation' : place.recipe ? 'recipe' : 'structure diagram';
+/** The drawing named in full for the tutor: which one, of which file, and where it is shown. */
+const whereOf = (place: StructurePlace, title: unknown) => place.animation
+    ? `the animation${title ? ` "${title}"` : ''} (${place.where})`
+    : `the ${place.recipe ? 'Algorithm Recipe' : 'structure diagram'}${title ? ` "${title}"` : ''} of \`${place.path}\` (${place.where})`;
 
 /** The element a drawn part belongs to, as an address or a connection id ('' for the diagram's own chrome). */
 export const elementOf = (own: string): string => own.split('|')[0]!.split('#')[0]!;
@@ -74,12 +83,12 @@ export function structureAsk(n: Normalized, own: string, shows: readonly string[
         ...(anim.brief ? ['', 'The whole animation, for you (the learner sees it on the card):', anim.brief, ''] : []),
         'Explain what it is and what is happening to it at this point of the animation, briefly, in terms of what is visible.',
     ] : [
-        `In the structure diagram${title ? ` "${title}"` : ''} of \`${place.path}\` (${place.where}), the learner points at ${about.what}.`,
+        `In ${whereOf(place, title)}, the learner points at ${about.what}.`,
         ...(seen.length ? [`It shows: ${seen.join(' · ')}`] : []),
         'Explain what it stands for in the code and the part it plays in the algorithm, briefly, in terms of what is visible.',
         PRESENT_ON_DIAGRAM,
     ]).join('\n');
-    const display = `What is ${about.name} in this ${anim ? 'animation' : 'structure diagram'}?`;
+    const display = `What is ${about.name} in this ${noun(place)}?`;
     return {display, context, text: `${display}\n\n${context}`};
 }
 
@@ -88,7 +97,7 @@ export function structureCaptionAsk(n: Normalized, caption: string, place: Struc
     const said = caption.trim().slice(0, 400);
     if (!said) return null;
     const title = place.title ?? n.diagram?.title;
-    const where = place.animation ? `the animation${title ? ` "${title}"` : ''} (${place.where})` : `the structure diagram${title ? ` "${title}"` : ''} of \`${place.path}\` (${place.where})`;
+    const where = whereOf(place, title);
     const display = 'What does this caption mean?';
     const context = [`Under ${where}, the caption says: "${said}"`,
         'Explain what it means, briefly, pointing at the parts of the diagram it is about, in terms of what is visible.'].join('\n');
@@ -115,10 +124,10 @@ export function structureSummaryAsk(n: Normalized, shows: readonly string[], cap
     const title = place.title ?? n.diagram.title;
     const seen = [...new Set(shows.map(s => s.trim()).filter(Boolean))].slice(0, 80);
     const said = caption.trim().slice(0, 400);
-    const where = place.animation ? `the animation${title ? ` "${title}"` : ''} (${place.where})` : `the structure diagram${title ? ` "${title}"` : ''} of \`${place.path}\` (${place.where})`;
+    const where = whereOf(place, title);
     // Its title in the question the chat shows (and keeps): which one it was, among several.
     const named = title ? ` "${String(title).slice(0, 80)}"` : '';
-    const display = place.animation ? `Summarize this animation${named}` : `Summarize this structure diagram${named}`;
+    const display = `Summarize this ${noun(place)}${named}`;
     const context = [`The learner asks about ${where} as a whole.`,
         ...(seen.length ? [`It shows: ${seen.join(' · ')}`] : []),
         ...(said ? [`Its caption says: "${said}"`] : []),

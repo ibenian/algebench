@@ -890,7 +890,44 @@
         {"line": 5, "scene": "prefix-sum", "step": "prep-prefix-indices", "snapshot": 24, "label": "Prep: what prefix[m] covers · The first 8 numbers end at index 7."},
         {"line": 6, "scene": "prefix-sum", "step": "prep-prefix-indices", "snapshot": 25, "label": "Prep: what prefix[m] covers · prefix[8] = prefix[7] + nums[7] = 25 + 6 = 31: the sum of nums[0..7]."},
         {"line": 7, "scene": "prefix-sum", "step": "prep-prefix-indices", "snapshot": 26, "label": "Prep: what prefix[m] covers · prefix[m] is the sum of the first m numbers, nums[0..m − 1]. So the sum THROUGH index j is prefix[j + 1], and the sum BEFORE index i is prefix[i]. The next step gets one of them wrong."}
-      ]
+      ],
+      "recipe": {
+        "title": "prefix_indices: one more entry than nums",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "title": "Room for the empty sum", "text": "prefix = [0] * (n + 1)", "shape": "rect"},
+          {
+            "kind": "group",
+            "id": "loop1",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "↻ m = 1 … n (how many are summed)",
+            "items": [
+              {"kind": "box", "id": "s2", "title": "Add the m-th number", "text": "prefix[m] = prefix[m−1] + nums[m−1]", "shape": "rect", "tone": "accent"}
+            ]
+          },
+          {"kind": "box", "id": "s3", "title": "Return prefix", "shape": "rect", "tone": "good"}
+        ],
+        "links": [
+          {
+            "from": ["s0"],
+            "to": ["loop1"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["loop1"],
+            "to": ["s3"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "prefix[m] is the sum of the first m numbers, so it is one index ahead of nums."
+      }
     },
     {
       "id": "prefix-sum-prep-range-off-by-one",
@@ -960,7 +997,26 @@
         {"line": 6, "scene": "prefix-sum", "step": "prep-range-off-by-one", "snapshot": 5, "label": "Prep: one index off, then fixed · prefix[j + 1] = prefix[6] is the sum through index 5; prefix[2] is the sum before index 2. Their difference is 19: exactly nums[2..5]."},
         {"line": 5, "scene": "prefix-sum", "step": "prep-range-off-by-one", "snapshot": 6, "label": "Prep: one index off, then fixed · Next query: nums[0..3] adds up to 9."},
         {"line": 6, "scene": "prefix-sum", "step": "prep-range-off-by-one", "snapshot": 7, "label": "Prep: one index off, then fixed · prefix[j + 1] = prefix[4] is the sum through index 3; prefix[0] is the sum before index 0. Their difference is 9: exactly nums[0..3]. The only change is j + 1 for j. This subtraction is the main code's range_sum."}
-      ]
+      ],
+      "recipe": {
+        "title": "range_sum: through nums[j], not before it",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "title": "Not this: stops before nums[j]", "text": "prefix[j] − prefix[i]", "shape": "rect", "tone": "bad"},
+          {"kind": "box", "id": "s1", "title": "Return the sum through j", "text": "prefix[j + 1] − prefix[i]", "shape": "rect", "tone": "accent"}
+        ],
+        "links": [
+          {
+            "from": ["s0"],
+            "to": ["s1"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "Add one to the right end: prefix is one index ahead."
+      }
     },
     {
       "id": "hash-map-prep-dict-lookup",
@@ -1048,7 +1104,47 @@
         {"line": 7, "scene": "hash-map", "step": "prep-dict-lookup", "snapshot": 15, "label": "Prep: what a dict remembers · seen[11] gives the value under that key: 1, an INDEX. Reading the dict gives back where the number is, not the number."},
         {"line": 8, "scene": "hash-map", "step": "prep-dict-lookup", "snapshot": 16, "label": "Prep: what a dict remembers · \"1 in seen\" asks whether the number 1 was stored. 1 is where 11 sits, but no number 1 is in nums: False. Looking an index up as if it were a number finds nothing, with no error."},
         {"line": 9, "scene": "hash-map", "step": "prep-dict-lookup", "snapshot": 17, "label": "Prep: what a dict remembers · A dict works one way round: here number → index. Ask it with a number (\"is this number stored?\", \"where is it?\"), never with an index. The main code keeps exactly this dict."}
-      ]
+      ],
+      "recipe": {
+        "title": "dict_lookup: keys are what you ask about",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "title": "Store number → index", "text": "seen[num] = i", "shape": "rect"},
+          {"kind": "box", "id": "s1", "title": "Ask about a number", "text": "num in seen", "shape": "rect", "tone": "accent"},
+          {"kind": "box", "id": "s2", "title": "Read its index", "text": "seen[num]", "shape": "rect"},
+          {"kind": "box", "id": "s3", "title": "Not this: an index is not a key", "text": "index in seen", "shape": "rect", "tone": "bad"},
+          {"kind": "box", "id": "s4", "title": "Return the index", "shape": "rect", "tone": "good"}
+        ],
+        "links": [
+          {
+            "from": ["s0"],
+            "to": ["s1"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s1"],
+            "to": ["s2"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s2"],
+            "to": ["s3"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s3"],
+            "to": ["s4"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "Look up by what you store as the key; get back its value."
+      }
     },
     {
       "id": "hash-map-pitfall-two-sum-too-early",
@@ -1124,7 +1220,51 @@
         {"line": 5, "scene": "hash-map", "step": "pitfall-two-sum-too-early", "snapshot": 7, "label": "Pitfall: recording before the lookup · The partner 11 needs is 22 − 11 = 11."},
         {"line": 6, "scene": "hash-map", "step": "pitfall-two-sum-too-early", "snapshot": 8, "label": "Pitfall: recording before the lookup · 11 is in seen, but only because this very number was just put there: 11 has found ITSELF."},
         {"line": 7, "scene": "hash-map", "step": "pitfall-two-sum-too-early", "snapshot": 9, "label": "Pitfall: recording before the lookup · It returns [1, 1]: index 1 twice, as if one cell could be both numbers of the pair. There is only one 11 in nums. No error, and it only shows when the target is twice a number. The main code looks up first, so at the lookup seen holds only EARLIER numbers and a number can never find itself."}
-      ]
+      ],
+      "recipe": {
+        "title": "two_sum: look before you record",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "loop0",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "↻ each i, num",
+            "items": [
+              {"kind": "box", "id": "s1", "title": "Not first: recording finds num itself", "text": "seen[num] = i", "shape": "rect", "tone": "bad"},
+              {"kind": "box", "id": "s2", "title": "Look for the partner", "text": "other = target − num; other in seen?", "shape": "rect", "tone": "accent"},
+              {"kind": "box", "id": "s3", "title": "Then record num", "text": "seen[num] = i", "shape": "rect"}
+            ]
+          },
+          {"kind": "box", "id": "s4", "title": "Return the pair, or []", "shape": "rect", "tone": "good"}
+        ],
+        "links": [
+          {
+            "from": ["s1"],
+            "to": ["s2"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s2"],
+            "to": ["s3"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["loop0"],
+            "to": ["s4"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "Look first, then remember, or a number pairs with itself."
+      }
     },
     {
       "id": "two-pointers-prep-two-ends",
@@ -1207,7 +1347,44 @@
         {"line": 7, "scene": "two-pointers", "step": "prep-two-ends", "snapshot": 21, "label": "Prep: two indices closing in · left += 1: the cell at index 3 is dropped for good. left only ever moves right."},
         {"line": 4, "scene": "two-pointers", "step": "prep-two-ends", "snapshot": 22, "label": "Prep: two indices closing in · left = right = 4: both are on the same cell. One cell is not a pair, so left < right is False and the loop stops. With <= it would run once more and pair nums[4] with itself."},
         {"line": 11, "scene": "two-pointers", "step": "prep-two-ends", "snapshot": 23, "label": "Prep: two indices closing in · 7 moves for 8 cells: n − 1. Each pass drops exactly one cell and the indices never cross, so the loop cannot run more than n − 1 times. The main code moves the same way; what it adds is HOW it chooses which side to drop."}
-      ]
+      ],
+      "recipe": {
+        "title": "close_in: each move drops one cell",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "title": "Pointers at both ends", "text": "left = 0, right = n − 1", "shape": "rect"},
+          {
+            "kind": "group",
+            "id": "loop1",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "↻ while left < right",
+            "items": [
+              {"kind": "box", "id": "s2", "title": "Move one pointer inward", "text": "left += 1  or  right −= 1", "shape": "rect", "tone": "accent"}
+            ]
+          },
+          {"kind": "box", "id": "s3", "title": "Return the moves: n − 1", "shape": "rect", "tone": "good"}
+        ],
+        "links": [
+          {
+            "from": ["s0"],
+            "to": ["loop1"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["loop1"],
+            "to": ["s3"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "Two ends close in one cell at a time: n − 1 moves."
+      }
     },
     {
       "id": "two-pointers-prep-which-side",
@@ -1285,7 +1462,54 @@
         {"line": 6, "scene": "two-pointers", "step": "prep-which-side", "snapshot": 11, "label": "Prep: which index to move · 19 < 12 is False: the sum is too big, so it has to go down."},
         {"line": 9, "scene": "two-pointers", "step": "prep-which-side", "snapshot": 12, "label": "Prep: which index to move · Move right: it is the only move that lowers the sum. Moving left would raise it further from 12."},
         {"line": 10, "scene": "two-pointers", "step": "prep-which-side", "snapshot": 13, "label": "Prep: which index to move · The whole rule: sum too small → move left (the sum goes up); sum too big → move right (it goes down). It works only because the array is sorted. The main code makes this one decision every pass."}
-      ]
+      ],
+      "recipe": {
+        "title": "which_side: move the pointer that can fix the sum",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "title": "Sum the two ends", "text": "total = nums[left] + nums[right]", "shape": "rect"},
+          {
+            "kind": "group",
+            "id": "branch4",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "items": [
+              {"kind": "box", "id": "s1", "title": "total < goal ?", "shape": "pill", "tone": "warn"},
+              {
+                "kind": "group",
+                "id": "split5",
+                "layout": "row",
+                "gap": "lg",
+                "items": [
+                  {"kind": "box", "id": "s2", "title": "Move left: a bigger number comes in", "shape": "rect", "tone": "accent"},
+                  {"kind": "box", "id": "s3", "title": "Move right: a smaller one comes in", "shape": "rect", "tone": "accent"}
+                ]
+              }
+            ]
+          },
+          {"kind": "box", "id": "s6", "title": "Return the side", "shape": "rect", "tone": "good"}
+        ],
+        "links": [
+          {"from": "s1", "to": "s2", "label": "yes"},
+          {"from": "s1", "to": "s3", "label": "no"},
+          {
+            "from": ["s0"],
+            "to": ["s1"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s2", "s3"],
+            "to": ["s6"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "Too small? grow from the left. Too big? shrink from the right."
+      }
     },
     {
       "id": "sliding-window-prep-window-edges",
@@ -1367,7 +1591,51 @@
         {"line": 6, "scene": "sliding-window", "step": "prep-window-edges", "snapshot": 16, "label": "Prep: the edges of a window of k · The window is nums[5..7]: right − left + 1 = 3 items."},
         {"line": 7, "scene": "sliding-window", "step": "prep-window-edges", "snapshot": 17, "label": "Prep: the edges of a window of k · nums[4] has left; it is one before left = 5."},
         {"line": 8, "scene": "sliding-window", "step": "prep-window-edges", "snapshot": 18, "label": "Prep: the edges of a window of k · 6 windows: the first from nums[:k], then one for each of the 5 values of right. The next step runs this loop with one index wrong."}
-      ]
+      ],
+      "recipe": {
+        "title": "window_edges: which index enters and which leaves",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "title": "The first window", "text": "nums[0 … k−1]", "shape": "rect"},
+          {"kind": "box", "id": "s1", "title": "How many windows fit", "text": "n − k + 1", "shape": "rect"},
+          {
+            "kind": "group",
+            "id": "loop2",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "↻ right = k … n−1",
+            "items": [
+              {"kind": "box", "id": "s3", "title": "right enters, right − k leaves", "text": "window = right−k+1 … right", "shape": "rect", "tone": "accent"}
+            ]
+          },
+          {"kind": "box", "id": "s4", "title": "Return the count", "shape": "rect", "tone": "good"}
+        ],
+        "links": [
+          {
+            "from": ["s0"],
+            "to": ["s1"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s1"],
+            "to": ["loop2"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["loop2"],
+            "to": ["s4"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "The index that leaves is exactly k behind the one that enters."
+      }
     },
     {
       "id": "sliding-window-prep-off-by-one",
@@ -1449,7 +1717,51 @@
         {"line": 10, "scene": "sliding-window", "step": "prep-off-by-one", "snapshot": 21, "label": "Prep: one index off, then fixed · right = 7: nums[7] = 1 enters and nums[4] = 3 leaves."},
         {"line": 11, "scene": "sliding-window", "step": "prep-off-by-one", "snapshot": 22, "label": "Prep: one index off, then fixed · Subtract nums[4] = 3, add nums[7] = 1: window is 9, and the cells add up to 9."},
         {"line": 12, "scene": "sliding-window", "step": "prep-off-by-one", "snapshot": 23, "label": "Prep: one index off, then fixed · It returns 9, and window matched the cells on all 5 slides. The only change from off_by_one is right − k for right − k + 1. This update is the heart of the main code, which also keeps the best sum seen."}
-      ]
+      ],
+      "recipe": {
+        "title": "Slide the window: drop the one that left",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "title": "Sum the first window", "text": "window = sum(nums[:k])", "shape": "rect"},
+          {
+            "kind": "group",
+            "id": "loop1",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "↻ right = k … n−1",
+            "items": [
+              {"kind": "box", "id": "s2", "title": "Not this: still inside the window", "text": "− nums[right − k + 1]", "shape": "rect", "tone": "bad"},
+              {"kind": "box", "id": "s3", "title": "Add the new one, drop the one k back", "text": "window += nums[right] − nums[right − k]", "shape": "rect", "tone": "accent"}
+            ]
+          },
+          {"kind": "box", "id": "s4", "title": "Return window", "shape": "rect", "tone": "good"}
+        ],
+        "links": [
+          {
+            "from": ["s2"],
+            "to": ["s3"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s0"],
+            "to": ["loop1"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["loop1"],
+            "to": ["s4"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "In with right, out with right − k."
+      }
     },
     {
       "id": "kadane-prep-extend-or-restart",
@@ -1550,7 +1862,33 @@
         {"line": 5, "scene": "kadane", "step": "prep-extend-or-restart", "snapshot": 18, "label": "Prep: extend or start over · 5 > 2 is True. The two differ by exactly run = 3: extending wins when run is positive."},
         {"line": 6, "scene": "kadane", "step": "prep-extend-or-restart", "snapshot": 19, "label": "Prep: extend or start over · Extend: the run so far is worth 3, so it adds to whatever comes next."},
         {"line": 9, "scene": "kadane", "step": "prep-extend-or-restart", "snapshot": 20, "label": "Prep: extend or start over · max(extend, restart) = 5. The rule: a run is worth keeping exactly when its sum so far is positive. The main code makes this decision at every index, as cur = max(nums[i], cur + nums[i])."}
-      ]
+      ],
+      "recipe": {
+        "title": "extend_or_restart: does the run help x?",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "title": "Extend the run through x", "text": "run + x", "shape": "rect"},
+          {"kind": "box", "id": "s1", "title": "Or restart at x", "text": "x", "shape": "rect"},
+          {"kind": "box", "id": "s2", "title": "Return the larger", "text": "max(run + x, x)", "shape": "rect", "tone": "accent"}
+        ],
+        "links": [
+          {
+            "from": ["s0"],
+            "to": ["s1"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s1"],
+            "to": ["s2"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "Keep the run only while it helps."
+      }
     },
     {
       "id": "kadane-pitfall-best-from-zero",
@@ -1614,7 +1952,51 @@
         {"line": 4, "scene": "kadane", "step": "pitfall-best-from-zero", "snapshot": 11, "label": "Pitfall: starting best at 0 · cur = max(-2, -4 + -2) = -2: the best sum of a run ending here."},
         {"line": 5, "scene": "kadane", "step": "pitfall-best-from-zero", "snapshot": 12, "label": "Pitfall: starting best at 0 · best = max(0, -2) = 0. The starting 0 wins, though no subarray sums to 0: the best real sum so far is -1."},
         {"line": 6, "scene": "kadane", "step": "pitfall-best-from-zero", "snapshot": 13, "label": "Pitfall: starting best at 0 · It returns 0. The right answer is -1, the largest single number, because a subarray has to hold at least one. No error; it only shows when every number is negative. The main code starts cur and best at nums[0], a sum that really exists, and loops from index 1."}
-      ]
+      ],
+      "recipe": {
+        "title": "max_subarray: start from a real subarray",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "title": "Not this: 0 is no subarray's sum", "text": "cur = best = 0", "shape": "rect", "tone": "bad"},
+          {"kind": "box", "id": "s1", "title": "Start at the first number", "text": "cur = best = nums[0]", "shape": "rect", "tone": "accent"},
+          {
+            "kind": "group",
+            "id": "loop2",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "↻ each later x",
+            "items": [
+              {"kind": "box", "id": "s3", "title": "Extend or restart; keep the best", "text": "cur = max(x, cur + x);  best = max(best, cur)", "shape": "rect"}
+            ]
+          },
+          {"kind": "box", "id": "s4", "title": "Return best", "shape": "rect", "tone": "good"}
+        ],
+        "links": [
+          {
+            "from": ["s0"],
+            "to": ["s1"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s1"],
+            "to": ["loop2"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["loop2"],
+            "to": ["s4"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "All negative? The answer is still a number from nums, not 0."
+      }
     },
     {
       "id": "rotated-search-prep-which-way",
@@ -1690,7 +2072,54 @@
         {"line": 3, "scene": "rotated-search", "step": "prep-which-way", "snapshot": 14, "label": "Prep: go left or go right · nums[mid] = 22 is the target."},
         {"line": 4, "scene": "rotated-search", "step": "prep-which-way", "snapshot": 15, "label": "Prep: go left or go right · Found at index 7: no side to choose."},
         {"line": 9, "scene": "rotated-search", "step": "prep-which-way", "snapshot": 16, "label": "Prep: go left or go right · The whole rule: compare nums[mid] with the target. Too small: go right, past mid. Too big: go left, before mid. Equal: found. Binary search repeats this one decision until the range is empty."}
-      ]
+      ],
+      "recipe": {
+        "title": "which_way: one look at mid rules out half",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "title": "Look at the middle", "text": "mid = (lo + hi) // 2", "shape": "rect"},
+          {
+            "kind": "group",
+            "id": "branch4",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "items": [
+              {"kind": "box", "id": "s1", "title": "nums[mid] < target ?", "shape": "pill", "tone": "warn"},
+              {
+                "kind": "group",
+                "id": "split5",
+                "layout": "row",
+                "gap": "lg",
+                "items": [
+                  {"kind": "box", "id": "s2", "title": "Go right: mid and before are too small", "shape": "rect", "tone": "accent"},
+                  {"kind": "box", "id": "s3", "title": "Go left (or found when equal)", "shape": "rect", "tone": "accent"}
+                ]
+              }
+            ]
+          },
+          {"kind": "box", "id": "s6", "title": "Return the way", "shape": "rect", "tone": "good"}
+        ],
+        "links": [
+          {"from": "s1", "to": "s2", "label": "yes"},
+          {"from": "s1", "to": "s3", "label": "no"},
+          {
+            "from": ["s0"],
+            "to": ["s1"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s2", "s3"],
+            "to": ["s6"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "Sorted: mid tells you which half cannot hold it."
+      }
     },
     {
       "id": "rotated-search-binary-search",
@@ -1769,7 +2198,72 @@
         {"line": 4, "scene": "rotated-search", "step": "binary-search", "snapshot": 12, "label": "Binary search on a sorted array · mid = (5 + 6) // 2 = 5, rounded down: with an even count it is the left of the two middle items. It is always inside lo..hi."},
         {"line": 5, "scene": "rotated-search", "step": "binary-search", "snapshot": 13, "label": "Binary search on a sorted array · nums[5] = 15 is the target."},
         {"line": 6, "scene": "rotated-search", "step": "binary-search", "snapshot": 14, "label": "Binary search on a sorted array · Found at index 5. Three things to keep: hi starts at n − 1, the loop runs while lo <= hi, and each move steps PAST mid (mid + 1, mid − 1). The search on a rotated array keeps all three and only changes how it decides which way to go."}
-      ]
+      ],
+      "recipe": {
+        "title": "binary_search: halve lo … hi",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "title": "The whole range, both ends in", "text": "lo = 0, hi = n − 1", "shape": "rect"},
+          {
+            "kind": "group",
+            "id": "loop1",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "↻ while lo ≤ hi",
+            "items": [
+              {"kind": "box", "id": "s2", "title": "Middle; equal? return mid", "text": "mid = (lo + hi) // 2", "shape": "rect"},
+              {
+                "kind": "group",
+                "id": "branch6",
+                "layout": "column",
+                "gap": "sm",
+                "align": "center",
+                "items": [
+                  {"kind": "box", "id": "s3", "title": "nums[mid] < target ?", "shape": "pill", "tone": "warn"},
+                  {
+                    "kind": "group",
+                    "id": "split7",
+                    "layout": "row",
+                    "gap": "lg",
+                    "items": [
+                      {"kind": "box", "id": "s4", "title": "lo = mid + 1", "shape": "rect", "tone": "accent"},
+                      {"kind": "box", "id": "s5", "title": "hi = mid − 1", "shape": "rect", "tone": "accent"}
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {"kind": "box", "id": "s8", "title": "Return −1", "shape": "rect", "tone": "good"}
+        ],
+        "links": [
+          {"from": "s3", "to": "s4", "label": "yes"},
+          {"from": "s3", "to": "s5", "label": "no"},
+          {
+            "from": ["s2"],
+            "to": ["s3"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s0"],
+            "to": ["loop1"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["loop1"],
+            "to": ["s8"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "Check mid, then drop it and the half that can't hold the target."
+      }
     },
     {
       "id": "rotated-search-prep-which-half",
@@ -1861,7 +2355,54 @@
         {"line": 5, "scene": "rotated-search", "step": "prep-which-half", "snapshot": 25, "label": "Prep: go left or go right on a rotated array · The left half runs from 22 up to just below 31. Is 2 in that range? No."},
         {"line": 6, "scene": "rotated-search", "step": "prep-which-half", "snapshot": 26, "label": "Prep: go left or go right on a rotated array · The target is NOT in the sorted left half, so it can only be in the other one: go right. That half is not sorted, but there is nowhere else left."},
         {"line": 10, "scene": "rotated-search", "step": "prep-which-half", "snapshot": 27, "label": "Prep: go left or go right on a rotated array · The whole rule, in two questions: which half is sorted (compare nums[lo] with nums[mid]), and is the target inside it (compare with its two ends). Yes: go there. No: go to the other half. The main code asks these two questions every pass."}
-      ]
+      ],
+      "recipe": {
+        "title": "which_half: find the sorted half, then ask it",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "title": "Look at the middle", "text": "mid = (lo + hi) // 2", "shape": "rect"},
+          {
+            "kind": "group",
+            "id": "branch4",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "items": [
+              {"kind": "box", "id": "s1", "title": "nums[lo] ≤ nums[mid] ? (left sorted)", "shape": "pill", "tone": "warn"},
+              {
+                "kind": "group",
+                "id": "split5",
+                "layout": "row",
+                "gap": "lg",
+                "items": [
+                  {"kind": "box", "id": "s2", "title": "Target in the left? go left, else right", "text": "nums[lo] ≤ target < nums[mid]", "shape": "rect", "tone": "accent"},
+                  {"kind": "box", "id": "s3", "title": "Target in the right? go right, else left", "text": "nums[mid] < target ≤ nums[hi]", "shape": "rect", "tone": "accent"}
+                ]
+              }
+            ]
+          },
+          {"kind": "box", "id": "s6", "title": "Return the half", "shape": "rect", "tone": "good"}
+        ],
+        "links": [
+          {"from": "s1", "to": "s2", "label": "yes"},
+          {"from": "s1", "to": "s3", "label": "no"},
+          {
+            "from": ["s0"],
+            "to": ["s1"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s2", "s3"],
+            "to": ["s6"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "One half is always sorted: test the target against it."
+      }
     },
     {
       "id": "rotated-search-pitfall-search-stops-early",
@@ -1935,7 +2476,51 @@
         {"line": 8, "scene": "rotated-search", "step": "pitfall-search-stops-early", "snapshot": 15, "label": "Pitfall: one comparison off · nums[5] is too small, and so is everything left of it. mid itself is ruled out, so lo = mid + 1 = 6, not mid."},
         {"line": 3, "scene": "rotated-search", "step": "pitfall-search-stops-early", "snapshot": 16, "label": "Pitfall: one comparison off · lo = hi = 6: one index is left, nums[6] = 18, and lo < hi is False, so the loop stops without looking at it."},
         {"line": 11, "scene": "rotated-search", "step": "pitfall-search-stops-early", "snapshot": 17, "label": "Pitfall: one comparison off · It returns −1, though 18 is at index 6: the one index left was never looked at. No error, and on many targets this loop still finds the answer. With lo == hi the range still holds one index, so the loop has to be while lo <= hi, as in the code you just ran."}
-      ]
+      ],
+      "recipe": {
+        "title": "binary_search: run while one index is left",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "title": "The whole range", "text": "lo = 0, hi = n − 1", "shape": "rect"},
+          {"kind": "box", "id": "s1", "title": "Not this: misses the last index", "text": "while lo < hi", "shape": "rect", "tone": "bad"},
+          {
+            "kind": "group",
+            "id": "loop2",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "↻ while lo ≤ hi",
+            "items": [
+              {"kind": "box", "id": "s3", "title": "Check mid; drop the wrong half", "text": "lo = mid + 1  or  hi = mid − 1", "shape": "rect", "tone": "accent"}
+            ]
+          },
+          {"kind": "box", "id": "s4", "title": "Return −1", "shape": "rect", "tone": "good"}
+        ],
+        "links": [
+          {
+            "from": ["s0"],
+            "to": ["s1"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s1"],
+            "to": ["loop2"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["loop2"],
+            "to": ["s4"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "lo == hi is still one index to check: use ≤."
+      }
     },
     {
       "id": "merge-intervals-prep-merge-or-new",
@@ -2034,7 +2619,47 @@
         {"line": 3, "scene": "merge-intervals", "step": "prep-merge-or-new", "snapshot": 17, "label": "Prep: merge or start new · overlap is True."},
         {"line": 4, "scene": "merge-intervals", "step": "prep-merge-or-new", "snapshot": 18, "label": "Prep: merge or start new · One interval. nxt ends at 5, no later than last's 10: it lies inside last. max(10, 5) = 10 keeps last's end; taking nxt's end would SHRINK it."},
         {"line": 7, "scene": "merge-intervals", "step": "prep-merge-or-new", "snapshot": 19, "label": "Prep: merge or start new · The whole rule: compare the next start with the last end. At or before it: merge, keeping the later end. After it: start a new interval. The main code makes this decision for every interval, against the last merged one."}
-      ]
+      ],
+      "recipe": {
+        "title": "merge_or_new: overlap means one interval",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "branch3",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "items": [
+              {"kind": "box", "id": "s0", "title": "nxt starts ≤ last ends ?", "shape": "pill", "tone": "warn"},
+              {
+                "kind": "group",
+                "id": "split4",
+                "layout": "row",
+                "gap": "lg",
+                "items": [
+                  {"kind": "box", "id": "s1", "title": "Merge: keep the later end", "text": "[last.start, max(last.end, nxt.end)]", "shape": "rect", "tone": "accent"},
+                  {"kind": "box", "id": "s2", "title": "Gap: keep both", "shape": "rect"}
+                ]
+              }
+            ]
+          },
+          {"kind": "box", "id": "s5", "title": "Return the result", "shape": "rect", "tone": "good"}
+        ],
+        "links": [
+          {"from": "s0", "to": "s1", "label": "yes"},
+          {"from": "s0", "to": "s2", "label": "no"},
+          {
+            "from": ["s1", "s2"],
+            "to": ["s5"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "Starts before the last one ends? It joins it."
+      }
     },
     {
       "id": "dynamic-programming-prep-dp-indices",
@@ -2326,7 +2951,33 @@
         {"line": 1, "scene": "greedy", "step": "prep-new-reach", "snapshot": 8, "label": "Prep: stuck, or a farther reach · A new call, not the next pass of a loop: reach = 3, standing on index 4."},
         {"line": 2, "scene": "greedy", "step": "prep-new-reach", "snapshot": 9, "label": "Prep: stuck, or a farther reach · 4 > 3: index 4 is past reach. No jump found so far lands on it."},
         {"line": 3, "scene": "greedy", "step": "prep-new-reach", "snapshot": 10, "label": "Prep: stuck, or a farther reach · Stuck: index 4 cannot be reached, so its jump of 4 is no use, however long it is. The whole rule: an index past reach means stuck. Otherwise a jump from it lands at i + nums[i], and reach becomes the farther of the two. The main code makes this decision for every index, and never tries the jumps one by one."}
-      ]
+      ],
+      "recipe": {
+        "title": "new_reach: can i be reached, and how far from it?",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "title": "Past the reach? stuck", "text": "i > reach → None", "shape": "rect", "tone": "bad"},
+          {"kind": "box", "id": "s1", "title": "Farthest landing from i", "text": "i + nums[i]", "shape": "rect"},
+          {"kind": "box", "id": "s2", "title": "Return the farther", "text": "max(reach, i + nums[i])", "shape": "rect", "tone": "accent"}
+        ],
+        "links": [
+          {
+            "from": ["s0"],
+            "to": ["s1"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s1"],
+            "to": ["s2"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "Reach only grows, until an index lies beyond it."
+      }
     },
     {
       "id": "greedy-min-jumps",
@@ -2416,7 +3067,51 @@
         {"line": 6, "scene": "greedy", "step": "min-jumps", "snapshot": 25, "label": "Fewest jumps (Jump Game II) · From index 5 a jump lands on 6, no farther than reach = 6."},
         {"line": 7, "scene": "greedy", "step": "min-jumps", "snapshot": 26, "label": "Fewest jumps (Jump Game II) · Index 5 is not the end of the range yet: index 6 may still push reach farther, so it is too early to count a jump."},
         {"line": 10, "scene": "greedy", "step": "min-jumps", "snapshot": 27, "label": "Fewest jumps (Jump Game II) · 3 jumps. Each range is everything one more jump can land in, so the indices are sorted by how many jumps they cost, and the last index is taken at the first range that holds it. No path was ever tried: one pass, O(n)."}
-      ]
+      ],
+      "recipe": {
+        "title": "min_jumps: count a jump each time a range is used up",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "title": "Start", "text": "jumps = end = reach = 0", "shape": "rect"},
+          {
+            "kind": "group",
+            "id": "loop1",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "↻ i = 0 … n−2",
+            "items": [
+              {"kind": "box", "id": "s2", "title": "Stretch reach", "text": "reach = max(reach, i + nums[i])", "shape": "rect"},
+              {"kind": "box", "id": "s3", "title": "At end: jump, move end", "text": "if i == end: jumps += 1;  end = reach", "shape": "rect", "tone": "accent"}
+            ]
+          },
+          {"kind": "box", "id": "s4", "title": "Return jumps", "shape": "rect", "tone": "good"}
+        ],
+        "links": [
+          {
+            "from": ["s2"],
+            "to": ["s3"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s0"],
+            "to": ["loop1"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["loop1"],
+            "to": ["s4"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "Stretch reach; when i hits end, jump and move end to reach."
+      }
     },
     {
       "id": "string-matching-prep-longest-border",
@@ -2504,7 +3199,37 @@
         {"line": 5, "scene": "string-matching", "step": "prep-longest-border", "snapshot": 30, "label": "Prep: a border, the slow way · Its last 1 letter: \"a\"."},
         {"line": 6, "scene": "string-matching", "step": "prep-longest-border", "snapshot": 31, "label": "Prep: a border, the slow way · \"a\" == \"a\": the same letters at both ends."},
         {"line": 7, "scene": "string-matching", "step": "prep-longest-border", "snapshot": 32, "label": "Prep: a border, the slow way · \"a\" starts and ends \"aaba\": lps[3] = 1. Trying every length is slow; build_lps finds the same numbers in one pass, reusing the borders it already knows."}
-      ]
+      ],
+      "recipe": {
+        "title": "longest_border: longest prefix that is also a suffix",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "loop0",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "↻ length = i … 1 (proper only)",
+            "items": [
+              {"kind": "box", "id": "s1", "title": "First length letters = last length? return it", "text": "prefix[:length] == prefix[−length:]", "shape": "rect", "tone": "accent"}
+            ]
+          },
+          {"kind": "box", "id": "s2", "title": "Return 0", "shape": "rect", "tone": "good"}
+        ],
+        "links": [
+          {
+            "from": ["loop0"],
+            "to": ["s2"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "Try the longest border first; the first match wins."
+      }
     },
     {
       "id": "string-matching-prep-keep-on-mismatch",
@@ -2577,7 +3302,44 @@
         {"line": 4, "scene": "string-matching", "step": "prep-keep-on-mismatch", "snapshot": 10, "label": "Prep: keep the border on a mismatch · \"a\" has no border: nothing can be kept, k = 0."},
         {"line": 5, "scene": "string-matching", "step": "prep-keep-on-mismatch", "snapshot": 11, "label": "Prep: keep the border on a mismatch · 'c' ≠ p[0] = 'a' with k = 0: no match starts here."},
         {"line": 7, "scene": "string-matching", "step": "prep-keep-on-mismatch", "snapshot": 12, "label": "Prep: keep the border on a mismatch · k = 0. The text pointer never moved back: on a mismatch only k shrinks, along the borders. kmp_search does exactly this at every letter."}
-      ]
+      ],
+      "recipe": {
+        "title": "keep_on_mismatch: fall back to a border, not to 0",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "loop0",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "↻ while k and ch ≠ p[k]",
+            "items": [
+              {"kind": "box", "id": "s1", "title": "Keep the longest border", "text": "k = lps[k − 1]", "shape": "rect", "tone": "accent"}
+            ]
+          },
+          {"kind": "box", "id": "s2", "title": "Match? one more", "text": "if ch == p[k]: k += 1", "shape": "rect"},
+          {"kind": "box", "id": "s3", "title": "Return k", "shape": "rect", "tone": "good"}
+        ],
+        "links": [
+          {
+            "from": ["loop0"],
+            "to": ["s2"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s2"],
+            "to": ["s3"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "On a mismatch keep what still matches: the border."
+      }
     },
     {
       "id": "backtracking-prep-choose-undo",
@@ -2646,7 +3408,40 @@
         {"line": 12, "scene": "backtracking", "step": "prep-choose-undo", "snapshot": 11, "label": "Prep: choose, record a copy, undo · The usual mistake: append path itself. out now holds the very list path is, empty right now."},
         {"line": 13, "scene": "backtracking", "step": "prep-choose-undo", "snapshot": 12, "label": "Prep: choose, record a copy, undo · Change path, and that entry of out changes with it: it reads [1] now, though it was recorded as []. In backtracking path ends empty, so every such entry ends up []."},
         {"line": 14, "scene": "backtracking", "step": "prep-choose-undo", "snapshot": 13, "label": "Prep: choose, record a copy, undo · Copies keep what was recorded; the list itself keeps changing. That is why subsets appends path[:]."}
-      ]
+      ],
+      "recipe": {
+        "title": "choose_record_undo: the backtracking moves",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "title": "Choose", "text": "path.append(x)", "shape": "rect"},
+          {"kind": "box", "id": "s1", "title": "Record a copy", "text": "out.append(path[:])", "shape": "rect", "tone": "accent"},
+          {"kind": "box", "id": "s2", "title": "Not this: the list itself changes later", "text": "out.append(path)", "shape": "rect", "tone": "bad"},
+          {"kind": "box", "id": "s3", "title": "Undo", "text": "path.pop()", "shape": "rect"}
+        ],
+        "links": [
+          {
+            "from": ["s0"],
+            "to": ["s1"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s1"],
+            "to": ["s2"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s2"],
+            "to": ["s3"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "Choose, record a copy, undo."
+      }
     },
     {
       "id": "prefix-sum",
@@ -2728,7 +3523,67 @@
         {"line": 8, "scene": "prefix-sum", "step": "run", "snapshot": 19, "label": "Running totals (prefix sum) · prefix[6] − prefix[2] = 23 − 4 = 19. One subtraction, no loop."},
         {"line": 7, "scene": "prefix-sum", "step": "run", "snapshot": 20, "label": "Running totals (prefix sum) · Query: the sum of nums[0..3]."},
         {"line": 8, "scene": "prefix-sum", "step": "run", "snapshot": 21, "label": "Running totals (prefix sum) · prefix[4] − prefix[0] = 9 − 0 = 9. One subtraction, no loop."}
-      ]
+      ],
+      "recipe": {
+        "title": "Prefix sums: build once, answer each range in O(1)",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "part0",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "build_prefix",
+            "items": [
+              {"kind": "box", "id": "s1", "title": "Start with the empty sum", "text": "prefix = [0]", "shape": "rect"},
+              {
+                "kind": "group",
+                "id": "loop2",
+                "layout": "column",
+                "gap": "sm",
+                "align": "center",
+                "frame": true,
+                "title": "↻ each x",
+                "items": [
+                  {"kind": "box", "id": "s3", "title": "Append the running total", "text": "prefix.append(prefix[−1] + x)", "shape": "rect", "tone": "accent"}
+                ]
+              },
+              {"kind": "box", "id": "s4", "title": "Return prefix", "shape": "rect", "tone": "good"}
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "part5",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "range_sum(i, j)",
+            "items": [
+              {"kind": "box", "id": "s6", "title": "Return the difference", "text": "prefix[j + 1] − prefix[i]", "shape": "rect", "tone": "accent"}
+            ]
+          }
+        ],
+        "links": [
+          {
+            "from": ["s1"],
+            "to": ["loop2"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["loop2"],
+            "to": ["s4"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "Total up to the right end, minus total before the left."
+      }
     },
     {
       "id": "hash-map",
@@ -2961,7 +3816,106 @@
             {"file": "two-pointers", "function": "two_sum_sorted", "label": "Two pointers on a sorted array", "approach": "A pointer at each end: too small moves the left one in, too big the right one. O(n) time, O(1) space, but the input must be sorted.", "when": "The input is already sorted, or extra space must be avoided."}
           ]
         }
-      ]
+      ],
+      "recipe": {
+        "title": "Hash map: remember what you have seen",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "part0",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "two_sum",
+            "items": [
+              {
+                "kind": "group",
+                "id": "loop1",
+                "layout": "column",
+                "gap": "sm",
+                "align": "center",
+                "frame": true,
+                "title": "↻ each i, num",
+                "items": [
+                  {"kind": "box", "id": "s2", "title": "Partner seen? return the pair", "text": "other = target − num in seen", "shape": "rect", "tone": "accent"},
+                  {"kind": "box", "id": "s3", "title": "Remember num", "text": "seen[num] = i", "shape": "rect"}
+                ]
+              },
+              {"kind": "box", "id": "s4", "title": "Return []", "shape": "rect", "tone": "good"}
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "part5",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "subarray_sum",
+            "items": [
+              {"kind": "box", "id": "s6", "title": "The empty prefix counts once", "text": "count = {0: 1}", "shape": "rect"},
+              {
+                "kind": "group",
+                "id": "loop7",
+                "layout": "column",
+                "gap": "sm",
+                "align": "center",
+                "frame": true,
+                "title": "↻ each num",
+                "items": [
+                  {"kind": "box", "id": "s8", "title": "Extend the running sum", "text": "running += num", "shape": "rect"},
+                  {"kind": "box", "id": "s9", "title": "Count earlier sums that fit", "text": "found += count[running − target]", "shape": "rect", "tone": "accent"},
+                  {"kind": "box", "id": "s10", "title": "Remember this sum", "text": "count[running] += 1", "shape": "rect"}
+                ]
+              },
+              {"kind": "box", "id": "s11", "title": "Return found", "shape": "rect", "tone": "good"}
+            ]
+          }
+        ],
+        "links": [
+          {
+            "from": ["s2"],
+            "to": ["s3"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["loop1"],
+            "to": ["s4"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s8"],
+            "to": ["s9"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s9"],
+            "to": ["s10"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s6"],
+            "to": ["loop7"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["loop7"],
+            "to": ["s11"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "Ask the map for what would complete you, then add yourself."
+      }
     },
     {
       "id": "two-pointers",
@@ -3049,7 +4003,72 @@
         {"line": 4, "scene": "two-pointers", "step": "run", "snapshot": 17, "label": "Squeeze from both ends (two pointers) · nums[2] + nums[6] = 5 + 13 = 18."},
         {"line": 5, "scene": "two-pointers", "step": "run", "snapshot": 18, "label": "Squeeze from both ends (two pointers) · Is 18 equal to the target 18?"},
         {"line": 6, "scene": "two-pointers", "step": "run", "snapshot": 19, "label": "Squeeze from both ends (two pointers) · Found it: indices 2 and 6."}
-      ]
+      ],
+      "recipe": {
+        "title": "two_sum_sorted: close in from both ends",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "title": "Pointers at both ends", "text": "left = 0, right = n − 1", "shape": "rect"},
+          {
+            "kind": "group",
+            "id": "loop1",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "↻ while left < right",
+            "items": [
+              {"kind": "box", "id": "s2", "title": "Sum them; equal? return the pair", "text": "total = nums[left] + nums[right]", "shape": "rect"},
+              {
+                "kind": "group",
+                "id": "branch6",
+                "layout": "column",
+                "gap": "sm",
+                "align": "center",
+                "items": [
+                  {"kind": "box", "id": "s3", "title": "total < target ?", "shape": "pill", "tone": "warn"},
+                  {
+                    "kind": "group",
+                    "id": "split7",
+                    "layout": "row",
+                    "gap": "lg",
+                    "items": [
+                      {"kind": "box", "id": "s4", "title": "left += 1", "shape": "rect", "tone": "accent"},
+                      {"kind": "box", "id": "s5", "title": "right −= 1", "shape": "rect", "tone": "accent"}
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {"kind": "box", "id": "s8", "title": "Return []", "shape": "rect", "tone": "good"}
+        ],
+        "links": [
+          {"from": "s3", "to": "s4", "label": "yes"},
+          {"from": "s3", "to": "s5", "label": "no"},
+          {
+            "from": ["s2"],
+            "to": ["s3"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s0"],
+            "to": ["loop1"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["loop1"],
+            "to": ["s8"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "Sorted: too small moves left up, too big moves right down."
+      }
     },
     {
       "id": "sliding-window",
@@ -3126,7 +4145,51 @@
         {"line": 5, "scene": "sliding-window", "step": "run", "snapshot": 15, "label": "Slide a window (sliding window) · window = 11 + 1 − 3 = 9. An O(1) update instead of re-summing 3 numbers."},
         {"line": 6, "scene": "sliding-window", "step": "run", "snapshot": 16, "label": "Slide a window (sliding window) · 9 does not beat best = 11."},
         {"line": 7, "scene": "sliding-window", "step": "run", "snapshot": 17, "label": "Slide a window (sliding window) · The best window is nums[4..6], with sum 11."}
-      ]
+      ],
+      "recipe": {
+        "title": "max_window_sum: slide, don't re-add",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "title": "Sum the first window", "text": "window = best = sum(nums[:k])", "shape": "rect"},
+          {
+            "kind": "group",
+            "id": "loop1",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "↻ right = k … n−1",
+            "items": [
+              {"kind": "box", "id": "s2", "title": "Slide: one in, one out", "text": "window += nums[right] − nums[right − k]", "shape": "rect", "tone": "accent"},
+              {"kind": "box", "id": "s3", "title": "Keep the best", "text": "best = max(best, window)", "shape": "rect"}
+            ]
+          },
+          {"kind": "box", "id": "s4", "title": "Return best", "shape": "rect", "tone": "good"}
+        ],
+        "links": [
+          {
+            "from": ["s2"],
+            "to": ["s3"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s0"],
+            "to": ["loop1"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["loop1"],
+            "to": ["s4"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "Each slide is one add and one subtract."
+      }
     },
     {
       "id": "kadane",
@@ -3211,7 +4274,51 @@
         {"line": 4, "scene": "kadane", "step": "run", "snapshot": 23, "label": "Keep the best running sum (Kadane) · Extend the run: 1 + 4 = 5 is at least 4 on its own."},
         {"line": 5, "scene": "kadane", "step": "run", "snapshot": 24, "label": "Keep the best running sum (Kadane) · best stays 6: this run (5) does not beat it."},
         {"line": 6, "scene": "kadane", "step": "run", "snapshot": 25, "label": "Keep the best running sum (Kadane) · Answer: 6, the sum of nums[3..6]. One pass, keeping only the last dp value: O(n) time, O(1) space."}
-      ]
+      ],
+      "recipe": {
+        "title": "max_subarray (Kadane): extend or restart",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "title": "Start at the first number", "text": "cur = best = nums[0]", "shape": "rect"},
+          {
+            "kind": "group",
+            "id": "loop1",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "↻ each later x",
+            "items": [
+              {"kind": "box", "id": "s2", "title": "Extend or restart", "text": "cur = max(x, cur + x)", "shape": "rect", "tone": "accent"},
+              {"kind": "box", "id": "s3", "title": "Keep the best", "text": "best = max(best, cur)", "shape": "rect"}
+            ]
+          },
+          {"kind": "box", "id": "s4", "title": "Return best", "shape": "rect", "tone": "good"}
+        ],
+        "links": [
+          {
+            "from": ["s2"],
+            "to": ["s3"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s0"],
+            "to": ["loop1"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["loop1"],
+            "to": ["s4"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "Drop the run the moment it drags you down."
+      }
     },
     {
       "id": "rotated-search",
@@ -3291,7 +4398,72 @@
         {"line": 4, "scene": "rotated-search", "step": "run", "snapshot": 14, "label": "Halve the search (binary search) · mid = (8 + 9) // 2 = 8."},
         {"line": 5, "scene": "rotated-search", "step": "run", "snapshot": 15, "label": "Halve the search (binary search) · Is nums[8] = 15 the target 15?"},
         {"line": 6, "scene": "rotated-search", "step": "run", "snapshot": 16, "label": "Halve the search (binary search) · Found 15 at index 8."}
-      ]
+      ],
+      "recipe": {
+        "title": "search_rotated: binary search on the sorted half",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "title": "The whole range", "text": "lo = 0, hi = n − 1", "shape": "rect"},
+          {
+            "kind": "group",
+            "id": "loop1",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "↻ while lo ≤ hi",
+            "items": [
+              {"kind": "box", "id": "s2", "title": "Middle; equal? return mid", "text": "mid = (lo + hi) // 2", "shape": "rect"},
+              {
+                "kind": "group",
+                "id": "branch6",
+                "layout": "column",
+                "gap": "sm",
+                "align": "center",
+                "items": [
+                  {"kind": "box", "id": "s3", "title": "nums[lo] ≤ nums[mid] ? (left sorted)", "shape": "pill", "tone": "warn"},
+                  {
+                    "kind": "group",
+                    "id": "split7",
+                    "layout": "row",
+                    "gap": "lg",
+                    "items": [
+                      {"kind": "box", "id": "s4", "title": "In the left? hi = mid − 1, else lo = mid + 1", "text": "nums[lo] ≤ target < nums[mid]", "shape": "rect", "tone": "accent"},
+                      {"kind": "box", "id": "s5", "title": "In the right? lo = mid + 1, else hi = mid − 1", "text": "nums[mid] < target ≤ nums[hi]", "shape": "rect", "tone": "accent"}
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {"kind": "box", "id": "s8", "title": "Return −1", "shape": "rect", "tone": "good"}
+        ],
+        "links": [
+          {"from": "s3", "to": "s4", "label": "yes"},
+          {"from": "s3", "to": "s5", "label": "no"},
+          {
+            "from": ["s2"],
+            "to": ["s3"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s0"],
+            "to": ["loop1"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["loop1"],
+            "to": ["s8"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "Find the sorted half; if the target fits there go in, else go to the other side."
+      }
     },
     {
       "id": "merge-intervals",
@@ -3382,7 +4554,65 @@
         {"line": 5, "scene": "merge-intervals", "step": "run", "snapshot": 16, "label": "Merge overlapping ranges (intervals) · Does it start at or before the last merged end, 12? No."},
         {"line": 8, "scene": "merge-intervals", "step": "run", "snapshot": 17, "label": "Merge overlapping ranges (intervals) · No overlap: start a new group, [15,18]."},
         {"line": 9, "scene": "merge-intervals", "step": "run", "snapshot": 18, "label": "Merge overlapping ranges (intervals) · 3 disjoint intervals. Sorting costs O(n log n); the sweep is O(n)."}
-      ]
+      ],
+      "recipe": {
+        "title": "merge: sort by start, then join or append",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "title": "Sort by start", "text": "intervals.sort(key = start)", "shape": "rect", "tone": "accent"},
+          {
+            "kind": "group",
+            "id": "loop1",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "↻ each start, end",
+            "items": [
+              {
+                "kind": "group",
+                "id": "branch5",
+                "layout": "column",
+                "gap": "sm",
+                "align": "center",
+                "items": [
+                  {"kind": "box", "id": "s2", "title": "start ≤ merged[−1].end ?", "shape": "pill", "tone": "warn"},
+                  {
+                    "kind": "group",
+                    "id": "split6",
+                    "layout": "row",
+                    "gap": "lg",
+                    "items": [
+                      {"kind": "box", "id": "s3", "title": "Stretch the last", "text": "merged[−1].end = max(…, end)", "shape": "rect", "tone": "accent"},
+                      {"kind": "box", "id": "s4", "title": "Append a new one", "text": "merged.append([start, end])", "shape": "rect"}
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {"kind": "box", "id": "s7", "title": "Return merged", "shape": "rect", "tone": "good"}
+        ],
+        "links": [
+          {"from": "s2", "to": "s3", "label": "yes"},
+          {"from": "s2", "to": "s4", "label": "no"},
+          {
+            "from": ["s0"],
+            "to": ["loop1"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["loop1"],
+            "to": ["s7"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "Sorted by start, only the last merged interval can overlap the next."
+      }
     },
     {
       "id": "greedy",
@@ -3462,7 +4692,51 @@
         {"line": 3, "scene": "greedy", "step": "run", "snapshot": 13, "label": "Take the best step now (greedy) · Stand on index 4; it allows a jump of up to 4."},
         {"line": 4, "scene": "greedy", "step": "run", "snapshot": 14, "label": "Take the best step now (greedy) · Is index 4 beyond reach = 3?"},
         {"line": 5, "scene": "greedy", "step": "run", "snapshot": 15, "label": "Take the best step now (greedy) · Yes: index 4 cannot be reached, so neither can the end."}
-      ]
+      ],
+      "recipe": {
+        "title": "can_jump: track the farthest reach",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "title": "Start", "text": "reach = 0", "shape": "rect"},
+          {
+            "kind": "group",
+            "id": "loop1",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "↻ each i, jump",
+            "items": [
+              {"kind": "box", "id": "s2", "title": "Beyond reach? return False", "text": "i > reach", "shape": "rect"},
+              {"kind": "box", "id": "s3", "title": "Stretch the reach", "text": "reach = max(reach, i + jump)", "shape": "rect", "tone": "accent"}
+            ]
+          },
+          {"kind": "box", "id": "s4", "title": "Return True", "shape": "rect", "tone": "good"}
+        ],
+        "links": [
+          {
+            "from": ["s2"],
+            "to": ["s3"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s0"],
+            "to": ["loop1"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["loop1"],
+            "to": ["s4"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "Walk while you can still be reached; stretch reach as you go."
+      }
     },
     {
       "id": "bit-manipulation",
@@ -3547,7 +4821,44 @@
         {"line": 3, "scene": "bit-manipulation", "step": "run", "snapshot": 9, "label": "Flip bits (bit manipulation) · Take nums[4] = 2, binary 010."},
         {"line": 4, "scene": "bit-manipulation", "step": "run", "snapshot": 10, "label": "Flip bits (bit manipulation) · 6 ^ 2 = 4: each bit flips where x has a 1."},
         {"line": 5, "scene": "bit-manipulation", "step": "run", "snapshot": 11, "label": "Flip bits (bit manipulation) · Every value that appears twice cancelled itself out. 4 is left: the single number. O(n) time, O(1) space."}
-      ]
+      ],
+      "recipe": {
+        "title": "single_number: XOR cancels pairs",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "title": "Start at 0", "text": "result = 0", "shape": "rect"},
+          {
+            "kind": "group",
+            "id": "loop1",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "↻ each x",
+            "items": [
+              {"kind": "box", "id": "s2", "title": "XOR it in", "text": "result ^= x", "shape": "rect", "tone": "accent"}
+            ]
+          },
+          {"kind": "box", "id": "s3", "title": "Return result", "shape": "rect", "tone": "good"}
+        ],
+        "links": [
+          {
+            "from": ["s0"],
+            "to": ["loop1"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["loop1"],
+            "to": ["s3"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "x ^ x = 0: every pair vanishes, the single one stays."
+      }
     },
     {
       "id": "string-matching",
@@ -3778,7 +5089,106 @@
         {"line": 19, "scene": "string-matching", "step": "run", "snapshot": 108, "label": "Find a word fast (KMP string matching) · Match at index 12."},
         {"line": 20, "scene": "string-matching", "step": "run", "snapshot": 109, "label": "Find a word fast (KMP string matching) · k = lps[k − 1] = 1, so overlapping matches are still found."},
         {"line": 21, "scene": "string-matching", "step": "run", "snapshot": 110, "label": "Find a word fast (KMP string matching) · Matches at 0, 9, 12. O(n + m): the text pointer only moves forward."}
-      ]
+      ],
+      "recipe": {
+        "title": "KMP: never re-read the text",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "part0",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "build_lps",
+            "items": [
+              {"kind": "box", "id": "s1", "title": "Start", "text": "lps = [0] * m, k = 0", "shape": "rect"},
+              {
+                "kind": "group",
+                "id": "loop2",
+                "layout": "column",
+                "gap": "sm",
+                "align": "center",
+                "frame": true,
+                "title": "↻ i = 1 … m−1",
+                "items": [
+                  {"kind": "box", "id": "s3", "title": "Mismatch? fall back", "text": "while k and p[i] ≠ p[k]: k = lps[k−1]", "shape": "rect", "tone": "accent"},
+                  {"kind": "box", "id": "s4", "title": "Match? extend; record", "text": "k += 1 if p[i] == p[k];  lps[i] = k", "shape": "rect"}
+                ]
+              },
+              {"kind": "box", "id": "s5", "title": "Return lps", "shape": "rect", "tone": "good"}
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "part6",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "kmp_search",
+            "items": [
+              {
+                "kind": "group",
+                "id": "loop7",
+                "layout": "column",
+                "gap": "sm",
+                "align": "center",
+                "frame": true,
+                "title": "↻ each i, ch of text",
+                "items": [
+                  {"kind": "box", "id": "s8", "title": "Mismatch? fall back", "text": "while k and ch ≠ p[k]: k = lps[k−1]", "shape": "rect", "tone": "accent"},
+                  {"kind": "box", "id": "s9", "title": "Match? extend", "text": "k += 1", "shape": "rect"},
+                  {"kind": "box", "id": "s10", "title": "Whole pattern? record; fall back", "text": "hits.append(i − m + 1);  k = lps[k−1]", "shape": "rect"}
+                ]
+              },
+              {"kind": "box", "id": "s11", "title": "Return hits", "shape": "rect", "tone": "good"}
+            ]
+          }
+        ],
+        "links": [
+          {
+            "from": ["s3"],
+            "to": ["s4"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s1"],
+            "to": ["loop2"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["loop2"],
+            "to": ["s5"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s8"],
+            "to": ["s9"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s9"],
+            "to": ["s10"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["loop7"],
+            "to": ["s11"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "Same loop twice: fall back along borders, extend on a match."
+      }
     },
     {
       "id": "trie",
@@ -3999,7 +5409,96 @@
         {"line": 30, "scene": "trie", "step": "search", "snapshot": 26, "label": "search · Step down to \"o\"."},
         {"line": 31, "scene": "trie", "step": "search", "snapshot": 27, "label": "search · \"do\" is a path and a word ends here: return True."},
         {"line": 31, "scene": "trie", "step": "search", "snapshot": 28, "label": "search · Done: search and starts_with walk the same path in O(length); search also checks the end mark."}
-      ]
+      ],
+      "recipe": {
+        "title": "Trie: one node per letter, shared prefixes",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "part0",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "build",
+            "items": [
+              {
+                "kind": "group",
+                "id": "loop1",
+                "layout": "column",
+                "gap": "sm",
+                "align": "center",
+                "frame": true,
+                "title": "↻ each word, from the root",
+                "items": [
+                  {
+                    "kind": "group",
+                    "id": "loop2",
+                    "layout": "column",
+                    "gap": "sm",
+                    "align": "center",
+                    "frame": true,
+                    "title": "↻ each ch",
+                    "items": [
+                      {"kind": "box", "id": "s3", "title": "Step down, making the child if new", "text": "node = node.children.setdefault(ch, Node())", "shape": "rect", "tone": "accent"}
+                    ]
+                  },
+                  {"kind": "box", "id": "s4", "title": "Mark the word's end", "text": "node.end = True", "shape": "rect"}
+                ]
+              },
+              {"kind": "box", "id": "s5", "title": "Return root", "shape": "rect", "tone": "good"}
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "part6",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "starts_with / search",
+            "items": [
+              {
+                "kind": "group",
+                "id": "loop7",
+                "layout": "column",
+                "gap": "sm",
+                "align": "center",
+                "frame": true,
+                "title": "↻ each ch",
+                "items": [
+                  {"kind": "box", "id": "s8", "title": "No child? return False; else step down", "text": "node = node.children[ch]", "shape": "rect", "tone": "accent"}
+                ]
+              },
+              {"kind": "box", "id": "s9", "title": "Return True (prefix) or node.end (word)", "shape": "rect", "tone": "good"}
+            ]
+          }
+        ],
+        "links": [
+          {
+            "from": ["loop2"],
+            "to": ["s4"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["loop1"],
+            "to": ["s5"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["loop7"],
+            "to": ["s9"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "Walk the letters down; a word needs its end mark, a prefix doesn't."
+      }
     },
     {
       "id": "monotonic-stack",
@@ -4126,7 +5625,62 @@
         {"line": 5, "scene": "monotonic-stack", "step": "run", "snapshot": 42, "label": "Next bigger value (monotonic stack) · Is day 6's 76° below 73°? No, so the stack stays as it is."},
         {"line": 8, "scene": "monotonic-stack", "step": "run", "snapshot": 43, "label": "Next bigger value (monotonic stack) · Push day 7. It waits for a warmer day."},
         {"line": 9, "scene": "monotonic-stack", "step": "run", "snapshot": 44, "label": "Next bigger value (monotonic stack) · Each day was pushed once and popped at most once: O(n). Days left on the stack keep answer 0."}
-      ]
+      ],
+      "recipe": {
+        "title": "daily_temperatures: a stack of days still waiting",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "title": "Start", "text": "answer = [0] * n, stack = []", "shape": "rect"},
+          {
+            "kind": "group",
+            "id": "loop1",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "↻ each day i, temperature t",
+            "items": [
+              {
+                "kind": "group",
+                "id": "loop2",
+                "layout": "column",
+                "gap": "sm",
+                "align": "center",
+                "frame": true,
+                "title": "↻ while the top is colder than t",
+                "items": [
+                  {"kind": "box", "id": "s3", "title": "Pop it: today is its answer", "text": "j = pop();  answer[j] = i − j", "shape": "rect", "tone": "accent"}
+                ]
+              },
+              {"kind": "box", "id": "s4", "title": "Push today", "text": "stack.append(i)", "shape": "rect"}
+            ]
+          },
+          {"kind": "box", "id": "s5", "title": "Return answer", "shape": "rect", "tone": "good"}
+        ],
+        "links": [
+          {
+            "from": ["loop2"],
+            "to": ["s4"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s0"],
+            "to": ["loop1"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["loop1"],
+            "to": ["s5"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "A warmer day settles every colder day waiting on the stack."
+      }
     },
     {
       "id": "monotonic-queue",
@@ -4276,7 +5830,58 @@
         {"line": 11, "scene": "monotonic-queue", "step": "run", "snapshot": 59, "label": "Max of every window (monotonic queue) · The window nums[5..7] is full."},
         {"line": 12, "scene": "monotonic-queue", "step": "run", "snapshot": 60, "label": "Max of every window (monotonic queue) · Its maximum is nums[7] = 7."},
         {"line": 13, "scene": "monotonic-queue", "step": "run", "snapshot": 61, "label": "Max of every window (monotonic queue) · Each index entered and left the deque at most once: O(n) for all windows."}
-      ]
+      ],
+      "recipe": {
+        "title": "max_sliding_window: a deque of falling values",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "loop0",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "↻ each i, x",
+            "items": [
+              {"kind": "box", "id": "s1", "title": "Drop smaller ones from the back", "text": "while nums[dq[−1]] ≤ x: dq.pop()", "shape": "rect", "tone": "accent"},
+              {"kind": "box", "id": "s2", "title": "Add i", "text": "dq.append(i)", "shape": "rect"},
+              {"kind": "box", "id": "s3", "title": "Drop the front if it left the window", "text": "if dq[0] ≤ i − k: dq.popleft()", "shape": "rect"},
+              {"kind": "box", "id": "s4", "title": "Window full? its max is the front", "text": "out.append(nums[dq[0]])", "shape": "rect"}
+            ]
+          },
+          {"kind": "box", "id": "s5", "title": "Return out", "shape": "rect", "tone": "good"}
+        ],
+        "links": [
+          {
+            "from": ["s1"],
+            "to": ["s2"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s2"],
+            "to": ["s3"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s3"],
+            "to": ["s4"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["loop0"],
+            "to": ["s5"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "Smaller values behind a bigger one can never be the max."
+      }
     },
     {
       "id": "top-k",
@@ -4408,7 +6013,44 @@
         {"line": 8, "scene": "top-k", "step": "run", "snapshot": 58, "label": "Keep the best k (heap) · 8 is larger than its smaller child 7 (index 1): swap it down."},
         {"line": 8, "scene": "top-k", "step": "run", "snapshot": 59, "label": "Keep the best k (heap) · 8 moved down to index 1."},
         {"line": 9, "scene": "top-k", "step": "run", "snapshot": 60, "label": "Keep the best k (heap) · Answer: heap[0] = 7. The heap holds the 3 largest values, and its root is the smallest of them: the k-th largest. O(n log k)."}
-      ]
+      ],
+      "recipe": {
+        "title": "kth_largest: a min-heap of the k largest",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "loop0",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "↻ each x",
+            "items": [
+              {"kind": "box", "id": "s1", "title": "Push it", "text": "heappush(heap, x)", "shape": "rect"},
+              {"kind": "box", "id": "s2", "title": "More than k? pop the smallest", "text": "if len(heap) > k: heappop(heap)", "shape": "rect", "tone": "accent"}
+            ]
+          },
+          {"kind": "box", "id": "s3", "title": "Return the smallest kept", "text": "heap[0]", "shape": "rect", "tone": "good"}
+        ],
+        "links": [
+          {
+            "from": ["s1"],
+            "to": ["s2"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["loop0"],
+            "to": ["s3"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "Keep k, throw out the smallest: the root is the k-th largest."
+      }
     },
     {
       "id": "fast-slow",
@@ -4570,7 +6212,69 @@
         {"line": 11, "scene": "fast-slow", "step": "proof", "snapshot": 17, "label": "Why phase 2 finds the entrance · Step 3: slow is 1 step from the entrance; fast is $B + 3 = 5 \\equiv 2$ steps past it."},
         {"line": 11, "scene": "fast-slow", "step": "proof", "snapshot": 18, "label": "Why phase 2 finds the entrance · Step 4 = A: slow reaches the entrance along the path, fast reaches it around the loop ($B + A = 6 \\equiv 0 \\pmod{3}$). They meet at index 1."},
         {"line": 12, "scene": "fast-slow", "step": "proof", "snapshot": 19, "label": "Why phase 2 finds the entrance · Index 1 is the entrance, and two cells point to it (3 and 5), so **1 is the duplicate**."}
-      ]
+      ],
+      "recipe": {
+        "title": "find_duplicate: a cycle, then its entrance",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "title": "Both at the start", "text": "slow = fast = 0", "shape": "rect"},
+          {
+            "kind": "group",
+            "id": "loop1",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "↻ until they meet",
+            "items": [
+              {"kind": "box", "id": "s2", "title": "One step and two steps", "text": "slow = nums[slow];  fast = nums[nums[fast]]", "shape": "rect", "tone": "accent"}
+            ]
+          },
+          {"kind": "box", "id": "s3", "title": "Restart slow", "text": "slow = 0", "shape": "rect"},
+          {
+            "kind": "group",
+            "id": "loop4",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "↻ until they meet",
+            "items": [
+              {"kind": "box", "id": "s5", "title": "Both one step", "text": "slow = nums[slow];  fast = nums[fast]", "shape": "rect", "tone": "accent"}
+            ]
+          },
+          {"kind": "box", "id": "s6", "title": "Return slow: the entrance", "shape": "rect", "tone": "good"}
+        ],
+        "links": [
+          {
+            "from": ["s0"],
+            "to": ["loop1"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["loop1"],
+            "to": ["s3"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s3"],
+            "to": ["loop4"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["loop4"],
+            "to": ["s6"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "Meet inside the loop, restart one, meet again at the entrance."
+      }
     },
     {
       "id": "linked-list-reversal",
@@ -4673,7 +6377,58 @@
         {"line": 13, "scene": "linked-list-reversal", "step": "run", "snapshot": 27, "label": "Flip the links (linked list reversal) · curr = nxt = None."},
         {"line": 9, "scene": "linked-list-reversal", "step": "run", "snapshot": 28, "label": "Flip the links (linked list reversal) · curr is None: every node has been flipped."},
         {"line": 14, "scene": "linked-list-reversal", "step": "run", "snapshot": 29, "label": "Flip the links (linked list reversal) · Return prev = 5, the new head: 5 → 4 → 3 → 2 → 1 → None. Each node rewired once: O(n) time, O(1) space."}
-      ]
+      ],
+      "recipe": {
+        "title": "reverse: turn each arrow around",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "title": "Start", "text": "prev = None, curr = head", "shape": "rect"},
+          {
+            "kind": "group",
+            "id": "loop1",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "↻ while curr",
+            "items": [
+              {"kind": "box", "id": "s2", "title": "Save next", "text": "nxt = curr.next", "shape": "rect"},
+              {"kind": "box", "id": "s3", "title": "Point back", "text": "curr.next = prev", "shape": "rect", "tone": "accent"},
+              {"kind": "box", "id": "s4", "title": "Step both forward", "text": "prev, curr = curr, nxt", "shape": "rect"}
+            ]
+          },
+          {"kind": "box", "id": "s5", "title": "Return prev", "shape": "rect", "tone": "good"}
+        ],
+        "links": [
+          {
+            "from": ["s2"],
+            "to": ["s3"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s3"],
+            "to": ["s4"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s0"],
+            "to": ["loop1"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["loop1"],
+            "to": ["s5"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "Save, flip, step."
+      }
     },
     {
       "id": "tree-traversal",
@@ -5019,7 +6774,74 @@
             {"function": "level_order", "label": "Level order (BFS queue)", "approach": "Visits level by level with a queue, no recursion. O(n) time, O(width) space.", "when": "Anything by depth: the levels themselves, the nearest node, the shallowest leaf."}
           ]
         }
-      ]
+      ],
+      "recipe": {
+        "title": "Tree traversals: where the visit goes",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "part0",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "pre / in / post order",
+            "items": [
+              {"kind": "box", "id": "s1", "title": "Empty? return", "shape": "rect"},
+              {"kind": "box", "id": "s2", "title": "Visit, left, right / left, visit, right / left, right, visit", "text": "out.append(node.val) before, between or after", "shape": "rect", "tone": "accent"}
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "part3",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "level_order",
+            "items": [
+              {"kind": "box", "id": "s4", "title": "Start", "text": "queue = [root]", "shape": "rect"},
+              {
+                "kind": "group",
+                "id": "loop5",
+                "layout": "column",
+                "gap": "sm",
+                "align": "center",
+                "frame": true,
+                "title": "↻ while queue",
+                "items": [
+                  {"kind": "box", "id": "s6", "title": "Pop, visit, queue its children", "text": "node = popleft();  out.append(node.val)", "shape": "rect", "tone": "accent"}
+                ]
+              },
+              {"kind": "box", "id": "s7", "title": "Return out", "shape": "rect", "tone": "good"}
+            ]
+          }
+        ],
+        "links": [
+          {
+            "from": ["s1"],
+            "to": ["s2"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s4"],
+            "to": ["loop5"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["loop5"],
+            "to": ["s7"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "Pre, in, post: the visit before, between or after the two calls; levels need a queue."
+      }
     },
     {
       "id": "matrix-traversal",
@@ -5173,7 +6995,69 @@
         {"line": 16, "scene": "matrix-traversal", "step": "run", "snapshot": 60, "label": "Explore a grid (matrix traversal) · grid[4][4] is 0: already visited with island 5, skip."},
         {"line": 16, "scene": "matrix-traversal", "step": "run", "snapshot": 61, "label": "Explore a grid (matrix traversal) · grid[4][5] is 0: already visited with island 5, skip."},
         {"line": 19, "scene": "matrix-traversal", "step": "run", "snapshot": 62, "label": "Explore a grid (matrix traversal) · Done: 5 islands. Each cell is scanned once and visited at most once: O(rows × cols)."}
-      ]
+      ],
+      "recipe": {
+        "title": "num_islands: count each island once, then sink it",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "loop0",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "↻ each cell r, c",
+            "items": [
+              {"kind": "box", "id": "s1", "title": "Land? count it", "text": "count += 1", "shape": "rect", "tone": "accent"},
+              {
+                "kind": "group",
+                "id": "part2",
+                "layout": "column",
+                "gap": "sm",
+                "align": "center",
+                "frame": true,
+                "title": "then sink its island: dfs(r, c)",
+                "items": [
+                  {"kind": "box", "id": "s3", "title": "Off the grid or water? return", "shape": "rect"},
+                  {"kind": "box", "id": "s4", "title": "Sink it", "text": "grid[r][c] = 0", "shape": "rect", "tone": "accent"},
+                  {"kind": "box", "id": "s5", "title": "Visit the four neighbours", "text": "dfs(r ± 1, c), dfs(r, c ± 1)", "shape": "rect"}
+                ]
+              }
+            ]
+          },
+          {"kind": "box", "id": "s6", "title": "Return count", "shape": "rect", "tone": "good"}
+        ],
+        "links": [
+          {
+            "from": ["s3"],
+            "to": ["s4"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s4"],
+            "to": ["s5"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s1"],
+            "to": ["part2"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["loop0"],
+            "to": ["s6"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "Find land, count one, flood it away."
+      }
     },
     {
       "id": "topological-sort",
@@ -5485,7 +7369,113 @@
             {"function": "find_order", "label": "Kahn: count indegrees", "approach": "Repeatedly takes a course with no prerequisites left; courses that never free up sit on a cycle. No recursion. O(V + E).", "when": "When you want cycle detection built in, a level-by-level order, or no recursion."}
           ]
         }
-      ]
+      ],
+      "recipe": {
+        "title": "Course order: a topological sort",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "part0",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "find_order_dfs",
+            "items": [
+              {"kind": "box", "id": "s1", "title": "Graph pre → course; all new", "text": "state = [0] * n", "shape": "rect"},
+              {
+                "kind": "group",
+                "id": "loop2",
+                "layout": "column",
+                "gap": "sm",
+                "align": "center",
+                "frame": true,
+                "title": "↻ each course",
+                "items": [
+                  {"kind": "box", "id": "s3", "title": "dfs it; a cycle? return []", "shape": "rect"}
+                ]
+              },
+              {"kind": "box", "id": "s4", "title": "dfs(node): on the path? cycle. done? ok", "text": "state 1 = on path, 2 = done", "shape": "rect"},
+              {"kind": "box", "id": "s5", "title": "Visit all next, then add node when done", "text": "state[node] = 2;  order.append(node)", "shape": "rect", "tone": "accent"},
+              {"kind": "box", "id": "s6", "title": "Return order reversed", "shape": "rect", "tone": "good"}
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "part7",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "find_order (Kahn)",
+            "items": [
+              {"kind": "box", "id": "s8", "title": "Count prerequisites", "text": "indegree[course] += 1", "shape": "rect"},
+              {"kind": "box", "id": "s9", "title": "Queue the free courses", "text": "indegree == 0", "shape": "rect"},
+              {
+                "kind": "group",
+                "id": "loop10",
+                "layout": "column",
+                "gap": "sm",
+                "align": "center",
+                "frame": true,
+                "title": "↻ while queue",
+                "items": [
+                  {"kind": "box", "id": "s11", "title": "Take one; free its next courses", "text": "indegree[nxt] −= 1;  0? queue it", "shape": "rect", "tone": "accent"}
+                ]
+              },
+              {"kind": "box", "id": "s12", "title": "Return order if all n, else []", "shape": "rect", "tone": "good"}
+            ]
+          }
+        ],
+        "links": [
+          {
+            "from": ["s1"],
+            "to": ["loop2"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["loop2"],
+            "to": ["s4"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s4"],
+            "to": ["s5"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s5"],
+            "to": ["s6"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s8"],
+            "to": ["s9"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s9"],
+            "to": ["loop10"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["loop10"],
+            "to": ["s12"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "Take what is free; taking it frees the next. Can't take all? A cycle."
+      }
     },
     {
       "id": "union-find",
@@ -5715,7 +7705,51 @@
         {"line": 10, "scene": "union-find", "step": "forest", "snapshot": 53, "label": "See the forest · Attach root 5 under 3: parent[5] = 3."},
         {"line": 11, "scene": "union-find", "step": "forest", "snapshot": 54, "label": "See the forest · 2 components remain."},
         {"line": 12, "scene": "union-find", "step": "forest", "snapshot": 55, "label": "See the forest · 2 connected components. Add path compression and union by rank, and each find becomes nearly O(1)."}
-      ]
+      ],
+      "recipe": {
+        "title": "count_components: union the roots",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "title": "Everyone is their own root", "text": "parent = [0 … n−1]", "shape": "rect"},
+          {
+            "kind": "group",
+            "id": "loop1",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "↻ each edge a, b",
+            "items": [
+              {"kind": "box", "id": "s2", "title": "Find both roots", "text": "find: follow parent to itself", "shape": "rect"},
+              {"kind": "box", "id": "s3", "title": "Different? join them, one fewer", "text": "parent[rb] = ra;  n −= 1", "shape": "rect", "tone": "accent"}
+            ]
+          },
+          {"kind": "box", "id": "s4", "title": "Return n", "shape": "rect", "tone": "good"}
+        ],
+        "links": [
+          {
+            "from": ["s2"],
+            "to": ["s3"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s0"],
+            "to": ["loop1"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["loop1"],
+            "to": ["s4"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "Every edge that joins two roots removes one component."
+      }
     },
     {
       "id": "recursion",
@@ -5983,7 +8017,70 @@
             {"function": "fib_memo", "label": "Recursion with a memo", "approach": "The same recursion, storing each answer the first time: every n is solved once. O(n) time and space.", "when": "When subproblems repeat: this is top-down dynamic programming."}
           ]
         }
-      ]
+      ],
+      "recipe": {
+        "title": "Recursion: a base case, a smaller call, and a memo",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "part0",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "power(x, n)",
+            "items": [
+              {"kind": "box", "id": "s1", "title": "n = 0? return 1", "shape": "rect"},
+              {"kind": "box", "id": "s2", "title": "Solve half once", "text": "half = power(x, n // 2)", "shape": "rect", "tone": "accent"},
+              {"kind": "box", "id": "s3", "title": "Return half², times x if n is odd", "shape": "rect", "tone": "good"}
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "part4",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "fib(n)",
+            "items": [
+              {"kind": "box", "id": "s5", "title": "n < 2? return n", "shape": "rect"},
+              {"kind": "box", "id": "s6", "title": "In the memo? return it", "shape": "rect", "tone": "accent"},
+              {"kind": "box", "id": "s7", "title": "Return fib(n−1) + fib(n−2), kept in the memo", "shape": "rect", "tone": "good"}
+            ]
+          }
+        ],
+        "links": [
+          {
+            "from": ["s1"],
+            "to": ["s2"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s2"],
+            "to": ["s3"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s5"],
+            "to": ["s6"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s6"],
+            "to": ["s7"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "Base case first; a memo turns repeated calls into lookups."
+      }
     },
     {
       "id": "backtracking",
@@ -6145,7 +8242,76 @@
         {"line": 5, "scene": "backtracking", "step": "run", "snapshot": 43, "label": "Try, undo, retry (backtracking) · out has 8 subsets."},
         {"line": 9, "scene": "backtracking", "step": "run", "snapshot": 44, "label": "Try, undo, retry (backtracking) · Un-choose 3: path = [], ready to try the next number in its place."},
         {"line": 12, "scene": "backtracking", "step": "run", "snapshot": 45, "label": "Try, undo, retry (backtracking) · Done: 8 subsets, one per call: every subset of 3 numbers (2^3 = 8)."}
-      ]
+      ],
+      "recipe": {
+        "title": "subsets: choose, recurse, undo",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "title": "Start", "text": "backtrack(0)", "shape": "rect"},
+          {
+            "kind": "group",
+            "id": "part1",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "backtrack(start)",
+            "items": [
+              {"kind": "box", "id": "s2", "title": "Record a copy", "text": "out.append(path[:])", "shape": "rect"},
+              {
+                "kind": "group",
+                "id": "loop3",
+                "layout": "column",
+                "gap": "sm",
+                "align": "center",
+                "frame": true,
+                "title": "↻ i = start … n−1",
+                "items": [
+                  {"kind": "box", "id": "s4", "title": "Choose nums[i]", "text": "path.append(nums[i])", "shape": "rect"},
+                  {"kind": "box", "id": "s5", "title": "Recurse after it", "text": "backtrack(i + 1)", "shape": "rect", "tone": "accent"},
+                  {"kind": "box", "id": "s6", "title": "Undo", "text": "path.pop()", "shape": "rect"}
+                ]
+              }
+            ]
+          },
+          {"kind": "box", "id": "s7", "title": "Return out", "shape": "rect", "tone": "good"}
+        ],
+        "links": [
+          {
+            "from": ["s4"],
+            "to": ["s5"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s5"],
+            "to": ["s6"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s2"],
+            "to": ["loop3"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s0"],
+            "to": ["part1"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["part1"],
+            "to": ["s7"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "Every path is a subset: record it, then try each next number."
+      }
     },
     {
       "id": "dynamic-programming",

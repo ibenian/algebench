@@ -860,9 +860,17 @@ def structure_section(structure):
     if not isinstance(structure, dict):
         return None
     state, blocks = [], []
-    for s in [x for x in (structure.get('visible') or []) if isinstance(x, dict)][:2]:
+    # Up to three: the illustration, the recipe drawn above it, and Visual Cue's.
+    for s in [x for x in (structure.get('visible') or []) if isinstance(x, dict)][:3]:
         path, where = str(s.get('path') or '')[:200], str(s.get('where') or 'the Code panel')[:120]
         diagram = json.dumps(s.get('diagram'), ensure_ascii=False, separators=(',', ':'))[:STRUCTURE_MAX_CHARS]
+        if s.get('recipe'):
+            # The file's Algorithm Recipe: its steps as a cheat sheet, drawn first, above its illustration.
+            state.append(f"- **Algorithm Recipe on screen:** `{path}`, in {where}: the code's steps as a short cheat sheet "
+                         "(the user may call it the recipe). It is under Algorithm Recipe below.")
+            blocks.append(f"\n## Algorithm Recipe\n`{path}` as drawn in {where} (a diagram JSON: its steps as boxes, "
+                          f"loops as framed groups, arrows between steps; the caption is its mnemonic).\n```json\n{diagram}\n```")
+            continue
         state.append(f"- **Structure diagram on screen:** `{path}`, in {where} (the user may call it an illustration). It is under Structure Diagram below.")
         note = ''
         mode = s.get('mode')

@@ -28379,6 +28379,45 @@ var SIDES = [
 	"right"
 ];
 var STUB = 14;
+/** A route this costly crosses something it doesn't connect (cost() charges 900 a fault). */
+var BLOCKED = 900;
+/** A route costing this much more than the direct distance is a long way round. */
+var DETOUR = 120;
+/** Off the middle of a side: these fractions of its length from the middle, at this extra cost per end. */
+var OFF_MIDDLE = [.3, .42];
+var OFF_MIDDLE_COST = 40;
+/** Running along a frame's border. */
+var ALONG_FRAME = 80;
+var frameEdges = (f) => [
+	[{
+		x: f.x,
+		y: f.y
+	}, {
+		x: f.x + f.w,
+		y: f.y
+	}],
+	[{
+		x: f.x + f.w,
+		y: f.y
+	}, {
+		x: f.x + f.w,
+		y: f.y + f.h
+	}],
+	[{
+		x: f.x,
+		y: f.y + f.h
+	}, {
+		x: f.x + f.w,
+		y: f.y + f.h
+	}],
+	[{
+		x: f.x,
+		y: f.y
+	}, {
+		x: f.x,
+		y: f.y + f.h
+	}]
+];
 /** A point on a side of an anchor, `offset` along it from the middle. */
 function port(a, side, offset = 0) {
 	const c = center(a);
@@ -28434,7 +28473,7 @@ function simplify(pts) {
 	}
 	return out;
 }
-function routeLinks(links, anchors, obstacles, measure) {
+function routeLinks(links, anchors, obstacles, measure, frames = []) {
 	const pairs = links.flatMap((l) => l.from.flatMap((f) => l.to.map((t) => ({
 		link: l,
 		from: f,
@@ -28461,6 +28500,7 @@ function routeLinks(links, anchors, obstacles, measure) {
 				else if (alongside(p, q, r, t)) c += 80;
 			}
 			for (const r of labels) if (segmentHits(p, q, r)) c += 200;
+			for (const f of frames) for (const [e0, e1] of frameEdges(f)) if (alongside(p, q, e0, e1)) c += ALONG_FRAME;
 		}
 		return c + bends * 16;
 	};
@@ -28663,7 +28703,28 @@ function routeLinks(links, anchors, obstacles, measure) {
 			kind: "line",
 			cost: 0
 		};
-		return cands.reduce((best, c) => c.cost < best.cost ? c : best);
+		let best = cands.reduce((m, c) => c.cost < m.cost ? c : m);
+		const direct = Math.abs(center(a).x - center(b).x) + Math.abs(center(a).y - center(b).y);
+		if (!fixed && (best.cost >= BLOCKED || best.cost > direct + DETOUR) && link.route !== "straight" && link.route !== "curved") {
+			const along = (x, s) => OFF_MIDDLE.flatMap((f) => {
+				const d = (s === "top" || s === "bottom" ? x.w : x.h) * f;
+				return [-d, d];
+			});
+			for (const sa of sideList(link.fromSide, void 0)) for (const sb of sideList(link.toSide, void 0)) for (const oa of [0, ...along(a, sa)]) for (const ob of [0, ...along(b, sb)]) {
+				if (!oa && !ob) continue;
+				for (const r of orthogonal(a, b, sa, sb, oa, ob, from, to)) {
+					const c = cost(r, from, to) + OFF_MIDDLE_COST * ((oa ? 1 : 0) + (ob ? 1 : 0));
+					if (c < best.cost) best = {
+						pts: r,
+						kind: "round",
+						cost: c,
+						sides: [sa, sb],
+						offs: [oa, ob]
+					};
+				}
+			}
+		}
+		return best;
 	};
 	const first = pairs.map((p) => ({
 		...p,
@@ -28698,8 +28759,8 @@ function routeLinks(links, anchors, obstacles, measure) {
 			if (oa || ob) c = choose(f.from, f.to, f.link, {
 				sa: c.sides[0],
 				sb: c.sides[1],
-				oa,
-				ob
+				oa: oa + (c.offs?.[0] ?? 0),
+				ob: ob + (c.offs?.[1] ?? 0)
 			});
 		}
 		const pts = c.kind === "cubic" ? sampleCubic(c.pts[0], c.pts[1], c.pts[2], c.pts[3], 20) : c.pts;
@@ -28828,9 +28889,10 @@ var Laid = class {
 		this.h = Math.max(this.h, dy + o.h);
 		return this;
 	}
-	/** Grow to hold everything drawn, including what reaches past the origin. */
-	fit() {
-		const b = primBounds(this.prims);
+	/** Grow to hold everything drawn, including what reaches past the origin, its text measured as the layout measured
+	*  it (an estimate wider than the real text would widen a framed group on one side only). */
+	fit(measure = estimateMeasure) {
+		const b = primBounds(this.prims, measure);
 		if (b) {
 			this.w = Math.max(this.w, b.x + b.w);
 			this.h = Math.max(this.h, b.y + b.h);
@@ -29027,7 +29089,7 @@ var Engine = class {
 				const note = this.textBox(s.note, SMALL, "sv-note", `${s.id}#note`);
 				l.add(note, label.w + 10 + (body.w - note.w) / 2, Math.max(0, -dy) + body.h + LABEL_GAP);
 			}
-			return l.fit();
+			return l.fit(this.m);
 		}
 		const label = s.label !== void 0 ? this.textBox(s.label, 12, "sv-label", `${s.id}#label`) : null;
 		const note = s.note !== void 0 ? this.textBox(s.note, SMALL, "sv-note", `${s.id}#note`) : null;
@@ -29041,7 +29103,7 @@ var Engine = class {
 		y += body.h;
 		if (note) l.add(note, (w - note.w) / 2, y + LABEL_GAP);
 		l.w = w;
-		return l.fit();
+		return l.fit(this.m);
 	}
 	body(s) {
 		switch (s.kind) {
@@ -29239,7 +29301,7 @@ var Engine = class {
 				y += k.h + s.gap;
 			}
 		}
-		inner.fit();
+		inner.fit(this.m);
 		if (!s.frame) return inner;
 		const l = new Laid(), pad = 14;
 		const title = s.title !== void 0 ? this.textBox(s.title, 11.5, "sv-frame-title", `${s.id}#title`) : null;
@@ -29293,7 +29355,7 @@ var Engine = class {
 			}
 			at += (dir === "row" ? w : h) + gap;
 		});
-		return normalize(l);
+		return normalize(l, this.m);
 	}
 	set(items, base, tone) {
 		const l = new Laid(), per = 6;
@@ -29377,7 +29439,7 @@ var Engine = class {
 		if (items.length) this.mark(l, `${base}.${items[items.length - 1].id}`, "top", "right");
 		l.w = w;
 		l.h = h;
-		return l.fit();
+		return l.fit(this.m);
 	}
 	/** A queue as a tube: items listed front first; a deque says both ends take and give. */
 	queue(items, base, deque, tone) {
@@ -29439,7 +29501,7 @@ var Engine = class {
 		}
 		l.w = x1 + 14;
 		l.h = h;
-		return l.fit();
+		return l.fit(this.m);
 	}
 	/** A small built-in label beside an element ("top", "front", "head"), with an arrow to it. */
 	mark(l, path, text, side) {
@@ -29477,7 +29539,7 @@ var Engine = class {
 			});
 		});
 		if (!s.rows.length) l.add(this.cell(this.textBox("empty", SMALL, "sv-empty", s.id), 64, CELL, `${s.id}#empty`, "sv-cell sv-placeholder"), 0, 0);
-		return normalize(l);
+		return normalize(l, this.m);
 	}
 	/**
 	* A map as a table in a titled box: its name and "hash map" on top, a header naming the two columns, then one
@@ -29880,7 +29942,7 @@ var Engine = class {
 		});
 		if (s.head && s.items.length) this.mark(l, `${s.id}.${s.items[0].id}`, s.head, "bottom");
 		if (s.tail && s.items.length) this.mark(l, `${s.id}.${s.items[s.items.length - 1].id}`, s.tail, "bottom");
-		return normalize(l);
+		return normalize(l, this.m);
 	}
 	/** The arrows between two list nodes: next along the middle, or next above and prev below when doubly linked. */
 	links(l, x0, x1, y, doubly, back) {
@@ -30023,7 +30085,7 @@ var Engine = class {
 			c.add(i, R - i.w / 2, R - i.h / 2);
 			l.add(c, p.x, p.y);
 		}
-		return normalize(l);
+		return normalize(l, this.m);
 	}
 	graph(nodes, edges, base, layout, dir) {
 		const l = new Laid();
@@ -30070,7 +30132,7 @@ var Engine = class {
 			c.add(i, R - i.w / 2, R - i.h / 2);
 			l.add(c, p.x, p.y);
 		}
-		return normalize(l);
+		return normalize(l, this.m);
 	}
 	/** One edge of a graph: straight, or bowed past the vertices it would cross; its weight on it. */
 	edge(l, e, base, R, centerOf, pairs, nodes) {
@@ -30310,12 +30372,12 @@ function arrowPrims(pts, cls, size = 7, kind = "line", id) {
 	}];
 }
 /** Shift a piece so nothing it draws (row indices left of a column, say) lies above or left of its origin. */
-function normalize(l) {
-	const b = primBounds(l.prims);
-	if (!b || b.x >= 0 && b.y >= 0) return l.fit();
+function normalize(l, measure) {
+	const b = primBounds(l.prims, measure);
+	if (!b || b.x >= 0 && b.y >= 0) return l.fit(measure);
 	const out = new Laid();
 	out.add(l, -Math.min(0, b.x), -Math.min(0, b.y));
-	return out.fit();
+	return out.fit(measure);
 }
 var SIDE_DIR = {
 	top: {
@@ -30656,7 +30718,13 @@ function placeAll$1(d, measure, margins) {
 			note(g.to, from);
 		}
 	}
-	const linkPrims = routeLinks(d.links, l.anchors, l.obstacles, measure);
+	const frames = l.prims.flatMap((p) => p.t === "rect" && /\bsv-frame\b/.test(p.cls) ? [{
+		x: p.x,
+		y: p.y,
+		w: p.w,
+		h: p.h
+	}] : []);
+	const linkPrims = routeLinks(d.links, l.anchors, l.obstacles, measure, frames);
 	const prims = [
 		...under,
 		...l.prims,
@@ -30988,6 +31056,10 @@ function discloseStructure(r, reveal, silhouettes = false, opts = {}) {
 }
 //#endregion
 //#region src/structure/ask-message.ts
+/** What the drawing is called in a question: an animation, an Algorithm Recipe, or a structure diagram. */
+var noun = (place) => place.animation ? "animation" : place.recipe ? "recipe" : "structure diagram";
+/** The drawing named in full for the tutor: which one, of which file, and where it is shown. */
+var whereOf$1 = (place, title) => place.animation ? `the animation${title ? ` "${title}"` : ""} (${place.where})` : `the ${place.recipe ? "Algorithm Recipe" : "structure diagram"}${title ? ` "${title}"` : ""} of \`${place.path}\` (${place.where})`;
 /** The element a drawn part belongs to, as an address or a connection id ('' for the diagram's own chrome). */
 var elementOf = (own) => own.split("|")[0].split("#")[0];
 /** Every top-level shape (groups opened up) by id. */
@@ -31061,12 +31133,12 @@ function structureAsk(n, own, shows, place) {
 		] : [],
 		"Explain what it is and what is happening to it at this point of the animation, briefly, in terms of what is visible."
 	] : [
-		`In the structure diagram${title ? ` "${title}"` : ""} of \`${place.path}\` (${place.where}), the learner points at ${about.what}.`,
+		`In ${whereOf$1(place, title)}, the learner points at ${about.what}.`,
 		...seen.length ? [`It shows: ${seen.join(" · ")}`] : [],
 		"Explain what it stands for in the code and the part it plays in the algorithm, briefly, in terms of what is visible.",
 		PRESENT_ON_DIAGRAM
 	]).join("\n");
-	const display = `What is ${about.name} in this ${anim ? "animation" : "structure diagram"}?`;
+	const display = `What is ${about.name} in this ${noun(place)}?`;
 	return {
 		display,
 		context,
@@ -31077,8 +31149,7 @@ function structureAsk(n, own, shows, place) {
 function structureCaptionAsk(n, caption, place) {
 	const said = caption.trim().slice(0, 400);
 	if (!said) return null;
-	const title = place.title ?? n.diagram?.title;
-	const where = place.animation ? `the animation${title ? ` "${title}"` : ""} (${place.where})` : `the structure diagram${title ? ` "${title}"` : ""} of \`${place.path}\` (${place.where})`;
+	const where = whereOf$1(place, place.title ?? n.diagram?.title);
 	const display = "What does this caption mean?";
 	const context = [`Under ${where}, the caption says: "${said}"`, "Explain what it means, briefly, pointing at the parts of the diagram it is about, in terms of what is visible."].join("\n");
 	return {
@@ -31102,9 +31173,9 @@ function structureSummaryAsk(n, shows, caption, place, opts = {}) {
 	const title = place.title ?? n.diagram.title;
 	const seen = [...new Set(shows.map((s) => s.trim()).filter(Boolean))].slice(0, 80);
 	const said = caption.trim().slice(0, 400);
-	const where = place.animation ? `the animation${title ? ` "${title}"` : ""} (${place.where})` : `the structure diagram${title ? ` "${title}"` : ""} of \`${place.path}\` (${place.where})`;
+	const where = whereOf$1(place, title);
 	const named = title ? ` "${String(title).slice(0, 80)}"` : "";
-	const display = place.animation ? `Summarize this animation${named}` : `Summarize this structure diagram${named}`;
+	const display = `Summarize this ${noun(place)}${named}`;
 	const context = [
 		`The learner asks about ${where} as a whole.`,
 		...seen.length ? [`It shows: ${seen.join(" · ")}`] : [],
@@ -36167,6 +36238,8 @@ function setupCodePanel() {
 	}
 	let showingJson = false;
 	const diagramJson = () => selected?.structure ? JSON.stringify(selected.structure, null, 2) : "";
+	let recipeUnask = null;
+	let drawnRecipeIll = null;
 	let drawnStructure = null, drawnRecipe = null, drawnDiagram = null, drawnAdded = "";
 	let drawnIllustrations = [];
 	const stream = /* @__PURE__ */ new Map();
@@ -36236,6 +36309,20 @@ function setupCodePanel() {
 				revealed: shown,
 				mode: "partial"
 			} : {}
+		};
+	});
+	registerStructureSurface("code-panel-recipe", () => {
+		const recipe = selected?.recipe;
+		if (!selected || !recipe) return null;
+		const box = structPane.getBoundingClientRect();
+		const visible = topView === "structure" && !structPane.hidden && box.width > 0 && box.height > 0 && structPane.checkVisibility?.() !== false;
+		return {
+			where: `${STRUCTURE_PLACE}, drawn first, above the illustration`,
+			path: selected.path,
+			title: String(recipe.title ?? ""),
+			recipe: true,
+			visible,
+			diagram: recipe
 		};
 	});
 	/** Hide code hides the solution's structure too, as Visual Cue's Partial mode draws it: what Type along has
@@ -36489,12 +36576,12 @@ function setupCodePanel() {
 		illustrations() {
 			if (!selected) return [];
 			renderStructurePane();
-			return drawnIllustrations.map(({ id, title, rendered, host }) => ({
+			return [...drawnRecipeIll ? [drawnRecipeIll] : [], ...drawnIllustrations.map(({ id, title, rendered, host }) => ({
 				id,
 				title,
 				rendered,
 				host
-			}));
+			}))];
 		},
 		reveal() {
 			const panel = document.getElementById("scene-dock-panel"), tab = document.querySelector(".dock-tab[data-dock-tab=\"code\"]");
@@ -36562,11 +36649,30 @@ function setupCodePanel() {
 			paintStructureVeil();
 			illustrationTools(structPane, diagram, null);
 		}
+		recipeUnask?.();
+		recipeUnask = null;
+		drawnRecipeIll = null;
 		if (recipe) {
 			const box = document.createElement("section");
 			box.className = "code-recipe";
 			structPane.prepend(box);
-			renderStructure(box, recipe);
+			const rendered = renderStructure(box, recipe);
+			illustrationTools(box, recipe, null);
+			drawnRecipeIll = {
+				id: "recipe",
+				title: `Algorithm Recipe: ${String(recipe.title ?? selected?.path ?? "")}`,
+				rendered,
+				host: box
+			};
+			recipeUnask = enableStructureAsk(box, () => selected ? {
+				rendered,
+				place: {
+					where: `${STRUCTURE_PLACE}, drawn first, above the illustration`,
+					path: selected.path,
+					title: String(recipe.title ?? ""),
+					recipe: true
+				}
+			} : null);
 		}
 		added.forEach((d, k) => {
 			const box = document.createElement("section");

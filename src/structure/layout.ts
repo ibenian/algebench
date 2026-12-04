@@ -73,9 +73,10 @@ class Laid {
         this.w = Math.max(this.w, dx + o.w);this.h = Math.max(this.h, dy + o.h);
         return this;
     }
-    /** Grow to hold everything drawn, including what reaches past the origin. */
-    fit(): this {
-        const b = primBounds(this.prims);
+    /** Grow to hold everything drawn, including what reaches past the origin, its text measured as the layout measured
+     *  it (an estimate wider than the real text would widen a framed group on one side only). */
+    fit(measure: Measure = estimateMeasure): this {
+        const b = primBounds(this.prims, measure);
         if (b) {this.w = Math.max(this.w, b.x + b.w);this.h = Math.max(this.h, b.y + b.h);}
         return this;
     }
@@ -178,7 +179,7 @@ class Engine {
             l.add(label, 0, Math.max(0, dy));
             l.add(body, label.w + 10, Math.max(0, -dy));
             if (s.note !== undefined) {const note = this.textBox(s.note, SMALL, 'sv-note', `${s.id}#note`); l.add(note, label.w + 10 + (body.w - note.w) / 2, Math.max(0, -dy) + body.h + LABEL_GAP);}
-            return l.fit();
+            return l.fit(this.m);
         }
         const label = s.label !== undefined ? this.textBox(s.label, 12, 'sv-label', `${s.id}#label`) : null;
         const note = s.note !== undefined ? this.textBox(s.note, SMALL, 'sv-note', `${s.id}#note`) : null;
@@ -188,7 +189,7 @@ class Engine {
         l.add(body, (w - body.w) / 2, y);y += body.h;
         if (note) l.add(note, (w - note.w) / 2, y + LABEL_GAP);
         l.w = w;
-        return l.fit();
+        return l.fit(this.m);
     }
 
     body(s: Shape): Laid {
@@ -312,7 +313,7 @@ class Engine {
             let y = 0;
             for (const k of kids) {inner.add(k, offset(k.w, w), y);y += k.h + s.gap;}
         }
-        inner.fit();
+        inner.fit(this.m);
         if (!s.frame) return inner;
         const l = new Laid(), pad = 14;
         const title = s.title !== undefined ? this.textBox(s.title, 11.5, 'sv-frame-title', `${s.id}#title`) : null;
@@ -352,7 +353,7 @@ class Engine {
             }
             at += (dir === 'row' ? w : h) + gap;
         });
-        return normalize(l);
+        return normalize(l, this.m);
     }
 
     set(items: Item[], base: string, tone?: Tone): Laid {
@@ -388,7 +389,7 @@ class Engine {
         l.anchors.set(base, {x: 0, y: 0, w, h});
         if (items.length) this.mark(l, `${base}.${items[items.length - 1]!.id}`, 'top', 'right');
         l.w = w;l.h = h;
-        return l.fit();
+        return l.fit(this.m);
     }
 
     /** A queue as a tube: items listed front first; a deque says both ends take and give. */
@@ -410,7 +411,7 @@ class Engine {
             if (items.length > 1) this.mark(l, `${base}.${items[items.length - 1]!.id}`, 'back', 'bottom');
         }
         l.w = x1 + 14;l.h = h;
-        return l.fit();
+        return l.fit(this.m);
     }
 
     /** A small built-in label beside an element ("top", "front", "head"), with an arrow to it. */
@@ -439,7 +440,7 @@ class Engine {
             if (row.length) l.anchors.set(`${s.id}.${r}`, {x: left, y, w: row.length * (W + gap) - gap, h: H});
         });
         if (!s.rows.length) l.add(this.cell(this.textBox('empty', SMALL, 'sv-empty', s.id), 64, CELL, `${s.id}#empty`, 'sv-cell sv-placeholder'), 0, 0);
-        return normalize(l);
+        return normalize(l, this.m);
     }
 
     /**
@@ -667,7 +668,7 @@ class Engine {
         l.anchors.set(s.id, {x: 0, y: legend, w: x, h: H});
         if (s.head && s.items.length) this.mark(l, `${s.id}.${s.items[0]!.id}`, s.head, 'bottom');
         if (s.tail && s.items.length) this.mark(l, `${s.id}.${s.items[s.items.length - 1]!.id}`, s.tail, 'bottom');
-        return normalize(l);
+        return normalize(l, this.m);
     }
 
     /** The arrows between two list nodes: next along the middle, or next above and prev below when doubly linked. */
@@ -733,7 +734,7 @@ class Engine {
             c.add(i, R - i.w / 2, R - i.h / 2);
             l.add(c, p.x, p.y);
         }
-        return normalize(l);
+        return normalize(l, this.m);
     }
 
     graph(nodes: GNode[], edges: GEdge[], base: string, layout: 'layered' | 'circle' | 'grid' | 'row', dir: 'down' | 'right'): Laid {
@@ -759,7 +760,7 @@ class Engine {
             c.add(i, R - i.w / 2, R - i.h / 2);
             l.add(c, p.x, p.y);
         }
-        return normalize(l);
+        return normalize(l, this.m);
     }
 
     /** One edge of a graph: straight, or bowed past the vertices it would cross; its weight on it. */
@@ -878,12 +879,12 @@ export function arrowPrims(pts: Pt[], cls: string, size = 7, kind: PathKind = 'l
 }
 
 /** Shift a piece so nothing it draws (row indices left of a column, say) lies above or left of its origin. */
-function normalize(l: Laid): Laid {
-    const b = primBounds(l.prims);
-    if (!b || (b.x >= 0 && b.y >= 0)) return l.fit();
+function normalize(l: Laid, measure: Measure): Laid {
+    const b = primBounds(l.prims, measure);
+    if (!b || (b.x >= 0 && b.y >= 0)) return l.fit(measure);
     const out = new Laid();
     out.add(l, -Math.min(0, b.x), -Math.min(0, b.y));
-    return out.fit();
+    return out.fit(measure);
 }
 
 const SIDE_DIR: Record<Side, Pt> = {top: {x: 0, y: -1}, bottom: {x: 0, y: 1}, left: {x: -1, y: 0}, right: {x: 1, y: 0}};
@@ -1039,7 +1040,9 @@ function placeAll(d: Diagram, measure: Measure, margins: Map<string, Margins>): 
         // A shared label is each of its pointers' (`a|b`): shown once any of them is.
         if (a) {placePointer(measure, l.prims, l.obstacles, a, g.to, g.labels.join(', '), g.side, g.tone); claim(l.prims, g.ids.join('|'), from); note(g.to, from);}
     }
-    const linkPrims = routeLinks(d.links, l.anchors, l.obstacles, measure);
+    // Group frames: links cross them freely, but shouldn't run along their borders.
+    const frames = l.prims.flatMap(p => p.t === 'rect' && /\bsv-frame\b/.test(p.cls) ? [{x: p.x, y: p.y, w: p.w, h: p.h}] : []);
+    const linkPrims = routeLinks(d.links, l.anchors, l.obstacles, measure, frames);
     const prims = [...under, ...l.prims, ...linkPrims];
     const b = primBounds(prims, measure) ?? {x: 0, y: 0, w: 0, h: 0};
     const pad = 10, dx = pad - b.x, dy = pad - b.y;

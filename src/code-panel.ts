@@ -261,6 +261,9 @@ export function setupCodePanel(): void {
     }
     let showingJson=false;
     const diagramJson=()=>selected?.structure?JSON.stringify(selected.structure,null,2):'';
+    let recipeUnask:(()=>void)|null=null;
+    // The recipe as drawn, for a walk-through to point at (presenter.ts): an illustration with the id `recipe`.
+    let drawnRecipeIll:PresenterIllustration|null=null;
     let drawnStructure:unknown=null,drawnRecipe:unknown=null,drawnDiagram:DrawnDiagram|null=null,drawnAdded='';
     // The generated illustrations as drawn now: for a walk-through to point at (presenter.ts) and for their asks.
     let drawnIllustrations:{id:string;title:string;diagram:Record<string,unknown>;rendered:DrawnDiagram;host:HTMLElement;unask:()=>void}[]=[];
@@ -305,6 +308,14 @@ export function setupCodePanel(): void {
         // Hidden with the code: the tutor sees what the learner does, no more.
         const shown=veiled?structureRevealed(selected.path)??[]:'all';
         return {where:STRUCTURE_PLACE,path:selected.path,visible,diagram,...(shown!=='all'?{revealed:shown,mode:'partial'}:{})};
+    });
+    // The recipe drawn above the illustration, in the chat's context too: whole while the tab shows it.
+    registerStructureSurface('code-panel-recipe',()=>{
+        const recipe=selected?.recipe;
+        if(!selected||!recipe)return null;
+        const box=structPane.getBoundingClientRect();
+        const visible=topView==='structure'&&!structPane.hidden&&box.width>0&&box.height>0&&structPane.checkVisibility?.()!==false;
+        return {where:`${STRUCTURE_PLACE}, drawn first, above the illustration`,path:selected.path,title:String(recipe.title??''),recipe:true,visible,diagram:recipe};
     });
     /** Hide code hides the solution's structure too, as Visual Cue's Partial mode draws it: what Type along has
      *  revealed (and the diagram's given inputs), the rest as wordless silhouettes; all of it once the code shows. */
@@ -444,7 +455,8 @@ export function setupCodePanel(): void {
         illustrations(){
             if(!selected)return [];
             renderStructurePane();
-            return drawnIllustrations.map(({id,title,rendered,host})=>({id,title,rendered,host}));
+            // The recipe first (it is drawn first), so a walk-through of it points at it, not at the illustration.
+            return [...(drawnRecipeIll?[drawnRecipeIll]:[]),...drawnIllustrations.map(({id,title,rendered,host})=>({id,title,rendered,host}))];
         },
         reveal(){
             const panel=document.getElementById('scene-dock-panel'),tab=document.querySelector<HTMLElement>('.dock-tab[data-dock-tab="code"]');
@@ -496,9 +508,16 @@ export function setupCodePanel(): void {
         }
         // The file's Algorithm Recipe first, over its illustration: the steps as a short cheat sheet to rebuild the code
         // from memory, drawn by the same renderer (a structure diagram in the file's `recipe`).
+        // Its own tools and Ask AI (hover an element, ✦ the whole), as an illustration's.
+        recipeUnask?.();recipeUnask=null;drawnRecipeIll=null;
         if(recipe){
             const box=document.createElement('section');box.className='code-recipe';
-            structPane.prepend(box);drawDiagram(box,recipe);
+            structPane.prepend(box);
+            const rendered=drawDiagram(box,recipe);
+            illustrationTools(box,recipe as unknown as Record<string,unknown>,null);
+            const title=`Algorithm Recipe: ${String(recipe.title??selected?.path??'')}`;
+            drawnRecipeIll={id:'recipe',title,rendered,host:box};
+            recipeUnask=enableStructureAsk(box,()=>selected?{rendered,place:{where:`${STRUCTURE_PLACE}, drawn first, above the illustration`,path:selected.path,title:String(recipe.title??''),recipe:true}}:null);
         }
         added.forEach((d,k)=>{
             const box=document.createElement('section');box.className='code-added-diagram';

@@ -59,3 +59,13 @@ def test_after_a_lesson_change_an_unnamed_request_is_about_the_lesson_now():
     assert 'moved to this lesson since the earlier turns:** those were in the lesson "Algorithm sketches"' in p
     assert "not the earlier topic" in p
     assert "moved to this lesson" not in build_system_prompt({"lessonTitle": "X", "runtime": {"movedFromLesson": "X"}})
+
+
+def test_a_recipe_on_screen_goes_in_whole_as_the_algorithm_recipe_beside_the_illustration():
+    recipe = {"items": [{"kind": "box", "id": "s0", "title": "Look for the partner"}], "caption": "Look first, then remember."}
+    p = _prompt({"visible": [{"where": "the Illustration tab", "path": "two_sum.py", "visible": True, "diagram": DIAGRAM},
+                             {"where": "the Illustration tab, above the illustration", "path": "two_sum.py", "visible": True,
+                              "diagram": recipe, "recipe": True}], "available": []})
+    assert "Algorithm Recipe on screen:** `two_sum.py`" in p and "## Algorithm Recipe" in p and "Look for the partner" in p
+    # The illustration still goes in as the structure diagram.
+    assert "Structure diagram on screen:** `two_sum.py`" in p and '"id":"lookup"' in p
