@@ -9,6 +9,7 @@ import { codeDerivations } from './derivations.js';
 import type { Json } from './kit.js';
 import { jumpGame } from './jump-scene.js';
 import { rainWater } from './rain-scene.js';
+import { longestSubstring, LONGEST_SUBSTRING } from './longest-substring-scene.js';
 
 // ── Concept graph: per scene, the problem, each version, and the idea each leap rests on. A leap joins two versions
 // through the idea that justifies it. ──
@@ -34,6 +35,11 @@ const PROBLEMS: { built: { scene: Json; files: Json[] }; graph: SceneGraph }[] =
     { built: rainWater, graph: { plan: TRAPPING_RAIN_WATER, problem: 'dsa.trapping-rain-water', label: 'Trapping Rain Water', definition: 'Bars of given heights, one unit wide; how much water stays between them after rain?',
         versions: ['Two scans per bar', 'Running maxima in two tables', 'One table and a running maximum', 'Two pointers'],
         uses: { 'dsa.prefix-sum': [1, 2], 'dsa.dynamic-programming': [1], 'dsa.two-pointers': [3] } } },
+    { built: longestSubstring, graph: { plan: LONGEST_SUBSTRING, problem: 'dsa.longest-substring-without-repeats', label: 'Longest Substring Without Repeating Characters', definition: 'Given a string, how long is the longest run of neighbouring characters in which no character appears twice?',
+        versions: ['Check every substring', 'Grow each start to its first repeat', 'Sliding window', 'Sliding window with a last-index map'],
+        uses: { 'dsa.sliding-window': [2, 3], 'dsa.hash-map': [3] },
+        techniques: { 'dsa.sliding-window': { label: 'Sliding Window', definition: 'A run of neighbouring items whose two edges only move forward, kept valid as it slides, so each item enters and leaves once.' },
+            'dsa.hash-map': { label: 'Hash Map', definition: 'A table from keys to values with constant-time lookup, used to remember where or how often something was seen.' } } } },
 ];
 for (const p of PROBLEMS) Object.assign(TECHNIQUES, p.graph.techniques ?? {});
 const GRAPHS = PROBLEMS.map((p, scene) => ({ ...p.graph, scene }));
