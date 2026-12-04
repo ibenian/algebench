@@ -6675,8 +6675,19 @@ body.cp-focus-mode #kg-layer { z-index: 9550; }   /* a graph opened from the sta
 .cp-visual-hint:hover:not(:disabled) { border-color: var(--accent-color); color: var(--accent-color); }
 .cp-visual-hint:disabled { opacity: .4; cursor: default; }
 .cp-visual-hint + .cp-visual-modes { margin-left: 0; }
-.cp-visual-host { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 14px 12px; }
+/* The structure, then the recipe, each folding away: one scroll. The empty note centres on the structure's own area. */
+.cp-visual-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; display: flex; flex-direction: column; }
+.cp-visual-stage { position: relative; flex: 1 0 auto; min-height: 120px; }
+.cp-visual-stage[hidden], .cp-recipe[hidden], .cp-visual-modes[hidden], .cp-visual-hint[hidden] { display: none !important; }
+.cp-visual-host { padding: 14px 12px; }
 .cp-visual-empty { position: absolute; inset: 50% 16px auto; transform: translateY(-50%); text-align: center; font-size: 13px; color: var(--muted-color); pointer-events: none; }
+/* A recipe alone: the dock button keeps to the right. */
+.cp-visual-modes[hidden] + .cp-visual-dock { margin-left: auto; }
+.cp-recipe { flex: none; }
+.cp-recipe + .cp-recipe { border-top: 1px solid var(--border-color); }
+.cp-recipe-head { padding: 6px 10px; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted-color); cursor: pointer; user-select: none; }
+.cp-recipe-head:hover { color: var(--text-color); }
+.cp-recipe-host { padding: 2px 12px 12px; }
 .cp-visual { position: relative; }
 .cp-tabs { display: inline-flex; gap: 2px; flex: none; }
 .cp-tab { font: inherit; font-size: inherit; font-weight: 600; text-transform: inherit; letter-spacing: inherit; padding: 1px 8px; border: 0; border-radius: 5px;

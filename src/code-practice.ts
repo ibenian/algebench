@@ -180,7 +180,7 @@ export function setupCodePractice(): void {
     if (!doc) return;
     const prefs = loadJson<{open?: boolean; coach?: boolean; hints?: boolean; speak?: boolean; height?: number; reportHeight?: number; reportFolded?: boolean; codeFolded?: boolean; docFolded?: boolean; focusReportHeight?: number; font?: number; focusFont?: number; hintLevel?: HintLevel; pairKey?: string;
         /** Visual Cue's presentation (never what is revealed): its tab, docked or not and how wide, and how much it shows. */
-        visualTab?: 'code' | 'visual'; visualDocked?: boolean; visualWidth?: number; visualMode?: VisualMode}>(VIEW_KEY, {});
+        visualTab?: 'code' | 'visual'; visualDocked?: boolean; visualWidth?: number; visualMode?: VisualMode; recipeFolded?: boolean; structureFolded?: boolean}>(VIEW_KEY, {});
     // Attempts live in IndexedDB (practice-store.ts), one per lesson and block; this session's are cached here.
     const store = createPracticeStore<Attempt>();
     const cache = new Map<string, Attempt>();
@@ -313,7 +313,20 @@ export function setupCodePractice(): void {
     const visualHost = el('div', 'cp-visual-host');
     const visualEmpty = el('div', 'cp-visual-empty');visualEmpty.hidden = true;
     visualEmpty.textContent = 'The structure appears here, a piece at a time, as your code builds it.';
-    visual.append(visualBar, visualHost, visualEmpty);
+    // The structure as revealed, then the code's Algorithm Recipe (its steps as a cheat sheet): each folds away (kept per
+    // viewer). The recipe is not revealed piece by piece.
+    const recipeBox = el('details', 'cp-recipe');recipeBox.hidden = true;recipeBox.open = !prefs.recipeFolded;
+    const recipeHead = el('summary', 'cp-recipe-head');recipeHead.textContent = 'Algorithm Recipe';
+    const recipeHost = el('div', 'cp-recipe-host');
+    recipeBox.append(recipeHead, recipeHost);
+    recipeBox.addEventListener('toggle', () => { prefs.recipeFolded = !recipeBox.open;savePrefs(); });
+    const visualStage = el('div', 'cp-visual-stage');visualStage.append(visualHost, visualEmpty);
+    const structBox = el('details', 'cp-recipe cp-structure-section');structBox.open = !prefs.structureFolded;
+    const structHead = el('summary', 'cp-recipe-head');structHead.textContent = 'Illustration';
+    structBox.append(structHead, visualStage);
+    structBox.addEventListener('toggle', () => { prefs.structureFolded = !structBox.open;savePrefs(); });
+    const visualScroll = el('div', 'cp-visual-scroll');visualScroll.append(structBox, recipeBox);
+    visual.append(visualBar, visualScroll);
     const visualSplit = el('div', 'cp-visual-split');visualSplit.hidden = true;visualSplit.setAttribute('role', 'separator');visualSplit.setAttribute('aria-orientation', 'vertical');
     visualSplit.setAttribute('aria-label', 'Resize Visual Cue');visualSplit.title = 'Drag to resize · double-click to reset';
     work.append(editor, visualSplit, visual);
@@ -1223,7 +1236,8 @@ export function setupCodePractice(): void {
         return v ? {diagram: v.json as Record<string, unknown>, ids: [...v.ids].slice(0, 1000), revealed: revealed.filter(id => v.ids.has(id)).slice(0, 1000)} : null;
     }
     const visualMode = (): VisualMode => prefs.visualMode === 'full' || prefs.visualMode === 'partial' ? prefs.visualMode : 'hidden';
-    const visualDocked = () => !!prefs.visualDocked;
+    // Docked unless the learner undocked it: an illustration shows beside the code from the start.
+    const visualDocked = () => prefs.visualDocked !== false;
     /** On screen now: focus mode, with its tab chosen or docked. */
     const visualSeen = () => !visual.hidden && !root.hidden && root.classList.contains('open') && !root.classList.contains('cp-code-folded');
     /** Lays out the tabs, the docked panel and the editor for the code now, and draws what is revealed (or all of it). */
@@ -1231,7 +1245,7 @@ export function setupCodePractice(): void {
         pinnedList.refresh();
         // Whatever shows here, the Code panel's Structure tab follows what is revealed while the code is hidden.
         window.dispatchEvent(new CustomEvent('algebench:structurereveal'));
-        const v = visualOf(), on = !!v && focused;
+        const v = visualOf(), on = !!(v || recipeOf()) && focused;
         const docked = on && visualDocked(), tab = on && !docked && prefs.visualTab === 'visual';
         root.classList.toggle('cp-has-visual', on);root.classList.toggle('cp-visual-docked', docked);root.classList.toggle('cp-visual-tab', tab);
         tabs.hidden = !on || docked;codeTitle.hidden = on && !docked;
@@ -1242,7 +1256,12 @@ export function setupCodePractice(): void {
         dockBtn.title = docked ? 'Undock: Visual Cue goes back to its tab beside your code' : 'Dock Visual Cue to the right of your code, both in view';
         dockBtn.setAttribute('aria-label', dockBtn.title);
         if (docked) work.style.setProperty('--cp-visual-w', prefs.visualWidth ? `${prefs.visualWidth}px` : '40%');
-        if (visual.hidden || !v) return;
+        if (visual.hidden) return;
+        paintRecipe();
+        // A recipe alone (no structure diagram): nothing to reveal, so no modes or hint.
+        visualModes.hidden = hintBtn.hidden = !v;
+        if (!v) { structBox.hidden = true;visualEmpty.hidden = true;return; }
+        structBox.hidden = false;
         const shown = visualMode() === 'full' || visualDone() ? 'all' as const : (attempt.revealed ?? []).filter(id => !pendingCues.has(id));
         const silhouettes = visualMode() === 'partial';
         // Visual Cue always animates a reveal: what the learner's code just added pops in.
@@ -1250,6 +1269,16 @@ export function setupCodePractice(): void {
         else discloseStructure(v.rendered, shown, silhouettes, {animate: true});
         visualEmpty.hidden = shown === 'all' || silhouettes || !v.rendered.drawn.every(e => e.classList.contains('sv-concealed'));
         paintHint();
+    }
+    /** The recipe of the code being typed, drawn once per file (the same renderer). */
+    const recipeOf = () => current?.file.recipe ?? null;
+    let drawnRecipe: unknown = null, recipeRendered: Rendered | null = null;
+    function paintRecipe() {
+        const r = recipeOf();
+        recipeBox.hidden = !r;
+        if (r === drawnRecipe) return;
+        drawnRecipe = r;recipeHost.replaceChildren();
+        recipeRendered = r ? renderStructure(recipeHost, r, {showProblems: false}) : null;
     }
     /** The element a hint would show: the coach's last named next, when it is still to be revealed. */
     const hintTarget = () => {
@@ -1282,11 +1311,18 @@ export function setupCodePractice(): void {
     // Cue is on screen, else only that there is one for the code being typed.
     const VISUAL_PLACE = 'Visual Cue, in Type along\'s focus mode';
     enableStructureAsk(visualHost, () => vis && current ? {rendered: vis.rendered, place: {where: VISUAL_PLACE, path: current.file.path}} : null);
+    const RECIPE_PLACE = `${VISUAL_PLACE}, its Algorithm Recipe under the diagram`;
+    enableStructureAsk(recipeHost, () => recipeRendered && current ? {rendered: recipeRendered, place: {where: RECIPE_PLACE, path: current.file.path, title: String(recipeOf()?.title ?? ''), recipe: true}} : null);
+    registerStructureSurface('type-along-recipe', () => {
+        const r = recipeOf();
+        if (!r || !current || root.hidden) return null;
+        return {where: RECIPE_PLACE, path: current.file.path, title: String(r.title ?? ''), recipe: true, visible: focused && visualSeen() && recipeBox.open, diagram: r};
+    });
     registerStructureSurface('type-along', () => {
         const v = visualOf();
         if (!v || !current || root.hidden) return null;
         const revealed = [...new Set([...v.given, ...(attempt.revealed ?? []).filter(id => !pendingCues.has(id))])];
-        return {where: VISUAL_PLACE, path: current.file.path, visible: focused && visualSeen(), diagram: v.json, revealed, mode: visualDone() ? 'full' : visualMode()};
+        return {where: VISUAL_PLACE, path: current.file.path, visible: focused && visualSeen() && structBox.open, diagram: v.json, revealed, mode: visualDone() ? 'full' : visualMode()};
     });
     // The Code panel's Structure tab, while the code is hidden, shows what this attempt has revealed (no more).
     setStructureReveal(path => current && current.file.path === path ? visualDone() ? 'all' : (attempt.revealed ?? []).filter(id => !pendingCues.has(id)) : null);

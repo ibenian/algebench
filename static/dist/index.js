@@ -58463,7 +58463,31 @@ function setupCodePractice() {
 	const visualEmpty = el("div", "cp-visual-empty");
 	visualEmpty.hidden = true;
 	visualEmpty.textContent = "The structure appears here, a piece at a time, as your code builds it.";
-	visual.append(visualBar, visualHost, visualEmpty);
+	const recipeBox = el("details", "cp-recipe");
+	recipeBox.hidden = true;
+	recipeBox.open = !prefs.recipeFolded;
+	const recipeHead = el("summary", "cp-recipe-head");
+	recipeHead.textContent = "Algorithm Recipe";
+	const recipeHost = el("div", "cp-recipe-host");
+	recipeBox.append(recipeHead, recipeHost);
+	recipeBox.addEventListener("toggle", () => {
+		prefs.recipeFolded = !recipeBox.open;
+		savePrefs();
+	});
+	const visualStage = el("div", "cp-visual-stage");
+	visualStage.append(visualHost, visualEmpty);
+	const structBox = el("details", "cp-recipe cp-structure-section");
+	structBox.open = !prefs.structureFolded;
+	const structHead = el("summary", "cp-recipe-head");
+	structHead.textContent = "Illustration";
+	structBox.append(structHead, visualStage);
+	structBox.addEventListener("toggle", () => {
+		prefs.structureFolded = !structBox.open;
+		savePrefs();
+	});
+	const visualScroll = el("div", "cp-visual-scroll");
+	visualScroll.append(structBox, recipeBox);
+	visual.append(visualBar, visualScroll);
 	const visualSplit = el("div", "cp-visual-split");
 	visualSplit.hidden = true;
 	visualSplit.setAttribute("role", "separator");
@@ -59695,14 +59719,14 @@ function setupCodePractice() {
 		} : null;
 	}
 	const visualMode = () => prefs.visualMode === "full" || prefs.visualMode === "partial" ? prefs.visualMode : "hidden";
-	const visualDocked = () => !!prefs.visualDocked;
+	const visualDocked = () => prefs.visualDocked !== false;
 	/** On screen now: focus mode, with its tab chosen or docked. */
 	const visualSeen = () => !visual.hidden && !root.hidden && root.classList.contains("open") && !root.classList.contains("cp-code-folded");
 	/** Lays out the tabs, the docked panel and the editor for the code now, and draws what is revealed (or all of it). */
 	function paintVisual() {
 		pinnedList.refresh();
 		window.dispatchEvent(new CustomEvent("algebench:structurereveal"));
-		const v = visualOf(), on = !!v && focused;
+		const v = visualOf(), on = !!(v || recipeOf()) && focused;
 		const docked = on && visualDocked(), tab = on && !docked && prefs.visualTab === "visual";
 		root.classList.toggle("cp-has-visual", on);
 		root.classList.toggle("cp-visual-docked", docked);
@@ -59719,7 +59743,15 @@ function setupCodePractice() {
 		dockBtn.title = docked ? "Undock: Visual Cue goes back to its tab beside your code" : "Dock Visual Cue to the right of your code, both in view";
 		dockBtn.setAttribute("aria-label", dockBtn.title);
 		if (docked) work.style.setProperty("--cp-visual-w", prefs.visualWidth ? `${prefs.visualWidth}px` : "40%");
-		if (visual.hidden || !v) return;
+		if (visual.hidden) return;
+		paintRecipe();
+		visualModes.hidden = hintBtn.hidden = !v;
+		if (!v) {
+			structBox.hidden = true;
+			visualEmpty.hidden = true;
+			return;
+		}
+		structBox.hidden = false;
 		const shown = visualMode() === "full" || visualDone() ? "all" : (attempt.revealed ?? []).filter((id) => !pendingCues.has(id));
 		const silhouettes = visualMode() === "partial";
 		if (!v.rendered) v.rendered = renderStructure(visualHost, v.json, {
@@ -59730,6 +59762,17 @@ function setupCodePractice() {
 		else discloseStructure(v.rendered, shown, silhouettes, { animate: true });
 		visualEmpty.hidden = shown === "all" || silhouettes || !v.rendered.drawn.every((e) => e.classList.contains("sv-concealed"));
 		paintHint();
+	}
+	/** The recipe of the code being typed, drawn once per file (the same renderer). */
+	const recipeOf = () => current?.file.recipe ?? null;
+	let drawnRecipe = null, recipeRendered = null;
+	function paintRecipe() {
+		const r = recipeOf();
+		recipeBox.hidden = !r;
+		if (r === drawnRecipe) return;
+		drawnRecipe = r;
+		recipeHost.replaceChildren();
+		recipeRendered = r ? renderStructure(recipeHost, r, { showProblems: false }) : null;
 	}
 	/** The element a hint would show: the coach's last named next, when it is still to be revealed. */
 	const hintTarget = () => {
@@ -59769,6 +59812,28 @@ function setupCodePractice() {
 			path: current.file.path
 		}
 	} : null);
+	const RECIPE_PLACE = `${VISUAL_PLACE}, its Algorithm Recipe under the diagram`;
+	enableStructureAsk(recipeHost, () => recipeRendered && current ? {
+		rendered: recipeRendered,
+		place: {
+			where: RECIPE_PLACE,
+			path: current.file.path,
+			title: String(recipeOf()?.title ?? ""),
+			recipe: true
+		}
+	} : null);
+	registerStructureSurface("type-along-recipe", () => {
+		const r = recipeOf();
+		if (!r || !current || root.hidden) return null;
+		return {
+			where: RECIPE_PLACE,
+			path: current.file.path,
+			title: String(r.title ?? ""),
+			recipe: true,
+			visible: focused && visualSeen() && recipeBox.open,
+			diagram: r
+		};
+	});
 	registerStructureSurface("type-along", () => {
 		const v = visualOf();
 		if (!v || !current || root.hidden) return null;
@@ -59776,7 +59841,7 @@ function setupCodePractice() {
 		return {
 			where: VISUAL_PLACE,
 			path: current.file.path,
-			visible: focused && visualSeen(),
+			visible: focused && visualSeen() && structBox.open,
 			diagram: v.json,
 			revealed,
 			mode: visualDone() ? "full" : visualMode()

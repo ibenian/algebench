@@ -860,8 +860,8 @@ def structure_section(structure):
     if not isinstance(structure, dict):
         return None
     state, blocks = [], []
-    # Up to three: the illustration, the recipe drawn above it, and Visual Cue's.
-    for s in [x for x in (structure.get('visible') or []) if isinstance(x, dict)][:3]:
+    # Up to four: the Code panel's illustration and the recipe drawn above it, and Type along's (Visual Cue and its recipe).
+    for s in [x for x in (structure.get('visible') or []) if isinstance(x, dict)][:4]:
         path, where = str(s.get('path') or '')[:200], str(s.get('where') or 'the Code panel')[:120]
         diagram = json.dumps(s.get('diagram'), ensure_ascii=False, separators=(',', ':'))[:STRUCTURE_MAX_CHARS]
         if s.get('recipe'):
