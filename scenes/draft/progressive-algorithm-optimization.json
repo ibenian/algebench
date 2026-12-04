@@ -12153,7 +12153,7 @@
           }
         ]
       },
-      "markdown": "# Jump Game\n\n**Conceptual leaps: 3.** From the base solution (O(2ⁿ) time, O(n) space) to the final version (O(n) time, O(1) space), one leap per step:\n\n1. **The answer from an index depends only on the index, so keep it.** Only n different answers exist, one per index. Keep each in good[i] and fill the table from the right, starting with good[n − 1] = True: every landing is decided before it is needed, so each call becomes a lookup and the body of the function becomes the body of a loop over i. *Cost:* Time O(2ⁿ) in the worst case → O(n²): n entries, each from at most n − 1 lookups. Space stays O(n): a table instead of a stack of calls.\n2. **Only the nearest good index matters, so one number replaces the table.** Keep goal, the leftmost index from which the end can be reached, starting at n − 1. Walk i from n − 2 down to 0: if i + nums[i] >= goal, i is good, and it becomes the new goal. The answer is goal == 0. No table and no inner loop. *Cost:* Time O(n²) → O(n): one comparison per index. Space O(n) → O(1): one number.\n3. **The indices reachable from 0 are an unbroken run, so carry its end from the left.** Carry reach, the farthest index reachable so far, and walk i from 0: if i > reach, nothing lands on i and nothing lands past it, so the answer is False; otherwise reach = max(reach, i + nums[i]). The same fact makes each layer of Jump Game II an unbroken run. *Cost:* Same order, O(n) time and O(1) space; but it reads from the left, stops at the first index it cannot reach, and ends with reach, the number Jump Game II builds on.\n\n**Problem:** You start on index 0 of `nums`. `nums[i]` is the **longest** jump allowed from index i: any shorter jump is allowed too, and a 0 allows none. **Can the last index be reached?**\n\n**Example:** nums = [3, 2, 1, 0, 3, 0, 1, 1] → False. Indices 0 to 3 all land no farther than 3, and nums[3] is 0: a trap. Change one number, nums[2] = 2, and index 2 jumps over the trap: [3, 2, 2, 0, 3, 0, 1, 1] → True.\n\nThis scene comes first, and Jump Game II follows it: there the last index can always be reached, and the question is how few jumps it takes. The last leap here, **the indices reachable from 0 are an unbroken run**, is the same fact Jump Game II's third leap rests on: each of its layers is an unbroken run.\n\n## How this scene works\n\nAs in the other scenes, it starts from a solution that is plainly correct and slow, and each step after it is one conceptual leap.\n\n| Step | Version | Time | Space |\n|---|---|---|---|\n| Prep | where one jump can land | | |\n| Base solution | recursion: try every jump | O(2ⁿ) | O(n) |\n| Leap 1 | a table of good indices, filled from the right | O(n²) | O(n) |\n| Leap 2 | the leftmost good index, goal | O(n) | O(1) |\n| Leap 3 | the farthest reach, from the left | O(n) | O(1) |\n| Compare and reflect | base against final | | |\n\nEach leap step opens with what to look at in the version you just ran, **the question**, and then the **key points**. Stop on the question and try it yourself first; the tutor gives hints one at a time.\n\nThe bars above `nums` are the jumps: index i's bar runs from i to its farthest landing (a pink square for a 0). A gold upright line marks `goal` in leap 2 and the end of the reachable run in leap 3. In the `good` row, 1 stands for True and 0 for False.\n\n## The base solution\n\nFrom index i, the end can be reached if i is the last index, or if it can be reached from some landing of i. The recursion `can_reach(nums, i)` tries every landing in turn and asks the same question of it, stopping at the first True. Nothing is kept, so an index is asked about once for every way of landing on it.\n\n**What the base solution costs.** 8 calls for 8 indices: before the trap the counts double, 1, 1, 2, 4. When the answer is False every path is tried, so in the worst case the calls double with each index: O(2ⁿ) time, and O(n) space for the calls in progress. The farthest reach takes 5 steps here, stopping at the first index it cannot reach.",
+      "markdown": "# Jump Game\n\n**Conceptual leaps: 3.** From the base solution (O(2ⁿ) time, O(n) space) to the final version (O(n) time, O(1) space), one leap per step:\n\n1. **The answer from an index depends only on the index, so keep it.** Only n different answers exist, one per index. Keep each in good[i] and fill the table from the right, starting with good[n − 1] = True: every landing is decided before it is needed, so each call becomes a lookup and the body of the function becomes the body of a loop over i. *Cost:* Time O(2ⁿ) in the worst case → O(n²): n entries, each from at most n − 1 lookups. Space stays O(n): a table instead of a stack of calls.\n2. **Only the nearest good index matters, so one number replaces the table.** Keep goal, the leftmost index from which the end can be reached, starting at n − 1. Walk i from n − 2 down to 0: if i + nums[i] >= goal, i is good, and it becomes the new goal. The answer is goal == 0. No table and no inner loop. *Cost:* Time O(n²) → O(n): one comparison per index. Space O(n) → O(1): one number.\n3. **The indices reachable from 0 are an unbroken run, so carry its end from the left.** Carry reach, the farthest index reachable so far, and walk i from 0: if i > reach, nothing lands on i and nothing lands past it, so the answer is False; otherwise reach = max(reach, i + nums[i]). The same fact makes each layer of Jump Game II an unbroken run. *Cost:* Same order, O(n) time and O(1) space; but it reads from the left, stops at the first index it cannot reach, and ends with reach, the number Jump Game II builds on.\n\n**Problem:** You start on index 0 of `nums`. `nums[i]` is the **longest** jump allowed from index i: any shorter jump is allowed too, and a 0 allows none. **Can the last index be reached?**\n\n**Example:** nums = [3, 2, 1, 0, 3, 0, 1, 1] → False. Indices 0 to 3 all land no farther than 3, and nums[3] is 0: a trap. Change one number, nums[2] = 2, and index 2 jumps over the trap: [3, 2, 2, 0, 3, 0, 1, 1] → True.\n\nThis scene comes first, and Jump Game II follows it: there the last index can always be reached, and the question is how few jumps it takes. The last leap here, **the indices reachable from 0 are an unbroken run**, is the same fact Jump Game II's third leap rests on: each of its layers is an unbroken run.\n\n## How this scene works\n\nAs in the other scenes, it starts from a solution that is plainly correct and slow, and each step after it is one conceptual leap.\n\n| Step | Version | Time | Space |\n|---|---|---|---|\n| Prep | where one jump can land | | |\n| Base solution | recursion: try every jump | O(2ⁿ) | O(n) |\n| Leap 1 | a table of good indices, filled from the right | O(n²) | O(n) |\n| Leap 2 | the leftmost good index, goal | O(n) | O(1) |\n| Leap 3 | the farthest reach, from the left | O(n) | O(1) |\n| Compare and reflect | base against final | | |\n\nEach leap step opens with what to look at in the version you just ran, **the question**, and then the **key points**. Stop on the question and try it yourself first; the tutor gives hints one at a time.\n\nThe chart above `nums` shows the jumps: one lane per index i, its bar running from i to its farthest landing over the same indices as the cells below (a pink square for a 0: no jump). A bar turns gold while its index is the one being worked on. A gold upright line marks `goal` in leap 2 and the end of the reachable run in leap 3. In the `good` row, 1 stands for True and 0 for False.\n\n## The base solution\n\nFrom index i, the end can be reached if i is the last index, or if it can be reached from some landing of i. The recursion `can_reach(nums, i)` tries every landing in turn and asks the same question of it, stopping at the first True. Nothing is kept, so an index is asked about once for every way of landing on it.\n\n**What the base solution costs.** 8 calls for 8 indices: before the trap the counts double, 1, 1, 2, 4. When the answer is False every path is tried, so in the worst case the calls double with each index: O(2ⁿ) time, and O(n) space for the calls in progress. The farthest reach takes 5 steps here, stopping at the first index it cannot reach.",
       "prompt": "A Progressive Algorithm Optimization scene on Jump Game: 3 conceptual leaps from recursion that tries every jump (O(2ⁿ) time, O(n) space), through a table of good indices filled from the right (O(n²)) and the leftmost good index (O(n), O(1)), to the farthest reach from the left (O(n) time, O(1) space), which rests on the indices reachable from 0 forming an unbroken run. That fact is also what Jump Game II, the next scene, rests on. The steps are: a prep step, the base solution, one step per leap (each opens with the question and the key points, then runs the improved code), and a closing compare-and-reflect step. The aim is that the learner could have found each improvement: prefer questions to explanations, give hints one level at a time, and separate what was observed on these numbers from what is always true (and why). Follow the instructions of the step on screen.",
       "elements": [
         {
@@ -12185,186 +12185,39 @@
           },
           "add": [
             {
-              "id": "span-0",
-              "type": "animated_polygon",
-              "vertices": [
-                ["-4.62", "1.75", "0"],
-                ["-0.3299999999999993", "1.75", "0"],
-                ["-0.3299999999999993", "1.8900000000000001", "0"],
-                ["-4.62", "1.8900000000000001", "0"]
+              "id": "jumps",
+              "type": "chart",
+              "origin": [-5.175, 2.45, 0],
+              "size": [10.8, 3.15],
+              "xDomain": [-0.5, 7.5],
+              "yDomain": [-0.5, 6.5],
+              "grid": false,
+              "axes": [
+                {"ticks": 8, "title": "lands on index"},
+                {"ticks": 7, "title": "jump from", "labelExpr": "concat('i = ', 6 - value)"}
               ],
-              "color": "#77bfae",
-              "opacity": 0.4,
-              "thickness": 0.2
-            },
-            {
-              "id": "span-on-0",
-              "type": "animated_polygon",
-              "vertices": [
-                ["-4.62", "1.73", "0"],
-                ["((0 == dataTable('prep_landings', frame, 'i')) ? -0.3299999999999993 : -4.62)", "1.73", "0"],
-                ["((0 == dataTable('prep_landings', frame, 'i')) ? -0.3299999999999993 : -4.62)", "1.9100000000000001", "0"],
-                ["-4.62", "1.9100000000000001", "0"]
-              ],
-              "color": "#77bfae",
-              "opacity": 0.95,
-              "thickness": 0.24000000000000002
-            },
-            {
-              "id": "span-1",
-              "type": "animated_polygon",
-              "vertices": [
-                ["-3.27", "2.2", "0"],
-                ["-0.3299999999999993", "2.2", "0"],
-                ["-0.3299999999999993", "2.3400000000000003", "0"],
-                ["-3.27", "2.3400000000000003", "0"]
-              ],
-              "color": "#77bfae",
-              "opacity": 0.4,
-              "thickness": 0.2
-            },
-            {
-              "id": "span-on-1",
-              "type": "animated_polygon",
-              "vertices": [
-                ["-3.27", "2.18", "0"],
-                ["((1 == dataTable('prep_landings', frame, 'i')) ? -0.3299999999999993 : -3.27)", "2.18", "0"],
-                ["((1 == dataTable('prep_landings', frame, 'i')) ? -0.3299999999999993 : -3.27)", "2.3600000000000003", "0"],
-                ["-3.27", "2.3600000000000003", "0"]
-              ],
-              "color": "#77bfae",
-              "opacity": 0.95,
-              "thickness": 0.24000000000000002
-            },
-            {
-              "id": "span-2",
-              "type": "animated_polygon",
-              "vertices": [
-                ["-1.92", "2.65", "0"],
-                ["-0.3299999999999993", "2.65", "0"],
-                ["-0.3299999999999993", "2.79", "0"],
-                ["-1.92", "2.79", "0"]
-              ],
-              "color": "#77bfae",
-              "opacity": 0.4,
-              "thickness": 0.2
-            },
-            {
-              "id": "span-on-2",
-              "type": "animated_polygon",
-              "vertices": [
-                ["-1.92", "2.63", "0"],
-                ["((2 == dataTable('prep_landings', frame, 'i')) ? -0.3299999999999993 : -1.92)", "2.63", "0"],
-                ["((2 == dataTable('prep_landings', frame, 'i')) ? -0.3299999999999993 : -1.92)", "2.81", "0"],
-                ["-1.92", "2.81", "0"]
-              ],
-              "color": "#77bfae",
-              "opacity": 0.95,
-              "thickness": 0.24000000000000002
-            },
-            {
-              "id": "span-3",
-              "type": "animated_polygon",
-              "vertices": [
-                ["-0.5699999999999993", "3.1", "0"],
-                ["-0.3299999999999993", "3.1", "0"],
-                ["-0.3299999999999993", "3.24", "0"],
-                ["-0.5699999999999993", "3.24", "0"]
-              ],
-              "color": "#e67db0",
-              "opacity": 0.4,
-              "thickness": 0.2
-            },
-            {
-              "id": "span-on-3",
-              "type": "animated_polygon",
-              "vertices": [
-                ["-0.5699999999999993", "3.08", "0"],
-                ["((3 == dataTable('prep_landings', frame, 'i')) ? -0.3299999999999993 : -0.5699999999999993)", "3.08", "0"],
-                ["((3 == dataTable('prep_landings', frame, 'i')) ? -0.3299999999999993 : -0.5699999999999993)", "3.2600000000000002", "0"],
-                ["-0.5699999999999993", "3.2600000000000002", "0"]
-              ],
-              "color": "#e67db0",
-              "opacity": 0.95,
-              "thickness": 0.24000000000000002
-            },
-            {
-              "id": "span-4",
-              "type": "animated_polygon",
-              "vertices": [
-                ["0.7800000000000004", "3.55", "0"],
-                ["5.070000000000001", "3.55", "0"],
-                ["5.070000000000001", "3.69", "0"],
-                ["0.7800000000000004", "3.69", "0"]
-              ],
-              "color": "#77bfae",
-              "opacity": 0.4,
-              "thickness": 0.2
-            },
-            {
-              "id": "span-on-4",
-              "type": "animated_polygon",
-              "vertices": [
-                ["0.7800000000000004", "3.53", "0"],
-                ["((4 == dataTable('prep_landings', frame, 'i')) ? 5.070000000000001 : 0.7800000000000004)", "3.53", "0"],
-                ["((4 == dataTable('prep_landings', frame, 'i')) ? 5.070000000000001 : 0.7800000000000004)", "3.71", "0"],
-                ["0.7800000000000004", "3.71", "0"]
-              ],
-              "color": "#77bfae",
-              "opacity": 0.95,
-              "thickness": 0.24000000000000002
-            },
-            {
-              "id": "span-5",
-              "type": "animated_polygon",
-              "vertices": [
-                ["2.13", "4", "0"],
-                ["2.37", "4", "0"],
-                ["2.37", "4.14", "0"],
-                ["2.13", "4.14", "0"]
-              ],
-              "color": "#e67db0",
-              "opacity": 0.4,
-              "thickness": 0.2
-            },
-            {
-              "id": "span-on-5",
-              "type": "animated_polygon",
-              "vertices": [
-                ["2.13", "3.98", "0"],
-                ["((5 == dataTable('prep_landings', frame, 'i')) ? 2.37 : 2.13)", "3.98", "0"],
-                ["((5 == dataTable('prep_landings', frame, 'i')) ? 2.37 : 2.13)", "4.159999999999999", "0"],
-                ["2.13", "4.159999999999999", "0"]
-              ],
-              "color": "#e67db0",
-              "opacity": 0.95,
-              "thickness": 0.24000000000000002
-            },
-            {
-              "id": "span-6",
-              "type": "animated_polygon",
-              "vertices": [
-                ["3.4800000000000013", "4.45", "0"],
-                ["5.070000000000001", "4.45", "0"],
-                ["5.070000000000001", "4.59", "0"],
-                ["3.4800000000000013", "4.59", "0"]
-              ],
-              "color": "#77bfae",
-              "opacity": 0.4,
-              "thickness": 0.2
-            },
-            {
-              "id": "span-on-6",
-              "type": "animated_polygon",
-              "vertices": [
-                ["3.4800000000000013", "4.430000000000001", "0"],
-                ["((6 == dataTable('prep_landings', frame, 'i')) ? 5.070000000000001 : 3.4800000000000013)", "4.430000000000001", "0"],
-                ["((6 == dataTable('prep_landings', frame, 'i')) ? 5.070000000000001 : 3.4800000000000013)", "4.609999999999999", "0"],
-                ["3.4800000000000013", "4.609999999999999", "0"]
-              ],
-              "color": "#77bfae",
-              "opacity": 0.95,
-              "thickness": 0.24000000000000002
+              "intervals": [
+                {
+                  "label": "i .. i + nums[i]",
+                  "color": "#77bfae",
+                  "opacity": 0.85,
+                  "thickness": 0.5,
+                  "start": [-0.15, 0.85, 1.85, 3.85, 5.85],
+                  "end": [3.15, 3.15, 3.15, 7.15, 7.15],
+                  "lane": [6, 5, 4, 2, 0],
+                  "highlightExpr": "(i == 0 and (0 == dataTable('prep_landings', frame, 'i'))) or (i == 1 and (1 == dataTable('prep_landings', frame, 'i'))) or (i == 2 and (2 == dataTable('prep_landings', frame, 'i'))) or (i == 3 and (4 == dataTable('prep_landings', frame, 'i'))) or (i == 4 and (6 == dataTable('prep_landings', frame, 'i')))"
+                },
+                {
+                  "label": "0: no jump",
+                  "color": "#e67db0",
+                  "opacity": 0.85,
+                  "thickness": 0.5,
+                  "start": [2.85, 4.85],
+                  "end": [3.15, 5.15],
+                  "lane": [3, 1],
+                  "highlightExpr": "(i == 0 and (3 == dataTable('prep_landings', frame, 'i'))) or (i == 1 and (5 == dataTable('prep_landings', frame, 'i')))"
+                }
+              ]
             },
             {
               "id": "nums",
@@ -12426,186 +12279,39 @@
           ],
           "add": [
             {
-              "id": "span-0",
-              "type": "animated_polygon",
-              "vertices": [
-                ["-4.62", "1.75", "0"],
-                ["-0.3299999999999993", "1.75", "0"],
-                ["-0.3299999999999993", "1.8900000000000001", "0"],
-                ["-4.62", "1.8900000000000001", "0"]
+              "id": "jumps",
+              "type": "chart",
+              "origin": [-5.175, 2.45, 0],
+              "size": [10.8, 3.15],
+              "xDomain": [-0.5, 7.5],
+              "yDomain": [-0.5, 6.5],
+              "grid": false,
+              "axes": [
+                {"ticks": 8, "title": "lands on index"},
+                {"ticks": 7, "title": "jump from", "labelExpr": "concat('i = ', 6 - value)"}
               ],
-              "color": "#77bfae",
-              "opacity": 0.4,
-              "thickness": 0.2
-            },
-            {
-              "id": "span-on-0",
-              "type": "animated_polygon",
-              "vertices": [
-                ["-4.62", "1.73", "0"],
-                ["((0 == dataTable('base', frame, 'i')) ? -0.3299999999999993 : -4.62)", "1.73", "0"],
-                ["((0 == dataTable('base', frame, 'i')) ? -0.3299999999999993 : -4.62)", "1.9100000000000001", "0"],
-                ["-4.62", "1.9100000000000001", "0"]
-              ],
-              "color": "#77bfae",
-              "opacity": 0.95,
-              "thickness": 0.24000000000000002
-            },
-            {
-              "id": "span-1",
-              "type": "animated_polygon",
-              "vertices": [
-                ["-3.27", "2.2", "0"],
-                ["-0.3299999999999993", "2.2", "0"],
-                ["-0.3299999999999993", "2.3400000000000003", "0"],
-                ["-3.27", "2.3400000000000003", "0"]
-              ],
-              "color": "#77bfae",
-              "opacity": 0.4,
-              "thickness": 0.2
-            },
-            {
-              "id": "span-on-1",
-              "type": "animated_polygon",
-              "vertices": [
-                ["-3.27", "2.18", "0"],
-                ["((1 == dataTable('base', frame, 'i')) ? -0.3299999999999993 : -3.27)", "2.18", "0"],
-                ["((1 == dataTable('base', frame, 'i')) ? -0.3299999999999993 : -3.27)", "2.3600000000000003", "0"],
-                ["-3.27", "2.3600000000000003", "0"]
-              ],
-              "color": "#77bfae",
-              "opacity": 0.95,
-              "thickness": 0.24000000000000002
-            },
-            {
-              "id": "span-2",
-              "type": "animated_polygon",
-              "vertices": [
-                ["-1.92", "2.65", "0"],
-                ["-0.3299999999999993", "2.65", "0"],
-                ["-0.3299999999999993", "2.79", "0"],
-                ["-1.92", "2.79", "0"]
-              ],
-              "color": "#77bfae",
-              "opacity": 0.4,
-              "thickness": 0.2
-            },
-            {
-              "id": "span-on-2",
-              "type": "animated_polygon",
-              "vertices": [
-                ["-1.92", "2.63", "0"],
-                ["((2 == dataTable('base', frame, 'i')) ? -0.3299999999999993 : -1.92)", "2.63", "0"],
-                ["((2 == dataTable('base', frame, 'i')) ? -0.3299999999999993 : -1.92)", "2.81", "0"],
-                ["-1.92", "2.81", "0"]
-              ],
-              "color": "#77bfae",
-              "opacity": 0.95,
-              "thickness": 0.24000000000000002
-            },
-            {
-              "id": "span-3",
-              "type": "animated_polygon",
-              "vertices": [
-                ["-0.5699999999999993", "3.1", "0"],
-                ["-0.3299999999999993", "3.1", "0"],
-                ["-0.3299999999999993", "3.24", "0"],
-                ["-0.5699999999999993", "3.24", "0"]
-              ],
-              "color": "#e67db0",
-              "opacity": 0.4,
-              "thickness": 0.2
-            },
-            {
-              "id": "span-on-3",
-              "type": "animated_polygon",
-              "vertices": [
-                ["-0.5699999999999993", "3.08", "0"],
-                ["((3 == dataTable('base', frame, 'i')) ? -0.3299999999999993 : -0.5699999999999993)", "3.08", "0"],
-                ["((3 == dataTable('base', frame, 'i')) ? -0.3299999999999993 : -0.5699999999999993)", "3.2600000000000002", "0"],
-                ["-0.5699999999999993", "3.2600000000000002", "0"]
-              ],
-              "color": "#e67db0",
-              "opacity": 0.95,
-              "thickness": 0.24000000000000002
-            },
-            {
-              "id": "span-4",
-              "type": "animated_polygon",
-              "vertices": [
-                ["0.7800000000000004", "3.55", "0"],
-                ["5.070000000000001", "3.55", "0"],
-                ["5.070000000000001", "3.69", "0"],
-                ["0.7800000000000004", "3.69", "0"]
-              ],
-              "color": "#77bfae",
-              "opacity": 0.4,
-              "thickness": 0.2
-            },
-            {
-              "id": "span-on-4",
-              "type": "animated_polygon",
-              "vertices": [
-                ["0.7800000000000004", "3.53", "0"],
-                ["((4 == dataTable('base', frame, 'i')) ? 5.070000000000001 : 0.7800000000000004)", "3.53", "0"],
-                ["((4 == dataTable('base', frame, 'i')) ? 5.070000000000001 : 0.7800000000000004)", "3.71", "0"],
-                ["0.7800000000000004", "3.71", "0"]
-              ],
-              "color": "#77bfae",
-              "opacity": 0.95,
-              "thickness": 0.24000000000000002
-            },
-            {
-              "id": "span-5",
-              "type": "animated_polygon",
-              "vertices": [
-                ["2.13", "4", "0"],
-                ["2.37", "4", "0"],
-                ["2.37", "4.14", "0"],
-                ["2.13", "4.14", "0"]
-              ],
-              "color": "#e67db0",
-              "opacity": 0.4,
-              "thickness": 0.2
-            },
-            {
-              "id": "span-on-5",
-              "type": "animated_polygon",
-              "vertices": [
-                ["2.13", "3.98", "0"],
-                ["((5 == dataTable('base', frame, 'i')) ? 2.37 : 2.13)", "3.98", "0"],
-                ["((5 == dataTable('base', frame, 'i')) ? 2.37 : 2.13)", "4.159999999999999", "0"],
-                ["2.13", "4.159999999999999", "0"]
-              ],
-              "color": "#e67db0",
-              "opacity": 0.95,
-              "thickness": 0.24000000000000002
-            },
-            {
-              "id": "span-6",
-              "type": "animated_polygon",
-              "vertices": [
-                ["3.4800000000000013", "4.45", "0"],
-                ["5.070000000000001", "4.45", "0"],
-                ["5.070000000000001", "4.59", "0"],
-                ["3.4800000000000013", "4.59", "0"]
-              ],
-              "color": "#77bfae",
-              "opacity": 0.4,
-              "thickness": 0.2
-            },
-            {
-              "id": "span-on-6",
-              "type": "animated_polygon",
-              "vertices": [
-                ["3.4800000000000013", "4.430000000000001", "0"],
-                ["((6 == dataTable('base', frame, 'i')) ? 5.070000000000001 : 3.4800000000000013)", "4.430000000000001", "0"],
-                ["((6 == dataTable('base', frame, 'i')) ? 5.070000000000001 : 3.4800000000000013)", "4.609999999999999", "0"],
-                ["3.4800000000000013", "4.609999999999999", "0"]
-              ],
-              "color": "#77bfae",
-              "opacity": 0.95,
-              "thickness": 0.24000000000000002
+              "intervals": [
+                {
+                  "label": "i .. i + nums[i]",
+                  "color": "#77bfae",
+                  "opacity": 0.85,
+                  "thickness": 0.5,
+                  "start": [-0.15, 0.85, 1.85, 3.85, 5.85],
+                  "end": [3.15, 3.15, 3.15, 7.15, 7.15],
+                  "lane": [6, 5, 4, 2, 0],
+                  "highlightExpr": "(i == 0 and (0 == dataTable('base', frame, 'i'))) or (i == 1 and (1 == dataTable('base', frame, 'i'))) or (i == 2 and (2 == dataTable('base', frame, 'i'))) or (i == 3 and (4 == dataTable('base', frame, 'i'))) or (i == 4 and (6 == dataTable('base', frame, 'i')))"
+                },
+                {
+                  "label": "0: no jump",
+                  "color": "#e67db0",
+                  "opacity": 0.85,
+                  "thickness": 0.5,
+                  "start": [2.85, 4.85],
+                  "end": [3.15, 5.15],
+                  "lane": [3, 1],
+                  "highlightExpr": "(i == 0 and (3 == dataTable('base', frame, 'i'))) or (i == 1 and (5 == dataTable('base', frame, 'i')))"
+                }
+              ]
             },
             {
               "id": "nums",
@@ -12713,186 +12419,39 @@
               "textExpr": "dataTable('leap_1', frame, 'keyText')"
             },
             {
-              "id": "span-0",
-              "type": "animated_polygon",
-              "vertices": [
-                ["-4.62", "1.75", "0"],
-                ["-0.3299999999999993", "1.75", "0"],
-                ["-0.3299999999999993", "1.8900000000000001", "0"],
-                ["-4.62", "1.8900000000000001", "0"]
+              "id": "jumps",
+              "type": "chart",
+              "origin": [-5.175, 2.45, 0],
+              "size": [10.8, 3.15],
+              "xDomain": [-0.5, 7.5],
+              "yDomain": [-0.5, 6.5],
+              "grid": false,
+              "axes": [
+                {"ticks": 8, "title": "lands on index"},
+                {"ticks": 7, "title": "jump from", "labelExpr": "concat('i = ', 6 - value)"}
               ],
-              "color": "#77bfae",
-              "opacity": 0.4,
-              "thickness": 0.2
-            },
-            {
-              "id": "span-on-0",
-              "type": "animated_polygon",
-              "vertices": [
-                ["-4.62", "1.73", "0"],
-                ["((0 == dataTable('leap_1', frame, 'i')) ? -0.3299999999999993 : -4.62)", "1.73", "0"],
-                ["((0 == dataTable('leap_1', frame, 'i')) ? -0.3299999999999993 : -4.62)", "1.9100000000000001", "0"],
-                ["-4.62", "1.9100000000000001", "0"]
-              ],
-              "color": "#77bfae",
-              "opacity": 0.95,
-              "thickness": 0.24000000000000002
-            },
-            {
-              "id": "span-1",
-              "type": "animated_polygon",
-              "vertices": [
-                ["-3.27", "2.2", "0"],
-                ["-0.3299999999999993", "2.2", "0"],
-                ["-0.3299999999999993", "2.3400000000000003", "0"],
-                ["-3.27", "2.3400000000000003", "0"]
-              ],
-              "color": "#77bfae",
-              "opacity": 0.4,
-              "thickness": 0.2
-            },
-            {
-              "id": "span-on-1",
-              "type": "animated_polygon",
-              "vertices": [
-                ["-3.27", "2.18", "0"],
-                ["((1 == dataTable('leap_1', frame, 'i')) ? -0.3299999999999993 : -3.27)", "2.18", "0"],
-                ["((1 == dataTable('leap_1', frame, 'i')) ? -0.3299999999999993 : -3.27)", "2.3600000000000003", "0"],
-                ["-3.27", "2.3600000000000003", "0"]
-              ],
-              "color": "#77bfae",
-              "opacity": 0.95,
-              "thickness": 0.24000000000000002
-            },
-            {
-              "id": "span-2",
-              "type": "animated_polygon",
-              "vertices": [
-                ["-1.92", "2.65", "0"],
-                ["-0.3299999999999993", "2.65", "0"],
-                ["-0.3299999999999993", "2.79", "0"],
-                ["-1.92", "2.79", "0"]
-              ],
-              "color": "#77bfae",
-              "opacity": 0.4,
-              "thickness": 0.2
-            },
-            {
-              "id": "span-on-2",
-              "type": "animated_polygon",
-              "vertices": [
-                ["-1.92", "2.63", "0"],
-                ["((2 == dataTable('leap_1', frame, 'i')) ? -0.3299999999999993 : -1.92)", "2.63", "0"],
-                ["((2 == dataTable('leap_1', frame, 'i')) ? -0.3299999999999993 : -1.92)", "2.81", "0"],
-                ["-1.92", "2.81", "0"]
-              ],
-              "color": "#77bfae",
-              "opacity": 0.95,
-              "thickness": 0.24000000000000002
-            },
-            {
-              "id": "span-3",
-              "type": "animated_polygon",
-              "vertices": [
-                ["-0.5699999999999993", "3.1", "0"],
-                ["-0.3299999999999993", "3.1", "0"],
-                ["-0.3299999999999993", "3.24", "0"],
-                ["-0.5699999999999993", "3.24", "0"]
-              ],
-              "color": "#e67db0",
-              "opacity": 0.4,
-              "thickness": 0.2
-            },
-            {
-              "id": "span-on-3",
-              "type": "animated_polygon",
-              "vertices": [
-                ["-0.5699999999999993", "3.08", "0"],
-                ["((3 == dataTable('leap_1', frame, 'i')) ? -0.3299999999999993 : -0.5699999999999993)", "3.08", "0"],
-                ["((3 == dataTable('leap_1', frame, 'i')) ? -0.3299999999999993 : -0.5699999999999993)", "3.2600000000000002", "0"],
-                ["-0.5699999999999993", "3.2600000000000002", "0"]
-              ],
-              "color": "#e67db0",
-              "opacity": 0.95,
-              "thickness": 0.24000000000000002
-            },
-            {
-              "id": "span-4",
-              "type": "animated_polygon",
-              "vertices": [
-                ["0.7800000000000004", "3.55", "0"],
-                ["5.070000000000001", "3.55", "0"],
-                ["5.070000000000001", "3.69", "0"],
-                ["0.7800000000000004", "3.69", "0"]
-              ],
-              "color": "#77bfae",
-              "opacity": 0.4,
-              "thickness": 0.2
-            },
-            {
-              "id": "span-on-4",
-              "type": "animated_polygon",
-              "vertices": [
-                ["0.7800000000000004", "3.53", "0"],
-                ["((4 == dataTable('leap_1', frame, 'i')) ? 5.070000000000001 : 0.7800000000000004)", "3.53", "0"],
-                ["((4 == dataTable('leap_1', frame, 'i')) ? 5.070000000000001 : 0.7800000000000004)", "3.71", "0"],
-                ["0.7800000000000004", "3.71", "0"]
-              ],
-              "color": "#77bfae",
-              "opacity": 0.95,
-              "thickness": 0.24000000000000002
-            },
-            {
-              "id": "span-5",
-              "type": "animated_polygon",
-              "vertices": [
-                ["2.13", "4", "0"],
-                ["2.37", "4", "0"],
-                ["2.37", "4.14", "0"],
-                ["2.13", "4.14", "0"]
-              ],
-              "color": "#e67db0",
-              "opacity": 0.4,
-              "thickness": 0.2
-            },
-            {
-              "id": "span-on-5",
-              "type": "animated_polygon",
-              "vertices": [
-                ["2.13", "3.98", "0"],
-                ["((5 == dataTable('leap_1', frame, 'i')) ? 2.37 : 2.13)", "3.98", "0"],
-                ["((5 == dataTable('leap_1', frame, 'i')) ? 2.37 : 2.13)", "4.159999999999999", "0"],
-                ["2.13", "4.159999999999999", "0"]
-              ],
-              "color": "#e67db0",
-              "opacity": 0.95,
-              "thickness": 0.24000000000000002
-            },
-            {
-              "id": "span-6",
-              "type": "animated_polygon",
-              "vertices": [
-                ["3.4800000000000013", "4.45", "0"],
-                ["5.070000000000001", "4.45", "0"],
-                ["5.070000000000001", "4.59", "0"],
-                ["3.4800000000000013", "4.59", "0"]
-              ],
-              "color": "#77bfae",
-              "opacity": 0.4,
-              "thickness": 0.2
-            },
-            {
-              "id": "span-on-6",
-              "type": "animated_polygon",
-              "vertices": [
-                ["3.4800000000000013", "4.430000000000001", "0"],
-                ["((6 == dataTable('leap_1', frame, 'i')) ? 5.070000000000001 : 3.4800000000000013)", "4.430000000000001", "0"],
-                ["((6 == dataTable('leap_1', frame, 'i')) ? 5.070000000000001 : 3.4800000000000013)", "4.609999999999999", "0"],
-                ["3.4800000000000013", "4.609999999999999", "0"]
-              ],
-              "color": "#77bfae",
-              "opacity": 0.95,
-              "thickness": 0.24000000000000002
+              "intervals": [
+                {
+                  "label": "i .. i + nums[i]",
+                  "color": "#77bfae",
+                  "opacity": 0.85,
+                  "thickness": 0.5,
+                  "start": [-0.15, 0.85, 1.85, 3.85, 5.85],
+                  "end": [3.15, 3.15, 3.15, 7.15, 7.15],
+                  "lane": [6, 5, 4, 2, 0],
+                  "highlightExpr": "(i == 0 and (0 == dataTable('leap_1', frame, 'i'))) or (i == 1 and (1 == dataTable('leap_1', frame, 'i'))) or (i == 2 and (2 == dataTable('leap_1', frame, 'i'))) or (i == 3 and (4 == dataTable('leap_1', frame, 'i'))) or (i == 4 and (6 == dataTable('leap_1', frame, 'i')))"
+                },
+                {
+                  "label": "0: no jump",
+                  "color": "#e67db0",
+                  "opacity": 0.85,
+                  "thickness": 0.5,
+                  "start": [2.85, 4.85],
+                  "end": [3.15, 5.15],
+                  "lane": [3, 1],
+                  "highlightExpr": "(i == 0 and (3 == dataTable('leap_1', frame, 'i'))) or (i == 1 and (5 == dataTable('leap_1', frame, 'i')))"
+                }
+              ]
             },
             {
               "id": "nums",
@@ -12977,186 +12536,39 @@
               "textExpr": "dataTable('leap_2', frame, 'keyText')"
             },
             {
-              "id": "span-0",
-              "type": "animated_polygon",
-              "vertices": [
-                ["-4.62", "1.75", "0"],
-                ["-0.3299999999999993", "1.75", "0"],
-                ["-0.3299999999999993", "1.8900000000000001", "0"],
-                ["-4.62", "1.8900000000000001", "0"]
+              "id": "jumps",
+              "type": "chart",
+              "origin": [-5.175, 2.45, 0],
+              "size": [10.8, 3.15],
+              "xDomain": [-0.5, 7.5],
+              "yDomain": [-0.5, 6.5],
+              "grid": false,
+              "axes": [
+                {"ticks": 8, "title": "lands on index"},
+                {"ticks": 7, "title": "jump from", "labelExpr": "concat('i = ', 6 - value)"}
               ],
-              "color": "#77bfae",
-              "opacity": 0.4,
-              "thickness": 0.2
-            },
-            {
-              "id": "span-on-0",
-              "type": "animated_polygon",
-              "vertices": [
-                ["-4.62", "1.73", "0"],
-                ["((0 == dataTable('leap_2', frame, 'i')) ? -0.3299999999999993 : -4.62)", "1.73", "0"],
-                ["((0 == dataTable('leap_2', frame, 'i')) ? -0.3299999999999993 : -4.62)", "1.9100000000000001", "0"],
-                ["-4.62", "1.9100000000000001", "0"]
-              ],
-              "color": "#77bfae",
-              "opacity": 0.95,
-              "thickness": 0.24000000000000002
-            },
-            {
-              "id": "span-1",
-              "type": "animated_polygon",
-              "vertices": [
-                ["-3.27", "2.2", "0"],
-                ["-0.3299999999999993", "2.2", "0"],
-                ["-0.3299999999999993", "2.3400000000000003", "0"],
-                ["-3.27", "2.3400000000000003", "0"]
-              ],
-              "color": "#77bfae",
-              "opacity": 0.4,
-              "thickness": 0.2
-            },
-            {
-              "id": "span-on-1",
-              "type": "animated_polygon",
-              "vertices": [
-                ["-3.27", "2.18", "0"],
-                ["((1 == dataTable('leap_2', frame, 'i')) ? -0.3299999999999993 : -3.27)", "2.18", "0"],
-                ["((1 == dataTable('leap_2', frame, 'i')) ? -0.3299999999999993 : -3.27)", "2.3600000000000003", "0"],
-                ["-3.27", "2.3600000000000003", "0"]
-              ],
-              "color": "#77bfae",
-              "opacity": 0.95,
-              "thickness": 0.24000000000000002
-            },
-            {
-              "id": "span-2",
-              "type": "animated_polygon",
-              "vertices": [
-                ["-1.92", "2.65", "0"],
-                ["-0.3299999999999993", "2.65", "0"],
-                ["-0.3299999999999993", "2.79", "0"],
-                ["-1.92", "2.79", "0"]
-              ],
-              "color": "#77bfae",
-              "opacity": 0.4,
-              "thickness": 0.2
-            },
-            {
-              "id": "span-on-2",
-              "type": "animated_polygon",
-              "vertices": [
-                ["-1.92", "2.63", "0"],
-                ["((2 == dataTable('leap_2', frame, 'i')) ? -0.3299999999999993 : -1.92)", "2.63", "0"],
-                ["((2 == dataTable('leap_2', frame, 'i')) ? -0.3299999999999993 : -1.92)", "2.81", "0"],
-                ["-1.92", "2.81", "0"]
-              ],
-              "color": "#77bfae",
-              "opacity": 0.95,
-              "thickness": 0.24000000000000002
-            },
-            {
-              "id": "span-3",
-              "type": "animated_polygon",
-              "vertices": [
-                ["-0.5699999999999993", "3.1", "0"],
-                ["-0.3299999999999993", "3.1", "0"],
-                ["-0.3299999999999993", "3.24", "0"],
-                ["-0.5699999999999993", "3.24", "0"]
-              ],
-              "color": "#e67db0",
-              "opacity": 0.4,
-              "thickness": 0.2
-            },
-            {
-              "id": "span-on-3",
-              "type": "animated_polygon",
-              "vertices": [
-                ["-0.5699999999999993", "3.08", "0"],
-                ["((3 == dataTable('leap_2', frame, 'i')) ? -0.3299999999999993 : -0.5699999999999993)", "3.08", "0"],
-                ["((3 == dataTable('leap_2', frame, 'i')) ? -0.3299999999999993 : -0.5699999999999993)", "3.2600000000000002", "0"],
-                ["-0.5699999999999993", "3.2600000000000002", "0"]
-              ],
-              "color": "#e67db0",
-              "opacity": 0.95,
-              "thickness": 0.24000000000000002
-            },
-            {
-              "id": "span-4",
-              "type": "animated_polygon",
-              "vertices": [
-                ["0.7800000000000004", "3.55", "0"],
-                ["5.070000000000001", "3.55", "0"],
-                ["5.070000000000001", "3.69", "0"],
-                ["0.7800000000000004", "3.69", "0"]
-              ],
-              "color": "#77bfae",
-              "opacity": 0.4,
-              "thickness": 0.2
-            },
-            {
-              "id": "span-on-4",
-              "type": "animated_polygon",
-              "vertices": [
-                ["0.7800000000000004", "3.53", "0"],
-                ["((4 == dataTable('leap_2', frame, 'i')) ? 5.070000000000001 : 0.7800000000000004)", "3.53", "0"],
-                ["((4 == dataTable('leap_2', frame, 'i')) ? 5.070000000000001 : 0.7800000000000004)", "3.71", "0"],
-                ["0.7800000000000004", "3.71", "0"]
-              ],
-              "color": "#77bfae",
-              "opacity": 0.95,
-              "thickness": 0.24000000000000002
-            },
-            {
-              "id": "span-5",
-              "type": "animated_polygon",
-              "vertices": [
-                ["2.13", "4", "0"],
-                ["2.37", "4", "0"],
-                ["2.37", "4.14", "0"],
-                ["2.13", "4.14", "0"]
-              ],
-              "color": "#e67db0",
-              "opacity": 0.4,
-              "thickness": 0.2
-            },
-            {
-              "id": "span-on-5",
-              "type": "animated_polygon",
-              "vertices": [
-                ["2.13", "3.98", "0"],
-                ["((5 == dataTable('leap_2', frame, 'i')) ? 2.37 : 2.13)", "3.98", "0"],
-                ["((5 == dataTable('leap_2', frame, 'i')) ? 2.37 : 2.13)", "4.159999999999999", "0"],
-                ["2.13", "4.159999999999999", "0"]
-              ],
-              "color": "#e67db0",
-              "opacity": 0.95,
-              "thickness": 0.24000000000000002
-            },
-            {
-              "id": "span-6",
-              "type": "animated_polygon",
-              "vertices": [
-                ["3.4800000000000013", "4.45", "0"],
-                ["5.070000000000001", "4.45", "0"],
-                ["5.070000000000001", "4.59", "0"],
-                ["3.4800000000000013", "4.59", "0"]
-              ],
-              "color": "#77bfae",
-              "opacity": 0.4,
-              "thickness": 0.2
-            },
-            {
-              "id": "span-on-6",
-              "type": "animated_polygon",
-              "vertices": [
-                ["3.4800000000000013", "4.430000000000001", "0"],
-                ["((6 == dataTable('leap_2', frame, 'i')) ? 5.070000000000001 : 3.4800000000000013)", "4.430000000000001", "0"],
-                ["((6 == dataTable('leap_2', frame, 'i')) ? 5.070000000000001 : 3.4800000000000013)", "4.609999999999999", "0"],
-                ["3.4800000000000013", "4.609999999999999", "0"]
-              ],
-              "color": "#77bfae",
-              "opacity": 0.95,
-              "thickness": 0.24000000000000002
+              "intervals": [
+                {
+                  "label": "i .. i + nums[i]",
+                  "color": "#77bfae",
+                  "opacity": 0.85,
+                  "thickness": 0.5,
+                  "start": [-0.15, 0.85, 1.85, 3.85, 5.85],
+                  "end": [3.15, 3.15, 3.15, 7.15, 7.15],
+                  "lane": [6, 5, 4, 2, 0],
+                  "highlightExpr": "(i == 0 and (0 == dataTable('leap_2', frame, 'i'))) or (i == 1 and (1 == dataTable('leap_2', frame, 'i'))) or (i == 2 and (2 == dataTable('leap_2', frame, 'i'))) or (i == 3 and (4 == dataTable('leap_2', frame, 'i'))) or (i == 4 and (6 == dataTable('leap_2', frame, 'i')))"
+                },
+                {
+                  "label": "0: no jump",
+                  "color": "#e67db0",
+                  "opacity": 0.85,
+                  "thickness": 0.5,
+                  "start": [2.85, 4.85],
+                  "end": [3.15, 5.15],
+                  "lane": [3, 1],
+                  "highlightExpr": "(i == 0 and (3 == dataTable('leap_2', frame, 'i'))) or (i == 1 and (5 == dataTable('leap_2', frame, 'i')))"
+                }
+              ]
             },
             {
               "id": "goal-line",
@@ -13165,10 +12577,10 @@
               "opacity": 0.9,
               "thickness": 0.3,
               "vertices": [
-                ["-4.5 + dataTable('leap_2', frame, 'goal') * 1.35 - 0.04", "1.45", "0"],
-                ["-4.5 + dataTable('leap_2', frame, 'goal') * 1.35 + 0.04", "1.45", "0"],
-                ["-4.5 + dataTable('leap_2', frame, 'goal') * 1.35 + 0.04", "((dataTable('leap_2', frame, 'goal') >= 0) ? 4.9 : 1.45)", "0"],
-                ["-4.5 + dataTable('leap_2', frame, 'goal') * 1.35 - 0.04", "((dataTable('leap_2', frame, 'goal') >= 0) ? 4.9 : 1.45)", "0"]
+                ["-4.5 + dataTable('leap_2', frame, 'goal') * 1.35 - 0.04", "2.45", "0"],
+                ["-4.5 + dataTable('leap_2', frame, 'goal') * 1.35 + 0.04", "2.45", "0"],
+                ["-4.5 + dataTable('leap_2', frame, 'goal') * 1.35 + 0.04", "((dataTable('leap_2', frame, 'goal') >= 0) ? 5.6 : 2.45)", "0"],
+                ["-4.5 + dataTable('leap_2', frame, 'goal') * 1.35 - 0.04", "((dataTable('leap_2', frame, 'goal') >= 0) ? 5.6 : 2.45)", "0"]
               ]
             },
             {
@@ -13255,186 +12667,39 @@
               "textExpr": "dataTable('leap_3', frame, 'keyText')"
             },
             {
-              "id": "span-0",
-              "type": "animated_polygon",
-              "vertices": [
-                ["-4.62", "1.75", "0"],
-                ["-0.3299999999999993", "1.75", "0"],
-                ["-0.3299999999999993", "1.8900000000000001", "0"],
-                ["-4.62", "1.8900000000000001", "0"]
+              "id": "jumps",
+              "type": "chart",
+              "origin": [-5.175, 2.45, 0],
+              "size": [10.8, 3.15],
+              "xDomain": [-0.5, 7.5],
+              "yDomain": [-0.5, 6.5],
+              "grid": false,
+              "axes": [
+                {"ticks": 8, "title": "lands on index"},
+                {"ticks": 7, "title": "jump from", "labelExpr": "concat('i = ', 6 - value)"}
               ],
-              "color": "#77bfae",
-              "opacity": 0.4,
-              "thickness": 0.2
-            },
-            {
-              "id": "span-on-0",
-              "type": "animated_polygon",
-              "vertices": [
-                ["-4.62", "1.73", "0"],
-                ["((0 <= dataTable('leap_3', frame, 'seen')) ? -0.3299999999999993 : -4.62)", "1.73", "0"],
-                ["((0 <= dataTable('leap_3', frame, 'seen')) ? -0.3299999999999993 : -4.62)", "1.9100000000000001", "0"],
-                ["-4.62", "1.9100000000000001", "0"]
-              ],
-              "color": "#77bfae",
-              "opacity": 0.95,
-              "thickness": 0.24000000000000002
-            },
-            {
-              "id": "span-1",
-              "type": "animated_polygon",
-              "vertices": [
-                ["-3.27", "2.2", "0"],
-                ["-0.3299999999999993", "2.2", "0"],
-                ["-0.3299999999999993", "2.3400000000000003", "0"],
-                ["-3.27", "2.3400000000000003", "0"]
-              ],
-              "color": "#77bfae",
-              "opacity": 0.4,
-              "thickness": 0.2
-            },
-            {
-              "id": "span-on-1",
-              "type": "animated_polygon",
-              "vertices": [
-                ["-3.27", "2.18", "0"],
-                ["((1 <= dataTable('leap_3', frame, 'seen')) ? -0.3299999999999993 : -3.27)", "2.18", "0"],
-                ["((1 <= dataTable('leap_3', frame, 'seen')) ? -0.3299999999999993 : -3.27)", "2.3600000000000003", "0"],
-                ["-3.27", "2.3600000000000003", "0"]
-              ],
-              "color": "#77bfae",
-              "opacity": 0.95,
-              "thickness": 0.24000000000000002
-            },
-            {
-              "id": "span-2",
-              "type": "animated_polygon",
-              "vertices": [
-                ["-1.92", "2.65", "0"],
-                ["-0.3299999999999993", "2.65", "0"],
-                ["-0.3299999999999993", "2.79", "0"],
-                ["-1.92", "2.79", "0"]
-              ],
-              "color": "#77bfae",
-              "opacity": 0.4,
-              "thickness": 0.2
-            },
-            {
-              "id": "span-on-2",
-              "type": "animated_polygon",
-              "vertices": [
-                ["-1.92", "2.63", "0"],
-                ["((2 <= dataTable('leap_3', frame, 'seen')) ? -0.3299999999999993 : -1.92)", "2.63", "0"],
-                ["((2 <= dataTable('leap_3', frame, 'seen')) ? -0.3299999999999993 : -1.92)", "2.81", "0"],
-                ["-1.92", "2.81", "0"]
-              ],
-              "color": "#77bfae",
-              "opacity": 0.95,
-              "thickness": 0.24000000000000002
-            },
-            {
-              "id": "span-3",
-              "type": "animated_polygon",
-              "vertices": [
-                ["-0.5699999999999993", "3.1", "0"],
-                ["-0.3299999999999993", "3.1", "0"],
-                ["-0.3299999999999993", "3.24", "0"],
-                ["-0.5699999999999993", "3.24", "0"]
-              ],
-              "color": "#e67db0",
-              "opacity": 0.4,
-              "thickness": 0.2
-            },
-            {
-              "id": "span-on-3",
-              "type": "animated_polygon",
-              "vertices": [
-                ["-0.5699999999999993", "3.08", "0"],
-                ["((3 <= dataTable('leap_3', frame, 'seen')) ? -0.3299999999999993 : -0.5699999999999993)", "3.08", "0"],
-                ["((3 <= dataTable('leap_3', frame, 'seen')) ? -0.3299999999999993 : -0.5699999999999993)", "3.2600000000000002", "0"],
-                ["-0.5699999999999993", "3.2600000000000002", "0"]
-              ],
-              "color": "#e67db0",
-              "opacity": 0.95,
-              "thickness": 0.24000000000000002
-            },
-            {
-              "id": "span-4",
-              "type": "animated_polygon",
-              "vertices": [
-                ["0.7800000000000004", "3.55", "0"],
-                ["5.070000000000001", "3.55", "0"],
-                ["5.070000000000001", "3.69", "0"],
-                ["0.7800000000000004", "3.69", "0"]
-              ],
-              "color": "#77bfae",
-              "opacity": 0.4,
-              "thickness": 0.2
-            },
-            {
-              "id": "span-on-4",
-              "type": "animated_polygon",
-              "vertices": [
-                ["0.7800000000000004", "3.53", "0"],
-                ["((4 <= dataTable('leap_3', frame, 'seen')) ? 5.070000000000001 : 0.7800000000000004)", "3.53", "0"],
-                ["((4 <= dataTable('leap_3', frame, 'seen')) ? 5.070000000000001 : 0.7800000000000004)", "3.71", "0"],
-                ["0.7800000000000004", "3.71", "0"]
-              ],
-              "color": "#77bfae",
-              "opacity": 0.95,
-              "thickness": 0.24000000000000002
-            },
-            {
-              "id": "span-5",
-              "type": "animated_polygon",
-              "vertices": [
-                ["2.13", "4", "0"],
-                ["2.37", "4", "0"],
-                ["2.37", "4.14", "0"],
-                ["2.13", "4.14", "0"]
-              ],
-              "color": "#e67db0",
-              "opacity": 0.4,
-              "thickness": 0.2
-            },
-            {
-              "id": "span-on-5",
-              "type": "animated_polygon",
-              "vertices": [
-                ["2.13", "3.98", "0"],
-                ["((5 <= dataTable('leap_3', frame, 'seen')) ? 2.37 : 2.13)", "3.98", "0"],
-                ["((5 <= dataTable('leap_3', frame, 'seen')) ? 2.37 : 2.13)", "4.159999999999999", "0"],
-                ["2.13", "4.159999999999999", "0"]
-              ],
-              "color": "#e67db0",
-              "opacity": 0.95,
-              "thickness": 0.24000000000000002
-            },
-            {
-              "id": "span-6",
-              "type": "animated_polygon",
-              "vertices": [
-                ["3.4800000000000013", "4.45", "0"],
-                ["5.070000000000001", "4.45", "0"],
-                ["5.070000000000001", "4.59", "0"],
-                ["3.4800000000000013", "4.59", "0"]
-              ],
-              "color": "#77bfae",
-              "opacity": 0.4,
-              "thickness": 0.2
-            },
-            {
-              "id": "span-on-6",
-              "type": "animated_polygon",
-              "vertices": [
-                ["3.4800000000000013", "4.430000000000001", "0"],
-                ["((6 <= dataTable('leap_3', frame, 'seen')) ? 5.070000000000001 : 3.4800000000000013)", "4.430000000000001", "0"],
-                ["((6 <= dataTable('leap_3', frame, 'seen')) ? 5.070000000000001 : 3.4800000000000013)", "4.609999999999999", "0"],
-                ["3.4800000000000013", "4.609999999999999", "0"]
-              ],
-              "color": "#77bfae",
-              "opacity": 0.95,
-              "thickness": 0.24000000000000002
+              "intervals": [
+                {
+                  "label": "i .. i + nums[i]",
+                  "color": "#77bfae",
+                  "opacity": 0.85,
+                  "thickness": 0.5,
+                  "start": [-0.15, 0.85, 1.85, 3.85, 5.85],
+                  "end": [3.15, 3.15, 3.15, 7.15, 7.15],
+                  "lane": [6, 5, 4, 2, 0],
+                  "highlightExpr": "(i == 0 and (0 <= dataTable('leap_3', frame, 'seen'))) or (i == 1 and (1 <= dataTable('leap_3', frame, 'seen'))) or (i == 2 and (2 <= dataTable('leap_3', frame, 'seen'))) or (i == 3 and (4 <= dataTable('leap_3', frame, 'seen'))) or (i == 4 and (6 <= dataTable('leap_3', frame, 'seen')))"
+                },
+                {
+                  "label": "0: no jump",
+                  "color": "#e67db0",
+                  "opacity": 0.85,
+                  "thickness": 0.5,
+                  "start": [2.85, 4.85],
+                  "end": [3.15, 5.15],
+                  "lane": [3, 1],
+                  "highlightExpr": "(i == 0 and (3 <= dataTable('leap_3', frame, 'seen'))) or (i == 1 and (5 <= dataTable('leap_3', frame, 'seen')))"
+                }
+              ]
             },
             {
               "id": "reach-line",
@@ -13443,10 +12708,10 @@
               "opacity": 0.9,
               "thickness": 0.3,
               "vertices": [
-                ["-3.825 + dataTable('leap_3', frame, 'reach') * 1.35 - 0.04", "1.45", "0"],
-                ["-3.825 + dataTable('leap_3', frame, 'reach') * 1.35 + 0.04", "1.45", "0"],
-                ["-3.825 + dataTable('leap_3', frame, 'reach') * 1.35 + 0.04", "((dataTable('leap_3', frame, 'i') >= 0 or dataTable('leap_3', frame, 'seen') >= 0) ? 4.9 : 1.45)", "0"],
-                ["-3.825 + dataTable('leap_3', frame, 'reach') * 1.35 - 0.04", "((dataTable('leap_3', frame, 'i') >= 0 or dataTable('leap_3', frame, 'seen') >= 0) ? 4.9 : 1.45)", "0"]
+                ["-3.825 + dataTable('leap_3', frame, 'reach') * 1.35 - 0.04", "2.45", "0"],
+                ["-3.825 + dataTable('leap_3', frame, 'reach') * 1.35 + 0.04", "2.45", "0"],
+                ["-3.825 + dataTable('leap_3', frame, 'reach') * 1.35 + 0.04", "((dataTable('leap_3', frame, 'i') >= 0 or dataTable('leap_3', frame, 'seen') >= 0) ? 5.6 : 2.45)", "0"],
+                ["-3.825 + dataTable('leap_3', frame, 'reach') * 1.35 - 0.04", "((dataTable('leap_3', frame, 'i') >= 0 or dataTable('leap_3', frame, 'seen') >= 0) ? 5.6 : 2.45)", "0"]
               ]
             },
             {
@@ -13510,186 +12775,39 @@
           ],
           "add": [
             {
-              "id": "span-0",
-              "type": "animated_polygon",
-              "vertices": [
-                ["-4.62", "1.75", "0"],
-                ["-0.3299999999999993", "1.75", "0"],
-                ["-0.3299999999999993", "1.8900000000000001", "0"],
-                ["-4.62", "1.8900000000000001", "0"]
+              "id": "jumps",
+              "type": "chart",
+              "origin": [-5.175, 2.45, 0],
+              "size": [10.8, 3.15],
+              "xDomain": [-0.5, 7.5],
+              "yDomain": [-0.5, 6.5],
+              "grid": false,
+              "axes": [
+                {"ticks": 8, "title": "lands on index"},
+                {"ticks": 7, "title": "jump from", "labelExpr": "concat('i = ', 6 - value)"}
               ],
-              "color": "#77bfae",
-              "opacity": 0.4,
-              "thickness": 0.2
-            },
-            {
-              "id": "span-on-0",
-              "type": "animated_polygon",
-              "vertices": [
-                ["-4.62", "1.73", "0"],
-                ["((0 <= dataTable('compare', frame, 'reach')) ? -0.3299999999999993 : -4.62)", "1.73", "0"],
-                ["((0 <= dataTable('compare', frame, 'reach')) ? -0.3299999999999993 : -4.62)", "1.9100000000000001", "0"],
-                ["-4.62", "1.9100000000000001", "0"]
-              ],
-              "color": "#77bfae",
-              "opacity": 0.95,
-              "thickness": 0.24000000000000002
-            },
-            {
-              "id": "span-1",
-              "type": "animated_polygon",
-              "vertices": [
-                ["-3.27", "2.2", "0"],
-                ["-0.3299999999999993", "2.2", "0"],
-                ["-0.3299999999999993", "2.3400000000000003", "0"],
-                ["-3.27", "2.3400000000000003", "0"]
-              ],
-              "color": "#77bfae",
-              "opacity": 0.4,
-              "thickness": 0.2
-            },
-            {
-              "id": "span-on-1",
-              "type": "animated_polygon",
-              "vertices": [
-                ["-3.27", "2.18", "0"],
-                ["((1 <= dataTable('compare', frame, 'reach')) ? -0.3299999999999993 : -3.27)", "2.18", "0"],
-                ["((1 <= dataTable('compare', frame, 'reach')) ? -0.3299999999999993 : -3.27)", "2.3600000000000003", "0"],
-                ["-3.27", "2.3600000000000003", "0"]
-              ],
-              "color": "#77bfae",
-              "opacity": 0.95,
-              "thickness": 0.24000000000000002
-            },
-            {
-              "id": "span-2",
-              "type": "animated_polygon",
-              "vertices": [
-                ["-1.92", "2.65", "0"],
-                ["-0.3299999999999993", "2.65", "0"],
-                ["-0.3299999999999993", "2.79", "0"],
-                ["-1.92", "2.79", "0"]
-              ],
-              "color": "#77bfae",
-              "opacity": 0.4,
-              "thickness": 0.2
-            },
-            {
-              "id": "span-on-2",
-              "type": "animated_polygon",
-              "vertices": [
-                ["-1.92", "2.63", "0"],
-                ["((2 <= dataTable('compare', frame, 'reach')) ? -0.3299999999999993 : -1.92)", "2.63", "0"],
-                ["((2 <= dataTable('compare', frame, 'reach')) ? -0.3299999999999993 : -1.92)", "2.81", "0"],
-                ["-1.92", "2.81", "0"]
-              ],
-              "color": "#77bfae",
-              "opacity": 0.95,
-              "thickness": 0.24000000000000002
-            },
-            {
-              "id": "span-3",
-              "type": "animated_polygon",
-              "vertices": [
-                ["-0.5699999999999993", "3.1", "0"],
-                ["-0.3299999999999993", "3.1", "0"],
-                ["-0.3299999999999993", "3.24", "0"],
-                ["-0.5699999999999993", "3.24", "0"]
-              ],
-              "color": "#e67db0",
-              "opacity": 0.4,
-              "thickness": 0.2
-            },
-            {
-              "id": "span-on-3",
-              "type": "animated_polygon",
-              "vertices": [
-                ["-0.5699999999999993", "3.08", "0"],
-                ["((3 <= dataTable('compare', frame, 'reach')) ? -0.3299999999999993 : -0.5699999999999993)", "3.08", "0"],
-                ["((3 <= dataTable('compare', frame, 'reach')) ? -0.3299999999999993 : -0.5699999999999993)", "3.2600000000000002", "0"],
-                ["-0.5699999999999993", "3.2600000000000002", "0"]
-              ],
-              "color": "#e67db0",
-              "opacity": 0.95,
-              "thickness": 0.24000000000000002
-            },
-            {
-              "id": "span-4",
-              "type": "animated_polygon",
-              "vertices": [
-                ["0.7800000000000004", "3.55", "0"],
-                ["5.070000000000001", "3.55", "0"],
-                ["5.070000000000001", "3.69", "0"],
-                ["0.7800000000000004", "3.69", "0"]
-              ],
-              "color": "#77bfae",
-              "opacity": 0.4,
-              "thickness": 0.2
-            },
-            {
-              "id": "span-on-4",
-              "type": "animated_polygon",
-              "vertices": [
-                ["0.7800000000000004", "3.53", "0"],
-                ["((4 <= dataTable('compare', frame, 'reach')) ? 5.070000000000001 : 0.7800000000000004)", "3.53", "0"],
-                ["((4 <= dataTable('compare', frame, 'reach')) ? 5.070000000000001 : 0.7800000000000004)", "3.71", "0"],
-                ["0.7800000000000004", "3.71", "0"]
-              ],
-              "color": "#77bfae",
-              "opacity": 0.95,
-              "thickness": 0.24000000000000002
-            },
-            {
-              "id": "span-5",
-              "type": "animated_polygon",
-              "vertices": [
-                ["2.13", "4", "0"],
-                ["2.37", "4", "0"],
-                ["2.37", "4.14", "0"],
-                ["2.13", "4.14", "0"]
-              ],
-              "color": "#e67db0",
-              "opacity": 0.4,
-              "thickness": 0.2
-            },
-            {
-              "id": "span-on-5",
-              "type": "animated_polygon",
-              "vertices": [
-                ["2.13", "3.98", "0"],
-                ["((5 <= dataTable('compare', frame, 'reach')) ? 2.37 : 2.13)", "3.98", "0"],
-                ["((5 <= dataTable('compare', frame, 'reach')) ? 2.37 : 2.13)", "4.159999999999999", "0"],
-                ["2.13", "4.159999999999999", "0"]
-              ],
-              "color": "#e67db0",
-              "opacity": 0.95,
-              "thickness": 0.24000000000000002
-            },
-            {
-              "id": "span-6",
-              "type": "animated_polygon",
-              "vertices": [
-                ["3.4800000000000013", "4.45", "0"],
-                ["5.070000000000001", "4.45", "0"],
-                ["5.070000000000001", "4.59", "0"],
-                ["3.4800000000000013", "4.59", "0"]
-              ],
-              "color": "#77bfae",
-              "opacity": 0.4,
-              "thickness": 0.2
-            },
-            {
-              "id": "span-on-6",
-              "type": "animated_polygon",
-              "vertices": [
-                ["3.4800000000000013", "4.430000000000001", "0"],
-                ["((6 <= dataTable('compare', frame, 'reach')) ? 5.070000000000001 : 3.4800000000000013)", "4.430000000000001", "0"],
-                ["((6 <= dataTable('compare', frame, 'reach')) ? 5.070000000000001 : 3.4800000000000013)", "4.609999999999999", "0"],
-                ["3.4800000000000013", "4.609999999999999", "0"]
-              ],
-              "color": "#77bfae",
-              "opacity": 0.95,
-              "thickness": 0.24000000000000002
+              "intervals": [
+                {
+                  "label": "i .. i + nums[i]",
+                  "color": "#77bfae",
+                  "opacity": 0.85,
+                  "thickness": 0.5,
+                  "start": [-0.15, 0.85, 1.85, 3.85, 5.85],
+                  "end": [3.15, 3.15, 3.15, 7.15, 7.15],
+                  "lane": [6, 5, 4, 2, 0],
+                  "highlightExpr": "(i == 0 and (0 <= dataTable('compare', frame, 'reach'))) or (i == 1 and (1 <= dataTable('compare', frame, 'reach'))) or (i == 2 and (2 <= dataTable('compare', frame, 'reach'))) or (i == 3 and (4 <= dataTable('compare', frame, 'reach'))) or (i == 4 and (6 <= dataTable('compare', frame, 'reach')))"
+                },
+                {
+                  "label": "0: no jump",
+                  "color": "#e67db0",
+                  "opacity": 0.85,
+                  "thickness": 0.5,
+                  "start": [2.85, 4.85],
+                  "end": [3.15, 5.15],
+                  "lane": [3, 1],
+                  "highlightExpr": "(i == 0 and (3 <= dataTable('compare', frame, 'reach'))) or (i == 1 and (5 <= dataTable('compare', frame, 'reach')))"
+                }
+              ]
             },
             {
               "id": "reach-line",
@@ -13698,10 +12816,10 @@
               "opacity": 0.9,
               "thickness": 0.3,
               "vertices": [
-                ["-3.825 + dataTable('compare', frame, 'reach') * 1.35 - 0.04", "1.45", "0"],
-                ["-3.825 + dataTable('compare', frame, 'reach') * 1.35 + 0.04", "1.45", "0"],
-                ["-3.825 + dataTable('compare', frame, 'reach') * 1.35 + 0.04", "((1) ? 4.9 : 1.45)", "0"],
-                ["-3.825 + dataTable('compare', frame, 'reach') * 1.35 - 0.04", "((1) ? 4.9 : 1.45)", "0"]
+                ["-3.825 + dataTable('compare', frame, 'reach') * 1.35 - 0.04", "2.45", "0"],
+                ["-3.825 + dataTable('compare', frame, 'reach') * 1.35 + 0.04", "2.45", "0"],
+                ["-3.825 + dataTable('compare', frame, 'reach') * 1.35 + 0.04", "((1) ? 5.6 : 2.45)", "0"],
+                ["-3.825 + dataTable('compare', frame, 'reach') * 1.35 - 0.04", "((1) ? 5.6 : 2.45)", "0"]
               ]
             },
             {

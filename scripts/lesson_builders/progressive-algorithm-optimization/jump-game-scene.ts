@@ -17,22 +17,33 @@ export const jumpGameOne = (() => {
     const tested = jumpGameAgreement(JUMP_GAME_AGREEMENT.maxLen, JUMP_GAME_AGREEMENT.maxJump);
     const NUMS_DOC = doc('nums', '`nums[i]`: the longest jump allowed from index i. Shorter jumps are allowed too; 0 allows none.');
     const keyLabel = (c: Col) => label('key', c('keyText'), [-4, 6.2, 0]);
-    // The jump spans, one per index, stacked above the nums row: index i's bar runs from i to its farthest landing (a
-    // small square when nums[i] is 0, pink). A bar brightens while `lit(k)` holds. A gold upright line can mark a
-    // place across all of them (goal, or the end of the reachable run).
-    const X0 = -4.5, PITCH = 1.35, Y0 = 1.75, ROWH = 0.45, H = 0.14, DEPTH = 0.2;
-    const xOf = (k: number) => X0 + k * PITCH;
+    // The jumps, as a chart over the nums row: one lane per index i (top to bottom, leaving the top right free for
+    // the legend), a bar from i to its farthest
+    // landing (pink for a 0: no jump). Its x axis is the indices, lined up with the nums cells below. A bar is drawn
+    // gold while `lit(i)` holds (i: the bar's index). A gold upright line can mark a place across all the lanes
+    // (goal, or the end of the reachable run).
+    const X0 = -4.5, PITCH = 1.35, ROWH = 0.45, LANES = n - 1, CY = 2.45, CH = LANES * ROWH;
     const rect = (x0: string, x1: string, y0: string, y1: string) => [[x0, y0, '0'], [x1, y0, '0'], [x1, y1, '0'], [x0, y1, '0']];
-    const spans = (lit: (k: number) => string): Json[] => nums.slice(0, n - 1).flatMap((x, k): Json[] => {
-        const a = `${xOf(k) - 0.12}`, b = `${xOf(Math.min(k + x, n - 1)) + 0.12}`, y = Y0 + k * ROWH, color = x === 0 ? PINK : TEAL;
-        return [
-            { id: `span-${k}`, type: 'animated_polygon', vertices: rect(a, b, `${y}`, `${y + H}`), color, opacity: 0.4, thickness: DEPTH },
-            { id: `span-on-${k}`, type: 'animated_polygon', vertices: rect(a, `((${lit(k)}) ? ${b} : ${a})`, `${y - 0.02}`, `${y + H + 0.02}`), color, opacity: 0.95, thickness: DEPTH + 0.04 },
-        ];
+    const farthestOf = (k: number) => Math.min(k + nums[k]!, n - 1);
+    const jumps = nums.slice(0, LANES).map((x, k) => ({ k, x }));
+    const barSet = (label: string, color: string, ks: { k: number; x: number }[], lit: (i: string) => string): Json => ({
+        label, color, opacity: 0.85, thickness: 0.5,
+        start: ks.map(({ k }) => k - 0.15), end: ks.map(({ k }) => farthestOf(k) + 0.15), lane: ks.map(({ k }) => LANES - 1 - k),   // index 0 on top: the bars step down to the right
+        // Bar i of the set is not index i of nums: each bar asks about its own index.
+        highlightExpr: ks.map(({ k }, j) => `(i == ${j} and (${lit(String(k))}))`).join(' or ') || '0',
     });
-    /** An upright gold line at x (an expression), shown while `on` holds. */
+    const spans = (lit: (i: string) => string): Json[] => [{
+        id: 'jumps', type: 'chart', origin: [X0 - PITCH / 2, CY, 0], size: [n * PITCH, CH],
+        xDomain: [-0.5, n - 0.5], yDomain: [-0.5, LANES - 0.5], grid: false,
+        axes: [{ ticks: n, title: 'lands on index' }, { ticks: LANES, title: 'jump from', labelExpr: `concat('i = ', ${LANES - 1} - value)` }],
+        intervals: [
+            barSet('i .. i + nums[i]', TEAL, jumps.filter(j => j.x > 0), lit),
+            barSet('0: no jump', PINK, jumps.filter(j => j.x === 0), lit),
+        ],
+    }];
+    /** An upright gold line at x (an expression), shown across the chart's lanes while `on` holds. */
     const upright = (id: string, x: string, on: string): Json => ({ id, type: 'animated_polygon', color: GOLD, opacity: 0.9, thickness: 0.3,
-        vertices: rect(`${x} - 0.04`, `${x} + 0.04`, `${Y0 - 0.3}`, `((${on}) ? ${Y0 + (n - 1) * ROWH} : ${Y0 - 0.3})`) });
+        vertices: rect(`${x} - 0.04`, `${x} + 0.04`, `${CY}`, `((${on}) ? ${CY + CH} : ${CY})`) });
     const numsRow = (c: Col, rest: Json) => array('nums', 'nums', [X0, 0.4, 0], c('nums'), rest);
     const ROW2 = [X0, -1.1, 0], ROW3 = [X0, -2.6, 0], LO = [-4, -4.3, 0], RO = [3.5, -4.3, 0], LO3 = [-4, -5, 0], RO3 = [3.5, -5, 0];
     const landingsOf = (c: Col) => `${c('farthest')} >= 0 and idx > ${c('i')} and idx <= ${c('farthest')}`;
@@ -190,7 +201,7 @@ As in the other scenes, it starts from a solution that is plainly correct and sl
 
 Each leap step opens with what to look at in the version you just ran, **the question**, and then the **key points**. Stop on the question and try it yourself first; the tutor gives hints one at a time.
 
-The bars above \`nums\` are the jumps: index i's bar runs from i to its farthest landing (a pink square for a 0). A gold upright line marks \`goal\` in leap 2 and the end of the reachable run in leap 3. In the \`good\` row, 1 stands for True and 0 for False.
+The chart above \`nums\` shows the jumps: one lane per index i, its bar running from i to its farthest landing over the same indices as the cells below (a pink square for a 0: no jump). A bar turns gold while its index is the one being worked on. A gold upright line marks \`goal\` in leap 2 and the end of the reachable run in leap 3. In the \`good\` row, 1 stands for True and 0 for False.
 
 ## The base solution
 
