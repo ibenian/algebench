@@ -139,3 +139,14 @@ test('a link into a box under a framed group\'s title comes in through its top, 
     assert.ok(Math.abs(end.y - look.y) < 8 && end.x > look.x && end.x < look.x + look.w, `ends at ${JSON.stringify(end)}`);
     assert.ok(Math.abs(before.x - end.x) < 0.5 && before.y < end.y, 'its last piece runs straight down');
 });
+
+test('a link to a cell level with its source comes in from outside, never across the cell to its far border', () => {
+    const {l} = lay({layout: 'row', items: [
+        {kind: 'matrix', id: 'm', label: 'matrix', indices: true, rows: [[0, 1, 1, 0], [1, 0, 1, 0], [1, 1, 0, 1], [0, 0, 1, 0]]},
+        {kind: 'value', id: 'v', label: 'two cells', value: 'two cells'}],
+        links: [{from: 'v', to: ['m.2.3', 'm.3.2']}]});
+    linkPaths(l.prims).forEach((path, i) => {
+        const to = ['m.2.3', 'm.3.2'][i]!, inside = inflate(l.anchors.get(to)!, -1);
+        for (let j = 1; j < path.pts.length; j++) assert.ok(!segmentHits(path.pts[j - 1]!, path.pts[j]!, inside), `the link to ${to} crosses it`);
+    });
+});

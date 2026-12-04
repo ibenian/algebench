@@ -32,7 +32,9 @@ export function recipe(title: string, steps: Step[], mnemonic: string): Json {
             // Arrows go into and out of the frame itself, not the boxes inside it: straight down through its top and bottom
             // edges, clear of its title.
             const id = `${'loop' in s ? 'loop' : 'part'}${n++}`, inner = chain(s.steps);
-            return { item: { kind: 'group', id, layout: 'column', gap: 'sm', align: 'center', frame: true,
+            // A branch with a step after it: its two arrows merge into that step, and need room to turn in.
+            const merges = s.steps.some((t, i) => 'test' in t && i < s.steps.length - 1);
+            return { item: { kind: 'group', id, layout: 'column', gap: merges ? 'md' : 'sm', align: 'center', frame: true,
                 title: 'loop' in s ? `↻ ${s.loop}` : s.fn, items: inner.items }, enter: [id], leave: [id] };
         }
         if ('test' in s) {

@@ -8652,6 +8652,22 @@ RELATIONS = [
 
 KNOWLEDGE_GRAPH = {'mainConcept': 'dsa.graph-algorithm-map', 'concepts': CONCEPTS, 'relations': RELATIONS}
 
+# Each code file's Illustration and Algorithm Recipe (structure diagrams), written in illustrations.ts beside this file
+# (it shares the recipe helper with the TypeScript lesson builders): run it and attach both by code file id.
+def illustrations():
+    import subprocess
+    raw = subprocess.run(['node', '--experimental-strip-types', '--no-warnings', '--import', './scripts/register-test-resolver.mjs',
+                          'scripts/lesson_builders/graph-algorithms/illustrations.ts'], cwd=ROOT, check=True, capture_output=True, text=True).stdout
+    return json.loads(raw)
+
+
+ILLUSTRATIONS = illustrations()
+for f in codeFiles:
+    if f['id'] in ILLUSTRATIONS:
+        f.update(ILLUSTRATIONS[f['id']])
+missing = [f['id'] for f in codeFiles if f['id'] not in ILLUSTRATIONS]
+assert not missing, f'code files without an illustration: {missing}'
+
 lesson = {'title': 'Graph algorithms', 'glossary': GLOSSARY, 'knowledgeGraph': KNOWLEDGE_GRAPH, 'codeFiles': codeFiles, 'scenes': scenes}
 out = ROOT / 'scenes/draft/graph-algorithms.json'
 out.write_text(dumps_compact_leaves(lesson) + '\n')

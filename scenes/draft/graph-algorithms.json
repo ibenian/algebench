@@ -912,7 +912,202 @@
         {"line": 13, "scene": "representations", "step": "ask", "snapshot": 3, "label": "Ask both the same questions · Is 1 – 4 an edge? The matrix reads one cell, matrix[1][4] = 0: no. O(1)."},
         {"line": 14, "scene": "representations", "step": "ask", "snapshot": 4, "label": "Ask both the same questions · The list must scan adj[1] = [0, 2, 3] for 4: 3 entries, not found. O(deg u). A set per node (adj[u] as a set) makes this O(1) too."},
         {"line": 15, "scene": "representations", "step": "ask", "snapshot": 5, "label": "Ask both the same questions · The list wins on neighbours, which is what every traversal asks; the matrix wins on single edge checks. That is the whole trade-off."}
-      ]
+      ],
+      "structure": {
+        "title": "build: every edge goes into both stores, both ways",
+        "layout": "column",
+        "gap": "md",
+        "given": ["g", "edges"],
+        "items": [
+          {
+            "kind": "group",
+            "id": "input",
+            "layout": "row",
+            "align": "center",
+            "gap": "lg",
+            "items": [
+              {
+                "kind": "graph",
+                "id": "g",
+                "label": "the graph",
+                "nodes": [
+                  {"id": "0"},
+                  {"id": "1"},
+                  {"id": "2"},
+                  {"id": "3"}
+                ],
+                "edges": [
+                  ["0", "1"],
+                  ["0", "2"],
+                  ["1", "2"],
+                  ["2", "3"]
+                ]
+              },
+              {
+                "kind": "array",
+                "id": "edges",
+                "label": "edges",
+                "labelAt": "left",
+                "items": [
+                  "0–1",
+                  "0–2",
+                  "1–2",
+                  {"value": "2–3", "tone": "accent"}
+                ],
+                "dir": "column",
+                "indices": false
+              }
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "stores",
+            "layout": "row",
+            "align": "start",
+            "gap": "lg",
+            "items": [
+              {
+                "kind": "map",
+                "id": "adj",
+                "label": "adj (adjacency list)",
+                "header": ["node", "neighbours"],
+                "entries": [
+                  {"key": 0, "value": "1, 2"},
+                  {"key": 1, "value": "0, 2"},
+                  {"key": 2, "value": "0, 1, 3"},
+                  {"key": 3, "value": "2"}
+                ]
+              },
+              {
+                "kind": "matrix",
+                "id": "matrix",
+                "label": "matrix (adjacency matrix)",
+                "indices": true,
+                "rows": [
+                  [0, 1, 1, 0],
+                  [1, 0, 1, 0],
+                  [
+                    1,
+                    1,
+                    0,
+                    {"value": 1, "tone": "accent"}
+                  ],
+                  [
+                    0,
+                    0,
+                    {"value": 1, "tone": "accent"},
+                    0
+                  ]
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "part_compare",
+            "function": "compare",
+            "frame": true,
+            "title": "compare(adj, matrix, 1, 3): the same questions, two costs",
+            "layout": "column",
+            "align": "start",
+            "gap": "sm",
+            "items": [
+              {"kind": "value", "id": "from_list", "label": "from_list", "value": "adj[1] = [0, 2]  · O(deg u)"},
+              {"kind": "value", "id": "from_matrix", "label": "from_matrix", "value": "row 1, every cell  · O(V)"},
+              {"kind": "value", "id": "in_matrix", "label": "in_matrix", "value": "matrix[1][3] == 1 → False  · O(1)", "tone": "good"},
+              {"kind": "value", "id": "in_list", "label": "in_list", "value": "3 in adj[1] → False  · O(deg u)", "tone": "warn"}
+            ]
+          }
+        ],
+        "highlights": [
+          {
+            "targets": ["g.2-3", "adj.2.value", "adj.3.value"],
+            "tone": "accent"
+          }
+        ],
+        "caption": "The list keeps only real neighbours (O(V + E) space); the matrix keeps every pair (O(V²)) but answers \"is u–v an edge?\" in one cell."
+      },
+      "recipe": {
+        "title": "build / compare: one graph, two stores",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "part0",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "build",
+            "items": [
+              {"kind": "box", "id": "s1", "title": "Empty stores", "text": "adj = [[] …], matrix = [[0] * n …]", "shape": "rect"},
+              {
+                "kind": "group",
+                "id": "loop2",
+                "layout": "column",
+                "gap": "sm",
+                "align": "center",
+                "frame": true,
+                "title": "↻ each edge (u, v)",
+                "items": [
+                  {"kind": "box", "id": "s3", "title": "List both ways", "text": "adj[u].append(v); adj[v].append(u)", "shape": "rect", "tone": "accent"},
+                  {"kind": "box", "id": "s4", "title": "Matrix both cells", "text": "matrix[u][v] = matrix[v][u] = 1", "shape": "rect"}
+                ]
+              },
+              {"kind": "box", "id": "s5", "title": "Return adj, matrix", "shape": "rect", "tone": "good"}
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "part6",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "compare",
+            "items": [
+              {"kind": "box", "id": "s7", "title": "Neighbours: the list", "text": "adj[u]  · O(deg u)", "shape": "rect"},
+              {"kind": "box", "id": "s8", "title": "Is u–v an edge? the matrix", "text": "matrix[u][v] == 1  · O(1)", "shape": "rect", "tone": "accent"},
+              {"kind": "box", "id": "s9", "title": "Return the four answers", "shape": "rect", "tone": "good"}
+            ]
+          }
+        ],
+        "links": [
+          {
+            "from": ["s3"],
+            "to": ["s4"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s1"],
+            "to": ["loop2"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["loop2"],
+            "to": ["s5"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s7"],
+            "to": ["s8"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s8"],
+            "to": ["s9"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "Undirected: store every edge twice. Walk neighbours with the list; test an edge with the matrix."
+      }
     },
     {
       "id": "dfs",
@@ -1170,7 +1365,263 @@
             {"file": "bfs", "function": "bfs", "label": "BFS (queue)", "approach": "Reaches nodes in rings by distance from the start; a queue holds the frontier. O(V + E).", "when": "For fewest-edges distances, and on deep graphs where recursion would overflow."}
           ]
         }
-      ]
+      ],
+      "structure": {
+        "title": "dfs_order: as deep as it can go from 0, before backing up",
+        "layout": "column",
+        "gap": "md",
+        "given": ["g"],
+        "items": [
+          {
+            "kind": "graph",
+            "id": "g",
+            "label": "adj",
+            "nodes": [
+              {"id": "0", "tone": "good"},
+              {"id": "1", "tone": "good"},
+              {"id": "2"},
+              {"id": "3", "tone": "accent"},
+              {"id": "4"},
+              {"id": "5"},
+              {"id": "6"}
+            ],
+            "edges": [
+              ["0", "1"],
+              ["0", "2"],
+              ["1", "3"],
+              ["2", "3"],
+              ["3", "4"],
+              ["5", "6"]
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "parts",
+            "layout": "row",
+            "align": "start",
+            "gap": "md",
+            "items": [
+              {
+                "kind": "group",
+                "id": "part_dfs_order",
+                "function": "dfs_order",
+                "frame": true,
+                "title": "dfs_order: inside dfs(3)",
+                "layout": "column",
+                "align": "start",
+                "gap": "sm",
+                "items": [
+                  {
+                    "kind": "array",
+                    "id": "visited",
+                    "label": "visited",
+                    "labelAt": "left",
+                    "items": [
+                      {"value": "T", "tone": "good"},
+                      {"value": "T", "tone": "good"},
+                      "F",
+                      {"value": "T", "tone": "accent"},
+                      "F",
+                      "F",
+                      "F"
+                    ]
+                  },
+                  {
+                    "kind": "array",
+                    "id": "order",
+                    "label": "order",
+                    "labelAt": "left",
+                    "items": [
+                      0,
+                      1,
+                      {"value": 3, "tone": "accent"}
+                    ],
+                    "indices": false
+                  },
+                  {
+                    "kind": "stack",
+                    "id": "calls",
+                    "label": "calls",
+                    "items": [
+                      "dfs(0)",
+                      "dfs(1)",
+                      {"value": "dfs(3)", "tone": "accent"}
+                    ]
+                  },
+                  {"kind": "value", "id": "components", "label": "components", "value": 1, "note": "5 and 6 start the second"}
+                ]
+              },
+              {
+                "kind": "group",
+                "id": "part_all_paths",
+                "function": "all_paths",
+                "frame": true,
+                "title": "all_paths(0 → 4): the second route",
+                "layout": "column",
+                "align": "start",
+                "gap": "sm",
+                "items": [
+                  {
+                    "kind": "stack",
+                    "id": "path",
+                    "label": "path",
+                    "items": [
+                      0,
+                      2,
+                      {"value": 3, "tone": "accent"}
+                    ]
+                  },
+                  {
+                    "kind": "array",
+                    "id": "paths",
+                    "label": "paths",
+                    "labelAt": "left",
+                    "items": [
+                      {"value": "0→1→3→4", "tone": "good"}
+                    ],
+                    "indices": false
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "links": [
+          {"id": "deeper", "from": "g.1", "to": "g.3", "label": "deeper first", "tone": "accent"}
+        ],
+        "caption": "Go to an unvisited neighbour at once, back up only when none is left. All paths: unmark on the way back (pop), so other routes may pass."
+      },
+      "recipe": {
+        "title": "dfs_order / all_paths: deep first, back up when stuck",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "part0",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "dfs_order",
+            "items": [
+              {"kind": "box", "id": "s1", "title": "Nothing visited", "text": "visited = [False] * n", "shape": "rect"},
+              {
+                "kind": "group",
+                "id": "part2",
+                "layout": "column",
+                "gap": "sm",
+                "align": "center",
+                "frame": true,
+                "title": "dfs(u)",
+                "items": [
+                  {"kind": "box", "id": "s3", "title": "Mark and record u", "text": "visited[u] = True; order.append(u)", "shape": "rect"},
+                  {
+                    "kind": "group",
+                    "id": "loop4",
+                    "layout": "column",
+                    "gap": "sm",
+                    "align": "center",
+                    "frame": true,
+                    "title": "↻ each neighbour v",
+                    "items": [
+                      {"kind": "box", "id": "s5", "title": "Unvisited? go deep", "text": "if not visited[v]: dfs(v)", "shape": "rect", "tone": "accent"}
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "group",
+                "id": "loop6",
+                "layout": "column",
+                "gap": "sm",
+                "align": "center",
+                "frame": true,
+                "title": "↻ each s not yet visited",
+                "items": [
+                  {"kind": "box", "id": "s7", "title": "A new component", "text": "components += 1; dfs(s)", "shape": "rect"}
+                ]
+              },
+              {"kind": "box", "id": "s8", "title": "Return order, components", "shape": "rect", "tone": "good"}
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "part9",
+            "layout": "column",
+            "gap": "md",
+            "align": "center",
+            "frame": true,
+            "title": "all_paths",
+            "items": [
+              {"kind": "box", "id": "s10", "title": "Start the path", "text": "path = [start]", "shape": "rect"},
+              {
+                "kind": "group",
+                "id": "branch14",
+                "layout": "column",
+                "gap": "sm",
+                "align": "center",
+                "items": [
+                  {"kind": "box", "id": "s11", "title": "u == target ?", "shape": "pill", "tone": "warn"},
+                  {
+                    "kind": "group",
+                    "id": "split15",
+                    "layout": "row",
+                    "gap": "lg",
+                    "items": [
+                      {"kind": "box", "id": "s12", "title": "Save a copy", "text": "paths.append(path[:])", "shape": "rect"},
+                      {"kind": "box", "id": "s13", "title": "Try each v not on path", "text": "append, walk(v), pop", "shape": "rect", "tone": "accent"}
+                    ]
+                  }
+                ]
+              },
+              {"kind": "box", "id": "s16", "title": "Return paths", "shape": "rect", "tone": "good"}
+            ]
+          }
+        ],
+        "links": [
+          {
+            "from": ["s3"],
+            "to": ["loop4"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s1"],
+            "to": ["part2"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["part2"],
+            "to": ["loop6"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["loop6"],
+            "to": ["s8"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {"from": "s11", "to": "s12", "label": "yes"},
+          {"from": "s11", "to": "s13", "label": "no"},
+          {
+            "from": ["s10"],
+            "to": ["s11"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s12", "s13"],
+            "to": ["s16"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "Mark, then recurse into each unmarked neighbour. For every path, unmark (pop) on the way back."
+      }
     },
     {
       "id": "bfs",
@@ -1337,7 +1788,223 @@
         {"line": 33, "scene": "bfs", "step": "path", "snapshot": 27, "label": "Rebuild the path · parent[5] = 2: step back to 2."},
         {"line": 33, "scene": "bfs", "step": "path", "snapshot": 28, "label": "Rebuild the path · parent[2] = 0: step back to 0. That is the start: the walk back is done."},
         {"line": 34, "scene": "bfs", "step": "path", "snapshot": 29, "label": "Rebuild the path · The walk collected [5, 2, 0], target first. Reversed: [0, 2, 5], a shortest path with 2 edges. Parents only point one way, back toward the start, which is why the path is read backwards."}
-      ]
+      ],
+      "structure": {
+        "title": "bfs: 2 is taken from the queue; 5 is one level further",
+        "layout": "column",
+        "gap": "md",
+        "given": ["g"],
+        "items": [
+          {
+            "kind": "graph",
+            "id": "g",
+            "label": "adj (from 0)",
+            "nodes": [
+              {"id": "0", "tone": "info"},
+              {"id": "1", "tone": "info"},
+              {"id": "2", "tone": "accent"},
+              {"id": "3", "tone": "info"},
+              {"id": "4"},
+              {"id": "5", "tone": "good"}
+            ],
+            "edges": [
+              ["0", "1"],
+              ["0", "2"],
+              ["1", "3"],
+              ["2", "3"],
+              ["2", "5"],
+              ["3", "4"]
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "parts",
+            "layout": "row",
+            "align": "start",
+            "gap": "md",
+            "items": [
+              {
+                "kind": "group",
+                "id": "part_bfs",
+                "function": "bfs",
+                "frame": true,
+                "title": "bfs: u = 2, dist[u] = 1",
+                "layout": "column",
+                "align": "start",
+                "gap": "sm",
+                "items": [
+                  {
+                    "kind": "array",
+                    "id": "dist",
+                    "label": "dist",
+                    "labelAt": "left",
+                    "items": [
+                      0,
+                      1,
+                      {"value": 1, "tone": "accent"},
+                      2,
+                      -1,
+                      {"value": 2, "tone": "good"}
+                    ]
+                  },
+                  {
+                    "kind": "queue",
+                    "id": "queue",
+                    "label": "queue",
+                    "items": [
+                      3,
+                      {"value": 5, "tone": "good"}
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "group",
+                "id": "part_shortest_path",
+                "function": "shortest_path",
+                "frame": true,
+                "title": "shortest_path(0 → 4)",
+                "layout": "column",
+                "align": "start",
+                "gap": "sm",
+                "items": [
+                  {
+                    "kind": "array",
+                    "id": "parent",
+                    "label": "parent",
+                    "labelAt": "left",
+                    "items": [
+                      -1,
+                      0,
+                      0,
+                      1,
+                      {"value": 3, "tone": "accent"},
+                      2
+                    ]
+                  },
+                  {
+                    "kind": "array",
+                    "id": "path",
+                    "label": "path",
+                    "labelAt": "left",
+                    "items": [
+                      0,
+                      1,
+                      3,
+                      {"value": 4, "tone": "good"}
+                    ],
+                    "indices": false,
+                    "note": "4 → 3 → 1 → 0, reversed"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "links": [
+          {"id": "next-level", "from": "g.2", "to": "g.5", "label": "dist 1 + 1", "tone": "good"}
+        ],
+        "caption": "The queue holds the nodes in order of distance, so a node is first reached by a shortest path. parent records that path, backwards."
+      },
+      "recipe": {
+        "title": "bfs / shortest_path: level by level from start",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "part0",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "bfs",
+            "items": [
+              {"kind": "box", "id": "s1", "title": "Start at 0 steps", "text": "dist = [-1] * n; dist[start] = 0; queue = [start]", "shape": "rect"},
+              {
+                "kind": "group",
+                "id": "loop2",
+                "layout": "column",
+                "gap": "sm",
+                "align": "center",
+                "frame": true,
+                "title": "↻ while the queue has nodes",
+                "items": [
+                  {"kind": "box", "id": "s3", "title": "Take the nearest", "text": "u = queue.popleft()", "shape": "rect"},
+                  {
+                    "kind": "group",
+                    "id": "loop4",
+                    "layout": "column",
+                    "gap": "sm",
+                    "align": "center",
+                    "frame": true,
+                    "title": "↻ each v not reached",
+                    "items": [
+                      {"kind": "box", "id": "s5", "title": "One step further; queue it", "text": "dist[v] = dist[u] + 1", "shape": "rect", "tone": "accent"}
+                    ]
+                  }
+                ]
+              },
+              {"kind": "box", "id": "s6", "title": "Return dist", "shape": "rect", "tone": "good"}
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "part7",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "shortest_path",
+            "items": [
+              {"kind": "box", "id": "s8", "title": "Search as bfs, mark seen on queueing", "text": "parent[v] = u  (v first reached from u)", "shape": "rect", "tone": "accent"},
+              {"kind": "box", "id": "s9", "title": "Stop when target is taken", "text": "if u == target: break", "shape": "rect"},
+              {"kind": "box", "id": "s10", "title": "Walk back from target", "text": "path.append(parent[path[-1]])", "shape": "rect"},
+              {"kind": "box", "id": "s11", "title": "Return path reversed", "shape": "rect", "tone": "good"}
+            ]
+          }
+        ],
+        "links": [
+          {
+            "from": ["s3"],
+            "to": ["loop4"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s1"],
+            "to": ["loop2"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["loop2"],
+            "to": ["s6"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s8"],
+            "to": ["s9"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s9"],
+            "to": ["s10"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s10"],
+            "to": ["s11"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "A queue gives nodes in distance order: the first time you reach a node is by a shortest path."
+      }
     },
     {
       "id": "grid-graphs",
@@ -1888,7 +2555,331 @@
             {"function": "flood_fill_bfs", "label": "BFS (queue)", "approach": "Paints cells as they are queued and checks neighbours before queueing; the region grows in rings. No recursion.", "when": "Large regions, where recursion depth would overflow."}
           ]
         }
-      ]
+      ],
+      "structure": {
+        "title": "A grid is a graph: each cell is a node, its 4 neighbours the edges",
+        "layout": "grid",
+        "columns": 2,
+        "gap": "lg",
+        "items": [
+          {
+            "kind": "group",
+            "id": "part_flood_fill",
+            "function": "flood_fill",
+            "frame": true,
+            "title": "flood_fill (DFS): fill(1, 0), color 1 → 2",
+            "layout": "column",
+            "align": "start",
+            "gap": "sm",
+            "items": [
+              {
+                "kind": "matrix",
+                "id": "image",
+                "label": "image",
+                "rows": [
+                  [2, 2, 0],
+                  [
+                    {"value": 1, "tone": "accent"},
+                    0,
+                    0
+                  ],
+                  [1, 0, 1]
+                ],
+                "indices": true
+              },
+              {
+                "kind": "stack",
+                "id": "fills",
+                "label": "calls",
+                "items": [
+                  "fill(0, 0)",
+                  {"value": "fill(1, 0)", "tone": "accent"}
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "part_flood_fill_bfs",
+            "function": "flood_fill_bfs",
+            "frame": true,
+            "title": "flood_fill_bfs: colour when queued",
+            "layout": "column",
+            "align": "start",
+            "gap": "sm",
+            "items": [
+              {
+                "kind": "matrix",
+                "id": "image2",
+                "label": "image",
+                "rows": [
+                  [2, 2, 0],
+                  [2, 0, 0],
+                  [1, 0, 1]
+                ],
+                "indices": true
+              },
+              {
+                "kind": "queue",
+                "id": "cells",
+                "label": "queue",
+                "items": [
+                  {"value": "(1, 0)", "tone": "accent"}
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "part_count_islands",
+            "function": "count_islands",
+            "frame": true,
+            "title": "count_islands: a new 1, count = 2",
+            "layout": "column",
+            "align": "start",
+            "gap": "sm",
+            "items": [
+              {
+                "kind": "matrix",
+                "id": "grid",
+                "label": "grid",
+                "rows": [
+                  [0, 0, 0, 0],
+                  [
+                    0,
+                    0,
+                    0,
+                    {"value": 1, "tone": "accent"}
+                  ],
+                  [1, 0, 1, 1]
+                ],
+                "indices": true,
+                "note": "island 1 sunk to 0"
+              },
+              {"kind": "value", "id": "count", "label": "count", "value": 2, "tone": "accent"}
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "part_minutes_to_rot",
+            "function": "minutes_to_rot",
+            "frame": true,
+            "title": "minutes_to_rot: after minute 1",
+            "layout": "column",
+            "align": "start",
+            "gap": "sm",
+            "items": [
+              {
+                "kind": "matrix",
+                "id": "oranges",
+                "label": "grid",
+                "rows": [
+                  [
+                    2,
+                    {"value": 2, "tone": "warn"},
+                    1
+                  ],
+                  [
+                    {"value": 2, "tone": "warn"},
+                    1,
+                    0
+                  ],
+                  [0, 1, 1]
+                ],
+                "indices": true
+              },
+              {
+                "kind": "group",
+                "id": "rot-state",
+                "layout": "row",
+                "align": "start",
+                "gap": "sm",
+                "items": [
+                  {"kind": "value", "id": "minutes", "label": "minutes", "value": 1},
+                  {"kind": "value", "id": "fresh", "label": "fresh", "value": 4}
+                ]
+              },
+              {
+                "kind": "queue",
+                "id": "ring",
+                "label": "queue",
+                "items": ["(0, 1)", "(1, 0)"],
+                "note": "one whole ring per minute"
+              }
+            ]
+          }
+        ],
+        "links": [
+          {"id": "down", "from": "image.0.0", "to": "image.1.0", "label": "down", "tone": "accent"}
+        ],
+        "caption": "No visited array: changing a cell (new colour, 0, rotten) is the mark. Check the bounds before reading a neighbour."
+      },
+      "recipe": {
+        "title": "grid search: 4 neighbours, the cell itself as the mark",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "part0",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "flood_fill",
+            "items": [
+              {"kind": "box", "id": "s1", "title": "Same colour? done", "text": "if old == color: return image", "shape": "rect"},
+              {
+                "kind": "group",
+                "id": "part2",
+                "layout": "column",
+                "gap": "sm",
+                "align": "center",
+                "frame": true,
+                "title": "fill(r, c)",
+                "items": [
+                  {"kind": "box", "id": "s3", "title": "Off grid or not old? stop", "text": "not in bounds or image[r][c] != old", "shape": "rect", "tone": "bad"},
+                  {"kind": "box", "id": "s4", "title": "Colour it, fill the 4 neighbours", "text": "image[r][c] = color", "shape": "rect", "tone": "accent"}
+                ]
+              },
+              {"kind": "box", "id": "s5", "title": "fill(sr, sc); return image", "shape": "rect"}
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "part6",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "flood_fill_bfs",
+            "items": [
+              {"kind": "box", "id": "s7", "title": "Colour the start, queue it", "text": "image[sr][sc] = color", "shape": "rect"},
+              {
+                "kind": "group",
+                "id": "loop8",
+                "layout": "column",
+                "gap": "sm",
+                "align": "center",
+                "frame": true,
+                "title": "↻ while the queue has cells",
+                "items": [
+                  {"kind": "box", "id": "s9", "title": "Each in-bounds old neighbour: colour, queue", "text": "colour when queued", "shape": "rect", "tone": "accent"}
+                ]
+              },
+              {"kind": "box", "id": "s10", "title": "Return image", "shape": "rect", "tone": "good"}
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "part11",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "count_islands",
+            "items": [
+              {
+                "kind": "group",
+                "id": "loop12",
+                "layout": "column",
+                "gap": "sm",
+                "align": "center",
+                "frame": true,
+                "title": "↻ each cell",
+                "items": [
+                  {"kind": "box", "id": "s13", "title": "Land? count it, sink it", "text": "count += 1; sink(r, c)", "shape": "rect", "tone": "accent"}
+                ]
+              },
+              {"kind": "box", "id": "s14", "title": "Return count", "shape": "rect", "tone": "good"}
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "part15",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "minutes_to_rot",
+            "items": [
+              {"kind": "box", "id": "s16", "title": "Queue every rotten, count fresh", "text": "many starts at once", "shape": "rect"},
+              {
+                "kind": "group",
+                "id": "loop17",
+                "layout": "column",
+                "gap": "sm",
+                "align": "center",
+                "frame": true,
+                "title": "↻ while queue and fresh",
+                "items": [
+                  {"kind": "box", "id": "s18", "title": "One ring: rot fresh neighbours", "text": "for _ in range(len(queue))", "shape": "rect", "tone": "accent"},
+                  {"kind": "box", "id": "s19", "title": "A minute passes", "text": "minutes += 1", "shape": "rect"}
+                ]
+              },
+              {"kind": "box", "id": "s20", "title": "Return minutes, or -1 if fresh left", "shape": "rect", "tone": "good"}
+            ]
+          }
+        ],
+        "links": [
+          {
+            "from": ["s3"],
+            "to": ["s4"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s1"],
+            "to": ["part2"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["part2"],
+            "to": ["s5"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s7"],
+            "to": ["loop8"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["loop8"],
+            "to": ["s10"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["loop12"],
+            "to": ["s14"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s18"],
+            "to": ["s19"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s16"],
+            "to": ["loop17"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["loop17"],
+            "to": ["s20"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "Bounds first, then the cell. Mark by changing the cell. Many starts: queue them all before the first pop."
+      }
     },
     {
       "id": "state-space",
@@ -2079,7 +3070,227 @@
         {"line": 29, "scene": "state-space", "step": "lock", "snapshot": 47, "label": "Open the Lock: states from arithmetic, dead ends in seen · Take 11, 3 turns from the start."},
         {"line": 30, "scene": "state-space", "step": "lock", "snapshot": 48, "label": "Open the Lock: states from arithmetic, dead ends in seen · 11 is the target."},
         {"line": 31, "scene": "state-space", "step": "lock", "snapshot": 49, "label": "Open the Lock: states from arithmetic, dead ends in seen · 3 turns: 00 → 20 → 21 → 11. Without the dead ends it would be 2 (00 → 10 → 11); with both blocked, BFS went the other way round dial 1, where 0 wraps to 2, without being told how. It expanded 6 of the 7 open states."}
-      ]
+      ],
+      "structure": {
+        "title": "The graph is not given: generate each state's neighbours",
+        "layout": "column",
+        "gap": "md",
+        "items": [
+          {
+            "kind": "group",
+            "id": "part_ladder_length",
+            "function": "ladder_length",
+            "frame": true,
+            "title": "ladder_length(hit → cog): change one letter a step",
+            "layout": "column",
+            "align": "start",
+            "gap": "sm",
+            "items": [
+              {
+                "kind": "graph",
+                "id": "words",
+                "layout": "row",
+                "nodes": [
+                  {"id": "hit", "tone": "good"},
+                  {"id": "hot", "tone": "good"},
+                  {"id": "dot", "tone": "accent"},
+                  {"id": "lot", "tone": "accent"},
+                  {"id": "dog"},
+                  {"id": "log"},
+                  {"id": "cog"}
+                ],
+                "edges": [
+                  ["hit", "hot"],
+                  ["hot", "dot"],
+                  ["hot", "lot"],
+                  ["dot", "dog"],
+                  ["lot", "log"],
+                  ["dog", "cog"],
+                  ["log", "cog"]
+                ]
+              },
+              {
+                "kind": "group",
+                "id": "ladder-state",
+                "layout": "row",
+                "align": "start",
+                "gap": "md",
+                "items": [
+                  {
+                    "kind": "queue",
+                    "id": "queue",
+                    "label": "queue",
+                    "items": [
+                      {"value": "(dot, 3)", "tone": "accent"},
+                      {"value": "(lot, 3)", "tone": "accent"}
+                    ]
+                  },
+                  {
+                    "kind": "set",
+                    "id": "seen",
+                    "label": "seen",
+                    "items": ["hit", "hot", "dot", "lot"]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "part_open_lock",
+            "function": "open_lock",
+            "frame": true,
+            "title": "open_lock: 8 neighbours, each dial ±1",
+            "layout": "column",
+            "align": "start",
+            "gap": "sm",
+            "items": [
+              {
+                "kind": "graph",
+                "id": "dials",
+                "layout": "circle",
+                "nodes": [
+                  {"id": "s0000", "tone": "accent"},
+                  {"id": "s1000"},
+                  {"id": "s9000"},
+                  {"id": "s0100"},
+                  {"id": "s0900"},
+                  {"id": "s0010"},
+                  {"id": "s0090"},
+                  {"id": "s0001", "tone": "bad"},
+                  {"id": "s0009"}
+                ],
+                "edges": [
+                  ["s0000", "s1000"],
+                  ["s0000", "s9000"],
+                  ["s0000", "s0100"],
+                  ["s0000", "s0900"],
+                  ["s0000", "s0010"],
+                  ["s0000", "s0090"],
+                  ["s0000", "s0001"],
+                  ["s0000", "s0009"]
+                ],
+                "note": "s0001 is a dead end: in seen from the start"
+              },
+              {
+                "kind": "set",
+                "id": "deadends",
+                "label": "seen at start (deadends)",
+                "items": [
+                  {"value": "0001", "tone": "bad"}
+                ]
+              }
+            ]
+          }
+        ],
+        "caption": "Each state is a node; an edge is one allowed move. BFS still finds the fewest moves; seen keeps both visited and forbidden states."
+      },
+      "recipe": {
+        "title": "state-space BFS: make the neighbours as you go",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "part0",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "ladder_length",
+            "items": [
+              {"kind": "box", "id": "s1", "title": "Words as a set; end missing? 0", "text": "words = set(words)", "shape": "rect"},
+              {"kind": "box", "id": "s2", "title": "Start", "text": "queue = [(begin, 1)]; seen = {begin}", "shape": "rect"},
+              {
+                "kind": "group",
+                "id": "loop3",
+                "layout": "column",
+                "gap": "sm",
+                "align": "center",
+                "frame": true,
+                "title": "↻ while the queue has words",
+                "items": [
+                  {"kind": "box", "id": "s4", "title": "At end? return steps", "text": "if word == end", "shape": "rect"},
+                  {"kind": "box", "id": "s5", "title": "Each one-letter change in words, unseen: queue", "text": "word[:i] + ch + word[i+1:]", "shape": "rect", "tone": "accent"}
+                ]
+              },
+              {"kind": "box", "id": "s6", "title": "Return 0", "shape": "rect", "tone": "good"}
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "part7",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "open_lock",
+            "items": [
+              {"kind": "box", "id": "s8", "title": "Dead ends are seen from the start", "text": "seen = set(deadends)", "shape": "rect", "tone": "accent"},
+              {
+                "kind": "group",
+                "id": "loop9",
+                "layout": "column",
+                "gap": "sm",
+                "align": "center",
+                "frame": true,
+                "title": "↻ while the queue has states",
+                "items": [
+                  {"kind": "box", "id": "s10", "title": "At target? return turns", "shape": "rect"},
+                  {"kind": "box", "id": "s11", "title": "Each dial ±1 (wrapping), unseen: queue", "text": "(int(d) + step) % 10", "shape": "rect"}
+                ]
+              },
+              {"kind": "box", "id": "s12", "title": "Return -1", "shape": "rect", "tone": "good"}
+            ]
+          }
+        ],
+        "links": [
+          {
+            "from": ["s4"],
+            "to": ["s5"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s1"],
+            "to": ["s2"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s2"],
+            "to": ["loop3"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["loop3"],
+            "to": ["s6"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s10"],
+            "to": ["s11"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s8"],
+            "to": ["loop9"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["loop9"],
+            "to": ["s12"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "Don't build the graph: generate a state's neighbours when you pop it. Put forbidden states in seen."
+      }
     },
     {
       "id": "bipartite",
@@ -2315,7 +3526,233 @@
             {"function": "is_bipartite_dfs", "label": "DFS colouring", "approach": "Colours along a path, the other team at each step, and reports a clash back up the calls. O(V + E).", "when": "When the code is already a DFS, or the graph is small."}
           ]
         }
-      ]
+      ],
+      "structure": {
+        "title": "is_bipartite: neighbours get the other team",
+        "layout": "column",
+        "gap": "md",
+        "given": ["g"],
+        "items": [
+          {
+            "kind": "graph",
+            "id": "g",
+            "label": "adj",
+            "nodes": [
+              {"id": "0", "tone": "info"},
+              {"id": "1", "tone": "warn"},
+              {"id": "2", "tone": "info"},
+              {"id": "3", "tone": "warn"},
+              {"id": "4", "tone": "accent"}
+            ],
+            "edges": [
+              ["0", "1"],
+              ["1", "2"],
+              ["2", "3"],
+              ["3", "0"],
+              ["2", "4"]
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "parts",
+            "layout": "row",
+            "align": "start",
+            "gap": "md",
+            "items": [
+              {
+                "kind": "group",
+                "id": "part_is_bipartite",
+                "function": "is_bipartite",
+                "frame": true,
+                "title": "is_bipartite (BFS): u = 2",
+                "layout": "column",
+                "align": "start",
+                "gap": "sm",
+                "items": [
+                  {
+                    "kind": "array",
+                    "id": "color",
+                    "label": "color",
+                    "labelAt": "left",
+                    "items": [
+                      {"value": 0, "tone": "info"},
+                      {"value": 1, "tone": "warn"},
+                      {"value": 0, "tone": "info"},
+                      {"value": 1, "tone": "warn"},
+                      {"value": 1, "tone": "accent"}
+                    ]
+                  },
+                  {
+                    "kind": "queue",
+                    "id": "queue",
+                    "label": "queue",
+                    "items": [
+                      {"value": 4, "tone": "accent"}
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "group",
+                "id": "part_is_bipartite_dfs",
+                "function": "is_bipartite_dfs",
+                "frame": true,
+                "title": "is_bipartite_dfs: dfs(v, 1 - c)",
+                "layout": "column",
+                "align": "start",
+                "gap": "sm",
+                "items": [
+                  {
+                    "kind": "stack",
+                    "id": "calls",
+                    "label": "calls",
+                    "items": [
+                      "dfs(0, 0)",
+                      "dfs(1, 1)",
+                      {"value": "dfs(2, 0)", "tone": "accent"}
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "links": [
+          {"id": "other-team", "from": "g.2", "to": "g.4", "label": "1 − color[2]", "tone": "accent"}
+        ],
+        "caption": "A neighbour with no team gets the other one; a neighbour on the SAME team is a clash: an odd cycle, not bipartite."
+      },
+      "recipe": {
+        "title": "is_bipartite: two teams, neighbours opposite",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "part0",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "is_bipartite",
+            "items": [
+              {"kind": "box", "id": "s1", "title": "No teams yet", "text": "color = [-1] * n", "shape": "rect"},
+              {
+                "kind": "group",
+                "id": "loop2",
+                "layout": "column",
+                "gap": "sm",
+                "align": "center",
+                "frame": true,
+                "title": "↻ each uncoloured start s",
+                "items": [
+                  {"kind": "box", "id": "s3", "title": "Team 0; queue it", "text": "color[s] = 0", "shape": "rect"},
+                  {
+                    "kind": "group",
+                    "id": "loop4",
+                    "layout": "column",
+                    "gap": "sm",
+                    "align": "center",
+                    "frame": true,
+                    "title": "↻ each popped u, each neighbour v",
+                    "items": [
+                      {
+                        "kind": "group",
+                        "id": "branch8",
+                        "layout": "column",
+                        "gap": "sm",
+                        "align": "center",
+                        "items": [
+                          {"kind": "box", "id": "s5", "title": "v uncoloured ?", "shape": "pill", "tone": "warn"},
+                          {
+                            "kind": "group",
+                            "id": "split9",
+                            "layout": "row",
+                            "gap": "lg",
+                            "items": [
+                              {"kind": "box", "id": "s6", "title": "Other team; queue", "text": "color[v] = 1 - color[u]", "shape": "rect", "tone": "accent"},
+                              {"kind": "box", "id": "s7", "title": "Same team? False", "text": "color[v] == color[u]", "shape": "rect", "tone": "bad"}
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {"kind": "box", "id": "s10", "title": "Return True", "shape": "rect", "tone": "good"}
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "part11",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "is_bipartite_dfs",
+            "items": [
+              {
+                "kind": "group",
+                "id": "part12",
+                "layout": "column",
+                "gap": "sm",
+                "align": "center",
+                "frame": true,
+                "title": "dfs(u, c)",
+                "items": [
+                  {"kind": "box", "id": "s13", "title": "Colour u", "text": "color[u] = c", "shape": "rect"},
+                  {"kind": "box", "id": "s14", "title": "Uncoloured v: dfs(v, 1 - c); same colour: False", "shape": "rect", "tone": "accent"}
+                ]
+              },
+              {"kind": "box", "id": "s15", "title": "Each uncoloured s: dfs(s, 0) or False", "shape": "rect"},
+              {"kind": "box", "id": "s16", "title": "Return True", "shape": "rect", "tone": "good"}
+            ]
+          }
+        ],
+        "links": [
+          {"from": "s5", "to": "s6", "label": "yes"},
+          {"from": "s5", "to": "s7", "label": "no"},
+          {
+            "from": ["s3"],
+            "to": ["loop4"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s1"],
+            "to": ["loop2"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["loop2"],
+            "to": ["s10"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s13"],
+            "to": ["s14"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["part12"],
+            "to": ["s15"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s15"],
+            "to": ["s16"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "Colour a start, give every neighbour the other colour; meeting your own colour means an odd cycle."
+      }
     },
     {
       "id": "degrees",
@@ -2534,7 +3971,220 @@
         {"line": 33, "scene": "degrees", "step": "two-centres", "snapshot": 37, "label": "A tree with two centres · 4 waits for the next round. leaves = [3, 4]."},
         {"line": 26, "scene": "degrees", "step": "two-centres", "snapshot": 38, "label": "A tree with two centres · 2 remain: stop."},
         {"line": 34, "scene": "degrees", "step": "two-centres", "snapshot": 39, "label": "A tree with two centres · [3, 4]: two centres. The longest path has an odd number of edges, so its middle is an edge, and either end of it gives the smallest height. Each node and edge is handled once: O(V)."}
-      ]
+      ],
+      "structure": {
+        "title": "Count what goes in and out, or peel the leaves",
+        "layout": "row",
+        "gap": "lg",
+        "align": "start",
+        "items": [
+          {
+            "kind": "group",
+            "id": "part_find_judge",
+            "function": "find_judge",
+            "frame": true,
+            "title": "find_judge: trusted by all, trusts no one",
+            "layout": "column",
+            "align": "start",
+            "gap": "sm",
+            "items": [
+              {
+                "kind": "graph",
+                "id": "trust",
+                "label": "a → b: a trusts b",
+                "directed": true,
+                "nodes": [
+                  {"id": "0"},
+                  {"id": "1"},
+                  {"id": "2", "tone": "good"},
+                  {"id": "3"}
+                ],
+                "edges": [
+                  ["0", "2"],
+                  ["1", "2"],
+                  ["3", "2"]
+                ]
+              },
+              {
+                "kind": "array",
+                "id": "indeg",
+                "label": "indeg",
+                "labelAt": "left",
+                "items": [
+                  0,
+                  0,
+                  {"value": 3, "tone": "good"},
+                  0
+                ]
+              },
+              {
+                "kind": "array",
+                "id": "outdeg",
+                "label": "outdeg",
+                "labelAt": "left",
+                "items": [
+                  1,
+                  1,
+                  {"value": 0, "tone": "good"},
+                  1
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "part_tree_centers",
+            "function": "tree_centers",
+            "frame": true,
+            "title": "tree_centers: peel leaves, layer by layer",
+            "layout": "column",
+            "align": "start",
+            "gap": "sm",
+            "items": [
+              {
+                "kind": "graph",
+                "id": "tree",
+                "nodes": [
+                  {"id": "0", "tone": "muted"},
+                  {"id": "1"},
+                  {"id": "2", "tone": "good"},
+                  {"id": "3"},
+                  {"id": "4", "tone": "muted"},
+                  {"id": "5", "tone": "muted"}
+                ],
+                "edges": [
+                  ["0", "1"],
+                  ["1", "2"],
+                  ["2", "3"],
+                  ["3", "4"],
+                  ["2", "5"]
+                ]
+              },
+              {
+                "kind": "array",
+                "id": "degree",
+                "label": "degree",
+                "labelAt": "left",
+                "items": [
+                  {"value": 0, "tone": "muted"},
+                  1,
+                  1,
+                  1,
+                  {"value": 0, "tone": "muted"},
+                  {"value": 0, "tone": "muted"}
+                ]
+              },
+              {
+                "kind": "queue",
+                "id": "leaves",
+                "label": "leaves",
+                "items": [1, 3],
+                "note": "remaining = 3"
+              }
+            ]
+          }
+        ],
+        "caption": "The judge: in-degree n − 1 and out-degree 0. A tree's centre: peel degree-1 leaves until at most 2 nodes remain."
+      },
+      "recipe": {
+        "title": "degrees: count, then read or peel",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "part0",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "find_judge",
+            "items": [
+              {
+                "kind": "group",
+                "id": "loop1",
+                "layout": "column",
+                "gap": "sm",
+                "align": "center",
+                "frame": true,
+                "title": "↻ each trust (a, b)",
+                "items": [
+                  {"kind": "box", "id": "s2", "title": "Count both ends", "text": "outdeg[a] += 1; indeg[b] += 1", "shape": "rect"}
+                ]
+              },
+              {"kind": "box", "id": "s3", "title": "Return p with indeg n−1 and outdeg 0", "text": "indeg[p] == n - 1 and outdeg[p] == 0", "shape": "rect", "tone": "accent"},
+              {"kind": "box", "id": "s4", "title": "Else -1", "shape": "rect"}
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "part5",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "tree_centers",
+            "items": [
+              {"kind": "box", "id": "s6", "title": "One node: [0]", "shape": "rect"},
+              {"kind": "box", "id": "s7", "title": "Build adj and degree; queue every leaf", "text": "degree[i] == 1", "shape": "rect"},
+              {
+                "kind": "group",
+                "id": "loop8",
+                "layout": "column",
+                "gap": "sm",
+                "align": "center",
+                "frame": true,
+                "title": "↻ while remaining > 2",
+                "items": [
+                  {"kind": "box", "id": "s9", "title": "Pop one whole layer of leaves", "text": "remaining -= 1 each", "shape": "rect", "tone": "accent"},
+                  {"kind": "box", "id": "s10", "title": "A neighbour down to 1 is a new leaf", "text": "degree[nb] -= 1", "shape": "rect"}
+                ]
+              },
+              {"kind": "box", "id": "s11", "title": "Return the leaves left", "shape": "rect", "tone": "good"}
+            ]
+          }
+        ],
+        "links": [
+          {
+            "from": ["loop1"],
+            "to": ["s3"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s3"],
+            "to": ["s4"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s9"],
+            "to": ["s10"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s6"],
+            "to": ["s7"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s7"],
+            "to": ["loop8"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["loop8"],
+            "to": ["s11"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "Judge: in n−1, out 0. Centre: peel leaves a layer at a time until one or two remain."
+      }
     },
     {
       "id": "cycle-detection",
@@ -2753,7 +4403,236 @@
             {"function": "has_cycle_kahn", "label": "Directed: count indegrees (Kahn)", "approach": "Peels off nodes that wait for nothing; nodes on a cycle never reach indegree 0, so fewer than n get taken. No recursion. O(V + E).", "when": "A directed graph when you need a topological order anyway, or recursion is too deep."}
           ]
         }
-      ]
+      ],
+      "structure": {
+        "title": "has_cycle: an edge back to a node still on the path",
+        "layout": "column",
+        "gap": "md",
+        "given": ["g"],
+        "items": [
+          {
+            "kind": "graph",
+            "id": "g",
+            "label": "adj (directed)",
+            "directed": true,
+            "nodes": [
+              {"id": "0", "tone": "warn"},
+              {"id": "1", "tone": "warn"},
+              {"id": "2", "tone": "warn"},
+              {"id": "3", "tone": "accent"},
+              {"id": "4"}
+            ],
+            "edges": [
+              ["0", "1"],
+              ["1", "2"],
+              ["2", "3"],
+              ["3", "1"],
+              ["0", "4"]
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "parts",
+            "layout": "row",
+            "align": "start",
+            "gap": "md",
+            "items": [
+              {
+                "kind": "group",
+                "id": "part_has_cycle",
+                "function": "has_cycle",
+                "frame": true,
+                "title": "has_cycle: three states",
+                "layout": "column",
+                "align": "start",
+                "gap": "sm",
+                "items": [
+                  {
+                    "kind": "array",
+                    "id": "state",
+                    "label": "state",
+                    "labelAt": "left",
+                    "items": [
+                      {"value": "path", "tone": "warn"},
+                      {"value": "path", "tone": "warn"},
+                      {"value": "path", "tone": "warn"},
+                      {"value": "path", "tone": "accent"},
+                      "new"
+                    ],
+                    "note": "new · on the path · done"
+                  }
+                ]
+              },
+              {
+                "kind": "group",
+                "id": "part_has_cycle_undirected",
+                "function": "has_cycle_undirected",
+                "frame": true,
+                "title": "has_cycle_undirected: skip the parent",
+                "layout": "column",
+                "align": "start",
+                "gap": "sm",
+                "items": [
+                  {"kind": "value", "id": "rule", "label": "v == parent", "value": "the edge back: skip it"},
+                  {"kind": "value", "id": "cycle", "label": "visited v", "value": "any other: a cycle", "tone": "bad"}
+                ]
+              },
+              {
+                "kind": "group",
+                "id": "part_has_cycle_kahn",
+                "function": "has_cycle_kahn",
+                "frame": true,
+                "title": "has_cycle_kahn: some never freed",
+                "layout": "column",
+                "align": "start",
+                "gap": "sm",
+                "items": [
+                  {
+                    "kind": "array",
+                    "id": "indeg",
+                    "label": "indeg",
+                    "labelAt": "left",
+                    "items": [
+                      0,
+                      {"value": 1, "tone": "bad"},
+                      {"value": 1, "tone": "bad"},
+                      {"value": 1, "tone": "bad"},
+                      0
+                    ]
+                  },
+                  {"kind": "value", "id": "taken", "label": "taken", "value": "2 < 5", "tone": "bad"}
+                ]
+              }
+            ]
+          }
+        ],
+        "highlights": [
+          {"targets": "g.3-1", "tone": "bad"}
+        ],
+        "caption": "Directed: reaching a node that is on the path closes a loop. Kahn: nodes on a cycle never reach in-degree 0."
+      },
+      "recipe": {
+        "title": "has_cycle: back edge, or nodes never freed",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "part0",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "has_cycle",
+            "items": [
+              {
+                "kind": "group",
+                "id": "part1",
+                "layout": "column",
+                "gap": "sm",
+                "align": "center",
+                "frame": true,
+                "title": "dfs(u)",
+                "items": [
+                  {"kind": "box", "id": "s2", "title": "On the path", "text": "state[u] = 1", "shape": "rect"},
+                  {"kind": "box", "id": "s3", "title": "v on the path? cycle", "text": "state[v] == 1 → True", "shape": "rect", "tone": "accent"},
+                  {"kind": "box", "id": "s4", "title": "New v: dfs(v); then done", "text": "state[u] = 2", "shape": "rect"}
+                ]
+              },
+              {"kind": "box", "id": "s5", "title": "Each new u: dfs(u)", "shape": "rect"}
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "part6",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "has_cycle_undirected",
+            "items": [
+              {
+                "kind": "group",
+                "id": "part7",
+                "layout": "column",
+                "gap": "sm",
+                "align": "center",
+                "frame": true,
+                "title": "dfs(u, parent)",
+                "items": [
+                  {"kind": "box", "id": "s8", "title": "Skip parent; visited v? cycle", "text": "if v == parent: continue", "shape": "rect", "tone": "accent"}
+                ]
+              },
+              {"kind": "box", "id": "s9", "title": "Each unvisited u: dfs(u, -1)", "shape": "rect"}
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "part10",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "has_cycle_kahn",
+            "items": [
+              {"kind": "box", "id": "s11", "title": "Count indegrees; queue the 0s", "shape": "rect"},
+              {
+                "kind": "group",
+                "id": "loop12",
+                "layout": "column",
+                "gap": "sm",
+                "align": "center",
+                "frame": true,
+                "title": "↻ while the queue has nodes",
+                "items": [
+                  {"kind": "box", "id": "s13", "title": "Take it; free its targets", "text": "indeg[v] -= 1 → 0: queue", "shape": "rect", "tone": "accent"}
+                ]
+              },
+              {"kind": "box", "id": "s14", "title": "Return taken < n", "shape": "rect", "tone": "good"}
+            ]
+          }
+        ],
+        "links": [
+          {
+            "from": ["s2"],
+            "to": ["s3"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s3"],
+            "to": ["s4"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["part1"],
+            "to": ["s5"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["part7"],
+            "to": ["s9"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s11"],
+            "to": ["loop12"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["loop12"],
+            "to": ["s14"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "Directed: a back edge to an on-path node. Undirected: any visited node but the parent. Kahn: not all taken."
+      }
     },
     {
       "id": "topological-sort",
@@ -2977,7 +4856,247 @@
             {"function": "topo_kahn", "label": "Kahn: count indegrees", "approach": "Repeatedly takes a node with nothing left to wait for; if some never free up, there is a cycle. O(V + E).", "when": "When you need cycle detection built in, or a level-by-level order."}
           ]
         }
-      ]
+      ],
+      "structure": {
+        "title": "Order by dependencies: every edge points forward",
+        "layout": "column",
+        "gap": "md",
+        "given": ["g"],
+        "items": [
+          {
+            "kind": "graph",
+            "id": "g",
+            "label": "u → v: u before v",
+            "directed": true,
+            "nodes": [
+              {"id": "0", "tone": "good"},
+              {"id": "1", "tone": "accent"},
+              {"id": "2", "tone": "accent"},
+              {"id": "3"},
+              {"id": "4"}
+            ],
+            "edges": [
+              ["0", "1"],
+              ["0", "2"],
+              ["1", "3"],
+              ["2", "3"],
+              ["3", "4"]
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "parts",
+            "layout": "row",
+            "align": "start",
+            "gap": "md",
+            "items": [
+              {
+                "kind": "group",
+                "id": "part_topo_kahn",
+                "function": "topo_kahn",
+                "frame": true,
+                "title": "topo_kahn: 0 taken",
+                "layout": "column",
+                "align": "start",
+                "gap": "sm",
+                "items": [
+                  {
+                    "kind": "array",
+                    "id": "indeg",
+                    "label": "indeg",
+                    "labelAt": "left",
+                    "items": [
+                      {"value": 0, "tone": "muted"},
+                      {"value": 0, "tone": "good"},
+                      {"value": 0, "tone": "good"},
+                      2,
+                      1
+                    ]
+                  },
+                  {
+                    "kind": "queue",
+                    "id": "queue",
+                    "label": "queue",
+                    "items": [1, 2]
+                  },
+                  {
+                    "kind": "array",
+                    "id": "order",
+                    "label": "order",
+                    "labelAt": "left",
+                    "items": [
+                      {"value": 0, "tone": "good"}
+                    ],
+                    "indices": false
+                  }
+                ]
+              },
+              {
+                "kind": "group",
+                "id": "part_topo_dfs",
+                "function": "topo_dfs",
+                "frame": true,
+                "title": "topo_dfs: finished first, listed last",
+                "layout": "column",
+                "align": "start",
+                "gap": "sm",
+                "items": [
+                  {
+                    "kind": "array",
+                    "id": "finished",
+                    "label": "order",
+                    "labelAt": "left",
+                    "items": [
+                      4,
+                      3,
+                      {"value": 1, "tone": "accent"}
+                    ],
+                    "indices": false,
+                    "note": "reversed at the end"
+                  }
+                ]
+              },
+              {
+                "kind": "group",
+                "id": "part_longest_path",
+                "function": "longest_path",
+                "frame": true,
+                "title": "longest_path: depth along the order",
+                "layout": "column",
+                "align": "start",
+                "gap": "sm",
+                "items": [
+                  {
+                    "kind": "array",
+                    "id": "depth",
+                    "label": "depth",
+                    "labelAt": "left",
+                    "items": [
+                      1,
+                      2,
+                      2,
+                      3,
+                      {"value": 4, "tone": "good"}
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "caption": "Kahn takes what waits for nothing. DFS adds a node after all it leads to, so reversed it is an order. Along an order, DP is one pass."
+      },
+      "recipe": {
+        "title": "topological sort: free first, or finish first",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "part0",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "topo_dfs",
+            "items": [
+              {
+                "kind": "group",
+                "id": "part1",
+                "layout": "column",
+                "gap": "sm",
+                "align": "center",
+                "frame": true,
+                "title": "dfs(u)",
+                "items": [
+                  {"kind": "box", "id": "s2", "title": "On path; v on path? cycle", "text": "state[v] == 1 → False", "shape": "rect"},
+                  {"kind": "box", "id": "s3", "title": "After its successors: append u", "text": "state[u] = 2; order.append(u)", "shape": "rect", "tone": "accent"}
+                ]
+              },
+              {"kind": "box", "id": "s4", "title": "Return order reversed", "shape": "rect", "tone": "good"}
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "part5",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "topo_kahn",
+            "items": [
+              {"kind": "box", "id": "s6", "title": "Count indegrees; queue the 0s", "shape": "rect"},
+              {
+                "kind": "group",
+                "id": "loop7",
+                "layout": "column",
+                "gap": "sm",
+                "align": "center",
+                "frame": true,
+                "title": "↻ while the queue has nodes",
+                "items": [
+                  {"kind": "box", "id": "s8", "title": "Take u; free its targets", "text": "indeg[v] -= 1 → 0: queue", "shape": "rect", "tone": "accent"}
+                ]
+              },
+              {"kind": "box", "id": "s9", "title": "Return order if all n are in it", "shape": "rect", "tone": "good"}
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "part10",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "longest_path",
+            "items": [
+              {"kind": "box", "id": "s11", "title": "Order it; none? -1", "shape": "rect"},
+              {"kind": "box", "id": "s12", "title": "depth[v] from each u before it", "text": "depth[v] = max(depth[v], depth[u] + 1)", "shape": "rect", "tone": "accent"},
+              {"kind": "box", "id": "s13", "title": "Return max(depth)", "shape": "rect", "tone": "good"}
+            ]
+          }
+        ],
+        "links": [
+          {
+            "from": ["s2"],
+            "to": ["s3"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["part1"],
+            "to": ["s4"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s6"],
+            "to": ["loop7"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["loop7"],
+            "to": ["s9"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s11"],
+            "to": ["s12"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s12"],
+            "to": ["s13"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "Kahn: take in-degree 0, free its targets. DFS: append when finished, reverse. DP along the order."
+      }
     },
     {
       "id": "union-find",
@@ -3150,7 +5269,178 @@
         {"line": 17, "scene": "union-find", "step": "run", "snapshot": 92, "label": "Group as edges arrive (union-find) · rank[0] = 2, rank[7] = 0: the taller tree took in the shorter one, which fits under it: the height does not change, and rank[0] stays 2."},
         {"line": 24, "scene": "union-find", "step": "run", "snapshot": 93, "label": "Group as edges arrive (union-find) · Two groups became one: groups = 2."},
         {"line": 25, "scene": "union-find", "step": "run", "snapshot": 94, "label": "Group as edges arrive (union-find) · 2 groups: {0, 1, 2, 3, 4, 5, 6, 7} and {8}, which no edge touched."}
-      ]
+      ],
+      "structure": {
+        "title": "count_groups: each group is a tree, named by its root",
+        "layout": "column",
+        "gap": "md",
+        "given": ["edges"],
+        "items": [
+          {
+            "kind": "array",
+            "id": "edges",
+            "label": "edges",
+            "labelAt": "left",
+            "items": [
+              "0–1",
+              "2–3",
+              "1–2",
+              "4–5",
+              {"value": "0–3", "tone": "bad"}
+            ],
+            "indices": false
+          },
+          {
+            "kind": "graph",
+            "id": "forest",
+            "label": "parent links (x → parent[x])",
+            "directed": true,
+            "nodes": [
+              {"id": "0", "tone": "good"},
+              {"id": "1"},
+              {"id": "2"},
+              {"id": "3"},
+              {"id": "4", "tone": "good"},
+              {"id": "5"}
+            ],
+            "edges": [
+              ["1", "0"],
+              ["2", "0"],
+              ["3", "0"],
+              ["5", "4"]
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "state",
+            "layout": "row",
+            "align": "start",
+            "gap": "md",
+            "items": [
+              {
+                "kind": "array",
+                "id": "parent",
+                "label": "parent",
+                "labelAt": "left",
+                "items": [
+                  {"value": 0, "tone": "good"},
+                  0,
+                  0,
+                  {"value": 0, "tone": "accent"},
+                  {"value": 4, "tone": "good"},
+                  4
+                ]
+              },
+              {
+                "kind": "array",
+                "id": "rank",
+                "label": "rank",
+                "labelAt": "left",
+                "items": [2, 0, 1, 0, 1, 0]
+              },
+              {"kind": "value", "id": "groups", "label": "groups", "value": 2, "tone": "accent"}
+            ]
+          }
+        ],
+        "pointers": [
+          {"id": "compressed", "to": "parent.3", "label": "compressed", "side": "bottom", "tone": "accent"}
+        ],
+        "caption": "0–3: find gives root 0 for both, so it closes a cycle and merges nothing. find points nodes straight at their root as it climbs."
+      },
+      "recipe": {
+        "title": "count_groups: merge roots as edges arrive",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "title": "Each node its own root", "text": "parent = list(range(n)); rank = [0] * n", "shape": "rect"},
+          {
+            "kind": "group",
+            "id": "part1",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "find(x)",
+            "items": [
+              {"kind": "box", "id": "s2", "title": "Climb to the root, pointing x at it", "text": "parent[x] = find(parent[x])", "shape": "rect", "tone": "accent"}
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "part3",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "union(a, b)",
+            "items": [
+              {
+                "kind": "group",
+                "id": "branch7",
+                "layout": "column",
+                "gap": "sm",
+                "align": "center",
+                "items": [
+                  {"kind": "box", "id": "s4", "title": "same root ?", "shape": "pill", "tone": "warn"},
+                  {
+                    "kind": "group",
+                    "id": "split8",
+                    "layout": "row",
+                    "gap": "lg",
+                    "items": [
+                      {"kind": "box", "id": "s5", "title": "Return False (a cycle)", "shape": "rect", "tone": "good"},
+                      {"kind": "box", "id": "s6", "title": "Shorter tree under the taller", "text": "parent[rb] = ra", "shape": "rect", "tone": "accent"}
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "loop9",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "↻ each edge",
+            "items": [
+              {"kind": "box", "id": "s10", "title": "A merge: one group fewer", "text": "if union(a, b): groups -= 1", "shape": "rect"}
+            ]
+          },
+          {"kind": "box", "id": "s11", "title": "Return groups", "shape": "rect", "tone": "good"}
+        ],
+        "links": [
+          {"from": "s4", "to": "s5", "label": "yes"},
+          {"from": "s4", "to": "s6", "label": "no"},
+          {
+            "from": ["s0"],
+            "to": ["part1"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["part1"],
+            "to": ["part3"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["part3"],
+            "to": ["loop9"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["loop9"],
+            "to": ["s11"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "Same root: already connected. Else hang the shorter tree under the taller. Compress on find."
+      }
     },
     {
       "id": "mst",
@@ -3381,7 +5671,220 @@
             {"function": "prim", "label": "Prim: grow one tree", "approach": "Grows a tree from one node, always adding the cheapest edge leaving it, from a heap. O(E log V).", "when": "An adjacency list, or a dense graph."}
           ]
         }
-      ]
+      ],
+      "structure": {
+        "title": "kruskal: the cheapest edge that joins two trees",
+        "layout": "column",
+        "gap": "md",
+        "given": ["g"],
+        "items": [
+          {
+            "kind": "graph",
+            "id": "g",
+            "label": "weighted",
+            "nodes": [
+              {"id": "0"},
+              {"id": "1"},
+              {"id": "2"},
+              {"id": "3"}
+            ],
+            "edges": [
+              ["0", "1", 1],
+              ["1", "2", 2],
+              ["0", "2", 3],
+              ["2", "3", 4],
+              ["1", "3", 5]
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "parts",
+            "layout": "row",
+            "align": "start",
+            "gap": "md",
+            "items": [
+              {
+                "kind": "group",
+                "id": "part_kruskal",
+                "function": "kruskal",
+                "frame": true,
+                "title": "kruskal: sorted edges, (3, 0, 2) next",
+                "layout": "column",
+                "align": "start",
+                "gap": "sm",
+                "items": [
+                  {
+                    "kind": "array",
+                    "id": "sorted",
+                    "label": "sorted",
+                    "labelAt": "left",
+                    "items": [
+                      {"value": "1: 0–1", "tone": "good"},
+                      {"value": "2: 1–2", "tone": "good"},
+                      {"value": "3: 0–2", "tone": "bad"},
+                      "4: 2–3",
+                      "5: 1–3"
+                    ],
+                    "indices": false
+                  },
+                  {"kind": "value", "id": "cost", "label": "cost", "value": 3}
+                ]
+              },
+              {
+                "kind": "group",
+                "id": "part_prim",
+                "function": "prim",
+                "frame": true,
+                "title": "prim: grow from 0, cheapest edge out",
+                "layout": "column",
+                "align": "start",
+                "gap": "sm",
+                "items": [
+                  {
+                    "kind": "heap",
+                    "id": "heap",
+                    "label": "heap (w, v, from)",
+                    "items": ["(2, 2, 1)", "(3, 2, 0)", "(5, 3, 1)"]
+                  },
+                  {
+                    "kind": "array",
+                    "id": "seen",
+                    "label": "seen",
+                    "labelAt": "left",
+                    "items": [
+                      {"value": "T", "tone": "good"},
+                      {"value": "T", "tone": "good"},
+                      "F",
+                      "F"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "highlights": [
+          {
+            "targets": ["g.0-1", "g.1-2"],
+            "tone": "good"
+          },
+          {"targets": "g.0-2", "tone": "bad"}
+        ],
+        "caption": "0–2 would join 0 and 2, already in one tree: a cycle, skipped. Kruskal sorts every edge; Prim keeps a heap of edges leaving the tree."
+      },
+      "recipe": {
+        "title": "mst: always the cheapest safe edge",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "part0",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "kruskal",
+            "items": [
+              {"kind": "box", "id": "s1", "title": "Union-find over the nodes", "text": "parent = list(range(n))", "shape": "rect"},
+              {
+                "kind": "group",
+                "id": "loop2",
+                "layout": "column",
+                "gap": "sm",
+                "align": "center",
+                "frame": true,
+                "title": "↻ each edge, cheapest first",
+                "items": [
+                  {
+                    "kind": "group",
+                    "id": "branch6",
+                    "layout": "column",
+                    "gap": "sm",
+                    "align": "center",
+                    "items": [
+                      {"kind": "box", "id": "s3", "title": "same root ?", "shape": "pill", "tone": "warn"},
+                      {
+                        "kind": "group",
+                        "id": "split7",
+                        "layout": "row",
+                        "gap": "lg",
+                        "items": [
+                          {"kind": "box", "id": "s4", "title": "Skip: a cycle", "shape": "rect", "tone": "bad"},
+                          {"kind": "box", "id": "s5", "title": "Join; take it", "text": "cost += w", "shape": "rect", "tone": "accent"}
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {"kind": "box", "id": "s8", "title": "Return cost, tree (None if < n−1 edges)", "shape": "rect", "tone": "good"}
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "part9",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "prim",
+            "items": [
+              {"kind": "box", "id": "s10", "title": "Heap of (w, node, from)", "text": "heap = [(0, 0, -1)]", "shape": "rect"},
+              {
+                "kind": "group",
+                "id": "loop11",
+                "layout": "column",
+                "gap": "sm",
+                "align": "center",
+                "frame": true,
+                "title": "↻ while heap and tree < n−1",
+                "items": [
+                  {"kind": "box", "id": "s12", "title": "Pop; seen? skip", "text": "heapq.heappop(heap)", "shape": "rect"},
+                  {"kind": "box", "id": "s13", "title": "Take it; push its edges out", "text": "heappush((wv, v, u))", "shape": "rect", "tone": "accent"}
+                ]
+              },
+              {"kind": "box", "id": "s14", "title": "Return cost, tree", "shape": "rect", "tone": "good"}
+            ]
+          }
+        ],
+        "links": [
+          {"from": "s3", "to": "s4", "label": "yes"},
+          {"from": "s3", "to": "s5", "label": "no"},
+          {
+            "from": ["s1"],
+            "to": ["loop2"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["loop2"],
+            "to": ["s8"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s12"],
+            "to": ["s13"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s10"],
+            "to": ["loop11"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["loop11"],
+            "to": ["s14"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "Kruskal: sort edges, take each that joins two trees. Prim: grow one tree by its cheapest outgoing edge."
+      }
     },
     {
       "id": "zero-one-bfs",
@@ -3474,7 +5977,145 @@
         {"line": 7, "scene": "zero-one-bfs", "step": "run", "snapshot": 44, "label": "Weights of 0 or 1 (0-1 BFS) · 1 waiting; the front is the closest."},
         {"line": 8, "scene": "zero-one-bfs", "step": "run", "snapshot": 45, "label": "Weights of 0 or 1 (0-1 BFS) · Take 6 again: an old entry, pushed at 2 before 6 was reached for 1. Its edges improve nothing now."},
         {"line": 16, "scene": "zero-one-bfs", "step": "run", "snapshot": 46, "label": "Weights of 0 or 1 (0-1 BFS) · Distances from 0: 0, 0, 0, 1, 0, 1, 1. Only the paid edges count."}
-      ]
+      ],
+      "structure": {
+        "title": "zero_one_bfs: free edges to the front, paid to the back",
+        "layout": "column",
+        "gap": "md",
+        "given": ["g"],
+        "items": [
+          {
+            "kind": "graph",
+            "id": "g",
+            "label": "edge weights 0 or 1",
+            "directed": true,
+            "nodes": [
+              {"id": "0", "tone": "good"},
+              {"id": "1", "tone": "accent"},
+              {"id": "2", "tone": "info"},
+              {"id": "3"},
+              {"id": "4"}
+            ],
+            "edges": [
+              ["0", "1", 0],
+              ["0", "2", 1],
+              ["1", "3", 1],
+              ["2", "3", 0],
+              ["3", "4", 1]
+            ]
+          },
+          {
+            "kind": "array",
+            "id": "dist",
+            "label": "dist",
+            "labelAt": "left",
+            "items": [
+              0,
+              {"value": 0, "tone": "accent"},
+              {"value": 1, "tone": "info"},
+              "∞",
+              "∞"
+            ]
+          },
+          {
+            "kind": "deque",
+            "id": "dq",
+            "label": "dq",
+            "items": [
+              {"value": 1, "tone": "accent"},
+              {"value": 2, "tone": "info"}
+            ]
+          }
+        ],
+        "pointers": [
+          {"id": "front", "to": "dq.0", "label": "w = 0: front", "side": "top", "tone": "accent"},
+          {"id": "back", "to": "dq.1", "label": "w = 1: back", "side": "bottom", "tone": "info"}
+        ],
+        "caption": "The deque stays sorted by distance (two values at most): a 0 edge keeps u's distance, so v goes first. Dijkstra without a heap."
+      },
+      "recipe": {
+        "title": "zero_one_bfs: a deque instead of a heap",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "title": "Start", "text": "dist[src] = 0; dq = [src]", "shape": "rect"},
+          {
+            "kind": "group",
+            "id": "loop1",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "↻ while dq has nodes",
+            "items": [
+              {"kind": "box", "id": "s2", "title": "Take the front", "text": "u = dq.popleft()", "shape": "rect"},
+              {
+                "kind": "group",
+                "id": "loop3",
+                "layout": "column",
+                "gap": "sm",
+                "align": "center",
+                "frame": true,
+                "title": "↻ each (v, w) that improves",
+                "items": [
+                  {"kind": "box", "id": "s4", "title": "Relax", "text": "dist[v] = dist[u] + w", "shape": "rect"},
+                  {
+                    "kind": "group",
+                    "id": "branch8",
+                    "layout": "column",
+                    "gap": "sm",
+                    "align": "center",
+                    "items": [
+                      {"kind": "box", "id": "s5", "title": "w == 0 ?", "shape": "pill", "tone": "warn"},
+                      {
+                        "kind": "group",
+                        "id": "split9",
+                        "layout": "row",
+                        "gap": "lg",
+                        "items": [
+                          {"kind": "box", "id": "s6", "title": "Front", "text": "dq.appendleft(v)", "shape": "rect", "tone": "accent"},
+                          {"kind": "box", "id": "s7", "title": "Back", "text": "dq.append(v)", "shape": "rect"}
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {"kind": "box", "id": "s10", "title": "Return dist", "shape": "rect", "tone": "good"}
+        ],
+        "links": [
+          {"from": "s5", "to": "s6", "label": "yes"},
+          {"from": "s5", "to": "s7", "label": "no"},
+          {
+            "from": ["s4"],
+            "to": ["s5"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s2"],
+            "to": ["loop3"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s0"],
+            "to": ["loop1"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["loop1"],
+            "to": ["s10"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "Weight 0 to the front, weight 1 to the back: the deque stays in distance order."
+      }
     },
     {
       "id": "dijkstra",
@@ -3689,7 +6330,147 @@
             {"file": "bellman-ford", "function": "bellman_ford", "label": "Bellman-Ford (relax all edges)", "approach": "Relaxes every edge V − 1 times, then once more to catch a negative cycle. O(V · E).", "when": "Negative weights, or to detect a negative cycle."}
           ]
         }
-      ]
+      ],
+      "structure": {
+        "title": "dijkstra: 2 is settled; its edges relax 1 and 3",
+        "layout": "column",
+        "gap": "md",
+        "given": ["g"],
+        "items": [
+          {
+            "kind": "graph",
+            "id": "g",
+            "label": "weighted, directed",
+            "directed": true,
+            "nodes": [
+              {"id": "0", "tone": "good"},
+              {"id": "1", "tone": "info"},
+              {"id": "2", "tone": "accent"},
+              {"id": "3", "tone": "info"}
+            ],
+            "edges": [
+              ["0", "1", 4],
+              ["0", "2", 1],
+              ["2", "1", 2],
+              ["1", "3", 1],
+              ["2", "3", 5]
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "state",
+            "layout": "row",
+            "align": "start",
+            "gap": "md",
+            "items": [
+              {
+                "kind": "array",
+                "id": "dist",
+                "label": "dist",
+                "labelAt": "left",
+                "items": [
+                  0,
+                  {"value": 3, "tone": "info"},
+                  {"value": 1, "tone": "accent"},
+                  {"value": 6, "tone": "info"}
+                ]
+              },
+              {
+                "kind": "array",
+                "id": "prev",
+                "label": "prev",
+                "labelAt": "left",
+                "items": [
+                  -1,
+                  {"value": 2, "tone": "info"},
+                  0,
+                  {"value": 2, "tone": "info"}
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "heap",
+            "id": "heap",
+            "label": "heap (d, u)",
+            "items": [
+              "(3, 1)",
+              {"value": "(4, 1)", "tone": "muted"},
+              "(6, 3)"
+            ],
+            "note": "(4, 1) is stale: skipped when popped"
+          }
+        ],
+        "highlights": [
+          {
+            "targets": ["g.2-1", "g.2-3"],
+            "tone": "info"
+          }
+        ],
+        "caption": "Pop the closest; with no negative edges, nothing found later is shorter, so it is final. Relax its edges: d + w < dist[v]."
+      },
+      "recipe": {
+        "title": "dijkstra: settle the closest, relax its edges",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "title": "Start", "text": "dist[src] = 0; heap = [(0, src)]", "shape": "rect"},
+          {
+            "kind": "group",
+            "id": "loop1",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "↻ while the heap has entries",
+            "items": [
+              {"kind": "box", "id": "s2", "title": "Pop the closest", "text": "d, u = heappop(heap)", "shape": "rect"},
+              {"kind": "box", "id": "s3", "title": "Stale? skip", "text": "if d > dist[u]: continue", "shape": "rect", "tone": "bad"},
+              {
+                "kind": "group",
+                "id": "loop4",
+                "layout": "column",
+                "gap": "sm",
+                "align": "center",
+                "frame": true,
+                "title": "↻ each edge (v, w)",
+                "items": [
+                  {"kind": "box", "id": "s5", "title": "Shorter? relax and push", "text": "dist[v] = d + w; prev[v] = u", "shape": "rect", "tone": "accent"}
+                ]
+              }
+            ]
+          },
+          {"kind": "box", "id": "s6", "title": "Return dist, prev", "shape": "rect", "tone": "good"}
+        ],
+        "links": [
+          {
+            "from": ["s2"],
+            "to": ["s3"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s3"],
+            "to": ["loop4"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s0"],
+            "to": ["loop1"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["loop1"],
+            "to": ["s6"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "Pop the closest, skip it if stale, relax its edges. Needs weights ≥ 0."
+      }
     },
     {
       "id": "a-star",
@@ -3847,7 +6628,127 @@
         {"line": 11, "scene": "a-star", "step": "run", "snapshot": 84, "label": "Guided search (A*) · Pop the most promising: (3, 5) with f = 8 + 0 = 8."},
         {"line": 13, "scene": "a-star", "step": "run", "snapshot": 85, "label": "Guided search (A*) · The goal is popped: cost 8, after expanding 9 cells. Its f was exact, and nothing left can beat it."},
         {"line": 13, "scene": "a-star", "step": "run", "snapshot": 86, "label": "Guided search (A*) · For comparison, the blue cells are the 14 more that Dijkstra (h = 0) pops before it reaches the goal: 24 pops against 10. It spreads evenly from the start; h kept A* from looking there."}
-      ]
+      ],
+      "structure": {
+        "title": "a_star: expand the cell with the lowest f = g + h",
+        "layout": "column",
+        "gap": "md",
+        "given": ["grid"],
+        "items": [
+          {
+            "kind": "matrix",
+            "id": "grid",
+            "label": "grid (S start, G goal, # wall)",
+            "indices": true,
+            "rows": [
+              [
+                {"value": "S", "tone": "good"},
+                {"value": 1, "tone": "good"},
+                "#",
+                "·"
+              ],
+              [
+                "·",
+                {"value": 2, "tone": "accent"},
+                "#",
+                "·"
+              ],
+              [
+                "·",
+                "·",
+                "·",
+                {"value": "G", "tone": "good"}
+              ]
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "state",
+            "layout": "row",
+            "align": "start",
+            "gap": "md",
+            "items": [
+              {"kind": "value", "id": "f", "label": "f(1, 1)", "value": "g 2 + h 3 = 5", "tone": "accent"},
+              {
+                "kind": "heap",
+                "id": "heap",
+                "label": "heap: f, h → cell",
+                "items": ["5, 3 → (2, 1)", "5, 4 → (1, 0)"]
+              }
+            ]
+          }
+        ],
+        "caption": "g: steps so far; h: Manhattan distance to the goal, never too much. Equal f: nearer the goal first. The goal's first pop is optimal."
+      },
+      "recipe": {
+        "title": "a_star: Dijkstra, ordered by g + h",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "title": "h = Manhattan distance to goal", "text": "never more than the real cost", "shape": "rect", "tone": "accent"},
+          {"kind": "box", "id": "s1", "title": "Start", "text": "g = {start: 0}; heap = [(h, h, 0, start)]", "shape": "rect"},
+          {
+            "kind": "group",
+            "id": "loop2",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "↻ while the heap has cells",
+            "items": [
+              {"kind": "box", "id": "s3", "title": "Pop the lowest f; goal? return g", "text": "the first pop is optimal", "shape": "rect"},
+              {"kind": "box", "id": "s4", "title": "Stale? skip", "shape": "rect"},
+              {
+                "kind": "group",
+                "id": "loop5",
+                "layout": "column",
+                "gap": "sm",
+                "align": "center",
+                "frame": true,
+                "title": "↻ each open in-grid neighbour",
+                "items": [
+                  {"kind": "box", "id": "s6", "title": "Shorter? record, push f = g + h", "text": "g[nb] = d + 1", "shape": "rect"}
+                ]
+              }
+            ]
+          },
+          {"kind": "box", "id": "s7", "title": "Return -1", "shape": "rect", "tone": "good"}
+        ],
+        "links": [
+          {
+            "from": ["s3"],
+            "to": ["s4"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s4"],
+            "to": ["loop5"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s0"],
+            "to": ["s1"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s1"],
+            "to": ["loop2"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["loop2"],
+            "to": ["s7"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "Dijkstra with f = g + h: a heuristic that never overestimates keeps it optimal."
+      }
     },
     {
       "id": "bellman-ford",
@@ -4148,7 +7049,193 @@
         {"line": 26, "scene": "bellman-ford", "step": "within-k", "snapshot": 21, "label": "At most k edges: relax from a copy · Edge 2 → 4 (8): through 2, 4 is 13 away; better than ∞."},
         {"line": 27, "scene": "bellman-ford", "step": "within-k", "snapshot": 22, "label": "At most k edges: relax from a copy · dist[4] = 13."},
         {"line": 28, "scene": "bellman-ford", "step": "within-k", "snapshot": 23, "label": "At most k edges: relax from a copy · With at most 2 edges: 0, 3, 5, 7, 13. A node still ∞ needs more than 2 edges."}
-      ]
+      ],
+      "structure": {
+        "title": "bellman_ford: relax every edge, n − 1 rounds",
+        "layout": "column",
+        "gap": "md",
+        "given": ["edges"],
+        "items": [
+          {
+            "kind": "table",
+            "id": "edges",
+            "label": "edges",
+            "columns": ["u", "v", "w"],
+            "rows": [
+              [0, 1, 4],
+              [0, 2, 5],
+              {
+                "id": "neg",
+                "cells": [1, 2, -3],
+                "tone": "accent"
+              },
+              [2, 3, 2]
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "parts",
+            "layout": "row",
+            "align": "start",
+            "gap": "md",
+            "items": [
+              {
+                "kind": "group",
+                "id": "part_bellman_ford",
+                "function": "bellman_ford",
+                "frame": true,
+                "title": "bellman_ford: after round 1",
+                "layout": "column",
+                "align": "start",
+                "gap": "sm",
+                "items": [
+                  {
+                    "kind": "array",
+                    "id": "dist",
+                    "label": "dist",
+                    "labelAt": "left",
+                    "items": [
+                      0,
+                      4,
+                      {"value": 1, "tone": "accent"},
+                      3
+                    ]
+                  },
+                  {"kind": "value", "id": "changed", "label": "changed", "value": "True: another round"}
+                ]
+              },
+              {
+                "kind": "group",
+                "id": "part_cheapest_within_k",
+                "function": "cheapest_within_k",
+                "frame": true,
+                "title": "cheapest_within_k: read last, write dist",
+                "layout": "column",
+                "align": "start",
+                "gap": "sm",
+                "items": [
+                  {
+                    "kind": "array",
+                    "id": "last",
+                    "label": "last",
+                    "labelAt": "left",
+                    "items": [0, "∞", "∞", "∞"],
+                    "note": "before this round"
+                  },
+                  {
+                    "kind": "array",
+                    "id": "dist2",
+                    "label": "dist",
+                    "labelAt": "left",
+                    "items": [0, 4, 5, "∞"],
+                    "note": "one more edge at most"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "caption": "A shortest path has at most n − 1 edges: n − 1 rounds suffice. Still improving after that: a negative cycle. Within k: relax from a copy."
+      },
+      "recipe": {
+        "title": "bellman_ford: relax all edges, round after round",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "part0",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "bellman_ford",
+            "items": [
+              {"kind": "box", "id": "s1", "title": "Start", "text": "dist[src] = 0", "shape": "rect"},
+              {
+                "kind": "group",
+                "id": "loop2",
+                "layout": "column",
+                "gap": "sm",
+                "align": "center",
+                "frame": true,
+                "title": "↻ n − 1 rounds",
+                "items": [
+                  {"kind": "box", "id": "s3", "title": "Relax every edge", "text": "dist[u] + w < dist[v]", "shape": "rect", "tone": "accent"},
+                  {"kind": "box", "id": "s4", "title": "Nothing changed? stop early", "shape": "rect"}
+                ]
+              },
+              {"kind": "box", "id": "s5", "title": "Any edge still improves? None", "text": "a negative cycle", "shape": "rect", "tone": "bad"},
+              {"kind": "box", "id": "s6", "title": "Return dist, prev", "shape": "rect", "tone": "good"}
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "part7",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "cheapest_within_k",
+            "items": [
+              {
+                "kind": "group",
+                "id": "loop8",
+                "layout": "column",
+                "gap": "sm",
+                "align": "center",
+                "frame": true,
+                "title": "↻ k rounds",
+                "items": [
+                  {"kind": "box", "id": "s9", "title": "Copy first", "text": "last = dist[:]", "shape": "rect", "tone": "accent"},
+                  {"kind": "box", "id": "s10", "title": "Relax from the copy", "text": "last[u] + w < dist[v]", "shape": "rect"}
+                ]
+              },
+              {"kind": "box", "id": "s11", "title": "Return dist", "shape": "rect", "tone": "good"}
+            ]
+          }
+        ],
+        "links": [
+          {
+            "from": ["s3"],
+            "to": ["s4"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s1"],
+            "to": ["loop2"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["loop2"],
+            "to": ["s5"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s5"],
+            "to": ["s6"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s9"],
+            "to": ["s10"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["loop8"],
+            "to": ["s11"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "Relax every edge n − 1 times; one more improvement means a negative cycle. At most k edges: read last round's copy."
+      }
     },
     {
       "id": "floyd-warshall",
@@ -4296,7 +7383,198 @@
         {"line": 24, "scene": "floyd-warshall", "step": "path", "snapshot": 11, "label": "Which path? Follow the next hops · route = [0, 1, 2, 3]."},
         {"line": 22, "scene": "floyd-warshall", "step": "path", "snapshot": 12, "label": "Which path? Follow the next hops · u = 3 = v: arrived."},
         {"line": 25, "scene": "floyd-warshall", "step": "path", "snapshot": 13, "label": "Which path? Follow the next hops · 0 → 1 → 2 → 3: 4 + (−2) + 3 = 5, which is dist[0][3]. The direct-looking 0 → 2 → 3 costs 9. Each step is one table lookup, so a path of L nodes takes O(L)."}
-      ]
+      ],
+      "structure": {
+        "title": "floyd_warshall: k = 1 may now be a stop",
+        "layout": "column",
+        "gap": "md",
+        "given": ["g"],
+        "items": [
+          {
+            "kind": "graph",
+            "id": "g",
+            "label": "edges",
+            "directed": true,
+            "nodes": [
+              {"id": "0"},
+              {"id": "1", "tone": "accent"},
+              {"id": "2"},
+              {"id": "3"}
+            ],
+            "edges": [
+              ["0", "1", 3],
+              ["1", "2", 1],
+              ["0", "2", 7],
+              ["2", "3", 2]
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "parts",
+            "layout": "row",
+            "align": "start",
+            "gap": "md",
+            "items": [
+              {
+                "kind": "group",
+                "id": "part_floyd_warshall",
+                "function": "floyd_warshall",
+                "frame": true,
+                "title": "floyd_warshall: dist[0][2] via 1",
+                "layout": "column",
+                "align": "start",
+                "gap": "sm",
+                "items": [
+                  {
+                    "kind": "matrix",
+                    "id": "dist",
+                    "label": "dist",
+                    "indices": true,
+                    "rows": [
+                      [
+                        0,
+                        3,
+                        {"value": 4, "tone": "accent"},
+                        "∞"
+                      ],
+                      ["∞", 0, 1, "∞"],
+                      ["∞", "∞", 0, 2],
+                      ["∞", "∞", "∞", 0]
+                    ]
+                  },
+                  {
+                    "kind": "matrix",
+                    "id": "nxt",
+                    "label": "nxt",
+                    "indices": true,
+                    "rows": [
+                      [
+                        0,
+                        1,
+                        {"value": 1, "tone": "accent"},
+                        -1
+                      ],
+                      [-1, 1, 2, -1],
+                      [-1, -1, 2, 3],
+                      [-1, -1, -1, 3]
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "group",
+                "id": "part_path",
+                "function": "path",
+                "frame": true,
+                "title": "path(nxt, 0, 2)",
+                "layout": "column",
+                "align": "start",
+                "gap": "sm",
+                "items": [
+                  {
+                    "kind": "array",
+                    "id": "route",
+                    "label": "route",
+                    "labelAt": "left",
+                    "items": [
+                      0,
+                      1,
+                      {"value": 2, "tone": "good"}
+                    ],
+                    "indices": false,
+                    "note": "follow nxt[u][2]"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "links": [
+          {"id": "via", "from": "dist.0.1", "to": "dist.0.2", "label": "3 + 1 < 7", "tone": "accent"}
+        ],
+        "caption": "Pass k lets paths stop at k too: dist[i][j] = min(dist[i][j], dist[i][k] + dist[k][j]). nxt[i][j] remembers the first hop."
+      },
+      "recipe": {
+        "title": "floyd_warshall: one more allowed stop per pass",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "part0",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "floyd_warshall",
+            "items": [
+              {"kind": "box", "id": "s1", "title": "dist: 0 on the diagonal, w per edge, else ∞", "text": "nxt[u][v] = v", "shape": "rect"},
+              {
+                "kind": "group",
+                "id": "loop2",
+                "layout": "column",
+                "gap": "sm",
+                "align": "center",
+                "frame": true,
+                "title": "↻ k, then i, then j",
+                "items": [
+                  {"kind": "box", "id": "s3", "title": "Through k shorter? take it", "text": "dist[i][k] + dist[k][j] < dist[i][j]", "shape": "rect", "tone": "accent"},
+                  {"kind": "box", "id": "s4", "title": "Set off as if to k", "text": "nxt[i][j] = nxt[i][k]", "shape": "rect"}
+                ]
+              },
+              {"kind": "box", "id": "s5", "title": "Return dist, nxt", "shape": "rect", "tone": "good"}
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "part6",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "path",
+            "items": [
+              {"kind": "box", "id": "s7", "title": "Unreachable? []", "text": "nxt[u][v] == -1", "shape": "rect"},
+              {"kind": "box", "id": "s8", "title": "Follow the first hops", "text": "u = nxt[u][v]", "shape": "rect"},
+              {"kind": "box", "id": "s9", "title": "Return route", "shape": "rect", "tone": "good"}
+            ]
+          }
+        ],
+        "links": [
+          {
+            "from": ["s3"],
+            "to": ["s4"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s1"],
+            "to": ["loop2"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["loop2"],
+            "to": ["s5"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s7"],
+            "to": ["s8"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s8"],
+            "to": ["s9"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "k outermost: after pass k, paths may stop at 0..k. nxt keeps the first hop to rebuild a path."
+      }
     },
     {
       "id": "bridges",
@@ -4467,7 +7745,170 @@
         {"line": 15, "scene": "bridges", "step": "run", "snapshot": 98, "label": "Critical edges (Tarjan's bridge-finding algorithm) · low[0] = min(0, disc[2] = 2) = 0. No improvement: 0 already reaches time 0."},
         {"line": 23, "scene": "bridges", "step": "run", "snapshot": 99, "label": "Critical edges (Tarjan's bridge-finding algorithm) · 1 was reached by the search from 0, and so was every other node here: one search covers a connected graph. The loop is for graphs in pieces."},
         {"line": 25, "scene": "bridges", "step": "run", "snapshot": 100, "label": "Critical edges (Tarjan's bridge-finding algorithm) · 2 bridges: 5 – 6, 1 – 3. Every other edge lies on a triangle. The same disc and low give the **articulation points** (nodes whose removal disconnects the graph): 1, 3, 5. Here each is an end of a bridge; the joint of two cycles is one too, with no bridge at all."}
-      ]
+      ],
+      "structure": {
+        "title": "find_bridges: nothing below v climbs to u or above",
+        "layout": "column",
+        "gap": "md",
+        "given": ["g"],
+        "items": [
+          {
+            "kind": "graph",
+            "id": "g",
+            "label": "adj",
+            "nodes": [
+              {"id": "0"},
+              {"id": "1"},
+              {"id": "2"},
+              {"id": "3", "tone": "accent"},
+              {"id": "4"}
+            ],
+            "edges": [
+              ["0", "1"],
+              ["1", "2"],
+              ["2", "0"],
+              ["1", "3"],
+              ["3", "4"]
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "state",
+            "layout": "row",
+            "align": "start",
+            "gap": "md",
+            "items": [
+              {
+                "kind": "array",
+                "id": "disc",
+                "label": "disc",
+                "labelAt": "left",
+                "items": [
+                  0,
+                  1,
+                  2,
+                  {"value": 3, "tone": "accent"},
+                  4
+                ]
+              },
+              {
+                "kind": "array",
+                "id": "low",
+                "label": "low",
+                "labelAt": "left",
+                "items": [
+                  0,
+                  0,
+                  0,
+                  {"value": 3, "tone": "accent"},
+                  4
+                ]
+              },
+              {
+                "kind": "array",
+                "id": "bridges",
+                "label": "bridges",
+                "labelAt": "left",
+                "items": [
+                  {"value": "(3, 4)", "tone": "bad"},
+                  {"value": "(1, 3)", "tone": "bad"}
+                ],
+                "indices": false
+              }
+            ]
+          }
+        ],
+        "highlights": [
+          {
+            "targets": ["g.1-3", "g.3-4"],
+            "tone": "bad"
+          }
+        ],
+        "caption": "low[v] > disc[u]: v's subtree has no edge back to u or higher, so removing u–v cuts it off. 0–1–2 is a cycle: no bridges there."
+      },
+      "recipe": {
+        "title": "find_bridges: one DFS, disc and low",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "part0",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "dfs(u, parent)",
+            "items": [
+              {"kind": "box", "id": "s1", "title": "Time it", "text": "disc[u] = low[u] = timer; timer += 1", "shape": "rect"},
+              {
+                "kind": "group",
+                "id": "loop2",
+                "layout": "column",
+                "gap": "md",
+                "align": "center",
+                "frame": true,
+                "title": "↻ each v but the parent",
+                "items": [
+                  {
+                    "kind": "group",
+                    "id": "branch6",
+                    "layout": "column",
+                    "gap": "sm",
+                    "align": "center",
+                    "items": [
+                      {"kind": "box", "id": "s3", "title": "v reached already ?", "shape": "pill", "tone": "warn"},
+                      {
+                        "kind": "group",
+                        "id": "split7",
+                        "layout": "row",
+                        "gap": "lg",
+                        "items": [
+                          {"kind": "box", "id": "s4", "title": "Back edge: a way up", "text": "low[u] = min(low[u], disc[v])", "shape": "rect"},
+                          {"kind": "box", "id": "s5", "title": "dfs(v, u); take its low", "text": "low[u] = min(low[u], low[v])", "shape": "rect"}
+                        ]
+                      }
+                    ]
+                  },
+                  {"kind": "box", "id": "s8", "title": "low[v] > disc[u]? a bridge", "text": "bridges.append((u, v))", "shape": "rect", "tone": "accent"}
+                ]
+              }
+            ]
+          },
+          {"kind": "box", "id": "s9", "title": "Each undiscovered s: dfs(s, -1)", "shape": "rect"},
+          {"kind": "box", "id": "s10", "title": "Return bridges", "shape": "rect", "tone": "good"}
+        ],
+        "links": [
+          {"from": "s3", "to": "s4", "label": "yes"},
+          {"from": "s3", "to": "s5", "label": "no"},
+          {
+            "from": ["s4", "s5"],
+            "to": ["s8"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s1"],
+            "to": ["loop2"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["part0"],
+            "to": ["s9"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s9"],
+            "to": ["s10"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "low = the earliest time a subtree can reach. If v's low is after u's discovery, u–v is a bridge."
+      }
     },
     {
       "id": "scc",
@@ -4736,7 +8177,244 @@
         {"line": 47, "scene": "scc", "step": "condensation", "snapshot": 32, "label": "Condensation: one node per component · 5 is in component 1 and 6 is in component 0: the edge crosses, so the condensation gets it."},
         {"line": 48, "scene": "scc", "step": "condensation", "snapshot": 33, "label": "Condensation: one node per component · {3, 4, 5} → {6}: dag[1] = {0}. Because it is a set, a second edge between the same two components would add nothing."},
         {"line": 49, "scene": "scc", "step": "condensation", "snapshot": 34, "label": "Condensation: one node per component · 3 nodes and 3 edges, from 7 nodes and 9 edges. No cycle is left: a cycle through two components would have made them one. Every edge points from a higher component number to a lower one, because Tarjan numbers the components in **reverse topological order**."}
-      ]
+      ],
+      "structure": {
+        "title": "tarjan_scc: low[3] == disc[3], so {3, 4} leaves the stack",
+        "layout": "column",
+        "gap": "md",
+        "given": ["g"],
+        "items": [
+          {
+            "kind": "graph",
+            "id": "g",
+            "label": "adj (directed)",
+            "directed": true,
+            "nodes": [
+              {"id": "0", "tone": "warn"},
+              {"id": "1", "tone": "warn"},
+              {"id": "2", "tone": "warn"},
+              {"id": "3", "tone": "good"},
+              {"id": "4", "tone": "good"}
+            ],
+            "edges": [
+              ["0", "1"],
+              ["1", "2"],
+              ["2", "0"],
+              ["2", "3"],
+              ["3", "4"],
+              ["4", "3"]
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "parts",
+            "layout": "row",
+            "align": "start",
+            "gap": "md",
+            "items": [
+              {
+                "kind": "group",
+                "id": "part_tarjan_scc",
+                "function": "tarjan_scc",
+                "frame": true,
+                "title": "tarjan_scc: back at dfs(3)",
+                "layout": "column",
+                "align": "start",
+                "gap": "sm",
+                "items": [
+                  {
+                    "kind": "array",
+                    "id": "disc",
+                    "label": "disc",
+                    "labelAt": "left",
+                    "items": [
+                      0,
+                      1,
+                      2,
+                      {"value": 3, "tone": "accent"},
+                      4
+                    ]
+                  },
+                  {
+                    "kind": "array",
+                    "id": "low",
+                    "label": "low",
+                    "labelAt": "left",
+                    "items": [
+                      0,
+                      0,
+                      0,
+                      {"value": 3, "tone": "accent"},
+                      3
+                    ]
+                  },
+                  {
+                    "kind": "stack",
+                    "id": "stack",
+                    "label": "stack",
+                    "items": [
+                      0,
+                      1,
+                      2,
+                      {"value": 3, "tone": "good"},
+                      {"value": 4, "tone": "good"}
+                    ]
+                  },
+                  {
+                    "kind": "array",
+                    "id": "components",
+                    "label": "components",
+                    "labelAt": "left",
+                    "items": [
+                      {"value": "[4, 3]", "tone": "good"}
+                    ],
+                    "indices": false
+                  }
+                ]
+              },
+              {
+                "kind": "group",
+                "id": "part_condensation",
+                "function": "condensation",
+                "frame": true,
+                "title": "condensation: one node per component",
+                "layout": "column",
+                "align": "start",
+                "gap": "sm",
+                "items": [
+                  {
+                    "kind": "graph",
+                    "id": "dag",
+                    "directed": true,
+                    "nodes": [
+                      {"id": "C0", "tone": "good"},
+                      {"id": "C1", "tone": "warn"}
+                    ],
+                    "edges": [
+                      ["C1", "C0"]
+                    ],
+                    "note": "C0 = {3, 4}, C1 = {0, 1, 2}"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "caption": "A node whose low equals its own disc heads a component: everything above it on the stack is that component. Condensed, it is a DAG."
+      },
+      "recipe": {
+        "title": "tarjan_scc: one DFS and a stack",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "part0",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "tarjan_scc",
+            "items": [
+              {
+                "kind": "group",
+                "id": "part1",
+                "layout": "column",
+                "gap": "sm",
+                "align": "center",
+                "frame": true,
+                "title": "dfs(u)",
+                "items": [
+                  {"kind": "box", "id": "s2", "title": "Time it; push it", "text": "disc[u] = low[u] = timer; stack.append(u)", "shape": "rect"},
+                  {
+                    "kind": "group",
+                    "id": "loop3",
+                    "layout": "column",
+                    "gap": "sm",
+                    "align": "center",
+                    "frame": true,
+                    "title": "↻ each v",
+                    "items": [
+                      {
+                        "kind": "group",
+                        "id": "branch7",
+                        "layout": "column",
+                        "gap": "sm",
+                        "align": "center",
+                        "items": [
+                          {"kind": "box", "id": "s4", "title": "v new ?", "shape": "pill", "tone": "warn"},
+                          {
+                            "kind": "group",
+                            "id": "split8",
+                            "layout": "row",
+                            "gap": "lg",
+                            "items": [
+                              {"kind": "box", "id": "s5", "title": "dfs(v); low from v", "text": "low[u] = min(low[u], low[v])", "shape": "rect"},
+                              {"kind": "box", "id": "s6", "title": "On stack: low from disc[v]", "text": "low[u] = min(low[u], disc[v])", "shape": "rect"}
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {"kind": "box", "id": "s9", "title": "low[u] == disc[u]: pop to u, a component", "text": "nothing below climbs above u", "shape": "rect", "tone": "accent"}
+                ]
+              },
+              {"kind": "box", "id": "s10", "title": "Each undiscovered s: dfs(s)", "shape": "rect"}
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "part11",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "condensation",
+            "items": [
+              {"kind": "box", "id": "s12", "title": "comp[u] for every node", "shape": "rect"},
+              {"kind": "box", "id": "s13", "title": "Edge across components: one DAG edge", "text": "dag[comp[u]].add(comp[v])", "shape": "rect", "tone": "accent"},
+              {"kind": "box", "id": "s14", "title": "Return dag", "shape": "rect", "tone": "good"}
+            ]
+          }
+        ],
+        "links": [
+          {"from": "s4", "to": "s5", "label": "yes"},
+          {"from": "s4", "to": "s6", "label": "no"},
+          {
+            "from": ["s2"],
+            "to": ["loop3"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["loop3"],
+            "to": ["s9"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["part1"],
+            "to": ["s10"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s12"],
+            "to": ["s13"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s13"],
+            "to": ["s14"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "Push on entry; a node whose low is its own disc pops its component. Condense: one node per component."
+      }
     },
     {
       "id": "kosaraju",
@@ -4917,7 +8595,148 @@
         {"line": 28, "scene": "scc", "step": "kosaraju", "snapshot": 118, "label": "Kosaraju: two searches · 5 already belongs to component 2, found earlier. The search stops there: this is what keeps it from leaking out of its own component."},
         {"line": 35, "scene": "scc", "step": "kosaraju", "snapshot": 119, "label": "Kosaraju: two searches · Component 3: {6}. A single node is a component of its own."},
         {"line": 36, "scene": "scc", "step": "kosaraju", "snapshot": 120, "label": "Kosaraju: two searches · 3 components: {0, 1, 2}, {3, 4, 5}, {6}. They come out in **topological order** of the components, sources first, the opposite of Tarjan's. Two plain searches and one reversed graph, with no low-links."}
-      ]
+      ],
+      "structure": {
+        "title": "kosaraju_scc: finish order, then search the reversed graph",
+        "layout": "column",
+        "gap": "md",
+        "given": ["g"],
+        "items": [
+          {
+            "kind": "group",
+            "id": "graphs",
+            "layout": "row",
+            "align": "start",
+            "gap": "lg",
+            "items": [
+              {
+                "kind": "graph",
+                "id": "g",
+                "label": "adj",
+                "directed": true,
+                "nodes": [
+                  {"id": "0"},
+                  {"id": "1"},
+                  {"id": "2"},
+                  {"id": "3"},
+                  {"id": "4"}
+                ],
+                "edges": [
+                  ["0", "1"],
+                  ["1", "2"],
+                  ["2", "0"],
+                  ["2", "3"],
+                  ["3", "4"],
+                  ["4", "3"]
+                ]
+              },
+              {
+                "kind": "graph",
+                "id": "r",
+                "label": "radj (every edge reversed)",
+                "directed": true,
+                "nodes": [
+                  {"id": "0", "tone": "good"},
+                  {"id": "1", "tone": "good"},
+                  {"id": "2", "tone": "good"},
+                  {"id": "3"},
+                  {"id": "4"}
+                ],
+                "edges": [
+                  ["1", "0"],
+                  ["2", "1"],
+                  ["0", "2"],
+                  ["3", "2"],
+                  ["4", "3"],
+                  ["3", "4"]
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "state",
+            "layout": "row",
+            "align": "start",
+            "gap": "md",
+            "items": [
+              {
+                "kind": "array",
+                "id": "order",
+                "label": "order",
+                "labelAt": "left",
+                "items": [
+                  4,
+                  3,
+                  2,
+                  1,
+                  {"value": 0, "tone": "accent"}
+                ],
+                "indices": false,
+                "note": "finished first → last; taken from the end"
+              },
+              {
+                "kind": "array",
+                "id": "comp",
+                "label": "comp",
+                "labelAt": "left",
+                "items": [
+                  {"value": 0, "tone": "good"},
+                  {"value": 0, "tone": "good"},
+                  {"value": 0, "tone": "good"},
+                  -1,
+                  -1
+                ]
+              }
+            ]
+          }
+        ],
+        "caption": "The last to finish lies in a source component. Reversed, its edges lead only into its own component: one search collects exactly it."
+      },
+      "recipe": {
+        "title": "kosaraju_scc: two searches, one reversal",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "title": "DFS everything; append each node when finished", "text": "order.append(u)", "shape": "rect"},
+          {"kind": "box", "id": "s1", "title": "Reverse every edge", "text": "radj[v].append(u)", "shape": "rect"},
+          {
+            "kind": "group",
+            "id": "loop2",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "↻ each s from the end of order",
+            "items": [
+              {"kind": "box", "id": "s3", "title": "Unassigned? collect it in radj: a component", "text": "collect(s, component)", "shape": "rect", "tone": "accent"}
+            ]
+          },
+          {"kind": "box", "id": "s4", "title": "Return components", "shape": "rect", "tone": "good"}
+        ],
+        "links": [
+          {
+            "from": ["s0"],
+            "to": ["s1"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s1"],
+            "to": ["loop2"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["loop2"],
+            "to": ["s4"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "Finish order first; then, latest finished first, search the reversed graph: each search is one component."
+      }
     },
     {
       "id": "euler-path",
@@ -5040,7 +8859,136 @@
         {"line": 19, "scene": "euler-path", "step": "run", "snapshot": 65, "label": "Use every edge once (Hierholzer) · Write 0 down: path = [4, 3, 6, 5, 3, 0, 2, 1, 0]. A node is written only when it is stuck, so the path is built **from its end backwards**."},
         {"line": 22, "scene": "euler-path", "step": "run", "snapshot": 66, "label": "Use every edge once (Hierholzer) · 8 edges make a path of 9 nodes, and path has 9: every edge was used. A shorter path would mean some edges were out of reach."},
         {"line": 24, "scene": "euler-path", "step": "run", "snapshot": 67, "label": "Use every edge once (Hierholzer) · Reversed: 0 → 1 → 2 → 0 → 3 → 5 → 6 → 3 → 4. The numbers on the edges are the order they are used in. The first walk went 0 → 3 → 5 → 6 → 3 → 4 and stuck with the triangle 0 → 1 → 2 → 0 unused; backing up to 0 spliced it in before 0 → 3."}
-      ]
+      ],
+      "structure": {
+        "title": "euler_path: walk until stuck, write the path backwards",
+        "layout": "column",
+        "gap": "md",
+        "given": ["g"],
+        "items": [
+          {
+            "kind": "graph",
+            "id": "g",
+            "label": "edges (directed)",
+            "directed": true,
+            "nodes": [
+              {"id": "0", "tone": "accent"},
+              {"id": "1"},
+              {"id": "2"},
+              {"id": "3", "tone": "good"}
+            ],
+            "edges": [
+              ["0", "1"],
+              ["1", "2"],
+              ["2", "0"],
+              ["0", "3"]
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "state",
+            "layout": "row",
+            "align": "start",
+            "gap": "md",
+            "items": [
+              {
+                "kind": "array",
+                "id": "diff",
+                "label": "diff (out − in)",
+                "labelAt": "left",
+                "items": [
+                  {"value": 1, "tone": "accent"},
+                  0,
+                  0,
+                  {"value": -1, "tone": "good"}
+                ]
+              },
+              {
+                "kind": "array",
+                "id": "path",
+                "label": "path",
+                "labelAt": "left",
+                "items": [
+                  {"value": 3, "tone": "good"},
+                  0
+                ],
+                "indices": false,
+                "note": "reversed: 0 → 1 → 2 → 0 → 3"
+              }
+            ]
+          }
+        ],
+        "caption": "Start where out − in = 1. Use each edge as you take it (pop); when a node has none left, it goes on the path. Reverse at the end."
+      },
+      "recipe": {
+        "title": "euler_path (Hierholzer): use edges up, record on the way back",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "title": "Build adj and diff = out − in", "shape": "rect"},
+          {"kind": "box", "id": "s1", "title": "Start where diff is 1, else 0", "shape": "rect"},
+          {
+            "kind": "group",
+            "id": "part2",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "walk(u)",
+            "items": [
+              {
+                "kind": "group",
+                "id": "loop3",
+                "layout": "column",
+                "gap": "sm",
+                "align": "center",
+                "frame": true,
+                "title": "↻ while u has an edge left",
+                "items": [
+                  {"kind": "box", "id": "s4", "title": "Use it; walk on", "text": "v = adj[u].pop(); walk(v)", "shape": "rect"}
+                ]
+              },
+              {"kind": "box", "id": "s5", "title": "Stuck: append u", "text": "path.append(u)", "shape": "rect", "tone": "accent"}
+            ]
+          },
+          {"kind": "box", "id": "s6", "title": "Not every edge used? []", "text": "len(path) != len(edges) + 1", "shape": "rect", "tone": "bad"},
+          {"kind": "box", "id": "s7", "title": "Return path reversed", "shape": "rect", "tone": "good"}
+        ],
+        "links": [
+          {
+            "from": ["loop3"],
+            "to": ["s5"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s0"],
+            "to": ["s1"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s1"],
+            "to": ["part2"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["part2"],
+            "to": ["s6"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s6"],
+            "to": ["s7"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "Take edges until stuck, append the node on the way back, reverse at the end."
+      }
     },
     {
       "id": "max-flow",
@@ -5169,7 +9117,117 @@
         {"line": 10, "scene": "max-flow", "step": "run", "snapshot": 60, "label": "Push as much as fits (max flow, matching) · Take 0. Row 0 of cap has room towards: nobody."},
         {"line": 15, "scene": "max-flow", "step": "run", "snapshot": 61, "label": "Push as much as fits (max flow, matching) · The search ended without reaching 5: no path has room left."},
         {"line": 16, "scene": "max-flow", "step": "run", "snapshot": 62, "label": "Push as much as fits (max flow, matching) · Maximum flow = 5. The search reached only {0}; the edges leaving that set, 0 → 1, 0 → 2, are all full and their capacities add up to 5. That is a **cut**, and no flow can exceed a cut: 5 is optimal."}
-      ]
+      ],
+      "structure": {
+        "title": "max_flow: a BFS path with room, push its smallest room",
+        "layout": "column",
+        "gap": "md",
+        "given": ["g"],
+        "items": [
+          {
+            "kind": "graph",
+            "id": "g",
+            "label": "room left (cap)",
+            "directed": true,
+            "nodes": [
+              {"id": "0", "tone": "good"},
+              {"id": "1", "tone": "accent"},
+              {"id": "2"},
+              {"id": "3", "tone": "good"}
+            ],
+            "edges": [
+              ["0", "1", 1],
+              ["0", "2", 2],
+              ["1", "2", 1],
+              ["1", "3", 0],
+              ["2", "3", 3],
+              ["1", "0", 2],
+              ["3", "1", 2]
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "state",
+            "layout": "row",
+            "align": "start",
+            "gap": "md",
+            "items": [
+              {
+                "kind": "array",
+                "id": "parent",
+                "label": "parent",
+                "labelAt": "left",
+                "items": [
+                  0,
+                  {"value": 0, "tone": "accent"},
+                  0,
+                  {"value": 1, "tone": "accent"}
+                ]
+              },
+              {"kind": "value", "id": "push", "label": "push", "value": "min(3, 2) = 2", "tone": "accent"},
+              {"kind": "value", "id": "flow", "label": "flow", "value": 2, "tone": "good"}
+            ]
+          }
+        ],
+        "highlights": [
+          {
+            "targets": ["g.1-0", "g.3-1"],
+            "tone": "info"
+          }
+        ],
+        "caption": "Path 0 → 1 → 3 had room 3 and 2: push 2. Each edge loses 2; its reverse gains 2, room to undo it later. No path left: flow is max."
+      },
+      "recipe": {
+        "title": "max_flow (Edmonds-Karp): BFS a path, push, repeat",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "loop0",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "↻ until no path",
+            "items": [
+              {"kind": "box", "id": "s1", "title": "BFS from s over edges with room", "text": "cap[u][v] > 0", "shape": "rect", "tone": "accent"},
+              {"kind": "box", "id": "s2", "title": "t not reached? return flow", "shape": "rect"},
+              {"kind": "box", "id": "s3", "title": "push = smallest room on the path", "text": "walk parent back from t", "shape": "rect"},
+              {"kind": "box", "id": "s4", "title": "Use it, and allow undoing it", "text": "cap[u][v] -= push; cap[v][u] += push", "shape": "rect", "tone": "accent"},
+              {"kind": "box", "id": "s5", "title": "flow += push", "shape": "rect"}
+            ]
+          }
+        ],
+        "links": [
+          {
+            "from": ["s1"],
+            "to": ["s2"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s2"],
+            "to": ["s3"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s3"],
+            "to": ["s4"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s4"],
+            "to": ["s5"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "Find a path with room, push its bottleneck, add reverse room. No path left: the flow is maximum."
+      }
     }
   ],
   "scenes": [

@@ -84,9 +84,11 @@ export function routeLinks(links: Link[], anchors: Map<string, Anchor>, obstacle
                 // Crossing an end's own index or pointer is a blemish; crossing anything else is a fault.
                 c += own(o.owner, from) || own(o.owner, to) ? 120 : 900;
             }
-            // Through its own ends' insides (beyond the stubs) is as bad.
-            if (i > 1 && segmentHits(p, q, inflate(a, -1))) c += 900;
-            if (i < pts.length - 1 && segmentHits(p, q, inflate(b, -1))) c += 900;
+            // Through its own ends' insides is as bad. Every piece counts, the first and last too: a route whose turn
+            // outside an end lines up with the piece before it simplifies into one straight run that crosses the end
+            // and stops on its far side (a link from the right arriving at a cell's left border).
+            if (segmentHits(p, q, inflate(a, -1))) c += 900;
+            if (segmentHits(p, q, inflate(b, -1))) c += 900;
             for (const other of drawn) for (let j = 1; j < other.length; j++) {
                 const r = other[j - 1]!, t = other[j]!;
                 if (segmentsCross(p, q, r, t)) c += 30;
@@ -119,7 +121,15 @@ export function routeLinks(links: Link[], anchors: Map<string, Anchor>, obstacle
         return len;
     };
     const orthogonal = (a: Anchor, b: Anchor, sa: Side, sb: Side, oa: number, ob: number, from: string, to: string): Pt[][] => {
-        const p0 = port(a, sa, oa), p1 = port(b, sb, ob), s0 = stubFor(a, sa, p0, from), s1 = stubFor(b, sb, p1, to);
+        const p0 = port(a, sa, oa), p1 = port(b, sb, ob);
+        let s0 = stubFor(a, sa, p0, from), s1 = stubFor(b, sb, p1, to);
+        // Facing sides closer than two stubs (one step just over the next): both stubs meet halfway across the gap,
+        // so the route still runs out, across and in, rather than overshooting and hooking back.
+        const na = NORMAL[sa], nb = NORMAL[sb];
+        if (na.x === -nb.x && na.y === -nb.y) {
+            const gap = (p1.x - p0.x) * na.x + (p1.y - p0.y) * na.y;
+            if (gap > 4 && s0 + s1 > gap) s0 = s1 = gap / 2;
+        }
         const q0 = {x: p0.x + NORMAL[sa].x * s0, y: p0.y + NORMAL[sa].y * s0}, q1 = {x: p1.x + NORMAL[sb].x * s1, y: p1.y + NORMAL[sb].y * s1};
         const ys = [q0.y, q1.y, (q0.y + q1.y) / 2], xs = [q0.x, q1.x, (q0.x + q1.x) / 2];
         // Channels just outside everything in the way, above, below, left and right of it.

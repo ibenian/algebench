@@ -23574,8 +23574,8 @@ function routeLinks(links, anchors, obstacles, measure, frames = []) {
 				if (related(o.owner, from) || related(o.owner, to) || !segmentHits(p, q, inflate(o, 3))) continue;
 				c += own(o.owner, from) || own(o.owner, to) ? 120 : 900;
 			}
-			if (i > 1 && segmentHits(p, q, inflate(a, -1))) c += 900;
-			if (i < pts.length - 1 && segmentHits(p, q, inflate(b, -1))) c += 900;
+			if (segmentHits(p, q, inflate(a, -1))) c += 900;
+			if (segmentHits(p, q, inflate(b, -1))) c += 900;
 			for (const other of drawn) for (let j = 1; j < other.length; j++) {
 				const r = other[j - 1], t = other[j];
 				if (segmentsCross(p, q, r, t)) c += 30;
@@ -23626,7 +23626,13 @@ function routeLinks(links, anchors, obstacles, measure, frames = []) {
 		return len;
 	};
 	const orthogonal = (a, b, sa, sb, oa, ob, from, to) => {
-		const p0 = port(a, sa, oa), p1 = port(b, sb, ob), s0 = stubFor(a, sa, p0, from), s1 = stubFor(b, sb, p1, to);
+		const p0 = port(a, sa, oa), p1 = port(b, sb, ob);
+		let s0 = stubFor(a, sa, p0, from), s1 = stubFor(b, sb, p1, to);
+		const na = NORMAL[sa], nb = NORMAL[sb];
+		if (na.x === -nb.x && na.y === -nb.y) {
+			const gap = (p1.x - p0.x) * na.x + (p1.y - p0.y) * na.y;
+			if (gap > 4 && s0 + s1 > gap) s0 = s1 = gap / 2;
+		}
 		const q0 = {
 			x: p0.x + NORMAL[sa].x * s0,
 			y: p0.y + NORMAL[sa].y * s0
