@@ -221,6 +221,40 @@ export function graphArcCurve(a:ArcNode,b:ArcNode,centre:Pt):{d:string;arrive:Pt
     return {d:`M ${s.x} ${s.y} A ${r} ${r} 0 ${large} ${sweep} ${e.x} ${e.y}`,arrive:at(s1-sign*.2),end:e};
 }
 type ArcNode={centre:Pt;hw:number;hh:number;round?:boolean;poly?:Pt[]};
+/**
+ * An arc already sampled along its true (3D) circle and projected to the screen, start node to end node: trimmed
+ * where it leaves the source and enters the target as drawn, plus a 3px gap, so a rotated view keeps it attached
+ * where a circle drawn on the screen would miss the target. The samples run from the source's centre to the target's.
+ */
+export function graphArcPathFromSamples(points:Pt[],a:ArcNode,b:ArcNode):{d:string;arrive:Pt;end:Pt}|null {
+    if(points.length<2)return null;
+    // Where the polyline crosses a node's outline, from the sample index `from` stepping by `dir`.
+    const cross=(n:ArcNode,from:number,dir:number):{i:number;p:Pt}|null=>{
+        for(let i=from;i+dir>=0&&i+dir<points.length;i+=dir){
+            const p=points[i]!,q=points[i+dir]!;
+            if(insideNode(n,p)&&!insideNode(n,q)){
+                let lo=0,hi=1;
+                for(let k=0;k<20;k++){const m=(lo+hi)/2;insideNode(n,{x:p.x+(q.x-p.x)*m,y:p.y+(q.y-p.y)*m})?lo=m:hi=m;}
+                return {i:i+dir,p:{x:p.x+(q.x-p.x)*hi,y:p.y+(q.y-p.y)*hi}};
+            }
+            if(!insideNode(n,p))return {i,p};   // the centre itself is off the face (a tiny node): start right here
+        }
+        return null;
+    };
+    const s=cross(a,0,1),e=cross(b,points.length-1,-1);
+    if(!s||!e||e.i<s.i-1)return null;   // the nodes overlap on screen: no room for an arc
+    // Step 3px off each outline along the curve.
+    const nudge=(p:Pt,toward:Pt)=>{const l=Math.hypot(toward.x-p.x,toward.y-p.y);return l<=3?toward:{x:p.x+(toward.x-p.x)*3/l,y:p.y+(toward.y-p.y)*3/l};};
+    const inner=points.slice(s.i,e.i+1);
+    const start=nudge(s.p,inner[0]??e.p),end=nudge(e.p,inner[inner.length-1]??s.p);
+    const pts=[start,...inner.filter(p=>Math.hypot(p.x-start.x,p.y-start.y)>3&&Math.hypot(p.x-end.x,p.y-end.y)>3),end];
+    const r=(v:number)=>Math.round(v*100)/100;
+    const d='M '+pts.map(p=>`${r(p.x)} ${r(p.y)}`).join(' L ');
+    // The head points along the last stretch of the curve, measured back ~10px so it follows the bend.
+    let arrive=pts[pts.length-2]!;
+    for(let k=pts.length-2;k>=0;k--){arrive=pts[k]!;if(Math.hypot(end.x-arrive.x,end.y-arrive.y)>=10)break;}
+    return {d,arrive,end};
+}
 /** Whether a screen point lies on a node's face: a disc, its drawn outline (projected corners) or its upright box. */
 function insideNode(n:ArcNode,p:Pt):boolean {
     if(n.round)return Math.hypot(p.x-n.centre.x,p.y-n.centre.y)<=Math.min(n.hw,n.hh);

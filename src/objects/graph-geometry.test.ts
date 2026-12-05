@@ -42,3 +42,18 @@ test('an arc between wide blocks ends at the block\'s outline, not inside it', a
     assert.ok(outside(arc.end, 115), `ends outside the target block (${arc.end.x}, ${arc.end.y})`);
     assert.ok(Math.abs(arc.end.x - 115) < 45 && Math.abs(arc.end.y) < 25, 'but close to it');
 });
+
+test('an arc sampled in 3D and projected is trimmed at both nodes as drawn, and its head follows the curve', async () => {
+    const { graphArcPathFromSamples } = await import('/label-wire-path.js');
+    // An ellipse (a circle seen at a slant) from the centre of one 60 × 30 block to the centre of another.
+    const pts = Array.from({length: 49}, (_, k) => { const t = Math.PI * (1 - k / 48); return {x: 57.5 + Math.cos(t) * 57.5, y: -Math.sin(t) * 40}; });
+    const block = (x: number) => ({centre: {x, y: 0}, hw: 30, hh: 15});
+    const arc = graphArcPathFromSamples(pts, block(0), block(115))!;
+    const [sx, sy] = arc.d.split(' ').slice(1, 3).map(Number);
+    const outside = (p: {x: number; y: number}, cx: number) => Math.abs(p.x - cx) > 30 || Math.abs(p.y) > 15;
+    assert.ok(outside({x: sx!, y: sy!}, 0) && outside(arc.end, 115), 'both ends clear their blocks');
+    assert.ok(Math.abs(arc.end.y) < 15 + 6 || Math.abs(arc.end.x - 115) < 30 + 6, 'the end stays next to the target');
+    assert.ok(arc.arrive.y < arc.end.y, 'the head comes down onto the target, along the curve');
+    const near = pts.map(p => ({x: p.x * 10 / 115, y: p.y * 10 / 115}));   // centres 10px apart: the blocks overlap
+    assert.equal(graphArcPathFromSamples(near, block(0), block(10)), null, 'overlapping nodes: no arc');
+});

@@ -1780,6 +1780,69 @@ function graphArcCurve(a, b, centre) {
 		end: e
 	};
 }
+/**
+* An arc already sampled along its true (3D) circle and projected to the screen, start node to end node: trimmed
+* where it leaves the source and enters the target as drawn, plus a 3px gap, so a rotated view keeps it attached
+* where a circle drawn on the screen would miss the target. The samples run from the source's centre to the target's.
+*/
+function graphArcPathFromSamples(points, a, b) {
+	if (points.length < 2) return null;
+	const cross = (n, from, dir) => {
+		for (let i = from; i + dir >= 0 && i + dir < points.length; i += dir) {
+			const p = points[i], q = points[i + dir];
+			if (insideNode(n, p) && !insideNode(n, q)) {
+				let lo = 0, hi = 1;
+				for (let k = 0; k < 20; k++) {
+					const m = (lo + hi) / 2;
+					insideNode(n, {
+						x: p.x + (q.x - p.x) * m,
+						y: p.y + (q.y - p.y) * m
+					}) ? lo = m : hi = m;
+				}
+				return {
+					i: i + dir,
+					p: {
+						x: p.x + (q.x - p.x) * hi,
+						y: p.y + (q.y - p.y) * hi
+					}
+				};
+			}
+			if (!insideNode(n, p)) return {
+				i,
+				p
+			};
+		}
+		return null;
+	};
+	const s = cross(a, 0, 1), e = cross(b, points.length - 1, -1);
+	if (!s || !e || e.i < s.i - 1) return null;
+	const nudge = (p, toward) => {
+		const l = Math.hypot(toward.x - p.x, toward.y - p.y);
+		return l <= 3 ? toward : {
+			x: p.x + (toward.x - p.x) * 3 / l,
+			y: p.y + (toward.y - p.y) * 3 / l
+		};
+	};
+	const inner = points.slice(s.i, e.i + 1);
+	const start = nudge(s.p, inner[0] ?? e.p), end = nudge(e.p, inner[inner.length - 1] ?? s.p);
+	const pts = [
+		start,
+		...inner.filter((p) => Math.hypot(p.x - start.x, p.y - start.y) > 3 && Math.hypot(p.x - end.x, p.y - end.y) > 3),
+		end
+	];
+	const r = (v) => Math.round(v * 100) / 100;
+	const d = "M " + pts.map((p) => `${r(p.x)} ${r(p.y)}`).join(" L ");
+	let arrive = pts[pts.length - 2];
+	for (let k = pts.length - 2; k >= 0; k--) {
+		arrive = pts[k];
+		if (Math.hypot(end.x - arrive.x, end.y - arrive.y) >= 10) break;
+	}
+	return {
+		d,
+		arrive,
+		end
+	};
+}
 /** Whether a screen point lies on a node's face: a disc, its drawn outline (projected corners) or its upright box. */
 function insideNode(n, p) {
 	if (n.round) return Math.hypot(p.x - n.centre.x, p.y - n.centre.y) <= Math.min(n.hw, n.hh);
@@ -2537,7 +2600,11 @@ function paintCellLinks() {
 						...cellLinkCurve(s, e, "v", "v"),
 						end: e
 					};
-				})() : route?.arcCentre ? graphArcCurve(box(ac, am, a.round), box(bc, bm, b.round), screen(route.arcCentre)) : graphEdgeCurve(box(ac, am, a.round), box(bc, bm, b.round), route?.bend ?? group.bend ?? .12, centre);
+				})() : route?.arcCentre ? (() => {
+					const centre = route.arcCentre, pa = "position" in a ? a.position : null, pb = "position" in b ? b.position : null;
+					const samples = pa && pb ? arcSamples(pa, pb, centre, screen, i === j) : null;
+					return (samples && graphArcPathFromSamples(samples, box(ac, am, a.round), box(bc, bm, b.round))) ?? graphArcCurve(box(ac, am, a.round), box(bc, bm, b.round), screen(centre));
+				})() : graphEdgeCurve(box(ac, am, a.round), box(bc, bm, b.round), route?.bend ?? group.bend ?? .12, centre);
 				curve = edge;
 				end = edge.end;
 			} else if (group.to === from) {
@@ -2752,6 +2819,57 @@ function paintToggle(set, container, at) {
 		button.style.transform = `translate(${style})`;
 	}
 	if (button.style.display === "none") button.style.display = "";
+}
+/**
+* Points along an arc link's true circle, in data space, projected: from the source's centre round `centre` to the
+* target's, the short way (a node to itself: once round), the radius easing between the two ends. Drawing the circle
+* on the screen instead holds only in a flat front view; turned in 3D it would miss the target. Null when the three
+* points give no plane (a centre on the line between them).
+*/
+function arcSamples(from, to, centre, screen, self) {
+	const sub = (p, q) => [
+		0,
+		1,
+		2
+	].map((k) => (p[k] ?? 0) - (q[k] ?? 0));
+	const len = (v) => Math.hypot(v[0], v[1], v[2]);
+	const u = sub(from, centre), w = sub(to, centre), ru = len(u), rw = len(w);
+	if (ru < 1e-9 || rw < 1e-9) return null;
+	const e1 = u.map((c) => c / ru);
+	let n = [
+		e1[1] * w[2] - e1[2] * w[1],
+		e1[2] * w[0] - e1[0] * w[2],
+		e1[0] * w[1] - e1[1] * w[0]
+	];
+	if (self || len(n) < 1e-9 * rw) n = [
+		0,
+		0,
+		1
+	];
+	const nl = len(n), nn = n.map((c) => c / nl);
+	const e2 = [
+		nn[1] * e1[2] - nn[2] * e1[1],
+		nn[2] * e1[0] - nn[0] * e1[2],
+		nn[0] * e1[1] - nn[1] * e1[0]
+	];
+	let sweep = self ? 2 * Math.PI : Math.atan2(w[0] * e2[0] + w[1] * e2[1] + w[2] * e2[2], w[0] * e1[0] + w[1] * e1[1] + w[2] * e1[2]);
+	if (!self && Math.abs(sweep) < 1e-9) return null;
+	const steps = Math.max(16, Math.ceil(Math.abs(sweep) / (Math.PI / 48)));
+	const out = [];
+	for (let k = 0; k <= steps; k++) {
+		const t = k / steps, a = sweep * t, r = ru + (rw - ru) * t;
+		const q = screen([
+			0,
+			1,
+			2
+		].map((c) => (centre[c] ?? 0) + (Math.cos(a) * e1[c] + Math.sin(a) * e2[c]) * r));
+		if (q.z < -1 || q.z > 1) return null;
+		out.push({
+			x: q.x,
+			y: q.y
+		});
+	}
+	return out;
 }
 //#endregion
 //#region src/code-locate-link.ts

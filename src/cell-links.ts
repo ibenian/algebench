@@ -11,7 +11,7 @@ import { linkExitAnimation, type LinkExit } from '/objects/link-exit.js';
 import { dataToWorld } from '/coords.js';
 import { objectCellAnchor, objectWorldCorners } from '/object-anchor.js';
 import { cellEdgeAnchor } from '/cell-attachment.js';
-import { cellLinkCurve, cellArcCurve, arrowHeadPath, graphEdgeCurve, graphArcCurve } from '/label-wire-path.js';
+import { cellLinkCurve, cellArcCurve, arrowHeadPath, graphEdgeCurve, graphArcCurve, graphArcPathFromSamples } from '/label-wire-path.js';
 
 /** One link group: every pair is [source cell, target cell in `to`]. */
 /** One link group: every pair is [source cell, target cell in `to`]; `arrow` marks the target end. */
@@ -143,7 +143,14 @@ export function paintCellLinks(): void {
                     // From a port (a gap in a cell row) straight down to the top of the child, as a B-tree draws it.
                     ? (() => { const s = screen(port), e = {x: bm.x, y: Math.min(...bc.map(q => q.y)) - 2}; const c = cellLinkCurve(s, e, 'v', 'v'); return {...c, end: e}; })()
                     : route?.arcCentre
-                    ? graphArcCurve(box(ac, am, a.round), box(bc, bm, b.round), screen(route.arcCentre))
+                    ? (() => {
+                        // The circle in 3D, projected, so a turned view keeps both ends on their nodes; drawn on the
+                        // screen only when the anchors give no positions or the three points give no plane.
+                        const centre = route.arcCentre!, pa = 'position' in a ? a.position : null, pb = 'position' in b ? b.position : null;
+                        const samples = pa && pb ? arcSamples(pa, pb, centre, screen, i === j) : null;
+                        return (samples && graphArcPathFromSamples(samples, box(ac, am, a.round), box(bc, bm, b.round)))
+                            ?? graphArcCurve(box(ac, am, a.round), box(bc, bm, b.round), screen(centre));
+                    })()
                     : graphEdgeCurve(box(ac, am, a.round), box(bc, bm, b.round), route?.bend ?? group.bend ?? .12, centre);
                 curve = edge; end = edge.end;
             } else if (group.to === from) {
@@ -275,4 +282,35 @@ function paintToggle(set: LinkSet, container: HTMLElement, at: {x: number; y: nu
     const style = `${Math.round(at.x)}px,${Math.round(at.y - 8)}px`;
     if (button.dataset.at !== style) { button.dataset.at = style; button.style.transform = `translate(${style})`; }
     if (button.style.display === 'none') button.style.display = '';
+}
+
+/**
+ * Points along an arc link's true circle, in data space, projected: from the source's centre round `centre` to the
+ * target's, the short way (a node to itself: once round), the radius easing between the two ends. Drawing the circle
+ * on the screen instead holds only in a flat front view; turned in 3D it would miss the target. Null when the three
+ * points give no plane (a centre on the line between them).
+ */
+function arcSamples(from: number[], to: number[], centre: number[], screen: (p: number[]) => {x: number; y: number; z: number}, self: boolean): {x: number; y: number}[] | null {
+    const sub = (p: number[], q: number[]) => [0, 1, 2].map(k => (p[k] ?? 0) - (q[k] ?? 0));
+    const len = (v: number[]) => Math.hypot(v[0]!, v[1]!, v[2]!);
+    const u = sub(from, centre), w = sub(to, centre), ru = len(u), rw = len(w);
+    if (ru < 1e-9 || rw < 1e-9) return null;
+    const e1 = u.map(c => c / ru);
+    // The circle's plane: from the centre to each end; a node linking to itself turns in the view's own plane (z up).
+    let n = [e1[1]! * w[2]! - e1[2]! * w[1]!, e1[2]! * w[0]! - e1[0]! * w[2]!, e1[0]! * w[1]! - e1[1]! * w[0]!];
+    if (self || len(n) < 1e-9 * rw) n = [0, 0, 1];
+    const nl = len(n), nn = n.map(c => c / nl);
+    const e2 = [nn[1]! * e1[2]! - nn[2]! * e1[1]!, nn[2]! * e1[0]! - nn[0]! * e1[2]!, nn[0]! * e1[1]! - nn[1]! * e1[0]!];
+    let sweep = self ? 2 * Math.PI : Math.atan2(w[0]! * e2[0]! + w[1]! * e2[1]! + w[2]! * e2[2]!, w[0]! * e1[0]! + w[1]! * e1[1]! + w[2]! * e1[2]!);
+    if (!self && Math.abs(sweep) < 1e-9) return null;
+    const steps = Math.max(16, Math.ceil(Math.abs(sweep) / (Math.PI / 48)));
+    const out: {x: number; y: number}[] = [];
+    for (let k = 0; k <= steps; k++) {
+        const t = k / steps, a = sweep * t, r = ru + (rw - ru) * t;
+        const p = [0, 1, 2].map(c => (centre[c] ?? 0) + (Math.cos(a) * e1[c]! + Math.sin(a) * e2[c]!) * r);
+        const q = screen(p);
+        if (q.z < -1 || q.z > 1) return null;
+        out.push({x: q.x, y: q.y});
+    }
+    return out;
 }
