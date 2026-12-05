@@ -521,7 +521,8 @@ export function setupCodePanel(): void {
             drawnDiagram=null;
             if(!added.length&&!recipe){
                 const empty=document.createElement('div');empty.className='code-structure-empty';
-                empty.textContent=selected?`No illustration for ${selected.path} yet. ✦ Illustrate makes one, or ask the chat ("draw a diagram of …").`:'Open a code file to see its structure.';
+                empty.textContent=selected?`No illustration for ${selected.path} yet. ✦ Illustrate makes one, or ask the chat ("draw a diagram of …").`
+                    :files.length?'Open a code file to see its structure.':'This lesson has no code files, so nothing to illustrate yet.';
                 structPane.replaceChildren(empty);return;
             }
             structPane.replaceChildren();
@@ -2080,9 +2081,10 @@ export function setupCodePanel(): void {
     }
     function refresh() {
         if(lesson!==state.lessonSpec){
-            lesson=state.lessonSpec;files=(lesson as LessonFormat|null)?.codeFiles??[];tree.replaceChildren();body.replaceChildren();actions.hidden=targets.hidden=true;
+            lesson=state.lessonSpec;files=(lesson as LessonFormat|null)?.codeFiles??[];tree.replaceChildren();body.replaceChildren();structPane.replaceChildren();actions.hidden=targets.hidden=true;
             selected=followed=undefined;active=null;compiled.clear();setCodeFocus(null);build(fileTree(files),tree);
-            if(files[0])open(files[0]);else titleText.textContent='This lesson has no code files.';
+            // A lesson without code still repaints the open tab, so nothing of the lesson before stays on it.
+            if(files[0])open(files[0]);else{titleText.textContent='This lesson has no code files.';paintTop();}
             loadWatches();
         }
         refreshBinding(true);

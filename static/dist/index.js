@@ -32660,7 +32660,7 @@ function setupCodePanel() {
 			if (!added.length && !recipe) {
 				const empty = document.createElement("div");
 				empty.className = "code-structure-empty";
-				empty.textContent = selected ? `No illustration for ${selected.path} yet. ✦ Illustrate makes one, or ask the chat ("draw a diagram of …").` : "Open a code file to see its structure.";
+				empty.textContent = selected ? `No illustration for ${selected.path} yet. ✦ Illustrate makes one, or ask the chat ("draw a diagram of …").` : files.length ? "Open a code file to see its structure." : "This lesson has no code files, so nothing to illustrate yet.";
 				structPane.replaceChildren(empty);
 				return;
 			}
@@ -35032,6 +35032,7 @@ function setupCodePanel() {
 			files = lesson?.codeFiles ?? [];
 			tree.replaceChildren();
 			body.replaceChildren();
+			structPane.replaceChildren();
 			actions.hidden = targets.hidden = true;
 			selected = followed = void 0;
 			active = null;
@@ -35039,7 +35040,10 @@ function setupCodePanel() {
 			setCodeFocus(null);
 			build(fileTree(files), tree);
 			if (files[0]) open(files[0]);
-			else titleText.textContent = "This lesson has no code files.";
+			else {
+				titleText.textContent = "This lesson has no code files.";
+				paintTop();
+			}
 			loadWatches();
 		}
 		refreshBinding(true);
