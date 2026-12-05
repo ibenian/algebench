@@ -15,6 +15,7 @@ ROOT = HERE.parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(HERE))
 from _json_format import dumps_compact_leaves  # noqa: E402
+import lru_cache  # noqa: E402
 from questions import COMPANIES, COMPANY_COLOR, EVIDENCE, QUESTIONS, TIER_FILL, TIERS  # noqa: E402
 
 OUT = ROOT / 'scenes/draft/interview-questions-2026.json'
@@ -27,6 +28,8 @@ LINK_FILL = '#256b62'
 NAV = '#3c4a5c'       # back to the map, on to the next question
 TEXT = '#c9d4e2'
 ORDER = ['core', 'next', 'design', 'skim']
+# Questions whose steps are built (each module's steps(card_ids, keep) gives its code files, data and steps).
+BUILT = {'lru-cache': lru_cache.steps}
 
 
 def number(q):
@@ -139,6 +142,7 @@ Most rows come from frequency lists and prep sites; only first-hand reports say 
     }
 
 
+RUN_CAM = {'position': [1.8, 0.4, 13.5], 'target': [1.8, 0.4, 0]}   # a built step's view: the run fills it
 QCAM = {'position': [1.5, 1.1, 15.5], 'target': [1.5, 1.1, 0]}
 
 
@@ -211,26 +215,36 @@ def question_scene(q, nxt):
 
 {plan}
 
-*The steps are laid out; their visualizations are coming.*""" + (f"\n\n**Next:** {number(nxt)}. {nxt['title']}." if nxt else '')
+{'*Each step plays its part: use the slider or ▶ to step through a run, with the code following in the Code panel.*' if q['id'] in BUILT else '*The steps are laid out; their visualizations are coming.*'}""" + (f"\n\n**Next:** {number(nxt)}. {nxt['title']}." if nxt else '')
 
     steps = [{'id': sid, 'title': title, 'description': f'{shows} *(Visualization coming.)*',
               'prompt': f"Interview question: {q['title']} ({q['pattern']}). Teach this step, \"{title}\": {shows} Ask the learner to predict before you explain, and keep to this step.",
               'add': [{'id': f'step-{sid}', 'type': 'text', 'text': f'Step: {title}', 'position': [1.5, -2.6, 0], 'color': colour, 'fontSize': 13}],
               **({'remove': [{'id': f'step-{q["steps"][i - 1][0]}'}]} if i else {})}
              for i, (sid, title, shows) in enumerate(q['steps'])]
-    return {
+    data, files = {name: rows for name, rows, _ in groups}, []
+    if q['id'] in BUILT:
+        # Every step clears the view and keeps only the grid.
+        keep = [e for e in elements if e['id'] in ('grid',)]
+        files, extra, steps = BUILT[q['id']]([e['id'] for e in elements], keep)
+        assert [s['id'] for s in steps] == [s[0] for s in q['steps']], 'built steps must match the plan in questions.py'
+        data.update(extra)
+        steps = [{**s, 'camera': RUN_CAM} for s in steps]
+    return files, {
         'id': q['id'], 'title': f"{n}. {q['title']}", 'description': f"{tier_name} · asked at {', '.join(asked_by)} · {q['difficulty']}",
-        'range': RANGE, 'camera': QCAM, 'data': {name: rows for name, rows, _ in groups}, 'markdown': markdown,
+        'range': RANGE, 'camera': QCAM, 'data': data, 'markdown': markdown,
         'prompt': f"Interview question {n} of the study list: {q['title']}. Pattern: {q['pattern']}. Asked at {', '.join(asked_by)}. {q['why']} Help the learner solve it the way an interview runs: clarify, brute force, the insight, the optimal solution, then the follow-ups ({'; '.join(q['follow_ups']) or 'none'}).",
-        'elements': elements, 'steps': steps,
+        'elements': elements, 'steps': steps, **({'stepPlayback': {'slider': 'frame', 'intervalMs': 1200}} if q['id'] in BUILT else {}),
     }
 
 
 def build():
-    scenes = [index_scene()]
+    scenes, code_files = [index_scene()], []
     for i, q in enumerate(QUESTIONS):
-        scenes.append(question_scene(q, QUESTIONS[i + 1] if i + 1 < len(QUESTIONS) else None))
-    return {'title': 'Big-tech interview questions (2026): what to study first', 'scenes': scenes}
+        files, scene = question_scene(q, QUESTIONS[i + 1] if i + 1 < len(QUESTIONS) else None)
+        code_files += files
+        scenes.append(scene)
+    return {'title': 'Big-tech interview questions (2026): what to study first', 'codeFiles': code_files, 'scenes': scenes}
 
 
 def render():

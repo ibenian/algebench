@@ -154,8 +154,13 @@ roles) that are worth learning, picked from a 164-question research report and p
 - `build.py`: the index scene (a clickable map coloured by tier, the study-order table, the questions by company, and
   one step per company that lights only that company's questions) and one scene per question (its facts, its
   companies, links to the lessons that teach it and to what it builds on, the way back to the map and on to the next
-  question, and its steps, laid out with their visualizations still to come).
+  question, and its steps, laid out with their visualizations still to come). A question listed in `BUILT` gets its
+  steps, data and code files from its own module instead, and its steps keep only the grid.
+- `lru_cache.py`: the LRU Cache question built out: the nine calls and what each returns, a run of the brute-force
+  version (a dict and an order list), the insight (one frame of the map pointing at list nodes), a run of the optimal
+  version that draws the real nodes and their next/prev pointers as they stand after each line, and the thread-safe
+  follow-up, with the three Python versions as code files.
 - Tests: `tests/test_interview_questions_lesson.py` (the committed JSON in sync, every question complete, tiers in
   study order, every link opens a scene).
 
-To fill in a question, give its steps elements of their own in `build.py`; to add one, add it to `QUESTIONS` in its tier.
+To fill in a question, write a module like `lru_cache.py` and add it to `BUILT` in `build.py`; to add one, add it to `QUESTIONS` in its tier.
