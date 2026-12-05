@@ -1,7 +1,7 @@
 // Learning objectives and question patterns: the catalog's shape, and the app's choice of what to assess next.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { OBJECTIVES, RANDOM, chooseObjective, choosePattern, objectiveById, patternBrief, patternById, type AskedPattern } from '/notebook/objectives.js';
+import { ALL_PATTERNS, OBJECTIVES, RANDOM, carryPattern, chooseObjective, choosePattern, objectiveById, patternBrief, patternById, type AskedPattern } from '/notebook/objectives.js';
 
 const first = () => 0;
 
@@ -48,8 +48,43 @@ test('a pattern is the one used longest ago, unused ones first', () => {
     assert.equal(choosePattern(o, all, first).id, o.patterns[0]!.id);
 });
 
+test('a chosen pattern is used every time, whatever was asked before; All patterns keeps the rotation', () => {
+    const o = objectiveById('pattern_recognition')!, disguise = 'pattern_recognition.pattern_in_disguise';
+    const history: AskedPattern[] = [];
+    for (let i = 0; i < 10; i++) {
+        const q = choosePattern(o, history, Math.random, disguise);
+        assert.equal(q.id, disguise);
+        history.push({objective: o.id, pattern: q.id});
+    }
+    // All patterns: the one used longest ago, as before (every other pattern is unused here).
+    assert.notEqual(choosePattern(o, history, first, ALL_PATTERNS).id, disguise);
+    // A pattern of another objective is never paired with this one.
+    assert.equal(o.patterns.includes(choosePattern(o, [], first, 'complexity_analysis.amortized')), true);
+});
+
+test('changing the objective keeps a pattern it has (by id, or by name), else All patterns', () => {
+    assert.equal(carryPattern('pattern_recognition.pattern_in_disguise', 'pattern_recognition'), 'pattern_recognition.pattern_in_disguise');
+    // Constraint mutation is under algorithm selection, conceptual transfer and trade-off analysis.
+    assert.equal(carryPattern('algorithm_selection.constraint_mutation', 'conceptual_transfer'), 'conceptual_transfer.constraint_adaptation');
+    assert.equal(carryPattern('algorithm_selection.constraint_mutation', 'tradeoff_analysis'), 'tradeoff_analysis.requirement_change');
+    assert.equal(carryPattern('pattern_recognition.pattern_in_disguise', 'complexity_analysis'), ALL_PATTERNS);
+    assert.equal(carryPattern('pattern_recognition.pattern_in_disguise', RANDOM), ALL_PATTERNS);
+    assert.equal(carryPattern(ALL_PATTERNS, 'pattern_recognition'), ALL_PATTERNS);
+    // Every pair it returns is compatible.
+    for (const from of OBJECTIVES) for (const q of from.patterns) for (const to of OBJECTIVES) {
+        const c = carryPattern(q.id, to.id);
+        assert.ok(c === ALL_PATTERNS || to.patterns.some(x => x.id === c), `${q.id} → ${to.id}: ${c}`);
+    }
+});
+
+test('a chosen pattern\'s brief asks to use it and to vary the questions', () => {
+    const o = objectiveById('pattern_recognition')!, q = patternById('pattern_recognition.pattern_in_disguise')!;
+    assert.doesNotMatch(patternBrief(o, q), /chose this pattern/);
+    assert.match(patternBrief(o, q, true), /chose this pattern to practise it: use it[\s\S]*differ from them/);
+});
+
 test('every brief fits the question request (objective: at most 2000 characters, backend models.py)', () => {
-    for (const o of OBJECTIVES) for (const q of o.patterns) assert.ok(patternBrief(o, q).length <= 2000, `${q.id}: ${patternBrief(o, q).length}`);
+    for (const o of OBJECTIVES) for (const q of o.patterns) assert.ok(patternBrief(o, q, true).length <= 2000, `${q.id}: ${patternBrief(o, q, true).length}`);
 });
 
 test('Pattern in disguise asks for a new problem that hides its pattern, and a key that maps it back', () => {

@@ -23,14 +23,14 @@ import {
 import { applyEvaluation, applyExposure, conceptScores, emptyProgress, progressLines, type ConceptProgress } from './progress.js';
 import { notebookStore, type NotebookStore } from './store.js';
 import { NOTEBOOK_CAPTURE_EVENT } from './contribute.js';
-import { RANDOM, chooseObjective, choosePattern, objectiveById, patternBrief, type AskedPattern } from './objectives.js';
+import { ALL_PATTERNS, RANDOM, carryPattern, chooseObjective, choosePattern, objectiveById, patternBrief, type AskedPattern } from './objectives.js';
 
 /** Fired after any change: the active notebook, a busy operation, an error. */
 export const NOTEBOOK_EVENT = 'algebench:notebook';
 /** Asks the Notebook tab to show itself. */
 export const NOTEBOOK_SHOW_EVENT = 'algebench:notebookshow';
 const ACTIVE_KEY = 'algebench.activeNotebook';
-const OBJECTIVE_KEY = 'algebench.notebookObjective';
+const OBJECTIVE_KEY = 'algebench.notebookObjective', PATTERN_KEY = 'algebench.notebookPattern';
 const TIMEOUT_MS = 180_000;
 
 let store: NotebookStore = notebookStore;
@@ -48,10 +48,22 @@ export function clearNotebookError(): void { lastError = '';emit(); }
 /** The learning objective Next question assesses: an objective id (objectives.ts) or `random`. Kept per viewer. */
 let objectiveChoice = RANDOM;
 try { const v = localStorage.getItem(OBJECTIVE_KEY) ?? ''; if (objectiveById(v)) objectiveChoice = v; } catch { /* random */ }
+/** The question pattern within it: a pattern id of that objective, or `all` (the app takes them in turn). Kept too. */
+let patternChoice = ALL_PATTERNS;
+try { patternChoice = carryPattern(localStorage.getItem(PATTERN_KEY) ?? '', objectiveChoice); } catch { /* all */ }
 export const learningObjective = (): string => objectiveChoice;
+export const questionPattern = (): string => patternChoice;
+/** Choose the objective; the pattern chosen stays if the objective has it (or one of the same name), else All patterns. */
 export function setLearningObjective(id: string): void {
     objectiveChoice = objectiveById(id) ? id : RANDOM;
-    try { localStorage.setItem(OBJECTIVE_KEY, objectiveChoice); } catch { /* not kept */ }
+    patternChoice = carryPattern(patternChoice, objectiveChoice);
+    try { localStorage.setItem(OBJECTIVE_KEY, objectiveChoice);localStorage.setItem(PATTERN_KEY, patternChoice); } catch { /* not kept */ }
+    emit();
+}
+/** Choose a pattern of the chosen objective, or `all`; one it doesn't have is All patterns. */
+export function setQuestionPattern(id: string): void {
+    patternChoice = carryPattern(id, objectiveChoice);
+    try { localStorage.setItem(PATTERN_KEY, patternChoice); } catch { /* not kept */ }
     emit();
 }
 
@@ -359,9 +371,9 @@ export function nextQuestion(opts: {direction?: string; kind?: 'any' | Question[
         // expert decides how.
         const asked: AskedPattern[] = nb.cells.flatMap(c => c.type === 'question' ? [{objective: c.question.objective, pattern: c.question.pattern}] : []);
         const objective = chooseObjective(objectiveChoice, asked);
-        const pattern = choosePattern(objective, asked);
+        const pattern = choosePattern(objective, asked, Math.random, patternChoice);
         const r = await call<QuestionReply>('notebook_question', {
-            objective: patternBrief(objective, pattern),
+            objective: patternBrief(objective, pattern, pattern.id === patternChoice),
             scope: scope.text, scope_ids: scope.ids, working_context: workingContextText(nb), material: scopeMaterialText(nb),
             history: questionHistoryText(nb), progress: fitLines(progressLines(ids, idx), 5500, 'first', 200),
             direction: (opts.direction ?? '').slice(0, 1000), focus: (opts.focus ?? '').slice(0, 4000), kind: opts.kind ?? 'any',

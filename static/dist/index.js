@@ -50640,9 +50640,21 @@ function chooseObjective(choice, history, rand = Math.random) {
 	const cost = (o) => recent.filter((a) => a.objective === o.id).length / (o.weight ?? 1) + (1 / (o.weight ?? 1) - 1) + (o.id === last ? 100 : 0);
 	return pickMin(OBJECTIVES, cost, rand);
 }
-/** The pattern for the next question: of the objective's patterns, the one used longest ago (never used first); ties
-*  are broken by `rand`. */
-function choosePattern(objective, history, rand = Math.random) {
+/**
+* The pattern choice kept when the objective changes to `objectiveId`: the same pattern if the objective has it, else
+* the one it has under the same name (Constraint mutation, Generalization are under several), else All patterns. An
+* objective with no patterns to pick from (Random) always takes All patterns.
+*/
+function carryPattern(choice, objectiveId) {
+	const objective = objectiveById(objectiveId), current = patternById(choice);
+	if (!objective || !current) return "all";
+	return (objective.patterns.find((q) => q.id === current.id) ?? objective.patterns.find((q) => q.name === current.name))?.id ?? "all";
+}
+/** The pattern for the next question: the one the student chose when the objective has it (no rotation overrides it);
+*  otherwise, of the objective's patterns, the one used longest ago (never used first); ties are broken by `rand`. */
+function choosePattern(objective, history, rand = Math.random, choice = "all") {
+	const chosen = objective.patterns.find((q) => q.id === choice);
+	if (chosen) return chosen;
 	const lastUse = (q) => {
 		for (let i = history.length - 1; i >= 0; i--) if (history[i]?.pattern === q.id) return i;
 		return -1;
@@ -50656,13 +50668,14 @@ function pickMin(xs, cost, rand) {
 	return best[Math.min(best.length - 1, Math.floor(rand() * best.length))] ?? xs[0];
 }
 /** The brief the question expert receives: the objective, the pattern, its example and criterion. */
-function patternBrief(objective, pattern) {
+function patternBrief(objective, pattern, chosen = false) {
 	return [
 		`Learning objective: ${objective.name}: ${objective.summary}`,
 		`Question pattern: ${pattern.name}: ${pattern.instruction}`,
 		`Example of the reasoning (guidance only, never to reproduce): ${pattern.example}`,
 		...pattern.criterion ? [`Quality criterion: ${pattern.criterion}`] : [],
-		...pattern.answers?.includes("code") ? ["Code completion fits this pattern: when the subject has code, the question may be kind `code`, the student writing the one or two key lines of a short snippet."] : []
+		...pattern.answers?.includes("code") ? ["Code completion fits this pattern: when the subject has code, the question may be kind `code`, the student writing the one or two key lines of a short snippet."] : [],
+		...chosen ? ["The student chose this pattern to practise it: use it. The history may hold earlier questions with it; make this one differ from them in its problem, domain and the reasoning step it asks for."] : []
 	].join("\n");
 }
 //#endregion
@@ -50678,6 +50691,7 @@ var NOTEBOOK_EVENT = "algebench:notebook";
 var NOTEBOOK_SHOW_EVENT = "algebench:notebookshow";
 var ACTIVE_KEY$1 = "algebench.activeNotebook";
 var OBJECTIVE_KEY = "algebench.notebookObjective";
+var PATTERN_KEY = "algebench.notebookPattern";
 var TIMEOUT_MS = 18e4;
 var store$1 = notebookStore;
 var active$2 = null;
@@ -50699,11 +50713,28 @@ try {
 	const v = localStorage.getItem(OBJECTIVE_KEY) ?? "";
 	if (objectiveById(v)) objectiveChoice = v;
 } catch {}
+/** The question pattern within it: a pattern id of that objective, or `all` (the app takes them in turn). Kept too. */
+var patternChoice = "all";
+try {
+	patternChoice = carryPattern(localStorage.getItem(PATTERN_KEY) ?? "", objectiveChoice);
+} catch {}
 var learningObjective = () => objectiveChoice;
+var questionPattern = () => patternChoice;
+/** Choose the objective; the pattern chosen stays if the objective has it (or one of the same name), else All patterns. */
 function setLearningObjective(id) {
 	objectiveChoice = objectiveById(id) ? id : RANDOM;
+	patternChoice = carryPattern(patternChoice, objectiveChoice);
 	try {
 		localStorage.setItem(OBJECTIVE_KEY, objectiveChoice);
+		localStorage.setItem(PATTERN_KEY, patternChoice);
+	} catch {}
+	emit();
+}
+/** Choose a pattern of the chosen objective, or `all`; one it doesn't have is All patterns. */
+function setQuestionPattern(id) {
+	patternChoice = carryPattern(id, objectiveChoice);
+	try {
+		localStorage.setItem(PATTERN_KEY, patternChoice);
 	} catch {}
 	emit();
 }
@@ -51045,9 +51076,9 @@ function nextQuestion(opts = {}) {
 			pattern: c.question.pattern
 		}] : []);
 		const objective = chooseObjective(objectiveChoice, asked);
-		const pattern = choosePattern(objective, asked);
+		const pattern = choosePattern(objective, asked, Math.random, patternChoice);
 		const r = await call("notebook_question", {
-			objective: patternBrief(objective, pattern),
+			objective: patternBrief(objective, pattern, pattern.id === patternChoice),
 			scope: scope.text,
 			scope_ids: scope.ids,
 			working_context: workingContextText(nb),
@@ -51409,7 +51440,8 @@ var drawn = /* @__PURE__ */ new Map();
 var drawnFor = null;
 var speakAll;
 var scopeBtn;
-var objectiveSel;
+var objectiveBtn;
+var objectivePop = null;
 var scopePop = null;
 var scopeKey = "";
 function scopeLabel(s) {
@@ -51448,7 +51480,94 @@ function closeScope() {
 	closeScopeListeners?.();
 	closeScopeListeners = null;
 }
+/** The objective button: the objective, and the pattern when one is chosen (its full names in the tooltip). */
+function paintObjective() {
+	const o = objectiveById(learningObjective()), q = patternById(questionPattern());
+	objectiveBtn.textContent = `${o ? o.name : "🎲 Random"}${q ? ` · ${q.name}` : ""} ▾`;
+	objectiveBtn.title = `What Next question assesses: ${o ? `${o.name}: ${o.summary}` : "Random, a mix of learning objectives"}` + (o ? `\nQuestion pattern: ${q ? q.name : "All patterns, taken in turn"}` : "") + "\nClick to choose";
+	objectiveBtn.classList.toggle("nb-objective-pattern", !!q);
+}
+var closeObjectiveListeners = null;
+function closeObjective() {
+	objectivePop?.remove();
+	objectivePop = null;
+	closeObjectiveListeners?.();
+	closeObjectiveListeners = null;
+}
+/** The objective popup, the scope popup's kind: the objectives, then the chosen one's question patterns. */
+function toggleObjective() {
+	if (objectivePop) {
+		closeObjective();
+		return;
+	}
+	closeScope();
+	objectivePop = h("div", "nb-scope-pop nb-objective-pop");
+	objectivePop.setAttribute("role", "dialog");
+	objectivePop.setAttribute("aria-label", "Learning objective");
+	fillObjective(objectivePop);
+	objectiveBtn.after(objectivePop);
+	const down = (e) => {
+		const t = e.target;
+		if (objectivePop && !objectivePop.contains(t) && !objectiveBtn.contains(t)) closeObjective();
+	};
+	const key = (e) => {
+		if (e.key === "Escape") closeObjective();
+	};
+	document.addEventListener("pointerdown", down, true);
+	document.addEventListener("keydown", key, true);
+	closeObjectiveListeners = () => {
+		document.removeEventListener("pointerdown", down, true);
+		document.removeEventListener("keydown", key, true);
+	};
+}
+function fillObjective(pop) {
+	const group = (name, label, rows, value, set) => {
+		const box = h("div", "nb-scope-choices");
+		box.setAttribute("role", "radiogroup");
+		box.setAttribute("aria-label", label);
+		for (const [id, text, tip] of rows) {
+			const row = h("label", "nb-scope-choice");
+			row.title = tip;
+			const input = h("input");
+			input.type = "radio";
+			input.name = name;
+			input.value = id;
+			input.checked = value === id;
+			input.addEventListener("change", () => {
+				if (input.checked) {
+					set(id);
+					paintObjective();
+					fillObjective(pop);
+				}
+			});
+			row.append(input, h("span", "", text));
+			box.append(row);
+		}
+		return box;
+	};
+	const o = objectiveById(learningObjective());
+	pop.replaceChildren(h("div", "nb-scope-heading", "Learning objective"), group("nb-objective-choice", "Learning objective", [[
+		RANDOM,
+		"🎲 Random",
+		"A mix of learning objectives, varied by what was asked before"
+	], ...OBJECTIVES.map((x) => [
+		x.id,
+		x.name,
+		x.summary
+	])], learningObjective(), setLearningObjective));
+	if (o) pop.append(h("div", "nb-scope-heading", "Question pattern"), group("nb-pattern-choice", "Question pattern", [[
+		"all",
+		"All patterns",
+		`Next question takes ${o.name}'s patterns in turn`
+	], ...o.patterns.map((q) => [
+		q.id,
+		q.name,
+		`${q.instruction}\n\nFor example: ${q.example}`
+	])], questionPattern(), setQuestionPattern));
+	else pop.append(h("div", "nb-scope-note", "Choose a learning objective to practise one of its question patterns."));
+}
 function toggleScope() {
+	closeObjective();
 	if (scopePop) {
 		closeScope();
 		return;
@@ -51839,27 +51958,17 @@ function setupNotebook() {
 		bodyClass: "notebook-fullscreen",
 		ariaLabel: "Fullscreen notebook",
 		title: "Fullscreen notebook: cover the scene panel and the view, keeping the chat",
-		keepOnEscape: () => !!(picker || scopePop)
+		keepOnEscape: () => !!(picker || scopePop || objectivePop)
 	});
 	head.append(title, fontTools(), speakAll, full);
 	const foot = h("div", "nb-foot");
 	scopeBtn = button$2("nb-scope", "", "", () => toggleScope());
 	scopeBtn.setAttribute("aria-haspopup", "dialog");
-	objectiveSel = document.createElement("select");
-	objectiveSel.className = "nb-objective";
-	objectiveSel.setAttribute("aria-label", "Learning objective");
-	objectiveSel.title = "What Next question assesses: a learning objective, or Random for a mix";
-	const opt = (value, label, tip) => {
-		const o = document.createElement("option");
-		o.value = value;
-		o.textContent = label;
-		o.title = tip;
-		return o;
-	};
-	objectiveSel.append(opt(RANDOM, "🎲 Random", "A mix of learning objectives, varied by what was asked before"), ...OBJECTIVES.map((o) => opt(o.id, o.name, o.summary)));
-	objectiveSel.value = learningObjective();
-	objectiveSel.addEventListener("change", () => setLearningObjective(objectiveSel.value));
-	foot.append(nextBtn, objectiveSel, scopeBtn);
+	objectiveBtn = button$2("nb-objective", "", "", () => toggleObjective());
+	objectiveBtn.setAttribute("aria-haspopup", "dialog");
+	objectiveBtn.setAttribute("aria-label", "Learning objective and question pattern");
+	paintObjective();
+	foot.append(nextBtn, objectiveBtn, scopeBtn);
 	paintScope();
 	let scopeTimer = 0;
 	const later = () => {

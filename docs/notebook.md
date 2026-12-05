@@ -175,11 +175,17 @@ id, a name, an instruction, a one-shot example and, where it helps, a quality cr
   scores an approach the rubric doesn't list on its merits, judges chosen options together as one solution, and points
   a suboptimal answer at its cost without naming the better approach. A correct but suboptimal answer shows (and is
   said) as "Correct · not optimal" with its score; the reference answer lists the rubric.
-- **Choice:** the footer's selector (beside the scope) picks an objective or 🎲 Random, kept per viewer. Random takes
-  the objective least used in the last dozen questions, never the previous one, and weights dry-run lower so it
-  doesn't dominate. The pattern is the objective's one used longest ago. Both are plain functions of the notebook's
-  question history, independent of the LM, and simple on purpose: an adaptive choice can replace `chooseObjective`
-  later.
+- **Choice:** the footer's objective button (beside the scope) opens a popup, the scope popup's kind: an objective or
+  🎲 Random, and under a chosen objective its question patterns (from the catalog, a pattern's instruction and example
+  in its tooltip) with All patterns first, the default. Both are kept per viewer; the button shows the pattern when
+  one is chosen. Random takes the objective least used in the last dozen questions, never the previous one, and
+  weights dry-run lower so it doesn't dominate; it has no pattern to choose. All patterns takes the objective's one
+  used longest ago. A chosen pattern is used every time (`choosePattern`'s rotation never overrides it), and its brief
+  asks the expert to make each question differ from earlier ones with the pattern. Changing the objective keeps the
+  chosen pattern if the objective has it, by id or by name (Constraint mutation and Generalization are under several),
+  else falls back to All patterns (`carryPattern`), so no objective is paired with another's pattern. All of it is
+  plain functions of the notebook's question history, independent of the LM, and simple on purpose: an adaptive
+  choice can replace `chooseObjective` later.
 - **Expert:** the same `NextQuestionSig`, with one more input, `objective`: the objective, pattern, example and
   criterion as a brief. Its instructions say to assess that objective with that pattern, to treat the example as
   guidance (never reproduced with other numbers, names or inputs), to choose the breadth the objective needs, to mix

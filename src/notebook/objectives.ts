@@ -229,6 +229,8 @@ export const OBJECTIVES: LearningObjective[] = [
 for (const ob of OBJECTIVES) for (const q of ob.patterns) if (CODE_COMPLETION.has(q.id)) q.answers = ['code'];
 
 export const RANDOM = 'random';
+/** The pattern choice that leaves it to the app: the objective's patterns in turn (choosePattern). */
+export const ALL_PATTERNS = 'all';
 
 export function objectiveById(id: string | undefined): LearningObjective | undefined { return OBJECTIVES.find(o => o.id === id); }
 export function patternById(id: string | undefined): QuestionPattern | undefined {
@@ -259,9 +261,22 @@ export function chooseObjective(choice: string, history: AskedPattern[], rand: (
     return pickMin(OBJECTIVES, cost, rand);
 }
 
-/** The pattern for the next question: of the objective's patterns, the one used longest ago (never used first); ties
- *  are broken by `rand`. */
-export function choosePattern(objective: LearningObjective, history: AskedPattern[], rand: () => number = Math.random): QuestionPattern {
+/**
+ * The pattern choice kept when the objective changes to `objectiveId`: the same pattern if the objective has it, else
+ * the one it has under the same name (Constraint mutation, Generalization are under several), else All patterns. An
+ * objective with no patterns to pick from (Random) always takes All patterns.
+ */
+export function carryPattern(choice: string, objectiveId: string): string {
+    const objective = objectiveById(objectiveId), current = patternById(choice);
+    if (!objective || !current) return ALL_PATTERNS;
+    return (objective.patterns.find(q => q.id === current.id) ?? objective.patterns.find(q => q.name === current.name))?.id ?? ALL_PATTERNS;
+}
+
+/** The pattern for the next question: the one the student chose when the objective has it (no rotation overrides it);
+ *  otherwise, of the objective's patterns, the one used longest ago (never used first); ties are broken by `rand`. */
+export function choosePattern(objective: LearningObjective, history: AskedPattern[], rand: () => number = Math.random, choice: string = ALL_PATTERNS): QuestionPattern {
+    const chosen = objective.patterns.find(q => q.id === choice);
+    if (chosen) return chosen;
     const lastUse = (q: QuestionPattern) => { for (let i = history.length - 1; i >= 0; i--) if (history[i]?.pattern === q.id) return i; return -1; };
     return pickMin(objective.patterns, lastUse, rand);
 }
@@ -274,7 +289,7 @@ function pickMin<T>(xs: T[], cost: (x: T) => number, rand: () => number): T {
 }
 
 /** The brief the question expert receives: the objective, the pattern, its example and criterion. */
-export function patternBrief(objective: LearningObjective, pattern: QuestionPattern): string {
+export function patternBrief(objective: LearningObjective, pattern: QuestionPattern, chosen = false): string {
     return [
         `Learning objective: ${objective.name}: ${objective.summary}`,
         `Question pattern: ${pattern.name}: ${pattern.instruction}`,
@@ -282,5 +297,8 @@ export function patternBrief(objective: LearningObjective, pattern: QuestionPatt
         ...(pattern.criterion ? [`Quality criterion: ${pattern.criterion}`] : []),
         ...(pattern.answers?.includes('code') ? ['Code completion fits this pattern: when the subject has code, the question may be kind `code`, '
             + 'the student writing the one or two key lines of a short snippet.'] : []),
+        // Chosen, the pattern repeats question after question: the variety must come from the questions themselves.
+        ...(chosen ? ['The student chose this pattern to practise it: use it. The history may hold earlier questions with it; '
+            + 'make this one differ from them in its problem, domain and the reasoning step it asks for.'] : []),
     ].join('\n');
 }

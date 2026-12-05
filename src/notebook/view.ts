@@ -20,9 +20,9 @@ import { openConcept, toggleGlobalExplorer } from '/graph-explorer/knowledge-app
 import {
     NOTEBOOK_EVENT, NOTEBOOK_SHOW_EVENT, activeNotebook, lessonFileName, animateCell, busyOps, clearNotebookError, closeNotebook, createNotebook, deleteNotebook, goToSource,
     conceptLabel, conceptProgress, scopeInfo, setScopeChoice, type ScopeChoice, type ScopeInfo, initNotebooks, listNotebooks, nextQuestion, notebookError, openNotebook, removeCell, renameActive, resetAnswer, setWorking, submitAnswer, toggleCellScope,
-    learningObjective, setLearningObjective,
+    learningObjective, setLearningObjective, questionPattern, setQuestionPattern,
 } from './ops.js';
-import { OBJECTIVES, RANDOM, objectiveById, patternById } from './objectives.js';
+import { ALL_PATTERNS, OBJECTIVES, RANDOM, objectiveById, patternById } from './objectives.js';
 
 const TYPE_LABEL: Record<Cell['type'], string> = {
     student: 'You asked', question: 'Question', text: 'Explanation', diagram: 'Diagram', animation: 'Animation', code: 'Code', card: 'Cheat sheet',
@@ -41,7 +41,8 @@ const drawn = new Map<string, {el: HTMLElement; sig: string}>();
 let drawnFor: string | null = null;
 let speakAll: HTMLButtonElement;
 let scopeBtn: HTMLButtonElement;
-let objectiveSel: HTMLSelectElement;
+let objectiveBtn: HTMLButtonElement;
+let objectivePop: HTMLElement | null = null;
 let scopePop: HTMLElement | null = null;
 let scopeKey = '';
 
@@ -73,7 +74,65 @@ function closeScope(): void {
     closeScopeListeners?.();closeScopeListeners = null;
 }
 
+// ── Learning objective and question pattern ──
+
+/** The objective button: the objective, and the pattern when one is chosen (its full names in the tooltip). */
+function paintObjective(): void {
+    const o = objectiveById(learningObjective()), q = patternById(questionPattern());
+    objectiveBtn.textContent = `${o ? o.name : '🎲 Random'}${q ? ` · ${q.name}` : ''} ▾`;
+    objectiveBtn.title = `What Next question assesses: ${o ? `${o.name}: ${o.summary}` : 'Random, a mix of learning objectives'}`
+        + (o ? `\nQuestion pattern: ${q ? q.name : 'All patterns, taken in turn'}` : '') + '\nClick to choose';
+    objectiveBtn.classList.toggle('nb-objective-pattern', !!q);
+}
+
+let closeObjectiveListeners: (() => void) | null = null;
+function closeObjective(): void {
+    objectivePop?.remove();objectivePop = null;
+    closeObjectiveListeners?.();closeObjectiveListeners = null;
+}
+
+/** The objective popup, the scope popup's kind: the objectives, then the chosen one's question patterns. */
+function toggleObjective(): void {
+    if (objectivePop) { closeObjective();return; }
+    closeScope();
+    objectivePop = h('div', 'nb-scope-pop nb-objective-pop');objectivePop.setAttribute('role', 'dialog');objectivePop.setAttribute('aria-label', 'Learning objective');
+    fillObjective(objectivePop);
+    objectiveBtn.after(objectivePop);
+    const down = (e: PointerEvent) => {
+        const t = e.target as Node;
+        if (objectivePop && !objectivePop.contains(t) && !objectiveBtn.contains(t)) closeObjective();
+    };
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') closeObjective(); };
+    document.addEventListener('pointerdown', down, true);document.addEventListener('keydown', key, true);
+    closeObjectiveListeners = () => { document.removeEventListener('pointerdown', down, true);document.removeEventListener('keydown', key, true); };
+}
+
+function fillObjective(pop: HTMLElement): void {
+    const group = (name: string, label: string, rows: [string, string, string][], value: string, set: (v: string) => void) => {
+        const box = h('div', 'nb-scope-choices');box.setAttribute('role', 'radiogroup');box.setAttribute('aria-label', label);
+        for (const [id, text, tip] of rows) {
+            const row = h('label', 'nb-scope-choice');row.title = tip;
+            const input = h('input');input.type = 'radio';input.name = name;input.value = id;input.checked = value === id;
+            input.addEventListener('change', () => { if (input.checked) { set(id);paintObjective();fillObjective(pop); } });
+            row.append(input, h('span', '', text));
+            box.append(row);
+        }
+        return box;
+    };
+    const o = objectiveById(learningObjective());
+    pop.replaceChildren(h('div', 'nb-scope-heading', 'Learning objective'),
+        group('nb-objective-choice', 'Learning objective', [[RANDOM, '🎲 Random', 'A mix of learning objectives, varied by what was asked before'],
+            ...OBJECTIVES.map((x): [string, string, string] => [x.id, x.name, x.summary])], learningObjective(), setLearningObjective));
+    if (o) {
+        // The patterns of the chosen objective only: a pattern under another objective never pairs with this one.
+        pop.append(h('div', 'nb-scope-heading', 'Question pattern'),
+            group('nb-pattern-choice', 'Question pattern', [[ALL_PATTERNS, 'All patterns', `Next question takes ${o.name}'s patterns in turn`],
+                ...o.patterns.map((q): [string, string, string] => [q.id, q.name, `${q.instruction}\n\nFor example: ${q.example}`])], questionPattern(), setQuestionPattern));
+    } else pop.append(h('div', 'nb-scope-note', 'Choose a learning objective to practise one of its question patterns.'));
+}
+
 function toggleScope(): void {
+    closeObjective();
     if (scopePop) { closeScope();return; }
     scopePop = h('div', 'nb-scope-pop');scopePop.setAttribute('role', 'dialog');scopePop.setAttribute('aria-label', 'Exploration scope');
     fillScope(scopePop);
@@ -411,8 +470,8 @@ export function setupNotebook(): void {
     const full = document.createElement('button');full.type = 'button';full.className = 'code-full-btn nb-full-btn';
     dockFullscreen(full, {tab: 'notebook', bodyClass: 'notebook-fullscreen', ariaLabel: 'Fullscreen notebook',
         title: 'Fullscreen notebook: cover the scene panel and the view, keeping the chat',
-        // The notebook picker or the scope popup takes its own Esc first.
-        keepOnEscape: () => !!(picker || scopePop)});
+        // The notebook picker, the scope popup and the objective popup take their own Esc first.
+        keepOnEscape: () => !!(picker || scopePop || objectivePop)});
     // The notebook and its speaker on top; making the next question below.
     head.append(title, fontTools(), speakAll, full);
     // Next question at the bottom, where the question it writes will appear.
@@ -421,16 +480,11 @@ export function setupNotebook(): void {
     scopeBtn = button('nb-scope', '', '', () => toggleScope());
     scopeBtn.setAttribute('aria-haspopup', 'dialog');
     // What Next question assesses: one learning objective, or Random (a mix, chosen from what was asked before).
-    objectiveSel = document.createElement('select');
-    objectiveSel.className = 'nb-objective';
-    objectiveSel.setAttribute('aria-label', 'Learning objective');
-    objectiveSel.title = 'What Next question assesses: a learning objective, or Random for a mix';
-    const opt = (value: string, label: string, tip: string) => { const o = document.createElement('option');o.value = value;o.textContent = label;o.title = tip;return o; };
-    objectiveSel.append(opt(RANDOM, '🎲 Random', 'A mix of learning objectives, varied by what was asked before'),
-        ...OBJECTIVES.map(o => opt(o.id, o.name, o.summary)));
-    objectiveSel.value = learningObjective();
-    objectiveSel.addEventListener('change', () => setLearningObjective(objectiveSel.value));
-    foot.append(nextBtn, objectiveSel, scopeBtn);
+    // Within it, one of its question patterns, or All patterns (taken in turn).
+    objectiveBtn = button('nb-objective', '', '', () => toggleObjective());
+    objectiveBtn.setAttribute('aria-haspopup', 'dialog');objectiveBtn.setAttribute('aria-label', 'Learning objective and question pattern');
+    paintObjective();
+    foot.append(nextBtn, objectiveBtn, scopeBtn);
     paintScope();
     // The scope follows the graph (a focus, Local/Global, an expansion) and the lesson (a step, a scene).
     let scopeTimer = 0;
