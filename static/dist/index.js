@@ -58579,7 +58579,6 @@ function setupCodePractice() {
 	let saveTimer = 0;
 	const root = el("section", "code-practice");
 	root.hidden = true;
-	root.classList.toggle("open", !!prefs.open);
 	const head = el("div", "side-section-head side-section-foldable cp-head");
 	const title = el("span", "side-section-title");
 	title.textContent = "Type along";
@@ -59021,7 +59020,6 @@ function setupCodePractice() {
 	const speakOn = () => speakPressed() && shownNow();
 	const hintsOn = () => hint.getAttribute("aria-pressed") === "true";
 	const savePrefs = () => saveJson(VIEW_KEY, {
-		open: root.classList.contains("open"),
 		coach: coachOn(),
 		hints: hintsOn(),
 		speak: speakPressed(),

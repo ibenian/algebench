@@ -179,7 +179,7 @@ function paintFold(b: HTMLButtonElement, folded: boolean, title: string) {
 export function setupCodePractice(): void {
     const doc = document.getElementById('tab-doc');
     if (!doc) return;
-    const prefs = loadJson<{open?: boolean; coach?: boolean; hints?: boolean; speak?: boolean; height?: number; reportHeight?: number; reportFolded?: boolean; codeFolded?: boolean; docFolded?: boolean; focusReportHeight?: number; font?: number; focusFont?: number; hintLevel?: HintLevel; pairKey?: string;
+    const prefs = loadJson<{coach?: boolean; hints?: boolean; speak?: boolean; height?: number; reportHeight?: number; reportFolded?: boolean; codeFolded?: boolean; docFolded?: boolean; focusReportHeight?: number; font?: number; focusFont?: number; hintLevel?: HintLevel; pairKey?: string;
         /** Visual Cue's presentation (never what is revealed): its tab, docked or not and how wide, and how much it shows. */
         visualTab?: 'code' | 'visual'; visualDocked?: boolean; visualWidth?: number; visualMode?: VisualMode; recipeFolded?: boolean; structureFolded?: boolean}>(VIEW_KEY, {});
     // Attempts live in IndexedDB (practice-store.ts), one per lesson and block; this session's are cached here.
@@ -188,7 +188,8 @@ export function setupCodePractice(): void {
     const legacy = loadJson<Record<string, Attempt>>(LEGACY_KEY, {});
     let saveTimer = 0;
 
-    const root = el('section', 'code-practice');root.hidden = true;root.classList.toggle('open', !!prefs.open);
+    // Type along starts folded on every load; opening it is a choice made each time, never restored from a past visit.
+    const root = el('section', 'code-practice');root.hidden = true;
     // Headers as the side panel's sections (Proof, Chat): accent icon, small-caps title, fold chevron; the header folds.
     const head = el('div', 'side-section-head side-section-foldable cp-head');
     const title = el('span', 'side-section-title');title.textContent = 'Type along';
@@ -492,7 +493,7 @@ export function setupCodePractice(): void {
     /** The coach speaks: the speaker on, and only while Type along can be seen. */
     const speakOn = () => speakPressed() && shownNow();
     const hintsOn = () => hint.getAttribute('aria-pressed') === 'true';
-    const savePrefs = () => saveJson(VIEW_KEY, {open: root.classList.contains('open'), coach: coachOn(), hints: hintsOn(), speak: speakPressed(), height: prefs.height, reportHeight: prefs.reportHeight,
+    const savePrefs = () => saveJson(VIEW_KEY, {coach: coachOn(), hints: hintsOn(), speak: speakPressed(), height: prefs.height, reportHeight: prefs.reportHeight,
         reportFolded: prefs.reportFolded, codeFolded: prefs.codeFolded, docFolded: prefs.docFolded, focusReportHeight: prefs.focusReportHeight, font: prefs.font, focusFont: prefs.focusFont, hintLevel: prefs.hintLevel, pairKey: pairing ? key : undefined,
         visualTab: prefs.visualTab, visualDocked: prefs.visualDocked, visualWidth: prefs.visualWidth, visualMode: prefs.visualMode});
     function paintSpeak(on: boolean) {
