@@ -1,0 +1,63 @@
+"""The interview-questions-2026 lesson: the committed JSON matches its builder, every question is complete, and every
+link (to a question of this lesson or a scene of another lesson) opens something that exists."""
+import importlib.util
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+HERE = ROOT / 'scripts/lesson_builders/interview-questions-2026'
+
+
+def load(name):
+    sys.path.insert(0, str(HERE))
+    spec = importlib.util.spec_from_file_location(f'iq2026_{name}', HERE / f'{name}.py')
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+questions = load('questions')
+build = load('build')
+
+
+def test_committed_json_matches_builder():
+    assert (ROOT / 'scenes/draft/interview-questions-2026.json').read_text() == build.render(), \
+        'run ./run.sh scripts/lesson_builders/interview-questions-2026/build.py'
+
+
+def test_every_question_is_complete():
+    ids = [q['id'] for q in questions.QUESTIONS]
+    assert len(ids) == len(set(ids)) and 'index' not in ids
+    for q in questions.QUESTIONS:
+        assert q['tier'] in questions.TIERS, q['id']
+        assert q['short'] and len(q['short']) <= 24, q['id']
+        assert q['why'] and q['pattern'] and q['difficulty'], q['id']
+        assert q['asked'], q['id']
+        for a in q['asked']:
+            assert a['company'] in questions.COMPANIES and a['evidence'] in questions.EVIDENCE, (q['id'], a)
+            assert all(a[k] for k in ('asked', 'level', 'round', 'reported')), (q['id'], a)
+        steps = [s[0] for s in q['steps']]
+        assert len(steps) >= 3 and len(steps) == len(set(steps)), q['id']
+        assert all(b in ids and ids.index(b) < ids.index(q['id']) for b in q['builds_on']), f"{q['id']} builds on a later question"
+
+
+def test_tiers_come_in_study_order():
+    order = [list(questions.TIERS).index(q['tier']) for q in questions.QUESTIONS]
+    assert order == sorted(order)
+
+
+def test_every_link_opens_a_scene():
+    lesson = build.build()
+    own = {s['id'] for s in lesson['scenes']}
+    for scene in lesson['scenes']:
+        for rows in scene.get('data', {}).values():
+            for row in rows:
+                target = row.get('id')
+                if not target:
+                    continue
+                if '#' in target:
+                    other, sid = target.split('#')
+                    assert sid in {s['id'] for s in json.loads((ROOT / f'scenes/{other}.json').read_text())['scenes']}, target
+                else:
+                    assert target in own, target

@@ -16,6 +16,7 @@ type-check include `scripts/lesson_builders/**`, so a builder's tests run with t
 | [`graph-algorithms/`](graph-algorithms/) | `scenes/draft/graph-algorithms.json` (graph algorithms: index and scenes) | `./run.sh scripts/lesson_builders/graph-algorithms/build.py` |
 | [`test-array/`](test-array/) | `scenes/draft/test-array.json` (array and dict test scenes) | `./run.sh scripts/lesson_builders/test-array/build.py` |
 | [`rate-limiter/`](rate-limiter/) | `scenes/draft/rate-limiter.json` (system design as traced pseudocode: a fixed-window rate limiter) | `./run.sh scripts/lesson_builders/rate-limiter/build.py` |
+| [`interview-questions-2026/`](interview-questions-2026/) | `scenes/draft/interview-questions-2026.json` (big-tech interview questions of 2024–2026 worth learning, in study order) | `./run.sh scripts/lesson_builders/interview-questions-2026/build.py` |
 
 ## Recorded runs: what calls returned
 
@@ -140,3 +141,21 @@ The scenes, in teaching order (each answers what the one before leaves open):
 
 To add a mechanism: a new module with the same names, added to `MECHANISMS` in `build.py` and `ORDER` in the test, with
 a reference function there.
+
+## interview-questions-2026
+
+The interview questions Meta, Google, Amazon, Apple and Netflix asked in 2024–2026 (and the common one for ML/AI
+roles) that are worth learning, picked from a 164-question research report and put in study order.
+
+- `questions.py`: every question in study order: its tier (learn first, learn next, system design, skim), short name
+  for the map, difficulty, pattern, why it is in the list, follow-ups, one row per company that asked it (as asked,
+  level, round, when reported, kind of evidence), the scenes of other AlgeBench lessons that already teach it, the
+  questions it builds on, and the steps its scene will have.
+- `build.py`: the index scene (a clickable map coloured by tier, the study-order table, the questions by company, and
+  one step per company that lights only that company's questions) and one scene per question (its facts, its
+  companies, links to the lessons that teach it and to what it builds on, the way back to the map and on to the next
+  question, and its steps, laid out with their visualizations still to come).
+- Tests: `tests/test_interview_questions_lesson.py` (the committed JSON in sync, every question complete, tiers in
+  study order, every link opens a scene).
+
+To fill in a question, give its steps elements of their own in `build.py`; to add one, add it to `QUESTIONS` in its tier.
