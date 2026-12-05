@@ -41,7 +41,7 @@ import { scopeDiagram } from '/structure/scope.js';
 import { animationPlaceNow, bringBackAnimation, dockAnimation, dockedAnimation, openAnimationOverlay, pinnedAnimationsButton, placeInView, playAnimation, requestAnimation, structureSummary, type AnimationOverlay } from '/structure/animation-present.js';
 import type { Plan } from '/structure/animation.js';
 import { enableStructureAsk, structureRect } from '/structure/ask.js';
-import { seenWithin } from '/on-screen.js';
+import { scrollRectIntoView, seenWithin } from '/on-screen.js';
 import { registerStructureSurface } from '/structure/ask-message.js';
 import { createCompareView, describePart } from '/code-compare.js';
 import type { CompareMatch, CompareResult } from '/code-compare.js';
@@ -1206,6 +1206,10 @@ export function setupCodePractice(): void {
         // Only what the user sees of it: its tab chosen, its section open, in view. Hidden while it points (another tab
         // chosen, the section folded, scrolled out): the mark goes rather than staying where it was.
         const where = () => structBox.open && visualSeen() ? seenWithin(structureRect(r, id), visualStage) : null;
+        // Just revealed: brought into view first (scrolled within the stage and the panels round it), so the reveal is
+        // seen wherever it lands in a diagram taller or wider than its box.
+        await scrollRectIntoView(structureRect(r, id), visualStage);
+        if (presenting() || !visualSeen() || !structBox.open) return;
         const at = where();
         if (!at) return;
         // A wide, flat element (an array, a row of values) is underlined; anything else is looped round.

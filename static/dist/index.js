@@ -39988,6 +39988,44 @@ function seenWithin(rect, container) {
 	if (!box) return null;
 	return uncovered(cut(rect, Math.max(rect.left, box.left), Math.max(rect.top, box.top), Math.min(rect.right, box.right), Math.min(rect.bottom, box.bottom)), container);
 }
+/**
+* Scrolls the boxes round `from` (innermost first) so `rect` shows whole, with a margin, or as much of it as fits,
+* its top-left first. Only boxes that scroll are moved; each one's change carries to the boxes outside it. Resolves
+* true once a scroll has settled, false when nothing had to move. Smooth unless the user asks for reduced motion.
+*/
+async function scrollRectIntoView(rect, from, margin = 12) {
+	if (!rect || !from?.isConnected) return false;
+	let top = rect.top, bottom = rect.bottom, left = rect.left, right = rect.right, moved = false;
+	const smooth = !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+	const shift = (lo, hi, a, b) => {
+		if (lo >= a + margin && hi <= b - margin) return 0;
+		if (hi - lo > b - a - 2 * margin || lo < a + margin) return lo - a - margin;
+		return hi - b + margin;
+	};
+	for (let a = from; a && a !== document.documentElement; a = a.parentElement) {
+		if (!(a instanceof HTMLElement)) continue;
+		const cs = getComputedStyle(a);
+		const scrollsY = /(auto|scroll)/.test(cs.overflowY) && a.scrollHeight > a.clientHeight;
+		const scrollsX = /(auto|scroll)/.test(cs.overflowX) && a.scrollWidth > a.clientWidth;
+		if (!scrollsX && !scrollsY) continue;
+		const b = a.getBoundingClientRect(), y0 = b.top + a.clientTop, x0 = b.left + a.clientLeft;
+		const dy = scrollsY ? Math.max(-a.scrollTop, Math.min(shift(top, bottom, y0, y0 + a.clientHeight), a.scrollHeight - a.clientHeight - a.scrollTop)) : 0;
+		const dx = scrollsX ? Math.max(-a.scrollLeft, Math.min(shift(left, right, x0, x0 + a.clientWidth), a.scrollWidth - a.clientWidth - a.scrollLeft)) : 0;
+		if (Math.abs(dy) < 1 && Math.abs(dx) < 1) continue;
+		a.scrollBy({
+			top: dy,
+			left: dx,
+			behavior: smooth ? "smooth" : "auto"
+		});
+		top -= dy;
+		bottom -= dy;
+		left -= dx;
+		right -= dx;
+		moved = true;
+	}
+	if (moved && smooth) await new Promise((resolve) => setTimeout(resolve, 420));
+	return moved;
+}
 //#endregion
 //#region src/presenter-math.ts
 /**
@@ -60274,6 +60312,8 @@ function setupCodePractice() {
 		const r = visualOf()?.rendered;
 		if (!r || presenting() || !visualSeen() || !structBox.open) return;
 		const where = () => structBox.open && visualSeen() ? seenWithin(structureRect(r, id), visualStage) : null;
+		await scrollRectIntoView(structureRect(r, id), visualStage);
+		if (presenting() || !visualSeen() || !structBox.open) return;
 		const at = where();
 		if (!at) return;
 		await pointerMark(where, at.width > at.height * 2.5 ? "underline" : "circle", POINT_HOLD_MS);
