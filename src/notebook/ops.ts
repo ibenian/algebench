@@ -130,6 +130,12 @@ export const resetAnswer = (cellId: string): Promise<Notebook | null> => active 
 export const toggleCellScope = (cellId: string): Promise<Notebook | null> => active ? mutate(active.id, nb => toggleScopeCell(nb, cellId)) : Promise.resolve(null);
 export const removeCell = (cellId: string): Promise<Notebook | null> => active ? mutate(active.id, nb => deleteCell(nb, cellId)) : Promise.resolve(null);
 
+/** The name of the lesson file in hand, without its folder or extension ("progressive-algorithm-optimization"); "" with none. */
+export function lessonFileName(): string {
+    const label = state.currentSceneSourceLabel || '';
+    return (label.split(/[\\/]/).pop() ?? '').replace(/\.json$/i, '');
+}
+
 async function ensureNotebook(): Promise<Notebook> {
     if (active) return active;
     const when = new Date().toLocaleDateString(undefined, {month: 'short', day: 'numeric'});

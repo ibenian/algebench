@@ -50802,6 +50802,10 @@ var resetAnswer = (cellId) => active$2 ? mutate(active$2.id, (nb) => updateCell(
 /** Put a cell in the scope (what Next question works on, beside the concepts in scope), or take it out. */
 var toggleCellScope = (cellId) => active$2 ? mutate(active$2.id, (nb) => toggleScopeCell(nb, cellId)) : Promise.resolve(null);
 var removeCell = (cellId) => active$2 ? mutate(active$2.id, (nb) => deleteCell(nb, cellId)) : Promise.resolve(null);
+/** The name of the lesson file in hand, without its folder or extension ("progressive-algorithm-optimization"); "" with none. */
+function lessonFileName() {
+	return ((state.currentSceneSourceLabel || "").split(/[\\/]/).pop() ?? "").replace(/\.json$/i, "");
+}
 async function ensureNotebook() {
 	if (active$2) return active$2;
 	const when = (/* @__PURE__ */ new Date()).toLocaleDateString(void 0, {
@@ -52115,7 +52119,7 @@ function togglePicker() {
 		(input ?? yes).focus();
 		input?.select();
 	};
-	actions.append(button$2("nb-link", "+ New", "A new notebook", () => ask("Name the new notebook", "Create", (name) => void createNotebook(name), { field: "" })));
+	actions.append(button$2("nb-link", "+ New", "A new notebook", () => ask("Name the new notebook", "Create", (name) => void createNotebook(name), { field: lessonFileName() })));
 	if (nb) actions.append(button$2("nb-link", "Rename", "Rename this notebook", () => ask("Rename the notebook", "Save", (name) => void renameActive(name), { field: nb.name })), button$2("nb-link", "Close", "Close this notebook: it stays in the list, and the next item you add starts a new one", () => {
 		closeNotebook();
 		close();

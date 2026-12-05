@@ -18,7 +18,7 @@ import { saidLines } from '/said-lines.js';
 import type { ConceptProgress } from './progress.js';
 import { openConcept, toggleGlobalExplorer } from '/graph-explorer/knowledge-app.js';
 import {
-    NOTEBOOK_EVENT, NOTEBOOK_SHOW_EVENT, activeNotebook, animateCell, busyOps, clearNotebookError, closeNotebook, createNotebook, deleteNotebook, goToSource,
+    NOTEBOOK_EVENT, NOTEBOOK_SHOW_EVENT, activeNotebook, lessonFileName, animateCell, busyOps, clearNotebookError, closeNotebook, createNotebook, deleteNotebook, goToSource,
     conceptLabel, conceptProgress, scopeInfo, setScopeChoice, type ScopeChoice, type ScopeInfo, initNotebooks, listNotebooks, nextQuestion, notebookError, openNotebook, removeCell, renameActive, resetAnswer, setWorking, submitAnswer, toggleCellScope,
     learningObjective, setLearningObjective,
 } from './ops.js';
@@ -636,7 +636,7 @@ function togglePicker(): void {
         actions.replaceWith(row);
         (input ?? yes).focus();input?.select();
     };
-    actions.append(button('nb-link', '+ New', 'A new notebook', () => ask('Name the new notebook', 'Create', name => void createNotebook(name), {field: ''})));
+    actions.append(button('nb-link', '+ New', 'A new notebook', () => ask('Name the new notebook', 'Create', name => void createNotebook(name), {field: lessonFileName()})));
     if (nb) {
         actions.append(button('nb-link', 'Rename', 'Rename this notebook', () => ask('Rename the notebook', 'Save', name => void renameActive(name), {field: nb.name})),
             // Put it away (kept in the list): the next thing added starts a new notebook.
