@@ -5728,6 +5728,73 @@ html[data-theme*="light"] .plan-panel { --plan-done: #2f8a55; }
 .exec-tree-modes button { padding: 1px 7px; font: 10.5px var(--font-body); color: var(--text-color); background: transparent; border: 1px solid var(--border-color); border-radius: 5px; cursor: pointer; opacity: .6; }
 .exec-tree-modes button[aria-pressed="true"] { opacity: 1; color: var(--accent-color); border-color: color-mix(in srgb, var(--accent-color) 50%, transparent); background: color-mix(in srgb, var(--accent-color) 16%, transparent); }
 .exec-tree-scroll { flex: 1; min-height: 0; overflow: auto; padding: 0 4px 8px; cursor: grab; touch-action: none; user-select: none; }
+/* A run of several threads (docs/thread-trace.md): a tree per thread side by side, each under its colour, state and
+   why; the threads' timeline docked under them. The threads running now stand out; the others stay readable. */
+.exec-threads { flex: 1; min-height: 0; display: flex; gap: 6px; padding: 0 8px 6px; overflow-x: auto; }
+.exec-thread { flex: 1 1 0; min-width: 170px; min-height: 0; display: flex; flex-direction: column; border: 1px solid var(--border-color);
+    border-top: 3px solid var(--thread); border-radius: 6px; background: color-mix(in srgb, var(--thread) 4%, transparent); transition: border-color .2s, box-shadow .2s; }
+.exec-thread[data-state="running"] { border-color: color-mix(in srgb, var(--thread) 70%, transparent); border-top-color: var(--thread);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--thread) 45%, transparent), 0 0 10px color-mix(in srgb, var(--thread) 25%, transparent); background: color-mix(in srgb, var(--thread) 9%, transparent); }
+.exec-thread:is([data-state="done"], [data-state="new"]) { opacity: .6; }
+.exec-thread-head { display: flex; align-items: center; gap: 6px; padding: 4px 8px; font: 11px var(--font-body); min-width: 0; }
+.exec-thread-detail { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .75; font-family: ui-monospace, monospace; }
+.exec-thread-tree { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.exec-thread-tree > .exec-tree-summary { padding: 0 8px 2px; font-size: 10.5px; opacity: .8; }
+/* The node a thread is at: gold only while it runs; a thread that is not running is outlined in its state's colour. */
+.exec-thread:not([data-state="running"]) .exec-tree-node.current rect:first-of-type { fill: color-mix(in srgb, var(--state-color, var(--thread)) 18%, var(--panel-bg)); stroke: var(--state-color, var(--thread)); stroke-dasharray: 4 2; }
+.exec-thread:is([data-state="done"], [data-state="new"]) .exec-tree-node.current rect:first-of-type { fill: color-mix(in srgb, var(--accent-color) 14%, var(--panel-bg));
+    stroke: color-mix(in srgb, var(--accent-color) 55%, transparent); stroke-width: 1; stroke-dasharray: none; }
+.exec-thread[data-state="blocked"], .thread-state[data-state="blocked"], .code-thread-mark[data-state="blocked"] { --state-color: #e06c6c; }
+.exec-thread[data-state="waiting"], .thread-state[data-state="waiting"], .code-thread-mark[data-state="waiting"] { --state-color: #e3b04f; }
+.exec-thread[data-state="runnable"], .thread-state[data-state="runnable"] { --state-color: #9aa7b8; }
+.thread-dot { flex: 0 0 auto; width: 9px; height: 9px; border-radius: 50%; background: var(--thread); }
+.thread-state { padding: 0 6px; border-radius: 8px; font: 10px var(--font-body); white-space: nowrap; border: 1px solid color-mix(in srgb, var(--state-color, var(--text-color)) 55%, transparent);
+    color: var(--state-color, var(--text-color)); }
+.thread-state[data-state="running"] { color: #111; background: var(--thread, #4fb39a); border-color: transparent; }
+.thread-state[data-state="done"], .thread-state[data-state="new"] { opacity: .7; }
+/* The timeline: lanes over the run's frames, what changed into this frame above them, the sync objects under them. */
+.thread-timeline { flex: 0 0 auto; max-height: 45%; display: flex; flex-direction: column; border-top: 1px solid var(--border-color); padding: 4px 8px 6px; gap: 4px; font: 11px var(--font-body); }
+.thread-timeline:focus { outline: none; }
+.thread-timeline:focus-visible { outline: 1px solid color-mix(in srgb, var(--accent-color) 60%, transparent); outline-offset: -1px; }
+.thread-timeline-now { min-height: 16px; line-height: 1.45; }
+.thread-timeline-now b { font-family: ui-monospace, monospace; }
+.thread-timeline-body { display: flex; min-height: 0; overflow-y: auto; }
+.thread-timeline-names { flex: 0 0 auto; padding-right: 8px; }
+.thread-timeline-name { display: flex; align-items: center; gap: 5px; white-space: nowrap; font: 10.5px ui-monospace, monospace; }
+/* One width for every state, so the lanes' pills line up whatever they say. */
+.thread-timeline-name .thread-state { margin-left: auto; display: inline-block; box-sizing: border-box; width: 68px; text-align: center; }
+.thread-timeline-scroll { flex: 1; min-width: 0; overflow-x: auto; overflow-y: hidden; }
+.thread-timeline-svg { display: block; cursor: pointer; user-select: none; touch-action: none; }
+.thread-lane-bg { fill: transparent; }
+.thread-lane-bg.odd { fill: color-mix(in srgb, var(--text-color) 4%, transparent); }
+.thread-seg.running { fill: var(--thread); }
+.thread-seg.runnable { fill: color-mix(in srgb, var(--thread) 45%, transparent); }
+.thread-seg.blocked { fill: url(#thread-hatch); stroke: #e06c6c; stroke-width: 1; }
+.thread-seg.waiting { fill: url(#thread-dots); stroke: #e3b04f; stroke-width: 1; stroke-dasharray: 3 2; }
+.thread-seg.done { stroke: color-mix(in srgb, var(--text-color) 30%, transparent); stroke-width: 1.5; }
+.thread-seg.new { stroke: color-mix(in srgb, var(--text-color) 22%, transparent); stroke-width: 1; stroke-dasharray: 2 3; }
+.thread-hatch-bg { fill: color-mix(in srgb, #e06c6c 16%, transparent); }
+.thread-hatch-line { stroke: color-mix(in srgb, #e06c6c 70%, transparent); stroke-width: 2; }
+.thread-dots-bg { fill: color-mix(in srgb, #e3b04f 12%, transparent); }
+.thread-dots-dot { fill: color-mix(in srgb, #e3b04f 75%, transparent); }
+.thread-axis-tick { stroke: color-mix(in srgb, var(--text-color) 35%, transparent); }
+.thread-axis-label { font: 9px ui-monospace, monospace; fill: var(--text-color); opacity: .55; }
+.thread-switch { stroke: color-mix(in srgb, var(--text-color) 45%, transparent); stroke-width: 1; stroke-dasharray: 2 2; pointer-events: none; }
+.thread-switch-mark { font: 10px var(--font-body); fill: var(--text-color); opacity: .8; }
+.thread-event { font: 10px var(--font-body); fill: var(--text-color); pointer-events: auto; }
+.thread-event-deadlock { font-size: 12px; }
+.thread-cursor { fill: color-mix(in srgb, #f1c65b 18%, transparent); stroke: #f1c65b; stroke-width: 1.5; pointer-events: none; }
+.thread-timeline-sync { display: flex; flex-wrap: wrap; gap: 4px 6px; }
+.thread-sync { padding: 1px 7px; border: 1px solid var(--border-color); border-radius: 10px; font: 10.5px ui-monospace, monospace; white-space: nowrap; }
+.thread-sync b { font-weight: 600; }
+/* In the code: each thread's place as a chip in its colour after its line; a running thread's line lit in its colour. */
+/* At the right edge of the view (sticky), whatever the line's length or the horizontal scroll: always in sight. */
+.code-thread-marks { position: sticky; right: 4px; z-index: 1; display: inline-flex; gap: 3px; align-self: center; margin-left: auto; padding-left: 8px; user-select: none; }
+.code-thread-mark { padding: 0 5px; border-radius: 7px; font: 10px/1.5 ui-monospace, monospace; color: var(--thread); border: 1px solid color-mix(in srgb, var(--thread) 60%, transparent);
+    background: color-mix(in srgb, var(--thread) 12%, transparent); white-space: nowrap; }
+.code-thread-mark[data-state="running"] { color: #111; background: var(--thread); border-color: transparent; }
+.code-thread-mark:is([data-state="blocked"], [data-state="waiting"]) { border-style: dashed; border-color: var(--state-color); }
+.code-line.thread-running, .code-line.execution-line.thread-running { border-left-color: var(--thread); background: color-mix(in srgb, var(--thread) 13%, transparent); }
 .exec-tree-scroll.panning { cursor: grabbing; }
 .exec-tree-scroll.scrubbing, .exec-tree-scroll.scrubbing .exec-tree-node { cursor: ew-resize; }
 /* While a loop is held and slid: which iteration the run is at. */

@@ -91,4 +91,7 @@ The Code panel opens the active file when a scene is entered and whenever the ac
 
 A code file may also carry a `structure`: a declarative diagram of the data structures it works on, shown in the Code panel's **Structure** tab. See [structure-diagrams.md](structure-diagrams.md).
 
+A trace of several threads adds reserved columns (`thread`, `threads`, `event`, `sync`, `parallel`) to the same table:
+the Execution tab then shows a tree per thread and a Thread Timeline. See [thread-trace.md](thread-trace.md).
+
 A code file's `locations` serve only the reverse lookup: selecting a line offers the scenes, steps and snapshots where it executes. They never decide which file a scene shows.

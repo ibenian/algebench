@@ -1,0 +1,606 @@
+// Thread scenarios: one per concurrency concept, the problem and then its fix where there is one. Each is a small
+// Python file and a deterministic interleaving of its threads, recorded by the shared scheduler (../threads.ts) as a
+// thread-aware trace (docs/thread-trace.md).
+
+import { Scheduler, at, type Step } from '../threads.js';
+
+type Json = Record<string, unknown>;
+export interface Scenario {
+    id: string;
+    title: string;
+    /** The concepts it shows, for the lesson's index and the tests. */
+    concepts: string[];
+    /** What to look for, shown above the run. */
+    description: string;
+    /** The tutor's brief for this scene. */
+    prompt: string;
+    file: { id: string; path: string; source: string };
+    /** The shared variables shown as labels: column name → caption. */
+    shows: Record<string, string>;
+    rows: Json[];
+}
+
+/** The 1-based line holding `text` (the nth such line). */
+export function lineOf(source: string, text: string, nth = 1): number {
+    let seen = 0;
+    const lines = source.split('\n');
+    for (let i = 0; i < lines.length; i++) if (lines[i]!.includes(text) && ++seen === nth) return i + 1;
+    throw new Error(`no line ${nth} with "${text}"`);
+}
+
+const code = (...lines: string[]) => lines.join('\n');
+
+// ── Lifecycle ────────────────────────────────────────────────────────────
+function lifecycle(): Scenario {
+    const source = code(
+        'import threading',
+        '',
+        'def work(name):',
+        '    total = 0',
+        '    for i in range(3):',
+        '        total += i',
+        '    return total',
+        '',
+        'def main():',
+        "    a = threading.Thread(target=work, args=('A',))",
+        "    b = threading.Thread(target=work, args=('B',))",
+        '    a.start()',
+        '    b.start()',
+        '    a.join()',
+        '    b.join()',
+        "    print('both done')");
+    const L = (t: string, n = 1) => lineOf(source, t, n);
+    const s = new Scheduler();
+    const work = (name: string) => function* (self: { vars: Json }) {
+        self.vars.name = name;
+        yield at(L('total = 0'), `${name} starts: total = 0.`, () => { self.vars.total = 0; });
+        for (let i = 0; i < 3; i++) {
+            yield at(L('for i in'), `${name}: i = ${i}.`, () => { self.vars.i = i; });
+            yield at(L('total += i'), `${name}: total = ${(self.vars.total as number) + i}.`, () => { self.vars.total = (self.vars.total as number) + i; });
+        }
+        yield at(L('return total'), `${name} returns ${self.vars.total} and finishes.`);
+    };
+    s.thread('main', function* () {
+        yield at(L('a = threading'), 'main makes thread A: it exists but has not started (new).');
+        yield at(L('b = threading'), 'main makes thread B: new too.');
+        yield { line: L('a.start()'), op: 'start', on: 'A', text: 'main starts A: A is now ready to run (runnable).' };
+        yield { line: L('b.start()'), op: 'start', on: 'B', text: 'main starts B.' };
+        yield { line: L('a.join()'), op: 'join', on: 'A', text: 'main joins A: it waits until A finishes.' };
+        yield { line: L('b.join()'), op: 'join', on: 'B', text: 'main joins B.' };
+        yield at(L("print('both done')"), 'Both threads have finished: main goes on.');
+    });
+    s.thread('A', work('A'), { started: false });
+    s.thread('B', work('B'), { started: false });
+    return {
+        id: 'lifecycle', title: 'Thread lifecycle', concepts: ['thread lifecycle', 'join'],
+        description: 'A thread is made (new), started (runnable), scheduled (running) and finishes (done). main waits for both with join.',
+        prompt: 'Walk the learner through the states of a thread: new, runnable, running, waiting (main in join), done. Ask them at each switch which threads exist and which one runs.',
+        file: { id: 'threads-lifecycle', path: 'threads/lifecycle.py', source }, shows: {}, rows: s.run(['main', 'main', 'main', 'main', 'A', 'A', 'main'], 2),
+    };
+}
+
+// ── Concurrency vs parallelism ───────────────────────────────────────────
+const COUNT = code(
+    'def count(name):',
+    '    for i in range(3):',
+    '        step = i * i',
+    '        print(name, step)');
+function counter(name: string, L: (t: string) => number) {
+    return function* (self: { vars: Json }) {
+        self.vars.name = name;
+        for (let i = 0; i < 3; i++) {
+            yield at(L('for i in'), `${name}: i = ${i}.`, () => { self.vars.i = i; });
+            yield at(L('step = i'), `${name}: step = ${i * i}.`, () => { self.vars.step = i * i; });
+            yield at(L('print(name'), `${name} prints ${i * i}.`);
+        }
+    };
+}
+function concurrent(): Scenario {
+    const L = (t: string) => lineOf(COUNT, t);
+    const s = new Scheduler();
+    s.thread('A', counter('A', L));s.thread('B', counter('B', L));
+    return {
+        id: 'concurrency', title: 'Concurrency: one core, taking turns', concepts: ['context switching', 'concurrency'],
+        description: 'One core: only one thread runs at a time. The scheduler switches between them (⇄ on the timeline); each keeps its own place and its own i.',
+        prompt: 'Point out that A and B are both in progress but never at the same instant. At each ⇄ ask where the other thread is and how it will know where to continue (its own frame: line and locals).',
+        file: { id: 'threads-concurrency', path: 'threads/count.py', source: COUNT }, shows: {}, rows: s.run([], 2),
+    };
+}
+function parallel(): Scenario {
+    const L = (t: string) => lineOf(COUNT, t);
+    const s = new Scheduler({}, 2);
+    s.thread('A', counter('A', L));s.thread('B', counter('B', L));
+    return {
+        id: 'parallelism', title: 'Parallelism: two cores at once', concepts: ['parallelism', 'concurrency'],
+        description: 'Two cores: A and B run in the same frames, side by side. Both trees grow together, and both lanes are running at once.',
+        prompt: 'Contrast this with the one-core run: the same code, half the frames. Ask what changes for shared data when two threads truly run at the same instant.',
+        file: { id: 'threads-parallel', path: 'threads/count.py', source: COUNT }, shows: {}, rows: s.run(),
+    };
+}
+
+// ── Race condition and its fixes ─────────────────────────────────────────
+const RACE = code(
+    'counter = 0',
+    '',
+    'def increment():',
+    '    global counter',
+    '    for _ in range(2):',
+    '        tmp = counter      # read the shared value',
+    '        tmp = tmp + 1      # add one, in this thread',
+    '        counter = tmp      # write it back');
+function racer(mem: Json, L: (t: string) => number, lock?: { acquire: number; release: number; id: string }) {
+    return function* (self: { vars: Json }) {
+        self.vars.done = 0;
+        for (let k = 0; k < 2; k++) {
+            yield at(L('for _ in'), `iteration ${k + 1}.`);
+            if (lock) yield { line: lock.acquire, op: 'lock', on: lock.id, text: 'Take the lock before touching counter.' } as Step;
+            const tmp = (yield at(L('tmp = counter'), undefined, () => (self.vars.tmp = mem.counter as number))) as number;
+            yield at(L('tmp = tmp + 1'), `tmp = ${tmp + 1} (counter in memory: ${'{c}'}).`, () => { self.vars.tmp = tmp + 1; });
+            yield at(L('counter = tmp'), `Writes counter = ${tmp + 1}.`, () => { mem.counter = tmp + 1;self.vars.done = (self.vars.done as number) + 1; });
+            if (lock) yield { line: lock.release, op: 'unlock', on: lock.id, text: 'Let the lock go.' } as Step;
+        }
+    };
+}
+/** Messages that quote the counter get its value at that frame; the increments done so far are added up. */
+function finish(rows: Json[]): Json[] {
+    return rows.map(r => {
+        const done = Object.values(r.threads as Record<string, { vars?: Json }>).reduce((n, t) => n + Number(t.vars?.done ?? 0), 0);
+        return { ...r, message: String(r.message).replace('{c}', String(r.counter)), increments: done };
+    });
+}
+function lostUpdate(): Scenario {
+    const L = (t: string) => lineOf(RACE, t);
+    const mem: Json = { counter: 0 };
+    const s = new Scheduler(mem);
+    s.thread('T1', racer(mem, L));s.thread('T2', racer(mem, L));
+    // T1 reads, is switched out before it writes; T2 does a whole increment; T1 writes its stale value.
+    const rows = s.run(['T1', 'T1', 'T2', 'T2', 'T2', 'T2', 'T1', 'T1'], 4);
+    return {
+        id: 'lost-update', title: 'Race condition: a lost update', concepts: ['race condition', 'lost update'],
+        description: 'counter = counter + 1 is three steps: read, add, write. T1 is switched out between its read and its write; T2 increments meanwhile, and T1 then writes back a stale value. Four increments, counter ends at 3.',
+        prompt: 'Have the learner predict the final counter before playing. At the frame where T1 writes, ask what T1 believes counter is and what it really is. Name it: a race condition, the result depends on the interleaving.',
+        file: { id: 'threads-race', path: 'threads/race.py', source: RACE }, shows: { counter: 'counter', increments: 'increments done' }, rows: finish(rows),
+    };
+}
+const MUTEX = code(
+    'counter = 0',
+    'lock = threading.Lock()',
+    '',
+    'def increment():',
+    '    global counter',
+    '    for _ in range(2):',
+    '        lock.acquire()     # one thread at a time from here',
+    '        tmp = counter',
+    '        tmp = tmp + 1',
+    '        counter = tmp',
+    '        lock.release()     # to here: the critical section');
+function mutexFix(): Scenario {
+    const L = (t: string) => lineOf(MUTEX, t);
+    const mem: Json = { counter: 0 };
+    const s = new Scheduler(mem);
+    s.mutex('lock');
+    const lock = { acquire: L('lock.acquire()'), release: L('lock.release()'), id: 'lock' };
+    s.thread('T1', racer(mem, L, lock));s.thread('T2', racer(mem, L, lock));
+    // The same switch as the race: T1 is switched out inside the critical section, and T2 must wait for the lock.
+    const rows = s.run(['T1', 'T1', 'T1', 'T2', 'T2', 'T1', 'T1', 'T1'], 5);
+    return {
+        id: 'mutex', title: 'Fix: a mutex around the critical section', concepts: ['critical section', 'mutex', 'contention'],
+        description: 'The same switch happens, but T1 holds the lock: T2 blocks at lock.acquire() (contention) until T1 releases it. The read-add-write cannot be split, and counter ends at 4.',
+        prompt: 'Show where T2 blocks and why (the lock, held by T1). Ask what the lock costs (T2 waits, doing nothing) and what it buys. Point out that the critical section should be as short as possible.',
+        file: { id: 'threads-mutex', path: 'threads/mutex.py', source: MUTEX }, shows: { counter: 'counter', increments: 'increments done' }, rows: finish(rows),
+    };
+}
+const ATOMIC = code(
+    'counter = AtomicInteger(0)   # read, add and write as one step',
+    '',
+    'def increment():',
+    '    for _ in range(2):',
+    '        counter.increment()   # no thread can step in between');
+function atomicFix(): Scenario {
+    const L = (t: string) => lineOf(ATOMIC, t);
+    const mem: Json = { counter: 0 };
+    const s = new Scheduler(mem);
+    s.variable('counter', 'atomic');
+    const inc = function* (self: { vars: Json }) {
+        self.vars.done = 0;
+        for (let k = 0; k < 2; k++) {
+            yield at(L('for _ in'), `iteration ${k + 1}.`);
+            yield { line: L('counter.increment()'), op: 'atomic', on: 'counter', do: () => { mem.counter = (mem.counter as number) + 1;self.vars.done = (self.vars.done as number) + 1; } } as Step;
+        }
+    };
+    s.thread('T1', inc);s.thread('T2', inc);
+    return {
+        id: 'atomic', title: 'Fix: an atomic operation', concepts: ['atomic operations', 'race condition'],
+        description: 'The increment is one indivisible step: the threads switch after every step, and still no update is lost. No lock, no blocking.',
+        prompt: 'Compare with the race: the switches are as frequent, but there is no gap between read and write to switch into. Ask when an atomic is enough and when a lock is still needed (several variables changed together).',
+        file: { id: 'threads-atomic', path: 'threads/atomic.py', source: ATOMIC }, shows: { counter: 'counter', increments: 'increments done' }, rows: finish(s.run()),
+    };
+}
+
+// ── Semaphore ────────────────────────────────────────────────────────────
+const SEM = code(
+    'pool = threading.Semaphore(2)   # two database connections',
+    '',
+    'def handle(request):',
+    '    pool.acquire()      # wait for a free connection',
+    '    rows = query(request)',
+    '    send(rows)',
+    '    pool.release()      # give it back');
+function semaphore(): Scenario {
+    const L = (t: string) => lineOf(SEM, t);
+    const s = new Scheduler();
+    s.semaphore('pool', 2, 'pool');
+    const handle = (name: string) => function* (self: { vars: Json }) {
+        self.vars.request = name;
+        yield { line: L('pool.acquire()'), op: 'acquire', on: 'pool' } as Step;
+        yield at(L('rows = query'), `${name} queries on its connection.`);
+        yield at(L('send(rows)'), `${name} sends the rows.`);
+        yield { line: L('pool.release()'), op: 'release', on: 'pool' } as Step;
+    };
+    for (const id of ['R1', 'R2', 'R3']) s.thread(id, handle(id));
+    return {
+        id: 'semaphore', title: 'Semaphore: two permits for three threads', concepts: ['semaphore', 'blocking'],
+        description: 'A semaphore counts permits. Two requests take the two connections; the third blocks at acquire until one is given back.',
+        prompt: 'Ask how a semaphore differs from a lock: it lets up to N in, not one, and any thread may release. Have the learner predict which frame R3 gets in.',
+        file: { id: 'threads-semaphore', path: 'threads/semaphore.py', source: SEM }, shows: {}, rows: s.run(['R1', 'R2', 'R3', 'R1', 'R2', 'R1', 'R1'], 1),
+    };
+}
+
+// ── Read-write lock, starvation ──────────────────────────────────────────
+const RW = code(
+    "config = {'mode': 'fast'}",
+    'rw = ReadWriteLock()',
+    '',
+    'def reader():',
+    '    rw.acquire_read()      # many readers at once',
+    "    value = config['mode']",
+    '    rw.release_read()',
+    '',
+    'def writer():',
+    '    rw.acquire_write()     # waits until no one reads',
+    "    config['mode'] = 'safe'",
+    '    rw.release_write()');
+function rwlock(): Scenario {
+    const L = (t: string) => lineOf(RW, t);
+    const mem: Json = { mode: 'fast' };
+    const s = new Scheduler(mem, 2);
+    s.rwlock('rw', 'readers');
+    const reader = function* (self: { vars: Json }) {
+        yield { line: L('rw.acquire_read()'), op: 'readLock', on: 'rw' } as Step;
+        yield at(L("value = config"), undefined, () => { self.vars.value = mem.mode; });
+        yield { line: L('rw.release_read()'), op: 'readUnlock', on: 'rw' } as Step;
+    };
+    const writer = function* () {
+        yield { line: L('rw.acquire_write()'), op: 'writeLock', on: 'rw' } as Step;
+        yield at(L("config['mode'] ="), "W sets mode = 'safe'.", () => { mem.mode = 'safe'; });
+        yield { line: L('rw.release_write()'), op: 'writeUnlock', on: 'rw' } as Step;
+    };
+    s.thread('R1', reader);s.thread('R2', reader);s.thread('W', writer);
+    return {
+        id: 'rwlock', title: 'Read-write lock: readers share, a writer waits', concepts: ['read-write locks', 'parallelism'],
+        description: 'On two cores R1 and R2 read at the same time under the read lock. W needs the lock alone: it blocks until both have stopped reading.',
+        prompt: 'Ask why readers may share (nothing changes while they read) and why the writer must wait for all of them. Point out the frames where both readers run in parallel.',
+        file: { id: 'threads-rwlock', path: 'threads/rwlock.py', source: RW }, shows: { mode: 'mode' },
+        rows: s.run([['R1', 'R2'], ['W', 'R1'], ['R1', 'R2'], ['R2'], ['W'], ['W'], ['W']]),
+    };
+}
+const STARVE = (prefer: string) => code(
+    `rw = ReadWriteLock(prefer='${prefer}')`,
+    '',
+    'def reader():',
+    '    for _ in range(3):',
+    '        rw.acquire_read()',
+    '        read_config()',
+    '        rw.release_read()',
+    '',
+    'def writer():',
+    '    rw.acquire_write()',
+    '    write_config()',
+    '    rw.release_write()');
+function starvation(prefer: 'readers' | 'writers'): Scenario {
+    const source = STARVE(prefer);
+    const L = (t: string) => lineOf(source, t);
+    const s = new Scheduler();
+    s.rwlock('rw', prefer);
+    const reader = function* () {
+        for (let k = 0; k < 3; k++) {
+            yield at(L('for _ in'));
+            yield { line: L('rw.acquire_read()'), op: 'readLock', on: 'rw' } as Step;
+            yield at(L('read_config()'));
+            yield { line: L('rw.release_read()'), op: 'readUnlock', on: 'rw' } as Step;
+        }
+    };
+    const writer = function* () {
+        yield { line: L('rw.acquire_write()'), op: 'writeLock', on: 'rw' } as Step;
+        yield at(L('write_config()'), 'W finally writes.');
+        yield { line: L('rw.release_write()'), op: 'writeUnlock', on: 'rw' } as Step;
+    };
+    s.thread('R1', reader);s.thread('R2', reader);s.thread('W', writer);
+    // The readers overlap: one always holds the read lock when the other lets go.
+    const schedule = ['R1', 'R1', 'R2', 'R2', 'W', 'R1', 'R1', 'R1', 'R1', 'R2', 'R2', 'R2', 'R2', 'R1', 'R1', 'R1', 'R1'];
+    const fixed = prefer === 'writers';
+    return {
+        id: fixed ? 'starvation-fix' : 'starvation', title: fixed ? 'Fix: writers first' : 'Starvation: readers keep a writer out',
+        concepts: fixed ? ['starvation', 'read-write locks', 'fairness'] : ['starvation', 'read-write locks'],
+        description: fixed
+            ? 'The lock now prefers writers: once W waits, a new reader queues behind it. As soon as the current readers leave, W gets in.'
+            : 'The readers take turns so that one of them always holds the read lock. W is ready the whole time, but the lock is never free: it starves until the readers stop.',
+        prompt: fixed
+            ? 'Show the frame where R1 is refused although only readers hold the lock: a writer is waiting. Ask what this costs the readers, and how a fair (FIFO) lock would behave.'
+            : 'Have the learner find how long W waits on its lane. Ask why each reader is allowed in (readers may share) and why that is unfair to W.',
+        file: { id: fixed ? 'threads-starvation-fix' : 'threads-starvation', path: `threads/starvation_${prefer}.py`, source }, shows: {},
+        rows: fixed ? s.run(['R1', 'R1', 'R2', 'R2', 'W', 'R1', 'R1', 'R1', 'R2', 'R2', 'W', 'W', 'W'], 2) : s.run(schedule, 2),
+    };
+}
+
+// ── Condition variables ──────────────────────────────────────────────────
+const SPIN = code(
+    'items = []',
+    '',
+    'def consumer():',
+    '    while not items:      # checks again and again',
+    '        pass',
+    '    item = items.pop(0)',
+    '',
+    'def producer():',
+    '    for step in range(3):',
+    '        work()',
+    "    items.append('job')");
+function spinning(): Scenario {
+    const L = (t: string) => lineOf(SPIN, t);
+    const mem: Json = { items: [] };
+    const s = new Scheduler(mem);
+    s.thread('C', function* (self) {
+        self.vars.checks = 0;
+        for (;;) {
+            const empty = (yield at(L('while not items'), undefined, () => { self.vars.checks = (self.vars.checks as number) + 1;return !(mem.items as string[]).length; })) as boolean;
+            if (!empty) break;
+            yield at(L('pass'), 'C finds no item and checks again: a wasted time slice.');
+        }
+        yield at(L('item = items.pop'), 'C finally takes the job.', () => { self.vars.item = (mem.items as string[]).shift(); });
+    });
+    s.thread('P', function* () {
+        for (let k = 0; k < 3; k++) { yield at(L('for step in')); yield at(L('work()'), `P works (${k + 1} of 3).`); }
+        yield at(L("items.append('job')"), 'P adds the job.', () => { (mem.items as string[]).push('job'); });
+    });
+    return {
+        id: 'spinning', title: 'Busy waiting: the consumer spins', concepts: ['condition variables', 'busy waiting'],
+        description: 'C has nothing to do until P produces, yet it keeps the CPU checking an empty list: half the frames are wasted turns of its loop.',
+        prompt: 'Count with the learner how many of C\'s turns did nothing. Ask how C could sleep until there is something to take, without missing the moment it arrives.',
+        file: { id: 'threads-spin', path: 'threads/spin.py', source: SPIN }, shows: { items: 'items' }, rows: s.run([], 2),
+    };
+}
+const COND = code(
+    'items = []',
+    'lock = threading.Lock()',
+    'ready = threading.Condition(lock)',
+    '',
+    'def consumer():',
+    '    lock.acquire()',
+    '    while not items:',
+    '        ready.wait()       # sleeps and lets go of the lock',
+    '    item = items.pop(0)',
+    '    lock.release()',
+    '',
+    'def producer():',
+    '    for step in range(3):',
+    '        work()',
+    '    lock.acquire()',
+    "    items.append('job')",
+    '    ready.notify()         # wakes the consumer',
+    '    lock.release()');
+function condition(): Scenario {
+    const L = (t: string, n = 1) => lineOf(COND, t, n);
+    const mem: Json = { items: [] };
+    const s = new Scheduler(mem);
+    s.mutex('lock');s.condition('ready', 'lock');
+    s.thread('C', function* (self) {
+        yield { line: L('lock.acquire()'), op: 'lock', on: 'lock' } as Step;
+        for (;;) {
+            const empty = (yield at(L('while not items'), undefined, () => !(mem.items as string[]).length)) as boolean;
+            if (!empty) break;
+            yield { line: L('ready.wait()'), op: 'wait', on: 'ready', text: 'Nothing yet: C waits on ready, off the CPU.' } as Step;
+        }
+        yield at(L('item = items.pop'), 'C takes the job.', () => { self.vars.item = (mem.items as string[]).shift(); });
+        yield { line: L('lock.release()'), op: 'unlock', on: 'lock' } as Step;
+    });
+    s.thread('P', function* () {
+        for (let k = 0; k < 3; k++) { yield at(L('for step in')); yield at(L('work()'), `P works (${k + 1} of 3).`); }
+        yield { line: L('lock.acquire()', 2), op: 'lock', on: 'lock' } as Step;
+        yield at(L("items.append('job')"), 'P adds the job.', () => { (mem.items as string[]).push('job'); });
+        yield { line: L('ready.notify()'), op: 'notify', on: 'ready' } as Step;
+        yield { line: L('lock.release()', 2), op: 'unlock', on: 'lock' } as Step;
+    });
+    return {
+        id: 'condition', title: 'Fix: wait and notify', concepts: ['condition variables', 'wait/notify', 'blocking'],
+        description: 'C waits on the condition: it gives up the lock and the CPU, and P runs alone. P\'s notify wakes C, which must take the lock back (it blocks until P releases it) and checks again.',
+        prompt: 'Ask why wait must release the lock (or P could never add), why C re-checks in a while loop after waking, and what would happen if P notified before C waited.',
+        file: { id: 'threads-condition', path: 'threads/condition.py', source: COND }, shows: { items: 'items' }, // C is scheduled right after the notify, while P still holds the lock: it blocks taking it back.
+        rows: s.run(['C', 'C', 'C', 'P', 'P', 'P', 'P', 'P', 'P', 'P', 'P', 'P', 'C', 'P'], 2),
+    };
+}
+
+// ── Deadlock ─────────────────────────────────────────────────────────────
+const DEAD = (fixed: boolean) => code(
+    'a = threading.Lock()',
+    'b = threading.Lock()',
+    '',
+    'def task1():',
+    '    a.acquire()',
+    '    b.acquire()',
+    '    move()',
+    '    b.release()',
+    '    a.release()',
+    '',
+    'def task2():',
+    ...(fixed
+        ? ['    a.acquire()       # the same order as task1', '    b.acquire()', '    move()', '    b.release()', '    a.release()']
+        : ['    b.acquire()', '    a.acquire()       # the opposite order', '    move()', '    a.release()', '    b.release()']));
+function deadlock(fixed: boolean): Scenario {
+    const source = DEAD(fixed);
+    const L = (t: string, n = 1) => lineOf(source, t, n);
+    const s = new Scheduler();
+    s.mutex('a');s.mutex('b');
+    const task = (first: string, second: string, n: number) => function* () {
+        yield { line: L(`${first}.acquire()`, n), op: 'lock', on: first } as Step;
+        yield { line: L(`${second}.acquire()`, n), op: 'lock', on: second } as Step;
+        yield at(L('move()', n), 'Holds both: moves.');
+        yield { line: L(`${second}.release()`, n), op: 'unlock', on: second } as Step;
+        yield { line: L(`${first}.release()`, n), op: 'unlock', on: first } as Step;
+    };
+    s.thread('T1', task('a', 'b', 1));
+    s.thread('T2', fixed ? task('a', 'b', 2) : task('b', 'a', 2));
+    return {
+        id: fixed ? 'deadlock-fix' : 'deadlock', title: fixed ? 'Fix: one lock order' : 'Deadlock: two locks, opposite orders',
+        concepts: fixed ? ['deadlock', 'lock ordering'] : ['deadlock'],
+        description: fixed
+            ? 'Both tasks take a before b. T2 blocks on a while T1 holds it, but T1 can always finish and let go: no cycle, no deadlock.'
+            : 'T1 holds a and waits for b; T2 holds b and waits for a. Each waits for the other forever: every lane ends blocked.',
+        prompt: fixed
+            ? 'Ask why one global order makes a cycle of waits impossible. Compare the last frames with the deadlocked run.'
+            : 'At the last frame, have the learner read who holds what and who waits for what, and draw the cycle. Ask which single change breaks it.',
+        file: { id: fixed ? 'threads-deadlock-fix' : 'threads-deadlock', path: `threads/deadlock${fixed ? '_fixed' : ''}.py`, source }, shows: {},
+        rows: s.run(['T1', 'T2', 'T1'], 2),
+    };
+}
+
+// ── Livelock ─────────────────────────────────────────────────────────────
+const LIVE = (fixed: boolean) => code(
+    `def polite(first, second${fixed ? ', pause' : ''}):`,
+    '    while True:',
+    '        first.acquire()',
+    '        got = second.acquire(blocking=False)',
+    '        if got:',
+    '            break             # got both',
+    '        first.release()       # back off and try again',
+    ...(fixed ? ['        sleep(pause)          # each for a different time'] : []),
+    '    move()',
+    '    second.release()',
+    '    first.release()');
+function livelock(fixed: boolean): Scenario {
+    const source = LIVE(fixed);
+    const L = (t: string) => lineOf(source, t);
+    const s = new Scheduler();
+    s.mutex('a');s.mutex('b');
+    const polite = (first: string, second: string, pause: number) => function* (self: { vars: Json }) {
+        self.vars.first = first;self.vars.second = second;self.vars.tries = 0;self.vars.got = false;
+        if (fixed) self.vars.pause = pause;
+        for (;;) {
+            yield at(L('while True'), undefined, () => { self.vars.tries = (self.vars.tries as number) + 1; });
+            yield { line: L('first.acquire()'), op: 'lock', on: first } as Step;
+            const got = (yield { line: L('got = second.acquire'), op: 'tryLock', on: second } as Step) as boolean;
+            self.vars.got = got;
+            yield at(L('if got'));
+            if (got) { yield at(L('break'), 'Got both locks.');break; }
+            yield { line: L('first.release()       # back off'), op: 'unlock', on: first, text: 'Backs off: lets go and tries again.' } as Step;
+            if (fixed) yield { line: L('sleep(pause)'), op: 'sleep', frames: pause } as Step;
+        }
+        yield at(L('move()'), 'Moves.');
+        yield { line: L('second.release()'), op: 'unlock', on: second } as Step;
+        yield { line: L('    first.release()', ), op: 'unlock', on: first } as Step;
+    };
+    s.thread('T1', polite('a', 'b', 1), { vars: {} });
+    s.thread('T2', polite('b', 'a', 3), { vars: {} });
+    // Lockstep: each takes its first lock, fails on the other, backs off, again and again.
+    const lockstep = Array.from({ length: fixed ? 8 : 20 }, (_, k) => (k % 2 ? 'T2' : 'T1'));
+    const rows = fixed ? s.run(lockstep, 1) : s.play(lockstep);
+    return {
+        id: fixed ? 'livelock-fix' : 'livelock', title: fixed ? 'Fix: back off for different times' : 'Livelock: busy, but no progress',
+        concepts: fixed ? ['livelock', 'backoff'] : ['livelock'],
+        description: fixed
+            ? 'After backing off, each sleeps for a different time. T1 wakes first, finds b free and takes both; the symmetry is broken.'
+            : 'Neither thread is blocked: both run all the time. Each takes its first lock, fails to get the second, politely lets go, and tries again, in step with the other, forever.',
+        prompt: fixed
+            ? 'Ask why different (or random) back-off times end the livelock, and why lock ordering would also have avoided it.'
+            : 'Contrast with deadlock: here the lanes are running, not blocked, yet tries keeps rising and move() is never reached. Ask what both threads keep doing that the other undoes.',
+        file: { id: fixed ? 'threads-livelock-fix' : 'threads-livelock', path: `threads/livelock${fixed ? '_fixed' : ''}.py`, source }, shows: {}, rows,
+    };
+}
+
+// ── Memory visibility ────────────────────────────────────────────────────
+const VIS = (fixed: boolean) => code(
+    'data = 0',
+    fixed ? 'ready = AtomicBool(False)  # each read goes to memory' : 'ready = False             # a plain variable',
+    '',
+    'def writer():',
+    '    data = 42',
+    fixed ? '    ready.set(True)' : '    ready = True',
+    '',
+    'def reader():',
+    fixed ? '    seen = ready.get()      # reads memory every time' : '    seen = ready          # kept in a register (or a core\'s cache)',
+    fixed ? '    while not seen:' : '    while not seen:       # never reads memory again',
+    fixed ? '        seen = ready.get()' : '        pass',
+    '    print(data)');
+function visibility(fixed: boolean): Scenario {
+    const source = VIS(fixed);
+    const L = (t: string) => lineOf(source, t);
+    const mem: Json = { data: 0, ready: false };
+    const s = new Scheduler(mem, 2);
+    s.variable('data', 'variable');s.variable('ready', fixed ? 'atomic' : 'variable');
+    s.thread('W', function* () {
+        yield at(L('data = 42'), 'W writes data = 42.', () => { mem.data = 42; });
+        yield at(L(fixed ? 'ready.set(True)' : '    ready = True'), 'W writes ready = True to memory.', () => { mem.ready = true; });
+    });
+    s.thread('R', function* (self) {
+        if (fixed) {
+            yield at(L('seen = ready.get()'), 'R reads ready from memory.', () => { self.vars.seen = mem.ready; });
+            for (;;) {
+                yield at(L('while not seen'));
+                if (self.vars.seen) break;
+                yield { ...at(L('        seen = ready.get()'), 'R reads ready from memory again.', () => { self.vars.seen = mem.ready; }) };
+            }
+        } else {
+            yield at(L('seen = ready'), 'R copies ready into a register: False.', () => { self.vars.seen = mem.ready; });
+            for (let k = 0; k < 6; k++) {
+                yield at(L('while not seen'), 'R checks its own copy: still False, though memory says True.');
+                yield at(L('pass'));
+            }
+        }
+        if (fixed) yield at(L('print(data)'), 'R sees ready and prints 42: the write to data happened before.', () => { self.vars.printed = mem.data; });
+    });
+    // Two cores: W and R run at the same time.
+    const rows = fixed ? s.run([['R', 'W'], ['R', 'W']]) : s.play([['R', 'W'], ['R', 'W'], 'R', 'R', 'R', 'R', 'R', 'R', 'R', 'R', 'R', 'R']);
+    return {
+        id: fixed ? 'visibility-fix' : 'visibility', title: fixed ? 'Fix: an atomic (volatile) flag' : 'Memory visibility: a write the reader never sees',
+        concepts: fixed ? ['memory visibility', 'atomic operations', 'happens-before'] : ['memory visibility'],
+        description: fixed
+            ? 'Each check reads memory, and the atomic write and read order data before ready: once R sees ready it also sees data = 42.'
+            : 'W sets ready in memory (see the sync panel), but R tests its own copy, made before the write: it spins forever. Compilers and CPUs may keep such a copy unless told the variable is shared (C++, Java, Go).',
+        prompt: fixed
+            ? 'Explain happens-before: the atomic write of ready publishes the earlier write of data. Ask what a lock would do here instead.'
+            : 'Show R\'s seen beside memory\'s ready. Ask why a compiler may hoist the read out of the loop, and why Python\'s GIL happens to hide this.',
+        file: { id: fixed ? 'threads-visibility-fix' : 'threads-visibility', path: `threads/visibility${fixed ? '_fixed' : ''}.py`, source }, shows: { ready: 'ready (memory)', data: 'data' }, rows,
+    };
+}
+
+// ── Barrier ──────────────────────────────────────────────────────────────
+const BAR = code(
+    'barrier = threading.Barrier(3)',
+    '',
+    'def worker(part):',
+    '    load(part)          # phase 1',
+    '    barrier.wait()      # no one goes on until all three arrive',
+    '    combine(part)       # phase 2');
+function barrier(): Scenario {
+    const L = (t: string) => lineOf(BAR, t);
+    const s = new Scheduler();
+    s.barrier('barrier', 3);
+    const worker = (part: number, slow: number) => function* (self: { vars: Json }) {
+        self.vars.part = part;
+        for (let k = 0; k < slow; k++) yield at(L('load(part)'), `W${part} loads part ${part}${slow > 1 ? ` (${k + 1} of ${slow})` : ''}.`);
+        yield { line: L('barrier.wait()'), op: 'arrive', on: 'barrier' } as Step;
+        yield at(L('combine(part)'), `W${part} combines.`);
+    };
+    s.thread('W1', worker(1, 1));s.thread('W2', worker(2, 2));s.thread('W3', worker(3, 3));
+    return {
+        id: 'barrier', title: 'Barrier: all arrive, then all go on', concepts: ['barriers'],
+        description: 'Each worker loads its part, then waits at the barrier. The fast ones wait for the slowest; when W3 arrives the barrier opens for all three.',
+        prompt: 'Ask the learner to predict the frame the barrier opens. Ask what phase 2 could get wrong without it (combining parts not yet loaded).',
+        file: { id: 'threads-barrier', path: 'threads/barrier.py', source: BAR }, shows: {}, rows: s.run([], 1),
+    };
+}
+
+export function scenarios(): Scenario[] {
+    return [lifecycle(), concurrent(), parallel(), lostUpdate(), mutexFix(), atomicFix(), semaphore(), rwlock(), starvation('readers'), starvation('writers'),
+        spinning(), condition(), deadlock(false), deadlock(true), livelock(false), livelock(true), visibility(false), visibility(true), barrier()];
+}

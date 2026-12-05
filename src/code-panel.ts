@@ -11,7 +11,9 @@ import { fileTree, markedSegments, relatedLocations, activeCodeLines, lineAction
 import { setCodeFocus } from '/code-focus.js';
 import { mergeRanges, inRanges, toggleRanges, rangesLabel, rangesText, type LineRange } from '/code-line-ranges.js';
 import { execTree, nodeLines, nodePath, treeSize } from '/exec-tree.js';
-import { drawExecTree } from '/exec-tree-view.js';
+import { drawExecTree, execTreeModeButtons } from '/exec-tree-view.js';
+import { isThreadTrace, threadTrace, localFrame, threadLine, threadDetail, stateWord, runningAt, isParallel, type ThreadTrace } from '/thread-trace.js';
+import { threadTimeline, type ThreadTimeline } from '/thread-timeline.js';
 import { discloseStructure, renderStructure as drawDiagram } from '/structure/view.js';
 import type { Rendered as DrawnDiagram } from '/structure/view.js';
 import { enableStructureAsk } from '/structure/ask.js';
@@ -211,6 +213,14 @@ export function setupCodePanel(): void {
     const top=document.createElement('div');top.className='code-top-pane';
     const topSwitch=document.createElement('div');topSwitch.className='code-top-switch';topSwitch.setAttribute('role','tablist');
     const execPane=document.createElement('div');execPane.className='code-exec-tree';execPane.setAttribute('aria-label','Execution tree');
+    /** The run's threads, when its trace has two or more (docs/thread-trace.md): read once per table. */
+    let threadsOf:{rows:unknown;trace:ThreadTrace}|null=null;
+    /**
+     * The thread view, built once per trace and kept while the reader moves through it (so each tree keeps its pan
+     * and the timeline its scroll): a header with the threads' count and the Grow / Whole buttons, a panel per thread
+     * (its colour, state and why, and its own execution tree), and the timeline docked under them.
+     */
+    let threadPane:{trace:ThreadTrace;head:HTMLElement;panels:Map<string,{panel:HTMLElement;state:HTMLElement;detail:HTMLElement;tree:HTMLElement}>;timeline:ThreadTimeline}|null=null;
     // The open file's structure diagram, as the lesson authored it (structure/, docs/structure-diagrams.md).
     const structPane=document.createElement('div');structPane.className='code-structure';structPane.setAttribute('aria-label','Illustration');
     const TOP_KEY='algebench-code-top-view';
@@ -967,45 +977,69 @@ export function setupCodePanel(): void {
         }
         watchError.hidden=true;renderInline();syncWatchLabels();
     });
-    /**
-     * The execution tree of this step's run up to the frame shown, read off the trace's line (and calls) column and
-     * the code: nothing is recorded for it. A call is written with the values its arguments had where it was made.
-     */
-    /** Whether the tooltip now open is a hovered execution-tree node's. */
-    let nodeHovered=false;
-    function renderExecTree() {
+    /** The trace the codeRef of this step reads its line from: its table's rows, its calls column and its file. */
+    function currentTrace() {
         const scene=state.lessonSpec?.scenes?.[state.currentSceneIndex] as Scene|undefined;
         const ref=scene?.steps?.[state.currentStepIndex]?.codeRef??scene?.codeRef;
         const table=/^dataTable\('([^']+)', frame, 'line'\)$/.exec(ref?.lineExpr??'')?.[1];
         const callsColumn=/^dataTable\('[^']+', frame, '([^']+)'\)$/.exec(ref?.callsExpr??'')?.[1];
         const rows=table?(scene?.data as Record<string,Record<string,unknown>[]>|undefined)?.[table]:undefined;
         const file=files.find(f=>f.id===ref?.file);
-        if(!table||!Array.isArray(rows)||!file){drawExecTree(execPane,()=>execTree('',[],-1),-1,0);return;}
-        let frame=0;try{frame=Number(evaluate('frame'));}catch{/* no frame slider: the start */}
-        const frames=rows.map(r=>({line:Number(r.line),calls:callsColumn&&Array.isArray(r[callsColumn])?(r[callsColumn] as number[]):undefined}));
-        const label=(call:string,at:number)=>{
-            const row=rows[at]??{};
-            const open=call.indexOf('(');
-            const args=call.slice(open+1,-1).replace(/(?<![\w.'"])([A-Za-z_][\w.]*)(?![\w(])/g,(name:string)=>{
-                const v=row[name];return typeof v==='number'||typeof v==='boolean'?String(v):typeof v==='string'?`'${v}'`:name;
-            });
-            // Arithmetic of known values is worked out: fib(4 - 1) reads fib(3).
-            const worked=args.split(',').map(a=>{
-                if(!/^[\d\s+\-*/%().]+$/.test(a)||!/[+\-*/%]/.test(a.trim().slice(1)))return a.trim();
-                // Python's // is floor division.
-                const expr=a.trim().replace(/^(.+?)\s*\/\/\s*(.+)$/,'floor(($1) / ($2))');
-                try{return String(evalExpr(compileExpr(expr),0));}catch{return a.trim();}
-            });
-            return `${call.slice(0,open)}(${worked.join(', ')})`;
-        };
+        return {scene,table,callsColumn,rows:Array.isArray(rows)?rows:undefined,file};
+    }
+    function threadsNow():ThreadTrace|null {
+        const {rows,callsColumn}=currentTrace();
+        if(!rows||!isThreadTrace(rows))return null;
+        if(threadsOf?.rows!==rows)threadsOf={rows,trace:threadTrace(rows,'line',callsColumn)};
+        return threadsOf.trace;
+    }
+    function frameNow(){let frame=0;try{frame=Number(evaluate('frame'));}catch{/* no frame slider: the start */}return Number.isFinite(frame)?frame:0;}
+    /**
+     * A call as the run made it: its arguments' names replaced by the values they had at that frame, read from `vars`
+     * (a thread's own variables) first, then the row's columns.
+     */
+    function callLabel(call:string,row:Record<string,unknown>,vars?:Record<string,unknown>) {
+        const open=call.indexOf('(');
+        const args=call.slice(open+1,-1).replace(/(?<![\w.'"])([A-Za-z_][\w.]*)(?![\w(])/g,(name:string)=>{
+            const v=vars&&name in vars?vars[name]:row[name];return typeof v==='number'||typeof v==='boolean'?String(v):typeof v==='string'?`'${v}'`:name;
+        });
+        // Arithmetic of known values is worked out: fib(4 - 1) reads fib(3).
+        const worked=args.split(',').map(a=>{
+            if(!/^[\d\s+\-*/%().]+$/.test(a)||!/[+\-*/%]/.test(a.trim().slice(1)))return a.trim();
+            // Python's // is floor division.
+            const expr=a.trim().replace(/^(.+?)\s*\/\/\s*(.+)$/,'floor(($1) / ($2))');
+            try{return String(evalExpr(compileExpr(expr),0));}catch{return a.trim();}
+        });
+        return `${call.slice(0,open)}(${worked.join(', ')})`;
+    }
+    /**
+     * The execution tree of this step's run up to the frame shown, read off the trace's line (and calls) column and
+     * the code: nothing is recorded for it. A call is written with the values its arguments had where it was made.
+     * A run of several threads draws a tree for each, side by side, and the threads' timeline under them.
+     */
+    /** Whether the tooltip now open is a hovered execution-tree node's. */
+    let nodeHovered=false;
+    function renderExecTree() {
+        const {scene,table,callsColumn,rows,file}=currentTrace();
+        if(!table||!rows||!file){threadPane=null;drawExecTree(execPane,()=>execTree('',[],-1),-1,0);return;}
+        const frame=frameNow();
         // A node is where its call or loop began: clicking it plays the run to that frame.
         const slider=scene?.stepPlayback?.slider;
         const pick=slider?(at:number)=>{window.dispatchEvent(new CustomEvent('algebench:playbackpause'));setSliderValue(slider,at);}:undefined;
-        const build=(upto:number)=>execTree(file.source,frames,Math.min(upto,frames.length-1),label);
+        const threads=threadsNow();
+        if(threads){renderThreads(threads,file,rows,frame,pick);return;}
+        threadPane=null;
+        const frames=rows.map(r=>({line:Number(r.line),calls:callsColumn&&Array.isArray(r[callsColumn])?(r[callsColumn] as number[]):undefined}));
+        const build=(upto:number)=>execTree(file.source,frames,Math.min(upto,frames.length-1),(call,at)=>callLabel(call,rows[at]??{}));
+        const {ask,askRepeats,hover}=treeTools(file,build,frame,frames.length-1);
+        drawExecTree(execPane,build,frames.length-1,frame,pick,ask,askRepeats,hover);
+    }
+    /** The Ask AI buttons and the hover of a drawn tree: `build(upto)` gives it, `at` is its frame now, `last` its last. */
+    function treeTools(file:CodeFile,build:(upto:number)=>ReturnType<typeof execTree>,at:number,last:number) {
         // ✦ on a node: the tutor on that step of the run, given the lines it stands for and where it sits in the tree.
         const ask=(id:number)=>makeSilentAiAskButton('ai-ask-btn exec-tree-ask-btn','Ask AI about this step: how the code is structured here and what it costs',()=>{
             if(selected?.id!==file.id)return null;
-            const now=build(frame),whole=build(frames.length-1),n=now.nodes[id]??whole.nodes[id]!;
+            const now=build(at),whole=build(last),n=now.nodes[id]??whole.nodes[id]!;
             const {from,to}=nodeLines(file.source,n);
             const prompt=execNodePrompt({kind:n.kind,label:n.label,path:nodePath(now.nodes[id]?now:whole,id),iteration:n.iteration,
                 iterations:n.iterations,totalIterations:whole.nodes[id]?.iterations??n.iterations,children:n.children.length,done:n.done,future:!now.nodes[id],
@@ -1016,7 +1050,7 @@ export function setupCodePanel(): void {
         const askRepeats=(groups:{label:string;count:number;line:number}[],extra:number)=>
             makeSilentAiAskButton('ai-ask-btn exec-tree-ask-btn','Ask AI how to avoid the repeated work',()=>{
                 if(selected?.id!==file.id)return null;
-                const whole=build(frames.length-1),node=whole.nodes.find(n=>n.line===groups[0]!.line&&n.kind==='call')!;
+                const whole=build(last),node=whole.nodes.find(n=>n.line===groups[0]!.line&&n.kind==='call')!;
                 const {from,to}=nodeLines(file.source,node);
                 return codeMessageFor(repeatedCallsPrompt(groups,extra,treeSize(whole)),from,to,file.source.split('\n').slice(from-1,to).join('\n'));
             });
@@ -1025,7 +1059,7 @@ export function setupCodePanel(): void {
             body.querySelectorAll('.code-line-node-hover').forEach(row=>row.classList.remove('code-line-node-hover'));
             // Only a tooltip this hover opened is closed: a redraw must not close one the code itself is showing.
             if(!node||!anchor){if(nodeHovered)showCodeSymbolTooltip(null,null);nodeHovered=false;return;}
-            const n=build(frame).nodes[node.id]??build(frames.length-1).nodes[node.id];
+            const n=build(at).nodes[node.id]??build(last).nodes[node.id];
             if(!n)return;
             nodeHovered=true;
             const {from,to}=nodeLines(file.source,n),shown=selected?.id===file.id,source=file.source.split('\n');
@@ -1052,7 +1086,73 @@ export function setupCodePanel(): void {
             if(node.hint){const hint=document.createElement('div');hint.className='code-node-hint';hint.textContent=node.hint;tip.append(hint);}
             showCodeSymbolTooltip(anchor,null,tip.innerHTML);
         };
-        drawExecTree(execPane,build,frames.length-1,frame,pick,ask,askRepeats,hover);
+        return {ask,askRepeats,hover};
+    }
+    /** Draws the thread view (see threadPane). */
+    function renderThreads(trace:ThreadTrace,file:CodeFile,rows:Record<string,unknown>[],frame:number,pick?:(frame:number)=>void) {
+        if(threadPane?.trace!==trace||!execPane.contains(threadPane.head)){
+            const head=document.createElement('div');head.className='exec-tree-summary exec-threads-head';
+            const box=document.createElement('div');box.className='exec-threads';
+            const panels=new Map<string,{panel:HTMLElement;state:HTMLElement;detail:HTMLElement;tree:HTMLElement}>();
+            for(const id of trace.ids){
+                const panel=document.createElement('section');panel.className='exec-thread';panel.style.setProperty('--thread',trace.color(id));
+                panel.setAttribute('aria-label',`Thread ${trace.name(id)}`);
+                const top=document.createElement('div');top.className='exec-thread-head';
+                const dot=document.createElement('span');dot.className='thread-dot';
+                const name=document.createElement('b');name.textContent=trace.name(id);
+                const st=document.createElement('span');st.className='thread-state';
+                const detail=document.createElement('span');detail.className='exec-thread-detail';
+                top.append(dot,name,st,detail);
+                const tree=document.createElement('div');tree.className='exec-thread-tree';
+                panel.append(top,tree);box.append(panel);
+                panels.set(id,{panel,state:st,detail,tree});
+            }
+            const timeline=threadTimeline(trace,pick);
+            execPane.replaceChildren(head,box,timeline.element);
+            threadPane={trace,head,panels,timeline};
+        }
+        const pane=threadPane!;
+        const running=runningAt(trace,frame),now=trace.states[frame]??{};
+        const count=(s:string)=>trace.ids.filter(id=>now[id]?.state===s).length;
+        const parts=[`${trace.ids.length} threads`,`${running.length} running`,...(['blocked','waiting','runnable','done'] as const).filter(s=>count(s)).map(s=>`${count(s)} ${stateWord(s)}`)];
+        const summary=document.createElement('span');summary.textContent=`${parts.join(' · ')} · ${isParallel(trace)?'parallel (several cores)':'concurrent (one core)'}`;
+        pane.head.replaceChildren(summary,execTreeModeButtons(()=>renderExecTree()));
+        const stepping=new Set((trace.steps[frame]??[]).map(s=>s.thread));
+        for(const id of trace.ids){
+            const p=pane.panels.get(id)!,info=now[id],own=trace.own.get(id)!;
+            const st=info?.state??'new';
+            p.panel.dataset.state=st;p.panel.classList.toggle('stepping',stepping.has(id));
+            p.state.textContent=stateWord(st);p.state.dataset.state=st;
+            p.detail.textContent=threadDetail(trace,id,frame);p.detail.title=p.detail.textContent;
+            const local=localFrame(trace,id,frame),last=own.frames.length-1;
+            const vars=(at:number)=>(rows[own.global[at]??0]?.threads as Record<string,{vars?:Record<string,unknown>}>|undefined)?.[id]?.vars;
+            const build=(upto:number)=>execTree(file.source,own.frames,Math.min(upto,last),(call,at)=>callLabel(call,rows[own.global[at]??0]??{},vars(at)));
+            const {ask,hover}=treeTools(file,build,local,last);
+            drawExecTree(p.tree,build,last,local,pick,ask,undefined,hover,{modes:false,empty:`${trace.name(id)} has not run yet.`,toGlobal:l=>own.global[l]??0,still:!stepping.has(id)});
+        }
+        pane.timeline.update(frame);
+    }
+    /** Each thread's place in the code: a chip in its colour on its line (the running ones' lines lit in theirs). */
+    function markThreads() {
+        body.querySelectorAll('.code-thread-marks').forEach(el=>el.remove());
+        body.querySelectorAll<HTMLElement>('.code-line.thread-running').forEach(row=>{row.classList.remove('thread-running');row.style.removeProperty('--thread');});
+        const trace=threadsNow(),{file}=currentTrace();
+        if(!trace||!selected||selected!==file)return;
+        const frame=frameNow();
+        for(const id of trace.ids){
+            const at=threadLine(trace,id,frame);
+            if(!at||(at.file&&at.file!==selected.id))continue;
+            const row=body.querySelector<HTMLElement>(`.code-line[data-line="${at.line}"]`);
+            if(!row)continue;
+            const st=trace.states[frame]![id]!.state;
+            let marks=row.querySelector<HTMLElement>(':scope > .code-thread-marks');
+            if(!marks){marks=document.createElement('span');marks.className='code-thread-marks';row.append(marks);}
+            const chip=document.createElement('span');chip.className='code-thread-mark';chip.dataset.state=st;chip.style.setProperty('--thread',trace.color(id));
+            chip.textContent=`${st==='running'?'▶ ':st==='blocked'?'⛔ ':st==='waiting'?'⏸ ':''}${trace.name(id)}`;
+            chip.title=`${trace.name(id)}: ${stateWord(st)} ${threadDetail(trace,id,frame)}`;
+            marks.append(chip);
+            if(st==='running'){row.classList.add('thread-running');row.style.setProperty('--thread',trace.color(id));}
+        }
     }
     function evaluate(expr: string) {
         if(!compiled.has(expr))try{compiled.set(expr,compileExpr(expr));}catch{compiled.set(expr,null);}
@@ -1128,6 +1228,7 @@ export function setupCodePanel(): void {
         drawArrows(changed?stepInto():null,calls,entry);
         lastLines=lines;lastPlace=place;
         markExecutingSection();
+        markThreads();
         if(topView==='tree')renderExecTree();
         veil(running);
         publishView(running);

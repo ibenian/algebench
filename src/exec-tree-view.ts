@@ -157,10 +157,33 @@ const loopOf = new WeakMap<Element, { name: string; starts: number[]; at: number
 /** What a hovered node says: its code as written (a call with its values), its state in the run, and how to use it. */
 export interface NodeHover { id: number; label: string; detail: string; hint: string }
 
+/** The Grow / Whole buttons: `redraw` is called after the mode changes (it is kept for the next visit). */
+export function execTreeModeButtons(redraw: () => void): HTMLElement {
+    const modes = document.createElement('span');modes.className = 'exec-tree-modes';modes.setAttribute('role', 'group');
+    for (const [m, name, title] of [['grow', 'Grow', 'Build the tree as the run goes'], ['whole', 'Whole', 'Show the whole run\'s tree, the part not run yet grayed']] as const) {
+        const b = document.createElement('button');b.type = 'button';b.textContent = name;b.title = title;b.setAttribute('aria-pressed', String(mode === m));
+        b.addEventListener('click', () => {
+            mode = m;try { localStorage.setItem(MODE_KEY, m); } catch { /* not kept */ }
+            redraw();
+        });
+        modes.append(b);
+    }
+    return modes;
+}
+
+/**
+ * How a tree is drawn inside a larger view (a thread's tree among others): `modes: false` leaves out the Grow / Whole
+ * buttons (the view has one pair for all), `empty` is what an empty tree says, `toGlobal` maps a node's frame (the
+ * tree's own) to the run's frame a click goes to, and `still` marks no node as just made (the tree did not move at
+ * this frame: its thread did not step).
+ */
+export interface ExecTreeOptions { modes?: boolean; empty?: string; toGlobal?: (frame: number) => number; still?: boolean }
+
 export function drawExecTree(host: HTMLElement, build: (upto: number) => ExecTree, last: number, frame: number, pick?: (frame: number) => void,
     ask?: (id: number) => HTMLElement, askRepeats?: (groups: RepeatGroup[], extra: number) => HTMLElement,
-    hover?: (node: NodeHover | null, anchor: Element | null) => void): void {
-    drawn.set(host, () => drawExecTree(host, build, last, frame, pick, ask, askRepeats, hover));
+    hover?: (node: NodeHover | null, anchor: Element | null) => void, opts: ExecTreeOptions = {}): void {
+    drawn.set(host, () => drawExecTree(host, build, last, frame, pick, ask, askRepeats, hover, opts));
+    const toGlobal = opts.toGlobal ?? ((f: number) => f);
     // The nodes are redrawn: the one hovered is gone, and with it its highlight and tooltip.
     hover?.(null, null);
     const now = build(frame), full = last >= 0 ? build(last) : now, whole = mode === 'whole' ? full : null;
@@ -175,17 +198,9 @@ export function drawExecTree(host: HTMLElement, build: (upto: number) => ExecTre
     const of = (a: number, b: number) => whole ? `${a}/${b}` : String(a);
     summary.textContent = tree.nodes.length
         ? `${of(now.calls, tree.calls)} call${tree.calls === 1 ? '' : 's'} · ${of(now.iterations, tree.iterations)} loop iteration${tree.iterations === 1 ? '' : 's'} · depth ${now.maxDepth}${whole ? `/${whole.maxDepth}` : ''}`
-        : 'No recorded run at this step.';
-    const modes = document.createElement('span');modes.className = 'exec-tree-modes';modes.setAttribute('role', 'group');
-    for (const [m, name, title] of [['grow', 'Grow', 'Build the tree as the run goes'], ['whole', 'Whole', 'Show the whole run\'s tree, the part not run yet grayed']] as const) {
-        const b = document.createElement('button');b.type = 'button';b.textContent = name;b.title = title;b.setAttribute('aria-pressed', String(mode === m));
-        b.addEventListener('click', () => {
-            mode = m;try { localStorage.setItem(MODE_KEY, m); } catch { /* not kept */ }
-            drawn.get(host)?.();
-        });
-        modes.append(b);
-    }
-    head.append(summary, modes);
+        : opts.empty ?? 'No recorded run at this step.';
+    head.append(summary);
+    if (opts.modes !== false) head.append(execTreeModeButtons(() => drawn.get(host)?.()));
     host.append(head);
     if (!tree.nodes.length) { scroller.replaceChildren();return; }
     const label = (n: ExecNode) => {
@@ -210,7 +225,7 @@ export function drawExecTree(host: HTMLElement, build: (upto: number) => ExecTre
     let current: SVGGElement | null = null;
     for (const n of tree.nodes) {
         const st = state(n), future = !ran(n);
-        const g = svg('g', { class: `exec-tree-node exec-tree-${n.kind}${future ? ' future' : st.done ? ' done' : ''}${n.id === now.current ? ' current' : ''}${!whole && n.frame === frame ? ' fresh' : ''}${markRepeats && groupColor.has(n.id) ? ' repeated' : ''}`,
+        const g = svg('g', { class: `exec-tree-node exec-tree-${n.kind}${future ? ' future' : st.done ? ' done' : ''}${n.id === now.current ? ' current' : ''}${!whole && !opts.still && n.frame === frame ? ' fresh' : ''}${markRepeats && groupColor.has(n.id) ? ' repeated' : ''}`,
             transform: `translate(${cx(n.id)},${cy(n)})` });
         if (markRepeats && groupColor.has(n.id)) g.style.setProperty('--repeat', groupColor.get(n.id)!);
         g.dataset.label = n.label;
@@ -229,7 +244,7 @@ export function drawExecTree(host: HTMLElement, build: (upto: number) => ExecTre
         const detail = n.kind === 'call'
             ? [n.site ? `called from line ${n.site}${n.iteration ? ` in iteration ${n.iteration}` : ''}` : n.iteration ? `in iteration ${n.iteration}` : '', future ? 'not run yet' : st.done ? 'returned' : ''].filter(Boolean).join(', ')
             : `${future ? plural(n.iterations, 'iteration') + ', not run yet' : `${plural(st.iterations, 'iteration')} so far${whole ? ` of ${n.iterations}` : ''}`}${n.iteration ? ` (inside iteration ${n.iteration})` : ''}${!future && st.done ? ', ended' : ''}`;
-        const hints = [pick ? `click to go to frame ${n.frame}` : '', n.kind === 'loop' ? 'drag sideways to pick an iteration' : ''].filter(Boolean).join(' · ');
+        const hints = [pick ? `click to go to frame ${toGlobal(n.frame)}` : '', n.kind === 'loop' ? 'drag sideways to pick an iteration' : ''].filter(Boolean).join(' · ');
         const said = `${n.label}${detail ? `${n.kind === 'call' ? ', ' : ': '}${detail}` : ''}${hints ? ` · ${hints}` : ''}`;
         g.append(t);
         if (hover) {
@@ -250,13 +265,13 @@ export function drawExecTree(host: HTMLElement, build: (upto: number) => ExecTre
             a.addEventListener('click', ev => ev.stopPropagation());
             g.append(a);
         }
-        if (pick) g.addEventListener('click', () => pick(n.frame));
+        if (pick) g.addEventListener('click', () => pick(toGlobal(n.frame)));
         if (n.kind === 'loop') {
             // The iteration the run is in now: the last one started by this frame (the first while not reached).
             // Its iterations are the whole run's, so in grow mode too it scrubs ahead of the run, not only back.
             const starts = full.nodes[n.id]?.starts ?? n.starts;
             const at = Math.max(0, starts.filter(f => f <= frame).length - 1);
-            loopOf.set(g, { name: `↻ ${loopName(n.label)}`, starts, at, pick });
+            loopOf.set(g, { name: `↻ ${loopName(n.label)}`, starts: starts.map(toGlobal), at, pick });
         }
         root.append(g);
         if (n.id === now.current) current = g;

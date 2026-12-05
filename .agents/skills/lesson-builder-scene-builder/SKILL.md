@@ -250,6 +250,16 @@ In info overlays: `{{dataTable('capsules', capsule, 'name')}}` → displays name
 
 Use single quotes for string arguments — they are auto-converted to double quotes for math.js.
 
+### Traces of several threads
+
+A recorded run of threads is the same trace table with reserved columns: `thread` (required: the thread stepping;
+the row's `line` is its line), and recommended `threads` (every thread's state, why, and its own `vars`), `event`,
+`sync`, optionally `parallel` (threads stepping in the same frame on other cores). With two or more threads the Code
+panel's Execution tab shows a tree per thread and the Thread Timeline; nothing else is needed in the scene. Generate
+the rows with a deterministic schedule (`scripts/lesson_builders/threads.ts`), never by hand. Read
+[docs/thread-trace.md](../../../docs/thread-trace.md) first. Thread data stays reachable in expressions:
+`dataTable('trace', frame, 'threads').T1.state`.
+
 ---
 
 ## Camera Views

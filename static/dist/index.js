@@ -22693,7 +22693,7 @@ var LIMITS = {
 	items: 120
 };
 var ID$1 = /^[A-Za-z0-9_][\w-]*$/;
-var isObj$3 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+var isObj$4 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
 var pick = (v, allowed, fallback) => allowed.includes(v) ? v : fallback;
 var optPick = (v, allowed) => allowed.includes(v) ? v : void 0;
 /** A name made from a value: what an element without an id is called when its value is a usable name. */
@@ -22760,7 +22760,7 @@ var Builder = class {
 				});
 				return;
 			}
-			const o = isObj$3(c) ? c : { name: c };
+			const o = isObj$4(c) ? c : { name: c };
 			const name = this.text(o.name ?? "", cw);
 			let id = ID$1.test(name) && !usedCol.has(name) ? name : String(i);
 			if (usedCol.has(id)) id = `c${i}`;
@@ -22779,11 +22779,11 @@ var Builder = class {
 			const rw = `${w}.rows[${i}]`;
 			if (!this.spend(rw)) return [];
 			if (isEllipsis(r)) return [{
-				id: isObj$3(r) && typeof r.id === "string" && ID$1.test(r.id) ? r.id : `more${i}`,
+				id: isObj$4(r) && typeof r.id === "string" && ID$1.test(r.id) ? r.id : `more${i}`,
 				cells: [],
 				more: true
 			}];
-			const o = isObj$3(r) ? r : null;
+			const o = isObj$4(r) ? r : null;
 			let id = this.id(o?.id, String(i), rw);
 			if (usedRow.has(id)) {
 				this.problems.push(`${rw}: "${id}" is used twice`);
@@ -22824,7 +22824,7 @@ var Builder = class {
 		};
 	}
 	content(v, path, depth, where) {
-		if (isObj$3(v)) {
+		if (isObj$4(v)) {
 			if (typeof v.kind === "string") {
 				const shape = this.shape(v, path, depth + 1, where, true);
 				return shape ? { shape } : { text: "" };
@@ -22846,7 +22846,7 @@ var Builder = class {
 		raw.slice(0, LIMITS.items).forEach((r, i) => {
 			const w = `${where}[${i}]`;
 			if (!this.spend(w)) return;
-			const o = isObj$3(r) && typeof r.kind !== "string" ? r : null;
+			const o = isObj$4(r) && typeof r.kind !== "string" ? r : null;
 			let id = this.id(o?.id, String(i), w);
 			if (used.has(id)) {
 				this.problems.push(`${w}: "${id}" is used twice`);
@@ -22877,7 +22877,7 @@ var Builder = class {
 		return raw.slice(0, 12).flatMap((r, i) => {
 			const w = `${where}.fields[${i}]`;
 			if (!this.spend(w)) return [];
-			const o = isObj$3(r) ? r : { value: r };
+			const o = isObj$4(r) ? r : { value: r };
 			const name = this.optText(o.name, w);
 			const id = this.id(o.id, name && ID$1.test(name) ? name : String(i), w);
 			const path = `${base}.${id}`;
@@ -22897,7 +22897,7 @@ var Builder = class {
 		const used = /* @__PURE__ */ new Set(), values = /* @__PURE__ */ new Map();
 		const countValues = (raw, d) => {
 			if (raw === null || raw === void 0 || d > 64) return;
-			const n = isObj$3(raw) ? raw : { value: raw };
+			const n = isObj$4(raw) ? raw : { value: raw };
 			const v = slug$1(typeof n.value === "string" || typeof n.value === "number" ? String(n.value) : "");
 			if (v) values.set(v, (values.get(v) ?? 0) + 1);
 			const kids = binary && !Array.isArray(n.children) ? [n.left, n.right] : n.children;
@@ -22912,7 +22912,7 @@ var Builder = class {
 				return null;
 			}
 			if (!this.spend(w)) return null;
-			const o = isObj$3(n) ? n : { value: n };
+			const o = isObj$4(n) ? n : { value: n };
 			const v = slug$1(typeof o.value === "string" || typeof o.value === "number" ? String(o.value) : "");
 			let id = this.id(o.id, v && values.get(v) === 1 && ID$1.test(v) ? v : `n${order}`, w);
 			order++;
@@ -23000,7 +23000,7 @@ var Builder = class {
 		(Array.isArray(raw.nodes) ? raw.nodes.slice(0, LIMITS.items) : []).forEach((r, i) => {
 			const w = `${where}.nodes[${i}]`;
 			if (!this.spend(w)) return;
-			const o = isObj$3(r) ? r : { id: r };
+			const o = isObj$4(r) ? r : { id: r };
 			const id = this.id(o.id, String(i), w);
 			if (ids.has(id)) {
 				this.problems.push(`${w}: "${id}" is used twice`);
@@ -23025,7 +23025,7 @@ var Builder = class {
 				from: r[0],
 				to: r[1],
 				weight: r[2]
-			} : isObj$3(r) ? r : {};
+			} : isObj$4(r) ? r : {};
 			const from = String(o.from ?? ""), to = String(o.to ?? "");
 			if (!ids.has(from) || !ids.has(to)) {
 				this.problems.push(`${w}: ${!ids.has(from) ? from : to} is not a node of the graph`);
@@ -23065,7 +23065,7 @@ var Builder = class {
 	* One shape. `path` is its address: its own id at the top or in a group, the cell's address when nested in one.
 	*/
 	shape(raw, path, depth, where, nested = false) {
-		if (!isObj$3(raw)) {
+		if (!isObj$4(raw)) {
 			this.problems.push(`${where}: expected a shape object`);
 			return null;
 		}
@@ -23125,7 +23125,7 @@ var Builder = class {
 					fields: this.fields(raw.fields, path, depth, w),
 					dir: pick(raw.dir, ["row", "column"], "row")
 				};
-				if (raw.title !== void 0) box.title = this.content(isObj$3(raw.title) ? raw.title : { text: raw.title }, path, depth, w);
+				if (raw.title !== void 0) box.title = this.content(isObj$4(raw.title) ? raw.title : { text: raw.title }, path, depth, w);
 				const text = this.optText(raw.text, w);
 				if (text !== void 0) box.text = text;
 				return box;
@@ -23144,7 +23144,7 @@ var Builder = class {
 						"row",
 						"column",
 						"grid"
-					], items.some((r) => isObj$3(r) && Array.isArray(r.at)) ? "grid" : "column"),
+					], items.some((r) => isObj$4(r) && Array.isArray(r.at)) ? "grid" : "column"),
 					gap: pick(raw.gap, [
 						"sm",
 						"md",
@@ -23194,7 +23194,7 @@ var Builder = class {
 							const cp = `${path}.${r}.${c}`;
 							this.address(cp, w);
 							this.spend(w);
-							const o = isObj$3(cell) && typeof cell.kind !== "string" ? cell : null;
+							const o = isObj$4(cell) && typeof cell.kind !== "string" ? cell : null;
 							const it = {
 								id: String(c),
 								content: this.content(o ? o.value ?? "" : cell, cp, depth, `${w}.rows[${r}][${c}]`)
@@ -23212,7 +23212,7 @@ var Builder = class {
 			case "table": return this.table(raw, path, depth, w, common);
 			case "map": {
 				const used = /* @__PURE__ */ new Set();
-				const list = Array.isArray(raw.entries) ? raw.entries : isObj$3(raw.entries) ? Object.entries(raw.entries).map(([key, value]) => ({
+				const list = Array.isArray(raw.entries) ? raw.entries : isObj$4(raw.entries) ? Object.entries(raw.entries).map(([key, value]) => ({
 					key,
 					value
 				})) : [];
@@ -23223,7 +23223,7 @@ var Builder = class {
 					entries: list.slice(0, LIMITS.items).flatMap((r, i) => {
 						const ew = `${w}.entries[${i}]`;
 						if (!this.spend(ew)) return [];
-						const o = isObj$3(r) ? r : { key: r };
+						const o = isObj$4(r) ? r : { key: r };
 						const keyText = typeof o.key === "string" || typeof o.key === "number" ? slug$1(String(o.key)) : "";
 						let id = this.id(o.id, keyText && ID$1.test(keyText) && !used.has(keyText) ? keyText : String(i), ew);
 						if (used.has(id)) {
@@ -23305,7 +23305,7 @@ var Builder = class {
 /** Check and normalize authored structure JSON. Never throws: what is unsound is dropped and listed in `problems`. */
 function normalizeDiagram(raw) {
 	const b = new Builder();
-	if (!isObj$3(raw)) return {
+	if (!isObj$4(raw)) return {
 		diagram: null,
 		addresses: b.addresses,
 		problems: ["the structure is not an object"],
@@ -23353,7 +23353,7 @@ function normalizeDiagram(raw) {
 			return [];
 		}
 		if (v.length > 200) b.problems.push(`${k}: only the first 200 are drawn`);
-		return v.slice(0, 200).filter((x, i) => isObj$3(x) || (b.problems.push(`${k}[${i}]: expected an object`), false));
+		return v.slice(0, 200).filter((x, i) => isObj$4(x) || (b.problems.push(`${k}[${i}]: expected an object`), false));
 	};
 	list("links").forEach((o, i) => {
 		const w = `links[${i}]`;
@@ -26058,7 +26058,7 @@ function looks(n, layout, reveal, silhouettes = false) {
 * Usable anywhere: `renderStructure(host, json)` fills `host` and returns what it drew. With `reveal`, only the
 * elements revealed so far show (disclosure.ts); `discloseStructure` shows more, or all, over the same drawing.
 */
-var NS$1 = "http://www.w3.org/2000/svg";
+var NS$2 = "http://www.w3.org/2000/svg";
 /** The smallest a diagram is scaled to fit its host. */
 var MIN_SCALE$1 = .8;
 var f = (n) => String(Math.round(n * 10) / 10);
@@ -26107,7 +26107,7 @@ function pageMeasure(host) {
 	};
 }
 function el$6(tag, attrs) {
-	const e = document.createElementNS(NS$1, tag);
+	const e = document.createElementNS(NS$2, tag);
 	for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
 	return e;
 }
@@ -26832,7 +26832,7 @@ var CHAR = 6.4;
 /** Rows left empty between separate functions' trees. */
 var ROOT_GAP = .4;
 var SVG$2 = "http://www.w3.org/2000/svg";
-function svg$3(tag, attrs) {
+function svg$4(tag, attrs) {
 	const el = document.createElementNS(SVG$2, tag);
 	for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
 	return el;
@@ -26985,20 +26985,8 @@ var REPEAT_COLORS = [
 	"#8fbf5a"
 ];
 var loopOf = /* @__PURE__ */ new WeakMap();
-function drawExecTree(host, build, last, frame, pick, ask, askRepeats, hover) {
-	drawn$1.set(host, () => drawExecTree(host, build, last, frame, pick, ask, askRepeats, hover));
-	hover?.(null, null);
-	const now = build(frame), full = last >= 0 ? build(last) : now, whole = mode === "whole" ? full : null;
-	const tree = whole ?? now;
-	const ran = (n) => n.id < now.nodes.length;
-	const state = (n) => ran(n) ? now.nodes[n.id] : n;
-	const scroller = scrollerOf(host);
-	host.replaceChildren();
-	const head = document.createElement("div");
-	head.className = "exec-tree-summary";
-	const summary = document.createElement("span");
-	const of = (a, b) => whole ? `${a}/${b}` : String(a);
-	summary.textContent = tree.nodes.length ? `${of(now.calls, tree.calls)} call${tree.calls === 1 ? "" : "s"} · ${of(now.iterations, tree.iterations)} loop iteration${tree.iterations === 1 ? "" : "s"} · depth ${now.maxDepth}${whole ? `/${whole.maxDepth}` : ""}` : "No recorded run at this step.";
+/** The Grow / Whole buttons: `redraw` is called after the mode changes (it is kept for the next visit). */
+function execTreeModeButtons(redraw) {
 	const modes = document.createElement("span");
 	modes.className = "exec-tree-modes";
 	modes.setAttribute("role", "group");
@@ -27021,11 +27009,29 @@ function drawExecTree(host, build, last, frame, pick, ask, askRepeats, hover) {
 			try {
 				localStorage.setItem(MODE_KEY, m);
 			} catch {}
-			drawn$1.get(host)?.();
+			redraw();
 		});
 		modes.append(b);
 	}
-	head.append(summary, modes);
+	return modes;
+}
+function drawExecTree(host, build, last, frame, pick, ask, askRepeats, hover, opts = {}) {
+	drawn$1.set(host, () => drawExecTree(host, build, last, frame, pick, ask, askRepeats, hover, opts));
+	const toGlobal = opts.toGlobal ?? ((f) => f);
+	hover?.(null, null);
+	const now = build(frame), full = last >= 0 ? build(last) : now, whole = mode === "whole" ? full : null;
+	const tree = whole ?? now;
+	const ran = (n) => n.id < now.nodes.length;
+	const state = (n) => ran(n) ? now.nodes[n.id] : n;
+	const scroller = scrollerOf(host);
+	host.replaceChildren();
+	const head = document.createElement("div");
+	head.className = "exec-tree-summary";
+	const summary = document.createElement("span");
+	const of = (a, b) => whole ? `${a}/${b}` : String(a);
+	summary.textContent = tree.nodes.length ? `${of(now.calls, tree.calls)} call${tree.calls === 1 ? "" : "s"} · ${of(now.iterations, tree.iterations)} loop iteration${tree.iterations === 1 ? "" : "s"} · depth ${now.maxDepth}${whole ? `/${whole.maxDepth}` : ""}` : opts.empty ?? "No recorded run at this step.";
+	head.append(summary);
+	if (opts.modes !== false) head.append(execTreeModeButtons(() => drawn$1.get(host)?.()));
 	host.append(head);
 	if (!tree.nodes.length) {
 		scroller.replaceChildren();
@@ -27038,7 +27044,7 @@ function drawExecTree(host, build, last, frame, pick, ask, askRepeats, hover) {
 	const { x, row } = layout(tree);
 	const COL = Math.max(64, Math.max(...tree.nodes.map((n) => label(n).length)) * CHAR + 18 + (ask ? ASK_W : 0));
 	const width = (Math.max(...x.values()) + 1) * COL + 20, height = (Math.max(...row.values()) + 1) * ROW + PAD$1;
-	const root = svg$3("svg", {
+	const root = svg$4("svg", {
 		width,
 		height,
 		viewBox: `0 0 ${width} ${height}`,
@@ -27049,7 +27055,7 @@ function drawExecTree(host, build, last, frame, pick, ask, askRepeats, hover) {
 	const cx = (id) => PAD$1 + x.get(id) * COL + COL / 2, cy = (n) => PAD$1 + row.get(n.id) * ROW + H / 2;
 	for (const n of tree.nodes) if (n.parent != null) {
 		const p = tree.nodes[n.parent];
-		root.append(svg$3("path", {
+		root.append(svg$4("path", {
 			class: `exec-tree-edge${ran(n) ? "" : " future"}`,
 			d: `M${cx(p.id)},${cy(p) + H / 2} C${cx(p.id)},${cy(p) + ROW / 2} ${cx(n.id)},${cy(n) - ROW / 2} ${cx(n.id)},${cy(n) - H / 2}`
 		}));
@@ -27060,14 +27066,14 @@ function drawExecTree(host, build, last, frame, pick, ask, askRepeats, hover) {
 	let current = null;
 	for (const n of tree.nodes) {
 		const st = state(n), future = !ran(n);
-		const g = svg$3("g", {
-			class: `exec-tree-node exec-tree-${n.kind}${future ? " future" : st.done ? " done" : ""}${n.id === now.current ? " current" : ""}${!whole && n.frame === frame ? " fresh" : ""}${markRepeats && groupColor.has(n.id) ? " repeated" : ""}`,
+		const g = svg$4("g", {
+			class: `exec-tree-node exec-tree-${n.kind}${future ? " future" : st.done ? " done" : ""}${n.id === now.current ? " current" : ""}${!whole && !opts.still && n.frame === frame ? " fresh" : ""}${markRepeats && groupColor.has(n.id) ? " repeated" : ""}`,
 			transform: `translate(${cx(n.id)},${cy(n)})`
 		});
 		if (markRepeats && groupColor.has(n.id)) g.style.setProperty("--repeat", groupColor.get(n.id));
 		g.dataset.label = n.label;
 		const w = COL - 8;
-		g.append(svg$3("rect", {
+		g.append(svg$4("rect", {
 			x: -w / 2,
 			y: -11,
 			width: w,
@@ -27077,15 +27083,15 @@ function drawExecTree(host, build, last, frame, pick, ask, askRepeats, hover) {
 		const total = full.nodes[n.id]?.iterations ?? 0;
 		if (n.kind === "loop" && !future && total > 0) {
 			const share = Math.min(1, st.iterations / total);
-			const clip = svg$3("clipPath", { id: `exec-tree-clip-${n.id}` });
-			clip.append(svg$3("rect", {
+			const clip = svg$4("clipPath", { id: `exec-tree-clip-${n.id}` });
+			clip.append(svg$4("rect", {
 				x: -w / 2,
 				y: -11,
 				width: w,
 				height: H,
 				rx: H / 2
 			}));
-			g.append(clip, svg$3("rect", {
+			g.append(clip, svg$4("rect", {
 				class: "exec-tree-progress",
 				x: -w / 2,
 				y: -11,
@@ -27094,14 +27100,14 @@ function drawExecTree(host, build, last, frame, pick, ask, askRepeats, hover) {
 				"clip-path": `url(#exec-tree-clip-${n.id})`
 			}));
 		}
-		const t = svg$3("text", {
+		const t = svg$4("text", {
 			"text-anchor": "middle",
 			dy: "0.35em",
 			x: ask ? -9 : 0
 		});
 		t.textContent = label(n);
 		const detail = n.kind === "call" ? [n.site ? `called from line ${n.site}${n.iteration ? ` in iteration ${n.iteration}` : ""}` : n.iteration ? `in iteration ${n.iteration}` : "", future ? "not run yet" : st.done ? "returned" : ""].filter(Boolean).join(", ") : `${future ? plural(n.iterations, "iteration") + ", not run yet" : `${plural(st.iterations, "iteration")} so far${whole ? ` of ${n.iterations}` : ""}`}${n.iteration ? ` (inside iteration ${n.iteration})` : ""}${!future && st.done ? ", ended" : ""}`;
-		const hints = [pick ? `click to go to frame ${n.frame}` : "", n.kind === "loop" ? "drag sideways to pick an iteration" : ""].filter(Boolean).join(" · ");
+		const hints = [pick ? `click to go to frame ${toGlobal(n.frame)}` : "", n.kind === "loop" ? "drag sideways to pick an iteration" : ""].filter(Boolean).join(" · ");
 		const said = `${n.label}${detail ? `${n.kind === "call" ? ", " : ": "}${detail}` : ""}${hints ? ` · ${hints}` : ""}`;
 		g.append(t);
 		if (hover) {
@@ -27115,12 +27121,12 @@ function drawExecTree(host, build, last, frame, pick, ask, askRepeats, hover) {
 			g.addEventListener("pointerleave", () => hover(null, null));
 			g.addEventListener("pointerdown", () => hover(null, null));
 		} else {
-			const tip = svg$3("title", {});
+			const tip = svg$4("title", {});
 			tip.textContent = said;
 			g.append(tip);
 		}
 		if (ask) {
-			const a = svg$3("foreignObject", {
+			const a = svg$4("foreignObject", {
 				class: "exec-tree-ask",
 				x: w / 2 - ASK_W - 2,
 				y: -9,
@@ -27131,13 +27137,13 @@ function drawExecTree(host, build, last, frame, pick, ask, askRepeats, hover) {
 			a.addEventListener("click", (ev) => ev.stopPropagation());
 			g.append(a);
 		}
-		if (pick) g.addEventListener("click", () => pick(n.frame));
+		if (pick) g.addEventListener("click", () => pick(toGlobal(n.frame)));
 		if (n.kind === "loop") {
 			const starts = full.nodes[n.id]?.starts ?? n.starts;
 			const at = Math.max(0, starts.filter((f) => f <= frame).length - 1);
 			loopOf.set(g, {
 				name: `↻ ${loopName(n.label)}`,
-				starts,
+				starts: starts.map(toGlobal),
 				at,
 				pick
 			});
@@ -27196,6 +27202,620 @@ function drawExecTree(host, build, last, frame, pick, ask, askRepeats, hover) {
 			top: Math.max(0, ny - scroller.clientHeight / 2)
 		});
 	}
+}
+//#endregion
+//#region src/thread-trace.ts
+var THREAD_STATES = [
+	"new",
+	"runnable",
+	"running",
+	"blocked",
+	"waiting",
+	"done"
+];
+/** Thread colours, in order of appearance: no gold (the running node), no red (blocked). */
+var THREAD_COLORS = [
+	"#4f9de0",
+	"#e0875a",
+	"#4fb39a",
+	"#b69bea",
+	"#d36ba6",
+	"#8fbf5a",
+	"#5ac3c9",
+	"#c9a35a"
+];
+var isObj$3 = (v) => !!v && typeof v === "object" && !Array.isArray(v);
+var idOf = (v) => typeof v === "string" && v ? v : typeof v === "number" ? String(v) : null;
+function stepsOf(row, lineColumn, callsColumn) {
+	const out = [];
+	const own = idOf(row.thread);
+	if (own) {
+		const calls = callsColumn && Array.isArray(row[callsColumn]) ? row[callsColumn] : void 0;
+		out.push({
+			thread: own,
+			line: Number(row[lineColumn]) || 0,
+			calls,
+			file: typeof row.file === "string" ? row.file : void 0
+		});
+	}
+	if (Array.isArray(row.parallel)) for (const p of row.parallel) {
+		const id = isObj$3(p) ? idOf(p.thread) : null;
+		if (!id || out.some((s) => s.thread === id)) continue;
+		out.push({
+			thread: id,
+			line: Number(p.line) || 0,
+			calls: Array.isArray(p.calls) ? p.calls : void 0,
+			file: typeof p.file === "string" ? p.file : void 0
+		});
+	}
+	return out;
+}
+/** The thread ids a table names, in order of appearance. */
+function threadIds(rows) {
+	const ids = [];
+	const add = (id) => {
+		if (id && !ids.includes(id)) ids.push(id);
+	};
+	for (const row of rows) {
+		add(idOf(row.thread));
+		if (Array.isArray(row.parallel)) row.parallel.forEach((p) => add(isObj$3(p) ? idOf(p.thread) : null));
+		if (isObj$3(row.threads)) Object.keys(row.threads).forEach(add);
+	}
+	return ids;
+}
+/** Whether a trace table is a run of two or more threads: the visualizer shows its threads only then. */
+function isThreadTrace(rows) {
+	return !!rows && rows.some((r) => idOf(r.thread) != null) && threadIds(rows).length >= 2;
+}
+var STATE_SET = new Set(THREAD_STATES);
+function threadTrace(rows, lineColumn = "line", callsColumn) {
+	const ids = threadIds(rows);
+	const steps = rows.map((r) => stepsOf(r, lineColumn, callsColumn));
+	const first = /* @__PURE__ */ new Map(), last = /* @__PURE__ */ new Map();
+	steps.forEach((s, f) => s.forEach(({ thread }) => {
+		if (!first.has(thread)) first.set(thread, f);
+		last.set(thread, f);
+	}));
+	const names = /* @__PURE__ */ new Map(), colors = /* @__PURE__ */ new Map();
+	const states = [];
+	let previous = {};
+	rows.forEach((row, f) => {
+		const given = isObj$3(row.threads) ? row.threads : {};
+		const stepping = new Set(steps[f].map((s) => s.thread));
+		const now = {};
+		for (const id of ids) {
+			const g = given[id];
+			if (isObj$3(g) && typeof g.state === "string" && STATE_SET.has(g.state)) {
+				const info = { state: g.state };
+				if (typeof g.reason === "string") info.reason = g.reason;
+				if (typeof g.on === "string") info.on = g.on;
+				if (typeof g.cpu === "number") info.cpu = g.cpu;
+				if (isObj$3(g.vars)) info.vars = g.vars;
+				now[id] = info;
+			} else if (isObj$3(given) && Object.keys(given).length && previous[id] && !stepping.has(id)) now[id] = { ...previous[id] };
+			else {
+				const a = first.get(id), b = last.get(id);
+				now[id] = { state: stepping.has(id) ? "running" : a == null || f < a ? "new" : f > b ? "done" : "runnable" };
+			}
+			if (isObj$3(g)) {
+				if (typeof g.name === "string" && !names.has(id)) names.set(id, g.name);
+				if (typeof g.color === "string" && !colors.has(id)) colors.set(id, g.color);
+			}
+		}
+		states.push(now);
+		previous = now;
+	});
+	const events = rows.map((r) => (Array.isArray(r.event) ? r.event : Array.isArray(r.events) ? r.events : r.event != null ? [r.event] : []).filter(isObj$3).filter((e) => typeof e.kind === "string").map((e) => ({
+		kind: e.kind,
+		...idOf(e.thread) ? { thread: idOf(e.thread) } : {},
+		...typeof e.object === "string" ? { object: e.object } : {},
+		...typeof e.text === "string" ? { text: e.text } : {}
+	})));
+	const sync = rows.map((r) => {
+		const out = {};
+		if (isObj$3(r.sync)) {
+			for (const [k, v] of Object.entries(r.sync)) if (isObj$3(v) && typeof v.kind === "string") out[k] = v;
+		}
+		return out;
+	});
+	const own = new Map(ids.map((id) => [id, {
+		frames: [],
+		global: []
+	}]));
+	steps.forEach((s, f) => s.forEach((st) => {
+		const o = own.get(st.thread);
+		o.frames.push(st.calls ? {
+			line: st.line,
+			calls: st.calls
+		} : { line: st.line });
+		o.global.push(f);
+	}));
+	const switches = /* @__PURE__ */ new Set();
+	let before = null;
+	steps.forEach((s, f) => {
+		const now = s.map((x) => x.thread);
+		if (before && now.some((id) => !before.includes(id)) || events[f].some((e) => e.kind === "switch")) switches.add(f);
+		if (now.length) before = now;
+	});
+	const index = (id) => Math.max(0, ids.indexOf(id));
+	return {
+		ids,
+		steps,
+		states,
+		events,
+		sync,
+		own,
+		switches,
+		name: (id) => names.get(id) ?? id,
+		color: (id) => colors.get(id) ?? THREAD_COLORS[index(id) % THREAD_COLORS.length]
+	};
+}
+/** A thread's own frame at a frame of the whole run: its last step by then (-1 before its first). */
+function localFrame(trace, id, frame) {
+	const global = trace.own.get(id)?.global ?? [];
+	let lo = 0, hi = global.length - 1, at = -1;
+	while (lo <= hi) {
+		const mid = lo + hi >> 1;
+		if (global[mid] <= frame) {
+			at = mid;
+			lo = mid + 1;
+		} else hi = mid - 1;
+	}
+	return at;
+}
+/** Where a thread is at a frame: the line it last stepped (and in which file), or null before it starts and once done. */
+function threadLine(trace, id, frame) {
+	const st = trace.states[frame]?.[id]?.state;
+	if (!st || st === "new" || st === "done") return null;
+	const local = localFrame(trace, id, frame);
+	if (local < 0) return null;
+	const global = trace.own.get(id).global[local];
+	const step = trace.steps[global].find((s) => s.thread === id);
+	return {
+		line: step.line,
+		file: step.file
+	};
+}
+/** The threads running at a frame. */
+function runningAt(trace, frame) {
+	return trace.ids.filter((id) => trace.states[frame]?.[id]?.state === "running");
+}
+/** What changed into a frame: each thread whose state is not what it was the frame before. */
+function stateChanges(trace, frame) {
+	if (frame <= 0 || frame >= trace.states.length) return [];
+	const was = trace.states[frame - 1], now = trace.states[frame];
+	return trace.ids.filter((id) => was[id].state !== now[id].state).map((id) => ({
+		thread: id,
+		from: was[id].state,
+		to: now[id].state,
+		...now[id].reason ? { reason: now[id].reason } : {}
+	}));
+}
+function segments(trace, id) {
+	const out = [];
+	trace.states.forEach((s, f) => {
+		const info = s[id], prev = out[out.length - 1];
+		if (prev && prev.state === info.state && prev.reason === info.reason && prev.on === info.on && prev.to === f - 1) prev.to = f;
+		else out.push({
+			from: f,
+			to: f,
+			state: info.state,
+			...info.reason ? { reason: info.reason } : {},
+			...info.on ? { on: info.on } : {}
+		});
+	});
+	return out;
+}
+/** Whether two or more threads ran at the same frame anywhere in the run: parallel, not just concurrent. */
+function isParallel(trace) {
+	return trace.states.some((s) => Object.values(s).filter((i) => i.state === "running").length > 1);
+}
+var STATE_WORDS = {
+	new: "not started",
+	runnable: "ready",
+	running: "running",
+	blocked: "blocked",
+	waiting: "waiting",
+	done: "done"
+};
+var stateWord = (s) => STATE_WORDS[s];
+/** What a thread's state word leaves out: what it waits on and who holds it, why, and its line. */
+function threadDetail(trace, id, frame) {
+	const info = trace.states[frame]?.[id];
+	if (!info) return "";
+	const parts = [];
+	if (info.on) {
+		const obj = trace.sync[frame]?.[info.on];
+		const holder = obj?.owner ? ` held by ${trace.name(obj.owner)}` : obj?.holders?.length ? ` held by ${obj.holders.map(trace.name).join(", ")}` : "";
+		parts.push(`on ${obj?.label ?? info.on}${holder ? ` (${holder.trim()})` : ""}`);
+	}
+	if (info.reason && !(info.on && (info.reason.includes(info.on) || /held by/.test(parts[parts.length - 1])))) parts.push(`${parts.length ? "· " : ""}${info.reason}`);
+	const at = threadLine(trace, id, frame);
+	if (at) parts.push(`${parts.length ? "· " : ""}line ${at.line}`);
+	return parts.join(" ");
+}
+/**
+* What happened at a frame, in a sentence a learner reads: the context switch (who stopped, who started, and why),
+* the other state changes, and the events. Empty when nothing did.
+*/
+function describeFrame(trace, frame) {
+	const changes = stateChanges(trace, frame);
+	const out = [];
+	if (trace.switches.has(frame)) {
+		const now = trace.steps[frame].map((s) => s.thread);
+		let f = frame - 1;
+		while (f >= 0 && !trace.steps[f].length) f--;
+		const was = f >= 0 ? trace.steps[f].map((s) => s.thread) : [];
+		const off = was.filter((id) => !now.includes(id)), on = now.filter((id) => !was.includes(id));
+		const why = off.map((id) => {
+			const i = trace.states[frame][id];
+			return i.state === "running" ? "" : `${trace.name(id)} ${stateWord(i.state)}${i.reason ? `: ${i.reason}` : ""}`;
+		}).filter(Boolean);
+		if (off.length || on.length) out.push(`⇄ ${off.map(trace.name).join(", ") || "—"} → ${on.map(trace.name).join(", ") || "—"}${why.length ? ` (${why.join("; ")})` : ""}`);
+	}
+	const told = new Set((trace.events[frame] ?? []).filter((e) => e.thread && /^(block|wait|wake|exit|sleep|spawn)$/.test(e.kind)).map((e) => e.thread));
+	for (const c of changes) {
+		if (told.has(c.thread)) continue;
+		if (trace.switches.has(frame) && (c.to === "running" || c.from === "running" && !trace.steps[frame].some((s) => s.thread === c.thread))) continue;
+		out.push(`${trace.name(c.thread)} ${stateWord(c.from)} → ${stateWord(c.to)}${c.reason ? `: ${c.reason}` : ""}`);
+	}
+	for (const e of trace.events[frame] ?? []) out.push(e.text ?? `${e.thread ? `${trace.name(e.thread)} ` : ""}${e.kind}${e.object ? ` ${e.object}` : ""}`);
+	return out.join(" · ");
+}
+/** A sync object at a frame in words: "held by T1 · T2 waiting", "1 of 2 permits free", "ready = True". */
+function describeSync(trace, o) {
+	const names = (ids) => (ids ?? []).map(trace.name).join(", ");
+	const parts = [];
+	switch (o.kind) {
+		case "mutex":
+			parts.push(o.owner ? `held by ${trace.name(o.owner)}` : "free");
+			break;
+		case "semaphore":
+			parts.push(`${o.count ?? 0}${o.size != null ? ` of ${o.size}` : ""} permit${o.count === 1 ? "" : "s"} free`);
+			if (o.holders?.length) parts.push(`held by ${names(o.holders)}`);
+			break;
+		case "rwlock":
+			parts.push(o.owner ? `${trace.name(o.owner)} writing` : o.holders?.length ? `${names(o.holders)} reading` : "free");
+			break;
+		case "barrier":
+			parts.push(`${o.count ?? 0}${o.size != null ? ` of ${o.size}` : ""} arrived`);
+			break;
+		case "condition": break;
+		default:
+			if (o.owner !== void 0) parts.push(o.owner ? `held by ${trace.name(o.owner)}` : "free");
+			if (o.count != null) parts.push(`count ${o.count}`);
+	}
+	if (o.value !== void 0) parts.push(`= ${typeof o.value === "boolean" ? o.value ? "True" : "False" : JSON.stringify(o.value)}`);
+	if (o.waiters?.length) parts.push(`${names(o.waiters)} waiting`);
+	else if (o.kind === "condition") parts.push("no one waiting");
+	return parts.join(" · ");
+}
+//#endregion
+//#region src/thread-timeline.ts
+/**
+* The Thread Timeline: a lane per thread across the run's frames, docked under the threads' execution trees. Each
+* lane shows its thread's state at every frame (running filled in its colour, ready as a thin bar, blocked hatched,
+* waiting dotted, done a gray line), context switches as ⇄ marks across the lanes, events as glyphs, and the frame
+* shown as a cursor. Above the lanes: what changed into this frame; under them, the sync objects as they are now.
+*
+* The lanes are drawn once per trace; moving to another frame only moves the cursor and rewrites the two text rows,
+* so playback does not flicker. Clicking or dragging on the lanes picks a frame.
+*/
+var NS$1 = "http://www.w3.org/2000/svg";
+function svg$3(tag, attrs) {
+	const el = document.createElementNS(NS$1, tag);
+	for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
+	return el;
+}
+/** An event's mark on its lane, most telling first when a frame has several. */
+var GLYPHS = [
+	["deadlock", "☠"],
+	["block", "⛔"],
+	["wait", "⏸"],
+	["wake", "⏵"],
+	["acquire", "🔒"],
+	["release", "🔓"],
+	["notify", "🔔"],
+	["fail", "✗"],
+	["spawn", "✚"],
+	["join", "⤵"],
+	["exit", "✓"],
+	["atomic", "⚛"],
+	["barrier", "⫴"],
+	["sleep", "☾"],
+	["yield", "↷"]
+];
+var glyphOf = (kind) => GLYPHS.find(([k]) => k === kind)?.[1] ?? "•";
+var rank = (kind) => {
+	const i = GLYPHS.findIndex(([k]) => k === kind);
+	return i < 0 ? GLYPHS.length : i;
+};
+var LANE = 22;
+var AXIS = 16;
+function threadTimeline(trace, pick) {
+	const frames = trace.states.length;
+	const CW = frames <= 30 ? 20 : frames <= 60 ? 14 : 10;
+	const root = document.createElement("div");
+	root.className = "thread-timeline";
+	root.setAttribute("role", "group");
+	root.setAttribute("aria-label", "Thread timeline");
+	const now = document.createElement("div");
+	now.className = "thread-timeline-now";
+	now.setAttribute("aria-live", "polite");
+	const body = document.createElement("div");
+	body.className = "thread-timeline-body";
+	const names = document.createElement("div");
+	names.className = "thread-timeline-names";
+	names.style.paddingTop = `${AXIS}px`;
+	const lanes = document.createElement("div");
+	lanes.className = "thread-timeline-scroll";
+	const sync = document.createElement("div");
+	sync.className = "thread-timeline-sync";
+	body.append(names, lanes);
+	root.append(now, body, sync);
+	const stateOf = /* @__PURE__ */ new Map();
+	for (const id of trace.ids) {
+		const row = document.createElement("div");
+		row.className = "thread-timeline-name";
+		row.style.height = `${LANE}px`;
+		row.style.setProperty("--thread", trace.color(id));
+		const dot = document.createElement("span");
+		dot.className = "thread-dot";
+		const name = document.createElement("span");
+		name.textContent = trace.name(id);
+		const st = document.createElement("span");
+		st.className = "thread-state";
+		row.append(dot, name, st);
+		names.append(row);
+		stateOf.set(id, st);
+	}
+	const width = frames * CW, height = AXIS + trace.ids.length * LANE + 2;
+	const s = svg$3("svg", {
+		width,
+		height,
+		viewBox: `0 0 ${width} ${height}`,
+		class: "thread-timeline-svg"
+	});
+	const defs = svg$3("defs", {});
+	const hatch = svg$3("pattern", {
+		id: "thread-hatch",
+		width: 6,
+		height: 6,
+		patternUnits: "userSpaceOnUse",
+		patternTransform: "rotate(45)"
+	});
+	hatch.append(svg$3("rect", {
+		width: 6,
+		height: 6,
+		class: "thread-hatch-bg"
+	}), svg$3("line", {
+		x1: 0,
+		y1: 0,
+		x2: 0,
+		y2: 6,
+		class: "thread-hatch-line"
+	}));
+	const dots = svg$3("pattern", {
+		id: "thread-dots",
+		width: 5,
+		height: 5,
+		patternUnits: "userSpaceOnUse"
+	});
+	dots.append(svg$3("rect", {
+		width: 5,
+		height: 5,
+		class: "thread-dots-bg"
+	}), svg$3("circle", {
+		cx: 2.5,
+		cy: 2.5,
+		r: 1,
+		class: "thread-dots-dot"
+	}));
+	defs.append(hatch, dots);
+	s.append(defs);
+	const every = frames <= 30 ? 5 : 10;
+	for (let f = 0; f < frames; f += 5) {
+		s.append(svg$3("line", {
+			x1: f * CW,
+			y1: 12,
+			x2: f * CW,
+			y2: AXIS,
+			class: "thread-axis-tick"
+		}));
+		if (f % every === 0) {
+			const t = svg$3("text", {
+				x: f * CW + 2,
+				y: 10,
+				class: "thread-axis-label"
+			});
+			t.textContent = String(f);
+			s.append(t);
+		}
+	}
+	const laneY = (k) => AXIS + k * LANE;
+	trace.ids.forEach((id, k) => {
+		const g = svg$3("g", { class: "thread-lane" });
+		g.style.setProperty("--thread", trace.color(id));
+		g.append(svg$3("rect", {
+			x: 0,
+			y: laneY(k),
+			width: frames * CW,
+			height: LANE,
+			class: `thread-lane-bg${k % 2 ? " odd" : ""}`
+		}));
+		for (const seg of segments(trace, id)) {
+			const x = seg.from * CW, w = (seg.to - seg.from + 1) * CW, y = laneY(k), mid = y + LANE / 2;
+			const shape = (state) => {
+				switch (state) {
+					case "running": return svg$3("rect", {
+						x: x + .5,
+						y: y + 3,
+						width: w - 1,
+						height: 16,
+						rx: 3,
+						class: "thread-seg running"
+					});
+					case "runnable": return svg$3("rect", {
+						x: x + .5,
+						y: mid - 2,
+						width: w - 1,
+						height: 4,
+						rx: 2,
+						class: "thread-seg runnable"
+					});
+					case "blocked": return svg$3("rect", {
+						x: x + .5,
+						y: y + 5,
+						width: w - 1,
+						height: 12,
+						rx: 2,
+						class: "thread-seg blocked"
+					});
+					case "waiting": return svg$3("rect", {
+						x: x + .5,
+						y: y + 5,
+						width: w - 1,
+						height: 12,
+						rx: 2,
+						class: "thread-seg waiting"
+					});
+					case "done": return svg$3("line", {
+						x1: x,
+						y1: mid,
+						x2: x + w,
+						y2: mid,
+						class: "thread-seg done"
+					});
+					case "new": return svg$3("line", {
+						x1: x,
+						y1: mid,
+						x2: x + w,
+						y2: mid,
+						class: "thread-seg new"
+					});
+				}
+			};
+			const el = shape(seg.state);
+			if (!el) continue;
+			const tip = svg$3("title", {});
+			tip.textContent = `${trace.name(id)}: ${stateWord(seg.state)}${seg.on ? ` on ${seg.on}` : ""}${seg.reason ? ` (${seg.reason})` : ""}, frame${seg.from === seg.to ? ` ${seg.from}` : `s ${seg.from}–${seg.to}`}`;
+			el.append(tip);
+			g.append(el);
+		}
+		s.append(g);
+	});
+	for (const f of trace.switches) {
+		s.append(svg$3("line", {
+			x1: f * CW,
+			y1: 14,
+			x2: f * CW,
+			y2: height,
+			class: "thread-switch"
+		}));
+		const t = svg$3("text", {
+			x: f * CW,
+			y: 10,
+			"text-anchor": "middle",
+			class: "thread-switch-mark"
+		});
+		t.textContent = "⇄";
+		const tip = svg$3("title", {});
+		tip.textContent = `Frame ${f}: context switch — ${describeFrame(trace, f)}`;
+		t.append(tip);
+		s.append(t);
+	}
+	trace.events.forEach((list, f) => {
+		const byThread = /* @__PURE__ */ new Map();
+		for (const e of list) byThread.set(e.thread ?? "", [...byThread.get(e.thread ?? "") ?? [], e]);
+		for (const [id, es] of byThread) {
+			const k = trace.ids.indexOf(id);
+			const top = [...es].sort((a, b) => rank(a.kind) - rank(b.kind))[0];
+			const t = svg$3("text", {
+				x: f * CW + CW / 2,
+				y: k < 0 ? 11 : laneY(k) + LANE / 2 + 4,
+				"text-anchor": "middle",
+				class: `thread-event thread-event-${top.kind}`
+			});
+			t.textContent = glyphOf(top.kind);
+			const tip = svg$3("title", {});
+			tip.textContent = `Frame ${f}: ${es.map((e) => e.text ?? e.kind).join(" · ")}`;
+			t.append(tip);
+			s.append(t);
+		}
+	});
+	const cursor = svg$3("rect", {
+		x: 0,
+		y: AXIS,
+		width: CW,
+		height: height - AXIS,
+		class: "thread-cursor"
+	});
+	s.append(cursor);
+	lanes.append(s);
+	let shown = 0;
+	if (pick) {
+		root.tabIndex = 0;
+		root.addEventListener("keydown", (e) => {
+			if (e.altKey || e.ctrlKey || e.metaKey) return;
+			const to = e.key === "ArrowLeft" ? shown - 1 : e.key === "ArrowRight" ? shown + 1 : e.key === "Home" ? 0 : e.key === "End" ? frames - 1 : null;
+			if (to == null) return;
+			e.preventDefault();
+			e.stopPropagation();
+			const f = Math.max(0, Math.min(frames - 1, to));
+			if (f !== shown) pick(f);
+		});
+		const at = (e) => Math.max(0, Math.min(frames - 1, Math.floor((e.clientX - s.getBoundingClientRect().left) / CW)));
+		s.addEventListener("pointerdown", (e) => {
+			if (e.button !== 0) return;
+			root.focus({ preventScroll: true });
+			let last = at(e);
+			pick(last);
+			const move = (ev) => {
+				const f = at(ev);
+				if (f !== last) {
+					last = f;
+					pick(f);
+				}
+			};
+			const up = () => {
+				window.removeEventListener("pointermove", move);
+				window.removeEventListener("pointerup", up);
+			};
+			window.addEventListener("pointermove", move);
+			window.addEventListener("pointerup", up);
+		});
+	}
+	root.title = `Threads over time (${isParallel(trace) ? "parallel: several run at once" : "concurrent: one runs at a time"}). Click or drag on the lanes to go to a frame; then ← → step a frame, Home and End go to the first and last.`;
+	return {
+		element: root,
+		update(frame) {
+			const f = Math.max(0, Math.min(frames - 1, frame));
+			shown = f;
+			cursor.setAttribute("x", String(f * CW));
+			for (const id of trace.ids) {
+				const st = trace.states[f][id].state, el = stateOf.get(id);
+				el.textContent = stateWord(st);
+				el.dataset.state = st;
+			}
+			const changed = describeFrame(trace, f);
+			now.replaceChildren();
+			const label = document.createElement("b");
+			label.textContent = `Frame ${f}`;
+			now.append(label, changed ? ` · ${changed}` : " · no thread changed state");
+			sync.replaceChildren(...Object.entries(trace.sync[f] ?? {}).map(([id, o]) => {
+				const chip = document.createElement("span");
+				chip.className = `thread-sync thread-sync-${o.kind}`;
+				const name = document.createElement("b");
+				name.textContent = o.label ?? id;
+				chip.append(name, ` ${o.kind} · ${describeSync(trace, o)}`);
+				return chip;
+			}));
+			sync.hidden = !sync.childElementCount;
+			const left = f * CW, right = left + CW;
+			if (left < lanes.scrollLeft) lanes.scrollLeft = Math.max(0, left - CW * 2);
+			else if (right > lanes.scrollLeft + lanes.clientWidth) lanes.scrollLeft = right - lanes.clientWidth + CW * 2;
+		}
+	};
 }
 //#endregion
 //#region src/structure/ask-message.ts
@@ -32321,6 +32941,14 @@ function setupCodePanel() {
 	const execPane = document.createElement("div");
 	execPane.className = "code-exec-tree";
 	execPane.setAttribute("aria-label", "Execution tree");
+	/** The run's threads, when its trace has two or more (docs/thread-trace.md): read once per table. */
+	let threadsOf = null;
+	/**
+	* The thread view, built once per trace and kept while the reader moves through it (so each tree keeps its pan
+	* and the timeline its scroll): a header with the threads' count and the Grow / Whole buttons, a panel per thread
+	* (its colour, state and why, and its own execution tree), and the timeline docked under them.
+	*/
+	let threadPane = null;
 	const structPane = document.createElement("div");
 	structPane.className = "code-structure";
 	structPane.setAttribute("aria-label", "Illustration");
@@ -33592,57 +34220,97 @@ function setupCodePanel() {
 		renderInline();
 		syncWatchLabels();
 	});
-	/**
-	* The execution tree of this step's run up to the frame shown, read off the trace's line (and calls) column and
-	* the code: nothing is recorded for it. A call is written with the values its arguments had where it was made.
-	*/
-	/** Whether the tooltip now open is a hovered execution-tree node's. */
-	let nodeHovered = false;
-	function renderExecTree() {
+	/** The trace the codeRef of this step reads its line from: its table's rows, its calls column and its file. */
+	function currentTrace() {
 		const scene = state.lessonSpec?.scenes?.[state.currentSceneIndex];
 		const ref = scene?.steps?.[state.currentStepIndex]?.codeRef ?? scene?.codeRef;
 		const table = /^dataTable\('([^']+)', frame, 'line'\)$/.exec(ref?.lineExpr ?? "")?.[1];
 		const callsColumn = /^dataTable\('[^']+', frame, '([^']+)'\)$/.exec(ref?.callsExpr ?? "")?.[1];
 		const rows = table ? (scene?.data)?.[table] : void 0;
 		const file = files.find((f) => f.id === ref?.file);
-		if (!table || !Array.isArray(rows) || !file) {
-			drawExecTree(execPane, () => execTree("", [], -1), -1, 0);
-			return;
-		}
+		return {
+			scene,
+			table,
+			callsColumn,
+			rows: Array.isArray(rows) ? rows : void 0,
+			file
+		};
+	}
+	function threadsNow() {
+		const { rows, callsColumn } = currentTrace();
+		if (!rows || !isThreadTrace(rows)) return null;
+		if (threadsOf?.rows !== rows) threadsOf = {
+			rows,
+			trace: threadTrace(rows, "line", callsColumn)
+		};
+		return threadsOf.trace;
+	}
+	function frameNow() {
 		let frame = 0;
 		try {
 			frame = Number(evaluate("frame"));
 		} catch {}
-		const frames = rows.map((r) => ({
-			line: Number(r.line),
-			calls: callsColumn && Array.isArray(r[callsColumn]) ? r[callsColumn] : void 0
-		}));
-		const label = (call, at) => {
-			const row = rows[at] ?? {};
-			const open = call.indexOf("(");
-			const worked = call.slice(open + 1, -1).replace(/(?<![\w.'"])([A-Za-z_][\w.]*)(?![\w(])/g, (name) => {
-				const v = row[name];
-				return typeof v === "number" || typeof v === "boolean" ? String(v) : typeof v === "string" ? `'${v}'` : name;
-			}).split(",").map((a) => {
-				if (!/^[\d\s+\-*/%().]+$/.test(a) || !/[+\-*/%]/.test(a.trim().slice(1))) return a.trim();
-				const expr = a.trim().replace(/^(.+?)\s*\/\/\s*(.+)$/, "floor(($1) / ($2))");
-				try {
-					return String(evalExpr(compileExpr(expr), 0));
-				} catch {
-					return a.trim();
-				}
-			});
-			return `${call.slice(0, open)}(${worked.join(", ")})`;
-		};
+		return Number.isFinite(frame) ? frame : 0;
+	}
+	/**
+	* A call as the run made it: its arguments' names replaced by the values they had at that frame, read from `vars`
+	* (a thread's own variables) first, then the row's columns.
+	*/
+	function callLabel(call, row, vars) {
+		const open = call.indexOf("(");
+		const worked = call.slice(open + 1, -1).replace(/(?<![\w.'"])([A-Za-z_][\w.]*)(?![\w(])/g, (name) => {
+			const v = vars && name in vars ? vars[name] : row[name];
+			return typeof v === "number" || typeof v === "boolean" ? String(v) : typeof v === "string" ? `'${v}'` : name;
+		}).split(",").map((a) => {
+			if (!/^[\d\s+\-*/%().]+$/.test(a) || !/[+\-*/%]/.test(a.trim().slice(1))) return a.trim();
+			const expr = a.trim().replace(/^(.+?)\s*\/\/\s*(.+)$/, "floor(($1) / ($2))");
+			try {
+				return String(evalExpr(compileExpr(expr), 0));
+			} catch {
+				return a.trim();
+			}
+		});
+		return `${call.slice(0, open)}(${worked.join(", ")})`;
+	}
+	/**
+	* The execution tree of this step's run up to the frame shown, read off the trace's line (and calls) column and
+	* the code: nothing is recorded for it. A call is written with the values its arguments had where it was made.
+	* A run of several threads draws a tree for each, side by side, and the threads' timeline under them.
+	*/
+	/** Whether the tooltip now open is a hovered execution-tree node's. */
+	let nodeHovered = false;
+	function renderExecTree() {
+		const { scene, table, callsColumn, rows, file } = currentTrace();
+		if (!table || !rows || !file) {
+			threadPane = null;
+			drawExecTree(execPane, () => execTree("", [], -1), -1, 0);
+			return;
+		}
+		const frame = frameNow();
 		const slider = scene?.stepPlayback?.slider;
 		const pick = slider ? (at) => {
 			window.dispatchEvent(new CustomEvent("algebench:playbackpause"));
 			setSliderValue(slider, at);
 		} : void 0;
-		const build = (upto) => execTree(file.source, frames, Math.min(upto, frames.length - 1), label);
+		const threads = threadsNow();
+		if (threads) {
+			renderThreads(threads, file, rows, frame, pick);
+			return;
+		}
+		threadPane = null;
+		const frames = rows.map((r) => ({
+			line: Number(r.line),
+			calls: callsColumn && Array.isArray(r[callsColumn]) ? r[callsColumn] : void 0
+		}));
+		const build = (upto) => execTree(file.source, frames, Math.min(upto, frames.length - 1), (call, at) => callLabel(call, rows[at] ?? {}));
+		const { ask, askRepeats, hover } = treeTools(file, build, frame, frames.length - 1);
+		drawExecTree(execPane, build, frames.length - 1, frame, pick, ask, askRepeats, hover);
+	}
+	/** The Ask AI buttons and the hover of a drawn tree: `build(upto)` gives it, `at` is its frame now, `last` its last. */
+	function treeTools(file, build, at, last) {
 		const ask = (id) => makeSilentAiAskButton("ai-ask-btn exec-tree-ask-btn", "Ask AI about this step: how the code is structured here and what it costs", () => {
 			if (selected?.id !== file.id) return null;
-			const now = build(frame), whole = build(frames.length - 1), n = now.nodes[id] ?? whole.nodes[id];
+			const now = build(at), whole = build(last), n = now.nodes[id] ?? whole.nodes[id];
 			const { from, to } = nodeLines(file.source, n);
 			return codeMessageFor(execNodePrompt({
 				kind: n.kind,
@@ -33660,7 +34328,7 @@ function setupCodePanel() {
 		});
 		const askRepeats = (groups, extra) => makeSilentAiAskButton("ai-ask-btn exec-tree-ask-btn", "Ask AI how to avoid the repeated work", () => {
 			if (selected?.id !== file.id) return null;
-			const whole = build(frames.length - 1), node = whole.nodes.find((n) => n.line === groups[0].line && n.kind === "call");
+			const whole = build(last), node = whole.nodes.find((n) => n.line === groups[0].line && n.kind === "call");
 			const { from, to } = nodeLines(file.source, node);
 			return codeMessageFor(repeatedCallsPrompt(groups, extra, treeSize(whole)), from, to, file.source.split("\n").slice(from - 1, to).join("\n"));
 		});
@@ -33671,7 +34339,7 @@ function setupCodePanel() {
 				nodeHovered = false;
 				return;
 			}
-			const n = build(frame).nodes[node.id] ?? build(frames.length - 1).nodes[node.id];
+			const n = build(at).nodes[node.id] ?? build(last).nodes[node.id];
 			if (!n) return;
 			nodeHovered = true;
 			const { from, to } = nodeLines(file.source, n), shown = selected?.id === file.id, source = file.source.split("\n");
@@ -33709,7 +34377,129 @@ function setupCodePanel() {
 			}
 			showCodeSymbolTooltip(anchor, null, tip.innerHTML);
 		};
-		drawExecTree(execPane, build, frames.length - 1, frame, pick, ask, askRepeats, hover);
+		return {
+			ask,
+			askRepeats,
+			hover
+		};
+	}
+	/** Draws the thread view (see threadPane). */
+	function renderThreads(trace, file, rows, frame, pick) {
+		if (threadPane?.trace !== trace || !execPane.contains(threadPane.head)) {
+			const head = document.createElement("div");
+			head.className = "exec-tree-summary exec-threads-head";
+			const box = document.createElement("div");
+			box.className = "exec-threads";
+			const panels = /* @__PURE__ */ new Map();
+			for (const id of trace.ids) {
+				const panel = document.createElement("section");
+				panel.className = "exec-thread";
+				panel.style.setProperty("--thread", trace.color(id));
+				panel.setAttribute("aria-label", `Thread ${trace.name(id)}`);
+				const top = document.createElement("div");
+				top.className = "exec-thread-head";
+				const dot = document.createElement("span");
+				dot.className = "thread-dot";
+				const name = document.createElement("b");
+				name.textContent = trace.name(id);
+				const st = document.createElement("span");
+				st.className = "thread-state";
+				const detail = document.createElement("span");
+				detail.className = "exec-thread-detail";
+				top.append(dot, name, st, detail);
+				const tree = document.createElement("div");
+				tree.className = "exec-thread-tree";
+				panel.append(top, tree);
+				box.append(panel);
+				panels.set(id, {
+					panel,
+					state: st,
+					detail,
+					tree
+				});
+			}
+			const timeline = threadTimeline(trace, pick);
+			execPane.replaceChildren(head, box, timeline.element);
+			threadPane = {
+				trace,
+				head,
+				panels,
+				timeline
+			};
+		}
+		const pane = threadPane;
+		const running = runningAt(trace, frame), now = trace.states[frame] ?? {};
+		const count = (s) => trace.ids.filter((id) => now[id]?.state === s).length;
+		const parts = [
+			`${trace.ids.length} threads`,
+			`${running.length} running`,
+			...[
+				"blocked",
+				"waiting",
+				"runnable",
+				"done"
+			].filter((s) => count(s)).map((s) => `${count(s)} ${stateWord(s)}`)
+		];
+		const summary = document.createElement("span");
+		summary.textContent = `${parts.join(" · ")} · ${isParallel(trace) ? "parallel (several cores)" : "concurrent (one core)"}`;
+		pane.head.replaceChildren(summary, execTreeModeButtons(() => renderExecTree()));
+		const stepping = new Set((trace.steps[frame] ?? []).map((s) => s.thread));
+		for (const id of trace.ids) {
+			const p = pane.panels.get(id), info = now[id], own = trace.own.get(id);
+			const st = info?.state ?? "new";
+			p.panel.dataset.state = st;
+			p.panel.classList.toggle("stepping", stepping.has(id));
+			p.state.textContent = stateWord(st);
+			p.state.dataset.state = st;
+			p.detail.textContent = threadDetail(trace, id, frame);
+			p.detail.title = p.detail.textContent;
+			const local = localFrame(trace, id, frame), last = own.frames.length - 1;
+			const vars = (at) => (rows[own.global[at] ?? 0]?.threads)?.[id]?.vars;
+			const build = (upto) => execTree(file.source, own.frames, Math.min(upto, last), (call, at) => callLabel(call, rows[own.global[at] ?? 0] ?? {}, vars(at)));
+			const { ask, hover } = treeTools(file, build, local, last);
+			drawExecTree(p.tree, build, last, local, pick, ask, void 0, hover, {
+				modes: false,
+				empty: `${trace.name(id)} has not run yet.`,
+				toGlobal: (l) => own.global[l] ?? 0,
+				still: !stepping.has(id)
+			});
+		}
+		pane.timeline.update(frame);
+	}
+	/** Each thread's place in the code: a chip in its colour on its line (the running ones' lines lit in theirs). */
+	function markThreads() {
+		body.querySelectorAll(".code-thread-marks").forEach((el) => el.remove());
+		body.querySelectorAll(".code-line.thread-running").forEach((row) => {
+			row.classList.remove("thread-running");
+			row.style.removeProperty("--thread");
+		});
+		const trace = threadsNow(), { file } = currentTrace();
+		if (!trace || !selected || selected !== file) return;
+		const frame = frameNow();
+		for (const id of trace.ids) {
+			const at = threadLine(trace, id, frame);
+			if (!at || at.file && at.file !== selected.id) continue;
+			const row = body.querySelector(`.code-line[data-line="${at.line}"]`);
+			if (!row) continue;
+			const st = trace.states[frame][id].state;
+			let marks = row.querySelector(":scope > .code-thread-marks");
+			if (!marks) {
+				marks = document.createElement("span");
+				marks.className = "code-thread-marks";
+				row.append(marks);
+			}
+			const chip = document.createElement("span");
+			chip.className = "code-thread-mark";
+			chip.dataset.state = st;
+			chip.style.setProperty("--thread", trace.color(id));
+			chip.textContent = `${st === "running" ? "▶ " : st === "blocked" ? "⛔ " : st === "waiting" ? "⏸ " : ""}${trace.name(id)}`;
+			chip.title = `${trace.name(id)}: ${stateWord(st)} ${threadDetail(trace, id, frame)}`;
+			marks.append(chip);
+			if (st === "running") {
+				row.classList.add("thread-running");
+				row.style.setProperty("--thread", trace.color(id));
+			}
+		}
 	}
 	function evaluate(expr) {
 		if (!compiled.has(expr)) try {
@@ -33799,6 +34589,7 @@ function setupCodePanel() {
 		lastLines = lines;
 		lastPlace = place;
 		markExecutingSection();
+		markThreads();
 		if (topView === "tree") renderExecTree();
 		veil(running);
 		publishView(running);

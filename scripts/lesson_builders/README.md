@@ -16,6 +16,7 @@ type-check include `scripts/lesson_builders/**`, so a builder's tests run with t
 | [`graph-algorithms/`](graph-algorithms/) | `scenes/draft/graph-algorithms.json` (graph algorithms: index and scenes) | `./run.sh scripts/lesson_builders/graph-algorithms/build.py` |
 | [`test-array/`](test-array/) | `scenes/draft/test-array.json` (array and dict test scenes) | `./run.sh scripts/lesson_builders/test-array/build.py` |
 | [`rate-limiter/`](rate-limiter/) | `scenes/draft/rate-limiter.json` (system design as traced pseudocode: a fixed-window rate limiter) | `./run.sh scripts/lesson_builders/rate-limiter/build.py` |
+| [`test-threads/`](test-threads/) | `scenes/draft/test-threads.json` (thread scenarios: lifecycle, races, locks, deadlock, … each problem and its fix) | `./run.sh scripts/lesson_builders/test-threads/build.py` |
 | [`interview-questions-2026/`](interview-questions-2026/) | `scenes/draft/interview-questions-2026.json` (big-tech interview questions of 2024–2026 worth learning, in study order) | `./run.sh scripts/lesson_builders/interview-questions-2026/build.py` |
 
 ## Recorded runs: what calls returned
@@ -170,3 +171,12 @@ roles) that are worth learning, picked from a 164-question research report and p
   annotation names can be hovered).
 
 To fill in a question, write a module like `lru_cache.py` and add it to `BUILT` in `build.py`; to add one, add it to `QUESTIONS` in its tier.
+
+## Threads: deterministic interleavings
+
+`threads.ts` (shared by builders) runs a scenario's threads in an interleaving the scenario names and records the
+thread-aware trace the Execution tab shows (a tree per thread and the Thread Timeline). Threads are generators of
+steps; locks, semaphores, read-write locks, conditions, barriers, joins and sleeps block and wake them as real ones
+would, and a run where no thread can go on ends in a recorded deadlock. The conventions it writes, and how to use it,
+are in [docs/thread-trace.md](../../docs/thread-trace.md); `test-threads/` is the worked example, one scene per concept,
+with tests that each problem happens and each fix prevents it.
