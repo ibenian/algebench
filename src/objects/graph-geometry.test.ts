@@ -29,3 +29,16 @@ test('an arc edge follows the circle round its centre, the short way, trimmed at
     assert.ok(Math.abs(Math.hypot(arc.end.x, arc.end.y) - 100) < 1e-9, 'ends on the circle');
     assert.ok(arc.end.x > 0 && arc.end.y < 100, 'stops short of the target node');
 });
+
+test('an arc between wide blocks ends at the block\'s outline, not inside it', async () => {
+    const { graphArcCurve } = await import('/label-wire-path.js');
+    // Two 60 × 30 blocks side by side, joined by an arc over them (centre well below): the arc starts and ends
+    // just past each block's top edge or side, never within the 30px half width.
+    const block = (x: number) => ({centre: {x, y: 0}, hw: 30, hh: 15});
+    const arc = graphArcCurve(block(0), block(115), {x: 57.5, y: 100});
+    const [sx, sy] = arc.d.split(' ').slice(1, 3).map(Number);
+    const outside = (p: {x: number; y: number}, cx: number) => Math.abs(p.x - cx) > 30 || Math.abs(p.y) > 15;
+    assert.ok(outside({x: sx!, y: sy!}, 0), `starts outside the source block (${sx}, ${sy})`);
+    assert.ok(outside(arc.end, 115), `ends outside the target block (${arc.end.x}, ${arc.end.y})`);
+    assert.ok(Math.abs(arc.end.x - 115) < 45 && Math.abs(arc.end.y) < 25, 'but close to it');
+});

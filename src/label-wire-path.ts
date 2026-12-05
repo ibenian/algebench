@@ -198,18 +198,41 @@ export function rayExit(from:Pt,dir:Pt,poly:readonly Pt[]):number|null {
  * node the short way round (clockwise on a tie), trimmed where it enters each node, so a loop of nodes on a
  * circle reads as one round loop. `arrive` sits on the circle just before the end, for the arrowhead.
  */
-export function graphArcCurve(a:{centre:Pt;hw:number;hh:number},b:{centre:Pt;hw:number;hh:number},centre:Pt):{d:string;arrive:Pt;end:Pt} {
+export function graphArcCurve(a:ArcNode,b:ArcNode,centre:Pt):{d:string;arrive:Pt;end:Pt} {
     const r=Math.hypot(a.centre.x-centre.x,a.centre.y-centre.y)||1;
     const ta=Math.atan2(a.centre.y-centre.y,a.centre.x-centre.x),tb=Math.atan2(b.centre.y-centre.y,b.centre.x-centre.x);
     let d=tb-ta; while(d<=-Math.PI)d+=2*Math.PI; while(d>Math.PI)d-=2*Math.PI;
     if(Math.abs(d)<1e-6)d=2*Math.PI;   // the same node: once round
     const sign=d>0?1:-1;
-    const trim=(n:{hw:number;hh:number})=>(Math.min(n.hw,n.hh)+3)/r;
-    const s0=ta+sign*trim(a),s1=ta+d-sign*trim(b);
     const at=(t:number):Pt=>({x:centre.x+Math.cos(t)*r,y:centre.y+Math.sin(t)*r});
+    // How far round the circle (in radians) the arc runs inside a node before it crosses the node's outline, plus a
+    // 3px gap. A wide block is measured as drawn: trimming by its half height alone ended the arc inside it.
+    const trim=(n:ArcNode,from:number,dir:number):number=>{
+        const gap=3/r,limit=Math.abs(d)/2;
+        if(!insideNode(n,at(from)))return gap;   // the circle misses the node's centre: nothing to clear
+        let lo=0,hi=Math.min(limit,(Math.hypot(n.hw,n.hh)+3)/r);
+        if(insideNode(n,at(from+dir*hi)))return Math.min(limit,hi+gap);
+        for(let k=0;k<30;k++){const mid=(lo+hi)/2;if(insideNode(n,at(from+dir*mid)))lo=mid;else hi=mid;}
+        return Math.min(limit,hi+gap);
+    };
+    const s0=ta+sign*trim(a,ta,sign),s1=ta+d-sign*trim(b,ta+d,-sign);
     const s=at(s0),e=at(s1),span=Math.abs(s1-s0);
     const large=span>Math.PI?1:0,sweep=sign>0?1:0;
     return {d:`M ${s.x} ${s.y} A ${r} ${r} 0 ${large} ${sweep} ${e.x} ${e.y}`,arrive:at(s1-sign*.2),end:e};
+}
+type ArcNode={centre:Pt;hw:number;hh:number;round?:boolean;poly?:Pt[]};
+/** Whether a screen point lies on a node's face: a disc, its drawn outline (projected corners) or its upright box. */
+function insideNode(n:ArcNode,p:Pt):boolean {
+    if(n.round)return Math.hypot(p.x-n.centre.x,p.y-n.centre.y)<=Math.min(n.hw,n.hh);
+    if(n.poly&&n.poly.length>=3){
+        let inside=false;
+        for(let i=0,j=n.poly.length-1;i<n.poly.length;j=i++){
+            const pi=n.poly[i]!,pj=n.poly[j]!;
+            if((pi.y>p.y)!==(pj.y>p.y)&&p.x<(pj.x-pi.x)*(p.y-pi.y)/(pj.y-pi.y)+pi.x)inside=!inside;
+        }
+        return inside;
+    }
+    return Math.abs(p.x-n.centre.x)<=n.hw&&Math.abs(p.y-n.centre.y)<=n.hh;
 }
 /** A filled arrowhead with its tip at `tip`, pointing away from `from`. */
 export function arrowHeadPath(tip:Pt,from:Pt,size=6):string {

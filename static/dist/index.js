@@ -1755,12 +1755,23 @@ function graphArcCurve(a, b, centre) {
 	while (d > Math.PI) d -= 2 * Math.PI;
 	if (Math.abs(d) < 1e-6) d = 2 * Math.PI;
 	const sign = d > 0 ? 1 : -1;
-	const trim = (n) => (Math.min(n.hw, n.hh) + 3) / r;
-	const s0 = ta + sign * trim(a), s1 = ta + d - sign * trim(b);
 	const at = (t) => ({
 		x: centre.x + Math.cos(t) * r,
 		y: centre.y + Math.sin(t) * r
 	});
+	const trim = (n, from, dir) => {
+		const gap = 3 / r, limit = Math.abs(d) / 2;
+		if (!insideNode(n, at(from))) return gap;
+		let lo = 0, hi = Math.min(limit, (Math.hypot(n.hw, n.hh) + 3) / r);
+		if (insideNode(n, at(from + dir * hi))) return Math.min(limit, hi + gap);
+		for (let k = 0; k < 30; k++) {
+			const mid = (lo + hi) / 2;
+			if (insideNode(n, at(from + dir * mid))) lo = mid;
+			else hi = mid;
+		}
+		return Math.min(limit, hi + gap);
+	};
+	const s0 = ta + sign * trim(a, ta, sign), s1 = ta + d - sign * trim(b, ta + d, -sign);
 	const s = at(s0), e = at(s1);
 	const large = Math.abs(s1 - s0) > Math.PI ? 1 : 0, sweep = sign > 0 ? 1 : 0;
 	return {
@@ -1768,6 +1779,19 @@ function graphArcCurve(a, b, centre) {
 		arrive: at(s1 - sign * .2),
 		end: e
 	};
+}
+/** Whether a screen point lies on a node's face: a disc, its drawn outline (projected corners) or its upright box. */
+function insideNode(n, p) {
+	if (n.round) return Math.hypot(p.x - n.centre.x, p.y - n.centre.y) <= Math.min(n.hw, n.hh);
+	if (n.poly && n.poly.length >= 3) {
+		let inside = false;
+		for (let i = 0, j = n.poly.length - 1; i < n.poly.length; j = i++) {
+			const pi = n.poly[i], pj = n.poly[j];
+			if (pi.y > p.y !== pj.y > p.y && p.x < (pj.x - pi.x) * (p.y - pi.y) / (pj.y - pi.y) + pi.x) inside = !inside;
+		}
+		return inside;
+	}
+	return Math.abs(p.x - n.centre.x) <= n.hw && Math.abs(p.y - n.centre.y) <= n.hh;
 }
 /** A filled arrowhead with its tip at `tip`, pointing away from `from`. */
 function arrowHeadPath(tip, from, size = 6) {
