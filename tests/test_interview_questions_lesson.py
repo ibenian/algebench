@@ -120,3 +120,26 @@ def test_annotation_names_are_hoverable():
             if name:
                 assert re.search(rf'(?<![\w.]){re.escape(name)}(?!\w)', f['source']), (f['id'], name)
                 assert not re.search(rf'^\s*class {re.escape(name)}\b', f['source'], re.M), (f['id'], name)
+
+
+def test_illustration_texts_fit_the_renderer():
+    """A structure diagram or recipe text over the renderer's limit (LIMITS.text in src/structure/model.ts) is cut
+    short with "…", so a caption like "removing a node is O(1)..." would lose its end."""
+    limit = int(__import__('re').search(r'text:\s*(\d+)', (ROOT / 'src/structure/model.ts').read_text().split('export const LIMITS')[1]).group(1))
+    lesson = json.loads((ROOT / 'scenes/draft/interview-questions-2026.json').read_text())
+
+    def strings(node, path):
+        if isinstance(node, str):
+            yield path, node
+        elif isinstance(node, dict):
+            for k, v in node.items():
+                if k not in ('id', 'from', 'to'):
+                    yield from strings(v, f'{path}.{k}')
+        elif isinstance(node, list):
+            for i, v in enumerate(node):
+                yield from strings(v, f'{path}[{i}]')
+
+    for f in lesson.get('codeFiles', []):
+        for key in ('structure', 'recipe'):
+            for path, text in strings(f.get(key) or {}, f"{f['id']}.{key}"):
+                assert len(text) <= limit, f'{path}: {len(text)} > {limit}: {text}'

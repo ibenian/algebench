@@ -1478,7 +1478,7 @@
         {"line": 19, "endLine": 20, "text": "Order matters: point the old first node back at `node` before `head.next` changes, or the old first node is lost."}
       ],
       "structure": {
-        "title": "map (key → node) + doubly linked list (most recent first)",
+        "title": "map (key → node) + doubly linked list: find, move and remove in O(1)",
         "gap": "lg",
         "items": [
           {
@@ -1539,14 +1539,14 @@
           }
         ],
         "links": [
-          {"id": "to4", "from": "map.4.value", "to": "list.n4", "line": "dashed", "tone": "accent"},
+          {"id": "to4", "from": "map.4.value", "to": "list.n4", "line": "dashed", "tone": "accent", "label": "find: O(1)"},
           {"id": "to3", "from": "map.3.value", "to": "list.n3", "line": "dashed"}
         ],
         "pointers": [
           {"id": "mru", "to": "list.n4", "label": "head.next: most recent", "side": "top", "tone": "accent"},
-          {"id": "lru-ptr", "to": "list.n3", "label": "tail.prev: evicted next", "side": "bottom", "tone": "warn"}
+          {"id": "lru-ptr", "to": "list.n3", "label": "tail.prev: evicted next, unlinked in O(1)", "side": "bottom", "tone": "warn"}
         ],
-        "caption": "get finds a node through the map in O(1) and moves it after head; put evicts tail.prev and deletes its key from the map."
+        "caption": "All O(1): the map finds the node; unlinking it is two pointer writes, no search, no shift. get moves it after head; put evicts tail.prev."
       },
       "recipe": {
         "title": "LRU cache in O(1): map + doubly linked list",
@@ -1555,16 +1555,16 @@
         "align": "center",
         "items": [
           {"kind": "box", "id": "s0", "shape": "rect", "title": "Setup", "text": "map = {} · head ⇄ tail"},
-          {"kind": "box", "id": "s1", "shape": "rect", "title": "get(key): miss → -1", "text": "hit: move node to front, return val", "tone": "accent"},
-          {"kind": "box", "id": "s2", "shape": "rect", "title": "put(key, val)", "text": "new node at front · map[key] = node"},
-          {"kind": "box", "id": "s3", "shape": "rect", "title": "Over capacity: evict", "text": "unlink tail.prev · del map[its key]", "tone": "good"}
+          {"kind": "box", "id": "s1", "shape": "rect", "title": "get(key): miss → -1", "text": "hit: map finds node O(1) · unlink O(1) · to front O(1)", "tone": "accent"},
+          {"kind": "box", "id": "s2", "shape": "rect", "title": "put(key, val)", "text": "unlink old node O(1) · new node at front O(1)"},
+          {"kind": "box", "id": "s3", "shape": "rect", "title": "Over capacity: evict", "text": "unlink tail.prev O(1) · del map[its key] O(1)", "tone": "good"}
         ],
         "links": [
           {"from": "s0", "to": "s1"},
           {"from": "s1", "to": "s2"},
           {"from": "s2", "to": "s3"}
         ],
-        "caption": "Map finds it, list orders it: move to the front on every use, evict from the back."
+        "caption": "Removing a node is O(1): rewire its prev and next, no search, no shift. Map finds it, list orders it."
       },
       "locations": [
         {"line": 12, "scene": "lru-cache", "step": "optimal", "snapshot": 0, "label": "Optimal · LRUCache(2): an empty map, and head and tail pointing at each other."},
@@ -5482,6 +5482,7 @@
             {"id": "*"},
             {"type": "slider"}
           ],
+          "codeRef": {"file": "lru-cache", "line": 10},
           "add": [
             {
               "id": "grid",

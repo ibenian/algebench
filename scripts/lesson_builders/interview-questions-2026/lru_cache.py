@@ -517,7 +517,7 @@ def structure_optimal():
     node = lambda k, v, tone=None: {'id': f'n{k}', 'fields': [{'name': 'key', 'value': k}, {'name': 'val', 'value': v}]} | ({'tone': tone} if tone else {})
     sentinel = lambda name: {'id': name, 'fields': [{'name': 'sentinel', 'value': name}]}
     return {
-        'title': 'map (key → node) + doubly linked list (most recent first)',
+        'title': 'map (key → node) + doubly linked list: find, move and remove in O(1)',
         'gap': 'lg',
         'items': [
             {'kind': 'map', 'id': 'map', 'label': 'self.map', 'header': ['key', 'node'], 'dir': 'row',
@@ -526,12 +526,12 @@ def structure_optimal():
              'items': [sentinel('head'), node(4, 40, 'accent'), node(3, 30, 'warn'), sentinel('tail')]},
         ],
         'links': [
-            {'id': 'to4', 'from': 'map.4.value', 'to': 'list.n4', 'line': 'dashed', 'tone': 'accent'},
+            {'id': 'to4', 'from': 'map.4.value', 'to': 'list.n4', 'line': 'dashed', 'tone': 'accent', 'label': 'find: O(1)'},
             {'id': 'to3', 'from': 'map.3.value', 'to': 'list.n3', 'line': 'dashed'},
         ],
         'pointers': [{'id': 'mru', 'to': 'list.n4', 'label': 'head.next: most recent', 'side': 'top', 'tone': 'accent'},
-                     {'id': 'lru-ptr', 'to': 'list.n3', 'label': 'tail.prev: evicted next', 'side': 'bottom', 'tone': 'warn'}],
-        'caption': 'get finds a node through the map in O(1) and moves it after head; put evicts tail.prev and deletes its key from the map.',
+                     {'id': 'lru-ptr', 'to': 'list.n3', 'label': 'tail.prev: evicted next, unlinked in O(1)', 'side': 'bottom', 'tone': 'warn'}],
+        'caption': 'All O(1): the map finds the node; unlinking it is two pointer writes, no search, no shift. get moves it after head; put evicts tail.prev.',
     }
 
 
@@ -581,10 +581,10 @@ def recipe(title, steps, caption, links=None):
 def recipe_optimal():
     return recipe('LRU cache in O(1): map + doubly linked list', [
         {'title': 'Setup', 'text': 'map = {} · head ⇄ tail'},
-        {'title': 'get(key): miss → -1', 'text': 'hit: move node to front, return val', 'tone': 'accent'},
-        {'title': 'put(key, val)', 'text': 'new node at front · map[key] = node'},
-        {'title': 'Over capacity: evict', 'text': 'unlink tail.prev · del map[its key]', 'tone': 'good'},
-    ], 'Map finds it, list orders it: move to the front on every use, evict from the back.')
+        {'title': 'get(key): miss → -1', 'text': 'hit: map finds node O(1) · unlink O(1) · to front O(1)', 'tone': 'accent'},
+        {'title': 'put(key, val)', 'text': 'unlink old node O(1) · new node at front O(1)'},
+        {'title': 'Over capacity: evict', 'text': 'unlink tail.prev O(1) · del map[its key] O(1)', 'tone': 'good'},
+    ], 'Removing a node is O(1): rewire its prev and next, no search, no shift. Map finds it, list orders it.')
 
 
 def recipe_brute():
@@ -652,6 +652,8 @@ def steps(card_ids, keep):
          'description': 'The map finds a node in O(1); the doubly linked list moves or drops a node in O(1). Each does what the other cannot.',
          'prompt': 'Explain why both structures are needed: a map alone has no order; a list alone must be searched. Ask why the list must be doubly linked (unlinking needs the node before it) and why the node stores its key (eviction must delete the map entry).',
          'remove': clear,
+         # The code the picture is of: without it the Code panel keeps the brute-force file (a plain list) from before.
+         'codeRef': {'file': 'lru-cache', 'line': line_of(OPTIMAL_SOURCE, 'self.map = {}')},
          'add': [*keep, *at_frame([e for e in optimal_elements() if e['id'] in ('list', 'map')], moment),
                  note('why-map', 'map: key → node, found in O(1)', [4.6, -2.3, 0], BLUE),
                  note('why-list', 'list: order = recency; unlink and relink in O(1)', [1.8, 3.4, 0], TEAL),
