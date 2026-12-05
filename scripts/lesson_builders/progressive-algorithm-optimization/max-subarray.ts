@@ -170,7 +170,7 @@ export const LOWEST_PREFIX_SOURCE = `def max_subarray_prefix(nums):
  */
 export function lowestPrefixTrace(nums: number[]) {
     const L = lineIn(LOWEST_PREFIX_SOURCE), n = nums.length, top = L('def max_subarray_prefix('), last = runningTrace(nums).at(-1)!, leap = MAXIMUM_SUBARRAY.leaps[1]!;
-    const v = { nums, j: -1, prefix: 0, lowest: 0, start: -1, lowAt: 0, pre: nums.map(() => 0), ending: 0, best: 0, bestLo: -1, bestHi: -1, steps: 0,
+    const v = { nums, j: -1, prefix: 0, lowest: 0, start: -1, lowAt: 0, pre: nums.map(() => 0), low: nums.map(() => 0), ending: 0, best: 0, bestLo: -1, bestHi: -1, steps: 0,
         keyText: 'key point: —', jText: 'j: —', prefixText: 'prefix: —', lowestText: 'lowest: —', bestText: 'best: —' };
     const { trace, emit } = recorder(v);
     const e = Math.min(4, n - 1), sums = Array.from({ length: e + 1 }, (_, s) => e - s).map(i => `${i}..${e}: ${num(nums.slice(i, e + 1).reduce((x, y) => x + y, 0))}`);
@@ -192,7 +192,7 @@ export function lowestPrefixTrace(nums: number[]) {
         const old = v.prefix; v.j = j; v.prefix += nums[j]!; v.pre[j] = v.prefix; v.steps++;
         Object.assign(v, { start: -1, ending: 0, jText: `j = ${j}`, prefixText: `prefix = ${num(old)} + ${par(nums[j]!)} = ${num(v.prefix)}` });
         emit(L('prefix += nums[j]'), `prefix takes in nums[${j}] = ${num(nums[j]!)}: ${num(v.prefix)}, the sum of nums[0..${j}].`);
-        v.ending = v.prefix - v.lowest; v.start = v.lowAt;
+        v.ending = v.prefix - v.lowest; v.start = v.lowAt; v.low[j] = v.lowest;   // low[j]: the lowest prefix the end j subtracts
         const better = v.ending > v.best;
         if (better) Object.assign(v, { best: v.ending, bestLo: v.start, bestHi: j, bestText: `best = ${num(v.ending)} (${v.start}..${j})` });
         emit(L('best = max(best, prefix - lowest)'), `The best subarray ending at ${j} starts just after the lowest point: ${span(nums, v.start, j)}, sum ${num(v.prefix)} − ${par(v.lowest)} = ${num(v.ending)}. ${better ? 'A new best.' : `Not more than ${num(v.best)}.`}`);
@@ -204,7 +204,7 @@ export function lowestPrefixTrace(nums: number[]) {
         }
     }
     Object.assign(v, { j: -1, start: -1, ending: 0, jText: 'j: —', keyText: 'key point: O(n) time, O(1) space' });
-    emit(L('return best'), `${num(v.best)}, as before. Why it is right: for each end j, the best start is the one with the lowest prefix before it, and every end was taken. Cost: ${v.steps} steps of one addition and two comparisons: O(n) time, where the last version made ${last.adds} additions. Space O(1): prefix and lowest are two numbers. The bars of past prefixes are only drawn, not kept.`, 'Done');
+    emit(L('return best'), `${num(v.best)}, as before. Why it is right: for each end j, the best start is the one with the lowest prefix before it, and every end was taken. Cost: ${v.steps} steps of one addition and two comparisons: O(n) time, where the last version made ${last.adds} additions. Space O(1): prefix and lowest are two numbers. The past prefixes in the chart are only drawn, not kept.`, 'Done');
     return trace;
 }
 
@@ -226,7 +226,7 @@ export const KADANE_SOURCE = `def max_subarray_kadane(nums):
  */
 export function kadaneTrace(nums: number[]) {
     const L = lineIn(KADANE_SOURCE), n = nums.length, top = L('def max_subarray_kadane('), leap = MAXIMUM_SUBARRAY.leaps[2]!;
-    const v = { nums, j: -1, ending: 0, start: -1, restart: -1, ends: [] as number[], prefix: 0, lowest: 0, best: 0, bestLo: -1, bestHi: -1, steps: 0,
+    const v = { nums, j: -1, ending: 0, start: -1, restart: -1, ends: [] as number[], end: nums.map(() => 0), bestAt: nums.map(() => 0), prefix: 0, lowest: 0, best: 0, bestLo: -1, bestHi: -1, steps: 0,
         keyText: 'key point: —', jText: 'j: —', endingText: 'ending: —', sameText: 'prefix − lowest: —', bestText: 'best: —' };
     const { trace, emit } = recorder(v);
     const diffs = lowestPrefixTrace(nums).filter(f => (f.line as number) === lineIn(LOWEST_PREFIX_SOURCE)('best = max(best, prefix - lowest)')).map(f => num(f.ending as number));
@@ -244,7 +244,7 @@ export function kadaneTrace(nums: number[]) {
     emit(L('ending = 0'), 'Before index 0 nothing is carried: ending = 0, so index 0 starts with nums[0] alone.');
     for (let j = 0; j < n; j++) {
         const old = v.ending, x = nums[j]!, again = old < 0, lowBefore = v.lowest;
-        v.j = j; v.steps++; v.ending = Math.max(x, old + x); v.ends.push(v.ending); v.restart = again ? 1 : 0;
+        v.j = j; v.steps++; v.ending = Math.max(x, old + x); v.ends.push(v.ending); v.end[j] = v.ending; v.bestAt[j] = v.best; v.restart = again ? 1 : 0;
         if (again || j === 0) v.start = j;
         v.prefix += x;
         if (v.prefix - lowBefore !== v.ending) throw new Error(`ending ${v.ending} is not prefix − lowest at ${j}`);
@@ -255,6 +255,7 @@ export function kadaneTrace(nums: number[]) {
         v.lowest = Math.min(v.lowest, v.prefix);
         const better = v.ending > v.best;
         if (better) Object.assign(v, { best: v.ending, bestLo: v.start, bestHi: j, bestText: `best = ${num(v.ending)} (${v.start}..${j})` });
+        v.bestAt[j] = v.best;
         emit(L('best = max(best, ending)'), better ? `${num(v.ending)} is a new best: ${v.start}..${j}.` : `Not more than ${num(v.best)}.`);
     }
     Object.assign(v, { j: -1, restart: -1, jText: 'j: —', keyText: 'key point: O(n) time, O(1) space' });

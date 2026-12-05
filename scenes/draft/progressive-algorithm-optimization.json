@@ -4827,7 +4827,7 @@
         {"line": 7, "scene": "maximum-subarray", "step": "leap-2", "snapshot": 26, "label": "Leap 2: a sum is a difference of two prefixes, so keep the lowest prefix · prefix takes in nums[6] = 1: −1, the sum of nums[0..6]."},
         {"line": 8, "scene": "maximum-subarray", "step": "leap-2", "snapshot": 27, "label": "Leap 2: a sum is a difference of two prefixes, so keep the lowest prefix · The best subarray ending at 6 starts just after the lowest point: 6..6 (1), sum −1 − (−2) = 1. Not more than 4."},
         {"line": 9, "scene": "maximum-subarray", "step": "leap-2", "snapshot": 28, "label": "Leap 2: a sum is a difference of two prefixes, so keep the lowest prefix · prefix −1 is not below −2: lowest stays, and so does the best start, 6."},
-        {"line": 10, "scene": "maximum-subarray", "step": "leap-2", "snapshot": 29, "label": "Leap 2: a sum is a difference of two prefixes, so keep the lowest prefix · 4, as before. Why it is right: for each end j, the best start is the one with the lowest prefix before it, and every end was taken. Cost: 7 steps of one addition and two comparisons: O(n) time, where the last version made 28 additions. Space O(1): prefix and lowest are two numbers. The bars of past prefixes are only drawn, not kept."}
+        {"line": 10, "scene": "maximum-subarray", "step": "leap-2", "snapshot": 29, "label": "Leap 2: a sum is a difference of two prefixes, so keep the lowest prefix · 4, as before. Why it is right: for each end j, the best start is the one with the lowest prefix before it, and every end was taken. Cost: 7 steps of one addition and two comparisons: O(n) time, where the last version made 28 additions. Space O(1): prefix and lowest are two numbers. The past prefixes in the chart are only drawn, not kept."}
       ]
     },
     {
@@ -32151,6 +32151,7 @@
             "start": -1,
             "lowAt": 0,
             "pre": [0, 0, 0, 0, 0, 0, 0],
+            "low": [0, 0, 0, 0, 0, 0, 0],
             "ending": 0,
             "best": 0,
             "bestLo": -1,
@@ -32173,6 +32174,7 @@
             "start": -1,
             "lowAt": 0,
             "pre": [0, 0, 0, 0, 0, 0, 0],
+            "low": [0, 0, 0, 0, 0, 0, 0],
             "ending": 0,
             "best": 0,
             "bestLo": -1,
@@ -32195,6 +32197,7 @@
             "start": -1,
             "lowAt": 0,
             "pre": [0, 0, 0, 0, 0, 0, 0],
+            "low": [0, 0, 0, 0, 0, 0, 0],
             "ending": 0,
             "best": 0,
             "bestLo": -1,
@@ -32217,6 +32220,7 @@
             "start": -1,
             "lowAt": 0,
             "pre": [0, 0, 0, 0, 0, 0, 0],
+            "low": [0, 0, 0, 0, 0, 0, 0],
             "ending": 0,
             "best": 0,
             "bestLo": -1,
@@ -32239,6 +32243,7 @@
             "start": -1,
             "lowAt": 0,
             "pre": [0, 0, 0, 0, 0, 0, 0],
+            "low": [0, 0, 0, 0, 0, 0, 0],
             "ending": 0,
             "best": 0,
             "bestLo": -1,
@@ -32261,6 +32266,7 @@
             "start": -1,
             "lowAt": 0,
             "pre": [0, 0, 0, 0, 0, 0, 0],
+            "low": [0, 0, 0, 0, 0, 0, 0],
             "ending": 0,
             "best": 3,
             "bestLo": 0,
@@ -32283,6 +32289,7 @@
             "start": -1,
             "lowAt": 0,
             "pre": [0, 0, 0, 0, 0, 0, 0],
+            "low": [0, 0, 0, 0, 0, 0, 0],
             "ending": 0,
             "best": 3,
             "bestLo": 0,
@@ -32305,6 +32312,7 @@
             "start": -1,
             "lowAt": 0,
             "pre": [0, 0, 0, 0, 0, 0, 0],
+            "low": [0, 0, 0, 0, 0, 0, 0],
             "ending": 0,
             "best": 3,
             "bestLo": 0,
@@ -32327,6 +32335,7 @@
             "start": -1,
             "lowAt": 0,
             "pre": [3, 0, 0, 0, 0, 0, 0],
+            "low": [0, 0, 0, 0, 0, 0, 0],
             "ending": 0,
             "best": 3,
             "bestLo": 0,
@@ -32349,6 +32358,7 @@
             "start": 0,
             "lowAt": 0,
             "pre": [3, 0, 0, 0, 0, 0, 0],
+            "low": [0, 0, 0, 0, 0, 0, 0],
             "ending": 3,
             "best": 3,
             "bestLo": 0,
@@ -32371,6 +32381,7 @@
             "start": 0,
             "lowAt": 0,
             "pre": [3, 0, 0, 0, 0, 0, 0],
+            "low": [0, 0, 0, 0, 0, 0, 0],
             "ending": 3,
             "best": 3,
             "bestLo": 0,
@@ -32393,6 +32404,7 @@
             "start": -1,
             "lowAt": 0,
             "pre": [3, -1, 0, 0, 0, 0, 0],
+            "low": [0, 0, 0, 0, 0, 0, 0],
             "ending": 0,
             "best": 3,
             "bestLo": 0,
@@ -32415,6 +32427,7 @@
             "start": 0,
             "lowAt": 0,
             "pre": [3, -1, 0, 0, 0, 0, 0],
+            "low": [0, 0, 0, 0, 0, 0, 0],
             "ending": -1,
             "best": 3,
             "bestLo": 0,
@@ -32437,6 +32450,7 @@
             "start": 0,
             "lowAt": 2,
             "pre": [3, -1, 0, 0, 0, 0, 0],
+            "low": [0, 0, 0, 0, 0, 0, 0],
             "ending": -1,
             "best": 3,
             "bestLo": 0,
@@ -32459,6 +32473,7 @@
             "start": -1,
             "lowAt": 2,
             "pre": [3, -1, 1, 0, 0, 0, 0],
+            "low": [0, 0, 0, 0, 0, 0, 0],
             "ending": 0,
             "best": 3,
             "bestLo": 0,
@@ -32481,6 +32496,7 @@
             "start": 2,
             "lowAt": 2,
             "pre": [3, -1, 1, 0, 0, 0, 0],
+            "low": [0, 0, -1, 0, 0, 0, 0],
             "ending": 2,
             "best": 3,
             "bestLo": 0,
@@ -32503,6 +32519,7 @@
             "start": 2,
             "lowAt": 2,
             "pre": [3, -1, 1, 0, 0, 0, 0],
+            "low": [0, 0, -1, 0, 0, 0, 0],
             "ending": 2,
             "best": 3,
             "bestLo": 0,
@@ -32525,6 +32542,7 @@
             "start": -1,
             "lowAt": 2,
             "pre": [3, -1, 1, 0, 0, 0, 0],
+            "low": [0, 0, -1, 0, 0, 0, 0],
             "ending": 0,
             "best": 3,
             "bestLo": 0,
@@ -32547,6 +32565,7 @@
             "start": 2,
             "lowAt": 2,
             "pre": [3, -1, 1, 0, 0, 0, 0],
+            "low": [0, 0, -1, -1, 0, 0, 0],
             "ending": 1,
             "best": 3,
             "bestLo": 0,
@@ -32569,6 +32588,7 @@
             "start": 2,
             "lowAt": 2,
             "pre": [3, -1, 1, 0, 0, 0, 0],
+            "low": [0, 0, -1, -1, 0, 0, 0],
             "ending": 1,
             "best": 3,
             "bestLo": 0,
@@ -32591,6 +32611,7 @@
             "start": -1,
             "lowAt": 2,
             "pre": [3, -1, 1, 0, 3, 0, 0],
+            "low": [0, 0, -1, -1, 0, 0, 0],
             "ending": 0,
             "best": 3,
             "bestLo": 0,
@@ -32613,6 +32634,7 @@
             "start": 2,
             "lowAt": 2,
             "pre": [3, -1, 1, 0, 3, 0, 0],
+            "low": [0, 0, -1, -1, -1, 0, 0],
             "ending": 4,
             "best": 4,
             "bestLo": 2,
@@ -32635,6 +32657,7 @@
             "start": 2,
             "lowAt": 2,
             "pre": [3, -1, 1, 0, 3, 0, 0],
+            "low": [0, 0, -1, -1, -1, 0, 0],
             "ending": 4,
             "best": 4,
             "bestLo": 2,
@@ -32657,6 +32680,7 @@
             "start": -1,
             "lowAt": 2,
             "pre": [3, -1, 1, 0, 3, -2, 0],
+            "low": [0, 0, -1, -1, -1, 0, 0],
             "ending": 0,
             "best": 4,
             "bestLo": 2,
@@ -32679,6 +32703,7 @@
             "start": 2,
             "lowAt": 2,
             "pre": [3, -1, 1, 0, 3, -2, 0],
+            "low": [0, 0, -1, -1, -1, -1, 0],
             "ending": -1,
             "best": 4,
             "bestLo": 2,
@@ -32701,6 +32726,7 @@
             "start": 2,
             "lowAt": 6,
             "pre": [3, -1, 1, 0, 3, -2, 0],
+            "low": [0, 0, -1, -1, -1, -1, 0],
             "ending": -1,
             "best": 4,
             "bestLo": 2,
@@ -32723,6 +32749,7 @@
             "start": -1,
             "lowAt": 6,
             "pre": [3, -1, 1, 0, 3, -2, -1],
+            "low": [0, 0, -1, -1, -1, -1, 0],
             "ending": 0,
             "best": 4,
             "bestLo": 2,
@@ -32745,6 +32772,7 @@
             "start": 6,
             "lowAt": 6,
             "pre": [3, -1, 1, 0, 3, -2, -1],
+            "low": [0, 0, -1, -1, -1, -1, -2],
             "ending": 1,
             "best": 4,
             "bestLo": 2,
@@ -32767,6 +32795,7 @@
             "start": 6,
             "lowAt": 6,
             "pre": [3, -1, 1, 0, 3, -2, -1],
+            "low": [0, 0, -1, -1, -1, -1, -2],
             "ending": 1,
             "best": 4,
             "bestLo": 2,
@@ -32789,6 +32818,7 @@
             "start": -1,
             "lowAt": 6,
             "pre": [3, -1, 1, 0, 3, -2, -1],
+            "low": [0, 0, -1, -1, -1, -1, -2],
             "ending": 0,
             "best": 4,
             "bestLo": 2,
@@ -32800,7 +32830,7 @@
             "lowestText": "lowest = −2 (start 6)",
             "bestText": "best = 4 (2..4)",
             "line": 10,
-            "message": "4, as before. Why it is right: for each end j, the best start is the one with the lowest prefix before it, and every end was taken. Cost: 7 steps of one addition and two comparisons: O(n) time, where the last version made 28 additions. Space O(1): prefix and lowest are two numbers. The bars of past prefixes are only drawn, not kept.",
+            "message": "4, as before. Why it is right: for each end j, the best start is the one with the lowest prefix before it, and every end was taken. Cost: 7 steps of one addition and two comparisons: O(n) time, where the last version made 28 additions. Space O(1): prefix and lowest are two numbers. The past prefixes in the chart are only drawn, not kept.",
             "status": "Done"
           }
         ],
@@ -32812,6 +32842,8 @@
             "start": -1,
             "restart": -1,
             "ends": [],
+            "end": [0, 0, 0, 0, 0, 0, 0],
+            "bestAt": [0, 0, 0, 0, 0, 0, 0],
             "prefix": 0,
             "lowest": 0,
             "best": 0,
@@ -32834,6 +32866,8 @@
             "start": -1,
             "restart": -1,
             "ends": [],
+            "end": [0, 0, 0, 0, 0, 0, 0],
+            "bestAt": [0, 0, 0, 0, 0, 0, 0],
             "prefix": 0,
             "lowest": 0,
             "best": 0,
@@ -32856,6 +32890,8 @@
             "start": -1,
             "restart": -1,
             "ends": [],
+            "end": [0, 0, 0, 0, 0, 0, 0],
+            "bestAt": [0, 0, 0, 0, 0, 0, 0],
             "prefix": 0,
             "lowest": 0,
             "best": 0,
@@ -32878,6 +32914,8 @@
             "start": -1,
             "restart": -1,
             "ends": [],
+            "end": [0, 0, 0, 0, 0, 0, 0],
+            "bestAt": [0, 0, 0, 0, 0, 0, 0],
             "prefix": 0,
             "lowest": 0,
             "best": 0,
@@ -32900,6 +32938,8 @@
             "start": -1,
             "restart": -1,
             "ends": [],
+            "end": [0, 0, 0, 0, 0, 0, 0],
+            "bestAt": [0, 0, 0, 0, 0, 0, 0],
             "prefix": 0,
             "lowest": 0,
             "best": 0,
@@ -32922,6 +32962,8 @@
             "start": -1,
             "restart": -1,
             "ends": [],
+            "end": [0, 0, 0, 0, 0, 0, 0],
+            "bestAt": [0, 0, 0, 0, 0, 0, 0],
             "prefix": 0,
             "lowest": 0,
             "best": 3,
@@ -32944,6 +32986,8 @@
             "start": -1,
             "restart": -1,
             "ends": [],
+            "end": [0, 0, 0, 0, 0, 0, 0],
+            "bestAt": [0, 0, 0, 0, 0, 0, 0],
             "prefix": 0,
             "lowest": 0,
             "best": 3,
@@ -32966,6 +33010,8 @@
             "start": 0,
             "restart": 0,
             "ends": [3],
+            "end": [3, 0, 0, 0, 0, 0, 0],
+            "bestAt": [3, 0, 0, 0, 0, 0, 0],
             "prefix": 3,
             "lowest": 0,
             "best": 3,
@@ -32988,6 +33034,8 @@
             "start": 0,
             "restart": 0,
             "ends": [3],
+            "end": [3, 0, 0, 0, 0, 0, 0],
+            "bestAt": [3, 0, 0, 0, 0, 0, 0],
             "prefix": 3,
             "lowest": 0,
             "best": 3,
@@ -33010,6 +33058,8 @@
             "start": 0,
             "restart": 0,
             "ends": [3, -1],
+            "end": [3, -1, 0, 0, 0, 0, 0],
+            "bestAt": [3, 3, 0, 0, 0, 0, 0],
             "prefix": -1,
             "lowest": 0,
             "best": 3,
@@ -33032,6 +33082,8 @@
             "start": 0,
             "restart": 0,
             "ends": [3, -1],
+            "end": [3, -1, 0, 0, 0, 0, 0],
+            "bestAt": [3, 3, 0, 0, 0, 0, 0],
             "prefix": -1,
             "lowest": -1,
             "best": 3,
@@ -33054,6 +33106,8 @@
             "start": 2,
             "restart": 1,
             "ends": [3, -1, 2],
+            "end": [3, -1, 2, 0, 0, 0, 0],
+            "bestAt": [3, 3, 3, 0, 0, 0, 0],
             "prefix": 1,
             "lowest": -1,
             "best": 3,
@@ -33076,6 +33130,8 @@
             "start": 2,
             "restart": 1,
             "ends": [3, -1, 2],
+            "end": [3, -1, 2, 0, 0, 0, 0],
+            "bestAt": [3, 3, 3, 0, 0, 0, 0],
             "prefix": 1,
             "lowest": -1,
             "best": 3,
@@ -33098,6 +33154,8 @@
             "start": 2,
             "restart": 0,
             "ends": [3, -1, 2, 1],
+            "end": [3, -1, 2, 1, 0, 0, 0],
+            "bestAt": [3, 3, 3, 3, 0, 0, 0],
             "prefix": 0,
             "lowest": -1,
             "best": 3,
@@ -33120,6 +33178,8 @@
             "start": 2,
             "restart": 0,
             "ends": [3, -1, 2, 1],
+            "end": [3, -1, 2, 1, 0, 0, 0],
+            "bestAt": [3, 3, 3, 3, 0, 0, 0],
             "prefix": 0,
             "lowest": -1,
             "best": 3,
@@ -33142,6 +33202,8 @@
             "start": 2,
             "restart": 0,
             "ends": [3, -1, 2, 1, 4],
+            "end": [3, -1, 2, 1, 4, 0, 0],
+            "bestAt": [3, 3, 3, 3, 3, 0, 0],
             "prefix": 3,
             "lowest": -1,
             "best": 3,
@@ -33164,6 +33226,8 @@
             "start": 2,
             "restart": 0,
             "ends": [3, -1, 2, 1, 4],
+            "end": [3, -1, 2, 1, 4, 0, 0],
+            "bestAt": [3, 3, 3, 3, 4, 0, 0],
             "prefix": 3,
             "lowest": -1,
             "best": 4,
@@ -33186,6 +33250,8 @@
             "start": 2,
             "restart": 0,
             "ends": [3, -1, 2, 1, 4, -1],
+            "end": [3, -1, 2, 1, 4, -1, 0],
+            "bestAt": [3, 3, 3, 3, 4, 4, 0],
             "prefix": -2,
             "lowest": -1,
             "best": 4,
@@ -33208,6 +33274,8 @@
             "start": 2,
             "restart": 0,
             "ends": [3, -1, 2, 1, 4, -1],
+            "end": [3, -1, 2, 1, 4, -1, 0],
+            "bestAt": [3, 3, 3, 3, 4, 4, 0],
             "prefix": -2,
             "lowest": -2,
             "best": 4,
@@ -33230,6 +33298,8 @@
             "start": 6,
             "restart": 1,
             "ends": [3, -1, 2, 1, 4, -1, 1],
+            "end": [3, -1, 2, 1, 4, -1, 1],
+            "bestAt": [3, 3, 3, 3, 4, 4, 4],
             "prefix": -1,
             "lowest": -2,
             "best": 4,
@@ -33252,6 +33322,8 @@
             "start": 6,
             "restart": 1,
             "ends": [3, -1, 2, 1, 4, -1, 1],
+            "end": [3, -1, 2, 1, 4, -1, 1],
+            "bestAt": [3, 3, 3, 3, 4, 4, 4],
             "prefix": -1,
             "lowest": -2,
             "best": 4,
@@ -33274,6 +33346,8 @@
             "start": 6,
             "restart": -1,
             "ends": [3, -1, 2, 1, 4, -1, 1],
+            "end": [3, -1, 2, 1, 4, -1, 1],
+            "bestAt": [3, 3, 3, 3, 4, 4, 4],
             "prefix": -1,
             "lowest": -2,
             "best": 4,
@@ -34224,133 +34298,38 @@
               "textExpr": "dataTable('leap_2', frame, 'keyText')"
             },
             {
-              "id": "zero",
-              "type": "animated_polygon",
-              "vertices": [
-                ["-5.2", "3.6700000000000004", "0"],
-                ["4.300000000000002", "3.6700000000000004", "0"],
-                ["4.300000000000002", "3.73", "0"],
-                ["-5.2", "3.73", "0"]
+              "id": "prefixes",
+              "type": "chart",
+              "origin": [-5.175, 1.95, 0],
+              "size": [9.450000000000001, 3.3],
+              "xDomain": [-0.5, 6.5],
+              "yDomain": [-3, 6],
+              "grid": false,
+              "axes": [
+                {"ticks": 7, "labelExpr": "''"},
+                {"ticks": 4, "title": "sum"}
               ],
-              "color": "#7f93aa",
-              "opacity": 0.9,
-              "thickness": 0.22
-            },
-            {
-              "id": "prefix-0",
-              "type": "animated_polygon",
-              "vertices": [
-                ["-5", "3.7", "0"],
-                ["-4", "3.7", "0"],
-                ["-4", "3.7 + (0 <= dataTable('leap_2', frame, 'j') ? arrayAt(dataTable('leap_2', frame, 'pre'), 0) * 0.35 : 0)", "0"],
-                ["-5", "3.7 + (0 <= dataTable('leap_2', frame, 'j') ? arrayAt(dataTable('leap_2', frame, 'pre'), 0) * 0.35 : 0)", "0"]
+              "hlines": [
+                {"y": 0, "color": "#7f93aa", "width": 1, "opacity": 0.6}
               ],
-              "color": "#b69bea",
-              "opacity": 0.8,
-              "thickness": 0.22
-            },
-            {
-              "id": "prefix-1",
-              "type": "animated_polygon",
-              "vertices": [
-                ["-3.65", "3.7", "0"],
-                ["-2.65", "3.7", "0"],
-                ["-2.65", "3.7 + (1 <= dataTable('leap_2', frame, 'j') ? arrayAt(dataTable('leap_2', frame, 'pre'), 1) * 0.35 : 0)", "0"],
-                ["-3.65", "3.7 + (1 <= dataTable('leap_2', frame, 'j') ? arrayAt(dataTable('leap_2', frame, 'pre'), 1) * 0.35 : 0)", "0"]
+              "series": [
+                {"label": "prefix to k", "color": "#b69bea", "width": 4, "n": 15, "xExpr": "i == 0 ? -0.5 : (((dataTable('leap_2', frame, 'j') < 0 and dataTable('leap_2', frame, 'steps') >= 7) ? 6 : dataTable('leap_2', frame, 'j')) < 0 ? -0.5 : (floor((i - 1) / 2) > ((dataTable('leap_2', frame, 'j') < 0 and dataTable('leap_2', frame, 'steps') >= 7) ? 6 : dataTable('leap_2', frame, 'j')) ? ((dataTable('leap_2', frame, 'j') < 0 and dataTable('leap_2', frame, 'steps') >= 7) ? 6 : dataTable('leap_2', frame, 'j')) + 0.5 : floor((i - 1) / 2) - 0.5 + mod(i - 1, 2)))", "yExpr": "i == 0 ? 0 : (((dataTable('leap_2', frame, 'j') < 0 and dataTable('leap_2', frame, 'steps') >= 7) ? 6 : dataTable('leap_2', frame, 'j')) < 0 ? 0 : arrayAt(dataTable('leap_2', frame, 'pre'), min(floor((i - 1) / 2), ((dataTable('leap_2', frame, 'j') < 0 and dataTable('leap_2', frame, 'steps') >= 7) ? 6 : dataTable('leap_2', frame, 'j')))))"},
+                {"label": "lowest before k", "color": "#f1c65b", "width": 4, "n": 14, "xExpr": "((dataTable('leap_2', frame, 'j') < 0 and dataTable('leap_2', frame, 'steps') >= 7) ? 6 : dataTable('leap_2', frame, 'j')) < 0 ? -0.5 : (floor((i) / 2) > ((dataTable('leap_2', frame, 'j') < 0 and dataTable('leap_2', frame, 'steps') >= 7) ? 6 : dataTable('leap_2', frame, 'j')) ? ((dataTable('leap_2', frame, 'j') < 0 and dataTable('leap_2', frame, 'steps') >= 7) ? 6 : dataTable('leap_2', frame, 'j')) + 0.5 : floor((i) / 2) - 0.5 + mod(i, 2))", "yExpr": "((dataTable('leap_2', frame, 'j') < 0 and dataTable('leap_2', frame, 'steps') >= 7) ? 6 : dataTable('leap_2', frame, 'j')) < 0 ? 0 : (min(floor((i) / 2), ((dataTable('leap_2', frame, 'j') < 0 and dataTable('leap_2', frame, 'steps') >= 7) ? 6 : dataTable('leap_2', frame, 'j'))) < ((dataTable('leap_2', frame, 'j') < 0 and dataTable('leap_2', frame, 'steps') >= 7) ? 6 : dataTable('leap_2', frame, 'j')) or dataTable('leap_2', frame, 'start') >= 0 or (dataTable('leap_2', frame, 'j') < 0 and dataTable('leap_2', frame, 'steps') >= 7)) ? arrayAt(dataTable('leap_2', frame, 'low'), min(floor((i) / 2), ((dataTable('leap_2', frame, 'j') < 0 and dataTable('leap_2', frame, 'steps') >= 7) ? 6 : dataTable('leap_2', frame, 'j')))) : dataTable('leap_2', frame, 'lowest')"}
               ],
-              "color": "#b69bea",
-              "opacity": 0.8,
-              "thickness": 0.22
-            },
-            {
-              "id": "prefix-2",
-              "type": "animated_polygon",
-              "vertices": [
-                ["-2.3", "3.7", "0"],
-                ["-1.2999999999999998", "3.7", "0"],
-                ["-1.2999999999999998", "3.7 + (2 <= dataTable('leap_2', frame, 'j') ? arrayAt(dataTable('leap_2', frame, 'pre'), 2) * 0.35 : 0)", "0"],
-                ["-2.3", "3.7 + (2 <= dataTable('leap_2', frame, 'j') ? arrayAt(dataTable('leap_2', frame, 'pre'), 2) * 0.35 : 0)", "0"]
-              ],
-              "color": "#b69bea",
-              "opacity": 0.8,
-              "thickness": 0.22
-            },
-            {
-              "id": "prefix-3",
-              "type": "animated_polygon",
-              "vertices": [
-                ["-0.9499999999999993", "3.7", "0"],
-                ["0.05000000000000071", "3.7", "0"],
-                ["0.05000000000000071", "3.7 + (3 <= dataTable('leap_2', frame, 'j') ? arrayAt(dataTable('leap_2', frame, 'pre'), 3) * 0.35 : 0)", "0"],
-                ["-0.9499999999999993", "3.7 + (3 <= dataTable('leap_2', frame, 'j') ? arrayAt(dataTable('leap_2', frame, 'pre'), 3) * 0.35 : 0)", "0"]
-              ],
-              "color": "#b69bea",
-              "opacity": 0.8,
-              "thickness": 0.22
-            },
-            {
-              "id": "prefix-4",
-              "type": "animated_polygon",
-              "vertices": [
-                ["0.40000000000000036", "3.7", "0"],
-                ["1.4000000000000004", "3.7", "0"],
-                ["1.4000000000000004", "3.7 + (4 <= dataTable('leap_2', frame, 'j') ? arrayAt(dataTable('leap_2', frame, 'pre'), 4) * 0.35 : 0)", "0"],
-                ["0.40000000000000036", "3.7 + (4 <= dataTable('leap_2', frame, 'j') ? arrayAt(dataTable('leap_2', frame, 'pre'), 4) * 0.35 : 0)", "0"]
-              ],
-              "color": "#b69bea",
-              "opacity": 0.8,
-              "thickness": 0.22
-            },
-            {
-              "id": "prefix-5",
-              "type": "animated_polygon",
-              "vertices": [
-                ["1.75", "3.7", "0"],
-                ["2.75", "3.7", "0"],
-                ["2.75", "3.7 + (5 <= dataTable('leap_2', frame, 'j') ? arrayAt(dataTable('leap_2', frame, 'pre'), 5) * 0.35 : 0)", "0"],
-                ["1.75", "3.7 + (5 <= dataTable('leap_2', frame, 'j') ? arrayAt(dataTable('leap_2', frame, 'pre'), 5) * 0.35 : 0)", "0"]
-              ],
-              "color": "#b69bea",
-              "opacity": 0.8,
-              "thickness": 0.22
-            },
-            {
-              "id": "prefix-6",
-              "type": "animated_polygon",
-              "vertices": [
-                ["3.1000000000000014", "3.7", "0"],
-                ["4.100000000000001", "3.7", "0"],
-                ["4.100000000000001", "3.7 + (6 <= dataTable('leap_2', frame, 'j') ? arrayAt(dataTable('leap_2', frame, 'pre'), 6) * 0.35 : 0)", "0"],
-                ["3.1000000000000014", "3.7 + (6 <= dataTable('leap_2', frame, 'j') ? arrayAt(dataTable('leap_2', frame, 'pre'), 6) * 0.35 : 0)", "0"]
-              ],
-              "color": "#b69bea",
-              "opacity": 0.8,
-              "thickness": 0.22
-            },
-            {
-              "id": "lowest-line",
-              "type": "animated_polygon",
-              "color": "#f1c65b",
-              "opacity": 0.95,
-              "thickness": 0.32,
-              "vertices": [
-                ["-5.15", "3.7 + dataTable('leap_2', frame, 'lowest') * 0.35 - 0.07", "0"],
-                ["(dataTable('leap_2', frame, 'j') >= 0 ? -3.85 + dataTable('leap_2', frame, 'j') * 1.35 : -5.15)", "3.7 + dataTable('leap_2', frame, 'lowest') * 0.35 - 0.07", "0"],
-                ["(dataTable('leap_2', frame, 'j') >= 0 ? -3.85 + dataTable('leap_2', frame, 'j') * 1.35 : -5.15)", "3.7 + dataTable('leap_2', frame, 'lowest') * 0.35 + 0.07", "0"],
-                ["-5.15", "3.7 + dataTable('leap_2', frame, 'lowest') * 0.35 + 0.07", "0"]
+              "intervals": [
+                {"label": "prefix − lowest", "color": "#77bfae", "opacity": 0.35, "countExpr": "0"}
               ]
             },
             {
-              "id": "rise",
+              "id": "gap",
               "type": "animated_polygon",
-              "color": "#f1c65b",
-              "opacity": 0.9,
-              "thickness": 0.34,
+              "color": "#77bfae",
+              "opacity": 0.35,
               "vertices": [
-                ["-3.95 + dataTable('leap_2', frame, 'j') * 1.35", "3.7 + (dataTable('leap_2', frame, 'start') >= 0 ? (dataTable('leap_2', frame, 'prefix') - dataTable('leap_2', frame, 'ending')) * 0.35 : 0)", "0"],
-                ["-3.75 + dataTable('leap_2', frame, 'j') * 1.35", "3.7 + (dataTable('leap_2', frame, 'start') >= 0 ? (dataTable('leap_2', frame, 'prefix') - dataTable('leap_2', frame, 'ending')) * 0.35 : 0)", "0"],
-                ["-3.75 + dataTable('leap_2', frame, 'j') * 1.35", "3.7 + (dataTable('leap_2', frame, 'start') >= 0 ? dataTable('leap_2', frame, 'prefix') * 0.35 : 0)", "0"],
-                ["-3.95 + dataTable('leap_2', frame, 'j') * 1.35", "3.7 + (dataTable('leap_2', frame, 'start') >= 0 ? dataTable('leap_2', frame, 'prefix') * 0.35 : 0)", "0"]
+                ["-4.5 + (((dataTable('leap_2', frame, 'j') < 0 and dataTable('leap_2', frame, 'steps') >= 7) ? dataTable('leap_2', frame, 'bestHi') : max(dataTable('leap_2', frame, 'j'), 0))) * 1.35 - 0.605", "min(min((1.95 + (((dataTable('leap_2', frame, 'j') < 0 and not (dataTable('leap_2', frame, 'j') < 0 and dataTable('leap_2', frame, 'steps') >= 7)) ? 0 : ((dataTable('leap_2', frame, 'start') >= 0 or (dataTable('leap_2', frame, 'j') < 0 and dataTable('leap_2', frame, 'steps') >= 7)) ? arrayAt(dataTable('leap_2', frame, 'low'), ((dataTable('leap_2', frame, 'j') < 0 and dataTable('leap_2', frame, 'steps') >= 7) ? dataTable('leap_2', frame, 'bestHi') : max(dataTable('leap_2', frame, 'j'), 0))) : dataTable('leap_2', frame, 'lowest'))) - (-3)) * 0.36666666666666664), (1.95 + (((dataTable('leap_2', frame, 'j') < 0 and not (dataTable('leap_2', frame, 'j') < 0 and dataTable('leap_2', frame, 'steps') >= 7)) ? 0 : arrayAt(dataTable('leap_2', frame, 'pre'), ((dataTable('leap_2', frame, 'j') < 0 and dataTable('leap_2', frame, 'steps') >= 7) ? dataTable('leap_2', frame, 'bestHi') : max(dataTable('leap_2', frame, 'j'), 0)))) - (-3)) * 0.36666666666666664)) + 0.07, (((1.95 + (((dataTable('leap_2', frame, 'j') < 0 and not (dataTable('leap_2', frame, 'j') < 0 and dataTable('leap_2', frame, 'steps') >= 7)) ? 0 : ((dataTable('leap_2', frame, 'start') >= 0 or (dataTable('leap_2', frame, 'j') < 0 and dataTable('leap_2', frame, 'steps') >= 7)) ? arrayAt(dataTable('leap_2', frame, 'low'), ((dataTable('leap_2', frame, 'j') < 0 and dataTable('leap_2', frame, 'steps') >= 7) ? dataTable('leap_2', frame, 'bestHi') : max(dataTable('leap_2', frame, 'j'), 0))) : dataTable('leap_2', frame, 'lowest'))) - (-3)) * 0.36666666666666664)) + ((1.95 + (((dataTable('leap_2', frame, 'j') < 0 and not (dataTable('leap_2', frame, 'j') < 0 and dataTable('leap_2', frame, 'steps') >= 7)) ? 0 : arrayAt(dataTable('leap_2', frame, 'pre'), ((dataTable('leap_2', frame, 'j') < 0 and dataTable('leap_2', frame, 'steps') >= 7) ? dataTable('leap_2', frame, 'bestHi') : max(dataTable('leap_2', frame, 'j'), 0)))) - (-3)) * 0.36666666666666664))) / 2)", "0.01"],
+                ["-4.5 + (((dataTable('leap_2', frame, 'j') < 0 and dataTable('leap_2', frame, 'steps') >= 7) ? dataTable('leap_2', frame, 'bestHi') : max(dataTable('leap_2', frame, 'j'), 0))) * 1.35 + 0.605", "min(min((1.95 + (((dataTable('leap_2', frame, 'j') < 0 and not (dataTable('leap_2', frame, 'j') < 0 and dataTable('leap_2', frame, 'steps') >= 7)) ? 0 : ((dataTable('leap_2', frame, 'start') >= 0 or (dataTable('leap_2', frame, 'j') < 0 and dataTable('leap_2', frame, 'steps') >= 7)) ? arrayAt(dataTable('leap_2', frame, 'low'), ((dataTable('leap_2', frame, 'j') < 0 and dataTable('leap_2', frame, 'steps') >= 7) ? dataTable('leap_2', frame, 'bestHi') : max(dataTable('leap_2', frame, 'j'), 0))) : dataTable('leap_2', frame, 'lowest'))) - (-3)) * 0.36666666666666664), (1.95 + (((dataTable('leap_2', frame, 'j') < 0 and not (dataTable('leap_2', frame, 'j') < 0 and dataTable('leap_2', frame, 'steps') >= 7)) ? 0 : arrayAt(dataTable('leap_2', frame, 'pre'), ((dataTable('leap_2', frame, 'j') < 0 and dataTable('leap_2', frame, 'steps') >= 7) ? dataTable('leap_2', frame, 'bestHi') : max(dataTable('leap_2', frame, 'j'), 0)))) - (-3)) * 0.36666666666666664)) + 0.07, (((1.95 + (((dataTable('leap_2', frame, 'j') < 0 and not (dataTable('leap_2', frame, 'j') < 0 and dataTable('leap_2', frame, 'steps') >= 7)) ? 0 : ((dataTable('leap_2', frame, 'start') >= 0 or (dataTable('leap_2', frame, 'j') < 0 and dataTable('leap_2', frame, 'steps') >= 7)) ? arrayAt(dataTable('leap_2', frame, 'low'), ((dataTable('leap_2', frame, 'j') < 0 and dataTable('leap_2', frame, 'steps') >= 7) ? dataTable('leap_2', frame, 'bestHi') : max(dataTable('leap_2', frame, 'j'), 0))) : dataTable('leap_2', frame, 'lowest'))) - (-3)) * 0.36666666666666664)) + ((1.95 + (((dataTable('leap_2', frame, 'j') < 0 and not (dataTable('leap_2', frame, 'j') < 0 and dataTable('leap_2', frame, 'steps') >= 7)) ? 0 : arrayAt(dataTable('leap_2', frame, 'pre'), ((dataTable('leap_2', frame, 'j') < 0 and dataTable('leap_2', frame, 'steps') >= 7) ? dataTable('leap_2', frame, 'bestHi') : max(dataTable('leap_2', frame, 'j'), 0)))) - (-3)) * 0.36666666666666664))) / 2)", "0.01"],
+                ["-4.5 + (((dataTable('leap_2', frame, 'j') < 0 and dataTable('leap_2', frame, 'steps') >= 7) ? dataTable('leap_2', frame, 'bestHi') : max(dataTable('leap_2', frame, 'j'), 0))) * 1.35 + 0.605", "max(max((1.95 + (((dataTable('leap_2', frame, 'j') < 0 and not (dataTable('leap_2', frame, 'j') < 0 and dataTable('leap_2', frame, 'steps') >= 7)) ? 0 : ((dataTable('leap_2', frame, 'start') >= 0 or (dataTable('leap_2', frame, 'j') < 0 and dataTable('leap_2', frame, 'steps') >= 7)) ? arrayAt(dataTable('leap_2', frame, 'low'), ((dataTable('leap_2', frame, 'j') < 0 and dataTable('leap_2', frame, 'steps') >= 7) ? dataTable('leap_2', frame, 'bestHi') : max(dataTable('leap_2', frame, 'j'), 0))) : dataTable('leap_2', frame, 'lowest'))) - (-3)) * 0.36666666666666664), (1.95 + (((dataTable('leap_2', frame, 'j') < 0 and not (dataTable('leap_2', frame, 'j') < 0 and dataTable('leap_2', frame, 'steps') >= 7)) ? 0 : arrayAt(dataTable('leap_2', frame, 'pre'), ((dataTable('leap_2', frame, 'j') < 0 and dataTable('leap_2', frame, 'steps') >= 7) ? dataTable('leap_2', frame, 'bestHi') : max(dataTable('leap_2', frame, 'j'), 0)))) - (-3)) * 0.36666666666666664)) - 0.07, (((1.95 + (((dataTable('leap_2', frame, 'j') < 0 and not (dataTable('leap_2', frame, 'j') < 0 and dataTable('leap_2', frame, 'steps') >= 7)) ? 0 : ((dataTable('leap_2', frame, 'start') >= 0 or (dataTable('leap_2', frame, 'j') < 0 and dataTable('leap_2', frame, 'steps') >= 7)) ? arrayAt(dataTable('leap_2', frame, 'low'), ((dataTable('leap_2', frame, 'j') < 0 and dataTable('leap_2', frame, 'steps') >= 7) ? dataTable('leap_2', frame, 'bestHi') : max(dataTable('leap_2', frame, 'j'), 0))) : dataTable('leap_2', frame, 'lowest'))) - (-3)) * 0.36666666666666664)) + ((1.95 + (((dataTable('leap_2', frame, 'j') < 0 and not (dataTable('leap_2', frame, 'j') < 0 and dataTable('leap_2', frame, 'steps') >= 7)) ? 0 : arrayAt(dataTable('leap_2', frame, 'pre'), ((dataTable('leap_2', frame, 'j') < 0 and dataTable('leap_2', frame, 'steps') >= 7) ? dataTable('leap_2', frame, 'bestHi') : max(dataTable('leap_2', frame, 'j'), 0)))) - (-3)) * 0.36666666666666664))) / 2)", "0.01"],
+                ["-4.5 + (((dataTable('leap_2', frame, 'j') < 0 and dataTable('leap_2', frame, 'steps') >= 7) ? dataTable('leap_2', frame, 'bestHi') : max(dataTable('leap_2', frame, 'j'), 0))) * 1.35 - 0.605", "max(max((1.95 + (((dataTable('leap_2', frame, 'j') < 0 and not (dataTable('leap_2', frame, 'j') < 0 and dataTable('leap_2', frame, 'steps') >= 7)) ? 0 : ((dataTable('leap_2', frame, 'start') >= 0 or (dataTable('leap_2', frame, 'j') < 0 and dataTable('leap_2', frame, 'steps') >= 7)) ? arrayAt(dataTable('leap_2', frame, 'low'), ((dataTable('leap_2', frame, 'j') < 0 and dataTable('leap_2', frame, 'steps') >= 7) ? dataTable('leap_2', frame, 'bestHi') : max(dataTable('leap_2', frame, 'j'), 0))) : dataTable('leap_2', frame, 'lowest'))) - (-3)) * 0.36666666666666664), (1.95 + (((dataTable('leap_2', frame, 'j') < 0 and not (dataTable('leap_2', frame, 'j') < 0 and dataTable('leap_2', frame, 'steps') >= 7)) ? 0 : arrayAt(dataTable('leap_2', frame, 'pre'), ((dataTable('leap_2', frame, 'j') < 0 and dataTable('leap_2', frame, 'steps') >= 7) ? dataTable('leap_2', frame, 'bestHi') : max(dataTable('leap_2', frame, 'j'), 0)))) - (-3)) * 0.36666666666666664)) - 0.07, (((1.95 + (((dataTable('leap_2', frame, 'j') < 0 and not (dataTable('leap_2', frame, 'j') < 0 and dataTable('leap_2', frame, 'steps') >= 7)) ? 0 : ((dataTable('leap_2', frame, 'start') >= 0 or (dataTable('leap_2', frame, 'j') < 0 and dataTable('leap_2', frame, 'steps') >= 7)) ? arrayAt(dataTable('leap_2', frame, 'low'), ((dataTable('leap_2', frame, 'j') < 0 and dataTable('leap_2', frame, 'steps') >= 7) ? dataTable('leap_2', frame, 'bestHi') : max(dataTable('leap_2', frame, 'j'), 0))) : dataTable('leap_2', frame, 'lowest'))) - (-3)) * 0.36666666666666664)) + ((1.95 + (((dataTable('leap_2', frame, 'j') < 0 and not (dataTable('leap_2', frame, 'j') < 0 and dataTable('leap_2', frame, 'steps') >= 7)) ? 0 : arrayAt(dataTable('leap_2', frame, 'pre'), ((dataTable('leap_2', frame, 'j') < 0 and dataTable('leap_2', frame, 'steps') >= 7) ? dataTable('leap_2', frame, 'bestHi') : max(dataTable('leap_2', frame, 'j'), 0)))) - (-3)) * 0.36666666666666664))) / 2)", "0.01"]
               ]
             },
             {
@@ -34424,199 +34403,196 @@
               "textExpr": "dataTable('leap_3', frame, 'keyText')"
             },
             {
-              "id": "zero",
-              "type": "animated_polygon",
-              "vertices": [
-                ["-5.2", "3.6700000000000004", "0"],
-                ["4.300000000000002", "3.6700000000000004", "0"],
-                ["4.300000000000002", "3.73", "0"],
-                ["-5.2", "3.73", "0"]
+              "id": "endings",
+              "type": "chart",
+              "origin": [-5.175, 1.95, 0],
+              "size": [9.450000000000001, 3.3],
+              "xDomain": [-0.5, 6.5],
+              "yDomain": [-3, 6],
+              "grid": false,
+              "axes": [
+                {"ticks": 7, "labelExpr": "''"},
+                {"ticks": 4, "title": "sum"}
               ],
-              "color": "#7f93aa",
-              "opacity": 0.9,
-              "thickness": 0.22
+              "hlines": [
+                {"y": 0, "color": "#7f93aa", "width": 1, "opacity": 0.6}
+              ],
+              "series": [
+                {"label": "ending at k", "color": "#b69bea", "width": 4, "n": 14, "xExpr": "((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) ? 6 : dataTable('leap_3', frame, 'j')) < 0 ? -0.5 : (floor((i) / 2) > ((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) ? 6 : dataTable('leap_3', frame, 'j')) ? ((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) ? 6 : dataTable('leap_3', frame, 'j')) + 0.5 : floor((i) / 2) - 0.5 + mod(i, 2))", "yExpr": "((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) ? 6 : dataTable('leap_3', frame, 'j')) < 0 ? 0 : arrayAt(dataTable('leap_3', frame, 'end'), min(floor((i) / 2), ((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) ? 6 : dataTable('leap_3', frame, 'j'))))"},
+                {"label": "best so far", "color": "#f1c65b", "width": 4, "n": 14, "xExpr": "((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) ? 6 : dataTable('leap_3', frame, 'j')) < 0 ? -0.5 : (floor((i) / 2) > ((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) ? 6 : dataTable('leap_3', frame, 'j')) ? ((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) ? 6 : dataTable('leap_3', frame, 'j')) + 0.5 : floor((i) / 2) - 0.5 + mod(i, 2))", "yExpr": "((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) ? 6 : dataTable('leap_3', frame, 'j')) < 0 ? 0 : arrayAt(dataTable('leap_3', frame, 'bestAt'), min(floor((i) / 2), ((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) ? 6 : dataTable('leap_3', frame, 'j'))))"}
+              ],
+              "intervals": [
+                {"label": "ending ≥ 0", "color": "#77bfae", "opacity": 0.35, "countExpr": "0"},
+                {"label": "ending < 0", "color": "#e67db0", "opacity": 0.35, "countExpr": "0"}
+              ]
             },
             {
-              "id": "bar-0",
+              "id": "end-up-0",
               "type": "animated_polygon",
-              "vertices": [
-                ["-5", "3.7", "0"],
-                ["-4", "3.7", "0"],
-                ["-4", "4.75", "0"],
-                ["-5", "4.75", "0"]
-              ],
               "color": "#77bfae",
-              "opacity": 0.22,
-              "thickness": 0.22
+              "opacity": 0.35,
+              "vertices": [
+                ["-5.1049999999999995", "min(min((1.95 + ((0) - (-3)) * 0.36666666666666664), (1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 0 <= dataTable('leap_3', frame, 'j'))) ? max(arrayAt(dataTable('leap_3', frame, 'end'), 0), 0) : 0)) - (-3)) * 0.36666666666666664)) + 0.07, (((1.95 + ((0) - (-3)) * 0.36666666666666664)) + ((1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 0 <= dataTable('leap_3', frame, 'j'))) ? max(arrayAt(dataTable('leap_3', frame, 'end'), 0), 0) : 0)) - (-3)) * 0.36666666666666664))) / 2)", "0.01"],
+                ["-3.895", "min(min((1.95 + ((0) - (-3)) * 0.36666666666666664), (1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 0 <= dataTable('leap_3', frame, 'j'))) ? max(arrayAt(dataTable('leap_3', frame, 'end'), 0), 0) : 0)) - (-3)) * 0.36666666666666664)) + 0.07, (((1.95 + ((0) - (-3)) * 0.36666666666666664)) + ((1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 0 <= dataTable('leap_3', frame, 'j'))) ? max(arrayAt(dataTable('leap_3', frame, 'end'), 0), 0) : 0)) - (-3)) * 0.36666666666666664))) / 2)", "0.01"],
+                ["-3.895", "max(max((1.95 + ((0) - (-3)) * 0.36666666666666664), (1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 0 <= dataTable('leap_3', frame, 'j'))) ? max(arrayAt(dataTable('leap_3', frame, 'end'), 0), 0) : 0)) - (-3)) * 0.36666666666666664)) - 0.07, (((1.95 + ((0) - (-3)) * 0.36666666666666664)) + ((1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 0 <= dataTable('leap_3', frame, 'j'))) ? max(arrayAt(dataTable('leap_3', frame, 'end'), 0), 0) : 0)) - (-3)) * 0.36666666666666664))) / 2)", "0.01"],
+                ["-5.1049999999999995", "max(max((1.95 + ((0) - (-3)) * 0.36666666666666664), (1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 0 <= dataTable('leap_3', frame, 'j'))) ? max(arrayAt(dataTable('leap_3', frame, 'end'), 0), 0) : 0)) - (-3)) * 0.36666666666666664)) - 0.07, (((1.95 + ((0) - (-3)) * 0.36666666666666664)) + ((1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 0 <= dataTable('leap_3', frame, 'j'))) ? max(arrayAt(dataTable('leap_3', frame, 'end'), 0), 0) : 0)) - (-3)) * 0.36666666666666664))) / 2)", "0.01"]
+              ]
             },
             {
-              "id": "bar-on-0",
+              "id": "end-down-0",
               "type": "animated_polygon",
-              "vertices": [
-                ["-5", "3.7", "0"],
-                ["-4", "3.7", "0"],
-                ["-4", "3.7 + ((dataTable('leap_3', frame, 'start') >= 0 and 0 >= dataTable('leap_3', frame, 'start') and 0 <= dataTable('leap_3', frame, 'j')) ? 1.0499999999999998 : 0)", "0"],
-                ["-5", "3.7 + ((dataTable('leap_3', frame, 'start') >= 0 and 0 >= dataTable('leap_3', frame, 'start') and 0 <= dataTable('leap_3', frame, 'j')) ? 1.0499999999999998 : 0)", "0"]
-              ],
-              "color": "#77bfae",
-              "opacity": 0.95,
-              "thickness": 0.26
-            },
-            {
-              "id": "bar-1",
-              "type": "animated_polygon",
-              "vertices": [
-                ["-3.65", "3.7", "0"],
-                ["-2.65", "3.7", "0"],
-                ["-2.65", "2.3000000000000003", "0"],
-                ["-3.65", "2.3000000000000003", "0"]
-              ],
               "color": "#e67db0",
-              "opacity": 0.22,
-              "thickness": 0.22
+              "opacity": 0.35,
+              "vertices": [
+                ["-5.1049999999999995", "min(min((1.95 + ((0) - (-3)) * 0.36666666666666664), (1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 0 <= dataTable('leap_3', frame, 'j'))) ? min(arrayAt(dataTable('leap_3', frame, 'end'), 0), 0) : 0)) - (-3)) * 0.36666666666666664)) + 0.07, (((1.95 + ((0) - (-3)) * 0.36666666666666664)) + ((1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 0 <= dataTable('leap_3', frame, 'j'))) ? min(arrayAt(dataTable('leap_3', frame, 'end'), 0), 0) : 0)) - (-3)) * 0.36666666666666664))) / 2)", "0.01"],
+                ["-3.895", "min(min((1.95 + ((0) - (-3)) * 0.36666666666666664), (1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 0 <= dataTable('leap_3', frame, 'j'))) ? min(arrayAt(dataTable('leap_3', frame, 'end'), 0), 0) : 0)) - (-3)) * 0.36666666666666664)) + 0.07, (((1.95 + ((0) - (-3)) * 0.36666666666666664)) + ((1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 0 <= dataTable('leap_3', frame, 'j'))) ? min(arrayAt(dataTable('leap_3', frame, 'end'), 0), 0) : 0)) - (-3)) * 0.36666666666666664))) / 2)", "0.01"],
+                ["-3.895", "max(max((1.95 + ((0) - (-3)) * 0.36666666666666664), (1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 0 <= dataTable('leap_3', frame, 'j'))) ? min(arrayAt(dataTable('leap_3', frame, 'end'), 0), 0) : 0)) - (-3)) * 0.36666666666666664)) - 0.07, (((1.95 + ((0) - (-3)) * 0.36666666666666664)) + ((1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 0 <= dataTable('leap_3', frame, 'j'))) ? min(arrayAt(dataTable('leap_3', frame, 'end'), 0), 0) : 0)) - (-3)) * 0.36666666666666664))) / 2)", "0.01"],
+                ["-5.1049999999999995", "max(max((1.95 + ((0) - (-3)) * 0.36666666666666664), (1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 0 <= dataTable('leap_3', frame, 'j'))) ? min(arrayAt(dataTable('leap_3', frame, 'end'), 0), 0) : 0)) - (-3)) * 0.36666666666666664)) - 0.07, (((1.95 + ((0) - (-3)) * 0.36666666666666664)) + ((1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 0 <= dataTable('leap_3', frame, 'j'))) ? min(arrayAt(dataTable('leap_3', frame, 'end'), 0), 0) : 0)) - (-3)) * 0.36666666666666664))) / 2)", "0.01"]
+              ]
             },
             {
-              "id": "bar-on-1",
+              "id": "end-up-1",
               "type": "animated_polygon",
+              "color": "#77bfae",
+              "opacity": 0.35,
               "vertices": [
-                ["-3.65", "3.7", "0"],
-                ["-2.65", "3.7", "0"],
-                ["-2.65", "3.7 + ((dataTable('leap_3', frame, 'start') >= 0 and 1 >= dataTable('leap_3', frame, 'start') and 1 <= dataTable('leap_3', frame, 'j')) ? -1.4 : 0)", "0"],
-                ["-3.65", "3.7 + ((dataTable('leap_3', frame, 'start') >= 0 and 1 >= dataTable('leap_3', frame, 'start') and 1 <= dataTable('leap_3', frame, 'j')) ? -1.4 : 0)", "0"]
-              ],
+                ["-3.7550000000000003", "min(min((1.95 + ((0) - (-3)) * 0.36666666666666664), (1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 1 <= dataTable('leap_3', frame, 'j'))) ? max(arrayAt(dataTable('leap_3', frame, 'end'), 1), 0) : 0)) - (-3)) * 0.36666666666666664)) + 0.07, (((1.95 + ((0) - (-3)) * 0.36666666666666664)) + ((1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 1 <= dataTable('leap_3', frame, 'j'))) ? max(arrayAt(dataTable('leap_3', frame, 'end'), 1), 0) : 0)) - (-3)) * 0.36666666666666664))) / 2)", "0.01"],
+                ["-2.5449999999999995", "min(min((1.95 + ((0) - (-3)) * 0.36666666666666664), (1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 1 <= dataTable('leap_3', frame, 'j'))) ? max(arrayAt(dataTable('leap_3', frame, 'end'), 1), 0) : 0)) - (-3)) * 0.36666666666666664)) + 0.07, (((1.95 + ((0) - (-3)) * 0.36666666666666664)) + ((1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 1 <= dataTable('leap_3', frame, 'j'))) ? max(arrayAt(dataTable('leap_3', frame, 'end'), 1), 0) : 0)) - (-3)) * 0.36666666666666664))) / 2)", "0.01"],
+                ["-2.5449999999999995", "max(max((1.95 + ((0) - (-3)) * 0.36666666666666664), (1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 1 <= dataTable('leap_3', frame, 'j'))) ? max(arrayAt(dataTable('leap_3', frame, 'end'), 1), 0) : 0)) - (-3)) * 0.36666666666666664)) - 0.07, (((1.95 + ((0) - (-3)) * 0.36666666666666664)) + ((1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 1 <= dataTable('leap_3', frame, 'j'))) ? max(arrayAt(dataTable('leap_3', frame, 'end'), 1), 0) : 0)) - (-3)) * 0.36666666666666664))) / 2)", "0.01"],
+                ["-3.7550000000000003", "max(max((1.95 + ((0) - (-3)) * 0.36666666666666664), (1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 1 <= dataTable('leap_3', frame, 'j'))) ? max(arrayAt(dataTable('leap_3', frame, 'end'), 1), 0) : 0)) - (-3)) * 0.36666666666666664)) - 0.07, (((1.95 + ((0) - (-3)) * 0.36666666666666664)) + ((1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 1 <= dataTable('leap_3', frame, 'j'))) ? max(arrayAt(dataTable('leap_3', frame, 'end'), 1), 0) : 0)) - (-3)) * 0.36666666666666664))) / 2)", "0.01"]
+              ]
+            },
+            {
+              "id": "end-down-1",
+              "type": "animated_polygon",
               "color": "#e67db0",
-              "opacity": 0.95,
-              "thickness": 0.26
+              "opacity": 0.35,
+              "vertices": [
+                ["-3.7550000000000003", "min(min((1.95 + ((0) - (-3)) * 0.36666666666666664), (1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 1 <= dataTable('leap_3', frame, 'j'))) ? min(arrayAt(dataTable('leap_3', frame, 'end'), 1), 0) : 0)) - (-3)) * 0.36666666666666664)) + 0.07, (((1.95 + ((0) - (-3)) * 0.36666666666666664)) + ((1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 1 <= dataTable('leap_3', frame, 'j'))) ? min(arrayAt(dataTable('leap_3', frame, 'end'), 1), 0) : 0)) - (-3)) * 0.36666666666666664))) / 2)", "0.01"],
+                ["-2.5449999999999995", "min(min((1.95 + ((0) - (-3)) * 0.36666666666666664), (1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 1 <= dataTable('leap_3', frame, 'j'))) ? min(arrayAt(dataTable('leap_3', frame, 'end'), 1), 0) : 0)) - (-3)) * 0.36666666666666664)) + 0.07, (((1.95 + ((0) - (-3)) * 0.36666666666666664)) + ((1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 1 <= dataTable('leap_3', frame, 'j'))) ? min(arrayAt(dataTable('leap_3', frame, 'end'), 1), 0) : 0)) - (-3)) * 0.36666666666666664))) / 2)", "0.01"],
+                ["-2.5449999999999995", "max(max((1.95 + ((0) - (-3)) * 0.36666666666666664), (1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 1 <= dataTable('leap_3', frame, 'j'))) ? min(arrayAt(dataTable('leap_3', frame, 'end'), 1), 0) : 0)) - (-3)) * 0.36666666666666664)) - 0.07, (((1.95 + ((0) - (-3)) * 0.36666666666666664)) + ((1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 1 <= dataTable('leap_3', frame, 'j'))) ? min(arrayAt(dataTable('leap_3', frame, 'end'), 1), 0) : 0)) - (-3)) * 0.36666666666666664))) / 2)", "0.01"],
+                ["-3.7550000000000003", "max(max((1.95 + ((0) - (-3)) * 0.36666666666666664), (1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 1 <= dataTable('leap_3', frame, 'j'))) ? min(arrayAt(dataTable('leap_3', frame, 'end'), 1), 0) : 0)) - (-3)) * 0.36666666666666664)) - 0.07, (((1.95 + ((0) - (-3)) * 0.36666666666666664)) + ((1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 1 <= dataTable('leap_3', frame, 'j'))) ? min(arrayAt(dataTable('leap_3', frame, 'end'), 1), 0) : 0)) - (-3)) * 0.36666666666666664))) / 2)", "0.01"]
+              ]
             },
             {
-              "id": "bar-2",
+              "id": "end-up-2",
               "type": "animated_polygon",
-              "vertices": [
-                ["-2.3", "3.7", "0"],
-                ["-1.2999999999999998", "3.7", "0"],
-                ["-1.2999999999999998", "4.4", "0"],
-                ["-2.3", "4.4", "0"]
-              ],
               "color": "#77bfae",
-              "opacity": 0.22,
-              "thickness": 0.22
+              "opacity": 0.35,
+              "vertices": [
+                ["-2.405", "min(min((1.95 + ((0) - (-3)) * 0.36666666666666664), (1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 2 <= dataTable('leap_3', frame, 'j'))) ? max(arrayAt(dataTable('leap_3', frame, 'end'), 2), 0) : 0)) - (-3)) * 0.36666666666666664)) + 0.07, (((1.95 + ((0) - (-3)) * 0.36666666666666664)) + ((1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 2 <= dataTable('leap_3', frame, 'j'))) ? max(arrayAt(dataTable('leap_3', frame, 'end'), 2), 0) : 0)) - (-3)) * 0.36666666666666664))) / 2)", "0.01"],
+                ["-1.1949999999999998", "min(min((1.95 + ((0) - (-3)) * 0.36666666666666664), (1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 2 <= dataTable('leap_3', frame, 'j'))) ? max(arrayAt(dataTable('leap_3', frame, 'end'), 2), 0) : 0)) - (-3)) * 0.36666666666666664)) + 0.07, (((1.95 + ((0) - (-3)) * 0.36666666666666664)) + ((1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 2 <= dataTable('leap_3', frame, 'j'))) ? max(arrayAt(dataTable('leap_3', frame, 'end'), 2), 0) : 0)) - (-3)) * 0.36666666666666664))) / 2)", "0.01"],
+                ["-1.1949999999999998", "max(max((1.95 + ((0) - (-3)) * 0.36666666666666664), (1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 2 <= dataTable('leap_3', frame, 'j'))) ? max(arrayAt(dataTable('leap_3', frame, 'end'), 2), 0) : 0)) - (-3)) * 0.36666666666666664)) - 0.07, (((1.95 + ((0) - (-3)) * 0.36666666666666664)) + ((1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 2 <= dataTable('leap_3', frame, 'j'))) ? max(arrayAt(dataTable('leap_3', frame, 'end'), 2), 0) : 0)) - (-3)) * 0.36666666666666664))) / 2)", "0.01"],
+                ["-2.405", "max(max((1.95 + ((0) - (-3)) * 0.36666666666666664), (1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 2 <= dataTable('leap_3', frame, 'j'))) ? max(arrayAt(dataTable('leap_3', frame, 'end'), 2), 0) : 0)) - (-3)) * 0.36666666666666664)) - 0.07, (((1.95 + ((0) - (-3)) * 0.36666666666666664)) + ((1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 2 <= dataTable('leap_3', frame, 'j'))) ? max(arrayAt(dataTable('leap_3', frame, 'end'), 2), 0) : 0)) - (-3)) * 0.36666666666666664))) / 2)", "0.01"]
+              ]
             },
             {
-              "id": "bar-on-2",
+              "id": "end-down-2",
               "type": "animated_polygon",
-              "vertices": [
-                ["-2.3", "3.7", "0"],
-                ["-1.2999999999999998", "3.7", "0"],
-                ["-1.2999999999999998", "3.7 + ((dataTable('leap_3', frame, 'start') >= 0 and 2 >= dataTable('leap_3', frame, 'start') and 2 <= dataTable('leap_3', frame, 'j')) ? 0.7 : 0)", "0"],
-                ["-2.3", "3.7 + ((dataTable('leap_3', frame, 'start') >= 0 and 2 >= dataTable('leap_3', frame, 'start') and 2 <= dataTable('leap_3', frame, 'j')) ? 0.7 : 0)", "0"]
-              ],
-              "color": "#77bfae",
-              "opacity": 0.95,
-              "thickness": 0.26
-            },
-            {
-              "id": "bar-3",
-              "type": "animated_polygon",
-              "vertices": [
-                ["-0.9499999999999993", "3.7", "0"],
-                ["0.05000000000000071", "3.7", "0"],
-                ["0.05000000000000071", "3.35", "0"],
-                ["-0.9499999999999993", "3.35", "0"]
-              ],
               "color": "#e67db0",
-              "opacity": 0.22,
-              "thickness": 0.22
+              "opacity": 0.35,
+              "vertices": [
+                ["-2.405", "min(min((1.95 + ((0) - (-3)) * 0.36666666666666664), (1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 2 <= dataTable('leap_3', frame, 'j'))) ? min(arrayAt(dataTable('leap_3', frame, 'end'), 2), 0) : 0)) - (-3)) * 0.36666666666666664)) + 0.07, (((1.95 + ((0) - (-3)) * 0.36666666666666664)) + ((1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 2 <= dataTable('leap_3', frame, 'j'))) ? min(arrayAt(dataTable('leap_3', frame, 'end'), 2), 0) : 0)) - (-3)) * 0.36666666666666664))) / 2)", "0.01"],
+                ["-1.1949999999999998", "min(min((1.95 + ((0) - (-3)) * 0.36666666666666664), (1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 2 <= dataTable('leap_3', frame, 'j'))) ? min(arrayAt(dataTable('leap_3', frame, 'end'), 2), 0) : 0)) - (-3)) * 0.36666666666666664)) + 0.07, (((1.95 + ((0) - (-3)) * 0.36666666666666664)) + ((1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 2 <= dataTable('leap_3', frame, 'j'))) ? min(arrayAt(dataTable('leap_3', frame, 'end'), 2), 0) : 0)) - (-3)) * 0.36666666666666664))) / 2)", "0.01"],
+                ["-1.1949999999999998", "max(max((1.95 + ((0) - (-3)) * 0.36666666666666664), (1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 2 <= dataTable('leap_3', frame, 'j'))) ? min(arrayAt(dataTable('leap_3', frame, 'end'), 2), 0) : 0)) - (-3)) * 0.36666666666666664)) - 0.07, (((1.95 + ((0) - (-3)) * 0.36666666666666664)) + ((1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 2 <= dataTable('leap_3', frame, 'j'))) ? min(arrayAt(dataTable('leap_3', frame, 'end'), 2), 0) : 0)) - (-3)) * 0.36666666666666664))) / 2)", "0.01"],
+                ["-2.405", "max(max((1.95 + ((0) - (-3)) * 0.36666666666666664), (1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 2 <= dataTable('leap_3', frame, 'j'))) ? min(arrayAt(dataTable('leap_3', frame, 'end'), 2), 0) : 0)) - (-3)) * 0.36666666666666664)) - 0.07, (((1.95 + ((0) - (-3)) * 0.36666666666666664)) + ((1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 2 <= dataTable('leap_3', frame, 'j'))) ? min(arrayAt(dataTable('leap_3', frame, 'end'), 2), 0) : 0)) - (-3)) * 0.36666666666666664))) / 2)", "0.01"]
+              ]
             },
             {
-              "id": "bar-on-3",
+              "id": "end-up-3",
               "type": "animated_polygon",
+              "color": "#77bfae",
+              "opacity": 0.35,
               "vertices": [
-                ["-0.9499999999999993", "3.7", "0"],
-                ["0.05000000000000071", "3.7", "0"],
-                ["0.05000000000000071", "3.7 + ((dataTable('leap_3', frame, 'start') >= 0 and 3 >= dataTable('leap_3', frame, 'start') and 3 <= dataTable('leap_3', frame, 'j')) ? -0.35 : 0)", "0"],
-                ["-0.9499999999999993", "3.7 + ((dataTable('leap_3', frame, 'start') >= 0 and 3 >= dataTable('leap_3', frame, 'start') and 3 <= dataTable('leap_3', frame, 'j')) ? -0.35 : 0)", "0"]
-              ],
+                ["-1.0549999999999993", "min(min((1.95 + ((0) - (-3)) * 0.36666666666666664), (1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 3 <= dataTable('leap_3', frame, 'j'))) ? max(arrayAt(dataTable('leap_3', frame, 'end'), 3), 0) : 0)) - (-3)) * 0.36666666666666664)) + 0.07, (((1.95 + ((0) - (-3)) * 0.36666666666666664)) + ((1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 3 <= dataTable('leap_3', frame, 'j'))) ? max(arrayAt(dataTable('leap_3', frame, 'end'), 3), 0) : 0)) - (-3)) * 0.36666666666666664))) / 2)", "0.01"],
+                ["0.15500000000000075", "min(min((1.95 + ((0) - (-3)) * 0.36666666666666664), (1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 3 <= dataTable('leap_3', frame, 'j'))) ? max(arrayAt(dataTable('leap_3', frame, 'end'), 3), 0) : 0)) - (-3)) * 0.36666666666666664)) + 0.07, (((1.95 + ((0) - (-3)) * 0.36666666666666664)) + ((1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 3 <= dataTable('leap_3', frame, 'j'))) ? max(arrayAt(dataTable('leap_3', frame, 'end'), 3), 0) : 0)) - (-3)) * 0.36666666666666664))) / 2)", "0.01"],
+                ["0.15500000000000075", "max(max((1.95 + ((0) - (-3)) * 0.36666666666666664), (1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 3 <= dataTable('leap_3', frame, 'j'))) ? max(arrayAt(dataTable('leap_3', frame, 'end'), 3), 0) : 0)) - (-3)) * 0.36666666666666664)) - 0.07, (((1.95 + ((0) - (-3)) * 0.36666666666666664)) + ((1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 3 <= dataTable('leap_3', frame, 'j'))) ? max(arrayAt(dataTable('leap_3', frame, 'end'), 3), 0) : 0)) - (-3)) * 0.36666666666666664))) / 2)", "0.01"],
+                ["-1.0549999999999993", "max(max((1.95 + ((0) - (-3)) * 0.36666666666666664), (1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 3 <= dataTable('leap_3', frame, 'j'))) ? max(arrayAt(dataTable('leap_3', frame, 'end'), 3), 0) : 0)) - (-3)) * 0.36666666666666664)) - 0.07, (((1.95 + ((0) - (-3)) * 0.36666666666666664)) + ((1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 3 <= dataTable('leap_3', frame, 'j'))) ? max(arrayAt(dataTable('leap_3', frame, 'end'), 3), 0) : 0)) - (-3)) * 0.36666666666666664))) / 2)", "0.01"]
+              ]
+            },
+            {
+              "id": "end-down-3",
+              "type": "animated_polygon",
               "color": "#e67db0",
-              "opacity": 0.95,
-              "thickness": 0.26
+              "opacity": 0.35,
+              "vertices": [
+                ["-1.0549999999999993", "min(min((1.95 + ((0) - (-3)) * 0.36666666666666664), (1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 3 <= dataTable('leap_3', frame, 'j'))) ? min(arrayAt(dataTable('leap_3', frame, 'end'), 3), 0) : 0)) - (-3)) * 0.36666666666666664)) + 0.07, (((1.95 + ((0) - (-3)) * 0.36666666666666664)) + ((1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 3 <= dataTable('leap_3', frame, 'j'))) ? min(arrayAt(dataTable('leap_3', frame, 'end'), 3), 0) : 0)) - (-3)) * 0.36666666666666664))) / 2)", "0.01"],
+                ["0.15500000000000075", "min(min((1.95 + ((0) - (-3)) * 0.36666666666666664), (1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 3 <= dataTable('leap_3', frame, 'j'))) ? min(arrayAt(dataTable('leap_3', frame, 'end'), 3), 0) : 0)) - (-3)) * 0.36666666666666664)) + 0.07, (((1.95 + ((0) - (-3)) * 0.36666666666666664)) + ((1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 3 <= dataTable('leap_3', frame, 'j'))) ? min(arrayAt(dataTable('leap_3', frame, 'end'), 3), 0) : 0)) - (-3)) * 0.36666666666666664))) / 2)", "0.01"],
+                ["0.15500000000000075", "max(max((1.95 + ((0) - (-3)) * 0.36666666666666664), (1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 3 <= dataTable('leap_3', frame, 'j'))) ? min(arrayAt(dataTable('leap_3', frame, 'end'), 3), 0) : 0)) - (-3)) * 0.36666666666666664)) - 0.07, (((1.95 + ((0) - (-3)) * 0.36666666666666664)) + ((1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 3 <= dataTable('leap_3', frame, 'j'))) ? min(arrayAt(dataTable('leap_3', frame, 'end'), 3), 0) : 0)) - (-3)) * 0.36666666666666664))) / 2)", "0.01"],
+                ["-1.0549999999999993", "max(max((1.95 + ((0) - (-3)) * 0.36666666666666664), (1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 3 <= dataTable('leap_3', frame, 'j'))) ? min(arrayAt(dataTable('leap_3', frame, 'end'), 3), 0) : 0)) - (-3)) * 0.36666666666666664)) - 0.07, (((1.95 + ((0) - (-3)) * 0.36666666666666664)) + ((1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 3 <= dataTable('leap_3', frame, 'j'))) ? min(arrayAt(dataTable('leap_3', frame, 'end'), 3), 0) : 0)) - (-3)) * 0.36666666666666664))) / 2)", "0.01"]
+              ]
             },
             {
-              "id": "bar-4",
+              "id": "end-up-4",
               "type": "animated_polygon",
-              "vertices": [
-                ["0.40000000000000036", "3.7", "0"],
-                ["1.4000000000000004", "3.7", "0"],
-                ["1.4000000000000004", "4.75", "0"],
-                ["0.40000000000000036", "4.75", "0"]
-              ],
               "color": "#77bfae",
-              "opacity": 0.22,
-              "thickness": 0.22
+              "opacity": 0.35,
+              "vertices": [
+                ["0.2950000000000003", "min(min((1.95 + ((0) - (-3)) * 0.36666666666666664), (1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 4 <= dataTable('leap_3', frame, 'j'))) ? max(arrayAt(dataTable('leap_3', frame, 'end'), 4), 0) : 0)) - (-3)) * 0.36666666666666664)) + 0.07, (((1.95 + ((0) - (-3)) * 0.36666666666666664)) + ((1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 4 <= dataTable('leap_3', frame, 'j'))) ? max(arrayAt(dataTable('leap_3', frame, 'end'), 4), 0) : 0)) - (-3)) * 0.36666666666666664))) / 2)", "0.01"],
+                ["1.5050000000000003", "min(min((1.95 + ((0) - (-3)) * 0.36666666666666664), (1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 4 <= dataTable('leap_3', frame, 'j'))) ? max(arrayAt(dataTable('leap_3', frame, 'end'), 4), 0) : 0)) - (-3)) * 0.36666666666666664)) + 0.07, (((1.95 + ((0) - (-3)) * 0.36666666666666664)) + ((1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 4 <= dataTable('leap_3', frame, 'j'))) ? max(arrayAt(dataTable('leap_3', frame, 'end'), 4), 0) : 0)) - (-3)) * 0.36666666666666664))) / 2)", "0.01"],
+                ["1.5050000000000003", "max(max((1.95 + ((0) - (-3)) * 0.36666666666666664), (1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 4 <= dataTable('leap_3', frame, 'j'))) ? max(arrayAt(dataTable('leap_3', frame, 'end'), 4), 0) : 0)) - (-3)) * 0.36666666666666664)) - 0.07, (((1.95 + ((0) - (-3)) * 0.36666666666666664)) + ((1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 4 <= dataTable('leap_3', frame, 'j'))) ? max(arrayAt(dataTable('leap_3', frame, 'end'), 4), 0) : 0)) - (-3)) * 0.36666666666666664))) / 2)", "0.01"],
+                ["0.2950000000000003", "max(max((1.95 + ((0) - (-3)) * 0.36666666666666664), (1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 4 <= dataTable('leap_3', frame, 'j'))) ? max(arrayAt(dataTable('leap_3', frame, 'end'), 4), 0) : 0)) - (-3)) * 0.36666666666666664)) - 0.07, (((1.95 + ((0) - (-3)) * 0.36666666666666664)) + ((1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 4 <= dataTable('leap_3', frame, 'j'))) ? max(arrayAt(dataTable('leap_3', frame, 'end'), 4), 0) : 0)) - (-3)) * 0.36666666666666664))) / 2)", "0.01"]
+              ]
             },
             {
-              "id": "bar-on-4",
+              "id": "end-down-4",
               "type": "animated_polygon",
-              "vertices": [
-                ["0.40000000000000036", "3.7", "0"],
-                ["1.4000000000000004", "3.7", "0"],
-                ["1.4000000000000004", "3.7 + ((dataTable('leap_3', frame, 'start') >= 0 and 4 >= dataTable('leap_3', frame, 'start') and 4 <= dataTable('leap_3', frame, 'j')) ? 1.0499999999999998 : 0)", "0"],
-                ["0.40000000000000036", "3.7 + ((dataTable('leap_3', frame, 'start') >= 0 and 4 >= dataTable('leap_3', frame, 'start') and 4 <= dataTable('leap_3', frame, 'j')) ? 1.0499999999999998 : 0)", "0"]
-              ],
-              "color": "#77bfae",
-              "opacity": 0.95,
-              "thickness": 0.26
-            },
-            {
-              "id": "bar-5",
-              "type": "animated_polygon",
-              "vertices": [
-                ["1.75", "3.7", "0"],
-                ["2.75", "3.7", "0"],
-                ["2.75", "1.9500000000000002", "0"],
-                ["1.75", "1.9500000000000002", "0"]
-              ],
               "color": "#e67db0",
-              "opacity": 0.22,
-              "thickness": 0.22
+              "opacity": 0.35,
+              "vertices": [
+                ["0.2950000000000003", "min(min((1.95 + ((0) - (-3)) * 0.36666666666666664), (1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 4 <= dataTable('leap_3', frame, 'j'))) ? min(arrayAt(dataTable('leap_3', frame, 'end'), 4), 0) : 0)) - (-3)) * 0.36666666666666664)) + 0.07, (((1.95 + ((0) - (-3)) * 0.36666666666666664)) + ((1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 4 <= dataTable('leap_3', frame, 'j'))) ? min(arrayAt(dataTable('leap_3', frame, 'end'), 4), 0) : 0)) - (-3)) * 0.36666666666666664))) / 2)", "0.01"],
+                ["1.5050000000000003", "min(min((1.95 + ((0) - (-3)) * 0.36666666666666664), (1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 4 <= dataTable('leap_3', frame, 'j'))) ? min(arrayAt(dataTable('leap_3', frame, 'end'), 4), 0) : 0)) - (-3)) * 0.36666666666666664)) + 0.07, (((1.95 + ((0) - (-3)) * 0.36666666666666664)) + ((1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 4 <= dataTable('leap_3', frame, 'j'))) ? min(arrayAt(dataTable('leap_3', frame, 'end'), 4), 0) : 0)) - (-3)) * 0.36666666666666664))) / 2)", "0.01"],
+                ["1.5050000000000003", "max(max((1.95 + ((0) - (-3)) * 0.36666666666666664), (1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 4 <= dataTable('leap_3', frame, 'j'))) ? min(arrayAt(dataTable('leap_3', frame, 'end'), 4), 0) : 0)) - (-3)) * 0.36666666666666664)) - 0.07, (((1.95 + ((0) - (-3)) * 0.36666666666666664)) + ((1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 4 <= dataTable('leap_3', frame, 'j'))) ? min(arrayAt(dataTable('leap_3', frame, 'end'), 4), 0) : 0)) - (-3)) * 0.36666666666666664))) / 2)", "0.01"],
+                ["0.2950000000000003", "max(max((1.95 + ((0) - (-3)) * 0.36666666666666664), (1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 4 <= dataTable('leap_3', frame, 'j'))) ? min(arrayAt(dataTable('leap_3', frame, 'end'), 4), 0) : 0)) - (-3)) * 0.36666666666666664)) - 0.07, (((1.95 + ((0) - (-3)) * 0.36666666666666664)) + ((1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 4 <= dataTable('leap_3', frame, 'j'))) ? min(arrayAt(dataTable('leap_3', frame, 'end'), 4), 0) : 0)) - (-3)) * 0.36666666666666664))) / 2)", "0.01"]
+              ]
             },
             {
-              "id": "bar-on-5",
+              "id": "end-up-5",
               "type": "animated_polygon",
+              "color": "#77bfae",
+              "opacity": 0.35,
               "vertices": [
-                ["1.75", "3.7", "0"],
-                ["2.75", "3.7", "0"],
-                ["2.75", "3.7 + ((dataTable('leap_3', frame, 'start') >= 0 and 5 >= dataTable('leap_3', frame, 'start') and 5 <= dataTable('leap_3', frame, 'j')) ? -1.75 : 0)", "0"],
-                ["1.75", "3.7 + ((dataTable('leap_3', frame, 'start') >= 0 and 5 >= dataTable('leap_3', frame, 'start') and 5 <= dataTable('leap_3', frame, 'j')) ? -1.75 : 0)", "0"]
-              ],
+                ["1.645", "min(min((1.95 + ((0) - (-3)) * 0.36666666666666664), (1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 5 <= dataTable('leap_3', frame, 'j'))) ? max(arrayAt(dataTable('leap_3', frame, 'end'), 5), 0) : 0)) - (-3)) * 0.36666666666666664)) + 0.07, (((1.95 + ((0) - (-3)) * 0.36666666666666664)) + ((1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 5 <= dataTable('leap_3', frame, 'j'))) ? max(arrayAt(dataTable('leap_3', frame, 'end'), 5), 0) : 0)) - (-3)) * 0.36666666666666664))) / 2)", "0.01"],
+                ["2.855", "min(min((1.95 + ((0) - (-3)) * 0.36666666666666664), (1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 5 <= dataTable('leap_3', frame, 'j'))) ? max(arrayAt(dataTable('leap_3', frame, 'end'), 5), 0) : 0)) - (-3)) * 0.36666666666666664)) + 0.07, (((1.95 + ((0) - (-3)) * 0.36666666666666664)) + ((1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 5 <= dataTable('leap_3', frame, 'j'))) ? max(arrayAt(dataTable('leap_3', frame, 'end'), 5), 0) : 0)) - (-3)) * 0.36666666666666664))) / 2)", "0.01"],
+                ["2.855", "max(max((1.95 + ((0) - (-3)) * 0.36666666666666664), (1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 5 <= dataTable('leap_3', frame, 'j'))) ? max(arrayAt(dataTable('leap_3', frame, 'end'), 5), 0) : 0)) - (-3)) * 0.36666666666666664)) - 0.07, (((1.95 + ((0) - (-3)) * 0.36666666666666664)) + ((1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 5 <= dataTable('leap_3', frame, 'j'))) ? max(arrayAt(dataTable('leap_3', frame, 'end'), 5), 0) : 0)) - (-3)) * 0.36666666666666664))) / 2)", "0.01"],
+                ["1.645", "max(max((1.95 + ((0) - (-3)) * 0.36666666666666664), (1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 5 <= dataTable('leap_3', frame, 'j'))) ? max(arrayAt(dataTable('leap_3', frame, 'end'), 5), 0) : 0)) - (-3)) * 0.36666666666666664)) - 0.07, (((1.95 + ((0) - (-3)) * 0.36666666666666664)) + ((1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 5 <= dataTable('leap_3', frame, 'j'))) ? max(arrayAt(dataTable('leap_3', frame, 'end'), 5), 0) : 0)) - (-3)) * 0.36666666666666664))) / 2)", "0.01"]
+              ]
+            },
+            {
+              "id": "end-down-5",
+              "type": "animated_polygon",
               "color": "#e67db0",
-              "opacity": 0.95,
-              "thickness": 0.26
+              "opacity": 0.35,
+              "vertices": [
+                ["1.645", "min(min((1.95 + ((0) - (-3)) * 0.36666666666666664), (1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 5 <= dataTable('leap_3', frame, 'j'))) ? min(arrayAt(dataTable('leap_3', frame, 'end'), 5), 0) : 0)) - (-3)) * 0.36666666666666664)) + 0.07, (((1.95 + ((0) - (-3)) * 0.36666666666666664)) + ((1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 5 <= dataTable('leap_3', frame, 'j'))) ? min(arrayAt(dataTable('leap_3', frame, 'end'), 5), 0) : 0)) - (-3)) * 0.36666666666666664))) / 2)", "0.01"],
+                ["2.855", "min(min((1.95 + ((0) - (-3)) * 0.36666666666666664), (1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 5 <= dataTable('leap_3', frame, 'j'))) ? min(arrayAt(dataTable('leap_3', frame, 'end'), 5), 0) : 0)) - (-3)) * 0.36666666666666664)) + 0.07, (((1.95 + ((0) - (-3)) * 0.36666666666666664)) + ((1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 5 <= dataTable('leap_3', frame, 'j'))) ? min(arrayAt(dataTable('leap_3', frame, 'end'), 5), 0) : 0)) - (-3)) * 0.36666666666666664))) / 2)", "0.01"],
+                ["2.855", "max(max((1.95 + ((0) - (-3)) * 0.36666666666666664), (1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 5 <= dataTable('leap_3', frame, 'j'))) ? min(arrayAt(dataTable('leap_3', frame, 'end'), 5), 0) : 0)) - (-3)) * 0.36666666666666664)) - 0.07, (((1.95 + ((0) - (-3)) * 0.36666666666666664)) + ((1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 5 <= dataTable('leap_3', frame, 'j'))) ? min(arrayAt(dataTable('leap_3', frame, 'end'), 5), 0) : 0)) - (-3)) * 0.36666666666666664))) / 2)", "0.01"],
+                ["1.645", "max(max((1.95 + ((0) - (-3)) * 0.36666666666666664), (1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 5 <= dataTable('leap_3', frame, 'j'))) ? min(arrayAt(dataTable('leap_3', frame, 'end'), 5), 0) : 0)) - (-3)) * 0.36666666666666664)) - 0.07, (((1.95 + ((0) - (-3)) * 0.36666666666666664)) + ((1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 5 <= dataTable('leap_3', frame, 'j'))) ? min(arrayAt(dataTable('leap_3', frame, 'end'), 5), 0) : 0)) - (-3)) * 0.36666666666666664))) / 2)", "0.01"]
+              ]
             },
             {
-              "id": "bar-6",
+              "id": "end-up-6",
               "type": "animated_polygon",
-              "vertices": [
-                ["3.1000000000000014", "3.7", "0"],
-                ["4.100000000000001", "3.7", "0"],
-                ["4.100000000000001", "4.05", "0"],
-                ["3.1000000000000014", "4.05", "0"]
-              ],
               "color": "#77bfae",
-              "opacity": 0.22,
-              "thickness": 0.22
+              "opacity": 0.35,
+              "vertices": [
+                ["2.9950000000000014", "min(min((1.95 + ((0) - (-3)) * 0.36666666666666664), (1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 6 <= dataTable('leap_3', frame, 'j'))) ? max(arrayAt(dataTable('leap_3', frame, 'end'), 6), 0) : 0)) - (-3)) * 0.36666666666666664)) + 0.07, (((1.95 + ((0) - (-3)) * 0.36666666666666664)) + ((1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 6 <= dataTable('leap_3', frame, 'j'))) ? max(arrayAt(dataTable('leap_3', frame, 'end'), 6), 0) : 0)) - (-3)) * 0.36666666666666664))) / 2)", "0.01"],
+                ["4.205000000000001", "min(min((1.95 + ((0) - (-3)) * 0.36666666666666664), (1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 6 <= dataTable('leap_3', frame, 'j'))) ? max(arrayAt(dataTable('leap_3', frame, 'end'), 6), 0) : 0)) - (-3)) * 0.36666666666666664)) + 0.07, (((1.95 + ((0) - (-3)) * 0.36666666666666664)) + ((1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 6 <= dataTable('leap_3', frame, 'j'))) ? max(arrayAt(dataTable('leap_3', frame, 'end'), 6), 0) : 0)) - (-3)) * 0.36666666666666664))) / 2)", "0.01"],
+                ["4.205000000000001", "max(max((1.95 + ((0) - (-3)) * 0.36666666666666664), (1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 6 <= dataTable('leap_3', frame, 'j'))) ? max(arrayAt(dataTable('leap_3', frame, 'end'), 6), 0) : 0)) - (-3)) * 0.36666666666666664)) - 0.07, (((1.95 + ((0) - (-3)) * 0.36666666666666664)) + ((1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 6 <= dataTable('leap_3', frame, 'j'))) ? max(arrayAt(dataTable('leap_3', frame, 'end'), 6), 0) : 0)) - (-3)) * 0.36666666666666664))) / 2)", "0.01"],
+                ["2.9950000000000014", "max(max((1.95 + ((0) - (-3)) * 0.36666666666666664), (1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 6 <= dataTable('leap_3', frame, 'j'))) ? max(arrayAt(dataTable('leap_3', frame, 'end'), 6), 0) : 0)) - (-3)) * 0.36666666666666664)) - 0.07, (((1.95 + ((0) - (-3)) * 0.36666666666666664)) + ((1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 6 <= dataTable('leap_3', frame, 'j'))) ? max(arrayAt(dataTable('leap_3', frame, 'end'), 6), 0) : 0)) - (-3)) * 0.36666666666666664))) / 2)", "0.01"]
+              ]
             },
             {
-              "id": "bar-on-6",
+              "id": "end-down-6",
               "type": "animated_polygon",
+              "color": "#e67db0",
+              "opacity": 0.35,
               "vertices": [
-                ["3.1000000000000014", "3.7", "0"],
-                ["4.100000000000001", "3.7", "0"],
-                ["4.100000000000001", "3.7 + ((dataTable('leap_3', frame, 'start') >= 0 and 6 >= dataTable('leap_3', frame, 'start') and 6 <= dataTable('leap_3', frame, 'j')) ? 0.35 : 0)", "0"],
-                ["3.1000000000000014", "3.7 + ((dataTable('leap_3', frame, 'start') >= 0 and 6 >= dataTable('leap_3', frame, 'start') and 6 <= dataTable('leap_3', frame, 'j')) ? 0.35 : 0)", "0"]
-              ],
-              "color": "#77bfae",
-              "opacity": 0.95,
-              "thickness": 0.26
+                ["2.9950000000000014", "min(min((1.95 + ((0) - (-3)) * 0.36666666666666664), (1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 6 <= dataTable('leap_3', frame, 'j'))) ? min(arrayAt(dataTable('leap_3', frame, 'end'), 6), 0) : 0)) - (-3)) * 0.36666666666666664)) + 0.07, (((1.95 + ((0) - (-3)) * 0.36666666666666664)) + ((1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 6 <= dataTable('leap_3', frame, 'j'))) ? min(arrayAt(dataTable('leap_3', frame, 'end'), 6), 0) : 0)) - (-3)) * 0.36666666666666664))) / 2)", "0.01"],
+                ["4.205000000000001", "min(min((1.95 + ((0) - (-3)) * 0.36666666666666664), (1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 6 <= dataTable('leap_3', frame, 'j'))) ? min(arrayAt(dataTable('leap_3', frame, 'end'), 6), 0) : 0)) - (-3)) * 0.36666666666666664)) + 0.07, (((1.95 + ((0) - (-3)) * 0.36666666666666664)) + ((1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 6 <= dataTable('leap_3', frame, 'j'))) ? min(arrayAt(dataTable('leap_3', frame, 'end'), 6), 0) : 0)) - (-3)) * 0.36666666666666664))) / 2)", "0.01"],
+                ["4.205000000000001", "max(max((1.95 + ((0) - (-3)) * 0.36666666666666664), (1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 6 <= dataTable('leap_3', frame, 'j'))) ? min(arrayAt(dataTable('leap_3', frame, 'end'), 6), 0) : 0)) - (-3)) * 0.36666666666666664)) - 0.07, (((1.95 + ((0) - (-3)) * 0.36666666666666664)) + ((1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 6 <= dataTable('leap_3', frame, 'j'))) ? min(arrayAt(dataTable('leap_3', frame, 'end'), 6), 0) : 0)) - (-3)) * 0.36666666666666664))) / 2)", "0.01"],
+                ["2.9950000000000014", "max(max((1.95 + ((0) - (-3)) * 0.36666666666666664), (1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 6 <= dataTable('leap_3', frame, 'j'))) ? min(arrayAt(dataTable('leap_3', frame, 'end'), 6), 0) : 0)) - (-3)) * 0.36666666666666664)) - 0.07, (((1.95 + ((0) - (-3)) * 0.36666666666666664)) + ((1.95 + (((((dataTable('leap_3', frame, 'j') < 0 and dataTable('leap_3', frame, 'steps') >= 7) or (dataTable('leap_3', frame, 'j') >= 0 and 6 <= dataTable('leap_3', frame, 'j'))) ? min(arrayAt(dataTable('leap_3', frame, 'end'), 6), 0) : 0)) - (-3)) * 0.36666666666666664))) / 2)", "0.01"]
+              ]
             },
             {
               "id": "nums",

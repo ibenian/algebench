@@ -31,15 +31,96 @@ export const maxSubarray = (() => {
             { id: `bar-on-${k}`, type: 'animated_polygon', vertices: rect(a, b, `${BASE}`, `${BASE} + (${inWindow(k, from, to)} ? ${x * UNIT} : 0)`), color, opacity: 0.95, thickness: DEPTH + 0.04 },
         ];
     })];
-    /** The prefix through k as a bar over column k, for k ≤ j; the lowest prefix so far as a level line across 0..j;
-     *  and, at column j, the rise from that line to the prefix: the best sum ending at j (while `ending` is shown). */
-    const prefixBars = (c: Col): Json[] => [zeroLine,
-        ...nums.map((_, k): Json => ({ id: `prefix-${k}`, type: 'animated_polygon', vertices: rect(`${xOf(k) - HALF}`, `${xOf(k) + HALF}`, `${BASE}`, `${BASE} + (${k} <= ${c('j')} ? arrayAt(${c('pre')}, ${k}) * ${UNIT} : 0)`), color: VIOLET, opacity: 0.8, thickness: DEPTH })),
-        { id: 'lowest-line', type: 'animated_polygon', color: GOLD, opacity: 0.95, thickness: 0.32,
-            vertices: rect(`${X0 - HALF - 0.15}`, `(${c('j')} >= 0 ? ${X0 + HALF + 0.15} + ${c('j')} * ${PITCH} : ${X0 - HALF - 0.15})`, `${BASE} + ${c('lowest')} * ${UNIT} - 0.07`, `${BASE} + ${c('lowest')} * ${UNIT} + 0.07`) },
-        { id: 'rise', type: 'animated_polygon', color: GOLD, opacity: 0.9, thickness: 0.34,
-            vertices: rect(`${X0 + HALF + 0.05} + ${c('j')} * ${PITCH}`, `${X0 + HALF + 0.25} + ${c('j')} * ${PITCH}`, `${BASE} + (${c('start')} >= 0 ? (${c('prefix')} - ${c('ending')}) * ${UNIT} : 0)`, `${BASE} + (${c('start')} >= 0 ? ${c('prefix')} * ${UNIT} : 0)`) },
-    ];
+    /**
+     * The prefix sums as a chart over the nums row, its x axis the indices, cell k right over nums[k]. Two step
+     * functions, one level across each cell up to j: the prefix through k (violet: it steps by nums[k] at the cell's
+     * left edge), and the lowest prefix that the end k subtracts (gold: prefix(0) = 0 or a lower one before k). In
+     * cell j, the gap from the gold step up to the violet one, painted teal, is the best sum ending at j.
+     */
+    const CY = 1.95, CH = 3.3, YLO = -3, YHI = 6;   // room above 3 for the legend
+    /** The world height of a sum on the charts over nums. */
+    const yAt = (v: string) => `(${CY} + ((${v}) - (${YLO})) * ${CH / (YHI - YLO)})`;
+    const gapOf = (c: Col) => {
+        // The last cell drawn: j while the pass runs, every cell once it is done (j back to −1, all n steps made).
+        const done = `(${c('j')} < 0 and ${c('steps')} >= ${n})`, J = `(${done} ? ${n - 1} : ${c('j')})`;
+        // The cell whose gap is shown: j while the pass runs; once it is done, where the best subarray ends. Its lowest is
+        // low[cell] once read (before, the lowest carried in, the one it will subtract). Before the pass: no gap.
+        const rise = `(${done} ? ${c('bestHi')} : max(${c('j')}, 0))`, before = `(${c('j')} < 0 and not ${done})`;
+        const gapHi = `${before} ? 0 : arrayAt(${c('pre')}, ${rise})`;
+        const gapLo = `${before} ? 0 : ((${c('start')} >= 0 or ${done}) ? arrayAt(${c('low')}, ${rise}) : ${c('lowest')})`;
+        return { done, J, rise, gapLo, gapHi };
+    };
+    /** A step function over cells 0..J of a chart over nums, `level(K)` across cell K: 2(n + 1) samples, `lead` first at the left edge
+     *  (or none), the samples past cell j on its last point so they draw nothing. */
+    const stepSeries = (J: string, level: (K: string) => string, lead: string | null): Json => {
+        const s = lead ? 'i - 1' : 'i', K = `floor((${s}) / 2)`, side = `mod(${s}, 2)`;
+        const past = `${K} > ${J}`;
+        const x = `${J} < 0 ? -0.5 : (${past} ? ${J} + 0.5 : ${K} - 0.5 + ${side})`;
+        const y = `${J} < 0 ? 0 : ${level(`min(${K}, ${J})`)}`;
+        return lead ? { n: 2 * n + 1, xExpr: `i == 0 ? -0.5 : (${x})`, yExpr: `i == 0 ? ${lead} : (${y})` } : { n: 2 * n, xExpr: x, yExpr: y };
+    };
+    const prefixChart = (c: Col): Json => {
+        const { done, J } = gapOf(c);
+        const steps = (level: (K: string) => string, lead: string | null) => stepSeries(J, level, lead);
+        // Cell j's lowest is read at its comparison (low[j]); before it, the lowest carried in is the one it will use.
+        const lowAt = (K: string) => `(${K} < ${J} or ${c('start')} >= 0 or ${done}) ? arrayAt(${c('low')}, ${K}) : ${c('lowest')}`;
+        return {
+            id: 'prefixes', type: 'chart', origin: [X0 - PITCH / 2, CY, 0], size: [n * PITCH, CH],
+            xDomain: [-0.5, n - 0.5], yDomain: [YLO, YHI], grid: false,
+            // No numbers along x: the nums row below is the axis, its indices under its cells.
+            axes: [{ ticks: n, labelExpr: "''" }, { ticks: 4, title: 'sum' }],
+            hlines: [{ y: 0, color: '#7f93aa', width: 1, opacity: 0.6 }],
+            series: [
+                { label: 'prefix to k', color: VIOLET, width: 4, ...steps(K => `arrayAt(${c('pre')}, ${K})`, '0') },
+                { label: 'lowest before k', color: GOLD, width: 4, ...steps(lowAt, null) },
+            ],
+            // The gap itself is painted by gapBox; this empty set only gives it its row (a filled swatch) in the legend.
+            intervals: [{ label: 'prefix − lowest', color: TEAL, opacity: 0.35, countExpr: '0' }],
+        };
+    };
+    /** The gap in prefixChart's cell, painted as a translucent fill from the lowest up (or down) to the prefix: kept
+     *  `IN` inside the cell's edges and the two levels so it never covers the violet and gold steps. */
+    const gapBox = (c: Col): Json => {
+        const { rise, gapLo, gapHi } = gapOf(c);
+        const IN = 0.07;
+        const a = yAt(gapLo), b = yAt(gapHi), mid = `((${a}) + (${b})) / 2`;
+        const y0 = `min(min(${a}, ${b}) + ${IN}, ${mid})`, y1 = `max(max(${a}, ${b}) - ${IN}, ${mid})`;
+        const x0 = `${X0} + (${rise}) * ${PITCH} - ${PITCH / 2 - IN}`, x1 = `${X0} + (${rise}) * ${PITCH} + ${PITCH / 2 - IN}`;
+        return { id: 'gap', type: 'animated_polygon', color: TEAL, opacity: 0.35, vertices: [[x0, y0, '0.01'], [x1, y0, '0.01'], [x1, y1, '0.01'], [x0, y1, '0.01']] };
+    };
+    /**
+     * Leap 3's chart, the same frame as the prefix chart: the best sum ending at k (violet steps) and the best so far
+     * (gold steps) across cells 0..j, and each cell's ending painted from 0, teal above and pink below (a negative
+     * one is dropped at the next index).
+     */
+    const kadaneChart = (c: Col): Json => {
+        const done = `(${c('j')} < 0 and ${c('steps')} >= ${n})`, J = `(${done} ? ${n - 1} : ${c('j')})`;
+        return {
+            id: 'endings', type: 'chart', origin: [X0 - PITCH / 2, CY, 0], size: [n * PITCH, CH],
+            xDomain: [-0.5, n - 0.5], yDomain: [YLO, YHI], grid: false,
+            axes: [{ ticks: n, labelExpr: "''" }, { ticks: 4, title: 'sum' }],
+            hlines: [{ y: 0, color: '#7f93aa', width: 1, opacity: 0.6 }],
+            series: [
+                { label: 'ending at k', color: VIOLET, width: 4, ...stepSeries(J, K => `arrayAt(${c('end')}, ${K})`, null) },
+                { label: 'best so far', color: GOLD, width: 4, ...stepSeries(J, K => `arrayAt(${c('bestAt')}, ${K})`, null) },
+            ],
+            intervals: [{ label: 'ending ≥ 0', color: TEAL, opacity: 0.35, countExpr: '0' }, { label: 'ending < 0', color: PINK, opacity: 0.35, countExpr: '0' }],
+        };
+    };
+    /** Each drawn cell's ending, painted from 0 to its level (inset so it never covers the steps); none past j. */
+    const endingFills = (c: Col): Json[] => {
+        const done = `(${c('j')} < 0 and ${c('steps')} >= ${n})`, IN = 0.07;
+        return nums.flatMap((_, k): Json[] => {
+            const shown = `(${done} or (${c('j')} >= 0 and ${k} <= ${c('j')}))`, e = `arrayAt(${c('end')}, ${k})`;
+            const fill = (id: string, color: string, v: string): Json => {
+                const a = yAt('0'), b = yAt(`(${shown} ? ${v} : 0)`), mid = `((${a}) + (${b})) / 2`;
+                const y0 = `min(min(${a}, ${b}) + ${IN}, ${mid})`, y1 = `max(max(${a}, ${b}) - ${IN}, ${mid})`;
+                const x0 = `${xOf(k) - PITCH / 2 + IN}`, x1 = `${xOf(k) + PITCH / 2 - IN}`;
+                return { id, type: 'animated_polygon', color, opacity: 0.35, vertices: [[x0, y0, '0.01'], [x1, y0, '0.01'], [x1, y1, '0.01'], [x0, y1, '0.01']] };
+            };
+            return [fill(`end-up-${k}`, TEAL, `max(${e}, 0)`), fill(`end-down-${k}`, PINK, `min(${e}, 0)`)];
+        });
+    };
     const numsRow = (rest: Json) => (c: Col) => array('nums', 'nums', [X0, 0.4, 0], c('nums'), rest);
     const window = (c: Col, from: string, to: string) => `${c(from)} >= 0 and idx >= ${c(from)} and idx <= ${c(to)}`;
     const ROW2 = [X0, -1.1, 0], LO = [-4, -4.3, 0], RO = [3.5, -4.3, 0];
@@ -116,9 +197,7 @@ export const maxSubarray = (() => {
             docExpr(LOWEST_PREFIX_SOURCE, 'lowest = min(lowest, prefix)', 'min(lowest, prefix)', 'After the comparison: this prefix may be subtracted only for later ends.')],
         elements: c => [
             keyLabel(c),
-            // The prefix through each index so far as bars, the lowest prefix as a gold line, and the best sum ending at j
-            // as the gold rise from that line to the current bar.
-            ...prefixBars(c),
+            prefixChart(c), gapBox(c),
             numsRow({ highlightExpr: window(c, 'start', 'j'), markers: [marker('j', c('j'), TEAL, `${c('j')} >= 0`), marker('start', c('start'), GOLD, `${c('start')} >= 0`)] })(c),
             label('j', c('jText'), LO), label('prefix', c('prefixText'), LO), label('lowest', c('lowestText'), RO), label('best', c('bestText'), RO),
         ],
@@ -135,7 +214,7 @@ export const maxSubarray = (() => {
             doc('ending', 'The best sum of a subarray ending at `j`. It equals `prefix − lowest` of the last version.'), doc('j', 'The end of the subarrays being considered.'),
             docExpr(KADANE_SOURCE, 'ending = max(nums[j], ending + nums[j])', 'max(nums[j], ending + nums[j])', '`nums[j]` alone, or the best subarray ending at `j − 1` extended by `nums[j]`. The first wins exactly when `ending` was negative.')],
         elements: c => [
-            keyLabel(c), ...numberBars(c('start'), c('j')),
+            keyLabel(c), kadaneChart(c), ...endingFills(c),
             numsRow({ highlightExpr: window(c, 'start', 'j'), markers: [marker('j', c('j'), TEAL, `${c('j')} >= 0`), marker('start', c('start'), GOLD, `${c('start')} >= 0`)] })(c),
             // ending at each index so far: pink when negative (the next step drops it).
             array('ends', 'ending', ROW2, c('ends'), { color: VIOLET, highlightExpr: `idx == ${c('j')}`, colorExpr: `arrayAt(${c('ends')}, idx) < 0 ? '${PINK}' : ''` }),

@@ -28,7 +28,7 @@ export const MAXIMUM_SUBARRAY: Plan = {
             question: 'For a fixed end j, which start i gives the largest sum, and can it be known without trying every i?',
             insight: 'Carry prefix as one number and the lowest prefix seen so far. At each end j, the best sum ending there is prefix − lowest; then lowest takes in the new prefix for the ends after j. One pass, no table.',
             validation: 'At end j, lowest is the minimum of prefix(0..j), so prefix(j + 1) − lowest is the maximum of prefix(j + 1) − prefix(i) over i ≤ j: the best sum of a subarray ending at j. Updating lowest only after the comparison keeps i ≤ j, so the subarray is never empty. The best over every j is the answer.',
-            visualization: 'The prefix sums as bars, the lowest one so far as a level line, and the best sum ending at j as the height of the current bar above that line.',
+            visualization: 'A chart of the prefix sums, each on the edge before its index, the lowest one so far as a level line, and the best sum ending at j as a painted area from that line up to the current prefix.',
             complexity: 'Time O(n²) → O(n): one step per end. Space stays O(1): two numbers.',
             hints: [
                 'Look at the subarrays that end at the same index, say 4. How do their sums differ?',
@@ -43,7 +43,7 @@ export const MAXIMUM_SUBARRAY: Plan = {
             question: 'The best sum ending at j was prefix − lowest. Can it be worked out from the best sum ending at j − 1 instead, with one number?',
             insight: 'Carry ending, the best sum of a subarray ending at j: ending = max(nums[j], ending + nums[j]). Extend it while it is not negative; start again at j when it is. This is Kadane\'s algorithm, and ending equals prefix − lowest of the last version at every j.',
             validation: 'Every subarray ending at j is nums[j] alone or a subarray ending at j − 1 plus nums[j]; the best of the second kind uses the best ending at j − 1, so the recurrence holds by induction. Also prefix(j + 1) − min(prefix(0..j)) = nums[j] + max(prefix(j) − min(prefix(0..j − 1)), 0), the same recurrence: ending is prefix − lowest.',
-            visualization: 'The window the running sum covers: it grows while the sum stays non-negative, and starts again at j after the sum goes negative.',
+            visualization: 'A chart over nums of the best sum ending at each index and the best so far, each ending painted from 0 (pink when negative, dropped at the next index); the window the running sum covers grows while the sum stays non-negative and starts again after it goes negative.',
             complexity: 'Time stays O(n) and space O(1), with one number in place of two and no subtraction.',
             hints: [
                 'Look at prefix − lowest as j moves: how does it change from one j to the next?',
