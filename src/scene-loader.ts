@@ -634,6 +634,10 @@ function undoStepRemoves(tracker: StepTracker): void {
         if (t.removedSliders) {
             for (const id of Object.keys(t.removedSliders)) stillRemovedSliders.add(id);
         }
+        // A step removes before it adds: a slider it (re)declares is back, whatever an earlier step removed.
+        // Without this, going back over a step that removed a run's slider left the slider gone when an
+        // earlier step had removed another slider of the same id (run, still frame, run, notes: back to the run).
+        for (const id of t.sliderIds || []) stillRemovedSliders.delete(id);
     }
     for (const id of tracker.removedIds) {
         if (!stillRemoved.has(id)) {
@@ -667,8 +671,11 @@ export function addTransientElements(elements: Element[]): () => void {
 
 function removeStepTracker(tracker: StepTracker): void {
     if (tracker.sliderIds && tracker.sliderIds.length > 0) {
-        const stillNeeded = new Set(sceneState.stepTrackers.flatMap(t => t.sliderIds || []));
-        const toRemove = tracker.sliderIds.filter(id => !stillNeeded.has(id));
+        // A slider this step overrode goes back to its earlier state; one it created (none of that id was live
+        // when it ran) goes away. An earlier step declaring the same id does not keep it: a step in between may
+        // have removed that one, and undoing the removal brings its own copy back.
+        const stillNeeded = new Set(sceneState.stepTrackers.filter(t => t !== tracker).flatMap(t => t.sliderIds || []));
+        const toRemove = tracker.sliderIds.filter(id => !stillNeeded.has(id) || !(tracker.prevSliderStates && id in tracker.prevSliderStates));
         // Restore previous slider states for sliders that aren't being removed
         // (i.e., sliders that existed before this step overrode their defaults).
         if (tracker.prevSliderStates) {

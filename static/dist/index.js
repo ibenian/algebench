@@ -38053,6 +38053,7 @@ function undoStepRemoves(tracker) {
 	for (const t of sceneState.stepTrackers) {
 		if (t === tracker) break;
 		if (t.removedSliders) for (const id of Object.keys(t.removedSliders)) stillRemovedSliders.add(id);
+		for (const id of t.sliderIds || []) stillRemovedSliders.delete(id);
 	}
 	for (const id of tracker.removedIds) if (!stillRemoved.has(id)) showElementById(id);
 	if (tracker.removedSliders) {
@@ -38082,8 +38083,8 @@ function addTransientElements(elements) {
 }
 function removeStepTracker(tracker) {
 	if (tracker.sliderIds && tracker.sliderIds.length > 0) {
-		const stillNeeded = new Set(sceneState.stepTrackers.flatMap((t) => t.sliderIds || []));
-		const toRemove = tracker.sliderIds.filter((id) => !stillNeeded.has(id));
+		const stillNeeded = new Set(sceneState.stepTrackers.filter((t) => t !== tracker).flatMap((t) => t.sliderIds || []));
+		const toRemove = tracker.sliderIds.filter((id) => !stillNeeded.has(id) || !(tracker.prevSliderStates && id in tracker.prevSliderStates));
 		if (tracker.prevSliderStates) {
 			for (const [id, prev] of Object.entries(tracker.prevSliderStates)) if (!toRemove.includes(id)) restoreSlider(id, prev);
 		}
