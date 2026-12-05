@@ -9,6 +9,7 @@ import { techAnnotations } from '/pseudocode-tech.js';
 import { navigateTo, addTransientElements } from '/scene-loader.js';
 import { fileTree, markedSegments, relatedLocations, activeCodeLines, lineActionsFor, resolveCodeRef } from '/code-panel-model.js';
 import { setCodeFocus } from '/code-focus.js';
+import { mergeRanges, inRanges, toggleRanges, rangesLabel, rangesText, type LineRange } from '/code-line-ranges.js';
 import { execTree, nodeLines, nodePath, treeSize } from '/exec-tree.js';
 import { drawExecTree } from '/exec-tree-view.js';
 import { discloseStructure, renderStructure as drawDiagram } from '/structure/view.js';
@@ -627,6 +628,10 @@ export function setupCodePanel(): void {
     const actions=document.createElement('div');actions.className='code-selection-actions';actions.hidden=true;
     const selectionLabel=document.createElement('span');
     let lesson: AlgeBenchLessonSpec | null | undefined, files: CodeFile[]=[], selected: CodeFile | undefined;
+    // The selection: one or more ranges of lines, sorted and apart; first and last span them all. anchor: where a
+    // Shift-click extends from (the line last clicked on its own).
+    let ranges:LineRange[]=[],anchor=0;
+    const lastPickMods={add:false};   // a section title's click: ⌘/Ctrl held
     let first=0,last=0,excerpt='',active: CompiledExpr|null=null,followed: CodeFile | undefined;
     let references: CodeReference[]=[],codeCalls: CodeCall[]=[],codeUses: CodeUse[]=[];
     // The uses of a variable lit from its tooltip: each kind (Reads, Updates, Grows, Shrinks) switched on with its lines.
@@ -649,7 +654,7 @@ export function setupCodePanel(): void {
         const display=codePromptQuestion({label:'Explain this code',prompt:''},{source:selected.source,first:scope.from,last:scope.to});
         if(!first&&ctx&&ctx.from===scope.from&&ctx.to===scope.to)
             return {display,text:`Explain the active code (the Active Code in the context: ${selected.path}, lines ${scope.from}–${scope.to}) in the context of the current lesson. This source is displayed, not executed.`};
-        return {display,text:`Explain this ${first?'selected':'active'} code in the context of the current lesson. This source is displayed, not executed.\nFile: ${selected.path}\nLines: ${scope.from}–${scope.to}\n${first?'Selected':'Active'} text:\n${text}`};
+        return {display,text:`Explain this ${first?'selected':'active'} code in the context of the current lesson. This source is displayed, not executed.\nFile: ${selected.path}\nLines: ${first&&ranges.length>1?rangesLabel(ranges).replace(/^Lines /,'')+' (the lines between are left out, marked …)':`${scope.from}–${scope.to}`}\n${first?'Selected':'Active'} text:\n${text}`};
     });
     const jump=document.createElement('button');jump.type='button';jump.textContent='↗ Go to step';
     const what=document.createElement('span');what.className='code-line-actions';
@@ -687,7 +692,7 @@ export function setupCodePanel(): void {
             // Within a line, the words selected; over several, the source's own lines (the DOM's copy spaces them out).
             if(a&&b){from=Math.min(a,b);to=Math.max(a,b);}
             code=a&&b&&a!==b?lines.slice(from-1,to).join('\n'):text;
-        }else if(first){code=lines.slice(first-1,last).join('\n');from=first;to=last;}
+        }else if(first){code=rangesText(selected.source,ranges);from=first;to=last;}
         contributeToNotebook({type:'code',path:selected.path,language,code,source:{code:{path:selected.path,from,to}}});
         keepCode.classList.add('copied');window.setTimeout(()=>keepCode.classList.remove('copied'),900);
     });
@@ -735,7 +740,7 @@ export function setupCodePanel(): void {
     keepLines.innerHTML=NOTEBOOK_ICON;keepLines.title='Add these lines to your notebook';keepLines.setAttribute('aria-label',keepLines.title);
     keepLines.addEventListener('click',()=>{
         if(!selected||!first)return;
-        const source=selected.source.split('\n').slice(first-1,last).join('\n');
+        const source=rangesText(selected.source,ranges);
         contributeToNotebook({type:'code',path:selected.path,language:(selected as {language?:string}).language??'python',code:source,source:{code:{path:selected.path,from:first,to:last}}});
     });
     actions.append(selectionLabel,jump,watch,what,keepLines,watchError);host.append(top,split,title,execution,body,actions,targets);
@@ -803,7 +808,7 @@ export function setupCodePanel(): void {
         what.replaceChildren();
         const scene=(state.lessonSpec?.scenes?.[state.currentSceneIndex] as Scene|undefined)?.id;
         if(!selected||!first)return;
-        for(const action of lineActionsFor(selected,first,last,scene,id=>Object.hasOwn(state.sceneSliders,id))){
+        for(const action of ranges.flatMap(([a,b])=>lineActionsFor(selected!,a,b,scene,id=>Object.hasOwn(state.sceneSliders,id)))){
             const button=document.createElement('button');button.type='button';button.textContent=action.label;
             button.title='Sets '+Object.keys(action.set).join(', ')+' — the simulation replays deterministically with the new setting';
             button.onclick=()=>{
@@ -821,19 +826,50 @@ export function setupCodePanel(): void {
         const step=scenes[scene]?.steps?.findIndex(s=>s.id===location.step)??-1;
         return scene>=0&&step>=0 ? {scene,step,snapshot:location.snapshot,label:location.label??scenes[scene]?.steps?.[step]?.title??location.step} : null;
     }
+    const inSelection=(n:number)=>inRanges(ranges,n);
     function choose(start: number,end: number,text: string) {
-        first=start;last=end;excerpt=text;
-        selectionLabel.textContent=start===end?`Line ${start}`:`Lines ${start}–${end}`;
+        anchor=start;setRanges([[start,end]],text);
+    }
+    /** Select these ranges (merged); `text` is the exact text when the reader selected words within a line. */
+    function setRanges(list:LineRange[],text?:string) {
+        const merged=mergeRanges(list);
+        if(!merged.length){unchoose();return;}
+        ranges=merged;first=merged[0]![0];last=merged[merged.length-1]![1];
+        excerpt=text!==undefined&&merged.length===1?text:rangesText(selected?.source??'',merged);
+        selectionLabel.textContent=rangesLabel(merged);
         actions.hidden=false;targets.hidden=true;
         jump.disabled=!selected||!relatedLocations(selected,first,last).some(l=>resolve(l));
         jump.title=jump.disabled?'No linked lesson step for this selection':'Navigate only when you press this button';
         const expr=excerpt.trim();
-        watch.disabled=start!==end||!expr||expr.includes('\n');
-        watch.title=watch.disabled?'Select an expression on one line to watch it':`Watch ${expr}: its value at every frame, on line ${start}`;
+        watch.disabled=first!==last||!expr||expr.includes('\n');
+        watch.title=watch.disabled?'Select an expression on one line to watch it':`Watch ${expr}: its value at every frame, on line ${first}`;
         watchError.hidden=true;
-        body.querySelectorAll<HTMLElement>('.code-line').forEach(row=>row.classList.toggle('selected',Number(row.dataset.line)>=first&&Number(row.dataset.line)<=last));
+        body.querySelectorAll<HTMLElement>('.code-line').forEach(row=>row.classList.toggle('selected',inSelection(Number(row.dataset.line))));
         if(selected)setCodeFocus({fileId:selected.id,first,last});
         renderLineActions();
+    }
+    /** No selection: the actions bar hides, the lines lose their highlight, and the focus goes back to the running code. */
+    function unchoose() {
+        ranges=[];anchor=0;first=last=0;excerpt='';actions.hidden=targets.hidden=true;
+        body.querySelectorAll<HTMLElement>('.code-line.selected').forEach(row=>row.classList.remove('selected'));
+        setCodeFocus(null);renderLineActions();
+        window.getSelection()?.removeAllRanges();
+    }
+    /** These lines added to the selection, or taken out when they are all in it already (⌘/Ctrl-click, ⌘/Ctrl-drag). */
+    function toggleRange(a:number,b:number){setRanges(toggleRanges(ranges,a,b));}
+    /**
+     * A click on line n (its number, its code, or Enter on its number): on its own it selects the line, or clears
+     * the selection when it is that line alone; ⌘/Ctrl adds the line to the selection or takes it out (row by row);
+     * Shift selects from the anchor to it (to the ranges kept with ⌘/Ctrl held too).
+     */
+    function clickLine(n:number,mods:{shift:boolean;add:boolean}) {
+        if(mods.shift&&anchor){
+            const span:[number,number]=[Math.min(anchor,n),Math.max(anchor,n)];
+            setRanges(mods.add?[...ranges,span]:[span]);return;
+        }
+        if(mods.add){anchor=n;toggleRange(n,n);return;}
+        if(first===n&&last===n){unchoose();return;}
+        choose(n,n,selected?.source.split('\n')[n-1]??'');
     }
     function go(choice: NonNullable<ReturnType<typeof resolve>>) {
         window.dispatchEvent(new CustomEvent('algebench:playbackpause'));
@@ -1385,9 +1421,11 @@ export function setupCodePanel(): void {
                     if(isOpen(section)){revealed.delete(key);if(running.has(section.id))shut.add(key);}
                     else{revealed.add(key);shut.delete(key);}
                     paintReveal(section);refreshBinding();
-                }else choose(section.from,section.to,sectionText(section));
+                }else if(lastPickMods.add)toggleRange(section.from,section.to);   // ⌘/Ctrl: one more region, or one fewer
+                else if(ranges.length===1&&first===section.from&&last===section.to)unchoose();   // picked again: the selection clears
+                else choose(section.from,section.to,sectionText(section));
             };
-            head.addEventListener('click',pick);
+            head.addEventListener('click',e=>{lastPickMods.add=e.metaKey||e.ctrlKey;pick();lastPickMods.add=false;});
             head.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick();}});
             body.querySelector(`.code-line[data-line="${section.from}"]`)?.before(head);
         });
@@ -1738,7 +1776,8 @@ export function setupCodePanel(): void {
         file.source.split('\n').forEach((text,i)=>{
             const row=document.createElement('div');row.className='code-line';row.dataset.line=String(i+1);
             const number=document.createElement('button');number.type='button';number.className='code-line-number';number.textContent=String(i+1);number.setAttribute('aria-label',`Select line ${i+1}`);
-            number.onclick=()=>choose(i+1,i+1,text);
+            // A mouse click is handled on mouseup (the body's handler, which also toggles); Enter or Space lands here.
+            number.onclick=e=>{if(e.detail)return;clickLine(i+1,{shift:e.shiftKey,add:e.metaKey||e.ctrlKey});};
             const code=document.createElement('code');code.dataset.line=String(i+1);
             for(const segment of markedSegments(text,(file.marks??[]).filter(m=>m.line===i+1))){const span=document.createElement('span');span.textContent=segment.text;if(segment.color)span.className=`code-mark-${segment.color}`;code.append(span);}
             // The line's shape in characters, for the hidden-code blocks: where its text starts and how long it runs.
@@ -2064,17 +2103,53 @@ export function setupCodePanel(): void {
             });
         });
     });
+    // Press on a line number and drag: the lines from there to the pointer are selected, as an editor's gutter does
+    // (region by region with ⌘/Ctrl held: the dragged lines join the selection; with Shift, from the anchor). A press
+    // that never leaves its line stays a click (the mouseup below).
+    let gutterDrag:{from:number;moved:boolean;base:[number,number][];add:boolean;shift:boolean}|null=null,skipMouseup=false;
+    const lineAt=(target:EventTarget|null)=>{const row=(target as HTMLElement|null)?.closest?.('.code-line') as HTMLElement|null;return row&&body.contains(row)?Number(row.dataset.line):NaN;};
+    body.addEventListener('pointerdown',event=>{
+        skipMouseup=false;
+        if(event.button!==0||!(event.target as HTMLElement).closest('.code-line-number'))return;
+        const from=lineAt(event.target);
+        if(!Number.isFinite(from))return;
+        const shift=event.shiftKey&&!!anchor;
+        gutterDrag={from:shift?anchor:from,moved:false,base:ranges.map(r=>[...r] as [number,number]),add:event.metaKey||event.ctrlKey,shift};
+    });
+    body.addEventListener('pointermove',event=>{
+        if(!gutterDrag||!selected)return;
+        if(!(event.buttons&1)){gutterDrag=null;return;}
+        const to=lineAt(document.elementFromPoint(event.clientX,event.clientY));
+        if(!Number.isFinite(to)||(!gutterDrag.moved&&!gutterDrag.shift&&to===gutterDrag.from))return;
+        gutterDrag.moved=true;
+        window.getSelection()?.removeAllRanges();
+        const span:[number,number]=[Math.min(gutterDrag.from,to),Math.max(gutterDrag.from,to)];
+        if(!gutterDrag.shift)anchor=gutterDrag.from;
+        setRanges(gutterDrag.add?[...gutterDrag.base,span]:[span]);
+    });
+    // A drag over the code would otherwise select its text as well, and a Shift-click would extend a text selection.
+    body.addEventListener('selectstart',event=>{if(gutterDrag)event.preventDefault();});
+    window.addEventListener('pointerup',()=>{if(gutterDrag?.moved)skipMouseup=true;gutterDrag=null;},true);
     body.addEventListener('mouseup',event=>{
+        if(skipMouseup){skipMouseup=false;return;}   // a gutter drag chose its lines already
+        const add=event.metaKey||event.ctrlKey;
+        const row=(event.target as HTMLElement).closest<HTMLElement>('.code-line');
+        // Shift: lines, from the anchor (whatever text the click would have stretched).
+        if(event.shiftKey&&anchor&&row){window.getSelection()?.removeAllRanges();clickLine(Number(row.dataset.line),{shift:true,add});return;}
         const selection=window.getSelection();
         const nodeElement=(n:Node|null)=>n instanceof Element?n:n?.parentElement;
         const a=nodeElement(selection?.anchorNode??null)?.closest<HTMLElement>('.code-line');
         const b=nodeElement(selection?.focusNode??null)?.closest<HTMLElement>('.code-line');
         if(selection&&!selection.isCollapsed&&a&&b&&body.contains(a)&&body.contains(b)){
-            const x=Number(a.dataset.line),y=Number(b.dataset.line);choose(Math.min(x,y),Math.max(x,y),selection.toString());return;
+            const x=Number(a.dataset.line),y=Number(b.dataset.line),lo=Math.min(x,y),hi=Math.max(x,y);
+            if(add){anchor=lo;setRanges([...ranges,[lo,hi]]);return;}   // ⌘/Ctrl: one more region
+            choose(lo,hi,selection.toString());return;
         }
-        const row=(event.target as HTMLElement).closest<HTMLElement>('.code-line');
-        if(row){const n=Number(row.dataset.line);choose(n,n,selected?.source.split('\n')[n-1]??'');}
+        if(!row)return;
+        clickLine(Number(row.dataset.line),{shift:false,add});
     });
+    // Escape with the code in focus clears the selection.
+    body.addEventListener('keydown',event=>{if(event.key==='Escape'&&first){event.stopPropagation();unchoose();}});
     function build(node: FileTree,parent: HTMLElement) {
         for(const [name,folder] of [...node.folders].sort(([a],[b])=>a.localeCompare(b))){const details=document.createElement('details');details.open=true;const summary=document.createElement('summary');summary.textContent=name;details.append(summary);build(folder,details);parent.append(details);}
         for(const file of node.files){const button=document.createElement('button');button.type='button';button.textContent=file.path.split('/').pop()??file.path;button.dataset.file=file.id;button.title=file.path;button.onclick=()=>open(file);parent.append(button);}

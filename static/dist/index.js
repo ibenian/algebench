@@ -26544,6 +26544,40 @@ function techAnnotations(source, own = []) {
 	return source.split("\n").flatMap((text, i) => text.includes("[") ? lineAnnotations(text, i + 1, own) : []);
 }
 //#endregion
+//#region src/code-line-ranges.ts
+/** Sorted, with overlapping or touching ranges merged into one. */
+function mergeRanges(list) {
+	const out = [];
+	for (const [a, b] of list.map(([x, y]) => [Math.min(x, y), Math.max(x, y)]).sort((p, q) => p[0] - q[0])) {
+		const tail = out[out.length - 1];
+		if (tail && a <= tail[1] + 1) tail[1] = Math.max(tail[1], b);
+		else out.push([a, b]);
+	}
+	return out;
+}
+var inRanges = (list, n) => list.some(([a, b]) => n >= a && n <= b);
+/** Lines a–b added to the selection, or taken out of it when every one of them is in it already. */
+function toggleRanges(list, a, b) {
+	const lo = Math.min(a, b), hi = Math.max(a, b);
+	for (let n = lo; n <= hi; n++) if (!inRanges(list, n)) return mergeRanges([...list, [lo, hi]]);
+	const kept = [];
+	for (const [x, y] of list) {
+		if (x < lo) kept.push([x, Math.min(y, lo - 1)]);
+		if (y > hi) kept.push([Math.max(x, hi + 1), y]);
+	}
+	return mergeRanges(kept);
+}
+/** "Line 5", "Lines 3–5", or with gaps "Lines 3–5, 9, 12–14". */
+function rangesLabel(list) {
+	const parts = list.map(([a, b]) => a === b ? String(a) : `${a}–${b}`);
+	return list.length === 1 && list[0][0] === list[0][1] ? `Line ${parts[0]}` : `Lines ${parts.join(", ")}`;
+}
+/** The selected source: each range's lines, with a "…" line between ranges for the lines left out. */
+function rangesText(source, list) {
+	const lines = source.split("\n");
+	return list.map(([a, b]) => lines.slice(a - 1, b).join("\n")).join("\n…\n");
+}
+//#endregion
 //#region src/exec-tree.ts
 var indent = (line) => line.length - line.trimStart().length;
 /** The last line of the block a header line opens (by indentation), 1-based. */
@@ -32997,6 +33031,8 @@ function setupCodePanel() {
 	actions.hidden = true;
 	const selectionLabel = document.createElement("span");
 	let lesson, files = [], selected;
+	let ranges = [], anchor = 0;
+	const lastPickMods = { add: false };
 	let first = 0, last = 0, excerpt = "", active = null, followed;
 	let references = [], codeCalls = [], codeUses = [];
 	let finding = null;
@@ -33033,7 +33069,7 @@ function setupCodePanel() {
 		};
 		return {
 			display,
-			text: `Explain this ${first ? "selected" : "active"} code in the context of the current lesson. This source is displayed, not executed.\nFile: ${selected.path}\nLines: ${scope.from}–${scope.to}\n${first ? "Selected" : "Active"} text:\n${text}`
+			text: `Explain this ${first ? "selected" : "active"} code in the context of the current lesson. This source is displayed, not executed.\nFile: ${selected.path}\nLines: ${first && ranges.length > 1 ? rangesLabel(ranges).replace(/^Lines /, "") + " (the lines between are left out, marked …)" : `${scope.from}–${scope.to}`}\n${first ? "Selected" : "Active"} text:\n${text}`
 		};
 	});
 	const jump = document.createElement("button");
@@ -33093,7 +33129,7 @@ function setupCodePanel() {
 			}
 			code = a && b && a !== b ? lines.slice(from - 1, to).join("\n") : text;
 		} else if (first) {
-			code = lines.slice(first - 1, last).join("\n");
+			code = rangesText(selected.source, ranges);
 			from = first;
 			to = last;
 		}
@@ -33177,7 +33213,7 @@ function setupCodePanel() {
 	keepLines.setAttribute("aria-label", keepLines.title);
 	keepLines.addEventListener("click", () => {
 		if (!selected || !first) return;
-		const source = selected.source.split("\n").slice(first - 1, last).join("\n");
+		const source = rangesText(selected.source, ranges);
 		contributeToNotebook({
 			type: "code",
 			path: selected.path,
@@ -33310,7 +33346,7 @@ function setupCodePanel() {
 		what.replaceChildren();
 		const scene = (state.lessonSpec?.scenes?.[state.currentSceneIndex])?.id;
 		if (!selected || !first) return;
-		for (const action of lineActionsFor(selected, first, last, scene, (id) => Object.hasOwn(state.sceneSliders, id))) {
+		for (const action of ranges.flatMap(([a, b]) => lineActionsFor(selected, a, b, scene, (id) => Object.hasOwn(state.sceneSliders, id)))) {
 			const button = document.createElement("button");
 			button.type = "button";
 			button.textContent = action.label;
@@ -33334,26 +33370,76 @@ function setupCodePanel() {
 			label: location.label ?? scenes[scene]?.steps?.[step]?.title ?? location.step
 		} : null;
 	}
+	const inSelection = (n) => inRanges(ranges, n);
 	function choose(start, end, text) {
-		first = start;
-		last = end;
-		excerpt = text;
-		selectionLabel.textContent = start === end ? `Line ${start}` : `Lines ${start}–${end}`;
+		anchor = start;
+		setRanges([[start, end]], text);
+	}
+	/** Select these ranges (merged); `text` is the exact text when the reader selected words within a line. */
+	function setRanges(list, text) {
+		const merged = mergeRanges(list);
+		if (!merged.length) {
+			unchoose();
+			return;
+		}
+		ranges = merged;
+		first = merged[0][0];
+		last = merged[merged.length - 1][1];
+		excerpt = text !== void 0 && merged.length === 1 ? text : rangesText(selected?.source ?? "", merged);
+		selectionLabel.textContent = rangesLabel(merged);
 		actions.hidden = false;
 		targets.hidden = true;
 		jump.disabled = !selected || !relatedLocations(selected, first, last).some((l) => resolve(l));
 		jump.title = jump.disabled ? "No linked lesson step for this selection" : "Navigate only when you press this button";
 		const expr = excerpt.trim();
-		watch.disabled = start !== end || !expr || expr.includes("\n");
-		watch.title = watch.disabled ? "Select an expression on one line to watch it" : `Watch ${expr}: its value at every frame, on line ${start}`;
+		watch.disabled = first !== last || !expr || expr.includes("\n");
+		watch.title = watch.disabled ? "Select an expression on one line to watch it" : `Watch ${expr}: its value at every frame, on line ${first}`;
 		watchError.hidden = true;
-		body.querySelectorAll(".code-line").forEach((row) => row.classList.toggle("selected", Number(row.dataset.line) >= first && Number(row.dataset.line) <= last));
+		body.querySelectorAll(".code-line").forEach((row) => row.classList.toggle("selected", inSelection(Number(row.dataset.line))));
 		if (selected) setCodeFocus({
 			fileId: selected.id,
 			first,
 			last
 		});
 		renderLineActions();
+	}
+	/** No selection: the actions bar hides, the lines lose their highlight, and the focus goes back to the running code. */
+	function unchoose() {
+		ranges = [];
+		anchor = 0;
+		first = last = 0;
+		excerpt = "";
+		actions.hidden = targets.hidden = true;
+		body.querySelectorAll(".code-line.selected").forEach((row) => row.classList.remove("selected"));
+		setCodeFocus(null);
+		renderLineActions();
+		window.getSelection()?.removeAllRanges();
+	}
+	/** These lines added to the selection, or taken out when they are all in it already (⌘/Ctrl-click, ⌘/Ctrl-drag). */
+	function toggleRange(a, b) {
+		setRanges(toggleRanges(ranges, a, b));
+	}
+	/**
+	* A click on line n (its number, its code, or Enter on its number): on its own it selects the line, or clears
+	* the selection when it is that line alone; ⌘/Ctrl adds the line to the selection or takes it out (row by row);
+	* Shift selects from the anchor to it (to the ranges kept with ⌘/Ctrl held too).
+	*/
+	function clickLine(n, mods) {
+		if (mods.shift && anchor) {
+			const span = [Math.min(anchor, n), Math.max(anchor, n)];
+			setRanges(mods.add ? [...ranges, span] : [span]);
+			return;
+		}
+		if (mods.add) {
+			anchor = n;
+			toggleRange(n, n);
+			return;
+		}
+		if (first === n && last === n) {
+			unchoose();
+			return;
+		}
+		choose(n, n, selected?.source.split("\n")[n - 1] ?? "");
 	}
 	function go(choice) {
 		window.dispatchEvent(new CustomEvent("algebench:playbackpause"));
@@ -34125,9 +34211,15 @@ function setupCodePanel() {
 					}
 					paintReveal(section);
 					refreshBinding();
-				} else choose(section.from, section.to, sectionText(section));
+				} else if (lastPickMods.add) toggleRange(section.from, section.to);
+				else if (ranges.length === 1 && first === section.from && last === section.to) unchoose();
+				else choose(section.from, section.to, sectionText(section));
 			};
-			head.addEventListener("click", pick);
+			head.addEventListener("click", (e) => {
+				lastPickMods.add = e.metaKey || e.ctrlKey;
+				pick();
+				lastPickMods.add = false;
+			});
 			head.addEventListener("keydown", (e) => {
 				if (e.key === "Enter" || e.key === " ") {
 					e.preventDefault();
@@ -34674,7 +34766,13 @@ function setupCodePanel() {
 			number.className = "code-line-number";
 			number.textContent = String(i + 1);
 			number.setAttribute("aria-label", `Select line ${i + 1}`);
-			number.onclick = () => choose(i + 1, i + 1, text);
+			number.onclick = (e) => {
+				if (e.detail) return;
+				clickLine(i + 1, {
+					shift: e.shiftKey,
+					add: e.metaKey || e.ctrlKey
+				});
+			};
 			const code = document.createElement("code");
 			code.dataset.line = String(i + 1);
 			for (const segment of markedSegments(text, (file.marks ?? []).filter((m) => m.line === i + 1))) {
@@ -35132,20 +35230,85 @@ function setupCodePanel() {
 			});
 		});
 	});
+	let gutterDrag = null, skipMouseup = false;
+	const lineAt = (target) => {
+		const row = target?.closest?.(".code-line");
+		return row && body.contains(row) ? Number(row.dataset.line) : NaN;
+	};
+	body.addEventListener("pointerdown", (event) => {
+		skipMouseup = false;
+		if (event.button !== 0 || !event.target.closest(".code-line-number")) return;
+		const from = lineAt(event.target);
+		if (!Number.isFinite(from)) return;
+		const shift = event.shiftKey && !!anchor;
+		gutterDrag = {
+			from: shift ? anchor : from,
+			moved: false,
+			base: ranges.map((r) => [...r]),
+			add: event.metaKey || event.ctrlKey,
+			shift
+		};
+	});
+	body.addEventListener("pointermove", (event) => {
+		if (!gutterDrag || !selected) return;
+		if (!(event.buttons & 1)) {
+			gutterDrag = null;
+			return;
+		}
+		const to = lineAt(document.elementFromPoint(event.clientX, event.clientY));
+		if (!Number.isFinite(to) || !gutterDrag.moved && !gutterDrag.shift && to === gutterDrag.from) return;
+		gutterDrag.moved = true;
+		window.getSelection()?.removeAllRanges();
+		const span = [Math.min(gutterDrag.from, to), Math.max(gutterDrag.from, to)];
+		if (!gutterDrag.shift) anchor = gutterDrag.from;
+		setRanges(gutterDrag.add ? [...gutterDrag.base, span] : [span]);
+	});
+	body.addEventListener("selectstart", (event) => {
+		if (gutterDrag) event.preventDefault();
+	});
+	window.addEventListener("pointerup", () => {
+		if (gutterDrag?.moved) skipMouseup = true;
+		gutterDrag = null;
+	}, true);
 	body.addEventListener("mouseup", (event) => {
+		if (skipMouseup) {
+			skipMouseup = false;
+			return;
+		}
+		const add = event.metaKey || event.ctrlKey;
+		const row = event.target.closest(".code-line");
+		if (event.shiftKey && anchor && row) {
+			window.getSelection()?.removeAllRanges();
+			clickLine(Number(row.dataset.line), {
+				shift: true,
+				add
+			});
+			return;
+		}
 		const selection = window.getSelection();
 		const nodeElement = (n) => n instanceof Element ? n : n?.parentElement;
 		const a = nodeElement(selection?.anchorNode ?? null)?.closest(".code-line");
 		const b = nodeElement(selection?.focusNode ?? null)?.closest(".code-line");
 		if (selection && !selection.isCollapsed && a && b && body.contains(a) && body.contains(b)) {
-			const x = Number(a.dataset.line), y = Number(b.dataset.line);
-			choose(Math.min(x, y), Math.max(x, y), selection.toString());
+			const x = Number(a.dataset.line), y = Number(b.dataset.line), lo = Math.min(x, y), hi = Math.max(x, y);
+			if (add) {
+				anchor = lo;
+				setRanges([...ranges, [lo, hi]]);
+				return;
+			}
+			choose(lo, hi, selection.toString());
 			return;
 		}
-		const row = event.target.closest(".code-line");
-		if (row) {
-			const n = Number(row.dataset.line);
-			choose(n, n, selected?.source.split("\n")[n - 1] ?? "");
+		if (!row) return;
+		clickLine(Number(row.dataset.line), {
+			shift: false,
+			add
+		});
+	});
+	body.addEventListener("keydown", (event) => {
+		if (event.key === "Escape" && first) {
+			event.stopPropagation();
+			unchoose();
 		}
 	});
 	function build(node, parent) {
