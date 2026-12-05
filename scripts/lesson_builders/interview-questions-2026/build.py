@@ -15,6 +15,7 @@ ROOT = HERE.parents[2]
 sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(HERE))
 from _json_format import dumps_compact_leaves  # noqa: E402
+import knowledge  # noqa: E402
 import lru_cache  # noqa: E402
 from questions import COMPANIES, COMPANY_COLOR, EVIDENCE, QUESTIONS, TIER_FILL, TIERS  # noqa: E402
 
@@ -244,7 +245,8 @@ def build():
         files, scene = question_scene(q, QUESTIONS[i + 1] if i + 1 < len(QUESTIONS) else None)
         code_files += files
         scenes.append(scene)
-    return {'title': 'Big-tech interview questions (2026): what to study first', 'codeFiles': code_files, 'scenes': scenes}
+    return {'title': 'Big-tech interview questions (2026): what to study first', 'glossary': knowledge.glossary(),
+            'knowledgeGraph': knowledge.knowledge_graph(QUESTIONS), 'codeFiles': code_files, 'scenes': scenes}
 
 
 def render():

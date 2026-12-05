@@ -159,8 +159,14 @@ roles) that are worth learning, picked from a 164-question research report and p
 - `lru_cache.py`: the LRU Cache question built out: the nine calls and what each returns, a run of the brute-force
   version (a dict and an order list), the insight (one frame of the map pointing at list nodes), a run of the optimal
   version that draws the real nodes and their next/prev pointers as they stand after each line, and the thread-safe
-  follow-up, with the three Python versions as code files.
+  follow-up, with the three Python versions as code files. Each file has sections, annotations (named as the Code
+  panel hovers them: `self.map`, not `map`), an illustration (`structure`) and a recipe, and its notes link to the
+  Knowledge Graph.
+- `knowledge.py`: the lesson's glossary and Knowledge Graph. Each question names its main concept and what it uses;
+  concepts other lessons already define (`dsa.*`, `sysd.*`, `cs.*`) keep their id and label, so the graph joins
+  this lesson to the ones that teach them.
 - Tests: `tests/test_interview_questions_lesson.py` (the committed JSON in sync, every question complete, tiers in
-  study order, every link opens a scene).
+  study order, every link opens a scene, shared concepts keep their labels, the graph and glossary resolve, and
+  annotation names can be hovered).
 
 To fill in a question, write a module like `lru_cache.py` and add it to `BUILT` in `build.py`; to add one, add it to `QUESTIONS` in its tier.

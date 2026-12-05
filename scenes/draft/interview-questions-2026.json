@@ -1,51 +1,1412 @@
 {
   "title": "Big-tech interview questions (2026): what to study first",
+  "glossary": {
+    "study plan": {
+      "aliases": ["study order"],
+      "markdown": "The order to learn these questions in: the ones asked at several companies first (each anchors a pattern that recurs), then the ones asked at one or two, then system design, then what to skim."
+    },
+    "hash map": {
+      "aliases": ["hash maps", "hash table", "dict"],
+      "markdown": "A table from keys to values with $O(1)$ average lookup, insert and delete (a Python `dict`). It turns \"where is key $k$?\" from a search into one step."
+    },
+    "linked list": {
+      "aliases": ["linked lists"],
+      "markdown": "Nodes in a chain, each pointing at the next. Inserting or removing a node you already hold is $O(1)$; finding one means walking the chain."
+    },
+    "doubly linked list": {
+      "aliases": ["doubly linked", "recency list"],
+      "markdown": "A linked list whose nodes also point back at the previous node, so a node you hold can be unlinked in $O(1)$ without searching for the one before it."
+    },
+    "sentinel": {
+      "aliases": ["sentinels", "dummy node", "head and tail"],
+      "markdown": "A dummy node at an end of a list (`head`, `tail`) that is never removed. Every real node then has two neighbours, so insert and remove need no empty-list or end-of-list special cases."
+    },
+    "LRU cache": {
+      "aliases": ["LRU", "least recently used"],
+      "markdown": "A fixed-capacity cache that, when full, evicts the entry used least recently. A `get` counts as a use. The $O(1)$ version pairs a hash map (key → node) with a doubly linked list kept in recency order."
+    },
+    "eviction": {
+      "aliases": ["evict", "evicts", "evicted", "eviction policy"],
+      "markdown": "Choosing which entry leaves a full cache: least recently used (LRU), least frequently used (LFU), oldest first (FIFO), or by expiry (TTL)."
+    },
+    "LFU cache": {
+      "aliases": ["LFU", "least frequently used"],
+      "markdown": "A cache that evicts the entry used least often, breaking ties by least recent. $O(1)$ needs a list of nodes per use count and the minimum count."
+    },
+    "lock": {
+      "aliases": ["locks", "mutex", "threading.Lock"],
+      "markdown": "Lets one thread at a time run a block of code (`with lock:`). It makes a read-then-write sequence atomic, at the cost of threads waiting for each other."
+    },
+    "race condition": {
+      "aliases": ["data race"],
+      "markdown": "A bug where the result depends on how threads or servers interleave: two of them read the same state, both decide, and one write silently overwrites the other."
+    },
+    "atomic": {
+      "aliases": ["atomically", "atomicity"],
+      "markdown": "Done as one indivisible step: no other thread or client sees it half done, or acts between its read and its write."
+    },
+    "O(1)": {
+      "aliases": ["constant time"],
+      "markdown": "Constant time: the cost does not grow with the input size $n$. $O(n)$ grows in step with $n$; $O(\\log n)$ grows by one step each time $n$ doubles."
+    },
+    "course schedule": {"markdown": "Given courses and prerequisite pairs, can you take them all (no cycle), and in what order? The classic topological-sort question."},
+    "topological sort": {
+      "aliases": ["topological order", "topo sort"],
+      "markdown": "An order of a directed graph's nodes in which every edge points forward. It exists exactly when the graph has no cycle."
+    },
+    "Kahn's algorithm": {
+      "aliases": ["Kahn"],
+      "markdown": "Topological sort by repeatedly taking a node with in-degree 0 (nothing left before it) and lowering its successors' in-degrees. Nodes never taken are on a cycle."
+    },
+    "in-degree": {
+      "aliases": ["in-degrees", "indegree"],
+      "markdown": "How many edges point into a node: how many things must come before it."
+    },
+    "cycle detection": {
+      "aliases": ["detect a cycle"],
+      "markdown": "Finding whether a directed graph loops back on itself: a DFS that meets a node still on its stack, or Kahn's algorithm finishing with nodes left over."
+    },
+    "DAG": {
+      "aliases": ["directed acyclic graph"],
+      "markdown": "A directed graph with no cycles: dependencies, build steps, course prerequisites. Exactly the graphs that have a topological order."
+    },
+    "rate limiter": {
+      "aliases": ["rate limiting", "rate limit"],
+      "markdown": "Caps how many requests a client may make in a period, answering 429 Too Many Requests past the cap."
+    },
+    "sliding window log": {
+      "aliases": ["sliding log"],
+      "markdown": "A rate limiter that keeps the timestamp of every request in the window: exact, but memory grows with the limit."
+    },
+    "token bucket": {"markdown": "A rate limiter whose bucket refills at a steady rate up to a capacity; each request spends a token. It allows bursts up to the capacity."},
+    "sliding window counter": {
+      "aliases": ["window counter"],
+      "markdown": "A rate limiter that estimates the rolling count from the current and previous fixed windows, weighting the previous one by how much of it is still in the window. Two counters per key."
+    },
+    "Redis": {"markdown": "An in-memory key-value store shared by many servers; its single-threaded commands (and Lua scripts) run atomically."},
+    "Lua script": {
+      "aliases": ["Lua"],
+      "markdown": "Code run inside Redis as one atomic step, so read, decide and write cannot interleave with another client."
+    },
+    "BFS": {
+      "aliases": ["breadth-first search", "breadth-first"],
+      "markdown": "Explores a graph in rings of distance from the start, with a queue. In an unweighted graph the first time it reaches a node is along a shortest path."
+    },
+    "bidirectional BFS": {
+      "aliases": ["two-ended BFS"],
+      "markdown": "BFS from the start and the goal at once, expanding the smaller frontier, stopping when they meet. It visits roughly $2b^{d/2}$ nodes instead of $b^d$."
+    },
+    "implicit graph": {
+      "aliases": ["state space"],
+      "markdown": "A graph that is never stored: the nodes are states (words, board positions) and each state's neighbours are generated when needed."
+    },
+    "preorder": {
+      "aliases": ["pre-order"],
+      "markdown": "Visiting a tree node before its children. With a marker for each missing child, a preorder list rebuilds the tree uniquely."
+    },
+    "binary tree": {
+      "aliases": ["binary trees"],
+      "markdown": "A tree in which each node has at most a left and a right child."
+    },
+    "serialize": {
+      "aliases": ["serialization", "deserialize", "serialise"],
+      "markdown": "Turning a structure into a string that can be stored or sent, and rebuilding the same structure from it."
+    },
+    "recursion": {
+      "aliases": ["recursive"],
+      "markdown": "A function that solves a problem by calling itself on smaller parts, down to a base case."
+    },
+    "dynamic programming": {
+      "aliases": ["DP"],
+      "markdown": "Solving a problem from the answers to its overlapping subproblems, each computed once and stored: bottom-up in a table, or top-down with memoization."
+    },
+    "memoization": {
+      "aliases": ["memoized"],
+      "markdown": "Caching a recursive function's result per argument so each subproblem is solved once."
+    },
+    "sliding window": {
+      "aliases": ["sliding windows"],
+      "markdown": "A range `[left, right]` over an array or string that grows on the right and shrinks on the left, keeping a summary (counts, a sum) up to date, so each element enters and leaves once: $O(n)$."
+    },
+    "merge intervals": {
+      "aliases": ["merging intervals"],
+      "markdown": "Sort intervals by start; each next one either overlaps the last merged interval (extend it) or starts a new one."
+    },
+    "meeting rooms": {
+      "aliases": ["Meeting Rooms II"],
+      "markdown": "How many rooms do these meetings need? The most that overlap at any moment: sort by start and keep a min-heap of end times, or sweep the starts and ends."
+    },
+    "sweep line": {
+      "aliases": ["sweep-line"],
+      "markdown": "Turning intervals into events (+1 at a start, −1 at an end), sorting them, and scanning once while keeping a running count."
+    },
+    "min-heap": {
+      "aliases": ["heap", "priority queue", "heapq"],
+      "markdown": "A tree kept in an array whose root is always the smallest item: push and pop in $O(\\log n)$, peek in $O(1)$."
+    },
+    "divide and conquer": {
+      "aliases": ["divide-and-conquer"],
+      "markdown": "Split the problem in halves, solve each, combine: merging $k$ lists pairwise takes $\\log k$ rounds of $O(N)$ work."
+    },
+    "prefix sum": {
+      "aliases": ["prefix sums", "running total"],
+      "markdown": "Running totals $P[i]$ = sum of the first $i$ items, so any range sum is $P[b+1] - P[a]$. With a hash map of earlier totals, \"a subarray summing to $k$\" becomes \"an earlier total equal to $P - k$\"."
+    },
+    "two pointers": {
+      "aliases": ["two-pointer"],
+      "markdown": "Two indices that move toward each other or in the same direction, each step discarding what can no longer matter, for $O(n)$ instead of $O(n^2)$."
+    },
+    "flood fill": {
+      "aliases": ["floodfill"],
+      "markdown": "From one cell, visit every connected cell of the same kind (DFS or BFS), marking them so each is visited once."
+    },
+    "DFS": {
+      "aliases": ["depth-first search", "depth-first"],
+      "markdown": "Explores a graph by going as deep as possible before backing up, with recursion or a stack."
+    },
+    "union-find": {
+      "aliases": ["disjoint set", "DSU", "union find"],
+      "markdown": "Keeps a partition into groups: `find` gives a group's representative and `union` merges two groups, both nearly $O(1)$ with path compression and union by rank."
+    },
+    "binary search": {"markdown": "Halving a sorted range each step to find a value, or the boundary where a yes/no test switches: $O(\\log n)$."},
+    "binary search on the answer": {
+      "aliases": ["binary search the answer"],
+      "markdown": "When \"can it be done with limit $x$?\" is monotone in $x$, binary search $x$ and check each guess greedily."
+    },
+    "trie": {
+      "aliases": ["tries", "prefix tree"],
+      "markdown": "A tree of characters where each path from the root spells a prefix: lookup by prefix costs the prefix length, whatever the number of words."
+    },
+    "Dijkstra's algorithm": {
+      "aliases": ["Dijkstra"],
+      "markdown": "Shortest paths with non-negative weights: repeatedly settle the closest unsettled node from a min-heap and relax its edges. $O((V + E)\\log V)$."
+    },
+    "state-augmented Dijkstra": {
+      "aliases": ["modified Dijkstra"],
+      "markdown": "Dijkstra on (node, extra) states, such as stops used or fuel left, when the best route depends on more than where you are."
+    },
+    "visited set": {
+      "aliases": ["seen set"],
+      "markdown": "The nodes already reached, so a search never processes one twice and never loops."
+    },
+    "web crawler": {
+      "aliases": ["crawler"],
+      "markdown": "BFS over links from a start URL, deduplicated with a visited set, kept to one host; the follow-up runs fetches in parallel."
+    },
+    "worker pool": {
+      "aliases": ["thread pool"],
+      "markdown": "A fixed number of threads taking jobs from a shared queue, so slow work (network fetches) overlaps."
+    },
+    "stack": {
+      "aliases": ["stacks", "LIFO"],
+      "markdown": "Last in, first out: push and pop at one end. Parsers use it for what is still open (brackets, pending operators)."
+    },
+    "AI-assisted coding round": {
+      "aliases": ["AI round", "AI-assisted coding"],
+      "markdown": "Meta's 2025–2026 round: extend and debug a small codebase in stages with an AI assistant. It tests reading code, judging the assistant's output, and testing."
+    },
+    "distributed cache": {
+      "aliases": ["distributed caching"],
+      "markdown": "A cache spread over many servers (like Memcached or Redis Cluster): keys are placed by consistent hashing and copied for availability."
+    },
+    "consistent hashing": {
+      "aliases": ["hash ring"],
+      "markdown": "Placing keys and servers on a ring so adding or removing a server moves only about $1/n$ of the keys; virtual nodes even out the load."
+    },
+    "replication": {
+      "aliases": ["replica", "replicas"],
+      "markdown": "Keeping copies of data on several servers, so reads scale and a failure loses nothing."
+    },
+    "seat hold": {
+      "aliases": ["seat holds"],
+      "markdown": "A temporary claim on a seat with an expiry: the seat is held while the buyer pays and released if the hold expires."
+    },
+    "idempotency": {
+      "aliases": ["idempotent", "idempotency key"],
+      "markdown": "Doing a request twice has the same effect as once. A client sends a unique key with a payment, so a retry after a timeout never charges twice."
+    },
+    "news feed": {
+      "aliases": ["news feeds"],
+      "markdown": "The posts or alerts each user sees, built from the people and topics they follow."
+    },
+    "fan-out": {
+      "aliases": ["fan-out on write", "fan-out on read", "fanout"],
+      "markdown": "Delivering one post to many followers: on write (push it to each follower's feed when posted) or on read (gather it when the feed is opened). Big accounts use read."
+    },
+    "message queue": {
+      "aliases": ["message queues", "Kafka"],
+      "markdown": "A buffer between services: producers append, consumers take at their own pace, and messages survive a crash until acknowledged."
+    },
+    "WebSocket": {
+      "aliases": ["WebSockets"],
+      "markdown": "A long-lived two-way connection between a client and a server, so the server can push messages the moment they arrive."
+    },
+    "sequence number": {
+      "aliases": ["sequence numbers"],
+      "markdown": "A number per conversation, increasing with each message, so clients show messages in order and notice gaps after a reconnect."
+    },
+    "presence": {
+      "aliases": ["online status", "last seen"],
+      "markdown": "Whether a user is online, kept by heartbeats and spread to their contacts lazily, since it changes often and matters little."
+    },
+    "typeahead": {
+      "aliases": ["autocomplete", "search autocomplete"],
+      "markdown": "Suggestions shown as the user types: a trie of past queries with the top K stored at each prefix, behind a cache."
+    },
+    "inverted index": {
+      "aliases": ["posting list", "posting lists", "postings"],
+      "markdown": "A map from each term to the sorted list of documents that contain it. A query with several words intersects those lists, then ranks the matches."
+    },
+    "BM25": {
+      "aliases": ["TF-IDF"],
+      "markdown": "A relevance score: a term counts more the more often it is in the document and the rarer it is overall, with diminishing returns and a correction for document length."
+    },
+    "sharding": {
+      "aliases": ["sharded"],
+      "markdown": "Splitting data over servers by a key (or by document, for a search index) so each holds and serves a part; a query may fan out to all and merge."
+    },
+    "RAG": {
+      "aliases": ["retrieval-augmented generation"],
+      "markdown": "Answering with an LLM given passages retrieved for the question from your own documents, with citations: retrieval quality decides answer quality."
+    },
+    "vector search": {
+      "aliases": ["embedding", "embeddings", "vector index"],
+      "markdown": "Finding the passages whose embeddings are nearest the query's, by meaning rather than shared words, with an approximate nearest-neighbour index."
+    },
+    "hybrid search": {"markdown": "Keyword search (an inverted index with BM25) and vector search run together and their results merged, so exact terms and meaning both count."}
+  },
+  "knowledgeGraph": {
+    "mainConcept": "iq.interview-study-2026",
+    "concepts": [
+      {
+        "id": "dsa.hash-map",
+        "label": "Hash Map",
+        "category": "data-structure",
+        "glossary": "hash map",
+        "refs": [
+          {"scene": 1, "label": "LRU Cache"},
+          {"scene": 7, "label": "Minimum Window / Longest Substring (sliding window)"},
+          {"scene": 10, "label": "Subarray Sum Equals K"},
+          {"scene": 14, "label": "In-memory File System"},
+          {"scene": 1, "step": 2, "label": "LRU Cache: The insight"}
+        ]
+      },
+      {
+        "id": "dsa.linked-list",
+        "label": "Linked List",
+        "category": "data-structure",
+        "glossary": "linked list",
+        "refs": [
+          {"scene": 9, "label": "Merge k Sorted Lists"}
+        ]
+      },
+      {
+        "id": "dsa.sentinel",
+        "label": "Sentinel Value",
+        "category": "technique",
+        "glossary": "sentinel",
+        "refs": [
+          {"scene": 1, "label": "LRU Cache"},
+          {"scene": 1, "step": 3, "label": "LRU Cache: The optimal solution"}
+        ]
+      },
+      {
+        "id": "dsa.course-schedule",
+        "label": "Course Schedule",
+        "category": "problem",
+        "glossary": "course schedule",
+        "refs": [
+          {"scene": 2, "label": "Course Schedule (topological sort)"}
+        ]
+      },
+      {
+        "id": "dsa.topological-sort",
+        "label": "Topological Sort",
+        "category": "technique",
+        "glossary": "topological sort",
+        "refs": [
+          {"scene": 2, "label": "Course Schedule (topological sort)"}
+        ]
+      },
+      {
+        "id": "dsa.kahn",
+        "label": "Kahn's Algorithm",
+        "category": "technique",
+        "glossary": "Kahn's algorithm",
+        "refs": [
+          {"scene": 2, "label": "Course Schedule (topological sort)"},
+          {"scene": 2, "step": 3, "label": "Course Schedule: The optimal solution"}
+        ]
+      },
+      {
+        "id": "dsa.in-degree",
+        "label": "In-Degree",
+        "category": "concept",
+        "glossary": "in-degree",
+        "refs": [
+          {"scene": 2, "label": "Course Schedule (topological sort)"},
+          {"scene": 2, "step": 3, "label": "Course Schedule: The optimal solution"}
+        ]
+      },
+      {
+        "id": "dsa.graph-cycle-detection",
+        "label": "Cycle Detection in a Graph",
+        "category": "technique",
+        "glossary": "cycle detection",
+        "refs": [
+          {"scene": 2, "label": "Course Schedule (topological sort)"}
+        ]
+      },
+      {
+        "id": "dsa.dag",
+        "label": "Directed Acyclic Graph",
+        "category": "data-structure",
+        "glossary": "DAG",
+        "refs": [
+          {"scene": 2, "label": "Course Schedule (topological sort)"}
+        ]
+      },
+      {
+        "id": "sysd.rate-limiting",
+        "label": "Rate Limiting",
+        "category": "problem",
+        "glossary": "rate limiter",
+        "refs": [
+          {"scene": 3, "label": "Rate limiter (coding and design)"},
+          {"scene": 25, "label": "Design a distributed rate limiter"}
+        ]
+      },
+      {
+        "id": "sysd.sliding-window-log",
+        "label": "Sliding Window Log",
+        "category": "technique",
+        "glossary": "sliding window log",
+        "refs": [
+          {"scene": 3, "label": "Rate limiter (coding and design)"},
+          {"scene": 3, "step": 1, "label": "Rate limiter: Stage 1: sliding window log"}
+        ]
+      },
+      {
+        "id": "sysd.token-bucket",
+        "label": "Token Bucket",
+        "category": "technique",
+        "glossary": "token bucket",
+        "refs": [
+          {"scene": 3, "label": "Rate limiter (coding and design)"},
+          {"scene": 25, "label": "Design a distributed rate limiter"},
+          {"scene": 3, "step": 2, "label": "Rate limiter: Stage 2: token bucket"}
+        ]
+      },
+      {
+        "id": "sysd.sliding-window-counter",
+        "label": "Sliding Window Counter",
+        "category": "technique",
+        "glossary": "sliding window counter",
+        "refs": [
+          {"scene": 3, "label": "Rate limiter (coding and design)"},
+          {"scene": 3, "step": 3, "label": "Rate limiter: Stage 3: sliding window counter"}
+        ]
+      },
+      {
+        "id": "sysd.atomic-operation",
+        "label": "Atomic Operation",
+        "category": "invariant",
+        "glossary": "atomic",
+        "refs": [
+          {"scene": 21, "label": "Design a ticket booking system"},
+          {"scene": 25, "label": "Design a distributed rate limiter"},
+          {"scene": 3, "step": 5, "label": "Rate limiter: Follow-up: many servers"}
+        ]
+      },
+      {
+        "id": "sysd.race-condition",
+        "label": "Race Condition (Read, Decide, Write)",
+        "category": "problem",
+        "glossary": "race condition",
+        "refs": [
+          {"scene": 3, "label": "Rate limiter (coding and design)"},
+          {"scene": 21, "label": "Design a ticket booking system"},
+          {"scene": 1, "step": 4, "label": "LRU Cache: Follow-up: make it thread-safe"}
+        ]
+      },
+      {
+        "id": "sysd.redis",
+        "label": "Redis",
+        "category": "system",
+        "glossary": "Redis",
+        "refs": [
+          {"scene": 25, "label": "Design a distributed rate limiter"}
+        ]
+      },
+      {
+        "id": "sysd.server-side-script",
+        "label": "Server-Side Script",
+        "category": "technique",
+        "glossary": "Lua script",
+        "refs": [
+          {"scene": 25, "label": "Design a distributed rate limiter"}
+        ]
+      },
+      {
+        "id": "dsa.bfs",
+        "label": "Breadth-First Search",
+        "category": "technique",
+        "glossary": "BFS",
+        "refs": [
+          {"scene": 4, "label": "Word Ladder"},
+          {"scene": 12, "label": "Number of Islands"},
+          {"scene": 16, "label": "Web Crawler (then thread-safe)"}
+        ]
+      },
+      {
+        "id": "dsa.implicit-graph",
+        "label": "Implicit Graph (State Space)",
+        "category": "concept",
+        "glossary": "implicit graph",
+        "refs": [
+          {"scene": 4, "label": "Word Ladder"}
+        ]
+      },
+      {
+        "id": "dsa.preorder",
+        "label": "Preorder",
+        "category": "technique",
+        "glossary": "preorder",
+        "refs": [
+          {"scene": 5, "label": "Serialize and Deserialize a Binary Tree"}
+        ]
+      },
+      {
+        "id": "dsa.binary-tree",
+        "label": "Binary Tree",
+        "category": "data-structure",
+        "glossary": "binary tree",
+        "refs": [
+          {"scene": 5, "label": "Serialize and Deserialize a Binary Tree"}
+        ]
+      },
+      {
+        "id": "dsa.recursion",
+        "label": "Recursion",
+        "category": "technique",
+        "glossary": "recursion",
+        "refs": [
+          {"scene": 5, "label": "Serialize and Deserialize a Binary Tree"}
+        ]
+      },
+      {
+        "id": "dsa.dynamic-programming",
+        "label": "Dynamic Programming",
+        "category": "technique",
+        "glossary": "dynamic programming",
+        "refs": [
+          {"scene": 6, "label": "Word Break"},
+          {"scene": 13, "label": "Split Array Largest Sum"}
+        ]
+      },
+      {
+        "id": "dsa.memoization",
+        "label": "Memoization",
+        "category": "technique",
+        "glossary": "memoization",
+        "refs": [
+          {"scene": 6, "label": "Word Break"}
+        ]
+      },
+      {
+        "id": "dsa.longest-substring-without-repeats",
+        "label": "Longest Substring Without Repeating Characters",
+        "category": "problem",
+        "refs": [
+          {"scene": 7, "label": "Minimum Window / Longest Substring (sliding window)"}
+        ]
+      },
+      {
+        "id": "dsa.sliding-window",
+        "label": "Sliding Window",
+        "category": "technique",
+        "glossary": "sliding window",
+        "refs": [
+          {"scene": 7, "label": "Minimum Window / Longest Substring (sliding window)"}
+        ]
+      },
+      {
+        "id": "dsa.merge-intervals",
+        "label": "Merge Intervals",
+        "category": "problem",
+        "glossary": "merge intervals",
+        "refs": [
+          {"scene": 8, "label": "Merge Intervals (and meeting rooms)"}
+        ]
+      },
+      {
+        "id": "dsa.min-heap",
+        "label": "Min-Heap",
+        "category": "data-structure",
+        "glossary": "min-heap",
+        "refs": [
+          {"scene": 8, "label": "Merge Intervals (and meeting rooms)"},
+          {"scene": 9, "label": "Merge k Sorted Lists"},
+          {"scene": 15, "label": "Shortest route avoiding dangerous stops"}
+        ]
+      },
+      {
+        "id": "dsa.subarray-sum-k",
+        "label": "Subarray Sum Equals K",
+        "category": "problem",
+        "refs": [
+          {"scene": 10, "label": "Subarray Sum Equals K"}
+        ]
+      },
+      {
+        "id": "dsa.prefix-sum",
+        "label": "Prefix Sum",
+        "category": "technique",
+        "glossary": "prefix sum",
+        "refs": [
+          {"scene": 10, "label": "Subarray Sum Equals K"},
+          {"scene": 11, "label": "Trapping Rain Water"},
+          {"scene": 18, "label": "Accounts Merge and Product of Array Except Self"}
+        ]
+      },
+      {
+        "id": "dsa.trapping-rain-water",
+        "label": "Trapping Rain Water",
+        "category": "problem",
+        "refs": [
+          {"scene": 11, "label": "Trapping Rain Water"}
+        ]
+      },
+      {
+        "id": "dsa.two-pointers",
+        "label": "Two Pointers",
+        "category": "technique",
+        "glossary": "two pointers",
+        "refs": [
+          {"scene": 11, "label": "Trapping Rain Water"},
+          {"scene": 17, "label": "Meta's string and stack trio"}
+        ]
+      },
+      {
+        "id": "dsa.number-of-islands",
+        "label": "Number of Islands",
+        "category": "problem",
+        "refs": [
+          {"scene": 12, "label": "Number of Islands"}
+        ]
+      },
+      {
+        "id": "dsa.flood-fill",
+        "label": "Flood Fill",
+        "category": "technique",
+        "glossary": "flood fill",
+        "refs": [
+          {"scene": 12, "label": "Number of Islands"}
+        ]
+      },
+      {
+        "id": "dsa.dfs",
+        "label": "Depth-First Search",
+        "category": "technique",
+        "glossary": "DFS",
+        "refs": [
+          {"scene": 12, "label": "Number of Islands"}
+        ]
+      },
+      {
+        "id": "dsa.union-find",
+        "label": "Union-Find",
+        "category": "data-structure",
+        "glossary": "union-find",
+        "refs": [
+          {"scene": 12, "label": "Number of Islands"},
+          {"scene": 18, "label": "Accounts Merge and Product of Array Except Self"},
+          {"scene": 12, "step": 4, "label": "Number of Islands: Follow-up: islands that appear one by one"}
+        ]
+      },
+      {
+        "id": "dsa.binary-search",
+        "label": "Binary Search",
+        "category": "technique",
+        "glossary": "binary search",
+        "refs": [
+          {"scene": 13, "label": "Split Array Largest Sum"}
+        ]
+      },
+      {
+        "id": "dsa.trie",
+        "label": "Trie",
+        "category": "data-structure",
+        "glossary": "trie",
+        "refs": [
+          {"scene": 6, "label": "Word Break"},
+          {"scene": 14, "label": "In-memory File System"},
+          {"scene": 24, "label": "Design typeahead and post search"}
+        ]
+      },
+      {
+        "id": "dsa.dijkstra",
+        "label": "Dijkstra's Algorithm",
+        "category": "technique",
+        "glossary": "Dijkstra's algorithm",
+        "refs": [
+          {"scene": 15, "label": "Shortest route avoiding dangerous stops"}
+        ]
+      },
+      {
+        "id": "dsa.visited-set",
+        "label": "Visited Set",
+        "category": "invariant",
+        "glossary": "visited set",
+        "refs": [
+          {"scene": 4, "label": "Word Ladder"},
+          {"scene": 12, "label": "Number of Islands"},
+          {"scene": 16, "label": "Web Crawler (then thread-safe)"}
+        ]
+      },
+      {
+        "id": "dsa.stack",
+        "label": "Stack",
+        "category": "data-structure",
+        "glossary": "stack",
+        "refs": [
+          {"scene": 17, "label": "Meta's string and stack trio"}
+        ]
+      },
+      {
+        "id": "dsa.balanced-brackets",
+        "label": "Balanced Brackets",
+        "category": "problem",
+        "refs": [
+          {"scene": 17, "label": "Meta's string and stack trio"}
+        ]
+      },
+      {
+        "id": "cs.time-complexity",
+        "label": "Time Complexity",
+        "category": "analysis",
+        "glossary": "O(1)",
+        "refs": [
+          {"scene": 1, "label": "LRU Cache"},
+          {"scene": 1, "step": 1, "label": "LRU Cache: Brute force first"}
+        ]
+      },
+      {
+        "id": "iq.interview-study-2026",
+        "label": "Big-Tech Interview Study Plan (2026)",
+        "category": "concept",
+        "glossary": "study plan",
+        "refs": [
+          {"scene": 0, "label": "Study map"}
+        ]
+      },
+      {
+        "id": "dsa.lru-cache",
+        "label": "LRU Cache",
+        "category": "problem",
+        "glossary": "LRU cache",
+        "refs": [
+          {"scene": 1, "label": "LRU Cache"},
+          {"scene": 20, "label": "Design a distributed cache"},
+          {"scene": 1, "step": 3, "label": "LRU Cache: The optimal solution"}
+        ]
+      },
+      {
+        "id": "dsa.doubly-linked-list",
+        "label": "Doubly Linked List",
+        "category": "data-structure",
+        "glossary": "doubly linked list",
+        "refs": [
+          {"scene": 1, "label": "LRU Cache"},
+          {"scene": 1, "step": 2, "label": "LRU Cache: The insight"}
+        ]
+      },
+      {
+        "id": "dsa.cache-eviction",
+        "label": "Cache Eviction Policy",
+        "category": "concept",
+        "glossary": "eviction",
+        "refs": [
+          {"scene": 1, "label": "LRU Cache"},
+          {"scene": 20, "label": "Design a distributed cache"},
+          {"scene": 1, "step": 3, "label": "LRU Cache: The optimal solution"}
+        ]
+      },
+      {
+        "id": "dsa.lfu-cache",
+        "label": "LFU Cache",
+        "category": "problem",
+        "glossary": "LFU cache",
+        "refs": [
+          {"scene": 1, "step": 5, "label": "LRU Cache: Practice next"}
+        ]
+      },
+      {
+        "id": "cs.mutex",
+        "label": "Lock (Mutex)",
+        "category": "concept",
+        "glossary": "lock",
+        "refs": [
+          {"scene": 1, "label": "LRU Cache"},
+          {"scene": 3, "label": "Rate limiter (coding and design)"},
+          {"scene": 14, "label": "In-memory File System"},
+          {"scene": 16, "label": "Web Crawler (then thread-safe)"},
+          {"scene": 1, "step": 4, "label": "LRU Cache: Follow-up: make it thread-safe"}
+        ]
+      },
+      {
+        "id": "dsa.word-ladder",
+        "label": "Word Ladder",
+        "category": "problem",
+        "refs": [
+          {"scene": 4, "label": "Word Ladder"}
+        ]
+      },
+      {
+        "id": "dsa.bidirectional-bfs",
+        "label": "Bidirectional BFS",
+        "category": "technique",
+        "glossary": "bidirectional BFS",
+        "refs": [
+          {"scene": 4, "label": "Word Ladder"},
+          {"scene": 4, "step": 4, "label": "Word Ladder: Follow-up: search from both ends"}
+        ]
+      },
+      {
+        "id": "dsa.serialize-tree",
+        "label": "Serialize and Deserialize a Binary Tree",
+        "category": "problem",
+        "glossary": "serialize",
+        "refs": [
+          {"scene": 5, "label": "Serialize and Deserialize a Binary Tree"}
+        ]
+      },
+      {
+        "id": "dsa.word-break",
+        "label": "Word Break",
+        "category": "problem",
+        "refs": [
+          {"scene": 6, "label": "Word Break"}
+        ]
+      },
+      {
+        "id": "dsa.minimum-window-substring",
+        "label": "Minimum Window Substring",
+        "category": "problem",
+        "refs": [
+          {"scene": 7, "label": "Minimum Window / Longest Substring (sliding window)"}
+        ]
+      },
+      {
+        "id": "dsa.meeting-rooms",
+        "label": "Meeting Rooms",
+        "category": "problem",
+        "glossary": "meeting rooms",
+        "refs": [
+          {"scene": 8, "label": "Merge Intervals (and meeting rooms)"},
+          {"scene": 8, "step": 4, "label": "Merge Intervals: Follow-up: rooms needed at once"}
+        ]
+      },
+      {
+        "id": "dsa.sweep-line",
+        "label": "Sweep Line",
+        "category": "technique",
+        "glossary": "sweep line",
+        "refs": [
+          {"scene": 8, "label": "Merge Intervals (and meeting rooms)"},
+          {"scene": 8, "step": 4, "label": "Merge Intervals: Follow-up: rooms needed at once"}
+        ]
+      },
+      {
+        "id": "dsa.merge-k-sorted-lists",
+        "label": "Merge k Sorted Lists",
+        "category": "problem",
+        "refs": [
+          {"scene": 9, "label": "Merge k Sorted Lists"}
+        ]
+      },
+      {
+        "id": "dsa.divide-and-conquer",
+        "label": "Divide and Conquer",
+        "category": "technique",
+        "glossary": "divide and conquer",
+        "refs": [
+          {"scene": 9, "label": "Merge k Sorted Lists"},
+          {"scene": 9, "step": 4, "label": "Merge k Sorted Lists: Follow-up: merge in pairs"}
+        ]
+      },
+      {
+        "id": "dsa.split-array-largest-sum",
+        "label": "Split Array Largest Sum",
+        "category": "problem",
+        "refs": [
+          {"scene": 13, "label": "Split Array Largest Sum"}
+        ]
+      },
+      {
+        "id": "dsa.binary-search-on-answer",
+        "label": "Binary Search on the Answer",
+        "category": "technique",
+        "glossary": "binary search on the answer",
+        "refs": [
+          {"scene": 13, "label": "Split Array Largest Sum"},
+          {"scene": 13, "step": 3, "label": "Split Array Largest Sum: The insight"}
+        ]
+      },
+      {
+        "id": "dsa.in-memory-file-system",
+        "label": "In-Memory File System",
+        "category": "problem",
+        "refs": [
+          {"scene": 14, "label": "In-memory File System"}
+        ]
+      },
+      {
+        "id": "dsa.dijkstra-with-state",
+        "label": "Dijkstra With Extra State",
+        "category": "technique",
+        "glossary": "state-augmented Dijkstra",
+        "refs": [
+          {"scene": 15, "label": "Shortest route avoiding dangerous stops"}
+        ]
+      },
+      {
+        "id": "dsa.web-crawler",
+        "label": "Web Crawler",
+        "category": "problem",
+        "glossary": "web crawler",
+        "refs": [
+          {"scene": 16, "label": "Web Crawler (then thread-safe)"}
+        ]
+      },
+      {
+        "id": "cs.worker-pool",
+        "label": "Worker Pool",
+        "category": "technique",
+        "glossary": "worker pool",
+        "refs": [
+          {"scene": 16, "label": "Web Crawler (then thread-safe)"},
+          {"scene": 16, "step": 4, "label": "Web crawler: Follow-up: many threads"}
+        ]
+      },
+      {
+        "id": "dsa.basic-calculator",
+        "label": "Basic Calculator",
+        "category": "problem",
+        "refs": [
+          {"scene": 17, "label": "Meta's string and stack trio"}
+        ]
+      },
+      {
+        "id": "dsa.accounts-merge",
+        "label": "Accounts Merge",
+        "category": "problem",
+        "refs": [
+          {"scene": 18, "label": "Accounts Merge and Product of Array Except Self"}
+        ]
+      },
+      {
+        "id": "dsa.product-except-self",
+        "label": "Product of Array Except Self",
+        "category": "problem",
+        "refs": [
+          {"scene": 18, "label": "Accounts Merge and Product of Array Except Self"},
+          {"scene": 18, "step": 1, "label": "Accounts Merge and more: Product of Array Except Self"}
+        ]
+      },
+      {
+        "id": "iq.ai-assisted-coding",
+        "label": "AI-Assisted Coding Round",
+        "category": "concept",
+        "glossary": "AI-assisted coding round",
+        "refs": [
+          {"scene": 19, "label": "Meta's AI-assisted coding round"}
+        ]
+      },
+      {
+        "id": "sysd.distributed-cache",
+        "label": "Distributed Cache",
+        "category": "system",
+        "glossary": "distributed cache",
+        "refs": [
+          {"scene": 20, "label": "Design a distributed cache"}
+        ]
+      },
+      {
+        "id": "sysd.consistent-hashing",
+        "label": "Consistent Hashing",
+        "category": "technique",
+        "glossary": "consistent hashing",
+        "refs": [
+          {"scene": 20, "label": "Design a distributed cache"},
+          {"scene": 20, "step": 3, "label": "Distributed cache: Deep dive: consistent hashing"}
+        ]
+      },
+      {
+        "id": "sysd.replication",
+        "label": "Replication",
+        "category": "technique",
+        "glossary": "replication",
+        "refs": [
+          {"scene": 20, "label": "Design a distributed cache"}
+        ]
+      },
+      {
+        "id": "sysd.ticket-booking",
+        "label": "Ticket Booking System",
+        "category": "system",
+        "refs": [
+          {"scene": 21, "label": "Design a ticket booking system"}
+        ]
+      },
+      {
+        "id": "sysd.reservation-hold",
+        "label": "Reservation Hold",
+        "category": "technique",
+        "glossary": "seat hold",
+        "refs": [
+          {"scene": 21, "label": "Design a ticket booking system"},
+          {"scene": 21, "step": 3, "label": "Ticket booking: Deep dive: holding a seat"}
+        ]
+      },
+      {
+        "id": "sysd.idempotency",
+        "label": "Idempotency",
+        "category": "invariant",
+        "glossary": "idempotency",
+        "refs": [
+          {"scene": 21, "label": "Design a ticket booking system"},
+          {"scene": 22, "label": "Design a news feed / notification system"},
+          {"scene": 21, "step": 4, "label": "Ticket booking: Deep dive: idempotent payments"}
+        ]
+      },
+      {
+        "id": "sysd.news-feed",
+        "label": "News Feed and Notifications",
+        "category": "system",
+        "glossary": "news feed",
+        "refs": [
+          {"scene": 22, "label": "Design a news feed / notification system"}
+        ]
+      },
+      {
+        "id": "sysd.fan-out",
+        "label": "Fan-Out on Write vs Read",
+        "category": "technique",
+        "glossary": "fan-out",
+        "refs": [
+          {"scene": 22, "label": "Design a news feed / notification system"},
+          {"scene": 22, "step": 3, "label": "Feed and notifications: Deep dive: fan-out on write vs on read"}
+        ]
+      },
+      {
+        "id": "sysd.message-queue",
+        "label": "Message Queue",
+        "category": "system",
+        "glossary": "message queue",
+        "refs": [
+          {"scene": 22, "label": "Design a news feed / notification system"},
+          {"scene": 23, "label": "Design a chat system (WhatsApp / Messenger)"}
+        ]
+      },
+      {
+        "id": "sysd.chat-system",
+        "label": "Chat System",
+        "category": "system",
+        "refs": [
+          {"scene": 23, "label": "Design a chat system (WhatsApp / Messenger)"}
+        ]
+      },
+      {
+        "id": "sysd.websocket",
+        "label": "WebSocket",
+        "category": "system",
+        "glossary": "WebSocket",
+        "refs": [
+          {"scene": 23, "label": "Design a chat system (WhatsApp / Messenger)"}
+        ]
+      },
+      {
+        "id": "sysd.message-ordering",
+        "label": "Per-Conversation Ordering",
+        "category": "invariant",
+        "glossary": "sequence number",
+        "refs": [
+          {"scene": 23, "label": "Design a chat system (WhatsApp / Messenger)"},
+          {"scene": 23, "step": 3, "label": "Chat (WhatsApp): Deep dive: ordering and delivery"}
+        ]
+      },
+      {
+        "id": "sysd.presence",
+        "label": "Presence",
+        "category": "technique",
+        "glossary": "presence",
+        "refs": [
+          {"scene": 23, "label": "Design a chat system (WhatsApp / Messenger)"},
+          {"scene": 23, "step": 4, "label": "Chat (WhatsApp): Deep dive: presence"}
+        ]
+      },
+      {
+        "id": "sysd.typeahead",
+        "label": "Typeahead and Search",
+        "category": "system",
+        "glossary": "typeahead",
+        "refs": [
+          {"scene": 24, "label": "Design typeahead and post search"}
+        ]
+      },
+      {
+        "id": "sysd.inverted-index",
+        "label": "Inverted Index",
+        "category": "data-structure",
+        "glossary": "inverted index",
+        "refs": [
+          {"scene": 24, "label": "Design typeahead and post search"},
+          {"scene": 26, "label": "Design a RAG support assistant (ML/AI roles)"},
+          {"scene": 24, "step": 5, "label": "Typeahead + search: Deep dive: full search with an inverted index"}
+        ]
+      },
+      {
+        "id": "sysd.bm25",
+        "label": "BM25 Ranking",
+        "category": "technique",
+        "glossary": "BM25",
+        "refs": [
+          {"scene": 24, "label": "Design typeahead and post search"},
+          {"scene": 26, "label": "Design a RAG support assistant (ML/AI roles)"},
+          {"scene": 24, "step": 5, "label": "Typeahead + search: Deep dive: full search with an inverted index"}
+        ]
+      },
+      {
+        "id": "sysd.sharding",
+        "label": "Sharding",
+        "category": "technique",
+        "glossary": "sharding",
+        "refs": [
+          {"scene": 20, "label": "Design a distributed cache"},
+          {"scene": 24, "label": "Design typeahead and post search"},
+          {"scene": 24, "step": 5, "label": "Typeahead + search: Deep dive: full search with an inverted index"}
+        ]
+      },
+      {
+        "id": "sysd.rag",
+        "label": "Retrieval-Augmented Generation",
+        "category": "system",
+        "glossary": "RAG",
+        "refs": [
+          {"scene": 26, "label": "Design a RAG support assistant (ML/AI roles)"}
+        ]
+      },
+      {
+        "id": "sysd.vector-search",
+        "label": "Vector Search",
+        "category": "technique",
+        "glossary": "vector search",
+        "refs": [
+          {"scene": 26, "label": "Design a RAG support assistant (ML/AI roles)"},
+          {"scene": 26, "step": 3, "label": "RAG assistant: Deep dive: retrieval"}
+        ]
+      },
+      {
+        "id": "sysd.hybrid-search",
+        "label": "Hybrid Search",
+        "category": "technique",
+        "glossary": "hybrid search",
+        "refs": [
+          {"scene": 26, "label": "Design a RAG support assistant (ML/AI roles)"},
+          {"scene": 26, "step": 3, "label": "RAG assistant: Deep dive: retrieval"}
+        ]
+      }
+    ],
+    "relations": [
+      {"source": "dsa.lru-cache", "target": "iq.interview-study-2026", "type": "part-of", "description": "Question 1 of the study plan (core tier)"},
+      {"source": "dsa.lru-cache", "target": "dsa.hash-map", "type": "uses"},
+      {"source": "dsa.lru-cache", "target": "dsa.doubly-linked-list", "type": "uses"},
+      {"source": "dsa.lru-cache", "target": "dsa.sentinel", "type": "uses"},
+      {"source": "dsa.lru-cache", "target": "dsa.cache-eviction", "type": "uses"},
+      {"source": "dsa.lru-cache", "target": "cs.mutex", "type": "uses"},
+      {"source": "dsa.lru-cache", "target": "cs.time-complexity", "type": "uses"},
+      {"source": "dsa.course-schedule", "target": "iq.interview-study-2026", "type": "part-of", "description": "Question 2 of the study plan (core tier)"},
+      {"source": "dsa.course-schedule", "target": "dsa.topological-sort", "type": "uses"},
+      {"source": "dsa.course-schedule", "target": "dsa.kahn", "type": "uses"},
+      {"source": "dsa.course-schedule", "target": "dsa.in-degree", "type": "uses"},
+      {"source": "dsa.course-schedule", "target": "dsa.graph-cycle-detection", "type": "uses"},
+      {"source": "dsa.course-schedule", "target": "dsa.dag", "type": "uses"},
+      {"source": "sysd.rate-limiting", "target": "iq.interview-study-2026", "type": "part-of", "description": "Question 3 of the study plan (core tier)"},
+      {"source": "sysd.rate-limiting", "target": "sysd.sliding-window-log", "type": "uses"},
+      {"source": "sysd.rate-limiting", "target": "sysd.token-bucket", "type": "uses"},
+      {"source": "sysd.rate-limiting", "target": "sysd.sliding-window-counter", "type": "uses"},
+      {"source": "sysd.rate-limiting", "target": "sysd.race-condition", "type": "uses"},
+      {"source": "sysd.rate-limiting", "target": "cs.mutex", "type": "uses"},
+      {"source": "dsa.word-ladder", "target": "iq.interview-study-2026", "type": "part-of", "description": "Question 4 of the study plan (core tier)"},
+      {"source": "dsa.word-ladder", "target": "dsa.bfs", "type": "uses"},
+      {"source": "dsa.word-ladder", "target": "dsa.implicit-graph", "type": "uses"},
+      {"source": "dsa.word-ladder", "target": "dsa.bidirectional-bfs", "type": "uses"},
+      {"source": "dsa.word-ladder", "target": "dsa.visited-set", "type": "uses"},
+      {"source": "dsa.serialize-tree", "target": "iq.interview-study-2026", "type": "part-of", "description": "Question 5 of the study plan (core tier)"},
+      {"source": "dsa.serialize-tree", "target": "dsa.preorder", "type": "uses"},
+      {"source": "dsa.serialize-tree", "target": "dsa.binary-tree", "type": "uses"},
+      {"source": "dsa.serialize-tree", "target": "dsa.recursion", "type": "uses"},
+      {"source": "dsa.word-break", "target": "iq.interview-study-2026", "type": "part-of", "description": "Question 6 of the study plan (core tier)"},
+      {"source": "dsa.word-break", "target": "dsa.dynamic-programming", "type": "uses"},
+      {"source": "dsa.word-break", "target": "dsa.memoization", "type": "uses"},
+      {"source": "dsa.word-break", "target": "dsa.trie", "type": "uses"},
+      {"source": "dsa.minimum-window-substring", "target": "iq.interview-study-2026", "type": "part-of", "description": "Question 7 of the study plan (core tier)"},
+      {"source": "dsa.minimum-window-substring", "target": "dsa.longest-substring-without-repeats", "type": "uses"},
+      {"source": "dsa.minimum-window-substring", "target": "dsa.sliding-window", "type": "uses"},
+      {"source": "dsa.minimum-window-substring", "target": "dsa.hash-map", "type": "uses"},
+      {"source": "dsa.merge-intervals", "target": "iq.interview-study-2026", "type": "part-of", "description": "Question 8 of the study plan (core tier)"},
+      {"source": "dsa.merge-intervals", "target": "dsa.meeting-rooms", "type": "uses"},
+      {"source": "dsa.merge-intervals", "target": "dsa.sweep-line", "type": "uses"},
+      {"source": "dsa.merge-intervals", "target": "dsa.min-heap", "type": "uses"},
+      {"source": "dsa.merge-k-sorted-lists", "target": "iq.interview-study-2026", "type": "part-of", "description": "Question 9 of the study plan (core tier)"},
+      {"source": "dsa.merge-k-sorted-lists", "target": "dsa.min-heap", "type": "uses"},
+      {"source": "dsa.merge-k-sorted-lists", "target": "dsa.linked-list", "type": "uses"},
+      {"source": "dsa.merge-k-sorted-lists", "target": "dsa.divide-and-conquer", "type": "uses"},
+      {"source": "dsa.subarray-sum-k", "target": "iq.interview-study-2026", "type": "part-of", "description": "Question 10 of the study plan (core tier)"},
+      {"source": "dsa.subarray-sum-k", "target": "dsa.prefix-sum", "type": "uses"},
+      {"source": "dsa.subarray-sum-k", "target": "dsa.hash-map", "type": "uses"},
+      {"source": "dsa.trapping-rain-water", "target": "iq.interview-study-2026", "type": "part-of", "description": "Question 11 of the study plan (core tier)"},
+      {"source": "dsa.trapping-rain-water", "target": "dsa.two-pointers", "type": "uses"},
+      {"source": "dsa.trapping-rain-water", "target": "dsa.prefix-sum", "type": "uses"},
+      {"source": "dsa.number-of-islands", "target": "iq.interview-study-2026", "type": "part-of", "description": "Question 12 of the study plan (core tier)"},
+      {"source": "dsa.number-of-islands", "target": "dsa.flood-fill", "type": "uses"},
+      {"source": "dsa.number-of-islands", "target": "dsa.dfs", "type": "uses"},
+      {"source": "dsa.number-of-islands", "target": "dsa.bfs", "type": "uses"},
+      {"source": "dsa.number-of-islands", "target": "dsa.union-find", "type": "uses"},
+      {"source": "dsa.number-of-islands", "target": "dsa.visited-set", "type": "uses"},
+      {"source": "dsa.split-array-largest-sum", "target": "iq.interview-study-2026", "type": "part-of", "description": "Question 13 of the study plan (next tier)"},
+      {"source": "dsa.split-array-largest-sum", "target": "dsa.binary-search-on-answer", "type": "uses"},
+      {"source": "dsa.split-array-largest-sum", "target": "dsa.binary-search", "type": "uses"},
+      {"source": "dsa.split-array-largest-sum", "target": "dsa.dynamic-programming", "type": "uses"},
+      {"source": "dsa.in-memory-file-system", "target": "iq.interview-study-2026", "type": "part-of", "description": "Question 14 of the study plan (next tier)"},
+      {"source": "dsa.in-memory-file-system", "target": "dsa.trie", "type": "uses"},
+      {"source": "dsa.in-memory-file-system", "target": "dsa.hash-map", "type": "uses"},
+      {"source": "dsa.in-memory-file-system", "target": "cs.mutex", "type": "uses"},
+      {"source": "dsa.dijkstra-with-state", "target": "iq.interview-study-2026", "type": "part-of", "description": "Question 15 of the study plan (next tier)"},
+      {"source": "dsa.dijkstra-with-state", "target": "dsa.dijkstra", "type": "uses"},
+      {"source": "dsa.dijkstra-with-state", "target": "dsa.min-heap", "type": "uses"},
+      {"source": "dsa.web-crawler", "target": "iq.interview-study-2026", "type": "part-of", "description": "Question 16 of the study plan (next tier)"},
+      {"source": "dsa.web-crawler", "target": "dsa.bfs", "type": "uses"},
+      {"source": "dsa.web-crawler", "target": "dsa.visited-set", "type": "uses"},
+      {"source": "dsa.web-crawler", "target": "cs.worker-pool", "type": "uses"},
+      {"source": "dsa.web-crawler", "target": "cs.mutex", "type": "uses"},
+      {"source": "dsa.basic-calculator", "target": "iq.interview-study-2026", "type": "part-of", "description": "Question 17 of the study plan (next tier)"},
+      {"source": "dsa.basic-calculator", "target": "dsa.stack", "type": "uses"},
+      {"source": "dsa.basic-calculator", "target": "dsa.balanced-brackets", "type": "uses"},
+      {"source": "dsa.basic-calculator", "target": "dsa.two-pointers", "type": "uses"},
+      {"source": "dsa.accounts-merge", "target": "iq.interview-study-2026", "type": "part-of", "description": "Question 18 of the study plan (next tier)"},
+      {"source": "dsa.accounts-merge", "target": "dsa.union-find", "type": "uses"},
+      {"source": "dsa.accounts-merge", "target": "dsa.product-except-self", "type": "uses"},
+      {"source": "dsa.accounts-merge", "target": "dsa.prefix-sum", "type": "uses"},
+      {"source": "iq.ai-assisted-coding", "target": "iq.interview-study-2026", "type": "part-of", "description": "Question 19 of the study plan (next tier)"},
+      {"source": "sysd.distributed-cache", "target": "iq.interview-study-2026", "type": "part-of", "description": "Question 20 of the study plan (design tier)"},
+      {"source": "sysd.distributed-cache", "target": "sysd.consistent-hashing", "type": "uses"},
+      {"source": "sysd.distributed-cache", "target": "sysd.replication", "type": "uses"},
+      {"source": "sysd.distributed-cache", "target": "dsa.cache-eviction", "type": "uses"},
+      {"source": "sysd.distributed-cache", "target": "dsa.lru-cache", "type": "uses"},
+      {"source": "sysd.distributed-cache", "target": "sysd.sharding", "type": "uses"},
+      {"source": "sysd.ticket-booking", "target": "iq.interview-study-2026", "type": "part-of", "description": "Question 21 of the study plan (design tier)"},
+      {"source": "sysd.ticket-booking", "target": "sysd.reservation-hold", "type": "uses"},
+      {"source": "sysd.ticket-booking", "target": "sysd.idempotency", "type": "uses"},
+      {"source": "sysd.ticket-booking", "target": "sysd.race-condition", "type": "uses"},
+      {"source": "sysd.ticket-booking", "target": "sysd.atomic-operation", "type": "uses"},
+      {"source": "sysd.news-feed", "target": "iq.interview-study-2026", "type": "part-of", "description": "Question 22 of the study plan (design tier)"},
+      {"source": "sysd.news-feed", "target": "sysd.fan-out", "type": "uses"},
+      {"source": "sysd.news-feed", "target": "sysd.message-queue", "type": "uses"},
+      {"source": "sysd.news-feed", "target": "sysd.idempotency", "type": "uses"},
+      {"source": "sysd.chat-system", "target": "iq.interview-study-2026", "type": "part-of", "description": "Question 23 of the study plan (design tier)"},
+      {"source": "sysd.chat-system", "target": "sysd.websocket", "type": "uses"},
+      {"source": "sysd.chat-system", "target": "sysd.message-ordering", "type": "uses"},
+      {"source": "sysd.chat-system", "target": "sysd.presence", "type": "uses"},
+      {"source": "sysd.chat-system", "target": "sysd.message-queue", "type": "uses"},
+      {"source": "sysd.typeahead", "target": "iq.interview-study-2026", "type": "part-of", "description": "Question 24 of the study plan (design tier)"},
+      {"source": "sysd.typeahead", "target": "dsa.trie", "type": "uses"},
+      {"source": "sysd.typeahead", "target": "sysd.inverted-index", "type": "uses"},
+      {"source": "sysd.typeahead", "target": "sysd.bm25", "type": "uses"},
+      {"source": "sysd.typeahead", "target": "sysd.sharding", "type": "uses"},
+      {"source": "sysd.rate-limiting", "target": "sysd.atomic-operation", "type": "uses"},
+      {"source": "sysd.rate-limiting", "target": "sysd.redis", "type": "uses"},
+      {"source": "sysd.rate-limiting", "target": "sysd.server-side-script", "type": "uses"},
+      {"source": "sysd.rag", "target": "iq.interview-study-2026", "type": "part-of", "description": "Question 26 of the study plan (design tier)"},
+      {"source": "sysd.rag", "target": "sysd.vector-search", "type": "uses"},
+      {"source": "sysd.rag", "target": "sysd.hybrid-search", "type": "uses"},
+      {"source": "sysd.rag", "target": "sysd.inverted-index", "type": "uses"},
+      {"source": "sysd.rag", "target": "sysd.bm25", "type": "uses"},
+      {"source": "dsa.word-break", "target": "dsa.split-array-largest-sum", "type": "prerequisite-of", "description": "Word Break comes before Split Array Largest Sum"},
+      {"source": "dsa.lru-cache", "target": "dsa.in-memory-file-system", "type": "prerequisite-of", "description": "LRU Cache comes before In-memory file system"},
+      {"source": "dsa.word-ladder", "target": "dsa.dijkstra-with-state", "type": "prerequisite-of", "description": "Word Ladder comes before Safest route (Dijkstra)"},
+      {"source": "dsa.word-ladder", "target": "dsa.web-crawler", "type": "prerequisite-of", "description": "Word Ladder comes before Web crawler"},
+      {"source": "sysd.rate-limiting", "target": "dsa.web-crawler", "type": "prerequisite-of", "description": "Rate limiter comes before Web crawler"},
+      {"source": "dsa.number-of-islands", "target": "dsa.accounts-merge", "type": "prerequisite-of", "description": "Number of Islands comes before Accounts Merge and more"},
+      {"source": "dsa.subarray-sum-k", "target": "dsa.accounts-merge", "type": "prerequisite-of", "description": "Subarray Sum = K comes before Accounts Merge and more"},
+      {"source": "dsa.word-ladder", "target": "iq.ai-assisted-coding", "type": "prerequisite-of", "description": "Word Ladder comes before Meta AI coding round"},
+      {"source": "dsa.lru-cache", "target": "sysd.distributed-cache", "type": "prerequisite-of", "description": "LRU Cache comes before Distributed cache"},
+      {"source": "sysd.distributed-cache", "target": "sysd.ticket-booking", "type": "prerequisite-of", "description": "Distributed cache comes before Ticket booking"},
+      {"source": "sysd.distributed-cache", "target": "sysd.news-feed", "type": "prerequisite-of", "description": "Distributed cache comes before Feed and notifications"},
+      {"source": "sysd.news-feed", "target": "sysd.chat-system", "type": "prerequisite-of", "description": "Feed and notifications comes before Chat (WhatsApp)"},
+      {"source": "sysd.distributed-cache", "target": "sysd.typeahead", "type": "prerequisite-of", "description": "Distributed cache comes before Typeahead + search"},
+      {"source": "sysd.typeahead", "target": "sysd.rag", "type": "prerequisite-of", "description": "Typeahead + search comes before RAG assistant"},
+      {"source": "dsa.doubly-linked-list", "target": "dsa.linked-list", "type": "specializes"},
+      {"source": "dsa.lfu-cache", "target": "dsa.lru-cache", "type": "related-to"},
+      {"source": "dsa.lru-cache", "target": "dsa.cache-eviction", "type": "maintains"},
+      {"source": "dsa.kahn", "target": "dsa.topological-sort", "type": "specializes"},
+      {"source": "dsa.topological-sort", "target": "dsa.dag", "type": "uses"},
+      {"source": "dsa.bidirectional-bfs", "target": "dsa.bfs", "type": "specializes"},
+      {"source": "dsa.memoization", "target": "dsa.dynamic-programming", "type": "part-of"},
+      {"source": "dsa.binary-search-on-answer", "target": "dsa.binary-search", "type": "specializes"},
+      {"source": "dsa.dijkstra-with-state", "target": "dsa.dijkstra", "type": "specializes"},
+      {"source": "dsa.meeting-rooms", "target": "dsa.merge-intervals", "type": "related-to"},
+      {"source": "dsa.longest-substring-without-repeats", "target": "dsa.minimum-window-substring", "type": "related-to"},
+      {"source": "sysd.race-condition", "target": "cs.mutex", "type": "related-to"},
+      {"source": "cs.mutex", "target": "sysd.race-condition", "type": "solves"},
+      {"source": "sysd.server-side-script", "target": "sysd.race-condition", "type": "solves"},
+      {"source": "sysd.consistent-hashing", "target": "sysd.sharding", "type": "part-of"},
+      {"source": "sysd.bm25", "target": "sysd.inverted-index", "type": "uses"},
+      {"source": "sysd.hybrid-search", "target": "sysd.inverted-index", "type": "uses"},
+      {"source": "sysd.hybrid-search", "target": "sysd.vector-search", "type": "uses"},
+      {"source": "sysd.typeahead", "target": "sysd.rag", "type": "related-to"}
+    ]
+  },
   "codeFiles": [
     {
       "id": "lru-brute",
       "path": "interview/lru_cache_list.py",
       "language": "python",
       "source": "class LRUCache:\n    def __init__(self, capacity):\n        self.capacity = capacity\n        self.vals = {}     # key -> value\n        self.order = []    # keys, least recent first\n\n    def _touch(self, key):\n        if key in self.order:\n            self.order.remove(key)   # O(n): scans for the key\n        self.order.append(key)\n\n    def get(self, key):\n        if key not in self.vals:\n            return -1\n        self._touch(key)\n        return self.vals[key]\n\n    def put(self, key, val):\n        self.vals[key] = val\n        self._touch(key)\n        if len(self.vals) > self.capacity:\n            lru = self.order.pop(0)  # O(n): shifts every key left\n            del self.vals[lru]\n",
+      "sections": [
+        {"id": "b-init", "title": "A dict of values and a list of keys in recency order", "from": 1, "to": 6, "hint": "The dict answers get; the list remembers which key was used least recently, at its front."},
+        {"id": "b-touch", "title": "A use moves the key to the end: an O(n) scan", "from": 7, "to": 11, "hint": "list.remove has to find the key first, so every get and put pays for a scan.", "prompt": "Explain why _touch is O(n), and which structure would let us find and move a key in O(1)."},
+        {"id": "b-get", "title": "get: miss, or use and return", "from": 12, "to": 17},
+        {"id": "b-put", "title": "put: store, use, and drop the front when over", "from": 18, "to": 24, "hint": "The front of order is the least recent key; pop(0) shifts every other key left."}
+      ],
+      "annotations": [
+        {
+          "text": "A correct LRU cache in a dozen lines, but `get` and `put` are $O(n)$: the version to say out loud first, then improve.",
+          "concepts": {
+            "main": "dsa.lru-cache",
+            "related": ["cs.time-complexity"]
+          },
+          "see": {"file": "lru-cache", "label": "the O(1) version"},
+          "line": 1
+        },
+        {"name": "capacity", "text": "How many keys fit. One more and the least recently used key goes."},
+        {"name": "self.capacity", "text": "How many keys fit. One more and the least recently used key goes."},
+        {
+          "name": "self.vals",
+          "text": "Key → value. Lookups are $O(1)$; the order of use lives in `order`.",
+          "concepts": {"main": "dsa.hash-map"}
+        },
+        {"name": "self.order", "text": "The keys from least to most recently used. The front is the next to evict."},
+        {"name": "_touch", "text": "Marks a key as just used: take it out of `order` and append it. The removal is the $O(n)$ step."},
+        {"name": "self._touch", "text": "Marks a key as just used: take it out of `order` and append it. The removal is the $O(n)$ step."},
+        {
+          "name": "lru",
+          "text": "The least recently used key: the front of `order`.",
+          "concepts": {"main": "dsa.cache-eviction"}
+        },
+        {
+          "line": 9,
+          "text": "`list.remove` scans from the front until it finds the key, then shifts the rest left: $O(n)$.",
+          "concepts": {"main": "cs.time-complexity"}
+        },
+        {"line": 22, "text": "`pop(0)` shifts every remaining key one place left: $O(n)$ again. A `deque` would make this $O(1)$ but not the `remove`."},
+        {"line": 21, "text": "One key too many: evict. It is checked after the new key is stored, so the cache briefly holds capacity + 1."}
+      ],
+      "structure": {
+        "title": "vals (key → value) + order (least recent first)",
+        "gap": "lg",
+        "items": [
+          {
+            "kind": "map",
+            "id": "vals",
+            "label": "self.vals",
+            "header": ["key", "value"],
+            "dir": "row",
+            "entries": [
+              {"key": 2, "value": 20},
+              {"key": 1, "value": 10}
+            ]
+          },
+          {
+            "kind": "array",
+            "id": "order",
+            "label": "self.order",
+            "indices": true,
+            "items": [
+              {"id": "k2", "value": 2, "tone": "warn"},
+              {"id": "k1", "value": 1}
+            ]
+          }
+        ],
+        "pointers": [
+          {"id": "front", "to": "order.k2", "label": "pop(0) evicts this", "side": "bottom", "tone": "warn"}
+        ],
+        "ranges": [
+          {"id": "scan", "from": "order.k2", "to": "order.k1", "label": "remove(key) scans this: O(n)", "side": "top", "style": "shade"}
+        ],
+        "caption": "Correct but O(n): every use searches the list for the key, and every eviction shifts it."
+      },
+      "recipe": {
+        "title": "LRU cache the slow way: dict + list",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "shape": "rect", "title": "Setup", "text": "vals = {} · order = []"},
+          {"kind": "box", "id": "s1", "shape": "rect", "title": "Use a key: O(n)", "text": "order.remove(key) · append(key)", "tone": "accent"},
+          {"kind": "box", "id": "s2", "shape": "rect", "title": "Over capacity: evict", "text": "del vals[order.pop(0)]", "tone": "good"}
+        ],
+        "links": [
+          {"from": "s0", "to": "s1"},
+          {"from": "s1", "to": "s2"}
+        ],
+        "caption": "Right answers, O(n) per call: say it first, then replace the list."
+      },
       "locations": [
         {"line": 5, "scene": "lru-cache", "step": "brute-force", "snapshot": 0, "label": "Brute force · LRUCache(2): an empty dict and an empty list."},
         {"line": 18, "scene": "lru-cache", "step": "brute-force", "snapshot": 1, "label": "Brute force · put(1, 10)."},
         {"line": 19, "scene": "lru-cache", "step": "brute-force", "snapshot": 2, "label": "Brute force · vals[1] = 10."},
         {"line": 10, "scene": "lru-cache", "step": "brute-force", "snapshot": 3, "label": "Brute force · 1 goes to the end: the most recent."},
-        {"line": 18, "scene": "lru-cache", "step": "brute-force", "snapshot": 4, "label": "Brute force · put(2, 20)."},
-        {"line": 19, "scene": "lru-cache", "step": "brute-force", "snapshot": 5, "label": "Brute force · vals[2] = 20."},
-        {"line": 10, "scene": "lru-cache", "step": "brute-force", "snapshot": 6, "label": "Brute force · 2 goes to the end: the most recent."},
-        {"line": 12, "scene": "lru-cache", "step": "brute-force", "snapshot": 7, "label": "Brute force · get(1)."},
-        {"line": 9, "scene": "lru-cache", "step": "brute-force", "snapshot": 8, "label": "Brute force · remove scans: order[0] is 1, found it."},
-        {"line": 9, "scene": "lru-cache", "step": "brute-force", "snapshot": 9, "label": "Brute force · 1 is out of the list; every key after it shifted left."},
-        {"line": 10, "scene": "lru-cache", "step": "brute-force", "snapshot": 10, "label": "Brute force · 1 goes to the end: the most recent."},
-        {"line": 16, "scene": "lru-cache", "step": "brute-force", "snapshot": 11, "label": "Brute force · get(1) returns 10."},
-        {"line": 18, "scene": "lru-cache", "step": "brute-force", "snapshot": 12, "label": "Brute force · put(3, 30)."},
-        {"line": 19, "scene": "lru-cache", "step": "brute-force", "snapshot": 13, "label": "Brute force · vals[3] = 30."},
-        {"line": 10, "scene": "lru-cache", "step": "brute-force", "snapshot": 14, "label": "Brute force · 3 goes to the end: the most recent."},
-        {"line": 22, "scene": "lru-cache", "step": "brute-force", "snapshot": 15, "label": "Brute force · 3 keys, capacity 2: pop(0) takes the least recent key, 2."},
-        {"line": 22, "scene": "lru-cache", "step": "brute-force", "snapshot": 16, "label": "Brute force · 2 is out; the 2 keys after it each shifted left."},
-        {"line": 23, "scene": "lru-cache", "step": "brute-force", "snapshot": 17, "label": "Brute force · 2 is evicted."},
-        {"line": 12, "scene": "lru-cache", "step": "brute-force", "snapshot": 18, "label": "Brute force · get(2)."},
-        {"line": 14, "scene": "lru-cache", "step": "brute-force", "snapshot": 19, "label": "Brute force · get(2) returns -1."},
-        {"line": 18, "scene": "lru-cache", "step": "brute-force", "snapshot": 20, "label": "Brute force · put(4, 40)."},
-        {"line": 19, "scene": "lru-cache", "step": "brute-force", "snapshot": 21, "label": "Brute force · vals[4] = 40."},
-        {"line": 10, "scene": "lru-cache", "step": "brute-force", "snapshot": 22, "label": "Brute force · 4 goes to the end: the most recent."},
-        {"line": 22, "scene": "lru-cache", "step": "brute-force", "snapshot": 23, "label": "Brute force · 3 keys, capacity 2: pop(0) takes the least recent key, 1."},
-        {"line": 22, "scene": "lru-cache", "step": "brute-force", "snapshot": 24, "label": "Brute force · 1 is out; the 2 keys after it each shifted left."},
-        {"line": 23, "scene": "lru-cache", "step": "brute-force", "snapshot": 25, "label": "Brute force · 1 is evicted."},
-        {"line": 12, "scene": "lru-cache", "step": "brute-force", "snapshot": 26, "label": "Brute force · get(1)."},
-        {"line": 14, "scene": "lru-cache", "step": "brute-force", "snapshot": 27, "label": "Brute force · get(1) returns -1."},
-        {"line": 12, "scene": "lru-cache", "step": "brute-force", "snapshot": 28, "label": "Brute force · get(3)."},
-        {"line": 9, "scene": "lru-cache", "step": "brute-force", "snapshot": 29, "label": "Brute force · remove scans: order[0] is 3, found it."},
-        {"line": 9, "scene": "lru-cache", "step": "brute-force", "snapshot": 30, "label": "Brute force · 3 is out of the list; every key after it shifted left."},
-        {"line": 10, "scene": "lru-cache", "step": "brute-force", "snapshot": 31, "label": "Brute force · 3 goes to the end: the most recent."},
-        {"line": 16, "scene": "lru-cache", "step": "brute-force", "snapshot": 32, "label": "Brute force · get(3) returns 30."},
-        {"line": 12, "scene": "lru-cache", "step": "brute-force", "snapshot": 33, "label": "Brute force · get(4)."},
-        {"line": 9, "scene": "lru-cache", "step": "brute-force", "snapshot": 34, "label": "Brute force · remove scans: order[0] is 4, found it."},
-        {"line": 9, "scene": "lru-cache", "step": "brute-force", "snapshot": 35, "label": "Brute force · 4 is out of the list; every key after it shifted left."},
-        {"line": 10, "scene": "lru-cache", "step": "brute-force", "snapshot": 36, "label": "Brute force · 4 goes to the end: the most recent."},
-        {"line": 16, "scene": "lru-cache", "step": "brute-force", "snapshot": 37, "label": "Brute force · get(4) returns 40."},
-        {"line": 23, "scene": "lru-cache", "step": "brute-force", "snapshot": 38, "label": "Brute force · Done: right answers, but each touch scanned the list (7 steps for 9 calls; it grows with capacity)."}
+        {"line": 10, "scene": "lru-cache", "step": "brute-force", "snapshot": 4, "label": "Brute force · put(1, 10) is done; put returns nothing (null)."},
+        {"line": 18, "scene": "lru-cache", "step": "brute-force", "snapshot": 5, "label": "Brute force · put(2, 20)."},
+        {"line": 19, "scene": "lru-cache", "step": "brute-force", "snapshot": 6, "label": "Brute force · vals[2] = 20."},
+        {"line": 10, "scene": "lru-cache", "step": "brute-force", "snapshot": 7, "label": "Brute force · 2 goes to the end: the most recent."},
+        {"line": 10, "scene": "lru-cache", "step": "brute-force", "snapshot": 8, "label": "Brute force · put(2, 20) is done; put returns nothing (null)."},
+        {"line": 12, "scene": "lru-cache", "step": "brute-force", "snapshot": 9, "label": "Brute force · get(1)."},
+        {"line": 9, "scene": "lru-cache", "step": "brute-force", "snapshot": 10, "label": "Brute force · remove scans: order[0] is 1, found it."},
+        {"line": 9, "scene": "lru-cache", "step": "brute-force", "snapshot": 11, "label": "Brute force · 1 is out of the list; every key after it shifted left."},
+        {"line": 10, "scene": "lru-cache", "step": "brute-force", "snapshot": 12, "label": "Brute force · 1 goes to the end: the most recent."},
+        {"line": 16, "scene": "lru-cache", "step": "brute-force", "snapshot": 13, "label": "Brute force · get(1) returns 10."},
+        {"line": 18, "scene": "lru-cache", "step": "brute-force", "snapshot": 14, "label": "Brute force · put(3, 30)."},
+        {"line": 19, "scene": "lru-cache", "step": "brute-force", "snapshot": 15, "label": "Brute force · vals[3] = 30."},
+        {"line": 10, "scene": "lru-cache", "step": "brute-force", "snapshot": 16, "label": "Brute force · 3 goes to the end: the most recent."},
+        {"line": 22, "scene": "lru-cache", "step": "brute-force", "snapshot": 17, "label": "Brute force · 3 keys, capacity 2: pop(0) takes the least recent key, 2."},
+        {"line": 22, "scene": "lru-cache", "step": "brute-force", "snapshot": 18, "label": "Brute force · 2 is out; the 2 keys after it each shifted left."},
+        {"line": 23, "scene": "lru-cache", "step": "brute-force", "snapshot": 19, "label": "Brute force · 2 is evicted."},
+        {"line": 23, "scene": "lru-cache", "step": "brute-force", "snapshot": 20, "label": "Brute force · put(3, 30) is done; put returns nothing (null)."},
+        {"line": 12, "scene": "lru-cache", "step": "brute-force", "snapshot": 21, "label": "Brute force · get(2)."},
+        {"line": 14, "scene": "lru-cache", "step": "brute-force", "snapshot": 22, "label": "Brute force · get(2) returns -1."},
+        {"line": 18, "scene": "lru-cache", "step": "brute-force", "snapshot": 23, "label": "Brute force · put(4, 40)."},
+        {"line": 19, "scene": "lru-cache", "step": "brute-force", "snapshot": 24, "label": "Brute force · vals[4] = 40."},
+        {"line": 10, "scene": "lru-cache", "step": "brute-force", "snapshot": 25, "label": "Brute force · 4 goes to the end: the most recent."},
+        {"line": 22, "scene": "lru-cache", "step": "brute-force", "snapshot": 26, "label": "Brute force · 3 keys, capacity 2: pop(0) takes the least recent key, 1."},
+        {"line": 22, "scene": "lru-cache", "step": "brute-force", "snapshot": 27, "label": "Brute force · 1 is out; the 2 keys after it each shifted left."},
+        {"line": 23, "scene": "lru-cache", "step": "brute-force", "snapshot": 28, "label": "Brute force · 1 is evicted."},
+        {"line": 23, "scene": "lru-cache", "step": "brute-force", "snapshot": 29, "label": "Brute force · put(4, 40) is done; put returns nothing (null)."},
+        {"line": 12, "scene": "lru-cache", "step": "brute-force", "snapshot": 30, "label": "Brute force · get(1)."},
+        {"line": 14, "scene": "lru-cache", "step": "brute-force", "snapshot": 31, "label": "Brute force · get(1) returns -1."},
+        {"line": 12, "scene": "lru-cache", "step": "brute-force", "snapshot": 32, "label": "Brute force · get(3)."},
+        {"line": 9, "scene": "lru-cache", "step": "brute-force", "snapshot": 33, "label": "Brute force · remove scans: order[0] is 3, found it."},
+        {"line": 9, "scene": "lru-cache", "step": "brute-force", "snapshot": 34, "label": "Brute force · 3 is out of the list; every key after it shifted left."},
+        {"line": 10, "scene": "lru-cache", "step": "brute-force", "snapshot": 35, "label": "Brute force · 3 goes to the end: the most recent."},
+        {"line": 16, "scene": "lru-cache", "step": "brute-force", "snapshot": 36, "label": "Brute force · get(3) returns 30."},
+        {"line": 12, "scene": "lru-cache", "step": "brute-force", "snapshot": 37, "label": "Brute force · get(4)."},
+        {"line": 9, "scene": "lru-cache", "step": "brute-force", "snapshot": 38, "label": "Brute force · remove scans: order[0] is 4, found it."},
+        {"line": 9, "scene": "lru-cache", "step": "brute-force", "snapshot": 39, "label": "Brute force · 4 is out of the list; every key after it shifted left."},
+        {"line": 10, "scene": "lru-cache", "step": "brute-force", "snapshot": 40, "label": "Brute force · 4 goes to the end: the most recent."},
+        {"line": 16, "scene": "lru-cache", "step": "brute-force", "snapshot": 41, "label": "Brute force · get(4) returns 40."},
+        {"line": 16, "scene": "lru-cache", "step": "brute-force", "snapshot": 42, "label": "Brute force · Done: right answers, but each touch scanned the list (7 steps for 9 calls; it grows with capacity)."}
       ]
     },
     {
@@ -61,88 +1422,339 @@
         {"id": "put", "title": "put: insert at front, evict from the back", "from": 30, "to": 40}
       ],
       "annotations": [
-        {"name": "map", "text": "Key → node. Finds the node in O(1), so get never searches the list."},
-        {"name": "head", "text": "Sentinel before the most recent node. Never removed."},
-        {"name": "tail", "text": "Sentinel after the least recent node: `tail.prev` is the one to evict."},
+        {
+          "text": "An LRU cache with $O(1)$ `get` and `put`: a hash map to find a node, a doubly linked list to keep nodes in order of use.",
+          "concepts": {
+            "main": "dsa.lru-cache",
+            "related": ["dsa.hash-map", "dsa.doubly-linked-list", "dsa.cache-eviction"]
+          },
+          "see": {"file": "lru-brute", "label": "the O(n) version"},
+          "line": 7
+        },
+        {
+          "text": "A list node: `key`, `val`, and `prev` / `next` pointers. Storing the key is what lets eviction find the map entry.",
+          "concepts": {"main": "dsa.doubly-linked-list"},
+          "line": 1
+        },
+        {"name": "capacity", "text": "How many keys fit. One more and the least recently used key goes."},
+        {"name": "self.capacity", "text": "How many keys fit. One more and the least recently used key goes."},
+        {
+          "name": "self.map",
+          "text": "Key → node. Finds the node in O(1), so get never searches the list.",
+          "concepts": {
+            "main": "dsa.hash-map",
+            "related": ["dsa.lru-cache"]
+          }
+        },
+        {
+          "name": "self.head",
+          "text": "Sentinel before the most recent node. Never removed.",
+          "concepts": {"main": "dsa.sentinel"}
+        },
+        {
+          "name": "self.tail",
+          "text": "Sentinel after the least recent node: `tail.prev` is the one to evict.",
+          "concepts": {
+            "main": "dsa.sentinel",
+            "related": ["dsa.cache-eviction"]
+          }
+        },
         {"name": "_remove", "text": "Unlinks a node in O(1): its neighbours point past it. The node keeps its own pointers until relinked."},
+        {"name": "self._remove", "text": "Unlinks a node in O(1): its neighbours point past it. The node keeps its own pointers until relinked."},
         {"name": "_add_front", "text": "Links a node right after head: four pointer writes, O(1)."},
-        {"name": "lru", "text": "The least recently used node: the last real node, just before tail."},
-        {"line": 39, "text": "Why a node stores its key: eviction starts from the list and must find the map entry to delete."}
+        {"name": "self._add_front", "text": "Links a node right after head: four pointer writes, O(1)."},
+        {
+          "name": "lru",
+          "text": "The least recently used node: the last real node, just before tail.",
+          "concepts": {"main": "dsa.cache-eviction"}
+        },
+        {"line": 39, "text": "Why a node stores its key: eviction starts from the list and must find the map entry to delete."},
+        {
+          "line": 23,
+          "text": "One hash lookup: $O(1)$ on average, whatever the cache size.",
+          "concepts": {"main": "cs.time-complexity"}
+        },
+        {"line": 15, "text": "Two writes unlink the node; it needs its `prev` pointer to do so, which is why the list is doubly linked."},
+        {"line": 19, "endLine": 20, "text": "Order matters: point the old first node back at `node` before `head.next` changes, or the old first node is lost."}
       ],
+      "structure": {
+        "title": "map (key → node) + doubly linked list (most recent first)",
+        "gap": "lg",
+        "items": [
+          {
+            "kind": "map",
+            "id": "map",
+            "label": "self.map",
+            "header": ["key", "node"],
+            "dir": "row",
+            "entries": [
+              {
+                "key": 4,
+                "value": {"text": "•"}
+              },
+              {
+                "key": 3,
+                "value": {"text": "•"}
+              }
+            ]
+          },
+          {
+            "kind": "list",
+            "id": "list",
+            "label": "recency list (head and tail are sentinels)",
+            "doubly": true,
+            "null": false,
+            "head": false,
+            "tail": false,
+            "items": [
+              {
+                "id": "head",
+                "fields": [
+                  {"name": "sentinel", "value": "head"}
+                ]
+              },
+              {
+                "id": "n4",
+                "fields": [
+                  {"name": "key", "value": 4},
+                  {"name": "val", "value": 40}
+                ],
+                "tone": "accent"
+              },
+              {
+                "id": "n3",
+                "fields": [
+                  {"name": "key", "value": 3},
+                  {"name": "val", "value": 30}
+                ],
+                "tone": "warn"
+              },
+              {
+                "id": "tail",
+                "fields": [
+                  {"name": "sentinel", "value": "tail"}
+                ]
+              }
+            ]
+          }
+        ],
+        "links": [
+          {"id": "to4", "from": "map.4.value", "to": "list.n4", "line": "dashed", "tone": "accent"},
+          {"id": "to3", "from": "map.3.value", "to": "list.n3", "line": "dashed"}
+        ],
+        "pointers": [
+          {"id": "mru", "to": "list.n4", "label": "head.next: most recent", "side": "top", "tone": "accent"},
+          {"id": "lru-ptr", "to": "list.n3", "label": "tail.prev: evicted next", "side": "bottom", "tone": "warn"}
+        ],
+        "caption": "get finds a node through the map in O(1) and moves it after head; put evicts tail.prev and deletes its key from the map."
+      },
+      "recipe": {
+        "title": "LRU cache in O(1): map + doubly linked list",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "shape": "rect", "title": "Setup", "text": "map = {} · head ⇄ tail"},
+          {"kind": "box", "id": "s1", "shape": "rect", "title": "get(key): miss → -1", "text": "hit: move node to front, return val", "tone": "accent"},
+          {"kind": "box", "id": "s2", "shape": "rect", "title": "put(key, val)", "text": "new node at front · map[key] = node"},
+          {"kind": "box", "id": "s3", "shape": "rect", "title": "Over capacity: evict", "text": "unlink tail.prev · del map[its key]", "tone": "good"}
+        ],
+        "links": [
+          {"from": "s0", "to": "s1"},
+          {"from": "s1", "to": "s2"},
+          {"from": "s2", "to": "s3"}
+        ],
+        "caption": "Map finds it, list orders it: move to the front on every use, evict from the back."
+      },
       "locations": [
         {"line": 12, "scene": "lru-cache", "step": "optimal", "snapshot": 0, "label": "Optimal · LRUCache(2): an empty map, and head and tail pointing at each other."},
         {"line": 30, "scene": "lru-cache", "step": "optimal", "snapshot": 1, "label": "Optimal · put(1, 10)."},
         {"line": 31, "scene": "lru-cache", "step": "optimal", "snapshot": 2, "label": "Optimal · 1 is new: nothing to replace."},
         {"line": 33, "scene": "lru-cache", "step": "optimal", "snapshot": 3, "label": "Optimal · A new node 1:10."},
         {"line": 34, "scene": "lru-cache", "step": "optimal", "snapshot": 4, "label": "Optimal · The map points 1 at it."},
-        {"line": 18, "scene": "lru-cache", "step": "optimal", "snapshot": 5, "label": "Optimal · _add_front(1:10): it points back at head and on at the old first node."},
-        {"line": 19, "scene": "lru-cache", "step": "optimal", "snapshot": 6, "label": "Optimal · The old first node points back at it."},
+        {"line": 18, "scene": "lru-cache", "step": "optimal", "snapshot": 5, "label": "Optimal · _add_front(1:10): it points back at head and on at tail, the old first."},
+        {"line": 19, "scene": "lru-cache", "step": "optimal", "snapshot": 6, "label": "Optimal · tail points back at it."},
         {"line": 20, "scene": "lru-cache", "step": "optimal", "snapshot": 7, "label": "Optimal · head points at it: 1:10 is now the most recent."},
-        {"line": 36, "scene": "lru-cache", "step": "optimal", "snapshot": 8, "label": "Optimal · 1 keys, capacity 2: room left."},
-        {"line": 30, "scene": "lru-cache", "step": "optimal", "snapshot": 9, "label": "Optimal · put(2, 20)."},
-        {"line": 31, "scene": "lru-cache", "step": "optimal", "snapshot": 10, "label": "Optimal · 2 is new: nothing to replace."},
-        {"line": 33, "scene": "lru-cache", "step": "optimal", "snapshot": 11, "label": "Optimal · A new node 2:20."},
-        {"line": 34, "scene": "lru-cache", "step": "optimal", "snapshot": 12, "label": "Optimal · The map points 2 at it."},
-        {"line": 18, "scene": "lru-cache", "step": "optimal", "snapshot": 13, "label": "Optimal · _add_front(2:20): it points back at head and on at the old first node."},
-        {"line": 19, "scene": "lru-cache", "step": "optimal", "snapshot": 14, "label": "Optimal · The old first node points back at it."},
-        {"line": 20, "scene": "lru-cache", "step": "optimal", "snapshot": 15, "label": "Optimal · head points at it: 2:20 is now the most recent."},
-        {"line": 36, "scene": "lru-cache", "step": "optimal", "snapshot": 16, "label": "Optimal · 2 keys, capacity 2: room left."},
-        {"line": 22, "scene": "lru-cache", "step": "optimal", "snapshot": 17, "label": "Optimal · get(1)."},
-        {"line": 23, "scene": "lru-cache", "step": "optimal", "snapshot": 18, "label": "Optimal · 1 is in the map: no search."},
-        {"line": 25, "scene": "lru-cache", "step": "optimal", "snapshot": 19, "label": "Optimal · The map hands over the node 1:10 in O(1)."},
-        {"line": 15, "scene": "lru-cache", "step": "optimal", "snapshot": 20, "label": "Optimal · _remove(1:10): its neighbours now point past it. It is about to move to the front."},
-        {"line": 18, "scene": "lru-cache", "step": "optimal", "snapshot": 21, "label": "Optimal · _add_front(1:10): it points back at head and on at the old first node."},
-        {"line": 19, "scene": "lru-cache", "step": "optimal", "snapshot": 22, "label": "Optimal · The old first node points back at it."},
-        {"line": 20, "scene": "lru-cache", "step": "optimal", "snapshot": 23, "label": "Optimal · head points at it: 1:10 is now the most recent."},
-        {"line": 28, "scene": "lru-cache", "step": "optimal", "snapshot": 24, "label": "Optimal · get(1) returns 10."},
-        {"line": 30, "scene": "lru-cache", "step": "optimal", "snapshot": 25, "label": "Optimal · put(3, 30)."},
-        {"line": 31, "scene": "lru-cache", "step": "optimal", "snapshot": 26, "label": "Optimal · 3 is new: nothing to replace."},
-        {"line": 33, "scene": "lru-cache", "step": "optimal", "snapshot": 27, "label": "Optimal · A new node 3:30."},
-        {"line": 34, "scene": "lru-cache", "step": "optimal", "snapshot": 28, "label": "Optimal · The map points 3 at it."},
-        {"line": 18, "scene": "lru-cache", "step": "optimal", "snapshot": 29, "label": "Optimal · _add_front(3:30): it points back at head and on at the old first node."},
-        {"line": 19, "scene": "lru-cache", "step": "optimal", "snapshot": 30, "label": "Optimal · The old first node points back at it."},
-        {"line": 20, "scene": "lru-cache", "step": "optimal", "snapshot": 31, "label": "Optimal · head points at it: 3:30 is now the most recent."},
-        {"line": 36, "scene": "lru-cache", "step": "optimal", "snapshot": 32, "label": "Optimal · 3 keys, capacity 2: one too many, evict."},
-        {"line": 37, "scene": "lru-cache", "step": "optimal", "snapshot": 33, "label": "Optimal · The least recent node sits just before tail: 2:20."},
-        {"line": 15, "scene": "lru-cache", "step": "optimal", "snapshot": 34, "label": "Optimal · _remove(2:20): its neighbours now point past it. It leaves the list."},
-        {"line": 39, "scene": "lru-cache", "step": "optimal", "snapshot": 35, "label": "Optimal · Its key 2 leaves the map: evicted."},
-        {"line": 22, "scene": "lru-cache", "step": "optimal", "snapshot": 36, "label": "Optimal · get(2)."},
-        {"line": 23, "scene": "lru-cache", "step": "optimal", "snapshot": 37, "label": "Optimal · 2 is not in the map."},
-        {"line": 24, "scene": "lru-cache", "step": "optimal", "snapshot": 38, "label": "Optimal · get(2) returns -1: not cached."},
-        {"line": 30, "scene": "lru-cache", "step": "optimal", "snapshot": 39, "label": "Optimal · put(4, 40)."},
-        {"line": 31, "scene": "lru-cache", "step": "optimal", "snapshot": 40, "label": "Optimal · 4 is new: nothing to replace."},
-        {"line": 33, "scene": "lru-cache", "step": "optimal", "snapshot": 41, "label": "Optimal · A new node 4:40."},
-        {"line": 34, "scene": "lru-cache", "step": "optimal", "snapshot": 42, "label": "Optimal · The map points 4 at it."},
-        {"line": 18, "scene": "lru-cache", "step": "optimal", "snapshot": 43, "label": "Optimal · _add_front(4:40): it points back at head and on at the old first node."},
-        {"line": 19, "scene": "lru-cache", "step": "optimal", "snapshot": 44, "label": "Optimal · The old first node points back at it."},
-        {"line": 20, "scene": "lru-cache", "step": "optimal", "snapshot": 45, "label": "Optimal · head points at it: 4:40 is now the most recent."},
-        {"line": 36, "scene": "lru-cache", "step": "optimal", "snapshot": 46, "label": "Optimal · 3 keys, capacity 2: one too many, evict."},
-        {"line": 37, "scene": "lru-cache", "step": "optimal", "snapshot": 47, "label": "Optimal · The least recent node sits just before tail: 1:10."},
-        {"line": 15, "scene": "lru-cache", "step": "optimal", "snapshot": 48, "label": "Optimal · _remove(1:10): its neighbours now point past it. It leaves the list."},
-        {"line": 39, "scene": "lru-cache", "step": "optimal", "snapshot": 49, "label": "Optimal · Its key 1 leaves the map: evicted."},
-        {"line": 22, "scene": "lru-cache", "step": "optimal", "snapshot": 50, "label": "Optimal · get(1)."},
-        {"line": 23, "scene": "lru-cache", "step": "optimal", "snapshot": 51, "label": "Optimal · 1 is not in the map."},
-        {"line": 24, "scene": "lru-cache", "step": "optimal", "snapshot": 52, "label": "Optimal · get(1) returns -1: not cached."},
-        {"line": 22, "scene": "lru-cache", "step": "optimal", "snapshot": 53, "label": "Optimal · get(3)."},
-        {"line": 23, "scene": "lru-cache", "step": "optimal", "snapshot": 54, "label": "Optimal · 3 is in the map: no search."},
-        {"line": 25, "scene": "lru-cache", "step": "optimal", "snapshot": 55, "label": "Optimal · The map hands over the node 3:30 in O(1)."},
-        {"line": 15, "scene": "lru-cache", "step": "optimal", "snapshot": 56, "label": "Optimal · _remove(3:30): its neighbours now point past it. It is about to move to the front."},
-        {"line": 18, "scene": "lru-cache", "step": "optimal", "snapshot": 57, "label": "Optimal · _add_front(3:30): it points back at head and on at the old first node."},
-        {"line": 19, "scene": "lru-cache", "step": "optimal", "snapshot": 58, "label": "Optimal · The old first node points back at it."},
-        {"line": 20, "scene": "lru-cache", "step": "optimal", "snapshot": 59, "label": "Optimal · head points at it: 3:30 is now the most recent."},
-        {"line": 28, "scene": "lru-cache", "step": "optimal", "snapshot": 60, "label": "Optimal · get(3) returns 30."},
-        {"line": 22, "scene": "lru-cache", "step": "optimal", "snapshot": 61, "label": "Optimal · get(4)."},
-        {"line": 23, "scene": "lru-cache", "step": "optimal", "snapshot": 62, "label": "Optimal · 4 is in the map: no search."},
-        {"line": 25, "scene": "lru-cache", "step": "optimal", "snapshot": 63, "label": "Optimal · The map hands over the node 4:40 in O(1)."},
-        {"line": 15, "scene": "lru-cache", "step": "optimal", "snapshot": 64, "label": "Optimal · _remove(4:40): its neighbours now point past it. It is about to move to the front."},
-        {"line": 18, "scene": "lru-cache", "step": "optimal", "snapshot": 65, "label": "Optimal · _add_front(4:40): it points back at head and on at the old first node."},
-        {"line": 19, "scene": "lru-cache", "step": "optimal", "snapshot": 66, "label": "Optimal · The old first node points back at it."},
-        {"line": 20, "scene": "lru-cache", "step": "optimal", "snapshot": 67, "label": "Optimal · head points at it: 4:40 is now the most recent."},
-        {"line": 28, "scene": "lru-cache", "step": "optimal", "snapshot": 68, "label": "Optimal · get(4) returns 40."},
-        {"line": 39, "scene": "lru-cache", "step": "optimal", "snapshot": 69, "label": "Optimal · Done: every call answered in O(1), and the map and list always agree."}
+        {"line": 36, "scene": "lru-cache", "step": "optimal", "snapshot": 8, "label": "Optimal · 1 key, capacity 2: room left."},
+        {"line": 36, "scene": "lru-cache", "step": "optimal", "snapshot": 9, "label": "Optimal · put(1, 10) is done; put returns nothing (null)."},
+        {"line": 30, "scene": "lru-cache", "step": "optimal", "snapshot": 10, "label": "Optimal · put(2, 20)."},
+        {"line": 31, "scene": "lru-cache", "step": "optimal", "snapshot": 11, "label": "Optimal · 2 is new: nothing to replace."},
+        {"line": 33, "scene": "lru-cache", "step": "optimal", "snapshot": 12, "label": "Optimal · A new node 2:20."},
+        {"line": 34, "scene": "lru-cache", "step": "optimal", "snapshot": 13, "label": "Optimal · The map points 2 at it."},
+        {"line": 18, "scene": "lru-cache", "step": "optimal", "snapshot": 14, "label": "Optimal · _add_front(2:20): it points back at head and on at 1:10, the old first."},
+        {"line": 19, "scene": "lru-cache", "step": "optimal", "snapshot": 15, "label": "Optimal · 1:10 points back at it."},
+        {"line": 20, "scene": "lru-cache", "step": "optimal", "snapshot": 16, "label": "Optimal · head points at it: 2:20 is now the most recent."},
+        {"line": 36, "scene": "lru-cache", "step": "optimal", "snapshot": 17, "label": "Optimal · 2 keys, capacity 2: room left."},
+        {"line": 36, "scene": "lru-cache", "step": "optimal", "snapshot": 18, "label": "Optimal · put(2, 20) is done; put returns nothing (null)."},
+        {"line": 22, "scene": "lru-cache", "step": "optimal", "snapshot": 19, "label": "Optimal · get(1)."},
+        {"line": 23, "scene": "lru-cache", "step": "optimal", "snapshot": 20, "label": "Optimal · 1 is in the map: no search."},
+        {"line": 25, "scene": "lru-cache", "step": "optimal", "snapshot": 21, "label": "Optimal · The map hands over the node 1:10 in O(1)."},
+        {"line": 15, "scene": "lru-cache", "step": "optimal", "snapshot": 22, "label": "Optimal · _remove(1:10): its neighbours now point past it. It is about to move to the front."},
+        {"line": 18, "scene": "lru-cache", "step": "optimal", "snapshot": 23, "label": "Optimal · _add_front(1:10): it points back at head and on at 2:20, the old first."},
+        {"line": 19, "scene": "lru-cache", "step": "optimal", "snapshot": 24, "label": "Optimal · 2:20 points back at it."},
+        {"line": 20, "scene": "lru-cache", "step": "optimal", "snapshot": 25, "label": "Optimal · head points at it: 1:10 is now the most recent."},
+        {"line": 28, "scene": "lru-cache", "step": "optimal", "snapshot": 26, "label": "Optimal · get(1) returns 10."},
+        {"line": 30, "scene": "lru-cache", "step": "optimal", "snapshot": 27, "label": "Optimal · put(3, 30)."},
+        {"line": 31, "scene": "lru-cache", "step": "optimal", "snapshot": 28, "label": "Optimal · 3 is new: nothing to replace."},
+        {"line": 33, "scene": "lru-cache", "step": "optimal", "snapshot": 29, "label": "Optimal · A new node 3:30."},
+        {"line": 34, "scene": "lru-cache", "step": "optimal", "snapshot": 30, "label": "Optimal · The map points 3 at it."},
+        {"line": 18, "scene": "lru-cache", "step": "optimal", "snapshot": 31, "label": "Optimal · _add_front(3:30): it points back at head and on at 1:10, the old first."},
+        {"line": 19, "scene": "lru-cache", "step": "optimal", "snapshot": 32, "label": "Optimal · 1:10 points back at it."},
+        {"line": 20, "scene": "lru-cache", "step": "optimal", "snapshot": 33, "label": "Optimal · head points at it: 3:30 is now the most recent."},
+        {"line": 36, "scene": "lru-cache", "step": "optimal", "snapshot": 34, "label": "Optimal · 3 keys, capacity 2: one too many, evict."},
+        {"line": 37, "scene": "lru-cache", "step": "optimal", "snapshot": 35, "label": "Optimal · The least recent node sits just before tail: 2:20."},
+        {"line": 15, "scene": "lru-cache", "step": "optimal", "snapshot": 36, "label": "Optimal · _remove(2:20): its neighbours now point past it. It leaves the list."},
+        {"line": 39, "scene": "lru-cache", "step": "optimal", "snapshot": 37, "label": "Optimal · Its key 2 leaves the map: evicted."},
+        {"line": 39, "scene": "lru-cache", "step": "optimal", "snapshot": 38, "label": "Optimal · put(3, 30) is done; put returns nothing (null)."},
+        {"line": 22, "scene": "lru-cache", "step": "optimal", "snapshot": 39, "label": "Optimal · get(2)."},
+        {"line": 23, "scene": "lru-cache", "step": "optimal", "snapshot": 40, "label": "Optimal · 2 is not in the map."},
+        {"line": 24, "scene": "lru-cache", "step": "optimal", "snapshot": 41, "label": "Optimal · get(2) returns -1: not cached."},
+        {"line": 30, "scene": "lru-cache", "step": "optimal", "snapshot": 42, "label": "Optimal · put(4, 40)."},
+        {"line": 31, "scene": "lru-cache", "step": "optimal", "snapshot": 43, "label": "Optimal · 4 is new: nothing to replace."},
+        {"line": 33, "scene": "lru-cache", "step": "optimal", "snapshot": 44, "label": "Optimal · A new node 4:40."},
+        {"line": 34, "scene": "lru-cache", "step": "optimal", "snapshot": 45, "label": "Optimal · The map points 4 at it."},
+        {"line": 18, "scene": "lru-cache", "step": "optimal", "snapshot": 46, "label": "Optimal · _add_front(4:40): it points back at head and on at 3:30, the old first."},
+        {"line": 19, "scene": "lru-cache", "step": "optimal", "snapshot": 47, "label": "Optimal · 3:30 points back at it."},
+        {"line": 20, "scene": "lru-cache", "step": "optimal", "snapshot": 48, "label": "Optimal · head points at it: 4:40 is now the most recent."},
+        {"line": 36, "scene": "lru-cache", "step": "optimal", "snapshot": 49, "label": "Optimal · 3 keys, capacity 2: one too many, evict."},
+        {"line": 37, "scene": "lru-cache", "step": "optimal", "snapshot": 50, "label": "Optimal · The least recent node sits just before tail: 1:10."},
+        {"line": 15, "scene": "lru-cache", "step": "optimal", "snapshot": 51, "label": "Optimal · _remove(1:10): its neighbours now point past it. It leaves the list."},
+        {"line": 39, "scene": "lru-cache", "step": "optimal", "snapshot": 52, "label": "Optimal · Its key 1 leaves the map: evicted."},
+        {"line": 39, "scene": "lru-cache", "step": "optimal", "snapshot": 53, "label": "Optimal · put(4, 40) is done; put returns nothing (null)."},
+        {"line": 22, "scene": "lru-cache", "step": "optimal", "snapshot": 54, "label": "Optimal · get(1)."},
+        {"line": 23, "scene": "lru-cache", "step": "optimal", "snapshot": 55, "label": "Optimal · 1 is not in the map."},
+        {"line": 24, "scene": "lru-cache", "step": "optimal", "snapshot": 56, "label": "Optimal · get(1) returns -1: not cached."},
+        {"line": 22, "scene": "lru-cache", "step": "optimal", "snapshot": 57, "label": "Optimal · get(3)."},
+        {"line": 23, "scene": "lru-cache", "step": "optimal", "snapshot": 58, "label": "Optimal · 3 is in the map: no search."},
+        {"line": 25, "scene": "lru-cache", "step": "optimal", "snapshot": 59, "label": "Optimal · The map hands over the node 3:30 in O(1)."},
+        {"line": 15, "scene": "lru-cache", "step": "optimal", "snapshot": 60, "label": "Optimal · _remove(3:30): its neighbours now point past it. It is about to move to the front."},
+        {"line": 18, "scene": "lru-cache", "step": "optimal", "snapshot": 61, "label": "Optimal · _add_front(3:30): it points back at head and on at 4:40, the old first."},
+        {"line": 19, "scene": "lru-cache", "step": "optimal", "snapshot": 62, "label": "Optimal · 4:40 points back at it."},
+        {"line": 20, "scene": "lru-cache", "step": "optimal", "snapshot": 63, "label": "Optimal · head points at it: 3:30 is now the most recent."},
+        {"line": 28, "scene": "lru-cache", "step": "optimal", "snapshot": 64, "label": "Optimal · get(3) returns 30."},
+        {"line": 22, "scene": "lru-cache", "step": "optimal", "snapshot": 65, "label": "Optimal · get(4)."},
+        {"line": 23, "scene": "lru-cache", "step": "optimal", "snapshot": 66, "label": "Optimal · 4 is in the map: no search."},
+        {"line": 25, "scene": "lru-cache", "step": "optimal", "snapshot": 67, "label": "Optimal · The map hands over the node 4:40 in O(1)."},
+        {"line": 15, "scene": "lru-cache", "step": "optimal", "snapshot": 68, "label": "Optimal · _remove(4:40): its neighbours now point past it. It is about to move to the front."},
+        {"line": 18, "scene": "lru-cache", "step": "optimal", "snapshot": 69, "label": "Optimal · _add_front(4:40): it points back at head and on at 3:30, the old first."},
+        {"line": 19, "scene": "lru-cache", "step": "optimal", "snapshot": 70, "label": "Optimal · 3:30 points back at it."},
+        {"line": 20, "scene": "lru-cache", "step": "optimal", "snapshot": 71, "label": "Optimal · head points at it: 4:40 is now the most recent."},
+        {"line": 28, "scene": "lru-cache", "step": "optimal", "snapshot": 72, "label": "Optimal · get(4) returns 40."},
+        {"line": 28, "scene": "lru-cache", "step": "optimal", "snapshot": 73, "label": "Optimal · Done: every call answered in O(1), and the map and list always agree."}
       ]
     },
-    {"id": "lru-locked", "path": "interview/lru_cache_locked.py", "language": "python", "source": "import threading\n\n\nclass ThreadSafeLRUCache(LRUCache):\n    def __init__(self, capacity):\n        super().__init__(capacity)\n        self.lock = threading.Lock()\n\n    def get(self, key):\n        with self.lock:              # get moves the node: a read is a write here\n            return super().get(key)\n\n    def put(self, key, val):\n        with self.lock:\n            super().put(key, val)\n"}
+    {
+      "id": "lru-locked",
+      "path": "interview/lru_cache_locked.py",
+      "language": "python",
+      "source": "import threading\n\n\nclass ThreadSafeLRUCache(LRUCache):\n    def __init__(self, capacity):\n        super().__init__(capacity)\n        self.lock = threading.Lock()\n\n    def get(self, key):\n        with self.lock:              # get moves the node: a read is a write here\n            return super().get(key)\n\n    def put(self, key, val):\n        with self.lock:\n            super().put(key, val)\n",
+      "sections": [
+        {"id": "l-init", "title": "The O(1) cache, plus one lock", "from": 1, "to": 8, "hint": "Subclass the working cache; the only new state is the lock."},
+        {"id": "l-ops", "title": "Every call takes the lock, even get", "from": 9, "to": 16, "hint": "get rewires pointers (it moves the node to the front), so it is a write and must be locked too.", "prompt": "Explain why get needs the lock, why a read-write lock would not help here, and how sharding the cache reduces waiting."}
+      ],
+      "annotations": [
+        {
+          "text": "The $O(1)$ cache made safe for many threads: one lock around each call. Simple and correct; under heavy load threads wait in line for it.",
+          "concepts": {
+            "main": "cs.mutex",
+            "related": ["sysd.race-condition", "dsa.lru-cache"]
+          },
+          "see": {"file": "lru-cache", "label": "the cache it wraps"},
+          "line": 4
+        },
+        {"name": "threading", "text": "Python's thread module; `threading.Lock()` makes a mutex."},
+        {
+          "name": "self.lock",
+          "text": "Held by one thread at a time. `with self.lock:` takes it and always releases it, even on an exception.",
+          "concepts": {"main": "cs.mutex"}
+        },
+        {
+          "line": 10,
+          "text": "Without the lock two threads can run `_add_front` at once: both read the same `head.next`, and one node drops out of the list while the map still points at it.",
+          "concepts": {
+            "main": "sysd.race-condition",
+            "related": ["cs.mutex"]
+          }
+        },
+        {"name": "super", "text": "Calls the plain cache's `get` / `put`; this class only adds the locking around them."}
+      ],
+      "structure": {
+        "title": "Two threads in _add_front without a lock",
+        "gap": "lg",
+        "items": [
+          {
+            "kind": "list",
+            "id": "list",
+            "label": "after both threads wrote head.next",
+            "doubly": true,
+            "null": false,
+            "head": false,
+            "tail": false,
+            "items": [
+              {
+                "id": "head",
+                "fields": [
+                  {"name": "sentinel", "value": "head"}
+                ]
+              },
+              {
+                "id": "b",
+                "fields": [
+                  {"name": "key", "value": "B"}
+                ],
+                "tone": "accent"
+              },
+              {
+                "id": "old",
+                "fields": [
+                  {"name": "key", "value": "old"}
+                ]
+              }
+            ]
+          },
+          {"kind": "box", "id": "a", "title": "node A", "text": "next → old, but nothing points at it", "tone": "bad"},
+          {
+            "kind": "map",
+            "id": "map",
+            "label": "self.map",
+            "header": ["key", "node"],
+            "dir": "row",
+            "entries": [
+              {
+                "key": "A",
+                "value": {"text": "•"}
+              },
+              {
+                "key": "B",
+                "value": {"text": "•"}
+              }
+            ]
+          }
+        ],
+        "links": [
+          {"id": "map-a", "from": "map.A.value", "to": "a", "line": "dashed", "tone": "bad", "label": "still in the map"},
+          {"id": "map-b", "from": "map.B.value", "to": "list.b", "line": "dashed"},
+          {"id": "a-old", "from": "a", "to": "list.old", "line": "dotted"}
+        ],
+        "caption": "Both threads read the same head.next; the second write wins and A is lost from the list. One lock around get and put prevents it."
+      },
+      "recipe": {
+        "title": "Thread-safe LRU cache",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "shape": "rect", "title": "Wrap the O(1) cache", "text": "lock = threading.Lock()"},
+          {"kind": "box", "id": "s1", "shape": "rect", "title": "get and put", "text": "with lock: call the plain version", "tone": "accent"},
+          {"kind": "box", "id": "s2", "shape": "rect", "title": "At scale", "text": "shard by hash(key), one lock per shard", "tone": "good"}
+        ],
+        "links": [
+          {"from": "s0", "to": "s1"},
+          {"from": "s1", "to": "s2"}
+        ],
+        "caption": "get moves a node, so it is a write: lock it too."
+      }
+    }
   ],
   "scenes": [
     {
@@ -515,7 +2127,9 @@
             "targets": [],
             "look": -1,
             "size": 0,
-            "ret": ""
+            "ret": "",
+            "key": null,
+            "self": {"map": [], "capacity": 2}
           },
           {
             "line": 30,
@@ -540,7 +2154,9 @@
             "targets": [],
             "look": -1,
             "size": 0,
-            "ret": ""
+            "ret": "",
+            "key": 1,
+            "self": {"map": [], "capacity": 2}
           },
           {
             "line": 31,
@@ -565,7 +2181,9 @@
             "targets": [],
             "look": -1,
             "size": 0,
-            "ret": ""
+            "ret": "",
+            "key": 1,
+            "self": {"map": [], "capacity": 2}
           },
           {
             "line": 33,
@@ -590,7 +2208,9 @@
             "targets": [],
             "look": -1,
             "size": 0,
-            "ret": ""
+            "ret": "",
+            "key": 1,
+            "self": {"map": [], "capacity": 2}
           },
           {
             "line": 34,
@@ -615,11 +2235,16 @@
             "targets": [2],
             "look": 0,
             "size": 1,
-            "ret": ""
+            "ret": "",
+            "key": 1,
+            "self": {
+              "map": [1],
+              "capacity": 2
+            }
           },
           {
             "line": 18,
-            "message": "_add_front(1:10): it points back at head and on at the old first node.",
+            "message": "_add_front(1:10): it points back at head and on at tail, the old first.",
             "op": 0,
             "results": ["", "", "", "", "", "", "", "", ""],
             "n": 3,
@@ -640,11 +2265,16 @@
             "targets": [2],
             "look": 0,
             "size": 1,
-            "ret": ""
+            "ret": "",
+            "key": 1,
+            "self": {
+              "map": [1],
+              "capacity": 2
+            }
           },
           {
             "line": 19,
-            "message": "The old first node points back at it.",
+            "message": "tail points back at it.",
             "op": 0,
             "results": ["", "", "", "", "", "", "", "", ""],
             "n": 3,
@@ -665,7 +2295,12 @@
             "targets": [2],
             "look": 0,
             "size": 1,
-            "ret": ""
+            "ret": "",
+            "key": 1,
+            "self": {
+              "map": [1],
+              "capacity": 2
+            }
           },
           {
             "line": 20,
@@ -690,11 +2325,16 @@
             "targets": [1],
             "look": 0,
             "size": 1,
-            "ret": ""
+            "ret": "",
+            "key": 1,
+            "self": {
+              "map": [1],
+              "capacity": 2
+            }
           },
           {
             "line": 36,
-            "message": "1 keys, capacity 2: room left.",
+            "message": "1 key, capacity 2: room left.",
             "op": 0,
             "results": ["", "", "", "", "", "", "", "", ""],
             "n": 3,
@@ -715,7 +2355,42 @@
             "targets": [1],
             "look": 0,
             "size": 1,
-            "ret": ""
+            "ret": "",
+            "key": 1,
+            "self": {
+              "map": [1],
+              "capacity": 2
+            }
+          },
+          {
+            "line": 36,
+            "message": "put(1, 10) is done; put returns nothing (null).",
+            "op": 0,
+            "results": ["null", "", "", "", "", "", "", "", ""],
+            "n": 3,
+            "ids": ["head", "k1#3", "tail"],
+            "texts": ["head", "1:10", "tail"],
+            "xs": [-3.6, -0.8999999999999999, 1.8000000000000003],
+            "ys": [0.6, 0.6, 0.6],
+            "nxt": [1, 2, -1],
+            "prv": [-1, 0, 1],
+            "nxtCx": [-2.25, 0.45, 0],
+            "nxtCy": [-1.83, -1.83, 0],
+            "prvCx": [0, -2.25, 0.45],
+            "prvCy": [0, 3.03, 3.03],
+            "node": 1,
+            "lru": -1,
+            "keys": [1],
+            "refs": ["1:10"],
+            "targets": [1],
+            "look": 0,
+            "size": 1,
+            "ret": "null",
+            "key": 1,
+            "self": {
+              "map": [1],
+              "capacity": 2
+            }
           },
           {
             "line": 30,
@@ -740,7 +2415,12 @@
             "targets": [1],
             "look": -1,
             "size": 1,
-            "ret": ""
+            "ret": "",
+            "key": 2,
+            "self": {
+              "map": [1],
+              "capacity": 2
+            }
           },
           {
             "line": 31,
@@ -765,7 +2445,12 @@
             "targets": [1],
             "look": -1,
             "size": 1,
-            "ret": ""
+            "ret": "",
+            "key": 2,
+            "self": {
+              "map": [1],
+              "capacity": 2
+            }
           },
           {
             "line": 33,
@@ -790,7 +2475,12 @@
             "targets": [1],
             "look": -1,
             "size": 1,
-            "ret": ""
+            "ret": "",
+            "key": 2,
+            "self": {
+              "map": [1],
+              "capacity": 2
+            }
           },
           {
             "line": 34,
@@ -815,11 +2505,16 @@
             "targets": [1, 3],
             "look": 1,
             "size": 2,
-            "ret": ""
+            "ret": "",
+            "key": 2,
+            "self": {
+              "map": [1, 2],
+              "capacity": 2
+            }
           },
           {
             "line": 18,
-            "message": "_add_front(2:20): it points back at head and on at the old first node.",
+            "message": "_add_front(2:20): it points back at head and on at 1:10, the old first.",
             "op": 1,
             "results": ["null", "", "", "", "", "", "", "", ""],
             "n": 4,
@@ -840,11 +2535,16 @@
             "targets": [1, 3],
             "look": 1,
             "size": 2,
-            "ret": ""
+            "ret": "",
+            "key": 2,
+            "self": {
+              "map": [1, 2],
+              "capacity": 2
+            }
           },
           {
             "line": 19,
-            "message": "The old first node points back at it.",
+            "message": "1:10 points back at it.",
             "op": 1,
             "results": ["null", "", "", "", "", "", "", "", ""],
             "n": 4,
@@ -865,7 +2565,12 @@
             "targets": [1, 3],
             "look": 1,
             "size": 2,
-            "ret": ""
+            "ret": "",
+            "key": 2,
+            "self": {
+              "map": [1, 2],
+              "capacity": 2
+            }
           },
           {
             "line": 20,
@@ -890,7 +2595,12 @@
             "targets": [2, 1],
             "look": 1,
             "size": 2,
-            "ret": ""
+            "ret": "",
+            "key": 2,
+            "self": {
+              "map": [1, 2],
+              "capacity": 2
+            }
           },
           {
             "line": 36,
@@ -915,7 +2625,42 @@
             "targets": [2, 1],
             "look": 1,
             "size": 2,
-            "ret": ""
+            "ret": "",
+            "key": 2,
+            "self": {
+              "map": [1, 2],
+              "capacity": 2
+            }
+          },
+          {
+            "line": 36,
+            "message": "put(2, 20) is done; put returns nothing (null).",
+            "op": 1,
+            "results": ["null", "null", "", "", "", "", "", "", ""],
+            "n": 4,
+            "ids": ["head", "k2#4", "k1#3", "tail"],
+            "texts": ["head", "2:20", "1:10", "tail"],
+            "xs": [-3.6, -0.8999999999999999, 1.8000000000000003, 4.500000000000002],
+            "ys": [0.6, 0.6, 0.6, 0.6],
+            "nxt": [1, 2, 3, -1],
+            "prv": [-1, 0, 1, 2],
+            "nxtCx": [-2.25, 0.45, 3.15, 0],
+            "nxtCy": [-1.83, -1.83, -1.83, 0],
+            "prvCx": [0, -2.25, 0.45, 3.15],
+            "prvCy": [0, 3.03, 3.03, 3.03],
+            "node": 1,
+            "lru": -1,
+            "keys": [1, 2],
+            "refs": ["1:10", "2:20"],
+            "targets": [2, 1],
+            "look": 1,
+            "size": 2,
+            "ret": "null",
+            "key": 2,
+            "self": {
+              "map": [1, 2],
+              "capacity": 2
+            }
           },
           {
             "line": 22,
@@ -940,7 +2685,12 @@
             "targets": [2, 1],
             "look": 0,
             "size": 2,
-            "ret": ""
+            "ret": "",
+            "key": 1,
+            "self": {
+              "map": [1, 2],
+              "capacity": 2
+            }
           },
           {
             "line": 23,
@@ -965,7 +2715,12 @@
             "targets": [2, 1],
             "look": 0,
             "size": 2,
-            "ret": ""
+            "ret": "",
+            "key": 1,
+            "self": {
+              "map": [1, 2],
+              "capacity": 2
+            }
           },
           {
             "line": 25,
@@ -990,7 +2745,12 @@
             "targets": [2, 1],
             "look": 0,
             "size": 2,
-            "ret": ""
+            "ret": "",
+            "key": 1,
+            "self": {
+              "map": [1, 2],
+              "capacity": 2
+            }
           },
           {
             "line": 15,
@@ -1015,11 +2775,16 @@
             "targets": [3, 1],
             "look": 0,
             "size": 2,
-            "ret": ""
+            "ret": "",
+            "key": 1,
+            "self": {
+              "map": [1, 2],
+              "capacity": 2
+            }
           },
           {
             "line": 18,
-            "message": "_add_front(1:10): it points back at head and on at the old first node.",
+            "message": "_add_front(1:10): it points back at head and on at 2:20, the old first.",
             "op": 2,
             "results": ["null", "null", "", "", "", "", "", "", ""],
             "n": 4,
@@ -1040,11 +2805,16 @@
             "targets": [3, 1],
             "look": 0,
             "size": 2,
-            "ret": ""
+            "ret": "",
+            "key": 1,
+            "self": {
+              "map": [1, 2],
+              "capacity": 2
+            }
           },
           {
             "line": 19,
-            "message": "The old first node points back at it.",
+            "message": "2:20 points back at it.",
             "op": 2,
             "results": ["null", "null", "", "", "", "", "", "", ""],
             "n": 4,
@@ -1065,7 +2835,12 @@
             "targets": [3, 1],
             "look": 0,
             "size": 2,
-            "ret": ""
+            "ret": "",
+            "key": 1,
+            "self": {
+              "map": [1, 2],
+              "capacity": 2
+            }
           },
           {
             "line": 20,
@@ -1090,7 +2865,12 @@
             "targets": [1, 2],
             "look": 0,
             "size": 2,
-            "ret": ""
+            "ret": "",
+            "key": 1,
+            "self": {
+              "map": [1, 2],
+              "capacity": 2
+            }
           },
           {
             "line": 28,
@@ -1115,7 +2895,12 @@
             "targets": [1, 2],
             "look": 0,
             "size": 2,
-            "ret": "10"
+            "ret": "10",
+            "key": 1,
+            "self": {
+              "map": [1, 2],
+              "capacity": 2
+            }
           },
           {
             "line": 30,
@@ -1140,7 +2925,12 @@
             "targets": [1, 2],
             "look": -1,
             "size": 2,
-            "ret": ""
+            "ret": "",
+            "key": 3,
+            "self": {
+              "map": [1, 2],
+              "capacity": 2
+            }
           },
           {
             "line": 31,
@@ -1165,7 +2955,12 @@
             "targets": [1, 2],
             "look": -1,
             "size": 2,
-            "ret": ""
+            "ret": "",
+            "key": 3,
+            "self": {
+              "map": [1, 2],
+              "capacity": 2
+            }
           },
           {
             "line": 33,
@@ -1190,7 +2985,12 @@
             "targets": [1, 2],
             "look": -1,
             "size": 2,
-            "ret": ""
+            "ret": "",
+            "key": 3,
+            "self": {
+              "map": [1, 2],
+              "capacity": 2
+            }
           },
           {
             "line": 34,
@@ -1215,11 +3015,16 @@
             "targets": [1, 2, 4],
             "look": 2,
             "size": 3,
-            "ret": ""
+            "ret": "",
+            "key": 3,
+            "self": {
+              "map": [1, 2, 3],
+              "capacity": 2
+            }
           },
           {
             "line": 18,
-            "message": "_add_front(3:30): it points back at head and on at the old first node.",
+            "message": "_add_front(3:30): it points back at head and on at 1:10, the old first.",
             "op": 3,
             "results": ["null", "null", "10", "", "", "", "", "", ""],
             "n": 5,
@@ -1240,11 +3045,16 @@
             "targets": [1, 2, 4],
             "look": 2,
             "size": 3,
-            "ret": ""
+            "ret": "",
+            "key": 3,
+            "self": {
+              "map": [1, 2, 3],
+              "capacity": 2
+            }
           },
           {
             "line": 19,
-            "message": "The old first node points back at it.",
+            "message": "1:10 points back at it.",
             "op": 3,
             "results": ["null", "null", "10", "", "", "", "", "", ""],
             "n": 5,
@@ -1265,7 +3075,12 @@
             "targets": [1, 2, 4],
             "look": 2,
             "size": 3,
-            "ret": ""
+            "ret": "",
+            "key": 3,
+            "self": {
+              "map": [1, 2, 3],
+              "capacity": 2
+            }
           },
           {
             "line": 20,
@@ -1290,7 +3105,12 @@
             "targets": [2, 3, 1],
             "look": 2,
             "size": 3,
-            "ret": ""
+            "ret": "",
+            "key": 3,
+            "self": {
+              "map": [1, 2, 3],
+              "capacity": 2
+            }
           },
           {
             "line": 36,
@@ -1315,7 +3135,12 @@
             "targets": [2, 3, 1],
             "look": 2,
             "size": 3,
-            "ret": ""
+            "ret": "",
+            "key": 3,
+            "self": {
+              "map": [1, 2, 3],
+              "capacity": 2
+            }
           },
           {
             "line": 37,
@@ -1340,7 +3165,12 @@
             "targets": [2, 3, 1],
             "look": 2,
             "size": 3,
-            "ret": ""
+            "ret": "",
+            "key": 3,
+            "self": {
+              "map": [1, 2, 3],
+              "capacity": 2
+            }
           },
           {
             "line": 15,
@@ -1365,7 +3195,12 @@
             "targets": [2, 4, 1],
             "look": 2,
             "size": 3,
-            "ret": ""
+            "ret": "",
+            "key": 3,
+            "self": {
+              "map": [1, 2, 3],
+              "capacity": 2
+            }
           },
           {
             "line": 39,
@@ -1390,7 +3225,42 @@
             "targets": [2, 1],
             "look": -1,
             "size": 2,
-            "ret": ""
+            "ret": "",
+            "key": 3,
+            "self": {
+              "map": [1, 3],
+              "capacity": 2
+            }
+          },
+          {
+            "line": 39,
+            "message": "put(3, 30) is done; put returns nothing (null).",
+            "op": 3,
+            "results": ["null", "null", "10", "null", "", "", "", "", ""],
+            "n": 5,
+            "ids": ["head", "k3#5", "k1#3", "tail", "k2#4"],
+            "texts": ["head", "3:30", "1:10", "tail", "2:20"],
+            "xs": [-3.6, -0.8999999999999999, 1.8000000000000003, 4.500000000000002, 4.500000000000002],
+            "ys": [0.6, 0.6, 0.6, 0.6, 2.35],
+            "nxt": [1, 2, 3, -1, 3],
+            "prv": [-1, 0, 1, 2, 2],
+            "nxtCx": [-2.25, 0.45, 3.15, 0, 2.925],
+            "nxtCy": [-1.83, -1.83, -1.83, 0, 1.475],
+            "prvCx": [0, -2.25, 0.45, 3.15, 1.575],
+            "prvCy": [0, 3.03, 3.03, 3.03, 3.905],
+            "node": 1,
+            "lru": 4,
+            "keys": [1, 3],
+            "refs": ["1:10", "3:30"],
+            "targets": [2, 1],
+            "look": -1,
+            "size": 2,
+            "ret": "null",
+            "key": 3,
+            "self": {
+              "map": [1, 3],
+              "capacity": 2
+            }
           },
           {
             "line": 22,
@@ -1415,7 +3285,12 @@
             "targets": [2, 1],
             "look": -1,
             "size": 2,
-            "ret": ""
+            "ret": "",
+            "key": 2,
+            "self": {
+              "map": [1, 3],
+              "capacity": 2
+            }
           },
           {
             "line": 23,
@@ -1440,7 +3315,12 @@
             "targets": [2, 1],
             "look": -1,
             "size": 2,
-            "ret": ""
+            "ret": "",
+            "key": 2,
+            "self": {
+              "map": [1, 3],
+              "capacity": 2
+            }
           },
           {
             "line": 24,
@@ -1465,7 +3345,12 @@
             "targets": [2, 1],
             "look": -1,
             "size": 2,
-            "ret": "-1"
+            "ret": "-1",
+            "key": 2,
+            "self": {
+              "map": [1, 3],
+              "capacity": 2
+            }
           },
           {
             "line": 30,
@@ -1490,7 +3375,12 @@
             "targets": [2, 1],
             "look": -1,
             "size": 2,
-            "ret": ""
+            "ret": "",
+            "key": 4,
+            "self": {
+              "map": [1, 3],
+              "capacity": 2
+            }
           },
           {
             "line": 31,
@@ -1515,7 +3405,12 @@
             "targets": [2, 1],
             "look": -1,
             "size": 2,
-            "ret": ""
+            "ret": "",
+            "key": 4,
+            "self": {
+              "map": [1, 3],
+              "capacity": 2
+            }
           },
           {
             "line": 33,
@@ -1540,7 +3435,12 @@
             "targets": [2, 1],
             "look": -1,
             "size": 2,
-            "ret": ""
+            "ret": "",
+            "key": 4,
+            "self": {
+              "map": [1, 3],
+              "capacity": 2
+            }
           },
           {
             "line": 34,
@@ -1565,11 +3465,16 @@
             "targets": [2, 1, 4],
             "look": 2,
             "size": 3,
-            "ret": ""
+            "ret": "",
+            "key": 4,
+            "self": {
+              "map": [1, 3, 4],
+              "capacity": 2
+            }
           },
           {
             "line": 18,
-            "message": "_add_front(4:40): it points back at head and on at the old first node.",
+            "message": "_add_front(4:40): it points back at head and on at 3:30, the old first.",
             "op": 5,
             "results": ["null", "null", "10", "null", "-1", "", "", "", ""],
             "n": 5,
@@ -1590,11 +3495,16 @@
             "targets": [2, 1, 4],
             "look": 2,
             "size": 3,
-            "ret": ""
+            "ret": "",
+            "key": 4,
+            "self": {
+              "map": [1, 3, 4],
+              "capacity": 2
+            }
           },
           {
             "line": 19,
-            "message": "The old first node points back at it.",
+            "message": "3:30 points back at it.",
             "op": 5,
             "results": ["null", "null", "10", "null", "-1", "", "", "", ""],
             "n": 5,
@@ -1615,7 +3525,12 @@
             "targets": [2, 1, 4],
             "look": 2,
             "size": 3,
-            "ret": ""
+            "ret": "",
+            "key": 4,
+            "self": {
+              "map": [1, 3, 4],
+              "capacity": 2
+            }
           },
           {
             "line": 20,
@@ -1640,7 +3555,12 @@
             "targets": [3, 2, 1],
             "look": 2,
             "size": 3,
-            "ret": ""
+            "ret": "",
+            "key": 4,
+            "self": {
+              "map": [1, 3, 4],
+              "capacity": 2
+            }
           },
           {
             "line": 36,
@@ -1665,7 +3585,12 @@
             "targets": [3, 2, 1],
             "look": 2,
             "size": 3,
-            "ret": ""
+            "ret": "",
+            "key": 4,
+            "self": {
+              "map": [1, 3, 4],
+              "capacity": 2
+            }
           },
           {
             "line": 37,
@@ -1690,7 +3615,12 @@
             "targets": [3, 2, 1],
             "look": 2,
             "size": 3,
-            "ret": ""
+            "ret": "",
+            "key": 4,
+            "self": {
+              "map": [1, 3, 4],
+              "capacity": 2
+            }
           },
           {
             "line": 15,
@@ -1715,7 +3645,12 @@
             "targets": [4, 2, 1],
             "look": 2,
             "size": 3,
-            "ret": ""
+            "ret": "",
+            "key": 4,
+            "self": {
+              "map": [1, 3, 4],
+              "capacity": 2
+            }
           },
           {
             "line": 39,
@@ -1740,7 +3675,42 @@
             "targets": [2, 1],
             "look": -1,
             "size": 2,
-            "ret": ""
+            "ret": "",
+            "key": 4,
+            "self": {
+              "map": [3, 4],
+              "capacity": 2
+            }
+          },
+          {
+            "line": 39,
+            "message": "put(4, 40) is done; put returns nothing (null).",
+            "op": 5,
+            "results": ["null", "null", "10", "null", "-1", "null", "", "", ""],
+            "n": 5,
+            "ids": ["head", "k4#6", "k3#5", "tail", "k1#3"],
+            "texts": ["head", "4:40", "3:30", "tail", "1:10"],
+            "xs": [-3.6, -0.8999999999999999, 1.8000000000000003, 4.500000000000002, 4.500000000000002],
+            "ys": [0.6, 0.6, 0.6, 0.6, 2.35],
+            "nxt": [1, 2, 3, -1, 3],
+            "prv": [-1, 0, 1, 2, 2],
+            "nxtCx": [-2.25, 0.45, 3.15, 0, 2.925],
+            "nxtCy": [-1.83, -1.83, -1.83, 0, 1.475],
+            "prvCx": [0, -2.25, 0.45, 3.15, 1.575],
+            "prvCy": [0, 3.03, 3.03, 3.03, 3.905],
+            "node": 1,
+            "lru": 4,
+            "keys": [3, 4],
+            "refs": ["3:30", "4:40"],
+            "targets": [2, 1],
+            "look": -1,
+            "size": 2,
+            "ret": "null",
+            "key": 4,
+            "self": {
+              "map": [3, 4],
+              "capacity": 2
+            }
           },
           {
             "line": 22,
@@ -1765,7 +3735,12 @@
             "targets": [2, 1],
             "look": -1,
             "size": 2,
-            "ret": ""
+            "ret": "",
+            "key": 1,
+            "self": {
+              "map": [3, 4],
+              "capacity": 2
+            }
           },
           {
             "line": 23,
@@ -1790,7 +3765,12 @@
             "targets": [2, 1],
             "look": -1,
             "size": 2,
-            "ret": ""
+            "ret": "",
+            "key": 1,
+            "self": {
+              "map": [3, 4],
+              "capacity": 2
+            }
           },
           {
             "line": 24,
@@ -1815,7 +3795,12 @@
             "targets": [2, 1],
             "look": -1,
             "size": 2,
-            "ret": "-1"
+            "ret": "-1",
+            "key": 1,
+            "self": {
+              "map": [3, 4],
+              "capacity": 2
+            }
           },
           {
             "line": 22,
@@ -1840,7 +3825,12 @@
             "targets": [2, 1],
             "look": 0,
             "size": 2,
-            "ret": ""
+            "ret": "",
+            "key": 3,
+            "self": {
+              "map": [3, 4],
+              "capacity": 2
+            }
           },
           {
             "line": 23,
@@ -1865,7 +3855,12 @@
             "targets": [2, 1],
             "look": 0,
             "size": 2,
-            "ret": ""
+            "ret": "",
+            "key": 3,
+            "self": {
+              "map": [3, 4],
+              "capacity": 2
+            }
           },
           {
             "line": 25,
@@ -1890,7 +3885,12 @@
             "targets": [2, 1],
             "look": 0,
             "size": 2,
-            "ret": ""
+            "ret": "",
+            "key": 3,
+            "self": {
+              "map": [3, 4],
+              "capacity": 2
+            }
           },
           {
             "line": 15,
@@ -1915,11 +3915,16 @@
             "targets": [3, 1],
             "look": 0,
             "size": 2,
-            "ret": ""
+            "ret": "",
+            "key": 3,
+            "self": {
+              "map": [3, 4],
+              "capacity": 2
+            }
           },
           {
             "line": 18,
-            "message": "_add_front(3:30): it points back at head and on at the old first node.",
+            "message": "_add_front(3:30): it points back at head and on at 4:40, the old first.",
             "op": 7,
             "results": ["null", "null", "10", "null", "-1", "null", "-1", "", ""],
             "n": 4,
@@ -1940,11 +3945,16 @@
             "targets": [3, 1],
             "look": 0,
             "size": 2,
-            "ret": ""
+            "ret": "",
+            "key": 3,
+            "self": {
+              "map": [3, 4],
+              "capacity": 2
+            }
           },
           {
             "line": 19,
-            "message": "The old first node points back at it.",
+            "message": "4:40 points back at it.",
             "op": 7,
             "results": ["null", "null", "10", "null", "-1", "null", "-1", "", ""],
             "n": 4,
@@ -1965,7 +3975,12 @@
             "targets": [3, 1],
             "look": 0,
             "size": 2,
-            "ret": ""
+            "ret": "",
+            "key": 3,
+            "self": {
+              "map": [3, 4],
+              "capacity": 2
+            }
           },
           {
             "line": 20,
@@ -1990,7 +4005,12 @@
             "targets": [1, 2],
             "look": 0,
             "size": 2,
-            "ret": ""
+            "ret": "",
+            "key": 3,
+            "self": {
+              "map": [3, 4],
+              "capacity": 2
+            }
           },
           {
             "line": 28,
@@ -2015,7 +4035,12 @@
             "targets": [1, 2],
             "look": 0,
             "size": 2,
-            "ret": "30"
+            "ret": "30",
+            "key": 3,
+            "self": {
+              "map": [3, 4],
+              "capacity": 2
+            }
           },
           {
             "line": 22,
@@ -2040,7 +4065,12 @@
             "targets": [1, 2],
             "look": 1,
             "size": 2,
-            "ret": ""
+            "ret": "",
+            "key": 4,
+            "self": {
+              "map": [3, 4],
+              "capacity": 2
+            }
           },
           {
             "line": 23,
@@ -2065,7 +4095,12 @@
             "targets": [1, 2],
             "look": 1,
             "size": 2,
-            "ret": ""
+            "ret": "",
+            "key": 4,
+            "self": {
+              "map": [3, 4],
+              "capacity": 2
+            }
           },
           {
             "line": 25,
@@ -2090,7 +4125,12 @@
             "targets": [1, 2],
             "look": 1,
             "size": 2,
-            "ret": ""
+            "ret": "",
+            "key": 4,
+            "self": {
+              "map": [3, 4],
+              "capacity": 2
+            }
           },
           {
             "line": 15,
@@ -2115,11 +4155,16 @@
             "targets": [1, 3],
             "look": 1,
             "size": 2,
-            "ret": ""
+            "ret": "",
+            "key": 4,
+            "self": {
+              "map": [3, 4],
+              "capacity": 2
+            }
           },
           {
             "line": 18,
-            "message": "_add_front(4:40): it points back at head and on at the old first node.",
+            "message": "_add_front(4:40): it points back at head and on at 3:30, the old first.",
             "op": 8,
             "results": ["null", "null", "10", "null", "-1", "null", "-1", "30", ""],
             "n": 4,
@@ -2140,11 +4185,16 @@
             "targets": [1, 3],
             "look": 1,
             "size": 2,
-            "ret": ""
+            "ret": "",
+            "key": 4,
+            "self": {
+              "map": [3, 4],
+              "capacity": 2
+            }
           },
           {
             "line": 19,
-            "message": "The old first node points back at it.",
+            "message": "3:30 points back at it.",
             "op": 8,
             "results": ["null", "null", "10", "null", "-1", "null", "-1", "30", ""],
             "n": 4,
@@ -2165,7 +4215,12 @@
             "targets": [1, 3],
             "look": 1,
             "size": 2,
-            "ret": ""
+            "ret": "",
+            "key": 4,
+            "self": {
+              "map": [3, 4],
+              "capacity": 2
+            }
           },
           {
             "line": 20,
@@ -2190,7 +4245,12 @@
             "targets": [2, 1],
             "look": 1,
             "size": 2,
-            "ret": ""
+            "ret": "",
+            "key": 4,
+            "self": {
+              "map": [3, 4],
+              "capacity": 2
+            }
           },
           {
             "line": 28,
@@ -2215,10 +4275,15 @@
             "targets": [2, 1],
             "look": 1,
             "size": 2,
-            "ret": "40"
+            "ret": "40",
+            "key": 4,
+            "self": {
+              "map": [3, 4],
+              "capacity": 2
+            }
           },
           {
-            "line": 39,
+            "line": 28,
             "message": "Done: every call answered in O(1), and the map and list always agree.",
             "op": 9,
             "results": ["null", "null", "10", "null", "-1", "null", "-1", "30", "40"],
@@ -2240,7 +4305,12 @@
             "targets": [2, 1],
             "look": -1,
             "size": 2,
-            "ret": ""
+            "ret": "",
+            "key": null,
+            "self": {
+              "map": [3, 4],
+              "capacity": 2
+            }
           }
         ],
         "brute": [
@@ -2254,7 +4324,9 @@
             "keys": [],
             "vals": [],
             "checks": 0,
-            "ret": ""
+            "ret": "",
+            "key": null,
+            "self": {"vals": {}, "order": [], "capacity": 2}
           },
           {
             "line": 18,
@@ -2266,7 +4338,9 @@
             "keys": [],
             "vals": [],
             "checks": 0,
-            "ret": ""
+            "ret": "",
+            "key": 1,
+            "self": {"vals": {}, "order": [], "capacity": 2}
           },
           {
             "line": 19,
@@ -2278,7 +4352,13 @@
             "keys": [1],
             "vals": [10],
             "checks": 0,
-            "ret": ""
+            "ret": "",
+            "key": 1,
+            "self": {
+              "vals": {"1": 10},
+              "order": [],
+              "capacity": 2
+            }
           },
           {
             "line": 10,
@@ -2290,7 +4370,31 @@
             "keys": [1],
             "vals": [10],
             "checks": 0,
-            "ret": ""
+            "ret": "",
+            "key": 1,
+            "self": {
+              "vals": {"1": 10},
+              "order": [1],
+              "capacity": 2
+            }
+          },
+          {
+            "line": 10,
+            "message": "put(1, 10) is done; put returns nothing (null).",
+            "op": 0,
+            "results": ["null", "", "", "", "", "", "", "", ""],
+            "order": [1],
+            "scan": -1,
+            "keys": [1],
+            "vals": [10],
+            "checks": 0,
+            "ret": "null",
+            "key": 1,
+            "self": {
+              "vals": {"1": 10},
+              "order": [1],
+              "capacity": 2
+            }
           },
           {
             "line": 18,
@@ -2302,7 +4406,13 @@
             "keys": [1],
             "vals": [10],
             "checks": 0,
-            "ret": ""
+            "ret": "",
+            "key": 2,
+            "self": {
+              "vals": {"1": 10},
+              "order": [1],
+              "capacity": 2
+            }
           },
           {
             "line": 19,
@@ -2314,7 +4424,13 @@
             "keys": [1, 2],
             "vals": [10, 20],
             "checks": 0,
-            "ret": ""
+            "ret": "",
+            "key": 2,
+            "self": {
+              "vals": {"1": 10, "2": 20},
+              "order": [1],
+              "capacity": 2
+            }
           },
           {
             "line": 10,
@@ -2326,7 +4442,31 @@
             "keys": [1, 2],
             "vals": [10, 20],
             "checks": 0,
-            "ret": ""
+            "ret": "",
+            "key": 2,
+            "self": {
+              "vals": {"1": 10, "2": 20},
+              "order": [1, 2],
+              "capacity": 2
+            }
+          },
+          {
+            "line": 10,
+            "message": "put(2, 20) is done; put returns nothing (null).",
+            "op": 1,
+            "results": ["null", "null", "", "", "", "", "", "", ""],
+            "order": [1, 2],
+            "scan": -1,
+            "keys": [1, 2],
+            "vals": [10, 20],
+            "checks": 0,
+            "ret": "null",
+            "key": 2,
+            "self": {
+              "vals": {"1": 10, "2": 20},
+              "order": [1, 2],
+              "capacity": 2
+            }
           },
           {
             "line": 12,
@@ -2338,7 +4478,13 @@
             "keys": [1, 2],
             "vals": [10, 20],
             "checks": 0,
-            "ret": ""
+            "ret": "",
+            "key": 1,
+            "self": {
+              "vals": {"1": 10, "2": 20},
+              "order": [1, 2],
+              "capacity": 2
+            }
           },
           {
             "line": 9,
@@ -2350,7 +4496,13 @@
             "keys": [1, 2],
             "vals": [10, 20],
             "checks": 1,
-            "ret": ""
+            "ret": "",
+            "key": 1,
+            "self": {
+              "vals": {"1": 10, "2": 20},
+              "order": [1, 2],
+              "capacity": 2
+            }
           },
           {
             "line": 9,
@@ -2362,7 +4514,13 @@
             "keys": [1, 2],
             "vals": [10, 20],
             "checks": 1,
-            "ret": ""
+            "ret": "",
+            "key": 1,
+            "self": {
+              "vals": {"1": 10, "2": 20},
+              "order": [2],
+              "capacity": 2
+            }
           },
           {
             "line": 10,
@@ -2374,7 +4532,13 @@
             "keys": [1, 2],
             "vals": [10, 20],
             "checks": 1,
-            "ret": ""
+            "ret": "",
+            "key": 1,
+            "self": {
+              "vals": {"1": 10, "2": 20},
+              "order": [2, 1],
+              "capacity": 2
+            }
           },
           {
             "line": 16,
@@ -2386,7 +4550,13 @@
             "keys": [1, 2],
             "vals": [10, 20],
             "checks": 1,
-            "ret": "10"
+            "ret": "10",
+            "key": 1,
+            "self": {
+              "vals": {"1": 10, "2": 20},
+              "order": [2, 1],
+              "capacity": 2
+            }
           },
           {
             "line": 18,
@@ -2398,7 +4568,13 @@
             "keys": [1, 2],
             "vals": [10, 20],
             "checks": 1,
-            "ret": ""
+            "ret": "",
+            "key": 3,
+            "self": {
+              "vals": {"1": 10, "2": 20},
+              "order": [2, 1],
+              "capacity": 2
+            }
           },
           {
             "line": 19,
@@ -2410,7 +4586,13 @@
             "keys": [1, 2, 3],
             "vals": [10, 20, 30],
             "checks": 1,
-            "ret": ""
+            "ret": "",
+            "key": 3,
+            "self": {
+              "vals": {"1": 10, "2": 20, "3": 30},
+              "order": [2, 1],
+              "capacity": 2
+            }
           },
           {
             "line": 10,
@@ -2422,7 +4604,13 @@
             "keys": [1, 2, 3],
             "vals": [10, 20, 30],
             "checks": 1,
-            "ret": ""
+            "ret": "",
+            "key": 3,
+            "self": {
+              "vals": {"1": 10, "2": 20, "3": 30},
+              "order": [2, 1, 3],
+              "capacity": 2
+            }
           },
           {
             "line": 22,
@@ -2434,7 +4622,13 @@
             "keys": [1, 2, 3],
             "vals": [10, 20, 30],
             "checks": 1,
-            "ret": ""
+            "ret": "",
+            "key": 3,
+            "self": {
+              "vals": {"1": 10, "2": 20, "3": 30},
+              "order": [2, 1, 3],
+              "capacity": 2
+            }
           },
           {
             "line": 22,
@@ -2446,7 +4640,13 @@
             "keys": [1, 2, 3],
             "vals": [10, 20, 30],
             "checks": 3,
-            "ret": ""
+            "ret": "",
+            "key": 3,
+            "self": {
+              "vals": {"1": 10, "2": 20, "3": 30},
+              "order": [1, 3],
+              "capacity": 2
+            }
           },
           {
             "line": 23,
@@ -2458,7 +4658,31 @@
             "keys": [1, 3],
             "vals": [10, 30],
             "checks": 3,
-            "ret": ""
+            "ret": "",
+            "key": 3,
+            "self": {
+              "vals": {"1": 10, "3": 30},
+              "order": [1, 3],
+              "capacity": 2
+            }
+          },
+          {
+            "line": 23,
+            "message": "put(3, 30) is done; put returns nothing (null).",
+            "op": 3,
+            "results": ["null", "null", "10", "null", "", "", "", "", ""],
+            "order": [1, 3],
+            "scan": -1,
+            "keys": [1, 3],
+            "vals": [10, 30],
+            "checks": 3,
+            "ret": "null",
+            "key": 3,
+            "self": {
+              "vals": {"1": 10, "3": 30},
+              "order": [1, 3],
+              "capacity": 2
+            }
           },
           {
             "line": 12,
@@ -2470,7 +4694,13 @@
             "keys": [1, 3],
             "vals": [10, 30],
             "checks": 3,
-            "ret": ""
+            "ret": "",
+            "key": 2,
+            "self": {
+              "vals": {"1": 10, "3": 30},
+              "order": [1, 3],
+              "capacity": 2
+            }
           },
           {
             "line": 14,
@@ -2482,7 +4712,13 @@
             "keys": [1, 3],
             "vals": [10, 30],
             "checks": 3,
-            "ret": "-1"
+            "ret": "-1",
+            "key": 2,
+            "self": {
+              "vals": {"1": 10, "3": 30},
+              "order": [1, 3],
+              "capacity": 2
+            }
           },
           {
             "line": 18,
@@ -2494,7 +4730,13 @@
             "keys": [1, 3],
             "vals": [10, 30],
             "checks": 3,
-            "ret": ""
+            "ret": "",
+            "key": 4,
+            "self": {
+              "vals": {"1": 10, "3": 30},
+              "order": [1, 3],
+              "capacity": 2
+            }
           },
           {
             "line": 19,
@@ -2506,7 +4748,13 @@
             "keys": [1, 3, 4],
             "vals": [10, 30, 40],
             "checks": 3,
-            "ret": ""
+            "ret": "",
+            "key": 4,
+            "self": {
+              "vals": {"1": 10, "3": 30, "4": 40},
+              "order": [1, 3],
+              "capacity": 2
+            }
           },
           {
             "line": 10,
@@ -2518,7 +4766,13 @@
             "keys": [1, 3, 4],
             "vals": [10, 30, 40],
             "checks": 3,
-            "ret": ""
+            "ret": "",
+            "key": 4,
+            "self": {
+              "vals": {"1": 10, "3": 30, "4": 40},
+              "order": [1, 3, 4],
+              "capacity": 2
+            }
           },
           {
             "line": 22,
@@ -2530,7 +4784,13 @@
             "keys": [1, 3, 4],
             "vals": [10, 30, 40],
             "checks": 3,
-            "ret": ""
+            "ret": "",
+            "key": 4,
+            "self": {
+              "vals": {"1": 10, "3": 30, "4": 40},
+              "order": [1, 3, 4],
+              "capacity": 2
+            }
           },
           {
             "line": 22,
@@ -2542,7 +4802,13 @@
             "keys": [1, 3, 4],
             "vals": [10, 30, 40],
             "checks": 5,
-            "ret": ""
+            "ret": "",
+            "key": 4,
+            "self": {
+              "vals": {"1": 10, "3": 30, "4": 40},
+              "order": [3, 4],
+              "capacity": 2
+            }
           },
           {
             "line": 23,
@@ -2554,7 +4820,31 @@
             "keys": [3, 4],
             "vals": [30, 40],
             "checks": 5,
-            "ret": ""
+            "ret": "",
+            "key": 4,
+            "self": {
+              "vals": {"3": 30, "4": 40},
+              "order": [3, 4],
+              "capacity": 2
+            }
+          },
+          {
+            "line": 23,
+            "message": "put(4, 40) is done; put returns nothing (null).",
+            "op": 5,
+            "results": ["null", "null", "10", "null", "-1", "null", "", "", ""],
+            "order": [3, 4],
+            "scan": -1,
+            "keys": [3, 4],
+            "vals": [30, 40],
+            "checks": 5,
+            "ret": "null",
+            "key": 4,
+            "self": {
+              "vals": {"3": 30, "4": 40},
+              "order": [3, 4],
+              "capacity": 2
+            }
           },
           {
             "line": 12,
@@ -2566,7 +4856,13 @@
             "keys": [3, 4],
             "vals": [30, 40],
             "checks": 5,
-            "ret": ""
+            "ret": "",
+            "key": 1,
+            "self": {
+              "vals": {"3": 30, "4": 40},
+              "order": [3, 4],
+              "capacity": 2
+            }
           },
           {
             "line": 14,
@@ -2578,7 +4874,13 @@
             "keys": [3, 4],
             "vals": [30, 40],
             "checks": 5,
-            "ret": "-1"
+            "ret": "-1",
+            "key": 1,
+            "self": {
+              "vals": {"3": 30, "4": 40},
+              "order": [3, 4],
+              "capacity": 2
+            }
           },
           {
             "line": 12,
@@ -2590,7 +4892,13 @@
             "keys": [3, 4],
             "vals": [30, 40],
             "checks": 5,
-            "ret": ""
+            "ret": "",
+            "key": 3,
+            "self": {
+              "vals": {"3": 30, "4": 40},
+              "order": [3, 4],
+              "capacity": 2
+            }
           },
           {
             "line": 9,
@@ -2602,7 +4910,13 @@
             "keys": [3, 4],
             "vals": [30, 40],
             "checks": 6,
-            "ret": ""
+            "ret": "",
+            "key": 3,
+            "self": {
+              "vals": {"3": 30, "4": 40},
+              "order": [3, 4],
+              "capacity": 2
+            }
           },
           {
             "line": 9,
@@ -2614,7 +4928,13 @@
             "keys": [3, 4],
             "vals": [30, 40],
             "checks": 6,
-            "ret": ""
+            "ret": "",
+            "key": 3,
+            "self": {
+              "vals": {"3": 30, "4": 40},
+              "order": [4],
+              "capacity": 2
+            }
           },
           {
             "line": 10,
@@ -2626,7 +4946,13 @@
             "keys": [3, 4],
             "vals": [30, 40],
             "checks": 6,
-            "ret": ""
+            "ret": "",
+            "key": 3,
+            "self": {
+              "vals": {"3": 30, "4": 40},
+              "order": [4, 3],
+              "capacity": 2
+            }
           },
           {
             "line": 16,
@@ -2638,7 +4964,13 @@
             "keys": [3, 4],
             "vals": [30, 40],
             "checks": 6,
-            "ret": "30"
+            "ret": "30",
+            "key": 3,
+            "self": {
+              "vals": {"3": 30, "4": 40},
+              "order": [4, 3],
+              "capacity": 2
+            }
           },
           {
             "line": 12,
@@ -2650,7 +4982,13 @@
             "keys": [3, 4],
             "vals": [30, 40],
             "checks": 6,
-            "ret": ""
+            "ret": "",
+            "key": 4,
+            "self": {
+              "vals": {"3": 30, "4": 40},
+              "order": [4, 3],
+              "capacity": 2
+            }
           },
           {
             "line": 9,
@@ -2662,7 +5000,13 @@
             "keys": [3, 4],
             "vals": [30, 40],
             "checks": 7,
-            "ret": ""
+            "ret": "",
+            "key": 4,
+            "self": {
+              "vals": {"3": 30, "4": 40},
+              "order": [4, 3],
+              "capacity": 2
+            }
           },
           {
             "line": 9,
@@ -2674,7 +5018,13 @@
             "keys": [3, 4],
             "vals": [30, 40],
             "checks": 7,
-            "ret": ""
+            "ret": "",
+            "key": 4,
+            "self": {
+              "vals": {"3": 30, "4": 40},
+              "order": [3],
+              "capacity": 2
+            }
           },
           {
             "line": 10,
@@ -2686,7 +5036,13 @@
             "keys": [3, 4],
             "vals": [30, 40],
             "checks": 7,
-            "ret": ""
+            "ret": "",
+            "key": 4,
+            "self": {
+              "vals": {"3": 30, "4": 40},
+              "order": [3, 4],
+              "capacity": 2
+            }
           },
           {
             "line": 16,
@@ -2698,10 +5054,16 @@
             "keys": [3, 4],
             "vals": [30, 40],
             "checks": 7,
-            "ret": "40"
+            "ret": "40",
+            "key": 4,
+            "self": {
+              "vals": {"3": 30, "4": 40},
+              "order": [3, 4],
+              "capacity": 2
+            }
           },
           {
-            "line": 23,
+            "line": 16,
             "message": "Done: right answers, but each touch scanned the list (7 steps for 9 calls; it grows with capacity).",
             "op": 9,
             "results": ["null", "null", "10", "null", "-1", "null", "-1", "30", "40"],
@@ -2710,7 +5072,13 @@
             "keys": [3, 4],
             "vals": [30, 40],
             "checks": 7,
-            "ret": ""
+            "ret": "",
+            "key": null,
+            "self": {
+              "vals": {"3": 30, "4": 40},
+              "order": [3, 4],
+              "capacity": 2
+            }
           }
         ],
         "lru_input": [
@@ -2865,9 +5233,6 @@
             {"id": "*"},
             {"type": "slider"}
           ],
-          "sliders": [
-            {"id": "frame", "label": "Execution state", "min": 0, "max": 0, "step": 1, "default": 0}
-          ],
           "add": [
             {
               "id": "grid",
@@ -2886,15 +5251,15 @@
               "label": "calls",
               "lengthExpr": "9",
               "valueExpr": "arrayAt(dataTable('lru_input', 0, 'calls'), idx)",
-              "positionExpr": ["-4.2 + idx * 1.5", "4.3", "0"],
+              "positionExpr": ["-3.5 + idx * 1.4", "4.75", "0"],
               "nodeShape": "rect",
-              "nodeWidth": 1.42,
+              "nodeWidth": 1.32,
               "nodeHeight": 0.55,
               "nodeCornerRadius": 0.15,
               "valueLabel": "inside",
               "showIndices": false,
               "axisLabels": "plane",
-              "colorExpr": "idx == dataTable('trace', frame, 'op') ? '#f1c65b' : (idx < dataTable('trace', frame, 'op') ? '#3a4757' : '#56677c')"
+              "colorExpr": "idx == dataTable('trace', 0, 'op') ? '#f1c65b' : (idx < dataTable('trace', 0, 'op') ? '#3a4757' : '#56677c')"
             },
             {
               "id": "answers",
@@ -2902,15 +5267,31 @@
               "label": "expected",
               "lengthExpr": "9",
               "valueExpr": "arrayAt(dataTable('lru_input', 0, 'expected'), idx)",
-              "positionExpr": ["-4.2 + idx * 1.5", "3.55", "0"],
+              "positionExpr": ["-3.5 + idx * 1.4", "4.0", "0"],
               "nodeShape": "rect",
-              "nodeWidth": 1.42,
+              "nodeWidth": 1.32,
               "nodeHeight": 0.45,
               "nodeCornerRadius": 0.15,
               "valueLabel": "inside",
               "showIndices": false,
               "axisLabels": "plane",
               "colorExpr": "arrayAt(dataTable('lru_input', 0, 'expected'), idx) == '-1' ? '#7a3550' : (arrayAt(dataTable('lru_input', 0, 'expected'), idx) == 'null' ? '#1f262f' : '#2c5a4c')"
+            },
+            {
+              "id": "calls-label",
+              "type": "text",
+              "text": "calls",
+              "position": [-5.05, 4.75, 0],
+              "color": "#8aa0b8",
+              "fontSize": 12
+            },
+            {
+              "id": "returns-label",
+              "type": "text",
+              "text": "returns",
+              "position": [-5.05, 4.0, 0],
+              "color": "#8aa0b8",
+              "fontSize": 12
             },
             {
               "id": "rule",
@@ -2969,7 +5350,7 @@
             {"type": "slider"}
           ],
           "sliders": [
-            {"id": "frame", "label": "Execution state", "min": 0, "max": 38, "step": 1, "default": 0}
+            {"id": "frame", "label": "Execution state", "min": 0, "max": 42, "step": 1, "default": 0, "reset": true}
           ],
           "codeRef": {"file": "lru-brute", "lineExpr": "dataTable('brute', frame, 'line')"},
           "add": [
@@ -2990,9 +5371,9 @@
               "label": "calls",
               "lengthExpr": "9",
               "valueExpr": "arrayAt(dataTable('lru_input', 0, 'calls'), idx)",
-              "positionExpr": ["-4.2 + idx * 1.5", "4.3", "0"],
+              "positionExpr": ["-3.5 + idx * 1.4", "4.75", "0"],
               "nodeShape": "rect",
-              "nodeWidth": 1.42,
+              "nodeWidth": 1.32,
               "nodeHeight": 0.55,
               "nodeCornerRadius": 0.15,
               "valueLabel": "inside",
@@ -3006,15 +5387,31 @@
               "label": "answers",
               "lengthExpr": "9",
               "valueExpr": "arrayAt(dataTable('brute', frame, 'results'), idx)",
-              "positionExpr": ["-4.2 + idx * 1.5", "3.55", "0"],
+              "positionExpr": ["-3.5 + idx * 1.4", "4.0", "0"],
               "nodeShape": "rect",
-              "nodeWidth": 1.42,
+              "nodeWidth": 1.32,
               "nodeHeight": 0.45,
               "nodeCornerRadius": 0.15,
               "valueLabel": "inside",
               "showIndices": false,
               "axisLabels": "plane",
               "colorExpr": "arrayAt(dataTable('brute', frame, 'results'), idx) == '' ? '#1f262f' : (arrayAt(dataTable('brute', frame, 'results'), idx) == '-1' ? '#7a3550' : '#2c5a4c')"
+            },
+            {
+              "id": "calls-label",
+              "type": "text",
+              "text": "calls",
+              "position": [-5.05, 4.75, 0],
+              "color": "#8aa0b8",
+              "fontSize": 12
+            },
+            {
+              "id": "returns-label",
+              "type": "text",
+              "text": "returns",
+              "position": [-5.05, 4.0, 0],
+              "color": "#8aa0b8",
+              "fontSize": 12
             },
             {
               "id": "order",
@@ -3085,9 +5482,6 @@
             {"id": "*"},
             {"type": "slider"}
           ],
-          "sliders": [
-            {"id": "frame", "label": "Execution state", "min": 23, "max": 23, "step": 1, "default": 23}
-          ],
           "add": [
             {
               "id": "grid",
@@ -3104,12 +5498,12 @@
               "id": "list",
               "type": "graph",
               "label": "recency list (most recent first)",
-              "lengthExpr": "dataTable('trace', frame, 'n')",
-              "valueExpr": "arrayAt(dataTable('trace', frame, 'texts'), idx)",
-              "idExpr": "arrayAt(dataTable('trace', frame, 'ids'), idx)",
+              "lengthExpr": "dataTable('trace', 25, 'n')",
+              "valueExpr": "arrayAt(dataTable('trace', 25, 'texts'), idx)",
+              "idExpr": "arrayAt(dataTable('trace', 25, 'ids'), idx)",
               "animateMoves": true,
               "animationMs": 500,
-              "positionExpr": ["arrayAt(dataTable('trace', frame, 'xs'), idx)", "arrayAt(dataTable('trace', frame, 'ys'), idx)", "0"],
+              "positionExpr": ["arrayAt(dataTable('trace', 25, 'xs'), idx)", "arrayAt(dataTable('trace', 25, 'ys'), idx)", "0"],
               "nodeShape": "rect",
               "nodeWidth": 1.45,
               "nodeHeight": 0.72,
@@ -3117,28 +5511,28 @@
               "valueLabel": "inside",
               "showIndices": false,
               "axisLabels": "plane",
-              "colorExpr": "idx == dataTable('trace', frame, 'lru') ? '#e67db0' : (idx == dataTable('trace', frame, 'node') ? '#f1c65b' : (arrayAt(dataTable('trace', frame, 'ids'), idx) == 'head' or arrayAt(dataTable('trace', frame, 'ids'), idx) == 'tail' ? '#56677c' : '#9dbde3'))",
+              "colorExpr": "idx == dataTable('trace', 25, 'lru') ? '#e67db0' : (idx == dataTable('trace', 25, 'node') ? '#f1c65b' : (arrayAt(dataTable('trace', 25, 'ids'), idx) == 'head' or arrayAt(dataTable('trace', 25, 'ids'), idx) == 'tail' ? '#56677c' : '#9dbde3'))",
               "connectTo": [
                 {
-                  "indexExpr": "arrayAt(dataTable('trace', frame, 'nxt'), idx)",
+                  "indexExpr": "arrayAt(dataTable('trace', 25, 'nxt'), idx)",
                   "pinned": true,
                   "arrow": true,
-                  "arcCenterExpr": ["arrayAt(dataTable('trace', frame, 'nxtCx'), idx)", "arrayAt(dataTable('trace', frame, 'nxtCy'), idx)", "0"],
+                  "arcCenterExpr": ["arrayAt(dataTable('trace', 25, 'nxtCx'), idx)", "arrayAt(dataTable('trace', 25, 'nxtCy'), idx)", "0"],
                   "colorExpr": "'#58c9a3'",
                   "labelExpr": "'next'"
                 },
                 {
-                  "indexExpr": "arrayAt(dataTable('trace', frame, 'prv'), idx)",
+                  "indexExpr": "arrayAt(dataTable('trace', 25, 'prv'), idx)",
                   "pinned": true,
                   "arrow": true,
-                  "arcCenterExpr": ["arrayAt(dataTable('trace', frame, 'prvCx'), idx)", "arrayAt(dataTable('trace', frame, 'prvCy'), idx)", "0"],
+                  "arcCenterExpr": ["arrayAt(dataTable('trace', 25, 'prvCx'), idx)", "arrayAt(dataTable('trace', 25, 'prvCy'), idx)", "0"],
                   "colorExpr": "'#ba8bea'",
                   "labelExpr": "'prev'"
                 }
               ],
               "markers": [
-                {"type": "step_marker", "indexName": "node", "indexExpr": "dataTable('trace', frame, 'node')", "visibleExpr": "dataTable('trace', frame, 'node') >= 0", "color": "#f1c65b", "valueExpr": "arrayAt(dataTable('trace', frame, 'texts'), dataTable('trace', frame, 'node'))"},
-                {"type": "step_marker", "indexName": "lru", "indexExpr": "dataTable('trace', frame, 'lru')", "visibleExpr": "dataTable('trace', frame, 'lru') >= 0", "color": "#e67db0", "valueExpr": "arrayAt(dataTable('trace', frame, 'texts'), dataTable('trace', frame, 'lru'))"}
+                {"type": "step_marker", "indexName": "node", "indexExpr": "dataTable('trace', 25, 'node')", "visibleExpr": "dataTable('trace', 25, 'node') >= 0", "color": "#f1c65b", "valueExpr": "arrayAt(dataTable('trace', 25, 'texts'), dataTable('trace', 25, 'node'))"},
+                {"type": "step_marker", "indexName": "lru", "indexExpr": "dataTable('trace', 25, 'lru')", "visibleExpr": "dataTable('trace', 25, 'lru') >= 0", "color": "#e67db0", "valueExpr": "arrayAt(dataTable('trace', 25, 'texts'), dataTable('trace', 25, 'lru'))"}
               ]
             },
             {
@@ -3152,11 +5546,11 @@
               "fontSize": 16,
               "indexFontSize": 12,
               "axisLabels": "plane",
-              "lengthExpr": "arrayCount(dataTable('trace', frame, 'keys'))",
-              "keyExpr": "arrayAt(dataTable('trace', frame, 'keys'), idx)",
-              "valueExpr": "arrayAt(dataTable('trace', frame, 'refs'), idx)",
-              "highlightExpr": "idx == dataTable('trace', frame, 'look')",
-              "connectTo": {"object": "list", "indexExpr": "arrayAt(dataTable('trace', frame, 'targets'), idx)", "arrow": true, "pinned": true, "color": "#7f93aa", "highlightExpr": "idx == dataTable('trace', frame, 'look')"}
+              "lengthExpr": "arrayCount(dataTable('trace', 25, 'keys'))",
+              "keyExpr": "arrayAt(dataTable('trace', 25, 'keys'), idx)",
+              "valueExpr": "arrayAt(dataTable('trace', 25, 'refs'), idx)",
+              "highlightExpr": "idx == dataTable('trace', 25, 'look')",
+              "connectTo": {"object": "list", "indexExpr": "arrayAt(dataTable('trace', 25, 'targets'), idx)", "arrow": true, "pinned": true, "color": "#7f93aa", "highlightExpr": "idx == dataTable('trace', 25, 'look')"}
             },
             {
               "id": "why-map",
@@ -3199,7 +5593,7 @@
             {"type": "slider"}
           ],
           "sliders": [
-            {"id": "frame", "label": "Execution state", "min": 0, "max": 69, "step": 1, "default": 0}
+            {"id": "frame", "label": "Execution state", "min": 0, "max": 73, "step": 1, "default": 0, "reset": true}
           ],
           "codeRef": {"file": "lru-cache", "lineExpr": "dataTable('trace', frame, 'line')"},
           "add": [
@@ -3220,9 +5614,9 @@
               "label": "calls",
               "lengthExpr": "9",
               "valueExpr": "arrayAt(dataTable('lru_input', 0, 'calls'), idx)",
-              "positionExpr": ["-4.2 + idx * 1.5", "4.3", "0"],
+              "positionExpr": ["-3.5 + idx * 1.4", "4.75", "0"],
               "nodeShape": "rect",
-              "nodeWidth": 1.42,
+              "nodeWidth": 1.32,
               "nodeHeight": 0.55,
               "nodeCornerRadius": 0.15,
               "valueLabel": "inside",
@@ -3236,15 +5630,31 @@
               "label": "answers",
               "lengthExpr": "9",
               "valueExpr": "arrayAt(dataTable('trace', frame, 'results'), idx)",
-              "positionExpr": ["-4.2 + idx * 1.5", "3.55", "0"],
+              "positionExpr": ["-3.5 + idx * 1.4", "4.0", "0"],
               "nodeShape": "rect",
-              "nodeWidth": 1.42,
+              "nodeWidth": 1.32,
               "nodeHeight": 0.45,
               "nodeCornerRadius": 0.15,
               "valueLabel": "inside",
               "showIndices": false,
               "axisLabels": "plane",
               "colorExpr": "arrayAt(dataTable('trace', frame, 'results'), idx) == '' ? '#1f262f' : (arrayAt(dataTable('trace', frame, 'results'), idx) == '-1' ? '#7a3550' : '#2c5a4c')"
+            },
+            {
+              "id": "calls-label",
+              "type": "text",
+              "text": "calls",
+              "position": [-5.05, 4.75, 0],
+              "color": "#8aa0b8",
+              "fontSize": 12
+            },
+            {
+              "id": "returns-label",
+              "type": "text",
+              "text": "returns",
+              "position": [-5.05, 4.0, 0],
+              "color": "#8aa0b8",
+              "fontSize": 12
             },
             {
               "id": "list",

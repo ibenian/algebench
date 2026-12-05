@@ -1,0 +1,320 @@
+"""The lesson's glossary and Knowledge Graph: the patterns, structures and design ideas the questions turn on.
+
+A concept is identified by its id alone, so the ones other lessons already teach (dsa.*, sysd.*, cs.*) keep their id,
+label and category here, and this lesson only adds its own places (refs) to them; tests check the labels still agree.
+Each question names its main concept and what it uses (QUESTION_CONCEPTS); the graph gets a `uses` edge for each, a
+`part-of` edge to the study plan, and a `prerequisite-of` edge for each question it builds on.
+"""
+
+PLAN = 'iq.interview-study-2026'
+
+# id: (label, category, glossary key). The first block is shared with other lessons: same id, same label.
+CONCEPTS = {
+    # ── Shared with other AlgeBench lessons ──
+    'dsa.hash-map': ('Hash Map', 'data-structure', 'hash map'),
+    'dsa.linked-list': ('Linked List', 'data-structure', 'linked list'),
+    'dsa.sentinel': ('Sentinel Value', 'technique', 'sentinel'),
+    'dsa.course-schedule': ('Course Schedule', 'problem', 'course schedule'),
+    'dsa.topological-sort': ('Topological Sort', 'technique', 'topological sort'),
+    'dsa.kahn': ("Kahn's Algorithm", 'technique', "Kahn's algorithm"),
+    'dsa.in-degree': ('In-Degree', 'concept', 'in-degree'),
+    'dsa.graph-cycle-detection': ('Cycle Detection in a Graph', 'technique', 'cycle detection'),
+    'dsa.dag': ('Directed Acyclic Graph', 'data-structure', 'DAG'),
+    'sysd.rate-limiting': ('Rate Limiting', 'problem', 'rate limiter'),
+    'sysd.sliding-window-log': ('Sliding Window Log', 'technique', 'sliding window log'),
+    'sysd.token-bucket': ('Token Bucket', 'technique', 'token bucket'),
+    'sysd.sliding-window-counter': ('Sliding Window Counter', 'technique', 'sliding window counter'),
+    'sysd.atomic-operation': ('Atomic Operation', 'invariant', 'atomic'),
+    'sysd.race-condition': ('Race Condition (Read, Decide, Write)', 'problem', 'race condition'),
+    'sysd.redis': ('Redis', 'system', 'Redis'),
+    'sysd.server-side-script': ('Server-Side Script', 'technique', 'Lua script'),
+    'dsa.bfs': ('Breadth-First Search', 'technique', 'BFS'),
+    'dsa.implicit-graph': ('Implicit Graph (State Space)', 'concept', 'implicit graph'),
+    'dsa.preorder': ('Preorder', 'technique', 'preorder'),
+    'dsa.binary-tree': ('Binary Tree', 'data-structure', 'binary tree'),
+    'dsa.recursion': ('Recursion', 'technique', 'recursion'),
+    'dsa.dynamic-programming': ('Dynamic Programming', 'technique', 'dynamic programming'),
+    'dsa.memoization': ('Memoization', 'technique', 'memoization'),
+    'dsa.longest-substring-without-repeats': ('Longest Substring Without Repeating Characters', 'problem', None),
+    'dsa.sliding-window': ('Sliding Window', 'technique', 'sliding window'),
+    'dsa.merge-intervals': ('Merge Intervals', 'problem', 'merge intervals'),
+    'dsa.min-heap': ('Min-Heap', 'data-structure', 'min-heap'),
+    'dsa.subarray-sum-k': ('Subarray Sum Equals K', 'problem', None),
+    'dsa.prefix-sum': ('Prefix Sum', 'technique', 'prefix sum'),
+    'dsa.trapping-rain-water': ('Trapping Rain Water', 'problem', None),
+    'dsa.two-pointers': ('Two Pointers', 'technique', 'two pointers'),
+    'dsa.number-of-islands': ('Number of Islands', 'problem', None),
+    'dsa.flood-fill': ('Flood Fill', 'technique', 'flood fill'),
+    'dsa.dfs': ('Depth-First Search', 'technique', 'DFS'),
+    'dsa.union-find': ('Union-Find', 'data-structure', 'union-find'),
+    'dsa.binary-search': ('Binary Search', 'technique', 'binary search'),
+    'dsa.trie': ('Trie', 'data-structure', 'trie'),
+    'dsa.dijkstra': ("Dijkstra's Algorithm", 'technique', "Dijkstra's algorithm"),
+    'dsa.visited-set': ('Visited Set', 'invariant', 'visited set'),
+    'dsa.stack': ('Stack', 'data-structure', 'stack'),
+    'dsa.balanced-brackets': ('Balanced Brackets', 'problem', None),
+    'cs.time-complexity': ('Time Complexity', 'analysis', 'O(1)'),
+    # ── New in this lesson ──
+    PLAN: ('Big-Tech Interview Study Plan (2026)', 'concept', 'study plan'),
+    'dsa.lru-cache': ('LRU Cache', 'problem', 'LRU cache'),
+    'dsa.doubly-linked-list': ('Doubly Linked List', 'data-structure', 'doubly linked list'),
+    'dsa.cache-eviction': ('Cache Eviction Policy', 'concept', 'eviction'),
+    'dsa.lfu-cache': ('LFU Cache', 'problem', 'LFU cache'),
+    'cs.mutex': ('Lock (Mutex)', 'concept', 'lock'),
+    'dsa.word-ladder': ('Word Ladder', 'problem', None),
+    'dsa.bidirectional-bfs': ('Bidirectional BFS', 'technique', 'bidirectional BFS'),
+    'dsa.serialize-tree': ('Serialize and Deserialize a Binary Tree', 'problem', 'serialize'),
+    'dsa.word-break': ('Word Break', 'problem', None),
+    'dsa.minimum-window-substring': ('Minimum Window Substring', 'problem', None),
+    'dsa.meeting-rooms': ('Meeting Rooms', 'problem', 'meeting rooms'),
+    'dsa.sweep-line': ('Sweep Line', 'technique', 'sweep line'),
+    'dsa.merge-k-sorted-lists': ('Merge k Sorted Lists', 'problem', None),
+    'dsa.divide-and-conquer': ('Divide and Conquer', 'technique', 'divide and conquer'),
+    'dsa.split-array-largest-sum': ('Split Array Largest Sum', 'problem', None),
+    'dsa.binary-search-on-answer': ('Binary Search on the Answer', 'technique', 'binary search on the answer'),
+    'dsa.in-memory-file-system': ('In-Memory File System', 'problem', None),
+    'dsa.dijkstra-with-state': ('Dijkstra With Extra State', 'technique', 'state-augmented Dijkstra'),
+    'dsa.web-crawler': ('Web Crawler', 'problem', 'web crawler'),
+    'cs.worker-pool': ('Worker Pool', 'technique', 'worker pool'),
+    'dsa.basic-calculator': ('Basic Calculator', 'problem', None),
+    'dsa.accounts-merge': ('Accounts Merge', 'problem', None),
+    'dsa.product-except-self': ('Product of Array Except Self', 'problem', None),
+    'iq.ai-assisted-coding': ('AI-Assisted Coding Round', 'concept', 'AI-assisted coding round'),
+    'sysd.distributed-cache': ('Distributed Cache', 'system', 'distributed cache'),
+    'sysd.consistent-hashing': ('Consistent Hashing', 'technique', 'consistent hashing'),
+    'sysd.replication': ('Replication', 'technique', 'replication'),
+    'sysd.ticket-booking': ('Ticket Booking System', 'system', None),
+    'sysd.reservation-hold': ('Reservation Hold', 'technique', 'seat hold'),
+    'sysd.idempotency': ('Idempotency', 'invariant', 'idempotency'),
+    'sysd.news-feed': ('News Feed and Notifications', 'system', 'news feed'),
+    'sysd.fan-out': ('Fan-Out on Write vs Read', 'technique', 'fan-out'),
+    'sysd.message-queue': ('Message Queue', 'system', 'message queue'),
+    'sysd.chat-system': ('Chat System', 'system', None),
+    'sysd.websocket': ('WebSocket', 'system', 'WebSocket'),
+    'sysd.message-ordering': ('Per-Conversation Ordering', 'invariant', 'sequence number'),
+    'sysd.presence': ('Presence', 'technique', 'presence'),
+    'sysd.typeahead': ('Typeahead and Search', 'system', 'typeahead'),
+    'sysd.inverted-index': ('Inverted Index', 'data-structure', 'inverted index'),
+    'sysd.bm25': ('BM25 Ranking', 'technique', 'BM25'),
+    'sysd.sharding': ('Sharding', 'technique', 'sharding'),
+    'sysd.rag': ('Retrieval-Augmented Generation', 'system', 'RAG'),
+    'sysd.vector-search': ('Vector Search', 'technique', 'vector search'),
+    'sysd.hybrid-search': ('Hybrid Search', 'technique', 'hybrid search'),
+}
+
+# key: (aliases, definition in markdown). Matched automatically in the lesson's text (first use per paragraph).
+GLOSSARY = {
+    'study plan': (['study order'], 'The order to learn these questions in: the ones asked at several companies first (each anchors a pattern that recurs), then the ones asked at one or two, then system design, then what to skim.'),
+    'hash map': (['hash maps', 'hash table', 'dict'], 'A table from keys to values with $O(1)$ average lookup, insert and delete (a Python `dict`). It turns "where is key $k$?" from a search into one step.'),
+    'linked list': (['linked lists'], 'Nodes in a chain, each pointing at the next. Inserting or removing a node you already hold is $O(1)$; finding one means walking the chain.'),
+    'doubly linked list': (['doubly linked', 'recency list'], 'A linked list whose nodes also point back at the previous node, so a node you hold can be unlinked in $O(1)$ without searching for the one before it.'),
+    'sentinel': (['sentinels', 'dummy node', 'head and tail'], 'A dummy node at an end of a list (`head`, `tail`) that is never removed. Every real node then has two neighbours, so insert and remove need no empty-list or end-of-list special cases.'),
+    'LRU cache': (['LRU', 'least recently used'], 'A fixed-capacity cache that, when full, evicts the entry used least recently. A `get` counts as a use. The $O(1)$ version pairs a hash map (key → node) with a doubly linked list kept in recency order.'),
+    'eviction': (['evict', 'evicts', 'evicted', 'eviction policy'], 'Choosing which entry leaves a full cache: least recently used (LRU), least frequently used (LFU), oldest first (FIFO), or by expiry (TTL).'),
+    'LFU cache': (['LFU', 'least frequently used'], 'A cache that evicts the entry used least often, breaking ties by least recent. $O(1)$ needs a list of nodes per use count and the minimum count.'),
+    'lock': (['locks', 'mutex', 'threading.Lock'], 'Lets one thread at a time run a block of code (`with lock:`). It makes a read-then-write sequence atomic, at the cost of threads waiting for each other.'),
+    'race condition': (['data race'], 'A bug where the result depends on how threads or servers interleave: two of them read the same state, both decide, and one write silently overwrites the other.'),
+    'atomic': (['atomically', 'atomicity'], 'Done as one indivisible step: no other thread or client sees it half done, or acts between its read and its write.'),
+    'O(1)': (['constant time'], 'Constant time: the cost does not grow with the input size $n$. $O(n)$ grows in step with $n$; $O(\\log n)$ grows by one step each time $n$ doubles.'),
+    'course schedule': ([], 'Given courses and prerequisite pairs, can you take them all (no cycle), and in what order? The classic topological-sort question.'),
+    'topological sort': (['topological order', 'topo sort'], 'An order of a directed graph\'s nodes in which every edge points forward. It exists exactly when the graph has no cycle.'),
+    "Kahn's algorithm": (['Kahn'], 'Topological sort by repeatedly taking a node with in-degree 0 (nothing left before it) and lowering its successors\' in-degrees. Nodes never taken are on a cycle.'),
+    'in-degree': (['in-degrees', 'indegree'], 'How many edges point into a node: how many things must come before it.'),
+    'cycle detection': (['detect a cycle'], 'Finding whether a directed graph loops back on itself: a DFS that meets a node still on its stack, or Kahn\'s algorithm finishing with nodes left over.'),
+    'DAG': (['directed acyclic graph'], 'A directed graph with no cycles: dependencies, build steps, course prerequisites. Exactly the graphs that have a topological order.'),
+    'rate limiter': (['rate limiting', 'rate limit'], 'Caps how many requests a client may make in a period, answering 429 Too Many Requests past the cap.'),
+    'sliding window log': (['sliding log'], 'A rate limiter that keeps the timestamp of every request in the window: exact, but memory grows with the limit.'),
+    'token bucket': ([], 'A rate limiter whose bucket refills at a steady rate up to a capacity; each request spends a token. It allows bursts up to the capacity.'),
+    'sliding window counter': (['window counter'], 'A rate limiter that estimates the rolling count from the current and previous fixed windows, weighting the previous one by how much of it is still in the window. Two counters per key.'),
+    'Redis': ([], 'An in-memory key-value store shared by many servers; its single-threaded commands (and Lua scripts) run atomically.'),
+    'Lua script': (['Lua'], 'Code run inside Redis as one atomic step, so read, decide and write cannot interleave with another client.'),
+    'BFS': (['breadth-first search', 'breadth-first'], 'Explores a graph in rings of distance from the start, with a queue. In an unweighted graph the first time it reaches a node is along a shortest path.'),
+    'bidirectional BFS': (['two-ended BFS'], 'BFS from the start and the goal at once, expanding the smaller frontier, stopping when they meet. It visits roughly $2b^{d/2}$ nodes instead of $b^d$.'),
+    'implicit graph': (['state space'], 'A graph that is never stored: the nodes are states (words, board positions) and each state\'s neighbours are generated when needed.'),
+    'preorder': (['pre-order'], 'Visiting a tree node before its children. With a marker for each missing child, a preorder list rebuilds the tree uniquely.'),
+    'binary tree': (['binary trees'], 'A tree in which each node has at most a left and a right child.'),
+    'serialize': (['serialization', 'deserialize', 'serialise'], 'Turning a structure into a string that can be stored or sent, and rebuilding the same structure from it.'),
+    'recursion': (['recursive'], 'A function that solves a problem by calling itself on smaller parts, down to a base case.'),
+    'dynamic programming': (['DP'], 'Solving a problem from the answers to its overlapping subproblems, each computed once and stored: bottom-up in a table, or top-down with memoization.'),
+    'memoization': (['memoized'], 'Caching a recursive function\'s result per argument so each subproblem is solved once.'),
+    'sliding window': (['sliding windows'], 'A range `[left, right]` over an array or string that grows on the right and shrinks on the left, keeping a summary (counts, a sum) up to date, so each element enters and leaves once: $O(n)$.'),
+    'merge intervals': (['merging intervals'], 'Sort intervals by start; each next one either overlaps the last merged interval (extend it) or starts a new one.'),
+    'meeting rooms': (['Meeting Rooms II'], 'How many rooms do these meetings need? The most that overlap at any moment: sort by start and keep a min-heap of end times, or sweep the starts and ends.'),
+    'sweep line': (['sweep-line'], 'Turning intervals into events (+1 at a start, −1 at an end), sorting them, and scanning once while keeping a running count.'),
+    'min-heap': (['heap', 'priority queue', 'heapq'], 'A tree kept in an array whose root is always the smallest item: push and pop in $O(\\log n)$, peek in $O(1)$.'),
+    'divide and conquer': (['divide-and-conquer'], 'Split the problem in halves, solve each, combine: merging $k$ lists pairwise takes $\\log k$ rounds of $O(N)$ work.'),
+    'prefix sum': (['prefix sums', 'running total'], 'Running totals $P[i]$ = sum of the first $i$ items, so any range sum is $P[b+1] - P[a]$. With a hash map of earlier totals, "a subarray summing to $k$" becomes "an earlier total equal to $P - k$".'),
+    'two pointers': (['two-pointer'], 'Two indices that move toward each other or in the same direction, each step discarding what can no longer matter, for $O(n)$ instead of $O(n^2)$.'),
+    'flood fill': (['floodfill'], 'From one cell, visit every connected cell of the same kind (DFS or BFS), marking them so each is visited once.'),
+    'DFS': (['depth-first search', 'depth-first'], 'Explores a graph by going as deep as possible before backing up, with recursion or a stack.'),
+    'union-find': (['disjoint set', 'DSU', 'union find'], 'Keeps a partition into groups: `find` gives a group\'s representative and `union` merges two groups, both nearly $O(1)$ with path compression and union by rank.'),
+    'binary search': ([], 'Halving a sorted range each step to find a value, or the boundary where a yes/no test switches: $O(\\log n)$.'),
+    'binary search on the answer': (['binary search the answer'], 'When "can it be done with limit $x$?" is monotone in $x$, binary search $x$ and check each guess greedily.'),
+    'trie': (['tries', 'prefix tree'], 'A tree of characters where each path from the root spells a prefix: lookup by prefix costs the prefix length, whatever the number of words.'),
+    "Dijkstra's algorithm": (['Dijkstra'], 'Shortest paths with non-negative weights: repeatedly settle the closest unsettled node from a min-heap and relax its edges. $O((V + E)\\log V)$.'),
+    'state-augmented Dijkstra': (['modified Dijkstra'], 'Dijkstra on (node, extra) states, such as stops used or fuel left, when the best route depends on more than where you are.'),
+    'visited set': (['seen set'], 'The nodes already reached, so a search never processes one twice and never loops.'),
+    'web crawler': (['crawler'], 'BFS over links from a start URL, deduplicated with a visited set, kept to one host; the follow-up runs fetches in parallel.'),
+    'worker pool': (['thread pool'], 'A fixed number of threads taking jobs from a shared queue, so slow work (network fetches) overlaps.'),
+    'stack': (['stacks', 'LIFO'], 'Last in, first out: push and pop at one end. Parsers use it for what is still open (brackets, pending operators).'),
+    'AI-assisted coding round': (['AI round', 'AI-assisted coding'], 'Meta\'s 2025–2026 round: extend and debug a small codebase in stages with an AI assistant. It tests reading code, judging the assistant\'s output, and testing.'),
+    'distributed cache': (['distributed caching'], 'A cache spread over many servers (like Memcached or Redis Cluster): keys are placed by consistent hashing and copied for availability.'),
+    'consistent hashing': (['hash ring'], 'Placing keys and servers on a ring so adding or removing a server moves only about $1/n$ of the keys; virtual nodes even out the load.'),
+    'replication': (['replica', 'replicas'], 'Keeping copies of data on several servers, so reads scale and a failure loses nothing.'),
+    'seat hold': (['seat holds'], 'A temporary claim on a seat with an expiry: the seat is held while the buyer pays and released if the hold expires.'),
+    'idempotency': (['idempotent', 'idempotency key'], 'Doing a request twice has the same effect as once. A client sends a unique key with a payment, so a retry after a timeout never charges twice.'),
+    'news feed': (['news feeds'], 'The posts or alerts each user sees, built from the people and topics they follow.'),
+    'fan-out': (['fan-out on write', 'fan-out on read', 'fanout'], 'Delivering one post to many followers: on write (push it to each follower\'s feed when posted) or on read (gather it when the feed is opened). Big accounts use read.'),
+    'message queue': (['message queues', 'Kafka'], 'A buffer between services: producers append, consumers take at their own pace, and messages survive a crash until acknowledged.'),
+    'WebSocket': (['WebSockets'], 'A long-lived two-way connection between a client and a server, so the server can push messages the moment they arrive.'),
+    'sequence number': (['sequence numbers'], 'A number per conversation, increasing with each message, so clients show messages in order and notice gaps after a reconnect.'),
+    'presence': (['online status', 'last seen'], 'Whether a user is online, kept by heartbeats and spread to their contacts lazily, since it changes often and matters little.'),
+    'typeahead': (['autocomplete', 'search autocomplete'], 'Suggestions shown as the user types: a trie of past queries with the top K stored at each prefix, behind a cache.'),
+    'inverted index': (['posting list', 'posting lists', 'postings'], 'A map from each term to the sorted list of documents that contain it. A query with several words intersects those lists, then ranks the matches.'),
+    'BM25': (['TF-IDF'], 'A relevance score: a term counts more the more often it is in the document and the rarer it is overall, with diminishing returns and a correction for document length.'),
+    'sharding': (['sharded'], 'Splitting data over servers by a key (or by document, for a search index) so each holds and serves a part; a query may fan out to all and merge.'),
+    'RAG': (['retrieval-augmented generation'], 'Answering with an LLM given passages retrieved for the question from your own documents, with citations: retrieval quality decides answer quality.'),
+    'vector search': (['embedding', 'embeddings', 'vector index'], 'Finding the passages whose embeddings are nearest the query\'s, by meaning rather than shared words, with an approximate nearest-neighbour index.'),
+    'hybrid search': ([], 'Keyword search (an inverted index with BM25) and vector search run together and their results merged, so exact terms and meaning both count.'),
+}
+
+# question id: (main concept, concepts it uses). Order matters: the main concept is the scene's focus.
+QUESTION_CONCEPTS = {
+    'lru-cache': ('dsa.lru-cache', ['dsa.hash-map', 'dsa.doubly-linked-list', 'dsa.sentinel', 'dsa.cache-eviction', 'cs.mutex', 'cs.time-complexity']),
+    'topological-sort': ('dsa.course-schedule', ['dsa.topological-sort', 'dsa.kahn', 'dsa.in-degree', 'dsa.graph-cycle-detection', 'dsa.dag']),
+    'rate-limiter': ('sysd.rate-limiting', ['sysd.sliding-window-log', 'sysd.token-bucket', 'sysd.sliding-window-counter', 'sysd.race-condition', 'cs.mutex']),
+    'word-ladder': ('dsa.word-ladder', ['dsa.bfs', 'dsa.implicit-graph', 'dsa.bidirectional-bfs', 'dsa.visited-set']),
+    'serialize-tree': ('dsa.serialize-tree', ['dsa.preorder', 'dsa.binary-tree', 'dsa.recursion']),
+    'word-break': ('dsa.word-break', ['dsa.dynamic-programming', 'dsa.memoization', 'dsa.trie']),
+    'sliding-window': ('dsa.minimum-window-substring', ['dsa.longest-substring-without-repeats', 'dsa.sliding-window', 'dsa.hash-map']),
+    'intervals': ('dsa.merge-intervals', ['dsa.meeting-rooms', 'dsa.sweep-line', 'dsa.min-heap']),
+    'merge-k-lists': ('dsa.merge-k-sorted-lists', ['dsa.min-heap', 'dsa.linked-list', 'dsa.divide-and-conquer']),
+    'subarray-sum-k': ('dsa.subarray-sum-k', ['dsa.prefix-sum', 'dsa.hash-map']),
+    'trapping-rain-water': ('dsa.trapping-rain-water', ['dsa.two-pointers', 'dsa.prefix-sum']),
+    'number-of-islands': ('dsa.number-of-islands', ['dsa.flood-fill', 'dsa.dfs', 'dsa.bfs', 'dsa.union-find', 'dsa.visited-set']),
+    'split-array': ('dsa.split-array-largest-sum', ['dsa.binary-search-on-answer', 'dsa.binary-search', 'dsa.dynamic-programming']),
+    'file-system': ('dsa.in-memory-file-system', ['dsa.trie', 'dsa.hash-map', 'cs.mutex']),
+    'dijkstra-route': ('dsa.dijkstra-with-state', ['dsa.dijkstra', 'dsa.min-heap']),
+    'web-crawler': ('dsa.web-crawler', ['dsa.bfs', 'dsa.visited-set', 'cs.worker-pool', 'cs.mutex']),
+    'meta-stack-parsing': ('dsa.basic-calculator', ['dsa.stack', 'dsa.balanced-brackets', 'dsa.two-pointers']),
+    'union-find-prefix': ('dsa.accounts-merge', ['dsa.union-find', 'dsa.product-except-self', 'dsa.prefix-sum']),
+    'meta-ai-round': ('iq.ai-assisted-coding', []),
+    'sd-distributed-cache': ('sysd.distributed-cache', ['sysd.consistent-hashing', 'sysd.replication', 'dsa.cache-eviction', 'dsa.lru-cache', 'sysd.sharding']),
+    'sd-ticket-booking': ('sysd.ticket-booking', ['sysd.reservation-hold', 'sysd.idempotency', 'sysd.race-condition', 'sysd.atomic-operation']),
+    'sd-news-feed': ('sysd.news-feed', ['sysd.fan-out', 'sysd.message-queue', 'sysd.idempotency']),
+    'sd-chat': ('sysd.chat-system', ['sysd.websocket', 'sysd.message-ordering', 'sysd.presence', 'sysd.message-queue']),
+    'sd-typeahead': ('sysd.typeahead', ['dsa.trie', 'sysd.inverted-index', 'sysd.bm25', 'sysd.sharding']),
+    'sd-rate-limiter': ('sysd.rate-limiting', ['sysd.token-bucket', 'sysd.atomic-operation', 'sysd.redis', 'sysd.server-side-script']),
+    'sd-rag-assistant': ('sysd.rag', ['sysd.vector-search', 'sysd.hybrid-search', 'sysd.inverted-index', 'sysd.bm25']),
+}
+
+# Where a concept is taught by a particular step: (question id, step id, concept ids).
+STEP_CONCEPTS = [
+    ('lru-cache', 'brute-force', ['cs.time-complexity']),
+    ('lru-cache', 'insight', ['dsa.hash-map', 'dsa.doubly-linked-list']),
+    ('lru-cache', 'optimal', ['dsa.lru-cache', 'dsa.sentinel', 'dsa.cache-eviction']),
+    ('lru-cache', 'thread-safe', ['cs.mutex', 'sysd.race-condition']),
+    ('lru-cache', 'practice', ['dsa.lfu-cache']),
+    ('topological-sort', 'optimal', ['dsa.kahn', 'dsa.in-degree']),
+    ('rate-limiter', 'sliding-log', ['sysd.sliding-window-log']),
+    ('rate-limiter', 'token-bucket', ['sysd.token-bucket']),
+    ('rate-limiter', 'sliding-counter', ['sysd.sliding-window-counter']),
+    ('rate-limiter', 'distributed', ['sysd.atomic-operation']),
+    ('word-ladder', 'bidirectional', ['dsa.bidirectional-bfs']),
+    ('intervals', 'meeting-rooms', ['dsa.meeting-rooms', 'dsa.sweep-line']),
+    ('merge-k-lists', 'divide-conquer', ['dsa.divide-and-conquer']),
+    ('number-of-islands', 'union-find', ['dsa.union-find']),
+    ('split-array', 'insight', ['dsa.binary-search-on-answer']),
+    ('web-crawler', 'multithreaded', ['cs.worker-pool']),
+    ('union-find-prefix', 'product', ['dsa.product-except-self']),
+    ('sd-distributed-cache', 'consistent-hashing', ['sysd.consistent-hashing']),
+    ('sd-ticket-booking', 'holds', ['sysd.reservation-hold']),
+    ('sd-ticket-booking', 'idempotency', ['sysd.idempotency']),
+    ('sd-news-feed', 'fan-out', ['sysd.fan-out']),
+    ('sd-chat', 'ordering', ['sysd.message-ordering']),
+    ('sd-chat', 'presence', ['sysd.presence']),
+    ('sd-typeahead', 'inverted-index', ['sysd.inverted-index', 'sysd.bm25', 'sysd.sharding']),
+    ('sd-rag-assistant', 'retrieval', ['sysd.hybrid-search', 'sysd.vector-search']),
+]
+
+# Relations beyond "question uses concept": how the ideas themselves connect.
+RELATIONS = [
+    ('dsa.doubly-linked-list', 'specializes', 'dsa.linked-list'),
+    ('dsa.lfu-cache', 'related-to', 'dsa.lru-cache'),
+    ('dsa.lru-cache', 'maintains', 'dsa.cache-eviction'),
+    ('dsa.kahn', 'specializes', 'dsa.topological-sort'),
+    ('dsa.topological-sort', 'uses', 'dsa.dag'),
+    ('dsa.bidirectional-bfs', 'specializes', 'dsa.bfs'),
+    ('dsa.memoization', 'part-of', 'dsa.dynamic-programming'),
+    ('dsa.binary-search-on-answer', 'specializes', 'dsa.binary-search'),
+    ('dsa.dijkstra-with-state', 'specializes', 'dsa.dijkstra'),
+    ('dsa.meeting-rooms', 'related-to', 'dsa.merge-intervals'),
+    ('dsa.longest-substring-without-repeats', 'related-to', 'dsa.minimum-window-substring'),
+    ('sysd.race-condition', 'related-to', 'cs.mutex'),
+    ('cs.mutex', 'solves', 'sysd.race-condition'),
+    ('sysd.server-side-script', 'solves', 'sysd.race-condition'),
+    ('sysd.consistent-hashing', 'part-of', 'sysd.sharding'),
+    ('sysd.bm25', 'uses', 'sysd.inverted-index'),
+    ('sysd.hybrid-search', 'uses', 'sysd.inverted-index'),
+    ('sysd.hybrid-search', 'uses', 'sysd.vector-search'),
+    ('sysd.typeahead', 'related-to', 'sysd.rag'),
+]
+
+
+def glossary():
+    return {key: ({'aliases': aliases} if aliases else {}) | {'markdown': text} for key, (aliases, text) in GLOSSARY.items()}
+
+
+def knowledge_graph(questions):
+    """The lesson's knowledgeGraph. Scene k + 1 is question k (scene 0 is the study map)."""
+    index = {q['id']: k + 1 for k, q in enumerate(questions)}
+    refs = {cid: [] for cid in CONCEPTS}
+    refs[PLAN].append({'scene': 0, 'label': 'Study map'})
+    for q in questions:
+        if q['id'] not in QUESTION_CONCEPTS:
+            continue
+        main, uses = QUESTION_CONCEPTS[q['id']]
+        for cid in [main, *uses]:
+            refs[cid].append({'scene': index[q['id']], 'label': q['title']})
+    for qid, sid, cids in STEP_CONCEPTS:
+        q = next(x for x in questions if x['id'] == qid)
+        step = [s[0] for s in q['steps']].index(sid)
+        for cid in cids:
+            refs[cid].append({'scene': index[qid], 'step': step, 'label': f"{q['short']}: {q['steps'][step][1]}"})
+    concepts = []
+    for cid, (label, category, key) in CONCEPTS.items():
+        c = {'id': cid, 'label': label, 'category': category}
+        if key:
+            c['glossary'] = key
+        seen, mine = set(), []
+        for r in refs[cid]:
+            sig = (r['scene'], r.get('step'))
+            if sig not in seen:
+                seen.add(sig)
+                mine.append(r)
+        if mine:
+            c['refs'] = mine
+        concepts.append(c)
+    relations, seen = [], set()
+
+    def rel(source, type_, target, description=None):
+        if (source, type_, target) in seen or source == target:
+            return
+        seen.add((source, type_, target))
+        relations.append({'source': source, 'target': target, 'type': type_} | ({'description': description} if description else {}))
+    by_main = {}
+    for q in questions:
+        if q['id'] not in QUESTION_CONCEPTS:
+            continue
+        main, uses = QUESTION_CONCEPTS[q['id']]
+        by_main.setdefault(q['id'], main)
+        rel(main, 'part-of', PLAN, f"Question {index[q['id']]} of the study plan ({q['tier']} tier)")
+        for cid in uses:
+            rel(main, 'uses', cid)
+    for q in questions:
+        for b in q['builds_on']:
+            if b in by_main and q['id'] in by_main:
+                rel(by_main[b], 'prerequisite-of', by_main[q['id']], f"{questions[index[b] - 1]['short']} comes before {q['short']}")
+    for s, t, o in RELATIONS:
+        rel(s, t, o)
+    return {'mainConcept': PLAN, 'concepts': concepts, 'relations': relations}

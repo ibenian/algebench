@@ -11,6 +11,8 @@ put(4,40) get(1) get(3) get(4). Two versions play it:
 Each frame records the line it ran (found by its text, never a number) and what the scene draws.
 """
 import copy
+import json
+import re
 
 CAPACITY = 2
 OPS = [('put', 1, 10), ('put', 2, 20), ('get', 1, None), ('put', 3, 30), ('get', 2, None),
@@ -110,6 +112,10 @@ def line_of(source, text, after=None):
     return next(i + 1 for i, l in enumerate(lines) if i >= start and text in l)
 
 
+def keys(n):
+    return f'{n} key' + ('' if n == 1 else 's')
+
+
 def call(op):
     name, key, val = op
     return f'put({key}, {val})' if name == 'put' else f'get({key})'
@@ -172,6 +178,8 @@ def optimal_trace():
             'keys': keys, 'refs': [cache[k].text for k in keys], 'targets': [index[id(cache[k])] for k in keys],
             'look': keys.index(st['key']) if st['key'] in cache else -1,
             'size': len(cache), 'ret': st['ret'],
+            # What the code's conditions read, so the Code panel can mark `key in self.map` and the capacity check.
+            'key': OPS[st['op']][1] if 0 <= st['op'] < len(OPS) else None, 'self': {'map': keys, 'capacity': CAPACITY},
         })
 
     def remove(node, why):
@@ -179,10 +187,11 @@ def optimal_trace():
         emit(L('node.prev.next, node.next.prev'), f'_remove({node.text}): its neighbours now point past it. {why}')
 
     def add_front(node):
-        node.prev, node.next = head, head.next
-        emit(L('node.prev, node.next = self.head'), f'_add_front({node.text}): it points back at head and on at the old first node.')
+        old = head.next
+        node.prev, node.next = head, old
+        emit(L('node.prev, node.next = self.head'), f'_add_front({node.text}): it points back at head and on at {old.text}, the old first.')
         head.next.prev = node
-        emit(L('self.head.next.prev = node'), 'The old first node points back at it.')
+        emit(L('self.head.next.prev = node'), f'{old.text} points back at it.')
         head.next = node
         emit(L('self.head.next = node', 'self.head.next.prev = node'), f'head points at it: {node.text} is now the most recent.')
 
@@ -217,7 +226,7 @@ def optimal_trace():
             emit(L('self.map[key] = node'), f'The map points {key} at it.')
             add_front(st['node'])
             over = len(cache) > CAPACITY
-            emit(L('if len(self.map) > self.capacity'), f'{len(cache)} keys, capacity {CAPACITY}: ' + ('one too many, evict.' if over else 'room left.'))
+            emit(L('if len(self.map) > self.capacity'), f'{keys(len(cache))}, capacity {CAPACITY}: ' + ('one too many, evict.' if over else 'room left.'))
             if over:
                 st['lru'] = tail.prev
                 emit(L('lru = self.tail.prev'), f'The least recent node sits just before tail: {tail.prev.text}.')
@@ -226,8 +235,10 @@ def optimal_trace():
                 st['key'] = None
                 emit(L('del self.map[lru.key]'), f'Its key {st["lru"].key} leaves the map: evicted.')
             results.append('null')
+            st['ret'] = 'null'
+            emit(trace[-1]['line'], f'{call(op)} is done; put returns nothing (null).')
     st.update(op=len(OPS), node=None, lru=None, key=None, ret='')
-    emit(L('del self.map[lru.key]'), 'Done: every call answered in O(1), and the map and list always agree.')
+    emit(trace[-1]['line'], 'Done: every call answered in O(1), and the map and list always agree.')
     assert results == EXPECTED, results
     return trace
 
@@ -241,7 +252,9 @@ def brute_trace():
     def emit(line, message):
         trace.append({'line': line, 'message': message, 'op': st['op'], 'results': results + [''] * (len(OPS) - len(results)),
                       'order': list(order), 'scan': st['scan'], 'keys': list(vals), 'vals': list(vals.values()),
-                      'checks': st['checks'], 'ret': st['ret']})
+                      'checks': st['checks'], 'ret': st['ret'],
+                      'key': OPS[st['op']][1] if 0 <= st['op'] < len(OPS) else None,
+                      'self': {'vals': {str(k): v for k, v in vals.items()}, 'order': list(order), 'capacity': CAPACITY}})
 
     def touch(key):
         if key in order:
@@ -278,7 +291,7 @@ def brute_trace():
             touch(key)
             if len(vals) > CAPACITY:
                 st['scan'] = 0
-                emit(L('lru = self.order.pop(0)'), f'{len(vals)} keys, capacity {CAPACITY}: pop(0) takes the least recent key, {order[0]}.')
+                emit(L('lru = self.order.pop(0)'), f'{keys(len(vals))}, capacity {CAPACITY}: pop(0) takes the least recent key, {order[0]}.')
                 lru = order.pop(0)
                 st['checks'] += len(order)
                 st['scan'] = -1
@@ -286,8 +299,10 @@ def brute_trace():
                 del vals[lru]
                 emit(L('del self.vals[lru]'), f'{lru} is evicted.')
             results.append('null')
+            st['ret'] = 'null'
+            emit(trace[-1]['line'], f'{call(op)} is done; put returns nothing (null).')
     st.update(op=len(OPS), scan=-1, ret='')
-    emit(L('del self.vals[lru]'), f'Done: right answers, but each touch scanned the list ({st["checks"]} steps for 9 calls; it grows with capacity).')
+    emit(trace[-1]['line'], f'Done: right answers, but each touch scanned the list ({st["checks"]} steps for 9 calls; it grows with capacity).')
     assert results == EXPECTED, results
     return trace
 
@@ -296,17 +311,26 @@ def brute_trace():
 col = lambda table, c: f"dataTable('{table}', frame, '{c}')"
 
 
+OPS_X, OPS_W = '-3.5 + idx * 1.4', 1.32
+
+
+def row_labels():
+    """What the two rows are: the calls, and under each what it returns."""
+    return [note('calls-label', 'calls', [-5.05, 4.75, 0], '#8aa0b8', 12), note('returns-label', 'returns', [-5.05, 4.0, 0], '#8aa0b8', 12)]
+
+
 def ops_rows(table):
     """The calls in a row, the current one lit, and under each the answer once it is given."""
     return [
         {'id': 'ops', 'type': 'graph', 'label': 'calls', 'lengthExpr': str(len(OPS)), 'valueExpr': "arrayAt(dataTable('lru_input', 0, 'calls'), idx)",
-         'positionExpr': ['-4.2 + idx * 1.5', '4.3', '0'], 'nodeShape': 'rect', 'nodeWidth': 1.42, 'nodeHeight': 0.55, 'nodeCornerRadius': 0.15,
+         'positionExpr': [OPS_X, '4.75', '0'], 'nodeShape': 'rect', 'nodeWidth': OPS_W, 'nodeHeight': 0.55, 'nodeCornerRadius': 0.15,
          'valueLabel': 'inside', 'showIndices': False, 'axisLabels': 'plane',
          'colorExpr': f"idx == {col(table, 'op')} ? '{GOLD}' : (idx < {col(table, 'op')} ? '{DONE}' : '{GREY}')"},
         {'id': 'answers', 'type': 'graph', 'label': 'answers', 'lengthExpr': str(len(OPS)), 'valueExpr': f"arrayAt({col(table, 'results')}, idx)",
-         'positionExpr': ['-4.2 + idx * 1.5', '3.55', '0'], 'nodeShape': 'rect', 'nodeWidth': 1.42, 'nodeHeight': 0.45, 'nodeCornerRadius': 0.15,
+         'positionExpr': [OPS_X, '4.0', '0'], 'nodeShape': 'rect', 'nodeWidth': OPS_W, 'nodeHeight': 0.45, 'nodeCornerRadius': 0.15,
          'valueLabel': 'inside', 'showIndices': False, 'axisLabels': 'plane',
          'colorExpr': f"arrayAt({col(table, 'results')}, idx) == '' ? '#1f262f' : (arrayAt({col(table, 'results')}, idx) == '-1' ? '#7a3550' : '#2c5a4c')"},
+        *row_labels(),
     ]
 
 
@@ -362,6 +386,28 @@ def note(id, text, position, color='#c9d4e2', size=13):
     return {'id': id, 'type': 'text', 'text': text, 'position': position, 'color': color, 'fontSize': size}
 
 
+def hoverable(source, entries):
+    """Annotations named as the Code panel hovers them: an attribute as `self.map` (its plain name too where the code
+    also uses it bare, like the `capacity` parameter), and a class on its `class` line, since a class name has no hover."""
+    out = []
+    for e in entries:
+        name = e.get('name')
+        if not name:
+            out.append(e)
+            continue
+        if re.search(rf'^\s*class {re.escape(name)}\b', source, re.M):
+            out.append({k: v for k, v in e.items() if k != 'name'} | {'line': line_of(source, f'class {name}')})
+            continue
+        bare = re.search(rf'(?<![\w.]){re.escape(name)}(?!\w)', source)
+        attr = re.search(rf'self\.{re.escape(name)}(?!\w)', source)
+        assert bare or attr, f'{name} is not in the code'
+        if bare:
+            out.append(e)
+        if attr:
+            out.append(e | {'name': f'self.{name}'})
+    return out
+
+
 def sections_optimal():
     s = OPTIMAL_SOURCE
     return [
@@ -392,36 +438,198 @@ def cover(source, sections):
 def annotations_optimal():
     s = OPTIMAL_SOURCE
     return [
-        {'name': 'map', 'text': 'Key → node. Finds the node in O(1), so get never searches the list.'},
-        {'name': 'head', 'text': 'Sentinel before the most recent node. Never removed.'},
-        {'name': 'tail', 'text': 'Sentinel after the least recent node: `tail.prev` is the one to evict.'},
+        {'name': 'LRUCache', 'text': 'An LRU cache with $O(1)$ `get` and `put`: a hash map to find a node, a doubly linked list to keep nodes in order of use.',
+         'concepts': {'main': 'dsa.lru-cache', 'related': ['dsa.hash-map', 'dsa.doubly-linked-list', 'dsa.cache-eviction']},
+         'see': {'file': 'lru-brute', 'label': 'the O(n) version'}},
+        {'name': 'Node', 'text': 'A list node: `key`, `val`, and `prev` / `next` pointers. Storing the key is what lets eviction find the map entry.',
+         'concepts': {'main': 'dsa.doubly-linked-list'}},
+        {'name': 'capacity', 'text': 'How many keys fit. One more and the least recently used key goes.'},
+        {'name': 'map', 'text': 'Key → node. Finds the node in O(1), so get never searches the list.', 'concepts': {'main': 'dsa.hash-map', 'related': ['dsa.lru-cache']}},
+        {'name': 'head', 'text': 'Sentinel before the most recent node. Never removed.', 'concepts': {'main': 'dsa.sentinel'}},
+        {'name': 'tail', 'text': 'Sentinel after the least recent node: `tail.prev` is the one to evict.', 'concepts': {'main': 'dsa.sentinel', 'related': ['dsa.cache-eviction']}},
         {'name': '_remove', 'text': 'Unlinks a node in O(1): its neighbours point past it. The node keeps its own pointers until relinked.'},
         {'name': '_add_front', 'text': 'Links a node right after head: four pointer writes, O(1).'},
-        {'name': 'lru', 'text': 'The least recently used node: the last real node, just before tail.'},
+        {'name': 'lru', 'text': 'The least recently used node: the last real node, just before tail.', 'concepts': {'main': 'dsa.cache-eviction'}},
         {'line': line_of(s, 'del self.map[lru.key]'), 'text': 'Why a node stores its key: eviction starts from the list and must find the map entry to delete.'},
+        {'line': line_of(s, 'if key not in self.map'), 'text': 'One hash lookup: $O(1)$ on average, whatever the cache size.', 'concepts': {'main': 'cs.time-complexity'}},
+        {'line': line_of(s, 'node.prev.next, node.next.prev'), 'text': 'Two writes unlink the node; it needs its `prev` pointer to do so, which is why the list is doubly linked.'},
+        {'line': line_of(s, 'self.head.next.prev = node'), 'endLine': line_of(s, 'self.head.next = node', 'self.head.next.prev'), 'text': 'Order matters: point the old first node back at `node` before `head.next` changes, or the old first node is lost.'},
     ]
+
+
+def sections_brute():
+    s = BRUTE_SOURCE
+    return [
+        {'id': 'b-init', 'title': 'A dict of values and a list of keys in recency order', 'from': line_of(s, 'class LRUCache'), 'to': line_of(s, 'self.order = []'),
+         'hint': 'The dict answers get; the list remembers which key was used least recently, at its front.'},
+        {'id': 'b-touch', 'title': 'A use moves the key to the end: an O(n) scan', 'from': line_of(s, 'def _touch'), 'to': line_of(s, 'self.order.append(key)'),
+         'hint': 'list.remove has to find the key first, so every get and put pays for a scan.',
+         'prompt': 'Explain why _touch is O(n), and which structure would let us find and move a key in O(1).'},
+        {'id': 'b-get', 'title': 'get: miss, or use and return', 'from': line_of(s, 'def get'), 'to': line_of(s, 'return self.vals[key]')},
+        {'id': 'b-put', 'title': 'put: store, use, and drop the front when over', 'from': line_of(s, 'def put'), 'to': line_of(s, 'del self.vals[lru]'),
+         'hint': 'The front of order is the least recent key; pop(0) shifts every other key left.'},
+    ]
+
+
+def annotations_brute():
+    s = BRUTE_SOURCE
+    lru = {'main': 'dsa.lru-cache', 'related': ['cs.time-complexity']}
+    return [
+        {'name': 'LRUCache', 'text': 'A correct LRU cache in a dozen lines, but `get` and `put` are $O(n)$: the version to say out loud first, then improve.', 'concepts': lru,
+         'see': {'file': 'lru-cache', 'label': 'the O(1) version'}},
+        {'name': 'capacity', 'text': 'How many keys fit. One more and the least recently used key goes.'},
+        {'name': 'vals', 'text': 'Key → value. Lookups are $O(1)$; the order of use lives in `order`.', 'concepts': {'main': 'dsa.hash-map'}},
+        {'name': 'order', 'text': 'The keys from least to most recently used. The front is the next to evict.'},
+        {'name': '_touch', 'text': 'Marks a key as just used: take it out of `order` and append it. The removal is the $O(n)$ step.'},
+        {'name': 'lru', 'text': 'The least recently used key: the front of `order`.', 'concepts': {'main': 'dsa.cache-eviction'}},
+        {'line': line_of(s, 'self.order.remove(key)'), 'text': '`list.remove` scans from the front until it finds the key, then shifts the rest left: $O(n)$.', 'concepts': {'main': 'cs.time-complexity'}},
+        {'line': line_of(s, 'lru = self.order.pop(0)'), 'text': '`pop(0)` shifts every remaining key one place left: $O(n)$ again. A `deque` would make this $O(1)$ but not the `remove`.'},
+        {'line': line_of(s, 'if len(self.vals) > self.capacity'), 'text': 'One key too many: evict. It is checked after the new key is stored, so the cache briefly holds capacity + 1.'},
+    ]
+
+
+def sections_locked():
+    s = LOCKED_SOURCE
+    return [
+        {'id': 'l-init', 'title': 'The O(1) cache, plus one lock', 'from': line_of(s, 'import threading'), 'to': line_of(s, 'self.lock = threading.Lock()'),
+         'hint': 'Subclass the working cache; the only new state is the lock.'},
+        {'id': 'l-ops', 'title': 'Every call takes the lock, even get', 'from': line_of(s, 'def get'), 'to': line_of(s, 'super().put(key, val)'),
+         'hint': 'get rewires pointers (it moves the node to the front), so it is a write and must be locked too.',
+         'prompt': 'Explain why get needs the lock, why a read-write lock would not help here, and how sharding the cache reduces waiting.'},
+    ]
+
+
+def annotations_locked():
+    s = LOCKED_SOURCE
+    return [
+        {'name': 'ThreadSafeLRUCache', 'text': 'The $O(1)$ cache made safe for many threads: one lock around each call. Simple and correct; under heavy load threads wait in line for it.',
+         'concepts': {'main': 'cs.mutex', 'related': ['sysd.race-condition', 'dsa.lru-cache']}, 'see': {'file': 'lru-cache', 'label': 'the cache it wraps'}},
+        {'name': 'threading', 'text': "Python's thread module; `threading.Lock()` makes a mutex."},
+        {'name': 'lock', 'text': 'Held by one thread at a time. `with self.lock:` takes it and always releases it, even on an exception.', 'concepts': {'main': 'cs.mutex'}},
+        {'line': line_of(s, 'with self.lock:              # get moves'), 'text': 'Without the lock two threads can run `_add_front` at once: both read the same `head.next`, and one node drops out of the list while the map still points at it.',
+         'concepts': {'main': 'sysd.race-condition', 'related': ['cs.mutex']}},
+        {'name': 'super', 'text': 'Calls the plain cache\'s `get` / `put`; this class only adds the locking around them.'},
+    ]
+
+
+def structure_optimal():
+    """The cache just after put(4, 40) evicted 1: the map points into a recency list held between two sentinels."""
+    node = lambda k, v, tone=None: {'id': f'n{k}', 'fields': [{'name': 'key', 'value': k}, {'name': 'val', 'value': v}]} | ({'tone': tone} if tone else {})
+    sentinel = lambda name: {'id': name, 'fields': [{'name': 'sentinel', 'value': name}]}
+    return {
+        'title': 'map (key → node) + doubly linked list (most recent first)',
+        'gap': 'lg',
+        'items': [
+            {'kind': 'map', 'id': 'map', 'label': 'self.map', 'header': ['key', 'node'], 'dir': 'row',
+             'entries': [{'key': 4, 'value': {'text': '•'}}, {'key': 3, 'value': {'text': '•'}}]},
+            {'kind': 'list', 'id': 'list', 'label': 'recency list (head and tail are sentinels)', 'doubly': True, 'null': False, 'head': False, 'tail': False,
+             'items': [sentinel('head'), node(4, 40, 'accent'), node(3, 30, 'warn'), sentinel('tail')]},
+        ],
+        'links': [
+            {'id': 'to4', 'from': 'map.4.value', 'to': 'list.n4', 'line': 'dashed', 'tone': 'accent'},
+            {'id': 'to3', 'from': 'map.3.value', 'to': 'list.n3', 'line': 'dashed'},
+        ],
+        'pointers': [{'id': 'mru', 'to': 'list.n4', 'label': 'head.next: most recent', 'side': 'top', 'tone': 'accent'},
+                     {'id': 'lru-ptr', 'to': 'list.n3', 'label': 'tail.prev: evicted next', 'side': 'bottom', 'tone': 'warn'}],
+        'caption': 'get finds a node through the map in O(1) and moves it after head; put evicts tail.prev and deletes its key from the map.',
+    }
+
+
+def structure_brute():
+    return {
+        'title': 'vals (key → value) + order (least recent first)',
+        'gap': 'lg',
+        'items': [
+            {'kind': 'map', 'id': 'vals', 'label': 'self.vals', 'header': ['key', 'value'], 'dir': 'row', 'entries': [{'key': 2, 'value': 20}, {'key': 1, 'value': 10}]},
+            {'kind': 'array', 'id': 'order', 'label': 'self.order', 'indices': True, 'items': [{'id': 'k2', 'value': 2, 'tone': 'warn'}, {'id': 'k1', 'value': 1}]},
+        ],
+        'pointers': [{'id': 'front', 'to': 'order.k2', 'label': 'pop(0) evicts this', 'side': 'bottom', 'tone': 'warn'}],
+        'ranges': [{'id': 'scan', 'from': 'order.k2', 'to': 'order.k1', 'label': 'remove(key) scans this: O(n)', 'side': 'top', 'style': 'shade'}],
+        'caption': 'Correct but O(n): every use searches the list for the key, and every eviction shifts it.',
+    }
+
+
+def structure_locked():
+    return {
+        'title': 'Two threads in _add_front without a lock',
+        'gap': 'lg',
+        'items': [
+            {'kind': 'list', 'id': 'list', 'label': 'after both threads wrote head.next', 'doubly': True, 'null': False, 'head': False, 'tail': False,
+             'items': [{'id': 'head', 'fields': [{'name': 'sentinel', 'value': 'head'}]},
+                       {'id': 'b', 'fields': [{'name': 'key', 'value': 'B'}], 'tone': 'accent'},
+                       {'id': 'old', 'fields': [{'name': 'key', 'value': 'old'}]}]},
+            {'kind': 'box', 'id': 'a', 'title': 'node A', 'text': 'next → old, but nothing points at it', 'tone': 'bad'},
+            {'kind': 'map', 'id': 'map', 'label': 'self.map', 'header': ['key', 'node'], 'dir': 'row',
+             'entries': [{'key': 'A', 'value': {'text': '•'}}, {'key': 'B', 'value': {'text': '•'}}]},
+        ],
+        'links': [{'id': 'map-a', 'from': 'map.A.value', 'to': 'a', 'line': 'dashed', 'tone': 'bad', 'label': 'still in the map'},
+                  {'id': 'map-b', 'from': 'map.B.value', 'to': 'list.b', 'line': 'dashed'},
+                  {'id': 'a-old', 'from': 'a', 'to': 'list.old', 'line': 'dotted'}],
+        'caption': 'Both threads read the same head.next; the second write wins and A is lost from the list. One lock around get and put prevents it.',
+    }
+
+
+def recipe(title, steps, caption, links=None):
+    """A column of steps joined by arrows (docs/structure-diagrams.md, Algorithm Recipes)."""
+    items = []
+    for k, st in enumerate(steps):
+        items.append({'kind': 'box', 'id': f's{k}', 'shape': 'rect'} | st)
+    return {'title': title, 'layout': 'column', 'gap': 'md', 'align': 'center', 'items': items,
+            'links': links if links is not None else [{'from': f's{k}', 'to': f's{k + 1}'} for k in range(len(steps) - 1)], 'caption': caption}
+
+
+def recipe_optimal():
+    return recipe('LRU cache in O(1): map + doubly linked list', [
+        {'title': 'Setup', 'text': 'map = {} · head ⇄ tail'},
+        {'title': 'get(key): miss → -1', 'text': 'hit: move node to front, return val', 'tone': 'accent'},
+        {'title': 'put(key, val)', 'text': 'new node at front · map[key] = node'},
+        {'title': 'Over capacity: evict', 'text': 'unlink tail.prev · del map[its key]', 'tone': 'good'},
+    ], 'Map finds it, list orders it: move to the front on every use, evict from the back.')
+
+
+def recipe_brute():
+    return recipe('LRU cache the slow way: dict + list', [
+        {'title': 'Setup', 'text': 'vals = {} · order = []'},
+        {'title': 'Use a key: O(n)', 'text': 'order.remove(key) · append(key)', 'tone': 'accent'},
+        {'title': 'Over capacity: evict', 'text': 'del vals[order.pop(0)]', 'tone': 'good'},
+    ], 'Right answers, O(n) per call: say it first, then replace the list.')
+
+
+def recipe_locked():
+    return recipe('Thread-safe LRU cache', [
+        {'title': 'Wrap the O(1) cache', 'text': 'lock = threading.Lock()'},
+        {'title': 'get and put', 'text': 'with lock: call the plain version', 'tone': 'accent'},
+        {'title': 'At scale', 'text': 'shard by hash(key), one lock per shard', 'tone': 'good'},
+    ], 'get moves a node, so it is a write: lock it too.')
 
 
 def steps(card_ids, keep):
     """The scene's steps: (codeFiles, data, steps). keep: elements every step shows (the grid, the way back and on)."""
     optimal, brute = optimal_trace(), brute_trace()
     clear = [{'id': '*'}, {'type': 'slider'}]
-    slider = lambda trace: [{'id': 'frame', 'label': 'Execution state', 'min': 0, 'max': len(trace) - 1, 'step': 1, 'default': 0}]
+    # reset: going back to a run brings its slider back as it was, not at the position of the step after it.
+    slider = lambda trace: [{'id': 'frame', 'label': 'Execution state', 'min': 0, 'max': len(trace) - 1, 'step': 1, 'default': 0, 'reset': True}]
+
+    def at_frame(elements, frame):
+        # A still picture of one frame: the run's expressions read that frame, so the step needs no slider.
+        return json.loads(json.dumps(elements).replace(', frame, ', f', {frame}, '))
     code_ref = lambda file, table: {'file': file, 'lineExpr': col(table, 'line')}
     files = [
         {'id': 'lru-brute', 'path': 'interview/lru_cache_list.py', 'language': 'python', 'source': BRUTE_SOURCE,
+         'sections': cover(BRUTE_SOURCE, sections_brute()), 'annotations': hoverable(BRUTE_SOURCE, annotations_brute()), 'structure': structure_brute(), 'recipe': recipe_brute(),
          'locations': [{'line': f['line'], 'scene': 'lru-cache', 'step': 'brute-force', 'snapshot': k, 'label': f"Brute force · {f['message']}"} for k, f in enumerate(brute)]},
         {'id': 'lru-cache', 'path': 'interview/lru_cache.py', 'language': 'python', 'source': OPTIMAL_SOURCE,
-         'sections': cover(OPTIMAL_SOURCE, sections_optimal()), 'annotations': annotations_optimal(),
+         'sections': cover(OPTIMAL_SOURCE, sections_optimal()), 'annotations': hoverable(OPTIMAL_SOURCE, annotations_optimal()), 'structure': structure_optimal(), 'recipe': recipe_optimal(),
          'locations': [{'line': f['line'], 'scene': 'lru-cache', 'step': 'optimal', 'snapshot': k, 'label': f"Optimal · {f['message']}"} for k, f in enumerate(optimal)]},
-        {'id': 'lru-locked', 'path': 'interview/lru_cache_locked.py', 'language': 'python', 'source': LOCKED_SOURCE},
+        {'id': 'lru-locked', 'path': 'interview/lru_cache_locked.py', 'language': 'python', 'source': LOCKED_SOURCE,
+         'sections': cover(LOCKED_SOURCE, sections_locked()), 'annotations': hoverable(LOCKED_SOURCE, annotations_locked()), 'structure': structure_locked(), 'recipe': recipe_locked()},
     ]
     # The insight shows one moment of the optimal run: just after get(1) moved node 1 to the front.
     moment = next(k for k, f in enumerate(optimal) if f['op'] == 2 and 'most recent' in f['message'])
     final = optimal[-1]
     problem_answers = {'id': 'answers', 'type': 'graph', 'label': 'expected', 'lengthExpr': str(len(OPS)),
                        'valueExpr': "arrayAt(dataTable('lru_input', 0, 'expected'), idx)",
-                       'positionExpr': ['-4.2 + idx * 1.5', '3.55', '0'], 'nodeShape': 'rect', 'nodeWidth': 1.42, 'nodeHeight': 0.45, 'nodeCornerRadius': 0.15,
+                       'positionExpr': [OPS_X, '4.0', '0'], 'nodeShape': 'rect', 'nodeWidth': OPS_W, 'nodeHeight': 0.45, 'nodeCornerRadius': 0.15,
                        'valueLabel': 'inside', 'showIndices': False, 'axisLabels': 'plane',
                        'colorExpr': "arrayAt(dataTable('lru_input', 0, 'expected'), idx) == '-1' ? '#7a3550' : (arrayAt(dataTable('lru_input', 0, 'expected'), idx) == 'null' ? '#1f262f' : '#2c5a4c')"}
     data = {'trace': optimal, 'brute': brute, 'lru_input': [{'calls': [call(op) for op in OPS], 'expected': EXPECTED}]}
@@ -429,8 +637,8 @@ def steps(card_ids, keep):
         {'id': 'problem', 'title': 'The problem',
          'description': f'Capacity {CAPACITY}. Nine calls; under each, what it must return. get gives the value or -1; put inserts or updates, and when a new key would make it {CAPACITY + 1}, the least recently used key goes. Both must be O(1).',
          'prompt': 'Teach the LRU Cache problem from these nine calls. Ask the learner to predict each answer, especially get(2) after put(3, 30) and get(1) after put(4, 40), before revealing. Make clear that a get also counts as a use.',
-         'remove': clear, 'sliders': [{'id': 'frame', 'label': 'Execution state', 'min': 0, 'max': 0, 'step': 1, 'default': 0}],
-         'add': [*keep, *[e for e in ops_rows('trace') if e['id'] == 'ops'], problem_answers,
+         'remove': clear,
+         'add': [*keep, *at_frame([e for e in ops_rows('trace') if e['id'] == 'ops'], 0), problem_answers, *row_labels(),
                  note('rule', 'A get counts as a use:', [1.8, 1.9, 0]),
                  note('rule1', 'get(1) saves 1, so put(3, 30) evicts 2,', [1.8, 1.3, 0]),
                  note('rule2', 'and put(4, 40) evicts 1 (used before 3),', [1.8, 0.7, 0]),
@@ -443,8 +651,8 @@ def steps(card_ids, keep):
         {'id': 'insight', 'title': 'The insight',
          'description': 'The map finds a node in O(1); the doubly linked list moves or drops a node in O(1). Each does what the other cannot.',
          'prompt': 'Explain why both structures are needed: a map alone has no order; a list alone must be searched. Ask why the list must be doubly linked (unlinking needs the node before it) and why the node stores its key (eviction must delete the map entry).',
-         'remove': clear, 'sliders': [{'id': 'frame', 'label': 'Execution state', 'min': moment, 'max': moment, 'step': 1, 'default': moment}],
-         'add': [*keep, *[e for e in optimal_elements() if e['id'] in ('list', 'map')],
+         'remove': clear,
+         'add': [*keep, *at_frame([e for e in optimal_elements() if e['id'] in ('list', 'map')], moment),
                  note('why-map', 'map: key → node, found in O(1)', [4.6, -2.3, 0], BLUE),
                  note('why-list', 'list: order = recency; unlink and relink in O(1)', [1.8, 3.4, 0], TEAL),
                  note('why-key', 'a node keeps its key: eviction deletes it from the map', [1.8, -3.4, 0])]},

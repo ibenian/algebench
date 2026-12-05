@@ -61,3 +61,62 @@ def test_every_link_opens_a_scene():
                     assert sid in {s['id'] for s in json.loads((ROOT / f'scenes/{other}.json').read_text())['scenes']}, target
                 else:
                     assert target in own, target
+
+
+def other_lessons():
+    for path in sorted((ROOT / 'scenes').rglob('*.json')):
+        if path.name == 'interview-questions-2026.json':
+            continue
+        try:
+            yield json.loads(path.read_text())
+        except (ValueError, UnicodeDecodeError):
+            continue
+
+
+def test_shared_concepts_keep_their_labels():
+    # A concept is one concept across lessons by id; the first label wins, so a different label here would be lost
+    # (and reported). Every id another lesson also defines must carry the same label, and a category one of them uses.
+    ours = {c['id']: c for c in build.build()['knowledgeGraph']['concepts']}
+    categories = {}
+    for lesson in other_lessons():
+        for c in (lesson.get('knowledgeGraph') or {}).get('concepts', []):
+            if c['id'] in ours:
+                assert ours[c['id']]['label'] == c['label'], c['id']
+                if c.get('category'):
+                    categories.setdefault(c['id'], set()).add(c['category'])
+    for cid, used in categories.items():
+        assert ours[cid]['category'] in used, (cid, used)
+
+
+def test_knowledge_graph_and_glossary_resolve():
+    lesson = build.build()
+    kg, glossary = lesson['knowledgeGraph'], lesson['glossary']
+    ids = {c['id'] for c in kg['concepts']}
+    assert kg['mainConcept'] in ids
+    for c in kg['concepts']:
+        assert not c.get('glossary') or c['glossary'] in glossary, c['id']
+        assert c.get('refs'), f"{c['id']} is taught nowhere in the lesson"
+        for r in c['refs']:
+            scene = lesson['scenes'][r['scene']]
+            assert 'step' not in r or r['step'] < len(scene['steps']), (c['id'], r)
+    for r in kg['relations']:
+        assert r['source'] in ids and r['target'] in ids, r
+    aliases = [a.lower() for key, e in glossary.items() for a in [key, *e.get('aliases', [])]]
+    assert len(aliases) == len(set(aliases)), 'a glossary term or alias is used twice'
+    for f in lesson['codeFiles']:
+        for a in f.get('annotations', []):
+            for cid in [a.get('concepts', {}).get('main'), *a.get('concepts', {}).get('related', [])]:
+                assert cid is None or cid in ids, (f['id'], cid)
+            assert 'see' not in a or a['see']['file'] in {x['id'] for x in lesson['codeFiles']}, (f['id'], a['see'])
+
+
+def test_annotation_names_are_hoverable():
+    # The Code panel hovers `self.map` as one symbol and a class name not at all, so a note named `map` or `LRUCache`
+    # would never show. A name must occur in the code as written: bare (not after a dot), or whole as `self.x`.
+    import re
+    for f in build.build()['codeFiles']:
+        for a in f.get('annotations', []):
+            name = a.get('name')
+            if name:
+                assert re.search(rf'(?<![\w.]){re.escape(name)}(?!\w)', f['source']), (f['id'], name)
+                assert not re.search(rf'^\s*class {re.escape(name)}\b', f['source'], re.M), (f['id'], name)
