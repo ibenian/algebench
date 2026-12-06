@@ -136,7 +136,10 @@
           }
         ],
         "caption": "Create, start, join: start runs it alongside you, join waits for it to finish."
-      }
+      },
+      "locations": [
+        {"line": 1, "scene": "lifecycle", "step": "run", "label": "Thread lifecycle"}
+      ]
     },
     {
       "id": "threads-concurrency",
@@ -220,7 +223,10 @@
           }
         ],
         "caption": "The code is the same; who runs when is up to the scheduler."
-      }
+      },
+      "locations": [
+        {"line": 1, "scene": "concurrency", "step": "run", "label": "Concurrency: one core, taking turns"}
+      ]
     },
     {
       "id": "threads-parallel",
@@ -292,7 +298,10 @@
           }
         ],
         "caption": "The code is the same; who runs when is up to the scheduler."
-      }
+      },
+      "locations": [
+        {"line": 1, "scene": "parallelism", "step": "run", "label": "Parallelism: two cores at once"}
+      ]
     },
     {
       "id": "threads-race",
@@ -374,7 +383,10 @@
           }
         ],
         "caption": "Three steps, not one: another thread can run between the read and the write."
-      }
+      },
+      "locations": [
+        {"line": 1, "scene": "lost-update", "step": "run", "label": "Race condition: a lost update"}
+      ]
     },
     {
       "id": "threads-mutex",
@@ -469,7 +481,10 @@
           }
         ],
         "caption": "Lock, change, unlock: keep the critical section as short as the change."
-      }
+      },
+      "locations": [
+        {"line": 1, "scene": "mutex", "step": "run", "label": "Fix: a mutex around the critical section"}
+      ]
     },
     {
       "id": "threads-atomic",
@@ -549,7 +564,10 @@
           }
         ],
         "caption": "One step can't be interleaved: make the update a single atomic operation."
-      }
+      },
+      "locations": [
+        {"line": 1, "scene": "atomic", "step": "run", "label": "Fix: an atomic operation"}
+      ]
     },
     {
       "id": "threads-semaphore",
@@ -618,7 +636,10 @@
           }
         ],
         "caption": "At most N at once: take a permit, use it, give it back."
-      }
+      },
+      "locations": [
+        {"line": 1, "scene": "semaphore", "step": "run", "label": "Semaphore: two permits for three threads"}
+      ]
     },
     {
       "id": "threads-rwlock",
@@ -753,7 +774,10 @@
           }
         ],
         "caption": "Many readers or one writer, never both."
-      }
+      },
+      "locations": [
+        {"line": 1, "scene": "rwlock", "step": "run", "label": "Read-write lock: readers share, a writer waits"}
+      ]
     },
     {
       "id": "threads-starvation",
@@ -882,7 +906,10 @@
           }
         ],
         "caption": "Prefer readers and a steady stream of them starves the writer."
-      }
+      },
+      "locations": [
+        {"line": 1, "scene": "starvation", "step": "run", "label": "Starvation: readers keep a writer out"}
+      ]
     },
     {
       "id": "threads-starvation-fix",
@@ -1007,7 +1034,10 @@
           }
         ],
         "caption": "A waiting writer closes the door to new readers."
-      }
+      },
+      "locations": [
+        {"line": 1, "scene": "starvation-fix", "step": "run", "label": "Fix: writers first"}
+      ]
     },
     {
       "id": "threads-spin",
@@ -1144,7 +1174,10 @@
           }
         ],
         "caption": "Spinning works but wastes the CPU: waiting should sleep, not poll."
-      }
+      },
+      "locations": [
+        {"line": 1, "scene": "spinning", "step": "run", "label": "Busy waiting: the consumer spins"}
+      ]
     },
     {
       "id": "threads-condition",
@@ -1304,7 +1337,10 @@
           }
         ],
         "caption": "Wait in a while loop, notify after the change, both under the lock."
-      }
+      },
+      "locations": [
+        {"line": 1, "scene": "condition", "step": "run", "label": "Fix: wait and notify"}
+      ]
     },
     {
       "id": "threads-deadlock",
@@ -1424,7 +1460,10 @@
           }
         ],
         "caption": "Two locks in opposite orders can each wait on the other forever."
-      }
+      },
+      "locations": [
+        {"line": 1, "scene": "deadlock", "step": "run", "label": "Deadlock: two locks, opposite orders"}
+      ]
     },
     {
       "id": "threads-deadlock-fix",
@@ -1552,7 +1591,10 @@
           }
         ],
         "caption": "Every thread takes the locks in one global order, so no cycle can form."
-      }
+      },
+      "locations": [
+        {"line": 1, "scene": "deadlock-fix", "step": "run", "label": "Fix: one lock order"}
+      ]
     },
     {
       "id": "threads-livelock",
@@ -1664,7 +1706,10 @@
           }
         ],
         "caption": "Backing off in lockstep: both keep moving and neither gets anywhere."
-      }
+      },
+      "locations": [
+        {"line": 1, "scene": "livelock", "step": "run", "label": "Livelock: busy, but no progress"}
+      ]
     },
     {
       "id": "threads-livelock-fix",
@@ -1783,7 +1828,10 @@
           }
         ],
         "caption": "Back off for different times, so one thread gets in first."
-      }
+      },
+      "locations": [
+        {"line": 1, "scene": "livelock-fix", "step": "run", "label": "Fix: back off for different times"}
+      ]
     },
     {
       "id": "threads-visibility",
@@ -1904,7 +1952,10 @@
           }
         ],
         "caption": "A flag shared between threads must be read from memory each time."
-      }
+      },
+      "locations": [
+        {"line": 1, "scene": "visibility", "step": "run", "label": "Memory visibility: a write the reader never sees"}
+      ]
     },
     {
       "id": "threads-visibility-fix",
@@ -2025,7 +2076,10 @@
           }
         ],
         "caption": "Publish with set(), check with get(): both go through memory."
-      }
+      },
+      "locations": [
+        {"line": 1, "scene": "visibility-fix", "step": "run", "label": "Fix: an atomic (volatile) flag"}
+      ]
     },
     {
       "id": "threads-barrier",
@@ -2091,7 +2145,10 @@
           }
         ],
         "caption": "Everyone finishes the phase, then everyone moves on together."
-      }
+      },
+      "locations": [
+        {"line": 1, "scene": "barrier", "step": "run", "label": "Barrier: all arrive, then all go on"}
+      ]
     },
     {
       "id": "threads-lru",
@@ -2267,7 +2324,198 @@
           }
         ],
         "caption": "A compound structure needs one lock around each whole operation, reads included."
-      }
+      },
+      "locations": [
+        {"line": 1, "scene": "lru-safe", "step": "run", "label": "A thread-safe LRU cache"}
+      ]
+    }
+  ],
+  "codeDerivations": [
+    {
+      "id": "race-to-mutex",
+      "title": "Guard the read-add-write with a mutex",
+      "from": {"file": "threads-race", "function": "increment"},
+      "to": {"file": "threads-mutex", "function": "increment"},
+      "intent": "fix",
+      "description": "The increment is three steps, and another thread can run between them, so an update is lost. A lock around the three makes them one critical section: only one thread is inside at a time. It costs a wait when two threads want it at once (contention).",
+      "steps": [
+        {
+          "id": "find-the-section",
+          "title": "Find the lines that must not be split",
+          "description": "In the run, where did T2 step in so that T1's write was lost? Name the lines that must run with no other thread in between.",
+          "leap": {
+            "insight": "Read, add and write are three steps; another thread can run between the read and the write, so the three must run as one.",
+            "reasoning": "T2 read counter after T1 read it but before T1 wrote it back; both then wrote the same value, and one increment vanished. Any thread between the read and the write can do this.",
+            "expertPrompt": "Ask \"Between which two lines did the other thread step in, and why does that lose an update?\" and let the learner find it from the run (the Thread Timeline and the shared value's Threading column). Say the idea outright only when they are stuck or ask.",
+            "verification": "The learner names tmp = counter … counter = tmp as the critical section and says why a thread between them loses an update.",
+            "visualization": {"focus": "the Thread Timeline and the Threading column", "scene": "lost-update", "step": "run"}
+          }
+        },
+        {"id": "acquire-release", "title": "Acquire before the read, release after the write", "description": "One lock guards the counter (lock = threading.Lock(), made beside it at module level). lock.acquire() just before tmp = counter, lock.release() just after counter = tmp: the critical section and no more, so the other thread waits as little as it can.", "code": "def increment():\n    global counter\n    for _ in range(2):\n        lock.acquire()     # one thread at a time from here\n        tmp = counter\n        tmp = tmp + 1\n        counter = tmp\n        lock.release()     # to here: the critical section"}
+      ]
+    },
+    {
+      "id": "race-to-atomic",
+      "title": "Make the increment one atomic step",
+      "from": {"file": "threads-race", "function": "increment"},
+      "to": {"file": "threads-atomic", "function": "increment"},
+      "intent": "fix",
+      "description": "Instead of a lock, an atomic integer does the read, add and write as one indivisible operation (compare-and-swap in hardware), so there is nothing to interleave. No thread ever waits on a lock; it fits a single value, not a group of changes that must go together.",
+      "steps": [
+        {
+          "id": "one-step",
+          "title": "Ask for the update as a single operation",
+          "description": "What if the read, the add and the write could not be pulled apart at all?",
+          "leap": {
+            "insight": "If the whole update is one indivisible operation, no thread can run in the middle of it, so no lock is needed.",
+            "reasoning": "The race needs a moment between the read and the write. An atomic increment (the hardware's compare-and-swap) has no such moment: other threads see the value before or after, never halfway.",
+            "expertPrompt": "Ask \"Could a single machine operation do the read, the add and the write?\" and let the learner find it from the run (the Thread Timeline and the shared value's Threading column). Say the idea outright only when they are stuck or ask.",
+            "verification": "The learner explains why an atomic increment cannot lose an update, and when a lock is still needed (several values changed together).",
+            "visualization": {"focus": "the Thread Timeline and the Threading column", "scene": "lost-update", "step": "run"}
+          }
+        },
+        {"id": "increment-call", "title": "Replace the three lines with one call", "description": "The counter becomes counter = AtomicInteger(0) at module level. In the loop, counter.increment() replaces tmp = counter; tmp = tmp + 1; counter = tmp, and the global goes: the call changes the object, it does not rebind the name.", "code": "def increment():\n    for _ in range(2):\n        counter.increment()   # no thread can step in between"}
+      ]
+    },
+    {
+      "id": "spin-to-wait",
+      "title": "Sleep until notified instead of spinning",
+      "from": {"file": "threads-spin", "function": "consumer"},
+      "to": {"file": "threads-condition", "function": "consumer"},
+      "intent": "fix",
+      "description": "The consumer polls an empty list, burning turns of the core the producer needs. A condition variable lets it sleep until the producer says there is work: wait() releases the lock while asleep and takes it back on waking. The check stays in a while loop, since a wakeup is a hint to look again, not a promise.",
+      "steps": [
+        {
+          "id": "sleep-not-poll",
+          "title": "Wait for a signal, not a state",
+          "description": "The consumer has nothing to do until the producer appends. Who knows when that happens?",
+          "leap": {
+            "insight": "Only the producer knows when there is work, so the consumer should sleep and the producer should wake it.",
+            "reasoning": "Polling spends the CPU asking a question whose answer only changes when the producer acts. A condition turns that into a signal: wait() sleeps, notify() is sent at the moment of the change.",
+            "expertPrompt": "Ask \"Who knows when items stops being empty, and how could they tell the consumer?\" and let the learner find it from the run (the Thread Timeline and the shared value's Threading column). Say the idea outright only when they are stuck or ask.",
+            "verification": "The learner explains why the consumer still checks in a while loop after waking.",
+            "visualization": {"focus": "the Thread Timeline and the Threading column", "scene": "spinning", "step": "run"}
+          }
+        },
+        {"id": "under-the-lock", "title": "Check the list under the lock", "description": "A lock and a condition on it (lock = threading.Lock(); ready = threading.Condition(lock)) are made at module level. The consumer takes the lock before it looks at items and lets it go after the pop.", "code": "def consumer():\n    lock.acquire()\n    while not items:      # checks again and again\n        pass\n    item = items.pop(0)\n    lock.release()"},
+        {"id": "wait", "title": "Sleep in the loop instead of passing", "description": "ready.wait() replaces pass: it lets go of the lock while asleep and takes it back when notified, then the loop checks again.", "code": "def consumer():\n    lock.acquire()\n    while not items:\n        ready.wait()       # sleeps and lets go of the lock\n    item = items.pop(0)\n    lock.release()"}
+      ]
+    },
+    {
+      "id": "spin-to-notify",
+      "title": "Notify the consumer when there is work",
+      "from": {"file": "threads-spin", "function": "producer"},
+      "to": {"file": "threads-condition", "function": "producer"},
+      "intent": "fix",
+      "description": "The other half of wait and notify: the producer appends under the same lock and notifies, so a sleeping consumer wakes at the moment there is something to take.",
+      "steps": [
+        {
+          "id": "notify-after",
+          "title": "Signal at the change",
+          "description": "When does the consumer need to hear about the job?",
+          "leap": {
+            "insight": "Notify right after the change, under the lock, so the woken consumer is sure to find it.",
+            "reasoning": "A notify before the append would wake the consumer to an empty list; outside the lock, the change and the signal could be split by another thread.",
+            "expertPrompt": "Ask \"Why notify after the append, and while still holding the lock?\" and let the learner find it from the run (the Thread Timeline and the shared value's Threading column). Say the idea outright only when they are stuck or ask.",
+            "verification": "The learner explains the order: acquire, append, notify, release.",
+            "visualization": {"focus": "the Thread Timeline and the Threading column", "scene": "condition", "step": "run"}
+          }
+        },
+        {"id": "append-notify", "title": "Append and notify under the lock", "description": "lock.acquire(); items.append('job'); ready.notify(); lock.release().", "code": "def producer():\n    for step in range(3):\n        work()\n    lock.acquire()\n    items.append('job')\n    ready.notify()         # wakes the consumer\n    lock.release()"}
+      ]
+    },
+    {
+      "id": "deadlock-to-lock-order",
+      "title": "Take the locks in one order",
+      "from": {"file": "threads-deadlock", "function": "task2"},
+      "to": {"file": "threads-deadlock-fix", "function": "task2"},
+      "intent": "fix",
+      "description": "task1 takes a then b; task2 takes b then a. Each can hold one and wait forever for the other. Taking every lock in one global order (a before b, everywhere) makes a cycle of waits impossible.",
+      "steps": [
+        {
+          "id": "see-the-cycle",
+          "title": "Find the cycle of waits",
+          "description": "In the Resource Allocation Graph, follow the arrows from T1: what does it wait for, who holds that, and what does that one wait for?",
+          "leap": {
+            "insight": "A deadlock is a cycle of threads each waiting for a lock the next one holds; one global lock order makes such a cycle impossible.",
+            "reasoning": "If every thread takes a before b, a thread holding b already holds a, so nobody can hold b while waiting for a. Waits only point from later locks to earlier ones and can never close a loop.",
+            "expertPrompt": "Ask \"If both tasks took a first, could T2 ever hold b while waiting for a?\" and let the learner find it from the run (the Thread Timeline and the shared value's Threading column). Say the idea outright only when they are stuck or ask.",
+            "verification": "The learner names the cycle (T1 holds a, waits for b; T2 holds b, waits for a) and says why one order breaks it.",
+            "visualization": {"focus": "the Thread Timeline and the Threading column", "scene": "deadlock", "step": "run"}
+          }
+        },
+        {"id": "same-order", "title": "Make task2 take a, then b", "description": "Swap task2's acquires to a.acquire(); b.acquire(), and release in the reverse order, as task1 does.", "code": "def task2():\n    a.acquire()       # the same order as task1\n    b.acquire()\n    move()\n    b.release()\n    a.release()"}
+      ]
+    },
+    {
+      "id": "livelock-to-backoff",
+      "title": "Back off for different times",
+      "from": {"file": "threads-livelock", "function": "polite"},
+      "to": {"file": "threads-livelock-fix", "function": "polite"},
+      "intent": "fix",
+      "description": "Both threads take their first lock, fail to get the second, let go, and retry at the same moment, forever. Pausing after backing off, each for a different time, breaks the symmetry so one gets both locks first.",
+      "steps": [
+        {
+          "id": "break-symmetry",
+          "title": "See why politeness repeats",
+          "description": "Both threads run every round and both step aside. What keeps them meeting in the same place?",
+          "leap": {
+            "insight": "The threads retry in lockstep; making them wait different times breaks the symmetry so one goes through first.",
+            "reasoning": "Livelock is a symmetric dance: identical threads with identical timing keep colliding. Different (or random) pauses, as networks use after a collision, let one thread take both locks while the other sleeps.",
+            "expertPrompt": "Ask \"What would happen if one of them waited a little longer before trying again?\" and let the learner find it from the run (the Thread Timeline and the shared value's Threading column). Say the idea outright only when they are stuck or ask.",
+            "verification": "The learner explains why identical retries never end and why different pauses fix it.",
+            "visualization": {"focus": "the Thread Timeline and the Threading column", "scene": "livelock", "step": "run"}
+          }
+        },
+        {"id": "sleep-pause", "title": "Pause after backing off, each its own time", "description": "Give polite a pause parameter and sleep(pause) after first.release(); the two threads start with different pauses.", "code": "def polite(first, second, pause):\n    while True:\n        first.acquire()\n        got = second.acquire(blocking=False)\n        if got:\n            break             # got both\n        first.release()       # back off and try again\n        sleep(pause)          # each for a different time\n    move()\n    second.release()\n    first.release()"}
+      ]
+    },
+    {
+      "id": "visibility-to-get",
+      "title": "Read the flag from memory every time",
+      "from": {"file": "threads-visibility", "function": "reader"},
+      "to": {"file": "threads-visibility-fix", "function": "reader"},
+      "intent": "fix",
+      "description": "The reader reads ready once and spins on its own copy (a register, or a core's cache), so it never sees the writer set it. With an atomic flag (ready = AtomicBool(False) at module level), every get() reads memory.",
+      "steps": [
+        {
+          "id": "stale-copy",
+          "title": "See where the reader looks",
+          "description": "The writer set ready = True. Where does the reader's loop read it from?",
+          "leap": {
+            "insight": "A plain shared variable may be read once and kept in a register or cache; a flag shared between threads must go through memory on every read.",
+            "reasoning": "Nothing tells the compiler or the core that another thread changes ready, so it may keep the first value it read. An atomic (or volatile) variable forbids that, and orders the writes before it.",
+            "expertPrompt": "Ask \"Does the reader's loop ever read ready again?\" and let the learner find it from the run (the Thread Timeline and the shared value's Threading column). Say the idea outright only when they are stuck or ask.",
+            "verification": "The learner explains why the reader never sees True, and why an atomic flag fixes it.",
+            "visualization": {"focus": "the Thread Timeline and the Threading column", "scene": "visibility", "step": "run"}
+          }
+        },
+        {"id": "get-once", "title": "Read the atomic flag", "description": "seen = ready.get(): the read goes to memory.", "code": "def reader():\n    seen = ready.get()      # reads memory every time\n    while not seen:\n        pass\n    print(data)"},
+        {"id": "get-each-time", "title": "Read it again on every check", "description": "Inside the loop, seen = ready.get() instead of pass, so each check sees the writer's set.", "code": "def reader():\n    seen = ready.get()      # reads memory every time\n    while not seen:\n        seen = ready.get()\n    print(data)"}
+      ]
+    },
+    {
+      "id": "visibility-to-set",
+      "title": "Publish the flag with set()",
+      "from": {"file": "threads-visibility", "function": "writer"},
+      "to": {"file": "threads-visibility-fix", "function": "writer"},
+      "intent": "fix",
+      "description": "The writer's half: setting the atomic flag with set() makes it visible to every thread, and publishes the data written before it.",
+      "steps": [
+        {
+          "id": "publish",
+          "title": "Publish, don't just assign",
+          "description": "What must the writer do so the reader is sure to see both ready and data?",
+          "leap": {
+            "insight": "An atomic set() makes the flag visible to all threads, and everything written before it (data = 42) visible with it.",
+            "reasoning": "A plain assignment can sit in a cache or be reordered; an atomic store is a release: other threads that see the flag also see the writes before it.",
+            "expertPrompt": "Ask \"If the reader sees ready = True, is it sure to see data = 42?\" and let the learner find it from the run (the Thread Timeline and the shared value's Threading column). Say the idea outright only when they are stuck or ask.",
+            "verification": "The learner explains why the flag is set after the data, with set().",
+            "visualization": {"focus": "the Thread Timeline and the Threading column", "scene": "visibility-fix", "step": "run"}
+          }
+        },
+        {"id": "set", "title": "Set the flag with set()", "description": "ready.set(True) replaces ready = True, after data = 42.", "code": "def writer():\n    data = 42\n    ready.set(True)"}
+      ]
     }
   ],
   "scenes": [

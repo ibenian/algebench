@@ -4042,7 +4042,7 @@ export interface CodeDerivation {
   from: CodeImplementationRef;
   to: CodeImplementationRef1;
   /**
-   * What the transformation is for. Known: optimize, simplify, refactor, generalize, alternative (each with its own label in the Derivations menu). Other kebab-case values are accepted and shown under their own name.
+   * What the transformation is for. Known: optimize, simplify, refactor, generalize, alternative, fix (each with its own label in the Derivations menu). Other kebab-case values are accepted and shown under their own name.
    */
   intent: string;
   /**

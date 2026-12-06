@@ -798,7 +798,7 @@ def check_glossary(data, domains_dir=DOMAINS_DIR):
 
 # Intents the Derivations menu knows by name (src/code-derivations.ts DERIVATION_INTENTS; a test keeps the two in step).
 # Others are accepted (the schema allows any kebab-case value) and shown under their own name, so an unknown one warns.
-KNOWN_DERIVATION_INTENTS = ('optimize', 'simplify', 'refactor', 'generalize', 'alternative')
+KNOWN_DERIVATION_INTENTS = ('optimize', 'simplify', 'refactor', 'generalize', 'alternative', 'fix')
 _TOP_DEF = re.compile(r'^(?:async\s+)?(?:def|function|class)\s+([A-Za-z_]\w*)')
 
 

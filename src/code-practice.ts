@@ -465,6 +465,21 @@ export function setupCodePractice(): void {
         huntHint: 'Want a hint? I can narrow down where to look.',
         huntWon: 'Bug found! Nice hunting.',
         pairNudge: 'Need a hand with this line? I can give you a hint, or finish it.',
+        // A derivation's Code it / Let me code.
+        codeItWhere: 'To code it, open {path} on a step that shows {target}.',
+        codeItReplace: 'The editor for {target} already has code. This starts again from {source}, so it replaces what is there.',
+        replaceStart: 'Replace and start',
+        keepMine: 'Keep my code',
+        // Endings and short replies.
+        stillPairing: "Still pairing. Finish a line and I'll take my turn.",
+        derivationDone: 'The code is already {target}: nothing is left of this derivation.',
+        interviewOver: 'OK, the interview is over. The code so far is yours to carry on with.',
+        thinkStopped: "OK, I'll stop there. The notes and the code so far are yours to carry on with.",
+        huntOver: 'OK, the hunt is over. Your code is back as you left it.',
+        debugStopped: "OK, I'll stop there. My notes and the code are yours to carry on with.",
+        compareFirst: 'Type some code first, then I can compare it with the original.',
+        askAnyTime: 'OK. Ask me about them any time.',
+        keyboardYours: 'OK, the keyboard is yours again.',
     };
     type SaidKey = keyof typeof SAID;
     const saidKeys = Object.keys(SAID) as SaidKey[];
@@ -727,7 +742,7 @@ export function setupCodePractice(): void {
                 prefs.pairKey = undefined;
                 pairing = true;modesChanged();pairNudged = -1;pairStarted.clear();pairBase = new Set((score as PracticeScore | null)?.lines.filter(l => l.similarity === 1).map(l => l.line));
                 trimPairTail();
-                offerHelp(message('assistant', Object.assign(el('div', 'cp-assist cp-assist-close'), {textContent: 'Still pairing. Finish a line and I\'ll take my turn.'})));
+                offerHelp(message('assistant', Object.assign(el('div', 'cp-assist cp-assist-close'), {textContent: ownLine('stillPairing')})));
                 pairWait();
                 return;
             }
@@ -1583,7 +1598,7 @@ export function setupCodePractice(): void {
             }
             // The target's function, picked as the learner would pick it from the header.
             if (here()?.file.id !== to.file.id || !(at(here()) || [...picker.options].some(o => o.value === String(to.from)))) {
-                message('assistant', Object.assign(el('div', 'cp-assist cp-assist-close'), {textContent: `To code it, open ${to.file.path} on a step that shows ${to.name}.`}));
+                message('assistant', Object.assign(el('div', 'cp-assist cp-assist-close'), {textContent: ownLine('codeItWhere', {path: to.file.path, target: to.name})}));
                 return null;
             }
             if (!at(here())) { picker.value = String(to.from);picker.dispatchEvent(new Event('change')); }
@@ -1596,13 +1611,13 @@ export function setupCodePractice(): void {
         if (assisting || !current || !score) return null;
         if (!replace && input.value.trim() && input.value.trim() !== from.code.trim()) {
             const body = message('assistant', Object.assign(el('div', 'cp-assist cp-assist-close'),
-                {textContent: `The editor for ${to.name} already has code. This starts again from ${from.name}, so it replaces what is there.`})).querySelector<HTMLElement>('.msg-body')!;
+                {textContent: ownLine('codeItReplace', {target: to.name, source: from.name})})).querySelector<HTMLElement>('.msg-body')!;
             const row = el('div', 'cp-code-it-ask');
             const choice = (label: string, title: string, act: () => void) => {
                 const b = el('button', 'cp-help-btn');b.type = 'button';b.textContent = label;b.title = title;
                 b.addEventListener('click', () => { row.remove();act(); });return b;
             };
-            row.append(choice('Replace and start', `Start again from ${from.name}`, again), choice('Keep my code', `Carry on toward ${to.name} from the code that is there`, () => {
+            row.append(choice(ownLine('replaceStart'), `Start again from ${from.name}`, again), choice(ownLine('keepMine'), `Carry on toward ${to.name} from the code that is there`, () => {
                 // Kept: the derivation goes on from the code as it is, not from its source.
                 deriving = {id: d.id, key};paintDerivationProgress();keep?.();
             }));
@@ -1796,7 +1811,7 @@ export function setupCodePractice(): void {
         // The steps the code has reached count as done, whichever is further: where it stopped, or where the code is now.
         const done = Math.max(at.done, derivationProgress(d, to.code, input.value));
         const states = d.steps.flatMap((x, k) => { const code = x.code ?? (k === d.steps.length - 1 ? to.code : null);return code && k + 1 > done ? [{step: k + 1, code}] : []; });
-        if (!states.length) { message('assistant', Object.assign(el('div', 'cp-assist cp-assist-close'), {textContent: `The code is already ${toName}: nothing is left of this derivation.`}));codeItAt = null;return; }
+        if (!states.length) { message('assistant', Object.assign(el('div', 'cp-assist cp-assist-close'), {textContent: ownLine('derivationDone', {target: toName})}));codeItAt = null;return; }
         codeItAt = {id: d.id, key, done};
         void assist('all', `Carry on the derivation from the code as it is now: it is partway from ${fromName} to ${toName}. Derivation steps 1 to ${done} are done; do not repeat or explain them again. The learner may have changed the code: work from what is there.`.slice(0, 590), {
             derivation: derivationBrief(d, fromName, toName), states, display: `Resume: ${d.title}, from the code as it is.`,
@@ -2173,7 +2188,7 @@ export function setupCodePractice(): void {
             const go = el('button', 'cp-help-btn');go.type = 'button';go.textContent = 'Go on';go.title = 'The candidate carries on (what you typed is said to them first)';
             go.addEventListener('click', () => void assist('candidate', words.value.trim()));
             const end = el('button', 'cp-help-btn cp-quiz-end');end.type = 'button';end.textContent = 'End interview';end.title = 'Stop the interview: the keyboard is yours';
-            end.addEventListener('click', () => { candidate = false;modesChanged();offerHelp(message('assistant', Object.assign(el('div', ''), {textContent: 'OK, the interview is over. The code so far is yours to carry on with.'}))); });
+            end.addEventListener('click', () => { candidate = false;modesChanged();offerHelp(message('assistant', Object.assign(el('div', ''), {textContent: ownLine('interviewOver')}))); });
             row.append(go, end);
             return row;
         }
@@ -2183,7 +2198,7 @@ export function setupCodePractice(): void {
             const go = el('button', 'cp-help-btn');go.type = 'button';go.textContent = 'Keep thinking';go.title = 'The next stage of the reasoning (what you typed is taken up first)';
             go.addEventListener('click', () => void assist('think', words.value.trim()));
             const end = el('button', 'cp-help-btn cp-quiz-end');end.type = 'button';end.textContent = 'Stop thinking';end.title = 'Stop here: the keyboard is yours';
-            end.addEventListener('click', () => { thinking = false;modesChanged();offerHelp(message('assistant', Object.assign(el('div', ''), {textContent: 'OK, I\'ll stop there. The notes and the code so far are yours to carry on with.'}))); });
+            end.addEventListener('click', () => { thinking = false;modesChanged();offerHelp(message('assistant', Object.assign(el('div', ''), {textContent: ownLine('thinkStopped')}))); });
             row.append(go, end);
             return row;
         }
@@ -2195,7 +2210,7 @@ export function setupCodePractice(): void {
                 b('Give me a hint', 'A nudge toward the bug, one step at a time', () => void assist('hunt', 'Give me a hint.')),
                 b('Show me', 'I give up: point at the bug and explain it', () => void assist('hunt', 'I give up: show me the bug.')));
             row.append(b(hunt.found ? 'Back to my code' : 'End hunt', 'Stop the hunt: your own code comes back as it was', () => {
-                endHunt();offerHelp(message('assistant', Object.assign(el('div', ''), {textContent: 'OK, the hunt is over. Your code is back as you left it.'})));
+                endHunt();offerHelp(message('assistant', Object.assign(el('div', ''), {textContent: ownLine('huntOver')})));
             }, 'cp-help-btn cp-quiz-end'));
             return row;
         }
@@ -2205,7 +2220,7 @@ export function setupCodePractice(): void {
             const go = el('button', 'cp-help-btn');go.type = 'button';go.textContent = 'Keep debugging';go.title = 'The next stage of the hunt (what you typed is taken up first)';
             go.addEventListener('click', () => void assist('debug', words.value.trim()));
             const end = el('button', 'cp-help-btn cp-quiz-end');end.type = 'button';end.textContent = 'Stop debugging';end.title = 'Stop here: the keyboard is yours';
-            end.addEventListener('click', () => { debugging = false;modesChanged();offerHelp(message('assistant', Object.assign(el('div', ''), {textContent: 'OK, I\'ll stop there. My notes and the code are yours to carry on with.'}))); });
+            end.addEventListener('click', () => { debugging = false;modesChanged();offerHelp(message('assistant', Object.assign(el('div', ''), {textContent: ownLine('debugStopped')}))); });
             row.append(go, end);
             return row;
         }
@@ -2760,7 +2775,7 @@ export function setupCodePractice(): void {
         closeAlternatives();
         setFocus(true);
         const typed = input.value.trimEnd();
-        if (!typed.trim()) { offerHelp(message('assistant', Object.assign(el('div', ''), {textContent: 'Type some code first, then I can compare it with the original.'})));return; }
+        if (!typed.trim()) { offerHelp(message('assistant', Object.assign(el('div', ''), {textContent: ownLine('compareFirst')})));return; }
         await compareTurn(announce ? 'Compare my code with the original.' : '', async (run, bubble) => {
             const out = await invokeExpert('code_compare', {language: current!.file.language ?? '', expected: block, typed, recent_turns: recentTurns(), canvas: canvasOn(), hint_level: hintLevel()}) as {result?: CompareResult; reason?: string};
             if (assisting !== run) throw new Stopped();
@@ -2848,7 +2863,7 @@ export function setupCodePractice(): void {
             if (assisting === run) assisting = 0;
             root.classList.remove('cp-assisting');takeBack.hidden = true;aiCaret.hidden = true;questionAnswered();
             reportSummary.textContent = '';
-            if (key === blockKey && alternating) offerHelp(ended ? report.lastElementChild as HTMLElement : message('assistant', Object.assign(el('div', 'cp-assist cp-assist-close'), {textContent: 'OK. Ask me about them any time.'})));
+            if (key === blockKey && alternating) offerHelp(ended ? report.lastElementChild as HTMLElement : message('assistant', Object.assign(el('div', 'cp-assist cp-assist-close'), {textContent: ownLine('askAnyTime')})));
             endRecording();
         }
     }
@@ -3382,7 +3397,7 @@ export function setupCodePractice(): void {
         // What the assistant typed isn't news to the coach: its next review starts from here.
         attempt.reviewed = input.value;lastReviewed = reviewKey(input.value);
         persist();highlight();
-        const msg = ended ? report.lastElementChild as HTMLElement : message('assistant', Object.assign(el('div', 'cp-assist cp-assist-close'), {textContent: 'OK, the keyboard is yours again.'}));
+        const msg = ended ? report.lastElementChild as HTMLElement : message('assistant', Object.assign(el('div', 'cp-assist cp-assist-close'), {textContent: ownLine('keyboardYours')}));
         if (helped.length) {
             const note = el('div', 'cp-assist-note');
             note.textContent = `The ${helped.length === 1 ? 'line' : `${helped.length} lines`} I typed count${helped.length === 1 ? 's' : ''} as AI-typed (✦, ${100 * ASSIST_FACTOR}% each). Delete or Reset and type ${helped.length === 1 ? 'it' : 'them'} from memory for full marks.`;

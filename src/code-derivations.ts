@@ -30,6 +30,7 @@ export const DERIVATION_INTENTS: Record<string, {label: string; icon: string; bl
     refactor: {label: 'Refactor', icon: '♻', blurb: 'Same behaviour, better structure'},
     generalize: {label: 'Generalize', icon: '⤢', blurb: 'Solve a wider problem'},
     alternative: {label: 'Alternative', icon: '⇋', blurb: 'Another way to the same answer'},
+    fix: {label: 'Fix', icon: '🛠', blurb: 'Same goal, without the bug'},
 };
 
 export function intentInfo(intent: string): {label: string; icon: string; blurb: string} {

@@ -45909,11 +45909,28 @@ function cellSpeech(c, part = "all", say = sayEnglish) {
 * learner's language (language.ts). In another language the assistant renders a module's lines once (the
 * `code_assist` expert's `lines` scope), and they are kept per language in localStorage; until then, and in English,
 * the English lines are said. A line may hold `{name}` placeholders, filled when said; a translation that loses one
-* is not used.
+* is not used. The lines go to the expert in chunks under its request limit (`chunks`).
 */
 /** Fill `{name}` placeholders. */
 function fill(line, vars = {}) {
 	return line.replace(/\{(\w+)\}/g, (m, k) => vars[k] ?? m);
+}
+/** `lines` in runs whose joined text (one per line) fits REQUEST_MAX, in order; a longer line goes alone. */
+function chunks(lines, max = 600) {
+	const out = [];
+	let run = [], size = 0;
+	for (const line of lines) {
+		const add = (run.length ? 1 : 0) + line.length;
+		if (run.length && size + add > max) {
+			out.push(run);
+			run = [];
+			size = 0;
+		}
+		size += (run.length ? 1 : 0) + line.length;
+		run.push(line);
+	}
+	if (run.length) out.push(run);
+	return out;
 }
 var placeholders = (line) => [...line.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(",");
 /** `say(key, vars)` for `lines`, in the current language once rendered; `store` names where they are kept. */
@@ -45942,20 +45959,24 @@ function saidLines(store, lines) {
 		} catch {}
 		loading = lang;
 		try {
-			const out = await invokeExpert("code_assist", {
-				expected: "-",
-				scope: "lines",
-				request: source
-			});
-			if (out.translated && usable(out.lines) && getLanguage() === lang) {
+			const parts = await Promise.all(chunks(keys.map((k) => lines[k])).map(async (chunk) => {
+				const out = await invokeExpert("code_assist", {
+					expected: "-",
+					scope: "lines",
+					request: chunk.join("\n")
+				});
+				return out.translated && out.lines?.length === chunk.length ? out.lines : null;
+			}));
+			const got = parts.every(Boolean) ? parts.flat() : void 0;
+			if (usable(got) && getLanguage() === lang) {
 				rendered = {
 					lang,
-					lines: out.lines
+					lines: got
 				};
 				try {
 					localStorage.setItem(key, JSON.stringify({
 						source,
-						lines: out.lines
+						lines: got
 					}));
 				} catch {}
 			}
@@ -56635,6 +56656,11 @@ var DERIVATION_INTENTS = {
 		label: "Alternative",
 		icon: "⇋",
 		blurb: "Another way to the same answer"
+	},
+	fix: {
+		label: "Fix",
+		icon: "🛠",
+		blurb: "Same goal, without the bug"
 	}
 };
 function intentInfo(intent) {
@@ -61018,7 +61044,20 @@ function setupCodePractice() {
 		huntStuck: "Stuck? Tell me what you have checked so far, or ask for a hint.",
 		huntHint: "Want a hint? I can narrow down where to look.",
 		huntWon: "Bug found! Nice hunting.",
-		pairNudge: "Need a hand with this line? I can give you a hint, or finish it."
+		pairNudge: "Need a hand with this line? I can give you a hint, or finish it.",
+		codeItWhere: "To code it, open {path} on a step that shows {target}.",
+		codeItReplace: "The editor for {target} already has code. This starts again from {source}, so it replaces what is there.",
+		replaceStart: "Replace and start",
+		keepMine: "Keep my code",
+		stillPairing: "Still pairing. Finish a line and I'll take my turn.",
+		derivationDone: "The code is already {target}: nothing is left of this derivation.",
+		interviewOver: "OK, the interview is over. The code so far is yours to carry on with.",
+		thinkStopped: "OK, I'll stop there. The notes and the code so far are yours to carry on with.",
+		huntOver: "OK, the hunt is over. Your code is back as you left it.",
+		debugStopped: "OK, I'll stop there. My notes and the code are yours to carry on with.",
+		compareFirst: "Type some code first, then I can compare it with the original.",
+		askAnyTime: "OK. Ask me about them any time.",
+		keyboardYours: "OK, the keyboard is yours again."
 	};
 	const saidKeys = Object.keys(SAID);
 	const ownLine = saidLines("cp", SAID);
@@ -61403,7 +61442,7 @@ function setupCodePractice() {
 				pairStarted.clear();
 				pairBase = new Set(score?.lines.filter((l) => l.similarity === 1).map((l) => l.line));
 				trimPairTail();
-				offerHelp(message("assistant", Object.assign(el("div", "cp-assist cp-assist-close"), { textContent: "Still pairing. Finish a line and I'll take my turn." })));
+				offerHelp(message("assistant", Object.assign(el("div", "cp-assist cp-assist-close"), { textContent: ownLine("stillPairing") })));
 				pairWait();
 				return;
 			}
@@ -62563,7 +62602,10 @@ function setupCodePractice() {
 				}
 			}
 			if (here()?.file.id !== to.file.id || !(at(here()) || [...picker.options].some((o) => o.value === String(to.from)))) {
-				message("assistant", Object.assign(el("div", "cp-assist cp-assist-close"), { textContent: `To code it, open ${to.file.path} on a step that shows ${to.name}.` }));
+				message("assistant", Object.assign(el("div", "cp-assist cp-assist-close"), { textContent: ownLine("codeItWhere", {
+					path: to.file.path,
+					target: to.name
+				}) }));
 				return null;
 			}
 			if (!at(here())) {
@@ -62577,7 +62619,10 @@ function setupCodePractice() {
 		}
 		if (assisting || !current || !score) return null;
 		if (!replace && input.value.trim() && input.value.trim() !== from.code.trim()) {
-			const body = message("assistant", Object.assign(el("div", "cp-assist cp-assist-close"), { textContent: `The editor for ${to.name} already has code. This starts again from ${from.name}, so it replaces what is there.` })).querySelector(".msg-body");
+			const body = message("assistant", Object.assign(el("div", "cp-assist cp-assist-close"), { textContent: ownLine("codeItReplace", {
+				target: to.name,
+				source: from.name
+			}) })).querySelector(".msg-body");
 			const row = el("div", "cp-code-it-ask");
 			const choice = (label, title, act) => {
 				const b = el("button", "cp-help-btn");
@@ -62590,7 +62635,7 @@ function setupCodePractice() {
 				});
 				return b;
 			};
-			row.append(choice("Replace and start", `Start again from ${from.name}`, again), choice("Keep my code", `Carry on toward ${to.name} from the code that is there`, () => {
+			row.append(choice(ownLine("replaceStart"), `Start again from ${from.name}`, again), choice(ownLine("keepMine"), `Carry on toward ${to.name} from the code that is there`, () => {
 				deriving = {
 					id: d.id,
 					key
@@ -62920,7 +62965,7 @@ function setupCodePractice() {
 			}] : [];
 		});
 		if (!states.length) {
-			message("assistant", Object.assign(el("div", "cp-assist cp-assist-close"), { textContent: `The code is already ${toName}: nothing is left of this derivation.` }));
+			message("assistant", Object.assign(el("div", "cp-assist cp-assist-close"), { textContent: ownLine("derivationDone", { target: toName }) }));
 			codeItAt = null;
 			return;
 		}
@@ -63475,7 +63520,7 @@ function setupCodePractice() {
 			end.addEventListener("click", () => {
 				candidate = false;
 				modesChanged();
-				offerHelp(message("assistant", Object.assign(el("div", ""), { textContent: "OK, the interview is over. The code so far is yours to carry on with." })));
+				offerHelp(message("assistant", Object.assign(el("div", ""), { textContent: ownLine("interviewOver") })));
 			});
 			row.append(go, end);
 			return row;
@@ -63494,7 +63539,7 @@ function setupCodePractice() {
 			end.addEventListener("click", () => {
 				thinking = false;
 				modesChanged();
-				offerHelp(message("assistant", Object.assign(el("div", ""), { textContent: "OK, I'll stop there. The notes and the code so far are yours to carry on with." })));
+				offerHelp(message("assistant", Object.assign(el("div", ""), { textContent: ownLine("thinkStopped") })));
 			});
 			row.append(go, end);
 			return row;
@@ -63512,7 +63557,7 @@ function setupCodePractice() {
 			if (!hunt.found) row.append(b("Give me a hint", "A nudge toward the bug, one step at a time", () => void assist("hunt", "Give me a hint.")), b("Show me", "I give up: point at the bug and explain it", () => void assist("hunt", "I give up: show me the bug.")));
 			row.append(b(hunt.found ? "Back to my code" : "End hunt", "Stop the hunt: your own code comes back as it was", () => {
 				endHunt();
-				offerHelp(message("assistant", Object.assign(el("div", ""), { textContent: "OK, the hunt is over. Your code is back as you left it." })));
+				offerHelp(message("assistant", Object.assign(el("div", ""), { textContent: ownLine("huntOver") })));
 			}, "cp-help-btn cp-quiz-end"));
 			return row;
 		}
@@ -63530,7 +63575,7 @@ function setupCodePractice() {
 			end.addEventListener("click", () => {
 				debugging = false;
 				modesChanged();
-				offerHelp(message("assistant", Object.assign(el("div", ""), { textContent: "OK, I'll stop there. My notes and the code are yours to carry on with." })));
+				offerHelp(message("assistant", Object.assign(el("div", ""), { textContent: ownLine("debugStopped") })));
 			});
 			row.append(go, end);
 			return row;
@@ -64300,7 +64345,7 @@ function setupCodePractice() {
 		setFocus(true);
 		const typed = input.value.trimEnd();
 		if (!typed.trim()) {
-			offerHelp(message("assistant", Object.assign(el("div", ""), { textContent: "Type some code first, then I can compare it with the original." })));
+			offerHelp(message("assistant", Object.assign(el("div", ""), { textContent: ownLine("compareFirst") })));
 			return;
 		}
 		await compareTurn(announce ? "Compare my code with the original." : "", async (run, bubble) => {
@@ -64446,7 +64491,7 @@ function setupCodePractice() {
 			aiCaret.hidden = true;
 			questionAnswered();
 			reportSummary.textContent = "";
-			if (key === blockKey && alternating) offerHelp(ended ? report.lastElementChild : message("assistant", Object.assign(el("div", "cp-assist cp-assist-close"), { textContent: "OK. Ask me about them any time." })));
+			if (key === blockKey && alternating) offerHelp(ended ? report.lastElementChild : message("assistant", Object.assign(el("div", "cp-assist cp-assist-close"), { textContent: ownLine("askAnyTime") })));
 			endRecording();
 		}
 	}
@@ -65288,7 +65333,7 @@ function setupCodePractice() {
 		lastReviewed = reviewKey(input.value);
 		persist();
 		highlight();
-		const msg = ended ? report.lastElementChild : message("assistant", Object.assign(el("div", "cp-assist cp-assist-close"), { textContent: "OK, the keyboard is yours again." }));
+		const msg = ended ? report.lastElementChild : message("assistant", Object.assign(el("div", "cp-assist cp-assist-close"), { textContent: ownLine("keyboardYours") }));
 		if (helped.length) {
 			const note = el("div", "cp-assist-note");
 			note.textContent = `The ${helped.length === 1 ? "line" : `${helped.length} lines`} I typed count${helped.length === 1 ? "s" : ""} as AI-typed (✦, ${100 * ASSIST_FACTOR}% each). Delete or Reset and type ${helped.length === 1 ? "it" : "them"} from memory for full marks.`;

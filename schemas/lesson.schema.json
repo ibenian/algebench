@@ -3420,7 +3420,7 @@
         "intent": {
           "type": "string",
           "pattern": "^[a-z][a-z0-9-]*$",
-          "description": "What the transformation is for. Known: optimize, simplify, refactor, generalize, alternative (each with its own label in the Derivations menu). Other kebab-case values are accepted and shown under their own name."
+          "description": "What the transformation is for. Known: optimize, simplify, refactor, generalize, alternative, fix (each with its own label in the Derivations menu). Other kebab-case values are accepted and shown under their own name."
         },
         "description": {
           "type": "string",

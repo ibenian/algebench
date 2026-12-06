@@ -3,7 +3,7 @@
  * learner's language (language.ts). In another language the assistant renders a module's lines once (the
  * `code_assist` expert's `lines` scope), and they are kept per language in localStorage; until then, and in English,
  * the English lines are said. A line may hold `{name}` placeholders, filled when said; a translation that loses one
- * is not used.
+ * is not used. The lines go to the expert in chunks under its request limit (`chunks`).
  */
 import { invokeExpert } from '/expert-client.js';
 import { getLanguage, onLanguageChange } from '/language.js';
@@ -13,6 +13,22 @@ export type Say<K extends string> = (key: K, vars?: Record<string, string>) => s
 /** Fill `{name}` placeholders. */
 export function fill(line: string, vars: Record<string, string> = {}): string {
     return line.replace(/\{(\w+)\}/g, (m, k: string) => vars[k] ?? m);
+}
+
+/** The most characters the expert takes in one request (its `request` field). */
+export const REQUEST_MAX = 600;
+
+/** `lines` in runs whose joined text (one per line) fits REQUEST_MAX, in order; a longer line goes alone. */
+export function chunks(lines: readonly string[], max = REQUEST_MAX): string[][] {
+    const out: string[][] = [];
+    let run: string[] = [], size = 0;
+    for (const line of lines) {
+        const add = (run.length ? 1 : 0) + line.length;
+        if (run.length && size + add > max) { out.push(run);run = [];size = 0; }
+        size += (run.length ? 1 : 0) + line.length;run.push(line);
+    }
+    if (run.length) out.push(run);
+    return out;
 }
 
 const placeholders = (line: string) => [...line.matchAll(/\{(\w+)\}/g)].map(m => m[1]).sort().join(',');
@@ -35,10 +51,15 @@ export function saidLines<K extends string>(store: string, lines: Record<K, stri
         } catch { /* nothing kept: ask */ }
         loading = lang;
         try {
-            const out = await invokeExpert('code_assist', {expected: '-', scope: 'lines', request: source}) as {lines?: string[]; translated?: boolean};
-            if (out.translated && usable(out.lines) && getLanguage() === lang) {
-                rendered = {lang, lines: out.lines};
-                try { localStorage.setItem(key, JSON.stringify({source, lines: out.lines})); } catch { /* not kept */ }
+            // The expert takes at most REQUEST_MAX characters a request: the lines go in chunks under it, one request each.
+            const parts = await Promise.all(chunks(keys.map(k => lines[k])).map(async chunk => {
+                const out = await invokeExpert('code_assist', {expected: '-', scope: 'lines', request: chunk.join('\n')}) as {lines?: string[]; translated?: boolean};
+                return out.translated && out.lines?.length === chunk.length ? out.lines : null;
+            }));
+            const got = parts.every(Boolean) ? parts.flat() as string[] : undefined;
+            if (usable(got) && getLanguage() === lang) {
+                rendered = {lang, lines: got};
+                try { localStorage.setItem(key, JSON.stringify({source, lines: got})); } catch { /* not kept */ }
             }
         } catch { /* the English lines stay */ } finally { if (loading === lang) loading = ''; }
     }

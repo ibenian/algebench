@@ -70,6 +70,7 @@ learner asks to optimize, simplify or refactor, then picks a target. The known i
 | `refactor` | ♻ Refactor | Same behaviour, better structure |
 | `generalize` | ⤢ Generalize | Solve a wider problem |
 | `alternative` | ⇋ Alternative | Another way to the same answer |
+| `fix` | 🛠 Fix | Same goal, without the bug (a race, a deadlock, a stale read) |
 
 The set is **open**. The schema accepts any kebab-case word, and the menu shows an unknown intent
 under its own title-cased name after the known ones (`intentInfo`). The validator only warns on
