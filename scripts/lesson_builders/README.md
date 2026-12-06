@@ -179,4 +179,7 @@ thread-aware trace the Execution tab shows (a tree per thread and the Thread Tim
 steps; locks, semaphores, read-write locks, conditions, barriers, joins and sleeps block and wake them as real ones
 would, and a run where no thread can go on ends in a recorded deadlock. The conventions it writes, and how to use it,
 are in [docs/thread-trace.md](../../docs/thread-trace.md); `test-threads/` is the worked example, one scene per concept,
-with tests that each problem happens and each fix prevents it.
+with tests that each problem happens and each fix prevents it. `protect(lock, ...names)` says what a lock guards (the app
+then shows threading indicators on those objects), a step's `reads` / `writes` record accesses, and `ragColumns(rows)`
+derives a Resource Allocation Graph's columns; `test-threads` uses all three (semaphore, deadlock, the thread-safe LRU
+cache).

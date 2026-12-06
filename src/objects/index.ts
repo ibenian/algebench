@@ -31,6 +31,7 @@ import { renderAnimatedPolygon } from '/objects/animated-polygon.js';
 import { renderAnimatedCurve } from '/objects/animated-curve.js';
 import { renderTensor } from '/objects/tensor.js';
 import { renderChart } from '/objects/chart.js';
+import { attachThreading } from '/thread-object.js';
 import type { Element } from '/types/lesson.js';
 
 /**
@@ -41,6 +42,13 @@ import type { Element } from '/types/lesson.js';
  * (`axis`, `grid`), and `null` when the type is unknown.
  */
 export function renderElement(el: Element, view: MathBoxNode) {
+    const result = renderOne(el, view);
+    // An object guarded in the scene's thread trace gets its threading badge (Vars labels get a column instead).
+    try { attachThreading(el, result); } catch (e) { console.warn('Threading badge failed:', e); }
+    return result;
+}
+
+function renderOne(el: Element, view: MathBoxNode) {
     switch (el.type) {
         case "system_dag": return renderSystemDAG(el, view);
         case 'skybox': return renderSkybox(el);

@@ -21,6 +21,7 @@ function svg<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string,
 const GLYPHS: [string, string][] = [
     ['deadlock', '☠'], ['block', '⛔'], ['wait', '⏸'], ['wake', '⏵'], ['acquire', '🔒'], ['release', '🔓'], ['notify', '🔔'],
     ['fail', '✗'], ['spawn', '✚'], ['join', '⤵'], ['exit', '✓'], ['atomic', '⚛'], ['barrier', '⫴'], ['sleep', '☾'], ['yield', '↷'],
+    ['update', '⟳'], ['write', '✎'], ['read', '◦'],
 ];
 const glyphOf = (kind: string) => GLYPHS.find(([k]) => k === kind)?.[1] ?? '•';
 const rank = (kind: string) => { const i = GLYPHS.findIndex(([k]) => k === kind);return i < 0 ? GLYPHS.length : i; };

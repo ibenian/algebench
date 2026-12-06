@@ -27,6 +27,7 @@ EXTENSION_NAMES: tuple[str, ...] = (
     "arrayAt",
     "keyIndex",
     "toFixed",
+    "threadColor",
     "concat",
     "bar",
     "dataTable",

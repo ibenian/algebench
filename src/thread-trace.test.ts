@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isThreadTrace, threadTrace, localFrame, threadLine, runningAt, stateChanges, segments, isParallel, describeFrame, describeThread, describeSync, threadIds } from '/thread-trace.js';
+import { isThreadTrace, threadTrace, localFrame, threadLine, runningAt, stateChanges, segments, isParallel, describeFrame, describeThread, describeSync, threadIds,
+    syncRelations, guardRelations, protectedNames, columnsRead } from '/thread-trace.js';
 import { execTree } from '/exec-tree.js';
 
 type Row = Record<string, unknown>;
@@ -103,4 +104,45 @@ test('names and colours come from the snapshot when given, else the id and a pal
     assert.equal(t.color('a'), '#123456');
     assert.equal(t.name('b'), 'b');
     assert.match(t.color('b'), /^#[0-9a-f]{6}$/);
+});
+
+// A lock guarding counter and the map object; a semaphore; a join.
+const GUARDED: Row[] = [
+    { thread: 'T1', line: 3, threads: { T1: { state: 'running' }, T2: { state: 'runnable' }, M: { state: 'waiting', on: 'T1' } },
+        sync: { lock: { kind: 'mutex', owner: null, waiters: [], protects: ['counter', 'cache-map'] } } },
+    { thread: 'T1', line: 4, threads: { T1: { state: 'running' }, T2: { state: 'runnable' }, M: { state: 'waiting', on: 'T1' } },
+        sync: { lock: { kind: 'mutex', owner: 'T1', waiters: [], protects: ['counter', 'cache-map'] }, pool: { kind: 'semaphore', count: 0, size: 1, holders: ['T1'], waiters: [] } } },
+    { thread: 'T2', line: 4, threads: { T1: { state: 'runnable' }, T2: { state: 'blocked', on: 'lock' }, M: { state: 'waiting', on: 'T1' } },
+        sync: { lock: { kind: 'mutex', owner: 'T1', waiters: ['T2'], protects: ['counter', 'cache-map'] } } },
+    { thread: 'T2', line: 4, threads: { T1: { state: 'done' }, T2: { state: 'running' }, M: { state: 'runnable' } },
+        sync: { lock: { kind: 'mutex', owner: 'T2', waiters: [], protects: ['counter', 'cache-map'] } } },
+];
+
+test('sync relations: who has acquired what, who waits for what (a join waits for a thread)', () => {
+    const t = threadTrace(GUARDED);
+    const said = (f: number) => syncRelations(t, f).map(r => `${r.thread} ${r.rel} ${r.sync}${r.mode ? ` (${r.mode})` : ''}`);
+    assert.deepEqual(said(0), ['M waiting T1']);
+    assert.deepEqual(said(1), ['T1 acquired lock', 'T1 acquired pool (permit)', 'M waiting T1']);
+    // Switched out, T1 still owns the lock: a context switch is no change of owner.
+    assert.deepEqual(said(2), ['T1 acquired lock', 'T2 waiting lock', 'M waiting T1']);
+    assert.equal(syncRelations(t, 2).find(r => r.sync === 'T1')!.kind, 'thread');
+    assert.deepEqual(said(3), ['T2 acquired lock']);
+});
+
+test('what a lock protects shows its relations, at any frame, seeking either way', () => {
+    const t = threadTrace(GUARDED);
+    const on = (f: number, ref: string) => guardRelations(t, f, [ref]).map(r => `${r.thread} ${r.rel}`);
+    assert.deepEqual(on(2, 'counter'), ['T1 acquired', 'T2 waiting']);
+    assert.deepEqual(on(2, 'cache-map'), ['T1 acquired', 'T2 waiting']);
+    assert.deepEqual(on(3, 'counter'), ['T2 acquired'], 'the waiting thread now holds it');
+    assert.deepEqual(on(1, 'counter'), ['T1 acquired'], 'back again: rebuilt from the frame alone');
+    assert.deepEqual(on(2, 'tmp'), [], 'not protected: nothing');
+    assert.deepEqual(on(0, 'counter'), [], 'protected, but free: nothing to show');
+    assert.deepEqual([...protectedNames(t)], ['counter', 'cache-map']);
+});
+
+test('the columns an expression reads from the playing table', () => {
+    assert.deepEqual(columnsRead("concat('counter = ', dataTable('trace', frame, 'counter'))", 'trace'), ['counter']);
+    assert.deepEqual(columnsRead("dataTable(\"trace\", frame, 'a') + dataTable('other', frame, 'b')", 'trace'), ['a']);
+    assert.deepEqual(columnsRead(undefined, 'trace'), []);
 });

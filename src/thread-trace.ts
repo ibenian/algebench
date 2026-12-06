@@ -47,6 +47,11 @@ export interface SyncObject {
     /** A semaphore's permits in all, a barrier's parties. */
     size?: number;
     value?: unknown;
+    /**
+     * What it guards, by name: a variable (a column of the trace) or a visualization object (its element id). A
+     * logical relation (threads that follow the protocol take it before touching these), not a pointer.
+     */
+    protects?: string[];
 }
 /** One thread's step at a frame. */
 export interface ThreadStep { thread: string; line: number; calls?: number[]; file?: string }
@@ -304,4 +309,64 @@ export function describeSync(trace: ThreadTrace, o: SyncObject): string {
     if (o.waiters?.length) parts.push(`${names(o.waiters)} waiting`);
     else if (o.kind === 'condition') parts.push('no one waiting');
     return parts.join(' · ');
+}
+
+/**
+ * A thread's relation to a sync object at a frame: it has `acquired` it (a lock's owner, a permit's or a read lock's
+ * holder) or is `waiting` for it (queued, blocked or waiting on it). A thread waiting for another to finish (a join)
+ * has the other thread as its object, of kind `thread`. These are synchronization relations, not execution states:
+ * a thread holding a lock may be switched out, and stays its owner.
+ */
+export type Hold = 'acquired' | 'waiting';
+export interface Relation { thread: string; sync: string; kind: string; rel: Hold; mode?: 'read' | 'write' | 'permit' }
+
+export function syncRelations(trace: ThreadTrace, frame: number): Relation[] {
+    const out: Relation[] = [];
+    const seen = new Set<string>();
+    const add = (r: Relation) => { const k = `${r.thread}|${r.sync}`;if (!seen.has(k) && trace.ids.includes(r.thread)) { seen.add(k);out.push(r); } };
+    const objects = trace.sync[frame] ?? {};
+    for (const [id, o] of Object.entries(objects)) {
+        if (o.owner) add({ thread: o.owner, sync: id, kind: o.kind, rel: 'acquired', ...(o.kind === 'rwlock' ? { mode: 'write' as const } : {}) });
+        for (const h of o.holders ?? []) add({ thread: h, sync: id, kind: o.kind, rel: 'acquired', ...(o.kind === 'rwlock' ? { mode: 'read' as const } : o.kind === 'semaphore' ? { mode: 'permit' as const } : {}) });
+    }
+    // Waiting comes after holding: a thread listed both ways (re-entering) shows as holding.
+    for (const [id, o] of Object.entries(objects)) for (const w of o.waiters ?? []) add({ thread: w, sync: id, kind: o.kind, rel: 'waiting' });
+    // A blocked or waiting thread names what it waits on, even when the row records no queue: a sync object, or a thread (join).
+    for (const id of trace.ids) {
+        const info = trace.states[frame]?.[id];
+        if (!info?.on || (info.state !== 'blocked' && info.state !== 'waiting')) continue;
+        add({ thread: id, sync: info.on, kind: objects[info.on]?.kind ?? (trace.ids.includes(info.on) ? 'thread' : 'object'), rel: 'waiting' });
+    }
+    const order = (r: Relation) => (r.rel === 'acquired' ? 0 : 1) * 1000 + trace.ids.indexOf(r.thread);
+    return out.sort((a, b) => order(a) - order(b));
+}
+
+/** The sync objects guarding something at a frame: those whose `protects` names any of `refs`. */
+export function guardsOf(trace: ThreadTrace, frame: number, refs: readonly string[]): string[] {
+    return Object.entries(trace.sync[frame] ?? {}).filter(([, o]) => o.protects?.some(p => refs.includes(p))).map(([id]) => id);
+}
+
+/** The relations on whatever guards `refs` at a frame: who has acquired it, who waits for it. */
+export function guardRelations(trace: ThreadTrace, frame: number, refs: readonly string[]): Relation[] {
+    const guards = new Set(guardsOf(trace, frame, refs));
+    return guards.size ? syncRelations(trace, frame).filter(r => guards.has(r.sync)) : [];
+}
+
+/** Every name any sync object protects anywhere in the run: what may show threading at all (fixed for the run). */
+const protectedCache = new WeakMap<ThreadTrace, Set<string>>();
+export function protectedNames(trace: ThreadTrace): Set<string> {
+    let out = protectedCache.get(trace);
+    if (out) return out;
+    out = new Set<string>();
+    for (const objects of trace.sync) for (const o of Object.values(objects)) o.protects?.forEach(p => out!.add(p));
+    protectedCache.set(trace, out);
+    return out;
+}
+
+/** The columns of `table` an expression reads at the playing frame: `dataTable('trace', frame, 'counter')` → counter. */
+export function columnsRead(expr: string | undefined, table: string): string[] {
+    if (!expr) return [];
+    const esc = table.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = new RegExp(`dataTable\\(\\s*['"]${esc}['"]\\s*,\\s*frame\\s*,\\s*['"]([^'"]+)['"]`, 'g');
+    return [...expr.matchAll(re)].map(m => m[1]!);
 }

@@ -21,6 +21,12 @@ export interface Step {
     do?: () => unknown;
     op?: Op;
     on?: string;
+    /**
+     * What it touches, by name (a trace column or an element id), recorded as `read` / `write` events when it
+     * executes: the app and lessons may show the access. An `atomic` step records an `update` of its `on`.
+     */
+    reads?: string[];
+    writes?: string[];
     /** A sleep's length, in frames. */
     frames?: number;
     /** The call sites waiting to return (for code with calls inside the thread). */
@@ -30,7 +36,7 @@ export type Program = (self: ThreadHandle) => Generator<Step, void, unknown>;
 export interface ThreadHandle { id: string; vars: Json }
 
 interface Sync { kind: string; label?: string; owner?: string | null; holders?: string[]; waiters: string[]; count?: number; size?: number;
-    lock?: string; writer?: string | null; readers?: string[]; prefer?: 'readers' | 'writers'; value?: unknown }
+    lock?: string; writer?: string | null; readers?: string[]; prefer?: 'readers' | 'writers'; value?: unknown; protects?: string[] }
 interface Thread { id: string; name?: string; state: ThreadState; reason?: string; on?: string; vars: Json; gen: Generator<Step, void, unknown>;
     next: Step | null; pending: Step | null; joiners: string[]; wakeAt?: number }
 
@@ -58,6 +64,17 @@ export class Scheduler {
     barrier(id: string, parties: number, label?: string) { this.objects.set(id, { kind: 'barrier', label, count: 0, size: parties, waiters: [] });return id; }
     /** A shared variable shown with the sync objects (an atomic, a volatile flag): its value is read from mem. */
     variable(id: string, kind: 'atomic' | 'variable' = 'atomic', label?: string) { this.objects.set(id, { kind, label, waiters: [] });return id; }
+
+    /**
+     * Names what a sync object guards: variables (trace columns) or visualization objects (element ids). Recorded in
+     * every frame's `sync`, so the app marks those variables and objects with who has acquired it and who waits.
+     */
+    protect(id: string, ...names: string[]) {
+        const o = this.objects.get(id);
+        if (!o) throw new Error(`no sync object ${id}`);
+        o.protects = [...new Set([...(o.protects ?? []), ...names])];
+        return id;
+    }
 
     /** A thread: started at once unless `started` is false (then a `start` step by another thread starts it). */
     thread(id: string, program: Program, opts: { name?: string; started?: boolean; vars?: Json } = {}) {
@@ -196,6 +213,9 @@ export class Scheduler {
             if (!r.ok && s.op !== 'sleep') return s;
             result = r.result;
         } else result = s.do?.();
+        for (const o of s.reads ?? []) this.event('read', id, o);
+        for (const o of s.writes ?? []) this.event('write', id, o);
+        if (s.op === 'atomic') this.event('update', id, s.on);
         const after = t.gen.next(result);
         t.next = after.done ? null : after.value;
         if (!t.next) {
@@ -235,7 +255,7 @@ export class Scheduler {
         const [main, ...rest] = steps;
         // What the steps say; failing that, what happened (the events), so no frame goes without words.
         const said = [...steps.map(({ s }) => s.text).filter(Boolean), note].filter(Boolean);
-        const message = (said.length ? said : this.events.map(e => `${e.text ?? e.kind}.`)).join(' ');
+        const message = (said.length ? said : this.events.filter(e => e.text).map(e => `${e.text}.`)).join(' ');
         this.record(main ? { thread: main.id, line: main.s.line, ...(main.s.calls ? { calls: main.s.calls } : {}) } : { line: 0 },
             rest.map(({ id, s }) => ({ thread: id, line: s.line, ...(s.calls ? { calls: s.calls } : {}) })), message);
     }
@@ -246,7 +266,7 @@ export class Scheduler {
             ...(t.name ? { name: t.name } : {}), vars: structuredClone(t.vars) };
         const sync: Json = {};
         for (const [id, o] of this.objects) {
-            const out: Json = { kind: o.kind, ...(o.label ? { label: o.label } : {}) };
+            const out: Json = { kind: o.kind, ...(o.label ? { label: o.label } : {}), ...(o.protects ? { protects: [...o.protects] } : {}) };
             if (o.kind === 'mutex') out.owner = o.owner ?? null;
             if (o.kind === 'semaphore') { out.count = o.count;out.size = o.size;out.holders = [...o.holders!]; }
             if (o.kind === 'rwlock') { out.owner = o.writer ?? null;out.holders = [...o.readers!]; }
@@ -312,3 +332,77 @@ export class Scheduler {
 
 /** A plain step: a line and what it does. */
 export const at = (line: number, text?: string, fn?: () => unknown): Step => ({ line, ...(text ? { text } : {}), ...(fn ? { do: fn } : {}) });
+
+/**
+ * Resource Allocation Graph columns for a recorded run, to draw with an ordinary `graph` element (docs/thread-trace.md,
+ * "Resource Allocation Graph"). Every thread, every lock (mutex, read-write lock, semaphore) and every name the locks
+ * protect is a node in every frame, laid out in three columns (threads, locks, resources), so nothing jumps.
+ *
+ * Per row, each a list by node: `rag_ids`, `rag_kind` (thread · mutex · rwlock · semaphore · resource), `rag_text`,
+ * `rag_of` (whose colour: the thread itself; a lock's owner, '' when free; '' for a semaphore and a resource, which no
+ * one owns), `rag_x`, `rag_y`, and the edges, each a list of node indexes:
+ * `rag_alloc` (lock → each thread it is allocated to: an owner, a reader, a permit holder),
+ * `rag_wait` (thread → the lock it waits for, or the thread it waits to finish), `rag_protects` (lock → what it guards);
+ * each node's list is padded with -1 (no edge) to one width.
+ * The rows are derived from the snapshots alone, so seeking anywhere draws the graph as it was.
+ */
+export function ragColumns(rows: Json[], layout: { x?: [number, number, number]; top?: number; gap?: number } = {}): Json[] {
+    const [xt, xl, xr] = layout.x ?? [-3, 0, 3];
+    const top = layout.top ?? 0, gap = layout.gap ?? 1;
+    const threads: string[] = [], locks: string[] = [], kinds = new Map<string, string>(), resources: string[] = [];
+    const add = (list: string[], id: string) => { if (!list.includes(id)) list.push(id); };
+    for (const r of rows) {
+        for (const id of Object.keys((r.threads ?? {}) as Json)) add(threads, id);
+        for (const [id, o] of Object.entries((r.sync ?? {}) as Record<string, Json>)) {
+            if (!['mutex', 'rwlock', 'semaphore'].includes(String(o.kind))) continue;
+            add(locks, id);kinds.set(id, String(o.kind));
+            for (const p of (o.protects as string[] | undefined) ?? []) add(resources, p);
+        }
+    }
+    const ids = [...threads, ...locks, ...resources];
+    const index = (id: string) => ids.indexOf(id);
+    const kindOf = (id: string) => threads.includes(id) ? 'thread' : kinds.get(id) ?? 'resource';
+    // Each column centred on `top`, first at the top.
+    const column = (list: string[], x: number) => list.map((_, k) => ({ x, y: top + ((list.length - 1) / 2 - k) * gap }));
+    const at = [...column(threads, xt), ...column(locks, xl), ...column(resources, xr)];
+    const out = rows.map(r => {
+        const sync = (r.sync ?? {}) as Record<string, Json>;
+        const snap = (r.threads ?? {}) as Record<string, Json>;
+        const holders = (id: string): string[] => {
+            const o = sync[id];
+            if (!o) return [];
+            return [...new Set([...(o.owner ? [String(o.owner)] : []), ...((o.holders as string[] | undefined) ?? [])])];
+        };
+        const text = ids.map(id => {
+            const k = kindOf(id), o = sync[id];
+            if (k === 'semaphore' && o) return `${String(o.label ?? id)} ${String(o.count)}/${String(o.size)}`;
+            if (k === 'mutex' || k === 'rwlock') return `🔒 ${String(o?.label ?? id)}`;
+            if (k === 'thread') return String((snap[id]?.name as string | undefined) ?? id);
+            return id;
+        });
+        const of = ids.map(id => {
+            const k = kindOf(id);
+            if (k === 'thread') return id;
+            if (k === 'mutex') return String(sync[id]?.owner ?? '');
+            if (k === 'rwlock') return String(sync[id]?.owner ?? ((sync[id]?.holders as string[] | undefined)?.length === 1 ? (sync[id]!.holders as string[])[0] : ''));
+            return '';
+        });
+        const alloc = ids.map(id => (kindOf(id) === 'thread' || kindOf(id) === 'resource' ? [] : holders(id).map(index)));
+        const wait = ids.map(id => {
+            const t = snap[id];
+            if (kindOf(id) !== 'thread' || !t || !['blocked', 'waiting'].includes(String(t.state)) || !t.on) return [];
+            const j = index(String(t.on));
+            return j < 0 ? [] : [j];
+        });
+        const protects = ids.map(id => ((sync[id]?.protects as string[] | undefined) ?? []).map(index).filter(j => j >= 0));
+        return { ...r, rag_ids: ids, rag_kind: ids.map(kindOf), rag_text: text, rag_of: of, rag_x: at.map(p => p.x), rag_y: at.map(p => p.y),
+            rag_alloc: alloc, rag_wait: wait, rag_protects: protects };
+    });
+    // Edge lists as a table, one row per node padded with -1 to one width for the whole run: a binding reads a node's
+    // targets as a row, dataTable('trace', frame, 'rag_alloc')[idx + 1, :] (math.js indexes a rectangular table only).
+    for (const key of ['rag_alloc', 'rag_wait', 'rag_protects']) {
+        const width = Math.max(1, ...out.flatMap(r => (r[key] as number[][]).map(l => l.length)));
+        for (const r of out) r[key] = (r[key] as number[][]).map(l => [...l, ...Array(width - l.length).fill(-1)]);
+    }
+    return out;
+}

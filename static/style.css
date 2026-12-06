@@ -5795,6 +5795,43 @@ html[data-theme*="light"] .plan-panel { --plan-done: #2f8a55; }
 .code-thread-mark[data-state="running"] { color: #111; background: var(--thread); border-color: transparent; }
 .code-thread-mark:is([data-state="blocked"], [data-state="waiting"]) { border-style: dashed; border-color: var(--state-color); }
 .code-line.thread-running, .code-line.execution-line.thread-running { border-left-color: var(--thread); background: color-mix(in srgb, var(--thread) 13%, transparent); }
+
+/* The standard threading indicator (thread-indicator.ts): a thread's relation to a sync object, in its colour. A
+   filled circle has acquired it; a hollow one waits for it. Same look on every object that shows threading. */
+.thread-ind { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; font: 10px/1.4 ui-monospace, monospace; color: var(--text-color); }
+.thread-ind-dot { width: 8px; height: 8px; border-radius: 50%; box-sizing: border-box; border: 2px solid var(--thread); background: var(--thread); transition: background-color .35s ease; }
+.thread-ind[data-rel="waiting"] .thread-ind-dot { background: transparent; }
+.thread-ind-name { color: var(--thread); font-weight: 600; }
+.thread-ind-pill { padding: 0 5px; border-radius: 7px; font-size: 9.5px; border: 1px solid color-mix(in srgb, var(--thread) 60%, transparent); transition: background-color .35s ease, color .35s ease; }
+.thread-ind[data-rel="acquired"] .thread-ind-pill { background: var(--thread); color: #111; border-color: transparent; }
+.thread-ind[data-rel="waiting"] .thread-ind-pill { border-style: dashed; color: var(--thread); background: transparent; }
+.thread-ind[data-rel="free"] { --thread: #8a94a3; opacity: .85; }
+.thread-ind[data-rel="free"] .thread-ind-dot { background: transparent; }
+.thread-ind[data-rel="free"] .thread-ind-name { color: inherit; font-weight: 500; }
+.thread-ind[data-rel="free"] .thread-ind-pill { color: var(--thread); background: transparent; }
+@media (prefers-reduced-motion: reduce) { .thread-ind-dot, .thread-ind-pill { transition: none; } }
+/* A change of relation (waiting → acquired) flashes the indicator once, besides filling its circle. */
+.thread-ind.changed .thread-ind-dot { animation: thread-ind-take .6s ease-out; }
+@keyframes thread-ind-take { 0% { box-shadow: 0 0 0 0 var(--thread); transform: scale(1.5); } 100% { box-shadow: 0 0 0 6px transparent; transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .thread-ind.changed .thread-ind-dot { animation: none; } }
+/* Vars/Labels: the Threading column, left of the values, one fixed width so the rows align; a cell stacks its relations. */
+.annotation-thread-cell { display: inline-flex; flex-direction: column; gap: 1px; vertical-align: top; box-sizing: border-box; width: 12.5em; min-height: 1.2em;
+    margin-right: 8px; padding-right: 6px; border-right: 1px solid #edf4ff33; font-size: .8em; line-height: 1.5; text-shadow: none; }
+.annotation-thread-cell .thread-ind { font-size: 1em; }
+.annotation-thread-cell .thread-ind-pill { font-size: .92em; }
+.annotation-measure-threaded { padding-left: calc(12.5em * .8 + 14px); }
+.annotation-thread-toggle { margin-right: 4px; }
+.annotation-thread-toggle[aria-pressed="true"] { background: #edf4ff33; border-color: #edf4ffaa; }
+/* Other objects: a compact badge whose bottom-left sits just above the object's top-left corner. */
+.thread-object-label { font-size: calc(13px * var(--label-scale, 1)); text-shadow: none; }
+.thread-object { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 2px; transform: translate(50%, calc(-50% - 1.9em)); padding: 2px 5px; border-radius: 7px;
+    background: color-mix(in srgb, var(--panel-bg) 88%, transparent); border: 1px solid var(--border-color); }
+.thread-object:not(.on) { padding: 0; border: 0; background: transparent; }
+.thread-object-toggle { pointer-events: auto; cursor: pointer; border: 1px solid var(--border-color); border-radius: 5px; background: var(--panel-bg); color: var(--text-color); font: 11px ui-monospace, monospace; padding: 1px 5px; }
+.thread-object-toggle[aria-pressed="true"] { border-color: var(--accent-color); }
+.thread-object-inds { display: flex; flex-direction: column; gap: 1px; }
+.thread-object-inds:empty { display: none; }
+.thread-object-inds .thread-ind { font-size: 11px; }
 .exec-tree-scroll.panning { cursor: grabbing; }
 .exec-tree-scroll.scrubbing, .exec-tree-scroll.scrubbing .exec-tree-node { cursor: ew-resize; }
 /* While a loop is held and slid: which iteration the run is at. */
@@ -6124,6 +6161,35 @@ html[data-theme*="light"] .plan-panel { --plan-done: #2f8a55; }
 }
 #state-player input { flex: 1; min-width: 30px; accent-color: var(--accent-color); cursor: pointer; }
 #state-player input:disabled { cursor: default; }
+/* A run of several threads: the track over a strip of who steps at each frame, and who owns the frame shown. */
+#state-player .state-player-track { flex: 1; min-width: 30px; display: flex; flex-direction: column; justify-content: center; }
+#state-player .state-player-track input { flex: none; width: 100%; margin: 0; }
+#state-player .state-player-threads { position: relative; height: 5px; margin-top: 2px; overflow: hidden; border-radius: 2px; }
+#state-player .state-player-threads[hidden] { display: none; }
+#state-player .state-player-seg { position: absolute; top: 0; bottom: 0; opacity: .85; }
+#state-player .state-player-seg.switch { box-shadow: inset 2px 0 0 var(--panel-bg); }
+#state-player .state-player-thread { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; font-size: 12px; }
+#state-player .state-player-thread[hidden] { display: none; }
+/* Fixed sizes: the pill and the dots' slot keep their width from frame to frame, so nothing beside them jitters. */
+#state-player .state-player-others { display: inline-flex; align-items: center; gap: 3px; }
+/* As wide as the run's longest thread name needs (--owner-ch, set per run), the same for every thread. */
+#state-player .state-player-owner { box-sizing: border-box; width: calc(var(--owner-ch, 2) * 1ch + 30px); justify-content: flex-start; font-family: ui-monospace, monospace; overflow: hidden; white-space: nowrap;
+    display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px 1px 5px; border-radius: 9px;
+    border: 1px solid var(--thread); background: color-mix(in srgb, var(--thread) 18%, transparent); color: var(--thread); }
+#state-player .state-player-owner::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--thread); }
+#state-player .state-player-owner b { overflow: hidden; text-overflow: ellipsis; }
+#state-player .state-player-owner.idle { --thread: #8a94a3; opacity: .8; }
+#state-player .state-player-owner.idle::before { background: transparent; border: 1.5px solid var(--thread); width: 5px; height: 5px; }
+#state-player .state-player-owner.switched { animation: thread-switch-pulse .6s ease-out; }
+@keyframes thread-switch-pulse {
+    0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--thread) 70%, transparent); transform: scale(1.12); }
+    100% { box-shadow: 0 0 0 7px transparent; transform: scale(1); }
+}
+#state-player .state-player-other { flex: none; box-sizing: content-box; width: 6px; height: 6px; border-radius: 50%; border: 1.5px solid var(--thread); }
+#state-player .state-player-other[data-state="running"] { background: var(--thread); }
+#state-player .state-player-other[data-state="blocked"] { box-shadow: 0 0 0 1.5px #e05a5a; }
+#state-player .state-player-other[data-state="waiting"] { box-shadow: 0 0 0 1.5px #e0b84f; }
+@media (prefers-reduced-motion: reduce) { #state-player .state-player-owner.switched { animation: none; outline: 2px solid var(--thread); } }
 #state-player output { white-space: nowrap; font: 12px ui-monospace, monospace; }
 @media (max-width: 750px) { #state-player { bottom: 58px; width: calc(100% - 50px); } }
 /* Reserve the left corner for the existing lesson-section navigation. */

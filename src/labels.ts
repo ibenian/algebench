@@ -11,6 +11,7 @@ import { state } from '/state.js';
 import { wireRowHover, updateLabelWire } from '/label-wire.js';
 import { wireRowTooltip, refreshLabelTooltip } from '/label-tooltip.js';
 import { CODE_ICON } from '/icons.js';
+import { threadingOn, setThreadingOn } from '/thread-context.js';
 import { paintCellLinks } from '/cell-links.js';
 import { dataToWorld, worldToData, currentDataOffset, withDataOffset } from '/coords.js';
 import { pointOf } from '/code-locate-link.js';
@@ -414,6 +415,10 @@ export interface Label3D {
         /** The source line behind the value (resolved codeRef); its row offers a </> button. */
         code?: {fileId: string; path: string; line: number} | null;
         startDrag?: (event:PointerEvent, members?:Label3D[])=>void;
+        /** Threading for an expression label guarded in the scene's thread trace (thread-object.ts): its Threading
+         *  cell (kept across rebuilds so indicators transition), the toggle key, the author's initial state, and
+         *  whether the run playing now guards it. */
+        threading?: {cell: HTMLElement; key: string; initial?: boolean; active: boolean};
     };
     annotationHidden?: boolean;
     annotationAnchor?: {x:number; y:number};
@@ -679,6 +684,11 @@ export function updateLabels(): void {
 /** Group only annotation objects. Expressions are evaluated by bindings, never here.
  * Intrinsic measurement nodes keep collision geometry independent of merged content. */
 let annotationLayoutKey = "";
+/** A label's threading in the layout keys: whether the run guards it now, and whether its column is on. */
+function threadState(l: Label3D): number {
+    const t = l.annotation?.threading;
+    return !t?.active ? 0 : threadingOn(t.key, t.initial) ? 2 : 1;
+}
 function groupAnnotations(scale: number): void {
     const labels = labelsState.labels.filter(l => l.annotation && l.visible && l.el.style.display !== 'none');
     const boxes = labels.map(l => {
@@ -688,7 +698,7 @@ function groupAnnotations(scale: number): void {
         }
         return {text:a.text, index:a.index, kind:a.kind, coordinateMode:l.annotationCoordinateMode ?? 'world', detached:!!l.annotationDragging && !l.annotationDocked, x:l.screenX!, y:l.screenY! + (l.cellAttachment?.edge === 'top' ? -(a.height + 11)/2 : a.kind === 'marker' ? -38 : 0), width:a.width, height:a.height};
     });
-    const key = JSON.stringify(boxes.map((b,i) => [labels[i]!.seq, labels[i]!.annotationOrder, b.coordinateMode, b.detached, Math.round(b.x*10), Math.round(b.y*10), b.width, b.height, b.text, b.index, !!labels[i]!.annotation!.highlighted, labels[i]!.annotation!.code?.line ?? 0]));
+    const key = JSON.stringify(boxes.map((b,i) => [labels[i]!.seq, labels[i]!.annotationOrder, b.coordinateMode, b.detached, Math.round(b.x*10), Math.round(b.y*10), b.width, b.height, b.text, b.index, !!labels[i]!.annotation!.highlighted, labels[i]!.annotation!.code?.line ?? 0, threadState(labels[i]!)]));
     if (key === annotationLayoutKey) return;
     annotationLayoutKey = key;
     for (const l of labelsState.labels) { l.annotationHidden = false; l.annotationAnchor = undefined; }
@@ -699,10 +709,19 @@ function groupAnnotations(scale: number): void {
         const members = group.map(i => boxes[i]!);
         if (a.kind === 'label') leader.annotationAnchor = annotationGroupAnchor(members);
         const rows = annotationRows(members);
-        const signature = JSON.stringify([rows, group.map(i => [labels[i]!.seq, labels[i]!.annotationCoordinateMode ?? 'world', !!labels[i]!.annotation!.highlighted, labels[i]!.annotation!.code?.line ?? 0])]);
+        const signature = JSON.stringify([rows, group.map(i => [labels[i]!.seq, labels[i]!.annotationCoordinateMode ?? 'world', !!labels[i]!.annotation!.highlighted, labels[i]!.annotation!.code?.line ?? 0, threadState(labels[i]!)])]);
+        // The box's Threading column: offered when the run playing guards any of its rows; on as its rows' toggle says.
+        const threaded = a.kind === 'label' ? group.map(i => labels[i]!).filter(l => l.annotation!.threading?.active) : [];
+        const threadsOn = threaded.some(l => threadingOn(l.annotation!.threading!.key, l.annotation!.threading!.initial));
         if (signature !== a.rendered) {
             a.badge.replaceChildren(...rows.map((text, rowIndex) => {
                 const row = document.createElement('span'); row.className = 'annotation-row'; row.textContent = text;
+                // Threading column first, aligned (a fixed width), empty for a row nothing guards.
+                if (threadsOn) {
+                    const own = labels[group[rowIndex]!]!.annotation!.threading;
+                    const cell = own?.active ? own.cell : Object.assign(document.createElement('span'), {className: 'annotation-thread-cell'});
+                    row.prepend(cell);
+                }
                 bindSymbolRow(row, text, a.kind === 'label' ? labels[group[rowIndex]!]!.annotation!.code : null);
                 if (a.kind === 'label') {
                     if (labels[group[rowIndex]!]!.annotation!.highlighted) row.classList.add('annotation-row-highlight');
@@ -772,8 +791,22 @@ function groupAnnotations(scale: number): void {
                 mode.addEventListener('pointerdown', event => { event.stopPropagation(); });
                 mode.addEventListener('click', event => { event.stopPropagation(); toggleExpressionLabelMode(members[0]!, members); updateMode(); });
                 header.append(mode);
+                if (threaded.length) {
+                    const threads = document.createElement('button');
+                    threads.className = 'annotation-mode-toggle annotation-thread-toggle'; threads.type = 'button';
+                    threads.textContent = 'Threads'; threads.setAttribute('aria-pressed', String(threadsOn));
+                    threads.title = threadsOn ? 'Hide the Threading column' : 'Show a Threading column: which thread has acquired what guards each value, and who waits';
+                    threads.addEventListener('pointerdown', event => { event.stopPropagation(); });
+                    threads.addEventListener('click', event => {
+                        event.stopPropagation();
+                        for (const l of threaded) { setThreadingOn(l.annotation!.threading!.key, !threadsOn); l.annotation!.measure.classList.toggle('annotation-measure-threaded', !threadsOn); l.annotation!.scale = null; }
+                        annotationLayoutKey = '';
+                    });
+                    header.append(threads);
+                }
                 a.badge.prepend(header);
             }
+            a.badge.classList.toggle('annotation-threaded', threadsOn);
             leader.el.setAttribute('aria-label', rows.join('; '));
             a.rendered = signature; leader.boxW = null; leader.boxH = null;
         }

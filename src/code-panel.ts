@@ -12,8 +12,9 @@ import { setCodeFocus } from '/code-focus.js';
 import { mergeRanges, inRanges, toggleRanges, rangesLabel, rangesText, type LineRange } from '/code-line-ranges.js';
 import { execTree, nodeLines, nodePath, treeSize } from '/exec-tree.js';
 import { drawExecTree, execTreeModeButtons } from '/exec-tree-view.js';
-import { isThreadTrace, threadTrace, localFrame, threadLine, threadDetail, stateWord, runningAt, isParallel, type ThreadTrace } from '/thread-trace.js';
+import { isThreadTrace, localFrame, threadLine, threadDetail, stateWord, runningAt, isParallel, type ThreadTrace } from '/thread-trace.js';
 import { threadTimeline, type ThreadTimeline } from '/thread-timeline.js';
+import { threadTraceOf } from '/thread-context.js';
 import { discloseStructure, renderStructure as drawDiagram } from '/structure/view.js';
 import type { Rendered as DrawnDiagram } from '/structure/view.js';
 import { enableStructureAsk } from '/structure/ask.js';
@@ -990,7 +991,7 @@ export function setupCodePanel(): void {
     function threadsNow():ThreadTrace|null {
         const {rows,callsColumn}=currentTrace();
         if(!rows||!isThreadTrace(rows))return null;
-        if(threadsOf?.rows!==rows)threadsOf={rows,trace:threadTrace(rows,'line',callsColumn)};
+        if(threadsOf?.rows!==rows)threadsOf={rows,trace:threadTraceOf(rows,callsColumn)};
         return threadsOf.trace;
     }
     function frameNow(){let frame=0;try{frame=Number(evaluate('frame'));}catch{/* no frame slider: the start */}return Number.isFinite(frame)?frame:0;}

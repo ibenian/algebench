@@ -18,6 +18,10 @@ export interface Scenario {
     /** The shared variables shown as labels: column name → caption. */
     shows: Record<string, string>;
     rows: Json[];
+    /** Other scene objects (arrays, maps, lists, graphs) bound to the run's columns. */
+    objects?: Json[];
+    /** Draw a Resource Allocation Graph of the run (threads, locks, what they guard), laid out as given. */
+    rag?: { x?: [number, number, number]; top?: number; gap?: number };
 }
 
 /** The 1-based line holding `text` (the nth such line). */
@@ -76,6 +80,7 @@ function lifecycle(): Scenario {
         description: 'A thread is made (new), started (runnable), scheduled (running) and finishes (done). main waits for both with join.',
         prompt: 'Walk the learner through the states of a thread: new, runnable, running, waiting (main in join), done. Ask them at each switch which threads exist and which one runs.',
         file: { id: 'threads-lifecycle', path: 'threads/lifecycle.py', source }, shows: {}, rows: s.run(['main', 'main', 'main', 'main', 'A', 'A', 'main'], 2),
+        rag: { x: [-3, 0, 3], top: -1.8, gap: 0.85 },
     };
 }
 
@@ -134,9 +139,9 @@ function racer(mem: Json, L: (t: string) => number, lock?: { acquire: number; re
         for (let k = 0; k < 2; k++) {
             yield at(L('for _ in'), `iteration ${k + 1}.`);
             if (lock) yield { line: lock.acquire, op: 'lock', on: lock.id, text: 'Take the lock before touching counter.' } as Step;
-            const tmp = (yield at(L('tmp = counter'), undefined, () => (self.vars.tmp = mem.counter as number))) as number;
+            const tmp = (yield { ...at(L('tmp = counter'), undefined, () => (self.vars.tmp = mem.counter as number)), reads: ['counter'] }) as number;
             yield at(L('tmp = tmp + 1'), `tmp = ${tmp + 1} (counter in memory: ${'{c}'}).`, () => { self.vars.tmp = tmp + 1; });
-            yield at(L('counter = tmp'), `Writes counter = ${tmp + 1}.`, () => { mem.counter = tmp + 1;self.vars.done = (self.vars.done as number) + 1; });
+            yield { ...at(L('counter = tmp'), `Writes counter = ${tmp + 1}.`, () => { mem.counter = tmp + 1;self.vars.done = (self.vars.done as number) + 1; }), writes: ['counter'] };
             if (lock) yield { line: lock.release, op: 'unlock', on: lock.id, text: 'Let the lock go.' } as Step;
         }
     };
@@ -178,7 +183,7 @@ function mutexFix(): Scenario {
     const L = (t: string) => lineOf(MUTEX, t);
     const mem: Json = { counter: 0 };
     const s = new Scheduler(mem);
-    s.mutex('lock');
+    s.mutex('lock');s.protect('lock', 'counter');
     const lock = { acquire: L('lock.acquire()'), release: L('lock.release()'), id: 'lock' };
     s.thread('T1', racer(mem, L, lock));s.thread('T2', racer(mem, L, lock));
     // The same switch as the race: T1 is switched out inside the critical section, and T2 must wait for the lock.
@@ -228,13 +233,16 @@ const SEM = code(
     '    pool.release()      # give it back');
 function semaphore(): Scenario {
     const L = (t: string) => lineOf(SEM, t);
-    const s = new Scheduler();
-    s.semaphore('pool', 2, 'pool');
+    // The two connections: which request is using each (— for free).
+    const mem: Json = { connections: ['—', '—'] };
+    const s = new Scheduler(mem);
+    s.semaphore('pool', 2, 'pool');s.protect('pool', 'connections');
+    const conns = () => mem.connections as string[];
     const handle = (name: string) => function* (self: { vars: Json }) {
         self.vars.request = name;
         yield { line: L('pool.acquire()'), op: 'acquire', on: 'pool' } as Step;
-        yield at(L('rows = query'), `${name} queries on its connection.`);
-        yield at(L('send(rows)'), `${name} sends the rows.`);
+        yield { ...at(L('rows = query'), `${name} queries on a free connection.`, () => { const c = [...conns()];c[c.indexOf('—')] = name;mem.connections = c; }), writes: ['connections'] };
+        yield { ...at(L('send(rows)'), `${name} sends the rows and is done with its connection.`, () => { mem.connections = conns().map(c => c === name ? '—' : c); }), writes: ['connections'] };
         yield { line: L('pool.release()'), op: 'release', on: 'pool' } as Step;
     };
     for (const id of ['R1', 'R2', 'R3']) s.thread(id, handle(id));
@@ -243,6 +251,9 @@ function semaphore(): Scenario {
         description: 'A semaphore counts permits. Two requests take the two connections; the third blocks at acquire until one is given back.',
         prompt: 'Ask how a semaphore differs from a lock: it lets up to N in, not one, and any thread may release. Have the learner predict which frame R3 gets in.',
         file: { id: 'threads-semaphore', path: 'threads/semaphore.py', source: SEM }, shows: {}, rows: s.run(['R1', 'R2', 'R3', 'R1', 'R2', 'R1', 'R1'], 1),
+        objects: [{ id: 'connections', type: 'array', itemType: 'text', label: 'connections', origin: [-1.2, 1.4, 0], cellSize: 1.2, fontSize: 15, indexFontSize: 11,
+            axisLabels: 'plane', threading: true, lengthExpr: '2', valueExpr: "arrayAt(dataTable('trace', frame, 'connections'), idx)" }],
+        rag: { x: [-4, 0, 4], top: -1.6, gap: 0.85 },
     };
 }
 
@@ -264,15 +275,15 @@ function rwlock(): Scenario {
     const L = (t: string) => lineOf(RW, t);
     const mem: Json = { mode: 'fast' };
     const s = new Scheduler(mem, 2);
-    s.rwlock('rw', 'readers');
+    s.rwlock('rw', 'readers');s.protect('rw', 'mode');
     const reader = function* (self: { vars: Json }) {
         yield { line: L('rw.acquire_read()'), op: 'readLock', on: 'rw' } as Step;
-        yield at(L("value = config"), undefined, () => { self.vars.value = mem.mode; });
+        yield { ...at(L("value = config"), undefined, () => { self.vars.value = mem.mode; }), reads: ['mode'] };
         yield { line: L('rw.release_read()'), op: 'readUnlock', on: 'rw' } as Step;
     };
     const writer = function* () {
         yield { line: L('rw.acquire_write()'), op: 'writeLock', on: 'rw' } as Step;
-        yield at(L("config['mode'] ="), "W sets mode = 'safe'.", () => { mem.mode = 'safe'; });
+        yield { ...at(L("config['mode'] ="), "W sets mode = 'safe'.", () => { mem.mode = 'safe'; }), writes: ['mode'] };
         yield { line: L('rw.release_write()'), op: 'writeUnlock', on: 'rw' } as Step;
     };
     s.thread('R1', reader);s.thread('R2', reader);s.thread('W', writer);
@@ -393,7 +404,7 @@ function condition(): Scenario {
     const L = (t: string, n = 1) => lineOf(COND, t, n);
     const mem: Json = { items: [] };
     const s = new Scheduler(mem);
-    s.mutex('lock');s.condition('ready', 'lock');
+    s.mutex('lock');s.condition('ready', 'lock');s.protect('lock', 'items');
     s.thread('C', function* (self) {
         yield { line: L('lock.acquire()'), op: 'lock', on: 'lock' } as Step;
         for (;;) {
@@ -401,13 +412,13 @@ function condition(): Scenario {
             if (!empty) break;
             yield { line: L('ready.wait()'), op: 'wait', on: 'ready', text: 'Nothing yet: C waits on ready, off the CPU.' } as Step;
         }
-        yield at(L('item = items.pop'), 'C takes the job.', () => { self.vars.item = (mem.items as string[]).shift(); });
+        yield { ...at(L('item = items.pop'), 'C takes the job.', () => { self.vars.item = (mem.items as string[]).shift(); }), writes: ['items'] };
         yield { line: L('lock.release()'), op: 'unlock', on: 'lock' } as Step;
     });
     s.thread('P', function* () {
         for (let k = 0; k < 3; k++) { yield at(L('for step in')); yield at(L('work()'), `P works (${k + 1} of 3).`); }
         yield { line: L('lock.acquire()', 2), op: 'lock', on: 'lock' } as Step;
-        yield at(L("items.append('job')"), 'P adds the job.', () => { (mem.items as string[]).push('job'); });
+        yield { ...at(L("items.append('job')"), 'P adds the job.', () => { (mem.items as string[]).push('job'); }), writes: ['items'] };
         yield { line: L('ready.notify()'), op: 'notify', on: 'ready' } as Step;
         yield { line: L('lock.release()', 2), op: 'unlock', on: 'lock' } as Step;
     });
@@ -422,8 +433,8 @@ function condition(): Scenario {
 
 // ── Deadlock ─────────────────────────────────────────────────────────────
 const DEAD = (fixed: boolean) => code(
-    'a = threading.Lock()',
-    'b = threading.Lock()',
+    'a = threading.Lock()   # guards src',
+    'b = threading.Lock()   # guards dst',
     '',
     'def task1():',
     '    a.acquire()',
@@ -439,12 +450,13 @@ const DEAD = (fixed: boolean) => code(
 function deadlock(fixed: boolean): Scenario {
     const source = DEAD(fixed);
     const L = (t: string, n = 1) => lineOf(source, t, n);
-    const s = new Scheduler();
-    s.mutex('a');s.mutex('b');
+    const mem: Json = { src: 100, dst: 0 };
+    const s = new Scheduler(mem);
+    s.mutex('a');s.mutex('b');s.protect('a', 'src');s.protect('b', 'dst');
     const task = (first: string, second: string, n: number) => function* () {
         yield { line: L(`${first}.acquire()`, n), op: 'lock', on: first } as Step;
         yield { line: L(`${second}.acquire()`, n), op: 'lock', on: second } as Step;
-        yield at(L('move()', n), 'Holds both: moves.');
+        yield { ...at(L('move()', n), 'Holds both: moves 10 from src to dst.', () => { mem.src = (mem.src as number) - 10;mem.dst = (mem.dst as number) + 10; }), writes: ['src', 'dst'] };
         yield { line: L(`${second}.release()`, n), op: 'unlock', on: second } as Step;
         yield { line: L(`${first}.release()`, n), op: 'unlock', on: first } as Step;
     };
@@ -459,8 +471,8 @@ function deadlock(fixed: boolean): Scenario {
         prompt: fixed
             ? 'Ask why one global order makes a cycle of waits impossible. Compare the last frames with the deadlocked run.'
             : 'At the last frame, have the learner read who holds what and who waits for what, and draw the cycle. Ask which single change breaks it.',
-        file: { id: fixed ? 'threads-deadlock-fix' : 'threads-deadlock', path: `threads/deadlock${fixed ? '_fixed' : ''}.py`, source }, shows: {},
-        rows: s.run(['T1', 'T2', 'T1'], 2),
+        file: { id: fixed ? 'threads-deadlock-fix' : 'threads-deadlock', path: `threads/deadlock${fixed ? '_fixed' : ''}.py`, source }, shows: { src: 'src', dst: 'dst' },
+        rows: s.run(['T1', 'T2', 'T1'], 2), rag: { x: [-4, 0, 4], top: -1.9, gap: 1 },
     };
 }
 
@@ -602,5 +614,100 @@ function barrier(): Scenario {
 
 export function scenarios(): Scenario[] {
     return [lifecycle(), concurrent(), parallel(), lostUpdate(), mutexFix(), atomicFix(), semaphore(), rwlock(), starvation('readers'), starvation('writers'),
-        spinning(), condition(), deadlock(false), deadlock(true), livelock(false), livelock(true), visibility(false), visibility(true), barrier()];
+        spinning(), condition(), deadlock(false), deadlock(true), livelock(false), livelock(true), visibility(false), visibility(true), barrier(), lruSafe()];
+}
+
+// ── A thread-safe LRU cache ──────────────────────────────────────────────
+const LRU = code(
+    'lock = threading.Lock()    # guards the map and the list',
+    'cache = LRUCache(2)        # holds 2 (most recent) and 1',
+    '',
+    'def get(key):',
+    '    lock.acquire()',
+    '    node = cache.map.get(key)            # reads the map',
+    '    if node is not None:',
+    '        cache.list.move_to_front(node)   # writes the list',
+    '    lock.release()',
+    '    return node.value if node else -1',
+    '',
+    'def put(key, value):',
+    '    lock.acquire()',
+    '    full = len(cache.map) == cache.capacity   # reads the map',
+    '    if full:',
+    '        lru = cache.list.pop_back()        # evicts the least recent',
+    '        del cache.map[lru.key]',
+    '    node = cache.list.push_front(key, value)',
+    '    cache.map[key] = node',
+    '    lock.release()');
+/** Values by key, for the list's node texts. */
+const LRU_VALUES: Record<number, number> = { 1: 10, 2: 20, 3: 30 };
+function lruSafe(): Scenario {
+    const L = (t: string) => lineOf(LRU, t);
+    // map_keys / map_vals: the hash map; order: the list's keys, most recent first. map_at / list_at: the cell the
+    // step touches (-2: all of it); the builder turns them, with the step's read/write events, into access colours.
+    const mem: Json = { map_keys: [1, 2], map_vals: [10, 20], order: [2, 1], map_at: -1, list_at: -1 };
+    const s = new Scheduler(mem);
+    s.mutex('lock');s.protect('lock', 'map', 'list');
+    const keys = () => mem.map_keys as number[], order = () => mem.order as number[];
+    s.thread('T1', function* (self) {
+        self.vars.key = 1;
+        yield { line: L('    lock.acquire()'), op: 'lock', on: 'lock' } as Step;
+        yield { ...at(L('node = cache.map.get(key)'), 'T1 looks key 1 up in the map: found.', () => { mem.map_at = keys().indexOf(1);self.vars.node = 'Node(1, 10)'; }), reads: ['map'] };
+        yield at(L('if node is not None'));
+        yield { ...at(L('move_to_front(node)'), 'T1 moves key 1 to the front of the list: now the most recent.', () => { mem.order = [1, ...order().filter(k => k !== 1)];mem.list_at = 0; }), writes: ['list'] };
+        yield { line: L('    lock.release()'), op: 'unlock', on: 'lock' } as Step;
+        yield at(L('return node.value'), 'T1 returns 10.');
+    });
+    s.thread('T2', function* (self) {
+        self.vars.key = 3;self.vars.value = 30;
+        yield { line: lineOf(LRU, 'lock.acquire()', 2), op: 'lock', on: 'lock' } as Step;
+        yield { ...at(L('full = len(cache.map)'), 'T2 checks the size: the map is full (2 of 2).', () => { mem.map_at = -2;self.vars.full = keys().length === 2; }), reads: ['map'] };
+        yield at(L('    if full:'));
+        yield { ...at(L('pop_back()'), `T2 takes the least recent node off the back of the list: key ${order()[order().length - 1]}.`, () => { self.vars.lru = order()[order().length - 1];mem.order = order().slice(0, -1);mem.list_at = -2; }), writes: ['list'] };
+        yield { ...at(L('del cache.map[lru.key]'), 'T2 deletes that key from the map.', () => { const k = keys().indexOf(self.vars.lru as number);mem.map_keys = keys().filter((_, i) => i !== k);mem.map_vals = (mem.map_vals as number[]).filter((_, i) => i !== k);mem.map_at = -2; }), writes: ['map'] };
+        yield { ...at(L('push_front(key, value)'), 'T2 puts key 3 at the front of the list.', () => { mem.order = [3, ...order()];mem.list_at = 0; }), writes: ['list'] };
+        yield { ...at(L('cache.map[key] = node'), 'T2 adds key 3 to the map.', () => { mem.map_keys = [...keys(), 3];mem.map_vals = [...(mem.map_vals as number[]), 30];mem.map_at = keys().length - 1; }), writes: ['map'] };
+        yield { line: lineOf(LRU, 'lock.release()', 2), op: 'unlock', on: 'lock' } as Step;
+    });
+    const rows = s.run(['T1', 'T1', 'T2', 'T1', 'T1', 'T1'], 3).map(r => accessColumns(r));
+    const tr = (c: string) => `dataTable('trace', frame, '${c}')`;
+    // A cell accessed now is drawn in the accessing thread's colour: full for a write, quieter for a read.
+    const accessColor = (by: string, how: string, base: string) =>
+        `equalText(arrayAt(${tr(by)}, idx), '') ? '${base}' : threadColor(arrayAt(${tr(by)}, idx), equalText(arrayAt(${tr(how)}, idx), 'read') ? 0.5 : 1)`;
+    return {
+        id: 'lru-safe', title: 'A thread-safe LRU cache', concepts: ['critical section', 'mutex', 'protected data structures'],
+        description: 'One lock guards both the map and the list: T1 (get) holds it while it reads the map and moves a node, so T2 (put) waits, then evicts and inserts with the structures consistent again.',
+        prompt: 'Ask why one lock must guard both the map and the list (they must change together), and what could go wrong if T2 evicted while T1 was moving a node.',
+        file: { id: 'threads-lru', path: 'threads/lru_safe.py', source: LRU }, shows: {}, rows,
+        objects: [
+            { id: 'map', type: 'dict', itemType: 'number', label: 'map', origin: [-4.2, 0.4, 0], labelSide: 'left', cellSize: 1.1, fontSize: 15, indexFontSize: 12,
+                axisLabels: 'plane', threading: true, lengthExpr: `arrayCount(${tr('map_keys')})`, keyExpr: `arrayAt(${tr('map_keys')}, idx)`, valueExpr: `arrayAt(${tr('map_vals')}, idx)`,
+                colorExpr: accessColor('map_by', 'map_how', '#2b3a4d'),
+                connectTo: { object: 'list', indexExpr: `arrayAt(${tr('map_link')}, idx)`, arrow: true, pinned: true, color: '#7f93aa' } },
+            { id: 'list', type: 'graph', label: 'recency list (most recent first)', lengthExpr: `arrayCount(${tr('order')})`, valueExpr: `arrayAt(${tr('list_text')}, idx)`,
+                idExpr: `arrayAt(${tr('order')}, idx)`, animateMoves: true, animationMs: 450, threading: true,
+                positionExpr: ['0.8 + idx * 1.8', '0.4', '0'], nodeShape: 'rect', nodeWidth: 1.3, nodeHeight: 0.62, nodeCornerRadius: 0.16,
+                valueLabel: 'inside', showIndices: false, axisLabels: 'plane', colorExpr: accessColor('list_by', 'list_how', '#2c4a6b'),
+                connectTo: [{ indexExpr: `idx + 1 < arrayCount(${tr('order')}) ? idx + 1 : -1`, arrow: true, pinned: true, color: '#4fb39a', labelExpr: "'next'" }] },
+        ],
+        rag: { x: [-4, 0, 4], top: -1.9, gap: 0.9 },
+    };
+}
+
+/** The cells a frame's read or write touches, per cell: the thread (or '') and how ('read' / 'write' / ''). */
+function accessColumns(r: Json): Json {
+    const events = (Array.isArray(r.event) ? r.event : r.event ? [r.event] : []) as { kind: string; thread?: string; object?: string }[];
+    const out: Json = { ...r };
+    const cells = (object: string, n: number, at: number) => {
+        const e = events.find(x => (x.kind === 'read' || x.kind === 'write' || x.kind === 'update') && x.object === object);
+        const hit = (i: number) => !!e && (at === -2 || at === i);
+        out[`${object}_by`] = Array.from({ length: n }, (_, i) => hit(i) ? e!.thread ?? '' : '');
+        out[`${object}_how`] = Array.from({ length: n }, (_, i) => hit(i) ? (e!.kind === 'read' ? 'read' : 'write') : '');
+    };
+    const keys = r.map_keys as number[], order = r.order as number[];
+    cells('map', keys.length, r.map_at as number);
+    cells('list', order.length, r.list_at as number);
+    out.list_text = order.map(k => `${k}: ${LRU_VALUES[k]}`);
+    out.map_link = keys.map(k => order.indexOf(k));
+    return out;
 }

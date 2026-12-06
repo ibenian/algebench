@@ -9,6 +9,8 @@ import { flashSymbols, rowSymbolKeys } from '/code-symbols.js';
 import { compileExpr, evalExpr } from '/expr.js';
 import { registerAnimExpr } from '/sliders.js';
 import type { AnimExprEntry } from '/sliders.js';
+import { canShowThreading, threadingNow, markThreadedMeasure } from '/thread-object.js';
+import { showIndicators } from '/thread-indicator.js';
 import type { Element, LessonFormat } from '/types/lesson.js';
 
 /** An owning renderer supplies layout and owns registration/teardown. */
@@ -64,6 +66,11 @@ export function renderStepMarker(el: Element, _view: MathBoxNode, owner?: Marker
     label.annotation = {kind: marker ? 'marker' : 'label', text: '', badge, measure, width: 0, height: 0, scale: null, rendered: ''};
     if (!marker) label.annotation.startDrag = labelDragHandler(label, animState);
     if (!marker) label.annotation.prompt = el.prompt ?? null;
+    // Threading: a value guarded in the scene's thread trace gets a cell in its box's Threading column (labels.ts).
+    if (!marker && canShowThreading(el.id, sources)) {
+        const cell = document.createElement('span'); cell.className = 'annotation-thread-cell';
+        label.annotation.threading = {cell, key: `${state.currentSceneIndex}:${el.id ?? `label-${label.seq}`}`, initial: el.threading, active: false};
+    }
     if(wires.length){
         label.wireTargets=wires.map(w=>w.kind==='object'?{object:w.object}:{});
         label.wireTarget=label.wireTargets[0];
@@ -123,6 +130,13 @@ export function renderStepMarker(el: Element, _view: MathBoxNode, owner?: Marker
             }
             const previous = annotation.text;
             annotation.text = annotation.index ? `${annotation.index.name} = ${annotation.index.shown ?? annotation.index.value}` : text;
+            if (annotation.threading) {
+                const now = threadingNow(el.id, sources);
+                annotation.threading.active = !!now;
+                if (now) showIndicators(annotation.threading.cell, now.trace, now.rels, now.frame, now.guards);
+                else annotation.threading.cell.replaceChildren();
+                markThreadedMeasure(label);
+            }
             if (highlightFn) annotation.highlighted = !!evalExpr(highlightFn,0);
             if (tooltipFn) { try { annotation.tooltip = String(evalExpr(tooltipFn,0)); } catch { annotation.tooltip = ''; } }
             if (codeRef) {
@@ -142,5 +156,11 @@ export function renderStepMarker(el: Element, _view: MathBoxNode, owner?: Marker
         } catch { label.forceHidden = true; }
     }};
     if (!owner) { registerAnimExpr(entry); entry._rebuildFn?.(); }
+    // A scene's labels are built before its step is entered, so the run they belong to (the step's trace) is not
+    // playing yet at their first build: look again once the step is in, or the cell stays empty until the first move.
+    if (label.annotation.threading) {
+        const again = () => { if (animState.stopped) window.removeEventListener('algebench:navchange', again); else entry._rebuildFn?.(); };
+        window.addEventListener('algebench:navchange', again);
+    }
     return {_animState:animState, _animExprEntry:entry, type:el.type, label};
 }

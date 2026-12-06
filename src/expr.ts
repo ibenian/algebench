@@ -7,6 +7,7 @@ import { state } from '/state.js';
 import { createBoundTableReader } from '/data-table.js';
 import { arrayValues, arrayResult, arrayCount, arrayAt } from '/array-operations.js';
 import { keyIndex } from '/objects/dict-keys.js';
+import { threadColor } from '/thread-context.js';
 
 /**
  * A scope handed to a compiled expression: slider values, scene functions,
@@ -109,6 +110,9 @@ const _MATHJS_EXTENSIONS = {
     // keyIndex(keys, key) — a dict entry's position from its key ('a', 3, or a tuple [1, 2]); -1 when absent.
     keyIndex: keyIndex,
     toFixed: (val: unknown, decimals: unknown): string => Number(val).toFixed(Number(decimals)),
+    // threadColor(id) — a thread's colour in the run playing now, the same as the Execution tab and timeline draw it;
+    // neutral gray for no thread (null: a free lock). docs/thread-trace.md.
+    threadColor: (id: unknown, strength?: unknown): string => threadColor(id, strength ?? 1),
     // A list reads as Python prints it, [0, 1, -1], not as String() joins it.
     concat: (...args: unknown[]): string => args.map((a) => Array.isArray(a) ? `[${a.join(', ')}]` : String(a)).join(''),
     // bar(value, width=20) — Unicode block progress bar, e.g. bar(0.4) → "████████░░░░░░░░░░░░"

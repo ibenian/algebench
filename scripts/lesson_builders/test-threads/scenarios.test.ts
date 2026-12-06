@@ -5,8 +5,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { scenarios, type Scenario } from './scenarios.js';
 import { lesson } from './build.js';
-import { Scheduler, at } from '../threads.js';
-import { threadTrace, isThreadTrace, isParallel, segments } from '/thread-trace.js';
+import { Scheduler, at, ragColumns } from '../threads.js';
+import { threadTrace, isThreadTrace, isParallel, segments, guardRelations, protectedNames } from '/thread-trace.js';
 
 type Row = Record<string, unknown>;
 const all = scenarios();
@@ -99,4 +99,39 @@ test('the scheduler is deterministic and refuses a schedule that runs a blocked 
 test('the committed lesson is what the generator makes', () => {
     const committed = JSON.parse(readFileSync(new URL('../../../scenes/draft/test-threads.json', import.meta.url), 'utf8'));
     assert.deepEqual(committed, JSON.parse(JSON.stringify(lesson())));
+});
+
+test('thread-safe LRU: one lock guards map and list; T2 waits while T1 holds it, and the cache ends consistent', () => {
+    const s = by('lru-safe'), t = threadTrace(s.rows);
+    assert.deepEqual([...protectedNames(t)].sort(), ['list', 'map']);
+    // At some frame T1 has acquired the lock guarding the map and T2 waits for it.
+    const f = s.rows.findIndex((_, i) => { const r = guardRelations(t, i, ['map']);return r.some(x => x.thread === 'T1' && x.rel === 'acquired') && r.some(x => x.thread === 'T2' && x.rel === 'waiting'); });
+    assert.ok(f > 0, 'no frame with T1 holding and T2 waiting');
+    // The relation is ownership, not execution: it holds across the switch to T2 and back.
+    assert.ok(s.rows.some((r, i) => r.thread === 'T2' && guardRelations(t, i, ['list']).some(x => x.thread === 'T1' && x.rel === 'acquired')));
+    const end = last(s);
+    assert.deepEqual(end.order, [3, 1]);
+    assert.deepEqual([...(end.map_keys as number[])].sort(), [1, 3]);
+    assert.ok(everyDone(s));
+});
+
+test('RAG columns: deadlock ends in a cycle of waits and allocations; a free lock has no owner colour', () => {
+    const rows = ragColumns(by('deadlock').rows), end = rows[rows.length - 1]!;
+    const ids = end.rag_ids as string[], at = (id: string) => ids.indexOf(id);
+    const edges = (k: string) => (end[k] as number[][]).map(l => l.filter(j => j >= 0));
+    const wait = edges('rag_wait'), alloc = edges('rag_alloc');
+    assert.deepEqual(wait[at('T1')], [at('b')]);
+    assert.deepEqual(wait[at('T2')], [at('a')]);
+    assert.deepEqual(alloc[at('a')], [at('T1')]);
+    assert.deepEqual(alloc[at('b')], [at('T2')]);
+    const fixed = ragColumns(by('deadlock-fix').rows), done = fixed[fixed.length - 1]!;
+    assert.equal((done.rag_of as string[])[(done.rag_ids as string[]).indexOf('a')], '');
+    assert.deepEqual(edges('rag_protects')[at('a')], [at('src')]);
+    // Edge tables are rectangular (math.js indexes a node's row).
+    for (const k of ['rag_alloc', 'rag_wait', 'rag_protects']) assert.equal(new Set((end[k] as number[][]).map(l => l.length)).size, 1);
+    // Every node is in every frame, at the same place.
+    assert.ok(rows.every(r => JSON.stringify(r.rag_ids) === JSON.stringify(ids) && JSON.stringify(r.rag_x) === JSON.stringify(end.rag_x)));
+    // A join: main waits for A to finish.
+    const life = ragColumns(by('lifecycle').rows);
+    assert.ok(life.some(r => { const i = (r.rag_ids as string[]);return (r.rag_wait as number[][])[i.indexOf('main')]?.includes(i.indexOf('A')); }));
 });

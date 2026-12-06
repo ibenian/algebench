@@ -260,6 +260,15 @@ the rows with a deterministic schedule (`scripts/lesson_builders/threads.ts`), n
 [docs/thread-trace.md](../../../docs/thread-trace.md) first. Thread data stays reachable in expressions:
 `dataTable('trace', frame, 'threads').T1.state`.
 
+In the 3D view the app adds, from the trace alone: the playback bar's thread strip and owner pill, and threading
+indicators (who has **acquired** a lock, who **waits**) on every object a lock `protects` (`sync[id].protects`: trace
+columns or element ids; `Scheduler.protect`). Each such object gets a Threading toggle (Vars/Labels: a column; other
+objects: a badge), off unless the element sets `"threading": true`. Show the shared data as ordinary objects; never
+build indicators from expressions. Colour anything that means a thread with `threadColor(id)` (`threadColor(id, 0.5)`
+for a read), never a literal colour. Optional conventions, where they are the lesson: a Resource Allocation Graph as a
+plain `graph` over `ragColumns` columns, and access marks (read quiet, write full) from `read` / `write` events.
+Compare strings with `equalText(a, b)`, not `==`.
+
 ---
 
 ## Camera Views

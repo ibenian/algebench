@@ -133,6 +133,10 @@ export type Element = {
    */
   prompt?: string;
   /**
+   * Whether this object starts with its threading indicators shown (default false). Only objects guarded in the scene's thread trace offer threading at all: a sync object's `protects` names the object's id or a trace column its expressions read. Vars/Labels boxes get a Threading column, other objects a badge; the learner's toggle overrides this. Visualization only. See docs/thread-trace.md.
+   */
+  threading?: boolean;
+  /**
    * Element color as hex string '#rrggbb' or RGB array [r,g,b] with values 0-1. Default varies by type.
    */
   color?: string | [number, number, number];

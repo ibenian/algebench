@@ -5,6 +5,7 @@ import { updateStepCaption } from '/overlay.js';
 import { createNarrator } from '/state-narrator.js';
 import { DESCRIBE_PROBLEM, describeProblem, sceneHasCode } from '/describe-problem.js';
 import { presenterOn, presentQuestion, stopNarrating } from '/presenter.js';
+import { threadPlayback } from '/thread-playback.js';
 import type { Scene, StepPlayback } from '/types/lesson.js';
 
 /** The presenter's brief for narrating one state of a run. */
@@ -50,6 +51,8 @@ export function setupStepPlayer(): void {
         narrate.dataset.tip=narrator.on?'Narrating each state · click to stop':'Narrate each state: the tutor explains it in one sentence as you move';
     };
     bar.append(previous,play,next,track,counter,speed,narrate);host.append(bar);
+    // A run of several threads: who steps at each frame, under the track, and who owns the frame shown.
+    const threads=threadPlayback(track,counter);
     // Reserve the actual player height for legends, including responsive wrapping.
     // ResizeObserver runs on geometry changes, not on animation frames.
     const resizeObserver=new ResizeObserver(()=>{
@@ -108,6 +111,7 @@ export function setupStepPlayer(): void {
         track.min=String(s.min);track.max=String(s.max);track.value=String(p.current);
         track.setAttribute('aria-valuetext',`${p.current} of ${s.max}`);
         counter.textContent=p.display;
+        threads.update(p.current,s.min,s.max,config?.slider);
         previous.disabled=p.current<=s.min;next.disabled=p.current>=s.max;
         play.disabled=p.total<=1;
         if(p.current>=s.max)pause();
