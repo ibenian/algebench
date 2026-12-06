@@ -1149,7 +1149,9 @@ export function setupCodePanel(): void {
             let marks=row.querySelector<HTMLElement>(':scope > .code-thread-marks');
             if(!marks){marks=document.createElement('span');marks.className='code-thread-marks';row.append(marks);}
             const chip=document.createElement('span');chip.className='code-thread-mark';chip.dataset.state=st;chip.style.setProperty('--thread',trace.color(id));
-            chip.textContent=`${st==='running'?'▶ ':st==='blocked'?'⛔ ':st==='waiting'?'⏸ ':''}${trace.name(id)}`;
+            // A slot for the state icon on every chip, blank when there is none, so chips on different lines line up.
+            const icon=document.createElement('span');icon.className='code-thread-mark-icon';icon.textContent=st==='running'?'▶':st==='blocked'?'⛔':st==='waiting'?'⏸':'';
+            chip.append(icon,trace.name(id));
             chip.title=`${trace.name(id)}: ${stateWord(st)} ${threadDetail(trace,id,frame)}`;
             marks.append(chip);
             if(st==='running'){row.classList.add('thread-running');row.style.setProperty('--thread',trace.color(id));}

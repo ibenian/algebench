@@ -13237,7 +13237,8 @@ function updateIndicator(el, trace, r, holder) {
 * Shows `rels` in `host`, reusing the indicators already there (keyed by thread and sync object), so a change of
 * relation animates instead of flashing. Returns whether any is shown.
 */
-/** A guard no thread has acquired or waits for: its name, free (a hollow neutral circle), so the cell says so. */
+/** A guard no thread has acquired or waits for: "🔓 released lock" (a hollow neutral circle), named in the pill as an
+*  acquired one is ("🔒 acquired lock"), so the cell says so. */
 function freeIndicator(el, trace, sync, frame) {
 	const o = trace.sync[frame]?.[sync];
 	const name = o?.label ?? sync;
@@ -13249,10 +13250,9 @@ function freeIndicator(el, trace, sync, frame) {
 	});
 	out.style.removeProperty("--thread");
 	out.dataset.rel = "free";
-	out.querySelector(".thread-ind-name").textContent = name;
-	const permits = o?.kind === "semaphore" && o.count != null ? ` ${o.count}/${o.size}` : "";
-	out.querySelector(".thread-ind-pill").textContent = `🔓 free${permits}`;
-	out.title = `${name} is free: no thread has acquired it or waits for it`;
+	out.querySelector(".thread-ind-name").textContent = "";
+	out.querySelector(".thread-ind-pill").textContent = `🔓 released ${name}`;
+	out.title = `${name} is released: no thread has acquired it or waits for it`;
 	out.setAttribute("aria-label", out.title);
 	return out;
 }
@@ -35254,7 +35254,10 @@ function setupCodePanel() {
 			chip.className = "code-thread-mark";
 			chip.dataset.state = st;
 			chip.style.setProperty("--thread", trace.color(id));
-			chip.textContent = `${st === "running" ? "▶ " : st === "blocked" ? "⛔ " : st === "waiting" ? "⏸ " : ""}${trace.name(id)}`;
+			const icon = document.createElement("span");
+			icon.className = "code-thread-mark-icon";
+			icon.textContent = st === "running" ? "▶" : st === "blocked" ? "⛔" : st === "waiting" ? "⏸" : "";
+			chip.append(icon, trace.name(id));
 			chip.title = `${trace.name(id)}: ${stateWord(st)} ${threadDetail(trace, id, frame)}`;
 			marks.append(chip);
 			if (st === "running") {

@@ -183,6 +183,7 @@ A **relation** of a thread to a sync object, not an execution state:
 | ● T1 `🔒 acquired` (filled circle, filled pill) | T1 has acquired it: a lock's owner, a reader of a read-write lock, a semaphore permit holder |
 | ○ T2 `⛔ waiting` (hollow circle, dashed pill) | T2 waits for it: queued on a lock, a semaphore, a read-write lock |
 | ○ main `⏸ waiting` | waits for a condition, or (on a thread) for that thread to finish (a join) |
+| ○ `🔓 released lock` (hollow gray circle) | no thread has acquired it or waits for it: the guard is released |
 
 A thread that was waiting and acquires the lock changes in place: its circle fills and flashes once. A context switch
 changes nothing here: a thread switched out holds its lock still.

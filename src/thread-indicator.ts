@@ -50,17 +50,17 @@ function updateIndicator(el: HTMLElement, trace: ThreadTrace, r: Relation, holde
  * Shows `rels` in `host`, reusing the indicators already there (keyed by thread and sync object), so a change of
  * relation animates instead of flashing. Returns whether any is shown.
  */
-/** A guard no thread has acquired or waits for: its name, free (a hollow neutral circle), so the cell says so. */
+/** A guard no thread has acquired or waits for: "🔓 released lock" (a hollow neutral circle), named in the pill as an
+ *  acquired one is ("🔒 acquired lock"), so the cell says so. */
 function freeIndicator(el: HTMLElement | undefined, trace: ThreadTrace, sync: string, frame: number): HTMLElement {
     const o = trace.sync[frame]?.[sync];
     const name = o?.label ?? sync;
     const out = el ?? threadIndicator(trace, { thread: '', sync, kind: o?.kind ?? 'mutex', rel: 'waiting' });
     out.style.removeProperty('--thread');
     out.dataset.rel = 'free';
-    out.querySelector('.thread-ind-name')!.textContent = name;
-    const permits = o?.kind === 'semaphore' && o.count != null ? ` ${o.count}/${o.size}` : '';
-    out.querySelector('.thread-ind-pill')!.textContent = `🔓 free${permits}`;
-    out.title = `${name} is free: no thread has acquired it or waits for it`;
+    out.querySelector('.thread-ind-name')!.textContent = '';
+    out.querySelector('.thread-ind-pill')!.textContent = `🔓 released ${name}`;
+    out.title = `${name} is released: no thread has acquired it or waits for it`;
     out.setAttribute('aria-label', out.title);
     return out;
 }

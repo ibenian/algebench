@@ -5789,9 +5789,10 @@ html[data-theme*="light"] .plan-panel { --plan-done: #2f8a55; }
 .thread-sync b { font-weight: 600; }
 /* In the code: each thread's place as a chip in its colour after its line; a running thread's line lit in its colour. */
 /* At the right edge of the view (sticky), whatever the line's length or the horizontal scroll: always in sight. */
-.code-thread-marks { position: sticky; right: 4px; z-index: 1; display: inline-flex; gap: 3px; align-self: center; margin-left: auto; padding-left: 8px; user-select: none; }
+.code-thread-marks { order: 99; position: sticky; right: 4px; z-index: 1; display: inline-flex; gap: 3px; align-self: center; margin-left: auto; padding-left: 8px; user-select: none; }
 .code-thread-mark { padding: 0 5px; border-radius: 7px; font: 10px/1.5 ui-monospace, monospace; color: var(--thread); border: 1px solid color-mix(in srgb, var(--thread) 60%, transparent);
     background: color-mix(in srgb, var(--thread) 12%, transparent); white-space: nowrap; }
+.code-thread-mark-icon { display: inline-block; width: 1.4em; text-align: center; }
 .code-thread-mark[data-state="running"] { color: #111; background: var(--thread); border-color: transparent; }
 .code-thread-mark:is([data-state="blocked"], [data-state="waiting"]) { border-style: dashed; border-color: var(--state-color); }
 .code-line.thread-running, .code-line.execution-line.thread-running { border-left-color: var(--thread); background: color-mix(in srgb, var(--thread) 13%, transparent); }
@@ -5799,7 +5800,7 @@ html[data-theme*="light"] .plan-panel { --plan-done: #2f8a55; }
 /* The standard threading indicator (thread-indicator.ts): a thread's relation to a sync object, in its colour. A
    filled circle has acquired it; a hollow one waits for it. Same look on every object that shows threading. */
 .thread-ind { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; font: 10px/1.4 ui-monospace, monospace; color: var(--text-color); }
-.thread-ind-dot { width: 8px; height: 8px; border-radius: 50%; box-sizing: border-box; border: 2px solid var(--thread); background: var(--thread); transition: background-color .35s ease; }
+.thread-ind-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; box-sizing: border-box; border: 2px solid var(--thread); background: var(--thread); transition: background-color .35s ease; }
 .thread-ind[data-rel="waiting"] .thread-ind-dot { background: transparent; }
 .thread-ind-name { color: var(--thread); font-weight: 600; }
 .thread-ind-pill { padding: 0 5px; border-radius: 7px; font-size: 9.5px; border: 1px solid color-mix(in srgb, var(--thread) 60%, transparent); transition: background-color .35s ease, color .35s ease; }
@@ -5812,7 +5813,7 @@ html[data-theme*="light"] .plan-panel { --plan-done: #2f8a55; }
 .thread-ind[data-rel="access"]:not([data-access="read"]) .thread-ind-pill { background: var(--thread); color: #111; border-color: transparent; }
 .thread-ind[data-rel="access"].past { opacity: .55; }
 .thread-ind-unguarded { color: #f0b35a; font-weight: 600; }
-.thread-ind[data-rel="free"] .thread-ind-name { color: inherit; font-weight: 500; }
+.thread-ind[data-rel="free"] .thread-ind-name { display: none; }
 .thread-ind[data-rel="free"] .thread-ind-pill { color: var(--thread); background: transparent; }
 @media (prefers-reduced-motion: reduce) { .thread-ind-dot, .thread-ind-pill { transition: none; } }
 /* A change of relation (waiting → acquired) flashes the indicator once, besides filling its circle. */
@@ -6021,7 +6022,10 @@ html[data-theme*="light"] .plan-panel { --plan-done: #2f8a55; }
 .code-inline-float-code { white-space: pre; font: var(--code-font, 12px)/1.9 ui-monospace, monospace; padding: 0 14px 0 0; color: var(--text-color); }
 .code-inline-float.executing { background: color-mix(in srgb, var(--accent-color) 13%, var(--panel-bg)); }
 .code-inline-float.executing .code-inline-value { border-color: color-mix(in srgb, var(--accent-color) 70%, transparent); }
-.code-source { flex: 1; overflow: auto; min-height: 100px; padding-bottom: 20px; position: relative; }
+.code-source { flex: 1; overflow: auto; min-height: 100px; padding-bottom: 20px; position: relative; 
+    /* One column as wide as the widest line, so every row is: a thread chip held at the right edge (sticky) stays in
+       one column on every line when the code scrolls sideways, instead of riding off with a short line's end. */
+    display: grid; grid-template-columns: minmax(max-content, 1fr); align-content: start; }
 /* The gutter left of the line numbers: arrows for a move of the executing line, and for each call still waiting. */
 .code-arrows { position: absolute; left: 0; top: 0; width: 40px; overflow: visible; pointer-events: none; z-index: 1; }
 .code-arrows path { fill: none; stroke-width: 1.6; stroke-linecap: round; }
