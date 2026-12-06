@@ -63,7 +63,7 @@ function rag(): Json {
     const row = (c: string) => `${tr(c)}[idx + 1, :]`;
     return {
         id: 'rag', type: 'graph', label: 'resource allocation', lengthExpr: `arrayCount(${tr('rag_ids')})`, valueExpr: at('rag_text'), idExpr: at('rag_ids'),
-        positionExpr: [at('rag_x'), at('rag_y'), '0'], nodeShape: 'rect', nodeWidth: 2.5, nodeHeight: 0.55, nodeCornerRadius: 0.2,
+        positionExpr: [at('rag_x'), at('rag_y'), '0'], nodeShape: 'rect', nodeWidth: 2.5, nodeHeight: 0.7, nodeCornerRadius: 0.2,
         valueLabel: 'inside', showIndices: false, axisLabels: 'plane',
         // Threads in their colours; a lock in its owner's colour (neutral while free); what is guarded, quiet.
         // Strings compare with equalText: math.js's == reads both sides as numbers.

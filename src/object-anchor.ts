@@ -41,6 +41,17 @@ function namedObject(name:string) {
     if(array&&(!array.visible||!(array.userData.arrayCellTarget as ArrayCellTarget).at(0)))return null;
     return match;
 }
+/** The graph node with this id (its idExpr), in any shown object: its object and index, or null. */
+export function objectNodeById(nodeId:string):{object:string;index:number}|null {
+    for(const [object,reg] of Object.entries(state.elementRegistry)){
+        if(reg.hidden||state.legendToggledOff.has(object))continue;
+        for(const mesh of (reg.tracker as AnchorTracker).planeMeshes??[]){
+            const index=(mesh.userData?.arrayCellTarget as ArrayCellTarget|undefined)?.ids?.indexOf(nodeId)??-1;
+            if(mesh.visible&&index>=0)return {object,index};
+        }
+    }
+    return null;
+}
 export function objectTargetExists(name:string,index?:number):boolean {
     return index===undefined?!!namedObject(name):!!objectCellAnchor(name,index);
 }

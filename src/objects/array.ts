@@ -32,7 +32,7 @@ function roundedUnit(w:number,h:number,r:number) {
     g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));
     return g;
 }
-export interface ArrayCellTarget { vertical:boolean; graph?:boolean; round?:boolean; at(index:number):{position:[number,number,number];corners:number[][]}|null; ports?(index:number):number[][]; }
+export interface ArrayCellTarget { vertical:boolean; graph?:boolean; round?:boolean; /** A graph's node ids (idExpr), by index, so a node can be found by id. */ ids?:readonly string[]; at(index:number):{position:[number,number,number];corners:number[][]}|null; ports?(index:number):number[][]; }
 const PALETTE={number:'#75bfe9',character:'#74d0c2',string:'#b69bea',text:'#b69bea',boolean:'#efa768',empty:'#8793a6'};
 export interface ArrayDecoration { resize(length:number):void; /** Cells were removed: where the last one to leave was, and what they held; null when none were. */ removed?(popped:{at:number[];text:string}|null):void; }
 export function renderArray(el:Element,_view:MathBoxNode,decorate?:(length:number,origin:number[],pitch:number,owner:Mesh)=>ArrayDecoration) {
@@ -82,7 +82,7 @@ export function renderArray(el:Element,_view:MathBoxNode,decorate?:(length:numbe
         };
         ghostMaterial.customProgramCacheKey = () => 'array-stack-ghost';
         ghostMesh.visible=false;
-        ghostMesh.userData.annotationTextPlane=true;
+        ghostMesh.userData.annotationTextPlane=true;ghostMesh.userData.decoration=true;
         ghostMesh.raycast=()=>{};
         ghostMesh.onBeforeRender=()=>{ghostMaterial.opacity=material.opacity;};
         mesh.add(ghostMesh);
@@ -125,7 +125,7 @@ export function renderArray(el:Element,_view:MathBoxNode,decorate?:(length:numbe
     glowMesh.onBeforeRender=()=>{glowMaterial.uniforms.opacity!.value=glowMaterial.opacity;};
     glowMesh.visible=false;glowMesh.userData.ignorePlaneOpacity=true;glowMesh.userData.targetOpacity=1;
     // Decorative rims must not alter wire anchors or capture object picking.
-    glowMesh.userData.annotationTextPlane=true;glowMesh.raycast=()=>{};
+    glowMesh.userData.annotationTextPlane=true;glowMesh.userData.decoration=true;glowMesh.raycast=()=>{};
     state.three.scene.add(glowMesh);state.planeMeshes.push(glowMesh);
     // A changed value's halo breathes softly, once a second, while it stays lit.
     registerAnimUpdater({animState:{get stopped(){return animState.stopped;}},updateFrame(nowMs){

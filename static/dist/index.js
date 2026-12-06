@@ -1814,6 +1814,20 @@ function namedObject(name) {
 	if (array && (!array.visible || !array.userData.arrayCellTarget.at(0))) return null;
 	return match;
 }
+/** The graph node with this id (its idExpr), in any shown object: its object and index, or null. */
+function objectNodeById(nodeId) {
+	for (const [object, reg] of Object.entries(state.elementRegistry)) {
+		if (reg.hidden || state.legendToggledOff.has(object)) continue;
+		for (const mesh of reg.tracker.planeMeshes ?? []) {
+			const index = (mesh.userData?.arrayCellTarget)?.ids?.indexOf(nodeId) ?? -1;
+			if (mesh.visible && index >= 0) return {
+				object,
+				index
+			};
+		}
+	}
+	return null;
+}
 function objectTargetExists(name, index) {
 	return index === void 0 ? !!namedObject(name) : !!objectCellAnchor(name, index);
 }
@@ -2567,16 +2581,14 @@ function paintTarget(record, part, target) {
 		x: (box.left + box.right) / 2 - rect.left,
 		y: start.y
 	}, centre, corners) : null;
-	const end = cell && hasOutline ? cellEdgeAnchor(corners, "bottom") : attachment?.end ?? (hasOutline ? projectedCellEdge(start, centre, corners, 5, !!cell) : centre);
+	const near = cell && hasOutline ? nearestCellEdge(corners, start) : null;
+	const end = near ? near.at : attachment?.end ?? (hasOutline ? projectedCellEdge(start, centre, corners, 5, !!cell) : centre);
 	if (attachment) {
 		left = end.x < (box.left + box.right) / 2 - rect.left;
 		departure.x = left ? -1 : 1;
 		start.x = (left ? box.left : box.right) - rect.left;
 	}
-	const approach = cell ? {
-		x: start.x < end.x ? -1 : 1,
-		y: 0
-	} : attachment?.approach ?? (belowCell ? {
+	const approach = near ? near.normal : attachment?.approach ?? (belowCell ? {
 		x: 0,
 		y: 1
 	} : {
@@ -2665,6 +2677,44 @@ function ensureWireSvg(record, container) {
 		path: record.path,
 		dot: record.dot
 	};
+}
+/** The edge of a cell (screen corners) nearest a point: its middle, and its outward direction (screen y down). */
+function nearestCellEdge(corners, from) {
+	const normals = {
+		top: {
+			x: 0,
+			y: -1
+		},
+		bottom: {
+			x: 0,
+			y: 1
+		},
+		left: {
+			x: -1,
+			y: 0
+		},
+		right: {
+			x: 1,
+			y: 0
+		}
+	};
+	let best = null, dist = Infinity;
+	for (const edge of [
+		"top",
+		"bottom",
+		"left",
+		"right"
+	]) {
+		const at = cellEdgeAnchor(corners, edge), d = Math.hypot(at.x - from.x, at.y - from.y);
+		if (d < dist) {
+			dist = d;
+			best = {
+				at,
+				normal: normals[edge]
+			};
+		}
+	}
+	return best;
 }
 //#endregion
 //#region src/label-tooltip.ts
@@ -12039,14 +12089,14 @@ function createArrayPlaneText(width, height, color, opts = {}) {
 			ctx.lineWidth = line;
 			ctx.stroke();
 		}
-		const sizing = opts.fitTo?.() || text;
-		const px = fitPlainCellPx(canvas.width * (opts.tag ? .72 : 1), canvas.height * (opts.tag ? .95 : 1.25), (size) => {
+		const sizing = (opts.fitTo?.() || text).split("\n");
+		const px = fitPlainCellLinesPx(canvas.width * (opts.tag ? .72 : 1), canvas.height * (opts.tag ? .95 : 1.25), sizing, (size, line) => {
 			ctx.font = `600 ${size}px ui-monospace, monospace`;
-			return ctx.measureText(sizing).width;
+			return ctx.measureText(line).width;
 		});
 		ctx.font = `600 ${px}px ui-monospace, monospace`;
 		if (highlighted && text) {
-			const w = Math.min(canvas.width, ctx.measureText(text).width + px * .8), h = Math.min(canvas.height, px * 1.35), r = px * .2;
+			const rows = text.split("\n"), w = Math.min(canvas.width, Math.max(...rows.map((l) => ctx.measureText(l).width)) + px * .8), h = Math.min(canvas.height, px * (1.35 + (rows.length - 1) * CELL_LINE_PITCH)), r = px * .2;
 			const x = (canvas.width - w) / 2, y = (canvas.height - h) / 2;
 			ctx.beginPath();
 			ctx.moveTo(x + r, y);
@@ -12064,7 +12114,8 @@ function createArrayPlaneText(width, height, color, opts = {}) {
 		ctx.fillStyle = cssColor;
 		ctx.textAlign = "center";
 		ctx.textBaseline = "middle";
-		ctx.fillText(text, canvas.width / 2, canvas.height / 2);
+		const lines = text.split("\n"), pitch = px * CELL_LINE_PITCH;
+		lines.forEach((line, i) => ctx.fillText(line, canvas.width / 2, canvas.height / 2 + (i - (lines.length - 1) / 2) * pitch));
 		texture.needsUpdate = true;
 	}
 	function prepare(renderer, camera) {
@@ -13177,7 +13228,8 @@ function updateIndicator(el, trace, r, holder) {
 	el.dataset.kind = r.kind;
 	el.querySelector(".thread-ind-name").textContent = trace.name(r.thread);
 	const icon = r.rel === "acquired" ? "🔒" : r.kind === "mutex" || r.kind === "rwlock" || r.kind === "semaphore" ? "⛔" : "⏸";
-	el.querySelector(".thread-ind-pill").textContent = `${icon} ${r.rel}`;
+	const what = r.kind === "thread" ? trace.name(r.sync) : r.sync;
+	el.querySelector(".thread-ind-pill").textContent = `${icon} ${r.rel} ${what}`;
 	el.title = words(trace, r, holder);
 	el.setAttribute("aria-label", el.title);
 }
@@ -13364,10 +13416,30 @@ var SKIP = /* @__PURE__ */ new Set([
 	"axis",
 	"skybox"
 ]);
+/** Where the learner dragged each badge, from its place beside the object (by scene and element id). */
+var offsets = /* @__PURE__ */ new Map();
+/** The world point under a pointer, on the object's own plane (the flat z = at.z the objects lie in), so a dragged
+*  badge stays in that plane and turns with the object instead of floating in front of it. Seen edge-on, where that
+*  plane gives no stable point, the camera-facing plane through `at`. */
+function worldUnder(clientX, clientY, at) {
+	const camera = state.camera, canvas = state.renderer?.domElement;
+	if (!camera || !canvas) return null;
+	const r = canvas.getBoundingClientRect();
+	const ndc = new THREE.Vector2((clientX - r.left) / r.width * 2 - 1, -((clientY - r.top) / r.height * 2 - 1));
+	const ray = new THREE.Raycaster();
+	ray.setFromCamera(ndc, camera);
+	if (Math.abs(ray.ray.direction.z) > .2) {
+		const hit = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 0, 1), -at.z), new THREE.Vector3());
+		if (hit) return hit;
+	}
+	const p = new THREE.Vector3(ndc.x, ndc.y, at.clone().project(camera).z).unproject(camera);
+	p.z = at.z;
+	return p;
+}
 /**
-* A threading badge over an object (not a Vars label: those have a column): a small toggle and, while on, the
-* indicators of what guards it. Made only when the object can show threading in this scene; positioned at the top of
-* the object's bounds and updated whenever the run moves.
+* A threading badge beside an object (not a Vars label: those have a column): a small toggle and, while on, the
+* indicators of what guards it. Made only when the object can show threading in this scene; placed against the left
+* of the object's body and updated whenever the run moves.
 */
 function attachThreading(el, result) {
 	if (SKIP.has(el.type) || !el.id) return;
@@ -13395,44 +13467,111 @@ function attachThreading(el, result) {
 	const paintToggle = (on) => {
 		toggle.textContent = on ? "🧵 Threads" : "🧵";
 		toggle.setAttribute("aria-pressed", String(on));
-		toggle.title = on ? "Hide threading: who has acquired what guards this object, who waits" : "Show threading: who has acquired what guards this object, who waits";
+		toggle.title = (on ? "Hide threading: who has acquired what guards this object, who waits" : "Show threading: who has acquired what guards this object, who waits") + " · drag to move";
 	};
-	toggle.addEventListener("pointerdown", (e) => e.stopPropagation());
+	let dragged = false;
+	box.addEventListener("pointerdown", (e) => {
+		if (e.button !== 0 || e.target.closest(".expression-wire-toggle")) return;
+		e.stopPropagation();
+		e.preventDefault();
+		const from = offsets.get(key) ?? {
+			x: 0,
+			y: 0,
+			z: 0
+		};
+		const base = anchor();
+		const origin = base && worldUnder(e.clientX, e.clientY, base);
+		const controls = state.controls, wasEnabled = controls?.enabled;
+		if (controls) controls.enabled = false;
+		dragged = false;
+		const move = (m) => {
+			if (m.pointerId !== e.pointerId || !base || !origin) return;
+			if (!dragged && Math.hypot(m.clientX - e.clientX, m.clientY - e.clientY) < 4) return;
+			dragged = true;
+			box.classList.add("dragging");
+			const now = worldUnder(m.clientX, m.clientY, base);
+			if (!now) return;
+			offsets.set(key, {
+				x: from.x + now.x - origin.x,
+				y: from.y + now.y - origin.y,
+				z: from.z + now.z - origin.z
+			});
+			place();
+		};
+		const end = (u) => {
+			if (u.pointerId !== e.pointerId) return;
+			window.removeEventListener("pointermove", move, true);
+			window.removeEventListener("pointerup", end, true);
+			window.removeEventListener("pointercancel", end, true);
+			box.classList.remove("dragging");
+			if (controls && wasEnabled !== void 0) controls.enabled = wasEnabled;
+		};
+		window.addEventListener("pointermove", move, true);
+		window.addEventListener("pointerup", end, true);
+		window.addEventListener("pointercancel", end, true);
+	});
 	toggle.addEventListener("click", (e) => {
 		e.stopPropagation();
+		if (dragged) {
+			dragged = false;
+			return;
+		}
 		setThreadingOn(key, !threadingOn(key, el.threading));
 		update();
 	});
-	function place() {
+	function anchor() {
 		const reg = state.elementRegistry?.[id];
-		if (!reg || reg.hidden) return false;
+		if (!reg || reg.hidden) return null;
 		const tracker = reg.tracker;
+		const cells = tracker.planeMeshes?.find((m) => m.visible && m.userData?.arrayCellTarget)?.userData.arrayCellTarget;
+		const rows = [];
+		for (let i = 0; cells && i < 1e3; i++) {
+			const at = cells.at(i);
+			if (!at) break;
+			rows.push(at);
+		}
+		if (rows.length) {
+			const ys = rows[0].corners.map((p) => p[1]);
+			const row = new THREE.Vector3(...dataToWorld([
+				Math.min(...rows.flatMap((r) => r.corners.map((p) => p[0]))),
+				(Math.min(...ys) + Math.max(...ys)) / 2,
+				rows[0].corners[0][2] ?? 0
+			]));
+			const body = new THREE.Box3();
+			const add = (o) => {
+				if (o.visible && !o.userData?.decoration) body.expandByObject(o);
+			};
+			for (const mesh of tracker.planeMeshes ?? []) {
+				if (!mesh.visible || mesh.userData?.decoration) continue;
+				if (mesh.userData?.arrayCellTarget) mesh.children.forEach(add);
+				else add(mesh);
+			}
+			return new THREE.Vector3(body.isEmpty() ? row.x : Math.min(row.x, body.min.x), row.y, row.z);
+		}
 		const box = new THREE.Box3();
-		for (const mesh of tracker.planeMeshes ?? []) if (mesh.visible) box.expandByObject(mesh);
-		if (!box.isEmpty()) {
-			for (const l of tracker.labels ?? []) if (l !== label && !l.forceHidden && l.el.isConnected && l.el.style.display !== "none") box.expandByPoint(new THREE.Vector3(...dataToWorld(l.dataPos)));
-			label.dataPos = worldToData([
-				box.min.x,
-				box.max.y,
-				(box.min.z + box.max.z) / 2
-			]);
-			return true;
+		let topBox = null;
+		for (const mesh of tracker.planeMeshes ?? []) {
+			if (!mesh.visible) continue;
+			const b = new THREE.Box3().setFromObject(mesh);
+			box.union(b);
+			if (!topBox || b.max.y > topBox.max.y) topBox = b;
 		}
+		if (!box.isEmpty() && topBox) return new THREE.Vector3(box.min.x, (topBox.min.y + topBox.max.y) / 2, (box.min.z + box.max.z) / 2);
 		const corners = objectWorldCorners(id);
-		if (corners.length) {
-			label.dataPos = worldToData([
-				Math.min(...corners.map((c) => c.x)),
-				Math.max(...corners.map((c) => c.y)),
-				corners[0].z
-			]);
-			return true;
-		}
+		if (corners.length) return new THREE.Vector3(Math.min(...corners.map((c) => c.x)), Math.max(...corners.map((c) => c.y)), corners[0].z);
 		const at = objectWorldAnchor(id);
+		return at ? new THREE.Vector3(at.x, at.y, at.z) : null;
+	}
+	/** Beside the object, moved by the learner's drag: an offset in the world, so the badge keeps its place on the
+	*  object as the camera turns, like a dragged Vars label. */
+	function place() {
+		const at = anchor();
 		if (!at) return false;
+		const d = offsets.get(key);
 		label.dataPos = worldToData([
-			at.x,
-			at.y,
-			at.z
+			at.x + (d?.x ?? 0),
+			at.y + (d?.y ?? 0),
+			at.z + (d?.z ?? 0)
 		]);
 		return true;
 	}
@@ -13452,9 +13591,17 @@ function attachThreading(el, result) {
 		box.classList.toggle("on", on);
 		if (on) showIndicators(inds, now.trace, now.rels, now.frame, now.guards, now.accesses, now.guarded);
 		else inds.replaceChildren();
+		label.wireTargets = on ? now.guards.map(objectNodeById).filter((t) => !!t) : [];
+		label.wireTarget = label.wireTargets[0];
+		if (label.wireTargets.length && !wired) {
+			label.wirePinned = true;
+			wireRowHover(box, label);
+			wired = true;
+		}
 		label.boxW = null;
 		label.boxH = null;
 	}
+	let wired = false;
 	registerAnimExpr({
 		animState,
 		exprStrings: [],
@@ -14379,6 +14526,7 @@ function renderArray(el, _view, decorate) {
 		ghostMaterial.customProgramCacheKey = () => "array-stack-ghost";
 		ghostMesh.visible = false;
 		ghostMesh.userData.annotationTextPlane = true;
+		ghostMesh.userData.decoration = true;
 		ghostMesh.raycast = () => {};
 		ghostMesh.onBeforeRender = () => {
 			ghostMaterial.opacity = material.opacity;
@@ -14449,6 +14597,7 @@ function renderArray(el, _view, decorate) {
 	glowMesh.userData.ignorePlaneOpacity = true;
 	glowMesh.userData.targetOpacity = 1;
 	glowMesh.userData.annotationTextPlane = true;
+	glowMesh.userData.decoration = true;
 	glowMesh.raycast = () => {};
 	state.three.scene.add(glowMesh);
 	state.planeMeshes.push(glowMesh);
@@ -15809,10 +15958,12 @@ function renderGraph(el, view) {
 				badge
 			};
 		});
-		const moves = identities?.next(next.map((n) => JSON.stringify(n.value ?? null)), idFn ? next.map((n, i) => String(evalExpr(idFn, 0, { overrideScope: {
+		const ids = idFn ? next.map((n, i) => String(evalExpr(idFn, 0, { overrideScope: {
 			idx: i,
 			value: n.value
-		} }))) : void 0);
+		} }))) : void 0;
+		cellTarget.ids = ids;
+		const moves = identities?.next(next.map((n) => JSON.stringify(n.value ?? null)), ids);
 		const before = moves?.size ? new Map([...new Set(moves.values())].map((p) => [p, drawnAt(p)])) : null;
 		nodes = next;
 		if (glide && moves) glide.moved(moves, (p) => before?.get(p) ?? null);
@@ -15826,7 +15977,9 @@ function renderGraph(el, view) {
 	const paint = () => {
 		const next = nodes;
 		if (planeText) {
-			const widest = next.map((n) => typeof n.value === "string" ? n.value : String(n.value ?? "")).reduce((a, b) => [...b].length > [...a].length ? b : a, "");
+			const lines = next.map((n) => typeof n.value === "string" ? n.value : String(n.value ?? "")).map((t) => t.split("\n"));
+			const line = lines.flat().reduce((a, b) => [...b].length > [...a].length ? b : a, "");
+			const widest = Array(Math.max(1, ...lines.map((l) => l.length))).fill(line).join("\n");
 			if (widest !== longest) {
 				longest = widest;
 				for (const layer of planes) layer.refit();

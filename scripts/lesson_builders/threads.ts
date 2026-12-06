@@ -379,11 +379,11 @@ export function ragColumns(rows: Json[], layout: { x?: [number, number, number];
             const k = kindOf(id), o = sync[id];
             const name = String(o?.label ?? id);
             // Permits held (size − free), so it counts the same as the `acquired` arrows into it: two arrows, 2/2 held.
-            if (k === 'semaphore') return `🚦 semaphore ${name}${o ? ` ${Number(o.size) - Number(o.count)}/${String(o.size)} held` : ''}`;
-            if (k === 'mutex') return `🔒 mutex ${name}`;
-            if (k === 'rwlock') return `📖 rw-lock ${name}`;
-            if (k === 'thread') return `🧵 thread ${String((snap[id]?.name as string | undefined) ?? id)}`;
-            return `📦 data ${id}`;
+            if (k === 'semaphore') return `🚦 semaphore\n${name}${o ? ` ${Number(o.size) - Number(o.count)}/${String(o.size)} held` : ''}`;
+            if (k === 'mutex') return `🔒 mutex\n${name}`;
+            if (k === 'rwlock') return `📖 rw-lock\n${name}`;
+            if (k === 'thread') return `🧵 thread\n${String((snap[id]?.name as string | undefined) ?? id)}`;
+            return `📦 data\n${id}`;
         });
         const of = ids.map(id => {
             const k = kindOf(id);

@@ -174,8 +174,9 @@ export function renderGraph(el: Element, view: MathBoxNode) {
             return {x: x!, y: y!, z: z!, value, cells, cellLit, hw, color: color ?? (lit ? HIGHLIGHT : el.color ? null : DEFAULT), lit, badge};
         });
         // animateMoves: where each moving value was drawn, read before the nodes change.
-        const moves = identities?.next(next.map(n => JSON.stringify(n.value ?? null)),
-            idFn ? next.map((n, i) => String(evalExpr(idFn, 0, {overrideScope: {idx: i, value: n.value}}))) : undefined);
+        const ids = idFn ? next.map((n, i) => String(evalExpr(idFn, 0, {overrideScope: {idx: i, value: n.value}}))) : undefined;
+        cellTarget.ids = ids;
+        const moves = identities?.next(next.map(n => JSON.stringify(n.value ?? null)), ids);
         const before = moves?.size ? new Map([...new Set(moves.values())].map(p => [p, drawnAt(p)])) : null;
         nodes = next;
         if (glide && moves) glide.moved(moves, p => before?.get(p) ?? null);
@@ -189,7 +190,10 @@ export function renderGraph(el: Element, view: MathBoxNode) {
         const next = nodes;
         if (planeText) {
             const texts = next.map(n => typeof n.value === 'string' ? n.value : String(n.value ?? ''));
-            const widest = texts.reduce((a, b) => ([...b].length > [...a].length ? b : a), '');
+            // A text may break into lines ("🚦 semaphore\npool"): fit the widest line, as many lines as the tallest node has.
+            const lines = texts.map(t => t.split('\n'));
+            const line = lines.flat().reduce((a, b) => ([...b].length > [...a].length ? b : a), '');
+            const widest = Array(Math.max(1, ...lines.map(l => l.length))).fill(line).join('\n');
             if (widest !== longest) { longest = widest; for (const layer of planes) layer.refit(); }
         }
         // One triangle fan per node, shaped in world space with a single scale (see axes()).

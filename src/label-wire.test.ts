@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {state} from '/state.js';
-import {wireRowHover,updateLabelWire} from './label-wire.js';
+import {wireRowHover,updateLabelWire,nearestCellEdge} from './label-wire.js';
 import type {Label3D} from '/labels.js';
 
 class Element {
@@ -87,4 +87,12 @@ test('a row with several targets draws one wire per reachable target',()=>{
     assert.equal(container.children[0]!.style.display,'');assert.equal(container.children[1]!.style.display,'none','an unreachable target hides only its own wire');
     Object.assign(label.el,{isConnected:false});updateLabelWire();
     assert.ok(container.children.every(svg=>svg.isConnected===false),'all of a removed label\'s wires go with it');
+});
+
+test('a wire meets a cell on the edge nearest its start', () => {
+    const cell=[{x:100,y:100},{x:140,y:100},{x:140,y:120},{x:100,y:120}];
+    assert.deepEqual(nearestCellEdge(cell,{x:120,y:20}),{at:{x:120,y:100},normal:{x:0,y:-1}});
+    assert.deepEqual(nearestCellEdge(cell,{x:120,y:300}),{at:{x:120,y:120},normal:{x:0,y:1}});
+    assert.deepEqual(nearestCellEdge(cell,{x:10,y:112}),{at:{x:100,y:110},normal:{x:-1,y:0}});
+    assert.deepEqual(nearestCellEdge(cell,{x:400,y:90}),{at:{x:140,y:110},normal:{x:1,y:0}});
 });

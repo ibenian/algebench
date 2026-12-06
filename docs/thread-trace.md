@@ -199,8 +199,10 @@ for the session. It changes only what is drawn.
 
 - **Vars / Labels boxes:** a **Threads** button beside **3D/Overlay**. On, a Threading column opens left of the values,
   one aligned cell per row (several relations stacked; empty for a row nothing guards). Off, the column is gone.
-- **Other objects** (array, dict, stack, heap, graph, grid, text…): a small 🧵 badge above the object's top-left
-  corner, over its title; on, it lists the indicators. One lock may protect several objects; each has its own toggle.
+- **Other objects** (array, dict, stack, heap, graph, grid, text…): a small 🧵 toggle left of the object, level with
+  its top row; on, it lists the indicators (each names its lock: `R2 🔒 acquired pool`) and draws a wire to each guarding
+  lock wherever a graph in the scene has a node with that sync id (a Resource Allocation Graph's node ids are the sync
+  ids), so the object and its lock read as one. One lock may protect several objects; each has its own toggle.
 
 ### Resource Allocation Graph (convention)
 

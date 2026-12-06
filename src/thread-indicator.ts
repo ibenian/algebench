@@ -38,7 +38,10 @@ function updateIndicator(el: HTMLElement, trace: ThreadTrace, r: Relation, holde
     el.dataset.rel = r.rel;el.dataset.kind = r.kind;
     el.querySelector('.thread-ind-name')!.textContent = trace.name(r.thread);
     const icon = r.rel === 'acquired' ? '🔒' : r.kind === 'mutex' || r.kind === 'rwlock' || r.kind === 'semaphore' ? '⛔' : '⏸';
-    el.querySelector('.thread-ind-pill')!.textContent = `${icon} ${r.rel}`;
+    // The pill names what is acquired or waited for (a lock, a semaphore, a thread to finish), so an indicator read
+    // alone (a badge over an object) says which sync object it is about.
+    const what = r.kind === 'thread' ? trace.name(r.sync) : r.sync;
+    el.querySelector('.thread-ind-pill')!.textContent = `${icon} ${r.rel} ${what}`;
     el.title = words(trace, r, holder);
     el.setAttribute('aria-label', el.title);
 }

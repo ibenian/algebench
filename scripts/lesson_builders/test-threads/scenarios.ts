@@ -80,7 +80,7 @@ function lifecycle(): Scenario {
         description: 'A thread is made (new), started (runnable), scheduled (running) and finishes (done). main waits for both with join.',
         prompt: 'Walk the learner through the states of a thread: new, runnable, running, waiting (main in join), done. Ask them at each switch which threads exist and which one runs.',
         file: { id: 'threads-lifecycle', path: 'threads/lifecycle.py', source }, shows: {}, rows: s.run(['main', 'main', 'main', 'main', 'A', 'A', 'main'], 2),
-        rag: { x: [-3, 0, 3], top: -1.8, gap: 0.85 },
+        rag: { x: [-3, 0, 3], top: -1.8, gap: 0.95 },
     };
 }
 
@@ -253,7 +253,7 @@ function semaphore(): Scenario {
         file: { id: 'threads-semaphore', path: 'threads/semaphore.py', source: SEM }, shows: {}, rows: s.run(['R1', 'R2', 'R3', 'R1', 'R2', 'R1', 'R1'], 1),
         objects: [{ id: 'connections', type: 'array', itemType: 'text', label: 'connections', origin: [-1.2, 1.4, 0], cellSize: 1.2, fontSize: 15, indexFontSize: 11,
             axisLabels: 'plane', threading: true, lengthExpr: '2', valueExpr: "arrayAt(dataTable('trace', frame, 'connections'), idx)" }],
-        rag: { x: [-3.7, 0, 3.7], top: -1.6, gap: 0.85 },
+        rag: { x: [-3.7, 0, 3.7], top: -1.6, gap: 0.95 },
     };
 }
 
@@ -680,17 +680,19 @@ function lruSafe(): Scenario {
         prompt: 'Ask why one lock must guard both the map and the list (they must change together), and what could go wrong if T2 evicted while T1 was moving a node.',
         file: { id: 'threads-lru', path: 'threads/lru_safe.py', source: LRU }, shows: {}, rows,
         objects: [
-            { id: 'map', type: 'dict', itemType: 'number', label: 'map', origin: [-4.2, 0.4, 0], labelSide: 'left', cellSize: 1.1, fontSize: 15, indexFontSize: 12,
+            { id: 'map', type: 'dict', itemType: 'number', label: 'map', origin: [-0.9, 1.4, 0], cellSize: 1.1, fontSize: 15, indexFontSize: 12,
                 axisLabels: 'plane', threading: true, lengthExpr: `arrayCount(${tr('map_keys')})`, keyExpr: `arrayAt(${tr('map_keys')}, idx)`, valueExpr: `arrayAt(${tr('map_vals')}, idx)`,
                 colorExpr: accessColor('map_by', 'map_how', '#2b3a4d'),
                 connectTo: { object: 'list', indexExpr: `arrayAt(${tr('map_link')}, idx)`, arrow: true, pinned: true, color: '#7f93aa' } },
             { id: 'list', type: 'graph', label: 'recency list (most recent first)', lengthExpr: `arrayCount(${tr('order')})`, valueExpr: `arrayAt(${tr('list_text')}, idx)`,
                 idExpr: `arrayAt(${tr('order')}, idx)`, animateMoves: true, animationMs: 450, threading: true,
-                positionExpr: ['0.8 + idx * 1.8', '0.4', '0'], nodeShape: 'rect', nodeWidth: 1.3, nodeHeight: 0.62, nodeCornerRadius: 0.16,
+                positionExpr: ['-0.4 + idx * 1.8', '-0.35', '0'], nodeShape: 'rect', nodeWidth: 1.3, nodeHeight: 0.62, nodeCornerRadius: 0.16,
                 valueLabel: 'inside', showIndices: false, axisLabels: 'plane', colorExpr: accessColor('list_by', 'list_how', '#2c4a6b'),
                 connectTo: [{ indexExpr: `idx + 1 < arrayCount(${tr('order')}) ? idx + 1 : -1`, arrow: true, pinned: true, color: '#4fb39a', labelExpr: "'next'" }] },
+            // A graph draws no title of its own (a map's is part of it): the list is named by a text above it.
+            { id: 'list-title', type: 'text', position: [0.5, 0.2, 0], text: 'recency list (most recent first)', color: '#b5c1cf', size: 13 },
         ],
-        rag: { x: [-3.7, 0, 3.7], top: -1.9, gap: 0.9 },
+        rag: { x: [-3.7, 0, 3.7], top: -2.2, gap: 0.95 },
     };
 }
 

@@ -15,11 +15,13 @@ import { activeThreads, sceneThreadTraces, threadingOn, setThreadingOn } from '.
 import { accessesAt, columnsRead, guardRelations, guardsOf, protectedNames, sharedNames, type Access, type Relation, type ThreadTrace } from './thread-trace.js';
 import { showIndicators } from './thread-indicator.js';
 import { addLabel3D, type Label3D } from './labels.js';
-import { objectWorldCorners, objectWorldAnchor } from './object-anchor.js';
+import { objectWorldCorners, objectWorldAnchor, objectNodeById } from './object-anchor.js';
+import { wireRowHover } from './label-wire.js';
 import { dataToWorld, worldToData } from './coords.js';
 import { registerAnimExpr } from './sliders.js';
 import { state } from './state.js';
 import type { Element } from './types/lesson.js';
+import type { ArrayCellTarget } from './objects/array.js';
 
 /** Every expression string of an element, nested ones (connectTo targets, per-node bindings) included. */
 export function exprSources(el: unknown, depth = 0): string[] {
@@ -62,11 +64,31 @@ export function threadingNow(id: string | undefined, sources: readonly string[])
 
 
 const SKIP = new Set(['expression_label', 'step_marker', 'axis', 'skybox']);
+/** Where the learner dragged each badge, from its place beside the object (by scene and element id). */
+const offsets = new Map<string, { x: number; y: number; z: number }>();
+
+/** The world point under a pointer, on the object's own plane (the flat z = at.z the objects lie in), so a dragged
+ *  badge stays in that plane and turns with the object instead of floating in front of it. Seen edge-on, where that
+ *  plane gives no stable point, the camera-facing plane through `at`. */
+function worldUnder(clientX: number, clientY: number, at: import('three').Vector3): import('three').Vector3 | null {
+    const camera = state.camera, canvas = state.renderer?.domElement;
+    if (!camera || !canvas) return null;
+    const r = canvas.getBoundingClientRect();
+    const ndc = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -(((clientY - r.top) / r.height) * 2 - 1));
+    const ray = new THREE.Raycaster();ray.setFromCamera(ndc, camera);
+    if (Math.abs(ray.ray.direction.z) > 0.2) {
+        const hit = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 0, 1), -at.z), new THREE.Vector3());
+        if (hit) return hit;
+    }
+    const p = new THREE.Vector3(ndc.x, ndc.y, at.clone().project(camera).z).unproject(camera);
+    p.z = at.z;
+    return p;
+}
 
 /**
- * A threading badge over an object (not a Vars label: those have a column): a small toggle and, while on, the
- * indicators of what guards it. Made only when the object can show threading in this scene; positioned at the top of
- * the object's bounds and updated whenever the run moves.
+ * A threading badge beside an object (not a Vars label: those have a column): a small toggle and, while on, the
+ * indicators of what guards it. Made only when the object can show threading in this scene; placed against the left
+ * of the object's body and updated whenever the run moves.
  */
 export function attachThreading(el: Element, result: unknown): void {
     if (SKIP.has(el.type) || !el.id) return;
@@ -85,31 +107,94 @@ export function attachThreading(el: Element, result: unknown): void {
     const paintToggle = (on: boolean) => {
         toggle.textContent = on ? '🧵 Threads' : '🧵';
         toggle.setAttribute('aria-pressed', String(on));
-        toggle.title = on ? 'Hide threading: who has acquired what guards this object, who waits' : 'Show threading: who has acquired what guards this object, who waits';
+        toggle.title = (on ? 'Hide threading: who has acquired what guards this object, who waits' : 'Show threading: who has acquired what guards this object, who waits') + ' · drag to move';
     };
-    toggle.addEventListener('pointerdown', e => e.stopPropagation());
-    toggle.addEventListener('click', e => { e.stopPropagation();setThreadingOn(key, !threadingOn(key, el.threading));update(); });
+    // Movable like a Vars box: drag it (from the toggle or the badge) and it keeps that offset from its object, in the
+    // world, for the session, so it stays on the object as the object and the camera move. A drag is not a toggle click.
+    let dragged = false;
+    box.addEventListener('pointerdown', e => {
+        if (e.button !== 0 || (e.target as HTMLElement).closest('.expression-wire-toggle')) return;
+        e.stopPropagation();e.preventDefault();
+        const from = offsets.get(key) ?? { x: 0, y: 0, z: 0 };
+        const base = anchor();
+        const origin = base && worldUnder(e.clientX, e.clientY, base);
+        const controls = state.controls, wasEnabled = controls?.enabled;
+        if (controls) controls.enabled = false;
+        dragged = false;
+        const move = (m: PointerEvent) => {
+            if (m.pointerId !== e.pointerId || !base || !origin) return;
+            if (!dragged && Math.hypot(m.clientX - e.clientX, m.clientY - e.clientY) < 4) return;
+            dragged = true;box.classList.add('dragging');
+            const now = worldUnder(m.clientX, m.clientY, base);
+            if (!now) return;
+            offsets.set(key, { x: from.x + now.x - origin.x, y: from.y + now.y - origin.y, z: from.z + now.z - origin.z });
+            place();
+        };
+        const end = (u: PointerEvent) => {
+            if (u.pointerId !== e.pointerId) return;
+            window.removeEventListener('pointermove', move, true);window.removeEventListener('pointerup', end, true);window.removeEventListener('pointercancel', end, true);
+            box.classList.remove('dragging');
+            if (controls && wasEnabled !== undefined) controls.enabled = wasEnabled;
+        };
+        window.addEventListener('pointermove', move, true);window.addEventListener('pointerup', end, true);window.addEventListener('pointercancel', end, true);
+    });
+    toggle.addEventListener('click', e => {
+        e.stopPropagation();
+        if (dragged) { dragged = false;return; }
+        setThreadingOn(key, !threadingOn(key, el.threading));update();
+    });
 
-    function place() {
-        // Above the object's top-left corner, its title included (a title plane, or a title label), so it covers neither.
+    function anchor(): import('three').Vector3 | null {
+        // Left of the object's first row of data, the same in every scene: the cells or nodes it exposes (an array's,
+        // a map's, a list's, a graph's), never its title or indexes, which sit differently from object to object.
         const reg = state.elementRegistry?.[id];
-        if (!reg || reg.hidden) return false;
-        const tracker = reg.tracker as { planeMeshes?: import('three').Object3D[]; labels?: Label3D[] };
+        if (!reg || reg.hidden) return null;
+        const tracker = reg.tracker as { planeMeshes?: import('three').Object3D[] };
+        const cells = tracker.planeMeshes?.find(m => m.visible && m.userData?.arrayCellTarget)?.userData.arrayCellTarget as ArrayCellTarget | undefined;
+        const rows: { corners: number[][] }[] = [];
+        for (let i = 0; cells && i < 1000; i++) { const at = cells.at(i);if (!at) break;rows.push(at); }
+        if (rows.length) {
+            // Level with the first cell (index 0: where the object starts, which does not move as cells come and go or
+            // light up), clear of the whole body on the left (a title beside the cells included) but not of a lit
+            // cell's glow, so the toggle is fixed to the object from step to step and never covers it.
+            const ys = rows[0]!.corners.map(p => p[1]!);
+            const row = new THREE.Vector3(...dataToWorld([Math.min(...rows.flatMap(r => r.corners.map(p => p[0]!))), (Math.min(...ys) + Math.max(...ys)) / 2, rows[0]!.corners[0]![2] ?? 0]));
+            const body = new THREE.Box3();
+            // The cells themselves come from their positions (above), not their mesh, which a gliding node stretches;
+            // what the mesh carries (its title, its indexes) counts, its decorations (a glow, a popped cell's ghost) not.
+            const add = (o: import('three').Object3D) => { if (o.visible && !o.userData?.decoration) body.expandByObject(o); };
+            for (const mesh of tracker.planeMeshes ?? []) {
+                if (!mesh.visible || mesh.userData?.decoration) continue;
+                if (mesh.userData?.arrayCellTarget) mesh.children.forEach(add);else add(mesh);
+            }
+            return new THREE.Vector3(body.isEmpty() ? row.x : Math.min(row.x, body.min.x), row.y, row.z);
+        }
+        // No cells (a text, a shape): left of its body, centred on its top part.
         const box = new THREE.Box3();
-        for (const mesh of tracker.planeMeshes ?? []) if (mesh.visible) box.expandByObject(mesh);
-        if (!box.isEmpty()) {
-            for (const l of tracker.labels ?? []) if (l !== label && !l.forceHidden && l.el.isConnected && l.el.style.display !== 'none') box.expandByPoint(new THREE.Vector3(...dataToWorld(l.dataPos as [number, number, number])));
-            label.dataPos = worldToData([box.min.x, box.max.y, (box.min.z + box.max.z) / 2]) as number[];
-            return true;
+        let topBox: import('three').Box3 | null = null;
+        for (const mesh of tracker.planeMeshes ?? []) {
+            if (!mesh.visible) continue;
+            const b = new THREE.Box3().setFromObject(mesh);
+            box.union(b);
+            if (!topBox || b.max.y > topBox.max.y) topBox = b;
+        }
+        if (!box.isEmpty() && topBox) {
+            return new THREE.Vector3(box.min.x, (topBox.min.y + topBox.max.y) / 2, (box.min.z + box.max.z) / 2);
         }
         const corners = objectWorldCorners(id);
         if (corners.length) {
-            label.dataPos = worldToData([Math.min(...corners.map(c => c.x)), Math.max(...corners.map(c => c.y)), corners[0]!.z]) as number[];
-            return true;
+            return new THREE.Vector3(Math.min(...corners.map(c => c.x)), Math.max(...corners.map(c => c.y)), corners[0]!.z);
         }
         const at = objectWorldAnchor(id);
+        return at ? new THREE.Vector3(at.x, at.y, at.z) : null;
+    }
+    /** Beside the object, moved by the learner's drag: an offset in the world, so the badge keeps its place on the
+     *  object as the camera turns, like a dragged Vars label. */
+    function place() {
+        const at = anchor();
         if (!at) return false;
-        label.dataPos = worldToData([at.x, at.y, at.z]) as number[];
+        const d = offsets.get(key);
+        label.dataPos = worldToData([at.x + (d?.x ?? 0), at.y + (d?.y ?? 0), at.z + (d?.z ?? 0)]) as number[];
         return true;
     }
     function update() {
@@ -122,8 +207,14 @@ export function attachThreading(el: Element, result: unknown): void {
         box.classList.toggle('on', on);
         if (on) showIndicators(inds, now.trace, now.rels, now.frame, now.guards, now.accesses, now.guarded);
         else inds.replaceChildren();
+        // While open, a wire from the badge to each lock guarding the object, where a graph in the scene draws that
+        // lock as a node (a Resource Allocation Graph's ids are the sync ids): the badge and the lock read as one.
+        label.wireTargets = on ? now.guards.map(objectNodeById).filter((t): t is { object: string; index: number } => !!t) : [];
+        label.wireTarget = label.wireTargets[0];
+        if (label.wireTargets.length && !wired) { label.wirePinned = true;wireRowHover(box, label);wired = true; }
         label.boxW = null;label.boxH = null;
     }
+    let wired = false;
     registerAnimExpr({ animState, exprStrings: [], _rebuildFn: update });
     // The object's bounds exist once it is registered (after this render returns).
     requestAnimationFrame(update);

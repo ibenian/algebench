@@ -119,13 +119,15 @@ function paintTarget(record:WireRecord,part:WirePart,target:WireTarget):void {
     const departure={x:left?-1:1,y:0};
     // Whole-object connections meet an outer side, rather than the gap between cells.
     const attachment=!cell&&hasOutline?wholeObjectWireAttachment({x:(box.left+box.right)/2-rect.left,y:start.y},centre,corners!):null;
-    const end=cell&&hasOutline?cellEdgeAnchor(corners!,'bottom'):attachment?.end??(hasOutline?projectedCellEdge(start,centre,corners!,5,!!cell):centre);
+    // A cell or node is met on its edge nearest the wire's start (the side facing the label), not always its bottom.
+    const near=cell&&hasOutline?nearestCellEdge(corners!,start):null;
+    const end=near?near.at:attachment?.end??(hasOutline?projectedCellEdge(start,centre,corners!,5,!!cell):centre);
     if(attachment){
         left=end.x<(box.left+box.right)/2-rect.left;
         departure.x=left?-1:1;
         start.x=(left?box.left:box.right)-rect.left;
     }
-    const approach=cell?{x:start.x<end.x?-1:1,y:0}:attachment?.approach??(belowCell?{x:0,y:1}:{x:start.x-centre.x,y:start.y-centre.y});
+    const approach=near?near.normal:attachment?.approach??(belowCell?{x:0,y:1}:{x:start.x-centre.x,y:start.y-centre.y});
     const obstacles:WireObstacle[]=state.labels.filter(label=>label.visible&&!label.annotationHidden&&label.el.style.display!=='none'&&label.el.isConnected&&!label.el.contains(hovered!.row)).map(label=>{
         const b=label.el.getBoundingClientRect();return {left:b.left-rect.left,top:b.top-rect.top,right:b.right-rect.left,bottom:b.bottom-rect.top};
     });
@@ -156,3 +158,13 @@ function ensureWireSvg(record:WirePart,container:HTMLElement):{svg:SVGSVGElement
     return {svg:record.svg!,path:record.path!,dot:record.dot!};
 }
 import { cellEdgeAnchor } from '/cell-attachment.js';
+/** The edge of a cell (screen corners) nearest a point: its middle, and its outward direction (screen y down). */
+export function nearestCellEdge(corners:{x:number;y:number}[],from:{x:number;y:number}):{at:{x:number;y:number};normal:{x:number;y:number}} {
+    const normals={top:{x:0,y:-1},bottom:{x:0,y:1},left:{x:-1,y:0},right:{x:1,y:0}} as const;
+    let best:{at:{x:number;y:number};normal:{x:number;y:number}}|null=null,dist=Infinity;
+    for(const edge of ['top','bottom','left','right'] as const){
+        const at=cellEdgeAnchor(corners,edge),d=Math.hypot(at.x-from.x,at.y-from.y);
+        if(d<dist){dist=d;best={at,normal:normals[edge]};}
+    }
+    return best!;
+}

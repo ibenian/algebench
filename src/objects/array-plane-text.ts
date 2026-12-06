@@ -1,6 +1,6 @@
 /** Text attached to an array's XY face, using the tensor's plain-text fitter. */
 import { dataToWorld } from '/coords.js';
-import { fitPlainCellPx } from '/objects/tensor.js';
+import { fitPlainCellLinesPx, CELL_LINE_PITCH } from '/objects/tensor.js';
 import { parseColor } from '/labels.js';
 import type { Element } from '/types/lesson.js';
 import type { BufferGeometry, Mesh, MeshBasicMaterial, WebGLRenderer, Camera } from 'three';
@@ -84,11 +84,12 @@ export function createArrayPlaneText(width: number, height: number, color: NonNu
             ctx!.strokeStyle='rgba(157, 189, 227, .45)';ctx!.lineWidth=line;ctx!.stroke();
         }
         // fitTo: size the font for another text (a set's longest), so planes that share it share one font size.
-        const sizing=opts.fitTo?.()||text;
-        const px=fitPlainCellPx(canvas.width*(opts.tag?.72:1),canvas.height*(opts.tag?.95:1.25),size=>{ctx!.font=`600 ${size}px ui-monospace, monospace`;return ctx!.measureText(sizing).width;});
+        // Text with line breaks is drawn as lines, each fitted (fitPlainCellLinesPx) instead of one shrunken line.
+        const sizing=(opts.fitTo?.()||text).split('\n');
+        const px=fitPlainCellLinesPx(canvas.width*(opts.tag?.72:1),canvas.height*(opts.tag?.95:1.25),sizing,(size,line)=>{ctx!.font=`600 ${size}px ui-monospace, monospace`;return ctx!.measureText(line).width;});
         ctx!.font=`600 ${px}px ui-monospace, monospace`;
         if(highlighted&&text){
-            const w=Math.min(canvas.width,ctx!.measureText(text).width+px*.8),h=Math.min(canvas.height,px*1.35),r=px*.2;
+            const rows=text.split('\n'),w=Math.min(canvas.width,Math.max(...rows.map(l=>ctx!.measureText(l).width))+px*.8),h=Math.min(canvas.height,px*(1.35+(rows.length-1)*CELL_LINE_PITCH)),r=px*.2;
             const x=(canvas.width-w)/2,y=(canvas.height-h)/2;
             ctx!.beginPath();ctx!.moveTo(x+r,y);ctx!.arcTo(x+w,y,x+w,y+h,r);ctx!.arcTo(x+w,y+h,x,y+h,r);ctx!.arcTo(x,y+h,x,y,r);ctx!.arcTo(x,y,x+w,y,r);ctx!.closePath();
             // The theme accent, like the Code panel's tint, so the highlight reads in light and dark themes.
@@ -96,7 +97,8 @@ export function createArrayPlaneText(width: number, height: number, color: NonNu
             ctx!.fillStyle=accent;ctx!.globalAlpha=.28;ctx!.fill();ctx!.globalAlpha=1;
         }
         ctx!.fillStyle=cssColor;ctx!.textAlign='center';ctx!.textBaseline='middle';
-        ctx!.fillText(text,canvas.width/2,canvas.height/2);texture.needsUpdate=true;
+        const lines=text.split('\n'),pitch=px*CELL_LINE_PITCH;
+        lines.forEach((line,i)=>ctx!.fillText(line,canvas.width/2,canvas.height/2+(i-(lines.length-1)/2)*pitch));texture.needsUpdate=true;
     }
     function prepare(renderer:WebGLRenderer,camera:Camera){
         if(disposed||previousText===undefined)return;
