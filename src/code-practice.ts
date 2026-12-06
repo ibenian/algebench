@@ -1281,8 +1281,13 @@ export function setupCodePractice(): void {
         // Visual Cue always animates a reveal: what the learner's code just added pops in.
         if (!v.rendered) v.rendered = renderStructure(visualHost, v.json, {reveal: shown, silhouettes, showProblems: false});
         else discloseStructure(v.rendered, shown, silhouettes, {animate: true});
-        visualEmpty.hidden = shown === 'all' || silhouettes || !v.rendered.drawn.every(e => e.classList.contains('sv-concealed'));
+        paintEmpty(shown === 'all' || silhouettes);
         paintHint();
+    }
+    /** "The structure appears here…" while nothing of the diagram shows (a hint showing the next piece counts). */
+    function paintEmpty(showing = false) {
+        const r = vis?.rendered;
+        visualEmpty.hidden = showing || hinting || !r || !r.drawn.every(e => e.classList.contains('sv-concealed'));
     }
     /** The recipe of the code being typed, drawn once per file (the same renderer). */
     const recipeOf = () => current?.file.recipe ?? null;
@@ -1310,7 +1315,7 @@ export function setupCodePractice(): void {
     hintBtn.addEventListener('click', () => {
         const v = visualOf(), target = hintTarget();
         if (!v?.rendered?.svg || !target || hinting || visualMode() === 'full') return;
-        hinting = true;paintHint();
+        hinting = true;paintHint();paintEmpty();
         const svg = v.rendered.svg, silhouettes = visualMode() === 'partial';
         const base = () => (attempt.revealed ?? []).filter(id => !pendingCues.has(id));
         svg.classList.add('sv-hinting');
@@ -1318,7 +1323,7 @@ export function setupCodePractice(): void {
         window.setTimeout(() => {
             if (vis === v && v.rendered) discloseStructure(v.rendered, visualMode() === 'full' ? 'all' : base(), visualMode() === 'partial');
             // The slow fade out runs under sv-hinting; then the usual transitions again.
-            window.setTimeout(() => { svg.classList.remove('sv-hinting');hinting = false;paintHint(); }, 900);
+            window.setTimeout(() => { svg.classList.remove('sv-hinting');hinting = false;paintHint();paintEmpty(visualMode() === 'full' || visualDone() || visualMode() === 'partial'); }, 900);
         }, HINT_MS);
     });
     // Ask AI about a hovered element of what shows; and the chat's context: the diagram (as revealed) while Visual

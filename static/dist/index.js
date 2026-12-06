@@ -62088,8 +62088,13 @@ function setupCodePractice() {
 			showProblems: false
 		});
 		else discloseStructure(v.rendered, shown, silhouettes, { animate: true });
-		visualEmpty.hidden = shown === "all" || silhouettes || !v.rendered.drawn.every((e) => e.classList.contains("sv-concealed"));
+		paintEmpty(shown === "all" || silhouettes);
 		paintHint();
+	}
+	/** "The structure appears here…" while nothing of the diagram shows (a hint showing the next piece counts). */
+	function paintEmpty(showing = false) {
+		const r = vis?.rendered;
+		visualEmpty.hidden = showing || hinting || !r || !r.drawn.every((e) => e.classList.contains("sv-concealed"));
 	}
 	/** The recipe of the code being typed, drawn once per file (the same renderer). */
 	const recipeOf = () => current?.file.recipe ?? null;
@@ -62119,6 +62124,7 @@ function setupCodePractice() {
 		if (!v?.rendered?.svg || !target || hinting || visualMode() === "full") return;
 		hinting = true;
 		paintHint();
+		paintEmpty();
 		const svg = v.rendered.svg, silhouettes = visualMode() === "partial";
 		const base = () => (attempt.revealed ?? []).filter((id) => !pendingCues.has(id));
 		svg.classList.add("sv-hinting");
@@ -62129,6 +62135,7 @@ function setupCodePractice() {
 				svg.classList.remove("sv-hinting");
 				hinting = false;
 				paintHint();
+				paintEmpty(visualMode() === "full" || visualDone() || visualMode() === "partial");
 			}, 900);
 		}, HINT_MS);
 	});
