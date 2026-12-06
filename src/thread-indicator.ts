@@ -8,7 +8,7 @@
  * place (its circle fills), with a short transition rather than a redraw.
  */
 
-import type { Relation, ThreadTrace } from './thread-trace.js';
+import type { Access, Relation, ThreadTrace } from './thread-trace.js';
 
 const keyOf = (r: Relation) => `${r.thread}|${r.sync}`;
 
@@ -62,7 +62,34 @@ function freeIndicator(el: HTMLElement | undefined, trace: ThreadTrace, sync: st
     return out;
 }
 
-export function showIndicators(host: HTMLElement, trace: ThreadTrace, rels: readonly Relation[], frame: number, guards: readonly string[] = []): boolean {
+/** A thread's latest access to an unguarded shared value: a write drawn full (✎), a read subtle (◦), an atomic update
+ *  as one change (⟳); an access made before this frame is quieter than one made at it. */
+const ACCESS_WORD = { read: ['◦', 'read', 'read'], write: ['✎', 'wrote', 'wrote'], update: ['⟳', 'updated', 'atomically updated'] } as const;
+function accessIndicator(el: HTMLElement | undefined, trace: ThreadTrace, a: Access, frame: number): HTMLElement {
+    const out = el ?? threadIndicator(trace, { thread: a.thread, sync: '', kind: 'access', rel: 'acquired' });
+    out.style.setProperty('--thread', trace.color(a.thread));
+    out.dataset.rel = 'access';out.dataset.access = a.kind;
+    out.classList.toggle('past', a.frame < frame);
+    out.querySelector('.thread-ind-name')!.textContent = trace.name(a.thread);
+    const [icon, word, long] = ACCESS_WORD[a.kind];
+    out.querySelector('.thread-ind-pill')!.textContent = `${icon} ${word}`;
+    out.title = `${trace.name(a.thread)} ${long} it ${a.frame === frame ? 'at this frame' : `at frame ${a.frame}`}`;
+    out.setAttribute('aria-label', out.title);
+    return out;
+}
+
+/** Threads read and write the value with no lock: a warning, so the column says why nothing is acquired. */
+function unguardedIndicator(el: HTMLElement | undefined): HTMLElement {
+    const out = el ?? document.createElement('span');
+    out.className = 'thread-ind thread-ind-unguarded';out.dataset.rel = 'unguarded';
+    out.textContent = '⚠ no lock';
+    out.title = 'Several threads read and write this value and no lock guards it: their steps can interleave (a race)';
+    out.setAttribute('aria-label', out.title);
+    return out;
+}
+
+export function showIndicators(host: HTMLElement, trace: ThreadTrace, rels: readonly Relation[], frame: number, guards: readonly string[] = [],
+    accesses: readonly Access[] = [], guarded = true): boolean {
     const have = new Map<string, HTMLElement>();
     host.querySelectorAll<HTMLElement>(':scope > .thread-ind').forEach(el => have.set(el.dataset.key ?? '', el));
     const owner = (sync: string) => trace.sync[frame]?.[sync]?.owner ?? undefined;
@@ -91,6 +118,20 @@ export function showIndicators(host: HTMLElement, trace: ThreadTrace, rels: read
         if (prev ? prev.nextElementSibling !== el : host.firstElementChild !== el) prev ? prev.after(el) : host.prepend(el);
         prev = el;
     }
+    // An unguarded shared value: each thread's latest access, and a warning while any of them is a plain read or write.
+    const place = (key: string, el: HTMLElement) => {
+        have.delete(key);el.dataset.key = key;
+        if (prev ? prev.nextElementSibling !== el : host.firstElementChild !== el) prev ? prev.after(el) : host.prepend(el);
+        prev = el;
+    };
+    if (!guarded && accesses.some(a => a.kind !== 'update')) place('|unguarded', unguardedIndicator(have.get('|unguarded')));
+    for (const a of accesses) {
+        const key = `${a.thread}|access`, old = have.get(key);
+        const changed = !!old && (old.dataset.access !== a.kind || old.classList.contains('past') !== (a.frame < frame));
+        const el = accessIndicator(old, trace, a, frame);
+        if (changed && a.frame === frame) { el.classList.remove('changed');void el.offsetWidth;el.classList.add('changed');setTimeout(() => el.classList.remove('changed'), 700); }
+        place(key, el);
+    }
     have.forEach(el => el.remove());
-    return rels.length > 0 || guards.length > 0;
+    return rels.length > 0 || guards.length > 0 || accesses.length > 0;
 }

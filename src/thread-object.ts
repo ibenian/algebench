@@ -12,7 +12,7 @@
  */
 
 import { activeThreads, sceneThreadTraces, threadingOn, setThreadingOn } from './thread-context.js';
-import { columnsRead, guardRelations, guardsOf, protectedNames, type Relation, type ThreadTrace } from './thread-trace.js';
+import { accessesAt, columnsRead, guardRelations, guardsOf, protectedNames, sharedNames, type Access, type Relation, type ThreadTrace } from './thread-trace.js';
 import { showIndicators } from './thread-indicator.js';
 import { addLabel3D, type Label3D } from './labels.js';
 import { objectWorldCorners, objectWorldAnchor } from './object-anchor.js';
@@ -38,24 +38,26 @@ function refsIn(id: string | undefined, sources: readonly string[], table: strin
     return [...new Set([...(id ? [id] : []), ...sources.flatMap(s => columnsRead(s, table))])];
 }
 
-/** Whether an object can show threading in this scene: some sync object of one of its runs protects what it shows. */
+/** Whether a run threads a name: a sync object protects it, or two or more threads read or write it. */
+const threaded = (trace: ThreadTrace, name: string) => protectedNames(trace).has(name) || sharedNames(trace).has(name);
+
+/** Whether an object can show threading in this scene: one of its runs guards or shares what it shows. */
 export function canShowThreading(id: string | undefined, sources: readonly string[]): boolean {
-    return sceneThreadTraces().some(({ table, trace }) => {
-        const names = protectedNames(trace);
-        return refsIn(id, sources, table).some(r => names.has(r));
-    });
+    return sceneThreadTraces().some(({ table, trace }) => refsIn(id, sources, table).some(r => threaded(trace, r)));
 }
 
-export interface ThreadingNow { trace: ThreadTrace; frame: number; rels: Relation[]; guards: string[] }
+export interface ThreadingNow { trace: ThreadTrace; frame: number; rels: Relation[]; guards: string[]; accesses: Access[]; guarded: boolean }
 
-/** The relations on what guards an object at the frame playing now; null when the run playing guards none of it. */
+/** What guards an object at the frame playing now (who has acquired it, who waits) and each thread's latest access to
+ *  it; null when the run playing neither guards nor shares it. */
 export function threadingNow(id: string | undefined, sources: readonly string[]): ThreadingNow | null {
     const a = activeThreads();
     if (!a) return null;
     const refs = refsIn(id, sources, a.table);
-    const names = protectedNames(a.trace);
-    if (!refs.some(r => names.has(r))) return null;
-    return { trace: a.trace, frame: a.frame, rels: guardRelations(a.trace, a.frame, refs), guards: guardsOf(a.trace, a.frame, refs) };
+    if (!refs.some(r => threaded(a.trace, r))) return null;
+    const guarded = refs.some(r => protectedNames(a.trace).has(r));
+    return { trace: a.trace, frame: a.frame, rels: guardRelations(a.trace, a.frame, refs), guards: guardsOf(a.trace, a.frame, refs),
+        accesses: guarded ? [] : accessesAt(a.trace, a.frame, refs), guarded };
 }
 
 
@@ -118,7 +120,7 @@ export function attachThreading(el: Element, result: unknown): void {
         const on = threadingOn(key, el.threading);
         paintToggle(on);
         box.classList.toggle('on', on);
-        if (on) showIndicators(inds, now.trace, now.rels, now.frame, now.guards);
+        if (on) showIndicators(inds, now.trace, now.rels, now.frame, now.guards, now.accesses, now.guarded);
         else inds.replaceChildren();
         label.boxW = null;label.boxH = null;
     }

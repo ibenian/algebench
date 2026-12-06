@@ -5807,6 +5807,11 @@ html[data-theme*="light"] .plan-panel { --plan-done: #2f8a55; }
 .thread-ind[data-rel="waiting"] .thread-ind-pill { border-style: dashed; color: var(--thread); background: transparent; }
 .thread-ind[data-rel="free"] { --thread: #8a94a3; opacity: .85; }
 .thread-ind[data-rel="free"] .thread-ind-dot { background: transparent; }
+.thread-ind[data-rel="access"][data-access="read"] .thread-ind-dot { background: transparent; }
+.thread-ind[data-rel="access"][data-access="read"] .thread-ind-pill { background: transparent; color: var(--thread); }
+.thread-ind[data-rel="access"]:not([data-access="read"]) .thread-ind-pill { background: var(--thread); color: #111; border-color: transparent; }
+.thread-ind[data-rel="access"].past { opacity: .55; }
+.thread-ind-unguarded { color: #f0b35a; font-weight: 600; }
 .thread-ind[data-rel="free"] .thread-ind-name { color: inherit; font-weight: 500; }
 .thread-ind[data-rel="free"] .thread-ind-pill { color: var(--thread); background: transparent; }
 @media (prefers-reduced-motion: reduce) { .thread-ind-dot, .thread-ind-pill { transition: none; } }

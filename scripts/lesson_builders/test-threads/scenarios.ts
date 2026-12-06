@@ -253,7 +253,7 @@ function semaphore(): Scenario {
         file: { id: 'threads-semaphore', path: 'threads/semaphore.py', source: SEM }, shows: {}, rows: s.run(['R1', 'R2', 'R3', 'R1', 'R2', 'R1', 'R1'], 1),
         objects: [{ id: 'connections', type: 'array', itemType: 'text', label: 'connections', origin: [-1.2, 1.4, 0], cellSize: 1.2, fontSize: 15, indexFontSize: 11,
             axisLabels: 'plane', threading: true, lengthExpr: '2', valueExpr: "arrayAt(dataTable('trace', frame, 'connections'), idx)" }],
-        rag: { x: [-4, 0, 4], top: -1.6, gap: 0.85 },
+        rag: { x: [-3.7, 0, 3.7], top: -1.6, gap: 0.85 },
     };
 }
 
@@ -472,7 +472,7 @@ function deadlock(fixed: boolean): Scenario {
             ? 'Ask why one global order makes a cycle of waits impossible. Compare the last frames with the deadlocked run.'
             : 'At the last frame, have the learner read who holds what and who waits for what, and draw the cycle. Ask which single change breaks it.',
         file: { id: fixed ? 'threads-deadlock-fix' : 'threads-deadlock', path: `threads/deadlock${fixed ? '_fixed' : ''}.py`, source }, shows: { src: 'src', dst: 'dst' },
-        rows: s.run(['T1', 'T2', 'T1'], 2), rag: { x: [-4, 0, 4], top: -1.9, gap: 1 },
+        rows: s.run(['T1', 'T2', 'T1'], 2), rag: { x: [-3.7, 0, 3.7], top: -1.9, gap: 1 },
     };
 }
 
@@ -690,7 +690,7 @@ function lruSafe(): Scenario {
                 valueLabel: 'inside', showIndices: false, axisLabels: 'plane', colorExpr: accessColor('list_by', 'list_how', '#2c4a6b'),
                 connectTo: [{ indexExpr: `idx + 1 < arrayCount(${tr('order')}) ? idx + 1 : -1`, arrow: true, pinned: true, color: '#4fb39a', labelExpr: "'next'" }] },
         ],
-        rag: { x: [-4, 0, 4], top: -1.9, gap: 0.9 },
+        rag: { x: [-3.7, 0, 3.7], top: -1.9, gap: 0.9 },
     };
 }
 

@@ -133,7 +133,7 @@ export function renderStepMarker(el: Element, _view: MathBoxNode, owner?: Marker
             if (annotation.threading) {
                 const now = threadingNow(el.id, sources);
                 annotation.threading.active = !!now;
-                if (now) showIndicators(annotation.threading.cell, now.trace, now.rels, now.frame, now.guards);
+                if (now) showIndicators(annotation.threading.cell, now.trace, now.rels, now.frame, now.guards, now.accesses, now.guarded);
                 else annotation.threading.cell.replaceChildren();
                 markThreadedMeasure(label);
             }

@@ -710,6 +710,40 @@ function columnsRead(expr, table) {
 	const re = new RegExp(`dataTable\\(\\s*['"]${esc}['"]\\s*,\\s*frame\\s*,\\s*['"]([^'"]+)['"]`, "g");
 	return [...expr.matchAll(re)].map((m) => m[1]);
 }
+var ACCESS = {
+	read: "read",
+	write: "write",
+	update: "update",
+	atomic: "update"
+};
+/** Every name two or more threads read or write in the run (access events): a shared value, guarded or not. */
+var sharedCache = /* @__PURE__ */ new WeakMap();
+function sharedNames(trace) {
+	let out = sharedCache.get(trace);
+	if (out) return out;
+	const by = /* @__PURE__ */ new Map();
+	for (const events of trace.events) for (const e of events) {
+		if (!ACCESS[e.kind] || !e.object || !e.thread) continue;
+		if (!by.has(e.object)) by.set(e.object, /* @__PURE__ */ new Set());
+		by.get(e.object).add(e.thread);
+	}
+	out = new Set([...by].filter(([, threads]) => threads.size > 1).map(([name]) => name));
+	sharedCache.set(trace, out);
+	return out;
+}
+/** Each thread's latest access to any of `refs` up to and including `frame`, in the threads' order. */
+function accessesAt(trace, frame, refs) {
+	const last = /* @__PURE__ */ new Map();
+	for (let f = 0; f <= frame && f < trace.events.length; f++) for (const e of trace.events[f]) {
+		const kind = ACCESS[e.kind];
+		if (kind && e.thread && e.object && refs.includes(e.object)) last.set(e.thread, {
+			thread: e.thread,
+			kind,
+			frame: f
+		});
+	}
+	return trace.ids.filter((id) => last.has(id)).map((id) => last.get(id));
+}
 //#endregion
 //#region src/thread-context.ts
 /**
@@ -13170,7 +13204,54 @@ function freeIndicator(el, trace, sync, frame) {
 	out.setAttribute("aria-label", out.title);
 	return out;
 }
-function showIndicators(host, trace, rels, frame, guards = []) {
+/** A thread's latest access to an unguarded shared value: a write drawn full (✎), a read subtle (◦), an atomic update
+*  as one change (⟳); an access made before this frame is quieter than one made at it. */
+var ACCESS_WORD = {
+	read: [
+		"◦",
+		"read",
+		"read"
+	],
+	write: [
+		"✎",
+		"wrote",
+		"wrote"
+	],
+	update: [
+		"⟳",
+		"updated",
+		"atomically updated"
+	]
+};
+function accessIndicator(el, trace, a, frame) {
+	const out = el ?? threadIndicator(trace, {
+		thread: a.thread,
+		sync: "",
+		kind: "access",
+		rel: "acquired"
+	});
+	out.style.setProperty("--thread", trace.color(a.thread));
+	out.dataset.rel = "access";
+	out.dataset.access = a.kind;
+	out.classList.toggle("past", a.frame < frame);
+	out.querySelector(".thread-ind-name").textContent = trace.name(a.thread);
+	const [icon, word, long] = ACCESS_WORD[a.kind];
+	out.querySelector(".thread-ind-pill").textContent = `${icon} ${word}`;
+	out.title = `${trace.name(a.thread)} ${long} it ${a.frame === frame ? "at this frame" : `at frame ${a.frame}`}`;
+	out.setAttribute("aria-label", out.title);
+	return out;
+}
+/** Threads read and write the value with no lock: a warning, so the column says why nothing is acquired. */
+function unguardedIndicator(el) {
+	const out = el ?? document.createElement("span");
+	out.className = "thread-ind thread-ind-unguarded";
+	out.dataset.rel = "unguarded";
+	out.textContent = "⚠ no lock";
+	out.title = "Several threads read and write this value and no lock guards it: their steps can interleave (a race)";
+	out.setAttribute("aria-label", out.title);
+	return out;
+}
+function showIndicators(host, trace, rels, frame, guards = [], accesses = [], guarded = true) {
 	const have = /* @__PURE__ */ new Map();
 	host.querySelectorAll(":scope > .thread-ind").forEach((el) => have.set(el.dataset.key ?? "", el));
 	const owner = (sync) => trace.sync[frame]?.[sync]?.owner ?? void 0;
@@ -13205,8 +13286,27 @@ function showIndicators(host, trace, rels, frame, guards = []) {
 		if (prev ? prev.nextElementSibling !== el : host.firstElementChild !== el) prev ? prev.after(el) : host.prepend(el);
 		prev = el;
 	}
+	const place = (key, el) => {
+		have.delete(key);
+		el.dataset.key = key;
+		if (prev ? prev.nextElementSibling !== el : host.firstElementChild !== el) prev ? prev.after(el) : host.prepend(el);
+		prev = el;
+	};
+	if (!guarded && accesses.some((a) => a.kind !== "update")) place("|unguarded", unguardedIndicator(have.get("|unguarded")));
+	for (const a of accesses) {
+		const key = `${a.thread}|access`, old = have.get(key);
+		const changed = !!old && (old.dataset.access !== a.kind || old.classList.contains("past") !== a.frame < frame);
+		const el = accessIndicator(old, trace, a, frame);
+		if (changed && a.frame === frame) {
+			el.classList.remove("changed");
+			el.offsetWidth;
+			el.classList.add("changed");
+			setTimeout(() => el.classList.remove("changed"), 700);
+		}
+		place(key, el);
+	}
 	have.forEach((el) => el.remove());
-	return rels.length > 0 || guards.length > 0;
+	return rels.length > 0 || guards.length > 0 || accesses.length > 0;
 }
 //#endregion
 //#region src/thread-object.ts
@@ -13235,25 +13335,27 @@ function exprSources(el, depth = 0) {
 function refsIn(id, sources, table) {
 	return [.../* @__PURE__ */ new Set([...id ? [id] : [], ...sources.flatMap((s) => columnsRead(s, table))])];
 }
-/** Whether an object can show threading in this scene: some sync object of one of its runs protects what it shows. */
+/** Whether a run threads a name: a sync object protects it, or two or more threads read or write it. */
+var threaded = (trace, name) => protectedNames(trace).has(name) || sharedNames(trace).has(name);
+/** Whether an object can show threading in this scene: one of its runs guards or shares what it shows. */
 function canShowThreading(id, sources) {
-	return sceneThreadTraces().some(({ table, trace }) => {
-		const names = protectedNames(trace);
-		return refsIn(id, sources, table).some((r) => names.has(r));
-	});
+	return sceneThreadTraces().some(({ table, trace }) => refsIn(id, sources, table).some((r) => threaded(trace, r)));
 }
-/** The relations on what guards an object at the frame playing now; null when the run playing guards none of it. */
+/** What guards an object at the frame playing now (who has acquired it, who waits) and each thread's latest access to
+*  it; null when the run playing neither guards nor shares it. */
 function threadingNow(id, sources) {
 	const a = activeThreads();
 	if (!a) return null;
 	const refs = refsIn(id, sources, a.table);
-	const names = protectedNames(a.trace);
-	if (!refs.some((r) => names.has(r))) return null;
+	if (!refs.some((r) => threaded(a.trace, r))) return null;
+	const guarded = refs.some((r) => protectedNames(a.trace).has(r));
 	return {
 		trace: a.trace,
 		frame: a.frame,
 		rels: guardRelations(a.trace, a.frame, refs),
-		guards: guardsOf(a.trace, a.frame, refs)
+		guards: guardsOf(a.trace, a.frame, refs),
+		accesses: guarded ? [] : accessesAt(a.trace, a.frame, refs),
+		guarded
 	};
 }
 var SKIP = /* @__PURE__ */ new Set([
@@ -13348,7 +13450,7 @@ function attachThreading(el, result) {
 		const on = threadingOn(key, el.threading);
 		paintToggle(on);
 		box.classList.toggle("on", on);
-		if (on) showIndicators(inds, now.trace, now.rels, now.frame, now.guards);
+		if (on) showIndicators(inds, now.trace, now.rels, now.frame, now.guards, now.accesses, now.guarded);
 		else inds.replaceChildren();
 		label.boxW = null;
 		label.boxH = null;
@@ -13547,7 +13649,7 @@ function renderStepMarker(el, _view, owner) {
 				if (annotation.threading) {
 					const now = threadingNow(el.id, sources);
 					annotation.threading.active = !!now;
-					if (now) showIndicators(annotation.threading.cell, now.trace, now.rels, now.frame, now.guards);
+					if (now) showIndicators(annotation.threading.cell, now.trace, now.rels, now.frame, now.guards, now.accesses, now.guarded);
 					else annotation.threading.cell.replaceChildren();
 					markThreadedMeasure(label);
 				}

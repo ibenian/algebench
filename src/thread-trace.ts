@@ -370,3 +370,33 @@ export function columnsRead(expr: string | undefined, table: string): string[] {
     const re = new RegExp(`dataTable\\(\\s*['"]${esc}['"]\\s*,\\s*frame\\s*,\\s*['"]([^'"]+)['"]`, 'g');
     return [...expr.matchAll(re)].map(m => m[1]!);
 }
+
+/** A thread's latest access to a shared value: a read, a write, or an atomic update (one change). */
+export interface Access { thread: string; kind: 'read' | 'write' | 'update'; frame: number }
+const ACCESS: Record<string, Access['kind']> = { read: 'read', write: 'write', update: 'update', atomic: 'update' };
+
+/** Every name two or more threads read or write in the run (access events): a shared value, guarded or not. */
+const sharedCache = new WeakMap<ThreadTrace, Set<string>>();
+export function sharedNames(trace: ThreadTrace): Set<string> {
+    let out = sharedCache.get(trace);
+    if (out) return out;
+    const by = new Map<string, Set<string>>();
+    for (const events of trace.events) for (const e of events) {
+        if (!ACCESS[e.kind] || !e.object || !e.thread) continue;
+        if (!by.has(e.object)) by.set(e.object, new Set());
+        by.get(e.object)!.add(e.thread);
+    }
+    out = new Set([...by].filter(([, threads]) => threads.size > 1).map(([name]) => name));
+    sharedCache.set(trace, out);
+    return out;
+}
+
+/** Each thread's latest access to any of `refs` up to and including `frame`, in the threads' order. */
+export function accessesAt(trace: ThreadTrace, frame: number, refs: readonly string[]): Access[] {
+    const last = new Map<string, Access>();
+    for (let f = 0; f <= frame && f < trace.events.length; f++) for (const e of trace.events[f]!) {
+        const kind = ACCESS[e.kind];
+        if (kind && e.thread && e.object && refs.includes(e.object)) last.set(e.thread, { thread: e.thread, kind, frame: f });
+    }
+    return trace.ids.filter(id => last.has(id)).map(id => last.get(id)!);
+}

@@ -84,11 +84,11 @@
             "message": "main makes thread A: it exists but has not started (new).",
             "rag_ids": ["main", "A", "B"],
             "rag_kind": ["thread", "thread", "thread"],
-            "rag_text": ["main", "A", "B"],
+            "rag_text": ["🧵 thread main", "🧵 thread A", "🧵 thread B"],
             "rag_of": ["main", "A", "B"],
             "rag_x": [-3, -3, -3],
             "rag_y": [-0.9500000000000001, -1.8, -2.65],
-            "rag_alloc": [
+            "rag_holds": [
               [-1],
               [-1],
               [-1]
@@ -127,11 +127,11 @@
             "message": "main makes thread B: new too.",
             "rag_ids": ["main", "A", "B"],
             "rag_kind": ["thread", "thread", "thread"],
-            "rag_text": ["main", "A", "B"],
+            "rag_text": ["🧵 thread main", "🧵 thread A", "🧵 thread B"],
             "rag_of": ["main", "A", "B"],
             "rag_x": [-3, -3, -3],
             "rag_y": [-0.9500000000000001, -1.8, -2.65],
-            "rag_alloc": [
+            "rag_holds": [
               [-1],
               [-1],
               [-1]
@@ -171,11 +171,11 @@
             "message": "main starts A: A is now ready to run (runnable).",
             "rag_ids": ["main", "A", "B"],
             "rag_kind": ["thread", "thread", "thread"],
-            "rag_text": ["main", "A", "B"],
+            "rag_text": ["🧵 thread main", "🧵 thread A", "🧵 thread B"],
             "rag_of": ["main", "A", "B"],
             "rag_x": [-3, -3, -3],
             "rag_y": [-0.9500000000000001, -1.8, -2.65],
-            "rag_alloc": [
+            "rag_holds": [
               [-1],
               [-1],
               [-1]
@@ -218,11 +218,11 @@
             "message": "main starts B.",
             "rag_ids": ["main", "A", "B"],
             "rag_kind": ["thread", "thread", "thread"],
-            "rag_text": ["main", "A", "B"],
+            "rag_text": ["🧵 thread main", "🧵 thread A", "🧵 thread B"],
             "rag_of": ["main", "A", "B"],
             "rag_x": [-3, -3, -3],
             "rag_y": [-0.9500000000000001, -1.8, -2.65],
-            "rag_alloc": [
+            "rag_holds": [
               [-1],
               [-1],
               [-1]
@@ -264,11 +264,11 @@
             "message": "A starts: total = 0.",
             "rag_ids": ["main", "A", "B"],
             "rag_kind": ["thread", "thread", "thread"],
-            "rag_text": ["main", "A", "B"],
+            "rag_text": ["🧵 thread main", "🧵 thread A", "🧵 thread B"],
             "rag_of": ["main", "A", "B"],
             "rag_x": [-3, -3, -3],
             "rag_y": [-0.9500000000000001, -1.8, -2.65],
-            "rag_alloc": [
+            "rag_holds": [
               [-1],
               [-1],
               [-1]
@@ -308,11 +308,11 @@
             "message": "A: i = 0.",
             "rag_ids": ["main", "A", "B"],
             "rag_kind": ["thread", "thread", "thread"],
-            "rag_text": ["main", "A", "B"],
+            "rag_text": ["🧵 thread main", "🧵 thread A", "🧵 thread B"],
             "rag_of": ["main", "A", "B"],
             "rag_x": [-3, -3, -3],
             "rag_y": [-0.9500000000000001, -1.8, -2.65],
-            "rag_alloc": [
+            "rag_holds": [
               [-1],
               [-1],
               [-1]
@@ -353,11 +353,11 @@
             "message": "main joins A: it waits until A finishes.",
             "rag_ids": ["main", "A", "B"],
             "rag_kind": ["thread", "thread", "thread"],
-            "rag_text": ["main", "A", "B"],
+            "rag_text": ["🧵 thread main", "🧵 thread A", "🧵 thread B"],
             "rag_of": ["main", "A", "B"],
             "rag_x": [-3, -3, -3],
             "rag_y": [-0.9500000000000001, -1.8, -2.65],
-            "rag_alloc": [
+            "rag_holds": [
               [-1],
               [-1],
               [-1]
@@ -399,11 +399,11 @@
             "message": "A: total = 0.",
             "rag_ids": ["main", "A", "B"],
             "rag_kind": ["thread", "thread", "thread"],
-            "rag_text": ["main", "A", "B"],
+            "rag_text": ["🧵 thread main", "🧵 thread A", "🧵 thread B"],
             "rag_of": ["main", "A", "B"],
             "rag_x": [-3, -3, -3],
             "rag_y": [-0.9500000000000001, -1.8, -2.65],
-            "rag_alloc": [
+            "rag_holds": [
               [-1],
               [-1],
               [-1]
@@ -443,11 +443,11 @@
             "message": "A: i = 1.",
             "rag_ids": ["main", "A", "B"],
             "rag_kind": ["thread", "thread", "thread"],
-            "rag_text": ["main", "A", "B"],
+            "rag_text": ["🧵 thread main", "🧵 thread A", "🧵 thread B"],
             "rag_of": ["main", "A", "B"],
             "rag_x": [-3, -3, -3],
             "rag_y": [-0.9500000000000001, -1.8, -2.65],
-            "rag_alloc": [
+            "rag_holds": [
               [-1],
               [-1],
               [-1]
@@ -487,11 +487,11 @@
             "message": "B starts: total = 0.",
             "rag_ids": ["main", "A", "B"],
             "rag_kind": ["thread", "thread", "thread"],
-            "rag_text": ["main", "A", "B"],
+            "rag_text": ["🧵 thread main", "🧵 thread A", "🧵 thread B"],
             "rag_of": ["main", "A", "B"],
             "rag_x": [-3, -3, -3],
             "rag_y": [-0.9500000000000001, -1.8, -2.65],
-            "rag_alloc": [
+            "rag_holds": [
               [-1],
               [-1],
               [-1]
@@ -531,11 +531,11 @@
             "message": "B: i = 0.",
             "rag_ids": ["main", "A", "B"],
             "rag_kind": ["thread", "thread", "thread"],
-            "rag_text": ["main", "A", "B"],
+            "rag_text": ["🧵 thread main", "🧵 thread A", "🧵 thread B"],
             "rag_of": ["main", "A", "B"],
             "rag_x": [-3, -3, -3],
             "rag_y": [-0.9500000000000001, -1.8, -2.65],
-            "rag_alloc": [
+            "rag_holds": [
               [-1],
               [-1],
               [-1]
@@ -575,11 +575,11 @@
             "message": "A: total = 1.",
             "rag_ids": ["main", "A", "B"],
             "rag_kind": ["thread", "thread", "thread"],
-            "rag_text": ["main", "A", "B"],
+            "rag_text": ["🧵 thread main", "🧵 thread A", "🧵 thread B"],
             "rag_of": ["main", "A", "B"],
             "rag_x": [-3, -3, -3],
             "rag_y": [-0.9500000000000001, -1.8, -2.65],
-            "rag_alloc": [
+            "rag_holds": [
               [-1],
               [-1],
               [-1]
@@ -619,11 +619,11 @@
             "message": "A: i = 2.",
             "rag_ids": ["main", "A", "B"],
             "rag_kind": ["thread", "thread", "thread"],
-            "rag_text": ["main", "A", "B"],
+            "rag_text": ["🧵 thread main", "🧵 thread A", "🧵 thread B"],
             "rag_of": ["main", "A", "B"],
             "rag_x": [-3, -3, -3],
             "rag_y": [-0.9500000000000001, -1.8, -2.65],
-            "rag_alloc": [
+            "rag_holds": [
               [-1],
               [-1],
               [-1]
@@ -663,11 +663,11 @@
             "message": "B: total = 0.",
             "rag_ids": ["main", "A", "B"],
             "rag_kind": ["thread", "thread", "thread"],
-            "rag_text": ["main", "A", "B"],
+            "rag_text": ["🧵 thread main", "🧵 thread A", "🧵 thread B"],
             "rag_of": ["main", "A", "B"],
             "rag_x": [-3, -3, -3],
             "rag_y": [-0.9500000000000001, -1.8, -2.65],
-            "rag_alloc": [
+            "rag_holds": [
               [-1],
               [-1],
               [-1]
@@ -707,11 +707,11 @@
             "message": "B: i = 1.",
             "rag_ids": ["main", "A", "B"],
             "rag_kind": ["thread", "thread", "thread"],
-            "rag_text": ["main", "A", "B"],
+            "rag_text": ["🧵 thread main", "🧵 thread A", "🧵 thread B"],
             "rag_of": ["main", "A", "B"],
             "rag_x": [-3, -3, -3],
             "rag_y": [-0.9500000000000001, -1.8, -2.65],
-            "rag_alloc": [
+            "rag_holds": [
               [-1],
               [-1],
               [-1]
@@ -751,11 +751,11 @@
             "message": "A: total = 3.",
             "rag_ids": ["main", "A", "B"],
             "rag_kind": ["thread", "thread", "thread"],
-            "rag_text": ["main", "A", "B"],
+            "rag_text": ["🧵 thread main", "🧵 thread A", "🧵 thread B"],
             "rag_of": ["main", "A", "B"],
             "rag_x": [-3, -3, -3],
             "rag_y": [-0.9500000000000001, -1.8, -2.65],
-            "rag_alloc": [
+            "rag_holds": [
               [-1],
               [-1],
               [-1]
@@ -796,11 +796,11 @@
             "message": "A returns 3 and finishes.",
             "rag_ids": ["main", "A", "B"],
             "rag_kind": ["thread", "thread", "thread"],
-            "rag_text": ["main", "A", "B"],
+            "rag_text": ["🧵 thread main", "🧵 thread A", "🧵 thread B"],
             "rag_of": ["main", "A", "B"],
             "rag_x": [-3, -3, -3],
             "rag_y": [-0.9500000000000001, -1.8, -2.65],
-            "rag_alloc": [
+            "rag_holds": [
               [-1],
               [-1],
               [-1]
@@ -843,11 +843,11 @@
             "message": "B: total = 1.",
             "rag_ids": ["main", "A", "B"],
             "rag_kind": ["thread", "thread", "thread"],
-            "rag_text": ["main", "A", "B"],
+            "rag_text": ["🧵 thread main", "🧵 thread A", "🧵 thread B"],
             "rag_of": ["main", "A", "B"],
             "rag_x": [-3, -3, -3],
             "rag_y": [-0.9500000000000001, -1.8, -2.65],
-            "rag_alloc": [
+            "rag_holds": [
               [-1],
               [-1],
               [-1]
@@ -887,11 +887,11 @@
             "message": "B: i = 2.",
             "rag_ids": ["main", "A", "B"],
             "rag_kind": ["thread", "thread", "thread"],
-            "rag_text": ["main", "A", "B"],
+            "rag_text": ["🧵 thread main", "🧵 thread A", "🧵 thread B"],
             "rag_of": ["main", "A", "B"],
             "rag_x": [-3, -3, -3],
             "rag_y": [-0.9500000000000001, -1.8, -2.65],
-            "rag_alloc": [
+            "rag_holds": [
               [-1],
               [-1],
               [-1]
@@ -932,11 +932,11 @@
             "message": "main joins A: it waits until A finishes.",
             "rag_ids": ["main", "A", "B"],
             "rag_kind": ["thread", "thread", "thread"],
-            "rag_text": ["main", "A", "B"],
+            "rag_text": ["🧵 thread main", "🧵 thread A", "🧵 thread B"],
             "rag_of": ["main", "A", "B"],
             "rag_x": [-3, -3, -3],
             "rag_y": [-0.9500000000000001, -1.8, -2.65],
-            "rag_alloc": [
+            "rag_holds": [
               [-1],
               [-1],
               [-1]
@@ -979,11 +979,11 @@
             "message": "main joins B.",
             "rag_ids": ["main", "A", "B"],
             "rag_kind": ["thread", "thread", "thread"],
-            "rag_text": ["main", "A", "B"],
+            "rag_text": ["🧵 thread main", "🧵 thread A", "🧵 thread B"],
             "rag_of": ["main", "A", "B"],
             "rag_x": [-3, -3, -3],
             "rag_y": [-0.9500000000000001, -1.8, -2.65],
-            "rag_alloc": [
+            "rag_holds": [
               [-1],
               [-1],
               [-1]
@@ -1025,11 +1025,11 @@
             "message": "B: total = 3.",
             "rag_ids": ["main", "A", "B"],
             "rag_kind": ["thread", "thread", "thread"],
-            "rag_text": ["main", "A", "B"],
+            "rag_text": ["🧵 thread main", "🧵 thread A", "🧵 thread B"],
             "rag_of": ["main", "A", "B"],
             "rag_x": [-3, -3, -3],
             "rag_y": [-0.9500000000000001, -1.8, -2.65],
-            "rag_alloc": [
+            "rag_holds": [
               [-1],
               [-1],
               [-1]
@@ -1070,11 +1070,11 @@
             "message": "B returns 3 and finishes.",
             "rag_ids": ["main", "A", "B"],
             "rag_kind": ["thread", "thread", "thread"],
-            "rag_text": ["main", "A", "B"],
+            "rag_text": ["🧵 thread main", "🧵 thread A", "🧵 thread B"],
             "rag_of": ["main", "A", "B"],
             "rag_x": [-3, -3, -3],
             "rag_y": [-0.9500000000000001, -1.8, -2.65],
-            "rag_alloc": [
+            "rag_holds": [
               [-1],
               [-1],
               [-1]
@@ -1118,11 +1118,11 @@
             "message": "main joins B.",
             "rag_ids": ["main", "A", "B"],
             "rag_kind": ["thread", "thread", "thread"],
-            "rag_text": ["main", "A", "B"],
+            "rag_text": ["🧵 thread main", "🧵 thread A", "🧵 thread B"],
             "rag_of": ["main", "A", "B"],
             "rag_x": [-3, -3, -3],
             "rag_y": [-0.9500000000000001, -1.8, -2.65],
-            "rag_alloc": [
+            "rag_holds": [
               [-1],
               [-1],
               [-1]
@@ -1165,11 +1165,11 @@
             "message": "Both threads have finished: main goes on.",
             "rag_ids": ["main", "A", "B"],
             "rag_kind": ["thread", "thread", "thread"],
-            "rag_text": ["main", "A", "B"],
+            "rag_text": ["🧵 thread main", "🧵 thread A", "🧵 thread B"],
             "rag_of": ["main", "A", "B"],
             "rag_x": [-3, -3, -3],
             "rag_y": [-0.9500000000000001, -1.8, -2.65],
-            "rag_alloc": [
+            "rag_holds": [
               [-1],
               [-1],
               [-1]
@@ -1216,7 +1216,7 @@
               "idExpr": "arrayAt(dataTable('trace', frame, 'rag_ids'), idx)",
               "positionExpr": ["arrayAt(dataTable('trace', frame, 'rag_x'), idx)", "arrayAt(dataTable('trace', frame, 'rag_y'), idx)", "0"],
               "nodeShape": "rect",
-              "nodeWidth": 1.5,
+              "nodeWidth": 2.5,
               "nodeHeight": 0.55,
               "nodeCornerRadius": 0.2,
               "valueLabel": "inside",
@@ -1225,7 +1225,7 @@
               "colorExpr": "equalText(arrayAt(dataTable('trace', frame, 'rag_kind'), idx), 'resource') ? '#2b3a4d' : threadColor(arrayAt(dataTable('trace', frame, 'rag_of'), idx))",
               "highlightExpr": "equalText(arrayAt(dataTable('trace', frame, 'rag_ids'), idx), dataTable('trace', frame, 'thread'))",
               "connectTo": [
-                {"indexExpr": "dataTable('trace', frame, 'rag_alloc')[idx + 1, :]", "arrow": true, "pinned": true, "colorExpr": "threadColor(arrayAt(dataTable('trace', frame, 'rag_ids'), to))", "labelExpr": "'allocated to'"},
+                {"indexExpr": "dataTable('trace', frame, 'rag_holds')[idx + 1, :]", "arrow": true, "pinned": true, "colorExpr": "threadColor(arrayAt(dataTable('trace', frame, 'rag_ids'), idx))", "labelExpr": "'acquired'"},
                 {"indexExpr": "dataTable('trace', frame, 'rag_wait')[idx + 1, :]", "arrow": true, "pinned": true, "dashed": true, "colorExpr": "threadColor(arrayAt(dataTable('trace', frame, 'rag_ids'), idx))", "labelExpr": "equalText(arrayAt(dataTable('trace', frame, 'rag_kind'), to), 'thread') ? 'waits to finish' : 'waits for'"},
                 {"indexExpr": "dataTable('trace', frame, 'rag_protects')[idx + 1, :]", "arrow": true, "pinned": true, "color": "#6f7d8f", "labelExpr": "'protects'"}
               ]
@@ -3764,16 +3764,16 @@
             "request": "R1",
             "rag_ids": ["R1", "R2", "R3", "pool", "connections"],
             "rag_kind": ["thread", "thread", "thread", "semaphore", "resource"],
-            "rag_text": ["R1", "R2", "R3", "pool 1/2", "connections"],
+            "rag_text": ["🧵 thread R1", "🧵 thread R2", "🧵 thread R3", "🚦 semaphore pool 1/2 held", "📦 data connections"],
             "rag_of": ["R1", "R2", "R3", "", ""],
-            "rag_x": [-4, -4, -4, 0, 4],
+            "rag_x": [-3.7, -3.7, -3.7, 0, 3.7],
             "rag_y": [-0.7500000000000001, -1.6, -2.45, -1.6, -1.6],
-            "rag_alloc": [
-              [-1, -1],
-              [-1, -1],
-              [-1, -1],
-              [0, -1],
-              [-1, -1]
+            "rag_holds": [
+              [3],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
             ],
             "rag_wait": [
               [-1],
@@ -3828,16 +3828,16 @@
             "request": "R2",
             "rag_ids": ["R1", "R2", "R3", "pool", "connections"],
             "rag_kind": ["thread", "thread", "thread", "semaphore", "resource"],
-            "rag_text": ["R1", "R2", "R3", "pool 0/2", "connections"],
+            "rag_text": ["🧵 thread R1", "🧵 thread R2", "🧵 thread R3", "🚦 semaphore pool 2/2 held", "📦 data connections"],
             "rag_of": ["R1", "R2", "R3", "", ""],
-            "rag_x": [-4, -4, -4, 0, 4],
+            "rag_x": [-3.7, -3.7, -3.7, 0, 3.7],
             "rag_y": [-0.7500000000000001, -1.6, -2.45, -1.6, -1.6],
-            "rag_alloc": [
-              [-1, -1],
-              [-1, -1],
-              [-1, -1],
-              [0, 1],
-              [-1, -1]
+            "rag_holds": [
+              [3],
+              [3],
+              [-1],
+              [-1],
+              [-1]
             ],
             "rag_wait": [
               [-1],
@@ -3895,16 +3895,16 @@
             "request": "R3",
             "rag_ids": ["R1", "R2", "R3", "pool", "connections"],
             "rag_kind": ["thread", "thread", "thread", "semaphore", "resource"],
-            "rag_text": ["R1", "R2", "R3", "pool 0/2", "connections"],
+            "rag_text": ["🧵 thread R1", "🧵 thread R2", "🧵 thread R3", "🚦 semaphore pool 2/2 held", "📦 data connections"],
             "rag_of": ["R1", "R2", "R3", "", ""],
-            "rag_x": [-4, -4, -4, 0, 4],
+            "rag_x": [-3.7, -3.7, -3.7, 0, 3.7],
             "rag_y": [-0.7500000000000001, -1.6, -2.45, -1.6, -1.6],
-            "rag_alloc": [
-              [-1, -1],
-              [-1, -1],
-              [-1, -1],
-              [0, 1],
-              [-1, -1]
+            "rag_holds": [
+              [3],
+              [3],
+              [-1],
+              [-1],
+              [-1]
             ],
             "rag_wait": [
               [-1],
@@ -3961,16 +3961,16 @@
             "request": "R1",
             "rag_ids": ["R1", "R2", "R3", "pool", "connections"],
             "rag_kind": ["thread", "thread", "thread", "semaphore", "resource"],
-            "rag_text": ["R1", "R2", "R3", "pool 0/2", "connections"],
+            "rag_text": ["🧵 thread R1", "🧵 thread R2", "🧵 thread R3", "🚦 semaphore pool 2/2 held", "📦 data connections"],
             "rag_of": ["R1", "R2", "R3", "", ""],
-            "rag_x": [-4, -4, -4, 0, 4],
+            "rag_x": [-3.7, -3.7, -3.7, 0, 3.7],
             "rag_y": [-0.7500000000000001, -1.6, -2.45, -1.6, -1.6],
-            "rag_alloc": [
-              [-1, -1],
-              [-1, -1],
-              [-1, -1],
-              [0, 1],
-              [-1, -1]
+            "rag_holds": [
+              [3],
+              [3],
+              [-1],
+              [-1],
+              [-1]
             ],
             "rag_wait": [
               [-1],
@@ -4027,16 +4027,16 @@
             "request": "R2",
             "rag_ids": ["R1", "R2", "R3", "pool", "connections"],
             "rag_kind": ["thread", "thread", "thread", "semaphore", "resource"],
-            "rag_text": ["R1", "R2", "R3", "pool 0/2", "connections"],
+            "rag_text": ["🧵 thread R1", "🧵 thread R2", "🧵 thread R3", "🚦 semaphore pool 2/2 held", "📦 data connections"],
             "rag_of": ["R1", "R2", "R3", "", ""],
-            "rag_x": [-4, -4, -4, 0, 4],
+            "rag_x": [-3.7, -3.7, -3.7, 0, 3.7],
             "rag_y": [-0.7500000000000001, -1.6, -2.45, -1.6, -1.6],
-            "rag_alloc": [
-              [-1, -1],
-              [-1, -1],
-              [-1, -1],
-              [0, 1],
-              [-1, -1]
+            "rag_holds": [
+              [3],
+              [3],
+              [-1],
+              [-1],
+              [-1]
             ],
             "rag_wait": [
               [-1],
@@ -4093,16 +4093,16 @@
             "request": "R1",
             "rag_ids": ["R1", "R2", "R3", "pool", "connections"],
             "rag_kind": ["thread", "thread", "thread", "semaphore", "resource"],
-            "rag_text": ["R1", "R2", "R3", "pool 0/2", "connections"],
+            "rag_text": ["🧵 thread R1", "🧵 thread R2", "🧵 thread R3", "🚦 semaphore pool 2/2 held", "📦 data connections"],
             "rag_of": ["R1", "R2", "R3", "", ""],
-            "rag_x": [-4, -4, -4, 0, 4],
+            "rag_x": [-3.7, -3.7, -3.7, 0, 3.7],
             "rag_y": [-0.7500000000000001, -1.6, -2.45, -1.6, -1.6],
-            "rag_alloc": [
-              [-1, -1],
-              [-1, -1],
-              [-1, -1],
-              [0, 1],
-              [-1, -1]
+            "rag_holds": [
+              [3],
+              [3],
+              [-1],
+              [-1],
+              [-1]
             ],
             "rag_wait": [
               [-1],
@@ -4161,16 +4161,16 @@
             "request": "R1",
             "rag_ids": ["R1", "R2", "R3", "pool", "connections"],
             "rag_kind": ["thread", "thread", "thread", "semaphore", "resource"],
-            "rag_text": ["R1", "R2", "R3", "pool 1/2", "connections"],
+            "rag_text": ["🧵 thread R1", "🧵 thread R2", "🧵 thread R3", "🚦 semaphore pool 1/2 held", "📦 data connections"],
             "rag_of": ["R1", "R2", "R3", "", ""],
-            "rag_x": [-4, -4, -4, 0, 4],
+            "rag_x": [-3.7, -3.7, -3.7, 0, 3.7],
             "rag_y": [-0.7500000000000001, -1.6, -2.45, -1.6, -1.6],
-            "rag_alloc": [
-              [-1, -1],
-              [-1, -1],
-              [-1, -1],
-              [1, -1],
-              [-1, -1]
+            "rag_holds": [
+              [-1],
+              [3],
+              [-1],
+              [-1],
+              [-1]
             ],
             "rag_wait": [
               [-1],
@@ -4226,16 +4226,16 @@
             "request": "R2",
             "rag_ids": ["R1", "R2", "R3", "pool", "connections"],
             "rag_kind": ["thread", "thread", "thread", "semaphore", "resource"],
-            "rag_text": ["R1", "R2", "R3", "pool 1/2", "connections"],
+            "rag_text": ["🧵 thread R1", "🧵 thread R2", "🧵 thread R3", "🚦 semaphore pool 1/2 held", "📦 data connections"],
             "rag_of": ["R1", "R2", "R3", "", ""],
-            "rag_x": [-4, -4, -4, 0, 4],
+            "rag_x": [-3.7, -3.7, -3.7, 0, 3.7],
             "rag_y": [-0.7500000000000001, -1.6, -2.45, -1.6, -1.6],
-            "rag_alloc": [
-              [-1, -1],
-              [-1, -1],
-              [-1, -1],
-              [1, -1],
-              [-1, -1]
+            "rag_holds": [
+              [-1],
+              [3],
+              [-1],
+              [-1],
+              [-1]
             ],
             "rag_wait": [
               [-1],
@@ -4291,16 +4291,16 @@
             "request": "R3",
             "rag_ids": ["R1", "R2", "R3", "pool", "connections"],
             "rag_kind": ["thread", "thread", "thread", "semaphore", "resource"],
-            "rag_text": ["R1", "R2", "R3", "pool 0/2", "connections"],
+            "rag_text": ["🧵 thread R1", "🧵 thread R2", "🧵 thread R3", "🚦 semaphore pool 2/2 held", "📦 data connections"],
             "rag_of": ["R1", "R2", "R3", "", ""],
-            "rag_x": [-4, -4, -4, 0, 4],
+            "rag_x": [-3.7, -3.7, -3.7, 0, 3.7],
             "rag_y": [-0.7500000000000001, -1.6, -2.45, -1.6, -1.6],
-            "rag_alloc": [
-              [-1, -1],
-              [-1, -1],
-              [-1, -1],
-              [1, 2],
-              [-1, -1]
+            "rag_holds": [
+              [-1],
+              [3],
+              [3],
+              [-1],
+              [-1]
             ],
             "rag_wait": [
               [-1],
@@ -4358,16 +4358,16 @@
             "request": "R2",
             "rag_ids": ["R1", "R2", "R3", "pool", "connections"],
             "rag_kind": ["thread", "thread", "thread", "semaphore", "resource"],
-            "rag_text": ["R1", "R2", "R3", "pool 1/2", "connections"],
+            "rag_text": ["🧵 thread R1", "🧵 thread R2", "🧵 thread R3", "🚦 semaphore pool 1/2 held", "📦 data connections"],
             "rag_of": ["R1", "R2", "R3", "", ""],
-            "rag_x": [-4, -4, -4, 0, 4],
+            "rag_x": [-3.7, -3.7, -3.7, 0, 3.7],
             "rag_y": [-0.7500000000000001, -1.6, -2.45, -1.6, -1.6],
-            "rag_alloc": [
-              [-1, -1],
-              [-1, -1],
-              [-1, -1],
-              [2, -1],
-              [-1, -1]
+            "rag_holds": [
+              [-1],
+              [-1],
+              [3],
+              [-1],
+              [-1]
             ],
             "rag_wait": [
               [-1],
@@ -4423,16 +4423,16 @@
             "request": "R3",
             "rag_ids": ["R1", "R2", "R3", "pool", "connections"],
             "rag_kind": ["thread", "thread", "thread", "semaphore", "resource"],
-            "rag_text": ["R1", "R2", "R3", "pool 1/2", "connections"],
+            "rag_text": ["🧵 thread R1", "🧵 thread R2", "🧵 thread R3", "🚦 semaphore pool 1/2 held", "📦 data connections"],
             "rag_of": ["R1", "R2", "R3", "", ""],
-            "rag_x": [-4, -4, -4, 0, 4],
+            "rag_x": [-3.7, -3.7, -3.7, 0, 3.7],
             "rag_y": [-0.7500000000000001, -1.6, -2.45, -1.6, -1.6],
-            "rag_alloc": [
-              [-1, -1],
-              [-1, -1],
-              [-1, -1],
-              [2, -1],
-              [-1, -1]
+            "rag_holds": [
+              [-1],
+              [-1],
+              [3],
+              [-1],
+              [-1]
             ],
             "rag_wait": [
               [-1],
@@ -4488,16 +4488,16 @@
             "request": "R3",
             "rag_ids": ["R1", "R2", "R3", "pool", "connections"],
             "rag_kind": ["thread", "thread", "thread", "semaphore", "resource"],
-            "rag_text": ["R1", "R2", "R3", "pool 1/2", "connections"],
+            "rag_text": ["🧵 thread R1", "🧵 thread R2", "🧵 thread R3", "🚦 semaphore pool 1/2 held", "📦 data connections"],
             "rag_of": ["R1", "R2", "R3", "", ""],
-            "rag_x": [-4, -4, -4, 0, 4],
+            "rag_x": [-3.7, -3.7, -3.7, 0, 3.7],
             "rag_y": [-0.7500000000000001, -1.6, -2.45, -1.6, -1.6],
-            "rag_alloc": [
-              [-1, -1],
-              [-1, -1],
-              [-1, -1],
-              [2, -1],
-              [-1, -1]
+            "rag_holds": [
+              [-1],
+              [-1],
+              [3],
+              [-1],
+              [-1]
             ],
             "rag_wait": [
               [-1],
@@ -4555,16 +4555,16 @@
             "request": "R3",
             "rag_ids": ["R1", "R2", "R3", "pool", "connections"],
             "rag_kind": ["thread", "thread", "thread", "semaphore", "resource"],
-            "rag_text": ["R1", "R2", "R3", "pool 2/2", "connections"],
+            "rag_text": ["🧵 thread R1", "🧵 thread R2", "🧵 thread R3", "🚦 semaphore pool 0/2 held", "📦 data connections"],
             "rag_of": ["R1", "R2", "R3", "", ""],
-            "rag_x": [-4, -4, -4, 0, 4],
+            "rag_x": [-3.7, -3.7, -3.7, 0, 3.7],
             "rag_y": [-0.7500000000000001, -1.6, -2.45, -1.6, -1.6],
-            "rag_alloc": [
-              [-1, -1],
-              [-1, -1],
-              [-1, -1],
-              [-1, -1],
-              [-1, -1]
+            "rag_holds": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
             ],
             "rag_wait": [
               [-1],
@@ -4620,7 +4620,7 @@
               "idExpr": "arrayAt(dataTable('trace', frame, 'rag_ids'), idx)",
               "positionExpr": ["arrayAt(dataTable('trace', frame, 'rag_x'), idx)", "arrayAt(dataTable('trace', frame, 'rag_y'), idx)", "0"],
               "nodeShape": "rect",
-              "nodeWidth": 1.5,
+              "nodeWidth": 2.5,
               "nodeHeight": 0.55,
               "nodeCornerRadius": 0.2,
               "valueLabel": "inside",
@@ -4629,7 +4629,7 @@
               "colorExpr": "equalText(arrayAt(dataTable('trace', frame, 'rag_kind'), idx), 'resource') ? '#2b3a4d' : threadColor(arrayAt(dataTable('trace', frame, 'rag_of'), idx))",
               "highlightExpr": "equalText(arrayAt(dataTable('trace', frame, 'rag_ids'), idx), dataTable('trace', frame, 'thread'))",
               "connectTo": [
-                {"indexExpr": "dataTable('trace', frame, 'rag_alloc')[idx + 1, :]", "arrow": true, "pinned": true, "colorExpr": "threadColor(arrayAt(dataTable('trace', frame, 'rag_ids'), to))", "labelExpr": "'allocated to'"},
+                {"indexExpr": "dataTable('trace', frame, 'rag_holds')[idx + 1, :]", "arrow": true, "pinned": true, "colorExpr": "threadColor(arrayAt(dataTable('trace', frame, 'rag_ids'), idx))", "labelExpr": "'acquired'"},
                 {"indexExpr": "dataTable('trace', frame, 'rag_wait')[idx + 1, :]", "arrow": true, "pinned": true, "dashed": true, "colorExpr": "threadColor(arrayAt(dataTable('trace', frame, 'rag_ids'), idx))", "labelExpr": "equalText(arrayAt(dataTable('trace', frame, 'rag_kind'), to), 'thread') ? 'waits to finish' : 'waits for'"},
                 {"indexExpr": "dataTable('trace', frame, 'rag_protects')[idx + 1, :]", "arrow": true, "pinned": true, "color": "#6f7d8f", "labelExpr": "'protects'"}
               ]
@@ -7220,14 +7220,14 @@
             "dst": 0,
             "rag_ids": ["T1", "T2", "a", "b", "src", "dst"],
             "rag_kind": ["thread", "thread", "mutex", "mutex", "resource", "resource"],
-            "rag_text": ["T1", "T2", "🔒 a", "🔒 b", "src", "dst"],
+            "rag_text": ["🧵 thread T1", "🧵 thread T2", "🔒 mutex a", "🔒 mutex b", "📦 data src", "📦 data dst"],
             "rag_of": ["T1", "T2", "T1", "", "", ""],
-            "rag_x": [-4, -4, 0, 0, 4, 4],
+            "rag_x": [-3.7, -3.7, 0, 0, 3.7, 3.7],
             "rag_y": [-1.4, -2.4, -1.4, -2.4, -1.4, -2.4],
-            "rag_alloc": [
+            "rag_holds": [
+              [2],
               [-1],
               [-1],
-              [0],
               [-1],
               [-1],
               [-1]
@@ -7281,15 +7281,15 @@
             "dst": 0,
             "rag_ids": ["T1", "T2", "a", "b", "src", "dst"],
             "rag_kind": ["thread", "thread", "mutex", "mutex", "resource", "resource"],
-            "rag_text": ["T1", "T2", "🔒 a", "🔒 b", "src", "dst"],
+            "rag_text": ["🧵 thread T1", "🧵 thread T2", "🔒 mutex a", "🔒 mutex b", "📦 data src", "📦 data dst"],
             "rag_of": ["T1", "T2", "T1", "T2", "", ""],
-            "rag_x": [-4, -4, 0, 0, 4, 4],
+            "rag_x": [-3.7, -3.7, 0, 0, 3.7, 3.7],
             "rag_y": [-1.4, -2.4, -1.4, -2.4, -1.4, -2.4],
-            "rag_alloc": [
+            "rag_holds": [
+              [2],
+              [3],
               [-1],
               [-1],
-              [0],
-              [1],
               [-1],
               [-1]
             ],
@@ -7342,15 +7342,15 @@
             "dst": 0,
             "rag_ids": ["T1", "T2", "a", "b", "src", "dst"],
             "rag_kind": ["thread", "thread", "mutex", "mutex", "resource", "resource"],
-            "rag_text": ["T1", "T2", "🔒 a", "🔒 b", "src", "dst"],
+            "rag_text": ["🧵 thread T1", "🧵 thread T2", "🔒 mutex a", "🔒 mutex b", "📦 data src", "📦 data dst"],
             "rag_of": ["T1", "T2", "T1", "T2", "", ""],
-            "rag_x": [-4, -4, 0, 0, 4, 4],
+            "rag_x": [-3.7, -3.7, 0, 0, 3.7, 3.7],
             "rag_y": [-1.4, -2.4, -1.4, -2.4, -1.4, -2.4],
-            "rag_alloc": [
+            "rag_holds": [
+              [2],
+              [3],
               [-1],
               [-1],
-              [0],
-              [1],
               [-1],
               [-1]
             ],
@@ -7403,15 +7403,15 @@
             "dst": 0,
             "rag_ids": ["T1", "T2", "a", "b", "src", "dst"],
             "rag_kind": ["thread", "thread", "mutex", "mutex", "resource", "resource"],
-            "rag_text": ["T1", "T2", "🔒 a", "🔒 b", "src", "dst"],
+            "rag_text": ["🧵 thread T1", "🧵 thread T2", "🔒 mutex a", "🔒 mutex b", "📦 data src", "📦 data dst"],
             "rag_of": ["T1", "T2", "T1", "T2", "", ""],
-            "rag_x": [-4, -4, 0, 0, 4, 4],
+            "rag_x": [-3.7, -3.7, 0, 0, 3.7, 3.7],
             "rag_y": [-1.4, -2.4, -1.4, -2.4, -1.4, -2.4],
-            "rag_alloc": [
+            "rag_holds": [
+              [2],
+              [3],
               [-1],
               [-1],
-              [0],
-              [1],
               [-1],
               [-1]
             ],
@@ -7464,15 +7464,15 @@
             "dst": 0,
             "rag_ids": ["T1", "T2", "a", "b", "src", "dst"],
             "rag_kind": ["thread", "thread", "mutex", "mutex", "resource", "resource"],
-            "rag_text": ["T1", "T2", "🔒 a", "🔒 b", "src", "dst"],
+            "rag_text": ["🧵 thread T1", "🧵 thread T2", "🔒 mutex a", "🔒 mutex b", "📦 data src", "📦 data dst"],
             "rag_of": ["T1", "T2", "T1", "T2", "", ""],
-            "rag_x": [-4, -4, 0, 0, 4, 4],
+            "rag_x": [-3.7, -3.7, 0, 0, 3.7, 3.7],
             "rag_y": [-1.4, -2.4, -1.4, -2.4, -1.4, -2.4],
-            "rag_alloc": [
+            "rag_holds": [
+              [2],
+              [3],
               [-1],
               [-1],
-              [0],
-              [1],
               [-1],
               [-1]
             ],
@@ -7520,7 +7520,7 @@
               "idExpr": "arrayAt(dataTable('trace', frame, 'rag_ids'), idx)",
               "positionExpr": ["arrayAt(dataTable('trace', frame, 'rag_x'), idx)", "arrayAt(dataTable('trace', frame, 'rag_y'), idx)", "0"],
               "nodeShape": "rect",
-              "nodeWidth": 1.5,
+              "nodeWidth": 2.5,
               "nodeHeight": 0.55,
               "nodeCornerRadius": 0.2,
               "valueLabel": "inside",
@@ -7529,7 +7529,7 @@
               "colorExpr": "equalText(arrayAt(dataTable('trace', frame, 'rag_kind'), idx), 'resource') ? '#2b3a4d' : threadColor(arrayAt(dataTable('trace', frame, 'rag_of'), idx))",
               "highlightExpr": "equalText(arrayAt(dataTable('trace', frame, 'rag_ids'), idx), dataTable('trace', frame, 'thread'))",
               "connectTo": [
-                {"indexExpr": "dataTable('trace', frame, 'rag_alloc')[idx + 1, :]", "arrow": true, "pinned": true, "colorExpr": "threadColor(arrayAt(dataTable('trace', frame, 'rag_ids'), to))", "labelExpr": "'allocated to'"},
+                {"indexExpr": "dataTable('trace', frame, 'rag_holds')[idx + 1, :]", "arrow": true, "pinned": true, "colorExpr": "threadColor(arrayAt(dataTable('trace', frame, 'rag_ids'), idx))", "labelExpr": "'acquired'"},
                 {"indexExpr": "dataTable('trace', frame, 'rag_wait')[idx + 1, :]", "arrow": true, "pinned": true, "dashed": true, "colorExpr": "threadColor(arrayAt(dataTable('trace', frame, 'rag_ids'), idx))", "labelExpr": "equalText(arrayAt(dataTable('trace', frame, 'rag_kind'), to), 'thread') ? 'waits to finish' : 'waits for'"},
                 {"indexExpr": "dataTable('trace', frame, 'rag_protects')[idx + 1, :]", "arrow": true, "pinned": true, "color": "#6f7d8f", "labelExpr": "'protects'"}
               ]
@@ -7618,17 +7618,17 @@
             "dst": 0,
             "rag_ids": ["T1", "T2", "a", "b", "src", "dst"],
             "rag_kind": ["thread", "thread", "mutex", "mutex", "resource", "resource"],
-            "rag_text": ["T1", "T2", "🔒 a", "🔒 b", "src", "dst"],
+            "rag_text": ["🧵 thread T1", "🧵 thread T2", "🔒 mutex a", "🔒 mutex b", "📦 data src", "📦 data dst"],
             "rag_of": ["T1", "T2", "T1", "", "", ""],
-            "rag_x": [-4, -4, 0, 0, 4, 4],
+            "rag_x": [-3.7, -3.7, 0, 0, 3.7, 3.7],
             "rag_y": [-1.4, -2.4, -1.4, -2.4, -1.4, -2.4],
-            "rag_alloc": [
-              [-1],
-              [-1],
-              [0],
-              [-1],
-              [-1],
-              [-1]
+            "rag_holds": [
+              [2, -1],
+              [-1, -1],
+              [-1, -1],
+              [-1, -1],
+              [-1, -1],
+              [-1, -1]
             ],
             "rag_wait": [
               [-1],
@@ -7679,17 +7679,17 @@
             "dst": 0,
             "rag_ids": ["T1", "T2", "a", "b", "src", "dst"],
             "rag_kind": ["thread", "thread", "mutex", "mutex", "resource", "resource"],
-            "rag_text": ["T1", "T2", "🔒 a", "🔒 b", "src", "dst"],
+            "rag_text": ["🧵 thread T1", "🧵 thread T2", "🔒 mutex a", "🔒 mutex b", "📦 data src", "📦 data dst"],
             "rag_of": ["T1", "T2", "T1", "", "", ""],
-            "rag_x": [-4, -4, 0, 0, 4, 4],
+            "rag_x": [-3.7, -3.7, 0, 0, 3.7, 3.7],
             "rag_y": [-1.4, -2.4, -1.4, -2.4, -1.4, -2.4],
-            "rag_alloc": [
-              [-1],
-              [-1],
-              [0],
-              [-1],
-              [-1],
-              [-1]
+            "rag_holds": [
+              [2, -1],
+              [-1, -1],
+              [-1, -1],
+              [-1, -1],
+              [-1, -1],
+              [-1, -1]
             ],
             "rag_wait": [
               [-1],
@@ -7740,17 +7740,17 @@
             "dst": 0,
             "rag_ids": ["T1", "T2", "a", "b", "src", "dst"],
             "rag_kind": ["thread", "thread", "mutex", "mutex", "resource", "resource"],
-            "rag_text": ["T1", "T2", "🔒 a", "🔒 b", "src", "dst"],
+            "rag_text": ["🧵 thread T1", "🧵 thread T2", "🔒 mutex a", "🔒 mutex b", "📦 data src", "📦 data dst"],
             "rag_of": ["T1", "T2", "T1", "T1", "", ""],
-            "rag_x": [-4, -4, 0, 0, 4, 4],
+            "rag_x": [-3.7, -3.7, 0, 0, 3.7, 3.7],
             "rag_y": [-1.4, -2.4, -1.4, -2.4, -1.4, -2.4],
-            "rag_alloc": [
-              [-1],
-              [-1],
-              [0],
-              [0],
-              [-1],
-              [-1]
+            "rag_holds": [
+              [2, 3],
+              [-1, -1],
+              [-1, -1],
+              [-1, -1],
+              [-1, -1],
+              [-1, -1]
             ],
             "rag_wait": [
               [-1],
@@ -7802,17 +7802,17 @@
             "dst": 10,
             "rag_ids": ["T1", "T2", "a", "b", "src", "dst"],
             "rag_kind": ["thread", "thread", "mutex", "mutex", "resource", "resource"],
-            "rag_text": ["T1", "T2", "🔒 a", "🔒 b", "src", "dst"],
+            "rag_text": ["🧵 thread T1", "🧵 thread T2", "🔒 mutex a", "🔒 mutex b", "📦 data src", "📦 data dst"],
             "rag_of": ["T1", "T2", "T1", "T1", "", ""],
-            "rag_x": [-4, -4, 0, 0, 4, 4],
+            "rag_x": [-3.7, -3.7, 0, 0, 3.7, 3.7],
             "rag_y": [-1.4, -2.4, -1.4, -2.4, -1.4, -2.4],
-            "rag_alloc": [
-              [-1],
-              [-1],
-              [0],
-              [0],
-              [-1],
-              [-1]
+            "rag_holds": [
+              [2, 3],
+              [-1, -1],
+              [-1, -1],
+              [-1, -1],
+              [-1, -1],
+              [-1, -1]
             ],
             "rag_wait": [
               [-1],
@@ -7863,17 +7863,17 @@
             "dst": 10,
             "rag_ids": ["T1", "T2", "a", "b", "src", "dst"],
             "rag_kind": ["thread", "thread", "mutex", "mutex", "resource", "resource"],
-            "rag_text": ["T1", "T2", "🔒 a", "🔒 b", "src", "dst"],
+            "rag_text": ["🧵 thread T1", "🧵 thread T2", "🔒 mutex a", "🔒 mutex b", "📦 data src", "📦 data dst"],
             "rag_of": ["T1", "T2", "T1", "", "", ""],
-            "rag_x": [-4, -4, 0, 0, 4, 4],
+            "rag_x": [-3.7, -3.7, 0, 0, 3.7, 3.7],
             "rag_y": [-1.4, -2.4, -1.4, -2.4, -1.4, -2.4],
-            "rag_alloc": [
-              [-1],
-              [-1],
-              [0],
-              [-1],
-              [-1],
-              [-1]
+            "rag_holds": [
+              [2, -1],
+              [-1, -1],
+              [-1, -1],
+              [-1, -1],
+              [-1, -1],
+              [-1, -1]
             ],
             "rag_wait": [
               [-1],
@@ -7926,17 +7926,17 @@
             "dst": 10,
             "rag_ids": ["T1", "T2", "a", "b", "src", "dst"],
             "rag_kind": ["thread", "thread", "mutex", "mutex", "resource", "resource"],
-            "rag_text": ["T1", "T2", "🔒 a", "🔒 b", "src", "dst"],
+            "rag_text": ["🧵 thread T1", "🧵 thread T2", "🔒 mutex a", "🔒 mutex b", "📦 data src", "📦 data dst"],
             "rag_of": ["T1", "T2", "", "", "", ""],
-            "rag_x": [-4, -4, 0, 0, 4, 4],
+            "rag_x": [-3.7, -3.7, 0, 0, 3.7, 3.7],
             "rag_y": [-1.4, -2.4, -1.4, -2.4, -1.4, -2.4],
-            "rag_alloc": [
-              [-1],
-              [-1],
-              [-1],
-              [-1],
-              [-1],
-              [-1]
+            "rag_holds": [
+              [-1, -1],
+              [-1, -1],
+              [-1, -1],
+              [-1, -1],
+              [-1, -1],
+              [-1, -1]
             ],
             "rag_wait": [
               [-1],
@@ -7987,17 +7987,17 @@
             "dst": 10,
             "rag_ids": ["T1", "T2", "a", "b", "src", "dst"],
             "rag_kind": ["thread", "thread", "mutex", "mutex", "resource", "resource"],
-            "rag_text": ["T1", "T2", "🔒 a", "🔒 b", "src", "dst"],
+            "rag_text": ["🧵 thread T1", "🧵 thread T2", "🔒 mutex a", "🔒 mutex b", "📦 data src", "📦 data dst"],
             "rag_of": ["T1", "T2", "T2", "", "", ""],
-            "rag_x": [-4, -4, 0, 0, 4, 4],
+            "rag_x": [-3.7, -3.7, 0, 0, 3.7, 3.7],
             "rag_y": [-1.4, -2.4, -1.4, -2.4, -1.4, -2.4],
-            "rag_alloc": [
-              [-1],
-              [-1],
-              [1],
-              [-1],
-              [-1],
-              [-1]
+            "rag_holds": [
+              [-1, -1],
+              [2, -1],
+              [-1, -1],
+              [-1, -1],
+              [-1, -1],
+              [-1, -1]
             ],
             "rag_wait": [
               [-1],
@@ -8048,17 +8048,17 @@
             "dst": 10,
             "rag_ids": ["T1", "T2", "a", "b", "src", "dst"],
             "rag_kind": ["thread", "thread", "mutex", "mutex", "resource", "resource"],
-            "rag_text": ["T1", "T2", "🔒 a", "🔒 b", "src", "dst"],
+            "rag_text": ["🧵 thread T1", "🧵 thread T2", "🔒 mutex a", "🔒 mutex b", "📦 data src", "📦 data dst"],
             "rag_of": ["T1", "T2", "T2", "T2", "", ""],
-            "rag_x": [-4, -4, 0, 0, 4, 4],
+            "rag_x": [-3.7, -3.7, 0, 0, 3.7, 3.7],
             "rag_y": [-1.4, -2.4, -1.4, -2.4, -1.4, -2.4],
-            "rag_alloc": [
-              [-1],
-              [-1],
-              [1],
-              [1],
-              [-1],
-              [-1]
+            "rag_holds": [
+              [-1, -1],
+              [2, 3],
+              [-1, -1],
+              [-1, -1],
+              [-1, -1],
+              [-1, -1]
             ],
             "rag_wait": [
               [-1],
@@ -8110,17 +8110,17 @@
             "dst": 20,
             "rag_ids": ["T1", "T2", "a", "b", "src", "dst"],
             "rag_kind": ["thread", "thread", "mutex", "mutex", "resource", "resource"],
-            "rag_text": ["T1", "T2", "🔒 a", "🔒 b", "src", "dst"],
+            "rag_text": ["🧵 thread T1", "🧵 thread T2", "🔒 mutex a", "🔒 mutex b", "📦 data src", "📦 data dst"],
             "rag_of": ["T1", "T2", "T2", "T2", "", ""],
-            "rag_x": [-4, -4, 0, 0, 4, 4],
+            "rag_x": [-3.7, -3.7, 0, 0, 3.7, 3.7],
             "rag_y": [-1.4, -2.4, -1.4, -2.4, -1.4, -2.4],
-            "rag_alloc": [
-              [-1],
-              [-1],
-              [1],
-              [1],
-              [-1],
-              [-1]
+            "rag_holds": [
+              [-1, -1],
+              [2, 3],
+              [-1, -1],
+              [-1, -1],
+              [-1, -1],
+              [-1, -1]
             ],
             "rag_wait": [
               [-1],
@@ -8171,17 +8171,17 @@
             "dst": 20,
             "rag_ids": ["T1", "T2", "a", "b", "src", "dst"],
             "rag_kind": ["thread", "thread", "mutex", "mutex", "resource", "resource"],
-            "rag_text": ["T1", "T2", "🔒 a", "🔒 b", "src", "dst"],
+            "rag_text": ["🧵 thread T1", "🧵 thread T2", "🔒 mutex a", "🔒 mutex b", "📦 data src", "📦 data dst"],
             "rag_of": ["T1", "T2", "T2", "", "", ""],
-            "rag_x": [-4, -4, 0, 0, 4, 4],
+            "rag_x": [-3.7, -3.7, 0, 0, 3.7, 3.7],
             "rag_y": [-1.4, -2.4, -1.4, -2.4, -1.4, -2.4],
-            "rag_alloc": [
-              [-1],
-              [-1],
-              [1],
-              [-1],
-              [-1],
-              [-1]
+            "rag_holds": [
+              [-1, -1],
+              [2, -1],
+              [-1, -1],
+              [-1, -1],
+              [-1, -1],
+              [-1, -1]
             ],
             "rag_wait": [
               [-1],
@@ -8233,17 +8233,17 @@
             "dst": 20,
             "rag_ids": ["T1", "T2", "a", "b", "src", "dst"],
             "rag_kind": ["thread", "thread", "mutex", "mutex", "resource", "resource"],
-            "rag_text": ["T1", "T2", "🔒 a", "🔒 b", "src", "dst"],
+            "rag_text": ["🧵 thread T1", "🧵 thread T2", "🔒 mutex a", "🔒 mutex b", "📦 data src", "📦 data dst"],
             "rag_of": ["T1", "T2", "", "", "", ""],
-            "rag_x": [-4, -4, 0, 0, 4, 4],
+            "rag_x": [-3.7, -3.7, 0, 0, 3.7, 3.7],
             "rag_y": [-1.4, -2.4, -1.4, -2.4, -1.4, -2.4],
-            "rag_alloc": [
-              [-1],
-              [-1],
-              [-1],
-              [-1],
-              [-1],
-              [-1]
+            "rag_holds": [
+              [-1, -1],
+              [-1, -1],
+              [-1, -1],
+              [-1, -1],
+              [-1, -1],
+              [-1, -1]
             ],
             "rag_wait": [
               [-1],
@@ -8289,7 +8289,7 @@
               "idExpr": "arrayAt(dataTable('trace', frame, 'rag_ids'), idx)",
               "positionExpr": ["arrayAt(dataTable('trace', frame, 'rag_x'), idx)", "arrayAt(dataTable('trace', frame, 'rag_y'), idx)", "0"],
               "nodeShape": "rect",
-              "nodeWidth": 1.5,
+              "nodeWidth": 2.5,
               "nodeHeight": 0.55,
               "nodeCornerRadius": 0.2,
               "valueLabel": "inside",
@@ -8298,7 +8298,7 @@
               "colorExpr": "equalText(arrayAt(dataTable('trace', frame, 'rag_kind'), idx), 'resource') ? '#2b3a4d' : threadColor(arrayAt(dataTable('trace', frame, 'rag_of'), idx))",
               "highlightExpr": "equalText(arrayAt(dataTable('trace', frame, 'rag_ids'), idx), dataTable('trace', frame, 'thread'))",
               "connectTo": [
-                {"indexExpr": "dataTable('trace', frame, 'rag_alloc')[idx + 1, :]", "arrow": true, "pinned": true, "colorExpr": "threadColor(arrayAt(dataTable('trace', frame, 'rag_ids'), to))", "labelExpr": "'allocated to'"},
+                {"indexExpr": "dataTable('trace', frame, 'rag_holds')[idx + 1, :]", "arrow": true, "pinned": true, "colorExpr": "threadColor(arrayAt(dataTable('trace', frame, 'rag_ids'), idx))", "labelExpr": "'acquired'"},
                 {"indexExpr": "dataTable('trace', frame, 'rag_wait')[idx + 1, :]", "arrow": true, "pinned": true, "dashed": true, "colorExpr": "threadColor(arrayAt(dataTable('trace', frame, 'rag_ids'), idx))", "labelExpr": "equalText(arrayAt(dataTable('trace', frame, 'rag_kind'), to), 'thread') ? 'waits to finish' : 'waits for'"},
                 {"indexExpr": "dataTable('trace', frame, 'rag_protects')[idx + 1, :]", "arrow": true, "pinned": true, "color": "#6f7d8f", "labelExpr": "'protects'"}
               ]
@@ -10954,14 +10954,14 @@
             "map_link": [1, 0],
             "rag_ids": ["T1", "T2", "lock", "map", "list"],
             "rag_kind": ["thread", "thread", "mutex", "resource", "resource"],
-            "rag_text": ["T1", "T2", "🔒 lock", "map", "list"],
+            "rag_text": ["🧵 thread T1", "🧵 thread T2", "🔒 mutex lock", "📦 data map", "📦 data list"],
             "rag_of": ["T1", "T2", "T1", "", ""],
-            "rag_x": [-4, -4, 0, 4, 4],
+            "rag_x": [-3.7, -3.7, 0, 3.7, 3.7],
             "rag_y": [-1.45, -2.35, -1.9, -1.45, -2.35],
-            "rag_alloc": [
+            "rag_holds": [
+              [2],
               [-1],
               [-1],
-              [0],
               [-1],
               [-1]
             ],
@@ -11024,14 +11024,14 @@
             "map_link": [1, 0],
             "rag_ids": ["T1", "T2", "lock", "map", "list"],
             "rag_kind": ["thread", "thread", "mutex", "resource", "resource"],
-            "rag_text": ["T1", "T2", "🔒 lock", "map", "list"],
+            "rag_text": ["🧵 thread T1", "🧵 thread T2", "🔒 mutex lock", "📦 data map", "📦 data list"],
             "rag_of": ["T1", "T2", "T1", "", ""],
-            "rag_x": [-4, -4, 0, 4, 4],
+            "rag_x": [-3.7, -3.7, 0, 3.7, 3.7],
             "rag_y": [-1.45, -2.35, -1.9, -1.45, -2.35],
-            "rag_alloc": [
+            "rag_holds": [
+              [2],
               [-1],
               [-1],
-              [0],
               [-1],
               [-1]
             ],
@@ -11097,14 +11097,14 @@
             "map_link": [1, 0],
             "rag_ids": ["T1", "T2", "lock", "map", "list"],
             "rag_kind": ["thread", "thread", "mutex", "resource", "resource"],
-            "rag_text": ["T1", "T2", "🔒 lock", "map", "list"],
+            "rag_text": ["🧵 thread T1", "🧵 thread T2", "🔒 mutex lock", "📦 data map", "📦 data list"],
             "rag_of": ["T1", "T2", "T1", "", ""],
-            "rag_x": [-4, -4, 0, 4, 4],
+            "rag_x": [-3.7, -3.7, 0, 3.7, 3.7],
             "rag_y": [-1.45, -2.35, -1.9, -1.45, -2.35],
-            "rag_alloc": [
+            "rag_holds": [
+              [2],
               [-1],
               [-1],
-              [0],
               [-1],
               [-1]
             ],
@@ -11167,14 +11167,14 @@
             "map_link": [1, 0],
             "rag_ids": ["T1", "T2", "lock", "map", "list"],
             "rag_kind": ["thread", "thread", "mutex", "resource", "resource"],
-            "rag_text": ["T1", "T2", "🔒 lock", "map", "list"],
+            "rag_text": ["🧵 thread T1", "🧵 thread T2", "🔒 mutex lock", "📦 data map", "📦 data list"],
             "rag_of": ["T1", "T2", "T1", "", ""],
-            "rag_x": [-4, -4, 0, 4, 4],
+            "rag_x": [-3.7, -3.7, 0, 3.7, 3.7],
             "rag_y": [-1.45, -2.35, -1.9, -1.45, -2.35],
-            "rag_alloc": [
+            "rag_holds": [
+              [2],
               [-1],
               [-1],
-              [0],
               [-1],
               [-1]
             ],
@@ -11239,14 +11239,14 @@
             "map_link": [0, 1],
             "rag_ids": ["T1", "T2", "lock", "map", "list"],
             "rag_kind": ["thread", "thread", "mutex", "resource", "resource"],
-            "rag_text": ["T1", "T2", "🔒 lock", "map", "list"],
+            "rag_text": ["🧵 thread T1", "🧵 thread T2", "🔒 mutex lock", "📦 data map", "📦 data list"],
             "rag_of": ["T1", "T2", "T1", "", ""],
-            "rag_x": [-4, -4, 0, 4, 4],
+            "rag_x": [-3.7, -3.7, 0, 3.7, 3.7],
             "rag_y": [-1.45, -2.35, -1.9, -1.45, -2.35],
-            "rag_alloc": [
+            "rag_holds": [
+              [2],
               [-1],
               [-1],
-              [0],
               [-1],
               [-1]
             ],
@@ -11311,11 +11311,11 @@
             "map_link": [0, 1],
             "rag_ids": ["T1", "T2", "lock", "map", "list"],
             "rag_kind": ["thread", "thread", "mutex", "resource", "resource"],
-            "rag_text": ["T1", "T2", "🔒 lock", "map", "list"],
+            "rag_text": ["🧵 thread T1", "🧵 thread T2", "🔒 mutex lock", "📦 data map", "📦 data list"],
             "rag_of": ["T1", "T2", "", "", ""],
-            "rag_x": [-4, -4, 0, 4, 4],
+            "rag_x": [-3.7, -3.7, 0, 3.7, 3.7],
             "rag_y": [-1.45, -2.35, -1.9, -1.45, -2.35],
-            "rag_alloc": [
+            "rag_holds": [
               [-1],
               [-1],
               [-1],
@@ -11382,14 +11382,14 @@
             "map_link": [0, 1],
             "rag_ids": ["T1", "T2", "lock", "map", "list"],
             "rag_kind": ["thread", "thread", "mutex", "resource", "resource"],
-            "rag_text": ["T1", "T2", "🔒 lock", "map", "list"],
+            "rag_text": ["🧵 thread T1", "🧵 thread T2", "🔒 mutex lock", "📦 data map", "📦 data list"],
             "rag_of": ["T1", "T2", "T2", "", ""],
-            "rag_x": [-4, -4, 0, 4, 4],
+            "rag_x": [-3.7, -3.7, 0, 3.7, 3.7],
             "rag_y": [-1.45, -2.35, -1.9, -1.45, -2.35],
-            "rag_alloc": [
+            "rag_holds": [
               [-1],
+              [2],
               [-1],
-              [1],
               [-1],
               [-1]
             ],
@@ -11453,14 +11453,14 @@
             "map_link": [0, 1],
             "rag_ids": ["T1", "T2", "lock", "map", "list"],
             "rag_kind": ["thread", "thread", "mutex", "resource", "resource"],
-            "rag_text": ["T1", "T2", "🔒 lock", "map", "list"],
+            "rag_text": ["🧵 thread T1", "🧵 thread T2", "🔒 mutex lock", "📦 data map", "📦 data list"],
             "rag_of": ["T1", "T2", "T2", "", ""],
-            "rag_x": [-4, -4, 0, 4, 4],
+            "rag_x": [-3.7, -3.7, 0, 3.7, 3.7],
             "rag_y": [-1.45, -2.35, -1.9, -1.45, -2.35],
-            "rag_alloc": [
+            "rag_holds": [
               [-1],
+              [2],
               [-1],
-              [1],
               [-1],
               [-1]
             ],
@@ -11522,14 +11522,14 @@
             "map_link": [0, 1],
             "rag_ids": ["T1", "T2", "lock", "map", "list"],
             "rag_kind": ["thread", "thread", "mutex", "resource", "resource"],
-            "rag_text": ["T1", "T2", "🔒 lock", "map", "list"],
+            "rag_text": ["🧵 thread T1", "🧵 thread T2", "🔒 mutex lock", "📦 data map", "📦 data list"],
             "rag_of": ["T1", "T2", "T2", "", ""],
-            "rag_x": [-4, -4, 0, 4, 4],
+            "rag_x": [-3.7, -3.7, 0, 3.7, 3.7],
             "rag_y": [-1.45, -2.35, -1.9, -1.45, -2.35],
-            "rag_alloc": [
+            "rag_holds": [
               [-1],
+              [2],
               [-1],
-              [1],
               [-1],
               [-1]
             ],
@@ -11594,14 +11594,14 @@
             "map_link": [0, 1],
             "rag_ids": ["T1", "T2", "lock", "map", "list"],
             "rag_kind": ["thread", "thread", "mutex", "resource", "resource"],
-            "rag_text": ["T1", "T2", "🔒 lock", "map", "list"],
+            "rag_text": ["🧵 thread T1", "🧵 thread T2", "🔒 mutex lock", "📦 data map", "📦 data list"],
             "rag_of": ["T1", "T2", "T2", "", ""],
-            "rag_x": [-4, -4, 0, 4, 4],
+            "rag_x": [-3.7, -3.7, 0, 3.7, 3.7],
             "rag_y": [-1.45, -2.35, -1.9, -1.45, -2.35],
-            "rag_alloc": [
+            "rag_holds": [
               [-1],
+              [2],
               [-1],
-              [1],
               [-1],
               [-1]
             ],
@@ -11665,14 +11665,14 @@
             "map_link": [0, -1],
             "rag_ids": ["T1", "T2", "lock", "map", "list"],
             "rag_kind": ["thread", "thread", "mutex", "resource", "resource"],
-            "rag_text": ["T1", "T2", "🔒 lock", "map", "list"],
+            "rag_text": ["🧵 thread T1", "🧵 thread T2", "🔒 mutex lock", "📦 data map", "📦 data list"],
             "rag_of": ["T1", "T2", "T2", "", ""],
-            "rag_x": [-4, -4, 0, 4, 4],
+            "rag_x": [-3.7, -3.7, 0, 3.7, 3.7],
             "rag_y": [-1.45, -2.35, -1.9, -1.45, -2.35],
-            "rag_alloc": [
+            "rag_holds": [
               [-1],
+              [2],
               [-1],
-              [1],
               [-1],
               [-1]
             ],
@@ -11736,14 +11736,14 @@
             "map_link": [0],
             "rag_ids": ["T1", "T2", "lock", "map", "list"],
             "rag_kind": ["thread", "thread", "mutex", "resource", "resource"],
-            "rag_text": ["T1", "T2", "🔒 lock", "map", "list"],
+            "rag_text": ["🧵 thread T1", "🧵 thread T2", "🔒 mutex lock", "📦 data map", "📦 data list"],
             "rag_of": ["T1", "T2", "T2", "", ""],
-            "rag_x": [-4, -4, 0, 4, 4],
+            "rag_x": [-3.7, -3.7, 0, 3.7, 3.7],
             "rag_y": [-1.45, -2.35, -1.9, -1.45, -2.35],
-            "rag_alloc": [
+            "rag_holds": [
               [-1],
+              [2],
               [-1],
-              [1],
               [-1],
               [-1]
             ],
@@ -11807,14 +11807,14 @@
             "map_link": [1],
             "rag_ids": ["T1", "T2", "lock", "map", "list"],
             "rag_kind": ["thread", "thread", "mutex", "resource", "resource"],
-            "rag_text": ["T1", "T2", "🔒 lock", "map", "list"],
+            "rag_text": ["🧵 thread T1", "🧵 thread T2", "🔒 mutex lock", "📦 data map", "📦 data list"],
             "rag_of": ["T1", "T2", "T2", "", ""],
-            "rag_x": [-4, -4, 0, 4, 4],
+            "rag_x": [-3.7, -3.7, 0, 3.7, 3.7],
             "rag_y": [-1.45, -2.35, -1.9, -1.45, -2.35],
-            "rag_alloc": [
+            "rag_holds": [
               [-1],
+              [2],
               [-1],
-              [1],
               [-1],
               [-1]
             ],
@@ -11878,14 +11878,14 @@
             "map_link": [1, 0],
             "rag_ids": ["T1", "T2", "lock", "map", "list"],
             "rag_kind": ["thread", "thread", "mutex", "resource", "resource"],
-            "rag_text": ["T1", "T2", "🔒 lock", "map", "list"],
+            "rag_text": ["🧵 thread T1", "🧵 thread T2", "🔒 mutex lock", "📦 data map", "📦 data list"],
             "rag_of": ["T1", "T2", "T2", "", ""],
-            "rag_x": [-4, -4, 0, 4, 4],
+            "rag_x": [-3.7, -3.7, 0, 3.7, 3.7],
             "rag_y": [-1.45, -2.35, -1.9, -1.45, -2.35],
-            "rag_alloc": [
+            "rag_holds": [
               [-1],
+              [2],
               [-1],
-              [1],
               [-1],
               [-1]
             ],
@@ -11951,11 +11951,11 @@
             "map_link": [1, 0],
             "rag_ids": ["T1", "T2", "lock", "map", "list"],
             "rag_kind": ["thread", "thread", "mutex", "resource", "resource"],
-            "rag_text": ["T1", "T2", "🔒 lock", "map", "list"],
+            "rag_text": ["🧵 thread T1", "🧵 thread T2", "🔒 mutex lock", "📦 data map", "📦 data list"],
             "rag_of": ["T1", "T2", "", "", ""],
-            "rag_x": [-4, -4, 0, 4, 4],
+            "rag_x": [-3.7, -3.7, 0, 3.7, 3.7],
             "rag_y": [-1.45, -2.35, -1.9, -1.45, -2.35],
-            "rag_alloc": [
+            "rag_holds": [
               [-1],
               [-1],
               [-1],
@@ -12047,7 +12047,7 @@
               "idExpr": "arrayAt(dataTable('trace', frame, 'rag_ids'), idx)",
               "positionExpr": ["arrayAt(dataTable('trace', frame, 'rag_x'), idx)", "arrayAt(dataTable('trace', frame, 'rag_y'), idx)", "0"],
               "nodeShape": "rect",
-              "nodeWidth": 1.5,
+              "nodeWidth": 2.5,
               "nodeHeight": 0.55,
               "nodeCornerRadius": 0.2,
               "valueLabel": "inside",
@@ -12056,7 +12056,7 @@
               "colorExpr": "equalText(arrayAt(dataTable('trace', frame, 'rag_kind'), idx), 'resource') ? '#2b3a4d' : threadColor(arrayAt(dataTable('trace', frame, 'rag_of'), idx))",
               "highlightExpr": "equalText(arrayAt(dataTable('trace', frame, 'rag_ids'), idx), dataTable('trace', frame, 'thread'))",
               "connectTo": [
-                {"indexExpr": "dataTable('trace', frame, 'rag_alloc')[idx + 1, :]", "arrow": true, "pinned": true, "colorExpr": "threadColor(arrayAt(dataTable('trace', frame, 'rag_ids'), to))", "labelExpr": "'allocated to'"},
+                {"indexExpr": "dataTable('trace', frame, 'rag_holds')[idx + 1, :]", "arrow": true, "pinned": true, "colorExpr": "threadColor(arrayAt(dataTable('trace', frame, 'rag_ids'), idx))", "labelExpr": "'acquired'"},
                 {"indexExpr": "dataTable('trace', frame, 'rag_wait')[idx + 1, :]", "arrow": true, "pinned": true, "dashed": true, "colorExpr": "threadColor(arrayAt(dataTable('trace', frame, 'rag_ids'), idx))", "labelExpr": "equalText(arrayAt(dataTable('trace', frame, 'rag_kind'), to), 'thread') ? 'waits to finish' : 'waits for'"},
                 {"indexExpr": "dataTable('trace', frame, 'rag_protects')[idx + 1, :]", "arrow": true, "pinned": true, "color": "#6f7d8f", "labelExpr": "'protects'"}
               ]

@@ -341,7 +341,7 @@ export const at = (line: number, text?: string, fn?: () => unknown): Step => ({ 
  * Per row, each a list by node: `rag_ids`, `rag_kind` (thread · mutex · rwlock · semaphore · resource), `rag_text`,
  * `rag_of` (whose colour: the thread itself; a lock's owner, '' when free; '' for a semaphore and a resource, which no
  * one owns), `rag_x`, `rag_y`, and the edges, each a list of node indexes:
- * `rag_alloc` (lock → each thread it is allocated to: an owner, a reader, a permit holder),
+ * `rag_holds` (thread → each lock it has acquired, as its code says `lock.acquire()`: an owner, a reader, a permit holder),
  * `rag_wait` (thread → the lock it waits for, or the thread it waits to finish), `rag_protects` (lock → what it guards);
  * each node's list is padded with -1 (no edge) to one width.
  * The rows are derived from the snapshots alone, so seeking anywhere draws the graph as it was.
@@ -373,12 +373,17 @@ export function ragColumns(rows: Json[], layout: { x?: [number, number, number];
             if (!o) return [];
             return [...new Set([...(o.owner ? [String(o.owner)] : []), ...((o.holders as string[] | undefined) ?? [])])];
         };
+        // Each node says what it is (its kind, by word and icon) and its name, so R1 reads as a thread and pool as a
+        // semaphore without a legend; a semaphore adds its free permits.
         const text = ids.map(id => {
             const k = kindOf(id), o = sync[id];
-            if (k === 'semaphore' && o) return `${String(o.label ?? id)} ${String(o.count)}/${String(o.size)}`;
-            if (k === 'mutex' || k === 'rwlock') return `🔒 ${String(o?.label ?? id)}`;
-            if (k === 'thread') return String((snap[id]?.name as string | undefined) ?? id);
-            return id;
+            const name = String(o?.label ?? id);
+            // Permits held (size − free), so it counts the same as the `acquired` arrows into it: two arrows, 2/2 held.
+            if (k === 'semaphore') return `🚦 semaphore ${name}${o ? ` ${Number(o.size) - Number(o.count)}/${String(o.size)} held` : ''}`;
+            if (k === 'mutex') return `🔒 mutex ${name}`;
+            if (k === 'rwlock') return `📖 rw-lock ${name}`;
+            if (k === 'thread') return `🧵 thread ${String((snap[id]?.name as string | undefined) ?? id)}`;
+            return `📦 data ${id}`;
         });
         const of = ids.map(id => {
             const k = kindOf(id);
@@ -387,7 +392,8 @@ export function ragColumns(rows: Json[], layout: { x?: [number, number, number];
             if (k === 'rwlock') return String(sync[id]?.owner ?? ((sync[id]?.holders as string[] | undefined)?.length === 1 ? (sync[id]!.holders as string[])[0] : ''));
             return '';
         });
-        const alloc = ids.map(id => (kindOf(id) === 'thread' || kindOf(id) === 'resource' ? [] : holders(id).map(index)));
+        const lockIds = ids.filter(id => !['thread', 'resource'].includes(kindOf(id)));
+        const holds = ids.map(id => (kindOf(id) === 'thread' ? lockIds.filter(l => holders(l).includes(id)).map(index) : []));
         const wait = ids.map(id => {
             const t = snap[id];
             if (kindOf(id) !== 'thread' || !t || !['blocked', 'waiting'].includes(String(t.state)) || !t.on) return [];
@@ -396,11 +402,11 @@ export function ragColumns(rows: Json[], layout: { x?: [number, number, number];
         });
         const protects = ids.map(id => ((sync[id]?.protects as string[] | undefined) ?? []).map(index).filter(j => j >= 0));
         return { ...r, rag_ids: ids, rag_kind: ids.map(kindOf), rag_text: text, rag_of: of, rag_x: at.map(p => p.x), rag_y: at.map(p => p.y),
-            rag_alloc: alloc, rag_wait: wait, rag_protects: protects };
+            rag_holds: holds, rag_wait: wait, rag_protects: protects };
     });
     // Edge lists as a table, one row per node padded with -1 to one width for the whole run: a binding reads a node's
-    // targets as a row, dataTable('trace', frame, 'rag_alloc')[idx + 1, :] (math.js indexes a rectangular table only).
-    for (const key of ['rag_alloc', 'rag_wait', 'rag_protects']) {
+    // targets as a row, dataTable('trace', frame, 'rag_holds')[idx + 1, :] (math.js indexes a rectangular table only).
+    for (const key of ['rag_holds', 'rag_wait', 'rag_protects']) {
         const width = Math.max(1, ...out.flatMap(r => (r[key] as number[][]).map(l => l.length)));
         for (const r of out) r[key] = (r[key] as number[][]).map(l => [...l, ...Array(width - l.length).fill(-1)]);
     }

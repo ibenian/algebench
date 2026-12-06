@@ -119,16 +119,16 @@ test('RAG columns: deadlock ends in a cycle of waits and allocations; a free loc
     const rows = ragColumns(by('deadlock').rows), end = rows[rows.length - 1]!;
     const ids = end.rag_ids as string[], at = (id: string) => ids.indexOf(id);
     const edges = (k: string) => (end[k] as number[][]).map(l => l.filter(j => j >= 0));
-    const wait = edges('rag_wait'), alloc = edges('rag_alloc');
+    const wait = edges('rag_wait'), holds = edges('rag_holds');
     assert.deepEqual(wait[at('T1')], [at('b')]);
     assert.deepEqual(wait[at('T2')], [at('a')]);
-    assert.deepEqual(alloc[at('a')], [at('T1')]);
-    assert.deepEqual(alloc[at('b')], [at('T2')]);
+    assert.deepEqual(holds[at('T1')], [at('a')]);
+    assert.deepEqual(holds[at('T2')], [at('b')]);
     const fixed = ragColumns(by('deadlock-fix').rows), done = fixed[fixed.length - 1]!;
     assert.equal((done.rag_of as string[])[(done.rag_ids as string[]).indexOf('a')], '');
     assert.deepEqual(edges('rag_protects')[at('a')], [at('src')]);
     // Edge tables are rectangular (math.js indexes a node's row).
-    for (const k of ['rag_alloc', 'rag_wait', 'rag_protects']) assert.equal(new Set((end[k] as number[][]).map(l => l.length)).size, 1);
+    for (const k of ['rag_holds', 'rag_wait', 'rag_protects']) assert.equal(new Set((end[k] as number[][]).map(l => l.length)).size, 1);
     // Every node is in every frame, at the same place.
     assert.ok(rows.every(r => JSON.stringify(r.rag_ids) === JSON.stringify(ids) && JSON.stringify(r.rag_x) === JSON.stringify(end.rag_x)));
     // A join: main waits for A to finish.

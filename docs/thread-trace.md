@@ -212,11 +212,11 @@ is a node in every frame, in three fixed columns. Edges:
 |---|---|---|
 | Thread → lock: waits for | `rag_wait` | dashed, in the waiting thread's colour |
 | Thread → thread: waits to finish (join) | `rag_wait` | dashed, labelled "waits to finish" |
-| Lock → thread: allocated to | `rag_alloc` | solid, in the holder's colour (one edge per permit holder or reader) |
+| Thread → lock: acquired (its `lock.acquire()` returned; the textbook's assignment edge, drawn the way the code reads) | `rag_holds` | solid, in the holder's colour (one edge per permit holder or reader) |
 | Lock → resource: protects | `rag_protects` | gray |
 
 Colour nodes with `threadColor(arrayAt(rag_of, idx))`: threads in their colours, a mutex in its owner's colour (neutral
-while free), a semaphore neutral with its permits in its text (`pool 0/2`), resources quiet. Light the stepping thread
+while free), a semaphore neutral with the permits held in its text (`pool 2/2 held`, matching its `acquired` arrows), resources quiet. Light the stepping thread
 with `highlightExpr: equalText(arrayAt(rag_ids, idx), dataTable('trace', frame, 'thread'))`. Edge lists are rows of a
 rectangular table: `indexExpr: dataTable('trace', frame, 'rag_wait')[idx + 1, :]`. A full element is `rag()` in
 `scripts/lesson_builders/test-threads/build.ts`. Draw one where the waits are the lesson (deadlock, a semaphore, a
@@ -241,7 +241,7 @@ Compare strings with `equalText`: math.js's `==` reads both sides as numbers.
 | Concept | Where it comes from | Shown as |
 |---|---|---|
 | The executing thread | the row's `thread` | gold tree node, owner pill, lit code line |
-| A lock's owner (holders) | `sync[id].owner` / `holders` | ● acquired; `allocated to` edges |
+| A lock's owner (holders) | `sync[id].owner` / `holders` | ● acquired; `acquired` edges |
 | Its waiters | `sync[id].waiters`, threads' `on` | ○ waiting; `waits for` edges |
 | What it protects | `sync[id].protects` | which objects show the indicators |
 | The accessing thread | `read` / `write` / `update` events | access marks |

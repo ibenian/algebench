@@ -63,7 +63,7 @@ function rag(): Json {
     const row = (c: string) => `${tr(c)}[idx + 1, :]`;
     return {
         id: 'rag', type: 'graph', label: 'resource allocation', lengthExpr: `arrayCount(${tr('rag_ids')})`, valueExpr: at('rag_text'), idExpr: at('rag_ids'),
-        positionExpr: [at('rag_x'), at('rag_y'), '0'], nodeShape: 'rect', nodeWidth: 1.5, nodeHeight: 0.55, nodeCornerRadius: 0.2,
+        positionExpr: [at('rag_x'), at('rag_y'), '0'], nodeShape: 'rect', nodeWidth: 2.5, nodeHeight: 0.55, nodeCornerRadius: 0.2,
         valueLabel: 'inside', showIndices: false, axisLabels: 'plane',
         // Threads in their colours; a lock in its owner's colour (neutral while free); what is guarded, quiet.
         // Strings compare with equalText: math.js's == reads both sides as numbers.
@@ -71,7 +71,7 @@ function rag(): Json {
         // The thread stepping now stands out.
         highlightExpr: `equalText(${at('rag_ids')}, ${tr('thread')})`,
         connectTo: [
-            { indexExpr: row('rag_alloc'), arrow: true, pinned: true, colorExpr: `threadColor(${at('rag_ids', 'to')})`, labelExpr: "'allocated to'" },
+            { indexExpr: row('rag_holds'), arrow: true, pinned: true, colorExpr: `threadColor(${at('rag_ids')})`, labelExpr: "'acquired'" },
             { indexExpr: row('rag_wait'), arrow: true, pinned: true, dashed: true, colorExpr: `threadColor(${at('rag_ids')})`,
                 labelExpr: `equalText(${at('rag_kind', 'to')}, 'thread') ? 'waits to finish' : 'waits for'` },
             { indexExpr: row('rag_protects'), arrow: true, pinned: true, color: '#6f7d8f', labelExpr: "'protects'" },
