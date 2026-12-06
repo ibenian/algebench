@@ -174,11 +174,11 @@ const rwRules = run('rules', 'who may enter', ['now held by', 'a reader', 'a wri
     [['no one', 'yes', 'yes'], 'good'], ['readers', 'yes, shares', 'waits'], [['a writer', 'waits', 'waits'], 'warn']]);
 const rwRecipe = (title: string, mnemonic: string, loop: boolean, key?: string): Json => recipe(title, [
     { fn: 'reader', steps: loop
-        ? [{ loop: '3 times', steps: [{ do: 'Acquire read', how: 'rlock.acquire()', key: !!key }, { do: 'Read', how: 'read_config()' }, { do: 'Release read', how: 'rlock.release()' }] }, { do: 'Return' }]
-        : [{ do: 'Acquire read', how: 'rlock.acquire()  · shares with readers' }, { do: 'Read', how: "value = config['mode']" }, { do: 'Release read', how: 'rlock.release()' }, { do: 'Return' }] },
+        ? [{ loop: '3 times', steps: [{ do: 'Acquire read', how: 'rlock.acquire()', key: !!key }, { do: 'Read', how: 'read_resource()' }, { do: 'Release read', how: 'rlock.release()' }] }, { do: 'Return' }]
+        : [{ do: 'Acquire read', how: 'rlock.acquire()  · shares with readers' }, { do: 'Read', how: "value = resource['data']" }, { do: 'Release read', how: 'rlock.release()' }, { do: 'Return' }] },
     { fn: 'writer', steps: [
-        { do: 'Acquire write', how: key ?? 'wlock.acquire()  · waits for no readers', key: !key },
-        { do: 'Write', how: loop ? 'write_config()' : "config['mode'] = 'safe'" },
+        { do: 'Acquire write', how: key ?? 'wlock.acquire()  · waits until no one reads or writes', key: !key },
+        { do: 'Write', how: loop ? 'write_resource()' : "resource['data'] = 'new'" },
         { do: 'Release write', how: 'wlock.release()' },
         { do: 'Return' }] },
 ], mnemonic);
@@ -189,11 +189,11 @@ ILL['threads-rwlock'] = {
         items: [
             row('now', [
                 { kind: 'set', id: 'readers', label: 'reading together', items: [{ id: 'r1', value: 'R1', tone: 'accent' }, { id: 'r2', value: 'R2', tone: 'accent' }] },
-                box('w', 'W', 'waits to write', 'warn'),
+                box('w', 'W', 'waits until no one reads or writes', 'warn'),
             ], { gap: 'lg' }),
             rwRules,
         ],
-        links: [link('w', 'readers', 'waits until none read', { line: 'dashed' })],
+        links: [link('w', 'readers', undefined, { line: 'dashed' })],
         caption: 'Reads don\'t conflict, so they run in parallel; a write needs everyone out, readers and writers alike.',
     },
     recipe: rwRecipe('reader / writer: shared reads, exclusive writes', 'Many readers or one writer, never both.', false),
@@ -208,7 +208,7 @@ ILL['threads-starvation'] = {
             ['t4', 'reading', 'reading', 'waits'], [['t5', '·', 'reading', 'still waits'], 'bad']])],
         caption: 'Preferring readers lets a new reader in whenever another is reading, so the writer waits for a gap that never comes.',
     },
-    recipe: rwRecipe('reader / writer: prefer readers', 'Prefer readers and a steady stream of them starves the writer.', true, 'wlock.acquire()  · waits for zero readers'),
+    recipe: rwRecipe('reader / writer: prefer readers', 'Prefer readers and a steady stream of them starves the writer.', true, 'wlock.acquire()  · waits until no one reads or writes'),
 };
 ILL['threads-starvation-fix'] = {
     structure: {

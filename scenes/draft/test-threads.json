@@ -645,7 +645,7 @@
       "id": "threads-rwlock",
       "path": "threads/rwlock.py",
       "language": "python",
-      "source": "from readerwriterlock import rwlock\n\nconfig = {'mode': 'fast'}\nrw = rwlock.RWLockRead()      # readers share; a writer waits for them all\n\ndef reader():\n    rlock = rw.gen_rlock()     # this thread's read side of rw\n    rlock.acquire()      # many readers at once\n    value = config['mode']\n    rlock.release()\n\ndef writer():\n    wlock = rw.gen_wlock()     # this thread's write side of rw\n    wlock.acquire()     # waits until no one reads\n    config['mode'] = 'safe'\n    wlock.release()",
+      "source": "from readerwriterlock import rwlock\n\nresource = {'data': 'old'}   # the shared resource rw protects\nrw = rwlock.RWLockRead()      # readers share; a writer waits for them all\n\ndef reader():\n    rlock = rw.gen_rlock()     # this thread's read side of rw\n    rlock.acquire()      # many readers at once\n    value = resource['data']\n    rlock.release()\n\ndef writer():\n    wlock = rw.gen_wlock()     # this thread's write side of rw\n    wlock.acquire()     # waits until no one reads or writes\n    resource['data'] = 'new'\n    wlock.release()",
       "structure": {
         "title": "A read-write lock: readers share, a writer is alone",
         "layout": "column",
@@ -667,7 +667,7 @@
                   {"id": "r2", "value": "R2", "tone": "accent"}
                 ]
               },
-              {"kind": "box", "id": "w", "title": "W", "text": "waits to write", "tone": "warn"}
+              {"kind": "box", "id": "w", "title": "W", "text": "waits until no one reads or writes", "tone": "warn"}
             ]
           },
           {
@@ -694,7 +694,7 @@
           }
         ],
         "links": [
-          {"from": "w", "to": "readers", "label": "waits until none read", "line": "dashed"}
+          {"from": "w", "to": "readers", "line": "dashed"}
         ],
         "caption": "Reads don't conflict, so they run in parallel; a write needs everyone out, readers and writers alike."
       },
@@ -714,7 +714,7 @@
             "title": "reader",
             "items": [
               {"kind": "box", "id": "s1", "title": "Acquire read", "text": "rlock.acquire()  · shares with readers", "shape": "rect"},
-              {"kind": "box", "id": "s2", "title": "Read", "text": "value = config['mode']", "shape": "rect"},
+              {"kind": "box", "id": "s2", "title": "Read", "text": "value = resource['data']", "shape": "rect"},
               {"kind": "box", "id": "s3", "title": "Release read", "text": "rlock.release()", "shape": "rect"},
               {"kind": "box", "id": "s4", "title": "Return", "shape": "rect", "tone": "good"}
             ]
@@ -728,8 +728,8 @@
             "frame": true,
             "title": "writer",
             "items": [
-              {"kind": "box", "id": "s6", "title": "Acquire write", "text": "wlock.acquire()  · waits for no readers", "shape": "rect", "tone": "accent"},
-              {"kind": "box", "id": "s7", "title": "Write", "text": "config['mode'] = 'safe'", "shape": "rect"},
+              {"kind": "box", "id": "s6", "title": "Acquire write", "text": "wlock.acquire()  · waits until no one reads or writes", "shape": "rect", "tone": "accent"},
+              {"kind": "box", "id": "s7", "title": "Write", "text": "resource['data'] = 'new'", "shape": "rect"},
               {"kind": "box", "id": "s8", "title": "Release write", "text": "wlock.release()", "shape": "rect"},
               {"kind": "box", "id": "s9", "title": "Return", "shape": "rect", "tone": "good"}
             ]
@@ -783,7 +783,7 @@
       "id": "threads-starvation",
       "path": "threads/starvation_readers.py",
       "language": "python",
-      "source": "from readerwriterlock import rwlock\n\nrw = rwlock.RWLockRead()    # prefers readers\n\ndef reader():\n    rlock = rw.gen_rlock()\n    for _ in range(3):\n        rlock.acquire()\n        read_config()\n        rlock.release()\n\ndef writer():\n    wlock = rw.gen_wlock()\n    wlock.acquire()\n    write_config()\n    wlock.release()",
+      "source": "from readerwriterlock import rwlock\n\nrw = rwlock.RWLockRead()    # prefers readers\n\ndef reader():\n    rlock = rw.gen_rlock()\n    for _ in range(3):\n        rlock.acquire()\n        read_resource()\n        rlock.release()\n\ndef writer():\n    wlock = rw.gen_wlock()\n    wlock.acquire()\n    write_resource()\n    wlock.release()",
       "structure": {
         "title": "Starvation: readers keep a writer out",
         "items": [
@@ -844,7 +844,7 @@
                 "title": "↻ 3 times",
                 "items": [
                   {"kind": "box", "id": "s2", "title": "Acquire read", "text": "rlock.acquire()", "shape": "rect", "tone": "accent"},
-                  {"kind": "box", "id": "s3", "title": "Read", "text": "read_config()", "shape": "rect"},
+                  {"kind": "box", "id": "s3", "title": "Read", "text": "read_resource()", "shape": "rect"},
                   {"kind": "box", "id": "s4", "title": "Release read", "text": "rlock.release()", "shape": "rect"}
                 ]
               },
@@ -860,8 +860,8 @@
             "frame": true,
             "title": "writer",
             "items": [
-              {"kind": "box", "id": "s7", "title": "Acquire write", "text": "wlock.acquire()  · waits for zero readers", "shape": "rect"},
-              {"kind": "box", "id": "s8", "title": "Write", "text": "write_config()", "shape": "rect"},
+              {"kind": "box", "id": "s7", "title": "Acquire write", "text": "wlock.acquire()  · waits until no one reads or writes", "shape": "rect"},
+              {"kind": "box", "id": "s8", "title": "Write", "text": "write_resource()", "shape": "rect"},
               {"kind": "box", "id": "s9", "title": "Release write", "text": "wlock.release()", "shape": "rect"},
               {"kind": "box", "id": "s10", "title": "Return", "shape": "rect", "tone": "good"}
             ]
@@ -915,7 +915,7 @@
       "id": "threads-starvation-fix",
       "path": "threads/starvation_writers.py",
       "language": "python",
-      "source": "from readerwriterlock import rwlock\n\nrw = rwlock.RWLockWrite()   # prefers writers: a waiting writer goes first\n\ndef reader():\n    rlock = rw.gen_rlock()\n    for _ in range(3):\n        rlock.acquire()\n        read_config()\n        rlock.release()\n\ndef writer():\n    wlock = rw.gen_wlock()\n    wlock.acquire()\n    write_config()\n    wlock.release()",
+      "source": "from readerwriterlock import rwlock\n\nrw = rwlock.RWLockWrite()   # prefers writers: a waiting writer goes first\n\ndef reader():\n    rlock = rw.gen_rlock()\n    for _ in range(3):\n        rlock.acquire()\n        read_resource()\n        rlock.release()\n\ndef writer():\n    wlock = rw.gen_wlock()\n    wlock.acquire()\n    write_resource()\n    wlock.release()",
       "structure": {
         "title": "Writers first: a waiting writer stops new readers",
         "items": [
@@ -972,7 +972,7 @@
                 "title": "↻ 3 times",
                 "items": [
                   {"kind": "box", "id": "s2", "title": "Acquire read", "text": "rlock.acquire()", "shape": "rect"},
-                  {"kind": "box", "id": "s3", "title": "Read", "text": "read_config()", "shape": "rect"},
+                  {"kind": "box", "id": "s3", "title": "Read", "text": "read_resource()", "shape": "rect"},
                   {"kind": "box", "id": "s4", "title": "Release read", "text": "rlock.release()", "shape": "rect"}
                 ]
               },
@@ -988,8 +988,8 @@
             "frame": true,
             "title": "writer",
             "items": [
-              {"kind": "box", "id": "s7", "title": "Acquire write", "text": "wlock.acquire()  · waits for no readers", "shape": "rect", "tone": "accent"},
-              {"kind": "box", "id": "s8", "title": "Write", "text": "write_config()", "shape": "rect"},
+              {"kind": "box", "id": "s7", "title": "Acquire write", "text": "wlock.acquire()  · waits until no one reads or writes", "shape": "rect", "tone": "accent"},
+              {"kind": "box", "id": "s8", "title": "Write", "text": "write_resource()", "shape": "rect"},
               {"kind": "box", "id": "s9", "title": "Release write", "text": "wlock.release()", "shape": "rect"},
               {"kind": "box", "id": "s10", "title": "Return", "shape": "rect", "tone": "good"}
             ]
@@ -7157,13 +7157,6 @@
           "textExpr": "concat('running: ', dataTable('trace', frame, 'running'))"
         },
         {
-          "id": "mode",
-          "type": "expression_label",
-          "position": [-3, 2.4, 0],
-          "threading": true,
-          "textExpr": "concat('mode = ', dataTable('trace', frame, 'mode_text'))"
-        },
-        {
           "id": "state-R1",
           "type": "expression_label",
           "position": [3.5, 3.2, 0],
@@ -7202,17 +7195,18 @@
             "sync": {
               "rw": {
                 "kind": "rwlock",
-                "protects": ["mode"],
+                "protects": ["resource"],
                 "owner": null,
                 "holders": ["R1", "R2"],
                 "waiters": []
               }
             },
             "message": "R1 reads under rw (1 reading). R2 reads under rw (2 reading).",
-            "mode": "fast",
+            "data": "old",
+            "resource_by": [""],
+            "resource_how": [""],
             "value": null,
-            "running": "R1, R2",
-            "mode_text": "fast"
+            "running": "R1, R2"
           },
           {
             "thread": "W",
@@ -7223,29 +7217,30 @@
             "threads": {
               "R1": {
                 "state": "running",
-                "vars": {"value": "fast"}
+                "vars": {"value": "old"}
               },
               "R2": {"state": "runnable", "reason": "time slice over", "vars": {}},
               "W": {"state": "blocked", "reason": "R1, R2 are reading", "on": "rw", "vars": {}}
             },
             "event": [
               {"kind": "block", "thread": "W", "object": "rw", "text": "W blocks: R1, R2 are reading"},
-              {"kind": "read", "thread": "R1", "object": "mode"}
+              {"kind": "read", "thread": "R1", "object": "resource"}
             ],
             "sync": {
               "rw": {
                 "kind": "rwlock",
-                "protects": ["mode"],
+                "protects": ["resource"],
                 "owner": null,
                 "holders": ["R1", "R2"],
                 "waiters": ["W"]
               }
             },
             "message": "W blocks: R1, R2 are reading.",
-            "mode": "fast",
+            "data": "old",
+            "resource_by": ["R1"],
+            "resource_how": ["read"],
             "value": null,
-            "running": "R1",
-            "mode_text": "fast"
+            "running": "R1"
           },
           {
             "thread": "R1",
@@ -7257,33 +7252,34 @@
               "R1": {
                 "state": "done",
                 "reason": "finished",
-                "vars": {"value": "fast"}
+                "vars": {"value": "old"}
               },
               "R2": {
                 "state": "running",
-                "vars": {"value": "fast"}
+                "vars": {"value": "old"}
               },
               "W": {"state": "blocked", "reason": "R1, R2 are reading", "on": "rw", "vars": {}}
             },
             "event": [
               {"kind": "release", "thread": "R1", "object": "rw", "text": "R1 stops reading (1 reading)"},
               {"kind": "exit", "thread": "R1", "text": "R1 finishes"},
-              {"kind": "read", "thread": "R2", "object": "mode"}
+              {"kind": "read", "thread": "R2", "object": "resource"}
             ],
             "sync": {
               "rw": {
                 "kind": "rwlock",
-                "protects": ["mode"],
+                "protects": ["resource"],
                 "owner": null,
                 "holders": ["R2"],
                 "waiters": ["W"]
               }
             },
             "message": "R1 stops reading (1 reading). R1 finishes.",
-            "mode": "fast",
-            "value": "fast",
-            "running": "R2",
-            "mode_text": "fast"
+            "data": "old",
+            "resource_by": ["R2"],
+            "resource_how": ["read"],
+            "value": "old",
+            "running": "R2"
           },
           {
             "thread": "R2",
@@ -7293,12 +7289,12 @@
               "R1": {
                 "state": "done",
                 "reason": "finished",
-                "vars": {"value": "fast"}
+                "vars": {"value": "old"}
               },
               "R2": {
                 "state": "done",
                 "reason": "finished",
-                "vars": {"value": "fast"}
+                "vars": {"value": "old"}
               },
               "W": {"state": "runnable", "reason": "no one is reading rw", "vars": {}}
             },
@@ -7310,17 +7306,18 @@
             "sync": {
               "rw": {
                 "kind": "rwlock",
-                "protects": ["mode"],
+                "protects": ["resource"],
                 "owner": null,
                 "holders": [],
                 "waiters": []
               }
             },
             "message": "R2 stops reading (0 reading). W wakes: no one is reading rw. R2 finishes.",
-            "mode": "fast",
-            "value": "fast",
-            "running": "—",
-            "mode_text": "fast"
+            "data": "old",
+            "resource_by": [""],
+            "resource_how": [""],
+            "value": "old",
+            "running": "—"
           },
           {
             "thread": "W",
@@ -7330,12 +7327,12 @@
               "R1": {
                 "state": "done",
                 "reason": "finished",
-                "vars": {"value": "fast"}
+                "vars": {"value": "old"}
               },
               "R2": {
                 "state": "done",
                 "reason": "finished",
-                "vars": {"value": "fast"}
+                "vars": {"value": "old"}
               },
               "W": {"state": "running", "vars": {}}
             },
@@ -7345,17 +7342,18 @@
             "sync": {
               "rw": {
                 "kind": "rwlock",
-                "protects": ["mode"],
+                "protects": ["resource"],
                 "owner": "W",
                 "holders": [],
                 "waiters": []
               }
             },
             "message": "W writes under rw.",
-            "mode": "fast",
+            "data": "old",
+            "resource_by": [""],
+            "resource_how": [""],
             "value": null,
-            "running": "W",
-            "mode_text": "fast"
+            "running": "W"
           },
           {
             "thread": "W",
@@ -7365,32 +7363,33 @@
               "R1": {
                 "state": "done",
                 "reason": "finished",
-                "vars": {"value": "fast"}
+                "vars": {"value": "old"}
               },
               "R2": {
                 "state": "done",
                 "reason": "finished",
-                "vars": {"value": "fast"}
+                "vars": {"value": "old"}
               },
               "W": {"state": "running", "vars": {}}
             },
             "event": [
-              {"kind": "write", "thread": "W", "object": "mode"}
+              {"kind": "write", "thread": "W", "object": "resource"}
             ],
             "sync": {
               "rw": {
                 "kind": "rwlock",
-                "protects": ["mode"],
+                "protects": ["resource"],
                 "owner": "W",
                 "holders": [],
                 "waiters": []
               }
             },
-            "message": "W sets mode = 'safe'.",
-            "mode": "safe",
+            "message": "W sets data = 'new'.",
+            "data": "new",
+            "resource_by": ["W"],
+            "resource_how": ["write"],
             "value": null,
-            "running": "W",
-            "mode_text": "safe"
+            "running": "W"
           },
           {
             "thread": "W",
@@ -7400,12 +7399,12 @@
               "R1": {
                 "state": "done",
                 "reason": "finished",
-                "vars": {"value": "fast"}
+                "vars": {"value": "old"}
               },
               "R2": {
                 "state": "done",
                 "reason": "finished",
-                "vars": {"value": "fast"}
+                "vars": {"value": "old"}
               },
               "W": {"state": "done", "reason": "finished", "vars": {}}
             },
@@ -7416,17 +7415,18 @@
             "sync": {
               "rw": {
                 "kind": "rwlock",
-                "protects": ["mode"],
+                "protects": ["resource"],
                 "owner": null,
                 "holders": [],
                 "waiters": []
               }
             },
             "message": "W stops writing. W finishes.",
-            "mode": "safe",
+            "data": "new",
+            "resource_by": [""],
+            "resource_how": [""],
             "value": null,
-            "running": "—",
-            "mode_text": "safe"
+            "running": "—"
           }
         ]
       },
@@ -7441,7 +7441,25 @@
           "sliders": [
             {"id": "frame", "label": "Execution state", "min": 0, "max": 6, "step": 1, "default": 0, "reset": true}
           ],
-          "codeRef": {"file": "threads-rwlock", "lineExpr": "dataTable('trace', frame, 'line')"}
+          "codeRef": {"file": "threads-rwlock", "lineExpr": "dataTable('trace', frame, 'line')"},
+          "add": [
+            {
+              "id": "resource",
+              "type": "dict",
+              "itemType": "text",
+              "label": "resource",
+              "origin": [0.4, 1.2, 0],
+              "cellSize": 1.3,
+              "fontSize": 15,
+              "indexFontSize": 12,
+              "axisLabels": "plane",
+              "threading": true,
+              "lengthExpr": "1",
+              "keyExpr": "'data'",
+              "valueExpr": "dataTable('trace', frame, 'data')",
+              "colorExpr": "equalText(arrayAt(dataTable('trace', frame, 'resource_by'), idx), '') ? '#2b3a4d' : threadColor(arrayAt(dataTable('trace', frame, 'resource_by'), idx), equalText(arrayAt(dataTable('trace', frame, 'resource_how'), idx), 'read') ? 0.5 : 1)"
+            }
+          ]
         }
       ]
     },

@@ -264,33 +264,33 @@ function semaphore(): Scenario {
 const RW = code(
     'from readerwriterlock import rwlock',
     '',
-    "config = {'mode': 'fast'}",
+    "resource = {'data': 'old'}   # the shared resource rw protects",
     'rw = rwlock.RWLockRead()      # readers share; a writer waits for them all',
     '',
     'def reader():',
     '    rlock = rw.gen_rlock()     # this thread\'s read side of rw',
     '    rlock.acquire()      # many readers at once',
-    "    value = config['mode']",
+    "    value = resource['data']",
     '    rlock.release()',
     '',
     'def writer():',
     '    wlock = rw.gen_wlock()     # this thread\'s write side of rw',
-    '    wlock.acquire()     # waits until no one reads',
-    "    config['mode'] = 'safe'",
+    '    wlock.acquire()     # waits until no one reads or writes',
+    "    resource['data'] = 'new'",
     '    wlock.release()');
 function rwlock(): Scenario {
     const L = (t: string) => lineOf(RW, t);
-    const mem: Json = { mode: 'fast' };
+    const mem: Json = { data: 'old' };
     const s = new Scheduler(mem, 2);
-    s.rwlock('rw', 'readers');s.protect('rw', 'mode');
+    s.rwlock('rw', 'readers');s.protect('rw', 'resource');
     const reader = function* (self: { vars: Json }) {
         yield { line: L('rlock.acquire()'), op: 'readLock', on: 'rw' } as Step;
-        yield { ...at(L("value = config"), undefined, () => { self.vars.value = mem.mode; }), reads: ['mode'] };
+        yield { ...at(L("value = resource"), undefined, () => { self.vars.value = mem.data; }), reads: ['resource'] };
         yield { line: L('rlock.release()'), op: 'readUnlock', on: 'rw' } as Step;
     };
     const writer = function* () {
         yield { line: L('wlock.acquire()'), op: 'writeLock', on: 'rw' } as Step;
-        yield { ...at(L("config['mode'] ="), "W sets mode = 'safe'.", () => { mem.mode = 'safe'; }), writes: ['mode'] };
+        yield { ...at(L("resource['data'] ="), "W sets data = 'new'.", () => { mem.data = 'new'; }), writes: ['resource'] };
         yield { line: L('wlock.release()'), op: 'writeUnlock', on: 'rw' } as Step;
     };
     s.thread('R1', reader);s.thread('R2', reader);s.thread('W', writer);
@@ -298,8 +298,16 @@ function rwlock(): Scenario {
         id: 'rwlock', title: 'Read-write lock: readers share, a writer waits', concepts: ['read-write locks', 'parallelism'],
         description: 'On two cores R1 and R2 read at the same time under the read lock. W needs the lock alone: it blocks until both have stopped reading.',
         prompt: 'Ask why readers may share (nothing changes while they read) and why the writer must wait for all of them. Point out the frames where both readers run in parallel.',
-        file: { id: 'threads-rwlock', path: 'threads/rwlock.py', source: RW }, shows: { mode: 'mode' },
-        rows: s.run([['R1', 'R2'], ['W', 'R1'], ['R1', 'R2'], ['R2'], ['W'], ['W'], ['W']]),
+        file: { id: 'threads-rwlock', path: 'threads/rwlock.py', source: RW }, shows: {},
+        rows: s.run([['R1', 'R2'], ['W', 'R1'], ['R1', 'R2'], ['R2'], ['W'], ['W'], ['W']]).map(r => {
+            // Who touches the resource now, and how: its entry is drawn in that thread's colour (quieter for a read).
+            const e = ((r.event ?? []) as { kind: string; thread?: string; object?: string }[]).find(x => (x.kind === 'read' || x.kind === 'write') && x.object === 'resource');
+            return { ...r, resource_by: [e?.thread ?? ''], resource_how: [e ? e.kind : ''] };
+        }),
+        // resource is a dict, so it is drawn as one (its single 'data' entry), guarded by rw.
+        objects: [{ id: 'resource', type: 'dict', itemType: 'text', label: 'resource', origin: [0.4, 1.2, 0], cellSize: 1.3, fontSize: 15, indexFontSize: 12,
+            axisLabels: 'plane', threading: true, lengthExpr: '1', keyExpr: "'data'", valueExpr: "dataTable('trace', frame, 'data')",
+            colorExpr: "equalText(arrayAt(dataTable('trace', frame, 'resource_by'), idx), '') ? '#2b3a4d' : threadColor(arrayAt(dataTable('trace', frame, 'resource_by'), idx), equalText(arrayAt(dataTable('trace', frame, 'resource_how'), idx), 'read') ? 0.5 : 1)" }],
     };
 }
 const STARVE = (prefer: string) => code(
@@ -313,13 +321,13 @@ const STARVE = (prefer: string) => code(
     '    rlock = rw.gen_rlock()',
     '    for _ in range(3):',
     '        rlock.acquire()',
-    '        read_config()',
+    '        read_resource()',
     '        rlock.release()',
     '',
     'def writer():',
     '    wlock = rw.gen_wlock()',
     '    wlock.acquire()',
-    '    write_config()',
+    '    write_resource()',
     '    wlock.release()');
 function starvation(prefer: 'readers' | 'writers'): Scenario {
     const source = STARVE(prefer);
@@ -330,13 +338,13 @@ function starvation(prefer: 'readers' | 'writers'): Scenario {
         for (let k = 0; k < 3; k++) {
             yield at(L('for _ in'));
             yield { line: L('rlock.acquire()'), op: 'readLock', on: 'rw' } as Step;
-            yield at(L('read_config()'));
+            yield at(L('read_resource()'));
             yield { line: L('rlock.release()'), op: 'readUnlock', on: 'rw' } as Step;
         }
     };
     const writer = function* () {
         yield { line: L('wlock.acquire()'), op: 'writeLock', on: 'rw' } as Step;
-        yield at(L('write_config()'), 'W finally writes.');
+        yield at(L('write_resource()'), 'W finally writes.');
         yield { line: L('wlock.release()'), op: 'writeUnlock', on: 'rw' } as Step;
     };
     s.thread('R1', reader);s.thread('R2', reader);s.thread('W', writer);
