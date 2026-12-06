@@ -196,11 +196,14 @@ function mutexFix(): Scenario {
     };
 }
 const ATOMIC = code(
-    'counter = AtomicInteger(0)   # read, add and write as one step',
+    'import atomics',
+    '',
+    '# width is in bytes, not bits: 8 bytes = a 64-bit integer',
+    'counter = atomics.atomic(width=8, atype=atomics.INT)   # read, add and write as one step',
     '',
     'def increment():',
     '    for _ in range(2):',
-    '        counter.increment()   # no thread can step in between');
+    '        counter.inc()   # no thread can step in between');
 function atomicFix(): Scenario {
     const L = (t: string) => lineOf(ATOMIC, t);
     const mem: Json = { counter: 0 };
@@ -210,7 +213,7 @@ function atomicFix(): Scenario {
         self.vars.done = 0;
         for (let k = 0; k < 2; k++) {
             yield at(L('for _ in'), `iteration ${k + 1}.`);
-            yield { line: L('counter.increment()'), op: 'atomic', on: 'counter', do: () => { mem.counter = (mem.counter as number) + 1;self.vars.done = (self.vars.done as number) + 1; } } as Step;
+            yield { line: L('counter.inc()'), op: 'atomic', on: 'counter', do: () => { mem.counter = (mem.counter as number) + 1;self.vars.done = (self.vars.done as number) + 1; } } as Step;
         }
     };
     s.thread('T1', inc);s.thread('T2', inc);
@@ -259,32 +262,36 @@ function semaphore(): Scenario {
 
 // ── Read-write lock, starvation ──────────────────────────────────────────
 const RW = code(
+    'from readerwriterlock import rwlock',
+    '',
     "config = {'mode': 'fast'}",
-    'rw = ReadWriteLock()',
+    'rw = rwlock.RWLockRead()      # readers share; a writer waits for them all',
     '',
     'def reader():',
-    '    rw.acquire_read()      # many readers at once',
+    '    rlock = rw.gen_rlock()     # this thread\'s read side of rw',
+    '    rlock.acquire()      # many readers at once',
     "    value = config['mode']",
-    '    rw.release_read()',
+    '    rlock.release()',
     '',
     'def writer():',
-    '    rw.acquire_write()     # waits until no one reads',
+    '    wlock = rw.gen_wlock()     # this thread\'s write side of rw',
+    '    wlock.acquire()     # waits until no one reads',
     "    config['mode'] = 'safe'",
-    '    rw.release_write()');
+    '    wlock.release()');
 function rwlock(): Scenario {
     const L = (t: string) => lineOf(RW, t);
     const mem: Json = { mode: 'fast' };
     const s = new Scheduler(mem, 2);
     s.rwlock('rw', 'readers');s.protect('rw', 'mode');
     const reader = function* (self: { vars: Json }) {
-        yield { line: L('rw.acquire_read()'), op: 'readLock', on: 'rw' } as Step;
+        yield { line: L('rlock.acquire()'), op: 'readLock', on: 'rw' } as Step;
         yield { ...at(L("value = config"), undefined, () => { self.vars.value = mem.mode; }), reads: ['mode'] };
-        yield { line: L('rw.release_read()'), op: 'readUnlock', on: 'rw' } as Step;
+        yield { line: L('rlock.release()'), op: 'readUnlock', on: 'rw' } as Step;
     };
     const writer = function* () {
-        yield { line: L('rw.acquire_write()'), op: 'writeLock', on: 'rw' } as Step;
+        yield { line: L('wlock.acquire()'), op: 'writeLock', on: 'rw' } as Step;
         yield { ...at(L("config['mode'] ="), "W sets mode = 'safe'.", () => { mem.mode = 'safe'; }), writes: ['mode'] };
-        yield { line: L('rw.release_write()'), op: 'writeUnlock', on: 'rw' } as Step;
+        yield { line: L('wlock.release()'), op: 'writeUnlock', on: 'rw' } as Step;
     };
     s.thread('R1', reader);s.thread('R2', reader);s.thread('W', writer);
     return {
@@ -296,18 +303,24 @@ function rwlock(): Scenario {
     };
 }
 const STARVE = (prefer: string) => code(
-    `rw = ReadWriteLock(prefer='${prefer}')`,
+    'from readerwriterlock import rwlock',
+    '',
+    prefer === 'readers'
+        ? 'rw = rwlock.RWLockRead()    # prefers readers'
+        : 'rw = rwlock.RWLockWrite()   # prefers writers: a waiting writer goes first',
     '',
     'def reader():',
+    '    rlock = rw.gen_rlock()',
     '    for _ in range(3):',
-    '        rw.acquire_read()',
+    '        rlock.acquire()',
     '        read_config()',
-    '        rw.release_read()',
+    '        rlock.release()',
     '',
     'def writer():',
-    '    rw.acquire_write()',
+    '    wlock = rw.gen_wlock()',
+    '    wlock.acquire()',
     '    write_config()',
-    '    rw.release_write()');
+    '    wlock.release()');
 function starvation(prefer: 'readers' | 'writers'): Scenario {
     const source = STARVE(prefer);
     const L = (t: string) => lineOf(source, t);
@@ -316,15 +329,15 @@ function starvation(prefer: 'readers' | 'writers'): Scenario {
     const reader = function* () {
         for (let k = 0; k < 3; k++) {
             yield at(L('for _ in'));
-            yield { line: L('rw.acquire_read()'), op: 'readLock', on: 'rw' } as Step;
+            yield { line: L('rlock.acquire()'), op: 'readLock', on: 'rw' } as Step;
             yield at(L('read_config()'));
-            yield { line: L('rw.release_read()'), op: 'readUnlock', on: 'rw' } as Step;
+            yield { line: L('rlock.release()'), op: 'readUnlock', on: 'rw' } as Step;
         }
     };
     const writer = function* () {
-        yield { line: L('rw.acquire_write()'), op: 'writeLock', on: 'rw' } as Step;
+        yield { line: L('wlock.acquire()'), op: 'writeLock', on: 'rw' } as Step;
         yield at(L('write_config()'), 'W finally writes.');
-        yield { line: L('rw.release_write()'), op: 'writeUnlock', on: 'rw' } as Step;
+        yield { line: L('wlock.release()'), op: 'writeUnlock', on: 'rw' } as Step;
     };
     s.thread('R1', reader);s.thread('R2', reader);s.thread('W', writer);
     // The readers overlap: one always holds the read lock when the other lets go.

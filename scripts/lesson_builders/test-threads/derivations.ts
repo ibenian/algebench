@@ -66,7 +66,7 @@ export function codeDerivations(): Json[] {
                         'Could a single machine operation do the read, the add and the write?',
                         'The learner explains why an atomic increment cannot lose an update, and when a lock is still needed (several values changed together).', 'lost-update'),
                 }),
-                step('increment-call', 'Replace the three lines with one call', 'The counter becomes counter = AtomicInteger(0) at module level. In the loop, counter.increment() replaces tmp = counter; tmp = tmp + 1; counter = tmp, and the global goes: the call changes the object, it does not rebind the name.', { code: code('threads-atomic', 'increment') }),
+                step('increment-call', 'Replace the three lines with one call', 'The counter becomes an atomic integer from the atomics package (import atomics; counter = atomics.atomic(width=8, atype=atomics.INT)) at module level: Python has no atomic type of its own, and this one is lock-free. In the loop, counter.inc() replaces tmp = counter; tmp = tmp + 1; counter = tmp, and the global goes: the call changes the object, it does not rebind the name.', { code: code('threads-atomic', 'increment') }),
             ],
         },
         {

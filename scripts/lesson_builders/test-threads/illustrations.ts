@@ -138,13 +138,13 @@ ILL['threads-atomic'] = {
         title: 'An atomic operation: read, add and write as one step',
         layout: 'column', gap: 'lg',
         items: [
-            row('op', [box('inc', 'counter.increment()', 'read + add + write, indivisible', 'accent'), { kind: 'value', id: 'counter', label: 'counter', value: 2, tone: 'good' }]),
-            run('atomic', 'nothing to split', ['step', 'T1', 'T2', 'counter'], [['1', 'increment()', '·', '1'], ['2', '·', 'increment()', '2'], ['3', 'increment()', '·', '3'], [['4', '·', 'increment()', '4'], 'good']]),
+            row('op', [box('inc', 'counter.inc()', 'read + add + write, indivisible', 'accent'), { kind: 'value', id: 'counter', label: 'counter', value: 2, tone: 'good' }]),
+            run('atomic', 'nothing to split', ['step', 'T1', 'T2', 'counter'], [['1', 'inc()', '·', '1'], ['2', '·', 'inc()', '2'], ['3', 'inc()', '·', '3'], [['4', '·', 'inc()', '4'], 'good']]),
         ],
         caption: 'The hardware does the whole update at once (compare-and-swap), so no thread can step in between. No lock needed.',
     },
     recipe: recipe('increment: one atomic call', [
-        { loop: '2 times', steps: [{ do: 'Increment atomically', how: 'counter.increment()', key: true }] },
+        { loop: '2 times', steps: [{ do: 'Increment atomically', how: 'counter.inc()', key: true }] },
         { do: 'Return' },
     ], 'One step can\'t be interleaved: make the update a single atomic operation.'),
 };
@@ -174,12 +174,12 @@ const rwRules = run('rules', 'who may enter', ['now held by', 'a reader', 'a wri
     [['no one', 'yes', 'yes'], 'good'], ['readers', 'yes, shares', 'waits'], [['a writer', 'waits', 'waits'], 'warn']]);
 const rwRecipe = (title: string, mnemonic: string, loop: boolean, key?: string): Json => recipe(title, [
     { fn: 'reader', steps: loop
-        ? [{ loop: '3 times', steps: [{ do: 'Acquire read', how: 'rw.acquire_read()', key: !!key }, { do: 'Read', how: 'read_config()' }, { do: 'Release read', how: 'rw.release_read()' }] }, { do: 'Return' }]
-        : [{ do: 'Acquire read', how: 'rw.acquire_read()  · shares with readers' }, { do: 'Read', how: "value = config['mode']" }, { do: 'Release read', how: 'rw.release_read()' }, { do: 'Return' }] },
+        ? [{ loop: '3 times', steps: [{ do: 'Acquire read', how: 'rlock.acquire()', key: !!key }, { do: 'Read', how: 'read_config()' }, { do: 'Release read', how: 'rlock.release()' }] }, { do: 'Return' }]
+        : [{ do: 'Acquire read', how: 'rlock.acquire()  · shares with readers' }, { do: 'Read', how: "value = config['mode']" }, { do: 'Release read', how: 'rlock.release()' }, { do: 'Return' }] },
     { fn: 'writer', steps: [
-        { do: 'Acquire write', how: key ?? 'rw.acquire_write()  · waits for no readers', key: !key },
+        { do: 'Acquire write', how: key ?? 'wlock.acquire()  · waits for no readers', key: !key },
         { do: 'Write', how: loop ? 'write_config()' : "config['mode'] = 'safe'" },
-        { do: 'Release write', how: 'rw.release_write()' },
+        { do: 'Release write', how: 'wlock.release()' },
         { do: 'Return' }] },
 ], mnemonic);
 ILL['threads-rwlock'] = {
@@ -208,7 +208,7 @@ ILL['threads-starvation'] = {
             ['t4', 'reading', 'reading', 'waits'], [['t5', '·', 'reading', 'still waits'], 'bad']])],
         caption: 'Preferring readers lets a new reader in whenever another is reading, so the writer waits for a gap that never comes.',
     },
-    recipe: rwRecipe('reader / writer: prefer readers', 'Prefer readers and a steady stream of them starves the writer.', true, 'rw.acquire_write()  · waits for zero readers'),
+    recipe: rwRecipe('reader / writer: prefer readers', 'Prefer readers and a steady stream of them starves the writer.', true, 'wlock.acquire()  · waits for zero readers'),
 };
 ILL['threads-starvation-fix'] = {
     structure: {
