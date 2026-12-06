@@ -3,6 +3,7 @@
 // build.py (beside this file) formats and writes it.
 import { scenarios, type Scenario } from './scenarios.js';
 import { ragColumns } from '../threads.js';
+import { THREAD_ILLUSTRATIONS } from './illustrations.js';
 
 type Json = Record<string, unknown>;
 const tr = (col: string) => `dataTable('trace', frame, '${col}')`;
@@ -83,7 +84,8 @@ export function lesson(): Json {
     const all = scenarios();
     return {
         title: 'Test: threads in the Execution visualizer',
-        codeFiles: all.map(sc => ({ id: sc.file.id, path: sc.file.path, language: 'python', source: sc.file.source })),
+        // Each file's Illustration and Algorithm Recipe (illustrations.ts), shown on the Code panel's Illustration tab.
+        codeFiles: all.map(sc => ({ id: sc.file.id, path: sc.file.path, language: 'python', source: sc.file.source, ...(THREAD_ILLUSTRATIONS[sc.file.id] ?? {}) })),
         scenes: all.map((sc, k) => scene(sc, k, all)),
     };
 }

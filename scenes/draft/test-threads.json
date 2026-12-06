@@ -1,26 +1,2274 @@
 {
   "title": "Test: threads in the Execution visualizer",
   "codeFiles": [
-    {"id": "threads-lifecycle", "path": "threads/lifecycle.py", "language": "python", "source": "import threading\n\ndef work(name):\n    total = 0\n    for i in range(3):\n        total += i\n    return total\n\ndef main():\n    a = threading.Thread(target=work, args=('A',))\n    b = threading.Thread(target=work, args=('B',))\n    a.start()\n    b.start()\n    a.join()\n    b.join()\n    print('both done')"},
-    {"id": "threads-concurrency", "path": "threads/count.py", "language": "python", "source": "def count(name):\n    for i in range(3):\n        step = i * i\n        print(name, step)"},
-    {"id": "threads-parallel", "path": "threads/count.py", "language": "python", "source": "def count(name):\n    for i in range(3):\n        step = i * i\n        print(name, step)"},
-    {"id": "threads-race", "path": "threads/race.py", "language": "python", "source": "counter = 0\n\ndef increment():\n    global counter\n    for _ in range(2):\n        tmp = counter      # read the shared value\n        tmp = tmp + 1      # add one, in this thread\n        counter = tmp      # write it back"},
-    {"id": "threads-mutex", "path": "threads/mutex.py", "language": "python", "source": "counter = 0\nlock = threading.Lock()\n\ndef increment():\n    global counter\n    for _ in range(2):\n        lock.acquire()     # one thread at a time from here\n        tmp = counter\n        tmp = tmp + 1\n        counter = tmp\n        lock.release()     # to here: the critical section"},
-    {"id": "threads-atomic", "path": "threads/atomic.py", "language": "python", "source": "counter = AtomicInteger(0)   # read, add and write as one step\n\ndef increment():\n    for _ in range(2):\n        counter.increment()   # no thread can step in between"},
-    {"id": "threads-semaphore", "path": "threads/semaphore.py", "language": "python", "source": "pool = threading.Semaphore(2)   # two database connections\n\ndef handle(request):\n    pool.acquire()      # wait for a free connection\n    rows = query(request)\n    send(rows)\n    pool.release()      # give it back"},
-    {"id": "threads-rwlock", "path": "threads/rwlock.py", "language": "python", "source": "config = {'mode': 'fast'}\nrw = ReadWriteLock()\n\ndef reader():\n    rw.acquire_read()      # many readers at once\n    value = config['mode']\n    rw.release_read()\n\ndef writer():\n    rw.acquire_write()     # waits until no one reads\n    config['mode'] = 'safe'\n    rw.release_write()"},
-    {"id": "threads-starvation", "path": "threads/starvation_readers.py", "language": "python", "source": "rw = ReadWriteLock(prefer='readers')\n\ndef reader():\n    for _ in range(3):\n        rw.acquire_read()\n        read_config()\n        rw.release_read()\n\ndef writer():\n    rw.acquire_write()\n    write_config()\n    rw.release_write()"},
-    {"id": "threads-starvation-fix", "path": "threads/starvation_writers.py", "language": "python", "source": "rw = ReadWriteLock(prefer='writers')\n\ndef reader():\n    for _ in range(3):\n        rw.acquire_read()\n        read_config()\n        rw.release_read()\n\ndef writer():\n    rw.acquire_write()\n    write_config()\n    rw.release_write()"},
-    {"id": "threads-spin", "path": "threads/spin.py", "language": "python", "source": "items = []\n\ndef consumer():\n    while not items:      # checks again and again\n        pass\n    item = items.pop(0)\n\ndef producer():\n    for step in range(3):\n        work()\n    items.append('job')"},
-    {"id": "threads-condition", "path": "threads/condition.py", "language": "python", "source": "items = []\nlock = threading.Lock()\nready = threading.Condition(lock)\n\ndef consumer():\n    lock.acquire()\n    while not items:\n        ready.wait()       # sleeps and lets go of the lock\n    item = items.pop(0)\n    lock.release()\n\ndef producer():\n    for step in range(3):\n        work()\n    lock.acquire()\n    items.append('job')\n    ready.notify()         # wakes the consumer\n    lock.release()"},
-    {"id": "threads-deadlock", "path": "threads/deadlock.py", "language": "python", "source": "a = threading.Lock()   # guards src\nb = threading.Lock()   # guards dst\n\ndef task1():\n    a.acquire()\n    b.acquire()\n    move()\n    b.release()\n    a.release()\n\ndef task2():\n    b.acquire()\n    a.acquire()       # the opposite order\n    move()\n    a.release()\n    b.release()"},
-    {"id": "threads-deadlock-fix", "path": "threads/deadlock_fixed.py", "language": "python", "source": "a = threading.Lock()   # guards src\nb = threading.Lock()   # guards dst\n\ndef task1():\n    a.acquire()\n    b.acquire()\n    move()\n    b.release()\n    a.release()\n\ndef task2():\n    a.acquire()       # the same order as task1\n    b.acquire()\n    move()\n    b.release()\n    a.release()"},
-    {"id": "threads-livelock", "path": "threads/livelock.py", "language": "python", "source": "def polite(first, second):\n    while True:\n        first.acquire()\n        got = second.acquire(blocking=False)\n        if got:\n            break             # got both\n        first.release()       # back off and try again\n    move()\n    second.release()\n    first.release()"},
-    {"id": "threads-livelock-fix", "path": "threads/livelock_fixed.py", "language": "python", "source": "def polite(first, second, pause):\n    while True:\n        first.acquire()\n        got = second.acquire(blocking=False)\n        if got:\n            break             # got both\n        first.release()       # back off and try again\n        sleep(pause)          # each for a different time\n    move()\n    second.release()\n    first.release()"},
-    {"id": "threads-visibility", "path": "threads/visibility.py", "language": "python", "source": "data = 0\nready = False             # a plain variable\n\ndef writer():\n    data = 42\n    ready = True\n\ndef reader():\n    seen = ready          # kept in a register (or a core's cache)\n    while not seen:       # never reads memory again\n        pass\n    print(data)"},
-    {"id": "threads-visibility-fix", "path": "threads/visibility_fixed.py", "language": "python", "source": "data = 0\nready = AtomicBool(False)  # each read goes to memory\n\ndef writer():\n    data = 42\n    ready.set(True)\n\ndef reader():\n    seen = ready.get()      # reads memory every time\n    while not seen:\n        seen = ready.get()\n    print(data)"},
-    {"id": "threads-barrier", "path": "threads/barrier.py", "language": "python", "source": "barrier = threading.Barrier(3)\n\ndef worker(part):\n    load(part)          # phase 1\n    barrier.wait()      # no one goes on until all three arrive\n    combine(part)       # phase 2"},
-    {"id": "threads-lru", "path": "threads/lru_safe.py", "language": "python", "source": "lock = threading.Lock()    # guards the map and the list\ncache = LRUCache(2)        # holds 2 (most recent) and 1\n\ndef get(key):\n    lock.acquire()\n    node = cache.map.get(key)            # reads the map\n    if node is not None:\n        cache.list.move_to_front(node)   # writes the list\n    lock.release()\n    return node.value if node else -1\n\ndef put(key, value):\n    lock.acquire()\n    full = len(cache.map) == cache.capacity   # reads the map\n    if full:\n        lru = cache.list.pop_back()        # evicts the least recent\n        del cache.map[lru.key]\n    node = cache.list.push_front(key, value)\n    cache.map[key] = node\n    lock.release()"}
+    {
+      "id": "threads-lifecycle",
+      "path": "threads/lifecycle.py",
+      "language": "python",
+      "source": "import threading\n\ndef work(name):\n    total = 0\n    for i in range(3):\n        total += i\n    return total\n\ndef main():\n    a = threading.Thread(target=work, args=('A',))\n    b = threading.Thread(target=work, args=('B',))\n    a.start()\n    b.start()\n    a.join()\n    b.join()\n    print('both done')",
+      "structure": {
+        "title": "A thread's life: created, started, run in turns, finished, joined",
+        "layout": "column",
+        "gap": "lg",
+        "items": [
+          {
+            "kind": "group",
+            "id": "states",
+            "layout": "grid",
+            "columns": 2,
+            "gap": "lg",
+            "items": [
+              {
+                "kind": "box",
+                "id": "new",
+                "title": "new",
+                "text": "Thread(target=work)",
+                "at": [0, 0]
+              },
+              {
+                "kind": "box",
+                "id": "runnable",
+                "title": "runnable",
+                "text": "waiting for a core",
+                "at": [1, 0]
+              },
+              {
+                "kind": "box",
+                "id": "done",
+                "title": "done",
+                "text": "work returned",
+                "tone": "good",
+                "at": [0, 1]
+              },
+              {
+                "kind": "box",
+                "id": "running",
+                "title": "running",
+                "text": "on a core",
+                "tone": "accent",
+                "at": [1, 1]
+              }
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "main",
+            "layout": "column",
+            "align": "center",
+            "gap": "md",
+            "items": [
+              {"kind": "box", "id": "m_start", "title": "main: a.start(), b.start()", "text": "both runnable now"},
+              {"kind": "box", "id": "m_join", "title": "main: a.join(), b.join()", "text": "blocked until each is done", "tone": "warn"},
+              {"kind": "box", "id": "m_print", "title": "print('both done')", "text": "after both finished", "tone": "good"}
+            ]
+          }
+        ],
+        "links": [
+          {"from": "new", "to": "runnable", "label": "start()"},
+          {"from": "runnable", "to": "running", "label": "scheduled"},
+          {"from": "running", "to": "runnable", "label": "time slice over", "route": "curved"},
+          {"from": "running", "to": "done", "label": "returns"},
+          {"from": "m_start", "to": "m_join"},
+          {"from": "m_join", "to": "m_print"},
+          {"from": "done", "to": "m_join", "label": "wakes the join", "line": "dashed"}
+        ],
+        "caption": "start() makes a thread runnable; the scheduler gives it a core in turns; join() blocks the caller until it is done."
+      },
+      "recipe": {
+        "title": "work / main: start threads, then join them",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "part0",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "work",
+            "items": [
+              {"kind": "box", "id": "s1", "title": "Sum to total", "text": "for i in range(3): total += i", "shape": "rect"},
+              {"kind": "box", "id": "s2", "title": "Return total", "shape": "rect", "tone": "good"}
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "part3",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "main",
+            "items": [
+              {"kind": "box", "id": "s4", "title": "Create the threads", "text": "Thread(target=work, args=(name,))", "shape": "rect"},
+              {"kind": "box", "id": "s5", "title": "Start both", "text": "a.start(); b.start()", "shape": "rect", "tone": "accent"},
+              {"kind": "box", "id": "s6", "title": "Join both", "text": "a.join(); b.join()  · waits for each", "shape": "rect"},
+              {"kind": "box", "id": "s7", "title": "Return after both are done", "shape": "rect", "tone": "good"}
+            ]
+          }
+        ],
+        "links": [
+          {
+            "from": ["s1"],
+            "to": ["s2"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s4"],
+            "to": ["s5"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s5"],
+            "to": ["s6"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s6"],
+            "to": ["s7"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "Create, start, join: start runs it alongside you, join waits for it to finish."
+      }
+    },
+    {
+      "id": "threads-concurrency",
+      "path": "threads/count.py",
+      "language": "python",
+      "source": "def count(name):\n    for i in range(3):\n        step = i * i\n        print(name, step)",
+      "structure": {
+        "title": "Concurrency: one core, the threads take turns",
+        "items": [
+          {
+            "kind": "table",
+            "id": "turns",
+            "label": "core 1, over time",
+            "columns": ["time", "core 1", "A", "B"],
+            "rows": [
+              {
+                "id": "r0",
+                "cells": ["t1", "A", "i = 0", "·"],
+                "tone": "info"
+              },
+              {
+                "id": "r1",
+                "cells": ["t2", "B", "·", "i = 0"]
+              },
+              {
+                "id": "r2",
+                "cells": ["t3", "A", "i = 1", "·"],
+                "tone": "info"
+              },
+              {
+                "id": "r3",
+                "cells": ["t4", "B", "·", "i = 1"]
+              },
+              {
+                "id": "r4",
+                "cells": ["t5", "A", "i = 2", "·"],
+                "tone": "info"
+              },
+              {
+                "id": "r5",
+                "cells": ["t6", "B", "·", "i = 2"]
+              }
+            ]
+          }
+        ],
+        "caption": "Both make progress, never at the same instant: each context switch hands the one core to the other thread."
+      },
+      "recipe": {
+        "title": "count: a small loop per thread",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "loop0",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "↻ i in range(3)",
+            "items": [
+              {"kind": "box", "id": "s1", "title": "Compute", "text": "step = i * i", "shape": "rect"},
+              {"kind": "box", "id": "s2", "title": "Print", "text": "print(name, step)", "shape": "rect", "tone": "accent"}
+            ]
+          },
+          {"kind": "box", "id": "s3", "title": "Return", "shape": "rect", "tone": "good"}
+        ],
+        "links": [
+          {
+            "from": ["s1"],
+            "to": ["s2"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["loop0"],
+            "to": ["s3"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "The code is the same; who runs when is up to the scheduler."
+      }
+    },
+    {
+      "id": "threads-parallel",
+      "path": "threads/count.py",
+      "language": "python",
+      "source": "def count(name):\n    for i in range(3):\n        step = i * i\n        print(name, step)",
+      "structure": {
+        "title": "Parallelism: two cores, both run at once",
+        "items": [
+          {
+            "kind": "table",
+            "id": "cores",
+            "label": "two cores, over time",
+            "columns": ["time", "core 1", "core 2"],
+            "rows": [
+              {
+                "id": "r0",
+                "cells": ["t1", "A: i = 0", "B: i = 0"],
+                "tone": "good"
+              },
+              {
+                "id": "r1",
+                "cells": ["t2", "A: i = 1", "B: i = 1"],
+                "tone": "good"
+              },
+              {
+                "id": "r2",
+                "cells": ["t3", "A: i = 2", "B: i = 2"],
+                "tone": "good"
+              }
+            ]
+          }
+        ],
+        "caption": "Each thread has its own core, so the run takes half the time. Concurrency is about structure; parallelism needs hardware."
+      },
+      "recipe": {
+        "title": "count: a small loop per thread",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "loop0",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "↻ i in range(3)",
+            "items": [
+              {"kind": "box", "id": "s1", "title": "Compute", "text": "step = i * i", "shape": "rect"},
+              {"kind": "box", "id": "s2", "title": "Print", "text": "print(name, step)", "shape": "rect", "tone": "accent"}
+            ]
+          },
+          {"kind": "box", "id": "s3", "title": "Return", "shape": "rect", "tone": "good"}
+        ],
+        "links": [
+          {
+            "from": ["s1"],
+            "to": ["s2"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["loop0"],
+            "to": ["s3"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "The code is the same; who runs when is up to the scheduler."
+      }
+    },
+    {
+      "id": "threads-race",
+      "path": "threads/race.py",
+      "language": "python",
+      "source": "counter = 0\n\ndef increment():\n    global counter\n    for _ in range(2):\n        tmp = counter      # read the shared value\n        tmp = tmp + 1      # add one, in this thread\n        counter = tmp      # write it back",
+      "structure": {
+        "title": "A lost update: two read-add-writes interleave",
+        "items": [
+          {
+            "kind": "table",
+            "id": "race",
+            "label": "one bad interleaving",
+            "columns": ["step", "T1", "T2", "counter"],
+            "rows": [
+              {
+                "id": "r0",
+                "cells": ["1", "tmp = counter → 0", "·", "0"]
+              },
+              {
+                "id": "r1",
+                "cells": ["2", "·", "tmp = counter → 0", "0"],
+                "tone": "warn"
+              },
+              {
+                "id": "r2",
+                "cells": ["3", "counter = 0 + 1", "·", "1"]
+              },
+              {
+                "id": "r3",
+                "cells": ["4", "·", "counter = 0 + 1", "1"],
+                "tone": "bad"
+              }
+            ]
+          }
+        ],
+        "caption": "Two increments, one result: T2 read before T1 wrote, so T1's write is overwritten. The bug depends on timing."
+      },
+      "recipe": {
+        "title": "increment: read, add, write (unguarded)",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "loop0",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "↻ 2 times",
+            "items": [
+              {"kind": "box", "id": "s1", "title": "Read", "text": "tmp = counter", "shape": "rect", "tone": "bad"},
+              {"kind": "box", "id": "s2", "title": "Add", "text": "tmp = tmp + 1", "shape": "rect"},
+              {"kind": "box", "id": "s3", "title": "Write", "text": "counter = tmp", "shape": "rect", "tone": "bad"}
+            ]
+          },
+          {"kind": "box", "id": "s4", "title": "Return", "shape": "rect", "tone": "good"}
+        ],
+        "links": [
+          {
+            "from": ["s1"],
+            "to": ["s2"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s2"],
+            "to": ["s3"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["loop0"],
+            "to": ["s4"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "Three steps, not one: another thread can run between the read and the write."
+      }
+    },
+    {
+      "id": "threads-mutex",
+      "path": "threads/mutex.py",
+      "language": "python",
+      "source": "counter = 0\nlock = threading.Lock()\n\ndef increment():\n    global counter\n    for _ in range(2):\n        lock.acquire()     # one thread at a time from here\n        tmp = counter\n        tmp = tmp + 1\n        counter = tmp\n        lock.release()     # to here: the critical section",
+      "structure": {
+        "title": "A mutex: one thread in the critical section at a time",
+        "layout": "column",
+        "gap": "lg",
+        "items": [
+          {
+            "kind": "group",
+            "id": "who",
+            "layout": "row",
+            "align": "center",
+            "gap": "lg",
+            "items": [
+              {"kind": "box", "id": "t1", "title": "T1", "text": "acquired lock", "tone": "accent"},
+              {"kind": "box", "id": "lock", "title": "🔒 lock", "text": "held by T1"},
+              {"kind": "box", "id": "t2", "title": "T2", "text": "waiting for lock", "tone": "warn"}
+            ]
+          },
+          {
+            "kind": "table",
+            "id": "safe",
+            "label": "every increment whole",
+            "columns": ["step", "T1", "T2", "counter"],
+            "rows": [
+              {
+                "id": "r0",
+                "cells": ["1", "acquire; 0 → 1", "waits", "1"]
+              },
+              {
+                "id": "r1",
+                "cells": ["2", "release", "acquires", "1"]
+              },
+              {
+                "id": "r2",
+                "cells": ["3", "·", "1 → 2; release", "2"],
+                "tone": "good"
+              }
+            ]
+          }
+        ],
+        "links": [
+          {"from": "t1", "to": "lock", "label": "acquired"},
+          {"from": "t2", "to": "lock", "label": "waits for", "line": "dashed"}
+        ],
+        "caption": "acquire() blocks while another thread holds the lock, so read-add-write can no longer be split."
+      },
+      "recipe": {
+        "title": "increment: guard the read-add-write",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "loop0",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "↻ 2 times",
+            "items": [
+              {"kind": "box", "id": "s1", "title": "Acquire", "text": "lock.acquire()  · waits while held", "shape": "rect", "tone": "accent"},
+              {"kind": "box", "id": "s2", "title": "Read, add, write", "text": "tmp = counter; tmp += 1; counter = tmp", "shape": "rect"},
+              {"kind": "box", "id": "s3", "title": "Release", "text": "lock.release()", "shape": "rect"}
+            ]
+          },
+          {"kind": "box", "id": "s4", "title": "Return", "shape": "rect", "tone": "good"}
+        ],
+        "links": [
+          {
+            "from": ["s1"],
+            "to": ["s2"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s2"],
+            "to": ["s3"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["loop0"],
+            "to": ["s4"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "Lock, change, unlock: keep the critical section as short as the change."
+      }
+    },
+    {
+      "id": "threads-atomic",
+      "path": "threads/atomic.py",
+      "language": "python",
+      "source": "counter = AtomicInteger(0)   # read, add and write as one step\n\ndef increment():\n    for _ in range(2):\n        counter.increment()   # no thread can step in between",
+      "structure": {
+        "title": "An atomic operation: read, add and write as one step",
+        "layout": "column",
+        "gap": "lg",
+        "items": [
+          {
+            "kind": "group",
+            "id": "op",
+            "layout": "row",
+            "align": "center",
+            "gap": "md",
+            "items": [
+              {"kind": "box", "id": "inc", "title": "counter.increment()", "text": "read + add + write, indivisible", "tone": "accent"},
+              {"kind": "value", "id": "counter", "label": "counter", "value": 2, "tone": "good"}
+            ]
+          },
+          {
+            "kind": "table",
+            "id": "atomic",
+            "label": "nothing to split",
+            "columns": ["step", "T1", "T2", "counter"],
+            "rows": [
+              {
+                "id": "r0",
+                "cells": ["1", "increment()", "·", "1"]
+              },
+              {
+                "id": "r1",
+                "cells": ["2", "·", "increment()", "2"]
+              },
+              {
+                "id": "r2",
+                "cells": ["3", "increment()", "·", "3"]
+              },
+              {
+                "id": "r3",
+                "cells": ["4", "·", "increment()", "4"],
+                "tone": "good"
+              }
+            ]
+          }
+        ],
+        "caption": "The hardware does the whole update at once (compare-and-swap), so no thread can step in between. No lock needed."
+      },
+      "recipe": {
+        "title": "increment: one atomic call",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "loop0",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "↻ 2 times",
+            "items": [
+              {"kind": "box", "id": "s1", "title": "Increment atomically", "text": "counter.increment()", "shape": "rect", "tone": "accent"}
+            ]
+          },
+          {"kind": "box", "id": "s2", "title": "Return", "shape": "rect", "tone": "good"}
+        ],
+        "links": [
+          {
+            "from": ["loop0"],
+            "to": ["s2"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "One step can't be interleaved: make the update a single atomic operation."
+      }
+    },
+    {
+      "id": "threads-semaphore",
+      "path": "threads/semaphore.py",
+      "language": "python",
+      "source": "pool = threading.Semaphore(2)   # two database connections\n\ndef handle(request):\n    pool.acquire()      # wait for a free connection\n    rows = query(request)\n    send(rows)\n    pool.release()      # give it back",
+      "structure": {
+        "title": "A semaphore: a counter of permits",
+        "layout": "row",
+        "gap": "lg",
+        "align": "center",
+        "items": [
+          {
+            "kind": "array",
+            "id": "permits",
+            "label": "pool: 2 permits, 2 held",
+            "items": [
+              {"id": "p1", "value": "R1", "tone": "accent"},
+              {"id": "p2", "value": "R2", "tone": "accent"}
+            ],
+            "indices": false
+          },
+          {
+            "kind": "queue",
+            "id": "waiting",
+            "label": "waiting",
+            "items": [
+              {"id": "r3", "value": "R3", "tone": "warn"}
+            ]
+          }
+        ],
+        "links": [
+          {"from": "waiting.r3", "to": "permits", "label": "acquire() blocks", "line": "dashed"}
+        ],
+        "caption": "acquire() takes a permit or waits when none is left; release() gives one back and wakes a waiter. A mutex is a semaphore of 1."
+      },
+      "recipe": {
+        "title": "handle: borrow a connection",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "title": "Acquire a permit", "text": "pool.acquire()  · waits at 0", "shape": "rect", "tone": "accent"},
+          {"kind": "box", "id": "s1", "title": "Use the connection", "text": "rows = query(request); send(rows)", "shape": "rect"},
+          {"kind": "box", "id": "s2", "title": "Release the permit", "text": "pool.release()  · wakes a waiter", "shape": "rect"},
+          {"kind": "box", "id": "s3", "title": "Return", "shape": "rect", "tone": "good"}
+        ],
+        "links": [
+          {
+            "from": ["s0"],
+            "to": ["s1"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s1"],
+            "to": ["s2"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s2"],
+            "to": ["s3"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "At most N at once: take a permit, use it, give it back."
+      }
+    },
+    {
+      "id": "threads-rwlock",
+      "path": "threads/rwlock.py",
+      "language": "python",
+      "source": "config = {'mode': 'fast'}\nrw = ReadWriteLock()\n\ndef reader():\n    rw.acquire_read()      # many readers at once\n    value = config['mode']\n    rw.release_read()\n\ndef writer():\n    rw.acquire_write()     # waits until no one reads\n    config['mode'] = 'safe'\n    rw.release_write()",
+      "structure": {
+        "title": "A read-write lock: readers share, a writer is alone",
+        "layout": "column",
+        "gap": "lg",
+        "items": [
+          {
+            "kind": "group",
+            "id": "now",
+            "layout": "row",
+            "align": "center",
+            "gap": "lg",
+            "items": [
+              {
+                "kind": "set",
+                "id": "readers",
+                "label": "reading together",
+                "items": [
+                  {"id": "r1", "value": "R1", "tone": "accent"},
+                  {"id": "r2", "value": "R2", "tone": "accent"}
+                ]
+              },
+              {"kind": "box", "id": "w", "title": "W", "text": "waits to write", "tone": "warn"}
+            ]
+          },
+          {
+            "kind": "table",
+            "id": "rules",
+            "label": "who may enter",
+            "columns": ["now held by", "a reader", "a writer"],
+            "rows": [
+              {
+                "id": "r0",
+                "cells": ["no one", "yes", "yes"],
+                "tone": "good"
+              },
+              {
+                "id": "r1",
+                "cells": ["readers", "yes, shares", "waits"]
+              },
+              {
+                "id": "r2",
+                "cells": ["a writer", "waits", "waits"],
+                "tone": "warn"
+              }
+            ]
+          }
+        ],
+        "links": [
+          {"from": "w", "to": "readers", "label": "waits until none read", "line": "dashed"}
+        ],
+        "caption": "Reads don't conflict, so they run in parallel; a write needs everyone out, readers and writers alike."
+      },
+      "recipe": {
+        "title": "reader / writer: shared reads, exclusive writes",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "part0",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "reader",
+            "items": [
+              {"kind": "box", "id": "s1", "title": "Acquire read", "text": "rw.acquire_read()  · shares with readers", "shape": "rect"},
+              {"kind": "box", "id": "s2", "title": "Read", "text": "value = config['mode']", "shape": "rect"},
+              {"kind": "box", "id": "s3", "title": "Release read", "text": "rw.release_read()", "shape": "rect"},
+              {"kind": "box", "id": "s4", "title": "Return", "shape": "rect", "tone": "good"}
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "part5",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "writer",
+            "items": [
+              {"kind": "box", "id": "s6", "title": "Acquire write", "text": "rw.acquire_write()  · waits for no readers", "shape": "rect", "tone": "accent"},
+              {"kind": "box", "id": "s7", "title": "Write", "text": "config['mode'] = 'safe'", "shape": "rect"},
+              {"kind": "box", "id": "s8", "title": "Release write", "text": "rw.release_write()", "shape": "rect"},
+              {"kind": "box", "id": "s9", "title": "Return", "shape": "rect", "tone": "good"}
+            ]
+          }
+        ],
+        "links": [
+          {
+            "from": ["s1"],
+            "to": ["s2"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s2"],
+            "to": ["s3"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s3"],
+            "to": ["s4"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s6"],
+            "to": ["s7"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s7"],
+            "to": ["s8"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s8"],
+            "to": ["s9"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "Many readers or one writer, never both."
+      }
+    },
+    {
+      "id": "threads-starvation",
+      "path": "threads/starvation_readers.py",
+      "language": "python",
+      "source": "rw = ReadWriteLock(prefer='readers')\n\ndef reader():\n    for _ in range(3):\n        rw.acquire_read()\n        read_config()\n        rw.release_read()\n\ndef writer():\n    rw.acquire_write()\n    write_config()\n    rw.release_write()",
+      "structure": {
+        "title": "Starvation: readers keep a writer out",
+        "items": [
+          {
+            "kind": "table",
+            "id": "starve",
+            "label": "readers overlap, so the lock is never free",
+            "columns": ["time", "R1", "R2", "W"],
+            "rows": [
+              {
+                "id": "r0",
+                "cells": ["t1", "reading", "·", "waits"]
+              },
+              {
+                "id": "r1",
+                "cells": ["t2", "reading", "reading", "waits"]
+              },
+              {
+                "id": "r2",
+                "cells": ["t3", "·", "reading", "waits"]
+              },
+              {
+                "id": "r3",
+                "cells": ["t4", "reading", "reading", "waits"]
+              },
+              {
+                "id": "r4",
+                "cells": ["t5", "·", "reading", "still waits"],
+                "tone": "bad"
+              }
+            ]
+          }
+        ],
+        "caption": "Preferring readers lets a new reader in whenever another is reading, so the writer waits for a gap that never comes."
+      },
+      "recipe": {
+        "title": "reader / writer: prefer readers",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "part0",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "reader",
+            "items": [
+              {
+                "kind": "group",
+                "id": "loop1",
+                "layout": "column",
+                "gap": "sm",
+                "align": "center",
+                "frame": true,
+                "title": "↻ 3 times",
+                "items": [
+                  {"kind": "box", "id": "s2", "title": "Acquire read", "text": "rw.acquire_read()", "shape": "rect", "tone": "accent"},
+                  {"kind": "box", "id": "s3", "title": "Read", "text": "read_config()", "shape": "rect"},
+                  {"kind": "box", "id": "s4", "title": "Release read", "text": "rw.release_read()", "shape": "rect"}
+                ]
+              },
+              {"kind": "box", "id": "s5", "title": "Return", "shape": "rect", "tone": "good"}
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "part6",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "writer",
+            "items": [
+              {"kind": "box", "id": "s7", "title": "Acquire write", "text": "rw.acquire_write()  · waits for zero readers", "shape": "rect"},
+              {"kind": "box", "id": "s8", "title": "Write", "text": "write_config()", "shape": "rect"},
+              {"kind": "box", "id": "s9", "title": "Release write", "text": "rw.release_write()", "shape": "rect"},
+              {"kind": "box", "id": "s10", "title": "Return", "shape": "rect", "tone": "good"}
+            ]
+          }
+        ],
+        "links": [
+          {
+            "from": ["s2"],
+            "to": ["s3"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s3"],
+            "to": ["s4"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["loop1"],
+            "to": ["s5"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s7"],
+            "to": ["s8"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s8"],
+            "to": ["s9"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s9"],
+            "to": ["s10"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "Prefer readers and a steady stream of them starves the writer."
+      }
+    },
+    {
+      "id": "threads-starvation-fix",
+      "path": "threads/starvation_writers.py",
+      "language": "python",
+      "source": "rw = ReadWriteLock(prefer='writers')\n\ndef reader():\n    for _ in range(3):\n        rw.acquire_read()\n        read_config()\n        rw.release_read()\n\ndef writer():\n    rw.acquire_write()\n    write_config()\n    rw.release_write()",
+      "structure": {
+        "title": "Writers first: a waiting writer stops new readers",
+        "items": [
+          {
+            "kind": "table",
+            "id": "fair",
+            "label": "the writer gets its turn",
+            "columns": ["time", "R1", "R2", "W"],
+            "rows": [
+              {
+                "id": "r0",
+                "cells": ["t1", "reading", "·", "waits"]
+              },
+              {
+                "id": "r1",
+                "cells": ["t2", "finishes", "waits (writer first)", "waits"]
+              },
+              {
+                "id": "r2",
+                "cells": ["t3", "·", "waits", "writes"],
+                "tone": "good"
+              },
+              {
+                "id": "r3",
+                "cells": ["t4", "reading", "reading", "done"]
+              }
+            ]
+          }
+        ],
+        "caption": "Once a writer waits, new readers queue behind it: the readers inside finish, the writer writes, then reading resumes."
+      },
+      "recipe": {
+        "title": "reader / writer: prefer writers",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "part0",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "reader",
+            "items": [
+              {
+                "kind": "group",
+                "id": "loop1",
+                "layout": "column",
+                "gap": "sm",
+                "align": "center",
+                "frame": true,
+                "title": "↻ 3 times",
+                "items": [
+                  {"kind": "box", "id": "s2", "title": "Acquire read", "text": "rw.acquire_read()", "shape": "rect"},
+                  {"kind": "box", "id": "s3", "title": "Read", "text": "read_config()", "shape": "rect"},
+                  {"kind": "box", "id": "s4", "title": "Release read", "text": "rw.release_read()", "shape": "rect"}
+                ]
+              },
+              {"kind": "box", "id": "s5", "title": "Return", "shape": "rect", "tone": "good"}
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "part6",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "writer",
+            "items": [
+              {"kind": "box", "id": "s7", "title": "Acquire write", "text": "rw.acquire_write()  · waits for no readers", "shape": "rect", "tone": "accent"},
+              {"kind": "box", "id": "s8", "title": "Write", "text": "write_config()", "shape": "rect"},
+              {"kind": "box", "id": "s9", "title": "Release write", "text": "rw.release_write()", "shape": "rect"},
+              {"kind": "box", "id": "s10", "title": "Return", "shape": "rect", "tone": "good"}
+            ]
+          }
+        ],
+        "links": [
+          {
+            "from": ["s2"],
+            "to": ["s3"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s3"],
+            "to": ["s4"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["loop1"],
+            "to": ["s5"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s7"],
+            "to": ["s8"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s8"],
+            "to": ["s9"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s9"],
+            "to": ["s10"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "A waiting writer closes the door to new readers."
+      }
+    },
+    {
+      "id": "threads-spin",
+      "path": "threads/spin.py",
+      "language": "python",
+      "source": "items = []\n\ndef consumer():\n    while not items:      # checks again and again\n        pass\n    item = items.pop(0)\n\ndef producer():\n    for step in range(3):\n        work()\n    items.append('job')",
+      "structure": {
+        "title": "Busy waiting: the consumer burns its turns checking",
+        "items": [
+          {
+            "kind": "table",
+            "id": "spin",
+            "label": "C has nothing to do but asks anyway",
+            "columns": ["time", "C (consumer)", "P (producer)", "items"],
+            "rows": [
+              {
+                "id": "r0",
+                "cells": ["t1", "items? no", "·", "[]"],
+                "tone": "warn"
+              },
+              {
+                "id": "r1",
+                "cells": ["t2", "·", "work()", "[]"]
+              },
+              {
+                "id": "r2",
+                "cells": ["t3", "items? no", "·", "[]"],
+                "tone": "warn"
+              },
+              {
+                "id": "r3",
+                "cells": ["t4", "·", "work()", "[]"]
+              },
+              {
+                "id": "r4",
+                "cells": ["t5", "items? no", "·", "[]"],
+                "tone": "warn"
+              },
+              {
+                "id": "r5",
+                "cells": ["t6", "·", "append('job')", "['job']"]
+              },
+              {
+                "id": "r6",
+                "cells": ["t7", "pop → job", "·", "[]"],
+                "tone": "good"
+              }
+            ]
+          }
+        ],
+        "caption": "Every check is a wasted turn of the core the producer needs. The consumer should sleep until there is something to take."
+      },
+      "recipe": {
+        "title": "consumer / producer: poll for work",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "part0",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "consumer",
+            "items": [
+              {
+                "kind": "group",
+                "id": "loop1",
+                "layout": "column",
+                "gap": "sm",
+                "align": "center",
+                "frame": true,
+                "title": "↻ not items",
+                "items": [
+                  {"kind": "box", "id": "s2", "title": "Check again", "text": "pass", "shape": "rect", "tone": "bad"}
+                ]
+              },
+              {"kind": "box", "id": "s3", "title": "Take one", "text": "item = items.pop(0)", "shape": "rect"},
+              {"kind": "box", "id": "s4", "title": "Return", "shape": "rect", "tone": "good"}
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "part5",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "producer",
+            "items": [
+              {
+                "kind": "group",
+                "id": "loop6",
+                "layout": "column",
+                "gap": "sm",
+                "align": "center",
+                "frame": true,
+                "title": "↻ step in range(3)",
+                "items": [
+                  {"kind": "box", "id": "s7", "title": "Work", "text": "work()", "shape": "rect"}
+                ]
+              },
+              {"kind": "box", "id": "s8", "title": "Add the job", "text": "items.append('job')", "shape": "rect"},
+              {"kind": "box", "id": "s9", "title": "Return", "shape": "rect", "tone": "good"}
+            ]
+          }
+        ],
+        "links": [
+          {
+            "from": ["loop1"],
+            "to": ["s3"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s3"],
+            "to": ["s4"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["loop6"],
+            "to": ["s8"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s8"],
+            "to": ["s9"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "Spinning works but wastes the CPU: waiting should sleep, not poll."
+      }
+    },
+    {
+      "id": "threads-condition",
+      "path": "threads/condition.py",
+      "language": "python",
+      "source": "items = []\nlock = threading.Lock()\nready = threading.Condition(lock)\n\ndef consumer():\n    lock.acquire()\n    while not items:\n        ready.wait()       # sleeps and lets go of the lock\n    item = items.pop(0)\n    lock.release()\n\ndef producer():\n    for step in range(3):\n        work()\n    lock.acquire()\n    items.append('job')\n    ready.notify()         # wakes the consumer\n    lock.release()",
+      "structure": {
+        "title": "Wait and notify: sleep until told, then check again",
+        "items": [
+          {
+            "kind": "table",
+            "id": "cond",
+            "label": "the consumer sleeps instead of spinning",
+            "columns": ["time", "C (consumer)", "P (producer)"],
+            "rows": [
+              {
+                "id": "r0",
+                "cells": ["t1", "empty → wait()", "·"]
+              },
+              {
+                "id": "r1",
+                "cells": ["t2", "asleep, lock free", "work()"],
+                "tone": "info"
+              },
+              {
+                "id": "r2",
+                "cells": ["t3", "asleep", "work()"],
+                "tone": "info"
+              },
+              {
+                "id": "r3",
+                "cells": ["t4", "asleep", "append; notify()"]
+              },
+              {
+                "id": "r4",
+                "cells": ["t5", "woken, wants lock", "release()"]
+              },
+              {
+                "id": "r5",
+                "cells": ["t6", "re-acquire; pop", "·"],
+                "tone": "good"
+              }
+            ]
+          }
+        ],
+        "caption": "wait() releases the lock and sleeps in one step; notify() wakes it, and it takes the lock back before going on."
+      },
+      "recipe": {
+        "title": "consumer / producer: wait and notify",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "part0",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "consumer",
+            "items": [
+              {"kind": "box", "id": "s1", "title": "Acquire", "text": "lock.acquire()", "shape": "rect"},
+              {
+                "kind": "group",
+                "id": "loop2",
+                "layout": "column",
+                "gap": "sm",
+                "align": "center",
+                "frame": true,
+                "title": "↻ not items",
+                "items": [
+                  {"kind": "box", "id": "s3", "title": "Sleep, letting go of the lock", "text": "ready.wait()", "shape": "rect", "tone": "accent"}
+                ]
+              },
+              {"kind": "box", "id": "s4", "title": "Take one", "text": "item = items.pop(0)", "shape": "rect"},
+              {"kind": "box", "id": "s5", "title": "Release", "text": "lock.release()", "shape": "rect"},
+              {"kind": "box", "id": "s6", "title": "Return", "shape": "rect", "tone": "good"}
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "part7",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "producer",
+            "items": [
+              {
+                "kind": "group",
+                "id": "loop8",
+                "layout": "column",
+                "gap": "sm",
+                "align": "center",
+                "frame": true,
+                "title": "↻ step in range(3)",
+                "items": [
+                  {"kind": "box", "id": "s9", "title": "Work", "text": "work()", "shape": "rect"}
+                ]
+              },
+              {"kind": "box", "id": "s10", "title": "Acquire, add", "text": "lock.acquire(); items.append('job')", "shape": "rect"},
+              {"kind": "box", "id": "s11", "title": "Wake the consumer", "text": "ready.notify()", "shape": "rect", "tone": "accent"},
+              {"kind": "box", "id": "s12", "title": "Release", "text": "lock.release()", "shape": "rect"},
+              {"kind": "box", "id": "s13", "title": "Return", "shape": "rect", "tone": "good"}
+            ]
+          }
+        ],
+        "links": [
+          {
+            "from": ["s1"],
+            "to": ["loop2"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["loop2"],
+            "to": ["s4"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s4"],
+            "to": ["s5"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s5"],
+            "to": ["s6"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["loop8"],
+            "to": ["s10"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s10"],
+            "to": ["s11"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s11"],
+            "to": ["s12"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s12"],
+            "to": ["s13"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "Wait in a while loop, notify after the change, both under the lock."
+      }
+    },
+    {
+      "id": "threads-deadlock",
+      "path": "threads/deadlock.py",
+      "language": "python",
+      "source": "a = threading.Lock()   # guards src\nb = threading.Lock()   # guards dst\n\ndef task1():\n    a.acquire()\n    b.acquire()\n    move()\n    b.release()\n    a.release()\n\ndef task2():\n    b.acquire()\n    a.acquire()       # the opposite order\n    move()\n    a.release()\n    b.release()",
+      "structure": {
+        "title": "Deadlock: each holds what the other waits for",
+        "layout": "row",
+        "gap": "lg",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "left",
+            "layout": "column",
+            "align": "start",
+            "gap": "sm",
+            "items": [
+              {"kind": "box", "id": "t1", "title": "T1", "text": "holds a, wants b", "tone": "bad"},
+              {"kind": "box", "id": "b", "title": "🔒 b", "text": "held by T2"}
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "right",
+            "layout": "column",
+            "align": "start",
+            "gap": "sm",
+            "items": [
+              {"kind": "box", "id": "a", "title": "🔒 a", "text": "held by T1"},
+              {"kind": "box", "id": "t2", "title": "T2", "text": "holds b, wants a", "tone": "bad"}
+            ]
+          }
+        ],
+        "links": [
+          {"from": "t1", "to": "a", "label": "acquired"},
+          {"from": "t1", "to": "b", "label": "waits for", "line": "dashed", "tone": "bad"},
+          {"from": "t2", "to": "b", "label": "acquired"},
+          {"from": "t2", "to": "a", "label": "waits for", "line": "dashed", "tone": "bad"}
+        ],
+        "caption": "A cycle of waits: T1 → b → T2 → a → T1. No thread can go on, and nothing will ever release."
+      },
+      "recipe": {
+        "title": "task1 / task2: two lock orders",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "part0",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "task1",
+            "items": [
+              {"kind": "box", "id": "s1", "title": "Acquire a, then b", "text": "a.acquire(); b.acquire()", "shape": "rect"},
+              {"kind": "box", "id": "s2", "title": "Move", "text": "move()", "shape": "rect"},
+              {"kind": "box", "id": "s3", "title": "Release b, then a", "shape": "rect"},
+              {"kind": "box", "id": "s4", "title": "Return", "shape": "rect", "tone": "good"}
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "part5",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "task2",
+            "items": [
+              {"kind": "box", "id": "s6", "title": "Acquire b, then a", "text": "the opposite order", "shape": "rect", "tone": "bad"},
+              {"kind": "box", "id": "s7", "title": "Move", "text": "move()", "shape": "rect"},
+              {"kind": "box", "id": "s8", "title": "Release in reverse", "shape": "rect"},
+              {"kind": "box", "id": "s9", "title": "Return", "shape": "rect", "tone": "good"}
+            ]
+          }
+        ],
+        "links": [
+          {
+            "from": ["s1"],
+            "to": ["s2"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s2"],
+            "to": ["s3"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s3"],
+            "to": ["s4"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s6"],
+            "to": ["s7"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s7"],
+            "to": ["s8"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s8"],
+            "to": ["s9"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "Two locks in opposite orders can each wait on the other forever."
+      }
+    },
+    {
+      "id": "threads-deadlock-fix",
+      "path": "threads/deadlock_fixed.py",
+      "language": "python",
+      "source": "a = threading.Lock()   # guards src\nb = threading.Lock()   # guards dst\n\ndef task1():\n    a.acquire()\n    b.acquire()\n    move()\n    b.release()\n    a.release()\n\ndef task2():\n    a.acquire()       # the same order as task1\n    b.acquire()\n    move()\n    b.release()\n    a.release()",
+      "structure": {
+        "title": "One lock order: whoever gets a first gets both",
+        "layout": "row",
+        "gap": "lg",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "left",
+            "layout": "column",
+            "align": "start",
+            "gap": "sm",
+            "items": [
+              {"kind": "box", "id": "t1", "title": "T1", "text": "holds a and b", "tone": "good"}
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "mid",
+            "layout": "column",
+            "align": "start",
+            "gap": "sm",
+            "items": [
+              {"kind": "box", "id": "a", "title": "🔒 a", "text": "held by T1"},
+              {"kind": "box", "id": "b", "title": "🔒 b", "text": "held by T1"}
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "right",
+            "layout": "column",
+            "align": "start",
+            "gap": "sm",
+            "items": [
+              {"kind": "box", "id": "t2", "title": "T2", "text": "waits for a", "tone": "warn"}
+            ]
+          }
+        ],
+        "links": [
+          {"from": "t1", "to": "a", "label": "acquired"},
+          {"from": "t1", "to": "b", "label": "acquired"},
+          {"from": "t2", "to": "a", "label": "waits for", "line": "dashed"}
+        ],
+        "caption": "Waits point only from a lock taken later to one taken earlier, so they can't close a cycle. T2 waits, then runs."
+      },
+      "recipe": {
+        "title": "task1 / task2: one lock order",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "part0",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "task1",
+            "items": [
+              {"kind": "box", "id": "s1", "title": "Acquire a, then b", "text": "a.acquire(); b.acquire()", "shape": "rect"},
+              {"kind": "box", "id": "s2", "title": "Move", "text": "move()", "shape": "rect"},
+              {"kind": "box", "id": "s3", "title": "Release b, then a", "shape": "rect"},
+              {"kind": "box", "id": "s4", "title": "Return", "shape": "rect", "tone": "good"}
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "part5",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "task2",
+            "items": [
+              {"kind": "box", "id": "s6", "title": "Acquire a, then b", "text": "the same order as task1", "shape": "rect", "tone": "accent"},
+              {"kind": "box", "id": "s7", "title": "Move", "text": "move()", "shape": "rect"},
+              {"kind": "box", "id": "s8", "title": "Release in reverse", "shape": "rect"},
+              {"kind": "box", "id": "s9", "title": "Return", "shape": "rect", "tone": "good"}
+            ]
+          }
+        ],
+        "links": [
+          {
+            "from": ["s1"],
+            "to": ["s2"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s2"],
+            "to": ["s3"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s3"],
+            "to": ["s4"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s6"],
+            "to": ["s7"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s7"],
+            "to": ["s8"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s8"],
+            "to": ["s9"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "Every thread takes the locks in one global order, so no cycle can form."
+      }
+    },
+    {
+      "id": "threads-livelock",
+      "path": "threads/livelock.py",
+      "language": "python",
+      "source": "def polite(first, second):\n    while True:\n        first.acquire()\n        got = second.acquire(blocking=False)\n        if got:\n            break             # got both\n        first.release()       # back off and try again\n    move()\n    second.release()\n    first.release()",
+      "structure": {
+        "title": "Livelock: busy, polite, and no progress",
+        "items": [
+          {
+            "kind": "table",
+            "id": "live",
+            "label": "the same dance, again and again",
+            "columns": ["round", "T1", "T2"],
+            "rows": [
+              {
+                "id": "r0",
+                "cells": ["1", "a ✓  b ✗ → let a go", "b ✓  a ✗ → let b go"]
+              },
+              {
+                "id": "r1",
+                "cells": ["2", "a ✓  b ✗ → let a go", "b ✓  a ✗ → let b go"]
+              },
+              {
+                "id": "r2",
+                "cells": ["3", "a ✓  b ✗ → let a go", "b ✓  a ✗ → let b go"],
+                "tone": "bad"
+              }
+            ]
+          }
+        ],
+        "caption": "Unlike a deadlock nobody is blocked: both run every round, step aside together, and repeat forever."
+      },
+      "recipe": {
+        "title": "polite: back off and retry",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "loop0",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "↻ True",
+            "items": [
+              {"kind": "box", "id": "s1", "title": "Take the first lock", "text": "first.acquire()", "shape": "rect"},
+              {"kind": "box", "id": "s2", "title": "Try the second, without waiting", "text": "got = second.acquire(blocking=False)", "shape": "rect"},
+              {
+                "kind": "group",
+                "id": "branch6",
+                "layout": "column",
+                "gap": "sm",
+                "align": "center",
+                "items": [
+                  {"kind": "box", "id": "s3", "title": "got?", "shape": "pill", "tone": "warn"},
+                  {
+                    "kind": "group",
+                    "id": "split7",
+                    "layout": "row",
+                    "gap": "lg",
+                    "items": [
+                      {"kind": "box", "id": "s4", "title": "Break: hold both", "shape": "rect"},
+                      {"kind": "box", "id": "s5", "title": "Back off", "text": "first.release()", "shape": "rect"}
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {"kind": "box", "id": "s8", "title": "Move", "text": "move()", "shape": "rect"},
+          {"kind": "box", "id": "s9", "title": "Release both", "text": "second.release(); first.release()", "shape": "rect"},
+          {"kind": "box", "id": "s10", "title": "Return", "shape": "rect", "tone": "good"}
+        ],
+        "links": [
+          {"from": "s3", "to": "s4", "label": "yes"},
+          {"from": "s3", "to": "s5", "label": "no"},
+          {
+            "from": ["s1"],
+            "to": ["s2"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s2"],
+            "to": ["s3"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["loop0"],
+            "to": ["s8"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s8"],
+            "to": ["s9"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s9"],
+            "to": ["s10"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "Backing off in lockstep: both keep moving and neither gets anywhere."
+      }
+    },
+    {
+      "id": "threads-livelock-fix",
+      "path": "threads/livelock_fixed.py",
+      "language": "python",
+      "source": "def polite(first, second, pause):\n    while True:\n        first.acquire()\n        got = second.acquire(blocking=False)\n        if got:\n            break             # got both\n        first.release()       # back off and try again\n        sleep(pause)          # each for a different time\n    move()\n    second.release()\n    first.release()",
+      "structure": {
+        "title": "Different pauses break the symmetry",
+        "items": [
+          {
+            "kind": "table",
+            "id": "fix",
+            "label": "T1 pauses 1, T2 pauses 3",
+            "columns": ["round", "T1", "T2"],
+            "rows": [
+              {
+                "id": "r0",
+                "cells": ["1", "a ✓ b ✗ → sleep 1", "b ✓ a ✗ → sleep 3"]
+              },
+              {
+                "id": "r1",
+                "cells": ["2", "a ✓ b ✓ → both!", "asleep"],
+                "tone": "good"
+              },
+              {
+                "id": "r2",
+                "cells": ["3", "move; release", "wakes; b ✓ a ✓"]
+              }
+            ]
+          }
+        ],
+        "caption": "Randomized or different back-off (as networks do after a collision) lets one thread through first."
+      },
+      "recipe": {
+        "title": "polite: back off for a different time",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "loop0",
+            "layout": "column",
+            "gap": "md",
+            "align": "center",
+            "frame": true,
+            "title": "↻ True",
+            "items": [
+              {"kind": "box", "id": "s1", "title": "Take the first lock", "text": "first.acquire()", "shape": "rect"},
+              {"kind": "box", "id": "s2", "title": "Try the second, without waiting", "text": "got = second.acquire(blocking=False)", "shape": "rect"},
+              {
+                "kind": "group",
+                "id": "branch6",
+                "layout": "column",
+                "gap": "sm",
+                "align": "center",
+                "items": [
+                  {"kind": "box", "id": "s3", "title": "got?", "shape": "pill", "tone": "warn"},
+                  {
+                    "kind": "group",
+                    "id": "split7",
+                    "layout": "row",
+                    "gap": "lg",
+                    "items": [
+                      {"kind": "box", "id": "s4", "title": "Break: hold both", "shape": "rect"},
+                      {"kind": "box", "id": "s5", "title": "Back off", "text": "first.release()", "shape": "rect"}
+                    ]
+                  }
+                ]
+              },
+              {"kind": "box", "id": "s8", "title": "Pause, each its own time", "text": "sleep(pause)", "shape": "rect", "tone": "accent"}
+            ]
+          },
+          {"kind": "box", "id": "s9", "title": "Move", "text": "move()", "shape": "rect"},
+          {"kind": "box", "id": "s10", "title": "Release both", "text": "second.release(); first.release()", "shape": "rect"},
+          {"kind": "box", "id": "s11", "title": "Return", "shape": "rect", "tone": "good"}
+        ],
+        "links": [
+          {"from": "s3", "to": "s4", "label": "yes"},
+          {"from": "s3", "to": "s5", "label": "no"},
+          {
+            "from": ["s1"],
+            "to": ["s2"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s2"],
+            "to": ["s3"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s4", "s5"],
+            "to": ["s8"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["loop0"],
+            "to": ["s9"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s9"],
+            "to": ["s10"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s10"],
+            "to": ["s11"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "Back off for different times, so one thread gets in first."
+      }
+    },
+    {
+      "id": "threads-visibility",
+      "path": "threads/visibility.py",
+      "language": "python",
+      "source": "data = 0\nready = False             # a plain variable\n\ndef writer():\n    data = 42\n    ready = True\n\ndef reader():\n    seen = ready          # kept in a register (or a core's cache)\n    while not seen:       # never reads memory again\n        pass\n    print(data)",
+      "structure": {
+        "title": "A stale read: the reader never looks at memory again",
+        "layout": "column",
+        "gap": "lg",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "top",
+            "layout": "row",
+            "align": "center",
+            "gap": "lg",
+            "items": [
+              {"kind": "box", "id": "writer", "title": "writer", "text": "data = 42; ready = True"},
+              {
+                "kind": "map",
+                "id": "memory",
+                "label": "memory",
+                "header": false,
+                "entries": [
+                  {"key": "data", "value": 42},
+                  {"key": "ready", "value": "True", "tone": "accent"}
+                ]
+              }
+            ]
+          },
+          {"kind": "value", "id": "seen", "label": "reader's copy: seen", "value": "False", "tone": "bad"}
+        ],
+        "links": [
+          {"from": "writer", "to": "memory", "label": "writes"},
+          {"from": "memory", "to": "seen", "label": "read once", "line": "dashed", "tone": "bad"}
+        ],
+        "caption": "A plain variable may be kept in a register or a core's cache, so the reader loops on its old copy forever."
+      },
+      "recipe": {
+        "title": "writer / reader: a plain flag",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "part0",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "writer",
+            "items": [
+              {"kind": "box", "id": "s1", "title": "Set the data", "text": "data = 42", "shape": "rect"},
+              {"kind": "box", "id": "s2", "title": "Raise the flag", "text": "ready = True", "shape": "rect"},
+              {"kind": "box", "id": "s3", "title": "Return", "shape": "rect", "tone": "good"}
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "part4",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "reader",
+            "items": [
+              {"kind": "box", "id": "s5", "title": "Read the flag once", "text": "seen = ready", "shape": "rect", "tone": "bad"},
+              {
+                "kind": "group",
+                "id": "loop6",
+                "layout": "column",
+                "gap": "sm",
+                "align": "center",
+                "frame": true,
+                "title": "↻ not seen",
+                "items": [
+                  {"kind": "box", "id": "s7", "title": "Spin on the copy", "text": "pass", "shape": "rect", "tone": "bad"}
+                ]
+              },
+              {"kind": "box", "id": "s8", "title": "Use the data", "text": "print(data)", "shape": "rect"},
+              {"kind": "box", "id": "s9", "title": "Return", "shape": "rect", "tone": "good"}
+            ]
+          }
+        ],
+        "links": [
+          {
+            "from": ["s1"],
+            "to": ["s2"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s2"],
+            "to": ["s3"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s5"],
+            "to": ["loop6"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["loop6"],
+            "to": ["s8"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s8"],
+            "to": ["s9"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "A flag shared between threads must be read from memory each time."
+      }
+    },
+    {
+      "id": "threads-visibility-fix",
+      "path": "threads/visibility_fixed.py",
+      "language": "python",
+      "source": "data = 0\nready = AtomicBool(False)  # each read goes to memory\n\ndef writer():\n    data = 42\n    ready.set(True)\n\ndef reader():\n    seen = ready.get()      # reads memory every time\n    while not seen:\n        seen = ready.get()\n    print(data)",
+      "structure": {
+        "title": "An atomic flag: every read goes to memory",
+        "layout": "column",
+        "gap": "lg",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "top",
+            "layout": "row",
+            "align": "center",
+            "gap": "lg",
+            "items": [
+              {"kind": "box", "id": "writer", "title": "writer", "text": "data = 42; ready.set(True)"},
+              {
+                "kind": "map",
+                "id": "memory",
+                "label": "memory",
+                "header": false,
+                "entries": [
+                  {"key": "data", "value": 42},
+                  {"key": "ready", "value": "True", "tone": "accent"}
+                ]
+              }
+            ]
+          },
+          {"kind": "value", "id": "seen", "label": "reader: seen", "value": "True", "tone": "good"}
+        ],
+        "links": [
+          {"from": "writer", "to": "memory", "label": "set()"},
+          {"from": "memory", "to": "seen", "label": "get() each time", "tone": "good"}
+        ],
+        "caption": "An atomic (or volatile) flag is read from memory on every get(), and its set() also publishes the data written before it."
+      },
+      "recipe": {
+        "title": "writer / reader: an atomic flag",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "part0",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "writer",
+            "items": [
+              {"kind": "box", "id": "s1", "title": "Set the data", "text": "data = 42", "shape": "rect"},
+              {"kind": "box", "id": "s2", "title": "Publish the flag", "text": "ready.set(True)", "shape": "rect"},
+              {"kind": "box", "id": "s3", "title": "Return", "shape": "rect", "tone": "good"}
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "part4",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "reader",
+            "items": [
+              {"kind": "box", "id": "s5", "title": "Read the flag", "text": "seen = ready.get()", "shape": "rect"},
+              {
+                "kind": "group",
+                "id": "loop6",
+                "layout": "column",
+                "gap": "sm",
+                "align": "center",
+                "frame": true,
+                "title": "↻ not seen",
+                "items": [
+                  {"kind": "box", "id": "s7", "title": "Read memory again", "text": "seen = ready.get()", "shape": "rect", "tone": "accent"}
+                ]
+              },
+              {"kind": "box", "id": "s8", "title": "Use the data", "text": "print(data)", "shape": "rect"},
+              {"kind": "box", "id": "s9", "title": "Return", "shape": "rect", "tone": "good"}
+            ]
+          }
+        ],
+        "links": [
+          {
+            "from": ["s1"],
+            "to": ["s2"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s2"],
+            "to": ["s3"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s5"],
+            "to": ["loop6"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["loop6"],
+            "to": ["s8"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s8"],
+            "to": ["s9"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "Publish with set(), check with get(): both go through memory."
+      }
+    },
+    {
+      "id": "threads-barrier",
+      "path": "threads/barrier.py",
+      "language": "python",
+      "source": "barrier = threading.Barrier(3)\n\ndef worker(part):\n    load(part)          # phase 1\n    barrier.wait()      # no one goes on until all three arrive\n    combine(part)       # phase 2",
+      "structure": {
+        "title": "A barrier: no one starts phase 2 until all finish phase 1",
+        "items": [
+          {
+            "kind": "table",
+            "id": "phases",
+            "label": "three workers, one meeting point",
+            "columns": ["worker", "phase 1", "barrier", "phase 2"],
+            "rows": [
+              {
+                "id": "r0",
+                "cells": ["W1", "load ✓", "arrived, waits", "·"]
+              },
+              {
+                "id": "r1",
+                "cells": ["W2", "load ✓", "arrived, waits", "·"]
+              },
+              {
+                "id": "r2",
+                "cells": ["W3", "load ✓", "arrives last: 3 of 3", "all go"],
+                "tone": "good"
+              }
+            ]
+          }
+        ],
+        "caption": "wait() counts arrivals; the last one to arrive releases everyone, so phase 2 can rely on every part being loaded."
+      },
+      "recipe": {
+        "title": "worker: two phases, one barrier",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {"kind": "box", "id": "s0", "title": "Phase 1", "text": "load(part)", "shape": "rect"},
+          {"kind": "box", "id": "s1", "title": "Wait for all", "text": "barrier.wait()  · the 3rd arrival frees all", "shape": "rect", "tone": "accent"},
+          {"kind": "box", "id": "s2", "title": "Phase 2", "text": "combine(part)", "shape": "rect"},
+          {"kind": "box", "id": "s3", "title": "Return", "shape": "rect", "tone": "good"}
+        ],
+        "links": [
+          {
+            "from": ["s0"],
+            "to": ["s1"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s1"],
+            "to": ["s2"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s2"],
+            "to": ["s3"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "Everyone finishes the phase, then everyone moves on together."
+      }
+    },
+    {
+      "id": "threads-lru",
+      "path": "threads/lru_safe.py",
+      "language": "python",
+      "source": "lock = threading.Lock()    # guards the map and the list\ncache = LRUCache(2)        # holds 2 (most recent) and 1\n\ndef get(key):\n    lock.acquire()\n    node = cache.map.get(key)            # reads the map\n    if node is not None:\n        cache.list.move_to_front(node)   # writes the list\n    lock.release()\n    return node.value if node else -1\n\ndef put(key, value):\n    lock.acquire()\n    full = len(cache.map) == cache.capacity   # reads the map\n    if full:\n        lru = cache.list.pop_back()        # evicts the least recent\n        del cache.map[lru.key]\n    node = cache.list.push_front(key, value)\n    cache.map[key] = node\n    lock.release()",
+      "structure": {
+        "title": "One lock guards the map and the list together",
+        "layout": "column",
+        "gap": "lg",
+        "items": [
+          {"kind": "box", "id": "lock", "title": "🔒 lock", "text": "every get and put holds it", "tone": "accent"},
+          {
+            "kind": "group",
+            "id": "cache",
+            "layout": "row",
+            "align": "center",
+            "gap": "lg",
+            "items": [
+              {
+                "kind": "map",
+                "id": "map",
+                "label": "cache.map",
+                "header": ["key", "node"],
+                "entries": [
+                  {"key": 2, "value": "•"},
+                  {"key": 1, "value": "•"}
+                ]
+              },
+              {
+                "kind": "list",
+                "id": "list",
+                "label": "cache.list (most recent first)",
+                "doubly": true,
+                "head": true,
+                "tail": true,
+                "items": [
+                  {
+                    "id": "n2",
+                    "fields": [
+                      {"name": "key", "value": 2},
+                      {"name": "val", "value": 20}
+                    ]
+                  },
+                  {
+                    "id": "n1",
+                    "fields": [
+                      {"name": "key", "value": 1},
+                      {"name": "val", "value": 10}
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "links": [
+          {"from": "map.2.value", "to": "list.n2", "line": "dashed"},
+          {"from": "map.1.value", "to": "list.n1", "line": "dashed"},
+          {"from": "lock", "to": "map", "label": "guards"},
+          {"from": "lock", "to": "list", "label": "guards"}
+        ],
+        "caption": "Even a get writes (it moves the node to the front), and put changes both structures: one lock keeps them in step."
+      },
+      "recipe": {
+        "title": "get / put: the whole operation under one lock",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "part0",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "get",
+            "items": [
+              {"kind": "box", "id": "s1", "title": "Acquire", "text": "lock.acquire()", "shape": "rect", "tone": "accent"},
+              {"kind": "box", "id": "s2", "title": "Look up", "text": "node = cache.map.get(key)", "shape": "rect"},
+              {"kind": "box", "id": "s3", "title": "Mark most recent", "text": "cache.list.move_to_front(node)", "shape": "rect"},
+              {"kind": "box", "id": "s4", "title": "Release", "text": "lock.release()", "shape": "rect"},
+              {"kind": "box", "id": "s5", "title": "Return node.value or -1", "shape": "rect", "tone": "good"}
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "part6",
+            "layout": "column",
+            "gap": "md",
+            "align": "center",
+            "frame": true,
+            "title": "put",
+            "items": [
+              {"kind": "box", "id": "s7", "title": "Acquire", "text": "lock.acquire()", "shape": "rect", "tone": "accent"},
+              {
+                "kind": "group",
+                "id": "branch11",
+                "layout": "column",
+                "gap": "sm",
+                "align": "center",
+                "items": [
+                  {"kind": "box", "id": "s8", "title": "full?", "shape": "pill", "tone": "warn"},
+                  {
+                    "kind": "group",
+                    "id": "split12",
+                    "layout": "row",
+                    "gap": "lg",
+                    "items": [
+                      {"kind": "box", "id": "s9", "title": "Evict the least recent", "text": "pop_back(); del map[lru.key]", "shape": "rect"},
+                      {"kind": "box", "id": "s10", "title": "Keep all", "shape": "rect"}
+                    ]
+                  }
+                ]
+              },
+              {"kind": "box", "id": "s13", "title": "Add at the front", "text": "push_front; map[key] = node", "shape": "rect"},
+              {"kind": "box", "id": "s14", "title": "Release", "text": "lock.release()", "shape": "rect"},
+              {"kind": "box", "id": "s15", "title": "Return", "shape": "rect", "tone": "good"}
+            ]
+          }
+        ],
+        "links": [
+          {
+            "from": ["s1"],
+            "to": ["s2"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s2"],
+            "to": ["s3"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s3"],
+            "to": ["s4"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s4"],
+            "to": ["s5"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {"from": "s8", "to": "s9", "label": "yes"},
+          {"from": "s8", "to": "s10", "label": "no"},
+          {
+            "from": ["s7"],
+            "to": ["s8"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s9", "s10"],
+            "to": ["s13"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s13"],
+            "to": ["s14"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s14"],
+            "to": ["s15"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "A compound structure needs one lock around each whole operation, reads included."
+      }
+    }
   ],
   "scenes": [
     {
