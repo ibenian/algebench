@@ -13509,18 +13509,45 @@
               {"kind": "acquire", "thread": "C", "object": "lock", "text": "C acquires lock"}
             ],
             "sync": {
+              "ready": {"kind": "condition", "waiters": []},
               "lock": {
                 "kind": "mutex",
                 "protects": ["items"],
                 "owner": "C",
                 "waiters": []
-              },
-              "ready": {"kind": "condition", "waiters": []}
+              }
             },
             "message": "C acquires lock.",
             "items": [],
             "items_cells": [""],
             "checks": ["—"],
+            "rag_ids": ["C", "P", "ready", "lock", "items"],
+            "rag_kind": ["thread", "thread", "condition", "mutex", "resource"],
+            "rag_text": ["🧵 thread\nC", "🧵 thread\nP", "🔔 condition\nready", "🔒 mutex\nlock", "📦 data\nitems"],
+            "rag_of": ["C", "P", "", "C", ""],
+            "rag_x": [-4.2, -4.2, 0, 0, 4.2],
+            "rag_y": [-1.95, -3.05, -1.95, -3.05, -2.5],
+            "rag_holds": [
+              [3],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
             "item": null,
             "running": "C"
           },
@@ -13533,18 +13560,45 @@
             },
             "event": null,
             "sync": {
+              "ready": {"kind": "condition", "waiters": []},
               "lock": {
                 "kind": "mutex",
                 "protects": ["items"],
                 "owner": "C",
                 "waiters": []
-              },
-              "ready": {"kind": "condition", "waiters": []}
+              }
             },
             "message": "C runs line 7.",
             "items": [],
             "items_cells": [""],
             "checks": ["✗"],
+            "rag_ids": ["C", "P", "ready", "lock", "items"],
+            "rag_kind": ["thread", "thread", "condition", "mutex", "resource"],
+            "rag_text": ["🧵 thread\nC", "🧵 thread\nP", "🔔 condition\nready", "🔒 mutex\nlock", "📦 data\nitems"],
+            "rag_of": ["C", "P", "", "C", ""],
+            "rag_x": [-4.2, -4.2, 0, 0, 4.2],
+            "rag_y": [-1.95, -3.05, -1.95, -3.05, -2.5],
+            "rag_holds": [
+              [3],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
             "item": null,
             "running": "C"
           },
@@ -13560,21 +13614,48 @@
               {"kind": "wait", "thread": "C", "object": "ready", "text": "C waits: waiting on ready for a notify"}
             ],
             "sync": {
+              "ready": {
+                "kind": "condition",
+                "waiters": ["C"]
+              },
               "lock": {
                 "kind": "mutex",
                 "protects": ["items"],
                 "owner": null,
                 "waiters": []
-              },
-              "ready": {
-                "kind": "condition",
-                "waiters": ["C"]
               }
             },
             "message": "Nothing yet: C waits on ready, off the CPU.",
             "items": [],
             "items_cells": [""],
             "checks": ["✗"],
+            "rag_ids": ["C", "P", "ready", "lock", "items"],
+            "rag_kind": ["thread", "thread", "condition", "mutex", "resource"],
+            "rag_text": ["🧵 thread\nC", "🧵 thread\nP", "🔔 condition\nready", "🔒 mutex\nlock", "📦 data\nitems"],
+            "rag_of": ["C", "P", "", "", ""],
+            "rag_x": [-4.2, -4.2, 0, 0, 4.2],
+            "rag_y": [-1.95, -3.05, -1.95, -3.05, -2.5],
+            "rag_holds": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [2],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
             "item": null,
             "running": "—"
           },
@@ -13587,21 +13668,48 @@
             },
             "event": null,
             "sync": {
+              "ready": {
+                "kind": "condition",
+                "waiters": ["C"]
+              },
               "lock": {
                 "kind": "mutex",
                 "protects": ["items"],
                 "owner": null,
                 "waiters": []
-              },
-              "ready": {
-                "kind": "condition",
-                "waiters": ["C"]
               }
             },
             "message": "P runs line 13.",
             "items": [],
             "items_cells": [""],
             "checks": ["✗"],
+            "rag_ids": ["C", "P", "ready", "lock", "items"],
+            "rag_kind": ["thread", "thread", "condition", "mutex", "resource"],
+            "rag_text": ["🧵 thread\nC", "🧵 thread\nP", "🔔 condition\nready", "🔒 mutex\nlock", "📦 data\nitems"],
+            "rag_of": ["C", "P", "", "", ""],
+            "rag_x": [-4.2, -4.2, 0, 0, 4.2],
+            "rag_y": [-1.95, -3.05, -1.95, -3.05, -2.5],
+            "rag_holds": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [2],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
             "item": null,
             "running": "P"
           },
@@ -13614,21 +13722,48 @@
             },
             "event": null,
             "sync": {
+              "ready": {
+                "kind": "condition",
+                "waiters": ["C"]
+              },
               "lock": {
                 "kind": "mutex",
                 "protects": ["items"],
                 "owner": null,
                 "waiters": []
-              },
-              "ready": {
-                "kind": "condition",
-                "waiters": ["C"]
               }
             },
             "message": "P works (1 of 3).",
             "items": [],
             "items_cells": [""],
             "checks": ["✗"],
+            "rag_ids": ["C", "P", "ready", "lock", "items"],
+            "rag_kind": ["thread", "thread", "condition", "mutex", "resource"],
+            "rag_text": ["🧵 thread\nC", "🧵 thread\nP", "🔔 condition\nready", "🔒 mutex\nlock", "📦 data\nitems"],
+            "rag_of": ["C", "P", "", "", ""],
+            "rag_x": [-4.2, -4.2, 0, 0, 4.2],
+            "rag_y": [-1.95, -3.05, -1.95, -3.05, -2.5],
+            "rag_holds": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [2],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
             "item": null,
             "running": "P"
           },
@@ -13641,21 +13776,48 @@
             },
             "event": null,
             "sync": {
+              "ready": {
+                "kind": "condition",
+                "waiters": ["C"]
+              },
               "lock": {
                 "kind": "mutex",
                 "protects": ["items"],
                 "owner": null,
                 "waiters": []
-              },
-              "ready": {
-                "kind": "condition",
-                "waiters": ["C"]
               }
             },
             "message": "P runs line 13.",
             "items": [],
             "items_cells": [""],
             "checks": ["✗"],
+            "rag_ids": ["C", "P", "ready", "lock", "items"],
+            "rag_kind": ["thread", "thread", "condition", "mutex", "resource"],
+            "rag_text": ["🧵 thread\nC", "🧵 thread\nP", "🔔 condition\nready", "🔒 mutex\nlock", "📦 data\nitems"],
+            "rag_of": ["C", "P", "", "", ""],
+            "rag_x": [-4.2, -4.2, 0, 0, 4.2],
+            "rag_y": [-1.95, -3.05, -1.95, -3.05, -2.5],
+            "rag_holds": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [2],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
             "item": null,
             "running": "P"
           },
@@ -13668,21 +13830,48 @@
             },
             "event": null,
             "sync": {
+              "ready": {
+                "kind": "condition",
+                "waiters": ["C"]
+              },
               "lock": {
                 "kind": "mutex",
                 "protects": ["items"],
                 "owner": null,
                 "waiters": []
-              },
-              "ready": {
-                "kind": "condition",
-                "waiters": ["C"]
               }
             },
             "message": "P works (2 of 3).",
             "items": [],
             "items_cells": [""],
             "checks": ["✗"],
+            "rag_ids": ["C", "P", "ready", "lock", "items"],
+            "rag_kind": ["thread", "thread", "condition", "mutex", "resource"],
+            "rag_text": ["🧵 thread\nC", "🧵 thread\nP", "🔔 condition\nready", "🔒 mutex\nlock", "📦 data\nitems"],
+            "rag_of": ["C", "P", "", "", ""],
+            "rag_x": [-4.2, -4.2, 0, 0, 4.2],
+            "rag_y": [-1.95, -3.05, -1.95, -3.05, -2.5],
+            "rag_holds": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [2],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
             "item": null,
             "running": "P"
           },
@@ -13695,21 +13884,48 @@
             },
             "event": null,
             "sync": {
+              "ready": {
+                "kind": "condition",
+                "waiters": ["C"]
+              },
               "lock": {
                 "kind": "mutex",
                 "protects": ["items"],
                 "owner": null,
                 "waiters": []
-              },
-              "ready": {
-                "kind": "condition",
-                "waiters": ["C"]
               }
             },
             "message": "P runs line 13.",
             "items": [],
             "items_cells": [""],
             "checks": ["✗"],
+            "rag_ids": ["C", "P", "ready", "lock", "items"],
+            "rag_kind": ["thread", "thread", "condition", "mutex", "resource"],
+            "rag_text": ["🧵 thread\nC", "🧵 thread\nP", "🔔 condition\nready", "🔒 mutex\nlock", "📦 data\nitems"],
+            "rag_of": ["C", "P", "", "", ""],
+            "rag_x": [-4.2, -4.2, 0, 0, 4.2],
+            "rag_y": [-1.95, -3.05, -1.95, -3.05, -2.5],
+            "rag_holds": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [2],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
             "item": null,
             "running": "P"
           },
@@ -13722,21 +13938,48 @@
             },
             "event": null,
             "sync": {
+              "ready": {
+                "kind": "condition",
+                "waiters": ["C"]
+              },
               "lock": {
                 "kind": "mutex",
                 "protects": ["items"],
                 "owner": null,
                 "waiters": []
-              },
-              "ready": {
-                "kind": "condition",
-                "waiters": ["C"]
               }
             },
             "message": "P works (3 of 3).",
             "items": [],
             "items_cells": [""],
             "checks": ["✗"],
+            "rag_ids": ["C", "P", "ready", "lock", "items"],
+            "rag_kind": ["thread", "thread", "condition", "mutex", "resource"],
+            "rag_text": ["🧵 thread\nC", "🧵 thread\nP", "🔔 condition\nready", "🔒 mutex\nlock", "📦 data\nitems"],
+            "rag_of": ["C", "P", "", "", ""],
+            "rag_x": [-4.2, -4.2, 0, 0, 4.2],
+            "rag_y": [-1.95, -3.05, -1.95, -3.05, -2.5],
+            "rag_holds": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [2],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
             "item": null,
             "running": "P"
           },
@@ -13751,21 +13994,48 @@
               {"kind": "acquire", "thread": "P", "object": "lock", "text": "P acquires lock"}
             ],
             "sync": {
+              "ready": {
+                "kind": "condition",
+                "waiters": ["C"]
+              },
               "lock": {
                 "kind": "mutex",
                 "protects": ["items"],
                 "owner": "P",
                 "waiters": []
-              },
-              "ready": {
-                "kind": "condition",
-                "waiters": ["C"]
               }
             },
             "message": "P acquires lock.",
             "items": [],
             "items_cells": [""],
             "checks": ["✗"],
+            "rag_ids": ["C", "P", "ready", "lock", "items"],
+            "rag_kind": ["thread", "thread", "condition", "mutex", "resource"],
+            "rag_text": ["🧵 thread\nC", "🧵 thread\nP", "🔔 condition\nready", "🔒 mutex\nlock", "📦 data\nitems"],
+            "rag_of": ["C", "P", "", "P", ""],
+            "rag_x": [-4.2, -4.2, 0, 0, 4.2],
+            "rag_y": [-1.95, -3.05, -1.95, -3.05, -2.5],
+            "rag_holds": [
+              [-1],
+              [3],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [2],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
             "item": null,
             "running": "P"
           },
@@ -13780,21 +14050,48 @@
               {"kind": "write", "thread": "P", "object": "items"}
             ],
             "sync": {
+              "ready": {
+                "kind": "condition",
+                "waiters": ["C"]
+              },
               "lock": {
                 "kind": "mutex",
                 "protects": ["items"],
                 "owner": "P",
                 "waiters": []
-              },
-              "ready": {
-                "kind": "condition",
-                "waiters": ["C"]
               }
             },
             "message": "P adds the job.",
             "items": ["job"],
             "items_cells": ["job"],
             "checks": ["✗"],
+            "rag_ids": ["C", "P", "ready", "lock", "items"],
+            "rag_kind": ["thread", "thread", "condition", "mutex", "resource"],
+            "rag_text": ["🧵 thread\nC", "🧵 thread\nP", "🔔 condition\nready", "🔒 mutex\nlock", "📦 data\nitems"],
+            "rag_of": ["C", "P", "", "P", ""],
+            "rag_x": [-4.2, -4.2, 0, 0, 4.2],
+            "rag_y": [-1.95, -3.05, -1.95, -3.05, -2.5],
+            "rag_holds": [
+              [-1],
+              [3],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [2],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
             "item": null,
             "running": "P"
           },
@@ -13810,18 +14107,45 @@
               {"kind": "wake", "thread": "C", "object": "ready", "text": "C wakes: notified on ready"}
             ],
             "sync": {
+              "ready": {"kind": "condition", "waiters": []},
               "lock": {
                 "kind": "mutex",
                 "protects": ["items"],
                 "owner": "P",
                 "waiters": []
-              },
-              "ready": {"kind": "condition", "waiters": []}
+              }
             },
             "message": "P notifies C. C wakes: notified on ready.",
             "items": ["job"],
             "items_cells": ["job"],
             "checks": ["✗"],
+            "rag_ids": ["C", "P", "ready", "lock", "items"],
+            "rag_kind": ["thread", "thread", "condition", "mutex", "resource"],
+            "rag_text": ["🧵 thread\nC", "🧵 thread\nP", "🔔 condition\nready", "🔒 mutex\nlock", "📦 data\nitems"],
+            "rag_of": ["C", "P", "", "P", ""],
+            "rag_x": [-4.2, -4.2, 0, 0, 4.2],
+            "rag_y": [-1.95, -3.05, -1.95, -3.05, -2.5],
+            "rag_holds": [
+              [-1],
+              [3],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
             "item": null,
             "running": "P"
           },
@@ -13836,18 +14160,45 @@
               {"kind": "block", "thread": "C", "object": "lock", "text": "C blocks: lock is held by P"}
             ],
             "sync": {
+              "ready": {"kind": "condition", "waiters": []},
               "lock": {
                 "kind": "mutex",
                 "protects": ["items"],
                 "owner": "P",
                 "waiters": ["C"]
-              },
-              "ready": {"kind": "condition", "waiters": []}
+              }
             },
             "message": "C takes lock back after the notify",
             "items": ["job"],
             "items_cells": ["job"],
             "checks": ["✗"],
+            "rag_ids": ["C", "P", "ready", "lock", "items"],
+            "rag_kind": ["thread", "thread", "condition", "mutex", "resource"],
+            "rag_text": ["🧵 thread\nC", "🧵 thread\nP", "🔔 condition\nready", "🔒 mutex\nlock", "📦 data\nitems"],
+            "rag_of": ["C", "P", "", "P", ""],
+            "rag_x": [-4.2, -4.2, 0, 0, 4.2],
+            "rag_y": [-1.95, -3.05, -1.95, -3.05, -2.5],
+            "rag_holds": [
+              [-1],
+              [3],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [3],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
             "item": null,
             "running": "—"
           },
@@ -13864,18 +14215,45 @@
               {"kind": "exit", "thread": "P", "text": "P finishes"}
             ],
             "sync": {
+              "ready": {"kind": "condition", "waiters": []},
               "lock": {
                 "kind": "mutex",
                 "protects": ["items"],
                 "owner": null,
                 "waiters": []
-              },
-              "ready": {"kind": "condition", "waiters": []}
+              }
             },
             "message": "P releases lock. C wakes: lock is free. P finishes.",
             "items": ["job"],
             "items_cells": ["job"],
             "checks": ["✗"],
+            "rag_ids": ["C", "P", "ready", "lock", "items"],
+            "rag_kind": ["thread", "thread", "condition", "mutex", "resource"],
+            "rag_text": ["🧵 thread\nC", "🧵 thread\nP", "🔔 condition\nready", "🔒 mutex\nlock", "📦 data\nitems"],
+            "rag_of": ["C", "P", "", "", ""],
+            "rag_x": [-4.2, -4.2, 0, 0, 4.2],
+            "rag_y": [-1.95, -3.05, -1.95, -3.05, -2.5],
+            "rag_holds": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
             "item": null,
             "running": "—"
           },
@@ -13890,18 +14268,45 @@
               {"kind": "acquire", "thread": "C", "object": "lock", "text": "C acquires lock"}
             ],
             "sync": {
+              "ready": {"kind": "condition", "waiters": []},
               "lock": {
                 "kind": "mutex",
                 "protects": ["items"],
                 "owner": "C",
                 "waiters": []
-              },
-              "ready": {"kind": "condition", "waiters": []}
+              }
             },
             "message": "C takes lock back after the notify",
             "items": ["job"],
             "items_cells": ["job"],
             "checks": ["✗"],
+            "rag_ids": ["C", "P", "ready", "lock", "items"],
+            "rag_kind": ["thread", "thread", "condition", "mutex", "resource"],
+            "rag_text": ["🧵 thread\nC", "🧵 thread\nP", "🔔 condition\nready", "🔒 mutex\nlock", "📦 data\nitems"],
+            "rag_of": ["C", "P", "", "C", ""],
+            "rag_x": [-4.2, -4.2, 0, 0, 4.2],
+            "rag_y": [-1.95, -3.05, -1.95, -3.05, -2.5],
+            "rag_holds": [
+              [3],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
             "item": null,
             "running": "C"
           },
@@ -13914,18 +14319,45 @@
             },
             "event": null,
             "sync": {
+              "ready": {"kind": "condition", "waiters": []},
               "lock": {
                 "kind": "mutex",
                 "protects": ["items"],
                 "owner": "C",
                 "waiters": []
-              },
-              "ready": {"kind": "condition", "waiters": []}
+              }
             },
             "message": "C runs line 7.",
             "items": ["job"],
             "items_cells": ["job"],
             "checks": ["✗", "✓"],
+            "rag_ids": ["C", "P", "ready", "lock", "items"],
+            "rag_kind": ["thread", "thread", "condition", "mutex", "resource"],
+            "rag_text": ["🧵 thread\nC", "🧵 thread\nP", "🔔 condition\nready", "🔒 mutex\nlock", "📦 data\nitems"],
+            "rag_of": ["C", "P", "", "C", ""],
+            "rag_x": [-4.2, -4.2, 0, 0, 4.2],
+            "rag_y": [-1.95, -3.05, -1.95, -3.05, -2.5],
+            "rag_holds": [
+              [3],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
             "item": null,
             "running": "C"
           },
@@ -13943,18 +14375,45 @@
               {"kind": "write", "thread": "C", "object": "items"}
             ],
             "sync": {
+              "ready": {"kind": "condition", "waiters": []},
               "lock": {
                 "kind": "mutex",
                 "protects": ["items"],
                 "owner": "C",
                 "waiters": []
-              },
-              "ready": {"kind": "condition", "waiters": []}
+              }
             },
             "message": "C takes the job.",
             "items": [],
             "items_cells": [""],
             "checks": ["✗", "✓"],
+            "rag_ids": ["C", "P", "ready", "lock", "items"],
+            "rag_kind": ["thread", "thread", "condition", "mutex", "resource"],
+            "rag_text": ["🧵 thread\nC", "🧵 thread\nP", "🔔 condition\nready", "🔒 mutex\nlock", "📦 data\nitems"],
+            "rag_of": ["C", "P", "", "C", ""],
+            "rag_x": [-4.2, -4.2, 0, 0, 4.2],
+            "rag_y": [-1.95, -3.05, -1.95, -3.05, -2.5],
+            "rag_holds": [
+              [3],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
             "item": "job",
             "running": "C"
           },
@@ -13974,18 +14433,45 @@
               {"kind": "exit", "thread": "C", "text": "C finishes"}
             ],
             "sync": {
+              "ready": {"kind": "condition", "waiters": []},
               "lock": {
                 "kind": "mutex",
                 "protects": ["items"],
                 "owner": null,
                 "waiters": []
-              },
-              "ready": {"kind": "condition", "waiters": []}
+              }
             },
             "message": "C releases lock. C finishes.",
             "items": [],
             "items_cells": [""],
             "checks": ["✗", "✓"],
+            "rag_ids": ["C", "P", "ready", "lock", "items"],
+            "rag_kind": ["thread", "thread", "condition", "mutex", "resource"],
+            "rag_text": ["🧵 thread\nC", "🧵 thread\nP", "🔔 condition\nready", "🔒 mutex\nlock", "📦 data\nitems"],
+            "rag_of": ["C", "P", "", "", ""],
+            "rag_x": [-4.2, -4.2, 0, 0, 4.2],
+            "rag_y": [-1.95, -3.05, -1.95, -3.05, -2.5],
+            "rag_holds": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_wait": [
+              [-1],
+              [-1],
+              [-1],
+              [-1],
+              [-1]
+            ],
+            "rag_protects": [
+              [-1],
+              [-1],
+              [-1],
+              [4],
+              [-1]
+            ],
             "item": "job",
             "running": "—"
           }
@@ -14009,7 +14495,7 @@
               "type": "array",
               "itemType": "text",
               "label": "items",
-              "origin": [0.4, 1.6, 0],
+              "origin": [0.4, 2.8, 0],
               "cellSize": 1.2,
               "fontSize": 15,
               "indexFontSize": 11,
@@ -14023,13 +14509,36 @@
               "type": "array",
               "itemType": "text",
               "label": "C's checks of items",
-              "origin": [-3.2, -1.2, 0],
+              "origin": [-1.2, 0.7, 0],
               "cellSize": 1.1,
               "fontSize": 18,
               "indexFontSize": 11,
               "lengthExpr": "arrayCount(dataTable('trace', frame, 'checks'))",
               "valueExpr": "arrayAt(dataTable('trace', frame, 'checks'), idx)",
               "colorExpr": "equalText(arrayAt(dataTable('trace', frame, 'checks'), idx), '✗') ? '#e07a5f' : equalText(arrayAt(dataTable('trace', frame, 'checks'), idx), '✓') ? '#81b29a' : '#9aa7b6'"
+            },
+            {
+              "id": "rag",
+              "type": "graph",
+              "label": "resource allocation",
+              "lengthExpr": "arrayCount(dataTable('trace', frame, 'rag_ids'))",
+              "valueExpr": "arrayAt(dataTable('trace', frame, 'rag_text'), idx)",
+              "idExpr": "arrayAt(dataTable('trace', frame, 'rag_ids'), idx)",
+              "positionExpr": ["arrayAt(dataTable('trace', frame, 'rag_x'), idx)", "arrayAt(dataTable('trace', frame, 'rag_y'), idx)", "0"],
+              "nodeShape": "rect",
+              "nodeWidth": 2.5,
+              "nodeHeight": 0.7,
+              "nodeCornerRadius": 0.2,
+              "valueLabel": "inside",
+              "showIndices": false,
+              "axisLabels": "plane",
+              "colorExpr": "equalText(arrayAt(dataTable('trace', frame, 'rag_kind'), idx), 'resource') ? '#2b3a4d' : threadColor(arrayAt(dataTable('trace', frame, 'rag_of'), idx))",
+              "highlightExpr": "equalText(arrayAt(dataTable('trace', frame, 'rag_ids'), idx), dataTable('trace', frame, 'thread'))",
+              "connectTo": [
+                {"indexExpr": "dataTable('trace', frame, 'rag_holds')[idx + 1, :]", "arrow": true, "pinned": true, "colorExpr": "threadColor(arrayAt(dataTable('trace', frame, 'rag_ids'), idx))", "labelExpr": "'acquired'"},
+                {"indexExpr": "dataTable('trace', frame, 'rag_wait')[idx + 1, :]", "arrow": true, "pinned": true, "dashed": true, "colorExpr": "threadColor(arrayAt(dataTable('trace', frame, 'rag_ids'), idx))", "labelExpr": "equalText(arrayAt(dataTable('trace', frame, 'rag_kind'), to), 'thread') ? 'waits to finish' : 'waits for'"},
+                {"indexExpr": "dataTable('trace', frame, 'rag_protects')[idx + 1, :]", "arrow": true, "pinned": true, "color": "#6f7d8f", "labelExpr": "'protects'"}
+              ]
             }
           ]
         }

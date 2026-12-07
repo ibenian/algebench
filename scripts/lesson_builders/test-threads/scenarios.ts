@@ -480,11 +480,11 @@ function checkObjects(guarded: boolean): Json[] {
     const col = (c: string) => `dataTable('trace', frame, '${c}')`;
     const cell = (c: string) => `arrayAt(${col(c)}, idx)`;
     return [
-        { id: 'items', type: 'array', itemType: 'text', label: 'items', origin: [guarded ? 0.4 : -1.2, 1.6, 0], cellSize: 1.2, fontSize: 15, indexFontSize: 11,
+        { id: 'items', type: 'array', itemType: 'text', label: 'items', origin: guarded ? [0.4, 2.8, 0] : [-1.2, 1.6, 0], cellSize: 1.2, fontSize: 15, indexFontSize: 11,
             ...(guarded ? { threading: true } : {}),
             lengthExpr: `arrayCount(${col('items_cells')})`, valueExpr: cell('items_cells'),
             colorExpr: `equalText(${cell('items_cells')}, '') ? '#9aa7b6' : threadColor('P')` },
-        { id: 'checks', type: 'array', itemType: 'text', label: "C's checks of items", origin: [-3.2, -1.2, 0], cellSize: 1.1, fontSize: 18, indexFontSize: 11,
+        { id: 'checks', type: 'array', itemType: 'text', label: "C's checks of items", origin: guarded ? [-1.2, 0.7, 0] : [-3.2, -1.2, 0], cellSize: 1.1, fontSize: 18, indexFontSize: 11,
             lengthExpr: `arrayCount(${col('checks')})`, valueExpr: cell('checks'),
             colorExpr: `equalText(${cell('checks')}, '✗') ? '${WASTED}' : equalText(${cell('checks')}, '✓') ? '${USEFUL}' : '#9aa7b6'` },
     ];
@@ -526,7 +526,8 @@ function condition(): Scenario {
     const L = (t: string, n = 1) => lineOf(COND, t, n);
     const mem: Json = { items: [] };
     const s = new Scheduler(mem);
-    s.mutex('lock');s.condition('ready', 'lock');s.protect('lock', 'items');
+    // ready before lock: the graph lists it first, level with C, so C's long wait on it is a straight edge.
+    s.condition('ready', 'lock');s.mutex('lock');s.protect('lock', 'items');
     s.thread('C', function* (self) {
         yield { line: L('lock.acquire()'), op: 'lock', on: 'lock' } as Step;
         for (;;) {
@@ -552,6 +553,8 @@ function condition(): Scenario {
         // C is scheduled right after the notify, while P still holds the lock: it blocks taking it back.
         rows: spinColumns(s.run(['C', 'C', 'C', 'P', 'P', 'P', 'P', 'P', 'P', 'P', 'P', 'P', 'C', 'P'], 2), L('while not items')),
         objects: checkObjects(true),
+        // Under the list and the checks: who holds lock, who waits for it, and that it guards items.
+        rag: { x: [-4.2, 0, 4.2], top: -2.5, gap: 1.1 },
     };
 }
 

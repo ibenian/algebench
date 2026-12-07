@@ -208,12 +208,13 @@ for the session. It changes only what is drawn.
 ### Resource Allocation Graph (convention)
 
 Draw it with an ordinary `graph` bound to columns the builder derives from the snapshots
-(`ragColumns(rows, layout)` in `scripts/lesson_builders/threads.ts`): every thread, every lock and every protected name
-is a node in every frame, in three fixed columns. Edges:
+(`ragColumns(rows, layout)` in `scripts/lesson_builders/threads.ts`): every thread, every lock, every condition and every
+protected name is a node in every frame, in three fixed columns (a condition with the locks). Edges:
 
 | Edge | Column | Draw |
 |---|---|---|
 | Thread → lock: waits for | `rag_wait` | dashed, in the waiting thread's colour |
+| Thread → condition: waits for (a notify; it holds nothing meanwhile) | `rag_wait` | dashed, in the waiting thread's colour |
 | Thread → thread: waits to finish (join) | `rag_wait` | dashed, labelled "waits to finish" |
 | Thread → lock: acquired (its `lock.acquire()` returned; the textbook's assignment edge, drawn the way the code reads) | `rag_holds` | solid, in the holder's colour (one edge per permit holder or reader) |
 | Lock → resource: protects | `rag_protects` | gray |

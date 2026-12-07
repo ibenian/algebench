@@ -352,11 +352,12 @@ export const at = (line: number, text?: string, fn?: () => unknown): Step => ({ 
 
 /**
  * Resource Allocation Graph columns for a recorded run, to draw with an ordinary `graph` element (docs/thread-trace.md,
- * "Resource Allocation Graph"). Every thread, every lock (mutex, read-write lock, semaphore) and every name the locks
+ * "Resource Allocation Graph"). Every thread, every lock (mutex, read-write lock, semaphore), every condition (which a
+ * thread waits on for a notify, holding nothing) and every name the locks
  * protect is a node in every frame, laid out in three columns (threads, locks, resources), so nothing jumps.
  *
- * Per row, each a list by node: `rag_ids`, `rag_kind` (thread · mutex · rwlock · semaphore · resource), `rag_text`,
- * `rag_of` (whose colour: the thread itself; a lock's owner, '' when free; '' for a semaphore and a resource, which no
+ * Per row, each a list by node: `rag_ids`, `rag_kind` (thread · mutex · rwlock · semaphore · condition · resource), `rag_text`,
+ * `rag_of` (whose colour: the thread itself; a lock's owner, '' when free; '' for a semaphore, a condition and a resource, which no
  * one owns), `rag_x`, `rag_y`, and the edges, each a list of node indexes:
  * `rag_holds` (thread → each lock it has acquired, as its code says `lock.acquire()`: an owner, a reader, a permit holder),
  * `rag_wait` (thread → the lock it waits for, or the thread it waits to finish), `rag_protects` (lock → what it guards);
@@ -371,7 +372,7 @@ export function ragColumns(rows: Json[], layout: { x?: [number, number, number];
     for (const r of rows) {
         for (const id of Object.keys((r.threads ?? {}) as Json)) add(threads, id);
         for (const [id, o] of Object.entries((r.sync ?? {}) as Record<string, Json>)) {
-            if (!['mutex', 'rwlock', 'semaphore'].includes(String(o.kind))) continue;
+            if (!['mutex', 'rwlock', 'semaphore', 'condition'].includes(String(o.kind))) continue;
             add(locks, id);kinds.set(id, String(o.kind));
             for (const p of (o.protects as string[] | undefined) ?? []) add(resources, p);
         }
@@ -399,6 +400,7 @@ export function ragColumns(rows: Json[], layout: { x?: [number, number, number];
             if (k === 'semaphore') return `🚦 semaphore\n${name}${o ? ` ${Number(o.size) - Number(o.count)}/${String(o.size)} held` : ''}`;
             if (k === 'mutex') return `🔒 mutex\n${name}`;
             if (k === 'rwlock') return `📖 rw-lock\n${name}`;
+            if (k === 'condition') return `🔔 condition\n${name}`;
             if (k === 'thread') return `🧵 thread\n${String((snap[id]?.name as string | undefined) ?? id)}`;
             return `📦 data\n${id}`;
         });
