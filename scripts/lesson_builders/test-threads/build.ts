@@ -7,7 +7,6 @@ import { THREAD_ILLUSTRATIONS } from './illustrations.js';
 import { codeDerivations } from './derivations.js';
 
 type Json = Record<string, unknown>;
-const tr = (col: string) => `dataTable('trace', frame, '${col}')`;
 const shown = (v: unknown) => Array.isArray(v) ? `[${v.map(x => typeof x === 'string' ? `'${x}'` : String(x)).join(', ')}]` : typeof v === 'string' ? v : String(v);
 
 /** The rows as the lesson stores them: every frame has a message, and `running` names the threads running (or —). */
@@ -26,9 +25,10 @@ export function lessonRows(sc: Scenario): Json[] {
     });
 }
 
-function scene(sc: Scenario, k: number, all: Scenario[]): Json {
-    const rows = lessonRows(sc);
-    const labels = [
+/** A run's labels, objects and RAG, reading its trace from `table`. */
+function runElements(sc: Scenario, rows: Json[], table: string): Json[] {
+    const tr = (col: string) => `dataTable('${table}', frame, '${col}')`;
+    return [
         { id: 'running', type: 'expression_label', position: [-4.5, 3.2, 0], textExpr: `concat('running: ', ${tr('running')})` },
         // A shared variable's label is named after it, so a lock that protects the variable guards the label (its
         // Threading column, shown from the start here).
@@ -38,28 +38,56 @@ function scene(sc: Scenario, k: number, all: Scenario[]): Json {
         ...Object.keys(rows[0]!.threads as Json).map((id, i) => ({ id: `state-${id}`, type: 'expression_label', position: [3.5, 3.2 - i * 0.8, 0],
             textExpr: `concat('${id}: ', ${tr('threads')}.${id}.state)` })),
     ];
+}
+
+/** The runs as scenes: a run is a scene of its own, unless runs share a `scene`, which makes them one scene's steps. */
+export function sceneGroups(all: Scenario[]): Scenario[][] {
+    const groups: Scenario[][] = [];
+    for (const sc of all) {
+        const last = groups[groups.length - 1];
+        if (sc.scene && last?.[0]!.scene?.id === sc.scene.id) last.push(sc);else groups.push([sc]);
+    }
+    return groups;
+}
+/** Where a run is shown: its scene and step. */
+const placeOf = (sc: Scenario) => ({ scene: sc.scene?.id ?? sc.id, step: sc.scene?.step ?? 'run' });
+const headOf = (g: Scenario[]) => g[0]!.scene ?? g[0]!;
+
+function scene(group: Scenario[], k: number, groups: Scenario[][]): Json {
+    const head = headOf(group), shared = group.length > 1;
+    const next = groups[k + 1] ? headOf(groups[k + 1]!) : undefined;
+    // One run: its trace is the scene's 'trace' and its objects the scene's. Several: each step its own trace and
+    // objects, clearing the step before's (a step's elements and slider stay until removed).
+    const runs = group.map(sc => ({ sc, rows: lessonRows(sc), table: shared ? `trace_${sc.scene!.step.replace(/-/g, '_')}` : 'trace' }));
+    const stepsMd = shared ? '\n\n' + runs.map(({ sc }, i) => `${i + 1}. **${sc.title}.** ${sc.description}`).join('\n') : '';
     return {
-        id: sc.id, title: `${k + 1}. ${sc.title}`, description: sc.description,
-        markdown: `# ${k + 1}. ${sc.title}\n\n${sc.description}\n\n**Concepts:** ${sc.concepts.join(', ')}\n\n` +
+        id: head.id, title: `${k + 1}. ${head.title}`, description: head.description,
+        markdown: `# ${k + 1}. ${head.title}\n\n${head.description}${stepsMd}\n\n**Concepts:** ${head.concepts.join(', ')}\n\n` +
             'Open the **Execution** tab of the Code panel: each thread has its own tree, coloured as its lane in the timeline below them. ' +
-            'Play or drag the slider; click a lane to jump to that frame.' + (k + 1 < all.length ? `\n\n**Next:** ${k + 2}. ${all[k + 1]!.title}.` : ''),
-        prompt: sc.prompt,
+            'Play or drag the slider; click a lane to jump to that frame.' + (next ? `\n\n**Next:** ${k + 2}. ${next.title}.` : ''),
+        prompt: head.prompt,
         range: [[-6, 6], [-4, 4], [-1, 1]], camera: { position: [0, 0, 9], target: [0, 0, 0] },
-        elements: labels,
-        data: { trace: rows },
+        elements: shared ? [] : runElements(group[0]!, runs[0]!.rows, 'trace'),
+        data: Object.fromEntries(runs.map(r => [r.table, r.rows])),
         stepPlayback: { slider: 'frame', intervalMs: 1100 },
-        steps: [{
-            id: 'run', title: sc.title, description: sc.description, descriptionExpr: tr('message'), prompt: sc.prompt,
-            sliders: [{ id: 'frame', label: 'Execution state', min: 0, max: rows.length - 1, step: 1, default: 0, reset: true }],
-            codeRef: { file: sc.file.id, lineExpr: tr('line') },
+        steps: runs.map(({ sc, rows, table }, i) => {
+            const tr = (col: string) => `dataTable('${table}', frame, '${col}')`;
             // Objects that size themselves from the run (lengthExpr) come with the step, which brings its frame slider.
-            ...(sc.objects?.length || sc.rag ? { add: [...(sc.objects ?? []), ...(sc.rag ? [rag()] : [])] } : {}),
-        }],
+            const add = [...(shared ? runElements(sc, rows, table) : []), ...(sc.objects ?? []), ...(sc.rag ? [rag(table)] : [])];
+            return {
+                id: placeOf(sc).step, title: sc.title, description: sc.description, descriptionExpr: tr('message'), prompt: sc.prompt,
+                ...(i > 0 ? { remove: [{ id: '*' }, { type: 'slider' }] } : {}),
+                sliders: [{ id: 'frame', label: 'Execution state', min: 0, max: rows.length - 1, step: 1, default: 0, reset: true }],
+                codeRef: { file: sc.file.id, lineExpr: tr('line') },
+                ...(add.length ? { add } : {}),
+            };
+        }),
     };
 }
 
 /** The Resource Allocation Graph: an ordinary graph over the rag_* columns (threads.ts ragColumns), coloured by threadColor. */
-function rag(): Json {
+function rag(table = 'trace'): Json {
+    const tr = (col: string) => `dataTable('${table}', frame, '${col}')`;
     const at = (c: string, i = 'idx') => `arrayAt(${tr(c)}, ${i})`;
     // A node's edges: its row of an edge table (padded with -1, which draws nothing).
     const row = (c: string) => `${tr(c)}[idx + 1, :]`;
@@ -89,10 +117,10 @@ export function lesson(): Json {
         codeFiles: all.map(sc => ({ id: sc.file.id, path: sc.file.path, language: 'python', source: sc.file.source, ...(THREAD_ILLUSTRATIONS[sc.file.id] ?? {}),
             ...(sc.file.alternatives ? { alternatives: sc.file.alternatives } : {}),
             // Where the file is shown (its scene's one step): a derivation's Code it goes there for its target.
-            locations: [{ line: 1, scene: sc.id, step: 'run', label: sc.title }] })),
+            locations: [{ line: 1, ...placeOf(sc), label: sc.title }] })),
         // From each problem's code to its fix (derivations.ts): Type along's 🛠 Fix, walked step by step.
         codeDerivations: codeDerivations(),
-        scenes: all.map((sc, k) => scene(sc, k, all)),
+        scenes: sceneGroups(all).map((g, k, groups) => scene(g, k, groups)),
     };
 }
 

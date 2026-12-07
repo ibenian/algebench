@@ -36,9 +36,15 @@ export type Program = (self: ThreadHandle) => Generator<Step, void, unknown>;
 export interface ThreadHandle { id: string; vars: Json }
 
 interface Sync { kind: string; label?: string; owner?: string | null; holders?: string[]; waiters: string[]; count?: number; size?: number;
-    lock?: string; writer?: string | null; readers?: string[]; prefer?: 'readers' | 'writers'; value?: unknown; protects?: string[] }
+    lock?: string; writer?: string | null; readers?: string[]; prefer?: RwPrefer; queue?: string[]; value?: unknown; protects?: string[] }
 interface Thread { id: string; name?: string; state: ThreadState; reason?: string; on?: string; vars: Json; gen: Generator<Step, void, unknown>;
     next: Step | null; pending: Step | null; joiners: string[]; wakeAt?: number }
+
+/**
+ * Who a read-write lock lets in first. readers: a reader gets in whenever no one writes. writers: once a writer waits,
+ * new readers wait behind it. fair: in order of arrival, so a reader that came before a waiting writer goes first.
+ */
+export type RwPrefer = 'readers' | 'writers' | 'fair';
 
 const RESERVED = new Set(['line', 'thread', 'parallel', 'threads', 'event', 'events', 'sync', 'message', 'calls', 'file']);
 
@@ -59,7 +65,7 @@ export class Scheduler {
     // ── Sync objects ─────────────────────────────────────────────────────
     mutex(id: string, label?: string) { this.objects.set(id, { kind: 'mutex', label, owner: null, waiters: [] });return id; }
     semaphore(id: string, permits: number, label?: string) { this.objects.set(id, { kind: 'semaphore', label, count: permits, size: permits, holders: [], waiters: [] });return id; }
-    rwlock(id: string, prefer: 'readers' | 'writers' = 'readers', label?: string) { this.objects.set(id, { kind: 'rwlock', label, writer: null, readers: [], waiters: [], prefer });return id; }
+    rwlock(id: string, prefer: RwPrefer = 'readers', label?: string) { this.objects.set(id, { kind: 'rwlock', label, writer: null, readers: [], waiters: [], prefer, ...(prefer === 'fair' ? { queue: [] } : {}) });return id; }
     condition(id: string, lock: string, label?: string) { this.objects.set(id, { kind: 'condition', label, lock, waiters: [] });return id; }
     barrier(id: string, parties: number, label?: string) { this.objects.set(id, { kind: 'barrier', label, count: 0, size: parties, waiters: [] });return id; }
     /** A shared variable shown with the sync objects (an atomic, a volatile flag): its value is read from mem. */
@@ -103,9 +109,18 @@ export class Scheduler {
         t.state = state;t.on = on;t.reason = reason;t.pending = step;
         const o = this.objects.get(on);
         if (o && !o.waiters.includes(t.id)) o.waiters.push(t.id);
+        // A fair lock remembers the order threads arrived in, across wake-ups, until each gets in.
+        if (o?.queue && !o.queue.includes(t.id)) o.queue.push(t.id);
         this.event(state === 'blocked' ? 'block' : 'wait', t.id, on, `${this.label(t.id)} ${state === 'blocked' ? 'blocks' : 'waits'}: ${reason}`);
     }
-    private unqueue(o: Sync, id: string) { o.waiters = o.waiters.filter(w => w !== id); }
+    private unqueue(o: Sync, id: string) { o.waiters = o.waiters.filter(w => w !== id);if (o.queue) o.queue = o.queue.filter(w => w !== id); }
+    /** On a fair lock: the threads that arrived before `me` and still wait (all that wait, if `me` has not queued yet). */
+    private ahead(o: Sync, me: string): string[] {
+        if (!o.queue) return [];
+        const at = o.queue.indexOf(me);
+        return at < 0 ? [...o.queue] : o.queue.slice(0, at);
+    }
+    private wantsWrite(id: string, lock: string): boolean { const t = this.threads.get(id);return t?.pending?.op === 'writeLock' && t.pending.on === lock; }
 
     /** Executes a sync step; false when the thread blocks instead (it retries the same step when woken). */
     private sync(t: Thread, s: Step): { ok: boolean; result?: unknown } {
@@ -136,8 +151,9 @@ export class Scheduler {
             }
             case 'readLock': {
                 const writerWaits = o!.prefer === 'writers' && [...this.threads.values()].some(w => w.id !== me && w.pending?.op === 'writeLock' && w.pending.on === id);
-                if (o!.writer == null && !writerWaits) { o!.readers!.push(me);this.unqueue(o!, me);this.event('acquire', me, id, `${this.label(me)} reads under ${name} (${o!.readers!.length} reading)`);return { ok: true }; }
-                this.block(t, s, 'blocked', id, o!.writer ? `${this.label(o!.writer)} is writing` : `a writer is waiting for ${name}`);return { ok: false };
+                const writerFirst = this.ahead(o!, me).find(w => this.wantsWrite(w, id));
+                if (o!.writer == null && !writerWaits && !writerFirst) { o!.readers!.push(me);this.unqueue(o!, me);this.event('acquire', me, id, `${this.label(me)} reads under ${name} (${o!.readers!.length} reading)`);return { ok: true }; }
+                this.block(t, s, 'blocked', id, o!.writer ? `${this.label(o!.writer)} is writing` : writerFirst ? `${this.label(writerFirst)} came first` : `a writer is waiting for ${name}`);return { ok: false };
             }
             case 'readUnlock': {
                 o!.readers = o!.readers!.filter(r => r !== me);this.event('release', me, id, `${this.label(me)} stops reading (${o!.readers.length} reading)`);
@@ -145,8 +161,9 @@ export class Scheduler {
                 return { ok: true };
             }
             case 'writeLock': {
-                if (o!.writer == null && !o!.readers!.length) { o!.writer = me;this.unqueue(o!, me);this.event('acquire', me, id, `${this.label(me)} writes under ${name}`);return { ok: true }; }
-                this.block(t, s, 'blocked', id, o!.writer ? `${this.label(o!.writer)} is writing` : `${o!.readers!.map(r => this.label(r)).join(', ')} ${o!.readers!.length === 1 ? 'is' : 'are'} reading`);return { ok: false };
+                const first = this.ahead(o!, me)[0];
+                if (o!.writer == null && !o!.readers!.length && !first) { o!.writer = me;this.unqueue(o!, me);this.event('acquire', me, id, `${this.label(me)} writes under ${name}`);return { ok: true }; }
+                this.block(t, s, 'blocked', id, o!.writer ? `${this.label(o!.writer)} is writing` : !o!.readers!.length && first ? `${this.label(first)} came first` : `${o!.readers!.map(r => this.label(r)).join(', ')} ${o!.readers!.length === 1 ? 'is' : 'are'} reading`);return { ok: false };
             }
             case 'writeUnlock': {
                 o!.writer = null;this.event('release', me, id, `${this.label(me)} stops writing`);

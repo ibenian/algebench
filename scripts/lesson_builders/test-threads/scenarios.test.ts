@@ -62,6 +62,16 @@ test('starvation: the writer waits far longer when readers are preferred than wh
     assert.ok(waited('starvation') > 2 * waited('starvation-fix'), `${waited('starvation')} vs ${waited('starvation-fix')}`);
 });
 
+test('fair read-write lock: threads get in in the order they arrived', () => {
+    const fair = by('starvation-fair').rows;
+    const firstAt = (msg: string) => fair.findIndex(r => String(r.message).includes(msg));
+    // R2 came after W1, so it waits behind it although only R1 reads; W2 came after R2, so R2 reads before W2 writes.
+    assert.ok(fair.some(r => String(r.message).includes('R2 blocks: W1 came first')));
+    assert.ok(firstAt('W1 writes under') < firstAt('R2 reads under'));
+    assert.ok(firstAt('R2 reads under') < firstAt('W2 writes under'));
+    assert.ok(fair.some(r => String(r.message).includes('R1 blocks: W2 came first')), 'a returning reader waits behind an earlier writer');
+});
+
 test('busy waiting spins; wait/notify sleeps until notified', () => {
     const spins = by('spinning').rows.filter(r => r.thread === 'C').length;
     assert.ok(spins > 6);

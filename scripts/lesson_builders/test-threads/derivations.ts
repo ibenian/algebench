@@ -4,7 +4,7 @@
 // time, so both ends are functions; what a fix adds at module level (a lock, a condition) is said in the steps, and
 // the fix's file already has it. Every step with `code` is the whole function after that step; the last is the
 // target function itself, so Code it and Let me code end exactly on it (derivations.test.ts checks). A fix that only
-// changes the lock (readers-first → writers-first: the *_first_lock functions) is an Alternatives pair, not a derivation.
+// changes the lock (readers first, writers first, fair: the *_lock functions) is an Alternatives group, not a derivation.
 import { topLevelFunctions } from '/code-alternatives.js';
 import { scenarios } from './scenarios.js';
 

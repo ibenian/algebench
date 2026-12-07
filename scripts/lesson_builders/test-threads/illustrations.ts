@@ -220,6 +220,17 @@ ILL['threads-starvation-fix'] = {
     },
     recipe: rwRecipe('reader / writer: prefer writers', 'A waiting writer closes the door to new readers.', true),
 };
+ILL['threads-starvation-fair'] = {
+    structure: {
+        title: 'Fair: in the order they arrive',
+        items: [run('fifo', 'arrivals R1, W1, R2, W2: each waits only for those before it', ['time', 'R1', 'R2', 'W1', 'W2'], [
+            ['t1', 'reading', '·', 'waits', '·'], ['t2', 'reading', 'waits (W1 first)', 'waits', 'waits'],
+            [['t3', '·', 'waits', 'writes', 'waits'], 'good'], [['t4', 'waits (W2 first)', 'reading', 'done', 'waits (R2 first)'], 'good'],
+            [['t5', 'waits', '·', 'done', 'writes'], 'good'], ['t6', 'reading', 'reading', 'done', 'done']])],
+        caption: 'Each thread waits only for those that arrived before it: no one is passed over, so no one starves.',
+    },
+    recipe: rwRecipe('reader / writer: in arrival order', 'First come, first served: readers in a batch between writers.', true),
+};
 
 // ── 11. Busy waiting, 12. wait and notify ──
 ILL['threads-spin'] = {

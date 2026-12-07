@@ -911,15 +911,16 @@
         {
           "id": "rw-preference",
           "title": "Who goes first on a read-write lock",
-          "prompt": "Compare preferring readers with preferring writers: who waits when a writer arrives while readers hold the lock, who can starve under each (the writer under readers-first, readers under a stream of writers), and what each costs in read throughput.",
+          "prompt": "Compare preferring readers, preferring writers and arrival order: who waits when a writer arrives while readers hold the lock, who can starve under each (the writer under readers-first, readers under a stream of writers, no one under fair), and what each costs in read throughput.",
           "members": [
             {"function": "readers_first_lock", "label": "Readers first", "approach": "RWLockRead lets a new reader in whenever only readers hold the lock, so reads never wait on a waiting writer.", "when": "Reads vastly outnumber writes and a late write is acceptable; a steady stream of readers can starve the writer."},
-            {"file": "threads-starvation-fix", "function": "writers_first_lock", "label": "Writers first", "approach": "RWLockWrite stops new readers once a writer waits; the readers inside finish, the writer writes, then reading resumes.", "when": "Writes must not be delayed indefinitely; a steady stream of writers can starve the readers instead."}
+            {"file": "threads-starvation-fix", "function": "writers_first_lock", "label": "Writers first", "approach": "RWLockWrite stops new readers once a writer waits; the readers inside finish, the writer writes, then reading resumes.", "when": "Writes must not be delayed indefinitely; a steady stream of writers can starve the readers instead."},
+            {"file": "threads-starvation-fair", "function": "fair_lock", "label": "Fair (arrival order)", "approach": "RWLockFair lets threads in in the order they arrive: a reader that came before a waiting writer goes first, one that came after waits behind it.", "when": "Neither side may starve; it gives up some read concurrency, since a waiting writer splits the readers into batches."}
           ]
         }
       ],
       "locations": [
-        {"line": 1, "scene": "starvation", "step": "run", "label": "Starvation: readers keep a writer out"}
+        {"line": 1, "scene": "starvation", "step": "readers-first", "label": "Readers first: the writer starves"}
       ]
     },
     {
@@ -1047,7 +1048,145 @@
         "caption": "A waiting writer closes the door to new readers."
       },
       "locations": [
-        {"line": 1, "scene": "starvation-fix", "step": "run", "label": "Fix: writers first"}
+        {"line": 1, "scene": "starvation", "step": "writers-first", "label": "Writers first: a waiting writer goes next"}
+      ]
+    },
+    {
+      "id": "threads-starvation-fair",
+      "path": "threads/starvation_fair.py",
+      "language": "python",
+      "source": "from readerwriterlock import rwlock\n\ndef fair_lock():\n    # fair: threads get in in the order they arrive, so no one starves\n    return rwlock.RWLockFair()\n\nrw = fair_lock()\n\ndef reader():\n    rlock = rw.gen_rlock()\n    for _ in range(3):\n        rlock.acquire()\n        read_resource()\n        rlock.release()\n\ndef writer():\n    wlock = rw.gen_wlock()\n    wlock.acquire()\n    write_resource()\n    wlock.release()",
+      "structure": {
+        "title": "Fair: in the order they arrive",
+        "items": [
+          {
+            "kind": "table",
+            "id": "fifo",
+            "label": "arrivals R1, W1, R2, W2: each waits only for those before it",
+            "columns": ["time", "R1", "R2", "W1", "W2"],
+            "rows": [
+              {
+                "id": "r0",
+                "cells": ["t1", "reading", "·", "waits", "·"]
+              },
+              {
+                "id": "r1",
+                "cells": ["t2", "reading", "waits (W1 first)", "waits", "waits"]
+              },
+              {
+                "id": "r2",
+                "cells": ["t3", "·", "waits", "writes", "waits"],
+                "tone": "good"
+              },
+              {
+                "id": "r3",
+                "cells": ["t4", "waits (W2 first)", "reading", "done", "waits (R2 first)"],
+                "tone": "good"
+              },
+              {
+                "id": "r4",
+                "cells": ["t5", "waits", "·", "done", "writes"],
+                "tone": "good"
+              },
+              {
+                "id": "r5",
+                "cells": ["t6", "reading", "reading", "done", "done"]
+              }
+            ]
+          }
+        ],
+        "caption": "Each thread waits only for those that arrived before it: no one is passed over, so no one starves."
+      },
+      "recipe": {
+        "title": "reader / writer: in arrival order",
+        "layout": "column",
+        "gap": "md",
+        "align": "center",
+        "items": [
+          {
+            "kind": "group",
+            "id": "part0",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "reader",
+            "items": [
+              {
+                "kind": "group",
+                "id": "loop1",
+                "layout": "column",
+                "gap": "sm",
+                "align": "center",
+                "frame": true,
+                "title": "↻ 3 times",
+                "items": [
+                  {"kind": "box", "id": "s2", "title": "Acquire read", "text": "rlock.acquire()", "shape": "rect"},
+                  {"kind": "box", "id": "s3", "title": "Read", "text": "read_resource()", "shape": "rect"},
+                  {"kind": "box", "id": "s4", "title": "Release read", "text": "rlock.release()", "shape": "rect"}
+                ]
+              },
+              {"kind": "box", "id": "s5", "title": "Return", "shape": "rect", "tone": "good"}
+            ]
+          },
+          {
+            "kind": "group",
+            "id": "part6",
+            "layout": "column",
+            "gap": "sm",
+            "align": "center",
+            "frame": true,
+            "title": "writer",
+            "items": [
+              {"kind": "box", "id": "s7", "title": "Acquire write", "text": "wlock.acquire()  · waits until no one reads or writes", "shape": "rect", "tone": "accent"},
+              {"kind": "box", "id": "s8", "title": "Write", "text": "write_resource()", "shape": "rect"},
+              {"kind": "box", "id": "s9", "title": "Release write", "text": "wlock.release()", "shape": "rect"},
+              {"kind": "box", "id": "s10", "title": "Return", "shape": "rect", "tone": "good"}
+            ]
+          }
+        ],
+        "links": [
+          {
+            "from": ["s2"],
+            "to": ["s3"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s3"],
+            "to": ["s4"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["loop1"],
+            "to": ["s5"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s7"],
+            "to": ["s8"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s8"],
+            "to": ["s9"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          },
+          {
+            "from": ["s9"],
+            "to": ["s10"],
+            "fromSide": "bottom",
+            "toSide": "top"
+          }
+        ],
+        "caption": "First come, first served: readers in a batch between writers."
+      },
+      "locations": [
+        {"line": 1, "scene": "starvation", "step": "fair", "label": "Fair: in the order they arrive"}
       ]
     },
     {
@@ -7149,7 +7288,7 @@
       "id": "rwlock",
       "title": "8. Read-write lock: readers share, a writer waits",
       "description": "On two cores R1 and R2 read at the same time under the read lock. W needs the lock alone: it blocks until both have stopped reading.",
-      "markdown": "# 8. Read-write lock: readers share, a writer waits\n\nOn two cores R1 and R2 read at the same time under the read lock. W needs the lock alone: it blocks until both have stopped reading.\n\n**Concepts:** read-write locks, parallelism\n\nOpen the **Execution** tab of the Code panel: each thread has its own tree, coloured as its lane in the timeline below them. Play or drag the slider; click a lane to jump to that frame.\n\n**Next:** 9. Starvation: readers keep a writer out.",
+      "markdown": "# 8. Read-write lock: readers share, a writer waits\n\nOn two cores R1 and R2 read at the same time under the read lock. W needs the lock alone: it blocks until both have stopped reading.\n\n**Concepts:** read-write locks, parallelism\n\nOpen the **Execution** tab of the Code panel: each thread has its own tree, coloured as its lane in the timeline below them. Play or drag the slider; click a lane to jump to that frame.\n\n**Next:** 9. Starvation: who goes first on a read-write lock.",
       "prompt": "Ask why readers may share (nothing changes while they read) and why the writer must wait for all of them. Point out the frames where both readers run in parallel.",
       "range": [
         [-6, 6],
@@ -7476,10 +7615,10 @@
     },
     {
       "id": "starvation",
-      "title": "9. Starvation: readers keep a writer out",
-      "description": "The readers take turns so that one of them always holds the read lock. W is ready the whole time, but the lock is never free: it starves until the readers stop.",
-      "markdown": "# 9. Starvation: readers keep a writer out\n\nThe readers take turns so that one of them always holds the read lock. W is ready the whole time, but the lock is never free: it starves until the readers stop.\n\n**Concepts:** starvation, read-write locks\n\nOpen the **Execution** tab of the Code panel: each thread has its own tree, coloured as its lane in the timeline below them. Play or drag the slider; click a lane to jump to that frame.\n\n**Next:** 10. Fix: writers first.",
-      "prompt": "Have the learner find how long W waits on its lane. Ask why each reader is allowed in (readers may share) and why that is unfair to W.",
+      "title": "9. Starvation: who goes first on a read-write lock",
+      "description": "The same readers and writer under three locks. Readers first: the readers overlap and W starves. Writers first: a waiting W closes the door to new readers. Fair: everyone gets in in the order they arrive.",
+      "markdown": "# 9. Starvation: who goes first on a read-write lock\n\nThe same readers and writer under three locks. Readers first: the readers overlap and W starves. Writers first: a waiting W closes the door to new readers. Fair: everyone gets in in the order they arrive.\n\n1. **Readers first: the writer starves.** The readers take turns so that one of them always holds the read lock. W is ready the whole time, but the lock is never free: it starves until the readers stop.\n2. **Writers first: a waiting writer goes next.** The lock now prefers writers: once W waits, a new reader queues behind it. As soon as the current readers leave, W gets in.\n3. **Fair: in the order they arrive.** R1 reads; W1 arrives, then R2, then W2. R2 waits behind W1 although only a reader holds the lock, W2 waits for R2, and R1, back for more, waits behind W2: each gets in in the order it arrived.\n\n**Concepts:** starvation, read-write locks, fairness\n\nOpen the **Execution** tab of the Code panel: each thread has its own tree, coloured as its lane in the timeline below them. Play or drag the slider; click a lane to jump to that frame.\n\n**Next:** 10. Busy waiting: the consumer spins.",
+      "prompt": "Walk the three steps in order and have the learner compare how long W waits on its lane under each lock. Ask who could starve under writers first, and what the fair lock gives up.",
       "range": [
         [-6, 6],
         [-4, 4],
@@ -7489,34 +7628,9 @@
         "position": [0, 0, 9],
         "target": [0, 0, 0]
       },
-      "elements": [
-        {
-          "id": "running",
-          "type": "expression_label",
-          "position": [-4.5, 3.2, 0],
-          "textExpr": "concat('running: ', dataTable('trace', frame, 'running'))"
-        },
-        {
-          "id": "state-R1",
-          "type": "expression_label",
-          "position": [3.5, 3.2, 0],
-          "textExpr": "concat('R1: ', dataTable('trace', frame, 'threads').R1.state)"
-        },
-        {
-          "id": "state-R2",
-          "type": "expression_label",
-          "position": [3.5, 2.4000000000000004, 0],
-          "textExpr": "concat('R2: ', dataTable('trace', frame, 'threads').R2.state)"
-        },
-        {
-          "id": "state-W",
-          "type": "expression_label",
-          "position": [3.5, 1.6, 0],
-          "textExpr": "concat('W: ', dataTable('trace', frame, 'threads').W.state)"
-        }
-      ],
+      "elements": [],
       "data": {
-        "trace": [
+        "trace_readers_first": [
           {
             "thread": "R1",
             "line": 11,
@@ -8077,7 +8191,7 @@
             "sync": {
               "rw": {"kind": "rwlock", "owner": "W", "holders": [], "waiters": []}
             },
-            "message": "W finally writes.",
+            "message": "W writes.",
             "event": null,
             "running": "W"
           },
@@ -8099,66 +8213,8 @@
             ],
             "running": "—"
           }
-        ]
-      },
-      "stepPlayback": {"slider": "frame", "intervalMs": 1100},
-      "steps": [
-        {
-          "id": "run",
-          "title": "Starvation: readers keep a writer out",
-          "description": "The readers take turns so that one of them always holds the read lock. W is ready the whole time, but the lock is never free: it starves until the readers stop.",
-          "descriptionExpr": "dataTable('trace', frame, 'message')",
-          "prompt": "Have the learner find how long W waits on its lane. Ask why each reader is allowed in (readers may share) and why that is unfair to W.",
-          "sliders": [
-            {"id": "frame", "label": "Execution state", "min": 0, "max": 28, "step": 1, "default": 0, "reset": true}
-          ],
-          "codeRef": {"file": "threads-starvation", "lineExpr": "dataTable('trace', frame, 'line')"}
-        }
-      ]
-    },
-    {
-      "id": "starvation-fix",
-      "title": "10. Fix: writers first",
-      "description": "The lock now prefers writers: once W waits, a new reader queues behind it. As soon as the current readers leave, W gets in.",
-      "markdown": "# 10. Fix: writers first\n\nThe lock now prefers writers: once W waits, a new reader queues behind it. As soon as the current readers leave, W gets in.\n\n**Concepts:** starvation, read-write locks, fairness\n\nOpen the **Execution** tab of the Code panel: each thread has its own tree, coloured as its lane in the timeline below them. Play or drag the slider; click a lane to jump to that frame.\n\n**Next:** 11. Busy waiting: the consumer spins.",
-      "prompt": "Show the frame where R1 is refused although only readers hold the lock: a writer is waiting. Ask what this costs the readers, and how a fair (FIFO) lock would behave.",
-      "range": [
-        [-6, 6],
-        [-4, 4],
-        [-1, 1]
-      ],
-      "camera": {
-        "position": [0, 0, 9],
-        "target": [0, 0, 0]
-      },
-      "elements": [
-        {
-          "id": "running",
-          "type": "expression_label",
-          "position": [-4.5, 3.2, 0],
-          "textExpr": "concat('running: ', dataTable('trace', frame, 'running'))"
-        },
-        {
-          "id": "state-R1",
-          "type": "expression_label",
-          "position": [3.5, 3.2, 0],
-          "textExpr": "concat('R1: ', dataTable('trace', frame, 'threads').R1.state)"
-        },
-        {
-          "id": "state-R2",
-          "type": "expression_label",
-          "position": [3.5, 2.4000000000000004, 0],
-          "textExpr": "concat('R2: ', dataTable('trace', frame, 'threads').R2.state)"
-        },
-        {
-          "id": "state-W",
-          "type": "expression_label",
-          "position": [3.5, 1.6, 0],
-          "textExpr": "concat('W: ', dataTable('trace', frame, 'threads').W.state)"
-        }
-      ],
-      "data": {
-        "trace": [
+        ],
+        "trace_writers_first": [
           {
             "thread": "R1",
             "line": 11,
@@ -8388,7 +8444,7 @@
             "sync": {
               "rw": {"kind": "rwlock", "owner": "W", "holders": [], "waiters": []}
             },
-            "message": "W finally writes.",
+            "message": "W writes.",
             "event": null,
             "running": "W"
           },
@@ -8718,28 +8774,865 @@
             ],
             "running": "—"
           }
+        ],
+        "trace_fair": [
+          {
+            "thread": "R1",
+            "line": 11,
+            "threads": {
+              "R1": {"state": "running", "vars": {}},
+              "R2": {"state": "runnable", "vars": {}},
+              "W1": {"state": "runnable", "vars": {}},
+              "W2": {"state": "runnable", "vars": {}}
+            },
+            "sync": {
+              "rw": {"kind": "rwlock", "owner": null, "holders": [], "waiters": []}
+            },
+            "message": "R1 runs line 11.",
+            "event": null,
+            "running": "R1"
+          },
+          {
+            "thread": "R1",
+            "line": 12,
+            "threads": {
+              "R1": {"state": "running", "vars": {}},
+              "R2": {"state": "runnable", "vars": {}},
+              "W1": {"state": "runnable", "vars": {}},
+              "W2": {"state": "runnable", "vars": {}}
+            },
+            "sync": {
+              "rw": {
+                "kind": "rwlock",
+                "owner": null,
+                "holders": ["R1"],
+                "waiters": []
+              }
+            },
+            "message": "R1 reads under rw (1 reading).",
+            "event": [
+              {"kind": "acquire", "thread": "R1", "object": "rw", "text": "R1 reads under rw (1 reading)"}
+            ],
+            "running": "R1"
+          },
+          {
+            "thread": "W1",
+            "line": 18,
+            "threads": {
+              "R1": {"state": "runnable", "reason": "time slice over", "vars": {}},
+              "R2": {"state": "runnable", "vars": {}},
+              "W1": {"state": "blocked", "reason": "R1 is reading", "on": "rw", "vars": {}},
+              "W2": {"state": "runnable", "vars": {}}
+            },
+            "sync": {
+              "rw": {
+                "kind": "rwlock",
+                "owner": null,
+                "holders": ["R1"],
+                "waiters": ["W1"]
+              }
+            },
+            "message": "W1 blocks: R1 is reading.",
+            "event": [
+              {"kind": "block", "thread": "W1", "object": "rw", "text": "W1 blocks: R1 is reading"}
+            ],
+            "running": "—"
+          },
+          {
+            "thread": "R2",
+            "line": 11,
+            "threads": {
+              "R1": {"state": "runnable", "reason": "time slice over", "vars": {}},
+              "R2": {"state": "running", "vars": {}},
+              "W1": {"state": "blocked", "reason": "R1 is reading", "on": "rw", "vars": {}},
+              "W2": {"state": "runnable", "vars": {}}
+            },
+            "sync": {
+              "rw": {
+                "kind": "rwlock",
+                "owner": null,
+                "holders": ["R1"],
+                "waiters": ["W1"]
+              }
+            },
+            "message": "R2 runs line 11.",
+            "event": null,
+            "running": "R2"
+          },
+          {
+            "thread": "R2",
+            "line": 12,
+            "threads": {
+              "R1": {"state": "runnable", "reason": "time slice over", "vars": {}},
+              "R2": {"state": "blocked", "reason": "W1 came first", "on": "rw", "vars": {}},
+              "W1": {"state": "blocked", "reason": "R1 is reading", "on": "rw", "vars": {}},
+              "W2": {"state": "runnable", "vars": {}}
+            },
+            "sync": {
+              "rw": {
+                "kind": "rwlock",
+                "owner": null,
+                "holders": ["R1"],
+                "waiters": ["W1", "R2"]
+              }
+            },
+            "message": "R2 blocks: W1 came first.",
+            "event": [
+              {"kind": "block", "thread": "R2", "object": "rw", "text": "R2 blocks: W1 came first"}
+            ],
+            "running": "—"
+          },
+          {
+            "thread": "W2",
+            "line": 18,
+            "threads": {
+              "R1": {"state": "runnable", "reason": "time slice over", "vars": {}},
+              "R2": {"state": "blocked", "reason": "W1 came first", "on": "rw", "vars": {}},
+              "W1": {"state": "blocked", "reason": "R1 is reading", "on": "rw", "vars": {}},
+              "W2": {"state": "blocked", "reason": "R1 is reading", "on": "rw", "vars": {}}
+            },
+            "sync": {
+              "rw": {
+                "kind": "rwlock",
+                "owner": null,
+                "holders": ["R1"],
+                "waiters": ["W1", "R2", "W2"]
+              }
+            },
+            "message": "W2 blocks: R1 is reading.",
+            "event": [
+              {"kind": "block", "thread": "W2", "object": "rw", "text": "W2 blocks: R1 is reading"}
+            ],
+            "running": "—"
+          },
+          {
+            "thread": "R1",
+            "line": 13,
+            "threads": {
+              "R1": {"state": "running", "vars": {}},
+              "R2": {"state": "blocked", "reason": "W1 came first", "on": "rw", "vars": {}},
+              "W1": {"state": "blocked", "reason": "R1 is reading", "on": "rw", "vars": {}},
+              "W2": {"state": "blocked", "reason": "R1 is reading", "on": "rw", "vars": {}}
+            },
+            "sync": {
+              "rw": {
+                "kind": "rwlock",
+                "owner": null,
+                "holders": ["R1"],
+                "waiters": ["W1", "R2", "W2"]
+              }
+            },
+            "message": "R1 runs line 13.",
+            "event": null,
+            "running": "R1"
+          },
+          {
+            "thread": "R1",
+            "line": 14,
+            "threads": {
+              "R1": {"state": "running", "vars": {}},
+              "R2": {"state": "runnable", "reason": "no one is reading rw", "vars": {}},
+              "W1": {"state": "runnable", "reason": "no one is reading rw", "vars": {}},
+              "W2": {"state": "runnable", "reason": "no one is reading rw", "vars": {}}
+            },
+            "sync": {
+              "rw": {"kind": "rwlock", "owner": null, "holders": [], "waiters": []}
+            },
+            "message": "R1 stops reading (0 reading). W1 wakes: no one is reading rw. R2 wakes: no one is reading rw. W2 wakes: no one is reading rw.",
+            "event": [
+              {"kind": "release", "thread": "R1", "object": "rw", "text": "R1 stops reading (0 reading)"},
+              {"kind": "wake", "thread": "W1", "object": "rw", "text": "W1 wakes: no one is reading rw"},
+              {"kind": "wake", "thread": "R2", "object": "rw", "text": "R2 wakes: no one is reading rw"},
+              {"kind": "wake", "thread": "W2", "object": "rw", "text": "W2 wakes: no one is reading rw"}
+            ],
+            "running": "R1"
+          },
+          {
+            "thread": "W1",
+            "line": 18,
+            "threads": {
+              "R1": {"state": "runnable", "reason": "time slice over", "vars": {}},
+              "R2": {"state": "runnable", "reason": "no one is reading rw", "vars": {}},
+              "W1": {"state": "running", "vars": {}},
+              "W2": {"state": "runnable", "reason": "no one is reading rw", "vars": {}}
+            },
+            "sync": {
+              "rw": {"kind": "rwlock", "owner": "W1", "holders": [], "waiters": []}
+            },
+            "message": "W1 writes under rw.",
+            "event": [
+              {"kind": "acquire", "thread": "W1", "object": "rw", "text": "W1 writes under rw"}
+            ],
+            "running": "W1"
+          },
+          {
+            "thread": "W1",
+            "line": 19,
+            "threads": {
+              "R1": {"state": "runnable", "reason": "time slice over", "vars": {}},
+              "R2": {"state": "runnable", "reason": "no one is reading rw", "vars": {}},
+              "W1": {"state": "running", "vars": {}},
+              "W2": {"state": "runnable", "reason": "no one is reading rw", "vars": {}}
+            },
+            "sync": {
+              "rw": {"kind": "rwlock", "owner": "W1", "holders": [], "waiters": []}
+            },
+            "message": "W1 writes.",
+            "event": null,
+            "running": "W1"
+          },
+          {
+            "thread": "W1",
+            "line": 20,
+            "threads": {
+              "R1": {"state": "runnable", "reason": "time slice over", "vars": {}},
+              "R2": {"state": "runnable", "reason": "no one is reading rw", "vars": {}},
+              "W1": {"state": "done", "reason": "finished", "vars": {}},
+              "W2": {"state": "runnable", "reason": "no one is reading rw", "vars": {}}
+            },
+            "sync": {
+              "rw": {"kind": "rwlock", "owner": null, "holders": [], "waiters": []}
+            },
+            "message": "W1 stops writing. W1 finishes.",
+            "event": [
+              {"kind": "release", "thread": "W1", "object": "rw", "text": "W1 stops writing"},
+              {"kind": "exit", "thread": "W1", "text": "W1 finishes"}
+            ],
+            "running": "—"
+          },
+          {
+            "thread": "R2",
+            "line": 12,
+            "threads": {
+              "R1": {"state": "runnable", "reason": "time slice over", "vars": {}},
+              "R2": {"state": "running", "vars": {}},
+              "W1": {"state": "done", "reason": "finished", "vars": {}},
+              "W2": {"state": "runnable", "reason": "no one is reading rw", "vars": {}}
+            },
+            "sync": {
+              "rw": {
+                "kind": "rwlock",
+                "owner": null,
+                "holders": ["R2"],
+                "waiters": []
+              }
+            },
+            "message": "R2 reads under rw (1 reading).",
+            "event": [
+              {"kind": "acquire", "thread": "R2", "object": "rw", "text": "R2 reads under rw (1 reading)"}
+            ],
+            "running": "R2"
+          },
+          {
+            "thread": "R2",
+            "line": 13,
+            "threads": {
+              "R1": {"state": "runnable", "reason": "time slice over", "vars": {}},
+              "R2": {"state": "running", "vars": {}},
+              "W1": {"state": "done", "reason": "finished", "vars": {}},
+              "W2": {"state": "runnable", "reason": "no one is reading rw", "vars": {}}
+            },
+            "sync": {
+              "rw": {
+                "kind": "rwlock",
+                "owner": null,
+                "holders": ["R2"],
+                "waiters": []
+              }
+            },
+            "message": "R2 runs line 13.",
+            "event": null,
+            "running": "R2"
+          },
+          {
+            "thread": "W2",
+            "line": 18,
+            "threads": {
+              "R1": {"state": "runnable", "reason": "time slice over", "vars": {}},
+              "R2": {"state": "runnable", "reason": "time slice over", "vars": {}},
+              "W1": {"state": "done", "reason": "finished", "vars": {}},
+              "W2": {"state": "blocked", "reason": "R2 is reading", "on": "rw", "vars": {}}
+            },
+            "sync": {
+              "rw": {
+                "kind": "rwlock",
+                "owner": null,
+                "holders": ["R2"],
+                "waiters": ["W2"]
+              }
+            },
+            "message": "W2 blocks: R2 is reading.",
+            "event": [
+              {"kind": "block", "thread": "W2", "object": "rw", "text": "W2 blocks: R2 is reading"}
+            ],
+            "running": "—"
+          },
+          {
+            "thread": "R1",
+            "line": 11,
+            "threads": {
+              "R1": {"state": "running", "vars": {}},
+              "R2": {"state": "runnable", "reason": "time slice over", "vars": {}},
+              "W1": {"state": "done", "reason": "finished", "vars": {}},
+              "W2": {"state": "blocked", "reason": "R2 is reading", "on": "rw", "vars": {}}
+            },
+            "sync": {
+              "rw": {
+                "kind": "rwlock",
+                "owner": null,
+                "holders": ["R2"],
+                "waiters": ["W2"]
+              }
+            },
+            "message": "R1 runs line 11.",
+            "event": null,
+            "running": "R1"
+          },
+          {
+            "thread": "R1",
+            "line": 12,
+            "threads": {
+              "R1": {"state": "blocked", "reason": "W2 came first", "on": "rw", "vars": {}},
+              "R2": {"state": "runnable", "reason": "time slice over", "vars": {}},
+              "W1": {"state": "done", "reason": "finished", "vars": {}},
+              "W2": {"state": "blocked", "reason": "R2 is reading", "on": "rw", "vars": {}}
+            },
+            "sync": {
+              "rw": {
+                "kind": "rwlock",
+                "owner": null,
+                "holders": ["R2"],
+                "waiters": ["W2", "R1"]
+              }
+            },
+            "message": "R1 blocks: W2 came first.",
+            "event": [
+              {"kind": "block", "thread": "R1", "object": "rw", "text": "R1 blocks: W2 came first"}
+            ],
+            "running": "—"
+          },
+          {
+            "thread": "R2",
+            "line": 14,
+            "threads": {
+              "R1": {"state": "runnable", "reason": "no one is reading rw", "vars": {}},
+              "R2": {"state": "running", "vars": {}},
+              "W1": {"state": "done", "reason": "finished", "vars": {}},
+              "W2": {"state": "runnable", "reason": "no one is reading rw", "vars": {}}
+            },
+            "sync": {
+              "rw": {"kind": "rwlock", "owner": null, "holders": [], "waiters": []}
+            },
+            "message": "R2 stops reading (0 reading). W2 wakes: no one is reading rw. R1 wakes: no one is reading rw.",
+            "event": [
+              {"kind": "release", "thread": "R2", "object": "rw", "text": "R2 stops reading (0 reading)"},
+              {"kind": "wake", "thread": "W2", "object": "rw", "text": "W2 wakes: no one is reading rw"},
+              {"kind": "wake", "thread": "R1", "object": "rw", "text": "R1 wakes: no one is reading rw"}
+            ],
+            "running": "R2"
+          },
+          {
+            "thread": "R2",
+            "line": 11,
+            "threads": {
+              "R1": {"state": "runnable", "reason": "no one is reading rw", "vars": {}},
+              "R2": {"state": "running", "vars": {}},
+              "W1": {"state": "done", "reason": "finished", "vars": {}},
+              "W2": {"state": "runnable", "reason": "no one is reading rw", "vars": {}}
+            },
+            "sync": {
+              "rw": {"kind": "rwlock", "owner": null, "holders": [], "waiters": []}
+            },
+            "message": "R2 runs line 11.",
+            "event": null,
+            "running": "R2"
+          },
+          {
+            "thread": "W2",
+            "line": 18,
+            "threads": {
+              "R1": {"state": "runnable", "reason": "no one is reading rw", "vars": {}},
+              "R2": {"state": "runnable", "reason": "time slice over", "vars": {}},
+              "W1": {"state": "done", "reason": "finished", "vars": {}},
+              "W2": {"state": "running", "vars": {}}
+            },
+            "sync": {
+              "rw": {"kind": "rwlock", "owner": "W2", "holders": [], "waiters": []}
+            },
+            "message": "W2 writes under rw.",
+            "event": [
+              {"kind": "acquire", "thread": "W2", "object": "rw", "text": "W2 writes under rw"}
+            ],
+            "running": "W2"
+          },
+          {
+            "thread": "W2",
+            "line": 19,
+            "threads": {
+              "R1": {"state": "runnable", "reason": "no one is reading rw", "vars": {}},
+              "R2": {"state": "runnable", "reason": "time slice over", "vars": {}},
+              "W1": {"state": "done", "reason": "finished", "vars": {}},
+              "W2": {"state": "running", "vars": {}}
+            },
+            "sync": {
+              "rw": {"kind": "rwlock", "owner": "W2", "holders": [], "waiters": []}
+            },
+            "message": "W2 writes.",
+            "event": null,
+            "running": "W2"
+          },
+          {
+            "thread": "W2",
+            "line": 20,
+            "threads": {
+              "R1": {"state": "runnable", "reason": "no one is reading rw", "vars": {}},
+              "R2": {"state": "runnable", "reason": "time slice over", "vars": {}},
+              "W1": {"state": "done", "reason": "finished", "vars": {}},
+              "W2": {"state": "done", "reason": "finished", "vars": {}}
+            },
+            "sync": {
+              "rw": {"kind": "rwlock", "owner": null, "holders": [], "waiters": []}
+            },
+            "message": "W2 stops writing. W2 finishes.",
+            "event": [
+              {"kind": "release", "thread": "W2", "object": "rw", "text": "W2 stops writing"},
+              {"kind": "exit", "thread": "W2", "text": "W2 finishes"}
+            ],
+            "running": "—"
+          },
+          {
+            "thread": "R1",
+            "line": 12,
+            "threads": {
+              "R1": {"state": "running", "vars": {}},
+              "R2": {"state": "runnable", "reason": "time slice over", "vars": {}},
+              "W1": {"state": "done", "reason": "finished", "vars": {}},
+              "W2": {"state": "done", "reason": "finished", "vars": {}}
+            },
+            "sync": {
+              "rw": {
+                "kind": "rwlock",
+                "owner": null,
+                "holders": ["R1"],
+                "waiters": []
+              }
+            },
+            "message": "R1 reads under rw (1 reading).",
+            "event": [
+              {"kind": "acquire", "thread": "R1", "object": "rw", "text": "R1 reads under rw (1 reading)"}
+            ],
+            "running": "R1"
+          },
+          {
+            "thread": "R1",
+            "line": 13,
+            "threads": {
+              "R1": {"state": "running", "vars": {}},
+              "R2": {"state": "runnable", "reason": "time slice over", "vars": {}},
+              "W1": {"state": "done", "reason": "finished", "vars": {}},
+              "W2": {"state": "done", "reason": "finished", "vars": {}}
+            },
+            "sync": {
+              "rw": {
+                "kind": "rwlock",
+                "owner": null,
+                "holders": ["R1"],
+                "waiters": []
+              }
+            },
+            "message": "R1 runs line 13.",
+            "event": null,
+            "running": "R1"
+          },
+          {
+            "thread": "R2",
+            "line": 12,
+            "threads": {
+              "R1": {"state": "runnable", "reason": "time slice over", "vars": {}},
+              "R2": {"state": "running", "vars": {}},
+              "W1": {"state": "done", "reason": "finished", "vars": {}},
+              "W2": {"state": "done", "reason": "finished", "vars": {}}
+            },
+            "sync": {
+              "rw": {
+                "kind": "rwlock",
+                "owner": null,
+                "holders": ["R1", "R2"],
+                "waiters": []
+              }
+            },
+            "message": "R2 reads under rw (2 reading).",
+            "event": [
+              {"kind": "acquire", "thread": "R2", "object": "rw", "text": "R2 reads under rw (2 reading)"}
+            ],
+            "running": "R2"
+          },
+          {
+            "thread": "R2",
+            "line": 13,
+            "threads": {
+              "R1": {"state": "runnable", "reason": "time slice over", "vars": {}},
+              "R2": {"state": "running", "vars": {}},
+              "W1": {"state": "done", "reason": "finished", "vars": {}},
+              "W2": {"state": "done", "reason": "finished", "vars": {}}
+            },
+            "sync": {
+              "rw": {
+                "kind": "rwlock",
+                "owner": null,
+                "holders": ["R1", "R2"],
+                "waiters": []
+              }
+            },
+            "message": "R2 runs line 13.",
+            "event": null,
+            "running": "R2"
+          },
+          {
+            "thread": "R1",
+            "line": 14,
+            "threads": {
+              "R1": {"state": "running", "vars": {}},
+              "R2": {"state": "runnable", "reason": "time slice over", "vars": {}},
+              "W1": {"state": "done", "reason": "finished", "vars": {}},
+              "W2": {"state": "done", "reason": "finished", "vars": {}}
+            },
+            "sync": {
+              "rw": {
+                "kind": "rwlock",
+                "owner": null,
+                "holders": ["R2"],
+                "waiters": []
+              }
+            },
+            "message": "R1 stops reading (1 reading).",
+            "event": [
+              {"kind": "release", "thread": "R1", "object": "rw", "text": "R1 stops reading (1 reading)"}
+            ],
+            "running": "R1"
+          },
+          {
+            "thread": "R1",
+            "line": 11,
+            "threads": {
+              "R1": {"state": "running", "vars": {}},
+              "R2": {"state": "runnable", "reason": "time slice over", "vars": {}},
+              "W1": {"state": "done", "reason": "finished", "vars": {}},
+              "W2": {"state": "done", "reason": "finished", "vars": {}}
+            },
+            "sync": {
+              "rw": {
+                "kind": "rwlock",
+                "owner": null,
+                "holders": ["R2"],
+                "waiters": []
+              }
+            },
+            "message": "R1 runs line 11.",
+            "event": null,
+            "running": "R1"
+          },
+          {
+            "thread": "R2",
+            "line": 14,
+            "threads": {
+              "R1": {"state": "runnable", "reason": "time slice over", "vars": {}},
+              "R2": {"state": "running", "vars": {}},
+              "W1": {"state": "done", "reason": "finished", "vars": {}},
+              "W2": {"state": "done", "reason": "finished", "vars": {}}
+            },
+            "sync": {
+              "rw": {"kind": "rwlock", "owner": null, "holders": [], "waiters": []}
+            },
+            "message": "R2 stops reading (0 reading).",
+            "event": [
+              {"kind": "release", "thread": "R2", "object": "rw", "text": "R2 stops reading (0 reading)"}
+            ],
+            "running": "R2"
+          },
+          {
+            "thread": "R2",
+            "line": 11,
+            "threads": {
+              "R1": {"state": "runnable", "reason": "time slice over", "vars": {}},
+              "R2": {"state": "running", "vars": {}},
+              "W1": {"state": "done", "reason": "finished", "vars": {}},
+              "W2": {"state": "done", "reason": "finished", "vars": {}}
+            },
+            "sync": {
+              "rw": {"kind": "rwlock", "owner": null, "holders": [], "waiters": []}
+            },
+            "message": "R2 runs line 11.",
+            "event": null,
+            "running": "R2"
+          },
+          {
+            "thread": "R1",
+            "line": 12,
+            "threads": {
+              "R1": {"state": "running", "vars": {}},
+              "R2": {"state": "runnable", "reason": "time slice over", "vars": {}},
+              "W1": {"state": "done", "reason": "finished", "vars": {}},
+              "W2": {"state": "done", "reason": "finished", "vars": {}}
+            },
+            "sync": {
+              "rw": {
+                "kind": "rwlock",
+                "owner": null,
+                "holders": ["R1"],
+                "waiters": []
+              }
+            },
+            "message": "R1 reads under rw (1 reading).",
+            "event": [
+              {"kind": "acquire", "thread": "R1", "object": "rw", "text": "R1 reads under rw (1 reading)"}
+            ],
+            "running": "R1"
+          },
+          {
+            "thread": "R1",
+            "line": 13,
+            "threads": {
+              "R1": {"state": "running", "vars": {}},
+              "R2": {"state": "runnable", "reason": "time slice over", "vars": {}},
+              "W1": {"state": "done", "reason": "finished", "vars": {}},
+              "W2": {"state": "done", "reason": "finished", "vars": {}}
+            },
+            "sync": {
+              "rw": {
+                "kind": "rwlock",
+                "owner": null,
+                "holders": ["R1"],
+                "waiters": []
+              }
+            },
+            "message": "R1 runs line 13.",
+            "event": null,
+            "running": "R1"
+          },
+          {
+            "thread": "R2",
+            "line": 12,
+            "threads": {
+              "R1": {"state": "runnable", "reason": "time slice over", "vars": {}},
+              "R2": {"state": "running", "vars": {}},
+              "W1": {"state": "done", "reason": "finished", "vars": {}},
+              "W2": {"state": "done", "reason": "finished", "vars": {}}
+            },
+            "sync": {
+              "rw": {
+                "kind": "rwlock",
+                "owner": null,
+                "holders": ["R1", "R2"],
+                "waiters": []
+              }
+            },
+            "message": "R2 reads under rw (2 reading).",
+            "event": [
+              {"kind": "acquire", "thread": "R2", "object": "rw", "text": "R2 reads under rw (2 reading)"}
+            ],
+            "running": "R2"
+          },
+          {
+            "thread": "R2",
+            "line": 13,
+            "threads": {
+              "R1": {"state": "runnable", "reason": "time slice over", "vars": {}},
+              "R2": {"state": "running", "vars": {}},
+              "W1": {"state": "done", "reason": "finished", "vars": {}},
+              "W2": {"state": "done", "reason": "finished", "vars": {}}
+            },
+            "sync": {
+              "rw": {
+                "kind": "rwlock",
+                "owner": null,
+                "holders": ["R1", "R2"],
+                "waiters": []
+              }
+            },
+            "message": "R2 runs line 13.",
+            "event": null,
+            "running": "R2"
+          },
+          {
+            "thread": "R1",
+            "line": 14,
+            "threads": {
+              "R1": {"state": "done", "reason": "finished", "vars": {}},
+              "R2": {"state": "runnable", "reason": "time slice over", "vars": {}},
+              "W1": {"state": "done", "reason": "finished", "vars": {}},
+              "W2": {"state": "done", "reason": "finished", "vars": {}}
+            },
+            "sync": {
+              "rw": {
+                "kind": "rwlock",
+                "owner": null,
+                "holders": ["R2"],
+                "waiters": []
+              }
+            },
+            "message": "R1 stops reading (1 reading). R1 finishes.",
+            "event": [
+              {"kind": "release", "thread": "R1", "object": "rw", "text": "R1 stops reading (1 reading)"},
+              {"kind": "exit", "thread": "R1", "text": "R1 finishes"}
+            ],
+            "running": "—"
+          },
+          {
+            "thread": "R2",
+            "line": 14,
+            "threads": {
+              "R1": {"state": "done", "reason": "finished", "vars": {}},
+              "R2": {"state": "done", "reason": "finished", "vars": {}},
+              "W1": {"state": "done", "reason": "finished", "vars": {}},
+              "W2": {"state": "done", "reason": "finished", "vars": {}}
+            },
+            "sync": {
+              "rw": {"kind": "rwlock", "owner": null, "holders": [], "waiters": []}
+            },
+            "message": "R2 stops reading (0 reading). R2 finishes.",
+            "event": [
+              {"kind": "release", "thread": "R2", "object": "rw", "text": "R2 stops reading (0 reading)"},
+              {"kind": "exit", "thread": "R2", "text": "R2 finishes"}
+            ],
+            "running": "—"
+          }
         ]
       },
       "stepPlayback": {"slider": "frame", "intervalMs": 1100},
       "steps": [
         {
-          "id": "run",
-          "title": "Fix: writers first",
+          "id": "readers-first",
+          "title": "Readers first: the writer starves",
+          "description": "The readers take turns so that one of them always holds the read lock. W is ready the whole time, but the lock is never free: it starves until the readers stop.",
+          "descriptionExpr": "dataTable('trace_readers_first', frame, 'message')",
+          "prompt": "Have the learner find how long W waits on its lane. Ask why each reader is allowed in (readers may share) and why that is unfair to W.",
+          "sliders": [
+            {"id": "frame", "label": "Execution state", "min": 0, "max": 28, "step": 1, "default": 0, "reset": true}
+          ],
+          "codeRef": {"file": "threads-starvation", "lineExpr": "dataTable('trace_readers_first', frame, 'line')"},
+          "add": [
+            {
+              "id": "running",
+              "type": "expression_label",
+              "position": [-4.5, 3.2, 0],
+              "textExpr": "concat('running: ', dataTable('trace_readers_first', frame, 'running'))"
+            },
+            {
+              "id": "state-R1",
+              "type": "expression_label",
+              "position": [3.5, 3.2, 0],
+              "textExpr": "concat('R1: ', dataTable('trace_readers_first', frame, 'threads').R1.state)"
+            },
+            {
+              "id": "state-R2",
+              "type": "expression_label",
+              "position": [3.5, 2.4000000000000004, 0],
+              "textExpr": "concat('R2: ', dataTable('trace_readers_first', frame, 'threads').R2.state)"
+            },
+            {
+              "id": "state-W",
+              "type": "expression_label",
+              "position": [3.5, 1.6, 0],
+              "textExpr": "concat('W: ', dataTable('trace_readers_first', frame, 'threads').W.state)"
+            }
+          ]
+        },
+        {
+          "id": "writers-first",
+          "title": "Writers first: a waiting writer goes next",
           "description": "The lock now prefers writers: once W waits, a new reader queues behind it. As soon as the current readers leave, W gets in.",
-          "descriptionExpr": "dataTable('trace', frame, 'message')",
-          "prompt": "Show the frame where R1 is refused although only readers hold the lock: a writer is waiting. Ask what this costs the readers, and how a fair (FIFO) lock would behave.",
+          "descriptionExpr": "dataTable('trace_writers_first', frame, 'message')",
+          "prompt": "Show the frame where R1 is refused although only readers hold the lock: a writer is waiting. Ask what this costs the readers, and what a steady stream of writers would do to them.",
+          "remove": [
+            {"id": "*"},
+            {"type": "slider"}
+          ],
           "sliders": [
             {"id": "frame", "label": "Execution state", "min": 0, "max": 27, "step": 1, "default": 0, "reset": true}
           ],
-          "codeRef": {"file": "threads-starvation-fix", "lineExpr": "dataTable('trace', frame, 'line')"}
+          "codeRef": {"file": "threads-starvation-fix", "lineExpr": "dataTable('trace_writers_first', frame, 'line')"},
+          "add": [
+            {
+              "id": "running",
+              "type": "expression_label",
+              "position": [-4.5, 3.2, 0],
+              "textExpr": "concat('running: ', dataTable('trace_writers_first', frame, 'running'))"
+            },
+            {
+              "id": "state-R1",
+              "type": "expression_label",
+              "position": [3.5, 3.2, 0],
+              "textExpr": "concat('R1: ', dataTable('trace_writers_first', frame, 'threads').R1.state)"
+            },
+            {
+              "id": "state-R2",
+              "type": "expression_label",
+              "position": [3.5, 2.4000000000000004, 0],
+              "textExpr": "concat('R2: ', dataTable('trace_writers_first', frame, 'threads').R2.state)"
+            },
+            {
+              "id": "state-W",
+              "type": "expression_label",
+              "position": [3.5, 1.6, 0],
+              "textExpr": "concat('W: ', dataTable('trace_writers_first', frame, 'threads').W.state)"
+            }
+          ]
+        },
+        {
+          "id": "fair",
+          "title": "Fair: in the order they arrive",
+          "description": "R1 reads; W1 arrives, then R2, then W2. R2 waits behind W1 although only a reader holds the lock, W2 waits for R2, and R1, back for more, waits behind W2: each gets in in the order it arrived.",
+          "descriptionExpr": "dataTable('trace_fair', frame, 'message')",
+          "prompt": "Have the learner find the frame where W2 waits for R2: under writers first, W2 would have gone before R2. Ask what the fair lock costs the readers (they get in in batches, between writers).",
+          "remove": [
+            {"id": "*"},
+            {"type": "slider"}
+          ],
+          "sliders": [
+            {"id": "frame", "label": "Execution state", "min": 0, "max": 34, "step": 1, "default": 0, "reset": true}
+          ],
+          "codeRef": {"file": "threads-starvation-fair", "lineExpr": "dataTable('trace_fair', frame, 'line')"},
+          "add": [
+            {
+              "id": "running",
+              "type": "expression_label",
+              "position": [-4.5, 3.2, 0],
+              "textExpr": "concat('running: ', dataTable('trace_fair', frame, 'running'))"
+            },
+            {
+              "id": "state-R1",
+              "type": "expression_label",
+              "position": [3.5, 3.2, 0],
+              "textExpr": "concat('R1: ', dataTable('trace_fair', frame, 'threads').R1.state)"
+            },
+            {
+              "id": "state-R2",
+              "type": "expression_label",
+              "position": [3.5, 2.4000000000000004, 0],
+              "textExpr": "concat('R2: ', dataTable('trace_fair', frame, 'threads').R2.state)"
+            },
+            {
+              "id": "state-W1",
+              "type": "expression_label",
+              "position": [3.5, 1.6, 0],
+              "textExpr": "concat('W1: ', dataTable('trace_fair', frame, 'threads').W1.state)"
+            },
+            {
+              "id": "state-W2",
+              "type": "expression_label",
+              "position": [3.5, 0.7999999999999998, 0],
+              "textExpr": "concat('W2: ', dataTable('trace_fair', frame, 'threads').W2.state)"
+            }
+          ]
         }
       ]
     },
     {
       "id": "spinning",
-      "title": "11. Busy waiting: the consumer spins",
+      "title": "10. Busy waiting: the consumer spins",
       "description": "C has nothing to do until P produces, yet it keeps the CPU checking an empty list: half the frames are wasted turns of its loop.",
-      "markdown": "# 11. Busy waiting: the consumer spins\n\nC has nothing to do until P produces, yet it keeps the CPU checking an empty list: half the frames are wasted turns of its loop.\n\n**Concepts:** condition variables, busy waiting\n\nOpen the **Execution** tab of the Code panel: each thread has its own tree, coloured as its lane in the timeline below them. Play or drag the slider; click a lane to jump to that frame.\n\n**Next:** 12. Fix: wait and notify.",
+      "markdown": "# 10. Busy waiting: the consumer spins\n\nC has nothing to do until P produces, yet it keeps the CPU checking an empty list: half the frames are wasted turns of its loop.\n\n**Concepts:** condition variables, busy waiting\n\nOpen the **Execution** tab of the Code panel: each thread has its own tree, coloured as its lane in the timeline below them. Play or drag the slider; click a lane to jump to that frame.\n\n**Next:** 11. Fix: wait and notify.",
       "prompt": "Count with the learner how many of C's turns did nothing. Ask how C could sleep until there is something to take, without missing the moment it arrives.",
       "range": [
         [-6, 6],
@@ -9133,9 +10026,9 @@
     },
     {
       "id": "condition",
-      "title": "12. Fix: wait and notify",
+      "title": "11. Fix: wait and notify",
       "description": "C waits on the condition: it gives up the lock and the CPU, and P runs alone. P's notify wakes C, which must take the lock back (it blocks until P releases it) and checks again.",
-      "markdown": "# 12. Fix: wait and notify\n\nC waits on the condition: it gives up the lock and the CPU, and P runs alone. P's notify wakes C, which must take the lock back (it blocks until P releases it) and checks again.\n\n**Concepts:** condition variables, wait/notify, blocking\n\nOpen the **Execution** tab of the Code panel: each thread has its own tree, coloured as its lane in the timeline below them. Play or drag the slider; click a lane to jump to that frame.\n\n**Next:** 13. Deadlock: two locks, opposite orders.",
+      "markdown": "# 11. Fix: wait and notify\n\nC waits on the condition: it gives up the lock and the CPU, and P runs alone. P's notify wakes C, which must take the lock back (it blocks until P releases it) and checks again.\n\n**Concepts:** condition variables, wait/notify, blocking\n\nOpen the **Execution** tab of the Code panel: each thread has its own tree, coloured as its lane in the timeline below them. Play or drag the slider; click a lane to jump to that frame.\n\n**Next:** 12. Deadlock: two locks, opposite orders.",
       "prompt": "Ask why wait must release the lock (or P could never add), why C re-checks in a while loop after waking, and what would happen if P notified before C waited.",
       "range": [
         [-6, 6],
@@ -9667,9 +10560,9 @@
     },
     {
       "id": "deadlock",
-      "title": "13. Deadlock: two locks, opposite orders",
+      "title": "12. Deadlock: two locks, opposite orders",
       "description": "T1 holds a and waits for b; T2 holds b and waits for a. Each waits for the other forever: every lane ends blocked.",
-      "markdown": "# 13. Deadlock: two locks, opposite orders\n\nT1 holds a and waits for b; T2 holds b and waits for a. Each waits for the other forever: every lane ends blocked.\n\n**Concepts:** deadlock\n\nOpen the **Execution** tab of the Code panel: each thread has its own tree, coloured as its lane in the timeline below them. Play or drag the slider; click a lane to jump to that frame.\n\n**Next:** 14. Fix: one lock order.",
+      "markdown": "# 12. Deadlock: two locks, opposite orders\n\nT1 holds a and waits for b; T2 holds b and waits for a. Each waits for the other forever: every lane ends blocked.\n\n**Concepts:** deadlock\n\nOpen the **Execution** tab of the Code panel: each thread has its own tree, coloured as its lane in the timeline below them. Play or drag the slider; click a lane to jump to that frame.\n\n**Next:** 13. Fix: one lock order.",
       "prompt": "At the last frame, have the learner read who holds what and who waits for what, and draw the cycle. Ask which single change breaks it.",
       "range": [
         [-6, 6],
@@ -10065,9 +10958,9 @@
     },
     {
       "id": "deadlock-fix",
-      "title": "14. Fix: one lock order",
+      "title": "13. Fix: one lock order",
       "description": "Both tasks take a before b. T2 blocks on a while T1 holds it, but T1 can always finish and let go: no cycle, no deadlock.",
-      "markdown": "# 14. Fix: one lock order\n\nBoth tasks take a before b. T2 blocks on a while T1 holds it, but T1 can always finish and let go: no cycle, no deadlock.\n\n**Concepts:** deadlock, lock ordering\n\nOpen the **Execution** tab of the Code panel: each thread has its own tree, coloured as its lane in the timeline below them. Play or drag the slider; click a lane to jump to that frame.\n\n**Next:** 15. Livelock: busy, but no progress.",
+      "markdown": "# 13. Fix: one lock order\n\nBoth tasks take a before b. T2 blocks on a while T1 holds it, but T1 can always finish and let go: no cycle, no deadlock.\n\n**Concepts:** deadlock, lock ordering\n\nOpen the **Execution** tab of the Code panel: each thread has its own tree, coloured as its lane in the timeline below them. Play or drag the slider; click a lane to jump to that frame.\n\n**Next:** 14. Livelock: busy, but no progress.",
       "prompt": "Ask why one global order makes a cycle of waits impossible. Compare the last frames with the deadlocked run.",
       "range": [
         [-6, 6],
@@ -10834,9 +11727,9 @@
     },
     {
       "id": "livelock",
-      "title": "15. Livelock: busy, but no progress",
+      "title": "14. Livelock: busy, but no progress",
       "description": "Neither thread is blocked: both run all the time. Each takes its first lock, fails to get the second, politely lets go, and tries again, in step with the other, forever.",
-      "markdown": "# 15. Livelock: busy, but no progress\n\nNeither thread is blocked: both run all the time. Each takes its first lock, fails to get the second, politely lets go, and tries again, in step with the other, forever.\n\n**Concepts:** livelock\n\nOpen the **Execution** tab of the Code panel: each thread has its own tree, coloured as its lane in the timeline below them. Play or drag the slider; click a lane to jump to that frame.\n\n**Next:** 16. Fix: back off for different times.",
+      "markdown": "# 14. Livelock: busy, but no progress\n\nNeither thread is blocked: both run all the time. Each takes its first lock, fails to get the second, politely lets go, and tries again, in step with the other, forever.\n\n**Concepts:** livelock\n\nOpen the **Execution** tab of the Code panel: each thread has its own tree, coloured as its lane in the timeline below them. Play or drag the slider; click a lane to jump to that frame.\n\n**Next:** 15. Fix: back off for different times.",
       "prompt": "Contrast with deadlock: here the lanes are running, not blocked, yet tries keeps rising and move() is never reached. Ask what both threads keep doing that the other undoes.",
       "range": [
         [-6, 6],
@@ -11431,9 +12324,9 @@
     },
     {
       "id": "livelock-fix",
-      "title": "16. Fix: back off for different times",
+      "title": "15. Fix: back off for different times",
       "description": "After backing off, each sleeps for a different time. T1 wakes first, finds b free and takes both; the symmetry is broken.",
-      "markdown": "# 16. Fix: back off for different times\n\nAfter backing off, each sleeps for a different time. T1 wakes first, finds b free and takes both; the symmetry is broken.\n\n**Concepts:** livelock, backoff\n\nOpen the **Execution** tab of the Code panel: each thread has its own tree, coloured as its lane in the timeline below them. Play or drag the slider; click a lane to jump to that frame.\n\n**Next:** 17. Memory visibility: a write the reader never sees.",
+      "markdown": "# 15. Fix: back off for different times\n\nAfter backing off, each sleeps for a different time. T1 wakes first, finds b free and takes both; the symmetry is broken.\n\n**Concepts:** livelock, backoff\n\nOpen the **Execution** tab of the Code panel: each thread has its own tree, coloured as its lane in the timeline below them. Play or drag the slider; click a lane to jump to that frame.\n\n**Next:** 16. Memory visibility: a write the reader never sees.",
       "prompt": "Ask why different (or random) back-off times end the livelock, and why lock ordering would also have avoided it.",
       "range": [
         [-6, 6],
@@ -12355,9 +13248,9 @@
     },
     {
       "id": "visibility",
-      "title": "17. Memory visibility: a write the reader never sees",
+      "title": "16. Memory visibility: a write the reader never sees",
       "description": "W sets ready in memory (see the sync panel), but R tests its own copy, made before the write: it spins forever. Compilers and CPUs may keep such a copy unless told the variable is shared (C++, Java, Go).",
-      "markdown": "# 17. Memory visibility: a write the reader never sees\n\nW sets ready in memory (see the sync panel), but R tests its own copy, made before the write: it spins forever. Compilers and CPUs may keep such a copy unless told the variable is shared (C++, Java, Go).\n\n**Concepts:** memory visibility\n\nOpen the **Execution** tab of the Code panel: each thread has its own tree, coloured as its lane in the timeline below them. Play or drag the slider; click a lane to jump to that frame.\n\n**Next:** 18. Fix: an atomic (volatile) flag.",
+      "markdown": "# 16. Memory visibility: a write the reader never sees\n\nW sets ready in memory (see the sync panel), but R tests its own copy, made before the write: it spins forever. Compilers and CPUs may keep such a copy unless told the variable is shared (C++, Java, Go).\n\n**Concepts:** memory visibility\n\nOpen the **Execution** tab of the Code panel: each thread has its own tree, coloured as its lane in the timeline below them. Play or drag the slider; click a lane to jump to that frame.\n\n**Next:** 17. Fix: an atomic (volatile) flag.",
       "prompt": "Show R's seen beside memory's ready. Ask why a compiler may hoist the read out of the loop, and why Python's GIL happens to hide this.",
       "range": [
         [-6, 6],
@@ -12717,9 +13610,9 @@
     },
     {
       "id": "visibility-fix",
-      "title": "18. Fix: an atomic (volatile) flag",
+      "title": "17. Fix: an atomic (volatile) flag",
       "description": "Each check reads memory, and the atomic write and read order data before ready: once R sees ready it also sees data = 42.",
-      "markdown": "# 18. Fix: an atomic (volatile) flag\n\nEach check reads memory, and the atomic write and read order data before ready: once R sees ready it also sees data = 42.\n\n**Concepts:** memory visibility, atomic operations, happens-before\n\nOpen the **Execution** tab of the Code panel: each thread has its own tree, coloured as its lane in the timeline below them. Play or drag the slider; click a lane to jump to that frame.\n\n**Next:** 19. Barrier: all arrive, then all go on.",
+      "markdown": "# 17. Fix: an atomic (volatile) flag\n\nEach check reads memory, and the atomic write and read order data before ready: once R sees ready it also sees data = 42.\n\n**Concepts:** memory visibility, atomic operations, happens-before\n\nOpen the **Execution** tab of the Code panel: each thread has its own tree, coloured as its lane in the timeline below them. Play or drag the slider; click a lane to jump to that frame.\n\n**Next:** 18. Barrier: all arrive, then all go on.",
       "prompt": "Explain happens-before: the atomic write of ready publishes the earlier write of data. Ask what a lock would do here instead.",
       "range": [
         [-6, 6],
@@ -12919,9 +13812,9 @@
     },
     {
       "id": "barrier",
-      "title": "19. Barrier: all arrive, then all go on",
+      "title": "18. Barrier: all arrive, then all go on",
       "description": "Each worker loads its part, then waits at the barrier. The fast ones wait for the slowest; when W3 arrives the barrier opens for all three.",
-      "markdown": "# 19. Barrier: all arrive, then all go on\n\nEach worker loads its part, then waits at the barrier. The fast ones wait for the slowest; when W3 arrives the barrier opens for all three.\n\n**Concepts:** barriers\n\nOpen the **Execution** tab of the Code panel: each thread has its own tree, coloured as its lane in the timeline below them. Play or drag the slider; click a lane to jump to that frame.\n\n**Next:** 20. A thread-safe LRU cache.",
+      "markdown": "# 18. Barrier: all arrive, then all go on\n\nEach worker loads its part, then waits at the barrier. The fast ones wait for the slowest; when W3 arrives the barrier opens for all three.\n\n**Concepts:** barriers\n\nOpen the **Execution** tab of the Code panel: each thread has its own tree, coloured as its lane in the timeline below them. Play or drag the slider; click a lane to jump to that frame.\n\n**Next:** 19. A thread-safe LRU cache.",
       "prompt": "Ask the learner to predict the frame the barrier opens. Ask what phase 2 could get wrong without it (combining parts not yet loaded).",
       "range": [
         [-6, 6],
@@ -13405,9 +14298,9 @@
     },
     {
       "id": "lru-safe",
-      "title": "20. A thread-safe LRU cache",
+      "title": "19. A thread-safe LRU cache",
       "description": "One lock guards both the map and the list: T1 (get) holds it while it reads the map and moves a node, so T2 (put) waits, then evicts and inserts with the structures consistent again.",
-      "markdown": "# 20. A thread-safe LRU cache\n\nOne lock guards both the map and the list: T1 (get) holds it while it reads the map and moves a node, so T2 (put) waits, then evicts and inserts with the structures consistent again.\n\n**Concepts:** critical section, mutex, protected data structures\n\nOpen the **Execution** tab of the Code panel: each thread has its own tree, coloured as its lane in the timeline below them. Play or drag the slider; click a lane to jump to that frame.",
+      "markdown": "# 19. A thread-safe LRU cache\n\nOne lock guards both the map and the list: T1 (get) holds it while it reads the map and moves a node, so T2 (put) waits, then evicts and inserts with the structures consistent again.\n\n**Concepts:** critical section, mutex, protected data structures\n\nOpen the **Execution** tab of the Code panel: each thread has its own tree, coloured as its lane in the timeline below them. Play or drag the slider; click a lane to jump to that frame.",
       "prompt": "Ask why one lock must guard both the map and the list (they must change together), and what could go wrong if T2 evicted while T1 was moving a node.",
       "range": [
         [-6, 6],

@@ -2,7 +2,7 @@
 // Python file and a deterministic interleaving of its threads, recorded by the shared scheduler (../threads.ts) as a
 // thread-aware trace (docs/thread-trace.md).
 
-import { Scheduler, at, type Step } from '../threads.js';
+import { Scheduler, at, type RwPrefer, type Step } from '../threads.js';
 
 type Json = Record<string, unknown>;
 export interface Scenario {
@@ -22,6 +22,11 @@ export interface Scenario {
     objects?: Json[];
     /** Draw a Resource Allocation Graph of the run (threads, locks, what they guard), laid out as given. */
     rag?: { x?: [number, number, number]; top?: number; gap?: number };
+    /**
+     * Runs that share a scene, each as one of its steps (step: the step's id), in the order scenarios() lists them;
+     * the scene takes its id, title, description, concepts and brief from here. Without it a run is a scene of its own.
+     */
+    scene?: { id: string; step: string; title: string; description: string; prompt: string; concepts: string[] };
 }
 
 /** The 1-based line holding `text` (the nth such line). */
@@ -310,17 +315,20 @@ function rwlock(): Scenario {
             colorExpr: "equalText(arrayAt(dataTable('trace', frame, 'resource_by'), idx), '') ? '#2b3a4d' : threadColor(arrayAt(dataTable('trace', frame, 'resource_by'), idx), equalText(arrayAt(dataTable('trace', frame, 'resource_how'), idx), 'read') ? 0.5 : 1)" }],
     };
 }
-const STARVE = (prefer: string) => code(
+/** Each lock's constructor, and what its comment says about who goes first. */
+const STARVE_LOCK: Record<RwPrefer, { fn: string; comment: string; make: string }> = {
+    readers: { fn: 'readers_first_lock', comment: 'prefers readers: a new reader gets in whenever only readers hold it', make: 'rwlock.RWLockRead()' },
+    writers: { fn: 'writers_first_lock', comment: 'prefers writers: once a writer waits, new readers queue behind it', make: 'rwlock.RWLockWrite()' },
+    fair: { fn: 'fair_lock', comment: 'fair: threads get in in the order they arrive, so no one starves', make: 'rwlock.RWLockFair()' },
+};
+const STARVE = (prefer: RwPrefer) => code(
     'from readerwriterlock import rwlock',
     '',
-    `def ${prefer}_first_lock():`,
-    ...(prefer === 'readers'
-        ? ['    # prefers readers: a new reader gets in whenever only readers hold it',
-           '    return rwlock.RWLockRead()']
-        : ['    # prefers writers: once a writer waits, new readers queue behind it',
-           '    return rwlock.RWLockWrite()']),
+    `def ${STARVE_LOCK[prefer].fn}():`,
+    `    # ${STARVE_LOCK[prefer].comment}`,
+    `    return ${STARVE_LOCK[prefer].make}`,
     '',
-    `rw = ${prefer}_first_lock()`,
+    `rw = ${STARVE_LOCK[prefer].fn}()`,
     '',
     'def reader():',
     '    rlock = rw.gen_rlock()',
@@ -337,16 +345,24 @@ const STARVE = (prefer: string) => code(
 const STARVE_ALTERNATIVES: Json = {
     id: 'rw-preference',
     title: 'Who goes first on a read-write lock',
-    prompt: 'Compare preferring readers with preferring writers: who waits when a writer arrives while readers hold the lock, '
-        + 'who can starve under each (the writer under readers-first, readers under a stream of writers), and what each costs in read throughput.',
+    prompt: 'Compare preferring readers, preferring writers and arrival order: who waits when a writer arrives while readers hold the lock, '
+        + 'who can starve under each (the writer under readers-first, readers under a stream of writers, no one under fair), and what each costs in read throughput.',
     members: [
         { function: 'readers_first_lock', label: 'Readers first', approach: 'RWLockRead lets a new reader in whenever only readers hold the lock, so reads never wait on a waiting writer.',
             when: 'Reads vastly outnumber writes and a late write is acceptable; a steady stream of readers can starve the writer.' },
         { file: 'threads-starvation-fix', function: 'writers_first_lock', label: 'Writers first', approach: 'RWLockWrite stops new readers once a writer waits; the readers inside finish, the writer writes, then reading resumes.',
             when: 'Writes must not be delayed indefinitely; a steady stream of writers can starve the readers instead.' },
+        { file: 'threads-starvation-fair', function: 'fair_lock', label: 'Fair (arrival order)', approach: 'RWLockFair lets threads in in the order they arrive: a reader that came before a waiting writer goes first, one that came after waits behind it.',
+            when: 'Neither side may starve; it gives up some read concurrency, since a waiting writer splits the readers into batches.' },
     ],
 };
-function starvation(prefer: 'readers' | 'writers'): Scenario {
+/** The one scene the three locks share, a step each. */
+const RW_SCENE = {
+    id: 'starvation', title: 'Starvation: who goes first on a read-write lock', concepts: ['starvation', 'read-write locks', 'fairness'],
+    description: 'The same readers and writer under three locks. Readers first: the readers overlap and W starves. Writers first: a waiting W closes the door to new readers. Fair: everyone gets in in the order they arrive.',
+    prompt: 'Walk the three steps in order and have the learner compare how long W waits on its lane under each lock. Ask who could starve under writers first, and what the fair lock gives up.',
+};
+function starvation(prefer: RwPrefer): Scenario {
     const source = STARVE(prefer);
     const L = (t: string) => lineOf(source, t);
     const s = new Scheduler();
@@ -359,28 +375,41 @@ function starvation(prefer: 'readers' | 'writers'): Scenario {
             yield { line: L('rlock.release()'), op: 'readUnlock', on: 'rw' } as Step;
         }
     };
-    const writer = function* () {
+    const writer = (who: string) => function* () {
         yield { line: L('wlock.acquire()'), op: 'writeLock', on: 'rw' } as Step;
-        yield at(L('write_resource()'), 'W finally writes.');
+        yield at(L('write_resource()'), `${who} writes.`);
         yield { line: L('wlock.release()'), op: 'writeUnlock', on: 'rw' } as Step;
     };
-    s.thread('R1', reader);s.thread('R2', reader);s.thread('W', writer);
-    // The readers overlap: one always holds the read lock when the other lets go.
-    const schedule = ['R1', 'R1', 'R2', 'R2', 'W', 'R1', 'R1', 'R1', 'R1', 'R2', 'R2', 'R2', 'R2', 'R1', 'R1', 'R1', 'R1'];
+    const file = (id: string, extra: Json = {}) => ({ id, path: `threads/starvation_${prefer}.py`, source, ...extra });
+    if (prefer === 'fair') {
+        // Arrival order R1, W1, R2, W2: R2 came after W1, so it waits behind it; W2 came after R2, so it waits for R2;
+        // and R1, back for another read, waits behind W2. No one jumps the queue, so no one starves.
+        s.thread('R1', reader);s.thread('R2', reader);s.thread('W1', writer('W1'));s.thread('W2', writer('W2'));
+        return {
+            id: 'starvation-fair', title: 'Fair: in the order they arrive', concepts: ['starvation', 'read-write locks', 'fairness'],
+            description: 'R1 reads; W1 arrives, then R2, then W2. R2 waits behind W1 although only a reader holds the lock, W2 waits for R2, and R1, back for more, waits behind W2: each gets in in the order it arrived.',
+            prompt: 'Have the learner find the frame where W2 waits for R2: under writers first, W2 would have gone before R2. Ask what the fair lock costs the readers (they get in in batches, between writers).',
+            file: file('threads-starvation-fair'), shows: {},
+            scene: { ...RW_SCENE, step: 'fair' },
+            rows: s.run(['R1', 'R1', 'W1', 'R2', 'R2', 'W2', 'R1', 'R1', 'W1', 'W1', 'W1', 'R2', 'R2', 'W2', 'R1', 'R1', 'R2', 'R2', 'W2', 'W2', 'W2', 'R1', 'R1', 'R2', 'R2'], 2),
+        };
+    }
+    s.thread('R1', reader);s.thread('R2', reader);s.thread('W', writer('W'));
     const fixed = prefer === 'writers';
     return {
-        id: fixed ? 'starvation-fix' : 'starvation', title: fixed ? 'Fix: writers first' : 'Starvation: readers keep a writer out',
+        id: fixed ? 'starvation-fix' : 'starvation', title: fixed ? 'Writers first: a waiting writer goes next' : 'Readers first: the writer starves',
         concepts: fixed ? ['starvation', 'read-write locks', 'fairness'] : ['starvation', 'read-write locks'],
         description: fixed
             ? 'The lock now prefers writers: once W waits, a new reader queues behind it. As soon as the current readers leave, W gets in.'
             : 'The readers take turns so that one of them always holds the read lock. W is ready the whole time, but the lock is never free: it starves until the readers stop.',
         prompt: fixed
-            ? 'Show the frame where R1 is refused although only readers hold the lock: a writer is waiting. Ask what this costs the readers, and how a fair (FIFO) lock would behave.'
+            ? 'Show the frame where R1 is refused although only readers hold the lock: a writer is waiting. Ask what this costs the readers, and what a steady stream of writers would do to them.'
             : 'Have the learner find how long W waits on its lane. Ask why each reader is allowed in (readers may share) and why that is unfair to W.',
-        file: { id: fixed ? 'threads-starvation-fix' : 'threads-starvation', path: `threads/starvation_${prefer}.py`, source,
-            // Readers first and writers first are two answers to one question; Type along's Alternatives sets them side by side.
-            ...(fixed ? {} : { alternatives: [STARVE_ALTERNATIVES] }) }, shows: {},
-        rows: fixed ? s.run(['R1', 'R1', 'R2', 'R2', 'W', 'R1', 'R1', 'R1', 'R2', 'R2', 'W', 'W', 'W'], 2) : s.run(schedule, 2),
+        // Readers first, writers first and fair are three answers to one question; Type along's Alternatives sets them side by side.
+        file: fixed ? file('threads-starvation-fix') : file('threads-starvation', { alternatives: [STARVE_ALTERNATIVES] }), shows: {},
+        scene: { ...RW_SCENE, step: fixed ? 'writers-first' : 'readers-first' },
+        rows: fixed ? s.run(['R1', 'R1', 'R2', 'R2', 'W', 'R1', 'R1', 'R1', 'R2', 'R2', 'W', 'W', 'W'], 2)
+            : s.run(['R1', 'R1', 'R2', 'R2', 'W', 'R1', 'R1', 'R1', 'R1', 'R2', 'R2', 'R2', 'R2', 'R1', 'R1', 'R1', 'R1'], 2),
     };
 }
 
@@ -653,7 +682,7 @@ function barrier(): Scenario {
 }
 
 export function scenarios(): Scenario[] {
-    return [lifecycle(), concurrent(), parallel(), lostUpdate(), mutexFix(), atomicFix(), semaphore(), rwlock(), starvation('readers'), starvation('writers'),
+    return [lifecycle(), concurrent(), parallel(), lostUpdate(), mutexFix(), atomicFix(), semaphore(), rwlock(), starvation('readers'), starvation('writers'), starvation('fair'),
         spinning(), condition(), deadlock(false), deadlock(true), livelock(false), livelock(true), visibility(false), visibility(true), barrier(), lruSafe()];
 }
 
