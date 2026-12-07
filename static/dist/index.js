@@ -60481,6 +60481,10 @@ function createDerivationView(hooks) {
 * one by one as the learner writes what each stands for (Visual Cue, docs/visual-cue.md): in focus mode, a tab beside
 * the code or a panel docked to its right.
 */
+/** The picker's value for typing the whole file as one block. */
+var WHOLE_FILE = "file";
+/** The file's last line that holds code (trailing blank lines left out). */
+var lastLine = (source) => source.replace(/\s+$/, "").split("\n").length;
 /** The coach looks again after this long without typing. */
 var IDLE_REVIEW_MS = 5e3;
 var INDENT = "    ";
@@ -60650,6 +60654,16 @@ function setupCodePractice() {
 	target.append(chooser);
 	picker.addEventListener("click", (e) => e.stopPropagation());
 	picker.addEventListener("change", () => {
+		if (picker.value === WHOLE_FILE && current) {
+			pinned = {
+				file: current.file.id,
+				place: `${state.currentSceneIndex}/${state.currentStepIndex}`,
+				from: 1,
+				to: lastLine(current.file.source)
+			};
+			retarget();
+			return;
+		}
 		const block = current?.blocks().find((b) => String(b.from) === picker.value);
 		if (!block || !current) return;
 		if (block.run === false) {
@@ -61317,12 +61331,14 @@ function setupCodePractice() {
 	function showTarget(v) {
 		const name = v.file.path.split("/").pop(), blocks = v.running ? v.blocks() : [];
 		const label = (from, to) => `${name} · lines ${from}–${to}`;
-		const fn = (blocks.length ? blocks : v.blocks()).find((b) => b.from <= v.from && v.to <= b.to)?.name ?? onlyFunction(v);
+		const last = lastLine(v.file.source), whole = v.from === 1 && v.to >= last;
+		const fn = whole ? "entire file" : (blocks.length ? blocks : v.blocks()).find((b) => b.from <= v.from && v.to <= b.to)?.name ?? onlyFunction(v);
 		const fnEl = el("span", "cp-target-fn");
 		fnEl.textContent = fn ?? "";
 		targetText.replaceChildren(...fn ? [fnEl, ` · ${label(v.from, v.to)}`] : [label(v.from, v.to)]);
-		chooser.classList.toggle("cp-target-picking", blocks.length >= 2);
-		if (blocks.length < 2) {
+		const choice = blocks.length >= 2 || blocks.length === 1 && (blocks[0].from > 1 || blocks[0].to < last);
+		chooser.classList.toggle("cp-target-picking", choice);
+		if (!choice) {
 			picker.hidden = true;
 			return;
 		}
@@ -61330,17 +61346,20 @@ function setupCodePractice() {
 		caret.textContent = "▾";
 		caret.setAttribute("aria-hidden", "true");
 		targetText.append(caret);
-		const options = blocks.map((b) => `${b.from}:${b.to}:${b.name}`).join("|");
+		const options = `${blocks.map((b) => `${b.from}:${b.to}:${b.name}`).join("|")}|1:${last}:${WHOLE_FILE}`;
 		if (picker.dataset.options !== options) {
 			picker.dataset.options = options;
 			picker.replaceChildren(...blocks.map((b) => Object.assign(document.createElement("option"), {
 				value: String(b.from),
 				textContent: `${b.name} · ${b.from}–${b.to}${b.run === false ? " (not run)" : ""}`
-			})));
+			})), Object.assign(document.createElement("option"), {
+				value: WHOLE_FILE,
+				textContent: `Entire file · 1–${last}`
+			}));
 		}
-		picker.value = String(v.from);
+		picker.value = whole ? WHOLE_FILE : String(v.from);
 		picker.hidden = false;
-		picker.title = `${name}: the functions in this step. Pick one to go to where it first runs; one marked "not run" is typed without moving the run.`;
+		picker.title = `${name}: the functions in this step. Pick one to go to where it first runs; one marked "not run" is typed without moving the run. Entire file types every function, and the lines around them, as one block.`;
 	}
 	let shownScene = -1, shownPlace = "";
 	/** A function picked that the run never enters: typed in place of the running block until the step or file changes. */

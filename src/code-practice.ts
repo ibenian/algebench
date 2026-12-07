@@ -56,6 +56,10 @@ import type { CodeMark } from '/code-canvas-core.js';
 import { getCursor, getStack } from '/nav-history.js';
 import { forExpert, lead, participants, presenterStyleNow, speakerOf, speakerTag, voiceOf, type Participant } from '/participants.js';
 
+/** The picker's value for typing the whole file as one block. */
+const WHOLE_FILE = 'file';
+/** The file's last line that holds code (trailing blank lines left out). */
+const lastLine = (source: string) => source.replace(/\s+$/, '').split('\n').length;
 /** The coach looks again after this long without typing. */
 const IDLE_REVIEW_MS = 5000;
 /** How many celebrated achievements a review sends back (the server's MAX_ACHIEVED). */
@@ -206,6 +210,8 @@ export function setupCodePractice(): void {
     // The header folds on a click: choosing a function must not.
     picker.addEventListener('click', e => e.stopPropagation());
     picker.addEventListener('change', () => {
+        // The whole file, typed as one block where the run stands: every function, and the lines around them.
+        if (picker.value === WHOLE_FILE && current) { pinned = {file: current.file.id, place: `${state.currentSceneIndex}/${state.currentStepIndex}`, from: 1, to: lastLine(current.file.source)};retarget();return; }
         const block = current?.blocks().find(b => String(b.from) === picker.value);
         if (!block || !current) return;
         // A function the run never enters has no state to go to: it is typed where the run stands.
@@ -667,21 +673,25 @@ export function setupCodePractice(): void {
     function showTarget(v: CodeView) {
         const name = v.file.path.split('/').pop(), blocks = v.running ? v.blocks() : [];
         const label = (from: number, to: number) => `${name} · lines ${from}–${to}`;
+        const last = lastLine(v.file.source), whole = v.from === 1 && v.to >= last;
         // The function being typed, named first: a file name and line numbers say nothing of what the code is.
-        const fn = (blocks.length ? blocks : v.blocks()).find(b => b.from <= v.from && v.to <= b.to)?.name ?? onlyFunction(v);
+        const fn = whole ? 'entire file' : (blocks.length ? blocks : v.blocks()).find(b => b.from <= v.from && v.to <= b.to)?.name ?? onlyFunction(v);
         const fnEl = el('span', 'cp-target-fn');fnEl.textContent = fn ?? '';
         targetText.replaceChildren(...(fn ? [fnEl, ` · ${label(v.from, v.to)}`] : [label(v.from, v.to)]));
-        chooser.classList.toggle('cp-target-picking', blocks.length >= 2);
-        if (blocks.length < 2) { picker.hidden = true;return; }
+        // A choice when there is one: two functions or more, or one with other lines around it (imports, module code).
+        const choice = blocks.length >= 2 || (blocks.length === 1 && (blocks[0]!.from > 1 || blocks[0]!.to < last));
+        chooser.classList.toggle('cp-target-picking', choice);
+        if (!choice) { picker.hidden = true;return; }
         const caret = el('span', 'cp-target-caret');caret.textContent = '▾';caret.setAttribute('aria-hidden', 'true');
         targetText.append(caret);
-        const options = blocks.map(b => `${b.from}:${b.to}:${b.name}`).join('|');
+        const options = `${blocks.map(b => `${b.from}:${b.to}:${b.name}`).join('|')}|1:${last}:${WHOLE_FILE}`;
         if (picker.dataset.options !== options) {
             picker.dataset.options = options;
-            picker.replaceChildren(...blocks.map(b => Object.assign(document.createElement('option'), {value: String(b.from), textContent: `${b.name} · ${b.from}–${b.to}${b.run === false ? ' (not run)' : ''}`})));
+            picker.replaceChildren(...blocks.map(b => Object.assign(document.createElement('option'), {value: String(b.from), textContent: `${b.name} · ${b.from}–${b.to}${b.run === false ? ' (not run)' : ''}`})),
+                Object.assign(document.createElement('option'), {value: WHOLE_FILE, textContent: `Entire file · 1–${last}`}));
         }
-        picker.value = String(v.from);picker.hidden = false;
-        picker.title = `${name}: the functions in this step. Pick one to go to where it first runs; one marked "not run" is typed without moving the run.`;
+        picker.value = whole ? WHOLE_FILE : String(v.from);picker.hidden = false;
+        picker.title = `${name}: the functions in this step. Pick one to go to where it first runs; one marked "not run" is typed without moving the run. Entire file types every function, and the lines around them, as one block.`;
     }
     let shownScene = -1, shownPlace = '';
     /** A function picked that the run never enters: typed in place of the running block until the step or file changes. */
