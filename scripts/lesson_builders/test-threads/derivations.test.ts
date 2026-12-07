@@ -6,8 +6,9 @@ import { codeDerivations, functionCode } from './derivations.ts';
 import { scenarios } from './scenarios.ts';
 
 const files = new Map(scenarios().map(sc => [sc.file.id, sc.file.source]));
-const ids = new Set(scenarios().map(sc => sc.id));
-type Step = { id: string; code?: string; leap?: { insight: string; visualization?: { scene?: string } } };
+// Where each run is shown, as build.ts places it: its scene and step.
+const places = new Set(scenarios().map(sc => `${sc.scene?.id ?? sc.id}/${sc.scene?.step ?? 'run'}`));
+type Step = { id: string; code?: string; leap?: { insight: string; visualization?: { scene?: string; step?: string } } };
 type Deriv = { id: string; intent: string; from: { file: string; function: string }; to: { file: string; function: string }; steps: Step[] };
 
 for (const d of codeDerivations() as unknown as Deriv[]) {
@@ -17,7 +18,7 @@ for (const d of codeDerivations() as unknown as Deriv[]) {
         assert.equal(new Set(d.steps.map(s => s.id)).size, d.steps.length, 'step ids are unique');
         const leaps = d.steps.filter(s => s.leap);
         assert.ok(leaps.length >= 1, 'it names the idea the fix rests on');
-        for (const l of leaps) assert.ok(ids.has(l.leap!.visualization!.scene!), `${l.id} points at a scene of the lesson`);
+        for (const l of leaps) assert.ok(places.has(`${l.leap!.visualization!.scene}/${l.leap!.visualization!.step}`), `${l.id} points at a scene and step of the lesson`);
         const coded = d.steps.filter(s => s.code);
         // Both ends are functions (Type along types one at a time), found in their files.
         const target = functionCode(files.get(d.to.file)!, d.to.function), source = functionCode(files.get(d.from.file)!, d.from.function);

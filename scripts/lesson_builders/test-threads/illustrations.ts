@@ -200,6 +200,33 @@ ILL['threads-rwlock'] = {
 };
 
 // ── 9. Starvation, 10. its fix ──
+const mutexRecipe = (title: string, mnemonic: string, key: string): Json => recipe(title, [
+    { loop: '3 times', steps: [
+        { do: 'Acquire', how: key, key: true },
+        { do: 'Use the resource', how: 'use_resource()' },
+        { do: 'Release', how: 'lock.release()  · and at once asks again' }] },
+], mnemonic);
+ILL['threads-starvation-mutex'] = {
+    structure: {
+        title: 'Starvation on an unfair mutex',
+        items: [run('barge', 'T1 lets go and takes it straight back', ['time', 'T1', 'T2'], [
+            ['t1', 'holds lock', 'waits'], ['t2', 'releases; acquires again', 'wakes'],
+            [['t3', 'holds lock', 'refused, waits'], 'bad'], [['t4', 'releases; acquires again', 'wakes'], 'bad'],
+            ['t5', 'done', 'finally gets it']])],
+        caption: 'An unfair lock goes to whoever asks while it is free: the running thread beats the one still waking up.',
+    },
+    recipe: mutexRecipe('worker: an unfair lock', 'The thread already running wins an unfair lock.', 'lock.acquire()  · whoever asks while free'),
+};
+ILL['threads-starvation-mutex-fair'] = {
+    structure: {
+        title: 'A ticket lock: served in arrival order',
+        items: [run('ticket', 'T2 has waited longer, so it goes next', ['time', 'T1', 'T2'], [
+            ['t1', 'holds lock', 'waits (ticket 1)'], ['t2', 'releases; asks (ticket 2)', 'wakes'],
+            [['t3', 'waits (T2 first)', 'holds lock'], 'good'], [['t4', 'holds lock', 'releases; asks'], 'good']])],
+        caption: 'Each thread takes a ticket when it asks and is served in ticket order: they take turns, and no one starves.',
+    },
+    recipe: mutexRecipe('worker: a ticket lock', 'Take a ticket, wait for your number.', 'lock.acquire()  · waits for its ticket'),
+};
 ILL['threads-starvation'] = {
     structure: {
         title: 'Starvation: readers keep a writer out',

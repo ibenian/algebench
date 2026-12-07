@@ -95,6 +95,7 @@ An event with no `thread` (a deadlock) is drawn on the timeline's axis. `text` i
 | `owner` | A lock's holder (`null` when free); a read-write lock's writer |
 | `holders` | Permit holders of a semaphore; readers of a read-write lock |
 | `waiters` | Threads queued on it |
+| `queue` | A fair lock's (mutex or read-write lock) waiting threads in the order they arrived; the first goes in next, even past a thread that asks while the lock is free |
 | `count`, `size` | Permits left / permits in all; arrivals / parties of a barrier |
 | `value` | A shared variable's value in memory (`atomic`, `variable`): for visibility and atomicity scenes |
 | `protects` | What the lock guards, by name: trace columns (`counter`) or scene element ids (`map`, `list`). A protocol the code follows, not something the lock enforces: it says which objects show this lock's threading |

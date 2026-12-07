@@ -39,6 +39,28 @@ export function lineOf(source: string, text: string, nth = 1): number {
 
 const code = (...lines: string[]) => lines.join('\n');
 
+/** A scene several runs share, one step each (build.ts): the scene's text, and a step id per run. */
+const sharedScene = (id: string, title: string, concepts: string[], description: string, prompt: string) =>
+    (step: string) => ({ id, title, concepts, description, prompt, step });
+const CORES = sharedScene('cores', 'Concurrency and parallelism: one core, then two', ['context switching', 'concurrency', 'parallelism'],
+    'The same two threads on one core, then on two. One core: they take turns, and only one runs at a time. Two cores: they run in the same frames, side by side.',
+    'Play the one-core step, then the two-core step. Ask what is the same (both threads in progress, each with its own place and i) and what changes (whether they run at the same instant).');
+const RACE_SCENE = sharedScene('race', 'Race condition: a lost update, and two fixes', ['race condition', 'lost update', 'critical section', 'mutex', 'atomic operations'],
+    'The same two increments three times. Unguarded, a switch between read and write loses an update. A mutex makes the read-add-write one critical section; an atomic makes the increment one step.',
+    'Start with the lost update and have the learner predict the counter. Then compare the two fixes: what the mutex costs (T2 waits) and when the atomic is enough (one value, one operation).');
+const WAIT_SCENE = sharedScene('waiting', 'Waiting for work: spinning, then wait and notify', ['busy waiting', 'condition variables', 'wait/notify', 'blocking'],
+    'A consumer waits for a producer\'s job. Spinning, it burns turns checking an empty list. With a condition, it sleeps until notified and P runs alone.',
+    'Count C\'s wasted checks in the first step, then show them gone in the second. Ask why wait must release the lock and why C still checks in a while loop.');
+const DEADLOCK_SCENE = sharedScene('deadlock', 'Deadlock: two locks, opposite orders', ['deadlock', 'lock ordering'],
+    'T1 takes a then b, T2 takes b then a: each holds one and waits for the other, forever. Taking them in one order breaks the cycle.',
+    'In the first step, read the cycle in the Resource Allocation Graph at the last frame. In the second, show where the cycle would have closed and why it cannot.');
+const LIVELOCK_SCENE = sharedScene('livelock', 'Livelock: busy, but no progress', ['livelock', 'backoff'],
+    'Two polite threads keep stepping aside in lockstep, running all the time yet getting nowhere. Backing off for different times breaks the symmetry.',
+    'Contrast the first step with deadlock: the lanes run, but tries keep rising. In the second, ask why different back-off times end it.');
+const VISIBILITY_SCENE = sharedScene('visibility', 'Memory visibility: a write the reader never sees', ['memory visibility', 'atomic operations', 'happens-before'],
+    'R tests its own copy of ready and never sees W\'s write. An atomic (volatile) flag makes every check read memory and publishes data with it.',
+    'Show R\'s seen beside memory\'s ready in the first step. In the second, explain happens-before: the atomic write of ready publishes the earlier write of data.');
+
 // ── Lifecycle ────────────────────────────────────────────────────────────
 function lifecycle(): Scenario {
     const source = code(
@@ -113,7 +135,7 @@ function concurrent(): Scenario {
         id: 'concurrency', title: 'Concurrency: one core, taking turns', concepts: ['context switching', 'concurrency'],
         description: 'One core: only one thread runs at a time. The scheduler switches between them (⇄ on the timeline); each keeps its own place and its own i.',
         prompt: 'Point out that A and B are both in progress but never at the same instant. At each ⇄ ask where the other thread is and how it will know where to continue (its own frame: line and locals).',
-        file: { id: 'threads-concurrency', path: 'threads/count.py', source: COUNT }, shows: {}, rows: s.run([], 2),
+        file: { id: 'threads-concurrency', path: 'threads/count.py', source: COUNT }, shows: {}, rows: s.run([], 2), scene: CORES('one-core'),
     };
 }
 function parallel(): Scenario {
@@ -124,7 +146,7 @@ function parallel(): Scenario {
         id: 'parallelism', title: 'Parallelism: two cores at once', concepts: ['parallelism', 'concurrency'],
         description: 'Two cores: A and B run in the same frames, side by side. Both trees grow together, and both lanes are running at once.',
         prompt: 'Contrast this with the one-core run: the same code, half the frames. Ask what changes for shared data when two threads truly run at the same instant.',
-        file: { id: 'threads-parallel', path: 'threads/count.py', source: COUNT }, shows: {}, rows: s.run(),
+        file: { id: 'threads-parallel', path: 'threads/count.py', source: COUNT }, shows: {}, rows: s.run(), scene: CORES('two-cores'),
     };
 }
 
@@ -169,7 +191,7 @@ function lostUpdate(): Scenario {
         id: 'lost-update', title: 'Race condition: a lost update', concepts: ['race condition', 'lost update'],
         description: 'counter = counter + 1 is three steps: read, add, write. T1 is switched out between its read and its write; T2 increments meanwhile, and T1 then writes back a stale value. Four increments, counter ends at 3.',
         prompt: 'Have the learner predict the final counter before playing. At the frame where T1 writes, ask what T1 believes counter is and what it really is. Name it: a race condition, the result depends on the interleaving.',
-        file: { id: 'threads-race', path: 'threads/race.py', source: RACE }, shows: { counter: 'counter', increments: 'increments done' }, rows: finish(rows),
+        file: { id: 'threads-race', path: 'threads/race.py', source: RACE }, shows: { counter: 'counter', increments: 'increments done' }, rows: finish(rows), scene: RACE_SCENE('lost-update'),
     };
 }
 const MUTEX = code(
@@ -197,7 +219,7 @@ function mutexFix(): Scenario {
         id: 'mutex', title: 'Fix: a mutex around the critical section', concepts: ['critical section', 'mutex', 'contention'],
         description: 'The same switch happens, but T1 holds the lock: T2 blocks at lock.acquire() (contention) until T1 releases it. The read-add-write cannot be split, and counter ends at 4.',
         prompt: 'Show where T2 blocks and why (the lock, held by T1). Ask what the lock costs (T2 waits, doing nothing) and what it buys. Point out that the critical section should be as short as possible.',
-        file: { id: 'threads-mutex', path: 'threads/mutex.py', source: MUTEX }, shows: { counter: 'counter', increments: 'increments done' }, rows: finish(rows),
+        file: { id: 'threads-mutex', path: 'threads/mutex.py', source: MUTEX }, shows: { counter: 'counter', increments: 'increments done' }, rows: finish(rows), scene: RACE_SCENE('mutex'),
     };
 }
 const ATOMIC = code(
@@ -226,7 +248,7 @@ function atomicFix(): Scenario {
         id: 'atomic', title: 'Fix: an atomic operation', concepts: ['atomic operations', 'race condition'],
         description: 'The increment is one indivisible step: the threads switch after every step, and still no update is lost. No lock, no blocking.',
         prompt: 'Compare with the race: the switches are as frequent, but there is no gap between read and write to switch into. Ask when an atomic is enough and when a lock is still needed (several variables changed together).',
-        file: { id: 'threads-atomic', path: 'threads/atomic.py', source: ATOMIC }, shows: { counter: 'counter', increments: 'increments done' }, rows: finish(s.run()),
+        file: { id: 'threads-atomic', path: 'threads/atomic.py', source: ATOMIC }, shows: { counter: 'counter', increments: 'increments done' }, rows: finish(s.run()), scene: RACE_SCENE('atomic'),
     };
 }
 
@@ -316,6 +338,119 @@ function rwlock(): Scenario {
     };
 }
 /** Each lock's constructor, and what its comment says about who goes first. */
+// ── Starvation on a mutex ────────────────────────────────────────────────
+const UNFAIR_MUTEX = code(
+    'import threading',
+    '',
+    'def unfair_mutex():',
+    '    # unfair: whoever asks while it is free gets it, even the thread that just let go',
+    '    return threading.Lock()',
+    '',
+    'lock = unfair_mutex()',
+    '',
+    'def worker():',
+    '    for _ in range(3):',
+    '        lock.acquire()',
+    '        use_resource()',
+    '        lock.release()');
+// Python has no fair lock built in: a ticket lock serves the threads in the order they took a ticket.
+const FAIR_MUTEX = code(
+    'import threading',
+    '',
+    'class TicketLock:',
+    '    def __init__(self):',
+    '        self.cond = threading.Condition()',
+    '        self.next_ticket = 0',
+    '        self.serving = 0',
+    '',
+    '    def acquire(self):',
+    '        with self.cond:',
+    '            ticket = self.next_ticket',
+    '            self.next_ticket += 1',
+    '            while ticket != self.serving:',
+    '                self.cond.wait()',
+    '',
+    '    def release(self):',
+    '        with self.cond:',
+    '            self.serving += 1',
+    '            self.cond.notify_all()',
+    '',
+    'def fair_mutex():',
+    '    # fair: each thread takes a ticket and is served in that order',
+    '    return TicketLock()',
+    '',
+    'lock = fair_mutex()',
+    '',
+    'def worker():',
+    '    for _ in range(3):',
+    '        lock.acquire()',
+    '        use_resource()',
+    '        lock.release()');
+const MUTEX_FAIRNESS: Json = {
+    id: 'mutex-fairness',
+    title: 'Who gets a mutex next',
+    prompt: 'Compare an unfair lock with a fair (ticket) lock: who gets the lock when its holder lets go and asks again at once, '
+        + 'who can starve under each, and what fairness costs (a hand-off to a thread that must first wake up, instead of the one already running).',
+    members: [
+        { function: 'unfair_mutex', label: 'Unfair (threading.Lock)', approach: 'Whoever asks while the lock is free gets it. The thread that just released it is still running, so it often wins it straight back.',
+            when: 'Usually: it is faster, since the running thread goes on without a hand-off. A thread that keeps coming back can starve the others.' },
+        { file: 'threads-starvation-mutex-fair', function: 'fair_mutex', label: 'Fair (ticket lock)', approach: 'Each thread takes a ticket when it asks and is served in ticket order, so a waiting thread goes before one that asks later.',
+            when: 'No thread may wait without bound; each hand-off waits for the next thread to wake up.' },
+    ],
+};
+/** The mutex runs' objects: who used the resource, in order, and who waits for the lock, in the order they wait. */
+const MUTEX_STARVE_OBJECTS: Json[] = [
+    { id: 'turns', type: 'array', itemType: 'text', label: 'resource used by, in order', origin: [-1.2, 2.7, 0], cellSize: 0.95, fontSize: 15, indexFontSize: 11,
+        lengthExpr: "arrayCount(dataTable('trace', frame, 'turns'))", valueExpr: "arrayAt(dataTable('trace', frame, 'turns'), idx)",
+        colorExpr: "equalText(arrayAt(dataTable('trace', frame, 'turns'), idx), '—') ? '#9aa7b6' : threadColor(arrayAt(dataTable('trace', frame, 'turns'), idx))" },
+    { id: 'waiting', type: 'array', itemType: 'text', label: 'waits for lock', origin: [-1.2, 0.5, 0], cellSize: 1.2, fontSize: 15, indexFontSize: 11,
+        lengthExpr: "arrayCount(dataTable('trace', frame, 'waiting'))", valueExpr: "arrayAt(dataTable('trace', frame, 'waiting'), idx)",
+        colorExpr: "equalText(arrayAt(dataTable('trace', frame, 'waiting'), idx), '—') ? '#9aa7b6' : threadColor(arrayAt(dataTable('trace', frame, 'waiting'), idx))" },
+];
+/** Who is waiting for a lock, in the order they wait (— when no one). */
+function waitingFor(r: Json, lock: string): string[] {
+    const o = (r.sync as Record<string, { waiters?: string[]; queue?: string[] }>)[lock]!;
+    const w = o.queue ?? o.waiters ?? [];
+    return w.length ? w : ['—'];
+}
+function mutexStarvation(fair: boolean): Scenario {
+    const source = fair ? FAIR_MUTEX : UNFAIR_MUTEX;
+    const L = (t: string) => lineOf(source, t);
+    const mem: Json = { turns: [] };
+    const s = new Scheduler(mem);
+    s.mutex('lock', undefined, fair);s.protect('lock', 'resource');
+    const worker = (who: string) => function* () {
+        for (let k = 0; k < 3; k++) {
+            yield at(L('for _ in'));
+            yield { line: L('lock.acquire()'), op: 'lock', on: 'lock' } as Step;
+            yield { ...at(L('use_resource()'), `${who} uses the resource.`, () => { (mem.turns as string[]).push(who); }), writes: ['resource'] };
+            yield { line: L('lock.release()'), op: 'unlock', on: 'lock' } as Step;
+        }
+    };
+    s.thread('T1', worker('T1'));s.thread('T2', worker('T2'));
+    // T2 asks while T1 holds the lock. Each time T1 lets go it wakes T2, but T1 is still running and asks again first.
+    const prefix = ['T1', 'T1', 'T2', 'T2', 'T1', 'T1', 'T1', 'T1', 'T2', 'T1', 'T1', 'T1', 'T1', 'T2', 'T1', 'T1'];
+    // On the fair lock, T1's second ask already waits behind T2; from there the threads simply take turns.
+    const rows = s.run(fair ? prefix.slice(0, 8) : prefix, 4).map(r => ({ ...r, turns: (r.turns as string[]).length ? r.turns : ['—'], waiting: waitingFor(r, 'lock') }));
+    return {
+        id: fair ? 'starvation-mutex-fair' : 'starvation-mutex',
+        title: fair ? 'Fair mutex: a ticket lock' : 'Unfair mutex: the thread that lets go wins it back',
+        concepts: fair ? ['starvation', 'mutex', 'fairness'] : ['starvation', 'mutex'],
+        description: fair
+            ? 'The same two workers on a ticket lock. When T1 lets go and asks again, T2 has been waiting longer, so T1 waits behind it: they take turns.'
+            : 'Two workers each use the resource three times. Whenever T1 releases the lock it wakes T2, but T1 is still running and takes the lock again before T2 gets a turn. T2 waits until T1 is done.',
+        prompt: fair
+            ? 'Find the frame where T1 is refused although the lock is free: T2 came first. Compare the order in "resource used by" with the unfair run, and ask what the hand-off costs.'
+            : 'Find the frames where T2 wakes and is refused again. Ask why T1 keeps winning (it is already running; T2 must first be scheduled) and what would happen if T1 never stopped.',
+        file: fair
+            ? { id: 'threads-starvation-mutex-fair', path: 'threads/starvation_mutex_fair.py', source }
+            : { id: 'threads-starvation-mutex', path: 'threads/starvation_mutex.py', source, alternatives: [MUTEX_FAIRNESS] },
+        shows: {}, objects: MUTEX_STARVE_OBJECTS, rag: STARVE_RAG,
+        scene: { ...STARVE_SCENE, step: fair ? 'fair-mutex' : 'unfair-mutex' },
+        rows,
+    };
+}
+
 const STARVE_LOCK: Record<RwPrefer, { fn: string; comment: string; make: string }> = {
     readers: { fn: 'readers_first_lock', comment: 'prefers readers: a new reader gets in whenever only readers hold it', make: 'rwlock.RWLockRead()' },
     writers: { fn: 'writers_first_lock', comment: 'prefers writers: once a writer waits, new readers queue behind it', make: 'rwlock.RWLockWrite()' },
@@ -356,11 +491,11 @@ const STARVE_ALTERNATIVES: Json = {
             when: 'Neither side may starve; it gives up some read concurrency, since a waiting writer splits the readers into batches.' },
     ],
 };
-/** The one scene the three locks share, a step each. */
-const RW_SCENE = {
-    id: 'starvation', title: 'Starvation: who goes first on a read-write lock', concepts: ['starvation', 'read-write locks', 'fairness'],
-    description: 'The same readers and writer under three locks. Readers first: the readers overlap and W starves. Writers first: a waiting W closes the door to new readers. Fair: everyone gets in in the order they arrive.',
-    prompt: 'Walk the three steps in order and have the learner compare how long W waits on its lane under each lock. Ask who could starve under writers first, and what the fair lock gives up.',
+/** The one scene the mutex and read-write runs share, a step each. */
+const STARVE_SCENE = {
+    id: 'starvation', title: 'Starvation: a thread that never gets its turn', concepts: ['starvation', 'fairness', 'mutex', 'read-write locks'],
+    description: 'A thread starves when it is ready but always passed over. On an unfair mutex, the thread that lets go wins it straight back; a ticket lock serves threads in order. On a read-write lock, readers can keep a writer out (readers first), a waiting writer can go next (writers first), or everyone goes in arrival order (fair).',
+    prompt: 'Walk the steps in order. For each lock, have the learner find how long the starving thread waits on its lane, and ask what the fair version gives up. Point out that it is the same problem each time: an unfair choice of who goes next.',
 };
 /** The starvation runs' objects: the resource rw guards, and the threads waiting for rw in the order they wait. */
 const STARVE_OBJECTS: Json[] = [
@@ -410,7 +545,7 @@ function starvation(prefer: RwPrefer): Scenario {
             description: 'R1 reads; W1 arrives, then R2, then W2. R2 waits behind W1 although only a reader holds the lock, W2 waits for R2, and R1, back for more, waits behind W2: each gets in in the order it arrived.',
             prompt: 'Have the learner find the frame where W2 waits for R2: under writers first, W2 would have gone before R2. Ask what the fair lock costs the readers (they get in in batches, between writers).',
             file: file('threads-starvation-fair'), shows: {}, objects: STARVE_OBJECTS, rag: STARVE_RAG,
-            scene: { ...RW_SCENE, step: 'fair' },
+            scene: { ...STARVE_SCENE, step: 'fair' },
             rows: s.run(['R1', 'R1', 'W1', 'R2', 'R2', 'W2', 'R1', 'R1', 'W1', 'W1', 'W1', 'R2', 'R2', 'W2', 'R1', 'R1', 'R2', 'R2', 'W2', 'W2', 'W2', 'R1', 'R1', 'R2', 'R2'], 2).map(starveColumns),
         };
     }
@@ -427,7 +562,7 @@ function starvation(prefer: RwPrefer): Scenario {
             : 'Have the learner find how long W waits on its lane. Ask why each reader is allowed in (readers may share) and why that is unfair to W.',
         // Readers first, writers first and fair are three answers to one question; Type along's Alternatives sets them side by side.
         file: fixed ? file('threads-starvation-fix') : file('threads-starvation', { alternatives: [STARVE_ALTERNATIVES] }), shows: {}, objects: STARVE_OBJECTS, rag: STARVE_RAG,
-        scene: { ...RW_SCENE, step: fixed ? 'writers-first' : 'readers-first' },
+        scene: { ...STARVE_SCENE, step: fixed ? 'writers-first' : 'readers-first' },
         rows: (fixed ? s.run(['R1', 'R1', 'R2', 'R2', 'W', 'R1', 'R1', 'R1', 'R2', 'R2', 'W', 'W', 'W'], 2)
             : s.run(['R1', 'R1', 'R2', 'R2', 'W', 'R1', 'R1', 'R1', 'R1', 'R2', 'R2', 'R2', 'R2', 'R1', 'R1', 'R1', 'R1'], 2)).map(starveColumns),
     };
@@ -467,7 +602,7 @@ function spinning(): Scenario {
         id: 'spinning', title: 'Busy waiting: the consumer spins', concepts: ['condition variables', 'busy waiting'],
         description: 'C has nothing to do until P produces, yet it keeps the CPU checking an empty list: half the frames are wasted turns of its loop.',
         prompt: 'Count with the learner how many of C\'s turns did nothing. Ask how C could sleep until there is something to take, without missing the moment it arrives.',
-        file: { id: 'threads-spin', path: 'threads/spin.py', source: SPIN }, shows: {},
+        file: { id: 'threads-spin', path: 'threads/spin.py', source: SPIN }, shows: {}, scene: WAIT_SCENE('spinning'),
         rows: spinColumns(s.run([], 2), L('while not items')),
         objects: checkObjects(false),
     };
@@ -549,7 +684,7 @@ function condition(): Scenario {
         id: 'condition', title: 'Fix: wait and notify', concepts: ['condition variables', 'wait/notify', 'blocking'],
         description: 'C waits on the condition: it gives up the lock and the CPU, and P runs alone. P\'s notify wakes C, which must take the lock back (it blocks until P releases it) and checks again.',
         prompt: 'Ask why wait must release the lock (or P could never add), why C re-checks in a while loop after waking, and what would happen if P notified before C waited.',
-        file: { id: 'threads-condition', path: 'threads/condition.py', source: COND }, shows: {},
+        file: { id: 'threads-condition', path: 'threads/condition.py', source: COND }, shows: {}, scene: WAIT_SCENE('wait-notify'),
         // C is scheduled right after the notify, while P still holds the lock: it blocks taking it back.
         rows: spinColumns(s.run(['C', 'C', 'C', 'P', 'P', 'P', 'P', 'P', 'P', 'P', 'P', 'P', 'C', 'P'], 2), L('while not items')),
         objects: checkObjects(true),
@@ -590,6 +725,7 @@ function deadlock(fixed: boolean): Scenario {
     s.thread('T1', task('a', 'b', 1));
     s.thread('T2', fixed ? task('a', 'b', 2) : task('b', 'a', 2));
     return {
+        scene: DEADLOCK_SCENE(fixed ? 'lock-order' : 'opposite-orders'),
         id: fixed ? 'deadlock-fix' : 'deadlock', title: fixed ? 'Fix: one lock order' : 'Deadlock: two locks, opposite orders',
         concepts: fixed ? ['deadlock', 'lock ordering'] : ['deadlock'],
         description: fixed
@@ -644,6 +780,7 @@ function livelock(fixed: boolean): Scenario {
     const lockstep = Array.from({ length: fixed ? 8 : 20 }, (_, k) => (k % 2 ? 'T2' : 'T1'));
     const rows = fixed ? s.run(lockstep, 1) : s.play(lockstep);
     return {
+        scene: LIVELOCK_SCENE(fixed ? 'backoff' : 'lockstep'),
         id: fixed ? 'livelock-fix' : 'livelock', title: fixed ? 'Fix: back off for different times' : 'Livelock: busy, but no progress',
         concepts: fixed ? ['livelock', 'backoff'] : ['livelock'],
         description: fixed
@@ -700,6 +837,7 @@ function visibility(fixed: boolean): Scenario {
     // Two cores: W and R run at the same time.
     const rows = fixed ? s.run([['R', 'W'], ['R', 'W']]) : s.play([['R', 'W'], ['R', 'W'], 'R', 'R', 'R', 'R', 'R', 'R', 'R', 'R', 'R', 'R']);
     return {
+        scene: VISIBILITY_SCENE(fixed ? 'volatile' : 'stale-copy'),
         id: fixed ? 'visibility-fix' : 'visibility', title: fixed ? 'Fix: an atomic (volatile) flag' : 'Memory visibility: a write the reader never sees',
         concepts: fixed ? ['memory visibility', 'atomic operations', 'happens-before'] : ['memory visibility'],
         description: fixed
@@ -740,7 +878,7 @@ function barrier(): Scenario {
 }
 
 export function scenarios(): Scenario[] {
-    return [lifecycle(), concurrent(), parallel(), lostUpdate(), mutexFix(), atomicFix(), semaphore(), rwlock(), starvation('readers'), starvation('writers'), starvation('fair'),
+    return [lifecycle(), concurrent(), parallel(), lostUpdate(), mutexFix(), atomicFix(), semaphore(), rwlock(), mutexStarvation(false), mutexStarvation(true), starvation('readers'), starvation('writers'), starvation('fair'),
         spinning(), condition(), deadlock(false), deadlock(true), livelock(false), livelock(true), visibility(false), visibility(true), barrier(), lruSafe()];
 }
 

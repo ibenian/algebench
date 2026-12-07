@@ -11,10 +11,16 @@ import { scenarios } from './scenarios.js';
 type Json = Record<string, unknown>;
 
 const step = (id: string, title: string, description: string, rest: Json = {}): Json => ({ id, title, description, ...rest });
-const leap = (insight: string, reasoning: string, question: string, verification: string, scene: string): Json => ({
+/** Where a run (a scenario id) is shown: its scene and step, as build.ts places it. */
+function placeOfRun(run: string): { scene: string; step: string } {
+    const sc = scenarios().find(x => x.id === run);
+    if (!sc) throw new Error(`no run ${run}`);
+    return { scene: sc.scene?.id ?? sc.id, step: sc.scene?.step ?? 'run' };
+}
+const leap = (insight: string, reasoning: string, question: string, verification: string, run: string): Json => ({
     insight, reasoning,
     expertPrompt: `Ask "${question}" and let the learner find it from the run (the Thread Timeline and the shared value's Threading column). Say the idea outright only when they are stuck or ask.`,
-    verification, visualization: { focus: 'the Thread Timeline and the Threading column', scene, step: 'run' },
+    verification, visualization: { focus: 'the Thread Timeline and the Threading column', ...placeOfRun(run) },
 });
 
 /** A function of a code file, as Type along and the derivation resolve it: its lines, trailing space trimmed. */

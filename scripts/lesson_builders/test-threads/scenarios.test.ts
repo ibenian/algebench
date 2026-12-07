@@ -62,6 +62,13 @@ test('starvation: the writer waits far longer when readers are preferred than wh
     assert.ok(waited('starvation') > 2 * waited('starvation-fix'), `${waited('starvation')} vs ${waited('starvation-fix')}`);
 });
 
+test('starvation on a mutex: the unfair lock goes to the thread that just let go; the ticket lock alternates', () => {
+    const turns = (id: string) => (by(id).rows.at(-1)!.turns as string[]).join(' ');
+    assert.equal(turns('starvation-mutex'), 'T1 T1 T1 T2 T2 T2');
+    assert.equal(turns('starvation-mutex-fair'), 'T1 T2 T1 T2 T1 T2');
+    assert.ok(by('starvation-mutex-fair').rows.some(r => String(r.message).includes('T1 blocks: T2 came first')), 'T1 waits behind T2 although the lock is free');
+});
+
 test('fair read-write lock: threads get in in the order they arrived', () => {
     const fair = by('starvation-fair').rows;
     const firstAt = (msg: string) => fair.findIndex(r => String(r.message).includes(msg));

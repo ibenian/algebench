@@ -63,7 +63,9 @@ export class Scheduler {
     }
 
     // ── Sync objects ─────────────────────────────────────────────────────
-    mutex(id: string, label?: string) { this.objects.set(id, { kind: 'mutex', label, owner: null, waiters: [] });return id; }
+    /** A mutex. Unfair by default, as most are: whoever asks while it is free gets it, even the thread that just let go.
+     *  A fair one (a ticket lock) lets threads in in the order they arrived. */
+    mutex(id: string, label?: string, fair = false) { this.objects.set(id, { kind: 'mutex', label, owner: null, waiters: [], ...(fair ? { queue: [] } : {}) });return id; }
     semaphore(id: string, permits: number, label?: string) { this.objects.set(id, { kind: 'semaphore', label, count: permits, size: permits, holders: [], waiters: [] });return id; }
     rwlock(id: string, prefer: RwPrefer = 'readers', label?: string) { this.objects.set(id, { kind: 'rwlock', label, writer: null, readers: [], waiters: [], prefer, ...(prefer === 'fair' ? { queue: [] } : {}) });return id; }
     condition(id: string, lock: string, label?: string) { this.objects.set(id, { kind: 'condition', label, lock, waiters: [] });return id; }
@@ -128,10 +130,13 @@ export class Scheduler {
         switch (s.op) {
             case 'lock': case 'tryLock': {
                 if (!o) throw new Error(`no mutex ${id}`);
-                if (o.owner == null) { o.owner = me;this.unqueue(o, me);this.event('acquire', me, id, `${this.label(me)} acquires ${name}`);return { ok: true, result: true }; }
+                // On a fair mutex, a thread that arrived earlier and still waits goes first, even while the lock is free.
+                const first = this.ahead(o, me)[0];
+                if (o.owner == null && !first) { o.owner = me;this.unqueue(o, me);this.event('acquire', me, id, `${this.label(me)} acquires ${name}`);return { ok: true, result: true }; }
                 if (o.owner === me) throw new Error(`${me} locks ${id} twice (not reentrant)`);
-                if (s.op === 'tryLock') { this.event('fail', me, id, `${this.label(me)} tries ${name}: held by ${this.label(o.owner)}`);return { ok: true, result: false }; }
-                this.block(t, s, 'blocked', id, `${name} is held by ${this.label(o.owner)}`);return { ok: false };
+                const why = o.owner != null ? `${name} is held by ${this.label(o.owner)}` : `${this.label(first!)} came first`;
+                if (s.op === 'tryLock') { this.event('fail', me, id, `${this.label(me)} tries ${name}: ${o.owner != null ? `held by ${this.label(o.owner)}` : why}`);return { ok: true, result: false }; }
+                this.block(t, s, 'blocked', id, why);return { ok: false };
             }
             case 'unlock': {
                 if (o?.owner !== me) throw new Error(`${me} unlocks ${id} it does not hold`);
@@ -284,7 +289,7 @@ export class Scheduler {
         const sync: Json = {};
         for (const [id, o] of this.objects) {
             const out: Json = { kind: o.kind, ...(o.label ? { label: o.label } : {}), ...(o.protects ? { protects: [...o.protects] } : {}) };
-            if (o.kind === 'mutex') out.owner = o.owner ?? null;
+            if (o.kind === 'mutex') { out.owner = o.owner ?? null;if (o.queue) out.queue = [...o.queue]; }
             if (o.kind === 'semaphore') { out.count = o.count;out.size = o.size;out.holders = [...o.holders!]; }
             if (o.kind === 'rwlock') { out.owner = o.writer ?? null;out.holders = [...o.readers!];if (o.queue) out.queue = [...o.queue]; }
             if (o.kind === 'barrier') { out.count = o.count;out.size = o.size; }
