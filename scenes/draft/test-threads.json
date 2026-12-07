@@ -13067,13 +13067,6 @@
           "textExpr": "concat('running: ', dataTable('trace', frame, 'running'))"
         },
         {
-          "id": "items",
-          "type": "expression_label",
-          "position": [-3, 2.4, 0],
-          "threading": true,
-          "textExpr": "concat('items = ', dataTable('trace', frame, 'items_text'))"
-        },
-        {
           "id": "state-C",
           "type": "expression_label",
           "position": [3.5, 3.2, 0],
@@ -13101,11 +13094,11 @@
             "sync": {},
             "message": "C runs line 4.",
             "items": [],
-            "checks": 1,
+            "checks": ["✗"],
+            "items_cells": [""],
             "event": null,
             "item": null,
-            "running": "C",
-            "items_text": "[]"
+            "running": "C"
           },
           {
             "thread": "C",
@@ -13120,11 +13113,11 @@
             "sync": {},
             "message": "C finds no item and checks again: a wasted time slice.",
             "items": [],
-            "checks": 1,
+            "checks": ["✗"],
+            "items_cells": [""],
             "event": null,
             "item": null,
-            "running": "C",
-            "items_text": "[]"
+            "running": "C"
           },
           {
             "thread": "P",
@@ -13140,11 +13133,11 @@
             "sync": {},
             "message": "P runs line 9.",
             "items": [],
-            "checks": null,
+            "checks": ["✗"],
+            "items_cells": [""],
             "event": null,
             "item": null,
-            "running": "P",
-            "items_text": "[]"
+            "running": "P"
           },
           {
             "thread": "P",
@@ -13160,11 +13153,11 @@
             "sync": {},
             "message": "P works (1 of 3).",
             "items": [],
-            "checks": null,
+            "checks": ["✗"],
+            "items_cells": [""],
             "event": null,
             "item": null,
-            "running": "P",
-            "items_text": "[]"
+            "running": "P"
           },
           {
             "thread": "C",
@@ -13179,11 +13172,11 @@
             "sync": {},
             "message": "C runs line 4.",
             "items": [],
-            "checks": 2,
+            "checks": ["✗", "✗"],
+            "items_cells": [""],
             "event": null,
             "item": null,
-            "running": "C",
-            "items_text": "[]"
+            "running": "C"
           },
           {
             "thread": "C",
@@ -13198,11 +13191,11 @@
             "sync": {},
             "message": "C finds no item and checks again: a wasted time slice.",
             "items": [],
-            "checks": 2,
+            "checks": ["✗", "✗"],
+            "items_cells": [""],
             "event": null,
             "item": null,
-            "running": "C",
-            "items_text": "[]"
+            "running": "C"
           },
           {
             "thread": "P",
@@ -13218,11 +13211,11 @@
             "sync": {},
             "message": "P runs line 9.",
             "items": [],
-            "checks": null,
+            "checks": ["✗", "✗"],
+            "items_cells": [""],
             "event": null,
             "item": null,
-            "running": "P",
-            "items_text": "[]"
+            "running": "P"
           },
           {
             "thread": "P",
@@ -13238,11 +13231,11 @@
             "sync": {},
             "message": "P works (2 of 3).",
             "items": [],
-            "checks": null,
+            "checks": ["✗", "✗"],
+            "items_cells": [""],
             "event": null,
             "item": null,
-            "running": "P",
-            "items_text": "[]"
+            "running": "P"
           },
           {
             "thread": "C",
@@ -13257,11 +13250,11 @@
             "sync": {},
             "message": "C runs line 4.",
             "items": [],
-            "checks": 3,
+            "checks": ["✗", "✗", "✗"],
+            "items_cells": [""],
             "event": null,
             "item": null,
-            "running": "C",
-            "items_text": "[]"
+            "running": "C"
           },
           {
             "thread": "C",
@@ -13276,11 +13269,11 @@
             "sync": {},
             "message": "C finds no item and checks again: a wasted time slice.",
             "items": [],
-            "checks": 3,
+            "checks": ["✗", "✗", "✗"],
+            "items_cells": [""],
             "event": null,
             "item": null,
-            "running": "C",
-            "items_text": "[]"
+            "running": "C"
           },
           {
             "thread": "P",
@@ -13296,11 +13289,11 @@
             "sync": {},
             "message": "P runs line 9.",
             "items": [],
-            "checks": null,
+            "checks": ["✗", "✗", "✗"],
+            "items_cells": [""],
             "event": null,
             "item": null,
-            "running": "P",
-            "items_text": "[]"
+            "running": "P"
           },
           {
             "thread": "P",
@@ -13316,11 +13309,11 @@
             "sync": {},
             "message": "P works (3 of 3).",
             "items": [],
-            "checks": null,
+            "checks": ["✗", "✗", "✗"],
+            "items_cells": [""],
             "event": null,
             "item": null,
-            "running": "P",
-            "items_text": "[]"
+            "running": "P"
           },
           {
             "thread": "C",
@@ -13335,11 +13328,11 @@
             "sync": {},
             "message": "C runs line 4.",
             "items": [],
-            "checks": 4,
+            "checks": ["✗", "✗", "✗", "✗"],
+            "items_cells": [""],
             "event": null,
             "item": null,
-            "running": "C",
-            "items_text": "[]"
+            "running": "C"
           },
           {
             "thread": "C",
@@ -13354,11 +13347,11 @@
             "sync": {},
             "message": "C finds no item and checks again: a wasted time slice.",
             "items": [],
-            "checks": 4,
+            "checks": ["✗", "✗", "✗", "✗"],
+            "items_cells": [""],
             "event": null,
             "item": null,
-            "running": "C",
-            "items_text": "[]"
+            "running": "C"
           },
           {
             "thread": "P",
@@ -13374,13 +13367,13 @@
             "sync": {},
             "message": "P adds the job.",
             "items": ["job"],
-            "checks": null,
+            "checks": ["✗", "✗", "✗", "✗"],
+            "items_cells": ["job"],
             "event": [
               {"kind": "exit", "thread": "P", "text": "P finishes"}
             ],
             "item": null,
-            "running": "—",
-            "items_text": "['job']"
+            "running": "—"
           },
           {
             "thread": "C",
@@ -13395,11 +13388,11 @@
             "sync": {},
             "message": "C runs line 4.",
             "items": ["job"],
-            "checks": 5,
+            "checks": ["✗", "✗", "✗", "✗", "✓"],
+            "items_cells": ["job"],
             "event": null,
             "item": null,
-            "running": "C",
-            "items_text": "['job']"
+            "running": "C"
           },
           {
             "thread": "C",
@@ -13415,13 +13408,13 @@
             "sync": {},
             "message": "C finally takes the job.",
             "items": [],
-            "checks": 5,
+            "checks": ["✗", "✗", "✗", "✗", "✓"],
+            "items_cells": [""],
             "event": [
               {"kind": "exit", "thread": "C", "text": "C finishes"}
             ],
             "item": "job",
-            "running": "—",
-            "items_text": "[]"
+            "running": "—"
           }
         ]
       },
@@ -13436,7 +13429,35 @@
           "sliders": [
             {"id": "frame", "label": "Execution state", "min": 0, "max": 16, "step": 1, "default": 0, "reset": true}
           ],
-          "codeRef": {"file": "threads-spin", "lineExpr": "dataTable('trace', frame, 'line')"}
+          "codeRef": {"file": "threads-spin", "lineExpr": "dataTable('trace', frame, 'line')"},
+          "add": [
+            {
+              "id": "items",
+              "type": "array",
+              "itemType": "text",
+              "label": "items",
+              "origin": [-1.2, 1.6, 0],
+              "cellSize": 1.2,
+              "fontSize": 15,
+              "indexFontSize": 11,
+              "lengthExpr": "arrayCount(dataTable('trace', frame, 'items_cells'))",
+              "valueExpr": "arrayAt(dataTable('trace', frame, 'items_cells'), idx)",
+              "colorExpr": "equalText(arrayAt(dataTable('trace', frame, 'items_cells'), idx), '') ? '#9aa7b6' : threadColor('P')"
+            },
+            {
+              "id": "checks",
+              "type": "array",
+              "itemType": "text",
+              "label": "C's checks of items",
+              "origin": [-3.2, -1.2, 0],
+              "cellSize": 1.1,
+              "fontSize": 18,
+              "indexFontSize": 11,
+              "lengthExpr": "arrayCount(dataTable('trace', frame, 'checks'))",
+              "valueExpr": "arrayAt(dataTable('trace', frame, 'checks'), idx)",
+              "colorExpr": "equalText(arrayAt(dataTable('trace', frame, 'checks'), idx), '✗') ? '#e07a5f' : equalText(arrayAt(dataTable('trace', frame, 'checks'), idx), '✓') ? '#81b29a' : '#9aa7b6'"
+            }
+          ]
         }
       ]
     },
@@ -13461,13 +13482,6 @@
           "type": "expression_label",
           "position": [-4.5, 3.2, 0],
           "textExpr": "concat('running: ', dataTable('trace', frame, 'running'))"
-        },
-        {
-          "id": "items",
-          "type": "expression_label",
-          "position": [-3, 2.4, 0],
-          "threading": true,
-          "textExpr": "concat('items = ', dataTable('trace', frame, 'items_text'))"
         },
         {
           "id": "state-C",
@@ -13505,9 +13519,10 @@
             },
             "message": "C acquires lock.",
             "items": [],
+            "items_cells": [""],
+            "checks": ["—"],
             "item": null,
-            "running": "C",
-            "items_text": "[]"
+            "running": "C"
           },
           {
             "thread": "C",
@@ -13528,9 +13543,10 @@
             },
             "message": "C runs line 7.",
             "items": [],
+            "items_cells": [""],
+            "checks": ["✗"],
             "item": null,
-            "running": "C",
-            "items_text": "[]"
+            "running": "C"
           },
           {
             "thread": "C",
@@ -13557,9 +13573,10 @@
             },
             "message": "Nothing yet: C waits on ready, off the CPU.",
             "items": [],
+            "items_cells": [""],
+            "checks": ["✗"],
             "item": null,
-            "running": "—",
-            "items_text": "[]"
+            "running": "—"
           },
           {
             "thread": "P",
@@ -13583,9 +13600,10 @@
             },
             "message": "P runs line 13.",
             "items": [],
+            "items_cells": [""],
+            "checks": ["✗"],
             "item": null,
-            "running": "P",
-            "items_text": "[]"
+            "running": "P"
           },
           {
             "thread": "P",
@@ -13609,9 +13627,10 @@
             },
             "message": "P works (1 of 3).",
             "items": [],
+            "items_cells": [""],
+            "checks": ["✗"],
             "item": null,
-            "running": "P",
-            "items_text": "[]"
+            "running": "P"
           },
           {
             "thread": "P",
@@ -13635,9 +13654,10 @@
             },
             "message": "P runs line 13.",
             "items": [],
+            "items_cells": [""],
+            "checks": ["✗"],
             "item": null,
-            "running": "P",
-            "items_text": "[]"
+            "running": "P"
           },
           {
             "thread": "P",
@@ -13661,9 +13681,10 @@
             },
             "message": "P works (2 of 3).",
             "items": [],
+            "items_cells": [""],
+            "checks": ["✗"],
             "item": null,
-            "running": "P",
-            "items_text": "[]"
+            "running": "P"
           },
           {
             "thread": "P",
@@ -13687,9 +13708,10 @@
             },
             "message": "P runs line 13.",
             "items": [],
+            "items_cells": [""],
+            "checks": ["✗"],
             "item": null,
-            "running": "P",
-            "items_text": "[]"
+            "running": "P"
           },
           {
             "thread": "P",
@@ -13713,9 +13735,10 @@
             },
             "message": "P works (3 of 3).",
             "items": [],
+            "items_cells": [""],
+            "checks": ["✗"],
             "item": null,
-            "running": "P",
-            "items_text": "[]"
+            "running": "P"
           },
           {
             "thread": "P",
@@ -13741,9 +13764,10 @@
             },
             "message": "P acquires lock.",
             "items": [],
+            "items_cells": [""],
+            "checks": ["✗"],
             "item": null,
-            "running": "P",
-            "items_text": "[]"
+            "running": "P"
           },
           {
             "thread": "P",
@@ -13769,9 +13793,10 @@
             },
             "message": "P adds the job.",
             "items": ["job"],
+            "items_cells": ["job"],
+            "checks": ["✗"],
             "item": null,
-            "running": "P",
-            "items_text": "['job']"
+            "running": "P"
           },
           {
             "thread": "P",
@@ -13795,9 +13820,10 @@
             },
             "message": "P notifies C. C wakes: notified on ready.",
             "items": ["job"],
+            "items_cells": ["job"],
+            "checks": ["✗"],
             "item": null,
-            "running": "P",
-            "items_text": "['job']"
+            "running": "P"
           },
           {
             "thread": "C",
@@ -13820,9 +13846,10 @@
             },
             "message": "C takes lock back after the notify",
             "items": ["job"],
+            "items_cells": ["job"],
+            "checks": ["✗"],
             "item": null,
-            "running": "—",
-            "items_text": "['job']"
+            "running": "—"
           },
           {
             "thread": "P",
@@ -13847,9 +13874,10 @@
             },
             "message": "P releases lock. C wakes: lock is free. P finishes.",
             "items": ["job"],
+            "items_cells": ["job"],
+            "checks": ["✗"],
             "item": null,
-            "running": "—",
-            "items_text": "['job']"
+            "running": "—"
           },
           {
             "thread": "C",
@@ -13872,9 +13900,10 @@
             },
             "message": "C takes lock back after the notify",
             "items": ["job"],
+            "items_cells": ["job"],
+            "checks": ["✗"],
             "item": null,
-            "running": "C",
-            "items_text": "['job']"
+            "running": "C"
           },
           {
             "thread": "C",
@@ -13895,9 +13924,10 @@
             },
             "message": "C runs line 7.",
             "items": ["job"],
+            "items_cells": ["job"],
+            "checks": ["✗", "✓"],
             "item": null,
-            "running": "C",
-            "items_text": "['job']"
+            "running": "C"
           },
           {
             "thread": "C",
@@ -13923,9 +13953,10 @@
             },
             "message": "C takes the job.",
             "items": [],
+            "items_cells": [""],
+            "checks": ["✗", "✓"],
             "item": "job",
-            "running": "C",
-            "items_text": "[]"
+            "running": "C"
           },
           {
             "thread": "C",
@@ -13953,9 +13984,10 @@
             },
             "message": "C releases lock. C finishes.",
             "items": [],
+            "items_cells": [""],
+            "checks": ["✗", "✓"],
             "item": "job",
-            "running": "—",
-            "items_text": "[]"
+            "running": "—"
           }
         ]
       },
@@ -13970,7 +14002,36 @@
           "sliders": [
             {"id": "frame", "label": "Execution state", "min": 0, "max": 17, "step": 1, "default": 0, "reset": true}
           ],
-          "codeRef": {"file": "threads-condition", "lineExpr": "dataTable('trace', frame, 'line')"}
+          "codeRef": {"file": "threads-condition", "lineExpr": "dataTable('trace', frame, 'line')"},
+          "add": [
+            {
+              "id": "items",
+              "type": "array",
+              "itemType": "text",
+              "label": "items",
+              "origin": [0.4, 1.6, 0],
+              "cellSize": 1.2,
+              "fontSize": 15,
+              "indexFontSize": 11,
+              "threading": true,
+              "lengthExpr": "arrayCount(dataTable('trace', frame, 'items_cells'))",
+              "valueExpr": "arrayAt(dataTable('trace', frame, 'items_cells'), idx)",
+              "colorExpr": "equalText(arrayAt(dataTable('trace', frame, 'items_cells'), idx), '') ? '#9aa7b6' : threadColor('P')"
+            },
+            {
+              "id": "checks",
+              "type": "array",
+              "itemType": "text",
+              "label": "C's checks of items",
+              "origin": [-3.2, -1.2, 0],
+              "cellSize": 1.1,
+              "fontSize": 18,
+              "indexFontSize": 11,
+              "lengthExpr": "arrayCount(dataTable('trace', frame, 'checks'))",
+              "valueExpr": "arrayAt(dataTable('trace', frame, 'checks'), idx)",
+              "colorExpr": "equalText(arrayAt(dataTable('trace', frame, 'checks'), idx), '✗') ? '#e07a5f' : equalText(arrayAt(dataTable('trace', frame, 'checks'), idx), '✓') ? '#81b29a' : '#9aa7b6'"
+            }
+          ]
         }
       ]
     },

@@ -467,8 +467,41 @@ function spinning(): Scenario {
         id: 'spinning', title: 'Busy waiting: the consumer spins', concepts: ['condition variables', 'busy waiting'],
         description: 'C has nothing to do until P produces, yet it keeps the CPU checking an empty list: half the frames are wasted turns of its loop.',
         prompt: 'Count with the learner how many of C\'s turns did nothing. Ask how C could sleep until there is something to take, without missing the moment it arrives.',
-        file: { id: 'threads-spin', path: 'threads/spin.py', source: SPIN }, shows: { items: 'items' }, rows: s.run([], 2),
+        file: { id: 'threads-spin', path: 'threads/spin.py', source: SPIN }, shows: {},
+        rows: spinColumns(s.run([], 2), L('while not items')),
+        objects: checkObjects(false),
     };
+}
+/**
+ * The busy-waiting scenes' objects: the items list (guarded, so it shows who holds its lock, when `guarded`) and C's
+ * checks of it so far.
+ */
+function checkObjects(guarded: boolean): Json[] {
+    const col = (c: string) => `dataTable('trace', frame, '${c}')`;
+    const cell = (c: string) => `arrayAt(${col(c)}, idx)`;
+    return [
+        { id: 'items', type: 'array', itemType: 'text', label: 'items', origin: [guarded ? 0.4 : -1.2, 1.6, 0], cellSize: 1.2, fontSize: 15, indexFontSize: 11,
+            ...(guarded ? { threading: true } : {}),
+            lengthExpr: `arrayCount(${col('items_cells')})`, valueExpr: cell('items_cells'),
+            colorExpr: `equalText(${cell('items_cells')}, '') ? '#9aa7b6' : threadColor('P')` },
+        { id: 'checks', type: 'array', itemType: 'text', label: "C's checks of items", origin: [-3.2, -1.2, 0], cellSize: 1.1, fontSize: 18, indexFontSize: 11,
+            lengthExpr: `arrayCount(${col('checks')})`, valueExpr: cell('checks'),
+            colorExpr: `equalText(${cell('checks')}, '✗') ? '${WASTED}' : equalText(${cell('checks')}, '✓') ? '${USEFUL}' : '#9aa7b6'` },
+    ];
+}
+/** A wasted turn, and a useful one, in the checks row. */
+const WASTED = '#e07a5f', USEFUL = '#81b29a';
+/**
+ * The spinning run's frames with what its objects read: `items_cells`, the list as cells (one empty cell when it is
+ * empty), and `checks`, each check C has made so far: ✗ when the list was empty (a wasted turn), ✓ when it held the job.
+ */
+function spinColumns(rows: Json[], checkLine: number): Json[] {
+    const log: string[] = [];
+    return rows.map(r => {
+        const items = r.items as string[];
+        if (r.thread === 'C' && r.line === checkLine) log.push(items.length ? '✓' : '✗');
+        return { ...r, items_cells: items.length ? [...items] : [''], checks: log.length ? [...log] : ['—'] };
+    });
 }
 const COND = code(
     'items = []',
@@ -515,8 +548,10 @@ function condition(): Scenario {
         id: 'condition', title: 'Fix: wait and notify', concepts: ['condition variables', 'wait/notify', 'blocking'],
         description: 'C waits on the condition: it gives up the lock and the CPU, and P runs alone. P\'s notify wakes C, which must take the lock back (it blocks until P releases it) and checks again.',
         prompt: 'Ask why wait must release the lock (or P could never add), why C re-checks in a while loop after waking, and what would happen if P notified before C waited.',
-        file: { id: 'threads-condition', path: 'threads/condition.py', source: COND }, shows: { items: 'items' }, // C is scheduled right after the notify, while P still holds the lock: it blocks taking it back.
-        rows: s.run(['C', 'C', 'C', 'P', 'P', 'P', 'P', 'P', 'P', 'P', 'P', 'P', 'C', 'P'], 2),
+        file: { id: 'threads-condition', path: 'threads/condition.py', source: COND }, shows: {},
+        // C is scheduled right after the notify, while P still holds the lock: it blocks taking it back.
+        rows: spinColumns(s.run(['C', 'C', 'C', 'P', 'P', 'P', 'P', 'P', 'P', 'P', 'P', 'P', 'C', 'P'], 2), L('while not items')),
+        objects: checkObjects(true),
     };
 }
 
