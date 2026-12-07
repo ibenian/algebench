@@ -14,7 +14,7 @@ export interface Scenario {
     description: string;
     /** The tutor's brief for this scene. */
     prompt: string;
-    file: { id: string; path: string; source: string };
+    file: { id: string; path: string; source: string; alternatives?: Json[] };
     /** The shared variables shown as labels: column name → caption. */
     shows: Record<string, string>;
     rows: Json[];
@@ -313,9 +313,14 @@ function rwlock(): Scenario {
 const STARVE = (prefer: string) => code(
     'from readerwriterlock import rwlock',
     '',
-    prefer === 'readers'
-        ? 'rw = rwlock.RWLockRead()    # prefers readers'
-        : 'rw = rwlock.RWLockWrite()   # prefers writers: a waiting writer goes first',
+    `def ${prefer}_first_lock():`,
+    ...(prefer === 'readers'
+        ? ['    # prefers readers: a new reader gets in whenever only readers hold it',
+           '    return rwlock.RWLockRead()']
+        : ['    # prefers writers: once a writer waits, new readers queue behind it',
+           '    return rwlock.RWLockWrite()']),
+    '',
+    `rw = ${prefer}_first_lock()`,
     '',
     'def reader():',
     '    rlock = rw.gen_rlock()',
@@ -329,6 +334,18 @@ const STARVE = (prefer: string) => code(
     '    wlock.acquire()',
     '    write_resource()',
     '    wlock.release()');
+const STARVE_ALTERNATIVES: Json = {
+    id: 'rw-preference',
+    title: 'Who goes first on a read-write lock',
+    prompt: 'Compare preferring readers with preferring writers: who waits when a writer arrives while readers hold the lock, '
+        + 'who can starve under each (the writer under readers-first, readers under a stream of writers), and what each costs in read throughput.',
+    members: [
+        { function: 'readers_first_lock', label: 'Readers first', approach: 'RWLockRead lets a new reader in whenever only readers hold the lock, so reads never wait on a waiting writer.',
+            when: 'Reads vastly outnumber writes and a late write is acceptable; a steady stream of readers can starve the writer.' },
+        { file: 'threads-starvation-fix', function: 'writers_first_lock', label: 'Writers first', approach: 'RWLockWrite stops new readers once a writer waits; the readers inside finish, the writer writes, then reading resumes.',
+            when: 'Writes must not be delayed indefinitely; a steady stream of writers can starve the readers instead.' },
+    ],
+};
 function starvation(prefer: 'readers' | 'writers'): Scenario {
     const source = STARVE(prefer);
     const L = (t: string) => lineOf(source, t);
@@ -360,7 +377,9 @@ function starvation(prefer: 'readers' | 'writers'): Scenario {
         prompt: fixed
             ? 'Show the frame where R1 is refused although only readers hold the lock: a writer is waiting. Ask what this costs the readers, and how a fair (FIFO) lock would behave.'
             : 'Have the learner find how long W waits on its lane. Ask why each reader is allowed in (readers may share) and why that is unfair to W.',
-        file: { id: fixed ? 'threads-starvation-fix' : 'threads-starvation', path: `threads/starvation_${prefer}.py`, source }, shows: {},
+        file: { id: fixed ? 'threads-starvation-fix' : 'threads-starvation', path: `threads/starvation_${prefer}.py`, source,
+            // Readers first and writers first are two answers to one question; Type along's Alternatives sets them side by side.
+            ...(fixed ? {} : { alternatives: [STARVE_ALTERNATIVES] }) }, shows: {},
         rows: fixed ? s.run(['R1', 'R1', 'R2', 'R2', 'W', 'R1', 'R1', 'R1', 'R2', 'R2', 'W', 'W', 'W'], 2) : s.run(schedule, 2),
     };
 }

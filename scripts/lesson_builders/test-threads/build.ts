@@ -87,6 +87,7 @@ export function lesson(): Json {
         title: 'Test: threads in the Execution visualizer',
         // Each file's Illustration and Algorithm Recipe (illustrations.ts), shown on the Code panel's Illustration tab.
         codeFiles: all.map(sc => ({ id: sc.file.id, path: sc.file.path, language: 'python', source: sc.file.source, ...(THREAD_ILLUSTRATIONS[sc.file.id] ?? {}),
+            ...(sc.file.alternatives ? { alternatives: sc.file.alternatives } : {}),
             // Where the file is shown (its scene's one step): a derivation's Code it goes there for its target.
             locations: [{ line: 1, scene: sc.id, step: 'run', label: sc.title }] })),
         // From each problem's code to its fix (derivations.ts): Type along's 🛠 Fix, walked step by step.

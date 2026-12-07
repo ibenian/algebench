@@ -783,7 +783,7 @@
       "id": "threads-starvation",
       "path": "threads/starvation_readers.py",
       "language": "python",
-      "source": "from readerwriterlock import rwlock\n\nrw = rwlock.RWLockRead()    # prefers readers\n\ndef reader():\n    rlock = rw.gen_rlock()\n    for _ in range(3):\n        rlock.acquire()\n        read_resource()\n        rlock.release()\n\ndef writer():\n    wlock = rw.gen_wlock()\n    wlock.acquire()\n    write_resource()\n    wlock.release()",
+      "source": "from readerwriterlock import rwlock\n\ndef readers_first_lock():\n    # prefers readers: a new reader gets in whenever only readers hold it\n    return rwlock.RWLockRead()\n\nrw = readers_first_lock()\n\ndef reader():\n    rlock = rw.gen_rlock()\n    for _ in range(3):\n        rlock.acquire()\n        read_resource()\n        rlock.release()\n\ndef writer():\n    wlock = rw.gen_wlock()\n    wlock.acquire()\n    write_resource()\n    wlock.release()",
       "structure": {
         "title": "Starvation: readers keep a writer out",
         "items": [
@@ -907,6 +907,17 @@
         ],
         "caption": "Prefer readers and a steady stream of them starves the writer."
       },
+      "alternatives": [
+        {
+          "id": "rw-preference",
+          "title": "Who goes first on a read-write lock",
+          "prompt": "Compare preferring readers with preferring writers: who waits when a writer arrives while readers hold the lock, who can starve under each (the writer under readers-first, readers under a stream of writers), and what each costs in read throughput.",
+          "members": [
+            {"function": "readers_first_lock", "label": "Readers first", "approach": "RWLockRead lets a new reader in whenever only readers hold the lock, so reads never wait on a waiting writer.", "when": "Reads vastly outnumber writes and a late write is acceptable; a steady stream of readers can starve the writer."},
+            {"file": "threads-starvation-fix", "function": "writers_first_lock", "label": "Writers first", "approach": "RWLockWrite stops new readers once a writer waits; the readers inside finish, the writer writes, then reading resumes.", "when": "Writes must not be delayed indefinitely; a steady stream of writers can starve the readers instead."}
+          ]
+        }
+      ],
       "locations": [
         {"line": 1, "scene": "starvation", "step": "run", "label": "Starvation: readers keep a writer out"}
       ]
@@ -915,7 +926,7 @@
       "id": "threads-starvation-fix",
       "path": "threads/starvation_writers.py",
       "language": "python",
-      "source": "from readerwriterlock import rwlock\n\nrw = rwlock.RWLockWrite()   # prefers writers: a waiting writer goes first\n\ndef reader():\n    rlock = rw.gen_rlock()\n    for _ in range(3):\n        rlock.acquire()\n        read_resource()\n        rlock.release()\n\ndef writer():\n    wlock = rw.gen_wlock()\n    wlock.acquire()\n    write_resource()\n    wlock.release()",
+      "source": "from readerwriterlock import rwlock\n\ndef writers_first_lock():\n    # prefers writers: once a writer waits, new readers queue behind it\n    return rwlock.RWLockWrite()\n\nrw = writers_first_lock()\n\ndef reader():\n    rlock = rw.gen_rlock()\n    for _ in range(3):\n        rlock.acquire()\n        read_resource()\n        rlock.release()\n\ndef writer():\n    wlock = rw.gen_wlock()\n    wlock.acquire()\n    write_resource()\n    wlock.release()",
       "structure": {
         "title": "Writers first: a waiting writer stops new readers",
         "items": [
@@ -7508,7 +7519,7 @@
         "trace": [
           {
             "thread": "R1",
-            "line": 7,
+            "line": 11,
             "threads": {
               "R1": {"state": "running", "vars": {}},
               "R2": {"state": "runnable", "vars": {}},
@@ -7517,13 +7528,13 @@
             "sync": {
               "rw": {"kind": "rwlock", "owner": null, "holders": [], "waiters": []}
             },
-            "message": "R1 runs line 7.",
+            "message": "R1 runs line 11.",
             "event": null,
             "running": "R1"
           },
           {
             "thread": "R1",
-            "line": 8,
+            "line": 12,
             "threads": {
               "R1": {"state": "running", "vars": {}},
               "R2": {"state": "runnable", "vars": {}},
@@ -7545,7 +7556,7 @@
           },
           {
             "thread": "R2",
-            "line": 7,
+            "line": 11,
             "threads": {
               "R1": {"state": "runnable", "reason": "time slice over", "vars": {}},
               "R2": {"state": "running", "vars": {}},
@@ -7559,13 +7570,13 @@
                 "waiters": []
               }
             },
-            "message": "R2 runs line 7.",
+            "message": "R2 runs line 11.",
             "event": null,
             "running": "R2"
           },
           {
             "thread": "R2",
-            "line": 8,
+            "line": 12,
             "threads": {
               "R1": {"state": "runnable", "reason": "time slice over", "vars": {}},
               "R2": {"state": "running", "vars": {}},
@@ -7587,7 +7598,7 @@
           },
           {
             "thread": "W",
-            "line": 14,
+            "line": 18,
             "threads": {
               "R1": {"state": "runnable", "reason": "time slice over", "vars": {}},
               "R2": {"state": "runnable", "reason": "time slice over", "vars": {}},
@@ -7609,7 +7620,7 @@
           },
           {
             "thread": "R1",
-            "line": 9,
+            "line": 13,
             "threads": {
               "R1": {"state": "running", "vars": {}},
               "R2": {"state": "runnable", "reason": "time slice over", "vars": {}},
@@ -7623,13 +7634,13 @@
                 "waiters": ["W"]
               }
             },
-            "message": "R1 runs line 9.",
+            "message": "R1 runs line 13.",
             "event": null,
             "running": "R1"
           },
           {
             "thread": "R1",
-            "line": 10,
+            "line": 14,
             "threads": {
               "R1": {"state": "running", "vars": {}},
               "R2": {"state": "runnable", "reason": "time slice over", "vars": {}},
@@ -7651,7 +7662,7 @@
           },
           {
             "thread": "R1",
-            "line": 7,
+            "line": 11,
             "threads": {
               "R1": {"state": "running", "vars": {}},
               "R2": {"state": "runnable", "reason": "time slice over", "vars": {}},
@@ -7665,13 +7676,13 @@
                 "waiters": ["W"]
               }
             },
-            "message": "R1 runs line 7.",
+            "message": "R1 runs line 11.",
             "event": null,
             "running": "R1"
           },
           {
             "thread": "R1",
-            "line": 8,
+            "line": 12,
             "threads": {
               "R1": {"state": "running", "vars": {}},
               "R2": {"state": "runnable", "reason": "time slice over", "vars": {}},
@@ -7693,7 +7704,7 @@
           },
           {
             "thread": "R2",
-            "line": 9,
+            "line": 13,
             "threads": {
               "R1": {"state": "runnable", "reason": "time slice over", "vars": {}},
               "R2": {"state": "running", "vars": {}},
@@ -7707,13 +7718,13 @@
                 "waiters": ["W"]
               }
             },
-            "message": "R2 runs line 9.",
+            "message": "R2 runs line 13.",
             "event": null,
             "running": "R2"
           },
           {
             "thread": "R2",
-            "line": 10,
+            "line": 14,
             "threads": {
               "R1": {"state": "runnable", "reason": "time slice over", "vars": {}},
               "R2": {"state": "running", "vars": {}},
@@ -7735,7 +7746,7 @@
           },
           {
             "thread": "R2",
-            "line": 7,
+            "line": 11,
             "threads": {
               "R1": {"state": "runnable", "reason": "time slice over", "vars": {}},
               "R2": {"state": "running", "vars": {}},
@@ -7749,13 +7760,13 @@
                 "waiters": ["W"]
               }
             },
-            "message": "R2 runs line 7.",
+            "message": "R2 runs line 11.",
             "event": null,
             "running": "R2"
           },
           {
             "thread": "R2",
-            "line": 8,
+            "line": 12,
             "threads": {
               "R1": {"state": "runnable", "reason": "time slice over", "vars": {}},
               "R2": {"state": "running", "vars": {}},
@@ -7777,7 +7788,7 @@
           },
           {
             "thread": "R1",
-            "line": 9,
+            "line": 13,
             "threads": {
               "R1": {"state": "running", "vars": {}},
               "R2": {"state": "runnable", "reason": "time slice over", "vars": {}},
@@ -7791,13 +7802,13 @@
                 "waiters": ["W"]
               }
             },
-            "message": "R1 runs line 9.",
+            "message": "R1 runs line 13.",
             "event": null,
             "running": "R1"
           },
           {
             "thread": "R1",
-            "line": 10,
+            "line": 14,
             "threads": {
               "R1": {"state": "running", "vars": {}},
               "R2": {"state": "runnable", "reason": "time slice over", "vars": {}},
@@ -7819,7 +7830,7 @@
           },
           {
             "thread": "R1",
-            "line": 7,
+            "line": 11,
             "threads": {
               "R1": {"state": "running", "vars": {}},
               "R2": {"state": "runnable", "reason": "time slice over", "vars": {}},
@@ -7833,13 +7844,13 @@
                 "waiters": ["W"]
               }
             },
-            "message": "R1 runs line 7.",
+            "message": "R1 runs line 11.",
             "event": null,
             "running": "R1"
           },
           {
             "thread": "R1",
-            "line": 8,
+            "line": 12,
             "threads": {
               "R1": {"state": "running", "vars": {}},
               "R2": {"state": "runnable", "reason": "time slice over", "vars": {}},
@@ -7861,7 +7872,7 @@
           },
           {
             "thread": "R2",
-            "line": 9,
+            "line": 13,
             "threads": {
               "R1": {"state": "runnable", "reason": "time slice over", "vars": {}},
               "R2": {"state": "running", "vars": {}},
@@ -7875,13 +7886,13 @@
                 "waiters": ["W"]
               }
             },
-            "message": "R2 runs line 9.",
+            "message": "R2 runs line 13.",
             "event": null,
             "running": "R2"
           },
           {
             "thread": "R2",
-            "line": 10,
+            "line": 14,
             "threads": {
               "R1": {"state": "runnable", "reason": "time slice over", "vars": {}},
               "R2": {"state": "running", "vars": {}},
@@ -7903,7 +7914,7 @@
           },
           {
             "thread": "R1",
-            "line": 9,
+            "line": 13,
             "threads": {
               "R1": {"state": "running", "vars": {}},
               "R2": {"state": "runnable", "reason": "time slice over", "vars": {}},
@@ -7917,13 +7928,13 @@
                 "waiters": ["W"]
               }
             },
-            "message": "R1 runs line 9.",
+            "message": "R1 runs line 13.",
             "event": null,
             "running": "R1"
           },
           {
             "thread": "R1",
-            "line": 10,
+            "line": 14,
             "threads": {
               "R1": {"state": "done", "reason": "finished", "vars": {}},
               "R2": {"state": "runnable", "reason": "time slice over", "vars": {}},
@@ -7942,7 +7953,7 @@
           },
           {
             "thread": "R2",
-            "line": 7,
+            "line": 11,
             "threads": {
               "R1": {"state": "done", "reason": "finished", "vars": {}},
               "R2": {"state": "running", "vars": {}},
@@ -7951,13 +7962,13 @@
             "sync": {
               "rw": {"kind": "rwlock", "owner": null, "holders": [], "waiters": []}
             },
-            "message": "R2 runs line 7.",
+            "message": "R2 runs line 11.",
             "event": null,
             "running": "R2"
           },
           {
             "thread": "R2",
-            "line": 8,
+            "line": 12,
             "threads": {
               "R1": {"state": "done", "reason": "finished", "vars": {}},
               "R2": {"state": "running", "vars": {}},
@@ -7979,7 +7990,7 @@
           },
           {
             "thread": "W",
-            "line": 14,
+            "line": 18,
             "threads": {
               "R1": {"state": "done", "reason": "finished", "vars": {}},
               "R2": {"state": "runnable", "reason": "time slice over", "vars": {}},
@@ -8001,7 +8012,7 @@
           },
           {
             "thread": "R2",
-            "line": 9,
+            "line": 13,
             "threads": {
               "R1": {"state": "done", "reason": "finished", "vars": {}},
               "R2": {"state": "running", "vars": {}},
@@ -8015,13 +8026,13 @@
                 "waiters": ["W"]
               }
             },
-            "message": "R2 runs line 9.",
+            "message": "R2 runs line 13.",
             "event": null,
             "running": "R2"
           },
           {
             "thread": "R2",
-            "line": 10,
+            "line": 14,
             "threads": {
               "R1": {"state": "done", "reason": "finished", "vars": {}},
               "R2": {"state": "done", "reason": "finished", "vars": {}},
@@ -8040,7 +8051,7 @@
           },
           {
             "thread": "W",
-            "line": 14,
+            "line": 18,
             "threads": {
               "R1": {"state": "done", "reason": "finished", "vars": {}},
               "R2": {"state": "done", "reason": "finished", "vars": {}},
@@ -8057,7 +8068,7 @@
           },
           {
             "thread": "W",
-            "line": 15,
+            "line": 19,
             "threads": {
               "R1": {"state": "done", "reason": "finished", "vars": {}},
               "R2": {"state": "done", "reason": "finished", "vars": {}},
@@ -8072,7 +8083,7 @@
           },
           {
             "thread": "W",
-            "line": 16,
+            "line": 20,
             "threads": {
               "R1": {"state": "done", "reason": "finished", "vars": {}},
               "R2": {"state": "done", "reason": "finished", "vars": {}},
@@ -8150,7 +8161,7 @@
         "trace": [
           {
             "thread": "R1",
-            "line": 7,
+            "line": 11,
             "threads": {
               "R1": {"state": "running", "vars": {}},
               "R2": {"state": "runnable", "vars": {}},
@@ -8159,13 +8170,13 @@
             "sync": {
               "rw": {"kind": "rwlock", "owner": null, "holders": [], "waiters": []}
             },
-            "message": "R1 runs line 7.",
+            "message": "R1 runs line 11.",
             "event": null,
             "running": "R1"
           },
           {
             "thread": "R1",
-            "line": 8,
+            "line": 12,
             "threads": {
               "R1": {"state": "running", "vars": {}},
               "R2": {"state": "runnable", "vars": {}},
@@ -8187,7 +8198,7 @@
           },
           {
             "thread": "R2",
-            "line": 7,
+            "line": 11,
             "threads": {
               "R1": {"state": "runnable", "reason": "time slice over", "vars": {}},
               "R2": {"state": "running", "vars": {}},
@@ -8201,13 +8212,13 @@
                 "waiters": []
               }
             },
-            "message": "R2 runs line 7.",
+            "message": "R2 runs line 11.",
             "event": null,
             "running": "R2"
           },
           {
             "thread": "R2",
-            "line": 8,
+            "line": 12,
             "threads": {
               "R1": {"state": "runnable", "reason": "time slice over", "vars": {}},
               "R2": {"state": "running", "vars": {}},
@@ -8229,7 +8240,7 @@
           },
           {
             "thread": "W",
-            "line": 14,
+            "line": 18,
             "threads": {
               "R1": {"state": "runnable", "reason": "time slice over", "vars": {}},
               "R2": {"state": "runnable", "reason": "time slice over", "vars": {}},
@@ -8251,7 +8262,7 @@
           },
           {
             "thread": "R1",
-            "line": 9,
+            "line": 13,
             "threads": {
               "R1": {"state": "running", "vars": {}},
               "R2": {"state": "runnable", "reason": "time slice over", "vars": {}},
@@ -8265,13 +8276,13 @@
                 "waiters": ["W"]
               }
             },
-            "message": "R1 runs line 9.",
+            "message": "R1 runs line 13.",
             "event": null,
             "running": "R1"
           },
           {
             "thread": "R1",
-            "line": 10,
+            "line": 14,
             "threads": {
               "R1": {"state": "running", "vars": {}},
               "R2": {"state": "runnable", "reason": "time slice over", "vars": {}},
@@ -8293,7 +8304,7 @@
           },
           {
             "thread": "R1",
-            "line": 7,
+            "line": 11,
             "threads": {
               "R1": {"state": "running", "vars": {}},
               "R2": {"state": "runnable", "reason": "time slice over", "vars": {}},
@@ -8307,13 +8318,13 @@
                 "waiters": ["W"]
               }
             },
-            "message": "R1 runs line 7.",
+            "message": "R1 runs line 11.",
             "event": null,
             "running": "R1"
           },
           {
             "thread": "R2",
-            "line": 9,
+            "line": 13,
             "threads": {
               "R1": {"state": "runnable", "reason": "time slice over", "vars": {}},
               "R2": {"state": "running", "vars": {}},
@@ -8327,13 +8338,13 @@
                 "waiters": ["W"]
               }
             },
-            "message": "R2 runs line 9.",
+            "message": "R2 runs line 13.",
             "event": null,
             "running": "R2"
           },
           {
             "thread": "R2",
-            "line": 10,
+            "line": 14,
             "threads": {
               "R1": {"state": "runnable", "reason": "time slice over", "vars": {}},
               "R2": {"state": "running", "vars": {}},
@@ -8351,7 +8362,7 @@
           },
           {
             "thread": "W",
-            "line": 14,
+            "line": 18,
             "threads": {
               "R1": {"state": "runnable", "reason": "time slice over", "vars": {}},
               "R2": {"state": "runnable", "reason": "time slice over", "vars": {}},
@@ -8368,7 +8379,7 @@
           },
           {
             "thread": "W",
-            "line": 15,
+            "line": 19,
             "threads": {
               "R1": {"state": "runnable", "reason": "time slice over", "vars": {}},
               "R2": {"state": "runnable", "reason": "time slice over", "vars": {}},
@@ -8383,7 +8394,7 @@
           },
           {
             "thread": "W",
-            "line": 16,
+            "line": 20,
             "threads": {
               "R1": {"state": "runnable", "reason": "time slice over", "vars": {}},
               "R2": {"state": "runnable", "reason": "time slice over", "vars": {}},
@@ -8401,7 +8412,7 @@
           },
           {
             "thread": "R1",
-            "line": 8,
+            "line": 12,
             "threads": {
               "R1": {"state": "running", "vars": {}},
               "R2": {"state": "runnable", "reason": "time slice over", "vars": {}},
@@ -8423,7 +8434,7 @@
           },
           {
             "thread": "R1",
-            "line": 9,
+            "line": 13,
             "threads": {
               "R1": {"state": "running", "vars": {}},
               "R2": {"state": "runnable", "reason": "time slice over", "vars": {}},
@@ -8437,13 +8448,13 @@
                 "waiters": []
               }
             },
-            "message": "R1 runs line 9.",
+            "message": "R1 runs line 13.",
             "event": null,
             "running": "R1"
           },
           {
             "thread": "R2",
-            "line": 7,
+            "line": 11,
             "threads": {
               "R1": {"state": "runnable", "reason": "time slice over", "vars": {}},
               "R2": {"state": "running", "vars": {}},
@@ -8457,13 +8468,13 @@
                 "waiters": []
               }
             },
-            "message": "R2 runs line 7.",
+            "message": "R2 runs line 11.",
             "event": null,
             "running": "R2"
           },
           {
             "thread": "R2",
-            "line": 8,
+            "line": 12,
             "threads": {
               "R1": {"state": "runnable", "reason": "time slice over", "vars": {}},
               "R2": {"state": "running", "vars": {}},
@@ -8485,7 +8496,7 @@
           },
           {
             "thread": "R1",
-            "line": 10,
+            "line": 14,
             "threads": {
               "R1": {"state": "running", "vars": {}},
               "R2": {"state": "runnable", "reason": "time slice over", "vars": {}},
@@ -8507,7 +8518,7 @@
           },
           {
             "thread": "R1",
-            "line": 7,
+            "line": 11,
             "threads": {
               "R1": {"state": "running", "vars": {}},
               "R2": {"state": "runnable", "reason": "time slice over", "vars": {}},
@@ -8521,13 +8532,13 @@
                 "waiters": []
               }
             },
-            "message": "R1 runs line 7.",
+            "message": "R1 runs line 11.",
             "event": null,
             "running": "R1"
           },
           {
             "thread": "R2",
-            "line": 9,
+            "line": 13,
             "threads": {
               "R1": {"state": "runnable", "reason": "time slice over", "vars": {}},
               "R2": {"state": "running", "vars": {}},
@@ -8541,13 +8552,13 @@
                 "waiters": []
               }
             },
-            "message": "R2 runs line 9.",
+            "message": "R2 runs line 13.",
             "event": null,
             "running": "R2"
           },
           {
             "thread": "R2",
-            "line": 10,
+            "line": 14,
             "threads": {
               "R1": {"state": "runnable", "reason": "time slice over", "vars": {}},
               "R2": {"state": "running", "vars": {}},
@@ -8564,7 +8575,7 @@
           },
           {
             "thread": "R1",
-            "line": 8,
+            "line": 12,
             "threads": {
               "R1": {"state": "running", "vars": {}},
               "R2": {"state": "runnable", "reason": "time slice over", "vars": {}},
@@ -8586,7 +8597,7 @@
           },
           {
             "thread": "R1",
-            "line": 9,
+            "line": 13,
             "threads": {
               "R1": {"state": "running", "vars": {}},
               "R2": {"state": "runnable", "reason": "time slice over", "vars": {}},
@@ -8600,13 +8611,13 @@
                 "waiters": []
               }
             },
-            "message": "R1 runs line 9.",
+            "message": "R1 runs line 13.",
             "event": null,
             "running": "R1"
           },
           {
             "thread": "R2",
-            "line": 7,
+            "line": 11,
             "threads": {
               "R1": {"state": "runnable", "reason": "time slice over", "vars": {}},
               "R2": {"state": "running", "vars": {}},
@@ -8620,13 +8631,13 @@
                 "waiters": []
               }
             },
-            "message": "R2 runs line 7.",
+            "message": "R2 runs line 11.",
             "event": null,
             "running": "R2"
           },
           {
             "thread": "R2",
-            "line": 8,
+            "line": 12,
             "threads": {
               "R1": {"state": "runnable", "reason": "time slice over", "vars": {}},
               "R2": {"state": "running", "vars": {}},
@@ -8648,7 +8659,7 @@
           },
           {
             "thread": "R1",
-            "line": 10,
+            "line": 14,
             "threads": {
               "R1": {"state": "done", "reason": "finished", "vars": {}},
               "R2": {"state": "runnable", "reason": "time slice over", "vars": {}},
@@ -8671,7 +8682,7 @@
           },
           {
             "thread": "R2",
-            "line": 9,
+            "line": 13,
             "threads": {
               "R1": {"state": "done", "reason": "finished", "vars": {}},
               "R2": {"state": "running", "vars": {}},
@@ -8685,13 +8696,13 @@
                 "waiters": []
               }
             },
-            "message": "R2 runs line 9.",
+            "message": "R2 runs line 13.",
             "event": null,
             "running": "R2"
           },
           {
             "thread": "R2",
-            "line": 10,
+            "line": 14,
             "threads": {
               "R1": {"state": "done", "reason": "finished", "vars": {}},
               "R2": {"state": "done", "reason": "finished", "vars": {}},
