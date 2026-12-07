@@ -5,6 +5,10 @@ import { scenarios, type Scenario } from './scenarios.js';
 import { ragColumns } from '../threads.js';
 import { THREAD_ILLUSTRATIONS } from './illustrations.js';
 import { codeDerivations } from './derivations.js';
+import { glossary, knowledgeGraph } from './knowledge.js';
+
+/** A plane title's height in the lesson: the app's default (.95) is larger than the objects' own text. */
+const TITLE_SIZE = 0.4;
 
 type Json = Record<string, unknown>;
 const shown = (v: unknown) => Array.isArray(v) ? `[${v.map(x => typeof x === 'string' ? `'${x}'` : String(x)).join(', ')}]` : typeof v === 'string' ? v : String(v);
@@ -28,14 +32,16 @@ export function lessonRows(sc: Scenario): Json[] {
 /** A run's labels, objects and RAG, reading its trace from `table`. */
 function runElements(sc: Scenario, rows: Json[], table: string): Json[] {
     const tr = (col: string) => `dataTable('${table}', frame, '${col}')`;
+    // On a board the thread nodes say each thread's state, so the loose state labels would only repeat them.
+    const board = !!sc.rag?.board;
     return [
-        { id: 'running', type: 'expression_label', position: [-4.5, 3.2, 0], textExpr: `concat('running: ', ${tr('running')})` },
+        ...(board ? [] : [{ id: 'running', type: 'expression_label', position: [-4.5, 3.2, 0], textExpr: `concat('running: ', ${tr('running')})` }]),
         // A shared variable's label is named after it, so a lock that protects the variable guards the label (its
         // Threading column, shown from the start here).
         ...Object.entries(sc.shows).map(([col, caption], i) => ({ id: col, type: 'expression_label', position: [-3, 2.4 - i * 0.8, 0], threading: true,
             textExpr: `concat('${caption} = ', ${tr(`${col}_text`)})` })),
         // Each thread's state, read straight from the snapshot column: thread data stays reachable through dataTable.
-        ...Object.keys(rows[0]!.threads as Json).map((id, i) => ({ id: `state-${id}`, type: 'expression_label', position: [3.5, 3.2 - i * 0.8, 0],
+        ...(board ? [] : Object.keys(rows[0]!.threads as Json)).map((id, i) => ({ id: `state-${id}`, type: 'expression_label', position: [3.5, 3.2 - i * 0.8, 0],
             textExpr: `concat('${id}: ', ${tr('threads')}.${id}.state)` })),
     ];
 }
@@ -75,7 +81,10 @@ function scene(group: Scenario[], k: number, groups: Scenario[][]): Json {
             // Objects that size themselves from the run (lengthExpr) come with the step, which brings its frame slider.
             // A run's objects read its trace as 'trace'; in a shared scene that is the step's own table.
             const objects = (sc.objects ?? []).map(o => table === 'trace' ? o : JSON.parse(JSON.stringify(o).replaceAll("dataTable('trace',", `dataTable('${table}',`)) as Json);
-            const add = [...(shared ? runElements(sc, rows, table) : []), ...objects, ...(sc.rag ? [rag(table)] : [])];
+            const add = [...(shared ? runElements(sc, rows, table) : []), ...objects, ...(sc.rag ? [rag(table, !!sc.rag.board)] : [])]
+                .map(o => o.axisLabels === 'plane' && o.label && o.labelSize === undefined ? { ...o, labelSize: TITLE_SIZE } : o)
+                // A dict's title goes on top, as an array's does: open, its card then grows up, not over the cells.
+                .map(o => o.type === 'dict' && o.axisLabels === 'plane' && o.label && o.labelSide === undefined ? { ...o, labelSide: 'top' } : o);
             return {
                 id: placeOf(sc).step, title: sc.title, description: sc.description, descriptionExpr: tr('message'), prompt: sc.prompt,
                 ...(i > 0 ? { remove: [{ id: '*' }, { type: 'slider' }] } : {}),
@@ -88,7 +97,7 @@ function scene(group: Scenario[], k: number, groups: Scenario[][]): Json {
 }
 
 /** The Resource Allocation Graph: an ordinary graph over the rag_* columns (threads.ts ragColumns), coloured by threadColor. */
-function rag(table = 'trace'): Json {
+function rag(table = 'trace', board = false): Json {
     const tr = (col: string) => `dataTable('${table}', frame, '${col}')`;
     const at = (c: string, i = 'idx') => `arrayAt(${tr(c)}, ${i})`;
     // A node's edges: its row of an edge table (padded with -1, which draws nothing).
@@ -107,6 +116,8 @@ function rag(table = 'trace'): Json {
             { indexExpr: row('rag_wait'), arrow: true, pinned: true, dashed: true, colorExpr: `threadColor(${at('rag_ids')})`,
                 labelExpr: `equalText(${at('rag_kind', 'to')}, 'thread') ? 'waits to finish' : 'waits for'` },
             { indexExpr: row('rag_protects'), arrow: true, pinned: true, color: '#6f7d8f', labelExpr: "'protects'" },
+            // On a board, from a lock to the data object itself (rag_guards names it), not to a stand-in node.
+            ...(board ? [{ objectExpr: at('rag_guards'), arrow: true, pinned: true, color: '#6f7d8f', labelExpr: "'protects'" }] : []),
         ],
     };
 }
@@ -123,6 +134,10 @@ export function lesson(): Json {
         // From each problem's code to its fix (derivations.ts): Type along's 🛠 Fix, walked step by step.
         codeDerivations: codeDerivations(),
         scenes: sceneGroups(all).map((g, k, groups) => scene(g, k, groups)),
+        // The concepts the runs teach, where, and how they relate (knowledge.ts).
+        knowledgeGraph: knowledgeGraph(sceneGroups(all)),
+        // Each concept's definition, and the other terms the lesson uses, hoverable wherever the text names them.
+        glossary: glossary(),
     };
 }
 

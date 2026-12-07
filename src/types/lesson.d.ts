@@ -245,6 +245,10 @@ export type Element = {
    */
   labelSide?: 'top' | 'left';
   /**
+   * ARRAY / STACK / DICT with axisLabels 'plane'. Height of the array's own title, in world units (default 0.95). A smaller title sits beside smaller cells or a graph's node text without dwarfing them.
+   */
+  labelSize?: number;
+  /**
    * ARRAY, GRAPH and TENSOR. On a graph, 'plane' paints each node's inside value on the node's face, sized to the node and scaled with the view, so it always fits (screen labels keep a fixed font size and can spill past small nodes). On an array, 'plane' attaches its label, cell text, indices, and empty-state glyph to the array's XY face; the default is 'screen' for compatibility. On a tensor, how 'axes' labels and titles are drawn. 'plane' (default): drawn on the lattice plane itself, in margin bands beside and above the cells, the same way 'textExpr' cell text is -- they tilt, scale and occlude with the lattice and never pile up with screen labels. 'screen': HTML labels that always face the camera, like every other label; use it for a lattice that is only ever read face-on and needs KaTeX in its labels. Plane mode is plain text (LaTeX is reduced to its plain reading: 'key $j$' becomes 'key j').
    */
   axisLabels?: 'screen' | 'plane';

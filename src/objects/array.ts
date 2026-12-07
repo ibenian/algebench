@@ -198,7 +198,9 @@ export function renderArray(el:Element,_view:MathBoxNode,decorate?:(length:numbe
         if(el.direction&&n>1){const first=centre(0),last=centre(n-1);if(Math.abs(last[1]-first[1])>Math.abs(last[0]-first[0]))return last[1]>first[1]?last:first;}
         return centre(Math.max(0,n-1)/(el.arrayLayout==='vertical'?1:2));
     };
-    const titleWidth=Math.max(1,(el.label?.length??0)*.38);
+    // A plane title's height (labelSize, default .95); its width scales with it, about .4 of the height per letter.
+    const titleSize=planeText&&Number(el.labelSize)>0?Number(el.labelSize):.95;
+    const titleWidth=Math.max(titleSize,(el.label?.length??0)*.38*titleSize/.95);
     // labelSide 'left': the title belongs to the row it names, just left of cell 0 and right-aligned,
     // so it stays put as the array grows and lines up with sibling rows of any title length.
     const leftTitle=el.labelSide==='left'&&el.arrayLayout!=='vertical';
@@ -212,7 +214,9 @@ export function renderArray(el:Element,_view:MathBoxNode,decorate?:(length:numbe
         return [Number(at[0])+(planeText&&el.align==='left'?titleWidth/2:planeText&&el.align==='right'?-titleWidth/2:0),Number(at[1]),Number(at[2])+.14];
     };
     // Row titles share one neutral ink so stacked rows read as a set; a top title keeps the array's colour.
-    const titlePlane=planeText&&el.label?addTextPlane(titleWidth,.95,el.labelSide==='left'?'#b5c1cf':el.color??'#b5c1cf'):null;
+    const titlePlane=planeText&&el.label?addTextPlane(titleWidth,titleSize,el.labelSide==='left'?'#b5c1cf':el.color??'#b5c1cf'):null;
+    // The threading badge (thread-object.ts) finds the title by this mark and sits at its start, as part of it.
+    if(titlePlane)titlePlane.mesh.userData.arrayTitle=true;
     // A decorated array (a stack) says empty in its own words: no ∅ under its caption.
     const emptyPlane=planeText&&!decorate?addTextPlane(.7,.68,'#8793a6'):null;
     if(el.label){

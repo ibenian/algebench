@@ -21,7 +21,8 @@ export interface Scenario {
     /** Other scene objects (arrays, maps, lists, graphs) bound to the run's columns. */
     objects?: Json[];
     /** Draw a Resource Allocation Graph of the run (threads, locks, what they guard), laid out as given. */
-    rag?: { x?: [number, number, number]; top?: number; gap?: number };
+    /** The Resource Allocation Graph's layout; `board` makes it one board with the objects (threads.ts ragColumns). */
+    rag?: { x?: [number, number, number]; top?: number; gap?: number; board?: boolean };
     /**
      * Runs that share a scene, each as one of its steps (step: the step's id), in the order scenarios() lists them;
      * the scene takes its id, title, description, concepts and brief from here. Without it a run is a scene of its own.
@@ -400,10 +401,10 @@ const MUTEX_FAIRNESS: Json = {
 };
 /** The mutex runs' objects: who used the resource, in order, and who waits for the lock, in the order they wait. */
 const MUTEX_STARVE_OBJECTS: Json[] = [
-    { id: 'turns', type: 'array', itemType: 'text', label: 'resource used by, in order', origin: [-1.2, 2.7, 0], cellSize: 0.95, fontSize: 15, indexFontSize: 11,
+    { id: 'resource', type: 'array', itemType: 'text', label: 'resource: used by, in order', origin: [2.4, 0.6, 0], cellSize: 0.75, fontSize: 13, indexFontSize: 10, axisLabels: 'plane', labelSize: 0.4,
         lengthExpr: "arrayCount(dataTable('trace', frame, 'turns'))", valueExpr: "arrayAt(dataTable('trace', frame, 'turns'), idx)",
         colorExpr: "equalText(arrayAt(dataTable('trace', frame, 'turns'), idx), '—') ? '#9aa7b6' : threadColor(arrayAt(dataTable('trace', frame, 'turns'), idx))" },
-    { id: 'waiting', type: 'array', itemType: 'text', label: 'waits for lock', origin: [-1.2, 0.5, 0], cellSize: 1.2, fontSize: 15, indexFontSize: 11,
+    { id: 'waiting', type: 'array', itemType: 'text', label: 'queue', origin: [-0.8, -1.6, 0], cellSize: 0.75, fontSize: 13, indexFontSize: 10, axisLabels: 'plane', labelSize: 0.4,
         lengthExpr: "arrayCount(dataTable('trace', frame, 'waiting'))", valueExpr: "arrayAt(dataTable('trace', frame, 'waiting'), idx)",
         colorExpr: "equalText(arrayAt(dataTable('trace', frame, 'waiting'), idx), '—') ? '#9aa7b6' : threadColor(arrayAt(dataTable('trace', frame, 'waiting'), idx))" },
 ];
@@ -499,15 +500,16 @@ const STARVE_SCENE = {
 };
 /** The starvation runs' objects: the resource rw guards, and the threads waiting for rw in the order they wait. */
 const STARVE_OBJECTS: Json[] = [
-    { id: 'resource', type: 'dict', itemType: 'text', label: 'resource', origin: [0.4, 3.0, 0], cellSize: 1.3, fontSize: 15, indexFontSize: 12,
-        threading: true, lengthExpr: '1', keyExpr: "'data'", valueExpr: "dataTable('trace', frame, 'data')",
+    { id: 'resource', type: 'dict', itemType: 'text', label: 'resource', labelSide: 'top', origin: [4.6, 0.6, 0], cellSize: 1.1, fontSize: 13, indexFontSize: 10, axisLabels: 'plane', labelSize: 0.4,
+        // On the board, the graph's edges say who holds and who waits, so no threading badge repeats it.
+        lengthExpr: '1', keyExpr: "'data'", valueExpr: "dataTable('trace', frame, 'data')",
         colorExpr: "equalText(arrayAt(dataTable('trace', frame, 'resource_by'), idx), '') ? '#9aa7b6' : threadColor(arrayAt(dataTable('trace', frame, 'resource_by'), idx), equalText(arrayAt(dataTable('trace', frame, 'resource_how'), idx), 'read') ? 0.5 : 1)" },
-    { id: 'waiting', type: 'array', itemType: 'text', label: 'waits for rw', origin: [-1.2, 0.5, 0], cellSize: 1.2, fontSize: 15, indexFontSize: 11,
+    { id: 'waiting', type: 'array', itemType: 'text', label: 'queue', origin: [-0.8, -1.6, 0], cellSize: 0.75, fontSize: 13, indexFontSize: 10, axisLabels: 'plane', labelSize: 0.4,
         lengthExpr: "arrayCount(dataTable('trace', frame, 'waiting'))", valueExpr: "arrayAt(dataTable('trace', frame, 'waiting'), idx)",
         colorExpr: "equalText(arrayAt(dataTable('trace', frame, 'waiting'), idx), '—') ? '#9aa7b6' : threadColor(arrayAt(dataTable('trace', frame, 'waiting'), idx))" },
 ];
 /** The Resource Allocation Graph's place: under the resource and the queue. */
-const STARVE_RAG = { x: [-3.7, 0, 3.7] as [number, number, number], top: -2.4, gap: 0.8 };
+const STARVE_RAG = { x: [-5, -0.8, 0] as [number, number, number], top: 0.6, gap: 1.0, board: true };
 /** A starvation frame with what its objects read: who touches the resource and how, and who waits for rw (— when no one). */
 function starveColumns(r: Json): Json {
     const e = ((r.event ?? []) as { kind: string; thread?: string; object?: string }[]).find(x => (x.kind === 'read' || x.kind === 'write') && x.object === 'resource');
@@ -955,7 +957,7 @@ function lruSafe(): Scenario {
                 valueLabel: 'inside', showIndices: false, axisLabels: 'plane', colorExpr: accessColor('list_by', 'list_how', '#2c4a6b'),
                 connectTo: [{ indexExpr: `idx + 1 < arrayCount(${tr('order')}) ? idx + 1 : -1`, arrow: true, pinned: true, color: '#4fb39a', labelExpr: "'next'" }] },
             // A graph draws no title of its own (a map's is part of it): the list is named by a text above it.
-            { id: 'list-title', type: 'text', position: [0.5, 0.2, 0], text: 'recency list (most recent first)', color: '#b5c1cf', size: 13 },
+            { id: 'list-title', type: 'text', position: [0.5, 0.2, 0], text: 'recency list (most recent first)', color: '#b5c1cf', cssClass: 'object-title' },
         ],
         rag: { x: [-3.7, 0, 3.7], top: -2.2, gap: 0.95 },
     };

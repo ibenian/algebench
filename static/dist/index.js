@@ -3122,11 +3122,12 @@ function paintCellLinks() {
 			};
 			let curve, end;
 			if (group.whole) {
-				const start = a.vertical ? cellEdgeAnchor(front(a, ac), bm.x < am.x ? "left" : "right", 2) : cellEdgeAnchor(ac, bm.y < am.y ? "top" : "bottom", 2);
+				const sideways = a.graph ? Math.abs(bm.x - am.x) >= Math.abs(bm.y - am.y) : a.vertical;
+				const start = sideways ? cellEdgeAnchor(a.vertical ? front(a, ac) : ac, bm.x < am.x ? "left" : "right", 2) : cellEdgeAnchor(ac, bm.y < am.y ? "top" : "bottom", 2);
 				const xs = bc.map((q) => q.x), ys = bc.map((q) => q.y);
 				const across = Math.max(Math.min(...xs) - start.x, start.x - Math.max(...xs), 0) > Math.max(Math.min(...ys) - start.y, start.y - Math.max(...ys), 0);
 				end = across ? cellEdgeAnchor(bc, start.x < bm.x ? "left" : "right", 4) : cellEdgeAnchor(bc, start.y < bm.y ? "top" : "bottom", 4);
-				curve = cellLinkCurve(start, end, a.vertical ? "h" : "v", across ? "h" : "v");
+				curve = cellLinkCurve(start, end, sideways ? "h" : "v", across ? "h" : "v");
 			} else if (a.graph || b.graph) {
 				const box = (c, m, round) => ({
 					centre: m,
@@ -12111,11 +12112,13 @@ function createArrayPlaneText(width, height, color, opts = {}) {
 			ctx.fill();
 			ctx.globalAlpha = 1;
 		}
+		const left = opts.align === "left";
 		ctx.fillStyle = cssColor;
-		ctx.textAlign = "center";
+		ctx.textAlign = left ? "left" : "center";
 		ctx.textBaseline = "middle";
 		const lines = text.split("\n"), pitch = px * CELL_LINE_PITCH;
-		lines.forEach((line, i) => ctx.fillText(line, canvas.width / 2, canvas.height / 2 + (i - (lines.length - 1) / 2) * pitch));
+		mesh.userData.inkWidth = canvas.width ? Math.min(1, Math.max(...lines.map((l) => ctx.measureText(l).width)) / canvas.width) : 1;
+		lines.forEach((line, i) => ctx.fillText(line, left ? 0 : canvas.width / 2, canvas.height / 2 + (i - (lines.length - 1) / 2) * pitch));
 		texture.needsUpdate = true;
 	}
 	function prepare(renderer, camera) {
@@ -13361,6 +13364,205 @@ function showIndicators(host, trace, rels, frame, guards = [], accesses = [], gu
 	return rels.length > 0 || guards.length > 0 || accesses.length > 0;
 }
 //#endregion
+//#region src/thread-card.ts
+/**
+* A title's card: a panel drawn in the scene behind an object's plane title (and its expand button), which grows
+* down to hold the object's thread details when the learner expands it. Title and details read as one card that
+* tilts and zooms with the scene, instead of a screen box floating beside the object (thread-object.ts).
+*/
+var PAD$2 = .12;
+var LINE = .24;
+var GAP$2 = .08;
+var CHAR$1 = .62;
+var BUTTON = .42;
+var ICON$1 = .34;
+var SEP = .1;
+/** How far the details reach below the title (data units): an open card lifts its title by this, so the details
+*  fill the space the title had and the card stays clear of the object. */
+function detailsHeight(lines) {
+	return lines ? GAP$2 + lines * LINE + (lines - 1) * .04 + PAD$2 : 0;
+}
+/** `alive` says whether the card's object is still in the scene: the card is added to the scene itself, not to the
+*  object, so a step change that removes the object would otherwise leave the card behind. `shown` says whether its
+*  badge is on screen now: a step that reuses the object hides the old step's badge, and its card must hide with it. */
+function createThreadCard(alive, onGone, shown = () => true) {
+	const scene = state.three?.scene;
+	const fill = new THREE.MeshBasicMaterial({
+		color: "#1c2633",
+		transparent: true,
+		opacity: .96,
+		depthWrite: false,
+		side: THREE.DoubleSide
+	});
+	const edge = new THREE.LineBasicMaterial({
+		color: "#3b4b5e",
+		transparent: true,
+		opacity: .9
+	});
+	const panel = new THREE.Mesh(new THREE.BufferGeometry(), fill);
+	const outline = new THREE.LineLoop(new THREE.BufferGeometry(), edge);
+	panel.renderOrder = 10;
+	outline.renderOrder = 10;
+	const group = new THREE.Group();
+	group.add(panel, outline);
+	const watch = new THREE.Mesh(new THREE.BufferGeometry(), fill);
+	watch.frustumCulled = false;
+	scene?.add(group, watch);
+	let shapeKey = "", gone = false;
+	watch.onBeforeRender = () => {
+		if (gone) return;
+		if (!alive()) {
+			gone = true;
+			group.visible = false;
+			requestAnimationFrame(() => {
+				card.dispose();
+				onGone?.();
+			});
+			return;
+		}
+		group.visible = shown();
+	};
+	/** A rounded rectangle in data space, drawn in the world (the panel and its edge). */
+	function shape(x0, y0, x1, y1, z) {
+		const key = [
+			x0,
+			y0,
+			x1,
+			y1,
+			z
+		].map((v) => v.toFixed(3)).join(":");
+		if (key === shapeKey) return;
+		shapeKey = key;
+		const r = Math.min(.18, (x1 - x0) / 4, (y1 - y0) / 4), ring = [];
+		const arc = (cx, cy, from) => {
+			for (let k = 0; k <= 6; k++) {
+				const a = from + k / 6 * Math.PI / 2;
+				ring.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]);
+			}
+		};
+		arc(x1 - r, y1 - r, 0);
+		arc(x0 + r, y1 - r, Math.PI / 2);
+		arc(x0 + r, y0 + r, Math.PI);
+		arc(x1 - r, y0 + r, 3 * Math.PI / 2);
+		const pts = ring.map(([x, y]) => dataToWorld([
+			x,
+			y,
+			z
+		]));
+		const c = dataToWorld([
+			(x0 + x1) / 2,
+			(y0 + y1) / 2,
+			z
+		]);
+		const tris = [];
+		pts.forEach((p, i) => {
+			const q = pts[(i + 1) % pts.length];
+			tris.push(...c, ...p, ...q);
+		});
+		panel.geometry.dispose();
+		panel.geometry = new THREE.BufferGeometry();
+		panel.geometry.setAttribute("position", new THREE.Float32BufferAttribute(tris, 3));
+		outline.geometry.dispose();
+		outline.geometry = new THREE.BufferGeometry();
+		outline.geometry.setAttribute("position", new THREE.Float32BufferAttribute(pts.flat(), 3));
+	}
+	let rows = [];
+	const plane = (text, width, color) => {
+		const made = createArrayPlaneText(width, LINE, color, { align: "left" });
+		made.mesh.renderOrder = 11;
+		group.add(made.mesh);
+		made.mesh.userData.cardText = text;
+		return made;
+	};
+	function setLines(lines, idWidth) {
+		while (rows.length > lines.length) rows.pop().parts.forEach((p) => p.dispose());
+		lines.forEach((l, i) => {
+			const key = [
+				l.thread,
+				l.icon,
+				l.text,
+				l.color,
+				idWidth
+			].join("|");
+			if (rows[i]?.key === key) return;
+			rows[i]?.parts.forEach((p) => p.dispose());
+			const textW = Math.max(1, [...l.text].length) * LINE * CHAR$1;
+			rows[i] = {
+				key,
+				widths: [
+					idWidth,
+					ICON$1,
+					textW
+				],
+				parts: [
+					plane(l.thread, idWidth, l.color),
+					plane(l.icon, ICON$1, l.color),
+					plane(l.text, textW, l.color)
+				]
+			};
+		});
+	}
+	const card = {
+		get gone() {
+			return gone;
+		},
+		update(body, lines, open) {
+			const show = !!body && !body.isEmpty() && open;
+			panel.visible = outline.visible = show;
+			if (!show) {
+				rows.forEach((r) => r.parts.forEach((p) => {
+					p.mesh.visible = false;
+				}));
+				return;
+			}
+			const lo = worldToData([
+				body.min.x,
+				body.min.y,
+				body.min.z
+			]), hi = worldToData([
+				body.max.x,
+				body.max.y,
+				body.max.z
+			]);
+			const x0 = Math.min(lo[0], hi[0]) - BUTTON - PAD$2, x1 = Math.max(lo[0], hi[0]) + PAD$2, top = Math.max(lo[1], hi[1]) + PAD$2;
+			const z = Math.min(lo[2], hi[2]) - .005;
+			const shown = open ? lines : [];
+			setLines(shown, Math.max(1, ...shown.map((l) => l.thread.length)) * LINE * CHAR$1);
+			let y = Math.min(lo[1], hi[1]) - GAP$2;
+			let right = x1;
+			rows.forEach((r, i) => {
+				y -= LINE + (i ? .04 : 0);
+				let x = x0 + PAD$2;
+				r.parts.forEach((p, k) => {
+					const w = r.widths[k];
+					p.mesh.visible = true;
+					p.set(String(p.mesh.userData.cardText), [
+						x + w / 2,
+						y + LINE / 2,
+						z + .005
+					]);
+					x += w + SEP;
+				});
+				right = Math.max(right, x + PAD$2);
+			});
+			shape(x0, (shown.length ? y : Math.min(lo[1], hi[1])) - PAD$2, right, top, z);
+		},
+		dispose() {
+			gone = true;
+			rows.forEach((r) => r.parts.forEach((p) => p.dispose()));
+			rows = [];
+			group.removeFromParent();
+			watch.removeFromParent();
+			watch.geometry.dispose();
+			panel.geometry.dispose();
+			outline.geometry.dispose();
+			fill.dispose();
+			edge.dispose();
+		}
+	};
+	return card;
+}
+//#endregion
 //#region src/thread-object.ts
 /**
 * Threading on scene objects: which sync objects guard an object, and who has acquired them or waits for them now.
@@ -13472,6 +13674,7 @@ function attachThreading(el, result) {
 	let dragged = false;
 	box.addEventListener("pointerdown", (e) => {
 		if (e.button !== 0 || e.target.closest(".expression-wire-toggle")) return;
+		if (atTitle) return;
 		e.stopPropagation();
 		e.preventDefault();
 		const from = offsets.get(key) ?? {
@@ -13519,10 +13722,38 @@ function attachThreading(el, result) {
 		setThreadingOn(key, !threadingOn(key, el.threading));
 		update();
 	});
+	let atTitle = false;
 	function anchor() {
 		const reg = state.elementRegistry?.[id];
 		if (!reg || reg.hidden) return null;
 		const tracker = reg.tracker;
+		const title = tracker.planeMeshes?.flatMap((m) => m.visible ? m.children : []).find((c) => c.visible && c.userData?.arrayTitle);
+		atTitle = false;
+		if (title) {
+			const g = title.geometry;
+			g.computeBoundingBox();
+			const b = g.boundingBox;
+			if (b && !b.isEmpty()) {
+				atTitle = true;
+				title.renderOrder = 12;
+				const lift = threadingOn(key, el.threading) ? detailsHeight(lineCount) : 0;
+				const y = new THREE.Vector3(...dataToWorld([
+					0,
+					lift,
+					0
+				])).y - new THREE.Vector3(...dataToWorld([
+					0,
+					0,
+					0
+				])).y;
+				if (title.position.y !== y) {
+					title.position.y = y;
+					title.updateMatrixWorld(true);
+				}
+				const ink = Number(title.userData.inkWidth ?? 1), mid = (b.min.x + b.max.x) / 2;
+				return title.localToWorld(new THREE.Vector3(mid - (b.max.x - b.min.x) * ink / 2, (b.min.y + b.max.y) / 2, (b.min.z + b.max.z) / 2));
+			}
+		}
 		const cells = tracker.planeMeshes?.find((m) => m.visible && m.userData?.arrayCellTarget)?.userData.arrayCellTarget;
 		const rows = [];
 		for (let i = 0; cells && i < 1e3; i++) {
@@ -13537,9 +13768,20 @@ function attachThreading(el, result) {
 				(Math.min(...ys) + Math.max(...ys)) / 2,
 				rows[0].corners[0][2] ?? 0
 			]));
+			const lo = new THREE.Vector3(...dataToWorld([
+				0,
+				Math.min(...ys),
+				0
+			])).y, hi = new THREE.Vector3(...dataToWorld([
+				0,
+				Math.max(...ys),
+				0
+			])).y;
 			const body = new THREE.Box3();
 			const add = (o) => {
-				if (o.visible && !o.userData?.decoration) body.expandByObject(o);
+				if (!o.visible || o.userData?.decoration) return;
+				const b = new THREE.Box3().setFromObject(o);
+				if (!b.isEmpty() && b.max.y > Math.min(lo, hi) && b.min.y < Math.max(lo, hi)) body.union(b);
 			};
 			for (const mesh of tracker.planeMeshes ?? []) {
 				if (!mesh.visible || mesh.userData?.decoration) continue;
@@ -13575,23 +13817,45 @@ function attachThreading(el, result) {
 		]);
 		return true;
 	}
+	let card = null, lineCount = 0, retries = 0;
 	function update() {
 		if (!label.el.isConnected) {
 			if (!owned) animState.stopped = true;
+			card?.dispose();
+			card = null;
 			return;
 		}
 		const now = threadingNow(id, sources);
+		if (now) lineCount = cardLines(now.rels, now.guards).length;
 		if (!now || !place()) {
 			label.forceHidden = true;
+			card?.update(null, [], false);
 			return;
 		}
 		label.forceHidden = false;
 		const on = threadingOn(key, el.threading);
 		paintToggle(on);
 		box.classList.toggle("on", on);
-		if (on) showIndicators(inds, now.trace, now.rels, now.frame, now.guards, now.accesses, now.guarded);
-		else inds.replaceChildren();
-		label.wireTargets = on ? now.guards.map(objectNodeById).filter((t) => !!t) : [];
+		box.classList.toggle("at-title", atTitle);
+		if (atTitle) toggle.textContent = on ? "▾" : "▸";
+		if (atTitle) {
+			if (card?.gone) card = null;
+			if (!card) {
+				const reg = state.elementRegistry?.[id];
+				card = createThreadCard(() => label.el.isConnected && state.elementRegistry?.[id] === reg, () => requestAnimationFrame(update), () => !label.forceHidden && label.el.isConnected && getComputedStyle(label.el).display !== "none");
+			}
+			const body = bodyBox();
+			card.update(body, cardLines(now.rels, now.guards), on);
+			if (!body && retries++ < 30) requestAnimationFrame(update);
+			if (body) retries = 0;
+			inds.replaceChildren();
+		} else {
+			card?.dispose();
+			card = null;
+			if (on) showIndicators(inds, now.trace, now.rels, now.frame, now.guards, now.accesses, now.guarded);
+			else inds.replaceChildren();
+		}
+		label.wireTargets = on && !atTitle ? now.guards.map(objectNodeById).filter((t) => !!t) : [];
 		label.wireTarget = label.wireTargets[0];
 		if (label.wireTargets.length && !wired) {
 			label.wirePinned = true;
@@ -13607,6 +13871,36 @@ function attachThreading(el, result) {
 		exprStrings: [],
 		_rebuildFn: update
 	});
+	/** The title's drawn letters in the world (its ink, not the wider plane they are drawn on): what the card wraps. */
+	function bodyBox() {
+		const reg = state.elementRegistry?.[id];
+		if (!reg || reg.hidden) return null;
+		const title = reg.tracker.planeMeshes?.flatMap((m) => m.visible ? m.children : []).find((c) => c.visible && c.userData?.arrayTitle);
+		const g = title?.geometry;
+		if (!title || !g) return null;
+		g.computeBoundingBox();
+		const b = g.boundingBox;
+		if (!b || b.isEmpty()) return null;
+		const ink = Number(title.userData.inkWidth ?? 1), mid = (b.min.x + b.max.x) / 2, half = (b.max.x - b.min.x) * ink / 2;
+		const cy = (b.min.y + b.max.y) / 2, hh = (b.max.y - b.min.y) * .35;
+		return new THREE.Box3(new THREE.Vector3(mid - half, cy - hh, b.min.z), new THREE.Vector3(mid + half, cy + hh, b.max.z)).applyMatrix4(title.matrixWorld);
+	}
+	/** The details as the card's lines: who has acquired or waits for what guards the object, and what is free. */
+	function cardLines(rels, guards) {
+		const lines = rels.map((r) => ({
+			thread: r.thread,
+			icon: r.rel === "acquired" ? "🔒" : "⛔",
+			text: `${r.rel === "acquired" ? "acquired" : "waiting for"} ${r.sync}${r.mode === "read" ? " (read)" : ""}`,
+			color: threadColor(r.thread)
+		}));
+		for (const g of guards) if (!rels.some((r) => r.sync === g)) lines.push({
+			thread: "",
+			icon: "🔓",
+			text: `${g} is free`,
+			color: NEUTRAL
+		});
+		return lines;
+	}
 	requestAnimationFrame(update);
 }
 /** A Vars label's measure (its size for the layout) includes the Threading column while the column is shown. */
@@ -14713,7 +15007,8 @@ function renderArray(el, _view, decorate) {
 		}
 		return centre(Math.max(0, n - 1) / (el.arrayLayout === "vertical" ? 1 : 2));
 	};
-	const titleWidth = Math.max(1, (el.label?.length ?? 0) * .38);
+	const titleSize = planeText && Number(el.labelSize) > 0 ? Number(el.labelSize) : .95;
+	const titleWidth = Math.max(titleSize, (el.label?.length ?? 0) * .38 * titleSize / .95);
 	const leftTitle = el.labelSide === "left" && el.arrayLayout !== "vertical";
 	const titlePosition = () => {
 		if (leftTitle && !el.labelPosition) {
@@ -14735,7 +15030,8 @@ function renderArray(el, _view, decorate) {
 			Number(at[2]) + .14
 		];
 	};
-	const titlePlane = planeText && el.label ? addTextPlane(titleWidth, .95, el.labelSide === "left" ? "#b5c1cf" : el.color ?? "#b5c1cf") : null;
+	const titlePlane = planeText && el.label ? addTextPlane(titleWidth, titleSize, el.labelSide === "left" ? "#b5c1cf" : el.color ?? "#b5c1cf") : null;
+	if (titlePlane) titlePlane.mesh.userData.arrayTitle = true;
 	const emptyPlane = planeText && !decorate ? addTextPlane(.7, .68, "#8793a6") : null;
 	if (el.label) {
 		titleLabel = addLabel3D("", titlePosition(), "#b5c1cf", {

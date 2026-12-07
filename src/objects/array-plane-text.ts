@@ -38,7 +38,7 @@ export function planeTextTextureSize(width:number,height:number,density=128):[nu
  * match. `true` or 'top' hangs it from the cell above (rounded lower corners); 'right' sets it left of its cell
  * (a dict's key in a column: open on the right, rounded on the left).
  */
-export function createArrayPlaneText(width: number, height: number, color: NonNullable<Element['color']>, opts: {tag?: boolean | 'top' | 'right'; fitTo?: () => string} = {}): ArrayPlaneText {
+export function createArrayPlaneText(width: number, height: number, color: NonNullable<Element['color']>, opts: {tag?: boolean | 'top' | 'right'; fitTo?: () => string; align?: 'center' | 'left'} = {}): ArrayPlaneText {
     const canvas=document.createElement('canvas');
     [canvas.width,canvas.height]=planeTextTextureSize(width,height);
     const ctx=canvas.getContext('2d');
@@ -96,9 +96,13 @@ export function createArrayPlaneText(width: number, height: number, color: NonNu
             const accent=getComputedStyle(document.body).getPropertyValue('--accent-color').trim()||'#f1cc59';
             ctx!.fillStyle=accent;ctx!.globalAlpha=.28;ctx!.fill();ctx!.globalAlpha=1;
         }
-        ctx!.fillStyle=cssColor;ctx!.textAlign='center';ctx!.textBaseline='middle';
+        // align 'left': each line starts at the plane's left edge (a list of details), instead of centred.
+        const left=opts.align==='left';
+        ctx!.fillStyle=cssColor;ctx!.textAlign=left?'left':'center';ctx!.textBaseline='middle';
         const lines=text.split('\n'),pitch=px*CELL_LINE_PITCH;
-        lines.forEach((line,i)=>ctx!.fillText(line,canvas.width/2,canvas.height/2+(i-(lines.length-1)/2)*pitch));texture.needsUpdate=true;
+        // How much of the plane's width the text takes (it is centred), so what sits beside it can meet the letters.
+        mesh.userData.inkWidth=canvas.width?Math.min(1,Math.max(...lines.map(l=>ctx!.measureText(l).width))/canvas.width):1;
+        lines.forEach((line,i)=>ctx!.fillText(line,left?0:canvas.width/2,canvas.height/2+(i-(lines.length-1)/2)*pitch));texture.needsUpdate=true;
     }
     function prepare(renderer:WebGLRenderer,camera:Camera){
         if(disposed||previousText===undefined)return;

@@ -369,7 +369,12 @@ export const at = (line: number, text?: string, fn?: () => unknown): Step => ({ 
  * each node's list is padded with -1 (no edge) to one width.
  * The rows are derived from the snapshots alone, so seeking anywhere draws the graph as it was.
  */
-export function ragColumns(rows: Json[], layout: { x?: [number, number, number]; top?: number; gap?: number } = {}): Json[] {
+/**
+ * `board`: the graph is one board with the scene's own data objects. What the locks guard is then not drawn as nodes:
+ * the data objects stand in the third column, and `rag_guards` names, per node, the element a lock protects (its
+ * first protected name; '' for none), for an edge to the object itself. Thread nodes also say the thread's state.
+ */
+export function ragColumns(rows: Json[], layout: { x?: [number, number, number]; top?: number; gap?: number; board?: boolean } = {}): Json[] {
     const [xt, xl, xr] = layout.x ?? [-3, 0, 3];
     const top = layout.top ?? 0, gap = layout.gap ?? 1;
     const threads: string[] = [], locks: string[] = [], kinds = new Map<string, string>(), resources: string[] = [];
@@ -382,7 +387,7 @@ export function ragColumns(rows: Json[], layout: { x?: [number, number, number];
             for (const p of (o.protects as string[] | undefined) ?? []) add(resources, p);
         }
     }
-    const ids = [...threads, ...locks, ...resources];
+    const ids = [...threads, ...locks, ...(layout.board ? [] : resources)];
     const index = (id: string) => ids.indexOf(id);
     const kindOf = (id: string) => threads.includes(id) ? 'thread' : kinds.get(id) ?? 'resource';
     // Each column centred on `top`, first at the top.
@@ -406,7 +411,7 @@ export function ragColumns(rows: Json[], layout: { x?: [number, number, number];
             if (k === 'mutex') return `🔒 mutex\n${name}`;
             if (k === 'rwlock') return `📖 rw-lock\n${name}`;
             if (k === 'condition') return `🔔 condition\n${name}`;
-            if (k === 'thread') return `🧵 thread\n${String((snap[id]?.name as string | undefined) ?? id)}`;
+            if (k === 'thread') return `🧵 ${layout.board ? '' : 'thread\n'}${String((snap[id]?.name as string | undefined) ?? id)}${layout.board ? `\n${String(snap[id]?.state ?? '')}` : ''}`;
             return `📦 data\n${id}`;
         });
         const of = ids.map(id => {
@@ -425,7 +430,8 @@ export function ragColumns(rows: Json[], layout: { x?: [number, number, number];
             return j < 0 ? [] : [j];
         });
         const protects = ids.map(id => ((sync[id]?.protects as string[] | undefined) ?? []).map(index).filter(j => j >= 0));
-        return { ...r, rag_ids: ids, rag_kind: ids.map(kindOf), rag_text: text, rag_of: of, rag_x: at.map(p => p.x), rag_y: at.map(p => p.y),
+        const guards = ids.map(id => String(((sync[id]?.protects as string[] | undefined) ?? [])[0] ?? ''));
+        return { ...r, ...(layout.board ? { rag_guards: guards } : {}), rag_ids: ids, rag_kind: ids.map(kindOf), rag_text: text, rag_of: of, rag_x: at.map(p => p.x), rag_y: at.map(p => p.y),
             rag_holds: holds, rag_wait: wait, rag_protects: protects };
     });
     // Edge lists as a table, one row per node padded with -1 to one width for the whole run: a binding reads a node's

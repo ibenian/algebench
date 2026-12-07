@@ -14,6 +14,8 @@
 import { activeThreads, sceneThreadTraces, threadingOn, setThreadingOn } from './thread-context.js';
 import { accessesAt, columnsRead, guardRelations, guardsOf, protectedNames, sharedNames, type Access, type Relation, type ThreadTrace } from './thread-trace.js';
 import { showIndicators } from './thread-indicator.js';
+import { createThreadCard, detailsHeight, type CardLine, type ThreadCard } from './thread-card.js';
+import { threadColor, NEUTRAL } from './thread-context.js';
 import { addLabel3D, type Label3D } from './labels.js';
 import { objectWorldCorners, objectWorldAnchor, objectNodeById } from './object-anchor.js';
 import { wireRowHover } from './label-wire.js';
@@ -114,6 +116,8 @@ export function attachThreading(el: Element, result: unknown): void {
     let dragged = false;
     box.addEventListener('pointerdown', e => {
         if (e.button !== 0 || (e.target as HTMLElement).closest('.expression-wire-toggle')) return;
+        // An expand button stays with its title: it is not moved.
+        if (atTitle) return;
         e.stopPropagation();e.preventDefault();
         const from = offsets.get(key) ?? { x: 0, y: 0, z: 0 };
         const base = anchor();
@@ -144,25 +148,53 @@ export function attachThreading(el: Element, result: unknown): void {
         setThreadingOn(key, !threadingOn(key, el.threading));update();
     });
 
+    let atTitle = false;
     function anchor(): import('three').Vector3 | null {
         // Left of the object's first row of data, the same in every scene: the cells or nodes it exposes (an array's,
         // a map's, a list's, a graph's), never its title or indexes, which sit differently from object to object.
         const reg = state.elementRegistry?.[id];
         if (!reg || reg.hidden) return null;
         const tracker = reg.tracker as { planeMeshes?: import('three').Object3D[] };
+        // A title drawn on the object's plane: the badge is its expand button, just before its first letter (the
+        // drawn text, not the plane it is drawn on), and the thread context opens below the button.
+        const title = tracker.planeMeshes?.flatMap(m => m.visible ? m.children : []).find(c => c.visible && c.userData?.arrayTitle);
+        atTitle = false;
+        if (title) {
+            // The title's own geometry carried into the world: a world box would drift off it as the view turns.
+            const g = (title as import('three').Mesh).geometry;
+            g.computeBoundingBox();
+            const b = g.boundingBox;
+            if (b && !b.isEmpty()) {
+                atTitle = true;
+                // Drawn after the open card's panel (thread-card.ts): the title stays on top.
+                title.renderOrder = 12;
+                // Open, the title rises by the details' height, so the card (title and details) sits clear of the object.
+                const lift = threadingOn(key, el.threading) ? detailsHeight(lineCount) : 0;
+                const y = new THREE.Vector3(...dataToWorld([0, lift, 0])).y - new THREE.Vector3(...dataToWorld([0, 0, 0])).y;
+                if (title.position.y !== y) { title.position.y = y;title.updateMatrixWorld(true); }
+                const ink = Number(title.userData.inkWidth ?? 1), mid = (b.min.x + b.max.x) / 2;
+                return title.localToWorld(new THREE.Vector3(mid - (b.max.x - b.min.x) * ink / 2, (b.min.y + b.max.y) / 2, (b.min.z + b.max.z) / 2));
+            }
+        }
         const cells = tracker.planeMeshes?.find(m => m.visible && m.userData?.arrayCellTarget)?.userData.arrayCellTarget as ArrayCellTarget | undefined;
         const rows: { corners: number[][] }[] = [];
         for (let i = 0; cells && i < 1000; i++) { const at = cells.at(i);if (!at) break;rows.push(at); }
         if (rows.length) {
             // Level with the first cell (index 0: where the object starts, which does not move as cells come and go or
-            // light up), clear of the whole body on the left (a title beside the cells included) but not of a lit
-            // cell's glow, so the toggle is fixed to the object from step to step and never covers it.
+            // light up), clear of what sits on that row on the left (a title beside the cells) but not of a title above
+            // them, however wide, nor of a lit cell's glow: the toggle stays against the object and never covers it.
             const ys = rows[0]!.corners.map(p => p[1]!);
             const row = new THREE.Vector3(...dataToWorld([Math.min(...rows.flatMap(r => r.corners.map(p => p[0]!))), (Math.min(...ys) + Math.max(...ys)) / 2, rows[0]!.corners[0]![2] ?? 0]));
+            const lo = new THREE.Vector3(...dataToWorld([0, Math.min(...ys), 0])).y, hi = new THREE.Vector3(...dataToWorld([0, Math.max(...ys), 0])).y;
             const body = new THREE.Box3();
             // The cells themselves come from their positions (above), not their mesh, which a gliding node stretches;
-            // what the mesh carries (its title, its indexes) counts, its decorations (a glow, a popped cell's ghost) not.
-            const add = (o: import('three').Object3D) => { if (o.visible && !o.userData?.decoration) body.expandByObject(o); };
+            // what the mesh carries (its title, its indexes) counts where it shares the row, its decorations (a glow,
+            // a popped cell's ghost) not.
+            const add = (o: import('three').Object3D) => {
+                if (!o.visible || o.userData?.decoration) return;
+                const b = new THREE.Box3().setFromObject(o);
+                if (!b.isEmpty() && b.max.y > Math.min(lo, hi) && b.min.y < Math.max(lo, hi)) body.union(b);
+            };
             for (const mesh of tracker.planeMeshes ?? []) {
                 if (!mesh.visible || mesh.userData?.decoration) continue;
                 if (mesh.userData?.arrayCellTarget) mesh.children.forEach(add);else add(mesh);
@@ -197,25 +229,72 @@ export function attachThreading(el: Element, result: unknown): void {
         label.dataPos = worldToData([at.x + (d?.x ?? 0), at.y + (d?.y ?? 0), at.z + (d?.z ?? 0)]) as number[];
         return true;
     }
+    let card: ThreadCard | null = null, lineCount = 0, retries = 0;
     function update() {
-        if (!label.el.isConnected) { if (!owned) animState.stopped = true;return; }
+        if (!label.el.isConnected) { if (!owned) animState.stopped = true;card?.dispose();card = null;return; }
         const now = threadingNow(id, sources);
-        if (!now || !place()) { label.forceHidden = true;return; }
+        if (now) lineCount = cardLines(now.rels, now.guards).length;
+        if (!now || !place()) { label.forceHidden = true;card?.update(null, [], false);return; }
         label.forceHidden = false;
         const on = threadingOn(key, el.threading);
         paintToggle(on);
         box.classList.toggle('on', on);
-        if (on) showIndicators(inds, now.trace, now.rels, now.frame, now.guards, now.accesses, now.guarded);
-        else inds.replaceChildren();
+        // At a title the badge is only its expand button: the title stays as every title looks.
+        box.classList.toggle('at-title', atTitle);
+        if (atTitle) toggle.textContent = on ? '▾' : '▸';
+        // At a title the object is a card in the scene, and the details grow it downwards; otherwise they open in
+        // the badge.
+        if (atTitle) {
+            if (card?.gone) card = null;
+            if (!card) {
+                // The card lives while the element it was made for does: a later step may register a new element
+                // under the same id, and the old card must not stay on.
+                const reg = state.elementRegistry?.[id];
+                card = createThreadCard(() => label.el.isConnected && state.elementRegistry?.[id] === reg, () => requestAnimationFrame(update), () => !label.forceHidden && label.el.isConnected && getComputedStyle(label.el).display !== 'none');
+            }
+            const body = bodyBox();
+            card.update(body, cardLines(now.rels, now.guards), on);
+            // Just after a step change the title may not be built yet: look again next frame (a few times at most).
+            if (!body && retries++ < 30) requestAnimationFrame(update);
+            if (body) retries = 0;
+            inds.replaceChildren();
+        } else {
+            card?.dispose();card = null;
+            if (on) showIndicators(inds, now.trace, now.rels, now.frame, now.guards, now.accesses, now.guarded);
+            else inds.replaceChildren();
+        }
         // While open, a wire from the badge to each lock guarding the object, where a graph in the scene draws that
         // lock as a node (a Resource Allocation Graph's ids are the sync ids): the badge and the lock read as one.
-        label.wireTargets = on ? now.guards.map(objectNodeById).filter((t): t is { object: string; index: number } => !!t) : [];
+        // (Not from a title's card: its lines already name the lock, and the wire would cross them.)
+        label.wireTargets = on && !atTitle ? now.guards.map(objectNodeById).filter((t): t is { object: string; index: number } => !!t) : [];
         label.wireTarget = label.wireTargets[0];
         if (label.wireTargets.length && !wired) { label.wirePinned = true;wireRowHover(box, label);wired = true; }
         label.boxW = null;label.boxH = null;
     }
     let wired = false;
     registerAnimExpr({ animState, exprStrings: [], _rebuildFn: update });
+    /** The title's drawn letters in the world (its ink, not the wider plane they are drawn on): what the card wraps. */
+    function bodyBox(): import('three').Box3 | null {
+        const reg = state.elementRegistry?.[id];
+        if (!reg || reg.hidden) return null;
+        const title = (reg.tracker as { planeMeshes?: import('three').Object3D[] }).planeMeshes?.flatMap(m => m.visible ? m.children : []).find(c => c.visible && c.userData?.arrayTitle);
+        const g = (title as import('three').Mesh | undefined)?.geometry;
+        if (!title || !g) return null;
+        g.computeBoundingBox();
+        const b = g.boundingBox;
+        if (!b || b.isEmpty()) return null;
+        const ink = Number(title.userData.inkWidth ?? 1), mid = (b.min.x + b.max.x) / 2, half = (b.max.x - b.min.x) * ink / 2;
+        // The plane is taller than its letters: the card hugs about the middle 70% of it.
+        const cy = (b.min.y + b.max.y) / 2, hh = (b.max.y - b.min.y) * .35;
+        return new THREE.Box3(new THREE.Vector3(mid - half, cy - hh, b.min.z), new THREE.Vector3(mid + half, cy + hh, b.max.z)).applyMatrix4(title.matrixWorld);
+    }
+    /** The details as the card's lines: who has acquired or waits for what guards the object, and what is free. */
+    function cardLines(rels: readonly Relation[], guards: readonly string[]): CardLine[] {
+        const lines: CardLine[] = rels.map(r => ({ thread: r.thread, icon: r.rel === 'acquired' ? '🔒' : '⛔',
+            text: `${r.rel === 'acquired' ? 'acquired' : 'waiting for'} ${r.sync}${r.mode === 'read' ? ' (read)' : ''}`, color: threadColor(r.thread) }));
+        for (const g of guards) if (!rels.some(r => r.sync === g)) lines.push({ thread: '', icon: '🔓', text: `${g} is free`, color: NEUTRAL });
+        return lines;
+    }
     // The object's bounds exist once it is registered (after this render returns).
     requestAnimationFrame(update);
 }

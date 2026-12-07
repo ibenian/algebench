@@ -124,11 +124,14 @@ export function paintCellLinks(): void {
             let curve: {d: string; arrive: {x: number; y: number}}, end: {x: number; y: number};
             if (group.whole) {
                 // To a whole object: leave the cell along its array's axis, arrive at the outline's facing side.
-                const start = a.vertical ? cellEdgeAnchor(front(a, ac), bm.x < am.x ? 'left' : 'right', 2) : cellEdgeAnchor(ac, bm.y < am.y ? 'top' : 'bottom', 2);
+                // A graph node has no axis: it leaves by the side that faces the object (a lock beside what it protects
+                // leaves by its right or left edge, not its top).
+                const sideways = a.graph ? Math.abs(bm.x - am.x) >= Math.abs(bm.y - am.y) : a.vertical;
+                const start = sideways ? cellEdgeAnchor(a.vertical ? front(a, ac) : ac, bm.x < am.x ? 'left' : 'right', 2) : cellEdgeAnchor(ac, bm.y < am.y ? 'top' : 'bottom', 2);
                 const xs = bc.map(q => q.x), ys = bc.map(q => q.y);
                 const across = Math.max(Math.min(...xs) - start.x, start.x - Math.max(...xs), 0) > Math.max(Math.min(...ys) - start.y, start.y - Math.max(...ys), 0);
                 end = across ? cellEdgeAnchor(bc, start.x < bm.x ? 'left' : 'right', 4) : cellEdgeAnchor(bc, start.y < bm.y ? 'top' : 'bottom', 4);
-                curve = cellLinkCurve(start, end, a.vertical ? 'h' : 'v', across ? 'h' : 'v');
+                curve = cellLinkCurve(start, end, sideways ? 'h' : 'v', across ? 'h' : 'v');
             } else if (a.graph || b.graph) {
                 // Graph nodes stand free: an edge runs from node edge to node edge, bowing away from the graph's centre.
                 // A node's four corners come in order round its face, so they are its outline as drawn (poly).

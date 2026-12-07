@@ -1216,6 +1216,10 @@ body.rotating-axis-z, body.rotating-axis-z * {
 #slider-overlay, #legend, #info-overlays .dockable-panel { transition: opacity 0.2s ease; }
 
 .label-3d .katex { font-size: 1em; }
+
+/* A text used as an object's title (e.g. over a graph, which draws none of its own): sized and set like the plane
+   titles drawn on arrays and dicts, not like a scene label. */
+.object-title { font: 600 calc(11px * var(--label-scale, 1)) ui-monospace, monospace; color: #b5c1cf; }
 .label-axis { font-size: calc(28.8px * var(--label-scale, 1)); font-weight: bold; }
 
 /* Legend */
@@ -5833,7 +5837,10 @@ html[data-theme*="light"] .plan-panel { --plan-done: #2f8a55; }
 .thread-object { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 2px; transform: translate(calc(-50% - 10px), calc(50% - 0.68em)); /* the toggle's middle on the anchor, the rest below */ padding: 2px 5px; border-radius: 7px;
     background: color-mix(in srgb, var(--panel-bg) 88%, transparent); border: 1px solid var(--border-color); }
 .thread-object:not(.on) { padding: 0; border: 0; background: transparent; }
-/* The wire's pin (label-wire.ts): clickable like the toggle, shown only while the badge is open (its wire with it). */
+.thread-object.as-title { align-items: flex-start; transform: translate(50%, calc(50% - 0.68em)); /* its header's left on the title's place, the details below */ }
+.thread-object.at-title { transform: translate(calc(-50% - 4px), calc(50% - 0.68em)); /* the button just before the title's first letter, the details below it */ }
+.thread-object.at-title.on { cursor: default; padding: 0; border: 0; background: transparent; } /* the details are drawn on the object's card */
+.thread-object.at-title .thread-object-toggle { padding: 0 4px; }
 .thread-object.on { pointer-events: auto; cursor: grab; }
 .thread-object.dragging, .thread-object.dragging .thread-object-toggle { cursor: grabbing; }
 .thread-object .expression-wire-toggle { pointer-events: auto; float: none; margin: 0; align-self: flex-end; }
